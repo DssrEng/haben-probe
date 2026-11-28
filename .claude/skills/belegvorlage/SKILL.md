@@ -375,3 +375,4 @@ Diese Einstellungen unter Einstellungen › Beleggestaltung kommen nur über ihr
 | Seiten mit Briefpapier | `look.backgroundPages` | alle |
 | Registerangaben | `look.legalPosition` | alle |
 | Spalten ausrichten | `look.footerAlign` | alle |
+| Werte ausrichten | `footerRows` | alle |

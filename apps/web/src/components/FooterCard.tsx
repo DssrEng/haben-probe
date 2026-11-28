@@ -28,7 +28,7 @@ import {
 import { useAction } from "../lib/use-action.ts";
 import { saveLetterheadDesign } from "../server/functions/logo.ts";
 import { Segmented } from "./Segmented.tsx";
-import { FooterAlignField, LegalPositionField } from "./FooterLayoutFields.tsx";
+import { FooterAlignField, FooterAlignValuesField, LegalPositionField } from "./FooterLayoutFields.tsx";
 import { FormattedRuns } from "./FormattedText.tsx";
 import { FormattedTextarea } from "./FormattedTextarea.tsx";
 import { layoutHint, type LayoutHints } from "./LayoutHint.tsx";
@@ -122,6 +122,7 @@ export function FooterCard({
             withLegal={Boolean(info)}
             alignValues={alignValues}
             onAlignValues={setAlignValues}
+            alignmentHint={layoutHint(hints, "footerAlignValues")}
           />
           <FooterIssues issues={issues} noBank={noBank} />
         </>
@@ -218,6 +219,7 @@ function OwnFooterColumns({
   withLegal,
   alignValues,
   onAlignValues,
+  alignmentHint,
 }: {
   shown: string[];
   onCount: (count: number) => void;
@@ -228,6 +230,7 @@ function OwnFooterColumns({
   withLegal: boolean;
   alignValues: boolean;
   onAlignValues: (align: boolean) => void;
+  alignmentHint: ReturnType<typeof layoutHint>;
 }) {
   const count = shown.length;
   // Nach dem Verringern kann die zuletzt fokussierte Spalte verborgen sein
@@ -240,16 +243,7 @@ function OwnFooterColumns({
         <h3>Anzahl Spalten</h3>
         <Segmented label="Anzahl der Spalten" options={COUNT_OPTIONS} value={String(count)} onChange={(value) => onCount(Number(value))} />
       </div>
-      <div className="checkbox-hinted">
-        <label className="checkbox">
-          <input type="checkbox" checked={alignValues} onChange={(event) => onAlignValues(event.target.checked)} aria-describedby="footer-value-hint" />
-          Werte ausrichten
-        </label>
-        <span id="footer-value-hint" className="field-hint">
-          Trenne Beschriftung und Wert durch einen Doppelpunkt, gefolgt von einem senkrechten Strich mit Leerzeichen davor und danach. Beispiel{" "}
-          <code>{"E-Mail: | {email}"}</code>
-        </span>
-      </div>
+      <FooterAlignValuesField checked={alignValues} onChange={onAlignValues} hint={alignmentHint} />
       <div className="footer-columns" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
         {shown.map((text, index) => (
           <Field key={index} label={`Spalte ${index + 1}`} describedBy={alignValues ? "footer-value-hint" : undefined}>

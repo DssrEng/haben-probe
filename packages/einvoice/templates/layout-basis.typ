@@ -43,22 +43,15 @@
 // Nur Wörter, die nicht in die Spalte passen, bekommen Umbruchstellen; Typst bricht sonst nicht innerhalb eines Worts
 #let umbruchstellen(wort) = if wort == "" { "" } else { wort.clusters().join("\u{200B}") }
 #let umbrechbar(inhalt, breite) = inhalt.split(" ").map(wort => if measure(text(wort)).width > breite { umbruchstellen(wort) } else { wort }).join(" ")
-// Angaben nach § 35a GmbHG ab Werk als eigene Spalte im Fuß, je Angabe eine Zeile; mit look.legalPosition „zeile“ als Zeile
-// unter den Spalten (legal-zeile)
-#let legal-als-zeile = legal != none and look.at("legalPosition", default: "layout") == "zeile"
-#let legal-zeilen = if legal == none or legal-als-zeile { () } else { legal.split(" · ") }
-#let fuss-spalten-zahl = d.footer.len() + if legal-zeilen.len() > 0 { 1 } else { 0 }
-#let foot-breite = (satzbreite - 6mm * calc.max(fuss-spalten-zahl - 1, 0)) / calc.max(fuss-spalten-zahl, 1)
-
-#let footer-col(lines, breite: foot-breite) = {
+#let footer-col(lines, breite) = {
   set text(size: 7pt, fill: muted)
   set par(leading: 0.45em)
   context lines.map(zeile => umbrechbar(zeile, breite)).join(linebreak())
 }
-#let footer-col-formatted(lines) = {
+#let footer-col-formatted(lines, breite) = {
   set text(size: 7pt, fill: muted)
   set par(leading: 0.45em)
-  context lines.map(runs => footer-wrap(runs, foot-breite, run-style)).join(linebreak())
+  context lines.map(runs => footer-wrap(runs, breite, run-style)).join(linebreak())
 }
 // Unter den Spalten nur noch, wenn ein Layout es so will (legal-unten); die Basis setzt die Zeile im Fuß selbst (legal-zeile)
 #let legal-foot = none
@@ -82,21 +75,27 @@
 }
 
 // Fuß: Spalten aus d.footer (oder d.footerFormatted), darunter die Angaben nach § 35a GmbHG; leer, wenn das Briefpapier ihn trägt
-#let fuss(linie: true, linie-farbe: rule) = if d.footer.len() == 0 { none } else {
+#let fuss(linie: true, linie-farbe: rule, legal-below: false) = if d.footer.len() == 0 { none } else {
+  let legal-als-zeile = legal != none and (legal-below or look.at("legalPosition", default: "layout") == "zeile")
+  let legal-zeilen = if legal == none or legal-als-zeile { () } else { legal.split(" · ") }
+  let spalten = d.footer.len() + if legal-zeilen.len() > 0 { 1 } else { 0 }
+  let breite = (satzbreite - 6mm * (spalten - 1)) / spalten
   set block(spacing: 0pt)
   if linie { line(length: 100%, stroke: 0.4pt + linie-farbe) }
   v(3mm)
   grid(
-    columns: range(fuss-spalten-zahl).map(_ => 1fr),
+    columns: range(spalten).map(_ => 1fr),
     column-gutter: 6mm,
     // Mit look.footerAlign „unten“ stehen die letzten Zeilen auf einer Linie (#2046)
     align: if look.at("footerAlign", default: "oben") == "unten" { bottom } else { top },
     ..if d.at("footerRows", default: none) != none { d.footerRows.map(zeilen => {
       set text(size: 7pt, fill: muted)
       set par(leading: 0.45em)
-      footer-layout-col(zeilen, foot-breite, run-style)
-    }) } else if d.at("footerFormatted", default: none) != none { d.footerFormatted.map(footer-col-formatted) } else { d.footer.map(footer-col) },
-    ..if legal-zeilen.len() > 0 { (footer-col(legal-zeilen),) },
+      footer-layout-col(zeilen, breite, run-style)
+    }) } else if d.at("footerFormatted", default: none) != none {
+      d.footerFormatted.map(zeilen => footer-col-formatted(zeilen, breite))
+    } else { d.footer.map(zeilen => footer-col(zeilen, breite)) },
+    ..if legal-zeilen.len() > 0 { (footer-col(legal-zeilen, breite),) },
   )
   if legal-als-zeile { legal-zeile(linie: linie, linie-farbe: linie-farbe) }
 }
@@ -207,7 +206,7 @@
   d.at("footerRows", default: none) == none or measure(footer).height + measure(meta).height <= platz
 }
 
-#let sidebar-footer-bottom() = block(width: satzbreite, fuss())
+#let sidebar-footer-bottom() = block(width: satzbreite, fuss(legal-below: true))
 #let sidebar-footer-margin() = calc.max((34mm).to-absolute(), measure(sidebar-footer-bottom()).height + 18.2mm)
 #let sidebar-footer-page(fits, right-margin, body) = context {
   if fits() { body } else {

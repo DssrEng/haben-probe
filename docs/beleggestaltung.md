@@ -79,7 +79,7 @@ Web: | studio.example
 
 Je Zeile trennt nur das erste `: | `. Für diese Zeichenfolge als normalen Text schreibe `: \| `. Striche in eingesetzten Platzhalterwerten bleiben Text. Eigene Typst-Vorlagen können die Ausrichtung über `footerRows` übernehmen ([Feldvertrag](belegvorlagen.md#felder)).
 
-Reicht der Platz für den ausgerichteten Fuß in der Randspalte von Elegant oder Atelier nicht, steht er im PDF unten auf der Seite.
+Reicht der Platz für den ausgerichteten Fuß in der Randspalte von Elegant oder Atelier nicht, steht er im PDF unten auf der Seite. Automatische Registerangaben stehen dann unter den Spalten.
 
 **Spalten ausrichten** stellt die Spalten **oben** (ab Werk) oder **unten** bündig, auch die der automatischen Fußzeile und die Registerangaben als Spalte. In der Randspalte von Elegant und Atelier stehen die Spalten untereinander, dort wirkt die Einstellung nicht.
 

@@ -339,6 +339,7 @@ export const LAYOUT_GESTALTUNG = {
   backgroundPages: { label: "Seiten mit Briefpapier", felder: "look.backgroundPages", belege: ALLE_BELEGE },
   legalPosition: { label: "Registerangaben", felder: "look.legalPosition", belege: ALLE_BELEGE },
   footerAlign: { label: "Spalten ausrichten", felder: "look.footerAlign", belege: ALLE_BELEGE },
+  footerAlignValues: { label: "Werte ausrichten", felder: "footerRows", belege: ALLE_BELEGE },
 } as const satisfies Record<string, { label: string; felder: string; belege: readonly LayoutDocumentType[] }>;
 
 export type LayoutGestaltung = keyof typeof LAYOUT_GESTALTUNG;

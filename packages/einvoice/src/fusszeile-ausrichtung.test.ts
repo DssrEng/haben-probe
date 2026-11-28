@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildDunningPdf } from "./dunning.ts";
 import { renderInvoicePdf } from "./pdf.ts";
-import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
+import { gmbhSeller, sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import type { Letterhead } from "./types.ts";
 import { templateInputs } from "./vorlage-eingaben.ts";
 
@@ -169,15 +169,33 @@ describe.skipIf(!hatPdftotext)("Fußzeile: ausgerichtete Werte (#2047)", () => {
     expect(words.some((word) => word.text.startsWith("#panic"))).toBe(true);
   });
 
-  it.each(["elegant", "atelier"])("%s setzt einen zu hohen Randfuß vollständig unten auf das Blatt", (id) => {
+  function longColumns() {
     const long = (marker: string) => `Hinweis: | ${"W".repeat(350)} ${marker}`;
-    const footerColumns = [long("ENDMARKEA"), long("ENDMARKEB"), long("ENDMARKEC"), `Steuer: | {steuernummer}\n${long("ENDMARKED")}`];
-    const words = worte(renderInvoicePdf({ ...sampleDocument(), layout: { id, optionen: { fuss: "rechts" } }, options: { ...options, footerColumns } }))!;
+    return [long("ENDMARKEA"), long("ENDMARKEB"), long("ENDMARKEC"), `Steuer: | {steuernummer}\n${long("ENDMARKED")}`];
+  }
+
+  it.each(["elegant", "atelier"])("%s setzt einen zu hohen Randfuß vollständig unten auf das Blatt", (id) => {
+    const words = worte(
+      renderInvoicePdf({ ...sampleDocument(), layout: { id, optionen: { fuss: "rechts" } }, options: { ...options, footerColumns: longColumns() } }),
+    )!;
     for (const text of ["ENDMARKEA", "ENDMARKEB", "ENDMARKEC", "ENDMARKED"]) {
       const end = wort(words, text);
       expect(end.y).toBeGreaterThan(290);
       expect(end.y).toBeLessThan(820);
     }
     expect(wort(words, "ENDMARKEA").x).toBeLessThan(wort(words, "ENDMARKED").x);
+  });
+
+  it("setzt Registerangaben unter einen zu hohen Randfuß mit vier eigenen Spalten", () => {
+    const words = worte(
+      renderInvoicePdf({
+        ...sampleDocument(),
+        seller: gmbhSeller,
+        layout: { id: "elegant", optionen: { fuss: "rechts" } },
+        options: { ...options, footerColumns: longColumns() },
+      }),
+    )!;
+    expect(wort(words, "Registergericht:").y).toBeGreaterThan(wort(words, "ENDMARKED").y);
+    expect(wort(words, "Geschäftsführung:").y).toBeLessThan(823);
   });
 });

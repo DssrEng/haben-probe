@@ -1047,12 +1047,14 @@ test("Eigene Fußzeile richtet Werte aus und lädt die Einstellung nach dem Spei
     await expect(first).toHaveValue(input);
     expect(await valueX("studio.example")).toBeCloseTo(await valueX("Nur nach Vereinbarung"), 1);
 
-    await page.setViewportSize({ width: 375, height: 812 });
-    const columns = preview.locator(".footer-columns > div");
-    const mobileFirst = (await columns.nth(0).boundingBox())!;
-    const mobileSecond = (await columns.nth(1).boundingBox())!;
-    expect(mobileSecond.y).toBeGreaterThanOrEqual(mobileFirst.y + mobileFirst.height);
-    expect(await valueX("studio.example")).toBeCloseTo(await valueX("Nur nach Vereinbarung"), 1);
+    for (const width of [375, 901]) {
+      await page.setViewportSize({ width, height: 812 });
+      const columns = preview.locator(".footer-columns > div");
+      const firstColumn = (await columns.nth(0).boundingBox())!;
+      const secondColumn = (await columns.nth(1).boundingBox())!;
+      expect(secondColumn.y).toBeGreaterThanOrEqual(firstColumn.y + firstColumn.height);
+      expect(await valueX("studio.example")).toBeCloseTo(await valueX("Nur nach Vereinbarung"), 1);
+    }
     await page.setViewportSize(BREIT);
 
     await page.goto("/rechnungen/neu");
