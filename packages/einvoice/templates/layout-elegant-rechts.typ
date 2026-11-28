@@ -18,11 +18,14 @@
 #let fuss-spalte = {
   set text(size: 7.5pt, fill: muted)
   set par(leading: 0.5em)
-  let spalten = if d.at("footerFormatted", default: none) != none {
-    d.footerFormatted.map(zeilen => zeilen.map(runs => einpassen(formatted(runs), spalte-breite)).join(linebreak()))
-  } else { d.footer.map(zeilen => zeilen.map(z => einpassen(z, spalte-breite)).join(linebreak())) }
+  let spalten = footer-sidebar-cols(spalte-breite)
   stack(spacing: 5mm, ..spalten, ..if legal != none { (text(size: 6.8pt, legal.split(" · ").map(z => einpassen(z, spalte-breite)).join(linebreak())),) })
 }
+
+#let meta-top = 98.46mm
+#let randdaten = box(width: spalte-breite, stack(spacing: 2.2mm, ..d.meta.map(m => angabe(m.label, m.value))))
+#let randfuss = box(width: spalte-breite, fuss-spalte)
+#let passt-rechts() = sidebar-footer-fits(randfuss, randdaten, meta-top)
 
 #set document(title: d.docTitle, author: d.author)
 #set text(font: font.regular, size: 9.8pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
@@ -42,12 +45,14 @@
       place(top + left, dx: 4mm, dy: 210mm, line(length: 4mm, stroke: 0.4pt + rule))
     }
     // Feine Linie in der Akzentfarbe am inneren Rand der Spalte, auf jeder Seite
-    place(top + left, dx: linie-x, dy: 98.46mm, line(angle: 90deg, length: 297mm - 98.46mm - 16mm, stroke: 0.5pt + accent))
+    let ende = if passt-rechts() { 16mm } else { sidebar-footer-margin() }
+    place(top + left, dx: linie-x, dy: 98.46mm, line(angle: 90deg, length: calc.max(0mm, 297mm - 98.46mm - ende), stroke: 0.5pt + accent))
     // Absender, Kontakt, Bank und Steuerdaten unten in der Randspalte, auf jeder Seite
-    place(bottom + left, dx: spalte-x, dy: -16mm, box(width: spalte-breite, fuss-spalte))
+    if passt-rechts() { place(bottom + left, dx: spalte-x, dy: -16mm, randfuss) }
   },
   footer: seitenzahl(),
 )
+#show: body => sidebar-footer-page(passt-rechts, rechts-rand, body)
 
 // Logo rechts bündig mit der Randspalte (bis 200 mm), links bündig mit dem Brief
 #if d.at("logo", default: none) != none {
@@ -63,7 +68,7 @@
   d.recipient.join(linebreak())
 }))
 // Alle Angaben zum Beleg in der Randspalte, auf Höhe des Betreffs
-#place(top + left, dx: spalte-x - links, dy: 98.46mm - oben, box(width: spalte-breite, stack(spacing: 2.2mm, ..d.meta.map(m => angabe(m.label, m.value)))))
+#place(top + left, dx: spalte-x - links, dy: meta-top - oben, randdaten)
 
 #v(98.46mm - oben)
 // Betreff mit Nummer, rechts das Datum (die ersten beiden Angaben des Infoblocks)

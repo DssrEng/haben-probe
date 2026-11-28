@@ -153,3 +153,36 @@ describe("Auszeichnung über mehrere Zeilen einer Spalte", () => {
     expect(spalte![0]).toEqual([{ text: "Hinweis", bold: true, italic: false, underline: false }]);
   });
 });
+
+describe("Ausgerichtete Werte in der eigenen Fußzeile (#2047)", () => {
+  const alignment = { alignValues: true };
+
+  it("setzt Beschriftungen und Werte ohne Trennzeichen für Vorlagen, die nur Text lesen", () => {
+    expect(customFooter(["Tel.: | 030 000000\n*E-Mail:* | _{email}_", "Steuernummer: | {steuernummer}"], values, alignment)).toEqual([
+      ["Tel.: 030 000000", "E-Mail: rechnung@example.com"],
+      ["Steuernummer: 198/113/10010"],
+    ]);
+  });
+
+  it("interpretiert das Trennzeichen erst nach Einschalten der Ausrichtung", () => {
+    const column = "Hinweis: | Büro\n{steuernummer}";
+    expect(customFooter([column], values)).toEqual([["Hinweis: | Büro", "198/113/10010"]]);
+    expect(customFooter([column], values, alignment)).toEqual([["Hinweis: Büro", "198/113/10010"]]);
+  });
+
+  it("erhält normale und weitere senkrechte Striche sowie Striche aus Platzhaltern", () => {
+    const company = { ...values, firma: "Studio: | Nord" };
+    const column = "Büro | Werkstatt\nText: \\| Beispiel\nName: | {firma} | Zentrale\n{firma}";
+    expect(customFooter([column], company, alignment)).toEqual([["Büro | Werkstatt", "Text: | Beispiel", "Name: Studio: | Nord | Zentrale", "Studio: | Nord"]]);
+  });
+
+  it("lässt fehlende Werte weg, behält Leerzeilen und ergänzt die fehlende Steuernummer", () => {
+    const company = { ...values, ustid: "" };
+    const columns = ["Firma: | {firma}\nTelefon: | {telefon}\n\nE-Mail: | {email}", "USt-IdNr.: | {ustid}"];
+    expect(customFooter(columns, company, alignment)).toEqual([["Firma: Testfirma", "", "E-Mail: rechnung@example.com"], ["Steuernummer 198/113/10010"]]);
+  });
+
+  it("behält Angaben in einer Beschriftung, wenn der Wert rechts fehlt", () => {
+    expect(customFooter(["Steuer {steuernummer}: | {telefon}", "Fax {telefon}: | Termine"], values, alignment)).toEqual([["Steuer 198/113/10010:"], []]);
+  });
+});

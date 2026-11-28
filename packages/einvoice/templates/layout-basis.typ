@@ -3,6 +3,7 @@
 // sys.inputs.data (Feldvertrag v1, packages/einvoice/src/layout-schema.ts). Hier wird nichts berechnet.
 
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
+#import "footer-format.typ": footer-wrap, footer-layout-col
 
 #let d = json(bytes(sys.inputs.data))
 #let legal = d.at("legal", default: none)
@@ -49,32 +50,6 @@
 #let fuss-spalten-zahl = d.footer.len() + if legal-zeilen.len() > 0 { 1 } else { 0 }
 #let foot-breite = (satzbreite - 6mm * calc.max(fuss-spalten-zahl - 1, 0)) / calc.max(fuss-spalten-zahl, 1)
 
-// Zeile der eigenen Fußzeile: ein Wort über mehrere Auszeichnungen wird als Ganzes gemessen
-#let footer-zeile(runs) = {
-  let je-zeichen = runs.map(run => run.text.clusters().map(_ => run)).flatten()
-  let marken = ()
-  let wortanfang = 0
-  for wort in runs.map(run => run.text).join("").split(" ") {
-    let laenge = wort.clusters().len()
-    let teil = je-zeichen.slice(wortanfang, calc.min(wortanfang + laenge, je-zeichen.len()))
-    let stuecke = ()
-    for (z, run) in wort.clusters().zip(teil) {
-      if stuecke.len() > 0 and stuecke.at(-1).run == run { stuecke.at(-1).text += z } else { stuecke.push((run: run, text: z)) }
-    }
-    let zu-breit = stuecke.len() > 0 and measure(stuecke.map(s => run-style(s.run, text(s.text))).join()).width > foot-breite
-    marken += range(laenge).map(_ => zu-breit)
-    marken.push(false)
-    wortanfang += laenge + 1
-  }
-  let stelle = 0
-  for run in runs {
-    let zeichen = run.text.clusters()
-    let start = stelle
-    run-style(run, text(zeichen.enumerate().map(((i, z)) => if marken.at(start + i, default: false) { z + "\u{200B}" } else { z }).join("")))
-    stelle += zeichen.len()
-  }
-}
-
 #let footer-col(lines, breite: foot-breite) = {
   set text(size: 7pt, fill: muted)
   set par(leading: 0.45em)
@@ -83,7 +58,7 @@
 #let footer-col-formatted(lines) = {
   set text(size: 7pt, fill: muted)
   set par(leading: 0.45em)
-  context lines.map(footer-zeile).join(linebreak())
+  context lines.map(runs => footer-wrap(runs, foot-breite, run-style)).join(linebreak())
 }
 // Unter den Spalten nur noch, wenn ein Layout es so will (legal-unten); die Basis setzt die Zeile im Fuß selbst (legal-zeile)
 #let legal-foot = none
@@ -116,7 +91,11 @@
     column-gutter: 6mm,
     // Mit look.footerAlign „unten“ stehen die letzten Zeilen auf einer Linie (#2046)
     align: if look.at("footerAlign", default: "oben") == "unten" { bottom } else { top },
-    ..if d.at("footerFormatted", default: none) != none { d.footerFormatted.map(footer-col-formatted) } else { d.footer.map(footer-col) },
+    ..if d.at("footerRows", default: none) != none { d.footerRows.map(zeilen => {
+      set text(size: 7pt, fill: muted)
+      set par(leading: 0.45em)
+      footer-layout-col(zeilen, foot-breite, run-style)
+    }) } else if d.at("footerFormatted", default: none) != none { d.footerFormatted.map(footer-col-formatted) } else { d.footer.map(footer-col) },
     ..if legal-zeilen.len() > 0 { (footer-col(legal-zeilen),) },
   )
   if legal-als-zeile { legal-zeile(linie: linie, linie-farbe: linie-farbe) }
@@ -210,6 +189,35 @@
 #let einpassen(inhalt, breite, mindestens: 6pt) = context {
   let natuerlich = measure(inhalt).width
   if natuerlich <= breite { inhalt } else { text(size: calc.max(mindestens, text.size * (breite / natuerlich)), inhalt) }
+}
+// In der Randspalte stehen die Fußzeilenspalten untereinander.
+#let footer-sidebar-cols(breite) = {
+  let normal(runs) = einpassen(formatted(runs), breite)
+  if d.at("footerRows", default: none) != none {
+    d.footerRows.map(zeilen => footer-layout-col(zeilen, breite, run-style, normal: normal, zeilenabstand: 0.5em))
+  } else if d.at("footerFormatted", default: none) != none {
+    d.footerFormatted.map(zeilen => zeilen.map(normal).join(linebreak()))
+  } else {
+    d.footer.map(zeilen => zeilen.map(zeile => einpassen(zeile, breite)).join(linebreak()))
+  }
+}
+// Der ausgerichtete Fuß kann durch Umbrüche wachsen. Reicht die Höhe der Randspalte nicht, setzt ihn das Layout unten.
+#let sidebar-footer-fits(footer, meta, meta-top) = {
+  let platz = (297mm - meta-top - 16mm - 5mm).to-absolute()
+  d.at("footerRows", default: none) == none or measure(footer).height + measure(meta).height <= platz
+}
+
+#let sidebar-footer-bottom() = block(width: satzbreite, fuss())
+#let sidebar-footer-margin() = calc.max((34mm).to-absolute(), measure(sidebar-footer-bottom()).height + 18.2mm)
+#let sidebar-footer-page(fits, right-margin, body) = context {
+  if fits() { body } else {
+    set page(
+      margin: (top: oben, bottom: sidebar-footer-margin(), left: links, right: right-margin),
+      footer-descent: 10.2mm,
+      footer: { sidebar-footer-bottom(); seitenzahl() },
+    )
+    body
+  }
 }
 #let zusammen(wert) = wert.replace(" – ", "\u{00A0}–\u{00A0}")
 // Beschriftung links, Wert rechtsbündig; passt ein Wert nur neben seine eigene Beschriftung, bekommt die Zeile die ganze

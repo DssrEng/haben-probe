@@ -11,14 +11,19 @@ import type { Letterhead } from "./types.ts";
 import { templateInputs } from "./vorlage-eingaben.ts";
 
 /** Leere Zeilen und Ausrichtung der Spalten im Fuß (#2046), an der Lage der Wörter im gesetzten PDF */
-type Wort = { text: string; y: number };
+type Wort = { text: string; x: number; y: number; end: number };
 
 function worte(pdf: Uint8Array): Wort[] | null {
   const dir = mkdtempSync(join(tmpdir(), "haben-fuss-ausrichtung-"));
   try {
     writeFileSync(join(dir, "beleg.pdf"), pdf);
     const xml = execFileSync("pdftotext", ["-bbox", "-l", "1", join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
-    return [...xml.matchAll(/<word xMin="[\d.]+" yMin="([\d.]+)" xMax="[\d.]+" yMax="[\d.]+">([^<]*)</g)].map((m) => ({ y: Number(m[1]), text: m[2]! }));
+    return [...xml.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)</g)].map((m) => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+      end: Number(m[3]),
+      text: m[4]!,
+    }));
   } catch {
     return null;
   } finally {
@@ -42,7 +47,7 @@ const VORLAGEN: { name: string; layout?: Letterhead["layout"] }[] = [
 const rechnung = (layout: Letterhead["layout"], align: FooterAlign) =>
   renderInvoicePdf({ ...sampleDocument(), ...(layout ? { layout } : {}), options: optionen(align) });
 
-const mahnung = (layout: Letterhead["layout"], align: FooterAlign) =>
+const mahnung = (layout: Letterhead["layout"], align: FooterAlign, options = optionen(align)) =>
   buildDunningPdf({
     level: 2,
     date: "2026-10-16",
@@ -54,7 +59,7 @@ const mahnung = (layout: Letterhead["layout"], align: FooterAlign) =>
     intro: "leider haben wir keinen Zahlungseingang erhalten.",
     closing: "Sollten Sie bereits gezahlt haben, ist dieses Schreiben gegenstandslos.",
     ...(layout ? { layout } : {}),
-    options: optionen(align),
+    options,
   });
 
 /** Höhe der Oberkante eines Worts; die erste Fundstelle von unten, also im Fuß */
@@ -120,5 +125,59 @@ describe("Ausrichtung im Feldvertrag (#2046)", () => {
   it("eine ältere Gestaltung ohne die Wahl steht oben", () => {
     const { footerAlign: _footerAlign, ...aelter } = DEFAULT_OPTIONS;
     expect(look({ options: aelter as typeof DEFAULT_OPTIONS }).footerAlign).toBe("oben");
+  });
+});
+
+describe.skipIf(!hatPdftotext)("Fußzeile: ausgerichtete Werte (#2047)", () => {
+  const columns = [
+    "Web: | WEBMARKE\n*E-Mail:* | POSTMARKE\n\n*Längere Beschriftung:* | WIEDERVORLAGEMARKE Informationen zur Erreichbarkeit",
+    "IBAN: | {iban}\nSteuer: | {steuernummer}",
+    "Weitere Angaben",
+    "NACHBARSPALTE",
+  ];
+  const options = { ...DEFAULT_OPTIONS, footerColumns: columns, footerAlignValues: true };
+  const layouts = [
+    ...VORLAGEN,
+    { name: "Elegant rechts", layout: { id: "elegant", optionen: { fuss: "rechts" } } },
+    { name: "Atelier rechts", layout: { id: "atelier", optionen: { fuss: "rechts" } } },
+  ] satisfies typeof VORLAGEN;
+
+  function wort(alle: Wort[], text: string) {
+    const found = alle.findLast((word) => word.text === text);
+    expect(found, `„${text}“ nicht im PDF`).toBeDefined();
+    return found!;
+  }
+
+  it.each(layouts)("$name richtet Werte aus und bricht lange Werte innerhalb ihrer Spalte um", ({ layout }) => {
+    const words = worte(renderInvoicePdf({ ...sampleDocument(), ...(layout ? { layout } : {}), options }))!;
+    const web = wort(words, "WEBMARKE");
+    const mail = wort(words, "POSTMARKE");
+    const info = wort(words, "Informationen");
+    expect(mail.x).toBeCloseTo(web.x, 1);
+    expect(info.x).toBeCloseTo(web.x, 1);
+    expect(info.y).toBeGreaterThan(mail.y + (mail.y - web.y));
+    if (layout?.optionen?.fuss !== "rechts") {
+      expect(wort(words, "Erreichbarkeit").end).toBeLessThan(wort(words, "Weitere").x);
+    }
+    expect(words.some((word) => word.text === "|")).toBe(false);
+  });
+
+  it.each(layouts)("$name richtet Werte auch auf der Mahnung aus und setzt Nutzereingaben wörtlich", ({ layout }) => {
+    const footerColumns = ['Web: | WEBMARKE\n*E-Mail:* | POSTMARKE\nCode: | #panic("nur Text")', "Steuer: | {steuernummer}"];
+    const words = worte(mahnung(layout, "oben", { ...options, footerColumns }))!;
+    expect(wort(words, "WEBMARKE").x).toBeCloseTo(wort(words, "POSTMARKE").x, 1);
+    expect(words.some((word) => word.text.startsWith("#panic"))).toBe(true);
+  });
+
+  it.each(["elegant", "atelier"])("%s setzt einen zu hohen Randfuß vollständig unten auf das Blatt", (id) => {
+    const long = (marker: string) => `Hinweis: | ${"W".repeat(350)} ${marker}`;
+    const footerColumns = [long("ENDMARKEA"), long("ENDMARKEB"), long("ENDMARKEC"), `Steuer: | {steuernummer}\n${long("ENDMARKED")}`];
+    const words = worte(renderInvoicePdf({ ...sampleDocument(), layout: { id, optionen: { fuss: "rechts" } }, options: { ...options, footerColumns } }))!;
+    for (const text of ["ENDMARKEA", "ENDMARKEB", "ENDMARKEC", "ENDMARKED"]) {
+      const end = wort(words, text);
+      expect(end.y).toBeGreaterThan(290);
+      expect(end.y).toBeLessThan(820);
+    }
+    expect(wort(words, "ENDMARKEA").x).toBeLessThan(wort(words, "ENDMARKED").x);
   });
 });
