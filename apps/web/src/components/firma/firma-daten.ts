@@ -37,6 +37,7 @@ export function firmaDaten({
     registernummer: gesellschaft ? text("registernummer") : company.registernummer,
     geschaeftsfuehrer: gesellschaft ? text("geschaeftsfuehrer") : company.geschaeftsfuehrer,
     aufsichtsratVorsitz: gesellschaft ? text("aufsichtsratVorsitz") : company.aufsichtsratVorsitz,
+    adresszusatz: text("adresszusatz"),
     strasse: text("strasse"),
     plz: text("plz"),
     ort: text("ort"),

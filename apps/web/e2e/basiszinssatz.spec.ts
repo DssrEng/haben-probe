@@ -322,3 +322,22 @@ for (const [geraet, viewport] of [
     await expect(ueberschrift).toBeInViewport();
   });
 }
+
+test("Adresszusatz der Firma wird gespeichert und lässt sich wieder leeren (#923)", async ({ page }) => {
+  await page.goto("/einstellungen?bereich=firma");
+  await page.waitForLoadState("networkidle");
+  const anschrift = page.getByRole("region", { name: "Anschrift" });
+  const zusatz = anschrift.getByLabel("Adresszusatz");
+  await expect(zusatz).toHaveAccessibleDescription(/zwischen Name und Straße/);
+  await zusatz.fill("c/o Musterbüro#12");
+  await speichern(page).click();
+  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+  await page.reload();
+  await expect(zusatz).toHaveValue("c/o Musterbüro#12");
+  // Die anderen Specs lesen die Firma ohne Zusatz
+  await zusatz.fill("");
+  await speichern(page).click();
+  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+  await page.reload();
+  await expect(zusatz).toHaveValue("");
+});

@@ -33,6 +33,7 @@ export function sellerFrom(company: Company, bank: SellerBank | null = null): Se
   const { iban, bic, kontoinhaber, bank: bankName } = bank ?? company;
   return {
     name: company.name,
+    ...(company.adresszusatz ? { adresszusatz: company.adresszusatz } : {}),
     strasse: company.strasse,
     plz: company.plz,
     ort: company.ort,
@@ -70,11 +71,12 @@ function sellerLegalInfo(company: Company): Pick<Seller, "legalInfo"> {
  * Angaben. Bankverbindung und Steuernummer bleiben wie auf dem Beleg.
  */
 export function withCurrentSeller(seller: Seller, company: Company): Seller {
-  const { legalInfo: _snapshot, ...rest } = seller;
-  const { name, strasse, plz, ort } = company;
+  // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg (#923)
+  const { legalInfo: _snapshot, adresszusatz: _damals, ...rest } = seller;
+  const { name, adresszusatz, strasse, plz, ort } = company;
   // Die Bankverbindung der Rechnung lautet auf den damaligen Kontoinhaber: ohne eigenen Eintrag auf den damaligen Firmennamen
   const kontoinhaber = rest.iban ? { kontoinhaber: rest.kontoinhaber?.trim() || rest.name } : {};
-  return { ...rest, name, strasse, plz, ort, ...kontoinhaber, ...sellerLegalInfo(company) };
+  return { ...rest, name, ...(adresszusatz ? { adresszusatz } : {}), strasse, plz, ort, ...kontoinhaber, ...sellerLegalInfo(company) };
 }
 
 /**

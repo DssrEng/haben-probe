@@ -58,3 +58,45 @@ describe.skipIf(!testDatabaseUrl)("Adresszusatz im neuen Brief (Postgres, #914)"
     expect(buyer).not.toHaveProperty("adresszusatz");
   });
 });
+
+/*
+ * Adresszusatz der eigenen Firma (#923), etwa „c/o …“ bei einer Geschäftsanschrift: sellerFrom nimmt ihn in den Absender
+ * jedes Belegs, withCurrentSeller in einem neuen Brief den von heute, wie Name und Anschrift. Daten erfunden.
+ */
+describe.skipIf(!testDatabaseUrl)("Adresszusatz der Firma im Absender (#923)", () => {
+  let doc: typeof import("./invoice-document.ts");
+  type Company = Parameters<typeof import("./invoice-document.ts").sellerFrom>[0];
+  const firma = (extra: Partial<Company> = {}) =>
+    ({
+      name: "Erika Mustermann",
+      adresszusatz: "",
+      strasse: "Lindenstraße 12",
+      plz: "10969",
+      ort: "Berlin",
+      email: "rechnung@mustermann.example",
+      rechtsform: "einzelunternehmen",
+      ...extra,
+    }) as Company;
+
+  beforeAll(async () => {
+    doc = await import("./invoice-document.ts");
+  }, 30_000);
+
+  it("steht im Absender, ohne Zusatz fehlt das Feld", () => {
+    expect(doc.sellerFrom(firma({ adresszusatz: "c/o Musterbüro#12" }))).toMatchObject({
+      name: "Erika Mustermann",
+      adresszusatz: "c/o Musterbüro#12",
+      strasse: "Lindenstraße 12",
+    });
+    expect(doc.sellerFrom(firma())).not.toHaveProperty("adresszusatz");
+  });
+
+  it("nimmt im neuen Brief den heutigen Zusatz und lässt einen alten weg", () => {
+    const damals = doc.sellerFrom(firma({ adresszusatz: "c/o Altbüro" }));
+    expect(doc.withCurrentSeller(damals, firma({ adresszusatz: "c/o Musterbüro#12", strasse: "Welserweg 3" }))).toMatchObject({
+      adresszusatz: "c/o Musterbüro#12",
+      strasse: "Welserweg 3",
+    });
+    expect(doc.withCurrentSeller(damals, firma({ strasse: "Bergstraße 9" }))).not.toHaveProperty("adresszusatz");
+  });
+});

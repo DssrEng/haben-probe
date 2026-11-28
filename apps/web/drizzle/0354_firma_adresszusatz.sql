@@ -1,0 +1,1 @@
+ALTER TABLE "company" ADD COLUMN "adresszusatz" text DEFAULT '' NOT NULL;
