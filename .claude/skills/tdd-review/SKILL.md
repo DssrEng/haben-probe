@@ -33,8 +33,8 @@ Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agen
 - **Nur ein Test, der auf dem Stand des PR rot ist, ist ein Finding.**
 - **Gegenprobe** (`docs/mitwirken.md`, Review, Punkt 2), ausnahmsweise ohne roten Test auf dem PR: beim Verdacht, dass eine neue oder geänderte Stelle, die schreibt, übernimmt, rechnet oder entscheidet, keinen Test hat. Nicht jede Zeile durchprobieren.
   - Zeile probeweise entfernen oder verfälschen, die passenden Tests laufen lassen. Übersprungene Tests zählen nicht, Postgres-Tests also nur mit `TEST_DATABASE_URL`. Bleibt alles grün, einen Test schreiben, der auf dem PR grün und mit der Probeänderung rot ist, mit Werten, die nicht null, 0 oder der Standard sind.
-  - Beleg im Finding („ungetestet“) ist die rote Ausgabe mit der Probeänderung. Danach die Probeänderung zurücksetzen; in Schritt 4 wird nur der Test committet, ein Fix entfällt.
-- Bleibt der Test zu einem vermuteten Fehler grün oder lässt sich der Verdacht nicht testen, wird er verworfen (höchstens als Notiz unter „Nicht belegt“).
+  - Beleg im Finding („ungetestet“) ist die rote Ausgabe mit der Probeänderung. Danach die Probeänderung zurücksetzen.
+- Bleibt der Test zu einem vermuteten Fehler grün, wird bei der Gegenprobe schon ein vorhandener Test rot oder lässt sich der Verdacht nicht testen, wird er verworfen (höchstens als Notiz unter „Nicht belegt“).
 
 ## 3. Findings in den PR posten
 
