@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { recipientLines, senderLine } from "./anschrift.ts";
-import { footerColumns } from "./pdf.ts";
+import { dunningPdfData } from "./dunning.ts";
+import { confirmationPdfData, deliveryNotePdfData } from "./order.ts";
+import { footerColumns, pdfData } from "./pdf.ts";
+import { quotePdfData } from "./quote.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import type { Buyer, Seller } from "./types.ts";
 import { buildEInvoice } from "./xml.ts";
@@ -54,6 +57,53 @@ describe("Adresszusatz der Firma", () => {
       verkaeufer.strasse,
       `${verkaeufer.plz} ${verkaeufer.ort}`,
     ]);
+  });
+
+  it("steht in Rechnung, Angebot, Auftragsbestätigung, Lieferschein und Mahnung in Absenderzeile und Fußzeile", () => {
+    const rechnung = { ...sampleDocument(), seller: verkaeufer };
+    const angebot = {
+      number: "AN-2026-004",
+      issueDate: "2026-09-20",
+      validUntil: "2026-10-20",
+      seller: verkaeufer,
+      buyer: rechnung.buyer,
+      lines: rechnung.lines,
+      totals: rechnung.totals,
+    };
+    const lieferschein = {
+      reference: { kind: "rechnung" as const, number: "2026-034", issueDate: "2026-10-02" },
+      deliveryDate: "2026-09-30",
+      date: "2026-10-02",
+      seller: verkaeufer,
+      buyer: rechnung.buyer,
+      lines: rechnung.lines,
+    };
+    const mahnung = {
+      level: 1 as const,
+      date: "2026-10-16",
+      dueDate: "2026-10-26",
+      seller: verkaeufer,
+      buyer: rechnung.buyer,
+      invoice: { number: "2026-034", issueDate: "2026-09-02", dueDate: "2026-09-16" },
+      amounts: { open: 10_000, fee: 0, interest: 0, total: 10_000 } as never,
+      intro: "leider fehlt Ihre Zahlung.",
+      closing: "Danke.",
+    };
+    const belege = {
+      rechnung: pdfData(rechnung),
+      angebot: quotePdfData(angebot),
+      auftragsbestaetigung: confirmationPdfData(angebot, "2026-09-25"),
+      lieferschein: deliveryNotePdfData(lieferschein),
+      mahnung: dunningPdfData(mahnung),
+    };
+    const absender = senderLine(verkaeufer);
+    for (const [art, daten] of Object.entries(belege)) {
+      expect({ art, senderLine: daten.senderLine, fuss: daten.footer[0]!.slice(0, 3) }).toEqual({
+        art,
+        senderLine: absender,
+        fuss: [verkaeufer.name, "c/o Musterbüro#12", verkaeufer.strasse],
+      });
+    }
   });
 
   it("ist in CII und UBL BT-36, direkt hinter Zeile 1", async () => {
