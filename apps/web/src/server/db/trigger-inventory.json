@@ -3440,8 +3440,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "d64f08739bd8ec914cc63987150809a7a7f67ee4480f9e11477be9b17d50d865",
-      "definitionHash": "f9312cdfacff8b705f2c2995402298d368c1291c5993d4f3449d18966f332aa7"
+      "sourceHash": "e7d3cb3af6f67db920eb8703aa41a9479ce451b167f04bee64d58c6ab025a5bb",
+      "definitionHash": "d537586377fa69768f2a0b2232f0bd390d6ce3615c18190f41b59113fd19785e"
     },
     {
       "name": "public.haben_audit()",

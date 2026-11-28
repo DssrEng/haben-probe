@@ -129,9 +129,10 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     ]);
   });
 
-  // Ältere Einträge ohne Hashes bleiben ungeprüft, wie Spalten, die ein älterer Eintrag nicht kennt; für den Bestand trägt
-  // 0355 die Hashes nachträglich ein (migrate-hash-weggelassene-spalten.test.ts).
-  it("lässt Einträge ohne Hashes aus", async () => {
+  // Ab 0355 hat jede Zeile mit PDF oder XML, die im Audit-Log steht, auch einen Eintrag mit Hashes nach dem Stichtag: vom
+  // Trigger oder aus dem Nachtrag (migrate-hash-weggelassene-spalten.test.ts). Fehlt er, ist das ein Befund, sonst bliebe
+  // die Datei ungeprüft (Review zu #2072).
+  it("meldet eine Zeile ohne Eintrag mit Hashes", async () => {
     const id = await ueberweisung();
     const found = await rolledBack(sql, async (tx) => {
       await tamper(tx, async () => {
@@ -140,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
       });
       return (await problems(tx)).filter((p) => p.art === "siegel");
     });
-    expect(found).toEqual([]);
+    expect(found).toEqual([{ art: "siegel", tabelle: "sepa_transfers", zeile: id, seq: null, befund: "Zeile ohne Hash von PDF und XML im Audit-Log" }]);
   });
 
   // Nur die nur anhängbaren Tabellen gleicht die Prüfung mit dem Audit-Log ab; Zugangsdaten, Logos und versiegelte Rechnungen

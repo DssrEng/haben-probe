@@ -230,4 +230,24 @@ describe.skipIf(!testDatabaseUrl)("Migration: Hashes von PDF und XML im Bestand 
       expect.objectContaining({ tabelle: "vat_return_submissions", zeile: id, befund: "Spalte protocol_pdf weicht vom Audit-Log ab" }),
     ]);
   }, 120_000);
+
+  it("eine Zeile, die beim Update fehlt und danach wiederkommt, ist ein Befund (Review zu #2072)", async () => {
+    const pdf = Buffer.from("%PDF-1.7 Protokoll");
+    const id = await uebermittlung(pdf);
+    await sql.begin(async (tx) => {
+      await tx`create table versteck as select * from vat_return_submissions where id = ${id}`;
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from vat_return_submissions where id = ${id}`;
+    });
+    await migrieren(sql);
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into vat_return_submissions select * from versteck`;
+      await tx`drop table versteck`;
+    });
+    // Ohne Eintrag mit Hashes ließe sich das Protokoll danach still tauschen
+    expect(await problems(sql)).toEqual([
+      { art: "siegel", tabelle: "vat_return_submissions", zeile: id, seq: null, befund: "Zeile ohne Hash von PDF und XML im Audit-Log" },
+    ]);
+  }, 120_000);
 });

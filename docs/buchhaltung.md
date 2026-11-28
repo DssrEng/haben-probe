@@ -59,7 +59,7 @@ Die Trigger oben verhindern Versehen, aber wer die Datenbank direkt ändern kann
 - geänderte, gelöschte oder fehlende Einträge und einen Kopf, der nicht zum Ende passt,
 - gelöschte festgeschriebene Datensätze, festgeschriebene ohne oder mit abweichendem Siegel, aufgehobene Festschreibungen sowie Werte und Zeilen, die ein älteres Siegel nicht abdeckt, und einen Standardwert einer solchen Spalte, der sich nicht auswerten lässt; die Werte dieser Spalte vergleicht die Prüfung erst, wenn der Standardwert zurückgesetzt ist,
 - Siegel, die nicht zu ihrem Eintrag in der Kette passen oder trotz Eintrag fehlen,
-- Zeilen nur anhängbarer Tabellen, die trotz Eintrag im Audit-Log fehlen, von ihm abweichen, auch in PDF oder XML, oder dort gar nicht stehen, und eine solche Tabelle, die sich nicht abgleichen lässt,
+- Zeilen nur anhängbarer Tabellen, die trotz Eintrag im Audit-Log fehlen, von ihm abweichen, auch in PDF oder XML, dort gar nicht oder ohne Hash von PDF und XML stehen, eine solche Tabelle, die sich nicht abgleichen lässt, und einen Stichtag der Hashes (`audit_hash_since`), den kein Eintrag im Audit-Log belegt,
 - abgeschaltete, fehlende oder veränderte Trigger und Funktionen von Haben (Sperren, Änderungsprotokoll, Siegel), veränderte Standardwerte in den versiegelten Tabellen, im Änderungsprotokoll und bei den Siegeln, zusätzliche Trigger auf dem Änderungsprotokoll, Zeilensicherheit, Regeln sowie fremde Objekte, die Aufrufe von Haben übernehmen können,
 - eine abgebrochene Prüfung von Kette und Siegeln, etwa an einer fehlenden Prüffunktion; die übrigen Prüfungen laufen weiter, über Kette und Siegel sagt der Bericht dann nichts aus.
 

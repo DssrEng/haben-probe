@@ -9,7 +9,8 @@
 --    in 0339.
 -- 4. haben_append_only_problems vergleicht die Hashes mit den Spalten, nur aus Einträgen nach dem Stichtag in
 --    audit_hash_since (Tabelle aus 0354): Vorher kann ein Eintrag mit Hashes nur angehängt sein. Der Stichtag gilt als belegt,
---    wenn genau ein Eintrag im Audit-Log ihn nennt und nach ihm liegt; sonst ist das ein eigener Befund.
+--    wenn genau ein Eintrag im Audit-Log ihn nennt und nach ihm liegt; sonst ist das ein eigener Befund. Eine Zeile mit
+--    Eintrag im Audit-Log, aber ohne Eintrag mit Hashes nach dem Stichtag ist ebenfalls ein Befund.
 --
 -- Quelle: GoBD, BMF-Schreiben vom 28.11.2019, Rz. 108 (keine Änderung ohne Kenntlichmachung), am Original gelesen in #861.
 --
@@ -265,6 +266,25 @@ BEGIN
            WHERE l.soll IS DISTINCT FROM t._haben_ist -> l.spalte
            GROUP BY %4$s
            ORDER BY min(l.seq)
+           LIMIT $1
+        $q$, tbl, pk_match, pk_key, zeile_t) USING max_rows, coalesce(stichtag, 0);
+        -- Ab 0355 hat jede Zeile, die im Audit-Log steht, auch einen Eintrag mit Hashes nach dem Stichtag: vom Trigger oder
+        -- aus dem Nachtrag. Fehlt er, etwa weil die Zeile beim Update fehlte und danach zurückkam oder ein alter Trigger sie
+        -- während des Updates eintrug, bliebe die Datei ungeprüft. Zeilen ganz ohne Eintrag meldet schon der Abgleich oben.
+        RETURN QUERY EXECUTE format($q$
+          WITH e AS (
+            SELECT jsonb_populate_record(NULL::%1$I, a.new_value) AS p,
+                   (a.new_value ? 'omitted_sha256' AND a.seq > $2) AS mit_hash
+              FROM audit_log a
+             WHERE a.table_name = %1$L AND a.action = 'INSERT'
+          ), l AS (
+            SELECT DISTINCT ON (%3$s) e.* FROM e ORDER BY %3$s, e.mit_hash DESC
+          )
+          SELECT 'siegel'::text, %1$L::text, %4$s, NULL::bigint, 'Zeile ohne Hash von PDF und XML im Audit-Log'::text
+            FROM l
+            JOIN %1$I t ON %2$s
+           WHERE NOT l.mit_hash
+           ORDER BY 3
            LIMIT $1
         $q$, tbl, pk_match, pk_key, zeile_t) USING max_rows, coalesce(stichtag, 0);
       END IF;

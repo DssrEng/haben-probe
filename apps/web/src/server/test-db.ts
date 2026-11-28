@@ -168,6 +168,9 @@ export async function auditNachtragen(tx: postgres.TransactionSql): Promise<void
     await tx`set local session_replication_role = origin`;
     await tx`insert into audit_hash_since (id, seq) values (1, 0)`;
   }
+  // Wie haben_audit: ab 0355 mit den Hashes von PDF und XML, sonst meldete die Prüfung die Zeile
+  const [hashFunktion] = await tx<{ da: boolean }[]>`select to_regprocedure('haben_audit_omitted_sha256(anyelement)') is not null as da`;
+  const hashes = hashFunktion?.da ? " || haben_audit_omitted_sha256(t)" : "";
   await tx.unsafe(`DO $$
     DECLARE tbl text;
     BEGIN
@@ -176,7 +179,7 @@ export async function auditNachtragen(tx: postgres.TransactionSql): Promise<void
           INSERT INTO audit_log (actor, table_name, row_id, action, old_value, new_value)
           SELECT 'test:leeren', %1$L, coalesce(x.j ->> 'id', (x.j ->> 'year') || coalesce(':' || (x.j ->> 'contact_id'), '')),
                  'INSERT', NULL, x.j
-            FROM (SELECT to_jsonb(t) - haben_audit_omitted_columns() AS j FROM %1$I t) x
+            FROM (SELECT (to_jsonb(t) - haben_audit_omitted_columns())${hashes} AS j FROM %1$I t) x
            WHERE NOT EXISTS (SELECT 1 FROM audit_log a WHERE a.table_name = %1$L)
         $q$, tbl);
       END LOOP;
