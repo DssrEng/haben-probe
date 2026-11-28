@@ -68,6 +68,19 @@ Unter **Einstellungen › Beleggestaltung › Fußzeile** schaltest du von der a
 - Bricht eine Zeile um oder sind die Spalten hoch, wächst der untere Rand mit; es steht dann weniger Inhalt auf der Seite.
 - Dein Text wird nicht übersetzt: Auf englischen Belegen steht er so, wie du ihn schreibst.
 
+Schalte **Werte ausrichten** ein und trenne Beschriftung und Wert mit `: | `. So beginnen die Werte einer Spalte in der Vorschau und in den eingebauten PDF-Layouts an derselben Stelle. Lange Werte brechen unter ihrem Anfang um.
+Auf schmalen Bildschirmen zeigt die Vorschau die ausgerichteten Spalten untereinander.
+
+```text
+Tel.: | {telefon}
+E-Mail: | {email}
+Web: | studio.example
+```
+
+Je Zeile trennt nur das erste `: | `. Für diese Zeichenfolge als normalen Text schreibe `: \| `. Striche in eingesetzten Platzhalterwerten bleiben Text. Eigene Typst-Vorlagen können die Ausrichtung über `footerRows` übernehmen ([Feldvertrag](belegvorlagen.md#felder)).
+
+Reicht der Platz für den ausgerichteten Fuß in der Randspalte von Elegant oder Atelier nicht, steht er im PDF unten auf der Seite.
+
 **Spalten ausrichten** stellt die Spalten **oben** (ab Werk) oder **unten** bündig, auch die der automatischen Fußzeile und die Registerangaben als Spalte. In der Randspalte von Elegant und Atelier stehen die Spalten untereinander, dort wirkt die Einstellung nicht.
 
 ### Pflichtangaben einer GmbH oder UG
