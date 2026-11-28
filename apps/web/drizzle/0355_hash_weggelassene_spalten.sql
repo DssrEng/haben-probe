@@ -8,7 +8,7 @@
 -- 3. Zeilen von vor dieser Migration bekommen einen nachträglichen Eintrag mit ihren Hashes und die Kette einen Hinweis wie
 --    in 0339.
 -- 4. haben_append_only_problems vergleicht die Hashes mit den Spalten, nur aus Einträgen nach dem Stichtag in
---    audit_hash_since (Tabelle aus 0353): Vorher kann ein Eintrag mit Hashes nur angehängt sein. Der Stichtag gilt als belegt,
+--    audit_hash_since (Tabelle aus 0354): Vorher kann ein Eintrag mit Hashes nur angehängt sein. Der Stichtag gilt als belegt,
 --    wenn genau ein Eintrag im Audit-Log ihn nennt und nach ihm liegt; sonst ist das ein eigener Befund.
 --
 -- Quelle: GoBD, BMF-Schreiben vom 28.11.2019, Rz. 108 (keine Änderung ohne Kenntlichmachung), am Original gelesen in #861.
@@ -189,7 +189,7 @@ BEGIN
   -- Triggern anhängen, ohne die Kette zu brechen.
   -- jsonb_populate_record wandelt den Wert in den Zeilentyp, damit etwa Zeitpunkte unabhängig von der Zeitzone der
   -- schreibenden Sitzung verglichen werden. Spalten, die eine spätere Migration ergänzt hat, fehlen in älteren Einträgen
-  -- und bleiben dort ungeprüft. Die Spalten, die haben_audit weglässt (PDF, XML), vergleicht er über ihren SHA-256 (0354).
+  -- und bleiben dort ungeprüft. Die Spalten, die haben_audit weglässt (PDF, XML), vergleicht er über ihren SHA-256 (0355).
   FOREACH tbl IN ARRAY haben_audited_append_only_tables() LOOP
     IF to_regclass(tbl) IS NULL THEN
       RETURN QUERY SELECT 'siegel'::text, tbl, NULL::text, NULL::bigint, 'Tabelle fehlt'::text;
@@ -241,7 +241,7 @@ BEGIN
          LIMIT $1
       $q$, tbl, pk_match, pk_key, zeile_t, zeile_l, abweichung) USING max_rows;
       -- PDF und XML (#2038): maßgeblich ist je Spalte der erste INSERT-Eintrag nach dem Stichtag (audit_hash_since), der
-      -- ihren Hash nennt, bei Zeilen von vor 0354 der Nachtrag der Migration. Ein angehängter Eintrag ohne diese Spalte, etwa
+      -- ihren Hash nennt, bei Zeilen von vor 0355 der Nachtrag der Migration. Ein angehängter Eintrag ohne diese Spalte, etwa
       -- mit leerem omitted_sha256, ersetzt ihn nicht; einer vor dem Stichtag zählt gar nicht. Fehlt die Zeile des Stichtags,
       -- zählen alle Einträge; das ist oben schon ein Befund. Ist omitted_sha256 kein Objekt, bricht jsonb_each ab und die
       -- Tabelle meldet unten, dass der Abgleich nicht möglich ist.

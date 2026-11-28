@@ -156,7 +156,7 @@ export function leeren(sql: postgres.Sql) {
 
 /**
  * Trägt jede Zeile der nur anhängbaren Tabellen ohne Eintrag ins Audit-Log ein (wie der Nachtrag in 0339), nach einem
- * geleerten `audit_log`. Der Stichtag der Hashes (`audit_hash_since`, 0354) beginnt dann wieder bei 0, mit eigenem
+ * geleerten `audit_log`. Der Stichtag der Hashes (`audit_hash_since`, 0355) beginnt dann wieder bei 0, mit eigenem
  * Eintrag, sonst meldete die Prüfung ihn als nicht belegt.
  */
 export async function auditNachtragen(tx: postgres.TransactionSql): Promise<void> {
