@@ -63,8 +63,8 @@ export const DURCHLAEUFE = {
   "rechnungen-angebote": 49,
   // Warteschlange der KI-Auslesung (#1735): nur dieser Server liest Belege mit dem nachgebauten Dienst auf KI_PORT aus
   "ki-warteschlange": 50,
-  // Amazon Datenabruf (#1947): nur dieser Server fragt die nachgebaute SP-API auf AMAZON_PORT
-  "amazon-abruf": 51,
+  // Amazon Datenabruf (#1947): nur dieser Server fragt die nachgebaute SP-API auf AMAZON_PORT; 53, weil KI_PORT belegt
+  "amazon-abruf": 53,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
