@@ -20,7 +20,7 @@ Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agen
 
 - Diff holen (`git fetch origin main <branch>`, `git diff origin/main...<branch>`) und **sofort** reviewen. Vorher keine Test-Suite laufen lassen.
 - Mit `git merge-tree --write-tree origin/main <branch>` prüfen, ob der Branch noch konfliktfrei auf `main` passt.
-- Gesucht werden echte Fehler: falsche Logik, Randfälle (null, leer, Grenzwerte, Vorzeichen, Gutschriften), Fehlerbehandlung, Race Conditions, Sicherheitslücken, Regressionen gegenüber dem bisherigen Verhalten. Auch die anderen Stellen ansehen, die die geänderten Funktionen oder Daten nutzen.
+- Gesucht werden echte Fehler: falsche Logik, Randfälle (null, leer, Grenzwerte, Vorzeichen, Gutschriften), Fehlerbehandlung, Race Conditions, Sicherheitslücken, Regressionen gegenüber dem bisherigen Verhalten, neue oder geänderte Logik ohne Test (Gegenprobe, Schritt 2). Auch die anderen Stellen ansehen, die die geänderten Funktionen oder Daten nutzen.
 - Fachlich in Haben besonders: Buchungen in **SKR03 und SKR04**, **Ist und Soll**, **Einzelunternehmen und GmbH**; Abgleich Journal ↔ Voranmeldung/EÜR, E-Bilanz, DATEV-Export; GoBD-Sperren und Siegel; Geld in ganzen Cent. Hängt ein Detail an Steuerrecht oder einem Format, die Quelle nennen (`docs/entwicklung.md`, Konventionen, „Quellen statt Gedächtnis“).
 - Keine Anmerkungen zu Stil, Namen oder Geschmack.
 
@@ -31,10 +31,10 @@ Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agen
   - Server mit Datenbank: Postgres-Test neben dem Modul in `apps/web/src/server/modules/`, mit `TEST_DATABASE_URL` (ohne die Variable wird er übersprungen und beweist nichts; ohne Bun im Dev-Container nach Skill `checks`).
   - Was ein Nutzer klickt: Playwright in `apps/web/e2e/`, nur wenn es nicht anders geht.
 - **Nur ein Test, der auf dem Stand des PR rot ist, ist ein Finding.**
-- **Gegenprobe** (`docs/mitwirken.md`, Review, Punkt 2) für neue oder geänderte Logik, die schreibt, übernimmt, rechnet oder entscheidet, und ausnahmsweise ohne roten Test auf dem PR:
-  - Zeile probeweise entfernen oder verfälschen, die passenden Tests laufen lassen. Bleibt alles grün, einen Test schreiben, der auf dem PR grün und mit der Probeänderung rot ist, mit Werten, die nicht null, 0 oder der Standard sind.
+- **Gegenprobe** (`docs/mitwirken.md`, Review, Punkt 2), ausnahmsweise ohne roten Test auf dem PR: beim Verdacht, dass eine neue oder geänderte Stelle, die schreibt, übernimmt, rechnet oder entscheidet, keinen Test hat. Nicht jede Zeile durchprobieren.
+  - Zeile probeweise entfernen oder verfälschen, die passenden Tests laufen lassen. Übersprungene Tests zählen nicht, Postgres-Tests also nur mit `TEST_DATABASE_URL`. Bleibt alles grün, einen Test schreiben, der auf dem PR grün und mit der Probeänderung rot ist, mit Werten, die nicht null, 0 oder der Standard sind.
   - Beleg im Finding („ungetestet“) ist die rote Ausgabe mit der Probeänderung. Danach die Probeänderung zurücksetzen; in Schritt 4 wird nur der Test committet, ein Fix entfällt.
-- Bleibt ein anderer Test grün oder lässt sich der Verdacht nicht testen, wird er verworfen (höchstens als Notiz unter „Nicht belegt“).
+- Bleibt der Test zu einem vermuteten Fehler grün oder lässt sich der Verdacht nicht testen, wird er verworfen (höchstens als Notiz unter „Nicht belegt“).
 
 ## 3. Findings in den PR posten
 
