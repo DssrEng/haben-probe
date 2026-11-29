@@ -127,7 +127,7 @@ export function documentPosting(
 }
 
 /** Gegenkonto eines Belegs: Verbindlichkeiten (über die Bank), Kasse oder Privateinlage bzw. Gesellschafter-Verrechnungskonto */
-function gegenkonto(payment: DocumentPayment, kontenrahmen: Kontenrahmen, rechtsform: Rechtsform): string {
+export function gegenkonto(payment: DocumentPayment, kontenrahmen: Kontenrahmen, rechtsform: Rechtsform): string {
   if (payment === "privat") return ownerAccount(kontenrahmen, rechtsform, "einlage");
   return payment === "kasse" ? ACCOUNTS[kontenrahmen].kasse : ACCOUNTS[kontenrahmen].verbindlichkeiten;
 }

@@ -77,7 +77,7 @@ Ein privat oder bar aus der [Kasse](kasse.md) bezahlter Beleg ist damit erledigt
 
 ### Zahlung zum Beleg
 
-Liegt der Tag, an dem die Steuer entsteht, vor dem Belegdatum (§ 13b, Erwerb) und ist der Beleg privat oder bar bezahlt, bucht Haben ihn wie einen über die Bank bezahlten gegen Verbindlichkeiten und die Zahlung als eigene Buchung zum Belegdatum, Herkunft „Zahlung zum Beleg“. Bar bezahlt hängt die Zeile im [Kassenbuch](kasse.md) an dieser Buchung. Ein Storno nimmt beide zurück.
+Liegt der Tag, an dem die Steuer entsteht, vor dem Belegdatum (§ 13b, Erwerb) und ist der Beleg privat oder bar bezahlt, bucht Haben ihn wie einen über die Bank bezahlten gegen Verbindlichkeiten und die Zahlung als eigene Buchung zum Belegdatum, Herkunft „Zahlung zum Beleg“. Bar bezahlt hängt die Zeile im [Kassenbuch](kasse.md) an dieser Buchung. Ein Storno nimmt beide zurück, die Zahlung nie vor ihrem eigenen Datum. Mit [DATEV-Personenkonten](auswertungen.md) und ohne Lieferanten aus den Kontakten bleibt es bei einer Buchung zum Belegdatum, weil der Export Buchungen auf Verbindlichkeiten ohne Kreditor ablehnt.
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |

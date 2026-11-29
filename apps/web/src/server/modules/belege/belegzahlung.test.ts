@@ -44,22 +44,22 @@ describe.skipIf(!testDatabaseUrl)("§ 13b bar oder privat bezahlt: Beleg zum Tag
               ${versteuerung}, ${kontenrahmen}, 2026)`;
   }
 
-  async function beleg(input: { datum: string; payment: "kasse" | "privat"; von?: string; bis?: string; netto?: number }) {
+  async function beleg(input: { datum: string; payment: "kasse" | "privat"; von?: string; bis?: string | null; netto?: number; rc?: "eu" | "ig_erwerb" }) {
     lauf++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 95, lauf % 251, Math.floor(lauf / 251)]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `bz-${lauf}.jpg` });
     await documents.updateDocument(actor, id, {
       supplierName: "Beispiel Cloud Ltd.",
-      supplierUstId: "",
+      supplierUstId: input.rc === "ig_erwerb" ? "ATU12345675" : "",
       invoiceNumber: `BZ-${lauf}`,
       documentDate: input.datum,
       dueDate: null,
       serviceFrom: input.von ?? "2026-10-01",
-      serviceTo: input.bis ?? "2026-10-31",
-      category: "software",
+      serviceTo: input.bis === undefined ? "2026-10-31" : input.bis,
+      category: input.rc === "ig_erwerb" ? "wareneinkauf" : "software",
       payment: input.payment,
       note: "",
-      reverseCharge: "eu",
+      reverseCharge: input.rc ?? "eu",
       currency: "EUR",
       exchangeRate: null,
       // Die Steuer nach § 13b rechnet Haben beim Speichern selbst aus Netto und Satz
@@ -146,6 +146,64 @@ describe.skipIf(!testDatabaseUrl)("§ 13b bar oder privat bezahlt: Beleg zum Tag
       )[0]?.saldo,
     ).toBe(0);
     await ohneAbweichung(2026);
+  });
+
+  it("Storno im Folgejahr: Ausgabe im Jahr der Zahlung bleibt, der Storno mindert das neue Jahr", async () => {
+    await firma();
+    const id = await beleg({ datum: "2026-11-03", payment: "privat" });
+    // Oktober und November gemeldet: der Storno vom 10.01. bleibt im neuen Jahr (cancellationDate)
+    await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 10, 'sent', 0, 0, 0, 0, now()),
+      (2026, 11, 'sent', 0, 0, 0, 0, now())`;
+    await cancellation.cancelDocument(actor, id, {}, "2027-01-10");
+    expect([await software(2026), await software(2027)]).toEqual([100_000, -100_000]);
+    await ohneAbweichung(2026);
+    await ohneAbweichung(2027);
+  });
+
+  it("mit Privatanteil: EÜR und Gegenprobe nach der DATEV-Formel ohne Abweichung", async () => {
+    await firma();
+    lauf++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 96, lauf % 251, Math.floor(lauf / 251)]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `bz-${lauf}.jpg` });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Beispiel Cloud Ltd.",
+      supplierUstId: "",
+      invoiceNumber: `BZ-${lauf}`,
+      documentDate: "2026-11-03",
+      dueDate: null,
+      serviceFrom: "2026-10-01",
+      serviceTo: "2026-10-31",
+      category: "software",
+      payment: "privat",
+      note: "",
+      privateShare: 30,
+      reverseCharge: "eu",
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 1900, net: 100_000, tax: 0 }],
+    });
+    await documents.bookDocument(actor, id);
+    expect(await software(2026)).toBe(70_000);
+    await ohneAbweichung(2026);
+  });
+
+  it("mit DATEV-Personenkonten und ohne Lieferanten aus den Kontakten: eine Buchung zum Belegdatum wie bisher", async () => {
+    await firma();
+    await sql`update company set datev_personenkonten_ab = 2026`;
+    const id = await beleg({ datum: "2026-11-03", payment: "privat" });
+    expect(await buchungen(id)).toEqual([{ source_type: "document", date: "2026-11-03", soll: 119_000 }]);
+  });
+
+  it("Erwerb privat bezahlt, Lieferung im Oktober, Rechnung im Januar: Kz 89 im November, Ausgabe im Januar", async () => {
+    await firma();
+    const id = await beleg({ datum: "2027-01-10", payment: "privat", rc: "ig_erwerb", von: "2026-10-20", bis: null });
+    expect(await buchungen(id)).toEqual([
+      { source_type: "document", date: "2026-11-30", soll: 119_000 },
+      { source_type: "belegzahlung", date: "2027-01-10", soll: 100_000 },
+    ]);
+    expect((await figures.computeVatFigures({ year: 2026, month: 11 })).kz89).toBe(100_000);
+    await ohneAbweichung(2026);
+    await ohneAbweichung(2027);
   });
 
   it("Gutschrift und Rechnung im Monat der Leistung: eine Buchung zum Belegdatum wie bisher", async () => {
