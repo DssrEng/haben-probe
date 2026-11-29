@@ -33,9 +33,7 @@ export function ContactAddressFields({
       <Field label="Adresszusatz" hint="Abteilung, c/o, Gebäude">
         {(control) => <input {...control} name="adresszusatz" defaultValue={initial.adresszusatz ?? ""} maxLength={100} autoComplete="off" />}
       </Field>
-      <Field label="Straße und Hausnummer">
-        {(control) => <input {...control} name="strasse" defaultValue={initial.strasse} autoComplete="off" />}
-      </Field>
+      <Field label="Straße und Hausnummer">{(control) => <input {...control} name="strasse" defaultValue={initial.strasse} autoComplete="off" />}</Field>
       <div className="form-row cols-address">
         <Field label="PLZ" describedBy={describedBy} error={plzFehler}>
           {(control) => (
