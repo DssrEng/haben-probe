@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { CertificateStatus, TestOnlyToggle } from "../../components/ElsterSubmit.tsx";
+import { CertificateStatus, HerstellerIdFehlt, sendeStand, TestOnlyToggle } from "../../components/ElsterSubmit.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
@@ -48,60 +48,26 @@ export function Postfach({ data }: { data: Data }) {
     });
   }
 
+  const autoAn = auto.enabled && <AutoAbrufAn auto={auto} busy={busy} onAus={() => void turnOff()} />;
+  // Mit ERiC, aber ohne eigene Hersteller-ID nimmt ERiC keinen Abruf an, auch keinen zum Test (#2156). Ein früher
+  // eingeschalteter automatischer Abruf lässt sich trotzdem ausschalten, das löscht die gespeicherte PIN.
+  if (sendeStand(data) === "ohne-hersteller-id") {
+    return (
+      <div className="grid-main">
+        <Bescheide data={data} />
+        <section className="card" aria-labelledby="postfach-abruf-heading">
+          <h2 id="postfach-abruf-heading">Postfach abrufen</h2>
+          <HerstellerIdFehlt zum="Abrufen" />
+          <NoticeBanner notice={notice} />
+          {autoAn}
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="grid-main">
-      <section className="card" aria-labelledby="postfach-heading">
-        <h2 id="postfach-heading">Bescheide aus dem ELSTER-Postfach</h2>
-        {data.documents.length === 0 ? (
-          <p className="muted" style={{ margin: 0 }}>
-            Noch nichts abgeholt. Mit „Postfach abrufen“ holst du Bescheide (wenn du in Mein ELSTER der elektronischen Bekanntgabe zugestimmt hast) und
-            Mitteilungen des Finanzamts hierher.
-          </p>
-        ) : (
-          <ScrollTable className="report-table">
-            <thead>
-              <tr>
-                <th scope="col">Dokument</th>
-                <th scope="col">Jahr</th>
-                <th scope="col">Einspruch bis</th>
-                <th scope="col">Geprüft</th>
-                <th scope="col">Abgeholt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.documents.map((d) => (
-                <tr key={d.id}>
-                  <td>
-                    <a href={`/api/postfach/${d.id}`} target="_blank" rel="noreferrer">
-                      {d.dateibezeichnung || d.filename}
-                    </a>
-                    <div className="small muted">
-                      {DATENART_LABEL[d.datenart] ?? d.datenart}
-                      {d.bescheiddatum ? ` vom ${d.bescheiddatumIso ? formatDate(d.bescheiddatumIso) : d.bescheiddatum}` : ""}
-                      {d.test ? " · Test" : ""}
-                    </div>
-                  </td>
-                  <td>{d.veranlagungszeitraum || "–"}</td>
-                  <td className="small">
-                    {d.frist ? (
-                      <span style={d.frist.fristende >= data.today ? { fontWeight: 600 } : { color: "var(--muted)" }}>{formatDate(d.frist.fristende)}</span>
-                    ) : (
-                      "–"
-                    )}
-                  </td>
-                  <td className="small">{d.frist ? <ErledigtKnopf dokument={d} /> : "–"}</td>
-                  <td className="small">{formatDateTime(d.fetchedAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </ScrollTable>
-        )}
-        {data.documents.length > 0 && (
-          <p className="small muted" style={{ margin: 0 }}>
-            Bis zum Datum unter „Einspruch bis“ kannst du Einspruch einlegen.
-          </p>
-        )}
-      </section>
+      <Bescheide data={data} />
       <form ref={form} className="card" onSubmit={onSubmit} aria-label="Postfach abrufen" noValidate>
         <h2>Postfach abrufen</h2>
         <p className="small muted" style={{ margin: 0 }}>
@@ -131,31 +97,89 @@ export function Postfach({ data }: { data: Data }) {
             {busy ? "Läuft …" : live ? (savePin ? "Abrufen und automatisch einschalten" : "Postfach abrufen") : "Testweise abrufen"}
           </button>
         </div>
-        {auto.enabled ? (
-          <div
-            className="banner banner-info"
-            role="status"
-            style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}
-          >
-            <span>
-              Automatischer Abruf ist an{auto.since ? ` seit ${formatDate(auto.since)}` : ""}.
-              {auto.lastLive
-                ? ` Letzter Abruf ${formatDateTime(auto.lastLive.createdAt)}${auto.lastLive.ok ? "" : ` (Fehler: ${auto.lastLive.message})`}.`
-                : ""}
-            </span>
-            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void turnOff()}>
-              Ausschalten
-            </button>
-          </div>
-        ) : (
-          live && (
+        {autoAn ||
+          (live && (
             <p className="small muted" style={{ margin: 0 }}>
               Mit gespeicherter PIN ruft Haben das Postfach einmal am Tag selbst ab und bestätigt die Abholung. Die PIN liegt dann verschlüsselt wie das
               Zertifikat in der Datenbank.
             </p>
-          )
-        )}
+          ))}
       </form>
+    </div>
+  );
+}
+
+function Bescheide({ data }: { data: Data }) {
+  return (
+    <section className="card" aria-labelledby="postfach-heading">
+      <h2 id="postfach-heading">Bescheide aus dem ELSTER-Postfach</h2>
+      {data.documents.length === 0 ? (
+        <p className="muted" style={{ margin: 0 }}>
+          Noch nichts abgeholt. Mit „Postfach abrufen“ holst du Bescheide (wenn du in Mein ELSTER der elektronischen Bekanntgabe zugestimmt hast) und
+          Mitteilungen des Finanzamts hierher.
+        </p>
+      ) : (
+        <ScrollTable className="report-table">
+          <thead>
+            <tr>
+              <th scope="col">Dokument</th>
+              <th scope="col">Jahr</th>
+              <th scope="col">Einspruch bis</th>
+              <th scope="col">Geprüft</th>
+              <th scope="col">Abgeholt</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.documents.map((d) => (
+              <tr key={d.id}>
+                <td>
+                  <a href={`/api/postfach/${d.id}`} target="_blank" rel="noreferrer">
+                    {d.dateibezeichnung || d.filename}
+                  </a>
+                  <div className="small muted">
+                    {DATENART_LABEL[d.datenart] ?? d.datenart}
+                    {d.bescheiddatum ? ` vom ${d.bescheiddatumIso ? formatDate(d.bescheiddatumIso) : d.bescheiddatum}` : ""}
+                    {d.test ? " · Test" : ""}
+                  </div>
+                </td>
+                <td>{d.veranlagungszeitraum || "–"}</td>
+                <td className="small">
+                  {d.frist ? (
+                    <span style={d.frist.fristende >= data.today ? { fontWeight: 600 } : { color: "var(--muted)" }}>{formatDate(d.frist.fristende)}</span>
+                  ) : (
+                    "–"
+                  )}
+                </td>
+                <td className="small">{d.frist ? <ErledigtKnopf dokument={d} /> : "–"}</td>
+                <td className="small">{formatDateTime(d.fetchedAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </ScrollTable>
+      )}
+      {data.documents.length > 0 && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Bis zum Datum unter „Einspruch bis“ kannst du Einspruch einlegen.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function AutoAbrufAn({ auto, busy, onAus }: { auto: Data["autoFetch"]; busy: boolean; onAus: () => void }) {
+  return (
+    <div
+      className="banner banner-info"
+      role="status"
+      style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}
+    >
+      <span>
+        Automatischer Abruf ist an{auto.since ? ` seit ${formatDate(auto.since)}` : ""}.
+        {auto.lastLive ? ` Letzter Abruf ${formatDateTime(auto.lastLive.createdAt)}${auto.lastLive.ok ? "" : ` (Fehler: ${auto.lastLive.message})`}.` : ""}
+      </span>
+      <button type="button" className="btn btn-danger" disabled={busy} onClick={onAus}>
+        Ausschalten
+      </button>
     </div>
   );
 }
