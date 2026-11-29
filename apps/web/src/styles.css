@@ -478,7 +478,7 @@ code { overflow-wrap: anywhere; }
 .optionsliste-name { display: flex; flex-direction: column; }
 .optionsliste-beschreibung { font-size: 12px; font-weight: 400; color: var(--muted); }
 /* Grau wie die Beschreibung: Warnfarbe zöge bei jedem Öffnen den Blick, auch wenn der Eintrag einen nicht betrifft */
-.optionsliste-grund { font-size: 12px; font-weight: 400; color: var(--muted); }
+.optionsliste-grund { display: flex; align-items: flex-start; gap: 4px; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
 .combobox-option.gesperrt { color: var(--muted); cursor: default; }
 .combobox-option.gesperrt:hover:not(.active) { background: transparent; }
 .optionsliste-mit-haken .combobox-option { position: relative; padding-right: 36px; }

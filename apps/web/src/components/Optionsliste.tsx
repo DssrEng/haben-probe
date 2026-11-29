@@ -243,8 +243,10 @@ function OptionsZeile({
         </span>
       )}
       {eintrag.gesperrt != null && (
+        // Eigene Zeile mit Symbol davor, damit der graue Grund nicht wie ein Teil der Beschreibung wirkt
         <span id={ids.grund} className="optionsliste-grund">
-          {eintrag.gesperrt}
+          <Icon name="info" size={14} />
+          <span>{eintrag.gesperrt}</span>
         </span>
       )}
       {markiert}

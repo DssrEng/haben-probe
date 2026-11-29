@@ -45,7 +45,7 @@ describe("Optionsliste", () => {
       '<div role="none" class="combobox-option gesperrt"><div id="l-0" role="option" tabindex="-1" aria-selected="false" aria-disabled="true" aria-describedby="l-0-beschreibung l-0-grund" class="optionsliste-name"><span>Kleinunternehmer</span></div>',
     );
     expect(html).toContain('<span id="l-0-beschreibung" class="optionsliste-beschreibung">Ohne Umsatzsteuer.</span>');
-    expect(html).toContain('<span id="l-0-grund" class="optionsliste-grund">Nur mit der Regelung.</span>');
+    expect(html).toContain('<span id="l-0-grund" class="optionsliste-grund"><svg data-icon="info"');
   });
 
   it("setzt den Haken nur am gewählten Eintrag und nur, wenn die Liste ihn will", () => {
