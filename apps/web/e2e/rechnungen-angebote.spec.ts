@@ -1237,13 +1237,14 @@ test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahm
       await expect(vorschau.getByRole("link", { name: "PDF öffnen" }), url).toBeVisible();
       await expect(vorschau.getByRole("link", { name: "PDF öffnen" })).toHaveAttribute("href", pdf);
       await expect(vorschau.getByRole("link", { name: "PDF öffnen" })).toHaveAttribute("target", "_blank");
+      // Herunterladen steht in beiden Fällen nur im Seitenkopf, bei Rechnung und Angebot als „PDF herunterladen“, beim Beleg als „Original herunterladen“
+      await expect(vorschau.getByRole("link", { name: /herunterladen/ })).toHaveCount(0);
+      await expect(seite.locator(".page-head").locator(`a[href="${pdf}?download"]`)).toBeVisible();
       if (anzeige) {
         await expect(vorschau.locator("iframe")).toHaveAttribute("src", `${pdf}#view=Fit`);
-        await expect(vorschau.getByRole("link", { name: "PDF herunterladen" })).toHaveCount(0);
       } else {
         await expect(vorschau.locator("iframe")).toHaveCount(0);
-        await expect(vorschau).toContainText("Dein Browser zeigt PDFs nicht auf der Seite an.");
-        await expect(vorschau.getByRole("link", { name: "PDF herunterladen" })).toHaveAttribute("href", `${pdf}?download`);
+        await expect(vorschau).toContainText("Dein Browser zeigt das PDF hier nicht an.");
       }
     }
     if (!anzeige) expect(geladen).toEqual([]);

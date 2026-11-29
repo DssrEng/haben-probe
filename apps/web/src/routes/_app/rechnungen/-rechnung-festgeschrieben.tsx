@@ -52,11 +52,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
       <NoticeBanner notice={notice} />
 
       <div className="grid-main">
-        <PdfVorschau
-          src={`/api/rechnung/${invoice.id}/pdf`}
-          download={`/api/rechnung/${invoice.id}/pdf?download`}
-          title={`PDF der Rechnung ${invoice.number}`}
-        />
+        <PdfVorschau src={`/api/rechnung/${invoice.id}/pdf`} title={`PDF der Rechnung ${invoice.number}`} />
         <div className="stack">
           <RechnungAngaben data={data} cancelled={cancelled} />
 

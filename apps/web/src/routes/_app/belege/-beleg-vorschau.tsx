@@ -6,7 +6,7 @@ export type Detail = Awaited<ReturnType<typeof getDocumentDetail>>;
 export function Preview({ doc }: { doc: Detail["document"] }) {
   const src = `/api/beleg/${doc.id}`;
   if (doc.mimeType === "application/pdf") {
-    return <PdfVorschau src={src} download={`${src}?download`} title={`Beleg ${doc.filename}`} rahmen="doc-preview" />;
+    return <PdfVorschau src={src} title={`Beleg ${doc.filename}`} rahmen="doc-preview" />;
   }
   if (doc.mimeType.startsWith("image/") && doc.mimeType !== "image/heic") {
     return <img className="doc-image" src={src} alt={`Beleg ${doc.filename}`} />;

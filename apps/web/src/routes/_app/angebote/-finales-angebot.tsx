@@ -68,7 +68,7 @@ export function FinalQuote({ data }: { data: Detail }) {
       <NoticeBanner notice={notice} />
 
       <div className="grid-main">
-        <PdfVorschau src={`/api/angebot/${quote.id}`} download={`/api/angebot/${quote.id}?download`} title={`PDF des Angebots ${quote.number}`} />
+        <PdfVorschau src={`/api/angebot/${quote.id}`} title={`PDF des Angebots ${quote.number}`} />
         <div className="stack">
           <AnswerCard data={data} finalAbschlaege={finalAbschlaege} busy={busy} setDecision={setDecision} onInvoice={onInvoice} />
 
