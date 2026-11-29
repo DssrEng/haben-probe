@@ -1,0 +1,128 @@
+import { roundHalfAwayFromZero, type Cents } from "./money.ts";
+import { anteil13b, type Steuer13b } from "./steuer13b-anteile.ts";
+
+/*
+ * Teilleistungen je Monat bei § 13b Abs. 1 UStG (#2182). Ist eine EU-Leistung über mehrere Monate in monatliche
+ * Teilleistungen aufgeteilt (Abo, Wartung, Miete von Software), entsteht die Steuer je Teilleistung mit Ablauf des Monats,
+ * in dem sie endet (§ 13b Abs. 4 Satz 1 mit § 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG, UStAE 13.4); wird vorher
+ * gezahlt, insoweit mit Ablauf des Monats der Zahlung (§ 13b Abs. 4 Satz 2 UStG).
+ *
+ * Haben kennt die Preise der einzelnen Teilleistungen nicht und verteilt deshalb gleichmäßig (Entscheidung des
+ * Maintainers): je Satz Netto und Steuer durch die Zahl der Teilleistungen, abgeschnitten, der Rest auf die letzte. Hier
+ * stehen die Monate, der Plan und was bis zum Ende eines Monats entstanden ist; gebucht wird in der App.
+ */
+
+/** Höchstens so viele Teilleistungen; mehr hält die Prüfung am Beleg auf (fünf Jahre in Monaten) */
+export const MAX_TEILLEISTUNGEN_13B = 60;
+
+const tage = (jahr: number, monat: number) => new Date(Date.UTC(jahr, monat, 0)).getUTCDate();
+const iso = (jahr: number, monat: number, tag: number) => new Date(Date.UTC(jahr, monat - 1, tag)).toISOString().slice(0, 10);
+
+/** Letzter Tag des Monats von `datum` */
+const monatsende = (datum: string) => {
+  const jahr = Number(datum.slice(0, 4));
+  const monat = Number(datum.slice(5, 7));
+  return iso(jahr, monat, tage(jahr, monat));
+};
+
+/**
+ * Letzter Tag des k-ten Monatsabschnitts ab `von`: der Tag vor dem k-ten Monatstag nach `von`; fehlt dieser Tag im Monat
+ * (Beginn am 31.), der letzte Tag des Monats (§ 188 Abs. 2 und 3 BGB).
+ */
+function abschnittsende(von: string, k: number): string {
+  const jahr = Number(von.slice(0, 4));
+  const monat = Number(von.slice(5, 7)) + k;
+  const tag = Number(von.slice(8, 10));
+  const ziel = new Date(Date.UTC(jahr, monat - 1, 1));
+  const zielJahr = ziel.getUTCFullYear();
+  const zielMonat = ziel.getUTCMonth() + 1;
+  if (tag > tage(zielJahr, zielMonat)) return iso(zielJahr, zielMonat, tage(zielJahr, zielMonat));
+  return iso(zielJahr, zielMonat, tag - 1);
+}
+
+/**
+ * Monatsenden der Teilleistungen von `von` bis `bis`, je Monatsabschnitt eines (auch doppelt, wenn zwei Abschnitte im
+ * selben Monat enden): Beispiel 15.01.–14.04. ergibt Februar, März, April, Beginn am Monatsersten wie Kalendermonate.
+ * Die Zählung bricht nach MAX_TEILLEISTUNGEN_13B + 1 Abschnitten ab; mehr als die Grenze heißt dann „zu viele“.
+ */
+export function teilleistungsmonate(von: string, bis: string): string[] {
+  const enden: string[] = [];
+  for (let k = 1; enden.length <= MAX_TEILLEISTUNGEN_13B; k += 1) {
+    const ende = abschnittsende(von, k);
+    // Vergleich der Schreibweise JJJJ-MM-TT
+    enden.push(monatsende(ende < bis ? ende : bis));
+    if (ende >= bis) break;
+  }
+  return enden;
+}
+
+/** Enden die Teilleistungen in mehr als einem Monat? Nur dann ändert das Häkchen etwas */
+export function mehrereTeilleistungsmonate(von: string | null | undefined, bis: string | null | undefined): boolean {
+  if (!von || !bis || von > bis) return false;
+  return new Set(teilleistungsmonate(von, bis)).size > 1;
+}
+
+/** Ein Tag des Plans: bis hierhin sind `teile` Teilleistungen ausgeführt, kumuliert mit diesen Beträgen */
+export interface Teilleistung13b {
+  tag: string;
+  teile: number;
+  kumuliert: Steuer13b;
+}
+
+/** Plan der Teilleistungen eines Belegs: Zahl der Teilleistungen und je Tag der Stand, aufsteigend */
+export interface Plan13b {
+  teile: number;
+  eintraege: Teilleistung13b[];
+}
+
+/** Teil k von n eines Betrags, kumuliert: k gleiche, abgeschnittene Teile, der letzte nimmt den Rest */
+const kumuliertBis = (wert: Cents, k: number, n: number): Cents => (k >= n ? wert : k * Math.trunc(wert / n));
+
+/**
+ * Plan der Teilleistungen: je Satz (`saetze`, Netto und Steuer wie auf dem Beleg) gleichmäßig verteilt, der Rest auf die
+ * letzte; der abziehbare Teil (Privatanteil und Teilabzug schon abgezogen) kumuliert gerundet nach dem Anteil an der
+ * Steuer. Abschnitte, die im selben Monat enden, stehen als ein Eintrag. `fruehestens` (Tag der Belegbuchung): frühere
+ * Tage rücken auf ihn, vor der Buchung des Belegs wird nichts freigegeben.
+ */
+export function teilleistungsplan13b(
+  saetze: readonly { base: Cents; tax: Cents }[],
+  abziehbar: Cents,
+  von: string,
+  bis: string,
+  fruehestens?: string,
+): Plan13b {
+  const monate = teilleistungsmonate(von, bis);
+  const n = monate.length;
+  const steuer = saetze.reduce((s, a) => s + a.tax, 0);
+  const eintraege: Teilleistung13b[] = [];
+  monate.forEach((ende, i) => {
+    const k = i + 1;
+    const base = saetze.reduce((s, a) => s + kumuliertBis(a.base, k, n), 0);
+    const tax = saetze.reduce((s, a) => s + kumuliertBis(a.tax, k, n), 0);
+    const kumuliert = { base, tax, abziehbar: steuer === 0 ? 0 : roundHalfAwayFromZero((abziehbar * tax) / steuer) };
+    const tag = fruehestens && fruehestens > ende ? fruehestens : ende;
+    const letzter = eintraege.at(-1);
+    if (letzter?.tag === tag) eintraege[eintraege.length - 1] = { tag, teile: k, kumuliert };
+    else eintraege.push({ tag, teile: k, kumuliert });
+  });
+  return { teile: n, eintraege };
+}
+
+/** Plan ohne Teilleistungen: die ganze Steuer an einem Tag, dem Ablauf des Monats der Leistung (#2181) */
+export function einmalplan13b(gesamt: Steuer13b, tag: string): Plan13b {
+  return { teile: 1, eintraege: [{ tag, teile: 1, kumuliert: gesamt }] };
+}
+
+/**
+ * Steuer, die bis zum Ende des Monats `monatsende` entstanden ist: der größere Anteil aus „gezahlt“ (`erledigt` von
+ * `gross`, anteil13b) und „ausgeführt“ (die Teilleistungen des Plans bis zu diesem Tag). Verglichen werden die Brüche
+ * (erledigt × Teile gegen ausgeführte Teile × Brutto), nicht die gerundeten Beträge; bei Gleichstand gilt der Plan, damit
+ * die Rundung zu den Freigaben passt.
+ */
+export function entstanden13b(plan: Plan13b, gesamt: Steuer13b, gross: Cents, erledigt: Cents, monatsende: string): Steuer13b {
+  const ausgefuehrt = plan.eintraege.filter((e) => e.tag <= monatsende).at(-1);
+  const teile = ausgefuehrt?.teile ?? 0;
+  const nachPlan = ausgefuehrt?.kumuliert ?? { base: 0, tax: 0, abziehbar: 0 };
+  if (gross > 0 && Math.min(erledigt, gross) * plan.teile > teile * gross) return anteil13b(gesamt, gross, erledigt);
+  return nachPlan;
+}
