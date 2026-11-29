@@ -46,6 +46,7 @@ import { documentAssetMethod, erstattetBezahltesProblem, pruefeBuchungsreife } f
 import { belegKategorie, einzigePosition, loadPositionen, schreibePositionen, schreibePositionenAusBeleg, sperreEigeneKonten } from "./positionen.ts";
 import { belegAufteilungSql, belegKategorieSql, belegKontoSql } from "../../db/beleg-kategorie.ts";
 import { resolveRate } from "./kurs.ts";
+import { belegZahlungBuchen, zahlungGetrennt } from "./belegzahlung.ts";
 
 export { bookingIssueList, bookingIssues, type BookingIssue } from "./buchungsreife.ts";
 export { applyPublishedRates } from "./kurs.ts";
@@ -626,11 +627,20 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
   // Je Satz die Beträge vom Beleg übernehmen, nicht nachrechnen: die Steuer steht auf der Rechnung.
   const totals = belegSummen(doc, amounts);
   const asset = belegKategorie(positionen) === "anlage" ? doc.asset : null;
-  const lines = belegZeilen(doc, wirksameBetraege, positionen, company, vorsteuerAnteil, await loadOwnAccountNumbers(tx));
   const now = new Date();
-  // Bei § 13b und Erwerb über die Bank der Tag, an dem die Steuer entsteht (#2137, #2139), wenn sich an ihm buchen lässt
+  // Bei § 13b und Erwerb der Tag, an dem die Steuer entsteht (#2137, #2139), wenn sich an ihm buchen lässt
   const wunschtag = belegBuchungstag(doc);
   const buchungstag = wunschtag !== doc.documentDate && (await datumGesperrt(tx, company, wunschtag)) ? doc.documentDate! : wunschtag;
+  // Bar oder privat bezahlt und früher gebucht (#2147): der Beleg gegen Verbindlichkeiten, die Zahlung zum Belegdatum
+  const getrennt = zahlungGetrennt(doc, buchungstag);
+  const lines = belegZeilen(
+    getrennt ? { ...doc, payment: "bank" } : doc,
+    wirksameBetraege,
+    positionen,
+    company,
+    vorsteuerAnteil,
+    await loadOwnAccountNumbers(tx),
+  );
   const entryId = await post(tx, company, {
     date: buchungstag,
     description: `Beleg ${doc.invoiceNumber || doc.filename} · ${doc.supplierName}`,
@@ -641,6 +651,7 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
   // Leistung beim Buchen noch nicht ausgeführt: Die Vorsteuer verlässt das Zwischenkonto im Monat der Ausführung (#693),
   // nicht erst mit der Zahlung. Die Freigabe entsteht als eigene Buchung, damit der Beleg selbst unverändert bleibt.
   if (leistungNochNichtAusgefuehrt(doc, positionen)) await freigabeAmAusfuehrung(tx, doc, company);
+  const zahlungId = zahlungGetrennt(doc, buchungstag) ? await belegZahlungBuchen(tx, company, doc, totals.gross) : entryId;
   // Bar aus der Kasse: Zeile im Kassenbuch; lehnt ab, wenn der Bestand dadurch negativ würde
   if (doc.payment === "kasse") {
     await addDocumentCashEntry(tx, {
@@ -648,7 +659,7 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
       date: doc.documentDate!,
       gross: totals.gross,
       text: `${doc.supplierName}${doc.invoiceNumber ? ` · ${doc.invoiceNumber}` : ""}`,
-      journalEntryId: entryId,
+      journalEntryId: zahlungId,
     });
   }
   // Vor dem Sperren festhalten: Entwürfe erben, gebuchte Satzzeilen tragen stets die tatsächlich angewandten Werte.
