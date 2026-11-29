@@ -34,7 +34,7 @@ export function BelegWeitereAngaben({ f, data }: { f: DocumentFormState; data: D
     error,
     touch,
   } = f;
-  const teilleistungen = teilleistungenWaehlbar(reverseCharge, serviceFrom, serviceTo);
+  const teilleistungen = teilleistungenWaehlbar(reverseCharge, serviceFrom, serviceTo, foreign, f.gross);
   return (
     <WeitereAngaben
       kurz={weitereAngabenKurz({ currency, ustId: supplierUstId, dueDate, serviceFrom, serviceTo, note, teilleistungen: teilleistungen && teilleistungen13b })}
@@ -131,12 +131,12 @@ function Teilleistungen({ f }: { f: DocumentFormState }) {
           aria-describedby={fehler ? "teilleistungen-hint teilleistungen-fehler" : "teilleistungen-hint"}
           aria-invalid={fehler ? true : undefined}
         />
-        Teilleistungen je Monat (§ 13b Abs. 4 UStG)
+        Teilleistungen je Monat (§ 13b Abs. 4 UStG)
       </label>
       <span id="teilleistungen-hint" className="field-hint">
-        Für eine Leistung, die Monat für Monat erbracht und abgerechnet wird, etwa ein Abo oder eine Wartung. Haben verteilt Netto und Steuer gleichmäßig auf
-        die Monate und meldet die Steuer jeweils zum Ende eines Monats, auch wenn die Rechnung erst später kommt. Ohne Häkchen entsteht sie mit Ablauf des
-        Monats, in dem die Leistung endet.
+        Für eine Leistung mit einem Preis je Monat, etwa ein Abo oder eine Wartung, auch wenn eine Rechnung mehrere Monate zusammenfasst oder erst später kommt.
+        Haben verteilt Netto und Steuer gleichmäßig und meldet die Steuer jeweils zum Ende eines Monats. Ohne Häkchen entsteht die Steuer mit Ablauf des Monats,
+        in dem die Leistung endet.
       </span>
       {fehler && (
         <span id="teilleistungen-fehler" className="field-error">

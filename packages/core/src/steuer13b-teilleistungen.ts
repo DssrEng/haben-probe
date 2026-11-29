@@ -116,15 +116,16 @@ export function einmalplan13b(gesamt: Steuer13b, tag: string): Plan13b {
 /**
  * Steuer, die bis zum Tag `bis` entstanden ist (für eine Zahlung das Ende ihres Monats, monatsendeVon): der größere Anteil
  * aus „gezahlt“ (`erledigt` von `gross`, anteil13b) und „ausgeführt“ (die Teilleistungen des Plans bis zu diesem Tag).
- * Verglichen werden die Brüche (erledigt × Teile gegen ausgeführte Teile × Brutto), nicht die gerundeten Beträge; bei
- * Gleichstand gilt der Plan, damit die Rundung zu den Freigaben passt.
+ * Je Wert der größere Betrag: Der gezahlte Anteil ist kaufmännisch gerundet, der Plan abgeschnitten. Sonst fiele bei
+ * Gleichstand der Brüche (die Hälfte bezahlt, sechs von zwölf Monaten ausgeführt) der Stand um ein paar Cent hinter den
+ * Vormonat zurück, und ein Monat ohne Ereignis bekäme negative Kennzahlen.
  */
 export function entstanden13b(plan: Plan13b, gesamt: Steuer13b, gross: Cents, erledigt: Cents, bis: string): Steuer13b {
   const ausgefuehrt = plan.eintraege.filter((e) => e.tag <= bis).at(-1);
-  const teile = ausgefuehrt?.teile ?? 0;
   const nachPlan = ausgefuehrt?.kumuliert ?? { base: 0, tax: 0, abziehbar: 0 };
-  if (gross > 0 && Math.min(erledigt, gross) * plan.teile > teile * gross) return anteil13b(gesamt, gross, erledigt);
-  return nachPlan;
+  if (gross <= 0) return nachPlan;
+  const gezahlt = anteil13b(gesamt, gross, erledigt);
+  return { base: Math.max(gezahlt.base, nachPlan.base), tax: Math.max(gezahlt.tax, nachPlan.tax), abziehbar: Math.max(gezahlt.abziehbar, nachPlan.abziehbar) };
 }
 
 /**
@@ -137,6 +138,6 @@ export function teilleistungenProblem(angabe: { reverseCharge: string | null; vo
   if (!angabe.von || !angabe.bis) return "Für Teilleistungen je Monat fehlt der Leistungszeitraum (von und bis)";
   if (!mehrereTeilleistungsmonate(angabe.von, angabe.bis)) return "Teilleistungen je Monat brauchen einen Leistungszeitraum über mehrere Monate";
   if (teilleistungsmonate(angabe.von, angabe.bis).length > MAX_TEILLEISTUNGEN_13B)
-    return `Höchstens ${MAX_TEILLEISTUNGEN_13B} Teilleistungen; einen längeren Zeitraum als einzelne Belege erfassen`;
+    return `Mehr als ${MAX_TEILLEISTUNGEN_13B} Teilleistungen gehen nicht. Erfass einen längeren Zeitraum als einzelne Belege.`;
   return null;
 }

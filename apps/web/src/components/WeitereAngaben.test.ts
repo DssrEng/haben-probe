@@ -31,9 +31,9 @@ describe("Weitere Angaben am Beleg", () => {
     expect(weitereAngabenKurz({ ...leer, serviceTo: "2026-10-31" })).toContain("Leistung bis 31.10.2026");
   });
 
-  it("nennt Teilleistungen je Monat hinter dem Zeitraum, nur wenn das Häkchen gilt (#2182)", () => {
+  it("nennt Teilleistungen je Monat als eigenen Teil hinter dem Zeitraum, nur wenn das Häkchen gilt (#2182)", () => {
     const abo = { ...leer, serviceFrom: "2026-01-01", serviceTo: "2026-03-31" };
-    expect(weitereAngabenKurz({ ...abo, teilleistungen: true })).toBe("EUR · Leistung 01.01.2026 bis 31.03.2026 je Monat");
+    expect(weitereAngabenKurz({ ...abo, teilleistungen: true })).toBe("EUR · Leistung 01.01.2026 bis 31.03.2026 · Teilleistungen je Monat");
     expect(weitereAngabenKurz({ ...abo, teilleistungen: false })).toBe("EUR · Leistung 01.01.2026 bis 31.03.2026");
   });
 
@@ -43,6 +43,13 @@ describe("Weitere Angaben am Beleg", () => {
     expect(teilleistungenWaehlbar(null, "2026-01-01", "2026-03-31")).toBe(false);
     expect(teilleistungenWaehlbar("eu", "2026-01-15", "2026-02-10")).toBe(false);
     expect(teilleistungenWaehlbar("eu", "", "2026-03-31")).toBe(false);
+  });
+
+  it("bietet das Häkchen nicht in Fremdwährung und nicht an einer Gutschrift an, die das Buchen sonst ablehnt (#2182)", () => {
+    expect(teilleistungenWaehlbar("eu", "2026-01-01", "2026-03-31", true, 30_000)).toBe(false);
+    expect(teilleistungenWaehlbar("eu", "2026-01-01", "2026-03-31", false, -30_000)).toBe(false);
+    expect(teilleistungenWaehlbar("eu", "2026-01-01", "2026-03-31", false, 30_000)).toBe(true);
+    expect(teilleistungenWaehlbar("eu", "2026-01-01", "2026-03-31", false, null)).toBe(true);
   });
 
   it("lässt eine leere Notiz und eine Notiz aus Leerzeichen aus", () => {

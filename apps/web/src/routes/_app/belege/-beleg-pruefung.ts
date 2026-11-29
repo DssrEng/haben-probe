@@ -99,7 +99,7 @@ export function documentFieldErrors(
     serviceTo: leistungsendeFehler(f.serviceFrom, f.serviceTo),
     // Wie das Schema des Servers; zu sehen ist das Häkchen nur, wo es gilt, offen bleibt die Grenze von 60 Teilleistungen
     teilleistungen13b:
-      f.teilleistungen13b && teilleistungenWaehlbar(f.reverseCharge, f.serviceFrom, f.serviceTo)
+      f.teilleistungen13b && teilleistungenWaehlbar(f.reverseCharge, f.serviceFrom, f.serviceTo, foreign, figures.gross)
         ? teilleistungenProblem({ reverseCharge: f.reverseCharge, von: f.serviceFrom, bis: f.serviceTo })
         : null,
     ...Object.fromEntries(
@@ -159,7 +159,7 @@ export function documentInput(f: DocumentFields, figures: DocumentFigures, split
     erstattetBezahltes: gross !== null && gross < 0 && f.payment === "bank" ? f.erstattetBezahltes : false,
     reverseCharge: f.reverseCharge,
     // Ausgeblendet gilt das Häkchen nicht, auch wenn es vorher gesetzt war (#2182)
-    teilleistungen13b: teilleistungenWaehlbar(f.reverseCharge, f.serviceFrom, f.serviceTo) && f.teilleistungen13b,
+    teilleistungen13b: teilleistungenWaehlbar(f.reverseCharge, f.serviceFrom, f.serviceTo, foreign, gross) && f.teilleistungen13b,
     currency: figures.currencyCode,
     exchangeRate: foreign ? kursFuerSpeichern(f) : null,
     exchangeRateDate: foreign && exchangeRate.trim() && f.exchangeRateDate ? f.exchangeRateDate : null,
