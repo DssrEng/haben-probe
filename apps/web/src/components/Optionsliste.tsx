@@ -293,7 +293,7 @@ export function FeldEnde({ symbole }: { symbole: readonly ReactNode[] }) {
   return <div className="feld-ende">{symbole}</div>;
 }
 
-/** Ein Symbolknopf im Endbereich, etwa „Kontakt bearbeiten“; Klickfläche 24px, am Handy 44px. Der Name steht in `label` */
+/** Ein Symbolknopf im Endbereich, etwa „Kontakt bearbeiten“; Klickfläche 24px, auf Touchgeräten 44px. Der Name steht in `label` */
 export function FeldSymbol({ label, icon, onClick, disabled = false }: { label: string; icon: IconName; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" className="feld-symbol" aria-label={label} disabled={disabled} onClick={onClick}>
@@ -305,25 +305,46 @@ export function FeldSymbol({ label, icon, onClick, disabled = false }: { label: 
 /** Unter diese Höhe wird die Liste nicht gekürzt, auch wenn sie dann über den Rand reicht */
 const MIN_HOEHE = 160;
 
+type Lage = { oben: boolean; maxHeight: number };
+
 /**
  * Wohin die Liste aufklappt: unter das Feld, solange dort Platz ist, sonst nach oben, wenn dort mehr ist; die Höhe endet
  * am Rand des sichtbaren Bereichs. Seitenkopf und Aktionsleiste rechnet `scroll-padding` an `html` schon ein (styles.css).
  */
+function messeLage(popup: HTMLElement, feld: HTMLElement, hoechstens: number): Lage {
+  const html = getComputedStyle(document.documentElement);
+  const rand = feld.getBoundingClientRect();
+  const unten = window.innerHeight - (Number.parseFloat(html.scrollPaddingBottom) || 0) - rand.bottom - 4;
+  const oben = rand.top - (Number.parseFloat(html.scrollPaddingTop) || 0) - 4;
+  const nachOben = Math.min(popup.scrollHeight, hoechstens) > unten && oben > unten;
+  return { oben: nachOben, maxHeight: Math.min(hoechstens, Math.max(Math.floor(nachOben ? oben : unten), MIN_HOEHE)) };
+}
+
+/** Die Lage der offenen Liste, neu gemessen, wenn die Seite rollt oder das Fenster die Größe ändert */
 function useLage() {
   const ref = useRef<HTMLDivElement>(null);
-  const [lage, setLage] = useState<{ oben: boolean; maxHeight: number } | null>(null);
+  const [lage, setLage] = useState<Lage | null>(null);
   useLayoutEffect(() => {
     const popup = ref.current;
     const feld = popup?.parentElement;
     if (!popup || !feld) return;
-    const html = getComputedStyle(document.documentElement);
-    const rand = feld.getBoundingClientRect();
-    const unten = window.innerHeight - (Number.parseFloat(html.scrollPaddingBottom) || 0) - rand.bottom - 4;
-    const oben = rand.top - (Number.parseFloat(html.scrollPaddingTop) || 0) - 4;
-    const hoechstens = Number.parseFloat(getComputedStyle(popup).maxHeight) || popup.scrollHeight;
-    const nachOben = Math.min(popup.scrollHeight, hoechstens) > unten && oben > unten;
-    const naechste = { oben: nachOben, maxHeight: Math.min(hoechstens, Math.max(Math.floor(nachOben ? oben : unten), MIN_HOEHE)) };
-    setLage((bisher) => (bisher?.oben === naechste.oben && bisher.maxHeight === naechste.maxHeight ? bisher : naechste));
+    // Die Obergrenze aus dem CSS, gelesen bevor die gemessene Höhe am Element steht
+    const hoechstens = Number.parseFloat(getComputedStyle(popup).maxHeight) || Number.POSITIVE_INFINITY;
+    const messen = () => {
+      const naechste = messeLage(popup, feld, hoechstens);
+      setLage((bisher) => (bisher?.oben === naechste.oben && bisher.maxHeight === naechste.maxHeight ? bisher : naechste));
+    };
+    messen();
+    // Rollt die Liste selbst, bleibt die Lage; nur Rollen um sie herum verschiebt das Feld
+    const beimRollen = (event: Event) => {
+      if (!popup.contains(event.target as Node)) messen();
+    };
+    window.addEventListener("scroll", beimRollen, { capture: true, passive: true });
+    window.addEventListener("resize", messen);
+    return () => {
+      window.removeEventListener("scroll", beimRollen, { capture: true });
+      window.removeEventListener("resize", messen);
+    };
   }, []);
   return { ref, lage };
 }

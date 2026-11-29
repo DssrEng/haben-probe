@@ -230,6 +230,11 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert
   const knopf = (await feld.boundingBox())!;
   expect(rahmen.y + rahmen.height).toBeLessThanOrEqual(knopf.y);
   expect(rahmen.y).toBeGreaterThanOrEqual(0);
+  // Rollt die Seite bei offener Liste, bis unter dem Feld Platz ist, klappt sie nach unten und bleibt im Bild
+  await feld.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120));
+  await expect.poll(async () => (await liste.boundingBox())!.y).toBeGreaterThan((await feld.boundingBox())!.y);
+  const unten = (await liste.boundingBox())!;
+  expect(unten.y + unten.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   await feld.press("Escape");
   await actor(async (tx) => {
     await tx`update invoices set tax_treatment = 'kleinunternehmer' where id = ${id}`;
