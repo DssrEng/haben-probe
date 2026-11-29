@@ -40,6 +40,13 @@ describe.skipIf(!testDatabaseUrl)("Anschrift auf Belegen speichern (Postgres, #9
     expect(pruefe({ ...ganz, belegPlz: "2045" })).toEqual(["PLZ hat fünf Ziffern"]);
   });
 
+  it("lehnt eine halbe Anschrift auch an der Datenbank ab, an Zod vorbei", async () => {
+    await sql`insert into company(id) values (1) on conflict (id) do nothing`;
+    await expect(sql`update company set beleg_strasse = 'Hafenweg 3', beleg_plz = '', beleg_ort = 'Hamburg'`).rejects.toThrow(/company_beleg_anschrift_ganz/);
+    await expect(sql`update company set beleg_strasse = '', beleg_plz = '20457', beleg_ort = ''`).rejects.toThrow(/company_beleg_anschrift_ganz/);
+    await sql`update company set beleg_adresszusatz = 'c/o Musterbüro#12', beleg_strasse = '', beleg_plz = '', beleg_ort = ''`;
+  });
+
   it("liest eine Einstellungsdatei ohne Anschrift auf Belegen als leer", () => {
     expect(anschrift.belegAnschriftSchema.parse({ name: "Muster Design", strasse: "Lindenstraße 12" })).toEqual(leer);
   });
