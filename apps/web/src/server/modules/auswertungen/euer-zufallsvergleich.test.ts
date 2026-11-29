@@ -415,6 +415,7 @@ describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgre
     let mitSteuerfreierEntnahme = 0;
     let nurAusNebenbuch = 0;
     const abweichendeFaelle = new Set<number>();
+    const abweichendeOhneEntnahme = new Set<number>();
 
     for (let nr = 1; nr <= FAELLE; nr++) {
       const f = erzeuge(nr, rnd);
@@ -443,14 +444,16 @@ describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgre
         }
         bezahlt += sign(f) * rate;
         zahlungen++;
-        // AK 1 gilt für Belege mit Entnahmezeile; ein Beleg ohne sie rechnet unverändert (AK 3, Stand unten)
-        if (!f.entnahme) continue;
+        // AK 1 gilt für Belege mit Entnahmezeile; ein Beleg ohne sie rechnet unverändert. Verglichen wird auch dort
+        // gegen die andere Rechnung, nicht nur gegen den festgehaltenen Stand (AK 3 ist beides: gleicher Wert wie
+        // vorher und gleicher Wert wie das Journal)
         const euer = (await journal.euerAusJournal(JAHR)).summe;
         const seite = await ausDemJournal(f, id, bezahlt);
         const diffs = unterschiede(euer, seite);
         if (diffs.length > 0) {
-          abweichendeFaelle.add(nr);
-          if (abweichungen.length < 10) abweichungen.push(`${beschreibung(f)} — nach ${i + 1}. Rate (${bezahlt}): ${diffs.join(", ")}`);
+          (f.entnahme ? abweichendeFaelle : abweichendeOhneEntnahme).add(nr);
+          // Nur die Fälle mit Entnahmezeile für die Meldung; die Kontrollgruppe hat ihre eigene Zusicherung unten
+          if (f.entnahme && abweichungen.length < 10) abweichungen.push(`${beschreibung(f)} — nach ${i + 1}. Rate (${bezahlt}): ${diffs.join(", ")}`);
         }
         if (!f.rc) {
           // Beträge ohne Vorzeichen: die Richtung steht im EÜR-Schlüssel (Gutschrift negativ) und wird oben verglichen
@@ -485,7 +488,7 @@ describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgre
         `Zufallsvergleich #2041: Seed ${SEED}, ${FAELLE} Fälle, ${zahlungen} Zahlungsstufen`,
         `Belege mit Entnahmezeile ${mitEntnahme}, ohne ${ohneEntnahme}, davon mit steuerfreier (0 %) Entnahmezeile ${mitSteuerfreierEntnahme}`,
         `Fälle, in denen die EÜR ohnehin nur das Journal liest (ohne Nebenbucher): ${nurAusNebenbuch}`,
-        `abweichende Fälle mit Entnahmezeile ${abweichendeFaelle.size} von ${mitEntnahme}, abweichende Vorsteuer ${vorsteuerAbweichungen.length}`,
+        `abweichende Fälle mit Entnahmezeile ${abweichendeFaelle.size} von ${mitEntnahme}, ohne Entnahmezeile ${abweichendeOhneEntnahme.size} von ${ohneEntnahme}, abweichende Vorsteuer ${vorsteuerAbweichungen.length}`,
         `Steuerzeile beim Lesen anders verteilt als kumuliert: ${steuerLesart.length} (Bericht, keine Buchung trägt sie)`,
         ...kontrolle,
       ].join("\n"),
@@ -497,6 +500,15 @@ describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgre
         "Kontrollgruppe ohne Entnahmezeile (AK 3)",
       )
       .toEqual([]);
+    // Bekannt und nicht behoben: #15 (Bewirtung 19 % und 0 %, Abzug 50 %, kein § 13b) verschiebt nach der ersten Rate
+    // einen Cent zwischen ausgabe:bewirtung und bewirtungNichtAbziehbar. Der Fix liest die gebuchten Zeilen nur bei
+    // Belegen mit Entnahmezeile, die Bewirtung ohne sie rechnet weiter je Zeile. Befund in #2041. Die Menge steht hier
+    // fest, damit ein neuer Fall auffällt.
+    const BEKANNT_OHNE_ENTNAHME = new Set([15]);
+    expect(
+      [...abweichendeOhneEntnahme].filter((nr) => !BEKANNT_OHNE_ENTNAHME.has(nr)),
+      "EÜR aus dem Nebenbuch gegen die gebuchten Journalzeilen, ohne Entnahmezeile",
+    ).toEqual([]);
     expect(abweichungen, "EÜR aus dem Nebenbuch gegen die gebuchten Journalzeilen").toEqual([]);
   }, 300_000);
 });

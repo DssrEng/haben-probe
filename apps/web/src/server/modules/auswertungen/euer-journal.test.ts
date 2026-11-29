@@ -697,10 +697,12 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
     gewerbesteuer: 0,
     monate: { einnahmen: [0, 20004, 39606, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   },
-  // Teilzahlung auf einen Beleg mit Privatanteil (#2041): Der betriebliche Netto-Anteil ist 3.501,00 EUR, die Zahlung
-  // beträgt 29,75 von 5.951,00 brutto, also 0,5 %. 3.501,00 x 0,5 % = 17,505 EUR, kaufmännisch 17,51 EUR = 1751 Cent.
-  // Die alten 1750 kamen aus einer zweiten, abschneidenden Rundung im Journalweg; der Gewinn verschiebt sich mit dem
-  // einen Cent auf -2083. Die Vorsteuer bleibt bei 332, sie wird über den Satzanteil gerechnet, nicht je Zeile.
+  // Teilzahlung auf einen Beleg mit Privatanteil (#2041). Gerechnet wird in Cent: amounts ist 5.001 netto (50,01 EUR),
+  // brutto 5.951 (59,51 EUR); die Zahlung von 2.975 ist davon die Hälfte. Der betriebliche Anteil ist 3.501 netto, sein
+  // Anteil an der Zahlung 3.501 x 2.975 / 5.951 = 1750,2 Cent. Die 1751 entstehen nicht durch kaufmännisches Runden,
+  // sondern durch die Restverteilung: der eine Cent, der beim Verteilen übrig bleibt, geht auf die größte Zeile
+  // (mitRest). Der Journalweg rechnete vorher je Zeile und schnitt den Rest ab, daher 1750. Die Vorsteuer bleibt bei
+  // 332, sie läuft über den Satzanteil und nicht je Zeile.
   "EÜR aus dem Journal: Teilzahlung auf einen Beleg mit Privatanteil (SKR03, ist)|2026": {
     einnahmen: [
       ["einnahmenSteuerpflichtig", 0],
