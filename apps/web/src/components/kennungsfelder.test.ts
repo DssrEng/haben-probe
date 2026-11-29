@@ -4,13 +4,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Felder für IBAN, BIC, Steuernummer und USt-IdNr. ohne Rechtschreibprüfung und ohne automatische Großschreibung: Am Handy
- * „korrigiert“ die Tastatur sonst Ziffern- und Buchstabenfolgen (#2108). Geprüft wird jedes `Field` mit einem solchen
- * Feldnamen in den Quellen, damit ein neues Feld es nicht vergisst.
+ * Felder für IBAN, BIC, Steuernummer, USt-IdNr., Gläubiger-ID, Leitweg-ID und Versicherungsnummer ohne
+ * Rechtschreibprüfung und ohne automatische Großschreibung: Am Handy „korrigiert“ die Tastatur sonst Ziffern- und
+ * Buchstabenfolgen (#2108, DESIGN.md, Felder). Geprüft wird jedes `Field`, dessen Feldname als Text mit einer dieser
+ * Kennungen beginnt, damit ein neues Feld es nicht vergisst; ein Feldname aus JSX fällt durch.
  */
 
 const src = fileURLToPath(new URL("..", import.meta.url));
-const FELDNAME = /<Field\s+label="((?:IBAN|BIC|Steuernummer|USt-IdNr\.)[^"]*)"/g;
+const FELDNAME = /<Field\s+label="((?:IBAN|BIC|Steuernummer|USt-IdNr\.|Gläubiger-ID|Leitweg-ID|Versicherungsnummer)[^"]*)"/g;
 
 function tsxDateien(ordner: string): string[] {
   return readdirSync(ordner, { withFileTypes: true }).flatMap((eintrag) => {

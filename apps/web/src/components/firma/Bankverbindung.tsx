@@ -46,7 +46,17 @@ export function Bankverbindung({ company }: { company: Firma }) {
           </>
         }
       >
-        {(control) => <input {...control} name="glaeubigerId" defaultValue={company.glaeubigerId} placeholder="DE98ZZZ09999999999" className="mono" />}
+        {(control) => (
+          <input
+            {...control}
+            name="glaeubigerId"
+            defaultValue={company.glaeubigerId}
+            placeholder="DE98ZZZ09999999999"
+            className="mono"
+            spellCheck={false}
+            autoCapitalize="off"
+          />
+        )}
       </Field>
     </section>
   );

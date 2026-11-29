@@ -150,8 +150,18 @@ export function ContactWeitereAngaben({
             />
           )}
         </Field>
-        <Field label="Leitweg-ID (öffentliche Auftraggeber)" hint="Nur bei Rechnungen an Behörden nötig; steht in deren Auftrag.">
-          {(control) => <input {...control} name="leitwegId" value={leitwegId} onChange={(e) => setLeitwegId(e.target.value)} className="mono" />}
+        <Field label="Leitweg-ID" hint="Nur bei Rechnungen an Behörden und andere öffentliche Auftraggeber nötig; steht in deren Auftrag.">
+          {(control) => (
+            <input
+              {...control}
+              name="leitwegId"
+              value={leitwegId}
+              onChange={(e) => setLeitwegId(e.target.value)}
+              className="mono"
+              spellCheck={false}
+              autoCapitalize="off"
+            />
+          )}
         </Field>
         {/* Die Nummer, unter der uns der Kunde führt (#711); nicht die Lieferantennummer unter „Allgemein“, die meint die Gegenrichtung */}
         <Field
