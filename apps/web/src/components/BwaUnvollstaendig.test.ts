@@ -86,4 +86,17 @@ describe("BwaUnvollstaendig", () => {
     expect(seite).toContain('<div class="banner" role="status">');
     expect(seite).toContain('<a href="/belege" class="btn btn-sm">Zu den Belegen</a>');
   });
+
+  it("ein Hinweis allein trägt das Zeichen seines Tons: Warnung das Dreieck, ruhiger Hinweis das i", () => {
+    const seite = html([hinweis("konto", "/bank", { ton: "warn", konten: [visa] }), hinweis("belege", "/belege")]);
+    expect([...seite.matchAll(/data-icon="(\w+)"/g)].map((m) => m[1])).toEqual(["alert", "info"]);
+  });
+
+  it("im Bündel je Ziel ein Link, und nur zu Seiten, die die Rolle sieht", () => {
+    const buendel = [hinweis("ausgaben", "/bank"), hinweis("eingaenge", "/bank"), hinweis("belege", "/belege")];
+    expect(html(buendel).match(/href="\/bank"/g)).toHaveLength(1);
+    const steuerberatung = html(buendel, "steuerberatung");
+    expect(steuerberatung).not.toContain("Zur Bank");
+    expect(steuerberatung).toContain('<a href="/belege">Zu den Belegen</a></li>');
+  });
 });
