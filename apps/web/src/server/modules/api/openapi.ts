@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TOKEN_SCOPE_LABELS, TOKEN_SCOPES } from "../mcp/index.ts";
 import { API_ROUTES, type ApiRoute } from "./routes.ts";
-import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
+import { MAX_DOCUMENT_MB } from "./http.ts";
 import { requestSchemas, responseSchemas } from "./schemas.ts";
 
 /*
@@ -14,7 +14,6 @@ type JsonSchema = Record<string, unknown>;
 
 const DOCS = "https://haben.app/api.html";
 const REF = (id: string) => `#/components/schemas/${id}`;
-const MAX_DOCUMENT_MB = MAX_DOCUMENT_SIZE / 1024 / 1024;
 
 const DESCRIPTION = [
   "Allgemeine Schnittstelle von Haben für eigene Werkzeuge und Automationen. Sie liest und schreibt Kontakte,",

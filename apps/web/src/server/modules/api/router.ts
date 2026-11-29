@@ -20,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 1_000_000;
 const WITH_BODY = new Set(["POST", "PATCH"]);
 
-/** Pfadparameter, wenn der Pfad zur Vorlage passt; {id} nur als UUID */
+/** Pfadparameter, wenn der Pfad zur Vorlage passt; jeder Parameter ({id}, {anhangId}) nur als UUID */
 function matchPath(template: string, path: string): Record<string, string> | null {
   const expected = template.split("/");
   const actual = path.split("/");

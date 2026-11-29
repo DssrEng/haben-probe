@@ -253,6 +253,17 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(belege.encoding.datei!.contentType).toMatch(/image\/jpeg/);
   });
 
+  it("jede Vorlage im Pfad ist als Pfadparameter beschrieben, auch {anhangId}", () => {
+    const paths = doc.paths as Record<string, Record<string, { parameters?: { name: string; in: string }[] }>>;
+    for (const [path, operations] of Object.entries(paths)) {
+      const expected = [...path.matchAll(/\{(\w+)\}/g)].map(([, name]) => name);
+      for (const [method, op] of Object.entries(operations)) {
+        const declared = (op.parameters ?? []).filter((p) => p.in === "path").map((p) => p.name);
+        expect(declared, `${method.toUpperCase()} ${path}`).toEqual(expected);
+      }
+    }
+  });
+
   it("Listen haben Query-Parameter mit Grenzen", () => {
     const list = (doc.paths["/rechnungen"] as { get: { parameters: { name: string; in: string; schema: Record<string, unknown> }[] } }).get;
     const names = list.parameters.map((p) => p.name);

@@ -1,4 +1,4 @@
-import type postgres from "postgres";
+import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
@@ -225,5 +225,91 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Anhänge an Rechnungsentwürfen (#2
     expect((await send(t, "DELETE", `/rechnungen/${first.id}/anhaenge/${anhangId}`)).status).toBe(204);
     expect((await list(t, first.id)).json!.data).toEqual([]);
     expect((await send(t, "DELETE", `/rechnungen/${first.id}/anhaenge/${anhangId}`)).status).toBe(404);
+  });
+
+  it("leerer Dateiname: Anhang.pdf, auch in der Meldung zu einer leeren Datei", async () => {
+    const { id } = await draft();
+    const t = await token(["rechnungen:entwuerfe"]);
+    const result = await upload(t, id, pdf("ohne Namen"), "");
+    expect(result.status, JSON.stringify(result.json)).toBe(201);
+    expect(result.json!.filename).toBe("Anhang.pdf");
+    const leer = await upload(t, id, new Uint8Array(), "");
+    expect(leer.status).toBe(400);
+    expect(leer.json!.error!.message).toBe("Anhang.pdf: Die Datei ist leer.");
+  });
+
+  it("JSON statt Multipart: die Meldung nennt nur das Feld datei", async () => {
+    const { id } = await draft();
+    const t = await token(["rechnungen:entwuerfe"]);
+    const json = await send(t, "POST", `/rechnungen/${id}/anhaenge`, { body: "{}", headers: { "Content-Type": "application/json" } });
+    expect(json.status).toBe(415);
+    expect(json.json!.error!.message).toBe("Body bitte als multipart/form-data mit der Datei im Feld datei, z. B. curl -F datei=@rechnung.pdf.");
+  });
+
+  describe("Rennen mit dem Festschreiben und einem zweiten Aufruf", () => {
+    /** Wartet, bis so viele Verbindungen dieser Datenbank auf eine Sperre warten */
+    async function waiting(count: number) {
+      const watch = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+      try {
+        for (let i = 0; i < 200; i++) {
+          const [row] = await watch`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+          if (row!.n >= count) return;
+          await new Promise((r) => setTimeout(r, 25));
+        }
+        throw new Error(`keine ${count} wartenden Verbindungen`);
+      } finally {
+        await watch.end();
+      }
+    }
+
+    /** Hält die Zeilensperre der Rechnung in einer eigenen Verbindung, bis die zurückgegebene Funktion sie löst */
+    async function holdInvoiceLock(id: string) {
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      let locked!: () => void;
+      const isLocked = new Promise<void>((r) => (locked = r));
+      const holderSql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+      const holder = holderSql.begin(async (tx) => {
+        await tx`select id from invoices where id = ${id} for update`;
+        locked();
+        await held;
+      });
+      await isLocked;
+      return async () => {
+        release();
+        await holder;
+        await holderSql.end();
+      };
+    }
+
+    it("festgeschrieben zwischen Prüfung und Sperre des Entwurfs: 409 wie dokumentiert, nicht 422", async () => {
+      const { id } = await draft();
+      const t = await token(["rechnungen:entwuerfe"]);
+      const release = await holdInvoiceLock(id);
+      const finalizing = invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+      await waiting(1);
+      // Die Prüfung im Handler sieht noch den Entwurf, dann wartet addInvoiceAttachment auf die Sperre
+      const uploading = upload(t, id, pdf("im Rennen"));
+      await waiting(2);
+      await release();
+      await finalizing;
+      const result = await uploading;
+      expect(result.status, JSON.stringify(result.json)).toBe(409);
+      expect(await invoices.listInvoiceAttachments(id)).toEqual([]);
+    }, 30_000);
+
+    it("derselbe Anhang zweimal gleichzeitig entfernt: einmal 204, einmal 404", async () => {
+      const { id } = await draft();
+      const t = await token(["rechnungen:entwuerfe"]);
+      const anhangId = String((await upload(t, id, pdf("doppelt"))).json!.id);
+      const release = await holdInvoiceLock(id);
+      const first = send(t, "DELETE", `/rechnungen/${id}/anhaenge/${anhangId}`);
+      await waiting(1);
+      const second = send(t, "DELETE", `/rechnungen/${id}/anhaenge/${anhangId}`);
+      await waiting(2);
+      await release();
+      const results = [await first, await second];
+      expect(results.map((r) => r.status).sort()).toEqual([204, 404]);
+    }, 30_000);
   });
 });

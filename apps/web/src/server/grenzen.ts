@@ -10,3 +10,9 @@ export const MAX_DOCUMENT_SIZE = 20 * 1024 * 1024;
 
 /** Größere Mails lädt Haben nicht; drei Anhänge an der Belegobergrenze passen trotz Base64 hinein */
 export const MAX_MAIL_SIZE = 3 * MAX_DOCUMENT_SIZE;
+
+/** Was gegen eine hochgeladene Datei spricht; die REST-API wählt danach den Status (fileProblemFailure in api/http.ts) */
+export interface FileProblem {
+  kind: "leer" | "zu_gross" | "format";
+  message: string;
+}

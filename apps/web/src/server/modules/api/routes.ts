@@ -37,7 +37,7 @@ export interface Multipart {
 
 export interface ApiRoute {
   method: Method;
-  /** Pfad unter /api/v1 in der Schreibweise von OpenAPI, Parameter als {id} (immer eine UUID) */
+  /** Pfad unter /api/v1 in der Schreibweise von OpenAPI, Parameter wie {id} oder {anhangId} (immer eine UUID) */
   path: string;
   scope: TokenScope;
   summary: string;

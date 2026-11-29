@@ -1,15 +1,15 @@
 import { z } from "zod";
-import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
 import {
   addInvoiceAttachment,
   attachmentFileIssue,
   getInvoice,
+  InvoiceError,
   listInvoiceAttachments,
   MAX_INVOICE_ATTACHMENTS,
   removeInvoiceAttachment,
   type InvoiceAttachment,
 } from "../rechnungen/index.ts";
-import { fail, noContent, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
+import { fail, fileProblemFailure, MAX_DOCUMENT_MB, noContent, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { INVOICE_NOT_FOUND, LOCKED } from "./invoices.ts";
 import type { ApiRoute } from "./routes.ts";
 import { requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
@@ -20,14 +20,15 @@ import { requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
  * am Inhalt, höchstens zehn, mit dem Festschreiben gesperrt. Welche beim Versand mitgehen, wählt man in Haben.
  */
 
-const MB = MAX_DOCUMENT_SIZE / 1024 / 1024;
 const ATTACHMENT_NOT_FOUND = "Anhang nicht gefunden.";
 
 const uploadSchema = z
   .object({
     datei: z
       .file({ error: "Die Datei fehlt: bitte als PDF im Feld datei mitschicken." })
-      .describe(`Die PDF-Datei, höchstens ${MB} MB; Haben erkennt den Typ am Inhalt. Der Dateiname aus dem Upload steht in der E-Mail und im Archiv`),
+      .describe(
+        `Die PDF-Datei, höchstens ${MAX_DOCUMENT_MB} MB; Haben erkennt den Typ am Inhalt. Der Dateiname aus dem Upload steht in der E-Mail und im Archiv`,
+      ),
   })
   .strict()
   .register(requestSchemas, { id: "InvoiceAttachmentUpload" });
@@ -46,9 +47,6 @@ export const invoiceAttachmentListSchema = z
   .object({ data: z.array(invoiceAttachmentSchema).describe("In der Reihenfolge des Anhängens") })
   .register(responseSchemas, { id: "InvoiceAttachmentList" });
 
-/** Status je Einwand gegen die Datei; die Prüfung selbst liegt in pdf-anhang.ts wie beim Upload im Editor */
-const ISSUE_CODE = { leer: "validation_failed", zu_gross: "payload_too_large", format: "unsupported_media_type" } as const;
-
 const attachmentOut = ({ id, filename, size, sha256, createdAt }: InvoiceAttachment): z.output<typeof invoiceAttachmentSchema> => ({
   id,
   filename,
@@ -63,32 +61,56 @@ async function listHandler(request: ApiRequest): Promise<ApiResult> {
   return ok({ data: (await listInvoiceAttachments(id)).map(attachmentOut) } satisfies z.output<typeof invoiceAttachmentListSchema>);
 }
 
+/** 404 für Rechnung oder Anhang, 409 nach dem Festschreiben wie bei PATCH /rechnungen/{id}; sonst null */
+async function draftProblem(id: string, anhangId?: string): Promise<ApiResult | null> {
+  const found = await getInvoice(id);
+  if (!found) return notFound(INVOICE_NOT_FOUND);
+  if (anhangId && !(await listInvoiceAttachments(id)).some((a) => a.id === anhangId)) return notFound(ATTACHMENT_NOT_FOUND);
+  if (found.invoice.status !== "draft") return fail("conflict", LOCKED);
+  return null;
+}
+
+/**
+ * Lehnt lockDraft beim Schreiben ab, weil die Rechnung seit der Prüfung festgeschrieben oder der Anhang von einer
+ * anderen Anfrage entfernt wurde, antwortet die API wie bei der Prüfung davor (409 bzw. 404), nicht mit 422.
+ */
+async function rejected(error: unknown, id: string, anhangId?: string): Promise<ApiResult> {
+  const problem = error instanceof InvoiceError ? await draftProblem(id, anhangId) : null;
+  if (problem) return problem;
+  throw error;
+}
+
 /** Hängt die Datei an wie der Upload im Editor; dieselbe Datei ein zweites Mal liefert den vorhandenen Anhang mit 200 */
 async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   const input = validate(uploadSchema, request.body);
   if ("failure" in input) return input.failure;
   const id = request.params.id!;
-  const found = await getInvoice(id);
-  if (!found) return notFound(INVOICE_NOT_FOUND);
-  if (found.invoice.status !== "draft") return fail("conflict", LOCKED);
+  const problem = await draftProblem(id);
+  if (problem) return problem;
   const { datei } = input.data;
+  // Bun liefert bei leerem Dateinamen im Formular undefined, nicht ""
   const file = { bytes: new Uint8Array(await datei.arrayBuffer()), filename: datei.name || "Anhang.pdf" };
   const issue = attachmentFileIssue(file);
-  if (issue) return fail(ISSUE_CODE[issue.kind], issue.message, issue.kind === "leer" ? { issues: [{ path: "datei", message: issue.message }] } : {});
-  const added = await addInvoiceAttachment(request.actor, id, file);
-  const attachment = (await listInvoiceAttachments(id)).find((a) => a.id === added.id);
-  if (!attachment) return notFound(ATTACHMENT_NOT_FOUND);
-  return ok(attachmentOut(attachment), added.duplicate ? 200 : 201);
+  if (issue) return fileProblemFailure(issue, "datei");
+  try {
+    const added = await addInvoiceAttachment(request.actor, id, file);
+    const attachment = (await listInvoiceAttachments(id)).find((a) => a.id === added.id)!;
+    return ok(attachmentOut(attachment), added.duplicate ? 200 : 201);
+  } catch (error) {
+    return rejected(error, id);
+  }
 }
 
 async function deleteHandler(request: ApiRequest): Promise<ApiResult> {
   const { id, anhangId } = request.params as { id: string; anhangId: string };
-  const found = await getInvoice(id);
-  if (!found) return notFound(INVOICE_NOT_FOUND);
-  if (!(await listInvoiceAttachments(id)).some((a) => a.id === anhangId)) return notFound(ATTACHMENT_NOT_FOUND);
-  if (found.invoice.status !== "draft") return fail("conflict", LOCKED);
-  await removeInvoiceAttachment(request.actor, id, anhangId);
-  return noContent();
+  const problem = await draftProblem(id, anhangId);
+  if (problem) return problem;
+  try {
+    await removeInvoiceAttachment(request.actor, id, anhangId);
+    return noContent();
+  } catch (error) {
+    return rejected(error, id, anhangId);
+  }
 }
 
 export const INVOICE_ATTACHMENT_ROUTES: ApiRoute[] = [
