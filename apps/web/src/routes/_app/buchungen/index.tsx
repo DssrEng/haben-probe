@@ -10,7 +10,7 @@ import { getJournal } from "../../../server/functions/journal.ts";
 import styles from "../../../styles/auswertungen.css?url";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { Field } from "../../../components/Field.tsx";
-import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
+import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { type Entry, JournalTabelle } from "./-journal-tabelle.tsx";
 
@@ -20,8 +20,8 @@ export const Route = createFileRoute("/_app/buchungen/")({
     monat: z.optional(z.int().check(z.minimum(1), z.maximum(12))),
     /** Filter über der Liste (DESIGN.md › Filter über Listen); sie laden nichts neu */
     herkunft: z.optional(z.enum(Object.keys(JOURNAL_SOURCE) as [JournalSource, ...JournalSource[]])),
-    konto: z.optional(z.string().check(z.regex(/^\d{1,8}$/))),
-    suche: z.optional(z.string().check(z.maxLength(200))),
+    konto: z.optional(textInAdresse(z.string().check(z.regex(/^\d{1,8}$/)))),
+    suche: z.optional(textInAdresse(z.string().check(z.maxLength(200)))),
   }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr, monat: search.monat }),
   loader: ({ deps }) => {

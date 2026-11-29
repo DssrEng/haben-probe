@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { entwurfNachAdresse, offenerText, zaehlerText } from "./ListenFilter.tsx";
+import { z } from "zod/mini";
+import { entwurfNachAdresse, offenerText, textInAdresse, zaehlerText } from "./ListenFilter.tsx";
 
 describe("Zähler rechts in der Filterleiste (#1974)", () => {
   const buchungen = ["Buchung", "Buchungen"] as const;
@@ -39,5 +40,18 @@ describe("Adresse ändert sich, während getippt wird", () => {
     expect(entwurfNachAdresse("gibt es nicht", "", null)).toBeNull();
     // Zurück auf eine frühere Suche
     expect(entwurfNachAdresse("mieten", "telefon", "miete")).toBeNull();
+  });
+});
+
+describe("Text eines Filters in der Adresse", () => {
+  const schema = z.object({ konto: z.optional(textInAdresse(z.string().check(z.regex(/^\d{1,8}$/)))) });
+
+  it("nimmt eine Zahl, die der Router aus „?konto=1200“ liest, als Text", () => {
+    expect(schema.parse({ konto: 1200 })).toEqual({ konto: "1200" });
+    expect(schema.parse({ konto: "0420" })).toEqual({ konto: "0420" });
+  });
+
+  it("prüft den Text danach wie gewohnt", () => {
+    expect(() => schema.parse({ konto: "12a" })).toThrow();
   });
 });

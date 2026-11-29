@@ -141,9 +141,7 @@ export function JournalTabelle({ entries, period, rolle, aktion }: { entries: En
           <th scope="row" colSpan={6}>
             Summe
           </th>
-          <td className="num" data-label="Summe">
-            {formatEuro(total)}
-          </td>
+          <td className="num">{formatEuro(total)}</td>
           <td />
         </tr>
       </tfoot>

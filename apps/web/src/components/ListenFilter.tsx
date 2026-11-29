@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { z } from "zod/mini";
 import { Field } from "./Field.tsx";
 
 /**
@@ -25,6 +26,12 @@ export function FilterSuche({ label, placeholder, value, onChange }: { label: st
     </Field>
   );
 }
+
+/**
+ * Text eines Filters in der Adresse (`suche`, `konto`): Der Router liest `?konto=1200` als Zahl, wenn jemand die
+ * Adresse von Hand schreibt oder ein Link sie so baut; sie gilt dann als Text, statt die Seite scheitern zu lassen.
+ */
+export const textInAdresse = (pruefung: z.ZodMiniString<string>) => z.pipe(z.pipe(z.union([z.string(), z.number()]), z.transform(String)), pruefung);
 
 /** „9 Buchungen“, gefiltert „3 von 9 Buchungen“ */
 export function zaehlerText(gezeigt: number, gesamt: number, [einzahl, mehrzahl]: readonly [string, string]): string {

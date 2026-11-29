@@ -798,6 +798,10 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue("");
   await expect(filter.getByLabel("Herkunft")).toHaveValue("");
   await expect(zaehler).toHaveText(`${alle} Buchungen`);
+  // Von Hand geschrieben liest der Router „konto=1200“ als Zahl; die Seite nimmt sie als Kontonummer
+  await go(`/buchungen?jahr=${YEAR}&monat=${month}&konto=1200`);
+  await expect(filter.getByLabel("Kontonummer")).toHaveValue("1200");
+  await expect(zaehler).toHaveText(new RegExp(`^\\d+ von ${alle} Buchungen$`));
 });
 
 test("Rechtsform ist nach der ersten Buchung fest", async () => {
