@@ -150,7 +150,9 @@ async function merge(actor: string, year: number, patch: Record<string, unknown>
  * Steht im Jahr eine Steuerrückstellung? Gezählt wird jede Buchung mit Datum im Jahr, die ein Rückstellungskonto
  * (steuerKonten) im Haben bebucht, auch eine von Hand. Nicht dazu gehören die Eröffnung (Bestand aus dem Vorjahr), eine
  * Gegenbuchung und eine Buchung, die noch im selben Jahr storniert ist. Zahlung und Auflösung einer Rückstellung des
- * Vorjahres stehen im Soll. Die Konten gelten je Kontenrahmen der Buchung, nicht der Firma von heute.
+ * Vorjahres stehen im Soll. Die Konten gelten je Kontenrahmen der Buchung, nicht der Firma von heute. Den offenen
+ * Betrag einer Rückstellung für den Bankabgleich rechnet `offeneRueckstellung` in bank/steuerzahlung.ts, das ist eine
+ * andere Frage.
  */
 async function rueckstellungGebucht(year: number): Promise<boolean> {
   const e = schema.journalEntries;

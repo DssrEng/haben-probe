@@ -52,6 +52,21 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
     );
   }
 
+  /** Gegenbuchung zu `reversesId` mit Datum `date`, wie sie ledger.post für einen Storno bekommt */
+  async function storno(date: string, reversesId: string, lines: [string, number, number][]) {
+    const { withActor } = await import("../../db/actor.ts");
+    return withActor(actor, async (tx) =>
+      ledger.post(tx, await ledger.openBooks(tx), {
+        date,
+        description: "Storno: Test",
+        sourceType: "document",
+        sourceId: globalThis.crypto.randomUUID(),
+        reversesId,
+        lines: lines.map(([account, debit, credit]) => ({ account, debit, credit, taxCode: null })),
+      }),
+    );
+  }
+
   describe.each([
     ["SKR03", { bank: "1200", erloes: "8400", ust: "1776", bewirtung: "4650", kst: "2200", gewst: "4320", rKst: "0963", rGewst: "0956", soli: "2208" }],
     ["SKR04", { bank: "1800", erloes: "4400", ust: "3806", bewirtung: "6640", kst: "7600", gewst: "7610", rKst: "3040", rGewst: "3035", soli: "7608" }],
@@ -135,7 +150,8 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
       const sperre = (year: number) => `${year} ist abgeschlossen und eine Steuerrückstellung für das Jahr gebucht; die Angaben lassen sich nicht mehr ändern.`;
 
       // 2024, Verlustjahr ohne Rückstellung. Keine Rückstellung des Jahres sind: der Bestand aus dem Vorjahr in der
-      // Eröffnung, seine Zahlung und eine Rückstellung, die im selben Jahr storniert ist
+      // Eröffnung, seine Zahlung, die Gegenbuchung einer stornierten Zahlung (steht im Haben) und eine Rückstellung, die
+      // im selben Jahr storniert ist
       await book(
         "2024-01-01",
         [
@@ -147,6 +163,14 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
       await book("2024-05-10", [
         [k.rKst, 120_000, 0],
         [k.bank, 0, 120_000],
+      ]);
+      const zahlung = await book("2024-06-10", [
+        [k.rKst, 20_000, 0],
+        [k.bank, 0, 20_000],
+      ]);
+      await storno("2024-06-12", zahlung, [
+        [k.rKst, 0, 20_000],
+        [k.bank, 20_000, 0],
       ]);
       await book("2024-07-01", [
         [k.bewirtung, 50_000, 0],
@@ -188,7 +212,7 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
         [k.erloes, 0, 2_000_000],
       ]);
       await kst.saveKapgAngaben(actor, 2026, angaben);
-      await kst.bookSteuerrueckstellungen(actor, 2026, today);
+      const rueckstellung = await kst.bookSteuerrueckstellungen(actor, 2026, today);
       expect((await kst.kapgSteuernJahr(2026))!.sperre).toBeNull();
       await kst.saveKapgAngaben(actor, 2026, angaben);
       await buchhaltung.closeYear(actor, 2026, today);
@@ -197,7 +221,13 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
       await expect(abgelehnt).rejects.toThrow(sperre(2026));
       await expect(abgelehnt).rejects.toBeInstanceOf(kst.KoerperschaftError);
       expect((await kst.kapgSteuernJahr(2026))!.angaben).toMatchObject({ hebesatz: 400 });
-    });
+      // Ein Storno im Folgejahr ändert die Bilanz 2026 nicht: Die Rückstellung zählt dort weiter
+      await storno("2027-01-15", rueckstellung, [
+        [k.rGewst, 10_000, 0],
+        [k.gewst, 0, 10_000],
+      ]);
+      expect((await kst.kapgSteuernJahr(2026))!.sperre).toBe(sperre(2026));
+    }, 30_000);
   });
 
   it("Mindesthebesatz je Erhebungszeitraum: 200 % bis 2026, 280 % ab 2027, auch im Vorschlag aus dem Vorjahr", async () => {
