@@ -5,6 +5,7 @@ import {
   MAX_TEILLEISTUNGEN_13B,
   mehrereTeilleistungsmonate,
   teilleistungsmonate,
+  teilleistungenProblem,
   teilleistungsplan13b,
 } from "./steuer13b-teilleistungen.ts";
 
@@ -172,5 +173,22 @@ describe("Entstandene Steuer bis zum Ende eines Monats (#2182)", () => {
     const einmal = einmalplan13b(gesamt, "2026-03-31");
     expect(entstanden13b(einmal, gesamt, 30_000, 15_000, "2026-02-28")).toEqual({ base: 15_000, tax: 2_850, abziehbar: 2_850 });
     expect(entstanden13b(einmal, gesamt, 30_000, 0, "2026-03-31")).toEqual(gesamt);
+  });
+});
+
+describe("Wann das Häkchen „Teilleistungen je Monat“ geht (#2182)", () => {
+  const abo = { reverseCharge: "eu", von: "2026-01-01", bis: "2026-03-31" };
+
+  it("EU-Leistung mit Zeitraum über mehrere Monate, höchstens 60 Teilleistungen: in Ordnung", () => {
+    expect(teilleistungenProblem(abo)).toBeNull();
+    expect(teilleistungenProblem({ ...abo, bis: "2030-12-31" })).toBeNull();
+  });
+
+  it("sonst ein Satz, der sagt, was fehlt", () => {
+    expect(teilleistungenProblem({ ...abo, reverseCharge: "drittland" })).toMatch(/nur bei § 13b mit EU-Leistung/);
+    expect(teilleistungenProblem({ ...abo, reverseCharge: null })).toMatch(/nur bei § 13b mit EU-Leistung/);
+    expect(teilleistungenProblem({ ...abo, von: null })).toMatch(/Leistungszeitraum/);
+    expect(teilleistungenProblem({ ...abo, von: "2026-01-15", bis: "2026-02-10" })).toMatch(/mehrere Monate/);
+    expect(teilleistungenProblem({ ...abo, bis: "2031-01-31" })).toMatch(/Höchstens 60 Teilleistungen/);
   });
 });

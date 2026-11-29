@@ -18,8 +18,8 @@ export const MAX_TEILLEISTUNGEN_13B = 60;
 const tage = (jahr: number, monat: number) => new Date(Date.UTC(jahr, monat, 0)).getUTCDate();
 const iso = (jahr: number, monat: number, tag: number) => new Date(Date.UTC(jahr, monat - 1, tag)).toISOString().slice(0, 10);
 
-/** Letzter Tag des Monats von `datum` */
-const monatsende = (datum: string) => {
+/** Letzter Tag des Monats von `datum` (JJJJ-MM-TT); bis dahin vergleicht § 13b Zahlungen und Teilleistungen */
+export const monatsendeVon = (datum: string) => {
   const jahr = Number(datum.slice(0, 4));
   const monat = Number(datum.slice(5, 7));
   return iso(jahr, monat, tage(jahr, monat));
@@ -50,7 +50,7 @@ export function teilleistungsmonate(von: string, bis: string): string[] {
   for (let k = 1; enden.length <= MAX_TEILLEISTUNGEN_13B; k += 1) {
     const ende = abschnittsende(von, k);
     // Vergleich der Schreibweise JJJJ-MM-TT
-    enden.push(monatsende(ende < bis ? ende : bis));
+    enden.push(monatsendeVon(ende < bis ? ende : bis));
     if (ende >= bis) break;
   }
   return enden;
@@ -114,15 +114,29 @@ export function einmalplan13b(gesamt: Steuer13b, tag: string): Plan13b {
 }
 
 /**
- * Steuer, die bis zum Ende des Monats `monatsende` entstanden ist: der größere Anteil aus „gezahlt“ (`erledigt` von
- * `gross`, anteil13b) und „ausgeführt“ (die Teilleistungen des Plans bis zu diesem Tag). Verglichen werden die Brüche
- * (erledigt × Teile gegen ausgeführte Teile × Brutto), nicht die gerundeten Beträge; bei Gleichstand gilt der Plan, damit
- * die Rundung zu den Freigaben passt.
+ * Steuer, die bis zum Tag `bis` entstanden ist (für eine Zahlung das Ende ihres Monats, monatsendeVon): der größere Anteil
+ * aus „gezahlt“ (`erledigt` von `gross`, anteil13b) und „ausgeführt“ (die Teilleistungen des Plans bis zu diesem Tag).
+ * Verglichen werden die Brüche (erledigt × Teile gegen ausgeführte Teile × Brutto), nicht die gerundeten Beträge; bei
+ * Gleichstand gilt der Plan, damit die Rundung zu den Freigaben passt.
  */
-export function entstanden13b(plan: Plan13b, gesamt: Steuer13b, gross: Cents, erledigt: Cents, monatsende: string): Steuer13b {
-  const ausgefuehrt = plan.eintraege.filter((e) => e.tag <= monatsende).at(-1);
+export function entstanden13b(plan: Plan13b, gesamt: Steuer13b, gross: Cents, erledigt: Cents, bis: string): Steuer13b {
+  const ausgefuehrt = plan.eintraege.filter((e) => e.tag <= bis).at(-1);
   const teile = ausgefuehrt?.teile ?? 0;
   const nachPlan = ausgefuehrt?.kumuliert ?? { base: 0, tax: 0, abziehbar: 0 };
   if (gross > 0 && Math.min(erledigt, gross) * plan.teile > teile * gross) return anteil13b(gesamt, gross, erledigt);
   return nachPlan;
+}
+
+/**
+ * Warum das Häkchen „Teilleistungen je Monat“ an diesem Beleg nicht geht; null = in Ordnung. Für Schema, Prüfung vor dem
+ * Buchen und Formular dieselbe Regel: EU-Leistung nach § 13b Abs. 1, Leistungszeitraum mit Teilleistungen in mehr als
+ * einem Monat, höchstens MAX_TEILLEISTUNGEN_13B.
+ */
+export function teilleistungenProblem(angabe: { reverseCharge: string | null; von: string | null | undefined; bis: string | null | undefined }): string | null {
+  if (angabe.reverseCharge !== "eu") return "Teilleistungen je Monat gibt es nur bei § 13b mit EU-Leistung";
+  if (!angabe.von || !angabe.bis) return "Für Teilleistungen je Monat fehlt der Leistungszeitraum (von und bis)";
+  if (!mehrereTeilleistungsmonate(angabe.von, angabe.bis)) return "Teilleistungen je Monat brauchen einen Leistungszeitraum über mehrere Monate";
+  if (teilleistungsmonate(angabe.von, angabe.bis).length > MAX_TEILLEISTUNGEN_13B)
+    return `Höchstens ${MAX_TEILLEISTUNGEN_13B} Teilleistungen; einen längeren Zeitraum als einzelne Belege erfassen`;
+  return null;
 }
