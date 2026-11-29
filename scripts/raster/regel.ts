@@ -41,6 +41,13 @@ const STYLE_ATTRIBUTE = /\bstyle=\{/g;
 const STYLE_PROPERTY =
   /(?<=[{,]\s*)((?:padding|margin)(?:[A-Z][A-Za-z]*)?|gap|rowGap|columnGap)\s*:\s*(-?\d*\.?\d+(?![\w.])(?!\s*[-+*/?])|"[^"\n]*"|'[^'\n]*'|`[^`]*`)/g;
 
+/** Wie stripComments, auch für Zeilenkommentare; `//` in einer Zeichenkette (etwa einer URL) bleibt stehen */
+const stripScriptComments = (code: string) =>
+  code.replace(
+    /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (comment, string?: string) => string ?? comment.replace(/[^\n]/g, " "),
+  );
+
 /** Inhalt von `style={…}` mit seiner Stelle im Text */
 function styleExpressions(tsx: string): { start: number; code: string }[] {
   return [...tsx.matchAll(STYLE_ATTRIBUTE)].map((match) => {
@@ -52,7 +59,7 @@ function styleExpressions(tsx: string): { start: number; code: string }[] {
       else if (tsx[end] === "}") depth--;
       end++;
     }
-    return { start, code: stripComments(tsx.slice(start, end - 1)) };
+    return { start, code: stripScriptComments(tsx.slice(start, end - 1)) };
   });
 }
 
