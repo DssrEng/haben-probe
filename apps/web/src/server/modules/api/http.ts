@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { de } from "zod/locales";
+import { MAX_DOCUMENT_SIZE } from "../../grenzen.ts";
 import type { ErrorCode } from "./schemas.ts";
 
 /*
@@ -37,6 +38,9 @@ export interface ApiRequest {
 }
 
 export type Handler = (request: ApiRequest) => Promise<ApiResult>;
+
+/** Grenze des Bodys bei einem Datei-Upload: die größte Datei wie unter Belege und Platz für die übrigen Felder des Formulars */
+export const UPLOAD_LIMIT = MAX_DOCUMENT_SIZE + 1024 * 1024;
 
 export const ok = (body: unknown, status = 200, headers: Record<string, string> = {}): ApiResult => ({ status, body, headers });
 

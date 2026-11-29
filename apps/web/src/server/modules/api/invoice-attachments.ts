@@ -1,0 +1,135 @@
+import { z } from "zod";
+import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
+import {
+  addInvoiceAttachment,
+  attachmentFileIssue,
+  getInvoice,
+  listInvoiceAttachments,
+  MAX_INVOICE_ATTACHMENTS,
+  removeInvoiceAttachment,
+  type InvoiceAttachment,
+} from "../rechnungen/index.ts";
+import { fail, noContent, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
+import { INVOICE_NOT_FOUND, LOCKED } from "./invoices.ts";
+import type { ApiRoute } from "./routes.ts";
+import { requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
+
+/*
+ * Anhänge an Rechnungsentwürfen über die REST-API (#272): Ein Werkzeug, das Entwürfe anlegt, hängt Leistungsnachweise
+ * oder Prüfberichte als PDF an. Es sind dieselben Anhänge wie beim Upload im Editor (rechnungen/attachments.ts): Prüfung
+ * am Inhalt, höchstens zehn, mit dem Festschreiben gesperrt. Welche beim Versand mitgehen, wählt man in Haben.
+ */
+
+const MB = MAX_DOCUMENT_SIZE / 1024 / 1024;
+const ATTACHMENT_NOT_FOUND = "Anhang nicht gefunden.";
+
+const uploadSchema = z
+  .object({
+    datei: z
+      .file({ error: "Die Datei fehlt: bitte als PDF im Feld datei mitschicken." })
+      .describe(`Die PDF-Datei, höchstens ${MB} MB; Haben erkennt den Typ am Inhalt. Der Dateiname aus dem Upload steht in der E-Mail und im Archiv`),
+  })
+  .strict()
+  .register(requestSchemas, { id: "InvoiceAttachmentUpload" });
+
+export const invoiceAttachmentSchema = z
+  .object({
+    id: z.uuid(),
+    filename: z.string().describe("Dateiname in der E-Mail und im Jahresarchiv, ohne Pfad, immer mit .pdf"),
+    size: z.number().int().describe("Größe in Bytes"),
+    sha256: z.string().describe("SHA-256 der Datei, hexadezimal; dieselbe Datei hängt nur einmal an einer Rechnung"),
+    createdAt: timestamp,
+  })
+  .register(responseSchemas, { id: "InvoiceAttachment" });
+
+export const invoiceAttachmentListSchema = z
+  .object({ data: z.array(invoiceAttachmentSchema).describe("In der Reihenfolge des Anhängens") })
+  .register(responseSchemas, { id: "InvoiceAttachmentList" });
+
+/** Status je Einwand gegen die Datei; die Prüfung selbst liegt in pdf-anhang.ts wie beim Upload im Editor */
+const ISSUE_CODE = { leer: "validation_failed", zu_gross: "payload_too_large", format: "unsupported_media_type" } as const;
+
+const attachmentOut = ({ id, filename, size, sha256, createdAt }: InvoiceAttachment): z.output<typeof invoiceAttachmentSchema> => ({
+  id,
+  filename,
+  size,
+  sha256,
+  createdAt: createdAt.toISOString(),
+});
+
+async function listHandler(request: ApiRequest): Promise<ApiResult> {
+  const id = request.params.id!;
+  if (!(await getInvoice(id))) return notFound(INVOICE_NOT_FOUND);
+  return ok({ data: (await listInvoiceAttachments(id)).map(attachmentOut) } satisfies z.output<typeof invoiceAttachmentListSchema>);
+}
+
+/** Hängt die Datei an wie der Upload im Editor; dieselbe Datei ein zweites Mal liefert den vorhandenen Anhang mit 200 */
+async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
+  const input = validate(uploadSchema, request.body);
+  if ("failure" in input) return input.failure;
+  const id = request.params.id!;
+  const found = await getInvoice(id);
+  if (!found) return notFound(INVOICE_NOT_FOUND);
+  if (found.invoice.status !== "draft") return fail("conflict", LOCKED);
+  const { datei } = input.data;
+  const file = { bytes: new Uint8Array(await datei.arrayBuffer()), filename: datei.name || "Anhang.pdf" };
+  const issue = attachmentFileIssue(file);
+  if (issue) return fail(ISSUE_CODE[issue.kind], issue.message, issue.kind === "leer" ? { issues: [{ path: "datei", message: issue.message }] } : {});
+  const added = await addInvoiceAttachment(request.actor, id, file);
+  const attachment = (await listInvoiceAttachments(id)).find((a) => a.id === added.id);
+  if (!attachment) return notFound(ATTACHMENT_NOT_FOUND);
+  return ok(attachmentOut(attachment), added.duplicate ? 200 : 201);
+}
+
+async function deleteHandler(request: ApiRequest): Promise<ApiResult> {
+  const { id, anhangId } = request.params as { id: string; anhangId: string };
+  const found = await getInvoice(id);
+  if (!found) return notFound(INVOICE_NOT_FOUND);
+  if (!(await listInvoiceAttachments(id)).some((a) => a.id === anhangId)) return notFound(ATTACHMENT_NOT_FOUND);
+  if (found.invoice.status !== "draft") return fail("conflict", LOCKED);
+  await removeInvoiceAttachment(request.actor, id, anhangId);
+  return noContent();
+}
+
+export const INVOICE_ATTACHMENT_ROUTES: ApiRoute[] = [
+  {
+    method: "GET",
+    path: "/rechnungen/{id}/anhaenge",
+    scope: "rechnungen:lesen",
+    tag: "Rechnungen",
+    summary: "Anhänge einer Rechnung auflisten",
+    description: "Die zusätzlichen PDF-Anhänge, auch nach dem Festschreiben. Dazu zählen auch die in Haben angehängten.",
+    responses: { 200: { schema: "InvoiceAttachmentList", description: "Alle Anhänge der Rechnung" } },
+    handler: listHandler,
+  },
+  {
+    method: "POST",
+    path: "/rechnungen/{id}/anhaenge",
+    scope: "rechnungen:entwuerfe",
+    tag: "Rechnungen",
+    summary: "PDF an einen Rechnungsentwurf anhängen",
+    description:
+      `Nur solange Entwurf, etwa ein Leistungsnachweis oder Prüfbericht. Wie beim Upload im Editor: nur PDF, höchstens ${MAX_INVOICE_ATTACHMENTS} je Rechnung, ` +
+      "mit dem Festschreiben gesperrt und versiegelt. Dieselbe Datei ein zweites Mal liefert den vorhandenen Anhang mit 200. " +
+      "Welche Anhänge mit der E-Mail gehen, wählt man beim Versand in Haben; POST /rechnungen/{id}/festschreiben mit senden schickt sie nicht mit.",
+    requestBody: "InvoiceAttachmentUpload",
+    multipart: { limit: UPLOAD_LIMIT, fields: ["datei"], mediaTypes: ["application/pdf"], formats: "PDF" },
+    responses: {
+      201: { schema: "InvoiceAttachment", description: "Angehängt" },
+      200: { schema: "InvoiceAttachment", description: "Diese Datei hängt schon an der Rechnung; sie bleibt, wie sie ist" },
+    },
+    errors: { 409: "Die Rechnung ist festgeschrieben", 422: `Die Rechnung hat schon ${MAX_INVOICE_ATTACHMENTS} Anhänge` },
+    handler: uploadHandler,
+  },
+  {
+    method: "DELETE",
+    path: "/rechnungen/{id}/anhaenge/{anhangId}",
+    scope: "rechnungen:entwuerfe",
+    tag: "Rechnungen",
+    summary: "Anhang von einem Rechnungsentwurf entfernen",
+    description: "Nur solange Entwurf. Nutzt sonst nichts die Datei, ist sie danach aus Haben gelöscht.",
+    responses: { 204: { schema: null, description: "Entfernt" } },
+    errors: { 404: "Die Rechnung gibt es nicht, oder der Anhang gehört nicht zu ihr", 409: "Die Rechnung ist festgeschrieben" },
+    handler: deleteHandler,
+  },
+];

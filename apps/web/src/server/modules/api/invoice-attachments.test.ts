@@ -33,9 +33,9 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Anhänge an Rechnungsentwürfen (#2
     mcpServer.resetRateLimitForTests();
     await leeren(sql)`truncate mcp_calls, mcp_tokens, journal_lines, journal_entries, invoice_attachments, invoice_lines, invoices,
       invoice_number_counters, documents, contact_versions, contacts, company, seals, audit_log cascade`;
-    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, bank, kleinunternehmer)
-      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY',
-              'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', true)`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
+              'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
     await mcp.setMcpEnabled(actor, true);
     const stammdaten = await import("../stammdaten/index.ts");
     contactId = (
@@ -70,7 +70,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Anhänge an Rechnungsentwürfen (#2
       paymentTermDays: 14,
       format: "zugferd",
       note: "",
-      lines: [{ description: "Wartung Feuerlöscher", quantity: 3000, unit: "Stk.", unitPrice: 1_500, taxRate: 0 }],
+      lines: [{ description: "Wartung Feuerlöscher", quantity: 3000, unit: "Stk.", unitPrice: 1_500, taxRate: 1900 }],
     } as never);
   }
 
@@ -87,7 +87,13 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Anhänge an Rechnungsentwürfen (#2
   }
 
   /** Anhang als multipart/form-data wie mit curl -F datei=@pruefbericht.pdf */
-  function upload(tokenValue: string, invoiceId: string, file: Uint8Array<ArrayBuffer> | null, filename = "Prüfbericht 2026-09.pdf", fields: Record<string, string> = {}) {
+  function upload(
+    tokenValue: string,
+    invoiceId: string,
+    file: Uint8Array<ArrayBuffer> | null,
+    filename = "Prüfbericht 2026-09.pdf",
+    fields: Record<string, string> = {},
+  ) {
     const form = new FormData();
     if (file) form.set("datei", new File([file], filename));
     for (const [name, value] of Object.entries(fields)) form.set(name, value);
