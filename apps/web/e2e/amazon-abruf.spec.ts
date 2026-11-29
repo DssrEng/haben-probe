@@ -6,9 +6,9 @@ import { durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
 
 /**
  * Amazon Datenabruf (#1947) in eigener, leerer Datenbank (Projekt „amazon-abruf“): Zugang unter Verbindungen prüfen und
- * speichern, Knopf auf der Bank nur mit Zugang und Amazon-Konto, Abruf mit gesperrtem Knopf, zweiter Abruf ohne
- * Dubletten, Zugang entfernen. Die nachgebaute SP-API kennt nur das Refresh-Token unten und liefert einen Report für
- * Amazon.de. Werte erfunden.
+ * speichern, Abruf im Abschnitt, an der Zeile unter Verbindungen und an der Karte auf der Bank, Dateiimport mit und ohne
+ * Zugang, Unterzeile je Weg, Dubletten, Zugang entfernen. Die nachgebaute SP-API kennt nur das Refresh-Token unten; ihre
+ * Berichte legt der Test selbst an. Werte erfunden.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -20,24 +20,30 @@ const TOKEN = "Atzr|e2e-refresh-token";
 let page: Page;
 let pageErrors: string[] = [];
 let amazon: Server;
-/** Hält die Report-Datei zurück, bis der Test sie freigibt, damit der gesperrte Knopf sichtbar ist */
+/** Hält die Report-Dateien zurück, bis der Test sie freigibt, damit Fortschritt und gesperrter Knopf sichtbar sind */
 let tor: Promise<void> = Promise.resolve();
 let freigeben: (() => void) | null = null;
 
 const HEADER =
   "settlement-id\tsettlement-start-date\tsettlement-end-date\tdeposit-date\ttotal-amount\tcurrency\ttransaction-type\torder-id\tmerchant-order-id\tadjustment-id\tshipment-id\tmarketplace-name\tamount-type\tamount-description\tamount\tfulfillment-id\tposted-date\tposted-date-time\torder-item-code\tmerchant-order-item-id\tmerchant-adjustment-item-id\tsku\tquantity-purchased\tpromotion-id";
-const zeile = (werte: Record<number, string>) => {
+const zeile = (settlementId: string, werte: Record<number, string>) => {
   const c: string[] = Array(24).fill("");
-  c[0] = "10000000077";
+  c[0] = settlementId;
   for (const [i, v] of Object.entries(werte)) c[Number(i)] = v;
   return c.join("\t");
 };
-const REPORT = [
-  HEADER,
-  zeile({ 1: "01.11.2026 21:09:34 UTC", 2: "15.11.2026 21:09:34 UTC", 3: "17.11.2026 21:09:34 UTC", 4: "104,73", 5: "EUR" }),
-  zeile({ 6: "Order", 7: "302-1", 8: "302-1", 11: "Amazon.de", 12: "ItemPrice", 13: "Principal", 14: "119,00", 16: "03.11.2026" }),
-  zeile({ 6: "Order", 7: "302-1", 8: "302-1", 11: "Amazon.de", 12: "ItemFees", 13: "Commission", 14: "-14,27", 16: "03.11.2026" }),
-].join("\n");
+/** Kleiner Settlement Report: eine Bestellung, Erlös 119,00, Gebühr 14,27, Auszahlung 104,73 */
+const bericht = (settlementId: string, order: string, marketplace = "Amazon.de") =>
+  [
+    HEADER,
+    zeile(settlementId, { 1: "01.11.2026 21:09:34 UTC", 2: "15.11.2026 21:09:34 UTC", 3: "17.11.2026 21:09:34 UTC", 4: "104,73", 5: "EUR" }),
+    zeile(settlementId, { 6: "Order", 7: order, 8: order, 11: marketplace, 12: "ItemPrice", 13: "Principal", 14: "119,00", 16: "03.11.2026" }),
+    zeile(settlementId, { 6: "Order", 7: order, 8: order, 11: marketplace, 12: "ItemFees", 13: "Commission", 14: "-14,27", 16: "03.11.2026" }),
+  ].join("\n");
+const REPORT = bericht("10000000077", "302-1");
+
+/** Die Berichte, die die Attrappe ausliefert; ein Test legt vor einem Abruf einen neuen an */
+const berichte: { reportId: string; text: string }[] = [{ reportId: "R-E2E", text: REPORT }];
 
 async function amazonAttrappe(): Promise<Server> {
   const server = createServer((request, response) => {
@@ -57,13 +63,23 @@ async function amazonAttrappe(): Promise<Server> {
       if (request.headers["x-amz-access-token"] !== "Atza|e2e" && url.pathname.startsWith("/reports/"))
         return json(403, { errors: [{ code: "Unauthorized" }] });
       if (url.pathname === "/reports/2021-06-30/reports") {
-        return json(200, { reports: [{ reportId: "R-E2E", reportDocumentId: "DOC-E2E", createdTime: "2026-11-17T21:16:17+00:00", processingStatus: "DONE" }] });
+        return json(200, {
+          reports: berichte.map((b, i) => ({
+            reportId: b.reportId,
+            reportDocumentId: `DOC-${b.reportId}`,
+            createdTime: `2026-11-${String(10 + i).padStart(2, "0")}T21:00:00+00:00`,
+            processingStatus: "DONE",
+          })),
+        });
       }
-      if (url.pathname === "/reports/2021-06-30/documents/DOC-E2E") return json(200, { url: `http://127.0.0.1:${AMAZON_PORT}/s3/DOC-E2E` });
-      if (url.pathname === "/s3/DOC-E2E") {
+      const dokument = /^\/reports\/2021-06-30\/documents\/DOC-(.+)$/.exec(url.pathname);
+      if (dokument) return json(200, { url: `http://127.0.0.1:${AMAZON_PORT}/s3/${dokument[1]}` });
+      const datei = /^\/s3\/(.+)$/.exec(url.pathname);
+      if (datei) {
+        const b = berichte.find((x) => x.reportId === datei[1]);
         void tor.then(() => {
-          response.writeHead(200, { "content-type": "text/plain; charset=UTF-8" });
-          response.end(REPORT);
+          response.writeHead(b ? 200 : 404, { "content-type": "text/plain; charset=UTF-8" });
+          response.end(b?.text ?? "");
         });
         return;
       }
@@ -90,13 +106,29 @@ test.afterEach(() => {
 
 /** Der eingeklappte Abschnitt „Amazon-Abrechnungen“ in Stores und Marktplätze (EinklappAbschnitt, id „amazon“) */
 const karte = () => page.locator('section[aria-labelledby="amazon"]');
-/** „Amazon Datenabruf“ steht im Abschnitt und im ⋯ der Amazon-Karte auf der Bankseite (#1947) */
+/** Knopf im Abschnitt; heißt während des Laufs „Amazon Datenabruf läuft …“ */
 const knopf = () => karte().getByRole("button", { name: /^Amazon Datenabruf( läuft …)?$/ });
+/** Zeile eines Kontos unter Verbindungen */
+const reihe = (name: string) => page.getByRole("row").filter({ hasText: name });
+/** Bereich „Automatischer Abruf“ oben auf Verbindungen und Bank: dort steht der Fortschritt */
+const abrufbereich = () => page.getByRole("region", { name: "Automatischer Abruf" });
 /** Klappt den Abschnitt auf; nach dem Speichern bleibt er offen, weil ihn die Seite hält */
 async function karteOeffnen() {
   const details = karte().locator("details");
   if (!(await details.evaluate((element: HTMLDetailsElement) => element.open))) await karte().locator("summary").click();
   await expect(details).toHaveAttribute("open", "");
+}
+/** Menüpunkt „Datei importieren …“ an der Amazon-Zeile: Dialog mit Anleitung, Datei wählen */
+async function dateiAnDerZeile(name: string, dateiname: string, inhalt: string) {
+  await reihe(name)
+    .getByRole("button", { name: `Weitere Aktionen für ${name}` })
+    .click();
+  await page.getByRole("menuitem", { name: "Datei importieren …" }).click();
+  const dialog = page.getByRole("dialog", { name: `Datei importieren: ${name}` });
+  await expect(dialog).toContainText("Settlement Report (Flatfile V2)");
+  await dialog
+    .getByLabel(`Settlement Report (Flatfile V2) für ${name}`)
+    .setInputFiles({ name: dateiname, mimeType: "text/plain", buffer: Buffer.from(inhalt, "utf8") });
 }
 
 async function mitDatenbank<T>(arbeit: (sql: postgres.Sql) => Promise<T>): Promise<T> {
@@ -124,6 +156,19 @@ test("Die Einrichtung fragt bei Amazon nach dem Weg; Konto zuerst, der Zugang st
   await expect(page.getByLabel("Marktplatz", { exact: true })).toBeVisible();
 });
 
+test("Ohne Zugang: Unterzeile „Amazon · Datei“, kein Menüpunkt für den SP-API-Abruf", async () => {
+  await mitDatenbank(
+    (sql) =>
+      sql`insert into bank_accounts (name, purpose, provider, ledger_index, marketplace) values ('Amazon.de', 'zahlungsdienstleister', 'amazon', 1, 'Amazon.de')`,
+  );
+  await gehe(page, "/bank/verbindungen");
+  await expect(reihe("Amazon.de").locator(".verbindung-kennung")).toHaveText("Amazon · Datei");
+  await reihe("Amazon.de").getByRole("button", { name: "Weitere Aktionen für Amazon.de" }).click();
+  await expect(page.getByRole("menuitem", { name: "Datei importieren …" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Amazon Datenabruf/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
+
 test("Falsches Refresh-Token: Amazon lehnt ab, nichts wird gespeichert", async () => {
   await gehe(page, "/bank/verbindungen");
   await expect(karte()).toContainText("nicht verbunden");
@@ -138,7 +183,7 @@ test("Falsches Refresh-Token: Amazon lehnt ab, nichts wird gespeichert", async (
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from amazon_sp_connections`)).toEqual([{ n: 0 }]);
 });
 
-test("Zugang speichern: geprüft, verschlüsselt, nur die letzten Zeichen sichtbar", async () => {
+test("Zugang speichern: geprüft, verschlüsselt, nur die letzten Zeichen sichtbar, Unterzeile „Amazon · API“", async () => {
   await karteOeffnen();
   await karte().getByLabel("Client-ID", { exact: true }).fill(CLIENT_ID);
   await karte().getByLabel("Client-Secret", { exact: true }).fill(SECRET);
@@ -148,9 +193,12 @@ test("Zugang speichern: geprüft, verschlüsselt, nur die letzten Zeichen sichtb
   await expect(karte()).toContainText("verbunden (Client-ID …AB12)");
   const [zeile_] = await mitDatenbank((sql) => sql`select position(${SECRET} in encode(ciphertext, 'escape')) as secret from amazon_sp_connections`);
   expect(zeile_).toEqual({ secret: 0 });
+  await gehe(page, "/bank/verbindungen");
+  await expect(reihe("Amazon.de").locator(".verbindung-kennung")).toHaveText("Amazon · API");
 });
 
 test("Ohne Amazon-Konto kein Knopf; mit Konto holt der Abruf die Abrechnung, gesperrt solange er läuft", async () => {
+  await mitDatenbank((sql) => sql`delete from bank_accounts where provider = 'amazon'`);
   await gehe(page, "/bank/verbindungen");
   await karteOeffnen();
   await expect(page.getByText(/Lege je Marktplatz ein Amazon-Konto an/)).toBeVisible();
@@ -186,6 +234,63 @@ test("Ohne Amazon-Konto kein Knopf; mit Konto holt der Abruf die Abrechnung, ges
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 3 }]);
 });
 
+test("Dateiimport unter Verbindungen mit Zugang: landet im Konto, eine abgerufene Abrechnung kommt nicht doppelt", async () => {
+  await gehe(page, "/bank/verbindungen");
+  // Neue Abrechnung per Datei in das Amazon-Konto ihres Marktplatzes, die Ausnahme in `gebunden` macht das möglich
+  await dateiAnDerZeile("Amazon.de", "settlement-88.txt", bericht("10000000088", "302-2"));
+  await expect(abrufbereich().getByText(/settlement-88\.txt: 3 neue Umsätze für Amazon\.de/)).toBeVisible();
+  // Dieselbe Abrechnung noch einmal: keine Dubletten
+  await dateiAnDerZeile("Amazon.de", "settlement-88.txt", bericht("10000000088", "302-2"));
+  await expect(abrufbereich().getByText(/settlement-88\.txt: 0 neue Umsätze für Amazon\.de, 3 schon vorhanden/)).toBeVisible();
+  // Die schon abgerufene Abrechnung aus dem Test davor: ebenfalls 0 neue Umsätze
+  await dateiAnDerZeile("Amazon.de", "settlement-77.txt", REPORT);
+  await expect(abrufbereich().getByText(/settlement-77\.txt: 0 neue Umsätze für Amazon\.de, 3 schon vorhanden/)).toBeVisible();
+  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 6 }]);
+});
+
+test("Abruf über die Zeile unter Verbindungen: Menüpunkt gesperrt, Fortschritt im Bereich „Automatischer Abruf“", async () => {
+  berichte.push({ reportId: "R-ZEILE", text: bericht("10000000099", "302-3") });
+  await gehe(page, "/bank/verbindungen");
+  tor = new Promise<void>((resolve) => (freigeben = resolve));
+  try {
+    await reihe("Amazon.de").getByRole("button", { name: "Weitere Aktionen für Amazon.de" }).click();
+    await page.getByRole("menuitem", { name: "Amazon Datenabruf" }).click();
+    // Der Punkt nennt den laufenden Abruf und ist gesperrt
+    await reihe("Amazon.de").getByRole("button", { name: "Weitere Aktionen für Amazon.de" }).click();
+    const punkt = page.getByRole("menuitem", { name: "Amazon Datenabruf läuft …" });
+    await expect(punkt).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(abrufbereich().getByText(/Report 1 von 1/)).toBeVisible();
+    freigeben?.();
+    await expect(abrufbereich().getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze")).toBeVisible();
+  } finally {
+    freigeben?.();
+  }
+  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 9 }]);
+});
+
+test("Abruf über die Karte auf der Bankseite; an einer anderen Karte steht der Punkt nicht", async () => {
+  await mitDatenbank(
+    (sql) => sql`insert into bank_accounts (name, purpose, provider, ledger_index) values ('PayPal Test', 'zahlungsdienstleister', 'paypal', 3)`,
+  );
+  berichte.push({ reportId: "R-KARTE", text: bericht("10000000100", "302-4") });
+  await gehe(page, "/bank");
+  tor = new Promise<void>((resolve) => (freigeben = resolve));
+  try {
+    await page.getByRole("button", { name: "Aktionen für Amazon.de" }).click();
+    await page.getByRole("menuitem", { name: "Amazon Datenabruf" }).click();
+    await expect(abrufbereich().getByText(/Report 1 von 1/)).toBeVisible();
+    freigeben?.();
+    await expect(abrufbereich().getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze")).toBeVisible();
+  } finally {
+    freigeben?.();
+  }
+  // Ein Anbieter ohne Amazon-Bezug bekommt den Punkt nicht
+  await page.getByRole("button", { name: "Aktionen für PayPal Test" }).click();
+  await expect(page.getByRole("menuitem", { name: /Amazon Datenabruf/ })).toHaveCount(0);
+  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 12 }]);
+});
+
 test("Dateiimport ohne Kontoangabe: der Marktplatz der Abrechnung wählt das Amazon-Konto (#1947)", async () => {
   await gehe(page, "/bank");
   await page.getByLabel("Kontoauszugsdateien").setInputFiles({ name: "amazon-settlement.txt", mimeType: "text/plain", buffer: Buffer.from(REPORT, "utf8") });
@@ -194,12 +299,16 @@ test("Dateiimport ohne Kontoangabe: der Marktplatz der Abrechnung wählt das Ama
   await expect(page.getByLabel("Konto", { exact: true })).toHaveCount(0);
 });
 
-test("Zugang entfernen: Knopf verschwindet, Umsätze bleiben", async () => {
+test("Zugang entfernen: Knopf und Menüpunkt verschwinden, Unterzeile „Amazon · Datei“, Umsätze bleiben", async () => {
   await gehe(page, "/bank/verbindungen");
   await karteOeffnen();
   await karte().getByRole("button", { name: "Zugang entfernen" }).click();
   await page.getByRole("dialog", { name: "Amazon-Zugang entfernen?" }).getByRole("button", { name: "Entfernen" }).click();
   await expect(karte()).toContainText("nicht verbunden");
   await expect(knopf()).toHaveCount(0);
-  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 3 }]);
+  await expect(reihe("Amazon.de").locator(".verbindung-kennung")).toHaveText("Amazon · Datei");
+  await reihe("Amazon.de").getByRole("button", { name: "Weitere Aktionen für Amazon.de" }).click();
+  await expect(page.getByRole("menuitem", { name: /Amazon Datenabruf/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 12 }]);
 });
