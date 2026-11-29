@@ -67,7 +67,7 @@ function ServiceEntriesPage() {
     setBilling(form === "billing");
     setNotice(null);
   };
-  useNeuAusAdresse(() => openForm("creating"));
+  useNeuAusAdresse(() => openForm("creating"), formOpen);
   const newButton = (
     <button type="button" className="btn btn-primary" onClick={() => openForm("creating")}>
       Neuer Eintrag

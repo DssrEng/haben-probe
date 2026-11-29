@@ -11,6 +11,9 @@ describe("Aktionen der Schnellsuche (#1052)", () => {
   it("zeigt dem Inhaber alle Aktionen, der Steuerberatung keine", () => {
     expect(titel(sichtbareAktionen(inhaber))).toEqual(titel(AKTIONEN));
     expect(sichtbareAktionen({ ...inhaber, inhaber: false })).toEqual([]);
+    // Keine Aktion hängt an der Rechtsform; Mitarbeiter anlegen auch ohne Mitarbeiter, wie die Seite Lohn
+    expect(titel(sichtbareAktionen({ ...inhaber, gesellschaft: true }))).toEqual(titel(AKTIONEN));
+    expect(titel(sichtbareAktionen({ ...inhaber, hatMitarbeiter: true }))).toEqual(titel(AKTIONEN));
   });
 
   it("folgt den Bereichen und Bedingungen der Navigation, „Rechnungen schreiben“ eigens", () => {
@@ -23,7 +26,8 @@ describe("Aktionen der Schnellsuche (#1052)", () => {
     expect(ohne(["anlagen"])).not.toContain("Anlage übernehmen");
     // Ohne eigenen Menüpunkt: Die Seite Rechnungen bleibt, nur das Schreiben fällt weg
     expect(ohne(["rechnungserstellung"])).not.toContain("Neue Rechnung");
-    expect(ohne(["rechnungserstellung"])).not.toContain("Neue wiederkehrende Rechnung");
+    // Wiederkehrende Rechnungen bleiben ohne „Rechnungen schreiben“ (docs/einrichtung.md)
+    expect(ohne(["rechnungserstellung"])).toContain("Neue wiederkehrende Rechnung");
     expect(ohne(["rechnungserstellung"])).toContain("Beleg hochladen");
     // Mahnwesen hat keine Aktion; nichts sonst fällt weg
     expect(ohne(["mahnwesen"])).toEqual(titel(AKTIONEN));
@@ -42,6 +46,10 @@ describe("Aktionen der Schnellsuche (#1052)", () => {
 
   it("findet Aktionen über Objekt und Verb, auch ohne Umlaut", () => {
     expect(gefunden("kontakt anlegen")).toEqual(["Neuer Kontakt"]);
+    expect(gefunden("kontakt erfassen")).toEqual(["Neuer Kontakt"]);
+    expect(gefunden("beleg erfassen")).toEqual(["Beleg hochladen", "Neuer Dauerbeleg"]);
+    expect(gefunden("leistung erfassen")).toEqual(["Neuer Artikel", "Neuer Zeiteintrag"]);
+    expect(gefunden("abo")).toEqual(["Neue wiederkehrende Rechnung", "Neuer Dauerbeleg"]);
     expect(gefunden("neuer kontakt")).toEqual(["Neuer Kontakt"]);
     expect(gefunden("beleg hochladen")).toEqual(["Beleg hochladen"]);
     expect(gefunden("umsatze importieren")).toEqual(["Umsätze importieren"]);
@@ -53,6 +61,8 @@ describe("Aktionen der Schnellsuche (#1052)", () => {
   it("erscheint erst ab zwei Zeichen und mit höchstens drei Treffern", () => {
     expect(buildActionSection(sichtbareAktionen(inhaber), "")).toBeNull();
     expect(buildActionSection(sichtbareAktionen(inhaber), "n")).toBeNull();
+    expect(buildActionSection(sichtbareAktionen(inhaber), " n ")).toBeNull();
+    expect(gefunden("ne")).toHaveLength(3);
     expect(buildActionSection(sichtbareAktionen(inhaber), "xyz")).toBeNull();
     expect(gefunden("neu")).toHaveLength(3);
   });

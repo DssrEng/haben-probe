@@ -19,9 +19,11 @@ test("Knopf in der Navigation und Strg+K öffnen die Befehlspalette und navigier
   const input = dialog.getByRole("combobox");
   await expect(input).toBeFocused();
   await input.fill("Dauerbe");
-  await expect(dialog.getByRole("option", { name: /Dauerbelege/ })).toBeVisible();
+  // In der Gruppe „Seiten“: Unter „Aktionen“ steht „Neuer Dauerbeleg“ mit der Seite „Dauerbelege“ (#1052)
+  const seite = dialog.getByRole("group", { name: "Seiten" }).getByRole("option", { name: /Dauerbelege/ });
+  await expect(seite).toBeVisible();
   // Unter der Seite stehen ihre Gruppe und deren Satz (#1253)
-  await expect(dialog.getByRole("option", { name: /Dauerbelege/ })).toContainText("Ausgaben: Was du ausgibst, belegst und überweist");
+  await expect(seite).toContainText("Ausgaben: Was du ausgibst, belegst und überweist");
   await page.keyboard.press("Enter");
 
   await expect(dialog).toBeHidden();
@@ -160,13 +162,35 @@ test("Aktionen öffnen nur ein Formular: Route „neu“, Formular der Liste, Fo
   await page.waitForURL((url) => url.pathname === "/bank" && !url.searchParams.has("neu"));
   await expect(page.locator(".page-head").getByRole("button", { name: "Datei importieren" })).toBeFocused();
 
-  // Schon auf der Seite: Die Aktion öffnet das Formular trotzdem; Neuladen öffnet es nicht noch einmal
+  // Schon auf der Seite: Die Aktion öffnet das Formular trotzdem und nimmt `neu` danach aus der Adresse
   await page.goto("/artikel", { waitUntil: "networkidle" });
   await (await suche("neuer artikel")).getByRole("option", { name: /Neuer Artikel/ }).click();
-  await page.waitForURL((url) => url.pathname === "/artikel" && !url.searchParams.has("neu"));
-  await expect(page.getByRole("form", { name: "Neuer Artikel" })).toBeVisible();
+  const neuerArtikel = page.getByRole("form", { name: "Neuer Artikel" });
+  await expect(neuerArtikel).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&]neu=/);
+  await neuerArtikel.getByLabel("Bezeichnung").fill("Palettenprobe Wartung");
+  await neuerArtikel.getByLabel("Preis (€)").fill("50,00");
+  await neuerArtikel.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Artikel angelegt." })).toBeVisible();
+
+  // Ein offenes Formular bleibt stehen, wie dann auch der Knopf „Neuer Artikel“ fehlt; Neuladen öffnet nichts
+  await page.getByRole("button", { name: "Palettenprobe Wartung bearbeiten" }).click();
+  const bearbeiten = page.getByRole("form", { name: "Artikel bearbeiten" });
+  await bearbeiten.getByLabel("Bezeichnung").fill("Palettenprobe Wartung, ungespeichert");
+  await (await suche("neuer artikel")).getByRole("option", { name: /Neuer Artikel/ }).click();
+  await expect(page).not.toHaveURL(/[?&]neu=/);
+  await expect(bearbeiten.getByLabel("Bezeichnung")).toHaveValue("Palettenprobe Wartung, ungespeichert");
+  await expect(neuerArtikel).toHaveCount(0);
   await page.reload({ waitUntil: "networkidle" });
-  await expect(page.getByRole("form", { name: "Neuer Artikel" })).toHaveCount(0);
+  await expect(page.getByRole("form")).toHaveCount(0);
+
+  // Dieselbe Funktion wie „Neu …“ auf den Seiten Textbausteine und Zeiteinträge
+  await (await suche("neuer textbaustein")).getByRole("option", { name: /Neuer Textbaustein/ }).click();
+  await expect(page.getByRole("form", { name: "Neuer Textbaustein" })).toBeVisible();
+  await expect(page).toHaveURL(/\/textbausteine$/);
+  await (await suche("zeiteintrag erfassen")).getByRole("option", { name: /Neuer Zeiteintrag/ }).click();
+  await expect(page.getByRole("form", { name: "Neuer Eintrag" })).toBeVisible();
+  await expect(page).toHaveURL(/\/leistungen$/);
 
   expect(dateidialog).toBe(false);
 });

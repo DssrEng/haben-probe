@@ -7,6 +7,9 @@ import { formatDate } from "./format.ts";
 import type { SichtbareSeite } from "./navigation.ts";
 import type { CommandPaletteResult } from "../server/functions/search.ts";
 
+/** Ab so vielen Zeichen sucht die Palette Daten und Aktionen; der Server prüft dieselbe Grenze (`paletteGroups`) */
+export const DATEN_AB_ZEICHEN = 2;
+
 export type MoreTarget = "/kontakte" | "/rechnungen" | "/angebote" | "/belege" | "/bank";
 
 type Hits<K extends keyof CommandPaletteResult> = CommandPaletteResult[K]["hits"][number];
@@ -81,9 +84,12 @@ export function buildPageSection(pages: readonly SichtbareSeite[], query: string
   };
 }
 
-/** Gruppe „Aktionen“ unter den Seiten (#1052): erst ab zwei Zeichen, damit bei leerem Feld „Zuletzt angesehen“ vorn bleibt */
+/**
+ * Gruppe „Aktionen“ unter den Seiten (#1052), ab zwei Zeichen wie die Datensuche: Bei leerem Feld bleibt „Zuletzt angesehen“
+ * vorn, und ein einzelner Buchstabe träfe fast jede Aktion („n“ in „neu“).
+ */
 export function buildActionSection(aktionen: readonly Aktion[], query: string): PaletteSection | null {
-  if (query.trim().length < 2) return null;
+  if (query.trim().length < DATEN_AB_ZEICHEN) return null;
   const { hits } = searchOptions(aktionen, query, (a) => [a.label, a.woerter], 3);
   if (hits.length === 0) return null;
   return {
@@ -175,6 +181,6 @@ export function buildRemoteSections(remote: CommandPaletteResult, inhaber: boole
 
 export function statusMessage(loading: boolean, queryLength: number, itemCount: number): string {
   if (loading) return "Suche läuft …";
-  if (itemCount === 0) return queryLength >= 2 ? "Keine Treffer gefunden." : "Keine passende Seite gefunden.";
+  if (itemCount === 0) return queryLength >= DATEN_AB_ZEICHEN ? "Keine Treffer gefunden." : "Keine passende Seite gefunden.";
   return itemCount === 1 ? "1 Treffer." : `${itemCount} Treffer.`;
 }

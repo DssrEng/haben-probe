@@ -54,7 +54,7 @@ function ArticlesPage() {
     setCreating(true);
     setNotice(null);
   };
-  useNeuAusAdresse(neu);
+  useNeuAusAdresse(neu, formOpen);
   const newButton = (
     <button type="button" className="btn btn-primary" onClick={neu}>
       Neuer Artikel

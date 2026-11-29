@@ -52,7 +52,7 @@ Eine Aktion öffnet nur das Formular, gespeichert oder gesendet wird nichts:
 - **Neuer Artikel**, **Neuer Textbaustein** und **Neuer Zeiteintrag** öffnen das Formular über ihrer Liste.
 - **Beleg hochladen** und **Umsätze importieren** setzen den Fokus auf **Dateien auswählen** bzw. **Datei importieren**. Die Datei wählst du dann selbst, mit `Enter` oder einem Klick.
 
-Aktionen für [ausgeblendete Bereiche](einrichtung.md#bereiche-ausblenden) fehlen; ohne „Rechnungen schreiben“ auch die neue und die wiederkehrende Rechnung.
+Aktionen für [ausgeblendete Bereiche](einrichtung.md#bereiche-ausblenden) fehlen; ohne „Rechnungen schreiben“ auch **Neue Rechnung**. Ist die Seite schon offen, öffnet die Aktion sie neu, ohne die gesetzten Filter; ein Formular, das du gerade ausfüllst, bleibt dabei stehen.
 
 ## Zuletzt angesehen
 

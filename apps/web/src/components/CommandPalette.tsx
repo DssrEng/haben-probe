@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { type KeyboardEvent as ReactKeyboardEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { sichtbareAktionen } from "../lib/aktionen.ts";
-import { buildActionSection, buildPageSection, buildRemoteSections, type PaletteItem, statusMessage } from "../lib/befehlspalette.ts";
+import { buildActionSection, buildPageSection, DATEN_AB_ZEICHEN, buildRemoteSections, type PaletteItem, statusMessage } from "../lib/befehlspalette.ts";
 import { moveActive } from "../lib/combobox.ts";
 import { type EigeneSeiteNav, sichtbareNavSeiten } from "../lib/navigation.ts";
 import { type CommandPaletteResult, searchCommandPalette } from "../server/functions/search.ts";
@@ -43,7 +43,7 @@ function useRemotePaletteSearch(open: boolean, trimmed: string) {
   }, []);
 
   useEffect(() => {
-    if (!open || trimmed.length < 2) {
+    if (!open || trimmed.length < DATEN_AB_ZEICHEN) {
       resetRemote();
       return;
     }

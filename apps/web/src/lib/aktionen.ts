@@ -19,7 +19,7 @@ export interface Aktion {
   woerter: string;
 }
 
-const NEU = "neu anlegen erstellen";
+const NEU = "neu anlegen erstellen erfassen";
 
 export const AKTIONEN: readonly Aktion[] = [
   {
@@ -33,15 +33,15 @@ export const AKTIONEN: readonly Aktion[] = [
   {
     key: "wiederkehrende-rechnung",
     label: "Neue wiederkehrende Rechnung",
+    // Wiederkehrende Rechnungen bleiben ohne „Rechnungen schreiben“ (docs/einrichtung.md, Bereiche ausblenden)
     seite: "/rechnungen",
-    bereich: "rechnungserstellung",
     to: "/rechnungen/wiederkehrend/neu",
     woerter: `rechnung serienrechnung abo vorlage ${NEU}`,
   },
   { key: "angebot", label: "Neues Angebot", seite: "/angebote", to: "/angebote/neu", woerter: `angebot kostenvoranschlag ${NEU} schreiben` },
   { key: "kontakt", label: "Neuer Kontakt", seite: "/kontakte", to: "/kontakte/neu", woerter: `kontakt kunde lieferant ${NEU}` },
   { key: "artikel", label: "Neuer Artikel", seite: "/artikel", to: "/artikel", search: { neu: 1 }, woerter: `artikel leistung katalog ${NEU}` },
-  { key: "zeiteintrag", label: "Neuer Zeiteintrag", seite: "/leistungen", to: "/leistungen", search: { neu: 1 }, woerter: `zeit stunden ${NEU} erfassen` },
+  { key: "zeiteintrag", label: "Neuer Zeiteintrag", seite: "/leistungen", to: "/leistungen", search: { neu: 1 }, woerter: `zeit stunden leistung ${NEU}` },
   { key: "textbaustein", label: "Neuer Textbaustein", seite: "/textbausteine", to: "/textbausteine", search: { neu: 1 }, woerter: `text vorlage ${NEU}` },
   {
     key: "beleg-hochladen",
@@ -49,10 +49,10 @@ export const AKTIONEN: readonly Aktion[] = [
     seite: "/belege",
     to: "/belege",
     search: { neu: 1 },
-    woerter: "beleg quittung eingangsrechnung neu hochladen",
+    woerter: "beleg quittung eingangsrechnung neu anlegen erfassen hochladen",
   },
-  { key: "dauerbeleg", label: "Neuer Dauerbeleg", seite: "/dauerbelege", to: "/dauerbelege/neu", woerter: `dauerbeleg vertrag ${NEU}` },
-  { key: "anlage", label: "Anlage übernehmen", seite: "/anlagen", to: "/anlagen/neu", woerter: `anlagegut ${NEU} erfassen` },
+  { key: "dauerbeleg", label: "Neuer Dauerbeleg", seite: "/dauerbelege", to: "/dauerbelege/neu", woerter: `dauerbeleg vertrag abo ${NEU}` },
+  { key: "anlage", label: "Anlage übernehmen", seite: "/anlagen", to: "/anlagen/neu", woerter: `anlagegut ${NEU}` },
   {
     key: "umsaetze-importieren",
     label: "Umsätze importieren",
@@ -61,7 +61,7 @@ export const AKTIONEN: readonly Aktion[] = [
     search: { neu: 1 },
     woerter: "bank umsatz kontoauszug csv camt datei hochladen importieren",
   },
-  { key: "buchung", label: "Buchung erfassen", seite: "/buchungen", to: "/buchungen/neu", woerter: `buchungssatz umbuchung ${NEU} erfassen` },
+  { key: "buchung", label: "Buchung erfassen", seite: "/buchungen", to: "/buchungen/neu", woerter: `buchungssatz umbuchung ${NEU}` },
   { key: "mitarbeiter", label: "Mitarbeiter anlegen", seite: "/lohn", to: "/lohn/mitarbeiter/neu", woerter: `mitarbeiter minijob personal ${NEU}` },
 ];
 
