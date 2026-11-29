@@ -274,6 +274,7 @@ test("Jahresabschluss: Bilanz und GuV der Kleinst-GmbH, Vorjahr abschließen", a
   await expect(ablauf.getByRole("listitem")).toHaveText(["1Offene Punkte klären", "2Steuern", "3Abschließen", "4E-Bilanz senden", "5Hinterlegen"]);
   await expect(ablauf.locator('[aria-current="step"]')).toHaveText("1Offene Punkte klären");
   await expect(ablauf.getByRole("link", { name: /offenen? Punkte? klären/i })).toHaveAttribute("href", "#issues-heading");
+  await expect(ablauf.getByRole("link", { name: "Ausschüttung buchen" })).toHaveCount(0);
   const aktiva = page.getByRole("region", { name: `Aktiva zum 31.12.${year}` });
   await expect(aktiva.getByRole("row", { name: /B\. Umlaufvermögen/ })).toContainText("40.000,00");
   await aktiva.getByRole("button", { name: /B\. Umlaufvermögen/ }).click();
@@ -1518,6 +1519,8 @@ test("Abgeschlossenes Jahr ohne Steuerrückstellung: Hebesatz und Verlustvorträ
   await expect(ablauf.locator('[aria-current="step"]')).toHaveText("2Steuern");
   await expect(ablauf.getByRole("listitem").nth(2)).toHaveText("Abschließen (erledigt)");
   await expect(ablauf.getByRole("link", { name: "Hebesatz und Verlustvorträge speichern" })).toHaveAttribute("href", "#steuern-heading");
+  // Nach dem Abschluss nennt der Satz die Ausschüttung, als Link, nicht als eigenen Schritt
+  await expect(ablauf.getByRole("link", { name: "Ausschüttung buchen" })).toHaveAttribute("href", "/ausschuettungen");
   const steuern = page.getByRole("form", { name: "Angaben zur Körperschaft- und Gewerbesteuer" });
   await steuern.getByLabel("Hebesatz der Gemeinde (%)").fill("400");
   await steuern.getByRole("button", { name: "Angaben speichern" }).click();

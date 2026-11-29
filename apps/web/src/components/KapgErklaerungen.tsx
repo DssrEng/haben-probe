@@ -2,6 +2,7 @@ import { formatEuro } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { elsterNotice } from "../lib/elster.ts";
+import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { type getAnnualReturns, submitKapgReturn } from "../server/functions/annual.ts";
 import { ElsterSubmit } from "./ElsterSubmit.tsx";
@@ -145,7 +146,7 @@ export function KstSection({ data }: { data: Data }) {
           Körperschaftsteuererklärung{" "}
           {k.sent && (
             <Status tone="ok" inline>
-              Übermittelt
+              Übermittelt am {formatDate(k.sent.createdAt)}
             </Status>
           )}
         </h2>
@@ -183,7 +184,7 @@ export function GewstSection({ data }: { data: Data }) {
           Gewerbesteuererklärung{" "}
           {g.sent && (
             <Status tone="ok" inline>
-              Übermittelt
+              Übermittelt am {formatDate(g.sent.createdAt)}
             </Status>
           )}
         </h2>
