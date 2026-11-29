@@ -121,10 +121,6 @@ Auf der Seite **Jahresabschluss** eines vergangenen Jahres erstellt Haben dafür
 
 Die GuV gehört nicht zur Hinterlegung. Die Angaben unter der Bilanz und der Tag der Feststellung werden nicht gespeichert; das PDF entsteht beim Herunterladen (`/api/hinterlegung/<jahr>`).
 
-### Hinterlegung vermerken
-
-Ist die Bilanz hinterlegt, ob von dir oder von der Steuerberatung, hältst du das nach dem Abschluss des Jahres unten im Abschnitt unter **Hinterlegt** mit **Hinterlegung vermerken** fest: Tag der Hinterlegung, frühestens der 1. Januar nach dem Stichtag, und eine Notiz, wenn du willst. Danach steht der Tag statt der Frist oben im Abschnitt (liegt er nach der Frist, sagt der Satz das), und der Schritt „Hinterlegen“ ist erledigt. **Vermerk zurücknehmen** löscht den Vermerk nach einer Rückfrage; Schritt und Frist sind dann wieder offen. Beides steht im Änderungsprotokoll (Tabelle `abschluss_vermerke`) und ändert keine Buchung.
-
 **Einreichen:** Das PDF lädst du auf der [Publikations-Plattform](https://www.publikations-plattform.de) als Hinterlegungsauftrag an das Unternehmensregister hoch. Für Geschäftsjahre ab 2022 gelten dafür die [Allgemeinen Nutzungsbedingungen für das Unternehmensregister](https://www.publikations-plattform.de/order/D088.pdf), nicht mehr die AGB des Bundesanzeigers für die Hinterlegung (D089), die nur noch frühere Geschäftsjahre betreffen.
 
 - **Formate:** Direkt angenommen wird XML/XBRL nach dem Schema oder dem Webformular des Bundesanzeiger Verlags. Word, RTF, Excel und PDF wandelt das Register gegen ein Entgelt um (§ 9 der Nutzungsbedingungen). Ein PDF muss les-, kopier- und druckbar sein, den ganzen Text enthalten, darf weder verschlüsselt sein noch JavaScript oder Formulare enthalten und muss auf A4 passen, höchstens 25 MB.
@@ -138,6 +134,10 @@ Ist die Bilanz hinterlegt, ob von dir oder von der Steuerberatung, hältst du da
 > Das Eigenkapital steht als ein Posten ohne gezeichnetes Kapital: Das genügt bei der Kleinstkapitalgesellschaft (§ 266 Abs. 1 Satz 4 HGB, nur die Posten mit Buchstaben).
 
 Gesetzestexte: [§ 264](https://www.gesetze-im-internet.de/hgb/__264.html), [§ 265](https://www.gesetze-im-internet.de/hgb/__265.html), [§ 266](https://www.gesetze-im-internet.de/hgb/__266.html), [§ 267a](https://www.gesetze-im-internet.de/hgb/__267a.html), [§ 268](https://www.gesetze-im-internet.de/hgb/__268.html), [§ 274a](https://www.gesetze-im-internet.de/hgb/__274a.html), [§ 285](https://www.gesetze-im-internet.de/hgb/__285.html), [§ 325](https://www.gesetze-im-internet.de/hgb/__325.html), [§ 326](https://www.gesetze-im-internet.de/hgb/__326.html), [§ 328 HGB](https://www.gesetze-im-internet.de/hgb/__328.html), [§ 42 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__42.html).
+
+### Hinterlegung vermerken
+
+Ist die Bilanz hinterlegt, ob von dir oder von der Steuerberatung, hältst du das nach dem Abschluss des Jahres unten im Abschnitt unter **Hinterlegt** mit **Hinterlegung vermerken** fest: Tag der Hinterlegung, frühestens der 1. Januar nach dem Stichtag, und eine Notiz, wenn du willst. Danach steht der Tag statt der Frist oben im Abschnitt (liegt er nach der Frist, sagt der Satz das), und der Schritt „Hinterlegen“ ist erledigt. **Vermerk zurücknehmen** löscht den Vermerk nach einer Rückfrage; Schritt und Frist sind dann wieder offen. Beides steht im Änderungsprotokoll (Tabelle `abschluss_vermerke`) und ändert keine Buchung.
 
 ### XML oder XBRL statt PDF
 
