@@ -190,3 +190,23 @@ describe("OptionsBlatt mit eigenem Inhalt", () => {
     );
   });
 });
+
+describe("OptionsBlatt: Ton und Schließen", () => {
+  const ref = { current: null };
+
+  it("übernimmt per Klasse den Ton der Navigation; ohne `fuss` steht „Schließen“ für Screenreader am Ende", () => {
+    const html = renderToStaticMarkup(
+      createElement(OptionsBlatt, { id: "b", titel: "Darstellung", className: "nav-ton", startFokus: ref, zurueck: ref, onSchliessen: () => {} }),
+    );
+    expect(html).toContain('<dialog id="b" class="optionsblatt nav-ton"');
+    expect(html).toMatch(/<button type="button" class="btn optionsblatt-schliessen">Schließen<\/button><\/dialog>$/);
+  });
+
+  it("braucht mit „Fertig“ in `fuss` keinen versteckten Knopf „Schließen“", () => {
+    const fertig = createElement("button", { type: "button", className: "btn" }, "Fertig");
+    const html = renderToStaticMarkup(
+      createElement(OptionsBlatt, { id: "b", titel: "Darstellung", fuss: fertig, startFokus: ref, zurueck: ref, onSchliessen: () => {} }),
+    );
+    expect(html).not.toContain("optionsblatt-schliessen");
+  });
+});
