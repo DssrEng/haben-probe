@@ -24,6 +24,11 @@ export function ericSenden(bereich: Page | Locator, titel: string): Promise<Loca
  * Auf der Jahreserklärung steht „Außerhalb von Haben abgegeben“ zugeklappt unter „Schon anders abgegeben?“ (#2114). Klappt
  * ihn für `art` auf und gibt die Karte zurück; ist die Erklärung schon vermerkt, steht die Karte ohne Abschnitt da.
  */
+/** Klappt auf der Jahreserklärung „Schon anders abgegeben?“ bei allen drei Erklärungen auf, damit jeder „Abgabe vermerken“ zu sehen ist */
+export async function vermerkeAufklappen(page: Page, jahr: number): Promise<void> {
+  for (const art of ["ust", "euer", "est"] as const) await vermerkKarte(page, art, jahr);
+}
+
 export async function vermerkKarte(page: Page, art: "ust" | "euer" | "est", jahr: number): Promise<Locator> {
   const titel = { ust: "Umsatzsteuererklärung", euer: "Anlage EÜR", est: "Einkommensteuererklärung" }[art];
   const karte = page.getByRole("region", { name: `Abgabe außerhalb von Haben: ${titel} ${jahr}`, exact: true });
