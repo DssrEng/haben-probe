@@ -303,6 +303,35 @@ describe("Knöpfe auf Listenzeilen (#1977)", () => {
     expect(toggle("Text\n[- a\n- b]", "bold")).toBe("Text\n- *a\n- b*");
   });
 
+  it("ändert nichts, wenn die Auswahl nur das Zeichen trifft", () => {
+    expect(toggle("Leistung:\n[-] Wartung", "bold")).toBeNull();
+    expect(toggle("Leistung:\n[12.] Wartung", "italic")).toBeNull();
+    expect(toggle("Leistung:\n[]- Wartung", "underline")).toBeNull();
+  });
+
+  const punkte = (text: string) =>
+    parseTextBlocks(text).flatMap((b) =>
+      b.kind === "list" ? b.items.map((i) => i.runs.map((r) => `${r.text}${r.bold ? "(f)" : ""}${r.italic ? "(k)" : ""}`).join("")) : [],
+    );
+
+  it("nimmt Fett für einen Punkt zurück, den der Knopf über zwei Punkte gesetzt hat (TDD-Review)", () => {
+    const fett = toggle("[- Sichtprüfung\n- Plakette]", "bold")!;
+    expect(punkte(fett)).toEqual(["Sichtprüfung(f)", "Plakette(f)"]);
+    const start = fett.indexOf("Plakette");
+    const zurueck = toggleTextStyle(fett, start, start + "Plakette".length, "bold");
+    expect(zurueck, "Knopf tut nichts").not.toBeNull();
+    expect(punkte(zurueck!.text)).toEqual(["Sichtprüfung(f)", "Plakette"]);
+  });
+
+  it("nimmt Fett und Kursiv für einen Punkt zurück, wenn die Auszeichnung beim Absatz davor beginnt (TDD-Review)", () => {
+    const fett = toggle("*Umfang:\n- [Sichtprüfung]\n- Plakette*", "bold");
+    expect(fett, "Knopf tut nichts").not.toBeNull();
+    expect(punkte(fett!)).toEqual(["Sichtprüfung", "Plakette(f)"]);
+    const kursiv = toggle("_Umfang:\n- [Sichtprüfung]\n- Plakette_", "italic");
+    expect(kursiv, "Knopf tut nichts").not.toBeNull();
+    expect(punkte(kursiv!)).toEqual(["Sichtprüfung", "Plakette(k)"]);
+  });
+
   it("behält die Liste, auch wenn die Auswahl über mehrere Punkte reicht", () => {
     const text = toggle("[Umfang:\n- Sichtprüfung\n- Plakette]", "bold")!;
     expect(parseTextBlocks(text).map((block) => block.kind)).toEqual(["paragraph", "list"]);
