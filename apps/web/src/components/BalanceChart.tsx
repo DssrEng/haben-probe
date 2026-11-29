@@ -16,6 +16,21 @@ export interface BalancePoint {
 
 const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
 
+/** Monatsanfänge im sichtbaren Zeitraum, immer in UTC. */
+export function monthTicks(from: string, to: string): { iso: string; label: string }[] {
+  const start = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  const month = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + (start.getUTCDate() === 1 ? 0 : 1), 1));
+  const ticks: { iso: string; label: string }[] = [];
+
+  while (month < end) {
+    ticks.push({ iso: month.toISOString().slice(0, 10), label: MONTHS_SHORT[month.getUTCMonth()]! });
+    month.setUTCMonth(month.getUTCMonth() + 1);
+  }
+
+  return ticks;
+}
+
 /**
  * Saldoverlauf eines Kontos als Stufenlinie: zwischen zwei Buchungen bleibt der Saldo gleich.
  * Eine Reihe, daher keine Legende; Titel und Tabelle darunter benennen sie.
@@ -42,12 +57,7 @@ export function BalanceChart({ from, to, start, points, title }: { from: string;
   }
   d += `H${W - M.right}`;
 
-  // Monatsanfänge im Zeitraum als Achsenbeschriftung
-  const monthTicks: { iso: string; label: string }[] = [];
-  for (let m = new Date(`${from}T00:00:00Z`); day(m.toISOString().slice(0, 10)) <= last; m.setUTCMonth(m.getUTCMonth() + 1)) {
-    const iso = m.toISOString().slice(0, 10);
-    monthTicks.push({ iso, label: MONTHS_SHORT[m.getUTCMonth()]! });
-  }
+  const months = monthTicks(from, to);
 
   function onMove(event: PointerEvent<SVGSVGElement>) {
     if (points.length === 0) return;
@@ -73,11 +83,11 @@ export function BalanceChart({ from, to, start, points, title }: { from: string;
               </text>
             </g>
           ))}
-          {monthTicks.length <= 12 &&
-            monthTicks.map((m, i) =>
+          {months.length <= 12 &&
+            months.map((m, i) =>
               // Schmale Diagramme: nur jeden zweiten Monat beschriften
               i % (W < 520 ? 2 : 1) === 0 ? (
-                <text key={m.iso} x={x(m.iso)} y={H - 6} style={{ textAnchor: "start" }} className="tick">
+                <text key={m.iso} x={x(m.iso)} y={H - 6} style={{ textAnchor: x(m.iso) > W - M.right - 24 ? "end" : "start" }} className="tick">
                   {m.label}
                 </text>
               ) : null,
