@@ -371,11 +371,11 @@ Rechts steht der Bereich **An ELSTER übermitteln** mit dem hinterlegten Zertifi
 
 | Aktion | Braucht | Was passiert |
 | --- | --- | --- |
-| **Nur prüfen** | vollständige Firmendaten | ERiC prüft das XML gegen die Regeln, ohne zu senden. |
+| **Nur prüfen** | vollständige Firmendaten, mit ERiC die eigene `ELSTER_HERSTELLER_ID` | ERiC prüft das XML gegen die Regeln, ohne zu senden. |
 | **Prüfen und testweise senden** | Zertifikat, PIN, `ELSTER_HERSTELLER_ID` | Prüfung und Übermittlung mit Testmerker `700000004` und deiner Hersteller-ID (ERiC sperrt die frühere Test-ID `74931`). Der Server nimmt die Daten an, leitet sie aber nicht ans Finanzamt weiter. |
 | **Prüfen und senden** | Zertifikat, PIN, `ELSTER_HERSTELLER_ID` | Echte Übermittlung nach der Rückfrage im Dialog („Verbindlich senden“). |
 
-Ohne eigene Hersteller-ID ist der Haken **Nur Testübermittlung** fest gesetzt. Mit echtem ERiC fehlen dann auch die Knöpfe, weil ERiC ohne eigene Hersteller-ID schon das Prüfen ablehnt. Bis die Hersteller-ID da ist, gibst du in Mein ELSTER ab, am einfachsten über den XML-Import (siehe unten); **In Mein ELSTER eintragen** und **Schon anders abgegeben?** stehen dann über dem Senden.
+Mit ERiC, aber ohne eigene Hersteller-ID steht statt des Bereichs nur ein Satz dazu, ohne Knöpfe, weil ERiC dann schon das Prüfen ablehnt. Ohne ERiC ist im aufgeklappten Bereich der Haken **Nur Testübermittlung** fest gesetzt. Bis die Hersteller-ID da ist, gibst du in Mein ELSTER ab, am einfachsten über den XML-Import (siehe unten); **In Mein ELSTER eintragen** und **Schon anders abgegeben?** stehen dann über dem Senden.
 
 ### Ohne Hersteller-ID: XML-Import in Mein ELSTER
 

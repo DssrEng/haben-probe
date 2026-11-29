@@ -8,7 +8,7 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ConfirmDialog, type ConfirmFact } from "./ConfirmDialog.tsx";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { Field } from "./Field.tsx";
-import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
+import { EinklappAbschnitt, type Aufklappen } from "./firma/EinklappAbschnitt.tsx";
 
 /** Was eine Seite über ERiC und das Zertifikat aus dem Loader mitbringt */
 export interface ElsterSetup {
@@ -115,7 +115,7 @@ interface ElsterSubmitProps {
   pruefen?: () => boolean;
   onSubmit: (kind: ElsterKind, pin?: string) => Promise<unknown>;
   /** Ohne ERiC: ob der Abschnitt offen steht, wenn die Seite das hält, weil sie das Formular nach dem Speichern neu aufbaut */
-  aufgeklappt?: { offen: boolean; onOffen: (offen: boolean) => void };
+  aufgeklappt?: Aufklappen;
 }
 
 /**
