@@ -65,8 +65,26 @@ describe.skipIf(!testDatabaseUrl)("Amazon Lauf im Hintergrund (Postgres)", () =>
     api.stand.drossel = Infinity;
   });
 
+  it("Zugang entfernen beendet einen laufenden Abruf nach dem aktuellen Report", async () => {
+    api.stand.reports = [
+      report("R-L3", { settlementId: "S-L3", marketplace: "Amazon.de", order: "302-63" }),
+      report("R-L4", { settlementId: "S-L4", marketplace: "Amazon.de", order: "302-64" }),
+    ];
+    const vorher = api.stand.downloads.length;
+    let freigeben!: () => void;
+    api.stand.halten = new Promise<void>((resolve) => (freigeben = resolve));
+    amazon.amazonLaufStarten(actor);
+    await vi.waitFor(() => expect(amazon.amazonLaufStand()).toMatchObject({ phase: "laden", nummer: 1 }));
+    await amazon.amazonZugangEntfernen(actor);
+    freigeben();
+    await amazon.amazonLaufBeendet();
+    api.stand.halten = null;
+    expect(api.stand.downloads.slice(vorher)).toEqual(["R-L3"]);
+    expect(amazon.amazonLaufStand()?.meldungen.map((m) => m.text)).toContainEqual(expect.stringMatching(/^Abruf abgebrochen: 1 Report noch nicht geprüft/));
+  });
+
   it("ein Fehler im Hintergrund beendet den Lauf mit Meldung", async () => {
-    await amazon.deleteAmazonSpConnection(actor);
+    await amazon.amazonZugangEntfernen(actor);
     amazon.amazonLaufStarten(actor);
     await amazon.amazonLaufBeendet();
     const stand = amazon.amazonLaufStand()!;
