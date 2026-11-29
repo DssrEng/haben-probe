@@ -120,15 +120,20 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- Dann die Sperre der Kette, danach der Stichtag: So sieht max(seq) auch den Eintrag einer Sitzung, die beim Update noch
--- offen war; ihr Eintrag liegt dann vor dem Stichtag statt dahinter (READ COMMITTED: neuer Schnappschuss je Anweisung).
--- Bis zum Ende der Transaktion schiebt sich kein fremder Eintrag mehr dazwischen.
+-- Dann audit_log selbst (EXCLUSIVE: Lesen geht, Einfügen nicht) und die Sperre der Kette, danach der Stichtag. So sieht
+-- max(seq) auch den Eintrag einer Sitzung, die beim Update noch offen war; ihr Eintrag liegt dann vor dem Stichtag statt
+-- dahinter (READ COMMITTED: neuer Schnappschuss je Anweisung). Bis zum Ende der Transaktion schiebt sich kein fremder
+-- Eintrag mehr in das Fenster des Nachtrags, auch keiner, der mit replica an haben_audit_chain vorbei geschrieben wird.
+LOCK TABLE audit_log IN EXCLUSIVE MODE;
+--> statement-breakpoint
 SELECT pg_advisory_xact_lock(hashtext('haben.audit_chain'));
 --> statement-breakpoint
 SELECT set_config('haben.hash_stichtag', coalesce(max(seq), 0)::text, true) FROM audit_log;
 --> statement-breakpoint
 -- Bestand: jede Zeile mit weggelassenen Spalten, die einen INSERT-Eintrag hat, nachträglich eintragen, wie haben_audit es
--- beim Einfügen getan hätte, in der Reihenfolge des Primärschlüssels. Auch wenn schon ein Eintrag omitted_sha256 trägt: Vor
+-- beim Einfügen getan hätte, in der Reihenfolge des Primärschlüssels. Der Schlüssel wird als Text verglichen, ohne den
+-- Eintrag in den Zeilentyp zu wandeln: Ein angehängter Eintrag, der sich nicht wandeln lässt, hielte sonst das Update
+-- dauerhaft auf; so meldet ihn die Prüfung („Abgleich mit dem Audit-Log nicht möglich“). Auch wenn schon ein Eintrag omitted_sha256 trägt: Vor
 -- dieser Migration schreibt haben_audit keine Hashes, ein solcher Eintrag ist angehängt. Der Abgleich der übrigen Spalten
 -- bleibt beim ersten Eintrag der Zeile. Eine Zeile ganz ohne Eintrag bleibt ein Befund („Zeile steht nicht im
 -- Audit-Log“); trüge die Migration sie ein, bezeugte sie eine an den Triggern vorbei eingefügte Zeile.
@@ -144,7 +149,7 @@ BEGIN
     CONTINUE WHEN NOT EXISTS (SELECT 1 FROM pg_attribute a
                                WHERE a.attrelid = tbl::regclass AND a.attnum > 0 AND NOT a.attisdropped
                                  AND a.attname = ANY (haben_audit_omitted_columns()));
-    SELECT string_agg(format('p.%1$I = t.%1$I', a.attname), ' AND ' ORDER BY k.nr),
+    SELECT string_agg(format('a.new_value ->> %1$L = t.%1$I::text', a.attname), ' AND ' ORDER BY k.nr),
            string_agg(format('t.%I', a.attname), ', ' ORDER BY k.nr)
       INTO pk_match, pk_order
       FROM pg_index i
@@ -158,7 +163,6 @@ BEGIN
         FROM (SELECT (to_jsonb(t) - haben_audit_omitted_columns()) || haben_audit_omitted_sha256(t) AS j
                 FROM %1$I t
                WHERE EXISTS (SELECT 1 FROM audit_log a
-                             CROSS JOIN LATERAL jsonb_populate_record(NULL::%1$I, a.new_value) p
                               WHERE a.table_name = %1$L AND a.action = 'INSERT' AND %2$s)
                ORDER BY %3$s) x
     $q$, tbl, pk_match, pk_order);

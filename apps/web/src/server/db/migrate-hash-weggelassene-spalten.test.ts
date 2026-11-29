@@ -361,4 +361,84 @@ describe.skipIf(!testDatabaseUrl)("Migration: Hashes von PDF und XML im Bestand 
       expect.objectContaining({ tabelle: "vat_return_submissions", zeile: id, befund: "Spalte protocol_pdf weicht vom Audit-Log ab" }),
     ]);
   }, 120_000);
+
+  it("ein während des Updates an den Triggern vorbei verketteter Eintrag zählt nicht als Nachtrag (Review zu #2072)", async () => {
+    const pdf = Buffer.from("%PDF-1.7 Protokoll");
+    const faelschung = Buffer.from("%PDF-1.7 gefälscht");
+    const id = await uebermittlung(pdf);
+    const eindringling = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+    const update = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+    try {
+      // Die zweite Sitzung hält audit_log im Modus SHARE: Lesen geht, Einfügen anderer Sitzungen wartet. So hält das
+      // Update an der ersten Stelle an, die audit_log schreiben oder sperren will, und die Sitzung schiebt genau dort ihren
+      // Eintrag ein, mit replica und von Hand fortgeschriebener Kette.
+      let gesperrt!: () => void;
+      const sperreDa = new Promise<void>((resolve) => {
+        gesperrt = resolve;
+      });
+      let weiter!: () => void;
+      const updateWartet = new Promise<void>((resolve) => {
+        weiter = resolve;
+      });
+      const einschieben = eindringling.begin(async (tx) => {
+        await tx`lock table audit_log in share mode`;
+        gesperrt();
+        await updateWartet;
+        await tx`set local session_replication_role = replica`;
+        const hashes = {
+          protocol_pdf: sha256(faelschung),
+          request_xml: sha256("<Elster/>"),
+          response_xml: sha256("<Antwort/>"),
+          server_response_xml: sha256("<Server/>"),
+        };
+        const [neu] = await tx<{ seq: string }[]>`
+          insert into audit_log (at, actor, table_name, row_id, action, old_value, new_value, seq, prev_hash, row_hash)
+          select now(), 'test', 'vat_return_submissions', ${id}, 'INSERT', null,
+                 (to_jsonb(u) - 'protocol_pdf' - 'request_xml' - 'response_xml' - 'server_response_xml')
+                   || jsonb_build_object('omitted_sha256', ${tx.json(hashes)}::jsonb),
+                 (select max(seq) + 1 from audit_log), (select row_hash from audit_log order by seq desc limit 1), ''::bytea
+            from vat_return_submissions u where u.id = ${id}
+          returning seq`;
+        await tx`update audit_log a set row_hash = haben_audit_hash(a.prev_hash, a) where seq = ${neu!.seq}`;
+        await tx`update audit_chain set (seq, hash) = (select seq, row_hash from audit_log order by seq desc limit 1) where id = 1`;
+      });
+      await sperreDa;
+      const [backend] = await update<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      const migration = migrieren(update);
+      let wartet = false;
+      for (let i = 0; i < 600 && !wartet; i++) {
+        const [w] = await sql`select wait_event_type from pg_stat_activity where pid = ${backend!.pid}`;
+        wartet = w?.wait_event_type === "Lock";
+        if (!wartet) await new Promise((r) => setTimeout(r, 50));
+      }
+      expect(wartet).toBe(true);
+      weiter();
+      await einschieben;
+      await migration;
+    } finally {
+      await eindringling.end();
+      await update.end();
+    }
+    const [stichtag] = await sql<{ seq: string }[]>`select seq from audit_hash_since`;
+    const [eingeschoben] = await sql<{ seq: string }[]>`select max(seq) as seq from audit_log where table_name = 'vat_return_submissions' and actor = 'test'`;
+    expect(Number(stichtag!.seq)).toBeGreaterThanOrEqual(Number(eingeschoben!.seq));
+    expect(await problems(sql)).toEqual([]);
+    expect(await nachTausch(id, faelschung)).toEqual([
+      expect.objectContaining({ tabelle: "vat_return_submissions", zeile: id, befund: "Spalte protocol_pdf weicht vom Audit-Log ab" }),
+    ]);
+  }, 120_000);
+
+  it("ein vorab angehängter Eintrag, der sich nicht lesen lässt, hält das Update nicht auf; die Prüfung meldet ihn (Review zu #2072)", async () => {
+    const id = await uebermittlung(Buffer.from("%PDF-1.7 Protokoll"));
+    await sql`insert into audit_log (actor, table_name, row_id, action, old_value, new_value)
+      values ('test', 'vat_return_submissions', ${id}, 'INSERT', null, ${JSON.stringify({ id, created_at: "kaputt" })}::jsonb),
+             ('test', 'vat_return_submissions', ${id}, 'INSERT', null, '"kaputt"'::jsonb)`;
+    await migrieren(sql);
+    // Die Zeile bekommt ihren Nachtrag trotzdem
+    const nachtrag = await sql`select row_id from audit_log where actor = 'system:migration' and table_name = 'vat_return_submissions'`;
+    expect(nachtrag.map((e) => e.row_id)).toEqual([id]);
+    expect(await problems(sql)).toEqual([
+      expect.objectContaining({ tabelle: "vat_return_submissions", zeile: null, befund: expect.stringMatching(/^Abgleich mit dem Audit-Log nicht möglich/) }),
+    ]);
+  }, 120_000);
 });
