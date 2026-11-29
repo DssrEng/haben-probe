@@ -22,6 +22,7 @@ const KONTEN: Record<string, [string | null, string | null]> = {
   widerspruch: ["4930", "6530"],
   ohneNummer: [null, null],
   ust: ["1780", "3820"],
+  svz: ["1781", "3830"],
   entnahme: ["1800", "2100"],
   privatsteuern: ["1810", "2150"],
 };
@@ -64,6 +65,8 @@ describe.skipIf(!testDatabaseUrl)("Kategorien aus dem Buchungskonto von sevDesk 
     nets?: number[];
     direction?: "einnahme" | "ausgabe";
     contactName?: string;
+    /** Tag der Zahlung, sonst das Belegdatum */
+    paidOn?: string;
   }) {
     const tax = values.tax ?? 0;
     const each = values.net / values.accounts.length;
@@ -82,8 +85,8 @@ describe.skipIf(!testDatabaseUrl)("Kategorien aus dem Buchungskonto von sevDesk 
       : {
           status: "balanced",
           openAmount: 0,
-          paidDate: date,
-          items: [{ type: "partPaymentFinancialTransaction", date, amount: values.net + tax }],
+          paidDate: values.paidOn ?? date,
+          items: [{ type: "partPaymentFinancialTransaction", date: values.paidOn ?? date, amount: values.net + tax }],
           // Einnahmen mit belegter Einzelzahlung, sonst sperrt die Zahlungshistorie den Ist-Abgleich
           ...(values.direction === "einnahme" ? { history: "sevdesk" } : {}),
         };
@@ -207,7 +210,31 @@ describe.skipIf(!testDatabaseUrl)("Kategorien aus dem Buchungskonto von sevDesk 
     await setup("einzelunternehmen", "SKR03", "ist");
     await voucher({ number: "B-14", accounts: ["ust"], net: 25_000, date: "2025-12-10", open: true, file: true, contactName: "Finanzamt Bremen-Mitte" });
     const items = await legacy.openLegacyItems("2025-12-31");
-    expect(items.find((i) => i.number === "B-14")?.blocker).toMatch(/^Umsatzsteuer an das Finanzamt/);
+    expect(items.find((i) => i.number === "B-14")?.blocker).toMatch(/^Umsatzsteuer an das Finanzamt.*als „Umsatzsteuer an das Finanzamt“ zuordnen$/);
+  });
+
+  it("Einzelunternehmen: eine offene Sondervorauszahlung verweist auf ihren eigenen Zweck im Bankabgleich", async () => {
+    await setup("einzelunternehmen", "SKR04", "soll");
+    await voucher({ number: "B-15", accounts: ["svz"], net: 40_000, date: "2025-12-10", open: true, file: true, contactName: "Finanzamt Bremen-Mitte" });
+    const items = await legacy.openLegacyItems("2025-12-31");
+    expect(items.find((i) => i.number === "B-15")?.blocker).toMatch(/als „Sondervorauszahlung \(Dauerfristverlängerung\)“ zuordnen$/);
+  });
+
+  it("Ist: eine im Folgejahr gezahlte Erstattung zählt neutral nur im Jahr ihres Belegs, wie im Abgleich", async () => {
+    await setup("einzelunternehmen", "SKR03", "ist");
+    await voucher({
+      number: "B-16",
+      accounts: ["ust"],
+      net: 7_000,
+      date: "2025-12-20",
+      paidOn: "2026-01-08",
+      direction: "einnahme",
+      contactName: "Finanzamt Bremen-Mitte",
+    });
+    const vorjahr = await lexoffice.legacyVouchersForPeriod({ period: "2025", direction: "alle", search: "", withPayments: true, limit: 50 });
+    const folgejahr = await lexoffice.legacyVouchersForPeriod({ period: "2026", direction: "alle", search: "", withPayments: true, limit: 50 });
+    expect(vorjahr.neutral.find((n) => n.kind === "umsatzsteuer")?.zufluss).toBe(19_000);
+    expect(folgejahr.neutral).toEqual([]);
   });
 
   it("zeigt in der Belegansicht die Kategorie je Position, nicht Erkanntes als Sonstiges mit dem Konto", async () => {

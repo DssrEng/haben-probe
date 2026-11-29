@@ -170,7 +170,10 @@ export async function legacyVouchersForPeriod(filter: {
   );
   // Was weder Einnahme noch Ausgabe ist, geht nicht in die Umsatzsteuer ein, wie im Abgleich; es steht summiert daneben
   const classified = await withNeutralKind([...rows]);
-  const neutral = legacyNeutralSums(classified.flatMap((r) => (r.neutral ? [{ kind: r.neutral, direction: r.direction, gross: Number(r.gross) }] : [])));
+  // Neutrales nach Belegdatum wie im Abgleich je Jahr, auch wenn eine Zahlung im Zeitraum den Beleg mitgebracht hat
+  const neutral = legacyNeutralSums(
+    classified.flatMap((r) => (r.neutral && r.date.startsWith(filter.period) ? [{ kind: r.neutral, direction: r.direction, gross: Number(r.gross) }] : [])),
+  );
   const all = classified
     .filter((r) => !r.neutral)
     .map((r) => ({

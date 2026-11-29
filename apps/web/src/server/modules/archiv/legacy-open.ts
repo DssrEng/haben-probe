@@ -77,9 +77,12 @@ function blockerFor(
   // Zahllast an das Finanzamt (#269): als Beleg zählte die Zahlung in der EÜR als Ausgabe ihrer Kategorie. Im Bankabgleich
   // als „Umsatzsteuer an das Finanzamt“ zugeordnet, bucht sie auf die Vorauszahlungen (SKR03 1780, SKR04 3820) und steht in
   // der EÜR unter der gezahlten Umsatzsteuer, wie die Zahllast für Dezember nach dem Jahreswechsel.
-  // Aus sevDesk am Buchungskonto der Vorauszahlungen (Kontoart je Position)
-  if (isLegacyVatPayment({ ...voucher, categories: voucher.categories.map((c) => c.name), accountKinds }))
-    return "Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „Umsatzsteuer an das Finanzamt“ zuordnen";
+  // Aus sevDesk am Buchungskonto der Vorauszahlungen (Kontoart je Position); die Sondervorauszahlung bucht der Bankabgleich
+  // auf ihr eigenes Konto (SKR03 1781, SKR04 3830)
+  if (isLegacyVatPayment({ ...voucher, categories: voucher.categories.map((c) => c.name), accountKinds })) {
+    const zweck = accountKinds?.every((k) => k === "sondervorauszahlung") ? "Sondervorauszahlung (Dauerfristverlängerung)" : "Umsatzsteuer an das Finanzamt";
+    return `Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „${zweck}“ zuordnen`;
+  }
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
   if (state.issue) return `Stand am Stichtag unklar (${state.issue}) – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;

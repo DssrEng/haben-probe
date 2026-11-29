@@ -172,13 +172,13 @@ Ist sevDesk schon gekündigt oder klärt auch ein neuer Abruf das Konto nicht, l
 | Nummer des Kontos | Kategorie in Haben |
 | --- | --- |
 | Konto einer Ausgabenkategorie außer Anlagegut und Einfuhrumsatzsteuer, etwa SKR03 4930 / SKR04 6815 | diese Kategorie, hier Bürobedarf |
-| Verbindlichkeiten gegenüber Gesellschaftern, Gezeichnetes Kapital, Darlehen, Körperschaft-, Gewerbesteuer und Soli, Privatentnahmen, -einlagen und -steuern | Name des DATEV-Kontos; im Abgleich [weder Einnahme noch Ausgabe](#weder-einnahme-noch-ausgabe) |
+| Verbindlichkeiten gegenüber Gesellschaftern, Gezeichnetes Kapital, Darlehen, Körperschaft-, Gewerbesteuer und Soli, Privatentnahmen, -einlagen und -steuern | Name des DATEV-Kontos; im Abgleich je nach Rechtsform [weder Einnahme noch Ausgabe](#weder-einnahme-noch-ausgabe) |
 | Erlöskonto | Erlöse |
 | anderes Konto, keine Nummer, Widerspruch, keine Antwort | „Sonstiges“, in der Belegansicht mit dem Konto |
 
 #### Weder Einnahme noch Ausgabe
 
-sevDesk kennzeichnet Privates nicht. Abgleich und Umsatzsteuer je Monat lassen deshalb Belege weg, deren Positionen alle auf Privat-, Geldtransit-, Darlehens- oder Umsatzsteuer-Vorauszahlungskonten stehen (SKR03 1780, SKR04 3820), bei GmbH und UG auch die [dort neutralen](lexoffice.md#einordnung-bei-gmbh-und-ug); sie stehen unter **Weder Einnahme noch Ausgabe** ([§ 4 Abs. 1](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)). Eine offene Zahllast ordnest du im Bankabgleich zu.
+sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Umsatzsteuer weg, deren Positionen alle auf Privat- ([§ 4 Abs. 1](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)), Geldtransit-, Darlehens- oder Umsatzsteuerkonten wie SKR03 1780 bzw. SKR04 3820 stehen, bei GmbH und UG auch die [dort neutralen](lexoffice.md#einordnung-bei-gmbh-und-ug); sie stehen unter **Weder Einnahme noch Ausgabe**. In der [EÜR](auswertungen.md#was-zählt) zählt die Umsatzsteuer erst mit der Zahlung im Bankabgleich.
 
 Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag, wenn sie eine Ausgabenkategorie ist, sonst „Sonstiges“. Die Archivkopie bleibt unverändert; Bestand aus einem früheren Abruf bekommt seine Kategorien mit **Erneut abrufen**.
 
@@ -346,7 +346,7 @@ Ein neuer Abruf überspringt übernommene Vorlagen, auch wenn du sie in Haben ge
 ### Grenzen des aktuellen Imports
 
 - **Keine Buchungen und keine Bankumsätze.** Lade den DATEV-Export aus sevDesk hoch (Schritt 5).
-- **Kategorien nur aus Buchungskonten mit Nummer.** Eigene Konten ohne Nummer und Konten aus Buchhaltungsversion 2.0 (`accountDatev`) bleiben „Sonstiges“; ändere übernommene Belege bei Bedarf in Haben. Solche Positionen zählen im Abgleich als Einnahme bzw. Ausgabe; ziehe Privates, Gesellschafter, Kapital, Darlehen und Steuern darunter beim Vergleich mit sevDesk selbst ab.
+- **Kategorien nur aus Buchungskonten mit Nummer.** Eigene Konten ohne Nummer und Konten aus Buchhaltungsversion 2.0 (`accountDatev`) bleiben „Sonstiges“; ändere übernommene Belege bei Bedarf in Haben. Sie zählen im Abgleich als Einnahme bzw. Ausgabe; ziehe darunter Privates, Darlehen, Umsatzsteuer an das Finanzamt und bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen selbst ab.
 - Entwürfe von Rechnungen, Gutschriften und Belegen bleiben ausgeschlossen.
 
 ## Schritt 4: Anlagen übernehmen

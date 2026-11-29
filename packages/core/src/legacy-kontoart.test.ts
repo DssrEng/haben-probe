@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isLegacyVatPayment, legacyNeutralKind } from "./legacy-einordnung.ts";
+import { euerZuordnung } from "./journal-euer.ts";
 import { legacyAccountKind, legacyAccountKindOf, type LegacyAccountKind } from "./legacy-kontoart.ts";
 
 /*
@@ -14,6 +15,8 @@ describe("legacyAccountKind", () => {
     ["SKR03", "1890", "privat"],
     ["SKR03", "1810", "privat"],
     ["SKR03", "1840", "privat"],
+    ["SKR03", "1830", "privat"],
+    ["SKR03", "1850", "privat"],
     ["SKR03", "1360", "geldtransit"],
     ["SKR03", "0640", "darlehen"],
     ["SKR03", "1705", "darlehen"],
@@ -23,11 +26,15 @@ describe("legacyAccountKind", () => {
     ["SKR03", "2200", "ertragsteuern"],
     ["SKR03", "4320", "ertragsteuern"],
     ["SKR03", "1780", "umsatzsteuer"],
-    ["SKR03", "1781", "umsatzsteuer"],
+    ["SKR03", "1781", "sondervorauszahlung"],
+    ["SKR03", "1790", "umsatzsteuer"],
+    ["SKR03", "1791", "umsatzsteuer"],
     ["SKR04", "2100", "privat"],
     ["SKR04", "2180", "privat"],
     ["SKR04", "2150", "privat"],
     ["SKR04", "2250", "privat"],
+    ["SKR04", "2200", "privat"],
+    ["SKR04", "2280", "privat"],
     ["SKR04", "1460", "geldtransit"],
     ["SKR04", "3160", "darlehen"],
     ["SKR04", "3560", "darlehen"],
@@ -37,7 +44,9 @@ describe("legacyAccountKind", () => {
     ["SKR04", "7600", "ertragsteuern"],
     ["SKR04", "7610", "ertragsteuern"],
     ["SKR04", "3820", "umsatzsteuer"],
-    ["SKR04", "3830", "umsatzsteuer"],
+    ["SKR04", "3830", "sondervorauszahlung"],
+    ["SKR04", "3841", "umsatzsteuer"],
+    ["SKR04", "3845", "umsatzsteuer"],
   ] as const)("%s %s ist %s", (kr, account, expected) => {
     expect(legacyAccountKind(kr, account)).toBe(expected);
   });
@@ -59,6 +68,24 @@ describe("legacyAccountKind", () => {
   });
 });
 
+describe("Review: Umsatzsteuer aus Vorjahren", () => {
+  it.each([
+    ["SKR03", "1790"],
+    ["SKR03", "1791"],
+    ["SKR04", "3841"],
+    ["SKR04", "3845"],
+  ] as const)("%s %s ist Umsatzsteuer an das Finanzamt wie in der EÜR von Haben", (kr, account) => {
+    expect(euerZuordnung(kr, account)).toBe("ustZahlung");
+    expect(legacyAccountKind(kr, account)).toBe("umsatzsteuer");
+  });
+
+  it("Erstattung aus der Jahreserklärung im Einzelunternehmen ist weder Einnahme noch Ausgabe", () => {
+    const voucher = { privat: false, categories: ["Sonstiges"], tax: 0, accountKinds: [legacyAccountKind("SKR03", "1790")] };
+    expect(legacyNeutralKind(voucher, "einzelunternehmen")).toBe("umsatzsteuer");
+    expect(isLegacyVatPayment({ number: "B-17", contactName: "Finanzamt Hamburg-Mitte", ...voucher })).toBe(true);
+  });
+});
+
 describe("legacyAccountKindOf", () => {
   it("braucht übereinstimmende Nummern nach SKR03 und SKR04 und über alle Antworten", () => {
     expect(legacyAccountKindOf([{ skr03: "1800", skr04: "2100" }])).toBe("privat");
@@ -68,6 +95,13 @@ describe("legacyAccountKindOf", () => {
     expect(legacyAccountKindOf([{ skr03: "", skr04: "3820" }])).toBe("umsatzsteuer");
     expect(legacyAccountKindOf([{ skr03: "1800", skr04: "6815" }])).toBeNull();
     expect(legacyAccountKindOf([{ skr03: "1800" }, { skr03: "1780" }])).toBeNull();
+    // Eine spätere Antwort ohne Nummer macht die Kontoart unsicher
+    expect(
+      legacyAccountKindOf([
+        { skr03: "1800", skr04: "2100" },
+        { skr03: "", skr04: null },
+      ]),
+    ).toBeNull();
     expect(legacyAccountKindOf([{ skr03: null, skr04: null }])).toBeNull();
     expect(legacyAccountKindOf([])).toBeNull();
   });
@@ -82,6 +116,7 @@ describe("legacyNeutralKind mit Kontoart (sevDesk)", () => {
     expect(kind(["geldtransit"], "einzelunternehmen")).toBe("geldtransit");
     expect(kind(["darlehen"], "einzelunternehmen")).toBe("kapital");
     expect(kind(["umsatzsteuer"], "einzelunternehmen")).toBe("umsatzsteuer");
+    expect(kind(["sondervorauszahlung"], "einzelunternehmen")).toBe("umsatzsteuer");
     expect(kind(["privat", "privat"], "einzelunternehmen")).toBe("privat");
   });
 
@@ -125,6 +160,7 @@ describe("isLegacyVatPayment mit Kontoart (sevDesk)", () => {
   it("erkennt die Umsatzsteuer an das Finanzamt am Konto der Vorauszahlungen", () => {
     expect(vat(["umsatzsteuer"])).toBe(true);
     expect(vat(["umsatzsteuer", "umsatzsteuer"])).toBe(true);
+    expect(vat(["sondervorauszahlung"])).toBe(true);
   });
 
   it("nicht bei anderen Konten, gemischten Positionen oder eigener Vorsteuer", () => {

@@ -70,6 +70,7 @@ const ACCOUNT_KIND: Record<"einzelunternehmen" | "kapg", Record<LegacyAccountKin
     geldtransit: "geldtransit",
     darlehen: "kapital",
     umsatzsteuer: "umsatzsteuer",
+    sondervorauszahlung: "umsatzsteuer",
     kapital: null,
     gesellschafter: null,
     // Gewerbesteuer ist Betriebsausgabe, nur außerhalb der EÜR hinzugerechnet (§ 4 Abs. 5b EStG)
@@ -80,6 +81,7 @@ const ACCOUNT_KIND: Record<"einzelunternehmen" | "kapg", Record<LegacyAccountKin
     geldtransit: "geldtransit",
     darlehen: "kapital",
     umsatzsteuer: "umsatzsteuer",
+    sondervorauszahlung: "umsatzsteuer",
     kapital: "kapital",
     gesellschafter: "gesellschafter",
     ertragsteuern: "ertragsteuern",
@@ -162,12 +164,13 @@ export interface LegacyVatPaymentInput {
  * bucht auf das Konto der Vorauszahlungen. Erkennbar an der Belegnummer, die Lexware Office selbst vergibt, oder am
  * Finanzamt als Kontakt mit Umsatzsteuer in Kategorie bzw. Nummer, wie Haben die Lastschrift im Bankabgleich erkennt
  * (TAX_OFFICE, VAT_PURPOSE). Eine Zahllast trägt selbst keine Vorsteuer; andere Steuern desselben Finanzamts bleiben außen vor.
- * Aus sevDesk am Buchungskonto: jede Position auf den Umsatzsteuer-Vorauszahlungen (SKR03 1780, SKR04 3820).
+ * Aus sevDesk am Buchungskonto: jede Position auf den Umsatzsteuer-Vorauszahlungen oder der Sondervorauszahlung (SKR03
+ * 1780, 1781; SKR04 3820, 3830).
  */
 export function isLegacyVatPayment(voucher: LegacyVatPaymentInput): boolean {
   if (voucher.tax !== 0) return false;
   const kinds = voucher.accountKinds;
-  if (kinds && kinds.length > 0 && kinds.every((k) => k === "umsatzsteuer")) return true;
+  if (kinds && kinds.length > 0 && kinds.every((k) => k === "umsatzsteuer" || k === "sondervorauszahlung")) return true;
   const text = [voucher.number, ...voucher.categories].join(" ");
   if (OTHER_TAX_PURPOSE.test(text) || SIDE_PAYMENT.test(text)) return false;
   return LEXWARE_VAT_NUMBER.test(voucher.number) || (TAX_OFFICE.test(voucher.contactName) && VAT_PURPOSE.test(text));
