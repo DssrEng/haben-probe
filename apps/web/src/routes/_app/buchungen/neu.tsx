@@ -268,7 +268,7 @@ function Buchungshinweise({
 /** Umbuchung oder Eröffnungsbuchung; die Wahl gibt es nur bei GmbH und UG */
 function ArtDerBuchung({ kind, umbuchung, eroeffnung }: { kind: ManualKind; umbuchung: () => void; eroeffnung: () => void }) {
   return (
-    <fieldset className="mode-switch" style={{ border: 0, padding: 0, margin: 0 }}>
+    <fieldset className="choice-group">
       <legend className="visually-hidden">Art der Buchung</legend>
       <label className="checkbox">
         <input type="radio" name="kind" checked={kind === "umbuchung"} onChange={umbuchung} />

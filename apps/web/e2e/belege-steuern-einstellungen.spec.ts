@@ -747,14 +747,14 @@ test("Pauschalen: Homeoffice, Fahrt, Verpflegung und Storno", async () => {
   await homeoffice.getByRole("button", { name: "72,00\u00a0€ buchen" }).click();
   await expect(neu.getByRole("status")).toHaveText("Homeoffice-Pauschale über 72,00\u00a0€ gebucht.");
 
-  await neu.getByRole("button", { name: "Fahrt", exact: true }).click();
+  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await fahrt.getByLabel("Anlass und Ziel", { exact: true }).fill("Workshop Nordwerk, Karlsruhe");
   await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("42,5");
   await fahrt.getByRole("button", { name: "25,50\u00a0€ buchen" }).click();
   await expect(neu.getByRole("status")).toHaveText("Fahrt über 25,50\u00a0€ gebucht.");
 
-  await neu.getByRole("button", { name: "Verpflegung", exact: true }).click();
+  await neu.getByRole("radio", { name: "Verpflegung", exact: true }).check();
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
   await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
   await verpflegung.getByRole("combobox", { name: /^Reisetag/ }).selectOption("ganztag");
@@ -793,7 +793,7 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await expect(tage).toHaveAccessibleDescription("Mindestens ein Tag.");
 
   // Mehrere Fehler: alle am Feld, der Fokus im ersten
-  await neu.getByRole("button", { name: "Fahrt", exact: true }).click();
+  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await fahrt.getByLabel("Datum", { exact: true }).fill(`${YEAR - 1}-12-31`);
   await fahrt.getByRole("button", { name: "Buchen" }).click();
@@ -803,7 +803,7 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await expect(fahrt.getByLabel("Kilometer einfach", { exact: true })).toHaveAccessibleDescription("Trag die Kilometer ein.");
 
   // Mahlzeiten ohne Field: Fehler unter den Kästchen, Fokus aufs erste
-  await neu.getByRole("button", { name: "Verpflegung", exact: true }).click();
+  await neu.getByRole("radio", { name: "Verpflegung", exact: true }).check();
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
   await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
   for (const mahlzeit of ["Frühstück", "Mittagessen", "Abendessen"]) await verpflegung.getByLabel(mahlzeit, { exact: true }).check();
@@ -820,12 +820,12 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
 test("Pauschalen: Fahrt übernimmt beim Wechsel des Jahres das Vorgabedatum des neuen Jahres", async () => {
   await go("/pauschalen");
   const neu = page.getByRole("region", { name: "Pauschale eintragen" });
-  await neu.getByRole("button", { name: "Fahrt", exact: true }).click();
+  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await page
     .getByRole("navigation", { name: "Jahr wählen" })
-    .getByRole("link", { name: String(YEAR - 1), exact: true })
-    .click();
+    .getByLabel("Jahr", { exact: true })
+    .selectOption(String(YEAR - 1));
   await expect(page.getByRole("heading", { name: `Pauschalen ${YEAR - 1}`, level: 1 })).toBeVisible();
   await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveValue(`${YEAR - 1}-12-31`);
 });
@@ -833,7 +833,7 @@ test("Pauschalen: Fahrt übernimmt beim Wechsel des Jahres das Vorgabedatum des 
 test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno (#895)", async () => {
   await go("/pauschalen");
   const neu = page.getByRole("region", { name: "Pauschale eintragen" });
-  await neu.getByRole("button", { name: "Wege zur Betriebsstätte", exact: true }).click();
+  await neu.getByRole("radio", { name: "Wege zur Betriebsstätte", exact: true }).check();
   const wege = neu.getByRole("form", { name: "Wege zwischen Wohnung und Betriebsstätte" });
   await wege.getByLabel("Tage an der Betriebsstätte", { exact: true }).fill("15");
   // Mit Komma wie bei „Fahrt“: 12,5 km zählen als 12 volle Kilometer, nicht als 125

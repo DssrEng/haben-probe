@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { day, fakeEigeneSeite, firstLink, SESSION, YEAR } from "./daten.ts";
+import { gehe } from "./einrichtung.ts";
 
 /**
  * Lädt jede Seite (Desktop und Handy) mit den Daten aus app.spec.ts: Jede Seite muss laden, eine Überschrift
@@ -208,12 +209,48 @@ test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Fo
   const jahr = new Date().getFullYear() - 1;
   await page.goto(`/auswertungen?jahr=${jahr}`);
   const nav = page.getByRole("navigation", { name: "Jahr wählen" });
-  const texte = await nav.getByRole("link").allInnerTexts();
+  await expect(nav.getByLabel("Jahr", { exact: true })).toHaveValue(String(jahr));
+  const texte = await nav.getByLabel("Jahr", { exact: true }).locator("option").allInnerTexts();
   const jahre = texte.flatMap((t) => t.match(/\d{4}/g) ?? []);
   expect(jahre.length, texte.join(" · ")).toBeGreaterThan(0);
   expect(new Set(jahre).size, texte.join(" · ")).toBe(jahre.length);
   await expect(nav.getByRole("link", { name: `Vorjahr ${jahr - 1}` })).toHaveAttribute("href", `/auswertungen?jahr=${jahr - 1}`);
   await expect(nav.getByRole("link", { name: `Folgejahr ${jahr + 1}` })).toHaveAttribute("href", `/auswertungen?jahr=${jahr + 1}`);
+});
+
+test("Jahr im Seitenkopf: Auswahl und Pfeile wechseln das Jahr, Neu laden und Zurück behalten es (#2112)", async ({ page }) => {
+  const kopf = page.locator(".page-head");
+  const auswahl = kopf.getByRole("navigation", { name: "Jahr wählen" }).getByLabel("Jahr", { exact: true });
+  await gehe(page, "/kasse");
+  await expect(auswahl).toHaveValue(String(YEAR));
+  await auswahl.selectOption(String(YEAR - 1));
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${YEAR - 1}`);
+  await expect(page).toHaveURL(new RegExp(`jahr=${YEAR - 1}(&|$)`));
+  await page.reload();
+  await expect(auswahl).toHaveValue(String(YEAR - 1));
+  // Der Pfeil geht über die Auswahl hinaus, das gezeigte Jahr kommt in die Liste
+  await kopf.getByRole("link", { name: `Vorjahr ${YEAR - 2}` }).click();
+  await kopf.getByRole("link", { name: `Vorjahr ${YEAR - 3}` }).click();
+  await expect(auswahl).toHaveValue(String(YEAR - 3));
+  await page.goBack();
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${YEAR - 2}`);
+  await expect(auswahl).toHaveValue(String(YEAR - 2));
+});
+
+test("Monat im Journal: Monat und Jahr zur Auswahl, Filter bleiben stehen (#2112)", async ({ page }) => {
+  const kopf = page.locator(".page-head");
+  const wahl = kopf.getByRole("navigation", { name: "Monat wählen" });
+  await gehe(page, `/buchungen?jahr=${YEAR}&monat=3&herkunft=invoice`);
+  await expect(wahl.getByLabel("Monat", { exact: true })).toHaveValue("3");
+  await wahl.getByLabel("Monat", { exact: true }).selectOption("7");
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Buchungen Juli ${YEAR}`);
+  await wahl.getByLabel("Jahr", { exact: true }).selectOption(String(YEAR - 1));
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Buchungen Juli ${YEAR - 1}`);
+  await expect(page).toHaveURL(/herkunft=invoice/);
+  await wahl.getByRole("link", { name: `Folgemonat August ${YEAR - 1}` }).click();
+  await expect(wahl.getByLabel("Monat", { exact: true })).toHaveValue("8");
+  await page.goBack();
+  await expect(wahl.getByLabel("Monat", { exact: true })).toHaveValue("7");
 });
 
 test("Jahres- und Monatswechsel enden an den Grenzen der gültigen Jahre", async ({ page }) => {
