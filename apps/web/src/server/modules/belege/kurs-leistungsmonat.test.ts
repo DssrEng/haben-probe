@@ -214,6 +214,35 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
     });
   });
 
+  it("KI-Auslesung eines innergemeinschaftlichen Erwerbs mit Leistungszeitraum: Kurs des Belegmonats", async () => {
+    await reset();
+    await stammdaten.storeExchangeRates(actor, [OKTOBER, NOVEMBER], "bmf");
+    const extraction = await import("./extraction.ts");
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({
+      extraction: { quelle: "test" } as unknown as import("./extraction.ts").Extraction,
+      fields: {
+        supplierName: "Beispiel Handel GmbH",
+        supplierUstId: "ATU12345675",
+        invoiceNumber: "BH-KI",
+        documentDate: "2026-11-05",
+        dueDate: null,
+        serviceFrom: "2026-10-07",
+        serviceTo: "2026-10-19",
+        currency: "USD",
+        category: "wareneinkauf",
+        reverseCharge: "ig_erwerb",
+        amounts: [{ taxRate: 1900, net: 100_000, tax: 0 }],
+        warnings: [],
+      },
+    });
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 8, 8, 93]);
+    ki.an = true;
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: "ki-erwerb.jpg" }).finally(() => {
+      ki.an = false;
+    });
+    expect((await documents.getDocument(id))!.document).toMatchObject({ reverseCharge: "ig_erwerb", exchangeRate: "1.150000", exchangeRateDate: "2026-11-01" });
+  });
+
   it("Tageskurs ohne Kursdatum: Datum der Leistung wie beim USt-Kurs", async () => {
     await reset();
     await sql`update company set tageskurs = true`;
