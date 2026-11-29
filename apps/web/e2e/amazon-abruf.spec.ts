@@ -215,7 +215,8 @@ test("Ohne Amazon-Konto kein Knopf; mit Konto holt der Abruf die Abrechnung, ges
     await expect(karte().getByRole("button", { name: "Amazon Datenabruf läuft …" })).toBeDisabled();
     await expect(karte().getByRole("button", { name: "Abbrechen" })).toBeVisible();
     await expect(karte().getByText(/Report 1 von 1/)).toBeVisible();
-    await page.reload();
+    // Erst nach dem Laden aufklappen: ein Klick vor der Hydrierung klappt den Abschnitt auf, die Hydrierung wieder zu
+    await page.reload({ waitUntil: "networkidle" });
     await karteOeffnen();
     await expect(karte().getByRole("button", { name: "Amazon Datenabruf läuft …" })).toBeDisabled();
     await expect(karte().getByText(/Report 1 von 1/)).toBeVisible();
