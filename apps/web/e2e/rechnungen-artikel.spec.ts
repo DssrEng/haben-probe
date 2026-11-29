@@ -754,6 +754,21 @@ test("Suchfeld: Klick neben den Feldnamen und Mausbewegung stören nicht (#359)"
   await page.keyboard.press("Escape");
 });
 
+test("Suchfeld in einem Field: Text und Platzhalter enden vor dem Pfeil mit Auslassungszeichen", async () => {
+  await go("/rechnungen/neu");
+  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
+  // .field input (padding 0 12px) gewann gegen .combobox input, der Platzhalter lief unter den Pfeil
+  const stil = await kunde.evaluate((input) => {
+    const css = getComputedStyle(input);
+    const platzhalter = getComputedStyle(input, "::placeholder");
+    return { rechts: Number.parseFloat(css.paddingRight), auslassung: css.textOverflow, platzhalter: platzhalter.textOverflow };
+  });
+  // Der Pfeil sitzt 14px vom Rand und ist 12px breit; davor bleiben 10px frei
+  expect(stil.rechts).toBeGreaterThanOrEqual(36);
+  expect(stil.auslassung).toBe("ellipsis");
+  expect(stil.platzhalter).toBe("ellipsis");
+});
+
 test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#359)", async () => {
   await go("/rechnungen/neu");
   // Ohne Eingabe steht das Anlegen am Ende der Liste und öffnet den leeren Dialog, auch neben Treffern

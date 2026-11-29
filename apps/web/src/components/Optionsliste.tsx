@@ -1,0 +1,270 @@
+import { type CSSProperties, type ReactNode, useRef, useState } from "react";
+import { type ListeEreignis, type ListeZustand, listeSchritt, type Zeile } from "../lib/optionsliste.ts";
+import { Icon, type IconName } from "./Icon.tsx";
+
+/** Ein Eintrag der Liste */
+export interface OptionsEintrag {
+  key: string;
+  label: string;
+  /** Zweite Zeile, die zum Namen gehört, etwa Nummer und Ort eines Kontakts */
+  meta?: ReactNode;
+  /** Satz unter der Bezeichnung, vorgelesen als Beschreibung (aria-describedby), nicht als Name */
+  beschreibung?: ReactNode;
+  gewaehlt?: boolean;
+  /** Gesperrt mit Grund: Der Eintrag bleibt sichtbar und ansteuerbar, der Grund wird vorgelesen und darf einen Link enthalten */
+  gesperrt?: ReactNode;
+  className?: string;
+}
+
+/** Einträge unter einer Überschrift; ohne `titel` stehen sie ohne Gruppe in der Liste */
+export interface OptionsGruppe {
+  key: string;
+  titel?: string;
+  eintraege: OptionsEintrag[];
+}
+
+/** Was eine eigene Darstellung über den Eintrag erfährt */
+export interface OptionsInhalt {
+  aktiv: boolean;
+}
+
+/** id einer Zeile der Liste, für aria-activedescendant */
+export const optionId = (listId: string, zeile: number) => `${listId}-${zeile}`;
+
+/** Alle Einträge in der Reihenfolge der Liste; Pfeiltasten und `aktiv` zählen über die Gruppen hinweg */
+export const alleEintraege = (gruppen: readonly OptionsGruppe[]) => gruppen.flatMap((gruppe) => gruppe.eintraege);
+
+/** Die Einträge, wie die Logik in `lib/optionsliste.ts` sie braucht */
+export const zeilenVon = (eintraege: readonly OptionsEintrag[]): Zeile[] =>
+  eintraege.map((eintrag) => ({ key: eintrag.key, label: eintrag.label, gesperrt: Boolean(eintrag.gesperrt) }));
+
+/**
+ * Zustand einer Liste, die ein Knopf oder ein Feld steuert: offen, aktiver Eintrag, Probe und Übernahme
+ * (`listeSchritt`). `onProbe` bekommt den Eintrag, auf dem Pfeiltasten oder Maus stehen, und null, wenn wieder der
+ * gewählte Wert gilt: nach der Wahl, mit Esc und wenn die Liste ohne Wahl schließt. `bleibtOffen` lässt die Liste nach
+ * der Wahl offen, etwa um mehrere Farben nacheinander anzusehen.
+ */
+export function useOptionsliste({
+  zeilen,
+  gewaehlt,
+  bleibtOffen = false,
+  onWaehle,
+  onProbe,
+}: {
+  zeilen: readonly Zeile[];
+  /** Index des gewählten Eintrags, -1 ohne */
+  gewaehlt: number;
+  bleibtOffen?: boolean;
+  onWaehle: (key: string) => void;
+  onProbe?: ((key: string | null) => void) | undefined;
+}) {
+  const [zustand, setZustand] = useState<ListeZustand>({ offen: false, aktiv: -1 });
+  // Mehrere Schritte in einem Ereignis (öffnen, dann springen) sehen so den Stand des vorigen
+  const aktuell = useRef(zustand);
+  function schritt(ereignis: ListeEreignis) {
+    const ergebnis = listeSchritt(aktuell.current, ereignis, { zeilen, gewaehlt, bleibtOffen });
+    aktuell.current = ergebnis.zustand;
+    setZustand(ergebnis.zustand);
+    if (ergebnis.gewaehlt !== undefined) onWaehle(ergebnis.gewaehlt);
+    if (ergebnis.probe !== undefined) onProbe?.(ergebnis.probe);
+  }
+  return { ...zustand, schritt };
+}
+
+/**
+ * Die aufgeklappte Liste, die Combobox und Auswahl teilen: Einträge in Gruppen mit Überschrift, Haken am gewählten,
+ * gesperrte mit Grund, Hinweise und eine Fußzeile mit Aktionen. Der Fokus bleibt im steuernden Feld oder Knopf, das
+ * `aria-activedescendant` auf `optionId(id, aktiv)` setzt; ein Klick in die Liste nimmt ihm den Fokus nicht.
+ *
+ * `inhalt` zeichnet den Namen eines Eintrags selbst, Höhe, Hervorhebung, Haken, Beschreibung und Grund bleiben hier; gibt
+ * es `undefined` zurück, gilt die Vorgabe (Bezeichnung und `meta`). Die Fußzeile ist eine eigene Gruppe „Aktionen“ aus Knöpfen oder Links,
+ * keine Option: Enter nach einer Suche übernimmt so immer einen Treffer und legt nie etwas an.
+ */
+export function Optionsliste({
+  id,
+  label,
+  labelledBy,
+  gruppen,
+  aktiv,
+  onWaehle,
+  onUeberfahren,
+  inhalt,
+  haken = false,
+  leer,
+  hinweise,
+  fusszeile,
+  className,
+}: {
+  /** id der Liste; die Zeilen heißen `optionId(id, zeile)` */
+  id: string;
+  /** Name der Liste, wenn `labelledBy` fehlt */
+  label?: string;
+  labelledBy?: string;
+  gruppen: readonly OptionsGruppe[];
+  aktiv: number;
+  onWaehle: (zeile: number) => void;
+  /** Die Maus bewegt sich über eine Zeile; ohne zeigt nur :hover die Zeile */
+  onUeberfahren?: (zeile: number) => void;
+  inhalt?: (eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined;
+  /** Haken am gewählten Eintrag */
+  haken?: boolean;
+  /** Steht statt der Liste, wenn sie leer ist */
+  leer?: ReactNode;
+  /** Unter der Liste, etwa „50 von 120 Treffern“ */
+  hinweise?: ReactNode;
+  fusszeile?: ReactNode;
+  className?: string;
+}) {
+  let zeile = 0;
+  const zeichne = (eintrag: OptionsEintrag) => {
+    const index = zeile++;
+    return (
+      <OptionsZeile
+        key={eintrag.key}
+        rowId={optionId(id, index)}
+        eintrag={eintrag}
+        aktiv={index === aktiv}
+        haken={haken}
+        inhalt={inhalt}
+        onWaehle={() => onWaehle(index)}
+        onUeberfahren={onUeberfahren && index !== aktiv ? () => onUeberfahren(index) : undefined}
+      />
+    );
+  };
+  const leerListe = gruppen.every((gruppe) => gruppe.eintraege.length === 0);
+  return (
+    // Ein Klick in die Liste nimmt dem Feld nicht den Fokus, sonst schlösse sie vor dem Klick
+    <div className={["combobox-popup", haken && "optionsliste-mit-haken", className].filter(Boolean).join(" ")} onMouseDown={(event) => event.preventDefault()}>
+      {leerListe ? (
+        leer
+      ) : (
+        <div id={id} role="listbox" aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy}>
+          {gruppen.map((gruppe) =>
+            gruppe.titel ? (
+              <div key={gruppe.key} role="group" aria-labelledby={`${id}-${gruppe.key}`} className="optionsliste-gruppe">
+                <div id={`${id}-${gruppe.key}`} role="presentation" className="optionsliste-titel">
+                  {gruppe.titel}
+                </div>
+                {gruppe.eintraege.map(zeichne)}
+              </div>
+            ) : (
+              gruppe.eintraege.map(zeichne)
+            ),
+          )}
+        </div>
+      )}
+      {hinweise}
+      {fusszeile != null && (
+        <div role="group" aria-label="Aktionen" className="optionsliste-fuss">
+          {fusszeile}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Eine Zeile der Liste. Ohne Beschreibung und Grund ist sie selbst die Option, ihr Text der Name (so in der Combobox).
+ * Mit Beschreibung oder Grund ist die Option nur die Bezeichnung; Beschreibung und Grund stehen daneben in der Zeile
+ * (`role="none"`) und gehören per aria-describedby dazu. So ist der sichtbare Text der Option ihr ganzer Name (WCAG
+ * 2.5.3, axe label-content-name-mismatch), und ein Link im Grund steckt nicht in der Option (axe nested-interactive).
+ */
+function OptionsZeile({
+  rowId,
+  eintrag,
+  aktiv,
+  haken,
+  inhalt,
+  onWaehle,
+  onUeberfahren,
+}: {
+  rowId: string;
+  eintrag: OptionsEintrag;
+  aktiv: boolean;
+  haken: boolean;
+  inhalt: ((eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined) | undefined;
+  onWaehle: () => void;
+  onUeberfahren: (() => void) | undefined;
+}) {
+  const ids = { beschreibung: `${rowId}-beschreibung`, grund: `${rowId}-grund` };
+  const getrennt = eintrag.beschreibung != null || eintrag.gesperrt != null;
+  const eigenes = inhalt?.(eintrag, { aktiv });
+  const name =
+    eigenes !== undefined ? (
+      eigenes
+    ) : (
+      <>
+        <span>{eintrag.label}</span>
+        {eintrag.meta != null && <span className="combobox-meta">{eintrag.meta}</span>}
+      </>
+    );
+  const option = {
+    id: rowId,
+    role: "option",
+    tabIndex: -1,
+    "aria-selected": eintrag.gewaehlt === true,
+    "aria-disabled": eintrag.gesperrt != null ? true : undefined,
+    "aria-describedby": [eintrag.beschreibung != null && ids.beschreibung, eintrag.gesperrt != null && ids.grund].filter(Boolean).join(" ") || undefined,
+  } as const;
+  const zeile = {
+    className: ["combobox-option", aktiv && "active", eintrag.gewaehlt && "gewaehlt", eintrag.gesperrt != null && "gesperrt", eintrag.className]
+      .filter(Boolean)
+      .join(" "),
+    onClick: onWaehle,
+    onMouseMove: onUeberfahren,
+  };
+  const markiert = haken && eintrag.gewaehlt && (
+    <span className="optionsliste-haken">
+      <Icon name="check" size={16} />
+    </span>
+  );
+  if (!getrennt) {
+    return (
+      <div {...option} {...zeile}>
+        {name}
+        {markiert}
+      </div>
+    );
+  }
+  return (
+    <div role="none" {...zeile}>
+      <div {...option} className="optionsliste-name">
+        {name}
+      </div>
+      {eintrag.beschreibung != null && (
+        <span id={ids.beschreibung} className="optionsliste-beschreibung">
+          {eintrag.beschreibung}
+        </span>
+      )}
+      {eintrag.gesperrt != null && (
+        <span id={ids.grund} className="optionsliste-grund">
+          {eintrag.gesperrt}
+        </span>
+      )}
+      {markiert}
+    </div>
+  );
+}
+
+/**
+ * Endbereich im Feld von Combobox und Auswahl: Symbolknöpfe vor dem Pfeil, der immer ganz rechts steht. `feldEndeStil`
+ * gehört an die Hülle des Felds und reserviert rechts Platz je Symbol (`--feld-symbole`, styles.css), damit weder Wert
+ * noch Platzhalter darunter laufen; beide enden mit Auslassungszeichen. Die Zahl steht als Text, sonst hängt React „px“ an
+ * und `calc` in styles.css wird ungültig.
+ */
+export const feldEndeStil = (symbole: readonly ReactNode[]): CSSProperties | undefined =>
+  symbole.length > 0 ? ({ "--feld-symbole": String(symbole.length) } as CSSProperties) : undefined;
+
+export function FeldEnde({ symbole }: { symbole: readonly ReactNode[] }) {
+  if (symbole.length === 0) return null;
+  return <div className="feld-ende">{symbole}</div>;
+}
+
+/** Ein Symbolknopf im Endbereich, etwa „Kontakt bearbeiten“; Klickfläche 24px, am Handy 44px. Der Name steht in `label` */
+export function FeldSymbol({ label, icon, onClick, disabled = false }: { label: string; icon: IconName; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" className="feld-symbol" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+      <Icon name={icon} size={16} />
+    </button>
+  );
+}

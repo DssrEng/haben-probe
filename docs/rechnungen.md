@@ -254,7 +254,7 @@ Beispiel für einen Hinweis: „Bitte überweisen Sie {betrag} bis zum {faellig}
 
 ### Umsatzsteuer auf der Rechnung
 
-Das Feld **Umsatzsteuer** legt fest, wie die Rechnung umsatzsteuerlich behandelt wird. Gespeichert wird die Auswahl an der Rechnung; sie bestimmt Erlöskonto, Kennzahl der [Voranmeldung](umsatzsteuer.md), Steuerkategorie im XML und den Pflichthinweis. Unter der Auswahl steht ein Hinweis mit der Vorschrift, etwa § 4 Nr. 1 Buchst. b UStG.
+Das Feld **Umsatzsteuer** legt fest, wie die Rechnung umsatzsteuerlich behandelt wird. Gespeichert wird die Auswahl an der Rechnung; sie bestimmt Erlöskonto, Kennzahl der [Voranmeldung](umsatzsteuer.md), Steuerkategorie im XML und den Pflichthinweis. Die Liste ordnet die Behandlungen nach Inland, EU und außerhalb der EU und sagt zu jeder in einem Satz, wofür sie gilt; was zur Kleinunternehmerregelung nicht passt oder nur mit ihr geht, steht ausgegraut mit dem Grund da. Unter der Auswahl steht ein Hinweis mit der Vorschrift, etwa § 4 Nr. 1 Buchst. b UStG.
 
 | Auswahl | Wann | Hinweis auf der Rechnung (Standard) | Steuerkategorie im XML |
 | --- | --- | --- | --- |

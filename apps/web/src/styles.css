@@ -432,15 +432,30 @@ code { overflow-wrap: anywhere; }
 .field-label { align-self: flex-start; }
 /* Feldname links neben dem Feld statt darüber, etwa „Konto“ neben der Auswahl */
 .combobox { position: relative; min-width: 0; }
-.combobox input { width: 100%; min-height: var(--control-h); padding: 0 36px 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); background-image: var(--select-arrow); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; text-overflow: ellipsis; }
+/* Endbereich von Combobox und Auswahl (FeldEnde): Symbolknöpfe vor dem Pfeil. Die Komponente setzt --feld-symbole auf die
+   Zahl der Symbole; rechts bleiben 36px für den Pfeil und je Symbol --feld-symbol frei, damit kein Text darunter läuft */
+.combobox, .auswahl { --feld-symbol: 28px; --feld-ende: calc(36px + var(--feld-symbole, 0) * var(--feld-symbol)); }
+.feld-ende { position: absolute; top: 0; right: 32px; bottom: 0; display: flex; align-items: center; gap: 4px; }
+.feld-symbol { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; color: var(--muted); background: transparent; cursor: pointer; transition: background-color var(--fade), color var(--fade); }
+.feld-symbol:hover { color: var(--ink); background: var(--hover); }
+.feld-symbol:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+@media (pointer: coarse) {
+  .combobox, .auswahl { --feld-symbol: 44px; }
+  .feld-ende { gap: 0; }
+  .feld-symbol { width: 44px; height: 44px; }
+}
+.combobox input { width: 100%; min-height: var(--control-h); padding: 0 var(--feld-ende) 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); background-image: var(--select-arrow); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; text-overflow: ellipsis; }
 .combobox input[aria-invalid="true"] { border-color: var(--danger-ink); }
-.line-row .combobox input { padding: 0 36px 0 8px; }
+/* .field input (padding 0 12px) steht später mit derselben Spezifität und nähme dem Pfeil sonst den Platz */
+.combobox input[role="combobox"] { padding-right: var(--feld-ende); }
+.combobox input::placeholder { text-overflow: ellipsis; }
+.line-row .combobox input { padding: 0 var(--feld-ende) 0 8px; }
 .catalog-combobox { flex: 0 1 360px; }
 /* Kontofeld der manuellen Buchung: enge Zelle, die Liste breiter als das Feld, aber nie breiter als der Bildschirm */
 .account-combobox { min-width: 160px; }
 .account-combobox .combobox-popup { min-width: min(360px, calc(100vw - 32px)); right: auto; }
 /* In Tabellenzellen gilt sonst .report-table td input (auswertungen.css): Platz für den Pfeil, Fokusring auf dem Rahmen (DESIGN.md) */
-.report-table td .combobox input { padding: 0 36px 0 12px; }
+.report-table td .combobox input { padding: 0 var(--feld-ende) 0 12px; }
 .report-table td .combobox input:focus-visible { outline-offset: -1px; border-color: var(--accent); }
 /* Am Handy und Tablet steht die Zeile als Karte (stack-table): Feld und Liste so breit wie die Spalte des Werts */
 @media (max-width: 1024px) { .account-combobox { min-width: 0; } .account-combobox .combobox-popup { min-width: 0; right: 0; } }
@@ -449,12 +464,33 @@ code { overflow-wrap: anywhere; }
 .combobox-option { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--control-h); padding: 6px 10px; border-radius: 6px; font-size: 14px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
 .combobox-option:hover { background: var(--ground); }
 .combobox-option.active { background: var(--accent-tint); }
-.combobox-option[aria-selected="true"] { font-weight: 600; }
+.combobox-option[aria-selected="true"], .combobox-option.gewaehlt .optionsliste-name { font-weight: 600; }
 .combobox-create { position: sticky; bottom: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 500; background: var(--surface); }
 .combobox-option + .combobox-create { border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
 .combobox-meta { font-size: 12px; font-weight: 400; color: var(--muted); }
 .combobox-note { flex: none; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .combobox-popup > .combobox-note:first-child { border-top: 0; }
+/* Optionsliste (Optionsliste.tsx): Gruppen, Beschreibung, gesperrte Einträge mit Grund, Haken und Fußzeile, für Combobox und Auswahl */
+.optionsliste-titel { padding: 8px 12px 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.optionsliste-gruppe + .optionsliste-gruppe { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.optionsliste-name { display: flex; flex-direction: column; }
+.optionsliste-beschreibung { font-size: 12px; font-weight: 400; color: var(--muted); }
+.optionsliste-grund { font-size: 12px; font-weight: 400; color: var(--warn-ink); }
+.combobox-option.gesperrt { color: var(--muted); cursor: default; }
+.combobox-option.gesperrt:hover:not(.active) { background: transparent; }
+.optionsliste-mit-haken .combobox-option { position: relative; padding-right: 36px; }
+/* Auf Höhe der ersten Zeile, auch wenn darunter eine Beschreibung steht */
+.optionsliste-haken { position: absolute; top: calc(var(--control-h) / 2 - 8px); right: 10px; display: flex; color: var(--accent-ink); }
+.optionsliste-fuss { flex: none; display: flex; flex-direction: column; padding: 4px; border-top: 1px solid var(--line); }
+/* Auswahl (Auswahl.tsx): Knopf wie ein <select>, Liste wie die Combobox */
+.auswahl { position: relative; min-width: 0; }
+.auswahl-knopf { display: flex; align-items: center; width: 100%; min-height: var(--control-h); padding: 0 var(--feld-ende) 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; background-color: var(--surface); background-image: var(--select-arrow); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; cursor: pointer; transition: border-color var(--fade), box-shadow var(--fade); }
+.auswahl-knopf[aria-invalid="true"] { border-color: var(--danger-ink); }
+.auswahl-knopf:disabled { opacity: 0.7; cursor: not-allowed; }
+.auswahl-knopf:focus-visible, .auswahl-knopf[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.auswahl-wert { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auswahl-platzhalter { color: var(--muted); }
+.auswahl .combobox-popup { max-height: min(440px, 60dvh); }
 /* Löschen, Entfernen, Stornieren, Widerrufen */
 .btn-danger { color: var(--danger-ink); border-color: color-mix(in srgb, var(--danger-ink) 45%, var(--line-strong)); }
 .btn-danger:hover:not(:disabled) { color: var(--danger-ink); border-color: var(--danger-ink); background: var(--danger-soft); }

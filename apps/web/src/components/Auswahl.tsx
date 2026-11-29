@@ -1,0 +1,213 @@
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
+import { auswahlTaste, type Getippt, sprungZiel, tipptNoch, weiterTippen, type Zeile } from "../lib/optionsliste.ts";
+import {
+  alleEintraege,
+  FeldEnde,
+  feldEndeStil,
+  type OptionsEintrag,
+  type OptionsGruppe,
+  type OptionsInhalt,
+  Optionsliste,
+  optionId,
+  useOptionsliste,
+  zeilenVon,
+} from "./Optionsliste.tsx";
+
+export interface AuswahlOption {
+  value: string;
+  label: string;
+  /** Ein Satz unter der Bezeichnung */
+  beschreibung?: ReactNode;
+  /** Gesperrt mit Grund; der Eintrag bleibt ausgegraut sichtbar */
+  gesperrt?: ReactNode;
+}
+
+export interface AuswahlGruppe {
+  titel: string;
+  optionen: AuswahlOption[];
+}
+
+/**
+ * Auswahl aus einer festen Liste statt `<select>`: ein Knopf, der die Liste aufklappt, nach dem WAI-ARIA-Muster
+ * „Select-Only Combobox“ (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/). Ohne Tippfeld;
+ * Buchstaben springen zum passenden Eintrag. Kann, was `<select>` nicht kann: Gruppen mit Überschrift, ein Satz je
+ * Eintrag, gesperrte Einträge mit Grund, eine eigene Darstellung je Eintrag und eine Fußzeile mit Aktionen.
+ *
+ * Steht in `Field` wie `<select>` und nimmt `{...control}` an; die Liste heißt dann wie der Feldname mit „Einträge“
+ * dahinter (`Field` gibt dem `<label>` die id `<id>-label`), damit die Suche nach dem Feldnamen auch bei offener Liste
+ * nur den Knopf findet. Ohne `Field` nennt `label` den Namen des Knopfs. `onProbe` bekommt den Eintrag unter Pfeiltasten
+ * oder Maus und null, wenn wieder `value` gilt (gewählt, Esc, Liste zu).
+ */
+export function Auswahl({
+  id,
+  label,
+  value,
+  onChange,
+  optionen,
+  gruppen,
+  inhalt,
+  fusszeile,
+  bleibtOffen = false,
+  onProbe,
+  platzhalter = "Bitte wählen",
+  disabled = false,
+  required = false,
+  "aria-describedby": describedBy,
+  "aria-invalid": invalid,
+  className,
+  symbole = [],
+}: {
+  id?: string;
+  /** Zugänglicher Name, wenn kein `<label>` aus `Field` zum Knopf gehört */
+  label?: string;
+  value: string | null;
+  onChange: (value: string) => void;
+  optionen?: AuswahlOption[];
+  /** Statt `optionen`: Einträge unter Überschriften */
+  gruppen?: AuswahlGruppe[];
+  inhalt?: (eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined;
+  fusszeile?: ReactNode;
+  bleibtOffen?: boolean;
+  onProbe?: (value: string | null) => void;
+  /** Steht im Knopf, solange nichts gewählt ist */
+  platzhalter?: string;
+  disabled?: boolean;
+  required?: boolean;
+  "aria-describedby"?: string | undefined;
+  "aria-invalid"?: boolean | undefined;
+  className?: string;
+  /** Symbolknöpfe im Feld vor dem Pfeil (`FeldSymbol`) */
+  symbole?: ReactNode[];
+}) {
+  const listId = useId();
+  const huelle = useRef<HTMLDivElement>(null);
+  /** Der Klick kam aus dem Knopf selbst; ein Klick auf das Label wird als Klick auf den Knopf weitergereicht und soll nur fokussieren */
+  const gedrueckt = useRef(false);
+
+  const listenGruppen = zuGruppen(gruppen ?? [{ titel: "", optionen: optionen ?? [] }], value);
+  const eintraege = alleEintraege(listenGruppen);
+  const zeilen = zeilenVon(eintraege);
+  const gewaehlt = eintraege.findIndex((eintrag) => eintrag.gewaehlt);
+  // Wie bei <select> meldet nur ein anderer Wert eine Änderung; denselben noch einmal zu wählen, schließt nur
+  const liste = useOptionsliste({ zeilen, gewaehlt, bleibtOffen, onWaehle: (key) => key !== value && onChange(key), onProbe });
+
+  useEffect(() => {
+    if (liste.offen && liste.aktiv >= 0)
+      document.getElementById(optionId(listId, liste.aktiv))?.closest(".combobox-option")?.scrollIntoView({ block: "nearest" });
+  }, [liste.offen, liste.aktiv, listId]);
+
+  const onKeyDown = useAuswahlTasten(liste, zeilen, gewaehlt);
+
+  const anzeige = eintraege[gewaehlt]?.label ?? value;
+  // Die Liste gibt es nur offen im Browser; ihr Name kommt dann aus dem Label von Field. Ein Verweis per aria-labelledby
+  // auf dasselbe Label fände getByLabel bei offener Liste zweimal
+  const feldname = label ?? (liste.offen && id ? (document.getElementById(`${id}-label`)?.textContent ?? "") : "");
+  return (
+    <div ref={huelle} className={className ? `auswahl ${className}` : "auswahl"} style={feldEndeStil(symbole)}>
+      <button
+        type="button"
+        id={id}
+        role="combobox"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={liste.offen}
+        aria-controls={liste.offen ? listId : undefined}
+        aria-activedescendant={liste.offen && liste.aktiv >= 0 ? optionId(listId, liste.aktiv) : undefined}
+        aria-describedby={describedBy}
+        aria-invalid={invalid}
+        aria-required={required || undefined}
+        disabled={disabled}
+        className="auswahl-knopf"
+        onKeyDown={onKeyDown}
+        onMouseDown={() => {
+          gedrueckt.current = true;
+        }}
+        onClick={(event) => {
+          const vomKnopf = gedrueckt.current;
+          gedrueckt.current = false;
+          if (!vomKnopf) {
+            event.currentTarget.focus();
+            return;
+          }
+          liste.schritt(liste.offen ? { typ: "abbrechen" } : { typ: "oeffnen", zeile: Math.max(gewaehlt, 0) });
+        }}
+        onBlur={(event) => {
+          // In die Fußzeile darf der Fokus wandern, ohne dass die Liste schließt
+          if (huelle.current?.contains(event.relatedTarget as Node | null)) return;
+          if (liste.offen) liste.schritt({ typ: "abbrechen" });
+        }}
+      >
+        <span className={anzeige ? "auswahl-wert" : "auswahl-wert auswahl-platzhalter"}>{anzeige || platzhalter}</span>
+      </button>
+      <FeldEnde symbole={symbole} />
+      {liste.offen && (
+        <Optionsliste
+          id={listId}
+          label={`${feldname} Einträge`.trim()}
+          gruppen={listenGruppen}
+          aktiv={liste.aktiv}
+          onWaehle={(zeile) => liste.schritt({ typ: "waehlen", zeile })}
+          onUeberfahren={(zeile) => liste.schritt({ typ: "bewegen", zeile })}
+          inhalt={inhalt}
+          haken
+          leer={<p className="combobox-note">Keine Einträge</p>}
+          fusszeile={fusszeile}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Die Optionen als Gruppen der Optionsliste; der Schlüssel eines Eintrags ist sein Wert */
+function zuGruppen(gruppen: AuswahlGruppe[], value: string | null): OptionsGruppe[] {
+  return gruppen.map((gruppe, index) => ({
+    key: `g${index}`,
+    ...(gruppe.titel ? { titel: gruppe.titel } : {}),
+    eintraege: gruppe.optionen.map((option) => ({
+      key: option.value,
+      label: option.label,
+      beschreibung: option.beschreibung,
+      gesperrt: option.gesperrt,
+      gewaehlt: option.value === value,
+    })),
+  }));
+}
+
+/** Tasten auf dem Knopf (`auswahlTaste`) und der Sprung per Buchstabe zum passenden Eintrag */
+function useAuswahlTasten(liste: ReturnType<typeof useOptionsliste>, zeilen: Zeile[], gewaehlt: number) {
+  const getippt = useRef<Getippt>({ text: "", zeit: 0 });
+
+  function springe(zeichen: string) {
+    getippt.current = weiterTippen(getippt.current, zeichen, Date.now());
+    const ziel = sprungZiel(
+      zeilen.map((zeile) => zeile.label),
+      liste.offen ? liste.aktiv : gewaehlt,
+      getippt.current.text,
+    );
+    if (ziel < 0) return;
+    liste.schritt(liste.offen ? { typ: "bewegen", zeile: ziel } : { typ: "oeffnen", zeile: ziel });
+  }
+
+  return function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.nativeEvent.isComposing) return;
+    const taste = auswahlTaste(
+      event.key,
+      { alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey },
+      { offen: liste.offen, aktiv: liste.aktiv, anzahl: zeilen.length, gewaehlt, tippt: tipptNoch(getippt.current, Date.now()) },
+    );
+    if (!taste) return;
+    if (taste.prevent) event.preventDefault();
+    if (taste.stop) event.stopPropagation();
+    switch (taste.aktion) {
+      case "oeffnen":
+      case "bewegen":
+        return liste.schritt({ typ: taste.aktion, zeile: taste.zeile });
+      case "waehlen":
+        return liste.schritt({ typ: "waehlen", zeile: liste.aktiv, schliessen: taste.schliessen });
+      case "abbrechen":
+        return liste.schritt({ typ: "abbrechen" });
+      case "tippen":
+        return springe(taste.zeichen);
+    }
+  };
+}

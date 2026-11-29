@@ -1,6 +1,7 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { defaultRow, listKey, type SearchResult } from "../lib/combobox.ts";
 import { Icon } from "./Icon.tsx";
+import { FeldEnde, feldEndeStil, type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
 
 export interface ComboboxOption {
   key: string;
@@ -16,8 +17,8 @@ export interface ComboboxCreate {
   run: () => void;
 }
 
-/** id einer Zeile der Liste, für aria-activedescendant */
-const optionId = (listId: string, row: number) => `${listId}-${row}`;
+/** Schlüssel der Zeile zum Anlegen in der Optionsliste */
+const CREATE_KEY = "\u0000anlegen";
 
 /**
  * Eingabefeld mit Trefferliste nach dem WAI-ARIA-Muster „Editable Combobox With List Autocomplete“
@@ -49,6 +50,7 @@ export function Combobox<T>({
   className = "",
   onBlur,
   onKeyDown: afterKey,
+  symbole = [],
 }: {
   id?: string;
   /** Zugänglicher Name, wenn kein <label htmlFor> zum Feld gehört */
@@ -70,6 +72,8 @@ export function Combobox<T>({
   onBlur?: () => void;
   /** Taste, die die Liste nicht selbst verbraucht hat, etwa Enter bei geschlossener Liste, bevor es das Formular abschickt */
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+  /** Symbolknöpfe im Feld vor dem Pfeil (`FeldSymbol`) */
+  symbole?: ReactNode[];
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -121,7 +125,7 @@ export function Combobox<T>({
   }
 
   return (
-    <div className={`combobox${className ? ` ${className}` : ""}`}>
+    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)}>
       <input
         id={id}
         role="combobox"
@@ -162,9 +166,8 @@ export function Combobox<T>({
           onBlur?.();
         }}
       />
-      {popup && (
-        <ComboboxPopup listId={listId} options={options} createRow={createRow} createIndex={createIndex} active={active} total={total} commit={commit} />
-      )}
+      <FeldEnde symbole={symbole} />
+      {popup && <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} commit={commit} />}
     </div>
   );
 }
@@ -174,7 +177,6 @@ function ComboboxPopup({
   listId,
   options,
   createRow,
-  createIndex,
   active,
   total,
   commit,
@@ -183,56 +185,41 @@ function ComboboxPopup({
   /** Die gezeigten Treffer, höchstens total */
   options: ComboboxOption[];
   createRow: ComboboxCreate | null;
-  createIndex: number;
   active: number;
   total: number;
   commit: (row: number) => void;
 }) {
-  const rowId = (row: number) => optionId(listId, row);
+  const eintraege: OptionsEintrag[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, gewaehlt: option.selected }));
+  // Die Zeile zum Anlegen ist hier eine Option am Ende der Treffer, ihr Schlüssel kann keinem Treffer gleichen
+  if (createRow) eintraege.push({ key: CREATE_KEY, label: createRow.label, className: "combobox-create" });
   return (
-    // Ein Klick in die Liste nimmt dem Feld nicht den Fokus, sonst schlösse sie vor dem Klick
-    <div className="combobox-popup" onMouseDown={(event) => event.preventDefault()}>
-      {options.length > 0 || createRow ? (
-        <div id={listId} role="listbox" aria-label="Treffer">
-          {options.map((option, row) => (
-            <div
-              key={option.key}
-              id={rowId(row)}
-              role="option"
-              tabIndex={-1}
-              aria-selected={option.selected === true}
-              className={row === active ? "combobox-option active" : "combobox-option"}
-              onClick={() => commit(row)}
-            >
-              <span>{option.label}</span>
-              {option.meta && <span className="combobox-meta">{option.meta}</span>}
-            </div>
-          ))}
-          {createRow && (
-            <div
-              id={rowId(createIndex)}
-              role="option"
-              tabIndex={-1}
-              aria-selected={false}
-              className={active === createIndex ? "combobox-option combobox-create active" : "combobox-option combobox-create"}
-              onClick={() => commit(createIndex)}
-            >
-              <Icon name="plus" size={16} />
-              <span>{createRow.label}</span>
-            </div>
+    <Optionsliste
+      id={listId}
+      label="Treffer"
+      gruppen={[{ key: "treffer", eintraege }]}
+      aktiv={active}
+      onWaehle={commit}
+      inhalt={(eintrag) =>
+        eintrag.key === CREATE_KEY ? (
+          <>
+            <Icon name="plus" size={16} />
+            <span>{eintrag.label}</span>
+          </>
+        ) : undefined
+      }
+      leer={<p className="combobox-note">Keine Treffer</p>}
+      hinweise={
+        <>
+          {total > options.length && (
+            <p className="combobox-note">
+              {options.length} von {total} Treffern. Weiter tippen grenzt die Liste ein.
+            </p>
           )}
-        </div>
-      ) : (
-        <p className="combobox-note">Keine Treffer</p>
-      )}
-      {total > options.length && (
-        <p className="combobox-note">
-          {options.length} von {total} Treffern. Weiter tippen grenzt die Liste ein.
-        </p>
-      )}
-      <span role="status" className="visually-hidden">
-        {total === 1 ? "1 Treffer" : `${total} Treffer`}
-      </span>
-    </div>
+          <span role="status" className="visually-hidden">
+            {total === 1 ? "1 Treffer" : `${total} Treffer`}
+          </span>
+        </>
+      }
+    />
   );
 }

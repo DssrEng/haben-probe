@@ -1,10 +1,58 @@
 import { outgoingTaxIssues, section4Note, TAX_TREATMENTS, vatTerritory, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
 import { useId } from "react";
+import { Auswahl, type AuswahlGruppe } from "./Auswahl.tsx";
 import { Field } from "./Field.tsx";
 import { VatTerritoryHint } from "./VatTerritoryHint.tsx";
 
 export const EMPTY_DETAILS: OutgoingTaxDetails = { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: false };
 const KU_TREATMENTS: TaxTreatment[] = ["kleinunternehmer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige"];
+
+/** Die Behandlungen nach Ort des Kunden, je mit einem Satz; Paragrafen stehen im Hinweis unter der Auswahl (treatmentHint) */
+const TREATMENT_GROUPS: { titel: string; behandlungen: [TaxTreatment, string][] }[] = [
+  {
+    titel: "Inland",
+    behandlungen: [
+      ["regulaer", "Mit Umsatzsteuer, den Satz wählst du je Position."],
+      ["bauleistung_13b", "Bauleistung an ein Bauunternehmen, das die Steuer selbst schuldet."],
+      ["steuerfrei", "Ohne Umsatzsteuer, mit der Vorschrift der Befreiung."],
+      ["kleinunternehmer", "Ohne Umsatzsteuer, weil du Kleinunternehmer bist."],
+    ],
+  },
+  {
+    titel: "EU",
+    behandlungen: [
+      ["reverse_charge", "An ein Unternehmen mit USt-IdNr., das die Steuer selbst schuldet."],
+      ["eu_sonstige", "Leistungsort im EU-Ausland ohne Reverse Charge, auch an Privatkunden."],
+      ["ig_lieferung", "Ware an ein Unternehmen mit USt-IdNr., steuerfrei mit Nachweis der Lieferung."],
+    ],
+  },
+  {
+    titel: "Außerhalb der EU",
+    behandlungen: [
+      ["drittland", "Leistungsort außerhalb der EU, in Deutschland nicht steuerbar."],
+      ["ausfuhr", "Ware, die die EU verlässt, steuerfrei mit Ausfuhrnachweis."],
+    ],
+  },
+];
+
+/**
+ * Die Auswahl „Umsatzsteuer“: alle Behandlungen in ihren Gruppen. Was zur Kleinunternehmerregelung nicht passt, steht
+ * ausgegraut mit Grund da, statt zu fehlen; ein schon gespeicherter Wert bleibt so lesbar.
+ */
+export function treatmentGroups(kleinunternehmer: boolean): AuswahlGruppe[] {
+  const sperre = (value: TaxTreatment) => {
+    if (kleinunternehmer && !KU_TREATMENTS.includes(value)) return "Geht nicht mit der Kleinunternehmerregelung aus den Einstellungen.";
+    if (!kleinunternehmer && value === "kleinunternehmer") return "Nur mit der Kleinunternehmerregelung, die du in den Einstellungen einträgst.";
+    return undefined;
+  };
+  return TREATMENT_GROUPS.map(({ titel, behandlungen }) => ({
+    titel,
+    optionen: behandlungen.map(([value, beschreibung]) => {
+      const gesperrt = sperre(value);
+      return { value, label: TAX_TREATMENTS[value].label, beschreibung, ...(gesperrt ? { gesperrt } : {}) };
+    }),
+  }));
+}
 
 interface TaxFieldsProps {
   treatment: TaxTreatment;
@@ -45,7 +93,6 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
   const canonicalNote = treatment === "steuerfrei" ? section4Note(values.exemption) : null;
   const foreign = treatment === "reverse_charge" || treatment === "drittland" || treatment === "eu_sonstige";
   const problems = disabled ? [] : outgoingTaxIssues(treatment, details, kleinunternehmer);
-  const allowed = (value: TaxTreatment) => (kleinunternehmer ? KU_TREATMENTS.includes(value) : value !== "kleinunternehmer");
   const update = (patch: Partial<OutgoingTaxDetails>) => onDetailsChange({ ...values, ...patch });
   const detailsProps = { values, disabled, update };
 
@@ -60,15 +107,13 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
     <div className="stack" style={{ gridColumn: "1 / -1" }}>
       <Field label="Umsatzsteuer" hint={treatmentHint(treatment, kleinunternehmer)} error={error} describedBy={describedBy}>
         {(control) => (
-          <select {...control} value={treatment} disabled={disabled} onChange={(event) => chooseTreatment(event.target.value as TaxTreatment)}>
-            {(Object.keys(TAX_TREATMENTS) as TaxTreatment[])
-              .filter((value) => allowed(value) || value === treatment)
-              .map((value) => (
-                <option key={value} value={value} disabled={!allowed(value)}>
-                  {TAX_TREATMENTS[value].label}
-                </option>
-              ))}
-          </select>
+          <Auswahl
+            {...control}
+            value={treatment}
+            gruppen={treatmentGroups(kleinunternehmer)}
+            disabled={disabled}
+            onChange={(value) => chooseTreatment(value as TaxTreatment)}
+          />
         )}
       </Field>
       {treatment === "steuerfrei" && <ExemptionFields {...detailsProps} kleinunternehmer={kleinunternehmer} onReasonChange={onReasonChange} />}
