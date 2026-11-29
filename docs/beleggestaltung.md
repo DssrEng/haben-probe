@@ -77,7 +77,7 @@ IBAN | {iban}
 ```
 
 - Je Zeile trennt der erste Strich. Als Text schreibst du ihn `\|`, wie `\*` und `\_` in der Auszeichnung. Striche aus den Firmendaten bleiben Text.
-- In der Randspalte von Elegant und Atelier steht die Beschriftung über dem Wert, gesetzt wie die Angaben zum Beleg darüber.
+- In der Randspalte von Elegant und Atelier steht die Beschriftung über dem Wert, gesetzt wie die Angaben zum Beleg darüber. Reicht dort der Platz nicht, stehen Beschriftung und Wert in einer Zeile.
 - Eigene Typst-Vorlagen bekommen die Zeilen in `footerRows` ([Feldvertrag](belegvorlagen.md#felder)).
 
 **Spalten ausrichten** stellt die Spalten **oben** (ab Werk) oder **unten** bündig, auch die der automatischen Fußzeile und die Registerangaben als Spalte. In der Randspalte von Elegant und Atelier stehen die Spalten untereinander, dort wirkt die Einstellung nicht.
