@@ -59,7 +59,10 @@ export function ausschnitt(text: string, query: string, laenge = 80): string {
     starts.push(verglichen.length);
     verglichen += vergleichbar(z);
   }
-  const fund = verglichen.indexOf([...query.trim()].map(vergleichbar).join(""));
+  const finde = (suche: string) => verglichen.indexOf([...suche.trim()].map(vergleichbar).join(""));
+  // Die Datenbank vergleicht den Text samt Auszeichnung, `fundstelleText` zeigt ihn ohne: „*Nord“ steht dort als „Nord“
+  const roh = finde(query);
+  const fund = roh >= 0 ? roh : finde(query.replace(/[*_]/g, ""));
   const at = fund < 0 ? 0 : starts.findLastIndex((start) => start <= fund);
   let von = Math.max(0, at - 20);
   // Nicht mitten im Wort beginnen, solange das Wort nicht die Fundstelle ist
