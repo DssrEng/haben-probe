@@ -132,8 +132,22 @@ export const trefferliste = (page: Page) => page.getByRole("listbox", { name: "T
 export async function suchen(feld: Locator, text: string): Promise<void> {
   if ((await feld.getAttribute("aria-haspopup")) !== "dialog") return feld.fill(text);
   if ((await feld.getAttribute("aria-expanded")) !== "true") await feld.click();
-  const blatt = feld.page().locator(`dialog[id="${await feld.getAttribute("aria-controls")}"]`);
-  await blatt.getByRole("combobox").fill(text);
+  // Das offene Blatt heißt wie das Feld; über `feld` fände getByLabel jetzt beide, darum das eine offene Blatt
+  await feld.page().locator("dialog.optionsblatt[open]").getByRole("combobox").fill(text);
+}
+
+/**
+ * Freien Text in ein Suchfeld mit `freeText` schreiben (etwa die Beschreibung einer Position) wie `fill`; am Handy im Blatt,
+ * das danach mit Esc schließt und den Text stehen lässt
+ */
+export async function freitextEintragen(feld: Locator, text: string): Promise<void> {
+  const imBlatt = (await feld.getAttribute("aria-haspopup")) === "dialog";
+  await suchen(feld, text);
+  if (imBlatt) {
+    await feld.page().keyboard.press("Escape");
+    await expect(feld.page().locator("dialog.optionsblatt[open]")).toHaveCount(0);
+  }
+  await expect(feld).toHaveValue(text);
 }
 
 /** Kunden im Editor über die Suche wählen, Text wie im Feld: „Name · Ort“; ohne Text den ersten der Liste */

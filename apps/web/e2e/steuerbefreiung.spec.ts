@@ -201,12 +201,17 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Ausgeschlossenes ge
   const farbe = (klasse: string) => zeile.locator(klasse).evaluate((el) => getComputedStyle(el).color);
   expect(await farbe(".optionsliste-grund")).toBe(await farbe(".optionsliste-beschreibung"));
   expect(await symbolVersatz(zeile)).toBeLessThanOrEqual(1);
-  // Schmal bricht der Grund zweizeilig um; das Symbol bleibt an der ersten Zeile
+  // Schmal bricht der Grund zweizeilig um; das Symbol bleibt an der ersten Zeile. Schmal ist das Feld, nicht das Fenster:
+  // Bis 640px wäre die Liste ein Blatt in voller Breite (auswahl-blatt.spec.ts)
   const einzeilig = (await zeile.locator(".optionsliste-grund").boundingBox())!.height;
-  await page.setViewportSize({ width: 320, height: 720 });
+  await feld.evaluate((knopf) => {
+    (knopf.parentElement as HTMLElement).style.width = "240px";
+  });
   await expect.poll(async () => (await zeile.locator(".optionsliste-grund").boundingBox())!.height).toBeGreaterThan(1.5 * einzeilig);
   expect(await symbolVersatz(zeile)).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await feld.evaluate((knopf) => {
+    (knopf.parentElement as HTMLElement).style.width = "";
+  });
   expect(await axeVerstoesse(page)).toEqual([]);
 
   // Buchstaben springen zum Eintrag, kein Tastenkürzel der Seite greift („/“ öffnet sonst die Schnellsuche)

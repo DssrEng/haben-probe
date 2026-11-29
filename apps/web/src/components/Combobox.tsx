@@ -35,7 +35,7 @@ const CREATE_KEY = "\u0000anlegen";
  * Gesucht wird nur bei offener Liste (search), denn der Editor rendert bei jedem Tastendruck alle Positionen neu.
  *
  * Am Handy (`useBlatt`) ist das Feld nur der Auslöser: Ein Tipp öffnet ein Blatt mit dem Suchfeld oben und den Treffern
- * darunter (`OptionsBlatt`); das Suchfeld ist dann die Combobox, das Feld bleibt ohne Tastatur (readOnly).
+ * darunter (`OptionsBlatt`); das Suchfeld ist dann die Combobox, das Feld bleibt ohne Tastatur (`inputMode="none"`).
  */
 export function Combobox<T>({
   id,
@@ -88,23 +88,26 @@ export function Combobox<T>({
   const suche = useRef<HTMLInputElement>(null);
   /** Der Klick kam aus dem Feld selbst; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren */
   const pressedInField = useRef(false);
-  const { open, typed, options, total, createRow, active, popup, expanded, close, commit, oeffnen, tippen, onKeyDown, onBlattFeldTaste } = useComboboxListe({
-    listId,
-    blatt,
-    value,
-    onInput,
-    search,
-    describe,
-    onPick,
-    create,
-    freeText,
-    commitOnTab,
-    afterKey,
-  });
+  const { open, typed, options, total, createRow, active, popup, expanded, close, abbrechen, commit, oeffnen, tippen, onKeyDown, onBlattFeldTaste } =
+    useComboboxListe({
+      listId,
+      blatt,
+      value,
+      onInput,
+      search,
+      describe,
+      onPick,
+      create,
+      freeText,
+      commitOnTab,
+      afterKey,
+    });
 
   const feldname = open ? feldnameVon(id, label) : "";
   const aktivId = expanded && active >= 0 ? optionId(listId, active) : undefined;
-  const liste = popup && <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} commit={commit} haken={blatt} />;
+  const liste = popup && (
+    <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} commit={commit} haken={blatt} freeText={freeText} />
+  );
 
   return (
     <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)}>
@@ -121,8 +124,9 @@ export function Combobox<T>({
         aria-describedby={describedBy}
         aria-invalid={invalid}
         autoComplete="off"
-        // Am Handy tippt man im Blatt; ohne readOnly öffnete das Feld die Tastatur ein zweites Mal
-        readOnly={blatt}
+        // Am Handy tippt man im Blatt; das Feld öffnet keine Tastatur. inputMode statt readOnly, sonst sagte der Screenreader
+        // „schreibgeschützt“; Zeichen leitet onBlattFeldTaste ins Blatt
+        inputMode={blatt ? "none" : undefined}
         value={value}
         placeholder={placeholder}
         disabled={disabled}
@@ -156,7 +160,7 @@ export function Combobox<T>({
           mitSuche
           startFokus={suche}
           zurueck={feld}
-          onSchliessen={close}
+          onSchliessen={abbrechen}
           kopf={
             <BlattSuche
               ref={suche}
@@ -228,10 +232,23 @@ function useComboboxListe<T>({
   const expanded = open && rows > 0;
   const rowId = (row: number) => optionId(listId, row);
 
+  /** Text des Felds beim Öffnen des Blatts; Schließen ohne Wahl stellt ihn wieder her */
+  const textVorher = useRef<string | null>(null);
+
   function close() {
+    textVorher.current = null;
     setOpen(false);
     setMoved(null);
     setTyped(false);
+  }
+
+  /**
+   * Schließen ohne Wahl. Im Blatt steht das Feld ohne Tastatur da und zeigte sonst die halbe Suche statt des Werts; freier
+   * Text bleibt stehen, er ist der Wert
+   */
+  function abbrechen() {
+    if (blatt && !freeText && textVorher.current !== null && textVorher.current !== value) onInput(textVorher.current);
+    close();
   }
 
   function commit(row: number) {
@@ -242,8 +259,9 @@ function useComboboxListe<T>({
 
   /** Im Blatt rendert das Öffnen sofort, damit das Suchfeld den Fokus noch im Tipp bekommt: Nur dann öffnet iOS die Tastatur */
   function oeffnen() {
-    if (blatt) flushSync(() => setOpen(true));
-    else setOpen(true);
+    if (!blatt) return setOpen(true);
+    textVorher.current ??= value;
+    flushSync(() => setOpen(true));
   }
 
   function tippen(event: ChangeEvent<HTMLInputElement>) {
@@ -259,6 +277,7 @@ function useComboboxListe<T>({
     const taste = blattFeldTaste(event.key, { alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey });
     if (!taste) return afterKey?.(event);
     event.preventDefault();
+    textVorher.current = value;
     if (taste.zeichen !== undefined) {
       onInput(freeText ? value + taste.zeichen : taste.zeichen);
       setTyped(true);
@@ -271,13 +290,13 @@ function useComboboxListe<T>({
     const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
     // Im Blatt führt Tab hinaus: Es schließt, und der Fokus geht vom Feld aus weiter
     if (blatt && event.key === "Tab" && step?.action !== "commit") {
-      close();
+      abbrechen();
       return;
     }
     if (step?.prevent) event.preventDefault();
     if (step?.stop) event.stopPropagation();
     if (step?.action === "open") setOpen(true);
-    else if (step?.action === "close") close();
+    else if (step?.action === "close") abbrechen();
     else if (step?.action === "commit") commit(step.row);
     else if (step?.action === "move") {
       setMoved(step.row);
@@ -286,7 +305,7 @@ function useComboboxListe<T>({
     if (!blatt && !event.defaultPrevented) afterKey?.(event);
   }
 
-  return { open, typed, options, total, createRow, active, popup, expanded, close, commit, oeffnen, tippen, onKeyDown, onBlattFeldTaste };
+  return { open, typed, options, total, createRow, active, popup, expanded, close, abbrechen, commit, oeffnen, tippen, onKeyDown, onBlattFeldTaste };
 }
 
 /** Das Suchfeld oben im Blatt: am Handy die eigentliche Combobox, das Feld auf der Seite öffnet nur das Blatt */
@@ -316,7 +335,8 @@ function BlattSuche({
   return (
     <input
       ref={ref}
-      type="search"
+      type="text"
+      inputMode="search"
       role="combobox"
       className="optionsblatt-suche"
       aria-label={`${feldname} suchen`}
@@ -348,6 +368,7 @@ function ComboboxPopup({
   total,
   commit,
   haken,
+  freeText,
 }: {
   listId: string;
   /** Die gezeigten Treffer, höchstens total */
@@ -358,6 +379,8 @@ function ComboboxPopup({
   commit: (row: number) => void;
   /** Im Blatt trägt der gewählte Eintrag einen Haken */
   haken: boolean;
+  /** Bei freiem Text ist eine leere Liste kein Fehlschlag: Im Blatt steht dann nur das Suchfeld */
+  freeText: boolean;
 }) {
   const eintraege: OptionsEintrag[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, gewaehlt: option.selected }));
   // Die Zeile zum Anlegen ist hier eine Option am Ende der Treffer, ihr Schlüssel kann keinem Treffer gleichen
@@ -380,7 +403,7 @@ function ComboboxPopup({
           </>
         ) : undefined
       }
-      leer={<p className="combobox-note">Keine Treffer</p>}
+      leer={freeText ? null : <p className="combobox-note">Keine Treffer</p>}
       hinweise={
         <>
           {total > options.length && (

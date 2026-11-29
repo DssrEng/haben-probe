@@ -51,15 +51,25 @@ export function useListenLage(aktiv: boolean) {
       setLage((bisher) => (gleich(bisher, naechste) ? bisher : naechste));
     };
     messen();
+    // Höchstens einmal je Bild messen: Rollen meldet viele Ereignisse, jede Messung erzwingt Layout
+    let bild = 0;
+    const spaeter = () => {
+      if (!bild)
+        bild = requestAnimationFrame(() => {
+          bild = 0;
+          messen();
+        });
+    };
     // Rollt die Liste selbst, bleibt die Lage; nur Rollen um sie herum verschiebt das Feld
     const beimRollen = (event: Event) => {
-      if (!popup.contains(event.target as Node)) messen();
+      if (!popup.contains(event.target as Node)) spaeter();
     };
     window.addEventListener("scroll", beimRollen, { capture: true, passive: true });
-    window.addEventListener("resize", messen);
+    window.addEventListener("resize", spaeter);
     return () => {
+      cancelAnimationFrame(bild);
       window.removeEventListener("scroll", beimRollen, { capture: true });
-      window.removeEventListener("resize", messen);
+      window.removeEventListener("resize", spaeter);
     };
   }, [aktiv]);
   return { ref, lage };

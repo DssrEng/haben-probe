@@ -107,6 +107,13 @@ test.describe("Handy: Liste als Blatt von unten", () => {
       await page.mouse.move(g.x + g.width / 2, g.y + 200, { steps: 5 });
       await page.mouse.up();
       await expect(feld).toHaveAttribute("aria-expanded", "false");
+      await expect(feld).toBeFocused();
+
+      // Für Screenreader ein Knopf „Schließen“ am Ende, sichtbar nur mit Fokus
+      await feld.tap();
+      const schliessen = (await blattVon(feld)).getByRole("button", { name: "Schließen" });
+      await schliessen.evaluate((knopf: HTMLElement) => knopf.click());
+      await expect(feld).toHaveAttribute("aria-expanded", "false");
 
       // Wahl: übernimmt, schließt, Fokus zurück ins Feld
       await feld.tap();
@@ -123,8 +130,9 @@ test.describe("Handy: Liste als Blatt von unten", () => {
       await feld.tap();
       const blatt = await blattVon(feld);
       await expect(page.getByRole("dialog", { name: "Kunde" })).toBeVisible();
-      // Das Feld öffnet keine zweite Tastatur, getippt wird im Blatt
-      await expect(feld).toHaveAttribute("readonly", "");
+      // Das Feld öffnet keine zweite Tastatur, getippt wird im Blatt; nicht readOnly, sonst hieße es „schreibgeschützt“
+      await expect(feld).toHaveAttribute("inputmode", "none");
+      await expect(feld).not.toHaveAttribute("readonly");
       const suche = blatt.getByRole("combobox", { name: "Kunde suchen" });
       await expect(suche).toBeFocused();
       await ohneVerstoesse(page, blatt);
@@ -167,6 +175,50 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     await expect(feld).toHaveAttribute("aria-expanded", "false");
     await expect(feld).toBeFocused();
     expect(name && (await feld.textContent())?.startsWith(name.slice(0, 10))).toBeTruthy();
+  });
+
+  test("Auswahl: Tab im Blatt übernimmt, schließt und geht vom Feld aus weiter", async ({ page }) => {
+    await laden(page, "hell");
+    const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+    await feld.focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect((await blattVon(feld)).getByRole("listbox")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Tab");
+    await expect(feld).toHaveAttribute("aria-expanded", "false");
+    await expect(feld).toHaveText("Inland, Bauleistung: Kunde schuldet die Steuer");
+    // Der Fokus steht hinter dem Feld, nicht mehr darin und nicht im Blatt
+    await expect(feld).not.toBeFocused();
+    expect(await page.evaluate(() => document.activeElement?.closest("dialog"))).toBeNull();
+  });
+
+  test("Combobox: Schließen ohne Wahl stellt den Text im Feld wieder her (Esc, Tipp daneben, Schließen)", async ({ page }) => {
+    await laden(page, "hell");
+    const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+    const vorher = await feld.inputValue();
+    // Tab übernimmt beim Kunden den ersten Treffer (commitOnTab), das prüft rechnungen-artikel.spec.ts am Desktop
+    for (const schliessen of ["Escape", "daneben", "Schließen"] as const) {
+      await feld.tap();
+      const blatt = await blattVon(feld);
+      await blatt.getByRole("combobox", { name: "Kunde suchen" }).fill("Rhein");
+      if (schliessen === "daneben") await page.touchscreen.tap(HANDY.width / 2, 8);
+      else if (schliessen === "Schließen") await blatt.getByRole("button", { name: "Schließen" }).evaluate((knopf: HTMLElement) => knopf.click());
+      else await page.keyboard.press(schliessen);
+      await expect(blatt).toBeHidden();
+      await expect(feld, schliessen).toHaveValue(vorher);
+      await expect(feld).toBeFocused();
+    }
+  });
+
+  test("Wird das Fenster bei offener Liste breiter, wird aus dem Blatt das Popover", async ({ page }) => {
+    await laden(page, "hell");
+    const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+    await feld.tap();
+    await expect(await blattVon(feld)).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 812 });
+    await expect(page.locator("dialog.optionsblatt")).toHaveCount(0);
+    await expect(feld).toHaveAttribute("aria-haspopup", "listbox");
+    await expect(page.getByRole("listbox", { name: "Umsatzsteuer Einträge" })).toBeVisible();
   });
 });
 

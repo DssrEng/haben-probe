@@ -35,7 +35,8 @@ export function feldnameVon(id: string | undefined, label: string | undefined): 
 /**
  * Die Liste am Handy: ein modaler `<dialog>` von unten mit Griff, dem Feldnamen als Titel, darunter `kopf` (das Suchfeld
  * der Combobox) und die `Optionsliste` als `children`; ihre Aktionen stehen unten fest, nur die Einträge rollen. Eigener
- * Inhalt (Farbschema: Modus und Farbe) steht in `.optionsblatt-inhalt`, ein Knopf wie „Fertig“ in `fuss`. Das Blatt
+ * Inhalt (Farbschema: Modus und Farbe) steht in `.optionsblatt-inhalt`, ein Knopf wie „Fertig“ in `fuss`; ohne `fuss`
+ * steht dort „Schließen“ für Screenreader, sichtbar nur mit Fokus. Das Blatt
  * endet über der Bildschirmtastatur (`visualViewport`), die Seite dahinter rollt nicht mit (styles.css).
  *
  * Schließt mit Tipp daneben, Esc, Wischen an Griff oder Titel und, wo der Browser sie an den Dialog gibt (Chrome unter
@@ -52,6 +53,7 @@ export function OptionsBlatt({
   zurueck,
   onSchliessen,
   fuss,
+  className,
   children,
 }: {
   id: string;
@@ -64,6 +66,8 @@ export function OptionsBlatt({
   onSchliessen: () => void;
   /** Unten fest, etwa „Fertig“ für eine Wahl, die offen bleibt (Farbschema) */
   fuss?: ReactNode;
+  /** `nav-ton` für ein Blatt, das aus der Navigation aufgeht (Farbschema), wie `.nav-flyout`; sonst im Ton der Fläche */
+  className?: string;
   /** Die Optionsliste, oder eigener Inhalt in `.optionsblatt-inhalt`, der rollt */
   children?: ReactNode;
 }) {
@@ -74,6 +78,9 @@ export function OptionsBlatt({
   useLayoutEffect(() => {
     const blatt = dialog.current;
     if (!blatt) return;
+    // Breite der Scrollleiste, bevor die Sperre sie wegnimmt (styles.css, wie DocumentPreview)
+    const html = document.documentElement;
+    html.style.setProperty("--page-scrollbar", `${window.innerWidth - html.clientWidth}px`);
     blatt.showModal();
     startFokus.current?.focus({ preventScroll: true });
     const feld = zurueck.current;
@@ -91,7 +98,7 @@ export function OptionsBlatt({
     <dialog
       ref={dialog}
       id={id}
-      className={mitSuche ? "optionsblatt mit-suche" : "optionsblatt"}
+      className={["optionsblatt", mitSuche && "mit-suche", className].filter(Boolean).join(" ")}
       aria-labelledby={titelId}
       onCancel={(event) => {
         // Esc und die Zurück-Geste: Das Blatt schließt über den Zustand des Felds, nicht von selbst
@@ -111,7 +118,15 @@ export function OptionsBlatt({
         {kopf}
       </div>
       <ImBlatt.Provider value={true}>{children}</ImBlatt.Provider>
-      {fuss != null && <div className="optionsblatt-fuss">{fuss}</div>}
+      {fuss != null ? (
+        <div className="optionsblatt-fuss">{fuss}</div>
+      ) : (
+        // Abdunklung und Griff erreicht ein Screenreader nicht, und Safari kennt keine Zurück-Geste: Ohne diesen Knopf
+        // verließe man das Blatt dort nur mit einer Wahl. Sichtbar nur mit Fokus, der Entwurf hat keinen Knopf
+        <button type="button" className="btn optionsblatt-schliessen" onClick={onSchliessen}>
+          Schließen
+        </button>
+      )}
     </dialog>
   );
 }

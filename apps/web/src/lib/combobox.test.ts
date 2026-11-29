@@ -172,18 +172,19 @@ describe("listKey", () => {
 describe("blattFeldTaste: Feld am Handy, das nur das Blatt öffnet", () => {
   const ohne = { alt: false, ctrl: false, meta: false };
 
-  it("öffnet mit einem Zeichen und beginnt die Suche damit, auch mit der Leertaste", () => {
+  it("öffnet mit einem Zeichen und beginnt die Suche damit", () => {
     expect(blattFeldTaste("N", ohne)).toEqual({ zeichen: "N" });
-    expect(blattFeldTaste(" ", ohne)).toEqual({ zeichen: " " });
+    expect(blattFeldTaste("ä", ohne)).toEqual({ zeichen: "ä" });
   });
 
-  it("öffnet mit den Pfeilen ohne Zeichen", () => {
+  it("öffnet mit Pfeilen, Enter und Leertaste ohne Zeichen, wie die Auswahl", () => {
     expect(blattFeldTaste("ArrowDown", ohne)).toEqual({});
     expect(blattFeldTaste("ArrowUp", { ...ohne, alt: true })).toEqual({});
+    expect(blattFeldTaste("Enter", ohne)).toEqual({});
+    expect(blattFeldTaste(" ", ohne)).toEqual({});
   });
 
-  it("lässt Enter, Tab und Kürzel mit Strg oder Befehlstaste durch", () => {
-    expect(blattFeldTaste("Enter", ohne)).toBeNull();
+  it("lässt Tab und Kürzel mit Strg oder Befehlstaste durch", () => {
     expect(blattFeldTaste("Tab", ohne)).toBeNull();
     expect(blattFeldTaste("a", { ...ohne, ctrl: true })).toBeNull();
     expect(blattFeldTaste("v", { ...ohne, meta: true })).toBeNull();
