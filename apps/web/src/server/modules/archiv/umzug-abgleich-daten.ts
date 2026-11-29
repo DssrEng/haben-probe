@@ -1,7 +1,7 @@
 import { accountingTypeUnclear, taxTypeOf } from "../auswertungen/index.ts";
 import { effectivePayment } from "../auswertungen/index.ts";
 import { effectiveAmount, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
 import { db, schema } from "../../db/index.ts";
@@ -82,17 +82,18 @@ export async function reconciliationSourceFiles() {
   return { bbFileIds, sevExportFileIds };
 }
 
-/** Versteuerung der aus sevDesk übernommenen Voranmeldungen; ohne Angabe bleibt eine Voranmeldung außen vor */
+/** Versteuerung der aus sevDesk übernommenen Voranmeldungen, auch ohne Angabe: Welche gilt, entscheidet die jüngste je Zeitraum */
 export async function reconciliationVatTaxations(): Promise<SevVatTaxation[]> {
-  const rows = await db
+  return db
     .select({
       year: schema.legacyVatReports.year,
       month: schema.legacyVatReports.month,
       periodText: schema.legacyVatReports.periodText,
       submittedAt: schema.legacyVatReports.submittedAt,
       actualTaxation: schema.legacyVatReports.actualTaxation,
+      corrected: schema.legacyVatReports.corrected,
+      externalId: schema.legacyVatReports.externalId,
     })
     .from(schema.legacyVatReports)
-    .where(and(eq(schema.legacyVatReports.source, "sevdesk"), isNotNull(schema.legacyVatReports.actualTaxation)));
-  return rows.map((r) => ({ ...r, actualTaxation: r.actualTaxation! }));
+    .where(eq(schema.legacyVatReports.source, "sevdesk"));
 }

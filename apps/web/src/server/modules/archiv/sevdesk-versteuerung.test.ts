@@ -6,12 +6,14 @@ import { versteuerungAbweichung, versteuerungHinweis, versteuerungJahrHinweis } 
  * Form wie test-fixtures/sevdesk/buchhaltung-1.0/vat-report-zeitraeume.json nach mapSevVatReport.
  */
 
-const report = (year: number, month: number | null, ist: boolean, submittedAt = `${year}-12-31`) => ({
+const report = (year: number, month: number | null, ist: boolean | null, submittedAt = `${year}-12-31`, corrected = false) => ({
   year,
   month,
   periodText: month == null ? "yearly 1" : month > 40 ? `quarterly ${month - 40}` : `monthly ${month}`,
   submittedAt: new Date(submittedAt),
   actualTaxation: ist,
+  corrected,
+  externalId: `vatreport/${year}-${month}-${corrected ? "b" : "a"}`,
 });
 
 const quartale = (year: number, ist: boolean) => [41, 42, 43, 44].map((m) => report(year, m, ist));
@@ -34,7 +36,7 @@ describe("Versteuerung aus sevDesk gegen Haben", () => {
     expect(versteuerungHinweis(a)).toContain("sevDesk hat nach Ist übermittelt, Haben steht auf Soll: 1. Quartal 2024 bis März 2025.");
     expect(versteuerungHinweis(a)).toContain("Haben stellt nichts selbst um.");
     expect(versteuerungJahrHinweis(a, 2024)).toBe(
-      "In sevDesk nach Ist übermittelt: 1. Quartal 2024 bis 4. Quartal 2024. Haben rechnet nach Soll; die Umsatzsteuer je Monat passt für diese Zeiträume nicht zu den Voranmeldungen.",
+      "In sevDesk nach Ist übermittelt: 1. Quartal 2024 bis 4. Quartal 2024. Haben rechnet nach Soll; die Umsatzsteuer je Monat kann dort von den Voranmeldungen abweichen.",
     );
     expect(versteuerungJahrHinweis(a, 2025)).toContain("Januar 2025 bis März 2025");
   });
@@ -70,6 +72,20 @@ describe("Versteuerung aus sevDesk gegen Haben", () => {
     const berichtigt = report(2024, 41, true, "2024-06-01");
     expect(versteuerungAbweichung([berichtigt, erst], "ist")).toBeNull();
     expect(versteuerungAbweichung([erst, berichtigt], "soll")!.zeitraeume).toEqual(["1. Quartal 2024"]);
+  });
+
+  it("bei gleichem Zeitpunkt gilt die Berichtigung, gleich in welcher Reihenfolge die Zeilen kommen", () => {
+    const erst = report(2024, 41, false, "2024-04-10");
+    const berichtigt = report(2024, 41, true, "2024-04-10", true);
+    expect(versteuerungAbweichung([berichtigt, erst], "ist")).toBeNull();
+    expect(versteuerungAbweichung([erst, berichtigt], "ist")).toBeNull();
+  });
+
+  it("nennt die jüngste Voranmeldung die Versteuerung nicht, ist sie für den Zeitraum unbekannt", () => {
+    const alt = report(2024, 41, false, "2024-04-10");
+    const ohne = report(2024, 41, null, "2024-06-01", true);
+    expect(versteuerungAbweichung([alt, ohne], "ist")).toBeNull();
+    expect(versteuerungAbweichung([ohne], "soll")).toBeNull();
   });
 
   it("ein Zeitraum, den Haben nicht kennt, steht für sich", () => {

@@ -13,7 +13,10 @@ export type SevVatTaxation = {
   month: number | null;
   periodText: string;
   submittedAt: Date | null;
-  actualTaxation: boolean;
+  /** null, wenn die Voranmeldung die Versteuerung nicht nennt */
+  actualTaxation: boolean | null;
+  corrected: boolean;
+  externalId: string;
 };
 
 type Zeitraum = { year: number; label: string; versteuerung: Versteuerung; first: number; last: number };
@@ -33,15 +36,27 @@ const NAME: Record<Versteuerung, string> = { ist: "Ist", soll: "Soll" };
 
 const monthIndex = (year: number, month: number) => year * 12 + month - 1;
 
-/** Je Zeitraum gilt die zuletzt übermittelte Voranmeldung, auch eine berichtigte */
+/** Später übermittelt, bei gleichem Zeitpunkt die Berichtigung, sonst fest nach Kennung: unabhängig von der Reihenfolge */
+function neuer(a: SevVatTaxation, b: SevVatTaxation): boolean {
+  const at = (r: SevVatTaxation) => r.submittedAt?.getTime() ?? 0;
+  if (at(a) !== at(b)) return at(a) > at(b);
+  if (a.corrected !== b.corrected) return a.corrected;
+  return a.externalId > b.externalId;
+}
+
+/**
+ * Je Zeitraum gilt die zuletzt übermittelte Voranmeldung, auch eine berichtigte. Nennt sie die Versteuerung nicht, ist sie
+ * für den Zeitraum unbekannt; eine ältere Voranmeldung tritt dann nicht an ihre Stelle.
+ */
 function zeitraeume(reports: readonly SevVatTaxation[]): Zeitraum[] {
   const latest = new Map<string, SevVatTaxation>();
   for (const r of reports) {
     const key = `${r.year}/${r.month ?? r.periodText}`;
     const before = latest.get(key);
-    if (!before || (r.submittedAt?.getTime() ?? 0) >= (before.submittedAt?.getTime() ?? 0)) latest.set(key, r);
+    if (!before || neuer(r, before)) latest.set(key, r);
   }
   return [...latest.values()]
+    .flatMap((r) => (r.actualTaxation == null ? [] : [{ ...r, actualTaxation: r.actualTaxation }]))
     .map((r) => {
       const versteuerung: Versteuerung = r.actualTaxation ? "ist" : "soll";
       if (r.month == null) {
@@ -107,7 +122,7 @@ export function versteuerungHinweis(a: VersteuerungAbweichung): string {
   const seit = a.seitPassend ? ` Seit ${a.seitPassend} übermittelt sevDesk wie Haben nach ${NAME[a.haben]}.` : "";
   return (
     `sevDesk hat nach ${NAME[a.sevdesk]} übermittelt, Haben steht auf ${NAME[a.haben]}: ${a.zeitraeume.join(", ")}.${seit} ` +
-    "Dort passt die Umsatzsteuer je Monat nicht zu den Voranmeldungen. Haben stellt nichts selbst um."
+    "Dort kann die Umsatzsteuer je Monat von den Voranmeldungen abweichen. Haben stellt nichts selbst um."
   );
 }
 
@@ -115,5 +130,5 @@ export function versteuerungHinweis(a: VersteuerungAbweichung): string {
 export function versteuerungJahrHinweis(a: VersteuerungAbweichung, year: number): string | null {
   const imJahr = a.jahre.get(year);
   if (!imJahr) return null;
-  return `In sevDesk nach ${NAME[a.sevdesk]} übermittelt: ${imJahr.join(", ")}. Haben rechnet nach ${NAME[a.haben]}; die Umsatzsteuer je Monat passt für diese Zeiträume nicht zu den Voranmeldungen.`;
+  return `In sevDesk nach ${NAME[a.sevdesk]} übermittelt: ${imJahr.join(", ")}. Haben rechnet nach ${NAME[a.haben]}; die Umsatzsteuer je Monat kann dort von den Voranmeldungen abweichen.`;
 }
