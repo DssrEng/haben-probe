@@ -172,9 +172,14 @@ Ist sevDesk schon gekündigt oder klärt auch ein neuer Abruf das Konto nicht, l
 | Nummer des Kontos | Kategorie in Haben |
 | --- | --- |
 | Konto einer Ausgabenkategorie außer Anlagegut und Einfuhrumsatzsteuer, etwa SKR03 4930 / SKR04 6815 | diese Kategorie, hier Bürobedarf |
-| Verbindlichkeiten gegenüber Gesellschaftern, Gezeichnetes Kapital, Darlehen, Körperschaft-, Gewerbesteuer und Soli, Privatentnahmen, -einlagen und -steuern | Name des DATEV-Kontos; bei GmbH und UG [eingeordnet](lexoffice.md#einordnung-bei-gmbh-und-ug) wie in Lexoffice |
+| Abschluss- und Prüfungskosten (4957 / 6827), Werkzeuge und Kleingeräte (4985 / 6845), Roh-, Hilfs- und Betriebsstoffe (3000 / 5100), Garagenmiete (4550 / 6550) | die Kategorie mit derselben Zeile der Anlage EÜR: Buchführung und Steuerberatung, Sonstiger Betriebsbedarf, Wareneinkauf, Kfz: sonstige Kosten |
+| Zinsaufwendungen (2110 / 7310, 2120 / 7320), Löhne für Minijobs (4195 / 6035), Pauschale Steuern für Minijobber (4194 / 6036), Ausgangsfrachten (4730 / 6740) | Sonstiger Aufwand unter dem Namen des DATEV-Kontos; Haben hat dafür keine Kategorie |
+| Anlagekonto, etwa Pkw (0320 / 0520) | Name des Kontos, keine Ausgabenkategorie: Anlagen übernimmst du in [Schritt 4](#schritt-4-anlagen-übernehmen) |
+| Verbindlichkeiten gegenüber Gesellschaftern, Gezeichnetes Kapital, Darlehen (aufgenommen wie gewährt), Körperschaft-, Gewerbesteuer und Soli, Privatentnahmen, -einlagen und -steuern, Spenden, Geldtransit, Umsatzsteuer-Vorauszahlungen (1780 / 3820) und Sondervorauszahlung (1781 / 3830) | Name des DATEV-Kontos; bei GmbH und UG [eingeordnet](lexoffice.md#einordnung-bei-gmbh-und-ug) wie in Lexoffice |
 | Erlöskonto | Erlöse |
 | anderes Konto, keine Nummer, Widerspruch, keine Antwort | „Sonstiges“, in der Belegansicht mit dem Konto |
+
+Die Nummern stehen als SKR03 / SKR04 nach dem DATEV-Kontenrahmen 2026. Nennen die beiden Nummern verschiedene Konten, zählt nur, ob sie dasselbe ergeben: Ein Standardkonto von sevDesk nennt etwa nach SKR03 ein aufgenommenes Darlehen (0640) und nach SKR04 ein gewährtes (1365). Beides ist Finanzierung und gilt als Darlehen.
 
 Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag, wenn sie eine Ausgabenkategorie ist, sonst „Sonstiges“. Die Archivkopie bleibt unverändert; Bestand aus einem früheren Abruf bekommt seine Kategorien mit **Erneut abrufen**.
 
