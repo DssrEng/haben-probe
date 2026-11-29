@@ -108,3 +108,15 @@ export function wegText(provider: string, wege: readonly PspWeg[], zugang: strin
   });
   return teile.join(" oder ");
 }
+
+/**
+ * Was ein Weg tut, unter seinem Namen im Schritt „Weg“. Der Name der Exportdatei steht in Anführungszeichen, weil er oft
+ * selbst eine Klammer trägt („Aktivitäten (CSV)“)
+ */
+export function wegHinweis(weg: PspWeg, provider: string, name: string): string {
+  if (weg === "api") return `Haben holt neue Umsätze selbst, täglich oder stündlich. Du brauchst einen Zugang mit Leserecht bei ${name}.`;
+  if (weg === "datei")
+    return `Du lädst den Export „${dateiWeg(provider)?.datei}“ bei ${name} herunter und importierst ihn. Gut für Zeiträume vor dem ersten Abruf.`;
+  if (weg === "bereich") return `Haben ruft ${name} über die Verbindung unter Geld › Verbindungen ab und legt das Konto dabei selbst an.`;
+  return "Ein Konto mit eigenem Verrechnungskonto; die Umsätze erfasst du per Hand.";
+}

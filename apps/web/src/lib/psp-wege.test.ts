@@ -1,6 +1,6 @@
 import { PAYMENT_PROVIDERS } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { DATEI_WEGE, bereichAnker, istStore, wegeVon } from "./psp-wege.ts";
+import { DATEI_WEGE, bereichAnker, istStore, wegHinweis, wegeVon } from "./psp-wege.ts";
 
 describe("Wege eines Zahlungsdienstleisters (#2008)", () => {
   it("API zuerst, dann eigener Bereich, dann Datei; ohne alles nur das Konto, auch bei den Stores", () => {
@@ -25,5 +25,12 @@ describe("Wege eines Zahlungsdienstleisters (#2008)", () => {
       expect(weg.link.url).toMatch(/^https:\/\//);
       expect(weg.anleitung.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("Hinweis zum Weg mit Exportdatei (#2108)", () => {
+  it("nennt die Datei ohne doppelte Klammer", () => {
+    expect(wegHinweis("datei", "paypal", "PayPal")).toContain("den Export „Aktivitäten (CSV)“ bei PayPal");
+    for (const provider of Object.keys(DATEI_WEGE)) expect(wegHinweis("datei", provider, provider)).not.toMatch(/\(\S*\(|\)\)/);
   });
 });
