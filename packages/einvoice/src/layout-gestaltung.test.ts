@@ -89,6 +89,16 @@ describe("Hinweise in der Beleggestaltung", () => {
     expect(hinweise.giroCode).toEqual({ aus: true, text: "Die Layouts „Schlicht“ und „Schlicht Mahnung“ verwenden qr nicht." });
   });
 
+  it("Werteausrichtung ist aus, wenn alle zugeordneten Vorlagen nur die bisherigen Fußzeilenfelder lesen", () => {
+    const beleg = { name: "Klassisch", ungenutzt: ungenutzteGestaltung(ohne(startvorlage("beleg"), "footerRows"), "beleg") };
+    const mahnung = { name: "Mahnung", ungenutzt: ungenutzteGestaltung(ohne(startvorlage("mahnung"), "footerRows"), "mahnung") };
+    const hinweise = gestaltungsHinweise({ rechnung: beleg, angebot: beleg, auftragsbestaetigung: beleg, lieferschein: beleg, mahnung });
+    expect(hinweise.footerAlignValues).toEqual({
+      aus: true,
+      text: "Die Layouts „Klassisch“ und „Mahnung“ verwenden footerRows nicht.",
+    });
+  });
+
   it("an, solange ein eingebautes Layout sie zeigt; der Hinweis nennt die Belegarten ohne", () => {
     const schlicht = { name: "Schlicht", ungenutzt: ["foldMarks", "giroCode"] as const };
     const hinweise = gestaltungsHinweise({ ...eingebaut, rechnung: schlicht, angebot: schlicht });

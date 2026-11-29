@@ -1549,7 +1549,7 @@ summary { cursor: pointer; min-height: 24px; }
 .footer-preview-value-row { display: grid; grid-template-columns: subgrid; align-items: start; min-width: 0; }
 .footer-preview:has(.footer-preview-aligned) { container: footer-preview / inline-size; }
 @container footer-preview (max-width: 560px) {
-  .footer-preview .footer-columns { grid-template-columns: minmax(0, 1fr); }
+  .footer-preview:has(.footer-preview-aligned) .footer-columns { grid-template-columns: minmax(0, 1fr); }
 }
 /* Randspalte (Elegant, Atelier): alles untereinander, so schmal wie auf dem Blatt */
 .footer-preview[data-stelle="rand"] .footer-columns { max-width: 224px; gap: 12px; }

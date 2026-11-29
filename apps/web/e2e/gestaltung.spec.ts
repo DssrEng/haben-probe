@@ -1047,6 +1047,7 @@ test("Eigene Fußzeile richtet Werte aus und lädt die Einstellung nach dem Spei
     await expect(first).toHaveValue(input);
     expect(await valueX("studio.example")).toBeCloseTo(await valueX("Nur nach Vereinbarung"), 1);
 
+    await expect(preview).not.toHaveAttribute("data-stelle", "rand");
     for (const width of [375, 901]) {
       await page.setViewportSize({ width, height: 812 });
       const columns = preview.locator(".footer-columns > div");

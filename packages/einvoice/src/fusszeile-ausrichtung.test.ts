@@ -1,4 +1,4 @@
-import { DEFAULT_OPTIONS, dunningAmounts, type FooterAlign } from "@haben/core";
+import { DEFAULT_OPTIONS, dunningAmounts, type FooterAlign, type LetterheadOptions } from "@haben/core";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -47,7 +47,7 @@ const VORLAGEN: { name: string; layout?: Letterhead["layout"] }[] = [
 const rechnung = (layout: Letterhead["layout"], align: FooterAlign) =>
   renderInvoicePdf({ ...sampleDocument(), ...(layout ? { layout } : {}), options: optionen(align) });
 
-const mahnung = (layout: Letterhead["layout"], align: FooterAlign, options = optionen(align)) =>
+const mahnung = (layout: Letterhead["layout"], align: FooterAlign, options: LetterheadOptions = optionen(align)) =>
   buildDunningPdf({
     level: 2,
     date: "2026-10-16",
