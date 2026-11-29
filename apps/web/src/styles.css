@@ -1552,6 +1552,8 @@ summary { cursor: pointer; min-height: 24px; }
 /* Jahr und Zeitraum der Seite im Seitenkopf (`Zeitraumwahl`, DESIGN.md › Seitenkopf); am Handy beim Seitenkopf */
 .zeitraum-wahl { display: flex; align-items: center; gap: 4px; }
 .zeitraum-wahl-leer { flex: none; width: var(--control-h); }
+/* Schmales Handy: Monat und Jahr des Journals passen neben den Pfeilen nur mit weniger Innenabstand ganz hinein (320 px, auch mit 44px-Pfeilen) */
+@media (max-width: 400px) { .zeitraum-wahl select { padding-inline: 8px 28px; background-position: right 10px center; } }
 
 /* Schalter im Formular (`Optionsfelder`): Optionsfelder nebeneinander statt Chips */
 .optionsfelder { margin: 0; padding: 0; border: 0; min-width: 0; }
