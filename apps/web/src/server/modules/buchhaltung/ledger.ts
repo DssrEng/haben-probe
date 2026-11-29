@@ -89,8 +89,9 @@ export async function datumGesperrt(q: Db | Tx, books: Pick<Books, "kontenrahmen
  * dazwischen geändert, und die Buchung wird abgelehnt statt mit veralteten Einstellungen festgeschrieben.
  */
 export async function post(tx: Tx, books: Books, posting: Posting): Promise<string> {
-  const hindernis = await datumGesperrt(tx, books, posting.date);
-  if (hindernis) throw new LedgerError(hindernis);
+  // Vorab mit verständlicher Meldung; ein abgeschlossenes Jahr lehnte sonst schon der Trigger beim Einfügen ab (0098)
+  const vorab = await datumGesperrt(tx, books, posting.date);
+  if (vorab) throw new LedgerError(vorab);
   const [entry] = await tx
     .insert(schema.journalEntries)
     .values({
@@ -111,6 +112,10 @@ export async function post(tx: Tx, books: Books, posting: Posting): Promise<stri
   ) {
     throw new LedgerError("Kontenrahmen, Rechtsform, Versteuerung oder Kleinunternehmer wurden gerade geändert. Bitte noch einmal buchen.");
   }
+  // Noch einmal unter der Sperre der Hash-Kette, die das Einfügen genommen hat: Erst jetzt sieht die Prüfung eine Eröffnung
+  // oder Buchung, die eine andere Transaktion inzwischen festgeschrieben hat
+  const hindernis = await datumGesperrt(tx, books, posting.date);
+  if (hindernis) throw new LedgerError(hindernis);
   // Zeilen ohne Betrag fallen weg, außer sie tragen eine Bemessungsgrundlage (Anteil ohne Steuer bei Ist, #542)
   // Konten nach dem Buchungsjahr (#2043, docs/adr/kontenrahmen-ausgaben.md): Die Module kontieren mit den Konten der
   // neuesten DATEV-Ausgabe, ins Journal kommen die, die im Buchungsjahr galten. Eine Gegenbuchung im Jahr ihrer

@@ -400,7 +400,7 @@ Vor dem Buchen müssen Lieferant, Belegdatum und Kategorie (oder eine stimmige [
 - **Wann:** beim Öffnen, also auch nach dem Auslesen einer E-Rechnung oder mit der KI, und kurz nach jeder Eingabe in Lieferant oder Rechnungsnummer, schon vor dem Speichern.
 - **Keine Dublette:** ein Beleg ohne Rechnungsnummer, die Belege desselben [Dauerbelegs](#dauerbelege) (sie tragen jeden Monat die Vertrags- oder Kundennummer), eine Gutschrift zu einer Rechnung mit derselben Nummer und ein stornierter Beleg, auch am stornierten Beleg selbst.
 
-Beim Buchen legt Haben einen Buchungssatz mit dem Belegdatum an, schreibt ihn fest und sperrt den Beleg. Ab dann lehnen Datenbank-Trigger jede Änderung am Beleg, an seinen Beträgen und an seiner Aufteilung ab.
+Beim Buchen legt Haben einen Buchungssatz mit dem Belegdatum an, bei § 13b über die Bank mit dem Tag, an dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)), schreibt ihn fest und sperrt den Beleg. Ab dann lehnen Datenbank-Trigger jede Änderung am Beleg, an seinen Beträgen und an seiner Aufteilung ab.
 
 Beispiel: Softwarelizenz über 100,00 € netto zu 19 %, über das Geschäftskonto bezahlt:
 
@@ -512,7 +512,7 @@ Im [Bankabgleich](bank.md#zuordnen) geht es genauso: Nach dem vollständigen Zuo
 
 ## Vorsteuer in der Voranmeldung
 
-Die Vorsteuer eines gebuchten Belegs zählt im Monat seines **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen (Leistungsdatum nach dem Belegdatum, Gutschrift „erstattet bereits Bezahltes“) und Herleitung stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). Ungebuchte Belege zählen nicht, die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin. Ein Storno zählt mit umgekehrtem Vorzeichen am Datum seiner Gegenbuchung (siehe [Stornieren und neu erfassen](#stornieren-und-neu-erfassen)).
+Die Vorsteuer eines gebuchten Belegs zählt im Monat seines **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen (Leistungsdatum nach dem Belegdatum, Gutschrift „erstattet bereits Bezahltes“) und Herleitung stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66); § 13b über die Bank zählt im Monat, in dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)). Ungebuchte Belege zählen nicht, die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin. Ein Storno zählt mit umgekehrtem Vorzeichen am Datum seiner Gegenbuchung (siehe [Stornieren und neu erfassen](#stornieren-und-neu-erfassen)).
 
 ## Stornieren und neu erfassen
 
