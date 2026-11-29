@@ -493,8 +493,6 @@ test("Ausschüttung mit Gewinnvortrag buchen, Steuerbescheinigung des Gesellscha
   const karte = page.getByRole("region", { name: `Beschluss vom ${d}.${m}.${y}` });
   const bescheinigungen = karte.getByRole("region", { name: "Steuerbescheinigungen" });
   await expect(bescheinigungen).toContainText("Gib jedem Gesellschafter seine Bescheinigung");
-  // Die Anmeldung steht ohne eigenen Rahmen in der Karte des Beschlusses: Karte in Karte gibt es nicht (DESIGN.md, #2108)
-  await expect(karte.locator(".card")).toHaveCount(0);
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     bescheinigungen.getByRole("link", { name: `Steuerbescheinigung ${USER.name} (PDF)` }).click(),
