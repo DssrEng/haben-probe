@@ -515,6 +515,37 @@ test("Belegliste: Kategorie sortiert nach dem angezeigten Text mit Kontonummer, 
   expect(aufsteigend(kategorien), kategorien.join(" | ")).toBe(true);
 });
 
+test("Belegliste: höchstens 500 Zeilen, die Suche findet auch ältere Belege, die Belegseite zählt alle (#2118)", async () => {
+  // Ältere Belege als alle bisherigen, also unten in der Liste; der älteste mit eigenem Lieferanten
+  await sql`insert into documents (sha256, filename, mime_type, size, supplier_name, invoice_number, gross, uploaded_at)
+    select 'grenze-' || g, 'grenze-' || g || '.pdf', 'application/pdf', 1, case when g = 510 then 'Grenzwerk Uralt' else 'Grenzbeleg' end,
+      'GR-' || g, 1000, timestamptz '2020-01-01' - (g || ' minutes')::interval
+    from generate_series(1, 510) g`;
+  try {
+    const gesamt = Number((await sql`select count(*) from documents`)[0]!.count);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/belege");
+    const liste = page.getByRole("region", { name: "Belegliste" });
+    const zeilen = liste.locator("a.table-row.document-cols");
+    await expect(zeilen).toHaveCount(500);
+    await expect(liste).toContainText(`Angezeigt sind die ersten 500 von ${gesamt.toLocaleString("de-DE")} Belegen.`);
+    await expect(zeilen.filter({ hasText: "Grenzwerk Uralt" })).toHaveCount(0);
+
+    // Nicht alle geladen: Die Suche kommt in die Adresse, der Server sucht über alle
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Belege durchsuchen").fill("grenzwerk");
+    await expect(page).toHaveURL(/suche=grenzwerk/);
+    await expect(zeilen).toHaveCount(1);
+    await expect(zeilen.first()).toContainText("Grenzwerk Uralt");
+    await expect(liste).not.toContainText("Angezeigt sind");
+
+    await zeilen.first().click();
+    await expect(page.getByText(`${gesamt} von ${gesamt}`, { exact: true })).toBeVisible();
+  } finally {
+    await sql`delete from documents where sha256 like 'grenze-%'`;
+  }
+});
+
 test("Kontaktliste: Spaltenkopf sortiert und nennt die Richtung (#1112)", async () => {
   const stammdaten = await import("../src/server/modules/stammdaten/index.ts");
   const kontakt = (name: string, plz: string, ort: string) =>
