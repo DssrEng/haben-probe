@@ -27,6 +27,14 @@ describe("ci", () => {
     expect(ci([{ state: "PENDING" }]).ci).toBe("läuft");
     expect(ci([{ name: "e2e", status: "COMPLETED", conclusion: "FAILURE" }])).toEqual({ ci: "rot", rot: ["e2e"] });
   });
+
+  it("zählt je Check nur den letzten Lauf", () => {
+    const abgebrochen = { name: "pr-regeln", workflowName: "PR-Regeln", status: "COMPLETED", conclusion: "CANCELLED", startedAt: "2026-11-29T10:00:00Z" };
+    const gruen = { ...abgebrochen, conclusion: "SUCCESS", startedAt: "2026-11-29T10:05:00Z" };
+    expect(ci([abgebrochen, gruen]).ci).toBe("grün");
+    expect(ci([gruen, { ...abgebrochen, conclusion: "FAILURE", startedAt: "2026-11-29T10:09:00Z" }]).ci).toBe("rot");
+    expect(ci([abgebrochen, { ...gruen, workflowName: "CI" }]).ci).toBe("rot");
+  });
 });
 
 describe("lage", () => {
@@ -74,6 +82,19 @@ describe("selbstpruefungAktuell", () => {
     expect(selbstpruefungAktuell([kommentar("jemand", "x", body)], "abcdef1234")).toBe(true);
     expect(selbstpruefungAktuell([kommentar("jemand", "x", body)], "9999999999")).toBe(false);
     expect(selbstpruefungAktuell([kommentar("jemand", "x", "Stand: abcdef1")], "abcdef1234")).toBe(false);
+  });
+
+  it("erkennt die Überschrift auch mit Backticks oder als HTML", () => {
+    for (const kopf of ["## Selbstprüfung (`beitrag-pruefen`), Stand abcdef1", "<h2>Selbstprüfung (beitrag-pruefen)</h2>\n<p>Stand abcdef1</p>"])
+      expect(selbstpruefungAktuell([kommentar("jemand", "x", kopf)], "abcdef1234")).toBe(true);
+  });
+
+  it("ein Nachtrag als eigener Kommentar reicht bis zum Head, nur mit Selbstprüfung davor", () => {
+    const pruefung = kommentar("jemand", "1", "## Selbstprüfung (`beitrag-pruefen`), Stand 1111111");
+    const nachtrag = kommentar("jemand", "2", "**Nachtrag Selbstprüfung (`beitrag-pruefen`), Stand abcdef1**");
+    expect(selbstpruefungAktuell([pruefung, nachtrag], "abcdef1234")).toBe(true);
+    expect(selbstpruefungAktuell([nachtrag], "abcdef1234")).toBe(false);
+    expect(selbstpruefungAktuell([pruefung, kommentar("jemand", "2", "Stand abcdef1")], "abcdef1234")).toBe(false);
   });
 });
 
