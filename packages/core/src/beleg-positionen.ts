@@ -53,8 +53,9 @@ export function positionenAusSaetzen(
     const mitOriginal = (betrag: Cents | undefined) => (original ? { originalNet: betrag! } : {});
     result.push({ category, taxRate, net: netto.business, tax: steuer.business, ...mitOriginal(original?.business) });
     if (netto.private === 0 && steuer.private === 0 && (original?.private ?? 0) === 0) continue;
-    const platz = result.length;
-    result.push({ category: PRIVATENTNAHME, taxRate, net: netto.private, tax: steuer.private, ...mitOriginal(original?.private), abgespaltenVon: platz });
+    // Altbestand mit Kategorie privatentnahme am Beleg: eine Entnahme gehört zu keiner Entnahme (verweisIssues)
+    const verweis = category === PRIVATENTNAHME ? {} : { abgespaltenVon: result.length };
+    result.push({ category: PRIVATENTNAHME, taxRate, net: netto.private, tax: steuer.private, ...mitOriginal(original?.private), ...verweis });
   }
   return result;
 }

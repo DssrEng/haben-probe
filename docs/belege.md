@@ -383,7 +383,7 @@ Den Privatanteil gibt es nur im Einzelunternehmen; bei einer GmbH oder UG fehlt 
 
 [Ohne Vorsteuerabzug](#ohne-vorsteuerabzug) wird der betriebliche Teil samt Steuer Ausgabe, im Beispiel 38,08 €.
 
-Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Sie werden beim Wählen der Kategorie und beim Auslesen übernommen. Gespeichert wird der Privatanteil je Steuersatz als Position **Privatentnahme** mit dem privaten Teil von Netto und Steuer, gerundet wie die Buchung oben ([Entscheidung](adr/belege-positionen.md)). Diese Position merkt sich, von welcher Position sie abgeteilt ist. Gespeichert ist nur ihr Betrag; den Prozentsatz rechnet Haben daraus zurück: privater Teil durch die Summe aus Position und privatem Teil. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
+Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Sie werden beim Wählen der Kategorie und beim Auslesen übernommen. Gespeichert wird der Privatanteil je Steuersatz als Position **Privatentnahme** mit dem privaten Teil von Netto und Steuer, gerundet wie die Buchung oben, ohne Prozentsatz ([Entscheidung](adr/belege-positionen.md)). Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
 
 ## Belege aus dem Ausland
 

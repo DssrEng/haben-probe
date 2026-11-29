@@ -33,8 +33,8 @@ export type DocumentSplit = typeof schema.documentSplits.$inferSelect;
 
 /**
  * Eine Position, wie die Leser sie brauchen; beim Altbestand ohne gespeicherte Zeile. Ein Privatanteil nennt in
- * `abgespaltenVon` den Platz (`position`) seiner Ausgangsposition im selben Beleg (#1975); gespeichert ist der Verweis als
- * Kennung der Zeile, die beim Neuschreiben wechselt.
+ * `abgespaltenVon` den Platz (ab 1) seiner Ausgangsposition in der Liste des Belegs (#1975), so wie schreibePositionen ihn
+ * erwartet; gespeichert ist der Verweis als Kennung der Zeile, die beim Neuschreiben wechselt.
  */
 export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAccountId" | "taxRate" | "net" | "tax" | "description" | "originalNet"> & {
   abgespaltenVon?: number | null;
@@ -81,8 +81,16 @@ export async function positionenJeBeleg(ids: readonly string[], q: Db | Tx = db)
     .from(schema.documentSplits)
     .where(inArray(schema.documentSplits.documentId, eindeutig))
     .orderBy(asc(schema.documentSplits.documentId), asc(schema.documentSplits.position));
-  // Der Verweis zeigt immer in denselben Beleg (Trigger haben_check_split_abgespalten_von), alle Zeilen sind hier geladen
-  const platzDer = new Map(zeilen.map((zeile) => [zeile.id, zeile.position] as const));
+  // Der Verweis zeigt immer in denselben Beleg (Trigger haben_check_split_abgespalten_von), alle Zeilen sind hier geladen.
+  // Platz in der Liste statt `position`: Fehlt eine Zeile (an der App vorbei gelöscht), zeigte die Nummer sonst beim
+  // Neuschreiben auf eine andere Position.
+  const platzDer = new Map<string, number>();
+  const jeBeleg = new Map<string, number>();
+  for (const zeile of zeilen) {
+    const platz = (jeBeleg.get(zeile.documentId) ?? 0) + 1;
+    jeBeleg.set(zeile.documentId, platz);
+    platzDer.set(zeile.id, platz);
+  }
   for (const zeile of zeilen) result.set(zeile.documentId, [...(result.get(zeile.documentId) ?? []), zeileOhneKennung(zeile, platzDer)]);
   const ohne = eindeutig.filter((id) => !result.has(id));
   if (ohne.length === 0) return result;

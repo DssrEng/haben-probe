@@ -84,6 +84,12 @@ describe("positionenAusSaetzen (#1975)", () => {
     expect(verweisIssues(positionen)).toEqual([]);
   });
 
+  it("setzt keinen Verweis, wenn der Altbestand selbst die Kategorie privatentnahme trägt (verweisIssues lehnte ihn ab)", () => {
+    const positionen = positionenAusSaetzen("privatentnahme", 25, [{ taxRate: 1900, net: 1_000, tax: 190 }]);
+    expect(positionen.map((p) => p.abgespaltenVon ?? null)).toEqual([null, null]);
+    expect(verweisIssues(positionen)).toEqual([]);
+  });
+
   it("lässt eine Entnahme von 0 Cent weg und nimmt die Kategorie ohne Beträge als Position zu 19 %", () => {
     expect(positionenAusSaetzen("telefon", 1, [{ taxRate: 700, net: 20, tax: 1 }])).toEqual([{ category: "telefon", taxRate: 700, net: 20, tax: 1 }]);
     expect(positionenAusSaetzen("telefon", 0, [])).toEqual([{ category: "telefon", taxRate: 1900, net: 0, tax: 0 }]);

@@ -1,4 +1,4 @@
-import type postgres from "postgres";
+import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
@@ -229,6 +229,29 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
       await sql`update document_splits set tax_rate = 1900 where document_id = ${a}`;
       expect((await zeilen(a))[zweiteZeile]!.abgespalten_von).toBe(telefon!.id);
       expect(privat!.abgespalten_von).toBe(telefon!.id);
+    });
+
+    it("lässt einen gleichzeitig geänderten Satz der Ausgangsposition nicht neben einem neuen Anteil durch", async () => {
+      const [internet] = await zeilen(b);
+      // Eine zweite Verbindung zur Datenbank dieses Workers; die des Tests hat nur eine
+      const zweite = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+      let aendern: Promise<string> | undefined;
+      try {
+        await sql.begin(async (tx) => {
+          await tx`insert into document_splits (document_id, position, category, tax_rate, net, tax, abgespalten_von)
+            values (${b}, 9, 'privatentnahme', 1900, 1, 0, ${internet!.id})`;
+          // Wartet auf die Sperre des Anteils und sieht ihn nach dessen Commit
+          aendern = zweite`update document_splits set tax_rate = 700 where id = ${internet!.id}`.then(
+            () => "geändert",
+            (error: Error) => error.message,
+          );
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        });
+        expect(await aendern).toMatch(/hat einen Privatanteil/);
+      } finally {
+        await zweite.end();
+      }
+      await sql`delete from document_splits where document_id = ${b} and position = 9`;
     });
 
     it("lässt beim Löschen der Ausgangsposition den Anteil als Entnahme stehen, ohne Verweis", async () => {

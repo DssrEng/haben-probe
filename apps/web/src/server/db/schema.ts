@@ -2579,7 +2579,7 @@ export const documentSplits = pgTable(
     uniqueIndex("document_splits_abgespalten_von").on(t.abgespaltenVon),
     check(
       "document_splits_abgespalten_von_entnahme",
-      sql`${t.abgespaltenVon} is null or (${t.category} = 'privatentnahme' and ${t.abgespaltenVon} <> ${t.id})`,
+      sql`${t.abgespaltenVon} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.abgespaltenVon} <> ${t.id})`,
     ),
   ],
 );
