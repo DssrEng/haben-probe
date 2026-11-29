@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AuthKarte } from "../../components/AuthKarte.tsx";
 import { errorMessage } from "../../lib/format.ts";
@@ -118,6 +118,14 @@ function ZustimmungsSeite() {
         <p className="field-error" role="alert">
           {error}
         </p>
+      )}
+      {/* Ohne Anfrage gibt es weder Ablehnen noch Zulassen, nur den Weg zurück */}
+      {!ansicht && error && (
+        <div className="actions">
+          <Link to="/" className="btn">
+            Zur Übersicht
+          </Link>
+        </div>
       )}
     </AuthKarte>
   );
