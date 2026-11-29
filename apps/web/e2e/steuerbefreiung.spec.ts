@@ -161,6 +161,11 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert
   await expect(alt).toHaveAttribute("aria-selected", "true");
   await expect(alt).toHaveAttribute("aria-disabled", "true");
   await expect(alt).toHaveAccessibleDescription(/Ware an ein Unternehmen.*Nicht mit der Kleinunternehmerregelung\.$/);
+  // Der Grund steht grau wie die Beschreibung, nicht in Warnfarbe
+  const zeile = liste.locator(".combobox-option.gesperrt");
+  await expect(zeile).toHaveCount(1);
+  const farbe = (klasse: string) => zeile.locator(klasse).evaluate((el) => getComputedStyle(el).color);
+  expect(await farbe(".optionsliste-grund")).toBe(await farbe(".optionsliste-beschreibung"));
   expect(await axeVerstoesse(page)).toEqual([]);
 
   // Buchstaben springen zum Eintrag, kein Tastenkürzel der Seite greift („/“ öffnet sonst die Schnellsuche)
