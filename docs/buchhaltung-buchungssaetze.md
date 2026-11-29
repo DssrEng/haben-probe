@@ -107,7 +107,7 @@ Die Umbuchung zum letzten Tag des Monats der Leistung (Herkunft „Vorsteuerfrei
 | 1577 Vorsteuer nach § 13b (`VSt13b`) | 1407 | abziehbare Steuer | |
 | 1548 (`VSt13b`) | 1434 | | abziehbare Steuer |
 
-Mit **Teilleistungen je Monat** steht die Belegbuchung zum Belegdatum, spätestens zum Ende des ersten Teilleistungsmonats, und je Monat eine solche Umbuchung zum Monatsende über den Anteil dieses Monats. Ändert eine Zahlung, Aufhebung oder Verrechnung, was in einem späteren Monat noch entsteht, kehrt Haben die Umbuchung dieses Monats in ihrem eigenen Monat um und bucht sie neu; bar oder privat bezahlt bringt eine Umbuchung zum Belegdatum den Rest.
+Mit **Teilleistungen je Monat** steht die Belegbuchung zum Belegdatum, spätestens zum Ende des Monats, in dem die erste Teilleistung endet, und je Monat eine solche Umbuchung zum Monatsende über den Anteil dieses Monats. Ändert eine Zahlung, Ausbuchung, Aufhebung oder Verrechnung, was in einem späteren Monat noch entsteht, kehrt Haben die Umbuchung dieses Monats in ihrem eigenen Monat um und bucht sie neu; bar oder privat bezahlt bringt eine Umbuchung zum Belegdatum den Rest.
 
 Ohne Vorsteuerabzug entfallen die Zeilen auf 1548/1434 und 1577/1407; die Steuer steht als eigene Zeile mit `keineVSt` neben dem Netto.
 
