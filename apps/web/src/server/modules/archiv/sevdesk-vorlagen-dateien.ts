@@ -4,6 +4,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
+import { recordFileState } from "./dateistand.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 
 /*
@@ -19,9 +20,13 @@ import { progressMessage } from "./umzug-gemeinsam.ts";
  * (`create` des Belegs nicht vor `create` der Datei aus GET /Document/{id}); ältere und solche ohne lesbare Zeit bleiben ohne
  * Datei und zählen im Abgleich weiter als Beleg ohne Datei.
  * Listet sevDesk einen Beleg inzwischen mit eigener Datei, obwohl seine Archivkopie keine hat, bleibt die Vorlage weg.
+ *
+ * Jede angehängte Datei bekommt im Dateistand eine Zeile „nachgeladen“ (Rolle „vorlage“), in derselben Transaktion: Den Beleg
+ * hat Schritt 3 vorher als „ohne Datei“ festgehalten, ohne die Vorlage zu kennen, und es gilt die jüngste Zeile.
  */
 export async function importSevdeskTemplateFiles(
   actor: string,
+  importId: string,
   client: SevdeskClient,
   progress: LexofficeImportProgress,
   signal: AbortSignal,
@@ -57,8 +62,8 @@ export async function importSevdeskTemplateFiles(
       await storeFile(file.bytes);
       const kind = sniff(file.bytes)?.kind;
       const filename = (file.filename ?? `Vorlage_${templateId}.${kind === "jpeg" ? "jpg" : (kind ?? "pdf")}`).slice(0, 200);
-      const added = await withActor(actor, (tx) =>
-        tx
+      const added = await withActor(actor, async (tx) => {
+        const rows = await tx
           .insert(schema.lexofficeVoucherFiles)
           .values(
             voucherIds.map((voucherId) => ({
@@ -72,8 +77,13 @@ export async function importSevdeskTemplateFiles(
             })),
           )
           .onConflictDoNothing()
-          .returning({ id: schema.lexofficeVoucherFiles.id }),
-      );
+          .returning({ voucherId: schema.lexofficeVoucherFiles.voucherId });
+        const message = `Datei aus der Vorlage ${templateId} nachgeladen.`;
+        for (const { voucherId } of rows) {
+          await recordFileState(tx, voucherId, { state: "nachgeladen", role: "vorlage", sourceFileId: documentId, message }, { actor, importId });
+        }
+        return rows;
+      });
       progress.files += added.length;
     } catch (error) {
       if (signal.aborted || (error instanceof SevdeskApiError && (error.status === 401 || error.status === 403))) throw error;
