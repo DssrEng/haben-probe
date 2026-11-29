@@ -610,40 +610,46 @@ test.describe("Touch-Ziele und Dialoge am Handy", () => {
     });
   }
 
-  /** Wischt sechsmal nach oben über dem Element, wie ein Finger (CDP); danach darf die Seite dahinter nicht gerollt sein */
-  async function wischen(page: Page, ziel: Locator) {
+  /** Rollt mit dem Mausrad über dem sichtbaren Teil des Elements weit nach unten, mehr als es selbst rollen kann */
+  async function rollen(page: Page, ziel: Locator) {
     const box = (await ziel.boundingBox())!;
-    const cdp = await page.context().newCDPSession(page);
-    for (let i = 0; i < 6; i++) {
-      await cdp.send("Input.synthesizeScrollGesture", {
-        x: Math.round(box.x + box.width / 2),
-        y: Math.round(box.y + box.height / 2),
-        yDistance: -600,
-        gestureSourceType: "touch",
-        speed: 3000,
-      });
-    }
+    const oben = Math.max(box.y, 0);
+    const unten = Math.min(box.y + box.height, page.viewportSize()!.height);
+    await page.mouse.move(box.x + box.width / 2, (oben + unten) / 2);
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 800);
+    // Chromium rollt erst in späteren Frames (navigation-rollen.spec.ts)
+    await page.evaluate(() => new Promise((fertig) => setTimeout(fertig, 500)));
+  }
+
+  /** Gegenprobe ohne Dialog: Dasselbe Rollen bewegt die Seite, sonst bewiese 0 danach nichts; dann zurück nach oben */
+  async function rollenGeht(page: Page) {
+    await rollen(page, page.locator("main"));
+    await expect.poll(() => page.evaluate(() => window.scrollY), { message: "Rollen bewegt die Seite ohne Dialog" }).toBeGreaterThan(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   }
 
   // Am Ende der Liste gibt der Inhalt eines Dialogs das Rollen nicht an die Seite dahinter weiter (overscroll-behavior, #2111)
-  test("Kontaktdialog: Wischen bis ans Ende rollt die Seite dahinter nicht", async ({ page }) => {
+  test("Kontaktdialog: Rollen bis ans Ende bewegt die Seite dahinter nicht", async ({ page }) => {
     await open(page, "/rechnungen/neu");
+    await rollenGeht(page);
     await page.getByRole("combobox", { name: "Kunde", exact: true }).click();
     await page.getByRole("listbox", { name: "Treffer" }).getByRole("option", { name: "Neuen Kontakt anlegen" }).click();
     const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
     await expect(dialog).toBeVisible();
     const formular = dialog.locator("form");
-    await wischen(page, formular);
+    await rollen(page, formular);
     await expect.poll(() => formular.evaluate((f) => f.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
-  test("Schnellsuche: Wischen über der Liste rollt die Seite dahinter nicht", async ({ page }) => {
+  test("Schnellsuche: Rollen über der Liste bewegt die Seite dahinter nicht", async ({ page }) => {
     await open(page, "/rechnungen/neu");
+    await rollenGeht(page);
     await page.getByRole("button", { name: "Suche", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
     await expect(dialog).toBeVisible();
-    await wischen(page, dialog.locator(".cmd-list"));
+    await rollen(page, dialog.locator(".cmd-list"));
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 });
