@@ -66,4 +66,35 @@ describe.skipIf(!testDatabaseUrl)("Erwerb einer Anlage mit später Rechnung (#21
     const { daten } = await ebilanz.ebilanzDaten(2026, company);
     expect(() => ebilanzPruefen({ year: 2026, ...daten })).not.toThrow();
   });
+
+  // Degressive AfA nur bei Anschaffung im Zeitraum des § 7 Abs. 2 EStG (ab 01.07.2025). Lieferung im Mai, Rechnung im Juli:
+  // Haben schafft die Anlage zum 30.06.2025 an, also muss auch „Vor dem Buchen“ dieses Datum prüfen, nicht das Belegdatum
+  it("degressive AfA: Vor dem Buchen prüft den Tag der Anschaffung, nicht das Belegdatum", async () => {
+    await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, cash_entries, bank_transactions,
+      bank_imports, bank_accounts, asset_depreciations, assets, journal_lines, journal_entries, document_amounts, document_splits,
+      documents, year_closings, annual_submissions, residual_terms, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform, journal_ab)
+      values (1, 'Nordlicht GmbH', 'Hafenallee 3', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY',
+              'SKR04', 'soll', 'gmbh', 2025)`;
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 22, 47]), filename: "erwerb-degressiv.jpg" });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Wiener Maschinen GmbH",
+      supplierUstId: "ATU12345675",
+      invoiceNumber: "WM-2",
+      documentDate: "2025-07-15",
+      dueDate: null,
+      serviceFrom: "2025-05-10",
+      serviceTo: null,
+      category: "anlage",
+      payment: "bank",
+      note: "",
+      reverseCharge: "ig_erwerb",
+      vorsteuerAnteil: null,
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 1900, net: 500_000, tax: 0 }],
+      asset: { name: "Fräse", kind: "sonstiges", method: "degressiv", usefulLifeMonths: 60 },
+    });
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/^Noch nicht bereit: .*degressiv/i);
+  });
 });
