@@ -70,9 +70,13 @@ export function AmazonSpApiCard({
           <div className="actions">
             <AmazonDatenabrufKnopf abruf={abruf} />
           </div>
-          <AmazonAbrufStatus abruf={abruf} />
-          {/* Meldungen nur hier, wenn im Abschnitt gestartet; nach Start an Zeile oder Karte stehen sie oben auf der Seite */}
-          {abruf.quelle !== "seite" && <ImportMeldungen messages={meldungen} accounts={[]} accountId="" onImported={() => {}} onClose={onCloseMeldungen} />}
+          {/* Statuszeile und Meldungen nur hier, wenn nicht an der Zeile gestartet; dann stehen sie oben auf der Seite */}
+          {abruf.quelle !== "seite" && (
+            <>
+              <AmazonAbrufStatus abruf={abruf} />
+              <ImportMeldungen messages={meldungen} accounts={[]} accountId="" onImported={() => {}} onClose={onCloseMeldungen} />
+            </>
+          )}
         </>
       )}
       {data.configured && data.konten === 0 && (
