@@ -232,7 +232,7 @@ Die Leiste hat `role="search"` und einen Namen („Buchungen filtern“). Ist di
 | Eingabefeld | Ein Wert, den man tippt, etwa der Anfang einer Kontonummer | Journal: Kontonummer |
 | Reiter (`.tabs`) | Kein Filter: ein anderer Bereich mit eigenen Spalten, Aktionen und eigener Adresse | Rechnungen, Wiederkehrend, Mahnwesen |
 
-Ein Chip ist ein Link mit `aria-current="page"` auf dem gewählten, der gefüllt ist (`.chip.active`). In der Leiste sind Chips 32px hoch wie in der Bank. Der Zeitraum, für den die ganze Seite gilt (Jahr, Monat), ist kein Filter und steht nicht in der Leiste, sondern im Seitenkopf (siehe Seitenkopf, Jahr und Zeitraum). Chips gibt es nur in der Filterleiste und über der Liste der Bank, nie als Schalter im Formular (siehe Felder).
+Ein Chip ist ein Link mit `aria-current="page"` auf dem gewählten, der gefüllt ist (`.chip.active`). In der Leiste sind Chips 32px hoch wie in der Bank. Der Zeitraum, für den die ganze Seite gilt (Jahr, Monat), ist kein Filter und steht nicht in der Leiste, sondern im Seitenkopf (siehe Seitenkopf, Jahr und Zeitraum). Chips gibt es nur in der Filterleiste, nie als Schalter im Formular (siehe Felder).
 
 Am Handy (bis 640px) nimmt das Suchfeld die erste Zeile ganz ein. Die Chips stehen darunter in einer Zeile, die seitlich rollt und nie umbricht. Auswahl- und Eingabefelder teilen sich die nächste Zeile zu gleichen Teilen, der Zähler steht rechts in einer eigenen Zeile.
 
@@ -302,7 +302,7 @@ Neue Formularfelder immer über `Field` (`components/Field.tsx`), je Feld ein `F
 
 Markierfelder in Listen, mit denen man Zeilen für eine gemeinsame Aktion wählt (Überweisungen, Lastschriften, Vorschläge der Bankliste, Zeiteinträge beim Abrechnen), sind `<input type="checkbox" className="row-check">` (18px, Akzentfarbe) mit `aria-label` in einer eigenen Spalte von 28px vor der Zeile. Die 44px-Zeile von `label.checkbox` gilt dort nicht: Die Spalte hält das nächste Ziel mindestens 12px von der Mitte des Kästchens fern (WCAG 2.2, 2.5.8).
 
-Wechselt ein Formular zwischen Arten mit eigenen Feldern (Art der Kassenbuchung, der Pauschale, der Nachricht ans Finanzamt), ist der Schalter eine Gruppe Optionsfelder mit sichtbarem Feldnamen: `Optionsfelder` (`components/Optionsfelder.tsx`), ein `fieldset.field` mit `<legend>`, die Optionsfelder nebeneinander, am Handy umbrechend. Gibt es einen Satz zur gewählten Art, hängt er per `describedBy` an der Gruppe (Kasse). `Segmented` bleibt kurzen Werten, die nebeneinander auch am Handy in eine Zeile passen (Größe und Stelle des Logos); die Arten der Kasse und der Pauschalen sind dafür zu lang. Chips schalten nie ein Formular um.
+Wechselt ein Formular zwischen Arten mit eigenen Feldern (Art der Kassenbuchung, der Pauschale, der Nachricht ans Finanzamt), ist der Schalter eine Gruppe Optionsfelder mit sichtbarem Feldnamen: `Optionsfelder` (`components/Optionsfelder.tsx`), ein `fieldset.field` mit `<legend>`, die Optionsfelder nebeneinander, am Handy umbrechend. Gibt es einen Satz zur gewählten Art, hängt er per `describedBy` an der Gruppe (Kasse). `Segmented` bleibt kurzen Werten, die nebeneinander auch am Handy in eine Zeile passen (Größe und Stelle des Logos); die Arten der Kasse und der Pauschalen sind dafür zu lang.
 
 Ein Schalter, der nur die Ansicht einer Karte ändert (etwa „Leere Zeilen anzeigen“ in der BWA), ist ein `label.checkbox` rechts im Kopf der Karte (`.chart-head`), am Handy unter dem Titel. Sein Zustand steht in der Adresse, ein Link zeigt also dieselbe Ansicht; er lädt keine Daten neu.
 
