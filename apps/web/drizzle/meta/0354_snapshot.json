@@ -1,5 +1,5 @@
 {
-  "id": "745afb0e-2eee-43d8-94bb-4067a520dadd",
+  "id": "a85330c6-47ee-4628-82e0-9127323c61dd",
   "prevId": "9bde70ea-802a-4fb0-ba72-5a76595d702d",
   "version": "7",
   "dialect": "postgresql",
@@ -4115,6 +4115,10 @@
         "company_nav_color": {
           "name": "company_nav_color",
           "value": "\"company\".\"nav_color\" ~ '^#[0-9A-F]{6}$'"
+        },
+        "company_beleg_anschrift_ganz": {
+          "name": "company_beleg_anschrift_ganz",
+          "value": "(\"company\".\"beleg_strasse\" = '') = (\"company\".\"beleg_plz\" = '') and (\"company\".\"beleg_plz\" = '') = (\"company\".\"beleg_ort\" = '')"
         },
         "company_extraction_max_parallel": {
           "name": "company_extraction_max_parallel",

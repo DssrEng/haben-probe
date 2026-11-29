@@ -252,6 +252,8 @@ export const company = pgTable(
     check("company_single_row", sql`${t.id} = 1`),
     check("company_rechtsform", sql`${t.rechtsform} in ('einzelunternehmen', 'gmbh', 'ug')`),
     check("company_nav_color", sql`${t.navColor} ~ '^#[0-9A-F]{6}$'`),
+    // Anschrift auf Belegen (#923) ganz oder gar nicht, auch an Zod vorbei (Instanzwechsel, künftige Schreibwege)
+    check("company_beleg_anschrift_ganz", sql`(${t.belegStrasse} = '') = (${t.belegPlz} = '') and (${t.belegPlz} = '') = (${t.belegOrt} = '')`),
     check("company_extraction_max_parallel", sql`${t.extractionMaxParallel} between 1 and 20`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
     check(
