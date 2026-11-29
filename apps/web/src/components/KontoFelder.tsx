@@ -1,9 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { PASSWORT_MIN } from "../lib/passwort.ts";
 import { emailFehler, type FieldErrors } from "../lib/use-submit-check.ts";
 import { Field } from "./Field.tsx";
-
-/** Wie minPasswordLength in server/auth.ts */
-const PASSWORT_MIN = 12;
 
 export interface Konto {
   name: string;

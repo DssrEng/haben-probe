@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { ANONYMOUS, firstLink, SESSION, YEAR } from "./daten.ts";
+import { ANONYMOUS, firstLink, SESSION, USER, YEAR } from "./daten.ts";
 
 /*
  * Zugang für die Steuerberatung (Roadmap Platz 10, Stufe 1), mit den Daten aus app.spec.ts: Der Inhaber lädt ein, die
@@ -53,11 +53,21 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   test.setTimeout(240_000);
   const url = await invite(owner, KANZLEI.name);
 
-  // Schon angemeldet: ein Weg zurück und einer zum Abmelden (abmelden würde die Sitzung der übrigen Tests beenden)
-  await owner.goto(url);
-  await expect(owner.getByRole("heading", { name: "Einladung", exact: true })).toBeVisible();
-  await expect(owner.getByRole("link", { name: "Zu Haben" })).toHaveAttribute("href", "/");
-  await expect(owner.getByRole("button", { name: "Abmelden" })).toBeVisible();
+  // Schon angemeldet: ein Weg zurück und einer zum Abmelden. Abgemeldet wird eine eigene Sitzung, nicht die der übrigen Tests
+  const eigene = await steuerberatung(browser);
+  await eigene.page.goto("/login", { waitUntil: "networkidle" });
+  await eigene.page.getByRole("button", { name: "Passwort verwenden" }).click();
+  await eigene.page.getByLabel("E-Mail").fill(USER.email);
+  await eigene.page.getByLabel("Passwort").fill(USER.password);
+  await eigene.page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
+  await eigene.page.waitForURL((adresse) => !adresse.pathname.startsWith("/login"));
+  await eigene.page.goto(url);
+  await expect(eigene.page.getByRole("heading", { name: "Einladung", exact: true })).toBeVisible();
+  await expect(eigene.page.getByRole("link", { name: "Zu Haben" })).toHaveAttribute("href", "/");
+  await eigene.page.getByRole("button", { name: "Abmelden" }).click();
+  // Danach gilt die Einladung für diesen Browser, ihr Formular steht da
+  await expect(eigene.page.getByRole("heading", { name: "Zugang für die Steuerberatung" })).toBeVisible();
+  await eigene.context.close();
 
   // Ohne Konto: die Einladung einlösen
   const { context, page: stb } = await steuerberatung(browser);

@@ -92,7 +92,7 @@ function ZustimmungsSeite() {
           <p>
             <strong>Nur zulassen, wenn du diese Verbindung gerade selbst eingerichtet hast.</strong>
           </p>
-          <ul className="muted small" style={{ margin: 0, paddingLeft: 18 }}>
+          <ul className="muted small">
             <li>Nur lesen: Buchen, Festschreiben und Senden an ELSTER bleiben bei dir in Haben.</li>
             <li>Jeder Aufruf steht unter Einstellungen → KI-Assistenten und API; dort kannst du die Verbindung jederzeit widerrufen.</li>
           </ul>

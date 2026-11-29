@@ -68,7 +68,11 @@ function InvitationPage() {
     setBusy(true);
     setError(null);
     try {
-      await authClient.signOut();
+      const { error } = await authClient.signOut();
+      if (error) {
+        setError(error.message ?? "Abmelden fehlgeschlagen.");
+        return;
+      }
       // Vorgeladene Seiten gehören zur beendeten Sitzung
       router.clearCache();
       await router.invalidate();
