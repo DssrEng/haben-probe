@@ -38,6 +38,14 @@ describe.skipIf(!testDatabaseUrl)("Freigaben nach § 13b in ein späteres Jahr e
   /** Heute in Haben (today()): nur die Uhr der App, die Datenbank behält ihre */
   const amTag = (tag: string) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${tag}T12:00:00Z`) });
 
+  /** Der stündliche Lauf an diesem Tag; wie viele Freigaben er gebucht hat */
+  const faellige = async (heute: string) => {
+    amTag(heute);
+    const { gebucht, fehler } = await umsatzsteuer.runDueFreigaben(heute);
+    expect(fehler).toEqual([]);
+    return gebucht;
+  };
+
   const voll = { ...leer13b, kz46: 100_000, kz47: 19_000, kz67: 19_000 };
   const halb = { ...leer13b, kz46: 50_000, kz47: 9_500, kz67: 9_500 };
   const drittel = { ...leer13b, kz46: 10_000, kz47: 1_900, kz67: 1_900 };
@@ -78,9 +86,9 @@ describe.skipIf(!testDatabaseUrl)("Freigaben nach § 13b in ein späteres Jahr e
     const [beleg] = await sql`select invoice_number from documents where id = ${id}`;
     expect(locks.kleinunternehmer).toContain(`Beispiel Cloud Ltd. · ${beleg!.invoice_number as string}`);
 
-    expect(await umsatzsteuer.runDueFreigaben("2027-12-30")).toBe(0);
-    expect(await umsatzsteuer.runDueFreigaben("2027-12-31")).toBe(1);
-    expect(await umsatzsteuer.runDueFreigaben("2027-12-31")).toBe(0);
+    expect(await faellige("2027-12-30")).toBe(0);
+    expect(await faellige("2027-12-31")).toBe(1);
+    expect(await faellige("2027-12-31")).toBe(0);
     expect([await f.monat(2026, 12), await f.monat(2027, 1), await f.monat(2027, 12)]).toEqual([leer13b, leer13b, voll]);
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
     await ohneAbweichung([
@@ -94,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben nach § 13b in ein späteres Jahr e
     amTag("2026-12-10");
     await f.beleg({ datum: "2026-12-10", von: "2027-01-01", bis: "2027-12-31" });
     amTag("2028-01-04");
-    expect(await umsatzsteuer.runDueFreigaben("2028-01-04")).toBe(1);
+    expect(await faellige("2028-01-04")).toBe(1);
     expect([await f.monat(2027, 12), await f.monat(2028, 1)]).toEqual([voll, leer13b]);
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
   });
@@ -105,10 +113,15 @@ describe.skipIf(!testDatabaseUrl)("Freigaben nach § 13b in ein späteres Jahr e
     await f.beleg(abo);
     expect(await buchungenAb("2027-01-01")).toBe(0);
     expect(await f.monat(2026, 12)).toEqual(drittel);
-    expect(await umsatzsteuer.runDueFreigaben("2027-01-31")).toBe(1);
-    expect(await umsatzsteuer.runDueFreigaben("2027-02-27")).toBe(0);
+    // Solange die Freigaben warten, meldet kein Abgleich etwas
+    await ohneAbweichung([
+      [2026, 12],
+      [2027, 1],
+    ]);
+    expect(await faellige("2027-01-31")).toBe(1);
+    expect(await faellige("2027-02-27")).toBe(0);
     // Verspätet: Der Februar kommt mit seinem eigenen Tag
-    expect(await umsatzsteuer.runDueFreigaben("2027-03-02")).toBe(1);
+    expect(await faellige("2027-03-02")).toBe(1);
     expect([await f.monat(2026, 12), ...(await monate(2027, [1, 2, 3]))]).toEqual([drittel, drittel, drittel, leer13b]);
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
     await ohneAbweichung([
@@ -124,7 +137,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben nach § 13b in ein späteres Jahr e
     const id = await f.beleg(abo);
     amTag("2027-03-05");
     await f.zahlung(id, -30_000, "2027-03-01");
-    expect(await umsatzsteuer.runDueFreigaben("2027-03-05")).toBe(0);
+    expect(await faellige("2027-03-05")).toBe(0);
     expect([await f.monat(2026, 12), ...(await monate(2027, [1, 2, 3]))]).toEqual([drittel, drittel, drittel, leer13b]);
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
   });
@@ -135,7 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben nach § 13b in ein späteres Jahr e
     const id = await f.beleg({ datum: "2026-12-10", von: "2027-03-01", bis: "2027-03-31" });
     amTag("2027-02-10");
     await f.zahlung(id, -50_000, "2027-02-10");
-    expect(await umsatzsteuer.runDueFreigaben("2027-03-31")).toBe(0);
+    expect(await faellige("2027-03-31")).toBe(0);
     expect(await monate(2027, [1, 2, 3])).toEqual([leer13b, halb, halb]);
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
   });
@@ -146,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben nach § 13b in ein späteres Jahr e
     const id = await f.beleg({ datum: "2026-12-10", von: "2027-01-01", bis: "2027-01-31" });
     const cancellation = await import("../belege/cancellation.ts");
     await cancellation.cancelDocument(actor, id, { reason: "Doppelt erfasst" }, "2026-12-20");
-    expect(await umsatzsteuer.runDueFreigaben("2027-02-10")).toBe(0);
+    expect(await faellige("2027-02-10")).toBe(0);
     expect(await monate(2027, [1])).toEqual([leer13b]);
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
   });

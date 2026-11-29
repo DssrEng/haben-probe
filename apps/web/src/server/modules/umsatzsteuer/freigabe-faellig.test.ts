@@ -46,6 +46,14 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
   /** Heute in Haben (today()): nur die Uhr der App, die Datenbank behält ihre */
   const amTag = (tag: string) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${tag}T12:00:00Z`) });
 
+  /** Der stündliche Lauf an diesem Tag; wie viele Freigaben er gebucht hat */
+  const faellige = async (heute: string) => {
+    amTag(heute);
+    const { gebucht, fehler } = await umsatzsteuer.runDueFreigaben(heute);
+    expect(fehler).toEqual([]);
+    return gebucht;
+  };
+
   async function firma(optionen: { kontenrahmen?: "SKR03" | "SKR04"; versteuerung?: "ist" | "soll"; journalAb?: number } = {}) {
     await leeren(sql)`truncate document_cancellations, document_settlements, vat_returns, vat_return_submissions, year_closings,
       write_offs, allocations, cash_entries, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries,
@@ -129,15 +137,20 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     const { id, nummer } = await beleg({ datum: "2026-12-10", von: "2027-01-01", bis: "2027-12-31" });
     expect(await buchungenAb("2027-01-01")).toBe(0);
     expect(await kz66(2026, 12)).toBe(0);
+    // Solange die Freigabe wartet, meldet kein Abgleich etwas
+    await ohneAbweichung([
+      [2026, 12],
+      [2027, 1],
+    ]);
 
     const locks = await guard.settingsLocks("2027-01-05");
     expect({ kontenrahmen: locks.kontenrahmen, versteuerung: locks.versteuerung }).toEqual({ kontenrahmen: null, versteuerung: null });
     expect(locks.kleinunternehmer).toContain(`Lizenzhaus Beispiel GmbH · ${nummer}`);
 
-    expect(await umsatzsteuer.runDueFreigaben("2027-12-30")).toBe(0);
+    expect(await faellige("2027-12-30")).toBe(0);
     expect(await buchungenAb("2027-01-01")).toBe(0);
-    expect(await umsatzsteuer.runDueFreigaben("2027-12-31")).toBe(1);
-    expect(await umsatzsteuer.runDueFreigaben("2027-12-31")).toBe(0);
+    expect(await faellige("2027-12-31")).toBe(1);
+    expect(await faellige("2027-12-31")).toBe(0);
     expect(await freigaben(id)).toEqual([{ date: "2027-12-31", kontenrahmen: "SKR03" }]);
     expect([await kz66(2027, 1), await kz66(2027, 11), await kz66(2027, 12)]).toEqual([0, 0, 1_900]);
     expect(await zwischenkonto()).toBe(0);
@@ -151,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     await firma({ kontenrahmen: "SKR04", versteuerung: "ist" });
     amTag("2026-12-10");
     const { id } = await beleg({ datum: "2026-12-10", von: "2027-01-01", bis: "2027-01-31" });
-    expect(await umsatzsteuer.runDueFreigaben("2027-03-10")).toBe(1);
+    expect(await faellige("2027-03-10")).toBe(1);
     expect(await freigaben(id)).toEqual([{ date: "2027-01-31", kontenrahmen: "SKR04" }]);
     expect([await kz66(2027, 1), await kz66(2027, 2), await kz66(2027, 3)]).toEqual([1_900, 0, 0]);
     expect(await zwischenkonto()).toBe(0);
@@ -165,7 +178,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     expect((await guard.settingsLocks("2026-01-05")).kontenrahmen).toBeNull();
     // Die Datenbank prüft dieselbe Sperre mit ihrer eigenen Uhr; im Jahr 2026 und später steht noch nichts
     await sql`update company set kontenrahmen = 'SKR04'`;
-    expect(await umsatzsteuer.runDueFreigaben("2026-01-31")).toBe(1);
+    expect(await faellige("2026-01-31")).toBe(1);
     expect(await freigaben(id)).toEqual([{ date: "2026-01-31", kontenrahmen: "SKR04" }]);
     expect([await kz66(2025, 12), await kz66(2026, 1)]).toEqual([0, 1_900]);
     expect(await zwischenkonto()).toBe(0);
@@ -181,7 +194,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     await beleg({ datum: "2026-12-10", von: "2027-01-01", bis: "2027-03-31" });
     amTag("2027-02-10");
     await zahlung((await sql`select id from documents`)[0]!.id as string, -5_950, "2027-02-10");
-    await umsatzsteuer.runDueFreigaben("2027-03-31");
+    await faellige("2027-03-31");
     expect([await kz66(2026, 12), await kz66(2027, 1), await kz66(2027, 2), await kz66(2027, 3)]).toEqual([0, 0, 950, 950]);
     expect(await zwischenkonto()).toBe(0);
     await ohneAbweichung([
@@ -197,7 +210,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     amTag("2027-02-10");
     await zahlung(id, -11_900, "2027-02-05");
     expect(await freigaben(id)).toEqual([{ date: "2027-01-31", kontenrahmen: "SKR04" }]);
-    expect(await umsatzsteuer.runDueFreigaben("2027-02-10")).toBe(0);
+    expect(await faellige("2027-02-10")).toBe(0);
     expect([await kz66(2027, 1), await kz66(2027, 2)]).toEqual([1_900, 0]);
     expect(await zwischenkonto()).toBe(0);
   });
@@ -210,9 +223,9 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     expect(await buchungenAb("2027-01-01")).toBe(0);
     amTag("2027-01-10");
     await bank.reverseAllocation(actor, zuordnung, "2027-01-10");
-    await umsatzsteuer.runDueFreigaben("2027-01-31");
+    await faellige("2027-01-31");
     expect([await kz66(2026, 12), await kz66(2027, 1)]).toEqual([1_900, 0]);
-    expect(await zwischenkonto()).toBe(1_900);
+    expect(await zwischenkonto()).toBe(0);
   });
 
   it("Storno vor dem Tag: der Lauf bucht nichts; Storno nach dem Lauf: Freigabe umgekehrt", async () => {
@@ -222,10 +235,10 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     await cancellation.cancelDocument(actor, vorher.id, { reason: "Doppelt erfasst" }, "2026-12-20");
     const nachher = await beleg({ datum: "2026-12-11", von: "2027-01-01", bis: "2027-01-31" });
     amTag("2027-02-10");
-    expect(await umsatzsteuer.runDueFreigaben("2027-02-10")).toBe(1);
+    expect(await faellige("2027-02-10")).toBe(1);
     await cancellation.cancelDocument(actor, nachher.id, { reason: "Falsch erfasst" }, "2027-02-10");
     expect(await freigaben(vorher.id)).toEqual([]);
-    expect(await umsatzsteuer.runDueFreigaben("2027-02-10")).toBe(0);
+    expect(await faellige("2027-02-10")).toBe(0);
     expect([await kz66(2026, 12), await kz66(2027, 1), await kz66(2027, 2)]).toEqual([0, 0, 0]);
     expect(await zwischenkonto()).toBe(0);
   });
@@ -236,7 +249,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     await beleg({ datum: "2025-12-10", von: "2026-01-01", bis: "2026-01-31" });
     await sql`insert into year_closings (year) values (2026)`;
     amTag("2027-01-10");
-    expect(await umsatzsteuer.runDueFreigaben("2027-01-10")).toBe(0);
+    expect(await faellige("2027-01-10")).toBe(0);
     expect(await zwischenkonto()).toBe(1_900);
   });
 
@@ -245,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     amTag("2026-12-10");
     await beleg({ datum: "2026-12-10", von: "2027-01-01", bis: "2027-01-31", erstattetBezahltes: true });
     expect((await guard.settingsLocks("2027-01-05")).kleinunternehmer).toBeNull();
-    expect(await umsatzsteuer.runDueFreigaben("2027-02-10")).toBe(0);
+    expect(await faellige("2027-02-10")).toBe(0);
     expect(await zwischenkonto()).toBe(-1_900);
   });
 });
