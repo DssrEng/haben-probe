@@ -284,6 +284,19 @@ test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertas
   await auswaehlen(feld, TAX_TREATMENTS.kleinunternehmer.label);
 });
 
+test("Auswahl Umsatzsteuer: Klick daneben schließt die Liste, auch wenn der Klick den Knopf nicht fokussiert (Safari)", async () => {
+  await newDraft(editors[0]);
+  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  // Safari am Mac und auf dem iPhone fokussieren Knöpfe beim Klick nicht (DocumentPreview.tsx); so ein Klick, ohne Fokus
+  await feld.dispatchEvent("click");
+  await expect(feld).toHaveAttribute("aria-expanded", "true");
+  await expect(feld).not.toBeFocused();
+  // Klick daneben auf die Überschrift der Seite, wie bei <select>
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(feld).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })).toHaveCount(0);
+});
+
 test("Alte Befreiungstexte bleiben in Rechnung, Angebot und Serie ausdrücklich ungeklärt", async () => {
   for (const editor of editors) {
     await test.step(editor.kind, async () => {
