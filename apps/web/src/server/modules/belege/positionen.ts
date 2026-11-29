@@ -11,6 +11,7 @@ import {
   type ExpenseCategory,
   type Privatteil,
   type Prozent,
+  verweisIssues,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -30,8 +31,14 @@ import { UserError } from "../../errors.ts";
 
 export type DocumentSplit = typeof schema.documentSplits.$inferSelect;
 
-/** Eine Position, wie die Leser sie brauchen; beim Altbestand ohne gespeicherte Zeile */
-export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAccountId" | "taxRate" | "net" | "tax" | "description" | "originalNet">;
+/**
+ * Eine Position, wie die Leser sie brauchen; beim Altbestand ohne gespeicherte Zeile. Ein Privatanteil nennt in
+ * `abgespaltenVon` den Platz (`position`) seiner Ausgangsposition im selben Beleg (#1975); gespeichert ist der Verweis als
+ * Kennung der Zeile, die beim Neuschreiben wechselt.
+ */
+export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAccountId" | "taxRate" | "net" | "tax" | "description" | "originalNet"> & {
+  abgespaltenVon?: number | null;
+};
 
 type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId">;
 type Satzbetrag = { taxRate: BasisPoints; net: Cents; tax: Cents; originalNet?: Cents | null };
@@ -58,7 +65,11 @@ function altbestand(beleg: Altbeleg, amounts: readonly Satzbetrag[]): Belegposit
   return positionenAusBeleg({ ...beleg, privateShare: 0, fremd: false }, amounts);
 }
 
-const zeileOhneKennung = ({ id: _id, documentId: _documentId, ...position }: DocumentSplit): Belegposition => position;
+/** Die Zeile ohne Kennungen; der Verweis auf die Ausgangsposition wird deren Platz im Beleg */
+const zeileOhneKennung = (
+  { id: _id, documentId: _documentId, abgespaltenVon, ...position }: DocumentSplit,
+  platzDer: ReadonlyMap<string, number>,
+): Belegposition => ({ ...position, abgespaltenVon: abgespaltenVon === null ? null : (platzDer.get(abgespaltenVon) ?? null) });
 
 /** Positionen mehrerer Belege, je Beleg in Reihenfolge; ein Beleg ohne Zeilen als Altbestand (siehe oben) */
 export async function positionenJeBeleg(ids: readonly string[], q: Db | Tx = db): Promise<Map<string, Belegposition[]>> {
@@ -70,7 +81,9 @@ export async function positionenJeBeleg(ids: readonly string[], q: Db | Tx = db)
     .from(schema.documentSplits)
     .where(inArray(schema.documentSplits.documentId, eindeutig))
     .orderBy(asc(schema.documentSplits.documentId), asc(schema.documentSplits.position));
-  for (const zeile of zeilen) result.set(zeile.documentId, [...(result.get(zeile.documentId) ?? []), zeileOhneKennung(zeile)]);
+  // Der Verweis zeigt immer in denselben Beleg (Trigger haben_check_split_abgespalten_von), alle Zeilen sind hier geladen
+  const platzDer = new Map(zeilen.map((zeile) => [zeile.id, zeile.position] as const));
+  for (const zeile of zeilen) result.set(zeile.documentId, [...(result.get(zeile.documentId) ?? []), zeileOhneKennung(zeile, platzDer)]);
   const ohne = eindeutig.filter((id) => !result.has(id));
   if (ohne.length === 0) return result;
   const d = schema.documents;
@@ -145,9 +158,13 @@ export async function sperreEigeneKonten(tx: Tx, positionen: readonly { ownAccou
 
 /**
  * Ersetzt die Positionen eines offenen Belegs; die Steuer je Position steht schon fest. Hat die Transaktion schon ins
- * Audit-Log geschrieben, ruft sie vorher sperreEigeneKonten auf.
+ * Audit-Log geschrieben, ruft sie vorher sperreEigeneKonten auf. `abgespaltenVon` nennt den Platz (ab 1) der
+ * Ausgangsposition in `positionen`; gespeichert wird er als Kennung der neuen Zeile.
  */
 export async function schreibePositionen(tx: Tx, documentId: string, positionen: readonly NeuePosition[]): Promise<void> {
+  // Vor dem Löschen, das ins Audit-Log schreibt
+  const [verweisProblem] = verweisIssues(positionen);
+  if (verweisProblem) throw new UserError(verweisProblem);
   // Das Löschen der alten Positionen schreibt ins Audit-Log
   await sperreEigeneKonten(tx, positionen);
   await tx.delete(schema.documentSplits).where(eq(schema.documentSplits.documentId, documentId));
@@ -156,7 +173,17 @@ export async function schreibePositionen(tx: Tx, documentId: string, positionen:
   if (positionen.some((p) => Math.abs(p.net) > MAX_SPLIT_CENTS || Math.abs(p.tax) > MAX_SPLIT_CENTS)) {
     throw new UserError("Ein Betrag der Positionen ist zu groß. Stimmen die Nettobeträge?");
   }
-  await tx.insert(schema.documentSplits).values(positionen.map((p, i) => ({ ...p, documentId, position: i + 1 })));
+  // Kennungen vorab, damit ein Anteil in derselben Anweisung auf seine Ausgangsposition verweisen kann
+  const ids = positionen.map(() => crypto.randomUUID());
+  await tx.insert(schema.documentSplits).values(
+    positionen.map(({ abgespaltenVon, ...p }, i) => ({
+      ...p,
+      id: ids[i]!,
+      documentId,
+      position: i + 1,
+      abgespaltenVon: abgespaltenVon ? ids[abgespaltenVon - 1]! : null,
+    })),
+  );
 }
 
 /** Schreibt die Positionen eines offenen Belegs aus der früheren Form (positionenAusBeleg): Kategorie, Konto, Privatanteil */
