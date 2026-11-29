@@ -122,13 +122,17 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
   return [...issues, ...satzIssues(splitLines(positionen), amounts)];
 }
 
-/** Wie bookingIssues, je Hinweis mit dem Feld, an dem er liegt */
+/**
+ * Wie bookingIssues, je Hinweis mit dem Feld, an dem er liegt. `buchungstag`: der Tag, zu dem gebucht und angeschafft
+ * wird; beim Buchen steht er fest (Rückfall auf das Belegdatum, wenn sich am Wunschtag nicht buchen lässt), sonst der Wunschtag.
+ */
 export function bookingIssueList(
   doc: Document,
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
   rechtsform?: Rechtsform,
+  buchungstag?: string | null,
 ): BookingIssue[] {
   const issues: BookingIssue[] = [];
   const add = (...texts: string[]) => issues.push(...texts.map((text) => ({ text })));
@@ -163,7 +167,7 @@ export function bookingIssueList(
     else if (doc.privateShare > 0 || positionen.some(istEntnahme)) add("Ein Privatanteil bei Anlagegütern wird nicht unterstützt");
     else if (net <= 0) add("Gutschriften zu Anlagen werden nicht unterstützt");
     // Am Tag, an dem Haben die Anlage anschafft: beim Erwerb mit später Rechnung nicht das Belegdatum (#2139)
-    else if (doc.documentDate) add(...assetIssues(documentScheduleAsset(doc.asset, belegBuchungstag(doc), net)));
+    else if (doc.documentDate) add(...assetIssues(documentScheduleAsset(doc.asset, buchungstag ?? belegBuchungstag(doc), net)));
   }
   return issues;
 }
@@ -193,8 +197,9 @@ export async function pruefeBuchungsreife(
   positionen: readonly Belegposition[],
   company: Company,
   wirksameBetraege: readonly { vorsteuerAnteil: number }[],
+  buchungstag: string | null,
 ): Promise<void> {
-  const vorab = bookingIssueList(doc, amounts, today(), positionen, company.rechtsform);
+  const vorab = bookingIssueList(doc, amounts, today(), positionen, company.rechtsform, buchungstag);
   const issues = vorab.map((issue) => issue.text);
   const eine = einzigePosition(positionen);
   const category = belegKategorie(positionen);
