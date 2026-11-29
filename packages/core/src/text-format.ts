@@ -74,6 +74,9 @@ function close(frames: Frame[]): void {
 const PATH = /^[([{„“‚‘"'«‹]*(?:[^\s*_\\/([{„“‚‘"'«‹][^\s\\/]*(?:\/|\\(?!\*))|\/|\\\\)[^\s]*/u;
 const ROOT_PATH = /^\\[^\s\\]+\\[^\s]*/u;
 
+/** Listenzeile in Belegtexten (#1977, parseTextBlocks): `- `, `* ` oder `<Nummer>. ` am Zeilenanfang, dahinter Text */
+export const LIST_LINE = /^(?:([-*])|(\d+)\.) +(?=\S)/;
+
 /** Derselbe Ausdruck, der am Trenner endet wie an einem Leerzeichen */
 const withSeparator = (pattern: RegExp, separator: string): RegExp =>
   new RegExp(pattern.source.replaceAll("[^\\s", `[^\\s${separator.replace(/[\\\]^-]/g, "\\$&")}`), pattern.flags);
@@ -90,6 +93,11 @@ export function parseTextFormatting(text: string, { separator }: { separator?: s
   let at = 0;
   while (at < text.length) {
     const frame = frames.at(-1)!;
+    // `\- ` und `\1. ` am Zeilenanfang: Die Zeile bleibt wörtlich, ohne den Rückstrich (keine Liste in parseTextBlocks)
+    if (text[at] === "\\" && (at === 0 || text[at - 1] === "\n") && LIST_LINE.test(text.slice(at + 1))) {
+      at++;
+      continue;
+    }
     // Pfade und URLs sind häufige Bestandteile von IT-Angeboten und bleiben wörtlich.
     if (frame.runs.length === 0 || wordStart(text[at - 1] ?? "")) {
       const rest = text.slice(at);

@@ -1,4 +1,4 @@
-import { parseTextFormatting } from "@haben/core";
+import { parseTextBlocks, parseTextFormatting } from "@haben/core";
 import { texts, type Language } from "./i18n.ts";
 import { recipientLines, senderLine } from "./anschrift.ts";
 import { footerData, itemNumberColumn, renderQuotePdfData, showsCustomerNumber, showsGrossPrices, templateLabels } from "./pdf.ts";
@@ -80,6 +80,7 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
       // Wie auf Rechnung und Angebot: der Text unter der Bezeichnung beschreibt, was geliefert wird
       detail: line.detail?.trim() ? line.detail.trim() : null,
       detailFormatted: line.detail?.trim() ? parseTextFormatting(line.detail.trim()) : null,
+      detailBlocks: line.detail?.trim() ? parseTextBlocks(line.detail.trim()) : null,
       quantity: t.quantity(line.quantity, line.unit),
       unitPrice: "",
       rate: "",
@@ -92,6 +93,7 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
     taxNote: null,
     note: doc.note?.trim() ? doc.note.trim() : null,
     noteFormatted: doc.note?.trim() ? parseTextFormatting(doc.note.trim()) : null,
+    noteBlocks: doc.note?.trim() ? parseTextBlocks(doc.note.trim()) : null,
     ...footerData(seller, t, doc),
   };
 }

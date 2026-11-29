@@ -90,13 +90,16 @@ function worte(pdf: Uint8Array): Wort[] | null {
   const dir = mkdtempSync(join(tmpdir(), "haben-listen-"));
   try {
     writeFileSync(join(dir, "beleg.pdf"), pdf);
-    const xml = execFileSync("pdftotext", ["-bbox", "-l", "1", join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
-    return [...xml.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)</g)].map((m) => ({
-      x: Number(m[1]),
-      y: Number(m[2]),
-      end: Number(m[3]),
-      text: m[4]!.replaceAll("&amp;", "&"),
-    }));
+    const xml = execFileSync("pdftotext", ["-bbox", join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
+    // Folgeseiten weiter unten, damit „danach“ auch über den Seitenwechsel gilt
+    return xml.split("<page ").flatMap((seite, nummer) =>
+      [...seite.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)</g)].map((m) => ({
+        x: Number(m[1]),
+        y: Number(m[2]) + nummer * 10_000,
+        end: Number(m[3]),
+        text: m[4]!.replaceAll("&amp;", "&"),
+      })),
+    );
   } catch {
     return null;
   } finally {
@@ -150,6 +153,17 @@ describe.skipIf(!hatPdftotext)("Listen im PDF (#1977)", () => {
     expect(alle.filter((w) => w.text === "-")).toEqual([]);
     // Hinweis: nummeriert
     expect(Math.abs(wort(alle, "2.", wort(alle, "1.", wort(alle, "beachten:"))).end - wort(alle, "1.", wort(alle, "beachten:")).end)).toBeLessThan(0.6);
+  });
+
+  it.each(VORLAGEN)("$name: Liste im selben Zeilenraster wie der Absatz, Leerzeilen davor und danach bleiben", ({ layout }) => {
+    const doc = { ...sampleDocument({ intro: "Erstezeile\nZweitezeile\n\n- Punkteins\n- Punktzwei\n\n\nSchlusszeile" }), ...(layout ? { layout } : {}) };
+    const alle = worte(renderInvoicePdf(doc))!;
+    const y = (text: string) => wort(alle, text).y;
+    const zeile = y("Zweitezeile") - y("Erstezeile");
+    expect(zeile).toBeGreaterThan(5);
+    expect(y("Punkteins") - y("Zweitezeile")).toBeCloseTo(2 * zeile, 0);
+    expect(y("Punktzwei") - y("Punkteins")).toBeCloseTo(zeile, 0);
+    expect(y("Schlusszeile") - y("Punktzwei")).toBeCloseTo(3 * zeile, 0);
   });
 
   it.each(VORLAGEN)("$name: Mahnung mit Liste in Einleitung und Schluss", ({ layout }) => {

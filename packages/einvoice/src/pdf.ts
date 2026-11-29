@@ -17,6 +17,7 @@ import {
   flattenFooterLine,
   legalFooterValues,
   legalInFooter,
+  parseTextBlocks,
   parseTextFormatting,
   footerValues,
   discountedLineAmount,
@@ -122,6 +123,7 @@ export function documentPdfData(
       description: line.description,
       detail: line.detail?.trim() ? line.detail.trim() : null,
       detailFormatted: line.detail?.trim() ? parseTextFormatting(line.detail.trim()) : null,
+      detailBlocks: line.detail?.trim() ? parseTextBlocks(line.detail.trim()) : null,
       quantity: t.quantity(line.quantity, line.unit),
       unitPrice: t.money(line.unitPrice),
       rate: treatment === "regulaer" ? t.rate(line.taxRate) : "–",
@@ -137,6 +139,8 @@ export function documentPdfData(
     note: doc.note?.trim() ? doc.note.trim() : null,
     introFormatted: doc.intro?.trim() ? parseTextFormatting(doc.intro.trim()) : null,
     noteFormatted: doc.note?.trim() ? parseTextFormatting(doc.note.trim()) : null,
+    introBlocks: doc.intro?.trim() ? parseTextBlocks(doc.intro.trim()) : null,
+    noteBlocks: doc.note?.trim() ? parseTextBlocks(doc.note.trim()) : null,
     ...footerData(showBank ? seller : { ...seller, bank: "", iban: "", bic: "", kontoinhaber: "" }, t, doc, treatment),
   };
 }
