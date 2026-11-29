@@ -226,7 +226,8 @@ function OptionsZeile({
     id: rowId,
     role: "option",
     tabIndex: -1,
-    "aria-selected": eintrag.gewaehlt === true,
+    // APG: aria-selected trägt der Eintrag, auf dem man steht; den übernommenen Wert zeigen Haken und Fettdruck (gewaehlt)
+    "aria-selected": aktiv,
     "aria-disabled": eintrag.gesperrt != null ? true : undefined,
     "aria-describedby": [eintrag.beschreibung != null && ids.beschreibung, eintrag.gesperrt != null && ids.grund].filter(Boolean).join(" ") || undefined,
   } as const;

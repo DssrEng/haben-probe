@@ -465,15 +465,16 @@ code { overflow-wrap: anywhere; }
 .combobox-popup.oben { top: auto; bottom: calc(100% + 4px); }
 .combobox-option { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--control-h); padding: 6px 10px; border-radius: 6px; font-size: 14px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
 .combobox-option:hover { background: var(--ground); }
-.combobox-option.active { background: var(--accent-tint); }
-.combobox-option[aria-selected="true"], .combobox-option.gewaehlt .optionsliste-name { font-weight: 600; }
+/* Wo man mit den Pfeilen steht: Tönung und eine Innenkante in --accent, die Kante allein erreicht 3 : 1 (theme-kontrast.test.ts) */
+.combobox-option.active { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+.combobox-option.gewaehlt[role="option"], .combobox-option.gewaehlt .optionsliste-name { font-weight: 600; }
 .combobox-create { position: sticky; bottom: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 500; background: var(--surface); }
 .combobox-option + .combobox-create { border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
 .combobox-meta { font-size: 12px; font-weight: 400; color: var(--muted); }
 .combobox-note { flex: none; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .combobox-popup > .combobox-note:first-child { border-top: 0; }
 /* Optionsliste (Optionsliste.tsx): Gruppen, Beschreibung, gesperrte Einträge mit Grund, Haken und Fußzeile, für Combobox und Auswahl */
-.optionsliste-titel { padding: 8px 12px 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.optionsliste-titel { padding: 8px 10px 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .optionsliste-gruppe + .optionsliste-gruppe { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 .optionsliste-name { display: flex; flex-direction: column; }
 .optionsliste-beschreibung { font-size: 12px; font-weight: 400; color: var(--muted); }
@@ -1768,6 +1769,8 @@ summary { cursor: pointer; min-height: 24px; }
 }
 @media (forced-colors: active) {
   .cmd-option[aria-selected="true"] { outline: 2px solid Highlight; }
+  /* Tönung und Innenkante verschwinden mit erzwungenen Farben; die Kontur zeigt weiter, wo man steht */
+  .combobox-option.active { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
 /* Karte „Aus dem Postfach“ (Rechnungen): Tabelle mit festen Spalten, am Handy Absender und Eingang unter der Nummer */

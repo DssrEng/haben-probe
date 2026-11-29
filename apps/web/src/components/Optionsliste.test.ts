@@ -8,7 +8,7 @@ function render(gruppen: OptionsGruppe[], extra: Partial<Parameters<typeof Optio
 }
 
 describe("Optionsliste", () => {
-  it("zeichnet Einträge ohne Beschreibung wie bisher in der Combobox: die Zeile ist die Option, ihr Text der Name", () => {
+  it("zeichnet Einträge ohne Beschreibung wie bisher in der Combobox: die Zeile ist die Option, ihr Text der Name; aria-selected trägt der aktive Eintrag (APG), der gewählte die Klasse gewaehlt", () => {
     const html = render([
       {
         key: "g",
@@ -19,9 +19,9 @@ describe("Optionsliste", () => {
       },
     ]);
     expect(html).toContain(
-      '<div id="l-0" role="option" tabindex="-1" aria-selected="true" class="combobox-option gewaehlt"><span>Nordwerk</span><span class="combobox-meta">Hamburg</span></div>',
+      '<div id="l-0" role="option" tabindex="-1" aria-selected="false" class="combobox-option gewaehlt"><span>Nordwerk</span><span class="combobox-meta">Hamburg</span></div>',
     );
-    expect(html).toContain('<div id="l-1" role="option" tabindex="-1" aria-selected="false" class="combobox-option active"><span>Rheinpixel</span></div>');
+    expect(html).toContain('<div id="l-1" role="option" tabindex="-1" aria-selected="true" class="combobox-option active"><span>Rheinpixel</span></div>');
     expect(html).not.toContain('role="group"');
   });
 

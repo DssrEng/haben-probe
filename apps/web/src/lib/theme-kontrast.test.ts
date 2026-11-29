@@ -116,6 +116,22 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
         expect(kontrast(token("color")!, token("background-color")!)).toBeGreaterThanOrEqual(4.5);
       });
 
+  // Wo man mit den Pfeilen steht, zeigt in Auswahllisten eine Innenkante in --accent, nicht nur die Tönung (WCAG 1.4.11):
+  // Sie grenzt an die Tönung der Zeile und an die Fläche der Liste
+  const aktiveZeile = block(".combobox-option.active");
+  for (const farbe of FARBEN)
+    for (const dunkel of [false, true])
+      it(`${farbe}${dunkel ? " dunkel" : ""}: Kante des aktiven Eintrags gegen Zeile und Liste mindestens 3 : 1`, () => {
+        const t = tokens(farbe, dunkel);
+        expect(aktiveZeile["box-shadow"]).toBe("inset 3px 0 0 var(--accent)");
+        expect(kontrast(t["--accent"]!, t["--accent-tint"]!)).toBeGreaterThanOrEqual(3);
+        expect(kontrast(t["--accent"]!, t["--surface"]!)).toBeGreaterThanOrEqual(3);
+      });
+
+  it("erzwungene Farben: Der aktive Eintrag einer Auswahlliste behält eine Kontur", () => {
+    expect(css).toMatch(/@media \(forced-colors: active\) \{[^@]*\.combobox-option\.active \{ outline: 2px solid Highlight; outline-offset: -2px; \}/);
+  });
+
   it("rechnet wie WCAG: Schwarz auf Weiß 21 : 1, #777 auf Weiß 4,48 : 1", () => {
     expect(kontrast("#000", "#fff")).toBeCloseTo(21, 5);
     expect(kontrast("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
