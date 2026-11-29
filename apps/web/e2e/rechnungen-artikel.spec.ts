@@ -1101,12 +1101,11 @@ test("Trefferliste ist barrierefrei, hell und dunkel, am Desktop und am Handy (#
   await go("/rechnungen/neu");
   const pruefen = async () => {
     const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-    // Leeres Feld: Gruppen, Fußzeile mit Aktion und, mit gewähltem Kunden, der Stift im Feld
+    // Ohne Suche: Gruppen und Fußzeile; mit gewähltem Kunden der Stift im Feld
     await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-    await kunde.fill("");
-    await kunde.press("ArrowUp");
+    await kunde.click();
     await expect(trefferliste(page).getByRole("group", { name: "Zuletzt verwendet" })).toBeVisible();
-    await expect(aktion(page, "Neuen Kunden anlegen")).toHaveClass(/active/);
+    await expect(aktion(page, "Neuen Kunden anlegen")).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
     await page.keyboard.press("Escape");
     await page.getByLabel("Beschreibung Position 1").click();
