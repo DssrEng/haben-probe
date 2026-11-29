@@ -153,6 +153,19 @@ test("BWA: Hinweis auf Unvollständiges führt zur Bank (#1635)", async ({ page 
   await expect(hinweis).toHaveClass(/\bbanner-aktion\b/);
   const zurBank = hinweis.getByRole("link", { name: "Zur Bank" });
   await expect(zurBank).toHaveClass(/^btn btn-sm$/);
+  // Das Icon bleibt klein, der Text nimmt den Platz, der Knopf steht am rechten Rand und in seiner Farbe, nicht der des Hinweises
+  const lage = await hinweis.evaluate((banner) => {
+    const knopf = banner.querySelector(".btn")!;
+    const innen = banner.getBoundingClientRect().right - parseFloat(getComputedStyle(banner).paddingRight);
+    return {
+      icon: Math.round(banner.querySelector("svg")!.getBoundingClientRect().width),
+      abstandRechts: Math.round(innen - knopf.getBoundingClientRect().right),
+      knopfFarbe: getComputedStyle(knopf).color,
+      hinweisFarbe: getComputedStyle(banner).color,
+    };
+  });
+  expect(lage).toMatchObject({ icon: 18, abstandRechts: 0 });
+  expect(lage.knopfFarbe).not.toBe(lage.hinweisFarbe);
   await zurBank.click();
   await expect(page).toHaveURL(/\/bank\?konto=alle$/);
 });
