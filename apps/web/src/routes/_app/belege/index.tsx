@@ -1,14 +1,24 @@
 import { formatEuro } from "@haben/core";
 import { ErrorBanner } from "../../../components/ErrorBanner.tsx";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { Link, createFileRoute, useRouter, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { z } from "zod/mini";
 import { DocumentStatus, SOURCE_LABEL } from "../../../components/DocumentStatus.tsx";
 import { Status } from "../../../components/Status.tsx";
 import { DocumentUpload } from "../../../components/DocumentUpload.tsx";
 import { BelegFilterChips, BelegeLeer, filterName } from "../../../components/BelegeFilter.tsx";
 import { Field } from "../../../components/Field.tsx";
-import { BELEG_FILTER, BELEG_SPALTEN, RICHTUNGEN, kategorieText, lieferantText, sucheBelege, type BelegSpalte } from "../../../lib/belegliste.ts";
+import {
+  BELEG_FILTER,
+  BELEG_SPALTEN,
+  RICHTUNGEN,
+  belegSucheSenden,
+  kategorieText,
+  lieferantText,
+  sucheBelege,
+  type BelegSpalte,
+} from "../../../lib/belegliste.ts";
+import { suchziel } from "../../../lib/suchziel.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { getDocuments } from "../../../server/functions/documents.ts";
@@ -39,23 +49,22 @@ const richtungText = (dir: "auf" | "ab") => (dir === "ab" ? "absteigend" : "aufs
  */
 function useBelegSuche(suche: string | undefined, imBrowser: boolean) {
   const navigate = Route.useNavigate();
-  const [query, setQuery] = useState(suche ?? "");
-  // Was die Seite selbst in die Adresse geschrieben hat (null: nichts unterwegs). Kommt es dort an, bleibt stehen, was
-  // inzwischen weiter getippt wurde; jede andere Änderung der Adresse, etwa aus der Schnellsuche, gilt.
-  const uebernommen = useRef<string | undefined | null>(null);
+  // Die Suche der Adresse, zu der der Router gerade geht: Das eigene Senden steht dort sofort, auch solange der Server sucht
+  const ziel = useRouterState({ select: (state) => suchziel(state, suche ?? "") });
+  const [entwurf, setEntwurf] = useState<string | null>(null);
+  // Ändert sich die Adresse, gilt sie: Nach dem eigenen Senden steht dort ohnehin der Entwurf, sonst kam sie etwa aus der Schnellsuche
+  const [bisherigesZiel, setBisherigesZiel] = useState(ziel);
+  if (ziel !== bisherigesZiel) {
+    setBisherigesZiel(ziel);
+    setEntwurf(null);
+  }
+  const senden = belegSucheSenden(entwurf, ziel, imBrowser);
   useEffect(() => {
-    if (suche === uebernommen.current) uebernommen.current = null;
-    else setQuery(suche ?? "");
-  }, [suche]);
-  useEffect(() => {
-    if (imBrowser || query === (suche ?? "")) return;
-    const timer = setTimeout(() => {
-      uebernommen.current = query || undefined;
-      void navigate({ search: (prev) => ({ ...prev, suche: query || undefined }), replace: true });
-    }, 300);
+    if (senden === null) return;
+    const timer = setTimeout(() => void navigate({ search: (prev) => ({ ...prev, suche: senden || undefined }), replace: true }), 300);
     return () => clearTimeout(timer);
-  }, [imBrowser, query, suche, navigate]);
-  return [query, setQuery] as const;
+  }, [senden, navigate]);
+  return [entwurf ?? ziel, setEntwurf] as const;
 }
 
 function DocumentsPage() {
@@ -151,6 +160,7 @@ function DocumentsPage() {
                 {...control}
                 type="search"
                 value={query}
+                maxLength={200}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Suchen: Lieferant, Belegnummer, Datei oder Betrag"
               />
@@ -173,7 +183,7 @@ function DocumentsPage() {
           <BelegeLeer filter={filter} inhaber={inhaber} hatPostfach={Boolean(inbox)} />
         ) : shown.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
-            Kein Beleg passt zu „{query}“{filter ? ` unter „${filterName(filter)}“` : ""}.
+            Kein Beleg passt zu „{imBrowser ? query : geladeneSuche}“{filter ? ` unter „${filterName(filter)}“` : ""}.
           </p>
         ) : (
           <div className="table">

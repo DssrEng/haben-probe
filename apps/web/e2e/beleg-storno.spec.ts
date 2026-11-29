@@ -531,14 +531,30 @@ test("Belegliste: höchstens 500 Zeilen, die Suche findet auch ältere Belege, d
     await expect(liste).toContainText(`Angezeigt sind die ersten 500 von ${gesamt.toLocaleString("de-DE")} Belegen.`);
     await expect(zeilen.filter({ hasText: "Grenzwerk Uralt" })).toHaveCount(0);
 
-    // Nicht alle geladen: Die Suche kommt in die Adresse, der Server sucht über alle
+    // Nicht alle geladen: Die Suche kommt in die Adresse, der Server sucht über alle. Getipptes bleibt stehen, auch wenn
+    // die Adresse zwischendurch einen Teil übernimmt
     await page.waitForLoadState("networkidle");
-    await page.getByLabel("Belege durchsuchen").fill("grenzwerk");
+    const feld = page.getByLabel("Belege durchsuchen");
+    await feld.pressSequentially("grenz", { delay: 40 });
+    await expect(page).toHaveURL(/suche=grenz(&|$)/);
+    await feld.pressSequentially("werk", { delay: 450 });
     await expect(page).toHaveURL(/suche=grenzwerk/);
+    await expect(feld).toHaveValue("grenzwerk");
     await expect(zeilen).toHaveCount(1);
     await expect(zeilen.first()).toContainText("Grenzwerk Uralt");
     await expect(liste).not.toContainText("Angezeigt sind");
 
+    // Eine Suche aus der Schnellsuche gilt, auch auf der Liste selbst
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+    await dialog.getByRole("combobox").fill("Grenzbeleg");
+    await dialog.getByRole("link", { name: "Alle anzeigen: Belege" }).click();
+    await expect(page).toHaveURL(/suche=Grenzbeleg/);
+    await expect(feld).toHaveValue("Grenzbeleg");
+    await expect(liste).toContainText("Angezeigt sind die ersten 500 von 509 Belegen.");
+
+    await feld.fill("grenzwerk");
+    await expect(zeilen).toHaveCount(1);
     await zeilen.first().click();
     await expect(page.getByText(`${gesamt} von ${gesamt}`, { exact: true })).toBeVisible();
   } finally {

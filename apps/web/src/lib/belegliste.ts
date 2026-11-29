@@ -53,6 +53,14 @@ export function sucheBelege<T extends { supplierName: string; invoiceNumber: str
   );
 }
 
+/**
+ * Was das Suchfeld der Belegliste in die Adresse schreibt, damit der Server sucht; null: nichts. Sind alle Treffer ohne
+ * Suche geladen, sucht die Seite selbst; was schon in der Adresse steht, geht nicht noch einmal hin.
+ */
+export function belegSucheSenden(entwurf: string | null, ziel: string, imBrowser: boolean): string | null {
+  return imBrowser || entwurf === null || entwurf === ziel ? null : entwurf;
+}
+
 /* Texte der Spalten Lieferant und Kategorie; die Sortierung nimmt dieselben, damit die Liste so sortiert ist, wie sie aussieht */
 export const lieferantText = (doc: { supplierName: string; filename: string }) => doc.supplierName || doc.filename;
 export const kategorieText = (doc: { category: string | null; splitCount: number }, kontenrahmen: Kontenrahmen) =>
