@@ -297,6 +297,22 @@ test("Auswahl Umsatzsteuer: Klick daneben schließt die Liste, auch wenn der Kli
   await expect(page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })).toHaveCount(0);
 });
 
+test("Auswahl Umsatzsteuer: denselben Eintrag noch einmal wählen behält die Befreiungsvorschrift", async () => {
+  await newDraft(editors[0]);
+  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  await auswaehlen(feld, TAX_TREATMENTS.steuerfrei.label);
+  const vorschrift = page.getByLabel("Befreiungsvorschrift", { exact: true });
+  await vorschrift.selectOption("21");
+  // Wie bei <select> ist das keine Änderung: Vorschrift und Hinweis bleiben, per Maus und per Enter
+  await auswaehlen(feld, TAX_TREATMENTS.steuerfrei.label);
+  await expect(vorschrift).toHaveValue("21");
+  await feld.press("Enter");
+  await feld.press("Enter");
+  await expect(feld).toHaveAttribute("aria-expanded", "false");
+  await expect(vorschrift).toHaveValue("21");
+  await auswaehlen(feld, TAX_TREATMENTS.kleinunternehmer.label);
+});
+
 test("Alte Befreiungstexte bleiben in Rechnung, Angebot und Serie ausdrücklich ungeklärt", async () => {
   for (const editor of editors) {
     await test.step(editor.kind, async () => {
