@@ -189,6 +189,11 @@ describe("Ausgerichtete Werte in der eigenen Fußzeile (#2047)", () => {
     ]);
   });
 
+  it("zeichnet eine URL auch ohne Leerzeichen am Trenner aus", () => {
+    const [row] = customFooterRows(["Web:|*https://example.de*"], values, alignment)[0]!;
+    expect(row!.runs).toEqual([{ text: "https://example.de", bold: true, italic: false, underline: false }]);
+  });
+
   it("schreibt mit \\| den Strich als Text, wie \\* den Stern; Striche aus Platzhaltern bleiben Text", () => {
     const company = { ...values, firma: "Studio | Nord" };
     const column = "Büro \\| Werkstatt\nName: | {firma}\n{firma}\nPfad \\\\| Text";

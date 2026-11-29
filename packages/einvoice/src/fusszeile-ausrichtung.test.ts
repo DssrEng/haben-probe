@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildDunningPdf } from "./dunning.ts";
 import { renderInvoicePdf } from "./pdf.ts";
-import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
+import { gmbhSeller, sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import type { Letterhead } from "./types.ts";
 import { templateInputs } from "./vorlage-eingaben.ts";
 
@@ -194,5 +194,25 @@ describe.skipIf(!hatPdftotext)("Fußzeile: ausgerichtete Werte (#2047)", () => {
     expect(beschriftung.y).toBeLessThan(web.y);
     // Der Fuß bleibt in der Randspalte, rechts neben der Linie
     expect(web.x).toBeGreaterThan(400);
+  });
+
+  it.each(["elegant", "atelier"])("%s setzt einen vollen Randfuß in eine Zeile je Angabe, statt die Angaben zum Beleg zu überdrucken", (id) => {
+    const spalte = (marke: string) =>
+      [`${marke}: | {firma}`, "Straße: | {strasse}", "Ort: | {plz} {ort}", "E-Mail: | {email}", "Steuer: | {steuernummer}"].join("\n");
+    const footerColumns = [spalte("FUSSANFANG"), spalte("Zwei"), spalte("Drei"), spalte("Vier")];
+    // Viele Angaben zum Beleg: USt-IdNr., Lieferantennummer, Leitweg-ID und Bestellbezüge des Kunden
+    const buyer = { ...sampleBuyer, ustId: "ATU12345678", unsereLieferantennummer: "L-4711", leitwegId: "04011000-1234512345-06" };
+    const references = { buyerOrder: "B-1001", sellerOrder: "A-2002", despatchAdvice: "L-3003" };
+    const document = { ...sampleDocument(), seller: gmbhSeller, buyer, references, layout: { id, optionen: { fuss: "rechts" } } };
+    const words = worte(renderInvoicePdf({ ...document, options: { ...options, footerColumns } }))!;
+    const start = wort(words, "FUSSANFANG:");
+    // Die Angaben zum Beleg (zuletzt die USt-IdNr. des Kunden) enden über dem Fuß, die Beschriftung steht vor dem Wert
+    expect(wort(words, "ATU12345678").y).toBeLessThan(start.y);
+    const firma = words.find((word) => Math.abs(word.y - start.y) < 1 && word.x > start.x);
+    expect(firma, "Wert neben der Beschriftung").toBeDefined();
+    // Ein üblicher Fuß bleibt gestapelt: Beschriftung über dem Wert
+    const knapp = worte(renderInvoicePdf({ ...document, options: { ...options, footerColumns: ["FUSSANFANG: | {firma}", "Steuer: | {steuernummer}"] } }))!;
+    const oben = wort(knapp, "FUSSANFANG:");
+    expect(knapp.some((word) => Math.abs(word.y - oben.y) < 1 && word.x > oben.x)).toBe(false);
   });
 });
