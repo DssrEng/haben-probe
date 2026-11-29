@@ -46,7 +46,7 @@ Haben sendet über ERiC, die Bibliothek der Finanzverwaltung, mit deinem Zertifi
 Der Bereich zum Senden zeigt nur, was mit deiner Einrichtung geht:
 
 - **Ohne ERiC** steht er zugeklappt als **Über ERiC senden** mit „nicht eingerichtet“, darunter der Link **ERiC einrichten**. Aufgeklappt prüft und sendet Haben nur [simuliert](umsatzsteuer.md#simulierter-modus).
-- **Mit ERiC, ohne eigene Hersteller-ID** steht dort nur ein Satz dazu, ohne Knopf: ERiC lehnt dann schon das Prüfen ab. Ebenso beim Abruf von [Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) und [Belegen von ELSTER](jahreserklaerung.md#belege-von-elster).
+- **Mit ERiC, ohne eigene Hersteller-ID** steht dort nur ein Satz dazu, ohne Knopf: ERiC lehnt dann schon das Prüfen ab.
 - **Ohne Zertifikat** geht nur **Nur prüfen**; PIN, Haken und Sendeknopf kommen mit dem Zertifikat.
 
 Auf der Seite der Voranmeldung bzw. Jahreserklärung: **Nur prüfen**, dann **Prüfen und testweise senden**, dann echt senden nach der Rückfrage im Dialog, der nennt, was gesendet wird (Steuerart, Zeitraum und, wo es sie gibt, die Zahllast). Danach:
