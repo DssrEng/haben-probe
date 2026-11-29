@@ -85,6 +85,26 @@ Liegt der Tag, an dem die Steuer entsteht, vor dem Belegdatum (§ 13b, Erwerb) u
 | Zahlung „privat“: 1890 Privateinlagen (GmbH, UG: 0730 Gesellschafter-Verrechnungskonto) | Zahlung „privat“: 2180 Privateinlagen (GmbH, UG: 3510) | | Zahlbetrag |
 | Zahlung „Kasse“: 1000 Kasse | Zahlung „Kasse“: 1600 Kasse | | Zahlbetrag |
 
+### § 13b mit Leistung nach dem Belegmonat
+
+Eine EU-Leistung nach § 13b, die in einem Monat nach dem Belegmonat ausgeführt wird, bucht Haben über die Bank zum Belegdatum mit geparkter Steuer ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)). Der Aufwand trägt dabei keinen Steuerschlüssel.
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| Aufwandskonto der Kategorie | Aufwandskonto der Kategorie | netto | |
+| 1548 Vorsteuer in Folgeperiode abziehbar (`VSt13b`) | 1434 Vorsteuer in Folgeperiode abziehbar (`VSt13b`) | abziehbare Steuer | |
+| 1725 Umsatzsteuer in Folgeperiode fällig (`RC13bEU`) | 3865 Umsatzsteuer in Folgeperiode fällig (`RC13bEU`) | | Steuer |
+| 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | | netto |
+
+Die Umbuchung zum letzten Tag des Monats der Leistung (Herkunft „Freigabe“, Beschreibung `Steuer nach § 13b zur Ausführung: <Lieferant> · <Nummer>`) bzw. anteilig in der Buchung einer Zahlung oder Verrechnung davor:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| 1725 | 3865 | Steuer | |
+| 1787 Umsatzsteuer nach § 13b (`RC13bEU`, Bemessungsgrundlage für Kz 46) | 3837 | | Steuer |
+| 1577 Vorsteuer nach § 13b (`VSt13b`) | 1407 | abziehbare Steuer | |
+| 1548 (`VSt13b`) | 1434 | | abziehbare Steuer |
+
 Ohne Vorsteuerabzug (Kleinunternehmer, steuerfreie Umsätze nach § 4 UStG oder am Beleg gewählt) entfällt die Vorsteuerzeile: Der Bruttobetrag je Satz geht mit dem Steuerschlüssel `keineVSt` auf das Aufwandskonto. Ob mit oder ohne Vorsteuerabzug gebucht wurde, speichert Haben am Beleg (`documents.vorsteuer_abzug`, den angewandten Anteil in `documents.vorsteuer_anteil`), damit Voranmeldung und EÜR auch nach einem späteren Wechsel stimmen.
 
 ## Zahlung eines Belegs
