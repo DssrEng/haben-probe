@@ -7,10 +7,11 @@
 --    kommt jetzt aus haben_audit_omitted_columns statt aus einer eigenen Kopie.
 -- 3. Zeilen von vor dieser Migration bekommen einen nachträglichen Eintrag mit ihren Hashes und die Kette einen Hinweis wie
 --    in 0339.
--- 4. haben_append_only_problems vergleicht die Hashes mit den Spalten, nur aus Einträgen nach dem Stichtag in
---    audit_hash_since (Tabelle aus 0354): Vorher kann ein Eintrag mit Hashes nur angehängt sein. Der Stichtag gilt als belegt,
---    wenn genau ein Eintrag im Audit-Log ihn nennt und nach ihm liegt; sonst ist das ein eigener Befund. Eine Zeile mit
---    Eintrag im Audit-Log, aber ohne Eintrag mit Hashes nach dem Stichtag ist ebenfalls ein Befund.
+-- 4. haben_append_only_problems vergleicht die Hashes mit den Spalten, nur aus Einträgen, die sich nicht anhängen lassen:
+--    dem Nachtrag zwischen dem Stichtag in audit_hash_since (Tabelle aus 0354) und dessen Eintrag im Audit-Log, oder dem
+--    ersten INSERT-Eintrag der Zeile, wenn er nach dem Stichtag liegt (Trigger). Der Stichtag gilt als belegt, wenn genau ein
+--    Eintrag im Audit-Log ihn nennt und nach ihm liegt; sonst ist das ein eigener Befund. Eine Zeile mit Eintrag im
+--    Audit-Log, aber ohne einen solchen Eintrag mit dem Hash jeder weggelassenen Spalte ist ebenfalls ein Befund.
 --
 -- Quelle: GoBD, BMF-Schreiben vom 28.11.2019, Rz. 108 (keine Änderung ohne Kenntlichmachung), am Original gelesen in #861.
 --
@@ -70,9 +71,10 @@ END;
 $$;
 --> statement-breakpoint
 -- Stichtag der Hashes: der Kopf der Kette vor dem Nachtrag. Ein Eintrag mit omitted_sha256 davor kann nur angehängt sein,
--- denn haben_audit schreibt erst ab hier Hashes; der Abgleich zählt ihn nicht. Vor dem Update gibt es die Tabelle nicht,
--- niemand kann sie vorab füllen. Sie ist nur anhängbar und steht im Audit-Log, ein späteres Verschieben fällt im Abgleich
--- auf (haben_audited_append_only_tables).
+-- denn haben_audit schreibt erst ab hier Hashes; der Abgleich zählt ihn nicht. Die Zeile kommt erst nach dem Nachtrag,
+-- ihr Eintrag im Audit-Log schließt dessen Fenster. Vor dem Update gibt es die Tabelle nicht, niemand kann sie vorab
+-- füllen. Sie ist nur anhängbar und steht im Audit-Log, ein späteres Verschieben fällt im Abgleich auf
+-- (haben_audited_append_only_tables).
 CREATE TRIGGER audit_hash_since_append_only BEFORE UPDATE OR DELETE ON audit_hash_since
   FOR EACH ROW EXECUTE FUNCTION haben_append_only();
 --> statement-breakpoint
@@ -102,11 +104,28 @@ LANGUAGE sql IMMUTABLE AS $$
     'year_closings', 'zm_submissions']
 $$;
 --> statement-breakpoint
--- Erst die Sperre der Kette, dann der Stichtag: So sieht max(seq) auch den Eintrag einer Sitzung, die beim Update noch
+-- Erst die Tabellen mit PDF und XML sperren: Eine Sitzung, die gerade einfügt, ist dann fertig, und eine spätere wartet bis
+-- nach dem Update und schreibt ihren Eintrag schon mit Hashes. Ohne die Sperre landete der Eintrag des alten Triggers ohne
+-- Hashes hinter dem Nachtrag, und die Zeile bliebe ein Befund.
+DO $$
+DECLARE
+  tbl text;
+BEGIN
+  FOREACH tbl IN ARRAY haben_audited_append_only_tables() LOOP
+    CONTINUE WHEN NOT EXISTS (SELECT 1 FROM pg_attribute a
+                               WHERE a.attrelid = tbl::regclass AND a.attnum > 0 AND NOT a.attisdropped
+                                 AND a.attname = ANY (haben_audit_omitted_columns()));
+    EXECUTE format('LOCK TABLE %I IN SHARE ROW EXCLUSIVE MODE', tbl);
+  END LOOP;
+END;
+$$;
+--> statement-breakpoint
+-- Dann die Sperre der Kette, danach der Stichtag: So sieht max(seq) auch den Eintrag einer Sitzung, die beim Update noch
 -- offen war; ihr Eintrag liegt dann vor dem Stichtag statt dahinter (READ COMMITTED: neuer Schnappschuss je Anweisung).
+-- Bis zum Ende der Transaktion schiebt sich kein fremder Eintrag mehr dazwischen.
 SELECT pg_advisory_xact_lock(hashtext('haben.audit_chain'));
 --> statement-breakpoint
-INSERT INTO audit_hash_since (id, seq) SELECT 1, coalesce(max(seq), 0) FROM audit_log;
+SELECT set_config('haben.hash_stichtag', coalesce(max(seq), 0)::text, true) FROM audit_log;
 --> statement-breakpoint
 -- Bestand: jede Zeile mit weggelassenen Spalten, die einen INSERT-Eintrag hat, nachträglich eintragen, wie haben_audit es
 -- beim Einfügen getan hätte, in der Reihenfolge des Primärschlüssels. Auch wenn schon ein Eintrag omitted_sha256 trägt: Vor
@@ -158,6 +177,8 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
+INSERT INTO audit_hash_since (id, seq) VALUES (1, current_setting('haben.hash_stichtag')::bigint);
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION haben_append_only_problems(max_rows integer DEFAULT 100)
 RETURNS TABLE (art text, tabelle text, zeile text, seq bigint, befund text)
 LANGUAGE plpgsql STABLE AS $$
@@ -168,17 +189,21 @@ DECLARE
   zeile_t text;
   zeile_l text;
   abweichung text;
-  mit_hash boolean;
+  weggelassen text[];
   stichtag bigint;
+  fensterende bigint;
 BEGIN
   -- Stichtag der Hashes (#2038): belegt nur durch genau einen Eintrag im Audit-Log, den der Migration, der ihn nennt und
   -- nach ihm liegt. Ein vor dem Update angehängter Eintrag für audit_hash_since, ein später angehängter oder eine still
-  -- entfernte Zeile bleibt so sichtbar, auch wenn danach jemand den Stichtag absenkt.
+  -- entfernte Zeile bleibt so sichtbar, auch wenn danach jemand den Stichtag absenkt. Dieser Eintrag schließt das Fenster
+  -- des Nachtrags; ist der Stichtag nicht belegt, bleibt das Fenster leer.
   IF to_regclass('audit_hash_since') IS NOT NULL THEN
     EXECUTE 'SELECT seq FROM audit_hash_since WHERE id = 1' INTO stichtag;
-    IF stichtag IS NULL OR NOT coalesce((
-         SELECT count(*) = 1 AND bool_and(a.action = 'INSERT' AND a.seq > stichtag AND a.new_value ->> 'seq' = stichtag::text)
-           FROM audit_log a WHERE a.table_name = 'audit_hash_since'), false) THEN
+    SELECT CASE WHEN count(*) = 1 AND bool_and(a.action = 'INSERT' AND a.seq > stichtag AND a.new_value ->> 'seq' = stichtag::text)
+                THEN max(a.seq) END
+      INTO fensterende
+      FROM audit_log a WHERE a.table_name = 'audit_hash_since';
+    IF fensterende IS NULL THEN
       RETURN QUERY SELECT 'siegel'::text, 'audit_hash_since'::text, '1'::text, NULL::bigint,
         'Stichtag der Hashes von PDF und XML nicht belegt'::text;
     END IF;
@@ -214,10 +239,11 @@ BEGIN
       FROM pg_attribute a
      WHERE a.attrelid = to_regclass(tbl) AND a.attnum > 0 AND NOT a.attisdropped
        AND a.attname <> ALL (haben_audit_omitted_columns());
-    SELECT EXISTS (SELECT 1 FROM pg_attribute a
-                    WHERE a.attrelid = to_regclass(tbl) AND a.attnum > 0 AND NOT a.attisdropped
-                      AND a.attname = ANY (haben_audit_omitted_columns()))
-      INTO mit_hash;
+    SELECT array_agg(a.attname::text ORDER BY a.attname)
+      INTO weggelassen
+      FROM pg_attribute a
+     WHERE a.attrelid = to_regclass(tbl) AND a.attnum > 0 AND NOT a.attisdropped
+       AND a.attname = ANY (haben_audit_omitted_columns());
     BEGIN
       RETURN QUERY EXECUTE format($q$
         WITH e AS (
@@ -241,52 +267,45 @@ BEGIN
          ORDER BY x.eintrag NULLS LAST, x.zeile
          LIMIT $1
       $q$, tbl, pk_match, pk_key, zeile_t, zeile_l, abweichung) USING max_rows;
-      -- PDF und XML (#2038): maßgeblich ist je Spalte der erste INSERT-Eintrag nach dem Stichtag (audit_hash_since), der
-      -- ihren Hash nennt, bei Zeilen von vor 0355 der Nachtrag der Migration. Ein angehängter Eintrag ohne diese Spalte, etwa
-      -- mit leerem omitted_sha256, ersetzt ihn nicht; einer vor dem Stichtag zählt gar nicht. Fehlt die Zeile des Stichtags,
-      -- zählen alle Einträge; das ist oben schon ein Befund. Ist omitted_sha256 kein Objekt, bricht jsonb_each ab und die
-      -- Tabelle meldet unten, dass der Abgleich nicht möglich ist.
-      IF mit_hash THEN
+      -- PDF und XML (#2038): maßgeblich ist je Zeile ein Eintrag, den niemand anhängen kann. Bei Zeilen von vor 0355 der
+      -- Nachtrag der Migration, also ein INSERT-Eintrag zwischen dem Stichtag und dem Eintrag für audit_hash_since; dort hielt
+      -- die Migration die Kettensperre. Sonst der erste INSERT-Eintrag der Zeile, wenn er nach dem Stichtag liegt: der des
+      -- Triggers. Jeder spätere Eintrag lässt sich mit eingeschalteten Triggern anhängen und zählt nicht, auch nicht für eine
+      -- Zeile, die beim Update fehlte. Der maßgebliche Eintrag nennt jede weggelassene Spalte der Tabelle, auch mit null;
+      -- fehlt eine oder gibt es ihn nicht, ist das „Zeile ohne Hash“. Kommt später eine weggelassene Spalte dazu, braucht
+      -- ihre Migration einen Nachtrag wie 0355. Zeilen ganz ohne Eintrag meldet schon der Abgleich oben.
+      IF weggelassen IS NOT NULL THEN
         RETURN QUERY EXECUTE format($q$
           WITH e AS (
-            SELECT a.seq, s.spalte, s.soll, jsonb_populate_record(NULL::%1$I, a.new_value) AS p
-              FROM audit_log a
-             CROSS JOIN LATERAL jsonb_each(a.new_value -> 'omitted_sha256') s(spalte, soll)
-             WHERE a.table_name = %1$L AND a.action = 'INSERT' AND a.new_value ? 'omitted_sha256'
-               AND a.seq > $2
-          ), l AS (
-            SELECT DISTINCT ON (%3$s, e.spalte) e.* FROM e ORDER BY %3$s, e.spalte, e.seq
-          ), t AS (
-            SELECT z.*, haben_audit_omitted_sha256(z) -> 'omitted_sha256' AS _haben_ist FROM %1$I z
-          )
-          SELECT 'siegel'::text, %1$L::text, %4$s, min(l.seq),
-                 format('Spalte %%s weicht vom Audit-Log ab', string_agg(l.spalte, ', ' ORDER BY l.spalte))
-            FROM l
-            JOIN t ON %2$s
-           WHERE l.soll IS DISTINCT FROM t._haben_ist -> l.spalte
-           GROUP BY %4$s
-           ORDER BY min(l.seq)
-           LIMIT $1
-        $q$, tbl, pk_match, pk_key, zeile_t) USING max_rows, coalesce(stichtag, 0);
-        -- Ab 0355 hat jede Zeile, die im Audit-Log steht, auch einen Eintrag mit Hashes nach dem Stichtag: vom Trigger oder
-        -- aus dem Nachtrag. Fehlt er, etwa weil die Zeile beim Update fehlte und danach zurückkam oder ein alter Trigger sie
-        -- während des Updates eintrug, bliebe die Datei ungeprüft. Zeilen ganz ohne Eintrag meldet schon der Abgleich oben.
-        RETURN QUERY EXECUTE format($q$
-          WITH e AS (
-            SELECT jsonb_populate_record(NULL::%1$I, a.new_value) AS p,
-                   (a.new_value ? 'omitted_sha256' AND a.seq > $2) AS mit_hash
+            SELECT a.seq, a.new_value -> 'omitted_sha256' AS h, jsonb_populate_record(NULL::%1$I, a.new_value) AS p
               FROM audit_log a
              WHERE a.table_name = %1$L AND a.action = 'INSERT'
+          ), n AS (
+            SELECT e.*, row_number() OVER (PARTITION BY %3$s ORDER BY e.seq) = 1 AS erster FROM e
           ), l AS (
-            SELECT DISTINCT ON (%3$s) e.* FROM e ORDER BY %3$s, e.mit_hash DESC
+            SELECT DISTINCT ON (%5$s) n.seq, n.h, n.p,
+                   coalesce(n.seq > $2 AND (n.erster OR n.seq < $3), false) AS gilt
+              FROM n
+             ORDER BY %5$s, 4 DESC, n.seq
+          ), t AS (
+            SELECT z.*, haben_audit_omitted_sha256(z) -> 'omitted_sha256' AS _haben_ist FROM %1$I z
+          ), v AS (
+            SELECT %4$s AS zeile, l.seq,
+                   l.gilt AND coalesce(jsonb_typeof(l.h) = 'object' AND l.h ?& $4, false) AS belegt,
+                   (SELECT string_agg(s, ', ' ORDER BY s) FROM unnest($4::text[]) s
+                     WHERE l.h -> s IS DISTINCT FROM t._haben_ist -> s) AS abweichend
+              FROM l
+              JOIN t ON %2$s
           )
-          SELECT 'siegel'::text, %1$L::text, %4$s, NULL::bigint, 'Zeile ohne Hash von PDF und XML im Audit-Log'::text
-            FROM l
-            JOIN %1$I t ON %2$s
-           WHERE NOT l.mit_hash
-           ORDER BY 3
+          SELECT 'siegel'::text, %1$L::text, v.zeile, CASE WHEN v.belegt THEN v.seq END,
+                 CASE WHEN v.belegt THEN format('Spalte %%s weicht vom Audit-Log ab', v.abweichend)
+                      ELSE 'Zeile ohne Hash von PDF und XML im Audit-Log' END
+            FROM v
+           WHERE NOT v.belegt OR v.abweichend IS NOT NULL
+           ORDER BY 4 NULLS LAST, 3
            LIMIT $1
-        $q$, tbl, pk_match, pk_key, zeile_t) USING max_rows, coalesce(stichtag, 0);
+        $q$, tbl, pk_match, pk_key, zeile_t, replace(pk_key, '(e.p)', '(n.p)'))
+          USING max_rows, coalesce(stichtag, 0), fensterende, weggelassen;
       END IF;
     EXCEPTION WHEN OTHERS THEN
       -- Etwa ein älterer Wert, der sich nicht mehr in den heutigen Spaltentyp wandeln lässt: ein Befund an der Tabelle statt

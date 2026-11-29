@@ -125,15 +125,16 @@ describe.skipIf(!testDatabaseUrl)("Migration: Hashes von PDF und XML im Bestand 
     const nachgetragen = await sql`select table_name, row_id, actor, new_value from audit_log where seq > ${kopf!.seq} order by seq`;
     expect(await sql`select id, seq from audit_hash_since`).toEqual([{ id: 1, seq: kopf!.seq }]);
     expect(nachgetragen.map((e) => [e.table_name, e.row_id, e.actor])).toEqual([
-      ["audit_hash_since", "1", "system:migration"],
       ["sepa_transfers", vorher.ueberweisung, "system:migration"],
       ["vat_return_submissions", vorher.uebermittlung, "system:migration"],
       ["audit_chain", "1", "system:migration"],
+      // Schließt das Fenster des Nachtrags
+      ["audit_hash_since", "1", "system:migration"],
     ]);
-    expect(nachgetragen[1]!.new_value).toMatchObject({ id: vorher.ueberweisung, omitted_sha256: { xml: sha256("<Document/>") } });
-    expect(nachgetragen[2]!.new_value).not.toHaveProperty("protocol_pdf");
-    expect(nachgetragen[2]!.new_value).toMatchObject({ omitted_sha256: { protocol_pdf: sha256(pdf), request_xml: sha256("<Elster/>") } });
-    expect(nachgetragen[3]!.new_value).toEqual({
+    expect(nachgetragen[0]!.new_value).toMatchObject({ id: vorher.ueberweisung, omitted_sha256: { xml: sha256("<Document/>") } });
+    expect(nachgetragen[1]!.new_value).not.toHaveProperty("protocol_pdf");
+    expect(nachgetragen[1]!.new_value).toMatchObject({ omitted_sha256: { protocol_pdf: sha256(pdf), request_xml: sha256("<Elster/>") } });
+    expect(nachgetragen[2]!.new_value).toEqual({
       hinweis: expect.stringContaining("nachträglich eingetragen"),
       tabellen: { sepa_transfers: 1, vat_return_submissions: 1 },
     });
@@ -167,7 +168,8 @@ describe.skipIf(!testDatabaseUrl)("Migration: Hashes von PDF und XML im Bestand 
     await migrieren(sql);
 
     const nichtBelegt = expect.objectContaining({ tabelle: "audit_hash_since", befund: "Stichtag der Hashes von PDF und XML nicht belegt" });
-    expect(await problems(sql)).toEqual([nichtBelegt]);
+    // Ohne belegten Stichtag zählt auch der Nachtrag nicht: Die Zeile von vorher hat keinen Eintrag mit Hashes, dem sich trauen lässt
+    expect(await problems(sql)).toEqual([nichtBelegt, ohneHash(id)]);
     // Auch mit abgesenktem Stichtag und getauschtem Protokoll bleibt das sichtbar
     expect(await nachTausch(id, faelschung, (tx) => tx`update audit_hash_since set seq = 0 where id = 1`)).toEqual(expect.arrayContaining([nichtBelegt]));
   }, 120_000);
@@ -231,9 +233,8 @@ describe.skipIf(!testDatabaseUrl)("Migration: Hashes von PDF und XML im Bestand 
     ]);
   }, 120_000);
 
-  it("eine Zeile, die beim Update fehlt und danach wiederkommt, ist ein Befund (Review zu #2072)", async () => {
-    const pdf = Buffer.from("%PDF-1.7 Protokoll");
-    const id = await uebermittlung(pdf);
+  /** Zeile vor dem Update an den Triggern vorbei entfernen, Update, danach unverändert zurückschreiben */
+  async function zurueckNachUpdate(id: string) {
     await sql.begin(async (tx) => {
       await tx`create table versteck as select * from vat_return_submissions where id = ${id}`;
       await tx`set local session_replication_role = replica`;
@@ -245,9 +246,119 @@ describe.skipIf(!testDatabaseUrl)("Migration: Hashes von PDF und XML im Bestand 
       await tx`insert into vat_return_submissions select * from versteck`;
       await tx`drop table versteck`;
     });
+  }
+
+  const ohneHash = (id: string) => ({
+    art: "siegel",
+    tabelle: "vat_return_submissions",
+    zeile: id,
+    seq: null,
+    befund: "Zeile ohne Hash von PDF und XML im Audit-Log",
+  });
+
+  it("eine Zeile, die beim Update fehlt und danach wiederkommt, ist ein Befund (Review zu #2072)", async () => {
+    const id = await uebermittlung(Buffer.from("%PDF-1.7 Protokoll"));
+    await zurueckNachUpdate(id);
     // Ohne Eintrag mit Hashes ließe sich das Protokoll danach still tauschen
-    expect(await problems(sql)).toEqual([
-      { art: "siegel", tabelle: "vat_return_submissions", zeile: id, seq: null, befund: "Zeile ohne Hash von PDF und XML im Audit-Log" },
+    expect(await problems(sql)).toEqual([ohneHash(id)]);
+  }, 120_000);
+
+  it("zurückgekehrte Zeile: ein danach angehängter Eintrag mit Hashes hebt den Befund nicht auf (Review zu #2072)", async () => {
+    const faelschung = Buffer.from("%PDF-1.7 gefälscht");
+    const id = await uebermittlung(Buffer.from("%PDF-1.7 Protokoll"));
+    await zurueckNachUpdate(id);
+    // Mit dem Hash der Fälschung, mit leerem omitted_sha256: Beides lässt sich mit eingeschalteten Triggern anhängen
+    await hashEintrag(sql, id, faelschung);
+    await sql`insert into audit_log (actor, table_name, row_id, action, old_value, new_value)
+      select 'test', 'vat_return_submissions', ${id}, 'INSERT', null,
+             (to_jsonb(u) - 'protocol_pdf' - 'request_xml' - 'response_xml' - 'server_response_xml') || '{"omitted_sha256": {}}'::jsonb
+        from vat_return_submissions u where u.id = ${id}`;
+    expect(await nachTausch(id, faelschung)).toEqual([ohneHash(id)]);
+  }, 120_000);
+
+  it("ein Eintrag des Triggers ohne alle weggelassenen Spalten ist ein Befund, ein Wert null nicht (Review zu #2072)", async () => {
+    await migrieren(sql);
+    const id = await uebermittlung(Buffer.from("%PDF-1.7 Protokoll"));
+    expect(await problems(sql)).toEqual([]);
+    const befunde = await rolledBack(sql, async (tx) => {
+      await tamper(tx, async () => {
+        await tx`update audit_log set new_value = new_value #- '{omitted_sha256,protocol_pdf}'
+          where table_name = 'vat_return_submissions' and row_id = ${id}`;
+        await tx`update vat_return_submissions set protocol_pdf = ${Buffer.from("%PDF-1.7 gefälscht")} where id = ${id}`;
+      });
+      return problems(tx);
+    });
+    expect(befunde).toEqual(expect.arrayContaining([ohneHash(id)]));
+    const ohneDatei = await rolledBack(sql, async (tx) => {
+      await tamper(tx, () => tx`update vat_return_submissions set protocol_pdf = null where id = ${id}`);
+      return problems(tx);
+    });
+    expect(ohneDatei).toEqual([
+      expect.objectContaining({ tabelle: "vat_return_submissions", zeile: id, befund: "Spalte protocol_pdf weicht vom Audit-Log ab" }),
+    ]);
+  }, 120_000);
+
+  it("eine Zeile, die während des Updates regulär eingefügt wird, bekommt ihren Eintrag mit Hashes (Review zu #2072)", async () => {
+    const [voranmeldung] = await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test:vorher', true)`;
+      return tx`insert into vat_returns (year, month) values (2025, 11) returning id`;
+    });
+    const sperre = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+    const update = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+    const schreiber = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+    const wartetAufSperre = async (db: postgres.Sql) => {
+      const [backend] = await db<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      return async () => {
+        for (let i = 0; i < 600; i++) {
+          const [w] = await sql`select wait_event_type from pg_stat_activity where pid = ${backend!.pid}`;
+          if (w?.wait_event_type === "Lock") return;
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        throw new Error("wartet nicht auf eine Sperre");
+      };
+    };
+    let id = "";
+    try {
+      // Eine offene Transaktion hält die Kettensperre, damit das Update mittendrin wartet
+      let freigeben!: () => void;
+      const offen = new Promise<void>((resolve) => {
+        freigeben = resolve;
+      });
+      let gesperrt!: () => void;
+      const sperreDa = new Promise<void>((resolve) => {
+        gesperrt = resolve;
+      });
+      const halten = sperre.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
+        gesperrt();
+        await offen;
+      });
+      await sperreDa;
+      const updateWartet = await wartetAufSperre(update);
+      const migration = migrieren(update);
+      await updateWartet();
+      const schreiberWartet = await wartetAufSperre(schreiber);
+      const einfuegen = schreiber.begin(async (tx) => {
+        await tx`select set_config('haben.actor', 'test:waehrend', true)`;
+        const [u] = await tx`insert into vat_return_submissions (vat_return_id, kind, ok, code, message, request_xml, response_xml,
+            server_response_xml, protocol_pdf)
+          values (${voranmeldung!.id}, 'send', true, 0, 'ok', '<Elster/>', '<Antwort/>', '<Server/>', ${Buffer.from("%PDF-1.7 während")}) returning id`;
+        id = u!.id as string;
+      });
+      // Bricht das Einfügen ab, statt zu warten, endet der Test sofort mit dessen Fehler
+      await Promise.race([schreiberWartet(), einfuegen]);
+      freigeben();
+      await halten;
+      await migration;
+      await einfuegen;
+    } finally {
+      await sperre.end();
+      await update.end();
+      await schreiber.end();
+    }
+    expect(await problems(sql)).toEqual([]);
+    expect(await nachTausch(id, Buffer.from("%PDF-1.7 gefälscht"))).toEqual([
+      expect.objectContaining({ tabelle: "vat_return_submissions", zeile: id, befund: "Spalte protocol_pdf weicht vom Audit-Log ab" }),
     ]);
   }, 120_000);
 });
