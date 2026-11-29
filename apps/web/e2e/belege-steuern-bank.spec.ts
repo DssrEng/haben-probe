@@ -620,12 +620,14 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await go("/darlehen");
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText("9.200,00");
 
-  // Die Liquiditätsvorschau schreibt die eine Rate monatlich fort: in einem der nächsten Monate, mit Link zu den Darlehen
+  // Die Liquiditätsvorschau schreibt die eine Rate monatlich fort, mit Link zu den Darlehen. Sie steht im nächsten Monat oder,
+  // wenn der Termin auf ein Wochenende oder einen Feiertag fällt, im übernächsten (Rate am 31.12.2026, Termin 31.01.2027 ist
+  // ein Sonntag, abgebucht am 01.02.): deshalb die ersten drei Zeiträume
   await go("/auswertungen/liquiditaet?horizont=12m");
   await expect(page.getByText(/noch keine Rate zugeordnet/)).toHaveCount(0);
   const tabelle = page.getByRole("table", { name: "Liquiditätsvorschau 12 Monate" });
   const rate = page.locator(".liq-posten").getByRole("link", { name: "Hausbank Investitionskredit, Rate wie zuletzt gezahlt, monatlich angenommen" });
-  for (const umschalter of (await tabelle.locator("a[aria-expanded]").all()).slice(0, 2)) {
+  for (const umschalter of (await tabelle.locator("a[aria-expanded]").all()).slice(0, 3)) {
     await umschalter.click();
     if (await rate.isVisible()) break;
   }
