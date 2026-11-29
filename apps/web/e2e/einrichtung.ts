@@ -125,6 +125,17 @@ export async function kontaktAnlegen(page: Page, kontakt: Kontakt): Promise<void
 /** Die Trefferliste eines Suchfelds (Combobox.tsx) */
 export const trefferliste = (page: Page) => page.getByRole("listbox", { name: "Treffer" });
 
+/**
+ * Text in ein Suchfeld (Combobox.tsx) tippen wie `fill`. Am Handy öffnet das Feld ein Blatt (OptionsBlatt) und bleibt
+ * selbst ohne Tastatur; getippt wird dann ins Suchfeld oben im Blatt.
+ */
+export async function suchen(feld: Locator, text: string): Promise<void> {
+  if ((await feld.getAttribute("aria-haspopup")) !== "dialog") return feld.fill(text);
+  if ((await feld.getAttribute("aria-expanded")) !== "true") await feld.click();
+  const blatt = feld.page().locator(`dialog[id="${await feld.getAttribute("aria-controls")}"]`);
+  await blatt.getByRole("combobox").fill(text);
+}
+
 /** Kunden im Editor über die Suche wählen, Text wie im Feld: „Name · Ort“; ohne Text den ersten der Liste */
 export async function kundeWaehlen(page: Page, kunde?: string): Promise<void> {
   const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
@@ -133,14 +144,14 @@ export async function kundeWaehlen(page: Page, kunde?: string): Promise<void> {
     await trefferliste(page).getByRole("option").first().click();
     return;
   }
-  await feld.fill(kunde.split(" · ")[0]!);
+  await suchen(feld, kunde.split(" · ")[0]!);
   await trefferliste(page).getByRole("option").first().click();
   await expect(feld).toHaveValue(kunde);
 }
 
 /** Land der Anschrift wählen (#914): den Code tippen, der genau passende Treffer steht vorn */
 export async function landWaehlen(page: Page, code: string): Promise<void> {
-  await page.getByRole("combobox", { name: "Land", exact: true }).fill(code);
+  await suchen(page.getByRole("combobox", { name: "Land", exact: true }), code);
   await trefferliste(page).getByRole("option").first().click();
   await expect(page.locator('input[name="land"]')).toHaveValue(code);
 }
@@ -158,7 +169,7 @@ const lieferantFeld = (page: Page) => page.getByRole("combobox", { name: /^(Lief
 export async function lieferantWaehlen(page: Page, name: string): Promise<void> {
   const feld = lieferantFeld(page);
   const gesucht = name.split(" · ")[0]!;
-  await feld.fill(gesucht);
+  await suchen(feld, gesucht);
   await trefferliste(page).getByRole("option").filter({ hasText: gesucht }).first().click();
   await expect(feld).toHaveValue(new RegExp(`^${gesucht.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 }
@@ -170,7 +181,7 @@ export async function lieferantWaehlen(page: Page, name: string): Promise<void> 
 export async function neuenLieferantenOeffnen(page: Page, text?: string): Promise<void> {
   const feld = lieferantFeld(page);
   if (text === undefined) await feld.click();
-  else await feld.fill(text);
+  else await suchen(feld, text);
   await trefferliste(page)
     .getByRole("option", { name: text === undefined ? /neuen Lieferanten anlegen/i : `„${text}“ als neuen Lieferanten anlegen` })
     .click();
