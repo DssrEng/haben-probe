@@ -64,8 +64,18 @@ describe("Absätze und Listen in Belegtexten (#1977)", () => {
     ]);
   });
 
-  it("lässt eine Auszeichnung nicht über die Grenze zwischen Absatz und Liste laufen", () => {
-    expect(parseTextBlocks("*Beginn\n- Ende*")).toEqual([absatz("*Beginn"), { kind: "list", ordered: false, items: [punkt("•", "Ende*")] }]);
+  it("lässt eine Auszeichnung wie bisher über Zeilen und die Grenze zur Liste reichen, wie im XML", () => {
+    expect(parseTextBlocks("*Umfang:\n- A\n- B*")).toEqual([
+      { kind: "paragraph", runs: [run("Umfang:", { bold: true })] },
+      { kind: "list", ordered: false, items: [{ marker: "•", runs: [run("A", { bold: true })] }, { marker: "•", runs: [run("B", { bold: true })] }] },
+    ]);
+    expect(plainFormattedText("*Umfang:\n- A\n- B*")).toBe("Umfang:\n- A\n- B");
+  });
+
+  it("hält \\* am Zeilenanfang wörtlich, auch in einer offenen Auszeichnung", () => {
+    expect(parseTextFormatting("*fett\n\\* Punkt")).toEqual([run("*fett\n* Punkt")]);
+    expect(parseTextFormatting("Achtung *alle\n\\* Geräte*")).toEqual([run("Achtung "), run("alle\n* Geräte", { bold: true })]);
+    expect(parseTextBlocks("*fett\n\\* Punkt")).toEqual([{ kind: "paragraph", runs: [run("*fett\n* Punkt")] }]);
   });
 
   it("liefert für leeren Text keine Blöcke", () => {

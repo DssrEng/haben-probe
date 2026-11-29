@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fillPlaceholders } from "./recurring.ts";
 import { parseTextFormatting, plainFormattedText, type TextStyle } from "./text-format.ts";
+import { parseTextBlocks } from "./text-blocks.ts";
 import { toggleTextStyle } from "./text-format-edit.ts";
 
 /** Schreibweise wie im Feld: [ und ] markieren die Auswahl */
@@ -292,5 +293,19 @@ describe("Platzhalter der Fußzeile", () => {
 
   it("Auswahl endet in einem Platzhalter: Er kommt ganz dazu", () => {
     expect(toggleTextStyle("Firma {ort}", 0, 8, "italic")?.text).toBe("_Firma {ort}_");
+  });
+});
+
+describe("Knöpfe auf Listenzeilen (#1977)", () => {
+  it("lässt das Listenzeichen außerhalb der Auszeichnung", () => {
+    expect(toggle("[- Punkt]", "bold")).toBe("- *Punkt*");
+    expect(toggle("[1. Termin vor Ort]", "italic")).toBe("1. _Termin vor Ort_");
+    expect(toggle("Text\n[- a\n- b]", "bold")).toBe("Text\n- *a\n- b*");
+  });
+
+  it("behält die Liste, auch wenn die Auswahl über mehrere Punkte reicht", () => {
+    const text = toggle("[Umfang:\n- Sichtprüfung\n- Plakette]", "bold")!;
+    expect(parseTextBlocks(text).map((block) => block.kind)).toEqual(["paragraph", "list"]);
+    expect(plainFormattedText(text)).toBe("Umfang:\n- Sichtprüfung\n- Plakette");
   });
 });
