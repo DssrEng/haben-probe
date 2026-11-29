@@ -351,6 +351,10 @@ function keepParagraphLines(text: string, edit: TextEdit): TextEdit {
   return { text: next.join("\n"), start, end };
 }
 
+/** Eine Zeile nur mit `- ` oder `1. ` als Punkt: So hat ihn die Person begonnen */
+const BEGUN_ITEM = new RegExp(`${LIST_MARKER.source}$`, "gm");
+const begunItems = (text: string) => text.replace(BEGUN_ITEM, "$&x");
+
 /** Listen mit ihren Zeichen; ein Knopf ändert nur die Auszeichnung, nie eine Liste */
 const listShape = (text: string) =>
   parseTextBlocks(text)
@@ -363,8 +367,11 @@ const listShape = (text: string) =>
  */
 export function toggleTextStyle(text: string, selectionStart: number, selectionEnd: number, style: TextStyle): TextEdit | null {
   const found = toggleWithin(text, selectionStart, selectionEnd, style);
-  const edit = found && keepParagraphLines(text, found);
-  return edit && listShape(edit.text) === listShape(text) ? edit : null;
+  if (!found) return null;
+  // Das leere Paar (Kürzel ohne Wort) ist wie getippter Text: Hinter `- ` beginnt es den Punkt, ohne Backslash
+  if (found.start === found.end && listShape(begunItems(found.text)) === listShape(begunItems(text))) return found;
+  const edit = keepParagraphLines(text, found);
+  return listShape(edit.text) === listShape(text) ? edit : null;
 }
 
 function toggleWithin(text: string, selectionStart: number, selectionEnd: number, style: TextStyle): TextEdit | null {
