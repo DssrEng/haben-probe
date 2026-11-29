@@ -26,6 +26,8 @@ describe("sevAccountCategory: Standardkonten ohne eigene Kategorie", () => {
     ["4194", "6036", "Pauschale Steuern und Abgaben für Sachzuwendungen und Dienstleistungen an Minijobber"],
     ["4195", "6035", "Löhne für Minijobs"],
     ["4730", "6740", "Ausgangsfrachten"],
+    ["4390", "6430", "Sonstige Abgaben"],
+    ["2309", "6969", "Sonstige Aufwendungen unregelmäßig"],
   ] as const)("SKR03 %s / SKR04 %s ist Ausgabe „%s“, ohne eigene Kategorie in Haben", (skr03, skr04, name) => {
     expect(kat(skr03, skr04)).toEqual({ art: "ausgabe", kategorie: "sonstiges", name });
     expect(kat(skr03, null)).toEqual({ art: "ausgabe", kategorie: "sonstiges", name });
@@ -63,12 +65,15 @@ describe("sevAccountCategory: Standardkonten ohne eigene Kategorie", () => {
     ["0490", "0690", "Sonstige Betriebs- und Geschäftsausstattung"],
   ] as const)("SKR03 %s / SKR04 %s ist das Anlagekonto „%s“, keine Ausgabe einer Kategorie", (skr03, skr04, name) => {
     expect(kat(skr03, skr04)).toEqual({ art: "anlage", name });
+    expect(kat(skr03.replace(/^0/, ""), skr04.replace(/^0/, ""))).toEqual({ art: "anlage", name });
   });
 
   it("ordnet aufgenommene und gewährte Darlehen beide als Darlehen ein, auch gemischt wie im Standardkonto von sevDesk", () => {
     // SKR03 0640 Verbindlichkeiten gegenüber Kreditinstituten (1 bis 5 Jahre), SKR04 1365 Darlehen (Forderung, über 1 Jahr):
     // nicht dasselbe Konto, aber dieselbe Kontoart
     expect(kat("0640", "1365")).toEqual({ art: "neutral", name: "Darlehen", kontoart: "darlehen" });
+    // Buchhaltungsversion 1.0 liefert die Nummern ohne führende Null
+    expect(kat("640", "1365")).toEqual({ art: "neutral", name: "Darlehen", kontoart: "darlehen" });
     expect(kat("1550", "1360")).toMatchObject({ kontoart: "darlehen" });
     expect(kat("1551", "1361")).toMatchObject({ kontoart: "darlehen" });
   });

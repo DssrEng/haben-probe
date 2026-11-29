@@ -113,6 +113,8 @@ const STANDARD_AUFWAND: Record<string, StandardAufwand> = {
   minijobLohn: { SKR03: "4195", SKR04: "6035", name: "Löhne für Minijobs" },
   minijobPauschal: { SKR03: "4194", SKR04: "6036", name: "Pauschale Steuern und Abgaben für Sachzuwendungen und Dienstleistungen an Minijobber" },
   ausgangsfrachten: { SKR03: "4730", SKR04: "6740", name: "Ausgangsfrachten" },
+  abgaben: { SKR03: "4390", SKR04: "6430", name: "Sonstige Abgaben" },
+  unregelmaessig: { SKR03: "2309", SKR04: "6969", name: "Sonstige Aufwendungen unregelmäßig" },
 };
 
 /** Ergebnis einer Nummer als Schlüssel zum Vergleich; "?" = nicht erkannt, null = keine Nummer */
