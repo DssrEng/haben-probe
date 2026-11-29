@@ -6,6 +6,7 @@ import {
   type Kontenrahmen,
   type PostingLine,
   type Rechtsform,
+  buchungstagBeleg,
   vorsteuerWartetAufAusfuehrung,
 } from "@haben/core";
 import type { schema } from "../../db/index.ts";
@@ -41,6 +42,16 @@ export function belegSummen(doc: Pick<Document, "reverseCharge">, amounts: Amoun
  * und privat ist der Beleg mit der Buchung bezahlt, da gäbe es kein Ereignis, das sie nachzieht. Welche Belege
  * überhaupt warten, sagt vorsteuerWartetAufAusfuehrung.
  */
+/**
+ * Buchungstag des Belegs: der Tag, an dem seine Steuer entsteht (buchungstagBeleg, bei § 13b nach der Leistung, #2137).
+ * Liegt er in einem abgeschlossenen Jahr, bleibt es beim Belegdatum wie vor #2137; eine Buchung dort lehnte post() ab.
+ */
+export function belegBuchungstag(doc: Document, abgeschlossen: (jahr: number) => boolean): string {
+  const belegdatum = doc.documentDate!;
+  const tag = buchungstagBeleg({ belegdatum, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo, reverseCharge: doc.reverseCharge });
+  return tag !== belegdatum && abgeschlossen(Number(tag.slice(0, 4))) ? belegdatum : tag;
+}
+
 export function leistungNochNichtAusgefuehrt(doc: Document, positionen: readonly Belegposition[]): boolean {
   return (
     doc.payment === "bank" &&

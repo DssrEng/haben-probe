@@ -40,7 +40,7 @@ import { pdfTextLines } from "./pdf-text.ts";
 import { supplierCategory, supplierPayment } from "./vorschlaege.ts";
 import { splitInputSchema } from "./splits.ts";
 import { euroAmounts } from "./belegbetraege.ts";
-import { belegSummen, belegZeilen, totalsOf, leistungNochNichtAusgefuehrt } from "./belegbuchung.ts";
+import { belegBuchungstag, belegSummen, belegZeilen, totalsOf, leistungNochNichtAusgefuehrt } from "./belegbuchung.ts";
 import { betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { documentAssetMethod, erstattetBezahltesProblem, pruefeBuchungsreife } from "./buchungsreife.ts";
 import { belegKategorie, einzigePosition, loadPositionen, schreibePositionen, schreibePositionenAusBeleg, sperreEigeneKonten } from "./positionen.ts";
@@ -633,8 +633,10 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
   const asset = belegKategorie(positionen) === "anlage" ? doc.asset : null;
   const lines = belegZeilen(doc, wirksameBetraege, positionen, company, vorsteuerAnteil, await loadOwnAccountNumbers(tx));
   const now = new Date();
+  const abgeschlossen = new Set((await tx.select({ year: schema.yearClosings.year }).from(schema.yearClosings)).map((c) => c.year));
   const entryId = await post(tx, company, {
-    date: doc.documentDate!,
+    // Bei § 13b der Tag, an dem die Steuer entsteht (#2137); Kassenbuch und Anlage bleiben beim Belegdatum
+    date: belegBuchungstag(doc, (jahr) => abgeschlossen.has(jahr)),
     description: `Beleg ${doc.invoiceNumber || doc.filename} · ${doc.supplierName}`,
     sourceType: "document",
     sourceId: id,
