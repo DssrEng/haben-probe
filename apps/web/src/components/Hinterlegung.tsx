@@ -119,6 +119,13 @@ export function Hinterlegung({ year, today, stand, closed }: { year: number; tod
 
 /** Hinterlegt am …, sonst die Frist; abgelaufen fett mit dem Ordnungsgeld */
 function FristSatz({ stand }: { stand: HinterlegungStand }) {
+  // Nach der Frist hinterlegt ist sie versäumt, nicht erledigt (§ 335 HGB)
+  if (stand.hinterlegt && stand.hinterlegt.datum > stand.frist)
+    return (
+      <>
+        Hinterlegt am {formatDate(stand.hinterlegt.datum)}, nach der Frist bis {formatDate(stand.frist)}.
+      </>
+    );
   if (stand.hinterlegt)
     return (
       <>

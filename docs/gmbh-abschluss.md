@@ -123,7 +123,7 @@ Die GuV gehört nicht zur Hinterlegung. Die Angaben unter der Bilanz und der Tag
 
 ### Hinterlegung vermerken
 
-Ist die Bilanz hinterlegt, ob von dir oder von der Steuerberatung, hältst du das nach dem Abschluss des Jahres unten im Abschnitt unter **Hinterlegt** mit **Hinterlegung vermerken** fest: Tag der Hinterlegung, frühestens der 1. Januar nach dem Stichtag, und eine Notiz, wenn du willst. Danach steht der Tag statt der Frist oben im Abschnitt, und der Schritt „Hinterlegen“ ist erledigt. **Vermerk zurücknehmen** löscht den Vermerk nach einer Rückfrage; Schritt und Frist sind dann wieder offen. Beides steht im Änderungsprotokoll (Tabelle `abschluss_vermerke`) und ändert keine Buchung.
+Ist die Bilanz hinterlegt, ob von dir oder von der Steuerberatung, hältst du das nach dem Abschluss des Jahres unten im Abschnitt unter **Hinterlegt** mit **Hinterlegung vermerken** fest: Tag der Hinterlegung, frühestens der 1. Januar nach dem Stichtag, und eine Notiz, wenn du willst. Danach steht der Tag statt der Frist oben im Abschnitt (liegt er nach der Frist, sagt der Satz das), und der Schritt „Hinterlegen“ ist erledigt. **Vermerk zurücknehmen** löscht den Vermerk nach einer Rückfrage; Schritt und Frist sind dann wieder offen. Beides steht im Änderungsprotokoll (Tabelle `abschluss_vermerke`) und ändert keine Buchung.
 
 **Einreichen:** Das PDF lädst du auf der [Publikations-Plattform](https://www.publikations-plattform.de) als Hinterlegungsauftrag an das Unternehmensregister hoch. Für Geschäftsjahre ab 2022 gelten dafür die [Allgemeinen Nutzungsbedingungen für das Unternehmensregister](https://www.publikations-plattform.de/order/D088.pdf), nicht mehr die AGB des Bundesanzeigers für die Hinterlegung (D089), die nur noch frühere Geschäftsjahre betreffen.
 

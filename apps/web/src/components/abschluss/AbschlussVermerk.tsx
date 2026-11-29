@@ -84,6 +84,7 @@ export function AbschlussVermerk({
         open={fragen}
         title={text.frage(year)}
         confirmLabel="Vermerk zurücknehmen"
+        danger
         onConfirm={() =>
           void run(async () => {
             await zuruecknehmen({ data: { year, art } });

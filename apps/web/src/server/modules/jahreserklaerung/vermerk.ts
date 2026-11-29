@@ -29,7 +29,7 @@ import { gerechneteZahlen } from "./gerechnete-zahlen.ts";
 export type VermerkForm = "euer" | "est" | "ust" | "kst" | "gewst";
 
 /** Erklärungen, deren Übermittlungsprotokoll keinen Steuerbetrag nennt: Er entsteht erst mit dem Bescheid (#1073) */
-export const mitBetrag = (form: VermerkForm): form is "ust" | "euer" => form === "ust" || form === "euer";
+const mitBetrag = (form: VermerkForm): form is "ust" | "euer" => form === "ust" || form === "euer";
 
 /** Körperschaft- und Gewerbesteuer gibt es nur für GmbH und UG; sie folgen dem Jahresabschluss */
 const KAPG_FORMS = new Set<VermerkForm>(["kst", "gewst"]);

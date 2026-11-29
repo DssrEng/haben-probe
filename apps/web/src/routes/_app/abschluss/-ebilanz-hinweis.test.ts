@@ -162,4 +162,12 @@ describe("Jahresabschluss: Vermerke zu E-Bilanz und Hinterlegung (#2174)", () =>
     expect(html).toContain('Hinterlegen<span class="visually-hidden"> (erledigt)</span>');
     expect(html).toContain("Alle Schritte sind erledigt");
   });
+
+  it("hinterlegt nach der Frist: der Satz nennt die versäumte Frist statt „erledigt“", () => {
+    const daten = gmbh(2025, "ug", abgeschlossen);
+    const spaet = { ...vermerk, datum: "2027-01-15", note: null };
+    const html = seite(mit(daten, { hinterlegung: { ...daten.hinterlegung!, fristAbgelaufen: true, hinterlegt: spaet } }));
+    expect(html).toContain("Hinterlegt am 15.01.2027, nach der Frist bis 31.12.2026.");
+    expect(html).not.toContain("die Frist bis 31.12.2026 ist damit erledigt");
+  });
 });
