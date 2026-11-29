@@ -1,5 +1,6 @@
 import type { TaxTreatment } from "@haben/core";
 import { useMemo } from "react";
+import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { einzigerAnsprechpartner } from "../lib/invoice.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -11,7 +12,7 @@ import type { InvoiceEditorState } from "./use-invoice-editor-state.ts";
 // Aus dem Eingabestand abgeleitet: Summen, Nummer, Fälligkeit, Prüfung der Felder; dazu die Auswahl, die weitere Felder mitsetzt
 
 export function useInvoiceEditorFigures(state: InvoiceEditorState) {
-  const { contactId, contacts, setAttempted } = state;
+  const { contactId, contacts, markTouched, setAttempted } = state;
   const contact = contacts.find((c) => c.id === contactId) ?? null;
   const contactChoices: ContactChoice[] = useMemo(
     () => contacts.map((c) => ({ id: c.id, name: c.name, ort: c.ort, nummer: c.kundennummer, ustId: c.ustId, isCustomer: c.isCustomer, isSupplier: false })),
@@ -20,15 +21,22 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
   const lineFigures = editorLines(state);
   const number = editorNumber(state, contact);
   const payment = editorPayment(state, lineFigures, number.term, number.termValid);
-  const { form, error, check } = useSubmitCheck(editorFieldErrors(state, number, payment));
+  const fehler = editorFieldErrors(state, number, payment);
+  const { form, error, check } = useSubmitCheck(fehler);
   /** Wie check, dazu die Markierungen an Positionen und Skonto, die bisher erst nach einem Versuch erschienen */
   const pruefe = (ohne: readonly string[] = []) => {
     setAttempted(true);
     return check(ohne);
   };
+  /** Nur die Felder einer Position, etwa vor „Als Artikel speichern“; die übrigen Fehler bleiben verborgen */
+  const pruefePosition = (key: number) => {
+    markTouched(key);
+    const eigene: string[] = POSITIONS_FELDER.map((feld) => positionsSchluessel(key, feld));
+    return check(Object.keys(fehler).filter((schluessel) => !eigene.includes(schluessel)));
+  };
   const choices = editorChoices(state, lineFigures.schluss, payment.lastschrift, number);
 
-  return { contact, contactChoices, ...lineFigures, ...number, ...payment, form, error, pruefe, ...choices };
+  return { contact, contactChoices, ...lineFigures, ...number, ...payment, form, error, pruefe, pruefePosition, ...choices };
 }
 
 export type InvoiceEditorFigures = InvoiceEditorState & ReturnType<typeof useInvoiceEditorFigures>;
