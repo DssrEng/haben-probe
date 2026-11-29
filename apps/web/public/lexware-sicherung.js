@@ -4,7 +4,7 @@
  * Ausführen: In app.lexware.de anmelden, die Entwicklerwerkzeuge öffnen (F12), in der Konsole dieses Skript
  * einfügen und mit Enter starten. Es liest mit deiner Anmeldung, was die Web-Oberfläche selbst anzeigt, und
  * lädt das Ergebnis als ZIP-Dateien herunter (je höchstens etwa 50 MB). Diese Dateien lädst du in Haben unter
- * Archiv → Umzug hoch. Das Skript ändert nichts in Lexware Office: Es ruft nur lesende Endpunkte auf (die
+ * Archiv › Umzug hoch. Das Skript ändert nichts in Lexware Office: Es ruft nur lesende Endpunkte auf (die
  * Kontaktsuche ist technisch ein POST, liest aber nur).
  *
  * Die Endpunkte sind nicht dokumentiert; sie sind die, die die Web-Oberfläche im November 2026 aufruft.
