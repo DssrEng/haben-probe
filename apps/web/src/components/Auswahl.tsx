@@ -136,6 +136,8 @@ export function Auswahl({
             event.currentTarget.focus();
             return;
           }
+          // Safari fokussiert Knöpfe beim Klick nicht; ohne Fokus erreichten Tasten und Blur die offene Liste nicht
+          event.currentTarget.focus();
           liste.schritt(liste.offen ? { typ: "abbrechen" } : { typ: "oeffnen", zeile: Math.max(gewaehlt, 0) });
         }}
         onBlur={(event) => {
