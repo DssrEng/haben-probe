@@ -3,6 +3,7 @@ import { mapSevAsset, numberedAssetKeys, type SevAnlage, sevAnlageKeys, sevAnlag
 import { sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, type Db, type Tx } from "../../db/index.ts";
+import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
 import { assetImportStichtagProblem, insertImportedAssets, planAssetCandidates } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { SevdeskError, sevdeskClient } from "./sevdesk-zugang.ts";
@@ -12,7 +13,7 @@ import { SevdeskError, sevdeskClient } from "./sevdesk-zugang.ts";
  * „Anlage übernehmen“ mit Restbuchwert und denselben Prüfungen wie der CSV-Import. Die Liste kommt bei jedem Aufruf frisch
  * aus sevDesk und wird nicht gespeichert; übernommen werden nur bestätigte Anlagen, jede mit der Kennung aus sevDesk in
  * der Notiz, damit ein zweiter Aufruf sie als vorhanden erkennt. Gebucht wird nichts: Die Eröffnung entsteht mit der
- * ersten AfA-Buchung.
+ * ersten AfA-Buchung. Der Stichtag der offenen Posten sagt, was im Jahr des Wechsels noch in sevDesk angeschafft wurde.
  */
 
 export interface SevdeskAssetPreviewRow {
@@ -45,12 +46,24 @@ function checkStichtag(stichtag: string) {
   }
 }
 
+/**
+ * Erster Tag in Haben, wie bei den offenen Posten: der Tag nach deren Stichtag. Ein gewählter, der nicht (mehr) gilt,
+ * fällt wie dort auf den vorgeschlagenen zurück.
+ */
+async function firstDayInHaben(q: Db | Tx, opStichtag: string | null): Promise<string> {
+  const cutoff = await legacyTakeoverCutoff(opStichtag, q).catch((error: unknown) => {
+    if (error instanceof TakeoverError) return legacyTakeoverCutoff(null, q);
+    throw error;
+  });
+  return cutoff.bookingDate;
+}
+
 /** Vorschläge zum Stichtag; neu sind nur übernehmbare, die es in Haben noch nicht gibt */
-async function plan(q: Db | Tx, assets: readonly SevAnlage[], stichtag: string, kinds: ReadonlyMap<string, AssetKind>) {
+async function plan(q: Db | Tx, assets: readonly SevAnlage[], kinds: ReadonlyMap<string, AssetKind>) {
   const { kontenrahmen } = await loadCompany(q);
   const offered = assets.filter((a) => a.stand === "uebernehmen");
   // Ohne Art nur die Dublettenprüfung; übernommen wird eine solche Anlage erst mit gewählter Art
-  const offeredRows = offered.map((a) => sevAnlageRow(a, kinds.get(a.sevId) ?? a.kind ?? "sonstiges", stichtag));
+  const offeredRows = offered.map((a) => sevAnlageRow(a, kinds.get(a.sevId) ?? a.kind ?? "sonstiges"));
   const offeredKeys = numberedAssetKeys(offeredRows);
   const planned = await planAssetCandidates(
     q,
@@ -84,11 +97,13 @@ async function plan(q: Db | Tx, assets: readonly SevAnlage[], stichtag: string, 
   });
 }
 
-export async function previewSevdeskAssets(stichtag: string): Promise<SevdeskAssetPreview> {
+/** `opStichtag`: der Stichtag der offenen Posten, wie gewählt; null = der vorgeschlagene */
+export async function previewSevdeskAssets(stichtag: string, opStichtag: string | null = null): Promise<SevdeskAssetPreview> {
   checkStichtag(stichtag);
   const raw = await fetchAll();
-  const assets = raw.map((a) => mapSevAsset(a, stichtag));
-  const rows = (await plan(db, assets, stichtag, new Map())).map(({ value: _, ...row }) => row);
+  const firstDay = await firstDayInHaben(db, opStichtag);
+  const assets = raw.map((a) => mapSevAsset(a, stichtag, firstDay));
+  const rows = (await plan(db, assets, new Map())).map(({ value: _, ...row }) => row);
   return { stichtag, problem: await assetImportStichtagProblem(db, stichtag), rows };
 }
 
@@ -109,17 +124,27 @@ export interface SevdeskAssetPick {
  * Übernimmt die bestätigten Anlagen in einer Transaktion. Liest sevDesk neu und plant in der Transaktion neu, damit
  * nichts doppelt angelegt wird; eine bestätigte Anlage, die nicht mehr neu ist oder keine Art hat, bricht alles ab.
  */
-export async function takeOverSevdeskAssets(actor: string, stichtag: string, picks: readonly SevdeskAssetPick[]): Promise<{ created: number }> {
+export async function takeOverSevdeskAssets(
+  actor: string,
+  stichtag: string,
+  picks: readonly SevdeskAssetPick[],
+  opStichtag: string | null = null,
+): Promise<{ created: number }> {
   checkStichtag(stichtag);
   if (picks.length === 0) throw new SevdeskError("Keine Anlage ausgewählt.");
-  const assets = (await fetchAll()).map((a) => mapSevAsset(a, stichtag));
+  const raw = await fetchAll();
   const kinds = new Map(picks.flatMap((p) => (p.kind ? [[p.sevId, p.kind] as const] : [])));
   return withActor(actor, async (tx) => {
     // Wie der CSV-Import: zwei gleichzeitige Übernahmen sähen die Anlagen der anderen nicht
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.csv-import'))`);
     const problem = await assetImportStichtagProblem(tx, stichtag);
     if (problem) throw new SevdeskError(problem);
-    const rows = await plan(tx, assets, stichtag, kinds);
+    const firstDay = await firstDayInHaben(tx, opStichtag);
+    const rows = await plan(
+      tx,
+      raw.map((a) => mapSevAsset(a, stichtag, firstDay)),
+      kinds,
+    );
     const chosen = picks.map((p) => {
       const row = rows.find((r) => r.sevId === p.sevId);
       if (!row) throw new SevdeskError(`Anlage ${p.sevId} gibt es in sevDesk nicht mehr.`);

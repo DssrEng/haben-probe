@@ -363,10 +363,13 @@ sevDesk liefert keine bisherige AfA und keine AfA-Methode, nur Anschaffungsdatum
 | --- | --- |
 | Nutzungsdauer über 0, Restbuchwert über 0 | Übernehmen, linear über die restliche Nutzungsdauer |
 | Nutzungsdauer 0 (GWG), am Stichtag voll abgeschrieben, vor dem Stichtag verkauft | Nicht nötig |
-| Am oder nach dem Stichtag angeschafft | Von Hand: als Beleg mit der Kategorie Anlagegut |
+| Ab dem Übernahmestichtag bis zum [Stichtag der offenen Posten](lexoffice.md#stichtag) angeschafft (Wechsel unter dem Jahr) | Übernehmen zum Anschaffungstag ohne Beleg (Vorsteuer steht schon in sevDesk), AfA ab dem Anschaffungsmonat, GWG ganz im Anschaffungsjahr |
+| Am ersten Tag in Haben oder danach angeschafft | Von Hand: als Beleg mit der Kategorie Anlagegut |
 | Gebäude, unbekannter Status, Nutzungsdauer 0 über 800 €, Kaufpreis und gebuchter Betrag verschieden | Von Hand mit **Anlage übernehmen** |
 
 Die Art folgt aus dem Buchungskonto in sevDesk: Pkw und Fahrzeug werden **Fahrzeug**, eigene Kategorien nach ihrem Namen („Sonstige Transportmittel“, „Sonstige Betriebs- und Geschäftsausstattung“). Sonst, etwa bei „Kleingeräte“ oder in Buchhaltungsversion 2.0, wählst du die Art; das Anlagekonto in SKR03 oder SKR04 ergibt sich daraus ([Art und Abschreibung](anlagen.md#art-und-abschreibung)). Führte sevDesk die Anlage auf einem anderen Anlagekonto, steht das als Hinweis da. Bei Nutzungsdauer 1 Jahr schreibt Haben wie sevDesk linear über 12 Monate ab; hat sevDesk einen Computer voll im Anschaffungsjahr abgeschrieben, übernimm ihn von Hand. Ist eine Anlage nach dem Stichtag verkauft, trägst du den Abgang danach auf ihrer Seite ein.
+
+Beim Wechsel unter dem Jahr bucht Haben die AfA des ganzen Wechseljahrs, auch für die Monate in sevDesk ([§ 7 Abs. 1 Satz 4](https://www.gesetze-im-internet.de/estg/__7.html), [§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)); in der zusammengeführten EÜR zählt sie nur aus Haben.
 
 Jede übernommene Anlage trägt in der Notiz Nummer und Kennung aus sevDesk. Ein neuer Abruf zeigt sie als übernommen, auch mit geänderter Bezeichnung. Ist für das Jahr des Stichtags schon AfA gebucht oder das Jahr abgeschlossen, sperrt Haben die Übernahme wie beim [CSV-Import](csv-import.md#was-der-import-ablehnt).
 
