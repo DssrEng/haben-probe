@@ -42,6 +42,24 @@ export function neutralKindOf(
   return legacyNeutralKind({ privat: v.privat, categories: v.categories.map((c) => c.name), tax: Number(v.tax), accountKinds: v.accountKinds }, rechtsform);
 }
 
+/** Art je Beleg, wenn er weder Einnahme noch Ausgabe ist, nach Rechtsform, Kategorie und Kontoart je Position (sevDesk) */
+async function withNeutralKind<T extends { privat: boolean; categories: LegacyCategoryRow[]; tax: number; position_accounts: (string | null)[] | null }>(
+  rows: T[],
+): Promise<(T & { neutral: LegacyNeutralKind | null })[]> {
+  const [{ rechtsform }, known, kinds] = await Promise.all([loadCompany(), loadSevdeskAccountCategories(), loadSevdeskAccountKinds()]);
+  return rows.map((r) => ({
+    ...r,
+    neutral: neutralKindOf(
+      {
+        ...r,
+        categories: sevdeskCategories(r.categories, r.position_accounts, known),
+        accountKinds: sevdeskAccountKinds(r.categories, r.position_accounts, kinds),
+      },
+      rechtsform,
+    ),
+  }));
+}
+
 export interface LegacyVoucherForVat {
   id: string;
   type: string;
@@ -151,19 +169,7 @@ export async function legacyVouchersForPeriod(filter: {
     order by v.date, v.number, v.id`),
   );
   // Was weder Einnahme noch Ausgabe ist, geht nicht in die Umsatzsteuer ein, wie im Abgleich; es steht summiert daneben
-  const { rechtsform } = await loadCompany();
-  const [known, kinds] = await Promise.all([loadSevdeskAccountCategories(), loadSevdeskAccountKinds()]);
-  const classified = [...rows].map((r) => ({
-    ...r,
-    neutral: neutralKindOf(
-      {
-        ...r,
-        categories: sevdeskCategories(r.categories, r.position_accounts, known),
-        accountKinds: sevdeskAccountKinds(r.categories, r.position_accounts, kinds),
-      },
-      rechtsform,
-    ),
-  }));
+  const classified = await withNeutralKind([...rows]);
   const neutral = legacyNeutralSums(classified.flatMap((r) => (r.neutral ? [{ kind: r.neutral, direction: r.direction, gross: Number(r.gross) }] : [])));
   const all = classified
     .filter((r) => !r.neutral)

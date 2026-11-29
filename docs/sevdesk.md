@@ -178,19 +178,7 @@ Ist sevDesk schon gekündigt oder klärt auch ein neuer Abruf das Konto nicht, l
 
 #### Weder Einnahme noch Ausgabe
 
-sevDesk kennzeichnet private Belege nicht. Der [Abgleich je Jahr](#schritt-3-5-und-6) und die Umsatzsteuer je Monat erkennen deshalb an der Nummer des Buchungskontos je Position, was nicht in die Summen gehört, und weisen es in der Tabelle **Weder Einnahme noch Ausgabe** aus. Nummern nach dem DATEV-Kontenrahmen 2026:
-
-| Konten (SKR03 / SKR04) | Einzelunternehmen | GmbH und UG |
-| --- | --- | --- |
-| Privatentnahmen 1800 / 2100, Privateinlagen 1890 / 2180, Privatsteuern 1810 / 2150, Spenden 1840 / 2250 | Privat und Geldtransit | Gesellschafter |
-| Geldtransit 1360 / 1460 | Geldtransit | Geldtransit |
-| Darlehen 0630, 0631, 0640, 0650, 1705 bis 1708 / 3150, 3151, 3160, 3170, 3560, 3561, 3564, 3567 | Stammkapital und Darlehen | Stammkapital und Darlehen |
-| Umsatzsteuer-Vorauszahlungen 1780 / 3820, Sondervorauszahlung 1781 / 3830 | Umsatzsteuer an das Finanzamt | Umsatzsteuer an das Finanzamt |
-| Gezeichnetes Kapital, Verbindlichkeiten gegenüber Gesellschaftern, Körperschaft-, Gewerbesteuer und Soli | Einnahme bzw. Ausgabe | wie in [Lexoffice](lexoffice.md#einordnung-bei-gmbh-und-ug) |
-
-Privates gehört im Einzelunternehmen nicht zum Gewinn ([§ 4 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)), Aufnahme und Tilgung eines Darlehens auch nicht; Zinsen stehen auf eigenen Konten und bleiben Ausgabe. Umsatzsteuer an das Finanzamt und Erstattungen sind kein Umsatz und keine Ausgabe mit Steuersatz; in der EÜR stehen sie in eigenen Zeilen, die Haben aus dem Journal rechnet. Die Gewerbesteuer bleibt im Einzelunternehmen Ausgabe, sie wird erst außerhalb der EÜR hinzugerechnet ([§ 4 Abs. 5b EStG](https://www.gesetze-im-internet.de/estg/__4.html)).
-
-Neutral ist ein Beleg nur, wenn jede Position auf einem solchen Konto steht und er keine Umsatzsteuer trägt. Eine offene Zahllast auf 1780 / 3820 übernimmt Haben nicht als offenen Posten; ordne die Zahlung im Bankabgleich als „Umsatzsteuer an das Finanzamt“ zu.
+sevDesk kennzeichnet Privates nicht. Abgleich und Umsatzsteuer je Monat lassen deshalb Belege weg, deren Positionen alle auf Privat-, Geldtransit-, Darlehens- oder Umsatzsteuer-Vorauszahlungskonten stehen (SKR03 1780, SKR04 3820), bei GmbH und UG auch die [dort neutralen](lexoffice.md#einordnung-bei-gmbh-und-ug); sie stehen unter **Weder Einnahme noch Ausgabe** ([§ 4 Abs. 1](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)). Eine offene Zahllast ordnest du im Bankabgleich zu.
 
 Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag, wenn sie eine Ausgabenkategorie ist, sonst „Sonstiges“. Die Archivkopie bleibt unverändert; Bestand aus einem früheren Abruf bekommt seine Kategorien mit **Erneut abrufen**.
 
