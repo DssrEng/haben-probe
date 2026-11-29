@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { type ListeEreignis, type ListeZustand, listeSchritt, type Zeile } from "../lib/optionsliste.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 
@@ -132,9 +132,15 @@ export function Optionsliste({
     );
   };
   const leerListe = gruppen.every((gruppe) => gruppe.eintraege.length === 0);
+  const { ref, lage } = useLage();
   return (
     // Ein Klick in die Liste nimmt dem Feld nicht den Fokus, sonst schlösse sie vor dem Klick
-    <div className={["combobox-popup", haken && "optionsliste-mit-haken", className].filter(Boolean).join(" ")} onMouseDown={(event) => event.preventDefault()}>
+    <div
+      ref={ref}
+      className={["combobox-popup", lage?.oben && "oben", haken && "optionsliste-mit-haken", className].filter(Boolean).join(" ")}
+      style={lage ? { maxHeight: lage.maxHeight } : undefined}
+      onMouseDown={(event) => event.preventDefault()}
+    >
       {leerListe ? (
         leer
       ) : (
@@ -267,4 +273,30 @@ export function FeldSymbol({ label, icon, onClick, disabled = false }: { label: 
       <Icon name={icon} size={16} />
     </button>
   );
+}
+
+/** Unter diese Höhe wird die Liste nicht gekürzt, auch wenn sie dann über den Rand reicht */
+const MIN_HOEHE = 160;
+
+/**
+ * Wohin die Liste aufklappt: unter das Feld, solange dort Platz ist, sonst nach oben, wenn dort mehr ist; die Höhe endet
+ * am Rand des sichtbaren Bereichs. Seitenkopf und Aktionsleiste rechnet `scroll-padding` an `html` schon ein (styles.css).
+ */
+function useLage() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [lage, setLage] = useState<{ oben: boolean; maxHeight: number } | null>(null);
+  useLayoutEffect(() => {
+    const popup = ref.current;
+    const feld = popup?.parentElement;
+    if (!popup || !feld) return;
+    const html = getComputedStyle(document.documentElement);
+    const rand = feld.getBoundingClientRect();
+    const unten = window.innerHeight - (Number.parseFloat(html.scrollPaddingBottom) || 0) - rand.bottom - 4;
+    const oben = rand.top - (Number.parseFloat(html.scrollPaddingTop) || 0) - 4;
+    const hoechstens = Number.parseFloat(getComputedStyle(popup).maxHeight) || popup.scrollHeight;
+    const nachOben = Math.min(popup.scrollHeight, hoechstens) > unten && oben > unten;
+    const naechste = { oben: nachOben, maxHeight: Math.min(hoechstens, Math.max(Math.floor(nachOben ? oben : unten), MIN_HOEHE)) };
+    setLage((bisher) => (bisher?.oben === naechste.oben && bisher.maxHeight === naechste.maxHeight ? bisher : naechste));
+  }, []);
+  return { ref, lage };
 }

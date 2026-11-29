@@ -75,7 +75,7 @@
 /* Safari auf dem iPhone vergrößert die Seite beim Fokus in ein Feld mit weniger als 16 px Schrift und bleibt vergrößert:
    Die Seite lässt sich dann seitlich verschieben. Vergrößern per Geste bleibt erlaubt (kein maximum-scale). !important,
    weil die Felder ihre Schrift an vielen Stellen mit höherer Spezifität setzen; Häkchen und Datei-Wähler zoomen nicht. */
-@media (pointer: coarse) { input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea { font-size: 16px !important; } }
+@media (pointer: coarse) { input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea, .auswahl-knopf { font-size: 16px !important; } }
 @media (max-width: 860px) { :root { --nav-height: 60px; --main-pad-x: 16px; } }
 /* Sprünge zu Ankern und der Fokus beim Tabben landen zwischen Kopf und Aktionsleiste, nicht dahinter (WCAG 2.4.11) */
 html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom: calc(var(--action-bar-height, 0px) + 16px); }
@@ -460,7 +460,9 @@ code { overflow-wrap: anywhere; }
 /* Am Handy und Tablet steht die Zeile als Karte (stack-table): Feld und Liste so breit wie die Spalte des Werts */
 @media (max-width: 1024px) { .account-combobox { min-width: 0; } .account-combobox .combobox-popup { min-width: 0; right: 0; } }
 .combobox-popup { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; display: flex; flex-direction: column; max-height: min(320px, 50dvh); overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
-.combobox-popup [role="listbox"] { padding: 4px; overflow-y: auto; }
+.combobox-popup [role="listbox"] { padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+/* Reicht der Platz unter dem Feld nicht, öffnet die Liste nach oben (Optionsliste.tsx) */
+.combobox-popup.oben { top: auto; bottom: calc(100% + 4px); }
 .combobox-option { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--control-h); padding: 6px 10px; border-radius: 6px; font-size: 14px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
 .combobox-option:hover { background: var(--ground); }
 .combobox-option.active { background: var(--accent-tint); }
@@ -484,13 +486,13 @@ code { overflow-wrap: anywhere; }
 .optionsliste-fuss { flex: none; display: flex; flex-direction: column; padding: 4px; border-top: 1px solid var(--line); }
 /* Auswahl (Auswahl.tsx): Knopf wie ein <select>, Liste wie die Combobox */
 .auswahl { position: relative; min-width: 0; }
-.auswahl-knopf { display: flex; align-items: center; width: 100%; min-height: var(--control-h); padding: 0 var(--feld-ende) 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; background-color: var(--surface); background-image: var(--select-arrow); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; cursor: pointer; transition: border-color var(--fade), box-shadow var(--fade); }
+.auswahl-knopf { display: flex; align-items: center; width: 100%; min-height: var(--control-h); padding: 0 var(--feld-ende) 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; background-color: var(--surface); background-image: var(--select-arrow); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: border-color var(--fade), box-shadow var(--fade); }
 .auswahl-knopf[aria-invalid="true"] { border-color: var(--danger-ink); }
 .auswahl-knopf:disabled { opacity: 0.7; cursor: not-allowed; }
 .auswahl-knopf:focus-visible, .auswahl-knopf[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
 .auswahl-wert { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auswahl-platzhalter { color: var(--muted); }
-.auswahl .combobox-popup { max-height: min(440px, 60dvh); }
+.auswahl .combobox-popup { max-height: min(560px, 70dvh); }
 /* Löschen, Entfernen, Stornieren, Widerrufen */
 .btn-danger { color: var(--danger-ink); border-color: color-mix(in srgb, var(--danger-ink) 45%, var(--line-strong)); }
 .btn-danger:hover:not(:disabled) { color: var(--danger-ink); border-color: var(--danger-ink); background: var(--danger-soft); }

@@ -147,11 +147,16 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, gesperrt mit Grund,
   for (const gruppe of ["Inland", "EU", "Außerhalb der EU"]) await expect(liste.getByRole("group", { name: gruppe, exact: true })).toBeVisible();
   const kuOption = liste.getByRole("option", { name: ku, exact: true });
   await expect(kuOption).toHaveAttribute("aria-selected", "true");
-  await expect(kuOption).toHaveAccessibleDescription("Ohne Umsatzsteuer, weil du Kleinunternehmer bist.");
+  await expect(kuOption).toHaveAccessibleDescription("Ohne Umsatzsteuer, als Kleinunternehmer.");
   const regulaer = liste.getByRole("option", { name: TAX_TREATMENTS.regulaer.label, exact: true });
   await expect(regulaer).toHaveAttribute("aria-disabled", "true");
-  await expect(regulaer).toHaveAccessibleDescription(/Mit Umsatzsteuer.*Geht nicht mit der Kleinunternehmerregelung/);
+  await expect(regulaer).toHaveAccessibleDescription(/Mit Umsatzsteuer.*Nicht mit der Kleinunternehmerregelung/);
   expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Buchstaben springen zum Eintrag, kein Tastenkürzel der Seite greift („/“ öffnet sonst die Schnellsuche)
+  await feld.press("/");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(liste).toBeVisible();
 
   // Ein gesperrter Eintrag lässt sich ansehen, aber nicht wählen
   await regulaer.click({ force: true });
@@ -173,6 +178,15 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, gesperrt mit Grund,
   await expect(feld).toHaveText(TAX_TREATMENTS.steuerfrei.label);
   await expect(page.getByLabel("Befreiungsvorschrift", { exact: true })).toBeVisible();
   await auswaehlen(feld, ku);
+
+  // Am unteren Rand des Fensters öffnet die Liste nach oben und bleibt ganz im Bild
+  await feld.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 24));
+  await feld.click();
+  const rahmen = (await liste.boundingBox())!;
+  const knopf = (await feld.boundingBox())!;
+  expect(rahmen.y + rahmen.height).toBeLessThanOrEqual(knopf.y);
+  expect(rahmen.y).toBeGreaterThanOrEqual(0);
+  await feld.press("Escape");
 });
 
 test("Alte Befreiungstexte bleiben in Rechnung, Angebot und Serie ausdrücklich ungeklärt", async () => {

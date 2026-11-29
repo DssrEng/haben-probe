@@ -13,23 +13,23 @@ const TREATMENT_GROUPS: { titel: string; behandlungen: [TaxTreatment, string][] 
     titel: "Inland",
     behandlungen: [
       ["regulaer", "Mit Umsatzsteuer, den Satz wählst du je Position."],
-      ["bauleistung_13b", "Bauleistung an ein Bauunternehmen, das die Steuer selbst schuldet."],
-      ["steuerfrei", "Ohne Umsatzsteuer, mit der Vorschrift der Befreiung."],
-      ["kleinunternehmer", "Ohne Umsatzsteuer, weil du Kleinunternehmer bist."],
+      ["bauleistung_13b", "Bauleistung an ein Bauunternehmen, das die Steuer selbst abführt."],
+      ["steuerfrei", "Ohne Umsatzsteuer, etwa für Heilbehandlung oder Unterricht; den Grund wählst du darunter."],
+      ["kleinunternehmer", "Ohne Umsatzsteuer, als Kleinunternehmer."],
     ],
   },
   {
     titel: "EU",
     behandlungen: [
-      ["reverse_charge", "An ein Unternehmen mit USt-IdNr., das die Steuer selbst schuldet."],
-      ["eu_sonstige", "Leistungsort im EU-Ausland ohne Reverse Charge, auch an Privatkunden."],
-      ["ig_lieferung", "Ware an ein Unternehmen mit USt-IdNr., steuerfrei mit Nachweis der Lieferung."],
+      ["reverse_charge", "Dienstleistung an ein Unternehmen mit USt-IdNr. in einem anderen EU-Land, das die Steuer selbst abführt."],
+      ["eu_sonstige", "Dienstleistung mit Leistungsort in einem anderen EU-Land, auch an Privatkunden, ohne ausländische Umsatzsteuer auf der Rechnung."],
+      ["ig_lieferung", "Ware an ein Unternehmen mit USt-IdNr. in einem anderen EU-Land, steuerfrei mit Nachweis der Lieferung."],
     ],
   },
   {
     titel: "Außerhalb der EU",
     behandlungen: [
-      ["drittland", "Leistungsort außerhalb der EU, in Deutschland nicht steuerbar."],
+      ["drittland", "Dienstleistung mit Leistungsort außerhalb der EU, etwa an ein Unternehmen in der Schweiz; hier ohne Umsatzsteuer."],
       ["ausfuhr", "Ware, die die EU verlässt, steuerfrei mit Ausfuhrnachweis."],
     ],
   },
@@ -41,8 +41,8 @@ const TREATMENT_GROUPS: { titel: string; behandlungen: [TaxTreatment, string][] 
  */
 export function treatmentGroups(kleinunternehmer: boolean): AuswahlGruppe[] {
   const sperre = (value: TaxTreatment) => {
-    if (kleinunternehmer && !KU_TREATMENTS.includes(value)) return "Geht nicht mit der Kleinunternehmerregelung aus den Einstellungen.";
-    if (!kleinunternehmer && value === "kleinunternehmer") return "Nur mit der Kleinunternehmerregelung, die du in den Einstellungen einträgst.";
+    if (kleinunternehmer && !KU_TREATMENTS.includes(value)) return "Nicht mit der Kleinunternehmerregelung.";
+    if (!kleinunternehmer && value === "kleinunternehmer") return "Nur mit der Kleinunternehmerregelung in den Einstellungen.";
     return undefined;
   };
   return TREATMENT_GROUPS.map(({ titel, behandlungen }) => ({

@@ -79,7 +79,8 @@ function useUmsatzTasten(transactions: Data["transactions"], index: number) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
-      if (isDialogOpen() || target.closest("input, select, textarea, [contenteditable]") || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isDialogOpen() || target.closest('input, select, textarea, [contenteditable], [role="combobox"]') || event.metaKey || event.ctrlKey || event.altKey)
+        return;
       const step = event.key === "j" ? 1 : event.key === "k" ? -1 : 0;
       if (!step) return;
       const next = transactions[index + step];

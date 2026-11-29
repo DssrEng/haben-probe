@@ -81,8 +81,7 @@ export function Auswahl({
 }) {
   const listId = useId();
   const huelle = useRef<HTMLDivElement>(null);
-  /** Der Klick kam aus dem Knopf selbst; ein Klick auf das Label wird als Klick auf den Knopf weitergereicht und soll nur fokussieren */
-  const gedrueckt = useRef(false);
+  const vomLabel = useLabelKlick(id);
 
   const listenGruppen = zuGruppen(gruppen ?? [{ titel: "", optionen: optionen ?? [] }], value);
   const eintraege = alleEintraege(listenGruppen);
@@ -119,13 +118,9 @@ export function Auswahl({
         disabled={disabled}
         className="auswahl-knopf"
         onKeyDown={onKeyDown}
-        onMouseDown={() => {
-          gedrueckt.current = true;
-        }}
         onClick={(event) => {
-          const vomKnopf = gedrueckt.current;
-          gedrueckt.current = false;
-          if (!vomKnopf) {
+          if (vomLabel.current) {
+            vomLabel.current = false;
             event.currentTarget.focus();
             return;
           }
@@ -198,6 +193,8 @@ function useAuswahlTasten(liste: ReturnType<typeof useOptionsliste>, zeilen: Zei
     if (!taste) return;
     if (taste.prevent) event.preventDefault();
     if (taste.stop) event.stopPropagation();
+    // Eine andere Taste beendet die Eingabe; „/“ und danach Esc und „s“ suchen „s“, nicht „/s“
+    if (taste.aktion !== "tippen") getippt.current = { text: "", zeit: 0 };
     switch (taste.aktion) {
       case "oeffnen":
       case "bewegen":
@@ -210,4 +207,23 @@ function useAuswahlTasten(liste: ReturnType<typeof useOptionsliste>, zeilen: Zei
         return springe(taste.zeichen);
     }
   };
+}
+
+/**
+ * Ein Klick auf das Label von Field wird als Klick auf den Knopf weitergereicht; er soll nur fokussieren wie bei
+ * `<select>`. Markiert wird der Klick auf das Label, nicht der Druck auf den Knopf: So öffnet auch ein Klick ohne
+ * Maustaste, etwa die Standardaktion eines Screenreaders, die Liste.
+ */
+function useLabelKlick(id: string | undefined) {
+  const vomLabel = useRef(false);
+  useEffect(() => {
+    const feldLabel = id ? document.getElementById(`${id}-label`) : null;
+    if (!feldLabel) return;
+    const merken = () => {
+      vomLabel.current = true;
+    };
+    feldLabel.addEventListener("click", merken);
+    return () => feldLabel.removeEventListener("click", merken);
+  }, [id]);
+  return vomLabel;
 }
