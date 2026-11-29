@@ -75,9 +75,9 @@ export function migrationen(files: { path: string }[]): string[] {
   return files.map((f) => f.path).filter((p) => /^apps\/web\/drizzle\/[^/]+\.sql$/.test(p));
 }
 
-// Überschrift der Vorlage „Selbstprüfung“, so wie sie in Pull Requests ankommt: auch mit Backticks oder als HTML eingefügt
-const SELBSTPRUEFUNG = /^\s*(?:#{2,3}\s*|<h[23][^>]*>\s*)Selbstprüfung \(`?beitrag-pruefen`?\)/m;
-const NACHTRAG = /Nachtrag (?:zur )?Selbstprüfung \(`?beitrag-pruefen`?\)/;
+// Überschrift der Vorlage „Selbstprüfung“, so wie sie in Pull Requests ankommt: auch mit Backticks oder als HTML eingefügt (dann <code> statt Backticks)
+const SELBSTPRUEFUNG = /^\s*(?:#{2,3}\s*|<h[23][^>]*>\s*)Selbstprüfung \((?:`|<code>)?beitrag-pruefen(?:`|<\/code>)?\)/m;
+const NACHTRAG = /Nachtrag (?:zur )?Selbstprüfung \((?:`|<code>)?beitrag-pruefen(?:`|<\/code>)?\)/;
 
 /** Selbstprüfung (beitrag-pruefen), die den Head als Stand nennt oder per Nachtrag (im selben oder einem eigenen Kommentar) bis zu ihm reicht */
 export function selbstpruefungAktuell(kommentare: Kommentar[], head: string): boolean {
