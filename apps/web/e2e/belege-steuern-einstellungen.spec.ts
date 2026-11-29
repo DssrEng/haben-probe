@@ -1144,6 +1144,23 @@ test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und
   await expect(page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true }).getByText(`Außerhalb abgegeben am 02.01.${jahr + 1}`)).toBeVisible();
 });
 
+test("Jahreserklärung: Nach dem Vermerk mit abweichendem Betrag steht der Hinweis auf die Abweichung da (#2114)", async () => {
+  const jahr = YEAR - 2;
+  await go(`/jahreserklaerung/${jahr}`);
+  const karte = await vermerkKarte(page, "ust", jahr);
+  await karte.getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `Umsatzsteuererklärung ${jahr} als abgegeben vermerken` });
+  await dialog.getByLabel("Tag der Abgabe", { exact: true }).fill(`${jahr + 1}-03-02`);
+  await dialog.getByLabel("Transferticket", { exact: true }).fill("et9f3k2m7q2y");
+  // Ein Betrag, den Haben nicht gerechnet hat: Der Dialog verlangt die Bestätigung, der Server meldet die Abweichung
+  await dialog.getByLabel("Betrag", { exact: true }).fill("987.654,32");
+  await dialog.getByLabel("Abweichung geprüft und bewusst übernommen").check();
+  await dialog.getByLabel("Begründung", { exact: true }).fill("Umsatzsteuererklärung extern mit WISO abgegeben.");
+  await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
+  await expect(karte).toContainText("Ein zweiter Vermerk ist nicht möglich.");
+  await expect(karte.getByRole("status").filter({ hasText: "weicht vom gerechneten Wert" })).toBeVisible();
+});
+
 test("Jahreserklärung: Einkommensteuererklärung außerhalb von Haben vermerken, ohne Betrag (#1073)", async () => {
   const jahr = YEAR - 1;
   await go(`/jahreserklaerung/${jahr}`);
