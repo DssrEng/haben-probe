@@ -100,8 +100,22 @@ function ReverseButton({ entry, busy, onConfirm }: { entry: Entry; busy: boolean
 
 export type Aktion = Omit<ReturnType<typeof useAction>, "notice">;
 
-export function JournalTabelle({ entries, period, rolle, aktion }: { entries: Entry[]; period: VatPeriod; rolle: string; aktion: Aktion }) {
+/** `zuruecksetzen` leert auch, was in den Feldern getippt und noch nicht in der Adresse ist */
+export function JournalTabelle({
+  entries,
+  period,
+  rolle,
+  aktion,
+  zuruecksetzen,
+}: {
+  entries: Entry[];
+  period: VatPeriod;
+  rolle: string;
+  aktion: Aktion;
+  zuruecksetzen: () => void;
+}) {
   const { open, toggle } = useAufgeklappt();
+  const ziel = useZielzeile();
   const total = entries.reduce((s, e) => s + amount(e), 0);
   return (
     <table className="report-table journal-table sticky-head stack-table">
@@ -123,13 +137,13 @@ export function JournalTabelle({ entries, period, rolle, aktion }: { entries: En
       </thead>
       <tbody>
         {entries.map((e) => (
-          <BuchungZeilen key={e.id} e={e} isOpen={open.has(e.id)} toggle={() => toggle(e.id)} period={period} rolle={rolle} aktion={aktion} />
+          <BuchungZeilen key={e.id} e={e} isOpen={open.has(e.id)} toggle={() => toggle(e.id)} ziel={ziel} period={period} rolle={rolle} aktion={aktion} />
         ))}
         {entries.length === 0 && (
           <tr>
             <td colSpan={8} className="muted">
               Keine Buchung passt zum Filter.{" "}
-              <Link to="/buchungen" search={{ jahr: period.year, monat: period.month }}>
+              <Link to="/buchungen" search={{ jahr: period.year, monat: period.month }} onClick={zuruecksetzen}>
                 Filter zurücksetzen
               </Link>
             </td>
@@ -156,6 +170,7 @@ function BuchungZeilen({
   e,
   isOpen,
   toggle,
+  ziel,
   period,
   rolle,
   aktion,
@@ -163,11 +178,11 @@ function BuchungZeilen({
   e: Entry;
   isOpen: boolean;
   toggle: () => void;
+  ziel: string;
   period: VatPeriod;
   rolle: string;
   aktion: Aktion;
 }) {
-  const ziel = useZielzeile();
   const debit = e.lines.filter((l) => l.debit > 0);
   const credit = e.lines.filter((l) => l.credit > 0);
   const taxes = [...new Set(e.lines.map((l) => l.taxCode).filter(Boolean))];

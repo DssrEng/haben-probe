@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod/mini";
-import { entwurfNachAdresse, offenerText, textInAdresse, zaehlerText } from "./ListenFilter.tsx";
+import { entwurfNachAdresse, textInAdresse, zaehlerText } from "./ListenFilter.tsx";
 
 describe("Zähler rechts in der Filterleiste (#1974)", () => {
   const buchungen = ["Buchung", "Buchungen"] as const;
@@ -13,19 +13,6 @@ describe("Zähler rechts in der Filterleiste (#1974)", () => {
   it("nennt mit Filter, wie viele von allen passen", () => {
     expect(zaehlerText(3, 9, buchungen)).toBe("3 von 9 Buchungen");
     expect(zaehlerText(0, 9, buchungen)).toBe("0 von 9 Buchungen");
-  });
-});
-
-describe("Getippter Text auf dem Weg in die Adresse", () => {
-  it("hält den Text, bis die Adresse ihn hat", () => {
-    expect(offenerText("miet", "")).toBe("miet");
-    expect(offenerText("miete", "miet")).toBe("miete");
-    expect(offenerText("", "miete")).toBe("");
-  });
-
-  it("gibt die Adresse frei, sobald sie den Text hat, damit Zurück und „Filter zurücksetzen“ das Feld leeren", () => {
-    expect(offenerText("miete", "miete")).toBeNull();
-    expect(offenerText(null, "")).toBeNull();
   });
 });
 

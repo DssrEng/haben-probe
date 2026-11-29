@@ -98,7 +98,7 @@ function JournalPage() {
         {entries.length === 0 ? (
           <JournalLeer inhaber={inhaber} />
         ) : (
-          <JournalTabelle entries={filter.gefiltert} period={period} rolle={user.role} aktion={aktion} />
+          <JournalTabelle entries={filter.gefiltert} period={period} rolle={user.role} aktion={aktion} zuruecksetzen={filter.zuruecksetzen} />
         )}
       </section>
     </>
@@ -126,7 +126,11 @@ function useJournalFilter(entries: Entry[]) {
   }, [entries, herkunft, account, query]);
   const counts: Record<string, number> = {};
   for (const e of entries) counts[e.sourceType] = (counts[e.sourceType] ?? 0) + 1;
-  return { query, setQuery, account, setAccount, herkunft, setHerkunft, counts, gefiltert };
+  const zuruecksetzen = () => {
+    setQuery("");
+    setAccount("");
+  };
+  return { query, setQuery, account, setAccount, herkunft, setHerkunft, counts, gefiltert, zuruecksetzen };
 }
 
 /** Suche, Herkunft (Auswahl: bis zu 15 Werte, nur die des Monats) und Kontonummer, rechts die Zahl der Buchungen */

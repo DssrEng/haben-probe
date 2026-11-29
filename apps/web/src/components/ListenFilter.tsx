@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { z } from "zod/mini";
+import { offenerEntwurf } from "../lib/suchziel.ts";
 import { Field } from "./Field.tsx";
 
 /**
@@ -39,18 +40,13 @@ export function zaehlerText(gezeigt: number, gesamt: number, [einzahl, mehrzahl]
   return gezeigt === gesamt ? `${gesamt} ${einheit}` : `${gezeigt} von ${gesamt} ${einheit}`;
 }
 
-/** Getippter Text, der noch nicht in der Adresse steht; `null`, sobald die Adresse ihn hat, danach gilt wieder sie */
-export function offenerText(entwurf: string | null, adresse: string): string | null {
-  return entwurf === adresse ? null : entwurf;
-}
-
 /**
  * Getippter Text, nachdem sich die Adresse geändert hat: Kam der neue Stand vom Feld selbst (`geschrieben`), bleibt
  * weiter Getipptes stehen; kam er von außen (Zurück, „Filter zurücksetzen“), gilt die Adresse, auch wenn das Feld
  * gerade noch auf die Pause wartet.
  */
 export function entwurfNachAdresse(entwurf: string | null, adresse: string, geschrieben: string | null): string | null {
-  return adresse === geschrieben ? offenerText(entwurf, adresse) : null;
+  return adresse === geschrieben ? offenerEntwurf(entwurf, adresse) : null;
 }
 
 /**
@@ -71,7 +67,7 @@ export function useTextInAdresse(adresse: string | undefined, schreibe: (wert: s
     setEntwurf((alt) => entwurfNachAdresse(alt, stand, geschrieben.current));
   }, [stand]);
   useEffect(() => {
-    const offen = offenerText(entwurf, stand);
+    const offen = offenerEntwurf(entwurf, stand);
     if (offen === null) return setEntwurf(null);
     const timer = setTimeout(() => {
       geschrieben.current = offen;
