@@ -8,7 +8,7 @@ import { Field } from "../../components/Field.tsx";
 import { UploadButton } from "../../components/UploadButton.tsx";
 import type { PspDaten } from "../../components/ZahlungsdienstleisterFormular.tsx";
 import { errorMessage } from "../../lib/format.ts";
-import { dateiWeg, istStore, type PspWeg, wegHinweis } from "../../lib/psp-wege.ts";
+import { dateiWeg, istStore, type PspWeg, wegHinweis, wegLabel } from "../../lib/psp-wege.ts";
 import { addProviderAccount, importStatements } from "../../server/functions/bank.ts";
 import { hatMarktplatzKonto } from "./-bank-daten.ts";
 import { SchrittKarte } from "./-bank-einrichtung.tsx";
@@ -23,13 +23,6 @@ export type { KontoWahl };
  * Konto, Datei mit der Anleitung des Formats, Ergebnis. Den Rahmen und die Schrittleiste stellt die Route
  * (bank_.verbinden.$anbieter.tsx); den Weg über die API die Schritte in -bank-einrichtung.tsx.
  */
-
-const WEG_LABEL: Record<PspWeg, string> = {
-  api: "Über die API",
-  datei: "Mit Exportdatei",
-  bereich: "Unter Verbindungen",
-  konto: "Nur Konto",
-};
 
 /** Schritt „Weg“: über die API, mit Datei oder unter Verbindungen */
 export function WegSchritt({
@@ -64,7 +57,7 @@ export function WegSchritt({
               <label className="checkbox">
                 <input type="radio" name={id} value={w} checked={weg === w} onChange={() => setWeg(w)} aria-describedby={`${id}-${w}`} />
                 <span>
-                  {WEG_LABEL[w]}
+                  {wegLabel(w, provider)}
                   {i === 0 && wege.length > 1 && w === "api" ? " (empfohlen)" : ""}
                 </span>
               </label>
@@ -94,8 +87,9 @@ export function WegSchritt({
 }
 
 /**
- * Schritt „Konto“: Marktplatz (Amazon), Name und Konto in Haben. Mit Datei geht es weiter, ohne legt „Konto anlegen“ es an.
- * Für einen Marktplatz, für den es schon ein Konto gibt, fragt es vorher nach (wie „Konto hinzufügen“).
+ * Schritt „Konto“: Marktplatz (Amazon), Name und Konto in Haben. Mit Datei geht es weiter, ohne legt „Konto anlegen“ es an;
+ * `kontoZuerst` legt es auch mit Weg an (Amazon über die SP-API, #1947). Für einen Marktplatz, für den es schon ein Konto
+ * gibt, fragt es vorher nach (wie „Konto hinzufügen“).
  */
 export function KontoSchritt({
   provider,
@@ -104,6 +98,7 @@ export function KontoSchritt({
   nummer,
   von,
   nurKonto,
+  kontoZuerst = false,
   wahl,
   onZurueck,
   onWeiter,
@@ -115,6 +110,8 @@ export function KontoSchritt({
   von: number;
   /** Ohne Datei: der Schritt legt das Konto an und führt zu ihm */
   nurKonto: boolean;
+  /** Legt das Konto in diesem Schritt an, ohne den Hinweis von „Nur Konto“ (Amazon über die SP-API) */
+  kontoZuerst?: boolean;
   wahl: KontoWahl | null;
   onZurueck: (() => void) | null;
   onWeiter: (wahl: KontoWahl) => void;
@@ -128,7 +125,7 @@ export function KontoSchritt({
   const neu = werte.kontoId === null;
 
   async function weiter() {
-    if (!nurKonto) return onWeiter(werte);
+    if (!nurKonto && !kontoZuerst) return onWeiter(werte);
     setBusy(true);
     setFehler(null);
     try {
@@ -213,7 +210,7 @@ export function KontoSchritt({
             </Link>
           )}
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {nurKonto && neu ? "Konto anlegen" : "Weiter"}
+            {(nurKonto || kontoZuerst) && neu ? "Konto anlegen" : "Weiter"}
           </button>
         </div>
       </form>
