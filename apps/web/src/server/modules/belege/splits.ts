@@ -33,7 +33,7 @@ export const splitInputSchema = z.object({
   /** Freie Beschreibung der Zeile (#1975); nicht angegeben oder leer = keine Beschreibung */
   description: z.string().trim().max(200).default(""),
   /** Nur an einem Privatanteil (#1975): Platz (ab 1) seiner Ausgangsposition in derselben Liste; null = kein Verweis */
-  abgespaltenVon: z.number().int().min(1).max(50).nullable().default(null),
+  gehoertZu: z.number().int().min(1).max(50).nullable().default(null),
 });
 
 export type SplitInput = z.output<typeof splitInputSchema>;

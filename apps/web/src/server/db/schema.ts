@@ -2566,20 +2566,21 @@ export const documentSplits = pgTable(
      */
     originalNet: bigint("original_net", { mode: "number" }).$type<Cents>(),
     /**
-     * Nur an einem Privatanteil (#1975): die Position desselben Belegs, von der er abgespalten ist. Gespeichert bleibt der
-     * Betrag; den Prozentsatz rechnet die Ansicht aus Anteil und Ausgangsposition. Höchstens ein Anteil je Position, die
-     * Ausgangsposition ist selbst kein Anteil und keine Entnahme, beide haben denselben Satz (Trigger
-     * haben_check_split_abgespalten_von, 0359). Wird die Ausgangsposition gelöscht, bleibt der Anteil als gewöhnliche
-     * Entnahme stehen: Ein Verweis darf keine Beträge mitnehmen. Ohne Standardwert, damit ältere Siegel gültig bleiben.
+     * Position desselben Belegs, zu der diese gehört (#1975, docs/adr/positionen-gehoert-zu.md). Heute nur ein
+     * Privatanteil (CHECK): die Position, von der er abgespalten ist. Gespeichert bleibt der Betrag; den Prozentsatz
+     * rechnet die Ansicht aus Anteil und Ausgangsposition. Höchstens ein Anteil je Position, die Ausgangsposition gehört
+     * selbst zu keiner und ist keine Entnahme, beide haben denselben Satz (Trigger haben_check_split_gehoert_zu, 0363).
+     * Wird die Ausgangsposition gelöscht, bleibt der Anteil als gewöhnliche Entnahme stehen: Ein Verweis darf keine
+     * Beträge mitnehmen. Ohne Standardwert, damit ältere Siegel gültig bleiben.
      */
-    abgespaltenVon: uuid("abgespalten_von").references((): AnyPgColumn => documentSplits.id, { onDelete: "set null" }),
+    gehoertZu: uuid("gehoert_zu").references((): AnyPgColumn => documentSplits.id, { onDelete: "set null" }),
   },
   (t) => [
     uniqueIndex("document_splits_position").on(t.documentId, t.position),
-    uniqueIndex("document_splits_abgespalten_von").on(t.abgespaltenVon),
+    uniqueIndex("document_splits_gehoert_zu").on(t.gehoertZu),
     check(
-      "document_splits_abgespalten_von_entnahme",
-      sql`${t.abgespaltenVon} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.abgespaltenVon} <> ${t.id})`,
+      "document_splits_gehoert_zu_entnahme",
+      sql`${t.gehoertZu} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.gehoertZu} <> ${t.id})`,
     ),
   ],
 );

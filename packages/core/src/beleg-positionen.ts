@@ -24,7 +24,7 @@ export interface Satzposition {
   /** Nur bei Fremdwährung: Netto der Position laut Beleg */
   originalNet?: Cents | null;
   /** Nur an einem Privatanteil: Platz (ab 1) seiner Ausgangsposition in derselben Liste (verweisIssues) */
-  abgespaltenVon?: number | null;
+  gehoertZu?: number | null;
 }
 
 /** Satz einer Position, wenn der Beleg noch keine Beträge hat: die Kategorie soll trotzdem stehen bleiben */
@@ -35,7 +35,7 @@ const istEntnahme = (zeile: { category: string | null }) => zeile.category === P
 /**
  * Positionen aus der früheren Form eines Belegs: je Satz eine Position der Kategorie, mit Privatanteil daneben eine
  * Position `privatentnahme` mit dem privaten Teil von Netto und Steuer, bei Fremdwährung auch des Nettos laut Beleg. Die
- * Entnahme folgt ihrer Position und verweist auf sie (`abgespaltenVon`). Die betriebliche Position bleibt auch mit 0
+ * Entnahme folgt ihrer Position und verweist auf sie (`gehoertZu`). Die betriebliche Position bleibt auch mit 0
  * stehen (100 % privat), damit die Kategorie erhalten bleibt; eine Entnahme ganz ohne Betrag entfällt. Ohne Beträge,
  * aber mit Kategorie steht eine Position zu 19 % mit 0.
  */
@@ -54,7 +54,7 @@ export function positionenAusSaetzen(
     result.push({ category, taxRate, net: netto.business, tax: steuer.business, ...mitOriginal(original?.business) });
     if (netto.private === 0 && steuer.private === 0 && (original?.private ?? 0) === 0) continue;
     // Altbestand mit Kategorie privatentnahme am Beleg: eine Entnahme gehört zu keiner Entnahme (verweisIssues)
-    const verweis = category === PRIVATENTNAHME ? {} : { abgespaltenVon: result.length };
+    const verweis = category === PRIVATENTNAHME ? {} : { gehoertZu: result.length };
     result.push({ category: PRIVATENTNAHME, taxRate, net: netto.private, tax: steuer.private, ...mitOriginal(original?.private), ...verweis });
   }
   return result;
@@ -62,15 +62,15 @@ export function positionenAusSaetzen(
 
 /**
  * Was gegen die Verweise der Privatanteile auf ihre Ausgangsposition spricht (#1975); leere Liste = sie passen.
- * `abgespaltenVon` ist der Platz (ab 1) der Ausgangsposition in derselben Liste, also immer im selben Beleg. Ein Anteil ist
+ * `gehoertZu` ist der Platz (ab 1) der Ausgangsposition in derselben Liste, also immer im selben Beleg. Ein Anteil ist
  * eine Entnahme mit dem Satz seiner Position, die Position ist selbst weder Anteil noch Entnahme, und sie hat höchstens
- * einen Anteil. Dieselben Regeln prüft die Datenbank (Trigger haben_check_split_abgespalten_von).
+ * einen Anteil. Dieselben Regeln prüft die Datenbank (Trigger haben_check_split_gehoert_zu).
  */
-export function verweisIssues(positionen: readonly { category: string | null; taxRate: BasisPoints; abgespaltenVon?: number | null }[]): string[] {
+export function verweisIssues(positionen: readonly { category: string | null; taxRate: BasisPoints; gehoertZu?: number | null }[]): string[] {
   const issues: string[] = [];
   const gesehen = new Set<number>();
   positionen.forEach((position, i) => {
-    const von = position.abgespaltenVon;
+    const von = position.gehoertZu;
     if (von === undefined || von === null) return;
     const name = `Position ${i + 1}`;
     const ausgang = Number.isInteger(von) && von !== i + 1 ? positionen[von - 1] : undefined;
@@ -78,8 +78,8 @@ export function verweisIssues(positionen: readonly { category: string | null; ta
       issues.push(`${name}: Der Privatanteil verweist auf keine andere Position dieses Belegs`);
       return;
     }
-    if (!istEntnahme(position)) issues.push(`${name}: Nur eine Privatentnahme kann von einer Position abgespalten sein`);
-    if (istEntnahme(ausgang) || (ausgang.abgespaltenVon ?? null) !== null)
+    if (!istEntnahme(position)) issues.push(`${name}: Nur eine Privatentnahme kann zu einer anderen Position gehören`);
+    if (istEntnahme(ausgang) || (ausgang.gehoertZu ?? null) !== null)
       issues.push(`${name}: Ein Privatanteil gehört zu einer Position, die selbst keine Entnahme ist`);
     if (ausgang.taxRate !== position.taxRate) issues.push(`${name}: Ein Privatanteil hat den Steuersatz seiner Position`);
     if (gesehen.has(von)) issues.push(`Position ${von} hat mehr als einen Privatanteil`);
