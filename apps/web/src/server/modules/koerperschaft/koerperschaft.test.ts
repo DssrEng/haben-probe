@@ -289,6 +289,35 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
       await kst.saveKapgAngaben(actor, 2025, { ...angaben, verlustvortragKst: 500_000 });
       expect((await kst.kapgSteuernJahr(2025))!.angaben).toMatchObject({ verlustvortragKst: 500_000 });
     }, 30_000);
+
+    it(`${rechtsform}: Rückstellung des Jahres und für Vorjahre in einer Buchung sperrt die Angaben des Jahres (#2119)`, async () => {
+      await setup(kontenrahmen, "soll");
+      await sql`update company set rechtsform = ${rechtsform}`;
+      const angaben = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
+      await book("2025-03-01", [
+        [k.bank, 2_000_000, 0],
+        [k.erloes, 0, 2_000_000],
+      ]);
+      // Eine Abschlussbuchung von Hand: Körperschaftsteuer 2025 und eine Nachzahlung für 2022 an die Rückstellung
+      await buchhaltung.createManualEntry(
+        actor,
+        {
+          date: "2025-12-31",
+          description: "Steuerrückstellungen 31.12.2025",
+          lines: [
+            { account: k.kst, debit: 300_000, credit: 0 },
+            { account: k.kstVorjahre, debit: 10_000, credit: 0 },
+            { account: k.rKst, debit: 0, credit: 310_000 },
+          ],
+        },
+        today,
+      );
+      await kst.saveKapgAngaben(actor, 2025, angaben);
+      await buchhaltung.closeYear(actor, 2025, today);
+      expect((await kst.kapgSteuernJahr(2025))!.sperre).toBe(
+        "2025 ist abgeschlossen und eine Steuerrückstellung für das Jahr gebucht; die Angaben lassen sich nicht mehr ändern.",
+      );
+    }, 30_000);
   });
 
   it("Mindesthebesatz je Erhebungszeitraum: 200 % bis 2026, 280 % ab 2027, auch im Vorschlag aus dem Vorjahr", async () => {
