@@ -44,7 +44,7 @@ Die Knopfarten (#30, `styles.css`):
 
 | Klasse | Wofür |
 | --- | --- |
-| `btn btn-primary` | Eine Hauptaktion je Karte bzw. Kopf. |
+| `btn btn-primary` | Eine Hauptaktion je Karte bzw. Kopf. An der festgeschriebenen Rechnung nur der nächste Schritt (`naechsterSchritt`: senden oder mahnen), bei Erledigtem keiner. |
 | `btn` | Alle übrigen Aktionen. |
 | `btn btn-danger` | Löschen, Entfernen, Stornieren, Widerrufen, Abo beenden, Ausschalten. |
 | `btn btn-destructive` | Bestätigung von Unumkehrbarem im `ConfirmDialog` (`danger`): voll in Rot. |
@@ -280,7 +280,7 @@ Hinweis und Fehler gehen als `hint` und `error` an `Field`, das `aria-describedb
 
 Seltenes steht eingeklappt, Gesetztes in der Überschrift („Weitere Angaben: EUR · fällig 30.11.2026“), und ein Fehler an einem Feld darin klappt den Bereich auf, auch einer vom Server; was jeder Beleg oder Kontakt braucht, bleibt draußen. Beim Beleg (`WeitereAngaben`) und beim Kontakt (`ContactWeitereAngaben`) gilt das Muster; den Feldnamen eines Fehlers nennt `felder` (`UserError`, bei Zod-Prüfungen der Pfad), nie der Meldungstext.
 
-Im Formular gilt dasselbe für ganze Abschnitte (`EinklappAbschnitt`, Klasse `.form-section-zu`): Die Überschrift ist die Zeile zum Aufklappen, mindestens 48px hoch, mit `›` davor und dem Gesetzten dahinter. Die Seite hält den Zustand, damit ein Fehler oder ein Link mit Anker den Abschnitt aufklappen kann; die Felder bleiben zugeklappt im Formular und gehen beim Speichern mit. Auch ein Bereich unmittelbar auf der Seite, ohne Formular, steht so eingeklappt; als Kind von `<main>` rückt er nicht ein (`.main > .form-section-zu`). In der Spalte einer Seite (`.stack > .form-section-zu`) steht er ohne Trennlinie, die Auskunft bündig unter der Überschrift: „Schon anders abgegeben?“ mit dem Abgabevermerk. Steht er direkt unter der Seitenüberschrift, ohne `h2` davor (der GiroCode am Beleg), bekommt er mit `ebene={2}` eine `h2` statt der `h3`, damit die Folge der Überschriften keine Stufe überspringt. Sein Anfangszustand folgt der Lage: Er steht offen, wenn er der nächste Schritt ist (ohne ERiC oder ohne eigene Hersteller-ID ist Mein ELSTER der Hauptweg), sonst zu; die Wahl der Nutzerin gewinnt.
+Im Formular gilt dasselbe für ganze Abschnitte (`EinklappAbschnitt`, Klasse `.form-section-zu`): Die Überschrift ist die Zeile zum Aufklappen, mindestens 48px hoch, mit `›` davor und dem Gesetzten dahinter. Die Seite hält den Zustand, damit ein Fehler oder ein Link mit Anker den Abschnitt aufklappen kann; die Felder bleiben zugeklappt im Formular und gehen beim Speichern mit. Auch ein Bereich unmittelbar auf der Seite, ohne Formular, steht so eingeklappt; als Kind von `<main>` rückt er nicht ein (`.main > .form-section-zu`). In der Spalte einer Seite (`.stack > .form-section-zu`) steht er ohne Trennlinie, die Auskunft bündig unter der Überschrift: „Schon anders abgegeben?“ mit dem Abgabevermerk, „Rest ausbuchen“ mit dem offenen Betrag der Rechnung (ohne Rückfrage beim Ausbuchen, es lässt sich aufheben). Steht er direkt unter der Seitenüberschrift, ohne `h2` davor (der GiroCode am Beleg), bekommt er mit `ebene={2}` eine `h2` statt der `h3`, damit die Folge der Überschriften keine Stufe überspringt. Sein Anfangszustand folgt der Lage: Er steht offen, wenn er der nächste Schritt ist (ohne ERiC oder ohne eigene Hersteller-ID ist Mein ELSTER der Hauptweg), sonst zu; die Wahl der Nutzerin gewinnt.
 
 ### Ablauf
 
@@ -305,6 +305,10 @@ Text, der auf dem Beleg fett, kursiv oder unterstrichen stehen kann, wird in `Fo
 Das Blatt setzt Typst aus derselben Vorlage wie das PDF (`RenderedSheet`), es gibt keinen Nachbau in HTML. Eine Änderung am Aussehen eines Belegs gehört deshalb in die Vorlage unter `packages/einvoice/templates/`. Das Papier bleibt in jedem Theme weiß und liegt wie eine Karte auf dem Grund (`--ground`), mit mehrstufigem Schatten aus `--paper-shadow`; in dunklen Themes hält eine helle Haarlinie die Kante, weil ein Schatten auf Dunkel kaum trägt. Das Bild ersetzt den Text nicht: Für Screenreader steht derselbe Inhalt versteckt daneben (`sheetText`, bei der Mahnung `dunningSheetText`). Lässt sich das Blatt nicht setzen, steht darüber ein `banner-danger` mit **Erneut versuchen**. Er entsteht beim Tippen und trägt deshalb `role="status"`, nicht `alert` (siehe [Felder](#felder)); sein Text beginnt immer mit „Die Vorschau ließ sich nicht erzeugen.“, damit er sich von einer Meldung zum Speichern unterscheidet. Dahinter steht die Meldung des Servers; bei einem Netzfehler oder einer Fehlerseite des Reverse Proxys „Haben ist gerade nicht erreichbar.“ statt deren Text.
 
 `components/DocumentPreview.tsx` ist die Hülle für alle Editoren mit Dokumentvorschau (#357), für Rechnung, Angebot und Mahnung: `useDocumentPreview` hält den Modus, `PreviewButton` ist der Split-Button im Seitenkopf, `PreviewLayout` stellt Formular und Vorschau nebeneinander oder öffnet die Überblendung als `<dialog>`. Ob Anheften geht und was ohne gespeicherte Wahl gilt, entscheidet die Breite des Editors (`previewLayout` in `lib/vorschau.ts`, Mindestbreiten dort und in `.preview-layout`). Die Wahl liegt im `localStorage` (`haben-vorschau`). Die Vorschau steht nur im Dokument, wenn sie zu sehen ist.
+
+### Gespeichertes PDF
+
+Festgeschriebene Rechnung, Angebot und Beleg zeigen ihr gespeichertes PDF mit `PdfVorschau`: ein Rahmen und darunter **PDF öffnen** in einem eigenen Tab, für Browser, die eingebettet nur die erste Seite zeigen; am Handy nur der Knopf. Meldet der Browser `navigator.pdfViewerEnabled === false`, bliebe der Rahmen leer: Dann steht dort eine Karte mit einem Satz, **PDF herunterladen** und **PDF öffnen**, und kein Rahmen lädt das PDF.
 
 ## Barrierefreiheit
 
