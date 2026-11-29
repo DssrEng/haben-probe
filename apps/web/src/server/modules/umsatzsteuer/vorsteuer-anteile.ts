@@ -87,7 +87,7 @@ export async function parkart(tx: Tx, documentId: string): Promise<"vorsteuer" |
 /**
  * Erledigter Betrag, der die Vorsteuer berichtigt: Zuordnungen, Verrechnungen und Kursdifferenzen, ohne ausgebuchtes
  * Skonto und ohne Kursdifferenzen vor `ausfuehrung` (sie ziehen nichts: Sie sind keine Zahlung, § 16 Abs. 6 UStG).
- * Mit `vor` nur Ausgleiche vor diesem Tag, an ihrem Wirktag (§ 13b, #2181: Was erst nach der Ausführung gezahlt ist, ist
+ * Mit `vor` nur Ausgleiche vor diesem Tag, an ihrem Wirktag (#2181, #2202: Was erst nach der Ausführung gezahlt ist, ist
  * keine Vorauszahlung, auch wenn es zuerst zugeordnet wurde). Vorzeichen wie in `settledOn` (Gutschrift positiv).
  */
 export async function steuerlichAusgeglichen(tx: Tx, documentId: string, ausfuehrung: string | null, vor: string | null = null): Promise<number> {
@@ -200,7 +200,8 @@ export async function vorsteuerAnteile(
   // Trägt der Beleg Zeilen privatentnahme, steht deren Anteil schon beim Buchen nicht auf dem Zwischenkonto (#1975);
   // sonst gilt der Privatanteil in Prozent
   const privat = belegPrivat(doc.privateShare, (await entnahmeZeilen([doc.id], tx)).get(doc.id) ?? []);
-  const ziel = paidTaxShares(totals, (await steuerlichAusgeglichen(tx, doc.id, ausfuehrung)) + amount).map((s) => {
+  // Vor der Ausführung zählt nur, was vor ihr gezahlt ist, auch wenn eine spätere Zahlung zuerst zugeordnet wurde (#2202)
+  const ziel = paidTaxShares(totals, (await steuerlichAusgeglichen(tx, doc.id, ausfuehrung, ausfuehrung)) + amount).map((s) => {
     const gesamt = totals.taxes.find((t) => t.rate === s.rate);
     return {
       rate: s.rate,
