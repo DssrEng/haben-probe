@@ -10,7 +10,9 @@ import {
   Optionsliste,
   optionId,
   useOptionsliste,
-  zeilenVon,
+  aktionenId,
+  type OptionsAktion,
+  zeilenMitAktionen,
 } from "./Optionsliste.tsx";
 
 export interface AuswahlOption {
@@ -46,7 +48,7 @@ export function Auswahl({
   optionen,
   gruppen,
   inhalt,
-  fusszeile,
+  aktionen = [],
   bleibtOffen = false,
   onProbe,
   platzhalter = "Bitte wählen",
@@ -66,7 +68,8 @@ export function Auswahl({
   /** Statt `optionen`: Einträge unter Überschriften */
   gruppen?: AuswahlGruppe[];
   inhalt?: (eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined;
-  fusszeile?: ReactNode;
+  /** Aktionen in der Fußzeile, nach den Einträgen per Pfeiltaste erreichbar; Enter oder Klick lösen sie aus, Tab nie */
+  aktionen?: OptionsAktion[];
   bleibtOffen?: boolean;
   onProbe?: (value: string | null) => void;
   /** Steht im Knopf, solange nichts gewählt ist */
@@ -85,10 +88,17 @@ export function Auswahl({
 
   const listenGruppen = zuGruppen(gruppen ?? [{ titel: "", optionen: optionen ?? [] }], value);
   const eintraege = alleEintraege(listenGruppen);
-  const zeilen = zeilenVon(eintraege);
+  const zeilen = zeilenMitAktionen(eintraege, aktionen);
   const gewaehlt = eintraege.findIndex((eintrag) => eintrag.gewaehlt);
   // Wie bei <select> meldet nur ein anderer Wert eine Änderung; denselben noch einmal zu wählen, schließt nur
-  const liste = useOptionsliste({ zeilen, gewaehlt, bleibtOffen, onWaehle: (key) => key !== value && onChange(key), onProbe });
+  const liste = useOptionsliste({
+    zeilen,
+    gewaehlt,
+    bleibtOffen,
+    onWaehle: (key) => key !== value && onChange(key),
+    onProbe,
+    onAktion: (key) => aktionen.find((aktion) => aktion.key === key)?.run(),
+  });
 
   useEffect(() => {
     if (liste.offen && liste.aktiv >= 0)
@@ -110,7 +120,7 @@ export function Auswahl({
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={liste.offen}
-        aria-controls={liste.offen ? listId : undefined}
+        aria-controls={liste.offen ? (aktionen.length > 0 ? `${listId} ${aktionenId(listId)}` : listId) : undefined}
         aria-activedescendant={liste.offen && liste.aktiv >= 0 ? optionId(listId, liste.aktiv) : undefined}
         aria-describedby={describedBy}
         aria-invalid={invalid}
@@ -146,7 +156,7 @@ export function Auswahl({
           inhalt={inhalt}
           haken
           leer={<p className="combobox-note">Keine Einträge</p>}
-          fusszeile={fusszeile}
+          aktionen={aktionen}
         />
       )}
     </div>
@@ -170,12 +180,13 @@ function zuGruppen(gruppen: AuswahlGruppe[], value: string | null): OptionsGrupp
 
 /** Tasten auf dem Knopf (`auswahlTaste`) und der Sprung per Buchstabe zum passenden Eintrag */
 function useAuswahlTasten(liste: ReturnType<typeof useOptionsliste>, zeilen: Zeile[], gewaehlt: number) {
+  const optionen = zeilen.filter((zeile) => !zeile.aktion).length;
   const getippt = useRef<Getippt>({ text: "", zeit: 0 });
 
   function springe(zeichen: string) {
     getippt.current = weiterTippen(getippt.current, zeichen, Date.now());
     const ziel = sprungZiel(
-      zeilen.map((zeile) => zeile.label),
+      zeilen.flatMap((zeile) => (zeile.aktion ? [] : [zeile.label])),
       liste.offen ? liste.aktiv : gewaehlt,
       getippt.current.text,
     );
@@ -188,7 +199,7 @@ function useAuswahlTasten(liste: ReturnType<typeof useOptionsliste>, zeilen: Zei
     const taste = auswahlTaste(
       event.key,
       { alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey },
-      { offen: liste.offen, aktiv: liste.aktiv, anzahl: zeilen.length, gewaehlt, tippt: tipptNoch(getippt.current, Date.now()) },
+      { offen: liste.offen, aktiv: liste.aktiv, anzahl: optionen, aktionen: zeilen.length - optionen, gewaehlt, tippt: tipptNoch(getippt.current, Date.now()) },
     );
     if (!taste) return;
     if (taste.prevent) event.preventDefault();

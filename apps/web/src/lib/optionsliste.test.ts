@@ -42,6 +42,23 @@ describe("listeSchritt: Probe", () => {
   });
 });
 
+describe("listeSchritt: Aktionen der Fußzeile", () => {
+  const mitAktion = { ...kontext, zeilen: [...ZEILEN, { key: "anlegen", label: "Neu anlegen", gesperrt: false, aktion: true as const }] };
+
+  it("zeigt auf einer Aktion keine Probe", () => {
+    expect(listeSchritt(offenAuf(3), { typ: "bewegen", zeile: 4 }, mitAktion)).toEqual({ zustand: offenAuf(4), probe: null });
+  });
+
+  it("löst mit Enter oder Klick aus und schließt, ohne etwas zu wählen", () => {
+    expect(listeSchritt(offenAuf(4), { typ: "waehlen", zeile: 4 }, mitAktion)).toEqual({ zustand: zu, probe: null, ausgeloest: "anlegen" });
+    expect(listeSchritt(offenAuf(4), { typ: "waehlen", zeile: 4 }, { ...mitAktion, bleibtOffen: true }).zustand).toEqual(zu);
+  });
+
+  it("löst mit Tab nie aus, Tab schließt nur", () => {
+    expect(listeSchritt(offenAuf(4), { typ: "waehlen", zeile: 4, schliessen: true }, mitAktion)).toEqual({ zustand: zu, probe: null });
+  });
+});
+
 describe("listeSchritt: gesperrte Einträge", () => {
   it("lässt sich ansteuern, aber nicht wählen", () => {
     expect(listeSchritt(offenAuf(2), { typ: "waehlen", zeile: 2 }, kontext)).toEqual({ zustand: offenAuf(2) });
@@ -79,13 +96,24 @@ describe("auswahlTaste", () => {
     expect(auswahlTaste("ArrowUp", alt, geschlossen)).toBeNull();
   });
 
-  it("bewegt offen ohne Umlauf", () => {
-    expect(auswahlTaste("ArrowDown", ohneMod, { ...offen, aktiv: 3 })).toMatchObject({ aktion: "bewegen", zeile: 3 });
-    expect(auswahlTaste("ArrowUp", ohneMod, { ...offen, aktiv: 0 })).toMatchObject({ aktion: "bewegen", zeile: 0 });
+  it("bewegt offen mit Umlauf wie die Combobox, Bild auf und ab ohne", () => {
+    expect(auswahlTaste("ArrowDown", ohneMod, { ...offen, aktiv: 3 })).toMatchObject({ aktion: "bewegen", zeile: 0 });
+    expect(auswahlTaste("ArrowUp", ohneMod, { ...offen, aktiv: 0 })).toMatchObject({ aktion: "bewegen", zeile: 3 });
     expect(auswahlTaste("ArrowDown", ohneMod, offen)).toMatchObject({ aktion: "bewegen", zeile: 2 });
     expect(auswahlTaste("PageDown", ohneMod, offen)).toMatchObject({ aktion: "bewegen", zeile: 3 });
     expect(auswahlTaste("PageUp", ohneMod, offen)).toMatchObject({ aktion: "bewegen", zeile: 0 });
     expect(auswahlTaste("End", ohneMod, offen)).toMatchObject({ aktion: "bewegen", zeile: 3 });
+  });
+
+  it("geht mit den Pfeilen über die Optionen hinaus in die Aktionen und zurück; Pos1 und Ende bleiben bei den Optionen", () => {
+    const mitAktionen = { ...offen, aktionen: 2 };
+    expect(auswahlTaste("ArrowDown", ohneMod, { ...mitAktionen, aktiv: 3 })).toMatchObject({ zeile: 4 });
+    expect(auswahlTaste("ArrowDown", ohneMod, { ...mitAktionen, aktiv: 5 })).toMatchObject({ zeile: 0 });
+    expect(auswahlTaste("ArrowUp", ohneMod, { ...mitAktionen, aktiv: 4 })).toMatchObject({ zeile: 3 });
+    expect(auswahlTaste("ArrowUp", ohneMod, { ...mitAktionen, aktiv: 0 })).toMatchObject({ zeile: 5 });
+    expect(auswahlTaste("End", ohneMod, { ...mitAktionen, aktiv: 0 })).toMatchObject({ zeile: 3 });
+    expect(auswahlTaste("End", ohneMod, { ...geschlossen, aktionen: 2 })).toMatchObject({ aktion: "oeffnen", zeile: 3 });
+    expect(auswahlTaste("PageDown", ohneMod, { ...mitAktionen, aktiv: 1 })).toMatchObject({ zeile: 5 });
   });
 
   it("übernimmt mit Enter, Leertaste und Alt+Pfeil hoch; Tab übernimmt und lässt den Fokus weitergehen", () => {

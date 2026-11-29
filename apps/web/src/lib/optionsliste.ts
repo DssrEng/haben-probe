@@ -1,4 +1,4 @@
-import { normalize } from "./combobox.ts";
+import { moveActive, normalize } from "./combobox.ts";
 
 /**
  * Logik der aufgeklappten Liste ohne React (`components/Optionsliste.tsx`): welcher Eintrag aktiv ist, was eine Taste
@@ -10,6 +10,8 @@ export interface Zeile {
   key: string;
   label: string;
   gesperrt: boolean;
+  /** Aktion der Fußzeile (etwa „Neuen Kunden anlegen“): steht nach den Optionen, wird ausgelöst statt gewählt */
+  aktion?: true;
 }
 
 export interface ListeZustand {
@@ -32,12 +34,15 @@ export interface ListeSchritt {
   probe?: string | null;
   /** Übernommener Eintrag */
   gewaehlt?: string;
+  /** Ausgelöste Aktion der Fußzeile */
+  ausgeloest?: string;
 }
 
 /**
  * Ein Schritt der Liste. Pfeiltasten und Maus zeigen den aktiven Eintrag zur Probe, ein gesperrter zeigt keine; Klick
  * oder Enter übernehmen und beenden die Probe, Esc beendet sie ohne Übernahme und stellt so den vorherigen Wert zurück.
- * Ein gesperrter Eintrag lässt sich ansteuern, damit sein Grund vorgelesen wird, aber nicht wählen.
+ * Ein gesperrter Eintrag lässt sich ansteuern, damit sein Grund vorgelesen wird, aber nicht wählen. Eine Aktion der
+ * Fußzeile zeigt keine Probe; Enter oder Klick lösen sie aus und schließen die Liste, Tab löst sie nie aus.
  */
 export function listeSchritt(
   zustand: ListeZustand,
@@ -46,7 +51,7 @@ export function listeSchritt(
 ): ListeSchritt {
   const probeVon = (zeile: number) => {
     const eintrag = zeilen[zeile];
-    return eintrag && !eintrag.gesperrt && zeile !== gewaehlt ? eintrag.key : null;
+    return eintrag && !eintrag.gesperrt && !eintrag.aktion && zeile !== gewaehlt ? eintrag.key : null;
   };
   switch (ereignis.typ) {
     case "oeffnen": {
@@ -64,6 +69,10 @@ export function listeSchritt(
       // Ohne aktiven Eintrag schließt die Liste; ein gesperrter bleibt offen stehen, außer Tab geht weiter
       if (!eintrag || (eintrag.gesperrt && ereignis.schliessen)) return { zustand: { offen: false, aktiv: -1 }, probe: null };
       if (eintrag.gesperrt) return { zustand };
+      if (eintrag.aktion)
+        return ereignis.schliessen
+          ? { zustand: { offen: false, aktiv: -1 }, probe: null }
+          : { zustand: { offen: false, aktiv: -1 }, probe: null, ausgeloest: eintrag.key };
       const offen = bleibtOffen && !ereignis.schliessen;
       return { zustand: { offen, aktiv: offen ? ereignis.zeile : -1 }, probe: null, gewaehlt: eintrag.key };
     }
@@ -89,16 +98,25 @@ const SEITE = 10;
 /**
  * Tasten nach dem WAI-ARIA-Muster „Select-Only Combobox“ (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/):
  * Pfeile, Enter und Leertaste öffnen beim gewählten Eintrag, Pos1 und Ende beim ersten und letzten, ein Buchstabe beim
- * passenden. Offen bewegen Pfeile ohne Umlauf, Enter, Leertaste und Alt+Pfeil hoch übernehmen, Tab übernimmt und geht
- * weiter, Esc schließt ohne Übernahme. Während einer Eingabe zählt die Leertaste als Zeichen. null heißt: Die Liste
- * verbraucht die Taste nicht.
+ * passenden. Offen bewegen Pfeile mit Umlauf wie in der Combobox, über die Optionen hinaus in die Aktionen der Fußzeile;
+ * Pos1 und Ende bleiben bei den Optionen. Enter, Leertaste und Alt+Pfeil hoch übernehmen, Tab übernimmt und geht weiter,
+ * Esc schließt ohne Übernahme. Während einer Eingabe zählt die Leertaste als Zeichen. null heißt: Die Liste verbraucht
+ * die Taste nicht.
  */
 export function auswahlTaste(
   key: string,
   mod: { alt: boolean; ctrl: boolean; meta: boolean },
-  { offen, aktiv, anzahl, gewaehlt, tippt }: { offen: boolean; aktiv: number; anzahl: number; gewaehlt: number; tippt: boolean },
+  {
+    offen,
+    aktiv,
+    anzahl,
+    aktionen = 0,
+    gewaehlt,
+    tippt,
+  }: { offen: boolean; aktiv: number /** Optionen */; anzahl: number /** Aktionen der Fußzeile */; aktionen?: number; gewaehlt: number; tippt: boolean },
 ): AuswahlTaste | null {
   const letzte = Math.max(anzahl - 1, 0);
+  const alle = anzahl + aktionen;
   if (!offen) {
     if (key === "ArrowDown" || key === "ArrowUp" || key === "Enter" || key === " ") {
       if (key === "ArrowUp" && mod.alt) return null;
@@ -111,9 +129,9 @@ export function auswahlTaste(
   }
   switch (key) {
     case "ArrowDown":
-      return mod.alt ? { aktion: "bewegen", zeile: aktiv, prevent: true } : { aktion: "bewegen", zeile: Math.min(aktiv + 1, letzte), prevent: true };
+      return { aktion: "bewegen", zeile: mod.alt ? aktiv : moveActive(aktiv, alle, "ArrowDown"), prevent: true };
     case "ArrowUp":
-      return mod.alt ? { aktion: "waehlen", schliessen: true, prevent: true } : { aktion: "bewegen", zeile: Math.max(aktiv - 1, 0), prevent: true };
+      return mod.alt ? { aktion: "waehlen", schliessen: true, prevent: true } : { aktion: "bewegen", zeile: moveActive(aktiv, alle, "ArrowUp"), prevent: true };
     case "Home":
       return { aktion: "bewegen", zeile: 0, prevent: true };
     case "End":
@@ -121,7 +139,7 @@ export function auswahlTaste(
     case "PageUp":
       return { aktion: "bewegen", zeile: Math.max(aktiv - SEITE, 0), prevent: true };
     case "PageDown":
-      return { aktion: "bewegen", zeile: Math.min(aktiv + SEITE, letzte), prevent: true };
+      return { aktion: "bewegen", zeile: Math.min(aktiv + SEITE, Math.max(alle - 1, 0)), prevent: true };
     case "Enter":
       return { aktion: "waehlen", schliessen: false, prevent: true };
     case "Escape":

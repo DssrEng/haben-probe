@@ -82,13 +82,14 @@ describe("Optionsliste", () => {
     expect(html).toContain("<strong>B aktiv</strong>");
   });
 
-  it("stellt die Fußzeile als Gruppe „Aktionen“ neben die Liste, nicht als Option", () => {
+  it("stellt die Aktionen als Gruppe „Aktionen“ neben die Liste, nicht als Option, und zählt ihre Zeilen nach den Optionen", () => {
     const html = render([{ key: "g", eintraege: [{ key: "a", label: "A" }] }], {
-      fusszeile: createElement("button", { type: "button" }, "Neuen Kunden anlegen"),
+      aktionen: [{ key: "neu", label: "Neuen Kunden anlegen", icon: "plus", run: () => {} }],
     });
     expect(html).toMatch(
-      /<\/div><\/div><div role="group" aria-label="Aktionen" class="optionsliste-fuss"><button type="button">Neuen Kunden anlegen<\/button><\/div>/,
+      /<\/div><\/div><div id="l-aktionen" role="group" aria-label="Aktionen" class="optionsliste-fuss"><button id="l-1" type="button" tabindex="-1" class="combobox-option optionsliste-aktion active"><svg data-icon="plus"/,
     );
+    expect(html).toContain("<span>Neuen Kunden anlegen</span></button></div>");
     expect(html.match(/role="option"/g)).toHaveLength(1);
   });
 

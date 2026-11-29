@@ -236,6 +236,49 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert
   });
 });
 
+test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertaste, Alt+Pfeil hoch und Tab", async () => {
+  await newDraft(editors[0]);
+  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const aktiv = async () => page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`);
+  const steht = async (behandlung: keyof typeof TAX_TREATMENTS) => expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS[behandlung].label);
+  // Als Kleinunternehmer: Inland (steuerfrei, kleinunternehmer), EU (reverse_charge, eu_sonstige), außerhalb (drittland)
+  await feld.focus();
+  await feld.press("ArrowDown");
+  await steht("kleinunternehmer");
+  await feld.press("ArrowDown");
+  await steht("reverse_charge");
+  await feld.press("End");
+  await steht("drittland");
+  await feld.press("ArrowDown");
+  await steht("steuerfrei");
+  await feld.press("ArrowUp");
+  await steht("drittland");
+  await feld.press("PageUp");
+  await steht("steuerfrei");
+  await feld.press("PageDown");
+  await steht("drittland");
+  await feld.press("Home");
+  await steht("steuerfrei");
+  await feld.press(" ");
+  await expect(feld).toHaveText(TAX_TREATMENTS.steuerfrei.label);
+  await expect(feld).toHaveAttribute("aria-expanded", "false");
+
+  await feld.press("ArrowUp");
+  await steht("steuerfrei");
+  await feld.press("ArrowDown");
+  await feld.press("Alt+ArrowUp");
+  await expect(feld).toHaveText(TAX_TREATMENTS.kleinunternehmer.label);
+  await expect(feld).toHaveAttribute("aria-expanded", "false");
+
+  await feld.press("Enter");
+  await feld.press("ArrowDown");
+  await steht("reverse_charge");
+  await feld.press("Tab");
+  await expect(feld).toHaveText(TAX_TREATMENTS.reverse_charge.label);
+  await expect(feld).not.toBeFocused();
+  await auswaehlen(feld, TAX_TREATMENTS.kleinunternehmer.label);
+});
+
 test("Alte Befreiungstexte bleiben in Rechnung, Angebot und Serie ausdrücklich ungeklärt", async () => {
   for (const editor of editors) {
     await test.step(editor.kind, async () => {

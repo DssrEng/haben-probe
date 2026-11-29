@@ -16,6 +16,23 @@ export interface OptionsEintrag {
   className?: string;
 }
 
+/** Aktion der Fußzeile, etwa „Neuen Kunden anlegen“: keine Option, aber per Pfeiltaste erreichbar und mit Enter auszulösen */
+export interface OptionsAktion {
+  key: string;
+  label: string;
+  icon?: IconName;
+  run: () => void;
+}
+
+/** id der Fußzeile; `aria-controls` des steuernden Felds nennt sie neben der Liste */
+export const aktionenId = (listId: string) => `${listId}-aktionen`;
+
+/** Die Zeilen für `listeSchritt`: erst die Optionen, dann die Aktionen der Fußzeile */
+export const zeilenMitAktionen = (eintraege: readonly OptionsEintrag[], aktionen: readonly OptionsAktion[]): Zeile[] => [
+  ...zeilenVon(eintraege),
+  ...aktionen.map((aktion) => ({ key: aktion.key, label: aktion.label, gesperrt: false, aktion: true as const })),
+];
+
 /** Einträge unter einer Überschrift; ohne `titel` stehen sie ohne Gruppe in der Liste */
 export interface OptionsGruppe {
   key: string;
@@ -42,7 +59,7 @@ export const zeilenVon = (eintraege: readonly OptionsEintrag[]): Zeile[] =>
  * Zustand einer Liste, die ein Knopf oder ein Feld steuert: offen, aktiver Eintrag, Probe und Übernahme
  * (`listeSchritt`). `onProbe` bekommt den Eintrag, auf dem Pfeiltasten oder Maus stehen, und null, wenn wieder der
  * gewählte Wert gilt: nach der Wahl, mit Esc und wenn die Liste ohne Wahl schließt. `bleibtOffen` lässt die Liste nach
- * der Wahl offen, etwa um mehrere Farben nacheinander anzusehen.
+ * der Wahl offen, etwa um mehrere Farben nacheinander anzusehen. `onAktion` bekommt die ausgelöste Aktion der Fußzeile.
  */
 export function useOptionsliste({
   zeilen,
@@ -50,6 +67,7 @@ export function useOptionsliste({
   bleibtOffen = false,
   onWaehle,
   onProbe,
+  onAktion,
 }: {
   zeilen: readonly Zeile[];
   /** Index des gewählten Eintrags, -1 ohne */
@@ -57,6 +75,7 @@ export function useOptionsliste({
   bleibtOffen?: boolean;
   onWaehle: (key: string) => void;
   onProbe?: ((key: string | null) => void) | undefined;
+  onAktion?: ((key: string) => void) | undefined;
 }) {
   const [zustand, setZustand] = useState<ListeZustand>({ offen: false, aktiv: -1 });
   // Mehrere Schritte in einem Ereignis (öffnen, dann springen) sehen so den Stand des vorigen
@@ -67,6 +86,7 @@ export function useOptionsliste({
     setZustand(ergebnis.zustand);
     if (ergebnis.gewaehlt !== undefined) onWaehle(ergebnis.gewaehlt);
     if (ergebnis.probe !== undefined) onProbe?.(ergebnis.probe);
+    if (ergebnis.ausgeloest !== undefined) onAktion?.(ergebnis.ausgeloest);
   }
   return { ...zustand, schritt };
 }
@@ -77,8 +97,9 @@ export function useOptionsliste({
  * `aria-activedescendant` auf `optionId(id, aktiv)` setzt; ein Klick in die Liste nimmt ihm den Fokus nicht.
  *
  * `inhalt` zeichnet den Namen eines Eintrags selbst, Höhe, Hervorhebung, Haken, Beschreibung und Grund bleiben hier; gibt
- * es `undefined` zurück, gilt die Vorgabe (Bezeichnung und `meta`). Die Fußzeile ist eine eigene Gruppe „Aktionen“ aus Knöpfen oder Links,
- * keine Option: Enter nach einer Suche übernimmt so immer einen Treffer und legt nie etwas an.
+ * es `undefined` zurück, gilt die Vorgabe (Bezeichnung und `meta`). Die Aktionen stehen in der Fußzeile, einer eigenen
+ * Gruppe „Aktionen“ unter der Liste, keine Optionen: Enter nach einer Suche übernimmt so immer einen Treffer und legt nie
+ * etwas an. Sie zählen als Zeilen nach den Optionen (`optionId(id, optionen + k)`), Pfeiltasten erreichen sie.
  */
 export function Optionsliste({
   id,
@@ -92,7 +113,7 @@ export function Optionsliste({
   haken = false,
   leer,
   hinweise,
-  fusszeile,
+  aktionen = [],
   className,
 }: {
   /** id der Liste; die Zeilen heißen `optionId(id, zeile)` */
@@ -112,7 +133,7 @@ export function Optionsliste({
   leer?: ReactNode;
   /** Unter der Liste, etwa „50 von 120 Treffern“ */
   hinweise?: ReactNode;
-  fusszeile?: ReactNode;
+  aktionen?: readonly OptionsAktion[];
   className?: string;
 }) {
   let zeile = 0;
@@ -160,11 +181,7 @@ export function Optionsliste({
         </div>
       )}
       {hinweise}
-      {fusszeile != null && (
-        <div role="group" aria-label="Aktionen" className="optionsliste-fuss">
-          {fusszeile}
-        </div>
-      )}
+      <Aktionsleiste id={id} aktionen={aktionen} erste={alleEintraege(gruppen).length} aktiv={aktiv} onWaehle={onWaehle} onUeberfahren={onUeberfahren} />
     </div>
   );
 }
@@ -308,4 +325,45 @@ function useLage() {
     setLage((bisher) => (bisher?.oben === naechste.oben && bisher.maxHeight === naechste.maxHeight ? bisher : naechste));
   }, []);
   return { ref, lage };
+}
+
+/** Die Fußzeile mit den Aktionen; die Zeilen zählen nach den Optionen weiter */
+function Aktionsleiste({
+  id,
+  aktionen,
+  erste,
+  aktiv,
+  onWaehle,
+  onUeberfahren,
+}: {
+  id: string;
+  aktionen: readonly OptionsAktion[];
+  erste: number;
+  aktiv: number;
+  onWaehle: (zeile: number) => void;
+  onUeberfahren: ((zeile: number) => void) | undefined;
+}) {
+  if (aktionen.length === 0) return null;
+  return (
+    <div id={aktionenId(id)} role="group" aria-label="Aktionen" className="optionsliste-fuss">
+      {aktionen.map((aktion, k) => {
+        const index = erste + k;
+        return (
+          // Den Fokus behält das Feld (aria-activedescendant); per Maus bleibt es ein Knopf
+          <button
+            key={aktion.key}
+            id={optionId(id, index)}
+            type="button"
+            tabIndex={-1}
+            className={index === aktiv ? "combobox-option optionsliste-aktion active" : "combobox-option optionsliste-aktion"}
+            onClick={() => onWaehle(index)}
+            onMouseMove={onUeberfahren && index !== aktiv ? () => onUeberfahren(index) : undefined}
+          >
+            {aktion.icon && <Icon name={aktion.icon} size={16} />}
+            <span>{aktion.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
