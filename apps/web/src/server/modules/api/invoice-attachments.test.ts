@@ -324,5 +324,45 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Anhänge an Rechnungsentwürfen (#2
         await release();
       }
     }, 30_000);
+
+    it("Anhang zwischen Speichern und erneutem Lesen entfernt: 404, kein 500", async () => {
+      const { id } = await draft();
+      const t = await token(["rechnungen:entwuerfe"]);
+      const auditSql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+      const removerSql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+      let releaseAudit!: () => void;
+      const auditHeld = new Promise<void>((r) => (releaseAudit = r));
+      let auditLocked!: () => void;
+      const isAuditLocked = new Promise<void>((r) => (auditLocked = r));
+      const auditHolder = auditSql.begin(async (tx) => {
+        await tx`lock table audit_log in share mode`;
+        auditLocked();
+        await auditHeld;
+      });
+      try {
+        await isAuditLocked;
+        // Der Upload fügt die Zeile ein und wartet dann im Audit-Trigger auf die gehaltene Tabelle
+        const uploading = upload(t, id, pdf("gleich wieder weg"));
+        await waiting(1);
+        // Die zweite Verbindung will die Tabelle exklusiv und kommt direkt nach dem Commit des Uploads dran
+        const removing = removerSql.begin(async (tx) => {
+          await tx`select set_config('haben.actor', 'test:zweite-anfrage', true)`;
+          await tx`lock table invoice_attachments in access exclusive mode`;
+          await tx`delete from invoice_attachments where invoice_id = ${id}`;
+        });
+        await waiting(2);
+        releaseAudit();
+        await auditHolder;
+        await removing;
+        const result = await uploading;
+        expect(result.status, JSON.stringify(result.json)).toBe(404);
+        expect(result.json!.error!.message).toBe("Anhang nicht gefunden.");
+      } finally {
+        releaseAudit();
+        await auditHolder.catch(() => {});
+        await auditSql.end();
+        await removerSql.end();
+      }
+    }, 30_000);
   });
 });
