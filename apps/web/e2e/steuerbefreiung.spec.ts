@@ -137,19 +137,19 @@ for (const editor of editors) {
 }
 
 /**
- * Abstand in px zwischen der Mitte des Symbols vor dem Grund und der Mitte der Kleinbuchstaben in der ersten Zeile des
- * Grunds: Grundlinie minus halbe x-Höhe, gemessen mit einem leeren Element der Höhe 1ex auf der Grundlinie.
+ * Abstand in px zwischen der Mitte des Symbols vor dem Grund und der Mitte der Großbuchstaben in der ersten Zeile des
+ * Grunds: Grundlinie minus halbe Versalhöhe, gemessen mit einem leeren Element der Höhe 1cap auf der Grundlinie.
  */
 async function symbolVersatz(zeile: Locator): Promise<number> {
   return zeile.locator(".optionsliste-grund").evaluate((grund) => {
     const symbol = grund.querySelector("svg")!.getBoundingClientRect();
     const text = grund.lastElementChild!;
     const mass = document.createElement("span");
-    mass.style.cssText = "display: inline-block; width: 0; height: 1ex; vertical-align: baseline";
+    mass.style.cssText = "display: inline-block; width: 0; height: 1cap; vertical-align: baseline";
     text.prepend(mass);
-    const ex = mass.getBoundingClientRect();
+    const cap = mass.getBoundingClientRect();
     mass.remove();
-    return Math.abs(symbol.top + symbol.height / 2 - (ex.bottom - ex.height / 2));
+    return Math.abs(symbol.top + symbol.height / 2 - (cap.bottom - cap.height / 2));
   });
 }
 

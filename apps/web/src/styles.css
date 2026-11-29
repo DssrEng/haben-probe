@@ -479,10 +479,10 @@ code { overflow-wrap: anywhere; }
 .optionsliste-beschreibung { font-size: 12px; font-weight: 400; color: var(--muted); }
 /* Grau wie die Beschreibung: Warnfarbe zöge bei jedem Öffnen den Blick, auch wenn der Eintrag einen nicht betrifft */
 .optionsliste-grund { display: flex; align-items: flex-start; gap: 4px; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
-/* Das Symbol steht in einer Zeile der Schrift des Grunds und dort auf der Mitte der Kleinbuchstaben (vertical-align: middle),
-   auch wenn der Grund zweizeilig umbricht */
+/* Das Symbol steht in einer Zeile der Schrift des Grunds und dort mit seiner Mitte (14px, also 7px) auf halber Höhe der
+   Großbuchstaben über der Grundlinie, auch wenn der Grund zweizeilig umbricht */
 .optionsliste-grund-symbol { flex: none; }
-.optionsliste-grund-symbol svg { vertical-align: middle; }
+.optionsliste-grund-symbol svg { vertical-align: calc(0.5cap - 7px); }
 .combobox-option.gesperrt { color: var(--muted); cursor: default; }
 .combobox-option.gesperrt:hover:not(.active) { background: transparent; }
 .optionsliste-mit-haken .combobox-option { position: relative; padding-right: 36px; }
