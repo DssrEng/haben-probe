@@ -14,13 +14,16 @@ import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { type Entry, JournalTabelle } from "./-journal-tabelle.tsx";
 
+/** Konten haben vier bis acht Ziffern; das Feld nimmt nicht mehr an als die Adresse, sonst zeigte sie die Fehlerseite */
+const KONTO_STELLEN = 8;
+
 export const Route = createFileRoute("/_app/buchungen/")({
   validateSearch: z.object({
     jahr: z.optional(z.int()),
     monat: z.optional(z.int().check(z.minimum(1), z.maximum(12))),
     /** Filter über der Liste (DESIGN.md › Filter über Listen); sie laden nichts neu */
     herkunft: z.optional(z.enum(Object.keys(JOURNAL_SOURCE) as [JournalSource, ...JournalSource[]])),
-    konto: z.optional(textInAdresse(z.string().check(z.regex(/^\d{1,8}$/)))),
+    konto: z.optional(textInAdresse(z.string().check(z.regex(new RegExp(`^\\d{1,${KONTO_STELLEN}}$`))))),
     suche: z.optional(textInAdresse(z.string().check(z.maxLength(200)))),
   }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr, monat: search.monat }),
@@ -153,7 +156,14 @@ function JournalFilter({ filter, gesamt }: { filter: JournalFilterStand; gesamt:
       </Field>
       <Field label="Kontonummer" hideLabel className="filter-konto">
         {(control) => (
-          <input {...control} value={account} onChange={(e) => setAccount(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Kontonummer" />
+          <input
+            {...control}
+            value={account}
+            onChange={(e) => setAccount(e.target.value.replace(/\D/g, "").slice(0, KONTO_STELLEN))}
+            maxLength={KONTO_STELLEN}
+            inputMode="numeric"
+            placeholder="Kontonummer"
+          />
         )}
       </Field>
     </FilterLeiste>
