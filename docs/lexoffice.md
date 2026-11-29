@@ -246,7 +246,7 @@ Die Zahlung muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren 
 
 ### Was nicht übernommen wird
 
-Übernehmen lassen sich nur Rechnungen aus dem Rechnungsmodul und Ausgabebelege, die am Stichtag offen waren. Heute offene Belege mit einem Datum nach dem Stichtag stehen ebenfalls in der Liste, lassen sich aber nicht übernehmen. Statt des Knopfs steht der Grund da, wenn einer dieser Punkte zutrifft:
+Übernehmen lassen sich nur Rechnungen aus dem Rechnungsmodul und Ausgabebelege, die am Stichtag offen waren. Offene Gutschriften und Einnahmebelege sowie heute offene Belege mit einem Datum nach dem Stichtag stehen ebenfalls in der Liste, lassen sich aber nicht übernehmen. Statt des Knopfs steht der Grund da, wenn einer dieser Punkte zutrifft:
 
 | Hinweis | Was du tun kannst |
 | --- | --- |
@@ -256,7 +256,10 @@ Die Zahlung muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren 
 | Stand am Stichtag unklar | Nach dem Stichtag steht eine Zahlung ohne Datum oder eine Zahlungsart, die Haben nicht kennt; in Lexware Office prüfen und von Hand erfassen |
 | Steuersatz, den Haben nicht kennt | Haben kennt 19 %, 7 % und 0 % |
 | Umsatzsteuer an das Finanzamt | Die Zahlung im Bankabgleich als „Umsatzsteuer an das Finanzamt“ zuordnen (eine Sondervorauszahlung als „Sondervorauszahlung (Dauerfristverlängerung)“), siehe oben |
-| Betrag nicht positiv | Gutschriften werden nicht übernommen |
+| Gutschrift | Die Rückzahlung bzw. Zahlung in Haben [direkt buchen](bank.md#direkt-buchen). Bei Soll-Versteuerung hat Lexware Office die Minderung der Umsatzsteuer schon angemeldet, bei Ist-Versteuerung zählt sie erst mit der Rückzahlung |
+| Einnahmebeleg | Kein Beleg aus dem Rechnungsmodul, also keine Rechnung in Haben: den Zahlungseingang direkt buchen, mit der Umsatzsteuer wie bei der Gutschrift |
+| Privatentnahme bzw. Privateinlage, Darlehen, Gesellschafter, Steuern vom Einkommen, Geldtransit | Weder Einnahme noch Ausgabe, wie im [Abgleich](#einordnung-bei-gmbh-und-ug): die Zahlung im Bankabgleich der genannten Art zuordnen |
+| Betrag nicht positiv | Rechnung oder Ausgabebeleg über 0 € oder weniger: von Hand erfassen |
 | keine Datei aus Lexoffice | Erst die Datei in Lexware Office anhängen und erneut abrufen |
 | XML der E-Rechnung fehlt | Erneut abrufen; bei der Sicherung das Skript noch einmal laufen lassen und die neue Sicherung hochladen |
 | Datei fehlt in der Sicherung | Eine neue Sicherung mit der fehlenden Datei importieren |
