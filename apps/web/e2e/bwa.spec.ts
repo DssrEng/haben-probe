@@ -148,6 +148,11 @@ test("BWA: Hinweis auf Unvollständiges führt zur Bank (#1635)", async ({ page 
     .filter({ hasText: "1 Zahlungseingang im Zeitraum noch nicht zugeordnet; fehlt in den Erlösen, wenn es eine Einnahme ist." });
   await expect(hinweis).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Rechnungsentw" })).toHaveCount(0);
-  await hinweis.getByRole("link", { name: "Zur Bank" }).click();
+  // Das Einzelunternehmen rechnet nach Zahlung (Form 43): Der offene Eingang verfälscht die Zahlen und steht für sich, seine Aktion
+  // ist ein neutraler Knopf rechts (DESIGN.md, Hinweis mit Aktion)
+  await expect(hinweis).toHaveClass(/\bbanner-aktion\b/);
+  const zurBank = hinweis.getByRole("link", { name: "Zur Bank" });
+  await expect(zurBank).toHaveClass(/^btn btn-sm$/);
+  await zurBank.click();
   await expect(page).toHaveURL(/\/bank\?konto=alle$/);
 });

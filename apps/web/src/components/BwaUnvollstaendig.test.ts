@@ -1,6 +1,11 @@
 import type { UnvollstaendigHinweis } from "@haben/core";
-import { describe, expect, it } from "vitest";
-import { ziel, zieleImBuendel } from "./BwaUnvollstaendig.tsx";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to, className }: { children: ReactNode; to: string; className?: string }) => createElement("a", { href: to, className }, children),
+}));
+import { BwaUnvollstaendig, ziel, zieleImBuendel } from "./BwaUnvollstaendig.tsx";
 
 /* Wohin die Hinweise der BWA auf Unvollständiges führen (#1635) */
 
@@ -49,5 +54,36 @@ describe("zieleImBuendel", () => {
       { to: "/bank", search: { konto: "alle" } },
       null,
     ]);
+  });
+});
+
+describe("BwaUnvollstaendig", () => {
+  const zeitraum = { von: "2026-04-01", bis: "2026-04-30" };
+  const html = (hinweise: UnvollstaendigHinweis[], rolle = "inhaber") => renderToStaticMarkup(createElement(BwaUnvollstaendig, { hinweise, zeitraum, rolle }));
+  const visa = { id: "k1", name: "Visa", bis: "2026-04-10" };
+
+  it("ein Hinweis allein hat seine Aktion als neutralen Knopf rechts (DESIGN.md, Hinweis mit Aktion)", () => {
+    // Warnung und ruhiger Hinweis stehen je für sich: jeder mit Knopf, keiner mit btn-primary
+    const seite = html([hinweis("konto", "/bank", { ton: "warn", konten: [visa] }), hinweis("belege", "/belege")]);
+    expect(seite.match(/class="banner( banner-info)? banner-aktion"/g)).toHaveLength(2);
+    expect(seite).toContain('<a href="/bank" class="btn btn-sm">Zur Bank</a></div>');
+    expect(seite).toContain('<a href="/belege" class="btn btn-sm">Zu den Belegen</a></div>');
+    expect(seite).not.toContain("btn-primary");
+  });
+
+  it("im Bündel bleiben die Aktionen Links im Text", () => {
+    const seite = html([hinweis("belege", "/belege"), hinweis("rechnungsentwuerfe", "/rechnungen")]);
+    expect(seite).toContain('class="banner-list"');
+    expect(seite).not.toContain("btn");
+    expect(seite).not.toContain("banner-aktion");
+    expect(seite).toContain('<a href="/belege">Zu den Belegen</a></li>');
+    expect(seite).toContain('<a href="/rechnungen">Zu den Rechnungen</a></li>');
+  });
+
+  it("ohne Recht auf die Seite kein Knopf: die Steuerberatung sieht die Bank nicht, die Belege schon", () => {
+    const seite = html([hinweis("konto", "/bank", { ton: "warn", konten: [visa] }), hinweis("belege", "/belege")], "steuerberatung");
+    expect(seite).not.toContain("Zur Bank");
+    expect(seite).toContain('<div class="banner" role="status">');
+    expect(seite).toContain('<a href="/belege" class="btn btn-sm">Zu den Belegen</a>');
   });
 });

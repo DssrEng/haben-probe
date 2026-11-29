@@ -36,47 +36,56 @@ export function zieleImBuendel(hinweise: readonly UnvollstaendigHinweis[]): (Zie
 
 /**
  * Was im Zeitraum der BWA noch fehlt (#1635), wie die Hinweise der Voranmeldung (-zeitraum-hinweise.tsx): Was die Zahlen
- * verfälscht, steht je als eigener Hinweis, was sie nur verfälschen kann, gebündelt in einem. Den Link sieht nur, wer die
+ * verfälscht, steht je als eigener Hinweis, was sie nur verfälschen kann, gebündelt in einem. Steht ein Hinweis allein, ist
+ * seine eine Aktion ein Knopf rechts (DESIGN.md, Hinweis mit Aktion), im Bündel ein Link im Text. Den Weg sieht nur, wer die
  * Seite öffnen darf; die Steuerberatung etwa sieht die Bank nicht.
  */
 export function BwaUnvollstaendig({ hinweise, zeitraum, rolle }: { hinweise: readonly UnvollstaendigHinweis[]; zeitraum: Zeitraum; rolle: string }) {
-  const inhalt = (h: UnvollstaendigHinweis, z: Ziel | null) => (
-    <>
-      {unvollstaendigText(h, zeitraum)}
-      {z && siehtSeite(rolle, z.to) && (
-        <>
-          {" "}
-          <Link to={z.to} search={z.search}>
-            {ZIEL[z.to]}
+  const erlaubt = (z: Ziel | null) => (z && siehtSeite(rolle, z.to) ? z : null);
+  const einzeln = (h: UnvollstaendigHinweis) => {
+    const knopf = erlaubt(ziel(h));
+    return (
+      <div key={h.art} className={`banner${h.ton === "info" ? " banner-info" : ""}${knopf ? " banner-aktion" : ""}`} role="status">
+        <Icon name={h.ton === "info" ? "info" : "alert"} />
+        <span>{unvollstaendigText(h, zeitraum)}</span>
+        {knopf && (
+          <Link to={knopf.to} search={knopf.search} className="btn btn-sm">
+            {ZIEL[knopf.to]}
           </Link>
-        </>
-      )}
-    </>
-  );
+        )}
+      </div>
+    );
+  };
+  const imBuendel = (h: UnvollstaendigHinweis, z: Ziel | null) => {
+    const link = erlaubt(z);
+    return (
+      <>
+        {unvollstaendigText(h, zeitraum)}
+        {link && (
+          <>
+            {" "}
+            <Link to={link.to} search={link.search}>
+              {ZIEL[link.to]}
+            </Link>
+          </>
+        )}
+      </>
+    );
+  };
   const ruhig = hinweise.filter((h) => h.ton === "info");
   const ruhigZiele = zieleImBuendel(ruhig);
   return (
     <>
-      {hinweise
-        .filter((h) => h.ton === "warn")
-        .map((h) => (
-          <div key={h.art} className="banner" role="status">
-            <Icon name="alert" />
-            <span>{inhalt(h, ziel(h))}</span>
-          </div>
-        ))}
-      {ruhig.length > 0 && (
+      {hinweise.filter((h) => h.ton === "warn").map(einzeln)}
+      {ruhig.length === 1 && einzeln(ruhig[0]!)}
+      {ruhig.length > 1 && (
         <div className="banner banner-info" role="status">
           <Icon name="info" />
-          {ruhig.length === 1 ? (
-            <span>{inhalt(ruhig[0]!, ruhigZiele[0] ?? null)}</span>
-          ) : (
-            <ul className="banner-list">
-              {ruhig.map((h, i) => (
-                <li key={h.art}>{inhalt(h, ruhigZiele[i] ?? null)}</li>
-              ))}
-            </ul>
-          )}
+          <ul className="banner-list">
+            {ruhig.map((h, i) => (
+              <li key={h.art}>{imBuendel(h, ruhigZiele[i] ?? null)}</li>
+            ))}
+          </ul>
         </div>
       )}
     </>
