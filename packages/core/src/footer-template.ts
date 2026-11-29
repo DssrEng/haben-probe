@@ -179,10 +179,15 @@ function footerLine(line: FormattedTextRun[], values: FooterValues, alignValues:
   const separator = text.indexOf(VALUE_SEPARATOR);
   if (separator < 0 || !text.slice(0, separator).trim()) return { runs: filled };
 
-  const label = filledRuns(unescapePipes(sliceRuns(line, 0, separator + 1)), values, false) ?? emptyLine();
-  const runs = filledRuns(unescapePipes(sliceRuns(line, separator + VALUE_SEPARATOR.length)), values, false);
+  const fillCell = (start: number, end?: number) => {
+    const runs = filledRuns(unescapePipes(sliceRuns(line, start, end)), values, false) ?? [];
+    const text = plainLine(runs);
+    return sliceRuns(runs, text.length - text.trimStart().length, text.trimEnd().length);
+  };
+  const label = fillCell(0, separator + 1);
+  const runs = fillCell(separator + VALUE_SEPARATOR.length);
   // Ein Wert links kann eine Pflichtangabe sein. Bei leerer rechter Zelle bleibt er sichtbar.
-  return runs && !isEmptyLine(runs) ? { label, runs } : { runs: label };
+  return runs.length > 0 ? { label, runs } : { runs: label };
 }
 
 /** Leere Zeilen am Ende fallen weg: Zu sehen sind sie nicht, und unten bündig verschöben sie die Spalte nach oben */
