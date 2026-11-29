@@ -23,7 +23,7 @@ describe("sevAccountCategory: Standardkonten ohne eigene Kategorie", () => {
   it.each([
     ["2110", "7310", "Zinsaufwendungen für kurzfristige Verbindlichkeiten"],
     ["2120", "7320", "Zinsaufwendungen für langfristige Verbindlichkeiten"],
-    ["4194", "6036", "Pauschale Steuern und Abgaben für Sachzuwendungen und Dienstleistungen an Minijobber"],
+    ["4194", "6036", "Pauschale Steuer für Minijobber"],
     ["4195", "6035", "Löhne für Minijobs"],
     ["4730", "6740", "Ausgangsfrachten"],
     ["4390", "6430", "Sonstige Abgaben"],
