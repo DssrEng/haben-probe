@@ -38,7 +38,8 @@ export function offGridDeclarations(css: string): Finding[] {
  * oder Zeichenkette dastehen; was sich erst zur Laufzeit ergibt (Variable, Bedingung), sieht die Prüfung nicht.
  */
 const STYLE_ATTRIBUTE = /\bstyle=\{/g;
-const STYLE_PROPERTY = /(?<=[{,]\s*)((?:padding|margin)(?:[A-Z][A-Za-z]*)?|gap|rowGap|columnGap)\s*:\s*(-?\d*\.?\d+(?![\w.])|"[^"\n]*"|'[^'\n]*'|`[^`]*`)/g;
+const STYLE_PROPERTY =
+  /(?<=[{,]\s*)((?:padding|margin)(?:[A-Z][A-Za-z]*)?|gap|rowGap|columnGap)\s*:\s*(-?\d*\.?\d+(?![\w.])(?!\s*[-+*/?])|"[^"\n]*"|'[^'\n]*'|`[^`]*`)/g;
 
 /** Inhalt von `style={…}` mit seiner Stelle im Text */
 function styleExpressions(tsx: string): { start: number; code: string }[] {

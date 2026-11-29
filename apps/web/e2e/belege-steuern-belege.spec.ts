@@ -1151,39 +1151,45 @@ test("Beleg am Tablet quer: Kontrollkästchen bleiben 44px hoch, mit Maus 28px",
   const tablet = await browser.newContext({ storageState, viewport, hasTouch: true });
   const maus = await browser.newContext({ storageState, viewport });
   const seite = await tablet.newPage();
-  await seite.goto("/belege");
-  await seite.waitForLoadState("networkidle");
-  await seite
-    .locator("input[type=file][multiple]")
-    .setInputFiles([{ name: "tablet-kaestchen.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürohaus Nord GmbH") }]);
-  await expect(seite.getByText("tablet-kaestchen.jpg: abgelegt.")).toBeVisible();
-  await seite
-    .getByRole("link", { name: /tablet-kaestchen\.jpg/ })
-    .first()
-    .click();
-  await seite.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await seite.waitForLoadState("networkidle");
-  const hoehen = (p: Page) =>
-    p
-      .locator(".doc-editor label.checkbox")
-      .evaluateAll((zeilen) => zeilen.filter((z) => z.getClientRects().length > 0).map((z) => z.getBoundingClientRect().height));
+  try {
+    await seite.goto("/belege");
+    await seite.waitForLoadState("networkidle");
+    await seite
+      .locator("input[type=file][multiple]")
+      .setInputFiles([{ name: "tablet-kaestchen.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürohaus Nord GmbH") }]);
+    await expect(seite.getByText("tablet-kaestchen.jpg: abgelegt.")).toBeVisible();
+    await seite
+      .getByRole("link", { name: /tablet-kaestchen\.jpg/ })
+      .first()
+      .click();
+    await seite.waitForURL(/belege\/[0-9a-f-]{36}$/);
+    await seite.waitForLoadState("networkidle");
+    const hoehen = (p: Page) =>
+      p
+        .locator(".doc-editor label.checkbox")
+        .evaluateAll((zeilen) => zeilen.filter((z) => z.getClientRects().length > 0).map((z) => z.getBoundingClientRect().height));
 
-  expect(await seite.evaluate(() => matchMedia("(pointer: coarse)").matches), "Touch-Gerät").toBe(true);
-  const touch = await hoehen(seite);
-  expect(touch.length).toBeGreaterThan(0);
-  expect(Math.min(...touch)).toBeGreaterThanOrEqual(44);
+    expect(await seite.evaluate(() => matchMedia("(pointer: coarse)").matches), "Touch-Gerät").toBe(true);
+    await expect(seite.locator(".doc-editor label.checkbox").first()).toBeVisible();
+    const touch = await hoehen(seite);
+    expect(touch.length).toBeGreaterThan(0);
+    expect(Math.min(...touch)).toBeGreaterThanOrEqual(44);
 
-  const mitMaus = await maus.newPage();
-  await mitMaus.goto(seite.url());
-  await mitMaus.waitForLoadState("networkidle");
-  expect(Math.max(...(await hoehen(mitMaus)))).toBeLessThan(44);
-
-  // Nicht buchen: Die folgenden Tests zählen die Belege und Auswertungen
-  await seite.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(seite, "Beleg löschen");
-  await seite.waitForURL(/\/belege$/);
-  await tablet.close();
-  await maus.close();
+    const mitMaus = await maus.newPage();
+    await mitMaus.goto(seite.url());
+    await mitMaus.waitForLoadState("networkidle");
+    await expect(mitMaus.locator(".doc-editor label.checkbox").first()).toBeVisible();
+    expect(Math.max(...(await hoehen(mitMaus)))).toBeLessThan(44);
+  } finally {
+    // Nicht buchen: Die folgenden Tests zählen die Belege und Auswertungen; auch nach einem Fehler weg damit
+    if (/belege\/[0-9a-f-]{36}$/.test(seite.url())) {
+      await seite.getByRole("button", { name: "Löschen", exact: true }).click();
+      await bestaetigen(seite, "Beleg löschen");
+      await seite.waitForURL(/\/belege$/);
+    }
+    await tablet.close();
+    await maus.close();
+  }
 });
 
 test("Lieferant im Kontaktverzeichnis und im Beleg auswählen", async ({ browser }) => {

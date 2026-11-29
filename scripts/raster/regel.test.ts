@@ -50,7 +50,8 @@ describe("offGridInlineStyles", () => {
   });
 
   it("lässt Werte auf dem Raster, andere Einheiten, andere Eigenschaften und Ausdrücke durch", () => {
-    const tsx = '<div style={{ padding: "0 12px", margin: -8, gap: "0.5rem", width: 6, minHeight: 28, borderRadius: 10, gap: size, padding: wide ? 6 : 8 }} />';
+    const tsx =
+      '<div style={{ padding: "0 12px", margin: -8, gap: "0.5rem", width: 6, minHeight: 28, borderRadius: 10, gap: size, padding: wide ? 6 : 8, margin: 6 + extra }} />';
     expect(offGridInlineStyles(tsx)).toEqual([]);
   });
 

@@ -125,7 +125,6 @@ export function AlleWaehlen({ gewaehlt, gesamt, onChange }: { gewaehlt: number; 
     <label className="checkbox">
       <input
         type="checkbox"
-        className="row-check"
         ref={(el) => {
           if (el) el.indeterminate = gewaehlt > 0 && gewaehlt < gesamt;
         }}

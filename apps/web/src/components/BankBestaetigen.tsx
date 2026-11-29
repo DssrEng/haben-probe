@@ -70,7 +70,7 @@ export function BestaetigenLeiste({ b }: { b: Bestaetigen }) {
     <>
       <div className="tx-confirm-bar">
         <label className="checkbox">
-          <input type="checkbox" className="row-check" checked={alle} onChange={(e) => b.setAlle(e.target.checked)} disabled={b.busy} />
+          <input type="checkbox" checked={alle} onChange={(e) => b.setAlle(e.target.checked)} disabled={b.busy} />
           <span>{markierenText(b.markierbar.length)}</span>
         </label>
         <button type="button" className="btn btn-primary btn-sm" disabled={b.busy || b.marked.size === 0} onClick={() => void b.confirm([...b.marked])}>
