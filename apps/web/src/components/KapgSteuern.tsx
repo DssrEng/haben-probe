@@ -28,8 +28,8 @@ const betrag = (text: string) => (text.trim() === "" ? 0 : (parseEuro(text) ?? 0
 
 /**
  * Körperschaft- und Gewerbesteuer des Jahres: Angaben, Rechnung, Rückstellungen buchen. Nach dem Abschluss bleiben die
- * Angaben änderbar, bis der Server eine Sperre meldet (`data.sperre`); dann sind Felder und Knopf gesperrt und der Grund
- * steht über dem Knopf (DESIGN.md, Gesperrte Knöpfe).
+ * Angaben änderbar, bis der Server eine Sperre meldet (`data.sperre`); dann sind die Felder gesperrt, der Knopf fehlt und
+ * ein Satz nennt den Grund (DESIGN.md, Gesperrte Knöpfe).
  */
 export function KapgSteuern({ year, data, closed }: { year: number; data: KapgSteuernData; closed: boolean }) {
   const router = useRouter();
@@ -70,7 +70,7 @@ export function KapgSteuern({ year, data, closed }: { year: number; data: KapgSt
         die klärt die Steuerberatung.
       </p>
       <form ref={form} noValidate onSubmit={submit} aria-label="Angaben zur Körperschaft- und Gewerbesteuer" style={{ maxWidth: 520 }}>
-        <fieldset className="fieldset-plain stack" style={{ gap: 12 }} disabled={data.sperre !== null}>
+        <fieldset className="fieldset-plain stack" style={{ gap: 12 }} disabled={data.sperre !== null} aria-describedby={data.sperre ? sperreId : undefined}>
           <Field label="Hebesatz der Gemeinde (%)" hint={`In ganzen Prozent, ${year} mindestens ${mindestHebesatz(year)} %.`} error={error("hebesatz")}>
             {(control) => <input {...control} inputMode="numeric" value={hebesatz} onChange={(e) => setHebesatz(e.target.value)} required />}
           </Field>
@@ -88,16 +88,17 @@ export function KapgSteuern({ year, data, closed }: { year: number; data: KapgSt
               {vorschlagHinweis(year, data.angaben.hebesatz, data.angehobenVon)}
             </p>
           )}
-          {data.sperre && (
+          {data.sperre ? (
             <p id={sperreId} className="small" style={{ margin: 0 }}>
               {data.sperre}
             </p>
+          ) : (
+            <div className="actions">
+              <button type="submit" className="btn" disabled={busy}>
+                Angaben speichern
+              </button>
+            </div>
           )}
-          <div className="actions">
-            <button type="submit" className="btn" disabled={busy || data.sperre !== null} aria-describedby={data.sperre ? sperreId : undefined}>
-              Angaben speichern
-            </button>
-          </div>
         </fieldset>
       </form>
 

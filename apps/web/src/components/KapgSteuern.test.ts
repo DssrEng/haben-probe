@@ -19,7 +19,7 @@ it("zeigt die negative Gewerbesteuer-Hinzurechnung in der Rechnung zum Gewerbeer
   expect(gewerbeertrag).toBe(formatEuro(500_000));
 });
 
-it("Nach dem Abschluss: ohne Sperre lassen sich die Angaben speichern, mit Sperre steht der Grund über dem Knopf und die Felder sind gesperrt (#2119)", () => {
+it("Nach dem Abschluss: ohne Sperre lassen sich die Angaben speichern, mit Sperre sind die Felder gesperrt, der Knopf fehlt und ein Satz nennt den Grund (#2119)", () => {
   const angaben = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
   const steuern = kapgSteuern("SKR04", 2025, [], 0, angaben);
   const render = (sperre: string | null) =>
@@ -31,8 +31,8 @@ it("Nach dem Abschluss: ohne Sperre lassen sich die Angaben speichern, mit Sperr
 
   const grund = "2025 ist abgeschlossen und eine Steuerrückstellung für das Jahr gebucht; die Angaben lassen sich nicht mehr ändern.";
   const gesperrt = render(grund);
-  expect(gesperrt).toMatch(/<fieldset class="fieldset-plain stack"[^>]*disabled=""/);
-  const id = gesperrt.match(/<p id="([^"]+)"[^>]*>([^<]+)<\/p><div class="actions">/);
-  expect(id?.[2]).toBe(grund);
-  expect(gesperrt).toMatch(new RegExp(`<button type="submit" class="btn" disabled="" aria-describedby="${id?.[1]}">Angaben speichern</button>`));
+  const fieldset = gesperrt.match(/<fieldset class="fieldset-plain stack"[^>]*disabled=""[^>]*aria-describedby="([^"]+)"/);
+  expect(fieldset).not.toBeNull();
+  expect(gesperrt).toContain(`<p id="${fieldset?.[1]}" class="small" style="margin:0;">${grund}</p></fieldset>`);
+  expect(gesperrt).not.toContain("Angaben speichern");
 });

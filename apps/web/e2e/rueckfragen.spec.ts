@@ -838,7 +838,7 @@ test("Navigation: auf den Verbindungen ist nur „Verbindungen“ markiert, nich
   await expect(bank).not.toHaveAttribute("aria-current", "page");
 });
 
-test("Abgeschlossenes Jahr mit gebuchter Steuerrückstellung: Angaben gesperrt, der Grund steht über dem Knopf (#2119)", async () => {
+test("Abgeschlossenes Jahr mit gebuchter Steuerrückstellung: Angaben gesperrt, ohne Knopf, ein Satz nennt den Grund (#2119)", async () => {
   // Zuletzt, weil danach nichts mehr ins Vorjahr gebucht werden kann; die Rückstellung kommt aus dem Test oben
   await go(`/abschluss/${VORJAHR}`);
   await page.getByRole("button", { name: `${VORJAHR} abschließen` }).click();
@@ -851,10 +851,9 @@ test("Abgeschlossenes Jahr mit gebuchter Steuerrückstellung: Angaben gesperrt, 
 
   const steuern = page.getByRole("form", { name: "Angaben zur Körperschaft- und Gewerbesteuer" });
   const grund = `${VORJAHR} ist abgeschlossen und eine Steuerrückstellung für das Jahr gebucht; die Angaben lassen sich nicht mehr ändern.`;
-  const speichern = steuern.getByRole("button", { name: "Angaben speichern" });
   await expect(steuern.getByText(grund)).toBeVisible();
-  await expect(speichern).toBeDisabled();
-  await expect(speichern).toHaveAccessibleDescription(grund);
+  await expect(steuern.getByRole("button", { name: "Angaben speichern" })).toHaveCount(0);
+  await expect(steuern.getByRole("group")).toHaveAccessibleDescription(grund);
   await expect(steuern.getByLabel("Hebesatz der Gemeinde (%)")).toBeDisabled();
   await expect(steuern.getByLabel(/^Verlustvortrag Körperschaftsteuer/)).toBeDisabled();
 });
