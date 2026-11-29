@@ -7,6 +7,7 @@ import {
   EXPENSE_CATEGORIES,
   hatEigenschaft,
   KAPG_STEUER_KONTEN,
+  STEUER_KONTEN,
   type ExpenseCategory,
 } from "@haben/core";
 import { RANGES, type Kontenrahmen } from "../datev.ts";
@@ -32,7 +33,7 @@ import { RANGES, type Kontenrahmen } from "../datev.ts";
  */
 
 /** Art eines neutralen Kontos für den Abgleich je Jahr; dieselben Werte wie LegacyAccountKind in @haben/core */
-export type SevAccountKind = "privat" | "geldtransit" | "darlehen" | "kapital" | "gesellschafter" | "ertragsteuern" | "umsatzsteuer";
+export type SevAccountKind = "privat" | "geldtransit" | "darlehen" | "kapital" | "gesellschafter" | "ertragsteuern" | "umsatzsteuer" | "sondervorauszahlung";
 
 export type SevAccountCategory =
   | { art: "ausgabe"; kategorie: ExpenseCategory; name: string }
@@ -55,18 +56,38 @@ const NEUTRAL_NAMES = {
   einlage: ["Privateinlagen", "privat"],
   privatsteuern: ["Privatsteuern", "privat"],
   spenden: ["Zuwendungen, Spenden", "privat"],
+  sonderausgabenBeschraenkt: ["Sonderausgaben beschränkt", "privat"],
+  sonderausgabenUnbeschraenkt: ["Sonderausgaben unbeschränkt", "privat"],
+  belastungen: ["Außergewöhnliche Belastungen", "privat"],
   geldtransit: ["Geldtransit", "geldtransit"],
   ustVorauszahlung: ["Umsatzsteuer-Vorauszahlungen", "umsatzsteuer"],
-  sondervorauszahlung: ["Umsatzsteuer-Vorauszahlungen 1/11", "umsatzsteuer"],
+  ustVorjahr: ["Umsatzsteuerverbindlichkeiten Vorjahr", "umsatzsteuer"],
+  ustFruehereJahre: ["Umsatzsteuerverbindlichkeiten frühere Jahre", "umsatzsteuer"],
+  // Eigene Art: der Bankabgleich bucht die Sondervorauszahlung auf ihr eigenes Konto, nicht auf die Vorauszahlungen
+  sondervorauszahlung: ["Umsatzsteuer-Vorauszahlungen 1/11", "sondervorauszahlung"],
 } as const satisfies Record<string, readonly [string, SevAccountKind]>;
 
 type NeutralKey = keyof typeof NEUTRAL_NAMES;
 
 /** Neutrale Konten, die Haben selbst nicht bebucht */
 const OWN = {
-  SKR03: { kapital: "0800", privatsteuern: "1810", darlehenForderung: ["1550", "1551", "1555"] },
-  SKR04: { kapital: "2900", privatsteuern: "2150", darlehenForderung: ["1360", "1361", "1365"] },
-} as const satisfies Record<Kontenrahmen, { kapital: string; privatsteuern: string; darlehenForderung: readonly string[] }>;
+  SKR03: {
+    kapital: "0800",
+    privatsteuern: "1810",
+    darlehenForderung: ["1550", "1551", "1555"],
+    sonderausgabenBeschraenkt: "1820",
+    sonderausgabenUnbeschraenkt: "1830",
+    belastungen: "1850",
+  },
+  SKR04: {
+    kapital: "2900",
+    privatsteuern: "2150",
+    darlehenForderung: ["1360", "1361", "1365"],
+    sonderausgabenBeschraenkt: "2200",
+    sonderausgabenUnbeschraenkt: "2230",
+    belastungen: "2280",
+  },
+} as const satisfies Record<Kontenrahmen, Record<string, string | readonly string[]>>;
 
 /** Neutrale Konten je Kontenrahmen: Nummer → Art */
 const NEUTRAL: Record<Kontenrahmen, Map<string, NeutralKey>> = { SKR03: neutralAccounts("SKR03"), SKR04: neutralAccounts("SKR04") };
@@ -82,9 +103,14 @@ function neutralAccounts(kr: Kontenrahmen): Map<string, NeutralKey> {
   out.set(a.privateinlagen, "einlage");
   out.set(own.privatsteuern, "privatsteuern");
   out.set(a.spenden, "spenden");
+  out.set(own.sonderausgabenBeschraenkt, "sonderausgabenBeschraenkt");
+  out.set(own.sonderausgabenUnbeschraenkt, "sonderausgabenUnbeschraenkt");
+  out.set(own.belastungen, "belastungen");
   out.set(a.geldtransit, "geldtransit");
   out.set(a.ustVorauszahlung, "ustVorauszahlung");
   out.set(a.sondervorauszahlung, "sondervorauszahlung");
+  out.set(STEUER_KONTEN[kr].ustVorjahr, "ustVorjahr");
+  out.set(STEUER_KONTEN[kr].ustFruehereJahre, "ustFruehereJahre");
   // Aufgenommene Darlehen (Verbindlichkeiten, wie in darlehen.ts) und gewährte (Forderungen): beides Finanzierung
   const darlehen = DARLEHEN_KONTEN[kr];
   for (const account of [...Object.values(darlehen.bank), ...Object.values(darlehen.sonstige), ...own.darlehenForderung]) out.set(account, "darlehen");

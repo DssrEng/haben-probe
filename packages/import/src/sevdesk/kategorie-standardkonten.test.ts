@@ -35,7 +35,12 @@ describe("sevAccountCategory: Standardkonten ohne eigene Kategorie", () => {
 
   it.each([
     ["1780", "3820", "Umsatzsteuer-Vorauszahlungen", "umsatzsteuer"],
-    ["1781", "3830", "Umsatzsteuer-Vorauszahlungen 1/11", "umsatzsteuer"],
+    ["1781", "3830", "Umsatzsteuer-Vorauszahlungen 1/11", "sondervorauszahlung"],
+    ["1790", "3841", "Umsatzsteuerverbindlichkeiten Vorjahr", "umsatzsteuer"],
+    ["1791", "3845", "Umsatzsteuerverbindlichkeiten frühere Jahre", "umsatzsteuer"],
+    ["1820", "2200", "Sonderausgaben beschränkt", "privat"],
+    ["1830", "2230", "Sonderausgaben unbeschränkt", "privat"],
+    ["1850", "2280", "Außergewöhnliche Belastungen", "privat"],
     ["1360", "1460", "Geldtransit", "geldtransit"],
     ["1840", "2250", "Zuwendungen, Spenden", "privat"],
     ["0640", "3160", "Darlehen", "darlehen"],
@@ -51,6 +56,8 @@ describe("sevAccountCategory: Standardkonten ohne eigene Kategorie", () => {
     expect(kat("1890", "2180")).toEqual({ art: "neutral", name: "Privateinlagen", kontoart: "privat" });
     expect(kat("1810", "2150")).toEqual({ art: "neutral", name: "Privatsteuern", kontoart: "privat" });
     expect(kat("0730", "3510")).toMatchObject({ kontoart: "gesellschafter" });
+    expect(kat("0750", "3517")).toMatchObject({ kontoart: "gesellschafter" });
+    expect(kat("0755", "3519")).toMatchObject({ kontoart: "gesellschafter" });
     expect(kat("0800", "2900")).toMatchObject({ kontoart: "kapital" });
     expect(kat("2200", "7600")).toMatchObject({ kontoart: "ertragsteuern" });
     expect(kat("2208", "7608")).toMatchObject({ kontoart: "ertragsteuern" });
