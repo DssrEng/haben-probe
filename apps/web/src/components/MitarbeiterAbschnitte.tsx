@@ -63,7 +63,7 @@ export function Person({ w, set, feld, error }: AbschnittProps) {
         </Field>
       </div>
       <Field label="IBAN für die Auszahlung" error={error("iban")}>
-        {(control) => <input {...control} {...feld("iban")} className="mono" autoComplete="off" />}
+        {(control) => <input {...control} {...feld("iban")} className="mono" autoComplete="off" spellCheck={false} autoCapitalize="off" />}
       </Field>
     </Abschnitt>
   );

@@ -99,12 +99,32 @@ export function ContactTax({
       <h2 id="contact-tax">Steuer und Zahlung</h2>
       <div className="form-row cols-2">
         <Field label="USt-IdNr.">
-          {(control) => <input {...control} name="ustId" value={ustId} onChange={(e) => onUstId(e.target.value)} placeholder="DE123456789" className="mono" />}
+          {(control) => (
+            <input
+              {...control}
+              name="ustId"
+              value={ustId}
+              onChange={(e) => onUstId(e.target.value)}
+              placeholder="DE123456789"
+              className="mono"
+              spellCheck={false}
+              autoCapitalize="off"
+            />
+          )}
         </Field>
         <div className="stack" style={{ gap: 4 }}>
           <Field label="IBAN" describedBy={ibanSuggestion ? "iban-suggestion" : undefined}>
             {(control) => (
-              <input {...control} ref={ibanInput} name="iban" defaultValue={initial.iban} placeholder="DE00 0000 0000 0000 0000 00" className="mono" />
+              <input
+                {...control}
+                ref={ibanInput}
+                name="iban"
+                defaultValue={initial.iban}
+                placeholder="DE00 0000 0000 0000 0000 00"
+                className="mono"
+                spellCheck={false}
+                autoCapitalize="off"
+              />
             )}
           </Field>
           {ibanSuggestion && <IbanSuggestionHint suggestion={ibanSuggestion} onTake={() => takeIban(ibanSuggestion.iban)} />}
