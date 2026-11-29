@@ -11,6 +11,14 @@ export const Route = createFileRoute("/_app/rechnungen/mahnwesen/")({
   component: DunningPage,
 });
 
+/**
+ * Frist der letzten Mahnung. Dass sie noch läuft, steht im Text statt in der Farbe des Knopfs: Knöpfe einer Zeile sind
+ * `btn btn-sm`, `btn-primary` bleibt der einen Hauptaktion (DESIGN.md, Reihenfolge der Knöpfe)
+ */
+function fristText(waiting: boolean, dueDate: string): string {
+  return `Frist ${waiting ? "läuft bis" : "bis"} ${formatDate(dueDate)}`;
+}
+
 function DunningPage() {
   const { items, today } = Route.useLoaderData();
   const mahnwesen = useBereichAktiv("mahnwesen");
@@ -60,7 +68,7 @@ function DunningPage() {
                         {DUNNING_LEVELS[invoice.lastDunning.level as DunningLevel].label}
                       </a>{" "}
                       vom {formatDate(invoice.lastDunning.date)}
-                      <div className="muted">Frist bis {formatDate(invoice.lastDunning.dueDate)}</div>
+                      <div className="muted">{fristText(invoice.waiting, invoice.lastDunning.dueDate)}</div>
                     </>
                   ) : invoice.importedDunning ? (
                     <>
@@ -76,7 +84,7 @@ function DunningPage() {
                         </>
                       )}{" "}
                       vom {formatDate(invoice.importedDunning.date)}
-                      {invoice.importedDunning.dueDate && <div className="muted">Frist bis {formatDate(invoice.importedDunning.dueDate)}</div>}
+                      {invoice.importedDunning.dueDate && <div className="muted">{fristText(invoice.waiting, invoice.importedDunning.dueDate)}</div>}
                     </>
                   ) : (
                     <span className="muted">noch nicht gemahnt</span>
@@ -84,7 +92,7 @@ function DunningPage() {
                 </div>
                 <div style={{ textAlign: "right" }}>
                   {mahnwesen && (
-                    <Link to="/rechnungen/mahnwesen/$id" params={{ id: invoice.id }} className={invoice.waiting ? "btn" : "btn btn-primary"}>
+                    <Link to="/rechnungen/mahnwesen/$id" params={{ id: invoice.id }} className="btn btn-sm">
                       {DUNNING_LEVELS[invoice.nextLevel].label}
                     </Link>
                   )}
@@ -95,7 +103,6 @@ function DunningPage() {
         )}
       </section>
       <p className="small muted">
-        {mahnwesen && "Läuft die Frist der letzten Mahnung noch, ist die nächste Stufe hell dargestellt. "}
         Mahngebühr, Frist und Basiszinssatz stellst du in den{" "}
         <Link to="/einstellungen" search={{ bereich: "firma" }} hash="company-dunning">
           Einstellungen
