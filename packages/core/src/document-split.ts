@@ -155,15 +155,15 @@ export function satzIssues(lines: readonly AllocatedSplitLine[], amounts: readon
   return issues;
 }
 
-/** Eine Position zum Abspalten: `gehoertZu` ist an einem Privatanteil der Platz (ab 1) seiner Ausgangsposition */
+/** Eine Position zum Abspalten: `parentId` ist an einem Privatanteil der Platz (ab 1) seiner Ausgangsposition */
 export interface AbspaltbarePosition extends DocumentSplitLine {
-  gehoertZu?: number | null;
+  parentId?: number | null;
 }
 
 /**
  * Spaltet von der Position auf `platz` (ab 1) einmalig den Privatanteil ab (#1975), nach der Regel für den Privatanteil
  * (belegAnteile): der private Teil kaufmännisch gerundet, der betriebliche der Rest. Die Entnahme steht direkt hinter
- * ihrer Position und verweist auf sie (`gehoertZu`); spätere Verweise rücken mit. Gespeichert wird so der Betrag,
+ * ihrer Position und verweist auf sie (`parentId`); spätere Verweise rücken mit. Gespeichert wird so der Betrag,
  * kein Prozentsatz; den rechnet die Ansicht aus Anteil / (Position + Anteil). Wer korrigieren will, löscht den Anteil,
  * stellt den Betrag richtig und spaltet neu ab. Das eigene Konto bleibt an der Position.
  */
@@ -171,7 +171,7 @@ export function privatanteilAbspalten(positionen: readonly AbspaltbarePosition[]
   const line = Number.isInteger(platz) ? positionen[platz - 1] : undefined;
   if (!line) throw new RangeError(`Position ${platz} gibt es auf diesem Beleg nicht`);
   if (istEntnahmezeile(line)) throw new RangeError("Von einer Privatentnahme lässt sich kein Anteil abspalten");
-  if (positionen.some((p) => p.gehoertZu === platz)) throw new RangeError(`Position ${platz} hat schon einen Privatanteil; ändere ihn dort`);
+  if (positionen.some((p) => p.parentId === platz)) throw new RangeError(`Position ${platz} hat schon einen Privatanteil; ändere ihn dort`);
   if (!Number.isInteger(prozent) || prozent <= 0 || prozent >= 100)
     throw new RangeError("Der Privatanteil muss ein ganzer Prozentsatz über 0 und unter 100 sein");
   const { business, private: privat } = belegAnteile(line.net, prozent);
@@ -179,13 +179,13 @@ export function privatanteilAbspalten(positionen: readonly AbspaltbarePosition[]
   if (privat === 0 || business === 0) {
     throw new RangeError(`${prozent} % von ${formatEuro(line.net)} ergeben gerundet eine Zeile mit 0 Cent; dafür lässt sich nichts abspalten`);
   }
-  const { account: _konto, gehoertZu: _von, ...ohneKonto } = line;
+  const { account: _konto, parentId: _von, ...ohneKonto } = line;
   const nachher = (p: AbspaltbarePosition): AbspaltbarePosition =>
-    p.gehoertZu !== undefined && p.gehoertZu !== null && p.gehoertZu > platz ? { ...p, gehoertZu: p.gehoertZu + 1 } : p;
+    p.parentId !== undefined && p.parentId !== null && p.parentId > platz ? { ...p, parentId: p.parentId + 1 } : p;
   return [
     ...positionen.slice(0, platz - 1).map(nachher),
     { ...line, net: business },
-    { ...ohneKonto, category: PRIVATENTNAHME, net: privat, gehoertZu: platz },
+    { ...ohneKonto, category: PRIVATENTNAHME, net: privat, parentId: platz },
     ...positionen.slice(platz).map(nachher),
   ];
 }

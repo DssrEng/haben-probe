@@ -1,6 +1,6 @@
 {
-  "id": "5eee00f9-d307-4c7a-8dd4-25487c6c30cc",
-  "prevId": "5c8d8804-af42-4f29-b60c-4c7a09948e63",
+  "id": "3fa9a833-637c-41e2-b19e-60baea2fbaa3",
+  "prevId": "f0189b10-3451-444c-af69-c6c91866427b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6086,8 +6086,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "gehoert_zu": {
-          "name": "gehoert_zu",
+        "parent_id": {
+          "name": "parent_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -6115,11 +6115,11 @@
           "method": "btree",
           "concurrently": false
         },
-        "document_splits_gehoert_zu": {
-          "name": "document_splits_gehoert_zu",
+        "document_splits_parent_id": {
+          "name": "document_splits_parent_id",
           "columns": [
             {
-              "expression": "gehoert_zu",
+              "expression": "parent_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -6158,11 +6158,11 @@
           "onUpdate": "no action",
           "onDelete": "no action"
         },
-        "document_splits_gehoert_zu_document_splits_id_fk": {
-          "name": "document_splits_gehoert_zu_document_splits_id_fk",
+        "document_splits_parent_id_document_splits_id_fk": {
+          "name": "document_splits_parent_id_document_splits_id_fk",
           "tableFrom": "document_splits",
           "columnsFrom": [
-            "gehoert_zu"
+            "parent_id"
           ],
           "tableTo": "document_splits",
           "columnsTo": [
@@ -6176,9 +6176,9 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "document_splits_gehoert_zu_entnahme": {
-          "name": "document_splits_gehoert_zu_entnahme",
-          "value": "\"document_splits\".\"gehoert_zu\" is null or (\"document_splits\".\"category\" is not distinct from 'privatentnahme' and \"document_splits\".\"gehoert_zu\" <> \"document_splits\".\"id\")"
+        "document_splits_parent_id_entnahme": {
+          "name": "document_splits_parent_id_entnahme",
+          "value": "\"document_splits\".\"parent_id\" is null or (\"document_splits\".\"category\" is not distinct from 'privatentnahme' and \"document_splits\".\"parent_id\" <> \"document_splits\".\"id\")"
         }
       },
       "isRLSEnabled": false

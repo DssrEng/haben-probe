@@ -33,11 +33,11 @@ export type DocumentSplit = typeof schema.documentSplits.$inferSelect;
 
 /**
  * Eine Position, wie die Leser sie brauchen; beim Altbestand ohne gespeicherte Zeile. Ein Privatanteil nennt in
- * `gehoertZu` den Platz (ab 1) seiner Ausgangsposition in der Liste des Belegs (#1975), so wie schreibePositionen ihn
+ * `parentId` den Platz (ab 1) seiner Ausgangsposition in der Liste des Belegs (#1975), so wie schreibePositionen ihn
  * erwartet; gespeichert ist der Verweis als Kennung der Zeile, die beim Neuschreiben wechselt.
  */
 export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAccountId" | "taxRate" | "net" | "tax" | "description" | "originalNet"> & {
-  gehoertZu?: number | null;
+  parentId?: number | null;
 };
 
 type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId">;
@@ -67,9 +67,9 @@ function altbestand(beleg: Altbeleg, amounts: readonly Satzbetrag[]): Belegposit
 
 /** Die Zeile ohne Kennungen; der Verweis auf die Ausgangsposition wird deren Platz im Beleg */
 const zeileOhneKennung = (
-  { id: _id, documentId: _documentId, gehoertZu, ...position }: DocumentSplit,
+  { id: _id, documentId: _documentId, parentId, ...position }: DocumentSplit,
   platzDer: ReadonlyMap<string, number>,
-): Belegposition => ({ ...position, gehoertZu: gehoertZu === null ? null : (platzDer.get(gehoertZu) ?? null) });
+): Belegposition => ({ ...position, parentId: parentId === null ? null : (platzDer.get(parentId) ?? null) });
 
 /** Positionen mehrerer Belege, je Beleg in Reihenfolge; ein Beleg ohne Zeilen als Altbestand (siehe oben) */
 export async function positionenJeBeleg(ids: readonly string[], q: Db | Tx = db): Promise<Map<string, Belegposition[]>> {
@@ -81,7 +81,7 @@ export async function positionenJeBeleg(ids: readonly string[], q: Db | Tx = db)
     .from(schema.documentSplits)
     .where(inArray(schema.documentSplits.documentId, eindeutig))
     .orderBy(asc(schema.documentSplits.documentId), asc(schema.documentSplits.position));
-  // Der Verweis zeigt immer in denselben Beleg (Trigger haben_check_split_gehoert_zu), alle Zeilen sind hier geladen.
+  // Der Verweis zeigt immer in denselben Beleg (Trigger haben_check_split_parent_id), alle Zeilen sind hier geladen.
   // Platz in der Liste statt `position`: Fehlt eine Zeile (an der App vorbei gelöscht), zeigte die Nummer sonst beim
   // Neuschreiben auf eine andere Position.
   const platzDer = new Map<string, number>();
@@ -166,7 +166,7 @@ export async function sperreEigeneKonten(tx: Tx, positionen: readonly { ownAccou
 
 /**
  * Ersetzt die Positionen eines offenen Belegs; die Steuer je Position steht schon fest. Hat die Transaktion schon ins
- * Audit-Log geschrieben, ruft sie vorher sperreEigeneKonten auf. `gehoertZu` nennt den Platz (ab 1) der
+ * Audit-Log geschrieben, ruft sie vorher sperreEigeneKonten auf. `parentId` nennt den Platz (ab 1) der
  * Ausgangsposition in `positionen`; gespeichert wird er als Kennung der neuen Zeile.
  */
 export async function schreibePositionen(tx: Tx, documentId: string, positionen: readonly NeuePosition[]): Promise<void> {
@@ -184,12 +184,12 @@ export async function schreibePositionen(tx: Tx, documentId: string, positionen:
   // Kennungen vorab, damit ein Anteil in derselben Anweisung auf seine Ausgangsposition verweisen kann
   const ids = positionen.map(() => crypto.randomUUID());
   await tx.insert(schema.documentSplits).values(
-    positionen.map(({ gehoertZu, ...p }, i) => ({
+    positionen.map(({ parentId, ...p }, i) => ({
       ...p,
       id: ids[i]!,
       documentId,
       position: i + 1,
-      gehoertZu: gehoertZu ? ids[gehoertZu - 1]! : null,
+      parentId: parentId ? ids[parentId - 1]! : null,
     })),
   );
 }
@@ -254,7 +254,7 @@ function abziehen(betraege: Cents[], indizes: readonly number[], abzug: Cents): 
  * einer Entnahmezeile zusammengefasst, bei Fremdwährung auch das Netto laut Beleg. So bleiben bei einer Zeile je Satz
  * genau die Beträge von positionenAusBeleg; die Entnahmen stehen hier aber am Ende statt hinter ihrer Position. Die
  * Summe bleibt die des Belegs, und je Satz steht höchstens eine Entnahme, wie es die Gegenrichtung
- * (privatanteilDerPositionen) erwartet. Hat der Satz nur eine Zeile, gehört die Entnahme zu ihr (`gehoertZu`).
+ * (privatanteilDerPositionen) erwartet. Hat der Satz nur eine Zeile, gehört die Entnahme zu ihr (`parentId`).
  */
 export function positionenAusZeilen(
   zeilen: readonly { description: string; taxRate: BasisPoints; net: Cents }[],
@@ -282,8 +282,8 @@ export function positionenAusZeilen(
     abziehen(steuer, indizes, privat.tax);
     if (privat.originalNet !== null) abziehen(original, indizes, privat.originalNet);
     // Mit genau einer Zeile im Satz gehört die Entnahme zu ihr; mehrere Zeilen teilen sich eine Entnahme ohne Verweis
-    const gehoertZu = indizes.length === 1 && beleg.category !== PRIVATENTNAHME ? { gehoertZu: indizes[0]! + 1 } : {};
-    entnahmen.push({ category: PRIVATENTNAHME, ownAccountId: null, taxRate, ...privat, description: "", ...gehoertZu });
+    const parentId = indizes.length === 1 && beleg.category !== PRIVATENTNAHME ? { parentId: indizes[0]! + 1 } : {};
+    entnahmen.push({ category: PRIVATENTNAHME, ownAccountId: null, taxRate, ...privat, description: "", ...parentId });
   }
   const betrieb = zeilen.map((zeile, i) => ({
     category: beleg.category,

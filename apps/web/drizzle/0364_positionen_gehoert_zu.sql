@@ -1,4 +1,0 @@
-ALTER TABLE "document_splits" ADD COLUMN "gehoert_zu" uuid;--> statement-breakpoint
-ALTER TABLE "document_splits" ADD CONSTRAINT "document_splits_gehoert_zu_document_splits_id_fk" FOREIGN KEY ("gehoert_zu") REFERENCES "public"."document_splits"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "document_splits_gehoert_zu" ON "document_splits" USING btree ("gehoert_zu");--> statement-breakpoint
-ALTER TABLE "document_splits" ADD CONSTRAINT "document_splits_gehoert_zu_entnahme" CHECK ("document_splits"."gehoert_zu" is null or ("document_splits"."category" is not distinct from 'privatentnahme' and "document_splits"."gehoert_zu" <> "document_splits"."id"));

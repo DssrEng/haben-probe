@@ -1,7 +1,7 @@
 ---
 title: "Entscheidung: Position gehört zu einer Position"
 description: >-
-  Entscheidung zu #1975: Ein Privatanteil verweist mit document_splits.gehoert_zu auf seine Position; gespeichert bleibt
+  Entscheidung zu #1975: Ein Privatanteil verweist mit document_splits.parent_id auf seine Position; gespeichert bleibt
   der Betrag, der Prozentsatz wird gerechnet, beim Löschen der Position bleibt der Anteil als Entnahme.
 ---
 
@@ -14,13 +14,13 @@ description: >-
 
 **Entscheidung:**
 
-- **Ein Verweis, kein Prozentsatz.** `document_splits.gehoert_zu` zeigt auf die Position, zu der der Anteil gehört. Maßgeblich bleibt der gespeicherte Betrag, gebucht wird wie bisher. Den Prozentsatz soll die Ansicht rechnen (Anteil / (Position + Anteil)). Ein gespeicherter Prozentsatz stünde neben dem Betrag und könnte um einen Cent von ihm abweichen.
-- **Allgemeiner Name.** Die Spalte heißt `gehoert_zu`, nicht nach dem Privatanteil. Eine versiegelte Spalte lässt sich nicht umbenennen. Gehört später eine andere Position zu einer Position, etwa ein Rabatt, lockert eine neue Migration CHECK und Trigger, und Name und Siegel bleiben.
+- **Ein Verweis, kein Prozentsatz.** `document_splits.parent_id` zeigt auf die Position, zu der der Anteil gehört. Maßgeblich bleibt der gespeicherte Betrag, gebucht wird wie bisher. Den Prozentsatz soll die Ansicht rechnen (Anteil / (Position + Anteil)). Ein gespeicherter Prozentsatz stünde neben dem Betrag und könnte um einen Cent von ihm abweichen.
+- **Allgemeiner Name.** Die Spalte heißt `parent_id`, nicht nach dem Privatanteil, und englisch wie die übrigen Bezeichner. Eine versiegelte Spalte lässt sich nicht umbenennen. Gehört später eine andere Position zu einer Position, etwa ein Rabatt, lockert eine neue Migration CHECK und Trigger, und Name und Siegel bleiben.
 - **Regeln in der Datenbank:**
   - Der Fremdschlüssel sichert, dass die Position existiert.
   - Der eindeutige Index erlaubt höchstens einen Anteil je Position.
   - Der CHECK lässt den Verweis nur an einer Entnahme zu und nie auf die Position selbst.
-  - Der Trigger `haben_check_split_gehoert_zu` prüft beide Richtungen: derselbe Beleg, derselbe Satz, und die Position, auf die verwiesen wird, verweist selbst auf keine und ist keine Entnahme.
+  - Der Trigger `haben_check_split_parent_id` prüft beide Richtungen: derselbe Beleg, derselbe Satz, und die Position, auf die verwiesen wird, verweist selbst auf keine und ist keine Entnahme.
 
   `verweisIssues` in `packages/core` prüft dasselbe vor dem Schreiben und gibt eine Meldung.
 

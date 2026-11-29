@@ -44,7 +44,7 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     taxRate: p.taxRate as Satz,
     net: fremd && !alsAufteilung ? (p.originalNet ?? 0) : p.net,
     description: p.description,
-    gehoertZu: p.gehoertZu ?? null,
+    parentId: p.parentId ?? null,
   }));
   return {
     supplierName: original.supplierName,

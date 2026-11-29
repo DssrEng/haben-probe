@@ -421,20 +421,20 @@ describe("privatanteilAbspalten (#1975)", () => {
   it("teilt 33,60 € zu 25 % in 25,20 € betrieblich und 8,40 € Privatentnahme mit Verweis; das eigene Konto bleibt betrieblich", () => {
     expect(privatanteilAbspalten([internet], 1, 25)).toEqual([
       { category: "internet", taxRate: 1900, net: 2_520, account: "4926" },
-      { category: entnahmeKategorie, taxRate: 1900, net: 840, gehoertZu: 1 },
+      { category: entnahmeKategorie, taxRate: 1900, net: 840, parentId: 1 },
     ]);
   });
 
   it("setzt den Anteil hinter seine Position und rückt spätere Verweise mit", () => {
     const telefon: AbspaltbarePosition = { category: "telefon", taxRate: 1900, net: 1_000 };
     const vorher = privatanteilAbspalten([internet, telefon], 2, 40);
-    expect(vorher.map((p) => [p.category, p.net, p.gehoertZu ?? null])).toEqual([
+    expect(vorher.map((p) => [p.category, p.net, p.parentId ?? null])).toEqual([
       ["internet", 3_360, null],
       ["telefon", 600, null],
       [entnahmeKategorie, 400, 2],
     ]);
     const nachher = privatanteilAbspalten(vorher, 1, 25);
-    expect(nachher.map((p) => [p.category, p.net, p.gehoertZu ?? null])).toEqual([
+    expect(nachher.map((p) => [p.category, p.net, p.parentId ?? null])).toEqual([
       ["internet", 2_520, null],
       [entnahmeKategorie, 840, 1],
       ["telefon", 600, null],

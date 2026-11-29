@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * Verweis eines Privatanteils auf seine Ausgangsposition (#1975, document_splits.gehoert_zu) auf den Wegen, die
+ * Verweis eines Privatanteils auf seine Ausgangsposition (#1975, document_splits.parent_id) auf den Wegen, die
  * Positionen neu schreiben: erneut speichern, löschen, duplizieren, nach dem Storno neu erfassen; dazu der CHECK an einer
  * Position ohne Kategorie und eine Lücke in den Plätzen. Telefon und Internet auf einer Rechnung zu 19 %, vom Internet ein
  * Anteil privat abgespalten. Aus dem TDD-Review von #2172.
@@ -39,13 +39,13 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis beim Neuschreiben (P
 
   type Eingabe = Parameters<typeof documents.updateDocument>[2];
 
-  const position = (category: string, net: number, gehoertZu: number | null = null) => ({
+  const position = (category: string, net: number, parentId: number | null = null) => ({
     category,
     ownAccountId: null,
     taxRate: 1900,
     net,
     description: "",
-    gehoertZu,
+    parentId,
   });
 
   /** Internet 40,00 € (davon 25 % = 10,00 € privat abgespalten, Rest 30,00 €), Telefon 20,00 € */
@@ -83,7 +83,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis beim Neuschreiben (P
     return id;
   }
 
-  const geladen = async (id: string) => (await documents.getDocument(id))!.positionen.map(({ category, net, gehoertZu }) => [category, net, gehoertZu ?? null]);
+  const geladen = async (id: string) => (await documents.getDocument(id))!.positionen.map(({ category, net, parentId }) => [category, net, parentId ?? null]);
 
   const erwartet = [
     ["internet", 3_000, null],
@@ -98,9 +98,9 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis beim Neuschreiben (P
       // Telefon (Platz 3) hat noch keinen Anteil; der eindeutige Index greift hier also nicht
       const [telefon] = await sql<{ id: string }[]>`select id from document_splits where document_id = ${id} and position = 3`;
       await expect(
-        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, gehoert_zu)
+        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, parent_id)
           values (${id}, 9, null, 1900, 1, 0, ${telefon!.id})`,
-      ).rejects.toThrow(/document_splits_gehoert_zu_entnahme|Privatentnahme|Entnahme/);
+      ).rejects.toThrow(/document_splits_parent_id_entnahme|Privatentnahme|Entnahme/);
     });
 
     it(`${kontenrahmen}: Erneutes Speichern und Löschen eines Entwurfs mit Verweis gehen durch`, async () => {
@@ -148,14 +148,14 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis beim Neuschreiben (P
       // An der App vorbei gelöscht: übrig bleiben die Plätze 2 und 3, der Anteil verweist auf Platz 2 der Datenbank
       await sql`delete from document_splits where document_id = ${id} and position = 1`;
       const gelesen = await positionenModul.loadPositionen(id);
-      expect(gelesen.map(({ category, gehoertZu }) => [category, gehoertZu])).toEqual([
+      expect(gelesen.map(({ category, parentId }) => [category, parentId])).toEqual([
         ["internet", null],
         ["privatentnahme", 1],
       ]);
       const { withActor } = await import("../../db/actor.ts");
       await withActor(actor, (tx) => positionenModul.schreibePositionen(tx, id, positionenModul.ohnePlatz(gelesen)));
       const zeilen = await sql<{ category: string; ziel: string | null }[]>`
-        select s.category, z.category as ziel from document_splits s left join document_splits z on z.id = s.gehoert_zu
+        select s.category, z.category as ziel from document_splits s left join document_splits z on z.id = s.parent_id
          where s.document_id = ${id} order by s.position`;
       expect(zeilen.map((z) => [z.category, z.ziel])).toEqual([
         ["internet", null],

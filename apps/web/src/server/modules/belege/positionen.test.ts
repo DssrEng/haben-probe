@@ -328,10 +328,10 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
       // Die betrieblichen Zeilen behalten ihre Beschreibung, die Entnahme trägt keine
       expect(ergebnis.filter((p) => p.category !== "privatentnahme").map((p) => p.description)).toEqual(["Internet", "Telefon"]);
       // Zwei Zeilen teilen sich die Entnahme: sie gehört zu keiner von beiden
-      expect(entnahmen[0]!.gehoertZu).toBeUndefined();
+      expect(entnahmen[0]!.parentId).toBeUndefined();
     });
 
-    it("mit einer Zeile im Satz gehört die Entnahme zu ihr, mit mehreren zu keiner (gehoertZu)", () => {
+    it("mit einer Zeile im Satz gehört die Entnahme zu ihr, mit mehreren zu keiner (parentId)", () => {
       const ergebnis = positionenModul.positionenAusZeilen(
         [
           { description: "Internet", taxRate: 1900 as const, net: 3000 },
@@ -344,7 +344,7 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
           { taxRate: 700 as const, net: 1500, tax: 105 },
         ],
       );
-      expect(ergebnis.map((p) => [p.category, p.taxRate, p.net, p.gehoertZu])).toEqual([
+      expect(ergebnis.map((p) => [p.category, p.taxRate, p.net, p.parentId])).toEqual([
         ["telefon", 1900, 1800, undefined],
         ["telefon", 700, 600, undefined],
         ["telefon", 700, 300, undefined],

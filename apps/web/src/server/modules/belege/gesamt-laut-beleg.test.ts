@@ -114,7 +114,11 @@ describe.skipIf(!testDatabaseUrl)("Gesamt laut Beleg (Postgres, #1975)", () => {
     expect(await gesamt(id)).toBeNull();
     // Eine falsch erkannte Währung korrigiert: Die gedruckte Zahl bleibt dieselbe, also auch das Gesamt laut Beleg
     await documents.updateDocument(actor, id, eingabe({ statedGross: 11_900 }));
-    await documents.updateDocument(actor, id, eingabe({ currency: "USD", amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }] }));
+    await documents.updateDocument(
+      actor,
+      id,
+      eingabe({ currency: "USD", amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }] }),
+    );
     expect(await gesamt(id)).toBe(11_900);
   });
 

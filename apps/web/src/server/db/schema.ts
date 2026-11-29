@@ -2573,21 +2573,21 @@ export const documentSplits = pgTable(
      */
     originalNet: bigint("original_net", { mode: "number" }).$type<Cents>(),
     /**
-     * Position desselben Belegs, zu der diese gehört (#1975, docs/adr/positionen-gehoert-zu.md). Heute nur ein
+     * Position desselben Belegs, zu der diese gehört (#1975, docs/adr/positionen-parent-id.md). Heute nur ein
      * Privatanteil (CHECK): die Position, von der er abgespalten ist. Gespeichert bleibt der Betrag; den Prozentsatz
      * rechnet die Ansicht aus Anteil und Ausgangsposition. Höchstens ein Anteil je Position, die Ausgangsposition gehört
-     * selbst zu keiner und ist keine Entnahme, beide haben denselben Satz (Trigger haben_check_split_gehoert_zu, 0365).
+     * selbst zu keiner und ist keine Entnahme, beide haben denselben Satz (Trigger haben_check_split_parent_id, 0365).
      * Wird die Ausgangsposition gelöscht, bleibt der Anteil als gewöhnliche Entnahme stehen: Ein Verweis darf keine
      * Beträge mitnehmen. Ohne Standardwert, damit ältere Siegel gültig bleiben.
      */
-    gehoertZu: uuid("gehoert_zu").references((): AnyPgColumn => documentSplits.id, { onDelete: "set null" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => documentSplits.id, { onDelete: "set null" }),
   },
   (t) => [
     uniqueIndex("document_splits_position").on(t.documentId, t.position),
-    uniqueIndex("document_splits_gehoert_zu").on(t.gehoertZu),
+    uniqueIndex("document_splits_parent_id").on(t.parentId),
     check(
-      "document_splits_gehoert_zu_entnahme",
-      sql`${t.gehoertZu} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.gehoertZu} <> ${t.id})`,
+      "document_splits_parent_id_entnahme",
+      sql`${t.parentId} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.parentId} <> ${t.id})`,
     ),
   ],
 );

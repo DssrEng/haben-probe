@@ -80,7 +80,7 @@ async function insertBeleg(tx: Tx, vorlage: Dauerbeleg, termin: string): Promise
   }
   if (jeSatz.size > 0) await tx.insert(schema.documentAmounts).values([...jeSatz.values()].map((a) => ({ documentId: created.id, ...a })));
   // Die Vorlage trägt ihre Positionen selbst (#1975); Vorlagen der Zeit davor teilt sie wie bisher auf, mit Prozentwert.
-  // Der Filter verschiebt keinen Verweis (gehoertZu): Nur diese Aufteilung setzt Verweise, und sie legt keine leere Entnahme an.
+  // Der Filter verschiebt keinen Verweis (parentId): Nur diese Aufteilung setzt Verweise, und sie legt keine leere Entnahme an.
   const positionen = dauerbelegPositionen({ ...vorlage, amounts: rows }).filter((p) => p.category !== PRIVATENTNAHME || p.net !== 0 || p.tax !== 0);
   await schreibePositionen(
     tx,

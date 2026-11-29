@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * Verweis eines Privatanteils auf seine Ausgangsposition (#1975, document_splits.gehoert_zu): Die Belegansicht zeigt
+ * Verweis eines Privatanteils auf seine Ausgangsposition (#1975, document_splits.parent_id): Die Belegansicht zeigt
  * den Anteil als Unterzeile seiner Position. Gespeichert bleibt der Betrag, der Verweis ordnet ihn nur zu; nach dem
  * Neuladen muss er wieder auf dieselbe Position zeigen, auch nach dem Buchen. Telefonrechnung: 100,00 € netto, 19,00 €
  * Steuer, 40 % privat. Geprüft werden Speichern und Laden, die Regeln in der Datenbank, das Siegel und die Dauerbelege,
@@ -72,12 +72,12 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
 
   /** Die Positionen, wie die Ansicht sie nach dem Neuladen bekommt */
   const geladen = async (id: string) =>
-    (await documents.getDocument(id))!.positionen.map(({ position, category, net, tax, gehoertZu }) => ({ position, category, net, tax, gehoertZu }));
+    (await documents.getDocument(id))!.positionen.map(({ position, category, net, tax, parentId }) => ({ position, category, net, tax, parentId }));
 
   /** Gespeicherte Zeilen: Verweis auf die Kennung der Ausgangsposition */
   const zeilen = (id: string) =>
-    sql<{ id: string; position: number; category: string; gehoert_zu: string | null }[]>`
-      select id, position, category, gehoert_zu from document_splits where document_id = ${id} order by position`;
+    sql<{ id: string; position: number; category: string; parent_id: string | null }[]>`
+      select id, position, category, parent_id from document_splits where document_id = ${id} order by position`;
 
   /** Befunde der Prüfung zu diesem Beleg; frühere Fälle hinterlassen Siegel ohne Datensatz */
   const problems = (id: string, tx: postgres.Sql | postgres.TransactionSql = sql) =>
@@ -85,11 +85,11 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
 
   it("Migration: Spalte leer erlaubt, Fremdschlüssel leert den Verweis beim Löschen, eindeutig je Position", async () => {
     const [spalte] = await sql`select is_nullable, column_default from information_schema.columns
-      where table_name = 'document_splits' and column_name = 'gehoert_zu'`;
+      where table_name = 'document_splits' and column_name = 'parent_id'`;
     expect({ ...spalte }).toEqual({ is_nullable: "YES", column_default: null });
-    const [fk] = await sql`select confdeltype from pg_constraint where conname = 'document_splits_gehoert_zu_document_splits_id_fk'`;
+    const [fk] = await sql`select confdeltype from pg_constraint where conname = 'document_splits_parent_id_document_splits_id_fk'`;
     expect(fk!.confdeltype).toBe("n");
-    const [index] = await sql`select indisunique from pg_index where indexrelid = 'document_splits_gehoert_zu'::regclass`;
+    const [index] = await sql`select indisunique from pg_index where indexrelid = 'document_splits_parent_id'::regclass`;
     expect(index!.indisunique).toBe(true);
   });
 
@@ -99,12 +99,12 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
       await reset(kontenrahmen);
       const id = await beleg({ category: "telefon", privateShare: 40 });
       const erwartet = [
-        { position: 1, category: "telefon", net: 6_000, tax: 1_140, gehoertZu: null },
-        { position: 2, category: "privatentnahme", net: 4_000, tax: 760, gehoertZu: 1 },
+        { position: 1, category: "telefon", net: 6_000, tax: 1_140, parentId: null },
+        { position: 2, category: "privatentnahme", net: 4_000, tax: 760, parentId: 1 },
       ];
       expect(await geladen(id)).toEqual(erwartet);
       const [telefon, privat] = await zeilen(id);
-      expect(privat!.gehoert_zu).toBe(telefon!.id);
+      expect(privat!.parent_id).toBe(telefon!.id);
 
       // Der Verweis ändert die Buchung nicht: Entnahme brutto, Vorsteuer nur betrieblich
       await documents.bookDocument(actor, id);
@@ -123,11 +123,11 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
 
       // Das Siegel deckt den Verweis ab: an den Triggern vorbei geleert, meldet die Prüfung den Beleg
       const [siegel] = await sql<{ columns: Record<string, string[]> }[]>`select columns from seals where row_id = ${id} and table_name = 'documents'`;
-      expect(siegel!.columns.document_splits).toContain("gehoert_zu");
+      expect(siegel!.columns.document_splits).toContain("parent_id");
       await sql
         .begin(async (tx) => {
           await tx`set local session_replication_role = replica`;
-          await tx`update document_splits set gehoert_zu = null where id = ${privat!.id}`;
+          await tx`update document_splits set parent_id = null where id = ${privat!.id}`;
           await tx`set local session_replication_role = origin`;
           expect(await problems(id, tx)).toEqual([{ tabelle: "documents", befund: "Inhalt passt nicht zum Siegel" }]);
           throw new Error("rollback");
@@ -136,24 +136,24 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
           if (error.message !== "rollback") throw error;
         });
       // Gebucht: der Verweis ist gesperrt wie die Position
-      await expect(sql`update document_splits set gehoert_zu = null where id = ${privat!.id}`).rejects.toThrow();
+      await expect(sql`update document_splits set parent_id = null where id = ${privat!.id}`).rejects.toThrow();
     });
   }
 
   it("Positionen der neuen Ansicht: der Verweis nennt den Platz, gespeichert als Kennung; falsche Verweise lehnt Haben ab", async () => {
     await reset();
-    const position = (category: string, net: number, gehoertZu: number | null = null) => ({
+    const position = (category: string, net: number, parentId: number | null = null) => ({
       category,
       ownAccountId: null,
       taxRate: 1900,
       net,
       description: "",
-      gehoertZu,
+      parentId,
     });
     const id = await beleg({
       positions: [position("internet", 3_000), position("telefon", 4_000), position("privatentnahme", 2_000, 1), position("privatentnahme", 1_000)],
     } as Partial<Eingabe>);
-    expect((await geladen(id)).map((p) => [p.category, p.net, p.gehoertZu])).toEqual([
+    expect((await geladen(id)).map((p) => [p.category, p.net, p.parentId])).toEqual([
       ["internet", 3_000, null],
       ["telefon", 4_000, null],
       ["privatentnahme", 2_000, 1],
@@ -171,10 +171,10 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
       /mehr als einen Privatanteil/,
     );
     // Abgelehnt wird vor dem Schreiben: die Positionen bleiben, wie sie waren
-    expect((await geladen(id)).map((p) => p.gehoertZu)).toEqual([null, null, 1, null]);
+    expect((await geladen(id)).map((p) => p.parentId)).toEqual([null, null, 1, null]);
   });
 
-  describe("Regeln in der Datenbank (Trigger haben_check_split_gehoert_zu)", () => {
+  describe("Regeln in der Datenbank (Trigger haben_check_split_parent_id)", () => {
     let a: string;
     let b: string;
     beforeAll(async () => {
@@ -188,16 +188,16 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
     it("weist einen Verweis in einen anderen Beleg, auf einen anderen Satz und auf eine Entnahme ab", async () => {
       const [ausB] = await zeilen(b);
       await expect(
-        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, gehoert_zu)
+        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, parent_id)
           values (${a}, 9, 'privatentnahme', 1900, 1, 0, ${ausB!.id})`,
       ).rejects.toThrow(/desselben Belegs/);
       await expect(
-        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, gehoert_zu)
+        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, parent_id)
           values (${b}, 9, 'privatentnahme', 700, 1, 0, ${ausB!.id})`,
       ).rejects.toThrow(/Steuersatz seiner Position/);
       const privatA = (await zeilen(a))[zweiteZeile]!;
       await expect(
-        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, gehoert_zu)
+        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, parent_id)
           values (${a}, 9, 'privatentnahme', 1900, 1, 0, ${privatA.id})`,
       ).rejects.toThrow(/selbst keine Entnahme ist/);
     });
@@ -205,16 +205,16 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
     it("weist einen zweiten Anteil, einen Anteil ohne Entnahme und einen Verweis auf sich selbst ab", async () => {
       const telefon = (await zeilen(a))[ersteZeile]!;
       await expect(
-        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, gehoert_zu)
+        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, parent_id)
           values (${a}, 9, 'privatentnahme', 1900, 1, 0, ${telefon.id})`,
-      ).rejects.toThrow(/document_splits_gehoert_zu/);
+      ).rejects.toThrow(/document_splits_parent_id/);
       const [ausB] = await zeilen(b);
       await expect(
-        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, gehoert_zu)
+        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, parent_id)
           values (${b}, 9, 'telefon', 1900, 1, 0, ${ausB!.id})`,
-      ).rejects.toThrow(/document_splits_gehoert_zu_entnahme/);
-      await expect(sql`update document_splits set category = 'privatentnahme', gehoert_zu = id where id = ${ausB!.id}`).rejects.toThrow(
-        /document_splits_gehoert_zu_entnahme/,
+      ).rejects.toThrow(/document_splits_parent_id_entnahme/);
+      await expect(sql`update document_splits set category = 'privatentnahme', parent_id = id where id = ${ausB!.id}`).rejects.toThrow(
+        /document_splits_parent_id_entnahme/,
       );
     });
 
@@ -225,8 +225,8 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
       // Satz von Position und Anteil zusammen geändert: in einer Anweisung erlaubt
       await sql`update document_splits set tax_rate = 700 where document_id = ${a}`;
       await sql`update document_splits set tax_rate = 1900 where document_id = ${a}`;
-      expect((await zeilen(a))[zweiteZeile]!.gehoert_zu).toBe(telefon!.id);
-      expect(privat!.gehoert_zu).toBe(telefon!.id);
+      expect((await zeilen(a))[zweiteZeile]!.parent_id).toBe(telefon!.id);
+      expect(privat!.parent_id).toBe(telefon!.id);
     });
 
     it("lässt einen gleichzeitig geänderten Satz der Ausgangsposition nicht neben einem neuen Anteil durch", async () => {
@@ -236,7 +236,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
       let aendern: Promise<string> | undefined;
       try {
         await sql.begin(async (tx) => {
-          await tx`insert into document_splits (document_id, position, category, tax_rate, net, tax, gehoert_zu)
+          await tx`insert into document_splits (document_id, position, category, tax_rate, net, tax, parent_id)
             values (${b}, 9, 'privatentnahme', 1900, 1, 0, ${internet!.id})`;
           // Wartet auf die Sperre des Anteils und sieht ihn nach dessen Commit
           aendern = zweite`update document_splits set tax_rate = 700 where id = ${internet!.id}`.then(
@@ -256,10 +256,10 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
       const [telefon, privat] = await zeilen(a);
       await sql`delete from document_splits where id = ${telefon!.id}`;
       const [rest] = await zeilen(a);
-      expect({ id: rest!.id, category: rest!.category, gehoert_zu: rest!.gehoert_zu }).toEqual({
+      expect({ id: rest!.id, category: rest!.category, parent_id: rest!.parent_id }).toEqual({
         id: privat!.id,
         category: "privatentnahme",
-        gehoert_zu: null,
+        parent_id: null,
       });
     });
   });
@@ -276,7 +276,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
       returning id`;
     expect(await lauf.runDueDauerbelege("2026-09-30")).toEqual({ created: 1, errors: [] });
     const [doc] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage!.id}`;
-    expect((await positionen.loadPositionen(doc!.id)).map(({ category, net, tax, gehoertZu }) => [category, net, tax, gehoertZu])).toEqual([
+    expect((await positionen.loadPositionen(doc!.id)).map(({ category, net, tax, parentId }) => [category, net, tax, parentId])).toEqual([
       ["telefon", 3_000, 570, null],
       ["privatentnahme", 1_000, 190, 1],
     ]);
