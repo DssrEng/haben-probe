@@ -21,12 +21,18 @@ describe("Eigener Zahlungssatz auf der Rechnung (#1211)", () => {
   it("lässt die Skontostufen dahinter stehen", () => {
     const skonto = [{ days: 10, percent: 200 }];
     expect(pdfData({ ...sampleDocument(), skonto, paymentText: eigener }).payment).toBe(
-      `${eigener} Bei Zahlung bis zum 12.10.2026 gewähren wir 2 % Skonto (348,19 €); Sie überweisen dann 17.061,39 €.`,
+      // Prozent und Beträge mit geschütztem Leerzeichen vor % und €
+      `${eigener} Bei Zahlung bis zum 12.10.2026 gewähren wir 2\u00a0% Skonto (348,19\u00a0€); Sie überweisen dann 17.061,39\u00a0€.`,
     );
   });
 
   it("ändert Lastschrift, bereits bezahlt und Storno nicht", () => {
-    const directDebit = { mandateReference: "KD-1042-01", creditorId: "DE98ZZZ09999999999", debtorIban: "DE02120300000000202051", collectionDate: "2026-11-30" };
+    const directDebit = {
+      mandateReference: "KD-1042-01",
+      creditorId: "DE98ZZZ09999999999",
+      debtorIban: "DE02120300000000202051",
+      collectionDate: "2026-11-30",
+    };
     expect(pdfData({ ...sampleDocument(), directDebit, paymentText: eigener }).payment).toContain("per SEPA-Lastschrift");
     expect(pdfData({ ...sampleDocument(), paidPayment: { paidVia: "eBay", paidOn: "2026-10-01" }, paymentText: eigener }).payment).toBe(
       "Der Betrag wurde am 01.10.2026 über eBay bezahlt.",

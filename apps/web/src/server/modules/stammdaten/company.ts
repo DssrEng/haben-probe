@@ -4,6 +4,8 @@ import {
   type KleinunternehmerStand,
   BUNDESLAENDER,
   BELEGKATEGORIEN,
+  eigenerSatz,
+  MAX_SATZ,
   glaeubigerIdProblem,
   normalizeGlaeubigerId,
   RECHTSFORM_KEYS,
@@ -99,6 +101,17 @@ export const companySchema = z
     paymentTermDays: z.number().int().min(0).max(120),
     /** Vorgabe für das Skonto neuer Rechnungen; fehlt = unverändert */
     skonto: z.optional(skontoStufenSchema),
+    /** Eigener Satz unter der Summe (#1211) mit Belegplatzhaltern; die Vorgabe selbst wird leer gespeichert. Fehlt = unverändert */
+    zahlungssatz: z
+      .string()
+      .max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`)
+      .transform((text) => eigenerSatz(text, "rechnung"))
+      .optional(),
+    schlusssatzAngebot: z
+      .string()
+      .max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`)
+      .transform((text) => eigenerSatz(text, "angebot"))
+      .optional(),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),
     kleinunternehmer: z.boolean(),
     foundedOn: z.iso
