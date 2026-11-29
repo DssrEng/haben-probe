@@ -669,10 +669,11 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
       kind: asset.kind,
       method: asset.method,
       account: assetAccount(asset.kind, asset.method, company.kontenrahmen),
-      acquisitionDate: doc.documentDate!,
+      // Mit der Buchung, damit Anlagenkonto und Anlagenverzeichnis im selben Jahr stehen (Erwerb mit später Rechnung, #2139)
+      acquisitionDate: buchungstag,
       // Nicht abziehbare Vorsteuer gehört zu den Anschaffungskosten (§ 9b Abs. 1 EStG).
       cost: totals.net + wirksameBetraege.reduce((sum, a) => sum + a.tax - abziehbareSteuer(a.tax, a.vorsteuerAnteil), 0),
-      ...documentAssetMethod(asset, doc.documentDate!),
+      ...documentAssetMethod(asset, buchungstag),
       documentId: id,
     });
   }
