@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { keepLayout } from "@haben/core";
 import { renderDocumentPreview } from "../server/functions/invoices.ts";
 import type { DocumentPreviewInput } from "../server/modules/rechnungen/index.ts";
@@ -7,7 +8,18 @@ type EditorPreviewInput = Omit<DocumentPreviewInput, "lines"> & {
   lines: (DocumentPreviewInput["lines"][number] & { valid: boolean })[];
 };
 
-export function InvoiceEditorPreview({ input, alreadyPaid, revision }: { input: EditorPreviewInput; alreadyPaid: boolean; revision: string | null }) {
+export function InvoiceEditorPreview({
+  input,
+  alreadyPaid,
+  revision,
+  hinweis,
+}: {
+  input: EditorPreviewInput;
+  alreadyPaid: boolean;
+  revision: string | null;
+  /** Über dem Blatt (RenderedSheet) */
+  hinweis?: ReactNode;
+}) {
   if (alreadyPaid && !input.paidPayment) {
     return (
       <p className="muted" role="status">
@@ -57,6 +69,7 @@ export function InvoiceEditorPreview({ input, alreadyPaid, revision }: { input: 
       render={renderDocumentPreview}
       revision={revision}
       input={{ ...input, lines }}
+      hinweis={hinweis}
     />
   );
 }

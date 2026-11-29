@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { liste } from "./auswahl.ts";
 import { SESSION } from "./daten.ts";
 import { HANDY, ziehen } from "./kopfzeile.ts";
 import { serverAufrufe } from "./warten.ts";
@@ -18,14 +19,23 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-prac
 const SCHMAL = { width: 1400, height: 800 };
 const BREIT = { width: 1920, height: 1080 };
 
-async function editor(browser: Browser, viewport: { width: number; height: number }, mode: "angeheftet" | "ueberblendung" = "ueberblendung"): Promise<Page> {
+async function editor(
+  browser: Browser,
+  viewport: { width: number; height: number },
+  mode: "angeheftet" | "ueberblendung" = "ueberblendung",
+  farbe: "hell" | "dunkel" = "hell",
+): Promise<Page> {
   const state = JSON.parse(readFileSync(SESSION, "utf8")) as {
     cookies: [];
     origins: { origin: string; localStorage: { name: string; value: string }[] }[];
   };
   const origins = state.origins.map((o) => ({
     ...o,
-    localStorage: [...o.localStorage.filter((item) => item.name !== "haben-vorschau"), { name: "haben-vorschau", value: mode }],
+    localStorage: [
+      ...o.localStorage.filter((item) => item.name !== "haben-vorschau" && item.name !== "haben-modus"),
+      { name: "haben-vorschau", value: mode },
+      { name: "haben-modus", value: farbe },
+    ],
   }));
   const page = await (await browser.newContext({ viewport, storageState: { ...state, origins } })).newPage();
   await page.goto("/rechnungen/neu");
@@ -74,6 +84,17 @@ async function ruhigesBlatt(p: Page): Promise<string> {
   return davor;
 }
 const fuss = (p: Page) => blatt(p).locator('[data-teil="fuss"]');
+/** Die Auswahl „Schrift“ in der Spalte Gestaltung */
+const schrift = (p: Page) => panel(p).getByRole("combobox", { name: "Schrift" });
+
+/** Eine Schrift wählen; die Liste bleibt danach offen (zum Weiterprobieren), Esc schließt sie */
+async function schriftWaehlen(p: Page, name: string): Promise<void> {
+  await schrift(p).click();
+  await (await liste(schrift(p))).getByRole("option", { name, exact: true }).click();
+  await expect(schrift(p)).toHaveText(name);
+  await expect(schrift(p)).toHaveAttribute("aria-expanded", "true");
+  await schrift(p).press("Escape");
+}
 
 async function gestaltungOeffnen(p: Page): Promise<void> {
   if ((p.viewportSize()?.width ?? 1280) <= 860) {
@@ -623,10 +644,102 @@ test("Die Schrift wirkt sofort aufs Blatt", async ({ browser }) => {
   await gestaltungOeffnen(page);
   const ohneWechsel = await ruhigesBlatt(page);
 
-  await panel(page).getByLabel("Schrift").selectOption({ label: "IBM Plex Serif" });
+  await schriftWaehlen(page, "IBM Plex Serif");
   await expect.poll(() => gesetzt(page)).not.toBe(ohneWechsel);
   await panel(page).getByRole("button", { name: "Verwerfen" }).click();
   await expect.poll(() => gesetzt(page)).toBe(ohneWechsel);
+  await page.context().close();
+});
+
+test("Schrift: Probe per Maus und Pfeiltasten im Blatt, Esc und Zuklappen nehmen sie zurück", async ({ browser }) => {
+  const page = await editor(browser, BREIT);
+  await gestaltungOeffnen(page);
+  const gewaehlt = await ruhigesBlatt(page);
+  const knopf = schrift(page);
+  const anzeige = (await knopf.textContent())!;
+  const speichern = panel(page).getByRole("button", { name: "Gestaltung speichern" });
+
+  await knopf.click();
+  const optionen = await liste(knopf);
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  // Jeder Eintrag steht in seiner Schrift; die Probezeile darunter gehört nicht zum Namen
+  await expect(optionen.getByRole("option", { name: "Lora", exact: true })).toHaveCount(1);
+  expect(await optionen.locator(".belegschrift", { hasText: "Lora" }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Beleg Lora");
+
+  await optionen.getByRole("option", { name: "Lora", exact: true }).hover();
+  await expect.poll(() => gesetzt(page)).not.toBe(gewaehlt);
+  const lora = await ruhigesBlatt(page);
+  await expect(dialog(page).locator(".sheet-probe")).toHaveText(/^Probe: Lora\./);
+  await expect(knopf).toHaveText(anzeige);
+  await expect(speichern).toBeDisabled();
+  await knopf.press("Escape");
+  await expect(knopf).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(() => gesetzt(page)).toBe(gewaehlt);
+  await expect(dialog(page).locator(".sheet-probe")).toHaveCount(0);
+
+  // Pfeiltasten: Ende springt auf Lora, Pfeil hoch auf Literata; zuklappen ohne Wahl nimmt die Probe zurück
+  await knopf.press("Alt+ArrowDown");
+  await knopf.press("End");
+  await expect.poll(() => gesetzt(page)).toBe(lora);
+  await knopf.press("ArrowUp");
+  await expect.poll(() => gesetzt(page)).not.toBe(lora);
+  await panel(page).getByRole("heading", { name: "Logo" }).click();
+  await expect(knopf).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(() => gesetzt(page)).toBe(gewaehlt);
+  await expect(knopf).toHaveText(anzeige);
+  await expect(speichern).toBeDisabled();
+  await page.context().close();
+});
+
+test("Schrift: gespeichert wird die Wahl, nie die Probe", async ({ browser }) => {
+  const page = await editor(browser, BREIT);
+  await gestaltungOeffnen(page);
+  const knopf = schrift(page);
+  const anzeige = (await knopf.textContent())!;
+
+  await knopf.click();
+  const optionen = await liste(knopf);
+  await optionen.getByRole("option", { name: "Lora", exact: true }).click();
+  await expect(knopf).toHaveText("Lora");
+  await expect(knopf).toHaveAttribute("aria-expanded", "true");
+  await expect(optionen.getByRole("option", { name: "Lora", exact: true })).toHaveAttribute("aria-selected", "true");
+  // Während der Probe speichern: Der Klick daneben schließt die Liste, gespeichert wird Lora
+  await optionen.getByRole("option", { name: "Inter", exact: true }).hover();
+  await panel(page).getByRole("button", { name: "Gestaltung speichern" }).click();
+  await expect(panel(page).getByRole("status").last()).toContainText("Gespeichert");
+
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await gestaltungOeffnen(page);
+  await expect(schrift(page)).toHaveText("Lora");
+
+  await schriftWaehlen(page, anzeige);
+  await panel(page).getByRole("button", { name: "Gestaltung speichern" }).click();
+  await expect(panel(page).getByRole("status").last()).toContainText("Gespeichert");
+  await page.context().close();
+});
+
+test("Schrift am Handy, dunkel: Liste ohne Befund von axe, Pfeiltaste probt, Esc nimmt zurück", async ({ browser }) => {
+  const page = await editor(browser, HANDY, "ueberblendung", "dunkel");
+  await gestaltungOeffnen(page);
+  const gewaehlt = await ruhigesBlatt(page);
+  const knopf = schrift(page);
+
+  await knopf.click();
+  await liste(knopf);
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await knopf.press("End");
+  await expect.poll(() => gesetzt(page)).not.toBe(gewaehlt);
+  // Die Liste endet über der stehenden Fußleiste der Gestaltung: Der aktive Eintrag ist ganz zu sehen
+  const aktiv = (await liste(knopf)).getByRole("option", { name: "Lora", exact: true });
+  const fussOben = (await panel(page).locator(".design-panel-foot").boundingBox())!.y;
+  const zeile = (await aktiv.boundingBox())!;
+  expect(zeile.y + zeile.height).toBeLessThanOrEqual(fussOben);
+  await knopf.press("Escape");
+  await expect(knopf).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(() => gesetzt(page)).toBe(gewaehlt);
   await page.context().close();
 });
 
@@ -949,7 +1062,7 @@ test("Vorschau: Die Steuerzeile bricht auch in einer breiten Schrift nicht um", 
   await page.getByLabel(/Einzelpreis Position 2/).fill("4990,00");
   await page.getByLabel("Steuersatz Position 2").selectOption({ index: 1 });
   await gestaltungOeffnen(page);
-  await panel(page).getByLabel("Schrift").selectOption({ label: "Inter" });
+  await schriftWaehlen(page, "Inter");
   // Dass die Zeile nicht umbricht, prüft das PDF (gestaltung.test.ts); hier nur, dass sie im gesetzten Blatt ankommt
   await expect(blatt(page).locator('[data-teil="summen"]')).toContainText("19 %");
   await page.context().close();

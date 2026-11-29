@@ -1,5 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_DESIGN,
   eingebautesLayout,
@@ -15,10 +15,12 @@ import {
   type LogoPosition,
   type LogoSize,
 } from "@haben/core";
+import { belegFamilie, istBelegschrift, schriftDesEintrags, schriftGruppen } from "../lib/belegschrift.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useLoadedState } from "../lib/use-loaded-state.ts";
 import { saveLetterheadDesign } from "../server/functions/logo.ts";
 import { AccentField } from "./AccentField.tsx";
+import { Auswahl } from "./Auswahl.tsx";
 import { Field } from "./Field.tsx";
 import { layoutHint, LayoutHintText, layoutHintId, type LayoutHints } from "./LayoutHint.tsx";
 import { LogoUpload } from "./LogoUpload.tsx";
@@ -30,13 +32,21 @@ import { LayoutOptionFields } from "./LayoutOptionFields.tsx";
 export function useDesignDraft(initial: LetterheadDesign = DEFAULT_DESIGN) {
   const [saved, setSaved] = useLoadedState(initial);
   const [changes, setChanges] = useState<LetterheadDesignInput>({});
+  const [probe, setProbe] = useState<LetterheadDesignInput | null>(null);
   const design = { ...saved, ...changes };
   return {
     design,
     changes,
+    /** Was das Blatt zeigt: die Änderungen und darüber die Probe; gespeichert werden nur die Änderungen */
+    vorschau: probe ? { ...changes, ...probe } : changes,
+    geprobt: probe,
+    probe: setProbe,
     dirty: (Object.keys(changes) as (keyof LetterheadDesignInput)[]).some((key) => changes[key] !== saved[key]),
     set: (input: LetterheadDesignInput) => setChanges((current) => ({ ...current, ...input })),
-    discard: () => setChanges({}),
+    discard: () => {
+      setChanges({});
+      setProbe(null);
+    },
     /** Nach dem Speichern: Der Editor lädt nicht neu, damit getippte Eingaben im Formular bleiben. Was sich seit dem Klick geändert hat, bleibt ungespeichert stehen */
     commit: (sent: LetterheadDesignInput) => {
       setSaved((current) => ({ ...current, ...sent }));
@@ -49,6 +59,17 @@ export function useDesignDraft(initial: LetterheadDesign = DEFAULT_DESIGN) {
 }
 
 export type DesignDraft = ReturnType<typeof useDesignDraft>;
+
+/** Über dem Blatt, solange es eine Schrift nur zur Probe zeigt: Das Feld nennt weiter die gewählte, am Handy ist es verdeckt */
+export function SchriftProbe({ draft }: { draft: DesignDraft }) {
+  const font = draft.geprobt?.font;
+  if (!font || font === draft.design.font) return null;
+  return (
+    <p className="sheet-probe" role="status">
+      Probe: {font === "layout" ? "Schrift des Layouts" : LETTERHEAD_FONTS[font].name}. Klick oder Enter übernimmt, Esc nimmt zurück.
+    </p>
+  );
+}
 
 const LOGO_SIZE_OPTIONS: { value: LogoSize; label: string; name: string }[] = [
   { value: "s", label: "S", name: "Klein" },
@@ -70,6 +91,25 @@ const SWITCHES = [
   { key: "vatColumn", label: "Spalte USt je Position", positions: true },
 ] as const;
 
+/** Ziffern und Eurozeichen, wie sie auf dem Beleg stehen; nur zum Ansehen, kein Teil des Namens */
+const SCHRIFTPROBE = "Rechnung · 1.234,56 €";
+
+/** Eintrag der Liste „Schrift“: der Name in seiner Schrift, darunter die Probe; „Wie im Layout“ ohne festes Layout ohne beides */
+function SchriftEintrag({ label, font }: { label: string; font: LetterheadFont | undefined }) {
+  if (!font) return undefined;
+  return (
+    <span className="belegschrift" style={{ fontFamily: belegFamilie(font) }}>
+      <span>{label}</span>
+      <span className="belegschrift-probe" aria-hidden="true">
+        {SCHRIFTPROBE}
+      </span>
+    </span>
+  );
+}
+
+/** Der Knopf zeigt den gewählten Namen in seiner Schrift; als Variable, damit die Liste darunter sie nicht erbt */
+const schriftStil = (font: LetterheadFont | undefined) => (font ? ({ "--belegschrift": belegFamilie(font) } as CSSProperties) : undefined);
+
 /** Logo und Schalter; gleich im Panel der Vorschau und in den Einstellungen */
 export function DesignOptionFields({
   design,
@@ -80,9 +120,12 @@ export function DesignOptionFields({
   hints,
   vorgaben,
   logoStellen,
+  onProbe,
 }: {
   design: LetterheadDesign;
   onChange: (input: LetterheadDesignInput) => void;
+  /** Probe aus der Liste „Schrift“ (Maus oder Pfeiltasten), null = wieder das Gewählte; nur wo ein Blatt daneben steht */
+  onProbe?: ((input: LetterheadDesignInput | null) => void) | undefined;
   /** Steuersätze des geöffneten Belegs; in den Einstellungen gibt es keinen */
   vatRates?: number;
   /** Ohne Positionen (Mahnung) fehlen die Schalter, die nur auf Positionen wirken */
@@ -97,6 +140,10 @@ export function DesignOptionFields({
   logoStellen?: readonly LogoPosition[] | undefined;
 }) {
   const hint = (option: string) => layoutHint(hints, option);
+  // Hängt die Liste mit einer Probe aus, ohne zuzuklappen (Layout gewechselt, Spalte geschlossen), gilt wieder das Gewählte
+  const probeRef = useRef(onProbe);
+  probeRef.current = onProbe;
+  useEffect(() => () => probeRef.current?.(null), []);
   const stellenAus = LOGO_POSITION_OPTIONS.map((option) => option.value).filter(
     (stelle) => (stelle === "mitte" && hint("logoMitte")?.aus) || (logoStellen && !logoStellen.includes(stelle)),
   );
@@ -106,19 +153,18 @@ export function DesignOptionFields({
         <h3>Schrift</h3>
         <Field label="Schrift" hideLabel hint={hint("font")?.text}>
           {(control) => (
-            <select
-              {...control}
-              value={design.font}
-              disabled={hint("font")?.aus}
-              onChange={(event) => onChange({ font: event.target.value as LetterheadFont | "layout" })}
-            >
-              <option value="layout">{vorgaben ? `Wie im Layout (${LETTERHEAD_FONTS[vorgaben.font].name})` : "Wie im Layout"}</option>
-              {(Object.keys(LETTERHEAD_FONTS) as LetterheadFont[]).map((font) => (
-                <option key={font} value={font}>
-                  {LETTERHEAD_FONTS[font].name}
-                </option>
-              ))}
-            </select>
+            <div className="belegschrift-feld" style={schriftStil(schriftDesEintrags(design.font, vorgaben?.font))}>
+              <Auswahl
+                {...control}
+                value={design.font}
+                disabled={hint("font")?.aus}
+                gruppen={schriftGruppen(vorgaben?.font)}
+                inhalt={(eintrag) => SchriftEintrag({ label: eintrag.label, font: schriftDesEintrags(eintrag.key, vorgaben?.font) })}
+                bleibtOffen
+                onProbe={onProbe && ((value) => onProbe(value !== null && istBelegschrift(value) ? { font: value } : null))}
+                onChange={(value) => istBelegschrift(value) && onChange({ font: value })}
+              />
+            </div>
           )}
         </Field>
       </section>
@@ -245,6 +291,7 @@ export function DesignPanel({
           logoStellen={layout ? layoutLogo(layout, optionen) : undefined}
           design={draft.design}
           onChange={draft.set}
+          onProbe={draft.probe}
           vatRates={vatRates}
           positions={positions}
           logoUpload={<LogoUpload sha256={logo} onChanged={onLogoChanged} />}
