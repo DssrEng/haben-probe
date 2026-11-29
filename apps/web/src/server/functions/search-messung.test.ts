@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Rolle } from "../../lib/rollen.ts";
+import type { CommandPaletteResult } from "./search-query.ts";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
 /*
@@ -28,16 +29,16 @@ const WORTE = [
 ];
 
 /** Eingaben wie in #1038: seltener und häufiger Text, Text in Positionen, Ziffern, Betrag, Datum, kein Treffer */
-const EINGABEN: { eingabe: string; art: string; rolle: Rolle }[] = [
-  { eingabe: "Bergblick 42", art: "seltener Text", rolle: "inhaber" },
-  { eingabe: "Gegenseite 42", art: "häufiger Text", rolle: "inhaber" },
-  { eingabe: "Objekt Nord", art: "Text in Positionen", rolle: "inhaber" },
-  { eingabe: "Treppenhaus streichen", art: "langer Text in Positionen", rolle: "inhaber" },
-  { eingabe: "4930", art: "Ziffern", rolle: "inhaber" },
-  { eingabe: "1.190,00", art: "Betrag", rolle: "inhaber" },
-  { eingabe: "14.11.2024", art: "Datum", rolle: "inhaber" },
-  { eingabe: "xyzxyz", art: "kein Treffer", rolle: "inhaber" },
-  { eingabe: "Objekt Nord", art: "Text in Positionen", rolle: "steuerberatung" },
+const EINGABEN: { eingabe: string; art: string; rolle: Rolle; gruppen: (keyof CommandPaletteResult)[] }[] = [
+  { eingabe: "Bergblick 42", art: "seltener Text", rolle: "inhaber", gruppen: ["contacts"] },
+  { eingabe: "Gegenseite 42", art: "häufiger Text", rolle: "inhaber", gruppen: ["bankTransactions"] },
+  { eingabe: "Objekt Nord", art: "Text in Positionen", rolle: "inhaber", gruppen: ["invoices", "quotes", "documents"] },
+  { eingabe: "Treppenhaus streichen", art: "langer Text in Positionen", rolle: "inhaber", gruppen: ["invoices", "quotes", "documents"] },
+  { eingabe: "4930", art: "Ziffern", rolle: "inhaber", gruppen: ["bookings"] },
+  { eingabe: "1.190,00", art: "Betrag", rolle: "inhaber", gruppen: ["invoices", "documents", "bankTransactions", "bookings"] },
+  { eingabe: "14.11.2024", art: "Datum", rolle: "inhaber", gruppen: ["invoices", "documents", "bankTransactions", "bookings"] },
+  { eingabe: "xyzxyz", art: "kein Treffer", rolle: "inhaber", gruppen: [] },
+  { eingabe: "Objekt Nord", art: "Text in Positionen", rolle: "steuerberatung", gruppen: ["invoices", "documents"] },
 ];
 
 async function mengenAus617(sql: postgres.Sql) {
@@ -113,6 +114,14 @@ describe.skipIf(!testDatabaseUrl || process.env.HABEN_SUCHMESSUNG !== "1")("Mess
 
   it("bleibt allein und mit zwei gleichzeitigen Nutzern unter p95 100 ms", async () => {
     const { runCommandPaletteSearch } = await import("./search-query.ts");
+    // Gemessen wird nur, was auch trifft: Eine Gruppe ohne Treffer wäre schneller als im Betrieb (#1051, Review)
+    const ohneTreffer: string[] = [];
+    for (const { eingabe, rolle, gruppen } of EINGABEN) {
+      const ergebnis = await runCommandPaletteSearch(eingabe, rolle);
+      for (const gruppe of gruppen) if (ergebnis[gruppe].hits.length === 0) ohneTreffer.push(`${eingabe} (${rolle}): ${gruppe}`);
+      if (gruppen.length === 0) expect(Object.values(ergebnis).flatMap((g) => g.hits)).toEqual([]);
+    }
+    expect(ohneTreffer).toEqual([]);
     const messen = async ({ eingabe, rolle }: (typeof EINGABEN)[number], nutzer: number) => {
       for (let i = 0; i < AUFWAERMEN; i++) await runCommandPaletteSearch(eingabe, rolle);
       const lauf = async () => {
