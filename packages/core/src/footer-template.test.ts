@@ -208,4 +208,11 @@ describe("Ausgerichtete Werte in der eigenen Fußzeile (#2047)", () => {
   it("entfernt Leerraum um entfallene ausgezeichnete Werte an beiden Rändern der Zelle", () => {
     expect(customFooter(["Kontakt: | *{telefon}* {email} __{bic}__"], values, alignment)).toEqual([["Kontakt: rechnung@example.com"]]);
   });
+
+  it("hält den Wert bündig, wenn die Beschriftung nur aus einem leeren Platzhalter besteht", () => {
+    const rows = customFooterRows(["{bank} | {iban}\nE-Mail: | {email}", "{steuernummer}"], values, alignment)[0]!;
+    // Ein leerer Abschnitt wie bei einer leeren Zeile: Vorlagen, die jeden Abschnitt setzen, bekommen kein leeres Array
+    expect(rows[0]!.label).toEqual([{ text: "", bold: false, italic: false, underline: false }]);
+    expect(customFooter(["{bank} | {iban}", "{steuernummer}"], values, alignment)).toEqual([[values.iban], ["198/113/10010"]]);
+  });
 });

@@ -174,6 +174,15 @@ describe.skipIf(!hatPdftotext)("Fußzeile: ausgerichtete Werte (#2047)", () => {
     expect(wort(words, seller.email).x).toBeCloseTo(wort(words, "webshop.example").x, 1);
   });
 
+  it.each(layouts)("$name setzt das PDF auch, wenn eine Beschriftung nur aus einem leeren Platzhalter besteht", ({ layout }) => {
+    const footerColumns = ["{bank} | {iban}\nWeb: | webshop.example", "Steuer: | {steuernummer}"];
+    const seller = { ...sampleSeller, bank: "" };
+    const words = worte(renderInvoicePdf({ ...sampleDocument(), seller, ...(layout ? { layout } : {}), options: { ...options, footerColumns } }))!;
+    expect(words.some((word) => word.text === "webshop.example")).toBe(true);
+    const dunning = worte(mahnung(layout, "oben", { ...options, footerColumns }))!;
+    expect(dunning.some((word) => word.text === "webshop.example")).toBe(true);
+  });
+
   it.each([
     ["elegant", "Web:"],
     ["atelier", "WEB:"],
