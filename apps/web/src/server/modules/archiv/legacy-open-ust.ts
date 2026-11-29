@@ -13,7 +13,10 @@ type AccountKinds = (LegacyAccountKind | null)[] | null;
  */
 export function vatPaymentBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds): string | null {
   if (!isLegacyVatPayment({ ...voucher, categories: voucher.categories.map((c) => c.name), accountKinds })) return null;
-  const zweck = accountKinds?.every((k) => k === "sondervorauszahlung") ? "Sondervorauszahlung (Dauerfristverlängerung)" : "Umsatzsteuer an das Finanzamt";
+  const zweck =
+    accountKinds && accountKinds.length > 0 && accountKinds.every((k) => k === "sondervorauszahlung")
+      ? "Sondervorauszahlung (Dauerfristverlängerung)"
+      : "Umsatzsteuer an das Finanzamt";
   return `Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „${zweck}“ zuordnen`;
 }
 
