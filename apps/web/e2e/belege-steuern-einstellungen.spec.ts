@@ -357,6 +357,25 @@ test("Export führt zu Prüfung und Betrieb, wo Änderungsprotokoll und Backup s
   await expect(page.getByRole("heading", { name: "Backup", exact: true })).toBeVisible();
 });
 
+// Bei geringer Höhe rollt die Liste der Bereiche am Desktop; per Link geöffnet, steht der aktive Eintrag trotzdem im Bild
+test("Die Liste der Bereiche rollt zum per Link geöffneten Bereich (#2116)", async () => {
+  const vorher = page.viewportSize();
+  try {
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await go("/einstellungen?bereich=betrieb");
+    const liste = page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
+    expect(await liste.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await expect(liste.getByRole("link", { name: /^Prüfung und Betrieb/ })).toHaveAttribute("aria-current", "page");
+    await expect(liste.getByRole("link", { name: /^Prüfung und Betrieb/ })).toBeInViewport({ ratio: 1 });
+    // Ein Eintrag, der schon zu sehen ist, verschiebt die Liste nicht
+    await liste.getByRole("link", { name: /^Export/ }).click();
+    await expect(page).toHaveURL(/bereich=export$/);
+    await expect(liste.getByRole("link", { name: /^Prüfung und Betrieb/ })).toBeInViewport({ ratio: 1 });
+  } finally {
+    if (vorher) await page.setViewportSize(vorher);
+  }
+});
+
 test("Änderungsprotokoll: Kette prüfen, Prüfwert vergleichen", async () => {
   await go("/einstellungen?bereich=betrieb");
   const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
