@@ -347,8 +347,18 @@ test("Cache-Header: Seiten und Server-Funktionen nie in geteilte Caches, Dateien
   expect((await page.request.get(skript.pathname)).headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
 });
 
-test("Änderungsprotokoll: Kette prüfen, Prüfwert vergleichen", async () => {
+// Prüfwert-Mails vor #2116 verlinken ?bereich=export; von dort führt ein Link in den neuen Bereich
+test("Export führt zu Prüfung und Betrieb, wo Änderungsprotokoll und Backup stehen (#2116)", async () => {
   await go("/einstellungen?bereich=export");
+  await expect(page.getByRole("region", { name: "Änderungsprotokoll prüfen" })).toHaveCount(0);
+  await page.getByRole("main").getByRole("link", { name: "Prüfung und Betrieb", exact: true }).click();
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=betrieb$/);
+  await expect(page.getByRole("region", { name: "Änderungsprotokoll prüfen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backup", exact: true })).toBeVisible();
+});
+
+test("Änderungsprotokoll: Kette prüfen, Prüfwert vergleichen", async () => {
+  await go("/einstellungen?bereich=betrieb");
   const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
   const pruefwert = (await card.locator("code").textContent())!;
   expect(pruefwert).toMatch(/^Nr\. \d+ · [0-9a-f]{64}$/);
@@ -364,7 +374,7 @@ test("Änderungsprotokoll: Kette prüfen, Prüfwert vergleichen", async () => {
 });
 
 test("Version: installierte Version ohne Fehlermeldung, Update-Anleitung verlinkt (#1239)", async () => {
-  await go("/einstellungen?bereich=export");
+  await go("/einstellungen?bereich=betrieb");
   const card = page.getByRole("region", { name: "Version", exact: true });
   await expect(card).toBeVisible();
   await expect(card).toContainText(/Installiert: v\d+\.\d+\.\d+/);
@@ -381,7 +391,7 @@ test("Version: installierte Version ohne Fehlermeldung, Update-Anleitung verlink
 });
 
 test("Eingesetzte Versionen: Verlauf und Versionshinweise anzeigen (#841)", async () => {
-  await go("/einstellungen?bereich=export");
+  await go("/einstellungen?bereich=betrieb");
   const card = page.getByRole("region", { name: "Eingesetzte Versionen" });
   await expect(card).toBeVisible();
   const rows = card.locator("tbody tr");
@@ -393,8 +403,8 @@ test("Eingesetzte Versionen: Verlauf und Versionshinweise anzeigen (#841)", asyn
   );
 });
 
-test("Datenbankzugriff: tatsächliche Verbindungsrollen in den Einstellungen anzeigen (#619)", async () => {
-  await go("/einstellungen?bereich=export");
+test("Datenbankzugriff: tatsächliche Verbindungsrollen anzeigen, weitergehende Rechte als Warnhinweis (#619, #2116)", async () => {
+  await go("/einstellungen?bereich=betrieb");
   const card = page.getByRole("region", { name: "Datenbankzugriff", exact: true });
   await expect(card).toBeVisible();
   const sql = postgres(appDatabaseUrlFuer("belege-steuern"), { max: 1 });
@@ -402,11 +412,19 @@ test("Datenbankzugriff: tatsächliche Verbindungsrollen in den Einstellungen anz
     const [connection] = await sql<{ role: string; login_role: string }[]>`select current_user as role, session_user as login_role`;
     await expect(card.locator("dt")).toHaveText(["Aktuelle Rolle", "Anmelderolle"]);
     await expect(card.locator("dd")).toHaveText([connection!.role, connection!.login_role]);
-    await expect(card).toContainText(/Appbetrieb mit eingeschränkten Rechten|Verbindung mit weitergehenden Rechten/);
-    await expect(card.getByRole("link", { name: "Getrennte Datenbankrollen einrichten" })).toHaveAttribute(
-      "href",
-      "https://haben.app/installation-konfiguration.html#getrennte-datenbankrollen",
-    );
+    // Ohne E2E_APP_DATABASE_URL (so in der CI) meldet sich der Server mit Eigentümerrechten an
+    const hinweis = card.getByRole("status");
+    if (process.env.E2E_APP_DATABASE_URL) {
+      await expect(card).toContainText("Appbetrieb mit eingeschränkten Rechten");
+      await expect(hinweis).toHaveCount(0);
+    } else {
+      await expect(hinweis).toContainText("Verbindung mit weitergehenden Rechten");
+      await expect(hinweis.locator('[data-icon="alert"]')).toHaveCount(1);
+      await expect(hinweis.getByRole("link", { name: "Anleitung" })).toHaveAttribute(
+        "href",
+        "https://haben.app/installation-konfiguration.html#getrennte-datenbankrollen",
+      );
+    }
     await expect(card.locator("input, textarea, select, button")).toHaveCount(0);
   } finally {
     await sql.end();
@@ -420,7 +438,7 @@ test("Änderungsprotokoll: Kontenkollisionen getrennt von Manipulation melden (#
     await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, archived_at, created_by)
       values ('SKR03', '4920', 'Eigene Software 03', 'software', null, 'test-user'),
         ('SKR04', '6805', 'Eigene Software 04', 'software', now(), 'test-user')`;
-    await go("/einstellungen?bereich=export");
+    await go("/einstellungen?bereich=betrieb");
     const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
     await card.getByRole("button", { name: "Kette prüfen" }).click();
     await expect(card.getByRole("status")).toContainText("2 Kontenkollisionen");
@@ -443,7 +461,7 @@ test("Änderungsprotokoll: Dateien prüfen meldet eine fehlende Belegdatei (#857
   try {
     // Ein Beleg, dessen Datei im Speicher fehlt, etwa weil jemand sie im Dateisystem gelöscht hat
     await sql`insert into documents (sha256, filename, mime_type, size) values (${sha256}, 'verschwunden.pdf', 'application/pdf', 1)`;
-    await go("/einstellungen?bereich=export");
+    await go("/einstellungen?bereich=betrieb");
     await card.getByRole("button", { name: "Dateien prüfen" }).click();
     await expect(card.getByRole("alert")).toContainText("Kette, Siegel und Sperren sind unverändert, aber 1 Datei fehlt oder ist verändert");
     await expect(card.getByRole("listitem").filter({ hasText: "verschwunden.pdf" })).toHaveText("Beleg verschwunden.pdf: fehlt");
@@ -452,7 +470,7 @@ test("Änderungsprotokoll: Dateien prüfen meldet eine fehlende Belegdatei (#857
     await sql.end();
   }
   // „Kette prüfen“ liest die Dateien nicht erneut, sondern zeigt den gespeicherten Lauf
-  await go("/einstellungen?bereich=export");
+  await go("/einstellungen?bereich=betrieb");
   await card.getByRole("button", { name: "Kette prüfen" }).click();
   await expect(card.getByRole("alert")).toContainText("1 Datei fehlt oder ist verändert");
   await card.getByRole("button", { name: "Dateien prüfen" }).click();
