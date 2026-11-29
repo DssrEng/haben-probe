@@ -28,7 +28,7 @@ export const SATZ_VORGABE = {
   angebot: "Dieses Angebot gilt bis zum {gueltig}. Wir freuen uns auf Ihren Auftrag.",
 } as const;
 
-/** Längster eigener Satz; er steht in einer Zeile neben dem GiroCode */
+/** Längster eigener Satz; er steht als ein Absatz ohne Seitenumbruch neben dem GiroCode (layout-basis.typ) */
 export const MAX_SATZ = 300;
 
 /** Was gespeichert wird: in einer Zeile ohne doppelte Leerzeichen, die Vorgabe selbst als leer, damit eine spätere ankommt */

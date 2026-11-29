@@ -363,29 +363,33 @@ test("Abweichende Postanschrift: zugeklappt, nur ganz, mit den Firmendaten gespe
 });
 
 test("Zahlungssatz: vorbelegt mit der Vorgabe, eigener Satz in der Vorschau der Rechnung, leer wieder die Vorgabe (#1211)", async ({ page }) => {
-  await page.goto("/einstellungen?bereich=firma");
-  await page.waitForLoadState("networkidle");
   const formular = page.getByRole("form", { name: "Firmendaten" });
   const feld = formular.getByLabel("Zahlungssatz auf Rechnungen");
   const vorgabe = "Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.";
+  const speichern = async (wert: string) => {
+    await page.goto("/einstellungen?bereich=firma");
+    await page.waitForLoadState("networkidle");
+    await feld.fill(wert);
+    await formular.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+    await page.reload();
+  };
+  await page.goto("/einstellungen?bereich=firma");
+  await page.waitForLoadState("networkidle");
   await expect(feld).toHaveValue(vorgabe);
   await expect(formular.getByLabel("Schlusssatz auf Angeboten")).toHaveValue("Dieses Angebot gilt bis zum {gueltig}. Wir freuen uns auf Ihren Auftrag.");
-  await feld.fill("Bitte zahle {betrag} bis zum {faellig}.");
-  await formular.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-  await page.reload();
-  await expect(feld).toHaveValue("Bitte zahle {betrag} bis zum {faellig}.");
-  // Ohne Betrag stünde „Es ist keine Zahlung erforderlich.“: eine Position, gespeichert wird der Entwurf nicht
-  await page.goto("/rechnungen/neu");
-  await page.getByLabel("Beschreibung Position 1").fill("Wartung");
-  await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
-  await expect(page.getByLabel("Vorschau der Rechnung")).toContainText(/Bitte zahle .+ bis zum \d{2}\.\d{2}\.\d{4}\./);
-  // Die anderen Specs lesen die Firma mit der Vorgabe
-  await page.goto("/einstellungen?bereich=firma");
-  await feld.fill("");
-  await formular.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-  await page.reload();
+  try {
+    await speichern("Bitte zahle {betrag} bis zum {faellig}.");
+    await expect(feld).toHaveValue("Bitte zahle {betrag} bis zum {faellig}.");
+    // Ohne Betrag stünde „Es ist keine Zahlung erforderlich.“: eine Position, gespeichert wird der Entwurf nicht
+    await page.goto("/rechnungen/neu");
+    await page.getByLabel("Beschreibung Position 1").fill("Wartung");
+    await page.getByLabel("Menge Position 1").fill("1");
+    await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+    await expect(page.getByLabel("Vorschau der Rechnung")).toContainText(/Bitte zahle .+ bis zum \d{2}\.\d{2}\.\d{4}\./);
+  } finally {
+    // Die anderen Specs lesen die Firma mit der Vorgabe, auch wenn oben etwas fehlschlägt
+    await speichern("");
+  }
   await expect(feld).toHaveValue(vorgabe);
 });

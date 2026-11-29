@@ -101,16 +101,16 @@ export const companySchema = z
     paymentTermDays: z.number().int().min(0).max(120),
     /** Vorgabe für das Skonto neuer Rechnungen; fehlt = unverändert */
     skonto: z.optional(skontoStufenSchema),
-    /** Eigener Satz unter der Summe (#1211) mit Belegplatzhaltern; die Vorgabe selbst wird leer gespeichert. Fehlt = unverändert */
+    /** Eigener Satz unter der Summe (#1211) mit Belegplatzhaltern; die Vorgabe selbst wird leer gespeichert, die Länge zählt danach. Fehlt = unverändert */
     zahlungssatz: z
       .string()
-      .max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`)
       .transform((text) => eigenerSatz(text, "rechnung"))
+      .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
       .optional(),
     schlusssatzAngebot: z
       .string()
-      .max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`)
       .transform((text) => eigenerSatz(text, "angebot"))
+      .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
       .optional(),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),
     kleinunternehmer: z.boolean(),

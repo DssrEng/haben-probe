@@ -80,4 +80,9 @@ describe("Eigener Satz unter der Summe (#1211)", () => {
     expect(rechnungMitPlatzhaltern(rechnung({ language: "en" }), saetze)).not.toHaveProperty("paymentText");
     expect(angebotMitPlatzhaltern(angebot({ language: "en" }), saetze)).not.toHaveProperty("closingText");
   });
+
+  it("nimmt die Vorgabe, wenn vom Satz nach dem Einsetzen nichts bleibt, etwa {gueltig} auf einer Rechnung", () => {
+    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, zahlungssatz: "{gueltig}" })).not.toHaveProperty("paymentText");
+    expect(angebotMitPlatzhaltern(angebot(), { ...vorgabe, schlusssatzAngebot: "{faellig}" })).not.toHaveProperty("closingText");
+  });
 });

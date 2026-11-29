@@ -37,7 +37,8 @@ describe.skipIf(!testDatabaseUrl)("Zahlungssatz und Schlusssatz speichern (Postg
     expect(await gespeichert()).toEqual({ zahlungssatz: "", schlusssatz_angebot: "" });
   });
 
-  it("lehnt Sätze über 300 Zeichen ab", async () => {
+  it("lehnt Sätze über 300 Zeichen ab; Leerraum, der beim Speichern wegfällt, zählt nicht", async () => {
+    expect((await mit({ zahlungssatz: `  ${"x".repeat(300)}\n` })).data?.zahlungssatz).toBe("x".repeat(300));
     const lang = "x".repeat(301);
     expect((await mit({ zahlungssatz: lang })).error?.issues.map((issue) => issue.path.join("."))).toEqual(["zahlungssatz"]);
     expect((await mit({ schlusssatzAngebot: lang })).error?.issues.map((issue) => issue.path.join("."))).toEqual(["schlusssatzAngebot"]);
