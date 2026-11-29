@@ -107,11 +107,9 @@ export function DauerbelegForm({
       supplierName: v.supplierName.trim(),
       supplierUstId: v.supplierUstId.trim(),
       reference: v.reference.trim(),
-      // Neue Vorlagen tragen ihre Kategorie an jeder Zeile und damit Positionen (#1975). Eine Vorlage aus der Zeit davor
-      // bleibt ohne eigene Kategorie je Zeile: Ihr Privatanteil in Prozent gilt weiter, und das Formular würde ihn sonst
-      // stillschweigend verlieren. Wechselt die Kategorie, ziehen die Zeilen mit, die bisher nur die Kategorie der Vorlage
-      // trugen; eine eigene Position (etwa die Entnahme) bleibt.
-      amounts: vorlagenBetraege(parsed, amounts, { gewaehlt: v.category, geladen: initial.category, neu: isNew }),
+      // Jede Zeile trägt ihre Kategorie und ist damit eine Position (#1975). Wechselt die Kategorie, ziehen die Zeilen mit,
+      // die bisher nur die Kategorie der Vorlage trugen; eine eigene Position (etwa die Entnahme) bleibt.
+      amounts: vorlagenBetraege(parsed, amounts, { gewaehlt: v.category, geladen: initial.category }),
       taxShown: nachweis === "ausweis",
       kleinbetrag: nachweis === "kleinbetrag",
       endDate: v.endDate || null,

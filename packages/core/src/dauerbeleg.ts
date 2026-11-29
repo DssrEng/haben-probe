@@ -29,15 +29,14 @@ export interface DauerbelegTermine {
 }
 
 /**
- * Eine Zeile der Vorlage (#1975). Trägt sie ihre Kategorie selbst, ist sie eine Position des erzeugten Belegs. Fehlt
- * die Kategorie, gilt die Kategorie der Vorlage und ein Privatanteil in Prozent (`privateShare`) daneben: so liegen
- * Vorlagen aus der Zeit vor den Positionen.
+ * Eine Zeile der Vorlage (#1975): eine Position des erzeugten Belegs. Ohne eigene Kategorie gilt die Kategorie der
+ * Vorlage. Den Privatanteil trägt eine eigene Zeile mit der Kategorie `privatentnahme`.
  */
 export interface DauerbelegBetrag {
   taxRate: BasisPoints;
   net: Cents;
   tax: Cents;
-  /** Kategorie der Position; fehlt bei Zeilen ohne eigene Kategorie (Altbestand) */
+  /** Kategorie der Position; fehlt, gilt die Kategorie der Vorlage */
   category?: ExpenseCategory | null;
   /** Freie Beschreibung der Position, wie am Beleg (#1975) */
   description?: string;
@@ -50,35 +49,47 @@ export interface DauerbelegPosition {
   taxRate: BasisPoints;
   net: Cents;
   tax: Cents;
-  /** Nur am Privatanteil einer Vorlage ohne eigene Positionen: Platz (ab 1) seiner Position (positionenAusSaetzen) */
-  parentId?: number | null;
 }
 
+const mitBetrag = (a: { net: Cents; tax: Cents }) => a.net !== 0 || a.tax !== 0;
+
+const vorlagenKategorie = (category: string): ExpenseCategory | null => (Object.hasOwn(EXPENSE_CATEGORIES, category) ? (category as ExpenseCategory) : null);
+
 /**
- * Die Positionen einer Vorlage (#1975). Trägt jede Zeile ihre Kategorie, sind es genau diese Positionen, samt
- * Entnahmezeile. Zeilen ohne eigene Kategorie stammen aus der Zeit davor: Dann gilt die Kategorie der Vorlage und ihr
- * Privatanteil wird je Satz zu einer Position `privatentnahme`, gerundet wie bisher gebucht (positionenAusSaetzen).
- * Nur dieser Altbestand liest den Prozentsatz der Vorlage noch.
+ * Die Positionen, die der Beleg zu einem Termin bekommt (#1975): die Zeilen der Vorlage, ohne die Sätze ohne Betrag und
+ * ohne eine Entnahme ohne Betrag. Eine betriebliche Zeile ohne Betrag neben einer Entnahme desselben Satzes bleibt, wie
+ * sie die Aufteilung nach Prozent bei einem Privatanteil von 100 % ergab. Ohne jeden Betrag bleiben alle Zeilen, damit
+ * der Beleg seine Kategorie behält.
  */
-export function dauerbelegPositionen(vorlage: { category: string; privateShare: Prozent; amounts: DauerbelegBetrag[] }): DauerbelegPosition[] {
-  if (vorlage.amounts.every((a) => a.category == null)) {
-    const saetze = [...vorlage.amounts].sort((a, b) => b.taxRate - a.taxRate);
-    const kategorie = Object.hasOwn(EXPENSE_CATEGORIES, vorlage.category) ? (vorlage.category as ExpenseCategory) : null;
-    return positionenAusSaetzen(kategorie, vorlage.privateShare, saetze).map(({ category, taxRate, net, tax, parentId }) => ({
-      category,
-      description: "",
-      taxRate,
-      net,
-      tax,
-      ...(parentId ? { parentId } : {}),
-    }));
-  }
-  return vorlage.amounts.map((a) => ({
-    category: a.category == null ? (vorlage.category as ExpenseCategory) : a.category,
+export function dauerbelegPositionen(vorlage: { category: string; amounts: readonly DauerbelegBetrag[] }): DauerbelegPosition[] {
+  const saetze = new Set(vorlage.amounts.filter(mitBetrag).map((a) => a.taxRate));
+  const zeilen = saetze.size === 0 ? vorlage.amounts : vorlage.amounts.filter((a) => saetze.has(a.taxRate) && (a.category !== PRIVATENTNAHME || mitBetrag(a)));
+  const kategorie = vorlagenKategorie(vorlage.category);
+  return zeilen.map((a) => ({
+    category: a.category ?? kategorie,
     description: a.description ?? "",
     taxRate: a.taxRate,
     net: a.net,
     tax: a.tax,
+  }));
+}
+
+/**
+ * Stellt eine Vorlage aus der Zeit vor den Positionen um (#1975): Zeilen ohne eigene Kategorie, der Privatanteil in
+ * Prozent an der Vorlage. Der Lauf teilte jeden Satz mit Betrag in eine Position mit der Kategorie der Vorlage und eine
+ * Entnahme (positionenAusSaetzen), den höchsten Satz zuerst. Genau diese Positionen werden die Zeilen der Vorlage, so
+ * legt der Lauf danach denselben Beleg an (dauerbelegPositionen). null, wenn eine Zeile schon eine Kategorie trägt: Dann
+ * galt der Prozentsatz schon vorher nicht mehr.
+ */
+export function dauerbelegAlsPositionen(vorlage: { category: string; privateShare: Prozent; amounts: readonly DauerbelegBetrag[] }): DauerbelegBetrag[] | null {
+  if (vorlage.amounts.some((a) => a.category != null)) return null;
+  const saetze = vorlage.amounts.filter(mitBetrag).sort((a, b) => b.taxRate - a.taxRate);
+  return positionenAusSaetzen(vorlagenKategorie(vorlage.category), vorlage.privateShare, saetze).map(({ category, taxRate, net, tax }) => ({
+    taxRate,
+    net,
+    tax,
+    category,
+    description: "",
   }));
 }
 

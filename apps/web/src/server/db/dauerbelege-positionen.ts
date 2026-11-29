@@ -1,0 +1,34 @@
+import { dauerbelegAlsPositionen, type DauerbelegBetrag, type Prozent } from "@haben/core";
+import type postgres from "postgres";
+
+/**
+ * Datenmigration nach den SQL-Migrationen (migrate.ts, #1975): Dauerbelege aus der Zeit vor den Positionen trugen ihren
+ * Privatanteil als Prozentwert (`recurring_documents.private_share`) und Zeilen ohne eigene Kategorie. Der Lauf teilte
+ * daraus je Termin eine Entnahme ab. Diese Teilung steht nur in TypeScript (positionenAusSaetzen in @haben/core), deshalb
+ * läuft die Umstellung hier und nicht in SQL: Jede Zeile bekommt die Kategorie der Vorlage, die Entnahmen kommen als
+ * eigene Zeilen dazu, genau so, wie der Lauf sie bisher anlegte (dauerbelegAlsPositionen); danach ist der Prozentwert 0.
+ *
+ * Läuft bei jedem Start und findet nach der ersten Umstellung nichts mehr. Neue Vorlagen tragen den Privatanteil als
+ * Zeile. Im Audit-Log steht jede Änderung mit dem Akteur der Migration.
+ */
+export async function dauerbelegeAufPositionen(client: postgres.Sql): Promise<number> {
+  return client.begin(async (tx) => {
+    await tx`select set_config('haben.actor', 'system:migration', true)`;
+    // Zeilen ohne eigene Kategorie oder ein Prozentwert: Nur dort kann der alte Weg noch gelten
+    const vorlagen = await tx<{ id: string; category: string; private_share: Prozent; amounts: DauerbelegBetrag[] }[]>`
+      select id, category, private_share, amounts from recurring_documents
+      where private_share <> 0 or not jsonb_path_exists(amounts, '$[*] ? (@.category != null)')
+      order by id
+      for update`;
+    let umgestellt = 0;
+    for (const vorlage of vorlagen) {
+      const zeilen = dauerbelegAlsPositionen({ category: vorlage.category, privateShare: vorlage.private_share, amounts: vorlage.amounts }) ?? vorlage.amounts;
+      const amounts = JSON.stringify(zeilen);
+      // Eine Vorlage mit unbekannter Kategorie behält Zeilen ohne Kategorie; ohne Änderung schreibt der nächste Start nichts
+      const geaendert = await tx`update recurring_documents set amounts = ${amounts}::jsonb, private_share = 0
+        where id = ${vorlage.id} and (private_share <> 0 or amounts <> ${amounts}::jsonb)`;
+      umgestellt += geaendert.count;
+    }
+    return umgestellt;
+  });
+}
