@@ -240,17 +240,24 @@ test("Textbausteine: Löschen fragt nach, Abbrechen behält den Baustein, Lösch
   await liste.getByRole("button", { name: "Probetext zum Löschen löschen" }).click();
   const dialog = page.getByRole("dialog", { name: "Textbaustein „Probetext zum Löschen“ löschen?" });
   await expect(dialog).toContainText("behalten ihren Text");
+  // Aktiv: Der Dialog rät, ihn stattdessen zu archivieren
+  await expect(dialog).toContainText("steht danach nicht mehr zur Auswahl");
+  await expect(dialog).toContainText("archiviere ihn stattdessen");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(liste).toContainText("Probetext zum Löschen");
 
+  // Archiviert steht er schon nicht mehr zur Auswahl: kein Rat zum Archivieren, löschen geht trotzdem
+  await liste.getByRole("button", { name: "Probetext zum Löschen archivieren" }).click();
+  await liste.getByRole("button", { name: /^Archiviert/ }).click();
   await liste.getByRole("button", { name: "Probetext zum Löschen löschen" }).click();
+  await expect(dialog).toContainText("lässt sich danach nicht wiederherstellen");
+  await expect(dialog).not.toContainText("archiviere ihn stattdessen");
   await dialog.getByRole("button", { name: "Löschen" }).click();
   await expect(page.getByText("Textbaustein gelöscht.")).toBeVisible();
   await expect(liste).not.toContainText("Probetext zum Löschen");
-  // Auch nicht unter den archivierten: gelöscht ist nicht archiviert
-  await liste.getByRole("button", { name: /^Archiviert/ }).click();
-  await expect(liste).not.toContainText("Probetext zum Löschen");
+  // Auch nicht wieder unter den aktiven
   await liste.getByRole("button", { name: /^Aktiv/ }).click();
+  await expect(liste).not.toContainText("Probetext zum Löschen");
 });
 
 // Kopf-Aktionen am Handy brechen um, statt seitlich aus dem Bild zu laufen (#1790); die Hauptaktion schließt rechts ab
