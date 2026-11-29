@@ -11,6 +11,7 @@ import { Field } from "../../../components/Field.tsx";
 import {
   BELEG_FILTER,
   BELEG_SPALTEN,
+  BELEG_SUCHE_HOECHSTENS,
   RICHTUNGEN,
   belegSucheSenden,
   kategorieText,
@@ -160,7 +161,7 @@ function DocumentsPage() {
                 {...control}
                 type="search"
                 value={query}
-                maxLength={200}
+                maxLength={BELEG_SUCHE_HOECHSTENS}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Suchen: Lieferant, Belegnummer, Datei oder Betrag"
               />

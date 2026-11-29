@@ -51,21 +51,13 @@ import { eq } from "drizzle-orm";
 import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
-import { BELEG_FILTER, BELEG_SPALTEN, RICHTUNGEN } from "../../lib/belegliste.ts";
+import { beleglisteSchema } from "../../lib/belegliste.ts";
 
 /** KI-Auslesung läuft nach der Antwort weiter; Fehler landen am Beleg. */
 const inBackground = (work: Promise<void>) => void work.catch((error) => console.error("Belegauslesung", error));
 
 /** Kategorien zur Auswahl, die Bezeichnung mit der Nummer des Kontos im Kontenrahmen der Firma (#1438) */
 const categoryOptions = (kontenrahmen: Kontenrahmen) => BELEGKATEGORIEN.map((value) => ({ value, label: kategorieMitKonto(kontenrahmen, value) }));
-
-/** Filter, Suche und Sortierung der Belegliste aus der Adresse (#2118) */
-const beleglisteSchema = z.object({
-  status: z.enum(BELEG_FILTER).optional(),
-  suche: z.string().max(200).optional(),
-  sort: z.enum(BELEG_SPALTEN).optional(),
-  dir: z.enum(RICHTUNGEN).optional(),
-});
 
 export const getDocuments = createServerFn({ method: "GET" })
   .middleware([readMiddleware])

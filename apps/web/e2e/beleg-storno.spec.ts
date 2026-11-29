@@ -553,7 +553,11 @@ test("Belegliste: höchstens 500 Zeilen, die Suche findet auch ältere Belege, d
     await expect(feld).toHaveValue("Grenzbeleg");
     await expect(liste).toContainText("Angezeigt sind die ersten 500 von 509 Belegen.");
 
-    await feld.fill("grenzwerk");
+    // Eine überlange Suche in der Adresse kürzt der Server, statt mit der Fehlerseite abzubrechen
+    await page.goto(`/belege?suche=${"x".repeat(250)}`);
+    await expect(liste).toContainText(`Kein Beleg passt zu „${"x".repeat(200)}“.`);
+
+    await page.goto("/belege?suche=grenzwerk");
     await expect(zeilen).toHaveCount(1);
     await zeilen.first().click();
     await expect(page.getByText(`${gesamt} von ${gesamt}`, { exact: true })).toBeVisible();

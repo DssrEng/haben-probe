@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { belegSucheSenden, filterBelege, sortiere, sucheBelege } from "./belegliste.ts";
+import { BELEG_SUCHE_HOECHSTENS, beleglisteSchema, belegSucheSenden, filterBelege, sortiere, sucheBelege } from "./belegliste.ts";
 
 const documents = [
   { id: "a", status: "neu" as const },
@@ -92,5 +92,17 @@ describe("belegSucheSenden", () => {
     expect(belegSucheSenden("tele", "tele", false)).toBeNull();
     // Ohne Tippen gilt die Adresse, etwa aus der Schnellsuche
     expect(belegSucheSenden(null, "tele", false)).toBeNull();
+  });
+});
+
+describe("beleglisteSchema", () => {
+  it("kürzt eine zu lange Suche aus der Adresse still, statt die Seite scheitern zu lassen", () => {
+    const lang = `${"a".repeat(BELEG_SUCHE_HOECHSTENS)}überzählig`;
+    expect(beleglisteSchema.parse({ suche: lang })).toEqual({ suche: "a".repeat(BELEG_SUCHE_HOECHSTENS) });
+    expect(beleglisteSchema.parse({ suche: "Telekom", status: "pruefen" })).toEqual({ suche: "Telekom", status: "pruefen" });
+  });
+
+  it("lehnt unbekannte Filter und Spalten weiter ab", () => {
+    expect(beleglisteSchema.safeParse({ sort: "betrag" }).success).toBe(false);
   });
 });

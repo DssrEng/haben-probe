@@ -1,4 +1,5 @@
 import { inCentRange, kategorieMitKonto, parseEuroSearchRange, type Kontenrahmen } from "@haben/core";
+import { z } from "zod";
 
 /*
  * Filter, Suche und Sortierung der Belegliste. Der Server wendet sie an und schickt höchstens die Grenze an Zeilen (#2118);
@@ -14,13 +15,20 @@ export const BELEG_SPALTEN = ["datum", "lieferant", "kategorie", "brutto", "stat
 export type BelegSpalte = (typeof BELEG_SPALTEN)[number];
 export const RICHTUNGEN = ["auf", "ab"] as const;
 
-/** Was die Adresse der Belegliste wählt */
-export interface BelegAuswahl {
-  status?: BelegFilter;
-  suche?: string;
-  sort?: BelegSpalte;
-  dir?: (typeof RICHTUNGEN)[number];
-}
+/** So lang darf die Suche sein, wie das Suchfeld sie annimmt */
+export const BELEG_SUCHE_HOECHSTENS = 200;
+
+/** Was die Adresse der Belegliste wählt, für die Server-Funktion; eine längere Suche (etwa von Hand in der Adresse) wird gekürzt, statt die Seite scheitern zu lassen */
+export const beleglisteSchema = z.object({
+  status: z.enum(BELEG_FILTER).optional(),
+  suche: z
+    .string()
+    .transform((suche) => suche.slice(0, BELEG_SUCHE_HOECHSTENS))
+    .optional(),
+  sort: z.enum(BELEG_SPALTEN).optional(),
+  dir: z.enum(RICHTUNGEN).optional(),
+});
+export type BelegAuswahl = z.output<typeof beleglisteSchema>;
 
 export type ExtractionStatus = "keine" | "wartet" | "laeuft" | "fertig" | "fehler";
 type Zustand = { status: "neu" | "gebucht"; extractionStatus: ExtractionStatus; cancelled?: boolean };
