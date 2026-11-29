@@ -142,7 +142,7 @@ export interface FooterLine {
 
 /** Lesbare Zeile für Vorlagen, die nur die bisherigen Felder kennen. */
 export function flattenFooterLine({ runs, label }: FooterLine): FormattedTextRun[] {
-  return label ? [...label, plainRun(" "), ...runs] : runs;
+  return label && !isEmptyLine(label) ? [...label, plainRun(" "), ...runs] : runs;
 }
 
 /** Erst lesen, dann in Zeilen teilen: Wie in den Belegtexten gilt eine Auszeichnung auch über mehrere Zeilen. */
@@ -194,7 +194,9 @@ function footerLine(line: FormattedTextRun[], values: FooterValues, alignValues:
   const label = fillCell(0, separator);
   const runs = fillCell(separator + VALUE_SEPARATOR.length);
   // Ein Wert links kann eine Pflichtangabe sein. Bei leerer rechter Zelle bleibt er sichtbar.
-  return runs.length > 0 ? { label, runs } : { runs: label };
+  if (runs.length === 0) return label.length > 0 ? { runs: label } : null;
+  // Fehlt nur die Beschriftung (leerer Platzhalter), bleibt der Wert bündig; ein leerer Abschnitt wie bei einer leeren Zeile
+  return { label: label.length > 0 ? label : emptyLine(), runs };
 }
 
 /** Leere Zeilen am Ende fallen weg: Zu sehen sind sie nicht, und unten bündig verschöben sie die Spalte nach oben */
