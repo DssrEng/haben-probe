@@ -300,7 +300,7 @@ describe("Knöpfe auf Listenzeilen (#1977)", () => {
   it("lässt das Listenzeichen außerhalb der Auszeichnung", () => {
     expect(toggle("[- Punkt]", "bold")).toBe("- *Punkt*");
     expect(toggle("[1. Termin vor Ort]", "italic")).toBe("1. _Termin vor Ort_");
-    expect(toggle("Text\n[- a\n- b]", "bold")).toBe("Text\n- *a\n- b*");
+    expect(toggle("Text\n[- a\n- b]", "bold")).toBe("Text\n- *a*\n- *b*");
   });
 
   it("ändert nichts, wenn die Auswahl nur das Zeichen trifft", () => {

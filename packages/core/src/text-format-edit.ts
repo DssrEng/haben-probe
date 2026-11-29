@@ -1,6 +1,15 @@
 import { RECURRING_PLACEHOLDERS } from "./recurring.ts";
 import { parseTextBlocks } from "./text-blocks.ts";
-import { type FormattedTextRun, LIST_LINE, TEXT_MARKERS, type TextStyle, appendTextRun, parseTextFormatting, plainFormattedText } from "./text-format.ts";
+import {
+  type FormattedTextRun,
+  LIST_LINE,
+  LIST_MARKER,
+  TEXT_MARKERS,
+  type TextStyle,
+  appendTextRun,
+  parseTextFormatting,
+  plainFormattedText,
+} from "./text-format.ts";
 
 export interface TextEdit {
   text: string;
@@ -132,7 +141,22 @@ function surroundingLayers(text: string, start: number, end: number): string[] {
   return layers;
 }
 
+/**
+ * Ein Abschnitt in seinen Zeichen. Reicht er über Listenzeilen (#1977), Zeile für Zeile mit dem Listenzeichen davor,
+ * sonst wäre die Folgezeile keine Liste mehr (`*a⏎-* b`).
+ */
 function wrapRun(run: FormattedTextRun): string {
+  const lines = run.text.split("\n");
+  if (!lines.slice(1).some((line) => LIST_MARKER.test(line))) return wrapLine(run);
+  return lines
+    .map((line, index) => {
+      const marker = index > 0 ? (LIST_MARKER.exec(line)?.[0] ?? "") : "";
+      return marker + wrapLine({ ...run, text: line.slice(marker.length) });
+    })
+    .join("\n");
+}
+
+function wrapLine(run: FormattedTextRun): string {
   const [, lead, core, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(run.text)!;
   if (!core) return run.text;
   const inner = run.italic && run.underline ? "___" : run.italic ? "_" : run.underline ? "__" : "";

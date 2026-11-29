@@ -74,8 +74,10 @@ function close(frames: Frame[]): void {
 const PATH = /^[([{„“‚‘"'«‹]*(?:[^\s*_\\/([{„“‚‘"'«‹][^\s\\/]*(?:\/|\\(?!\*))|\/|\\\\)[^\s]*/u;
 const ROOT_PATH = /^\\[^\s\\]+\\[^\s]*/u;
 
-/** Listenzeile in Belegtexten (#1977, parseTextBlocks): `- `, `* ` oder `<Nummer>. ` am Zeilenanfang, dahinter Text */
-export const LIST_LINE = /^(?:([-*])|(\d+)\.) +(?=\S)/;
+/** Zeichen einer Listenzeile am Zeilenanfang (#1977): `- `, `* ` oder `<Nummer>. ` */
+export const LIST_MARKER = /^(?:([-*])|(\d+)\.) +/;
+/** Listenzeile in Belegtexten (parseTextBlocks): das Zeichen und dahinter Text */
+export const LIST_LINE = new RegExp(`${LIST_MARKER.source}(?=\\S)`);
 
 /** Derselbe Ausdruck, der am Trenner endet wie an einem Leerzeichen */
 const withSeparator = (pattern: RegExp, separator: string): RegExp =>
