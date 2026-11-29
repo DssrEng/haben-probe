@@ -46,14 +46,13 @@ function Pfeil({ schritt, icon }: { schritt: Schritt | null; icon: "chevron-left
   );
 }
 
-/** Auswahl des Jahres; der Feldname bleibt für Screenreader, zu sehen ist er im Titel der Seite */
+/** Auswahl des Jahres; jahre enthält das gezeigte. Der Feldname bleibt für Screenreader, zu sehen ist er im Titel der Seite */
 export function JahrAuswahl({ jahr, jahre, onWahl }: { jahr: number; jahre: readonly number[]; onWahl: (jahr: number) => void }) {
-  const optionen = jahre.includes(jahr) ? jahre : [jahr, ...jahre];
   return (
     <Field label="Jahr" hideLabel>
       {(control) => (
         <select {...control} value={jahr} onChange={(e) => onWahl(Number(e.target.value))}>
-          {optionen.map((j) => (
+          {jahre.map((j) => (
             <option key={j} value={j}>
               {j}
             </option>
