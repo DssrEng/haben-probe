@@ -439,3 +439,12 @@ describe("Fett über ein Paar mit mehrzeiligem Absatz vor der Liste (TDD-Review,
     expect(knopfMitAuswahl("[*Umfang:\nText\nMehr\n- a* b]", "bold")).toBe("*[Umfang:*\n*Text*\n*Mehr*\n- *a b]*");
   });
 });
+
+describe("Leeres Paar hinter `- ` mit Tab oder geschütztem Leerzeichen und Text dahinter (TDD-Review, fünfte Runde, Gegenprobe)", () => {
+  it("macht die Zeile nicht zur Liste: Nur eine Zeile, die nach dem Zeichen endet, ist ein begonnener Punkt", () => {
+    expect(knopfMitAuswahl("Leistung:\n- []\tWartung", "bold")).toBe("Leistung:\n\\- *[]*\tWartung");
+    expect(knopfMitAuswahl("Leistung:\n1. [] Wartung", "italic")).toBe("Leistung:\n\\1. _[]_ Wartung");
+    const edit = toggleTextStyle("Leistung:\n- \tWartung", 12, 12, "underline")!;
+    expect(form(edit.text)).toEqual(["paragraph"]);
+  });
+});
