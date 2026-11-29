@@ -1,5 +1,5 @@
 {
-  "id": "a85330c6-47ee-4628-82e0-9127323c61dd",
+  "id": "7881e2ce-dd0a-45d0-b1c2-e0a946a5ecaa",
   "prevId": "9bde70ea-802a-4fb0-ba72-5a76595d702d",
   "version": "7",
   "dialect": "postgresql",
@@ -3648,29 +3648,29 @@
           "notNull": true,
           "default": "''"
         },
-        "beleg_adresszusatz": {
-          "name": "beleg_adresszusatz",
+        "postanschrift_adresszusatz": {
+          "name": "postanschrift_adresszusatz",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "''"
         },
-        "beleg_strasse": {
-          "name": "beleg_strasse",
+        "postanschrift_strasse": {
+          "name": "postanschrift_strasse",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "''"
         },
-        "beleg_plz": {
-          "name": "beleg_plz",
+        "postanschrift_plz": {
+          "name": "postanschrift_plz",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "''"
         },
-        "beleg_ort": {
-          "name": "beleg_ort",
+        "postanschrift_ort": {
+          "name": "postanschrift_ort",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -4116,9 +4116,9 @@
           "name": "company_nav_color",
           "value": "\"company\".\"nav_color\" ~ '^#[0-9A-F]{6}$'"
         },
-        "company_beleg_anschrift_ganz": {
-          "name": "company_beleg_anschrift_ganz",
-          "value": "(\"company\".\"beleg_strasse\" = '') = (\"company\".\"beleg_plz\" = '') and (\"company\".\"beleg_plz\" = '') = (\"company\".\"beleg_ort\" = '')"
+        "company_postanschrift_ganz": {
+          "name": "company_postanschrift_ganz",
+          "value": "(\"company\".\"postanschrift_strasse\" = '') = (\"company\".\"postanschrift_plz\" = '') and (\"company\".\"postanschrift_plz\" = '') = (\"company\".\"postanschrift_ort\" = '')"
         },
         "company_extraction_max_parallel": {
           "name": "company_extraction_max_parallel",

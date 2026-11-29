@@ -42,7 +42,7 @@ const COUNT_OPTIONS = Array.from({ length: MAX_FOOTER_COLUMNS - MIN_FOOTER_COLUM
 
 /**
  * Automatische Fußzeile, Registerangaben je Angabe und Werte der Platzhalter, wie Haben sie setzt (getFooterPreview),
- * mit der Anschrift auf Belegen (#923)
+ * mit der abweichenden Postanschrift (#923)
  */
 export interface FooterPreview {
   automatic: string[][];

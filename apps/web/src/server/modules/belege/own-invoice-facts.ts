@@ -15,7 +15,7 @@ export function ownCompanyOf(company: {
   bundesland: string | null;
   iban: string;
   plz: string;
-  belegPlz?: string;
+  postanschriftPlz?: string;
 }): OwnCompany {
   return {
     name: company.name,
@@ -23,8 +23,8 @@ export function ownCompanyOf(company: {
     steuernummern: [company.steuernummer, elsterForm(company.steuernummer, company.bundesland)].filter((s): s is string => !!s),
     iban: company.iban,
     plz: company.plz,
-    // Mit einer Anschrift auf Belegen steht deren PLZ in der Absenderzeile (#923)
-    ...(company.belegPlz ? { belegPlz: company.belegPlz } : {}),
+    // Mit einer abweichenden Postanschrift steht deren PLZ in der Absenderzeile (#923)
+    ...(company.postanschriftPlz ? { postanschriftPlz: company.postanschriftPlz } : {}),
   };
 }
 

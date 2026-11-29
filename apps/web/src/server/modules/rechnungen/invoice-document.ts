@@ -29,16 +29,16 @@ export function invoiceTitle(invoice: Pick<Invoice, "kind" | "variant">): string
 type SellerBank = Pick<Company, "iban" | "bic" | "bank" | "kontoinhaber">;
 
 /**
- * Absenderanschrift der Belege (#923): die eigene Anschrift auf Belegen, wenn eine Straße eingetragen ist, sonst die
+ * Absenderanschrift der Belege (#923): die abweichende Postanschrift, wenn eine Straße eingetragen ist, sonst die
  * Firmenanschrift. Der Adresszusatz gilt in beiden Fällen.
  */
-function belegAnschrift(company: Company): Pick<Seller, "adresszusatz" | "strasse" | "plz" | "ort"> {
-  const eigene = company.belegStrasse !== "";
+function postanschrift(company: Company): Pick<Seller, "adresszusatz" | "strasse" | "plz" | "ort"> {
+  const eigene = company.postanschriftStrasse !== "";
   return {
-    ...(company.belegAdresszusatz ? { adresszusatz: company.belegAdresszusatz } : {}),
-    strasse: eigene ? company.belegStrasse : company.strasse,
-    plz: eigene ? company.belegPlz : company.plz,
-    ort: eigene ? company.belegOrt : company.ort,
+    ...(company.postanschriftAdresszusatz ? { adresszusatz: company.postanschriftAdresszusatz } : {}),
+    strasse: eigene ? company.postanschriftStrasse : company.strasse,
+    plz: eigene ? company.postanschriftPlz : company.plz,
+    ort: eigene ? company.postanschriftOrt : company.ort,
   };
 }
 
@@ -47,7 +47,7 @@ export function sellerFrom(company: Company, bank: SellerBank | null = null): Se
   const { iban, bic, kontoinhaber, bank: bankName } = bank ?? company;
   return {
     name: company.name,
-    ...belegAnschrift(company),
+    ...postanschrift(company),
     land: "DE",
     email: company.email,
     ...(company.telefon ? { telefon: company.telefon } : {}),
@@ -86,7 +86,7 @@ export function withCurrentSeller(seller: Seller, company: Company): Seller {
   const { legalInfo: _snapshot, adresszusatz: _damals, ...rest } = seller;
   // Die Bankverbindung der Rechnung lautet auf den damaligen Kontoinhaber: ohne eigenen Eintrag auf den damaligen Firmennamen
   const kontoinhaber = rest.iban ? { kontoinhaber: rest.kontoinhaber?.trim() || rest.name } : {};
-  return { ...rest, name: company.name, ...belegAnschrift(company), ...kontoinhaber, ...sellerLegalInfo(company) };
+  return { ...rest, name: company.name, ...postanschrift(company), ...kontoinhaber, ...sellerLegalInfo(company) };
 }
 
 /**

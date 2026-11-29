@@ -60,10 +60,10 @@ describe.skipIf(!testDatabaseUrl)("Adresszusatz im neuen Brief (Postgres, #914)"
 });
 
 /*
- * Anschrift auf Belegen (#923), etwa eine Geschäftsanschrift mit „c/o …“: sellerFrom nimmt sie in den Absender jedes
+ * Abweichende Postanschrift (#923), etwa eine Geschäftsanschrift mit „c/o …“: sellerFrom nimmt sie in den Absender jedes
  * Belegs, ohne Straße die Firmenanschrift; withCurrentSeller in einem neuen Brief die von heute. Daten erfunden.
  */
-describe.skipIf(!testDatabaseUrl)("Anschrift auf Belegen im Absender (#923)", () => {
+describe.skipIf(!testDatabaseUrl)("Abweichende Postanschrift im Absender (#923)", () => {
   let doc: typeof import("./invoice-document.ts");
   type Company = Parameters<typeof import("./invoice-document.ts").sellerFrom>[0];
   const firma = (extra: Partial<Company> = {}) =>
@@ -72,10 +72,10 @@ describe.skipIf(!testDatabaseUrl)("Anschrift auf Belegen im Absender (#923)", ()
       strasse: "Lindenstraße 12",
       plz: "10969",
       ort: "Berlin",
-      belegAdresszusatz: "",
-      belegStrasse: "",
-      belegPlz: "",
-      belegOrt: "",
+      postanschriftAdresszusatz: "",
+      postanschriftStrasse: "",
+      postanschriftPlz: "",
+      postanschriftOrt: "",
       email: "rechnung@mustermann.example",
       rechtsform: "einzelunternehmen",
       ...extra,
@@ -85,7 +85,12 @@ describe.skipIf(!testDatabaseUrl)("Anschrift auf Belegen im Absender (#923)", ()
     doc = await import("./invoice-document.ts");
   }, 30_000);
 
-  const geschaeftsanschrift = { belegAdresszusatz: "c/o Musterbüro#12", belegStrasse: "Hafenweg 3", belegPlz: "20457", belegOrt: "Hamburg" };
+  const geschaeftsanschrift = {
+    postanschriftAdresszusatz: "c/o Musterbüro#12",
+    postanschriftStrasse: "Hafenweg 3",
+    postanschriftPlz: "20457",
+    postanschriftOrt: "Hamburg",
+  };
 
   it("steht im Absender statt der Firmenanschrift", () => {
     expect(doc.sellerFrom(firma(geschaeftsanschrift))).toMatchObject({
@@ -100,14 +105,16 @@ describe.skipIf(!testDatabaseUrl)("Anschrift auf Belegen im Absender (#923)", ()
   it("ohne Straße gilt die Firmenanschrift, ohne Zusatz fehlt das Feld", () => {
     expect(doc.sellerFrom(firma())).toMatchObject({ strasse: "Lindenstraße 12", plz: "10969", ort: "Berlin" });
     expect(doc.sellerFrom(firma())).not.toHaveProperty("adresszusatz");
-    expect(doc.sellerFrom(firma({ belegAdresszusatz: "c/o Musterbüro#12" }))).toMatchObject({
+    expect(doc.sellerFrom(firma({ postanschriftAdresszusatz: "c/o Musterbüro#12" }))).toMatchObject({
       adresszusatz: "c/o Musterbüro#12",
       strasse: "Lindenstraße 12",
     });
   });
 
-  it("nimmt im neuen Brief die heutige Anschrift auf Belegen und lässt einen alten Zusatz weg", () => {
-    const damals = doc.sellerFrom(firma({ belegAdresszusatz: "c/o Altbüro", belegStrasse: "Altweg 1", belegPlz: "20095", belegOrt: "Hamburg" }));
+  it("nimmt im neuen Brief die heutige abweichende Postanschrift und lässt einen alten Zusatz weg", () => {
+    const damals = doc.sellerFrom(
+      firma({ postanschriftAdresszusatz: "c/o Altbüro", postanschriftStrasse: "Altweg 1", postanschriftPlz: "20095", postanschriftOrt: "Hamburg" }),
+    );
     expect(doc.withCurrentSeller(damals, firma(geschaeftsanschrift))).toMatchObject({
       adresszusatz: "c/o Musterbüro#12",
       strasse: "Hafenweg 3",

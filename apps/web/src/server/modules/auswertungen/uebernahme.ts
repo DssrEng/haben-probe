@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type Tx } from "../../db/index.ts";
 import { geprueft } from "../../errors.ts";
-import { belegAnschriftIn, belegAnschriftSchema, companySchema } from "../stammdaten/index.ts";
+import { companySchema } from "../stammdaten/index.ts";
 import { datevNumbersSchema } from "./datev-export.ts";
 import { saveCompanyIn } from "./settings-guard.ts";
 
@@ -23,7 +23,6 @@ const datevSchema = z.object({
 export async function firmendatenUebernehmen(tx: Tx, company: unknown, today: string): Promise<void> {
   const { companySavedAt } = geprueft(gespeichertSchema, company, "Firmendaten");
   await saveCompanyIn(tx, geprueft(companySchema, company, "Firmendaten"), today, { bewusst: companySavedAt !== null });
-  await belegAnschriftIn(tx, geprueft(belegAnschriftSchema, company, "Anschrift auf Belegen"));
   const datev = geprueft(datevSchema, company, "DATEV-Nummern");
   // Leer heißt nicht eingetragen; das Formular verlangt beide Nummern erst, wenn man sie einträgt
   if (datev.datevBeraterNr || datev.datevMandantNr) {

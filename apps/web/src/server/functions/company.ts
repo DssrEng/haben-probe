@@ -5,7 +5,6 @@ import { UserError } from "../errors.ts";
 import { applyPublishedRates } from "../modules/belege/index.ts";
 import { applyPublishedRatesToDrafts, saveNumberFormats } from "../modules/rechnungen/index.ts";
 import {
-  belegAnschriftSchema,
   companyIssues,
   companySchema,
   deleteExchangeRate,
@@ -16,7 +15,6 @@ import {
   loadCompany,
   navMarkSchema,
   refreshExchangeRates,
-  saveBelegAnschrift,
   saveNavMark,
   storeExchangeRates,
 } from "../modules/stammdaten/index.ts";
@@ -86,15 +84,6 @@ export const saveCustomerNumberingSettings = createServerFn({ method: "POST" })
   .validator(z.object({ format: z.string().max(100), next: z.number().int().min(1).max(99_999_999) }))
   .handler(async ({ data, context }) => {
     await saveCustomerNumbering(context.user.id, data);
-    return { ok: true };
-  });
-
-/** Anschrift auf den Belegen an Kunden (#923); leer = Firmenanschrift */
-export const saveBelegAnschriftSettings = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(belegAnschriftSchema)
-  .handler(async ({ data, context }) => {
-    await saveBelegAnschrift(context.user.id, data);
     return { ok: true };
   });
 

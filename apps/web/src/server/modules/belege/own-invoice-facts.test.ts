@@ -4,7 +4,7 @@ import { ownCompanyOf } from "./own-invoice-facts.ts";
 import { ownSeller } from "./own-invoice-fixtures.ts";
 
 /*
- * TDD-Review PR #2091: Mit einer Anschrift auf Belegen (#923) steht in der Absenderzeile der eigenen Rechnung deren PLZ,
+ * TDD-Review PR #2091: Mit einer abweichenden Postanschrift (#923) steht in der Absenderzeile der eigenen Rechnung deren PLZ,
  * nicht die aus den Firmendaten. Die Erkennung eigener Rechnungen beim Beleg-Upload muss sie trotzdem als Absender lesen.
  * Daten erfunden.
  */
@@ -13,13 +13,13 @@ const line = (text: string, top: number, left = 0.1): TextLine => ({ page: 1, te
 const firma = {
   ...ownSeller,
   bundesland: "BW",
-  belegAdresszusatz: "c/o Musterbüro#12",
-  belegStrasse: "Brühl 1",
-  belegPlz: "04109",
-  belegOrt: "Leipzig",
+  postanschriftAdresszusatz: "c/o Musterbüro#12",
+  postanschriftStrasse: "Brühl 1",
+  postanschriftPlz: "04109",
+  postanschriftOrt: "Leipzig",
 };
 
-/** Eigene Rechnung mit der Anschrift auf Belegen in Absenderzeile und Fußzeile, wie Haben sie setzt (senderLine, footerColumns) */
+/** Eigene Rechnung mit der abweichenden Postanschrift in Absenderzeile und Fußzeile, wie Haben sie setzt (senderLine, footerColumns) */
 const eigeneRechnung: TextLine[] = [
   line(`${ownSeller.name} · c/o Musterbüro#12 · Brühl 1 · 04109 Leipzig`, 0.16),
   line("Kunde AG", 0.19),
@@ -30,8 +30,8 @@ const eigeneRechnung: TextLine[] = [
   line(`c/o Musterbüro#12 IBAN DE89 3704 0044 0532 0130 00 USt-IdNr. ${ownSeller.ustId}`, 0.92),
 ];
 
-describe("Eigene Rechnung mit Anschrift auf Belegen erkennen (#923)", () => {
-  it("liest die Absenderzeile mit der PLZ der Anschrift auf Belegen als Absender, nicht als Empfänger", () => {
+describe("Eigene Rechnung mit abweichender Postanschrift erkennen (#923)", () => {
+  it("liest die Absenderzeile mit der PLZ der abweichenden Postanschrift als Absender, nicht als Empfänger", () => {
     const verdict = detectOwnInvoice({ lines: eigeneRechnung }, ownCompanyOf(firma));
     expect({ level: verdict.level, dagegen: verdict.signals.filter((s) => s.direction === "foreign").map((s) => s.reason) }).toEqual({
       level: "sicher",

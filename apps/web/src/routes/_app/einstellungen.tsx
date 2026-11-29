@@ -2,7 +2,6 @@ import { currentFilingPeriod, isKapitalgesellschaft } from "@haben/core";
 import { Link, redirect, createFileRoute } from "@tanstack/react-router";
 import { BackupCard } from "../../components/BackupCard.tsx";
 import { BankverbindungenCard } from "../../components/BankverbindungenCard.tsx";
-import { BelegAnschriftCard } from "../../components/BelegAnschriftCard.tsx";
 import { BereicheCard } from "../../components/BereicheCard.tsx";
 import { ArchiveSearchCard } from "../../components/ArchiveSearchCard.tsx";
 import { ArchiveTargetCard } from "../../components/ArchiveTargetCard.tsx";
@@ -230,7 +229,6 @@ function SettingsPage() {
           {bereich === "bereiche" && <BereicheCard ausgeblendet={ausgeblendet} />}
           {bereich === "rechnungen" && (
             <>
-              <BelegAnschriftCard company={company} />
               <NumberingCard numbering={numbering.invoice} />
               <NumberingCard numbering={numbering.quote} />
               <NumberFormatCard

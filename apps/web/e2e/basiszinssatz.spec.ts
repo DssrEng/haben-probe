@@ -4,7 +4,7 @@ import { SESSION } from "./daten.ts";
 import { HANDY, kopfUnterkante } from "./kopfzeile.ts";
 
 /*
- * Einstellungen → Firma: Knopf „Bei der Bundesbank abrufen“, Prüfung von Basiszinssatz und Privatanteilen, Grenze der Gebühren (docs/einrichtung.md), Anschrift auf Belegen unter Rechnungen (#923). Die echte Bundesbank fragt hier
+ * Einstellungen → Firma: Knopf „Bei der Bundesbank abrufen“, Prüfung von Basiszinssatz und Privatanteilen, Grenze der Gebühren (docs/einrichtung.md), abweichende Postanschrift (#923). Die echte Bundesbank fragt hier
  * niemand ab: Der Aufruf der Server-Funktion wird im Browser abgefangen und mit einem festen Ergebnis beantwortet, im Format,
  * das TanStack Start selbst schickt (seroval-JSON, Kopfzeile x-tss-serialized). Abruf und CSV prüfen die Vitest-Tests.
  */
@@ -323,36 +323,41 @@ for (const [geraet, viewport] of [
   });
 }
 
-test("Anschrift auf Belegen unter Rechnungen: nur ganz, gespeichert und wieder geleert (#923)", async ({ page }) => {
-  await page.goto("/einstellungen?bereich=rechnungen");
+test("Abweichende Postanschrift: zugeklappt, nur ganz, mit den Firmendaten gespeichert und wieder geleert (#923)", async ({ page }) => {
+  await page.goto("/einstellungen?bereich=firma");
   await page.waitForLoadState("networkidle");
-  const karte = page.getByRole("form", { name: "Anschrift auf Belegen" });
-  await expect(karte).toHaveAccessibleDescription(/ELSTER, Lohn und Bescheinigungen nehmen immer die Anschrift aus den Firmendaten/);
+  const formular = page.getByRole("form", { name: "Firmendaten" });
+  const zu = page.locator("details", { has: page.getByRole("heading", { name: "Abweichende Postanschrift", exact: true }) });
+  await expect(zu.locator("summary")).toContainText("keine");
+  const abschnitt = await aufklappen(page, "Abweichende Postanschrift");
   const felder = {
-    zusatz: karte.getByLabel("Adresszusatz"),
-    strasse: karte.getByLabel("Straße und Hausnummer"),
-    plz: karte.getByLabel("PLZ"),
-    ort: karte.getByLabel("Ort"),
+    zusatz: abschnitt.getByLabel("Adresszusatz"),
+    strasse: abschnitt.getByLabel("Straße und Hausnummer oder Postfach"),
+    plz: abschnitt.getByLabel("PLZ"),
+    ort: abschnitt.getByLabel("Ort"),
   };
-  const speichernUndWarten = async (meldung: string) => {
-    await karte.getByRole("button", { name: "Anschrift speichern" }).click();
-    await expect(karte.getByText(meldung)).toBeVisible();
-  };
-  await expect(felder.zusatz).toHaveAccessibleDescription(/zwischen Name und Straße/);
   await felder.zusatz.fill("c/o Musterbüro#12");
   await felder.strasse.fill("Hafenweg 3");
   await felder.ort.fill("Hamburg");
-  await speichernUndWarten("Anschrift auf Belegen: Straße, PLZ und Ort angeben oder alle drei leer lassen");
+  // Ein Fehler im zugeklappten Abschnitt klappt ihn auf, der Fokus geht ins Feld
+  await abschnitt.locator("summary").click();
+  await formular.getByRole("button", { name: "Speichern" }).click();
+  await expect(felder.strasse).toBeFocused();
+  await expect(felder.strasse).toHaveAccessibleDescription(/Straße, PLZ und Ort angeben oder alle drei leer lassen/);
+  await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await felder.plz.fill("20457");
-  await speichernUndWarten("Anschrift auf Belegen gespeichert.");
+  await expect(abschnitt).toContainText("Absenderzeile auf den Belegen:");
+  await expect(abschnitt).toContainText("c/o Musterbüro#12 · Hafenweg 3 · 20457 Hamburg");
+  await formular.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
   await page.reload();
-  await expect(felder.zusatz).toHaveValue("c/o Musterbüro#12");
+  await expect(zu.locator("summary")).toContainText("c/o Musterbüro#12 · Hafenweg 3 · 20457 Hamburg");
+  await aufklappen(page, "Abweichende Postanschrift");
   await expect(felder.strasse).toHaveValue("Hafenweg 3");
-  await expect(felder.plz).toHaveValue("20457");
-  await expect(felder.ort).toHaveValue("Hamburg");
-  // Die anderen Specs lesen die Firma ohne Anschrift auf Belegen
+  // Die anderen Specs lesen die Firma ohne abweichende Postanschrift
   for (const feld of Object.values(felder)) await feld.fill("");
-  await speichernUndWarten("Anschrift auf Belegen gespeichert.");
+  await formular.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
   await page.reload();
-  for (const feld of Object.values(felder)) await expect(feld).toHaveValue("");
+  await expect(zu.locator("summary")).toContainText("keine");
 });
