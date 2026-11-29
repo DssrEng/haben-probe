@@ -85,7 +85,7 @@ function VerbindungenPage() {
       ausschliessen,
       kannQuelle: zeile.kontoId !== null && !data.gebundeneKonten.includes(zeile.kontoId) && !data.quellen.some((q) => q.accountId === zeile.kontoId),
       istBank: data.accounts.some((a) => a.id === zeile.kontoId && a.purpose !== "zahlungsdienstleister"),
-      // Amazon nimmt weiter Dateien an (#2011/#1947): Abruf und Datei liefern denselben Report, das Protokoll erkennt ihn
+      // Amazon nimmt weiter Dateien an (#2011/#1947): Abruf und Datei liefern denselben Report, die Dublettenprüfung erkennt ihn
       gebunden:
         zeile.kontoId !== null &&
         (data.quellen.some((q) => q.accountId === zeile.kontoId) || (data.gebundeneKonten.includes(zeile.kontoId) && !amazonKonten.has(zeile.kontoId))),
