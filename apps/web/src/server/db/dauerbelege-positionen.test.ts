@@ -163,9 +163,16 @@ describe.skipIf(!testDatabaseUrl)("Datenmigration: Dauerbelege auf Positionen (P
         await altbestand(kontenrahmen, versteuerung);
         expect(await umstellung.dauerbelegeAufPositionen(sql)).toBe(VORLAGEN.length);
 
-        // Kein Prozentwert mehr, jede Zeile eine Position mit Kategorie; jede Änderung im Audit-Log mit dem Akteur der Migration
-        const vorlagen = await sql<{ private_share: number; amounts: { category?: string }[] }[]>`select private_share, amounts from recurring_documents`;
-        expect(vorlagen.every((v) => v.private_share === 0 && v.amounts.every((a) => typeof a.category === "string"))).toBe(true);
+        // Kein Prozentwert mehr, jede Zeile eine Position mit Kategorie und Schlüssel, die Entnahme verweist auf die Zeile
+        // davor; jede Änderung im Audit-Log mit dem Akteur der Migration
+        const vorlagen = await sql<{ private_share: number; amounts: { category?: string; key?: string; parentKey?: string }[] }[]>`
+          select private_share, amounts from recurring_documents`;
+        expect(vorlagen.every((v) => v.private_share === 0 && v.amounts.every((a) => typeof a.category === "string" && typeof a.key === "string"))).toBe(true);
+        expect(
+          vorlagen.every((v) =>
+            v.amounts.every((a, i) => (a.category === "privatentnahme" ? a.parentKey === v.amounts[i - 1]!.key : a.parentKey === undefined)),
+          ),
+        ).toBe(true);
         expect(
           await sql`select actor, count(*)::int as n from audit_log
           where table_name = 'recurring_documents' and action = 'UPDATE' and row_id::text in (select id::text from recurring_documents) group by actor`,
@@ -181,12 +188,17 @@ describe.skipIf(!testDatabaseUrl)("Datenmigration: Dauerbelege auf Positionen (P
           const tax = v.amounts.reduce((s, a) => s + a.tax, 0);
           expect(beleg, v.name).toMatchObject({ net, tax, gross: net + tax, private_share: 0 });
           const positionen =
-            await sql`select category, description, tax_rate, net, tax from document_splits where document_id = ${beleg!.id} order by position`;
+            await sql`select id, parent_id, category, description, tax_rate, net, tax from document_splits where document_id = ${beleg!.id} order by position`;
           expect(
             positionen.map((p) => [p.category, p.tax_rate, p.net, p.tax]),
             v.name,
           ).toEqual(VORHER[v.name].positionen);
           expect(positionen.every((p) => p.description === "")).toBe(true);
+          // Jede Entnahme gehört zu der Position direkt davor, aus der sie abgeteilt ist (parent_id), wie vorher
+          expect(
+            positionen.map((p, i) => (p.category === "privatentnahme" ? p.parent_id === positionen[i - 1]?.id : p.parent_id === null)),
+            v.name,
+          ).toEqual(positionen.map(() => true));
           // `document_amounts` bleibt die Summe je Satz mit Betrag
           expect(await sql`select tax_rate, net, tax from document_amounts where document_id = ${beleg!.id} order by tax_rate`, v.name).toEqual(
             v.amounts

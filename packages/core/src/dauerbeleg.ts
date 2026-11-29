@@ -3,7 +3,7 @@
  * im Intervall Eingangsbelege an. Termine wie bei wiederkehrenden Rechnungen (recurring.ts): Ankertag, der 31. wird in
  * kürzeren Monaten zum Monatsende und springt danach zurück, verpasste Termine werden nachgeholt.
  */
-import { positionenAusSaetzen } from "./beleg-positionen.ts";
+import { positionenAusSaetzen, verweisIssues } from "./beleg-positionen.ts";
 import { EXPENSE_CATEGORIES, hatEigenschaft, PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
 import { taxIncluded, type BasisPoints, type Cents, type Prozent } from "./money.ts";
 import { type Recurrence, recurrenceParts } from "./recurrence.ts";
@@ -40,6 +40,10 @@ export interface DauerbelegBetrag {
   category?: ExpenseCategory | null;
   /** Freie Beschreibung der Position, wie am Beleg (#1975) */
   description?: string;
+  /** Stabiler Schlüssel der Zeile (UUID), auf den ein Privatanteil verweist; bleibt, wenn sich Zeilen verschieben */
+  key?: string;
+  /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (wie `document_splits.parent_id` am Beleg) */
+  parentKey?: string | null;
 }
 
 /** Eine Position der Vorlage, wie der erzeugte Beleg sie als Zeile bekommt (#1975) */
@@ -49,6 +53,8 @@ export interface DauerbelegPosition {
   taxRate: BasisPoints;
   net: Cents;
   tax: Cents;
+  /** Nur an einem Privatanteil: Platz (ab 1) seiner Position in derselben Liste (schreibePositionen, verweisIssues) */
+  parentId?: number;
 }
 
 const mitBetrag = (a: { net: Cents; tax: Cents }) => a.net !== 0 || a.tax !== 0;
@@ -65,31 +71,59 @@ export function dauerbelegPositionen(vorlage: { category: string; amounts: reado
   const saetze = new Set(vorlage.amounts.filter(mitBetrag).map((a) => a.taxRate));
   const zeilen = saetze.size === 0 ? vorlage.amounts : vorlage.amounts.filter((a) => saetze.has(a.taxRate) && (a.category !== PRIVATENTNAHME || mitBetrag(a)));
   const kategorie = vorlagenKategorie(vorlage.category);
-  return zeilen.map((a) => ({
-    category: a.category ?? kategorie,
-    description: a.description ?? "",
-    taxRate: a.taxRate,
-    net: a.net,
-    tax: a.tax,
-  }));
+  const platz = new Map(zeilen.flatMap((a, i) => (a.key ? [[a.key, i + 1] as const] : [])));
+  return zeilen.map((a) => {
+    const parentId = a.parentKey ? platz.get(a.parentKey) : undefined;
+    return {
+      category: a.category ?? kategorie,
+      description: a.description ?? "",
+      taxRate: a.taxRate,
+      net: a.net,
+      tax: a.tax,
+      ...(parentId === undefined ? {} : { parentId }),
+    };
+  });
+}
+
+/**
+ * Was gegen die Verweise der Privatanteile einer Vorlage spricht (#1975): Schlüssel je Zeile höchstens einmal, ein
+ * Verweis auf eine vorhandene Zeile, sonst dieselben Regeln wie am Beleg (verweisIssues): nur an einer Entnahme, auf
+ * eine Zeile, die selbst keine Entnahme ist, mit demselben Satz, höchstens ein Anteil je Zeile.
+ */
+function verweisProbleme(amounts: readonly DauerbelegBetrag[]): string[] {
+  const keys = amounts.flatMap((a) => (a.key ? [a.key] : []));
+  if (new Set(keys).size !== keys.length) return ["Jede Position der Vorlage braucht einen eigenen Schlüssel."];
+  const platz = new Map(amounts.flatMap((a, i) => (a.key ? [[a.key, i + 1] as const] : [])));
+  // Ein Verweis auf keine Zeile wird Platz 0: verweisIssues nennt ihn wie einen Verweis ins Leere am Beleg
+  const positionen = amounts.map((a) => ({ category: a.category ?? null, taxRate: a.taxRate, parentId: a.parentKey ? (platz.get(a.parentKey) ?? 0) : null }));
+  return verweisIssues(positionen).map((issue) => issue.replace("dieses Belegs", "dieser Vorlage"));
 }
 
 /**
  * Stellt eine Vorlage aus der Zeit vor den Positionen um (#1975): Zeilen ohne eigene Kategorie, der Privatanteil in
  * Prozent an der Vorlage. Der Lauf teilte jeden Satz mit Betrag in eine Position mit der Kategorie der Vorlage und eine
  * Entnahme (positionenAusSaetzen), den höchsten Satz zuerst. Genau diese Positionen werden die Zeilen der Vorlage, so
- * legt der Lauf danach denselben Beleg an (dauerbelegPositionen). null, wenn eine Zeile schon eine Kategorie trägt: Dann
- * galt der Prozentsatz schon vorher nicht mehr.
+ * legt der Lauf danach denselben Beleg an (dauerbelegPositionen). Jede Zeile bekommt einen Schlüssel, die Entnahme
+ * verweist auf die Zeile, aus der sie abgeteilt ist. null, wenn eine Zeile schon eine Kategorie trägt: Dann galt der
+ * Prozentsatz schon vorher nicht mehr.
  */
-export function dauerbelegAlsPositionen(vorlage: { category: string; privateShare: Prozent; amounts: readonly DauerbelegBetrag[] }): DauerbelegBetrag[] | null {
+export function dauerbelegAlsPositionen(
+  vorlage: { category: string; privateShare: Prozent; amounts: readonly DauerbelegBetrag[] },
+  neuerSchluessel: () => string,
+): DauerbelegBetrag[] | null {
   if (vorlage.amounts.some((a) => a.category != null)) return null;
   const saetze = vorlage.amounts.filter(mitBetrag).sort((a, b) => b.taxRate - a.taxRate);
-  return positionenAusSaetzen(vorlagenKategorie(vorlage.category), vorlage.privateShare, saetze).map(({ category, taxRate, net, tax }) => ({
+  const positionen = positionenAusSaetzen(vorlagenKategorie(vorlage.category), vorlage.privateShare, saetze);
+  const keys = positionen.map(() => neuerSchluessel());
+  // Die Entnahme gehört zu der Zeile, aus der sie abgeteilt ist (parentId, Platz ab 1): je Satz genau eine
+  return positionen.map(({ category, taxRate, net, tax, parentId }, i) => ({
     taxRate,
     net,
     tax,
     category,
     description: "",
+    key: keys[i]!,
+    ...(parentId ? { parentKey: keys[parentId - 1]! } : {}),
   }));
 }
 
@@ -179,6 +213,7 @@ export function dauerbelegProbleme(vorlage: {
     probleme.push("Eine Position der Vorlage hat eine Kategorie, die es als Dauerbeleg nicht gibt.");
   if (vorlage.amounts.some((a) => a.category === PRIVATENTNAHME) && !vorlage.amounts.some((a) => a.category !== undefined && a.category !== PRIVATENTNAHME))
     probleme.push("Eine Entnahmezeile braucht mindestens eine betriebliche Position.");
+  probleme.push(...verweisProbleme(vorlage.amounts));
   if (vorlage.kleinbetrag) {
     probleme.push(...kleinbetragProbleme(vorlage));
     return probleme;

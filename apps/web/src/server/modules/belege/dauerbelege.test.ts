@@ -492,6 +492,33 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     expect(await sql`select account, debit from journal_lines where account = '1576'`).toEqual([{ account: "1576", debit: 570 }]);
   });
 
+  it("Entnahmezeile mit Verweis: jede Zeile bekommt einen Schlüssel, der Beleg die Ausgangsposition als parent_id (#1975)", async () => {
+    await reset();
+    const telefon = "6f1d2c3b-0a4e-4b5c-8d7e-9f0a1b2c3d4e";
+    const amounts = [
+      { taxRate: 1900 as const, net: 1_000, tax: 190, category: "privatentnahme" as const, description: "25 % privat", parentKey: telefon },
+      { taxRate: 1900 as const, net: 3_000, tax: 570, category: "telefon" as const, description: "Telefon", key: telefon },
+    ];
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ category: "telefon", amounts }), vertrag());
+    const [entnahme, betrieb] = (await dauer.getDauerbeleg(vorlage.id))!.vorlage.amounts;
+    expect(betrieb!.key).toBe(telefon);
+    expect(entnahme!.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(entnahme!.parentKey).toBe(telefon);
+
+    expect(await lauf.runDueDauerbelege("2026-09-05")).toEqual({ created: 1, errors: [] });
+    const [beleg] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage.id}`;
+    const positionen = await sql`select id, parent_id, category from document_splits where document_id = ${beleg!.id} order by position`;
+    expect(positionen.map((p) => [p.category, p.parent_id])).toEqual([
+      ["privatentnahme", positionen[1]!.id],
+      ["telefon", null],
+    ]);
+
+    // Ein Verweis auf eine Zeile mit anderem Satz wird abgewiesen, wie am Beleg
+    await expect(
+      dauer.updateDauerbeleg(actor, vorlage.id, miete({ category: "telefon", amounts: [amounts[1]!, { ...amounts[0]!, taxRate: 700, tax: 70 }] }), null),
+    ).rejects.toThrow("Ein Privatanteil hat den Steuersatz seiner Position");
+  });
+
   it("Kategorie der Vorlage geändert: die Positionen ziehen mit und buchen auf das neue Konto (#1975)", async () => {
     await reset();
     const vorlage = await dauer.createDauerbeleg(

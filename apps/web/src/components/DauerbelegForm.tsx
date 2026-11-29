@@ -33,8 +33,8 @@ export interface DauerbelegValues {
   reference: string;
   category: string;
   payment: "bank" | "privat" | "kasse";
-  /** Positionen der Vorlage (#1975): Kategorie und Beschreibung trägt die Zeile, soweit sie eine eigene hat */
-  amounts: { taxRate: Rate; net: number; tax: number; category?: string | null; description?: string }[];
+  /** Positionen der Vorlage (#1975): Kategorie, Beschreibung, Schlüssel und an einer Entnahme der Verweis auf ihre Zeile */
+  amounts: { taxRate: Rate; net: number; tax: number; category?: string | null; description?: string; key?: string; parentKey?: string | null }[];
   taxShown: boolean;
   /** Kleinbetragsrechnung: Endbetrag mit Steuersatz bis 250 € je Termin (§ 33 UStDV, #1101) */
   kleinbetrag: boolean;

@@ -77,3 +77,50 @@ describe("Vorlage mit Positionen laden und unverändert speichern (#1975)", () =
     ]);
   });
 });
+
+describe("Schlüssel und Verweis der Entnahme beim Speichern (#1975)", () => {
+  const a = "0b7c6a43-4a43-4f0e-9a26-3a3c1f5b2a01";
+  const b = "0b7c6a43-4a43-4f0e-9a26-3a3c1f5b2a02";
+
+  it("gehen unverändert mit, auch wenn die Zeilen anders stehen", () => {
+    const gespeichert = vorlagenBetraege(
+      [zeilen[1]!, zeilen[0]!],
+      [
+        { category: "privatentnahme", zeilenKey: b, parentKey: a },
+        { category: "telefon", zeilenKey: a },
+      ],
+      { gewaehlt: "telefon", geladen: "telefon" },
+    );
+    expect(gespeichert.map((z) => [z.key, z.parentKey])).toEqual([
+      [b, a],
+      [a, undefined],
+    ]);
+  });
+
+  it("ein Verweis, der nicht mehr passt, fällt weg: Zeile entfernt, anderer Satz", () => {
+    const ohneZeile = vorlagenBetraege([zeilen[1]!], [{ category: "privatentnahme", zeilenKey: b, parentKey: a }], { gewaehlt: "telefon", geladen: "telefon" });
+    expect(ohneZeile[0]).not.toHaveProperty("parentKey");
+    const andererSatz = vorlagenBetraege(
+      [zeilen[0]!, { ...zeilen[1]!, taxRate: 700 as const }],
+      [
+        { category: "telefon", zeilenKey: a },
+        { category: "privatentnahme", zeilenKey: b, parentKey: a },
+      ],
+      { gewaehlt: "telefon", geladen: "telefon" },
+    );
+    expect(andererSatz[1]).not.toHaveProperty("parentKey");
+  });
+
+  it("überstehen Laden und unverändertes Speichern im Formular", () => {
+    const geladen = [
+      { taxRate: 1900 as const, net: 3_000, tax: 570, category: "telefon", key: a },
+      { taxRate: 1900 as const, net: 1_000, tax: 190, category: "privatentnahme", key: b, parentKey: a },
+    ];
+    const formular = geladen.map((z, i) => betragszeileAusVorlage(i + 1, z, true));
+    const wieder = vorlagenBetraege(geladen, formular, { gewaehlt: "telefon", geladen: "telefon" });
+    expect(wieder.map((z) => [z.key, z.parentKey])).toEqual([
+      [a, undefined],
+      [b, a],
+    ]);
+  });
+});

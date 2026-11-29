@@ -18,6 +18,10 @@ export interface Betragszeile {
   category?: string | null;
   /** Nur am Dauerbeleg: Beschreibung der Position (#1975) */
   description?: string;
+  /** Nur am Dauerbeleg: gespeicherter Schlüssel der Zeile (`key` in `amounts`), nicht der Schlüssel für React */
+  zeilenKey?: string;
+  /** Nur am Dauerbeleg: an einer Entnahme der Schlüssel der Zeile, zu der sie gehört (#1975) */
+  parentKey?: string | null;
 }
 
 /**
@@ -106,18 +110,20 @@ export function betragszeileGespeichert(key: number, taxRate: BetragsSatz, net: 
  */
 export function betragszeileAusVorlage(
   key: number,
-  a: { taxRate: BetragsSatz; net: Cents; tax: Cents; category?: string | null; description?: string },
+  a: { taxRate: BetragsSatz; net: Cents; tax: Cents; category?: string | null; description?: string; key?: string; parentKey?: string | null },
   steuerAusgewiesen: boolean,
 ): Betragszeile {
   const leer = a.net === 0 && a.tax === 0;
   const zeile = !steuerAusgewiesen
     ? betragszeileAus(key, a.taxRate, a.net, taxOf(a.net, a.taxRate), leer, false)
     : betragszeileGespeichert(key, a.taxRate, a.net, a.tax, leer);
-  // Kategorie und Beschreibung gehören zur Position und müssen ein Speichern überstehen (#1975)
+  // Kategorie, Beschreibung, Schlüssel und Verweis gehören zur Position und müssen ein Speichern überstehen (#1975)
   return {
     ...zeile,
     ...(a.category === undefined ? {} : { category: a.category }),
     ...(a.description === undefined ? {} : { description: a.description }),
+    ...(a.key === undefined ? {} : { zeilenKey: a.key }),
+    ...(a.parentKey === undefined || a.parentKey === null ? {} : { parentKey: a.parentKey }),
   };
 }
 

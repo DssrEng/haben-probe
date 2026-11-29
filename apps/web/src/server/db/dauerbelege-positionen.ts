@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { dauerbelegAlsPositionen, type DauerbelegBetrag, type Prozent } from "@haben/core";
 import type postgres from "postgres";
 
@@ -6,7 +7,8 @@ import type postgres from "postgres";
  * Privatanteil als Prozentwert (`recurring_documents.private_share`) und Zeilen ohne eigene Kategorie. Der Lauf teilte
  * daraus je Termin eine Entnahme ab. Diese Teilung steht nur in TypeScript (positionenAusSaetzen in @haben/core), deshalb
  * läuft die Umstellung hier und nicht in SQL: Jede Zeile bekommt die Kategorie der Vorlage, die Entnahmen kommen als
- * eigene Zeilen dazu, genau so, wie der Lauf sie bisher anlegte (dauerbelegAlsPositionen); danach ist der Prozentwert 0.
+ * eigene Zeilen dazu, genau so, wie der Lauf sie bisher anlegte (dauerbelegAlsPositionen), und verweisen über den Schlüssel
+ * der Zeile (`parentKey`) auf die Zeile, aus der sie abgeteilt sind; danach ist der Prozentwert 0.
  *
  * Läuft bei jedem Start und findet nach der ersten Umstellung nichts mehr. Neue Vorlagen tragen den Privatanteil als
  * Zeile. Im Audit-Log steht jede Änderung mit dem Akteur der Migration.
@@ -22,7 +24,8 @@ export async function dauerbelegeAufPositionen(client: postgres.Sql): Promise<nu
       for update`;
     let umgestellt = 0;
     for (const vorlage of vorlagen) {
-      const zeilen = dauerbelegAlsPositionen({ category: vorlage.category, privateShare: vorlage.private_share, amounts: vorlage.amounts }) ?? vorlage.amounts;
+      const zeilen =
+        dauerbelegAlsPositionen({ category: vorlage.category, privateShare: vorlage.private_share, amounts: vorlage.amounts }, randomUUID) ?? vorlage.amounts;
       const amounts = JSON.stringify(zeilen);
       // Eine Vorlage mit unbekannter Kategorie behält Zeilen ohne Kategorie; ohne Änderung schreibt der nächste Start nichts
       const geaendert = await tx`update recurring_documents set amounts = ${amounts}::jsonb, private_share = 0

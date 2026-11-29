@@ -20,6 +20,7 @@ import {
   inCents,
   inBasisPoints,
 } from "@haben/core";
+import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -63,6 +64,10 @@ export const dauerbelegInputSchema = z.object({
         tax: cents,
         category: z.enum(POSITION_KATEGORIEN).nullable().optional(),
         description: z.string().trim().max(200).default(""),
+        /** Stabiler Schlüssel der Zeile; fehlt er (neue Zeile), vergibt ihn das Speichern */
+        key: z.uuid().optional(),
+        /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (geprüft in dauerbelegProbleme) */
+        parentKey: z.uuid().nullable().optional(),
       }),
     )
     .min(1, "Beträge fehlen")
@@ -93,6 +98,8 @@ function values(raw: DauerbelegInput) {
   if (problems.length > 0) throw new DauerbelegError(problems.join(" "));
   return {
     ...input,
+    // Jede Zeile behält ihren Schlüssel, damit ein Verweis darauf ein Verschieben der Zeilen übersteht (#1975)
+    amounts: input.amounts.map((a) => ({ ...a, key: a.key ?? randomUUID() })),
     supplierUstId: input.supplierUstId.replace(/\s/g, "").toUpperCase(),
     anchorDay: Number(input.nextDate.slice(8, 10)),
     updatedAt: new Date(),
@@ -316,7 +323,7 @@ export async function importSevdeskDauerbeleg(
       .values({
         ...felder,
         // Jede Zeile eine Position mit der Kategorie der Vorlage, wie das Formular sie speichert (#1975)
-        amounts: amounts.map((a) => ({ ...a, category: felder.category, description: "" })),
+        amounts: amounts.map((a) => ({ ...a, category: felder.category, description: "", key: randomUUID() })),
         supplierContactId: contact?.id ?? null,
         ...stored,
         sevdeskRaw: raw,
