@@ -164,8 +164,11 @@ function wrapLine(run: FormattedTextRun): string {
   return `${lead}${open}${core}${[...open].reverse().join("")}${trail}`;
 }
 
+/** Ausgezeichnete Zeichen ohne Listenzeichen und Leerraum: Über Listenzeilen setzt wrapRun die Zeichen ohne sie (#1977) */
 function styledLength(text: string, style: TextStyle): number {
-  return parseTextFormatting(text).reduce((sum, run) => sum + (run[style] ? run.text.length : 0), 0);
+  return parseTextBlocks(text)
+    .flatMap((block) => (block.kind === "list" ? block.items.flatMap((item) => item.runs) : block.runs))
+    .reduce((sum, run) => sum + (run[style] ? run.text.replace(/\s/g, "").length : 0), 0);
 }
 
 const styledChars = (text: string) => parseTextFormatting(text).reduce((sum, run) => sum + (run.bold || run.italic || run.underline ? run.text.length : 0), 0);
@@ -183,13 +186,16 @@ function completePairs(text: string, from: number, to: number): [number, number]
   }
 }
 
+const LIST_MARKER_AFTER_BREAK = new RegExp(`\n${LIST_MARKER.source.slice(1)}`, "g");
+
 function toggleRange(text: string, from: number, to: number, style: TextStyle): TextEdit | null {
   const [start, end] = completePairs(text, from, to);
   const layers = surroundingLayers(text, start, end);
   const layerLength = layers.join("").length;
   const outer = Object.fromEntries(layers.flatMap((layer) => TEXT_MARKERS[layer]!.map((s) => [s, true]))) as Partial<Styles>;
   const runs = parseTextFormatting(text.slice(start, end)).map((run) => ({ ...run, ...outer }));
-  const remove = runs.filter((run) => run.text.trim()).every((run) => run[style]);
+  // Das Zeichen einer Listenzeile (#1977) steht vor der Auszeichnung und zählt nicht als Text ohne sie
+  const remove = runs.filter((run) => run.text.replace(LIST_MARKER_AFTER_BREAK, "\n").trim()).every((run) => run[style]);
   const merged: FormattedTextRun[] = [];
   for (const run of runs) appendTextRun(merged, { ...run, [style]: !remove });
   const body = merged.map(wrapRun).join("");
@@ -329,6 +335,22 @@ function afterListMarker(text: string, start: number, end: number): number {
   return start < markerEnd && end > markerEnd ? markerEnd : start;
 }
 
+/** Eine Zeile, die keine Liste war, bekommt den Backslash zurück: Die gelesenen Abschnitte kennen ihn nicht (`\\- 50 €`). */
+function keepParagraphLines(text: string, edit: TextEdit): TextEdit {
+  const old = text.split("\n");
+  const lines = edit.text.split("\n");
+  if (old.length !== lines.length) return edit;
+  let [start, end, at] = [edit.start, edit.end, 0];
+  const next = lines.map((line, index) => {
+    const becomesList = !LIST_LINE.test(old[index]!) && LIST_LINE.test(line);
+    if (becomesList && at <= edit.start) start++;
+    if (becomesList && at <= edit.end) end++;
+    at += line.length + 1;
+    return becomesList ? `\\${line}` : line;
+  });
+  return { text: next.join("\n"), start, end };
+}
+
 /** Listen mit ihren Zeichen; ein Knopf ändert nur die Auszeichnung, nie eine Liste */
 const listShape = (text: string) =>
   parseTextBlocks(text)
@@ -340,7 +362,8 @@ const listShape = (text: string) =>
  * dort nicht möglich ist, etwa hinter einem offenen Sternchen; das Feld bleibt dann unverändert.
  */
 export function toggleTextStyle(text: string, selectionStart: number, selectionEnd: number, style: TextStyle): TextEdit | null {
-  const edit = toggleWithin(text, selectionStart, selectionEnd, style);
+  const found = toggleWithin(text, selectionStart, selectionEnd, style);
+  const edit = found && keepParagraphLines(text, found);
   return edit && listShape(edit.text) === listShape(text) ? edit : null;
 }
 
