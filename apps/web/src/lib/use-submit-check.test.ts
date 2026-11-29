@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { datumFehler, emailFehler, monatFehler } from "./use-submit-check.ts";
+import { datumFehler, emailFehler, mitZeigen, monatFehler } from "./use-submit-check.ts";
 
 describe("datumFehler", () => {
   it("meldet ein leeres Feld", () => {
@@ -41,5 +41,19 @@ describe("emailFehler", () => {
 
   it("meldet, was der Server mit z.email() ablehnt", () => {
     for (const value of ["rechnung", "a@b", "a b@c.example"]) expect(emailFehler(value), value).toContain("E-Mail-Adresse");
+  });
+});
+
+describe("mitZeigen", () => {
+  const alle = ["kunde", "pos-1-menge", "pos-2-menge"] as const;
+
+  it("zeigt vor dem ersten Druck nur die geprüften Schlüssel", () => {
+    expect(mitZeigen(false, alle, ["pos-2-menge"])).toEqual(["kunde", "pos-1-menge"]);
+  });
+
+  // #2110: „Als Artikel speichern“ an einer Position räumt die Fehler eines gescheiterten Festschreibens nicht ab
+  it("lässt sichtbare Fehler stehen", () => {
+    expect(mitZeigen([], alle, ["pos-2-menge"])).toEqual([]);
+    expect(mitZeigen(["kunde", "pos-2-menge"], alle, ["pos-2-menge"])).toEqual(["kunde"]);
   });
 });

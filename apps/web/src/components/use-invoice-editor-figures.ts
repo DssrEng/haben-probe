@@ -21,18 +21,19 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
   const lineFigures = editorLines(state);
   const number = editorNumber(state, contact);
   const payment = editorPayment(state, lineFigures, number.term, number.termValid);
-  const fehler = editorFieldErrors(state, number, payment);
-  const { form, error, check } = useSubmitCheck(fehler);
+  const { form, error, check, checkNur } = useSubmitCheck(editorFieldErrors(state, number, payment));
   /** Wie check, dazu die Markierungen an Positionen und Skonto, die bisher erst nach einem Versuch erschienen */
   const pruefe = (ohne: readonly string[] = []) => {
     setAttempted(true);
     return check(ohne);
   };
-  /** Nur die Felder einer Position, etwa vor „Als Artikel speichern“; die übrigen Fehler bleiben verborgen */
+  /** Nur die Felder einer Position, etwa vor „Als Artikel speichern“; Fehler anderer Felder bleiben, wie sie sind */
   const pruefePosition = (key: number) => {
     markTouched(key);
-    const eigene: string[] = POSITIONS_FELDER.map((feld) => positionsSchluessel(key, feld));
-    return check(Object.keys(fehler).filter((schluessel) => !eigene.includes(schluessel)));
+    if (checkNur(POSITIONS_FELDER.map((feld) => positionsSchluessel(key, feld)))) return true;
+    // Das erste Feld mit Fehler dieser Position, nicht das des Formulars: Andere Positionen können schon markiert sein
+    document.querySelector<HTMLElement>(`[aria-describedby^="pos-fehler-${key}-"]`)?.focus();
+    return false;
   };
   const choices = editorChoices(state, lineFigures.schluss, payment.lastschrift, number);
 

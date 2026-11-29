@@ -74,11 +74,15 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   // Eine neue Position als Artikel speichern; danach steht sie im Katalog. Ohne Preis nennt der Knopf den Fehler am Feld (#2110)
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await page.getByLabel("Beschreibung Position 3").fill("Wartungspauschale");
-  await page.getByRole("button", { name: "Position 3 als Artikel speichern" }).click();
-  await expect(page.getByLabel(/Einzelpreis Position 3/)).toBeFocused();
-  await expect(page.getByLabel(/Einzelpreis Position 3/)).toHaveAttribute("aria-invalid", "true");
+  // Position 3 verlassen: Ihr Preis ist rot markiert, der Fokus geht trotzdem in die Position, an der gedrückt wurde
+  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  await page.getByLabel("Beschreibung Position 4").fill("Anfahrt");
+  await page.getByRole("button", { name: "Position 4 als Artikel speichern" }).click();
+  await expect(page.getByLabel(/Einzelpreis Position 4/)).toBeFocused();
+  await expect(page.getByLabel(/Einzelpreis Position 4/)).toHaveAttribute("aria-invalid", "true");
   // Nur die Position zählt: Die übrigen Felder des Entwurfs melden noch nichts
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).not.toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Position 4 entfernen" }).click();
   await page.getByLabel(/Einzelpreis Position 3/).fill("250,00");
   await page.getByRole("button", { name: "Position 3 als Artikel speichern" }).click();
   await expect(page.getByRole("status").filter({ hasText: "„Wartungspauschale“ ist jetzt im Artikelkatalog." })).toBeVisible();

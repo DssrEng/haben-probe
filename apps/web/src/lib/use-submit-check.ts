@@ -38,7 +38,21 @@ export function useSubmitCheck<K extends string>(errors: FieldErrors<K>) {
       scope.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       return false;
     },
+    /**
+     * Nur `nur` prüfen, etwa eine Position vor einer Aktion an ihr: Ihre Fehler erscheinen, was schon zu sehen war, bleibt.
+     * Den Fokus setzt der Aufrufer, denn das erste Feld mit Fehler im Formular kann zu einer anderen Zeile gehören.
+     */
+    checkNur(nur: readonly K[]): boolean {
+      if (nur.every((key) => errors[key] === null)) return true;
+      flushSync(() => setShown((bisher) => mitZeigen(bisher, Object.keys(errors) as K[], nur)));
+      return false;
+    },
   };
+}
+
+/** Was `shown` nach einer Prüfung nur von `nur` auslässt: alles, was vorher ausgelassen war, außer `nur` */
+export function mitZeigen<K extends string>(bisher: false | readonly K[], alle: readonly K[], nur: readonly K[]): readonly K[] {
+  return (bisher === false ? alle : bisher).filter((key) => !nur.includes(key));
 }
 
 const monthFormat = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" });
