@@ -133,7 +133,8 @@ a:hover { color: var(--link-hover); }
 .skip-link:focus { top: 12px; }
 .main:focus { outline: none; }
 h1 { margin: 0; font-size: 28px; font-weight: 600; }
-.title-with-status { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* Bricht der Status unter den Titel (Handy), steht er dicht darunter; nebeneinander 12px Abstand */
+.title-with-status { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
 h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .mono { font-family: var(--mono); }
 .muted { color: var(--muted); }
@@ -275,7 +276,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
    Navigation, damit die Leiste außen sitzt und der Fokusring nicht abgeschnitten wird. Als Gegenstück zur Handy-Regel
    formuliert, damit bei Zoom auch Breiten zwischen 860 und 861 Pixel eine Regel haben */
 @media not all and (max-width: 860px) {
-  .nav-body { min-height: 0; overflow-y: auto; margin: -4px -16px -24px; padding: 4px 16px 24px; }
+  .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 16px 24px; }
   [data-nav="collapsed"] .nav-body { align-self: stretch; width: auto; align-items: center; margin: -4px -12px -20px; padding: 4px 12px 20px; }
 }
 /* Schmale Leiste nur beim Rollen; der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11). color-scheme hilft
@@ -1177,8 +1178,10 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 
 /* Bank */
 .tx-toolbar { display: flex; gap: 8px; padding: 12px 20px 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 13px; text-decoration: none; }
+/* Chips gibt es als Link und als Knopf; der Knopf nähme ohne font: inherit die Systemschrift */
+.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
 .chip:hover { color: var(--ink); }
+.chip:disabled { cursor: default; }
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Filter über Listen: Suchfeld, Auswahl, Chips nebeneinander; gilt auf allen Seiten, nicht nur den Auswertungen */
 .filter-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
@@ -1224,7 +1227,6 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 
 /* Voranmeldung: Herkunft und Quellen der Kennzahlen */
 .mode-switch { display: flex; gap: 8px; flex-wrap: wrap; }
-.mode-switch .chip { cursor: pointer; font: inherit; font-size: 13px; }
 .kz-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .kz-sources-toggle { display: block; padding: 2px 0; text-align: left; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; color: var(--link); }
 .kz-sources { margin: 0 4px 12px 64px; padding: 8px 12px; border-radius: 8px; background: var(--ground); }
@@ -1540,6 +1542,9 @@ summary { cursor: pointer; min-height: 24px; }
 /* Pflichtangaben als Zeile unter den Spalten, wie auf dem Blatt durch eine feine Linie abgesetzt (#1651) */
 .footer-preview-legal { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
 .footer-legal-hint { margin-top: 8px; }
+/* Wie auf dem Blatt: unten bündig stehen die letzten Zeilen auf einer Linie, eine leere Zeile hält ihre Höhe (#2046) */
+.footer-preview[data-align="unten"] .footer-columns { align-items: end; }
+.footer-preview .footer-columns > div > div { min-height: 1lh; }
 /* Randspalte (Elegant, Atelier): alles untereinander, so schmal wie auf dem Blatt */
 .footer-preview[data-stelle="rand"] .footer-columns { max-width: 224px; gap: 12px; }
 /* Eigene Layouts in den Einstellungen; ab sieben Einträgen scrollt die Liste */
