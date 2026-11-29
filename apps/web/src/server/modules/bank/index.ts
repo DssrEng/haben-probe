@@ -155,6 +155,7 @@ export { eventKey, storeBatch, type BatchResult, type StoreBatchInput } from "./
 export {
   addExternalSource,
   boundAccountIds,
+  dateiGesperrteKonten,
   externalSources,
   externalSourceSchema,
   importExternalBatch,

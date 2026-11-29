@@ -39,9 +39,18 @@ function pspKonto(provider: string, verbunden: SQL = sql`true`): SQL {
     order by ${schema.bankAccounts.createdAt} limit 1)`;
 }
 
-/** Konten mit irgendeiner Quelle: Quellenbindung (auch extern und ohne Stichtag), Bankabruf, FinTS, Etsy, Amazon und die Zahlungsdienstleister mit Adapter */
-export async function gebundeneKonten(tx: Tx | Db): Promise<string[]> {
-  const teile = [sql`select ${schema.importSources.bankAccountId} from ${schema.importSources}`, FINTS, ...Object.values(ANBINDUNGEN)];
+/** Anbindungen, neben denen der Dateiimport bleibt: Amazon liefert per Abruf und Datei dieselben Abrechnungen, das Protokoll erkennt sie (#1947) */
+const MIT_DATEI: readonly (keyof typeof ANBINDUNGEN)[] = ["amazon"];
+
+/**
+ * Konten mit irgendeiner Quelle: Quellenbindung (auch extern und ohne Stichtag), Bankabruf, FinTS, Etsy, Amazon und die
+ * Zahlungsdienstleister mit Adapter. `fuerDatei`: nur die, in die keine Datei darf (#1988), also ohne MIT_DATEI.
+ */
+export async function gebundeneKonten(tx: Tx | Db, { fuerDatei = false }: { fuerDatei?: boolean } = {}): Promise<string[]> {
+  const anbindungen = Object.entries(ANBINDUNGEN)
+    .filter(([name]) => !fuerDatei || !MIT_DATEI.includes(name as keyof typeof ANBINDUNGEN))
+    .map(([, teil]) => teil);
+  const teile = [sql`select ${schema.importSources.bankAccountId} from ${schema.importSources}`, FINTS, ...anbindungen];
   const rows = await tx.execute<{ id: string }>(sql`select distinct id from (${sql.join(teile, sql` union all `)}) k(id) where id is not null`);
   return rows.map((r) => r.id);
 }
