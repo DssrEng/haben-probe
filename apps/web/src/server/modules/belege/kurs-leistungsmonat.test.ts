@@ -159,6 +159,22 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
     expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.150000", exchangeRateSource: "manuell" });
   });
 
+  it("alter Stand mit gleichem Kurs in Beleg- und Leistungsmonat: ohne Zutun auf den Leistungsmonat umgestellt und buchbar", async () => {
+    await reset();
+    const gleich = { ...NOVEMBER, rate: OKTOBER.rate };
+    await stammdaten.storeExchangeRates(actor, [gleich], "bmf");
+    // Gespeichert wie vor dem Update: Leistung im Oktober, Kurs des Novembers, der zufällig dem Oktober gleicht
+    const id = await beleg(eingabe({ serviceFrom: null, serviceTo: null }));
+    await sql`update documents set service_from = '2026-10-07', service_to = '2026-10-19' where id = ${id}`;
+    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.120200", exchangeRateDate: "2026-11-01" });
+
+    await stammdaten.storeExchangeRates(actor, [OKTOBER], "bmf");
+    expect(await documents.applyPublishedRates(actor)).toBe(1);
+    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.120200", exchangeRateDate: "2026-10-01", net: NETTO_OKTOBER });
+    expect(await hinweise(id)).toEqual([]);
+    expect(await documents.applyPublishedRates(actor)).toBe(0);
+  });
+
   it("Neu erfassen nach dem Storno behält Leistungszeitraum und Kurs des Leistungsmonats", async () => {
     await reset();
     await stammdaten.storeExchangeRates(actor, [OKTOBER, NOVEMBER], "bmf");
@@ -211,6 +227,35 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
       tax: STEUER_OKTOBER,
       extractionError: null,
     });
+  });
+
+  it("KI-Auslesung eines innergemeinschaftlichen Erwerbs mit Leistungszeitraum: Kurs des Belegmonats", async () => {
+    await reset();
+    await stammdaten.storeExchangeRates(actor, [OKTOBER, NOVEMBER], "bmf");
+    const extraction = await import("./extraction.ts");
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({
+      extraction: { quelle: "test" } as unknown as import("./extraction.ts").Extraction,
+      fields: {
+        supplierName: "Beispiel Handel GmbH",
+        supplierUstId: "ATU12345675",
+        invoiceNumber: "BH-KI",
+        documentDate: "2026-11-05",
+        dueDate: null,
+        serviceFrom: "2026-10-07",
+        serviceTo: "2026-10-19",
+        currency: "USD",
+        category: "wareneinkauf",
+        reverseCharge: "ig_erwerb",
+        amounts: [{ taxRate: 1900, net: 100_000, tax: 0 }],
+        warnings: [],
+      },
+    });
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 8, 8, 93]);
+    ki.an = true;
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: "ki-erwerb.jpg" }).finally(() => {
+      ki.an = false;
+    });
+    expect((await documents.getDocument(id))!.document).toMatchObject({ reverseCharge: "ig_erwerb", exchangeRate: "1.150000", exchangeRateDate: "2026-11-01" });
   });
 
   it("Tageskurs ohne Kursdatum: Datum der Leistung wie beim USt-Kurs", async () => {
