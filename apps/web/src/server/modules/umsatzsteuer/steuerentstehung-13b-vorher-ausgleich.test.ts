@@ -100,6 +100,16 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Leistung nach dem Belegmonat: Stor
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
   });
 
+  // Die Aufhebung wirkt an ihrem Tag (#782): Bis zur Ausführung war beides gezahlt, mehr als die ganze Steuer entsteht nie
+  it("Zahlung vom 25.11. im Januar aufgehoben, Zahlung vom 27.11. nachgereicht: November die ganze Steuer, nicht mehr", async () => {
+    await f.firma();
+    const id = await f.beleg({ datum: "2026-11-20" });
+    const zuordnung = await f.zahlung(id, -50_000, "2026-11-25");
+    await bank.reverseAllocation(actor, zuordnung, "2027-01-10");
+    await f.zahlung(id, -50_000, "2026-11-27");
+    expect(await f.monat(2026, 11)).toEqual(voll);
+  });
+
   it("Verrechnung mit einer Gutschrift vor der Ausführung: ihr Anteil im Monat der Verrechnung", async () => {
     await f.firma();
     const rechnung = await f.beleg({ datum: "2026-09-20", von: "2026-10-01", bis: "2026-10-31" });
