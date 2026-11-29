@@ -138,6 +138,7 @@ const common = {
 };
 
 const line = z.strictObject({
+  heading: text("Überschrift über der Position, als eigene Zeile davor; fehlt ohne").optional(),
   pos: text("Positionsnummer"),
   itemNumber: text("Artikelnummer; leer ohne"),
   description: text("Bezeichnung"),
@@ -145,11 +146,14 @@ const line = z.strictObject({
   detailFormatted: runs.nullable().describe("Text zur Position mit Auszeichnungen; null ohne"),
   detailBlocks: blocks.nullable().describe("Text zur Position in Absätzen und Listen; null ohne"),
   quantity: text("Menge mit Einheit, z. B. „8 Std.“"),
-  unitPrice: text("Einzelpreis; leer auf dem Lieferschein"),
+  unitPrice: text("Einzelpreis; leer auf dem Lieferschein und bei ausgeblendetem Preis"),
   rate: text("Steuersatz, z. B. „19 %“; „–“ ohne Steuerausweis, leer auf dem Lieferschein"),
-  net: text("Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein"),
-  discount: text("Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne").nullable().optional(),
+  net: text("Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein und bei ausgeblendetem Preis"),
+  discount: text("Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne und bei ausgeblendetem Preis").nullable().optional(),
   tag: text("Angebot: Kennzeichen über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“").optional(),
+  subtotal: row
+    .optional()
+    .describe("Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein"),
 });
 
 const totalsBlock = z

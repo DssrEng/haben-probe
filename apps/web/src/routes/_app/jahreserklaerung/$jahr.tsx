@@ -22,7 +22,7 @@ import { Reihenfolge, SentPill } from "../../../components/jahreserklaerung/Reih
 import { Row } from "../../../components/jahreserklaerung/Row.tsx";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
 import { SubmitPanel } from "./-jahr-senden.tsx";
-import { EuerSection, History, Issues, UstSection } from "./-jahr-teile.tsx";
+import { EuerSection, History, Issues, sperrgrund, UstSection } from "./-jahr-teile.tsx";
 import { useFokusUeberWechsel } from "../../../lib/use-fokus-ueber-wechsel.ts";
 
 export const Route = createFileRoute("/_app/jahreserklaerung/$jahr")({
@@ -74,23 +74,14 @@ function AnnualPage() {
       {data.mode === "simuliert" && <EricHinweis />}
 
       {gesellschaft && (
-        <>
-          <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
-            Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung rechnet Haben aus den Buchungen und dem <Link to="/abschluss">Jahresabschluss</Link>.
-            Anlage EÜR und Einkommensteuer gibt es für {RECHTSFORMEN[data.rechtsform]} nicht.
-          </p>
-          <nav className="jump-nav" aria-label="Abschnitte der Jahreserklärung">
-            <a href="#ust">Umsatzsteuer</a>
-            <a href="#kst">Körperschaftsteuer</a>
-            <a href="#gewst">Gewerbesteuer</a>
-            <a href="#kapg-angaben">Angaben</a>
-            <a href="#verlauf">Verlauf</a>
-          </nav>
-        </>
+        <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
+          Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung rechnet Haben aus den Buchungen und dem <Link to="/abschluss">Jahresabschluss</Link>.
+          Anlage EÜR und Einkommensteuer gibt es für {RECHTSFORMEN[data.rechtsform]} nicht.
+        </p>
       )}
 
       <div className="stack" style={{ gap: 24 }}>
-        {!gesellschaft && <Reihenfolge data={data} />}
+        <Reihenfolge data={data} />
         <UstSection data={data} />
         {!gesellschaft && <EuerSection data={data} />}
         {!gesellschaft && <EstSection data={data} />}
@@ -202,7 +193,6 @@ function EstSection({ data }: { data: Data }) {
     useEstFormular(data);
   const nameA = est.person.a?.split(" ")[0] ?? "Person A";
   const nameB = est.person.b?.split(" ")[0] ?? "Ehegatte";
-  const blocked = est.issues.some((i) => i.tone === "fehler");
 
   return (
     <section className="grid-main jump-target" id="est" aria-labelledby="est-heading">
@@ -229,13 +219,11 @@ function EstSection({ data }: { data: Data }) {
             <Row
               label="Voraussichtliche Steuer"
               value={formatEuro(est.prognose.gesamt)}
-              kz={[
+              teile={[
                 `ESt ${formatEuro(est.prognose.einkommensteuer)}`,
                 est.prognose.soli ? `Soli ${formatEuro(est.prognose.soli)}` : "",
                 est.prognose.kirchensteuer ? `KiSt ${formatEuro(est.prognose.kirchensteuer)}` : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              ].filter(Boolean)}
             />
             {est.prognose.steuerabzug > 0 && (
               <>
@@ -353,7 +341,7 @@ function EstSection({ data }: { data: Data }) {
           </div>
         </div>
       </form>
-      <SubmitPanel form="est" data={data} blocked={blocked} sent={Boolean(est.sent)} submitted={est.submitted} />
+      <SubmitPanel form="est" data={data} sperrgrund={sperrgrund(est.issues)} sent={Boolean(est.sent)} submitted={est.submitted} />
     </section>
   );
 }
