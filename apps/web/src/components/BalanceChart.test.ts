@@ -155,3 +155,13 @@ test("ordnet den Monatsanfängen deutsche Monatsnamen zu", () => {
     { iso: "2027-02-01", label: "Feb" },
   ]);
 });
+
+test("richtet Monatsbeschriftungen nahe dem rechten Rand rechtsbündig aus", () => {
+  // 13 Wochen ab 03.11.: 01.02. liegt direkt am rechten Plotrand (x = 708 > 720 - 12 - 24)
+  const markup = renderToStaticMarkup(createElement(BalanceChart, { title: "Test", from: "2026-11-03", to: "2027-02-02", start: 0, points: [] }));
+  const dez = markup.match(/<text[^>]*>Dez<\/text>/)?.[0];
+  const feb = markup.match(/<text[^>]*>Feb<\/text>/)?.[0];
+
+  expect(dez).toContain("text-anchor:start");
+  expect(feb).toContain("text-anchor:end");
+});
