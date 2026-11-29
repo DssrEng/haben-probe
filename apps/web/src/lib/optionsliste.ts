@@ -148,8 +148,8 @@ export function auswahlTaste(
     case "PageUp":
       return { aktion: "bewegen", zeile: Math.max(aktiv - SEITE, 0), prevent: true };
     case "PageDown":
-      // Wie Ende bleibt Bild ab bei den Optionen; Enter am Ende der Liste soll nie eine Aktion auslösen
-      return { aktion: "bewegen", zeile: aktiv < anzahl ? Math.min(aktiv + SEITE, letzte) : Math.min(aktiv + SEITE, alle - 1), prevent: true };
+      // Wie Ende bleibt Bild ab bei den Optionen; auf einer Aktion bleibt es stehen, damit Enter nie eine andere auslöst
+      return { aktion: "bewegen", zeile: aktiv < anzahl ? Math.min(aktiv + SEITE, letzte) : aktiv, prevent: true };
     case "Enter":
       return { aktion: "waehlen", schliessen: false, prevent: true };
     case "Escape":

@@ -117,9 +117,9 @@ describe("auswahlTaste", () => {
     expect(auswahlTaste("ArrowUp", ohneMod, { ...mitAktionen, aktiv: 0 })).toMatchObject({ zeile: 5 });
     expect(auswahlTaste("End", ohneMod, { ...mitAktionen, aktiv: 0 })).toMatchObject({ zeile: 3 });
     expect(auswahlTaste("End", ohneMod, { ...geschlossen, aktionen: 2 })).toMatchObject({ aktion: "oeffnen", zeile: 3 });
-    // Bild ab bleibt wie Ende bei den Optionen, nur aus einer Aktion heraus in den Aktionen
+    // Bild ab bleibt wie Ende bei den Optionen und führt nie auf eine andere Aktion, die Enter dann auslöste
     expect(auswahlTaste("PageDown", ohneMod, { ...mitAktionen, aktiv: 1 })).toMatchObject({ zeile: 3 });
-    expect(auswahlTaste("PageDown", ohneMod, { ...mitAktionen, aktiv: 4 })).toMatchObject({ zeile: 5 });
+    expect(auswahlTaste("PageDown", ohneMod, { ...mitAktionen, aktiv: 4 })).toMatchObject({ zeile: 4 });
     // Nur Aktionen, keine Optionen: Pfeile gehen durch die Aktionen
     expect(auswahlTaste("ArrowDown", ohneMod, { ...mitAktionen, anzahl: 0, aktiv: -1 })).toMatchObject({ zeile: 0 });
     expect(auswahlTaste("ArrowDown", ohneMod, { ...mitAktionen, anzahl: 0, aktiv: 1 })).toMatchObject({ zeile: 0 });
