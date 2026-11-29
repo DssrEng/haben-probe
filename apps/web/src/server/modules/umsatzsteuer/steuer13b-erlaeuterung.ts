@@ -2,7 +2,7 @@ import { ACCOUNTS, periodRange, type VatPeriod } from "@haben/core";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/index.ts";
 import type { ReverseChargeSource } from "./vat-figures.ts";
-import { ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
+import { parktSteuer13b } from "./vorsteuer-anteile.ts";
 
 /*
  * Erläuterung unter Kz 46/47 und 67 für Belege, deren Steuer nach § 13b bis zur Ausführung geparkt ist (#2181): Ihre
@@ -14,7 +14,7 @@ import { ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 const S03 = ACCOUNTS.SKR03;
 const S04 = ACCOUNTS.SKR04;
 
-/** Belege unter `ids`, deren Belegbuchung die Steuer nach § 13b geparkt hat (Zeile auf 1725/3865 oder VSt13b auf dem Zwischenkonto) */
+/** Belege unter `ids`, deren Belegbuchung die Steuer nach § 13b geparkt hat (parktSteuer13b) */
 export async function geparkte13b(q: Db | Tx, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = await q.execute<{ id: string }>(sql`
@@ -26,8 +26,7 @@ export async function geparkte13b(q: Db | Tx, ids: readonly string[]): Promise<S
          ids.map((id) => sql`${id}`),
          sql`, `,
        )})
-       and (l.account in (${S03.ustRcNochNichtEntstanden}, ${S04.ustRcNochNichtEntstanden})
-         or (l.account in (${ZWISCHENKONTEN[0]!}, ${ZWISCHENKONTEN[1]!}) and l.tax_code = 'VSt13b'))`);
+       and ${parktSteuer13b("l")}`);
   return new Set([...rows].map((r) => String(r.id)));
 }
 
@@ -65,8 +64,7 @@ export async function umbuchungen13b(period: VatPeriod, q: Db | Tx): Promise<Rev
       join journal_lines l on l.entry_id = u.id
      where exists (select 1 from journal_entries b join journal_lines bl on bl.entry_id = b.id
                     where b.source_type = 'document' and b.source_id = d.id and b.reverses_id is null
-                      and (bl.account in (${S03.ustRcNochNichtEntstanden}, ${S04.ustRcNochNichtEntstanden})
-                        or (bl.account in (${ZWISCHENKONTEN[0]!}, ${ZWISCHENKONTEN[1]!}) and bl.tax_code = 'VSt13b')))
+                      and ${parktSteuer13b("bl")})
      group by u.date, d.id, d.supplier_name, d.invoice_number
      order by u.date, d.id`);
   return [...rows]

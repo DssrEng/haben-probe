@@ -12,7 +12,7 @@ import {
   type TaxShare,
   type Prozent,
 } from "@haben/core";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { entnahmeZeilen } from "./entnahme-zeilen.ts";
 
@@ -59,14 +59,23 @@ const UST_13B_PARK: readonly string[] = [ACCOUNTS.SKR03.ustRcNochNichtEntstanden
 export const PARKKONTEN: readonly string[] = [...ZWISCHENKONTEN, ...UST_13B_PARK];
 
 /**
+ * Bedingung an eine Zeile der Belegbuchung (`zeile` ist der Alias von journal_lines in der Abfrage): Sie parkt die Steuer
+ * nach § 13b, steht also auf der geparkten Umsatzsteuer (SKR03 1725, SKR04 3865) oder als Vorsteuer § 13b (VSt13b) auf dem
+ * Zwischenkonto (#2181). Nur mit festen Aliasen aus dem Code aufrufen, nie mit Eingaben.
+ */
+export function parktSteuer13b(zeile: "l" | "bl"): SQL {
+  const l = sql.raw(zeile);
+  return sql`(${l}.account in (${UST_13B_PARK[0]!}, ${UST_13B_PARK[1]!}) or (${l}.account in (${ZWISCHENKONTEN[0]!}, ${ZWISCHENKONTEN[1]!}) and ${l}.tax_code = 'VSt13b'))`;
+}
+
+/**
  * Was die Belegbuchung geparkt hat: „13b“, wenn sie eine Zeile auf der geparkten Umsatzsteuer nach § 13b (SKR03 1725, SKR04
  * 3865) oder die Vorsteuer § 13b (VSt13b) auf dem Zwischenkonto hat (#2181), „vorsteuer“ bei sonst einer Zeile auf dem
  * Zwischenkonto (#693, #786), sonst null. Die Buchung selbst ist der Beleg dafür, nicht die Angaben am Beleg.
  */
 export async function parkart(tx: Tx, documentId: string): Promise<"vorsteuer" | "13b" | null> {
   const [row] = await tx.execute<{ steuer13b: number; zwischenkonto: number }>(sql`
-    select count(*) filter (where l.account in (${UST_13B_PARK[0]!}, ${UST_13B_PARK[1]!})
-                              or (l.account in (${ZWISCHENKONTEN[0]!}, ${ZWISCHENKONTEN[1]!}) and l.tax_code = 'VSt13b'))::int as steuer13b,
+    select count(*) filter (where ${parktSteuer13b("l")})::int as steuer13b,
            count(*) filter (where l.account in (${ZWISCHENKONTEN[0]!}, ${ZWISCHENKONTEN[1]!}))::int as zwischenkonto
       from journal_lines l
       join journal_entries e on e.id = l.entry_id
