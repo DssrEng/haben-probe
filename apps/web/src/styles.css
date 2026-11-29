@@ -525,6 +525,10 @@ code { overflow-wrap: anywhere; }
 .optionsblatt [role="listbox"][tabindex]:not(:focus-visible) .combobox-option.active { background: transparent; }
 .optionsblatt .optionsliste-fuss { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
 .optionsblatt .combobox-popup.im-blatt > [role="listbox"]:has(+ .optionsliste-fuss) { padding-bottom: 4px; }
+/* Eigener Inhalt statt Optionsliste (Farbschema) rollt; „Fertig“ steht unten fest, voll breit wie im ConfirmDialog */
+.optionsblatt-inhalt { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 16px; }
+.optionsblatt-fuss { flex: none; display: flex; flex-direction: column; padding: 0 16px calc(24px + env(safe-area-inset-bottom)); }
+.optionsblatt-fuss .btn { width: 100%; min-height: 48px; }
 /* Die Seite hinter dem Blatt rollt nicht mit */
 html:has(.optionsblatt[open]) { overflow: hidden; }
 /* Löschen, Entfernen, Stornieren, Widerrufen */

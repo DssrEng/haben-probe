@@ -34,7 +34,8 @@ export function feldnameVon(id: string | undefined, label: string | undefined): 
 
 /**
  * Die Liste am Handy: ein modaler `<dialog>` von unten mit Griff, dem Feldnamen als Titel, darunter `kopf` (das Suchfeld
- * der Combobox) und die `Optionsliste` als `children`; ihre Aktionen stehen unten fest, nur die Einträge rollen. Das Blatt
+ * der Combobox) und die `Optionsliste` als `children`; ihre Aktionen stehen unten fest, nur die Einträge rollen. Eigener
+ * Inhalt (Farbschema: Modus und Farbe) steht in `.optionsblatt-inhalt`, ein Knopf wie „Fertig“ in `fuss`. Das Blatt
  * endet über der Bildschirmtastatur (`visualViewport`), die Seite dahinter rollt nicht mit (styles.css).
  *
  * Schließt mit Tipp daneben, Esc, Wischen an Griff oder Titel und, wo der Browser sie an den Dialog gibt (Chrome unter
@@ -50,6 +51,7 @@ export function OptionsBlatt({
   startFokus,
   zurueck,
   onSchliessen,
+  fuss,
   children,
 }: {
   id: string;
@@ -60,7 +62,9 @@ export function OptionsBlatt({
   startFokus: RefObject<HTMLElement | null>;
   zurueck: RefObject<HTMLElement | null>;
   onSchliessen: () => void;
-  /** Die Optionsliste */
+  /** Unten fest, etwa „Fertig“ für eine Wahl, die offen bleibt (Farbschema) */
+  fuss?: ReactNode;
+  /** Die Optionsliste, oder eigener Inhalt in `.optionsblatt-inhalt`, der rollt */
   children?: ReactNode;
 }) {
   const titelId = useId();
@@ -107,6 +111,7 @@ export function OptionsBlatt({
         {kopf}
       </div>
       <ImBlatt.Provider value={true}>{children}</ImBlatt.Provider>
+      {fuss != null && <div className="optionsblatt-fuss">{fuss}</div>}
     </dialog>
   );
 }

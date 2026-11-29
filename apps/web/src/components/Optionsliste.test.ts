@@ -167,3 +167,26 @@ describe("Optionsliste im Blatt am Handy", () => {
     );
   });
 });
+
+describe("OptionsBlatt mit eigenem Inhalt", () => {
+  it("trägt eigenen Inhalt und eine Fußzeile, etwa „Fertig“ für eine Wahl, die offen bleibt", () => {
+    const ref = { current: null };
+    const html = renderToStaticMarkup(
+      createElement(
+        OptionsBlatt,
+        {
+          id: "b",
+          titel: "Darstellung",
+          startFokus: ref,
+          zurueck: ref,
+          onSchliessen: () => {},
+          fuss: createElement("button", { type: "button", className: "btn" }, "Fertig"),
+        },
+        createElement("div", { className: "optionsblatt-inhalt" }, "Modus und Farbe"),
+      ),
+    );
+    expect(html).toContain(
+      '<div class="optionsblatt-inhalt">Modus und Farbe</div><div class="optionsblatt-fuss"><button type="button" class="btn">Fertig</button></div></dialog>',
+    );
+  });
+});
