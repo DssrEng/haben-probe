@@ -9,10 +9,11 @@ export const THEMES = [
   { id: "graphit", label: "Graphit" },
 ] as const;
 
+/** In der Reihenfolge der Auswahl: „System“ zuerst, weil es der Standard ist */
 export const MODES = [
+  { id: "system", label: "System" },
   { id: "hell", label: "Hell" },
   { id: "dunkel", label: "Dunkel" },
-  { id: "system", label: "System" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
@@ -21,7 +22,8 @@ export type ModeId = (typeof MODES)[number]["id"];
 export const THEME_KEY = "haben-theme";
 export const MODE_KEY = "haben-modus";
 export const DEFAULT_THEME: ThemeId = "wald";
-export const DEFAULT_MODE: ModeId = "hell";
+/** Ohne gespeicherten Modus folgt Haben dem Gerät; ein gespeicherter Modus, auch „Hell“, bleibt */
+export const DEFAULT_MODE: ModeId = "system";
 
 /** Frühere Werte von THEME_KEY, als Farbe und Modus; gilt, solange kein Modus gespeichert ist */
 const LEGACY: Record<string, [ThemeId, ModeId]> = {
@@ -70,10 +72,50 @@ export function readMode(): ModeId {
 
 const listeners = new Set<() => void>();
 
-/** Für useSyncExternalStore: meldet Änderungen aus saveTheme und saveMode */
+/**
+ * Für useSyncExternalStore: meldet Änderungen aus saveTheme und saveMode und aus einem anderen Tab (Ereignis `storage`);
+ * dann zeigt auch dieser Tab die neue Wahl
+ */
 export function subscribeTheme(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  const ausAnderemTab = (event: StorageEvent) => {
+    if (event.key !== THEME_KEY && event.key !== MODE_KEY) return;
+    anwenden();
+    listener();
+  };
+  window.addEventListener("storage", ausAnderemTab);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", ausAnderemTab);
+  };
+}
+
+const DUNKEL_QUERY = "(prefers-color-scheme: dark)";
+
+/** Stellt das Gerät gerade dunkel dar? Ohne matchMedia (Server, Tests) hell */
+export function geraetDunkel(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(DUNKEL_QUERY).matches;
+}
+
+/** Für useSyncExternalStore: meldet, wenn das Gerät zwischen hell und dunkel wechselt */
+export function subscribeGeraet(listener: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(DUNKEL_QUERY);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+
+/** Setzt data-theme und data-mode an <html>, ohne etwas zu speichern */
+function zeigen(theme: ThemeId, mode: ModeId) {
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.mode = mode === "dunkel" || (mode === "system" && geraetDunkel()) ? "dark" : "light";
+}
+
+/** Zeigt die gespeicherte Wahl, über das Skript im <head>, damit „System“ dem Gerät weiter folgt */
+function anwenden() {
+  const apply = (window as { __habenTheme?: () => void }).__habenTheme;
+  if (apply) apply();
+  else zeigen(readTheme(), readMode());
 }
 
 function save(theme: ThemeId, mode: ModeId) {
@@ -83,14 +125,21 @@ function save(theme: ThemeId, mode: ModeId) {
     localStorage.setItem(MODE_KEY, mode);
   } catch {
     // Privater Modus o. Ä.: gilt dann nur bis zum Neuladen
+    zeigen(theme, mode);
+    for (const listener of listeners) listener();
+    return;
   }
-  const apply = (window as { __habenTheme?: () => void }).__habenTheme;
-  if (apply) apply();
-  else {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.dataset.mode = mode === "dunkel" ? "dark" : "light";
-  }
+  anwenden();
   for (const listener of listeners) listener();
+}
+
+/**
+ * Zeigt Farbe und Modus zur Probe, solange man in der Auswahl darüberfährt, ohne zu speichern; null zeigt wieder die
+ * gespeicherte Wahl
+ */
+export function zeigeProbe(probe: { theme: ThemeId; mode: ModeId } | null) {
+  if (probe) zeigen(probe.theme, probe.mode);
+  else anwenden();
 }
 
 export function saveTheme(theme: ThemeId) {

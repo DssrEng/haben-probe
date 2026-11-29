@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { MODE_KEY, THEME_KEY, THEME_SCRIPT } from "./theme.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_MODE, MODE_KEY, MODES, readMode, readTheme, THEME_KEY, THEME_SCRIPT, zeigeProbe } from "./theme.ts";
 
 /** Führt das Inline-Skript mit nachgebautem window aus und liefert data-theme und data-mode */
 function run(theme: string | null, mode: string | null = null, dark = false): { theme?: string; mode?: string } {
@@ -20,9 +20,15 @@ describe("THEME_SCRIPT", () => {
     expect(run("graphit", "hell", true)).toEqual({ theme: "graphit", mode: "light" });
   });
 
-  it("fällt ohne oder mit unbekannter Wahl auf Wald hell zurück", () => {
+  it("fällt ohne oder mit unbekannter Wahl auf Wald zurück und folgt dann dem Gerät (System)", () => {
     expect(run(null)).toEqual({ theme: "wald", mode: "light" });
-    expect(run("<script>", "<script>")).toEqual({ theme: "wald", mode: "light" });
+    expect(run(null, null, true)).toEqual({ theme: "wald", mode: "dark" });
+    expect(run("<script>", "<script>", true)).toEqual({ theme: "wald", mode: "dark" });
+  });
+
+  it("lässt einen gespeicherten Modus bestehen, auch „Hell“ auf einem dunklen Gerät", () => {
+    expect(run("wald", "hell", true)).toEqual({ theme: "wald", mode: "light" });
+    expect(run("ozean", "dunkel", false)).toEqual({ theme: "ozean", mode: "dark" });
   });
 
   it("folgt bei System der Einstellung des Geräts", () => {
@@ -39,5 +45,53 @@ describe("THEME_SCRIPT", () => {
 
   it("lässt einen gespeicherten Modus vor dem früheren Theme gelten", () => {
     expect(run("nacht", "hell")).toEqual({ theme: "wald", mode: "light" });
+  });
+});
+
+describe("Standard und gespeicherte Wahl", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function speicher(werte: Record<string, string>) {
+    vi.stubGlobal("localStorage", { getItem: (key: string) => werte[key] ?? null });
+  }
+
+  it("nimmt ohne gespeicherten Modus „System“, und System steht in der Auswahl oben", () => {
+    speicher({});
+    expect(DEFAULT_MODE).toBe("system");
+    expect(readMode()).toBe("system");
+    expect(readTheme()).toBe("wald");
+    expect(MODES.map((m) => m.id)).toEqual(["system", "hell", "dunkel"]);
+  });
+
+  it("behält den gespeicherten Modus bestehender Nutzer, auch „Hell“", () => {
+    speicher({ [MODE_KEY]: "hell" });
+    expect(readMode()).toBe("hell");
+    speicher({ [THEME_KEY]: "nacht" });
+    expect(readMode()).toBe("dunkel");
+  });
+});
+
+describe("zeigeProbe", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("zeigt Farbe und Modus, ohne sie zu speichern, und mit null wieder die gespeicherte Wahl", () => {
+    const dataset: Record<string, string> = {};
+    const setItem = vi.fn();
+    const apply = vi.fn(() => {
+      dataset.theme = "wald";
+      dataset.mode = "light";
+    });
+    vi.stubGlobal("document", { documentElement: { dataset } });
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem });
+    vi.stubGlobal("window", { __habenTheme: apply, matchMedia: () => ({ matches: true }) });
+    zeigeProbe({ theme: "pflaume", mode: "dunkel" });
+    expect(dataset).toEqual({ theme: "pflaume", mode: "dark" });
+    // „System“ zur Probe folgt dem Gerät, hier dunkel
+    zeigeProbe({ theme: "ozean", mode: "system" });
+    expect(dataset).toEqual({ theme: "ozean", mode: "dark" });
+    zeigeProbe(null);
+    expect(apply).toHaveBeenCalledOnce();
+    expect(dataset).toEqual({ theme: "wald", mode: "light" });
+    expect(setItem).not.toHaveBeenCalled();
   });
 });

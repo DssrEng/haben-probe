@@ -189,7 +189,7 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     [".line-row .line-detail", "border", "--control-border"],
     [".chip", "border", "--control-border"],
     [".search-box", "border", "--control-border"],
-    [".nav-theme select", "border", "--nav-control-border"],
+    [".nav-theme-knopf", "border", "--nav-control-border"],
     [".firma-wechsler .firma-suche input,\n.nav-flyout .firma-suche input", "border-color", "--nav-control-border"],
   ];
   it.each(RAHMEN)("%s: Rahmen (%s) aus %s", (selektor, eigenschaft, token) => {
@@ -204,4 +204,15 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
   it("gesperrte Felder bleiben blasser (1.4.11 nimmt sie aus)", () => {
     expect(block(GESPERRTE_FELDER)["border-color"]).toBe("var(--line)");
   });
+});
+
+describe("Farbmuster der Farbschema-Auswahl", () => {
+  // Das Muster (ThemePicker.tsx) zeigt jede Farbe außerhalb ihres Themes, also stehen die Werte eigens in styles.css
+  for (const farbe of FARBEN) {
+    it(`${farbe}: Muster aus dem Akzent hell und dunkel`, () => {
+      const muster = block(`.farbschema-muster[data-farbe="${farbe}"]`);
+      expect(muster["--muster-hell"]).toBe(tokens(farbe, false)["--accent"]);
+      expect(muster["--muster-dunkel"]).toBe(tokens(farbe, true)["--accent"]);
+    });
+  }
 });

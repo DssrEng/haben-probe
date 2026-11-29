@@ -629,20 +629,25 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
 test("Farbe und Modus wechseln, bleiben nach dem Neuladen, Version unten in der Navigation", async () => {
   await go("/");
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
-  // Die eingeklappte Leiste steht verborgen daneben im DOM, mit eigener Auswahl von Farbe und Modus
-  const farbe = nav.getByLabel("Farbe").filter({ visible: true });
-  const modus = nav.getByLabel("Modus").filter({ visible: true });
+  // Die eingeklappte Leiste steht verborgen daneben im DOM, mit eigenem Feld „Darstellung“
+  const darstellung = nav.getByRole("combobox", { name: "Darstellung" }).filter({ visible: true });
+  /** Farbe und Modus aus den beiden Spalten der Liste wählen (e2e/farbschema.spec.ts prüft die Liste selbst) */
+  const waehlen = async (farbe: string, modus: string) => {
+    await darstellung.click();
+    await page.getByRole("listbox", { name: "Farbe" }).getByRole("option", { name: farbe }).click();
+    await page.getByRole("listbox", { name: "Modus" }).getByRole("option", { name: modus }).click();
+    await page.keyboard.press("Escape");
+    await expect(darstellung).toHaveText(`${farbe} · ${modus}`);
+  };
   await expect(nav.getByRole("link", { name: /^Haben \d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/ })).toBeVisible();
   const html = page.locator("html");
-  await farbe.selectOption("pflaume");
-  await modus.selectOption("dunkel");
+  await waehlen("Pflaume", "Dunkel");
   await expect(html).toHaveAttribute("data-theme", "pflaume");
   await expect(html).toHaveAttribute("data-mode", "dark");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "pflaume");
   await expect(html).toHaveAttribute("data-mode", "dark");
-  await expect(farbe).toHaveValue("pflaume");
-  await expect(modus).toHaveValue("dunkel");
+  await expect(darstellung).toHaveText("Pflaume · Dunkel");
   // Die Browserleiste am Handy nimmt die Farbe der Navigation, auch nach einem Seitenwechsel
   const themeColor = page.locator('meta[name="theme-color"]');
   const navFarbe = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--nav").trim());
@@ -651,8 +656,7 @@ test("Farbe und Modus wechseln, bleiben nach dem Neuladen, Version unten in der 
   await nav.getByRole("link", { name: "Rechnungen", exact: true }).filter({ visible: true }).click();
   await page.waitForURL(/\/rechnungen$/);
   await expect(themeColor).toHaveAttribute("content", await navFarbe());
-  await farbe.selectOption("wald");
-  await modus.selectOption("hell");
+  await waehlen("Wald", "Hell");
   await expect(html).toHaveAttribute("data-theme", "wald");
   await expect(html).toHaveAttribute("data-mode", "light");
   await expect(themeColor).toHaveAttribute("content", "#16211c");
