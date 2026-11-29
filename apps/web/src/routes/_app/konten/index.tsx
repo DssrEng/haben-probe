@@ -131,7 +131,13 @@ type Group = { klasse: string; rows: Row[]; soll: number; haben: number };
 
 function Kennzahlen({ data, until }: { data: Data; until: string }) {
   const k = useMemo(() => kontenkennzahlen(data.rows), [data.rows]);
-  const posten = postenKacheln({ kontenrahmen: kontenrahmenDerZeilen(data.rows, data.kontenrahmen), vortrag: data.vortrag, saldo: k, offen: data.offen });
+  const posten = postenKacheln({
+    kontenrahmen: kontenrahmenDerZeilen(data.rows, data.kontenrahmen),
+    vortrag: data.vortrag,
+    laufendesJahr: Number(data.from.slice(0, 4)) === currentYear(),
+    saldo: k,
+    offen: data.offen,
+  });
   return (
     <div className="kpi-grid" aria-label="Kennzahlen">
       <Kpi label="Bank" value={k.bank} hint={`laut Buchungen am ${formatDate(until)}`} />

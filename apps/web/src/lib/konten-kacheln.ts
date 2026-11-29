@@ -12,6 +12,8 @@ interface Eingabe {
   kontenrahmen: Kontenrahmen;
   /** GmbH und UG tragen den Saldo aus den Vorjahren vor, das Einzelunternehmen nicht */
   vortrag: boolean;
+  /** Der Verweis auf die offenen Posten von heute steht nur im laufenden Jahr (Entscheidung Thomas, #2106) */
+  laufendesJahr: boolean;
   saldo: { forderungen: Cents; verbindlichkeiten: Cents };
   /** Offene Posten von heute laut Rechnungen und Belegen (Auswertungen), nur ohne Vortrag nötig */
   offen: { forderungen: Cents; verbindlichkeiten: Cents } | null;
@@ -20,9 +22,9 @@ interface Eingabe {
 /**
  * Die Kacheln Forderungen und Verbindlichkeiten über der Saldenliste (#2106). Mit Vortrag ist der Saldo der offene
  * Posten. Ohne Vortrag fehlt, was aus dem Vorjahr noch offen ist: Dann heißt die Kachel nach dem Konto, damit sie nicht
- * wie die offenen Posten auf Übersicht und Auswertungen aussieht, und nennt deren Betrag, wenn er abweicht.
+ * wie die offenen Posten auf Übersicht und Auswertungen aussieht, und nennt im laufenden Jahr deren Betrag, wenn er abweicht.
  */
-export function postenKacheln({ kontenrahmen, vortrag, saldo, offen }: Eingabe): PostenKachel[] {
+export function postenKacheln({ kontenrahmen, vortrag, laufendesJahr, saldo, offen }: Eingabe): PostenKachel[] {
   const konten = ACCOUNTS[kontenrahmen];
   const arten = [
     {
@@ -49,7 +51,7 @@ export function postenKacheln({ kontenrahmen, vortrag, saldo, offen }: Eingabe):
           label: `${a.name} (${a.konto})`,
           wert: a.wert,
           hinweis: "Saldo ohne Vortrag aus dem Vorjahr",
-          offen: a.offen === undefined || a.offen === a.wert ? null : { betrag: a.offen, anker: a.anker },
+          offen: !laufendesJahr || a.offen === undefined || a.offen === a.wert ? null : { betrag: a.offen, anker: a.anker },
         },
   );
 }
