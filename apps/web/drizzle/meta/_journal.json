@@ -2500,6 +2500,13 @@
       "when": 1795955196222,
       "tag": "0356_hash_weggelassene_spalten",
       "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1795961839115,
+      "tag": "0357_jsonb_typ_im_hash",
+      "breakpoints": true
     }
   ]
 }
