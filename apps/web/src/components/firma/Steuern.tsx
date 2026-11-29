@@ -30,7 +30,7 @@ export function Steuern({
     <section className="form-section" aria-labelledby="company-tax">
       <h3 id="company-tax">Steuern</h3>
       <div className="form-row cols-2">
-        <Field label="Steuernummer (wie auf dem Bescheid)">
+        <Field label="Steuernummer" hint="Wie auf dem Bescheid">
           {(control) => <input {...control} name="steuernummer" defaultValue={company.steuernummer} placeholder="z. B. 21/815/08150" className="mono" />}
         </Field>
         <Field label="Finanzamt">{(control) => <input {...control} name="finanzamt" defaultValue={company.finanzamt} />}</Field>
@@ -61,7 +61,7 @@ export function Steuern({
       </div>
       {!gesellschaft && (
         <div className="form-row cols-2">
-          <Field label="Einkunftsart (für die Anlage EÜR)">
+          <Field label="Einkunftsart" hint="Für die Anlage EÜR">
             {(control) => (
               <select {...control} name="einkunftsart" defaultValue={company.einkunftsart ?? ""}>
                 <option value="">Bitte wählen</option>
