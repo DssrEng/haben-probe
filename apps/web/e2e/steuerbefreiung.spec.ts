@@ -136,6 +136,23 @@ for (const editor of editors) {
   }
 }
 
+/**
+ * Abstand in px zwischen der Mitte des Symbols vor dem Grund und der Mitte der Kleinbuchstaben in der ersten Zeile des
+ * Grunds: Grundlinie minus halbe x-Höhe, gemessen mit einem leeren Element der Höhe 1ex auf der Grundlinie.
+ */
+async function symbolVersatz(zeile: Locator): Promise<number> {
+  return zeile.locator(".optionsliste-grund").evaluate((grund) => {
+    const symbol = grund.querySelector("svg")!.getBoundingClientRect();
+    const text = grund.lastElementChild!;
+    const mass = document.createElement("span");
+    mass.style.cssText = "display: inline-block; width: 0; height: 1ex; vertical-align: baseline";
+    text.prepend(mass);
+    const ex = mass.getBoundingClientRect();
+    mass.remove();
+    return Math.abs(symbol.top + symbol.height / 2 - (ex.bottom - ex.height / 2));
+  });
+}
+
 test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert, alter Wert gesperrt mit Grund, Tastatur und axe", async () => {
   await newDraft(editors[0]);
   // Ein alter Entwurf mit einer Behandlung, die zur Kleinunternehmerregelung nicht mehr passt
@@ -166,6 +183,13 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert
   await expect(zeile).toHaveCount(1);
   const farbe = (klasse: string) => zeile.locator(klasse).evaluate((el) => getComputedStyle(el).color);
   expect(await farbe(".optionsliste-grund")).toBe(await farbe(".optionsliste-beschreibung"));
+  expect(await symbolVersatz(zeile)).toBeLessThanOrEqual(1);
+  // Schmal bricht der Grund zweizeilig um; das Symbol bleibt an der ersten Zeile
+  const einzeilig = (await zeile.locator(".optionsliste-grund").boundingBox())!.height;
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect.poll(async () => (await zeile.locator(".optionsliste-grund").boundingBox())!.height).toBeGreaterThan(1.5 * einzeilig);
+  expect(await symbolVersatz(zeile)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1440, height: 1000 });
   expect(await axeVerstoesse(page)).toEqual([]);
 
   // Buchstaben springen zum Eintrag, kein Tastenkürzel der Seite greift („/“ öffnet sonst die Schnellsuche)
