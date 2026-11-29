@@ -91,6 +91,36 @@ describe.skipIf(!testDatabaseUrl)("Vermerke zum Jahresabschluss (Postgres)", () 
     await vermerke.vermerkeAbschluss(actor, 2025, "hinterlegung", { datum: "2026-08-03" }, heute);
   });
 
+  it("wartet auf eine laufende Übermittlung der E-Bilanz und lehnt danach ab", async () => {
+    await firma("gmbh", "SKR03");
+    await abschliessen(2025);
+    let vermerk: Promise<string> | undefined;
+    // Eine Übermittlung hält die Sendesperre der E-Bilanz (submitEbilanz, uebermitteln) und protokolliert, bevor sie die Sperre
+    // freigibt. Alles über tx: Der Testclient hat nur eine Verbindung.
+    await sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtext('haben.jahreserklaerung.ebilanz.2025'))`;
+      vermerk = vermerke.vermerkeAbschluss(actor, 2025, "ebilanz", { datum: "2026-07-20" }, heute).then(
+        () => "vermerkt",
+        (error: Error) => error.message,
+      );
+      // Wartet eine Anfrage dieser Datenbank auf eine Sperre? pg_locks gilt für den ganzen Server, daher mit der Datenbank
+      const wartetAufSperre = async () => {
+        for (let i = 0; i < 60; i++) {
+          const [w] = await tx`select 1 from pg_locks where locktype = 'advisory' and not granted
+            and database = (select oid from pg_database where datname = current_database())`;
+          if (w) return "wartet";
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return "keine Sperre";
+      };
+      expect(await Promise.race([vermerk.then(() => "fertig"), wartetAufSperre()])).toBe("wartet");
+      await tx`insert into annual_submissions (form, year, kind, ok, code, message, transfer_ticket, figures, request_xml, response_xml, server_response_xml)
+        values ('ebilanz', 2025, 'send', true, 0, 'OK', 'EBI123456789', '{}', '', '', '')`;
+    });
+    expect(await vermerk).toContain("schon über Haben übermittelt");
+    expect((await vermerke.abschlussVermerke(2025)).ebilanz).toBeNull();
+  });
+
   it("gibt es im Einzelunternehmen nicht", async () => {
     await firma("einzelunternehmen", "SKR03");
     await abschliessen(2025);
