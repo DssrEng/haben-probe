@@ -103,8 +103,8 @@ test("Mahnliste am Handy: dass die Frist der letzten Mahnung noch läuft, bleibt
   // Seit der Knopf der Zeile immer `btn btn-sm` ist, sagt das nur noch der Text
   await page.setContent(`<html data-theme="wald"><style>${css}</style><body>${MAHNLISTE}</body></html>`);
   await expect(page.getByText("Frist läuft bis 04.12.2026")).toBeVisible();
-  // Der Kopf der Tabelle bleibt am Handy einzeilig
-  await expect(page.locator(".table-row.head").getByText("Zuletzt")).toBeHidden();
+  // Ohne Kopf der Tabelle: Was die Zellen bedeuten, sagen sie am Handy selbst
+  await expect(page.locator(".table-row.head")).toBeHidden();
 });
 
 for (const breite of [375, 320]) {
@@ -122,12 +122,12 @@ for (const breite of [375, 320]) {
       await expect(zeile.getByRole("link", { name: nummer })).toBeVisible();
       await expect(zeile.locator(":scope > :nth-child(3)")).toHaveText(new RegExp(`^${tage}`));
       await expect(zeile.locator(".overdue-word")).toBeVisible();
-      // Sichtbare Zellen bleiben innerhalb ihrer Zeile, überdecken sich nicht und laufen nicht über ihren Rand hinaus
+      // Alle sechs Zellen sind zu sehen, bleiben innerhalb ihrer Zeile, überdecken sich nicht und laufen nicht seitlich über
       const befunde = await zeile.evaluate((row) => {
         const r = row.getBoundingClientRect();
-        const zellen = [...row.children].filter((c) => getComputedStyle(c).display !== "none");
+        const zellen = [...row.children];
         const boxen = zellen.map((c) => c.getBoundingClientRect());
-        const fehler: string[] = [];
+        const fehler = zellen.flatMap((c, j) => (getComputedStyle(c).display === "none" ? [`Zelle ${j + 1} ausgeblendet`] : []));
         boxen.forEach((b, j) => {
           if (b.top < r.top - 0.5 || b.bottom > r.bottom + 0.5 || b.left < r.left - 0.5 || b.right > r.right + 0.5)
             fehler.push(`Zelle ${j + 1} ragt aus der Zeile`);
