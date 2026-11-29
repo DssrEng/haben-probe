@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { fristenOeffnen } from "./einrichtung.ts";
 import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
 
@@ -585,6 +585,66 @@ test.describe("Kontrollkästchen mit Hinweis am Handy", () => {
       const box = await zeile.boundingBox();
       expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
     }
+  });
+});
+
+test.describe("Touch-Ziele und Dialoge am Handy", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  // Jedes Kontrollkästchen und Optionsfeld mit Beschriftung ist ein label.checkbox mit 44px hoher Zeile (DESIGN.md, #2111);
+  // Markierfelder in Listen (.row-check) stehen ohne Label in ihrer Spalte und zählen nicht
+  for (const [i, gruppe] of chunks(PAGES, 12).entries()) {
+    test(`Kästchen und Optionsfelder sind 44px hoch, Teil ${i + 1}`, async ({ page }) => {
+      const zuKlein: string[] = [];
+      for (const path of gruppe) {
+        await open(page, path);
+        const funde = await page.evaluate(() =>
+          [...document.querySelectorAll("label")]
+            .filter((l) => l.querySelector("input[type=checkbox], input[type=radio]") && l.getClientRects().length > 0)
+            .map((l) => ({ hoehe: l.getBoundingClientRect().height, text: (l.textContent ?? "").trim().slice(0, 40) }))
+            .filter(({ hoehe }) => hoehe < 44),
+        );
+        zuKlein.push(...funde.map(({ hoehe, text }) => `${path}: „${text}“ ${Math.round(hoehe)}px`));
+      }
+      expect(zuKlein).toEqual([]);
+    });
+  }
+
+  /** Wischt sechsmal nach oben über dem Element, wie ein Finger (CDP); danach darf die Seite dahinter nicht gerollt sein */
+  async function wischen(page: Page, ziel: Locator) {
+    const box = (await ziel.boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    for (let i = 0; i < 6; i++) {
+      await cdp.send("Input.synthesizeScrollGesture", {
+        x: Math.round(box.x + box.width / 2),
+        y: Math.round(box.y + box.height / 2),
+        yDistance: -600,
+        gestureSourceType: "touch",
+        speed: 3000,
+      });
+    }
+  }
+
+  // Am Ende der Liste gibt der Inhalt eines Dialogs das Rollen nicht an die Seite dahinter weiter (overscroll-behavior, #2111)
+  test("Kontaktdialog: Wischen bis ans Ende rollt die Seite dahinter nicht", async ({ page }) => {
+    await open(page, "/rechnungen/neu");
+    await page.getByRole("combobox", { name: "Kunde", exact: true }).click();
+    await page.getByRole("listbox", { name: "Treffer" }).getByRole("option", { name: "Neuen Kontakt anlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+    await expect(dialog).toBeVisible();
+    const formular = dialog.locator("form");
+    await wischen(page, formular);
+    await expect.poll(() => formular.evaluate((f) => f.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("Schnellsuche: Wischen über der Liste rollt die Seite dahinter nicht", async ({ page }) => {
+    await open(page, "/rechnungen/neu");
+    await page.getByRole("button", { name: "Suche", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+    await expect(dialog).toBeVisible();
+    await wischen(page, dialog.locator(".cmd-list"));
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 });
 
