@@ -1,5 +1,6 @@
 import { RECURRING_PLACEHOLDERS } from "./recurring.ts";
-import { type FormattedTextRun, TEXT_MARKERS, type TextStyle, appendTextRun, parseTextFormatting, plainFormattedText } from "./text-format.ts";
+import { parseTextBlocks } from "./text-blocks.ts";
+import { type FormattedTextRun, LIST_LINE, TEXT_MARKERS, type TextStyle, appendTextRun, parseTextFormatting, plainFormattedText } from "./text-format.ts";
 
 export interface TextEdit {
   text: string;
@@ -297,13 +298,32 @@ function toggleEmptyPair(text: string, at: number, style: TextStyle): TextEdit {
   return { text: `${text.slice(0, at)}${marker}${marker}${text.slice(at)}`, start: at + size, end: at + size };
 }
 
+/** Das Zeichen einer Listenzeile (#1977) bleibt vor der Auszeichnung, sonst wäre die Zeile keine Liste mehr */
+function afterListMarker(text: string, start: number, end: number): number {
+  const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+  const markerEnd = lineStart + (LIST_LINE.exec(text.slice(lineStart))?.[0].length ?? 0);
+  return start < markerEnd && end > markerEnd ? markerEnd : start;
+}
+
+/** Listen mit ihren Zeichen; ein Knopf ändert nur die Auszeichnung, nie eine Liste */
+const listShape = (text: string) =>
+  parseTextBlocks(text)
+    .flatMap((block) => (block.kind === "list" ? [block.items.map((item) => item.marker).join(" ")] : []))
+    .join("|");
+
 /**
  * Schaltet eine Auszeichnung für die Auswahl um und gibt Text und neue Auswahl zurück. `null`, wenn sie
  * dort nicht möglich ist, etwa hinter einem offenen Sternchen; das Feld bleibt dann unverändert.
  */
 export function toggleTextStyle(text: string, selectionStart: number, selectionEnd: number, style: TextStyle): TextEdit | null {
+  const edit = toggleWithin(text, selectionStart, selectionEnd, style);
+  return edit && listShape(edit.text) === listShape(text) ? edit : null;
+}
+
+function toggleWithin(text: string, selectionStart: number, selectionEnd: number, style: TextStyle): TextEdit | null {
   const [narrowStart, narrowEnd] = narrow(text, selectionStart, selectionEnd);
   let [start, end] = toWordWithPlaceholders(text, narrowStart, narrowEnd);
+  start = afterListMarker(text, start, end);
   if (start === end) {
     const beside = selectionStart === selectionEnd ? wordBesideMarkers(text, start) : null;
     if (!beside) return selectionStart === selectionEnd ? toggleEmptyPair(text, start, style) : null;

@@ -67,7 +67,14 @@ describe("Absätze und Listen in Belegtexten (#1977)", () => {
   it("lässt eine Auszeichnung wie bisher über Zeilen und die Grenze zur Liste reichen, wie im XML", () => {
     expect(parseTextBlocks("*Umfang:\n- A\n- B*")).toEqual([
       { kind: "paragraph", runs: [run("Umfang:", { bold: true })] },
-      { kind: "list", ordered: false, items: [{ marker: "•", runs: [run("A", { bold: true })] }, { marker: "•", runs: [run("B", { bold: true })] }] },
+      {
+        kind: "list",
+        ordered: false,
+        items: [
+          { marker: "•", runs: [run("A", { bold: true })] },
+          { marker: "•", runs: [run("B", { bold: true })] },
+        ],
+      },
     ]);
     expect(plainFormattedText("*Umfang:\n- A\n- B*")).toBe("Umfang:\n- A\n- B");
   });

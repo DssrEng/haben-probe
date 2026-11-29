@@ -28,6 +28,8 @@ import {
   showsVatColumn,
   type Discount,
   type LegalInfo,
+  type FormattedTextRun,
+  type TextBlock,
 } from "@haben/core";
 import type { InvoiceDocument, InvoiceDocumentLine, Letterhead, Logo } from "./types.ts";
 import { addressLines, recipientLines, senderLine } from "./anschrift.ts";
@@ -121,9 +123,7 @@ export function documentPdfData(
       pos: String(line.position),
       itemNumber: line.itemNumber?.trim() ?? "",
       description: line.description,
-      detail: line.detail?.trim() ? line.detail.trim() : null,
-      detailFormatted: line.detail?.trim() ? parseTextFormatting(line.detail.trim()) : null,
-      detailBlocks: line.detail?.trim() ? parseTextBlocks(line.detail.trim()) : null,
+      ...belegText("detail", line.detail),
       quantity: t.quantity(line.quantity, line.unit),
       unitPrice: t.money(line.unitPrice),
       rate: treatment === "regulaer" ? t.rate(line.taxRate) : "–",
@@ -134,15 +134,24 @@ export function documentPdfData(
     included: gross ? { label: t.included, rows: includedRows } : null,
     grossLabel: (label: string) => (gross ? t.inclVat(label) : label),
     taxNote: mitArbeitskostenHinweis(t.note(treatment, doc.exemptionReason), doc, t),
-    intro: doc.intro?.trim() ? doc.intro.trim() : null,
     hideVatColumn: !showsVatColumn(doc.options?.vatColumn ?? true, treatment === "regulaer" ? distinctVatRates(doc.lines) : doc.totals.taxes.length),
-    note: doc.note?.trim() ? doc.note.trim() : null,
-    introFormatted: doc.intro?.trim() ? parseTextFormatting(doc.intro.trim()) : null,
-    noteFormatted: doc.note?.trim() ? parseTextFormatting(doc.note.trim()) : null,
-    introBlocks: doc.intro?.trim() ? parseTextBlocks(doc.intro.trim()) : null,
-    noteBlocks: doc.note?.trim() ? parseTextBlocks(doc.note.trim()) : null,
+    ...belegText("intro", doc.intro),
+    ...belegText("note", doc.note),
     ...footerData(showBank ? seller : { ...seller, bank: "", iban: "", bic: "", kontoinhaber: "" }, t, doc, treatment),
   };
+}
+
+/**
+ * Ein Belegtext in den drei Formen des Feldvertrags, etwa `intro`, `introFormatted` und `introBlocks` (#1977): getrimmt,
+ * in Abschnitten und in Absätzen und Listen; alle drei null ohne Text.
+ */
+export function belegText<K extends string>(name: K, text: string | null | undefined) {
+  const trimmed = text?.trim() || null;
+  return {
+    [name]: trimmed,
+    [`${name}Formatted`]: trimmed ? parseTextFormatting(trimmed) : null,
+    [`${name}Blocks`]: trimmed ? parseTextBlocks(trimmed) : null,
+  } as Record<K, string | null> & Record<`${K}Formatted`, FormattedTextRun[] | null> & Record<`${K}Blocks`, TextBlock[] | null>;
 }
 
 /** Druckfertige Texte für das Typst-Template; formatiert wird ausschließlich hier. */

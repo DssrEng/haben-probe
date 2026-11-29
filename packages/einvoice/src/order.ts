@@ -1,7 +1,6 @@
-import { parseTextBlocks, parseTextFormatting } from "@haben/core";
 import { texts, type Language } from "./i18n.ts";
 import { recipientLines, senderLine } from "./anschrift.ts";
-import { footerData, itemNumberColumn, renderQuotePdfData, showsCustomerNumber, showsGrossPrices, templateLabels } from "./pdf.ts";
+import { belegText, footerData, itemNumberColumn, renderQuotePdfData, showsCustomerNumber, showsGrossPrices, templateLabels } from "./pdf.ts";
 import { quoteDetails, quotePdfData, type QuoteDocument } from "./quote.ts";
 import { type MetaZeile, referenceMeta } from "./format.ts";
 import type { Buyer, InvoiceDocumentLine, Letterhead, OrderReferences, Seller } from "./types.ts";
@@ -78,9 +77,7 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
       itemNumber: line.itemNumber?.trim() ?? "",
       description: line.description,
       // Wie auf Rechnung und Angebot: der Text unter der Bezeichnung beschreibt, was geliefert wird
-      detail: line.detail?.trim() ? line.detail.trim() : null,
-      detailFormatted: line.detail?.trim() ? parseTextFormatting(line.detail.trim()) : null,
-      detailBlocks: line.detail?.trim() ? parseTextBlocks(line.detail.trim()) : null,
+      ...belegText("detail", line.detail),
       quantity: t.quantity(line.quantity, line.unit),
       unitPrice: "",
       rate: "",
@@ -91,9 +88,7 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
     signature: { text: t.received, label: t.signature },
     qr: null,
     taxNote: null,
-    note: doc.note?.trim() ? doc.note.trim() : null,
-    noteFormatted: doc.note?.trim() ? parseTextFormatting(doc.note.trim()) : null,
-    noteBlocks: doc.note?.trim() ? parseTextBlocks(doc.note.trim()) : null,
+    ...belegText("note", doc.note),
     ...footerData(seller, t, doc),
   };
 }

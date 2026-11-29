@@ -19,7 +19,10 @@ function worte(pdf: Uint8Array): Wort[] {
     writeFileSync(join(dir, "beleg.pdf"), pdf);
     const xml = execFileSync("pdftotext", ["-bbox", join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
     return xml.split("<page ").flatMap((seite, nummer) =>
-      [...seite.matchAll(/<word xMin="[\d.]+" yMin="([\d.]+)" xMax="[\d.]+" yMax="[\d.]+">([^<]*)</g)].map((m) => ({ y: Number(m[1]) + nummer * 10_000, text: m[2]! })),
+      [...seite.matchAll(/<word xMin="[\d.]+" yMin="([\d.]+)" xMax="[\d.]+" yMax="[\d.]+">([^<]*)</g)].map((m) => ({
+        y: Number(m[1]) + nummer * 10_000,
+        text: m[2]!,
+      })),
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -74,7 +77,10 @@ describe("Liste als erstes und letztes Element eines Belegtexts (#1977)", () => 
       );
     const absatz = setzen(ABSATZ);
     const liste = setzen(LISTE);
-    for (const [von, bis] of [["Punkteins", "Punktzwei"], ["Hinweiseins", "Hinweiszwei"]] as const) {
+    for (const [von, bis] of [
+      ["Punkteins", "Punktzwei"],
+      ["Hinweiseins", "Hinweiszwei"],
+    ] as const) {
       const soll = abstaende(absatz, von, bis);
       const ist = abstaende(liste, von, bis);
       expect(ist.davor, `vor ${von}`).toBeCloseTo(soll.davor, 0);

@@ -95,7 +95,9 @@ export function parseTextFormatting(text: string, { separator }: { separator?: s
     const frame = frames.at(-1)!;
     // `\- ` und `\1. ` am Zeilenanfang: Die Zeile bleibt wörtlich, ohne den Rückstrich (keine Liste in parseTextBlocks)
     if (text[at] === "\\" && (at === 0 || text[at - 1] === "\n") && LIST_LINE.test(text.slice(at + 1))) {
-      at++;
+      // Das Zeichen dahinter gleich wörtlich: Ein `*` schlösse sonst eine offene Auszeichnung
+      literal(frame, text[at + 1]!);
+      at += 2;
       continue;
     }
     // Pfade und URLs sind häufige Bestandteile von IT-Angeboten und bleiben wörtlich.
