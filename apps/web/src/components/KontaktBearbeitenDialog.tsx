@@ -1,5 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getBankverbindungAuswahl } from "../server/functions/bankverbindungen.ts";
 import { getContactDetail } from "../server/functions/contacts.ts";
 import { ContactForm } from "./ContactForm.tsx";
@@ -16,23 +16,43 @@ type Geladen =
  * Speichern lädt die Seite ihre Daten neu (ContactForm); die Eingaben des Formulars darunter bleiben stehen. Was der
  * Kontakt beim Wählen vorbelegt hat (Format, Sprache, Skonto), bleibt, wie es ist.
  */
-export function KontaktBearbeitenDialog({ contactId, onClose }: { contactId: string | null; onClose: () => void }) {
+export function KontaktBearbeitenDialog({
+  contactId,
+  onClose,
+  onLaedt,
+}: {
+  contactId: string | null;
+  onClose: () => void;
+  /** Läuft das Laden noch (true), oder ist der Dialog offen oder zu (false); der Stift zeigt es an */
+  onLaedt?: (laedt: boolean) => void;
+}) {
   const laden = useServerFn(getContactDetail);
   const ladenKonten = useServerFn(getBankverbindungAuswahl);
   const [geladen, setGeladen] = useState<Geladen | null>(null);
+  /** Zählt die Versuche; „Noch einmal versuchen“ lädt neu, ohne die Seite und den Entwurf darunter neu zu laden */
+  const [versuch, setVersuch] = useState(0);
+  const laedtMelden = useRef(onLaedt);
+  laedtMelden.current = onLaedt;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: versuch löst das erneute Laden aus, ohne im Effekt gelesen zu werden
   useEffect(() => {
     setGeladen(null);
+    laedtMelden.current?.(contactId !== null);
     if (!contactId) return;
     let aktuell = true;
+    const fertig = (ergebnis: Geladen) => {
+      if (!aktuell) return;
+      setGeladen(ergebnis);
+      laedtMelden.current?.(false);
+    };
     Promise.all([laden({ data: contactId }), ladenKonten()]).then(
-      ([detail, bankverbindungen]) => aktuell && setGeladen({ contact: detail.contact, bankverbindungen }),
-      () => aktuell && setGeladen({ fehler: "Der Kontakt ließ sich nicht laden. Lade die Seite neu und versuche es noch einmal." }),
+      ([detail, bankverbindungen]) => fertig({ contact: detail.contact, bankverbindungen }),
+      () => fertig({ fehler: "Der Kontakt ließ sich nicht laden. Versuche es noch einmal; deine Eingaben im Formular bleiben stehen." }),
     );
     return () => {
       aktuell = false;
     };
-  }, [contactId, laden, ladenKonten]);
+  }, [contactId, laden, ladenKonten, versuch]);
 
   return (
     <FormDialog open={contactId !== null && geladen !== null} title="Kontakt bearbeiten" onClose={onClose}>
@@ -42,6 +62,9 @@ export function KontaktBearbeitenDialog({ contactId, onClose }: { contactId: str
           <div className="actions">
             <button type="button" className="btn" onClick={onClose}>
               Schließen
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setVersuch((n) => n + 1)}>
+              Noch einmal versuchen
             </button>
           </div>
         </div>

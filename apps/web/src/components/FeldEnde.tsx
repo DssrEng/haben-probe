@@ -24,14 +24,26 @@ export function FeldSymbol({
   icon,
   onClick,
   disabled = false,
+  busy = false,
 }: {
   label: string;
   icon: IconName;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
+  /** Die Aktion lädt noch, etwa den Kontakt für den Dialog: angesagt, ein weiterer Klick tut nichts */
+  busy?: boolean;
 }) {
   return (
-    <button type="button" className="feld-symbol" aria-label={label} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className="feld-symbol"
+      aria-label={label}
+      aria-busy={busy || undefined}
+      disabled={disabled}
+      onClick={(event) => {
+        if (!busy) onClick(event);
+      }}
+    >
       <Icon name={icon} size={16} />
     </button>
   );

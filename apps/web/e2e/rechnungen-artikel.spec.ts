@@ -1072,7 +1072,8 @@ test("Kunde weit hinten in einer langen Liste: Klick und Tab oder Enter wechseln
     await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
     const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
     await kunde.click();
-    await expect(trefferliste(page)).toBeVisible();
+    // Die Liste öffnet beim gewählten Kunden, auch wenn er weit unten steht
+    await expect(trefferliste(page).getByRole("option", { selected: true })).toBeInViewport();
     await page.keyboard.press("Enter");
     await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
     await kunde.click();

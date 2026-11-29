@@ -100,7 +100,8 @@ export function Combobox<T>({
   // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen
   const popup = open && (rows > 0 || !freeText);
   const expanded = open && rows > 0;
-  useAktiveZeileSichtbar(listId, open ? moved : null);
+  // Auch die Startzeile beim Öffnen, etwa der gewählte Kontakt weit unten in A bis Z
+  useAktiveZeileSichtbar(listId, open && active >= 0 ? active : null);
 
   function close() {
     setOpen(false);
@@ -178,6 +179,7 @@ export function Combobox<T>({
           inhalt={inhalt}
           keineTreffer={keineTreffer}
           stueck={stueck}
+          gesucht={typed}
         />
       )}
     </div>
@@ -229,6 +231,7 @@ function ComboboxPopup({
   inhalt,
   keineTreffer,
   stueck,
+  gesucht,
 }: {
   listId: string;
   /** Die gezeigten Treffer, höchstens total, außer ein Treffer steht in zwei Gruppen */
@@ -245,6 +248,8 @@ function ComboboxPopup({
   inhalt: ((eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined) | undefined;
   keineTreffer: string;
   stueck: number | undefined;
+  /** Seit dem Öffnen getippt; erst dann sagt der Screenreader die Zahl der Treffer an */
+  gesucht: boolean;
 }) {
   const eintraege: OptionsEintrag[] = options.map((option, row) => ({
     key: option.key,
@@ -268,17 +273,20 @@ function ComboboxPopup({
         <>
           {total > options.length && (
             <p className="combobox-note">
-              {options.length} von {total} Treffern. Weiter tippen grenzt die Liste ein.
+              {anzahl(options.length)} von {anzahl(total)} Treffern. Weiter tippen grenzt die Liste ein.
             </p>
           )}
           <span role="status" className="visually-hidden">
-            {total === 1 ? "1 Treffer" : `${total} Treffer`}
+            {gesucht && `${anzahl(total)} Treffer`}
           </span>
         </>
       }
     />
   );
 }
+
+/** Zahl mit Tausenderpunkt: „1.200 Treffer“ */
+const anzahl = (zahl: number) => zahl.toLocaleString("de-DE");
 
 /** Die Treffer unter den Überschriften aus der Suche; ohne Überschriften eine Gruppe ohne Titel */
 function inGruppen(eintraege: OptionsEintrag[], gruppen: SearchResult<unknown>["gruppen"]): OptionsGruppe[] {

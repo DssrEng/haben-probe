@@ -47,7 +47,7 @@ export function kontaktListe<T extends KontaktEintrag>(
   const alle = nachName(kontakte);
   if (suche.trim() !== "") {
     const { hits, total } = searchOptions(alle, suche, felder, Number.POSITIVE_INFINITY);
-    return { hits, total, gruppen: hits.length > 0 ? [{ titel: total === 1 ? "1 Treffer" : `${total} Treffer`, anzahl: hits.length }] : [] };
+    return { hits, total, gruppen: hits.length > 0 ? [{ titel: `${total.toLocaleString("de-DE")} Treffer`, anzahl: hits.length }] : [] };
   }
   const zuletzt = zuletztVerwendet(kontakte);
   if (zuletzt.length === 0 || alle.length <= zuletzt.length) return { hits: alle, total: alle.length };

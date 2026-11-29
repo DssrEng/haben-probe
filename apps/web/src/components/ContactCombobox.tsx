@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { trefferBereiche } from "../lib/combobox.ts";
 import { KONTAKT_STUECK, kontaktListe } from "../lib/kontaktauswahl.ts";
 import { Combobox } from "./Combobox.tsx";
@@ -44,7 +44,7 @@ const ROLE_TEXT: Record<ContactRole, { placeholder: string; createNamed: (name: 
     keineTreffer: "Kein Kunde passt.",
   },
   lieferant: {
-    placeholder: "Name, Lieferantennummer oder Ort",
+    placeholder: "Name, Lieferantennummer, Ort oder USt-IdNr.",
     createNamed: (name) => `„${name}“ als neuen Lieferanten anlegen`,
     createEmpty: "Neuen Lieferanten anlegen",
     keineTreffer: "Kein Lieferant passt.",
@@ -114,7 +114,9 @@ export function ContactCombobox({
   const [bearbeiten, setBearbeiten] = useState<string | null>(null);
   /** Der Stift, der den Dialog geöffnet hat; danach steht der Fokus wieder dort (der Dialog verschwindet aus dem Dokument) */
   const stiftKnopf = useRef<HTMLButtonElement | null>(null);
-  const choosable = contacts.filter((c) => inRole(c, rolle) || c.id === contactId);
+  /** Der Kontakt für den Dialog lädt noch */
+  const [laedt, setLaedt] = useState(false);
+  const choosable = useMemo(() => contacts.filter((c) => inRole(c, rolle) || c.id === contactId), [contacts, rolle, contactId]);
   const chosen = contacts.find((c) => c.id === contactId);
   const typed = (freitext ? freitext.value : query)?.trim() ?? "";
   /** Bei Lieferanten hilft die USt-IdNr. bei der Wahl: Sie steht in der zweiten Zeile und ist durchsuchbar */
@@ -127,6 +129,11 @@ export function ContactCombobox({
   }
 
   const suche = freitext ? freitext.value : (query ?? "");
+  // Einmal je Eingabe sortiert und gesucht, nicht bei jeder Pfeiltaste: Die Liste kann Tausende Kontakte haben
+  const liste = useMemo(
+    () => kontaktListe(choosable, suche, (c) => [c.name, c.nummer, c.ort, rolle === "lieferant" ? c.ustId : ""], rolle),
+    [choosable, suche, rolle],
+  );
   const aktionen: OptionsAktion[] = onCreate
     ? [
         {
@@ -146,6 +153,7 @@ export function ContactCombobox({
       key="bearbeiten"
       label={`${chosen.name} bearbeiten`}
       icon="pencil"
+      busy={laedt}
       onClick={(event) => {
         stiftKnopf.current = event.currentTarget;
         setBearbeiten(chosen.id);
@@ -160,8 +168,13 @@ export function ContactCombobox({
         commitOnTab
         freeText={Boolean(freitext)}
         value={freitext ? freitext.value : (query ?? (chosen ? contactText(chosen) : ""))}
-        onInput={freitext ? freitext.onInput : setQuery}
-        search={() => kontaktListe(choosable, suche, (c) => [c.name, c.nummer, c.ort, ustIdOf(c)], rolle)}
+        onInput={(eingabe) => {
+          // Wer tippt, will den Kontakt nicht mehr bearbeiten: ein noch ladender Dialog öffnet nicht mehr
+          setBearbeiten(null);
+          if (freitext) freitext.onInput(eingabe);
+          else setQuery(eingabe);
+        }}
+        search={() => liste}
         describe={(c) => ({
           key: c.id,
           label: c.name,
@@ -192,10 +205,14 @@ export function ContactCombobox({
       />
       <KontaktBearbeitenDialog
         contactId={bearbeiten}
+        onLaedt={setLaedt}
         onClose={() => {
           setBearbeiten(null);
-          // Erst nach dem Schließen; der Knopf bleibt auch beim Neuladen nach dem Speichern derselbe
-          requestAnimationFrame(() => stiftKnopf.current?.isConnected && stiftKnopf.current.focus());
+          // Erst nach dem Schließen; der Knopf bleibt auch beim Neuladen nach dem Speichern derselbe. Ist er weg, das Feld
+          requestAnimationFrame(() => {
+            const ziel = stiftKnopf.current?.isConnected ? stiftKnopf.current : control.id ? document.getElementById(control.id) : null;
+            ziel?.focus();
+          });
         }}
       />
     </>

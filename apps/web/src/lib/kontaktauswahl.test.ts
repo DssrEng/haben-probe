@@ -90,6 +90,8 @@ describe("kontaktListe", () => {
     const liste = kontaktListe(viele, "kiel", felder, "kunde");
     expect(liste.hits).toHaveLength(120);
     expect(liste.gruppen).toEqual([{ titel: "120 Treffer", anzahl: 120 }]);
+    const tausend = Array.from({ length: 1200 }, (_, i) => k(`Kunde ${i}`, "", "Kiel"));
+    expect(kontaktListe(tausend, "kiel", felder, "kunde").gruppen?.[0]?.titel).toBe("1.200 Treffer");
   });
 
   it("hat ohne Treffer keine Gruppe", () => {
