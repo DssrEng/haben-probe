@@ -88,7 +88,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Beträge, Positionen und Steuerzei
 
   /**
    * Einträge ohne den einen der späteren Migration 0352 (#1975): Sie gibt dem offenen Entwurf ohne Kategorie seine Position
-   * je Satz, mit eigenem Eintrag als system:migration. Ebenso ohne den Stichtag der Hashes aus 0355 (#2038). Diese Migration
+   * je Satz, mit eigenem Eintrag als system:migration. Ebenso ohne den Stichtag der Hashes aus 0356 (#2038). Diese Migration
    * selbst trägt nichts nach.
    */
   const eintraegeOhnePositionen = async () =>

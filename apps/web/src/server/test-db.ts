@@ -156,7 +156,7 @@ export function leeren(sql: postgres.Sql) {
 
 /**
  * Trägt jede Zeile der nur anhängbaren Tabellen ohne Eintrag ins Audit-Log ein (wie der Nachtrag in 0339), nach einem
- * geleerten `audit_log`. Der Stichtag der Hashes (`audit_hash_since`, 0355) beginnt dann wieder bei 0, mit eigenem
+ * geleerten `audit_log`. Der Stichtag der Hashes (`audit_hash_since`, 0356) beginnt dann wieder bei 0, mit eigenem
  * Eintrag, sonst meldete die Prüfung ihn als nicht belegt.
  */
 export async function auditNachtragen(tx: postgres.TransactionSql): Promise<void> {
@@ -168,7 +168,7 @@ export async function auditNachtragen(tx: postgres.TransactionSql): Promise<void
     await tx`set local session_replication_role = origin`;
     await tx`insert into audit_hash_since (id, seq) values (1, 0)`;
   }
-  // Wie haben_audit: ab 0355 mit den Hashes von PDF und XML, sonst meldete die Prüfung die Zeile
+  // Wie haben_audit: ab 0356 mit den Hashes von PDF und XML, sonst meldete die Prüfung die Zeile
   const [hashFunktion] = await tx<{ da: boolean }[]>`select to_regprocedure('haben_audit_omitted_sha256(anyelement)') is not null as da`;
   const hashes = hashFunktion?.da ? " || haben_audit_omitted_sha256(t)" : "";
   await tx.unsafe(`DO $$

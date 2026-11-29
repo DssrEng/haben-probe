@@ -8,7 +8,7 @@
 -- 3. Zeilen von vor dieser Migration bekommen einen nachträglichen Eintrag mit ihren Hashes und die Kette einen Hinweis wie
 --    in 0339.
 -- 4. haben_append_only_problems vergleicht die Hashes mit den Spalten, nur aus Einträgen, die sich nicht anhängen lassen:
---    dem Nachtrag zwischen dem Stichtag in audit_hash_since (Tabelle aus 0354) und dessen Eintrag im Audit-Log, oder dem
+--    dem Nachtrag zwischen dem Stichtag in audit_hash_since (Tabelle aus 0355) und dessen Eintrag im Audit-Log, oder dem
 --    ersten INSERT-Eintrag der Zeile, wenn er nach dem Stichtag liegt (Trigger). Der Stichtag gilt als belegt, wenn genau ein
 --    Eintrag im Audit-Log ihn nennt und nach ihm liegt; sonst ist das ein eigener Befund. Eine Zeile mit Eintrag im
 --    Audit-Log, aber ohne einen solchen Eintrag mit dem Hash jeder weggelassenen Spalte ist ebenfalls ein Befund.
@@ -219,7 +219,7 @@ BEGIN
   -- Triggern anhängen, ohne die Kette zu brechen.
   -- jsonb_populate_record wandelt den Wert in den Zeilentyp, damit etwa Zeitpunkte unabhängig von der Zeitzone der
   -- schreibenden Sitzung verglichen werden. Spalten, die eine spätere Migration ergänzt hat, fehlen in älteren Einträgen
-  -- und bleiben dort ungeprüft. Die Spalten, die haben_audit weglässt (PDF, XML), vergleicht er über ihren SHA-256 (0355).
+  -- und bleiben dort ungeprüft. Die Spalten, die haben_audit weglässt (PDF, XML), vergleicht er über ihren SHA-256 (0356).
   FOREACH tbl IN ARRAY haben_audited_append_only_tables() LOOP
     IF to_regclass(tbl) IS NULL THEN
       RETURN QUERY SELECT 'siegel'::text, tbl, NULL::text, NULL::bigint, 'Tabelle fehlt'::text;
@@ -271,13 +271,13 @@ BEGIN
          ORDER BY x.eintrag NULLS LAST, x.zeile
          LIMIT $1
       $q$, tbl, pk_match, pk_key, zeile_t, zeile_l, abweichung) USING max_rows;
-      -- PDF und XML (#2038): maßgeblich ist je Zeile ein Eintrag, den niemand anhängen kann. Bei Zeilen von vor 0355 der
+      -- PDF und XML (#2038): maßgeblich ist je Zeile ein Eintrag, den niemand anhängen kann. Bei Zeilen von vor 0356 der
       -- Nachtrag der Migration, also ein INSERT-Eintrag zwischen dem Stichtag und dem Eintrag für audit_hash_since; dort hielt
       -- die Migration die Kettensperre. Sonst der erste INSERT-Eintrag der Zeile, wenn er nach dem Stichtag liegt: der des
       -- Triggers. Jeder spätere Eintrag lässt sich mit eingeschalteten Triggern anhängen und zählt nicht, auch nicht für eine
       -- Zeile, die beim Update fehlte. Der maßgebliche Eintrag nennt jede weggelassene Spalte der Tabelle, auch mit null;
       -- fehlt eine oder gibt es ihn nicht, ist das „Zeile ohne Hash“. Kommt später eine weggelassene Spalte dazu, braucht
-      -- ihre Migration einen Nachtrag wie 0355. Zeilen ganz ohne Eintrag meldet schon der Abgleich oben.
+      -- ihre Migration einen Nachtrag wie 0356. Zeilen ganz ohne Eintrag meldet schon der Abgleich oben.
       IF weggelassen IS NOT NULL THEN
         RETURN QUERY EXECUTE format($q$
           WITH e AS (

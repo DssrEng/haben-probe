@@ -5,7 +5,7 @@ import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { problems, rolledBack, tamper } from "./test-anhaengbar.ts";
 
 /*
- * PDF und XML nur anhängbarer Tabellen (#2038): haben_audit schreibt diese Spalten nicht ins Audit-Log, seit 0355 aber
+ * PDF und XML nur anhängbarer Tabellen (#2038): haben_audit schreibt diese Spalten nicht ins Audit-Log, seit 0356 aber
  * ihren SHA-256 unter omitted_sha256. Der Abgleich aus 0339 vergleicht ihn mit der Spalte, sonst ließe sich etwa das
  * Protokoll einer gesendeten Voranmeldung bei abgeschalteten Triggern still austauschen.
  */
@@ -129,7 +129,7 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     ]);
   });
 
-  // Ab 0355 hat jede Zeile mit PDF oder XML, die im Audit-Log steht, auch einen Eintrag mit Hashes nach dem Stichtag: vom
+  // Ab 0356 hat jede Zeile mit PDF oder XML, die im Audit-Log steht, auch einen Eintrag mit Hashes nach dem Stichtag: vom
   // Trigger oder aus dem Nachtrag (migrate-hash-weggelassene-spalten.test.ts). Fehlt er, ist das ein Befund, sonst bliebe
   // die Datei ungeprüft (Review zu #2072).
   it("meldet eine Zeile ohne Eintrag mit Hashes", async () => {

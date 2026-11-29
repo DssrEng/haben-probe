@@ -11,7 +11,7 @@ import { testDatabaseUrl } from "../test-db.ts";
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
 /*
- * Migration „Hashes weggelassener Spalten“ (#2038, 0355): Einträge von vorher haben keine Hashes von PDF und XML. Die Migration trägt sie für jede solche
+ * Migration „Hashes weggelassener Spalten“ (#2038, 0356): Einträge von vorher haben keine Hashes von PDF und XML. Die Migration trägt sie für jede solche
  * Zeile nachträglich ein, mit Hinweis in der Kette; danach meldet der Abgleich nichts, und eine still getauschte Datei
  * fällt auf.
  */
