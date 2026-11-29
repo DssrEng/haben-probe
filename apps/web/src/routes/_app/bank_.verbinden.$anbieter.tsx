@@ -199,6 +199,7 @@ function DateiWeg({
         nummer={nummer}
         von={von}
         nurKonto={nurKonto}
+        kontoZuerst={nachKonto !== null}
         wahl={wahl}
         onZurueck={zurueckZumWeg}
         onWeiter={(w) => {

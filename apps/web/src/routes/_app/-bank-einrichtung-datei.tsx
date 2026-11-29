@@ -87,8 +87,9 @@ export function WegSchritt({
 }
 
 /**
- * Schritt „Konto“: Marktplatz (Amazon), Name und Konto in Haben. Mit Datei geht es weiter, ohne legt „Konto anlegen“ es an.
- * Für einen Marktplatz, für den es schon ein Konto gibt, fragt es vorher nach (wie „Konto hinzufügen“).
+ * Schritt „Konto“: Marktplatz (Amazon), Name und Konto in Haben. Mit Datei geht es weiter, ohne legt „Konto anlegen“ es an;
+ * `kontoZuerst` legt es auch mit Weg an (Amazon über die SP-API, #1947). Für einen Marktplatz, für den es schon ein Konto
+ * gibt, fragt es vorher nach (wie „Konto hinzufügen“).
  */
 export function KontoSchritt({
   provider,
@@ -97,6 +98,7 @@ export function KontoSchritt({
   nummer,
   von,
   nurKonto,
+  kontoZuerst = false,
   wahl,
   onZurueck,
   onWeiter,
@@ -108,6 +110,8 @@ export function KontoSchritt({
   von: number;
   /** Ohne Datei: der Schritt legt das Konto an und führt zu ihm */
   nurKonto: boolean;
+  /** Legt das Konto in diesem Schritt an, ohne den Hinweis von „Nur Konto“ (Amazon über die SP-API) */
+  kontoZuerst?: boolean;
   wahl: KontoWahl | null;
   onZurueck: (() => void) | null;
   onWeiter: (wahl: KontoWahl) => void;
@@ -121,7 +125,7 @@ export function KontoSchritt({
   const neu = werte.kontoId === null;
 
   async function weiter() {
-    if (!nurKonto) return onWeiter(werte);
+    if (!nurKonto && !kontoZuerst) return onWeiter(werte);
     setBusy(true);
     setFehler(null);
     try {
@@ -206,7 +210,7 @@ export function KontoSchritt({
             </Link>
           )}
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {nurKonto && neu ? "Konto anlegen" : "Weiter"}
+            {(nurKonto || kontoZuerst) && neu ? "Konto anlegen" : "Weiter"}
           </button>
         </div>
       </form>
