@@ -1,0 +1,149 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Rolle } from "../../lib/rollen.ts";
+import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
+
+/*
+ * Messung der Schnellsuche mit den Mengen aus #617 (#1051): Bleibt das p95 unter 100 ms, bleibt die Suche in PostgreSQL
+ * (docs/adr/suche-postgres.md). Läuft nur mit HABEN_SUCHMESSUNG=1, weil das Anlegen der Daten und die Läufe Minuten
+ * dauern; die Tabelle mit den Werten steht danach in der Ausgabe.
+ */
+
+const LAEUFE = 40;
+const AUFWAERMEN = 3;
+const ZIEL_MS = 100;
+
+/** Wörter für Positionen und Texte; jedes steckt in vielen Zeilen, damit auch häufige Begriffe gemessen werden */
+const WORTE = [
+  "Wartung Heizung",
+  "Beratung",
+  "Montage Lüftung",
+  "Reparatur",
+  "Objekt Nordflügel",
+  "Objekt Süd",
+  "Treppenhaus streichen",
+  "Fahrtkosten",
+  "Material",
+  "Entsorgung",
+];
+
+/** Eingaben wie in #1038: seltener und häufiger Text, Text in Positionen, Ziffern, Betrag, Datum, kein Treffer */
+const EINGABEN: { eingabe: string; art: string; rolle: Rolle }[] = [
+  { eingabe: "Bergblick 42", art: "seltener Text", rolle: "inhaber" },
+  { eingabe: "Gegenseite 42", art: "häufiger Text", rolle: "inhaber" },
+  { eingabe: "Objekt Nord", art: "Text in Positionen", rolle: "inhaber" },
+  { eingabe: "Treppenhaus streichen", art: "langer Text in Positionen", rolle: "inhaber" },
+  { eingabe: "4930", art: "Ziffern", rolle: "inhaber" },
+  { eingabe: "1.190,00", art: "Betrag", rolle: "inhaber" },
+  { eingabe: "14.11.2024", art: "Datum", rolle: "inhaber" },
+  { eingabe: "xyzxyz", art: "kein Treffer", rolle: "inhaber" },
+  { eingabe: "Objekt Nord", art: "Text in Positionen", rolle: "steuerberatung" },
+];
+
+async function mengenAus617(sql: postgres.Sql) {
+  await sql`insert into company (id, name) values (1, 'Testfirma') on conflict (id) do update set name = 'Testfirma'`;
+  await sql.begin(async (tx) => {
+    await tx`insert into contacts (id, name, kundennummer)
+      select md5('k' || i)::uuid, case when i % 50 = 0 then 'Bergblick ' || i else 'Kunde ' || i end, 'K-' || i from generate_series(1, 5000) i`;
+    await tx`insert into invoices (id, status, issue_date, contact_id, buyer, seller, format, payment_term_days, due_date, intro, note, gross)
+      select md5('inv' || i)::uuid, 'draft', date '2020-01-01' + (i % 2000), md5('k' || (1 + i % 5000))::uuid, jsonb_build_object('name', 'Kunde ' || (1 + i % 5000)),
+        '{}'::jsonb, 'zugferd', 14, date '2020-01-15' + (i % 2000),
+        'Wir berechnen für ' || (${WORTE}::text[])[1 + i % 10] || ' wie vereinbart.', 'Zahlbar innerhalb 14 Tagen. ' || md5(i::text), (i * 37) % 500000
+      from generate_series(1, 10000) i`;
+    await tx`insert into invoice_lines (invoice_id, position, description, detail, item_number, quantity, unit, unit_price, tax_rate, net)
+      select md5('inv' || i)::uuid, p, (${WORTE}::text[])[1 + (i + p) % 10] || ' ' || (i % 97), 'Ausführung laut Auftrag ' || md5(p::text || i), 'ART-' || ((i * p) % 3000),
+        1000, 'Std.', 10000, 1900, 10000
+      from generate_series(1, 10000) i, generate_series(1, 3) p`;
+    await tx`insert into quotes (id, status, issue_date, valid_until, contact_id, buyer, seller, intro, note, gross)
+      select md5('q' || i)::uuid, 'draft', date '2020-01-01' + (i % 2000), date '2020-02-01' + (i % 2000), md5('k' || (1 + i % 5000))::uuid,
+        jsonb_build_object('name', 'Kunde ' || (1 + i % 5000)), '{}'::jsonb, 'Gern bieten wir an: ' || (${WORTE}::text[])[1 + i % 10], '', (i * 41) % 500000
+      from generate_series(1, 2000) i`;
+    await tx`insert into quote_lines (quote_id, position, description, quantity, unit, unit_price, tax_rate, net)
+      select md5('q' || i)::uuid, p, (${WORTE}::text[])[1 + (i + p) % 10], 1000, 'Std.', 10000, 1900, 10000 from generate_series(1, 2000) i, generate_series(1, 3) p`;
+    await tx`insert into documents (id, supplier_name, invoice_number, filename, mime_type, size, sha256, document_date, gross, note)
+      select md5('doc' || i)::uuid, 'Lieferant ' || (i % 800), 'LR-' || i, 'beleg-' || i || '.pdf', 'application/pdf', 1, md5(i::text), date '2020-01-01' + (i % 2000),
+        (i * 13) % 300000, case when i % 5 = 0 then 'Für ' || (${WORTE}::text[])[1 + i % 10] else '' end
+      from generate_series(1, 20000) i`;
+    await tx`insert into document_splits (document_id, position, description, tax_rate, net, tax)
+      select md5('doc' || i)::uuid, p, (${WORTE}::text[])[1 + (i * p) % 10] || ' ' || md5(i::text), 1900, 100, 19 from generate_series(1, 20000) i, generate_series(1, 2) p`;
+    const [konto] = await tx`insert into bank_accounts (name, iban, purpose) values ('Konto', 'DE89370400440532013000', 'geschaeft') returning id`;
+    const [abruf] = await tx`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto!.id}, 'messung.csv', 'sha-messung', 'csv', 100000, 0) returning id`;
+    await tx`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, counterparty_iban, purpose, dedup_hash)
+      select ${konto!.id}, ${abruf!.id}, date '2020-01-01' + (i % 2000), i - 50000, 'Gegenseite ' || (i % 5000),
+        'DE' || lpad(i::text, 20, '0'), 'Verwendung ' || md5(i::text), 'messung-' || i
+      from generate_series(1, 100000) i`;
+    await tx`insert into journal_entries (id, date, description, source_type, source_id, kontenrahmen)
+      select md5('je' || i)::uuid, date '2020-01-01' + (i % 2000), 'Buchung ' || md5(i::text), 'manuell', gen_random_uuid(), 'SKR03'
+      from generate_series(1, 100000) i`;
+    await tx`insert into journal_lines (entry_id, account, debit, credit)
+      select md5('je' || i)::uuid, a.account, case when a.debit > 0 then a.debit + i else 0 end, case when a.credit > 0 then a.credit + i else 0 end
+      from generate_series(1, 100000) i, (values ('4930', 5000, 0), ('1200', 0, 5000)) a(account, debit, credit)`;
+    await tx`update journal_entries set locked_at = now() where locked_at is null`;
+  });
+  const tabellen = [
+    "contacts",
+    "invoices",
+    "invoice_lines",
+    "quotes",
+    "quote_lines",
+    "documents",
+    "document_splits",
+    "bank_transactions",
+    "journal_entries",
+    "journal_lines",
+  ];
+  for (const tabelle of tabellen) await sql.unsafe(`vacuum analyze ${tabelle}`);
+}
+
+const perzentil = (zeiten: number[], p: number) => [...zeiten].sort((a, b) => a - b)[Math.ceil((p / 100) * zeiten.length) - 1]!;
+const ms = (wert: number) => wert.toFixed(1).replace(".", ",");
+
+describe.skipIf(!testDatabaseUrl || process.env.HABEN_SUCHMESSUNG !== "1")("Messung der Schnellsuche mit den Mengen aus #617 (#1051)", () => {
+  let sql: postgres.Sql;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    await mengenAus617(sql);
+  }, 600_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  it("bleibt allein und mit zwei gleichzeitigen Nutzern unter p95 100 ms", async () => {
+    const { runCommandPaletteSearch } = await import("./search-query.ts");
+    const messen = async ({ eingabe, rolle }: (typeof EINGABEN)[number], nutzer: number) => {
+      for (let i = 0; i < AUFWAERMEN; i++) await runCommandPaletteSearch(eingabe, rolle);
+      const lauf = async () => {
+        const zeiten: number[] = [];
+        for (let i = 0; i < LAEUFE; i++) {
+          const start = performance.now();
+          await runCommandPaletteSearch(eingabe, rolle);
+          zeiten.push(performance.now() - start);
+        }
+        return zeiten;
+      };
+      return (await Promise.all(Array.from({ length: nutzer }, lauf))).flat();
+    };
+    const zeilen: string[] = [];
+    const ueberZiel: string[] = [];
+    for (const fall of EINGABEN) {
+      const allein = await messen(fall, 1);
+      const zwei = await messen(fall, 2);
+      const werte = [perzentil(allein, 50), perzentil(allein, 95), perzentil(zwei, 50), perzentil(zwei, 95)];
+      zeilen.push(`| „${fall.eingabe}“ | ${fall.art}${fall.rolle === "steuerberatung" ? ", Steuerberatung" : ""} | ${werte.map(ms).join(" | ")} |`);
+      if (werte[1]! >= ZIEL_MS || werte[3]! >= ZIEL_MS) ueberZiel.push(fall.eingabe);
+    }
+    console.log(
+      [
+        `Je Eingabe ${LAEUFE} Läufe nach ${AUFWAERMEN} zum Aufwärmen, Zeiten in ms:`,
+        "",
+        "| Eingabe | Art | allein p50 | allein p95 | zwei Nutzer p50 | zwei Nutzer p95 |",
+        "| --- | --- | ---: | ---: | ---: | ---: |",
+        ...zeilen,
+      ].join("\n"),
+    );
+    expect(ueberZiel).toEqual([]);
+  }, 900_000);
+});

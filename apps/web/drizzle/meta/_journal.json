@@ -2556,6 +2556,13 @@
       "when": 1795991299833,
       "tag": "0364_volltext_positionen",
       "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1795991589895,
+      "tag": "0365_suche_datum",
+      "breakpoints": true
     }
   ]
 }
