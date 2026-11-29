@@ -144,6 +144,18 @@ for (const breite of [375, 320]) {
   });
 }
 
+test("Mahnliste am Handy (320 px) in der Karte: Die Rechnungsnummer bricht neben dem breitesten Knopf nicht um (#2185)", async ({ page }) => {
+  const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+  await page.setViewportSize({ width: 320, height: 812 });
+  // Rahmen wie in der App: Innenabstand von .main und .card, sonst hat die Zeile 60 px mehr Platz
+  await page.setContent(
+    `<html data-theme="wald"><style>${css}</style><body><div class="shell"><main class="main"><section class="card">${MAHNLISTE}</section></main></div></body></html>`,
+  );
+  const nummer = page.locator(".table-row.dunning-cols:not(.head)").first().getByRole("link", { name: "RE-2026-0003" });
+  await expect(nummer).toBeVisible();
+  expect(await nummer.evaluate((a) => a.getClientRects().length)).toBe(1);
+});
+
 test("Mahnliste am Laptop: Tage ohne „überfällig“, das sagt der Kopf der Spalte (#2185)", async ({ page }) => {
   const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
   await page.setViewportSize({ width: 1280, height: 800 });
