@@ -36,8 +36,15 @@ export function VatStatus({ current, filedOn, dueDate, pflichtig = false }: VatS
       </Status>
     );
   }
-  // Noch nicht gesendet: ab 7 Tagen vor der Frist dringend, wie auf der Seite Fristen
+  // Noch nicht gesendet: ab 7 Tagen vor der Frist dringend, wie auf der Seite Fristen; nach der Frist „Überfällig“ wie ohne
+  // Entwurf, die Auskunft nennt den Entwurf. Eine Berichtigung nicht: Der Zeitraum ist fristgerecht abgegeben
   const days = daysUntil(dueDate);
+  if (days < 0 && !current.berichtigt)
+    return (
+      <Status draft tone="warn" emphasis="urgent" detail={`Entwurf · ${relativeDays(days)}`}>
+        Überfällig
+      </Status>
+    );
   return (
     <Status
       draft

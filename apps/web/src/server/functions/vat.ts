@@ -202,7 +202,7 @@ export const getOverview = createServerFn({ method: "GET" })
       companyName: company.name,
       mode: elsterMode(),
       /** Überfällige Fristen ohne die, für die die Übersicht eine eigene Aufgabe hat (#2103) */
-      fristenUeberfaellig: (await ueberfaelligeFristen(today(now), period)).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum })),
+      fristenUeberfaellig: (await ueberfaelligeFristen(today(now), period)).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum, link: f.link })),
       /** USt-IdNrn. von EU-Kunden, die das BZSt nicht gültig nennt (#1489) */
       ustIdUngueltig: (await ungueltigeUstIdNrn(today(now))).map((u) => ({ contactId: u.contactId, kontakt: u.kontakt, nummer: u.nummer, meldung: u.meldung })),
     };

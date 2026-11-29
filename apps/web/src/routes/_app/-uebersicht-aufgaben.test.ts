@@ -187,7 +187,10 @@ describe("Übersicht: überfällige Fristen wie auf der Seite Fristen (#2103)", 
     data.invoices.drafts = 1;
     const html = render();
     expect(titel(html)[0]).toBe("Anlage EÜR 2025");
-    expect(aufgabe(html, "Anlage EÜR 2025")).toEqual({ href: "/jahreserklaerung/2025", detail: `Überfällig seit 121 Tagen (${formatLongDate(inTagen(-121))})` });
+    expect(aufgabe(html, "Anlage EÜR 2025")).toEqual({
+      href: "/jahreserklaerung/2025",
+      detail: `Überfällig seit 121 Tagen (${formatLongDate(inTagen(-121))})`,
+    });
     expect(html).toMatch(/Anlage EÜR 2025<\/span>(?:(?!<\/a>).)*?<span class="todo-action">Öffnen<\/span>/);
   });
 
