@@ -58,7 +58,9 @@ describe.skipIf(!testDatabaseUrl)("Kontakte: zuletzt verwendet für die Auswahl 
   it("gibt den Zeitpunkt mit der Auswahl heraus, null ohne Verwendung", async () => {
     const nordwerk = await kontakt("Nordwerk");
     await kontakt("Rheinpixel");
-    await alsTest((tx) => tx`insert into invoices (contact_id, issue_date, due_date, created_at) values (${nordwerk}, '2026-01-10', '2026-01-24', '2026-01-10T09:00:00Z')`);
+    await alsTest(
+      (tx) => tx`insert into invoices (contact_id, issue_date, due_date, created_at) values (${nordwerk}, '2026-01-10', '2026-01-24', '2026-01-10T09:00:00Z')`,
+    );
     expect((await contacts.listContactChoices("kunde")).map((c) => [c.name, c.zuletzt])).toEqual([
       ["Nordwerk", "2026-01-10T09:00:00.000Z"],
       ["Rheinpixel", null],
