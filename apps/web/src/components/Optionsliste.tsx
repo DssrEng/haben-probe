@@ -20,7 +20,8 @@ export interface OptionsEintrag {
 export interface OptionsAktion {
   key: string;
   label: string;
-  icon?: IconName;
+  /** Pflicht: Das Symbol unterscheidet die Aktion sichtbar von einem Eintrag, etwa `plus` fürs Anlegen */
+  icon: IconName;
   run: () => void;
 }
 
@@ -359,7 +360,7 @@ function Aktionsleiste({
             onClick={() => onWaehle(index)}
             onMouseMove={onUeberfahren && index !== aktiv ? () => onUeberfahren(index) : undefined}
           >
-            {aktion.icon && <Icon name={aktion.icon} size={16} />}
+            <Icon name={aktion.icon} size={16} />
             <span>{aktion.label}</span>
           </button>
         );

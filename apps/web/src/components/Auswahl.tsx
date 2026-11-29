@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
-import { auswahlTaste, type Getippt, sprungZiel, tipptNoch, weiterTippen, type Zeile } from "../lib/optionsliste.ts";
+import { auswahlTaste, type Getippt, sprungStart, sprungZiel, tipptNoch, weiterTippen, type Zeile } from "../lib/optionsliste.ts";
 import {
   alleEintraege,
   FeldEnde,
@@ -68,7 +68,7 @@ export function Auswahl({
   /** Statt `optionen`: Einträge unter Überschriften */
   gruppen?: AuswahlGruppe[];
   inhalt?: (eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined;
-  /** Aktionen in der Fußzeile, nach den Einträgen per Pfeiltaste erreichbar; Enter oder Klick lösen sie aus, Tab nie */
+  /** Aktionen in der Fußzeile, nach den Einträgen per Pfeiltaste erreichbar; Enter, Leertaste oder Klick lösen sie aus, Tab und Alt+Pfeil hoch nie */
   aktionen?: OptionsAktion[];
   bleibtOffen?: boolean;
   onProbe?: (value: string | null) => void;
@@ -120,7 +120,9 @@ export function Auswahl({
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={liste.offen}
-        aria-controls={liste.offen ? (aktionen.length > 0 ? `${listId} ${aktionenId(listId)}` : listId) : undefined}
+        aria-controls={
+          liste.offen ? [eintraege.length > 0 && listId, aktionen.length > 0 && aktionenId(listId)].filter(Boolean).join(" ") || undefined : undefined
+        }
         aria-activedescendant={liste.offen && liste.aktiv >= 0 ? optionId(listId, liste.aktiv) : undefined}
         aria-describedby={describedBy}
         aria-invalid={invalid}
@@ -187,7 +189,7 @@ function useAuswahlTasten(liste: ReturnType<typeof useOptionsliste>, zeilen: Zei
     getippt.current = weiterTippen(getippt.current, zeichen, Date.now());
     const ziel = sprungZiel(
       zeilen.flatMap((zeile) => (zeile.aktion ? [] : [zeile.label])),
-      liste.offen ? liste.aktiv : gewaehlt,
+      sprungStart({ offen: liste.offen, aktiv: liste.aktiv, gewaehlt, anzahl: optionen }),
       getippt.current.text,
     );
     if (ziel < 0) return;

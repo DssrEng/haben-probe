@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auswahlTaste, type ListeZustand, listeSchritt, sprungZiel, TIPP_PAUSE_MS, tipptNoch, weiterTippen, type Zeile } from "./optionsliste.ts";
+import { auswahlTaste, type ListeZustand, listeSchritt, sprungStart, sprungZiel, TIPP_PAUSE_MS, tipptNoch, weiterTippen, type Zeile } from "./optionsliste.ts";
 
 const zeile = (key: string, gesperrt = false): Zeile => ({ key, label: key, gesperrt });
 const ZEILEN = [zeile("regulaer"), zeile("steuerfrei"), zeile("kleinunternehmer", true), zeile("drittland")];
@@ -54,8 +54,12 @@ describe("listeSchritt: Aktionen der Fußzeile", () => {
     expect(listeSchritt(offenAuf(4), { typ: "waehlen", zeile: 4 }, { ...mitAktion, bleibtOffen: true }).zustand).toEqual(zu);
   });
 
-  it("löst mit Tab nie aus, Tab schließt nur", () => {
+  it("löst mit Tab und Alt+Pfeil hoch nie aus, beide schließen nur; die Leertaste löst aus wie Enter", () => {
     expect(listeSchritt(offenAuf(4), { typ: "waehlen", zeile: 4, schliessen: true }, mitAktion)).toEqual({ zustand: zu, probe: null });
+    const tasten = { offen: true, aktiv: 4, anzahl: 4, aktionen: 1, gewaehlt: 0, tippt: false };
+    expect(auswahlTaste("Tab", ohneMod, tasten)).toEqual({ aktion: "waehlen", schliessen: true, prevent: false });
+    expect(auswahlTaste("ArrowUp", alt, tasten)).toEqual({ aktion: "waehlen", schliessen: true, prevent: true });
+    expect(auswahlTaste(" ", ohneMod, tasten)).toEqual({ aktion: "waehlen", schliessen: false, prevent: true });
   });
 });
 
@@ -113,7 +117,12 @@ describe("auswahlTaste", () => {
     expect(auswahlTaste("ArrowUp", ohneMod, { ...mitAktionen, aktiv: 0 })).toMatchObject({ zeile: 5 });
     expect(auswahlTaste("End", ohneMod, { ...mitAktionen, aktiv: 0 })).toMatchObject({ zeile: 3 });
     expect(auswahlTaste("End", ohneMod, { ...geschlossen, aktionen: 2 })).toMatchObject({ aktion: "oeffnen", zeile: 3 });
-    expect(auswahlTaste("PageDown", ohneMod, { ...mitAktionen, aktiv: 1 })).toMatchObject({ zeile: 5 });
+    // Bild ab bleibt wie Ende bei den Optionen, nur aus einer Aktion heraus in den Aktionen
+    expect(auswahlTaste("PageDown", ohneMod, { ...mitAktionen, aktiv: 1 })).toMatchObject({ zeile: 3 });
+    expect(auswahlTaste("PageDown", ohneMod, { ...mitAktionen, aktiv: 4 })).toMatchObject({ zeile: 5 });
+    // Nur Aktionen, keine Optionen: Pfeile gehen durch die Aktionen
+    expect(auswahlTaste("ArrowDown", ohneMod, { ...mitAktionen, anzahl: 0, aktiv: -1 })).toMatchObject({ zeile: 0 });
+    expect(auswahlTaste("ArrowDown", ohneMod, { ...mitAktionen, anzahl: 0, aktiv: 1 })).toMatchObject({ zeile: 0 });
   });
 
   it("übernimmt mit Enter, Leertaste und Alt+Pfeil hoch; Tab übernimmt und lässt den Fokus weitergehen", () => {
@@ -159,6 +168,13 @@ describe("Sprung per Buchstabe", () => {
     expect(sprungZiel(LABELS, 0, "Ü")).toBe(4);
     expect(sprungZiel(LABELS, 0, "x")).toBe(-1);
     expect(sprungZiel([], 0, "a")).toBe(-1);
+  });
+
+  it("sucht von einer Aktion der Fußzeile aus ab der ersten Option", () => {
+    const labels = ["Apfel", "Banane", "Avocado", "Birne"];
+    expect(sprungZiel(labels, sprungStart({ offen: true, aktiv: 4, gewaehlt: 1, anzahl: 4 }), "a")).toBe(0);
+    expect(sprungZiel(labels, sprungStart({ offen: true, aktiv: 0, gewaehlt: 1, anzahl: 4 }), "a")).toBe(2);
+    expect(sprungZiel(labels, sprungStart({ offen: false, aktiv: -1, gewaehlt: 1, anzahl: 4 }), "a")).toBe(2);
   });
 
   it("beginnt nach einer Pause eine neue Eingabe", () => {

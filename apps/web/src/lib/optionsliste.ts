@@ -113,7 +113,16 @@ export function auswahlTaste(
     aktionen = 0,
     gewaehlt,
     tippt,
-  }: { offen: boolean; aktiv: number /** Optionen */; anzahl: number /** Aktionen der Fußzeile */; aktionen?: number; gewaehlt: number; tippt: boolean },
+  }: {
+    offen: boolean;
+    aktiv: number;
+    /** Zahl der Optionen */
+    anzahl: number;
+    /** Zahl der Aktionen der Fußzeile */
+    aktionen?: number;
+    gewaehlt: number;
+    tippt: boolean;
+  },
 ): AuswahlTaste | null {
   const letzte = Math.max(anzahl - 1, 0);
   const alle = anzahl + aktionen;
@@ -139,7 +148,8 @@ export function auswahlTaste(
     case "PageUp":
       return { aktion: "bewegen", zeile: Math.max(aktiv - SEITE, 0), prevent: true };
     case "PageDown":
-      return { aktion: "bewegen", zeile: Math.min(aktiv + SEITE, Math.max(alle - 1, 0)), prevent: true };
+      // Wie Ende bleibt Bild ab bei den Optionen; Enter am Ende der Liste soll nie eine Aktion auslösen
+      return { aktion: "bewegen", zeile: aktiv < anzahl ? Math.min(aktiv + SEITE, letzte) : Math.min(aktiv + SEITE, alle - 1), prevent: true };
     case "Enter":
       return { aktion: "waehlen", schliessen: false, prevent: true };
     case "Escape":
@@ -175,6 +185,13 @@ export const tipptNoch = (bisher: Getippt, jetzt: number) => bisher.text !== "" 
  * ab dem aktiven, damit „re“ nach „r“ auf demselben Eintrag bleibt, wenn er passt. Verglichen wird wie in der Suche der
  * Combobox: „ä“ findet sich mit „a“.
  */
+/**
+ * Ab wo der Sprung per Buchstabe sucht: offen ab der aktiven Option, geschlossen ab der gewählten. Steht die Tastatur auf
+ * einer Aktion der Fußzeile, ab der ersten Option, damit der erste passende Eintrag gewinnt.
+ */
+export const sprungStart = ({ offen, aktiv, gewaehlt, anzahl }: { offen: boolean; aktiv: number; gewaehlt: number; anzahl: number }) =>
+  !offen ? gewaehlt : aktiv < anzahl ? aktiv : -1;
+
 export function sprungZiel(labels: readonly string[], aktiv: number, text: string): number {
   const anzahl = labels.length;
   if (anzahl === 0 || text === "") return -1;
