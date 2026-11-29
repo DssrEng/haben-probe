@@ -412,7 +412,7 @@ test("Datenbankzugriff: tatsächliche Verbindungsrollen anzeigen, weitergehende 
     const [connection] = await sql<{ role: string; login_role: string }[]>`select current_user as role, session_user as login_role`;
     await expect(card.locator("dt")).toHaveText(["Aktuelle Rolle", "Anmelderolle"]);
     await expect(card.locator("dd")).toHaveText([connection!.role, connection!.login_role]);
-    // Ohne E2E_APP_DATABASE_URL (so in der CI) meldet sich der Server mit Eigentümerrechten an
+    // Mit E2E_APP_DATABASE_URL (so in der CI) meldet sich der Server mit eingeschränkten Rechten an, sonst als Eigentümer
     const hinweis = card.getByRole("status");
     if (process.env.E2E_APP_DATABASE_URL) {
       await expect(card).toContainText("Appbetrieb mit eingeschränkten Rechten");

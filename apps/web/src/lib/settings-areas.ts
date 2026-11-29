@@ -20,7 +20,12 @@ export const SETTINGS_AREAS = [
     keywords: "Assistenten MCP API-Tokens Belege auslesen Grenzen Tokens Rate Limit Warteschlange",
   },
   { id: "seiten", label: "Eigene Seiten", hint: "Eigene Werkzeuge im Menü" },
-  { id: "export", label: "Export", hint: "Jahresarchiv, DATEV, Einstellungen", keywords: "Steuerberatung Ablage Dokumentenarchiv Umzug Instanz" },
+  {
+    id: "export",
+    label: "Export",
+    hint: "Jahresarchiv, Einstellungen, Ablage",
+    keywords: "DATEV Buchungsstapel Steuerberatung Dokumentenarchiv Umzug Instanz",
+  },
   {
     id: "betrieb",
     label: "Prüfung und Betrieb",

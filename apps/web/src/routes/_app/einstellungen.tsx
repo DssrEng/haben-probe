@@ -310,7 +310,7 @@ function SettingsPage() {
               <ArchiveTargetCard data={ablage} />
               {/* Bis #2116 stand das hier; ältere Prüfwert-Mails verlinken weiter ?bereich=export */}
               <p className="small muted" style={{ margin: 0 }}>
-                Änderungsprotokoll, Backup, Version und Datenbankzugriff stehen unter{" "}
+                Änderungsprotokoll, Backup, Version, Datenbankzugriff und Verfahrensdokumentation stehen unter{" "}
                 <Link to="/einstellungen" search={{ bereich: "betrieb" }}>
                   Prüfung und Betrieb
                 </Link>
