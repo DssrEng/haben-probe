@@ -45,6 +45,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b im Monat der Entstehung (#2137)", () =
     von?: string | null;
     bis?: string | null;
     vorsteuerAnteil?: number | null;
+    privatanteil?: number;
     payment?: "bank" | "kasse" | "privat";
     netto?: number;
     buchen?: boolean;
@@ -61,6 +62,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b im Monat der Entstehung (#2137)", () =
       serviceFrom: input.von === undefined ? "2026-10-01" : input.von,
       serviceTo: input.bis === undefined ? "2026-10-31" : input.bis,
       category: "software",
+      privateShare: input.privatanteil ?? 0,
       payment: input.payment ?? "bank",
       note: "",
       reverseCharge: input.rc,
@@ -126,6 +128,16 @@ describe.skipIf(!testDatabaseUrl)("§ 13b im Monat der Entstehung (#2137)", () =
     await firma();
     await beleg({ datum: "2026-11-03", rc: "eu", vorsteuerAnteil: 5_000 });
     expect(await monat(2026, 10)).toEqual({ ...leer, kz46: 100_000, kz47: 19_000, kz67: 9_500, belege: 1 });
+  });
+
+  it("Privatanteil: volle Steuer und abziehbarer betrieblicher Teil im Monat der Leistung", async () => {
+    await firma();
+    const id = await beleg({ datum: "2026-11-03", rc: "eu", privatanteil: 30 });
+    expect(await buchungstag(id)).toBe("2026-10-31");
+    // 1.000,00 € netto, 190,00 € geschuldet, abziehbar 70 % = 133,00 € (docs/belege-ausland.md, § 15 Abs. 1 Satz 1 Nr. 4 UStG)
+    expect(await monat(2026, 10)).toEqual({ ...leer, kz46: 100_000, kz47: 19_000, kz67: 13_300, belege: 1 });
+    expect(await monat(2026, 11)).toEqual(leer);
+    expect((await abgleich.vatAbgleich({ year: 2026, month: 10 })).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
   });
 
   it("bar oder privat bezahlt: Buchung und Steuer beim Belegdatum, damit die Zahlung nicht mitwandert", async () => {
