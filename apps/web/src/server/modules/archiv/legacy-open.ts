@@ -2,12 +2,10 @@ import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
 import {
   addDays,
-  isLegacyVatPayment,
   legacyOpenAt,
   openingDocumentPosting,
   openingInvoicePosting,
   type ExpenseCategory,
-  type LegacyAccountKind,
   type LegacyOpenAt,
   type TakeoverCutoff,
   type TaxTreatment,
@@ -15,13 +13,8 @@ import {
 import { and, eq, getTableColumns, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
-import {
-  loadSevdeskAccountCategories,
-  loadSevdeskAccountKinds,
-  sevdeskAccountKinds,
-  sevdeskExpenseCategory,
-  sevdeskPositionAccountsOf,
-} from "./sevdesk-kategorie.ts";
+import { loadSevdeskAccountCategories, sevdeskExpenseCategory, sevdeskPositionAccountsOf } from "./sevdesk-kategorie.ts";
+import { accountKindsLookup, vatPaymentBlocker } from "./legacy-open-ust.ts";
 import { openBooks, post, stapelOpeningCovering } from "../buchhaltung/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { createTakenOverInvoice, rebuildInvoiceLines } from "../rechnungen/index.ts";
@@ -72,17 +65,10 @@ function blockerFor(
   cutoff: string,
   hasPdf: boolean,
   fileState: LegacyFileState | null = null,
-  accountKinds: (LegacyAccountKind | null)[] | null = null,
+  accountKinds: Parameters<typeof vatPaymentBlocker>[1] = null,
 ): string | null {
-  // Zahllast an das Finanzamt (#269): als Beleg zählte die Zahlung in der EÜR als Ausgabe ihrer Kategorie. Im Bankabgleich
-  // als „Umsatzsteuer an das Finanzamt“ zugeordnet, bucht sie auf die Vorauszahlungen (SKR03 1780, SKR04 3820) und steht in
-  // der EÜR unter der gezahlten Umsatzsteuer, wie die Zahllast für Dezember nach dem Jahreswechsel.
-  // Aus sevDesk am Buchungskonto der Vorauszahlungen (Kontoart je Position); die Sondervorauszahlung bucht der Bankabgleich
-  // auf ihr eigenes Konto (SKR03 1781, SKR04 3830)
-  if (isLegacyVatPayment({ ...voucher, categories: voucher.categories.map((c) => c.name), accountKinds })) {
-    const zweck = accountKinds?.every((k) => k === "sondervorauszahlung") ? "Sondervorauszahlung (Dauerfristverlängerung)" : "Umsatzsteuer an das Finanzamt";
-    return `Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „${zweck}“ zuordnen`;
-  }
+  const vat = vatPaymentBlocker(voucher, accountKinds);
+  if (vat) return vat;
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
   if (state.issue) return `Stand am Stichtag unklar (${state.issue}) – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
@@ -224,8 +210,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     );
   const withFile = new Set(files.map((f) => f.voucherId));
   const fileStates = await latestFileStates(candidates.map((c) => c.voucher.id));
-  const kinds = candidates.some((c) => c.voucher.source === "sevdesk") ? await loadSevdeskAccountKinds() : new Map();
-  const accountKindsOf = (v: LegacyVoucher) => (v.source === "sevdesk" ? sevdeskAccountKinds(v.categories, sevdeskPositionAccountsOf(v.raw), kinds) : null);
+  const accountKindsOf = await accountKindsLookup(candidates.map((c) => c.voucher));
   const journalCovered = new Set(
     (
       await db.execute<{ id: string }>(sql`select i.voucher_id as id from external_imports i
