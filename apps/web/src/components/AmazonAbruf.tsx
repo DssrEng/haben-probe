@@ -46,7 +46,7 @@ export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void, 
   const abfragen = useServerFn(amazonDatenabrufStandFn);
   const abbrechen = useServerFn(amazonDatenabrufAbbrechenFn);
   const [stand, setStand] = useState<Stand | null>(null);
-  /** Wo gestartet wurde: Abschnitt unten oder Seite oben (Zeile, Karte); dort steht dann der Fortschritt */
+  /** Wo gestartet wurde: Abschnitt unten oder Seite oben (Zeile, Karte); dort steht dann der Fortschritt. Null nach dem Neuladen: oben */
   const [quelle, setQuelle] = useState<"abschnitt" | "seite" | null>(null);
   const laeuft = stand?.laeuft ?? false;
 

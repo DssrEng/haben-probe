@@ -1,9 +1,9 @@
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod/mini";
-import { AmazonAbrufStatus, useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
-import { AmazonSpApiCard } from "../../components/AmazonSpApiCard.tsx";
-import { ImportMeldungen, type ImportMessage } from "../../components/BankImportMeldungen.tsx";
+import { useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
+import { AmazonAbrufOben, AmazonSpApiCard } from "../../components/AmazonSpApiCard.tsx";
+import type { ImportMessage } from "../../components/BankImportMeldungen.tsx";
 import { ExcludedAccounts, KontoAusschliessenDialog } from "../../components/BankKontoAusschliessen.tsx";
 import { EtsyPaymentsCard } from "../../components/EtsyPaymentsCard.tsx";
 import { EinklappAbschnitt } from "../../components/firma/EinklappAbschnitt.tsx";
@@ -66,7 +66,7 @@ function VerbindungenPage() {
   // Ohne gewähltes Konto: der Kopf importiert nichts, aber „Datei importieren“ einer veralteten Zeile geht in ihr Konto
   const datei = useDateiImport({ accounts: data.accounts, allAccounts: true, accountId: null });
   const amazonKonten = new Set(data.accounts.filter((a) => a.provider === "amazon").map((a) => a.id));
-  // Ohne Zugang und Amazon-Konto fragt die Seite nicht nach dem Stand; Fortschritt und Meldungen zeigt der Abschnitt
+  // Ohne Zugang und Amazon-Konto fragt die Seite nicht nach dem Stand; Fortschritt und Meldungen oben oder im Abschnitt
   const [amazonMeldungen, setAmazonMeldungen] = useState<ImportMessage[]>([]);
   const amazonAbruf = useAmazonAbruf(setAmazonMeldungen, data.amazon.configured && amazonKonten.size > 0);
   const [dialog, setDialog] = useState<{ art: "name" | "quelle" | "ausschliessen"; id: string } | null>(null);
@@ -127,11 +127,8 @@ function VerbindungenPage() {
       {datei.zielFeld}
       <section className="bank-abruf" aria-label="Automatischer Abruf">
         {abruf.bereich}
-        {amazonAbruf.quelle === "seite" && <AmazonAbrufStatus abruf={amazonAbruf} mitAbbrechen />}
+        <AmazonAbrufOben abruf={amazonAbruf} meldungen={amazonMeldungen} onCloseMeldungen={() => setAmazonMeldungen([])} />
         {datei.meldungen}
-        {amazonAbruf.quelle === "seite" && (
-          <ImportMeldungen messages={amazonMeldungen} accounts={[]} accountId="" onImported={() => {}} onClose={() => setAmazonMeldungen([])} />
-        )}
         <NoticeBanner notice={hinweis} />
       </section>
 

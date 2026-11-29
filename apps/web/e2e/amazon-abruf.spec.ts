@@ -217,15 +217,18 @@ test("Ohne Amazon-Konto kein Knopf; mit Konto holt der Abruf die Abrechnung, ges
     await expect(karte().getByText(/Report 1 von 1/)).toBeVisible();
     // Erst nach dem Laden aufklappen: ein Klick vor der Hydrierung klappt den Abschnitt auf, die Hydrierung wieder zu
     await page.reload({ waitUntil: "networkidle" });
+    // Nach dem Neuladen ist der Abschnitt zu und unbekannt, wo gestartet wurde: Fortschritt, Abbrechen und Meldungen oben (#2042)
+    await expect(abrufbereich().getByText(/Report 1 von 1/)).toBeVisible();
+    await expect(abrufbereich().getByRole("button", { name: "Abbrechen" })).toBeVisible();
     await karteOeffnen();
     await expect(karte().getByRole("button", { name: "Amazon Datenabruf läuft …" })).toBeDisabled();
-    await expect(karte().getByText(/Report 1 von 1/)).toBeVisible();
+    await expect(page.getByText(/Report 1 von 1/)).toHaveCount(1);
     freigeben?.();
-    const meldung = karte().getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze");
+    const meldung = abrufbereich().getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze");
     await expect(meldung).toBeVisible();
     // Ein Abruf, eine Anzeige: die Meldung steht genau einmal auf der Seite (#2042)
     await expect(page.getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze")).toHaveCount(1);
-    await karte().getByRole("button", { name: "Meldungen schließen" }).click();
+    await abrufbereich().getByRole("button", { name: "Meldungen schließen" }).click();
     await expect(meldung).toHaveCount(0);
   } finally {
     freigeben?.();

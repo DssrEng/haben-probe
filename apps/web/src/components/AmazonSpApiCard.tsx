@@ -70,8 +70,8 @@ export function AmazonSpApiCard({
           <div className="actions">
             <AmazonDatenabrufKnopf abruf={abruf} />
           </div>
-          {/* Statuszeile und Meldungen nur hier, wenn nicht an der Zeile gestartet; dann stehen sie oben auf der Seite */}
-          {abruf.quelle !== "seite" && (
+          {/* Statuszeile und Meldungen nur hier, wenn hier gestartet; sonst stehen sie oben (AmazonAbrufOben) */}
+          {abruf.quelle === "abschnitt" && (
             <>
               <AmazonAbrufStatus abruf={abruf} />
               <ImportMeldungen messages={meldungen} accounts={[]} accountId="" onImported={() => {}} onClose={onCloseMeldungen} />
@@ -122,5 +122,20 @@ export function AmazonSpApiCard({
         </ConfirmDialog>
       </form>
     </div>
+  );
+}
+
+/**
+ * Statuszeile mit Abbrechen und Meldungen des Abrufs oben auf der Seite Verbindungen: gestartet an einer Zeile oder
+ * unbekannt wo, etwa nach dem Neuladen während eines Laufs. Dann ist der Abschnitt eingeklappt; nur was im Abschnitt
+ * gestartet wurde, zeigt er selbst.
+ */
+export function AmazonAbrufOben({ abruf, meldungen, onCloseMeldungen }: { abruf: AmazonAbruf; meldungen: ImportMessage[]; onCloseMeldungen: () => void }) {
+  if (abruf.quelle === "abschnitt") return null;
+  return (
+    <>
+      <AmazonAbrufStatus abruf={abruf} mitAbbrechen />
+      <ImportMeldungen messages={meldungen} accounts={[]} accountId="" onImported={() => {}} onClose={onCloseMeldungen} />
+    </>
   );
 }
