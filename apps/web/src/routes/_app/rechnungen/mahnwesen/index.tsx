@@ -4,20 +4,13 @@ import { InvoiceTabs } from "../../../../components/InvoiceTabs.tsx";
 import { formatDate } from "../../../../lib/format.ts";
 import { useBereichAktiv } from "../../../../lib/use-bereich.ts";
 import { getOverdue } from "../../../../server/functions/dunning.ts";
+import { fremdeStufe, fristText } from "./-mahnung-texte.ts";
 
 export const Route = createFileRoute("/_app/rechnungen/mahnwesen/")({
   loader: () => getOverdue(),
   head: () => ({ meta: [{ title: "Mahnwesen · Haben" }] }),
   component: DunningPage,
 });
-
-/**
- * Frist der letzten Mahnung. Dass sie noch läuft, steht im Text statt in der Farbe des Knopfs: Knöpfe einer Zeile sind
- * `btn btn-sm`, `btn-primary` bleibt der einen Hauptaktion (DESIGN.md, Reihenfolge der Knöpfe)
- */
-function fristText(waiting: boolean, dueDate: string): string {
-  return `Frist ${waiting ? "läuft bis" : "bis"} ${formatDate(dueDate)}`;
-}
 
 function DunningPage() {
   const { items, today } = Route.useLoaderData();
@@ -74,14 +67,10 @@ function DunningPage() {
                     <>
                       {invoice.importedDunning.fileId ? (
                         <a href={`/api/archiv/mahnungsdatei/${invoice.importedDunning.fileId}`} target="_blank" rel="noreferrer">
-                          Stufe {invoice.importedDunning.sourceLevel} in{" "}
-                          {invoice.importedDunning.source === "sevdesk" ? "sevDesk" : invoice.importedDunning.source}
+                          {fremdeStufe(invoice.importedDunning.source, invoice.importedDunning.sourceLevel)}
                         </a>
                       ) : (
-                        <>
-                          Stufe {invoice.importedDunning.sourceLevel} in{" "}
-                          {invoice.importedDunning.source === "sevdesk" ? "sevDesk" : invoice.importedDunning.source}
-                        </>
+                        fremdeStufe(invoice.importedDunning.source, invoice.importedDunning.sourceLevel)
                       )}{" "}
                       vom {formatDate(invoice.importedDunning.date)}
                       {invoice.importedDunning.dueDate && <div className="muted">{fristText(invoice.waiting, invoice.importedDunning.dueDate)}</div>}
