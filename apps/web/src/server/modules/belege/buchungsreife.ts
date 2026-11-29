@@ -22,7 +22,7 @@ import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
 import type { Company } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
-import { totalsOf } from "./belegbuchung.ts";
+import { belegBuchungstag, totalsOf } from "./belegbuchung.ts";
 import { kursHinweis } from "./kurs.ts";
 import { DocumentError, type Document, type DocumentAmount, type DocumentInput } from "./documents.ts";
 import { belegKategorie, einzigePosition, istEntnahme, privatteil, type Belegposition } from "./positionen.ts";
@@ -162,9 +162,8 @@ export function bookingIssueList(
     if (!doc.asset) add("Angaben zur Anlage fehlen");
     else if (doc.privateShare > 0 || positionen.some(istEntnahme)) add("Ein Privatanteil bei Anlagegütern wird nicht unterstützt");
     else if (net <= 0) add("Gutschriften zu Anlagen werden nicht unterstützt");
-    else if (doc.documentDate) {
-      add(...assetIssues(documentScheduleAsset(doc.asset, doc.documentDate, net)));
-    }
+    // Am Tag, an dem Haben die Anlage anschafft: beim Erwerb mit später Rechnung nicht das Belegdatum (#2139)
+    else if (doc.documentDate) add(...assetIssues(documentScheduleAsset(doc.asset, belegBuchungstag(doc), net)));
   }
   return issues;
 }
