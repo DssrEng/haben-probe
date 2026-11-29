@@ -68,8 +68,38 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
   }
 
   describe.each([
-    ["SKR03", { bank: "1200", erloes: "8400", ust: "1776", bewirtung: "4650", kst: "2200", gewst: "4320", rKst: "0963", rGewst: "0956", soli: "2208" }],
-    ["SKR04", { bank: "1800", erloes: "4400", ust: "3806", bewirtung: "6640", kst: "7600", gewst: "7610", rKst: "3040", rGewst: "3035", soli: "7608" }],
+    [
+      "SKR03",
+      {
+        bank: "1200",
+        erloes: "8400",
+        ust: "1776",
+        bewirtung: "4650",
+        kst: "2200",
+        gewst: "4320",
+        rKst: "0963",
+        rGewst: "0956",
+        soli: "2208",
+        kstVorjahre: "2203",
+        gewstVorjahre: "2281",
+      },
+    ],
+    [
+      "SKR04",
+      {
+        bank: "1800",
+        erloes: "4400",
+        ust: "3806",
+        bewirtung: "6640",
+        kst: "7600",
+        gewst: "7610",
+        rKst: "3040",
+        rGewst: "3035",
+        soli: "7608",
+        kstVorjahre: "7603",
+        gewstVorjahre: "7641",
+      },
+    ],
   ] as const)("%s", (kontenrahmen, k) => {
     it.each(["ist", "soll"] as const)(
       "%s: Steuern berechnen, Rückstellungen buchen, Folgejahr übernimmt die Angaben",
@@ -227,6 +257,37 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
         [k.gewst, 0, 10_000],
       ]);
       expect((await kst.kapgSteuernJahr(2026))!.sperre).toBe(sperre(2026));
+    }, 30_000);
+
+    it(`${rechtsform}: eine Rückstellung für Vorjahre sperrt die Angaben des Jahres nicht (#2119)`, async () => {
+      await setup(kontenrahmen, "soll");
+      await sql`update company set rechtsform = ${rechtsform}`;
+      const angaben = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
+      // 2025, Verlustjahr: Nach einer Betriebsprüfung stehen Nachzahlungen für 2022 an. Die Rückstellung dafür geht auf
+      // die Konten für Vorjahre (DATEV SKR03 2203 und 2281, SKR04 7603 und 7641), nicht aus den Angaben von 2025
+      await book("2025-07-01", [
+        [k.bewirtung, 50_000, 0],
+        [k.bank, 0, 50_000],
+      ]);
+      await buchhaltung.createManualEntry(
+        actor,
+        {
+          date: "2025-12-31",
+          description: "Rückstellung Betriebsprüfung 2022",
+          lines: [
+            { account: k.kstVorjahre, debit: 30_000, credit: 0 },
+            { account: k.gewstVorjahre, debit: 20_000, credit: 0 },
+            { account: k.rKst, debit: 0, credit: 30_000 },
+            { account: k.rGewst, debit: 0, credit: 20_000 },
+          ],
+        },
+        today,
+      );
+      await kst.saveKapgAngaben(actor, 2025, angaben);
+      await buchhaltung.closeYear(actor, 2025, today);
+      expect(await kst.kapgSteuernJahr(2025)).toMatchObject({ gespeichert: true, sperre: null });
+      await kst.saveKapgAngaben(actor, 2025, { ...angaben, verlustvortragKst: 500_000 });
+      expect((await kst.kapgSteuernJahr(2025))!.angaben).toMatchObject({ verlustvortragKst: 500_000 });
     }, 30_000);
   });
 
