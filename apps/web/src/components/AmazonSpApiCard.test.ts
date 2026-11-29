@@ -52,4 +52,10 @@ describe("AmazonSpApiCard: eine Statuszeile je Seite (#2042)", () => {
   it("an der Zeile gestartet: keine zweite Statuszeile im Abschnitt", () => {
     expect(render("seite")).not.toContain("Report 1 von 3 …");
   });
+
+  // Nach dem Neuladen während eines Laufs weiß die Seite nicht, wo er gestartet wurde (quelle null). Der Abschnitt ist
+  // dann eingeklappt; der Fortschritt gehört nach oben, nicht in den Abschnitt.
+  it("nach dem Neuladen: keine Statuszeile im eingeklappten Abschnitt", () => {
+    expect(render(null)).not.toContain("Report 1 von 3 …");
+  });
 });
