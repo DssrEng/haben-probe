@@ -222,7 +222,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
         await abschluss.closeYear(actor, 2025, today);
         expect((await send()).ok).toBe(true);
         await expect(send()).rejects.toThrow("schon übermittelt");
-        expect((await erklaerung.kapgErklaerungen(2025, today))?.kst.sent).toBe(true);
+        expect((await erklaerung.kapgErklaerungen(2025, today))?.kst.sent).toEqual({ createdAt: expect.any(Date) });
 
         // 2026 übernimmt Anteilseigner und Verträge aus 2025, kennt das Formular aber noch nicht
         const folge = await erklaerung.kapgErklaerungen(2026, "2027-02-10");

@@ -1,7 +1,8 @@
-import { currentYear } from "@haben/core";
+import { currentYear, hinterlegungFrist } from "@haben/core";
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { AbschlussAblauf, type AbschlussLage } from "../../../components/abschluss/AbschlussAblauf.tsx";
 import { BilanzGuv } from "../../../components/BilanzGuv.tsx";
 import { Ebilanz } from "../../../components/Ebilanz.tsx";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
@@ -30,6 +31,20 @@ export const Route = createFileRoute("/_app/abschluss/$jahr")({
 
 type Data = Awaited<ReturnType<typeof getJahresabschluss>>;
 type Kapitalgesellschaft = Extract<Data, { kapitalgesellschaft: true }>;
+
+/** Was der Ablauf oben aus den geladenen Daten braucht (#2115) */
+export function abschlussLage(data: Kapitalgesellschaft): AbschlussLage {
+  const s = data.steuern?.steuern;
+  return {
+    year: data.year,
+    closed: Boolean(data.status),
+    fehler: data.issues.filter((i) => i.tone === "fehler").length,
+    steuern: { gespeichert: Boolean(data.steuern?.gespeichert), rueckstellungOffen: Boolean(s && (s.rueckstellung.kst > 0 || s.rueckstellung.gewst > 0)) },
+    ebilanzGesendet: Boolean(data.ebilanz?.sent),
+    frist: data.hinterlegung?.frist ?? hinterlegungFrist(data.year),
+    fristAbgelaufen: data.hinterlegung?.fristAbgelaufen ?? false,
+  };
+}
 
 function AbschlussPage() {
   const data = Route.useLoaderData();
@@ -87,6 +102,7 @@ function Report({ data }: { data: Kapitalgesellschaft }) {
 
   return (
     <div className="stack" style={{ gap: 24 }}>
+      <AbschlussAblauf lage={abschlussLage(data)} />
       <div className="banner banner-info" role="note">
         <Icon name="info" />
         <span>

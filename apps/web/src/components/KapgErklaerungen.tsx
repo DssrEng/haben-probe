@@ -167,7 +167,7 @@ export function KstSection({ data }: { data: Data }) {
           Mit Anlage GK, ZVE, WA, KSt 1 F und, wenn es Verluste gibt, Anlage Verluste; in vollen Euro. Den Solidaritätszuschlag setzt das Finanzamt fest.
         </p>
       </div>
-      <Senden form="kst" data={data} blocked={blocked} sent={k.sent} />
+      <Senden form="kst" data={data} blocked={blocked} sent={k.sent !== null} />
     </section>
   );
 }
@@ -203,7 +203,7 @@ export function GewstSection({ data }: { data: Data }) {
           Finanzamt und Gemeinde fest.
         </p>
       </div>
-      <Senden form="gewst" data={data} blocked={blocked} sent={g.sent} />
+      <Senden form="gewst" data={data} blocked={blocked} sent={g.sent !== null} />
     </section>
   );
 }

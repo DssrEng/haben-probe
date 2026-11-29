@@ -286,7 +286,7 @@ Im Formular gilt dasselbe für ganze Abschnitte (`EinklappAbschnitt`, Klasse `.f
 
 ### Ablauf
 
-Hat eine Seite eine feste Reihenfolge von Schritten, zeigt `VoranmeldungAblauf` (`.ablauf-*`) sie oben in einer Karte: eine geordnete Liste, der aktuelle Schritt trägt `aria-current="step"` und ist fett, Erledigtes trägt einen Haken und für Screenreader das unsichtbare Wort „(erledigt)“, nie nur Farbe. Darunter steht in einem Satz das Ergebnis; wo es nichts Verlässliches zu sagen gibt (festgeschrieben, berichtigt, Zeitraum passt nicht zur Voranmeldung), entfällt der Satz, die Leiste bleibt. Der Zustand kommt aus dem, was die Seite schon weiß.
+Hat eine Seite eine feste Reihenfolge von Schritten, zeigt `Ablauf` (`components/Ablauf.tsx`, `.ablauf-*`) sie oben in einer Karte: eine geordnete Liste, der aktuelle Schritt trägt `aria-current="step"` und ist fett, Erledigtes trägt einen Haken und für Screenreader das unsichtbare Wort „(erledigt)“, nie nur Farbe. Die Seite übergibt ihre Schritte und den aktuellen; erledigt sind die davor, außer ein früherer ist nachzuholen. Einen Schritt, dessen Erledigung Haben nicht kennt (Hinterlegen im Jahresabschluss), hakt die Leiste nie ab. Darunter steht in einem Satz das Ergebnis (Voranmeldung) oder der nächste Schritt mit Link zu seinem Abschnitt (Jahresabschluss); wo es nichts Verlässliches zu sagen gibt (festgeschrieben, berichtigt, Zeitraum passt nicht zur Voranmeldung), entfällt der Satz, die Leiste bleibt. Der Zustand kommt aus dem, was die Seite schon weiß. Stehen mehrere Erklärungen nebeneinander an, jede mit eigenem Stand, nummeriert sie `Reihenfolge` (Jahreserklärung) statt einer Sprungleiste.
 
 ### Datei-Felder
 
