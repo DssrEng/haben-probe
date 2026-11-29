@@ -49,8 +49,6 @@ Der Bereich zum Senden zeigt nur, was mit deiner Einrichtung geht:
 - **Mit ERiC, ohne eigene Hersteller-ID** steht dort nur ein Satz dazu, ohne Knopf: ERiC lehnt dann schon das Prüfen ab.
 - **Ohne Zertifikat** geht nur **Nur prüfen**; PIN, Haken und Sendeknopf kommen mit dem Zertifikat.
 
-Ohne eigene Hersteller-ID stehen **In Mein ELSTER eintragen** und **Schon anders abgegeben?** über dem Senden.
-
 Auf der Seite der Voranmeldung bzw. Jahreserklärung: **Nur prüfen**, dann **Prüfen und testweise senden**, dann echt senden nach der Rückfrage im Dialog, der nennt, was gesendet wird (Steuerart, Zeitraum und, wo es sie gibt, die Zahllast). Danach:
 
 - Die Voranmeldung bzw. Erklärung ist festgeschrieben, mit Transfer-Ticket und Übermittlungsprotokoll (PDF) im Verlauf.
