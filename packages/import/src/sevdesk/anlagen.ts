@@ -122,7 +122,8 @@ export function mapSevAsset(asset: SevAsset, openingDate: string, firstDay: stri
   if (!Number.isInteger(years) || years < 0) return exclude(`Nutzungsdauer „${asset.usefulLife}“ ist keine Zahl ganzer Jahre`);
   const saleDate = lexDate(asset.saleDate);
   if (saleDate && saleDate < openingDate) return { ...base, stand: "erledigt", grund: `Am ${dayOf(saleDate)} abgegangen` };
-  if (acquisitionDate >= openingDate && acquisitionDate >= firstDay) {
+  // Ab dem ersten Tag in Haben gehört die Anschaffung in dessen Bücher, auch vor einem späteren Übernahmestichtag
+  if (acquisitionDate >= firstDay) {
     return exclude("Am oder nach dem ersten Tag in Haben angeschafft: als Beleg mit der Kategorie Anlagegut buchen");
   }
   if (ausschluss) return exclude(ausschluss);

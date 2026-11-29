@@ -74,6 +74,11 @@ describe("Wechsel mitten im Jahr: offene Posten zum 28.11.2026", () => {
     }
   });
 
+  it("Übernahmestichtag erst im Folgejahr: was ab dem ersten Tag in Haben angeschafft wurde, bleibt ein Beleg in Haben", () => {
+    const anlage = mapSevAsset({ ...pkw, acquisitionDate: am("2026-12-05") }, "2027-01-01", ersterTag);
+    expect(anlage).toMatchObject({ stand: "ausgeschlossen", grund: BELEG });
+  });
+
   it("GWG im Wechseljahr: voll abgeschrieben im Anschaffungsjahr (§ 6 Abs. 2 EStG), von Haben", () => {
     const gwg = variante(
       { acquisitionDate: am("2026-03-02"), usefulLife: "0", status: "500", purchasePrice: "799.00", purchasePriceAccounting: "799.00" },

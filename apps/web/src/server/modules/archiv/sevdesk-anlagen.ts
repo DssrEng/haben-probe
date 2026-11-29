@@ -1,8 +1,8 @@
 import { type AssetKind, assetAccount, type Cents } from "@haben/core";
-import { mapSevAsset, numberedAssetKeys, type SevAnlage, sevAnlageKeys, sevAnlageRow, sevKontoHinweis } from "@haben/import";
+import { mapSevAsset, numberedAssetKeys, type SevAnlage, sevAnlageKeys, sevAnlageNotiz, sevAnlageRow, sevKontoHinweis } from "@haben/import";
 import { sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { db, type Db, type Tx } from "../../db/index.ts";
+import { db, type Db, schema, type Tx } from "../../db/index.ts";
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
 import { assetImportStichtagProblem, insertImportedAssets, planAssetCandidates } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -71,6 +71,8 @@ async function plan(q: Db | Tx, assets: readonly SevAnlage[], kinds: ReadonlyMap
     // Aus sevDesk Übernommenes an der Kennung, von Hand Angelegtes an Bezeichnung, Anschaffung und Kosten
     (stock) => [...stock.flatMap((a) => sevAnlageKeys(a.note)), ...numberedAssetKeys(stock.filter((a) => sevAnlageKeys(a.note).length === 0)).flat()],
   );
+  // Schon übernommen, auch wenn der Vorschlag heute anders lautet, etwa nach einem früheren Stichtag der offenen Posten
+  const taken = new Set((await q.select({ note: schema.assets.note }).from(schema.assets)).flatMap((a) => sevAnlageKeys(a.note).map((k) => k.value)));
   return assets.map((a): SevdeskAssetPreviewRow & { value: (typeof planned)[number]["value"] } => {
     const kind = kinds.get(a.sevId) ?? a.kind;
     const base = {
@@ -88,7 +90,10 @@ async function plan(q: Db | Tx, assets: readonly SevAnlage[], kinds: ReadonlyMap
       hinweise: a.hinweise,
       value: null,
     };
-    if (a.stand !== "uebernehmen") return { ...base, status: a.stand };
+    if (a.stand !== "uebernehmen") {
+      const known = sevAnlageKeys(sevAnlageNotiz(a)).some((k) => taken.has(k.value));
+      return known ? { ...base, status: "vorhanden", grund: "Schon aus sevDesk übernommen" } : { ...base, status: a.stand };
+    }
     const row = planned[offered.indexOf(a)]!;
     if (row.status === "dublette") return { ...base, status: "vorhanden", grund: row.message };
     if (row.status === "fehler") return { ...base, status: "ausgeschlossen", grund: row.message };
@@ -132,6 +137,7 @@ export async function takeOverSevdeskAssets(
 ): Promise<{ created: number }> {
   checkStichtag(stichtag);
   if (picks.length === 0) throw new SevdeskError("Keine Anlage ausgewählt.");
+  if (new Set(picks.map((p) => p.sevId)).size < picks.length) throw new SevdeskError("Eine Anlage ist zweimal ausgewählt.");
   const raw = await fetchAll();
   const kinds = new Map(picks.flatMap((p) => (p.kind ? [[p.sevId, p.kind] as const] : [])));
   return withActor(actor, async (tx) => {

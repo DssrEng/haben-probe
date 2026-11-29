@@ -124,6 +124,39 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen beim Wechsel mitten im Jahr 
     });
   }
 
+  it("übernommene Anlage bleibt übernommen, auch wenn der Stichtag der offenen Posten danach früher liegt", async () => {
+    await company("SKR04", "ist");
+    expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [{ sevId: "ID_A", kind: null }], "2026-11-28")).toEqual({ created: 1 });
+    // Zum 30.06. gehörte die Anschaffung vom 14.08. in die Bücher von Haben; sie ist aber schon da
+    const rows = (await anlagen.previewSevdeskAssets(STICHTAG, "2026-06-30")).rows;
+    expect(rows.find((r) => r.sevId === "ID_A")).toMatchObject({ status: "vorhanden" });
+    expect(rows.find((r) => r.sevId === "ID_S")).toMatchObject({ status: "ausgeschlossen", grund: BELEG });
+  });
+
+  it("dieselbe Anlage zweimal ausgewählt: nichts übernommen", async () => {
+    await company("SKR03", "soll");
+    await expect(
+      anlagen.takeOverSevdeskAssets(
+        actor,
+        STICHTAG,
+        [
+          { sevId: "ID_A", kind: null },
+          { sevId: "ID_A", kind: "kfz" },
+        ],
+        "2026-11-28",
+      ),
+    ).rejects.toThrow("zweimal ausgewählt");
+    expect(await sql`select id from assets`).toHaveLength(0);
+  });
+
+  it("ungültiger Stichtag der offenen Posten: wie der vorgeschlagene, wie bei der Liste der offenen Posten", async () => {
+    await company("SKR04", "ist");
+    expect(await anlagen.previewSevdeskAssets(STICHTAG, "2099-12-30")).toEqual(await anlagen.previewSevdeskAssets(STICHTAG, null));
+    // Ob ID_A übernehmbar ist, hängt vom vorgeschlagenen Stichtag und damit vom heutigen Tag ab; abgelehnt wird der gewählte nicht
+    const result = await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [{ sevId: "ID_A", kind: null }], "2099-12-30").catch((e: Error) => e.message);
+    expect(result).not.toMatch(/Stichtag liegt vor heute/);
+  });
+
   it("Wechsel zum 1. Januar: alles aus 2026 als Beleg in Haben", async () => {
     await company("SKR03", "ist");
     expect((await statuses("2025-12-31")).map(([id, status, , grund]) => [id, status, grund])).toEqual([
