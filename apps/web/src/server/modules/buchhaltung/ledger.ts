@@ -13,7 +13,7 @@ import {
 import { and, asc, eq, gt, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
-import { db, schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadOwnAccountParents, refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { accountName, herkunftVerweise } from "./journal.ts";
 import { UserError } from "../../errors.ts";
@@ -44,6 +44,43 @@ export interface Posting {
 }
 
 /**
+ * Warum sich an diesem Tag nichts buchen lässt; null = es geht. Dieselben Regeln prüft post() vor jeder Buchung; wer einen
+ * Buchungstag wählt (Belege mit § 13b, #2137), weicht damit vorher auf einen anderen aus, statt am Fehler zu scheitern.
+ */
+export async function datumGesperrt(q: Db | Tx, books: Pick<Books, "kontenrahmen">, date: string): Promise<string | null> {
+  // Abgeschlossene Jahre nehmen nichts mehr an; die Datenbank prüft dasselbe noch einmal (drizzle/0098)
+  const year = Number(date.slice(0, 4));
+  const [closed] = await q.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
+  if (closed) return `Das Jahr ${year} ist abgeschlossen; Buchungen mit Datum darin sind nicht mehr möglich.`;
+  // Ein Jahr hat genau einen Kontenrahmen. Nach einem Wechsel zum Jahreswechsel stünde eine Buchung ins Vorjahr
+  // (Storno einer Zuordnung, rückdatierte Rechnung) sonst mit Kontonummern des neuen Rahmens zwischen denen des alten.
+  const [other] = await q
+    .select({ kontenrahmen: schema.journalEntries.kontenrahmen })
+    .from(schema.journalEntries)
+    .where(
+      and(
+        gte(schema.journalEntries.date, `${year}-01-01`),
+        lt(schema.journalEntries.date, `${year + 1}-01-01`),
+        ne(schema.journalEntries.kontenrahmen, books.kontenrahmen),
+      ),
+    )
+    .limit(1);
+  if (other) {
+    return `Das Jahr ${year} ist im Kontenrahmen ${other.kontenrahmen} gebucht, eingestellt ist jetzt ${books.kontenrahmen}. In dieses Jahr lässt sich nach dem Wechsel nichts mehr buchen.`;
+  }
+  // Mit einer Eröffnung beginnen die Bücher; davor gebucht, zählten die übernommenen Salden doppelt
+  const [opening] = await q
+    .select({ date: schema.journalEntries.date })
+    .from(schema.journalEntries)
+    .where(and(eq(schema.journalEntries.sourceType, OPENING_SOURCE), gt(schema.journalEntries.date, date)))
+    .limit(1);
+  if (opening) {
+    return `Die Bücher beginnen am ${opening.date.slice(8, 10)}.${opening.date.slice(5, 7)}.${opening.date.slice(0, 4)} mit der Eröffnung; davor lässt sich nichts buchen.`;
+  }
+  return null;
+}
+
+/**
  * Bucht und schreibt fest: Buchung anlegen, Zeilen anlegen, sperren. Beim Sperren prüft die Datenbank Soll = Haben und
  * setzt das Siegel (drizzle/0058, 0063); eine Buchung, die bis zum Commit nicht gesperrt ist, lehnt sie ab (0065).
  *
@@ -52,10 +89,9 @@ export interface Posting {
  * dazwischen geändert, und die Buchung wird abgelehnt statt mit veralteten Einstellungen festgeschrieben.
  */
 export async function post(tx: Tx, books: Books, posting: Posting): Promise<string> {
-  // Abgeschlossene Jahre nehmen nichts mehr an; die Datenbank prüft dasselbe noch einmal (drizzle/0098)
-  const closedYear = Number(posting.date.slice(0, 4));
-  const [closed] = await tx.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, closedYear));
-  if (closed) throw new LedgerError(`Das Jahr ${closedYear} ist abgeschlossen; Buchungen mit Datum darin sind nicht mehr möglich.`);
+  // Vorab mit verständlicher Meldung; ein abgeschlossenes Jahr lehnte sonst schon der Trigger beim Einfügen ab (0098)
+  const vorab = await datumGesperrt(tx, books, posting.date);
+  if (vorab) throw new LedgerError(vorab);
   const [entry] = await tx
     .insert(schema.journalEntries)
     .values({
@@ -76,36 +112,10 @@ export async function post(tx: Tx, books: Books, posting: Posting): Promise<stri
   ) {
     throw new LedgerError("Kontenrahmen, Rechtsform, Versteuerung oder Kleinunternehmer wurden gerade geändert. Bitte noch einmal buchen.");
   }
-  // Ein Jahr hat genau einen Kontenrahmen. Nach einem Wechsel zum Jahreswechsel stünde eine Buchung ins Vorjahr
-  // (Storno einer Zuordnung, rückdatierte Rechnung) sonst mit Kontonummern des neuen Rahmens zwischen denen des alten.
-  const year = posting.date.slice(0, 4);
-  const [other] = await tx
-    .select({ kontenrahmen: schema.journalEntries.kontenrahmen })
-    .from(schema.journalEntries)
-    .where(
-      and(
-        gte(schema.journalEntries.date, `${year}-01-01`),
-        lt(schema.journalEntries.date, `${Number(year) + 1}-01-01`),
-        ne(schema.journalEntries.kontenrahmen, books.kontenrahmen),
-      ),
-    )
-    .limit(1);
-  if (other) {
-    throw new LedgerError(
-      `Das Jahr ${year} ist im Kontenrahmen ${other.kontenrahmen} gebucht, eingestellt ist jetzt ${books.kontenrahmen}. In dieses Jahr lässt sich nach dem Wechsel nichts mehr buchen.`,
-    );
-  }
-  // Mit einer Eröffnung beginnen die Bücher; davor gebucht, zählten die übernommenen Salden doppelt
-  const [opening] = await tx
-    .select({ date: schema.journalEntries.date })
-    .from(schema.journalEntries)
-    .where(and(eq(schema.journalEntries.sourceType, OPENING_SOURCE), gt(schema.journalEntries.date, posting.date)))
-    .limit(1);
-  if (opening) {
-    throw new LedgerError(
-      `Die Bücher beginnen am ${opening.date.slice(8, 10)}.${opening.date.slice(5, 7)}.${opening.date.slice(0, 4)} mit der Eröffnung; davor lässt sich nichts buchen.`,
-    );
-  }
+  // Noch einmal unter der Sperre der Hash-Kette, die das Einfügen genommen hat: Erst jetzt sieht die Prüfung eine Eröffnung
+  // oder Buchung, die eine andere Transaktion inzwischen festgeschrieben hat
+  const hindernis = await datumGesperrt(tx, books, posting.date);
+  if (hindernis) throw new LedgerError(hindernis);
   // Zeilen ohne Betrag fallen weg, außer sie tragen eine Bemessungsgrundlage (Anteil ohne Steuer bei Ist, #542)
   // Konten nach dem Buchungsjahr (#2043, docs/adr/kontenrahmen-ausgaben.md): Die Module kontieren mit den Konten der
   // neuesten DATEV-Ausgabe, ins Journal kommen die, die im Buchungsjahr galten. Eine Gegenbuchung im Jahr ihrer
@@ -114,7 +124,7 @@ export async function post(tx: Tx, books: Books, posting: Posting): Promise<stri
     ? await tx.select({ date: schema.journalEntries.date }).from(schema.journalEntries).where(eq(schema.journalEntries.id, posting.reversesId))
     : [];
   const kontiert = zeilenFuersJournal(books.kontenrahmen, {
-    jahr: Number(year),
+    jahr: Number(posting.date.slice(0, 4)),
     herkunft: posting.sourceType,
     ursprungsjahr: ursprung ? Number(ursprung.date.slice(0, 4)) : null,
     zeilen: posting.lines,
@@ -142,12 +152,12 @@ const OPENING_SOURCE = "eroeffnung" as const;
  * Einzelunternehmen mit EÜR beginnt jedes Jahr bei null wie bisher. Vorgetragen wird im Kontenrahmen der Firmendaten;
  * Vorjahre in einem anderen Kontenrahmen bleiben außen vor, ihre Kontonummern bedeuten etwas anderes.
  */
-async function openingBalances(start: string): Promise<{ kontenrahmen: Kontenrahmen; balances: Map<string, Cents> }> {
-  const company = await loadCompany();
+async function openingBalances(start: string, q: Db | Tx = db): Promise<{ kontenrahmen: Kontenrahmen; balances: Map<string, Cents> }> {
+  const company = await loadCompany(q);
   if (!isKapitalgesellschaft(company.rechtsform)) return { kontenrahmen: company.kontenrahmen, balances: new Map() };
   const e = schema.journalEntries;
   const l = schema.journalLines;
-  const rows = await db
+  const rows = await q
     .select({ account: l.account, saldo: sql<string>`sum(${l.debit} - ${l.credit})` })
     .from(l)
     .innerJoin(e, eq(l.entryId, e.id))
@@ -168,10 +178,10 @@ async function openingBalances(start: string): Promise<{ kontenrahmen: Kontenrah
  * Mit `aufgeloest` liegt ein eigenes Sachkonto (#270) auf dem Konto seiner Elternkategorie, zusammen mit dessen Buchungen: für
  * E-Bilanz, HGB und Körperschaftsteuer, die nach Kontonummer rechnen. Ohne steht es mit eigener Nummer und eigenem Namen darin.
  */
-export async function saldenliste(range: LedgerRange, optionen: { aufgeloest?: boolean } = {}): Promise<SaldenZeile[]> {
-  const rows = await saldenlisteRoh(range);
+export async function saldenliste(range: LedgerRange, optionen: { aufgeloest?: boolean } = {}, q: Db | Tx = db): Promise<SaldenZeile[]> {
+  const rows = await saldenlisteRoh(range, q);
   if (!optionen.aufgeloest) return rows;
-  const eigene = { SKR03: await loadOwnAccountParents("SKR03"), SKR04: await loadOwnAccountParents("SKR04") };
+  const eigene = { SKR03: await loadOwnAccountParents("SKR03", q), SKR04: await loadOwnAccountParents("SKR04", q) };
   if (eigene.SKR03.size === 0 && eigene.SKR04.size === 0) return rows;
   const summen = new Map<string, SaldenZeile>();
   for (const r of rows) {
@@ -187,11 +197,11 @@ export async function saldenliste(range: LedgerRange, optionen: { aufgeloest?: b
   return [...summen.values()].sort((a, b) => a.account.localeCompare(b.account)).filter((r) => r.eroeffnung !== 0 || r.soll !== 0 || r.haben !== 0);
 }
 
-async function saldenlisteRoh({ from, to }: LedgerRange): Promise<SaldenZeile[]> {
-  await refreshOwnAccountNames();
+async function saldenlisteRoh({ from, to }: LedgerRange, q: Db | Tx): Promise<SaldenZeile[]> {
+  await refreshOwnAccountNames(q);
   const e = schema.journalEntries;
   const l = schema.journalLines;
-  const rows = await db
+  const rows = await q
     .select({
       kontenrahmen: e.kontenrahmen,
       account: l.account,
@@ -207,7 +217,7 @@ async function saldenlisteRoh({ from, to }: LedgerRange): Promise<SaldenZeile[]>
     .where(and(gte(e.date, yearStart(from)), lt(e.date, to)))
     .groupBy(e.kontenrahmen, l.account)
     .orderBy(asc(l.account));
-  const vortrag = await openingBalances(yearStart(from));
+  const vortrag = await openingBalances(yearStart(from), q);
   // Konten, die nur einen Vortrag haben und im Jahr nicht bebucht sind, stehen trotzdem in der Liste
   const booked = new Set(rows.filter((r) => r.kontenrahmen === vortrag.kontenrahmen).map((r) => r.account));
   const carriedOnly = [...vortrag.balances.keys()]

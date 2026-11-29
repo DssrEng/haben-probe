@@ -12,6 +12,7 @@ import {
   type PriceMode,
 } from "@haben/core";
 import { Field } from "./Field.tsx";
+import { Icon } from "./Icon.tsx";
 
 /** Zeile im Formular: Anteil als Text, damit Zwischenstände wie „30,“ stehen bleiben */
 export interface PlanRowState {
@@ -152,7 +153,7 @@ export function PaymentPlanFields({
                       <span className="plan-share">
                         <input
                           {...control}
-                          className="mono"
+                          className="amount"
                           inputMode="decimal"
                           value={row.value}
                           aria-label={`Anteil Zahlung ${n} in ${row.kind === "prozent" ? "Prozent" : "Euro"}`}
@@ -187,13 +188,11 @@ export function PaymentPlanFields({
                 {!rest && (
                   <button
                     type="button"
-                    className="icon-btn"
+                    className="btn btn-ghost btn-icon btn-danger"
                     aria-label={`Zahlung ${n} entfernen`}
                     onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                      <path d="M6 6l12 12M18 6L6 18" />
-                    </svg>
+                    <Icon name="close" size={16} />
                   </button>
                 )}
               </fieldset>

@@ -2518,8 +2518,43 @@
     {
       "idx": 359,
       "version": "7",
-      "when": 1795974629154,
-      "tag": "0359_belegnummer_index",
+      "when": 1795977288542,
+      "tag": "0359_amazon_sp_abruf",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1795977294043,
+      "tag": "0360_amazon_sp_abruf_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1795982515092,
+      "tag": "0361_liquiditaet_lohn",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1795984215763,
+      "tag": "0362_positionen_gliedern",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1795989424673,
+      "tag": "0363_lohn_vermerke",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1795993779793,
+      "tag": "0364_belegnummer_index",
       "breakpoints": true
     }
   ]

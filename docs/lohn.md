@@ -38,6 +38,10 @@ Gerechnet wird mit den Werten eines Jahres: dem Programmablaufplan des BMF für 
 
 Personalnummern vergibt Haben fortlaufend. Stammdaten lassen sich jederzeit ändern; eine Abrechnung hält den Stand fest, mit dem sie gerechnet ist.
 
+### Kein Lohn in Haben
+
+Rechnet Haben für eine Person einige Monate nicht ab, vermerkst du das auf ihrer Seite unter **Kein Lohn in Haben**: je Zeitraum den Grund, den ersten Monat und den letzten oder **Ohne Ende**. **Extern abgerechnet** gilt etwa nach dem Wechsel zur Kanzlei, **Ruhend, ohne Lohn** für Elternzeit oder unbezahlten Urlaub. Die Zeiträume dürfen sich nicht überschneiden. Im [Jahresabschluss](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) der GmbH und UG sperren diese Monate nicht, wenn Haben dort keine gültige Abrechnung hat; stattdessen steht ein Hinweis mit dem Vermerk unter **Offene Punkte**. Ein Entwurf oder eine ungebuchte Abrechnung im Zeitraum sperrt weiter. Eine externe Abrechnung prüft Haben nicht.
+
 ## Monat abrechnen
 
 Wähle Monat und Jahr, trage den **Zahltag** ein und klicke **Monat abrechnen**. Für jeden Mitarbeiter, der im ganzen Monat beschäftigt ist und noch keine Abrechnung hat, entsteht ein Entwurf; ein geänderter Zahltag gilt auch für die Entwürfe, die der Monat schon hat, festgeschriebene Abrechnungen behalten ihren. Schon vor dem Abrechnen steht an jedem Namen, was voraussichtlich brutto und netto herauskommt. Wer sich nicht rechnen lässt, bekommt keinen Entwurf; der Grund steht an seinem Namen:
@@ -78,7 +82,7 @@ Die Pauschsteuer im Minijob zieht die Minijob-Zentrale mit den Beiträgen ein (�
 
 Ein **Storno** bucht dieselben Zeilen mit getauschten Seiten, am selben Tag wie die stornierte Buchung, damit Storno und neue Abrechnung im selben Monat stehen; der Tag des Stornos steht im Buchungstext.
 
-**Bezahlen** ordnest du im [Bankabgleich](bank.md#direkt-buchen) mit **Direkt buchen** zu: „Lohn/Gehalt an Mitarbeiter“, „Lohnsteuer an das Finanzamt“ oder „SV-Beiträge an Krankenkasse oder Minijob-Zentrale“. Die Zuordnung bucht die Verbindlichkeit an Bank. Das geht erst, wenn es eine festgeschriebene Abrechnung gibt, und höchstens über den Betrag, der auf dem Konto noch offen ist.
+**Bezahlen** ordnest du im [Bankabgleich](bank.md#direkt-buchen) mit **Direkt buchen** zu: „Lohn/Gehalt an Mitarbeiter“, „Lohnsteuer an das Finanzamt“ oder „SV-Beiträge an Krankenkasse oder Minijob-Zentrale“. Die Zuordnung bucht die Verbindlichkeit an Bank. Das geht erst, wenn es eine festgeschriebene Abrechnung gibt, und höchstens über den Betrag, der auf dem Konto noch offen ist. Was offen ist und an den nächsten Zahltagen kommt, zeigt die [Liquiditätsvorschau](liquiditaet.md#liquiditätsvorschau).
 
 **Nebenbuch:** Die Lohnkonten (Aufwand und Verbindlichkeiten) bebucht nur die Lohnabrechnung; eine [manuelle Buchung](buchhaltung.md#manuelle-und-freie-buchungen) darauf lehnt Haben ab. Ausnahme ist die Eröffnung: Offene Lohnverbindlichkeiten aus der bisherigen Buchhaltung, etwa die Lohnsteuer für Dezember, übernimmst du dort und bezahlst sie im neuen Jahr über die Bank.
 
