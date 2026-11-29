@@ -253,6 +253,28 @@ test("Monat im Journal: Monat und Jahr zur Auswahl, Filter bleiben stehen (#2112
   await expect(wahl.getByLabel("Monat", { exact: true })).toHaveValue("7");
 });
 
+test("Monat im Journal am schmalen Handy (320 px): Monat und Jahr stehen ganz in der Auswahl (#2112)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  // September ist der längste Monatsname
+  await gehe(page, `/buchungen?jahr=${YEAR}&monat=9`);
+  const auswahl = page.locator(".page-head").getByRole("navigation", { name: "Monat wählen" }).locator("select");
+  await expect(auswahl).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  // Breite des gewählten Texts gegen den Platz zwischen den Innenabständen (rechts liegt der Pfeil der Auswahl)
+  const zuKnapp = await auswahl.evaluateAll((felder) =>
+    (felder as HTMLSelectElement[]).flatMap((feld) => {
+      const stil = getComputedStyle(feld);
+      const kontext = document.createElement("canvas").getContext("2d")!;
+      kontext.font = stil.font;
+      const text = feld.options[feld.selectedIndex]!.text;
+      const breite = Math.ceil(kontext.measureText(text).width);
+      const platz = feld.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+      return breite > platz ? [`${text}: ${breite} px Text, ${platz} px Platz`] : [];
+    }),
+  );
+  expect(zuKnapp).toEqual([]);
+});
+
 test("Jahres- und Monatswechsel enden an den Grenzen der gültigen Jahre", async ({ page }) => {
   await page.goto("/auswertungen?jahr=2000");
   await expect(page.getByRole("link", { name: "Folgejahr 2001" })).toBeVisible();
