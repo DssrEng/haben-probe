@@ -626,9 +626,7 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
   const wunschtag = doc.documentDate ? belegBuchungstag(doc) : null;
   // Ohne Kreditor bei DATEV-Personenkonten bleibt es bei einer Buchung zum Belegdatum (#2147, ohneKreditor)
   const tag =
-    wunschtag && wunschtag !== doc.documentDate && (ohneKreditor(doc, company) || (await datumGesperrt(tx, company, wunschtag)))
-      ? doc.documentDate
-      : wunschtag;
+    wunschtag && wunschtag !== doc.documentDate && (ohneKreditor(doc, company) || (await datumGesperrt(tx, company, wunschtag))) ? doc.documentDate : wunschtag;
   await pruefeBuchungsreife(tx, doc, amounts, positionen, company, wirksameBetraege, tag);
   const buchungstag = tag!;
 
