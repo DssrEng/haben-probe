@@ -194,6 +194,13 @@ describe("Ausgerichtete Werte in der eigenen Fußzeile (#2047)", () => {
     expect(row!.runs).toEqual([{ text: "https://example.de", bold: true, italic: false, underline: false }]);
   });
 
+  it("schließt eine Auszeichnung über mehrere Zeilen direkt am Trenner", () => {
+    const rows = customFooterRows(["*Kontakt\nE-Mail:|* {email}"], values, alignment)[0]!;
+    expect(rows[0]!.runs).toEqual([{ text: "Kontakt", bold: true, italic: false, underline: false }]);
+    expect(rows[1]!.label).toEqual([{ text: "E-Mail:", bold: true, italic: false, underline: false }]);
+    expect(rows[1]!.runs).toEqual([{ text: values.email, bold: false, italic: false, underline: false }]);
+  });
+
   it("schreibt mit \\| den Strich als Text, wie \\* den Stern; Striche aus Platzhaltern bleiben Text", () => {
     const company = { ...values, firma: "Studio | Nord" };
     const column = "Büro \\| Werkstatt\nName: | {firma}\n{firma}\nPfad \\\\| Text";
