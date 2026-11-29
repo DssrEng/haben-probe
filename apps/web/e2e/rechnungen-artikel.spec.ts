@@ -1107,8 +1107,8 @@ test("Trefferliste ist barrierefrei, hell und dunkel, am Desktop und am Handy (#
     await expect(trefferliste(page).getByRole("group", { name: "Zuletzt verwendet" })).toBeVisible();
     await expect(aktion(page, "Neuen Kunden anlegen")).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
+    // Esc schließt nur die Liste; ein Klick in die Position öffnete deren Katalog über dem Knopf darunter
     await page.keyboard.press("Escape");
-    await page.getByLabel("Beschreibung Position 1").click();
     await expect(page.getByRole("button", { name: "Rheinpixel GmbH bearbeiten" })).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
     await kunde.fill("gmbh");
