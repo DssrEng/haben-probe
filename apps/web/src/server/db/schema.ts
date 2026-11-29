@@ -244,6 +244,11 @@ export const company = pgTable(
     /** Liquiditätsvorschau (#1381): Fällt der erwartete Kontostand darunter, warnen Übersicht und Fristen-Mail; null = keine Warnung */
     mindestbestand: bigint("mindestbestand", { mode: "number" }).$type<Cents>(),
     /**
+     * Lohn in der Liquiditätsvorschau (#1381): null = automatisch, an, sobald eine nicht stornierte Abrechnung festgeschrieben ist;
+     * true bzw. false ausdrücklich, etwa wenn der Lohn extern abgerechnet und als Beleg gebucht wird
+     */
+    liquiditaetLohn: boolean("liquiditaet_lohn"),
+    /**
      * KI-Auslesung (#1735): Warteschlange angehalten, und die Grenzen des Dienstes; null = keine Grenze. Haben schickt die
      * nächste Anfrage erst, wenn sie alle gesetzten Grenzen einhält.
      */
@@ -2604,6 +2609,60 @@ export const bankImports = pgTable("bank_imports", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Zugang zur Selling Partner API von Amazon (Geld › Verbindungen, #1947), genau eine Zeile: Client-ID, Client-Secret
+ * und Refresh-Token einer selbst autorisierten privaten App, zusammen verschlüsselt
+ */
+export const amazonSpConnections = pgTable(
+  "amazon_sp_connections",
+  {
+    /** Es gibt genau einen Zugang; der feste Wert hält es dabei */
+    id: text("id").primaryKey().default("amazon"),
+    /** Letzte Zeichen der Client-ID für die Anzeige */
+    keyHint: text("key_hint").notNull().default(""),
+    /** Client-ID, Client-Secret und Refresh-Token als JSON: AES-256-GCM */
+    ciphertext: bytea("ciphertext").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("amazon_sp_connections_id", sql`${t.id} = 'amazon'`)],
+);
+
+/** Ergebnis eines Settlement Reports im Protokoll; abgeschlossen sind nur uebernommen und fremdwaehrung */
+export const AMAZON_REPORT_ERGEBNISSE = ["uebernommen", "fremdwaehrung", "kein_konto", "mehrdeutig", "fehler"] as const;
+export type AmazonReportErgebnis = (typeof AMAZON_REPORT_ERGEBNISSE)[number];
+
+/**
+ * Protokoll der Amazon-Abrechnungen (#1947): eine Zeile je übernommener Abrechnung (Datei oder Abruf) und je Versuch
+ * des Abrufs ohne Übernahme. Nur anhängen. Eine Report-ID ist höchstens einmal abgeschlossen (Teilindex).
+ */
+export const amazonSettlementReports = pgTable(
+  "amazon_settlement_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Report-ID bei Amazon; leer beim Dateiimport */
+    reportId: text("report_id"),
+    settlementId: text("settlement_id"),
+    marketplace: text("marketplace"),
+    currency: text("currency"),
+    periodFrom: date("period_from", { mode: "string" }),
+    periodTo: date("period_to", { mode: "string" }),
+    ergebnis: text("ergebnis", { enum: AMAZON_REPORT_ERGEBNISSE }).notNull(),
+    /** Grund bei fehler, kein_konto und mehrdeutig */
+    meldung: text("meldung"),
+    bankAccountId: uuid("bank_account_id").references(() => bankAccounts.id, { onDelete: "restrict" }),
+    bankImportId: uuid("bank_import_id").references(() => bankImports.id, { onDelete: "restrict" }),
+    quelle: text("quelle", { enum: ["api", "datei"] }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("amazon_settlement_reports_abgeschlossen").on(t.reportId).where(sql`${t.ergebnis} in ('uebernommen', 'fremdwaehrung')`),
+    check("amazon_settlement_reports_ergebnis", sql`${t.ergebnis} in ('uebernommen', 'fremdwaehrung', 'kein_konto', 'mehrdeutig', 'fehler')`),
+    check("amazon_settlement_reports_quelle", sql`${t.quelle} in ('api', 'datei')`),
+    check("amazon_settlement_reports_api", sql`(${t.quelle} = 'api') = (${t.reportId} is not null)`),
+    check("amazon_settlement_reports_import", sql`(${t.ergebnis} = 'uebernommen') = (${t.bankImportId} is not null and ${t.bankAccountId} is not null)`),
+  ],
+);
+
 export type BankConnectionAccount = {
   /** Kennung des Kontos bei Enable Banking, gilt für die Dauer der Zustimmung; bei FinTS die IBAN */
   uid: string;
@@ -4126,8 +4185,8 @@ export const legacyFileStates = pgTable(
     /** Lauf, der den Stand festgestellt hat; null bei der Bestätigung durch eine Person */
     importId: uuid("import_id").references(() => lexofficeImports.id),
     state: text("state", { enum: LEGACY_FILE_STATES }).notNull(),
-    /** Welche Datei: pdf, xml oder anhang (Datei eines Belegs) */
-    role: text("role", { enum: ["pdf", "xml", "anhang"] }),
+    /** Welche Datei: pdf, xml, anhang (Datei eines Belegs) oder vorlage (Datei der Vorlage eines wiederkehrenden Belegs, #472) */
+    role: text("role", { enum: ["pdf", "xml", "anhang", "vorlage"] }),
     /** Kennung der Datei in der Quelle (sevDesk: Document-ID), soweit bekannt */
     sourceFileId: text("source_file_id"),
     /** Fehlergrund bzw. Herkunft der Bestätigung */
@@ -4386,7 +4445,7 @@ export const backupStatus = pgTable(
     bytes: bigint("bytes", { mode: "number" }),
     /** Zusammenfassung oder Fehlermeldung */
     message: text("message").notNull().default(""),
-    /** Ziel der Sicherung (RESTIC_REPOSITORY ohne Zugangsdaten), für Einstellungen → Export und die Verfahrensdokumentation; null bei älteren Images */
+    /** Ziel der Sicherung (RESTIC_REPOSITORY ohne Zugangsdaten), für Einstellungen → Prüfung und Betrieb und die Verfahrensdokumentation; null bei älteren Images */
     target: text("target"),
   },
   (t) => [check("backup_status_kind", sql`${t.kind} in ('backup', 'restore_check')`), index("backup_status_kind_at").on(t.kind, t.at)],

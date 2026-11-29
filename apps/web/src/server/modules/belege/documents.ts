@@ -25,7 +25,7 @@ import { documentOwnAccountProblems, loadOwnAccountNumbers } from "../eigene-kon
 import { contactRoleProblem, loadCompany } from "../stammdaten/index.ts";
 import { addDocumentCashEntry, lockCash } from "../bank/index.ts";
 import { isReadOnly, withActor } from "../../db/actor.ts";
-import { openBooks, periodReported, post } from "../buchhaltung/index.ts";
+import { datumGesperrt, openBooks, periodReported, post } from "../buchhaltung/index.ts";
 import { freigabeAmAusfuehrung } from "../umsatzsteuer/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { fileInUse } from "../../db/file-in-use.ts";
@@ -40,11 +40,10 @@ import { pdfTextLines } from "./pdf-text.ts";
 import { supplierCategory, supplierPayment } from "./vorschlaege.ts";
 import { splitInputSchema } from "./splits.ts";
 import { euroAmounts } from "./belegbetraege.ts";
-import { belegSummen, belegZeilen, totalsOf, leistungNochNichtAusgefuehrt } from "./belegbuchung.ts";
+import { belegBuchungstag, belegSummen, belegZeilen, totalsOf, leistungNochNichtAusgefuehrt } from "./belegbuchung.ts";
 import { betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { documentAssetMethod, erstattetBezahltesProblem, pruefeBuchungsreife } from "./buchungsreife.ts";
 import { belegKategorie, einzigePosition, loadPositionen, schreibePositionen, schreibePositionenAusBeleg, sperreEigeneKonten } from "./positionen.ts";
-import { belegAufteilungSql, belegKategorieSql, belegKontoSql } from "../../db/beleg-kategorie.ts";
 import { resolveRate } from "./kurs.ts";
 
 export { bookingIssueList, bookingIssues, type BookingIssue } from "./buchungsreife.ts";
@@ -621,7 +620,12 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
   const vorsteuerAnteil = abziehbarerAnteil(company, doc.vorsteuerAnteil);
   const wirksameBetraege = amounts.map((a) => ({ ...a, vorsteuerAnteil: abziehbarerAnteil(company, a.vorsteuerAnteil ?? vorsteuerAnteil) }));
   const vorsteuerAbzug = wirksameBetraege.some((a) => a.vorsteuerAnteil > 0);
-  await pruefeBuchungsreife(tx, doc, amounts, positionen, company, wirksameBetraege);
+  // Bei § 13b und Erwerb über die Bank der Tag, an dem die Steuer entsteht (#2137, #2139), wenn sich an ihm buchen lässt;
+  // vor der Prüfung, die die Anlage an diesem Tag prüft; ohne Belegdatum lehnt die Prüfung ab
+  const wunschtag = doc.documentDate ? belegBuchungstag(doc) : null;
+  const tag = wunschtag && wunschtag !== doc.documentDate && (await datumGesperrt(tx, company, wunschtag)) ? doc.documentDate : wunschtag;
+  await pruefeBuchungsreife(tx, doc, amounts, positionen, company, wirksameBetraege, tag);
+  const buchungstag = tag!;
 
   // Je Satz die Beträge vom Beleg übernehmen, nicht nachrechnen: die Steuer steht auf der Rechnung.
   const totals = belegSummen(doc, amounts);
@@ -629,7 +633,7 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
   const lines = belegZeilen(doc, wirksameBetraege, positionen, company, vorsteuerAnteil, await loadOwnAccountNumbers(tx));
   const now = new Date();
   const entryId = await post(tx, company, {
-    date: doc.documentDate!,
+    date: buchungstag,
     description: `Beleg ${doc.invoiceNumber || doc.filename} · ${doc.supplierName}`,
     sourceType: "document",
     sourceId: id,
@@ -661,10 +665,11 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
       kind: asset.kind,
       method: asset.method,
       account: assetAccount(asset.kind, asset.method, company.kontenrahmen),
-      acquisitionDate: doc.documentDate!,
+      // Mit der Buchung, damit Anlagenkonto und Anlagenverzeichnis im selben Jahr stehen (Erwerb mit später Rechnung, #2139)
+      acquisitionDate: buchungstag,
       // Nicht abziehbare Vorsteuer gehört zu den Anschaffungskosten (§ 9b Abs. 1 EStG).
       cost: totals.net + wirksameBetraege.reduce((sum, a) => sum + a.tax - abziehbareSteuer(a.tax, a.vorsteuerAnteil), 0),
-      ...documentAssetMethod(asset, doc.documentDate!),
+      ...documentAssetMethod(asset, buchungstag),
       documentId: id,
     });
   }
@@ -678,43 +683,6 @@ export async function deleteDocument(actor: string, id: string): Promise<void> {
     return { sha256: doc.sha256, shared: await fileInUse(tx, doc.sha256) };
   });
   if (!shared) await removeFile(sha256);
-}
-
-export async function listDocuments() {
-  return (
-    db
-      .select({
-        id: schema.documents.id,
-        filename: schema.documents.filename,
-        mimeType: schema.documents.mimeType,
-        status: schema.documents.status,
-        extractedBy: schema.documents.extractedBy,
-        extractionStatus: schema.documents.extractionStatus,
-        supplierName: schema.documents.supplierName,
-        invoiceNumber: schema.documents.invoiceNumber,
-        documentDate: schema.documents.documentDate,
-        /** Die eine Kategorie der Positionen (#1975), beim Altbestand die am Beleg; null bei mehreren */
-        category: belegKategorieSql(schema.documents.id, schema.documents.category),
-        /** Eigenes Sachkonto (#270): Nummer und Name statt des Kontos der Kategorie; null ohne eigenes Konto */
-        ownAccount: belegKontoSql(schema.documents.id, schema.documents.ownAccountId),
-        /** Zahl der Positionen bei mehreren Kategorien (#271); 0 = eine Kategorie gilt für den ganzen Beleg */
-        splitCount: belegAufteilungSql(schema.documents.id),
-        gross: schema.documents.gross,
-        currency: schema.documents.currency,
-        externalSource: schema.documents.externalSource,
-        externalId: schema.documents.externalId,
-        lockedAt: schema.documents.lockedAt,
-        uploadedAt: schema.documents.uploadedAt,
-        /** Aus einem Dauerbeleg angelegt */
-        recurringDocumentId: schema.documents.recurringDocumentId,
-        /** Storniert am (#237); der Beleg bleibt gebucht */
-        cancelledOn: schema.documentCancellations.date,
-      })
-      .from(schema.documents)
-      .leftJoin(schema.documentCancellations, eq(schema.documentCancellations.documentId, schema.documents.id))
-      // Nur nach dem Hochladen, der neueste oben: Ändert sich der Status (ausgelesen, gebucht), bleibt die Zeile, wo sie ist (#1735)
-      .orderBy(desc(schema.documents.uploadedAt), desc(schema.documents.id))
-  );
 }
 
 /** Vorsteuer aus gebuchten Belegen eines Monats oder Quartals (nach Belegdatum), für Kz 66; ohne die vorgetragene aus einer Eröffnung */

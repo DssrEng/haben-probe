@@ -144,6 +144,21 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
     await documents.bookDocument(actor, id);
   });
 
+  it("Formular von vor dem Umstellen gespeichert: ohne Kurs bleibt der neue USt-Kurs, mit altem Kurs würde er eigener (#2138)", async () => {
+    await reset();
+    await stammdaten.storeExchangeRates(actor, [NOVEMBER], "bmf");
+    const id = await beleg(eingabe({ serviceFrom: null, serviceTo: null }));
+    await sql`update documents set service_from = '2026-10-07', service_to = '2026-10-19' where id = ${id}`;
+    await stammdaten.storeExchangeRates(actor, [OKTOBER], "bmf");
+    expect(await documents.applyPublishedRates(actor)).toBe(1);
+    // Das Formular stand noch mit „1,15“ offen; es schickt den unveränderten übernommenen Kurs nicht mit (kursFuerSpeichern)
+    await documents.updateDocument(actor, id, { ...eingabe(), exchangeRate: null });
+    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.120200", exchangeRateSource: "ust", net: NETTO_OKTOBER });
+    // Ein Kurs im Feld zählt dagegen als eigener Kurs: deshalb darf das Formular den alten nicht schicken
+    await documents.updateDocument(actor, id, { ...eingabe(), exchangeRate: "1,15" });
+    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.150000", exchangeRateSource: "manuell" });
+  });
+
   it("alter Stand mit gleichem Kurs in Beleg- und Leistungsmonat: ohne Zutun auf den Leistungsmonat umgestellt und buchbar", async () => {
     await reset();
     const gleich = { ...NOVEMBER, rate: OKTOBER.rate };
@@ -177,6 +192,14 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
     });
     expect(await hinweise(neu)).toEqual([]);
     expect(await documents.applyPublishedRates(actor)).toBe(0);
+  });
+
+  it("Erwerb mit später Rechnung: Kurs des Monats, in dem die Erwerbsteuer entsteht (#2139)", async () => {
+    await reset();
+    await stammdaten.storeExchangeRates(actor, [OKTOBER, NOVEMBER, { currency: "USD", month: "2027-01", rate: "1.2" }], "bmf");
+    // Lieferung im Oktober, Rechnung erst im Januar: Die Steuer entsteht mit Ablauf des Novembers (§ 13 Abs. 1 Nr. 6 UStG)
+    const id = await beleg({ ...eingabe({ reverseCharge: "ig_erwerb" }), documentDate: "2027-01-10" });
+    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.150000", exchangeRateDate: "2026-11-01" });
   });
 
   it("KI-Auslesung mit Leistungszeitraum: Kurs des Leistungsmonats", async () => {
