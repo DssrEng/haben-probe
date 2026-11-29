@@ -26,8 +26,8 @@ import { draftCreateSchema, draftPatchSchema, invoiceQuerySchema, type invoiceSc
 type Summary = z.output<typeof invoiceSummarySchema>;
 type ListRow = Awaited<ReturnType<typeof listInvoices>>[number];
 
-const INVOICE_NOT_FOUND = "Rechnung nicht gefunden.";
-const LOCKED = "Die Rechnung ist festgeschrieben und kann über die API nicht geändert oder gelöscht werden. Korrekturen gehen in Haben per Storno.";
+export const INVOICE_NOT_FOUND = "Rechnung nicht gefunden.";
+export const LOCKED = "Die Rechnung ist festgeschrieben und kann über die API nicht geändert oder gelöscht werden. Korrekturen gehen in Haben per Storno.";
 
 function summaryOut(row: ListRow, baseUrl: string): Summary {
   return {
@@ -77,18 +77,23 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], baseUr
     currency: invoice.currency,
     exchangeRate: invoice.exchangeRate,
     tax: invoice.tax,
-    lines: lines.map(({ position, description, detail, itemNumber, quantity, unit, unitPrice, taxRate, net, arbeitskosten }) => ({
-      position,
-      description,
-      detail,
-      itemNumber,
-      quantity,
-      unit,
-      unitPrice,
-      taxRate,
-      net,
-      arbeitskosten,
-    })),
+    lines: lines.map(
+      ({ position, description, detail, itemNumber, quantity, unit, unitPrice, taxRate, net, arbeitskosten, heading, subtotalAfter, hidePrice }) => ({
+        position,
+        description,
+        detail,
+        itemNumber,
+        quantity,
+        unit,
+        unitPrice,
+        taxRate,
+        net,
+        arbeitskosten,
+        heading,
+        subtotalAfter,
+        hidePrice,
+      }),
+    ),
     createdAt: invoice.createdAt.toISOString(),
     updatedAt: invoice.updatedAt.toISOString(),
     lockedAt: invoice.lockedAt?.toISOString() ?? null,

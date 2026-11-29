@@ -106,6 +106,16 @@ export interface InvoiceDocumentLine {
   deductionOf?: string;
   /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712); ihr Anteil steht unter den Summen, fehlt = nein */
   arbeitskosten?: boolean;
+  /** Überschrift über der Position (#2084), im XML der Name einer Pauschale; fehlt oder leer = keine */
+  heading?: string;
+  /** Zwischensumme nach der Position: Beträge seit der vorigen (#2084), im XML das Ende einer Pauschale; fehlt = nein */
+  subtotalAfter?: boolean;
+  /**
+   * Einzelpreis, Betrag und Rabatt bleiben auf dem Blatt leer, in den Summen zählt die Position wie jede (#2084). Im XML
+   * steht sie mit den anderen ohne Preis ihres Pakets in einer Pauschale (priceBundles in packages/core, paketpositionen.ts).
+   * Einzelpreise verlangt § 14 Abs. 4 Satz 1 UStG nicht (Nr. 5 Menge und Art, Nr. 7 Entgelt je Steuersatz).
+   */
+  hidePrice?: boolean;
 }
 
 /** Firmenlogo für den Briefkopf; PNG oder JPEG */
@@ -185,6 +195,8 @@ export interface InvoiceDocument extends Letterhead {
   intro?: string;
   /** Hinweis unter den Summen (Fußtext) */
   note?: string;
+  /** Eigener Zahlungssatz aus den Firmendaten (#1211), Platzhalter eingesetzt; statt der Bitte um Überweisung, Skonto folgt dahinter */
+  paymentText?: string;
   /** Fester Aufbewahrungshinweis für private Grundstücksleistungen (§ 14 Abs. 4 Nr. 9, § 14b Abs. 1 Satz 5 UStG); fehlt = aus */
   propertyRetention?: boolean;
   /** Fehlt = regulär besteuert */

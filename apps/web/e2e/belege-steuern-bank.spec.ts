@@ -586,7 +586,14 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await panel.getByLabel("Buchen als").selectOption("darlehen");
   await expect(panel.getByLabel("Teil der Rate")).toHaveValue("auszahlung");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
-  await page.waitForLoadState("networkidle");
+  // Erst gebucht, dann weiter: waitForLoadState wartet nicht auf die Buchung, ohne sie fehlt der Vorschau der Bestand (#2192).
+  // Das Panel springt danach zum nächsten offenen Umsatz; offen bleibt nur die Rate
+  await expect(page.getByRole("status").filter({ hasText: "1 Umsatz noch offen" })).toBeVisible();
+
+  // Liquiditätsvorschau (#1381): Bestand, aber noch keine Rate zugeordnet
+  await go("/auswertungen/liquiditaet");
+  await expect(page.getByRole("note").filter({ hasText: "Für das Darlehen „Hausbank Investitionskredit“ ist noch keine Rate zugeordnet" })).toBeVisible();
+  await go("/bank");
 
   // Rate: 800 € Tilgung und 200 € Zinsen
   await page
@@ -614,6 +621,21 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
 
   await go("/darlehen");
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText("9.200,00");
+
+  // Die Liquiditätsvorschau schreibt die eine Rate monatlich fort, mit Link zu den Darlehen. Sie steht im nächsten Monat oder,
+  // wenn der Termin auf ein Wochenende oder einen Feiertag fällt, im übernächsten (Rate am 31.12.2026, Termin 31.01.2027 ist
+  // ein Sonntag, abgebucht am 01.02.): deshalb die ersten drei Zeiträume
+  await go("/auswertungen/liquiditaet?horizont=12m");
+  await expect(page.getByText(/noch keine Rate zugeordnet/)).toHaveCount(0);
+  const tabelle = page.getByRole("table", { name: "Liquiditätsvorschau 12 Monate" });
+  const rate = page.locator(".liq-posten").getByRole("link", { name: "Hausbank Investitionskredit, Rate wie zuletzt gezahlt, monatlich angenommen" });
+  for (const umschalter of (await tabelle.locator("a[aria-expanded]").all()).slice(0, 3)) {
+    await umschalter.click();
+    if (await rate.isVisible()) break;
+  }
+  await expect(rate).toBeVisible();
+  await rate.click();
+  await expect(page).toHaveURL(/\/darlehen$/);
 });
 
 test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit Begründung, übernehmen auf Klick (#295)", async ({ browser }) => {
@@ -818,7 +840,10 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   // Der Abgleich läuft, sobald der Kontakt am Beleg hängt
   await expect(page.getByRole("region", { name: "Bankverbindung prüfen" })).toHaveCount(0);
   await lieferantWaehlen(page, "Netzwerk Hosting GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "software");
+  // Die E-Rechnung bringt zwei Zeilen mit, also je Zeile eine Kategorie (#1975); eine Kategorie am ganzen Beleg
+  // gibt es dann nicht mehr
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
   await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
@@ -1019,7 +1044,7 @@ test("Neuer Lieferant aus der E-Rechnung: Anschrift vorbelegt, IBAN nur als Vors
   await dialog.getByRole("button", { name: "IBAN übernehmen" }).click();
   await expect(iban).toHaveValue("DE02120300000000202051");
   await expect(iban).toBeFocused();
-  await dialog.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await dialog.getByRole("button", { name: "Lieferanten anlegen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Netzwerk Hosting GmbH");
 });
@@ -1047,7 +1072,9 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt bis zur Bestätigung, 
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
   await lieferantWaehlen(page, "Hosting Süd GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "software");
+  // Die E-Rechnung bringt zwei Zeilen mit, je Zeile eine Kategorie (#1975)
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
   // Auf dem Beleg bleiben: Ein anderer Test lässt einen Beleg offen, zu dem Haben sonst weiterspringt
   await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
   await page.getByRole("button", { name: "Bestätigen und buchen" }).click();

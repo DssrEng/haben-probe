@@ -77,6 +77,8 @@ export async function gehe(page: Page, path: string): Promise<void> {
  */
 export async function fragenUeberspringen(page: Page): Promise<void> {
   await page.waitForURL("**/einrichtung");
+  // Die Adresse wechselt vor dem Inhalt, und das Passkey-Angebot davor hat auch einen Link „Später“
+  await expect(page.getByRole("group", { name: "Wie bist du selbständig?" })).toBeVisible();
   await page.getByRole("link", { name: "Später" }).click();
   await page.waitForURL((url) => url.pathname === "/");
   await gehe(page, "/einstellungen");
@@ -91,7 +93,7 @@ export async function einrichten(page: Page, kleinunternehmer = false): Promise<
   await page.getByLabel("E-Mail").fill(USER.email);
   await page.getByLabel(/Passwort/).fill(USER.password);
   await page.getByRole("button", { name: "Konto anlegen" }).click();
-  await page.getByRole("button", { name: "Später" }).click();
+  await page.getByRole("link", { name: "Später" }).click();
   await fragenUeberspringen(page);
 
   const firma = page.getByRole("form", { name: "Firmendaten" });
@@ -188,7 +190,8 @@ export async function fristenOeffnen(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle");
   const bereich = page.locator('section[aria-labelledby="ust-fristen"] > details');
   if (await bereich.evaluate((el) => (el as HTMLDetailsElement).open)) return;
-  await bereich.locator("summary").click();
+  // Nur die eigene Zeile: Die Dauerfristverlängerung darin hat ohne ERiC ihr eigenes „Über ERiC senden“ (#2114)
+  await bereich.locator(":scope > summary").click();
   await expect(bereich).toHaveJSProperty("open", true);
 }
 
