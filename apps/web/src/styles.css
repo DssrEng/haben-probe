@@ -27,8 +27,8 @@
   --line: #dde2de;
   --line-soft: #eef0ee;
   --line-strong: #c9d0cb;
-  /* Rahmen von Feldern, Auswahllisten, Chips und Suchfeldern: der hellste Ton mit 3 : 1 auf --surface und --ground
-     (WCAG 1.4.11, theme-kontrast.test.ts); --nav-control-border ebenso auf --nav für die Felder der Navigation */
+  /* Rahmen von Feldern, Auswahllisten, Chips und Suchfeldern: der Ton, der 3 : 1 auf --surface und --ground knapp
+     erreicht (WCAG 1.4.11, theme-kontrast.test.ts); --nav-control-border ebenso auf --nav für die Felder der Navigation */
   --control-border: #87908b;
   --nav-control-border: #5e6c66;
   --accent: #1f6f5c;
