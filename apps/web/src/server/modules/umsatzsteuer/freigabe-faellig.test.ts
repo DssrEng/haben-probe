@@ -8,7 +8,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  * späteren Jahr als dem laufenden, bucht Haben die Freigabe nicht schon beim Buchen des Belegs, sondern im stündlichen
  * Lauf an ihrem Tag, datiert auf diesen Tag und im dann eingestellten Kontenrahmen. Bis dahin steht im neuen Jahr nichts,
  * und Kontenrahmen und Versteuerung lassen sich zum Jahreswechsel umstellen; Kleinunternehmer nicht, solange Vorsteuer
- * ins neue Jahr wartet (§ 19 Abs. 1 Satz 4 UStG). Erfundener Fall: Software-Lizenz, 100,00 € netto, 19,00 € Vorsteuer.
+ * ins neue Jahr wartet (§ 15 Abs. 2 Satz 1 Nr. 1 mit § 19 Abs. 1 UStG). Erfundener Fall: Software-Lizenz, 100,00 € netto, 19,00 € Vorsteuer.
  */
 describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr erst an ihrem Tag (#2201)", () => {
   let figures: typeof import("./vat-figures.ts");

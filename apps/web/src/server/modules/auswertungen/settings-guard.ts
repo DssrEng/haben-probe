@@ -94,12 +94,12 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
 /**
  * Vorsteuer, die erst mit einer Freigabe im Jahr `year` oder später abziehbar wird (Leistung im neuen Jahr, #693, § 13b),
  * steht noch auf dem Zwischenkonto; der stündliche Lauf bucht sie an ihrem Tag (#2201). Als Kleinunternehmer gibt es
- * keinen Vorsteuerabzug (§ 19 Abs. 1 Satz 4 UStG), die Freigabe wäre dann falsch.
+ * keinen Vorsteuerabzug (§ 15 Abs. 2 Satz 1 Nr. 1 mit § 19 Abs. 1 UStG), die Freigabe wäre dann falsch.
  */
 async function vorsteuerWartetLock(year: number, q: Db | Tx): Promise<string | null> {
   const belege = await q.transaction((tx) => wartendeVorsteuer(tx, `${year}-01-01`));
   if (belege.length === 0) return null;
-  return `Vorsteuer aus ${belege.length === 1 ? "dem Beleg" : `${belege.length} Belegen`} ${belege.join(", ")} wird erst im Jahr ${year} oder später abziehbar, mit der Leistung. Als Kleinunternehmer entfiele der Abzug (§ 19 Abs. 1 Satz 4 UStG); einschalten lässt es sich erst für ein Jahr, in das keine Vorsteuer mehr wartet.`;
+  return `Vorsteuer aus ${belege.length === 1 ? "dem Beleg" : `${belege.length} Belegen`} ${belege.join(", ")} wird erst im Jahr ${year} oder später abziehbar, mit der Leistung. Als Kleinunternehmer entfiele der Abzug (§ 15 Abs. 2 Satz 1 Nr. 1 mit § 19 Abs. 1 UStG); einschalten lässt es sich erst für ein Jahr, in das keine Vorsteuer mehr wartet.`;
 }
 
 /** Fehlermeldung, wenn die Eingabe eine gesperrte Einstellung ändert */
