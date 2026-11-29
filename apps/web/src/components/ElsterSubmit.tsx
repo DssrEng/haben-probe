@@ -129,7 +129,7 @@ interface ElsterSubmitProps {
 export function ElsterSubmit(props: ElsterSubmitProps) {
   const stand = sendeStand(props.setup);
   if (stand === "ohne-eric") return <OhneEric {...props} />;
-  if (stand === "ohne-hersteller-id") return <OhneHerstellerId title={props.title} />;
+  if (stand === "ohne-hersteller-id") return <OhneHerstellerId title={props.title} notice={props.notice ?? null} />;
   return <SendeFormular {...props} nurPruefen={stand === "ohne-zertifikat"} />;
 }
 
@@ -145,6 +145,8 @@ function OhneEric(props: ElsterSubmitProps) {
       <EinklappAbschnitt id={id} titel="Über ERiC senden" kurz="nicht eingerichtet" name={`Über ERiC senden: ${props.title}`} offen={offen} onOffen={onOffen}>
         <SendeFormular {...props} className="stack" eingeklappt nurPruefen={false} />
       </EinklappAbschnitt>
+      {/* Die Meldung kann von einer anderen Aktion der Seite kommen (Storno der Ausschüttung) und darf zugeklappt nicht verschwinden */}
+      {!offen && <NoticeBanner notice={props.notice ?? null} />}
       <p className="small elster-zu-satz">
         <Link {...EINSTELLUNGEN_ELSTER}>ERiC einrichten</Link>
       </p>
@@ -152,14 +154,18 @@ function OhneEric(props: ElsterSubmitProps) {
   );
 }
 
-/** Mit ERiC, aber ohne eigene Hersteller-ID: ERiC lehnt schon das Prüfen ab, also kein Knopf (DESIGN.md, Gesperrte Knöpfe) */
-function OhneHerstellerId({ title }: { title: string }) {
+/**
+ * Mit ERiC, aber ohne eigene Hersteller-ID: ERiC lehnt schon das Prüfen ab, also kein Knopf (DESIGN.md, Gesperrte Knöpfe).
+ * Die Meldung der Seite bleibt, sie kann von einer anderen Aktion kommen (Storno der Ausschüttung).
+ */
+function OhneHerstellerId({ title, notice }: { title: string; notice: Notice }) {
   return (
     <section className="stack elster-zu" aria-label={`Über ERiC senden: ${title}`}>
       <h3 className="elster-zu-titel">Über ERiC senden</h3>
       <p className="small elster-zu-satz">
         Zum Senden fehlt die eigene Hersteller-ID (ELSTER_HERSTELLER_ID). <Link {...EINSTELLUNGEN_ELSTER}>Einstellungen › ELSTER</Link>
       </p>
+      <NoticeBanner notice={notice} />
     </section>
   );
 }
