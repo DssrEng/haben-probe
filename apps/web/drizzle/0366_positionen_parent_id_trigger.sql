@@ -1,6 +1,6 @@
 -- Verweis einer Position auf die Position, zu der sie gehört (#1975, docs/adr/positionen-parent-id.md). Heute gehört
 -- nur ein Privatanteil zu einer Position: Die Belegansicht zeigt ihn als Unterzeile „davon privat … %“ seiner Position.
--- Gespeichert bleibt der Betrag; der Verweis ordnet ihn nur zu. Fremdschlüssel, eindeutiger Index und CHECK aus 0364
+-- Gespeichert bleibt der Betrag; der Verweis ordnet ihn nur zu. Fremdschlüssel, eindeutiger Index und CHECK aus 0365
 -- sichern: der Verweis zeigt auf eine vorhandene Position, höchstens ein Anteil je Position, der Anteil ist eine Entnahme
 -- und zeigt nicht auf sich selbst. Was zwei Zeilen vergleicht, prüft dieser Trigger: derselbe Beleg, derselbe Satz, und
 -- die Ausgangsposition gehört selbst zu keiner und ist keine Entnahme. Er prüft beide Richtungen, auch wenn sich die

@@ -2553,22 +2553,29 @@
     {
       "idx": 364,
       "version": "7",
-      "when": 1795994123477,
-      "tag": "0364_positionen_parent_id",
+      "when": 1795993779793,
+      "tag": "0364_belegnummer_index",
       "breakpoints": true
     },
     {
       "idx": 365,
       "version": "7",
-      "when": 1795994125661,
-      "tag": "0365_positionen_parent_id_trigger",
+      "when": 1795995513978,
+      "tag": "0365_positionen_parent_id",
       "breakpoints": true
     },
     {
       "idx": 366,
       "version": "7",
-      "when": 1795994142901,
-      "tag": "0366_beleg_gesamt_laut_beleg",
+      "when": 1795995515887,
+      "tag": "0366_positionen_parent_id_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1795995518013,
+      "tag": "0367_beleg_gesamt_laut_beleg",
       "breakpoints": true
     }
   ]
