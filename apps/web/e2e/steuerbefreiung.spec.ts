@@ -136,8 +136,15 @@ for (const editor of editors) {
   }
 }
 
-test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, gesperrt mit Grund, Tastatur und axe", async () => {
+test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert, alter Wert gesperrt mit Grund, Tastatur und axe", async () => {
   await newDraft(editors[0]);
+  // Ein alter Entwurf mit einer Behandlung, die zur Kleinunternehmerregelung nicht mehr passt
+  const id = await saveAndReopen(editors[0]);
+  await actor(async (tx) => {
+    await tx`update invoices set tax_treatment = 'ig_lieferung', tax_details = null where id = ${id}`;
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  const ig = TAX_TREATMENTS.ig_lieferung.label;
   const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
   const ku = TAX_TREATMENTS.kleinunternehmer.label;
   const aktiv = async () => page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`);
@@ -145,12 +152,15 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, gesperrt mit Grund,
   await feld.click();
   const liste = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
   for (const gruppe of ["Inland", "EU", "Außerhalb der EU"]) await expect(liste.getByRole("group", { name: gruppe, exact: true })).toBeVisible();
-  const kuOption = liste.getByRole("option", { name: ku, exact: true });
-  await expect(kuOption).toHaveAttribute("aria-selected", "true");
-  await expect(kuOption).toHaveAccessibleDescription("Ohne Umsatzsteuer, als Kleinunternehmer.");
-  const regulaer = liste.getByRole("option", { name: TAX_TREATMENTS.regulaer.label, exact: true });
-  await expect(regulaer).toHaveAttribute("aria-disabled", "true");
-  await expect(regulaer).toHaveAccessibleDescription(/Mit Umsatzsteuer.*Nicht mit der Kleinunternehmerregelung/);
+  await expect(liste.getByRole("option", { name: ku, exact: true })).toHaveAccessibleDescription("Ohne Umsatzsteuer, als Kleinunternehmer.");
+  // Was die Firmeneinstellung ausschließt, fehlt; der alte Wert steht gesperrt mit Grund da
+  for (const fehlt of ["regulaer", "bauleistung_13b", "ausfuhr"] as const) {
+    await expect(liste.getByRole("option", { name: TAX_TREATMENTS[fehlt].label, exact: true })).toHaveCount(0);
+  }
+  const alt = liste.getByRole("option", { name: ig, exact: true });
+  await expect(alt).toHaveAttribute("aria-selected", "true");
+  await expect(alt).toHaveAttribute("aria-disabled", "true");
+  await expect(alt).toHaveAccessibleDescription(/Ware an ein Unternehmen.*Nicht mit der Kleinunternehmerregelung\.$/);
   expect(await axeVerstoesse(page)).toEqual([]);
 
   // Buchstaben springen zum Eintrag, kein Tastenkürzel der Seite greift („/“ öffnet sonst die Schnellsuche)
@@ -159,16 +169,16 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, gesperrt mit Grund,
   await expect(liste).toBeVisible();
 
   // Ein gesperrter Eintrag lässt sich ansehen, aber nicht wählen
-  await regulaer.click({ force: true });
+  await alt.click({ force: true });
   await expect(liste).toBeVisible();
-  await expect(feld).toHaveText(ku);
+  await expect(feld).toHaveText(ig);
 
   // Esc schließt ohne Übernahme, der Fokus bleibt am Knopf
   await feld.press("End");
-  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.ausfuhr.label);
+  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.drittland.label);
   await feld.press("Escape");
   await expect(liste).toHaveCount(0);
-  await expect(feld).toHaveText(ku);
+  await expect(feld).toHaveText(ig);
   await expect(feld).toBeFocused();
 
   // Ein Buchstabe öffnet beim passenden Eintrag, Enter übernimmt
@@ -177,6 +187,10 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, gesperrt mit Grund,
   await feld.press("Enter");
   await expect(feld).toHaveText(TAX_TREATMENTS.steuerfrei.label);
   await expect(page.getByLabel("Befreiungsvorschrift", { exact: true })).toBeVisible();
+  // Der alte Wert ist danach nicht mehr wählbar und fällt aus der Liste
+  await feld.click();
+  await expect(liste.getByRole("option", { name: ig, exact: true })).toHaveCount(0);
+  await feld.press("Escape");
   await auswaehlen(feld, ku);
 
   // Am unteren Rand des Fensters öffnet die Liste nach oben und bleibt ganz im Bild
@@ -187,6 +201,9 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, gesperrt mit Grund,
   expect(rahmen.y + rahmen.height).toBeLessThanOrEqual(knopf.y);
   expect(rahmen.y).toBeGreaterThanOrEqual(0);
   await feld.press("Escape");
+  await actor(async (tx) => {
+    await tx`update invoices set tax_treatment = 'kleinunternehmer' where id = ${id}`;
+  });
 });
 
 test("Alte Befreiungstexte bleiben in Rechnung, Angebot und Serie ausdrücklich ungeklärt", async () => {

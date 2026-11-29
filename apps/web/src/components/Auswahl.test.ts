@@ -48,7 +48,7 @@ describe("Endbereich im Feld", () => {
   it("reserviert in Auswahl und Combobox rechts Platz je Symbol und stellt die Symbole vor den Pfeil", () => {
     for (const html of [auswahl([stift, link]), combobox([stift, link])]) {
       expect(html).toMatch(/^<div class="(auswahl|combobox)" style="--feld-symbole:2;">/);
-      expect(html).toContain('<div class="feld-ende"><button type="button" class="feld-symbol" aria-label="Kontakt bearbeiten" title="Kontakt bearbeiten">');
+      expect(html).toContain('<div class="feld-ende"><button type="button" class="feld-symbol" aria-label="Kontakt bearbeiten">');
       expect(html.match(/class="feld-symbol"/g)).toHaveLength(2);
     }
   });

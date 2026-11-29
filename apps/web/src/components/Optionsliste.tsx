@@ -269,7 +269,7 @@ export function FeldEnde({ symbole }: { symbole: readonly ReactNode[] }) {
 /** Ein Symbolknopf im Endbereich, etwa „Kontakt bearbeiten“; Klickfläche 24px, am Handy 44px. Der Name steht in `label` */
 export function FeldSymbol({ label, icon, onClick, disabled = false }: { label: string; icon: IconName; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" className="feld-symbol" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button type="button" className="feld-symbol" aria-label={label} disabled={disabled} onClick={onClick}>
       <Icon name={icon} size={16} />
     </button>
   );

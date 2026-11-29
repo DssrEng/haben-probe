@@ -35,23 +35,24 @@ const TREATMENT_GROUPS: { titel: string; behandlungen: [TaxTreatment, string][] 
   },
 ];
 
+/** Passt die Behandlung zur Kleinunternehmerregelung aus den Firmeneinstellungen? */
+const allowed = (value: TaxTreatment, kleinunternehmer: boolean) => (kleinunternehmer ? KU_TREATMENTS.includes(value) : value !== "kleinunternehmer");
+
 /**
- * Die Auswahl „Umsatzsteuer“: alle Behandlungen in ihren Gruppen. Was zur Kleinunternehmerregelung nicht passt, steht
- * ausgegraut mit Grund da, statt zu fehlen; ein schon gespeicherter Wert bleibt so lesbar.
+ * Die Auswahl „Umsatzsteuer“ in ihren Gruppen. Was zur Kleinunternehmerregelung nicht passt, hängt an den
+ * Firmeneinstellungen und fehlt deshalb (DESIGN.md, Auswahllisten). Nur ein schon gewählter Wert, der nicht mehr passt
+ * (alter Entwurf), bleibt stehen, gesperrt mit Grund; Gruppen ohne Eintrag fallen weg.
  */
-export function treatmentGroups(kleinunternehmer: boolean): AuswahlGruppe[] {
-  const sperre = (value: TaxTreatment) => {
-    if (kleinunternehmer && !KU_TREATMENTS.includes(value)) return "Nicht mit der Kleinunternehmerregelung.";
-    if (!kleinunternehmer && value === "kleinunternehmer") return "Nur mit der Kleinunternehmerregelung in den Einstellungen.";
-    return undefined;
-  };
+export function treatmentGroups(kleinunternehmer: boolean, treatment: TaxTreatment): AuswahlGruppe[] {
+  const grund = kleinunternehmer ? "Nicht mit der Kleinunternehmerregelung." : "Nur mit der Kleinunternehmerregelung in den Einstellungen.";
   return TREATMENT_GROUPS.map(({ titel, behandlungen }) => ({
     titel,
-    optionen: behandlungen.map(([value, beschreibung]) => {
-      const gesperrt = sperre(value);
-      return { value, label: TAX_TREATMENTS[value].label, beschreibung, ...(gesperrt ? { gesperrt } : {}) };
+    optionen: behandlungen.flatMap(([value, beschreibung]) => {
+      const passt = allowed(value, kleinunternehmer);
+      if (!passt && value !== treatment) return [];
+      return [{ value, label: TAX_TREATMENTS[value].label, beschreibung, ...(passt ? {} : { gesperrt: grund }) }];
     }),
-  }));
+  })).filter((gruppe) => gruppe.optionen.length > 0);
 }
 
 interface TaxFieldsProps {
@@ -110,7 +111,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
           <Auswahl
             {...control}
             value={treatment}
-            gruppen={treatmentGroups(kleinunternehmer)}
+            gruppen={treatmentGroups(kleinunternehmer, treatment)}
             disabled={disabled}
             onChange={(value) => chooseTreatment(value as TaxTreatment)}
           />
