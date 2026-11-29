@@ -401,3 +401,41 @@ describe("Knöpfe neben einer Zeile mit Backslash (\\- , \\1. ) in einer Auszeic
     expect(stilVon(edit!.text, fett, "bold")).toBe(true);
   });
 });
+
+function knopfMitAuswahl(mitKlammern: string, style: "bold" | "italic" | "underline") {
+  const start = mitKlammern.indexOf("[");
+  const end = mitKlammern.indexOf("]") - 1;
+  const text = mitKlammern.replace("[", "").replace("]", "");
+  const edit = toggleTextStyle(text, start, end, style);
+  return edit && `${edit.text.slice(0, edit.start)}[${edit.text.slice(edit.start, edit.end)}]${edit.text.slice(edit.end)}`;
+}
+
+describe("Kürzel ohne Wort direkt hinter einem getippten Listenzeichen (TDD-Review, vierte Runde)", () => {
+  it("setzt das leere Paar ohne Backslash, wie auf main", () => {
+    expect(knopfMitAuswahl("- []", "bold")).toBe("- *[]*");
+    expect(knopfMitAuswahl("Leistung:\n- []", "bold")).toBe("Leistung:\n- *[]*");
+    expect(knopfMitAuswahl("Leistung:\n1. []", "italic")).toBe("Leistung:\n1. _[]_");
+    expect(knopfMitAuswahl("* []", "underline")).toBe("* __[]__");
+  });
+
+  it("ein zweiter Druck lässt die Zeile wie getippt", () => {
+    for (const style of ["bold", "italic", "underline"] as const) {
+      const an = toggleTextStyle("Leistung:\n- ", 12, 12, style)!;
+      expect(an, style).not.toBeNull();
+      expect(toggleTextStyle(an.text, an.start, an.end, style)?.text, style).toBe("Leistung:\n- ");
+    }
+  });
+});
+
+describe("Auswahl nach dem Backslash, den keepParagraphLines einfügt (TDD-Review, vierte Runde, Gegenprobe)", () => {
+  it("verschiebt Anfang und Ende der Auswahl um den Backslash", () => {
+    expect(knopfMitAuswahl("Leistung:\n*[- 50,00 € Rabatt]*", "bold")).toBe("Leistung:\n\\[- 50,00 € Rabatt]");
+    expect(knopfMitAuswahl("[*Leistung:\n\\- 50 € Rabatt* neu]", "bold")).toBe("*[Leistung:*\n\\- *50 € Rabatt neu]*");
+  });
+});
+
+describe("Fett über ein Paar mit mehrzeiligem Absatz vor der Liste (TDD-Review, vierte Runde, Gegenprobe)", () => {
+  it("zählt Umbrüche im Absatz nicht als ausgezeichnete Zeichen", () => {
+    expect(knopfMitAuswahl("[*Umfang:\nText\nMehr\n- a* b]", "bold")).toBe("*[Umfang:*\n*Text*\n*Mehr*\n- *a b]*");
+  });
+});
