@@ -307,9 +307,7 @@ Die Voranmeldungen aus sevDesk sind nur ein Nachweis: Haben rechnet sie nicht ne
 
 #### Versteuerung wie in sevDesk
 
-Ob sevDesk nach Ist oder Soll versteuert, steht nur in den übermittelten Voranmeldungen (`actualTaxation`); die API nennt es sonst nirgends. Weicht eine davon von der Einstellung in Haben ab, warnt der Abgleich je Jahr: oben mit den abweichenden Zeiträumen, aufeinanderfolgende zusammengefasst („1. Quartal 2024 bis März 2025“) und, falls sevDesk danach wieder wie Haben übermittelt hat, seit wann; bei jedem betroffenen Jahr mit dessen Zeiträumen. Je Zeitraum gilt die zuletzt übermittelte Voranmeldung, auch eine berichtigte; nennt sie die Versteuerung nicht, bleibt der Zeitraum außen vor.
-
-Die Umsatzsteuer je Monat im Abgleich rechnet nach der Einstellung in Haben; in den genannten Zeiträumen kann sie deshalb von den Voranmeldungen abweichen. Verglichen wird die Versteuerungsart, nicht der Betrag. Haben stellt nichts um und sperrt kein Jahr: Prüfe die Versteuerung mit **Zur Einrichtung** im Hinweis oder unter **Einstellungen › Firma** ([Versteuerung](einrichtung.md#versteuerung-ist-oder-soll)); umstellen lässt sie sich nur, solange im laufenden Jahr nichts gebucht ist. Hat sevDesk zwischen den Jahren gewechselt, bleibt der Hinweis für die Jahre vor dem Wechsel stehen; vergleiche diese Jahre mit den Voranmeldungen statt mit der Umsatzsteuer je Monat.
+Ob sevDesk nach Ist oder Soll versteuert, steht nur in den übermittelten Voranmeldungen (`actualTaxation`). Weicht die jüngste je Zeitraum von Haben ab, nennt der Abgleich je Jahr diese Zeiträume; dort kann die Umsatzsteuer je Monat von den Voranmeldungen abweichen. Haben stellt nichts um und sperrt nichts: Prüfe die [Versteuerung](einrichtung.md#versteuerung-ist-oder-soll) mit **Zur Einrichtung**.
 
 ### Wiederkehrende Rechnungen
 
@@ -395,7 +393,6 @@ Haben spricht standardmäßig mit `https://my.sevdesk.de/api/v1`. Mit der Umgebu
 - [ ] Übernommene wiederkehrende Rechnungen geprüft und aktiviert, in sevDesk deaktiviert
 - [ ] Übernommene Dauerbelege geprüft und fortgesetzt, in sevDesk deaktiviert
 - [ ] Für jedes Geschäftsjahr: DATEV-Export, GoBD-Export, ELSTER-Protokolle (außer denen der [übermittelten Voranmeldungen](#übermittelte-voranmeldungen)) und Kontoauszüge abgelegt, jeweils mit Jahr
-- [ ] Versteuerung in Haben geprüft, wenn der Abgleich eine [Abweichung zu sevDesk](#versteuerung-wie-in-sevdesk) nennt
 - [ ] Einnahmen, Ausgaben, Umsatz- und Vorsteuer je Jahr mit sevDesk verglichen
 - [ ] Offene Posten übernommen oder die Gründe geklärt
 - [ ] Nächste Rechnungsnummer in Haben gesetzt
