@@ -27,7 +27,6 @@ describe("sevAccountCategory: Standardkonten ohne eigene Kategorie", () => {
     ["4195", "6035", "Löhne für Minijobs"],
     ["4730", "6740", "Ausgangsfrachten"],
     ["4390", "6430", "Sonstige Abgaben"],
-    ["2309", "6969", "Sonstige Aufwendungen unregelmäßig"],
   ] as const)("SKR03 %s / SKR04 %s ist Ausgabe „%s“, ohne eigene Kategorie in Haben", (skr03, skr04, name) => {
     expect(kat(skr03, skr04)).toEqual({ art: "ausgabe", kategorie: "sonstiges", name });
     expect(kat(skr03, null)).toEqual({ art: "ausgabe", kategorie: "sonstiges", name });
@@ -85,5 +84,7 @@ describe("sevAccountCategory: Standardkonten ohne eigene Kategorie", () => {
     expect(kat("4730", "4730")).toBeNull();
     // SKR03 Löhne für Minijobs, SKR04 4195 liegt im Erlösbereich
     expect(kat("4195", "4195")).toBeNull();
+    // Seit dem Kontenrahmen 2026 freie Konten (früher „Sonstige Aufwendungen unregelmäßig“): die Nummer allein sagt nichts
+    expect(kat("2309", "6969")).toBeNull();
   });
 });

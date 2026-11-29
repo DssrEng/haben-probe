@@ -101,7 +101,8 @@ type StandardAufwand = { SKR03: string; SKR04: string } & ({ kategorie: ExpenseC
  * Aufwandskonten, die sevDesk als Standardkonto anbietet und für die Haben keine eigene Ausgabenkategorie hat (Echtlauf
  * #472). Mit Kategorie: die mit derselben Zeile der Anlage EÜR (Abschluss- und Prüfungskosten wie Buchführung, Roh-,
  * Hilfs- und Betriebsstoffe wie Waren, Garagenmiete wie die übrigen Kfz-Kosten, Werkzeuge und Kleingeräte wie
- * Betriebsbedarf). Ohne: „Sonstiger Aufwand“ unter dem Namen des DATEV-Kontos.
+ * Betriebsbedarf). Ohne: „Sonstiger Aufwand“ unter dem Namen des DATEV-Kontos. SKR03 2309 / SKR04 6969 („Sonstige
+ * Aufwendungen unregelmäßig“) fehlt: DATEV führt es seit 2026 als freies Konto, die Nummer sagt nichts mehr.
  */
 const STANDARD_AUFWAND: Record<string, StandardAufwand> = {
   abschluss: { SKR03: "4957", SKR04: "6827", kategorie: "buchfuehrung" },
@@ -114,7 +115,6 @@ const STANDARD_AUFWAND: Record<string, StandardAufwand> = {
   minijobPauschal: { SKR03: "4194", SKR04: "6036", name: "Pauschale Steuern und Abgaben für Sachzuwendungen und Dienstleistungen an Minijobber" },
   ausgangsfrachten: { SKR03: "4730", SKR04: "6740", name: "Ausgangsfrachten" },
   abgaben: { SKR03: "4390", SKR04: "6430", name: "Sonstige Abgaben" },
-  unregelmaessig: { SKR03: "2309", SKR04: "6969", name: "Sonstige Aufwendungen unregelmäßig" },
 };
 
 /** Ergebnis einer Nummer als Schlüssel zum Vergleich; "?" = nicht erkannt, null = keine Nummer */
