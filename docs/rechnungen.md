@@ -150,7 +150,7 @@ Unter **Artikel** (Seitenleiste, Bereich Verkauf) legst du Positionen an, die du
 - Die Beschreibung bleibt freier Text: Ohne Auswahl übernimmt die Position nichts aus dem Katalog, auch wenn der Text genau wie ein Artikel heißt.
 - Der letzte Eintrag der Liste legt einen Artikel in einem Dialog an: **Neuen Artikel anlegen**, oder nach dem Tippen **„…“ als neuen Artikel anlegen**, vorgefüllt mit dem getippten Text und den Angaben der Position, ohne den Entwurf zu verlassen. Die Position übernimmt ihn gleich.
 - **CSV importieren** übernimmt Artikel aus einer Datei, etwa aus „Produkte und Services“ von Lexware Office ([CSV-Import](csv-import.md#artikel)).
-- Das Lesezeichen-Symbol neben einer Position speichert sie als Artikel: Beschreibung, Text, Artikelnummer, Einheit, Preis und Steuersatz der Position, bei einer Brutto-Rechnung als Bruttopreis. Steht genau diese Position schon im Katalog, ist der Knopf ausgegraut.
+- Das Lesezeichen-Symbol neben einer Position speichert sie als Artikel: Beschreibung, Text, Artikelnummer, Einheit, Preis und Steuersatz der Position, bei einer Brutto-Rechnung als Bruttopreis. Steht genau diese Position schon im Katalog, fehlt der Knopf; stimmt eine Angabe der Position nicht, steht der Fehler unter der Zeile.
 - Ohne Steuerausweis (Kleinunternehmer, Reverse Charge, steuerfrei) setzt Haben den Steuersatz der Position auf 0 %.
 - Änderungen am Katalog wirken nur auf neue Positionen. Festgeschriebene Rechnungen bleiben, wie sie sind.
 - Nicht mehr gebrauchte Artikel archivierst du; sie lassen sich wiederherstellen. Jede Änderung steht im Änderungsprotokoll.
@@ -230,7 +230,7 @@ In Einleitung und Hinweis von Rechnung und Angebot, auch aus einem Textbaustein,
 
 Kopierst du eine Rechnung oder ein Angebot oder machst aus einem Angebot eine Rechnung, kommen Einleitung und Hinweis mit den Platzhaltern mit, nicht mit den Werten des Originals; die Auftragsbestätigung setzt die Werte der gewählten Positionen ein.
 
-Beispiel für einen Hinweis: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban} unter Angabe der Rechnungsnummer {nummer}.“ Datum und Betrag stehen in der Sprache der Rechnung. Ein unbekannter Platzhalter bleibt stehen, so fällt ein Tippfehler in der Vorschau auf. In [wiederkehrenden Rechnungen](#wiederkehrende-rechnungen) kommen deren Platzhalter dazu; die setzt Haben schon beim Anlegen des Entwurfs ein.
+Beispiel für einen Hinweis: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban} unter Angabe der Rechnungsnummer {nummer}.“ Datum und Betrag stehen in der Sprache der Rechnung. Ein unbekannter Platzhalter bleibt stehen, so fällt ein Tippfehler in der Vorschau auf. In [wiederkehrenden Rechnungen](#wiederkehrende-rechnungen) kommen deren Platzhalter dazu; die setzt Haben schon beim Anlegen des Entwurfs ein. Im eigenen Zahlungssatz und Schlusssatz aus den [Firmendaten](einrichtung.md#firmendaten) gelten die Platzhalter der Tabelle, nicht die der wiederkehrenden Rechnungen.
 
 ### Umsatzsteuer auf der Rechnung
 
@@ -304,7 +304,7 @@ Der Editor listet alles auf, was noch fehlt. Geprüft werden:
 - Umsatzsteuer: Außer bei „Regulär“ müssen alle Positionen 0 % haben. Reverse Charge und die innergemeinschaftliche Lieferung brauchen deine USt-IdNr. und eine USt-IdNr. des Kunden aus einem anderen EU-Land. Haben prüft sie wie die [Vorprüfung der ZM](umsatzsteuer.md#vorprüfung-der-zm) und nach dem Aufbau in ihrem Land; nordirische Nummern (XI) gehen nur bei Lieferungen. Bei beiden prüft Haben außerdem das Land des Kunden. Storno und Korrektur übernehmen die Nummer der Rechnung ohne Prüfung des Aufbaus; bei Reverse Charge prüfen sie nur, ob eine Nummer da ist. Die Ausfuhrlieferung braucht deine USt-IdNr. und als Bestimmungsort eine Kundenanschrift im umsatzsteuerlichen Drittland. [Sondergebiete](umsatzsteuer-sondergebiete.md) geben einen Prüfhinweis. Bei Dienstleistungen kann ein ausdrücklich erfasster tatsächlicher Leistungsort vom Kundensitz abweichen. Monaco zählt zu Frankreich ([Umsatzsteuer](umsatzsteuer.md#zusammenfassende-meldung)). „Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht“ braucht die Befreiungsvorschrift.
 - Kleinunternehmer: Die gewählte Umsatzsteuer-Behandlung muss zum Firmenstatus passen, siehe [Umsatzsteuer auf der Rechnung](#umsatzsteuer-auf-der-rechnung).
 - Bei Kleinunternehmer-Rechnungen mit Rechnungsdatum bis Ende des laufenden Jahres fragt Haben vor dem Festschreiben nach, wenn die vollständige Zahlung im laufenden Jahr die Jahresgrenze überschreiten könnte oder der erfasste Vorjahresumsatz über 25.000 € liegt. Bei Abbruch bleibt der Entwurf gespeichert. Die automatische Festschreibung einer wiederkehrenden Rechnung braucht dann eine manuelle Bestätigung am Entwurf. Mehr zur Berechnung unter [Kleinunternehmer](einrichtung.md#kleinunternehmer).
-- Eine Rechnung muss einen positiven Gesamtbetrag haben, eine Rechnungskorrektur einen negativen, und wann Korrekturen die Rechnung nicht ganz aufheben dürfen, steht unter [Storno und Rechnungskorrektur](#storno-und-rechnungskorrektur).
+- Eine Rechnung muss einen positiven Gesamtbetrag haben, eine Rechnungskorrektur einen negativen, und wie weit Korrekturen die Rechnung mindern dürfen, steht unter [Storno und Rechnungskorrektur](#storno-und-rechnungskorrektur).
 - GmbH und UG: Fehlen Pflichtangaben nach § 35a GmbHG (Registergericht, Registernummer, Geschäftsführer), zeigt der Editor einen Hinweis. Festschreiben geht trotzdem, siehe [Pflichtangaben einer GmbH oder UG](#pflichtangaben-einer-gmbh-oder-ug).
 - Pflichtangaben je Format:
 
@@ -560,7 +560,15 @@ Unter dem Status steht in Grau, was er für diese Rechnung gerade heißt. Überf
 
 ## Festgeschriebene Rechnung
 
-Die Detailseite zeigt das PDF, die Eckdaten (Kunde, Rechnungsdatum, Fälligkeit, Netto, Umsatzsteuer, Brutto, Format, Zeitpunkt der Festschreibung, bei Rechnungen ohne Steuerausweis die Umsatzsteuer-Behandlung, unter **Im Journal** die Buchungen der Rechnung) und den Anfang des SHA-256 des PDFs.
+Die Detailseite zeigt das PDF, die Eckdaten (Kunde, Rechnungsdatum, Fälligkeit, Netto, Umsatzsteuer, Brutto, Format, Zeitpunkt der Festschreibung, bei Rechnungen ohne Steuerausweis die Umsatzsteuer-Behandlung, unter **Im Journal** die Buchungen der Rechnung) und den Anfang des SHA-256 des PDFs. **PDF öffnen** unter der Vorschau zeigt das PDF in einem eigenen Tab, am Handy steht nur dieser Knopf. Zeigt dein Browser PDFs nicht auf der Seite an (etwa Chrome mit „PDFs herunterladen“), steht statt der Vorschau ein Hinweis mit **PDF öffnen**; herunterladen kannst du es oben mit **PDF herunterladen**. Angebote und Belege zeigen ihr PDF ebenso, beim Beleg heißt der Knopf oben **Original herunterladen**.
+
+Hervorgehoben ist der nächste Schritt:
+
+- **Rechnung senden**, solange die Rechnung offen und noch nicht beim Kunden ist: nicht per E-Mail versendet, nicht beim [Umzug übernommen](#übernommene-rechnungen) und nicht aus einem [Fremdsystem](#rechnungen-aus-einem-fremdsystem). Storno und Korrektur heben ebenso **Stornorechnung senden** bzw. **Rechnungskorrektur senden** hervor, bis sie beim Kunden sind.
+- **Zahlungserinnerung erstellen** bzw. **Nächste Mahnstufe**, sobald die Rechnung überfällig und das [Mahnwesen](rechnungen-zahlung.md#mahnwesen) eingeschaltet ist, auch wenn sie noch nicht versendet ist.
+- Bei einer stornierten Rechnung **Ersatzrechnung erstellen** (siehe [Rechnung für dieselbe Leistung austauschen](#rechnung-für-dieselbe-leistung-austauschen)).
+
+Bezahlte und ausgebuchte Rechnungen haben keinen.
 
 - **PDF herunterladen** liefert `Rechnung-<Nummer>.pdf`.
 - **XML herunterladen** liefert `Rechnung-<Nummer>-cii.xml` bzw. `-ubl.xml`. Bei ZUGFeRD ist das dasselbe XML, das im PDF steckt.
@@ -587,11 +595,13 @@ Mit dem Festschreiben sind die Anhänge zusammen mit der Rechnung gesperrt: Die 
 
 PDF, XML und E-Rechnung bleiben, wie sie sind: Die Anhänge stecken weder im ZUGFeRD-PDF noch in der XRechnung (keine BG-24 „Rechnungsbegründende Unterlagen“), sie gehen nur als eigene Dateien in der E-Mail mit.
 
+Ein eigenes Werkzeug hängt PDFs über die [REST-API](api.md#anhänge-an-rechnungsentwürfen) an einen Entwurf; sie stehen danach hier wie hochgeladene.
+
 Dieselben Anhänge gibt es auch am [Angebot](angebote.md#anhänge), etwa für AGB oder eine Leistungsbeschreibung.
 
 ## Ausbuchen
 
-Ist eine festgeschriebene Rechnung noch offen, steht auf ihrer Seite der Abschnitt **Ausbuchen**. Dort buchst du einen Rest aus, den du nicht mehr bekommst: **Forderungsausfall** (uneinbringlich, etwa bei Insolvenz) oder **Skonto gewährt**, jeweils mit Datum und Betrag (vorbelegt: der ganze offene Betrag). Haben mindert Erlöse und Umsatzsteuer anteilig je Steuersatz (§ 17 UStG) und bucht
+Ist eine festgeschriebene Rechnung noch offen, steht auf ihrer Seite zugeklappt **Rest ausbuchen** mit dem offenen Betrag. Aufgeklappt buchst du dort einen Rest aus, den du nicht mehr bekommst: **Forderungsausfall** (uneinbringlich, etwa bei Insolvenz) oder **Skonto gewährt**, jeweils mit Datum und Betrag (vorbelegt: der ganze offene Betrag). Haben mindert Erlöse und Umsatzsteuer anteilig je Steuersatz (§ 17 UStG) und bucht
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | ---: | ---: |
@@ -599,11 +609,11 @@ Ist eine festgeschriebene Rechnung noch offen, steht auf ihrer Seite der Abschni
 | Umsatzsteuer (bei Ist: nicht fällig) | | Steuer | |
 | 1400 Forderungen | 1200 Forderungen | | brutto |
 
-Bei Soll-Versteuerung mindert die Ausbuchung die Voranmeldung des Monats, in dem du ausbuchst; bei Ist zählt ohnehin nur, was bezahlt wurde. Ausbuchungen stehen mit Datum und Betrag in der Liste darüber und lassen sich dort aufheben (Gegenbuchung; nach einem Wechsel des Kontenrahmens mit den Konten des neuen Rahmens). Wurde der Rest zusammen mit einer Zahlung im Bankabgleich ausgebucht (Rest als Skonto), hebst du ihn dort mit der Zuordnung auf; zusammen mit einer Bareinnahme mit deren Storno im Kassenbuch. Stornorechnungen lassen sich nicht ausbuchen.
+Bei Soll-Versteuerung mindert die Ausbuchung die Voranmeldung des Monats, in dem du ausbuchst; bei Ist zählt ohnehin nur, was bezahlt wurde. Ausbuchungen stehen mit Datum und Betrag unter **Ausbuchungen** und lassen sich dort aufheben (Gegenbuchung; nach einem Wechsel des Kontenrahmens mit den Konten des neuen Rahmens). Wurde der Rest zusammen mit einer Zahlung im Bankabgleich ausgebucht (Rest als Skonto), hebst du ihn dort mit der Zuordnung auf; zusammen mit einer Bareinnahme mit deren Storno im Kassenbuch. Stornorechnungen lassen sich nicht ausbuchen.
 
 Zahlt der Kunde später doch, hebst du die Ausbuchung nach einer Rückfrage mit Art und Betrag auf und ordnest die Zahlung zu. Die Aufhebung bucht Haben am Tag, an dem du sie vornimmst: Bei Soll-Versteuerung ist die Umsatzsteuer dann im Monat des Zahlungseingangs erneut zu berichtigen (§ 17 Abs. 2 Nr. 1 Satz 2 UStG), die schon gesendete Voranmeldung des Ausbuchungsmonats bleibt richtig. Hebe die Ausbuchung deshalb im Monat der Zahlung auf.
 
-Eine ausgebuchte Rechnung lässt sich erst stornieren, wenn die Ausbuchung aufgehoben ist; sonst minderte das Storno die Umsatzsteuer ein zweites Mal.
+Eine ausgebuchte Rechnung lässt sich erst stornieren, wenn die Ausbuchung aufgehoben ist; sonst minderte das Storno die Umsatzsteuer ein zweites Mal. Eine Rechnungskorrektur mindert die Rechnung höchstens bis auf den ausgebuchten Teil (Zeile „Bedingung“ unter [Storno und Rechnungskorrektur](#storno-und-rechnungskorrektur)).
 
 ## Verrechnen ohne Zahlung
 
@@ -679,7 +689,7 @@ Eine festgeschriebene Rechnung änderst du nicht, du stellst eine neue aus. Auf 
 | Zweck | Hebt die Rechnung vollständig auf. | Mindert den Betrag. |
 | Ergebnis | Stornorechnung mit allen Positionen negativ, sofort festgeschrieben und gebucht. Das Papierstorno einer Schlussrechnung oder Anzahlungsanforderung bei GmbH und UG ([Bilanzverfahren](#abschlags--und-schlussrechnung)) bucht nichts. Festgeschriebene Korrekturen der Rechnung bekommen je ein eigenes Storno. | Entwurf mit allen Positionen negativ, den du auf die Minderung kürzt. |
 | Bestätigung | Im Dialog **Stornieren**. | Festschreiben wie bei einer Rechnung. |
-| Bedingung | – | Gesamtbetrag muss negativ bleiben; die Korrekturen zusammen dürfen die Rechnung nicht ganz aufheben (Netto 0 in der Währung der Rechnung), solange darauf nichts bezahlt, verrechnet oder ausgebucht ist und sie nicht als bereits bezahlt ausgestellt ist. Haben weist das Festschreiben dann ab. Bei einer Schlussrechnung gilt das nicht: Der abgezogene Abschlag bleibt stehen. |
+| Bedingung | – | Gesamtbetrag muss negativ bleiben; die Korrekturen zusammen dürfen die Rechnung nicht ganz aufheben (Netto 0 in der Währung der Rechnung), solange darauf nichts bezahlt oder verrechnet ist und sie nicht als bereits bezahlt ausgestellt ist. Haben weist das Festschreiben dann ab. Bei einer Schlussrechnung gilt das nicht: Der abgezogene Abschlag bleibt stehen. Ist ein Teil als Skonto oder Forderungsausfall [ausgebucht](#ausbuchen), mindern die Korrekturen die Rechnung brutto in Euro höchstens bis auf diesen Teil, insgesamt und je Steuersatz, auch an jedem Tag ab dem Datum der Korrektur, denn den hat die Ausbuchung schon gemindert; für mehr hebst du zuerst die Ausbuchung auf. Ist sie schon aufgehoben, nennt die Meldung den Tag, an dem sie noch galt, und du datierst die Korrektur auf den Tag der Aufhebung oder später. Gilt sie noch und scheitert die Korrektur nur an einem früheren Tag, etwa vor einer späteren Berichtigung des Steuersatzes, datierst du sie später. Eine Kursdifferenz zählt dabei nicht. |
 
 Für beide gilt:
 
@@ -786,4 +796,4 @@ Die CI prüft bei jedem Push auf `main` und in jedem Pull Request die erzeugten 
 - Höchstens 200 Positionen je Rechnung.
 - Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).
 - Rechnungen gehen per E-Mail über deinen SMTP-Zugang oder über [Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365), nicht über Peppol oder die Portale öffentlicher Auftraggeber. Über Microsoft 365 gehen Anhänge nur bis 2,5 MB zusammen.
-- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an; das Versandprotokoll zeigt dann die Meldung des Servers. Anhänge lassen sich nur in Haben hochladen, nicht über die [REST-API](api.md); [wiederkehrende Rechnungen](#wiederkehrende-rechnungen) haben keine Anhänge und versenden ohne sie. Mahnungen gehen ohne die Anhänge der Rechnung.
+- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an; das Versandprotokoll zeigt dann die Meldung des Servers. Versendet die [REST-API](api.md#festschreiben-und-versenden) eine Rechnung beim Festschreiben, gehen die Anhänge nicht mit; [wiederkehrende Rechnungen](#wiederkehrende-rechnungen) haben keine Anhänge und versenden ohne sie. Mahnungen gehen ohne die Anhänge der Rechnung.
