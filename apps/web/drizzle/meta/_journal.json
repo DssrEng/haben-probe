@@ -2549,6 +2549,20 @@
       "when": 1795989424673,
       "tag": "0363_lohn_vermerke",
       "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1795990886103,
+      "tag": "0364_abschluss_vermerke",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1795990889371,
+      "tag": "0365_abschluss_vermerke_trigger",
+      "breakpoints": true
     }
   ]
 }

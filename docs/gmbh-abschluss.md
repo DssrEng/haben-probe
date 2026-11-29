@@ -57,8 +57,10 @@ Oben auf der Seite steht der Ablauf in fünf Schritten, darunter der nächste Sc
 1. **Offene Punkte klären:** was unter **Offene Punkte** den Abschluss sperrt.
 2. **Steuern:** Hebesatz und Verlustvorträge speichern, dann die [Steuerrückstellungen](#körperschaft--und-gewerbesteuer-gmbh-und-ug) buchen. Fehlen die Angaben nach dem Abschluss, ist dieser Schritt wieder dran; „Abschließen“ bleibt erledigt.
 3. **Abschließen**, sobald die Steuerberatung den Abschluss freigegeben hat.
-4. **E-Bilanz senden** ([unten](#e-bilanz-gmbh-und-ug)). Der Satz nennt schon hier die Frist der Hinterlegung: Gibt die Steuerberatung die E-Bilanz ab, bleibt der Ablauf bei diesem Schritt stehen.
-5. **Hinterlegen** beim Unternehmensregister ([unten](#hinterlegung-beim-unternehmensregister-gmbh-und-ug)). Ob hinterlegt ist, weiß Haben nicht: Der Schritt bekommt keinen Haken, der Satz nennt die Frist.
+4. **E-Bilanz senden** ([unten](#e-bilanz-gmbh-und-ug)), erledigt mit der Sendung aus Haben oder dem Vermerk, dass sie [außerhalb von Haben übermittelt](#e-bilanz-außerhalb-von-haben-übermittelt) ist. Der Satz nennt schon hier die Frist der Hinterlegung.
+5. **Hinterlegen** beim Unternehmensregister ([unten](#hinterlegung-beim-unternehmensregister-gmbh-und-ug)), erledigt mit dem Vermerk [Hinterlegt](#hinterlegung-vermerken). Bis dahin nennt der Satz die Frist.
+
+Sind alle fünf erledigt, steht dort „Alle Schritte sind erledigt“.
 
 Nach dem Abschluss verlinkt der Satz auch die [Ausschüttung](#gewinnausschüttung-gmbh-und-ug). Sie folgt dem Feststellungsbeschluss und ist kein eigener Schritt.
 
@@ -118,6 +120,10 @@ Auf der Seite **Jahresabschluss** eines vergangenen Jahres erstellt Haben dafür
 - Den Hinweis, dass die Gesellschaft eine Kleinstkapitalgesellschaft ist und keinen Anhang aufstellt.
 
 Die GuV gehört nicht zur Hinterlegung. Die Angaben unter der Bilanz und der Tag der Feststellung werden nicht gespeichert; das PDF entsteht beim Herunterladen (`/api/hinterlegung/<jahr>`).
+
+### Hinterlegung vermerken
+
+Ist die Bilanz hinterlegt, ob von dir oder von der Steuerberatung, hältst du das nach dem Abschluss des Jahres unten im Abschnitt unter **Hinterlegt** mit **Hinterlegung vermerken** fest: Tag der Hinterlegung, frühestens der 1. Januar nach dem Stichtag, und eine Notiz, wenn du willst. Danach steht der Tag statt der Frist oben im Abschnitt, und der Schritt „Hinterlegen“ ist erledigt. **Vermerk zurücknehmen** löscht den Vermerk nach einer Rückfrage; Schritt und Frist sind dann wieder offen. Beides steht im Änderungsprotokoll (Tabelle `abschluss_vermerke`) und ändert keine Buchung.
 
 **Einreichen:** Das PDF lädst du auf der [Publikations-Plattform](https://www.publikations-plattform.de) als Hinterlegungsauftrag an das Unternehmensregister hoch. Für Geschäftsjahre ab 2022 gelten dafür die [Allgemeinen Nutzungsbedingungen für das Unternehmensregister](https://www.publikations-plattform.de/order/D088.pdf), nicht mehr die AGB des Bundesanzeigers für die Hinterlegung (D089), die nur noch frühere Geschäftsjahre betreffen.
 
@@ -245,6 +251,12 @@ Den Kontennachweis verlangt die Taxonomie 6.10 zu jeder Position von Bilanz und 
 3. **Prüfen und senden** (ohne den Haken) sendet echt; das geht erst, wenn das Jahr [abgeschlossen](#jahresabschluss-gmbh-und-ug) ist, und nur einmal. Eine berichtigte E-Bilanz geht über die Steuerberatung oder das ELSTER-Portal.
 
 Jeder Versuch steht mit Werten und XML im Verlauf (Tabelle `annual_submissions`, Formular `ebilanz`), das Übertragungsprotokoll als PDF daneben.
+
+### E-Bilanz außerhalb von Haben übermittelt
+
+Übermittelt die Steuerberatung die E-Bilanz, etwa über DATEV, vermerkst du das neben dem Sendekasten unter **Schon anders übermittelt?** mit **Übermittlung vermerken**: Tag der Übermittlung und eine Notiz, wenn du willst. Das geht, sobald das Jahr abgeschlossen ist, und nur, solange Haben die E-Bilanz nicht selbst gesendet hat. Ohne eigene Hersteller-ID steht der Abschnitt offen, weil Haben dann nicht senden kann.
+
+Mit dem Vermerk ist die [Frist](fristen.md) der E-Bilanz erledigt, der Ablauf geht weiter zu „Hinterlegen“, und der Sendekasten fehlt; Haben sendet keine zweite E-Bilanz. **Vermerk zurücknehmen** löscht ihn nach einer Rückfrage, etwa nach einem Versehen; dann sind Frist und Schritt wieder offen. Anders als der [Abgabevermerk einer Jahreserklärung](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken) fragt er nicht nach Transferticket und Protokoll und lässt sich deshalb zurücknehmen. Er steht im Änderungsprotokoll (Tabelle `abschluss_vermerke`) und ändert keine Buchung.
 
 > [!WARNING]
 > Gesendet wird, was gebucht ist. Eine Überleitung von der Handels- zur Steuerbilanz rechnet Haben nicht. Bucht vorher die Rückstellungen für [Körperschaft- und Gewerbesteuer](#körperschaft--und-gewerbesteuer-gmbh-und-ug) und eure übrigen Abschlussbuchungen. Lasst die E-Bilanz von der Steuerberatung ansehen, bevor ihr echt sendet.
