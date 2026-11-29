@@ -37,21 +37,24 @@ export function belegSummen(doc: Pick<Document, "reverseCharge">, amounts: Amoun
 }
 
 /**
+ * Wunschtag der Buchung: der Tag, an dem die Steuer entsteht (buchungstagBeleg, bei § 13b nach der Leistung, #2137), nur
+ * bei Belegen über die Bank. Bar und privat ist der Beleg mit der Buchung bezahlt; mit ihr wanderte die Zahlung, und
+ * Kassenbuch und EÜR (Abfluss, § 11 Abs. 2 EStG) liefen vom Journal weg. Eine Gutschrift berichtigt im Zeitraum der
+ * Änderung (§ 17 Abs. 1 UStG), also beim Belegdatum. Lässt sich am Wunschtag nicht buchen (datumGesperrt), nimmt der
+ * Aufrufer das Belegdatum.
+ */
+export function belegBuchungstag(doc: Document): string {
+  const belegdatum = doc.documentDate!;
+  if (doc.payment !== "bank" || doc.gross < 0) return belegdatum;
+  return buchungstagBeleg({ belegdatum, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo, reverseCharge: doc.reverseCharge });
+}
+
+/**
  * Die Leistung ist beim Buchen noch nicht ausgeführt (#693): Die Vorsteuer kommt auf das Zwischenkonto und wird im Monat
  * der Ausführung frei, bei Zahlung vorher mit der Zahlung (umsatzsteuer/vorsteuer-freigabe.ts). Nur über die Bank: bar
  * und privat ist der Beleg mit der Buchung bezahlt, da gäbe es kein Ereignis, das sie nachzieht. Welche Belege
  * überhaupt warten, sagt vorsteuerWartetAufAusfuehrung.
  */
-/**
- * Buchungstag des Belegs: der Tag, an dem seine Steuer entsteht (buchungstagBeleg, bei § 13b nach der Leistung, #2137).
- * Liegt er in einem abgeschlossenen Jahr, bleibt es beim Belegdatum wie vor #2137; eine Buchung dort lehnte post() ab.
- */
-export function belegBuchungstag(doc: Document, abgeschlossen: (jahr: number) => boolean): string {
-  const belegdatum = doc.documentDate!;
-  const tag = buchungstagBeleg({ belegdatum, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo, reverseCharge: doc.reverseCharge });
-  return tag !== belegdatum && abgeschlossen(Number(tag.slice(0, 4))) ? belegdatum : tag;
-}
-
 export function leistungNochNichtAusgefuehrt(doc: Document, positionen: readonly Belegposition[]): boolean {
   return (
     doc.payment === "bank" &&

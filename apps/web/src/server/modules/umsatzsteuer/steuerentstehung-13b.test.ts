@@ -45,7 +45,8 @@ describe.skipIf(!testDatabaseUrl)("§ 13b im Monat der Entstehung (#2137)", () =
     von?: string | null;
     bis?: string | null;
     vorsteuerAnteil?: number | null;
-    payment?: "bank" | "kasse";
+    payment?: "bank" | "kasse" | "privat";
+    netto?: number;
     buchen?: boolean;
   }) {
     lauf++;
@@ -66,7 +67,8 @@ describe.skipIf(!testDatabaseUrl)("§ 13b im Monat der Entstehung (#2137)", () =
       vorsteuerAnteil: input.vorsteuerAnteil ?? null,
       currency: "EUR",
       exchangeRate: null,
-      amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+      // Die Steuer nach § 13b rechnet Haben beim Speichern selbst aus Netto und Satz
+      amounts: [{ taxRate: 1900, net: input.netto ?? 100_000, tax: 0 }],
     });
     if (input.buchen !== false) await documents.bookDocument(actor, id);
     return id;
@@ -126,13 +128,22 @@ describe.skipIf(!testDatabaseUrl)("§ 13b im Monat der Entstehung (#2137)", () =
     expect(await monat(2026, 10)).toEqual({ ...leer, kz46: 100_000, kz47: 19_000, kz67: 9_500, belege: 1 });
   });
 
-  it("bar aus der Kasse: Kassenbuch am Belegdatum, Steuer im Monat der Leistung", async () => {
+  it("bar oder privat bezahlt: Buchung und Steuer beim Belegdatum, damit die Zahlung nicht mitwandert", async () => {
     await firma();
     const cash = await import("../bank/cash.ts");
     await cash.createCashEntry(actor, { kind: "einlage", date: "2026-10-01", amount: 200_000 }, "2026-10-01");
-    const id = await beleg({ datum: "2026-11-03", rc: "eu", payment: "kasse" });
-    expect(await buchungstag(id)).toBe("2026-10-31");
-    expect((await sql`select date::text as date from cash_entries where document_id = ${id}`)[0]?.date).toBe("2026-11-03");
+    const bar = await beleg({ datum: "2026-11-03", rc: "eu", payment: "kasse" });
+    const privat = await beleg({ datum: "2026-11-03", rc: "eu", payment: "privat" });
+    expect([await buchungstag(bar), await buchungstag(privat)]).toEqual(["2026-11-03", "2026-11-03"]);
+    expect((await sql`select date::text as date from cash_entries where document_id = ${bar}`)[0]?.date).toBe("2026-11-03");
+    expect(await monat(2026, 11)).toMatchObject({ kz46: 200_000, kz47: 38_000 });
+    expect(await monat(2026, 10)).toEqual(leer);
+  });
+
+  it("Gutschrift: beim Belegdatum, sie berichtigt im Zeitraum der Änderung (§ 17 Abs. 1 UStG)", async () => {
+    await firma();
+    const id = await beleg({ datum: "2026-11-03", rc: "eu", netto: -20_000 });
+    expect(await buchungstag(id)).toBe("2026-11-03");
   });
 
   it("Storno vor der Meldung nimmt die Buchung im Oktober zurück; Neu erfassen bucht wieder dorthin", async () => {
