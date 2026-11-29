@@ -56,9 +56,22 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Dateistand der Belege aus einer Vorl
     // Beleg aus einem früheren Lauf vor #345: ohne Datei und ohne Stand
     const [run1] = await sql`insert into lexoffice_imports (source, status, progress) values ('sevdesk', 'fertig', '{}') returning id`;
     const frueher = ausVorlage("ID_503", "2024-04-15T12:00:00+02:00");
-    await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, payment, raw)
-      values ('voucher/ID_503', 'sevdesk', ${run1!.id}, 'purchaseinvoice', 'ausgabe', 'B-ID_503', '2024-04-15', 'paid', 100, 0, 100,
-      '[{"rate":0,"net":100,"tax":0}]', '[]', '{"status":"paid","openAmount":0,"paidDate":"2024-04-15","items":[]}', ${JSON.stringify(frueher)}::jsonb)`;
+    const archivieren = async (raw: Record<string, unknown>) =>
+      String(
+        (
+          await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, payment, raw)
+      values (${`voucher/${String(raw.id)}`}, 'sevdesk', ${run1!.id}, 'purchaseinvoice', 'ausgabe', ${`B-${String(raw.id)}`}, '2024-04-15', 'paid', 100, 0, 100,
+      '[{"rate":0,"net":100,"tax":0}]', '[]', '{"status":"paid","openAmount":0,"paidDate":"2024-04-15","items":[]}', ${JSON.stringify(raw)}::jsonb) returning id`
+        )[0]!.id,
+      );
+    await archivieren(frueher);
+    // Früher gescheiterter Abruf einer später in sevDesk hochgeladenen eigenen Datei; der Beleg steht nicht mehr in der Liste
+    const gescheitert = await archivieren(ausVorlage("ID_504", "2024-04-15T12:00:00+02:00"));
+    await sql`insert into legacy_file_states (voucher_id, import_id, state, role, source_file_id, message, created_by)
+      values (${gescheitert}, ${run1!.id}, 'abruf_fehlgeschlagen', 'anhang', 'ID_604', 'Datei ID_604 fehlt: Serverfehler', 'test-user')`;
+    // Von Hand ohne Datei bestätigt, ebenfalls nicht mehr in der Liste
+    const bestaetigt = await archivieren(ausVorlage("ID_505", "2024-04-15T12:00:00+02:00"));
+    await sql`insert into legacy_file_states (voucher_id, state, message, created_by) values (${bestaetigt}, 'bestaetigt_ohne_datei', 'geprüft', 'test-user')`;
     sevdesk.setSevdeskClientFactory(
       (o) =>
         new importPkg.SevdeskClient({
@@ -102,6 +115,13 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Dateistand der Belege aus einer Vorl
     expect(await history("voucher/ID_503")).toEqual([nachgeladen]);
   });
 
+  it("lässt einen offenen Abruffehler und eine Bestätigung als jüngste Zeile stehen, auch wenn die Datei der Vorlage dazukommt", async () => {
+    expect((await history("voucher/ID_504")).map((s) => s.state)).toEqual(["abruf_fehlgeschlagen"]);
+    expect((await history("voucher/ID_505")).map((s) => s.state)).toEqual(["bestaetigt_ohne_datei"]);
+    expect((await archiv.legacyVoucherDetail(await idOf("voucher/ID_504")))!.fileState.status).toBe("abruf_fehlgeschlagen");
+    expect((await archiv.legacyVoucherDetail(await idOf("voucher/ID_505")))!.fileState.status).toBe("ohne_datei_bestaetigt");
+  });
+
   it("zeigt in Belegansicht, Abgleich und Export denselben Stand", async () => {
     for (const id of ["voucher/ID_501", "voucher/ID_503"]) {
       const detail = (await archiv.legacyVoucherDetail(await idOf(id)))!;
@@ -112,7 +132,9 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Dateistand der Belege aus einer Vorl
     }
     expect((await archiv.legacyVoucherDetail(await idOf("voucher/ID_502")))!.fileState.status).toBe("ohne_datei_offen");
     const year = (await archiv.reconciliation()).years.find((y) => y.year === 2024)!;
-    expect(year.checks.find((c) => c.label === "Jeder Beleg hat eine Datei")!.detail).toBe("1 laut sevDesk ohne Datei, nicht bestätigt");
+    expect(year.checks.find((c) => c.label === "Jeder Beleg hat eine Datei")!.detail).toBe(
+      "1 Abruf fehlgeschlagen, 1 laut sevDesk ohne Datei, nicht bestätigt, 1 ohne Datei (bestätigt)",
+    );
 
     const chunks: Uint8Array[] = [];
     for await (const chunk of exporter.exportYear(2024, new Date("2026-11-29T10:00:00Z"))) chunks.push(chunk);

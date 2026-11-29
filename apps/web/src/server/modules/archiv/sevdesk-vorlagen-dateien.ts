@@ -2,9 +2,9 @@ import { SevdeskApiError, type SevdeskClient, type SevFile } from "@haben/import
 import { sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
-import type { LexofficeImportProgress } from "../../db/schema.ts";
+import type { LegacyFileState, LexofficeImportProgress } from "../../db/schema.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
-import { recordFileState } from "./dateistand.ts";
+import { latestFileStates, recordFileState } from "./dateistand.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 
 /*
@@ -22,8 +22,13 @@ import { progressMessage } from "./umzug-gemeinsam.ts";
  * Listet sevDesk einen Beleg inzwischen mit eigener Datei, obwohl seine Archivkopie keine hat, bleibt die Vorlage weg.
  *
  * Jede angehängte Datei bekommt im Dateistand eine Zeile „nachgeladen“ (Rolle „vorlage“), in derselben Transaktion: Den Beleg
- * hat Schritt 3 vorher als „ohne Datei“ festgehalten, ohne die Vorlage zu kennen, und es gilt die jüngste Zeile.
+ * hat Schritt 3 vorher als „ohne Datei“ festgehalten, ohne die Vorlage zu kennen, und es gilt die jüngste Zeile. Nicht nach
+ * einem offenen Abruffehler (die genannte eigene Datei fehlt weiter) und nicht nach „ohne Datei bestätigt“: Beides löst die
+ * Datei der Vorlage nicht auf, der Stand bleibt.
  */
+/** Stände, die die Datei der Vorlage nicht ablöst */
+const KEEP_STATE: ReadonlySet<LegacyFileState | undefined> = new Set(["abruf_fehlgeschlagen", "anhang_fehlt", "bestaetigt_ohne_datei"]);
+
 export async function importSevdeskTemplateFiles(
   actor: string,
   importId: string,
@@ -80,6 +85,7 @@ export async function importSevdeskTemplateFiles(
           .returning({ voucherId: schema.lexofficeVoucherFiles.voucherId });
         const message = `Datei aus der Vorlage ${templateId} nachgeladen.`;
         for (const { voucherId } of rows) {
+          if (KEEP_STATE.has((await latestFileStates([voucherId], tx)).get(voucherId))) continue;
           await recordFileState(tx, voucherId, { state: "nachgeladen", role: "vorlage", sourceFileId: documentId, message }, { actor, importId });
         }
         return rows;

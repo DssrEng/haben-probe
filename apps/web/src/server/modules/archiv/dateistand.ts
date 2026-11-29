@@ -108,9 +108,9 @@ export function fileCheck(statuses: readonly LegacyFileStatus[]): { ok: boolean;
 }
 
 /** Jüngster Stand je Beleg */
-export async function latestFileStates(voucherIds: string[]): Promise<Map<string, LegacyFileState>> {
+export async function latestFileStates(voucherIds: string[], tx: Tx | typeof db = db): Promise<Map<string, LegacyFileState>> {
   if (voucherIds.length === 0) return new Map();
-  const rows = await db
+  const rows = await tx
     .selectDistinctOn([schema.legacyFileStates.voucherId], { voucherId: schema.legacyFileStates.voucherId, state: schema.legacyFileStates.state })
     .from(schema.legacyFileStates)
     .where(inArray(schema.legacyFileStates.voucherId, voucherIds))
