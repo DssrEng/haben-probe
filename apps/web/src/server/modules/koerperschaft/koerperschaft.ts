@@ -4,6 +4,7 @@ import {
   isKapitalgesellschaft,
   kapgSteuern,
   mindestHebesatz,
+  STEUER_KONTEN,
   steuerKonten,
   type KapgSteuerAngaben,
   type KapgSteuern,
@@ -149,8 +150,9 @@ async function merge(actor: string, year: number, patch: Record<string, unknown>
 /**
  * Steht im Jahr eine Steuerrückstellung? Gezählt wird jede Buchung mit Datum im Jahr, die ein Rückstellungskonto
  * (steuerKonten) im Haben bebucht, auch eine von Hand. Nicht dazu gehören die Eröffnung (Bestand aus dem Vorjahr), eine
- * Gegenbuchung und eine Buchung, die noch im selben Jahr storniert ist. Zahlung und Auflösung einer Rückstellung des
- * Vorjahres stehen im Soll. Die Konten gelten je Kontenrahmen der Buchung, nicht der Firma von heute. Den offenen
+ * Gegenbuchung, eine Buchung, die noch im selben Jahr storniert ist, und eine Rückstellung für Vorjahre, etwa nach einer
+ * Betriebsprüfung: Sie trägt im Soll ein Steuerkonto für Vorjahre (STEUER_KONTEN) und hängt nicht an den Angaben des
+ * Jahres. Zahlung und Auflösung einer Rückstellung des Vorjahres stehen im Soll. Die Konten gelten je Kontenrahmen der Buchung, nicht der Firma von heute. Den offenen
  * Betrag einer Rückstellung für den Bankabgleich rechnet `offeneRueckstellung` in bank/steuerzahlung.ts, das ist eine
  * andere Frage.
  */
@@ -158,16 +160,22 @@ async function rueckstellungGebucht(year: number): Promise<boolean> {
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const storno = alias(schema.journalEntries, "storno");
+  const vorjahre = alias(schema.journalLines, "vorjahre");
   const alle: Kontenrahmen[] = ["SKR03", "SKR04"];
   const konten = alle.map((kontenrahmen) => {
     const k = steuerKonten(kontenrahmen);
     return and(eq(e.kontenrahmen, kontenrahmen), inArray(l.account, [k.rueckstellungKst, k.rueckstellungGewst]));
+  });
+  const vorjahresKonten = alle.map((kontenrahmen) => {
+    const k = STEUER_KONTEN[kontenrahmen];
+    return and(eq(e.kontenrahmen, kontenrahmen), inArray(vorjahre.account, [k.kstVorjahre, k.soliVorjahre, k.gewstVorjahre]));
   });
   const [row] = await db
     .select({ id: e.id })
     .from(e)
     .innerJoin(l, eq(l.entryId, e.id))
     .leftJoin(storno, and(eq(storno.reversesId, e.id), lte(storno.date, `${year}-12-31`)))
+    .leftJoin(vorjahre, and(eq(vorjahre.entryId, e.id), gt(vorjahre.debit, 0), or(...vorjahresKonten)))
     .where(
       and(
         gte(e.date, `${year}-01-01`),
@@ -175,6 +183,7 @@ async function rueckstellungGebucht(year: number): Promise<boolean> {
         ne(e.sourceType, "eroeffnung"),
         isNull(e.reversesId),
         isNull(storno.id),
+        isNull(vorjahre.id),
         gt(l.credit, 0),
         or(...konten),
       ),
