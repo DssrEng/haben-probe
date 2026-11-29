@@ -1,4 +1,4 @@
-import { tageBis } from "@haben/core";
+import { fristUeberfaellig, tageBis } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -122,7 +122,7 @@ function Gruppe({ titel, fristen, today, leer, kurz }: { titel: string; fristen:
 function FristenPage() {
   const { today, fristen } = Route.useLoaderData();
   const bald = (f: Frist) => tageBis(f.datum, today) <= 30;
-  const ueberfaellig = fristen.filter((f) => f.status === "offen" && f.datum < today);
+  const ueberfaellig = fristen.filter((f) => fristUeberfaellig(f, today));
   const naechste = fristen.filter((f) => f.status !== "erledigt" && f.datum >= today && bald(f));
   const spaeter = fristen.filter((f) => f.status !== "erledigt" && !bald(f));
   const erledigt = fristen.filter((f) => f.status === "erledigt").reverse();

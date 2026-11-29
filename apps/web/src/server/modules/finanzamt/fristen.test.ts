@@ -157,6 +157,19 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     expect(ids.filter((id) => /^(euer|est|vz)-/.test(id))).toEqual([]);
   });
 
+  it("überfällig für die Übersicht: wie auf der Seite Fristen, ohne die Voranmeldung des Zeitraums, Einsprüche und das Zertifikat (#2103)", async () => {
+    await sql`insert into elster_certificates (filename, ciphertext, valid_until) values ('max.pfx', ${crypto.encrypt(new Uint8Array([1]))}, '2026-11-01')`;
+    const heute = "2026-11-29";
+    const alle = await fristen.listFristen(heute);
+    // Das abgelaufene Zertifikat steht offen in der Liste, ist aber nicht dabei (eigene Aufgabe auf der Übersicht)
+    expect(alle.some((f) => f.art === "zertifikat" && f.status === "offen" && f.datum < heute)).toBe(true);
+    const ids = (await fristen.ueberfaelligeFristen(heute, { year: 2026, month: 10 })).map((f) => f.id);
+    expect(ids).toEqual(["ustva-2026-07", "ustva-2026-08", "ustva-2026-09"]);
+    // Am Tag der Frist der Voranmeldung Oktober (10.11.) noch nicht überfällig, ein Zeitraum später schon
+    expect((await fristen.ueberfaelligeFristen("2026-11-10", { year: 2026, month: 9 })).map((f) => f.id)).toEqual(["ustva-2026-07", "ustva-2026-08"]);
+    expect((await fristen.ueberfaelligeFristen(heute, { year: 2026, month: 9 })).map((f) => f.id)).toContain("ustva-2026-10");
+  });
+
   // Dieselbe Regel für Fristen, Übersicht und /umsatzsteuer (#2103): Was die Fristen überfällig nennen, öffnet /umsatzsteuer
   // zuerst, unabhängig von Rechtsform und Versteuerung; die Regel hängt nur am ersten Buchungsmonat und am Zeitraum
   describe.each([

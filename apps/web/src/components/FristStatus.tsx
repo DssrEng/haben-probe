@@ -1,4 +1,4 @@
-import { tageBis } from "@haben/core";
+import { fristUeberfaellig, tageBis } from "@haben/core";
 import { relativeDays } from "../lib/format.ts";
 import { Status } from "./Status.tsx";
 
@@ -17,7 +17,7 @@ export function FristStatus({ frist, today }: { frist: { status: "offen" | "erle
     );
   return (
     <Status tone={tage <= 7 ? "warn" : "neutral"} emphasis={tage <= 7 ? "urgent" : undefined} detail={relativeDays(tage)}>
-      {tage < 0 ? "Überfällig" : "Offen"}
+      {fristUeberfaellig(frist, today) ? "Überfällig" : "Offen"}
     </Status>
   );
 }

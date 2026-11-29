@@ -47,7 +47,7 @@ import { abgleichIssues, kleinunternehmerStand, vatAbgleich } from "../modules/a
 import { elsterClient, elsterMode } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
-import { listFristen, openAppealDeadlines } from "../modules/finanzamt/index.ts";
+import { openAppealDeadlines, ueberfaelligeFristen } from "../modules/finanzamt/index.ts";
 import { pendingDepreciation } from "../modules/buchhaltung/index.ts";
 import { today } from "../today.ts";
 import {
@@ -201,13 +201,8 @@ export const getOverview = createServerFn({ method: "GET" })
       companyIssues: companyIssues(company),
       companyName: company.name,
       mode: elsterMode(),
-      /**
-       * Überfällige Fristen wie auf der Seite Fristen (#2103), ohne die, für die die Übersicht eine eigene Aufgabe hat:
-       * die Voranmeldung des Zeitraums, Einsprüche und das Zertifikat
-       */
-      fristenUeberfaellig: (await listFristen(today(now)))
-        .filter((f) => f.status === "offen" && f.datum < today(now) && f.id !== `ustva-${periodKey(period)}` && f.art !== "einspruch" && f.art !== "zertifikat")
-        .map((f) => ({ id: f.id, titel: f.titel, datum: f.datum })),
+      /** Überfällige Fristen ohne die, für die die Übersicht eine eigene Aufgabe hat (#2103) */
+      fristenUeberfaellig: (await ueberfaelligeFristen(today(now), period)).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum })),
       /** USt-IdNrn. von EU-Kunden, die das BZSt nicht gültig nennt (#1489) */
       ustIdUngueltig: (await ungueltigeUstIdNrn(today(now))).map((u) => ({ contactId: u.contactId, kontakt: u.kontakt, nummer: u.nummer, meldung: u.meldung })),
     };
