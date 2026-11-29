@@ -29,6 +29,7 @@ describe("Breite Tabellen nur über ScrollTable oder ScrollBox", () => {
     ['<div className="card"><table className="report-table"><tbody /></table></div>', "in einer Karte"],
     ['<div className="table-scroll"><ScrollTable className="report-table" /></div>', "eigener Rahmen um ScrollTable"],
     ['<div className="table-scroll weitere" />', "eigener Rahmen mit weiterer Klasse"],
+    ['<ScrollTable className="data-table"><tbody /></ScrollTable>', "data-table als ScrollTable, scrollt nie selbst"],
   ])("meldet %s (%s)", (source) => {
     expect(findings(source)).toBe(1);
   });
