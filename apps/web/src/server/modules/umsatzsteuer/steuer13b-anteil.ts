@@ -41,10 +41,11 @@ export async function gesamt13b(tx: Tx, documentId: string): Promise<Steuer13b> 
 /**
  * Was die Umbuchungen zu diesem Beleg schon in die Voranmeldung gebracht haben: Steuer und Bemessungsgrundlage an der
  * Umsatzsteuer § 13b, die Vorsteuer § 13b, mit Gegenbuchungen netto. Gelesen werden Zuordnungen, Verrechnungen,
- * Ausbuchungen und Freigaben des Belegs; `ohneFreigabeAb` lässt die Freigabe zum Ausführungstag weg, die beim Buchen schon
- * im Journal steht (wie bisherUmgebucht in vorsteuer-anteile.ts).
+ * Ausbuchungen und Freigaben des Belegs; `vor` nur Umbuchungen vor diesem Tag: ohne die Freigabe zum Ausführungstag, die
+ * beim Buchen schon im Journal steht, und ohne die Gegenbuchung einer Aufhebung nach der Ausführung, deren Zuordnung das
+ * Ziel bis zur Ausführung weiter als gezahlt zählt (wie bisherUmgebucht in vorsteuer-anteile.ts).
  */
-export async function bisher13b(tx: Tx, documentId: string, ohneFreigabeAb: string | null = null): Promise<Steuer13b> {
+export async function bisher13b(tx: Tx, documentId: string, vor: string | null = null): Promise<Steuer13b> {
   const [row] = await tx.execute<{ tax: number; base: number; abziehbar: number }>(sql`
     select coalesce(sum(l.credit - l.debit) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::int as tax,
            coalesce(sum(coalesce(l.basis, 0)) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::int as base,
@@ -55,7 +56,7 @@ export async function bisher13b(tx: Tx, documentId: string, ohneFreigabeAb: stri
          or (e.source_type = 'verrechnung' and e.source_id in (select id from document_settlements where document_id = ${documentId}))
          or (e.source_type = 'ausbuchung' and e.source_id in (select id from write_offs where document_id = ${documentId}))
          or (e.source_type = 'freigabe' and e.source_id = ${documentId}))
-       and not (e.source_type = 'freigabe' and ${ohneFreigabeAb}::date is not null and e.date >= ${ohneFreigabeAb}::date)`);
+       and (${vor}::date is null or e.date < ${vor}::date)`);
   return row ? { base: Number(row.base), tax: Number(row.tax), abziehbar: Number(row.abziehbar) } : NULL13B;
 }
 
