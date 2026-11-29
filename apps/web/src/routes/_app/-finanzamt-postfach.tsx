@@ -48,13 +48,14 @@ export function Postfach({ data }: { data: Data }) {
     });
   }
 
-  const autoAn = auto.enabled && <AutoAbrufAn auto={auto} busy={busy} onAus={() => void turnOff()} />;
   // Mit ERiC, aber ohne eigene Hersteller-ID nimmt ERiC keinen Abruf an, auch keinen zum Test (#2156). Ein früher
-  // eingeschalteter automatischer Abruf lässt sich trotzdem ausschalten, das löscht die gespeicherte PIN.
-  if (sendeStand(data) === "ohne-hersteller-id") {
+  // eingeschalteter automatischer Abruf ruht dann, lässt sich aber ausschalten; das löscht die gespeicherte PIN.
+  const ohneId = sendeStand(data) === "ohne-hersteller-id";
+  const autoAn = auto.enabled && <AutoAbrufAn auto={auto} ruht={ohneId} busy={busy} onAus={() => void turnOff()} />;
+  if (ohneId) {
     return (
       <div className="grid-main">
-        <Bescheide data={data} />
+        <Bescheide data={data} abrufbar={false} />
         <section className="card" aria-labelledby="postfach-abruf-heading">
           <h2 id="postfach-abruf-heading">Postfach abrufen</h2>
           <HerstellerIdFehlt zum="Abrufen" />
@@ -67,7 +68,7 @@ export function Postfach({ data }: { data: Data }) {
 
   return (
     <div className="grid-main">
-      <Bescheide data={data} />
+      <Bescheide data={data} abrufbar />
       <form ref={form} className="card" onSubmit={onSubmit} aria-label="Postfach abrufen" noValidate>
         <h2>Postfach abrufen</h2>
         <p className="small muted" style={{ margin: 0 }}>
@@ -109,14 +110,16 @@ export function Postfach({ data }: { data: Data }) {
   );
 }
 
-function Bescheide({ data }: { data: Data }) {
+/** `abrufbar`: Gibt es den Knopf „Postfach abrufen“? Ohne eigene Hersteller-ID verweist der Leerzustand nicht darauf */
+function Bescheide({ data, abrufbar }: { data: Data; abrufbar: boolean }) {
   return (
     <section className="card" aria-labelledby="postfach-heading">
       <h2 id="postfach-heading">Bescheide aus dem ELSTER-Postfach</h2>
       {data.documents.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
-          Noch nichts abgeholt. Mit „Postfach abrufen“ holst du Bescheide (wenn du in Mein ELSTER der elektronischen Bekanntgabe zugestimmt hast) und
-          Mitteilungen des Finanzamts hierher.
+          Noch nichts abgeholt.
+          {abrufbar &&
+            " Mit „Postfach abrufen“ holst du Bescheide (wenn du in Mein ELSTER der elektronischen Bekanntgabe zugestimmt hast) und Mitteilungen des Finanzamts hierher."}
         </p>
       ) : (
         <ScrollTable className="report-table">
@@ -166,7 +169,9 @@ function Bescheide({ data }: { data: Data }) {
   );
 }
 
-function AutoAbrufAn({ auto, busy, onAus }: { auto: Data["autoFetch"]; busy: boolean; onAus: () => void }) {
+/** `ruht`: ohne eigene Hersteller-ID läuft der Hintergrundjob nicht (`postfach.ts`), der Abruf bleibt aber eingeschaltet */
+function AutoAbrufAn({ auto, ruht, busy, onAus }: { auto: Data["autoFetch"]; ruht: boolean; busy: boolean; onAus: () => void }) {
+  const seit = auto.since ? ` seit ${formatDate(auto.since)}` : "";
   return (
     <div
       className="banner banner-info"
@@ -174,7 +179,7 @@ function AutoAbrufAn({ auto, busy, onAus }: { auto: Data["autoFetch"]; busy: boo
       style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}
     >
       <span>
-        Automatischer Abruf ist an{auto.since ? ` seit ${formatDate(auto.since)}` : ""}.
+        {ruht ? `Automatischer Abruf ist eingeschaltet${seit}, läuft ohne eigene Hersteller-ID aber nicht.` : `Automatischer Abruf ist an${seit}.`}
         {auto.lastLive ? ` Letzter Abruf ${formatDateTime(auto.lastLive.createdAt)}${auto.lastLive.ok ? "" : ` (Fehler: ${auto.lastLive.message})`}.` : ""}
       </span>
       <button type="button" className="btn btn-danger" disabled={busy} onClick={onAus}>
