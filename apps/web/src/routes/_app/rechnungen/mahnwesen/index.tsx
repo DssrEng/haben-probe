@@ -50,7 +50,7 @@ function DunningPage() {
                 </div>
                 <div>{invoice.customer}</div>
                 <div className="small">
-                  {daysOverdue(invoice.dueDate, today)} Tage
+                  {daysOverdue(invoice.dueDate, today)} Tage<span className="overdue-word"> überfällig</span>
                   <div className="muted">fällig {formatDate(invoice.dueDate)}</div>
                 </div>
                 <div className="num">{formatEuro(invoice.open)}</div>
