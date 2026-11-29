@@ -51,13 +51,17 @@ describe("Postfach abrufen je nach Einrichtung (#2156)", () => {
     expect(html).not.toContain("<button");
     // „Rufe das Postfach erneut ab“ ginge nicht
     expect(html).not.toContain("noch nicht bestätigt");
-    // Die Bescheide bleiben
+    // Die Bescheide bleiben; der Leerzustand verweist nicht auf den Knopf, den es dann nicht gibt
     expect(html).toContain("Bescheide aus dem ELSTER-Postfach");
+    expect(html).toContain("Noch nichts abgeholt.");
+    expect(html).not.toContain("Mit „Postfach abrufen“");
   });
 
-  it("ohne Hersteller-ID lässt sich ein früher eingeschalteter automatischer Abruf noch ausschalten", () => {
+  it("ohne Hersteller-ID: ein früher eingeschalteter automatischer Abruf ruht und lässt sich noch ausschalten", () => {
     const html = postfach(OHNE_ID, { enabled: true, since: "2026-10-01", lastLive: null });
-    expect(html).toContain("Automatischer Abruf ist an seit 01.10.2026.");
+    // Der Hintergrundjob läuft ohne eigene Hersteller-ID nicht (`postfach.ts`)
+    expect(html).toContain("Automatischer Abruf ist eingeschaltet seit 01.10.2026, läuft ohne eigene Hersteller-ID aber nicht.");
+    expect(html).not.toContain("Automatischer Abruf ist an");
     expect(html).toContain(">Ausschalten</button>");
     expect(html).not.toContain("Zertifikats-PIN");
   });
@@ -68,6 +72,13 @@ describe("Postfach abrufen je nach Einrichtung (#2156)", () => {
     expect(html).toMatch(/<input type="checkbox" checked=""\/>Nur Testübermittlung/);
     expect(html).toContain(">Testweise abrufen</button>");
     expect(html).toContain("1 Abholung noch nicht bestätigt.");
+    expect(html).toContain("Noch nichts abgeholt. Mit „Postfach abrufen“ holst du Bescheide");
     expect(html).not.toContain("Hersteller-ID beantragen");
+  });
+
+  it("mit Hersteller-ID: eingeschalteter automatischer Abruf wie bisher", () => {
+    const html = postfach(BEREIT, { enabled: true, since: "2026-10-01", lastLive: null });
+    expect(html).toContain("Automatischer Abruf ist an seit 01.10.2026.");
+    expect(html).toContain(">Ausschalten</button>");
   });
 });
