@@ -1433,6 +1433,42 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
   }
 });
 
+// Archiv › Dateien: Das Raster richtet sich nach der Tabelle wie bei den Belegen; neben der Seitenleiste hatte „Datei“ nur
+// wenige Pixel. Die Datei wird danach an den Triggern vorbei entfernt wie die Daten der sevDesk-Tests.
+test("Archiv › Dateien: Spalte „Datei“ neben der Seitenleiste breit genug", async () => {
+  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sha256 = "e2".repeat(32);
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      await tx`insert into archive_files (kind, year, filename, sha256, mime_type, size)
+        values ('sonstiges', 2019, 'Erfundener-Jahresabschluss-2019.pdf', ${sha256}, 'application/pdf', 182400)`;
+    });
+    const vorher = page.viewportSize();
+    for (const width of [1440, 1000, 900, 800]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go("/archiv?ansicht=dateien");
+      const breiten = await page.locator(".table-row", { hasText: "Erfundener-Jahresabschluss-2019.pdf" }).evaluate((row) => {
+        const datei = [...row.children].find((cell) => cell.textContent?.includes("Erfundener-Jahresabschluss"))!;
+        const zellen = [...row.children].filter((cell) => getComputedStyle(cell).display !== "none");
+        return {
+          datei: datei.getBoundingClientRect().width,
+          ueberstand: Math.max(...zellen.map((cell) => cell.getBoundingClientRect().right)) - row.getBoundingClientRect().right,
+        };
+      });
+      expect(breiten.datei, `Datei bei ${width} px`).toBeGreaterThanOrEqual(120);
+      expect(breiten.ueberstand, `keine Spalte ragt aus der Zeile bei ${width} px`).toBeLessThanOrEqual(0.5);
+    }
+    if (vorher) await page.setViewportSize(vorher);
+  } finally {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from archive_files where sha256 = ${sha256}`;
+    });
+    await sql.end();
+  }
+});
+
 // #888: Widerspricht ein später abgerufener Kontostamm der Entscheidung von Hand, klärt nur noch die Art des Kontostamms;
 // die Rückfrage nennt nur Kennzahlen, die für die Gutschrift stimmen (hier 7 %: Kz 86, nicht Kz 81). Daten in 2018, danach entfernt.
 test("sevDesk-Gutschrift auf Buchungskonto: Widerspruch zum Kontostamm bietet nur dessen Art an, Rückfrage bei 7 %", async () => {
