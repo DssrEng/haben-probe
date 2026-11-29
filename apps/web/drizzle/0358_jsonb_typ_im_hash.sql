@@ -144,8 +144,8 @@ BEGIN
       -- Zeile, die beim Update fehlte. Der maßgebliche Eintrag nennt jede weggelassene Spalte der Tabelle, auch mit null;
       -- fehlt eine oder gibt es ihn nicht, ist das „Zeile ohne Hash“. Kommt später eine weggelassene Spalte dazu, braucht
       -- ihre Migration einen Nachtrag wie 0356. Zeilen ganz ohne Eintrag meldet schon der Abgleich oben.
-      -- Bei jsonb vergleicht er auch den JSON-Typ (0357), wenn der maßgebliche Eintrag ihn unter omitted_jsonb_type nennt;
-      -- Einträge von vor 0357 tragen ihn nicht.
+      -- Bei jsonb vergleicht er auch den JSON-Typ (0358), wenn der maßgebliche Eintrag ihn unter omitted_jsonb_type nennt;
+      -- Einträge von vor 0358 tragen ihn nicht.
       IF weggelassen IS NOT NULL THEN
         RETURN QUERY EXECUTE format($q$
           WITH e AS (

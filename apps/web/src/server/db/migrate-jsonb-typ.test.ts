@@ -10,7 +10,7 @@ import { testDatabaseUrl } from "../test-db.ts";
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
 /*
- * Migration „JSON-Typ im Hash“ (#2133, 0357): Einträge von vorher nennen den JSON-Typ von vast_requests.abholung nicht.
+ * Migration „JSON-Typ im Hash“ (#2133, 0358): Einträge von vorher nennen den JSON-Typ von vast_requests.abholung nicht.
  * Die Prüfung vergleicht ihn nur, wenn der maßgebliche Eintrag ihn nennt: kein Fehlalarm auf dem Bestand, und für Zeilen
  * von vor dem Update bleibt der Typ ungeprüft, wie in docs/buchhaltung.md unter „Nicht abgedeckt“.
  */
@@ -43,7 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: JSON-Typ weggelassener jsonb-Spalt
       return (await problems(tx)).filter((p) => p.tabelle === "vast_requests").map((p) => p.befund);
     });
 
-  /** Frische Datenbank bis vor 0357, Abrufe mit Objekt, SQL NULL und JSON null, dann das Update */
+  /** Frische Datenbank bis vor 0358, Abrufe mit Objekt, SQL NULL und JSON null, dann das Update */
   beforeAll(async () => {
     const name = decodeURIComponent(new URL(testDatabaseUrl!).pathname.slice(1));
     const admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });

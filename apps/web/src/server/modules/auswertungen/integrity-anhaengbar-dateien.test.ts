@@ -145,7 +145,7 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
   });
 
   // jsonb (#2133): Der Hash geht über den Text (->>), damit bleiben Objekt und JSON-String mit genau seinem Text gleich, ebenso
-  // SQL NULL und JSON null. Seit 0357 steht der JSON-Typ der Spalte daneben unter omitted_jsonb_type.
+  // SQL NULL und JSON null. Seit 0358 steht der JSON-Typ der Spalte daneben unter omitted_jsonb_type.
   async function abruf(abholung: string | null) {
     const [r] = await sql`insert into vast_requests (person, idnr, year, test, ok, code, message, request_xml, response_xml,
         server_response_xml, abholung)
