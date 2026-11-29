@@ -12,7 +12,7 @@ import {
   type Prozent,
   type VatPeriod,
 } from "@haben/core";
-import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { entnahmeZeilen } from "./entnahme-zeilen.ts";
 import { gutschriftAnteile } from "./gutschrift.ts";
@@ -68,8 +68,8 @@ export async function vorsteuerAusBelegen(period: VatPeriod, q: Db | Tx) {
         gespeicherterAnteil({ vorsteuerAbzug, vorsteuerAnteil }, satzAnteil),
       ),
     }));
-  // Innergemeinschaftlicher Erwerb ebenso, nach Belegdatum auch bei Ist-Versteuerung: Die Steuer entsteht mit Ausstellung
-  // der Rechnung, spätestens mit Ablauf des Folgemonats (§ 13 Abs. 1 Nr. 6 UStG), nicht mit der Zahlung
+  // Innergemeinschaftlicher Erwerb ebenso, nach dem Buchungstag auch bei Ist-Versteuerung: Die Steuer entsteht mit
+  // Ausstellung der Rechnung, spätestens mit Ablauf des Folgemonats (§ 13 Abs. 1 Nr. 6 UStG, #2139), nicht mit der Zahlung
   const igErwerb: IgErwerbSource[] = amounts
     .filter((a) => a.reverseCharge === "ig_erwerb")
     .map(({ privateShare, vorsteuerAbzug, vorsteuerAnteil, satzAnteil, reverseCharge: _rc, erstattetBezahltes: _e, sign, ...a }) => ({
@@ -95,7 +95,7 @@ export async function vorsteuerAusBelegen(period: VatPeriod, q: Db | Tx) {
 /** Gebuchte Originalbeträge und Gegenbuchungen im angefragten Zeitraum. */
 async function belegBetraege(period: VatPeriod, q: Db | Tx) {
   const { start, end } = periodRange(period);
-  // Belege nach Belegdatum; ein Storno (#237) zählt mit umgekehrtem Vorzeichen im Monat des Stornos (§ 17 Abs. 1 UStG)
+  // Belege nach Buchungstag; ein Storno (#237) zählt mit umgekehrtem Vorzeichen im Monat des Stornos (§ 17 Abs. 1 UStG)
   const documentColumns = {
     documentId: schema.documents.id,
     supplier: schema.documents.supplierName,
@@ -111,18 +111,17 @@ async function belegBetraege(period: VatPeriod, q: Db | Tx) {
     reverseCharge: schema.documents.reverseCharge,
     category: belegKategorieSql(schema.documents.id, schema.documents.category),
   };
+  // Am Buchungstag wie das Journal: bei § 13b und Erwerb der Tag, an dem die Steuer entsteht (#2137, #2139), sonst das Belegdatum
+  const buchungstag = sql<string>`coalesce(${schema.journalEntries.date}, ${schema.documents.documentDate})`;
   const booked = await q
-    .select({ ...documentColumns, date: schema.documents.documentDate })
+    .select({ ...documentColumns, date: buchungstag })
     .from(schema.documentAmounts)
     .innerJoin(schema.documents, eq(schema.documents.id, schema.documentAmounts.documentId))
-    .where(
-      and(
-        eq(schema.documents.status, "gebucht"),
-        gte(schema.documents.documentDate, start),
-        lt(schema.documents.documentDate, end),
-        isNull(schema.documents.lexofficeVoucherId),
-      ),
-    );
+    .leftJoin(
+      schema.journalEntries,
+      and(eq(schema.journalEntries.sourceType, "document"), eq(schema.journalEntries.sourceId, schema.documents.id), isNull(schema.journalEntries.reversesId)),
+    )
+    .where(and(eq(schema.documents.status, "gebucht"), gte(buchungstag, start), lt(buchungstag, end), isNull(schema.documents.lexofficeVoucherId)));
   const cancelled = await q
     .select({ ...documentColumns, date: schema.documentCancellations.date })
     .from(schema.documentAmounts)

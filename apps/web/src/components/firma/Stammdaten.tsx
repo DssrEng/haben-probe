@@ -1,6 +1,8 @@
 import { BUNDESLAENDER } from "@haben/core";
+import type { ChangeEvent } from "react";
 import type { loadCompany } from "../../server/modules/stammdaten/index.ts";
 import { Field } from "../Field.tsx";
+import { EinklappAbschnitt } from "./EinklappAbschnitt.tsx";
 
 type Firma = Awaited<ReturnType<typeof loadCompany>>;
 
@@ -20,7 +22,7 @@ export function Unternehmen({
       <h3 id="company-basics">Unternehmen</h3>
       <div className="form-row cols-2">
         <Field label="Name">{(control) => <input {...control} name="name" defaultValue={company.name} autoComplete="organization" />}</Field>
-        <Field label="Art des Betriebs (Anlage EÜR) bzw. Gegenstand des Unternehmens">
+        <Field label="Art des Betriebs" hint="Für die Anlage EÜR, bei GmbH und UG der Gegenstand des Unternehmens">
           {(control) => <input {...control} name="taetigkeit" defaultValue={company.taetigkeit} placeholder="z. B. Softwareentwicklung" maxLength={100} />}
         </Field>
       </div>
@@ -28,7 +30,7 @@ export function Unternehmen({
         <Field label="E-Mail" error={error("email")}>
           {(control) => <input {...control} name="email" type="email" value={email} onChange={(e) => onEmail(e.target.value)} autoComplete="email" />}
         </Field>
-        <Field label="Telefon (Pflicht für XRechnung)">
+        <Field label="Telefon" hint="Pflicht für XRechnung">
           {(control) => <input {...control} name="telefon" type="tel" defaultValue={company.telefon} autoComplete="tel" />}
         </Field>
       </div>
@@ -63,5 +65,111 @@ export function Anschrift({ company }: { company: Firma }) {
         </Field>
       </div>
     </section>
+  );
+}
+
+export type PostanschriftWerte = Record<"adresszusatz" | "strasse" | "plz" | "ort", string>;
+
+export const postanschriftAus = (company: Firma): PostanschriftWerte => ({
+  adresszusatz: company.postanschriftAdresszusatz,
+  strasse: company.postanschriftStrasse,
+  plz: company.postanschriftPlz,
+  ort: company.postanschriftOrt,
+});
+
+/** Halbe Postanschrift: Straße, PLZ und Ort nur zusammen, wie der Server und CHECK company_postanschrift_ganz (#923) */
+export function postanschriftFehler(werte: PostanschriftWerte): Record<"postanschrift-strasse" | "postanschrift-plz", string | null> {
+  const teile = [werte.strasse, werte.plz, werte.ort].map((teil) => teil.trim() !== "");
+  return {
+    "postanschrift-strasse": new Set(teile).size > 1 ? "Straße, PLZ und Ort angeben oder alle drei leer lassen." : null,
+    "postanschrift-plz": /^(\d{5})?$/.test(werte.plz.trim()) ? null : "PLZ hat fünf Ziffern.",
+  };
+}
+
+/** Wie die Absenderzeile der Belege: Name · Zusatz · Straße · PLZ Ort; ohne eigene Straße die Anschrift oben */
+export function absenderzeile(name: string, werte: PostanschriftWerte, firma: { strasse: string; plz: string; ort: string }): string {
+  const eigene = werte.strasse.trim() !== "";
+  const strasse = eigene ? werte.strasse : firma.strasse;
+  const ort = [eigene ? werte.plz : firma.plz, eigene ? werte.ort : firma.ort]
+    .map((teil) => teil.trim())
+    .filter(Boolean)
+    .join(" ");
+  return [name, werte.adresszusatz, strasse, ort]
+    .map((teil) => teil.trim())
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * Abweichende Postanschrift (#923): eingeklappt unter der Anschrift, die Felder in der Reihenfolge des Belegs. Sie steht auf
+ * Rechnung, Angebot, Auftragsbestätigung, Lieferschein und Mahnung; ELSTER, Lohn und Bescheinigungen nehmen die Anschrift oben.
+ */
+export function Postanschrift({
+  company,
+  werte,
+  onWerte,
+  error,
+  offen,
+  onOffen,
+}: {
+  company: Firma;
+  werte: PostanschriftWerte;
+  onWerte: (werte: PostanschriftWerte) => void;
+  error: (name: "postanschrift-strasse" | "postanschrift-plz") => string | undefined;
+  offen: boolean;
+  onOffen: (offen: boolean) => void;
+}) {
+  const setze = (feld: keyof PostanschriftWerte) => (event: ChangeEvent<HTMLInputElement>) => onWerte({ ...werte, [feld]: event.target.value });
+  const eigene = [werte.adresszusatz, werte.strasse].some((teil) => teil.trim() !== "");
+  const kurz = eigene
+    ? [werte.adresszusatz, werte.strasse, [werte.plz, werte.ort].join(" ")]
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .join(" · ")
+    : "keine";
+  return (
+    <EinklappAbschnitt id="company-postanschrift" titel="Abweichende Postanschrift" kurz={kurz} offen={offen} onOffen={onOffen}>
+      <p className="field-hint">
+        Für Rechnung, Angebot, Auftragsbestätigung, Lieferschein und Mahnung, etwa „c/o“ bei einem Dienstleister oder ein Postfach. Leer steht dort die
+        Anschrift oben; ELSTER, Lohn und Bescheinigungen nehmen immer die Anschrift oben.
+      </p>
+      <Field label="Adresszusatz">
+        {(control) => (
+          <input
+            {...control}
+            name="postanschriftAdresszusatz"
+            value={werte.adresszusatz}
+            onChange={setze("adresszusatz")}
+            maxLength={100}
+            autoComplete="section-post address-line2"
+          />
+        )}
+      </Field>
+      <Field label="Straße und Hausnummer oder Postfach" error={error("postanschrift-strasse")}>
+        {(control) => (
+          <input
+            {...control}
+            name="postanschriftStrasse"
+            value={werte.strasse}
+            onChange={setze("strasse")}
+            maxLength={200}
+            autoComplete="section-post address-line1"
+          />
+        )}
+      </Field>
+      <div className="form-row cols-place">
+        <Field label="PLZ" error={error("postanschrift-plz")}>
+          {(control) => (
+            <input {...control} name="postanschriftPlz" value={werte.plz} onChange={setze("plz")} inputMode="numeric" autoComplete="section-post postal-code" />
+          )}
+        </Field>
+        <Field label="Ort">
+          {(control) => (
+            <input {...control} name="postanschriftOrt" value={werte.ort} onChange={setze("ort")} maxLength={100} autoComplete="section-post address-level2" />
+          )}
+        </Field>
+      </div>
+      <p className="field-hint">Absenderzeile auf den Belegen: {absenderzeile(company.name, werte, company)}</p>
+    </EinklappAbschnitt>
   );
 }
