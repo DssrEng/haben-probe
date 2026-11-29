@@ -262,7 +262,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Anhänge an Rechnungsentwürfen (#2
       }
     }
 
-    /** Hält die Zeilensperre der Rechnung in einer eigenen Verbindung, bis die zurückgegebene Funktion sie löst */
+    /** Hält die Zeilensperre der Rechnung in einer eigenen Verbindung, bis die zurückgegebene Funktion sie löst (mehrfach aufrufbar) */
     async function holdInvoiceLock(id: string) {
       let release!: () => void;
       const held = new Promise<void>((r) => (release = r));
@@ -275,10 +275,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Anhänge an Rechnungsentwürfen (#2
         await held;
       });
       await isLocked;
-      return async () => {
-        release();
-        await holder;
-        await holderSql.end();
+      let ended: Promise<void> | undefined;
+      return () => {
+        ended ??= (async () => {
+          release();
+          await holder;
+          await holderSql.end();
+        })();
+        return ended;
       };
     }
 
@@ -286,16 +290,21 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Anhänge an Rechnungsentwürfen (#2
       const { id } = await draft();
       const t = await token(["rechnungen:entwuerfe"]);
       const release = await holdInvoiceLock(id);
-      const finalizing = invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
-      await waiting(1);
-      // Die Prüfung im Handler sieht noch den Entwurf, dann wartet addInvoiceAttachment auf die Sperre
-      const uploading = upload(t, id, pdf("im Rennen"));
-      await waiting(2);
-      await release();
-      await finalizing;
-      const result = await uploading;
-      expect(result.status, JSON.stringify(result.json)).toBe(409);
-      expect(await invoices.listInvoiceAttachments(id)).toEqual([]);
+      try {
+        const finalizing = invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+        await waiting(1);
+        // Die Prüfung im Handler sieht noch den Entwurf, dann wartet addInvoiceAttachment auf die Sperre
+        const uploading = upload(t, id, pdf("im Rennen"));
+        await waiting(2);
+        await release();
+        await finalizing;
+        const result = await uploading;
+        expect(result.status, JSON.stringify(result.json)).toBe(409);
+        expect(await invoices.listInvoiceAttachments(id)).toEqual([]);
+      } finally {
+        // Scheitert das Warten, bliebe die Sperre sonst offen und das Leeren vor dem nächsten Test hinge
+        await release();
+      }
     }, 30_000);
 
     it("derselbe Anhang zweimal gleichzeitig entfernt: einmal 204, einmal 404", async () => {
@@ -303,13 +312,17 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Anhänge an Rechnungsentwürfen (#2
       const t = await token(["rechnungen:entwuerfe"]);
       const anhangId = String((await upload(t, id, pdf("doppelt"))).json!.id);
       const release = await holdInvoiceLock(id);
-      const first = send(t, "DELETE", `/rechnungen/${id}/anhaenge/${anhangId}`);
-      await waiting(1);
-      const second = send(t, "DELETE", `/rechnungen/${id}/anhaenge/${anhangId}`);
-      await waiting(2);
-      await release();
-      const results = [await first, await second];
-      expect(results.map((r) => r.status).sort()).toEqual([204, 404]);
+      try {
+        const first = send(t, "DELETE", `/rechnungen/${id}/anhaenge/${anhangId}`);
+        await waiting(1);
+        const second = send(t, "DELETE", `/rechnungen/${id}/anhaenge/${anhangId}`);
+        await waiting(2);
+        await release();
+        const results = [await first, await second];
+        expect(results.map((r) => r.status).sort()).toEqual([204, 404]);
+      } finally {
+        await release();
+      }
     }, 30_000);
   });
 });

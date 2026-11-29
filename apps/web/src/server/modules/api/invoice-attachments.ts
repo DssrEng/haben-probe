@@ -71,8 +71,9 @@ async function draftProblem(id: string, anhangId?: string): Promise<ApiResult | 
 }
 
 /**
- * Lehnt lockDraft beim Schreiben ab, weil die Rechnung seit der Prüfung festgeschrieben oder der Anhang von einer
- * anderen Anfrage entfernt wurde, antwortet die API wie bei der Prüfung davor (409 bzw. 404), nicht mit 422.
+ * Scheitert das Schreiben, weil die Rechnung seit der Prüfung festgeschrieben oder gelöscht oder der Anhang schon
+ * entfernt wurde, antwortet die API wie die Prüfung davor: 409 nach dem Festschreiben, sonst 404. Jede andere
+ * InvoiceError, etwa der elfte Anhang, geht weiter an den Router (422).
  */
 async function rejected(error: unknown, id: string, anhangId?: string): Promise<ApiResult> {
   const problem = error instanceof InvoiceError ? await draftProblem(id, anhangId) : null;
@@ -94,7 +95,9 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   if (issue) return fileProblemFailure(issue, "datei");
   try {
     const added = await addInvoiceAttachment(request.actor, id, file);
-    const attachment = (await listInvoiceAttachments(id)).find((a) => a.id === added.id)!;
+    // Entfernt eine zweite Anfrage den Anhang gleich wieder, ist er weg: 404 statt eines Absturzes
+    const attachment = (await listInvoiceAttachments(id)).find((a) => a.id === added.id);
+    if (!attachment) return notFound(ATTACHMENT_NOT_FOUND);
     return ok(attachmentOut(attachment), added.duplicate ? 200 : 201);
   } catch (error) {
     return rejected(error, id);

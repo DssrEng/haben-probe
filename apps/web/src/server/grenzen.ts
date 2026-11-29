@@ -1,5 +1,6 @@
 /*
- * Grenzen für hochgeladene Dateien an einer Stelle, ohne eigene Importe. Sie liegen in der Infrastruktur, weil auch
+ * Grenzen für hochgeladene Dateien und die Form des Einwands gegen eine Datei (FileProblem) an einer Stelle, ohne
+ * eigene Importe. Sie liegen in der Infrastruktur, weil auch
  * Module unter belege sie brauchen (Anhänge an Rechnungen, Vermerke der Umsatzsteuer), und nicht in documents.ts:
  * Hing ein Modul im Ring, las es die Grenze dort, bevor documents.ts ausgewertet war, und der Einstieg über
  * documents.ts brach mit „Cannot access MAX_DOCUMENT_SIZE before initialization“ ab (#1063).
