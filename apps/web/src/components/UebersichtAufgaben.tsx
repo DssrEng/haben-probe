@@ -1,7 +1,7 @@
 import { unterschreitungText, type Unterschreitung } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useAction } from "../lib/use-action.ts";
-import { daysUntil } from "../lib/format.ts";
+import { daysUntil, formatLongDate, relativeDays } from "../lib/format.ts";
 import type { SettingsArea } from "../lib/settings-areas.ts";
 import { useBescheidAbhaken } from "../routes/_app/-uebersicht-abhaken.ts";
 
@@ -22,7 +22,8 @@ export interface Todo {
     | "/rechnungen/mahnwesen"
     | "/finanzamt"
     | "/kontakte/$id"
-    | "/auswertungen/liquiditaet";
+    | "/auswertungen/liquiditaet"
+    | "/fristen";
   /** Bereich der Einstellungen, wenn to „/einstellungen“ ist */
   bereich?: SettingsArea;
   /** Der Kontakt, wenn to „/kontakte/$id“ ist */
@@ -45,6 +46,30 @@ export function mindestbestandAufgaben(w: Unterschreitung | null): Todo[] {
       action: "Ansehen",
       tone: "warn",
       to: "/auswertungen/liquiditaet",
+    },
+  ];
+}
+
+/**
+ * Überfällige Fristen wie auf der Seite Fristen (#2103), ohne die Voranmeldung des Zeitraums, die eine eigene Aufgabe hat:
+ * eine mit ihrem Titel, mehrere als ein Eintrag mit Zahl und der ältesten (DESIGN.md › Kennzahlen). `weitere`, wenn die
+ * Voranmeldung des Zeitraums selbst überfällig ist.
+ */
+export function fristAufgaben(fristen: { id: string; titel: string; datum: string }[], weitere: boolean): Todo[] {
+  const aelteste = [...fristen].sort((a, b) => a.datum.localeCompare(b.datum))[0];
+  if (!aelteste) return [];
+  return [
+    {
+      id: "fristen-ueberfaellig",
+      title: fristen.length === 1 ? aelteste.titel : `${fristen.length} ${weitere ? "weitere " : ""}Fristen überfällig`,
+      detail:
+        fristen.length === 1
+          ? `Überfällig ${relativeDays(daysUntil(aelteste.datum))} (${formatLongDate(aelteste.datum)})`
+          : `Die älteste seit ${formatLongDate(aelteste.datum)}: ${aelteste.titel}`,
+      frist: aelteste.datum,
+      action: "Ansehen",
+      tone: "warn",
+      to: "/fristen",
     },
   ];
 }

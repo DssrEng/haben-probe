@@ -7,11 +7,23 @@ export interface VatStatusFacts {
   /** Tag der außerhalb von Haben vermerkten Abgabe */
   filedOn: string | null;
   dueDate: string;
+  /** Zählt der Zeitraum wie bei den Fristen (`zeitraumZaehlt`)? Nur dann wird er ohne Anmeldung überfällig (#2103) */
+  pflichtig?: boolean;
 }
 
 /** Zustand einer Umsatzsteuer-Voranmeldung, auf ihrer Seite und in der Schnellsuche */
-export function VatStatus({ current, filedOn, dueDate }: VatStatusFacts) {
-  if (!current) return <Status>Noch nicht angelegt</Status>;
+export function VatStatus({ current, filedOn, dueDate, pflichtig = false }: VatStatusFacts) {
+  if (!current) {
+    // Nach der Frist wie auf der Seite Fristen „Überfällig“; am Tag der Frist noch nicht
+    const days = daysUntil(dueDate);
+    return pflichtig && days < 0 ? (
+      <Status tone="warn" emphasis="urgent" detail={relativeDays(days)}>
+        Überfällig
+      </Status>
+    ) : (
+      <Status>Noch nicht angelegt</Status>
+    );
+  }
   const berichtigt = current.berichtigt ? ", berichtigt" : "";
   if (current.status === "sent") {
     return filedOn ? (
