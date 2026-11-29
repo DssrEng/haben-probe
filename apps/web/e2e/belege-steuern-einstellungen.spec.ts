@@ -379,7 +379,9 @@ test("Version: installierte Version ohne Fehlermeldung, Update-Anleitung verlink
   await expect(card).toBeVisible();
   await expect(card).toContainText(/Installiert: v\d+\.\d+\.\d+/);
   await expect(card.getByRole("alert")).toHaveCount(0);
-  await expect(card.getByRole("link", { name: "Versionshinweise" })).toHaveAttribute(
+  // Die Karte enthält seit #2116 auch die eingesetzten Versionen mit „Versionshinweise (vX.Y.Z)“ je Zeile
+  const installiert = card.locator("p", { hasText: "Installiert:" });
+  await expect(installiert.getByRole("link", { name: "Versionshinweise" })).toHaveAttribute(
     "href",
     /^https:\/\/github\.com\/Speicherstadt\/haben\/releases\/tag\/v\d+\.\d+\.\d+/,
   );
