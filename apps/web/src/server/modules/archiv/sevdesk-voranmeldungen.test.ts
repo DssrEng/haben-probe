@@ -191,6 +191,38 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldungen aus sevDesk (Postgres)", { tim
     expect(elster(2024)).toMatchObject({ ok: false, detail: "fehlen" });
   });
 
+  // Testdaten: 2. Quartal 2023 nach Soll, ab dem 4. Quartal 2023 nach Ist (actualTaxation)
+  it("warnt im Abgleich, wo sevDesk anders versteuert hat als Haben, und stellt nichts um (Ist)", async () => {
+    await reset("ist");
+    await abruf(REPORTS);
+    const { reconciliation } = await import("./umzug-abgleich.ts");
+    const { versteuerungHinweis, years } = await reconciliation();
+    expect(versteuerungHinweis).toContain("sevDesk hat nach Soll übermittelt, Haben steht auf Ist: 2. Quartal 2023.");
+    expect(versteuerungHinweis).toContain("Seit 4. Quartal 2023 übermittelt sevDesk wie Haben nach Ist.");
+    expect(years.find((y) => y.year === 2023)!.versteuerungHinweis).toContain("In sevDesk nach Soll übermittelt: 2. Quartal 2023.");
+    expect(years.find((y) => y.year === 2024)!.versteuerungHinweis).toBeNull();
+    // Nur ein Hinweis: sperrt kein Jahr und ändert die Einstellung nicht
+    expect(years.find((y) => y.year === 2023)!.checks.map((c) => c.label)).not.toContain(expect.stringMatching(/Versteuerung/));
+    expect((await sql`select versteuerung from company`)[0]!.versteuerung).toBe("ist");
+  });
+
+  it("warnt bei Soll für jeden Zeitraum nach Ist, Lücken getrennt", async () => {
+    await reset("soll");
+    await abruf(REPORTS);
+    const { reconciliation } = await import("./umzug-abgleich.ts");
+    const { versteuerungHinweis, years } = await reconciliation();
+    expect(versteuerungHinweis).toContain("nach Ist übermittelt, Haben steht auf Soll: 4. Quartal 2023, April 2024, 1. Quartal 2026, August 2026.");
+    expect(versteuerungHinweis).not.toContain("Seit");
+    expect(years.find((y) => y.year === 2026)!.versteuerungHinweis).toContain("1. Quartal 2026, August 2026");
+    expect((await sql`select versteuerung from company`)[0]!.versteuerung).toBe("soll");
+  });
+
+  it("ohne übernommene Voranmeldung kein Hinweis", async () => {
+    await reset("soll");
+    const { reconciliation } = await import("./umzug-abgleich.ts");
+    expect((await reconciliation()).versteuerungHinweis).toBeNull();
+  });
+
   it("nimmt Antwort, Protokoll und Übersicht in den Jahresexport des Zeitraums auf", async () => {
     await reset();
     await abruf(REPORTS, ["ID_27"]);

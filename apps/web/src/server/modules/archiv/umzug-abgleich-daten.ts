@@ -1,7 +1,7 @@
 import { accountingTypeUnclear, taxTypeOf } from "../auswertungen/index.ts";
 import { effectivePayment } from "../auswertungen/index.ts";
 import { effectiveAmount, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
 import { db, schema } from "../../db/index.ts";
@@ -9,6 +9,7 @@ import { customTaxSetId } from "./sevdesk-steuerarten.ts";
 import { latestFileStateSql } from "./dateistand.ts";
 import { WITHOUT_RECEIPT } from "./umzug-belege.ts";
 import { ohneSevdeskExportBelegbildSql } from "./sevdesk-export-abgleich.ts";
+import type { SevVatTaxation } from "./sevdesk-versteuerung.ts";
 
 const TAX_TYPE = sql<string | null>`${taxTypeOf("lexoffice_vouchers")}`;
 const TAX_SUB_TYPE = sql<string | null>`lexoffice_vouchers.raw->'taxConditions'->>'taxSubType'`;
@@ -79,4 +80,19 @@ export async function reconciliationSourceFiles() {
   const sevExportFileIds = new Set(sevExportImports.flatMap((i) => i.progress.sevdeskExport?.stackFileIds ?? []));
 
   return { bbFileIds, sevExportFileIds };
+}
+
+/** Versteuerung der aus sevDesk übernommenen Voranmeldungen; ohne Angabe bleibt eine Voranmeldung außen vor */
+export async function reconciliationVatTaxations(): Promise<SevVatTaxation[]> {
+  const rows = await db
+    .select({
+      year: schema.legacyVatReports.year,
+      month: schema.legacyVatReports.month,
+      periodText: schema.legacyVatReports.periodText,
+      submittedAt: schema.legacyVatReports.submittedAt,
+      actualTaxation: schema.legacyVatReports.actualTaxation,
+    })
+    .from(schema.legacyVatReports)
+    .where(and(eq(schema.legacyVatReports.source, "sevdesk"), isNotNull(schema.legacyVatReports.actualTaxation)));
+  return rows.map((r) => ({ ...r, actualTaxation: r.actualTaxation! }));
 }

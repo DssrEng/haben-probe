@@ -305,6 +305,12 @@ Unter **Archiv › Voranmeldungen** stehen sie je Steuerjahr mit Kz 83; **Kennza
 
 Die Voranmeldungen aus sevDesk sind nur ein Nachweis: Haben rechnet sie nicht neu, sendet sie nicht und zählt sie nicht als [Voranmeldung in Haben](umsatzsteuer.md). Für denselben Zeitraum kannst du in Haben weiter eine eigene anlegen, senden oder vermerken; das Archiv ersetzt und sperrt sie nicht. Im Abgleich je Jahr zählen ihre Protokolle bei „ELSTER-Protokolle archiviert“ mit; unter [Schritt 5](#schritt-3-5-und-6) musst du sie nicht ablegen.
 
+#### Versteuerung wie in sevDesk
+
+Ob sevDesk nach Ist oder Soll versteuert, steht nur in den übermittelten Voranmeldungen (`actualTaxation`); die API nennt es sonst nirgends. Weicht eine davon von der Einstellung in Haben ab, warnt der Abgleich je Jahr: oben mit den abweichenden Zeiträumen, aufeinanderfolgende zusammengefasst („1. Quartal 2024 bis März 2025“), und seit wann sevDesk wieder wie Haben übermittelt, bei jedem betroffenen Jahr mit dessen Zeiträumen. Je Zeitraum gilt die zuletzt übermittelte Voranmeldung, auch eine berichtigte.
+
+Die Umsatzsteuer je Monat im Abgleich rechnet nach der Einstellung in Haben; in den genannten Zeiträumen passt sie deshalb nicht zu den Voranmeldungen. Haben stellt nichts um und sperrt kein Jahr: Prüfe die Versteuerung unter **Einrichtung** ([Einrichtung](einrichtung.md)). Hat sevDesk zwischen den Jahren gewechselt, bleibt der Hinweis für die Jahre vor dem Wechsel stehen; vergleiche diese Jahre mit den Voranmeldungen statt mit der Umsatzsteuer je Monat.
+
 ### Wiederkehrende Rechnungen
 
 sevDesk liefert die Vorlagen nur mit dem Filter `invoiceType=WKR`; belegt ist das in Buchhaltungsversion 1.0 und 2.0. Haben legt jede als wiederkehrende Rechnung an, **pausiert** und mit „Entwurf anlegen“, ohne E-Mail-Versand und mit Zahlungsart Überweisung. Sie erzeugt nichts, bis du sie geprüft und **Aktiv** gesetzt hast. Das gilt für jeden Status in sevDesk: deaktiviert (50), aktiv (100) und beendet (1000). Ein Enddatum übernimmt Haben, auch wenn es vor dem nächsten Termin liegt; die Vorlage erzeugt dann auch aktiviert nichts mehr.
@@ -389,6 +395,7 @@ Haben spricht standardmäßig mit `https://my.sevdesk.de/api/v1`. Mit der Umgebu
 - [ ] Übernommene wiederkehrende Rechnungen geprüft und aktiviert, in sevDesk deaktiviert
 - [ ] Übernommene Dauerbelege geprüft und fortgesetzt, in sevDesk deaktiviert
 - [ ] Für jedes Geschäftsjahr: DATEV-Export, GoBD-Export, ELSTER-Protokolle (außer denen der [übermittelten Voranmeldungen](#übermittelte-voranmeldungen)) und Kontoauszüge abgelegt, jeweils mit Jahr
+- [ ] Versteuerung in Haben geprüft, wenn der Abgleich eine [Abweichung zu sevDesk](#versteuerung-wie-in-sevdesk) nennt
 - [ ] Einnahmen, Ausgaben, Umsatz- und Vorsteuer je Jahr mit sevDesk verglichen
 - [ ] Offene Posten übernommen oder die Gründe geklärt
 - [ ] Nächste Rechnungsnummer in Haben gesetzt
