@@ -210,6 +210,30 @@ Eine leere Liste, die man von Hand füllt, nennt kurz, was hier entsteht:
 - Hat der Kopf keinen, nennt der Satz den Ort (Formular, Karte, Tab oder Link); bei den Belegen kommt für den Inhaber ohne Postfach der Knopf „Postfach für Belege einrichten“ dazu.
 - Ausnahme Bank: Der Kopf hat „Datei importieren“ und „Konto verbinden ▾“, der Leerzustand erklärt den Weg ohne Knopf.
 
+### Filter über Listen
+
+Über einer Liste steht höchstens eine Filterleiste: `FilterLeiste` aus `components/ListenFilter.tsx`, als Kind von `<main>` 16px über der Karte der Liste. Von links stehen darin:
+
+1. Das **Suchfeld** (`FilterSuche`), das breiteste Element, bis 360px. Es hat keinen sichtbaren Feldnamen (`hideLabel`), der Platzhalter beginnt mit „Suchen:“ und nennt, wonach gesucht wird.
+2. **Chips** für Zustände der Einträge, etwa „Alle“, „Zu prüfen · 3“, „Gebucht“. Eine Zahl steht hinter einem Mittelpunkt und nur dort, wo sie zeigt, was zu tun ist.
+3. **Weitere Filter** als Auswahl- oder schmales Eingabefeld, je in `Field` mit `hideLabel`. Die erste Option einer Auswahl sagt, dass nicht gefiltert wird („Alle Herkünfte“).
+4. Der **Zähler** rechts: „9 Buchungen“, gefiltert „3 von 9 Buchungen“ (`zaehlerText`). Er ist eine Statusmeldung, so hört ein Screenreader nach dem Tippen, wie viele Einträge passen.
+
+Die Leiste hat `role="search"` und einen Namen („Buchungen filtern“). Ist die Liste schon ohne Filter leer, fehlt sie. Passt nach dem Filtern nichts, steht in der Liste ein Satz mit dem Link „Filter zurücksetzen“.
+
+| Element | Wann | Beispiel |
+| --- | --- | --- |
+| Chips | Wenige feste Zustände, bis fünf mit „Alle“, die man oft wechselt | Belege: Alle, Zu prüfen, Gebucht |
+| Auswahlfeld | Mehr Werte, Werte aus den Daten (Konto, Kunde, Herkunft) oder Werte, die nicht in jedem Zeitraum vorkommen. Sie bietet nur Werte mit Einträgen; der gewählte bleibt stehen, auch wenn er gerade keine hat | Journal: Herkunft |
+| Eingabefeld | Ein Wert, den man tippt, etwa der Anfang einer Kontonummer | Journal: Kontonummer |
+| Reiter (`.tabs`) | Kein Filter: ein anderer Bereich mit eigenen Spalten, Aktionen und eigener Adresse | Rechnungen, Wiederkehrend, Mahnwesen |
+
+Chips sind nur Filter über einer Liste. Ein Schalter im Formular ist `Segmented` oder eine Gruppe von Optionsfeldern. Der Zeitraum, für den die ganze Seite gilt (Jahr, Monat), steht im Seitenkopf, nicht als Chip in der Leiste (#2112). Ändert ein Chip die Adresse, ist er ein Link mit `aria-current="page"`, sonst ein Knopf mit `aria-pressed`; der gewählte ist gefüllt (`.chip.active`). In der Leiste sind Chips 32px hoch wie in der Bank.
+
+Am Handy (bis 640px) nimmt das Suchfeld die erste Zeile ganz ein. Die Chips stehen darunter in einer Zeile, die seitlich rollt und nie umbricht. Auswahl- und Eingabefelder teilen sich die nächste Zeile zu gleichen Teilen, der Zähler steht rechts in einer eigenen Zeile.
+
+Jeder Filter steht in der Adresse, damit Neu laden, Zurück und ein geteilter Link dieselbe Liste zeigen. Chips und Auswahl legen einen Schritt im Verlauf an. Getippter Text filtert sofort und kommt nach 300ms Pause ohne neuen Schritt in die Adresse (`useTextInAdresse`). Filter laden keine Daten neu (`loaderDeps` ohne sie), außer die Suche läuft auf dem Server. Beim Blättern im Zeitraum bleiben sie stehen.
+
 ### Rückfragen
 
 Folgenreiches bestätigt der Dialog `ConfirmDialog` (#404), nie ein zweiter Klick auf denselben Knopf und nie `window.confirm`. Der Titel ist eine Frage mit dem Objekt („Entwurf löschen?“), darunter stehen die Folgen, rechts die Aktion mit ihrem Namen, nie „OK“. Der Kopf hat keine Trennlinie und kein Schließen-X; die Linie unter dem Titel gehört zu Formular-Dialogen wie `NewContactDialog`, deren Inhalt scrollt.
@@ -328,4 +352,5 @@ Der Code hält diese Regeln noch nicht überall ein. Neuer Code hält sich an di
 - **Schriftgrößen:** `components/IbanCheck.tsx` setzt an zwei Überschriften `fontSize: 15`.
 - **Zeilen unten bündig:** `.form-row.cols-amount` (Betragszeile der Dauerbelege, `components/DauerbelegTeile.tsx`) richtet ihre Felder unten aus, obwohl sie Fehler tragen; ein Fehler schiebt die Eingabe dort nach oben.
 - **Verläufe:** `styles.css` nutzt `linear-gradient` für den auslaufenden Rand des Blatts in der Vorschau (`.preview-pane-body`, `.preview-dialog-body`, `.sheet-frame::before` und `::after`) und `conic-gradient` für das Farbfeld „Eigene Farbe“ (`.color-swatch-custom`).
+- **Filter über Listen:** Erst das Journal hat die `FilterLeiste`. Die übrigen Listen setzen Suchfeld und Chips noch selbst in `.filter-row`, die Bank in `.tx-toolbar` mit den Chips vor der Suche, und Artikel und Textbausteine schalten das Archiv mit Chips ohne Adresse.
 - **Symbole:** Als Unicode-Zeichen statt über `Icon` stehen `▾` und `▸` (mit `aria-hidden`) im aufklappbaren Abschnitt in `routes/_app/umsatzsteuer/$zeitraum.tsx`, `›` als Aufklapp-Pfeil (`.chevron` in `components/BilanzGuv.tsx`, `routes/_app/konten/index.tsx`, `routes/_app/buchungen/index.tsx`), `.est-block > summary::before` in `styles/auswertungen.css`, `.form-section-zu > details > summary::before` und `.layouts-je-beleg > summary::before` in `styles.css` (alle drei mit leerem Alternativtext `content: "›" / ""`, damit der Schalter nur die Überschrift heißt), `›` als Trenner im Pfad über dem Seitentitel und `→` in `routes/_app/kasse.tsx`.

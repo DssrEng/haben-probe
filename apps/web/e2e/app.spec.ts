@@ -776,10 +776,28 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   const month = Number(day(-12).slice(5, 7));
   await go(`/buchungen?jahr=${YEAR}&monat=${month}`);
   await expect(page.getByRole("table")).toBeVisible();
-  await page.getByRole("button", { name: /^Rechnung \(/ }).click();
+  const filter = page.getByRole("search", { name: "Buchungen filtern" });
+  const zaehler = filter.getByRole("status");
+  const alle = Number((await zaehler.textContent())?.match(/^(\d+) Buchungen$/)?.[1]);
+  // Herkunft ist eine Auswahl mit den Herkünften des Monats, nicht je Herkunft ein Chip (#1974)
+  for (const option of await filter.getByLabel("Herkunft").locator("option").allInnerTexts()) expect(option).not.toMatch(/· 0$/);
+  await filter.getByLabel("Herkunft").selectOption("invoice");
+  await expect(page).toHaveURL(/herkunft=invoice/);
+  await expect(zaehler).toHaveText(new RegExp(`^\\d+ von ${alle} Buchungen$`));
   for (const row of await page.locator("tbody tr:not(.lines-row)").all()) {
     if ((await row.locator("td").count()) > 1) await expect(row.locator(".journal-source")).toHaveText(/Rechnung|Gegenbuchung/);
   }
+  // Filter in der Adresse: Neu laden behält Herkunft und Suche, „Filter zurücksetzen“ leert beide
+  await filter.getByLabel("Buchungen durchsuchen").fill("keine solche buchung");
+  await expect(page).toHaveURL(/suche=keine/);
+  await page.reload();
+  await expect(filter.getByLabel("Herkunft")).toHaveValue("invoice");
+  await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue("keine solche buchung");
+  await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue("");
+  await expect(filter.getByLabel("Herkunft")).toHaveValue("");
+  await expect(zaehler).toHaveText(`${alle} Buchungen`);
 });
 
 test("Rechtsform ist nach der ersten Buchung fest", async () => {
