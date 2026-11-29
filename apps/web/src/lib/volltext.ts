@@ -39,8 +39,14 @@ const FUND_ART: Record<FundArt, string> = {
   notiz: "Notiz",
 };
 
-/** Kleinbuchstaben ohne Akzent je Zeichen, wie `haben_unaccent` mit `ilike` vergleicht; „ß“ bleibt, wie es ist */
-const vergleichbar = (zeichen: string) => zeichen.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Zeichen, die `unaccent` in PostgreSQL zu mehreren Buchstaben oder ohne Zerlegung umschreibt */
+const UMSCHRIFT: Record<string, string> = { ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l" };
+
+/** Kleinbuchstaben ohne Akzent je Zeichen, wie `haben_unaccent` mit `ilike` vergleicht („Straße“ wie „strasse“) */
+const vergleichbar = (zeichen: string) => {
+  const klein = zeichen.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return UMSCHRIFT[klein] ?? klein;
+};
 
 /** Ausschnitt um die erste Stelle, an der `query` steht; findet sie sich nicht, der Anfang */
 export function ausschnitt(text: string, query: string, laenge = 80): string {

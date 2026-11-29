@@ -39,6 +39,12 @@ describe("Fundstelle (#2075)", () => {
     expect(kurz.length).toBeLessThanOrEqual(84);
   });
 
+  it("findet die Stelle bei „ß“ und „ss“ wie haben_unaccent, in beide Richtungen", () => {
+    const vorne = "Sehr geehrte Damen und Herren, wie besprochen erhalten Sie hiermit unser Angebot. ".repeat(2);
+    expect(ausschnitt(`${vorne}Die Arbeiten betreffen die Hauptstraße 5 am Hafen.`, "hauptstrasse")).toContain("Hauptstraße 5");
+    expect(ausschnitt(`${vorne}Die Arbeiten betreffen die Hauptstrasse 5 am Hafen.`, "Hauptstraße")).toContain("Hauptstrasse 5");
+  });
+
   it("zeigt den Anfang, wenn die Eingabe im Text nicht wörtlich steht", () => {
     const text = "a".repeat(100);
     expect(ausschnitt(text, "Nord")).toBe(`${"a".repeat(80)} …`);

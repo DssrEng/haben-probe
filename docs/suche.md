@@ -27,7 +27,7 @@ Seiten erscheinen sofort, Daten ab zwei Zeichen. Je Bereich stehen bis zu fünf 
 | Kontakte, ohne archivierte | Name, Kunden- und Lieferantennummer, E-Mail, Ort, USt-IdNr., DATEV-Debitor und -Kreditor, Ende der IBAN ab vier Ziffern, Name und E-Mail der Ansprechpartner | Rolle, Kunden- und Lieferantennummer, Ort |
 | Rechnungen | Nummer, Kunde, Bestellnummer, eigene Auftragsnummer, Betrag, Datum; Positionen (Bezeichnung, Beschreibung, Artikelnummer), Einleitung, Hinweis, Lieferscheinnummer | Kunde, Datum, Betrag und Status mit Auskunft, etwa „seit 16 Tagen“ |
 | Angebote | Nummer, Kunde, Betrag, Datum; Positionen, Einleitung, Hinweis | Kunde, Datum, Betrag und Status |
-| Belege | Lieferant, Rechnungsnummer, Dateiname, Betrag, Datum; Beschreibung der Positionen, Notiz | Rechnungsnummer, Datum, Betrag und Status |
+| Belege | Lieferant, Rechnungsnummer, Dateiname, Betrag, Datum; Notiz | Rechnungsnummer, Datum, Betrag und Status |
 | Bankumsätze | Gegenseite, Verwendungszweck, Ende der IBAN ab vier Ziffern, Betrag (mit und ohne Vorzeichen), Datum | Datum, Konto, gekürzte IBAN, Betrag und Status, ohne „Vorschlag“ |
 | Buchungen und Konten | Buchungstext, Datum, Kontonummer und -name (SKR03/SKR04 und eigene Konten), Betrag | Datum, Konten, Betrag und „storniert“ → Herkunft bzw. Kontenblatt |
 | Wiederkehrende Vorgänge | Name, Kunde bei wiederkehrenden Rechnungen, Lieferant bei Dauerbelegen | Kunde/Lieferant, Intervall, nächster Termin und Status |
@@ -42,7 +42,7 @@ Seiten erscheinen sofort, Daten ab zwei Zeichen. Je Bereich stehen bis zu fünf 
 
 **Daten** wie `14.11.2026` oder `2026-11-14` treffen das Datum in jeder Gruppe, die oben „Datum“ nennt.
 
-**Positionen und Texte** (nach dem Semikolon in der Tabelle) durchsucht Haben ab drei Zeichen, nicht bei einem Betrag oder Datum. Auch ein Teil eines Worts passt: „Objekt Nord“ findet „Objekt Nordflügel“. Passt nur eine solche Stelle, zeigt der Treffer sie, etwa „Position: Wartung Objekt Nord“. Ausgezeichneter Text zählt mit seinen Zeichen: In „Objekt \*Nord\*“ findet „Objekt Nord“ nichts, „Nord“ schon. Die Listen der Rechnungen, Angebote und Belege suchen dort genauso. Die Textebene der PDFs durchsucht Haben nicht.
+**Positionen und Texte** (nach dem Semikolon in der Tabelle) durchsucht Haben ab drei Zeichen, nicht bei einem Datum oder einem Betrag mit Cent, € oder EUR; eine Zahl wie `1190` sucht auch in Artikelnummern. Auch ein Teil eines Worts passt: „Objekt Nord“ findet „Objekt Nordflügel“. Passt nur eine solche Stelle, zeigt der Treffer in der Schnellsuche sie, etwa „Position: Wartung Objekt Nord“. Die Zeichen für [fett, kursiv und unterstrichen](rechnungen.md#fett-kursiv-und-unterstrichen) zählen mit: In „Objekt \*Nord\*“ findet „Objekt Nord“ nichts, „Nord“ schon. Die Listen der Rechnungen, Angebote und Belege suchen dort genauso. Die Textebene der PDFs durchsucht Haben nicht.
 
 ## Zuletzt angesehen
 
