@@ -63,6 +63,25 @@ describe("offGridInlineStyles", () => {
   it("übergeht Kommentare im Ausdruck", () => {
     expect(offGridInlineStyles("<div style={{ /* gap: 6 */ padding: 4 }} />")).toEqual([]);
   });
+
+  it("findet Werte nach und vor einem Zeilenkommentar, // in einer Zeichenkette ist keiner", () => {
+    const tsx = [
+      "<div style={{",
+      '  display: "flex",',
+      "  // Abstand wie im Kopf",
+      "  gap: 6,",
+      "  padding: 10 // innen",
+      "}} />",
+      '<p style={{ backgroundImage: "url(https://haben.app/a.png)", margin: 2 }} />',
+      "<span style={{ // gap: 6",
+      "  margin: 4 }} />",
+    ].join("\n");
+    expect(offGridInlineStyles(tsx)).toEqual([
+      { line: 4, declaration: "gap: 6" },
+      { line: 5, declaration: "padding: 10" },
+      { line: 7, declaration: "margin: 2" },
+    ]);
+  });
 });
 
 describe("newOffGrid", () => {
