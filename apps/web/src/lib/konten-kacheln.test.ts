@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postenKacheln } from "./konten-kacheln.ts";
+import { kontenrahmenDerZeilen, postenKacheln } from "./konten-kacheln.ts";
 
 const saldo = { forderungen: 595_00, verbindlichkeiten: 238_00 };
 
@@ -37,5 +37,18 @@ describe("postenKacheln", () => {
       { label: "Offene Forderungen", wert: 595_00, hinweis: "Rechnungen noch nicht bezahlt", offen: null },
       { label: "Offene Verbindlichkeiten", wert: 238_00, hinweis: "Belege noch nicht bezahlt", offen: null },
     ]);
+  });
+});
+
+describe("kontenrahmenDerZeilen", () => {
+  it("nimmt den Kontenrahmen, in dem das Jahr gebucht ist, nicht den eingestellten", () => {
+    // Zum Jahreswechsel von SKR03 auf SKR04 gewechselt: Das Vorjahr steht weiter in SKR03, die Kachel heißt „Forderungen (1400)“
+    const zeilen = [{ kontenrahmen: "SKR03" as const }, { kontenrahmen: "SKR03" as const }];
+    expect(kontenrahmenDerZeilen(zeilen, "SKR04")).toBe("SKR03");
+    expect(postenKacheln({ kontenrahmen: kontenrahmenDerZeilen(zeilen, "SKR04"), vortrag: false, saldo, offen: null })[0]?.label).toBe("Forderungen (1400)");
+  });
+
+  it("ohne Buchungen der eingestellte", () => {
+    expect(kontenrahmenDerZeilen([], "SKR04")).toBe("SKR04");
   });
 });

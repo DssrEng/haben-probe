@@ -4,7 +4,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { z } from "zod/mini";
 import { SaldoBetrag, ZEITRAEUME, lastDayBefore } from "../../../components/Ledger.tsx";
 import { formatDate } from "../../../lib/format.ts";
-import { postenKacheln } from "../../../lib/konten-kacheln.ts";
+import { kontenrahmenDerZeilen, postenKacheln } from "../../../lib/konten-kacheln.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { getSaldenliste } from "../../../server/functions/ledger.ts";
 import styles from "../../../styles/auswertungen.css?url";
@@ -131,7 +131,7 @@ type Group = { klasse: string; rows: Row[]; soll: number; haben: number };
 
 function Kennzahlen({ data, until }: { data: Data; until: string }) {
   const k = useMemo(() => kontenkennzahlen(data.rows), [data.rows]);
-  const posten = postenKacheln({ kontenrahmen: data.kontenrahmen, vortrag: data.vortrag, saldo: k, offen: data.offen });
+  const posten = postenKacheln({ kontenrahmen: kontenrahmenDerZeilen(data.rows, data.kontenrahmen), vortrag: data.vortrag, saldo: k, offen: data.offen });
   return (
     <div className="kpi-grid" aria-label="Kennzahlen">
       <Kpi label="Bank" value={k.bank} hint={`laut Buchungen am ${formatDate(until)}`} />
