@@ -13,16 +13,15 @@ import { Fortschritt, LeereListe } from "./-bank-fortschritt.tsx";
 import { AllocationPanel } from "./-bank-zuordnung.tsx";
 import { useFintsZustand } from "../../components/FintsAbruf.tsx";
 import { Icon } from "../../components/Icon.tsx";
-import type { ActionMenuItem } from "../../components/MoreActionsMenu.tsx";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
 import { KontoVerbindenKopf, NameUndZweckDialog, SearchBox, useDateiImport } from "./-bank-konto.tsx";
-import { AmazonAbrufStatus, amazonMenuePunkt, useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
+import { AmazonAbrufStatus, useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
 import { amazonSpEingerichtetFn } from "../../server/functions/amazon.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../lib/use-neu-aus-adresse.ts";
 import bankStyles from "../../styles/bank.css?url";
 import { type KontoAbruf, KontoHinweis, useKontoAbruf } from "./-bank-abruf.tsx";
-import { Kartenleiste } from "./-bank-kartenleiste.tsx";
+import { Kartenleiste, kartenAktionen } from "./-bank-kartenleiste.tsx";
 
 const searchSchema = z.object({
   /** Ein Konto oder „alle“ (#617) */
@@ -90,45 +89,6 @@ function useUmsatzTasten(transactions: Data["transactions"], index: number) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [transactions, index, navigate]);
-}
-
-/** Punkte im Menü `⋯` einer Karte (#1951): Abruf oder Datei, Name und Zweck, die Verbindung, zuletzt alle Verbindungen */
-function kartenAktionen(
-  karte: Kontokarte | "alle",
-  {
-    abruf,
-    dateiFuer,
-    nameUndZweck,
-    zuVerbindungen,
-    hatVerbindungen,
-    amazon,
-  }: {
-    abruf: KontoAbruf;
-    dateiFuer: (id: string) => void;
-    nameUndZweck: (id: string) => void;
-    zuVerbindungen: () => void;
-    hatVerbindungen: boolean;
-    /** „Amazon Datenabruf“ an den Amazon-Karten, sobald der Zugang eingerichtet ist (#1947) */
-    amazon: { konten: Set<string>; starten: (wo: "abschnitt" | "seite") => void; laeuft: boolean } | null;
-  },
-): ActionMenuItem[] {
-  const alle: ActionMenuItem = { key: "verbindungen", label: "Alle Verbindungen", trenner: true, onSelect: zuVerbindungen };
-  if (karte === "alle")
-    return [
-      ...(hatVerbindungen ? [{ key: "abrufen", label: "Alle abrufen", disabled: abruf.beschaeftigt, onSelect: () => void abruf.alleAbrufen() }] : []),
-      { ...alle, trenner: hatVerbindungen },
-    ];
-  const z = karte.zugang;
-  const amazonKarte = amazon?.konten.has(karte.id) ?? false;
-  return [
-    ...(amazonKarte && amazon ? [amazonMenuePunkt(amazon)] : []),
-    z
-      ? { key: "abrufen", label: "Jetzt abrufen", disabled: !abruf.abrufbar(z).geht, onSelect: () => void abruf.abrufen(z) }
-      : { key: "datei", label: "Datei importieren", onSelect: () => dateiFuer(karte.id) },
-    { key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(karte.id) },
-    ...(z ? [{ key: "zugang", label: "Verbindung bearbeiten", onSelect: () => (z.art === "enablebanking" ? zuVerbindungen() : abruf.zugangAendern(z)) }] : []),
-    alle,
-  ];
 }
 
 function BankPage() {
