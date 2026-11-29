@@ -27,7 +27,7 @@ Seiten erscheinen sofort, Daten ab zwei Zeichen. Je Bereich stehen bis zu fünf 
 | Kontakte, ohne archivierte | Name, Kunden- und Lieferantennummer, E-Mail, Ort, USt-IdNr., DATEV-Debitor und -Kreditor, Ende der IBAN ab vier Ziffern, Name und E-Mail der Ansprechpartner | Rolle, Kunden- und Lieferantennummer, Ort |
 | Rechnungen | Nummer, Kunde, Bestellnummer, eigene Auftragsnummer, Betrag, Datum; Positionen (Bezeichnung, Beschreibung, Artikelnummer), Einleitung, Hinweis, Lieferscheinnummer | Kunde, Datum, Betrag und Status mit Auskunft, etwa „seit 16 Tagen“ |
 | Angebote | Nummer, Kunde, Betrag, Datum; Positionen, Einleitung, Hinweis | Kunde, Datum, Betrag und Status |
-| Belege | Lieferant, Rechnungsnummer, Dateiname, Betrag, Datum; Notiz | Rechnungsnummer, Datum, Betrag und Status |
+| Belege | Lieferant, Rechnungsnummer, Dateiname, Betrag, Datum; Notiz, Beschreibung der Positionen aus [E-Rechnung](belege.md#e-rechnungen) oder [KI-Auslesung](belege.md#ki-auslesung) | Rechnungsnummer, Datum, Betrag und Status |
 | Bankumsätze | Gegenseite, Verwendungszweck, Ende der IBAN ab vier Ziffern, Betrag (mit und ohne Vorzeichen), Datum | Datum, Konto, gekürzte IBAN, Betrag und Status, ohne „Vorschlag“ |
 | Buchungen und Konten | Buchungstext, Datum, Kontonummer und -name (SKR03/SKR04 und eigene Konten), Betrag | Datum, Konten, Betrag und „storniert“ → Herkunft bzw. Kontenblatt |
 | Wiederkehrende Vorgänge | Name, Kunde bei wiederkehrenden Rechnungen, Lieferant bei Dauerbelegen | Kunde/Lieferant, Intervall, nächster Termin und Status |

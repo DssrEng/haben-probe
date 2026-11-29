@@ -92,7 +92,10 @@ test("findet eine Rechnung über den Text einer Position, zeigt die Stelle und d
   const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
   // Klein geschrieben und nur der Anfang des Worts
   await dialog.getByRole("combobox").fill("workshop-unterl");
-  const treffer = dialog.getByRole("group", { name: "Rechnungen" }).getByRole("option", { name: /Alpenblick Media AG/ }).first();
+  const treffer = dialog
+    .getByRole("group", { name: "Rechnungen" })
+    .getByRole("option", { name: /Alpenblick Media AG/ })
+    .first();
   await expect(treffer).toContainText("Position: Workshop-Unterlagen");
 
   await dialog.getByRole("link", { name: "Alle anzeigen: Rechnungen" }).click();
