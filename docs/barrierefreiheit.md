@@ -36,6 +36,7 @@ Haben lässt sich vollständig mit der Tastatur bedienen und erfüllt nach den a
     - Geschlossen: `Enter`, `Leertaste` oder die Pfeile öffnen die Liste beim gewählten Eintrag, `Pos1` und `Ende` beim ersten und letzten. Ein Buchstabe öffnet sie beim nächsten passenden Eintrag nach dem gewählten; mehrere Buchstaben schnell nacheinander suchen weiter, derselbe Buchstabe wiederholt geht zum nächsten.
     - Offen: Die Pfeile bewegen und laufen an den Enden um; `Pos1` und `Ende` springen zum ersten und letzten Eintrag, `Bild auf` und `Bild ab` um zehn ohne Umlauf. Ausgegraute Einträge lassen sich ansteuern, damit der Grund vorgelesen wird, aber nicht wählen.
     - Schließen: `Enter`, `Leertaste` und `Alt`+`Pfeil hoch` übernehmen, `Tab` übernimmt und geht weiter, `Esc` schließt ohne Änderung.
+    - Am Handy: Auf schmalen Bildschirmen (bis 640px) öffnet die Liste als Blatt von unten; die Tasten sind dieselben, der Fokus steht dann in der Liste und kehrt beim Schließen ins Feld zurück.
 - **Diagramm unter Auswertungen:** Mit `Tab` springst du von Monat zu Monat und siehst die Werte. Dieselben Zahlen stehen unter **Als Tabelle anzeigen**.
 
 Tastenkürzel einzelner Seiten:
