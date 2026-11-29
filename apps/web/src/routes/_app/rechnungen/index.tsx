@@ -37,7 +37,7 @@ function InvoicesPage() {
   const needle = query.trim().toLowerCase();
   const range = parseEuroSearchRange(query);
   // Positionen, Einleitung, Hinweis und Lieferscheinnummer durchsucht der Server (#2075)
-  const nachText = useTextTreffer(query, ladeTextTreffer);
+  const nachText = useTextTreffer(query, ladeTextTreffer, invoices);
   const shown = needle
     ? invoices.filter(
         (invoice) =>

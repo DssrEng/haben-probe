@@ -29,7 +29,7 @@ function QuotesPage() {
   const needle = query.trim().toLowerCase();
   const range = parseEuroSearchRange(query);
   // Positionen, Einleitung und Hinweis durchsucht der Server (#2075)
-  const nachText = useTextTreffer(query, ladeTextTreffer);
+  const nachText = useTextTreffer(query, ladeTextTreffer, quotes);
   const shown = needle
     ? quotes.filter(
         (quote) =>

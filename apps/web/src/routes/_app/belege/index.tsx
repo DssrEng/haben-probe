@@ -81,7 +81,7 @@ function DocumentsPage() {
   const imBrowser = !geladeneSuche.trim() && documents.length === anzahl.treffer;
   const [query, setQuery] = useBelegSuche(suche, imBrowser);
   // Positionsbeschreibung und Notiz kennt nur der Server (#2075); sucht er selbst, sind sie in seinen Treffern
-  const nachText = useTextTreffer(imBrowser ? query : "", ladeTextTreffer);
+  const nachText = useTextTreffer(imBrowser ? query : "", ladeTextTreffer, documents);
   const shown = imBrowser ? sucheBelege(documents, query, nachText) : documents;
   // Spaltenkopf sortiert: erster Klick absteigend, derselbe Kopf nochmal dreht die Richtung (#1112). Ohne gewählte Spalte
   // bleibt die Reihenfolge von listDocuments: zuletzt hochgeladen zuerst (#1735), wie die Navigation am Beleg.
