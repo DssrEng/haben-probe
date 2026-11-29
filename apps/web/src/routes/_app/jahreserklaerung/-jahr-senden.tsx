@@ -89,7 +89,19 @@ export function SubmitPanel({
  */
 function Vermerk({ form, data, berechnet, submitted }: { form: Form; data: Data; berechnet: number; submitted: Data["ust"]["submitted"] }) {
   const [offen, setOffen] = useState(false);
-  const karte = <AbgabeVermerken art={form} year={data.year} today={data.today} berechnet={berechnet} vermerkt={submitted} />;
+  // Hier statt in der Karte: Mit dem Vermerk verlässt sie den Abschnitt, entsteht neu und verlöre den Hinweis des Servers
+  const [abweichung, setAbweichung] = useState<string | null>(null);
+  const karte = (
+    <AbgabeVermerken
+      art={form}
+      year={data.year}
+      today={data.today}
+      berechnet={berechnet}
+      vermerkt={submitted}
+      abweichung={abweichung}
+      onAbweichung={setAbweichung}
+    />
+  );
   if (submitted) return karte;
   return (
     <EinklappAbschnitt
