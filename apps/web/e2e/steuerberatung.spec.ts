@@ -53,18 +53,32 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   test.setTimeout(240_000);
   const url = await invite(owner, KANZLEI.name);
 
+  // Schon angemeldet: ein Weg zurück und einer zum Abmelden (abmelden würde die Sitzung der übrigen Tests beenden)
+  await owner.goto(url);
+  await expect(owner.getByRole("heading", { name: "Einladung", exact: true })).toBeVisible();
+  await expect(owner.getByRole("link", { name: "Zu Haben" })).toHaveAttribute("href", "/");
+  await expect(owner.getByRole("button", { name: "Abmelden" })).toBeVisible();
+
   // Ohne Konto: die Einladung einlösen
   const { context, page: stb } = await steuerberatung(browser);
   await stb.goto(url);
   await expect(stb.getByRole("heading", { name: "Zugang für die Steuerberatung" })).toBeVisible();
   expect(await axe(stb), "Einladung").toEqual([]);
+  // Leer abgeschickt: Fehler an jedem Feld statt der Blase des Browsers, Fokus auf dem ersten (#2105)
+  await stb.getByRole("button", { name: "Zugang anlegen" }).click();
+  await expect(stb.getByLabel("Name")).toBeFocused();
+  for (const feld of ["Name", "E-Mail", "Passwort"]) await expect(stb.getByLabel(feld), feld).toHaveAttribute("aria-invalid", "true");
+  await expect(stb.getByLabel("Passwort")).toHaveAccessibleDescription("Mindestens 12 Zeichen Gib ein Passwort ein.");
+  expect(await axe(stb), "Einladung mit Fehlern").toEqual([]);
   await stb.getByLabel("Name").fill(KANZLEI.name);
   await stb.getByLabel("E-Mail").fill(KANZLEI.email);
-  await stb.getByLabel("Passwort (mindestens 12 Zeichen)").fill(KANZLEI.password);
+  await stb.getByLabel("Passwort").fill(KANZLEI.password);
   await stb.getByRole("button", { name: "Zugang anlegen" }).click();
   await expect(stb.getByRole("button", { name: "Passkey hinzufügen" })).toBeVisible();
+  // „Später“ steht vor der Hauptaktion (DESIGN.md, Reihenfolge der Knöpfe)
+  await expect(stb.locator(".actions > .btn")).toHaveText(["Später", "Passkey hinzufügen"]);
   await expect(stb.getByText(/Mit einem Passkey meldest du dich künftig mit Fingerabdruck, Gesicht oder PIN deines Geräts an/)).toBeVisible();
-  await stb.getByRole("button", { name: "Später" }).click();
+  await stb.getByRole("link", { name: "Später" }).click();
   await stb.waitForURL(/\/steuerberatung$/);
   await expect(stb.getByRole("heading", { name: "Steuerberatung", level: 1 })).toBeVisible();
   await expect(stb.getByText("Erster Besuch")).toBeVisible();
@@ -75,6 +89,8 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await again.page.goto(url);
   await expect(again.page.getByRole("heading", { name: "Einladung ungültig" })).toBeVisible();
   expect(await axe(again.page), "Einladung ungültig").toEqual([]);
+  await again.page.getByRole("link", { name: "Zur Anmeldung" }).click();
+  await again.page.waitForURL(/\/login$/);
   await again.context.close();
 
   // Lesen: Auswertungen, Journal, Konten, Belege, Rechnungen, Exporte

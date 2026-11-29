@@ -299,9 +299,9 @@ test("DATEV-Personenkonten: die Steuerberatung liest auf ihrer Startseite, warum
   await stb.goto(await link.inputValue());
   await stb.getByLabel("Name").fill("Kanzlei Personenkonten");
   await stb.getByLabel("E-Mail").fill("personenkonten@example.com");
-  await stb.getByLabel("Passwort (mindestens 12 Zeichen)").fill("kanzlei-passwort-e2e");
+  await stb.getByLabel("Passwort").fill("kanzlei-passwort-e2e");
   await stb.getByRole("button", { name: "Zugang anlegen" }).click();
-  await stb.getByRole("button", { name: "Später" }).click();
+  await stb.getByRole("link", { name: "Später" }).click();
   await stb.waitForURL(/\/steuerberatung$/);
 
   // Debitor 10002 ist noch nicht festgeschrieben: Der Export lehnt ab, und die Steuerberatung liest den Grund

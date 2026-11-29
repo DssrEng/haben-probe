@@ -234,6 +234,8 @@ Inhalte stehen in `.card`: Fläche `--surface`, Linie `--line`, Schatten `--shad
 
 Karte in Karte gibt es nicht: Ist ein Dialog oder Blatt selbst die Karte, verliert der Inhalt seinen Rahmen (wie das Formular im `NewContactDialog`).
 
+**Seiten ohne Navigation:** Anmeldung, Ersteinrichtung, Einladung, die Zustimmung eines KI-Assistenten und Fehlerseiten außerhalb des Layouts (etwa eine unbekannte Adresse) stehen in einer Karte in der Mitte (`AuthKarte`: Marke, Überschrift mit 24px, Inhalt). Jede dieser Karten ohne Formular hat einen Link weiter in `.actions`, etwa „Zur Anmeldung“ oder „Zur Übersicht“; „Später“ im Angebot eines Passkeys ist ein Link vor der Hauptaktion.
+
 Zeigt ein Link auf eine Zeile einer Tabelle, etwa aus der BWA auf eine Buchung im Kontenblatt (`#buchung-…`), trägt die Zeile `aria-current` und die Fläche `--accent-soft` wie der aktive Bereich der Einstellungen, rollt in die Mitte und bekommt den Fokus (`tabindex="-1"`, Ring aus `:focus-visible`). Am Handy, wo die Zeile eine Karte ist, ragt die Fläche 8px in den Rand. Das setzt die Seite nach dem Laden; `:target` allein greift nicht, weil ein Link innerhalb der App die Seite nicht neu lädt.
 
 **Gewählte Karte:** Ist eine Karte unter mehreren gewählt, etwa ein Konto in der Kartenleiste, trägt sie `aria-current`, die Fläche `--accent-soft`, den Namen in `--accent-ink` und den Rand in `--accent` mit einem Ring von 1px (`box-shadow`) dazu. Anders als bei einem Menüpunkt reicht die Fläche allein nicht: Neben dem eigenen Rand der Karte ist sie kaum zu erkennen.
