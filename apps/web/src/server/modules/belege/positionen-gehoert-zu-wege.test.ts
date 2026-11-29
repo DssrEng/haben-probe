@@ -48,7 +48,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis beim Neuschreiben (P
     gehoertZu,
   });
 
-  /** Internet 30,00 € (davon 25 % = 10,00 € privat abgespalten, Rest 30,00 €), Telefon 20,00 € */
+  /** Internet 40,00 € (davon 25 % = 10,00 € privat abgespalten, Rest 30,00 €), Telefon 20,00 € */
   const positionen = [position("internet", 3_000), position("privatentnahme", 1_000, 1), position("telefon", 2_000)];
 
   const eingabe = (fall: Partial<Eingabe>) =>

@@ -251,10 +251,10 @@ function abziehen(betraege: Cents[], indizes: readonly number[], abzug: Cents): 
  * ergibt. Bei Fremdwährung tragen die Zeilen das Netto laut Beleg (originalNet), das Euro-Netto des Satzes wird danach
  * verteilt. Ein Privatanteil aus den Firmendaten wird je Satz aus der Summe gerechnet, wie am Beleg selbst
  * (belegAnteile: privat gerundet, betrieblich der Rest), nach Netto bzw. Steuer von den Zeilen abgezogen und je Satz zu
- * einer Entnahmezeile zusammengefasst, bei Fremdwährung auch das Netto laut Beleg. So bleibt bei einer Zeile je Satz
- * genau das Ergebnis von positionenAusBeleg, die Summe bleibt die des Belegs, und je Satz steht höchstens eine
- * Entnahme, wie es die Gegenrichtung (privatanteilDerPositionen) erwartet. Hat der Satz nur eine Zeile, gehört die
- * Entnahme zu ihr (`gehoertZu`).
+ * einer Entnahmezeile zusammengefasst, bei Fremdwährung auch das Netto laut Beleg. So bleiben bei einer Zeile je Satz
+ * genau die Beträge von positionenAusBeleg; die Entnahmen stehen hier aber am Ende statt hinter ihrer Position. Die
+ * Summe bleibt die des Belegs, und je Satz steht höchstens eine Entnahme, wie es die Gegenrichtung
+ * (privatanteilDerPositionen) erwartet. Hat der Satz nur eine Zeile, gehört die Entnahme zu ihr (`gehoertZu`).
  */
 export function positionenAusZeilen(
   zeilen: readonly { description: string; taxRate: BasisPoints; net: Cents }[],
