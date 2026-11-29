@@ -75,8 +75,8 @@
 }
 
 // Fuß: Spalten aus d.footer (oder d.footerFormatted), darunter die Angaben nach § 35a GmbHG; leer, wenn das Briefpapier ihn trägt
-#let fuss(linie: true, linie-farbe: rule, legal-below: false) = if d.footer.len() == 0 { none } else {
-  let legal-als-zeile = legal != none and (legal-below or look.at("legalPosition", default: "layout") == "zeile")
+#let fuss(linie: true, linie-farbe: rule) = if d.footer.len() == 0 { none } else {
+  let legal-als-zeile = legal != none and look.at("legalPosition", default: "layout") == "zeile"
   let legal-zeilen = if legal == none or legal-als-zeile { () } else { legal.split(" · ") }
   let spalten = d.footer.len() + if legal-zeilen.len() > 0 { 1 } else { 0 }
   let breite = (satzbreite - 6mm * (spalten - 1)) / spalten
@@ -189,33 +189,18 @@
   let natuerlich = measure(inhalt).width
   if natuerlich <= breite { inhalt } else { text(size: calc.max(mindestens, text.size * (breite / natuerlich)), inhalt) }
 }
-// In der Randspalte stehen die Fußzeilenspalten untereinander.
-#let footer-sidebar-cols(breite) = {
+// In der Randspalte stehen die Fußzeilenspalten untereinander. Bündige Werte (footerRows) haben dort keinen Platz nebeneinander:
+// Die Beschriftung steht über dem Wert, im Stil der Angaben zum Beleg (beschriftung)
+#let footer-sidebar-cols(breite, beschriftung) = {
   let normal(runs) = einpassen(formatted(runs), breite)
   if d.at("footerRows", default: none) != none {
-    d.footerRows.map(zeilen => footer-layout-col(zeilen, breite, run-style, normal: normal, zeilenabstand: 0.5em))
+    d.footerRows.map(zeilen => zeilen.map(zeile => if "label" in zeile {
+      (einpassen(beschriftung(formatted(zeile.label)), breite), normal(zeile.runs))
+    } else { (normal(zeile.runs),) }).flatten().join(linebreak()))
   } else if d.at("footerFormatted", default: none) != none {
     d.footerFormatted.map(zeilen => zeilen.map(normal).join(linebreak()))
   } else {
     d.footer.map(zeilen => zeilen.map(zeile => einpassen(zeile, breite)).join(linebreak()))
-  }
-}
-// Der ausgerichtete Fuß kann durch Umbrüche wachsen. Reicht die Höhe der Randspalte nicht, setzt ihn das Layout unten.
-#let sidebar-footer-fits(footer, meta, meta-top) = {
-  let platz = (297mm - meta-top - 16mm - 5mm).to-absolute()
-  d.at("footerRows", default: none) == none or measure(footer).height + measure(meta).height <= platz
-}
-
-#let sidebar-footer-bottom() = block(width: satzbreite, fuss(legal-below: true))
-#let sidebar-footer-margin() = calc.max((34mm).to-absolute(), measure(sidebar-footer-bottom()).height + 18.2mm)
-#let sidebar-footer-page(fits, right-margin, body) = context {
-  if fits() { body } else {
-    set page(
-      margin: (top: oben, bottom: sidebar-footer-margin(), left: links, right: right-margin),
-      footer-descent: 10.2mm,
-      footer: { sidebar-footer-bottom(); seitenzahl() },
-    )
-    body
   }
 }
 #let zusammen(wert) = wert.replace(" – ", "\u{00A0}–\u{00A0}")

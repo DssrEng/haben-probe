@@ -146,9 +146,9 @@ export function flattenFooterLine({ runs, label }: FooterLine): FormattedTextRun
 }
 
 /** Erst lesen, dann in Zeilen teilen: Wie in den Belegtexten gilt eine Auszeichnung auch über mehrere Zeilen. */
-function columnLines(text: string): FormattedTextRun[][] {
+function columnLines(text: string, alignValues: boolean): FormattedTextRun[][] {
   const lines: FormattedTextRun[][] = [[]];
-  for (const run of parseTextFormatting(text)) {
+  for (const run of parseTextFormatting(alignValues ? protectEscapedPipes(text) : text)) {
     run.text.split("\n").forEach((piece, index) => {
       if (index > 0) lines.push([]);
       lines[lines.length - 1]!.push({ ...run, text: piece });
@@ -166,12 +166,19 @@ function sliceRuns(line: readonly FormattedTextRun[], start: number, end = Infin
   });
 }
 
-const VALUE_SEPARATOR = ": | ";
+/** Trennt Beschriftung und Wert, wenn die Werte bündig stehen */
+const VALUE_SEPARATOR = "|";
+/** Platzhalter für `\|` zwischen Lesen der Auszeichnung und Trennen; ein Zeichen aus dem privaten Bereich, das niemand tippt */
+const ESCAPED_PIPE = "\uE000";
 
-/** Trenner und Escape gelten nur im eingegebenen Text, bevor die Werte eingesetzt werden. */
+/** `\|` ist der Strich als Text, wie `\*` der Stern; vor dem Lesen der Auszeichnung geschützt, die einen Rückstrich davor als Pfad behielte */
+const protectEscapedPipes = (text: string): string => text.replaceAll("\\|", ESCAPED_PIPE);
+
+const restorePipes = (runs: readonly FormattedTextRun[]): FormattedTextRun[] => runs.map((run) => ({ ...run, text: run.text.replaceAll(ESCAPED_PIPE, "|") }));
+
+/** Trenner und Escape gelten nur im eingegebenen Text, bevor die Werte eingesetzt werden: Ein Strich aus den Firmendaten bleibt Text. */
 function footerLine(line: FormattedTextRun[], values: FooterValues, alignValues: boolean): FooterLine | null {
-  const unescapePipes = (runs: FormattedTextRun[]) => runs.map((run) => ({ ...run, text: run.text.replaceAll("\\|", "|") }));
-  const filled = filledRuns(alignValues ? unescapePipes(line) : line, values);
+  const filled = filledRuns(restorePipes(line), values);
   if (!filled) return null;
   if (!alignValues) return { runs: filled };
 
@@ -180,11 +187,11 @@ function footerLine(line: FormattedTextRun[], values: FooterValues, alignValues:
   if (separator < 0 || !text.slice(0, separator).trim()) return { runs: filled };
 
   const fillCell = (start: number, end?: number) => {
-    const runs = filledRuns(unescapePipes(sliceRuns(line, start, end)), values, false) ?? [];
+    const runs = filledRuns(restorePipes(sliceRuns(line, start, end)), values, false) ?? [];
     const text = plainLine(runs);
     return sliceRuns(runs, text.length - text.trimStart().length, text.trimEnd().length);
   };
-  const label = fillCell(0, separator + 1);
+  const label = fillCell(0, separator);
   const runs = fillCell(separator + VALUE_SEPARATOR.length);
   // Ein Wert links kann eine Pflichtangabe sein. Bei leerer rechter Zelle bleibt er sichtbar.
   return runs.length > 0 ? { label, runs } : { runs: label };
@@ -192,7 +199,7 @@ function footerLine(line: FormattedTextRun[], values: FooterValues, alignValues:
 
 /** Leere Zeilen am Ende fallen weg: Zu sehen sind sie nicht, und unten bündig verschöben sie die Spalte nach oben */
 function columnRows(text: string, values: FooterValues, alignValues: boolean): FooterLine[] {
-  const lines = columnLines(text)
+  const lines = columnLines(text, alignValues)
     .map((line) => footerLine(line, values, alignValues))
     .filter((line): line is FooterLine => line !== null);
   while (lines.length > 0 && isEmptyLine(lines.at(-1)!.runs)) lines.pop();

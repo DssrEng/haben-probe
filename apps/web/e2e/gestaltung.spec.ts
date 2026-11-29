@@ -1011,7 +1011,7 @@ test("Eigene Fußzeile richtet Werte aus und lädt die Einstellung nach dem Spei
   const card = page.getByRole("region", { name: "Fußzeile" });
   const own = card.getByRole("checkbox", { name: "Eigene Fußzeile" });
   await own.check();
-  const align = card.getByRole("checkbox", { name: "Werte ausrichten" });
+  const align = card.getByRole("checkbox", { name: "Werte bündig" });
   const save = card.getByRole("button", { name: "Fußzeile speichern" });
   const notice = card.getByText("Fußzeile gespeichert.", { exact: false });
   const first = card.getByLabel("Spalte 1");
@@ -1031,7 +1031,7 @@ test("Eigene Fußzeile richtet Werte aus und lädt die Einstellung nach dem Spei
     await first.fill(input);
     await first.press("Tab");
     await expect(second).toBeFocused();
-    await second.fill("IBAN: | {iban}\nSteuernummer: | {steuernummer}\nBüro | Werkstatt");
+    await second.fill("IBAN | {iban}\nSteuernummer: | {steuernummer}\nBüro \\| Werkstatt");
     await expect(preview).toContainText("| studio.example");
     await expect(align).toHaveAccessibleDescription(/E-Mail: \|/);
     await align.check();
@@ -1048,12 +1048,13 @@ test("Eigene Fußzeile richtet Werte aus und lädt die Einstellung nach dem Spei
     expect(await valueX("studio.example")).toBeCloseTo(await valueX("Nur nach Vereinbarung"), 1);
 
     await expect(preview).not.toHaveAttribute("data-stelle", "rand");
+    // Wie auf dem Blatt stehen die Spalten auch auf schmalen Bildschirmen nebeneinander
     for (const width of [375, 901]) {
       await page.setViewportSize({ width, height: 812 });
       const columns = preview.locator(".footer-columns > div");
       const firstColumn = (await columns.nth(0).boundingBox())!;
       const secondColumn = (await columns.nth(1).boundingBox())!;
-      expect(secondColumn.y).toBeGreaterThanOrEqual(firstColumn.y + firstColumn.height);
+      expect(secondColumn.x).toBeGreaterThanOrEqual(firstColumn.x + firstColumn.width);
       expect(await valueX("studio.example")).toBeCloseTo(await valueX("Nur nach Vereinbarung"), 1);
     }
     await page.setViewportSize(BREIT);

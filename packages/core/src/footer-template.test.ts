@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { customFooter, customFooterRuns, DEFAULT_FOOTER_COLUMNS, fillFooterColumn, footerIssues, footerValues, MAX_FOOTER_LINES } from "./footer-template.ts";
+import {
+  customFooter,
+  customFooterRows,
+  customFooterRuns,
+  DEFAULT_FOOTER_COLUMNS,
+  fillFooterColumn,
+  footerIssues,
+  footerValues,
+  MAX_FOOTER_LINES,
+} from "./footer-template.ts";
 
 const seller = {
   name: "Testfirma",
@@ -165,15 +174,25 @@ describe("Ausgerichtete Werte in der eigenen Fußzeile (#2047)", () => {
   });
 
   it("interpretiert das Trennzeichen erst nach Einschalten der Ausrichtung", () => {
-    const column = "Hinweis: | Büro\n{steuernummer}";
-    expect(customFooter([column], values)).toEqual([["Hinweis: | Büro", "198/113/10010"]]);
-    expect(customFooter([column], values, alignment)).toEqual([["Hinweis: Büro", "198/113/10010"]]);
+    const column = "Hinweis | Büro\n{steuernummer}";
+    expect(customFooter([column], values)).toEqual([["Hinweis | Büro", "198/113/10010"]]);
+    expect(customFooter([column], values, alignment)).toEqual([["Hinweis Büro", "198/113/10010"]]);
   });
 
-  it("erhält normale und weitere senkrechte Striche sowie Striche aus Platzhaltern", () => {
-    const company = { ...values, firma: "Studio: | Nord" };
-    const column = "Büro | Werkstatt\nText: \\| Beispiel\nName: | {firma} | Zentrale\n{firma}";
-    expect(customFooter([column], company, alignment)).toEqual([["Büro | Werkstatt", "Text: | Beispiel", "Name: Studio: | Nord | Zentrale", "Studio: | Nord"]]);
+  it("trennt am ersten Strich, mit oder ohne Leerzeichen und ohne Doppelpunkt", () => {
+    const text = (runs: readonly { text: string }[] | undefined) => runs?.map((run) => run.text).join("");
+    const rows = customFooterRows(["IBAN | {iban}\nTel.:|030 000000\nName: | {firma} | Zentrale"], values, alignment)[0]!;
+    expect(rows.map((row) => [text(row.label), text(row.runs)])).toEqual([
+      ["IBAN", values.iban],
+      ["Tel.:", "030 000000"],
+      ["Name:", "Testfirma | Zentrale"],
+    ]);
+  });
+
+  it("schreibt mit \\| den Strich als Text, wie \\* den Stern; Striche aus Platzhaltern bleiben Text", () => {
+    const company = { ...values, firma: "Studio | Nord" };
+    const column = "Büro \\| Werkstatt\nName: | {firma}\n{firma}\nPfad \\\\| Text";
+    expect(customFooter([column], company, alignment)).toEqual([["Büro | Werkstatt", "Name: Studio | Nord", "Studio | Nord", "Pfad \\| Text"]]);
   });
 
   it("lässt fehlende Werte weg, behält Leerzeilen und ergänzt die fehlende Steuernummer", () => {

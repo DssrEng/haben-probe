@@ -29,11 +29,10 @@ export function FooterAlignValuesField({
     <div className="checkbox-hinted">
       <label className="checkbox">
         <input type="checkbox" checked={checked} disabled={hint?.aus} onChange={(event) => onChange(event.target.checked)} aria-describedby={description} />
-        Werte ausrichten
+        Werte bündig
       </label>
       <span id="footer-value-hint" className="field-hint">
-        Trenne Beschriftung und Wert durch einen Doppelpunkt, gefolgt von einem senkrechten Strich mit Leerzeichen davor und danach. Beispiel{" "}
-        <code>{"E-Mail: | {email}"}</code>
+        Trenne Beschriftung und Wert mit einem senkrechten Strich, etwa <code>{"E-Mail: | {email}"}</code>. Als Text schreibst du ihn <code>{"\\|"}</code>.
       </span>
       <LayoutHintText option="footerAlignValues" hint={hint} />
     </div>

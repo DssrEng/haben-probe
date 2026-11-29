@@ -99,8 +99,8 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `footerFormatted[][][].bold` | `boolean` | ja |  | fett |
 | `footerFormatted[][][].italic` | `boolean` | ja |  | kursiv |
 | `footerFormatted[][][].underline` | `boolean` | ja |  | unterstrichen |
-| `footerRows` | `object[][]` | nein |  | Eigene Fußzeile je Spalte und Zeile, wenn Werte ausgerichtet werden. footer und footerFormatted enthalten dieselben Zeilen als fortlaufenden Text |
-| `footerRows[][].label` | `object[]` | nein |  | Linke Beschriftung einer ausgerichteten Zeile. Fehlt bei einer Zeile über die ganze Spaltenbreite |
+| `footerRows` | `object[][]` | nein |  | Eigene Fußzeile je Spalte und Zeile, wenn die Werte bündig stehen (Einstellung „Werte bündig“). footer und footerFormatted enthalten dieselben Zeilen als fortlaufenden Text |
+| `footerRows[][].label` | `object[]` | nein |  | Beschriftung einer Zeile mit bündigem Wert. Fehlt bei einer Zeile über die ganze Spaltenbreite |
 | `footerRows[][].label[].text` | `string` | ja |  | Text des Abschnitts |
 | `footerRows[][].label[].bold` | `boolean` | ja |  | fett |
 | `footerRows[][].label[].italic` | `boolean` | ja |  | kursiv |
@@ -231,8 +231,8 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `footerFormatted[][][].bold` | `boolean` | ja |  | fett |
 | `footerFormatted[][][].italic` | `boolean` | ja |  | kursiv |
 | `footerFormatted[][][].underline` | `boolean` | ja |  | unterstrichen |
-| `footerRows` | `object[][]` | nein |  | Eigene Fußzeile je Spalte und Zeile, wenn Werte ausgerichtet werden. footer und footerFormatted enthalten dieselben Zeilen als fortlaufenden Text |
-| `footerRows[][].label` | `object[]` | nein |  | Linke Beschriftung einer ausgerichteten Zeile. Fehlt bei einer Zeile über die ganze Spaltenbreite |
+| `footerRows` | `object[][]` | nein |  | Eigene Fußzeile je Spalte und Zeile, wenn die Werte bündig stehen (Einstellung „Werte bündig“). footer und footerFormatted enthalten dieselben Zeilen als fortlaufenden Text |
+| `footerRows[][].label` | `object[]` | nein |  | Beschriftung einer Zeile mit bündigem Wert. Fehlt bei einer Zeile über die ganze Spaltenbreite |
 | `footerRows[][].label[].text` | `string` | ja |  | Text des Abschnitts |
 | `footerRows[][].label[].bold` | `boolean` | ja |  | fett |
 | `footerRows[][].label[].italic` | `boolean` | ja |  | kursiv |
@@ -337,6 +337,6 @@ Diese Einstellungen unter Einstellungen › Beleggestaltung kommen nur über ihr
 | Seiten mit Briefpapier | `look.backgroundPages` | alle |
 | Registerangaben | `look.legalPosition` | alle |
 | Spalten ausrichten | `look.footerAlign` | alle |
-| Werte ausrichten | `footerRows` | alle |
+| Werte bündig | `footerRows` | alle |
 
 <!-- feldvertrag:ende -->

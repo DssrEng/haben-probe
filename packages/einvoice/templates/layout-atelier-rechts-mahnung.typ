@@ -14,15 +14,10 @@
 #let fuss-spalte = {
   set text(size: 7.2pt, fill: muted)
   set par(leading: 0.5em)
-  let spalten = footer-sidebar-cols(spalte-breite)
+  // Bündige Werte (footerRows): die Beschriftung über dem Wert, gesetzt wie die Angaben zum Beleg darüber
+  let spalten = footer-sidebar-cols(spalte-breite, l => gesperrt(l))
   stack(spacing: 4.5mm, ..spalten, ..if legal != none { (text(size: 6.6pt, legal.split(" · ").map(z => einpassen(z, spalte-breite)).join(linebreak())),) })
 }
-
-#let meta-top = 45mm + 17.7mm - 3.9mm
-#let randdaten = box(width: spalte-breite, stack(spacing: 3.6mm,
-  ..d.meta.map(m => stack(spacing: 1.3mm, gesperrt(m.label), text(font: serif, size: 10.5pt, zusammen(m.value))))))
-#let randfuss = box(width: spalte-breite, fuss-spalte)
-#let passt-rechts() = sidebar-footer-fits(randfuss, randdaten, meta-top)
 
 #set document(title: d.docTitle, author: d.author)
 #set text(font: font.regular, size: 9pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
@@ -41,13 +36,11 @@
       place(top + left, dx: 4mm, dy: 148.5mm, line(length: 6mm, stroke: 0.4pt + rule))
       place(top + left, dx: 4mm, dy: 210mm, line(length: 4mm, stroke: 0.4pt + rule))
     }
-    let ende = if passt-rechts() { 16mm } else { sidebar-footer-margin() }
-    place(top + left, dx: linie-x, dy: 58mm, line(angle: 90deg, length: calc.max(0mm, 297mm - 58mm - ende), stroke: haar))
-    if passt-rechts() { place(bottom + left, dx: spalte-x, dy: -16mm, randfuss) }
+    place(top + left, dx: linie-x, dy: 58mm, line(angle: 90deg, length: 297mm - 58mm - 16mm, stroke: haar))
+    place(bottom + left, dx: spalte-x, dy: -16mm, box(width: spalte-breite, fuss-spalte))
   },
   footer: seitenzahl(),
 )
-#show: body => sidebar-footer-page(passt-rechts, rechts-rand, body)
 
 // Kopf: Logo rechts in der Randspalte und Name in der Serif links; Logo links und Name rechts bündig mit der Randspalte;
 // in der Mitte steht nur das Logo
@@ -65,7 +58,8 @@
 }
 #anschrift()
 // Angaben zum Beleg in der Randspalte, ab Höhe der Anschrift, jede Länge
-#place(top + left, dx: spalte-x - links, dy: meta-top - oben, randdaten)
+#place(top + left, dx: spalte-x - links, dy: 45mm - oben + 17.7mm - 3.9mm, box(width: spalte-breite, stack(spacing: 3.6mm,
+  ..d.meta.map(m => stack(spacing: 1.3mm, gesperrt(m.label), text(font: serif, size: 10.5pt, zusammen(m.value)))))))
 #bis-betreff()
 #text(font: serif, size: 36pt, d.title)
 #if d.reference != none { v(-1mm); text(fill: muted, d.reference) }

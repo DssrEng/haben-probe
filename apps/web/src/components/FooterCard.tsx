@@ -139,7 +139,7 @@ export function FooterCard({
         />
       )}
       <div>
-        <h3>{own && alignValues ? "Vorschau der Ausrichtung" : "So steht sie auf dem Blatt"}</h3>
+        <h3>So steht sie auf dem Blatt</h3>
         <FooterSheetPreview
           columns={own ? customFooterRows(shown, values, { alignValues }) : preview.automatic.map(plain)}
           legal={info && !inFooter ? preview.legal : []}

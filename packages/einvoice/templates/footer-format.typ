@@ -25,8 +25,8 @@
   }
 }
 
-#let footer-layout-col(zeilen, breite, run-style, normal: none, zeilenabstand: 0.45em) = context {
-  let normal = if normal == none { runs => footer-wrap(runs, breite, run-style) } else { normal }
+#let footer-layout-col(zeilen, breite, run-style) = context {
+  let normal(runs) = footer-wrap(runs, breite, run-style)
   let labels = zeilen.filter(zeile => "label" in zeile)
   if labels.len() == 0 {
     zeilen.map(zeile => normal(zeile.runs)).join(linebreak())
@@ -42,6 +42,6 @@
     } else {
       (grid.cell(colspan: 2, if zeile.runs.all(run => run.text == "") { box(height: 0.7em) } else { normal(zeile.runs) }),)
     }).flatten()
-    grid(columns: (label-breite, wert-breite), column-gutter: abstand, row-gutter: zeilenabstand, align: top + left, ..zellen)
+    grid(columns: (label-breite, wert-breite), column-gutter: abstand, row-gutter: 0.45em, align: top + left, ..zellen)
   }
 }
