@@ -133,7 +133,7 @@ Die GuV gehört nicht zur Hinterlegung. Die Angaben unter der Bilanz und der Tag
 >
 > Das Eigenkapital steht als ein Posten ohne gezeichnetes Kapital: Das genügt bei der Kleinstkapitalgesellschaft (§ 266 Abs. 1 Satz 4 HGB, nur die Posten mit Buchstaben).
 
-Gesetzestexte: [§ 264](https://www.gesetze-im-internet.de/hgb/__264.html), [§ 265](https://www.gesetze-im-internet.de/hgb/__265.html), [§ 266](https://www.gesetze-im-internet.de/hgb/__266.html), [§ 267a](https://www.gesetze-im-internet.de/hgb/__267a.html), [§ 268](https://www.gesetze-im-internet.de/hgb/__268.html), [§ 274a](https://www.gesetze-im-internet.de/hgb/__274a.html), [§ 285](https://www.gesetze-im-internet.de/hgb/__285.html), [§ 325](https://www.gesetze-im-internet.de/hgb/__325.html), [§ 326](https://www.gesetze-im-internet.de/hgb/__326.html), [§ 328 HGB](https://www.gesetze-im-internet.de/hgb/__328.html), [§ 42 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__42.html).
+Gesetzestexte: [§ 264](https://www.gesetze-im-internet.de/hgb/__264.html), [§ 265](https://www.gesetze-im-internet.de/hgb/__265.html), [§ 266](https://www.gesetze-im-internet.de/hgb/__266.html), [§ 267a](https://www.gesetze-im-internet.de/hgb/__267a.html), [§ 268](https://www.gesetze-im-internet.de/hgb/__268.html), [§ 274a](https://www.gesetze-im-internet.de/hgb/__274a.html), [§ 285](https://www.gesetze-im-internet.de/hgb/__285.html), [§ 325](https://www.gesetze-im-internet.de/hgb/__325.html), [§ 326](https://www.gesetze-im-internet.de/hgb/__326.html), [§ 328](https://www.gesetze-im-internet.de/hgb/__328.html), [§ 335 HGB](https://www.gesetze-im-internet.de/hgb/__335.html), [§ 42 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__42.html).
 
 ### Hinterlegung vermerken
 
