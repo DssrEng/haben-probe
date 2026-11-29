@@ -47,13 +47,16 @@ export type Lage = {
 export const GROSS = 15;
 const ROT = ["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"];
 
+// Ein Lauf in der Warteschlange hat bei gh noch kein startedAt (0001-01-01) und ist trotzdem der neueste
+const start = (c: Check) => (c.status && c.status !== "COMPLETED" ? "\uffff" : (c.startedAt ?? ""));
+
 /** Je Workflow und Name nur der zuletzt gestartete Lauf: ein abgebrochener Lauf, den ein neuer Push überholt hat, ist nicht rot */
 function letzteLaeufe(checks: Check[]): Check[] {
   const letzte = new Map<string, Check>();
   checks.forEach((c, i) => {
     const schluessel = c.name ? `${c.workflowName ?? ""}/${c.name}` : `#${i}`;
     const bisher = letzte.get(schluessel);
-    if (!bisher || (c.startedAt ?? "") >= (bisher.startedAt ?? "")) letzte.set(schluessel, c);
+    if (!bisher || start(c) >= start(bisher)) letzte.set(schluessel, c);
   });
   return [...letzte.values()];
 }
