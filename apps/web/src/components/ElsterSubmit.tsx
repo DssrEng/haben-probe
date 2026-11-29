@@ -134,6 +134,8 @@ export function ElsterSubmit(props: ElsterSubmitProps) {
 }
 
 const EINSTELLUNGEN_ELSTER = { to: "/einstellungen", search: { bereich: "elster" } } as const;
+/** Die Hersteller-ID steht in der Umgebung (`ELSTER_HERSTELLER_ID`), nicht in den Einstellungen: der Weg dorthin steht in der Anleitung */
+export const HERSTELLER_ID_DOCS = "https://haben.app/einrichtung-elster.html#hersteller-id-beantragen";
 
 /** Ohne ERiC: zugeklappt, das simulierte Prüfen und Senden darin; der Link zur Einrichtung steht darunter */
 function OhneEric(props: ElsterSubmitProps) {
@@ -163,7 +165,10 @@ function OhneHerstellerId({ title, notice }: { title: string; notice: Notice }) 
     <section className="stack elster-zu" aria-label={`Über ERiC senden: ${title}`}>
       <h3 className="elster-zu-titel">Über ERiC senden</h3>
       <p className="small elster-zu-satz">
-        Zum Senden fehlt die eigene Hersteller-ID (ELSTER_HERSTELLER_ID). <Link {...EINSTELLUNGEN_ELSTER}>Einstellungen › ELSTER</Link>
+        Zum Senden fehlt die eigene Hersteller-ID (ELSTER_HERSTELLER_ID).{" "}
+        <a href={HERSTELLER_ID_DOCS} target="_blank" rel="noreferrer">
+          Hersteller-ID beantragen
+        </a>
       </p>
       <NoticeBanner notice={notice} />
     </section>

@@ -6,7 +6,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, search }: { children: ReactNode; to: string; search: { bereich: string } }) =>
     createElement("a", { href: `${to}?bereich=${search.bereich}` }, children),
 }));
-import { ElsterSubmit, sendeStand, type ElsterSetup } from "./ElsterSubmit.tsx";
+import { ElsterSubmit, HERSTELLER_ID_DOCS, sendeStand, type ElsterSetup } from "./ElsterSubmit.tsx";
 
 const ZERTIFIKAT = { filename: "haben.pfx", validUntil: null };
 const OHNE_ERIC: ElsterSetup = { mode: "simuliert", herstellerIdConfigured: false, certificate: ZERTIFIKAT };
@@ -56,11 +56,14 @@ describe("Sendekarte je nach Einrichtung (#2114)", () => {
     expect(html).toContain(">Prüfen und testweise senden</button>");
   });
 
-  it("mit ERiC, aber ohne Hersteller-ID: ein Satz mit Link in die Einstellungen, kein Knopf, kein PIN-Feld", () => {
+  it("mit ERiC, aber ohne Hersteller-ID: ein Satz mit Link auf die Anleitung, kein Knopf, kein PIN-Feld", () => {
     const html = karte(OHNE_ID);
     expect(html).toContain('aria-label="Über ERiC senden: An ELSTER übermitteln"');
     expect(html).toContain("Zum Senden fehlt die eigene Hersteller-ID (ELSTER_HERSTELLER_ID).");
-    expect(html).toContain('<a href="/einstellungen?bereich=elster">Einstellungen › ELSTER</a>');
+    // In den Einstellungen lässt sich die Hersteller-ID nicht eintragen (sie steht in der Umgebung): der Link führt zur Anleitung
+    expect(html).toContain(`<a href="${HERSTELLER_ID_DOCS}" target="_blank" rel="noreferrer">Hersteller-ID beantragen</a>`);
+    expect(HERSTELLER_ID_DOCS).toBe("https://haben.app/einrichtung-elster.html#hersteller-id-beantragen");
+    expect(html).not.toContain("/einstellungen");
     expect(html).not.toContain("<button");
     expect(html).not.toContain("Zertifikats-PIN");
     expect(html).not.toContain("<details");
