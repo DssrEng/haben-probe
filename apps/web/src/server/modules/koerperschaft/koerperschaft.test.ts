@@ -318,6 +318,53 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
         "2025 ist abgeschlossen und eine Steuerrückstellung für das Jahr gebucht; die Angaben lassen sich nicht mehr ändern.",
       );
     }, 30_000);
+
+    it(`${rechtsform}: Rückstellungen der Nachbarjahre und eine Umbuchung für Vorjahre sperren das Verlustjahr nicht (#2119)`, async () => {
+      await setup(kontenrahmen, "soll");
+      await sql`update company set rechtsform = ${rechtsform}`;
+      const angaben = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
+      const rueckstellung = (date: string, aufwand: string, konto: string) =>
+        buchhaltung.createManualEntry(
+          actor,
+          {
+            date,
+            description: `Steuerrückstellung ${date.slice(0, 4)}`,
+            lines: [
+              { account: aufwand, debit: 40_000, credit: 0 },
+              { account: konto, debit: 0, credit: 40_000 },
+            ],
+          },
+          today,
+        );
+      // 2024 mit Rückstellung zum 31.12., 2025 Verlustjahr, 2026 wieder mit Rückstellung
+      await rueckstellung("2024-12-31", k.kst, k.rKst);
+      await buchhaltung.closeYear(actor, 2024, today);
+      await book("2025-07-01", [
+        [k.bewirtung, 50_000, 0],
+        [k.bank, 0, 50_000],
+      ]);
+      // Nachzahlung für 2022 nach einer Betriebsprüfung, zum Teil schon als Vorauszahlung des Jahres gezahlt: umgebucht vom
+      // laufenden Konto (im Haben) auf das Konto für Vorjahre, der Rest an die Rückstellung
+      await buchhaltung.createManualEntry(
+        actor,
+        {
+          date: "2025-12-31",
+          description: "Rückstellung Betriebsprüfung 2022",
+          lines: [
+            { account: k.kstVorjahre, debit: 30_000, credit: 0 },
+            { account: k.kst, debit: 0, credit: 10_000 },
+            { account: k.rKst, debit: 0, credit: 20_000 },
+          ],
+        },
+        today,
+      );
+      await kst.saveKapgAngaben(actor, 2025, angaben);
+      await buchhaltung.closeYear(actor, 2025, today);
+      await rueckstellung("2026-12-31", k.gewst, k.rGewst);
+      expect(await kst.kapgSteuernJahr(2025)).toMatchObject({ gespeichert: true, sperre: null });
+      await kst.saveKapgAngaben(actor, 2025, { ...angaben, verlustvortragKst: 500_000 });
+      expect((await kst.kapgSteuernJahr(2025))!.angaben).toMatchObject({ verlustvortragKst: 500_000 });
+    }, 30_000);
   });
 
   it("Mindesthebesatz je Erhebungszeitraum: 200 % bis 2026, 280 % ab 2027, auch im Vorschlag aus dem Vorjahr", async () => {
