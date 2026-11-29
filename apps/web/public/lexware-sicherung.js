@@ -422,5 +422,5 @@
     inPart += 1;
   }
   finishPart();
-  log(`Fertig: ${items.length} Belege und ${withoutReceipt.length} Buchungen ohne Beleg in ${part} Datei(en). Jetzt in Haben unter Archiv → Umzug hochladen.`);
+  log(`Fertig: ${items.length} Belege und ${withoutReceipt.length} Buchungen ohne Beleg in ${part} Datei(en). Jetzt in Haben unter Archiv › Umzug hochladen.`);
 })();
