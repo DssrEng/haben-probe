@@ -586,10 +586,9 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await panel.getByLabel("Buchen als").selectOption("darlehen");
   await expect(panel.getByLabel("Teil der Rate")).toHaveValue("auszahlung");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
-  await page.waitForLoadState("networkidle");
-  // Erst weiter, wenn die Buchung zurück ist und der Umsatz die offenen verlassen hat: Sonst bricht der Seitenwechsel die
-  // Anfrage ab, und die Vorschau zeigt den Stand davor (zwei nicht zugeordnete Umsätze, kein Bestand)
-  await expect(page.getByRole("link", { name: /Auszahlung Darlehen 4711/ })).toHaveCount(0);
+  // Erst gebucht, dann weiter: waitForLoadState wartet nicht auf die Buchung, ohne sie fehlt der Vorschau der Bestand (#2192).
+  // Das Panel springt danach zum nächsten offenen Umsatz; offen bleibt nur die Rate
+  await expect(page.getByRole("status").filter({ hasText: "1 Umsatz noch offen" })).toBeVisible();
 
   // Liquiditätsvorschau (#1381): Bestand, aber noch keine Rate zugeordnet
   await go("/auswertungen/liquiditaet");
