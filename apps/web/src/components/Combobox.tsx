@@ -177,7 +177,8 @@ export function Combobox<T>({
           tastatur={tastatur}
           commit={commit}
           inhalt={inhalt}
-          keineTreffer={keineTreffer}
+          // Bei freier Eingabe gilt der getippte Text auch ohne Treffer; die Aktion reicht dann als Angebot
+          keineTreffer={freeText && sichtbareAktionen.length > 0 ? null : keineTreffer}
           stueck={stueck}
           gesucht={typed}
         />
@@ -246,7 +247,8 @@ function ComboboxPopup({
   tastatur: boolean;
   commit: (row: number) => void;
   inhalt: ((eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined) | undefined;
-  keineTreffer: string;
+  /** null: ohne Treffer kein Satz */
+  keineTreffer: string | null;
   stueck: number | undefined;
   /** Seit dem Öffnen getippt; erst dann sagt der Screenreader die Zahl der Treffer an */
   gesucht: boolean;
@@ -266,7 +268,7 @@ function ComboboxPopup({
       tastatur={tastatur}
       onWaehle={commit}
       inhalt={inhalt}
-      leer={<p className="combobox-note">{keineTreffer}</p>}
+      leer={keineTreffer && <p className="combobox-note">{keineTreffer}</p>}
       aktionen={aktionen}
       stueck={stueck}
       hinweise={
