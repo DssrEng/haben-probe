@@ -312,3 +312,33 @@ test("Zugang entfernen: Knopf und Menüpunkt verschwinden, Unterzeile „Amazon 
   await page.keyboard.press("Escape");
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 12 }]);
 });
+
+test("Einrichtung über die SP-API: legt das Konto an und führt zu Verbindungen › Amazon-Abrechnungen", async () => {
+  await gehe(page, "/bank/verbinden/amazon");
+  const weg = page.getByRole("form", { name: "Weg" });
+  await weg.getByRole("radio", { name: "Über die SP-API" }).check();
+  await weg.getByRole("button", { name: "Weiter" }).click();
+  const konto = page.getByRole("form", { name: "Konto" });
+  await konto.getByLabel("Marktplatz", { exact: true }).selectOption("Amazon.it");
+  await konto.getByRole("button", { name: /^(Weiter|Konto anlegen)$/ }).click();
+  await expect(page).toHaveURL(/\/bank\/verbindungen#amazon$/);
+  expect(await mitDatenbank((sql) => sql`select name from bank_accounts where provider = 'amazon' and marketplace = 'Amazon.it'`)).toEqual([
+    { name: "Amazon.it" },
+  ]);
+});
+
+test("Einrichtung mit Exportdatei bei eingerichtetem Zugang: das vorhandene Amazon-Konto steht zur Wahl", async () => {
+  // Ein Amazon-Konto für Amazon.de und ein eingerichteter Zugang; die Seite prüft nur, dass er da ist
+  await mitDatenbank(async (sql) => {
+    await sql`insert into bank_accounts (name, purpose, provider, ledger_index, marketplace)
+      select 'Amazon.de', 'zahlungsdienstleister', 'amazon', (select coalesce(max(ledger_index), 0) + 1 from bank_accounts), 'Amazon.de' where not exists (select 1 from bank_accounts where marketplace = 'Amazon.de')`;
+    await sql`insert into amazon_sp_connections (key_hint, ciphertext) values ('AB12', '\\x00'::bytea) on conflict do nothing`;
+  });
+  await gehe(page, "/bank/verbinden/amazon");
+  const weg = page.getByRole("form", { name: "Weg" });
+  await weg.getByRole("radio", { name: "Mit Exportdatei" }).check();
+  await weg.getByRole("button", { name: "Weiter" }).click();
+  const konto = page.getByRole("form", { name: "Konto" });
+  await expect(konto.getByLabel("Konto in Haben")).toBeVisible();
+  await expect(konto.getByLabel("Konto in Haben").locator("option", { hasText: "Amazon.de (Amazon.de)" })).toHaveCount(1);
+});
