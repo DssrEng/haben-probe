@@ -104,4 +104,37 @@ describe("Optionsliste", () => {
     expect(html).not.toContain('role="listbox"');
     expect(html).toContain("<p>Keine Treffer</p>");
   });
+
+  it("zeichnet mit stueck nur das erste Stück und nennt die Stelle jeder Option in ihrer Gruppe", () => {
+    const eintraege = (n: number, praefix: string) => Array.from({ length: n }, (_, i) => ({ key: `${praefix}${i}`, label: `${praefix} ${i}` }));
+    const gruppen = [
+      { key: "zuletzt", titel: "Zuletzt verwendet", eintraege: eintraege(2, "z") },
+      { key: "alle", titel: "Alle Kunden, A bis Z", eintraege: eintraege(10, "a") },
+      { key: "rest", titel: "Weitere", eintraege: eintraege(3, "r") },
+    ];
+    const html = render(gruppen, { stueck: 4, aktiv: 0 });
+    expect(html.match(/role="option"/g)).toHaveLength(4);
+    expect(html).toContain('id="l-0" role="option" tabindex="-1" aria-selected="false" aria-posinset="1" aria-setsize="2"');
+    expect(html).toContain('id="l-3" role="option" tabindex="-1" aria-selected="false" aria-posinset="2" aria-setsize="10"');
+    expect(html).not.toContain("Weitere");
+  });
+
+  it("zeichnet mit stueck bis zur aktiven Option, auch weit unten; die Aktionen behalten ihre Zeile nach allen Optionen", () => {
+    const eintraege = Array.from({ length: 30 }, (_, i) => ({ key: `k${i}`, label: `Kunde ${i}` }));
+    const html = render([{ key: "g", eintraege }], {
+      stueck: 5,
+      aktiv: 17,
+      aktionen: [{ key: "neu", label: "Neuen Kunden anlegen", icon: "plus", run: () => {} }],
+    });
+    expect(html.match(/role="option"/g)).toHaveLength(18);
+    expect(html).toContain('id="l-17" role="option"');
+    expect(html).toContain('id="l-30" type="button"');
+  });
+
+  it("zeichnet ohne stueck alles und ohne Stellenangabe", () => {
+    const eintraege = Array.from({ length: 60 }, (_, i) => ({ key: `k${i}`, label: `Kunde ${i}` }));
+    const html = render([{ key: "g", eintraege }]);
+    expect(html.match(/role="option"/g)).toHaveLength(60);
+    expect(html).not.toContain("aria-setsize");
+  });
 });

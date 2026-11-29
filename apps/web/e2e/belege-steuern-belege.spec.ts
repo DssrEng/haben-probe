@@ -15,6 +15,7 @@ import {
   trefferliste,
   ueberSchnellsuche,
 } from "./einrichtung.ts";
+import { aktion } from "./auswahl.ts";
 import { LAPTOP, sichtbar } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
@@ -1213,7 +1214,9 @@ test("Lieferant im Kontaktverzeichnis und im Beleg auswählen", async ({ browser
   await go("/rechnungen/neu");
   // Nur Kunden in der Suche: Für den Lieferanten bleibt allein das Anlegen
   await page.getByRole("combobox", { name: "Kunde", exact: true }).fill("Hetzner");
-  await expect(trefferliste(page).getByRole("option")).toHaveText("„Hetzner“ als neuen Kunden anlegen");
+  await expect(page.getByText("Kein Kunde passt.")).toBeVisible();
+  await expect(trefferliste(page)).toBeHidden();
+  await expect(aktion(page, "„Hetzner“ als neuen Kunden anlegen")).toBeVisible();
 
   await go("/belege");
   await page

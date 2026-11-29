@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Eine Auswahl (components/Auswahl.tsx) bedienen wie `selectOption` ein `<select>`: Knopf klicken, Eintrag nach seiner
@@ -26,6 +26,10 @@ export async function perTastaturAuswaehlen(feld: Locator, eintrag: string): Pro
   await feld.press("Enter");
   await expect(feld).toHaveText(eintrag);
 }
+
+/** Eine Aktion in der Fußzeile der offenen Liste (Optionsliste), etwa „Neuen Kunden anlegen“: ein Knopf, keine Option */
+export const aktion = (page: Page, name: string | RegExp): Locator =>
+  page.getByRole("group", { name: "Aktionen", exact: true }).getByRole("button", { name, exact: typeof name === "string" });
 
 /** Die aufgeklappte Liste einer Auswahl, über `aria-controls` des Knopfs */
 export async function liste(feld: Locator): Promise<Locator> {

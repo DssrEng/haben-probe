@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, type UIEvent, useLayoutEffect, useRef, useState } from "react";
 import { type ListeEreignis, type ListeZustand, listeSchritt, type Zeile } from "../lib/optionsliste.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 
@@ -110,6 +110,10 @@ export function useOptionsliste({
  * es `undefined` zurück, gilt die Vorgabe (Bezeichnung und `meta`). Die Aktionen stehen in der Fußzeile, einer eigenen
  * Gruppe „Aktionen“ unter der Liste, keine Optionen: Enter nach einer Suche übernimmt so immer einen Treffer und legt nie
  * etwas an. Sie zählen als Zeilen nach den Optionen (`optionId(id, optionen + k)`), Pfeiltasten erreichen sie.
+ *
+ * Mit `stueck` zeichnet die Liste ihre Optionen stückweise: erst so viele, dann je ein Stück mehr, wenn sie ans Ende
+ * gerollt wird, und immer bis zur aktiven. Jede Option nennt dann ihre Stelle in der Gruppe (`aria-posinset`,
+ * `aria-setsize`), damit ein Screenreader die ganze Zahl ansagt, nicht nur die gezeichnete.
  */
 export function Optionsliste({
   id,
@@ -125,6 +129,7 @@ export function Optionsliste({
   leer,
   hinweise,
   aktionen = [],
+  stueck,
   className,
 }: {
   /** id der Liste; die Zeilen heißen `optionId(id, zeile)` */
@@ -147,16 +152,28 @@ export function Optionsliste({
   aktionen?: readonly OptionsAktion[];
   /** Die Tastatur hat den aktiven Eintrag angesteuert: Er trägt dann den Fokusring, mit der Maus nur die Tönung */
   tastatur?: boolean;
+  /** Zeilen je Stück; ohne zeichnet die Liste alle auf einmal */
+  stueck?: number;
   className?: string;
 }) {
+  const anzahl = alleEintraege(gruppen).length;
+  const [bis, setBis] = useState(stueck ?? Number.POSITIVE_INFINITY);
+  // Pfeiltasten und Pos1/Ende springen über das Gezeichnete hinaus: bis zur aktiven Option mitzeichnen
+  const sichtbar = Math.max(bis, aktiv < anzahl ? aktiv + 1 : 0);
+  const weiterRollen = (event: UIEvent<HTMLElement>) => {
+    const liste = event.currentTarget;
+    if (stueck && sichtbar < anzahl && liste.scrollTop + liste.clientHeight >= liste.scrollHeight - 200) setBis(sichtbar + stueck);
+  };
   let zeile = 0;
-  const zeichne = (eintrag: OptionsEintrag) => {
+  const zeichne = (eintrag: OptionsEintrag, stelle: number, gruppe: readonly OptionsEintrag[]) => {
     const index = zeile++;
+    if (index >= sichtbar) return null;
     return (
       <OptionsZeile
         key={eintrag.key}
         rowId={optionId(id, index)}
         eintrag={eintrag}
+        stelle={stueck ? { posinset: stelle + 1, setsize: gruppe.length } : undefined}
         aktiv={index === aktiv}
         haken={haken}
         inhalt={inhalt}
@@ -180,9 +197,14 @@ export function Optionsliste({
       {leerListe ? (
         leer
       ) : (
-        <div id={id} role="listbox" aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy}>
-          {gruppen.map((gruppe) =>
-            gruppe.titel ? (
+        <div id={id} role="listbox" aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy} onScroll={stueck ? weiterRollen : undefined}>
+          {gruppen.map((gruppe) => {
+            // Eine Gruppe, von der noch nichts gezeichnet ist, fehlt samt Überschrift
+            if (zeile >= sichtbar) {
+              zeile += gruppe.eintraege.length;
+              return null;
+            }
+            return gruppe.titel ? (
               <div key={gruppe.key} role="group" aria-labelledby={`${id}-${gruppe.key}`} className="optionsliste-gruppe">
                 <div id={`${id}-${gruppe.key}`} role="presentation" className="optionsliste-titel">
                   {gruppe.titel}
@@ -191,12 +213,12 @@ export function Optionsliste({
               </div>
             ) : (
               gruppe.eintraege.map(zeichne)
-            ),
-          )}
+            );
+          })}
         </div>
       )}
       {hinweise}
-      <Aktionsleiste id={id} aktionen={aktionen} erste={alleEintraege(gruppen).length} aktiv={aktiv} onWaehle={onWaehle} onUeberfahren={onUeberfahren} />
+      <Aktionsleiste id={id} aktionen={aktionen} erste={anzahl} aktiv={aktiv} onWaehle={onWaehle} onUeberfahren={onUeberfahren} />
     </div>
   );
 }
@@ -210,6 +232,7 @@ export function Optionsliste({
 function OptionsZeile({
   rowId,
   eintrag,
+  stelle,
   aktiv,
   haken,
   inhalt,
@@ -218,6 +241,8 @@ function OptionsZeile({
 }: {
   rowId: string;
   eintrag: OptionsEintrag;
+  /** Stelle in der Gruppe, wenn die Liste nur einen Teil zeichnet */
+  stelle: { posinset: number; setsize: number } | undefined;
   aktiv: boolean;
   haken: boolean;
   inhalt: ((eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined) | undefined;
@@ -243,6 +268,8 @@ function OptionsZeile({
     // APG: aria-selected trägt der Eintrag, auf dem man steht; den übernommenen Wert zeigen Haken und Fettdruck (gewaehlt)
     "aria-selected": aktiv,
     "aria-disabled": eintrag.gesperrt != null ? true : undefined,
+    "aria-posinset": stelle?.posinset,
+    "aria-setsize": stelle?.setsize,
     "aria-describedby": [eintrag.beschreibung != null && ids.beschreibung, eintrag.gesperrt != null && ids.grund].filter(Boolean).join(" ") || undefined,
   } as const;
   const zeile = {

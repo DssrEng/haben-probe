@@ -15,7 +15,7 @@ import {
   telefonProblem,
   inCents,
 } from "@haben/core";
-import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -133,6 +133,46 @@ export interface ContactChoice {
   ustId: string;
   isCustomer: boolean;
   isSupplier: boolean;
+  /** Zuletzt in der Rolle verwendet (ISO-Zeitpunkt), für „Zuletzt verwendet“ in der Auswahl; null = nie */
+  zuletzt: string | null;
+}
+
+/** Ein Zeitpunkt als ISO-Text in UTC, gleich lang und so als Text vergleichbar */
+const isoUtc = (spalte: unknown) => sql<string>`to_char(max(${spalte}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+/**
+ * Wann jeder Kontakt zuletzt in der Rolle verwendet wurde, für „Zuletzt verwendet“ in der Kontaktauswahl: als Kunde das
+ * Anlegen der neuesten Rechnung oder des neuesten Angebots, als Lieferant die letzte Änderung eines Belegs, denn den
+ * Lieferanten setzt meist erst die Prüfung nach dem Hochladen. Liest die Tabellen von rechnungen und belege; lesen darf
+ * jedes Modul (docs/architektur.md, Module im Server).
+ */
+export async function kontakteZuletzt(role: ContactRole): Promise<Map<string, string>> {
+  const abfragen =
+    role === "kunde"
+      ? [
+          db
+            .select({ id: schema.invoices.contactId, zuletzt: isoUtc(schema.invoices.createdAt) })
+            .from(schema.invoices)
+            .where(isNotNull(schema.invoices.contactId))
+            .groupBy(schema.invoices.contactId),
+          db
+            .select({ id: schema.quotes.contactId, zuletzt: isoUtc(schema.quotes.createdAt) })
+            .from(schema.quotes)
+            .where(isNotNull(schema.quotes.contactId))
+            .groupBy(schema.quotes.contactId),
+        ]
+      : [
+          db
+            .select({ id: schema.documents.supplierContactId, zuletzt: isoUtc(schema.documents.updatedAt) })
+            .from(schema.documents)
+            .where(isNotNull(schema.documents.supplierContactId))
+            .groupBy(schema.documents.supplierContactId),
+        ];
+  const zuletzt = new Map<string, string>();
+  for (const { id, zuletzt: wann } of (await Promise.all(abfragen)).flat()) {
+    if (id && wann > (zuletzt.get(id) ?? "")) zuletzt.set(id, wann);
+  }
+  return zuletzt;
 }
 
 /**
@@ -142,7 +182,7 @@ export interface ContactChoice {
  * als Nummer gilt.
  */
 export async function listContactChoices(role: ContactRole): Promise<ContactChoice[]> {
-  const contacts = await listContacts(false, role === "lieferant" ? "lieferant" : undefined);
+  const [contacts, zuletzt] = await Promise.all([listContacts(false, role === "lieferant" ? "lieferant" : undefined), kontakteZuletzt(role)]);
   return contacts.map((c) => ({
     id: c.id,
     name: c.name,
@@ -151,6 +191,7 @@ export async function listContactChoices(role: ContactRole): Promise<ContactChoi
     ustId: c.ustId,
     isCustomer: c.isCustomer,
     isSupplier: c.isSupplier,
+    zuletzt: zuletzt.get(c.id) ?? null,
   }));
 }
 

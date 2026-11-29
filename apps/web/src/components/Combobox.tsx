@@ -1,8 +1,7 @@
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { defaultRow, listKey, type SearchResult } from "../lib/combobox.ts";
-import { Icon } from "./Icon.tsx";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
-import { mausBewegt, type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
+import { aktionenId, mausBewegt, type OptionsAktion, type OptionsEintrag, type OptionsGruppe, type OptionsInhalt, Optionsliste, optionId } from "./Optionsliste.tsx";
 
 export interface ComboboxOption {
   key: string;
@@ -12,19 +11,14 @@ export interface ComboboxOption {
   selected?: boolean;
 }
 
-/** Letzte Zeile der Liste: etwas Neues anlegen */
-export interface ComboboxCreate {
-  label: string;
-  run: () => void;
-}
-
-/** Schlüssel der Zeile zum Anlegen in der Optionsliste */
-const CREATE_KEY = "\u0000anlegen";
-
 /**
  * Eingabefeld mit Trefferliste nach dem WAI-ARIA-Muster „Editable Combobox With List Autocomplete“
  * (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/): Der Fokus bleibt im Feld, aria-activedescendant zeigt den
  * Eintrag. Pfeile bewegen, Enter übernimmt, Escape schließt.
+ *
+ * Aktionen wie „Neuen Kunden anlegen“ stehen in der Fußzeile, nicht unter den Treffern: Pfeil runter vom letzten Treffer
+ * (oder Pfeil hoch vom ersten) erreicht sie, Enter oder Klick lösen sie aus, Tab nie. Pos1, Ende und Bild auf/ab bleiben
+ * beim Feld und bewegen die Einfügemarke.
  *
  * Ein Klick zeigt die Liste. Zwei Arten: Ohne freeText ist es eine Auswahl, der erste Treffer einer Suche ist aktiv. Mit freeText
  * bleibt der getippte Text gültig; ein Eintrag zählt nur, wenn er gewählt wird. Tab übernimmt nur mit commitOnTab: wo die
@@ -40,7 +34,10 @@ export function Combobox<T>({
   search,
   describe,
   onPick,
-  create,
+  aktionen = [],
+  inhalt,
+  keineTreffer = "Keine Treffer",
+  stueck,
   freeText = false,
   commitOnTab = false,
   placeholder,
@@ -61,7 +58,14 @@ export function Combobox<T>({
   search: () => SearchResult<T>;
   describe: (item: T) => ComboboxOption;
   onPick: (item: T) => void;
-  create?: ComboboxCreate | null;
+  /** Aktionen in der Fußzeile, etwa etwas Neues anlegen */
+  aktionen?: readonly OptionsAktion[];
+  /** Name eines Treffers selbst zeichnen (Optionsliste), etwa mit hervorgehobenem Suchtext */
+  inhalt?: (eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined;
+  /** Steht statt der Treffer, wenn keiner passt */
+  keineTreffer?: string;
+  /** Zeilen je Stück, wenn die Liste lang sein kann (Optionsliste) */
+  stueck?: number;
   freeText?: boolean;
   commitOnTab?: boolean;
   placeholder?: string;
@@ -82,22 +86,21 @@ export function Combobox<T>({
   const [moved, setMoved] = useState<number | null>(null);
   /** Seit dem Öffnen der Liste getippt */
   const [typed, setTyped] = useState(false);
-  /** Der Klick kam aus dem Feld selbst; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren */
-  const pressedInField = useRef(false);
   const [tastatur, setTastatur] = useState(false);
+  const klick = useKlickImFeld(open, freeText, () => setOpen(true), () => setTastatur(false));
 
-  const { hits, total } = open ? search() : { hits: [] as T[], total: 0 };
+  const result: SearchResult<T> = open ? search() : { hits: [], total: 0 };
+  const { hits, total } = result;
   const options = hits.map(describe);
-  const createRow = open && create ? create : null;
-  const createIndex = createRow ? options.length : -1;
-  const rows = options.length + (createRow ? 1 : 0);
+  const sichtbareAktionen = open ? aktionen : [];
+  const rows = options.length + sichtbareAktionen.length;
   const selectedRow = options.findIndex((option) => option.selected);
-  const firstRow = defaultRow({ freeText, typed, text: value, selectedRow, rows });
+  const firstRow = defaultRow({ freeText, typed, text: value, selectedRow, rows: options.length });
   const active = Math.min(moved ?? firstRow, rows - 1);
   // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen
   const popup = open && (rows > 0 || !freeText);
   const expanded = open && rows > 0;
-  const rowId = (row: number) => optionId(listId, row);
+  useAktiveZeileSichtbar(listId, open ? moved : null);
 
   function close() {
     setOpen(false);
@@ -107,23 +110,20 @@ export function Combobox<T>({
 
   function commit(row: number) {
     close();
-    if (row === createIndex) createRow?.run();
+    if (row >= options.length) sichtbareAktionen[row - options.length]?.run();
     else onPick(hits[row]!);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     setTastatur(true);
-    const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
+    const step = listKey(event.key, event.altKey, { open, active, rows, aktionAb: options.length, commitOnTab });
     if (step?.prevent) event.preventDefault();
     if (step?.stop) event.stopPropagation();
     if (step?.action === "open") setOpen(true);
     else if (step?.action === "close") close();
     else if (step?.action === "commit") commit(step.row);
-    else if (step?.action === "move") {
-      setMoved(step.row);
-      document.getElementById(rowId(step.row))?.scrollIntoView({ block: "nearest" });
-    }
+    else if (step?.action === "move") setMoved(step.row);
     if (!event.defaultPrevented) afterKey?.(event);
   }
 
@@ -139,8 +139,8 @@ export function Combobox<T>({
         aria-label={label}
         aria-autocomplete="list"
         aria-expanded={expanded}
-        aria-controls={expanded ? listId : undefined}
-        aria-activedescendant={expanded && active >= 0 ? rowId(active) : undefined}
+        aria-controls={expanded ? [options.length > 0 && listId, sichtbareAktionen.length > 0 && aktionenId(listId)].filter(Boolean).join(" ") : undefined}
+        aria-activedescendant={expanded && active >= 0 ? optionId(listId, active) : undefined}
         aria-describedby={describedBy}
         aria-invalid={invalid}
         autoComplete="off"
@@ -157,70 +157,113 @@ export function Combobox<T>({
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        onMouseDown={() => {
-          pressedInField.current = true;
-          setTastatur(false);
-        }}
-        onClick={(event) => {
-          const pressed = pressedInField.current;
-          pressedInField.current = false;
-          if (open || !pressed) return;
-          setOpen(true);
-          // Im Klick, nicht beim Fokus: Sonst setzt der Browser die Einfügemarke gleich wieder und die Markierung ist weg.
-          // Freier Text bleibt unmarkiert, ein Klick dort heißt meist: an dieser Stelle weiterschreiben
-          if (!freeText) event.currentTarget.select();
-        }}
+        {...klick}
         onBlur={() => {
           close();
           onBlur?.();
         }}
       />
       <FeldEnde symbole={symbole} />
-      {popup && <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} tastatur={tastatur} commit={commit} />}
+      {popup && (
+        <ComboboxPopup
+          listId={listId}
+          options={options}
+          selectedRow={selectedRow}
+          gruppen={result.gruppen}
+          aktionen={sichtbareAktionen}
+          active={active}
+          total={total}
+          tastatur={tastatur}
+          commit={commit}
+          inhalt={inhalt}
+          keineTreffer={keineTreffer}
+          stueck={stueck}
+        />
+      )}
     </div>
   );
 }
 
-/** Die aufgeklappte Liste: Treffer, die Zeile zum Anlegen, Hinweise und die Ansage der Trefferzahl */
+/**
+ * Ein Klick ins Feld öffnet die Liste. Ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur
+ * fokussieren, deshalb zählt nur ein Klick, dessen Druck im Feld begann.
+ */
+function useKlickImFeld(open: boolean, freeText: boolean, oeffnen: () => void, perMaus: () => void) {
+  const pressedInField = useRef(false);
+  return {
+    onMouseDown: () => {
+      pressedInField.current = true;
+      // Nach einem Klick zeigt die aktive Zeile nur die Tönung, keinen Fokusring
+      perMaus();
+    },
+    onClick: (event: MouseEvent<HTMLInputElement>) => {
+      const pressed = pressedInField.current;
+      pressedInField.current = false;
+      if (open || !pressed) return;
+      oeffnen();
+      // Im Klick, nicht beim Fokus: Sonst setzt der Browser die Einfügemarke gleich wieder und die Markierung ist weg.
+      // Freier Text bleibt unmarkiert, ein Klick dort heißt meist: an dieser Stelle weiterschreiben
+      if (!freeText) event.currentTarget.select();
+    },
+  };
+}
+
+/** Die mit den Pfeilen gewählte Zeile in den sichtbaren Teil der Liste rollen; nach dem Zeichnen, denn eine Zeile weiter unten zeichnet die Liste erst, wenn sie aktiv ist */
+function useAktiveZeileSichtbar(listId: string, zeile: number | null) {
+  useEffect(() => {
+    if (zeile !== null) document.getElementById(optionId(listId, zeile))?.scrollIntoView({ block: "nearest" });
+  }, [listId, zeile]);
+}
+
+/** Die aufgeklappte Liste: Treffer, wo gewünscht unter Überschriften, Hinweise, die Ansage der Trefferzahl und die Aktionen */
 function ComboboxPopup({
   listId,
   options,
-  createRow,
+  selectedRow,
+  gruppen,
+  aktionen,
   active,
   total,
   tastatur,
   commit,
+  inhalt,
+  keineTreffer,
+  stueck,
 }: {
   listId: string;
-  /** Die gezeigten Treffer, höchstens total */
+  /** Die gezeigten Treffer, höchstens total, außer ein Treffer steht in zwei Gruppen */
   options: ComboboxOption[];
-  createRow: ComboboxCreate | null;
+  /** Der gewählte Eintrag; steht er zweimal da (zuletzt verwendet und A bis Z), gilt der erste */
+  selectedRow: number;
+  gruppen: SearchResult<unknown>["gruppen"];
+  aktionen: readonly OptionsAktion[];
   active: number;
   total: number;
   /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach Klick oder Maus nur die Tönung */
   tastatur: boolean;
   commit: (row: number) => void;
+  inhalt: ((eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined) | undefined;
+  keineTreffer: string;
+  stueck: number | undefined;
 }) {
-  const eintraege: OptionsEintrag[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, gewaehlt: option.selected }));
-  // Die Zeile zum Anlegen ist hier eine Option am Ende der Treffer, ihr Schlüssel kann keinem Treffer gleichen
-  if (createRow) eintraege.push({ key: CREATE_KEY, label: createRow.label, className: "combobox-create" });
+  const eintraege: OptionsEintrag[] = options.map((option, row) => ({
+    key: option.key,
+    label: option.label,
+    meta: option.meta,
+    gewaehlt: row === selectedRow,
+  }));
   return (
     <Optionsliste
       id={listId}
       label="Treffer"
-      gruppen={[{ key: "treffer", eintraege }]}
+      gruppen={inGruppen(eintraege, gruppen)}
       aktiv={active}
       tastatur={tastatur}
       onWaehle={commit}
-      inhalt={(eintrag) =>
-        eintrag.key === CREATE_KEY ? (
-          <>
-            <Icon name="plus" size={16} />
-            <span>{eintrag.label}</span>
-          </>
-        ) : undefined
-      }
-      leer={<p className="combobox-note">Keine Treffer</p>}
+      inhalt={inhalt}
+      leer={<p className="combobox-note">{keineTreffer}</p>}
+      aktionen={aktionen}
+      stueck={stueck}
       hinweise={
         <>
           {total > options.length && (
@@ -235,4 +278,15 @@ function ComboboxPopup({
       }
     />
   );
+}
+
+/** Die Treffer unter den Überschriften aus der Suche; ohne Überschriften eine Gruppe ohne Titel */
+function inGruppen(eintraege: OptionsEintrag[], gruppen: SearchResult<unknown>["gruppen"]): OptionsGruppe[] {
+  if (!gruppen || gruppen.length === 0) return [{ key: "treffer", eintraege }];
+  let ab = 0;
+  return gruppen.map((gruppe, index) => {
+    const teil = eintraege.slice(ab, ab + gruppe.anzahl);
+    ab += gruppe.anzahl;
+    return { key: `g${index}`, titel: gruppe.titel, eintraege: teil };
+  });
 }

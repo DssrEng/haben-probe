@@ -5,6 +5,13 @@ export interface SearchResult<T> {
   hits: T[];
   /** Alle Treffer vor der Begrenzung */
   total: number;
+  /** Überschriften über den Treffern: Die Gruppen teilen `hits` der Reihe nach, je `anzahl` Einträge */
+  gruppen?: readonly TrefferGruppe[];
+}
+
+export interface TrefferGruppe {
+  titel: string;
+  anzahl: number;
 }
 
 /** Vergleichsform: „Müller“ findet sich auch mit „muller“, „Maß“ mit „mass“ */
@@ -79,14 +86,15 @@ export function moveActive(active: number, count: number, key: "ArrowDown" | "Ar
 type ListKeyStep = { prevent: boolean; stop?: true } & ({ action: "open" | "close" } | { action: "move" | "commit"; row: number });
 
 /**
- * Tasten nach dem WAI-ARIA-Muster der Combobox: Pfeile öffnen und bewegen, Alt+Pfeil öffnet und schließt, Enter übernimmt
- * (schickt aber nie das Formular ab), Escape schließt, Tab übernimmt nur mit commitOnTab und nie die Zeile zum Anlegen.
- * null heißt: Die Liste verbraucht die Taste nicht.
+ * Tasten nach dem WAI-ARIA-Muster der Combobox: Pfeile öffnen und bewegen, mit Umlauf über die Treffer hinaus in die
+ * Aktionen der Fußzeile, Alt+Pfeil öffnet und schließt, Enter übernimmt oder löst die Aktion aus (schickt aber nie das
+ * Formular ab), Escape schließt, Tab übernimmt nur mit commitOnTab und nie eine Aktion. `rows` zählt Treffer und Aktionen,
+ * die Aktionen beginnen bei `aktionAb`. null heißt: Die Liste verbraucht die Taste nicht.
  */
 export function listKey(
   key: string,
   altKey: boolean,
-  { open, active, rows, createIndex, commitOnTab }: { open: boolean; active: number; rows: number; createIndex: number; commitOnTab: boolean },
+  { open, active, rows, aktionAb, commitOnTab }: { open: boolean; active: number; rows: number; aktionAb: number; commitOnTab: boolean },
 ): ListKeyStep | null {
   if (key === "ArrowDown" || key === "ArrowUp") {
     if (altKey) return { action: key === "ArrowDown" ? "open" : "close", prevent: true };
@@ -96,6 +104,42 @@ export function listKey(
   if (!open) return null;
   if (key === "Enter") return active >= 0 ? { action: "commit", row: active, prevent: true } : { action: "close", prevent: true };
   if (key === "Escape") return { action: "close", prevent: true, stop: true };
-  if (key === "Tab" && commitOnTab && active >= 0 && active !== createIndex) return { action: "commit", row: active, prevent: false };
+  if (key === "Tab" && commitOnTab && active >= 0 && active < aktionAb) return { action: "commit", row: active, prevent: false };
   return null;
+}
+
+/**
+ * Stellen im Text, an denen die Wörter der Suche stehen, als [Anfang, Ende) im ursprünglichen Text, sortiert und
+ * zusammengelegt. Verglichen wird wie in `searchOptions` („bra“ findet „Bräu“, „strasse“ findet „Straße“); die Stellen
+ * zeigen auf die Zeichen, wie sie dastehen. Je Wort zählt die erste Stelle.
+ */
+export function trefferBereiche(text: string, query: string): [number, number][] {
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return [];
+  // Vergleichsform Zeichen für Zeichen, dazu je Zeichen der Vergleichsform Anfang und Ende des Zeichens im Text
+  let vergleich = "";
+  const anfaenge: number[] = [];
+  const enden: number[] = [];
+  let stelle = 0;
+  for (const zeichen of text) {
+    const form = normalize(zeichen);
+    vergleich += form;
+    for (let i = 0; i < form.length; i++) {
+      anfaenge.push(stelle);
+      enden.push(stelle + zeichen.length);
+    }
+    stelle += zeichen.length;
+  }
+  const bereiche = terms.flatMap((term): [number, number][] => {
+    const anfang = vergleich.indexOf(term);
+    // Trifft das Wort nur einen Teil eines Zeichens („s“ aus „ß“), zählt das ganze Zeichen
+    return anfang < 0 ? [] : [[anfaenge[anfang]!, enden[anfang + term.length - 1]!]];
+  });
+  bereiche.sort((a, b) => a[0] - b[0]);
+  return bereiche.reduce<[number, number][]>((zusammen, bereich) => {
+    const letzter = zusammen.at(-1);
+    if (letzter && bereich[0] <= letzter[1]) letzter[1] = Math.max(letzter[1], bereich[1]);
+    else zusammen.push([...bereich]);
+    return zusammen;
+  }, []);
 }

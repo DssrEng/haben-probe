@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { Icon, type IconName } from "./Icon.tsx";
 
 /**
@@ -15,8 +15,21 @@ export function FeldEnde({ symbole }: { symbole: readonly ReactNode[] }) {
   return <div className="feld-ende">{symbole}</div>;
 }
 
-/** Ein Symbolknopf im Endbereich, etwa „Kontakt bearbeiten“; Klickfläche 24px, auf Touchgeräten 44px. Der Name steht in `label` */
-export function FeldSymbol({ label, icon, onClick, disabled = false }: { label: string; icon: IconName; onClick: () => void; disabled?: boolean }) {
+/**
+ * Ein Symbolknopf im Endbereich, etwa „Kontakt bearbeiten“; Klickfläche 24px, auf Touchgeräten 44px. Der Name steht in
+ * `label`. `onClick` bekommt den Klick, etwa um nach einem Dialog den Fokus an den Knopf zurückzugeben.
+ */
+export function FeldSymbol({
+  label,
+  icon,
+  onClick,
+  disabled = false,
+}: {
+  label: string;
+  icon: IconName;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  disabled?: boolean;
+}) {
   return (
     <button type="button" className="feld-symbol" aria-label={label} disabled={disabled} onClick={onClick}>
       <Icon name={icon} size={16} />
