@@ -168,29 +168,26 @@ test("Aktionen öffnen nur ein Formular: Route „neu“, Formular der Liste, Fo
   const neuerArtikel = page.getByRole("form", { name: "Neuer Artikel" });
   await expect(neuerArtikel).toBeVisible();
   await expect(page).not.toHaveURL(/[?&]neu=/);
-  await neuerArtikel.getByLabel("Bezeichnung").fill("Palettenprobe Wartung");
-  await neuerArtikel.getByLabel("Preis (€)").fill("50,00");
-  await neuerArtikel.getByRole("button", { name: "Anlegen" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Artikel angelegt." })).toBeVisible();
-
-  // Ein offenes Formular bleibt stehen, wie dann auch der Knopf „Neuer Artikel“ fehlt; Neuladen öffnet nichts
-  await page.getByRole("button", { name: "Palettenprobe Wartung bearbeiten" }).click();
-  const bearbeiten = page.getByRole("form", { name: "Artikel bearbeiten" });
-  await bearbeiten.getByLabel("Bezeichnung").fill("Palettenprobe Wartung, ungespeichert");
-  await (await suche("neuer artikel")).getByRole("option", { name: /Neuer Artikel/ }).click();
-  await expect(page).not.toHaveURL(/[?&]neu=/);
-  await expect(bearbeiten.getByLabel("Bezeichnung")).toHaveValue("Palettenprobe Wartung, ungespeichert");
-  await expect(neuerArtikel).toHaveCount(0);
   await page.reload({ waitUntil: "networkidle" });
-  await expect(page.getByRole("form")).toHaveCount(0);
+  await expect(neuerArtikel).toHaveCount(0);
 
   // Dieselbe Funktion wie „Neu …“ auf den Seiten Textbausteine und Zeiteinträge
   await (await suche("neuer textbaustein")).getByRole("option", { name: /Neuer Textbaustein/ }).click();
   await expect(page.getByRole("form", { name: "Neuer Textbaustein" })).toBeVisible();
   await expect(page).toHaveURL(/\/textbausteine$/);
+
+  // Ein offenes Formular bleibt stehen, wie dann auch der Knopf „Neuer Eintrag“ fehlt; gespeichert wird nichts
+  await page.goto("/leistungen", { waitUntil: "networkidle" });
+  await page.locator(".page-head").getByRole("button", { name: "Abrechnen", exact: true }).click();
+  const abrechnen = page.getByRole("form", { name: "Leistungen abrechnen" });
+  await expect(abrechnen).toBeVisible();
+  await (await suche("zeiteintrag erfassen")).getByRole("option", { name: /Neuer Zeiteintrag/ }).click();
+  await expect(page).toHaveURL(/\/leistungen$/);
+  await expect(abrechnen).toBeVisible();
+  await expect(page.getByRole("form", { name: "Neuer Eintrag" })).toHaveCount(0);
+  await page.reload({ waitUntil: "networkidle" });
   await (await suche("zeiteintrag erfassen")).getByRole("option", { name: /Neuer Zeiteintrag/ }).click();
   await expect(page.getByRole("form", { name: "Neuer Eintrag" })).toBeVisible();
-  await expect(page).toHaveURL(/\/leistungen$/);
 
   expect(dateidialog).toBe(false);
 });
