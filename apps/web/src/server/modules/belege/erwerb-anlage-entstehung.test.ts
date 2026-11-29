@@ -97,4 +97,35 @@ describe.skipIf(!testDatabaseUrl)("Erwerb einer Anlage mit später Rechnung (#21
     });
     await expect(documents.bookDocument(actor, id)).rejects.toThrow(/^Noch nicht bereit: .*degressiv/i);
   });
+  // Lässt sich am Tag der Entstehung nicht buchen (Jahr 2027 abgeschlossen), bucht Haben zum Belegdatum und schafft die Anlage
+  // dann am 10.01.2028 an, nach dem Zeitraum der degressiven AfA: Vor dem Buchen muss das sagen, statt an der Datenbank zu scheitern
+  it("degressive AfA: Rückfall auf das Belegdatum prüft dieses Datum", async () => {
+    await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, cash_entries, bank_transactions,
+      bank_imports, bank_accounts, asset_depreciations, assets, journal_lines, journal_entries, document_amounts, document_splits,
+      documents, year_closings, annual_submissions, residual_terms, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform, journal_ab)
+      values (1, 'Nordlicht GmbH', 'Hafenallee 3', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY',
+              'SKR03', 'soll', 'gmbh', 2027)`;
+    await sql`insert into year_closings (year) values (2027)`;
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 23, 48]), filename: "erwerb-rueckfall.jpg" });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Wiener Maschinen GmbH",
+      supplierUstId: "ATU12345675",
+      invoiceNumber: "WM-3",
+      documentDate: "2028-01-10",
+      dueDate: null,
+      serviceFrom: "2027-11-20",
+      serviceTo: null,
+      category: "anlage",
+      payment: "bank",
+      note: "",
+      reverseCharge: "ig_erwerb",
+      vorsteuerAnteil: null,
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 1900, net: 500_000, tax: 0 }],
+      asset: { name: "Fräse", kind: "sonstiges", method: "degressiv", usefulLifeMonths: 60 },
+    });
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/^Noch nicht bereit: .*degressiv/i);
+  });
 });
