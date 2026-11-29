@@ -17,6 +17,7 @@ describe("legacyAccountKind", () => {
     ["SKR03", "1360", "geldtransit"],
     ["SKR03", "0640", "darlehen"],
     ["SKR03", "1705", "darlehen"],
+    ["SKR03", "1555", "darlehen"],
     ["SKR03", "0800", "kapital"],
     ["SKR03", "0730", "gesellschafter"],
     ["SKR03", "2200", "ertragsteuern"],
@@ -30,6 +31,7 @@ describe("legacyAccountKind", () => {
     ["SKR04", "1460", "geldtransit"],
     ["SKR04", "3160", "darlehen"],
     ["SKR04", "3560", "darlehen"],
+    ["SKR04", "1365", "darlehen"],
     ["SKR04", "2900", "kapital"],
     ["SKR04", "3510", "gesellschafter"],
     ["SKR04", "7600", "ertragsteuern"],
@@ -61,6 +63,8 @@ describe("legacyAccountKindOf", () => {
   it("braucht übereinstimmende Nummern nach SKR03 und SKR04 und über alle Antworten", () => {
     expect(legacyAccountKindOf([{ skr03: "1800", skr04: "2100" }])).toBe("privat");
     expect(legacyAccountKindOf([{ skr03: "1780", skr04: null }])).toBe("umsatzsteuer");
+    // Standardkonto aus sevDesk: Darlehen bei Kreditinstituten nach SKR03, gewährtes Darlehen nach SKR04; beides Darlehen
+    expect(legacyAccountKindOf([{ skr03: "0640", skr04: "1365" }])).toBe("darlehen");
     expect(legacyAccountKindOf([{ skr03: "", skr04: "3820" }])).toBe("umsatzsteuer");
     expect(legacyAccountKindOf([{ skr03: "1800", skr04: "6815" }])).toBeNull();
     expect(legacyAccountKindOf([{ skr03: "1800" }, { skr03: "1780" }])).toBeNull();

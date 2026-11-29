@@ -12,7 +12,8 @@ import { ACCOUNTS, type Kontenrahmen } from "./kontenplan.ts";
  *   Kirchensteuer) und Spenden. Im Einzelunternehmen keine Betriebsausgabe bzw. -einnahme (§ 4 Abs. 1 Satz 2 und 8 EStG,
  *   § 12 Nr. 1 und 3 EStG).
  * - geldtransit: Umbuchung zwischen eigenen Konten.
- * - darlehen: Aufnahme und Tilgung; die Zinsen stehen auf eigenen Aufwandskonten und bleiben Ausgabe.
+ * - darlehen: Aufnahme und Tilgung, auch eines gewährten Darlehens (Forderung: SKR03 1550, 1551, 1555; SKR04 1360,
+ *   1361, 1365); die Zinsen stehen auf eigenen Konten und bleiben Ausgabe bzw. Einnahme.
  * - kapital, gesellschafter, ertragsteuern: Gezeichnetes Kapital, Verbindlichkeiten gegenüber Gesellschaftern,
  *   Körperschaftsteuer, Solidaritätszuschlag und Gewerbesteuer (GmbH und UG).
  * - umsatzsteuer: Umsatzsteuer-Vorauszahlungen und Sondervorauszahlung (SKR03 1780, 1781; SKR04 3820, 3830), Zahllast wie
@@ -23,9 +24,9 @@ import { ACCOUNTS, type Kontenrahmen } from "./kontenplan.ts";
 export type LegacyAccountKind = "privat" | "geldtransit" | "darlehen" | "kapital" | "gesellschafter" | "ertragsteuern" | "umsatzsteuer";
 
 /** Konten, die nicht in ACCOUNTS stehen (DATEV-Kontenrahmen 2026) */
-const OWN: Record<Kontenrahmen, { privatsteuern: string; kapital: string }> = {
-  SKR03: { privatsteuern: "1810", kapital: "0800" },
-  SKR04: { privatsteuern: "2150", kapital: "2900" },
+const OWN: Record<Kontenrahmen, { privatsteuern: string; kapital: string; darlehenGewaehrt: string[] }> = {
+  SKR03: { privatsteuern: "1810", kapital: "0800", darlehenGewaehrt: ["1550", "1551", "1555"] },
+  SKR04: { privatsteuern: "2150", kapital: "2900", darlehenGewaehrt: ["1360", "1361", "1365"] },
 };
 
 const KINDS: Record<Kontenrahmen, Map<string, LegacyAccountKind>> = { SKR03: accountKinds("SKR03"), SKR04: accountKinds("SKR04") };
@@ -36,7 +37,7 @@ function accountKinds(kr: Kontenrahmen): Map<string, LegacyAccountKind> {
   for (const account of [a.privatentnahmen, a.privateinlagen, a.spenden, OWN[kr].privatsteuern]) out.set(account, "privat");
   out.set(a.geldtransit, "geldtransit");
   const darlehen = DARLEHEN_KONTEN[kr];
-  for (const account of [...Object.values(darlehen.bank), ...Object.values(darlehen.sonstige)]) out.set(account, "darlehen");
+  for (const account of [...Object.values(darlehen.bank), ...Object.values(darlehen.sonstige), ...OWN[kr].darlehenGewaehrt]) out.set(account, "darlehen");
   out.set(OWN[kr].kapital, "kapital");
   // Verbindlichkeiten gegenüber Gesellschaftern samt Restlaufzeiten, wie in ACCOUNT_NAMES
   for (const [account, name] of Object.entries(ACCOUNT_NAMES[kr]))
