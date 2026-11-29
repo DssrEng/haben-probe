@@ -1354,7 +1354,9 @@ test("Dauerbeleg: Lieferanten suchen und direkt anlegen, ohne die Eingaben zu ve
   const kontakte = page.getByRole("combobox", { name: "Aus den Kontakten" });
   // Gesucht wird auch nach der Lieferantennummer; die Zeile zeigt Nummer und Ort
   await kontakte.fill("L-4711");
-  await expect(trefferliste(page).getByRole("option")).toHaveCount(2);
+  // Ein Treffer; das Anlegen steht in der Fußzeile, nicht unter den Optionen
+  await expect(trefferliste(page).getByRole("option")).toHaveCount(1);
+  await expect(aktion(page, "„L-4711“ als neuen Lieferanten anlegen")).toBeVisible();
   await expect(trefferliste(page).getByRole("option").first()).toContainText("Suchfirma Nord GmbH");
   await expect(trefferliste(page).getByRole("option").first()).toContainText("L-4711 · Kiel");
   await trefferliste(page).getByRole("option").first().click();

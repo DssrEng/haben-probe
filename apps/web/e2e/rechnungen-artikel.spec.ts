@@ -713,7 +713,8 @@ test("Kunde suchen und mit Tastatur oder Maus wählen (#359)", async () => {
   await kunde.click();
   // Steht der gewählte Kunde zweimal da (zuletzt verwendet und A bis Z), ist nur der erste gewählt
   await expect(treffer.getByRole("option", { selected: true })).toContainText("Rheinpixel GmbH");
-  await treffer.getByRole("option", { name: "Alpenblick Media AG" }).click();
+  // Ein zuletzt verwendeter Kunde steht auch in A bis Z: zweimal in der Liste
+  await treffer.getByRole("option", { name: "Alpenblick Media AG" }).first().click();
   await expect(kunde).toHaveValue("Alpenblick Media AG · München");
 
   // Tab übernimmt den aktiven Treffer
