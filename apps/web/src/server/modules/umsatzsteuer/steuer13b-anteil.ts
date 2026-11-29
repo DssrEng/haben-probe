@@ -76,9 +76,9 @@ export async function rest13b(tx: Tx, documentId: string): Promise<Steuer13b> {
 export async function steuer13bAnteil(tx: Tx, doc: { id: string; gross: number | null }, amount: number, datum: string): Promise<Steuer13b | null> {
   const ausfuehrung = await ausfuehrungMitFreigabe(tx, doc.id);
   if (ausfuehrung !== null && datum >= ausfuehrung) return null;
-  // Ein Beleg nach § 13b ist nie negativ (Gutschriften parken nicht); erledigt ist, was gezahlt ist, positiv. Ohne Tag
-  // der Ausführung zählt steuerlichAusgeglichen auch jede Kursdifferenz davor als erledigt
-  const erledigt = -((await steuerlichAusgeglichen(tx, doc.id, null)) + amount);
+  // Ein Beleg nach § 13b ist nie negativ (Gutschriften parken nicht); erledigt ist, was vor der Ausführung gezahlt ist,
+  // positiv. Ohne Tag der Ausführung zählt steuerlichAusgeglichen auch jede Kursdifferenz davor als erledigt
+  const erledigt = -((await steuerlichAusgeglichen(tx, doc.id, null, ausfuehrung)) + amount);
   const ziel = anteil13b(await gesamt13b(tx, doc.id), doc.gross ?? 0, erledigt);
   return minus13b(ziel, await bisher13b(tx, doc.id, ausfuehrung));
 }

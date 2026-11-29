@@ -27,6 +27,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Leistung nach dem Belegmonat: Stor
   });
 
   const voll = { ...leer13b, kz46: 100_000, kz47: 19_000, kz67: 19_000 };
+  const halb = { ...leer13b, kz46: 50_000, kz47: 9_500, kz67: 9_500 };
 
   it("Storno vor der Ausführung ohne Zahlung: im Dezember netto nichts, auch Kz 46 nicht", async () => {
     await f.firma();
@@ -68,6 +69,25 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Leistung nach dem Belegmonat: Stor
     await bank.reverseAllocation(actor, zuordnung, "2026-11-28");
     expect(await f.monat(2026, 11)).toEqual(leer13b);
     expect(await f.monat(2026, 12)).toEqual(voll);
+    expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
+  });
+
+  // Eine Zahlung nach der Ausführung ist keine Vorauszahlung, auch wenn sie im Bankabgleich zuerst zugeordnet wird
+  it("Zahlung vom Januar zuerst zugeordnet, dann die vom November: je die Hälfte im November und im Dezember", async () => {
+    await f.firma();
+    const id = await f.beleg({ datum: "2026-11-20" });
+    await f.zahlung(id, -50_000, "2027-01-10");
+    await f.zahlung(id, -50_000, "2026-11-25");
+    expect([await f.monat(2026, 11), await f.monat(2026, 12), await f.monat(2027, 1)]).toEqual([halb, halb, leer13b]);
+    expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
+  });
+
+  it("Zuordnung vom November erst im Januar aufgehoben: November bleibt, Januar netto nichts, Parkkonten leer", async () => {
+    await f.firma();
+    const id = await f.beleg({ datum: "2026-11-20" });
+    const zuordnung = await f.zahlung(id, -100_000, "2026-11-25");
+    await bank.reverseAllocation(actor, zuordnung, "2027-01-10");
+    expect([await f.monat(2026, 11), await f.monat(2026, 12), await f.monat(2027, 1)]).toEqual([voll, leer13b, leer13b]);
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
   });
 
