@@ -6,7 +6,8 @@
 --    (jsonb_typeof, bei SQL NULL null). Die Hashes bleiben, wie sie sind; Einträge von vor dieser Migration passen weiter.
 -- 2. haben_append_only_problems vergleicht den Typ, wenn der maßgebliche Eintrag ihn nennt. Einträge von vor dieser
 --    Migration nennen ihn nicht, für ihre Zeilen bleibt der Typ ungeprüft (docs/buchhaltung.md, „Nicht abgedeckt“). Ein
---    Eintrag mit Typ lässt sich nicht nachträglich zum maßgeblichen machen, deshalb braucht es keinen neuen Stichtag.
+--    Eintrag ohne Typ lässt sich an einer späteren Zeile nicht nachträglich zum maßgeblichen machen, deshalb braucht es
+--    keinen neuen Stichtag.
 --
 -- An bestehenden Zeilen, Einträgen und Siegeln ändert die Migration nichts.
 SELECT set_config('haben.actor', 'system:migration', true);
