@@ -148,7 +148,7 @@ export function flattenFooterLine({ runs, label }: FooterLine): FormattedTextRun
 /** Erst lesen, dann in Zeilen teilen: Wie in den Belegtexten gilt eine Auszeichnung auch über mehrere Zeilen. */
 function columnLines(text: string, alignValues: boolean): FormattedTextRun[][] {
   const lines: FormattedTextRun[][] = [[]];
-  for (const run of parseTextFormatting(alignValues ? protectEscapedPipes(text) : text)) {
+  for (const run of parseTextFormatting(alignValues ? spaceSeparators(protectEscapedPipes(text)) : text)) {
     run.text.split("\n").forEach((piece, index) => {
       if (index > 0) lines.push([]);
       lines[lines.length - 1]!.push({ ...run, text: piece });
@@ -173,6 +173,19 @@ const ESCAPED_PIPE = "\uE000";
 
 /** `\|` ist der Strich als Text, wie `\*` der Stern; vor dem Lesen der Auszeichnung geschützt, die einen Rückstrich davor als Pfad behielte */
 const protectEscapedPipes = (text: string): string => text.replaceAll("\\|", ESCAPED_PIPE);
+
+/**
+ * Leerzeichen um den Trenner: Sonst läse die Auszeichnung `Web:|*https://…*` als ein Wort mit URL und ließe die Sterne
+ * stehen. Die Zellen werden danach ohnehin getrimmt.
+ */
+const spaceSeparators = (text: string): string =>
+  text
+    .split("\n")
+    .map((line) => {
+      const at = line.indexOf(VALUE_SEPARATOR);
+      return at > 0 && line.slice(0, at).trim() ? `${line.slice(0, at)} ${VALUE_SEPARATOR} ${line.slice(at + 1)}` : line;
+    })
+    .join("\n");
 
 const restorePipes = (runs: readonly FormattedTextRun[]): FormattedTextRun[] => runs.map((run) => ({ ...run, text: run.text.replaceAll(ESCAPED_PIPE, "|") }));
 

@@ -28,7 +28,13 @@ export function FooterAlignValuesField({
   return (
     <div className="checkbox-hinted">
       <label className="checkbox">
-        <input type="checkbox" checked={checked} disabled={hint?.aus} onChange={(event) => onChange(event.target.checked)} aria-describedby={description} />
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={hint?.aus && !checked}
+          onChange={(event) => onChange(event.target.checked)}
+          aria-describedby={description}
+        />
         Werte bündig
       </label>
       <span id="footer-value-hint" className="field-hint">

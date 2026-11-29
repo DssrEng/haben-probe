@@ -191,9 +191,9 @@
 }
 // In der Randspalte stehen die Fußzeilenspalten untereinander. Bündige Werte (footerRows) haben dort keinen Platz nebeneinander:
 // Die Beschriftung steht über dem Wert, im Stil der Angaben zum Beleg (beschriftung)
-#let footer-sidebar-cols(breite, beschriftung) = {
+#let footer-sidebar-cols(breite, beschriftung, gestapelt: true) = {
   let normal(runs) = einpassen(formatted(runs), breite)
-  if d.at("footerRows", default: none) != none {
+  if gestapelt and d.at("footerRows", default: none) != none {
     d.footerRows.map(zeilen => zeilen.map(zeile => if "label" in zeile {
       (einpassen(beschriftung(formatted(zeile.label)), breite), normal(zeile.runs))
     } else { (normal(zeile.runs),) }).flatten().join(linebreak()))
@@ -202,6 +202,13 @@
   } else {
     d.footer.map(zeilen => zeilen.map(zeile => einpassen(zeile, breite)).join(linebreak()))
   }
+}
+// Fuß unten in der Randspalte; reicht der Platz unter den Angaben zum Beleg (meta ab meta-top) für die gestapelten bündigen
+// Werte nicht, stehen Beschriftung und Wert in einer Zeile wie ohne „Werte bündig“
+#let sidebar-footer(breite, fuss, meta, meta-top) = context {
+  let gestapelt = box(width: breite, fuss(true))
+  let platz = (297mm - 16mm - 4mm - meta-top).to-absolute() - measure(meta).height
+  if d.at("footerRows", default: none) == none or measure(gestapelt).height <= platz { gestapelt } else { box(width: breite, fuss(false)) }
 }
 #let zusammen(wert) = wert.replace(" – ", "\u{00A0}–\u{00A0}")
 // Beschriftung links, Wert rechtsbündig; passt ein Wert nur neben seine eigene Beschriftung, bekommt die Zeile die ganze
