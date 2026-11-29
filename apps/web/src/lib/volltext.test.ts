@@ -45,6 +45,14 @@ describe("Fundstelle (#2075)", () => {
     expect(ausschnitt(`${vorne}Die Arbeiten betreffen die Hauptstrasse 5 am Hafen.`, "Hauptstraße")).toContain("Hauptstrasse 5");
   });
 
+  it("schneidet um die Fundstelle, wenn die Eingabe Auszeichnungszeichen des gespeicherten Textes mitbringt", () => {
+    // Die Datenbank vergleicht den gespeicherten Text samt Auszeichnung, die Fundstelle zeigt ihn ohne
+    const vorne = "Sehr geehrte Damen und Herren, wie besprochen erhalten Sie hiermit unser Angebot. ".repeat(2);
+    const fund = { art: "einleitung", text: `${vorne}Die Arbeiten betreffen den *Nordflügel* des Objekts am Hafen.` } as const;
+    expect(fundstelleText(fund, "*Nordflügel")).toContain("Nordflügel des Objekts");
+    expect(fundstelleText(fund, "*Nordflügel*")).toContain("Nordflügel des Objekts");
+  });
+
   it("zeigt den Anfang, wenn die Eingabe im Text nicht wörtlich steht", () => {
     const text = "a".repeat(100);
     expect(ausschnitt(text, "Nord")).toBe(`${"a".repeat(80)} …`);
