@@ -4,7 +4,7 @@ import { SESSION } from "./daten.ts";
 import { HANDY, kopfUnterkante } from "./kopfzeile.ts";
 
 /*
- * Einstellungen → Firma: Knopf „Bei der Bundesbank abrufen“, Prüfung von Basiszinssatz und Privatanteilen, Grenze der Gebühren, Adresszusatz (#923) (docs/einrichtung.md). Die echte Bundesbank fragt hier
+ * Einstellungen → Firma: Knopf „Bei der Bundesbank abrufen“, Prüfung von Basiszinssatz und Privatanteilen, Grenze der Gebühren (docs/einrichtung.md), Anschrift auf Belegen unter Rechnungen (#923). Die echte Bundesbank fragt hier
  * niemand ab: Der Aufruf der Server-Funktion wird im Browser abgefangen und mit einem festen Ergebnis beantwortet, im Format,
  * das TanStack Start selbst schickt (seroval-JSON, Kopfzeile x-tss-serialized). Abruf und CSV prüfen die Vitest-Tests.
  */
@@ -323,21 +323,36 @@ for (const [geraet, viewport] of [
   });
 }
 
-test("Adresszusatz der Firma wird gespeichert und lässt sich wieder leeren (#923)", async ({ page }) => {
-  await page.goto("/einstellungen?bereich=firma");
+test("Anschrift auf Belegen unter Rechnungen: nur ganz, gespeichert und wieder geleert (#923)", async ({ page }) => {
+  await page.goto("/einstellungen?bereich=rechnungen");
   await page.waitForLoadState("networkidle");
-  const anschrift = page.getByRole("region", { name: "Anschrift" });
-  const zusatz = anschrift.getByLabel("Adresszusatz");
-  await expect(zusatz).toHaveAccessibleDescription(/zwischen Name und Straße/);
-  await zusatz.fill("c/o Musterbüro#12");
-  await speichern(page).click();
-  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+  const karte = page.getByRole("form", { name: "Anschrift auf Belegen" });
+  await expect(karte).toHaveAccessibleDescription(/ELSTER, Lohn und Bescheinigungen nehmen immer die Anschrift aus den Firmendaten/);
+  const felder = {
+    zusatz: karte.getByLabel("Adresszusatz"),
+    strasse: karte.getByLabel("Straße und Hausnummer"),
+    plz: karte.getByLabel("PLZ"),
+    ort: karte.getByLabel("Ort"),
+  };
+  const speichernUndWarten = async (meldung: string) => {
+    await karte.getByRole("button", { name: "Anschrift speichern" }).click();
+    await expect(karte.getByText(meldung)).toBeVisible();
+  };
+  await expect(felder.zusatz).toHaveAccessibleDescription(/zwischen Name und Straße/);
+  await felder.zusatz.fill("c/o Musterbüro#12");
+  await felder.strasse.fill("Hafenweg 3");
+  await felder.ort.fill("Hamburg");
+  await speichernUndWarten("Anschrift auf Belegen: Straße, PLZ und Ort angeben oder alle drei leer lassen");
+  await felder.plz.fill("20457");
+  await speichernUndWarten("Anschrift auf Belegen gespeichert.");
   await page.reload();
-  await expect(zusatz).toHaveValue("c/o Musterbüro#12");
-  // Die anderen Specs lesen die Firma ohne Zusatz
-  await zusatz.fill("");
-  await speichern(page).click();
-  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+  await expect(felder.zusatz).toHaveValue("c/o Musterbüro#12");
+  await expect(felder.strasse).toHaveValue("Hafenweg 3");
+  await expect(felder.plz).toHaveValue("20457");
+  await expect(felder.ort).toHaveValue("Hamburg");
+  // Die anderen Specs lesen die Firma ohne Anschrift auf Belegen
+  for (const feld of Object.values(felder)) await feld.fill("");
+  await speichernUndWarten("Anschrift auf Belegen gespeichert.");
   await page.reload();
-  await expect(zusatz).toHaveValue("");
+  for (const feld of Object.values(felder)) await expect(feld).toHaveValue("");
 });

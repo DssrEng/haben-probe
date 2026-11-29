@@ -29,8 +29,6 @@ import { today } from "../../today.ts";
 export const companySchema = z
   .object({
     name: z.string().trim().max(200),
-    /** Fehlt = leer, etwa in einer Einstellungsdatei vor #923 */
-    adresszusatz: z.string().trim().max(100).default(""),
     strasse: z.string().trim().max(200),
     plz: z
       .string()

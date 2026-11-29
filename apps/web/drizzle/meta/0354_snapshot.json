@@ -1,5 +1,5 @@
 {
-  "id": "d21fcfa8-2c3f-4ae6-8ddf-12b31e7cca3c",
+  "id": "745afb0e-2eee-43d8-94bb-4067a520dadd",
   "prevId": "9bde70ea-802a-4fb0-ba72-5a76595d702d",
   "version": "7",
   "dialect": "postgresql",
@@ -3627,13 +3627,6 @@
           "notNull": true,
           "default": "''"
         },
-        "adresszusatz": {
-          "name": "adresszusatz",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "strasse": {
           "name": "strasse",
           "type": "text",
@@ -3650,6 +3643,34 @@
         },
         "ort": {
           "name": "ort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "beleg_adresszusatz": {
+          "name": "beleg_adresszusatz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "beleg_strasse": {
+          "name": "beleg_strasse",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "beleg_plz": {
+          "name": "beleg_plz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "beleg_ort": {
+          "name": "beleg_ort",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

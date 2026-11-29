@@ -117,11 +117,17 @@ export const company = pgTable(
   {
     id: smallint("id").primaryKey().default(1),
     name: text("name").notNull().default(""),
-    /** Adresszusatz (c/o) der Geschäftsanschrift: auf Belegen zwischen Name und Straße, in der E-Rechnung BT-36 (#923) */
-    adresszusatz: text("adresszusatz").notNull().default(""),
     strasse: text("strasse").notNull().default(""),
     plz: text("plz").notNull().default(""),
     ort: text("ort").notNull().default(""),
+    /**
+     * Anschrift auf den Belegen an Kunden (#923), etwa eine Geschäftsanschrift mit c/o. Der Zusatz steht zwischen Name und
+     * Straße, in der E-Rechnung BT-36. Ohne Straße gilt die Anschrift oben; ELSTER, Lohn und Bescheinigungen nehmen immer die.
+     */
+    belegAdresszusatz: text("beleg_adresszusatz").notNull().default(""),
+    belegStrasse: text("beleg_strasse").notNull().default(""),
+    belegPlz: text("beleg_plz").notNull().default(""),
+    belegOrt: text("beleg_ort").notNull().default(""),
     email: text("email").notNull().default(""),
     steuernummer: text("steuernummer").notNull().default(""),
     ustId: text("ust_id").notNull().default(""),

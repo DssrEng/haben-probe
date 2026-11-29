@@ -43,11 +43,8 @@ export function Anschrift({ company }: { company: Firma }) {
   return (
     <section className="form-section" aria-labelledby="company-address">
       <h3 id="company-address">Anschrift</h3>
-      <Field label="Adresszusatz" hint="Etwa c/o bei einer Geschäftsanschrift; steht auf den Belegen zwischen Name und Straße.">
-        {(control) => <input {...control} name="adresszusatz" defaultValue={company.adresszusatz} maxLength={100} autoComplete="address-line2" />}
-      </Field>
       <Field label="Straße und Hausnummer">
-        {(control) => <input {...control} name="strasse" defaultValue={company.strasse} autoComplete="address-line1" />}
+        {(control) => <input {...control} name="strasse" defaultValue={company.strasse} autoComplete="street-address" />}
       </Field>
       <div className="form-row cols-place">
         <Field label="PLZ">{(control) => <input {...control} name="plz" defaultValue={company.plz} inputMode="numeric" autoComplete="postal-code" />}</Field>

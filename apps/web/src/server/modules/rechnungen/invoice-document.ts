@@ -28,15 +28,26 @@ export function invoiceTitle(invoice: Pick<Invoice, "kind" | "variant">): string
 /** Zahlungskonto des Belegs statt des Standards aus den Firmendaten (#1887), nur die Felder des Kontos */
 type SellerBank = Pick<Company, "iban" | "bic" | "bank" | "kontoinhaber">;
 
+/**
+ * Absenderanschrift der Belege (#923): die eigene Anschrift auf Belegen, wenn eine Straße eingetragen ist, sonst die
+ * Firmenanschrift. Der Adresszusatz gilt in beiden Fällen.
+ */
+function belegAnschrift(company: Company): Pick<Seller, "adresszusatz" | "strasse" | "plz" | "ort"> {
+  const eigene = company.belegStrasse !== "";
+  return {
+    ...(company.belegAdresszusatz ? { adresszusatz: company.belegAdresszusatz } : {}),
+    strasse: eigene ? company.belegStrasse : company.strasse,
+    plz: eigene ? company.belegPlz : company.plz,
+    ort: eigene ? company.belegOrt : company.ort,
+  };
+}
+
 /** Verkäufer aus den Firmendaten; mit `bank` das gewählte weitere Zahlungskonto statt des Standards (#1887) */
 export function sellerFrom(company: Company, bank: SellerBank | null = null): Seller {
   const { iban, bic, kontoinhaber, bank: bankName } = bank ?? company;
   return {
     name: company.name,
-    ...(company.adresszusatz ? { adresszusatz: company.adresszusatz } : {}),
-    strasse: company.strasse,
-    plz: company.plz,
-    ort: company.ort,
+    ...belegAnschrift(company),
     land: "DE",
     email: company.email,
     ...(company.telefon ? { telefon: company.telefon } : {}),
@@ -73,10 +84,9 @@ function sellerLegalInfo(company: Company): Pick<Seller, "legalInfo"> {
 export function withCurrentSeller(seller: Seller, company: Company): Seller {
   // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg (#923)
   const { legalInfo: _snapshot, adresszusatz: _damals, ...rest } = seller;
-  const { name, adresszusatz, strasse, plz, ort } = company;
   // Die Bankverbindung der Rechnung lautet auf den damaligen Kontoinhaber: ohne eigenen Eintrag auf den damaligen Firmennamen
   const kontoinhaber = rest.iban ? { kontoinhaber: rest.kontoinhaber?.trim() || rest.name } : {};
-  return { ...rest, name, ...(adresszusatz ? { adresszusatz } : {}), strasse, plz, ort, ...kontoinhaber, ...sellerLegalInfo(company) };
+  return { ...rest, name: company.name, ...belegAnschrift(company), ...kontoinhaber, ...sellerLegalInfo(company) };
 }
 
 /**

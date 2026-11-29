@@ -63,7 +63,6 @@ const gespeichert = {
 const felder = {
   name: "Mustermann IT",
   taetigkeit: "Software",
-  adresszusatz: "c/o Musterbüro#12",
   strasse: "Musterstr. 1",
   plz: "28217",
   ort: "Bremen",
@@ -106,11 +105,9 @@ describe("Angaben der Firmendaten zum Speichern (#1253)", () => {
     ["Einzelunternehmen, leeres Formular", "einzelunternehmen", {}],
     ["GmbH, alles ausgefüllt", "gmbh", felder],
     ["GmbH, leeres Formular", "gmbh", {}],
-  ] as const)("%s: dasselbe wie vor der Teilung, dazu der Adresszusatz (#923)", (_, rechtsform, werte) => {
+  ] as const)("%s: dasselbe wie vor der Teilung", (_, rechtsform, werte) => {
     const e = eingabe(rechtsform, werte);
-    const { adresszusatz, ...rest } = firmaDaten(e);
-    expect(rest).toEqual(frueher(e));
-    expect(adresszusatz).toBe("adresszusatz" in werte ? werte.adresszusatz : "");
+    expect(firmaDaten(e)).toEqual(frueher(e));
   });
 
   it("behält im Einzelunternehmen die gespeicherten Angaben der Gesellschaft und nimmt dort keine Privatanteile weg", () => {

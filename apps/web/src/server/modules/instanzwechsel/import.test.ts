@@ -111,10 +111,10 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
 
   /** Die Testinstanz, aus der exportiert wird; alle Werte so, wie die Formulare sie annehmen */
   async function testinstanz() {
-    await sql`insert into company(id, name, adresszusatz, strasse, plz, ort, email, steuernummer, ust_id, iban, bic, kontenrahmen, versteuerung, payment_term_days,
+    await sql`insert into company(id, name, strasse, plz, ort, beleg_adresszusatz, beleg_strasse, beleg_plz, beleg_ort, email, steuernummer, ust_id, iban, bic, kontenrahmen, versteuerung, payment_term_days,
         invoice_number_format, quote_number_format, invoice_counter_running, customer_number_format, customer_number_next, datev_berater_nr, datev_mandant_nr,
         taxpayer, nav_color, archive_search, mcp_enabled, firmendaten_gespeichert_at, mindestbestand)
-      values (1, 'Muster Design', 'c/o Musterbüro#12', 'Lindenstraße 4', '04109', 'Leipzig', 'rechnung@muster.example', '231/815/08150', 'DE123456789', 'DE89370400440532013000',
+      values (1, 'Muster Design', 'Lindenstraße 4', '04109', 'Leipzig', 'c/o Musterbüro#12', 'Brühl 1', '04109', 'Leipzig', 'rechnung@muster.example', '231/815/08150', 'DE123456789', 'DE89370400440532013000',
         'COBADEFFXXX', 'SKR04', 'soll', 21, 'RE-{NNNN}', 'AN-{JJJJ}-{NNN}', true, 'K-{NNNN}', 42, '12345', '678',
         ${JSON.stringify({ a: ERIKA })}::jsonb, '#1D4ED8', false, true, now(), 500000)`;
     await sql`insert into einrichtung(id, ausgeblendete_bereiche, fragen_at) values (1, ${JSON.stringify(["personal"])}::jsonb, now())`;
@@ -183,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       mindestbestand: "500000",
     });
     expect(firma!.firmendaten_gespeichert_at).not.toBeNull();
-    expect(firma!.adresszusatz).toBe("c/o Musterbüro#12");
+    expect([firma!.beleg_adresszusatz, firma!.beleg_strasse, firma!.beleg_plz, firma!.beleg_ort]).toEqual(["c/o Musterbüro#12", "Brühl 1", "04109", "Leipzig"]);
     expect((await sql`select ausgeblendete_bereiche from einrichtung`)[0]!.ausgeblendete_bereiche).toEqual(["personal"]);
 
     const kontakte = await sql`select id, kundennummer, name, debitor_nr, lexoffice_id, archived_at from contacts order by name`;
@@ -600,15 +600,17 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect(await sql`select name, mindestbestand from company`).toEqual([{ name: "Muster Design", mindestbestand: null }]);
   });
 
-  it("liest eine Datei der Version 8: Firmendaten ohne Adresszusatz bekommen einen leeren (#923)", async () => {
+  it("liest eine Datei der Version 8: Firmendaten ohne Anschrift auf Belegen bekommen eine leere (#923)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
     const { sha256: _, ...inhalt } = einstellungen(zip);
-    expect(inhalt.company.adresszusatz).toBe("c/o Musterbüro#12");
-    const { adresszusatz: _z, ...company } = inhalt.company;
+    expect(inhalt.company.belegAdresszusatz).toBe("c/o Musterbüro#12");
+    const { belegAdresszusatz: _z, belegStrasse: _s, belegPlz: _p, belegOrt: _o, ...company } = inhalt.company;
     const alt = withChecksum({ ...inhalt, version: 8, company });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
-    expect(await sql`select name, adresszusatz from company`).toEqual([{ name: "Muster Design", adresszusatz: "" }]);
+    expect(await sql`select name, beleg_adresszusatz, beleg_strasse, beleg_plz, beleg_ort from company`).toEqual([
+      { name: "Muster Design", beleg_adresszusatz: "", beleg_strasse: "", beleg_plz: "", beleg_ort: "" },
+    ]);
   });
 
   it("lehnt ein verändertes oder beschädigtes ZIP ab, bevor es etwas schreibt", async () => {

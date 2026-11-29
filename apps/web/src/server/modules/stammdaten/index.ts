@@ -22,6 +22,7 @@ export {
   type Article,
 } from "./articles.ts";
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
+export { belegAnschriftIn, belegAnschriftSchema, saveBelegAnschrift, type BelegAnschrift } from "./beleg-anschrift.ts";
 export {
   companyIssues,
   companySchema,
