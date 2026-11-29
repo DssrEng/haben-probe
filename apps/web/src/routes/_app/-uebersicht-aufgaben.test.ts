@@ -70,7 +70,7 @@ function fixture() {
     mode: "echt",
     ustIdUngueltig: [] as unknown[],
     /** Überfällige Fristen aus listFristen ohne die Voranmeldung des Zeitraums, das Zertifikat und Einsprüche (getOverview) */
-    fristenUeberfaellig: [] as { id: string; titel: string; datum: string }[],
+    fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
     mindestbestand: null as { datum: string; stand: number; mindestbestand: number; fehlt: number } | null,
     invoices: {
       openTotal: 0,
@@ -178,16 +178,17 @@ describe("Übersicht: Reihenfolge der Aufgaben", () => {
 });
 
 describe("Übersicht: überfällige Fristen wie auf der Seite Fristen (#2103)", () => {
-  const euer = { id: "erklaerung-euer-2025", titel: "Anlage EÜR 2025", datum: inTagen(-121) };
-  const september = { id: "ustva-2026-09", titel: "Umsatzsteuer-Voranmeldung September 2026", datum: inTagen(-48) };
-  const dezember = { id: "ustva-2025-12", titel: "Umsatzsteuer-Voranmeldung Dezember 2025", datum: inTagen(-321) };
+  const euer = { id: "erklaerung-euer-2025", titel: "Anlage EÜR 2025", datum: inTagen(-121), link: "/jahreserklaerung/2025" };
+  const september = { id: "ustva-2026-09", titel: "Umsatzsteuer-Voranmeldung September 2026", datum: inTagen(-48), link: "/umsatzsteuer/2026-09" };
+  const dezember = { id: "ustva-2025-12", titel: "Umsatzsteuer-Voranmeldung Dezember 2025", datum: inTagen(-321), link: "/umsatzsteuer/2025-12" };
 
-  it("eine überfällige Frist, die nicht die Voranmeldung des Zeitraums ist, steht mit „Überfällig seit …“ vorn und führt zu den Fristen", () => {
+  it("eine einzige überfällige Frist steht mit „Überfällig seit …“ vorn und führt direkt zu ihrer Seite (Thomas)", () => {
     data.fristenUeberfaellig = [euer];
     data.invoices.drafts = 1;
     const html = render();
     expect(titel(html)[0]).toBe("Anlage EÜR 2025");
-    expect(aufgabe(html, "Anlage EÜR 2025")).toEqual({ href: "/fristen", detail: `Überfällig seit 121 Tagen (${formatLongDate(inTagen(-121))})` });
+    expect(aufgabe(html, "Anlage EÜR 2025")).toEqual({ href: "/jahreserklaerung/2025", detail: `Überfällig seit 121 Tagen (${formatLongDate(inTagen(-121))})` });
+    expect(html).toMatch(/Anlage EÜR 2025<\/span>(?:(?!<\/a>).)*?<span class="todo-action">Öffnen<\/span>/);
   });
 
   it("mehrere sind ein Eintrag mit Zahl und der ältesten Frist, vor der Voranmeldung des Zeitraums", () => {

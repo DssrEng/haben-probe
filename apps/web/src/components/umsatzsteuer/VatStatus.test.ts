@@ -2,6 +2,7 @@ import { germanDay } from "@haben/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { formatDayMonth } from "../../lib/format.ts";
 import { VatStatus, type VatStatusFacts } from "./VatStatus.tsx";
 
 const inTagen = (n: number) => {
@@ -32,9 +33,22 @@ describe("Status einer Voranmeldung ohne gespeicherte Anmeldung (#2103)", () => 
     expect(html).not.toContain("Überfällig");
   });
 
-  it("ein Entwurf nach der Frist bleibt „Entwurf“ mit „fällig seit …“", () => {
+  it("ein gespeicherter Entwurf nach der Frist heißt ebenso „Überfällig“, mit „Entwurf · seit …“ und dem Ring (Thomas, #2103)", () => {
     const html = status({ current: { status: "draft", sentAt: null, berichtigt: false } });
+    expect(html).toContain(">Überfällig<");
+    expect(html).toContain("Entwurf · seit 18 Tagen");
+    expect(html).toContain("status-warn status-urgent status-draft");
+  });
+
+  it("ein Entwurf am Tag der Frist bleibt „Entwurf“ mit dem Tag der Frist", () => {
+    const html = status({ current: { status: "draft", sentAt: null, berichtigt: false }, dueDate: inTagen(0) });
     expect(html).toContain(">Entwurf<");
-    expect(html).toContain("fällig seit 18 Tagen");
+    expect(html).toContain(`fällig ${formatDayMonth(inTagen(0))}`);
+  });
+
+  it("eine offene Berichtigung nach der Frist ist nicht überfällig: Der Zeitraum ist fristgerecht abgegeben", () => {
+    const html = status({ current: { status: "draft", sentAt: null, berichtigt: true } });
+    expect(html).toContain(">Entwurf<");
+    expect(html).not.toContain("Überfällig");
   });
 });
