@@ -1,5 +1,5 @@
 {
-  "id": "1608e87a-0671-4776-bc7d-2431ebf56bc9",
+  "id": "7881e2ce-dd0a-45d0-b1c2-e0a946a5ecaa",
   "prevId": "9bde70ea-802a-4fb0-ba72-5a76595d702d",
   "version": "7",
   "dialect": "postgresql",
@@ -1752,37 +1752,6 @@
         "audit_chain_single_row": {
           "name": "audit_chain_single_row",
           "value": "\"audit_chain\".\"id\" = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.audit_hash_since": {
-      "name": "audit_hash_since",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "audit_hash_since_single_row": {
-          "name": "audit_hash_since_single_row",
-          "value": "\"audit_hash_since\".\"id\" = 1"
         }
       },
       "isRLSEnabled": false
@@ -3679,6 +3648,34 @@
           "notNull": true,
           "default": "''"
         },
+        "postanschrift_adresszusatz": {
+          "name": "postanschrift_adresszusatz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "postanschrift_strasse": {
+          "name": "postanschrift_strasse",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "postanschrift_plz": {
+          "name": "postanschrift_plz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "postanschrift_ort": {
+          "name": "postanschrift_ort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "email": {
           "name": "email",
           "type": "text",
@@ -4118,6 +4115,10 @@
         "company_nav_color": {
           "name": "company_nav_color",
           "value": "\"company\".\"nav_color\" ~ '^#[0-9A-F]{6}$'"
+        },
+        "company_postanschrift_ganz": {
+          "name": "company_postanschrift_ganz",
+          "value": "(\"company\".\"postanschrift_strasse\" = '') = (\"company\".\"postanschrift_plz\" = '') and (\"company\".\"postanschrift_plz\" = '') = (\"company\".\"postanschrift_ort\" = '')"
         },
         "company_extraction_max_parallel": {
           "name": "company_extraction_max_parallel",
