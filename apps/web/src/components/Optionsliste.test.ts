@@ -46,7 +46,7 @@ describe("Optionsliste", () => {
     );
     expect(html).toContain('<span id="l-0-beschreibung" class="optionsliste-beschreibung">Ohne Umsatzsteuer.</span>');
     expect(html).toContain('<span id="l-0-grund" class="optionsliste-grund"><span class="optionsliste-grund-symbol"><svg data-icon="info"');
-    expect(html).toContain("<span>Nur mit der Regelung.</span></span>");
+    expect(html).toContain('<span><span class="visually-hidden">Hinweis: </span>Nur mit der Regelung.</span></span>');
   });
 
   it("setzt den Haken nur am gewählten Eintrag und nur, wenn die Liste ihn will", () => {

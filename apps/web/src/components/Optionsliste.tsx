@@ -248,7 +248,12 @@ function OptionsZeile({
           <span className="optionsliste-grund-symbol">
             <Icon name="info" size={14} />
           </span>
-          <span>{eintrag.gesperrt}</span>
+          <span>
+            {/* Der Screenreader liest den Grund so als Hinweis, nicht nahtlos hinter der Beschreibung; ein aria-label am
+                Symbol käme nicht in jedem Browser in die Beschreibung aus aria-describedby */}
+            <span className="visually-hidden">Hinweis: </span>
+            {eintrag.gesperrt}
+          </span>
         </span>
       )}
       {markiert}

@@ -177,7 +177,8 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert
   const alt = liste.getByRole("option", { name: ig, exact: true });
   await expect(alt).toHaveAttribute("aria-selected", "true");
   await expect(alt).toHaveAttribute("aria-disabled", "true");
-  await expect(alt).toHaveAccessibleDescription(/Ware an ein Unternehmen.*Nicht mit der Kleinunternehmerregelung\.$/);
+  // Der Grund wird als Hinweis vorgelesen, abgesetzt von der Beschreibung
+  await expect(alt).toHaveAccessibleDescription(/^Ware an ein Unternehmen .*Lieferung\. Hinweis: Nicht mit der Kleinunternehmerregelung\.$/);
   // Der Grund steht grau wie die Beschreibung, nicht in Warnfarbe
   const zeile = liste.locator(".combobox-option.gesperrt");
   await expect(zeile).toHaveCount(1);
