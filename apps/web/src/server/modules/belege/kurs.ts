@@ -42,11 +42,13 @@ export function kursHinweis(doc: Document, todayDate: string): string | null {
   const datum = belegKursdatum(doc);
   if (!datum) return doc.exchangeRate ? null : `Umrechnungskurs für ${doc.currency} fehlt`;
   const month = rateMonth(datum);
-  const passend = doc.exchangeRateSource !== "ust" || doc.exchangeRateDate === null || rateMonth(doc.exchangeRateDate) === month;
-  if (doc.exchangeRate && passend) return null;
-  return month >= rateMonth(todayDate)
-    ? `Kurs für ${formatRateMonth(month)} noch nicht veröffentlicht; Haben übernimmt ihn nach Monatsende, oder trag einen Kurs von Hand ein`
-    : `Umrechnungskurs für ${doc.currency} ${formatRateMonth(month)} fehlt`;
+  const alterMonat = doc.exchangeRateSource === "ust" && doc.exchangeRateDate !== null ? rateMonth(doc.exchangeRateDate) : null;
+  if (doc.exchangeRate && (alterMonat === null || alterMonat === month)) return null;
+  const fehlt =
+    month >= rateMonth(todayDate)
+      ? `Kurs für ${formatRateMonth(month)} noch nicht veröffentlicht; Haben übernimmt ihn nach Monatsende, oder trag einen Kurs von Hand ein`
+      : `Umrechnungskurs für ${doc.currency} ${formatRateMonth(month)} fehlt`;
+  return doc.exchangeRate && alterMonat ? `${fehlt} (Monat der Leistung; der Kurs am Beleg ist der für ${formatRateMonth(alterMonat)})` : fehlt;
 }
 
 /**

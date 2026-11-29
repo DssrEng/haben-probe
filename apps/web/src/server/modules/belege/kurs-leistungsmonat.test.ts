@@ -42,7 +42,8 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
   });
 
   async function reset(kontenrahmen: "SKR03" | "SKR04" = "SKR03", versteuerung: "ist" | "soll" = "ist") {
-    await leeren(sql)`truncate vat_returns, journal_lines, journal_entries, document_amounts, documents, exchange_rates, company cascade`;
+    await leeren(sql)`truncate document_cancellations, vat_returns, journal_lines, journal_entries, document_amounts, documents,
+      exchange_rates, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen})`;
   }
@@ -132,7 +133,7 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
     const id = await beleg(eingabe({ serviceFrom: null, serviceTo: null }));
     await sql`update documents set service_from = '2026-10-07', service_to = '2026-10-19' where id = ${id}`;
     expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.150000", exchangeRateDate: "2026-11-01" });
-    expect(await hinweise(id)).toEqual(["Umrechnungskurs für USD 10/2026 fehlt"]);
+    expect(await hinweise(id)).toEqual(["Umrechnungskurs für USD 10/2026 fehlt (Monat der Leistung; der Kurs am Beleg ist der für 11/2026)"]);
     await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Umrechnungskurs für USD 10\/2026 fehlt/);
 
     // Ohne neuen Abruf: Der nächste Lauf nimmt den Oktober, sobald er in der Tabelle steht, auch von Hand eingetragen
@@ -141,6 +142,25 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
     expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.120200", exchangeRateDate: "2026-10-01", net: NETTO_OKTOBER });
     expect(await documents.applyPublishedRates(actor)).toBe(0);
     await documents.bookDocument(actor, id);
+  });
+
+  it("Neu erfassen nach dem Storno behält Leistungszeitraum und Kurs des Leistungsmonats", async () => {
+    await reset();
+    await stammdaten.storeExchangeRates(actor, [OKTOBER, NOVEMBER], "bmf");
+    const id = await beleg(eingabe());
+    await documents.bookDocument(actor, id);
+    const cancellation = await import("./cancellation.ts");
+    await cancellation.cancelDocument(actor, id, {}, HEUTE);
+    const neu = await cancellation.reenterDocument(actor, id);
+    expect((await documents.getDocument(neu))!.document).toMatchObject({
+      serviceFrom: "2026-10-07",
+      serviceTo: "2026-10-19",
+      exchangeRate: "1.120200",
+      exchangeRateDate: "2026-10-01",
+      net: NETTO_OKTOBER,
+    });
+    expect(await hinweise(neu)).toEqual([]);
+    expect(await documents.applyPublishedRates(actor)).toBe(0);
   });
 
   it("KI-Auslesung mit Leistungszeitraum: Kurs des Leistungsmonats", async () => {
