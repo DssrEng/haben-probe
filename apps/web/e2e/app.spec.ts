@@ -802,6 +802,16 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue("");
   await expect(filter.getByLabel("Herkunft")).toHaveValue("");
   await expect(zaehler).toHaveText(`${alle} Buchungen`);
+  // Die Pfeile zum Vor- und Folgemonat behalten Herkunft und Suche (DESIGN.md › Filter über Listen)
+  await filter.getByLabel("Herkunft").selectOption("invoice");
+  await filter.getByLabel("Buchungen durchsuchen").fill("miete");
+  await expect(page).toHaveURL(/suche=(%22)?miete/);
+  const vormonat = month === 1 ? { jahr: YEAR - 1, monat: 12 } : { jahr: YEAR, monat: month - 1 };
+  const vormonatName = new Date(Date.UTC(vormonat.jahr, vormonat.monat - 1, 1)).toLocaleString("de-DE", { month: "long", timeZone: "UTC" });
+  await page.getByRole("link", { name: `${vormonatName} ${vormonat.jahr}`, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`monat=${vormonat.monat}(&|$)`));
+  await expect(page).toHaveURL(/herkunft=invoice/);
+  await expect(page).toHaveURL(/suche=(%22)?miete/);
   // Von Hand geschrieben liest der Router „konto=1200“ als Zahl; die Seite nimmt sie als Kontonummer
   await go(`/buchungen?jahr=${YEAR}&monat=${month}&konto=1200`);
   await expect(filter.getByLabel("Kontonummer")).toHaveValue("1200");
