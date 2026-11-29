@@ -2553,8 +2553,15 @@
     {
       "idx": 364,
       "version": "7",
-      "when": 1795991299833,
-      "tag": "0364_volltext_positionen",
+      "when": 1795993779793,
+      "tag": "0364_belegnummer_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1795995661304,
+      "tag": "0365_volltext_positionen",
       "breakpoints": true
     }
   ]
