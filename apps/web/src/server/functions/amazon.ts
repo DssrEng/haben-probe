@@ -4,10 +4,10 @@ import {
   amazonLaufAbbrechen,
   amazonLaufStand,
   amazonLaufStarten,
+  amazonZugangEntfernen,
   amazonSpEingerichtet,
   amazonSpSettingsSchema,
   amazonSpSummary,
-  deleteAmazonSpConnection,
   saveAmazonSpConnection,
 } from "../modules/amazon/index.ts";
 
@@ -33,7 +33,7 @@ export const saveAmazonSpConnectionFn = createServerFn({ method: "POST" })
 export const removeAmazonSpConnectionFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-    await deleteAmazonSpConnection(context.user.id);
+    await amazonZugangEntfernen(context.user.id);
     return { ok: true };
   });
 

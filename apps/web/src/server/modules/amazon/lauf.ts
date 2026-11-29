@@ -1,12 +1,12 @@
 import { reportInternalError, userClientError } from "../../errors.ts";
 import { type AbrufFortschritt, type AbrufOptionen, amazonDatenabruf } from "./abruf.ts";
+import { deleteAmazonSpConnection } from "./connections.ts";
 import { type AbrufMeldung, abrufMeldungen } from "./meldungen.ts";
 
 /*
  * Amazon Datenabruf im Hintergrund (#1947): Ein Abruf dauert bei Amazons Drosselung Minuten, länger als eine Anfrage
  * darf. Der Lauf startet ohne Warten auf das Ende; die Seite fragt seinen Stand ab. Höchstens ein Lauf je Prozess, der
- * Stand liegt nur im Speicher: Nach einem Neustart fehlt nur die Anzeige, das Protokoll sichert, dass der nächste Lauf
- * weitermacht.
+ * Stand liegt nur im Speicher: Ein Neustart beendet den Lauf, das Protokoll sichert, dass der nächste dort weitermacht.
  */
 
 export interface AmazonLaufStand {
@@ -69,6 +69,12 @@ export function amazonLaufAbbrechen(): void {
   if (!aktuell?.stand.laeuft) return;
   aktuell.stand.abbrechenAngefragt = true;
   aktuell.abbruch.abort();
+}
+
+/** Zugang entfernen: ein laufender Abruf endet nach dem aktuellen Report, statt mit dem gelöschten Zugang weiterzuladen */
+export async function amazonZugangEntfernen(actor: string): Promise<void> {
+  amazonLaufAbbrechen();
+  await deleteAmazonSpConnection(actor);
 }
 
 /** Für Tests: wartet, bis der aktuelle Lauf zu Ende ist */

@@ -12,5 +12,12 @@ export {
   setAmazonSpClientFactory,
 } from "./connections.ts";
 export { amazonDatenabruf, type AbrufOptionen, type AmazonAbrufErgebnis } from "./abruf.ts";
-export { amazonLaufAbbrechen, amazonLaufBeendet, amazonLaufStand, amazonLaufStarten, type AmazonLaufStand } from "./lauf.ts";
+export {
+  amazonLaufAbbrechen,
+  amazonLaufBeendet,
+  amazonLaufStand,
+  amazonLaufStarten,
+  amazonZugangEntfernen,
+  type AmazonLaufStand,
+} from "./lauf.ts";
 export { abrufMeldungen, type AbrufMeldung } from "./meldungen.ts";
