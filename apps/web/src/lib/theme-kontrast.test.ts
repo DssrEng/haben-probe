@@ -67,12 +67,13 @@ function kontrast(a: string, b: string): number {
   return (hell! + 0.05) / (dunkel! + 0.05);
 }
 
-/** Paare (Vordergrund → Flächen), die unter der Grenze bleiben, mit dem gerundeten Wert */
+/** Paare (Vordergrund → Flächen) unter der Grenze; verglichen wird ungerundet wie in WCAG, gerundet nur für die Meldung */
 function unterGrenze(t: Record<string, string>, paare: [string, string[]][], grenze: number) {
   return paare.flatMap(([vorne, flaechen]) =>
     flaechen
-      .map((flaeche) => ({ paar: `${vorne} auf ${flaeche}`, wert: Math.round(kontrast(t[vorne]!, t[flaeche]!) * 100) / 100 }))
-      .filter(({ wert }) => wert < grenze),
+      .map((flaeche) => ({ paar: `${vorne} auf ${flaeche}`, wert: kontrast(t[vorne]!, t[flaeche]!) }))
+      .filter(({ wert }) => wert < grenze)
+      .map(({ paar, wert }) => ({ paar, wert: Math.round(wert * 1000) / 1000 })),
   );
 }
 
