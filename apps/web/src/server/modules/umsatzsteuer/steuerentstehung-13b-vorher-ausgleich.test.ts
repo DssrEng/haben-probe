@@ -82,18 +82,22 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Leistung nach dem Belegmonat: Stor
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
   });
 
-  it("Kursdifferenz (SEK) vor der Ausführung zieht nichts; ihr Anteil kommt mit der Ausführung", async () => {
+  // Entscheidung des Maintainers: Ist die Rechnung in ihrer Währung vor der Ausführung ganz bezahlt und der Rest in Euro als
+  // Kursdifferenz ausgebucht, ist das Entgelt voll vereinnahmt. „Insoweit“ in § 13b Abs. 4 Satz 2 UStG bezieht sich auf das
+  // Entgelt: die ganze Steuer im Monat der Zahlung. Anders als die Vorsteuer aus #693, wo die Kursdifferenz nichts zieht.
+  it("Kursdifferenz (SEK) bei voller Zahlung vor der Ausführung: die ganze Steuer im Monat der Zahlung", async () => {
     await f.firma();
     const id = await f.beleg({ datum: "2026-11-20", netto: 1_125_000, fremd: { currency: "SEK", exchangeRate: "11,25" } });
     const [doc] = await sql`select net, tax, gross from documents where id = ${id}`;
     expect({ net: doc!.net, tax: doc!.tax, gross: doc!.gross }).toEqual({ net: 100_000, tax: 19_000, gross: 100_000 });
     const umsatz = await f.bankumsatz(-98_000, "2026-11-25");
     await bank.allocateWithRest(actor, { transactionId: umsatz, target: { kind: "document", documentId: id }, rest: "kursdifferenz" });
-    expect(await f.monat(2026, 11)).toEqual({ ...leer13b, kz46: 98_000, kz47: 18_620, kz67: 18_620 });
-    expect(await f.monat(2026, 12)).toEqual({ ...leer13b, kz46: 2_000, kz47: 380, kz67: 380 });
+    expect(await f.monat(2026, 11)).toEqual(voll);
+    expect(await f.monat(2026, 12)).toEqual(leer13b);
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
-    const [kurs] = await sql`select count(*)::int as n from journal_lines l join journal_entries e on e.id = l.entry_id
-      where e.source_type = 'ausbuchung' and l.account in ('1787', '1725', '1577')`;
-    expect(kurs!.n).toBe(0);
+    // Der Anteil der Kursdifferenz steht in ihrer eigenen Buchung, am Tag der Zahlung
+    const [kurs] = await sql`select coalesce(sum(l.credit - l.debit), 0)::int as steuer from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'ausbuchung' and l.account = '1787'`;
+    expect(kurs!.steuer).toBe(380);
   });
 });

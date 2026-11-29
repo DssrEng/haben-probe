@@ -65,23 +65,20 @@ export async function rest13b(tx: Tx, documentId: string): Promise<Steuer13b> {
 }
 
 /**
- * Anteil eines Ausgleichs auf diesen Beleg, der jetzt entsteht; null, wenn er nichts umbucht: an oder nach dem Tag der
- * Ausführung (dann ist alles schon entstanden) oder als Kursdifferenz davor (keine Zahlung, § 16 Abs. 6 UStG; ihr Anteil
- * kommt mit der Ausführung). `amount` mit dem Vorzeichen des Ausgleichs wie in `settledOn` (Zahlung auf eine Rechnung
- * negativ), `datum` der Tag seiner Buchung. Anders als bei der Vorsteuer aus #693 auch vor dem Rechnungsdatum: Die Steuer
- * nach § 13b entsteht mit der Zahlung, eine Rechnung braucht es dafür nicht.
+ * Anteil eines Ausgleichs auf diesen Beleg, der jetzt entsteht; null an oder nach dem Tag der Ausführung (dann ist alles
+ * schon entstanden). `amount` mit dem Vorzeichen des Ausgleichs wie in `settledOn` (Zahlung auf eine Rechnung negativ),
+ * `datum` der Tag seiner Buchung. Anders als bei der Vorsteuer aus #693 auch vor dem Rechnungsdatum: Die Steuer nach
+ * § 13b entsteht mit der Zahlung, eine Rechnung braucht es dafür nicht. Und anders als dort zählt eine Kursdifferenz als
+ * bezahlt (Entscheidung des Maintainers): Ist die Rechnung in ihrer Währung ganz bezahlt und der Rest in Euro ausgebucht,
+ * ist das Entgelt voll vereinnahmt; „insoweit“ in § 13b Abs. 4 Satz 2 UStG bezieht sich auf das Entgelt, nicht auf den
+ * Euro-Betrag der Zahlung.
  */
-export async function steuer13bAnteil(
-  tx: Tx,
-  doc: { id: string; gross: number | null },
-  amount: number,
-  datum: string,
-  kursdifferenz = false,
-): Promise<Steuer13b | null> {
+export async function steuer13bAnteil(tx: Tx, doc: { id: string; gross: number | null }, amount: number, datum: string): Promise<Steuer13b | null> {
   const ausfuehrung = await ausfuehrungMitFreigabe(tx, doc.id);
-  if (ausfuehrung !== null && (datum >= ausfuehrung || kursdifferenz)) return null;
-  // Ein Beleg nach § 13b ist nie negativ (Gutschriften parken nicht); erledigt ist, was gezahlt ist, positiv
-  const erledigt = -((await steuerlichAusgeglichen(tx, doc.id, ausfuehrung)) + amount);
+  if (ausfuehrung !== null && datum >= ausfuehrung) return null;
+  // Ein Beleg nach § 13b ist nie negativ (Gutschriften parken nicht); erledigt ist, was gezahlt ist, positiv. Ohne Tag
+  // der Ausführung zählt steuerlichAusgeglichen auch jede Kursdifferenz davor als erledigt
+  const erledigt = -((await steuerlichAusgeglichen(tx, doc.id, null)) + amount);
   const ziel = anteil13b(await gesamt13b(tx, doc.id), doc.gross ?? 0, erledigt);
   return minus13b(ziel, await bisher13b(tx, doc.id, ausfuehrung));
 }

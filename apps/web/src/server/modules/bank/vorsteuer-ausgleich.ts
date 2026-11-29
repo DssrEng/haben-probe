@@ -50,7 +50,8 @@ export async function vorsteuerAusgleich(
 ): Promise<PostingLine[]> {
   // § 13b: Die Steuer entsteht mit der Zahlung, auch vor der Rechnung; ohne die Sperre der Vorkasse darunter
   if ((await parkart(tx, doc.id)) === "13b") {
-    const anteil = await steuer13bAnteil(tx, doc, amount, datum, kursdifferenz);
+    // Auch eine Kursdifferenz: Mit ihr ist das Entgelt voll vereinnahmt (steuer13b-anteil.ts)
+    const anteil = await steuer13bAnteil(tx, doc, amount, datum);
     return anteil === null ? [] : steuer13bUmbuchung(anteil, kontenrahmen);
   }
   // Vorkasse vor dem Rechnungsdatum: nichts umbuchen, sondern die Freigabe abwarten, die den Anteil zum Rechnungsdatum
