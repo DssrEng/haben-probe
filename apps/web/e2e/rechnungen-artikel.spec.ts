@@ -227,6 +227,32 @@ test("Textbausteine: Kopftext für einen Kunden anlegen und im Rechnungseditor e
   await expect(insert).toHaveValue("");
 });
 
+test("Textbausteine: Löschen fragt nach, Abbrechen behält den Baustein, Löschen nimmt ihn weg (#1896)", async () => {
+  await go("/textbausteine");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Textbaustein" }).click();
+  const form = page.getByRole("form", { name: "Neuer Textbaustein" });
+  await form.getByLabel("Bezeichnung").fill("Probetext zum Löschen");
+  await form.getByRole("textbox", { name: "Text", exact: true }).fill("Nur zum Ausprobieren.");
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  const liste = page.getByRole("region", { name: "Textbausteine" });
+  await expect(liste).toContainText("Probetext zum Löschen");
+
+  await liste.getByRole("button", { name: "Probetext zum Löschen löschen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Textbaustein „Probetext zum Löschen“ löschen?" });
+  await expect(dialog).toContainText("behalten ihren Text");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(liste).toContainText("Probetext zum Löschen");
+
+  await liste.getByRole("button", { name: "Probetext zum Löschen löschen" }).click();
+  await dialog.getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByText("Textbaustein gelöscht.")).toBeVisible();
+  await expect(liste).not.toContainText("Probetext zum Löschen");
+  // Auch nicht unter den archivierten: gelöscht ist nicht archiviert
+  await liste.getByRole("button", { name: /^Archiviert/ }).click();
+  await expect(liste).not.toContainText("Probetext zum Löschen");
+  await liste.getByRole("button", { name: /^Aktiv/ }).click();
+});
+
 // Kopf-Aktionen am Handy brechen um, statt seitlich aus dem Bild zu laufen (#1790); die Hauptaktion schließt rechts ab
 test("Handy: Knöpfe im Seitenkopf brechen um, ohne aus dem Bild zu ragen", async () => {
   const vorher = page.viewportSize();

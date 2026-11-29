@@ -133,3 +133,12 @@ export async function setTextBlockArchived(actor: string, id: string, archived: 
   );
   if (!row) throw new TextBlockError("Textbaustein nicht gefunden.");
 }
+
+/**
+ * Löschen geht immer (#1896): Belege tragen eine Kopie des Textes, und nichts verweist auf den Baustein. Ein Standard
+ * füllt danach nichts mehr vor, wie nach dem Archivieren. Das Änderungsprotokoll behält den Text (text_blocks_audit).
+ */
+export async function deleteTextBlock(actor: string, id: string): Promise<void> {
+  const [row] = await withActor(actor, (tx) => tx.delete(schema.textBlocks).where(eq(schema.textBlocks.id, id)).returning({ id: schema.textBlocks.id }));
+  if (!row) throw new TextBlockError("Textbaustein nicht gefunden.");
+}
