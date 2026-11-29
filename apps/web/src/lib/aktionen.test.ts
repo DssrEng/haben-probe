@@ -69,6 +69,10 @@ describe("Aktionen der Schnellsuche (#1052)", () => {
       to: "/belege",
       search: { neu: 1 },
     });
-    expect(buildActionSection(sichtbareAktionen(inhaber), "neuer kontakt")?.items[0]).toMatchObject({ meta: "Kontakte", to: "/kontakte/neu", search: undefined });
+    expect(buildActionSection(sichtbareAktionen(inhaber), "neuer kontakt")?.items[0]).toMatchObject({
+      meta: "Kontakte",
+      to: "/kontakte/neu",
+      search: undefined,
+    });
   });
 });

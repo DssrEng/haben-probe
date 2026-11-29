@@ -129,3 +129,44 @@ test("/ öffnet die Schnellsuche, außer der Fokus steht in einem Eingabefeld", 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+test("Aktionen öffnen nur ein Formular: Route „neu“, Formular der Liste, Fokus auf den Knopf (#1052)", async ({ page }) => {
+  // Keine Aktion öffnet den Dateidialog; das darf nur ein Klick auf den Knopf
+  let dateidialog = false;
+  page.on("filechooser", () => {
+    dateidialog = true;
+  });
+  const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+  async function suche(eingabe: string) {
+    await page.keyboard.press("Control+k");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("combobox").fill(eingabe);
+    return dialog.getByRole("group", { name: "Aktionen" });
+  }
+
+  // Per Tastatur: Ohne passende Seite ist die Aktion der erste Treffer, Enter öffnet die Route „neu“
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect((await suche("kontakt anlegen")).getByRole("option")).toHaveText([/Neuer Kontakt/]);
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/kontakte\/neu$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Neuer Kontakt" })).toBeVisible();
+
+  // Fokus auf den Knopf, `neu` verschwindet aus der Adresse
+  await (await suche("beleg hochladen")).getByRole("option", { name: /Beleg hochladen/ }).click();
+  await page.waitForURL((url) => url.pathname === "/belege" && !url.searchParams.has("neu"));
+  await expect(page.getByRole("button", { name: "Dateien auswählen" })).toBeFocused();
+
+  await (await suche("umsätze importieren")).getByRole("option", { name: /Umsätze importieren/ }).click();
+  await page.waitForURL((url) => url.pathname === "/bank" && !url.searchParams.has("neu"));
+  await expect(page.locator(".page-head").getByRole("button", { name: "Datei importieren" })).toBeFocused();
+
+  // Schon auf der Seite: Die Aktion öffnet das Formular trotzdem; Neuladen öffnet es nicht noch einmal
+  await page.goto("/artikel", { waitUntil: "networkidle" });
+  await (await suche("neuer artikel")).getByRole("option", { name: /Neuer Artikel/ }).click();
+  await page.waitForURL((url) => url.pathname === "/artikel" && !url.searchParams.has("neu"));
+  await expect(page.getByRole("form", { name: "Neuer Artikel" })).toBeVisible();
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByRole("form", { name: "Neuer Artikel" })).toHaveCount(0);
+
+  expect(dateidialog).toBe(false);
+});

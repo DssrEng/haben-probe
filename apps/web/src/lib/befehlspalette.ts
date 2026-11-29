@@ -1,5 +1,6 @@
 import { DUNNING_LEVELS, type DunningLevel, formatEuro } from "@haben/core";
 import type { IconName } from "../components/Icon.tsx";
+import { type Aktion, seiteDerAktion } from "./aktionen.ts";
 import { buildStufe2Sections } from "./befehlspalette-stufe2.ts";
 import { searchOptions } from "./combobox.ts";
 import { formatDate } from "./format.ts";
@@ -76,6 +77,26 @@ export function buildPageSection(pages: readonly SichtbareSeite[], query: string
       meta: page.key === "uebersicht" ? "" : page.hinweis ? `${page.group}: ${page.hinweis}` : page.group,
       icon: page.icon,
       page,
+    })),
+  };
+}
+
+/** Gruppe „Aktionen“ unter den Seiten (#1052): erst ab zwei Zeichen, damit bei leerem Feld „Zuletzt angesehen“ vorn bleibt */
+export function buildActionSection(aktionen: readonly Aktion[], query: string): PaletteSection | null {
+  if (query.trim().length < 2) return null;
+  const { hits } = searchOptions(aktionen, query, (a) => [a.label, a.woerter], 3);
+  if (hits.length === 0) return null;
+  return {
+    id: "aktionen",
+    label: "Aktionen",
+    items: hits.map((aktion) => ({
+      id: `aktion-${aktion.key}`,
+      kind: "link",
+      title: aktion.label,
+      meta: seiteDerAktion(aktion),
+      icon: "plus",
+      to: aktion.to,
+      search: aktion.search,
     })),
   };
 }

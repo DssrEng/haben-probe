@@ -17,6 +17,7 @@ import type { ActionMenuItem } from "../../components/MoreActionsMenu.tsx";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
 import { KontoVerbindenKopf, NameUndZweckDialog, SearchBox, useDateiImport } from "./-bank-konto.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { neuParam, useNeuAusAdresse } from "../../lib/use-neu-aus-adresse.ts";
 import bankStyles from "../../styles/bank.css?url";
 import { type KontoAbruf, KontoHinweis, useKontoAbruf } from "./-bank-abruf.tsx";
 import { Kartenleiste } from "./-bank-kartenleiste.tsx";
@@ -33,6 +34,8 @@ const searchSchema = z.object({
   /** Ergebnis der Rückleitung von der Bank */
   abruf: z.optional(z.enum(["ok", "fehler"])),
   meldung: z.optional(z.string().check(z.maxLength(500))),
+  /** „Umsätze importieren“ aus der Schnellsuche (#1052): Fokus auf „Datei importieren“ */
+  neu: neuParam,
 });
 
 export const Route = createFileRoute("/_app/bank")({
@@ -128,6 +131,7 @@ function BankPage() {
     von: "/bank",
   });
   const datei = useDateiImport(data);
+  useNeuAusAdresse(datei.fokussieren);
   const [nameFuer, setNameFuer] = useState<string | null>(null);
   const nameKonto = data.accounts.find((a) => a.id === nameFuer);
   const zuVerbindungen = () => void navigate({ to: "/bank/verbindungen" });

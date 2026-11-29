@@ -1,7 +1,7 @@
 import { formatEuro, kategorieMitKonto, type Kontenrahmen } from "@haben/core";
 import { ErrorBanner } from "../../../components/ErrorBanner.tsx";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod/mini";
 import { DocumentStatus, SOURCE_LABEL, documentStatusText } from "../../../components/DocumentStatus.tsx";
 import { Status } from "../../../components/Status.tsx";
@@ -10,6 +10,7 @@ import { BelegFilterChips, BelegeLeer, filterBelege, filterName, sucheBelege } f
 import { Field } from "../../../components/Field.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
+import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
 import { getDocuments } from "../../../server/functions/documents.ts";
 import { auslesungAktiv } from "./-auslesung-aktiv.ts";
 import { AuslesungLeiste, BelegMarkierung, useAuslesung } from "./-belege-auslesung.tsx";
@@ -22,6 +23,8 @@ export const Route = createFileRoute("/_app/belege/")({
     /** Spaltenkopf sortiert; der Zustand steht im Link, damit er sich teilen lässt (#1112) */
     sort: z.optional(z.enum(["datum", "lieferant", "kategorie", "brutto", "status"])),
     dir: z.optional(z.enum(["auf", "ab"])),
+    /** „Beleg hochladen“ aus der Schnellsuche (#1052): Fokus auf „Dateien auswählen“ */
+    neu: neuParam,
   }),
   loader: () => getDocuments(),
   head: () => ({ meta: [{ title: "Belege · Haben" }] }),
@@ -67,6 +70,8 @@ function DocumentsPage() {
   const inhaber = user.role === "inhaber";
   const router = useRouter();
   const { suche, status: filter } = Route.useSearch();
+  const hochladen = useRef<HTMLButtonElement>(null);
+  useNeuAusAdresse(() => hochladen.current?.focus());
   const [query, setQuery] = useState(suche ?? "");
   useEffect(() => {
     setQuery(suche ?? "");
@@ -123,7 +128,7 @@ function DocumentsPage() {
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Hier stehen Eingangsrechnungen und Quittungen, von der Prüfung bis zur Buchung.
       </p>
-      {inhaber && <DocumentUpload aiAvailable={aiAvailable} />}
+      {inhaber && <DocumentUpload aiAvailable={aiAvailable} knopfRef={hochladen} />}
       {inbox ? (
         <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
           Belege per E-Mail: Anhänge an {inbox.username}

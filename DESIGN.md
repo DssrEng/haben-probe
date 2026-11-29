@@ -135,6 +135,8 @@ Die Fragen zur Einrichtung (`/einrichtung`, aus „Einstellungen › Bereiche“
 
 Eine Trefferzeile zeigt Symbolkachel, Titel und darunter Kontext. Am Desktop stehen Betrag und Status mit Auskunft in festen, rechtsbündigen Spalten. Am Handy teilen sie sich die dritte Zeile mit dem Betrag links und dem Status rechts. Die aktive Zeile zeigt die Fläche `--hover` und rechts einen Pfeil. Die Maus setzt denselben Zustand wie die Tastatur. Der Link **Alle anzeigen** steht in der Gruppenüberschrift und öffnet die gefilterte Liste.
 
+Aktionen wie „Neue Rechnung“ stehen ab zwei Zeichen in der Gruppe **Aktionen** direkt unter den Seiten, höchstens drei, mit dem Symbol `plus` und darunter dem Menüpunkt, zu dem das Formular gehört. Eine Aktion öffnet nur ein Formular oder setzt den Fokus auf den Knopf für die Dateiauswahl, sie speichert, sendet oder löscht nie (`lib/aktionen.ts`).
+
 ### Kennzahlen
 
 Die Kennzahlenreihe zeigt nur Zahlen, unter dem Wert klein eine Zeile Auskunft. Bei den Quoten der BWA (`BwaKennzahlen.tsx`) sagt sie, was durch was geteilt ist; mit Vergleich steht darüber der Wert im Vergleichszeitraum.
