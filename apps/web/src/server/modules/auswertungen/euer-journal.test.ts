@@ -697,6 +697,10 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
     gewerbesteuer: 0,
     monate: { einnahmen: [0, 20004, 39606, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   },
+  // Teilzahlung auf einen Beleg mit Privatanteil (#2041): Der betriebliche Netto-Anteil ist 3.501,00 EUR, die Zahlung
+  // beträgt 29,75 von 5.951,00 brutto, also 0,5 %. 3.501,00 x 0,5 % = 17,505 EUR, kaufmännisch 17,51 EUR = 1751 Cent.
+  // Die alten 1750 kamen aus einer zweiten, abschneidenden Rundung im Journalweg; der Gewinn verschiebt sich mit dem
+  // einen Cent auf -2083. Die Vorsteuer bleibt bei 332, sie wird über den Satzanteil gerechnet, nicht je Zeile.
   "EÜR aus dem Journal: Teilzahlung auf einen Beleg mit Privatanteil (SKR03, ist)|2026": {
     einnahmen: [
       ["einnahmenSteuerpflichtig", 0],
@@ -705,14 +709,14 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["erstatteteUst", 0],
     ],
     ausgaben: [
-      ["ausgabe:telefon", 1750],
+      ["ausgabe:telefon", 1751],
       ["vorsteuer", 332],
       ["gezahlteUst", 0],
     ],
-    gewinn: -2082,
+    gewinn: -2083,
     bewirtung: 0,
     gewerbesteuer: 0,
-    monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 1750, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 1751, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   },
   "EÜR aus dem Journal: frühere Teilzahlung aufgehoben (SKR03, soll)|2026": {
     einnahmen: [
@@ -786,14 +790,14 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["erstatteteUst", 0],
     ],
     ausgaben: [
-      ["ausgabe:telefon", 1750],
+      ["ausgabe:telefon", 1751],
       ["vorsteuer", 332],
       ["gezahlteUst", 0],
     ],
-    gewinn: -2082,
+    gewinn: -2083,
     bewirtung: 0,
     gewerbesteuer: 0,
-    monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 1750, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 1751, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   },
   "EÜR aus dem Journal: frühere Teilzahlung aufgehoben (SKR04, ist)|2026": {
     einnahmen: [
@@ -867,14 +871,14 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["erstatteteUst", 0],
     ],
     ausgaben: [
-      ["ausgabe:telefon", 1750],
+      ["ausgabe:telefon", 1751],
       ["vorsteuer", 332],
       ["gezahlteUst", 0],
     ],
-    gewinn: -2082,
+    gewinn: -2083,
     bewirtung: 0,
     gewerbesteuer: 0,
-    monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 1750, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 1751, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   },
   "EÜR aus dem Journal: frühere Teilzahlung aufgehoben (SKR04, soll)|2026": {
     einnahmen: [
@@ -948,14 +952,14 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["erstatteteUst", 0],
     ],
     ausgaben: [
-      ["ausgabe:telefon", 1750],
+      ["ausgabe:telefon", 1751],
       ["vorsteuer", 332],
       ["gezahlteUst", 0],
     ],
-    gewinn: -2082,
+    gewinn: -2083,
     bewirtung: 0,
     gewerbesteuer: 0,
-    monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 1750, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 1751, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   },
   "EÜR aus dem Journal: Rechnung im Vorjahr in SKR03, Zahlung nach dem Wechsel zu SKR04|2026": {
     einnahmen: [

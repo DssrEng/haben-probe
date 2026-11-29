@@ -97,7 +97,13 @@ const cent = (v: number) => v.toLocaleString("de-DE", { minimumFractionDigits: 2
 
 /** EÜR-Zeilen und Bewirtungsanteil als Text, für den Vergleich mit dem Stand vor der Änderung */
 function standText(zeilen: EuerAusJournal["zeilen"], bewirtungNichtAbziehbar: number): string {
-  return `${JSON.stringify(Object.fromEntries(Object.entries(zeilen).filter(([, v]) => v !== 0).sort()))} bewirtungNichtAbziehbar=${bewirtungNichtAbziehbar}`;
+  return `${JSON.stringify(
+    Object.fromEntries(
+      Object.entries(zeilen)
+        .filter(([, v]) => v !== 0)
+        .sort(),
+    ),
+  )} bewirtungNichtAbziehbar=${bewirtungNichtAbziehbar}`;
 }
 
 /**
@@ -122,7 +128,7 @@ describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgre
   let eigene: typeof import("../eigene-konten/index.ts");
   let journal: typeof import("./euer-journal.ts");
   /** Erst im Test laden: das Modul zieht die Datenbank und damit env(), das die Testumgebung erst setzt */
-  let offenerPosten: (typeof import("./euer-journal-buchungen.ts"))["offenerPosten"];
+  let offenerPosten: typeof import("./euer-journal-buchungen.ts")["offenerPosten"];
   const actor = "euer-zufallsvergleich";
   let datei = 0;
 
@@ -285,14 +291,12 @@ describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgre
   }
 
   /** Vorsteuerbetrag, die der Beleg nach Zahlungsstand hergibt: paidTaxShares, betrieblicher Anteil, Abzug (§ 15 UStG) */
-  function vorsteuerSoll(
-    f: Fall,
-    zeilen: readonly Zeile[],
-    amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
-    bezahlt: Cents,
-  ): Cents {
+  function vorsteuerSoll(f: Fall, zeilen: readonly Zeile[], amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[], bezahlt: Cents): Cents {
     const totals = totalsFromTaxes(amounts.map((a) => ({ rate: a.taxRate, base: a.net, tax: f.rc ? 0 : a.tax, vorsteuerAnteil: f.anteil })));
-    const privat = belegPrivat(f.privatProzent, zeilen.map((z) => ({ category: z.category, taxRate: z.taxRate, net: z.net, tax: z.tax ?? 0 })));
+    const privat = belegPrivat(
+      f.privatProzent,
+      zeilen.map((z) => ({ category: z.category, taxRate: z.taxRate, net: z.net, tax: z.tax ?? 0 })),
+    );
     let summe = 0;
     for (const satz of paidTaxShares(totals, bezahlt)) {
       const gesamt = totals.taxes.find((t) => t.rate === satz.rate);
@@ -487,7 +491,12 @@ describe.skipIf(!testDatabaseUrl)(`EÜR gegen Journal, Zufallsvergleich (Postgre
       ].join("\n"),
     );
     expect.soft(vorsteuerAbweichungen.slice(0, 6), "Vorsteuer je Zahlungsstufe (AK 2)").toEqual([]);
-    expect.soft(kontrolle.filter((z) => z.includes(" statt ")), "Kontrollgruppe ohne Entnahmezeile (AK 3)").toEqual([]);
+    expect
+      .soft(
+        kontrolle.filter((z) => z.includes(" statt ")),
+        "Kontrollgruppe ohne Entnahmezeile (AK 3)",
+      )
+      .toEqual([]);
     expect(abweichungen, "EÜR aus dem Nebenbuch gegen die gebuchten Journalzeilen").toEqual([]);
   }, 300_000);
 });

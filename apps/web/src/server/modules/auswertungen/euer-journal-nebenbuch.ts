@@ -2,11 +2,13 @@ import {
   computeEuer,
   documentPosting,
   EXPENSE_CATEGORIES,
+  euerAusZeilen,
   gespeicherterAnteil,
   hatPrivatanteil,
   invoicePosting,
   leereEuerAusJournal,
   totalsFromTaxes,
+  zahlungsAnteil,
   type AllocatedSplitLine,
   type EuerAusJournal,
   type EuerPayment,
@@ -23,7 +25,7 @@ import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { documentsMitEntnahme } from "../umsatzsteuer/index.ts";
 import { invoiceTotalsById } from "../rechnungen/index.ts";
 import { bloecke, offenerPosten, type Zeile } from "./euer-journal-buchungen.ts";
-import { belegZahlungsWirkungen } from "./euer-belegzahlungen.ts";
+import { belegZahlungsWirkungen, type BelegZahlungsanteile } from "./euer-belegzahlungen.ts";
 
 /*
  * Was die EÜR aus dem Journal (euer-journal.ts) aus dem Nebenbuch braucht, weil die Buchung allein es nicht hergibt: die
@@ -41,6 +43,11 @@ export interface BelegNebenbuch {
   /** § 13b und Erwerb: selbst geschuldete Steuer je Steuersatz */
   selbstGeschuldet?: number[];
   effects?: ReadonlyMap<string, DocumentEuerEffect>;
+  /**
+   * Die gebuchten Zeilen und die Zahlungsstände des Belegs (#2041). Daraus liest die EÜR ihren Anteil; sie rechnet die
+   * Rundung der Buchung dann nicht mehr aus den Zeilen der Aufteilung nach.
+   */
+  zahlungen?: BelegZahlungsanteile;
 }
 
 /** Aufteilung je Beleg aus dem Nebenbuch, für alle `ids` gesammelt geladen; Belege, die keine brauchen, fehlen in der Map */
@@ -76,7 +83,7 @@ export async function belegNebenbuecher(q: Db | Tx, ids: string[]): Promise<Map<
     // Mit Kontonummer der eigenen Sachkonten: Die EÜR rundet Bewirtung je Journalzeile wie die Buchung (#1975)
     const eigene = await loadOwnAccountNumbers(q);
     const positionenJe = await positionenJeBeleg(noetigIds, q);
-    const effects = await belegZahlungsWirkungen(q, noetigIds);
+    const { effects, anteile } = await belegZahlungsWirkungen(q, noetigIds);
     for (const doc of noetig) {
       // § 13b und Erwerb: gezahlt ist nur netto (wie reports.ts); die Zeilen der Aufteilung behalten ihre Steuer, die
       // EÜR rechnet sie mit selbstGeschuldet heraus und braucht sie für die Umsatzsteuer auf die Entnahme (#1975)
@@ -87,6 +94,7 @@ export async function belegNebenbuecher(q: Db | Tx, ids: string[]): Promise<Map<
         vorsteuerAnteil: gespeicherterAnteil(doc, a.vorsteuerAnteil),
       }));
       const { category, splits } = auswertungsKontierung(positionenJe.get(doc.id) ?? [], eigene);
+      const gebucht = anteile.get(doc.id);
       result.set(doc.id, {
         totals: totalsFromTaxes(rows),
         category,
@@ -95,13 +103,21 @@ export async function belegNebenbuecher(q: Db | Tx, ids: string[]): Promise<Map<
         ...(splits ? { splits } : {}),
         ...(doc.reverseCharge ? { selbstGeschuldet: (amounts.get(doc.id) ?? []).map((a) => a.tax) } : {}),
         ...(effects.size > 0 ? { effects } : {}),
+        ...(gebucht ? { zahlungen: gebucht } : {}),
       });
     }
   }
   return result;
 }
 
-/** Wirkung einer Teilzahlung auf einen Beleg, gerechnet wie computeEuer */
+/**
+ * Wirkung einer Teilzahlung auf einen Beleg, gerechnet wie computeEuer.
+ *
+ * #2041: Mit den gebuchten Zeilen (`zahlungen`) übernimmt die EÜR die Rundung aus dem Journal statt sie aus den Zeilen der
+ * Aufteilung nachzurechnen. Der Anteil einer Zahlung ist der Stand der EÜR nach ihr abzüglich des Stands davor: So rundet
+ * die 70-%-Grenze der Bewirtung einmal auf dem gebuchten Betrag und nicht je Rate neu, und alle Zahlungen zusammen ergeben
+ * genau die Buchung, an der sie hängen.
+ */
 export function belegTeilzahlung(
   year: number,
   beleg: BelegNebenbuch,
@@ -109,6 +125,32 @@ export function belegTeilzahlung(
   summe: EuerAusJournal = leereEuerAusJournal(),
   eventId?: string,
 ): EuerAusJournal {
+  const z = beleg.zahlungen;
+  const stand = z && eventId ? z.staende.get(eventId) : undefined;
+  if (z && stand) {
+    const euer = (ausgeglichen: number) =>
+      euerAusZeilen(
+        z.kontenrahmen,
+        zahlungsAnteil(z.kontenrahmen, z.zeilen, z.gesamt, -ausgeglichen),
+        beleg.category === "anlage" ? "anlage" : "sonst",
+        leereEuerAusJournal(),
+      );
+    const nach = euer(stand.danach);
+    const vor = euer(stand.bisher);
+    for (const [key, betrag] of Object.entries(nach.zeilen) as [keyof EuerAusJournal["zeilen"], number][])
+      summe.zeilen[key] = (summe.zeilen[key] ?? 0) + betrag;
+    for (const [key, betrag] of Object.entries(vor.zeilen) as [keyof EuerAusJournal["zeilen"], number][]) summe.zeilen[key] = (summe.zeilen[key] ?? 0) - betrag;
+    summe.bewirtungNichtAbziehbar += nach.bewirtungNichtAbziehbar - vor.bewirtungNichtAbziehbar;
+    summe.gewerbesteuerNichtAbziehbar += nach.gewerbesteuerNichtAbziehbar - vor.gewerbesteuerNichtAbziehbar;
+    // Geparkte Vorsteuer zählt nur, soweit der Ausgleich sie umbucht; vorsteuerAnteile bucht den kumulierten Satzanteil
+    // (paidTaxShares), und denselben Betrag trägt die EÜR. Eine anteilige Verteilung der geparkten Zeile wiche davon ab.
+    const effect = eventId ? beleg.effects?.get(eventId) : undefined;
+    if (z.geparkt && effect) {
+      const gelesen = (nach.zeilen.vorsteuer ?? 0) - (vor.zeilen.vorsteuer ?? 0);
+      summe.zeilen.vorsteuer = (summe.zeilen.vorsteuer ?? 0) - gelesen + effect.vorsteuer;
+    }
+    return summe;
+  }
   const effect = eventId ? beleg.effects?.get(eventId) : undefined;
   const payment: EuerPayment = { kind: "document", date: `${year}-06-30`, paid, ...beleg, ...(effect ? { effect } : {}) };
   const result = computeEuer(year, [payment]);
