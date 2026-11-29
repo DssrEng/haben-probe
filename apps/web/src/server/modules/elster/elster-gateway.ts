@@ -29,7 +29,7 @@ export class ElsterGatewayError extends UserError {}
 /** validate: nur prüfen; test: Testübermittlung; send: echt */
 export type ElsterVorgang = "validate" | "test" | "send";
 
-/** Wie der Vorgang in Meldungen heißt, im Wortlaut der Oberfläche (HerstellerIdFehlt in ElsterSubmit.tsx) */
+/** Wie der Vorgang in Meldungen heißt, im Wortlaut der Oberfläche (ElsterSubmit.tsx) */
 export interface Bezeichnung {
   /** „Zum Senden fehlt die eigene Hersteller-ID“ */
   zum: "Senden" | "Abrufen";
