@@ -150,3 +150,15 @@ export function betraegeAusPositionen(
     .sort(([a], [b]) => b - a)
     .map(([taxRate, net]) => ({ taxRate, net, tax: steuer.find((s) => s.taxRate === taxRate)?.tax ?? taxOf(net, taxRate) }));
 }
+
+/**
+ * Rest zum Gesamt laut Beleg (#1975, `documents.stated_gross`): das Gesamt minus Brutto der Positionen, beides in
+ * Belegwährung; null, wenn der Beleg kein Gesamt nennt. Ohne Toleranz, jeder Cent zählt. `saetze` sind die Beträge je
+ * Satz der Positionen (betraegeAusPositionen), bei Fremdwährung laut Beleg. Bei § 13b und Erwerb zahlt man nur netto;
+ * die selbst berechnete Steuer gehört nicht zum Gesamt (wie totalsOf). Gebucht wird immer die Summe der Positionen.
+ */
+export function restLautBeleg(statedGross: Cents | null, saetze: readonly { net: Cents; tax: Cents }[], steuerSelbstBerechnet = false): Cents | null {
+  if (statedGross === null) return null;
+  const brutto = saetze.reduce((summe, satz) => summe + satz.net + (steuerSelbstBerechnet ? 0 : satz.tax), 0);
+  return statedGross - brutto;
+}

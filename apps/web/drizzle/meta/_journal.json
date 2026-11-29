@@ -2563,6 +2563,13 @@
       "when": 1795991686013,
       "tag": "0365_positionen_gehoert_zu_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1795992196378,
+      "tag": "0366_beleg_gesamt_laut_beleg",
+      "breakpoints": true
     }
   ]
 }

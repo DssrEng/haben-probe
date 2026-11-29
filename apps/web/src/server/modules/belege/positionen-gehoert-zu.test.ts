@@ -18,7 +18,6 @@ const KONTEN = {
 describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (Postgres)", () => {
   let documents: typeof import("./documents.ts");
   let positionen: typeof import("./positionen.ts");
-  let dauer: typeof import("./dauerbelege.ts");
   let lauf: typeof import("./dauerbelege-lauf.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
@@ -28,7 +27,6 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
     sql = await setupTestDb();
     documents = await import("./documents.ts");
     positionen = await import("./positionen.ts");
-    dauer = await import("./dauerbelege.ts");
     lauf = await import("./dauerbelege-lauf.ts");
   }, 30_000);
 

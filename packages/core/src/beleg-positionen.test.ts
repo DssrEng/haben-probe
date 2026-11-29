@@ -6,6 +6,7 @@ import {
   einzigeKontierung,
   positionenAusSaetzen,
   privatanteilDerPositionen,
+  restLautBeleg,
   verweisIssues,
   belegPrivat,
   type InvoiceTotals,
@@ -207,6 +208,37 @@ describe("betraegeAusPositionen", () => {
     ]);
     // § 14 Abs. 4 Nr. 8 UStG: maßgeblich ist der Steuerbetrag laut Rechnung je Satz
     expect(betraegeAusPositionen(positionen, [{ taxRate: 1900, tax: 801 }])[0]).toEqual({ taxRate: 1900, net: 4213, tax: 801 });
+  });
+});
+
+describe("restLautBeleg (#1975)", () => {
+  // Telefonrechnung: Internet 33,60 € und Telefon 8,53 € netto zu 19 %, Gesamt laut Beleg 50,13 €
+  const saetze = betraegeAusPositionen([
+    { taxRate: 1900, net: 3360 },
+    { taxRate: 1900, net: 853 },
+  ]);
+
+  it("ist 0, wenn die Positionen das Gesamt laut Beleg ergeben", () => {
+    expect(restLautBeleg(5013, saetze)).toBe(0);
+  });
+
+  it("nennt jeden Cent Abweichung, ohne Toleranz, mit Vorzeichen", () => {
+    expect(restLautBeleg(5014, saetze)).toBe(1);
+    expect(restLautBeleg(5012, saetze)).toBe(-1);
+    // Eine Position fehlt noch: der Rest ist ihr Brutto
+    expect(restLautBeleg(5013, betraegeAusPositionen([{ taxRate: 1900, net: 3360 }]))).toBe(1015);
+  });
+
+  it("ohne Gesamt laut Beleg gibt es keinen Abgleich", () => {
+    expect(restLautBeleg(null, saetze)).toBeNull();
+  });
+
+  it("bei § 13b zählt nur das Netto, die selbst berechnete Steuer gehört nicht zum Gesamt", () => {
+    expect(restLautBeleg(100_000, [{ net: 100_000, tax: 19_000 }], true)).toBe(0);
+  });
+
+  it("Gutschrift: negatives Gesamt gegen negative Positionen", () => {
+    expect(restLautBeleg(-1190, [{ net: -1000, tax: -190 }])).toBe(0);
   });
 });
 
