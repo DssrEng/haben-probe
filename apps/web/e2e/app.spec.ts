@@ -779,6 +779,10 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   const filter = page.getByRole("search", { name: "Buchungen filtern" });
   const zaehler = filter.getByRole("status");
   const alle = Number((await zaehler.textContent())?.match(/^(\d+) Buchungen$/)?.[1]);
+  // Filterfelder ohne sichtbaren Feldnamen behalten ihren zugänglichen Namen, der Platzhalter nennt ihn sichtbar (#1974)
+  await expect(filter.getByRole("searchbox", { name: "Buchungen durchsuchen", exact: true })).toBeVisible();
+  await expect(filter.getByRole("textbox", { name: "Kontonummer", exact: true })).toHaveAttribute("placeholder", "Kontonummer");
+  await expect(filter.getByRole("combobox", { name: "Herkunft", exact: true })).toBeVisible();
   // Herkunft ist eine Auswahl mit den Herkünften des Monats, nicht je Herkunft ein Chip (#1974)
   for (const option of await filter.getByLabel("Herkunft").locator("option").allInnerTexts()) expect(option).not.toMatch(/· 0$/);
   await filter.getByLabel("Herkunft").selectOption("invoice");
