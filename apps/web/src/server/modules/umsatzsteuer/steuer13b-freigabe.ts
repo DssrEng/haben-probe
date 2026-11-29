@@ -44,12 +44,11 @@ export async function freigabe13bAmAusfuehrung(tx: Tx, doc: Beleg13b, books: Boo
   const gesamt = await gesamt13b(tx, doc.id);
   if (ohne13b(gesamt) || (await schonFreigegeben(tx, doc.id))) return null;
   const plan = await plan13b(tx, { ...doc, documentDate: doc.documentDate }, gesamt);
-  const schonErledigt = await erledigt13b(tx, doc.id);
   const tage = [...new Set([...plan.eintraege.map((e) => e.tag), ...(bezahltAm ? [bezahltAm] : [])])].sort();
   let stand = await bisher13b(tx, doc.id);
   let erste: string | null = null;
   for (const tag of tage) {
-    const erledigt = schonErledigt + (bezahltAm && bezahltAm <= tag ? doc.gross : 0);
+    const erledigt = (await erledigt13b(tx, doc.id, tag)) + (bezahltAm && bezahltAm <= tag ? doc.gross : 0);
     const ziel = entstanden13b(plan, gesamt, doc.gross, erledigt, tag);
     const teil = minus13b(ziel, stand);
     if (ohne13b(teil) || (await jahrGeschlossen(tx, tag))) continue;
@@ -96,20 +95,22 @@ export async function freigabe13bNachziehen(tx: Tx, doc: Beleg13b, books: Books,
   if (!(await hatFreigabe(tx, doc.id))) return false;
   const gesamt = await gesamt13b(tx, doc.id);
   const plan = await plan13b(tx, { ...doc, documentDate: doc.documentDate }, gesamt);
-  const erledigt = await erledigt13b(tx, doc.id);
   const monat = monatsendeVon(datum);
 
-  let stand = entstanden13b(plan, gesamt, doc.gross, erledigt, monat);
+  let stand = entstanden13b(plan, gesamt, doc.gross, await erledigt13b(tx, doc.id, monat), monat);
   const fehlt = minus13b(stand, await bisher13b(tx, doc.id, monat));
   if (!ohne13b(fehlt)) await buchen(tx, books, doc, datum, fehlt);
 
   const spaeter = await spaetereFreigaben(tx, doc.id, monat);
   const planTage = plan.eintraege.map((e) => e.tag).filter((tag) => tag > monat);
   for (const tag of [...new Set([...planTage, ...spaeter.map((f) => f.date)])].sort()) {
-    const ziel = planTage.includes(tag) ? entstanden13b(plan, gesamt, doc.gross, erledigt, tag) : stand;
-    const teil = minus13b(ziel, stand);
+    const ziel = planTage.includes(tag) ? entstanden13b(plan, gesamt, doc.gross, await erledigt13b(tx, doc.id, tag), tag) : stand;
     const dort = spaeter.filter((f) => f.date === tag);
-    if (gleich13b(teil, summe13b(dort.map((f) => f.summe)))) {
+    const dortSumme = summe13b(dort.map((f) => f.summe));
+    // Was bis zu diesem Tag ohne seine Freigaben steht, aus dem Journal: Auch Umbuchungen aus Zahlungen zwischen den Tagen
+    // des Plans zählen mit, etwa eine spätere Zahlung, die zuerst zugeordnet wurde
+    const teil = minus13b(ziel, minus13b(await bisher13b(tx, doc.id, tag), dortSumme));
+    if (gleich13b(teil, dortSumme)) {
       stand = ziel;
       continue;
     }

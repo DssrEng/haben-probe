@@ -77,6 +77,17 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Teilleistungen je Monat: Ausgleich
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
   });
 
+  // Eine Zahlung nach einer Teilleistung zählt für deren Monat nicht als Vorauszahlung, auch wenn sie zuerst zugeordnet wird
+  it("Zahlung vom Juli zuerst zugeordnet, dann die vom April: April ein Drittel, Mai nichts, Juni und Juli je eines", async () => {
+    await f.firma();
+    const id = await f.beleg(vorab);
+    await f.zahlung(id, -20_000, "2026-07-10");
+    await f.zahlung(id, -10_000, "2026-04-25");
+    expect(await monate(2026, [4, 5, 6, 7])).toEqual([drittel, leer13b, drittel, drittel]);
+    expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
+    await ohneAbweichung(2026, [4, 5, 6, 7]);
+  });
+
   it("Storno vor dem Zeitraum ohne Zahlung: kein Monat behält etwas", async () => {
     await f.firma();
     const id = await f.beleg(vorab);

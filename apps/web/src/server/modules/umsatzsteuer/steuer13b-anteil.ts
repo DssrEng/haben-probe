@@ -1,5 +1,6 @@
 import {
   ACCOUNTS,
+  addDays,
   anteil13b,
   ausfuehrungstag13b,
   einmalplan13b,
@@ -70,10 +71,11 @@ export async function gesamt13b(tx: Tx, documentId: string): Promise<Steuer13b> 
 /**
  * Was die Umbuchungen zu diesem Beleg schon in die Voranmeldung gebracht haben: Steuer und Bemessungsgrundlage an der
  * Umsatzsteuer § 13b, die Vorsteuer § 13b, mit Gegenbuchungen netto. Gelesen werden Zuordnungen, Verrechnungen,
- * Ausbuchungen und Freigaben des Belegs; mit `freigabenBis` nur die Freigaben bis zu diesem Tag (die späteren stehen
- * schon ab dem Buchen im Journal, datiert auf Tage, die noch kommen können).
+ * Ausbuchungen und Freigaben des Belegs; mit `bis` nur die Umbuchungen bis zu diesem Tag (spätere Freigaben stehen schon
+ * ab dem Buchen im Journal, datiert auf Tage, die noch kommen können; eine spätere Zahlung, die zuerst zugeordnet wurde,
+ * gehört zu ihrem eigenen Monat).
  */
-export async function bisher13b(tx: Tx, documentId: string, freigabenBis: string | null = null): Promise<Steuer13b> {
+export async function bisher13b(tx: Tx, documentId: string, bis: string | null = null): Promise<Steuer13b> {
   const [row] = await tx.execute<{ tax: number; base: number; abziehbar: number }>(sql`
     select coalesce(sum(l.credit - l.debit) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::int as tax,
            coalesce(sum(coalesce(l.basis, 0)) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::int as base,
@@ -84,12 +86,17 @@ export async function bisher13b(tx: Tx, documentId: string, freigabenBis: string
          or (e.source_type = 'verrechnung' and e.source_id in (select id from document_settlements where document_id = ${documentId}))
          or (e.source_type = 'ausbuchung' and e.source_id in (select id from write_offs where document_id = ${documentId}))
          or (e.source_type = 'freigabe' and e.source_id = ${documentId}))
-       and not (e.source_type = 'freigabe' and ${freigabenBis}::date is not null and e.date > ${freigabenBis}::date)`);
+       and (${bis}::date is null or e.date <= ${bis}::date)`);
   return row ? { base: Number(row.base), tax: Number(row.tax), abziehbar: Number(row.abziehbar) } : NULL13B;
 }
 
-/** Erledigter Betrag des Belegs, positiv: gezahlt, verrechnet, auch eine Kursdifferenz (siehe steuer13bAnteil) */
-export const erledigt13b = async (tx: Tx, documentId: string) => -(await steuerlichAusgeglichen(tx, documentId, null));
+/**
+ * Erledigter Betrag des Belegs, positiv: gezahlt, verrechnet, auch eine Kursdifferenz (siehe steuer13bAnteil); mit `bis`
+ * nur, was bis zu diesem Tag wirkt. Eine spätere Zahlung ist für einen früheren Monat keine Vorauszahlung, auch wenn sie
+ * zuerst zugeordnet wurde.
+ */
+export const erledigt13b = async (tx: Tx, documentId: string, bis: string | null = null) =>
+  -(await steuerlichAusgeglichen(tx, documentId, null, bis === null ? null : addDays(bis, 1)));
 
 /** Tag der Belegbuchung im Journal; vor ihm gibt keine Freigabe etwas frei */
 async function belegbuchungstag(tx: Tx, documentId: string): Promise<string | null> {
@@ -134,13 +141,15 @@ export async function plan13b(tx: Tx, doc: Beleg13b & { documentDate: string }, 
  */
 export async function steuer13bAnteil(tx: Tx, doc: { id: string; gross: number | null }, amount: number, datum: string): Promise<Steuer13b | null> {
   // Ein Beleg nach § 13b ist nie negativ (Gutschriften parken nicht); erledigt ist, was gezahlt ist, positiv
-  const erledigt = (await erledigt13b(tx, doc.id)) - amount;
   const gesamt = await gesamt13b(tx, doc.id);
   const gross = doc.gross ?? 0;
-  if (!(await hatFreigabe(tx, doc.id))) return minus13b(anteil13b(gesamt, gross, erledigt), await bisher13b(tx, doc.id));
+  if (!(await hatFreigabe(tx, doc.id))) {
+    return minus13b(anteil13b(gesamt, gross, (await erledigt13b(tx, doc.id)) - amount), await bisher13b(tx, doc.id));
+  }
   const [beleg] = await tx.select().from(schema.documents).where(eq(schema.documents.id, doc.id));
   if (!beleg?.documentDate) return null;
   const monat = monatsendeVon(datum);
+  const erledigt = (await erledigt13b(tx, doc.id, monat)) - amount;
   const ziel = entstanden13b(await plan13b(tx, { ...beleg, documentDate: beleg.documentDate }, gesamt), gesamt, gross, erledigt, monat);
   return minus13b(ziel, await bisher13b(tx, doc.id, monat));
 }
