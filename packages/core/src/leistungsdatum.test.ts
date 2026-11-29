@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buchungstagBeleg, kursdatumBeleg, leistungNichtAusgefuehrt, leistungsdatum, vorsteuerWartetAufAusfuehrung, type WarteAngabe } from "./leistungsdatum.ts";
+import {
+  buchungstagBeleg,
+  kursdatumBeleg,
+  leistungNichtAusgefuehrt,
+  leistungsdatum,
+  vorsteuerWartetAufAusfuehrung,
+  type WarteAngabe,
+} from "./leistungsdatum.ts";
 
 describe("Leistungsdatum (#693, #694, #622)", () => {
   it("Leistungszeitraum: der letzte Tag ist „ausgeführt am“", () => {

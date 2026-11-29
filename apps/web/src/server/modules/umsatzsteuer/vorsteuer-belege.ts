@@ -119,11 +119,7 @@ async function belegBetraege(period: VatPeriod, q: Db | Tx) {
     .innerJoin(schema.documents, eq(schema.documents.id, schema.documentAmounts.documentId))
     .leftJoin(
       schema.journalEntries,
-      and(
-        eq(schema.journalEntries.sourceType, "document"),
-        eq(schema.journalEntries.sourceId, schema.documents.id),
-        isNull(schema.journalEntries.reversesId),
-      ),
+      and(eq(schema.journalEntries.sourceType, "document"), eq(schema.journalEntries.sourceId, schema.documents.id), isNull(schema.journalEntries.reversesId)),
     )
     .where(and(eq(schema.documents.status, "gebucht"), gte(buchungstag, start), lt(buchungstag, end), isNull(schema.documents.lexofficeVoucherId)));
   const cancelled = await q

@@ -73,8 +73,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b im Monat der Entstehung (#2137)", () =
   }
 
   const buchungstag = async (id: string) =>
-    (await sql`select date::text as date from journal_entries where source_type = 'document' and source_id = ${id} and reverses_id is null`)[0]
-      ?.date as string;
+    (await sql`select date::text as date from journal_entries where source_type = 'document' and source_id = ${id} and reverses_id is null`)[0]?.date as string;
 
   async function monat(year: number, month: number) {
     const f = await figures.computeVatFigures({ year, month });

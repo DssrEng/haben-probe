@@ -61,7 +61,8 @@ export function buchungstagBeleg(angabe: Leistungsangabe & { reverseCharge?: str
   const { belegdatum, reverseCharge } = angabe;
   if ((reverseCharge !== "eu" && reverseCharge !== "drittland") || leistungNichtAusgefuehrt(angabe)) return belegdatum;
   const spaetestens = monatsende(leistungsdatum(angabe), reverseCharge === "eu" ? 0 : 1);
-  return spaetestens < belegdatum ? spaetestens : belegdatum;
+  // Datumsangaben JJJJ-MM-TT: der Vergleich der Schreibweise ordnet sie; Math.min geht für Text nicht
+  return spaetestens.localeCompare(belegdatum) < 0 ? spaetestens : belegdatum;
 }
 
 /** Was am Beleg darüber entscheidet, ob seine Vorsteuer bis zur Ausführung wartet */
