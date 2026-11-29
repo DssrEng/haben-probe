@@ -82,6 +82,13 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   await expect(page.getByLabel(/Einzelpreis Position 4/)).toHaveAttribute("aria-invalid", "true");
   // Nur die Position zählt: Die übrigen Felder des Entwurfs melden noch nichts
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).not.toHaveAttribute("aria-invalid", "true");
+  // Auch eine danach angefügte Position meldet noch nichts, geprüft war nur Position 4; deren Fehler bleibt stehen
+  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  await expect(page.getByLabel("Beschreibung Position 5")).toBeVisible();
+  await expect(page.getByLabel("Beschreibung Position 5")).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel(/Einzelpreis Position 5/)).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel(/Einzelpreis Position 4/)).toHaveAccessibleDescription(/Einzelpreis/);
+  await page.getByRole("button", { name: "Position 5 entfernen" }).click();
   await page.getByRole("button", { name: "Position 4 entfernen" }).click();
   await page.getByLabel(/Einzelpreis Position 3/).fill("250,00");
   await page.getByRole("button", { name: "Position 3 als Artikel speichern" }).click();
