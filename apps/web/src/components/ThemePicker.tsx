@@ -342,8 +342,9 @@ function useFarbschemaTasten({
 
 /**
  * Wo die Liste steht: am Desktop rechts neben der Navigation (oder neben dem Menü der eingeklappten Leiste), unten
- * bündig mit dem Knopf und `position: fixed`, weil die Navigation rollt und überstehenden Inhalt abschneidet. Am Handy
- * (bis 860px, styles.css) steht sie im Fluss unter dem Knopf; dann `undefined`.
+ * bündig mit dem Knopf und `position: fixed`, weil die Navigation rollt und überstehenden Inhalt abschneidet. Das Feld
+ * zeichnet seinen Ring offen nach innen (styles.css), damit seine sichtbare Unterkante die der Liste ist. Am Handy (bis
+ * 860px, styles.css) steht sie im Fluss unter dem Knopf; dann `undefined`.
  */
 function useSchwebeLage(huelle: RefObject<HTMLDivElement | null>, liste: RefObject<HTMLDivElement | null>, offen: boolean): CSSProperties | undefined {
   const [lage, setLage] = useState<CSSProperties | undefined>(undefined);

@@ -200,6 +200,8 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 .nav-theme-knopf { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 8px 0 12px; border: 1px solid var(--nav-control-border); border-radius: 8px; background: var(--nav-active); color: var(--nav-ink-strong); font: inherit; font-size: 13px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .nav-theme-knopf:hover { border-color: var(--nav-ink); }
 .nav-theme-knopf:focus-visible, .nav-theme-knopf[aria-expanded="true"] { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* Offen liegt der Ring innen, sonst stünde das Feld 4px unter der Unterkante der Liste daneben */
+.nav-theme-knopf[aria-expanded="true"] { outline-offset: -2px; }
 .nav-theme-knopf svg { color: var(--nav-ink); }
 .nav-theme-wert { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Farbmuster: links die Farbe im hellen, rechts im dunklen Modus; die Werte sind --accent der Farben oben (geprüft in
