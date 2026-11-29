@@ -802,6 +802,23 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   await go(`/buchungen?jahr=${YEAR}&monat=${month}&konto=1200`);
   await expect(filter.getByLabel("Kontonummer")).toHaveValue("1200");
   await expect(zaehler).toHaveText(new RegExp(`^\\d+ von ${alle} Buchungen$`));
+  // Was die Felder annehmen, nimmt auch die Adresse an: Nach der Pause zeigt die Seite keine Fehlerseite (#2180)
+  const ueberschrift = page.getByRole("heading", { level: 1, name: /^Buchungen / });
+  await go(`/buchungen?jahr=${YEAR}&monat=${month}`);
+  // Konten haben vier bis acht Ziffern; eine neunte nimmt das Feld nicht an
+  await filter.getByLabel("Kontonummer").fill("123456789");
+  await expect(page).toHaveURL(/konto=(%22)?12345678(%22)?(&|$)/);
+  await expect(ueberschrift).toBeVisible();
+  await expect(filter.getByLabel("Kontonummer")).toHaveValue("12345678");
+  // Ein langer Suchtext, etwa eingefügt, auch nach dem Neuladen
+  await go(`/buchungen?jahr=${YEAR}&monat=${month}`);
+  const langeSuche = "kein solcher Buchungstext ".repeat(10).trim();
+  await filter.getByLabel("Buchungen durchsuchen").fill(langeSuche);
+  await expect(page).toHaveURL(/suche=kein/);
+  await page.reload();
+  await expect(ueberschrift).toBeVisible();
+  await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue(langeSuche);
+  await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
 });
 
 test("Rechtsform ist nach der ersten Buchung fest", async () => {
