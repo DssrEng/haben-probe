@@ -1061,6 +1061,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
    Grundregeln oben, die Schrift und Fläche fest setzen; ohne Deckkraft, damit der Wert lesbar bleibt (theme-kontrast.test.ts).
    Safari malt die Schrift gesperrter Felder mit -webkit-text-fill-color, Chromium dimmt Auswahllisten mit opacity */
 .field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .kz-row input:disabled { color: var(--muted); -webkit-text-fill-color: var(--muted); background-color: var(--ground); border-color: var(--line); opacity: 1; cursor: not-allowed; }
+/* -webkit-text-fill-color erbt auch der Platzhalter; er behält seine eigene Farbe, sonst sähe „Vorgabe“ aus wie ein Wert */
+:disabled::placeholder { -webkit-text-fill-color: currentColor; }
 
 /* Papiervorschau */
 /* Rechnungsvorschau als A4-Blatt; Maße in mm wie templates/rechnung.typ, 1pt = 0,3528 mm */

@@ -212,7 +212,7 @@ test("gebuchter Beleg: alle gesperrten Felder sehen gleich aus, der Status steht
     return status!.x >= h1!.x + h1!.width && status!.y < h1!.y + h1!.height;
   };
   expect(await nebeneinander()).toBe(true);
-  // Am Handy bricht er unter den Titel
+  // Am Handy reicht der Platz neben „Nordlicht Software GmbH“ nicht: Der Status bricht unter den Titel (.title-with-status)
   await page.setViewportSize({ width: 375, height: 812 });
   await expect.poll(nebeneinander).toBe(false);
   await page.setViewportSize({ width: 1440, height: 900 });
