@@ -122,7 +122,7 @@ export async function updateTextBlock(actor: string, id: string, input: TextBloc
   });
 }
 
-/** Archivieren statt löschen, wie beim Artikelkatalog; ein archivierter Baustein ist kein Standard mehr (#1494) */
+/** Archivieren nimmt den Baustein aus der Auswahl und lässt sich zurücknehmen; ein archivierter Baustein ist kein Standard mehr (#1494) */
 export async function setTextBlockArchived(actor: string, id: string, archived: boolean): Promise<void> {
   const [row] = await withActor(actor, (tx) =>
     tx

@@ -263,12 +263,7 @@ function TextBlocksPage() {
           )}
         </section>
       </div>
-      <TextBlockLoeschen
-        block={deleting}
-        standardLabel={deleting?.standardFuer ? STANDARD_LABEL[deleting.standardFuer] : null}
-        loeschen={(b) => void deleteBlock(b)}
-        schliessen={() => setDeleting(null)}
-      />
+      <TextBlockLoeschen block={deleting} loeschen={(b) => void deleteBlock(b)} schliessen={() => setDeleting(null)} />
     </>
   );
 }
@@ -306,7 +301,7 @@ function TextBlockRow({
             Bearbeiten
           </button>
         )}
-        <button type="button" className="btn btn-sm" onClick={onArchive}>
+        <button type="button" className="btn btn-sm" onClick={onArchive} aria-label={`${b.name} ${b.archivedAt ? "wiederherstellen" : "archivieren"}`}>
           {b.archivedAt ? "Wiederherstellen" : "Archivieren"}
         </button>
         <button type="button" className="btn btn-sm btn-danger" onClick={onDelete} aria-label={`${b.name} löschen`}>
@@ -317,18 +312,12 @@ function TextBlockRow({
   );
 }
 
-/** Rückfrage vor dem Löschen (#1896): Belege behalten ihre Kopie, ein Standard füllt nichts mehr vor, Archivieren wäre umkehrbar */
-function TextBlockLoeschen({
-  block,
-  standardLabel,
-  loeschen,
-  schliessen,
-}: {
-  block: Block | null;
-  standardLabel: string | null;
-  loeschen: (block: Block) => void;
-  schliessen: () => void;
-}) {
+/**
+ * Rückfrage vor dem Löschen (#1896): Belege behalten ihre Kopie, ein Standard füllt nichts mehr vor. Nur bei einem aktiven
+ * Baustein der Rat, ihn stattdessen zu archivieren; ein archivierter steht schon nicht mehr zur Auswahl und ist kein Standard.
+ */
+function TextBlockLoeschen({ block, loeschen, schliessen }: { block: Block | null; loeschen: (block: Block) => void; schliessen: () => void }) {
+  const aktiv = block !== null && !block.archivedAt;
   return (
     <ConfirmDialog
       open={block !== null}
@@ -339,9 +328,10 @@ function TextBlockLoeschen({
       onClose={schliessen}
     >
       <p>
-        Der Baustein steht danach nicht mehr zur Auswahl und lässt sich nicht wiederherstellen; Belege, in die du ihn eingefügt hast, behalten ihren Text.
-        {standardLabel && ` Als Standard für ${standardLabel} füllt er neue Belege nicht mehr vor.`} Willst du ihn nur aus der Auswahl nehmen, archiviere ihn
-        stattdessen. Das Löschen steht im Änderungsprotokoll.
+        {aktiv ? "Der Baustein steht danach nicht mehr zur Auswahl und lässt sich" : "Der Baustein lässt sich danach"} nicht wiederherstellen; Belege, in die du
+        ihn eingefügt hast, behalten ihren Text.
+        {block?.standardFuer && ` Als Standard für ${STANDARD_LABEL[block.standardFuer]} füllt er neue Belege nicht mehr vor.`}
+        {aktiv && " Willst du ihn nur aus der Auswahl nehmen, archiviere ihn stattdessen."} Das Löschen steht im Änderungsprotokoll.
       </p>
     </ConfirmDialog>
   );
