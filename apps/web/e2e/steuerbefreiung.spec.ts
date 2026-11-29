@@ -290,8 +290,14 @@ test("Auswahl Umsatzsteuer: Klick daneben schließt die Liste, auch wenn der Kli
   // Safari am Mac und auf dem iPhone fokussieren Knöpfe beim Klick nicht (DocumentPreview.tsx); so ein Klick, ohne Fokus
   await feld.dispatchEvent("click");
   await expect(feld).toHaveAttribute("aria-expanded", "true");
-  await expect(feld).not.toBeFocused();
+  // Die Auswahl holt sich den Fokus selbst, damit Tasten und Blur sie erreichen
+  await expect(feld).toBeFocused();
+  // Tipp daneben auf etwas, das keinen Fokus nimmt: iOS meldet dann kein blur, nur pointerdown
+  await page.getByRole("heading", { level: 1 }).dispatchEvent("pointerdown");
+  await expect(feld).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })).toHaveCount(0);
   // Klick daneben auf die Überschrift der Seite, wie bei <select>
+  await feld.dispatchEvent("click");
   await page.getByRole("heading", { level: 1 }).click();
   await expect(feld).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })).toHaveCount(0);

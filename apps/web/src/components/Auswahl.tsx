@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { auswahlTaste, type Getippt, sprungStart, sprungZiel, tipptNoch, weiterTippen, type Zeile } from "../lib/optionsliste.ts";
 import {
   alleEintraege,
@@ -105,6 +105,8 @@ export function Auswahl({
       document.getElementById(optionId(listId, liste.aktiv))?.closest(".combobox-option")?.scrollIntoView({ block: "nearest" });
   }, [liste.offen, liste.aktiv, listId]);
 
+  useKlickDaneben(huelle, liste.offen, () => liste.schritt({ typ: "abbrechen" }));
+
   const onKeyDown = useAuswahlTasten(liste, zeilen, gewaehlt);
 
   const anzeige = eintraege[gewaehlt]?.label ?? value;
@@ -165,6 +167,23 @@ export function Auswahl({
       )}
     </div>
   );
+}
+
+/**
+ * Ein Druck außerhalb schließt die offene Liste, auch ohne blur: iOS nimmt einem Knopf den Fokus nicht, wenn man auf etwas
+ * tippt, das keinen Fokus nimmt (wie MonthPicker und MoreActionsMenu)
+ */
+function useKlickDaneben(huelle: RefObject<HTMLElement | null>, offen: boolean, schliessen: () => void) {
+  const schliessenRef = useRef(schliessen);
+  schliessenRef.current = schliessen;
+  useEffect(() => {
+    if (!offen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!huelle.current?.contains(event.target as Node)) schliessenRef.current();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [huelle, offen]);
 }
 
 /** Die Optionen als Gruppen der Optionsliste; der Schlüssel eines Eintrags ist sein Wert */
