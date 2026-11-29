@@ -12,6 +12,8 @@ export interface OwnCompany {
   steuernummern: string[];
   iban: string;
   plz: string;
+  /** PLZ der Anschrift auf Belegen (#923): Sie steht statt `plz` in der Absenderzeile der eigenen Rechnungen */
+  belegPlz?: string;
 }
 
 /** Eine Zeile aus der Textebene eines PDFs, Lage relativ zur Seite */
