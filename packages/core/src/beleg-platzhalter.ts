@@ -28,7 +28,7 @@ export const SATZ_VORGABE = {
   angebot: "Dieses Angebot gilt bis zum {gueltig}. Wir freuen uns auf Ihren Auftrag.",
 } as const;
 
-/** Längster eigener Satz; er steht als ein Absatz ohne Seitenumbruch neben dem GiroCode (layout-basis.typ) */
+/** Längster eigener Satz; er steht als ein Absatz ohne Seitenumbruch unter der Summe, auf Rechnungen mit GiroCode daneben (layout-basis.typ) */
 export const MAX_SATZ = 300;
 
 /** Was gespeichert wird: in einer Zeile ohne doppelte Leerzeichen, die Vorgabe selbst als leer, damit eine spätere ankommt */

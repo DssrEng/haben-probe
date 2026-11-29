@@ -62,9 +62,18 @@ export function mitPlatzhaltern<D extends InvoiceDocument | QuoteDocument>(doc: 
 /** Eigene Sätze unter der Summe aus den Firmendaten (#1211); leer = Vorgabe */
 type Saetze = Pick<Company, "zahlungssatz" | "schlusssatzAngebot">;
 
-/** Eigener Satz mit eingesetzten Platzhaltern; nur auf Belegen in Deutsch, englische behalten den Satz aus i18n.ts */
+/**
+ * Eigener Satz mit eingesetzten Platzhaltern; nur auf Belegen in Deutsch, englische behalten den Satz aus i18n.ts. Leere
+ * Werte hinterlassen keine doppelten Leerzeichen; bleibt nichts übrig, gilt die Vorgabe
+ */
 function satzUnterSumme(vorlage: string, doc: InvoiceDocument | QuoteDocument, werte: Werte): string | undefined {
-  return vorlage && (doc.language ?? "de") === "de" ? fillTemplate(vorlage, werte) : undefined;
+  if (!vorlage || (doc.language ?? "de") !== "de") return undefined;
+  // Das geschützte Leerzeichen vor „€“ (t.money) bleibt
+  return (
+    fillTemplate(vorlage, werte)
+      .replace(/[^\S\u00a0]+/g, " ")
+      .trim() || undefined
+  );
 }
 
 /** Rechnung mit aufgelösten Platzhaltern in Einleitung, Hinweis und dem eigenen Zahlungssatz */

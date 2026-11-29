@@ -83,6 +83,14 @@ describe("Eigener Satz unter der Summe (#1211)", () => {
 
   it("nimmt die Vorgabe, wenn vom Satz nach dem Einsetzen nichts bleibt, etwa {gueltig} auf einer Rechnung", () => {
     expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, zahlungssatz: "{gueltig}" })).not.toHaveProperty("paymentText");
+    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, zahlungssatz: "{gueltig} {gueltig}" })).not.toHaveProperty("paymentText");
     expect(angebotMitPlatzhaltern(angebot(), { ...vorgabe, schlusssatzAngebot: "{faellig}" })).not.toHaveProperty("closingText");
+  });
+
+  it("hinterlässt bei leeren Werten keine doppelten Leerzeichen", () => {
+    const ohneZeitraum = rechnung({ serviceFrom: undefined, serviceTo: undefined });
+    expect(rechnungMitPlatzhaltern(ohneZeitraum, { ...vorgabe, zahlungssatz: "Leistung {leistungszeitraum} bis {faellig} zahlen." }).paymentText).toBe(
+      "Leistung bis 16.11.2026 zahlen.",
+    );
   });
 });
