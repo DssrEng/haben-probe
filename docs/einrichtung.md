@@ -339,7 +339,7 @@ Offene Zeiträume und nicht abgegebene Jahreserklärungen rechnen ohne Vergleich
 
 Unter **Einstellungen › Rechnungen › Anschrift auf Belegen** trägst du eine eigene Anschrift für Rechnung, Angebot, Auftragsbestätigung, Lieferschein und Mahnung ein, etwa eine Geschäftsanschrift bei einem Dienstleister: Adresszusatz („c/o …“), Straße und Hausnummer, PLZ und Ort. Sie steht in Absenderzeile und Fußzeile der Belege und in der E-Rechnung, der Zusatz dort als zweite Zeile der Anschrift (BT-36). Straße, PLZ und Ort gehen nur zusammen; bleiben sie leer, steht die Anschrift aus den [Firmendaten](#firmendaten) auf den Belegen, ein Zusatz trotzdem.
 
-ELSTER, Lohnabrechnung und Bescheinigungen nehmen immer die Anschrift aus den Firmendaten. Festgeschriebene Rechnungen behalten die Anschrift vom Festschreiben; Mahnung, Auftragsbestätigung und Lieferschein nehmen die aktuelle ([Was beim Festschreiben passiert](rechnungen.md#was-beim-festschreiben-passiert)).
+Festgeschriebene Rechnungen behalten die Anschrift vom Festschreiben; Mahnung, Auftragsbestätigung und Lieferschein nehmen die aktuelle ([Was beim Festschreiben passiert](rechnungen.md#was-beim-festschreiben-passiert)).
 
 ## Rechnungsnummern
 
