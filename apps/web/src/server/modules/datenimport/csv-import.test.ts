@@ -203,6 +203,16 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     await expect(csv.runCsvImport(actor, conflicting, update)).rejects.toThrow("Nichts zu übernehmen");
   });
 
+  it("Artikel: eine fehlerhafte doppelte Artikelnummer verhindert auch das andere Update", async () => {
+    await sql`insert into articles (number, description, unit, unit_price, tax_rate) values ('A-1', 'Alt', 'Std.', 100, 1900)`;
+    const update = options("artikel", { existingArticles: "aktualisieren" });
+    const file = bytes(["Artikelnummer;Bezeichnung;Nettopreis;Steuersatz", "A-1;Neu;95,00;19", "a-1;Defekt;kein Preis;19"].join("\n"));
+
+    expect((await csv.previewCsvImport(file, update)).rows.map((row) => row.status)).toEqual(["fehler", "fehler"]);
+    await expect(csv.runCsvImport(actor, file, update)).rejects.toThrow("Nichts zu übernehmen");
+    expect(await sql`select description, unit_price from articles where number = 'A-1'`).toEqual([{ description: "Alt", unit_price: 100 }]);
+  });
+
   it("Artikel: nicht zugeordnete optionale Spalten bleiben beim Aktualisieren erhalten", async () => {
     await sql`insert into articles (number, description, detail, unit, unit_price, tax_rate, note, arbeitskosten)
       values ('A-1', 'Beratung', 'Bleibt', 'Std.', 100, 1900, 'Intern', true)`;
