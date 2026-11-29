@@ -1352,10 +1352,25 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
     const axePage = await context.newPage();
     // 320 px ist die schmalste Breite nach WCAG 1.4.10, wie in barrierefreiheit.spec.ts
     for (const url of ["/archiv?ansicht=belege&jahr=2019", page.url()])
-      for (const width of [1440, 390, 320]) {
+      for (const width of [1440, 1000, 900, 800, 390, 320]) {
         await axePage.setViewportSize({ width, height: 900 });
         await axePage.goto(new URL(url, page.url()).toString());
         await axePage.waitForLoadState("networkidle");
+        // Das Raster richtet sich nach der Tabelle, nicht dem Fenster: Neben der Seitenleiste hatte „Kontakt · Art“ 0 px
+        // und die letzte Spalte ragte aus der Karte
+        if (url.startsWith("/archiv?") && width >= 800) {
+          // Unter 820 px Tabelle fehlt die Nummer wie am Handy, die Zeile mit der Markierung ist GS-E2E-2
+          const breiten = await axePage.locator("a.table-row", { hasText: "Buchungskonto nicht erkannt" }).evaluate((row) => {
+            const kontakt = [...row.children].find((cell) => cell.textContent?.includes("Erfundene Agentur"))!;
+            const zellen = [...row.children].filter((cell) => getComputedStyle(cell).display !== "none");
+            return {
+              kontakt: kontakt.getBoundingClientRect().width,
+              ueberstand: Math.max(...zellen.map((cell) => cell.getBoundingClientRect().right)) - row.getBoundingClientRect().right,
+            };
+          });
+          expect(breiten.kontakt, `Kontakt · Art bei ${width} px`).toBeGreaterThanOrEqual(120);
+          expect(breiten.ueberstand, `keine Spalte ragt aus der Zeile bei ${width} px`).toBeLessThanOrEqual(0.5);
+        }
         // Die Markierung steht ganz in ihrer Spalte, auch am Handy, wo Kontakt und Art schmal sind
         if (url.startsWith("/archiv?"))
           expect(
