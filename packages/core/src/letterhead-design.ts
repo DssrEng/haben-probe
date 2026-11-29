@@ -70,6 +70,9 @@ export type BackgroundPages = "erste" | "alle";
 /** Stelle der Pflichtangaben einer GmbH oder UG im Fuß (#1651); „layout“ = die Vorgabe des Layouts (footer-legal.ts) */
 export type LegalPosition = "layout" | "spalte" | "zeile";
 
+/** Spalten des Fußes oben oder unten bündig (#2046), für alle gemeinsam; die Randspalte von Elegant und Atelier stapelt sie */
+export type FooterAlign = "oben" | "unten";
+
 /** Was die Gestaltung auf dem Blatt ändert, ohne Inhalt und Layoutwahl */
 export interface LetterheadOptions {
   logoSize: LogoSize;
@@ -89,6 +92,9 @@ export interface LetterheadOptions {
    */
   footerCustom?: boolean;
   legalPosition: LegalPosition;
+  footerAlign: FooterAlign;
+  /** Deutet den Trenner für ausgerichtete Werte nur nach ausdrücklichem Einschalten. */
+  footerAlignValues?: boolean;
   /** Schrift der Belege; „layout“ = die Vorgabe des jeweiligen Layouts */
   font: LetterheadFont | "layout";
   /** Akzentfarbe aus dem Layout statt der eigenen (accent); gilt, solange nichts eigenes gewählt ist */
@@ -101,6 +107,7 @@ export interface LetterheadOptions {
 /** Gestaltung eines Briefkopf-Profils (#113). Neue Einstellungen brauchen eine Vorgabe in DEFAULT_DESIGN, ältere Zeilen kennen sie nicht */
 export interface LetterheadDesign extends LetterheadOptions {
   footerCustom: boolean;
+  footerAlignValues: boolean;
   layouts: LayoutAssignment;
   /** Gewählte Optionen je eingebautem Layout, etwa { atelier: { fuss: "rechts" } }; aufgelöst mit layoutOptionen */
   layoutOptions: Record<string, Record<string, string>>;
@@ -118,6 +125,7 @@ export const DEFAULT_OPTIONS: LetterheadOptions = {
   vatColumn: true,
   footerColumns: null,
   legalPosition: "layout",
+  footerAlign: "oben",
   font: "layout",
   accentFromLayout: true,
   backgroundPages: "erste",
@@ -127,6 +135,7 @@ export const DEFAULT_OPTIONS: LetterheadOptions = {
 export const DEFAULT_DESIGN: LetterheadDesign = {
   ...DEFAULT_OPTIONS,
   footerCustom: false,
+  footerAlignValues: false,
   layouts: Object.fromEntries(LAYOUT_DOCUMENT_TYPES.map((type) => [type, DEFAULT_LAYOUT])) as LayoutAssignment,
   layoutOptions: {},
   accent: DEFAULT_ACCENT,
@@ -170,6 +179,8 @@ export const letterheadDesignInputSchema = z
     footerHidden: z.boolean(),
     footerCustom: z.boolean(),
     legalPosition: z.enum(["layout", "spalte", "zeile"]),
+    footerAlign: z.enum(["oben", "unten"]),
+    footerAlignValues: z.boolean(),
     footerColumns: z
       .array(z.string().max(MAX_FOOTER_TEXT))
       .min(MIN_FOOTER_COLUMNS)

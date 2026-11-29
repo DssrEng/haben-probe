@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
+import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import {
@@ -585,7 +586,14 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await panel.getByLabel("Buchen als").selectOption("darlehen");
   await expect(panel.getByLabel("Teil der Rate")).toHaveValue("auszahlung");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
-  await page.waitForLoadState("networkidle");
+  // Erst gebucht, dann weiter: waitForLoadState wartet nicht auf die Buchung, ohne sie fehlt der Vorschau der Bestand (#2192).
+  // Das Panel springt danach zum nächsten offenen Umsatz; offen bleibt nur die Rate
+  await expect(page.getByRole("status").filter({ hasText: "1 Umsatz noch offen" })).toBeVisible();
+
+  // Liquiditätsvorschau (#1381): Bestand, aber noch keine Rate zugeordnet
+  await go("/auswertungen/liquiditaet");
+  await expect(page.getByRole("note").filter({ hasText: "Für das Darlehen „Hausbank Investitionskredit“ ist noch keine Rate zugeordnet" })).toBeVisible();
+  await go("/bank");
 
   // Rate: 800 € Tilgung und 200 € Zinsen
   await page
@@ -613,6 +621,21 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
 
   await go("/darlehen");
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText("9.200,00");
+
+  // Die Liquiditätsvorschau schreibt die eine Rate monatlich fort, mit Link zu den Darlehen. Sie steht im nächsten Monat oder,
+  // wenn der Termin auf ein Wochenende oder einen Feiertag fällt, im übernächsten (Rate am 31.12.2026, Termin 31.01.2027 ist
+  // ein Sonntag, abgebucht am 01.02.): deshalb die ersten drei Zeiträume
+  await go("/auswertungen/liquiditaet?horizont=12m");
+  await expect(page.getByText(/noch keine Rate zugeordnet/)).toHaveCount(0);
+  const tabelle = page.getByRole("table", { name: "Liquiditätsvorschau 12 Monate" });
+  const rate = page.locator(".liq-posten").getByRole("link", { name: "Hausbank Investitionskredit, Rate wie zuletzt gezahlt, monatlich angenommen" });
+  for (const umschalter of (await tabelle.locator("a[aria-expanded]").all()).slice(0, 3)) {
+    await umschalter.click();
+    if (await rate.isVisible()) break;
+  }
+  await expect(rate).toBeVisible();
+  await rate.click();
+  await expect(page).toHaveURL(/\/darlehen$/);
 });
 
 test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit Begründung, übernehmen auf Klick (#295)", async ({ browser }) => {
@@ -948,9 +971,14 @@ test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Fo
   // Zwei Zahlungen von damals als Erlöse ohne Steuer zugeordnet.
   const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
-    await sql`insert into audit_log (at, actor, table_name, row_id, action, new_value)
-      values (${`${datum}T12:00:00Z`}::timestamptz, 'e2e', 'company', '1', 'UPDATE', ${sql.json({ kleinunternehmer: true })}),
-             (now(), 'e2e', 'company', '1', 'UPDATE', ${sql.json({ kleinunternehmer: false })})`;
+    await protokollEintragen(
+      sql,
+      [
+        { at: `${datum}T12:00:00Z`, tableName: "company", rowId: "1", action: "UPDATE", newValue: { kleinunternehmer: true } },
+        { at: new Date().toISOString(), tableName: "company", rowId: "1", action: "UPDATE", newValue: { kleinunternehmer: false } },
+      ],
+      "e2e",
+    );
     for (const zweck of ["Fenster putzen 1", "Fenster putzen 2"]) {
       await sql`insert into allocations (transaction_id, kind, amount, category, tax_rate)
         select id, 'kategorie', amount, 'erloese', 0 from bank_transactions where purpose = ${zweck}`;
@@ -1013,7 +1041,7 @@ test("Neuer Lieferant aus der E-Rechnung: Anschrift vorbelegt, IBAN nur als Vors
   await dialog.getByRole("button", { name: "IBAN übernehmen" }).click();
   await expect(iban).toHaveValue("DE02120300000000202051");
   await expect(iban).toBeFocused();
-  await dialog.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await dialog.getByRole("button", { name: "Lieferanten anlegen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Netzwerk Hosting GmbH");
 });

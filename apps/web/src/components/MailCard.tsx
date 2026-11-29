@@ -89,6 +89,9 @@ export function MailCard({ data }: { data: Data }) {
           {(control) => <input {...control} name="fromName" defaultValue={s?.fromName ?? ""} placeholder={data.companyName || "Haben"} />}
         </Field>
       </div>
+      <Field label="Antworten an" hint="Leer lassen: Antworten gehen an den Absender">
+        {(control) => <input {...control} name="replyTo" type="email" defaultValue={s?.replyTo ?? ""} />}
+      </Field>
       <ReminderFields stored={s} days={days} setDays={setDays} />
       <div className="checkbox-hinted">
         <label className="checkbox">
@@ -97,7 +100,7 @@ export function MailCard({ data }: { data: Data }) {
         </label>
         <span id="pruefwert-mail-hint" className="field-hint">
           Damit liegt der Stand des Audit-Logs auch außerhalb des Servers. Mit einem aufbewahrten Prüfwert lässt sich später zeigen, dass bis dahin nichts
-          nachträglich verändert wurde (Einstellungen → Export).
+          nachträglich verändert wurde (Einstellungen › Prüfung und Betrieb).
         </span>
       </div>
       <TemplateEditor templates={templates} onChange={setTemplates} />

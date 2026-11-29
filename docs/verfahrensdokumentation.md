@@ -7,7 +7,7 @@ description: >-
 
 # Verfahrensdokumentation
 
-Die GoBD verlangen für jedes DV-System eine Verfahrensdokumentation, aus der Inhalt, Aufbau, Ablauf und Ergebnisse des Verfahrens für einen sachverständigen Dritten nachvollziehbar sind ([BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 151 bis 155). Haben erzeugt sie unter **Einstellungen › Export › Verfahrensdokumentation** bei jedem Aufruf aus dem Stand der Instanz.
+Die GoBD verlangen für jedes DV-System eine Verfahrensdokumentation, aus der Inhalt, Aufbau, Ablauf und Ergebnisse des Verfahrens für einen sachverständigen Dritten nachvollziehbar sind ([BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 151 bis 155). Haben erzeugt sie unter **Einstellungen › Prüfung und Betrieb › Verfahrensdokumentation** bei jedem Aufruf aus dem Stand der Instanz.
 
 > [!IMPORTANT]
 > Das Dokument ist eine Vorlage, keine Rechtsberatung. Lass es von deiner Steuerberatung gegenlesen und ergänze, was der Betrieb außerhalb von Haben tut.
@@ -17,7 +17,7 @@ Die GoBD verlangen für jedes DV-System eine Verfahrensdokumentation, aus der In
 - **Allgemein:** Firma, Rechtsform und Anschrift aus Einstellungen › Firma, Kontenrahmen, Ist- oder Soll-Versteuerung, Kleinunternehmer, die eingesetzte Version.
 - **Erfassung:** Nummernkreise für Rechnungen, Angebote und Kunden, das Postfach für Belege, die Ablage im Dokumentenarchiv, Bankkonten und Kontoabruf, ob ein ELSTER-Zertifikat hinterlegt ist und wie viele Voranmeldungen gesendet oder vermerkt sind, die Nummern für den DATEV-Export.
 - **System:** wie Festschreibung, Siegel, Hash-Kette und Prüfwert arbeiten ([Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)), mit welcher Datenbankrolle die App läuft und ob ihre Rechte eingeschränkt sind ([Getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen)), ob die Prüfwert-Mail an ist, und alle eingesetzten Versionen mit Link auf ihre Versionshinweise.
-- **Betrieb:** jeder Zugang mit Rolle, Beginn, letzter Anmeldung und Sperre ([Anmeldung](architektur-anmeldung.md)), gültige API-Tokens mit Rechten, wenn der Zugang für Programme an ist, dazu Ziel, letzte Sicherung und letzter [Test-Restore](installation-backup.md#test-restore) des Backup-Containers.
+- **Betrieb:** jeder Zugang mit Rolle, Beginn, letzter Anmeldung und Sperre ([Anmeldung](architektur-anmeldung.md)), gültige API-Tokens mit Rechten (beim Recht zum Festschreiben mit der Quelle), wenn der Zugang für Programme an ist, dazu Ziel, letzte Sicherung und letzter [Test-Restore](installation-backup.md#test-restore) des Backup-Containers.
 
 Geheimnisse stehen nicht darin: keine Passwörter, Schlüssel, Token oder das Zertifikat. Aus der Adresse des Backup-Ziels fallen Nutzer und Passwort weg, auch bei SFTP (`sftp:backup@example.de:…`) und rclone. Das Ziel trägt erst ein Backup-Image ein, das so neu ist wie diese Version; bis dahin fehlt es, und die Angabe „Datensicherung“ beschreibt es.
 

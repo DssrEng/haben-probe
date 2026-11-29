@@ -25,7 +25,7 @@ Bist du in den Einstellungen als Kleinunternehmer eingetragen, zeigt die Seite o
 
 ## So gehst du vor
 
-1. **Umsatzsteuer** öffnen. Haben springt zum ältesten abgelaufenen Zeitraum, der weder gesendet noch vermerkt ist, gesucht ab dem ersten Zeitraum, den du in Haben abgegeben hast, aber nicht vor deiner ersten Einstellung des Voranmeldungszeitraums. Ohne Abgabe in Haben oder wenn alle abgegeben sind, ist es der zuletzt abgelaufene: bei monatlicher Abgabe der Vormonat, bei vierteljährlicher das letzte volle Quartal. Den laufenden öffnet Haben nicht, denn eine Voranmeldung ist erst nach Ablauf abzugeben (§ 18 Abs. 1 UStG). Über **Zeitraum** wählst du den laufenden oder einen der Zeiträume der letzten zwölf Monate. Die Übersicht zeigt den zuletzt abgelaufenen Zeitraum und kennzeichnet ihn als abgegeben, sobald er gesendet oder außerhalb von Haben vermerkt ist. Liegt für den Zeitraum eine [berichtigte Anmeldung](#berichtigte-anmeldung) nur als Entwurf vor, gilt er dort wieder als offen: ohne die Kennzeichnung als abgegeben, mit der Zahllast aus den Buchungen, der Fälligkeit und der Aufgabe, die Voranmeldung zu senden.
+1. **Umsatzsteuer** öffnen. Haben springt zum ältesten abgelaufenen Zeitraum, der weder gesendet noch vermerkt ist, gesucht ab deinem ersten Buchungsmonat wie bei den [Fristen](fristen.md#welche-fristen), ohne Monate als Kleinunternehmer und befreite. Hast du frühere Zeiträume außerhalb von Haben abgegeben, [vermerke die Abgabe](#abgabe-außerhalb-von-haben-vermerken). Sind alle abgegeben, ist es der zuletzt abgelaufene: bei monatlicher Abgabe der Vormonat, bei vierteljährlicher das letzte volle Quartal. Den laufenden öffnet Haben nicht, denn eine Voranmeldung ist erst nach Ablauf abzugeben (§ 18 Abs. 1 UStG). Über **Zeitraum** wählst du den laufenden oder einen der Zeiträume der letzten zwölf Monate. Zählt ein Zeitraum wie bei den Fristen und ist seine Frist vorbei, ohne dass eine Voranmeldung gespeichert ist, steht im Kopf „Überfällig“ mit den Tagen seit der Frist. Ein gespeicherter Entwurf heißt nach seiner Frist ebenfalls „Überfällig“, mit „Entwurf · seit … Tagen“ (nicht bei einer offenen Berichtigung). Die Übersicht zeigt den zuletzt abgelaufenen Zeitraum und kennzeichnet ihn als abgegeben, sobald er gesendet oder außerhalb von Haben vermerkt ist; ältere überfällige Fristen stehen dort unter **Zu erledigen**. Liegt für den Zeitraum eine [berichtigte Anmeldung](#berichtigte-anmeldung) nur als Entwurf vor, gilt er dort wieder als offen: ohne die Kennzeichnung als abgegeben, mit der Zahllast aus den Buchungen, der Fälligkeit und der Aufgabe, die Voranmeldung zu senden.
 2. Die Hinweise oben abarbeiten (siehe [Vorprüfung](#vorprüfung)).
 3. Kennzahlen prüfen (Kz ist die Nummer des Felds im ELSTER-Formular), bei Bedarf die Quellen aufklappen.
 4. **Nur prüfen**: ERiC prüft die Daten, ohne etwas zu senden.
@@ -228,7 +228,8 @@ Ein Forderungsausfall bei Soll steht zusätzlich in Kz 50, der Minderung der Bem
 
 Kz 81 ist die Bemessungsgrundlage zu 19 %, Kz 86 die zu 7 %. Dazu zählen regulär besteuerte Rechnungen, Direktbuchungen, Bareinnahmen ohne Rechnung im [Kassenbuch](kasse.md), [freie Buchungen mit Steuerschlüssel](buchhaltung.md#manuelle-und-freie-buchungen) einschließlich der Sachentnahme und, in Kz 81, die private Nutzung von Firmenwagen im Monat der Nutzung ([Anlagen und AfA](anlagen.md#private-nutzung-von-firmenwagen)) und die Entnahme einer Anlage, für die du beim Kauf Vorsteuer gezogen hast, im Monat der Entnahme ([Entnahme](anlagen.md#entnahme)), beide auch bei Ist-Versteuerung. Belege mit Privatanteil zählen in Kz 66 nur mit dem betrieblichen Teil. Regulär besteuerte Umsätze zu 0 % meldet Haben nicht; die Vorprüfung weist darauf hin.
 
-### Umsätze ohne Steuer (Kz 21, 41, 43, 45 und 48)
+<a id="umsätze-ohne-steuer-kz-21-41-43-45-und-48"></a>
+### Umsätze ohne Steuer (Kz 21, 41, 43, 45, 48 und 60)
 
 Rechnungen ohne Steuerausweis (siehe [Rechnungen](rechnungen.md#umsatzsteuer-auf-der-rechnung)) meldet Haben mit ihrer Bemessungsgrundlage, ohne Steuer. Sie ändern Kz 83 nicht.
 
@@ -240,6 +241,7 @@ Bei neuen Bilanz-Anzahlungs-/Schlussketten von GmbH und UG gehen reine Anforderu
 | 41 | Warenlieferung in die EU (innergemeinschaftliche Lieferung) | immer das Rechnungsdatum, auch bei Ist-Versteuerung (§ 18b Satz 1 Nr. 1 und Satz 2 UStG) |
 | 43 | Warenlieferung ins Nicht-EU-Ausland (Ausfuhrlieferung) | Rechnung: [Leistungstag](#leistungstag-bei-soll-versteuerung), unabhängig von Ist/Soll; Anzahlungen nicht, die Schlussrechnung mit der ganzen Leistung. Storno und Korrektur: Monat ihres Datums, auf schon bezahltes Entgelt erst mit der [Rückzahlung](rechnungen.md#bereits-bezahlte-rechnung), bei einer Schlussrechnung mehr unter der Tabelle. Skonto und Forderungsausfall: Monat der Ausbuchung bzw. ihrer Aufhebung. Bis Version 0.13.0-rc.1 festgeschriebene Rechnungen: wie bisher, siehe unter der Tabelle |
 | 45 | Nicht-EU-Ausland: Dienstleistung oder Nutzungsrecht | immer das Rechnungsdatum, auch bei Ist-Versteuerung |
+| 60 | Inland, Bauleistung: Kunde schuldet die Steuer | das Rechnungsdatum, spätestens der letzte Tag des Monats nach dem [Leistungstag](#leistungstag-bei-soll-versteuerung), auch bei Ist-Versteuerung ([§ 13b Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html), [DATEV-Dok. 1007335](https://help-center.apps.datev.de/documents/1007335)) |
 | 48 | Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht (§ 4 UStG, ohne Vorsteuerabzug) | wie Kz 43; Bareinnahme ohne Rechnung: Tag der Zahlung |
 | 48 | Umsatz als Kleinunternehmer (§ 19 Abs. 1 UStG) | wie Kz 43, auch für Rechnungen bis Version 0.13.0-rc.1; Bareinnahme und Direktbuchung: Tag der Zahlung |
 
@@ -251,7 +253,7 @@ Für Kz 43 und 48 sagt die [Anleitung zur UStVA 2026](https://www.elster.de/epor
 
 Rechnungen über § 4 und Ausfuhr, die bis Version 0.13.0-rc.1 festgeschrieben wurden, zählen samt Storno, Korrektur und Zahlungen weiter wie Kz 81: bei Ist mit der Zahlung, Anzahlungen darauf bei Ist und Soll mit ihrer Zahlung, und eine spätere Schlussrechnung zählt eine solche Anzahlung nicht noch einmal. So ändert sich keine vor dem Update gesendete Voranmeldung, und kein Umsatz bleibt ungemeldet. Eine danach festgeschriebene Rechnung mit Leistung in einem schon gesendeten Zeitraum meldet der [Abgleich](buchhaltung.md#abgleich-im-journal), dazu der Hinweis an der Rechnung ([Leistungstag](#leistungstag-bei-soll-versteuerung)).
 
-In der Tabelle der Kennzahlen stehen Kz 21, 41, 43, 45, 48 und 50 nur, wenn sie nicht null sind oder du die Werte von Hand überschreibst.
+In der Tabelle der Kennzahlen stehen Kz 21, 41, 43, 45, 48, 50 und 60 nur, wenn sie nicht null sind oder du die Werte von Hand überschreibst.
 
 ### Leistungstag bei Soll-Versteuerung
 
@@ -275,7 +277,13 @@ Die Buchung legt die Vorsteuer beim Buchen auf das Zwischenkonto. Bei der Gutsch
 
 ### § 13b als Leistungsempfänger
 
-Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b) nach Belegdatum:
+Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b) im Monat, in dem die Steuer entsteht, bei Ist- wie bei Soll-Versteuerung. Haben bucht den Beleg in diesem Monat: zum Belegdatum, liegt die Rechnung später, zum letzten Tag des Monats. Welcher Monat das ist:
+
+- Leistung eines Unternehmers aus dem EU-Ausland: mit Ablauf des Voranmeldungszeitraums der Leistung, auch wenn die Rechnung später kommt ([§ 13b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Beispiel: Cloud-Dienst für Oktober, Rechnung vom 03.11.: Voranmeldung Oktober.
+- Leistung aus dem Drittland: mit der Rechnung, spätestens mit Ablauf des Monats nach der Leistung (§ 13b Abs. 2 Nr. 1 UStG, UStAE 13b.12 Abs. 1 Nr. 2). Beispiel: Leistung im Oktober, Rechnung vom 15.01.: Voranmeldung November.
+- Ohne Leistungszeitraum am Beleg oder mit einer Leistung nach dem Belegdatum (Anzahlung, Vorauszahlung) nach Belegdatum. Das Gesetz nennt bei einer Zahlung vor der Leistung den Monat der Zahlung (§ 13b Abs. 4 Satz 2 UStG); den kennt Haben beim Buchen nicht.
+- Nur bei Belegen, die über die Bank bezahlt werden. Bar oder privat bezahlt ist der Beleg mit der Buchung bezahlt; Haben bucht ihn beim Belegdatum, damit Kassenbuch und Ausgabe in der EÜR beim Tag der Zahlung bleiben. Eine Gutschrift berichtigt im Monat ihres Datums (§ 17 Abs. 1 UStG).
+- Lässt sich am Tag der Entstehung nicht buchen (abgeschlossenes Jahr, vor der Eröffnung, Vorjahr in einem anderen Kontenrahmen), bucht Haben zum Belegdatum. Ist der Monat schon gemeldet, zeigt der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) die gesendete Voranmeldung als abweichend, wie bei jedem nachgebuchten Beleg; dann ist eine [berichtigte Anmeldung](#berichtigte-anmeldung) fällig.
 
 | Kz | Inhalt |
 | --- | --- |
@@ -287,7 +295,7 @@ Die Zeilen erscheinen nur, wenn es solche Belege gibt oder du die Werte von Hand
 
 ### Innergemeinschaftlicher Erwerb
 
-Aus [Belegen mit innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) nach **Belegdatum**, bei Ist- wie bei Soll-Versteuerung: Die Erwerbsteuer entsteht mit der Ausstellung der Rechnung, spätestens mit Ablauf des Monats nach dem Erwerb (§ 13 Abs. 1 Nr. 6 UStG), nicht mit der Zahlung.
+Aus [Belegen mit innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) im Monat, in dem die Erwerbsteuer entsteht, bei Ist- wie bei Soll-Versteuerung: mit der Ausstellung der Rechnung, spätestens mit Ablauf des Monats nach dem Erwerb ([§ 13 Abs. 1 Nr. 6 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)), nicht mit der Zahlung. Haben bucht den Beleg zu diesem Tag: meist das Belegdatum; kommt die Rechnung später als im Monat nach der Lieferung, das Ende dieses Monats nach der Lieferung (Datum bei **Leistung bis**, sonst bei **Leistung von**). Beispiel: Lieferung am 20.10., Rechnung vom 10.01.: Voranmeldung November. Ohne Lieferdatum bleibt es beim Belegdatum; bar oder privat bezahlte Belege, Gutschriften, Tage, an denen sich nicht buchen lässt, und schon gemeldete Monate wie bei [§ 13b](#-13b-als-leistungsempfänger).
 
 | Kz | Inhalt |
 | --- | --- |
@@ -365,15 +373,15 @@ Die Voranmeldung ist am 10. nach Ablauf des Zeitraums fällig (§ 18 Abs. 1 UStG
 
 ## Übermitteln an ELSTER
 
-Rechts steht der Bereich **An ELSTER übermitteln** mit dem hinterlegten Zertifikat, dem Feld **Zertifikats-PIN** und dem Haken **Nur Testübermittlung**.
+Rechts steht der Bereich **An ELSTER übermitteln** mit dem hinterlegten Zertifikat, dem Feld **Zertifikats-PIN** und dem Haken **Nur Testübermittlung**. Ohne ERiC, ohne eigene Hersteller-ID oder ohne Zertifikat zeigt er weniger ([Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben)).
 
 | Aktion | Braucht | Was passiert |
 | --- | --- | --- |
-| **Nur prüfen** | vollständige Firmendaten | ERiC prüft das XML gegen die Regeln, ohne zu senden. |
+| **Nur prüfen** | vollständige Firmendaten, mit ERiC die eigene `ELSTER_HERSTELLER_ID` | ERiC prüft das XML gegen die Regeln, ohne zu senden. |
 | **Prüfen und testweise senden** | Zertifikat, PIN, `ELSTER_HERSTELLER_ID` | Prüfung und Übermittlung mit Testmerker `700000004` und deiner Hersteller-ID (ERiC sperrt die frühere Test-ID `74931`). Der Server nimmt die Daten an, leitet sie aber nicht ans Finanzamt weiter. |
 | **Prüfen und senden** | Zertifikat, PIN, `ELSTER_HERSTELLER_ID` | Echte Übermittlung nach der Rückfrage im Dialog („Verbindlich senden“). |
 
-Ohne eigene Hersteller-ID ist der Haken **Nur Testübermittlung** fest gesetzt. Mit echtem ERiC scheitern dann auch Prüfen und Test mit der Meldung, die eigene Hersteller-ID auch für Testfälle zu verwenden. Bis die Hersteller-ID da ist, gibst du in Mein ELSTER ab, am einfachsten über den XML-Import (siehe unten).
+Bis die Hersteller-ID da ist, gibst du in Mein ELSTER ab, am einfachsten über den XML-Import (siehe unten); **In Mein ELSTER eintragen** und **Schon anders abgegeben?** stehen dann über dem Senden.
 
 ### Ohne Hersteller-ID: XML-Import in Mein ELSTER
 
@@ -480,7 +488,7 @@ Ist weder `ERIC_HOME` gesetzt noch ERiC unter Einstellungen › ELSTER › ERiC 
 - Ausschüttungen (Kapitalertragsteuer-Anmeldung, nur bei GmbH und UG)
 - Finanzamt
 
-Ein Ersatz-Client prüft dann nur, ob das XML wohlgeformt ist (bei der Voranmeldung auch, ob Kz 83 gesetzt ist). Übermittlungen bekommen ein erfundenes Ticket (`fake-…`) und ein Protokoll-PDF mit dem Text „Testprotokoll – keine echte Übermittlung“; Lohnsteuerbescheinigungen und was du auf der Seite Finanzamt sendest, haben kein Protokoll-PDF.
+Der Bereich zum Senden steht dann zugeklappt als **Über ERiC senden** mit „nicht eingerichtet“ und dem Link „ERiC einrichten“ darunter; aufgeklappt prüfst und sendest du testweise wie mit ERiC. Ein Ersatz-Client prüft dann nur, ob das XML wohlgeformt ist (bei der Voranmeldung auch, ob Kz 83 gesetzt ist). Übermittlungen bekommen ein erfundenes Ticket (`fake-…`) und ein Protokoll-PDF mit dem Text „Testprotokoll – keine echte Übermittlung“; Lohnsteuerbescheinigungen und was du auf der Seite Finanzamt sendest, haben kein Protokoll-PDF.
 
 Eine Echtübermittlung ist im simulierten Modus nicht möglich: Der Haken **Nur Testübermittlung** bleibt gesetzt, und Haben lehnt eine Echtübermittlung ab, solange kein ERiC eingerichtet ist. So wird keine Anmeldung als gesendet festgeschrieben, die nie beim Finanzamt war.
 

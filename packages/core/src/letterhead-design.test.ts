@@ -86,6 +86,19 @@ describe("Schrift und Briefpapier in der Gestaltung", () => {
     expect(letterheadDesignInputSchema.safeParse({ legalPosition: "rand" }).success).toBe(false);
   });
 
+  it("Spalten der Fußzeile ab Werk oben bündig, auch in älteren Zeilen; sonst unten (#2046)", () => {
+    expect(DEFAULT_DESIGN.footerAlign).toBe("oben");
+    expect(designWithDefaults({ accent: "#123456" }).footerAlign).toBe("oben");
+    expect(letterheadDesignInputSchema.safeParse({ footerAlign: "unten" }).success).toBe(true);
+    expect(letterheadDesignInputSchema.safeParse({ footerAlign: "mitte" }).success).toBe(false);
+  });
+
+  it("deutet den Trenner für Werte erst nach dem Einschalten", () => {
+    expect(designWithDefaults({ footerColumns: ["Hinweis: | Büro", "{ustid}"] }).footerAlignValues).toBe(false);
+    const input = letterheadDesignInputSchema.parse({ footerAlignValues: true });
+    expect(designWithDefaults(input).footerAlignValues).toBe(true);
+  });
+
   it("kennt nur erste Seite oder alle Seiten", () => {
     expect(letterheadDesignInputSchema.safeParse({ backgroundPages: "alle" }).success).toBe(true);
     expect(letterheadDesignInputSchema.safeParse({ backgroundPages: "letzte" }).success).toBe(false);

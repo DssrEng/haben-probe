@@ -39,6 +39,8 @@ export {
   type Einrichtung,
   sellerIssues,
   setArchiveSearch,
+  setLiquiditaetLohn,
+  setMindestbestand,
   versteuerungForYear,
   type Company,
   type CompanyInput,
@@ -178,6 +180,7 @@ export {
 export { saveTaxpayer, taxpayerSchema } from "./taxpayer.ts";
 export {
   createTextBlock,
+  deleteTextBlock,
   listTextBlocks,
   setTextBlockArchived,
   mahnstufeStandard,

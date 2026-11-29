@@ -1,5 +1,6 @@
 // Kontoauszüge importieren und speichern: Saldenfolge, Dubletten, Importprotokoll
 
+import { protokolliereAmazonUebernahme } from "./amazon-protokoll.ts";
 import { BankError } from "./bank-error.ts";
 import {
   checkBalanceContinuity,
@@ -16,9 +17,10 @@ import { importAccount } from "./import-konto.ts";
 import { recordDuplicateCandidates } from "./duplicate-scan.ts";
 import { lockImportObservations, recordImportObservations } from "./import-observations.ts";
 import { schema, type Tx } from "../../db/index.ts";
+import { echterImport } from "../../db/bank-open.ts";
 import { sha256Of } from "../../storage.ts";
 import { quellenHinweis } from "./quellen.ts";
-import { echterImport, normalizeIban } from "./accounts.ts";
+import { normalizeIban } from "./accounts.ts";
 
 /** Eine CSV, die keiner bekannten Bank gehört; die Seite bietet dann die Spaltenzuordnung an (#1275) */
 export class UnbekannteCsvError extends BankError {}
@@ -56,7 +58,7 @@ export async function importStatement(actor: string, file: { bytes: Uint8Array; 
 export async function storeStatement(
   tx: Tx,
   statement: ParsedStatement,
-  source: { filename: string; sha256: string; csvMapping?: BankCsvMapping },
+  source: { filename: string; sha256: string; csvMapping?: BankCsvMapping; amazonReportId?: string },
   accountId: string | null,
 ): Promise<ImportResult> {
   const { account, continuity } = await prepareStatement(tx, statement, source.filename, accountId);
@@ -74,6 +76,10 @@ export async function storeStatement(
     : [];
   const { importId, transactionIds } = await insertStatement(tx, account.id, statement, source, fresh, transactions.length - fresh.length);
   await recordImportObservations(tx, importId, observed);
+  // Protokoll der Amazon-Abrechnungen (#1947): jede übernommene Abrechnung, aus Datei oder Abruf
+  if (statement.format === "amazon-settlement") {
+    await protokolliereAmazonUebernahme(tx, statement, { accountId: account.id, importId, reportId: source.amazonReportId ?? null });
+  }
   // Ohne Quellenbindung ist auch eine innerhalb des Abrufs eindeutige Referenz kein Beleg über mehrere Abrufe.
   await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()), new Set());
   return statementResult(tx, account, statement, continuity, fresh.length, transactions);

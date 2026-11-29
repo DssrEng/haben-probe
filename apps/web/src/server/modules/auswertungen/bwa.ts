@@ -7,6 +7,7 @@ import {
   euerZeilenKonto,
   form43,
   form43Anteile,
+  heutigesKonto,
   imZeitraum,
   isKapitalgesellschaft,
   jahreVon,
@@ -28,15 +29,22 @@ import {
   type Form43Summe,
   type Form43Werte,
   type Form43Zeile,
+  type Kontenrahmen,
   type Vergleich,
   type Warum,
   type WarumPosten,
+  type UnvollstaendigHinweis,
   type Zeitraum,
+  addDays,
+  kontenNurBis,
+  unvollstaendig,
 } from "@haben/core";
 import { inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { listAssets } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
+import { kontoAbdeckung, offeneVorgaenge } from "../vollstaendigkeit/index.ts";
+import { today } from "../../today.ts";
 import { euerAusJournal } from "./euer-journal.ts";
 import { bloecke, type EuerBeitraege } from "./euer-journal-buchungen.ts";
 import { form01Werte } from "./bwa-form01.ts";
@@ -82,6 +90,8 @@ export interface BwaBericht {
   kennzahlen: BwaKennzahlen;
   /** Jahre im Zeitraum, deren AfA noch nicht gebucht ist: Die BWA zeigt bis dahin keine Abschreibungen aus dem Anlagenverzeichnis */
   afaOffen: number[];
+  /** Was im Zeitraum noch offen ist (#1635), Stand heute; die kumulierte Spalte und der Vergleich bleiben außen vor */
+  unvollstaendig: { stand: string; hinweise: UnvollstaendigHinweis[] };
 }
 
 /** Die Wirkung aller Buchungen der Jahre in der EÜR, je Buchung mit Datum und Ausgleich */
@@ -151,7 +161,7 @@ function zeilenWerte(
   };
 }
 
-export async function bwaBericht(zeitraum: Zeitraum, vergleich: Vergleich, q: Db | Tx = db): Promise<BwaBericht> {
+export async function bwaBericht(zeitraum: Zeitraum, vergleich: Vergleich, q: Db | Tx = db, heute = today()): Promise<BwaBericht> {
   const kapitalgesellschaft = isKapitalgesellschaft((await loadCompany(q)).rechtsform);
   const kum = kumuliert(zeitraum);
   const vgl = vergleichszeitraum(zeitraum, vergleich);
@@ -169,7 +179,18 @@ export async function bwaBericht(zeitraum: Zeitraum, vergleich: Vergleich, q: Db
   const afaOffen: number[] = [];
   // Alle Jahre des Zeitraums; kumuliert liegt im letzten davon
   for (const jahr of jahreVon(zeitraum)) if ((await listAssets(jahr, q)).some((a) => a.pending)) afaOffen.push(jahr);
-  return { kapitalgesellschaft, zeitraum, kumuliert: kum, vergleich: vgl, vergleichKumuliert: vglKum, afaOffen, ...spalten };
+  const offen = await offeneVorgaenge(zeitraum.von, addDays(zeitraum.bis, 1), q);
+  const konten = kontenNurBis(await kontoAbdeckung(q), zeitraum, heute);
+  return {
+    kapitalgesellschaft,
+    zeitraum,
+    kumuliert: kum,
+    vergleich: vgl,
+    vergleichKumuliert: vglKum,
+    afaOffen,
+    unvollstaendig: { stand: heute, hinweise: unvollstaendig(offen, konten, kapitalgesellschaft ? "form01" : "form43") },
+    ...spalten,
+  };
 }
 
 export interface BwaVorgang {
@@ -197,11 +218,22 @@ export interface BwaGruppe {
   vorgaenge: BwaVorgang[];
 }
 
+/**
+ * Das Konto in der Überschrift einer Gruppe: das der EÜR-Zeile. Stehen ihre Buchungen alle auf demselben früheren Konto
+ * dieser Zeile (kontenaenderungen.ts), etwa Homeoffice-Pauschalen für 2024, dann dieses: Dort führt das Kontenblatt sie.
+ * Mit zwei Konten in einem Jahr bleibt es beim heutigen; jede Zeile verlinkt ihr eigenes.
+ */
+function gruppenKonto(kontenrahmen: Kontenrahmen, gruppe: BwaGruppe): string | null {
+  const konten = new Set(gruppe.vorgaenge.flatMap((v) => (v.konto && heutigesKonto(kontenrahmen, v.konto, v.sourceType) === gruppe.konto ? [v.konto] : [])));
+  return konten.size === 1 ? [...konten][0]! : gruppe.konto;
+}
+
 /** Was in einer Zeile der Form 43 im Zeitraum steht: je Zeile der EÜR die Buchungen, mit Rechnung bzw. Beleg */
 export async function bwaZeileDetails(zeitraum: Zeitraum, zeile: Form43Zeile, q: Db | Tx = db): Promise<BwaGruppe[]> {
   const treffer = (await anteile([zeitraum], q)).filter((a) => a.zeile === zeile && imZeitraum(zeitraum, a.datum));
   const angaben = await quellenAngaben(treffer, q);
   const gruppen = new Map<string, BwaGruppe>();
+  const rahmen = new Map<BwaGruppe, Kontenrahmen>();
   for (const a of treffer) {
     const gruppe: BwaGruppe = gruppen.get(a.euerZeile) ?? {
       euerZeile: a.euerZeile,
@@ -225,9 +257,13 @@ export async function bwaZeileDetails(zeitraum: Zeitraum, zeile: Form43Zeile, q:
       text: angabeZu(angaben, a.quelle)?.text ?? "",
     });
     gruppen.set(a.euerZeile, gruppe);
+    rahmen.set(gruppe, a.kontenrahmen);
   }
   const ergebnis = [...gruppen.values()].sort((a, b) => Math.abs(b.betrag) - Math.abs(a.betrag));
-  for (const g of ergebnis) g.vorgaenge.sort((a, b) => a.datum.localeCompare(b.datum) || a.betrag - b.betrag);
+  for (const g of ergebnis) {
+    g.vorgaenge.sort((a, b) => a.datum.localeCompare(b.datum) || a.betrag - b.betrag);
+    g.konto = gruppenKonto(rahmen.get(g)!, g);
+  }
   return ergebnis;
 }
 

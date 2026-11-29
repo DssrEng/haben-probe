@@ -7,7 +7,7 @@ description: >-
 
 # Gemeinsamer JSON-Eingang für Umzüge
 
-Die Betreiber-CLI übernimmt einen vorbereiteten Bestand in die vorhandenen Umzugsbausteine. Rechnungen und Eingangsbelege stehen zusammen mit Lexoffice- und sevDesk-Belegen unter **Archiv → Belege**, Angebote und andere kaufmännische Originale unter **Archiv → Auftragsdokumente**. Ihre Herkunft nennt das tatsächliche Quellprogramm. Ursprüngliche Buchungen durchlaufen Habens Buchungskern und erscheinen im Journal; Kassenbewegungen stehen zusätzlich im Kassenbuch.
+Die Betreiber-CLI übernimmt einen vorbereiteten Bestand in die vorhandenen Umzugsbausteine. Rechnungen und Eingangsbelege stehen zusammen mit Lexoffice- und sevDesk-Belegen unter **Archiv › Belege**, Angebote und andere kaufmännische Originale unter **Archiv › Auftragsdokumente**. Ihre Herkunft nennt das tatsächliche Quellprogramm. Ursprüngliche Buchungen durchlaufen Habens Buchungskern und erscheinen im Journal; Kassenbewegungen stehen zusätzlich im Kassenbuch.
 
 Offene Posten werden anschließend unter **Archiv › Umzug › Offene Posten übernehmen** mit dem bestehenden Ablauf aus Stichtag und Eröffnung übernommen. Dabei bleiben die global eindeutigen nativen Belegnummern erhalten. Eine kollidierende Rechnungsnummer blockiert die native Übernahme; das Original im Umzugsbestand bleibt verfügbar. Verschiedene Originale werden weder allein wegen gleicher Nummern zusammengeführt noch umnummeriert.
 
@@ -20,8 +20,9 @@ Die ausdrücklich übergebene Steuerart bleibt bei dieser Übernahme erhalten un
 | `thirdPartyCountryService` | Leistung ins Drittland | Kz 45 |
 | `intraCommunitySupply` | innergemeinschaftliche Lieferung | Kz 41 |
 | `externalService13b` | Reverse Charge, Leistung ins EU-Ausland | Kz 21 |
+| `constructionService13b` | Bauleistung im Inland, Kunde schuldet die Steuer (§ 13b Abs. 5 UStG) | Kz 60 |
 
-Für `constructionService13b` (Kz 60), `photovoltaicEquipment` (Kz 87) und OSS-Umsätze hat Haben keine eigene Behandlung; solche offenen Posten werden nicht übernommen und sind von Hand zu erfassen. Eine Leistung ins Drittland wird bei Ist-Versteuerung ebenfalls nicht übernommen: Haben meldet Kz 45 auch bei Ist mit der Rechnung; hat das Quellprogramm erst mit der Zahlung gemeldet, stünde die offene Rechnung in keiner Voranmeldung. Ein Widerspruch zwischen einer steuerfreien Steuerart und ausgewiesener Steuer blockiert die Übernahme, ebenso ein storniertes Original (`status: "voided"`). Original-PDF und Herkunft bleiben in allen Fällen unverändert im Archiv.
+Für `photovoltaicEquipment` (Kz 87) und OSS-Umsätze hat Haben keine eigene Behandlung; solche offenen Posten werden nicht übernommen und sind von Hand zu erfassen. Eine Leistung ins Drittland und eine Bauleistung nach § 13b werden bei Ist-Versteuerung ebenfalls nicht übernommen: Haben meldet Kz 45 und Kz 60 auch bei Ist mit der Rechnung; hat das Quellprogramm erst mit der Zahlung gemeldet, stünde die offene Rechnung in keiner Voranmeldung. Ein Widerspruch zwischen einer steuerfreien Steuerart und ausgewiesener Steuer blockiert die Übernahme, ebenso ein storniertes Original (`status: "voided"`). Original-PDF und Herkunft bleiben in allen Fällen unverändert im Archiv.
 
 Der Eingang unterstützt EUR und den eingestellten Kontenrahmen SKR03 oder SKR04. Er ergänzt die Stammdatenimporte und Anbieteradapter; er erkennt und bewertet keine PDFs selbst. Ein Exportadapter bereitet das normalisierte Paket vor. Die fachliche Prüfung von Herkunft, Stichtag, Kontierung und Zahlungen gehört dazu.
 
