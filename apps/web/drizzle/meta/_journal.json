@@ -2514,6 +2514,13 @@
       "when": 1795965831261,
       "tag": "0358_jsonb_typ_im_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1795974629154,
+      "tag": "0359_belegnummer_index",
+      "breakpoints": true
     }
   ]
 }
