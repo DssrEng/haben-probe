@@ -22,6 +22,8 @@ export interface Betragszeile {
   zeilenKey?: string;
   /** Nur am Dauerbeleg: an einer Entnahme der Schlüssel der Zeile, zu der sie gehört (#1975) */
   parentKey?: string | null;
+  /** Nur am Dauerbeleg: gespeicherte Beträge beim Laden, damit ein unverändertes Brutto seine Teilung behält (kleinbetragAus) */
+  gespeichert?: { taxRate: BetragsSatz; gross: string; net: Cents; tax: Cents };
 }
 
 /**
@@ -112,8 +114,10 @@ export function betragszeileAusVorlage(
   key: number,
   a: { taxRate: BetragsSatz; net: Cents; tax: Cents; category?: string | null; description?: string; key?: string; parentKey?: string | null },
   steuerAusgewiesen: boolean,
+  /** Eine Zeile ohne Betrag mit 0,00 zeigen statt leer, etwa die betriebliche Zeile neben einer Entnahme bei 100 % privat */
+  nullZeigen = false,
 ): Betragszeile {
-  const leer = a.net === 0 && a.tax === 0;
+  const leer = !nullZeigen && a.net === 0 && a.tax === 0;
   const zeile = !steuerAusgewiesen
     ? betragszeileAus(key, a.taxRate, a.net, taxOf(a.net, a.taxRate), leer, false)
     : betragszeileGespeichert(key, a.taxRate, a.net, a.tax, leer);
@@ -124,7 +128,20 @@ export function betragszeileAusVorlage(
     ...(a.description === undefined ? {} : { description: a.description }),
     ...(a.key === undefined ? {} : { zeilenKey: a.key }),
     ...(a.parentKey === undefined || a.parentKey === null ? {} : { parentKey: a.parentKey }),
+    gespeichert: { taxRate: a.taxRate, gross: zeile.gross, net: a.net, tax: a.tax },
   };
+}
+
+/**
+ * Netto und Steuer einer Zeile der Kleinbetragsrechnung aus dem Endbetrag (§ 35 Abs. 1 UStDV, `bruttoZerlegen`). Ist
+ * Endbetrag und Satz unverändert geladen, bleibt die gespeicherte Teilung: Eine Entnahme und ihre Zeile teilen sich die
+ * Aufteilung ihres Satzes, je Zeile neu aufgeteilt wiche die Steuer um einen Cent ab (#1975). null bei ungültigem Betrag.
+ */
+export function kleinbetragAus(a: Pick<Betragszeile, "taxRate" | "gross" | "gespeichert">): { net: Cents; tax: Cents } | null {
+  if (a.gespeichert && a.gespeichert.taxRate === a.taxRate && a.gespeichert.gross === a.gross) return { net: a.gespeichert.net, tax: a.gespeichert.tax };
+  const gross = parseEuro(a.gross);
+  if (gross === null || gross < 0) return null;
+  return bruttoZerlegen(gross, a.taxRate);
 }
 
 /**

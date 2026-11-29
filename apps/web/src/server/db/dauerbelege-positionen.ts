@@ -16,21 +16,18 @@ import type postgres from "postgres";
 export async function dauerbelegeAufPositionen(client: postgres.Sql): Promise<number> {
   return client.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'system:migration', true)`;
-    // Zeilen ohne eigene Kategorie oder ein Prozentwert: Nur dort kann der alte Weg noch gelten
+    // Ob eine Vorlage aus der Zeit davor stammt, entscheidet dauerbelegAlsPositionen wie bisher der Lauf, deshalb alle;
+    // ein Schlüssel an einer Zeile ohne Betrag lässt sich in SQL nicht von einer umgestellten Vorlage trennen
     const vorlagen = await tx<{ id: string; category: string; private_share: Prozent; amounts: DauerbelegBetrag[] }[]>`
-      select id, category, private_share, amounts from recurring_documents
-      where private_share <> 0 or not jsonb_path_exists(amounts, '$[*] ? (@.category != null)')
-      order by id
-      for update`;
+      select id, category, private_share, amounts from recurring_documents order by id for update`;
     let umgestellt = 0;
     for (const vorlage of vorlagen) {
-      const zeilen =
-        dauerbelegAlsPositionen({ category: vorlage.category, privateShare: vorlage.private_share, amounts: vorlage.amounts }, randomUUID) ?? vorlage.amounts;
-      const amounts = JSON.stringify(zeilen);
-      // Eine Vorlage mit unbekannter Kategorie behält Zeilen ohne Kategorie; ohne Änderung schreibt der nächste Start nichts
-      const geaendert = await tx`update recurring_documents set amounts = ${amounts}::jsonb, private_share = 0
-        where id = ${vorlage.id} and (private_share <> 0 or amounts <> ${amounts}::jsonb)`;
-      umgestellt += geaendert.count;
+      const zeilen = dauerbelegAlsPositionen({ category: vorlage.category, privateShare: vorlage.private_share, amounts: vorlage.amounts }, randomUUID);
+      // Schon umgestellt und ohne Prozentwert: nichts zu schreiben, auch kein Eintrag im Audit-Log
+      if (!zeilen && vorlage.private_share === 0) continue;
+      // Ein Prozentwert neben Positionen galt schon vorher nicht mehr; er wird 0, die Zeilen bleiben
+      await tx`update recurring_documents set amounts = ${JSON.stringify(zeilen ?? vorlage.amounts)}::jsonb, private_share = 0 where id = ${vorlage.id}`;
+      umgestellt++;
     }
     return umgestellt;
   });

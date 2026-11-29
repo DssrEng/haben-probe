@@ -104,15 +104,18 @@ function verweisProbleme(amounts: readonly DauerbelegBetrag[]): string[] {
  * Prozent an der Vorlage. Der Lauf teilte jeden Satz mit Betrag in eine Position mit der Kategorie der Vorlage und eine
  * Entnahme (positionenAusSaetzen), den höchsten Satz zuerst. Genau diese Positionen werden die Zeilen der Vorlage, so
  * legt der Lauf danach denselben Beleg an (dauerbelegPositionen). Jede Zeile bekommt einen Schlüssel, die Entnahme
- * verweist auf die Zeile, aus der sie abgeteilt ist. null, wenn eine Zeile schon eine Kategorie trägt: Dann galt der
- * Prozentsatz schon vorher nicht mehr.
+ * verweist auf die Zeile, aus der sie abgeteilt ist. null, wenn eine Zeile mit Betrag schon eine Kategorie trägt (dann
+ * galt der Prozentsatz schon vorher nicht mehr) oder eine Zeile einen Schlüssel hat.
  */
 export function dauerbelegAlsPositionen(
   vorlage: { category: string; privateShare: Prozent; amounts: readonly DauerbelegBetrag[] },
   neuerSchluessel: () => string,
 ): DauerbelegBetrag[] | null {
-  if (vorlage.amounts.some((a) => a.category != null)) return null;
+  // Wie der Lauf bisher: Zeilen ohne Betrag fielen vor der Frage weg, ob eine Zeile eine eigene Kategorie trägt. Ein
+  // Schlüssel heißt: schon umgestellt oder im Formular gespeichert, auch mit unbekannter Kategorie der Vorlage
+  if (vorlage.amounts.some((a) => a.key !== undefined)) return null;
   const saetze = vorlage.amounts.filter(mitBetrag).sort((a, b) => b.taxRate - a.taxRate);
+  if (saetze.some((a) => a.category != null)) return null;
   const positionen = positionenAusSaetzen(vorlagenKategorie(vorlage.category), vorlage.privateShare, saetze);
   const keys = positionen.map(() => neuerSchluessel());
   // Die Entnahme gehört zu der Zeile, aus der sie abgeteilt ist (parentId, Platz ab 1): je Satz genau eine
@@ -236,12 +239,18 @@ export const KLEINBETRAG_AUFTEILUNG = "Bei einer Kleinbetragsrechnung teilt Habe
  * Kleinbetragsrechnung am Dauerbeleg (#1101): Der Vertrag nennt nur Endbetrag und Steuersatz. Mit den Zahlungsbelegen ist
  * er die Rechnung über die einzelne Teilleistung (§ 31 Abs. 1 UStDV, UStAE 14.5 Abs. 17); deren Gesamtbetrag ist der Betrag
  * je Termin und darf 250 € nicht übersteigen (§ 33 UStDV, UStAE 14.6 Abs. 1). Die Vorsteuer ist die Aufteilung des
- * Endbetrags (§ 35 Abs. 1 UStDV), kaufmännisch gerundet wie am Beleg (`taxIncluded`).
+ * Endbetrags je Satz (§ 35 Abs. 1 UStDV), kaufmännisch gerundet wie am Beleg (`taxIncluded`).
  */
 function kleinbetragProbleme(vorlage: { taxShown: boolean; amounts: DauerbelegBetrag[] }): string[] {
   if (vorlage.taxShown) return ["Entweder weist das Dokument die Steuer aus, oder es ist eine Kleinbetragsrechnung."];
   const probleme: string[] = [];
-  if (vorlage.amounts.some((a) => a.tax !== taxIncluded(a.net + a.tax, a.taxRate))) probleme.push(KLEINBETRAG_AUFTEILUNG);
+  // Aufgeteilt wird der Endbetrag je Satz (§ 35 Abs. 1 UStDV), nicht jede Position: Eine Entnahme teilt den Satz mit ihrer Zeile
+  const jeSatz = new Map<BasisPoints, { net: Cents; tax: Cents }>();
+  for (const a of vorlage.amounts) {
+    const satz = jeSatz.get(a.taxRate) ?? { net: 0, tax: 0 };
+    jeSatz.set(a.taxRate, { net: satz.net + a.net, tax: satz.tax + a.tax });
+  }
+  if ([...jeSatz].some(([rate, { net, tax }]) => tax !== taxIncluded(net + tax, rate))) probleme.push(KLEINBETRAG_AUFTEILUNG);
   if (dauerbelegSummen(vorlage.amounts).gross > KLEINBETRAG_GRENZE) probleme.push(KLEINBETRAG_HINWEIS);
   return probleme;
 }

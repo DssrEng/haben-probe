@@ -7,11 +7,11 @@ import {
   betragszeileAus,
   betragszeileAusVorlage,
   bruttoLesbar,
-  bruttoZerlegen,
+  kleinbetragAus,
   steuerausweisUmschalten,
   type Betragszeile,
 } from "../lib/betragszeile.ts";
-import { vorlagenBetraege } from "../lib/dauerbeleg.ts";
+import { nullNebenBetrag, satzSchonDarueber, vorlagenBetraege } from "../lib/dauerbeleg.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import {
@@ -208,7 +208,7 @@ function dauerbelegErrors(
         [`steuer-${a.key}`, taxShown && kein(a.tax) ? BETRAG : null],
         // Ein vertipptes Brutto lässt die vorigen Beträge stehen; gespeichert würde dann etwas anderes als eingegeben
         [`brutto-${a.key}`, (taxShown && !bruttoLesbar(a)) || (nurBrutto && kein(a.gross)) ? BETRAG : null],
-        [`satz-${a.key}`, amounts.findIndex((x) => x.taxRate === a.taxRate) < i ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
+        [`satz-${a.key}`, satzSchonDarueber(amounts, i, v.category) ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
       ]),
     ),
     summe: !parsed.every((a) => a.valid)
@@ -230,14 +230,13 @@ function dauerbelegErrors(
 
 /**
  * Betrag einer Zeile in Cent. Mit Steuerausweis Netto und Steuer wie eingegeben, ohne Steuer nur das Netto. Bei der
- * Kleinbetragsrechnung zählt nur der Endbetrag: Haben teilt ihn auf wie am Beleg (`bruttoZerlegen`, § 35 Abs. 1 UStDV), so
+ * Kleinbetragsrechnung zählt nur der Endbetrag: Haben teilt ihn auf wie am Beleg (`kleinbetragAus`, § 35 Abs. 1 UStDV), so
  * wie es der Server nachrechnet.
  */
 function betragAus(a: Betragszeile, nachweis: SteuerNachweis) {
   if (nachweis === "kleinbetrag") {
-    const gross = parseEuro(a.gross);
-    if (gross === null || gross < 0) return { taxRate: a.taxRate, net: 0, tax: 0, valid: false };
-    return { taxRate: a.taxRate, ...bruttoZerlegen(gross, a.taxRate), valid: true };
+    const betrag = kleinbetragAus(a);
+    return betrag ? { taxRate: a.taxRate, ...betrag, valid: true } : { taxRate: a.taxRate, net: 0, tax: 0, valid: false };
   }
   const net = parseEuro(a.net);
   const tax = nachweis === "ausweis" ? parseEuro(a.tax) : 0;
@@ -252,8 +251,8 @@ function betragAus(a: Betragszeile, nachweis: SteuerNachweis) {
 function useBetraege(initial: DauerbelegValues) {
   const [nachweis, setNachweis] = useState<SteuerNachweis>(initial.taxShown ? "ausweis" : initial.kleinbetrag ? "kleinbetrag" : "keine");
   const [amounts, setAmounts] = useState<Betragszeile[]>(() =>
-    initial.amounts.map((a) => {
-      const zeile = betragszeileAusVorlage(nextKey++, a, initial.taxShown || initial.kleinbetrag);
+    initial.amounts.map((a, i) => {
+      const zeile = betragszeileAusVorlage(nextKey++, a, initial.taxShown || initial.kleinbetrag, nullNebenBetrag(initial.amounts, i));
       return initial.kleinbetrag ? { ...zeile, basis: "gross" as const } : zeile;
     }),
   );

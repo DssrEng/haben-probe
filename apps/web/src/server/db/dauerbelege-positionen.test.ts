@@ -256,4 +256,54 @@ describe.skipIf(!testDatabaseUrl)("Datenmigration: Dauerbelege auf Positionen (P
       { category: "privatentnahme", net: 500, tax: 95 },
     ]);
   });
+
+  it("unbekannte Kategorie ohne Privatanteil: ein zweiter Start schreibt nichts", async () => {
+    await altbestand("SKR03", "ist");
+    await sql`delete from recurring_documents`;
+    await sql`insert into recurring_documents
+      (name, supplier_name, category, payment, private_share, amounts, tax_shown, recurrence, anchor_day, start_date, next_date, sha256, filename, mime_type, size)
+      values ('Altkategorie ohne Anteil', 'Telekom Deutschland', 'gibt-es-nicht', 'bank', 0, ${JSON.stringify([{ taxRate: 1900, net: 1_000, tax: 190 }])}::jsonb, true,
+        'P1M', 1, '2026-09-01', '2026-09-01', ${"a".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)`;
+    expect(await umstellung.dauerbelegeAufPositionen(sql)).toBe(1);
+    expect(await umstellung.dauerbelegeAufPositionen(sql)).toBe(0);
+  });
+
+  it("eine umgestellte Kleinbetragsrechnung (39,99 €, 20 % privat) lässt sich fortsetzen; die Aufteilung gilt je Satz", async () => {
+    await altbestand("SKR03", "ist");
+    await sql`delete from recurring_documents`;
+    const [v] = await sql<{ id: string }[]>`insert into recurring_documents
+      (name, supplier_name, category, payment, private_share, amounts, tax_shown, kleinbetrag, status, recurrence, anchor_day, start_date, next_date, sha256, filename, mime_type, size)
+      values ('Handy', 'Telekom Deutschland', 'telefon', 'bank', 20, ${JSON.stringify([{ taxRate: 1900, net: 3_361, tax: 638 }])}::jsonb, false, true, 'pausiert',
+        'P1M', 1, '2026-09-01', '2026-09-01', ${"a".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1) returning id`;
+    const dauerbelege = await import("../modules/belege/dauerbelege.ts");
+    // Vor der Umstellung ließ sie sich fortsetzen
+    expect(await umstellung.dauerbelegeAufPositionen(sql)).toBe(1);
+    await expect(dauerbelege.setDauerbelegStatus("test-user", v!.id, "fortsetzen", "2026-09-05")).resolves.toMatchObject({ status: "aktiv" });
+    // Betrieblich 26,89 € + 5,10 €, privat 6,72 € + 1,28 €: zusammen 33,61 € + 6,38 € wie die Aufteilung von 39,99 €
+    const [vorlage] = await sql<{ amounts: { net: number; tax: number }[] }[]>`select amounts from recurring_documents where id = ${v!.id}`;
+    expect(vorlage!.amounts.map((a) => [a.net, a.tax])).toEqual([
+      [2_689, 510],
+      [672, 128],
+    ]);
+  });
+
+  it("Nullzeile mit Kategorie neben einer Zeile ohne Kategorie: der Prozentwert galt und wird zur Entnahme", async () => {
+    // So las der Lauf bisher: Zeilen ohne Betrag fielen vorher weg, die übrige Zeile ohne Kategorie teilte der Prozentwert
+    await altbestand("SKR03", "ist");
+    await sql`delete from recurring_documents`;
+    const amounts = [
+      { taxRate: 1900, net: 10_000, tax: 1_900 },
+      { taxRate: 700, net: 0, tax: 0, category: "telefon" },
+    ];
+    await sql`insert into recurring_documents
+      (name, supplier_name, category, payment, private_share, amounts, tax_shown, recurrence, anchor_day, start_date, next_date, sha256, filename, mime_type, size)
+      values ('Gemischt', 'Telekom Deutschland', 'telefon', 'bank', 40, ${JSON.stringify(amounts)}::jsonb, true,
+        'P1M', 1, '2026-09-01', '2026-09-01', ${"a".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)`;
+    expect(await umstellung.dauerbelegeAufPositionen(sql)).toBe(1);
+    expect(await lauf.runDueDauerbelege("2026-09-05")).toEqual({ created: 1, errors: [] });
+    expect(await sql`select category, tax_rate, net, tax from document_splits order by position`).toEqual([
+      { category: "telefon", tax_rate: 1900, net: 6_000, tax: 1_140 },
+      { category: "privatentnahme", tax_rate: 1900, net: 4_000, tax: 760 },
+    ]);
+  });
 });

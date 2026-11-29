@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { betragszeileAusVorlage } from "./betragszeile.ts";
-import { vorlagenBetraege } from "./dauerbeleg.ts";
+import { parseEuro } from "@haben/core";
+import { betragszeileAusVorlage, kleinbetragAus } from "./betragszeile.ts";
+import { nullNebenBetrag, satzSchonDarueber, vorlagenBetraege } from "./dauerbeleg.ts";
 
 /* Beträge einer Dauerbeleg-Vorlage beim Speichern (#1975): Was das Formular schickt, entscheidet, welche Positionen der
  * nächste Beleg bucht. Telefon 30,00 € + 5,70 € und eine Privatentnahme 10,00 € + 1,90 € je Monat. */
@@ -122,5 +123,62 @@ describe("Schlüssel und Verweis der Entnahme beim Speichern (#1975)", () => {
       [a, undefined],
       [b, a],
     ]);
+  });
+});
+
+/*
+ * Umgestellte Vorlagen im Formular (#1975): Laden und unverändert speichern ergibt dieselben Zeilen, wie die Migration sie
+ * schrieb. So liest das Formular die Felder beim Speichern (betragAus in DauerbelegForm.tsx).
+ */
+type Gespeichert = { taxRate: 1900 | 700 | 0; net: number; tax: number; category: string; description: string; key: string; parentKey?: string };
+
+function ladenUndSpeichern(gespeichert: Gespeichert[], nachweis: "ausweis" | "kleinbetrag") {
+  const formular = gespeichert.map((a, i) => betragszeileAusVorlage(i + 1, a, true, nullNebenBetrag(gespeichert, i)));
+  const fehler = formular.map((_, i) => satzSchonDarueber(formular, i, "telefon"));
+  const betraege = formular.map((z) =>
+    nachweis === "kleinbetrag" ? { taxRate: z.taxRate, ...kleinbetragAus(z)! } : { taxRate: z.taxRate, net: parseEuro(z.net)!, tax: parseEuro(z.tax)! },
+  );
+  return { fehler, gespeichert: vorlagenBetraege(betraege, formular, { gewaehlt: "telefon", geladen: "telefon" }) };
+}
+
+describe("Umgestellte Vorlage laden und unverändert speichern (#1975)", () => {
+  const k = (n: number) => `0b7c6a43-4a43-4f0e-9a26-3a3c1f5b2a0${n}`;
+
+  it("40 % privat: dieselben Beträge, Schlüssel und Verweise; der Satz der Entnahme ist kein doppelter Satz", () => {
+    const migriert: Gespeichert[] = [
+      { taxRate: 1900, net: 2_528, tax: 480, category: "telefon", description: "", key: k(1) },
+      { taxRate: 1900, net: 1_685, tax: 320, category: "privatentnahme", description: "", key: k(2), parentKey: k(1) },
+      { taxRate: 700, net: 600, tax: 42, category: "telefon", description: "", key: k(3) },
+      { taxRate: 700, net: 400, tax: 28, category: "privatentnahme", description: "", key: k(4), parentKey: k(3) },
+    ];
+    const { fehler, gespeichert } = ladenUndSpeichern(migriert, "ausweis");
+    expect(fehler).toEqual([false, false, false, false]);
+    expect(gespeichert).toEqual(migriert);
+  });
+
+  it("100 % privat: die betriebliche Zeile ohne Betrag steht mit 0,00 da und bleibt", () => {
+    const migriert: Gespeichert[] = [
+      { taxRate: 1900, net: 0, tax: 0, category: "telefon", description: "", key: k(1) },
+      { taxRate: 1900, net: 1_000, tax: 190, category: "privatentnahme", description: "", key: k(2), parentKey: k(1) },
+    ];
+    expect(betragszeileAusVorlage(1, migriert[0]!, true, nullNebenBetrag(migriert, 0)).net).toBe("0,00");
+    expect(ladenUndSpeichern(migriert, "ausweis").gespeichert).toEqual(migriert);
+  });
+
+  it("Kleinbetragsrechnung 39,99 € mit 20 % privat: die Steuer bleibt auf den Cent, je Zeile neu aufgeteilt wiche sie ab", () => {
+    const migriert: Gespeichert[] = [
+      { taxRate: 1900, net: 2_689, tax: 510, category: "telefon", description: "", key: k(1) },
+      { taxRate: 1900, net: 672, tax: 128, category: "privatentnahme", description: "", key: k(2), parentKey: k(1) },
+    ];
+    expect(ladenUndSpeichern(migriert, "kleinbetrag").gespeichert).toEqual(migriert);
+    // Ein geänderter Endbetrag wird neu aufgeteilt
+    const zeile = { ...betragszeileAusVorlage(1, migriert[0]!, true), gross: "35,70" };
+    expect(kleinbetragAus(zeile)).toEqual({ net: 3_000, tax: 570 });
+  });
+
+  it("derselbe Satz zweimal in derselben Kategorie bleibt ein Fehler", () => {
+    const zeilen = [{ taxRate: 1900, category: "telefon" }, { taxRate: 1900 }];
+    expect(satzSchonDarueber(zeilen, 1, "telefon")).toBe(true);
+    expect(satzSchonDarueber(zeilen, 1, "internet")).toBe(false);
   });
 });

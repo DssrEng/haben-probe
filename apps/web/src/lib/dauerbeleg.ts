@@ -48,3 +48,18 @@ export function vorlagenBetraege<Kategorie extends string>(
     return passt ? { ...zeile, parentKey: parentKey! } : zeile;
   });
 }
+
+/**
+ * Ob es den Satz einer Zeile schon darüber gibt (#1975): je Kategorie einmal, wie der Server prüft (dauerbelegProbleme).
+ * Neben einer Zeile darf eine Entnahme mit demselben Satz stehen. Eine Zeile ohne eigene Kategorie trägt die der Vorlage.
+ */
+export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?: string | null }[], i: number, kategorie: string): boolean {
+  const schluessel = (z: { taxRate: number; category?: string | null }) => `${z.category ?? kategorie}|${z.taxRate}`;
+  return zeilen.findIndex((z) => schluessel(z) === schluessel(zeilen[i]!)) < i;
+}
+
+/** Eine gespeicherte Zeile ohne Betrag, deren Satz eine andere Zeile mit Betrag trägt: Sie steht mit 0,00 da, nicht leer */
+export function nullNebenBetrag(zeilen: readonly { taxRate: number; net: number; tax: number }[], i: number): boolean {
+  const zeile = zeilen[i]!;
+  return zeile.net === 0 && zeile.tax === 0 && zeilen.some((z, j) => j !== i && z.taxRate === zeile.taxRate && (z.net !== 0 || z.tax !== 0));
+}

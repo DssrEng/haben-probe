@@ -128,6 +128,41 @@ describe("Dauerbelege: Umstellung auf Positionen (#1975)", () => {
     ]);
   });
 
+  it("eine Nullzeile mit Kategorie zählt nicht: der Prozentwert galt, wie im bisherigen Lauf", () => {
+    const vorlage = {
+      category: "telefon" as const,
+      privateShare: 40,
+      amounts: [
+        { taxRate: 1900 as const, net: 10_000, tax: 1_900 },
+        { taxRate: 700 as const, net: 0, tax: 0, category: "telefon" as const },
+      ],
+    };
+    expect(
+      dauerbelegPositionen({ category: "telefon", amounts: dauerbelegAlsPositionen(vorlage, schluessel())! }).map((p) => [p.category, p.net, p.tax]),
+    ).toEqual([
+      ["telefon", 6_000, 1_140],
+      ["privatentnahme", 4_000, 760],
+    ]);
+  });
+
+  it("ein Schlüssel an einer Zeile heißt umgestellt, auch mit unbekannter Kategorie und Zeilen ohne Kategorie", () => {
+    const einmal = dauerbelegAlsPositionen({ category: "gibt-es-nicht", privateShare: 0, amounts: [{ taxRate: 1900, net: 100, tax: 19 }] }, schluessel())!;
+    expect(einmal).toEqual([{ taxRate: 1900, net: 100, tax: 19, category: null, description: "", key: "k1" }]);
+    expect(dauerbelegAlsPositionen({ category: "gibt-es-nicht", privateShare: 0, amounts: einmal }, schluessel())).toBeNull();
+  });
+
+  it("Kleinbetragsrechnung: aufgeteilt wird der Endbetrag je Satz, die Entnahme teilt den Satz mit ihrer Zeile (§ 35 Abs. 1 UStDV)", () => {
+    // 39,99 € zu 19 %, 20 % privat: 26,89 € + 5,10 € und 6,72 € + 1,28 €; je Zeile aufgeteilt wären es 5,11 € und 1,27 €
+    const amounts = dauerbelegAlsPositionen({ category: "telefon", privateShare: 20, amounts: [{ taxRate: 1900, net: 3_361, tax: 638 }] }, schluessel())!;
+    expect(amounts.map((a) => [a.net, a.tax])).toEqual([
+      [2_689, 510],
+      [672, 128],
+    ]);
+    const vorlage = { nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: false, kleinbetrag: true };
+    expect(dauerbelegProbleme({ ...vorlage, amounts })).toEqual([]);
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [{ taxRate: 1900, net: 3_362, tax: 637 }] })).toEqual([KLEINBETRAG_AUFTEILUNG]);
+  });
+
   it("unbekannte Kategorie der Vorlage: die Positionen bleiben ohne Kategorie, wie der Lauf sie anlegte", () => {
     const amounts = dauerbelegAlsPositionen({ category: "gibt-es-nicht", privateShare: 50, amounts: [{ taxRate: 1900, net: 100, tax: 19 }] }, schluessel())!;
     expect(dauerbelegPositionen({ category: "gibt-es-nicht", amounts }).map((p) => p.category)).toEqual([null, "privatentnahme"]);
