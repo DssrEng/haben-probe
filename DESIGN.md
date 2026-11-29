@@ -44,7 +44,7 @@ Die Knopfarten (#30, `styles.css`):
 
 | Klasse | Wofür |
 | --- | --- |
-| `btn btn-primary` | Eine Hauptaktion je Karte bzw. Kopf. An der festgeschriebenen Rechnung nur der nächste Schritt (`naechsterSchritt`: senden oder mahnen), bei Erledigtem keiner. |
+| `btn btn-primary` | Eine Hauptaktion je Karte bzw. Kopf. An der festgeschriebenen Rechnung nur der nächste Schritt (`naechsterSchritt`: senden oder mahnen), bei einer stornierten „Ersatzrechnung erstellen“ im Kopf, bei Bezahltem keiner. |
 | `btn` | Alle übrigen Aktionen. |
 | `btn btn-danger` | Löschen, Entfernen, Stornieren, Widerrufen, Abo beenden, Ausschalten. |
 | `btn btn-destructive` | Bestätigung von Unumkehrbarem im `ConfirmDialog` (`danger`): voll in Rot. |

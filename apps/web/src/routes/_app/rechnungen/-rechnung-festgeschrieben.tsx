@@ -15,7 +15,7 @@ import { KorrekturAktionen } from "../../../components/KorrekturAktionen.tsx";
 import { OutcomeStatus } from "../../../components/Status.tsx";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { Payments, WriteOffs } from "./-rechnung-zahlungen.tsx";
-import { type Detail, naechsterSchritt, titleOf, versendet } from "./-rechnung-daten.ts";
+import { beimKunden, type Detail, naechsterSchritt, titleOf, versendet } from "./-rechnung-daten.ts";
 import { Korrekturen } from "./-rechnung-korrekturen.tsx";
 import { RechnungKopf } from "./-rechnung-kopf.tsx";
 import { RechnungAngaben } from "./-rechnung-angaben.tsx";
@@ -44,7 +44,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
   const cancelled = correctedBy.find((c) => c.kind === "storno" && c.status === "final");
   const canAmend = inhaber && invoice.kind === "rechnung" && !cancelled;
   // Die Steuerberatung hat keinen nächsten Schritt: Sie sendet und mahnt nicht
-  const schritt = inhaber ? naechsterSchritt({ listStatus: data.listStatus, versendet: versendet(data.mails), mahnwesen }) : null;
+  const schritt = inhaber ? naechsterSchritt({ listStatus: data.listStatus, beimKunden: beimKunden(data), mahnwesen }) : null;
 
   return (
     <>

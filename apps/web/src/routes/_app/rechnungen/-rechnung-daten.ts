@@ -10,22 +10,30 @@ export const titleOf = (invoice: Detail["invoice"]) => invoiceTitle(invoice.kind
 export const versendet = (mails: Detail["mails"]) => mails.some((m) => m.kind === "rechnung" && m.ok);
 
 /**
+ * Ob die Rechnung schon beim Kunden ist: per E-Mail aus Haben versendet, beim Umzug als offener Posten übernommen
+ * (docs/rechnungen.md, Übernommene Rechnungen) oder von einem anderen Programm ausgestellt, das sie selbst verschickt
+ * (Ausgangsrechnung hochladen, `external_source` „fremdsystem“)
+ */
+export const beimKunden = ({ mails, invoice }: Pick<Detail, "mails" | "invoice">) =>
+  versendet(mails) || invoice.lexofficeVoucherId !== null || invoice.externalSource === "fremdsystem";
+
+/**
  * Der eine nächste Schritt einer festgeschriebenen Rechnung, dessen Knopf `btn-primary` trägt (DESIGN.md, Knöpfe; #2113).
  * Überfällig mit Mahnwesen: mahnen, auch wenn die Rechnung nicht per E-Mail ging, denn sie kann auf anderem Weg beim Kunden
- * sein. Sonst senden, solange nichts per E-Mail versendet ist und die Rechnung noch offen ist; Storno und Korrektur gehen
+ * sein. Sonst senden, solange die Rechnung offen und noch nicht beim Kunden ist (beimKunden); Storno und Korrektur gehen
  * ebenso an den Kunden. Bezahlt, ausgebucht oder storniert: keiner.
  */
 export function naechsterSchritt({
   listStatus,
-  versendet,
+  beimKunden,
   mahnwesen,
 }: {
   listStatus: InvoiceListStatus | null;
-  versendet: boolean;
+  beimKunden: boolean;
   mahnwesen: boolean;
 }): "senden" | "mahnen" | null {
   if (listStatus === "ueberfaellig" && mahnwesen) return "mahnen";
-  if (versendet) return null;
+  if (beimKunden) return null;
   return listStatus !== null && ZU_SENDEN.has(listStatus) ? "senden" : null;
 }
 

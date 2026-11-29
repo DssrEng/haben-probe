@@ -2,7 +2,6 @@ import { formatEuro, parseEuro, formatDecimal, WRITE_OFF_KINDS } from "@haben/co
 import { getRouteApi, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { flushSync } from "react-dom";
 import { reverseWriteOffFn, writeOffRest } from "../../../server/functions/bank.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
@@ -82,7 +81,15 @@ export function WriteOffs({ invoiceId, open, writeOffs, today }: { invoiceId: st
       {writeOffs.length > 0 && (
         <section className="card" aria-labelledby="writeoffs-heading">
           <h2 id="writeoffs-heading">Ausbuchungen</h2>
-          <WriteOffRows writeOffs={writeOffs} busy={zeilen.busy || formular.busy} run={zeilen.run} />
+          <WriteOffRows
+            writeOffs={writeOffs}
+            busy={zeilen.busy || formular.busy}
+            run={(work) => {
+              // Nach dem Aufheben gilt „Ausgebucht.“ nicht mehr, auch nicht im Formular, das dann wieder erscheint
+              formular.setNotice(null);
+              return zeilen.run(work);
+            }}
+          />
           <NoticeBanner notice={zeilen.notice} />
           {open <= 0 && <NoticeBanner notice={formular.notice} />}
         </section>
@@ -148,7 +155,10 @@ function WriteOffRows({ writeOffs, busy, run }: { writeOffs: WriteOffRow[]; busy
   );
 }
 
-/** Formular zum Ausbuchen, zugeklappt; ein Fehler an einem Feld klappt es auf, damit der Fokus das Feld findet */
+/**
+ * Formular zum Ausbuchen, zugeklappt. Abgeschickt wird es nur aufgeklappt, denn der Knopf steht darin; ein Fehler am Feld
+ * erscheint also nie im zugeklappten Abschnitt
+ */
 function RestAusbuchen({ invoiceId, open, today, action }: { invoiceId: string; open: number; today: string; action: ReturnType<typeof useAction> }) {
   const router = useRouter();
   const writeOffFn = useServerFn(writeOffRest);
@@ -157,12 +167,10 @@ function RestAusbuchen({ invoiceId, open, today, action }: { invoiceId: string; 
   const [amount, setAmount] = useState(formatDecimal(open));
   const [date, setDate] = useState(today);
   const parsed = parseEuro(amount);
-  const fehler = ausbuchenFehler({ betrag: amount, offen: open, datum: date });
-  const pruefung = useSubmitCheck(fehler);
+  const pruefung = useSubmitCheck(ausbuchenFehler({ betrag: amount, offen: open, datum: date }));
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (Object.values(fehler).some(Boolean)) flushSync(() => setOffen(true));
     if (!pruefung.check() || parsed === null) return;
     void action.run(async () => {
       await writeOffFn({ data: { kind, invoiceId, date, amount: parsed } });
