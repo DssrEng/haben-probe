@@ -144,6 +144,22 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
     await documents.bookDocument(actor, id);
   });
 
+  it("alter Stand mit gleichem Kurs in Beleg- und Leistungsmonat: ohne Zutun auf den Leistungsmonat umgestellt und buchbar", async () => {
+    await reset();
+    const gleich = { ...NOVEMBER, rate: OKTOBER.rate };
+    await stammdaten.storeExchangeRates(actor, [gleich], "bmf");
+    // Gespeichert wie vor dem Update: Leistung im Oktober, Kurs des Novembers, der zufällig dem Oktober gleicht
+    const id = await beleg(eingabe({ serviceFrom: null, serviceTo: null }));
+    await sql`update documents set service_from = '2026-10-07', service_to = '2026-10-19' where id = ${id}`;
+    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.120200", exchangeRateDate: "2026-11-01" });
+
+    await stammdaten.storeExchangeRates(actor, [OKTOBER], "bmf");
+    expect(await documents.applyPublishedRates(actor)).toBe(1);
+    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.120200", exchangeRateDate: "2026-10-01", net: NETTO_OKTOBER });
+    expect(await hinweise(id)).toEqual([]);
+    expect(await documents.applyPublishedRates(actor)).toBe(0);
+  });
+
   it("Neu erfassen nach dem Storno behält Leistungszeitraum und Kurs des Leistungsmonats", async () => {
     await reset();
     await stammdaten.storeExchangeRates(actor, [OKTOBER, NOVEMBER], "bmf");
