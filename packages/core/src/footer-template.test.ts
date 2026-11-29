@@ -185,4 +185,8 @@ describe("Ausgerichtete Werte in der eigenen Fußzeile (#2047)", () => {
   it("behält Angaben in einer Beschriftung, wenn der Wert rechts fehlt", () => {
     expect(customFooter(["Steuer {steuernummer}: | {telefon}", "Fax {telefon}: | Termine"], values, alignment)).toEqual([["Steuer 198/113/10010:"], []]);
   });
+
+  it("entfernt Leerraum um entfallene ausgezeichnete Werte an beiden Rändern der Zelle", () => {
+    expect(customFooter(["Kontakt: | *{telefon}* {email} __{bic}__"], values, alignment)).toEqual([["Kontakt: rechnung@example.com"]]);
+  });
 });

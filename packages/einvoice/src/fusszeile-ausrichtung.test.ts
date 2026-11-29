@@ -169,6 +169,13 @@ describe.skipIf(!hatPdftotext)("Fußzeile: ausgerichtete Werte (#2047)", () => {
     expect(words.some((word) => word.text.startsWith("#panic"))).toBe(true);
   });
 
+  it("richtet Werte auch dann bündig aus, wenn der erste ausgezeichnete Platzhalter leer ist", () => {
+    const footerColumns = ["Web: | webshop.example\nKontakt: | *{telefon}* {email}", "Steuer: | {steuernummer}"];
+    const seller = { ...sampleSeller, telefon: "" };
+    const words = worte(renderInvoicePdf({ ...sampleDocument(), seller, options: { ...options, footerColumns } }))!;
+    expect(wort(words, seller.email).x).toBeCloseTo(wort(words, "webshop.example").x, 1);
+  });
+
   function longColumns() {
     const long = (marker: string) => `Hinweis: | ${"W".repeat(350)} ${marker}`;
     return [long("ENDMARKEA"), long("ENDMARKEB"), long("ENDMARKEC"), `Steuer: | {steuernummer}\n${long("ENDMARKED")}`];
