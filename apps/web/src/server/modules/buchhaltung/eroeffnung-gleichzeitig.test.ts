@@ -42,8 +42,8 @@ describe.skipIf(!testDatabaseUrl)("post(): gleichzeitige Eröffnung (Postgres)",
         sourceType: "eroeffnung",
         sourceId: crypto.randomUUID(),
         lines: [
-          { account: "1800", debit: 100_000, credit: 0 },
-          { account: "9000", debit: 0, credit: 100_000 },
+          { account: "1800", debit: 100_000, credit: 0, taxCode: null },
+          { account: "9000", debit: 0, credit: 100_000, taxCode: null },
         ],
       });
       gebucht();
