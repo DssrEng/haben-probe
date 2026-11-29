@@ -1017,6 +1017,11 @@ test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und i
   await zugang.click();
   await expect(zugang).toBeChecked();
 
+  // Lehnt Haben die Anfrage ab (unbekannter Client), führt die Karte trotzdem weiter (DESIGN.md, Seiten ohne Navigation)
+  await go("/oauth/autorisieren?response_type=code&client_id=unbekannt");
+  await expect(page.getByRole("alert")).toContainText("Dieser Client ist in Haben nicht registriert.");
+  await expect(page.locator(".auth-card .actions").getByRole("link", { name: "Zur Übersicht" })).toBeVisible();
+
   const metadaten = (await (await page.request.get("/.well-known/oauth-authorization-server")).json()) as Record<string, string>;
   const ressource = (await (await page.request.get("/.well-known/oauth-protected-resource")).json()) as { resource: string };
   const redirect = "http://127.0.0.1:9/callback";
