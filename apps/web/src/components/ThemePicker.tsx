@@ -158,7 +158,7 @@ export function ThemePicker() {
         // Ein Klick in die Liste nimmt dem Knopf nicht den Fokus, sonst schlösse sie vor dem Klick
         <div
           ref={liste}
-          className="farbschema-liste optionsliste-mit-haken"
+          className="farbschema-liste nav-ton optionsliste-mit-haken"
           style={lage}
           onMouseDown={(event) => event.preventDefault()}
           // Verlässt die Maus die Liste, endet ihre Probe: Was dann zu sehen ist, ist die Wahl
