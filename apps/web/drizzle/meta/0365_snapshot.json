@@ -1,6 +1,6 @@
 {
-  "id": "96c78b6e-a335-433c-84d5-1c32c8b67ad5",
-  "prevId": "630d4246-abd0-4dbf-8047-d30792a16dfe",
+  "id": "a9cc80f5-2e59-4c67-97b6-4e5d2ebd375f",
+  "prevId": "48571f3a-6516-4daf-b042-30b5460a8e93",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6529,21 +6529,6 @@
           "method": "btree",
           "with": {}
         },
-        "documents_document_date_search_idx": {
-          "name": "documents_document_date_search_idx",
-          "columns": [
-            {
-              "expression": "document_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "documents_extraction_queue_idx": {
           "name": "documents_extraction_queue_idx",
           "columns": [
@@ -10736,21 +10721,6 @@
           "method": "btree",
           "with": {}
         },
-        "invoices_issue_date_search_idx": {
-          "name": "invoices_issue_date_search_idx",
-          "columns": [
-            {
-              "expression": "issue_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "invoices_contactId_search_idx": {
           "name": "invoices_contactId_search_idx",
           "columns": [
@@ -13201,6 +13171,36 @@
           "columns": [
             {
               "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lexoffice_vouchers_number_normalized": {
+          "name": "lexoffice_vouchers_number_normalized",
+          "columns": [
+            {
+              "expression": "lower(regexp_replace(\"number\", '\\s+', '', 'g'))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lexoffice_vouchers_source": {
+          "name": "lexoffice_vouchers_source",
+          "columns": [
+            {
+              "expression": "source",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
