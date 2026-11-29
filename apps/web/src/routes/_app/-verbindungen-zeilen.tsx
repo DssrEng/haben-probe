@@ -163,7 +163,7 @@ export function zeilenMenue(
     /** Ein Abruf in Haben oder eine externe Quelle schreibt ins Konto */
     gebunden: boolean;
     /** Amazon-Konten bekommen einen Menüpunkt für den SP-API-Abruf (#1947) */
-    amazon?: { konten: Set<string>; starten: () => void; laeuft: boolean } | null;
+    amazon?: { konten: Set<string>; starten: (wo: "abschnitt" | "seite") => void; laeuft: boolean } | null;
   },
 ): ActionMenuItem[] {
   const z = zeile.zugang;

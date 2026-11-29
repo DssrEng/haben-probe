@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { ImportMeldungen, type ImportMessage } from "./BankImportMeldungen.tsx";
-import { AmazonAbrufStatus, AmazonDatenabrufKnopf, useAmazonAbruf } from "./AmazonAbruf.tsx";
+import { AmazonAbrufStatus, type AmazonAbruf, AmazonDatenabrufKnopf } from "./AmazonAbruf.tsx";
 import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -14,16 +14,27 @@ type Data = Awaited<ReturnType<typeof getAmazonSpSettings>>;
 
 /**
  * Zugang zur Selling Partner API von Amazon (#1947): Client-ID, Client-Secret und Refresh-Token einer selbst
- * autorisierten privaten App. Steht auf der Seite Verbindungen unter „Stores und Marktplätze“; abgerufen wird auf der
- * Seite Bank mit „Amazon Datenabruf“.
+ * autorisierten privaten App. Steht auf der Seite Verbindungen unter „Stores und Marktplätze“; abgerufen wird hier im
+ * Abschnitt, an den Zeilen unter Verbindungen und an der Karte auf der Bankseite.
+ *
+ * Fortschritt und Meldungen kommen von der Seite (`abruf`, `meldungen`), damit es je Seite nur eine Anzeige gibt: Der
+ * Abschnitt und „Automatischer Abruf“ zeigten sonst zwei Statuszeilen und dieselben Meldungen doppelt.
  */
-export function AmazonSpApiCard({ data }: { data: Data }) {
+export function AmazonSpApiCard({
+  data,
+  abruf,
+  meldungen,
+  onCloseMeldungen,
+}: {
+  data: Data;
+  abruf: AmazonAbruf;
+  meldungen: ImportMessage[];
+  onCloseMeldungen: () => void;
+}) {
   const router = useRouter();
   const save = useServerFn(saveAmazonSpConnectionFn);
   const remove = useServerFn(removeAmazonSpConnectionFn);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const [meldungen, setMeldungen] = useState<ImportMessage[]>([]);
-  const abruf = useAmazonAbruf(setMeldungen);
   const { busy, notice, run } = useAction();
   const behalten = data.configured ? " (leer lassen zum Behalten)" : "";
 
@@ -60,7 +71,8 @@ export function AmazonSpApiCard({ data }: { data: Data }) {
             <AmazonDatenabrufKnopf abruf={abruf} />
           </div>
           <AmazonAbrufStatus abruf={abruf} />
-          <ImportMeldungen messages={meldungen} accounts={[]} accountId="" onImported={() => {}} onClose={() => setMeldungen([])} />
+          {/* Meldungen nur hier, wenn im Abschnitt gestartet; nach Start an Zeile oder Karte stehen sie oben auf der Seite */}
+          {abruf.quelle !== "seite" && <ImportMeldungen messages={meldungen} accounts={[]} accountId="" onImported={() => {}} onClose={onCloseMeldungen} />}
         </>
       )}
       {data.configured && data.konten === 0 && (

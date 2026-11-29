@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod/mini";
 import { AmazonAbrufStatus, useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
 import { AmazonSpApiCard } from "../../components/AmazonSpApiCard.tsx";
+import { ImportMeldungen, type ImportMessage } from "../../components/BankImportMeldungen.tsx";
 import { ExcludedAccounts, KontoAusschliessenDialog } from "../../components/BankKontoAusschliessen.tsx";
 import { EtsyPaymentsCard } from "../../components/EtsyPaymentsCard.tsx";
 import { EinklappAbschnitt } from "../../components/firma/EinklappAbschnitt.tsx";
@@ -64,8 +65,10 @@ function VerbindungenPage() {
   });
   // Ohne gewähltes Konto: der Kopf importiert nichts, aber „Datei importieren“ einer veralteten Zeile geht in ihr Konto
   const datei = useDateiImport({ accounts: data.accounts, allAccounts: true, accountId: null });
-  const amazonAbruf = useAmazonAbruf(datei.setMessages);
   const amazonKonten = new Set(data.accounts.filter((a) => a.provider === "amazon").map((a) => a.id));
+  // Ohne Zugang und Amazon-Konto fragt die Seite nicht nach dem Stand; Fortschritt und Meldungen zeigt der Abschnitt
+  const [amazonMeldungen, setAmazonMeldungen] = useState<ImportMessage[]>([]);
+  const amazonAbruf = useAmazonAbruf(setAmazonMeldungen, data.amazon.configured && amazonKonten.size > 0);
   const [dialog, setDialog] = useState<{ art: "name" | "quelle" | "ausschliessen"; id: string } | null>(null);
   const [hinweis, setHinweis] = useState<Notice>(null);
   const [verbinden, setVerbinden] = useState<VerbindenDialog>(null);
@@ -89,8 +92,7 @@ function VerbindungenPage() {
       gebunden:
         zeile.kontoId !== null &&
         (data.quellen.some((q) => q.accountId === zeile.kontoId) || (data.gebundeneKonten.includes(zeile.kontoId) && !amazonKonten.has(zeile.kontoId))),
-      amazon:
-        data.amazon.configured && amazonKonten.size > 0 ? { konten: amazonKonten, starten: () => void amazonAbruf.start(), laeuft: amazonAbruf.laeuft } : null,
+      amazon: data.amazon.configured && amazonKonten.size > 0 ? { konten: amazonKonten, starten: amazonAbruf.start, laeuft: amazonAbruf.laeuft } : null,
     });
   // Der Name öffnet, was die Verbindung einrichtet: Zugang und Zeitraum, ohne Verbindung Name und Zweck
   const onName = (zeile: Zeile) => {
@@ -125,8 +127,11 @@ function VerbindungenPage() {
       {datei.zielFeld}
       <section className="bank-abruf" aria-label="Automatischer Abruf">
         {abruf.bereich}
-        <AmazonAbrufStatus abruf={amazonAbruf} />
+        {amazonAbruf.quelle === "seite" && <AmazonAbrufStatus abruf={amazonAbruf} mitAbbrechen />}
         {datei.meldungen}
+        {amazonAbruf.quelle === "seite" && (
+          <ImportMeldungen messages={amazonMeldungen} accounts={[]} accountId="" onImported={() => {}} onClose={() => setAmazonMeldungen([])} />
+        )}
         <NoticeBanner notice={hinweis} />
       </section>
 
@@ -152,7 +157,14 @@ function VerbindungenPage() {
         zeilen={zeilenDerGruppe(data, "zahlungsdienstleister")}
         {...gruppe}
       />
-      <StoresUndMarktplaetze stores={data.stores} etsy={data.etsy} amazon={data.amazon} />
+      <StoresUndMarktplaetze
+        stores={data.stores}
+        etsy={data.etsy}
+        amazon={data.amazon}
+        abruf={amazonAbruf}
+        meldungen={amazonMeldungen}
+        onCloseMeldungen={() => setAmazonMeldungen([])}
+      />
       <ExcludedAccounts accounts={data.excludedAccounts} />
 
       {dialog?.art === "name" && konto && (
@@ -173,10 +185,16 @@ function StoresUndMarktplaetze({
   stores,
   etsy,
   amazon,
+  abruf,
+  meldungen,
+  onCloseMeldungen,
 }: {
   stores: Awaited<ReturnType<typeof getStoreConnections>>;
   etsy: Awaited<ReturnType<typeof getEtsySettings>>;
   amazon: Awaited<ReturnType<typeof getAmazonSpSettings>>;
+  abruf: ReturnType<typeof useAmazonAbruf>;
+  meldungen: ImportMessage[];
+  onCloseMeldungen: () => void;
 }) {
   const store = (art: "googleplay" | "appstore") => stores.connections.find((c) => c.store === art);
   const storeFehler = stores.connections.some((c) => c.lastError);
@@ -218,7 +236,7 @@ function StoresUndMarktplaetze({
         offen={offen.amazon}
         onOffen={(neu) => setOffen((o) => ({ ...o, amazon: neu }))}
       >
-        <AmazonSpApiCard data={amazon} />
+        <AmazonSpApiCard data={amazon} abruf={abruf} meldungen={meldungen} onCloseMeldungen={onCloseMeldungen} />
       </EinklappAbschnitt>
     </section>
   );

@@ -106,7 +106,7 @@ function kartenAktionen(
     zuVerbindungen: () => void;
     hatVerbindungen: boolean;
     /** „Amazon Datenabruf“ an den Amazon-Karten, sobald der Zugang eingerichtet ist (#1947) */
-    amazon: { konten: Set<string>; starten: () => void; laeuft: boolean } | null;
+    amazon: { konten: Set<string>; starten: (wo: "abschnitt" | "seite") => void; laeuft: boolean } | null;
   },
 ): ActionMenuItem[] {
   const alle: ActionMenuItem = { key: "verbindungen", label: "Alle Verbindungen", trenner: true, onSelect: zuVerbindungen };
@@ -147,7 +147,8 @@ function BankPage() {
     von: "/bank",
   });
   const datei = useDateiImport(data);
-  const amazon = useAmazonAbruf(datei.setMessages);
+  // Ohne Zugang und Amazon-Konto fragt die Seite nicht nach dem Stand (#2042)
+  const amazon = useAmazonAbruf(datei.setMessages, Boolean(data.amazonAbruf && data.accounts.some((a) => a.provider === "amazon")));
   const hatAmazonKonto = data.accounts.some((a) => a.provider === "amazon");
   const amazonKonten = new Set(data.accounts.filter((a) => a.provider === "amazon").map((a) => a.id));
   const [nameFuer, setNameFuer] = useState<string | null>(null);
@@ -161,7 +162,7 @@ function BankPage() {
       nameUndZweck: setNameFuer,
       zuVerbindungen,
       hatVerbindungen,
-      amazon: data.amazonAbruf && hatAmazonKonto ? { konten: amazonKonten, starten: () => void amazon.start(), laeuft: amazon.laeuft } : null,
+      amazon: data.amazonAbruf && hatAmazonKonto ? { konten: amazonKonten, starten: amazon.start, laeuft: amazon.laeuft } : null,
     });
 
   const bestaetigen = useBestaetigen(sichtbar);
@@ -173,7 +174,7 @@ function BankPage() {
   const bereich = (
     <section key="abruf" className="bank-abruf" aria-label="Automatischer Abruf">
       {abruf.bereich}
-      <AmazonAbrufStatus abruf={amazon} />
+      <AmazonAbrufStatus abruf={amazon} mitAbbrechen />
       {datei.meldungen}
     </section>
   );

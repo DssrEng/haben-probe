@@ -223,6 +223,8 @@ test("Ohne Amazon-Konto kein Knopf; mit Konto holt der Abruf die Abrechnung, ges
     freigeben?.();
     const meldung = karte().getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze");
     await expect(meldung).toBeVisible();
+    // Ein Abruf, eine Anzeige: die Meldung steht genau einmal auf der Seite (#2042)
+    await expect(page.getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze")).toHaveCount(1);
     await karte().getByRole("button", { name: "Meldungen schließen" }).click();
     await expect(meldung).toHaveCount(0);
   } finally {
@@ -264,6 +266,7 @@ test("Abruf über die Zeile unter Verbindungen: Menüpunkt gesperrt, Fortschritt
     await expect(abrufbereich().getByText(/Report 1 von 1/)).toBeVisible();
     freigeben?.();
     await expect(abrufbereich().getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze")).toBeVisible();
+    await expect(page.getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze")).toHaveCount(1);
   } finally {
     freigeben?.();
   }
@@ -281,6 +284,8 @@ test("Abruf über die Karte auf der Bankseite; an einer anderen Karte steht der 
     await page.getByRole("button", { name: "Aktionen für Amazon.de" }).click();
     await page.getByRole("menuitem", { name: "Amazon Datenabruf" }).click();
     await expect(abrufbereich().getByText(/Report 1 von 1/)).toBeVisible();
+    // Am Start an der Karte fehlt der Abschnitt: Abbrechen steht neben der Statuszeile oben auf der Seite
+    await expect(abrufbereich().getByRole("button", { name: "Abbrechen" })).toBeVisible();
     freigeben?.();
     await expect(abrufbereich().getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze")).toBeVisible();
   } finally {

@@ -36,27 +36,33 @@ const NICHT_ABFRAGBAR = "Der Stand des Abrufs lässt sich nicht abfragen. Lade d
  * „Amazon Datenabruf“ (#1947): startet den Abruf im Hintergrund und hält seinen Fortschritt; der Stand wird alle 2 s
  * abgefragt, auch nach Neuladen der Seite. Der Abschnitt Amazon-Abrechnungen, die Zeilen unter Verbindungen und das ⋯ der
  * Amazon-Karte auf der Bankseite nutzen denselben Aufruf; die Meldungen am Ende gehen an `onMessages`.
+ *
+ * `aktiv` schaltet die Abfragen ab, solange es keinen Amazon-Zugang und kein Amazon-Konto gibt: Ohne Amazon soll keine
+ * offene Bankseite alle 5 s beim Server nachfragen.
  */
-export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void) {
+export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void, aktiv = true) {
   const router = useRouter();
   const starten = useServerFn(amazonDatenabrufStartenFn);
   const abfragen = useServerFn(amazonDatenabrufStandFn);
   const abbrechen = useServerFn(amazonDatenabrufAbbrechenFn);
   const [stand, setStand] = useState<Stand | null>(null);
+  /** Wo gestartet wurde: Abschnitt unten oder Seite oben (Zeile, Karte); dort steht dann der Fortschritt */
+  const [quelle, setQuelle] = useState<"abschnitt" | "seite" | null>(null);
   const laeuft = stand?.laeuft ?? false;
 
   useEffect(() => {
+    if (!aktiv) return;
     void abfragen()
       .then((s) => {
         if (s?.laeuft) setStand(s);
       })
       .catch(() => {});
-  }, [abfragen]);
+  }, [abfragen, aktiv]);
 
   // Läuft der Abruf an anderer Stelle (Abschnitt, Karte, andere Seite), soll ihn auch diese Seite zeigen: alle 5 s fragen,
   // solange hier nichts läuft
   useEffect(() => {
-    if (laeuft) return;
+    if (!aktiv || laeuft) return;
     const timer = setInterval(() => {
       void abfragen()
         .then((s) => {
@@ -65,7 +71,7 @@ export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void) 
         .catch(() => {});
     }, 5000);
     return () => clearInterval(timer);
-  }, [laeuft, abfragen]);
+  }, [aktiv, laeuft, abfragen]);
 
   useEffect(() => {
     if (!laeuft) return;
@@ -106,14 +112,18 @@ export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void) 
     };
   }, [laeuft, abfragen, onMessages, router]);
 
-  const start = useCallback(async () => {
-    onMessages([]);
-    try {
-      setStand(await starten());
-    } catch (error) {
-      onMessages([{ tone: "danger", text: errorMessage(error) }]);
-    }
-  }, [starten, onMessages]);
+  const start = useCallback(
+    async (wo: "abschnitt" | "seite") => {
+      setQuelle(wo);
+      onMessages([]);
+      try {
+        setStand(await starten());
+      } catch (error) {
+        onMessages([{ tone: "danger", text: errorMessage(error) }]);
+      }
+    },
+    [starten, onMessages],
+  );
 
   const abbrechenJetzt = useCallback(async () => {
     try {
@@ -124,16 +134,24 @@ export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void) 
     }
   }, [abbrechen, onMessages]);
 
-  return { laeuft, stand, abbrechenAngefragt: stand?.abbrechenAngefragt ?? false, start, abbrechen: abbrechenJetzt };
+  return { laeuft, stand, quelle, abbrechenAngefragt: stand?.abbrechenAngefragt ?? false, start, abbrechen: abbrechenJetzt };
 }
 
 export type AmazonAbruf = ReturnType<typeof useAmazonAbruf>;
 
 /** Knopf und Abbrechen; der Aufrufer entscheidet, wo der Fortschritt steht */
-export function AmazonDatenabrufKnopf({ abruf, disabled = false }: { abruf: AmazonAbruf; disabled?: boolean }) {
+export function AmazonDatenabrufKnopf({
+  abruf,
+  disabled = false,
+  quelle = "abschnitt",
+}: {
+  abruf: AmazonAbruf;
+  disabled?: boolean;
+  quelle?: "abschnitt" | "seite";
+}) {
   return (
     <>
-      <button type="button" className="btn" disabled={disabled || abruf.laeuft} onClick={() => void abruf.start()}>
+      <button type="button" className="btn" disabled={disabled || abruf.laeuft} onClick={() => void abruf.start(quelle)}>
         {abruf.laeuft ? "Amazon Datenabruf läuft …" : "Amazon Datenabruf"}
       </button>
       {abruf.laeuft && (
@@ -146,29 +164,48 @@ export function AmazonDatenabrufKnopf({ abruf, disabled = false }: { abruf: Amaz
 }
 
 /** Menüpunkt „Amazon Datenabruf“ für Zeile und Karte; während des Laufs gesperrt und mit „läuft …“ (#1947) */
-export function amazonMenuePunkt(amazon: { starten: () => void; laeuft: boolean }): ActionMenuItem {
+export function amazonMenuePunkt(amazon: { starten: (wo: "abschnitt" | "seite") => void; laeuft: boolean }): ActionMenuItem {
   return {
     key: "amazon",
     label: amazon.laeuft ? "Amazon Datenabruf läuft …" : "Amazon Datenabruf",
     disabled: amazon.laeuft,
-    onSelect: amazon.starten,
+    onSelect: () => amazon.starten("seite"),
   };
 }
 
-/** Fortschritt des Abrufs: die Phase für die Live-Region, „zuletzt“ darunter; null, solange nichts läuft */
-export function AmazonAbrufStatus({ abruf, ausrichtung }: { abruf: AmazonAbruf; ausrichtung?: "left" | "right" }): ReactNode {
+/**
+ * Fortschritt des Abrufs: die Phase für die Live-Region, „zuletzt“ darunter; null, solange nichts läuft.
+ * `mitAbbrechen` setzt den Knopf daneben — dort, wo es sonst kein Abbrechen gibt (Karte auf der Bankseite).
+ */
+export function AmazonAbrufStatus({
+  abruf,
+  ausrichtung,
+  mitAbbrechen = false,
+}: {
+  abruf: AmazonAbruf;
+  ausrichtung?: "left" | "right";
+  mitAbbrechen?: boolean;
+}): ReactNode {
   if (!abruf.laeuft || !abruf.stand) return null;
   const text = laufText(abruf.stand);
+  const seite = ausrichtung ?? "left";
   return (
-    <>
-      <p className="small muted" role="status" style={{ margin: 0, textAlign: ausrichtung ?? "left" }}>
-        {text.phase}
-      </p>
-      {text.zuletzt && (
-        <p className="small muted" style={{ margin: 0, textAlign: ausrichtung ?? "left" }}>
-          zuletzt: {text.zuletzt}
+    <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: seite === "right" ? "flex-end" : "flex-start", flexWrap: "wrap" }}>
+      <div>
+        <p className="small muted" role="status" style={{ margin: 0, textAlign: seite }}>
+          {text.phase}
         </p>
+        {text.zuletzt && (
+          <p className="small muted" style={{ margin: 0, textAlign: seite }}>
+            zuletzt: {text.zuletzt}
+          </p>
+        )}
+      </div>
+      {mitAbbrechen && (
+        <button type="button" className="btn btn-sm" disabled={abruf.abbrechenAngefragt} onClick={() => void abruf.abbrechen()}>
+          Abbrechen
+        </button>
       )}
-    </>
+    </div>
   );
 }
