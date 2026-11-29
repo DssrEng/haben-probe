@@ -87,16 +87,19 @@ export async function parkart(tx: Tx, documentId: string): Promise<"vorsteuer" |
 /**
  * Erledigter Betrag, der die Vorsteuer berichtigt: Zuordnungen, Verrechnungen und Kursdifferenzen, ohne ausgebuchtes
  * Skonto und ohne Kursdifferenzen vor `ausfuehrung` (sie ziehen nichts: Sie sind keine Zahlung, § 16 Abs. 6 UStG).
- * Vorzeichen wie in `settledOn` (Gutschrift positiv).
+ * Mit `vor` nur Ausgleiche vor diesem Tag, an ihrem Wirktag (§ 13b, #2181: Was erst nach der Ausführung gezahlt ist, ist
+ * keine Vorauszahlung, auch wenn es zuerst zugeordnet wurde). Vorzeichen wie in `settledOn` (Gutschrift positiv).
  */
-export async function steuerlichAusgeglichen(tx: Tx, documentId: string, ausfuehrung: string | null): Promise<number> {
+export async function steuerlichAusgeglichen(tx: Tx, documentId: string, ausfuehrung: string | null, vor: string | null = null): Promise<number> {
   const [row] = await tx.execute<{ summe: number }>(sql`
     select coalesce(sum(amount), 0)::int as summe from (
-      select amount from allocations where document_id = ${documentId}
-      union all select amount from document_settlements where document_id = ${documentId}
-      union all select amount from write_offs where document_id = ${documentId} and kind <> 'skontoErhalten'
+      select a.amount, coalesce(a.date, t.booking_date) as date
+        from allocations a join bank_transactions t on t.id = a.transaction_id where a.document_id = ${documentId}
+      union all select amount, date from document_settlements where document_id = ${documentId}
+      union all select amount, date from write_offs where document_id = ${documentId} and kind <> 'skontoErhalten'
         and not (kind = 'kursdifferenz' and ${ausfuehrung}::date is not null and date < ${ausfuehrung}::date)
-    ) ausgeglichen`);
+    ) ausgeglichen
+    where ${vor}::date is null or date < ${vor}::date`);
   return Number(row?.summe ?? 0);
 }
 
