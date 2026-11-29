@@ -13,6 +13,8 @@ import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 const LAEUFE = 40;
 const AUFWAERMEN = 3;
 const ZIEL_MS = 100;
+/** Genau der gesuchte Betrag „1.190,00“ in Cent; steht in je 1 % der Rechnungen und Belege, 1 ‰ der Umsätze und Buchungen */
+const BETRAG = 119_000;
 
 /** Wörter für Positionen und Texte; jedes steckt in vielen Zeilen, damit auch häufige Begriffe gemessen werden */
 const WORTE = [
@@ -49,12 +51,15 @@ async function mengenAus617(sql: postgres.Sql) {
     await tx`insert into invoices (id, status, issue_date, contact_id, buyer, seller, format, payment_term_days, due_date, intro, note, gross)
       select md5('inv' || i)::uuid, 'draft', date '2020-01-01' + (i % 2000), md5('k' || (1 + i % 5000))::uuid, jsonb_build_object('name', 'Kunde ' || (1 + i % 5000)),
         '{}'::jsonb, 'zugferd', 14, date '2020-01-15' + (i % 2000),
-        'Wir berechnen für ' || (${WORTE}::text[])[1 + i % 10] || ' wie vereinbart.', 'Zahlbar innerhalb 14 Tagen. ' || md5(i::text), (i * 37) % 500000
+        'Wir berechnen für ' || (${WORTE}::text[])[1 + i % 10] || ' wie vereinbart.', 'Zahlbar innerhalb 14 Tagen. ' || md5(i::text), case when i % 100 = 0 then ${BETRAG} else (i * 37) % 500000 end
       from generate_series(1, 10000) i`;
     await tx`insert into invoice_lines (invoice_id, position, description, detail, item_number, quantity, unit, unit_price, tax_rate, net)
       select md5('inv' || i)::uuid, p, (${WORTE}::text[])[1 + (i + p) % 10] || ' ' || (i % 97), 'Ausführung laut Auftrag ' || md5(p::text || i), 'ART-' || ((i * p) % 3000),
         1000, 'Std.', 10000, 1900, 10000
       from generate_series(1, 10000) i, generate_series(1, 3) p`;
+    // Jede zweite Rechnung festgeschrieben, nach ihren Positionen: Nur diese sieht die Steuerberatung
+    await tx`update invoices set status = 'final', number = 'RE-' || substr(id::text, 1, 8) || '-' || substr(id::text, 25), locked_at = now()
+      where id in (select md5('inv' || i)::uuid from generate_series(2, 10000, 2) i)`;
     await tx`insert into quotes (id, status, issue_date, valid_until, contact_id, buyer, seller, intro, note, gross)
       select md5('q' || i)::uuid, 'draft', date '2020-01-01' + (i % 2000), date '2020-02-01' + (i % 2000), md5('k' || (1 + i % 5000))::uuid,
         jsonb_build_object('name', 'Kunde ' || (1 + i % 5000)), '{}'::jsonb, 'Gern bieten wir an: ' || (${WORTE}::text[])[1 + i % 10], '', (i * 41) % 500000
@@ -63,7 +68,7 @@ async function mengenAus617(sql: postgres.Sql) {
       select md5('q' || i)::uuid, p, (${WORTE}::text[])[1 + (i + p) % 10], 1000, 'Std.', 10000, 1900, 10000 from generate_series(1, 2000) i, generate_series(1, 3) p`;
     await tx`insert into documents (id, supplier_name, invoice_number, filename, mime_type, size, sha256, document_date, gross, note)
       select md5('doc' || i)::uuid, 'Lieferant ' || (i % 800), 'LR-' || i, 'beleg-' || i || '.pdf', 'application/pdf', 1, md5(i::text), date '2020-01-01' + (i % 2000),
-        (i * 13) % 300000, case when i % 5 = 0 then 'Für ' || (${WORTE}::text[])[1 + i % 10] else '' end
+        case when i % 100 = 0 then ${BETRAG} else (i * 13) % 300000 end, case when i % 5 = 0 then 'Für ' || (${WORTE}::text[])[1 + i % 10] else '' end
       from generate_series(1, 20000) i`;
     await tx`insert into document_splits (document_id, position, description, tax_rate, net, tax)
       select md5('doc' || i)::uuid, p, (${WORTE}::text[])[1 + (i * p) % 10] || ' ' || md5(i::text), 1900, 100, 19 from generate_series(1, 20000) i, generate_series(1, 2) p`;
@@ -71,14 +76,15 @@ async function mengenAus617(sql: postgres.Sql) {
     const [abruf] = await tx`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
       values (${konto!.id}, 'messung.csv', 'sha-messung', 'csv', 100000, 0) returning id`;
     await tx`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, counterparty_iban, purpose, dedup_hash)
-      select ${konto!.id}, ${abruf!.id}, date '2020-01-01' + (i % 2000), i - 50000, 'Gegenseite ' || (i % 5000),
+      select ${konto!.id}, ${abruf!.id}, date '2020-01-01' + (i % 2000), case when i % 1000 = 0 then ${BETRAG} else i - 50000 end, 'Gegenseite ' || (i % 5000),
         'DE' || lpad(i::text, 20, '0'), 'Verwendung ' || md5(i::text), 'messung-' || i
       from generate_series(1, 100000) i`;
     await tx`insert into journal_entries (id, date, description, source_type, source_id, kontenrahmen)
       select md5('je' || i)::uuid, date '2020-01-01' + (i % 2000), 'Buchung ' || md5(i::text), 'manuell', gen_random_uuid(), 'SKR03'
       from generate_series(1, 100000) i`;
     await tx`insert into journal_lines (entry_id, account, debit, credit)
-      select md5('je' || i)::uuid, a.account, case when a.debit > 0 then a.debit + i else 0 end, case when a.credit > 0 then a.credit + i else 0 end
+      select md5('je' || i)::uuid, a.account, case when a.debit = 0 then 0 when i % 1000 = 0 then ${BETRAG} else a.debit + i end,
+        case when a.credit = 0 then 0 when i % 1000 = 0 then ${BETRAG} else a.credit + i end
       from generate_series(1, 100000) i, (values ('4930', 5000, 0), ('1200', 0, 5000)) a(account, debit, credit)`;
     await tx`update journal_entries set locked_at = now() where locked_at is null`;
   });
