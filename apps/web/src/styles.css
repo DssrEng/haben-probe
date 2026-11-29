@@ -504,6 +504,29 @@ code { overflow-wrap: anywhere; }
 .auswahl-wert { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auswahl-platzhalter { color: var(--muted); }
 .auswahl .combobox-popup { max-height: min(560px, 70dvh); }
+.combobox-popup { max-width: calc(100vw - 16px); }
+/* Blatt von unten am Handy (OptionsBlatt.tsx, bis 640px wie der ConfirmDialog): Es steht im DOM im Feld und erbt dessen
+   Schrift, darum setzt es Farbe und Größe selbst. Unten endet es über der Bildschirmtastatur (--blatt-unten, --blatt-hoehe) */
+.optionsblatt { position: fixed; inset: auto 0 var(--blatt-unten, 0) 0; width: 100%; max-width: none; max-height: calc(var(--blatt-hoehe, 100dvh) - 24px); margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; font-size: 14px; color: var(--ink); background: var(--surface); box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2); overflow: hidden; }
+.optionsblatt[open] { display: flex; flex-direction: column; }
+/* Mit Suche gleich hoch, während die Treffer wechseln; Suchfeld oben und Aktionen unten stehen, nur die Liste rollt */
+.optionsblatt.mit-suche { height: calc(var(--blatt-hoehe, 100dvh) - 24px); }
+.optionsblatt::backdrop { background: rgb(0 0 0 / 0.4); }
+.optionsblatt .sheet-grip { display: flex; }
+.optionsblatt-kopf { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 8px; }
+.optionsblatt-kopf > h2 { margin: 0; font-size: 18px; color: var(--ink); touch-action: none; }
+.optionsblatt.mit-suche .optionsblatt-kopf { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+/* Das Suchfeld steht im DOM in .combobox, deren Regel für das Feld (Pfeil, Platz rechts) hier nicht gilt */
+.optionsblatt input.optionsblatt-suche[role="combobox"] { appearance: none; width: 100%; min-height: 44px; padding: 0 12px; background-image: none; border-color: var(--accent); }
+.optionsblatt .combobox-popup.im-blatt { position: static; flex: 1 1 auto; min-height: 0; max-width: none; max-height: none; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.optionsblatt .combobox-popup.im-blatt > [role="listbox"] { padding: 4px 8px calc(16px + env(safe-area-inset-bottom)); }
+.optionsblatt .combobox-popup.im-blatt > [role="listbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Hat die Liste im Blatt den Fokus nur nach einem Tipp, zeigt allein der Haken den Wert; die Fläche gehört zur Tastatur */
+.optionsblatt [role="listbox"][tabindex]:not(:focus-visible) .combobox-option.active { background: transparent; }
+.optionsblatt .optionsliste-fuss { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+.optionsblatt .combobox-popup.im-blatt > [role="listbox"]:has(+ .optionsliste-fuss) { padding-bottom: 4px; }
+/* Die Seite hinter dem Blatt rollt nicht mit */
+html:has(.optionsblatt[open]) { overflow: hidden; }
 /* Löschen, Entfernen, Stornieren, Widerrufen */
 .btn-danger { color: var(--danger-ink); border-color: color-mix(in srgb, var(--danger-ink) 45%, var(--line-strong)); }
 .btn-danger:hover:not(:disabled) { color: var(--danger-ink); border-color: var(--danger-ink); background: var(--danger-soft); }

@@ -14,6 +14,7 @@ import {
   type OptionsAktion,
   zeilenMitAktionen,
 } from "./Optionsliste.tsx";
+import { feldnameVon, OptionsBlatt, useBlatt } from "./OptionsBlatt.tsx";
 
 export interface AuswahlOption {
   value: string;
@@ -39,6 +40,9 @@ export interface AuswahlGruppe {
  * dahinter (`Field` gibt dem `<label>` die id `<id>-label`), damit die Suche nach dem Feldnamen auch bei offener Liste
  * nur den Knopf findet. Ohne `Field` nennt `label` den Namen des Knopfs. `onProbe` bekommt den Eintrag unter Pfeiltasten
  * oder Maus und null, wenn wieder `value` gilt (gewählt, Esc, Liste zu).
+ *
+ * Am Handy (`useBlatt`) öffnet die Liste als Blatt von unten (`OptionsBlatt`); darin hat die Liste selbst den Fokus und
+ * dieselben Tasten, beim Schließen kehrt er zum Knopf zurück.
  */
 export function Auswahl({
   id,
@@ -83,9 +87,13 @@ export function Auswahl({
   symbole?: ReactNode[];
 }) {
   const listId = useId();
+  const blattId = useId();
   const huelle = useRef<HTMLDivElement>(null);
   // Wer zuletzt bewegt hat: Tastatur zeigt am aktiven Eintrag den Fokusring, die Maus nur die Tönung
   const [tastatur, setTastatur] = useState(false);
+  const knopf = useRef<HTMLButtonElement>(null);
+  const listeRef = useRef<HTMLDivElement>(null);
+  const blatt = useBlatt();
   const vomLabel = useLabelKlick(id);
 
   const listenGruppen = zuGruppen(gruppen ?? [{ titel: "", optionen: optionen ?? [] }], value);
@@ -107,12 +115,40 @@ export function Auswahl({
       document.getElementById(optionId(listId, liste.aktiv))?.closest(".combobox-option")?.scrollIntoView({ block: "nearest" });
   }, [liste.offen, liste.aktiv, listId]);
 
+  // Das Blatt steht im DOM in der Hülle; einen Tipp daneben fängt es selbst
   useKlickDaneben(huelle, liste.offen, () => liste.schritt({ typ: "abbrechen" }));
 
   const onKeyDown = useAuswahlTasten(liste, zeilen, gewaehlt);
 
   const anzeige = eintraege[gewaehlt]?.label ?? value;
   const feldname = useFeldname(id, label, liste.offen);
+  const abbrechen = () => liste.schritt({ typ: "abbrechen" });
+  const optionsliste = liste.offen && (
+    <Optionsliste
+      id={listId}
+      label={`${feldname} Einträge`.trim()}
+      gruppen={listenGruppen}
+      aktiv={liste.aktiv}
+      onWaehle={(zeile) => liste.schritt({ typ: "waehlen", zeile })}
+      onUeberfahren={(zeile) => liste.schritt({ typ: "bewegen", zeile })}
+      inhalt={inhalt}
+      haken
+      tastatur={tastatur}
+      leer={<p className="combobox-note">Keine Einträge</p>}
+      aktionen={aktionen}
+      steuerung={
+        blatt
+          ? {
+              ref: listeRef,
+              onKeyDown: (event) => {
+                setTastatur(true);
+                onKeyDown(event);
+              },
+            }
+          : undefined
+      }
+    />
+  );
   return (
     <div
       ref={huelle}
@@ -123,16 +159,16 @@ export function Auswahl({
       }}
     >
       <button
+        ref={knopf}
         type="button"
         id={id}
         role="combobox"
         aria-label={label}
-        aria-haspopup="listbox"
+        // Am Handy öffnet ein Blatt (Dialog), darin hat die Liste den Fokus
+        aria-haspopup={blatt ? "dialog" : "listbox"}
         aria-expanded={liste.offen}
-        aria-controls={
-          liste.offen ? [eintraege.length > 0 && listId, aktionen.length > 0 && aktionenId(listId)].filter(Boolean).join(" ") || undefined : undefined
-        }
-        aria-activedescendant={liste.offen && liste.aktiv >= 0 ? optionId(listId, liste.aktiv) : undefined}
+        aria-controls={ariaControls(liste.offen, blatt ? [blattId] : [eintraege.length > 0 && listId, aktionen.length > 0 && aktionenId(listId)])}
+        aria-activedescendant={!blatt && liste.offen && liste.aktiv >= 0 ? optionId(listId, liste.aktiv) : undefined}
         aria-describedby={describedBy}
         aria-invalid={invalid}
         aria-required={required || undefined}
@@ -159,28 +195,20 @@ export function Auswahl({
           liste.schritt(liste.offen ? { typ: "abbrechen" } : { typ: "oeffnen", zeile: Math.max(gewaehlt, 0) });
         }}
         onBlur={(event) => {
-          // In die Fußzeile darf der Fokus wandern, ohne dass die Liste schließt
-          if (huelle.current?.contains(event.relatedTarget as Node | null)) return;
+          // In die Fußzeile und ins Blatt darf der Fokus wandern, ohne dass die Liste schließt
+          if (blatt || huelle.current?.contains(event.relatedTarget as Node | null)) return;
           if (liste.offen) liste.schritt({ typ: "abbrechen" });
         }}
       >
         <span className={anzeige ? "auswahl-wert" : "auswahl-wert auswahl-platzhalter"}>{anzeige || platzhalter}</span>
       </button>
       <FeldEnde symbole={symbole} />
-      {liste.offen && (
-        <Optionsliste
-          id={listId}
-          label={`${feldname} Einträge`.trim()}
-          gruppen={listenGruppen}
-          aktiv={liste.aktiv}
-          onWaehle={(zeile) => liste.schritt({ typ: "waehlen", zeile })}
-          onUeberfahren={(zeile) => liste.schritt({ typ: "bewegen", zeile })}
-          inhalt={inhalt}
-          haken
-          tastatur={tastatur}
-          leer={<p className="combobox-note">Keine Einträge</p>}
-          aktionen={aktionen}
-        />
+      {blatt && optionsliste ? (
+        <OptionsBlatt id={blattId} titel={feldname} startFokus={listeRef} zurueck={knopf} onSchliessen={abbrechen}>
+          {optionsliste}
+        </OptionsBlatt>
+      ) : (
+        optionsliste
       )}
     </div>
   );
@@ -215,6 +243,9 @@ function useKlickDaneben(huelle: RefObject<HTMLElement | null>, offen: boolean, 
   }, [huelle, offen]);
 }
 
+/** `aria-controls` nur bei offener Liste, mit den ids, die es gibt */
+const ariaControls = (offen: boolean, ids: (string | false)[]) => (offen ? ids.filter(Boolean).join(" ") || undefined : undefined);
+
 /** Die Optionen als Gruppen der Optionsliste; der Schlüssel eines Eintrags ist sein Wert */
 function zuGruppen(gruppen: AuswahlGruppe[], value: string | null): OptionsGruppe[] {
   return gruppen.map((gruppe, index) => ({
@@ -246,7 +277,7 @@ function useAuswahlTasten(liste: ReturnType<typeof useOptionsliste>, zeilen: Zei
     liste.schritt(liste.offen ? { typ: "bewegen", zeile: ziel } : { typ: "oeffnen", zeile: ziel });
   }
 
-  return function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+  return function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.nativeEvent.isComposing) return;
     const taste = auswahlTaste(
       event.key,

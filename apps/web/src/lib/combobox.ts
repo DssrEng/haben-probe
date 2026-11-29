@@ -99,3 +99,13 @@ export function listKey(
   if (key === "Tab" && commitOnTab && active >= 0 && active !== createIndex) return { action: "commit", row: active, prevent: false };
   return null;
 }
+
+/**
+ * Taste im Feld, wenn es am Handy nur das Blatt mit dem Suchfeld öffnet (Combobox.tsx): Ein druckbares Zeichen öffnet und
+ * beginnt die Suche damit, Pfeil hoch oder runter öffnen. null heißt: Das Feld verbraucht die Taste nicht (Enter, Tab).
+ */
+export function blattFeldTaste(key: string, mod: { alt: boolean; ctrl: boolean; meta: boolean }): { zeichen?: string } | null {
+  if (key.length === 1 && !mod.alt && !mod.ctrl && !mod.meta) return { zeichen: key };
+  if (key === "ArrowDown" || key === "ArrowUp") return {};
+  return null;
+}

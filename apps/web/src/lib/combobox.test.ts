@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMBOBOX_LIMIT, defaultRow, listKey, moveActive, sameEntry, searchOptions } from "./combobox.ts";
+import { blattFeldTaste, COMBOBOX_LIMIT, defaultRow, listKey, moveActive, sameEntry, searchOptions } from "./combobox.ts";
 
 interface Kunde {
   name: string;
@@ -166,5 +166,26 @@ describe("listKey", () => {
   it("lässt bei geschlossener Liste Enter, Escape und Tab durch, ebenso andere Tasten", () => {
     for (const key of ["Enter", "Escape", "Tab"]) expect(listKey(key, false, zu)).toBeNull();
     expect(listKey("a", false, offen)).toBeNull();
+  });
+});
+
+describe("blattFeldTaste: Feld am Handy, das nur das Blatt öffnet", () => {
+  const ohne = { alt: false, ctrl: false, meta: false };
+
+  it("öffnet mit einem Zeichen und beginnt die Suche damit, auch mit der Leertaste", () => {
+    expect(blattFeldTaste("N", ohne)).toEqual({ zeichen: "N" });
+    expect(blattFeldTaste(" ", ohne)).toEqual({ zeichen: " " });
+  });
+
+  it("öffnet mit den Pfeilen ohne Zeichen", () => {
+    expect(blattFeldTaste("ArrowDown", ohne)).toEqual({});
+    expect(blattFeldTaste("ArrowUp", { ...ohne, alt: true })).toEqual({});
+  });
+
+  it("lässt Enter, Tab und Kürzel mit Strg oder Befehlstaste durch", () => {
+    expect(blattFeldTaste("Enter", ohne)).toBeNull();
+    expect(blattFeldTaste("Tab", ohne)).toBeNull();
+    expect(blattFeldTaste("a", { ...ohne, ctrl: true })).toBeNull();
+    expect(blattFeldTaste("v", { ...ohne, meta: true })).toBeNull();
   });
 });

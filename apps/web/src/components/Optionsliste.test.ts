@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ImBlatt, OptionsBlatt } from "./OptionsBlatt.tsx";
 import { type OptionsGruppe, Optionsliste } from "./Optionsliste.tsx";
 
 function render(gruppen: OptionsGruppe[], extra: Partial<Parameters<typeof Optionsliste>[0]> = {}) {
@@ -103,5 +104,66 @@ describe("Optionsliste", () => {
     const html = render([{ key: "g", eintraege: [] }], { leer: createElement("p", null, "Keine Treffer") });
     expect(html).not.toContain('role="listbox"');
     expect(html).toContain("<p>Keine Treffer</p>");
+  });
+});
+
+describe("Optionsliste im Blatt am Handy", () => {
+  const gruppen: OptionsGruppe[] = [
+    {
+      key: "g",
+      eintraege: [
+        { key: "a", label: "Regulär", gewaehlt: true },
+        { key: "b", label: "EU" },
+      ],
+    },
+  ];
+
+  it("misst im Blatt keine Lage am Feld und nimmt mit `steuerung` selbst den Fokus", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        ImBlatt.Provider,
+        { value: true },
+        createElement(Optionsliste, {
+          id: "l",
+          label: "Umsatzsteuer Einträge",
+          gruppen,
+          aktiv: 1,
+          onWaehle: () => {},
+          steuerung: { ref: null, onKeyDown: () => {} },
+        }),
+      ),
+    );
+    expect(html).toContain('class="combobox-popup im-blatt"');
+    expect(html).toContain('<div id="l" role="listbox" aria-label="Umsatzsteuer Einträge" tabindex="0" aria-activedescendant="l-1">');
+  });
+
+  it("bleibt ohne `steuerung` eine Liste ohne eigenen Fokus, wie am Desktop", () => {
+    const html = render(gruppen);
+    expect(html).toContain('<div id="l" role="listbox" aria-label="Umsatzsteuer Einträge">');
+    expect(html).not.toContain("im-blatt");
+  });
+
+  it("nennt das Blatt nach seinem Titel, dem Feldnamen, mit Griff und Kopf vor der Liste", () => {
+    const ref = { current: null };
+    const html = renderToStaticMarkup(
+      createElement(
+        OptionsBlatt,
+        {
+          id: "b",
+          titel: "Kunde",
+          mitSuche: true,
+          kopf: createElement("input", { "aria-label": "Kunde suchen" }),
+          startFokus: ref,
+          zurueck: ref,
+          onSchliessen: () => {},
+        },
+        createElement(Optionsliste, { id: "l", label: "Treffer", gruppen, aktiv: -1, onWaehle: () => {} }),
+      ),
+    );
+    const titel = /<h2 id="([^"]+)"/.exec(html)?.[1];
+    expect(html).toContain(`<dialog id="b" class="optionsblatt mit-suche" aria-labelledby="${titel}">`);
+    expect(html).toMatch(
+      /<div class="optionsblatt-kopf"><div class="sheet-grip" aria-hidden="true"[^>]*><\/div><h2 [^>]*>Kunde<\/h2><input aria-label="Kunde suchen"\/><\/div><div class="combobox-popup im-blatt"/,
+    );
   });
 });

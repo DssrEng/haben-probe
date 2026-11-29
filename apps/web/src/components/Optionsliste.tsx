@@ -1,6 +1,8 @@
-import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEventHandler, type MouseEvent, type ReactNode, type Ref, useContext, useRef, useState } from "react";
 import { type ListeEreignis, type ListeZustand, listeSchritt, type Zeile } from "../lib/optionsliste.ts";
+import { useListenLage } from "../lib/use-listen-lage.ts";
 import { Icon, type IconName } from "./Icon.tsx";
+import { ImBlatt } from "./OptionsBlatt.tsx";
 
 /** Ein Eintrag der Liste */
 export interface OptionsEintrag {
@@ -42,6 +44,12 @@ export const zeilenMitAktionen = (eintraege: readonly OptionsEintrag[], aktionen
   ...zeilenVon(eintraege),
   ...aktionen.map((aktion) => ({ key: aktion.key, label: aktion.label, gesperrt: false, aktion: true as const })),
 ];
+
+/** Nimmt die Liste selbst den Fokus: ihr Ref und ihre Tasten; `aria-activedescendant` folgt `aktiv` */
+export interface ListenSteuerung {
+  ref: Ref<HTMLDivElement>;
+  onKeyDown: KeyboardEventHandler<HTMLDivElement>;
+}
 
 /** Einträge unter einer Überschrift; ohne `titel` stehen sie ohne Gruppe in der Liste */
 export interface OptionsGruppe {
@@ -110,6 +118,9 @@ export function useOptionsliste({
  * es `undefined` zurück, gilt die Vorgabe (Bezeichnung und `meta`). Die Aktionen stehen in der Fußzeile, einer eigenen
  * Gruppe „Aktionen“ unter der Liste, keine Optionen: Enter nach einer Suche übernimmt so immer einen Treffer und legt nie
  * etwas an. Sie zählen als Zeilen nach den Optionen (`optionId(id, optionen + k)`), Pfeiltasten erreichen sie.
+ *
+ * Am Desktop ist sie ein Popover am Feld (`useListenLage`: nach oben, nach links); in einem `OptionsBlatt` am Handy steht
+ * sie im Blatt und misst nichts.
  */
 export function Optionsliste({
   id,
@@ -125,6 +136,7 @@ export function Optionsliste({
   leer,
   hinweise,
   aktionen = [],
+  steuerung,
   className,
 }: {
   /** id der Liste; die Zeilen heißen `optionId(id, zeile)` */
@@ -147,6 +159,8 @@ export function Optionsliste({
   aktionen?: readonly OptionsAktion[];
   /** Die Tastatur hat den aktiven Eintrag angesteuert: Er trägt dann den Fokusring, mit der Maus nur die Tönung */
   tastatur?: boolean;
+  /** Die Liste selbst nimmt den Fokus, etwa im Blatt der Auswahl, wo der Knopf dahinter liegt: Tasten und aktive Zeile */
+  steuerung?: ListenSteuerung;
   className?: string;
 }) {
   let zeile = 0;
@@ -166,21 +180,31 @@ export function Optionsliste({
     );
   };
   const leerListe = gruppen.every((gruppe) => gruppe.eintraege.length === 0);
-  const { ref, lage } = useLage();
+  const imBlatt = useContext(ImBlatt);
+  const { ref, lage } = useListenLage(!imBlatt);
   return (
     // Ein Klick in die Liste nimmt dem Feld nicht den Fokus, sonst schlösse sie vor dem Klick
     <div
       ref={ref}
-      className={["combobox-popup", lage?.oben && "oben", haken && "optionsliste-mit-haken", tastatur && "optionsliste-tastatur", className]
+      className={["combobox-popup", imBlatt && "im-blatt", lage?.oben && "oben", haken && "optionsliste-mit-haken", tastatur && "optionsliste-tastatur", className]
         .filter(Boolean)
         .join(" ")}
-      style={lage ? { maxHeight: lage.maxHeight } : undefined}
+      style={lage ? { maxHeight: lage.maxHeight, translate: lage.links ? `${lage.links}px 0` : undefined } : undefined}
       onMouseDown={(event) => event.preventDefault()}
     >
       {leerListe ? (
         leer
       ) : (
-        <div id={id} role="listbox" aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy}>
+        <div
+          id={id}
+          ref={steuerung?.ref}
+          role="listbox"
+          aria-label={labelledBy ? undefined : label}
+          aria-labelledby={labelledBy}
+          tabIndex={steuerung ? 0 : undefined}
+          aria-activedescendant={steuerung && aktiv >= 0 ? optionId(id, aktiv) : undefined}
+          onKeyDown={steuerung?.onKeyDown}
+        >
           {gruppen.map((gruppe) =>
             gruppe.titel ? (
               <div key={gruppe.key} role="group" aria-labelledby={`${id}-${gruppe.key}`} className="optionsliste-gruppe">
@@ -292,68 +316,6 @@ function OptionsZeile({
       {markiert}
     </div>
   );
-}
-
-/** Unter diese Höhe wird die Liste nicht gekürzt, auch wenn sie dann über den Rand reicht */
-const MIN_HOEHE = 160;
-
-type Lage = { oben: boolean; maxHeight: number };
-
-/**
- * Sichtbarer Bereich: das Fenster ohne Seitenkopf und Aktionsleiste (`scroll-padding` an `html`, styles.css), enger, wo ein
- * Vorfahr rollt und die Liste abschneidet, etwa die Spalte Gestaltung der Vorschau. Dialoge mit eigener Lage: #2222
- */
-function sichtbarerBereich(feld: HTMLElement) {
-  const html = getComputedStyle(document.documentElement);
-  const bereich = { top: Number.parseFloat(html.scrollPaddingTop) || 0, bottom: window.innerHeight - (Number.parseFloat(html.scrollPaddingBottom) || 0) };
-  for (let vorfahr = feld.parentElement; vorfahr && vorfahr !== document.body; vorfahr = vorfahr.parentElement) {
-    const kante = /auto|scroll/.test(getComputedStyle(vorfahr).overflowY) ? vorfahr.getBoundingClientRect() : null;
-    if (kante) Object.assign(bereich, { top: Math.max(bereich.top, kante.top), bottom: Math.min(bereich.bottom, kante.bottom) });
-  }
-  return bereich;
-}
-
-/** Wohin die Liste aufklappt: unter das Feld, solange dort Platz ist, sonst nach oben, wenn dort mehr ist; die Höhe endet am Rand des sichtbaren Bereichs */
-function messeLage(popup: HTMLElement, feld: HTMLElement, hoechstens: number): Lage {
-  const bereich = sichtbarerBereich(feld);
-  const rand = feld.getBoundingClientRect();
-  const unten = bereich.bottom - rand.bottom - 4;
-  const oben = rand.top - bereich.top - 4;
-  const nachOben = Math.min(popup.scrollHeight, hoechstens) > unten && oben > unten;
-  return { oben: nachOben, maxHeight: Math.min(hoechstens, Math.max(Math.floor(nachOben ? oben : unten), MIN_HOEHE)) };
-}
-
-/** Die Lage der offenen Liste, neu gemessen, wenn die Seite rollt oder das Fenster die Größe ändert */
-function useLage() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [lage, setLage] = useState<Lage | null>(null);
-  useLayoutEffect(() => {
-    const popup = ref.current;
-    const feld = popup?.parentElement;
-    if (!popup || !feld) return;
-    const messen = () => {
-      // Die Obergrenze aus dem CSS (etwa 70dvh) ändert sich mit dem Fenster, beim Drehen des Handys: ohne die gemessene
-      // Höhe am Element lesen, gleich danach steht sie wieder dort, ohne dass der Browser dazwischen zeichnet
-      const gemessen = popup.style.maxHeight;
-      popup.style.maxHeight = "";
-      const hoechstens = Number.parseFloat(getComputedStyle(popup).maxHeight) || Number.POSITIVE_INFINITY;
-      popup.style.maxHeight = gemessen;
-      const naechste = messeLage(popup, feld, hoechstens);
-      setLage((bisher) => (bisher?.oben === naechste.oben && bisher.maxHeight === naechste.maxHeight ? bisher : naechste));
-    };
-    messen();
-    // Rollt die Liste selbst, bleibt die Lage; nur Rollen um sie herum verschiebt das Feld
-    const beimRollen = (event: Event) => {
-      if (!popup.contains(event.target as Node)) messen();
-    };
-    window.addEventListener("scroll", beimRollen, { capture: true, passive: true });
-    window.addEventListener("resize", messen);
-    return () => {
-      window.removeEventListener("scroll", beimRollen, { capture: true });
-      window.removeEventListener("resize", messen);
-    };
-  }, []);
-  return { ref, lage };
 }
 
 /** Die Fußzeile mit den Aktionen; die Zeilen zählen nach den Optionen weiter */
