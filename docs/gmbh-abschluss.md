@@ -57,7 +57,7 @@ Oben auf der Seite steht der Ablauf in fünf Schritten, darunter der nächste Sc
 1. **Offene Punkte klären:** was unter **Offene Punkte** den Abschluss sperrt.
 2. **Steuern:** Hebesatz und Verlustvorträge speichern, dann die [Steuerrückstellungen](#körperschaft--und-gewerbesteuer-gmbh-und-ug) buchen. Fehlen die Angaben nach dem Abschluss, ist dieser Schritt wieder dran; „Abschließen“ bleibt erledigt.
 3. **Abschließen**, sobald die Steuerberatung den Abschluss freigegeben hat.
-4. **E-Bilanz senden** ([unten](#e-bilanz-gmbh-und-ug)).
+4. **E-Bilanz senden** ([unten](#e-bilanz-gmbh-und-ug)). Der Satz nennt schon hier die Frist der Hinterlegung: Gibt die Steuerberatung die E-Bilanz ab, bleibt der Ablauf bei diesem Schritt stehen.
 5. **Hinterlegen** beim Unternehmensregister ([unten](#hinterlegung-beim-unternehmensregister-gmbh-und-ug)). Ob hinterlegt ist, weiß Haben nicht: Der Schritt bekommt keinen Haken, der Satz nennt die Frist.
 
 Nach dem Abschluss verlinkt der Satz auch die [Ausschüttung](#gewinnausschüttung-gmbh-und-ug). Sie folgt dem Feststellungsbeschluss und ist kein eigener Schritt.

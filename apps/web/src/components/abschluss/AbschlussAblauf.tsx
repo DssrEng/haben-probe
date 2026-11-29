@@ -47,7 +47,7 @@ export interface AbschlussStand {
   schritt: 1 | 2 | 3 | 4 | 5;
   /** Nur, wenn ein Schritt vor dem aktuellen nachzuholen ist */
   erledigt?: boolean[];
-  /** Was als Nächstes zu tun ist, der Anker des Abschnitts dazu und beim Hinterlegen die Frist */
+  /** Was als Nächstes zu tun ist, der Anker des Abschnitts dazu und, bei E-Bilanz und Hinterlegen, die Frist der Hinterlegung */
   naechster: { text: string; ziel: string; frist?: string };
   /** Nach dem Abschluss: Link zu den Ausschüttungen im Satz, kein eigener Schritt (Tristan im Issue) */
   ausschuettung: boolean;
@@ -56,7 +56,8 @@ export interface AbschlussStand {
 /**
  * Wo der Jahresabschluss steht (#2115): erst die offenen Punkte, die den Abschluss sperren, dann Hebesatz und Vorträge samt
  * Rückstellungen, dann abschließen, die E-Bilanz senden und hinterlegen. Ob hinterlegt ist, weiß Haben nicht; der letzte
- * Schritt bleibt deshalb offen, sobald die E-Bilanz gesendet ist. Hebesatz und Vorträge lassen sich nach dem Abschluss noch
+ * Schritt bleibt deshalb offen, sobald die E-Bilanz gesendet ist; die Frist der Hinterlegung nennt der Satz schon beim Schritt
+ * „E-Bilanz senden“, denn gibt die Steuerberatung sie ab, kommt Haben nicht weiter (Vermerk: #2174). Hebesatz und Vorträge lassen sich nach dem Abschluss noch
  * speichern (#2119); fehlen sie dann, ist „Steuern“ wieder der aktuelle Schritt, „Abschließen“ bleibt erledigt.
  */
 export function abschlussStand(lage: AbschlussLage): AbschlussStand {
@@ -65,8 +66,13 @@ export function abschlussStand(lage: AbschlussLage): AbschlussStand {
     if (!lage.steuern.gespeichert) {
       return { schritt: 2, erledigt: [true, false, true, lage.ebilanzGesendet, false], naechster: angaben, ausschuettung: true };
     }
-    if (!lage.ebilanzGesendet) return { schritt: 4, naechster: { text: "E-Bilanz an das Finanzamt senden", ziel: "ebilanz-heading" }, ausschuettung: true };
     const h = lage.hinterlegung;
+    if (!lage.ebilanzGesendet) {
+      // Gibt die Steuerberatung die E-Bilanz ab, bleibt der Ablauf hier stehen: Die Frist der Hinterlegung steht deshalb schon dabei
+      const hinterlegen = h && (h.fristAbgelaufen ? `die Frist der Hinterlegung lief am ${formatDate(h.frist)} ab` : `hinterlegen bis ${formatDate(h.frist)}`);
+      const naechster = { text: "E-Bilanz an das Finanzamt senden", ziel: "ebilanz-heading", ...(hinterlegen ? { frist: hinterlegen } : {}) };
+      return { schritt: 4, naechster, ausschuettung: true };
+    }
     const frist = h && (h.fristAbgelaufen ? `die Frist lief am ${formatDate(h.frist)} ab` : `bis ${formatDate(h.frist)}`);
     return {
       schritt: 5,

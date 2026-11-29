@@ -41,12 +41,16 @@ describe("Ablauf des Jahresabschlusses (#2115)", () => {
     });
   });
 
-  it("abgeschlossen: die E-Bilanz senden; ab hier nennt der Satz die Ausschüttung", () => {
+  it("abgeschlossen: die E-Bilanz senden, mit der Frist der Hinterlegung; ab hier nennt der Satz die Ausschüttung", () => {
+    // Gibt die Steuerberatung die E-Bilanz ab, bleibt der Ablauf hier stehen; die Frist der Hinterlegung geht so nicht verloren
     expect(abschlussStand({ ...bereit, closed: true })).toEqual({
       schritt: 4,
-      naechster: { text: "E-Bilanz an das Finanzamt senden", ziel: "ebilanz-heading" },
+      naechster: { text: "E-Bilanz an das Finanzamt senden", ziel: "ebilanz-heading", frist: "hinterlegen bis 31.12.2026" },
       ausschuettung: true,
     });
+    expect(abschlussStand({ ...bereit, closed: true, hinterlegung: { frist: "2025-12-31", fristAbgelaufen: true } }).naechster.frist).toBe(
+      "die Frist der Hinterlegung lief am 31.12.2025 ab",
+    );
   });
 
   it("E-Bilanz gesendet: Hinterlegen bleibt offen, der Satz nennt nur die Frist", () => {

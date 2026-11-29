@@ -1526,6 +1526,8 @@ test("Abgeschlossenes Jahr ohne Steuerrückstellung: Hebesatz und Verlustvorträ
   await steuern.getByRole("button", { name: "Angaben speichern" }).click();
   await expect(page.getByText("Angaben gespeichert.")).toBeVisible();
   await expect(ablauf.locator('[aria-current="step"]')).toHaveText("4E-Bilanz senden");
+  // Die Frist der Hinterlegung steht schon bei der E-Bilanz, falls die Steuerberatung sie abgibt
+  await expect(ablauf).toContainText(`hinterlegen bis 31.12.${year + 1}`);
   // Ohne Rückstellung gibt es keine Sperre: Die Angaben bleiben änderbar
   await expect(steuern.getByRole("button", { name: "Angaben speichern" })).toBeEnabled();
 
