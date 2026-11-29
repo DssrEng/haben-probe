@@ -24,7 +24,8 @@ export const Route = createFileRoute("/_app/buchungen/")({
     /** Filter über der Liste (DESIGN.md › Filter über Listen); sie laden nichts neu */
     herkunft: z.optional(z.enum(Object.keys(JOURNAL_SOURCE) as [JournalSource, ...JournalSource[]])),
     konto: z.optional(textInAdresse(z.string().check(z.regex(new RegExp(`^\\d{1,${KONTO_STELLEN}}$`))))),
-    suche: z.optional(textInAdresse(z.string().check(z.maxLength(200)))),
+    // Ohne Längengrenze wie in Bank und Belegen: Das Suchfeld nimmt jeden Text, gefiltert wird nur im Browser
+    suche: z.optional(textInAdresse(z.string())),
   }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr, monat: search.monat }),
   loader: ({ deps }) => {
