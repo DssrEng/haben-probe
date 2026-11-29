@@ -2569,7 +2569,7 @@ export const documentSplits = pgTable(
      * Position desselben Belegs, zu der diese gehört (#1975, docs/adr/positionen-gehoert-zu.md). Heute nur ein
      * Privatanteil (CHECK): die Position, von der er abgespalten ist. Gespeichert bleibt der Betrag; den Prozentsatz
      * rechnet die Ansicht aus Anteil und Ausgangsposition. Höchstens ein Anteil je Position, die Ausgangsposition gehört
-     * selbst zu keiner und ist keine Entnahme, beide haben denselben Satz (Trigger haben_check_split_gehoert_zu, 0363).
+     * selbst zu keiner und ist keine Entnahme, beide haben denselben Satz (Trigger haben_check_split_gehoert_zu, 0365).
      * Wird die Ausgangsposition gelöscht, bleibt der Anteil als gewöhnliche Entnahme stehen: Ein Verweis darf keine
      * Beträge mitnehmen. Ohne Standardwert, damit ältere Siegel gültig bleiben.
      */

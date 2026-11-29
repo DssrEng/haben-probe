@@ -2549,6 +2549,20 @@
       "when": 1795989424673,
       "tag": "0363_lohn_vermerke",
       "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1795991684314,
+      "tag": "0364_positionen_gehoert_zu",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1795991686013,
+      "tag": "0365_positionen_gehoert_zu_trigger",
+      "breakpoints": true
     }
   ]
 }

@@ -1031,6 +1031,13 @@
     },
     {
       "table": "public.document_splits",
+      "name": "document_splits_gehoert_zu",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER document_splits_gehoert_zu AFTER INSERT OR UPDATE OF gehoert_zu, category, tax_rate, document_id ON public.document_splits FOR EACH ROW EXECUTE FUNCTION public.haben_check_split_gehoert_zu()",
+      "function": "public.haben_check_split_gehoert_zu()"
+    },
+    {
+      "table": "public.document_splits",
       "name": "document_splits_locked",
       "enabled": "O",
       "definition": "CREATE TRIGGER document_splits_locked BEFORE INSERT OR DELETE OR UPDATE ON public.document_splits FOR EACH ROW EXECUTE FUNCTION public.haben_reject_locked_document_amount()",
@@ -3765,6 +3772,14 @@
       "securityDefiner": false,
       "sourceHash": "cf0de834d0b3194cfcd02d7d574114efa2f85f60c2d992bee71b2c2b37425309",
       "definitionHash": "334c47f192d2b1561097061519d48f2b4e387779bb9ea78a496a29297d00e398"
+    },
+    {
+      "name": "public.haben_check_split_gehoert_zu()",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "7348965bafa2043bcb87d5e25b0ee472daf539446c8c3380b397dae1baf117ea",
+      "definitionHash": "83e94e05b2b445d60307f10eb802d66febdca4a303ccd02eeb51d61c962a55d7"
     },
     {
       "name": "public.haben_check_sv_portal_filing()",
