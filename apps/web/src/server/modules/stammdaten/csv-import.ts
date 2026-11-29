@@ -159,7 +159,7 @@ export async function planArticleUpdateImport(q: Db | Tx, table: CsvTable, mappi
   const duplicates = new Set<string>();
   const seen = new Set<string>();
   for (const row of candidates) {
-    const number = row.value?.number.trim().toLowerCase();
+    const number = importedArticleNumber(row);
     if (number && (seen.has(number) || !seen.add(number))) duplicates.add(number);
   }
   const stock = await articlesInStock(q);
@@ -171,7 +171,7 @@ export async function planArticleUpdateImport(q: Db | Tx, table: CsvTable, mappi
   const numbered: ArticleImportRow[] = [];
   const numberless = [] as typeof candidates;
   for (const row of candidates) {
-    const number = row.value?.number.trim().toLowerCase();
+    const number = importedArticleNumber(row);
     if (!number) {
       numberless.push(row);
       continue;
