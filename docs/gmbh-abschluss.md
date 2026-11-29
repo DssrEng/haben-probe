@@ -252,11 +252,11 @@ Den Kontennachweis verlangt die Taxonomie 6.10 zu jeder Position von Bilanz und 
 
 Jeder Versuch steht mit Werten und XML im Verlauf (Tabelle `annual_submissions`, Formular `ebilanz`), das Übertragungsprotokoll als PDF daneben.
 
+> [!WARNING]
+> Gesendet wird, was gebucht ist. Eine Überleitung von der Handels- zur Steuerbilanz rechnet Haben nicht. Bucht vorher die Rückstellungen für [Körperschaft- und Gewerbesteuer](#körperschaft--und-gewerbesteuer-gmbh-und-ug) und eure übrigen Abschlussbuchungen. Lasst die E-Bilanz von der Steuerberatung ansehen, bevor ihr echt sendet.
+
 ### E-Bilanz außerhalb von Haben übermittelt
 
 Übermittelt die Steuerberatung die E-Bilanz, etwa über DATEV, vermerkst du das neben dem Sendekasten unter **Schon anders übermittelt?** mit **Übermittlung vermerken**: Tag der Übermittlung und eine Notiz, wenn du willst. Das geht, sobald das Jahr abgeschlossen ist, und nur, solange Haben die E-Bilanz nicht selbst gesendet hat. Ohne eigene Hersteller-ID steht der Abschnitt offen, weil Haben dann nicht senden kann.
 
 Mit dem Vermerk ist die [Frist](fristen.md) der E-Bilanz erledigt, der Ablauf geht weiter zu „Hinterlegen“, und der Sendekasten fehlt; Haben sendet keine zweite E-Bilanz. **Vermerk zurücknehmen** löscht ihn nach einer Rückfrage, etwa nach einem Versehen; dann sind Frist und Schritt wieder offen. Anders als der [Abgabevermerk einer Jahreserklärung](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken) fragt er nicht nach Transferticket und Protokoll und lässt sich deshalb zurücknehmen. Er steht im Änderungsprotokoll (Tabelle `abschluss_vermerke`) und ändert keine Buchung.
-
-> [!WARNING]
-> Gesendet wird, was gebucht ist. Eine Überleitung von der Handels- zur Steuerbilanz rechnet Haben nicht. Bucht vorher die Rückstellungen für [Körperschaft- und Gewerbesteuer](#körperschaft--und-gewerbesteuer-gmbh-und-ug) und eure übrigen Abschlussbuchungen. Lasst die E-Bilanz von der Steuerberatung ansehen, bevor ihr echt sendet.
