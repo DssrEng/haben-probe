@@ -12,9 +12,27 @@ it("zeigt die negative Gewerbesteuer-Hinzurechnung in der Rechnung zum Gewerbeer
   const angaben = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
   const steuern = kapgSteuern("SKR03", 2025, [{ account: "2493", saldo: -2_000_000 }], 1_000_000, angaben);
   const markup = renderToStaticMarkup(
-    createElement(KapgSteuern, { year: 2025, data: { angaben, gespeichert: true, angehobenVon: null, steuern }, closed: true }),
+    createElement(KapgSteuern, { year: 2025, data: { angaben, gespeichert: true, angehobenVon: null, steuern, sperre: null }, closed: true }),
   );
   expect(markup).toContain(`Negative Hinzurechnung nach § 8 Nr. 1 GewStG</th><td class="num">${formatEuro(-500_000)}</td>`);
   const gewerbeertrag = markup.match(/Gewerbeertrag, auf volle 100 € abgerundet<\/th><td[^>]*>([^<]+)/)?.[1];
   expect(gewerbeertrag).toBe(formatEuro(500_000));
+});
+
+it("Nach dem Abschluss: ohne Sperre lassen sich die Angaben speichern, mit Sperre steht der Grund über dem Knopf und die Felder sind gesperrt (#2119)", () => {
+  const angaben = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
+  const steuern = kapgSteuern("SKR04", 2025, [], 0, angaben);
+  const render = (sperre: string | null) =>
+    renderToStaticMarkup(createElement(KapgSteuern, { year: 2025, data: { angaben, gespeichert: true, angehobenVon: null, steuern, sperre }, closed: true }));
+
+  const offen = render(null);
+  expect(offen).not.toMatch(/<fieldset[^>]*disabled/);
+  expect(offen).toMatch(/<button type="submit" class="btn">Angaben speichern<\/button>/);
+
+  const grund = "2025 ist abgeschlossen und eine Steuerrückstellung für das Jahr gebucht; die Angaben lassen sich nicht mehr ändern.";
+  const gesperrt = render(grund);
+  expect(gesperrt).toMatch(/<fieldset class="fieldset-plain stack"[^>]*disabled=""/);
+  const id = gesperrt.match(/<p id="([^"]+)"[^>]*>([^<]+)<\/p><div class="actions">/);
+  expect(id?.[2]).toBe(grund);
+  expect(gesperrt).toMatch(new RegExp(`<button type="submit" class="btn" disabled="" aria-describedby="${id?.[1]}">Angaben speichern</button>`));
 });

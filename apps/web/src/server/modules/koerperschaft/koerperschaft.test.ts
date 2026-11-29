@@ -4,7 +4,8 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Körperschaft- und Gewerbesteuer einer GmbH aus den Buchungen: Angaben je Jahr, Fortschreibung aus dem Vorjahr,
- * Rückstellungen buchen, danach ist nichts mehr offen und die E-Bilanz kennt jedes Konto.
+ * Rückstellungen buchen, danach ist nichts mehr offen und die E-Bilanz kennt jedes Konto. Nach dem Jahresabschluss
+ * sperren die Angaben erst mit einer gebuchten Steuerrückstellung (#2119).
  */
 describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)", () => {
   let sql: postgres.Sql;
@@ -12,6 +13,7 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
   let ebilanz: typeof import("../jahreserklaerung/ebilanz.ts");
   let ledger: typeof import("../buchhaltung/ledger.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
+  let buchhaltung: typeof import("../buchhaltung/index.ts");
   const actor = "test-user";
   const today = "2027-02-10";
 
@@ -21,6 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
     ebilanz = await import("../jahreserklaerung/ebilanz.ts");
     ledger = await import("../buchhaltung/ledger.ts");
     stammdaten = await import("../stammdaten/index.ts");
+    buchhaltung = await import("../buchhaltung/index.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -28,19 +31,21 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
   });
 
   async function setup(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
-    await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, asset_depreciations, assets, corporate_tax_inputs, company cascade`;
+    await leeren(
+      sql,
+    )`truncate journal_lines, journal_entries, document_amounts, documents, asset_depreciations, assets, corporate_tax_inputs, year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
       values (1, 'Nordlicht GmbH', 'Hafenallee 3', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY',
               ${kontenrahmen}, ${versteuerung}, 'gmbh')`;
   }
 
-  async function book(date: string, lines: [string, number, number][]) {
+  async function book(date: string, lines: [string, number, number][], sourceType: "document" | "eroeffnung" = "document") {
     const { withActor } = await import("../../db/actor.ts");
     return withActor(actor, async (tx) =>
       ledger.post(tx, await ledger.openBooks(tx), {
         date,
         description: "Test",
-        sourceType: "document",
+        sourceType,
         sourceId: globalThis.crypto.randomUUID(),
         lines: lines.map(([account, debit, credit]) => ({ account, debit, credit, taxCode: null })),
       }),
@@ -120,6 +125,79 @@ describe.skipIf(!testDatabaseUrl)("Körperschaft- und Gewerbesteuer (Postgres)",
       },
       30_000,
     );
+
+    // GmbH mit SKR03, UG mit SKR04; der Weg durch den Code ist für beide Rechtsformen derselbe
+    const rechtsform = kontenrahmen === "SKR03" ? "gmbh" : "ug";
+    it(`${rechtsform}: Angaben nach dem Abschluss speicherbar, bis eine Steuerrückstellung gebucht ist (#2119)`, async () => {
+      await setup(kontenrahmen, "soll");
+      await sql`update company set rechtsform = ${rechtsform}`;
+      const angaben = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
+      const sperre = (year: number) => `${year} ist abgeschlossen und eine Steuerrückstellung für das Jahr gebucht; die Angaben lassen sich nicht mehr ändern.`;
+
+      // 2024, Verlustjahr ohne Rückstellung. Keine Rückstellung des Jahres sind: der Bestand aus dem Vorjahr in der
+      // Eröffnung, seine Zahlung und eine Rückstellung, die im selben Jahr storniert ist
+      await book(
+        "2024-01-01",
+        [
+          [k.bank, 120_000, 0],
+          [k.rKst, 0, 120_000],
+        ],
+        "eroeffnung",
+      );
+      await book("2024-05-10", [
+        [k.rKst, 120_000, 0],
+        [k.bank, 0, 120_000],
+      ]);
+      await book("2024-07-01", [
+        [k.bewirtung, 50_000, 0],
+        [k.bank, 0, 50_000],
+      ]);
+      const storniert = await buchhaltung.createManualEntry(
+        actor,
+        {
+          date: "2024-12-31",
+          description: "Rückstellung Gewerbesteuer",
+          lines: [
+            { account: k.gewst, debit: 30_000, credit: 0 },
+            { account: k.rGewst, debit: 0, credit: 30_000 },
+          ],
+        },
+        today,
+      );
+      await buchhaltung.reverseManualEntry(actor, storniert, undefined, today);
+      await buchhaltung.closeYear(actor, 2024, today);
+      expect(await kst.kapgSteuernJahr(2024)).toMatchObject({ gespeichert: false, sperre: null });
+      await kst.saveKapgAngaben(actor, 2024, angaben);
+      await kst.saveKapgAngaben(actor, 2024, { ...angaben, verlustvortragKst: 500_000 });
+      expect(await kst.kapgSteuernJahr(2024)).toMatchObject({ gespeichert: true, angaben: { verlustvortragKst: 500_000 }, sperre: null });
+
+      // 2025, Rückstellung von Hand gebucht, die Angaben fehlen: Speichern geht einmal, damit die Erklärung sie hat
+      await book("2025-12-31", [
+        [k.gewst, 40_000, 0],
+        [k.rGewst, 0, 40_000],
+      ]);
+      await buchhaltung.closeYear(actor, 2025, today);
+      expect(await kst.kapgSteuernJahr(2025)).toMatchObject({ gespeichert: false, sperre: null });
+      await kst.saveKapgAngaben(actor, 2025, angaben);
+      expect(await kst.kapgSteuernJahr(2025)).toMatchObject({ gespeichert: true, sperre: sperre(2025) });
+      await expect(kst.saveKapgAngaben(actor, 2025, { ...angaben, hebesatz: 410 })).rejects.toThrow(sperre(2025));
+
+      // 2026, Rückstellung über Haben: Vor dem Abschluss bleiben die Angaben änderbar, danach nicht mehr
+      await book("2026-03-01", [
+        [k.bank, 2_000_000, 0],
+        [k.erloes, 0, 2_000_000],
+      ]);
+      await kst.saveKapgAngaben(actor, 2026, angaben);
+      await kst.bookSteuerrueckstellungen(actor, 2026, today);
+      expect((await kst.kapgSteuernJahr(2026))!.sperre).toBeNull();
+      await kst.saveKapgAngaben(actor, 2026, angaben);
+      await buchhaltung.closeYear(actor, 2026, today);
+      expect((await kst.kapgSteuernJahr(2026))!.sperre).toBe(sperre(2026));
+      const abgelehnt = kst.saveKapgAngaben(actor, 2026, { ...angaben, hebesatz: 410 });
+      await expect(abgelehnt).rejects.toThrow(sperre(2026));
+      await expect(abgelehnt).rejects.toBeInstanceOf(kst.KoerperschaftError);
+      expect((await kst.kapgSteuernJahr(2026))!.angaben).toMatchObject({ hebesatz: 400 });
+    });
   });
 
   it("Mindesthebesatz je Erhebungszeitraum: 200 % bis 2026, 280 % ab 2027, auch im Vorschlag aus dem Vorjahr", async () => {

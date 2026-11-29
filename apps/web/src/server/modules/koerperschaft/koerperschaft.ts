@@ -7,12 +7,14 @@ import {
   steuerKonten,
   type KapgSteuerAngaben,
   type KapgSteuern,
+  type Kontenrahmen,
   type Prozent,
   inBasisPoints,
   inCents,
   inProzent,
 } from "@haben/core";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -144,8 +146,58 @@ async function merge(actor: string, year: number, patch: Record<string, unknown>
   );
 }
 
+/**
+ * Steht im Jahr eine Steuerrückstellung? Gezählt wird jede Buchung mit Datum im Jahr, die ein Rückstellungskonto
+ * (steuerKonten) im Haben bebucht, auch eine von Hand. Nicht dazu gehören die Eröffnung (Bestand aus dem Vorjahr), eine
+ * Gegenbuchung und eine Buchung, die noch im selben Jahr storniert ist. Zahlung und Auflösung einer Rückstellung des
+ * Vorjahres stehen im Soll. Die Konten gelten je Kontenrahmen der Buchung, nicht der Firma von heute.
+ */
+async function rueckstellungGebucht(year: number): Promise<boolean> {
+  const e = schema.journalEntries;
+  const l = schema.journalLines;
+  const storno = alias(schema.journalEntries, "storno");
+  const alle: Kontenrahmen[] = ["SKR03", "SKR04"];
+  const konten = alle.map((kontenrahmen) => {
+    const k = steuerKonten(kontenrahmen);
+    return and(eq(e.kontenrahmen, kontenrahmen), inArray(l.account, [k.rueckstellungKst, k.rueckstellungGewst]));
+  });
+  const [row] = await db
+    .select({ id: e.id })
+    .from(e)
+    .innerJoin(l, eq(l.entryId, e.id))
+    .leftJoin(storno, and(eq(storno.reversesId, e.id), lte(storno.date, `${year}-12-31`)))
+    .where(
+      and(
+        gte(e.date, `${year}-01-01`),
+        lte(e.date, `${year}-12-31`),
+        ne(e.sourceType, "eroeffnung"),
+        isNull(e.reversesId),
+        isNull(storno.id),
+        gt(l.credit, 0),
+        or(...konten),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
+ * Warum sich die gespeicherten Angaben des Jahres nicht mehr ändern lassen, sonst null (#2119): Das Jahr ist
+ * abgeschlossen und eine Steuerrückstellung gebucht, die aus den Angaben gerechnet ist und sich nicht mehr anpassen
+ * lässt. Ohne Rückstellung, etwa im Verlustjahr, gehen die Angaben nur in die Erklärung ein und bleiben änderbar.
+ * Fehlen sie, lassen sie sich immer speichern, denn die Erklärung verlangt sie.
+ */
+async function sperrgrund(year: number, gespeichert: boolean): Promise<string | null> {
+  if (!gespeichert) return null;
+  const [closed] = await db.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
+  if (!closed || !(await rueckstellungGebucht(year))) return null;
+  return `${year} ist abgeschlossen und eine Steuerrückstellung für das Jahr gebucht; die Angaben lassen sich nicht mehr ändern.`;
+}
+
 export async function saveKapgAngaben(actor: string, year: number, input: KapgAngabenInput): Promise<void> {
   const angaben = kapgAngabenSchema.parse(input);
+  const gesperrt = await sperrgrund(year, (await storedAngaben(year)) !== null);
+  if (gesperrt) throw new KoerperschaftError(gesperrt);
   const mindest = mindestHebesatz(year);
   if (angaben.hebesatz < mindest) throw new KoerperschaftError(`Der Hebesatz beträgt ${year} mindestens ${mindest} %.`);
   await merge(actor, year, angaben);
@@ -195,18 +247,26 @@ async function angabenFor(year: number): Promise<{ angaben: KapgSteuerAngaben | 
   };
 }
 
-/** Angaben und Berechnung für die Abschluss-Seite; null für Einzelunternehmen */
+/** Angaben und Berechnung für die Abschluss-Seite, `sperre` nennt den Grund, wenn sich die Angaben nicht mehr ändern lassen; null für Einzelunternehmen */
 export async function kapgSteuernJahr(year: number): Promise<{
   angaben: KapgSteuerAngaben | null;
   gespeichert: boolean;
   angehobenVon: Prozent | null;
   steuern: KapgSteuern | null;
   konten: ReturnType<typeof steuerKonten>;
+  sperre: string | null;
 } | null> {
   const company = await loadCompany();
   if (!isKapitalgesellschaft(company.rechtsform)) return null;
   const { angaben, gespeichert, angehobenVon } = await angabenFor(year);
-  return { angaben, gespeichert, angehobenVon, steuern: angaben ? await berechne(year, angaben) : null, konten: steuerKonten(company.kontenrahmen) };
+  return {
+    angaben,
+    gespeichert,
+    angehobenVon,
+    steuern: angaben ? await berechne(year, angaben) : null,
+    konten: steuerKonten(company.kontenrahmen),
+    sperre: await sperrgrund(year, gespeichert),
+  };
 }
 
 /**
