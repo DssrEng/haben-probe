@@ -58,7 +58,7 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit vielen Belegen (Postgres, #211
     expect(alle.findIndex((d) => d.id === offen.documents.at(-1)!.id)).toBeGreaterThanOrEqual(liste.BELEGLISTE_GRENZE);
   });
 
-  it("über der Grenze sucht der Server auch in Notizen und Positionen", async () => {
+  it("über der Grenze sucht der Server auch in Notizen", async () => {
     const gesucht = await liste.belegliste({ suche: "objekt nordflugel" }, "SKR03");
     expect(gesucht.documents.map((d) => d.invoiceNumber)).toEqual([`RE-${ANZAHL - 1}`]);
     expect(gesucht.suche).toBe("objekt nordflugel");

@@ -68,7 +68,8 @@ function useBelegSuche(suche: string | undefined, geladen: string | null) {
   const senden = offenerEntwurf(entwurf, ziel);
   useEffect(() => {
     if (senden === null) return;
-    const timer = setTimeout(() => void navigate({ search: (prev) => ({ ...prev, suche: senden || undefined }), replace: true }), 300);
+    // Ohne `resetScroll` spränge die Seite nach jeder Pause nach oben, weg vom Feld
+    const timer = setTimeout(() => void navigate({ search: (prev) => ({ ...prev, suche: senden || undefined }), replace: true, resetScroll: false }), 300);
     return () => clearTimeout(timer);
   }, [senden, navigate]);
   return [entwurf ?? ziel, setEntwurf] as const;
