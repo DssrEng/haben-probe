@@ -1,6 +1,6 @@
 /*
  * Nachgebauter Browser für die Skripte aus apps/web/public, die in der Konsole von Lexware Office oder FastBill laufen
- * (lexware-web.test.ts, fastbill-belege-skript.test.ts): Downloads über <a download> und URL.createObjectURL, Pausen über
+ * (lexware-web.test.ts, fastbill-belege-skript.test.ts, fastbill-datev-skript.test.ts): Downloads über <a download> und URL.createObjectURL, Pausen über
  * setTimeout ohne echtes Warten.
  */
 
