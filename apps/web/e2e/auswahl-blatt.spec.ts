@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
+import { kundeWaehlen } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 
 /**
@@ -208,6 +209,23 @@ test.describe("Handy: Liste als Blatt von unten", () => {
       await expect(feld, schliessen).toHaveValue(vorher);
       await expect(feld).toBeFocused();
     }
+  });
+
+  test("Combobox: nach Schließen ohne Wahl zeigt das Blatt beim nächsten Öffnen wieder alle Einträge", async ({ page }) => {
+    await laden(page, "hell");
+    const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+    await kundeWaehlen(page);
+    const gewaehlt = await feld.inputValue();
+    expect(gewaehlt).not.toBe("");
+    await feld.tap();
+    const alle = await (await blattVon(feld)).getByRole("option").count();
+    expect(alle).toBeGreaterThan(2);
+    await (await blattVon(feld)).getByRole("combobox", { name: "Kunde suchen" }).fill("Rhein");
+    await page.keyboard.press("Escape");
+    await expect(feld).toHaveValue(gewaehlt);
+    // Wie nach dem ersten Öffnen: alle Kunden, nicht nur der Treffer zum Text im Feld
+    await feld.tap();
+    await expect((await blattVon(feld)).getByRole("option")).toHaveCount(alle);
   });
 
   test("Wird das Fenster bei offener Liste breiter, wird aus dem Blatt das Popover", async ({ page }) => {
