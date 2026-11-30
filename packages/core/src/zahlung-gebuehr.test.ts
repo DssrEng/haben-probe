@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gebuehrReferenzen, gruppiereGebuehren, mitGebuehrPartnern, vorauswahlUmsatz, zahlungsReferenz } from "./zahlung-gebuehr.ts";
+import { ganzOffen, gebuehrReferenzen, gruppiereGebuehren, mitGebuehrPartnern, vorauswahlUmsatz, zahlungsReferenz } from "./zahlung-gebuehr.ts";
 
 const u = (id: string, bankReference: string | null, amount = 100, bankAccountId = "k1", open = amount) => ({ id, bankAccountId, bankReference, amount, open });
 const zahlung = (id: string, ref: string) => u(id, ref, 5_600);
@@ -98,20 +98,27 @@ describe("gruppiereGebuehren", () => {
   });
 });
 
+describe("ganzOffen", () => {
+  it("gilt nur für einen Umsatz ohne jede Zuordnung", () => {
+    expect(ganzOffen({ amount: 5_600, open: 5_600 })).toBe(true);
+    expect(ganzOffen({ amount: 5_600, open: 1_000 })).toBe(false);
+    expect(ganzOffen({ amount: -109, open: 0 })).toBe(false);
+  });
+});
+
 describe("mitGebuehrPartnern", () => {
   const konten = new Set(["k1"]);
   const ids = (list: readonly { id: string }[]) => list.map((t) => t.id);
 
-  it("stellt eine nachgeladene Zahlung vor ihre Gebühr und eine nachgeladene Gebühr hinter ihre Zahlung", () => {
+  it("hängt die nachgeladenen Partner in ihrer Reihenfolge an, die Zeile steht an der Stelle der Zahlung", () => {
     const geladen = [gebuehr("fee1", "txn_1-gebuehr"), u("x", null), zahlung("pay2", "txn_2")];
     const nachgeladen = [gebuehr("fee2", "txn_2-gebuehr"), zahlung("pay1", "txn_1")];
     const liste = mitGebuehrPartnern(geladen, nachgeladen, konten);
-    expect(ids(liste)).toEqual(["pay1", "fee1", "x", "pay2", "fee2"]);
-    // Die Zeilen stehen an den Stellen der geladenen Umsätze
+    expect(ids(liste)).toEqual(["fee1", "x", "pay2", "fee2", "pay1"]);
     expect(gruppiereGebuehren(liste, konten).map((g) => [g.umsatz.id, g.gebuehr?.id ?? null])).toEqual([
-      ["pay1", "fee1"],
       ["x", null],
       ["pay2", "fee2"],
+      ["pay1", "fee1"],
     ]);
   });
 
