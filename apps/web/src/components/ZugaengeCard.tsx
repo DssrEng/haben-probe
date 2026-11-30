@@ -46,7 +46,7 @@ export function ZugaengeCard({ data }: { data: Data }) {
     });
   }
 
-  const act = (userId: string, action: "sperren" | "entsperren" | "entfernen", success: string) =>
+  const act = (userId: string, action: "sperren" | "entsperren" | "entfernen" | "passwortErlauben", success: string) =>
     void run(async () => {
       await change({ data: { userId, action } });
       await router.invalidate();
@@ -71,7 +71,7 @@ export function ZugaengeCard({ data }: { data: Data }) {
         <div key={account.id} className="history-row">
           <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
             <span style={{ fontWeight: 500, overflowWrap: "anywhere" }}>
-              {account.name} {account.role && <Tag>{ROLLEN_LABEL[account.role]}</Tag>}{" "}
+              {account.name} {account.role && <Tag>{ROLLEN_LABEL[account.role]}</Tag>} {account.passwordLoginDisabledAt && <Tag>nur Passkey</Tag>}{" "}
               {account.lockedAt && (
                 <Status tone="warn" emphasis="notice" inline>
                   Gesperrt
@@ -84,6 +84,17 @@ export function ZugaengeCard({ data }: { data: Data }) {
           </div>
           {account.role === "steuerberatung" && (
             <div className="actions">
+              {account.passwordLoginDisabledAt && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  aria-label={`Anmeldung mit Passwort für ${account.name} wieder zulassen`}
+                  onClick={() => act(account.id, "passwortErlauben", `${account.name} kann sich wieder mit Passwort anmelden.`)}
+                >
+                  Passwort zulassen
+                </button>
+              )}
               {account.lockedAt ? (
                 <button type="button" className="btn" disabled={busy} onClick={() => act(account.id, "entsperren", `${account.name} wieder freigegeben.`)}>
                   Freigeben
