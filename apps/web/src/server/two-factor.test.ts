@@ -95,7 +95,8 @@ describe.skipIf(!testDatabaseUrl)("Authenticator (Postgres)", () => {
     expect(await database`select two_factor_enabled from "user"`).toEqual([{ two_factor_enabled: false }]);
     expect((await factor("verify-totp", { code: "falsch" }, data.cookie)).ok).toBe(false);
     expect(await session(otherCookie)).not.toBeNull();
-    const before = await database`select * from session limit 1`;
+    const existingSession = await session(otherCookie);
+    const before = await database`select * from session where id = ${existingSession.session.id}`;
     const enabled = await factor("verify-totp", { code: code(data.totpURI) }, data.cookie);
     expect(enabled.status).toBe(200);
     expect(enabled.headers.getSetCookie()).toEqual([]);
@@ -112,7 +113,11 @@ describe.skipIf(!testDatabaseUrl)("Authenticator (Postgres)", () => {
     expect(audit.every((row) => row.actor === stored!.user_id)).toBe(true);
     // Eine konkurrierende Anmeldung könnte nach dem Widerruf noch eine alte Sitzung schreiben.
     const row = before[0]!;
-    await database`insert into session (id, token, user_id, expires_at) values (${row.id}, ${row.token}, ${row.user_id}, ${row.expires_at})`;
+    for (const path of ["disable", "generate-backup-codes", "enable"]) {
+      await database`insert into session (id, token, user_id, expires_at) values (${row.id}, ${row.token}, ${row.user_id}, ${row.expires_at})`;
+      expect((await factor(path, { password }, otherCookie)).status).toBe(401);
+      expect(await database`select two_factor_enabled from "user"`).toEqual([{ two_factor_enabled: true }]);
+    }
     expect(await session(otherCookie)).toBeNull();
     await expect(database`truncate two_factor`).rejects.toThrow();
   });
