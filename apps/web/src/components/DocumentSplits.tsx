@@ -1,4 +1,6 @@
 import { allocateSplitTax, formatDecimal, formatEuro, parseEuro, type ExpenseCategory } from "@haben/core";
+import { useId } from "react";
+import type { BetragsSatz } from "../lib/betragszeile.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { EigenesKontoWahl, passendesKonto, type OwnAccountChoice } from "./EigenesKontoWahl.tsx";
 import { Field } from "./Field.tsx";
@@ -10,7 +12,10 @@ import { Icon } from "./Icon.tsx";
  * laufend gegen die Beträge des Belegs geprüft.
  */
 
-type Rate = 1900 | 700 | 0;
+type Rate = BetragsSatz;
+
+/** Höchstzahl der Zeilen, wie `splits` in server/modules/belege/documents.ts */
+const MAX_ZEILEN = 50;
 
 export interface SplitRowState {
   key: number;
@@ -85,6 +90,9 @@ export function DocumentSplits({
   const options = categories.filter((c) => c.value !== "anlage");
 
   const update = (key: number, patch: Partial<SplitRowState>) => onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  // Bei der Höchstzahl ist „+ Zeile“ gesperrt, der Grund steht darüber (DESIGN.md, Gesperrte Knöpfe)
+  const voll = rows.length >= MAX_ZEILEN;
+  const grundId = useId();
 
   return (
     <fieldset className="card" style={{ margin: 0 }} disabled={disabled} aria-describedby="split-hint">
@@ -108,11 +116,17 @@ export function DocumentSplits({
           remove={rows.length > 2 ? () => onChange(rows.filter((r) => r.key !== row.key)) : null}
         />
       ))}
+      {voll && (
+        <p id={grundId} className="small" style={{ margin: 0 }}>
+          Höchstens {MAX_ZEILEN} Zeilen.
+        </p>
+      )}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <button
           type="button"
           className="btn btn-dashed"
-          disabled={rows.length >= 50}
+          disabled={voll}
+          aria-describedby={voll ? grundId : undefined}
           onClick={() => onChange([...rows, splitRow("", rows.at(-1)?.taxRate ?? 1900, "")])}
         >
           + Zeile

@@ -4,6 +4,7 @@ import {
   formatPercent,
   parseEuro,
   parsePercent,
+  PLAN_ROWS_MAX,
   planProblem,
   planSchedule,
   type OrderRateAmount,
@@ -90,6 +91,7 @@ export function PaymentPlanFields({
       : null;
   const schedule = amounts && parsed.valid && !problem && rows.length > 0 ? planSchedule(parsed.rows, amounts, priceMode) : null;
   const update = (key: number, patch: Partial<PlanRowState>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const voll = rows.length >= PLAN_ROWS_MAX;
   const addRow = () => {
     const row: PlanRowState = { key: nextKey++, label: "Abschlag", kind: "prozent", value: "", due: "" };
     onChange([...rows.slice(0, -1), row, ...rows.slice(-1)]);
@@ -207,8 +209,14 @@ export function PaymentPlanFields({
               {problem}
             </span>
           )}
+          {/* Bei der Höchstzahl ist „+ Zahlung hinzufügen“ gesperrt, der Grund steht über der Knopfzeile (DESIGN.md, Gesperrte Knöpfe) */}
+          {voll && (
+            <span id={`${id}-voll`} className="small">
+              Höchstens {PLAN_ROWS_MAX} Zahlungen.
+            </span>
+          )}
           <div className="actions">
-            <button type="button" className="btn btn-dashed" onClick={addRow} disabled={rows.length >= 12}>
+            <button type="button" className="btn btn-dashed" onClick={addRow} disabled={voll} aria-describedby={voll ? `${id}-voll` : undefined}>
               + Zahlung hinzufügen
             </button>
             <button type="button" className="btn" onClick={() => onChange([])}>

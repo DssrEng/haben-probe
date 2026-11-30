@@ -1,5 +1,5 @@
 import { amountError, formatDecimal, parseEuro, type DirectBooking } from "@haben/core";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { BEZUGSJAHR_FEHLER, SteuerFelder, steuerangabe, steuerWahlFuer, type SteuerOptionen, type SteuerWahl } from "../../components/SteuerFelder.tsx";
 import { DarlehenFelder, darlehenWahlFuer, type DarlehenOptionen, type DarlehenWahl } from "../../components/DarlehenFelder.tsx";
 import { KategorieFelder, kategorieWahlFuer, type KategorieOptionen, type KategorieWahl } from "../../components/KategorieFelder.tsx";
@@ -10,6 +10,9 @@ import { DARLEHEN_OPTION, type Data, type Detail, KATEGORIE_OPTION, STEUER_OPTIO
 import { ReassignmentField, reassignmentError, reassignmentId } from "./-bank-wiederzuordnung.tsx";
 
 export type SplitTarget = Detail["splitCandidates"][number];
+
+/** Höchstzahl der Teile, wie `splitSchema` in server/modules/bank/allocation.ts */
+const MAX_TEILE = 20;
 
 type SplitTargetPart =
   | { kind: "invoice"; invoiceId: string; amount: number }
@@ -244,6 +247,9 @@ export function SplitForm({
   const rest = tx.open - sum;
   const sources = reassignmentDetail.reassignment;
   const { form, error, check } = useSubmitCheck(teilFehler(rows, parsed, rest, tx.open, sources));
+  // Bei der Höchstzahl ist „+ Teil“ gesperrt, der Grund steht darüber (DESIGN.md, Gesperrte Knöpfe)
+  const voll = rows.length >= MAX_TEILE;
+  const grundId = useId();
 
   function update(key: number, patch: Partial<SplitRow>) {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -321,11 +327,17 @@ export function SplitForm({
           />
         </div>
       ))}
+      {voll && (
+        <p id={grundId} className="small" style={{ margin: 0 }}>
+          Höchstens {MAX_TEILE} Teile.
+        </p>
+      )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <button
           type="button"
           className="btn btn-dashed"
-          disabled={rows.length >= 20}
+          disabled={voll}
+          aria-describedby={voll ? grundId : undefined}
           onClick={() => setRows((prev) => [...prev, { key: nextSplitKey++, target: "", amount: rest !== 0 ? signed(rest) : "", ...start }])}
         >
           + Teil
