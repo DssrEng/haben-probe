@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useLabelKlick } from "../lib/use-label-klick.ts";
 import { auswahlTaste, type Getippt, sprungStart, sprungZiel, tipptNoch, weiterTippen, type Zeile } from "../lib/optionsliste.ts";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
 import {
@@ -337,23 +338,4 @@ function useAuswahlTasten(liste: ReturnType<typeof useOptionsliste>, zeilen: Zei
         return springe(taste.zeichen);
     }
   };
-}
-
-/**
- * Ein Klick auf das Label von Field wird als Klick auf den Knopf weitergereicht; er soll nur fokussieren wie bei
- * `<select>`. Markiert wird der Klick auf das Label, nicht der Druck auf den Knopf: So öffnet auch ein Klick ohne
- * Maustaste, etwa die Standardaktion eines Screenreaders, die Liste.
- */
-function useLabelKlick(id: string | undefined) {
-  const vomLabel = useRef(false);
-  useEffect(() => {
-    const feldLabel = id ? document.getElementById(`${id}-label`) : null;
-    if (!feldLabel) return;
-    const merken = () => {
-      vomLabel.current = true;
-    };
-    feldLabel.addEventListener("click", merken);
-    return () => feldLabel.removeEventListener("click", merken);
-  }, [id]);
-  return vomLabel;
 }

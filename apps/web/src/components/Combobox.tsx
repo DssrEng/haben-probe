@@ -1,6 +1,7 @@
 import { type ChangeEvent, type KeyboardEvent, type ReactNode, type RefObject, useId, useRef } from "react";
 import type { ComboboxCreate, ComboboxOption, SearchResult } from "../lib/combobox.ts";
 import { useComboboxListe } from "../lib/use-combobox-liste.ts";
+import { useLabelKlick } from "../lib/use-label-klick.ts";
 import { Icon } from "./Icon.tsx";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
 import { feldnameVon, OptionsBlatt, useBlatt } from "./OptionsBlatt.tsx";
@@ -74,6 +75,7 @@ export function Combobox<T>({
   const blatt = useBlatt();
   const feld = useRef<HTMLInputElement>(null);
   const suche = useRef<HTMLInputElement>(null);
+  const vomLabel = useLabelKlick(id);
   const liste = useComboboxListe({ listId, blatt, value, onInput, search, describe, onPick, create, freeText, commitOnTab, afterKey, onBlur });
   const { open, active, expanded, tastatur } = liste;
 
@@ -116,7 +118,12 @@ export function Combobox<T>({
         onKeyDown={blatt ? liste.onBlattFeldTaste : liste.onKeyDown}
         onMouseDown={liste.imFeldGedrueckt}
         onClick={(event) => {
-          if (!liste.klickAusFeld() || open) return;
+          const ausFeld = liste.klickAusFeld();
+          const ausLabel = vomLabel.current;
+          vomLabel.current = false;
+          // Am Desktop öffnet nur ein Klick ins Feld, sonst tippt man. Im Blatt öffnet jeder Klick außer dem aufs Label, auch
+          // die Standardaktion eines Screenreaders (TalkBack) ohne Maustaste: Das Feld öffnet keine Tastatur zum Tippen
+          if (open || (blatt ? ausLabel : !ausFeld)) return;
           liste.oeffnen();
           // Im Klick, nicht beim Fokus: Sonst setzt der Browser die Einfügemarke gleich wieder und die Markierung ist weg.
           // Freier Text bleibt unmarkiert, ein Klick dort heißt meist: an dieser Stelle weiterschreiben
