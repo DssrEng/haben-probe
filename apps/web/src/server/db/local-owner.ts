@@ -57,7 +57,7 @@ async function main() {
     const result = await prepareLocalOwner(client, { userId: values.konto, apply: values.uebernehmen, password });
     console.log(
       result.applied
-        ? "Lokaler Inhaber vorbereitet. OIDC_ONLY=false setzen und Haben neu starten."
+        ? "Lokaler Inhaber vorbereitet. Im SSO-Modus OIDC_ONLY=false setzen, dann Haben starten."
         : `Prüfung bestanden, nichts geändert.${result.passwordRequired ? " Ein lokales Passwort ist erforderlich." : " Lokale Zugangsdaten sind vorhanden."}`,
     );
   } finally {
