@@ -140,7 +140,8 @@ wie in [Erste Schritte](https://haben.app/einrichtung.html) beschrieben. ERiC f�
 > [!IMPORTANT]
 > Sichere den Verschlüsselungsschlüssel (`ENCRYPTION_KEY` bzw. das Secret `haben-encryption-key`) und das
 > Backup-Passwort (`RESTIC_PASSWORD` bzw. `haben-restic-password`) zusätzlich an einem zweiten Ort. Ohne den Schlüssel
-> sind ELSTER-Zertifikat und die Schlüssel für Lexware Office und sevDesk nach einer Wiederherstellung nicht mehr lesbar,
+> sind das ELSTER-Zertifikat und alle gespeicherten Zugangsdaten (Bank, E-Mail, Zahlungsdienstleister, Shops, Umzug)
+> nach einer Wiederherstellung nicht mehr lesbar,
 > ohne das Passwort lässt sich das Backup nicht öffnen.
 
 ## FAQ
