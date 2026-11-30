@@ -1281,9 +1281,6 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .tx-cols > :nth-child(1), .tx-cols > :nth-child(4) { display: none; }
 }
 
-/* Optionsfelder nebeneinander in der manuellen Buchung; neue Schalter im Formular nehmen `Optionsfelder` */
-.mode-switch { display: flex; gap: 8px; flex-wrap: wrap; }
-
 /* Voranmeldung: Herkunft und Quellen der Kennzahlen */
 .kz-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .kz-sources-toggle { display: block; padding: 2px 0; text-align: left; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; color: var(--link); }
