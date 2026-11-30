@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterRender, fehlerGilt, merkeBlatt, naechsterSchritt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
+import { afterRender, errorApplies, nextStep, previewFailure, rememberSheet, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
 
 describe("Takt der echten Vorschau", () => {
   it("wartet mindestens eine halbe Sekunde", () => {
@@ -91,8 +91,8 @@ describe("Meldung, wenn das Blatt nicht gesetzt werden kann (#1147)", () => {
 
 describe("Zurück zu einem schon gesetzten Stand (Probe der Schrift zurückgenommen)", () => {
   it("verwirft einen Lauf, der nach der Rückkehr fertig wird, wenn das Blatt des jetzigen Stands schon gemerkt ist", () => {
-    expect(afterRender("probe-lora", "gewaehlt", 2500, true)).toBe("verwerfen");
-    expect(afterRender("probe-lora", "gewaehlt", 300, true)).toBe("verwerfen");
+    expect(afterRender("probe-lora", "gewaehlt", 2500, true)).toBe("discard");
+    expect(afterRender("probe-lora", "gewaehlt", 300, true)).toBe("discard");
   });
 
   it("zeigt ihn wie bisher, solange für den jetzigen Stand nichts gemerkt ist", () => {
@@ -101,44 +101,44 @@ describe("Zurück zu einem schon gesetzten Stand (Probe der Schrift zurückgenom
   });
 
   it("merkt die jüngsten Blätter und gibt verdrängte zurück", () => {
-    const gemerkt = new Map<string, string>();
-    for (const key of ["a", "b", "c"]) expect(merkeBlatt(gemerkt, key, `blatt-${key}`, 3)).toEqual([]);
-    expect(merkeBlatt(gemerkt, "a", "blatt-a2", 3)).toEqual(["blatt-a"]);
-    expect(merkeBlatt(gemerkt, "d", "blatt-d", 3)).toEqual(["blatt-b"]);
-    expect([...gemerkt.keys()]).toEqual(["c", "a", "d"]);
+    const remembered = new Map<string, string>();
+    for (const key of ["a", "b", "c"]) expect(rememberSheet(remembered, key, `blatt-${key}`, 3)).toEqual([]);
+    expect(rememberSheet(remembered, "a", "blatt-a2", 3)).toEqual(["blatt-a"]);
+    expect(rememberSheet(remembered, "d", "blatt-d", 3)).toEqual(["blatt-b"]);
+    expect([...remembered.keys()]).toEqual(["c", "a", "d"]);
   });
 });
 
 describe("Probe der Schrift zurückgenommen, mit Platz für alle Einträge der Liste", () => {
   it("verdrängt das Blatt der gewählten Schrift nicht, auch wenn jede andere geprobt wurde", () => {
-    const gemerkt = new Map<string, string>();
-    merkeBlatt(gemerkt, "gewaehlt", "blatt");
-    for (let probe = 0; probe < 10; probe++) merkeBlatt(gemerkt, `probe-${probe}`, `blatt-${probe}`);
-    expect(gemerkt.has("gewaehlt")).toBe(true);
+    const remembered = new Map<string, string>();
+    rememberSheet(remembered, "gewaehlt", "blatt");
+    for (let i = 0; i < 10; i++) rememberSheet(remembered, `probe-${i}`, `blatt-${i}`);
+    expect(remembered.has("gewaehlt")).toBe(true);
   });
 
   it("zeigt den Fehler eines Laufs nur, wenn er noch dem jetzigen Stand gilt", () => {
-    expect(fehlerGilt("probe-lora", "gewaehlt", true)).toBe(false);
-    expect(fehlerGilt("gewaehlt", "gewaehlt", true)).toBe(true);
-    expect(fehlerGilt("gewaehlt", "gewaehlt", false)).toBe(false);
+    expect(errorApplies("probe-lora", "gewaehlt", true)).toBe(false);
+    expect(errorApplies("gewaehlt", "gewaehlt", true)).toBe(true);
+    expect(errorApplies("gewaehlt", "gewaehlt", false)).toBe(false);
   });
 });
 
 describe("Probe der Schrift auf einem langsamen Rechner", () => {
   it("setzt die geprobte Schrift auch nach einem Lauf über zwei Sekunden selbst, statt auf „Aktualisieren“ zu warten", () => {
     // Der Klick auf „Aktualisieren“ schlösse die Liste und nähme die Probe zurück
-    expect(naechsterSchritt({ gemerkt: false, letzteMs: 2500, probe: true })).toBe("setzen");
+    expect(nextStep({ remembered: false, lastMs: 2500, previewing: true })).toBe("render");
     expect(afterRender("probe-lora", "probe-inter", 2500, false, true)).toBe("neu");
   });
 
   it("bleibt beim Tippen auf einem langsamen Rechner beim Knopf", () => {
-    expect(naechsterSchritt({ gemerkt: false, letzteMs: 2500, probe: false })).toBe("knopf");
+    expect(nextStep({ remembered: false, lastMs: 2500, previewing: false })).toBe("button");
     expect(afterRender("alt", "neu", 2500, false, false)).toBe("knopf");
   });
 
   it("zeigt ein gemerktes Blatt sofort, mit und ohne Probe", () => {
-    expect(naechsterSchritt({ gemerkt: true, letzteMs: 2500, probe: true })).toBe("gemerkt");
-    expect(naechsterSchritt({ gemerkt: true, letzteMs: 100, probe: false })).toBe("gemerkt");
-    expect(naechsterSchritt({ gemerkt: false, letzteMs: 100, probe: false })).toBe("setzen");
+    expect(nextStep({ remembered: true, lastMs: 2500, previewing: true })).toBe("remembered");
+    expect(nextStep({ remembered: true, lastMs: 100, previewing: false })).toBe("remembered");
+    expect(nextStep({ remembered: false, lastMs: 100, previewing: false })).toBe("render");
   });
 });

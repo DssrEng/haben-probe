@@ -1,9 +1,9 @@
 import { renderDunningPreview } from "../server/functions/dunning.ts";
-import { blattRevision, type DesignDraft, SchriftProbe } from "./DesignPanel.tsx";
+import { type DesignDraft, FontPreviewNote, sheetRevision } from "./DesignPanel.tsx";
 import { RenderedSheet } from "./RenderedSheet.tsx";
 
 /** Das gesetzte Blatt der Mahnung mit der ungespeicherten Gestaltung samt Probe */
-export function Mahnungsblatt({
+export function DunningSheet({
   input,
   logo,
   draft,
@@ -16,10 +16,10 @@ export function Mahnungsblatt({
     <RenderedSheet
       label="Vorschau der Mahnung"
       render={renderDunningPreview}
-      revision={blattRevision(logo, draft)}
-      input={{ ...input, design: draft.vorschau }}
-      hinweis={<SchriftProbe draft={draft} />}
-      probe={draft.geprobt !== null}
+      revision={sheetRevision(logo, draft)}
+      input={{ ...input, design: draft.sheetInput }}
+      note={<FontPreviewNote draft={draft} />}
+      previewing={draft.preview !== null}
     />
   );
 }

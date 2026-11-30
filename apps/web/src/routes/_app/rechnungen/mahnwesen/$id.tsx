@@ -16,7 +16,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDate } from "../../../../lib/format.ts";
 import { DesignPanel, useDesignDraft } from "../../../../components/DesignPanel.tsx";
-import { Mahnungsblatt } from "../../../../components/Mahnungsblatt.tsx";
+import { DunningSheet } from "../../../../components/DunningSheet.tsx";
 import { PreviewButton, PreviewLayout, useDocumentPreview } from "../../../../components/DocumentPreview.tsx";
 import { FormattedTextarea } from "../../../../components/FormattedTextarea.tsx";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
@@ -125,7 +125,7 @@ function NewDunningPage() {
         }}
         label="Vorschau"
         caption="PDF"
-        sheet={<Mahnungsblatt input={input()} logo={logo} draft={designDraft} />}
+        sheet={<DunningSheet input={input()} logo={logo} draft={designDraft} />}
       >
         <form ref={form} id="dunning-form" className="stack" onSubmit={onSubmit} noValidate>
           <section className="card stack" aria-label="Mahnung">

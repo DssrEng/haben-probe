@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentPreview } from "../server/modules/rechnungen/index.ts";
-import { afterRender, fehlerGilt, merkeBlatt, naechsterSchritt, previewFailure, renderDelay } from "./vorschau-render.ts";
+import { afterRender, errorApplies, nextStep, previewFailure, rememberSheet, renderDelay } from "./vorschau-render.ts";
 
 export type LoadedSheet = Omit<DocumentPreview, "svg" | "ms"> & { url: string };
 
@@ -13,7 +13,7 @@ export type SheetRenderer<I> = (options: { data: I }) => Promise<DocumentPreview
  * verworfen; bis das neue Bild dekodiert ist, bleibt das alte stehen, damit nichts flackert. Die letzten Blätter bleiben
  * gemerkt: Kehrt das Formular zu einem ihrer Stände zurück (Esc nach einer Probe der Schrift), steht es sofort wieder da.
  */
-export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revision: string | null, probe = false) {
+export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revision: string | null, previewing = false) {
   const render = useServerFn(renderer);
   const [sheet, setSheet] = useState<LoadedSheet | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -26,19 +26,19 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
   current.current = input;
   const currentKey = useRef(key);
   currentKey.current = key;
-  const probeRef = useRef(probe);
-  probeRef.current = probe;
+  const previewingRef = useRef(previewing);
+  previewingRef.current = previewing;
   const again = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const loadRef = useRef<() => Promise<void>>(async () => {});
 
-  const gemerkt = useRef(new Map<string, LoadedSheet>());
+  const remembered = useRef(new Map<string, LoadedSheet>());
 
   /** Zeigt ein Blatt; das bisher gezeigte gibt seine Adresse frei, wenn es nicht mehr gemerkt ist */
-  const zeige = useCallback((blatt: LoadedSheet) => {
-    const bisher = url.current;
-    url.current = blatt.url;
-    if (bisher && bisher !== blatt.url && ![...gemerkt.current.values()].some((b) => b.url === bisher)) URL.revokeObjectURL(bisher);
-    setSheet(blatt);
+  const show = useCallback((entry: LoadedSheet) => {
+    const prev = url.current;
+    url.current = entry.url;
+    if (prev && prev !== entry.url && ![...remembered.current.values()].some((other) => other.url === prev)) URL.revokeObjectURL(prev);
+    setSheet(entry);
     setFailure(null);
   }, []);
 
@@ -53,20 +53,20 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
       image.src = next;
       await image.decode().catch(() => undefined);
       if (run !== latest.current) return URL.revokeObjectURL(next);
-      const blatt = { ...rest, url: next };
-      for (const alt of merkeBlatt(gemerkt.current, requested, blatt)) if (alt.url !== url.current) URL.revokeObjectURL(alt.url);
+      const entry = { ...rest, url: next };
+      for (const evicted of rememberSheet(remembered.current, requested, entry)) if (evicted.url !== url.current) URL.revokeObjectURL(evicted.url);
       lastMs.current = ms;
       // Wer während eines Laufs weitertippt, sieht bei langsamen den Knopf, bei schnellen setzt Haben gleich neu
-      const folge = afterRender(requested, currentKey.current, ms, gemerkt.current.has(currentKey.current), probeRef.current);
-      if (folge === "verwerfen") return;
-      zeige(blatt);
+      const folge = afterRender(requested, currentKey.current, ms, remembered.current.has(currentKey.current), previewingRef.current);
+      if (folge === "discard") return;
+      show(entry);
       setOutdated(folge === "knopf");
       clearTimeout(again.current);
       if (folge === "neu") again.current = setTimeout(() => void loadRef.current(), renderDelay(ms));
     } catch (error) {
-      if (fehlerGilt(requested, currentKey.current, run === latest.current)) setFailure(previewFailure(error));
+      if (errorApplies(requested, currentKey.current, run === latest.current)) setFailure(previewFailure(error));
     }
-  }, [render, zeige]);
+  }, [render, show]);
   loadRef.current = load;
 
   const shown = useRef<string | null>(null);
@@ -78,29 +78,29 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
       void load();
       return;
     }
-    const blatt = gemerkt.current.get(key);
-    const schritt = naechsterSchritt({ gemerkt: blatt !== undefined, letzteMs: lastMs.current, probe: probeRef.current });
-    if (blatt && schritt === "gemerkt") {
+    const entry = remembered.current.get(key);
+    const step = nextStep({ remembered: entry !== undefined, lastMs: lastMs.current, previewing: previewingRef.current });
+    if (entry && step === "remembered") {
       // Läufe für andere Stände (die zurückgenommene Probe) dürfen weder Blatt noch Fehler zeigen
       latest.current++;
       clearTimeout(again.current);
-      zeige(blatt);
+      show(entry);
       setOutdated(false);
       return;
     }
-    if (schritt === "knopf") {
+    if (step === "button") {
       setOutdated(true);
       return;
     }
     const timer = setTimeout(() => void load(), renderDelay(lastMs.current));
     return () => clearTimeout(timer);
-  }, [key, load, zeige]);
+  }, [key, load, show]);
 
   useEffect(
     () => () => {
       latest.current++;
       clearTimeout(again.current);
-      for (const blatt of gemerkt.current.values()) URL.revokeObjectURL(blatt.url);
+      for (const entry of remembered.current.values()) URL.revokeObjectURL(entry.url);
       if (url.current) URL.revokeObjectURL(url.current);
     },
     [],

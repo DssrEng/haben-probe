@@ -2,16 +2,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEFAULT_DESIGN } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
-import { type DesignDraft, DesignOptionFields, SchriftProbe } from "./DesignPanel.tsx";
+import { type DesignDraft, DesignOptionFields, FontPreviewNote } from "./DesignPanel.tsx";
 import type { LayoutHints } from "./LayoutHint.tsx";
 
 // Die Server-Funktion zum Speichern braucht die Umgebung der App; gerendert wird hier nur
 vi.mock("../server/functions/logo.ts", () => ({ saveLetterheadDesign: () => undefined }));
-// Was die Auswahl „Schrift“ bekommt; ihr Verhalten selbst prüfen Auswahl.test.ts und gestaltung.spec.ts
-const auswahlProps: { bleibtOffen?: boolean }[] = [];
-vi.mock("./Auswahl.tsx", () => ({
-  Auswahl: (props: { bleibtOffen?: boolean }) => {
-    auswahlProps.push(props);
+// Was die Auswahl „Schrift“ bekommt; ihr Verhalten selbst prüfen Select.test.ts und gestaltung.spec.ts
+const selectProps: { keepOpen?: boolean }[] = [];
+vi.mock("./Select.tsx", () => ({
+  Select: (props: { keepOpen?: boolean }) => {
+    selectProps.push(props);
     return null;
   },
 }));
@@ -56,32 +56,32 @@ describe("Hinweise der Gestaltung an den Einstellungen", () => {
 });
 
 describe("Hinweis zur Probe über dem Blatt", () => {
-  const hinweis = (geprobt: object | null, font = DEFAULT_DESIGN.font) =>
-    renderToStaticMarkup(createElement(SchriftProbe, { draft: { geprobt, design: { ...DEFAULT_DESIGN, font } } as unknown as DesignDraft }));
+  const note = (preview: object | null, font = DEFAULT_DESIGN.font) =>
+    renderToStaticMarkup(createElement(FontPreviewNote, { draft: { preview, design: { ...DEFAULT_DESIGN, font } } as unknown as DesignDraft }));
 
   it("nennt die Schrift, die das Blatt nur zur Probe zeigt", () => {
-    expect(hinweis({ font: "lora" })).toContain("Probe: Lora.");
-    expect(hinweis({ font: "layout" }, "inter")).toContain("Probe: Schrift des Layouts.");
+    expect(note({ font: "lora" })).toContain("Probe: Lora.");
+    expect(note({ font: "layout" }, "inter")).toContain("Probe: Schrift des Layouts.");
   });
 
   it("fehlt ohne Probe und wenn die Probe die gewählte Schrift ist", () => {
-    expect(hinweis(null)).toBe("");
-    expect(hinweis({ font: "lora" }, "lora")).toBe("");
+    expect(note(null)).toBe("");
+    expect(note({ font: "lora" }, "lora")).toBe("");
   });
 });
 
 describe("Auswahl „Schrift“", () => {
-  const bleibtOffen = (onProbe: (() => void) | undefined) => {
-    auswahlProps.length = 0;
-    renderToStaticMarkup(createElement(() => DesignOptionFields({ design: DEFAULT_DESIGN, onChange: () => {}, logoUpload: null, onProbe })));
-    return auswahlProps.at(-1)?.bleibtOffen;
+  const keepOpenOf = (onPreview: (() => void) | undefined) => {
+    selectProps.length = 0;
+    renderToStaticMarkup(createElement(() => DesignOptionFields({ design: DEFAULT_DESIGN, onChange: () => {}, logoUpload: null, onPreview })));
+    return selectProps.at(-1)?.keepOpen;
   };
 
   it("bleibt nach der Wahl offen, wo daneben ein Blatt die Probe zeigt", () => {
-    expect(bleibtOffen(() => {})).toBe(true);
+    expect(keepOpenOf(() => {})).toBe(true);
   });
 
   it("schließt nach der Wahl in den Einstellungen, ohne Blatt daneben", () => {
-    expect(bleibtOffen(undefined)).toBe(false);
+    expect(keepOpenOf(undefined)).toBe(false);
   });
 });

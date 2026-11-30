@@ -1,7 +1,7 @@
 import { keepLayout } from "@haben/core";
 import { renderDocumentPreview } from "../server/functions/invoices.ts";
 import type { DocumentPreviewInput } from "../server/modules/rechnungen/index.ts";
-import { blattRevision, type DesignDraft, SchriftProbe } from "./DesignPanel.tsx";
+import { type DesignDraft, FontPreviewNote, sheetRevision } from "./DesignPanel.tsx";
 import { RenderedSheet } from "./RenderedSheet.tsx";
 
 type EditorPreviewInput = Omit<DocumentPreviewInput, "lines" | "design"> & {
@@ -67,10 +67,10 @@ export function InvoiceEditorPreview({
     <RenderedSheet
       label={quote ? "Vorschau des Angebots" : "Vorschau der Rechnung"}
       render={renderDocumentPreview}
-      revision={blattRevision(revision, design)}
-      input={{ ...input, lines, design: design.vorschau }}
-      hinweis={<SchriftProbe draft={design} />}
-      probe={design.geprobt !== null}
+      revision={sheetRevision(revision, design)}
+      input={{ ...input, lines, design: design.sheetInput }}
+      note={<FontPreviewNote draft={design} />}
+      previewing={design.preview !== null}
     />
   );
 }

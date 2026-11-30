@@ -17,39 +17,39 @@ export function afterRender(
   renderedKey: string,
   currentKey: string,
   ms: number,
-  currentGemerkt = false,
-  probe = false,
-): "fertig" | "verwerfen" | "knopf" | "neu" {
+  currentRemembered = false,
+  previewing = false,
+): "fertig" | "discard" | "knopf" | "neu" {
   if (renderedKey === currentKey) return "fertig";
-  if (currentGemerkt) return "verwerfen";
-  return rendersOnDemand(ms) && !probe ? "knopf" : "neu";
+  if (currentRemembered) return "discard";
+  return rendersOnDemand(ms) && !previewing ? "knopf" : "neu";
 }
 
 /**
  * Was ein neuer Stand des Formulars auslöst: ein gemerktes Blatt sofort, auf einem langsamen Rechner beim Tippen den
  * Knopf „Aktualisieren“, sonst (und während einer Probe immer) ein neues Blatt nach der Entprellung
  */
-export function naechsterSchritt({ gemerkt, letzteMs, probe }: { gemerkt: boolean; letzteMs: number; probe: boolean }): "gemerkt" | "knopf" | "setzen" {
-  if (gemerkt) return "gemerkt";
-  return rendersOnDemand(letzteMs) && !probe ? "knopf" : "setzen";
+export function nextStep({ remembered, lastMs, previewing }: { remembered: boolean; lastMs: number; previewing: boolean }): "remembered" | "button" | "render" {
+  if (remembered) return "remembered";
+  return rendersOnDemand(lastMs) && !previewing ? "button" : "render";
 }
 
 /**
  * Gesetzte Blätter je Stand des Formulars, höchstens so viele, die zuletzt gesetzten zuletzt; gibt die verdrängten zurück.
  * 16 Plätze: mehr als die Liste „Schrift“ Einträge hat, so verdrängt keine Reihe von Proben das Blatt der gewählten
  */
-export function merkeBlatt<T>(gemerkt: Map<string, T>, key: string, blatt: T, hoechstens = 16): T[] {
-  const verdraengt: T[] = [];
-  const vorher = gemerkt.get(key);
-  if (vorher !== undefined && vorher !== blatt) verdraengt.push(vorher);
-  gemerkt.delete(key);
-  gemerkt.set(key, blatt);
-  for (const [alt, altesBlatt] of gemerkt) {
-    if (gemerkt.size <= hoechstens) break;
-    gemerkt.delete(alt);
-    verdraengt.push(altesBlatt);
+export function rememberSheet<T>(remembered: Map<string, T>, key: string, sheet: T, limit = 16): T[] {
+  const evicted: T[] = [];
+  const previous = remembered.get(key);
+  if (previous !== undefined && previous !== sheet) evicted.push(previous);
+  remembered.delete(key);
+  remembered.set(key, sheet);
+  for (const [oldKey, oldSheet] of remembered) {
+    if (remembered.size <= limit) break;
+    remembered.delete(oldKey);
+    evicted.push(oldSheet);
   }
-  return verdraengt;
+  return evicted;
 }
 
 const PREVIEW_FAILED = "Die Vorschau ließ sich nicht erzeugen.";
@@ -78,4 +78,4 @@ export function previewFailure(error: unknown): string {
 }
 
 /** Ob der Fehler eines Laufs zu sehen sein soll: nur für den jüngsten Lauf, und nur wenn er dem jetzigen Stand galt */
-export const fehlerGilt = (requested: string, currentKey: string, juengsterLauf: boolean): boolean => juengsterLauf && requested === currentKey;
+export const errorApplies = (requested: string, currentKey: string, latestRun: boolean): boolean => latestRun && requested === currentKey;
