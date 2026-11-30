@@ -24,7 +24,7 @@ export function UmsatzFilter({ data, zeilen }: { data: Data; zeilen: number }) {
   const konto = data.allAccounts ? ("alle" as const) : (data.accountId ?? undefined);
   return (
     <div className="tx-filter-zeile">
-      <FilterLeiste label="Umsätze filtern" zaehler={umsatzZaehler(data, zeilen, data.grenze?.treffer ?? null)}>
+      <FilterLeiste label="Umsätze filtern" zaehler={umsatzZaehler(data, zeilen)}>
         {/* key: beim Kontowechsel leer neu aufsetzen, sonst trägt die Suche ins neue Konto */}
         <UmsatzSuche key={konto ?? ""} initial={search.suche ?? ""} />
         <div role="group" aria-label="Filter" className="chip-row">

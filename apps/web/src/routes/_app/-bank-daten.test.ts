@@ -179,22 +179,24 @@ describe("Fortschritt und leere Liste (#1253)", () => {
 describe("Filterleiste der Umsatzliste (#1974)", () => {
   const konto = (id: string, transactionCount: number) => ({ id, transactionCount }) as unknown as Data["accounts"][number];
   const accounts = [konto("giro", 10), konto("tagesgeld", 2)];
+  const ohneGrenze = { grenze: null, transactions: [] };
 
   it("zählt die Zeilen der Liste von allen Umsätzen des gewählten Kontos", () => {
-    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro" }, 10)).toBe("10 Umsätze");
-    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro" }, 9)).toBe("9 von 10 Umsätzen");
+    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro", ...ohneGrenze }, 10)).toBe("10 Umsätze");
+    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro", ...ohneGrenze }, 9)).toBe("9 von 10 Umsätzen");
   });
 
   it("zählt in „Alle Konten“ die Umsätze aller Konten", () => {
-    expect(umsatzZaehler({ allAccounts: true, accounts, accountId: null }, 3)).toBe("3 von 12 Umsätzen");
+    expect(umsatzZaehler({ allAccounts: true, accounts, accountId: null, ...ohneGrenze }, 3)).toBe("3 von 12 Umsätzen");
   });
 
   it("zählt an der Grenze der Liste Umsätze wie der Satz darunter: alle Treffer von allen Umsätzen, ohne Zahlung und Gebühr zusammenzufassen", () => {
     const mitGebuehren = [{ id: "stripe", transactionCount: 511, transactionTotal: 1021 }] as unknown as Data["accounts"];
-    expect(umsatzZaehler({ allAccounts: false, accounts: mitGebuehren, accountId: "stripe" }, 260, 1021)).toBe("1.021 Umsätze");
-    expect(umsatzZaehler({ allAccounts: false, accounts: mitGebuehren, accountId: "stripe" }, 260, 1020)).toBe("1.020 von 1.021 Umsätzen");
-    // Unter der Grenze, und beim Filter „Vorschlag“ ohne bekannte Zahl der Treffer, zählen die Zeilen
-    expect(umsatzZaehler({ allAccounts: false, accounts: mitGebuehren, accountId: "stripe" }, 260, null)).toBe("260 von 511 Umsätzen");
+    const stripe = { allAccounts: false, accounts: mitGebuehren, accountId: "stripe", transactions: Array.from({ length: 500 }) };
+    expect(umsatzZaehler({ ...stripe, grenze: { treffer: 1021 } }, 260)).toBe("1.021 Umsätze");
+    expect(umsatzZaehler({ ...stripe, grenze: { treffer: 1020 } }, 260)).toBe("1.020 von 1.021 Umsätzen");
+    // Unter der Grenze zählen die Zeilen
+    expect(umsatzZaehler({ ...stripe, ...ohneGrenze }, 260)).toBe("260 von 511 Umsätzen");
   });
 
   it("zählt im Filter „Vorschlag“ an der Grenze die geladenen Umsätze, wie der Satz „Angezeigt sind die ersten 500 Umsätze“", () => {

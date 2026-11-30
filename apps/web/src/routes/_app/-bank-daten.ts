@@ -169,13 +169,17 @@ export const UMSATZ_WOERTER = ["Umsatz", "Umsätze", "Umsätzen"] as const;
 
 /**
  * Zähler der Filterleiste (#1974): Zeilen der Liste von allen Umsätzen der gezeigten Konten. An der Grenze der Liste
- * (`treffer` aus `listenGrenze`) zählt er wie der Satz darunter Umsätze, ohne Zahlung und Gebühr zusammenzufassen
+ * (`grenze` aus `listenGrenze`) zählt er wie der Satz darunter Umsätze, ohne Zahlung und Gebühr zusammenzufassen: alle
+ * Treffer oder, im Filter „Vorschlag“ ohne bekannte Zahl, die geladenen
  */
-export function umsatzZaehler(data: Pick<Data, "allAccounts" | "accounts" | "accountId">, zeilen: number, treffer: number | null = null): string {
+export function umsatzZaehler(
+  data: Pick<Data, "allAccounts" | "accounts" | "accountId" | "grenze"> & { transactions: readonly unknown[] },
+  zeilen: number,
+): string {
   const konten = gezeigteKonten(data);
-  if (treffer !== null)
+  if (data.grenze)
     return zaehlerText(
-      treffer,
+      data.grenze.treffer ?? data.transactions.length,
       konten.reduce((summe, konto) => summe + konto.transactionTotal, 0),
       UMSATZ_WOERTER,
     );
