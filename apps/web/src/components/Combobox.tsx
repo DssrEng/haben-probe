@@ -88,13 +88,12 @@ export function Combobox<T>({
       createRow={liste.createRow}
       total={liste.total}
       commit={liste.commit}
-      onUeberfahren={liste.ueberfahren}
       haken={blatt}
     />
   );
 
   return (
-    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)} onMouseMove={tastatur ? liste.vonMaus : undefined}>
+    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)}>
       <input
         id={id}
         role="combobox"
@@ -229,7 +228,6 @@ function ComboboxPopup({
   active,
   total,
   commit,
-  onUeberfahren,
   haken,
   freeText,
   tastatur,
@@ -241,8 +239,6 @@ function ComboboxPopup({
   active: number;
   total: number;
   commit: (row: number) => void;
-  /** Die Maus überfährt einen Treffer: Er wird der aktive wie in der Auswahl, damit nur eine Zeile markiert ist und Enter sie übernimmt */
-  onUeberfahren: (row: number) => void;
   /** Im Blatt trägt der gewählte Eintrag einen Haken */
   haken: boolean;
   /** Bei freiem Text ist eine leere Liste kein Fehlschlag: Im Blatt steht dann nur das Suchfeld */
@@ -262,7 +258,6 @@ function ComboboxPopup({
       // Die Zeilen der Combobox steuert nur die Tastatur an; die Maus zeigt :hover
       tastatur={tastatur}
       onWaehle={commit}
-      onUeberfahren={onUeberfahren}
       haken={haken}
       inhalt={(eintrag) =>
         eintrag.key === CREATE_KEY ? (
