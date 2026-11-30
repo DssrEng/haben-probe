@@ -89,6 +89,7 @@ export function Combobox<T>({
       freeText,
       commitOnTab,
       afterKey,
+      onBlur,
     });
 
   const feldname = open ? feldnameVon(id, label) : "";

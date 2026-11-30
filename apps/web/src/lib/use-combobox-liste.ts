@@ -1,4 +1,4 @@
-import { type ChangeEvent, type KeyboardEvent, useRef, useState } from "react";
+import { type ChangeEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { optionId } from "../components/Optionsliste.tsx";
 import { blattFeldTaste, type ComboboxCreate, type ComboboxOption, defaultRow, listKey, type SearchResult } from "./combobox.ts";
@@ -19,6 +19,7 @@ export function useComboboxListe<T>({
   freeText,
   commitOnTab,
   afterKey,
+  onBlur,
 }: {
   listId: string;
   blatt: boolean;
@@ -31,6 +32,7 @@ export function useComboboxListe<T>({
   freeText: boolean;
   commitOnTab: boolean;
   afterKey: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
+  onBlur: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   /** Mit den Pfeilen gewählte Zeile; null = die Vorgabe. Die Maus zeigt ihre Zeile nur per :hover, sonst rendert jede Zeile das Feld neu */
@@ -53,6 +55,16 @@ export function useComboboxListe<T>({
 
   /** Text des Felds beim Öffnen des Blatts; Schließen ohne Wahl stellt ihn wieder her */
   const textVorher = useRef<string | null>(null);
+  /** Den vorigen Text hat `abbrechen` eben wiederhergestellt */
+  const wiederhergestellt = useRef(false);
+
+  // Erst nach dem Rendern mit dem vorigen Text: Die Komponente darum hält ihn sonst als Suche (Kontakt, Land, Kategorie),
+  // und das nächste Öffnen zeigte nur den Treffer zum Text im Feld. onBlur räumt sie auf wie beim Verlassen des Felds
+  useEffect(() => {
+    if (!wiederhergestellt.current) return;
+    wiederhergestellt.current = false;
+    onBlur?.();
+  });
 
   function close() {
     textVorher.current = null;
@@ -66,7 +78,10 @@ export function useComboboxListe<T>({
    * Text bleibt stehen, er ist der Wert
    */
   function abbrechen() {
-    if (blatt && !freeText && textVorher.current !== null && textVorher.current !== value) onInput(textVorher.current);
+    if (blatt && !freeText && textVorher.current !== null && textVorher.current !== value) {
+      onInput(textVorher.current);
+      wiederhergestellt.current = true;
+    }
     close();
   }
 
