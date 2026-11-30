@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { ActionMenuItem } from "./MoreActionsMenu.tsx";
 import type { ImportMessage } from "./BankImportMeldungen.tsx";
 import { restMinuten } from "../lib/amazon-restzeit.ts";
@@ -88,6 +88,55 @@ function useLaufVerfolgen({
 }
 
 /**
+ * Stand beim Laden und, solange hier nichts läuft, alle 5 s: Ein Lauf an anderer Stelle (Abschnitt, Karte, andere Seite)
+ * wird hier verfolgt; die Meldungen eines beendeten, die noch niemand geschlossen hat, erscheinen hier, auch wenn das Ende
+ * niemand miterlebt hat (#2209)
+ */
+function useStandUebernehmen({
+  aktiv,
+  laeuft,
+  abfragen,
+  setStand,
+  onMessages,
+  gezeigt,
+}: {
+  aktiv: boolean;
+  laeuft: boolean;
+  abfragen: () => Promise<Stand | null>;
+  setStand: (s: Stand | null) => void;
+  onMessages: (messages: ImportMessage[]) => void;
+  gezeigt: RefObject<string | null>;
+}) {
+  const uebernehmen = useCallback(
+    (s: Stand | null) => {
+      if (s?.laeuft) setStand(s);
+      else if (s && s.meldungen.length > 0 && gezeigt.current !== s.gestartet) {
+        gezeigt.current = s.gestartet;
+        onMessages(s.meldungen);
+      }
+    },
+    [setStand, onMessages, gezeigt],
+  );
+
+  useEffect(() => {
+    if (!aktiv) return;
+    void abfragen()
+      .then(uebernehmen)
+      .catch(() => {});
+  }, [abfragen, aktiv, uebernehmen]);
+
+  useEffect(() => {
+    if (!aktiv || laeuft) return;
+    const timer = setInterval(() => {
+      void abfragen()
+        .then(uebernehmen)
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [aktiv, laeuft, abfragen, uebernehmen]);
+}
+
+/**
  * „Amazon Datenabruf“ (#1947): startet den Abruf im Hintergrund und hält seinen Fortschritt; der Stand wird alle 2 s
  * abgefragt, auch nach Neuladen der Seite. Der Abschnitt Amazon-Abrechnungen, die Zeilen unter Verbindungen und das ⋯ der
  * Amazon-Karte auf der Bankseite nutzen denselben Aufruf; die Meldungen am Ende gehen an `onMessages`, auch nach dem
@@ -108,38 +157,7 @@ export function useAmazonAbruf(onMessages: (messages: ImportMessage[]) => void, 
   const laeuft = stand?.laeuft ?? false;
   /** Beginn des Laufs, dessen Meldungen diese Seite schon zeigt: jede Meldung einmal je Seite (#2209) */
   const gezeigt = useRef<string | null>(null);
-
-  // Ein laufender Abruf wird verfolgt; die Meldungen eines beendeten, die noch niemand geschlossen hat, erscheinen hier,
-  // auch wenn das Ende niemand miterlebt hat (#2209)
-  const uebernehmen = useCallback(
-    (s: Stand | null) => {
-      if (s?.laeuft) setStand(s);
-      else if (s && s.meldungen.length > 0 && gezeigt.current !== s.gestartet) {
-        gezeigt.current = s.gestartet;
-        onMessages(s.meldungen);
-      }
-    },
-    [onMessages],
-  );
-
-  useEffect(() => {
-    if (!aktiv) return;
-    void abfragen()
-      .then(uebernehmen)
-      .catch(() => {});
-  }, [abfragen, aktiv, uebernehmen]);
-
-  // Läuft der Abruf an anderer Stelle (Abschnitt, Karte, andere Seite), soll ihn auch diese Seite zeigen: alle 5 s fragen,
-  // solange hier nichts läuft
-  useEffect(() => {
-    if (!aktiv || laeuft) return;
-    const timer = setInterval(() => {
-      void abfragen()
-        .then(uebernehmen)
-        .catch(() => {});
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [aktiv, laeuft, abfragen, uebernehmen]);
+  useStandUebernehmen({ aktiv, laeuft, abfragen, setStand, onMessages, gezeigt });
 
   // Am Ende eines hier verfolgten Laufs: Meldungen zeigen und die Daten der Seite neu laden
   const amEnde = useCallback(

@@ -342,6 +342,15 @@ async function abrufEndetOhneSeite(antworten = 1) {
   }
 }
 
+/** „Meldungen schließen“ und warten, bis der Server sie vergessen hat: Das Schließen dort wartet die Seite nicht ab */
+async function schliessenAufServer() {
+  const geschlossen = page.waitForResponse((r) => new URL(r.url()).pathname.startsWith("/_serverFn/") && r.request().method() === "POST", {
+    timeout: 10_000,
+  });
+  await abrufbereich().getByRole("button", { name: "Meldungen schließen" }).click();
+  await geschlossen;
+}
+
 test("Ein Abruf endet, während Verbindungen nicht offen ist: beim nächsten Öffnen stehen seine Meldungen oben, einmal (#2209)", async () => {
   berichte.push({ reportId: "R-WEG", text: bericht("10000000101", "302-5") });
   await abrufEndetOhneSeite();
@@ -350,10 +359,15 @@ test("Ein Abruf endet, während Verbindungen nicht offen ist: beim nächsten Öf
   const text = "Amazon.de: 1 Abrechnung, 3 neue Umsätze";
   await expect(abrufbereich().getByText(text)).toBeVisible();
   await expect(page.getByText(text)).toHaveCount(1);
-  // Geschlossen kommen die Meldungen nicht wieder, auch nicht nach dem Neuladen
-  await abrufbereich().getByRole("button", { name: "Meldungen schließen" }).click();
+  // Jede Seite zeigt sie, bis jemand sie schließt; auf Bank stehen sie bei den Meldungen des Dateiimports
+  await gehe(page, "/bank");
+  await expect(abrufbereich().getByText(text)).toBeVisible();
+  // Auf Bank geschlossen kommen die Meldungen nicht wieder, auch nicht auf Verbindungen oder nach dem Neuladen
+  await schliessenAufServer();
   await expect(page.getByText(text)).toHaveCount(0);
   await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByText(text)).toHaveCount(0);
+  await gehe(page, "/bank/verbindungen");
   await expect(page.getByText(text)).toHaveCount(0);
 });
 
@@ -374,7 +388,7 @@ test("Ein Abruf, der mit Fehler endet, zeigt den Fehler auch nach dem Neuladen; 
   await page.getByRole("menuitem", { name: "Amazon Datenabruf" }).click();
   await expect(abrufbereich().getByText(/Keine neuen Abrechnungen bei Amazon/)).toBeVisible();
   await expect(fehler).toHaveCount(0);
-  await abrufbereich().getByRole("button", { name: "Meldungen schließen" }).click();
+  await schliessenAufServer();
   await page.reload({ waitUntil: "networkidle" });
   await expect(fehler).toHaveCount(0);
   await expect(page.getByText(/Keine neuen Abrechnungen bei Amazon/)).toHaveCount(0);
