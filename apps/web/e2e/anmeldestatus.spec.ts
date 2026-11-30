@@ -91,12 +91,19 @@ test("Nach dem Abmelden führt auch eine Navigation, die nur die Suche ändert, 
     await suchen(page, "Buchungen durchsuchen", "rechnung");
     await hauptnavigation(page).getByRole("button", { name: "Abmelden" }).click();
     await page.waitForURL(/\/login$/);
+    // Der vergessene Stand leitet schon in beforeLoad um: Kein Loader läuft mit der beendeten Sitzung und bekommt 401
+    const abgelehnt: string[] = [];
+    page.on("response", (antwort) => {
+      if (new URL(antwort.url()).pathname.startsWith("/_serverFn/") && antwort.status() === 401) abgelehnt.push(antwort.url());
+    });
     // Zurück auf das Journal mit derselben Suche: derselbe Pfad wie vor dem Abmelden
     const zurueck = page.waitForEvent("framenavigated", (frame) => frame.url().includes("suche="));
     await page.goBack();
     await zurueck;
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("button", { name: "Mit Passkey anmelden" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(abgelehnt).toEqual([]);
   } finally {
     await context.close();
   }
@@ -136,6 +143,41 @@ test("Am Server beendete Sitzung: Wechselt das Journal nur den Monat, führt die
     await page.getByRole("link", { name: /^Vormonat / }).click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("button", { name: "Mit Passkey anmelden" })).toBeVisible();
+  } finally {
+    await sql.end();
+    await context.close();
+  }
+});
+
+test("Lehnt ein Loader ab, obwohl der Anmeldestatus noch einen Nutzer meldet, prüft die Seite einmal neu und zeigt dann den Fehler", async ({ browser }) => {
+  const { context, page } = await eigeneSitzung(browser);
+  const sql = postgres(databaseUrlFuer(), { max: 1, onnotice: () => {} });
+  try {
+    // Die Antwort von getAuthState mit Nutzer merken (Seitenwechsel im Browser) und nach dem Beenden der Sitzung weiter
+    // ausliefern: So meldet der Anmeldestatus einen Nutzer, während die Loader mit 401 ablehnen
+    let mitNutzer: { status: number; headers: Record<string, string>; body: string } | undefined;
+    let neuGeprueft = 0;
+    await page.route(/\/_serverFn\//, async (route) => {
+      const antwort = await route.fetch();
+      const body = await antwort.text();
+      if (!body.includes("sitzungAbgelaufen")) return route.fulfill({ response: antwort, body });
+      if (!mitNutzer) mitNutzer = { status: antwort.status(), headers: antwort.headers(), body };
+      else neuGeprueft += 1;
+      return route.fulfill(mitNutzer);
+    });
+    await page.goto("/belege", { waitUntil: "networkidle" });
+    await abgearbeitet(page);
+    await hauptnavigation(page).getByRole("link", { name: "Buchungen", exact: true }).click();
+    await expect(page.getByRole("link", { name: /^Vormonat / })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(mitNutzer).toBeDefined();
+    await sitzungBeenden(context, sql);
+    neuGeprueft = 0;
+    await page.getByRole("link", { name: /^Vormonat / }).click();
+    // Einmal neu geprüft, dann die Fehlerseite statt Prüfen und Ablehnen im Kreis
+    await expect(page.getByRole("heading", { level: 1, name: "Seite konnte nicht geladen werden" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(neuGeprueft).toBe(1);
   } finally {
     await sql.end();
     await context.close();
