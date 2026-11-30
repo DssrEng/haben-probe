@@ -13,7 +13,8 @@
 #let angaben-breite = 210mm - rechts - 125mm
 #let angaben = box(width: angaben-breite, context {
   let label(m) = text(fill: muted, m.label)
-  let wert(m) = zusammen(m.value)
+  // Ein Wert ohne Umbruchstelle (lange Nummer) bekommt Umbruchstellen, statt über den Satzspiegel zu laufen
+  let wert(m) = umbrechbar(zusammen(m.value), angaben-breite)
   let spalte = calc.max(0pt, ..d.meta.map(m => measure(label(m)).width))
   let zellen = ()
   for m in d.meta {
