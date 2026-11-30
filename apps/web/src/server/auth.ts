@@ -139,12 +139,12 @@ function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHoo
               if (!ctx?.path?.startsWith("/callback/")) throw forbidden("Eine Anmeldung ist nur über SSO möglich.");
               return { data: { ...session, ...(await confirmSsoSession(session.userId)) } };
             }
-            // Ein gesperrter Zugang bekommt keine Sitzung, auch nicht mit Passkey
             const state = await accountState(session.userId, authDatabase());
-            if (!state?.role || state.locked) throw forbidden("Dieser Zugang ist gesperrt.");
             // Nur mit Passkey (#2280): erst nach der Prüfung des Passworts und mit derselben Antwort wie bei einem falschen,
-            // damit die Antwort nicht verrät, ob es stimmte; auch vor einem späteren zweiten Schritt
-            if (state.passwordLoginDisabled && ctx?.path === "/sign-in/email") throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
+            // damit die Antwort nicht verrät, ob es stimmte, auch nicht über die Sperre; auch vor einem späteren zweiten Schritt
+            if (state?.passwordLoginDisabled && ctx?.path === "/sign-in/email") throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
+            // Ein gesperrter Zugang bekommt keine Sitzung, auch nicht mit Passkey
+            if (!state?.role || state.locked) throw forbidden("Dieser Zugang ist gesperrt.");
             return { data: { ...session, oidcIssuer: null, ssoRole: null, ssoCheckedAt: null, ssoExpiresAt: null } };
           },
           // Jede Anmeldung steht im Audit-Log, mit der wirksamen Rolle und Art
