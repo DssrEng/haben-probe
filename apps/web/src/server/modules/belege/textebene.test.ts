@@ -68,6 +68,23 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDF-Belege (Postgres)", () => {
     expect(await eintraege()).toHaveLength(3);
   });
 
+  it("liest die neuesten Belege zuerst und hört nach der Zeitgrenze auf", async () => {
+    const alt = await beleg(textPdf([text("Alt")]));
+    const neu = await beleg(textPdf([text("Neu")]));
+    const mitte = await beleg(textPdf([text("Mitte")]));
+    await sql`update documents set uploaded_at = case id when ${alt} then timestamptz '2026-01-05' when ${mitte} then timestamptz '2026-06-05' else timestamptz '2026-11-05' end`;
+    expect(await textebene.runDueTextebene(gelesen(text("Gelesen")), { jeLauf: 2, dauerMs: 60_000 })).toMatchObject({ ausgelesen: 2 });
+    expect((await eintraege()).map((eintrag) => eintrag.document_id).sort()).toEqual([neu, mitte].sort());
+
+    await beleg(textPdf([text("Noch einer")]));
+    const langsam = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return { text: text("Langsam"), gekuerzt: false };
+    };
+    expect(await textebene.runDueTextebene(langsam, { jeLauf: 10, dauerMs: 500 })).toMatchObject({ ausgelesen: 1 });
+    expect(await eintraege()).toHaveLength(3);
+  });
+
   it("lässt ohne pdftotext alles offen und einen Beleg ohne Datei für den nächsten Lauf", async () => {
     await beleg(textPdf([text("Offen")]));
     expect(await textebene.runDueTextebene(async () => "werkzeug-fehlt")).toEqual({ ausgelesen: 0, ohneDatei: 0, ohneWerkzeug: true });
