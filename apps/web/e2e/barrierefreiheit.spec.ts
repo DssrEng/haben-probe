@@ -363,6 +363,24 @@ test.describe("Handy", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   });
 
+  test("Reiter brechen um statt seitlich zu rollen: Archiv, CSV-Import und Rechnungen zeigen alle Reiter (#2112)", async ({ page }) => {
+    for (const path of ["/archiv?ansicht=dateien", "/csv-import?art=anlagen", "/rechnungen"]) {
+      await open(page, path);
+      const leiste = page.locator("nav.tabs");
+      const { rollt, ausserhalb } = await leiste.evaluate((nav) => ({
+        rollt: nav.scrollWidth - nav.clientWidth,
+        ausserhalb: [...nav.children]
+          .filter((reiter) => {
+            const { left, right } = reiter.getBoundingClientRect();
+            return left < 0 || right > window.innerWidth;
+          })
+          .map((reiter) => reiter.textContent),
+      }));
+      expect(rollt, `${path}: Leiste rollt seitlich`).toBeLessThanOrEqual(0);
+      expect(ausserhalb, path).toEqual([]);
+    }
+  });
+
   test.describe("mit Touch", () => {
     test.use({ hasTouch: true, isMobile: true });
 
