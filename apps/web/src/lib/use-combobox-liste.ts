@@ -53,7 +53,10 @@ export function useComboboxListe<T>({
   const expanded = open && rows > 0;
   const rowId = (row: number) => optionId(listId, row);
 
-  /** Text des Felds beim Öffnen des Blatts; Schließen ohne Wahl stellt ihn wieder her */
+  /**
+   * Text des Felds beim Öffnen der Liste, auch am Desktop: Wird das Fenster bei offener Liste schmal, bricht das Blatt auf
+   * denselben Text ab
+   */
   const textVorher = useRef<string | null>(null);
   /** Den vorigen Text hat `abbrechen` eben wiederhergestellt */
   const wiederhergestellt = useRef(false);
@@ -73,9 +76,16 @@ export function useComboboxListe<T>({
     setTyped(false);
   }
 
+  /** Merkt den Text, bevor die Liste aufgeht */
+  const merken = () => {
+    if (!open) textVorher.current ??= value;
+  };
+
   /**
-   * Schließen ohne Wahl. Im Blatt steht das Feld ohne Tastatur da und zeigte sonst die halbe Suche statt des Werts; freier
-   * Text bleibt stehen, er ist der Wert
+   * Ausdrücklich abbrechen (Esc, Tipp daneben, Wischen, „Schließen“). Im Blatt steht das Feld ohne Tastatur da und zeigte
+   * sonst die halbe Suche statt des Werts; freier Text bleibt stehen, er ist der Wert. Tab und Enter ohne Treffer brechen
+   * nicht ab: Sie schließen nur, und das Verlassen des Felds wertet den Text aus wie am Desktop, ein geleertes Feld etwa
+   * entfernt den Kontakt
    */
   function abbrechen() {
     if (blatt && !freeText && textVorher.current !== null && textVorher.current !== value) {
@@ -93,12 +103,13 @@ export function useComboboxListe<T>({
 
   /** Im Blatt rendert das Öffnen sofort, damit das Suchfeld den Fokus noch im Tipp bekommt: Nur dann öffnet iOS die Tastatur */
   function oeffnen() {
+    merken();
     if (!blatt) return setOpen(true);
-    textVorher.current ??= value;
     flushSync(() => setOpen(true));
   }
 
   function tippen(event: ChangeEvent<HTMLInputElement>) {
+    merken();
     onInput(event.target.value);
     setMoved(null);
     setTyped(true);
@@ -111,7 +122,7 @@ export function useComboboxListe<T>({
     const taste = blattFeldTaste(event.key, { alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey });
     if (!taste) return afterKey?.(event);
     event.preventDefault();
-    textVorher.current = value;
+    merken();
     if (taste.zeichen !== undefined) {
       onInput(freeText ? value + taste.zeichen : taste.zeichen);
       setTyped(true);
@@ -124,14 +135,18 @@ export function useComboboxListe<T>({
     const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
     // Im Blatt führt Tab hinaus: Es schließt, und der Fokus geht vom Feld aus weiter
     if (blatt && event.key === "Tab" && step?.action !== "commit") {
-      abbrechen();
+      close();
       return;
     }
     if (step?.prevent) event.preventDefault();
     if (step?.stop) event.stopPropagation();
-    if (step?.action === "open") setOpen(true);
-    else if (step?.action === "close") abbrechen();
-    else if (step?.action === "commit") commit(step.row);
+    if (step?.action === "open") {
+      merken();
+      setOpen(true);
+    } else if (step?.action === "close") {
+      if (event.key === "Escape") abbrechen();
+      else close();
+    } else if (step?.action === "commit") commit(step.row);
     else if (step?.action === "move") {
       setMoved(step.row);
       document.getElementById(rowId(step.row))?.scrollIntoView({ block: "nearest" });

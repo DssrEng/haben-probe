@@ -228,6 +228,42 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     await expect((await blattVon(feld)).getByRole("option")).toHaveCount(alle);
   });
 
+  test("Combobox: Leeren und Tab entfernt den Kunden wie am Desktop, Leeren und Esc behält ihn", async ({ page }) => {
+    await laden(page, "hell");
+    const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+    await kundeWaehlen(page);
+    const gewaehlt = await feld.inputValue();
+    expect(gewaehlt).not.toBe("");
+    // Esc bricht ab: Der Kunde bleibt, auch wenn das Suchfeld leer war
+    await feld.tap();
+    await (await blattVon(feld)).getByRole("combobox", { name: "Kunde suchen" }).fill("");
+    await page.keyboard.press("Escape");
+    await expect(feld).toHaveValue(gewaehlt);
+    // Tab schließt nur; das Verlassen des Felds wertet das leere Feld aus und entfernt den Kunden
+    await feld.tap();
+    await (await blattVon(feld)).getByRole("combobox", { name: "Kunde suchen" }).fill("");
+    await page.keyboard.press("Tab");
+    await expect(page.locator("dialog.optionsblatt[open]")).toHaveCount(0);
+    await expect(feld).toHaveValue("");
+    await expect(feld).not.toBeFocused();
+  });
+
+  test("Wird das Fenster bei offener Suche schmal, bricht das Blatt auf den Text vom Öffnen ab", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 812 });
+    await laden(page, "hell");
+    const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+    await kundeWaehlen(page);
+    const gewaehlt = await feld.inputValue();
+    await feld.fill("Rhein");
+    await expect(page.getByRole("listbox", { name: "Treffer" })).toBeVisible();
+    await page.setViewportSize(HANDY);
+    const blatt = await blattVon(feld);
+    await expect(blatt.getByRole("combobox", { name: "Kunde suchen" })).toHaveValue("Rhein");
+    await page.keyboard.press("Escape");
+    await expect(blatt).toBeHidden();
+    await expect(feld).toHaveValue(gewaehlt);
+  });
+
   test("Wird das Fenster bei offener Liste breiter, wird aus dem Blatt das Popover", async ({ page }) => {
     await laden(page, "hell");
     const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
