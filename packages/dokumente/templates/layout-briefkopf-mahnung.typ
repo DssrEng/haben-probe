@@ -23,11 +23,17 @@
   grid(columns: (auto, 1fr), column-gutter: 4mm, row-gutter: 2.2mm, ..zellen)
 })
 
+// senderLine ist „Name · [Zusatz ·] Straße · PLZ Ort“ (anschrift.ts). Der Feldvertrag liefert die Anschrift nicht einzeln;
+// enthält der Name selbst „ · “, würde das Teilen am ersten Trenner ihn doppeln. Darum wird der Name als Präfix abgeschnitten
+#let anschrift-zeilen = {
+  let praefix = d.author + " · "
+  if d.senderLine.starts-with(praefix) { d.senderLine.slice(praefix.len()).split(" · ") } else { d.senderLine.split(" · ").slice(1) }
+}
 #logo()
 #place(top + left, dx: rechts-x, box(width: angaben-breite, {
   semibold(d.author)
   linebreak()
-  text(fill: muted, d.senderLine.split(" · ").slice(1).join(linebreak()))
+  text(fill: muted, anschrift-zeilen.join(linebreak()))
 }))
 #anschrift()
 #place(top + left, dx: rechts-x, dy: info-oben - oben, angaben)
