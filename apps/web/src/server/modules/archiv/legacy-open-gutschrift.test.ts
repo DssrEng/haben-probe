@@ -245,4 +245,27 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
     const [item] = await legacy.openLegacyItems();
     expect(item?.blocker).toMatch(/^Beträge mit Plus und Minus gemischt/);
   });
+  it("übernimmt eine Eingangsrechnung mit einer Minuszeile zu einem anderen Satz wie bisher", async () => {
+    // Haben nimmt Plus und Minus nur im selben Satz nicht an (satzIssues in document-split.ts, belege.md „Buchung“)
+    await setup("SKR03", "soll");
+    const id = await gutschrift({
+      type: "purchaseinvoice",
+      direction: "ausgabe",
+      number: "ER-M",
+      net: 9_000,
+      tax: 1_830,
+      taxes: [
+        { rate: 1900, net: 10_000, tax: 1_900 },
+        { rate: 700, net: -1_000, tax: -70 },
+      ],
+    });
+    const [item] = await legacy.openLegacyItems();
+    expect([item?.claim, item?.open, item?.blocker]).toEqual(["verbindlichkeit", 10_830, null]);
+    expect(await legacy.takeOverAll(actor)).toEqual([{ number: "ER-M" }]);
+    const [doc] = await sql`select id from documents where lexoffice_voucher_id = ${id}`;
+    expect(await sql`select tax_rate, net, tax from document_amounts where document_id = ${doc!.id} order by tax_rate desc`).toEqual([
+      { tax_rate: 1900, net: 10_000, tax: 1_900 },
+      { tax_rate: 700, net: -1_000, tax: -70 },
+    ]);
+  });
 });
