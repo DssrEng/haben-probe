@@ -204,7 +204,21 @@ export function Auswahl({
       </button>
       <FeldEnde symbole={symbole} />
       {blatt && optionsliste ? (
-        <OptionsBlatt id={blattId} titel={feldname} startFokus={listeRef} zurueck={knopf} onSchliessen={abbrechen}>
+        <OptionsBlatt
+          id={blattId}
+          titel={feldname}
+          startFokus={listeRef}
+          zurueck={knopf}
+          onSchliessen={abbrechen}
+          // Bleibt die Liste nach der Wahl offen, braucht das Blatt einen sichtbaren Ausgang
+          fuss={
+            bleibtOffen ? (
+              <button type="button" className="btn" onClick={abbrechen}>
+                Fertig
+              </button>
+            ) : undefined
+          }
+        >
           {optionsliste}
         </OptionsBlatt>
       ) : (
