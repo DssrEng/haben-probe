@@ -646,9 +646,19 @@ test("Belegliste: höchstens 500 Zeilen, die Suche findet auch ältere Belege, d
     await expect(feld).toHaveValue("Grenzbeleg");
     await expect(liste).toContainText("Angezeigt sind die ersten 500 von 509 Belegen.");
 
-    // Eine überlange Suche in der Adresse kürzt der Server, statt mit der Fehlerseite abzubrechen
+    // Eine überlange Suche in der Adresse kürzt der Server, statt mit der Fehlerseite abzubrechen. Die Seite lädt danach
+    // nicht noch einmal: Sie vergleicht die gekürzte Suche mit der des Servers (#2243)
+    const listenAbrufe: string[] = [];
+    const zaehlen = (request: { url: () => string }) => {
+      const url = new URL(request.url());
+      if (url.pathname.startsWith("/_serverFn/") && url.searchParams.get("payload")?.includes('"sort"')) listenAbrufe.push(url.href);
+    };
+    page.on("request", zaehlen);
     await page.goto(`/belege?suche=${"x".repeat(250)}`);
     await expect(liste).toContainText(`Kein Beleg passt zu „${"x".repeat(200)}“.`);
+    await page.waitForLoadState("networkidle");
+    page.off("request", zaehlen);
+    expect(listenAbrufe).toEqual([]);
 
     await page.goto("/belege?suche=grenzwerk");
     await expect(zeilen).toHaveCount(1);
