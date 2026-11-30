@@ -72,8 +72,9 @@ export function ThemePicker() {
         theme={theme}
         mode={mode}
         onTaste={(event) => {
-          setTastatur(true);
           onKeyDown(event);
+          // Nur Tasten, die die Liste verarbeitet, gelten als Tastatur; Umschalt allein beendet sonst keine Probe der Maus
+          if (event.defaultPrevented) setTastatur(true);
         }}
         onKlick={() => {
           setTastatur(false);

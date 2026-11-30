@@ -358,3 +358,27 @@ test("Maus probt, Umschalt, Maus verlässt die Liste: die Probe endet", async ({
   await page.mouse.move(1000, 100);
   await expect(html).toHaveAttribute("data-theme", "wald");
 });
+
+// tdd-review und Codex Runde 3: Die Probe einer Spalte zeigt in der anderen den gespeicherten Wert, auch nach einem anderen Tab
+test("anderer Tab speichert den Modus während der Probe einer Farbe: die Probe zeigt den neuen Modus", async ({ page, context }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  const zweiter = await context.newPage();
+  await zweiter.goto("/", { waitUntil: "networkidle" });
+  const knopf = await oeffnen(page);
+  await page.bringToFront();
+  const html = page.locator("html");
+  await knopf.focus();
+  await knopf.press("Enter");
+  const [, modus] = await spalten(knopf);
+  await knopf.press("ArrowDown");
+  await expect(html).toHaveAttribute("data-theme", "ozean");
+  await expect(html).toHaveAttribute("data-mode", "light");
+  await zweiter.evaluate(() => {
+    localStorage.setItem("haben-theme", "wald");
+    localStorage.setItem("haben-modus", "dunkel");
+  });
+  await expect(gewaehlt(modus)).toContainText("Dunkel");
+  await expect(knopf).toHaveAttribute("aria-expanded", "true");
+  await expect(html).toHaveAttribute("data-theme", "ozean");
+  await expect(html).toHaveAttribute("data-mode", "dark");
+});
