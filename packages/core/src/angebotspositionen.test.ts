@@ -71,6 +71,15 @@ describe("Verschieben im Angebot (#358)", () => {
     ]);
   });
 
+  it("eine Alternative unter einer optionalen Position hängt nicht an der Hauptposition darüber", () => {
+    // [1] [2] [3]: die Alternative 3 hat keine Hauptposition (2 ist optional) und wandert nicht mit 2
+    expect(blocks([null, "optional", "alternative"])).toEqual([
+      { start: 0, length: 1 },
+      { start: 1, length: 1 },
+      { start: 2, length: 1 },
+    ]);
+  });
+
   it("nach dem Verschieben gehört jede Alternative noch zu ihrer Hauptposition", () => {
     const verschieben = (list: typeof lines, from: number, to: number) => moveBlock(list, blocks(list.map((l) => l.kind)), from, to);
     // Blöcke [1 2 3] [4] [5] [6]: die optionale Position 5 ganz nach oben, danach der Block der Position 1 ans Ende
