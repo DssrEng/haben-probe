@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { Rolle } from "../lib/rollen.ts";
 import { PASSKEYS_NUR_PASSKEY } from "../lib/passwort.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -13,18 +13,18 @@ export function nurPasskeyHinweis(passkeys: number): string {
   return `Lege ${fehlt} an, am besten auf einem anderen Gerät, dann kannst du die Anmeldung mit Passwort abschalten.`;
 }
 
-/** Wer den Schalter zurücksetzt, wenn kein Passkey mehr geht */
+/** Wer die Anmeldung mit Passwort wieder zulässt, wenn kein Passkey mehr geht */
 export const NOTAUSGANG: Record<Rolle, ReactNode> = {
   inhaber: (
     <>
-      Kommst du an keinen Passkey mehr heran, etwa nach einem Umzug auf eine andere Domain, setzt der Betreiber den Schalter mit{" "}
-      <span className="mono" style={{ whiteSpace: "nowrap" }}>
+      Kommst du an keinen Passkey mehr heran, etwa nach einem Umzug auf eine andere Domain, lässt der Betreiber das Passwort mit{" "}
+      <span className="mono" translate="no" style={{ whiteSpace: "nowrap" }}>
         local-owner.ts
       </span>{" "}
-      zurück.
+      wieder zu.
     </>
   ),
-  steuerberatung: "Kommst du an keinen Passkey mehr heran, lässt der Inhaber das Passwort unter Zugänge wieder zu.",
+  steuerberatung: "Kommst du an keinen Passkey mehr heran, lässt der Inhaber das Passwort unter Einstellungen › Sicherheit wieder zu.",
 };
 
 async function schalten(nurPasskey: boolean): Promise<void> {
@@ -32,6 +32,8 @@ async function schalten(nurPasskey: boolean): Promise<void> {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ nurPasskey }),
+  }).catch(() => {
+    throw new Error("Haben ist gerade nicht erreichbar. Versuche es gleich noch einmal.");
   });
   if (response.ok) return;
   const body = (await response.json().catch(() => null)) as { message?: string } | null;
@@ -59,6 +61,19 @@ export function NurPasskey({
   const [fragen, setFragen] = useState(false);
   const hinweisId = useId();
   const moeglich = passkeys >= PASSKEYS_NUR_PASSKEY;
+  // Nach dem Wiederzulassen verschwindet der Knopf; der Fokus geht auf den, der an seine Stelle tritt
+  // (erst nach der Sperre durch busy, ein gesperrter Knopf nimmt keinen Fokus an)
+  const abschalten = useRef<HTMLButtonElement>(null);
+  const vorher = useRef(nurPasskey);
+  const fokusOffen = useRef(false);
+  useEffect(() => {
+    if (vorher.current && !nurPasskey) fokusOffen.current = true;
+    vorher.current = nurPasskey;
+    if (fokusOffen.current && !busy) {
+      fokusOffen.current = false;
+      abschalten.current?.focus();
+    }
+  }, [nurPasskey, busy]);
 
   return (
     <div className="stack" style={{ gap: 8 }}>
@@ -90,7 +105,7 @@ export function NurPasskey({
             {nurPasskeyHinweis(passkeys)}
           </p>
           <div className="actions">
-            <button type="button" className="btn" disabled={busy || !moeglich} aria-describedby={hinweisId} onClick={() => setFragen(true)}>
+            <button ref={abschalten} type="button" className="btn" disabled={busy || !moeglich} aria-describedby={hinweisId} onClick={() => setFragen(true)}>
               Nur mit Passkey anmelden
             </button>
           </div>
@@ -110,7 +125,7 @@ export function NurPasskey({
       >
         <p>
           Die Anmeldung mit Passwort geht für deinen Zugang nicht mehr. Du wirst auf allen Geräten abgemeldet, auch in diesem Browser, und meldest dich danach
-          mit einem Passkey an. Solange der Schalter an ist, bleiben mindestens zwei Passkeys.
+          mit einem Passkey an. Solange das gilt, bleiben mindestens zwei Passkeys.
         </p>
         <p>{NOTAUSGANG[role]}</p>
       </ConfirmDialog>
