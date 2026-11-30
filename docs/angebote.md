@@ -7,11 +7,11 @@ description: >-
 
 # Angebote
 
-Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Nimmt der Kunde an, machst du daraus mit einem Klick eine Rechnung. Das Suchfeld über der Liste filtert nach Nummer, Kunde und Bruttobetrag, die [Schnellsuche](suche.md) über alle Bereiche.
+Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Nimmt der Kunde an, machst du daraus mit einem Klick eine Rechnung. Das Suchfeld über der Liste filtert nach Nummer, Kunde und Bruttobetrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet); die [Schnellsuche](suche.md) sucht über alle Bereiche.
 
 ## Angebot schreiben
 
-Einleitung, Texte zu Positionen und Hinweis unterstützen [fett, kursiv und unterstrichen](rechnungen.md#fett-kursiv-und-unterstrichen), mit derselben Darstellung in Vorschau und PDF.
+Einleitung, Texte zu Positionen und Hinweis unterstützen [fett, kursiv, unterstrichen und Listen](rechnungen.md#fett-kursiv-unterstrichen-und-listen), mit derselben Darstellung in Vorschau und PDF.
 
 **Neues Angebot** öffnet den Editor:
 

@@ -1,4 +1,4 @@
-import type { IncomingInvoice } from "@haben/einvoice";
+import type { IncomingInvoice } from "@haben/dokumente";
 import { positionenAusRechnungszeilen } from "./e-rechnung-zeilen.ts";
 import type { ExtractedFields } from "./extraction.ts";
 
@@ -34,6 +34,8 @@ export function fieldsFromEInvoice(invoice: IncomingInvoice): ExtractedFields {
     category: "sonstiges",
     amounts,
     ...(positionen ? { positionen } : {}),
+    // BT-112, Gesamtbetrag mit Umsatzsteuer, in der Währung der Rechnung (#1975)
+    statedGross: invoice.gross,
     warnings,
   };
 }

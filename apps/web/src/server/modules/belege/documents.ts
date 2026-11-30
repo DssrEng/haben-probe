@@ -18,7 +18,7 @@ import {
   inCents,
   inProzent,
 } from "@haben/core";
-import { readEInvoice } from "@haben/einvoice";
+import { readEInvoice } from "@haben/dokumente";
 import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { documentOwnAccountProblems, loadOwnAccountNumbers } from "../eigene-konten/index.ts";
@@ -38,6 +38,7 @@ import { findDocumentByReference, type DocumentReference } from "./external-refe
 import { MAX_DOCUMENT_SIZE, type FileProblem } from "../../grenzen.ts";
 import { detectOwnInvoiceFor, ownInvoiceHint, ownInvoiceRecord, partiesOfEInvoice, partiesOfExtraction } from "./own-invoice.ts";
 import { pdfTextLines } from "./pdf-text.ts";
+import { textebeneNachUpload } from "./textebene.ts";
 import { supplierCategory, supplierPayment } from "./vorschlaege.ts";
 import { splitInputSchema } from "./splits.ts";
 import { euroAmounts } from "./belegbetraege.ts";
@@ -151,6 +152,11 @@ const documentFields = z.object({
    * Vorsteueranteil und bei Fremdwährung die Steuer laut Beleg. Ein Privatanteil ist eine Position `privatentnahme`.
    */
   positions: z.array(splitInputSchema).max(50).default([]),
+  /**
+   * Gesamt laut Beleg in Belegwährung (#1975), nur zum Abgleich mit den Positionen; null = kein Abgleich. Fehlt das Feld,
+   * bleibt der gespeicherte Wert: Das bisherige Formular kennt es nicht und soll die Vorbelegung nicht löschen.
+   */
+  statedGross: cents.nullable().optional(),
 });
 
 // wie bei Rechnungen (invoices.ts): sonst nähme leistungsdatum() ein Ende vor dem Beginn als „ausgeführt am“
@@ -254,6 +260,7 @@ async function applyFields(
         ...(payment ? { payment } : {}),
         privateShare: 0,
         ...totalsOf(amounts, reverseCharge),
+        statedGross: fields.statedGross ?? null,
         ...(reverseCharge && !doc.reverseCharge ? { reverseCharge } : {}),
         extractedBy,
         extractionStatus: "fertig",
@@ -441,6 +448,12 @@ export async function uploadDocument(
   }
   if (!id) {
     return { id: (await latestWithFile(sha256))!, duplicate: true };
+  }
+  // Textebene für die Suche (#2160), neben Auslesung und Erkennung; was hier ausfällt, holt der Nachlauf nach
+  if (type.kind === "pdf") {
+    const text = textebeneNachUpload(id, file.bytes);
+    if (options.background) options.background(text);
+    else await text;
   }
   if (options.fields) return { id, duplicate: false };
 
