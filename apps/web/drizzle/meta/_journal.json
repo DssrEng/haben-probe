@@ -2651,8 +2651,22 @@
     {
       "idx": 378,
       "version": "7",
-      "when": 1796073469550,
-      "tag": "0378_sitzung_anmeldeart",
+      "when": 1796074587012,
+      "tag": "0378_authenticator",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1796074597211,
+      "tag": "0379_authenticator_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1796076336817,
+      "tag": "0380_sitzung_anmeldeart",
       "breakpoints": true
     }
   ]
