@@ -46,7 +46,7 @@
         "@better-auth/passkey": "^1.7.14",
         "@firsttris/gobd-kern": "workspace:*",
         "@haben/core": "workspace:*",
-        "@haben/einvoice": "workspace:*",
+        "@haben/dokumente": "workspace:*",
         "@haben/elster": "workspace:*",
         "@haben/import": "workspace:*",
         "@myriaddreamin/typst-ts-node-compiler": "0.7.0",
@@ -90,8 +90,8 @@
         "xmllint-wasm": "^5.3.0",
       },
     },
-    "packages/einvoice": {
-      "name": "@haben/einvoice",
+    "packages/dokumente": {
+      "name": "@haben/dokumente",
       "version": "0.1.0",
       "dependencies": {
         "@firsttris/erechnung": "workspace:*",
@@ -323,7 +323,7 @@
 
     "@haben/core": ["@haben/core@workspace:packages/core"],
 
-    "@haben/einvoice": ["@haben/einvoice@workspace:packages/einvoice"],
+    "@haben/dokumente": ["@haben/dokumente@workspace:packages/dokumente"],
 
     "@haben/elster": ["@haben/elster@workspace:packages/elster"],
 
