@@ -227,7 +227,8 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 [data-mode="dark"] .nav-ton { border-color: var(--line); }
 .nav-ton .optionsliste-titel, .nav-ton .optionsliste-beschreibung, .nav-ton .farbschema-eintrag svg { color: var(--nav-ink); }
 .nav-ton .combobox-option { color: var(--nav-ink-strong); }
-@media (hover: hover) { .nav-ton .combobox-option:hover { background: color-mix(in srgb, var(--nav-active) 60%, transparent); } }
+/* Beim Überfahren dieselbe Tönung wie am aktiven Eintrag, wie im Kern */
+@media (hover: hover) { .nav-ton .combobox-option:hover { background: var(--nav-active); } }
 .nav-ton .combobox-option.active { background: var(--nav-active); }
 .nav-ton.optionsliste-tastatur .combobox-option.active { outline-color: var(--brand); }
 .nav-ton .optionsliste-haken { color: var(--brand); }
