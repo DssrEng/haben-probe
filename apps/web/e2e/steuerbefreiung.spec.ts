@@ -350,6 +350,32 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   await feld.press("Escape");
 });
 
+test("Auswahl Umsatzsteuer: Rollt die Liste per Tastatur unter dem ruhenden Zeiger, bleiben aktiver Eintrag und Fokusring bei der Tastatur (Safari)", async () => {
+  await newDraft(editors[0]);
+  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const liste = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
+  const aktiv = async () => page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`);
+  const ring = async () => (await aktiv()).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle);
+  await feld.click();
+  const zeile = liste.locator(".combobox-option").filter({ hasText: TAX_TREATMENTS.steuerfrei.label });
+  await zeile.hover();
+  await expect(zeile).toHaveClass(/\bactive\b/);
+  const rand = (await zeile.boundingBox())!;
+  const zeiger = { x: rand.x + rand.width / 2, y: rand.y + rand.height / 2 };
+  await feld.press("ArrowDown");
+  await feld.press("ArrowDown");
+  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.bauleistung_13b.label);
+  // Safari (WebKit) meldet nach dem Rollen der Liste ein mousemove an der Stelle des ruhenden Zeigers, ohne dass sich
+  // die Maus bewegt hat; hier nachgestellt, weil die CI nur Chromium hat
+  await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)!.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, bubbles: true })),
+    zeiger,
+  );
+  expect(await ring()).toBe("solid");
+  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.bauleistung_13b.label);
+  await feld.press("Escape");
+});
+
 test("Auswahl Umsatzsteuer: Ändert sich die Fensterhöhe bei offener Liste, gilt ihre neue Höchsthöhe", async () => {
   await newDraft(editors[0]);
   const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
