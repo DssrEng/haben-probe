@@ -167,3 +167,108 @@ test("Nur mit Passkey anmelden: ab zwei Passkeys, meldet überall ab, Passwort a
     await fremd.close();
   }
 });
+
+test("Link für neues Passwort: der Inhaber erzeugt ihn, die Steuerberatung setzt damit ein Passwort (#2300)", async ({ browser, baseURL }) => {
+  const kanzlei = { name: "Kanzlei Link", email: "kanzlei-link@example.com", password: "kanzlei-altes-passwort" };
+  const neuesKanzleiPasswort = "kanzlei-neues-passwort";
+  const inhaber = await browser.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": "192.0.2.20" } });
+  const stb = await browser.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": "192.0.2.21" } });
+  const fremd = await browser.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": "192.0.2.22" } });
+  try {
+    const owner = await inhaber.newPage();
+    await anmelden(owner, NEUES_PASSWORT);
+    await expect(owner).not.toHaveURL(/\/login/);
+    await gehe(owner, "/einstellungen?bereich=sicherheit");
+    await owner.getByLabel("Bezeichnung").fill(kanzlei.name);
+    await owner.getByRole("button", { name: "Einladungslink erzeugen" }).click();
+    const einladung = await owner.getByRole("textbox", { name: /Einladungslink für/ }).inputValue();
+    const kanzleiSeite = await stb.newPage();
+    await gehe(kanzleiSeite, einladung);
+    await kanzleiSeite.getByLabel("Name").fill(kanzlei.name);
+    await kanzleiSeite.getByLabel("E-Mail").fill(kanzlei.email);
+    await kanzleiSeite.getByLabel("Passwort").fill(kanzlei.password);
+    await kanzleiSeite.getByRole("button", { name: "Zugang anlegen" }).click();
+    await kanzleiSeite.getByRole("link", { name: "Später" }).click();
+    await kanzleiSeite.waitForURL(/\/steuerberatung$/);
+
+    // Per Tastatur: Enter auf dem Knopf, danach hat das Feld mit dem Link den Fokus
+    await gehe(owner, "/einstellungen?bereich=sicherheit");
+    const zeile = owner.locator(".history-row", { hasText: kanzlei.email }).filter({ hasText: "Steuerberatung" });
+    await expect(owner.locator(".history-row", { hasText: USER.email }).getByRole("button", { name: /Link für neues Passwort/ })).toHaveCount(0);
+    await zeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` }).focus();
+    await owner.keyboard.press("Enter");
+    const feld = zeile.getByRole("textbox", { name: /Link für ein neues Passwort für Kanzlei Link \(wird nur jetzt angezeigt/ });
+    await expect(feld).toBeFocused();
+    await expect(feld).toHaveValue(/\/passwort-neu\/[\w-]{43}$/);
+    const link = await feld.inputValue();
+    expect(await axeVerstoesse(owner), "Zugänge mit neuem Link").toEqual([]);
+
+    // Ein zweiter Link macht den ersten ungültig, Zurückziehen den zweiten; der Fokus geht zurück auf den Knopf
+    await zeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` }).click();
+    await expect(feld).not.toHaveValue(link);
+    const zweiter = await feld.inputValue();
+    await zeile.getByRole("button", { name: `Link für ${kanzlei.name} zurückziehen` }).click();
+    await expect(owner.getByText(`Link für ${kanzlei.name} zurückgezogen.`)).toBeVisible();
+    await expect(zeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` })).toBeFocused();
+    await expect(feld).toHaveCount(0);
+    const neuSeite = await fremd.newPage();
+    for (const ungueltig of [link, zweiter]) {
+      await gehe(neuSeite, ungueltig);
+      await expect(neuSeite.getByRole("heading", { name: "Link ungültig" })).toBeVisible();
+    }
+
+    // Dritter Link: offen nach dem Neuladen, nur noch mit Frist
+    await zeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` }).click();
+    const dritter = await feld.inputValue();
+    await owner.reload();
+    await expect(zeile).toContainText("Link für neues Passwort offen, gültig bis");
+    await expect(feld).toHaveCount(0);
+
+    // Die Steuerberatung setzt das Passwort, am Handy im dunklen Modus
+    await neuSeite.setViewportSize({ width: 375, height: 812 });
+    await neuSeite.addInitScript(() => localStorage.setItem("haben-modus", "dunkel"));
+    await gehe(neuSeite, dritter);
+    await expect(neuSeite.getByRole("heading", { name: "Neues Passwort" })).toBeVisible();
+    await expect(neuSeite.locator(".auth-card")).toContainText(kanzlei.email);
+    expect(await axeVerstoesse(neuSeite), "Neues Passwort").toEqual([]);
+    await neuSeite.getByRole("button", { name: "Passwort setzen" }).click();
+    await expect(neuSeite.getByLabel("Neues Passwort", { exact: true })).toBeFocused();
+    await expect(neuSeite.getByLabel("Neues Passwort", { exact: true })).toHaveAccessibleDescription("Mindestens 12 Zeichen Gib ein neues Passwort ein.");
+    await neuSeite.getByLabel("Neues Passwort", { exact: true }).fill(neuesKanzleiPasswort);
+    await neuSeite.getByLabel("Neues Passwort bestätigen").fill("etwas-anderes-passwort");
+    await neuSeite.getByRole("button", { name: "Passwort setzen" }).click();
+    await expect(neuSeite.getByLabel("Neues Passwort bestätigen")).toHaveAccessibleDescription("Die beiden Passwörter stimmen nicht überein.");
+    expect(await axeVerstoesse(neuSeite), "Neues Passwort mit Fehlern").toEqual([]);
+    await neuSeite.getByLabel("Neues Passwort bestätigen").fill(neuesKanzleiPasswort);
+    await neuSeite.getByRole("button", { name: "Passwort setzen" }).click();
+    await expect(neuSeite.getByRole("heading", { name: "Passwort gesetzt" })).toBeVisible();
+    expect(await axeVerstoesse(neuSeite), "Passwort gesetzt").toEqual([]);
+
+    // Die bisherige Sitzung der Kanzlei ist beendet, das alte Passwort gilt nicht mehr, das neue schon
+    await gehe(kanzleiSeite, "/steuerberatung");
+    await expect(kanzleiSeite).toHaveURL(/\/login/);
+    await neuSeite.getByRole("link", { name: "Zur Anmeldung" }).click();
+    await neuSeite.waitForURL(/\/login$/);
+    const kanzleiAnmelden = async (password: string) => {
+      await gehe(neuSeite, "/login");
+      await neuSeite.getByRole("button", { name: "Passwort verwenden" }).click();
+      await neuSeite.getByLabel("E-Mail").fill(kanzlei.email);
+      await neuSeite.getByLabel("Passwort", { exact: true }).fill(password);
+      await neuSeite.getByRole("button", { name: "Mit Passwort anmelden" }).click();
+    };
+    await kanzleiAnmelden(kanzlei.password);
+    await expect(neuSeite.getByRole("alert")).toBeVisible();
+    await kanzleiAnmelden(neuesKanzleiPasswort);
+    await neuSeite.waitForURL(/\/steuerberatung$/);
+
+    // Der Link gilt nur einmal
+    await gehe(kanzleiSeite, dritter);
+    await expect(kanzleiSeite.getByRole("heading", { name: "Link ungültig" })).toBeVisible();
+    await owner.reload();
+    await expect(zeile).not.toContainText("Link für neues Passwort offen");
+  } finally {
+    await inhaber.close();
+    await stb.close();
+    await fremd.close();
+  }
+});

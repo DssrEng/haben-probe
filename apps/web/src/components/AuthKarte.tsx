@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 /**
@@ -15,5 +16,16 @@ export function AuthKarte({ titel, children }: { titel: ReactNode; children: Rea
         {children}
       </div>
     </main>
+  );
+}
+
+/** Weg weiter von einer Karte ohne Formular, etwa nach einem ungültigen Link (Einladung, neues Passwort) */
+export function ZurAnmeldung() {
+  return (
+    <div className="actions">
+      <Link to="/login" className="btn btn-primary">
+        Zur Anmeldung
+      </Link>
+    </div>
   );
 }

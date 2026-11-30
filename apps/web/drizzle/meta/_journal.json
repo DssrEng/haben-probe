@@ -2661,6 +2661,20 @@
       "when": 1796074597211,
       "tag": "0379_authenticator_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1796077108055,
+      "tag": "0380_passwort_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1796077110127,
+      "tag": "0381_passwort_link_trigger",
+      "breakpoints": true
     }
   ]
 }

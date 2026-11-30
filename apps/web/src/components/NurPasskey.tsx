@@ -24,7 +24,8 @@ export const NOTAUSGANG: Record<Rolle, ReactNode> = {
       wieder zu.
     </>
   ),
-  steuerberatung: "Kommst du an keinen Passkey mehr heran, lässt der Inhaber das Passwort unter Einstellungen › Sicherheit wieder zu.",
+  steuerberatung:
+    "Kommst du an keinen Passkey mehr heran, lässt der Inhaber das Passwort unter Einstellungen › Sicherheit wieder zu oder schickt dir einen Link für ein neues.",
 };
 
 async function schalten(nurPasskey: boolean): Promise<void> {

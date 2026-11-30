@@ -57,12 +57,13 @@ export async function listSsoAccounts(issuer: string) {
     .orderBy(sql`${schema.ssoRoles.role} is distinct from 'inhaber'`, asc(schema.user.name));
 }
 
-/** Sperrt die Zeile eines Kontos der Steuerberatung für die Änderung; den Inhaber nie */
-async function lockSteuerberatung(tx: Tx, userId: string, inhaber = "Den Zugang des Inhabers kann man nicht sperren oder entfernen.") {
+/** Sperrt die Zeile eines Kontos der Steuerberatung für die Änderung und gibt seine Sperre zurück; den Inhaber nie */
+export async function lockSteuerberatung(tx: Tx, userId: string, inhaber = "Den Zugang des Inhabers kann man nicht sperren oder entfernen.") {
   requireLocalManagement();
-  const [row] = await tx.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, userId)).for("update");
+  const [row] = await tx.select({ role: schema.user.role, lockedAt: schema.user.lockedAt }).from(schema.user).where(eq(schema.user.id, userId)).for("update");
   if (!row) throw new ZugangError("Diesen Zugang gibt es nicht.");
   if (row.role !== "steuerberatung") throw new ZugangError(inhaber);
+  return { locked: row.lockedAt !== null };
 }
 
 /** Sperrt einen Zugang: keine neue Anmeldung, laufende Sitzungen enden sofort */
