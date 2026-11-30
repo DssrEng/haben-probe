@@ -980,12 +980,16 @@ test("Beleg auf mehrere Kategorien aufteilen: Zeilen hinzufügen und entfernen, 
   // Erste Zeile mit der bisherigen Kategorie und dem ganzen Netto, dazu eine leere
   await expect(split.getByLabel("Kategorie")).toHaveCount(2);
   await expect(split.getByLabel("Kategorie").first()).toHaveValue(kategorieName("wareneinkauf"));
+  // Eine Aufteilung braucht zwei Zeilen: „Entfernen“ fehlt an beiden und erscheint mit der dritten (#2199)
+  const zeileEntfernen = split.getByRole("button", { name: /^Zeile \d+ der Aufteilung entfernen$/ });
+  await expect(zeileEntfernen).toHaveCount(0);
   await split.getByRole("textbox", { name: "Netto", exact: true }).first().fill("100,00");
   await waehleKategorie(split.getByLabel("Kategorie").nth(1), "software");
   await split.getByRole("textbox", { name: "Netto", exact: true }).nth(1).fill("50,00");
   await expect(split.getByText("19 %: Zeilen 150,00 € von 170,00 € netto · noch 20,00 € zu verteilen")).toBeVisible();
   // Ohne Kategorie speichert „Speichern“ nicht, sondern sagt an der Zeile, was fehlt (DESIGN.md, Gesperrte Knöpfe)
   await split.getByRole("button", { name: "+ Zeile" }).click();
+  await expect(zeileEntfernen).toHaveCount(3);
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(split.getByLabel("Kategorie").nth(2)).toBeFocused();
   await expect(split.getByLabel("Kategorie").nth(2)).toHaveAccessibleDescription("Wähle die Kategorie.");
@@ -1142,6 +1146,54 @@ test("Beleg am Handy: Beträge sind auch mit 16 px Schrift ganz zu lesen", async
   await bestaetigen(handy, "Beleg löschen");
   await handy.waitForURL(/\/belege$/);
   await context.close();
+});
+
+// Breit wird der Belegeditor kompakter; Kontrollkästchen schrumpfen dabei nur mit Maus, das Tablet quer behält 44px (#2111)
+test("Beleg am Tablet quer: Kontrollkästchen bleiben 44px hoch, mit Maus 28px", async ({ browser }) => {
+  const storageState = await page.context().storageState();
+  const viewport = { width: 1366, height: 1024 };
+  const tablet = await browser.newContext({ storageState, viewport, hasTouch: true });
+  const maus = await browser.newContext({ storageState, viewport });
+  const seite = await tablet.newPage();
+  try {
+    await seite.goto("/belege");
+    await seite.waitForLoadState("networkidle");
+    await seite
+      .locator("input[type=file][multiple]")
+      .setInputFiles([{ name: "tablet-kaestchen.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürohaus Nord GmbH") }]);
+    await expect(seite.getByText("tablet-kaestchen.jpg: abgelegt.")).toBeVisible();
+    await seite
+      .getByRole("link", { name: /tablet-kaestchen\.jpg/ })
+      .first()
+      .click();
+    await seite.waitForURL(/belege\/[0-9a-f-]{36}$/);
+    await seite.waitForLoadState("networkidle");
+    const hoehen = (p: Page) =>
+      p
+        .locator(".doc-editor label.checkbox")
+        .evaluateAll((zeilen) => zeilen.filter((z) => z.getClientRects().length > 0).map((z) => z.getBoundingClientRect().height));
+
+    expect(await seite.evaluate(() => matchMedia("(pointer: coarse)").matches), "Touch-Gerät").toBe(true);
+    await expect(seite.locator(".doc-editor label.checkbox").first()).toBeVisible();
+    const touch = await hoehen(seite);
+    expect(touch.length).toBeGreaterThan(0);
+    expect(Math.min(...touch)).toBeGreaterThanOrEqual(44);
+
+    const mitMaus = await maus.newPage();
+    await mitMaus.goto(seite.url());
+    await mitMaus.waitForLoadState("networkidle");
+    await expect(mitMaus.locator(".doc-editor label.checkbox").first()).toBeVisible();
+    expect(Math.max(...(await hoehen(mitMaus)))).toBeLessThan(44);
+  } finally {
+    // Nicht buchen: Die folgenden Tests zählen die Belege und Auswertungen; auch nach einem Fehler weg damit
+    if (/belege\/[0-9a-f-]{36}$/.test(seite.url())) {
+      await seite.getByRole("button", { name: "Löschen", exact: true }).click();
+      await bestaetigen(seite, "Beleg löschen");
+      await seite.waitForURL(/\/belege$/);
+    }
+    await tablet.close();
+    await maus.close();
+  }
 });
 
 test("Lieferant im Kontaktverzeichnis und im Beleg auswählen", async ({ browser }) => {
