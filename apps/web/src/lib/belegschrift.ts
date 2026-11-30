@@ -33,8 +33,7 @@ export function schriftDesEintrags(value: string, layoutFont: LetterheadFont | u
 
 /**
  * Einträge der Auswahl: „Wie im Layout“ allein oben, darunter die Schriften ohne und mit Serifen in der Reihenfolge von
- * LETTERHEAD_FONTS. Keine Schrift setzt eine Einstellung der Firma voraus; käme eine dazu, fiele sie hier weg statt
- * ausgegraut zu stehen (DESIGN.md).
+ * LETTERHEAD_FONTS.
  */
 export function schriftGruppen(
   layoutFont: LetterheadFont | undefined,
