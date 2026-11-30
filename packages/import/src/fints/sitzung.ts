@@ -164,10 +164,10 @@ export async function fintsSynchronisieren(client: FinTSClient, weiter?: FintsWe
 /** Auszug aus lib-fints mit dem Format, in dem die Bank ihn geschickt hat */
 export type FintsAuszug = Statement & { format?: UmsatzFormat };
 
-/** Tag als lokales Datum, wie lib-fints es in HKKAZ und HKCAZ schreibt */
+/** Tag als UTC-Datum, weil lib-fints Datumsfelder mit toISOString() serialisiert; lokale Mitternacht verschiebt sie auf den Vortag. */
 function datum(tag: string): Date {
   const [jahr, monat, t] = tag.split("-").map(Number);
-  return new Date(jahr!, monat! - 1, t);
+  return new Date(Date.UTC(jahr!, monat! - 1, t));
 }
 
 /**
