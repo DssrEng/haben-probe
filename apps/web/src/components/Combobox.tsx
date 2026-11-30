@@ -181,6 +181,7 @@ export function Combobox<T>({
           keineTreffer={freeText && sichtbareAktionen.length > 0 ? null : keineTreffer}
           stueck={stueck}
           gesucht={typed}
+          onUeberfahren={setMoved}
         />
       )}
     </div>
@@ -274,6 +275,7 @@ function ComboboxPopup({
   keineTreffer,
   stueck,
   gesucht,
+  onUeberfahren,
 }: {
   listId: string;
   /** Die gezeigten Treffer, höchstens total, außer ein Treffer steht in zwei Gruppen */
@@ -293,6 +295,8 @@ function ComboboxPopup({
   stueck: number | undefined;
   /** Seit dem Öffnen getippt; erst dann sagt der Screenreader die Zahl der Treffer an */
   gesucht: boolean;
+  /** Die Maus überfährt einen Treffer: Er wird der aktive wie in der Auswahl, damit nur eine Zeile markiert ist und Enter sie übernimmt */
+  onUeberfahren: (row: number) => void;
 }) {
   const eintraege: OptionsEintrag[] = options.map((option, row) => ({
     key: option.key,
@@ -308,6 +312,7 @@ function ComboboxPopup({
       aktiv={active}
       tastatur={tastatur}
       onWaehle={commit}
+      onUeberfahren={onUeberfahren}
       inhalt={inhalt}
       leer={keineTreffer && <p className="combobox-note">{keineTreffer}</p>}
       aktionen={aktionen}

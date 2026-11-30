@@ -464,8 +464,9 @@ code { overflow-wrap: anywhere; }
 /* Reicht der Platz unter dem Feld nicht, öffnet die Liste nach oben (Optionsliste.tsx) */
 .combobox-popup.oben { top: auto; bottom: calc(100% + 4px); }
 .combobox-option { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--control-h); padding: 8px 12px; border-radius: 6px; font-size: 14px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
-/* Nur mit Maus: Auf Touchgeräten bliebe :hover an der zuletzt getippten Zeile hängen, neben der aktiven */
-@media (hover: hover) { .combobox-option:hover { background: var(--ground); } }
+/* Beim Überfahren dieselbe Tönung wie am aktiven Eintrag, in Auswahl und Combobox. Nur mit Maus: Auf Touchgeräten bliebe
+   :hover an der zuletzt getippten Zeile hängen, neben der aktiven */
+@media (hover: hover) { .combobox-option:hover { background: var(--accent-tint); } }
 /* Der aktive Eintrag ist getönt; hat ihn die Tastatur angesteuert, trägt er dazu den Fokusring wie jedes Bedienelement
    (:focus-visible), nach innen versetzt, damit die Liste ihn nicht abschneidet. Kein Balken an einer Seite. Mit der Maus
    bleibt es bei der Tönung, sonst gäbe es zwei Markierungen; der Ring erreicht 3 : 1 (theme-kontrast.test.ts) */

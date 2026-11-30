@@ -132,6 +132,11 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
         expect(kontrast(t["--accent"]!, t["--surface"]!)).toBeGreaterThanOrEqual(3);
       });
 
+  it("Überfahren zeigt in Auswahl und Combobox dieselbe Fläche wie der aktive Eintrag", () => {
+    const hover = css.match(/@media \(hover: hover\) \{ \.combobox-option:hover \{ background: ([^;]+); \} \}/)?.[1];
+    expect(hover).toBe(block(".combobox-option.active").background);
+  });
+
   it("erzwungene Farben: Der aktive Eintrag einer Auswahlliste behält eine Kontur", () => {
     expect(css).toMatch(/@media \(forced-colors: active\) \{[^@]*\.combobox-option\.active \{ outline: 2px solid Highlight; outline-offset: -2px; \}/);
   });
