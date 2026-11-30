@@ -16,7 +16,8 @@ export const Route = createFileRoute("/login")({
     // Den Hinweis eines abgewiesenen SSO-Callbacks (?sso=…) mitnehmen
     if (!state.initialized) throw redirect({ href: `/setup${location.searchStr}` });
     if (state.user) throw redirect({ to: "/" });
-    return { oidc: state.oidc };
+    // Nach „Nur mit Passkey anmelden“ (#2280) führt NurPasskey hierher; schon beim Server, damit nichts nachrückt
+    return { oidc: state.oidc, nurPasskeyHinweis: new URLSearchParams(location.searchStr).get("hinweis") === "nur-passkey" };
   },
   head: () => ({ meta: [{ title: "Anmelden · Haben" }] }),
   component: LoginPage,
@@ -24,13 +25,10 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const router = useRouter();
-  const { oidc } = Route.useRouteContext();
+  const { oidc, nurPasskeyHinweis } = Route.useRouteContext();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  // Nach „Nur mit Passkey anmelden“ (#2280) führt NurPasskey hierher; erst nach dem Laden, damit Server und Browser gleich zeichnen
-  const [nurPasskey, setNurPasskey] = useState(false);
-  useEffect(() => setNurPasskey(new URLSearchParams(window.location.search).get("hinweis") === "nur-passkey"), []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const {
@@ -106,9 +104,9 @@ function LoginPage() {
         </>
       ) : (
         <>
-          {nurPasskey && (
+          {nurPasskeyHinweis && (
             <div className="banner banner-info" role="status">
-              Die Anmeldung mit Passwort ist abgeschaltet, du bist überall abgemeldet. Melde dich mit einem Passkey wieder an.
+              Die Anmeldung mit Passwort ist für deinen Zugang abgeschaltet, du bist überall abgemeldet. Melde dich mit einem Passkey wieder an.
             </div>
           )}
           <button type="button" className="btn btn-primary" onClick={withPasskey} disabled={busy}>

@@ -1,5 +1,6 @@
 import { isAPIError } from "better-auth/api";
 import { darf, type Rolle, type Zugriff } from "../lib/rollen.ts";
+import { sitzungMitPasskey } from "./anmeldung.ts";
 import { auth, authContextReady } from "./auth.ts";
 import { effectiveRole, ssoOnly, type SessionProof } from "./sso-policy.ts";
 
@@ -45,7 +46,7 @@ export async function sessionUser(headers: Headers): Promise<SessionUser | null>
   if (!role) return null;
   const { id, name, email } = session.user;
   const nurPasskey = !ssoOnly() && (session.user as { passwordLoginDisabledAt?: unknown }).passwordLoginDisabledAt != null;
-  const mitPasskey = (session.session as { loginMethod?: unknown }).loginMethod === "passkey";
+  const mitPasskey = sitzungMitPasskey(session.session);
   return { id, name, email, role, signedInAt: new Date(session.session.createdAt), nurPasskey, mitPasskey };
 }
 

@@ -32,6 +32,8 @@ describe("Nur mit Passkey anmelden (#2280)", () => {
     const html = render({ passkeys: 2, mitPasskey: false });
     expect(html).toContain("Melde dich einmal mit einem Passkey an");
     expect(knopf(html, "Nur mit Passkey anmelden")).toContain("disabled");
+    expect(knopf(html, "Abmelden und mit Passkey anmelden")).not.toContain("disabled");
+    expect(knopf(render({ passkeys: 2 }), "Abmelden und mit Passkey anmelden")).toBeUndefined();
   });
 
   it("ab zwei Passkeys rät er zum Abschalten, der Knopf geht", () => {
