@@ -84,6 +84,7 @@ export function Combobox<T>({
   const [typed, setTyped] = useState(false);
   /** Der Klick kam aus dem Feld selbst; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren */
   const pressedInField = useRef(false);
+  const [tastatur, setTastatur] = useState(false);
 
   const { hits, total } = open ? search() : { hits: [] as T[], total: 0 };
   const options = hits.map(describe);
@@ -112,6 +113,7 @@ export function Combobox<T>({
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
+    setTastatur(true);
     const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
     if (step?.prevent) event.preventDefault();
     if (step?.stop) event.stopPropagation();
@@ -126,7 +128,7 @@ export function Combobox<T>({
   }
 
   return (
-    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)}>
+    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)} onMouseMove={tastatur ? () => setTastatur(false) : undefined}>
       <input
         id={id}
         role="combobox"
@@ -147,11 +149,13 @@ export function Combobox<T>({
           onInput(text);
           setMoved(null);
           setTyped(true);
+          setTastatur(true);
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
         onMouseDown={() => {
           pressedInField.current = true;
+          setTastatur(false);
         }}
         onClick={(event) => {
           const pressed = pressedInField.current;
@@ -168,7 +172,7 @@ export function Combobox<T>({
         }}
       />
       <FeldEnde symbole={symbole} />
-      {popup && <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} commit={commit} />}
+      {popup && <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} tastatur={tastatur} commit={commit} />}
     </div>
   );
 }
@@ -180,6 +184,7 @@ function ComboboxPopup({
   createRow,
   active,
   total,
+  tastatur,
   commit,
 }: {
   listId: string;
@@ -188,6 +193,8 @@ function ComboboxPopup({
   createRow: ComboboxCreate | null;
   active: number;
   total: number;
+  /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach Klick oder Maus nur die Tönung */
+  tastatur: boolean;
   commit: (row: number) => void;
 }) {
   const eintraege: OptionsEintrag[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, gewaehlt: option.selected }));
@@ -199,8 +206,7 @@ function ComboboxPopup({
       label="Treffer"
       gruppen={[{ key: "treffer", eintraege }]}
       aktiv={active}
-      // Die Zeilen der Combobox steuert nur die Tastatur an; die Maus zeigt :hover
-      tastatur
+      tastatur={tastatur}
       onWaehle={commit}
       inhalt={(eintrag) =>
         eintrag.key === CREATE_KEY ? (

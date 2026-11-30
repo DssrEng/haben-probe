@@ -335,6 +335,21 @@ test("Auswahl Umsatzsteuer: Fokusring am aktiven Eintrag nur per Tastatur, mit d
   await feld.press("Escape");
 });
 
+test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach dem Öffnen per Klick", async () => {
+  await newDraft(editors[0]);
+  const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+  const ring = async () =>
+    page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle);
+  // Mit gewähltem Kunden öffnet ein Klick die Liste beim Kunden: aktiv, aber nur getönt
+  await feld.click();
+  await expect(feld).toHaveAttribute("aria-expanded", "true");
+  await expect(feld).toHaveAttribute("aria-activedescendant", /.+/);
+  expect(await ring()).toBe("none");
+  await feld.press("ArrowDown");
+  expect(await ring()).toBe("solid");
+  await feld.press("Escape");
+});
+
 test("Auswahl Umsatzsteuer: Ändert sich die Fensterhöhe bei offener Liste, gilt ihre neue Höchsthöhe", async () => {
   await newDraft(editors[0]);
   const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
