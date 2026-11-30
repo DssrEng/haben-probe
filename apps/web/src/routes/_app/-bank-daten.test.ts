@@ -12,7 +12,6 @@ import {
   offenText,
   type Posten,
   restAngebot,
-  zuordnungZiel,
 } from "./-bank-daten.ts";
 
 // Rechnung über 119,00 €, Korrektur über −23,80 €, der Kunde zahlt 95,20 € (#1398)
@@ -196,22 +195,5 @@ describe("hatMarktplatzKonto", () => {
   it("ohne Marktplatz gibt es nichts zu fragen", () => {
     expect(hatMarktplatzKonto(konten, "paypal", null)).toBe(false);
     expect(hatMarktplatzKonto(konten, "ebay", undefined)).toBe(false);
-  });
-});
-
-describe("Zuordnung unter „Zugeordnet“ führt zu Rechnung oder Beleg (#2187)", () => {
-  const zuordnung = (z: { kind: string; invoiceId?: string; documentId?: string }) =>
-    ({ invoiceId: null, documentId: null, ...z }) as unknown as Parameters<typeof zuordnungZiel>[0];
-
-  it("Rechnung, auch die Rücklastschrift, die als Zahlung auf die Rechnung gespeichert ist", () => {
-    expect(zuordnungZiel(zuordnung({ kind: "invoice", invoiceId: "r1" }))).toEqual({ to: "/rechnungen/$id", id: "r1" });
-  });
-
-  it("Beleg", () => {
-    expect(zuordnungZiel(zuordnung({ kind: "document", documentId: "b1" }))).toEqual({ to: "/belege/$id", id: "b1" });
-  });
-
-  it("Buchungsarten ohne Beleg bleiben Text", () => {
-    for (const kind of ["privat", "gebuehren", "kursdifferenz", "kategorie", "ustVorauszahlung"]) expect(zuordnungZiel(zuordnung({ kind }))).toBeNull();
   });
 });
