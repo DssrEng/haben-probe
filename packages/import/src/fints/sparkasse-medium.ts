@@ -1,8 +1,8 @@
 import { type ClientResponse, FinTSClient, FinTSConfig } from "lib-fints";
 
 /**
- * Sparkassen, pushTAN 2.0 (923): Zuerst bei der Sparkasse KölnBonn, dann bei einer bayerischen Sparkasse
- * (#1587, #1990) lehnte die Bank die Anmeldung ohne Medium mit
+ * Sparkassen, pushTAN 2.0 (923): Zuerst bei der Sparkasse KölnBonn (#1583), dann bei einer bayerischen
+ * Sparkasse (#1587) lehnte die Bank die Anmeldung ohne Medium mit
  * 9955 / MBV07390100255 ab und akzeptierte „Alle Geräte“. Das ist eine beobachtete Bankbesonderheit,
  * keine allgemeine Bedeutung von 9955 (DK: Ein-Schritt-TAN-Verfahren nicht zugelassen).
  * lib-fints 1.5.3 setzt sonst „default“ und übernimmt BPD aus abgelehnten Antworten nicht:
