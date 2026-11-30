@@ -25,7 +25,7 @@ export function BwaVorgangLink({ v, rolle }: { v: BwaVorgang; rolle: string }) {
       search={{ jahr: Number(v.buchungsdatum.slice(0, 4)), von: v.buchungsdatum, bis: v.buchungsdatum }}
       hash={`buchung-${v.buchungId}`}
     >
-      {`${herkunft} · Konto ${v.konto}`}
+      {`${herkunft} · Konto\u00a0${v.konto}`}
     </Link>
   );
 }

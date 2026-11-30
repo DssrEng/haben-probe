@@ -55,7 +55,7 @@ describe("Vorgang einer BWA-Zeile führt zu Rechnung, Beleg oder Buchung (#2270,
 
   it("Ohne Rechnung und Beleg: zur markierten Buchung im Kontenblatt, an ihrem Tag", () => {
     expect(html(vorgang({ sourceType: "allocation", konto: "1780", buchungsdatum: "2026-04-10" }))).toBe(
-      '<a href="/konten/1780?jahr=2026&amp;von=2026-04-10&amp;bis=2026-04-10#buchung-j1">Bank · Konto 1780</a>',
+      '<a href="/konten/1780?jahr=2026&amp;von=2026-04-10&amp;bis=2026-04-10#buchung-j1">Bank · Konto\u00a01780</a>',
     );
   });
 
