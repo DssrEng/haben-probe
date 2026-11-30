@@ -1,6 +1,6 @@
 {
-  "id": "7f242a2f-6627-443e-a42c-073f44e651a8",
-  "prevId": "2b63901d-a3f8-433b-9af6-4372bd35d78a",
+  "id": "6e56c7e7-beb9-4b22-b712-6c76998b49d3",
+  "prevId": "e4b036ed-5bb1-4b7d-9134-40bf0f633eb8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6115,6 +6115,21 @@
           "method": "btree",
           "with": {}
         },
+        "document_splits_description_trgm_idx": {
+          "name": "document_splits_description_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"description\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
         "document_splits_parent_id": {
           "name": "document_splits_parent_id",
           "columns": [
@@ -6381,12 +6396,6 @@
           "notNull": true,
           "default": 0
         },
-        "stated_gross": {
-          "name": "stated_gross",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "asset": {
           "name": "asset",
           "type": "jsonb",
@@ -6529,11 +6538,41 @@
           "method": "gin",
           "with": {}
         },
+        "documents_note_trgm_idx": {
+          "name": "documents_note_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"note\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
         "documents_gross_search_idx": {
           "name": "documents_gross_search_idx",
           "columns": [
             {
               "expression": "gross",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documents_document_date_search_idx": {
+          "name": "documents_document_date_search_idx",
+          "columns": [
+            {
+              "expression": "document_date",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9741,6 +9780,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "invoice_lines_text_trgm_idx": {
+          "name": "invoice_lines_text_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"description\" || ' ' || \"detail\" || ' ' || \"item_number\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -10691,11 +10745,41 @@
           "method": "gin",
           "with": {}
         },
+        "invoices_texte_trgm_idx": {
+          "name": "invoices_texte_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"intro\" || ' ' || \"note\" || ' ' || \"despatch_advice_reference\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
         "invoices_gross_search_idx": {
           "name": "invoices_gross_search_idx",
           "columns": [
             {
               "expression": "gross",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invoices_issue_date_search_idx": {
+          "name": "invoices_issue_date_search_idx",
+          "columns": [
+            {
+              "expression": "issue_date",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -16134,7 +16218,38 @@
           "default": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "quote_lines_quote": {
+          "name": "quote_lines_quote",
+          "columns": [
+            {
+              "expression": "quote_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "quote_lines_text_trgm_idx": {
+          "name": "quote_lines_text_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"description\" || ' ' || \"detail\" || ' ' || \"item_number\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "quote_lines_quote_id_quotes_id_fk": {
           "name": "quote_lines_quote_id_quotes_id_fk",
@@ -16561,6 +16676,21 @@
           "columns": [
             {
               "expression": "haben_unaccent(\"buyer\" ->> 'name') gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "quotes_texte_trgm_idx": {
+          "name": "quotes_texte_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"intro\" || ' ' || \"note\") gin_trgm_ops",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
