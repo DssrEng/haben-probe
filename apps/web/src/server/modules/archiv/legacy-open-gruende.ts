@@ -62,7 +62,8 @@ function ownerTaxBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rec
   const names = voucher.categories.map((c) => c.name);
   if (names.length === 0) return null;
   if (names.every((n) => /gewerbesteuer/i.test(n))) return TRADE_TAX_REASON;
-  if (names.every((n) => /einkommensteuer|kirchensteuer/i.test(n))) return INCOME_TAX_REASON;
+  // Lohn- und Kirchensteuer der Angestellten ist Betriebsausgabe, wie in legacyNeutralKind
+  if (names.every((n) => /einkommensteuer|kirchensteuer/i.test(n) && !/lohn/i.test(n))) return INCOME_TAX_REASON;
   return null;
 }
 

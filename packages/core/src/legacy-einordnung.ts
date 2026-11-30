@@ -73,7 +73,8 @@ const ACCOUNT_KIND: Record<"einzelunternehmen" | "kapg", Record<LegacyAccountKin
     sondervorauszahlung: "umsatzsteuer",
     kapital: null,
     gesellschafter: null,
-    // Gewerbesteuer ist Betriebsausgabe, nur außerhalb der EÜR hinzugerechnet (§ 4 Abs. 5b EStG)
+    // Gewerbesteuer steht in der EÜR unter den Ausgaben und wird wieder hinzugerechnet (§ 4 Abs. 5b EStG: keine
+    // Betriebsausgabe); für den Abgleich mit den alten Büchern zählt sie deshalb als Ausgabe
     ertragsteuern: null,
   },
   kapg: {

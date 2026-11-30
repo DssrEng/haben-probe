@@ -221,6 +221,7 @@ describe.skipIf(!testDatabaseUrl).each([
     await lexBeleg("purchaseinvoice", "ausgabe", "DL-2025", 80_000, "Darlehen Tilgung");
     await lexBeleg("purchaseinvoice", "ausgabe", "GewSt-2024", 32_000, "Gewerbesteuer");
     await lexBeleg("purchaseinvoice", "ausgabe", "ESt-2024", 64_900, "Einkommensteuer");
+    await lexBeleg("purchaseinvoice", "ausgabe", "LSt-2025", 41_000, "Lohn- und Kirchensteuer");
   }, 30_000);
 
   afterAll(async () => {
@@ -230,7 +231,7 @@ describe.skipIf(!testDatabaseUrl).each([
   it("zeigt Gutschriften und Einnahmebelege mit Grund; die Gutschrift vom Lieferanten ist eine Forderung", async () => {
     const items = await legacy.openLegacyItems("2025-12-31");
     expect(
-      items.filter((i) => !["KSt-2024", "DL-2025", "GewSt-2024", "ESt-2024"].includes(i.number)).map((i) => [i.number, i.claim, i.open, i.blocker]),
+      items.filter((i) => !["KSt-2024", "DL-2025", "GewSt-2024", "ESt-2024", "LSt-2025"].includes(i.number)).map((i) => [i.number, i.claim, i.open, i.blocker]),
     ).toEqual([
       ["E-L-3", "forderung", 20_000, expect.stringMatching(/^Einnahmebeleg – /)],
       ["GS-L-1", "verbindlichkeit", 11_900, expect.stringMatching(/^Gutschrift – /)],
@@ -260,6 +261,8 @@ describe.skipIf(!testDatabaseUrl).each([
     } else {
       expect(blocker("GewSt-2024")).toMatch(/^Gewerbesteuer – keine Betriebsausgabe, kein offener Posten; .*„Steuerzahlung“/);
       expect(blocker("ESt-2024")).toMatch(/^Einkommensteuer – privat, kein offener Posten; .*„Steuerzahlung“/);
+      // Lohn- und Kirchensteuer der Angestellten ist Betriebsausgabe
+      expect(blocker("LSt-2025")).toBe("keine Datei aus Lexoffice");
     }
   });
 });
