@@ -114,6 +114,8 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
 
     // Wie die Liste (gruppiereGebuehren nur für Zahlungsdienstleister) bleiben beide eigene Zeilen
     expect(await bank.listenGrenze([konto.id], "alle", "", bank.UMSATZ_LISTENLIMIT)).toEqual({ treffer: 502 });
+    // Der Zähler an der Grenze zählt alle Umsätze des Kontos
+    expect((await bank.listAccounts()).find((a) => a.id === konto.id)).toMatchObject({ transactionCount: 502, transactionTotal: 502 });
   }, 30_000);
 
   it("zeigt bei 510 Zahlungen mit Gebühr nach Betrag und Gegenpartei die ersten 500 Umsätze, nie eine leere Liste (#1974, Runde 4)", async () => {
