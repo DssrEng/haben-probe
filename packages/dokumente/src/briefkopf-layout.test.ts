@@ -27,18 +27,20 @@ afterAll(() => client.close());
 interface Wort {
   wort: string;
   links: number;
+  rechts: number;
   oben: number;
 }
 
-/** Wörter einer Seite mit linker Kante und Oberkante in mm; null ohne pdftotext */
+/** Wörter einer Seite mit linker und rechter Kante und Oberkante in mm; null ohne pdftotext */
 function woerter(pdf: Uint8Array, seite = 1): Wort[] | null {
   const dir = mkdtempSync(join(tmpdir(), "haben-briefkopf-"));
   try {
     writeFileSync(join(dir, "beleg.pdf"), pdf);
     const html = execFileSync("pdftotext", ["-bbox", "-f", String(seite), "-l", String(seite), join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
-    return [...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="[\d.]+" yMax="[\d.]+">([^<]*)<\/word>/g)].map((m) => ({
-      wort: m[3]!,
+    return [...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g)].map((m) => ({
+      wort: m[4]!,
       links: Number(m[1]) / MM,
+      rechts: Number(m[3]) / MM,
       oben: Number(m[2]) / MM,
     }));
   } catch {
@@ -271,6 +273,23 @@ describe.skipIf(!hatPoppler())("Briefkopf", () => {
       expect(absender.length, `${art}: Name im Absenderblock`).toBe(1);
     }
   });
+
+  // Ein Wert ohne Umbruchstelle (Bestellnummer aus Ziffern) darf nicht über den Satzspiegel (190 mm) hinauslaufen, auch nicht
+  // in der eigenen Zeile unter der Beschriftung; ohne Umbruch endete er bei 211 mm. Gemessen reicht die Tinte bis 190,5 mm,
+  // darum 1 mm Spiel
+  for (const art of ["beleg", "mahnung"] as const)
+    it(`${art}: überlange Referenz bleibt im Satzspiegel`, async () => {
+      const kerndaten = { label: "Ihre Bestellung", value: `${"1234567890".repeat(4)}12345` };
+      const roh = art === "beleg" ? pdfData(sampleDocument()) : mahnung;
+      const { job } = await auftrag(art, { ...roh, meta: [...(roh as { meta: Meta }).meta, kerndaten] }, false);
+      const liste = woerter(await client.renderPdf(job, "2026-10-02"))!;
+      const infoblock = liste.filter((w) => w.links >= 120 && w.oben >= 45 && w.oben < 105);
+      expect(
+        infoblock.some((w) => w.wort === "Bestellung"),
+        "Beschriftung im Infoblock",
+      ).toBe(true);
+      for (const w of infoblock) expect(w.rechts, `${w.wort} endet im Satzspiegel`).toBeLessThanOrEqual(191);
+    });
 });
 
 function hatPoppler(): boolean {
