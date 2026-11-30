@@ -138,7 +138,9 @@ const common = {
 };
 
 const line = z.strictObject({
-  heading: text("Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2 Website“; fehlt ohne").optional(),
+  heading: text(
+    "Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne",
+  ).optional(),
   pos: text("Positionsnummer, gegliedert nummeriert z. B. „2.1“"),
   itemNumber: text("Artikelnummer; leer ohne"),
   description: text("Bezeichnung"),

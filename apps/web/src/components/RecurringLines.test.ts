@@ -25,6 +25,8 @@ function render(nachDemSpeichern: boolean, removable = false) {
         meldung: (feld) => (nachDemSpeichern ? (fehler[feld] ?? undefined) : undefined),
         removable,
         griff: null,
+        nummer: "1",
+        gegliedert: false,
         arbeitskosten: false,
         update: () => undefined,
         remove: () => undefined,

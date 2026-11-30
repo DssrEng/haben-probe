@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lineSubtotals } from "./gliederung.ts";
 import { positionNumbers } from "./positionsgruppen.ts";
+import { groupedQuoteLineNumbers } from "./angebotspositionen.ts";
 
 const p = (heading = "", subtotalAfter = false, betrag = 0) => ({ heading, subtotalAfter, betrag });
 
@@ -38,5 +39,19 @@ describe("Zwischensumme einer Gruppe (#2259)", () => {
 
   it("zählt gegliedert ab der Überschrift ihrer Gruppe", () => {
     expect(lineSubtotals(lines, (l) => l.betrag, undefined, true)).toEqual([null, null, 210_000, 12_000]);
+  });
+});
+
+describe("Nummern im Angebot mit Gruppen (#2259, #358)", () => {
+  const z = (kind: "optional" | "alternative" | null, heading = "", subtotalAfter = false) => ({ kind, heading, subtotalAfter });
+
+  it("hängt den Buchstaben der Alternative an die gegliederte Nummer ihrer Hauptposition", () => {
+    const lines = [z(null), z(null, "Website"), z("alternative"), z("optional")];
+    expect(groupedQuoteLineNumbers(lines, true)).toEqual(["1", "2.1", "2.1a", "2.2"]);
+    expect(groupedQuoteLineNumbers(lines, false)).toEqual(["1", "2", "2a", "3"]);
+  });
+
+  it("schließt die Gruppe mit der Zwischensumme hinter der letzten Alternative", () => {
+    expect(groupedQuoteLineNumbers([z(null, "Website"), z("alternative", "", true), z(null)], true)).toEqual(["1.1", "1.1a", "2"]);
   });
 });

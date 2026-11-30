@@ -41,7 +41,7 @@ describe("Blatt", () => {
   it("nummeriert gegliedert, mit der Nummer der Gruppe vor ihrer Überschrift und ihrer Zwischensumme ab der Überschrift", () => {
     const { lines } = pdfData(mitGruppen(rechnung(), true));
     expect(lines.map((l) => l.pos)).toEqual(["1", "2.1", "2.2", "3", "4.1"]);
-    expect(lines.map((l) => l.heading)).toEqual([undefined, "2 Website", undefined, undefined, "4 Hosting"]);
+    expect(lines.map((l) => l.heading)).toEqual([undefined, "2. Website", undefined, undefined, "4. Hosting"]);
     expect(lines[2]!.subtotal?.value).toBe("2.100,00 €");
   });
 
@@ -70,7 +70,27 @@ describe("Blatt", () => {
       groupedNumbering: true,
     });
     expect(lieferschein.lines.map((l) => l.pos)).toEqual(erwartet);
-    expect(lieferschein.lines[1]!.heading).toBe("2 Website");
+    expect(lieferschein.lines[1]!.heading).toBe("2. Website");
+  });
+
+  it("hängt im Angebot den Buchstaben der Alternative an und zählt die Gruppe ohne Alternativen", () => {
+    const doc = mitGruppen(rechnung(), true);
+    // 1 Anfahrt, 1a Alternative dazu, dann die Gruppe Website: „2. Website“, nicht „3.“
+    const lines = doc.lines.map((line, i) => (i === 1 ? { ...line, heading: undefined, kind: "alternative" as const } : line));
+    lines[2] = { ...lines[2]!, heading: "Website" };
+    const angebot: QuoteDocument = {
+      number: "AN-2026-008",
+      issueDate: "2026-09-01",
+      validUntil: "2026-10-01",
+      seller: sampleSeller,
+      buyer: sampleBuyer,
+      lines,
+      totals: doc.totals,
+      groupedNumbering: true,
+    };
+    const blatt = quotePdfData(angebot).lines;
+    expect(blatt.map((l) => l.pos)).toEqual(["1", "1a", "2.1", "3", "4.1"]);
+    expect(blatt[2]!.heading).toBe("2. Website");
   });
 
   it("bleibt ohne Überschriften mit Schalter dasselbe wie ohne", () => {

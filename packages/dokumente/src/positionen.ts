@@ -1,4 +1,13 @@
-import { type Discount, discountedLineAmount, groupNumber, lineAmount, lineDiscountAmount, lineSubtotals, positionNumbers, type TaxTreatment } from "@haben/core";
+import {
+  type Discount,
+  discountedLineAmount,
+  groupNumber,
+  lineAmount,
+  lineDiscountAmount,
+  lineSubtotals,
+  positionNumbers,
+  type TaxTreatment,
+} from "@haben/core";
 import { belegText } from "./format.ts";
 import type { Texts } from "./i18n.ts";
 import type { InvoiceDocumentLine } from "./types.ts";
@@ -25,13 +34,13 @@ export const lineNumbers = (lines: readonly Pick<InvoiceDocumentLine, "position"
 
 /**
  * Überschrift über der Position; ohne Text fehlt das Feld, damit Belege ohne Gliederung dieselben Daten haben wie bisher.
- * Gegliedert steht die Nummer der Gruppe davor („2 Website“), so zeigt sie auch ein eigenes Layout nach Feldvertrag v1.
+ * Gegliedert steht die Nummer der Gruppe davor („2. Website“), so zeigt sie auch ein eigenes Layout nach Feldvertrag v1.
  */
 export function headingField(line: Pick<InvoiceDocumentLine, "heading">, pos?: string): { heading?: string } {
   const heading = line.heading?.trim();
   if (!heading) return {};
   const group = pos ? groupNumber(pos) : null;
-  return { heading: group ? `${group} ${heading}` : heading };
+  return { heading: group ? `${group}. ${heading}` : heading };
 }
 
 /**

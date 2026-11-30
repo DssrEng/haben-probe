@@ -1,0 +1,78 @@
+import { type ListBlock, moveBlock } from "@haben/core";
+
+/*
+ * Zeilen des Positionseditors (#2259). Gespeichert hängt die Überschrift an der ersten Position ihrer Gruppe und die
+ * Zwischensumme an der letzten (#2084); im Editor sind beide eigene Zeilen. So bleibt eine Überschrift stehen, wenn eine
+ * Position wandert, und die Zwischensumme bleibt das Ende ihrer Gruppe: Eine Position davor gehört zur Gruppe, eine
+ * dahinter steht wieder oben. Wer die Überschrift verschiebt, verschiebt die ganze Gruppe.
+ */
+
+/** Was eine Position zur Gliederung trägt, wie im Eingabestand: null = keine Überschrift, "" = Feld offen und leer */
+export interface GliederungsStand {
+  heading: string | null;
+  subtotalAfter: boolean;
+}
+
+/** Eine Zeile des Editors; `line` ist der Index der Position, an der Überschrift oder Zwischensumme hängt */
+export interface Zeile {
+  art: "ueberschrift" | "position" | "zwischensumme";
+  line: number;
+}
+
+export function zeilenAus(lines: readonly GliederungsStand[]): Zeile[] {
+  return lines.flatMap((line, i): Zeile[] => [
+    ...(line.heading !== null ? [{ art: "ueberschrift" as const, line: i }] : []),
+    { art: "position", line: i },
+    ...(line.subtotalAfter ? [{ art: "zwischensumme" as const, line: i }] : []),
+  ]);
+}
+
+/**
+ * Positionen in der Reihenfolge der Zeilen: Eine Überschrift geht an die nächste Position, eine Zwischensumme an die
+ * vorige. null, wenn eine Überschrift ohne Position bliebe oder eine Zwischensumme keine Position davor hätte.
+ */
+export function linesAusZeilen<L extends GliederungsStand>(lines: readonly L[], zeilen: readonly Zeile[]): L[] | null {
+  const result: L[] = [];
+  let ueberschrift: string | null = null;
+  // Eine Überschrift wartet auf ihre erste Position
+  let offen = false;
+  for (const zeile of zeilen) {
+    if (zeile.art === "ueberschrift") {
+      if (offen) return null;
+      ueberschrift = lines[zeile.line]!.heading;
+      offen = true;
+    } else if (zeile.art === "position") {
+      result.push({ ...lines[zeile.line]!, heading: offen ? ueberschrift : null, subtotalAfter: false });
+      offen = false;
+    } else {
+      const vorige = result.at(-1);
+      if (offen || !vorige || vorige.subtotalAfter) return null;
+      result[result.length - 1] = { ...vorige, subtotalAfter: true };
+    }
+  }
+  return offen ? null : result;
+}
+
+/**
+ * Block `from` an die Stelle von Block `to` (Blöcke wie in useSortableList). Eine Überschrift nimmt ihre Gruppe mit, bis
+ * zur Zwischensumme oder vor die nächste Überschrift, und landet nie mitten in einer anderen Gruppe; eine Zwischensumme
+ * bleibt stehen. Ob das Ergebnis eine gültige Gliederung ist, sagt linesAusZeilen.
+ */
+export function verschiebeZeilen(zeilen: Zeile[], blocks: ListBlock[], from: number, to: number): Zeile[] {
+  const art = zeilen[blocks[from]?.start ?? -1]?.art;
+  if (art === "zwischensumme") return zeilen;
+  if (art === "position") return moveBlock(zeilen, blocks, from, to);
+  // Einheiten der obersten Ebene: je Gruppe eine, sonst je Block eine
+  const einheiten: ListBlock[] = [];
+  const einheitVon: number[] = [];
+  let gruppeOffen = false;
+  for (const block of blocks) {
+    const erste = zeilen[block.start]!.art;
+    if (erste === "ueberschrift" || !gruppeOffen) einheiten.push({ start: block.start, length: 0 });
+    einheiten.at(-1)!.length += block.length;
+    einheitVon.push(einheiten.length - 1);
+    if (erste === "ueberschrift") gruppeOffen = true;
+    if (erste === "zwischensumme") gruppeOffen = false;
+  }
+  return moveBlock(zeilen, einheiten, einheitVon[from]!, einheitVon[to]!);
+}

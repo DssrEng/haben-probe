@@ -1,0 +1,62 @@
+import { listBlocks } from "@haben/core";
+import { describe, expect, it } from "vitest";
+import { linesAusZeilen, verschiebeZeilen, type Zeile, zeilenAus } from "./positionszeilen.ts";
+
+type L = { name: string; heading: string | null; subtotalAfter: boolean };
+const pos = (name: string, heading: string | null = null, subtotalAfter = false): L => ({ name, heading, subtotalAfter });
+
+// Anfahrt | Website: Konzept, Design + Zwischensumme | Reisekosten | Hosting: Server, Wartung
+const beispiel = [pos("Anfahrt"), pos("Konzept", "Website"), pos("Design", null, true), pos("Reisekosten"), pos("Server", "Hosting"), pos("Wartung")];
+
+/** Namen nach dem Verschieben, Überschrift als „#Name“, Zwischensumme als „=“; null, wenn es nicht geht */
+function nach(lines: L[], from: number, to: number): string[] | null {
+  const zeilen = zeilenAus(lines);
+  const blocks = listBlocks(zeilen.length, () => false);
+  const neu = linesAusZeilen(lines, verschiebeZeilen(zeilen, blocks, from, to));
+  return neu?.flatMap((l) => [...(l.heading !== null ? [`#${l.heading}`] : []), l.name, ...(l.subtotalAfter ? ["="] : [])]) ?? null;
+}
+
+describe("Zeilen des Editors (#2259)", () => {
+  it("macht Überschrift und Zwischensumme zu eigenen Zeilen und zurück", () => {
+    const zeilen = zeilenAus(beispiel);
+    expect(zeilen.map((z: Zeile) => z.art[0])).toEqual(["p", "u", "p", "p", "z", "p", "u", "p", "p"]);
+    expect(linesAusZeilen(beispiel, zeilen)).toEqual(beispiel);
+  });
+
+  it("verschiebt mit der Überschrift die ganze Gruppe, bis zu ihrer Zwischensumme", () => {
+    // Zeile 1 ist „Website“, Ziel Zeile 0 (Anfahrt)
+    expect(nach(beispiel, 1, 0)).toEqual(["#Website", "Konzept", "Design", "=", "Anfahrt", "Reisekosten", "#Hosting", "Server", "Wartung"]);
+  });
+
+  it("springt mit einer Gruppe über eine ganze andere Gruppe, nie in sie hinein", () => {
+    // „Hosting“ (Zeile 6) nach oben auf Reisekosten, dann auf die Zwischensumme der Gruppe Website
+    expect(nach(beispiel, 6, 5)).toEqual(["Anfahrt", "#Website", "Konzept", "Design", "=", "#Hosting", "Server", "Wartung", "Reisekosten"]);
+    expect(nach(beispiel, 6, 4)).toEqual(["Anfahrt", "#Hosting", "Server", "Wartung", "#Website", "Konzept", "Design", "=", "Reisekosten"]);
+  });
+
+  it("lässt die Überschrift stehen, wenn eine Position wandert; die Position landet in der Gruppe, in der sie abgelegt wird", () => {
+    // Anfahrt (Zeile 0) hinter Konzept (Zeile 2): erste Position der Gruppe bleibt Konzept
+    expect(nach(beispiel, 0, 2)).toEqual(["#Website", "Konzept", "Anfahrt", "Design", "=", "Reisekosten", "#Hosting", "Server", "Wartung"]);
+    // Konzept (Zeile 2) nach oben über die Überschrift: Design wird erste Position von Website
+    expect(nach(beispiel, 2, 1)).toEqual(["Anfahrt", "Konzept", "#Website", "Design", "=", "Reisekosten", "#Hosting", "Server", "Wartung"]);
+  });
+
+  it("hält die Zwischensumme am Ende der Gruppe; dahinter steht eine Position wieder oben", () => {
+    // Design (Zeile 3) hinter die Zwischensumme: Konzept trägt sie jetzt
+    expect(nach(beispiel, 3, 4)).toEqual(["Anfahrt", "#Website", "Konzept", "=", "Design", "Reisekosten", "#Hosting", "Server", "Wartung"]);
+    // Reisekosten (Zeile 5) vor die Zwischensumme: gehört zur Gruppe
+    expect(nach(beispiel, 5, 4)).toEqual(["Anfahrt", "#Website", "Konzept", "Design", "Reisekosten", "=", "#Hosting", "Server", "Wartung"]);
+  });
+
+  it("verschiebt keine Zwischensumme und leert keine Gruppe", () => {
+    expect(nach(beispiel, 4, 3)).toEqual(nach(beispiel, 0, 0));
+    const einzeln = [pos("Konzept", "Website", true), pos("Server")];
+    // Die einzige Position der Gruppe hinter die Zwischensumme: die Gruppe wäre leer
+    expect(nach(einzeln, 1, 3)).toBeNull();
+  });
+
+  it("verschiebt eine Gruppe ohne Zwischensumme bis vor die nächste Überschrift", () => {
+    const zwei = [pos("A1", "A"), pos("A2"), pos("B1", "B")];
+    expect(nach(zwei, 3, 0)).toEqual(["#B", "B1", "#A", "A1", "A2"]);
+  });
+});

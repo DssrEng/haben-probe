@@ -1,0 +1,103 @@
+import { groupNumber } from "@haben/core";
+import type { ReactNode } from "react";
+import { type GliederungsStand, linesAusZeilen, verschiebeZeilen, type Zeile, zeilenAus } from "../lib/positionszeilen.ts";
+import { SortableBlock, SortableList, type SortableListBlock, useSortableList } from "../lib/use-sortable-list.tsx";
+import { LineHeading, LineSubtotal } from "./LineLayout.tsx";
+import { PositionGriff } from "./PositionGriff.tsx";
+
+/*
+ * Positionen mit Gruppen (#2259), für Rechnung, Angebot und wiederkehrende Rechnung: Überschrift und Zwischensumme
+ * stehen als eigene Zeilen (lib/positionszeilen.ts). Der Griff an der Überschrift verschiebt die ganze Gruppe, der an
+ * einer Position nur sie; die Zwischensumme bleibt das Ende ihrer Gruppe.
+ */
+
+type Position = GliederungsStand & { key: number };
+
+export function PositionsZeilen<L extends Position>(props: {
+  lines: L[];
+  setLines: (update: (prev: L[]) => L[]) => void;
+  /** Nummern wie auf dem Blatt (1, 2.1, im Angebot 2.1a), für Griff und Zeile */
+  nummern: readonly string[];
+  /** Gegliedert nummeriert: die Nummer der Gruppe vor ihrer Überschrift */
+  grouped: boolean;
+  /** Zwischensumme je Position wie auf dem Blatt; NaN, solange eine Position davor unvollständig ist */
+  subtotals: (number | null)[];
+  /** Position i gehört zum Block davor (im Angebot Alternativen unter ihrer Hauptposition) */
+  continuesLine?: (lines: L[], index: number) => boolean;
+  updateHeading: (key: number, heading: string) => void;
+  /** Eine Position, `griff` vorn in der Zeile */
+  renderLine: (line: L, index: number, griff: ReactNode) => ReactNode;
+  /** Unter einem Block, der mit Position `index` beginnt (im Angebot „Alternative hinzufügen“) */
+  unterBlock?: (index: number) => ReactNode;
+}) {
+  const { lines, setLines, grouped, nummern } = props;
+  const zeilen = zeilenAus(lines);
+  const sortierung = useSortableList({
+    items: zeilen,
+    keyOf: (zeile) => `${zeile.art}-${lines[zeile.line]!.key}`,
+    setItems: (update) => setLines((prev) => linesAusZeilen(prev, update(zeilenAus(prev))) ?? prev),
+    continuesBlock: (list, i) => list[i]!.art === "position" && list[i - 1]?.art === "position" && (props.continuesLine?.(lines, list[i]!.line) ?? false),
+    // Was die Gliederung bräche (eine Gruppe ohne Position), bleibt, wie es war
+    verschieben: (list, blocks, from, to) => {
+      const next = verschiebeZeilen(list, blocks, from, to);
+      return linesAusZeilen(lines, next) ? next : list;
+    },
+    ansageNach: ansage,
+  });
+  const mitGriff = sortierung.blocks.length > 1;
+  return (
+    <SortableList list={sortierung}>
+      {sortierung.blocks.map((block) => (
+        <SortableBlock key={block.id} list={sortierung} block={block}>
+          {(griff) => [
+            ...zeilen.slice(block.start, block.start + block.length).map((zeile, i) => {
+              const line = lines[zeile.line]!;
+              const griffKnopf =
+                mitGriff && zeile.art !== "zwischensumme" ? (
+                  <PositionGriff list={sortierung} block={block} griff={i === 0 ? griff : null} name={griffName(zeilen, block, lines, nummern)} />
+                ) : null;
+              if (zeile.art === "ueberschrift") {
+                const nummer = grouped ? groupNumber(nummern[zeile.line]!) : null;
+                return (
+                  <div key={`u${line.key}`} className="line-row line-group-head">
+                    {griffKnopf}
+                    {nummer && <span className="line-number">{nummer}</span>}
+                    <LineHeading nummer={nummern[zeile.line]!} value={line.heading ?? ""} onChange={(heading) => props.updateHeading(line.key, heading)} />
+                  </div>
+                );
+              }
+              if (zeile.art === "zwischensumme") {
+                return (
+                  <div key={`z${line.key}`} className="line-row line-subtotal-row">
+                    <LineSubtotal amount={props.subtotals[zeile.line] ?? null} />
+                  </div>
+                );
+              }
+              return props.renderLine(line, zeile.line, griffKnopf);
+            }),
+            zeilen[block.start]!.art === "position" && props.unterBlock?.(zeilen[block.start]!.line),
+          ]}
+        </SortableBlock>
+      ))}
+    </SortableList>
+  );
+}
+
+/** Name des Griffs: „Gruppe „Website““ an der Überschrift, sonst die Positionen des Blocks */
+function griffName(zeilen: Zeile[], block: SortableListBlock, lines: readonly GliederungsStand[], nummern: readonly string[]): string {
+  const erste = zeilen[block.start]!;
+  if (erste.art === "ueberschrift") {
+    const text = lines[erste.line]!.heading?.trim();
+    return text ? `Gruppe „${text}“` : "Gruppe";
+  }
+  const letzte = zeilen[block.start + block.length - 1]!;
+  return block.length > 1 ? `Positionen ${nummern[erste.line]} bis ${nummern[letzte.line]}` : `Position ${nummern[erste.line]}`;
+}
+
+/** Satz für Screenreader: wo die Position oder Gruppe jetzt steht, gezählt in Positionen */
+function ansage(next: Zeile[], moved: Zeile, length: number): string {
+  const anzahl = next.filter((z) => z.art === "position").length;
+  const von = next.slice(0, next.indexOf(moved)).filter((z) => z.art === "position").length + 1;
+  if (moved.art === "ueberschrift") return `Gruppe verschoben, beginnt jetzt bei Position ${von} von ${anzahl}`;
+  return length > 1 ? `Verschoben, jetzt Position ${von} bis ${von + length - 1} von ${anzahl}` : `Verschoben, jetzt Position ${von} von ${anzahl}`;
+}

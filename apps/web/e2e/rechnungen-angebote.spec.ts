@@ -338,6 +338,74 @@ test("Positionen verschieben in der Rechnung und der wiederkehrenden Rechnung (#
   }
 });
 
+test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensumme als Ende, Nummern 2.1 (#2259)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  const positionen: [string, string, string?, boolean?][] = [
+    ["Anfahrt", "80"],
+    ["Konzept", "800", "Website"],
+    ["Design", "1300", undefined, true],
+    ["Reisekosten", "120"],
+    ["Server", "300", "Hosting"],
+  ];
+  const schalter = page.getByLabel("Positionen nach Überschriften nummerieren (1, 2.1, 2.2)");
+  for (const [i, [text, preis, ueberschrift, zwischensumme]] of positionen.entries()) {
+    const n = i + 1;
+    if (n > 1) await page.getByRole("button", { name: "Position hinzufügen" }).click();
+    await page.getByLabel(`Beschreibung Position ${n}`).fill(text);
+    await page.getByLabel(new RegExp(`Einzelpreis Position ${n}`)).fill(preis);
+    if (ueberschrift) {
+      // Der Haken erscheint erst mit einer Überschrift
+      if (n === 2) await expect(schalter).toHaveCount(0);
+      await page.getByRole("button", { name: `Gliederung von Position ${n}` }).click();
+      await page.getByRole("menuitem", { name: "Überschrift davor" }).click();
+      await page.getByLabel(`Überschrift über Position ${n}`).fill(ueberschrift);
+    }
+    if (zwischensumme) {
+      await page.getByRole("button", { name: `Gliederung von Position ${n}` }).click();
+      await page.getByRole("menuitem", { name: "Zwischensumme danach" }).click();
+    }
+  }
+  const nummern = () => page.locator(".line-title .line-pos").allTextContents();
+  await expect(page.locator(".line-pos")).toHaveCount(0);
+  await schalter.check();
+  expect(await nummern()).toEqual(["1", "2.1", "2.2", "3", "4.1"]);
+  const vorschau = page.getByLabel("Vorschau der Rechnung");
+  await expect(vorschau).toContainText("2. Website");
+  // Die Zwischensumme zählt ab der Überschrift: 800 + 1.300
+  await expect(vorschau).toContainText(/Zwischensumme:\s*2\.100,00\s€/);
+
+  // Die Gruppe Hosting springt am Griff ihrer Überschrift über Reisekosten, als Ganzes. Ohne Zwischensumme reicht sie
+  // bis zur nächsten Überschrift: Reisekosten steht jetzt unter ihr und gehört dazu
+  await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).click();
+  await page.getByRole("menuitem", { name: "Nach oben" }).click();
+  expect(await reihenfolge()).toEqual(["Anfahrt", "Konzept", "Design", "Server", "Reisekosten"]);
+  expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "3.2"]);
+  await expect(page.getByText("Gruppe verschoben, beginnt jetzt bei Position 4 von 5")).toHaveAttribute("aria-live", "polite");
+  // Ein zweites Mal nach oben springt sie über die ganze Gruppe Website, nicht in sie hinein
+  await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).click();
+  await page.getByRole("menuitem", { name: "Nach oben" }).click();
+  expect(await reihenfolge()).toEqual(["Anfahrt", "Server", "Reisekosten", "Konzept", "Design"]);
+  expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "3.2"]);
+
+  // Design hinter die Zwischensumme: steht wieder oben, die Zwischensumme bleibt am Ende der Gruppe Website
+  await page.getByRole("button", { name: "Position 5 verschieben" }).click();
+  await page.getByRole("menuitem", { name: "Nach unten" }).click();
+  expect(await reihenfolge()).toEqual(["Anfahrt", "Server", "Reisekosten", "Konzept", "Design"]);
+  expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "4"]);
+  await expect(page.locator(".line-subtotal")).toContainText("800,00");
+
+  await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
+  await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(schalter).toBeChecked();
+  expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "4"]);
+  await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+  await page.getByRole("button", { name: "Entwurf löschen", exact: true }).click();
+  await bestaetigen(page, "Entwurf löschen");
+});
+
 test("Rechnung per E-Mail: Zugang einrichten, Vorlage, Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
   const zugang = page.getByRole("form", { name: "E-Mail-Versand" });

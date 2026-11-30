@@ -77,7 +77,10 @@ export function itemNumberColumn(lines: Pick<InvoiceDocumentLine, "itemNumber">[
  * Positionen, die in Zwischensummen zählen (im Angebot ohne optionale und alternative).
  */
 export function documentPdfData<L extends InvoiceDocumentLine>(
-  doc: Pick<InvoiceDocument, "seller" | "buyer" | "totals" | "taxTreatment" | "exemptionReason" | "intro" | "note" | "priceMode" | "discount" | "options" | "groupedNumbering"> & {
+  doc: Pick<
+    InvoiceDocument,
+    "seller" | "buyer" | "totals" | "taxTreatment" | "exemptionReason" | "intro" | "note" | "priceMode" | "discount" | "options" | "groupedNumbering"
+  > & {
     lines: L[];
   },
   t: Texts,

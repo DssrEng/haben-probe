@@ -31,19 +31,25 @@ export function useSortableList<T>({
   keyOf,
   setItems,
   continuesBlock,
+  verschieben = moveBlock,
+  ansageNach,
 }: {
   items: T[];
   keyOf: (item: T) => string | number;
   setItems: (update: (prev: T[]) => T[]) => void;
   /** Element i gehört zum Block davor; ohne Regel steht jedes Element für sich */
   continuesBlock?: (items: T[], index: number) => boolean;
+  /** Eigene Regel fürs Verschieben (Gruppen, #2259); dieselbe Liste zurück, wenn es nicht geht */
+  verschieben?: (items: T[], blocks: ListBlock[], from: number, to: number) => T[];
+  /** Eigener Satz nach dem Verschieben; `moved` ist das erste Element des verschobenen Blocks, `length` seine Länge */
+  ansageNach?: (next: T[], moved: T, length: number) => string;
 }): SortableList {
   const [ansage, setAnsage] = useState("");
   const griffe = useRef(new Map<string, HTMLElement>());
   const blocksOf = (list: T[]) => listBlocks(list.length, (i) => continuesBlock?.(list, i) ?? false);
   const blocks = blocksOf(items).map((b, index) => ({ ...b, index, id: String(keyOf(items[b.start]!)) }));
   const move = (from: number, to: number) => {
-    const next = moveBlock(items, blocksOf(items), from, to);
+    const next = verschieben(items, blocksOf(items), from, to);
     if (next === items) return;
     setItems(() => next);
     const block = blocks[from]!;
@@ -53,8 +59,11 @@ export function useSortableList<T>({
     const start = next.indexOf(items[block.start]!) + 1;
     const end = start + block.length - 1;
     // Derselbe Satz zweimal: mit Punkt, sonst liest der Screenreader die unveränderte Meldung nicht noch einmal
-    const satz =
-      block.length > 1 ? `Verschoben, jetzt Position ${start} bis ${end} von ${next.length}` : `Verschoben, jetzt Position ${start} von ${next.length}`;
+    const satz = ansageNach
+      ? ansageNach(next, items[block.start]!, block.length)
+      : block.length > 1
+        ? `Verschoben, jetzt Position ${start} bis ${end} von ${next.length}`
+        : `Verschoben, jetzt Position ${start} von ${next.length}`;
     setAnsage((alt) => (alt === satz ? `${satz}.` : satz));
   };
   return { blocks, move, ansage, griffe };

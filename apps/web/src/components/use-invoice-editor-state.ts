@@ -66,6 +66,13 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     setDirty(true);
   }
 
+  // Gegliederte Positionsnummern 1, 2.1, 2.2 (#2259), bei Rechnung und Angebot
+  const [groupedNumbering, setGroupedNumberingState] = useState(initial.groupedNumbering ?? false);
+  function setGroupedNumbering(on: boolean) {
+    setGroupedNumberingState(on);
+    setDirty(true);
+  }
+
   return {
     ...editorProps(props),
     ...kopf,
@@ -97,6 +104,8 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     updateLine,
     arbeitskostenAusweisen,
     setArbeitskostenAusweisen,
+    groupedNumbering,
+    setGroupedNumbering,
   };
 }
 
