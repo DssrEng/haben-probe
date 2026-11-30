@@ -209,6 +209,13 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlage, Fehler im Protokoll", asy
   await page.waitForLoadState("networkidle");
   await expect(zugang.getByLabel("Antworten an")).toHaveValue("buchhaltung@mustermann.example");
   await expect(tage.getByRole("checkbox", { name: "3 Tage vorher" })).toBeChecked();
+  // Die Sprache der Vorlage ist ein Optionsfeld; Mahnungen gibt es nur auf Deutsch, auf Englisch fehlen sie (#2112)
+  await zugang.getByText("Vorlagen für Rechnungen, Angebote und Mahnungen").click();
+  const sprache = zugang.getByRole("group", { name: "Sprache der Vorlage" });
+  await expect(sprache.getByRole("radio", { name: "Deutsch" })).toBeChecked();
+  await expect(zugang.getByLabel("Vorlage für").locator("option", { hasText: "Mahnung" })).not.toHaveCount(0);
+  await sprache.getByRole("radio", { name: "Englisch" }).check();
+  await expect(zugang.getByLabel("Vorlage für").locator("option", { hasText: "Mahnung" })).toHaveCount(0);
 
   const rechnung = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
   await go(rechnung!);

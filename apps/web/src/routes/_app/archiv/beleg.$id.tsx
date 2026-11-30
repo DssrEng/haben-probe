@@ -54,7 +54,7 @@ function LegacyVoucherPage() {
         <section className="card stack" aria-label="Datei">
           {files.length > 1 && selected && (
             <Optionsfelder
-              label="Datei"
+              label="Angezeigte Datei"
               options={files.map((f) => ({
                 value: f.id,
                 label: `${f.role === "xml" ? "E-Rechnung (XML)" : f.role === "vorlage" ? `${f.filename} (aus der Vorlage)` : f.filename}${f.reloadedAt && f.role !== "vorlage" ? " (nachgeladen)" : ""}`,
