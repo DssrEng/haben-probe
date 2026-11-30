@@ -586,7 +586,9 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await panel.getByLabel("Buchen als").selectOption("darlehen");
   await expect(panel.getByLabel("Teil der Rate")).toHaveValue("auszahlung");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
-  await page.waitForLoadState("networkidle");
+  // Erst gebucht, dann weiter: waitForLoadState wartet nicht auf die Buchung, ohne sie fehlt der Vorschau der Bestand (#2192).
+  // Das Panel springt danach zum nächsten offenen Umsatz; offen bleibt nur die Rate
+  await expect(page.getByRole("status").filter({ hasText: "1 Umsatz noch offen" })).toBeVisible();
 
   // Liquiditätsvorschau (#1381): Bestand, aber noch keine Rate zugeordnet
   await go("/auswertungen/liquiditaet");
@@ -826,7 +828,7 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
 
   // E-Rechnung mit IBAN DE02 1203 … (BT-84), anders als im Kontakt
   await go("/belege");
-  const xml = readFileSync(new URL("../../../packages/einvoice/test-fixtures/incoming/cii-prefixes.xml", import.meta.url));
+  const xml = readFileSync(new URL("../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url));
   await page.locator("input[type=file][multiple]").setInputFiles([{ name: "RE-2026-0815.xml", mimeType: "application/xml", buffer: xml }]);
   await expect(page.getByText("RE-2026-0815.xml: abgelegt.")).toBeVisible();
   await page
@@ -838,7 +840,10 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   // Der Abgleich läuft, sobald der Kontakt am Beleg hängt
   await expect(page.getByRole("region", { name: "Bankverbindung prüfen" })).toHaveCount(0);
   await lieferantWaehlen(page, "Netzwerk Hosting GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "software");
+  // Die E-Rechnung bringt zwei Zeilen mit, also je Zeile eine Kategorie (#1975); eine Kategorie am ganzen Beleg
+  // gibt es dann nicht mehr
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
   await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
@@ -1014,7 +1019,7 @@ test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Fo
 test("Neuer Lieferant aus der E-Rechnung: Anschrift vorbelegt, IBAN nur als Vorschlag zum Übernehmen (#329)", async () => {
   await go("/belege");
   // Eigene Rechnungsnummer, damit die Datei keine Dublette eines anderen Tests ist
-  const xml = readFileSync(new URL("../../../packages/einvoice/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
+  const xml = readFileSync(new URL("../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
     "RE-2026/0815",
     "RE-2026/0816",
   );
@@ -1039,7 +1044,7 @@ test("Neuer Lieferant aus der E-Rechnung: Anschrift vorbelegt, IBAN nur als Vors
   await dialog.getByRole("button", { name: "IBAN übernehmen" }).click();
   await expect(iban).toHaveValue("DE02120300000000202051");
   await expect(iban).toBeFocused();
-  await dialog.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await dialog.getByRole("button", { name: "Lieferanten anlegen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Netzwerk Hosting GmbH");
 });
@@ -1054,7 +1059,7 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt bis zur Bestätigung, 
   const kontaktUrl = page.url();
 
   await go("/belege");
-  const xml = readFileSync(new URL("../../../packages/einvoice/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
+  const xml = readFileSync(new URL("../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
     "RE-2026/0815",
     "RE-2026/0817",
   );
@@ -1067,7 +1072,9 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt bis zur Bestätigung, 
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
   await lieferantWaehlen(page, "Hosting Süd GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "software");
+  // Die E-Rechnung bringt zwei Zeilen mit, je Zeile eine Kategorie (#1975)
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
   // Auf dem Beleg bleiben: Ein anderer Test lässt einen Beleg offen, zu dem Haben sonst weiterspringt
   await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
   await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
@@ -1113,6 +1120,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  const beleg = new URL(page.url()).pathname;
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Lieferant", { exact: true }).fill("Etsy Ireland UC");
   await page.getByLabel("Rechnungsnummer").fill(`ETSY-${year}-10`);
@@ -1157,6 +1165,19 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await panel.getByRole("button", { name: `Alle offenen Gebühren aus 10.${year} diesem Beleg zuordnen` }).click();
   await page.waitForLoadState("networkidle");
   for (const zeile of await gebuehren.all()) await expect(zeile).toContainText("Zugeordnet");
+
+  // Am Beleg steht jede der sechs Zahlungen einzeln, Gutschriften mit Minus; „Bank“ öffnet ihren Umsatz (#2187)
+  await go(beleg);
+  const zahlungen = page.getByRole("region", { name: "Zahlungen" });
+  await expect(zahlungen.locator(".history-row")).toHaveCount(6);
+  const werbung = zahlungen.locator(".history-row").filter({ hasText: "93,77" });
+  await expect(werbung).toContainText(`Bank am 04.10.${year}`);
+  await expect(zahlungen.locator(".history-row").filter({ hasText: "1,50" })).toContainText("-1,50 €");
+  await werbung.getByRole("link", { name: "Bank", exact: true }).click();
+  await page.waitForURL(/\/bank\?.*umsatz=/);
+  await page.waitForLoadState("networkidle");
+  await expect(panel.getByText(/93,77/).first()).toBeVisible();
+  await expect(panel.getByText("Beleg Etsy Ireland UC").first()).toBeVisible();
 });
 
 test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export geht ohne Rückfrage durch (#1275)", async () => {

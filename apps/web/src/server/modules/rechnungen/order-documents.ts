@@ -1,5 +1,5 @@
 import { UserError } from "../../errors.ts";
-import { buildConfirmationPdf, buildDeliveryNotePdf, type Buyer, type OrderReferences, type Seller } from "@haben/einvoice";
+import { buildConfirmationPdf, buildDeliveryNotePdf, type Buyer, type OrderReferences, type Seller } from "@haben/dokumente";
 import type { UnitLabel } from "@haben/core";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
@@ -68,7 +68,8 @@ interface DeliverySource {
   buyer: Buyer;
   contactId: string | null;
   language: "de" | "en";
-  lines: { description: string; detail: string; itemNumber: string; quantity: number; unit: string }[];
+  /** heading: Überschrift über der Position wie auf Rechnung und Angebot (#2084) */
+  lines: { description: string; detail: string; itemNumber: string; quantity: number; unit: string; heading: string }[];
   /** Bestellnummer des Kunden und eigene Auftragsnummer; die Lieferscheinnummer nennt der Lieferschein nicht noch einmal */
   references: OrderReferences;
 }
@@ -140,6 +141,7 @@ export async function deliveryNotePdf(source: "angebot" | "rechnung", id: string
         description: l.description,
         ...(l.detail ? { detail: l.detail } : {}),
         ...(l.itemNumber ? { itemNumber: l.itemNumber } : {}),
+        heading: l.heading,
         quantity: l.quantity,
         unit: l.unit as UnitLabel,
       })),

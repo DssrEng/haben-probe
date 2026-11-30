@@ -6,9 +6,10 @@ COPY bun.lock bunfig.toml package.json ./
 COPY apps/web/package.json apps/web/
 COPY apps/elster-helfer/package.json apps/elster-helfer/
 COPY apps/firmenportal/package.json apps/firmenportal/
-# Alle Workspace-Pakete, sonst fehlen deren Abhängigkeiten (z. B. pdf-lib in einvoice, zod in import)
+# Alle Workspace-Pakete, sonst fehlen deren Abhängigkeiten (z. B. pdf-lib in dokumente, zod in import)
 COPY packages/core/package.json packages/core/
-COPY packages/einvoice/package.json packages/einvoice/
+COPY packages/dokumente/package.json packages/dokumente/
+COPY packages/erechnung/package.json packages/erechnung/
 COPY packages/elster/package.json packages/elster/
 COPY packages/gobd-kern/package.json packages/gobd-kern/
 COPY packages/import/package.json packages/import/
@@ -24,7 +25,7 @@ RUN bun run build \
 # Laufzeit auf Wolfi statt Debian: glibc wie bisher (ERiC ist eine glibc-Bibliothek, Alpine mit musl ginge nicht),
 # aber aktuelle Upstream-Versionen, vor allem von poppler, das jedes hochgeladene PDF liest. Wolfi ist rollend; der
 # Digest hält den Build reproduzierbar, Renovate hebt ihn an.
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:be019c1c74fe69204a42c4e10bc4d886a49bf5403ffa74374ef7baa408fc9a26
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:f451ed0bb366a673c00f8c785c525714aee443096c7e2376b7b98aa0b74c88d7
 # Dasselbe Bun wie in der Build-Stufe (glibc-Build); Renovate verfolgt oven/bun weiter an beiden Stellen
 COPY --from=docker.io/oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 # poppler-utils: pdftotext und pdftoppm für hochgeladene PDFs (Textebene, Seitenbilder für einen eigenen KI-Dienst),
@@ -39,7 +40,7 @@ RUN echo https://packages.wolfi.dev/os > /etc/apk/repositories \
 ENV NODE_ENV=production \
     PORT=3000 \
     ERIC_WORKER_PATH=/app/packages/elster/src/worker.ts \
-    HABEN_EINVOICE_DIR=/app/packages/einvoice \
+    HABEN_EINVOICE_DIR=/app/packages/dokumente \
     DOCUMENTS_DIR=/var/lib/haben/belege \
     ERIC_LOG_DIR=/var/lib/haben/eric-log \
     ERIC_DIR=/var/lib/haben/eric \

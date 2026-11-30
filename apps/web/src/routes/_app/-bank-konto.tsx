@@ -10,6 +10,7 @@ import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { importStatements, updateBankAccount } from "../../server/functions/bank.ts";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import { Field } from "../../components/Field.tsx";
+import { Icon } from "../../components/Icon.tsx";
 import { UploadButton } from "../../components/UploadButton.tsx";
 import { ImportMeldungen, importMessages, type ImportMessage } from "../../components/BankImportMeldungen.tsx";
 import type { FintsZustand } from "../../components/FintsAbruf.tsx";
@@ -136,10 +137,7 @@ export function SearchBox({ initial }: { initial: string }) {
   }, [entwurf, suche, navigate]);
   return (
     <label className="search-box">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-        <circle cx="11" cy="11" r="7" />
-        <path d="M20 20l-3.5-3.5" />
-      </svg>
+      <Icon name="search" size={16} />
       <span className="visually-hidden">Umsätze durchsuchen</span>
       <input type="search" placeholder="Suchen" value={entwurf ?? suche} onChange={(e) => setEntwurf(e.target.value)} />
     </label>
@@ -220,6 +218,8 @@ export function useDateiImport(data: Pick<Data, "accounts" | "allAccounts" | "ac
   /** Konto für die nächste Wahl über das Menü einer Karte */
   const [ziel, setZiel] = useState<string | null>(null);
   const zielEingabe = useRef<HTMLInputElement>(null);
+  /** Knopf „Datei importieren“ im Kopf der Seite, für den Fokus aus der Schnellsuche */
+  const kopf = useRef<HTMLButtonElement>(null);
   /** Konto eines Zahlungsdienstleisters mit bekanntem Format: erst der Dialog mit der Anleitung (#2008) */
   const [mitAnleitung, setMitAnleitung] = useState<{ id: string; name: string; weg: DateiWeg } | null>(null);
 
@@ -258,9 +258,11 @@ export function useDateiImport(data: Pick<Data, "accounts" | "allAccounts" | "ac
       setZiel(kontoId);
       zielEingabe.current?.click();
     },
+    /** Fokus auf „Datei importieren“, etwa für „Umsätze importieren“ aus der Schnellsuche (#1052) */
+    fokussieren: () => kopf.current?.focus(),
     /** Knopf „Datei importieren“ im Kopf, mit seinem Eingabefeld */
     knopf: (
-      <UploadButton multiple accept={DATEIEN} disabled={busy} inputLabel="Kontoauszugsdateien" onFiles={(files) => importieren(files, null)}>
+      <UploadButton knopfRef={kopf} multiple accept={DATEIEN} disabled={busy} inputLabel="Kontoauszugsdateien" onFiles={(files) => importieren(files, null)}>
         {busy ? "Importiere …" : "Datei importieren"}
       </UploadButton>
     ),
@@ -306,6 +308,7 @@ export function useDateiImport(data: Pick<Data, "accounts" | "allAccounts" | "ac
           setMessages(importMessages(result, file));
           void router.invalidate();
         }}
+        onClose={() => setMessages([])}
       />
     ),
   };
