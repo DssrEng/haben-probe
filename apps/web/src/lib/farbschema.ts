@@ -56,8 +56,8 @@ const leer = (probe: Probe) => probe.theme === null && probe.mode === null;
 
 /**
  * Wann eine Probe zu sehen ist. Die Maus probt erst nach `MAUS_VERWEILEN_MS`, Pfeiltasten sofort, das Ende einer Probe
- * gilt sofort. `erneut` zeigt nach einem Wechsel des Geräts oder in einem anderen Tab, die die gespeicherte Wahl zeigen,
- * wieder die sichtbare Probe; eine noch wartende bleibt bei ihrer Zeit. `beenden` räumt beim Abbau auf.
+ * gilt sofort. `beenden` räumt beim Abbau auf. Über Gerätewechsel und andere Tabs hält `zeigeProbe` (lib/theme.ts) die
+ * sichtbare Probe; eine wartende erscheint erst nach ihrer Zeit.
  */
 export function probeSteuerung(zeigen: (probe: Probe | null) => void, uhr: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = globalThis) {
   let ziel: Probe = { theme: null, mode: null };
@@ -73,9 +73,6 @@ export function probeSteuerung(zeigen: (probe: Probe | null) => void, uhr: { set
       uhr.clearTimeout(timer);
       if (vonMaus && Object.values(teil).some((wert) => wert !== null)) timer = uhr.setTimeout(anzeigen, MAUS_VERWEILEN_MS);
       else anzeigen();
-    },
-    erneut() {
-      if (!leer(sichtbar)) zeigen(sichtbar);
     },
     beenden() {
       uhr.clearTimeout(timer);

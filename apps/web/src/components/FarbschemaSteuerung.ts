@@ -67,24 +67,15 @@ function probeZeigen(probe: Probe | null) {
 
 /**
  * Probe je Spalte (`probeSteuerung`): aktiv ist immer nur eine, die andere zeigt dabei ihren gespeicherten Wert. Was
- * `schritt` in `alsMaus` an Probe meldet, kommt von der Maus und wartet aufs Verweilen. Nach einem Wechsel des Geräts
- * oder in einem anderen Tab zeigt das Skript im <head> die gespeicherte Wahl; die sichtbare Probe kommt danach zurück.
+ * `schritt` in `alsMaus` an Probe meldet, kommt von der Maus und wartet aufs Verweilen.
  */
 function useProbe() {
   const steuerung = useRef<ReturnType<typeof probeSteuerung> | null>(null);
   steuerung.current ??= probeSteuerung(probeZeigen);
   const vonMaus = useRef(false);
-  useEffect(() => {
-    const erneut = () => steuerung.current?.erneut();
-    const aufhoeren = subscribeGeraet(erneut);
-    window.addEventListener("storage", erneut);
-    return () => {
-      aufhoeren();
-      window.removeEventListener("storage", erneut);
-      // Verschwindet das Feld mit offener Liste (Navigation zu), bleibt keine Probe stehen
-      steuerung.current?.beenden();
-    };
-  }, []);
+  // Verschwindet das Feld mit offener Liste (Navigation zu), bleibt keine Probe stehen. Über Gerätewechsel und andere Tabs
+  // hält lib/theme.ts eine sichtbare Probe selbst
+  useEffect(() => () => steuerung.current?.beenden(), []);
   const proben = (teil: Partial<Probe>) => steuerung.current?.proben(teil, vonMaus.current);
   const alsMaus = (aktion: () => void) => {
     vonMaus.current = true;

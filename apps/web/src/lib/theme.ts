@@ -61,6 +61,9 @@ function legacy(): [ThemeId, ModeId] | null {
 /** Eine Wahl, die sich nicht speichern ließ (Speicher gesperrt oder voll): Sie gilt bis zum Neuladen */
 let fluechtig: { theme: ThemeId; mode: ModeId } | null = null;
 
+/** Die Probe, die die Auswahl gerade zeigt (zeigeProbe); sie liegt über der Wahl, bis die Auswahl sie beendet */
+let probe: { theme: ThemeId; mode: ModeId } | null = null;
+
 export function readTheme(): ThemeId {
   if (fluechtig) return fluechtig.theme;
   const value = stored(THEME_KEY);
@@ -77,21 +80,24 @@ export function readMode(): ModeId {
 
 const listeners = new Set<() => void>();
 
+/** Ein anderer Tab hat Farbe oder Modus gespeichert: einmal zeigen, dann alle Felder melden */
+function ausAnderemTab(event: StorageEvent) {
+  if (event.key !== THEME_KEY && event.key !== MODE_KEY) return;
+  anwenden();
+  for (const listener of listeners) listener();
+}
+
 /**
  * Für useSyncExternalStore: meldet Änderungen aus saveTheme und saveMode und aus einem anderen Tab (Ereignis `storage`);
- * dann zeigt auch dieser Tab die neue Wahl
+ * dann zeigt auch dieser Tab die neue Wahl. Ein Listener auf `storage` für alle Felder, sonst zeigte jedes Feld die Wahl
+ * für sich und in wechselnder Reihenfolge mit der Probe
  */
 export function subscribeTheme(listener: () => void) {
+  if (listeners.size === 0) window.addEventListener("storage", ausAnderemTab);
   listeners.add(listener);
-  const ausAnderemTab = (event: StorageEvent) => {
-    if (event.key !== THEME_KEY && event.key !== MODE_KEY) return;
-    anwenden();
-    listener();
-  };
-  window.addEventListener("storage", ausAnderemTab);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", ausAnderemTab);
+    if (listeners.size === 0) window.removeEventListener("storage", ausAnderemTab);
   };
 }
 
@@ -116,12 +122,31 @@ function zeigen(theme: ThemeId, mode: ModeId) {
   document.documentElement.dataset.mode = mode === "dunkel" || (mode === "system" && geraetDunkel()) ? "dark" : "light";
 }
 
-/** Zeigt die gespeicherte Wahl, über das Skript im <head>, damit „System“ dem Gerät weiter folgt; das Skript kennt eine
- * nicht gespeicherte Wahl nicht */
+/**
+ * Zeigt die Wahl: die gespeicherte über das Skript im <head>, damit „System“ dem Gerät weiter folgt, darüber eine
+ * flüchtige Wahl oder eine laufende Probe, die das Skript nicht kennt
+ */
 function anwenden() {
   const apply = (window as { __habenTheme?: () => void }).__habenTheme;
-  if (apply && !fluechtig) apply();
-  else zeigen(readTheme(), readMode());
+  const darueber = probe ?? fluechtig;
+  if (apply && !darueber) apply();
+  else zeigen(darueber?.theme ?? readTheme(), darueber?.mode ?? readMode());
+}
+
+let geraetBeobachtet = false;
+
+/**
+ * Wechselt das Gerät zwischen hell und dunkel, zeigt das Skript im <head> die gespeicherte Wahl; danach kommen flüchtige
+ * Wahl und Probe wieder darüber. Angemeldet erst, wenn es eine von beiden gibt, also nach dem Skript
+ */
+function geraetBeobachten() {
+  if (geraetBeobachtet || typeof window.matchMedia !== "function") return;
+  const media = window.matchMedia(DUNKEL_QUERY);
+  if (typeof media.addEventListener !== "function") return;
+  geraetBeobachtet = true;
+  media.addEventListener("change", () => {
+    if (probe || fluechtig) anwenden();
+  });
 }
 
 function save(theme: ThemeId, mode: ModeId) {
@@ -131,8 +156,9 @@ function save(theme: ThemeId, mode: ModeId) {
     localStorage.setItem(MODE_KEY, mode);
     fluechtig = null;
   } catch {
-    // Speicher gesperrt oder voll: Die Wahl gilt bis zum Neuladen, auch im Feld und nach einer Probe
+    // Speicher gesperrt oder voll: Die Wahl gilt bis zum Neuladen, auch im Feld, nach einer Probe und beim Gerätewechsel
     fluechtig = { theme, mode };
+    geraetBeobachten();
   }
   anwenden();
   for (const listener of listeners) listener();
@@ -142,9 +168,10 @@ function save(theme: ThemeId, mode: ModeId) {
  * Zeigt Farbe und Modus zur Probe, solange man in der Auswahl darüberfährt, ohne zu speichern; null zeigt wieder die
  * gespeicherte Wahl
  */
-export function zeigeProbe(probe: { theme: ThemeId; mode: ModeId } | null) {
-  if (probe) zeigen(probe.theme, probe.mode);
-  else anwenden();
+export function zeigeProbe(naechste: { theme: ThemeId; mode: ModeId } | null) {
+  probe = naechste;
+  if (probe) geraetBeobachten();
+  anwenden();
 }
 
 export function saveTheme(theme: ThemeId) {

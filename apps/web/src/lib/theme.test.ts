@@ -148,3 +148,183 @@ describe("blockierter Speicher (privater Modus)", () => {
     expect(theme.readMode()).toBe("dunkel");
   });
 });
+
+describe("Probe und flüchtige Wahl über Gerätewechsel und andere Tabs (Befunde Codex)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function frisch() {
+    vi.resetModules();
+    return import("./theme.ts");
+  }
+
+  /** Fenster mit Ereignissen in der Reihenfolge der Anmeldung; das Skript im <head> meldet sich zuerst an */
+  function fenster(gespeichert: Record<string, string | null>, setzenWirft = false) {
+    const dataset: Record<string, string> = {};
+    const storage: (() => void)[] = [];
+    const geraet: (() => void)[] = [];
+    const kopf = () => {
+      dataset.theme = gespeichert["haben-theme"] ?? "wald";
+      dataset.mode = gespeichert["haben-modus"] === "dunkel" ? "dark" : "light";
+    };
+    geraet.push(kopf);
+    vi.stubGlobal("document", { documentElement: { dataset } });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => gespeichert[key] ?? null,
+      setItem: (key: string, wert: string) => {
+        if (setzenWirft) throw new DOMException("voll", "QuotaExceededError");
+        gespeichert[key] = wert;
+      },
+    });
+    vi.stubGlobal("window", {
+      __habenTheme: kopf,
+      matchMedia: () => ({ matches: false, addEventListener: (_: string, f: () => void) => geraet.push(f), removeEventListener: () => {} }),
+      addEventListener: (typ: string, f: () => void) => typ === "storage" && storage.push(f),
+      removeEventListener: (typ: string, f: () => void) => typ === "storage" && storage.splice(storage.indexOf(f), 1),
+    });
+    const melden = (liste: ((e?: unknown) => void)[], ereignis?: unknown) => {
+      for (const f of [...liste]) f(ereignis);
+    };
+    return { dataset, storage: () => melden(storage, { key: "haben-modus" }), geraet: () => melden(geraet) };
+  }
+
+  it("ein anderer Tab ändert den Modus: die Probe bleibt, auch mit zwei Feldern (eingeklappte Leiste)", async () => {
+    const theme = await frisch();
+    const f = fenster({ "haben-theme": "wald", "haben-modus": "hell" });
+    theme.subscribeTheme(() => {});
+    theme.zeigeProbe({ theme: "ozean", mode: "hell" });
+    theme.subscribeTheme(() => {});
+    f.storage();
+    expect(f.dataset.theme).toBe("ozean");
+  });
+
+  it("das Gerät wechselt: die Probe bleibt", async () => {
+    const theme = await frisch();
+    const f = fenster({ "haben-theme": "wald", "haben-modus": "system" });
+    theme.zeigeProbe({ theme: "pflaume", mode: "hell" });
+    f.geraet();
+    expect(f.dataset).toEqual({ theme: "pflaume", mode: "light" });
+  });
+
+  it("das Gerät wechselt ohne Speicher: die flüchtige Wahl bleibt", async () => {
+    const theme = await frisch();
+    const f = fenster({}, true);
+    theme.saveTheme("pflaume");
+    theme.saveMode("dunkel");
+    f.geraet();
+    expect(f.dataset).toEqual({ theme: "pflaume", mode: "dark" });
+    expect(theme.readTheme()).toBe("pflaume");
+  });
+});
+
+describe("tdd-review #2224: nicht gespeicherte Wahl beim Wechsel des Geräts", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("behält die nicht gespeicherte Wahl, wenn das Gerät zwischen hell und dunkel wechselt", async () => {
+    vi.resetModules();
+    const theme = await import("./theme.ts");
+    const dataset: Record<string, string> = {};
+    const geraet = { matches: false, listener: [] as (() => void)[] };
+    const media = {
+      get matches() {
+        return geraet.matches;
+      },
+      addEventListener: (_: string, l: () => void) => geraet.listener.push(l),
+      removeEventListener: () => {},
+    };
+    const window = { matchMedia: () => media } as Record<string, unknown>;
+    const document = { documentElement: { dataset } };
+    // Speicher gesperrt: lesen leer, schreiben wirft (wie im Block „blockierter Speicher“)
+    const localStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+    };
+    vi.stubGlobal("window", window);
+    vi.stubGlobal("document", document);
+    vi.stubGlobal("localStorage", localStorage);
+    // Das Skript im <head> läuft zuerst und hängt sich an den Wechsel des Geräts
+    new Function("window", "document", "localStorage", THEME_SCRIPT)(window, document, localStorage);
+    theme.saveTheme("ozean");
+    theme.saveMode("dunkel");
+    expect(dataset).toEqual({ theme: "ozean", mode: "dark" });
+    // Das Gerät wird dunkel: Die Wahl „Ozean · Dunkel“ soll bis zum Neuladen bleiben
+    geraet.matches = true;
+    for (const l of geraet.listener) l();
+    expect(dataset).toEqual({ theme: "ozean", mode: "dark" });
+  });
+
+  it("zeigt nach einer Probe die nicht gespeicherte Wahl, auch wenn das Skript im <head> geladen ist", async () => {
+    vi.resetModules();
+    const theme = await import("./theme.ts");
+    const dataset: Record<string, string> = {};
+    const window = { matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) } as Record<string, unknown>;
+    const document = { documentElement: { dataset } };
+    const localStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+    };
+    vi.stubGlobal("window", window);
+    vi.stubGlobal("document", document);
+    vi.stubGlobal("localStorage", localStorage);
+    new Function("window", "document", "localStorage", THEME_SCRIPT)(window, document, localStorage);
+    theme.saveTheme("ozean");
+    theme.saveMode("dunkel");
+    theme.zeigeProbe({ theme: "pflaume", mode: "hell" });
+    theme.zeigeProbe(null);
+    expect(dataset).toEqual({ theme: "ozean", mode: "dark" });
+  });
+
+  it("liest wieder den Speicher, sobald er eine Wahl annimmt (Speicher war voll)", async () => {
+    vi.resetModules();
+    const theme = await import("./theme.ts");
+    const werte: Record<string, string> = {};
+    let voll = true;
+    vi.stubGlobal("document", { documentElement: { dataset: {} } });
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => werte[key] ?? null,
+      setItem: (key: string, wert: string) => {
+        if (voll) throw new DOMException("Quota", "QuotaExceededError");
+        werte[key] = wert;
+      },
+    });
+    theme.saveTheme("ozean");
+    expect(theme.readTheme()).toBe("ozean");
+    voll = false;
+    theme.saveTheme("graphit");
+    expect(theme.readTheme()).toBe("graphit");
+    // Ein anderer Tab speichert „Pflaume“: Dieser Tab liest den Speicher, keine alte flüchtige Wahl
+    werte["haben-theme"] = "pflaume";
+    expect(theme.readTheme()).toBe("pflaume");
+  });
+
+  it("zeigt die Wahl aus einem anderen Tab auch an der Seite, nicht nur im Feld", async () => {
+    vi.resetModules();
+    const theme = await import("./theme.ts");
+    const dataset: Record<string, string> = {};
+    const werte: Record<string, string> = { [THEME_KEY]: "wald", [MODE_KEY]: "hell" };
+    const ereignisse: ((event: { key: string }) => void)[] = [];
+    const window = {
+      matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+      addEventListener: (_: string, l: (event: { key: string }) => void) => ereignisse.push(l),
+      removeEventListener: () => {},
+    } as Record<string, unknown>;
+    const document = { documentElement: { dataset } };
+    const localStorage = { getItem: (key: string) => werte[key] ?? null, setItem: (key: string, wert: string) => (werte[key] = wert) };
+    vi.stubGlobal("window", window);
+    vi.stubGlobal("document", document);
+    vi.stubGlobal("localStorage", localStorage);
+    new Function("window", "document", "localStorage", THEME_SCRIPT)(window, document, localStorage);
+    const feld = vi.fn();
+    theme.subscribeTheme(feld);
+    // Der andere Tab speichert „Ozean · Dunkel“
+    werte[THEME_KEY] = "ozean";
+    werte[MODE_KEY] = "dunkel";
+    for (const l of ereignisse) l({ key: MODE_KEY });
+    expect(feld).toHaveBeenCalled();
+    expect(dataset).toEqual({ theme: "ozean", mode: "dark" });
+  });
+});
