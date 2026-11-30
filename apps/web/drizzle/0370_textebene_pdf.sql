@@ -12,4 +12,4 @@ CREATE TABLE "file_texts" (
 );
 --> statement-breakpoint
 ALTER TABLE "file_texts" ADD CONSTRAINT "file_texts_document_id_documents_id_fk" FOREIGN KEY ("document_id") REFERENCES "public"."documents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "file_texts_text_tsv_idx" ON "file_texts" USING gin (to_tsvector('simple', haben_unaccent("text")));
+CREATE INDEX "file_texts_text_tsv_idx" ON "file_texts" USING gin (to_tsvector('simple', regexp_replace(haben_unaccent("text"), '[[:punct:]]+', ' ', 'g')));

@@ -47,22 +47,29 @@ export const positionsFund = (t: { description: AnyColumn; detail: AnyColumn; it
  * Texten prüfte `ilike` jede Zeile mit einem häufigen Wort nach und brauchte bei 20.000 Belegen Hunderte Millisekunden.
  */
 
-/** Wörter der Textebene im GIN-Index; `simple` ohne Stammformen, damit Namen und Nummern bleiben, wie sie stehen */
-export const textebeneVektor = (spalte: AnyColumn) => sql`to_tsvector('simple', haben_unaccent(${spalte}))`;
-
 /**
- * Anfrage für die Textebene: jedes Wort der Eingabe als Wortanfang, alle müssen vorkommen, in beliebiger Reihenfolge.
- * Ohne Phrase (`<->`), denn die braucht die Lage der Wörter, und die prüft PostgreSQL am Text jeder Zeile nach. null,
- * wenn die Eingabe dort nicht sucht (`istVolltextSuche`) oder keine Buchstaben und Ziffern hat.
+ * Text und Eingabe ohne Akzent, Satzzeichen als Leerzeichen: So zerlegt der Parser „RE-2026-0815“, „4711/2026“ und
+ * „info@firma.de“ in dieselben Wörter wie die Eingabe, statt in „-0815“ oder ein einziges Wort
  */
+const textebeneWoerter = (text: SQLWrapper | string) => sql`regexp_replace(haben_unaccent(${text}), '[[:punct:]]+', ' ', 'g')`;
+
+/** Wörter der Textebene im GIN-Index; `simple` ohne Stammformen, damit Namen und Nummern bleiben, wie sie stehen */
+export const textebeneVektor = (spalte: AnyColumn) => sql`to_tsvector('simple', ${textebeneWoerter(spalte)})`;
+
+/** Eingabe für die Textebene; null, wenn sie dort nicht sucht (`istVolltextSuche`) oder keine Buchstaben und Ziffern hat */
 export function textebeneAnfrage(query: string): string | null {
-  if (!istVolltextSuche(query)) return null;
-  const woerter = query.toLowerCase().match(/[\p{L}\p{N}]+/gu);
-  return woerter ? woerter.map((wort) => `'${wort}':*`).join(" & ") : null;
+  return istVolltextSuche(query) && /[\p{L}\p{N}]/u.test(query) ? query.trim() : null;
 }
 
-/** Passt die Textebene zur Anfrage aus `textebeneAnfrage`; genau der Ausdruck des Index */
-export const textebeneTrifft = (spalte: AnyColumn, anfrage: string) => sql`${textebeneVektor(spalte)} @@ to_tsquery('simple', haben_unaccent(${anfrage}))`;
+/**
+ * Passt die Textebene zur Eingabe aus `textebeneAnfrage`: jedes Wort als Wortanfang, alle müssen vorkommen, in beliebiger
+ * Reihenfolge. Ohne Phrase (`<->`), denn die braucht die Lage der Wörter, und die prüft PostgreSQL am Text jeder Zeile
+ * nach. Die Wörter setzt `quote_literal` erst nach `haben_unaccent`, das aus „ʼ“ ein Hochkomma macht. Links genau der
+ * Ausdruck des Index.
+ */
+export const textebeneTrifft = (spalte: AnyColumn, anfrage: string) =>
+  sql`${textebeneVektor(spalte)} @@ (select to_tsquery('simple', string_agg(quote_literal(wort) || ':*', ' & '))
+    from regexp_split_to_table(btrim(${textebeneWoerter(anfrage)}), '\\s+') wort where wort <> '')`;
 
 /**
  * Fundstelle in der Textebene als JSON `{ art: 'pdf', text }`: ein Stück um die ganze Eingabe oder, wo sie so nicht

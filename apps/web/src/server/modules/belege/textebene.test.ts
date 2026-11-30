@@ -115,6 +115,21 @@ describe.skipIf(!testDatabaseUrl)("Textebene der PDF-Belege (Postgres)", () => {
     expect(await eintraege()).toEqual([{ document_id: scan, source: "ki-auslesung", text: "Text der KI", truncated: false }]);
   });
 
+  it("hält den Nachlauf nicht an, wenn die Wörter eines Texts nicht in den Index passen", async () => {
+    // Ein tsvector darf höchstens 1 MB groß sein; 30.000 verschiedene Wörter liegen unter MAX_BYTES Text, aber darüber
+    const { createHash } = await import("node:crypto");
+    const woerter = Array.from({ length: 30_000 }, (_, i) => createHash("md5").update(String(i)).digest("hex")).join(" ");
+    const zuViel = await beleg(textPdf([text("Zu viel")]));
+    const danach = await beleg(textPdf([text("Danach")]));
+    const lesen = async (pdf: Uint8Array) => (pdf.byteLength > 0 ? { text: woerter, gekuerzt: false } : { text: null, gekuerzt: false });
+    await textebene.textebeneAuslesen(zuViel, new Uint8Array(1), lesen);
+    await textebene.textebeneAuslesen(danach, new Uint8Array(), lesen);
+    expect(await eintraege()).toEqual([
+      { document_id: zuViel, source: "pdf-textebene", text: null, truncated: true },
+      { document_id: danach, source: "pdf-textebene", text: null, truncated: false },
+    ]);
+  });
+
   it("löscht den Text mit dem Beleg; genau eine Quelle ist Pflicht", async () => {
     const id = await beleg(textPdf([text("Weg")]));
     await textebene.runDueTextebene();

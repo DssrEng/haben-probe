@@ -24,7 +24,18 @@ const d = schema.documents;
  * Speichert die Textebene eines Belegs. Ein vorhandener Eintrag einer anderen Herkunft weicht nur, wenn die Textebene
  * Text hat: Text aus der Textebene geht vor, ein Scan ohne Text überschreibt nie, was eine andere Herkunft gefunden hat.
  */
-export async function textebeneSpeichern(documentId: string, { text, gekuerzt }: PdfVolltext): Promise<void> {
+export async function textebeneSpeichern(documentId: string, ergebnis: PdfVolltext): Promise<void> {
+  try {
+    await eintragen(documentId, ergebnis);
+  } catch (error) {
+    // Mehr verschiedene Wörter, als ein tsvector fasst (1 MB): Der Eintrag bleibt ohne Text, sonst hielte der Beleg jeden
+    // Nachlauf an derselben Stelle an
+    if ((error as { cause?: { code?: string } }).cause?.code !== "54000") throw error;
+    await eintragen(documentId, { text: null, gekuerzt: true });
+  }
+}
+
+async function eintragen(documentId: string, { text, gekuerzt }: PdfVolltext): Promise<void> {
   await withActor(AKTEUR, (tx) =>
     tx
       .insert(ft)

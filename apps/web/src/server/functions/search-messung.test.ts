@@ -92,7 +92,7 @@ const EINGABEN: { eingabe: string; art: string; rolle: Rolle; gruppen: (keyof Co
   { eingabe: "1.190,00", art: "Betrag", rolle: "inhaber", gruppen: ["invoices", "documents", "bankTransactions", "bookings"] },
   { eingabe: "14.11.2024", art: "Datum", rolle: "inhaber", gruppen: ["invoices", "documents", "bankTransactions", "bookings"] },
   { eingabe: "Hausmeisterdienst Lindenhof", art: "seltener Text nur im PDF", rolle: "inhaber", gruppen: ["documents"] },
-  { eingabe: "Rechnung", art: "Wort in jedem PDF", rolle: "inhaber", gruppen: ["documents"] },
+  { eingabe: "Rechnung", art: "Wort in zwei von drei PDFs", rolle: "inhaber", gruppen: ["documents"] },
   { eingabe: "xyzxyz", art: "kein Treffer", rolle: "inhaber", gruppen: [] },
   { eingabe: "Objekt Nord", art: "Text in Positionen", rolle: "steuerberatung", gruppen: ["invoices", "documents"] },
 ];

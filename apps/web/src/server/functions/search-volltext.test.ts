@@ -195,6 +195,26 @@ describe.skipIf(!testDatabaseUrl)("Suche in Positionen und Texten (Postgres)", (
     expect(treffer?.fundstelle).toContain("Übergabeprotokoll der Wohnung");
   });
 
+  it("findet Nummern mit Bindestrich oder Schrägstrich im PDF, ganz oder in Teilen (#2160)", async () => {
+    const [rechnung] = await sql`insert into documents (supplier_name, filename, mime_type, size, sha256, document_date)
+      values ('Hausverwaltung', 'rechnung.pdf', 'application/pdf', 1, 'p5', '2026-11-10') returning id`;
+    await sql`insert into file_texts (document_id, source, text) values (${rechnung!.id}, 'pdf-textebene',
+      'Rechnung RE-2026-0815 vom 10.11.2026, Kundennummer 12345-678, Ihr Auftrag 4711/2026, Wartung der Heizungsanlage.')`;
+
+    const gefunden = async (eingabe: string) => [eingabe, (await search.runCommandPaletteSearch(eingabe, "inhaber")).documents.hits.map((hit) => hit.id)];
+    const eingaben = ["RE-2026-0815", "2026-0815", "0815", "12345-678", "4711/2026", "Ihr-Auftrag", "Oʼbrien"];
+    expect(await Promise.all(eingaben.map(gefunden))).toEqual([
+      ["RE-2026-0815", [rechnung!.id]],
+      ["2026-0815", [rechnung!.id]],
+      ["0815", [rechnung!.id]],
+      ["12345-678", [rechnung!.id]],
+      ["4711/2026", [rechnung!.id]],
+      ["Ihr-Auftrag", [rechnung!.id]],
+      // unaccent macht aus ʼ ein Hochkomma; das darf die Anfrage nicht zerbrechen
+      ["Oʼbrien", []],
+    ]);
+  });
+
   it("liefert der Rechnungsliste die Treffer aus Positionen, für die Steuerberatung ohne Entwürfe", async () => {
     const fest = await entwurf("2026-11-02", [{ description: "Wartung Objekt Nord" }]);
     await invoices.finalizeInvoice(actor, fest.id, kleinunternehmerStand);

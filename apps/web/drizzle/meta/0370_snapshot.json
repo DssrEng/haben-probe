@@ -1,5 +1,5 @@
 {
-  "id": "4dc5ea6e-b920-4ee2-8881-05354c0f7b08",
+  "id": "08bc723c-6c0a-49b8-9b58-cfa82accd86d",
   "prevId": "b7013899-0e94-4fef-8ffb-f3685743bb17",
   "version": "7",
   "dialect": "postgresql",
@@ -8336,7 +8336,7 @@
           "name": "file_texts_text_tsv_idx",
           "columns": [
             {
-              "expression": "to_tsvector('simple', haben_unaccent(\"text\"))",
+              "expression": "to_tsvector('simple', regexp_replace(haben_unaccent(\"text\"), '[[:punct:]]+', ' ', 'g'))",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
