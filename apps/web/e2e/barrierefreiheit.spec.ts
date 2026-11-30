@@ -436,6 +436,25 @@ test.describe("Handy", () => {
   });
 });
 
+// Über 520 px reicht die Breite für die sechs Reiter des Archivs noch nicht überall: bis gut 760 px ohne und bis gut 1050 px mit
+// Seitenleiste. Ohne Nachrücken (#2112) muss die Leiste auch dort alle zeigen
+for (const breite of [600, 1024]) {
+  test(`Archiv bei ${breite} px: Die Reiter rollen nicht seitlich, der gewählte steht im Bild (#2112)`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 800 });
+    for (const ansicht of ["dateien", "buchungen"]) {
+      await open(page, `/archiv?ansicht=${ansicht}`);
+      const leiste = page.getByRole("navigation", { name: "Bereich wählen" });
+      const { rollt, gewaehlt } = await leiste.evaluate((nav) => {
+        const rahmen = nav.getBoundingClientRect();
+        const { left, right } = nav.querySelector('[aria-current="page"]')!.getBoundingClientRect();
+        return { rollt: nav.scrollWidth - nav.clientWidth, gewaehlt: left >= rahmen.left && right <= rahmen.right };
+      });
+      expect(rollt, `${ansicht}: Leiste rollt seitlich`).toBeLessThanOrEqual(0);
+      expect(gewaehlt, `${ansicht}: gewählter Reiter im Bild`).toBe(true);
+    }
+  });
+}
+
 test("Sprunglink führt zum Inhalt, Seitenwechsel per Tastatur setzt den Fokus auf den Inhalt", async ({ page }) => {
   await open(page, "/");
   await page.keyboard.press("Tab");
