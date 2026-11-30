@@ -1,4 +1,4 @@
-import { DEFAULT_OPTIONS } from "@haben/core";
+import { DEFAULT_OPTIONS, type InvoiceLineInput, orderRateAmounts, planSchedule } from "@haben/core";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,9 @@ import { dunningPdfData } from "./dunning.ts";
 import { BEISPIEL_PNG } from "./layout-beispiele.ts";
 import { layoutTemplate, pdfData, templateInputs } from "./pdf.ts";
 import { createRenderClient } from "./render-client.ts";
-import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
+import { deliveryNotePdfData } from "./order.ts";
+import { quotePdfData } from "./quote.ts";
+import { euBuyer, sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { PACKAGE_DIR } from "./typst-compiler.ts";
 
 /*
@@ -28,12 +30,12 @@ interface Wort {
   oben: number;
 }
 
-/** Wörter der ersten Seite mit linker Kante und Oberkante in mm; null ohne pdftotext */
-function woerter(pdf: Uint8Array): Wort[] | null {
+/** Wörter einer Seite mit linker Kante und Oberkante in mm; null ohne pdftotext */
+function woerter(pdf: Uint8Array, seite = 1): Wort[] | null {
   const dir = mkdtempSync(join(tmpdir(), "haben-briefkopf-"));
   try {
     writeFileSync(join(dir, "beleg.pdf"), pdf);
-    const html = execFileSync("pdftotext", ["-bbox", "-f", "1", "-l", "1", join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
+    const html = execFileSync("pdftotext", ["-bbox", "-f", String(seite), "-l", String(seite), join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
     return [...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="[\d.]+" yMax="[\d.]+">([^<]*)<\/word>/g)].map((m) => ({
       wort: m[3]!,
       links: Number(m[1]) / MM,
@@ -77,23 +79,38 @@ const mahnung = dunningPdfData({
 type Art = "beleg" | "mahnung";
 type Meta = { label: string; value: string }[];
 
-async function setzen(art: Art, mitLogo: boolean) {
+async function auftrag(art: Art, roh: object, mitLogo: boolean) {
   const letterhead = {
     ...(mitLogo ? { logo: { data: BEISPIEL_PNG, format: "png" as const } } : {}),
     options: { ...DEFAULT_OPTIONS },
     layout: { id: "briefkopf", optionen: {} },
   };
-  const data = templateInputs(art === "beleg" ? pdfData(sampleDocument()) : mahnung, letterhead);
+  const data = templateInputs(roh, letterhead);
   const job = {
     workspace: templates,
     main: join(templates, layoutTemplate(art, letterhead)),
     data,
     files: mitLogo ? [{ name: "logo.png", base64: Buffer.from(BEISPIEL_PNG).toString("base64") }] : [],
   };
+  const felder = data as { meta: Meta; signature: { text: string }; plan: { title: string }; taxNote: string };
+  return { job, meta: felder.meta, data: felder };
+}
+
+async function setzen(art: Art, mitLogo: boolean) {
+  const { job, meta } = await auftrag(art, art === "beleg" ? pdfData(sampleDocument()) : mahnung, mitLogo);
   const liste = woerter(await client.renderPdf(job, "2026-10-02"));
-  const meta = (data as { meta: Meta }).meta;
   return { liste: liste!, meta, linien: linien((await client.render(job)).svg) };
 }
+
+/** Die ersten `anzahl` Seiten eines Belegs als Wörter, dazu die Feldwerte */
+async function seiten(roh: object, anzahl = 1) {
+  const { job, data } = await auftrag("beleg", roh, false);
+  const pdf = await client.renderPdf(job, "2026-10-02");
+  return { seiten: Array.from({ length: anzahl }, (_, i) => woerter(pdf, i + 1)!), data };
+}
+
+/** Wörter unterhalb des Anschriftfelds, die mit dem ersten Wort des Texts übereinstimmen */
+const unten = (liste: Wort[], text: string) => liste.filter((w) => w.wort === text.split(" ")[0] && w.oben > 105);
 
 describe.skipIf(!hatPoppler())("Briefkopf", () => {
   for (const art of ["beleg", "mahnung"] as const)
@@ -148,6 +165,88 @@ describe.skipIf(!hatPoppler())("Briefkopf", () => {
         ).toEqual([]);
       });
     }
+  // Die Zeilen der Kerndaten stehen auch bei den anderen Belegarten ab 125 mm, die Zahlungshinweise in der rechten Hälfte
+  // (pad left 125 mm), ein Zahlungsplan und die Unterschrift über die volle Breite (pad left 0)
+  const kerndatenAb125 = (liste: Wort[], meta: Meta) => {
+    const label = liste.find((w) => w.wort === meta[0]!.label.split(" ")[0] && w.oben >= 45 && w.oben < 105);
+    expect(label, "Beschriftung im Infoblock").toBeDefined();
+    expect(label!.links).toBeGreaterThanOrEqual(125);
+  };
+
+  it("Lieferschein ohne Preise: Unterschrift über die volle Breite, Kerndaten ab 125 mm", async () => {
+    const lieferschein = deliveryNotePdfData({
+      reference: { kind: "rechnung", number: "2026-034", issueDate: "2026-10-02" },
+      deliveryDate: "2026-10-01",
+      date: "2026-10-01",
+      seller: sampleSeller,
+      buyer: sampleBuyer,
+      lines: sampleDocument().lines,
+    });
+    const {
+      seiten: [liste],
+      data,
+    } = await seiten(lieferschein);
+    kerndatenAb125(liste!, data.meta);
+    expect(
+      liste!.some((w) => w.wort.includes("€")),
+      "keine Preise",
+    ).toBe(false);
+    const unterschrift = unten(liste!, data.signature.text);
+    expect(unterschrift.length, "Text der Unterschrift").toBeGreaterThan(0);
+    expect(unterschrift[0]!.links, "Unterschrift ab dem linken Satzrand").toBeCloseTo(25, 0);
+  });
+
+  it("Angebot mit Zahlungsplan: der Plan über die volle Breite, Kerndaten ab 125 mm", async () => {
+    const roh = sampleDocument();
+    const angebot = quotePdfData({
+      ...roh,
+      validUntil: "2026-11-30",
+      paymentPlan: planSchedule([{ label: "Anzahlung", share: { kind: "rest" }, due: "Bei Auftrag" }], orderRateAmounts(roh.totals, "netto"), "netto"),
+    } as never);
+    const {
+      seiten: [liste],
+      data,
+    } = await seiten(angebot);
+    kerndatenAb125(liste!, data.meta);
+    const plan = unten(liste!, data.plan.title);
+    expect(plan.length, "Titel des Zahlungsplans").toBeGreaterThan(0);
+    expect(plan[0]!.links, "Plan ab dem linken Satzrand").toBeCloseTo(25, 0);
+  });
+
+  it("Rechnung mit 40 Positionen und Reverse Charge: mehrere Seiten, der Hinweis in der rechten Hälfte", async () => {
+    const lines: InvoiceLineInput[] = Array.from({ length: 40 }, (_, i) => ({
+      description: `Leistung Nummer ${i + 1}`,
+      quantity: 1000,
+      unit: "Std.",
+      unitPrice: 9500,
+      taxRate: 0,
+    }));
+    const {
+      seiten: [erste, zweite],
+      data,
+    } = await seiten(pdfData(sampleDocument({ lines, buyer: euBuyer, taxTreatment: "reverse_charge" })), 2);
+    kerndatenAb125(erste!, data.meta);
+    expect(zweite!.length, "zweite Seite").toBeGreaterThan(0);
+    expect(
+      zweite!.some((w) => w.wort === "40"),
+      "letzte Position auf der zweiten Seite",
+    ).toBe(true);
+    const hinweis = unten(zweite!, data.taxNote).concat(unten(erste!, data.taxNote));
+    expect(hinweis.length, "Hinweis zur Steuerschuld").toBeGreaterThan(0);
+    expect(hinweis[0]!.links, "Hinweis in der rechten Hälfte").toBeGreaterThanOrEqual(125);
+  });
+
+  it("englischer Beleg: englische Beschriftungen, Kerndaten ab 125 mm, die Anschrift im Fensterfeld", async () => {
+    const {
+      seiten: [liste],
+      data,
+    } = await seiten(pdfData({ ...sampleDocument(), language: "en" }));
+    kerndatenAb125(liste!, data.meta);
+    expect(data.meta[0]!.label).not.toBe("Rechnungsnummer");
+    const strasse = liste!.find((w) => w.wort === sampleBuyer.strasse.split(" ")[0] && w.links < 60)!;
+    expect(strasse.oben).toBeGreaterThanOrEqual(45);
+    expect(strasse.links).toBeCloseTo(25, 0);
+  });
 });
 
 function hatPoppler(): boolean {
