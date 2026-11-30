@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { type ListeEreignis, type ListeZustand, listeSchritt, type Zeile } from "../lib/optionsliste.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 
@@ -27,6 +27,12 @@ export interface OptionsAktion {
   icon: IconName;
   run: () => void;
 }
+
+/**
+ * Hat sich die Maus wirklich bewegt? Safari meldet ein mousemove auch, wenn die Liste unter dem ruhenden Zeiger rollt,
+ * etwa per Pfeiltaste; das zählte sonst als Überfahren, der aktive Eintrag spränge zur Zeile unter dem Zeiger.
+ */
+export const mausBewegt = (event: { movementX: number; movementY: number }) => event.movementX !== 0 || event.movementY !== 0;
 
 /** id der Fußzeile; `aria-controls` des steuernden Felds nennt sie neben der Liste */
 export const aktionenId = (listId: string) => `${listId}-aktionen`;
@@ -244,7 +250,7 @@ function OptionsZeile({
       .filter(Boolean)
       .join(" "),
     onClick: onWaehle,
-    onMouseMove: onUeberfahren,
+    onMouseMove: onUeberfahren && ((event: MouseEvent) => mausBewegt(event) && onUeberfahren()),
   };
   const markiert = haken && eintrag.gewaehlt && (
     <span className="optionsliste-haken">
@@ -380,7 +386,7 @@ function Aktionsleiste({
             tabIndex={-1}
             className={index === aktiv ? "combobox-option optionsliste-aktion active" : "combobox-option optionsliste-aktion"}
             onClick={() => onWaehle(index)}
-            onMouseMove={onUeberfahren && index !== aktiv ? () => onUeberfahren(index) : undefined}
+            onMouseMove={onUeberfahren && index !== aktiv ? (event) => mausBewegt(event) && onUeberfahren(index) : undefined}
           >
             <Icon name={aktion.icon} size={16} />
             <span>{aktion.label}</span>

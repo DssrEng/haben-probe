@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "rea
 import { defaultRow, listKey, type SearchResult } from "../lib/combobox.ts";
 import { Icon } from "./Icon.tsx";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
-import { type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
+import { mausBewegt, type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
 
 export interface ComboboxOption {
   key: string;
@@ -128,7 +128,11 @@ export function Combobox<T>({
   }
 
   return (
-    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)} onMouseMove={tastatur ? () => setTastatur(false) : undefined}>
+    <div
+      className={`combobox${className ? ` ${className}` : ""}`}
+      style={feldEndeStil(symbole)}
+      onMouseMove={tastatur ? (event) => mausBewegt(event) && setTastatur(false) : undefined}
+    >
       <input
         id={id}
         role="combobox"

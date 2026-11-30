@@ -7,6 +7,7 @@ import {
   type OptionsGruppe,
   type OptionsInhalt,
   Optionsliste,
+  mausBewegt,
   optionId,
   useOptionsliste,
   aktionenId,
@@ -117,8 +118,8 @@ export function Auswahl({
       ref={huelle}
       className={className ? `auswahl ${className}` : "auswahl"}
       style={feldEndeStil(symbole)}
-      onMouseMove={() => {
-        if (tastatur) setTastatur(false);
+      onMouseMove={(event) => {
+        if (tastatur && mausBewegt(event)) setTastatur(false);
       }}
     >
       <button
