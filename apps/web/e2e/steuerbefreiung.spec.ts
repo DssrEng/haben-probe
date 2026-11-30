@@ -373,6 +373,15 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   expect(await ring()).toBe("solid");
   expect(await page.locator(`[id="${otherId}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle)).toBe("none");
   await field.press("Escape");
+  // Nach dem Tippen ist der erste Treffer aktiv; ein Klick in den Text, um sich zu korrigieren, lässt ihn markiert
+  await field.click();
+  await field.press("End");
+  await page.keyboard.type("x");
+  await page.keyboard.press("Backspace");
+  expect(await ring()).toBe("solid");
+  await field.click({ position: { x: 20, y: 10 } });
+  expect(await ring()).toBe("solid");
+  await field.press("Escape");
   // Tab verlässt das Feld und übernimmt nie eine Zeile, über der nur die Maus stand: Der Kunde bleibt
   const customer = await field.inputValue();
   await page.getByRole("heading", { level: 1 }).click();
@@ -409,6 +418,58 @@ test("Auswahl Umsatzsteuer: Rollt die Liste per Tastatur unter dem ruhenden Zeig
   expect(await ring()).toBe("solid");
   await expect(await active()).toHaveAccessibleName(TAX_TREATMENTS.bauleistung_13b.label);
   await field.press("Escape");
+});
+
+test("Auswahl Umsatzsteuer: Klick auf den Feldnamen fokussiert nur, die Fläche daneben tut nichts (DESIGN.md, Field)", async () => {
+  await newDraft(editors[0]);
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const fieldName = page.locator(".field-label", { hasText: /^Umsatzsteuer$/ });
+  await page.getByRole("heading", { level: 1 }).click();
+  // Der Feldname fokussiert wie jedes Label; die Liste öffnet erst ein Klick aufs Feld selbst
+  await fieldName.click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  // Die leere Fläche rechts vom Feldnamen gehört nicht zum Feld
+  await page.getByRole("heading", { level: 1 }).click();
+  await field.scrollIntoViewIfNeeded();
+  const box = (await field.boundingBox())!;
+  const name = (await fieldName.boundingBox())!;
+  const point = { x: box.x + box.width - 20, y: name.y + name.height / 2 };
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className, point)).toBe("field");
+  await page.mouse.click(point.x, point.y);
+  await expect(field).not.toBeFocused();
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  // Ist der Knopf gesperrt, etwa während des Speicherns, zählt der Klick aufs Label nicht: Danach öffnet der erste Klick
+  await field.evaluate((button: HTMLButtonElement) => (button.disabled = true));
+  // Playwright hält das Label eines gesperrten Felds selbst für gesperrt; der Browser liefert den Klick trotzdem
+  await fieldName.click({ force: true });
+  await field.evaluate((button: HTMLButtonElement) => (button.disabled = false));
+  await field.click();
+  await expect(field).toHaveAttribute("aria-expanded", "true");
+  await field.press("Escape");
+});
+
+test("Auswahl Umsatzsteuer: Steht das Feld unten und der gewählte Eintrag weit unten in der Liste, rollt nur die Liste, nicht die Seite", async () => {
+  await newDraft(editors[0]);
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const popup = page.locator(".select .combobox-popup");
+  await pickOption(field, TAX_TREATMENTS.drittland.label);
+  try {
+    await field.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 24));
+    const scrollY = await page.evaluate(() => window.scrollY);
+    await field.click();
+    await expect(popup).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    // Die Liste öffnet nach oben, der gewählte Eintrag steht sichtbar darin
+    const list = (await popup.boundingBox())!;
+    expect(list.y + list.height).toBeLessThanOrEqual((await field.boundingBox())!.y);
+    const active = page.locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`);
+    await expect(active).toHaveAccessibleName(TAX_TREATMENTS.drittland.label);
+    await expect(active).toBeInViewport();
+    await field.press("Escape");
+  } finally {
+    await pickOption(field, TAX_TREATMENTS.kleinunternehmer.label);
+  }
 });
 
 test("Auswahl Umsatzsteuer: Ändert sich die Fensterhöhe bei offener Liste, gilt ihre neue Höchsthöhe", async () => {

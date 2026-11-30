@@ -80,6 +80,11 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     }
     const sentence = (value: TaxTreatment) => options(false).find((option) => option.value === value)?.description as string;
     expect(sentence("reverse_charge")).toContain("USt\u2011IdNr.");
+    // Auch der Hinweis unter dem Feld bricht am Handy nicht am Bindestrich um
+    for (const value of ["reverse_charge", "ig_lieferung"] as const) {
+      expect(treatmentHint(value, false)).toContain("USt\u2011IdNr.");
+      expect(treatmentHint(value, false)).not.toContain("USt-IdNr.");
+    }
     // Reverse Charge und „Leistungsort EU“ unterscheidet schon der Satz, nicht erst der Hinweis nach der Wahl
     expect(sentence("eu_sonstige")).toMatch(/^Nur wenn kein Reverse Charge gilt/);
     expect(sentence("drittland")).toContain("in Deutschland ohne Umsatzsteuer");

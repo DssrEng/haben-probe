@@ -10,9 +10,11 @@ export function useLabelClick(id: string | undefined) {
   const fromLabelClick = useRef(false);
   useEffect(() => {
     const fieldLabel = id ? document.getElementById(`${id}-label`) : null;
-    if (!fieldLabel) return;
+    if (!id || !fieldLabel) return;
     const markLabelClick = () => {
-      fromLabelClick.current = true;
+      // Ein gesperrtes Feld (disabled oder im gesperrten fieldset beim Speichern) bekommt den Klick nicht; sonst schluckte
+      // die Marke den ersten echten Klick danach
+      if (!document.getElementById(id)?.matches(":disabled")) fromLabelClick.current = true;
     };
     fieldLabel.addEventListener("click", markLabelClick);
     return () => fieldLabel.removeEventListener("click", markLabelClick);

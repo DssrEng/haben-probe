@@ -137,7 +137,7 @@ export function useComboboxList<T>({
     if (!sheet && !event.defaultPrevented) afterKey?.(event);
   }
 
-  const pointer = usePointerInField(setKeyboard);
+  const pointer = usePointerInField(setKeyboard, open);
   const handlers = { close, cancel, commit, openList, onType, onKeyDown, onSheetFieldKey };
   return { ...pointer, ...handlers, keyboard, open, typed, options, total, createRow, active, popup, expanded };
 }
@@ -190,15 +190,17 @@ function usePreviousText({
 }
 
 /**
- * Druck ins Feld der Combobox: Er nimmt dem aktiven Treffer den Fokusring (`setKeyboard(false)`) und merkt, ob ein Klick
- * aus dem Feld selbst kam; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren
+ * Druck ins Feld der Combobox: Bei geschlossener Liste nimmt er dem aktiven Treffer den Fokusring (`setKeyboard(false)`).
+ * Er merkt, ob ein Klick aus dem Feld selbst kam; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll
+ * nur fokussieren
  */
-function usePointerInField(setKeyboard: (keyboard: boolean) => void) {
+function usePointerInField(setKeyboard: (keyboard: boolean) => void, open: boolean) {
   const inField = useRef(false);
   return {
     pressedInField() {
       inField.current = true;
-      setKeyboard(false);
+      // Nur ein Klick, der die Liste öffnet, beginnt ohne Ring; bei offener Liste bleibt die Markierung der Tastatur
+      if (!open) setKeyboard(false);
     },
     /** Kam der Klick aus dem Feld? Setzt die Marke zurück */
     clickFromField() {

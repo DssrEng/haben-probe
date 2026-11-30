@@ -1,4 +1,15 @@
-import { type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useLabelClick } from "../lib/use-label-click.ts";
 import { selectKey, type TypeaheadBuffer, jumpStart, jumpTarget, isTyping, continueTyping, type Row } from "../lib/option-list.ts";
 import { FieldEnd, fieldEndStyle } from "./FieldEnd.tsx";
@@ -45,25 +56,7 @@ export interface SelectGroup {
  * Am Handy (`useSheet`) öffnet die Liste als Blatt von unten (`OptionSheet`); darin hat die Liste selbst den Fokus und
  * dieselben Tasten, beim Schließen kehrt er zum Knopf zurück.
  */
-export function Select({
-  id,
-  label,
-  value,
-  onChange,
-  options,
-  groups,
-  renderLabel,
-  actions = [],
-  keepOpen = false,
-  onPreview,
-  placeholder = "Bitte wählen",
-  disabled = false,
-  required = false,
-  "aria-describedby": describedBy,
-  "aria-invalid": invalid,
-  className,
-  icons = [],
-}: {
+export interface SelectProps {
   id?: string;
   /** Zugänglicher Name, wenn kein `<label>` aus `Field` zum Knopf gehört */
   label?: string;
@@ -86,7 +79,75 @@ export function Select({
   className?: string;
   /** Symbolknöpfe im Feld vor dem Pfeil (`FieldIcon`) */
   icons?: ReactNode[];
-}) {
+}
+
+export function Select(props: SelectProps) {
+  const { id, label, disabled = false, required = false, className, icons = [], actions = [] } = props;
+  const select = useSelect(props);
+  const { optionList, listId, sheet } = select;
+  const list = optionList.open && (
+    <OptionList
+      id={listId}
+      label={`${select.fieldName} Einträge`.trim()}
+      groups={select.listGroups}
+      active={optionList.active}
+      onSelect={(row) => optionList.step({ type: "select", row })}
+      onHover={(row) => optionList.step({ type: "move", row })}
+      renderLabel={props.renderLabel}
+      checkmark
+      keyboard={select.keyboard}
+      empty={<p className="combobox-note">Keine Einträge</p>}
+      actions={actions}
+      control={sheet ? { ref: select.listRef, onKeyDown: select.onKeyDown } : undefined}
+    />
+  );
+  return (
+    <div ref={select.wrapper} className={className ? `select ${className}` : "select"} style={fieldEndStyle(icons)} onMouseMove={select.onMouseMove}>
+      <button
+        ref={select.button}
+        type="button"
+        id={id}
+        role="combobox"
+        aria-label={label}
+        // Am Handy öffnet ein Blatt (Dialog), darin hat die Liste den Fokus
+        aria-haspopup={sheet ? "dialog" : "listbox"}
+        aria-expanded={optionList.open}
+        aria-controls={ariaControls(optionList.open, sheet ? [select.sheetId] : [select.items.length > 0 && listId, actions.length > 0 && actionsId(listId)])}
+        aria-activedescendant={!sheet && optionList.open && optionList.active >= 0 ? optionId(listId, optionList.active) : undefined}
+        aria-describedby={props["aria-describedby"]}
+        aria-invalid={props["aria-invalid"]}
+        aria-required={required || undefined}
+        disabled={disabled}
+        className="select-button"
+        onKeyDown={select.onKeyDown}
+        // Die Leertaste wählt schon beim Drücken; löste ein Browser beim Loslassen noch einen Klick aus, ginge die Liste
+        // gleich wieder auf oder zu
+        onKeyUp={(event) => {
+          if (event.key === " ") event.preventDefault();
+        }}
+        onClick={select.onClick}
+        onBlur={select.onBlur}
+      >
+        <span className={select.display ? "select-value" : "select-value select-placeholder"}>{select.display || (props.placeholder ?? "Bitte wählen")}</span>
+      </button>
+      <FieldEnd icons={icons} />
+      <SelectSheet
+        on={sheet}
+        id={select.sheetId}
+        title={select.fieldName}
+        list={select.listRef}
+        button={select.button}
+        keepOpen={props.keepOpen ?? false}
+        onClose={() => optionList.step({ type: "cancel" })}
+      >
+        {list}
+      </SelectSheet>
+    </div>
+  );
+}
+
+/** Zustand, Effekte und Handler der Auswahl; `Select` zeichnet nur noch */
+function useSelect({ id, label, value, onChange, options, groups, actions = [], keepOpen = false, onPreview }: SelectProps) {
   const listId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
   const { sheet, sheetId, button, listRef } = useSelectSheet();
@@ -113,81 +174,38 @@ export function Select({
 
   const { keyboard, setKeyboard, onKeys, fromPointer } = useKeyboardMode(useSelectKeys(optionList, rows, selected));
 
-  const display = items[selected]?.label ?? value;
-  const fieldName = useFieldName(id, label, optionList.open);
-  const list = optionList.open && (
-    <OptionList
-      id={listId}
-      label={`${fieldName} Einträge`.trim()}
-      groups={listGroups}
-      active={optionList.active}
-      onSelect={(row) => optionList.step({ type: "select", row })}
-      onHover={(row) => optionList.step({ type: "move", row })}
-      renderLabel={renderLabel}
-      checkmark
-      keyboard={keyboard}
-      empty={<p className="combobox-note">Keine Einträge</p>}
-      actions={actions}
-      control={sheet ? { ref: listRef, onKeyDown: onKeys } : undefined}
-    />
-  );
-  return (
-    <div ref={wrapper} className={className ? `select ${className}` : "select"} style={fieldEndStyle(icons)} onMouseMove={fromPointer}>
-      <button
-        ref={button}
-        type="button"
-        id={id}
-        role="combobox"
-        aria-label={label}
-        // Am Handy öffnet ein Blatt (Dialog), darin hat die Liste den Fokus
-        aria-haspopup={sheet ? "dialog" : "listbox"}
-        aria-expanded={optionList.open}
-        aria-controls={ariaControls(optionList.open, sheet ? [sheetId] : [items.length > 0 && listId, actions.length > 0 && actionsId(listId)])}
-        aria-activedescendant={!sheet && optionList.open && optionList.active >= 0 ? optionId(listId, optionList.active) : undefined}
-        aria-describedby={describedBy}
-        aria-invalid={invalid}
-        aria-required={required || undefined}
-        disabled={disabled}
-        className="select-button"
-        onKeyDown={onKeys}
-        // Die Leertaste wählt schon beim Drücken; löste ein Browser beim Loslassen noch einen Klick aus, ginge die Liste
-        // gleich wieder auf oder zu
-        onKeyUp={(event) => {
-          if (event.key === " ") event.preventDefault();
-        }}
-        onClick={(event) => {
-          if (fromLabelClick.current) {
-            fromLabelClick.current = false;
-            event.currentTarget.focus();
-            return;
-          }
-          // Safari fokussiert Knöpfe beim Klick nicht; ohne Fokus erreichten Tasten und Blur die offene Liste nicht
-          event.currentTarget.focus();
-          setKeyboard(false);
-          optionList.step(optionList.open ? { type: "cancel" } : { type: "open", row: Math.max(selected, 0) });
-        }}
-        onBlur={(event) => {
-          // In die Fußzeile und ins Blatt darf der Fokus wandern, ohne dass die Liste schließt
-          if (sheet || wrapper.current?.contains(event.relatedTarget as Node | null)) return;
-          if (optionList.open) optionList.step({ type: "cancel" });
-        }}
-      >
-        <span className={display ? "select-value" : "select-value select-placeholder"}>{display || placeholder}</span>
-      </button>
-      <FieldEnd icons={icons} />
-      <SelectSheet
-        on={sheet}
-        id={sheetId}
-        title={fieldName}
-        list={listRef}
-        button={button}
-        keepOpen={keepOpen}
-        onClose={() => optionList.step({ type: "cancel" })}
-      >
-        {list}
-      </SelectSheet>
-    </div>
-  );
+  return {
+    listId,
+    wrapper,
+    sheet,
+    sheetId,
+    button,
+    listRef,
+    keyboard,
+    listGroups,
+    items,
+    optionList,
+    display: items[selected]?.label ?? value,
+    fieldName: useFieldName(id, label, optionList.open),
+    onMouseMove: fromPointer,
+    onKeyDown: onKeys,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (fromLabelClick.current) {
+        fromLabelClick.current = false;
+        event.currentTarget.focus();
+        return;
+      }
+      // Safari fokussiert Knöpfe beim Klick nicht; ohne Fokus erreichten Tasten und Blur die offene Liste nicht
+      event.currentTarget.focus();
+      setKeyboard(false);
+      optionList.step(optionList.open ? { type: "cancel" } : { type: "open", row: Math.max(selected, 0) });
+    },
+    onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+      // In die Fußzeile und ins Blatt darf der Fokus wandern, ohne dass die Liste schließt
+      if (sheet || wrapper.current?.contains(event.relatedTarget as Node | null)) return;
+      if (optionList.open) optionList.step({ type: "cancel" });
+    },
+  };
 }
 
 /** Der aktive Eintrag rollt in die offene Liste, wenn Tasten oder Öffnen ihn wechseln */
