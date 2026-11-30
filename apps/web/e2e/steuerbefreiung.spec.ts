@@ -347,15 +347,17 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   expect(await ring()).toBe("none");
   await feld.press("ArrowDown");
   expect(await ring()).toBe("solid");
-  // Überfährt die Maus einen anderen Treffer, wird er der aktive: eine Markierung, und Enter übernimmt, was markiert ist
-  const treffer = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
+  // Überfährt die Maus einen anderen Treffer, bleibt der aktive bei der Tastatur (#359) und behält den Ring: Er zeigt, was
+  // Enter übernimmt, die überfahrene Zeile ist nur getönt
+  // Zeilen der Liste samt der Aktion in der Fußzeile („Neuen Kunden anlegen“): Mit einem Kunden ist sie die zweite Zeile
+  const treffer = page.locator(".combobox-popup .combobox-option");
   expect(await treffer.count()).toBeGreaterThan(1);
   const aktivId = await feld.getAttribute("aria-activedescendant");
   const anderesId = (await treffer.evaluateAll((zeilen, aktiv) => zeilen.map((zeile) => zeile.id).filter((id) => id !== aktiv), aktivId))[0];
   await page.locator(`[id="${anderesId}"]`).hover();
-  await expect(feld).toHaveAttribute("aria-activedescendant", anderesId!);
-  await expect(page.locator(".combobox-popup .combobox-option.active")).toHaveCount(1);
-  expect(await ring()).toBe("none");
+  await expect(feld).toHaveAttribute("aria-activedescendant", aktivId!);
+  expect(await ring()).toBe("solid");
+  expect(await page.locator(`[id="${anderesId}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle)).toBe("none");
   await feld.press("Escape");
   // Tab verlässt das Feld und übernimmt nie eine Zeile, über der nur die Maus stand: Der Kunde bleibt
   const kunde = await feld.inputValue();

@@ -1,16 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { defaultRow, listKey, type SearchResult } from "../lib/combobox.ts";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
-import {
-  aktionenId,
-  mausBewegt,
-  type OptionsAktion,
-  type OptionsEintrag,
-  type OptionsGruppe,
-  type OptionsInhalt,
-  Optionsliste,
-  optionId,
-} from "./Optionsliste.tsx";
+import { aktionenId, type OptionsAktion, type OptionsEintrag, type OptionsGruppe, type OptionsInhalt, Optionsliste, optionId } from "./Optionsliste.tsx";
 
 export interface ComboboxOption {
   key: string;
@@ -91,21 +82,21 @@ export function Combobox<T>({
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
+  /** Mit den Pfeilen gewählte Zeile; null = die Vorgabe. Die Maus zeigt ihre Zeile nur per :hover, sonst rendert jede Zeile das Feld neu */
+  const [moved, setMoved] = useState<number | null>(null);
   /** Seit dem Öffnen der Liste getippt */
   const [typed, setTyped] = useState(false);
   const [tastatur, setTastatur] = useState(false);
   const klick = useKlickImFeld(open, freeText, setOpen, setTastatur);
 
-  const stand = listenStand({ open, search, describe, aktionen, freeText, typed, value });
-  const { result, hits, total, options, sichtbareAktionen, rows, selectedRow, popup, expanded } = stand;
-  const zeile = useAktiveZeile(stand.vorgabe, rows);
-  const active = zeile.aktiv;
+  const stand = listenStand({ open, search, describe, aktionen, freeText, typed, value, moved });
+  const { result, hits, total, options, sichtbareAktionen, rows, selectedRow, active, popup, expanded } = stand;
   // Auch die Startzeile beim Öffnen, etwa der gewählte Kontakt weit unten in A bis Z
-  useAktiveZeileSichtbar(listId, open && zeile.perTab >= 0 ? zeile.perTab : null);
+  useAktiveZeileSichtbar(listId, open && active >= 0 ? active : null);
 
   function close() {
     setOpen(false);
-    zeile.zuruecksetzen();
+    setMoved(null);
     setTyped(false);
   }
 
@@ -118,22 +109,18 @@ export function Combobox<T>({
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     setTastatur(true);
-    const step = listKey(event.key, event.altKey, { open, active: event.key === "Tab" ? zeile.perTab : active, rows, aktionAb: options.length, commitOnTab });
+    const step = listKey(event.key, event.altKey, { open, active, rows, aktionAb: options.length, commitOnTab });
     if (step?.prevent) event.preventDefault();
     if (step?.stop) event.stopPropagation();
     if (step?.action === "open") setOpen(true);
     else if (step?.action === "close") close();
     else if (step?.action === "commit") commit(step.row);
-    else if (step?.action === "move") zeile.perTaste(step.row);
+    else if (step?.action === "move") setMoved(step.row);
     if (!event.defaultPrevented) afterKey?.(event);
   }
 
   return (
-    <div
-      className={`combobox${className ? ` ${className}` : ""}`}
-      style={feldEndeStil(symbole)}
-      onMouseMove={tastatur ? (event) => mausBewegt(event) && setTastatur(false) : undefined}
-    >
+    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)}>
       <input
         id={id}
         role="combobox"
@@ -152,7 +139,7 @@ export function Combobox<T>({
         onChange={(event) => {
           const text = event.target.value;
           onInput(text);
-          zeile.zuruecksetzen();
+          setMoved(null);
           setTyped(true);
           setTastatur(true);
           setOpen(true);
@@ -181,37 +168,13 @@ export function Combobox<T>({
           keineTreffer={freeText && sichtbareAktionen.length > 0 ? null : keineTreffer}
           stueck={stueck}
           gesucht={typed}
-          onUeberfahren={zeile.perMaus}
         />
       )}
     </div>
   );
 }
 
-/**
- * Der aktive Treffer: per Pfeil gewählt, sonst die Vorgabe; überfährt die Maus eine Zeile, gilt sie für Anzeige und Enter.
- * Tab verlässt das Feld und übernimmt nur, was Tastatur oder Vorgabe zeigten, nie eine Zeile, über der nur die Maus stand.
- * Ins Bild gerollt wird nur, was die Tastatur zeigt; die Maus steht schon auf ihrer Zeile.
- */
-function useAktiveZeile(vorgabe: number, rows: number) {
-  const [taste, setTaste] = useState<number | null>(null);
-  const [maus, setMaus] = useState<number | null>(null);
-  return {
-    aktiv: Math.min(maus ?? taste ?? vorgabe, rows - 1),
-    perTab: Math.min(taste ?? vorgabe, rows - 1),
-    perTaste: (row: number) => {
-      setTaste(row);
-      setMaus(null);
-    },
-    perMaus: setMaus,
-    zuruecksetzen: () => {
-      setTaste(null);
-      setMaus(null);
-    },
-  };
-}
-
-/** Was die offene Liste zeigt und welche Zeile ohne Pfeil und Maus aktiv ist; geschlossen ohne Suche */
+/** Was die offene Liste zeigt und welche Zeile aktiv ist; geschlossen ohne Suche */
 function listenStand<T>({
   open,
   search,
@@ -220,6 +183,7 @@ function listenStand<T>({
   freeText,
   typed,
   value,
+  moved,
 }: {
   open: boolean;
   search: () => SearchResult<T>;
@@ -228,6 +192,7 @@ function listenStand<T>({
   freeText: boolean;
   typed: boolean;
   value: string;
+  moved: number | null;
 }) {
   const result: SearchResult<T> = open ? search() : { hits: [], total: 0 };
   const options = result.hits.map(describe);
@@ -243,8 +208,7 @@ function listenStand<T>({
     sichtbareAktionen,
     rows,
     selectedRow,
-    /** Aktiv ohne Pfeil und Maus */
-    vorgabe: firstRow,
+    active: Math.min(moved ?? firstRow, rows - 1),
     // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen
     popup: open && (rows > 0 || !freeText),
     expanded: open && rows > 0,
@@ -297,7 +261,6 @@ function ComboboxPopup({
   keineTreffer,
   stueck,
   gesucht,
-  onUeberfahren,
 }: {
   listId: string;
   /** Die gezeigten Treffer, höchstens total, außer ein Treffer steht in zwei Gruppen */
@@ -317,8 +280,6 @@ function ComboboxPopup({
   stueck: number | undefined;
   /** Seit dem Öffnen getippt; erst dann sagt der Screenreader die Zahl der Treffer an */
   gesucht: boolean;
-  /** Die Maus überfährt einen Treffer: Er wird der aktive wie in der Auswahl, damit nur eine Zeile markiert ist und Enter sie übernimmt */
-  onUeberfahren: (row: number) => void;
 }) {
   const eintraege: OptionsEintrag[] = options.map((option, row) => ({
     key: option.key,
@@ -334,7 +295,6 @@ function ComboboxPopup({
       aktiv={active}
       tastatur={tastatur}
       onWaehle={commit}
-      onUeberfahren={onUeberfahren}
       inhalt={inhalt}
       leer={keineTreffer && <p className="combobox-note">{keineTreffer}</p>}
       aktionen={aktionen}
