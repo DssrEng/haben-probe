@@ -346,6 +346,22 @@ test.describe("Handy", () => {
     await expect(menu).toHaveAttribute("aria-expanded", "false");
     await expect(menu).toBeFocused();
   });
+
+  test("Archiv: Der gewählte Reiter steht im Bild, auch per Link geöffnet", async ({ page }) => {
+    // Die sechs Reiter rollen seitlich; ohne Nachrücken stünde ein hinterer gewählter rechts außerhalb (#2112)
+    for (const ansicht of ["buchungen", "dateien", "umzug"]) {
+      await open(page, ansicht === "umzug" ? "/archiv" : `/archiv?ansicht=${ansicht}`);
+      const gewaehlt = page.getByRole("navigation", { name: "Bereich wählen" }).locator('[aria-current="page"]');
+      // Seitlich ganz im Bild; senkrecht schneidet die Leiste den Unterstrich um 1px (margin-bottom: -1px)
+      await expect(async () => {
+        const box = await gewaehlt.boundingBox();
+        expect(box, ansicht).not.toBeNull();
+        expect(box!.x, ansicht).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width, ansicht).toBeLessThanOrEqual(320);
+      }).toPass();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  });
 });
 
 test("Sprunglink führt zum Inhalt, Seitenwechsel per Tastatur setzt den Fokus auf den Inhalt", async ({ page }) => {
