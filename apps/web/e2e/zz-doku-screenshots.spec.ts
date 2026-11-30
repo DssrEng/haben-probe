@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
+import { bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
 import { ericSenden } from "./elster-senden.ts";
 
 /**
@@ -108,6 +108,38 @@ async function shot(name: string, fullPage = false) {
   await theme("hell");
 }
 
+/**
+ * Dieselbe Ansicht am Desktop und am Handy (`<name>-mobil`): Am Handy zeigt die Startseite der Doku die schmale
+ * Aufnahme, ein verkleinertes Desktopfenster ist dort nicht zu lesen.
+ */
+async function shotBeide(name: string, mobil = `${name}-mobil`) {
+  await shot(name);
+  await page.setViewportSize(MOBIL);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(mobil);
+  await page.setViewportSize(DESKTOP);
+}
+
+/**
+ * Vermerkt die fälligen Voranmeldungen als abgegeben, damit die Übersicht im Bild keine verpasste Frist zeigt: Je
+ * nach Tag des Laufs ist die des Vormonats schon überfällig. Erst nach dem Bild der Voranmeldung, das den Bereich zum
+ * Übermitteln zeigt.
+ */
+async function voranmeldungenVermerken() {
+  for (let runde = 0; runde < 3; runde++) {
+    await go("/");
+    const ueberfaellig = page.getByRole("listitem").filter({ hasText: /Voranmeldung .* senden/ }).filter({ hasText: "Überfällig" });
+    if ((await ueberfaellig.count()) === 0) return;
+    await ueberfaellig.first().getByRole("link").first().click();
+    await page.waitForLoadState("networkidle");
+    const vermerk = page.getByRole("form", { name: "Außerhalb von Haben abgegeben" });
+    await vermerk.getByLabel("Transferticket").fill("et7f3k9m2q8w4x1z");
+    await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
+    await bestaetigen(page, "Abgabe vermerken");
+    await expect(page.getByText(/Abgegeben .* \(vermerkt\)/)).toBeVisible();
+  }
+}
+
 /** Rechnungen in den Monaten davor, nur im Jahr der übrigen Daten; alle bis auf die letzte nach zwölf Tagen bezahlt */
 const FRUEHERE_RECHNUNGEN = (
   [
@@ -205,11 +237,6 @@ test("Daten für die Bilder ergänzen", async () => {
   }
 });
 
-test("Übersicht", async () => {
-  await go("/");
-  await shot("uebersicht");
-});
-
 test("Rechnung schreiben mit Vorschau", async () => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Alpenblick Media AG · München");
@@ -228,7 +255,7 @@ test("Rechnung schreiben mit Vorschau", async () => {
     (document.activeElement as HTMLElement | null)?.blur();
     window.scrollTo(0, 0);
   });
-  await shot("rechnung");
+  await shotBeide("rechnung");
 });
 
 test("Bankabgleich mit Vorschlag", async () => {
@@ -240,7 +267,7 @@ test("Bankabgleich mit Vorschlag", async () => {
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { name: "Rheinpixel GmbH" })).toBeVisible();
   await expect(page.getByText("Bester Treffer")).toBeVisible();
-  await shot("bank");
+  await shotBeide("bank");
 });
 
 test("Beleg mit ausgelesenen Feldern", async () => {
@@ -252,7 +279,7 @@ test("Beleg mit ausgelesenen Feldern", async () => {
     .getAttribute("href");
   expect(href, "die Mobilfunkrechnung in der Liste").toBeTruthy();
   await go(href!);
-  await shot("belege");
+  await shotBeide("belege");
 });
 
 test("Umsatzsteuer, Auswertungen und Archiv", async () => {
@@ -264,17 +291,17 @@ test("Umsatzsteuer, Auswertungen und Archiv", async () => {
   await expect(page.getByText(/Testübermittlung erfolgreich/)).toBeVisible();
   await expect(page.getByRole("region", { name: /^Verlauf / })).toContainText(/Testübermittlung\s*OK/);
   await page.evaluate(() => window.scrollTo(0, 0));
-  await shot("umsatzsteuer");
+  await shotBeide("umsatzsteuer");
   await go("/auswertungen");
-  await shot("auswertungen");
+  await shotBeide("auswertungen");
   await go("/archiv");
   // Der obere Teil für die Startseite der Doku; die ganze Seite für die übrigen Seiten
-  await shot("archiv-oben");
+  await shotBeide("archiv-oben", "archiv-mobil");
   await shot("archiv", true);
 });
 
-test("Übersicht auf dem Handy", async () => {
-  await page.setViewportSize(MOBIL);
+test("Übersicht, am Desktop und am Handy", async () => {
+  await voranmeldungenVermerken();
   await go("/");
-  await shot("mobil");
+  await shotBeide("uebersicht", "mobil");
 });

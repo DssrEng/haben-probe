@@ -111,11 +111,6 @@
   margin: 0.3rem 0 0;
 }
 
-/* „Rundgang starten“ landet mit der ganzen ersten Funktion unter der Kopfzeile */
-#rundgang {
-  scroll-margin-top: 4rem;
-}
-
 /* Die Knöpfe unter einer Überschrift: nebeneinander mit Abstand, am Handy untereinander */
 .md-typeset .showcase-hero p:has(> .md-button) {
   display: flex;
@@ -154,6 +149,26 @@
   }
 }
 
+/* Am Handy die Aufnahme vom Handy (.showcase-schmal), sonst die vom Desktop (.showcase-breit): Ein auf Handybreite
+   verkleinertes Desktopfenster ist nicht zu lesen. Nur ausblenden, damit die Regel der Farbschemata unten weiter gilt */
+@media screen and (min-width: 30em) {
+  .md-typeset .showcase-shot img.showcase-schmal {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 29.99em) {
+  .md-typeset .showcase-shot img.showcase-breit {
+    display: none;
+  }
+
+  .md-typeset .showcase-shot img.showcase-schmal {
+    max-width: 16rem;
+    margin: 0 auto;
+    border-radius: 1.4rem;
+  }
+}
+
 /* Das Bild des anderen Farbschemas bleibt aus (#only-light, #only-dark): display: block an den Bildern oben ist so
    spezifisch wie die Regel des Themes und steht nach ihr */
 [data-md-color-scheme="default"] .md-typeset img[src$="#only-dark"],
@@ -173,6 +188,15 @@
 /* Der Beta-Hinweis klein unter den Knöpfen, nicht im Untertitel */
 .md-typeset .showcase-hero .showcase-hinweis {
   margin: 0.4rem auto 0;
+  font-size: 0.75rem;
+  color: var(--md-default-fg-color--light);
+}
+
+/* Ein Satz unter den Karten, etwa wie Haben gebaut wird: klein und mittig, mit Abstand zum nächsten Abschnitt */
+.md-typeset .showcase-nachsatz {
+  margin: -1.5rem auto 3rem;
+  max-width: 44em;
+  text-align: center;
   font-size: 0.75rem;
   color: var(--md-default-fg-color--light);
 }
