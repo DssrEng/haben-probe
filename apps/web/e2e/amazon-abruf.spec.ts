@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { AMAZON_PORT, databaseUrlFuer } from "./durchlaeufe.ts";
 import { durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { abgearbeitet } from "./warten.ts";
 
 /**
  * Amazon Datenabruf (#1947) in eigener, leerer Datenbank (Projekt „amazon-abruf“): Zugang unter Verbindungen prüfen und
@@ -318,6 +319,24 @@ test("Dateiimport ohne Kontoangabe: der Marktplatz der Abrechnung wählt das Ama
   // Keine Nachfrage nach dem Konto: die Datei nennt Amazon.de, das Konto steht fest. Die Abrechnung ist schon abgerufen.
   await expect(page.getByText(/amazon-settlement\.txt: 0 neue Umsätze für Amazon\.de/)).toBeVisible();
   await expect(page.getByLabel("Konto", { exact: true })).toHaveCount(0);
+});
+
+test("Ein Dateiimport auf Bank ersetzt offene Amazon-Meldungen; das Nachfragen alle 5 s holt sie nicht zurück (#2209)", async () => {
+  // Die Meldungen des Abrufs an der Karte hat niemand geschlossen: Bank zeigt sie beim Öffnen
+  await gehe(page, "/bank");
+  const amazonMeldung = page.getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze");
+  await expect(amazonMeldung).toBeVisible();
+  await page.getByLabel("Kontoauszugsdateien").setInputFiles({ name: "amazon-settlement.txt", mimeType: "text/plain", buffer: Buffer.from(REPORT, "utf8") });
+  const importMeldung = page.getByText(/amazon-settlement\.txt: 0 neue Umsätze für Amazon\.de/);
+  await expect(importMeldung).toBeVisible();
+  // Die nächste Abfrage des Stands abwarten, dann sofort prüfen
+  await page.waitForResponse(
+    async (r) => new URL(r.url()).pathname.startsWith("/_serverFn/") && r.request().method() === "GET" && (await r.text()).includes("gestartet"),
+    { timeout: 10_000 },
+  );
+  await abgearbeitet(page);
+  await expect(importMeldung).toBeVisible();
+  await expect(amazonMeldung).toHaveCount(0);
 });
 
 /**
