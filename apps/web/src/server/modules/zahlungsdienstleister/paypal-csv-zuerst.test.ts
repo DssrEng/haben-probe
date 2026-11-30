@@ -180,4 +180,46 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf nach dem CSV-Export (Postgres)",
       where neu.bank_reference = ${`${ref}/T1107`} and alt.bank_reference = ${ref} and alt.amount = -5000`;
     expect(paare).toEqual([{ decision: "pending" }]);
   });
+
+  it("schlägt bei derselben PayPal-ID keine Umsätze mit verschiedenem Betrag als Dublette vor", async () => {
+    const ref = "2TW91234YZ567890A";
+    const paare = await sql`select neu.bank_reference as neu_ref, neu.amount as neu_amount, alt.bank_reference as alt_ref, alt.amount as alt_amount
+      from bank_duplicate_reviews r
+      join bank_transactions neu on neu.id = r.transaction_id
+      join bank_transactions alt on alt.id = r.original_transaction_id
+      where neu.bank_reference in (${ref}, ${`${ref}/T1107`})
+      order by neu.amount desc, alt.amount desc`;
+    expect(paare).toEqual([
+      { neu_ref: ref, neu_amount: 10000, alt_ref: ref, alt_amount: 10000 },
+      { neu_ref: `${ref}/T1107`, neu_amount: -5000, alt_ref: ref, alt_amount: -5000 },
+    ]);
+  });
+
+  it("ordnet beim CSV-Import nach dem Abruf Zahlung und Rückzahlung derselben PayPal-ID getrennt zu", async () => {
+    const ref = "3UX91234YZ567890B";
+    const zahlung = structuredClone(rows[0]!);
+    zahlung.transaction_info.transaction_id = ref;
+    zahlung.transaction_info.transaction_initiation_date = "2026-11-07T09:00:00+0000";
+    delete zahlung.transaction_info.fee_amount;
+    const rueckzahlung = structuredClone(zahlung);
+    rueckzahlung.transaction_info.transaction_event_code = "T1107";
+    rueckzahlung.transaction_info.transaction_amount.value = "-50.00";
+    rows.push(zahlung, rueckzahlung);
+    const abruf = await paypal.syncPayPal(actor, new Date("2026-11-09T12:00:00Z"));
+    expect(abruf.error).toBeNull();
+    expect(abruf.added).toBe(2);
+    const [konto] = await sql`select id from bank_accounts where provider = 'paypal'`;
+    const datei = await bank.importStatement(actor, { bytes: csv([zahlung, rueckzahlung]), filename: "nach-abruf.csv" }, konto!.id);
+    expect(datei.added).toBe(2);
+    const paare = await sql`select neu.amount as neu_amount, alt.bank_reference as alt_ref, alt.amount as alt_amount
+      from bank_duplicate_reviews r
+      join bank_transactions neu on neu.id = r.transaction_id
+      join bank_transactions alt on alt.id = r.original_transaction_id
+      where neu.bank_reference = ${ref}
+      order by neu.amount desc, alt.amount desc`;
+    expect(paare).toEqual([
+      { neu_amount: 10000, alt_ref: ref, alt_amount: 10000 },
+      { neu_amount: -5000, alt_ref: `${ref}/T1107`, alt_amount: -5000 },
+    ]);
+  });
 });
