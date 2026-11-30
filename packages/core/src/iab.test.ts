@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { depreciationSchedule } from "./afa.ts";
 import { specialDepreciationLimit } from "./afa-sonder.ts";
-import { iabAnlagenueberleitung, iabGewinnkorrektur, iabAbzug, iabHinzurechnung, iabRestkorrektur, iabAnlagenbasis } from "./iab.ts";
+import { iabAbgangZuFrueh, iabAnlagenueberleitung, iabGewinnkorrektur, iabAbzug, iabHinzurechnung, iabRestkorrektur, iabAnlagenbasis } from "./iab.ts";
 
 describe("Investitionsabzugsbetrag nach § 7g EStG", () => {
   it("berechnet Abzug, Hinzurechnung, AfA-Basis und Restkorrektur aus dem Abnahmefall", () => {
@@ -75,4 +75,16 @@ it("leitet die steuerliche Anlage über Anschaffung, Folgejahr und Abgang aus de
     { anfang: -1_350_000, zugang: 0, afa: -150_000, abgang: 0, ende: -1_200_000, gewinn: 150_000 },
     { anfang: -1_200_000, zugang: 0, afa: -150_000, abgang: -1_050_000, ende: 0, gewinn: 1_200_000 },
   ]);
+});
+
+it("berücksichtigt die verlängerte Investitionsfrist für den Altbestand 2020", () => {
+  expect(iabRestkorrektur(2020, 2023, 50_000)).toBeNull();
+  expect(iabRestkorrektur(2020, 2024, 50_000)).toEqual({ jahr: 2020, betrag: 50_000 });
+  expect(iabHinzurechnung(2020, 2024, 50_000, 100_000, 50_000, 0)).toBe(100_000);
+});
+
+it("erkennt den Abgang vor dem Ende des Folgejahres", () => {
+  expect(iabAbgangZuFrueh("2026-01-01", "2027-12-30")).toBe(true);
+  expect(iabAbgangZuFrueh("2026-01-01", "2027-12-31")).toBe(false);
+  expect(iabAbgangZuFrueh("2026-01-01", null)).toBe(false);
 });

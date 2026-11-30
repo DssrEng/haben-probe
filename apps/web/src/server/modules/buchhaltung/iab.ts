@@ -1,4 +1,4 @@
-import { assetIssues, currentYear, iabAbzug, iabAnlagenbasis, isKapitalgesellschaft } from "@haben/core";
+import { assetIssues, currentYear, iabAbgangZuFrueh, iabAbzug, iabAnlagenbasis, iabInvestitionsfrist, isKapitalgesellschaft } from "@haben/core";
 import { and, asc, eq, getTableColumns, gte, inArray, lt, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -90,9 +90,15 @@ export async function iabZuordnen(actor: string, assetId: string, input: z.input
     await tx.execute(iabSperre);
     const kapitalgesellschaft = isKapitalgesellschaft((await loadCompany(tx)).rechtsform);
     const asset = await iabAnlage(tx, assetId, kapitalgesellschaft);
+    if (iabAbgangZuFrueh(asset.acquisitionDate, asset.disposalDate)) {
+      throw new IabError("Die Anlage ist vor Ablauf der IAB-Nutzungsfrist abgegangen.");
+    }
     const bestand = await iabBestand(tx);
     const quelle = bestand.find((row) => row.id === data.iabId);
     if (!quelle?.geprueft) throw new IabError("Der IAB fehlt oder die Voraussetzungen sind noch nicht geprüft.");
+    if (quelle.jahr === 2020 && asset.acquisitionDate.startsWith("2024-")) {
+      throw new IabError("Die Hinzurechnung eines IAB aus 2020 im vierten Investitionsjahr muss außerhalb von Haben erklärt werden.");
+    }
     const bisher = await tx
       .select({ iabId: zuordnung.iabId, abzugsjahr: abzug.jahr, hinzurechnung: zuordnung.hinzurechnung, herabsetzung: zuordnung.herabsetzung })
       .from(zuordnung)
@@ -169,7 +175,8 @@ export async function iabEuerWerte(jahr: number, q: Db | Tx = db) {
     iabHinzurechnungVorDreiJahren: hinzurechnung(jahr - 3),
     iabHerabsetzung: zuordnungen.reduce((sum, row) => sum + row.herabsetzung, 0),
   };
-  const offeneIabReste = jahr + 3 < currentYear() ? (await iabBestand(q)).filter((row) => row.jahr === jahr && row.geprueft && row.offen > 0).length : 0;
+  const offeneIabReste =
+    iabInvestitionsfrist(jahr) < currentYear() ? (await iabBestand(q)).filter((row) => row.jahr === jahr && row.geprueft && row.offen > 0).length : 0;
   return {
     offeneIabReste,
     figures: Object.fromEntries(Object.entries(werte).filter(([, betrag]) => betrag !== 0)) as Partial<typeof werte>,

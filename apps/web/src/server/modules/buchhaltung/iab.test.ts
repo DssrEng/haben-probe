@@ -145,9 +145,14 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
     const [anlage] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months)
       values ('Ruecknahme', 'sonstiges', 'linear', '0490', '2026-01-01', 300000, 120) returning id`;
     await iab.iabZuordnen("test-user", anlage!.id, { iabId: abzug.id, hinzurechnung: 100_000, herabsetzung: 100_000, nutzungBestaetigt: true });
+    await expect(assets.updateAsset("test-user", anlage!.id, { name: "Ruecknahme", disposalDate: "2027-06-30" })).rejects.toThrow("Nutzungsfrist");
     await iab.iabZuordnungZuruecknehmen("test-user", anlage!.id, abzug.id);
     expect((await iab.iabBestand()).find(({ id }) => id === abzug.id)?.offen).toBe(100_000);
     expect((await assets.listAssets(2026)).find(({ id }) => id === anlage!.id)?.year?.addition).toBe(300_000);
+    await assets.updateAsset("test-user", anlage!.id, { name: "Ruecknahme", disposalDate: "2027-06-30" });
+    await expect(
+      iab.iabZuordnen("test-user", anlage!.id, { iabId: abzug.id, hinzurechnung: 100_000, herabsetzung: 0, nutzungBestaetigt: true }),
+    ).rejects.toThrow("Nutzungsfrist");
   });
 
   it("korrigiert einen verfallenen Rest im Abzugsjahr und behält die verwendete Hinzurechnung", async () => {

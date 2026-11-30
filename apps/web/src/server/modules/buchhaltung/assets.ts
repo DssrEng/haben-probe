@@ -11,6 +11,7 @@ import {
   type EuerWithdrawals,
   type ScheduleAsset,
   type ScheduleYear,
+  iabAbgangZuFrueh,
   isKapitalgesellschaft,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
@@ -255,6 +256,9 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       throw new AssetUserError("Sonder-AfA ist nur für Einzelunternehmen verfügbar.");
     }
     const iab = (await iabHerabsetzungen([id], tx)).get(id);
+    if (iab !== undefined && iabAbgangZuFrueh(next.acquisitionDate, next.disposalDate)) {
+      throw new AssetUserError("Nimm vor einem Abgang innerhalb der Nutzungsfrist zuerst die IAB-Zuordnung zurück.");
+    }
     if (iab !== undefined && (next.cost !== asset.cost || next.acquisitionDate !== asset.acquisitionDate || next.openingDate !== asset.openingDate)) {
       throw new AssetUserError("Anschaffungskosten, Anschaffungsdatum und Eröffnungswert sind durch die IAB-Zuordnung gebunden.");
     }
