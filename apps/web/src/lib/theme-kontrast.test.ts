@@ -177,6 +177,7 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     ["select", "border", "--control-border"],
     ["textarea", "border", "--control-border"],
     [".combobox input", "border", "--control-border"],
+    [".auswahl-knopf", "border", "--control-border"],
     [".month-picker-trigger", "border", "--control-border"],
     [".kz-row input", "border", "--control-border"],
     [".line-row input, .line-row select", "border", "--control-border"],
