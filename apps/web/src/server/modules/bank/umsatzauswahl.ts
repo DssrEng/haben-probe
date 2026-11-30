@@ -15,7 +15,7 @@ import { ownAccounts } from "./accounts.ts";
 import type { AllocationInput, SplitInput } from "./allocation.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
 import { openItems } from "./offene-posten.ts";
-import { listTransactions, ohneGetrenntePaare, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
+import { listTransactions, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
 import { nachStatusSortieren, type UmsatzSortierung } from "./umsatzliste.ts";
 
 type Umsatz = Awaited<ReturnType<typeof listTransactions>>[number];
@@ -123,11 +123,7 @@ export async function umsatzauswahl(konten: readonly Konto[], filter: UmsatzAusw
   let rows = await listTransactions(ids, sqlFilter, search, sortierung, proposalsOnly ? 0 : undefined);
   const [items, own] = rows.some((row) => row.open !== 0) ? await Promise.all([openItems(), ownAccounts()]) : [[], []];
   const withHints = await mitHinweisen(rows, items, own, konten);
-  if (!proposalsOnly) {
-    // An der Grenze nur ganze Paare aus Zahlung und Gebühr (#1974)
-    const ganz = rows.length < UMSATZ_LISTENLIMIT ? withHints : await ohneGetrenntePaare(withHints, ids, sqlFilter, search);
-    return sortierung.feld === "status" ? nachStatusSortieren(ganz, sortierung.richtung) : ganz;
-  }
+  if (!proposalsOnly) return sortierung.feld === "status" ? nachStatusSortieren(withHints, sortierung.richtung) : withHints;
 
   // Der Hinweis wird erst aus den offenen Posten und den Buchungen berechnet. Die Grenze gilt daher für Treffer.
   const matches = withHints.filter((row) => row.hint === "vorschlag");
