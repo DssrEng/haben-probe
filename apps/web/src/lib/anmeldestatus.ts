@@ -29,3 +29,21 @@ export function anzeigeStand<T>() {
     },
   };
 }
+
+/** Meldung der Server Functions ohne gültige Sitzung (`middleware.ts`, Antwort 401); der Browser erkennt sie daran */
+export const NICHT_ANGEMELDET = "Nicht angemeldet. Bitte neu anmelden.";
+
+/** Ob ein Fehler, etwa aus einem Loader, die Ablehnung ohne gültige Sitzung ist */
+export function nichtAngemeldet(error: unknown): boolean {
+  return error instanceof Error && error.message === NICHT_ANGEMELDET;
+}
+
+/**
+ * Höchstens einmal in zehn Sekunden neu prüfen: Meldet der Server zur Sitzung noch einen Nutzer, während ein Loader
+ * weiter ablehnt, liefe Prüfen und Ablehnen sonst im Kreis. Der Zeitpunkt der letzten Prüfung steht im Speicher.
+ */
+export function neuPruefenErlaubt(speicher: { zuletzt: number }, jetzt = Date.now()): boolean {
+  if (jetzt - speicher.zuletzt < 10_000) return false;
+  speicher.zuletzt = jetzt;
+  return true;
+}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { anzeigeStand } from "./anmeldestatus.ts";
+import { anzeigeStand, NICHT_ANGEMELDET, neuPruefenErlaubt, nichtAngemeldet } from "./anmeldestatus.ts";
 
 const STAND = { user: { name: "Max", role: "inhaber" } };
 
@@ -42,5 +42,23 @@ describe("anzeigeStand", () => {
     const speicher = anzeigeStand<typeof STAND>();
     speicher.merken("/buchungen", STAND);
     expect(speicher.fuer("/buchungen", false)).toBeUndefined();
+  });
+});
+
+describe("nichtAngemeldet", () => {
+  it("erkennt die Ablehnung der Server Functions ohne Sitzung, sonst nichts", () => {
+    expect(nichtAngemeldet(new Error(NICHT_ANGEMELDET))).toBe(true);
+    expect(nichtAngemeldet(new Error("Das darf nur der Inhaber. Die Steuerberatung hat nur Lesezugriff."))).toBe(false);
+    expect(nichtAngemeldet(NICHT_ANGEMELDET)).toBe(false);
+    expect(nichtAngemeldet(undefined)).toBe(false);
+  });
+});
+
+describe("neuPruefenErlaubt", () => {
+  it("lässt höchstens eine neue Prüfung in zehn Sekunden zu", () => {
+    const speicher = { zuletzt: 0 };
+    expect(neuPruefenErlaubt(speicher, 100_000)).toBe(true);
+    expect(neuPruefenErlaubt(speicher, 109_999)).toBe(false);
+    expect(neuPruefenErlaubt(speicher, 110_000)).toBe(true);
   });
 });
