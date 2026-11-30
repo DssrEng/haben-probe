@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   alternativeInsertIndex,
   alternativeMain,
+  alternativeOutOrder,
   canOfferAsOptional,
+  canRemoveQuoteLine,
+  followingAlternatives,
   chosenLines,
   choiceProblem,
   continuesQuoteBlock,
@@ -136,6 +139,28 @@ describe("Positionseditor im Angebot (#358)", () => {
   it("wird eine Hauptposition optional, werden ihre Alternativen es auch, jede für sich", () => {
     expect(withQuoteLineKind([null, A, A, null, A], 0, O)).toEqual([O, O, O, null, A]);
     expect(quoteLineKindProblem(withQuoteLineKind([null, A, A, null], 0, O).map((kind, i) => ({ position: i + 1, kind })))).toBeNull();
+  });
+
+  it("eine Alternative in die Summe aufnehmen, an ihrer Stelle: die folgenden Alternativen gehören dann zu ihr", () => {
+    const kinds = withQuoteLineKind([null, A, A, null], 1, null);
+    expect(kinds).toEqual([null, null, A, null]);
+    expect(quoteLineNumbers(kinds)).toEqual(["1", "2", "2a", "3"]);
+  });
+
+  it("eine Alternative in die Summe aufnehmen, hinter ihrer Gruppe: die übrigen bleiben bei der Hauptposition", () => {
+    expect(followingAlternatives([null, A, A, null], 1)).toEqual([2]);
+    expect(followingAlternatives([null, A, A, null], 2)).toEqual([]);
+    const order = alternativeOutOrder([null, A, A, null], 1);
+    expect(order).toEqual([0, 2, 1, 3]);
+    const kinds = order.map((i) => (i === 1 ? null : [null, A, A, null][i]!));
+    expect(quoteLineNumbers(kinds)).toEqual(["1", "1a", "2", "3"]);
+  });
+
+  it("entfernen geht nicht, wenn danach keine Position mehr zur Summe zählt", () => {
+    expect(canRemoveQuoteLine([null, O], 0)).toBe(false);
+    expect(canRemoveQuoteLine([null, A, O], 0)).toBe(true);
+    expect(canRemoveQuoteLine([null, null, O], 0)).toBe(true);
+    expect(canRemoveQuoteLine([null, O], 1)).toBe(true);
   });
 
   it("eine optionale Position in die Summe aufnehmen ändert nur sie", () => {

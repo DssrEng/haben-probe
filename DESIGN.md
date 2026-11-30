@@ -96,7 +96,7 @@ Hat eine Aktion einen häufigen Weg und seltene Varianten, steht der häufige al
 
 ### Was nicht zur Summe zählt
 
-Optionale und alternative Positionen im Angebot stehen mit Betrag da, aber gedämpft: Betrag in `--muted` und kursiv, darunter „Nicht in Angebotssumme“, damit es nicht an der Farbe allein hängt (WCAG 1.4.1). Nie in der Akzentfarbe, die bei einer kräftigen Farbe stärker hervorstäche als eine normale Position. Eine Alternative steht eingerückt unter ihrer Hauptposition, darüber „Alternative zu Pos. 1“. Im PDF gilt dasselbe mit `palette.muted` (`angebot-zeile.typ`).
+Optionale und alternative Positionen im Angebot stehen mit Betrag da, aber gedämpft: Betrag in `--muted` und kursiv, darunter „nicht in der Angebotssumme“, damit es nicht an der Farbe allein hängt (WCAG 1.4.1). Nie in der Akzentfarbe, die bei einer kräftigen Farbe stärker hervorstäche als eine normale Position. Eine Alternative steht eingerückt unter ihrer Hauptposition, darüber „Alternative zu Pos. 1“. Im PDF steht die ganze Zeile in `palette.muted` und kursiv, unter dem Betrag derselbe Hinweis (`angebot-zeile.typ`).
 
 ### Griff zum Verschieben
 

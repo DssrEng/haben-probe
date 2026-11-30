@@ -103,15 +103,15 @@ test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#3
 test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick aus dem Plan", async () => {
   await go("/angebote/neu");
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Website Relaunch");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("10000");
+  await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Website Relaunch");
+  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("10000");
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("10 %");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
-  await page.getByLabel("Beschreibung Position 2").fill("Website Relaunch mit Shop");
-  await page.getByLabel(/Einzelpreis Position 2/).fill("12000");
+  await page.getByLabel("Beschreibung Position 1a", { exact: true }).fill("Website Relaunch mit Shop");
+  await page.getByLabel("Einzelpreis Position 1a in Euro", { exact: true }).fill("12000");
   await optionalePositionHinzufuegen();
-  await page.getByLabel("Beschreibung Position 3").fill("Schulung");
-  await page.getByLabel(/Einzelpreis Position 3/).fill("1000");
+  await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Schulung");
+  await page.getByLabel("Einzelpreis Position 2 in Euro", { exact: true }).fill("1000");
   await page.getByLabel("Gesamtrabatt (optional)").fill("500");
   const vorschau = page.getByLabel("Vorschau des Angebots");
   // 10.000 € − 10 % = 9.000 €, Gesamtrabatt 500 € → 8.500 € netto, 10.115 € brutto; Alternative und Schulung zählen nicht
@@ -146,8 +146,8 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByLabel("Rechnungsart")).toHaveValue("abschlag");
   // 30 % des Auftrags nach der Auswahl: 12.000 € + 1.000 € − 500 € = 12.500 € netto → 3.750 €
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue(/^1\. Anzahlung 30 % gemäß Angebot AN-\d{4}-002 vom/);
-  await expect(page.getByLabel(/Einzelpreis Position 1/)).toHaveValue("3.750,00");
+  await expect(page.getByLabel("Beschreibung Position 1", { exact: true })).toHaveValue(/^1\. Anzahlung 30 % gemäß Angebot AN-\d{4}-002 vom/);
+  await expect(page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true })).toHaveValue("3.750,00");
   await page.goBack();
   await page.waitForLoadState("networkidle");
   await expect(zahlungsplan).toContainText("Entwurf");
@@ -166,9 +166,9 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
 test("Rechnung mit Positions- und Gesamtrabatt in der Vorschau", async () => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Beratung");
+  await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("10");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("100");
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("50");
   await page.getByLabel("Gesamtrabatt (optional)").fill("10 %");
   const vorschau = page.getByLabel("Vorschau der Rechnung");
@@ -186,7 +186,7 @@ test("Rechnung mit Positions- und Gesamtrabatt in der Vorschau", async () => {
 
 /** Bezeichnungen der Positionen von oben nach unten */
 async function reihenfolge(): Promise<string[]> {
-  return page.getByLabel(/^Beschreibung Position \d+$/).evaluateAll((felder) => felder.map((f) => (f as HTMLInputElement).value));
+  return page.getByLabel(/^Beschreibung Position \d+[a-z]?$/).evaluateAll((felder) => felder.map((f) => (f as HTMLInputElement).value));
 }
 
 /** Griff am Knopf fassen und mit der Maus bis unter das Ziel ziehen (dnd-kit startet erst nach 4 px Weg) */
@@ -211,45 +211,56 @@ const positionen = () => page.locator('section[aria-labelledby="lines-heading"]'
 test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptposition löschen (#358)", async () => {
   await go("/angebote/neu");
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Website");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("4800");
+  await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Website");
+  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("4800");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
-  await page.getByLabel("Beschreibung Position 2").fill("Website mit Shop");
+  await page.getByLabel("Beschreibung Position 1a", { exact: true }).fill("Website mit Shop");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
-  await page.getByLabel("Beschreibung Position 3").fill("Website mit Blog");
+  await page.getByLabel("Beschreibung Position 1b", { exact: true }).fill("Website mit Blog");
   await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
-  await page.getByLabel("Beschreibung Position 4").fill("Hosting");
-  await page.getByLabel(/Einzelpreis Position 4/).fill("300");
-  // Die zweite Alternative steht hinter der ersten, beide unter ihrer Hauptposition
-  await expect(page.getByLabel("Beschreibung Position 3")).toHaveValue("Website mit Blog");
+  await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Hosting");
+  await page.getByLabel("Einzelpreis Position 2 in Euro", { exact: true }).fill("300");
+  // Die zweite Alternative steht hinter der ersten, beide unter ihrer Hauptposition und mit deren Nummer
   await expect(positionen().getByText("Alternative zu Pos. 1")).toHaveCount(2);
-  await expect(positionen().getByRole("button", { name: "Alternative hinzufügen zu Position 2" })).toHaveCount(1);
+  await expect(positionen().getByText("nicht in der Angebotssumme")).toHaveCount(2);
 
-  // Hauptposition optional: ihre Alternativen werden es auch
-  await page.getByRole("button", { name: "Mehr zu Position 1" }).click();
-  await page.getByRole("menuitem", { name: "Als optional anbieten" }).click();
+  // 1a in die Summe, hinter die Gruppe: 1b bleibt Alternative zu Pos. 1 und heißt jetzt 1a
+  await page.getByRole("button", { name: "Mehr zu Position 1a", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "In Summe aufnehmen, mit 1b als Alternative" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "In Summe aufnehmen, hinter Pos. 1" }).click();
+  await expect(page.getByLabel("Beschreibung Position 1a", { exact: true })).toHaveValue("Website mit Blog");
+  await expect(page.getByLabel("Beschreibung Position 2", { exact: true })).toHaveValue("Website mit Shop");
+  // Die Zeile ist neu eingehängt, der Fokus steht wieder auf ihrem Menü
+  await expect(page.getByRole("button", { name: "Mehr zu Position 2", exact: true })).toBeFocused();
+
+  // 1a in die Summe, an ihrer Stelle: die folgende 1b gehört dann zu ihr
+  await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung Position 1b", { exact: true }).fill("Website mit App");
+  await page.getByRole("button", { name: "Mehr zu Position 1a", exact: true }).click();
+  await page.getByRole("menuitem", { name: "In Summe aufnehmen, mit 1b als Alternative" }).click();
+  await expect(page.getByLabel("Beschreibung Position 2", { exact: true })).toHaveValue("Website mit Blog");
+  await expect(page.getByLabel("Beschreibung Position 2a", { exact: true })).toHaveValue("Website mit App");
+  await expect(positionen().getByText("Alternative zu Pos. 2")).toHaveCount(1);
+
+  // Optional anbieten, bis nur Pos. 2 zählt: dort fehlt „Als optional anbieten“
+  for (const nummer of ["1", "3", "4"]) {
+    await page.getByRole("button", { name: `Mehr zu Position ${nummer}`, exact: true }).click();
+    await page.getByRole("menuitem", { name: "Als optional anbieten" }).click();
+  }
   await expect(positionen().getByText("Optional", { exact: true })).toHaveCount(3);
-  await expect(positionen().getByText("Nicht in Angebotssumme")).toHaveCount(3);
-  // Die letzte Position, die zählt, lässt sich nicht optional anbieten; der Grund steht am Menüpunkt
-  await page.getByRole("button", { name: "Mehr zu Position 4" }).click();
-  const gesperrt = page.getByRole("menuitem", { name: "Als optional anbieten" });
-  await expect(gesperrt).toBeDisabled();
-  await expect(gesperrt).toHaveAccessibleDescription("Mindestens eine Position muss zur Angebotssumme zählen.");
+  await page.getByRole("button", { name: "Mehr zu Position 2", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Als optional anbieten" })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Mehr zu Position 1" }).click();
-  await page.getByRole("menuitem", { name: "In Angebotssumme aufnehmen" }).click();
-  await expect(positionen().getByText("Optional", { exact: true })).toHaveCount(2);
 
-  // Hauptposition löschen: ihre erste Alternative rückt nach und zählt zur Summe
-  await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
-  await page.getByLabel("Beschreibung Position 2").fill("Website mit Shop und Blog");
-  await page.getByLabel(/Einzelpreis Position 2/).fill("7500");
-  await page.getByRole("button", { name: "Position 1 entfernen" }).click();
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Website mit Shop und Blog");
+  // Hauptposition löschen: ihre Alternative rückt nach; danach fehlt „Entfernen“ an der einzigen Position, die zählt
+  await page.getByRole("button", { name: "Position 2 entfernen" }).click();
+  await expect(page.getByLabel("Beschreibung Position 2", { exact: true })).toHaveValue("Website mit App");
   await expect(positionen().getByText(/Alternative zu Pos/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Position 2 entfernen" })).toHaveCount(0);
   await expect(positionen().getByRole("alert")).toHaveCount(0);
+
   // axe am Editor mit Alternativen und optionalen Positionen, am Desktop und am Handy; die leere Seite prüft barrierefreiheit.spec.ts
-  await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
+  await page.getByRole("button", { name: "Alternative hinzufügen zu Position 2" }).click();
   const vorher = page.viewportSize()!;
   for (const viewport of [
     { width: 1440, height: 900 },
@@ -266,30 +277,30 @@ test("Positionen verschieben: Menü am Griff und Ziehen, Alternative wandert mit
   await kundeWaehlen(page);
   // Eine Position allein lässt sich nicht verschieben: kein Griff
   await expect(page.getByRole("button", { name: /verschieben$/ })).toHaveCount(0);
-  await page.getByLabel("Beschreibung Position 1").fill("Website-Betreuung");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("85");
+  await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Website-Betreuung");
+  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("85");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
-  await page.getByLabel("Beschreibung Position 2").fill("Website-Betreuung Plus");
-  await page.getByLabel(/Einzelpreis Position 2/).fill("110");
+  await page.getByLabel("Beschreibung Position 1a", { exact: true }).fill("Website-Betreuung Plus");
+  await page.getByLabel("Einzelpreis Position 1a in Euro", { exact: true }).fill("110");
   await optionalePositionHinzufuegen();
-  await page.getByLabel("Beschreibung Position 3").fill("Monatlicher Report");
-  await page.getByLabel(/Einzelpreis Position 3/).fill("120");
+  await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Monatlicher Report");
+  await page.getByLabel("Einzelpreis Position 2 in Euro", { exact: true }).fill("120");
   // Hauptposition und Alternative haben einen Griff zusammen
   await expect(page.getByRole("button", { name: /verschieben$/ })).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Positionen 1 bis 2 verschieben" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Positionen 1 bis 1a verschieben" })).toBeVisible();
 
   // Ohne Ziehen: Menü am Griff, per Tastatur
-  await page.getByRole("button", { name: "Positionen 1 bis 2 verschieben" }).focus();
+  await page.getByRole("button", { name: "Positionen 1 bis 1a verschieben" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitem", { name: "Nach oben" })).toBeDisabled();
   await page.getByRole("menuitem", { name: "Nach unten" }).click();
   expect(await reihenfolge()).toEqual(["Monatlicher Report", "Website-Betreuung", "Website-Betreuung Plus"]);
-  await expect(page.getByRole("button", { name: "Positionen 2 bis 3 verschieben" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Positionen 2 bis 2a verschieben" })).toBeFocused();
   await expect(page.getByText("Verschoben, jetzt Position 2 bis 3 von 3")).toHaveAttribute("aria-live", "polite");
   await expect(positionen().locator(".line-row.line-alternative")).toContainText("Alternative zu Pos. 2");
 
   // Ziehen: der Report wieder ans Ende, unter die Alternative
-  await ziehen("Position 1 verschieben", "Positionen 2 bis 3 verschieben");
+  await ziehen("Position 1 verschieben", "Positionen 2 bis 2a verschieben");
   expect(await reihenfolge()).toEqual(["Website-Betreuung", "Website-Betreuung Plus", "Monatlicher Report"]);
   await expect(page.getByRole("menu")).toHaveCount(0);
   const vorschau = page.getByLabel("Vorschau des Angebots");
@@ -305,7 +316,7 @@ test("Positionen verschieben: Menü am Griff und Ziehen, Alternative wandert mit
   // Im gespeicherten Entwurf ist Verschieben eine Änderung: „Entwurf speichern“ wird frei, sonst ginge die Reihenfolge verloren
   const speichern = page.getByRole("button", { name: "Entwurf speichern" }).first();
   await expect(speichern).toBeDisabled();
-  await page.getByRole("button", { name: "Position 3 verschieben" }).click();
+  await page.getByRole("button", { name: "Position 2 verschieben" }).click();
   await page.getByRole("menuitem", { name: "Nach oben" }).click();
   expect(await reihenfolge()).toEqual(["Monatlicher Report", "Website-Betreuung", "Website-Betreuung Plus"]);
   await expect(speichern).toBeEnabled();
