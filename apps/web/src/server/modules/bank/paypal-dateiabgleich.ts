@@ -15,7 +15,7 @@ export async function paypalDateiabgleich(
   const t = schema.bankTransactions;
   const i = schema.bankImports;
   const candidates = await tx
-    .select({ id: t.id, reference: t.bankReference, date: t.bookingDate, amount: t.amount, currency: t.currency })
+    .select({ id: t.id, reference: t.bankReference, amount: t.amount, currency: t.currency })
     .from(t)
     .innerJoin(i, eq(i.id, t.importId))
     .where(
@@ -31,7 +31,13 @@ export async function paypalDateiabgleich(
   const result = new Map<ParsedTransaction, string[]>();
   for (const row of rows) {
     if (!row.bankReference) continue;
-    const matches = candidates.filter((candidate) => candidate.reference !== null && referenceOf(candidate.reference) === referenceOf(row.bankReference!));
+    const matches = candidates.filter(
+      (candidate) =>
+        candidate.reference !== null &&
+        referenceOf(candidate.reference) === referenceOf(row.bankReference!) &&
+        candidate.amount === row.amount &&
+        candidate.currency === row.currency,
+    );
     if (matches.length > 0)
       result.set(
         row,
@@ -80,13 +86,15 @@ export async function paypalDateizeilen(
   transactions: HashedRow[],
   known: Set<string>,
   paypal: Map<ParsedTransaction, string[]>,
-): Promise<{ fresh: HashedRow[]; observedIds: string[] }> {
+): Promise<{ fresh: HashedRow[]; observedIds: string[]; paypalMatches: Map<string, string[]> }> {
   const observedIds: string[] = [];
   const fresh: HashedRow[] = [];
+  const paypalMatches = new Map<string, string[]>();
   const used = new Set(known);
   const seenPayPal = new Map<string, number>();
   for (const row of transactions) {
-    if (!paypal.has(row)) {
+    const originals = paypal.get(row);
+    if (!originals) {
       if (!known.has(row.dedupHash)) fresh.push(row);
       used.add(row.dedupHash);
       continue;
@@ -127,6 +135,7 @@ export async function paypalDateizeilen(
       hash = transactionHash(row, ++occurrence);
     used.add(hash);
     fresh.push({ ...row, dedupHash: hash });
+    paypalMatches.set(hash, originals);
   }
-  return { fresh, observedIds };
+  return { fresh, observedIds, paypalMatches };
 }

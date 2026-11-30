@@ -336,7 +336,7 @@ export async function storeBatch(tx: Tx, input: StoreBatchInput, accountId: stri
         stableIds: observedIds,
       }
     : undefined;
-  const { insert, linked, fileDays, observedHashes, paypal, paypalObserved } = await planRows(
+  const { insert, linked, fileDays, observedHashes, paypalMatches, paypalObserved } = await planRows(
     tx,
     account.id,
     source,
@@ -361,11 +361,9 @@ export async function storeBatch(tx: Tx, input: StoreBatchInput, accountId: stri
   const logged = { ...statement, warnings: [...statement.warnings, ...hints] };
   const { importId, transactionIds } = await insertStatement(tx, account.id, logged, input.source, insert, rows.length - insert.length);
   const progress = await recordBatch(tx, source.id, account.id, validation, importId, linked, transactionIds, ambiguity.observed);
-  for (const row of insert) {
-    const originalRow = rows.find((candidate) => candidate.bankReference === row.bankReference);
-    const originals = originalRow ? paypal.get(originalRow) : undefined;
-    const id = transactionIds.get(row.dedupHash);
-    if (id && originals) await paypalVerdachtSpeichern(tx, id, originals);
+  for (const [hash, originals] of paypalMatches) {
+    const id = transactionIds.get(hash);
+    if (id) await paypalVerdachtSpeichern(tx, id, originals);
   }
   await recordImportObservations(tx, importId, observed);
   if (scanDays.length > 0) {

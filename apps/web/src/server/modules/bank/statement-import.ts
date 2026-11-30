@@ -73,7 +73,7 @@ export async function storeStatement(
   const planned =
     statement.format === "paypal-csv"
       ? await paypalDateizeilen(tx, account.id, transactions, known, paypal)
-      : { fresh: transactions.filter((row) => !known.has(row.dedupHash)), observedIds: [] };
+      : { fresh: transactions.filter((row) => !known.has(row.dedupHash)), observedIds: [], paypalMatches: new Map<string, string[]>() };
   const { fresh } = planned;
   const fromEnableBanking = statement.format === "enablebanking";
   const scanDays = fromEnableBanking ? [...new Set(fresh.map((row) => row.bookingDate))] : [];
@@ -85,11 +85,9 @@ export async function storeStatement(
         })
       : [];
   const { importId, transactionIds } = await insertStatement(tx, account.id, statement, source, fresh, transactions.length - fresh.length);
-  for (const row of fresh) {
-    const original = transactions.find((candidate) => candidate.bankReference === row.bankReference);
-    const originals = original ? paypal.get(original) : undefined;
-    const id = transactionIds.get(row.dedupHash);
-    if (id && originals) await paypalVerdachtSpeichern(tx, id, originals);
+  for (const [hash, originals] of planned.paypalMatches) {
+    const id = transactionIds.get(hash);
+    if (id) await paypalVerdachtSpeichern(tx, id, originals);
   }
   await recordImportObservations(tx, importId, observed);
   // Protokoll der Amazon-Abrechnungen (#1947): jede übernommene Abrechnung, aus Datei oder Abruf
