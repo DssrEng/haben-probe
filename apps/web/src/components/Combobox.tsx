@@ -4,7 +4,7 @@ import { useComboboxListe } from "../lib/use-combobox-liste.ts";
 import { Icon } from "./Icon.tsx";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
 import { feldnameVon, OptionsBlatt, useBlatt } from "./OptionsBlatt.tsx";
-import { type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
+import { mausBewegt, type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
 
 export type { ComboboxCreate, ComboboxOption } from "../lib/combobox.ts";
 
@@ -76,30 +76,61 @@ export function Combobox<T>({
   const suche = useRef<HTMLInputElement>(null);
   /** Der Klick kam aus dem Feld selbst; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren */
   const pressedInField = useRef(false);
-  const { open, typed, options, total, createRow, active, popup, expanded, close, abbrechen, commit, oeffnen, tippen, onKeyDown, onBlattFeldTaste } =
-    useComboboxListe({
-      listId,
-      blatt,
-      value,
-      onInput,
-      search,
-      describe,
-      onPick,
-      create,
-      freeText,
-      commitOnTab,
-      afterKey,
-      onBlur,
-    });
+  const {
+    tastatur,
+    setTastatur,
+    open,
+    typed,
+    options,
+    total,
+    createRow,
+    active,
+    popup,
+    expanded,
+    close,
+    abbrechen,
+    commit,
+    oeffnen,
+    tippen,
+    onKeyDown,
+    onBlattFeldTaste,
+  } = useComboboxListe({
+    listId,
+    blatt,
+    value,
+    onInput,
+    search,
+    describe,
+    onPick,
+    create,
+    freeText,
+    commitOnTab,
+    afterKey,
+    onBlur,
+  });
 
   const feldname = open ? feldnameVon(id, label) : "";
   const aktivId = expanded && active >= 0 ? optionId(listId, active) : undefined;
   const liste = popup && (
-    <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} commit={commit} haken={blatt} freeText={freeText} />
+    <ComboboxPopup
+      listId={listId}
+      options={options}
+      createRow={createRow}
+      active={active}
+      total={total}
+      commit={commit}
+      haken={blatt}
+      freeText={freeText}
+      tastatur={tastatur}
+    />
   );
 
   return (
-    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)}>
+    <div
+      className={`combobox${className ? ` ${className}` : ""}`}
+      style={feldEndeStil(symbole)}
+      onMouseMove={tastatur ? (event) => mausBewegt(event) && setTastatur(false) : undefined}
+    >
       <input
         id={id}
         role="combobox"
@@ -124,6 +155,7 @@ export function Combobox<T>({
         onKeyDown={blatt ? onBlattFeldTaste : onKeyDown}
         onMouseDown={() => {
           pressedInField.current = true;
+          setTastatur(false);
         }}
         onClick={(event) => {
           const pressed = pressedInField.current;
@@ -234,6 +266,7 @@ function ComboboxPopup({
   commit,
   haken,
   freeText,
+  tastatur,
 }: {
   listId: string;
   /** Die gezeigten Treffer, höchstens total */
@@ -246,6 +279,8 @@ function ComboboxPopup({
   haken: boolean;
   /** Bei freiem Text ist eine leere Liste kein Fehlschlag: Im Blatt steht dann nur das Suchfeld */
   freeText: boolean;
+  /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach Klick oder Maus nur die Tönung */
+  tastatur: boolean;
 }) {
   const eintraege: OptionsEintrag[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, gewaehlt: option.selected }));
   // Die Zeile zum Anlegen ist hier eine Option am Ende der Treffer, ihr Schlüssel kann keinem Treffer gleichen
@@ -257,7 +292,7 @@ function ComboboxPopup({
       gruppen={[{ key: "treffer", eintraege }]}
       aktiv={active}
       // Die Zeilen der Combobox steuert nur die Tastatur an; die Maus zeigt :hover
-      tastatur
+      tastatur={tastatur}
       onWaehle={commit}
       haken={haken}
       inhalt={(eintrag) =>

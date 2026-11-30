@@ -35,6 +35,8 @@ export function useComboboxListe<T>({
   onBlur: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  /** Pfeile oder Tippen haben den aktiven Treffer bestimmt: Fokusring; nach Klick oder Maus nur die Tönung */
+  const [tastatur, setTastatur] = useState(false);
   /** Mit den Pfeilen gewählte Zeile; null = die Vorgabe. Die Maus zeigt ihre Zeile nur per :hover, sonst rendert jede Zeile das Feld neu */
   const [moved, setMoved] = useState<number | null>(null);
   /** Seit dem Öffnen der Liste getippt */
@@ -113,6 +115,7 @@ export function useComboboxListe<T>({
     onInput(event.target.value);
     setMoved(null);
     setTyped(true);
+    setTastatur(true);
     setOpen(true);
   }
 
@@ -132,6 +135,7 @@ export function useComboboxListe<T>({
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
+    setTastatur(true);
     const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
     // Im Blatt führt Tab hinaus: Es schließt, und der Fokus geht vom Feld aus weiter
     if (blatt && event.key === "Tab" && step?.action !== "commit") {
@@ -154,5 +158,23 @@ export function useComboboxListe<T>({
     if (!blatt && !event.defaultPrevented) afterKey?.(event);
   }
 
-  return { open, typed, options, total, createRow, active, popup, expanded, close, abbrechen, commit, oeffnen, tippen, onKeyDown, onBlattFeldTaste };
+  return {
+    tastatur,
+    setTastatur,
+    open,
+    typed,
+    options,
+    total,
+    createRow,
+    active,
+    popup,
+    expanded,
+    close,
+    abbrechen,
+    commit,
+    oeffnen,
+    tippen,
+    onKeyDown,
+    onBlattFeldTaste,
+  };
 }

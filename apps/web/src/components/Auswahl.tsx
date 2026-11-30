@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { auswahlTaste, type Getippt, sprungStart, sprungZiel, tipptNoch, weiterTippen, type Zeile } from "../lib/optionsliste.ts";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
 import {
@@ -110,7 +110,7 @@ export function Auswahl({
   // Das Blatt steht im DOM in der Hülle; einen Tipp daneben fängt es selbst
   useKlickDaneben(huelle, liste.offen, () => liste.schritt({ typ: "abbrechen" }));
 
-  const { tastatur, setTastatur, tasten } = useTastaturModus(useAuswahlTasten(liste, zeilen, gewaehlt));
+  const { tastatur, setTastatur, tasten, vonMaus } = useTastaturModus(useAuswahlTasten(liste, zeilen, gewaehlt));
 
   const anzeige = eintraege[gewaehlt]?.label ?? value;
   const feldname = useFeldname(id, label, liste.offen);
@@ -131,12 +131,7 @@ export function Auswahl({
     />
   );
   return (
-    <div
-      ref={huelle}
-      className={className ? `auswahl ${className}` : "auswahl"}
-      style={feldEndeStil(symbole)}
-      onMouseMove={(event) => mausBewegt(event) && setTastatur(false)}
-    >
+    <div ref={huelle} className={className ? `auswahl ${className}` : "auswahl"} style={feldEndeStil(symbole)} onMouseMove={vonMaus}>
       <button
         ref={knopf}
         type="button"
@@ -209,7 +204,9 @@ function useTastaturModus(onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
     setTastatur(true);
     onKeyDown(event);
   };
-  return { tastatur, setTastatur, tasten };
+  // Safari meldet mousemove auch, wenn die Liste unter dem ruhenden Zeiger rollt (mausBewegt)
+  const vonMaus = (event: MouseEvent) => mausBewegt(event) && setTastatur(false);
+  return { tastatur, setTastatur, tasten, vonMaus };
 }
 
 /** Was das Blatt am Handy braucht: ob es gilt, seine id, der Knopf für den Fokus danach und die Liste für den Fokus darin */
