@@ -40,10 +40,9 @@ direkt an ELSTER. Für die GoBD gebaut, auf deinem Server; Daten gehen nur an Di
 
 **Digitale Souveränität fängt mit deinen eigenen Büchern an.** 🇩🇪 🇪🇺
 
-Rechnungen schreiben, Belege sammeln, Konto abgleichen, Voranmeldung schicken: Dafür braucht es kein Abo bei
-Lexware Office (früher lexoffice) oder sevDesk, und deine Rechnungen liegen nicht auf fremden Servern. Haben ist die
-Open-Source-Alternative dazu: eine Web-App für Buchhaltung, Steuern und Rechnungen, die du mit Docker oder Podman
-auf deinem eigenen Server betreibst.
+Rechnungen schreiben, Belege sammeln, Konto abgleichen, Voranmeldung schicken: Dafür brauchst du kein Abo, und
+deine Bücher müssen nicht auf fremden Servern liegen. Haben ist eine Web-App für Buchhaltung, Steuern und
+Rechnungen, die du mit Docker oder Podman auf deinem eigenen Server betreibst.
 
 **Für wen?** Freiberufler und Selbstständige mit EÜR, Kleinunternehmer nach § 19 UStG und kleine GmbHs oder
 UGs mit Bilanz; Ist- oder Soll-Versteuerung, Kontenrahmen SKR03 oder SKR04. Du brauchst einen Server oder Rechner
@@ -108,7 +107,7 @@ gleicht je Jahr ab, damit du vor der Kündigung siehst, dass alles da ist.
 
 | | Was es ist | Umzug nach Haben |
 |---|---|---|
-| Lexware Office | Buchhaltung und Rechnungen als Cloud-Dienst im Abo | Über die Public API, eine Sicherung aus der Web-Oberfläche oder den DATEV-Export ([Umzug](https://haben.app/lexoffice.html)) |
+| Lexware Office (früher lexoffice) | Buchhaltung und Rechnungen als Cloud-Dienst im Abo | Über die Public API, eine Sicherung aus der Web-Oberfläche oder den DATEV-Export ([Umzug](https://haben.app/lexoffice.html)) |
 | sevDesk | Buchhaltung und Rechnungen als Cloud-Dienst im Abo | Mit API-Token oder über die Exporte, samt Anlagen ([Umzug](https://haben.app/sevdesk.html)) |
 | FastBill | Rechnungen und Buchhaltung online im Abo | Rechnungen, Gutschriften, Ausgaben, Einnahmen, Angebote, Kunden und Artikel über die API ([Umzug](https://haben.app/fastbill.html)) |
 | BuchhaltungsButler · Accountable | Online-Buchhaltung im Abo | Aus den Exportdateien (DATEV-Buchungsstapel und Belege) ([BuchhaltungsButler](https://haben.app/buchhaltungsbutler.html), [Accountable](https://haben.app/accountable.html)) |
