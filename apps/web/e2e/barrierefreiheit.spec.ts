@@ -348,7 +348,7 @@ test.describe("Handy", () => {
   });
 
   test("Archiv: Der gewählte Reiter steht im Bild, auch per Link geöffnet", async ({ page }) => {
-    // Die sechs Reiter rollen seitlich; ohne Nachrücken stünde ein hinterer gewählter rechts außerhalb (#2112)
+    // Die sechs Reiter brechen um; ein hinterer gewählter stünde sonst rechts außerhalb (#2112)
     for (const ansicht of ["buchungen", "dateien", "umzug"]) {
       await open(page, ansicht === "umzug" ? "/archiv" : `/archiv?ansicht=${ansicht}`);
       const gewaehlt = page.getByRole("navigation", { name: "Bereich wählen" }).locator('[aria-current="page"]');
