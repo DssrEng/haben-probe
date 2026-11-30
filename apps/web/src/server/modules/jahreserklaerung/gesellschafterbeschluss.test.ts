@@ -1,0 +1,160 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildGesellschafterbeschlussPdf } from "@haben/dokumente";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { problems, rolledBack, tamper } from "../auswertungen/test-anhaengbar.ts";
+
+const heute = "2026-06-30";
+const eingabe = {
+  year: 2025,
+  gesellschafter: "Erika Muster",
+  ort: "Bremen",
+  datum: heute,
+  fassungDatum: "2026-06-25",
+  fassungBezeichnung: "Abschluss mit Bilanz, GuV und Angaben unter der Bilanz",
+  alleinigerGesellschafter: true as const,
+  geprueft: true as const,
+};
+describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
+  let sql: postgres.Sql;
+  let mod: typeof import("./gesellschafterbeschluss.ts");
+  let abschluss: typeof import("../jahresabschluss/index.ts");
+  let manual: typeof import("../buchhaltung/manual.ts");
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    mod = await import("./gesellschafterbeschluss.ts");
+    abschluss = await import("../jahresabschluss/index.ts");
+    manual = await import("../buchhaltung/manual.ts");
+  }, 30000);
+  afterAll(async () => {
+    await sql?.end();
+  });
+  async function setup(kr: "SKR03" | "SKR04" = "SKR03", art: "ist" | "soll" = "ist", rechtsform: "gmbh" | "ug" = "gmbh") {
+    await leeren(sql)`truncate seals, audit_log, audit_chain, company, journal_entries, year_closings, shareholder_resolutions, corporate_tax_inputs cascade`;
+    await sql`insert into company(id,name,strasse,plz,ort,sitz,registergericht,registernummer,rechtsform,kontenrahmen,versteuerung)
+      values(1,'Nordlicht GmbH','Hafenstraße 1','28195','Bremen','Bremen','Amtsgericht Bremen','HRB 12345 HB',${rechtsform},${kr},${art})`;
+    const k =
+      kr === "SKR03"
+        ? { bank: "1200", gegenkonto: "0730", kapital: "0800", verlust: "0868", aufwand: "4900" }
+        : { bank: "1800", gegenkonto: "3510", kapital: "2900", verlust: "2978", aufwand: "6300" };
+    await manual.createManualEntry(
+      "test-user",
+      {
+        kind: "eroeffnung",
+        date: "2025-01-01",
+        description: "Eröffnung",
+        lines: [
+          { account: k.bank, debit: 2250000, credit: 0 },
+          { account: k.verlust, debit: 250000, credit: 0 },
+          { account: k.kapital, debit: 0, credit: 2500000 },
+        ],
+      },
+      heute,
+    );
+    await manual.createManualEntry(
+      "test-user",
+      {
+        kind: "umbuchung",
+        date: "2025-12-30",
+        description: "Abschlusskosten",
+        lines: [
+          { account: k.aufwand, debit: 100000, credit: 0 },
+          { account: k.gegenkonto, debit: 0, credit: 100000 },
+        ],
+      },
+      heute,
+    );
+  }
+  async function erstellen() {
+    await abschluss.closeYear("test-user", 2025, heute);
+    return mod.erstelleBeschluss("test-user", eingabe, heute);
+  }
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)("%s/%s: friert Abschlusszahlen und PDF ein, bewahrt unterschriebene Fassungen und Audit", async (kr, art) => {
+    await setup(kr, art);
+    const id = await erstellen();
+    const v = (await mod.beschlussStand(2025)).vorlagen[0]!;
+    expect(v.snapshot).toMatchObject({ year: 2025, ergebnisvortrag: -250000, jahresergebnis: -100000, neuerVortrag: -350000, bilanzsumme: 2250000 });
+    const original = await mod.beschlussDatei(id, "vorlage");
+    expect(original!.bytes.subarray(0, 5).toString()).toBe(Buffer.from("%PDF-").toString());
+    await sql`update company set name='Neuer Firmenname' where id=1`;
+    expect((await mod.beschlussStand(2025)).vorlagen[0]!.snapshot.firma.name).toBe("Nordlicht GmbH");
+    await expect(mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, { filename: "leer.pdf", bytes: original!.bytes }, heute)).rejects.toThrow(
+      /unveränderte Vorlage/,
+    );
+    const datei = { filename: "unterschrieben.pdf", bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Bremen (unterschriebenes Testexemplar)" }) };
+    await mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, datei, heute);
+    await expect(mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, datei, heute)).rejects.toThrow(/bereits abgelegt/);
+    const zweite = { filename: "scan2.pdf", bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Bremen (verbesserter Testscan)" }) };
+    await expect(mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, zweite, heute)).rejects.toThrow(/erläutern/);
+    await mod.beschlussUnterschrift("test-user", { id, unterschrieben: true, note: "Besser lesbarer Scan" }, zweite, heute);
+    const danach = (await mod.beschlussStand(2025)).vorlagen[0]!;
+    expect(danach.dateien).toHaveLength(2);
+    expect((await mod.beschlussDatei(danach.dateien[0]!.id, "unterschrift"))!.bytes).toEqual(Buffer.from(datei.bytes));
+    for (const table of ["shareholder_resolutions", "shareholder_resolution_files"]) {
+      await expect(sql.unsafe(`update ${table} set filename='ersetzt.pdf'`)).rejects.toThrow();
+      await expect(sql.unsafe(`delete from ${table}`)).rejects.toThrow();
+      await expect(sql.unsafe(`truncate ${table} cascade`)).rejects.toThrow();
+    }
+    expect(await problems(sql)).toEqual([]);
+    const found = await rolledBack(sql, async (tx) => {
+      await tamper(tx, () => tx`update shareholder_resolutions set snapshot=jsonb_set(snapshot,'{neuerVortrag}','1') where id=${id}`);
+      return problems(tx);
+    });
+    expect(found).toContainEqual(expect.objectContaining({ tabelle: "shareholder_resolutions", art: "siegel" }));
+    expect(await sql`select id from annual_submissions`).toHaveLength(0);
+  });
+  it("sperrt offene Jahre und nicht bestätigte Eingaben ohne neue Daten", async () => {
+    await setup();
+    await expect(mod.erstelleBeschluss("test-user", eingabe, heute)).rejects.toThrow(/zuerst ab/);
+    await abschluss.closeYear("test-user", 2025, heute);
+    await expect(mod.erstelleBeschluss("test-user", { ...eingabe, geprueft: false as true }, heute)).rejects.toThrow(/prüfen/);
+    await expect(mod.erstelleBeschluss("test-user", { ...eingabe, alleinigerGesellschafter: false as true }, heute)).rejects.toThrow(/alleiniger/);
+    await expect(mod.erstelleBeschluss("test-user", { ...eingabe, datum: "2027-01-01" }, heute)).rejects.toThrow(/Zukunft/);
+    await expect(mod.erstelleBeschluss("test-user", { ...eingabe, fassungDatum: "2026-07-01" }, heute)).rejects.toThrow(/Abschlussfassung/);
+    expect(await sql`select id from shareholder_resolutions`).toHaveLength(0);
+  });
+  it("prüft gespeicherte Beteiligungen und übernimmt nur den passenden Alleingesellschafter", async () => {
+    await setup();
+    const { saveKapgErklaerungAngaben } = await import("../koerperschaft/index.ts");
+    const erika = { name: "Erika Muster", strasse: "Hafenstraße 7", plzOrt: "28195 Bremen", idnr: "86095742719", beteiligung: 2500000, anteil: 10000 };
+    await saveKapgErklaerungAngaben("test-user", 2025, { anteilseigner: [erika] });
+    expect(await mod.beschlussStand(2025)).toMatchObject({ gesellschafter: "Erika Muster", hinweis: null });
+    await abschluss.closeYear("test-user", 2025, heute);
+    await expect(mod.erstelleBeschluss("test-user", { ...eingabe, gesellschafter: "Max Muster" }, heute)).rejects.toThrow(/gespeicherten Beteiligungen/);
+    const id = await mod.erstelleBeschluss("test-user", eingabe, heute);
+    expect((await mod.beschlussStand(2025)).vorlagen[0]).toMatchObject({ id, snapshot: { gesellschafter: "Erika Muster" } });
+    await saveKapgErklaerungAngaben("test-user", 2025, {
+      anteilseigner: [
+        { ...erika, beteiligung: 1500000, anteil: 6000 },
+        { ...erika, name: "Max Muster", beteiligung: 1000000, anteil: 4000 },
+      ],
+    });
+    expect(await mod.beschlussStand(2025)).toMatchObject({ gesellschafter: "", hinweis: expect.stringMatching(/genau einem Gesellschafter/) });
+    await expect(mod.erstelleBeschluss("test-user", eingabe, heute)).rejects.toThrow(/gespeicherten Beteiligungen/);
+    expect(await sql`select id from shareholder_resolutions`).toHaveLength(1);
+  });
+  it("lehnt eine UG und manipulierte abgeschlossene Buchungen ab", async () => {
+    await setup("SKR03", "ist", "ug");
+    await abschluss.closeYear("test-user", 2025, heute);
+    await expect(mod.erstelleBeschluss("test-user", eingabe, heute)).rejects.toThrow(/Einpersonen-GmbH/);
+    await setup();
+    await abschluss.closeYear("test-user", 2025, heute);
+    await sql.begin(async (tx) => {
+      await tamper(tx, () => tx`update journal_lines set debit=debit+1 where debit>0`);
+    });
+    await expect(mod.erstelleBeschluss("test-user", eingabe, heute)).rejects.toThrow(/weichen/);
+  });
+  it("nimmt keine beliebigen oder unbestätigten Dateien als Unterschrift an", async () => {
+    await setup();
+    const id = await erstellen();
+    await expect(
+      mod.beschlussUnterschrift("test-user", { id, unterschrieben: false as true }, { filename: "text.pdf", bytes: Buffer.from("kein PDF") }, heute),
+    ).rejects.toThrow(/unterschrieben/);
+    await expect(
+      mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, { filename: "text.pdf", bytes: Buffer.from("kein PDF") }, heute),
+    ).rejects.toThrow(/PDF-Dateien/);
+  });
+});

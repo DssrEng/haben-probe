@@ -71,6 +71,7 @@ export const DURCHLAEUFE = {
   abschlusskontrollen: 54,
   // Steuersatz am Eingangsbeleg (#696), Abschnitt von belege-steuern
   "belege-steuern-steuersatz": 55,
+  gesellschafterbeschluss: 56,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -134,6 +135,7 @@ export const TEILE = {
   ],
   importe: [
     "abschlusskontrollen",
+    "gesellschafterbeschluss",
     "wiso-import",
     "sevdesk-export",
     "sevdesk-anlagen",

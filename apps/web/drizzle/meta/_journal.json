@@ -2864,6 +2864,20 @@
       "when": 1796288927777,
       "tag": "0408_lieferanschrift",
       "breakpoints": true
+    },
+    {
+      "idx": 409,
+      "version": "7",
+      "when": 1796299494138,
+      "tag": "0409_gesellschafterbeschluss",
+      "breakpoints": true
+    },
+    {
+      "idx": 410,
+      "version": "7",
+      "when": 1796299497054,
+      "tag": "0410_gesellschafterbeschluss_trigger",
+      "breakpoints": true
     }
   ]
 }

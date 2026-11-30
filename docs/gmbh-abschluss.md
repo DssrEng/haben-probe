@@ -105,6 +105,19 @@ Sperrende Fehler stehen ebenfalls unter **Offene Punkte**. Nach dem Abschluss:
 
 Fehler im abgeschlossenen Jahr korrigiert ihr im laufenden Jahr, wie es das Handelsrecht vorsieht.
 
+## Gesellschafterprotokoll (Einpersonen-GmbH)
+
+Unter **Jahresabschluss › Gesellschafterprotokoll** erstellt Haben eine PDF-Vorlage zur Feststellung des Jahresabschlusses und zum Vortrag des Gewinns oder Verlusts auf neue Rechnung. Die Feststellung und Ergebnisverwendung beschließt der Gesellschafter ([§ 46 Nr. 1 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__46.html)); bei einer Einpersonen-GmbH ist der Beschluss unverzüglich niederzuschreiben und zu unterschreiben ([§ 48 Abs. 3 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__48.html)).
+
+1. Prüfe den vollständigen Jahresabschluss und schließe das Jahr in Haben ab. Bei verändertem Abschlussstand oder Bilanzfehlern ist die Erstellung gesperrt.
+2. Wähle **Beschlussvorlage erstellen**. Trage Alleingesellschafter, Ort und Beschlusstag sowie Bezeichnung und Datum der vollständigen Abschlussfassung ein. Firma, Sitz und Registerangaben kommen aus den Firmendaten. Sind Beteiligungen in den Angaben zur Körperschaftsteuer hinterlegt, müssen sie genau diesen Gesellschafter mit 100 % ausweisen.
+3. Prüfe die Beträge und bestätige alleinige Beteiligung sowie Prüfung des Abschlusses. Die Vorlage enthält die Bilanzsumme, das handelsrechtliche Jahresergebnis und den bisherigen Gewinn-/Verlustvortrag. Grundlage sind die Vortragskonten SKR03 0860/0868 bzw. SKR04 2970/2978, nicht steuerliche Verlustbescheide ([§ 29 Abs. 1 und 2 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__29.html)).
+4. Öffne **Vorlage als PDF öffnen**, prüfe sie und unterschreibe sie. **Unterschriebenes Protokoll ablegen** nimmt ein PDF bis 20 MB an. Bestätige, dass die Datei unterschrieben ist und zu dieser Vorlage einschließlich Beschlusstag gehört. Haben erkennt oder prüft die Unterschrift nicht.
+
+Vorlage, Abschlusszahlen und hochgeladene Dateien bleiben unverändert gespeichert; spätere Firmendaten ändern sie nicht. Eine weitere unterschriebene Fassung braucht eine Erläuterung und bleibt neben den früheren Dateien sichtbar. Ein erzeugtes PDF allein gilt in Haben noch nicht als unterschrieben. Die bezeichnete vollständige Abschlussfassung musst du gesondert aufbewahren; das Protokoll ersetzt sie nicht.
+
+Die Vorlage umfasst weder Ausschüttung noch Rücklagenbildung oder -auflösung, gilt nicht für eine UG oder mehrere Gesellschafter und enthält keine Geschäftsführerentlastung: Über die eigene Entlastung darf ein Gesellschafter nicht abstimmen ([§ 47 Abs. 4 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__47.html)). Erstellen und Ablegen lösen keine Buchung oder Übermittlung aus.
+
 ## Hinterlegung beim Unternehmensregister (GmbH und UG)
 
 Eine Kleinstkapitalgesellschaft (§ 267a HGB) muss ihren Jahresabschluss nicht offenlegen, sondern kann nur die Bilanz beim Unternehmensregister hinterlegen (§ 326 Abs. 2 HGB). Dritte sehen sie dann nur auf Antrag und gegen Gebühr. Die Frist endet ein Jahr nach dem Bilanzstichtag, für 2025 also am 31.12.2026 (§ 325 Abs. 1a HGB); wer sie versäumt, riskiert ein Ordnungsgeld (§ 335 HGB).
