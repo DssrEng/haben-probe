@@ -74,7 +74,7 @@ import {
   RECURRENCE_KEYS,
 } from "@haben/core";
 import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
-import { freitexte, positionsText } from "./volltext.ts";
+import { freitexte, positionsText, textebeneVektor } from "./volltext.ts";
 
 export * from "./auth-schema.ts";
 
@@ -679,6 +679,26 @@ export const residualTerms = pgTable("residual_terms", {
   data: jsonb("data").$type<Record<string, unknown>>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Vermerke zum Jahresabschluss einer GmbH oder UG (#2174): die E-Bilanz außerhalb von Haben übermittelt (§ 5b EStG, etwa
+ * von der Steuerberatung über DATEV) und die Bilanz beim Unternehmensregister hinterlegt (§ 326 Abs. 2 HGB). Je Jahr und
+ * Art einer, mit Tag. Sie ändern keine Buchung und lassen sich zurücknehmen; jede Änderung steht im Audit-Log.
+ */
+export const abschlussVermerke = pgTable(
+  "abschluss_vermerke",
+  {
+    // Eigene ID statt (Jahr, Art): Das Audit-Log nennt je Zeile die ID (haben_audit)
+    id: uuid("id").primaryKey().defaultRandom(),
+    year: smallint("year").notNull(),
+    art: text("art", { enum: ["ebilanz", "hinterlegung"] }).notNull(),
+    /** Tag der Übermittlung bzw. der Hinterlegung */
+    datum: date("datum", { mode: "string" }).notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("abschluss_vermerke_jahr_art").on(t.year, t.art), check("abschluss_vermerke_art", sql`${t.art} in ('ebilanz', 'hinterlegung')`)],
+);
 
 /** Ein Gesellschafter in einer Ausschüttung: Anteil, Beträge und Kirchensteuerabzugsmerkmal zum Zeitpunkt des Beschlusses */
 export interface AusschuettungEmpfaenger {
@@ -2605,6 +2625,45 @@ export const documentSplits = pgTable(
       "document_splits_parent_id_entnahme",
       sql`${t.parentId} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.parentId} <> ${t.id})`,
     ),
+  ],
+);
+
+/**
+ * Ausgelesener Text von Dateien für die Suche (#2160, docs/adr/suche-pdf-text.md). Abgeleitet und neu erzeugbar, deshalb
+ * außerhalb jedes Siegels. Je Quelle eine Spalte mit Fremdschlüssel, genau eine gesetzt: Mit der Datei geht auch ihr
+ * Text, gefunden wird nichts Verwaistes. Quellen sind Belege und die Dateien des Umzugsarchivs.
+ */
+export const fileTexts = pgTable(
+  "file_texts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentId: uuid("document_id")
+      .unique()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    /** Datei eines Belegs aus dem Umzug, auch das Original-PDF einer daraus übernommenen Rechnung */
+    lexofficeVoucherFileId: uuid("lexoffice_voucher_file_id")
+      .unique()
+      .references(() => lexofficeVoucherFiles.id, { onDelete: "cascade" }),
+    /** Datei eines Auftragsdokuments aus dem Umzug */
+    legacyOrderFileId: uuid("legacy_order_file_id")
+      .unique()
+      .references(() => legacyOrderFiles.id, { onDelete: "cascade" }),
+    /**
+     * Herkunft des Texts, eine offene Liste (`HERKUNFT_TEXTEBENE`, später etwa die KI-Auslesung): Eine neue Herkunft
+     * braucht keine Migration bestehender Einträge
+     */
+    source: text("source").notNull(),
+    /** Leer bei einem Scan ohne Textebene; eine andere Herkunft darf ihn später füllen, Text aus der Textebene geht vor */
+    text: text("text"),
+    /** Mehr als 50 Seiten oder 1 MB Text: Der Rest fehlt in der Suche */
+    truncated: boolean("truncated").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("file_texts_text_tsv_idx").using("gin", textebeneVektor(t.text)),
+    check("file_texts_eine_quelle", sql`num_nonnulls(${t.documentId}, ${t.lexofficeVoucherFileId}, ${t.legacyOrderFileId}) = 1`),
+    check("file_texts_source", sql`${t.source} <> ''`),
   ],
 );
 
