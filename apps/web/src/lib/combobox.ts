@@ -1,3 +1,17 @@
+export interface ComboboxOption {
+  key: string;
+  label: string;
+  /** Zweite Zeile, etwa Nummer und Ort */
+  meta?: string;
+  selected?: boolean;
+}
+
+/** Letzte Zeile der Liste: etwas Neues anlegen */
+export interface ComboboxCreate {
+  label: string;
+  run: () => void;
+}
+
 /** Mehr Zeilen zeigt keine Trefferliste; wer mehr braucht, grenzt die Suche ein */
 export const COMBOBOX_LIMIT = 50;
 
