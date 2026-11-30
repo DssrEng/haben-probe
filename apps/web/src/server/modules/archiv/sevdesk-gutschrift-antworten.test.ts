@@ -137,7 +137,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschriften aus sevDesk 1.0 mit Zahlungen (P
     await importAll();
     const items = await legacy.openLegacyItems("2025-12-31");
     // Gutschrift an den Kunden (Korrektur) wie Honorar und Provision (Gutschriftverfahren, Eingangsbeleg): Haben schuldet die Zahlung
-    expect(items.map((i) => [i.claim, i.blocker])).toEqual(Array.from({ length: 4 }, () => ["verbindlichkeit", "keine Datei aus sevDesk"]));
+    expect(items.map((i) => [i.claim, i.blocker])).toEqual(Array.from({ length: 4 }, () => ["payable", "keine Datei aus sevDesk"]));
     expect(new Set(items.map((i) => i.direction))).toEqual(new Set(["einnahme", "ausgabe"]));
   });
 });

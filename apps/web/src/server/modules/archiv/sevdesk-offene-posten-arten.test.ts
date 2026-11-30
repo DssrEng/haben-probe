@@ -165,7 +165,7 @@ describe.skipIf(!testDatabaseUrl).each([
   });
 
   it("übernimmt einen offenen Beleg auf einem Aufwandskonto weiter", () => {
-    expect(item("B-2025-0101")).toMatchObject({ claim: "verbindlichkeit", blocker: null });
+    expect(item("B-2025-0101")).toMatchObject({ claim: "payable", blocker: null });
   });
 
   it("sperrt einen Beleg auf dem Privatkonto: im Einzelunternehmen Privatentnahme, in der GmbH Gesellschafter", async () => {
@@ -192,12 +192,12 @@ describe.skipIf(!testDatabaseUrl).each([
   });
 
   it("zeigt einen offenen Einnahmebeleg mit Grund statt ohne", () => {
-    expect(item("E-2025-0106")).toMatchObject({ type: "salesinvoice", claim: "forderung", open: 35_000, blocker: expect.stringMatching(/^Einnahmebeleg – /) });
+    expect(item("E-2025-0106")).toMatchObject({ type: "salesinvoice", claim: "receivable", open: 35_000, blocker: expect.stringMatching(/^Einnahmebeleg – /) });
   });
 
   it("übernimmt eine offene Gutschrift an einen Kunden als Korrektur; ihre Rechnung liegt nicht im Archiv", async () => {
     const kunde = item("GS-2025-0005")!;
-    expect(kunde).toMatchObject({ type: "creditnote", direction: "einnahme", claim: "verbindlichkeit", blocker: null });
+    expect(kunde).toMatchObject({ type: "creditnote", direction: "einnahme", claim: "payable", blocker: null });
     const { kind, id } = await legacy.takeOverLegacyItem("test-user", kunde.id, "2025-12-31");
     expect(kind).toBe("invoice");
     const [korrektur] = await sql`select kind, corrects_id, gross, note from invoices where id = ${id}`;
@@ -207,7 +207,7 @@ describe.skipIf(!testDatabaseUrl).each([
 
   it("übernimmt eine Provisionsgutschrift (Gutschriftverfahren) als Eingangsbeleg; die Vorsteuer meldete sevDesk mit dem Belegdatum", async () => {
     const provision = item("GS-2025-0006")!;
-    expect(provision).toMatchObject({ type: "purchasecreditnote", direction: "ausgabe", claim: "verbindlichkeit", blocker: null });
+    expect(provision).toMatchObject({ type: "purchasecreditnote", direction: "ausgabe", claim: "payable", blocker: null });
     expect(provision.open).toBeGreaterThan(0);
     const { kind, id } = await legacy.takeOverLegacyItem("test-user", provision.id, "2025-12-31");
     expect(kind).toBe("document");
@@ -285,10 +285,10 @@ describe.skipIf(!testDatabaseUrl).each([
     expect(
       items.filter((i) => !["KSt-2024", "DL-2025", "GewSt-2024", "ESt-2024", "LSt-2025"].includes(i.number)).map((i) => [i.number, i.claim, i.open, i.blocker]),
     ).toEqual([
-      ["E-L-3", "forderung", 20_000, expect.stringMatching(/^Einnahmebeleg – /)],
+      ["E-L-3", "receivable", 20_000, expect.stringMatching(/^Einnahmebeleg – /)],
       // Übernehmbar als Korrektur bzw. wie ein Eingangsbeleg (legacy-open-gutschrift.test.ts); hier fehlt nur die Datei
-      ["GS-L-1", "verbindlichkeit", 11_900, "keine Datei aus Lexoffice"],
-      ["GS-L-2", "forderung", 5_000, "keine Datei aus Lexoffice"],
+      ["GS-L-1", "payable", 11_900, "keine Datei aus Lexoffice"],
+      ["GS-L-2", "receivable", 5_000, "keine Datei aus Lexoffice"],
     ]);
   });
 

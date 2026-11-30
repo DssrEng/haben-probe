@@ -158,7 +158,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften auf Buchungskonto nach K
       // Offen heißt auch: keine Auszahlung. Mit Auszahlung wäre der Stand am Stichtag unklar
       await insert("ID_66", { status: "200", payDate: null }, false);
       const items = await legacy.openLegacyItems("2025-12-31");
-      expect(items.map((i) => [i.claim, i.blocker])).toEqual([["verbindlichkeit", "keine Datei aus sevDesk"]]);
+      expect(items.map((i) => [i.claim, i.blocker])).toEqual([["payable", "keine Datei aus sevDesk"]]);
     });
 
     it("ändert die gespeicherte Zeile nicht", async () => {

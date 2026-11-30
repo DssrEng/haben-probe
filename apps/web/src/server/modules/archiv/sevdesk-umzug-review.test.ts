@@ -108,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Review #472", () => {
   it("Probe: ein offener D-Beleg ist keine Verbindlichkeit, sondern ein Einnahmebeleg, den Haben nicht übernimmt", async () => {
     await voucher("601", "B-D", "D");
     const items = await legacy.openLegacyItems();
-    expect(items.map((i) => [i.number, i.claim, i.blocker])).toEqual([["B-D", "forderung", expect.stringMatching(/^Einnahmebeleg – /)]]);
+    expect(items.map((i) => [i.number, i.claim, i.blocker])).toEqual([["B-D", "receivable", expect.stringMatching(/^Einnahmebeleg – /)]]);
   });
 
   it("Probe: Leerzeichen mitten in der gekürzten Nummer", async () => {

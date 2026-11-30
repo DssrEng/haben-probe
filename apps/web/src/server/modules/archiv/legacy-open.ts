@@ -20,7 +20,7 @@ export interface OpenLegacyItem {
   type: string;
   direction: "einnahme" | "ausgabe";
   /** Forderung oder Verbindlichkeit am Stichtag; eine Gutschrift dreht die Richtung ihres Belegs um */
-  claim: "forderung" | "verbindlichkeit";
+  claim: "receivable" | "payable";
   number: string;
   date: string;
   dueDate: string | null;
@@ -188,7 +188,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     direction: v.direction,
     // Eine Gutschrift (negativ) an den Kunden ist eine Verbindlichkeit, eine vom Lieferanten eine Forderung. Honorar und
     // Provision aus sevDesk stehen zur Laufzeit als Ausgabe mit positivem Betrag (sevdesk-richtung.ts)
-    claim: (v.direction === "einnahme") === v.effectiveGross >= 0 ? "forderung" : "verbindlichkeit",
+    claim: (v.direction === "einnahme") === v.effectiveGross >= 0 ? "receivable" : "payable",
     number: v.number,
     date: v.date,
     dueDate: v.dueDate,
