@@ -337,6 +337,19 @@ test("Archiv, Kontenblatt, Lohnsteuer-Anmeldung: Pfeile behalten die Filter und 
   await expect(page.locator(".page-head").getByRole("link", { name: `Vorjahr ${YEAR - 1}` })).toHaveAttribute("href", `/lohn/anmeldung/${YEAR - 1}`);
 });
 
+test("Kontenblatt mit freiem Zeitraum aus der BWA: ohne Pfeile, das Jahr gesperrt; ein anderer Zeitraum blättert wieder (#2112)", async ({ page }) => {
+  await gehe(page, `/konten/1200?von=${YEAR}-03-01&bis=${YEAR}-05-15`);
+  const blatt = page.locator(".page-head").getByRole("navigation", { name: "Zeitraum wählen" });
+  await expect(blatt.getByLabel("Zeitraum", { exact: true })).toHaveValue("frei");
+  await expect(blatt.getByRole("link")).toHaveCount(0);
+  await expect(blatt.getByLabel("Jahr", { exact: true })).toBeDisabled();
+
+  await blatt.getByLabel("Zeitraum", { exact: true }).selectOption("q2");
+  await expect(page).toHaveURL(new RegExp(`/konten/1200\\?jahr=${YEAR}&zeitraum=q2$`));
+  await expect(blatt.getByRole("link", { name: `Folgequartal 3. Quartal ${YEAR}` })).toBeVisible();
+  await expect(blatt.getByLabel("Jahr", { exact: true })).toBeEnabled();
+});
+
 test("Jahres- und Monatswechsel enden an den Grenzen der gültigen Jahre", async ({ page }) => {
   await page.goto("/auswertungen?jahr=2000");
   await expect(page.getByRole("link", { name: "Folgejahr 2001" })).toBeVisible();
