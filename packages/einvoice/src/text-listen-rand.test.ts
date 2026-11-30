@@ -13,7 +13,8 @@ import type { Letterhead } from "./types.ts";
 
 type Wort = { text: string; y: number };
 
-function worte(pdf: Uint8Array): Wort[] {
+/** Wörter mit ihrer Höhe, Folgeseiten weiter unten; null ohne pdftotext (poppler-utils) */
+function worte(pdf: Uint8Array): Wort[] | null {
   const dir = mkdtempSync(join(tmpdir(), "haben-listen-rand-"));
   try {
     writeFileSync(join(dir, "beleg.pdf"), pdf);
@@ -24,6 +25,8 @@ function worte(pdf: Uint8Array): Wort[] {
         text: m[2]!,
       })),
     );
+  } catch {
+    return null;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -47,9 +50,12 @@ const VORLAGEN: { name: string; layout?: Letterhead["layout"] }[] = [
 const ABSATZ = ["Punkteins\nPunktzwei", "Hinweiseins\nHinweiszwei"] as const;
 const LISTE = ["- Punkteins\n- Punktzwei", "1. Hinweiseins\n2. Hinweiszwei"] as const;
 
-describe("Liste als erstes und letztes Element eines Belegtexts (#1977)", () => {
+const hatPdftotext = worte(renderInvoicePdf(sampleDocument())) !== null;
+
+describe.skipIf(!hatPdftotext)("Liste als erstes und letztes Element eines Belegtexts (#1977)", () => {
   it.each(VORLAGEN)("$name: Rechnung, Einleitung und Hinweis", ({ layout }) => {
-    const setzen = ([intro, note]: readonly [string, string]) => worte(renderInvoicePdf({ ...sampleDocument({ intro, note }), ...(layout ? { layout } : {}) }));
+    const setzen = ([intro, note]: readonly [string, string]) =>
+      worte(renderInvoicePdf({ ...sampleDocument({ intro, note }), ...(layout ? { layout } : {}) }))!;
     const absatz = setzen(ABSATZ);
     const liste = setzen(LISTE);
     const einleitung = abstaende(absatz, "Punkteins", "Punktzwei");
@@ -74,7 +80,7 @@ describe("Liste als erstes und letztes Element eines Belegtexts (#1977)", () => 
           closing,
           ...(layout ? { layout } : {}),
         }),
-      );
+      )!;
     const absatz = setzen(ABSATZ);
     const liste = setzen(LISTE);
     for (const [von, bis] of [
