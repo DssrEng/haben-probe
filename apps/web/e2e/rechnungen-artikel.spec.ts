@@ -853,6 +853,36 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
+test("Kundenauswahl: ein anderer Kunde, per Klick gewählt, während der Stift noch lädt, öffnet keinen Dialog (#359)", async () => {
+  await go("/rechnungen/neu");
+  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  // Die Server Functions hängen, bis der andere Kunde gewählt ist
+  let freigeben = () => {};
+  const gehalten = new Promise<void>((weiter) => {
+    freigeben = weiter;
+  });
+  await page.route(/\/_serverFn\//, async (route) => {
+    await gehalten;
+    await route.continue();
+  });
+  try {
+    const aufrufe = serverAufrufe(page);
+    const stift = page.getByRole("button", { name: "Rheinpixel GmbH bearbeiten" });
+    await stift.click();
+    await expect(stift).toHaveAttribute("aria-busy", "true");
+    // Ohne zu tippen: Klick ins Feld, Klick auf den anderen Kunden
+    await kunde.click();
+    await trefferliste(page).getByRole("option", { name: /Nordwerk Software GmbH/ }).click();
+    await expect(kunde).toHaveValue("Nordwerk Software GmbH · Hamburg");
+    freigeben();
+    await aufrufe.fertig();
+  } finally {
+    await page.unroute(/\/_serverFn\//);
+  }
+  await expect(page.getByRole("dialog", { name: "Kontakt bearbeiten" })).toHaveCount(0);
+});
+
 test("Kundenauswahl: lange Liste stückweise, Screenreader hören die ganze Zahl, Pfeiltasten erreichen das Ende (#359)", async () => {
   // Mehr als zwei Stücke: Auch nach einmal Rollen fehlt das Ende noch
   const viele = Array.from({ length: 200 }, (_, i) => ({ name: `Aaa Testkunde ${String(i).padStart(3, "0")}`, ort: "Testdorf" }));
