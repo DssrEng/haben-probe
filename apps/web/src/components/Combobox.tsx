@@ -155,7 +155,8 @@ export function Combobox<T>({
         onKeyDown={onKeyDown}
         onMouseDown={() => {
           pressedInField.current = true;
-          setKeyboard(false);
+          // Nur ein Klick, der die Liste öffnet, beginnt ohne Ring; bei offener Liste bleibt die Markierung der Tastatur
+          if (!open) setKeyboard(false);
         }}
         onClick={(event) => {
           const pressed = pressedInField.current;

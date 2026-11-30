@@ -125,12 +125,14 @@ export function selectKey(
   const last = Math.max(count - 1, 0);
   const total = count + actions;
   if (!open) {
+    // Ohne Optionen öffnet die Liste ohne aktive Zeile; Öffnen führt nie direkt auf eine Aktion der Fußzeile
+    const start = (row: number) => (count === 0 ? -1 : row);
     if (key === "ArrowDown" || key === "ArrowUp" || key === "Enter" || key === " ") {
       if (key === "ArrowUp" && mod.alt) return null;
-      return { action: "open", row: Math.max(selected, 0), prevent: true };
+      return { action: "open", row: start(Math.max(selected, 0)), prevent: true };
     }
-    if (key === "Home") return { action: "open", row: 0, prevent: true };
-    if (key === "End") return { action: "open", row: last, prevent: true };
+    if (key === "Home") return { action: "open", row: start(0), prevent: true };
+    if (key === "End") return { action: "open", row: start(last), prevent: true };
     if (printable(key, mod)) return { action: "type", char: key, prevent: true };
     return null;
   }
