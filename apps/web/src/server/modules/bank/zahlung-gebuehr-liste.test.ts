@@ -56,4 +56,49 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     expect(await bank.listenGrenze([stripe.id], "zugeordnet", "", voll)).toEqual({ treffer: 0 });
     expect(await bank.listenGrenze([stripe.id], "vorschlag", "", voll)).toEqual({ treffer: null });
   }, 30_000);
+
+  /** `anzahl` Umsätze ohne Referenz neben der Auszahlung, wie viele Umsätze eines Monats */
+  const masse = (betrag: number, anzahl: number, kennung = "masse") =>
+    sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      select bank_account_id, import_id, booking_date, 100, 'Masse', 'Verkauf', ${kennung} || '-' || g
+      from bank_transactions, generate_series(1, ${anzahl}::int) g where amount = ${betrag}`;
+  const sortierung = { feld: "datum", richtung: "ab" } as const;
+
+  it("zählt an der Grenze Zahlung und Gebühr einer Bewegung einmal, wie der Zähler der Filterleiste alle Umsätze (#1974)", async () => {
+    const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
+    const csv = [
+      "balance_transaction_id,created_utc,available_on_utc,currency,gross,fee,net,reporting_category,description",
+      "txn_1,2026-10-01 10:00:00,2026-10-08 00:00:00,eur,59.50,1.50,58.00,charge,Rechnung",
+      "txn_2,2026-10-02 10:00:00,2026-10-09 00:00:00,eur,10.00,0.50,9.50,charge,Spende",
+      "txn_3,2026-10-08 06:00:00,2026-10-08 00:00:00,eur,-67.50,0.00,-67.50,payout,STRIPE PAYOUT",
+    ].join("\n");
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "stripe.csv" }, stripe.id);
+    // 503 Umsätze in 501 Zeilen: zwei Zahlungen mit ihrer Gebühr, die Auszahlung und 498 weitere
+    await masse(-6750, 498);
+    const liste = await bank.umsatzauswahl([{ id: stripe.id, purpose: "zahlungsdienstleister" }], "alle", "", sortierung);
+    expect(liste).toHaveLength(bank.UMSATZ_LISTENLIMIT);
+    const gesamt = (await bank.listAccounts()).find((a) => a.id === stripe.id)?.transactionCount;
+    expect(gesamt).toBe(501);
+
+    expect(await bank.listenGrenze([stripe.id], "alle", "", liste.length)).toEqual({ treffer: gesamt });
+  }, 30_000);
+
+  it("nennt bei genau 500 Treffern keine Grenze, ab 501 alle Treffer (#1974)", async () => {
+    const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
+    const csv = [
+      "balance_transaction_id,created_utc,available_on_utc,currency,gross,fee,net,reporting_category,description",
+      "txn_3,2026-10-08 06:00:00,2026-10-08 00:00:00,eur,-67.50,0.00,-67.50,payout,STRIPE PAYOUT",
+    ].join("\n");
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "stripe.csv" }, stripe.id);
+    const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
+    await masse(-6750, 499);
+    const genau = await bank.umsatzauswahl(konto, "offen", "", sortierung);
+    expect(genau).toHaveLength(500);
+    expect(await bank.listenGrenze([stripe.id], "offen", "", genau.length)).toBeNull();
+
+    await masse(-6750, 1, "noch-einer");
+    const mehr = await bank.umsatzauswahl(konto, "offen", "", sortierung);
+    expect(mehr).toHaveLength(500);
+    expect(await bank.listenGrenze([stripe.id], "offen", "", mehr.length)).toEqual({ treffer: 501 });
+  }, 30_000);
 });
