@@ -37,7 +37,8 @@ const gleich = (a: Lage | null, b: Lage) => a?.oben === b.oben && a.maxHeight ==
 
 /**
  * Die Lage des offenen Popovers einer Optionsliste, gemessen am Elternelement (dem Feld), vor dem ersten Bild und neu,
- * wenn die Seite rollt oder das Fenster die Größe ändert. `aktiv` ist false im Blatt am Handy: Dort misst nichts.
+ * wenn die Seite rollt, das Fenster die Größe oder die Liste ihre Breite ändert. `aktiv` ist false im Blatt am Handy: Dort
+ * misst nichts.
  */
 export function useListenLage(aktiv: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -66,7 +67,16 @@ export function useListenLage(aktiv: boolean) {
     };
     window.addEventListener("scroll", beimRollen, { capture: true, passive: true });
     window.addEventListener("resize", spaeter);
+    // Wird die offene Liste breiter, etwa mit längeren Treffern, rückt sie neu ein; die eigene Höhe zählt nicht
+    let breite = popup.offsetWidth;
+    const groesse = new ResizeObserver(() => {
+      if (popup.offsetWidth === breite) return;
+      breite = popup.offsetWidth;
+      spaeter();
+    });
+    groesse.observe(popup);
     return () => {
+      groesse.disconnect();
       cancelAnimationFrame(bild);
       window.removeEventListener("scroll", beimRollen, { capture: true });
       window.removeEventListener("resize", spaeter);

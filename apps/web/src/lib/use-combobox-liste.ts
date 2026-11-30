@@ -103,6 +103,8 @@ export function useComboboxListe<T>({
     if (!taste) return afterKey?.(event);
     event.preventDefault();
     merken();
+    // Die Tastatur hat geöffnet: Der aktive Treffer trägt den Ring, sonst übernähme Enter eine Zeile ohne Markierung
+    setTastatur(true);
     if (taste.zeichen !== undefined) {
       onInput(freeText ? value + taste.zeichen : taste.zeichen);
       setTyped(true);
@@ -179,8 +181,9 @@ function useTextVorher({
       vorher.current = null;
     },
     wiederherstellen() {
-      if (!blatt || freeText || vorher.current === null || vorher.current === value) return;
-      onInput(vorher.current);
+      if (!blatt || freeText || vorher.current === null) return;
+      if (vorher.current !== value) onInput(vorher.current);
+      // Auch bei gleichem Text: Wer geleert und denselben Namen neu getippt hat, hat noch eine Suche, die onBlur aufräumt
       wiederhergestellt.current = true;
     },
   };
