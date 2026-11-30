@@ -14,6 +14,7 @@ import { desc, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { einlagekontoJahr } from "../ausschuettung/index.ts";
+import { iabAnlagenGewinn, iabEuerWerte } from "../buchhaltung/index.ts";
 import { jahresabschluss } from "../jahresabschluss/index.ts";
 import { PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
 import { companyIssues, loadCompany, type Company } from "../stammdaten/index.ts";
@@ -47,6 +48,9 @@ interface Grundlagen {
   steuerAngaben: KapgSteuerAngaben | null;
   erklaerung: KapgErklaerungAngaben;
   closed: boolean;
+  iabOffen: boolean;
+  iab: Awaited<ReturnType<typeof iabEuerWerte>>["figures"];
+  anlagenkorrektur: number;
   /**
    * Fehler aus dem Jahresabschluss (Jahr nicht vorbei, offene Belege, AfA, Kontrollen der Bilanz). Sie sperren nur ein
    * offenes Jahr; in einem abgeschlossenen bleiben nur die Kontrollen der Bilanz, und die lassen sich dort nicht mehr
@@ -60,11 +64,13 @@ interface Grundlagen {
 async function grundlagen(year: number, today: string): Promise<Grundlagen | null> {
   const company = await loadCompany();
   if (!isKapitalgesellschaft(company.rechtsform)) return null;
-  const [jahr, { angaben }, abschluss, einlagekonto] = await Promise.all([
+  const [jahr, { angaben }, abschluss, einlagekonto, iab, anlagenkorrektur] = await Promise.all([
     kapgSteuernJahr(year),
     kapgErklaerungAngaben(year),
     jahresabschluss(year, today),
     einlagekontoJahr(company, year),
+    iabEuerWerte(year),
+    iabAnlagenGewinn(year),
   ]);
   return {
     company,
@@ -74,6 +80,9 @@ async function grundlagen(year: number, today: string): Promise<Grundlagen | nul
     closed: abschluss.kapitalgesellschaft ? Boolean(abschluss.status) : false,
     abschlussFehler: abschluss.kapitalgesellschaft ? abschluss.issues.filter((i) => i.tone === "fehler").map((i) => i.text) : [],
     einlagekonto,
+    iab: iab.figures,
+    anlagenkorrektur,
+    iabOffen: iab.offeneIabPruefungen > 0 || iab.offeneIabReste > 0,
   };
 }
 
@@ -90,6 +99,7 @@ function issuesFor(form: KapgForm, year: number, g: Grundlagen): KapgHinweis[] {
     })),
     ...g.abschlussFehler.map((text) => ({ tone: g.closed ? ("hinweis" as const) : ("fehler" as const), text, link: "/abschluss" as const })),
   ];
+  if (g.iabOffen) issues.push({ tone: "fehler", text: "Offene IAB-Pr\u00fcfungen oder abgelaufene Restbetr\u00e4ge sind zu kl\u00e4ren." });
   if (!g.steuern) issues.push({ tone: "fehler", text: "Hebesatz und Verlustvorträge fehlen; sie stehen beim Jahresabschluss.", link: "/abschluss" });
   if (form === "kst" && g.erklaerung.anteilseigner.length === 0) issues.push({ tone: "fehler", text: "Die Anteilseigner fehlen." });
   if (form === "gewst" && !g.company.taetigkeit.trim()) {
@@ -126,7 +136,8 @@ export function kstInput(year: number, g: Bereit, test: boolean, herstellerId: s
     sitz: g.company.ort,
     ...(e.gruendung ? { gruendung: e.gruendung } : {}),
     anteilseigner: e.anteilseigner,
-    jahresergebnis: g.steuern.jahresergebnis,
+    jahresergebnis: g.steuern.jahresergebnis + g.anlagenkorrektur,
+    iab: g.iab,
     hinzurechnungen: h,
     verlustvortrag: g.steuerAngaben.verlustvortragKst,
     verlustruecktrag: g.steuerAngaben.verlustruecktrag ?? 0,

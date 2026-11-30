@@ -1,4 +1,4 @@
-import { EUER_AUSGABEN, EUER_EINNAHMEN, EUER_FIELDS, type EuerFigures } from "@haben/elster";
+import { EUER_AUSGABEN, EUER_EINNAHMEN, EUER_FIELDS, EUER_IAB_KORREKTUREN, type EuerFigures } from "@haben/elster";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -67,6 +67,7 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
       euerRows: {
         einnahmen: euerRows(overview.euer.figures, EUER_EINNAHMEN),
         ausgaben: euerRows(overview.euer.figures, EUER_AUSGABEN),
+        korrekturen: euerRows(overview.euer.figures, EUER_IAB_KORREKTUREN),
         // Nach dem Gewinn: nachrichtlich die nicht abziehbare Bewirtung, dann Entnahmen und Einlagen
         privat: [
           ...euerRows(overview.euer.figures, ["kleinunternehmerAbzuege", "bewirtungNichtAbziehbar", "gewerbesteuerNichtAbziehbar"]),

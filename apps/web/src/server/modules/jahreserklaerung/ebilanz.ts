@@ -1,5 +1,6 @@
 import {
   anlagenspiegelZeile,
+  depreciationAccount,
   ebilanzPosition,
   ebilanzZuordnung,
   isKapitalgesellschaft,
@@ -24,7 +25,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { accountName, ledgerRange, listAssets, saldenliste } from "../buchhaltung/index.ts";
+import { accountName, iabAnlagenUeberleitungen, ledgerRange, listAssets, saldenliste } from "../buchhaltung/index.ts";
 import { jahresabschluss } from "../jahresabschluss/index.ts";
 import { abschlussVermerke } from "./abschluss-vermerke.ts";
 import { ebilanzDavon } from "./restlaufzeiten.ts";
@@ -87,32 +88,50 @@ export async function ebilanzDaten(year: number, company: Company): Promise<{ da
       ? `Konto ${konto(account)} ist nicht ausgeglichen; die E-Bilanz braucht eine vollständige Eröffnung.`
       : `Konto ${konto(account)} hat keine Position in der E-Bilanz; umbuchen oder die E-Bilanz von der Steuerberatung senden lassen.`,
   }));
+  const ueberleitungen = await iabAnlagenUeberleitungen(year);
+  const steueranlagen = new Map(ueberleitungen.map((row) => [row.asset.id, row]));
   const anlagen: AnlagenspiegelZeile[] = [];
   for (const asset of await listAssets(year)) {
+    const steuer = steueranlagen.get(asset.id);
     const zeile = anlagenspiegelZeile(
       kontenrahmen,
       {
         account: asset.account,
         acquisitionDate: asset.acquisitionDate,
-        cost: asset.cost,
+        cost: steuer?.steuerlicheAnschaffungskosten ?? asset.cost,
         method: asset.method,
         usefulLifeMonths: asset.usefulLifeMonths,
         opening: asset.openingDate && asset.openingBookValue !== null ? { date: asset.openingDate, bookValue: asset.openingBookValue } : null,
         disposalDate: asset.disposalDate,
       },
-      asset.schedule,
+      steuer?.steuerplan ?? asset.schedule,
       year,
     );
     if (zeile) anlagen.push(zeile);
   }
   const davon = (await ebilanzDavon(year, kontenrahmen)) ?? {};
   const taxonomie = ebilanzTaxonomie(year);
+  const werte = { ...ebilanzWerte(zuordnung, taxonomie), ...davon };
+  const bvv = betriebsvermoegen(kontenrahmen, rows);
+  const aendern = (position: string, betrag: Cents) => {
+    if (betrag !== 0) werte[position] = (werte[position] ?? 0) + betrag;
+  };
+  for (const { asset, differenz } of ueberleitungen) {
+    const position = ebilanzPosition(kontenrahmen, asset.account, 1);
+    const aufwand = ebilanzPosition(kontenrahmen, depreciationAccount(asset.kind, asset.method, kontenrahmen), 1);
+    if (!position || !aufwand) throw new EbilanzError("Kontenzuordnung der IAB-Anlage fehlt.");
+    aendern(position, differenz.ende);
+    aendern(aufwand, -differenz.gewinn);
+    aendern("bs.eqLiab.equity.retainedEarnings", differenz.anfang);
+    aendern("bs.eqLiab.equity.netIncome", differenz.gewinn);
+    bvv.eigenkapitalVorjahr += differenz.anfang;
+  }
   return {
     daten: {
       taxonomie,
-      werte: { ...ebilanzWerte(zuordnung, taxonomie), ...davon },
+      werte,
       konten: ebilanzKontensalden(zuordnung, (account) => accountName(kontenrahmen, account), taxonomie),
-      bvv: betriebsvermoegen(kontenrahmen, rows),
+      bvv,
       anlagen,
     },
     issues,

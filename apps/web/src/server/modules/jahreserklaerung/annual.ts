@@ -32,6 +32,7 @@ import {
   splitStrasse,
   ERSTES_ERKLAERUNGSJAHR,
   euerTotals,
+  EUER_IAB_KORREKTUREN,
   euerUstUmgliedern,
   euerVorzeichenMeldungen,
   ustErklaerungLeer,
@@ -45,7 +46,7 @@ import {
   type UstErklaerungFigures,
 } from "@haben/elster";
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
-import { listAssets } from "../buchhaltung/index.ts";
+import { iabEuerWerte, listAssets } from "../buchhaltung/index.ts";
 import { companyIssues, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -388,6 +389,8 @@ export interface EuerYear {
   anlagen: AveuerAnlage[];
   /** Anlagen, deren AfA bzw. Privatnutzung für das Jahr noch nicht gebucht ist */
   pendingAssets: number;
+  offeneIabPruefungen: number;
+  offeneIabReste: number;
   /** Lohnzahlungen um den Jahreswechsel (§ 11 Abs. 2 Satz 2 EStG), siehe lohnZahlungenUmJahreswechsel */
   lohnUmJahreswechsel: number;
   /** Umsatzsteuer früherer Jahre um den Jahreswechsel, siehe umsatzsteuerVorjahreUmJahreswechsel */
@@ -401,7 +404,7 @@ export interface EuerYear {
 }
 
 export async function euerYear(year: number): Promise<EuerYear> {
-  const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage] = await Promise.all([
+  const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage, iab] = await Promise.all([
     euerForYear(year),
     privateMovements(year),
     listAssets(year),
@@ -409,9 +412,10 @@ export async function euerYear(year: number): Promise<EuerYear> {
     umsatzsteuerVorjahreUmJahreswechsel(year),
     vorauszahlungVorjahrHinweis(year),
     zehnTageKennzeichen(year),
+    iabEuerWerte(year),
   ]);
   // Ein negativer Saldo zwischen Zeile 58 und Zeile 18 wird umgegliedert, damit Anzeige und Übermittlung gleich sind (#933)
-  const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements };
+  const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements, ...iab.figures };
   const kuAbzuege = await kleinunternehmerAbzuege(year);
   if (kuAbzuege !== undefined) roheFiguren.kleinunternehmerAbzuege = kuAbzuege;
   const { figures, umgliederungen: ustUmgliederung } = euerUstUmgliedern(roheFiguren, year);
@@ -421,7 +425,8 @@ export async function euerYear(year: number): Promise<EuerYear> {
       gruppe: a.method === "sammelposten" ? "sammelposten" : a.kind === "kfz" ? "kfz" : a.kind === "buero" ? "buero" : "andere",
       bezeichnung: a.name,
       anschaffung: a.acquisitionDate,
-      anschaffungskosten: a.cost,
+      // ELSTER-Hilfe zur AVEÜR: Anschaffungskosten und Zugänge nach Herabsetzung gemäß § 7g Abs. 2 EStG.
+      anschaffungskosten: a.steuerlicheAnschaffungskosten,
       // Zugänge des Jahres stehen wie bei EasyCash&Tax im Buchwert zu Beginn
       buchwertBeginn: a.year!.opening + a.year!.addition,
       afa: a.year!.depreciation,
@@ -439,6 +444,8 @@ export async function euerYear(year: number): Promise<EuerYear> {
     ...euerTotals(figures),
     anlagen,
     pendingAssets,
+    offeneIabPruefungen: iab.offeneIabPruefungen,
+    offeneIabReste: iab.offeneIabReste,
     lohnUmJahreswechsel,
     ustUmJahreswechsel,
     vorauszahlungHinweis,
@@ -464,7 +471,11 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
     });
   }
   // Siehe ustIssues: der Vermerk „außerhalb von Haben abgegeben“ ersetzt die Meldung über Habens leere Daten
-  if (!vermerkt && data.einnahmen === 0 && data.ausgaben === 0) issues.push({ tone: "fehler", text: "Keine Betriebseinnahmen und -ausgaben im Jahr." });
+  if (data.offeneIabReste > 0)
+    issues.push({ tone: "fehler", text: "Offene Investitionsabzugsbeträge mit abgelaufener Frist sind im Abzugsjahr zu korrigieren.", link: "/anlagen" });
+  if (data.offeneIabPruefungen > 0) issues.push({ tone: "fehler", text: "Beim Investitionsabzugsbetrag fehlen Angaben zur Prüfung.", link: "/anlagen" });
+  if (!vermerkt && data.einnahmen === 0 && data.ausgaben === 0 && !EUER_IAB_KORREKTUREN.some((feld) => data.figures[feld]))
+    issues.push({ tone: "fehler", text: "Keine Betriebseinnahmen und -ausgaben im Jahr." });
   if (data.lohnUmJahreswechsel > 0) {
     issues.push({
       tone: "hinweis",
@@ -594,6 +605,9 @@ function estIssues(company: Company, euer: EuerYear): Issue[] {
       bereich: "firma",
     });
   }
+  if (euer.offeneIabReste > 0)
+    issues.push({ tone: "fehler", text: "Offene Investitionsabzugsbeträge mit abgelaufener Frist sind im Abzugsjahr zu korrigieren.", link: "/anlagen" });
+  if (euer.offeneIabPruefungen > 0) issues.push({ tone: "fehler", text: "Beim Investitionsabzugsbetrag fehlen Angaben zur Prüfung.", link: "/anlagen" });
   if (euer.pendingAssets > 0) {
     issues.push({ tone: "fehler", text: "AfA bzw. Privatnutzung des Jahres ist noch nicht gebucht; der Gewinn wäre falsch.", link: "/anlagen" });
   }

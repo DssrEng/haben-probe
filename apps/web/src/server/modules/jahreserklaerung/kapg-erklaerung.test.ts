@@ -31,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
   });
 
   async function setup(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
-    await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, asset_depreciations, assets, corporate_tax_inputs,
+    await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, asset_depreciations, assets, iab_abzuege, corporate_tax_inputs,
       elster_certificates, company cascade`;
     await sql.begin(async (tx) => {
       for (const table of ["year_closings", "annual_submissions"]) {
@@ -67,6 +67,37 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
     anteil: 10_000,
     geaendert: false,
   };
+
+  it.each(["gmbh", "ug"] as const)(
+    "uebernimmt den IAB bei %s in KSt und GewSt",
+    async (rechtsform) => {
+      await setup("SKR03", "soll");
+      await sql`update company set rechtsform = ${rechtsform}`;
+      await book("2025-03-01", [
+        ["1200", 4_000_000, 0],
+        ["8400", 0, 4_000_000],
+      ]);
+      const { iabErfassen } = await import("../buchhaltung/iab.ts");
+      await iabErfassen(actor, {
+        art: "neu",
+        jahr: 2025,
+        betrag: 500_000,
+        kosten: 1_000_000,
+        gewinn: 4_000_000,
+        bestandVollstaendig: true,
+      });
+      await kst.saveKapgAngaben(actor, 2025, { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 });
+      await kst.saveKapgErklaerungAngaben(actor, 2025, { anteilseigner: [anteilseigner] });
+      for (const form of ["kst", "gewst"] as const) {
+        const result = await erklaerung.submitKapg(actor, form, 2025, new EricGeprueftClient(), { kind: "validate", today });
+        expect(result.ok).toBe(true);
+      }
+      const protokoll = await sql`select form, request_xml from annual_submissions`;
+      expect(protokoll.find((row) => row.form === "kst")?.request_xml).toContain("<E8002602>5000</E8002602>");
+      expect(protokoll.find((row) => row.form === "gewst")?.request_xml).toContain("<E4001703>35000</E4001703>");
+    },
+    30_000,
+  );
 
   describe.each([
     [
