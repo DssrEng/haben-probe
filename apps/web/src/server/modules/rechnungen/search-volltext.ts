@@ -17,8 +17,11 @@ const quoteLines = schema.quoteLines;
 
 /*
  * Übernommene Rechnungen (#2160): Ihr Original-PDF ist eine Datei des Archivbelegs, aus dem sie entstanden sind
- * (`lexoffice_voucher_id`); dessen Textebene steht in `file_texts` unter `lexoffice_voucher_file_id`.
+ * (`lexoffice_voucher_id`), und zwar die mit dem Hash `pdf_sha256`; dessen Textebene steht in `file_texts` unter
+ * `lexoffice_voucher_file_id`. Anhänge des Archivbelegs zählen nicht: Sie liegen nur im Umzugsarchiv, das etwa die
+ * Steuerberatung nicht sieht.
  */
+const originalPdf = () => and(eq(archivDateien.voucherId, invoices.lexofficeVoucherId), eq(archivDateien.sha256, invoices.pdfSha256));
 const texte = schema.fileTexts;
 const archivDateien = schema.lexofficeVoucherFiles;
 
@@ -41,7 +44,7 @@ export function invoiceTextIds(pattern: string, query: string) {
             .select({ id: invoices.id })
             .from(texte)
             .innerJoin(archivDateien, eq(archivDateien.id, texte.lexofficeVoucherFileId))
-            .innerJoin(invoices, eq(invoices.lexofficeVoucherId, archivDateien.voucherId))
+            .innerJoin(invoices, originalPdf())
             .where(textebeneTrifft(texte.text, anfrage)),
         ]),
   ];
@@ -67,8 +70,7 @@ export function invoiceFundstelle(query: string) {
       .select({ fund: textebeneFund(texte.text, query) })
       .from(texte)
       .innerJoin(archivDateien, eq(archivDateien.id, texte.lexofficeVoucherFileId))
-      .where(and(eq(archivDateien.voucherId, invoices.lexofficeVoucherId), textebeneTrifft(texte.text, anfrage)))
-      .orderBy(archivDateien.createdAt)
+      .where(and(originalPdf(), textebeneTrifft(texte.text, anfrage)))
       .limit(1);
     return sql<Fundstelle | null>`coalesce(${fund}, (${pdf}))`;
   };

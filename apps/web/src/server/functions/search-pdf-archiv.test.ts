@@ -36,8 +36,19 @@ describe.skipIf(!testDatabaseUrl)("Suche im Text der PDFs aus dem Umzug (Postgre
     importId = imp!.id as string;
   });
 
-  /** Archivbeleg mit PDF im Speicher; die Textebene steht direkt in file_texts, ausgelesen wird in textebene.test.ts */
-  async function archivbeleg(values: { number: string; type?: string; direction?: string; status?: string; date?: string; text: string | null }) {
+  /**
+   * Archivbeleg mit PDFs im Speicher, in dieser Reihenfolge angelegt (ohne `dateien` ein Original-PDF mit `text`); die
+   * Textebene steht direkt in file_texts, ausgelesen wird in textebene.test.ts
+   */
+  async function archivbeleg(values: {
+    number: string;
+    type?: string;
+    direction?: string;
+    status?: string;
+    date?: string;
+    text?: string | null;
+    dateien?: { role: "pdf" | "anhang"; text: string | null }[];
+  }) {
     const [voucher] = await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, due_date, status,
         contact_name, net, tax, gross, taxes, categories, payment, raw)
       values (${crypto.randomUUID()}, 'lexoffice', ${importId}, ${values.type ?? "purchaseinvoice"}, ${values.direction ?? "ausgabe"}, ${values.number},
@@ -46,11 +57,14 @@ describe.skipIf(!testDatabaseUrl)("Suche im Text der PDFs aus dem Umzug (Postgre
         ${values.status === "open" ? JSON.stringify({ status: "openRevenue", openAmount: 11900, paidDate: null, items: [] }) : null}::jsonb,
         ${JSON.stringify({ address: { name: "Altkunde GmbH" } })}::jsonb)
       returning id`;
-    const pdf = textPdf([values.text ?? ""]);
-    const sha256 = await storage.storeFile(pdf);
-    const [file] = await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size)
-      values (${voucher!.id}, 'pdf', ${`${values.number}.pdf`}, 'application/pdf', ${sha256}, ${pdf.byteLength}) returning id`;
-    await sql`insert into file_texts (lexoffice_voucher_file_id, source, text) values (${file!.id}, 'pdf-textebene', ${values.text})`;
+    for (const [i, datei] of (values.dateien ?? [{ role: "pdf", text: values.text ?? null }]).entries()) {
+      const pdf = textPdf([datei.text ?? ""]);
+      const sha256 = await storage.storeFile(pdf);
+      const [file] = await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size, created_at)
+        values (${voucher!.id}, ${datei.role}, ${`${values.number}-${i}.pdf`}, 'application/pdf', ${sha256}, ${pdf.byteLength}, now() + ${`${i} seconds`}::interval)
+        returning id`;
+      await sql`insert into file_texts (lexoffice_voucher_file_id, source, text) values (${file!.id}, 'pdf-textebene', ${datei.text})`;
+    }
     return voucher!.id as string;
   }
 
@@ -110,6 +124,33 @@ describe.skipIf(!testDatabaseUrl)("Suche im Text der PDFs aus dem Umzug (Postgre
       });
     }
     expect(await invoices.invoiceIdsByText("heizungsanlage", { includeDrafts: false })).toEqual([id]);
+  });
+
+  const rechnungMitAnhang = (dateien: { role: "pdf" | "anhang"; text: string }[]) =>
+    archivbeleg({ number: "RE-2024-19", type: "invoice", direction: "einnahme", status: "open", date: "2026-09-20", dateien });
+
+  it("findet eine übernommene Rechnung nur über ihr Original-PDF, nicht über einen Anhang aus dem Archiv", async () => {
+    const voucher = await rechnungMitAnhang([
+      { role: "pdf", text: "Rechnung RE-2024-19: Wartung der Heizungsanlage im Objekt Nord." },
+      { role: "anhang", text: "Interne Kalkulation Projekt Kranich, Marge 42 Prozent, nicht an den Kunden." },
+    ]);
+    const { id } = await archiv.takeOverLegacyItem(actor, voucher);
+
+    expect((await search.runCommandPaletteSearch("Heizungsanlage", "steuerberatung")).invoices.hits.map((hit) => hit.id)).toEqual([id]);
+    // Den Anhang sieht nur, wer das Umzugsarchiv sieht
+    expect((await search.runCommandPaletteSearch("Kalkulation Kranich", "steuerberatung")).invoices.hits).toEqual([]);
+    expect(await invoices.invoiceIdsByText("Kranich", { includeDrafts: false })).toEqual([]);
+  });
+
+  it("zeigt als Fundstelle das Original-PDF, auch wenn ein früher angelegter Anhang ebenfalls passt", async () => {
+    const voucher = await rechnungMitAnhang([
+      { role: "anhang", text: "Stundenzettel Heizungsanlage Objekt Nord, Monteur Huber." },
+      { role: "pdf", text: "Rechnung RE-2024-19: Wartung der Heizungsanlage im Objekt Nord." },
+    ]);
+    const { id } = await archiv.takeOverLegacyItem(actor, voucher);
+    expect((await search.runCommandPaletteSearch("Heizungsanlage", "inhaber")).invoices.hits.map((hit) => [hit.id, hit.fundstelle])).toEqual([
+      [id, "PDF: … RE-2024-19: Wartung der Heizungsanlage im Objekt Nord."],
+    ]);
   });
 
   type Knoten = { "Node Type": string; "Relation Name"?: string; "Index Name"?: string; Filter?: string; Plans?: Knoten[] };

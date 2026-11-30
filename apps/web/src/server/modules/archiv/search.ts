@@ -47,7 +47,7 @@ function archivPdfFund(ziel: keyof typeof PDF_QUELLEN, id: AnyColumn, query: str
     .from(texte)
     .innerJoin(dateien, eq(dateien.id, spalte))
     .where(and(eq(besitzer, id), textebeneTrifft(texte.text, anfrage)))
-    .orderBy(dateien.createdAt)
+    .orderBy(dateien.createdAt, dateien.id)
     .limit(1)})`;
 }
 

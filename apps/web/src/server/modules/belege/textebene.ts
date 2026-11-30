@@ -27,9 +27,15 @@ const auftragsDateien = schema.legacyOrderFiles;
 export type TextQuelle = "beleg" | "archivbeleg" | "auftrag";
 
 /** Spalte der Quelle in `file_texts`, genau eine ist gesetzt */
-const QUELLSPALTE = { beleg: ft.documentId, archivbeleg: ft.lexofficeVoucherFileId, auftrag: ft.legacyOrderFileId } as const;
-const quellWert = (quelle: TextQuelle, id: string) =>
-  quelle === "beleg" ? { documentId: id } : quelle === "archivbeleg" ? { lexofficeVoucherFileId: id } : { legacyOrderFileId: id };
+const QUELLSPALTE = { beleg: ft.documentId, archivbeleg: ft.lexofficeVoucherFileId, auftrag: ft.legacyOrderFileId } as const satisfies Record<
+  TextQuelle,
+  unknown
+>;
+const QUELLWERT: Record<TextQuelle, (id: string) => Partial<typeof ft.$inferInsert>> = {
+  beleg: (id) => ({ documentId: id }),
+  archivbeleg: (id) => ({ lexofficeVoucherFileId: id }),
+  auftrag: (id) => ({ legacyOrderFileId: id }),
+};
 
 /**
  * Speichert die Textebene einer Datei. Ein vorhandener Eintrag einer anderen Herkunft weicht nur, wenn die Textebene
@@ -50,7 +56,7 @@ async function eintragen(quelle: TextQuelle, id: string, { text, gekuerzt }: Pdf
   await withActor(AKTEUR, (tx) =>
     tx
       .insert(ft)
-      .values({ ...quellWert(quelle, id), source: HERKUNFT_TEXTEBENE, text, truncated: gekuerzt })
+      .values({ ...QUELLWERT[quelle](id), source: HERKUNFT_TEXTEBENE, text, truncated: gekuerzt })
       .onConflictDoUpdate({
         target: QUELLSPALTE[quelle],
         set: { source: HERKUNFT_TEXTEBENE, text, truncated: gekuerzt, updatedAt: new Date() },
