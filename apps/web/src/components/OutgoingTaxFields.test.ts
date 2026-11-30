@@ -45,7 +45,7 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
 
   it("lässt Kleinunternehmer § 19, eigene Befreiungen und geklärte Auslandsfälle wählen", () => {
     const select = treatmentSelect(render());
-    for (const value of ["kleinunternehmer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige"]) {
+    for (const value of ["kleinunternehmer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige", "nicht_steuerbar"]) {
       expect(select).toContain(`value="${value}"`);
     }
     for (const value of ["regulaer", "ig_lieferung", "ausfuhr"]) expect(select).not.toContain(`value="${value}"`);
@@ -77,7 +77,7 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
 
   it("bietet ohne Kleinunternehmerstatus die regulären Behandlungen und keine neue §-19-Auswahl an", () => {
     const select = treatmentSelect(render({ treatment: "regulaer", kleinunternehmer: false }));
-    for (const value of ["regulaer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige", "ig_lieferung", "ausfuhr"]) {
+    for (const value of ["regulaer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige", "ig_lieferung", "ausfuhr", "nicht_steuerbar"]) {
       expect(select).toContain(`value="${value}"`);
     }
     expect(select).not.toContain('value="kleinunternehmer"');
