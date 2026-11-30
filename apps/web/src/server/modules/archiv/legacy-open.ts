@@ -189,7 +189,15 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     paidAfter: v.date <= cutoff ? state.paidAfter : 0,
     takenOver,
     blocker:
-      blockerFor(v, { state, cutoff, hasPdf: withFile.has(v.id), fileState: fileStates.get(v.id) ?? null, accountKinds: accountKindsOf(v), rechtsform }) ??
+      blockerFor(v, {
+        state,
+        cutoff,
+        hasPdf: withFile.has(v.id),
+        fileState: fileStates.get(v.id) ?? null,
+        accountKinds: accountKindsOf(v),
+        rechtsform,
+        effectiveGross: v.effectiveGross,
+      }) ??
       (!takenOver && journalCovered.has(v.id)
         ? "Quelljournal bereits übernommen: Forderungen und Verbindlichkeiten vor einer weiteren Eröffnungsbuchung abgleichen."
         : v.source === "import" && !v.dueDate
