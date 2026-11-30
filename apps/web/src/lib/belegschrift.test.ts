@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { LETTERHEAD_FONTS, type LetterheadFont } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { BELEGSCHRIFT_DATEIEN, belegFamilie, istBelegschrift, schriftDesEintrags, schriftGruppen } from "./belegschrift.ts";
+import { BELEGSCHRIFT_DATEIEN, belegFamilie, istBelegschrift, schriftDesEintrags, schriftGruppen, teilmengeDatei } from "./belegschrift.ts";
 
 const SCHRIFTEN = Object.keys(LETTERHEAD_FONTS) as LetterheadFont[];
 
@@ -32,8 +32,8 @@ describe("Auswahl der Belegschrift", () => {
   });
 
   it("fällt auf die passende Gattung zurück, solange die Datei lädt", () => {
-    expect(belegFamilie("lora")).toBe('"Beleg Lora", serif');
-    expect(belegFamilie("inter")).toBe('"Beleg Inter", sans-serif');
+    expect(belegFamilie("lora")).toBe('"Belegschrift I", serif');
+    expect(belegFamilie("inter")).toBe('"Belegschrift F", sans-serif');
   });
 });
 
@@ -41,18 +41,25 @@ describe("Schriftdateien der Belege im Browser", () => {
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 
   it.each(SCHRIFTEN)("%s hat Normal und SemiBold, beide aus ihrer Teilmenge", (font) => {
-    for (const [gewicht, datei] of [
-      ["400", BELEGSCHRIFT_DATEIEN[font].normal],
-      ["600", BELEGSCHRIFT_DATEIEN[font].semibold],
+    const { familie } = BELEGSCHRIFT_DATEIEN[font];
+    for (const [gewicht, schnitt, quelle] of [
+      ["400", "Regular", BELEGSCHRIFT_DATEIEN[font].normal],
+      ["600", "SemiBold", BELEGSCHRIFT_DATEIEN[font].semibold],
     ] as const) {
-      const regel = new RegExp(
-        `@font-face \\{ font-family: "Beleg ${LETTERHEAD_FONTS[font].name}"; font-style: normal; font-weight: ${gewicht};[^}]*url\\("([^"]+)"\\)`,
-      ).exec(css);
+      const regel = new RegExp(`@font-face \\{ font-family: "${familie}"; font-style: normal; font-weight: ${gewicht};[^}]*url\\("([^"]+)"\\)`).exec(css);
       expect(regel, `${font} ${gewicht}`).not.toBeNull();
-      expect(regel![1]).toBe(`./fonts/beleg/${datei}.woff2`);
+      expect(regel![1]).toBe(`./fonts/beleg/${teilmengeDatei(font, schnitt)}.woff2`);
       expect(existsSync(new URL(regel![1]!, new URL("../styles.css", import.meta.url)))).toBe(true);
       // Die Teilmenge stammt aus einer Datei, die Typst auch einbettet
-      expect(existsSync(new URL(`../../../../packages/einvoice/fonts/${datei}.ttf`, import.meta.url))).toBe(true);
+      expect(existsSync(new URL(`../../../../packages/einvoice/fonts/${quelle}.ttf`, import.meta.url))).toBe(true);
+    }
+  });
+
+  it("nennt in Familie und Dateiname keinen reservierten Namen einer Schrift (SIL OFL, Lora und Source)", () => {
+    for (const font of SCHRIFTEN) {
+      for (const name of [BELEGSCHRIFT_DATEIEN[font].familie, teilmengeDatei(font, "Regular"), teilmengeDatei(font, "SemiBold")]) {
+        expect(name).not.toMatch(/lora|source/i);
+      }
     }
   });
 });

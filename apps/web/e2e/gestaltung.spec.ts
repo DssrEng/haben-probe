@@ -665,7 +665,9 @@ test("Schrift: Probe per Maus und Pfeiltasten im Blatt, Esc und Zuklappen nehmen
   expect(violations.map((v) => v.id)).toEqual([]);
   // Jeder Eintrag steht in seiner Schrift; die Probezeile darunter gehört nicht zum Namen
   await expect(optionen.getByRole("option", { name: "Lora", exact: true })).toHaveCount(1);
-  expect(await optionen.locator(".belegschrift", { hasText: "Lora" }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Beleg Lora");
+  expect(await optionen.locator(".belegschrift", { hasText: "Lora" }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain('"Belegschrift I"');
+  // Die Teilmenge von Lora ist geladen, nicht nur genannt
+  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Belegschrift I"'))).toBe(true);
 
   await optionen.getByRole("option", { name: "Lora", exact: true }).hover();
   await expect.poll(() => gesetzt(page)).not.toBe(gewaehlt);
