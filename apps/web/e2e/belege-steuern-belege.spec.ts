@@ -1604,7 +1604,7 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
   await schuldner.selectOption("eu");
   await expect(haekchen).toBeVisible();
   await expect(haekchen).not.toBeChecked();
-  await expect(haekchen).toHaveAccessibleDescription(/gleichmäßig auf die Monate/);
+  await expect(haekchen).toHaveAccessibleDescription(/verteilt Netto und Steuer gleichmäßig/);
   await schuldner.selectOption("drittland");
   await expect(haekchen).toHaveCount(0);
   await schuldner.selectOption("eu");
