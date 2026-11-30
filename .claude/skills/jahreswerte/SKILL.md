@@ -81,4 +81,4 @@ Neu genutzte Nummern können mit bestehenden eigenen Konten kollidieren (Konvent
 
 ## Abschlussbericht
 
-Issue, Pull Request, je Wert die Quelle, was offen blieb und warum.
+Issue, Pull Request, je Wert die Quelle, was offen blieb und warum. Der Workflow schließt keine Issues: Der Pull Request mit den Werten nennt neben `pap-<Jahr>` bzw. `sv-<Jahr>` auch das Issue `…-fehlt` mit `Umgesetzt #…`.

@@ -128,9 +128,9 @@ test("Zugangsdaten speichern: Schlüssel gespeichert, Freigabe fehlt noch", asyn
   await karte().getByLabel("Gemeinsames Geheimnis").fill("e2e-geheimnis");
   // Ab dem Vormonat: Das Fenster des Abrufs beginnt um Mitternacht UTC am Ersten, der Monat zählt nach deutscher Zeit. In der
   // ersten Stunde eines Monats läge der Beginn sonst noch in der Zukunft, und der Verkauf von eben fiele heraus.
-  const [jahr, monat] = currentDay().split("-").map(Number) as [number, number];
-  const vormonat = new Date(Date.UTC(jahr, monat - 2, 1)).toISOString().slice(0, 7);
-  await karte().getByLabel("Abruf ab Monat").fill(vormonat);
+  const [year, month] = currentDay().split("-").map(Number) as [number, number];
+  const previousMonth = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+  await karte().getByLabel("Abruf ab Monat").fill(previousMonth);
   await karte().getByRole("button", { name: "Speichern" }).click();
 
   await expect(karte().getByText("Zugang gespeichert. Jetzt verbinden, damit Etsy die Freigabe zeigt.")).toBeVisible();

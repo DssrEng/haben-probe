@@ -9,9 +9,9 @@ import { befund, type Ergebnis, SKILL_JAHRESWERTE, zusammen } from "./abruf.ts";
 
 export interface YearStartState {
   today: Date;
-  /** Jahre mit PAP in `PAP_JAHRE` (packages/core/src/lohnsteuer/index.ts) */
+  /** Jahre mit PAP, `LOHNSTEUER_JAHRE` (packages/core/src/lohnsteuer/index.ts) */
   papYears: readonly number[];
-  /** Jahre mit Werten in `SV_JAHRE` (packages/core/src/sozialversicherung/index.ts) */
+  /** Jahre mit Sozialversicherungswerten, `SOZIALVERSICHERUNG_JAHRE` (packages/core/src/sozialversicherung/index.ts) */
   svYears: readonly number[];
 }
 
@@ -35,7 +35,7 @@ export function checkYearStart(state: YearStartState): Ergebnis {
         text: [
           `Haben hat noch keine Werte ${year} (\`SV_JAHRE\` in \`packages/core/src/sozialversicherung/index.ts\`). Ab dem 1. Januar ${year} rechnet Haben ohne sie keine Sozialversicherung, und der Jahreswechsel-Test in \`packages/core/src/sozialversicherung/sozialversicherung.test.ts\` schlägt in der CI fehl.`,
           "",
-          `Ist die Sozialversicherungsrechengrößen-Verordnung schon auf gesetze-im-internet.de, steht dazu ein eigenes Issue \`[jahreswerte:sv-${year}]\`. Der Faktor F erscheint meist erst Mitte Dezember im Bundesanzeiger. Schritte in [Skill jahreswerte, „Sozialversicherung“](${SKILL_JAHRESWERTE}#sozialversicherung).`,
+          `Ist die Sozialversicherungsrechengrößen-Verordnung schon auf gesetze-im-internet.de, steht dazu ein eigenes Issue \`[jahreswerte:sv-${year}]\`. Der Faktor F kommt oft erst im Dezember (2026: BAnz AT 18.12.2025 B5). Schritte in [Skill jahreswerte, „Sozialversicherung“](${SKILL_JAHRESWERTE}#sozialversicherung).`,
         ].join("\n"),
       }),
     ),

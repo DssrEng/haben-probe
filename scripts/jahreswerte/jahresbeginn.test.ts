@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkYearStart } from "./jahresbeginn.ts";
 
-const DEZEMBER = new Date("2026-12-01T08:00:00Z");
+const DECEMBER = new Date("2026-12-01T08:00:00Z");
 
 describe("Werte des nächsten Jahres im Dezember", () => {
   it("meldet vor Dezember nichts", () => {
@@ -9,7 +9,7 @@ describe("Werte des nächsten Jahres im Dezember", () => {
   });
 
   it("meldet ab Dezember PAP und Sozialversicherung des nächsten Jahres getrennt, auch ohne Veröffentlichung", () => {
-    const e = checkYearStart({ today: DEZEMBER, papYears: [2026], svYears: [2026] });
+    const e = checkYearStart({ today: DECEMBER, papYears: [2026], svYears: [2026] });
     expect(e.warnungen).toEqual([]);
     expect(e.befunde.map((b) => [b.schluessel, b.titel])).toEqual([
       ["pap-2027-fehlt", "Lohnsteuer-PAP 2027 fehlt in Haben"],
@@ -22,8 +22,8 @@ describe("Werte des nächsten Jahres im Dezember", () => {
   });
 
   it("meldet nur, was fehlt", () => {
-    expect(checkYearStart({ today: DEZEMBER, papYears: [2026, 2027], svYears: [2026] }).befunde.map((b) => b.schluessel)).toEqual(["sv-2027-fehlt"]);
-    expect(checkYearStart({ today: DEZEMBER, papYears: [2026, 2027], svYears: [2026, 2027] }).befunde).toEqual([]);
+    expect(checkYearStart({ today: DECEMBER, papYears: [2026, 2027], svYears: [2026] }).befunde.map((b) => b.schluessel)).toEqual(["sv-2027-fehlt"]);
+    expect(checkYearStart({ today: DECEMBER, papYears: [2026, 2027], svYears: [2026, 2027] }).befunde).toEqual([]);
   });
 
   it("meldet im Januar nichts mehr; dann schlägt der Jahreswechsel-Test in der CI fehl", () => {
