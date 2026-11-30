@@ -27,7 +27,7 @@ import { abgearbeitet } from "./warten.ts";
 import { ericSenden } from "./elster-senden.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, gesperrtBisNeuGeladen, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { TAX_TREATMENTS } from "@haben/core";
-import { auswaehlen } from "./auswahl.ts";
+import { pickOption } from "./pick-option.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -373,7 +373,7 @@ test("Zusammenfassende Meldung: Leistung ins EU-Ausland, Quartal prüfen und tes
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Donaublick GmbH · Wien");
   await page.getByLabel("Rechnungsdatum").fill(`${next}-02-10`);
-  await auswaehlen(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.reverse_charge.label);
+  await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.reverse_charge.label);
   // Der Paragraf steht im Hinweis unter der Auswahl, nicht im Namen der Auswahl
   await expect(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true })).toHaveAccessibleDescription(/sonstige Leistungen, § 3 Abs\. 9 UStG/);
   await page.getByLabel("Beschreibung Position 1").fill("Beratung Cloud-Architektur");
@@ -415,7 +415,7 @@ test("Innergemeinschaftliche Lieferung: Kz 41 in der Voranmeldung und Umsatzart 
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Donaublick GmbH · Wien");
   await page.getByLabel("Rechnungsdatum").fill(`${next}-05-12`);
-  await auswaehlen(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.ig_lieferung.label);
+  await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.ig_lieferung.label);
   await expect(page.getByText(/Gelangensnachweis \(§ 17a UStDV\)/)).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true })).toHaveAccessibleDescription(/§ 4 Nr\. 1 Buchst\. b, § 6a UStG/);
   await page.getByLabel("Beschreibung Position 1").fill("Industrierechner");
