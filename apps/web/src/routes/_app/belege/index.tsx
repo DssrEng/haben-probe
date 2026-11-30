@@ -36,7 +36,12 @@ export const Route = createFileRoute("/_app/belege/")({
   // in den Deps, damit sie allein nicht neu lädt: Passen alle Belege des Filters unter die Grenze, schickt der Server sie
   // ohne Suche, und der Browser sucht darin. Sonst lädt `useBelegSuche` neu, und der Server sucht (#2243)
   loaderDeps: ({ search: { status, sort, dir } }) => ({ status, sort, dir }),
-  loader: ({ deps, location }) => getDocuments({ data: { ...deps, suche: adresse.parse(location.search).suche } }),
+  loader: {
+    handler: ({ deps, location }) => getDocuments({ data: { ...deps, suche: adresse.parse(location.search).suche } }),
+    // Über der Grenze kann der Eintrag im Cache die Treffer einer anderen Suche halten: Beim Betreten wartet die Seite auf
+    // die neue Liste, statt ihn bis dahin zu zeigen
+    staleReloadMode: "blocking",
+  },
   head: () => ({ meta: [{ title: "Belege · Haben" }] }),
   component: DocumentsPage,
 });
