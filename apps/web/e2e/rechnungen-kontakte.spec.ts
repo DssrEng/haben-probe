@@ -26,7 +26,7 @@ import { receiptJpeg } from "./belegbild.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { eingabeNachAktion, fokusNachFehlschlag } from "./felder-sperre.ts";
 import { TAX_TREATMENTS } from "@haben/core";
-import { aktion, auswaehlen } from "./auswahl.ts";
+import { footerAction, pickOption } from "./pick-option.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -253,18 +253,18 @@ test("Abschlag: Anzahlung ist Vorgabe, erbrachte Teilleistung braucht ein Leistu
   await erbracht.uncheck();
   await expect(page.getByLabel("Leistung von", { exact: true })).not.toHaveAttribute("required");
   for (const treatment of ["reverse_charge", "ig_lieferung", "drittland"] as const) {
-    await auswaehlen(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS[treatment].label);
+    await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS[treatment].label);
     await expect(erbracht).toHaveAccessibleDescription(
       "Für diese Steuerbehandlung gelten die bisherigen Meldezeitpunkte; die Zahlungsregel für inländische Anzahlungen gilt hier nicht.",
     );
   }
   for (const treatment of ["ausfuhr", "steuerfrei"] as const) {
-    await auswaehlen(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS[treatment].label);
+    await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS[treatment].label);
     await expect(erbracht).toHaveAccessibleDescription(
       "Steuerfreie Anzahlung ohne Umsatzsteuerausweis. Der Meldezeitpunkt richtet sich nach Zahlung und Schlussleistung.",
     );
   }
-  await auswaehlen(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.regulaer.label);
+  await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.regulaer.label);
 });
 
 test("Kontaktseite: Rechnungen des Kunden mit Summe je Jahr (#587)", async () => {
@@ -855,7 +855,7 @@ test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen
 
   // Neuer Kunde mit dem getippten Namen, die Eingaben der Vorlage bleiben
   await kunde.fill("Vorlagenkunde GmbH");
-  await aktion(page, "„Vorlagenkunde GmbH“ als neuen Kunden anlegen").click();
+  await footerAction(page, "„Vorlagenkunde GmbH“ als neuen Kunden anlegen").click();
   const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
   await expect(dialog.getByLabel("Name oder Firma")).toHaveValue("Vorlagenkunde GmbH");
   await expect(dialog.getByLabel("Kunde", { exact: true })).toBeChecked();

@@ -2,24 +2,24 @@ import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { Icon, type IconName } from "./Icon.tsx";
 
 /**
- * Endbereich im Feld von Combobox und Auswahl: Symbolknöpfe vor dem Pfeil, der immer ganz rechts steht. `feldEndeStil`
- * gehört an die Hülle des Felds und reserviert rechts Platz je Symbol (`--feld-symbole`, styles.css), damit weder Wert
+ * Endbereich im Feld von Combobox und Auswahl: Symbolknöpfe vor dem Pfeil, der immer ganz rechts steht. `fieldEndStyle`
+ * gehört an die Hülle des Felds und reserviert rechts Platz je Symbol (`--field-icons`, styles.css), damit weder Wert
  * noch Platzhalter darunter laufen; beide enden mit Auslassungszeichen. Die Zahl steht als Text, sonst hängt React „px“ an
  * und `calc` in styles.css wird ungültig.
  */
-export const feldEndeStil = (symbole: readonly ReactNode[]): CSSProperties | undefined =>
-  symbole.length > 0 ? ({ "--feld-symbole": String(symbole.length) } as CSSProperties) : undefined;
+export const fieldEndStyle = (icons: readonly ReactNode[]): CSSProperties | undefined =>
+  icons.length > 0 ? ({ "--field-icons": String(icons.length) } as CSSProperties) : undefined;
 
-export function FeldEnde({ symbole }: { symbole: readonly ReactNode[] }) {
-  if (symbole.length === 0) return null;
-  return <div className="feld-ende">{symbole}</div>;
+export function FieldEnd({ icons }: { icons: readonly ReactNode[] }) {
+  if (icons.length === 0) return null;
+  return <div className="field-end">{icons}</div>;
 }
 
 /**
  * Ein Symbolknopf im Endbereich, etwa „Kontakt bearbeiten“; Klickfläche 24px, auf Touchgeräten 44px. Der Name steht in
  * `label`. `onClick` bekommt den Klick, etwa um nach einem Dialog den Fokus an den Knopf zurückzugeben.
  */
-export function FeldSymbol({
+export function FieldIcon({
   label,
   icon,
   onClick,
@@ -36,7 +36,7 @@ export function FeldSymbol({
   return (
     <button
       type="button"
-      className="feld-symbol"
+      className="field-icon"
       aria-label={label}
       aria-busy={busy || undefined}
       disabled={disabled}

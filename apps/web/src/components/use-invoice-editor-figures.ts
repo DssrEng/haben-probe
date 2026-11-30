@@ -24,7 +24,7 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
         ustId: c.ustId,
         isCustomer: c.isCustomer,
         isSupplier: false,
-        zuletzt: c.zuletzt ?? null,
+        lastUsed: c.lastUsed ?? null,
       })),
     [contacts],
   );

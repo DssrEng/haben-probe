@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMBOBOX_LIMIT, defaultRow, listKey, moveActive, sameEntry, searchOptions, trefferBereiche } from "./combobox.ts";
+import { COMBOBOX_LIMIT, defaultRow, listKey, moveActive, sameEntry, searchOptions, matchRanges } from "./combobox.ts";
 
 interface Kunde {
   name: string;
@@ -129,7 +129,7 @@ describe("moveActive", () => {
 
 describe("listKey", () => {
   // Offene Liste mit drei Treffern und zwei Aktionen der Fußzeile dahinter, der zweite Treffer aktiv
-  const offen = { open: true, active: 1, rows: 5, aktionAb: 3, commitOnTab: true };
+  const offen = { open: true, active: 1, rows: 5, actionsFrom: 3, commitOnTab: true };
   const zu = { ...offen, open: false };
 
   it("öffnet mit den Pfeilen eine geschlossene Liste und bewegt in einer offenen", () => {
@@ -147,9 +147,9 @@ describe("listKey", () => {
   });
 
   it("erreicht ohne Treffer gleich die Aktion", () => {
-    const leer = { ...offen, active: -1, rows: 1, aktionAb: 0 };
-    expect(listKey("ArrowDown", false, leer)).toEqual({ action: "move", row: 0, prevent: true });
-    expect(listKey("Tab", false, { ...leer, active: 0 })).toBeNull();
+    const empty = { ...offen, active: -1, rows: 1, actionsFrom: 0 };
+    expect(listKey("ArrowDown", false, empty)).toEqual({ action: "move", row: 0, prevent: true });
+    expect(listKey("Tab", false, { ...empty, active: 0 })).toBeNull();
   });
 
   it("lässt Pos1, Ende und Bild auf und ab im Feld: Sie bewegen die Einfügemarke", () => {
@@ -187,41 +187,41 @@ describe("listKey", () => {
   });
 });
 
-describe("trefferBereiche", () => {
+describe("matchRanges", () => {
   it("findet das Getippte im Namen, auch mit Umlaut, ß und anderer Schreibung", () => {
-    expect(trefferBereiche("Hofbräu Events GmbH", "bra")).toEqual([[3, 6]]);
-    expect(trefferBereiche("Kaffeerösterei Brandt", "BRA")).toEqual([[15, 18]]);
-    expect(trefferBereiche("Musterstraße 12", "strasse")).toEqual([[6, 12]]);
+    expect(matchRanges("Hofbräu Events GmbH", "bra")).toEqual([[3, 6]]);
+    expect(matchRanges("Kaffeerösterei Brandt", "BRA")).toEqual([[15, 18]]);
+    expect(matchRanges("Musterstraße 12", "strasse")).toEqual([[6, 12]]);
   });
 
   it("nimmt ein ß ganz, auch wenn nur sein erstes s getippt ist", () => {
-    expect(trefferBereiche("Maß", "mas")).toEqual([[0, 3]]);
+    expect(matchRanges("Maß", "mas")).toEqual([[0, 3]]);
   });
 
   it("zeigt jedes Wort der Suche an seiner ersten Stelle, sortiert und zusammengelegt", () => {
-    expect(trefferBereiche("Elbe Verlag GmbH", "gmbh elbe")).toEqual([
+    expect(matchRanges("Elbe Verlag GmbH", "gmbh elbe")).toEqual([
       [0, 4],
       [12, 16],
     ]);
-    expect(trefferBereiche("Brandner", "bran rand")).toEqual([[0, 5]]);
+    expect(matchRanges("Brandner", "bran rand")).toEqual([[0, 5]]);
   });
 
   it("gibt nichts zurück für eine leere Suche oder ein Wort, das nur in anderen Feldern steht", () => {
-    expect(trefferBereiche("Atelier Fuchs", "  ")).toEqual([]);
-    expect(trefferBereiche("Atelier Fuchs", "Bremen")).toEqual([]);
+    expect(matchRanges("Atelier Fuchs", "  ")).toEqual([]);
+    expect(matchRanges("Atelier Fuchs", "Bremen")).toEqual([]);
   });
 
   it("schneidet kein Zeichen außerhalb der Grundebene", () => {
-    expect(trefferBereiche("🍰 Café", "cafe")).toEqual([[3, 7]]);
+    expect(matchRanges("🍰 Café", "cafe")).toEqual([[3, 7]]);
   });
 
   it("nimmt ein zerlegtes Zeichen samt Akzent, etwa „é“ als e und U+0301 aus einer E-Rechnung", () => {
-    expect(trefferBereiche("Café Bar", "cafe")).toEqual([[0, 5]]);
-    expect(trefferBereiche("Müller GmbH", "mu")).toEqual([[0, 3]]);
+    expect(matchRanges("Café Bar", "cafe")).toEqual([[0, 5]]);
+    expect(matchRanges("Müller GmbH", "mu")).toEqual([[0, 3]]);
   });
 
   it("markiert wie die Suche auch Namen, deren Kleinschreibung vom Wortende abhängt (griechisches Schluss-Sigma)", () => {
-    expect(trefferBereiche("ΝΙΚΟΣ", "ΝΙΚΟΣ")).toEqual([[0, 5]]);
-    expect(trefferBereiche("Νίκος Παπαδόπουλος", "νικος")).toEqual([[0, 5]]);
+    expect(matchRanges("ΝΙΚΟΣ", "ΝΙΚΟΣ")).toEqual([[0, 5]]);
+    expect(matchRanges("Νίκος Παπαδόπουλος", "νικος")).toEqual([[0, 5]]);
   });
 });

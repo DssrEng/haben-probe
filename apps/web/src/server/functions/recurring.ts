@@ -1,7 +1,7 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { kontakteZuletzt, listContacts, listTextBlocks, listUnits, loadCompany } from "../modules/stammdaten/index.ts";
+import { contactsLastUsed, listContacts, listTextBlocks, listUnits, loadCompany } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
   createRecurring,
@@ -19,12 +19,12 @@ import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
 async function formContext() {
-  const [company, textBlocks, units, contacts, zuletzt] = await Promise.all([
+  const [company, textBlocks, units, contacts, lastUsed] = await Promise.all([
     loadCompany(),
     listTextBlocks(),
     listUnits(),
     listContacts(),
-    kontakteZuletzt("kunde"),
+    contactsLastUsed("kunde"),
   ]);
   return {
     textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
@@ -40,7 +40,7 @@ async function formContext() {
       ustId: c.ustId,
       isCustomer: c.isCustomer,
       isSupplier: c.isSupplier,
-      zuletzt: zuletzt.get(c.id) ?? null,
+      lastUsed: lastUsed.get(c.id) ?? null,
     })),
     defaults: { paymentTermDays: company.paymentTermDays, format: company.defaultFormat, kleinunternehmer: company.kleinunternehmer },
     today: today(),

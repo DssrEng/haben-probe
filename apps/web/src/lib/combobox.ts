@@ -5,13 +5,13 @@ export interface SearchResult<T> {
   hits: T[];
   /** Alle Treffer vor der Begrenzung */
   total: number;
-  /** Überschriften über den Treffern: Die Gruppen teilen `hits` der Reihe nach, je `anzahl` Einträge */
-  gruppen?: readonly TrefferGruppe[];
+  /** Überschriften über den Treffern: Die Gruppen teilen `hits` der Reihe nach, je `count` Einträge */
+  groups?: readonly HitGroup[];
 }
 
-export interface TrefferGruppe {
-  titel: string;
-  anzahl: number;
+export interface HitGroup {
+  title: string;
+  count: number;
 }
 
 /** Vergleichsform: „Müller“ findet sich auch mit „muller“, „Maß“ mit „mass“ */
@@ -89,12 +89,12 @@ type ListKeyStep = { prevent: boolean; stop?: true } & ({ action: "open" | "clos
  * Tasten nach dem WAI-ARIA-Muster der Combobox: Pfeile öffnen und bewegen, mit Umlauf über die Treffer hinaus in die
  * Aktionen der Fußzeile, Alt+Pfeil öffnet und schließt, Enter übernimmt oder löst die Aktion aus (schickt aber nie das
  * Formular ab), Escape schließt, Tab übernimmt nur mit commitOnTab und nie eine Aktion. `rows` zählt Treffer und Aktionen,
- * die Aktionen beginnen bei `aktionAb`. null heißt: Die Liste verbraucht die Taste nicht.
+ * die Aktionen beginnen bei `actionsFrom`. null heißt: Die Liste verbraucht die Taste nicht.
  */
 export function listKey(
   key: string,
   altKey: boolean,
-  { open, active, rows, aktionAb, commitOnTab }: { open: boolean; active: number; rows: number; aktionAb: number; commitOnTab: boolean },
+  { open, active, rows, actionsFrom, commitOnTab }: { open: boolean; active: number; rows: number; actionsFrom: number; commitOnTab: boolean },
 ): ListKeyStep | null {
   if (key === "ArrowDown" || key === "ArrowUp") {
     if (altKey) return { action: key === "ArrowDown" ? "open" : "close", prevent: true };
@@ -104,7 +104,7 @@ export function listKey(
   if (!open) return null;
   if (key === "Enter") return active >= 0 ? { action: "commit", row: active, prevent: true } : { action: "close", prevent: true };
   if (key === "Escape") return { action: "close", prevent: true, stop: true };
-  if (key === "Tab" && commitOnTab && active >= 0 && active < aktionAb) return { action: "commit", row: active, prevent: false };
+  if (key === "Tab" && commitOnTab && active >= 0 && active < actionsFrom) return { action: "commit", row: active, prevent: false };
   return null;
 }
 
@@ -113,40 +113,40 @@ export function listKey(
  * zusammengelegt. Verglichen wird wie in `searchOptions` („bra“ findet „Bräu“, „strasse“ findet „Straße“); die Stellen
  * zeigen auf die Zeichen, wie sie dastehen. Je Wort zählt die erste Stelle.
  */
-export function trefferBereiche(text: string, query: string): [number, number][] {
+export function matchRanges(text: string, query: string): [number, number][] {
   // Das Schluss-Sigma hängt beim Kleinschreiben am Wortende („ΝΙΚΟΣ“ → „νικος“), Zeichen für Zeichen wird es σ: beides gleich
-  const sigma = (text: string) => text.replace(/ς/g, "σ");
-  const terms = sigma(normalize(query)).split(/\s+/).filter(Boolean);
+  const foldSigma = (text: string) => text.replace(/ς/g, "σ");
+  const terms = foldSigma(normalize(query)).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [];
   // Vergleichsform Zeichen für Zeichen, dazu je Zeichen der Vergleichsform Anfang und Ende des Zeichens im Text
-  let vergleich = "";
-  const anfaenge: number[] = [];
-  const enden: number[] = [];
-  let stelle = 0;
-  for (const zeichen of text) {
-    const form = sigma(normalize(zeichen));
+  let folded = "";
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let pos = 0;
+  for (const char of text) {
+    const form = foldSigma(normalize(char));
     // Ein Akzent als eigenes Zeichen (zerlegt, NFD) fällt in der Vergleichsform weg; er gehört zum Zeichen davor
-    if (form === "" && enden.length > 0) {
-      const davor = anfaenge.at(-1);
-      for (let i = enden.length - 1; i >= 0 && anfaenge[i] === davor; i--) enden[i] = stelle + zeichen.length;
+    if (form === "" && ends.length > 0) {
+      const prevStart = starts.at(-1);
+      for (let i = ends.length - 1; i >= 0 && starts[i] === prevStart; i--) ends[i] = pos + char.length;
     }
-    vergleich += form;
+    folded += form;
     for (let i = 0; i < form.length; i++) {
-      anfaenge.push(stelle);
-      enden.push(stelle + zeichen.length);
+      starts.push(pos);
+      ends.push(pos + char.length);
     }
-    stelle += zeichen.length;
+    pos += char.length;
   }
-  const bereiche = terms.flatMap((term): [number, number][] => {
-    const anfang = vergleich.indexOf(term);
+  const ranges = terms.flatMap((term): [number, number][] => {
+    const start = folded.indexOf(term);
     // Trifft das Wort nur einen Teil eines Zeichens („s“ aus „ß“), zählt das ganze Zeichen
-    return anfang < 0 ? [] : [[anfaenge[anfang]!, enden[anfang + term.length - 1]!]];
+    return start < 0 ? [] : [[starts[start]!, ends[start + term.length - 1]!]];
   });
-  bereiche.sort((a, b) => a[0] - b[0]);
-  return bereiche.reduce<[number, number][]>((zusammen, bereich) => {
-    const letzter = zusammen.at(-1);
-    if (letzter && bereich[0] <= letzter[1]) letzter[1] = Math.max(letzter[1], bereich[1]);
-    else zusammen.push([...bereich]);
-    return zusammen;
+  ranges.sort((a, b) => a[0] - b[0]);
+  return ranges.reduce<[number, number][]>((merged, range) => {
+    const last = merged.at(-1);
+    if (last && range[0] <= last[1]) last[1] = Math.max(last[1], range[1]);
+    else merged.push([...range]);
+    return merged;
   }, []);
 }

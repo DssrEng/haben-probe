@@ -15,7 +15,7 @@ import {
   trefferliste,
   ueberSchnellsuche,
 } from "./einrichtung.ts";
-import { aktion } from "./auswahl.ts";
+import { footerAction } from "./pick-option.ts";
 import { LAPTOP, sichtbar } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
@@ -1216,7 +1216,7 @@ test("Lieferant im Kontaktverzeichnis und im Beleg auswählen", async ({ browser
   await page.getByRole("combobox", { name: "Kunde", exact: true }).fill("Hetzner");
   await expect(page.getByText("Kein Kunde passt.")).toBeVisible();
   await expect(trefferliste(page)).toBeHidden();
-  await expect(aktion(page, "„Hetzner“ als neuen Kunden anlegen")).toBeVisible();
+  await expect(footerAction(page, "„Hetzner“ als neuen Kunden anlegen")).toBeVisible();
 
   await go("/belege");
   await page
@@ -1356,7 +1356,7 @@ test("Dauerbeleg: Lieferanten suchen und direkt anlegen, ohne die Eingaben zu ve
   await kontakte.fill("L-4711");
   // Ein Treffer; das Anlegen steht in der Fußzeile, nicht unter den Optionen
   await expect(trefferliste(page).getByRole("option")).toHaveCount(1);
-  await expect(aktion(page, "„L-4711“ als neuen Lieferanten anlegen")).toBeVisible();
+  await expect(footerAction(page, "„L-4711“ als neuen Lieferanten anlegen")).toBeVisible();
   await expect(trefferliste(page).getByRole("option").first()).toContainText("Suchfirma Nord GmbH");
   await expect(trefferliste(page).getByRole("option").first()).toContainText("L-4711 · Kiel");
   await trefferliste(page).getByRole("option").first().click();

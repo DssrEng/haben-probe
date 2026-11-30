@@ -7,9 +7,9 @@ import { ContactForm, type SavedContact } from "./ContactForm.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 
-type Geladen =
+type Loaded =
   | { contact: Awaited<ReturnType<typeof getContactDetail>>["contact"]; bankverbindungen: Awaited<ReturnType<typeof getBankverbindungAuswahl>> }
-  | { fehler: string };
+  | { error: string };
 
 /**
  * Den in einem Formular gewählten Kontakt bearbeiten, ohne das Formular zu verlassen (Stift in der Kontaktauswahl). Der
@@ -18,69 +18,69 @@ type Geladen =
  * Kontakte selbst (Fremdrechnung), übernimmt es den gespeicherten über `onGespeichert`. Was der
  * Kontakt beim Wählen vorbelegt hat (Format, Sprache, Skonto), bleibt, wie es ist.
  */
-export function KontaktBearbeitenDialog({
+export function EditContactDialog({
   contactId,
   onClose,
-  onLaedt,
-  onGespeichert,
+  onLoading,
+  onSaved,
 }: {
   contactId: string | null;
   onClose: () => void;
   /** Der Kontakt ist gespeichert, mit den Eingaben des Formulars */
-  onGespeichert?: ((saved: SavedContact) => void) | undefined;
+  onSaved?: ((saved: SavedContact) => void) | undefined;
   /** Läuft das Laden noch (true), oder ist der Dialog offen oder zu (false); der Stift zeigt es an */
-  onLaedt?: (laedt: boolean) => void;
+  onLoading?: (loading: boolean) => void;
 }) {
   const router = useRouter();
-  const laden = useServerFn(getContactDetail);
-  const ladenKonten = useServerFn(getBankverbindungAuswahl);
-  const [geladen, setGeladen] = useState<Geladen | null>(null);
+  const load = useServerFn(getContactDetail);
+  const loadAccounts = useServerFn(getBankverbindungAuswahl);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   /** Zählt die Versuche; „Noch einmal versuchen“ lädt neu, ohne die Seite und den Entwurf darunter neu zu laden */
-  const [versuch, setVersuch] = useState(0);
-  const laedtMelden = useRef(onLaedt);
-  laedtMelden.current = onLaedt;
+  const [attempt, setAttempt] = useState(0);
+  const reportLoading = useRef(onLoading);
+  reportLoading.current = onLoading;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: versuch löst das erneute Laden aus, ohne im Effekt gelesen zu werden
   useEffect(() => {
-    setGeladen(null);
-    laedtMelden.current?.(contactId !== null);
+    setLoaded(null);
+    reportLoading.current?.(contactId !== null);
     if (!contactId) return;
-    let aktuell = true;
-    const fertig = (ergebnis: Geladen) => {
-      if (!aktuell) return;
-      setGeladen(ergebnis);
-      laedtMelden.current?.(false);
+    let current = true;
+    const done = (result: Loaded) => {
+      if (!current) return;
+      setLoaded(result);
+      reportLoading.current?.(false);
     };
-    Promise.all([laden({ data: contactId }), ladenKonten()]).then(
-      ([detail, bankverbindungen]) => fertig({ contact: detail.contact, bankverbindungen }),
-      () => fertig({ fehler: "Der Kontakt ließ sich nicht laden. Versuche es noch einmal; deine Eingaben im Formular bleiben stehen." }),
+    Promise.all([load({ data: contactId }), loadAccounts()]).then(
+      ([detail, bankverbindungen]) => done({ contact: detail.contact, bankverbindungen }),
+      () => done({ error: "Der Kontakt ließ sich nicht laden. Versuche es noch einmal; deine Eingaben im Formular bleiben stehen." }),
     );
     return () => {
-      aktuell = false;
+      current = false;
     };
-  }, [contactId, laden, ladenKonten, versuch]);
+  }, [contactId, load, loadAccounts, attempt]);
 
   return (
-    <FormDialog open={contactId !== null && geladen !== null} title="Kontakt bearbeiten" onClose={onClose}>
-      {geladen && "fehler" in geladen ? (
-        <div className="form-dialog-meldung">
-          <NoticeBanner notice={{ tone: "danger", text: geladen.fehler }} />
+    <FormDialog open={contactId !== null && loaded !== null} title="Kontakt bearbeiten" onClose={onClose}>
+      {loaded && "error" in loaded ? (
+        <div className="form-dialog-message">
+          <NoticeBanner notice={{ tone: "danger", text: loaded.error }} />
           <div className="actions">
             <button type="button" className="btn" onClick={onClose}>
               Schließen
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => setVersuch((n) => n + 1)}>
+            <button type="button" className="btn btn-primary" onClick={() => setAttempt((n) => n + 1)}>
               Noch einmal versuchen
             </button>
           </div>
         </div>
       ) : (
-        geladen && (
+        loaded && (
           <ContactForm
-            contact={geladen.contact}
-            bankverbindungen={geladen.bankverbindungen}
+            contact={loaded.contact}
+            bankverbindungen={loaded.bankverbindungen}
             onSaved={(saved) => {
-              onGespeichert?.(saved);
+              onSaved?.(saved);
               void router.invalidate();
               onClose();
             }}

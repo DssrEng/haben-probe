@@ -68,9 +68,9 @@ export function ArticleCombobox({
       describe={describeArticle}
       onPick={onPick}
       // Wer keinen Katalog führt, bekommt beim Tippen keine Liste
-      aktionen={
+      actions={
         articles.length > 0
-          ? [{ key: "anlegen", icon: "plus", label: name ? `„${name}“ als neuen Artikel anlegen` : "Neuen Artikel anlegen", run: () => onCreate(name) }]
+          ? [{ key: "create", icon: "plus", label: name ? `„${name}“ als neuen Artikel anlegen` : "Neuen Artikel anlegen", run: () => onCreate(name) }]
           : []
       }
     />

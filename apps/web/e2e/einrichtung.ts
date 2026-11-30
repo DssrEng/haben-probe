@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page } from "@playwright/test";
-import { aktion } from "./auswahl.ts";
+import { footerAction } from "./pick-option.ts";
 import { day, USER, vorschauAnheften } from "./daten.ts";
 
 /**
@@ -152,7 +152,7 @@ export async function landWaehlen(page: Page, code: string): Promise<void> {
 /** Dialog für einen neuen Kunden über die Aktion in der Fußzeile der Liste öffnen */
 export async function neuenKontaktOeffnen(page: Page): Promise<void> {
   await page.getByRole("combobox", { name: "Kunde", exact: true }).click();
-  await aktion(page, "Neuen Kunden anlegen").click();
+  await footerAction(page, "Neuen Kunden anlegen").click();
 }
 
 /** Das Feld für den Lieferanten: am Beleg das eine Feld „Lieferant“, im Dauerbeleg die Suche „Aus den Kontakten“ */
@@ -175,7 +175,7 @@ export async function neuenLieferantenOeffnen(page: Page, text?: string): Promis
   const feld = lieferantFeld(page);
   if (text === undefined) await feld.click();
   else await feld.fill(text);
-  await aktion(page, text === undefined ? /neuen Lieferanten anlegen/i : `„${text}“ als neuen Lieferanten anlegen`).click();
+  await footerAction(page, text === undefined ? /neuen Lieferanten anlegen/i : `„${text}“ als neuen Lieferanten anlegen`).click();
 }
 
 /** Klappt „Weitere Angaben“ am Beleg (USt-IdNr., Fällig am, Leistung, Währung, Notiz) oder am Kontakt (DATEV-Konten, Skonto, …) auf, wenn sie zu sind */

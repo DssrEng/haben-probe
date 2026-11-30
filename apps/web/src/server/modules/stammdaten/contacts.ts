@@ -134,45 +134,45 @@ export interface ContactChoice {
   isCustomer: boolean;
   isSupplier: boolean;
   /** Zuletzt in der Rolle verwendet (ISO-Zeitpunkt), für „Zuletzt verwendet“ in der Auswahl; null = nie */
-  zuletzt: string | null;
+  lastUsed: string | null;
 }
 
 /** Ein Zeitpunkt als ISO-Text in UTC, gleich lang und so als Text vergleichbar */
-const isoUtc = (spalte: unknown) => sql<string>`to_char(max(${spalte}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+const isoUtc = (column: unknown) => sql<string>`to_char(max(${column}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
 /**
- * Wann jeder Kontakt zuletzt in der Rolle verwendet wurde, für „Zuletzt verwendet“ in der Kontaktauswahl: als Kunde das
+ * Wann jeder Kontakt lastUsed in der Rolle verwendet wurde, für „Zuletzt verwendet“ in der Kontaktauswahl: als Kunde das
  * Anlegen der neuesten Rechnung oder des neuesten Angebots, als Lieferant die letzte Änderung eines Belegs, denn den
  * Lieferanten setzt meist erst die Prüfung nach dem Hochladen. Liest die Tabellen von rechnungen und belege; lesen darf
  * jedes Modul (docs/architektur.md, Module im Server).
  */
-export async function kontakteZuletzt(role: ContactRole): Promise<Map<string, string>> {
-  const abfragen =
+export async function contactsLastUsed(role: ContactRole): Promise<Map<string, string>> {
+  const queries =
     role === "kunde"
       ? [
           db
-            .select({ id: schema.invoices.contactId, zuletzt: isoUtc(schema.invoices.createdAt) })
+            .select({ id: schema.invoices.contactId, lastUsed: isoUtc(schema.invoices.createdAt) })
             .from(schema.invoices)
             .where(isNotNull(schema.invoices.contactId))
             .groupBy(schema.invoices.contactId),
           db
-            .select({ id: schema.quotes.contactId, zuletzt: isoUtc(schema.quotes.createdAt) })
+            .select({ id: schema.quotes.contactId, lastUsed: isoUtc(schema.quotes.createdAt) })
             .from(schema.quotes)
             .where(isNotNull(schema.quotes.contactId))
             .groupBy(schema.quotes.contactId),
         ]
       : [
           db
-            .select({ id: schema.documents.supplierContactId, zuletzt: isoUtc(schema.documents.updatedAt) })
+            .select({ id: schema.documents.supplierContactId, lastUsed: isoUtc(schema.documents.updatedAt) })
             .from(schema.documents)
             .where(isNotNull(schema.documents.supplierContactId))
             .groupBy(schema.documents.supplierContactId),
         ];
-  const zuletzt = new Map<string, string>();
-  for (const { id, zuletzt: wann } of (await Promise.all(abfragen)).flat()) {
-    if (id && wann > (zuletzt.get(id) ?? "")) zuletzt.set(id, wann);
+  const lastUsed = new Map<string, string>();
+  for (const { id, lastUsed: when } of (await Promise.all(queries)).flat()) {
+    if (id && when > (lastUsed.get(id) ?? "")) lastUsed.set(id, when);
   }
-  return zuletzt;
+  return lastUsed;
 }
 
 /**
@@ -182,7 +182,7 @@ export async function kontakteZuletzt(role: ContactRole): Promise<Map<string, st
  * als Nummer gilt.
  */
 export async function listContactChoices(role: ContactRole): Promise<ContactChoice[]> {
-  const [contacts, zuletzt] = await Promise.all([listContacts(false, role === "lieferant" ? "lieferant" : undefined), kontakteZuletzt(role)]);
+  const [contacts, lastUsed] = await Promise.all([listContacts(false, role === "lieferant" ? "lieferant" : undefined), contactsLastUsed(role)]);
   return contacts.map((c) => ({
     id: c.id,
     name: c.name,
@@ -191,7 +191,7 @@ export async function listContactChoices(role: ContactRole): Promise<ContactChoi
     ustId: c.ustId,
     isCustomer: c.isCustomer,
     isSupplier: c.isSupplier,
-    zuletzt: zuletzt.get(c.id) ?? null,
+    lastUsed: lastUsed.get(c.id) ?? null,
   }));
 }
 

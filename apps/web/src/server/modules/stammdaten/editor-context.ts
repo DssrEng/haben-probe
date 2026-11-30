@@ -7,7 +7,7 @@ import { listBankverbindungen } from "./bankverbindungen.ts";
 import { backgroundInfo } from "./background.ts";
 import { letterIssues, loadCompany, sellerIssues } from "./company.ts";
 import { contactPersonOptions } from "./contact-persons.ts";
-import { kontakteZuletzt, listContacts } from "./contacts.ts";
+import { contactsLastUsed, listContacts } from "./contacts.ts";
 import { loadDesign } from "./letterhead.ts";
 import { logoInfo } from "./logo.ts";
 import { mandateOptions } from "./sepa-mandate.ts";
@@ -16,12 +16,12 @@ import { listUnits } from "./units.ts";
 
 /** Gemeinsame Daten für den Rechnungs- und den Angebotseditor, mit der letzten vergebenen Nummer je Jahr */
 export async function editorContext(kind: "rechnung" | "angebot") {
-  const [company, counters, contacts, zuletzt, articles, textBlocks, logo, background, design, mandates, contactPersons, units, bankverbindungen] =
+  const [company, counters, contacts, lastUsed, articles, textBlocks, logo, background, design, mandates, contactPersons, units, bankverbindungen] =
     await Promise.all([
       loadCompany(),
       kind === "rechnung" ? db.select().from(schema.invoiceNumberCounters) : db.select().from(schema.quoteNumberCounters),
       listContacts(),
-      kontakteZuletzt("kunde"),
+      contactsLastUsed("kunde"),
       listArticles(),
       listTextBlocks(),
       logoInfo(),
@@ -35,7 +35,7 @@ export async function editorContext(kind: "rechnung" | "angebot") {
   const { name, strasse, plz, ort, email, telefon, steuernummer, ustId, iban, bic, bank, kontoinhaber } = company;
   return {
     /** Mit dem Zeitpunkt der letzten Rechnung oder des letzten Angebots für „Zuletzt verwendet“ in der Kundenauswahl */
-    contacts: contacts.map((contact) => ({ ...contact, zuletzt: zuletzt.get(contact.id) ?? null })),
+    contacts: contacts.map((contact) => ({ ...contact, lastUsed: lastUsed.get(contact.id) ?? null })),
     /** Gültige Lastschriftmandate je Kunde (#445), für die Zahlungsart der Rechnung */
     mandates,
     /** Ansprechpartner aller Kunden (#424), für die Auswahl unter „Kunde“ */

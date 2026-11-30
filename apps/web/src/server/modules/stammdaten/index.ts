@@ -76,7 +76,7 @@ export {
   createContact,
   findContactsByUstId,
   getContact,
-  kontakteZuletzt,
+  contactsLastUsed,
   listContactChoices,
   listContacts,
   setContactArchived,

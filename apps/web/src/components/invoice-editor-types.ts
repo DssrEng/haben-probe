@@ -43,7 +43,7 @@ export interface ContactOption {
   /** Bankverbindung für Belege an diesen Kunden (#1887); null = Standard */
   bankverbindungId?: string | null;
   /** Zuletzt an einer Rechnung oder einem Angebot (ISO-Zeitpunkt), für „Zuletzt verwendet“; null = nie */
-  zuletzt?: string | null;
+  lastUsed?: string | null;
 }
 
 /** Abschlagsrechnung, die eine Schlussrechnung abziehen kann */

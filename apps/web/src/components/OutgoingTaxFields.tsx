@@ -1,6 +1,6 @@
 import { outgoingTaxIssues, section4Note, TAX_TREATMENTS, vatTerritory, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
 import { useId } from "react";
-import { Auswahl, type AuswahlGruppe } from "./Auswahl.tsx";
+import { Select, type SelectGroup } from "./Select.tsx";
 import { Field } from "./Field.tsx";
 import { VatTerritoryHint } from "./VatTerritoryHint.tsx";
 
@@ -8,10 +8,10 @@ export const EMPTY_DETAILS: OutgoingTaxDetails = { exemption: null, ancillary: n
 const KU_TREATMENTS: TaxTreatment[] = ["kleinunternehmer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige"];
 
 /** Die Behandlungen nach Ort des Kunden, je mit einem Satz; Paragrafen stehen im Hinweis unter der Auswahl (treatmentHint) */
-const TREATMENT_GROUPS: { titel: string; behandlungen: [TaxTreatment, string][] }[] = [
+const TREATMENT_GROUPS: { title: string; treatments: [TaxTreatment, string][] }[] = [
   {
-    titel: "Inland",
-    behandlungen: [
+    title: "Inland",
+    treatments: [
       ["regulaer", "Mit Umsatzsteuer, den Satz wählst du je Position."],
       ["bauleistung_13b", "Bauleistung an ein Bauunternehmen, das die Steuer selbst abführt."],
       ["steuerfrei", "Ohne Umsatzsteuer, etwa für Heilbehandlung oder Unterricht; den Grund wählst du darunter."],
@@ -19,8 +19,8 @@ const TREATMENT_GROUPS: { titel: string; behandlungen: [TaxTreatment, string][] 
     ],
   },
   {
-    titel: "EU",
-    behandlungen: [
+    title: "EU",
+    treatments: [
       ["reverse_charge", "Dienstleistung an ein Unternehmen mit USt\u2011IdNr. in einem anderen EU-Land; das Unternehmen führt die Steuer selbst ab."],
       [
         "eu_sonstige",
@@ -30,8 +30,8 @@ const TREATMENT_GROUPS: { titel: string; behandlungen: [TaxTreatment, string][] 
     ],
   },
   {
-    titel: "Außerhalb der EU",
-    behandlungen: [
+    title: "Außerhalb der EU",
+    treatments: [
       ["drittland", "Dienstleistung, die steuerlich außerhalb der EU erbracht wird, etwa an ein Unternehmen in der Schweiz; in Deutschland ohne Umsatzsteuer."],
       ["ausfuhr", "Ware, die die EU verlässt, steuerfrei mit Ausfuhrnachweis."],
     ],
@@ -45,7 +45,7 @@ const allowed = (value: TaxTreatment, kleinunternehmer: boolean) => (kleinuntern
  * Warum die Behandlung nicht zur Kleinunternehmerregelung der Firma passt: derselbe Satz wie der Fehler beim Speichern
  * (outgoingTaxIssues), damit Grund in der Liste und Fehler unter dem Feld nicht auseinanderlaufen; passt sie, undefined
  */
-export function ausschlussGrund(value: TaxTreatment, kleinunternehmer: boolean): string | undefined {
+export function exclusionReason(value: TaxTreatment, kleinunternehmer: boolean): string | undefined {
   return allowed(value, kleinunternehmer) ? undefined : outgoingTaxIssues(value, null, kleinunternehmer)[0];
 }
 
@@ -54,14 +54,14 @@ export function ausschlussGrund(value: TaxTreatment, kleinunternehmer: boolean):
  * mit Grund am Ende seiner Gruppe, damit man es findet und weiß, warum (DESIGN.md, Auswahllisten). Bei Kleinunternehmern
  * steht § 19 als Normalfall vorn.
  */
-export function treatmentGroups(kleinunternehmer: boolean): AuswahlGruppe[] {
-  return TREATMENT_GROUPS.map(({ titel, behandlungen }) => {
-    const optionen = behandlungen.map(([value, beschreibung]) => {
-      const grund = ausschlussGrund(value, kleinunternehmer);
-      return { value, label: TAX_TREATMENTS[value].label, beschreibung, ...(grund ? { gesperrt: grund } : {}) };
+export function treatmentGroups(kleinunternehmer: boolean): SelectGroup[] {
+  return TREATMENT_GROUPS.map(({ title, treatments }) => {
+    const options = treatments.map(([value, description]) => {
+      const reason = exclusionReason(value, kleinunternehmer);
+      return { value, label: TAX_TREATMENTS[value].label, description, ...(reason ? { disabledReason: reason } : {}) };
     });
-    const rang = (value: string) => (kleinunternehmer && value === "kleinunternehmer" ? 0 : 1);
-    return { titel, optionen: optionen.sort((a, b) => Number(Boolean(a.gesperrt)) - Number(Boolean(b.gesperrt)) || rang(a.value) - rang(b.value)) };
+    const rank = (value: string) => (kleinunternehmer && value === "kleinunternehmer" ? 0 : 1);
+    return { title, options: options.sort((a, b) => Number(Boolean(a.disabledReason)) - Number(Boolean(b.disabledReason)) || rank(a.value) - rank(b.value)) };
   });
 }
 
@@ -105,7 +105,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
   const foreign = treatment === "reverse_charge" || treatment === "drittland" || treatment === "eu_sonstige";
   const problems = disabled ? [] : outgoingTaxIssues(treatment, details, kleinunternehmer);
   // Passt die Behandlung nicht zur Firma (alter Entwurf), zeigt das schon das geschlossene Feld: als Fehler direkt darunter
-  const fehler = error ?? (disabled ? undefined : ausschlussGrund(treatment, kleinunternehmer));
+  const fieldError = error ?? (disabled ? undefined : exclusionReason(treatment, kleinunternehmer));
   const update = (patch: Partial<OutgoingTaxDetails>) => onDetailsChange({ ...values, ...patch });
   const detailsProps = { values, disabled, update };
 
@@ -118,12 +118,12 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
 
   return (
     <div className="stack" style={{ gridColumn: "1 / -1" }}>
-      <Field label="Umsatzsteuer" hint={treatmentHint(treatment, kleinunternehmer)} error={fehler} describedBy={describedBy}>
+      <Field label="Umsatzsteuer" hint={treatmentHint(treatment, kleinunternehmer)} error={fieldError} describedBy={describedBy}>
         {(control) => (
-          <Auswahl
+          <Select
             {...control}
             value={treatment}
-            gruppen={treatmentGroups(kleinunternehmer)}
+            groups={treatmentGroups(kleinunternehmer)}
             disabled={disabled}
             onChange={(value) => chooseTreatment(value as TaxTreatment)}
           />
@@ -153,7 +153,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
       <AssetDisposalField {...detailsProps} />
       {treatment === "steuerfrei" && <TurnoverFields {...detailsProps} />}
       {problems
-        .filter((problem) => problem !== fehler)
+        .filter((problem) => problem !== fieldError)
         .map((problem) => (
           <p key={problem} className="field-error" style={{ margin: 0 }}>
             {problem}

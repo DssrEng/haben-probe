@@ -16,7 +16,7 @@ import {
   trefferliste,
   randImDialog,
 } from "./einrichtung.ts";
-import { aktion } from "./auswahl.ts";
+import { footerAction } from "./pick-option.ts";
 import { serverAufrufe } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
 
@@ -558,7 +558,7 @@ test("Textknöpfe: im gescrollten Artikel-Dialog schneidet der Rand die Leiste n
   await go("/rechnungen/neu");
   const beschreibung = page.getByLabel("Beschreibung Position 1");
   await beschreibung.fill("Lektorat im Dialog");
-  await aktion(page, "„Lektorat im Dialog“ als neuen Artikel anlegen").click();
+  await footerAction(page, "„Lektorat im Dialog“ als neuen Artikel anlegen").click();
   const dialog = page.getByRole("dialog", { name: "Neuen Artikel anlegen" });
   const text = dialog.getByLabel("Text zur Position (optional)");
   await text.fill("Wartung");
@@ -712,7 +712,7 @@ test("Kunde suchen und mit Tastatur oder Maus wählen (#359)", async () => {
 
   // Klick zeigt die Liste mit dem gewählten Kunden, die Maus wählt einen anderen
   await kunde.click();
-  await expect(treffer.locator(".combobox-option.gewaehlt")).toContainText("Rheinpixel GmbH");
+  await expect(treffer.locator(".combobox-option.selected")).toContainText("Rheinpixel GmbH");
   await treffer.getByRole("option", { name: "Alpenblick Media AG" }).click();
   await expect(kunde).toHaveValue("Alpenblick Media AG · München");
 
@@ -729,72 +729,72 @@ test("Kunde suchen und mit Tastatur oder Maus wählen (#359)", async () => {
 });
 
 test("Kundenauswahl: leeres Feld zeigt „Zuletzt verwendet“ und alle Kunden A bis Z, die Suche hebt den Treffer hervor", async () => {
-  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-  const treffer = trefferliste(page);
+  const customer = page.getByRole("combobox", { name: "Kunde", exact: true });
+  const hits = trefferliste(page);
   // Mit den drei Kunden der Einrichtung bleibt es bei einer Liste ohne Überschrift und ohne Doppelte
   await go("/rechnungen/neu");
-  await kunde.click();
-  await expect(treffer.getByRole("option").first()).toBeVisible();
-  await expect(treffer.getByRole("group")).toHaveCount(0);
-  await expect(treffer.getByRole("option", { name: "Rheinpixel GmbH" })).toHaveCount(1);
+  await customer.click();
+  await expect(hits.getByRole("option").first()).toBeVisible();
+  await expect(hits.getByRole("group")).toHaveCount(0);
+  await expect(hits.getByRole("option", { name: "Rheinpixel GmbH" })).toHaveCount(1);
   await page.keyboard.press("Escape");
 
   // Ab neun Kunden: oben die zuletzt verwendeten (aus den Rechnungen der Einrichtung), darunter alle von A bis Z
-  const weitere = ["Ostwind", "Nordlicht", "Elbe", "Fuchs", "Lotus", "Morgenrot"].map((name) => ({ name: `Gruppenkunde ${name}`, ort: "Kiel" }));
-  await mitKunden(weitere, async () => {
+  const more = ["Ostwind", "Nordlicht", "Elbe", "Fuchs", "Lotus", "Morgenrot"].map((name) => ({ name: `Gruppenkunde ${name}`, ort: "Kiel" }));
+  await mitKunden(more, async () => {
     await go("/rechnungen/neu");
-    await kunde.click();
-    await expect(treffer.getByRole("group", { name: "Zuletzt verwendet" }).getByRole("option").first()).toBeVisible();
-    const alle = treffer.getByRole("group", { name: "Alle Kunden, A bis Z" });
-    const namen = await alle.getByRole("option").evaluateAll((optionen) => optionen.map((option) => option.firstElementChild?.textContent ?? ""));
-    expect(namen).toContain("Rheinpixel GmbH");
-    expect(namen).toEqual([...namen].sort((a, b) => a.localeCompare(b, "de")));
+    await customer.click();
+    await expect(hits.getByRole("group", { name: "Zuletzt verwendet" }).getByRole("option").first()).toBeVisible();
+    const all = hits.getByRole("group", { name: "Alle Kunden, A bis Z" });
+    const names = await all.getByRole("option").evaluateAll((options) => options.map((option) => option.firstElementChild?.textContent ?? ""));
+    expect(names).toContain("Rheinpixel GmbH");
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "de")));
     expect(await axeVerstoesse(page)).toEqual([]);
     await page.keyboard.press("Escape");
   });
 
   // Die Suche zeigt alle Treffer unter ihrer Zahl und das Gesuchte im Namen hervorgehoben
-  await kunde.fill("pix");
-  await expect(treffer.getByRole("group", { name: "1 Treffer" })).toBeVisible();
-  await expect(treffer.getByRole("option", { name: "Rheinpixel GmbH" }).locator("mark")).toHaveText("pix");
+  await customer.fill("pix");
+  await expect(hits.getByRole("group", { name: "1 Treffer" })).toBeVisible();
+  await expect(hits.getByRole("option", { name: "Rheinpixel GmbH" }).locator("mark")).toHaveText("pix");
   await page.keyboard.press("Escape");
 });
 
 test("Kundenauswahl: Pfeiltasten erreichen die Fußzeile an beiden Enden, Enter löst die Aktion aus, Tab nie (#359)", async () => {
   await go("/rechnungen/neu");
-  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-  const anlegen = aktion(page, "Neuen Kunden anlegen");
-  const aktivId = () => kunde.getAttribute("aria-activedescendant");
+  const customer = page.getByRole("combobox", { name: "Kunde", exact: true });
+  const createAction = footerAction(page, "Neuen Kunden anlegen");
+  const activeId = () => customer.getAttribute("aria-activedescendant");
 
-  await kunde.focus();
+  await customer.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(kunde).toHaveAttribute("aria-expanded", "true");
+  await expect(customer).toHaveAttribute("aria-expanded", "true");
   // Die Fußzeile gehört zur Liste, die das Feld steuert
-  await expect(kunde).toHaveAttribute("aria-controls", new RegExp(`${await anlegen.evaluate((knopf) => knopf.parentElement!.id)}$`));
+  await expect(customer).toHaveAttribute("aria-controls", new RegExp(`${await createAction.evaluate((button) => button.parentElement!.id)}$`));
   // Von keiner Zeile aus geht Pfeil hoch an das Ende: auf die Aktion
   await page.keyboard.press("ArrowUp");
-  expect(await aktivId()).toBe(await anlegen.getAttribute("id"));
-  await expect(anlegen).toHaveClass(/active/);
+  expect(await activeId()).toBe(await createAction.getAttribute("id"));
+  await expect(createAction).toHaveClass(/active/);
   // Pfeil runter läuft von der Aktion zur ersten Option um, Pfeil hoch wieder zurück
   await page.keyboard.press("ArrowDown");
-  expect(await aktivId()).toBe(await trefferliste(page).getByRole("option").first().getAttribute("id"));
+  expect(await activeId()).toBe(await trefferliste(page).getByRole("option").first().getAttribute("id"));
   await page.keyboard.press("ArrowUp");
-  expect(await aktivId()).toBe(await anlegen.getAttribute("id"));
+  expect(await activeId()).toBe(await createAction.getAttribute("id"));
   // Pfeil hoch von der Aktion geht auf die letzte Option, Pfeil runter von dort in die Fußzeile
   await page.keyboard.press("ArrowUp");
-  expect(await aktivId()).toBe(await trefferliste(page).getByRole("option").last().getAttribute("id"));
+  expect(await activeId()).toBe(await trefferliste(page).getByRole("option").last().getAttribute("id"));
   await page.keyboard.press("ArrowDown");
-  expect(await aktivId()).toBe(await anlegen.getAttribute("id"));
-  await expect(kunde).toBeFocused();
+  expect(await activeId()).toBe(await createAction.getAttribute("id"));
+  await expect(customer).toBeFocused();
 
   // Tab auf der Aktion löst sie nicht aus und wählt niemanden
   await page.keyboard.press("Tab");
-  await expect(kunde).not.toBeFocused();
+  await expect(customer).not.toBeFocused();
   await expect(page.getByRole("dialog", { name: "Neuen Kunden anlegen" })).toHaveCount(0);
-  await expect(kunde).toHaveValue("");
+  await expect(customer).toHaveValue("");
 
   // Enter löst sie aus: Der Dialog öffnet
-  await kunde.focus();
+  await customer.focus();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
@@ -802,12 +802,12 @@ test("Kundenauswahl: Pfeiltasten erreichen die Fußzeile an beiden Enden, Enter 
   await expect(dialog).toBeVisible();
 
   // Esc in einer Liste im Dialog schließt nur die Liste, das nächste Esc den Dialog
-  const land = dialog.getByRole("combobox", { name: "Land", exact: true });
-  await land.focus();
+  const country = dialog.getByRole("combobox", { name: "Land", exact: true });
+  await country.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(land).toHaveAttribute("aria-expanded", "true");
+  await expect(country).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
-  await expect(land).toHaveAttribute("aria-expanded", "false");
+  await expect(country).toHaveAttribute("aria-expanded", "false");
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -815,8 +815,8 @@ test("Kundenauswahl: Pfeiltasten erreichen die Fußzeile an beiden Enden, Enter 
 
 test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialog (#359)", async () => {
   await go("/rechnungen/neu");
-  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-  const stift = page.getByRole("button", { name: "Rheinpixel GmbH bearbeiten" });
+  const customer = page.getByRole("combobox", { name: "Kunde", exact: true });
+  const pencil = page.getByRole("button", { name: "Rheinpixel GmbH bearbeiten" });
   await expect(page.getByRole("button", { name: /bearbeiten$/ })).toHaveCount(0);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   // Ein gültiger Entwurf, der sich speichern ließe
@@ -824,61 +824,61 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis Position 1/).fill("300");
   // Während getippt wird, gilt der gewählte Kunde noch nicht: kein Stift
-  await kunde.fill("Rhein");
-  await expect(stift).toHaveCount(0);
+  await customer.fill("Rhein");
+  await expect(pencil).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByLabel("Beschreibung Position 1").click();
-  await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
+  await expect(customer).toHaveValue("Rheinpixel GmbH · Köln");
 
-  await stift.click();
+  await pencil.click();
   const dialog = page.getByRole("dialog", { name: "Kontakt bearbeiten" });
   await expect(dialog.getByLabel("Name oder Firma")).toHaveValue("Rheinpixel GmbH");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
-  await expect(stift).toBeFocused();
+  await expect(pencil).toBeFocused();
 
-  await stift.press("Enter");
+  await pencil.press("Enter");
   await dialog.getByLabel("Telefon").fill("+49 221 987654");
-  const aufrufe = serverAufrufe(page);
+  const calls = serverAufrufe(page);
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toBeHidden();
-  await aufrufe.fertig();
+  await calls.fertig();
   // Das Absenden im Dialog speichert den Entwurf darunter nicht mit (er stünde sonst unter seiner Adresse); die Eingaben bleiben
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await expect(page.getByRole("button", { name: "Entwurf speichern", exact: true })).toBeEnabled();
-  await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
+  await expect(customer).toHaveValue("Rheinpixel GmbH · Köln");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Pflege der Website");
-  await stift.click();
+  await pencil.click();
   await expect(dialog.getByLabel("Telefon")).toHaveValue("+49 221 987654");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
 test("Kundenauswahl: ein anderer Kunde, per Klick gewählt, während der Stift noch lädt, öffnet keinen Dialog (#359)", async () => {
   await go("/rechnungen/neu");
-  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
+  const customer = page.getByRole("combobox", { name: "Kunde", exact: true });
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   // Die Server Functions hängen, bis der andere Kunde gewählt ist
-  let freigeben = () => {};
-  const gehalten = new Promise<void>((weiter) => {
-    freigeben = weiter;
+  let release = () => {};
+  const held = new Promise<void>((resume) => {
+    release = resume;
   });
   await page.route(/\/_serverFn\//, async (route) => {
-    await gehalten;
+    await held;
     await route.continue();
   });
   try {
-    const aufrufe = serverAufrufe(page);
-    const stift = page.getByRole("button", { name: "Rheinpixel GmbH bearbeiten" });
-    await stift.click();
-    await expect(stift).toHaveAttribute("aria-busy", "true");
+    const calls = serverAufrufe(page);
+    const pencil = page.getByRole("button", { name: "Rheinpixel GmbH bearbeiten" });
+    await pencil.click();
+    await expect(pencil).toHaveAttribute("aria-busy", "true");
     // Ohne zu tippen: Klick ins Feld, Klick auf den anderen Kunden
-    await kunde.click();
+    await customer.click();
     await trefferliste(page)
       .getByRole("option", { name: /Nordwerk Software GmbH/ })
       .click();
-    await expect(kunde).toHaveValue("Nordwerk Software GmbH · Hamburg");
-    freigeben();
-    await aufrufe.fertig();
+    await expect(customer).toHaveValue("Nordwerk Software GmbH · Hamburg");
+    release();
+    await calls.fertig();
   } finally {
     await page.unroute(/\/_serverFn\//);
   }
@@ -887,30 +887,30 @@ test("Kundenauswahl: ein anderer Kunde, per Klick gewählt, während der Stift n
 
 test("Kundenauswahl: lange Liste stückweise, Screenreader hören die ganze Zahl, Pfeiltasten erreichen das Ende (#359)", async () => {
   // Mehr als zwei Stücke: Auch nach einmal Rollen fehlt das Ende noch
-  const viele = Array.from({ length: 200 }, (_, i) => ({ name: `Aaa Testkunde ${String(i).padStart(3, "0")}`, ort: "Testdorf" }));
-  await mitKunden(viele, async () => {
+  const many = Array.from({ length: 200 }, (_, i) => ({ name: `Aaa Testkunde ${String(i).padStart(3, "0")}`, ort: "Testdorf" }));
+  await mitKunden(many, async () => {
     await go("/rechnungen/neu");
-    const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-    const alle = trefferliste(page).getByRole("group", { name: "Alle Kunden, A bis Z" });
-    await kunde.click();
-    const erste = alle.getByRole("option").first();
-    await expect(erste).toHaveAttribute("aria-posinset", "1");
-    const gesamt = Number(await erste.getAttribute("aria-setsize"));
-    expect(gesamt).toBeGreaterThanOrEqual(203);
-    const gezeichnet = await alle.getByRole("option").count();
-    expect(gezeichnet).toBeLessThan(gesamt);
+    const customer = page.getByRole("combobox", { name: "Kunde", exact: true });
+    const all = trefferliste(page).getByRole("group", { name: "Alle Kunden, A bis Z" });
+    await customer.click();
+    const first = all.getByRole("option").first();
+    await expect(first).toHaveAttribute("aria-posinset", "1");
+    const total = Number(await first.getAttribute("aria-setsize"));
+    expect(total).toBeGreaterThanOrEqual(203);
+    const rendered = await all.getByRole("option").count();
+    expect(rendered).toBeLessThan(total);
     // Ans Ende gerollt, kommt das nächste Stück dazu
     await trefferliste(page).evaluate((liste) => liste.scrollTo({ top: liste.scrollHeight }));
-    await expect.poll(() => alle.getByRole("option").count()).toBeGreaterThan(gezeichnet);
+    await expect.poll(() => all.getByRole("option").count()).toBeGreaterThan(rendered);
     // Pfeil hoch über die Fußzeile erreicht die letzte Option, auch wenn sie noch nicht gezeichnet war
-    await expect(alle.getByRole("option").last()).not.toHaveAttribute("aria-posinset", String(gesamt));
+    await expect(all.getByRole("option").last()).not.toHaveAttribute("aria-posinset", String(total));
     await trefferliste(page).evaluate((liste) => liste.scrollTo({ top: 0 }));
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
-    const letzte = alle.getByRole("option").last();
-    await expect(letzte).toHaveAttribute("aria-posinset", String(gesamt));
-    expect(await kunde.getAttribute("aria-activedescendant")).toBe(await letzte.getAttribute("id"));
-    await expect(letzte).toBeInViewport();
+    const last = all.getByRole("option").last();
+    await expect(last).toHaveAttribute("aria-posinset", String(total));
+    expect(await customer.getAttribute("aria-activedescendant")).toBe(await last.getAttribute("id"));
+    await expect(last).toBeInViewport();
     await page.keyboard.press("Escape");
   });
 });
@@ -945,24 +945,24 @@ test("Suchfeld: Klick neben den Feldnamen und Mausbewegung stören nicht (#359)"
 
 test("Suchfeld in einem Field: Text und Platzhalter enden vor dem Pfeil mit Auslassungszeichen", async () => {
   await go("/rechnungen/neu");
-  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
+  const customer = page.getByRole("combobox", { name: "Kunde", exact: true });
   // .field input (padding 0 12px) gewann gegen .combobox input, der Platzhalter lief unter den Pfeil
-  const stil = await kunde.evaluate((input) => {
+  const styles = await customer.evaluate((input) => {
     const css = getComputedStyle(input);
-    const platzhalter = getComputedStyle(input, "::placeholder");
-    return { rechts: Number.parseFloat(css.paddingRight), auslassung: css.textOverflow, platzhalter: platzhalter.textOverflow };
+    const placeholder = getComputedStyle(input, "::placeholder");
+    return { right: Number.parseFloat(css.paddingRight), ellipsis: css.textOverflow, placeholder: placeholder.textOverflow };
   });
   // Der Pfeil sitzt 14px vom Rand und ist 12px breit; davor bleiben 10px frei
-  expect(stil.rechts).toBeGreaterThanOrEqual(36);
-  expect(stil.auslassung).toBe("ellipsis");
-  expect(stil.platzhalter).toBe("ellipsis");
+  expect(styles.right).toBeGreaterThanOrEqual(36);
+  expect(styles.ellipsis).toBe("ellipsis");
+  expect(styles.placeholder).toBe("ellipsis");
 });
 
 test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#359)", async () => {
   await go("/rechnungen/neu");
   // Ohne Eingabe steht das Anlegen in der Fußzeile und öffnet den leeren Dialog, auch neben Treffern
   await page.getByRole("combobox", { name: "Kunde", exact: true }).click();
-  await aktion(page, "Neuen Kunden anlegen").click();
+  await footerAction(page, "Neuen Kunden anlegen").click();
   const leer = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
   await expect(leer.getByLabel("Name oder Firma")).toHaveValue("");
   await leer.getByRole("button", { name: "Abbrechen" }).click();
@@ -971,13 +971,13 @@ test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#3
   // Trotz Teiltreffer: „Rhein“ findet Rheinpixel, das Anlegen bleibt daneben angeboten
   await page.getByRole("combobox", { name: "Kunde", exact: true }).fill("Rhein");
   await expect(trefferliste(page).getByRole("option", { name: "Rheinpixel GmbH" })).toBeVisible();
-  await expect(aktion(page, "„Rhein“ als neuen Kunden anlegen")).toBeVisible();
+  await expect(footerAction(page, "„Rhein“ als neuen Kunden anlegen")).toBeVisible();
 
   await page.getByLabel("Beschreibung Position 1").fill("Workshop Suche");
   await page.getByLabel("Rechnungsdatum").fill(day(-3));
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
   await kunde.fill("Kieler Neukunde KG");
-  await aktion(page, "„Kieler Neukunde KG“ als neuen Kunden anlegen").click();
+  await footerAction(page, "„Kieler Neukunde KG“ als neuen Kunden anlegen").click();
 
   const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
   await expect(dialog.getByLabel("Name oder Firma")).toHaveValue("Kieler Neukunde KG");
@@ -1006,20 +1006,20 @@ test("Artikel in der Position suchen: übernimmt Preis, Einheit und USt, bleibt 
   await expect(trefferliste(page).getByRole("option", { name: "Beratung Softwarearchitektur" })).toBeVisible();
   await expect(beschreibung).not.toHaveAttribute("aria-activedescendant", /.+/);
   // Das Anlegen steht immer in der Fußzeile, auch neben Treffern; ein schon vorhandener Name wird nicht angeboten
-  await expect(aktion(page, "Neuen Artikel anlegen")).toBeVisible();
+  await expect(footerAction(page, "Neuen Artikel anlegen")).toBeVisible();
   await beschreibung.fill("Beratung");
   await expect(trefferliste(page).getByRole("option", { name: "Beratung Softwarearchitektur" })).toBeVisible();
-  await expect(aktion(page, "„Beratung“ als neuen Artikel anlegen")).toBeVisible();
+  await expect(footerAction(page, "„Beratung“ als neuen Artikel anlegen")).toBeVisible();
   await beschreibung.fill("beratung softwarearchitektur");
-  await expect(aktion(page, /als neuen Artikel anlegen/)).toHaveCount(0);
-  await expect(aktion(page, "Neuen Artikel anlegen")).toBeVisible();
+  await expect(footerAction(page, /als neuen Artikel anlegen/)).toHaveCount(0);
+  await expect(footerAction(page, "Neuen Artikel anlegen")).toBeVisible();
   await beschreibung.fill("");
   await page.keyboard.press("Escape");
   await expect(trefferliste(page)).toBeHidden();
 
   // Nichts passt: anlegen im Dialog, die Position übernimmt den neuen Artikel
   await beschreibung.fill("Lektorat Fachtext");
-  await aktion(page, "„Lektorat Fachtext“ als neuen Artikel anlegen").click();
+  await footerAction(page, "„Lektorat Fachtext“ als neuen Artikel anlegen").click();
   const dialog = page.getByRole("dialog", { name: "Neuen Artikel anlegen" });
   await expect(dialog.getByLabel("Bezeichnung")).toHaveValue("Lektorat Fachtext");
   await randImDialog(dialog, [dialog.getByLabel("Bezeichnung"), dialog.getByRole("button", { name: "Anlegen" })]);
@@ -1127,7 +1127,7 @@ test("Kunde weit hinten in einer langen Liste: Klick und Tab oder Enter wechseln
     const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
     await kunde.click();
     // Die Liste öffnet beim gewählten Kunden, auch wenn er weit unten steht
-    await expect(trefferliste(page).locator(".combobox-option.gewaehlt")).toBeInViewport();
+    await expect(trefferliste(page).locator(".combobox-option.selected")).toBeInViewport();
     await page.keyboard.press("Enter");
     await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
     await kunde.click();
@@ -1158,7 +1158,7 @@ test("Trefferliste ist barrierefrei, hell und dunkel, am Desktop und am Handy (#
     await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
     await kunde.click();
     await expect(trefferliste(page)).toBeVisible();
-    await expect(aktion(page, "Neuen Kunden anlegen")).toBeVisible();
+    await expect(footerAction(page, "Neuen Kunden anlegen")).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
     // Esc schließt nur die Liste; ein Klick in die Position öffnete deren Katalog über dem Knopf darunter
     await page.keyboard.press("Escape");
@@ -1169,7 +1169,7 @@ test("Trefferliste ist barrierefrei, hell und dunkel, am Desktop und am Handy (#
     await expect(trefferliste(page).locator("mark").first()).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
     await page.getByLabel("Beschreibung Position 1").fill("gibt es nicht im Katalog");
-    await expect(aktion(page, /als neuen Artikel anlegen/)).toBeVisible();
+    await expect(footerAction(page, /als neuen Artikel anlegen/)).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
   };
   await pruefen();

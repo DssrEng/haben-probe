@@ -1,13 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type ContactChoice, ContactCombobox, kontaktAktualisieren } from "./ContactCombobox.tsx";
+import { type ContactChoice, ContactCombobox, replaceContactChoice } from "./ContactCombobox.tsx";
 import type { SavedContact } from "./ContactForm.tsx";
 
 // Der Dialog lädt über Server Functions; geschlossen zeichnet er nichts
-vi.mock("./KontaktBearbeitenDialog.tsx", () => ({ KontaktBearbeitenDialog: () => null }));
+vi.mock("./EditContactDialog.tsx", () => ({ EditContactDialog: () => null }));
 
-const kontakt: ContactChoice = {
+const contact: ContactChoice = {
   id: "k1",
   name: "Hetzner Online GmbH",
   ort: "Gunzenhausen",
@@ -15,19 +15,19 @@ const kontakt: ContactChoice = {
   isCustomer: false,
   isSupplier: true,
   ustId: "DE812871812",
-  zuletzt: null,
+  lastUsed: null,
 };
 
 /** Die Eingaben des Kontaktformulars zu `kontakt`, wie `onSaved` sie meldet */
-const kontaktEingabe: Omit<SavedContact, "id"> = {
+const contactInput: Omit<SavedContact, "id"> = {
   kundennummer: "",
-  name: kontakt.name,
+  name: contact.name,
   strasse: "",
   plz: "",
-  ort: kontakt.ort,
+  ort: contact.ort,
   land: "DE",
   email: "",
-  ustId: kontakt.ustId,
+  ustId: contact.ustId,
   iban: "",
   leitwegId: "",
   defaultFormat: null,
@@ -42,7 +42,7 @@ const render = (props: Partial<Parameters<typeof ContactCombobox>[0]>) =>
       "aria-describedby": undefined,
       "aria-invalid": undefined,
       rolle: "lieferant",
-      contacts: [kontakt],
+      contacts: [contact],
       contactId: "",
       onChoose: () => {},
       ...props,
@@ -69,7 +69,7 @@ describe("ContactCombobox", () => {
     const html = render({ contactId: "k1" });
     expect(html).toContain('aria-label="Hetzner Online GmbH bearbeiten"');
     expect(html).toContain('data-icon="pencil"');
-    expect(html).toContain("--feld-symbole:1");
+    expect(html).toContain("--field-icons:1");
   });
 
   it("zeigt den Stift nicht ohne gewählten Kontakt und nicht im gesperrten Feld", () => {
@@ -78,20 +78,16 @@ describe("ContactCombobox", () => {
   });
 
   it("stellt weitere Symbole vor den Stift", () => {
-    const html = render({ contactId: "k1", symbole: [createElement("button", { key: "x", type: "button", "aria-label": "Extra" })] });
+    const html = render({ contactId: "k1", icons: [createElement("button", { key: "x", type: "button", "aria-label": "Extra" })] });
     expect(html.indexOf('aria-label="Extra"')).toBeLessThan(html.indexOf('aria-label="Hetzner Online GmbH bearbeiten"'));
-    expect(html).toContain("--feld-symbole:2");
+    expect(html).toContain("--field-icons:2");
   });
 
   it("übernimmt einen im Dialog geänderten Kontakt in eine Liste, die das Formular selbst hält (Fremdrechnung)", () => {
-    const andere: ContactChoice = { ...kontakt, id: "k2", name: "Strato AG", ort: "Berlin", nummer: "L-204" };
-    const liste = [{ ...kontakt, nummer: "L-201", zuletzt: "2026-11-01T00:00:00.000Z" }, andere];
-    const geaendert = kontaktAktualisieren(
-      liste,
-      { ...kontaktEingabe, id: "k1", name: "Hetzner Online", ort: "Nürnberg", lieferantennummer: "L-9" },
-      "lieferant",
-    );
-    expect(geaendert[0]).toEqual({ ...liste[0], name: "Hetzner Online", ort: "Nürnberg", nummer: "L-9" });
-    expect(geaendert[1]).toBe(andere);
+    const other: ContactChoice = { ...contact, id: "k2", name: "Strato AG", ort: "Berlin", nummer: "L-204" };
+    const list = [{ ...contact, nummer: "L-201", lastUsed: "2026-11-01T00:00:00.000Z" }, other];
+    const changed = replaceContactChoice(list, { ...contactInput, id: "k1", name: "Hetzner Online", ort: "Nürnberg", lieferantennummer: "L-9" }, "lieferant");
+    expect(changed[0]).toEqual({ ...list[0], name: "Hetzner Online", ort: "Nürnberg", nummer: "L-9" });
+    expect(changed[1]).toBe(other);
   });
 });
