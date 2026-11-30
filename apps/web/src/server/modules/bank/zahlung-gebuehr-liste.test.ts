@@ -103,4 +103,17 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     expect(mehr).toHaveLength(500);
     expect(await bank.listenGrenze([stripe.id], "offen", "", mehr.length)).toEqual({ treffer: 501 });
   }, 30_000);
+
+  it("fasst an der Grenze auf einem Bankkonto nichts zusammen, auch wenn eine Referenz wie die einer Gebühr endet (#1974)", async () => {
+    const konto = await bank.createAccount(actor, { name: "Geschäftskonto", iban: "DE02120300000000202051" });
+    const [einfuhr] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto.id}, 'konto.csv', 'konto', 'csv', 502, 0) returning id`;
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, bank_reference, dedup_hash)
+      values (${konto.id}, ${einfuhr!.id}, '2026-10-01', 5950, 'Kunde', 'Rechnung', 'r-1', 'r-1'),
+             (${konto.id}, ${einfuhr!.id}, '2026-10-01', -150, 'Bank', 'Entgelt', 'r-1-gebuehr', 'r-1-gebuehr')`;
+    await masse(5950, 500);
+
+    // Wie die Liste (gruppiereGebuehren nur für Zahlungsdienstleister) bleiben beide eigene Zeilen
+    expect(await bank.listenGrenze([konto.id], "alle", "", bank.UMSATZ_LISTENLIMIT)).toEqual({ treffer: 502 });
+  }, 30_000);
 });
