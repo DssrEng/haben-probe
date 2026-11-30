@@ -48,18 +48,16 @@ describe("+ Zahlung hinzufügen bei der Höchstzahl (#2233)", () => {
         onChange: () => undefined,
       }),
     );
-  const knopf = (markup: string) => markup.match(/<button[^>]*>\+ Zahlung hinzufügen<\/button>/)?.[0] ?? "";
 
-  it("bei 12 Zahlungen gesperrt und zeigt per aria-describedby auf den sichtbaren Grund", () => {
-    const markup = html(12);
-    const id = knopf(markup).match(/aria-describedby="([^"]+)"/)?.[1];
-    expect(knopf(markup)).toMatch(/disabled/);
-    expect(markup.match(new RegExp(`id="${id}"[^>]*>([^<]*)<`))?.[1]).toBe("Höchstens 12 Zahlungen.");
+  it("bei 12 Zahlungen fehlt der Knopf, an seiner Stelle steht die Grenze", () => {
+    expect(html(12)).not.toContain("+ Zahlung hinzufügen");
+    expect(html(12)).toContain(">Höchstens 12 Zahlungen.</p>");
+    // „Zahlungsplan entfernen“ bleibt
+    expect(html(12)).toContain(">Zahlungsplan entfernen</button>");
   });
 
-  it("darunter frei, ohne den Satz", () => {
-    const markup = html(11);
-    expect(knopf(markup)).not.toMatch(/disabled|aria-describedby/);
-    expect(markup).not.toContain("Höchstens 12 Zahlungen.");
+  it("darunter steht der Knopf, ohne den Satz", () => {
+    expect(html(11)).toContain(">+ Zahlung hinzufügen</button>");
+    expect(html(11)).not.toContain("Höchstens 12 Zahlungen.");
   });
 });

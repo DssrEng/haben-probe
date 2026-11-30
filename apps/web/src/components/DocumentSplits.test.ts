@@ -51,20 +51,14 @@ describe("+ Zeile bei der Höchstzahl (#2233)", () => {
         onDissolve: () => undefined,
       }),
     );
-  const knopf = (markup: string) => markup.match(/<button[^>]*>\+ Zeile<\/button>/)?.[0] ?? "";
 
-  it("bei 50 Zeilen gesperrt und zeigt per aria-describedby auf den sichtbaren Grund", () => {
-    const markup = html(50);
-    const id = knopf(markup).match(/aria-describedby="([^"]+)"/)?.[1];
-    expect(knopf(markup)).toMatch(/disabled/);
-    expect(id).toBeTruthy();
-    expect(markup).toContain(`id="${id}"`);
-    expect(markup.match(new RegExp(`id="${id}"[^>]*>([^<]*)<`))?.[1]).toBe("Höchstens 50 Zeilen.");
+  it("bei 50 Zeilen fehlt der Knopf, an seiner Stelle steht die Grenze", () => {
+    expect(html(50)).not.toContain(">+ Zeile</button>");
+    expect(html(50)).toContain(">Höchstens 50 Zeilen.</p>");
   });
 
-  it("darunter frei, ohne den Satz", () => {
-    const markup = html(49);
-    expect(knopf(markup)).not.toMatch(/disabled|aria-describedby/);
-    expect(markup).not.toContain("Höchstens 50 Zeilen.");
+  it("darunter steht der Knopf, ohne den Satz", () => {
+    expect(html(49)).toContain(">+ Zeile</button>");
+    expect(html(49)).not.toContain("Höchstens 50 Zeilen.");
   });
 });
