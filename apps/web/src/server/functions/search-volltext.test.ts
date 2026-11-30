@@ -184,6 +184,17 @@ describe.skipIf(!testDatabaseUrl)("Suche in Positionen und Texten (Postgres)", (
     expect(liste.documents.map((doc) => doc.id)).toEqual([nurPdf!.id]);
   });
 
+  it("zeigt die Fundstelle im PDF auch hinter ß und Auslassungspunkten, wenn ohne Umlaut gesucht wird (#2160)", async () => {
+    const [brief] = await sql`insert into documents (supplier_name, filename, mime_type, size, sha256, document_date)
+      values ('Hausverwaltung', 'brief.pdf', 'application/pdf', 1, 'p4', '2026-11-10') returning id`;
+    // Jedes ß wird für den Vergleich zu „ss“, „…“ zu „...“: Der Text ohne Akzent ist länger als der gespeicherte
+    const vorne = "Abrechnung für die Schloßstraße 12 … Grüße an Herrn Groß … ".repeat(10);
+    await sql`insert into file_texts (document_id, source, text) values (${brief!.id}, 'pdf-textebene', ${`${vorne}Übergabeprotokoll der Wohnung im Erdgeschoss.`})`;
+
+    const [treffer] = (await search.runCommandPaletteSearch("ubergabeprotokoll", "inhaber")).documents.hits;
+    expect(treffer?.fundstelle).toContain("Übergabeprotokoll der Wohnung");
+  });
+
   it("liefert der Rechnungsliste die Treffer aus Positionen, für die Steuerberatung ohne Entwürfe", async () => {
     const fest = await entwurf("2026-11-02", [{ description: "Wartung Objekt Nord" }]);
     await invoices.finalizeInvoice(actor, fest.id, kleinunternehmerStand);
