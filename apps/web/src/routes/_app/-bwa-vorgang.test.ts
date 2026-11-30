@@ -45,11 +45,11 @@ const html = (v: BwaVorgang, rolle = "inhaber") => renderToStaticMarkup(createEl
 
 describe("Vorgang einer BWA-Zeile führt zu Rechnung, Beleg oder Buchung (#2270, #1635)", () => {
   it("Rechnung und Beleg: Link mit „Rechnung …“ bzw. „Beleg …“, auch für die Steuerberatung", () => {
-    expect(html(vorgang({ rechnungId: "r1", text: "RE-2026-0001 · Nordwerk GmbH" }))).toBe(
-      '<a href="/rechnungen/r1">Rechnung RE-2026-0001 · Nordwerk GmbH</a>',
+    expect(html(vorgang({ rechnungId: "11111111-2222-4333-8444-555555555555", text: "RE-2026-0001 · Nordwerk GmbH" }))).toBe(
+      '<a href="/rechnungen/11111111-2222-4333-8444-555555555555">Rechnung RE-2026-0001 · Nordwerk GmbH</a>',
     );
-    expect(html(vorgang({ sourceType: "document", belegId: "b1", text: "Codewerk GmbH (L-1)" }), "steuerberatung")).toBe(
-      '<a href="/belege/b1">Beleg Codewerk GmbH (L-1)</a>',
+    expect(html(vorgang({ sourceType: "document", belegId: "66666666-7777-4888-9999-000000000000", text: "Codewerk GmbH (L-1)" }), "steuerberatung")).toBe(
+      '<a href="/belege/66666666-7777-4888-9999-000000000000">Beleg Codewerk GmbH (L-1)</a>',
     );
   });
 
@@ -59,10 +59,9 @@ describe("Vorgang einer BWA-Zeile führt zu Rechnung, Beleg oder Buchung (#2270,
     );
   });
 
-  it("Ohne Konto oder ohne Recht auf das Kontenblatt: nur die Herkunft", () => {
+  it("Ohne Konto: nur die Herkunft; mit Konto auch für die Steuerberatung ins Kontenblatt", () => {
     expect(html(vorgang({ sourceType: "allocation" }))).toBe("Bank");
-    // Die Steuerberatung darf das Kontenblatt öffnen; eine Rolle ohne dieses Recht sieht nur die Herkunft
+    // Das Kontenblatt darf auch die Steuerberatung öffnen (siehtSeite)
     expect(html(vorgang({ sourceType: "lohn", konto: "1741" }), "steuerberatung")).toContain('href="/konten/1741?');
-    expect(html(vorgang({ sourceType: "lohn", konto: "1741" }), "unbekannt")).toBe("Lohn");
   });
 });

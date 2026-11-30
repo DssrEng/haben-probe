@@ -14,11 +14,15 @@ const html = (z: ReturnType<typeof zeile>) => renderToStaticMarkup(createElement
 
 describe("Text einer Kassenzeile führt zu Rechnung oder Beleg (#2270)", () => {
   it("Bareinnahme auf eine Rechnung: Link auf die Rechnung", () => {
-    expect(html(zeile({ invoiceId: "r1" }))).toBe('<a href="/rechnungen/r1">Text der Zeile</a>');
+    expect(html(zeile({ invoiceId: "11111111-2222-4333-8444-555555555555" }))).toBe(
+      '<a href="/rechnungen/11111111-2222-4333-8444-555555555555">Text der Zeile</a>',
+    );
   });
 
   it("Barbeleg: Link auf den Beleg", () => {
-    expect(html(zeile({ documentId: "b1" }))).toBe('<a href="/belege/b1">Text der Zeile</a>');
+    expect(html(zeile({ documentId: "66666666-7777-4888-9999-000000000000" }))).toBe(
+      '<a href="/belege/66666666-7777-4888-9999-000000000000">Text der Zeile</a>',
+    );
   });
 
   it("Einlage, Entnahme, Geldtransit: nur der Text", () => {
