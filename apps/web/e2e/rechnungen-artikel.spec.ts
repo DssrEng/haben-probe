@@ -873,7 +873,9 @@ test("Kundenauswahl: ein anderer Kunde, per Klick gewählt, während der Stift n
     await expect(stift).toHaveAttribute("aria-busy", "true");
     // Ohne zu tippen: Klick ins Feld, Klick auf den anderen Kunden
     await kunde.click();
-    await trefferliste(page).getByRole("option", { name: /Nordwerk Software GmbH/ }).click();
+    await trefferliste(page)
+      .getByRole("option", { name: /Nordwerk Software GmbH/ })
+      .click();
     await expect(kunde).toHaveValue("Nordwerk Software GmbH · Hamburg");
     freigeben();
     await aufrufe.fertig();

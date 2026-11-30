@@ -75,6 +75,17 @@ const inRole = (c: ContactChoice, rolle: ContactRole) => (rolle === "kunde" ? c.
 
 const contactText = (c: ContactChoice) => `${c.name}${c.ort ? ` · ${c.ort}` : ""}`;
 
+/**
+ * Nach dem Dialog steht der Fokus wieder am Stift, der ihn geöffnet hat (der Dialog verschwindet aus dem Dokument); erst
+ * nach dem Schließen. Der Knopf bleibt auch beim Neuladen nach dem Speichern derselbe; ist er weg, das Feld.
+ */
+function fokusZurueck(stift: HTMLButtonElement | null, feldId: string | undefined) {
+  requestAnimationFrame(() => {
+    const ziel = stift?.isConnected ? stift : feldId ? document.getElementById(feldId) : null;
+    ziel?.focus();
+  });
+}
+
 /** Der Name mit den Stellen, die zur Suche passen, als <mark> */
 function markiert(name: string, suche: string): ReactNode {
   const bereiche = trefferBereiche(name, suche);
@@ -235,11 +246,7 @@ export function ContactCombobox({
         onGespeichert={onKontaktGespeichert}
         onClose={() => {
           setBearbeiten(null);
-          // Erst nach dem Schließen; der Knopf bleibt auch beim Neuladen nach dem Speichern derselbe. Ist er weg, das Feld
-          requestAnimationFrame(() => {
-            const ziel = stiftKnopf.current?.isConnected ? stiftKnopf.current : control.id ? document.getElementById(control.id) : null;
-            ziel?.focus();
-          });
+          fokusZurueck(stiftKnopf.current, control.id);
         }}
       />
     </>
