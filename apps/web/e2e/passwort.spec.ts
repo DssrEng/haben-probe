@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { USER } from "./daten.ts";
-import { authenticatorPruefen } from "./authenticator.ts";
+import { suggestPasskeyName } from "../src/lib/passkey-name.ts";
+import { authenticatorPruefen, passkeyHinzufuegen } from "./authenticator.ts";
 import { axeVerstoesse, einrichten, gehe } from "./einrichtung.ts";
 
 // Der zweite Test baut auf dem neuen Passwort des ersten auf
@@ -52,9 +53,7 @@ test("Authenticator schützt die Passwort-Anmeldung, Passkeys melden ohne zweite
       options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
     });
     await gehe(otherPage, "/einstellungen?bereich=sicherheit");
-    const passkeys = otherPage.getByRole("region", { name: "Passkeys" });
-    await passkeys.getByRole("button", { name: "Passkey hinzufügen" }).click();
-    await expect(passkeys.getByText("Passkey hinzugefügt.")).toBeVisible();
+    await passkeyHinzufuegen(otherPage);
     await second.clearCookies();
     await gehe(otherPage, "/login");
     await mitPasskeyAnmelden(otherPage);
@@ -117,15 +116,13 @@ test("Nur mit Passkey anmelden: ab zwei Passkeys, meldet überall ab, Passwort a
     const nurPasskey = passkeys.getByRole("button", { name: "Nur mit Passkey anmelden" });
     await expect(nurPasskey).toBeDisabled();
     await expect(nurPasskey).toHaveAccessibleDescription(/Lege zwei Passkeys an/);
-    await passkeys.getByRole("button", { name: "Passkey hinzufügen" }).click();
-    await expect(passkeys.getByText("Passkey hinzugefügt.")).toBeVisible();
+    await passkeyHinzufuegen(page);
     await expect(nurPasskey).toHaveAccessibleDescription(/Lege einen weiteren Passkey an/);
 
     await anmelden(handy.page, NEUES_PASSWORT);
     await expect(handy.page).not.toHaveURL(/\/login/);
     await gehe(handy.page, "/einstellungen?bereich=sicherheit");
-    await handy.page.getByRole("region", { name: "Passkeys" }).getByRole("button", { name: "Passkey hinzufügen" }).click();
-    await expect(handy.page.getByText("Passkey hinzugefügt.")).toBeVisible();
+    await passkeyHinzufuegen(handy.page);
 
     await gehe(page, "/einstellungen?bereich=sicherheit");
     await expect(nurPasskey).toBeEnabled();
@@ -165,5 +162,48 @@ test("Nur mit Passkey anmelden: ab zwei Passkeys, meldet überall ab, Passwort a
     await laptop.context.close();
     await handy.context.close();
     await fremd.close();
+  }
+});
+
+test("Passkey beim Hinzufügen benennen und später umbenennen (#2301)", async ({ browser, baseURL }) => {
+  const { context, page } = await geraet(browser, baseURL, "192.0.2.13");
+  try {
+    await anmelden(page, NEUES_PASSWORT);
+    await expect(page).not.toHaveURL(/\/login/);
+    await gehe(page, "/einstellungen?bereich=sicherheit");
+    const passkeys = page.getByRole("region", { name: "Passkeys" });
+    await passkeys.getByRole("button", { name: "Passkey hinzufügen" }).click();
+    const hinzufuegen = page.getByRole("dialog", { name: "Passkey hinzufügen" });
+    const name = hinzufuegen.getByLabel("Name");
+    await expect(name).toHaveValue(suggestPasskeyName(await page.evaluate(() => navigator.userAgent)));
+    await expect(name).toBeFocused();
+    expect(await axeVerstoesse(page), "Dialog Passkey hinzufügen").toEqual([]);
+    // Leer prüft das Formular, ohne den Browser nach dem Passkey zu fragen
+    await name.fill("  ");
+    await hinzufuegen.getByRole("button", { name: "Hinzufügen" }).click();
+    await expect(name).toBeFocused();
+    await expect(name).toHaveAccessibleDescription(/Gib dem Passkey einen Namen\./);
+    await name.fill("Laptop im Büro");
+    await hinzufuegen.getByRole("button", { name: "Hinzufügen" }).click();
+    await expect(passkeys.getByText("Passkey hinzugefügt.")).toBeVisible();
+    await expect(hinzufuegen).toHaveCount(0);
+    const zeile = passkeys.locator(".history-row", { hasText: "Laptop im Büro" });
+    await expect(zeile).toHaveCount(1);
+
+    await zeile.getByRole("button", { name: "Umbenennen" }).click();
+    const umbenennen = page.getByRole("dialog", { name: "Passkey umbenennen" });
+    await expect(umbenennen.getByLabel("Name")).toHaveValue("Laptop im Büro");
+    await umbenennen.getByLabel("Name").fill("Laptop zu Hause");
+    await umbenennen.getByRole("button", { name: "Speichern" }).click();
+    await expect(passkeys.getByText("Passkey umbenannt.")).toBeVisible();
+    await expect(passkeys.locator(".history-row", { hasText: "Laptop zu Hause" })).toHaveCount(1);
+    await expect(passkeys.locator(".history-row", { hasText: "Laptop im Büro" })).toHaveCount(0);
+    expect(await axeVerstoesse(page), "Sicherheit mit benannten Passkeys").toEqual([]);
+
+    // Der Name gilt auch nach dem Neuladen, also am Server
+    await gehe(page, "/einstellungen?bereich=sicherheit");
+    await expect(passkeys.locator(".history-row", { hasText: "Laptop zu Hause" })).toHaveCount(1);
+  } finally {
+    await context.close();
   }
 });
