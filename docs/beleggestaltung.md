@@ -35,7 +35,7 @@ Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Za
 | --- | --- |
 | Schrift | **Wie im Layout** (ab Werk; jedes Layout bringt seine Schrift mit), IBM Plex Sans, IBM Plex Serif, Source Sans 3, Figtree, Fira Sans, Inter, Libre Franklin, Literata, Lora oder Nunito Sans; im PDF eingebettet, wie PDF/A es verlangt |
 | Logo S, M, L | Höchstens 12 × 40 mm, 18 × 60 mm (ab Werk) oder 24 × 80 mm; auch L endet über dem Anschriftfeld |
-| Logo links, Mitte, rechts | Stelle im Briefkopf; „Mitte“ steht mittig auf dem Blatt. Elegant mit Fuß in der Randspalte kennt keine Mitte und setzt das Logo dann rechts; in der Vorschau ist „Mitte“ dort aus. Ein eigenes Layout, das nur `look.logoLeft` kennt, setzt es bei „Mitte“ rechts |
+| Logo links, Mitte, rechts | Stelle im Briefkopf; „Mitte“ steht mittig auf dem Blatt. Elegant mit Fuß in der Randspalte kennt keine Mitte und setzt das Logo dann rechts, Briefkopf kennt nur „links“; in der Vorschau ist „Mitte“ dort aus. Ein eigenes Layout, das nur `look.logoLeft` kennt, setzt es bei „Mitte“ rechts |
 | Falz- und Lochmarken | Striche am linken Rand für den Fensterumschlag nach DIN 5008 |
 | GiroCode | QR-Code für die Überweisung, auf Rechnung und Mahnung |
 | Kundennummer | Nur auf dem Blatt; das XML der E-Rechnung nennt sie weiter |
@@ -103,7 +103,7 @@ Unter **Einstellungen › Beleggestaltung › Layouts** wählst du ein Layout f�
 | Strukturiert | Infoblock als Tabelle oder im Kasten |
 | Elegant | Fuß in der Randspalte (ab Werk) oder unten; Kerndaten als Liste oder zweispaltig (nur mit Fuß unten) |
 | Atelier | Fuß unten (ab Werk) oder in der Randspalte; Kerndaten als Liste oder zweispaltig (nur mit Fuß unten). Steht das Logo links, steht der Name rechts daneben; mit Fuß unten stehen Logo und Name bei jeder Logogröße unten bündig auf derselben Höhe, 4 mm über der Linie unter dem Kopf; die Linie liegt über dem Anschriftfeld und ist im Fensterumschlag nicht zu sehen |
-| Briefkopf | keine Optionen; Name und Anschrift der Firma rechts oben, das Logo links oben, die Anschrift im Fensterfeld, Kerndaten samt Referenzen als Liste rechts daneben, Zahlungshinweise in der rechten Hälfte (ein Zahlungsplan und die Unterschrift auf dem Lieferschein über die ganze Breite), der Fuß ohne Linie; das Logo steht nur links |
+| Briefkopf | keine Optionen; Name und Anschrift der Firma rechts oben, das Logo links oben, die Anschrift im Fensterfeld, Kerndaten samt Referenzen als Liste rechts daneben, Zahlungshinweise bei Rechnung und Angebot in der rechten Hälfte, bei der Mahnung über die ganze Breite; Zahlungsplan (Angebot) und Unterschriftsfeld (Lieferschein) stehen über die ganze Breite; der Fuß ohne Linie |
 
 - Die Optionen stehen unter der Zuordnung, je eingebautem Layout einmal; sie gelten für jede Belegart mit diesem Layout. Ein Wert, den eine andere Option ausschließt, ist ausgegraut.
 - In der [Vorschau](rechnungen.md#vorschau) zeigt das Zahnrad das Layout der Belegart mit seinen Optionen; eine Änderung dort siehst du sofort und speicherst sie mit **Gestaltung speichern**.
