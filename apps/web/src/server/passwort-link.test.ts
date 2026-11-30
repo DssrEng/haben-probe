@@ -100,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("Link für ein neues Passwort (Postgres)", () 
     // Ein zweites Mal gilt derselbe Link nicht, das Passwort bleibt
     const zweites = await einloesen(token, "noch-ein-anderes-passwort");
     expect(zweites.status).toBe(400);
-    expect((await zweites.json()).message).toMatch(/abgelaufen, schon eingelöst oder zurückgezogen/);
+    expect((await zweites.json()).message).toMatch(/schon ein Passwort gesetzt\? Dann melde dich damit an/);
     expect((await signIn(neu)).status).toBe(200);
   });
 
@@ -190,6 +190,22 @@ describe.skipIf(!testDatabaseUrl)("Link für ein neues Passwort (Postgres)", () 
     const antworten = await Promise.all([einloesen(token, "erstes-neues-passwort"), einloesen(token, "zweites-neues-passwort")]);
     expect(antworten.map((antwort) => antwort.status).sort()).toEqual([200, 400]);
     expect(await database`select id from password_changes`).toHaveLength(1);
+  });
+
+  it("Zurückziehen wartet auf ein laufendes Einlösen, statt es am Trigger scheitern zu lassen", async () => {
+    await zugang.createPasswordLink(ownerId, "stb");
+    // Eine Transaktion wie das Einlösen: Zeile des Kontos gesperrt, Link noch offen, eingelöst wird erst gleich
+    const einloesung = database.begin(async (tx) => {
+      await tx`select id from "user" where id = 'stb' for update`;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await tx`update password_reset_links set redeemed_at = now() where user_id = 'stb'`;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const zurueck = zugang.revokePasswordLink(ownerId, "stb");
+    const [eingeloest, zurueckgezogen] = await Promise.allSettled([einloesung, zurueck]);
+    expect(eingeloest.status).toBe("fulfilled");
+    expect(zurueckgezogen).toMatchObject({ status: "rejected", reason: { message: expect.stringMatching(/schon eingelöst oder zurückgezogen/) } });
+    expect((await links())[0]).toMatchObject({ revoked_at: null });
   });
 
   it("die Datenbank lässt einen Link nur einlösen oder zurückziehen, nie löschen oder ändern", async () => {

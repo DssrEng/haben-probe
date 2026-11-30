@@ -37,16 +37,20 @@ export async function createPasswordLink(actor: string, userId: string, now = ne
   return { token, expiresAt };
 }
 
-/** Zieht den offenen Link eines Zugangs zurück; er gilt danach nicht mehr */
+/**
+ * Zieht den offenen Link eines Zugangs zurück; er gilt danach nicht mehr. Die Zeile des Kontos ist gesperrt wie beim
+ * Erzeugen und Einlösen: Läuft das Einlösen gerade, wartet das Zurückziehen und findet den Link danach eingelöst.
+ */
 export async function revokePasswordLink(actor: string, userId: string): Promise<void> {
   requireLocalManagement();
-  const rows = await withActor(actor, (tx) =>
-    tx
+  const rows = await withActor(actor, async (tx) => {
+    await lockSteuerberatung(tx, userId, "Der Inhaber hat keinen Link für ein neues Passwort.");
+    return tx
       .update(schema.passwordResetLinks)
       .set({ revokedAt: sql`now()` })
       .where(and(eq(schema.passwordResetLinks.userId, userId), offen))
-      .returning({ id: schema.passwordResetLinks.id }),
-  );
+      .returning({ id: schema.passwordResetLinks.id });
+  });
   if (rows.length === 0) throw new ZugangError("Der Link ist schon eingelöst oder zurückgezogen.");
 }
 
