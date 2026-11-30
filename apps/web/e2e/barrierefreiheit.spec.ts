@@ -350,7 +350,7 @@ test.describe("Handy", () => {
   test.describe("mit Touch", () => {
     test.use({ hasTouch: true, isMobile: true });
 
-    test("Zeitraumwahl bei 320 px: „September“, „Ganzes Jahr“ und das Jahr stehen ganz in der Auswahl, die Pfeile bleiben 44 px breit (#2112)", async ({ page }) => {
+    test("Zeitraumwahl bei 320 px: Monat, Zeitraum und Jahr stehen ganz in der Auswahl, die Pfeile bleiben 44 px breit (#2112)", async ({ page }) => {
       const jahr = currentYear();
       // September ist der längste Monatsname, „Ganzes Jahr“ der längste Zeitraum in Konten, Kontenblatt und BWA
       for (const path of [
