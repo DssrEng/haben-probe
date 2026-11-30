@@ -117,32 +117,22 @@ Haben läuft als vier Container: die App (`tristanteu/haben`, amd64 und arm64), 
 tägliches Backup mit restic.
 Du brauchst einen Linux-Server mit Docker oder Podman und eine Domain, die auf ihn zeigt (Ports 80 und 443),
 denn Passkeys funktionieren nur über HTTPS.
-Vorlagen gibt es für [Synology](https://haben.app/synology.html) und [TrueNAS](https://haben.app/truenas.html) (beide ohne Kommandozeile), [Unraid](https://haben.app/unraid.html) und [Coolify](https://haben.app/coolify.html), ein Helm-Chart für [Kubernetes](https://haben.app/kubernetes.html).
 
 Keinen eigenen Server oder keine eigene IT? Haben gibt es [gehostet zum Buchen](https://haben.app/gehostet.html) oder über einen IT-Dienstleister aus dem [Partnerprogramm](https://speicherstadt.org/partner/).
 
-### Manuell
+Such dir den Weg aus, der zu deinem Server passt:
 
-```bash
-mkdir haben && cd haben
-RELEASE=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/Speicherstadt/haben/releases/latest)
-TAG=${RELEASE##*/}
-RAW=https://raw.githubusercontent.com/Speicherstadt/haben/$TAG/deploy
-curl -fLO "$RAW/compose.yml"
-curl -fLo .env "$RAW/compose.env.example"
-chmod 600 .env
-```
+- **Docker Compose:** `compose.yml` und `.env` aus dem aktuellen Release holen, `.env` ausfüllen, dann
+  `docker compose up -d`. Die Befehle stehen unter [Docker Compose](https://haben.app/installation.html#docker-compose).
+- **Podman Quadlets:** Dateien, Secrets und Start unter [Podman Quadlets](https://haben.app/installation.html#podman-quadlets).
+- **Vorlagen:** [Synology](https://haben.app/synology.html) und [TrueNAS](https://haben.app/truenas.html) (beide ohne
+  Kommandozeile), [Unraid](https://haben.app/unraid.html), [Coolify](https://haben.app/coolify.html) und ein Helm-Chart
+  für [Kubernetes](https://haben.app/kubernetes.html).
+- **Von einem Agenten:** Gib Claude Code oder einem anderen Coding-Agenten dieses Repository und SSH-Zugang zu deinem
+  Server und sag: „Setz Haben auf meinem Server auf, nach der [Installationsanleitung](https://haben.app/installation.html).“
 
-Fülle `.env` aus und lege die App-Datenbankrolle nach [Docker Compose](https://haben.app/installation.html#docker-compose) an. Danach:
-
-```bash
-docker compose up -d
-```
-
-Öffne **https://deine-domain**, leg dein Konto an und richte Firmendaten, Nummernkreis und ELSTER ein, wie in
-[Erste Schritte](https://haben.app/einrichtung.html) beschrieben.
-
-Podman Quadlets stehen in [Installation](https://haben.app/installation.html), ERiC für die ELSTER-Übermittlung in
+Danach öffnest du **https://deine-domain**, legst dein Konto an und richtest Firmendaten, Nummernkreis und ELSTER ein,
+wie in [Erste Schritte](https://haben.app/einrichtung.html) beschrieben. ERiC für die ELSTER-Übermittlung steht in
 [Anbindungen](https://haben.app/installation-anbindungen.html), Backup und Updates in
 [Backup und Updates](https://haben.app/installation-backup.html), alle Umgebungsvariablen in
 [Konfiguration](https://haben.app/installation-konfiguration.html).
@@ -152,11 +142,6 @@ Podman Quadlets stehen in [Installation](https://haben.app/installation.html), E
 > Backup-Passwort (`RESTIC_PASSWORD` bzw. `haben-restic-password`) zusätzlich an einem zweiten Ort. Ohne den Schlüssel
 > sind ELSTER-Zertifikat und die Schlüssel für Lexware Office und sevDesk nach einer Wiederherstellung nicht mehr lesbar,
 > ohne das Passwort lässt sich das Backup nicht öffnen.
-
-### Oder von einem Agenten aufsetzen lassen
-
-Gib Claude Code oder einem anderen Coding-Agenten dieses Repository und SSH-Zugang zu deinem Server und sag:
-„Setz Haben auf meinem Server auf, nach der [Installationsanleitung](https://haben.app/installation.html).“
 
 ## FAQ
 
