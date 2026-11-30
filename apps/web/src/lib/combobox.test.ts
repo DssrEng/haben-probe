@@ -219,4 +219,9 @@ describe("trefferBereiche", () => {
     expect(trefferBereiche("Café Bar", "cafe")).toEqual([[0, 5]]);
     expect(trefferBereiche("Müller GmbH", "mu")).toEqual([[0, 3]]);
   });
+
+  it("markiert wie die Suche auch Namen, deren Kleinschreibung vom Wortende abhängt (griechisches Schluss-Sigma)", () => {
+    expect(trefferBereiche("ΝΙΚΟΣ", "ΝΙΚΟΣ")).toEqual([[0, 5]]);
+    expect(trefferBereiche("Νίκος Παπαδόπουλος", "νικος")).toEqual([[0, 5]]);
+  });
 });

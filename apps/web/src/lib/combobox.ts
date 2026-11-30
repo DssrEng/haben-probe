@@ -114,7 +114,9 @@ export function listKey(
  * zeigen auf die Zeichen, wie sie dastehen. Je Wort zählt die erste Stelle.
  */
 export function trefferBereiche(text: string, query: string): [number, number][] {
-  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  // Das Schluss-Sigma hängt beim Kleinschreiben am Wortende („ΝΙΚΟΣ“ → „νικος“), Zeichen für Zeichen wird es σ: beides gleich
+  const sigma = (text: string) => text.replace(/ς/g, "σ");
+  const terms = sigma(normalize(query)).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [];
   // Vergleichsform Zeichen für Zeichen, dazu je Zeichen der Vergleichsform Anfang und Ende des Zeichens im Text
   let vergleich = "";
@@ -122,7 +124,7 @@ export function trefferBereiche(text: string, query: string): [number, number][]
   const enden: number[] = [];
   let stelle = 0;
   for (const zeichen of text) {
-    const form = normalize(zeichen);
+    const form = sigma(normalize(zeichen));
     // Ein Akzent als eigenes Zeichen (zerlegt, NFD) fällt in der Vergleichsform weg; er gehört zum Zeichen davor
     if (form === "" && enden.length > 0) {
       const davor = anfaenge.at(-1);
