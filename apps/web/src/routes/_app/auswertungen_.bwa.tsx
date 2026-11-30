@@ -182,8 +182,8 @@ const ZEITRAUM_OPTIONEN = [...ZEITRAEUME.map(([value, label]) => ({ value, label
 
 /**
  * Zeitraum und Jahr im Seitenkopf (`Zeitraumwahl`), die Pfeile blättern um den gewählten Zeitraum, auch über den
- * Jahreswechsel; „Von–bis“ hat keine Pfeile, das Jahr ist dann gesperrt. Der Vergleich daneben ist kein Zeitraum und
- * behält seinen Feldnamen
+ * Jahreswechsel; „Von–bis“ hat keine Pfeile, das Jahr ist dann gesperrt. Der Vergleich daneben steht wie sie ohne
+ * sichtbaren Feldnamen; seine Werte („Vorjahreszeitraum“, „Kein Vergleich“) sagen, worum es geht
  */
 function ZeitraumImKopf({
   jahr,
@@ -207,7 +207,7 @@ function ZeitraumImKopf({
   // Wie `neu`: Vergleich und „Leere Zeilen“ bleiben, die aufgeklappte Zeile gehört zum alten Zeitraum
   const ziel = (z: { jahr: number; code: number }) => ({ jahr: z.jahr, zeitraum: codeZuArt(z.code), vergleich, leer });
   return (
-    <div className="actions" style={{ alignItems: "end" }}>
+    <div className="actions">
       <Zeitraumwahl
         label="Zeitraum wählen"
         zurueck={zurueck ? { label: zurueck.label, link: { to: "/auswertungen/bwa", search: ziel(zurueck.ziel) } } : null}
@@ -227,7 +227,7 @@ function ZeitraumImKopf({
         />
         <JahrAuswahl jahr={jahr} jahre={naheJahre(jahr)} disabled={frei} onWahl={(j) => neu({ jahr: j, zeile: undefined })} />
       </Zeitraumwahl>
-      <Field label="Vergleich">
+      <Field label="Vergleich" hideLabel>
         {(control) => (
           <select {...control} value={vergleich} onChange={(e) => neu({ vergleich: e.target.value as Vergleich })}>
             {VERGLEICHE.map(([value, label]) => (

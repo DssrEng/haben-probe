@@ -362,6 +362,40 @@ test.describe("Handy", () => {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   });
+
+  test.describe("mit Touch", () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test("Zeitraumwahl bei 320 px: „September“ und das Jahr stehen ganz in der Auswahl, die Pfeile bleiben 44 px breit (#2112)", async ({ page }) => {
+      const jahr = currentYear();
+      // September ist der längste Monatsname; in Konten und BWA steht davor die breitere Auswahl des Zeitraums
+      for (const path of [
+        `/buchungen?jahr=${jahr}&monat=9`,
+        `/lohn?jahr=${jahr}&monat=9`,
+        `/konten?jahr=${jahr}&zeitraum=m9`,
+        `/auswertungen/bwa?jahr=${jahr}&zeitraum=m9`,
+      ]) {
+        await open(page, path);
+        await page.evaluate(() => document.fonts.ready);
+        const wahl = page.locator(".page-head .zeitraum-wahl");
+        // Breite des gewählten Texts gegen den Platz zwischen den Innenabständen (rechts liegt der Pfeil der Auswahl)
+        const zuKnapp = await wahl.locator("select").evaluateAll((felder) =>
+          (felder as HTMLSelectElement[]).flatMap((feld) => {
+            const stil = getComputedStyle(feld);
+            const kontext = document.createElement("canvas").getContext("2d")!;
+            kontext.font = stil.font;
+            const text = feld.options[feld.selectedIndex]!.text;
+            const breite = Math.ceil(kontext.measureText(text).width);
+            const platz = feld.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+            return breite > platz ? [`${text}: ${breite} px Text, ${platz} px Platz`] : [];
+          }),
+        );
+        expect(zuKnapp, path).toEqual([]);
+        for (const pfeil of await wahl.getByRole("link").all()) expect((await pfeil.boundingBox())?.width, path).toBeGreaterThanOrEqual(44);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+      }
+    });
+  });
 });
 
 test("Sprunglink führt zum Inhalt, Seitenwechsel per Tastatur setzt den Fokus auf den Inhalt", async ({ page }) => {
