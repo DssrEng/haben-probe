@@ -5,7 +5,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { liste } from "./auswahl.ts";
 import { SESSION } from "./daten.ts";
 import { HANDY, ziehen } from "./kopfzeile.ts";
-import { serverAufrufe } from "./warten.ts";
+import { abgearbeitet, serverAufrufe } from "./warten.ts";
 
 /**
  * Gestaltung der Belege (#113): Zahnrad in der Vorschau, Spalte neben dem Blatt, Speichern für alle künftigen Belege.
@@ -738,6 +738,60 @@ test("Schrift in den Einstellungen: Die Liste schließt nach der Wahl, ohne Blat
   await expect(knopf).toBeFocused();
   // Nicht gespeichert: Der Test ändert die Gestaltung nicht
   await expect(karte.getByRole("button", { name: "Speichern" })).toBeEnabled();
+  await page.context().close();
+});
+
+/**
+ * Wie auf einem langsamen Rechner: Die Server-Funktion meldet für jedes Blatt 2600 ms Renderzeit (über zwei Sekunden setzt
+ * die Vorschau beim Tippen nur noch auf Knopfdruck). Das Blatt selbst bleibt dasselbe
+ */
+async function langsamerRechner(page: Page): Promise<() => number> {
+  let umgeschrieben = 0;
+  await page.route("**/_serverFn/**", async (route) => {
+    const antwort = await route.fetch();
+    const text = await antwort.text();
+    if (!text.includes('"ms"')) return route.fulfill({ response: antwort });
+    const daten = JSON.parse(text) as unknown;
+    const ersetze = (knoten: unknown): void => {
+      if (!knoten || typeof knoten !== "object") return;
+      const felder = (knoten as { p?: { k?: string[]; v?: unknown[] } }).p;
+      const stelle = felder?.k?.indexOf("ms") ?? -1;
+      if (felder?.v && stelle >= 0) {
+        felder.v[stelle] = { ...(felder.v[stelle] as object), s: 2600 };
+        umgeschrieben++;
+      }
+      for (const wert of Object.values(knoten)) ersetze(wert);
+    };
+    ersetze(daten);
+    return route.fulfill({ response: antwort, body: JSON.stringify(daten) });
+  });
+  return () => umgeschrieben;
+}
+
+test("Schrift auf einem langsamen Rechner: Die Probe setzt das Blatt ohne Aktualisieren, die Wahl lässt es stehen", async ({ browser }) => {
+  const page = await editor(browser, BREIT);
+  const umgeschrieben = await langsamerRechner(page);
+  await gestaltungOeffnen(page);
+  const vorher = await ruhigesBlatt(page);
+  expect(umgeschrieben()).toBeGreaterThan(0);
+  const knopf = schrift(page);
+  const veraltet = blatt(page).locator(".sheet-outdated");
+
+  await knopf.click();
+  const optionen = await liste(knopf);
+  await optionen.getByRole("option", { name: "Lora", exact: true }).hover();
+  await expect.poll(() => gesetzt(page), { timeout: 30_000 }).not.toBe(vorher);
+  await expect(veraltet).toHaveCount(0);
+  const lora = await gesetzt(page);
+
+  // Die geprobte Schrift wählen: dasselbe Blatt, kein „vorigen Stand“
+  await optionen.getByRole("option", { name: "Lora", exact: true }).click();
+  await expect(knopf).toHaveText("Lora");
+  await abgearbeitet(page);
+  expect(await gesetzt(page)).toBe(lora);
+  await expect(veraltet).toHaveCount(0);
+
+  await panel(page).getByRole("button", { name: "Verwerfen" }).click();
   await page.context().close();
 });
 

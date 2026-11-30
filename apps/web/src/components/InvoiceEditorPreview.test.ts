@@ -93,4 +93,24 @@ describe("Vorschau im Editor (#2084)", () => {
     renderToStaticMarkup(createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: null, design: entwurf() }));
     expect(proben).toEqual([true, false]);
   });
+  it("Wahl der geprobten Schrift: dasselbe Blatt wie während der Probe, kein neuer Stand (Review Runde 3)", () => {
+    // Probe: Lora nur geprobt. Danach mit Klick oder Enter gewählt (die Liste bleibt neben dem Blatt offen). Das Blatt ist
+    // in beiden Fällen dasselbe; useRenderedSheet erkennt das gemerkte Blatt nur am Schlüssel [input, revision]
+    const input = { kind: "rechnung", lines: [zeile("Gestaltung")] } as unknown as Parameters<typeof InvoiceEditorPreview>[0]["input"];
+    gerendert.length = 0;
+    revisionen.length = 0;
+    renderToStaticMarkup(
+      createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: "logo", design: entwurf({ font: "lora" }, { font: "lora" }, DEFAULT_DESIGN) }),
+    );
+    renderToStaticMarkup(
+      createElement(InvoiceEditorPreview, {
+        input,
+        alreadyPaid: false,
+        revision: "logo",
+        design: entwurf({ font: "lora" }, null, { ...DEFAULT_DESIGN, font: "lora" }),
+      }),
+    );
+    const schluessel = gerendert.map((eingabe, i) => JSON.stringify([eingabe, revisionen[i]]));
+    expect(schluessel[1]).toBe(schluessel[0]);
+  });
 });
