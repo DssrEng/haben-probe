@@ -43,10 +43,16 @@ describe.skipIf(!testDatabaseUrl)("Wartende Freigaben nach § 13b: Ereignisse (#
   };
   async function ohneAbweichung(monate: [number, number][]) {
     for (const [year, month] of monate) {
-      expect((await abgleich.vatAbgleich({ year, month })).zeilen.filter((z) => z.journal !== z.quelle), `${year}-${month}`).toEqual([]);
+      expect(
+        (await abgleich.vatAbgleich({ year, month })).zeilen.filter((z) => z.journal !== z.quelle),
+        `${year}-${month}`,
+      ).toEqual([]);
     }
     for (const year of new Set(monate.map(([y]) => y))) {
-      expect((await abgleich.euerAbgleich(year)).zeilen.filter((z) => z.journal !== z.quelle), `EÜR ${year}`).toEqual([]);
+      expect(
+        (await abgleich.euerAbgleich(year)).zeilen.filter((z) => z.journal !== z.quelle),
+        `EÜR ${year}`,
+      ).toEqual([]);
       expect(await vorgang.vorgangZeilen(year), `Vorgänge ${year}`).toEqual([]);
     }
   }
