@@ -288,9 +288,9 @@ Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänge
     - Beispiel: Rechnung vom 20.11. für Dezember, am 25.11. halb bezahlt: Voranmeldung November und Dezember je zur Hälfte.
     - Teilzahlungen, Aufhebung und Storno laufen wie bei der [Vorsteuer aus einem Leistungszeitraum](#vorsteuer-kz-66).
     - Kursdifferenz: Anders als dort zählt sie als bezahlt. Ist eine Rechnung in Fremdwährung vor der Ausführung ganz bezahlt und der Rest in Euro ausgebucht, ist das Entgelt voll vereinnahmt und die ganze Steuer entsteht im Monat der Zahlung.
-    - Ist das Jahr der Ausführung abgeschlossen, bleibt die Steuer bis zur Zahlung geparkt.
+    - Ist das Jahr der Ausführung abgeschlossen, bleibt die Steuer bis zur Zahlung geparkt. Sie gehört dann in den Monat der Leistung; Haben meldet sie erst mit der Zahlung. Bei vollem Vorsteuerabzug ändert das die Zahllast nicht (Kz 47 = Kz 67), sonst kläre die Berichtigung mit der Steuerberatung.
     - Nur über die Bank: bar oder privat bezahlt ist vorher gezahlt und zählt im Belegmonat.
-    - Vor dem Update gebuchte Belege bleiben, wie sie gebucht sind.
+    - Belege, die Haben vor diesem Verhalten gebucht hat, bleiben, wie sie gebucht sind.
 - Bar oder privat bezahlt bucht Haben den Beleg an diesem Tag gegen Verbindlichkeiten und die Zahlung zum Belegdatum ([Zahlung zum Beleg](buchhaltung-buchungssaetze.md#zahlung-zum-beleg)); Kassenbuch und Ausgabe in der EÜR bleiben beim Tag der Zahlung. Eine Gutschrift berichtigt im Monat ihres Datums (§ 17 Abs. 1 UStG).
 - Lässt sich am Tag der Entstehung nicht buchen (abgeschlossenes Jahr, vor der Eröffnung, Vorjahr in einem anderen Kontenrahmen) oder ist der Beleg bar oder privat bezahlt, ohne Lieferanten aus den Kontakten und mit [DATEV-Personenkonten](auswertungen.md#personenkonten), bucht Haben zum Belegdatum. Ist der Monat schon gemeldet, zeigt der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) die gesendete Voranmeldung als abweichend, wie bei jedem nachgebuchten Beleg; dann ist eine [berichtigte Anmeldung](#berichtigte-anmeldung) fällig.
 
