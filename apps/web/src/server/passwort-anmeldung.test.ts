@@ -110,6 +110,36 @@ describe.skipIf(!testDatabaseUrl)("Nur mit Passkey anmelden (Postgres)", () => {
     expect(JSON.stringify(audit)).not.toContain(password);
   });
 
+  it("lehnt das richtige Passwort eines gesperrten Zugangs mit Schalter ab wie ein falsches", async () => {
+    const stbPassword = "kanzlei-testpasswort";
+    await database`insert into "user"(id, name, email, role) values ('stb', 'Kanzlei', 'kanzlei@example.de', 'steuerberatung')`;
+    await database`insert into account(id, account_id, provider_id, user_id, password) values ('stb-pw', 'stb', 'credential', 'stb', ${await hashPassword(stbPassword)})`;
+    await addPasskeys("stb", 2);
+    await database`update "user" set password_login_disabled_at = now(), locked_at = now() where id = 'stb'`;
+    const richtig = await signIn(stbPassword, "kanzlei@example.de");
+    const falsch = await signIn("ein-falsches-testpasswort", "kanzlei@example.de");
+    expect(richtig.status).toBe(falsch.status);
+    expect(await richtig.json()).toEqual(await falsch.json());
+    const kopf = (response: Response) => [...response.headers].filter(([name]) => name !== "date");
+    expect(kopf(richtig)).toEqual(kopf(falsch));
+  });
+
+  it("zählt Einschalten und gleichzeitiges Entfernen eines Passkeys nacheinander", async () => {
+    await addPasskeys(ownerId, 2);
+    const cookie = await session();
+    const [erster] = await passkeyIds(ownerId);
+    const results = await Promise.all([
+      database.begin(async (tx) => {
+        await tx`delete from passkey where id = ${erster!}`;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }),
+      new Promise((resolve) => setTimeout(resolve, 50)).then(() => schalten(cookie, true)),
+    ]);
+    expect((results[1] as Response).status).toBe(400);
+    expect(await disabledAt(ownerId)).toBeNull();
+    expect(await passkeyIds(ownerId)).toHaveLength(1);
+  });
+
   it("hält beim Entfernen mindestens zwei Passkeys, solange der Schalter an ist", async () => {
     await addPasskeys(ownerId, 3);
     const cookie = await session();
