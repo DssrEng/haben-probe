@@ -15,12 +15,13 @@ export function nextRowKey() {
   return nextKey++;
 }
 
-/**
- * Satz für eine weitere Betragszeile: der erste ohne Zeile, in der Folge 19 %, 7 %, 0 %; `undefined`, wenn jeder Satz eine
- * Zeile hat. Bei § 13b und innergemeinschaftlichem Erwerb gibt es keine 0 % (die Auswahl in der Zeile bietet sie nicht an).
- */
+/** Sätze einer Betragszeile; bei § 13b und innergemeinschaftlichem Erwerb gibt es keine 0 % */
+export function saetze(reverseCharge: boolean): Rate[] {
+  return reverseCharge ? [1900, 700] : [1900, 700, 0];
+}
+
+/** Satz für eine weitere Betragszeile: der erste ohne Zeile aus `saetze`; `undefined`, wenn jeder Satz eine Zeile hat */
 export function freierSatz(rows: { taxRate: Rate }[], reverseCharge: boolean): Rate | undefined {
   const vergeben = new Set(rows.map((r) => r.taxRate));
-  const saetze: Rate[] = reverseCharge ? [1900, 700] : [1900, 700, 0];
-  return saetze.find((satz) => !vergeben.has(satz));
+  return saetze(reverseCharge).find((satz) => !vergeben.has(satz));
 }

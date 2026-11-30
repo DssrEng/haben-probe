@@ -4,7 +4,7 @@ import { betragszeileAus } from "../../../lib/betragszeile.ts";
 import { Field } from "../../../components/Field.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { VorsteuerAnteil, privatanteilHinweis, steuerSpalte } from "../../../components/VorsteuerAnteil.tsx";
-import { type AmountState, freierSatz, nextRowKey, type Rate } from "./-beleg-zeile.ts";
+import { type AmountState, freierSatz, nextRowKey, type Rate, saetze } from "./-beleg-zeile.ts";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -128,9 +128,11 @@ function AmountRow({ f, row, index }: { f: DocumentFormState; row: AmountState; 
       <Field label="Satz" error={error(`satz-${row.key}`)}>
         {(control) => (
           <select {...control} value={row.taxRate} onChange={(e) => updateRow(row.key, { taxRate: Number(e.target.value) as Rate })}>
-            <option value={1900}>19 %</option>
-            <option value={700}>7 %</option>
-            {!reverseCharge && <option value={0}>0 %</option>}
+            {saetze(Boolean(reverseCharge)).map((satz) => (
+              <option key={satz} value={satz}>
+                {satz / 100} %
+              </option>
+            ))}
           </select>
         )}
       </Field>
