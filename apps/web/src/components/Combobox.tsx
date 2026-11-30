@@ -78,8 +78,6 @@ export function Combobox<T>({
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
-  /** Mit den Pfeilen gewählte Zeile; null = die Vorgabe. Die Maus zeigt ihre Zeile nur per :hover, sonst rendert jede Zeile das Feld neu */
-  const [moved, setMoved] = useState<number | null>(null);
   /** Seit dem Öffnen der Liste getippt */
   const [typed, setTyped] = useState(false);
   /** Der Klick kam aus dem Feld selbst; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren */
@@ -93,7 +91,8 @@ export function Combobox<T>({
   const rows = options.length + (createRow ? 1 : 0);
   const selectedRow = options.findIndex((option) => option.selected);
   const firstRow = defaultRow({ freeText, typed, text: value, selectedRow, rows });
-  const active = Math.min(moved ?? firstRow, rows - 1);
+  const zeile = useAktiveZeile(firstRow, rows);
+  const active = zeile.aktiv;
   // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen
   const popup = open && (rows > 0 || !freeText);
   const expanded = open && rows > 0;
@@ -101,7 +100,7 @@ export function Combobox<T>({
 
   function close() {
     setOpen(false);
-    setMoved(null);
+    zeile.zuruecksetzen();
     setTyped(false);
   }
 
@@ -114,14 +113,14 @@ export function Combobox<T>({
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     setTastatur(true);
-    const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
+    const step = listKey(event.key, event.altKey, { open, active: event.key === "Tab" ? zeile.perTab : active, rows, createIndex, commitOnTab });
     if (step?.prevent) event.preventDefault();
     if (step?.stop) event.stopPropagation();
     if (step?.action === "open") setOpen(true);
     else if (step?.action === "close") close();
     else if (step?.action === "commit") commit(step.row);
     else if (step?.action === "move") {
-      setMoved(step.row);
+      zeile.perTaste(step.row);
       document.getElementById(rowId(step.row))?.scrollIntoView({ block: "nearest" });
     }
     if (!event.defaultPrevented) afterKey?.(event);
@@ -151,7 +150,7 @@ export function Combobox<T>({
         onChange={(event) => {
           const text = event.target.value;
           onInput(text);
-          setMoved(null);
+          zeile.zuruecksetzen();
           setTyped(true);
           setTastatur(true);
           setOpen(true);
@@ -176,9 +175,31 @@ export function Combobox<T>({
         }}
       />
       <FeldEnde symbole={symbole} />
-      {popup && <ComboboxPopup {...{ listId, options, createRow, active, total, tastatur, commit }} onUeberfahren={setMoved} />}
+      {popup && <ComboboxPopup {...{ listId, options, createRow, active, total, tastatur, commit }} onUeberfahren={zeile.perMaus} />}
     </div>
   );
+}
+
+/**
+ * Der aktive Treffer: per Pfeil gewählt, sonst die Vorgabe; überfährt die Maus eine Zeile, gilt sie für Anzeige und Enter.
+ * Tab verlässt das Feld und übernimmt nur, was Tastatur oder Vorgabe zeigten, nie eine Zeile, über der nur die Maus stand
+ */
+function useAktiveZeile(vorgabe: number, rows: number) {
+  const [taste, setTaste] = useState<number | null>(null);
+  const [maus, setMaus] = useState<number | null>(null);
+  return {
+    aktiv: Math.min(maus ?? taste ?? vorgabe, rows - 1),
+    perTab: Math.min(taste ?? vorgabe, rows - 1),
+    perTaste: (row: number) => {
+      setTaste(row);
+      setMaus(null);
+    },
+    perMaus: setMaus,
+    zuruecksetzen: () => {
+      setTaste(null);
+      setMaus(null);
+    },
+  };
 }
 
 /** Die aufgeklappte Liste: Treffer, die Zeile zum Anlegen, Hinweise und die Ansage der Trefferzahl */

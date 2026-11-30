@@ -357,6 +357,16 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   await expect(page.locator(".combobox-popup .combobox-option.active")).toHaveCount(1);
   expect(await ring()).toBe("none");
   await feld.press("Escape");
+  // Tab verlässt das Feld und übernimmt nie eine Zeile, über der nur die Maus stand: Der Kunde bleibt
+  const kunde = await feld.inputValue();
+  await page.getByRole("heading", { level: 1 }).click();
+  await feld.click();
+  const fremd = (
+    await treffer.evaluateAll((zeilen, aktiv) => zeilen.map((zeile) => zeile.id).filter((id) => id !== aktiv), await feld.getAttribute("aria-activedescendant"))
+  )[0];
+  await page.locator(`[id="${fremd}"]`).hover();
+  await feld.press("Tab");
+  await expect(feld).toHaveValue(kunde);
 });
 
 test("Auswahl Umsatzsteuer: Rollt die Liste per Tastatur unter dem ruhenden Zeiger, bleiben aktiver Eintrag und Fokusring bei der Tastatur (Safari)", async () => {
