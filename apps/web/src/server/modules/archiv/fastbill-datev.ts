@@ -112,7 +112,8 @@ export async function uploadFastbillDatev(actor: string, zip: Uint8Array): Promi
       result.empty.push(entry.jahr);
       continue;
     }
-    const bytes = entries[entry.datei];
+    // Nur eigene Einträge: Ein Name wie „constructor“ träfe sonst eine Eigenschaft jedes Objekts
+    const bytes = Object.hasOwn(entries, entry.datei) ? entries[entry.datei] : undefined;
     if (!bytes) {
       result.rejected.push(`${entry.datei}: fehlt im ZIP.`);
       continue;

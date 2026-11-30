@@ -250,6 +250,17 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
     expect(files.map((f) => [f.kind, f.year, f.filename])).toEqual([["sonstiges", 2012, "export.zip"]]);
   });
 
+  it("nennt einen Dateinamen, der kein Eintrag der ZIP ist, als fehlend, auch wenn er wie eine Eigenschaft jedes Objekts heißt", async () => {
+    const zip = zipSync({
+      "manifest.json": new TextEncoder().encode(
+        JSON.stringify({ format: "haben-fastbill-datev", version: 1, jahre: [{ jahr: 2012, datei: "constructor", buchungen: 1 }] }),
+      ),
+    });
+    expect(await uploads.archiveUpload(actor, { bytes: zip, filename: "fastbill-datev.zip", kind: "datev", year: null, note: "" })).toEqual([
+      { filename: "fastbill-datev.zip", error: "constructor: fehlt im ZIP." },
+    ]);
+  });
+
   it("setzt die Jahre mit Daten aus FastBill ein, ohne die mit Buchungsstapel; ohne FastBill keine", async () => {
     expect(await datev.fastbillDatevYears()).toEqual([]);
     const [run] = await sql`insert into lexoffice_imports (status, progress, source) values ('fertig', '{}'::jsonb, 'fastbill') returning id`;

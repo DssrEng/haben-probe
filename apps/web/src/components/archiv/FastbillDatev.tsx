@@ -13,6 +13,17 @@ export function anfangsAbgewaehlt(years: number[], heute = new Date()): Readonly
   return new Set(years.filter((year) => year === heute.getFullYear()));
 }
 
+/** Welche Jahre angehakt sind und wie man eines umhakt */
+export function useJahreFuersSkript(years: number[]) {
+  // Nur, was die Person umgehakt hat; sonst gilt die Vorgabe, auch für Jahre, die erst nach dem Abruf in Schritt 2 dazukommen:
+  // Der Abschnitt entsteht dabei nicht neu, ein Anfangswert aus dem ersten Rendern hätte das laufende Jahr nie gesehen
+  const [choice, setChoice] = useState<ReadonlyMap<number, boolean>>(() => new Map());
+  const preset = anfangsAbgewaehlt(years);
+  const isChecked = (year: number) => choice.get(year) ?? !preset.has(year);
+  const toggle = (year: number, on: boolean) => setChoice((current) => new Map(current).set(year, on));
+  return { selected: years.filter(isChecked), isChecked, toggle };
+}
+
 /**
  * DATEV-Buchungsstapel aus FastBill per Browser-Skript (#2027), eingeklappt in Schritt 4 des Umzugs: FastBill erzeugt den Stapel
  * nur im angemeldeten Browser und je Zeitraum. Das Skript holt die angehakten Jahre, für die noch kein Stapel im Archiv liegt;
@@ -21,17 +32,8 @@ export function anfangsAbgewaehlt(years: number[], heute = new Date()): Readonly
 export function FastbillDatev({ years }: { years: number[] }) {
   const hintId = useId();
   const [offen, setOffen] = useState(false);
-  // Abgewählt statt gewählt: Ein Jahr, das nach dem Hochladen noch fehlt oder neu dazukommt, ist von selbst angehakt
-  const [held, setHeld] = useState(() => anfangsAbgewaehlt(years));
+  const { selected, isChecked, toggle } = useJahreFuersSkript(years);
   if (years.length === 0) return null;
-  const selected = years.filter((year) => !held.has(year));
-  const toggle = (year: number, on: boolean) =>
-    setHeld((current) => {
-      const next = new Set(current);
-      if (on) next.delete(year);
-      else next.add(year);
-      return next;
-    });
   const scriptYears = async () => {
     if (selected.length === 0) throw new Error("Hake mindestens ein Jahr an.");
     return selected;
@@ -54,7 +56,7 @@ export function FastbillDatev({ years }: { years: number[] }) {
           <div className="optionsfelder-reihe">
             {years.map((year) => (
               <label key={year} className="checkbox">
-                <input type="checkbox" checked={!held.has(year)} onChange={(event) => toggle(year, event.target.checked)} />
+                <input type="checkbox" checked={isChecked(year)} onChange={(event) => toggle(year, event.target.checked)} />
                 {year}
               </label>
             ))}

@@ -164,7 +164,12 @@ Den Buchungsstapel erzeugt FastBill nur für einen Zeitraum, den man im Kalender
 2. In Haben „Skript kopieren“, in der Konsole einfügen und mit Enter starten. Haben setzt die fehlenden Jahre ein, die du angehakt hast (anfangs alle außer dem laufenden); das Skript schickt für jedes das Exportformular ab wie der Knopf „Weiter“ und lädt eine ZIP mit den Stapeln herunter. In FastBill ändert es nichts.
 3. Die ZIP in Schritt 4 mit „Ins Archiv legen“ hochladen; Art und Geschäftsjahr kannst du lassen, wie sie sind, für die ZIP gelten sie nicht. Haben erkennt sie am Manifest, legt jeden Stapel ab wie einen einzeln hochgeladenen und nennt Jahre ohne Buchungen, Jahre, für die FastBill keine Datei lieferte, und Stapel, deren Zeitraum schon im Archiv liegt.
 
-Antwortet FastBill für ein Jahr mit einer Fehlerseite, versucht das Skript es bis zu dreimal. Läuft die Anmeldung ab, bricht es ab und lädt herunter, was bis dahin da ist. Fehlt danach noch ein Jahr, neu anmelden und das Skript neu kopieren: Es holt nur die Jahre ohne Stapel. Ein Jahr, für das FastBill keine Buchungen hat, bleibt in der Liste, weil Haben einen leeren Stapel nicht ablegt; hake es ab. Einen Stapel für ein Jahr ohne Daten aus FastBill legst du von Hand in Schritt 4 ab. Ein Jahr, das du in FastBill noch änderst, etwa weil es beim Finanzamt noch offen ist, hake ab und lade es erst nach dem Abschluss hoch: Im Archiv lässt sich ein Stapel nicht mehr ersetzen. Das laufende Jahr ist deshalb anfangs nicht angehakt.
+- Antwortet FastBill für ein Jahr mit einer Fehlerseite, versucht das Skript es bis zu dreimal.
+- Läuft die Anmeldung ab, bricht es ab und lädt herunter, was bis dahin da ist.
+- Fehlt danach noch ein Jahr: neu anmelden und das Skript neu kopieren; es holt nur die Jahre ohne Stapel.
+- Ein Jahr, für das FastBill keine Buchungen hat, bleibt in der Liste, weil Haben einen leeren Stapel nicht ablegt; hake es bei jedem Kopieren ab.
+- Einen Stapel für ein Jahr ohne Daten aus FastBill legst du von Hand in Schritt 4 ab.
+- Ein Jahr, das du in FastBill noch änderst, etwa weil es beim Finanzamt noch offen ist, hake ab und lade es erst nach dem Abschluss hoch: Im Archiv lässt sich ein Stapel nicht mehr ersetzen.
 
 Warum das Skript zulässig ist, steht beim Umzug aus Lexoffice unter [Darf ich das?](lexoffice.md#darf-ich-das).
 
@@ -181,7 +186,7 @@ Haben spricht standardmäßig mit `https://my.fastbill.com/api/1.0/api.php`. Mit
 - [ ] Kein Beleg aus FastBill wartet mehr auf seine Datei aus dem Browser-Skript
 - [ ] Angebote im Archiv, fehlende PDFs von Hand nachgereicht
 - [ ] Jeder Beleg hat eine Datei (Abgleich je Jahr); Ausgaben und Einnahmen ohne Beleg in FastBill geklärt
-- [ ] Für jedes Geschäftsjahr: DATEV-Buchungsstapel (Schritt 4 zeigt dann kein Skript mehr dafür), DATEV-XML-Export, ELSTER-Protokolle und Kontoauszüge abgelegt, jeweils mit Jahr
+- [ ] Für jedes Geschäftsjahr: DATEV-Buchungsstapel, DATEV-XML-Export, ELSTER-Protokolle und Kontoauszüge abgelegt, jeweils mit Jahr
 - [ ] Einnahmen, Ausgaben, Umsatz- und Vorsteuer je Jahr mit FastBill verglichen
 - [ ] Umsatzsteuer je Monat mit den übermittelten Voranmeldungen verglichen
 - [ ] Offene Posten übernommen oder die Gründe geklärt

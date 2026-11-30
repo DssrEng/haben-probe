@@ -119,7 +119,10 @@ test("FastBill: wartende Belege von Ausgaben und Einnahmen per Skript nachreiche
       format: "haben-fastbill-datev",
       version: 1,
       createdAt: "2026-11-30T10:00:00.000Z",
-      jahre: [{ jahr: 2024, datei: "EXTF_2024.csv", buchungen: 1 }],
+      jahre: [
+        { jahr: 2023, buchungen: 0 },
+        { jahr: 2024, datei: "EXTF_2024.csv", buchungen: 1 },
+      ],
     }),
   );
   const datevZip = Buffer.from(zipSync({ "manifest.json": datevManifest, "EXTF_2024.csv": stapel }));
@@ -127,6 +130,7 @@ test("FastBill: wartende Belege von Ausgaben und Einnahmen per Skript nachreiche
   await page.getByLabel("Dateien für das Archiv").setInputFiles({ name: "fastbill-datev.zip", mimeType: "application/zip", buffer: datevZip });
   await page.getByRole("button", { name: "Ins Archiv legen" }).click();
   await expect(page.getByText("EXTF_2024.csv: archiviert, 1 Buchung übernommen.")).toBeVisible();
+  await expect(page.getByText("fastbill-datev.zip: ohne Buchungen in FastBill: 2023.")).toBeVisible();
   // Liegt für jedes Jahr ein Stapel, entfällt der Abschnitt
   await expect(datev).toHaveCount(0);
 
