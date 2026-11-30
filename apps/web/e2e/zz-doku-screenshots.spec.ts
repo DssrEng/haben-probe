@@ -336,7 +336,7 @@ test("Beleg mit ausgelesenen Feldern", async () => {
 });
 
 test("Umsatzsteuer, Auswertungen und Archiv", async () => {
-  // Der laufende Monat: Seine Frist liegt noch vor uns, und er hat Umsätze; /umsatzsteuer zeigt sonst den ältesten offenen
+  // Der Monat des Bezugsdatums (daten.ts), meist noch nicht fällig; /umsatzsteuer zeigt sonst den ältesten offenen Zeitraum
   await go(`/umsatzsteuer/${day(0).slice(0, 7)}`);
   // Die Voranmeldung testweise gesendet: Verlauf mit Prüfung und Testübermittlung statt „Noch nichts geprüft“
   const elster = await ericSenden(page, "An ELSTER übermitteln");
