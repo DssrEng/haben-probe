@@ -739,4 +739,15 @@ Haben bringt ein Web-App-Manifest und einen minimalen Service Worker mit. Der Se
 
 ## Passkeys und Domain
 
-Passkeys sind an den Hostnamen aus `BETTER_AUTH_URL` gebunden. Ziehst du Haben auf eine andere Domain um, funktionieren die alten Passkeys dort nicht mehr. Melde dich dann mit E-Mail und Passwort an und lege unter Einstellungen neue Passkeys an. Ist für den Inhaber **Nur mit Passkey anmelden** eingeschaltet, setzt du bei gestoppter App mit `local-owner.ts` ein neues Passwort; das lässt die Anmeldung mit Passwort wieder zu (Aufruf mit `--uebernehmen --passwort-stdin` wie unter [Zurück zum Standardmodus](installation-sso.md#zurück-zum-standardmodus), die Konto-ID aus `select id from "user" where role = 'inhaber'`). Für die Steuerberatung lässt der Inhaber das Passwort unter **Zugänge** wieder zu. `BETTER_AUTH_URL` muss genau die Adresse sein, die im Browser steht, inklusive `https://`.
+Passkeys sind an den Hostnamen aus `BETTER_AUTH_URL` gebunden. Ziehst du Haben auf eine andere Domain um, funktionieren die alten Passkeys dort nicht mehr. Melde dich dann mit E-Mail und Passwort an, lege unter Einstellungen neue Passkeys an und entferne die alten: Sie zählen sonst für **Nur mit Passkey anmelden** mit, obwohl sie an der neuen Domain nicht gehen. `BETTER_AUTH_URL` muss genau die Adresse sein, die im Browser steht, inklusive `https://`.
+
+Ist für den Inhaber **Nur mit Passkey anmelden** eingeschaltet und kein Passkey geht mehr, setzt du bei gestoppter App ein neues Passwort; das lässt die Anmeldung mit Passwort wieder zu und beendet alle Sitzungen:
+
+```sh
+docker compose stop app
+docker compose exec db psql -U haben -tAc "select id from \"user\" where role = 'inhaber'"
+docker compose run --rm --no-deps -T --entrypoint bun app apps/web/src/server/db/local-owner.ts --konto <Konto-ID> --uebernehmen --passwort-stdin < /geschuetzt/passwort
+docker compose start app
+```
+
+Die Datei enthält nur das neue Passwort mit mindestens 12 Zeichen. Quadlet wie unter [Zurück zum Standardmodus](installation-sso.md#zurück-zum-standardmodus). Für die Steuerberatung lässt der Inhaber das Passwort unter **Zugänge** wieder zu.
