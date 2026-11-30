@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { ANONYMOUS, day, SESSION, USER, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
@@ -48,6 +48,14 @@ async function eigeneSitzung(browser: Browser) {
 
 const hauptnavigation = (page: Page) => page.getByRole("navigation", { name: "Hauptnavigation" });
 
+/** Löscht die Sitzung des Kontexts am Server; das Cookie bleibt im Browser (wie nach Ablauf oder Abmelden anderswo) */
+async function sitzungBeenden(context: BrowserContext, sql: postgres.Sql): Promise<void> {
+  const cookie = (await context.cookies()).find((c) => c.name.endsWith("session_token"));
+  const token = decodeURIComponent(cookie!.value).split(".")[0]!;
+  const geloescht = await sql`delete from session where token = ${token}`;
+  expect(geloescht.count).toBe(1);
+}
+
 test("Eine Tipp-Pause im Journal und in der Belegliste fragt den Anmeldestatus nicht ab, ein Seitenwechsel schon", async ({ page }) => {
   await page.goto(JOURNAL, { waitUntil: "networkidle" });
   await abgearbeitet(page);
@@ -92,11 +100,7 @@ test("Am Server beendete Sitzung: Server Functions lehnen mit 401 ab, der nächs
   try {
     await page.goto("/belege", { waitUntil: "networkidle" });
     await abgearbeitet(page);
-    // Das Cookie bleibt im Browser, die Sitzung dazu gibt es am Server nicht mehr (wie nach Ablauf oder Abmelden anderswo)
-    const cookie = (await context.cookies()).find((c) => c.name.endsWith("session_token"));
-    const token = decodeURIComponent(cookie!.value).split(".")[0]!;
-    const geloescht = await sql`delete from session where token = ${token}`;
-    expect(geloescht.count).toBe(1);
+    await sitzungBeenden(context, sql);
 
     // Die Suche bleibt auf der Seite; die Texttreffer der Suche fragt der Browser am Server ab, und der lehnt ab
     const abgelehnt = page.waitForResponse((antwort) => new URL(antwort.url()).pathname.startsWith("/_serverFn/") && antwort.status() === 401);
@@ -107,6 +111,23 @@ test("Am Server beendete Sitzung: Server Functions lehnen mit 401 ab, der nächs
 
     await hauptnavigation(page).getByRole("link", { name: "Rechnungen", exact: true }).click();
     await page.waitForURL(/\/login$/);
+  } finally {
+    await sql.end();
+    await context.close();
+  }
+});
+
+test("Am Server beendete Sitzung: Wechselt das Journal nur den Monat, führt die Ablehnung des Loaders zur Anmeldung", async ({ browser }) => {
+  const { context, page } = await eigeneSitzung(browser);
+  const sql = postgres(databaseUrlFuer(), { max: 1, onnotice: () => {} });
+  try {
+    await page.goto(JOURNAL, { waitUntil: "networkidle" });
+    await abgearbeitet(page);
+    await sitzungBeenden(context, sql);
+    // Derselbe Pfad mit anderem Monat: beforeLoad nimmt den Stand der Seite, der Loader des Journals bekommt 401
+    await page.getByRole("link", { name: /^Vormonat / }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("button", { name: "Mit Passkey anmelden" })).toBeVisible();
   } finally {
     await sql.end();
     await context.close();
