@@ -48,7 +48,8 @@ export function UmsatzFilter({ data, zeilen }: { data: Data; zeilen: number }) {
 /**
  * Suchfeld der Umsätze: Der Server sucht, die Suche kommt nach einer Pause in die Adresse. Das Feld folgt der Adresse, zu der
  * der Router gerade geht (`suchziel`), damit Getipptes nicht verschwindet, solange die Liste lädt; „Filter zurücksetzen“ und
- * „Nächsten offenen“ leeren es, auch wenn Getipptes noch auf die Pause wartet.
+ * „Nächsten offenen“ leeren es, auch wenn Getipptes noch auf die Pause wartet, aber nur, wenn die Adresse schon eine Suche hatte
+ * (`useTextInAdresse` verwirft den Entwurf nur, wenn sich die Suche der Adresse ändert).
  */
 function UmsatzSuche({ initial }: { initial: string }) {
   const navigate = useNavigate({ from: "/bank" });
