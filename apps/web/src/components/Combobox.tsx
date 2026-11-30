@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "rea
 import { defaultRow, listKey, type SearchResult } from "../lib/combobox.ts";
 import { Icon } from "./Icon.tsx";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
-import { mausBewegt, type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
+import { type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
 
 export interface ComboboxOption {
   key: string;
@@ -128,11 +128,7 @@ export function Combobox<T>({
   }
 
   return (
-    <div
-      className={`combobox${className ? ` ${className}` : ""}`}
-      style={feldEndeStil(symbole)}
-      onMouseMove={tastatur ? (event) => mausBewegt(event) && setTastatur(false) : undefined}
-    >
+    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)}>
       <input
         id={id}
         role="combobox"
@@ -197,7 +193,10 @@ function ComboboxPopup({
   createRow: ComboboxCreate | null;
   active: number;
   total: number;
-  /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach Klick oder Maus nur die Tönung */
+  /**
+   * Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach einem Klick ins Feld nur die Tönung.
+   * Die Maus ändert den aktiven Treffer nicht (#359), deshalb nimmt sie auch den Ring nicht weg: Er zeigt, was Enter übernimmt
+   */
   tastatur: boolean;
   commit: (row: number) => void;
 }) {

@@ -347,7 +347,27 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   expect(await ring()).toBe("none");
   await feld.press("ArrowDown");
   expect(await ring()).toBe("solid");
+  // Überfährt die Maus einen anderen Treffer, bleibt der aktive bei der Tastatur (#359) und behält den Ring: Er zeigt, was
+  // Enter übernimmt, die überfahrene Zeile ist nur getönt
+  const treffer = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
+  expect(await treffer.count()).toBeGreaterThan(1);
+  const aktivId = await feld.getAttribute("aria-activedescendant");
+  const anderesId = (await treffer.evaluateAll((zeilen, aktiv) => zeilen.map((zeile) => zeile.id).filter((id) => id !== aktiv), aktivId))[0];
+  await page.locator(`[id="${anderesId}"]`).hover();
+  await expect(feld).toHaveAttribute("aria-activedescendant", aktivId!);
+  expect(await ring()).toBe("solid");
+  expect(await page.locator(`[id="${anderesId}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle)).toBe("none");
   await feld.press("Escape");
+  // Tab verlässt das Feld und übernimmt nie eine Zeile, über der nur die Maus stand: Der Kunde bleibt
+  const kunde = await feld.inputValue();
+  await page.getByRole("heading", { level: 1 }).click();
+  await feld.click();
+  const fremd = (
+    await treffer.evaluateAll((zeilen, aktiv) => zeilen.map((zeile) => zeile.id).filter((id) => id !== aktiv), await feld.getAttribute("aria-activedescendant"))
+  )[0];
+  await page.locator(`[id="${fremd}"]`).hover();
+  await feld.press("Tab");
+  await expect(feld).toHaveValue(kunde);
 });
 
 test("Auswahl Umsatzsteuer: Rollt die Liste per Tastatur unter dem ruhenden Zeiger, bleiben aktiver Eintrag und Fokusring bei der Tastatur (Safari)", async () => {
