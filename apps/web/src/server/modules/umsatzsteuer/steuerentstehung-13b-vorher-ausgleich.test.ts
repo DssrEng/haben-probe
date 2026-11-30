@@ -110,6 +110,18 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Leistung nach dem Belegmonat: Stor
     expect(await f.monat(2026, 11)).toEqual(voll);
   });
 
+  // Falscher Umsatz zugeordnet und im Januar berichtigt: Die Steuer ist im November ganz entstanden, Dezember und Januar
+  // bleiben leer. Die nachgereichte Zuordnung darf die Freigabe vom Januar nicht in den Dezember verschieben
+  it("Zuordnung vom 25.11. im Januar aufgehoben, dann die vom 27.11. zugeordnet: Dezember und Januar bleiben leer", async () => {
+    await f.firma();
+    const id = await f.beleg({ datum: "2026-11-20" });
+    const falsch = await f.zahlung(id, -100_000, "2026-11-25");
+    await bank.reverseAllocation(actor, falsch, "2027-01-10");
+    await f.zahlung(id, -100_000, "2026-11-27");
+    expect([await f.monat(2026, 11), await f.monat(2026, 12), await f.monat(2027, 1)]).toEqual([voll, leer13b, leer13b]);
+    expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
+  });
+
   it("Verrechnung mit einer Gutschrift vor der Ausführung: ihr Anteil im Monat der Verrechnung", async () => {
     await f.firma();
     const rechnung = await f.beleg({ datum: "2026-09-20", von: "2026-10-01", bis: "2026-10-31" });
