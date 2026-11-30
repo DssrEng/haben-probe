@@ -405,7 +405,7 @@ Secrets: `DOCKER_PAT` (Docker-Hub-Token mit Schreibrecht für `tristanteu/haben`
 
 ### Paket `@firsttris/erechnung`
 
-`packages/erechnung` erscheint genauso als Datei an einem GitHub-Release, damit andere Apps XRechnung und ZUGFeRD aus eigenen Daten erzeugen, ohne `@haben/core`: Version in `packages/erechnung/package.json` erhöhen und mergen, dann Actions › *E-Rechnung als Release* › Run workflow auf `main`. `.github/workflows/erechnung-release.yml` lehnt eine schon vorhandene Version ab, führt Typecheck und die Tests des Pakets aus (ohne Datenbank), baut `firsttris-erechnung-X.Y.Z.tgz` und legt Tag und Release `erechnung-vX.Y.Z` an, nicht als „Latest“. Installiert wird es mit `bun add https://github.com/Speicherstadt/haben/releases/download/erechnung-vX.Y.Z/firsttris-erechnung-X.Y.Z.tgz`.
+`packages/erechnung` erscheint wie der GoBD-Kern als Datei an einem GitHub-Release, damit andere Apps XRechnung und ZUGFeRD aus eigenen Daten erzeugen, ohne `@haben/core`: Version in `packages/erechnung/package.json` erhöhen und mergen, dann Actions › *E-Rechnung als Release* › Run workflow auf `main` (`.github/workflows/erechnung-release.yml`, Tests ohne Datenbank). Installiert wird es mit `bun add https://github.com/Speicherstadt/haben/releases/download/erechnung-vX.Y.Z/firsttris-erechnung-X.Y.Z.tgz`.
 
 ### Release Candidates
 
