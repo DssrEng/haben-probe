@@ -51,7 +51,7 @@ describe("Schriftdateien der Belege im Browser", () => {
       expect(regel![1]).toBe(`./fonts/beleg/${teilmengeDatei(font, schnitt)}.woff2`);
       expect(existsSync(new URL(regel![1]!, new URL("../styles.css", import.meta.url)))).toBe(true);
       // Die Teilmenge stammt aus einer Datei, die Typst auch einbettet
-      expect(existsSync(new URL(`../../../../packages/einvoice/fonts/${quelle}.ttf`, import.meta.url))).toBe(true);
+      expect(existsSync(new URL(`../../../../packages/dokumente/fonts/${quelle}.ttf`, import.meta.url))).toBe(true);
     }
   });
 

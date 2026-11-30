@@ -6,7 +6,7 @@ export type Belegschrift = LetterheadFont | "layout";
 const SCHRIFTEN = Object.keys(LETTERHEAD_FONTS) as LetterheadFont[];
 
 /**
- * Dateien je Schrift in packages/einvoice/fonts, ohne Endung; als WOFF2-Teilmenge in src/fonts/beleg (scripts/belegschriften).
+ * Dateien je Schrift in packages/dokumente/fonts, ohne Endung; als WOFF2-Teilmenge in src/fonts/beleg (scripts/belegschriften).
  * Eine Teilmenge ist nach der SIL OFL eine veränderte Fassung und darf keinen reservierten Namen tragen („Lora“, „Source“):
  * Sie heißt intern wie `familie`, und so heißt sie auch im CSS.
  */

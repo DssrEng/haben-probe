@@ -1,13 +1,13 @@
 // Schreibt die Schriften der Belege für die Auswahl „Schrift“ der Gestaltung als kleine WOFF2-Teilmengen nach
 // apps/web/src/fonts/beleg/: nur Latein (Grundbereich und Latin-1) mit €, Gedankenstrich und deutschen Anführungszeichen,
-// je Schrift Normal und SemiBold. Die Liste zeigt nur Namen und die Probezeile; die vollen TTF in packages/einvoice/fonts
+// je Schrift Normal und SemiBold. Die Liste zeigt nur Namen und die Probezeile; die vollen TTF in packages/dokumente/fonts
 // bleiben für Typst. Statt rund 5 MB TTF lädt der Browser so rund 260 KB.
 //
 // Lizenz: Eine Teilmenge ist nach der SIL OFL 1.1 eine veränderte Fassung. Sie darf keinen reservierten Namen tragen
 // (Lora, Source), deshalb bekommt jede intern den Namen aus BELEGSCHRIFT_DATEIEN („Belegschrift C“). Copyright, Marke und
 // Lizenz (Name-IDs 0, 7, 13, 14) bleiben in der Datei; https://openfontlicense.org/webfonts-and-reserved-font-names/
 //
-// Neu erzeugen, wenn sich eine Datei in packages/einvoice/fonts oder LETTERHEAD_FONTS ändert. Braucht uv für fontTools
+// Neu erzeugen, wenn sich eine Datei in packages/dokumente/fonts oder LETTERHEAD_FONTS ändert. Braucht uv für fontTools
 // mit Brotli, keine Abhängigkeit in package.json. Aufruf: bun scripts/belegschriften/teilmengen.ts
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -16,7 +16,7 @@ import { LETTERHEAD_FONTS, type LetterheadFont } from "../../packages/core/src/i
 import { BELEGSCHRIFT_DATEIEN, teilmengeDatei } from "../../apps/web/src/lib/belegschrift.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
-const QUELLE = join(ROOT, "packages/einvoice/fonts");
+const QUELLE = join(ROOT, "packages/dokumente/fonts");
 const ZIEL = join(ROOT, "apps/web/src/fonts/beleg");
 const ZEICHEN = "U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-201E,U+2026,U+20AC";
 const FONTTOOLS = ["run", "--no-project", "--with", "fonttools[woff]"];
