@@ -193,6 +193,22 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     expect(await page.evaluate(() => document.activeElement?.closest("dialog"))).toBeNull();
   });
 
+  test("Combobox: die Standardaktion eines Screenreaders öffnet das Blatt, ein Tipp aufs Label fokussiert nur", async ({ page }) => {
+    await laden(page, "hell");
+    const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+    // Ein Klick ohne Maustaste wie TalkBack: Das Feld öffnet keine Tastatur (inputMode="none"), tippen lässt sich also nicht
+    await feld.evaluate((element: HTMLElement) => element.click());
+    const blatt = await blattVon(feld);
+    await expect(blatt.getByRole("combobox", { name: "Kunde suchen" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(feld).toBeFocused();
+    // Wie bei der Auswahl und am Desktop: Das Label setzt nur den Fokus
+    await feld.evaluate((element) => element.blur());
+    await page.locator(`[id="${await feld.getAttribute("id")}-label"]`).tap();
+    await expect(feld).toBeFocused();
+    await expect(feld).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("Combobox: Schließen ohne Wahl stellt den Text im Feld wieder her (Esc, Tipp daneben, Schließen)", async ({ page }) => {
     await laden(page, "hell");
     const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
