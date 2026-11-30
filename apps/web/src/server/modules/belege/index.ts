@@ -91,3 +91,4 @@ export {
   DAUERBELEG_ACTOR,
   runDueDauerbelege,
 } from "./dauerbelege-lauf.ts";
+export { runDueTextebene } from "./textebene.ts";

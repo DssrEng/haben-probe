@@ -41,3 +41,40 @@ export function fundstelleFeld(kurz: SQL | undefined, muster: string | null, fun
 /** JSON einer Position als Fundstelle */
 export const positionsFund = (t: { description: AnyColumn; detail: AnyColumn; itemNumber: AnyColumn }) =>
   sql`json_build_object('art', 'position', 'text', concat_ws(' · ', ${t.description}, nullif(${t.detail}, ''), nullif(${t.itemNumber}, '')))`;
+
+/*
+ * Textebene der PDFs (#2160, docs/adr/suche-pdf-text.md): Wortanfänge über `tsvector` statt Trigramme, denn bei langen
+ * Texten prüfte `ilike` jede Zeile mit einem häufigen Wort nach und brauchte bei 20.000 Belegen Hunderte Millisekunden.
+ */
+
+/** Wörter der Textebene im GIN-Index; `simple` ohne Stammformen, damit Namen und Nummern bleiben, wie sie stehen */
+export const textebeneVektor = (spalte: AnyColumn) => sql`to_tsvector('simple', haben_unaccent(${spalte}))`;
+
+/**
+ * Anfrage für die Textebene: jedes Wort der Eingabe als Wortanfang, alle müssen vorkommen, in beliebiger Reihenfolge.
+ * Ohne Phrase (`<->`), denn die braucht die Lage der Wörter, und die prüft PostgreSQL am Text jeder Zeile nach. null,
+ * wenn die Eingabe dort nicht sucht (`istVolltextSuche`) oder keine Buchstaben und Ziffern hat.
+ */
+export function textebeneAnfrage(query: string): string | null {
+  if (!istVolltextSuche(query)) return null;
+  const woerter = query.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+  return woerter ? woerter.map((wort) => `'${wort}':*`).join(" & ") : null;
+}
+
+/** Passt die Textebene zur Anfrage aus `textebeneAnfrage`; genau der Ausdruck des Index */
+export const textebeneTrifft = (spalte: AnyColumn, anfrage: string) => sql`${textebeneVektor(spalte)} @@ to_tsquery('simple', haben_unaccent(${anfrage}))`;
+
+/**
+ * Fundstelle in der Textebene als JSON `{ art: 'pdf', text }`: ein Stück um die ganze Eingabe oder, wo sie so nicht
+ * steht, um ihr erstes Wort, dort beginnend, damit der Ausschnitt (`ausschnitt`) es zeigt. Läuft nur für die wenigen
+ * Treffer der Suche; der ganze Text bleibt in der Datenbank.
+ */
+export function textebeneFund(spalte: AnyColumn, query: string): SQL {
+  const erstes = query.match(/[\p{L}\p{N}]+/u)?.[0] ?? query;
+  const stelle = sql`coalesce(nullif(strpos(lower(${spalte}), lower(${query.trim()})), 0), nullif(strpos(lower(${spalte}), lower(${erstes})), 0),
+    nullif(strpos(lower(haben_unaccent(${spalte})), lower(haben_unaccent(${erstes}))), 0), 1)`;
+  // Ab einem Wortanfang, mit „…“, wenn davor Text steht
+  const stueck = sql`(select case when ab > 1 then '… ' || regexp_replace(substring(${spalte} from ab for 200), '^\\S*\\s+', '')
+    else substring(${spalte} from 1 for 200) end from (select greatest(${stelle} - 30, 1) as ab) stelle)`;
+  return sql`json_build_object('art', 'pdf', 'text', ${stueck})`;
+}
