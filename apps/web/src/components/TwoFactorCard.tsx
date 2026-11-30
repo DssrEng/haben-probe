@@ -59,7 +59,7 @@ export function TwoFactorCard() {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-destructive"
+                  className="btn btn-danger"
                   onClick={() => {
                     setCodes(null);
                     setAction("disable");
@@ -141,7 +141,7 @@ function FactorPassword(props: PasswordProps) {
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
           Abbrechen
         </button>
-        <button type="submit" className={action === "disable" ? "btn btn-destructive" : "btn btn-primary"} disabled={busy}>
+        <button type="submit" className={action === "disable" ? "btn btn-danger" : "btn btn-primary"} disabled={busy}>
           {label}
         </button>
       </div>
