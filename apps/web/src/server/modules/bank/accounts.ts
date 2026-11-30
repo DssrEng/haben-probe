@@ -2,7 +2,7 @@
 
 import { BankError } from "./bank-error.ts";
 import { AMAZON_MARKETPLACES, gruppiereGebuehren, type OwnAccount, PAYMENT_PROVIDER_KEYS } from "@haben/core";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -40,21 +40,20 @@ export async function listAccounts() {
         .limit(1);
       const offeneUmsaetze = and(eq(schema.bankTransactions.bankAccountId, account.id), sql`${openAmountSql} <> 0`, nichtPrivat());
       // Beim Dienstleister stehen Zahlung und Gebühr derselben Bewegung in der Liste in einer Zeile und zählen einmal
-      const offeneZeilen =
-        account.purpose === "zahlungsdienstleister"
-          ? await db
-              .select({
-                id: schema.bankTransactions.id,
-                bankAccountId: schema.bankTransactions.bankAccountId,
-                bankReference: schema.bankTransactions.bankReference,
-                amount: schema.bankTransactions.amount,
-                open: openAmountSql.mapWith(Number),
-              })
-              .from(schema.bankTransactions)
-              .where(offeneUmsaetze)
-          : null;
-      const openCount = offeneZeilen
-        ? gruppiereGebuehren(offeneZeilen).length
+      const dienstleister = account.purpose === "zahlungsdienstleister";
+      const zeilen = (where: SQL | undefined) =>
+        db
+          .select({
+            id: schema.bankTransactions.id,
+            bankAccountId: schema.bankTransactions.bankAccountId,
+            bankReference: schema.bankTransactions.bankReference,
+            amount: schema.bankTransactions.amount,
+            open: openAmountSql.mapWith(Number),
+          })
+          .from(schema.bankTransactions)
+          .where(where);
+      const openCount = dienstleister
+        ? gruppiereGebuehren(await zeilen(offeneUmsaetze)).length
         : ((await db.select({ n: sql<number>`count(*)::int` }).from(schema.bankTransactions).where(offeneUmsaetze))[0]?.n ?? 0);
       // Umsätze, die auf einem privaten Konto nicht buchbar sind, zählen nicht als offen, sondern stehen daneben (#1088)
       const privateCount = await zaehlePrivat(account.id);
@@ -91,8 +90,11 @@ export async function listAccounts() {
         openCount,
         privateCount,
         hasTransactions: (gesamt?.n ?? 0) > 0,
-        /** Zeilen der Liste ohne Filter, für den Zähler (DESIGN.md › Filter über Listen): Eine Gebühr in der Zeile ihrer Zahlung zählt nicht */
-        transactionCount: (gesamt?.n ?? 0) - (offeneZeilen ? offeneZeilen.length - openCount : 0),
+        /**
+         * Zeilen der Liste ohne Filter, für den Zähler der Filterleiste: Eine Gebühr in der Zeile ihrer Zahlung zählt nicht.
+         * Gruppiert über alle Umsätze, wie die Liste „Alle“: Eine Dublette mit derselben Referenz trennt Zahlung und Gebühr
+         */
+        transactionCount: dienstleister ? gruppiereGebuehren(await zeilen(eq(schema.bankTransactions.bankAccountId, account.id))).length : (gesamt?.n ?? 0),
         providerBalance: sum ? Number(sum.total) : null,
         staleOpenCount: stale?.n ?? 0,
       };

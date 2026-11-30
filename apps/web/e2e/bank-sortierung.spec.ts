@@ -81,7 +81,7 @@ test("Filterleiste: Suche vor den Chips, Zähler, Adresse und „Filter zurücks
   await expect(leiste.locator("> *").first()).toHaveClass(/filter-suche/);
   await expect(leiste.locator("> *").nth(1)).toHaveAttribute("aria-label", "Filter");
 
-  // Ohne Suche zeigt „Alle“ jede Zeile; der Zähler nennt dieselbe Zahl, auch wo eine Gebühr in der Zeile ihrer Zahlung steht
+  // Ohne Suche zeigt „Alle“ jede Zeile; der Zähler nennt dieselbe Zahl
   const zeilen = page.locator(".tx-row");
   const zaehler = leiste.getByRole("status");
   const alle = await zeilen.count();

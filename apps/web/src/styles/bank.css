@@ -40,13 +40,12 @@
 /* Hinweis zum gewählten Konto unter der Leiste, nur bei einem Status */
 .konto-hinweis { margin: 0; }
 
-/* Kopf der Liste: erste Zeile Stand des gewählten Kontos und sein Abruf, zweite Zeile Filter und Suche; am Handy
-   rollen die Filter seitlich in einer Zeile, die Suche steht darunter in voller Breite */
+/* Kopf der Liste: erste Zeile Stand des gewählten Kontos und sein Abruf, darunter die Filterleiste (`.tx-filter-zeile`) */
 .tx-stand { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; min-height: 40px; padding: 4px 12px 0 20px; }
 .tx-stand > .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tx-stand > .btn { margin-left: auto; }
 .tx-stand > .tx-stand-grund { order: 3; flex-basis: 100%; white-space: normal; }
-/* Filter über Listen in der Karte der Umsätze (DESIGN.md › Kartenleiste der Konten); am Handy rollen die Chips bis an den Rand der Karte */
+/* Filter über Listen in der Karte der Umsätze (DESIGN.md › Kartenleiste der Konten); am Handy rollen die Chips bis an ihren Rand */
 .tx-filter-zeile { padding: 8px 20px 12px; }
 @media (max-width: 640px) {
   .tx-filter-zeile .filter-leiste > .chip-row { flex-basis: calc(100% + 40px); margin: 0 -20px; padding: 0 20px; }
