@@ -243,6 +243,14 @@ test("Positionen verschieben: Menü am Griff und Ziehen, Alternative wandert mit
   await page.waitForLoadState("networkidle");
   expect(await reihenfolge()).toEqual(["Website-Betreuung", "Website-Betreuung Plus", "Monatlicher Report"]);
   await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+
+  // Im gespeicherten Entwurf ist Verschieben eine Änderung: „Entwurf speichern“ wird frei, sonst ginge die Reihenfolge verloren
+  const speichern = page.getByRole("button", { name: "Entwurf speichern" }).first();
+  await expect(speichern).toBeDisabled();
+  await page.getByRole("button", { name: "Position 3 verschieben" }).click();
+  await page.getByRole("menuitem", { name: "Nach oben" }).click();
+  expect(await reihenfolge()).toEqual(["Monatlicher Report", "Website-Betreuung", "Website-Betreuung Plus"]);
+  await expect(speichern).toBeEnabled();
 });
 
 test("Positionen verschieben in der Rechnung und der wiederkehrenden Rechnung (#358)", async () => {
