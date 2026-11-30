@@ -275,7 +275,7 @@ function OptionRow({
     id: rowId,
     role: "option",
     tabIndex: -1,
-    // APG: aria-selected trägt der Eintrag, auf dem man steht; den übernommenen Wert zeigen Haken und Fettdruck (gewaehlt)
+    // APG: aria-selected trägt der Eintrag, auf dem man steht; den übernommenen Wert zeigen Haken und Fettdruck (selected)
     "aria-selected": active,
     "aria-disabled": item.disabledReason != null ? true : undefined,
     "aria-posinset": place?.posinset,

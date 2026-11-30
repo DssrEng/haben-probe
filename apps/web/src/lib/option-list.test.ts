@@ -119,6 +119,10 @@ describe("selectKey", () => {
     // Bild ab bleibt wie Ende bei den Optionen und führt nie auf eine andere Aktion, die Enter dann auslöste
     expect(selectKey("PageDown", noMod, { ...withActions, active: 1 })).toMatchObject({ row: 3 });
     expect(selectKey("PageDown", noMod, { ...withActions, active: 4 })).toMatchObject({ row: 4 });
+    // Ohne Optionen öffnet die Liste ohne aktive Zeile: Öffnen führt nie direkt auf eine Aktion (DESIGN.md)
+    for (const key of ["ArrowDown", "ArrowUp", "Enter", " ", "Home", "End"]) {
+      expect(selectKey(key, noMod, { open: false, active: -1, count: 0, actions: 2, selected: -1, typing: false })).toMatchObject({ action: "open", row: -1 });
+    }
     // Nur Aktionen, keine Optionen: Pfeile gehen durch die Aktionen
     expect(selectKey("ArrowDown", noMod, { ...withActions, count: 0, active: -1 })).toMatchObject({ row: 0 });
     expect(selectKey("ArrowDown", noMod, { ...withActions, count: 0, active: 1 })).toMatchObject({ row: 0 });

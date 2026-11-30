@@ -224,8 +224,8 @@ function useClickInField(open: boolean, freeText: boolean, setOpen: (isOpen: boo
   return {
     onMouseDown: () => {
       pressedInField.current = true;
-      // Nach einem Klick zeigt die aktive Zeile nur die Tönung, keinen Fokusring
-      setKeyboard(false);
+      // Nur ein Klick, der die Liste öffnet, beginnt ohne Ring; bei offener Liste bleibt die Markierung der Tastatur
+      if (!open) setKeyboard(false);
     },
     onClick: (event: MouseEvent<HTMLInputElement>) => {
       const pressed = pressedInField.current;
