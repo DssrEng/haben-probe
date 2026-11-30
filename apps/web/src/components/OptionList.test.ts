@@ -27,11 +27,11 @@ describe("OptionList", () => {
 
   it("nennt Gruppen mit ihrer Überschrift und zählt die Zeilen über die Gruppen hinweg", () => {
     const html = render([
-      { key: "inland", title: "Inland", items: [{ key: "a", label: "Regulär" }] },
+      { key: "domestic", title: "Inland", items: [{ key: "a", label: "Regulär" }] },
       { key: "eu", title: "EU", items: [{ key: "b", label: "Reverse Charge" }] },
     ]);
     expect(html).toContain(
-      '<div role="group" aria-labelledby="l-inland" class="option-list-group"><div id="l-inland" role="presentation" class="option-list-title">Inland</div>',
+      '<div role="group" aria-labelledby="l-domestic" class="option-list-group"><div id="l-domestic" role="presentation" class="option-list-title">Inland</div>',
     );
     expect(html).toContain('id="l-1" role="option"');
     expect(html).toMatch(/aria-labelledby="l-eu"[^>]*>.*Reverse Charge/);
@@ -39,7 +39,7 @@ describe("OptionList", () => {
 
   it("hält Beschreibung und Grund aus dem Namen und verbindet sie per aria-describedby", () => {
     const html = render([
-      { key: "g", items: [{ key: "ku", label: "Kleinunternehmer", description: "Ohne Umsatzsteuer.", disabledReason: "Nur mit der Regelung." }] },
+      { key: "g", items: [{ key: "smallBusiness", label: "Kleinunternehmer", description: "Ohne Umsatzsteuer.", disabledReason: "Nur mit der Regelung." }] },
     ]);
     expect(html).toContain(
       '<div role="none" class="combobox-option disabled"><div id="l-0" role="option" tabindex="-1" aria-selected="false" aria-disabled="true" aria-describedby="l-0-description l-0-reason" class="option-list-name"><span>Kleinunternehmer</span></div>',
@@ -84,7 +84,7 @@ describe("OptionList", () => {
 
   it("stellt die Aktionen als Gruppe „Aktionen“ neben die Liste, nicht als Option, und zählt ihre Zeilen nach den Optionen", () => {
     const html = render([{ key: "g", items: [{ key: "a", label: "A" }] }], {
-      actions: [{ key: "neu", label: "Neuen Kunden anlegen", icon: "plus", run: () => {} }],
+      actions: [{ key: "new", label: "Neuen Kunden anlegen", icon: "plus", run: () => {} }],
     });
     expect(html).toMatch(
       /<\/div><\/div><div id="l-actions" role="group" aria-label="Aktionen" class="option-list-footer"><button id="l-1" type="button" tabindex="-1" class="combobox-option option-list-action active"><svg data-icon="plus"/,
