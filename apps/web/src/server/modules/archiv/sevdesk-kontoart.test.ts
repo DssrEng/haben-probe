@@ -155,7 +155,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften auf Buchungskonto nach K
       await answer(dienstleister);
       await insert("ID_66", { status: "200", payDate: null });
       const items = await legacy.openLegacyItems("2025-12-31");
-      expect(items.map((i) => [i.claim, i.blocker])).toEqual([["verbindlichkeit", expect.stringMatching(/^Gutschrift – Haben übernimmt keine Gutschriften/)]]);
+      expect(items.map((i) => [i.claim, i.blocker])).toEqual([["payable", expect.stringMatching(/^Gutschrift – Haben übernimmt keine Gutschriften/)]]);
     });
 
     it("ändert die gespeicherte Zeile nicht", async () => {

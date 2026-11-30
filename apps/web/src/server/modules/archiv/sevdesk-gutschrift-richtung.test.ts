@@ -108,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften je Buchungskategorie (Po
     it("steht als Verbindlichkeit in den offenen Posten, aber nicht zur Übernahme", async () => {
       await insert(category, "200");
       const items = await legacy.openLegacyItems("2025-12-31");
-      expect(items.map((i) => [i.claim, i.blocker])).toEqual([["verbindlichkeit", expect.stringMatching(/^Gutschrift – Haben übernimmt keine Gutschriften/)]]);
+      expect(items.map((i) => [i.claim, i.blocker])).toEqual([["payable", expect.stringMatching(/^Gutschrift – Haben übernimmt keine Gutschriften/)]]);
     });
   });
 

@@ -105,7 +105,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschriften aus sevDesk 2.0 (Postgres)", () 
     const items = await legacy.openLegacyItems("2026-11-12");
     // Gutschrift an den Kunden wie Honorar und Provision: Haben schuldet die Zahlung
     expect(items.map((i) => [i.claim, i.blocker])).toEqual(
-      Array.from({ length: 2 }, () => ["verbindlichkeit", expect.stringMatching(/^Gutschrift – Haben übernimmt keine Gutschriften/)]),
+      Array.from({ length: 2 }, () => ["payable", expect.stringMatching(/^Gutschrift – Haben übernimmt keine Gutschriften/)]),
     );
   });
 });
