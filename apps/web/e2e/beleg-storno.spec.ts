@@ -43,7 +43,7 @@ test.beforeAll(async ({ browser }) => {
   closeDatabase = (await import("../src/server/db/index.ts")).closeDatabase;
 });
 
-async function receipt(browser: Browser, supplier: string, number: string, date = currentDay(), book = true, category = "software") {
+async function receipt(browser: Browser, supplier: string, number: string, date = currentDay(), book = true, category = "software", note = "") {
   const documents = await import("../src/server/modules/belege/index.ts");
   const image = await browser.newPage({ viewport: { width: 620, height: 400 } });
   await image.setContent(`<body style="font: 16px sans-serif; padding: 32px"><h2>${supplier}</h2>
@@ -60,7 +60,7 @@ async function receipt(browser: Browser, supplier: string, number: string, date 
     dueDate: null,
     category,
     payment: "bank",
-    note: "",
+    note,
     amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
   });
   if (book) await documents.bookDocument("e2e-storno", id);
@@ -559,6 +559,16 @@ test("Belegliste: die Suche steht auch unter 500 Belegen in der Adresse, ohne da
   await feld.fill("");
   await expect(page).toHaveURL(/status=pruefen$/);
   await expect(zeilen).toHaveCount(offen);
+});
+
+test("Belegliste: eine überlange Suche in der Adresse findet unter der Grenze die Notiz wie darüber, auf 200 Zeichen gekürzt (#2243)", async ({ browser }) => {
+  // Nur die Notiz passt; die Texttreffer fragt die Seite am Server ab, der höchstens 200 Zeichen annimmt
+  const notiz = `Notiz${"abcdefghij".repeat(20)}`.slice(0, 200);
+  await receipt(browser, "Notizwerk", "NO-1", currentDay(), false, "software", notiz);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/belege?status=pruefen&suche=${notiz}zzzz`);
+  await expect(page.getByRole("region", { name: "Belegliste" }).locator("a.table-row.document-cols")).toHaveText([/NO-1/]);
+  await expect(page.getByLabel("Belege durchsuchen")).toHaveValue(notiz);
 });
 
 test("Belegliste: eine von Hand geschriebene Zahl in der Adresse sucht wie getippt, statt die Fehlerseite zu zeigen (#1974)", async () => {

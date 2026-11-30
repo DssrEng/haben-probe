@@ -61,8 +61,9 @@ function useBelegSuche(suche: string | undefined, geladen: string | null) {
   useEffect(() => {
     if (fuerServer !== null && fuerServer !== geladen) void router.invalidate({ filter: (match) => match.routeId === Route.id });
   }, [fuerServer, geladen, router]);
-  // Die Suche der Adresse, zu der der Router gerade geht: Das eigene Senden steht dort sofort, auch solange der Server sucht
-  const ziel = useRouterState({ select: (state) => suchziel(state, suche ?? "") });
+  // Die Suche der Adresse, zu der der Router gerade geht: Das eigene Senden steht dort sofort, auch solange der Server sucht.
+  // Gekürzt wie am Server, sonst lehnt er eine überlange Suche aus der Adresse bei den Texttreffern ab
+  const ziel = useRouterState({ select: (state) => suchziel(state, suche ?? "").slice(0, BELEG_SUCHE_HOECHSTENS) });
   const [entwurf, setEntwurf] = useState<string | null>(null);
   // Ändert sich die Adresse, gilt sie: Nach dem eigenen Senden steht dort ohnehin der Entwurf, sonst kam sie etwa aus der Schnellsuche
   const [bisherigesZiel, setBisherigesZiel] = useState(ziel);
