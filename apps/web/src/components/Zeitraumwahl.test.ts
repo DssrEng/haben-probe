@@ -12,6 +12,8 @@ vi.mock("@tanstack/react-router", () => ({
 import { JahrAuswahl, MonatAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "./Zeitraumwahl.tsx";
 
 const noop = () => {};
+/** Ziel eines Pfeils; der Test prüft die Adresse, nicht die Typen der Routen */
+const ziel = (link: Record<string, unknown>) => link as never;
 
 function zeichne(props: Parameters<typeof Zeitraumwahl>[0]) {
   return renderToStaticMarkup(createElement(Zeitraumwahl, props));
@@ -21,8 +23,8 @@ describe("Zeitraumwahl", () => {
   it("steht als benannte Navigation mit Pfeilen, die ihr Ziel nennen, um die Auswahl", () => {
     const html = zeichne({
       label: "Zeitraum wählen",
-      zurueck: { label: "Vorquartal 2. Quartal 2026", link: { to: "/umsatzsteuer/zm/$quartal", params: { quartal: "2026-Q2" } } },
-      vor: { label: "Folgequartal 4. Quartal 2026", link: { to: "/umsatzsteuer/zm/$quartal", params: { quartal: "2026-Q4" } } },
+      zurueck: { label: "Vorquartal 2. Quartal 2026", link: ziel({ to: "/umsatzsteuer/zm/$quartal", params: { quartal: "2026-Q2" } }) },
+      vor: { label: "Folgequartal 4. Quartal 2026", link: ziel({ to: "/umsatzsteuer/zm/$quartal", params: { quartal: "2026-Q4" } }) },
       children: createElement(ZeitraumAuswahl, {
         label: "Quartal",
         wert: "2026-Q3",
@@ -48,7 +50,7 @@ describe("Zeitraumwahl", () => {
     const html = zeichne({
       label: "Jahr wählen",
       zurueck: null,
-      vor: { label: "Folgejahr 2001", link: { to: "/kasse", search: { jahr: 2001 } } },
+      vor: { label: "Folgejahr 2001", link: ziel({ to: "/kasse", search: { jahr: 2001 } }) },
       children: createElement(JahrAuswahl, { jahr: 2000, jahre: [2000], onWahl: noop }),
     });
     expect(html).toContain('<span class="zeitraum-wahl-leer" aria-hidden="true"></span>');
@@ -60,8 +62,8 @@ describe("Zeitraumwahl", () => {
     const html = zeichne({
       label: "Monat wählen",
       fokus: "lohn-monat",
-      zurueck: { label: "Vormonat Oktober 2026", link: { to: "/lohn", search: { jahr: 2026, monat: 10 } } },
-      vor: { label: "Folgemonat Dezember 2026", link: { to: "/lohn", search: { jahr: 2026, monat: 12 } } },
+      zurueck: { label: "Vormonat Oktober 2026", link: ziel({ to: "/lohn", search: { jahr: 2026, monat: 10 } }) },
+      vor: { label: "Folgemonat Dezember 2026", link: ziel({ to: "/lohn", search: { jahr: 2026, monat: 12 } }) },
       children: [
         createElement(MonatAuswahl, { key: "m", monat: 11, onWahl: noop }),
         createElement(JahrAuswahl, { key: "j", jahr: 2026, jahre: [2026, 2025], onWahl: noop }),
