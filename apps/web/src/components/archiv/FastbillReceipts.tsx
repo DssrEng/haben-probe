@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { FASTBILL_LIST_MARKER as LIST_MARKER, FASTBILL_SCRIPT_URL as SCRIPT_URL } from "../../lib/fastbill-skript.ts";
+import { copyText } from "../../lib/zwischenablage.ts";
 import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import type { getMigration } from "../../server/functions/archive.ts";
@@ -206,34 +207,4 @@ function WaitingList({ waiting }: { waiting: Receipt[] }) {
       </ul>
     </details>
   );
-}
-
-/**
- * Text in die Zwischenablage. navigator.clipboard gibt es nur in einem sicheren Kontext (HTTPS oder localhost); eine
- * Instanz im Heimnetz über http://<IP> hat es nicht. Dann der ältere Weg über ein markiertes Textfeld; geht auch der
- * nicht, false, und die Seite zeigt das Skript zum Kopieren von Hand.
- */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // weiter mit dem älteren Weg
-  }
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.setAttribute("readonly", "");
-  area.style.position = "fixed";
-  area.style.opacity = "0";
-  document.body.appendChild(area);
-  area.select();
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    area.remove();
-  }
 }

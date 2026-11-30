@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { AuthKarte, ZurAnmeldung } from "../components/AuthKarte.tsx";
 import { Field } from "../components/Field.tsx";
 import { errorMessage, formatDateTime } from "../lib/format.ts";
-import { PASSWORT_LINK_PFAD, PASSWORT_MAX, PASSWORT_MIN } from "../lib/passwort.ts";
+import { PASSWORT_LINK_PFAD, PASSWORT_LINK_UNGUELTIG, PASSWORT_MAX, PASSWORT_MIN } from "../lib/passwort.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { checkPasswordLink } from "../server/functions/zugang.ts";
 
@@ -45,7 +45,12 @@ function NeuesPasswortSeite() {
         : werte.password.length < PASSWORT_MIN
           ? `Das Passwort braucht mindestens ${PASSWORT_MIN} Zeichen.`
           : null,
-    confirm: werte.confirm !== werte.password ? "Die beiden Passwörter stimmen nicht überein." : null,
+    confirm:
+      werte.confirm === ""
+        ? "Gib das neue Passwort noch einmal ein."
+        : werte.confirm !== werte.password
+          ? "Die beiden Passwörter stimmen nicht überein."
+          : null,
   });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -63,8 +68,8 @@ function NeuesPasswortSeite() {
     }
   }
 
-  const karte = (titel: string, inhalt: ReactNode) => (
-    <AuthKarte titel={titel}>
+  const karte = (titel: string, inhalt: ReactNode, fokus = false) => (
+    <AuthKarte titel={titel} fokus={fokus}>
       {inhalt}
       {error && (
         <p className="field-error" role="alert">
@@ -78,9 +83,10 @@ function NeuesPasswortSeite() {
     return karte(
       "Passwort gesetzt",
       <>
-        <p className="muted">Dein neues Passwort gilt. Haben hat dich auf allen Geräten abgemeldet; melde dich jetzt damit an.</p>
+        <p className="muted">Dein neues Passwort gilt. Alle Sitzungen dieses Zugangs sind beendet; melde dich jetzt mit dem neuen Passwort an.</p>
         <ZurAnmeldung />
       </>,
+      true,
     );
   }
   if (link.unavailable) {
@@ -96,7 +102,7 @@ function NeuesPasswortSeite() {
     return karte(
       "Link ungültig",
       <>
-        <p className="muted">Dieser Link ist abgelaufen, schon eingelöst oder zurückgezogen. Bitte den Inhaber um einen neuen.</p>
+        <p className="muted">{PASSWORT_LINK_UNGUELTIG}</p>
         <ZurAnmeldung />
       </>,
     );
@@ -105,8 +111,8 @@ function NeuesPasswortSeite() {
     "Neues Passwort",
     <form ref={form} className="stack" onSubmit={onSubmit} noValidate>
       <p className="muted">
-        Für den Zugang <strong style={{ overflowWrap: "anywhere" }}>{link.email}</strong>, Link gültig bis {formatDateTime(link.expiresAt)}. Danach meldet Haben
-        dich auf allen Geräten ab; deine Passkeys bleiben.
+        Für den Zugang <strong style={{ overflowWrap: "anywhere" }}>{link.email}</strong>. Der Link gilt bis {formatDateTime(link.expiresAt)}. Nach dem Setzen
+        sind alle Sitzungen dieses Zugangs beendet; melde dich dann mit dem neuen Passwort an. Deine Passkeys bleiben.
       </p>
       {/* Für den Passwortmanager: zu welchem Konto das neue Passwort gehört */}
       <input type="email" name="username" autoComplete="username" value={link.email} readOnly hidden />
@@ -134,6 +140,7 @@ function NeuesPasswortSeite() {
             value={werte.confirm}
             onChange={(e) => setWerte({ ...werte, confirm: e.target.value })}
             required
+            maxLength={PASSWORT_MAX}
             autoComplete="new-password"
           />
         )}

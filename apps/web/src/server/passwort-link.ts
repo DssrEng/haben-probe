@@ -5,7 +5,7 @@ import { invitationHash } from "./anmeldung.ts";
 import { withActor } from "./db/actor.ts";
 import { db, schema, type Db, type Tx } from "./db/index.ts";
 import { ssoOnly } from "./sso-policy.ts";
-import { PASSWORT_MAX, PASSWORT_MIN } from "../lib/passwort.ts";
+import { PASSWORT_LINK_UNGUELTIG, PASSWORT_MAX, PASSWORT_MIN } from "../lib/passwort.ts";
 
 /*
  * Neues Passwort für einen Zugang der Steuerberatung über einen einmaligen Link des Inhabers (#2300). Ein eigener Pfad wie
@@ -13,8 +13,6 @@ import { PASSWORT_MAX, PASSWORT_MIN } from "../lib/passwort.ts";
  * Versand per E-Mail gebaut und öffneten ein „Passwort vergessen“ für jedes Konto. Erzeugen und Zurückziehen macht das
  * Modul zugang; Einlösen steht hier, weil es wie der Passwortwechsel (change-password.ts) neben Better Auth läuft.
  */
-
-const UNGUELTIG = "Dieser Link ist abgelaufen, schon eingelöst oder zurückgezogen. Bitte den Inhaber um einen neuen.";
 
 const body = z.object({
   token: z.string().min(1).max(200),
@@ -89,6 +87,7 @@ export async function passwordLinkRequest(request: Request): Promise<Response> {
     const message = parsed.error.issues.find((issue) => issue.path[0] === "password")?.message ?? "Ungültige Anfrage.";
     return Response.json({ message }, { status: 400, headers });
   }
-  if (!(await redeemPasswordLink(parsed.data.token, parsed.data.password))) return Response.json({ message: UNGUELTIG }, { status: 400, headers });
+  if (!(await redeemPasswordLink(parsed.data.token, parsed.data.password)))
+    return Response.json({ message: PASSWORT_LINK_UNGUELTIG }, { status: 400, headers });
   return Response.json({ ok: true }, { headers });
 }
