@@ -1,4 +1,4 @@
-import { EIGENER_SATZ_MAX, formatSteuersatz, istEigenerSatz } from "@haben/core";
+import { CUSTOM_RATE_MAX, formatTaxRate, isCustomRate } from "@haben/core";
 import type { IncomingInvoice } from "@haben/dokumente";
 import { positionenAusRechnungszeilen } from "./e-rechnung-zeilen.ts";
 import type { ExtractedFields } from "./extraction.ts";
@@ -17,18 +17,18 @@ import type { ExtractedFields } from "./extraction.ts";
 export function fieldsFromEInvoice(invoice: IncomingInvoice): ExtractedFields {
   const warnings: string[] = [];
   const amounts = invoice.taxes.flatMap((t) => {
-    if (!Number.isInteger(t.rate) || t.rate < 0 || t.rate > EIGENER_SATZ_MAX) {
-      warnings.push(`Steuersatz ${formatSteuersatz(t.rate)} wird nicht unterstützt`);
+    if (!Number.isInteger(t.rate) || t.rate < 0 || t.rate > CUSTOM_RATE_MAX) {
+      warnings.push(`Steuersatz ${formatTaxRate(t.rate)} wird nicht unterstützt`);
       return [];
     }
     return [{ taxRate: t.rate, net: t.base, tax: t.tax }];
   });
   // Eigen ist, was am Tag der Leistung keine Vorgabe war (§ 27 Abs. 1 UStG)
-  const datum = invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate;
-  const eigene = [...new Set(amounts.map((a) => a.taxRate).filter((rate) => istEigenerSatz(rate, datum)))];
-  if (eigene.length > 0)
+  const date = invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate;
+  const customRates = [...new Set(amounts.map((a) => a.taxRate).filter((rate) => isCustomRate(rate, date)))];
+  if (customRates.length > 0)
     warnings.push(
-      `${eigene.map(formatSteuersatz).join(" und ")}: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG); bitte prüfen und bestätigen`,
+      `${customRates.map(formatTaxRate).join(" und ")}: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG); bitte prüfen und bestätigen`,
     );
   if (invoice.currency !== "EUR") warnings.push(`Währung ${invoice.currency}: bitte den Umrechnungskurs eintragen`);
   // Rechnungszeilen (BG-25) als Positionen (#1975), wenn sie zu den Beträgen je Satz passen; sonst eine je Steuersatz

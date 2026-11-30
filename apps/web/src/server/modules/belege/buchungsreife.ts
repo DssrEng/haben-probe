@@ -2,9 +2,9 @@ import {
   abziehbarerAnteil,
   ELEKTRO_NUR_EINZELUNTERNEHMEN,
   einfuhrumsatzsteuerIssues,
-  eigenerSatzProblem,
+  customRateProblem,
   elektroAvailable,
-  istEigenerSatz,
+  isCustomRate,
   VOLLER_ABZUG,
   assetIssues,
   maxDegressiveRate,
@@ -27,7 +27,7 @@ import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
 import type { Company } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
 import { belegBuchungstag, totalsOf } from "./belegbuchung.ts";
-import { satzDatum } from "./durchschnittssatz-bestaetigung.ts";
+import { taxRateDate } from "./average-rate-confirmation.ts";
 import { kursHinweis } from "./kurs.ts";
 import { DocumentError, type Document, type DocumentAmount, type DocumentInput } from "./documents.ts";
 import { belegKategorie, einzigePosition, istEntnahme, privatteil, type Belegposition } from "./positionen.ts";
@@ -96,7 +96,7 @@ export function igErwerbFirmaIssues(doc: Document, category: string | null, comp
   return [];
 }
 
-export { satzDatum };
+export { taxRateDate };
 
 /** Was vor dem Buchen fehlt, als Satz; `feld` nennt das Feld am Beleg, an dem es liegt, benannt wie in `documentInputSchema` */
 export interface BookingIssue {
@@ -133,16 +133,16 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
  * Hinweise „Vor dem Buchen“ für die Belegseite: wie bookingIssueList, der Vorsteuerabzug zum eigenen Satz aber nach der Firma
  * wie beim Buchen (abziehbarerAnteil). Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung, also zeigt die Seite keine
  */
-export function belegSeitenHinweise(
+export function pageBookingIssues(
   doc: Document,
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
   company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">,
 ): BookingIssue[] {
-  const eigener = amounts.find((a) => istEigenerSatz(a.taxRate, satzDatum(doc, todayDate), Boolean(doc.reverseCharge)));
-  const abzug = eigener ? abziehbarerAnteil(company, eigener.vorsteuerAnteil ?? abziehbarerAnteil(company, doc.vorsteuerAnteil)) > 0 : false;
-  return bookingIssueList(doc, amounts, todayDate, positionen, company.rechtsform, undefined, abzug);
+  const customAmount = amounts.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, todayDate), Boolean(doc.reverseCharge)));
+  const deductible = customAmount ? abziehbarerAnteil(company, customAmount.vorsteuerAnteil ?? abziehbarerAnteil(company, doc.vorsteuerAnteil)) > 0 : false;
+  return bookingIssueList(doc, amounts, todayDate, positionen, company.rechtsform, undefined, deductible);
 }
 
 /**
@@ -166,18 +166,18 @@ export function bookingIssueList(
   const add = (...texts: string[]) => issues.push(...texts.map((text) => ({ text })));
   const category = belegKategorie(positionen);
   // Die Vorgaben richten sich nach dem Tag der Leistung (§ 27 Abs. 1 UStG); ohne Belegdatum nach heute
-  const datum = satzDatum(doc, todayDate);
-  const eigener = amounts.find((a) => istEigenerSatz(a.taxRate, datum, Boolean(doc.reverseCharge)));
-  const satzProblem = eigenerSatzProblem({
+  const date = taxRateDate(doc, todayDate);
+  const customAmount = amounts.find((a) => isCustomRate(a.taxRate, date, Boolean(doc.reverseCharge)));
+  const rateProblem = customRateProblem({
     rates: amounts.map((a) => a.taxRate),
-    datum,
+    date,
     averageTaxRateApplies: doc.averageTaxRateApplies,
-    vorsteuerAbzug: vorsteuerAbzug ?? (eigener?.vorsteuerAnteil ?? doc.vorsteuerAnteil) !== 0,
+    vorsteuerAbzug: vorsteuerAbzug ?? (customAmount?.vorsteuerAnteil ?? doc.vorsteuerAnteil) !== 0,
     reverseCharge: doc.reverseCharge,
     currency: doc.currency,
     category,
   });
-  if (satzProblem) issues.push({ text: satzProblem.replace(/\.$/, ""), feld: "averageTaxRateApplies" });
+  if (rateProblem) issues.push({ text: rateProblem.replace(/\.$/, ""), feld: "averageTaxRateApplies" });
   if (!doc.supplierName) add("Lieferant fehlt");
   if (!doc.documentDate) add("Belegdatum fehlt");
   add(...kontierungIssues(doc, amounts, positionen, rechtsform));
@@ -240,8 +240,8 @@ export async function pruefeBuchungsreife(
   wirksameBetraege: readonly { taxRate: BasisPoints; vorsteuerAnteil: number }[],
   buchungstag: string | null,
 ): Promise<void> {
-  const eigener = wirksameBetraege.find((a) => istEigenerSatz(a.taxRate, satzDatum(doc, today()), Boolean(doc.reverseCharge)));
-  const vorab = bookingIssueList(doc, amounts, today(), positionen, company.rechtsform, buchungstag, (eigener?.vorsteuerAnteil ?? 0) > 0);
+  const customAmount = wirksameBetraege.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, today()), Boolean(doc.reverseCharge)));
+  const vorab = bookingIssueList(doc, amounts, today(), positionen, company.rechtsform, buchungstag, (customAmount?.vorsteuerAnteil ?? 0) > 0);
   const issues = vorab.map((issue) => issue.text);
   const eine = einzigePosition(positionen);
   const category = belegKategorie(positionen);

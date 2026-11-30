@@ -1,4 +1,4 @@
-import { germanDay, istEigenerSatz, steuersatzVorgaben } from "@haben/core";
+import { germanDay, isCustomRate, taxRatesOn } from "@haben/core";
 import type { Betragszeile, BetragsSatz } from "../../../lib/betragszeile.ts";
 
 // Betragszeile des Belegformulars
@@ -20,14 +20,14 @@ export function nextRowKey() {
  * Vorgaben einer Betragszeile am Tag der Leistung (#696: 16 % und 5 % im 2. Halbjahr 2020, sonst 19 % und 7 %); bei § 13b
  * und innergemeinschaftlichem Erwerb gibt es keine 0 %
  */
-export function saetze(reverseCharge: boolean, datum = germanDay(new Date())): Rate[] {
-  return steuersatzVorgaben(datum, reverseCharge).map((zeile) => zeile.satz);
+export function saetze(reverseCharge: boolean, date = germanDay(new Date())): Rate[] {
+  return taxRatesOn(date, reverseCharge).map((entry) => entry.rate);
 }
 
 /** Satz, mit dem „+ Steuersatz“ eine Zeile anlegt; `eigener`: Die Zeile ist für einen eigenen Satz da und beginnt beim Regelsatz */
-export interface NeueZeile {
-  satz: Rate;
-  eigener: boolean;
+export interface NewRow {
+  rate: Rate;
+  custom: boolean;
 }
 
 /**
@@ -35,11 +35,11 @@ export interface NeueZeile {
  * einen eigenen Satz, solange es noch keinen gibt und einer gehen kann (Euro, kein § 13b). Sie beginnt beim Regelsatz,
  * das Feld bekommt den Fokus für den getippten Satz. `undefined`, wenn keine Zeile mehr dazukommen kann.
  */
-export function freierSatz(rows: { taxRate: Rate }[], beleg: { reverseCharge: boolean; foreign: boolean; datum: string }): NeueZeile | undefined {
+export function freierSatz(rows: { taxRate: Rate }[], doc: { reverseCharge: boolean; foreign: boolean; date: string }): NewRow | undefined {
   const vergeben = new Set(rows.map((r) => r.taxRate));
-  const vorgaben = saetze(beleg.reverseCharge, beleg.datum);
-  const frei = vorgaben.find((satz) => !vergeben.has(satz));
-  if (frei !== undefined) return { satz: frei, eigener: false };
-  if (beleg.reverseCharge || beleg.foreign || rows.some((r) => istEigenerSatz(r.taxRate, beleg.datum))) return undefined;
-  return { satz: vorgaben[0]!, eigener: true };
+  const presets = saetze(doc.reverseCharge, doc.date);
+  const frei = presets.find((satz) => !vergeben.has(satz));
+  if (frei !== undefined) return { rate: frei, custom: false };
+  if (doc.reverseCharge || doc.foreign || rows.some((r) => isCustomRate(r.taxRate, doc.date))) return undefined;
+  return { rate: presets[0]!, custom: true };
 }

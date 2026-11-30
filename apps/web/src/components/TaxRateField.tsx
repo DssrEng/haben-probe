@@ -1,6 +1,6 @@
-import { EIGENER_SATZ_LABEL, istEigenerSatz, istTabellensatz, type BasisPoints } from "@haben/core";
+import { CUSTOM_RATE_LABEL, isCustomRate, isTableRate, type BasisPoints } from "@haben/core";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { satzBeimVerlassen, satzFeldFehler, type SatzZeile, satzText, satzVorgaben, satzZeilen } from "../lib/steuersatz-feld.ts";
+import { taxRateOnLeave, taxRateFieldError, type TaxRateRow, taxRateText, taxRatePresets, taxRateRows } from "../lib/tax-rate-field.ts";
 import { Combobox } from "./Combobox.tsx";
 import { Field } from "./Field.tsx";
 import { Tag } from "./Status.tsx";
@@ -13,15 +13,15 @@ import { Tag } from "./Status.tsx";
  * übernimmt nur Eindeutiges, sonst springt das Feld auf den vorigen Satz zurück. Ein eigener Satz bleibt unter dem Feld
  * als Merkmal sichtbar.
  */
-export function SteuersatzFeld({
+export function TaxRateField({
   label,
   value,
-  datum,
+  date,
   onChange,
   error,
-  ohneNull = false,
-  eigenerSatz = true,
-  weitere = [],
+  withoutZero = false,
+  allowCustom = true,
+  extra = [],
   disabled = false,
   describedBy,
   className,
@@ -29,112 +29,112 @@ export function SteuersatzFeld({
 }: {
   label: ReactNode;
   value: BasisPoints;
-  /** Tag der Leistung (satzDatum): Nach ihm richten sich die Vorgaben, etwa 16 % und 5 % im 2. Halbjahr 2020 */
-  datum: string;
+  /** Tag der Leistung (taxRateDate): Nach ihm richten sich die Vorgaben, etwa 16 % und 5 % im 2. Halbjahr 2020 */
+  date: string;
   onChange: (rate: BasisPoints) => void;
   /** Fehler aus der Prüfung des Formulars, etwa ein doppelter Satz */
   error?: string | null | undefined;
   /** § 13b: nur 19 % und 7 % */
-  ohneNull?: boolean;
+  withoutZero?: boolean;
   /** Freier Text für einen eigenen Satz; bei § 13b nicht */
-  eigenerSatz?: boolean;
+  allowCustom?: boolean;
   /** Eigene Sätze, die der Beleg schon hat (Aufteilung) */
-  weitere?: readonly BasisPoints[];
+  extra?: readonly BasisPoints[];
   disabled?: boolean;
   /** Hinweis außerhalb des Felds, etwa die Bestätigung § 24 */
   describedBy?: string | undefined;
   className?: string;
   style?: CSSProperties;
 }) {
-  const vorgaben = satzVorgaben({ datum, ohneNull, weitere: [...weitere, ...(istEigenerSatz(value, datum, ohneNull) ? [value] : [])] });
-  const [text, setText] = useState(() => satzText(value));
+  const presets = taxRatePresets({ date, withoutZero, extra: [...extra, ...(isCustomRate(value, date, withoutZero) ? [value] : [])] });
+  const [text, setText] = useState(() => taxRateText(value));
   // Blur folgt auf Tab gleich nach der Wahl; er liest den Text, bevor React neu gezeichnet hat
-  const aktuellerText = useRef(text);
+  const currentText = useRef(text);
   // Zuletzt gewählter Satz: Ein Blur gleich danach (Tab) findet ihn im Feld, auch bevor der neue Wert von außen ankommt
-  const zuletztGewaehlt = useRef<BasisPoints | null>(null);
-  const getippt = text !== satzText(value);
+  const lastPicked = useRef<BasisPoints | null>(null);
+  const typed = text !== taxRateText(value);
 
   // Ein neuer Wert von außen (Auslesung, anderer Beleg) ersetzt, was im Feld steht
   useEffect(() => {
-    aktuellerText.current = satzText(value);
-    setText(satzText(value));
+    currentText.current = taxRateText(value);
+    setText(taxRateText(value));
   }, [value]);
 
-  function zeige(next: string) {
-    aktuellerText.current = next;
+  function show(next: string) {
+    currentText.current = next;
     setText(next);
   }
 
-  function waehle(rate: BasisPoints) {
-    zuletztGewaehlt.current = rate;
-    zeige(satzText(rate));
+  function pick(rate: BasisPoints) {
+    lastPicked.current = rate;
+    show(taxRateText(rate));
     if (rate !== value) onChange(rate);
   }
 
-  function verlassen() {
-    if (zuletztGewaehlt.current !== null && aktuellerText.current === satzText(zuletztGewaehlt.current)) return;
-    const ergebnis = satzBeimVerlassen(aktuellerText.current, vorgaben, value, eigenerSatz);
-    if ("satz" in ergebnis) waehle(ergebnis.satz);
-    else zeige(satzText(value));
+  function leave() {
+    if (lastPicked.current !== null && currentText.current === taxRateText(lastPicked.current)) return;
+    const result = taxRateOnLeave(currentText.current, presets, value, allowCustom);
+    if ("rate" in result) pick(result.rate);
+    else show(taxRateText(value));
   }
 
   // Esc vor der Liste: Der Wert gilt wieder, die Liste schließt danach selbst
   function onKeyDownCapture(event: KeyboardEvent) {
-    if (event.key === "Escape" && getippt) zeige(satzText(value));
+    if (event.key === "Escape" && typed) show(taxRateText(value));
   }
 
-  // Über 25 % bleibt der Satz rot stehen, ohne Merkmal (satzBeimVerlassen)
-  const ungueltig = satzFeldFehler(value);
-  const eigener = istEigenerSatz(value, datum, ohneNull) && !getippt && !ungueltig;
+  // Über 25 % bleibt der Satz rot stehen, ohne Merkmal (taxRateOnLeave)
+  const invalid = taxRateFieldError(value);
+  const isCustom = isCustomRate(value, date, withoutZero) && !typed && !invalid;
   // Ein Satz der Tabelle, der zum Tag der Leistung nicht galt (16 % nach 2020, 19 % im 2. Halbjahr 2020): Er bleibt stehen,
   // gilt als eigener Satz und sagt, warum
-  const ausserZeit = eigener && istTabellensatz(value);
+  const outsidePeriod = isCustom && isTableRate(value);
   return (
     <Field
       label={label}
-      error={ungueltig ?? error ?? undefined}
+      error={invalid ?? error ?? undefined}
       hint={
-        eigener ? (
+        isCustom ? (
           <>
-            <Tag>{EIGENER_SATZ_LABEL}</Tag>
-            {ausserZeit && <span className="steuersatz-zeit"> Gilt nicht am Tag der Leistung.</span>}
+            <Tag>{CUSTOM_RATE_LABEL}</Tag>
+            {outsidePeriod && <span className="tax-rate-period"> Gilt nicht am Tag der Leistung.</span>}
           </>
         ) : undefined
       }
       describedBy={describedBy}
-      className={["steuersatz-feld", className].filter(Boolean).join(" ")}
+      className={["tax-rate-field", className].filter(Boolean).join(" ")}
       style={style}
     >
       {(control) => (
         <div onKeyDownCapture={onKeyDownCapture}>
-          <Combobox<SatzZeile>
+          <Combobox<TaxRateRow>
             {...control}
             value={text}
             disabled={disabled}
             commitOnTab
             inputMode="decimal"
             onInput={(next) => {
-              zuletztGewaehlt.current = null;
-              zeige(next);
+              lastPicked.current = null;
+              show(next);
             }}
             search={() => {
-              const hits = satzZeilen(aktuellerText.current, vorgaben, aktuellerText.current !== satzText(value), eigenerSatz);
+              const hits = taxRateRows(currentText.current, presets, currentText.current !== taxRateText(value), allowCustom);
               return { hits, total: hits.length };
             }}
-            describe={(zeile) => ({
-              key: `${zeile.rate}${zeile.neu ? "-neu" : ""}`,
-              label: satzText(zeile.rate),
-              meta: zeile.meta,
-              selected: !zeile.neu && zeile.rate === value,
+            describe={(row) => ({
+              key: `${row.rate}${row.isNew ? "-new" : ""}`,
+              label: taxRateText(row.rate),
+              meta: row.meta,
+              selected: !row.isNew && row.rate === value,
             })}
-            onPick={(zeile) => waehle(zeile.rate)}
-            onBlur={verlassen}
+            onPick={(row) => pick(row.rate)}
+            onBlur={leave}
             // Enter bei geschlossener Liste: erst übernehmen oder zurückspringen, nicht mit dem Getippten speichern oder buchen
             onKeyDown={(event) => {
-              if (event.key !== "Enter" || aktuellerText.current === satzText(value)) return;
+              if (event.key !== "Enter" || currentText.current === taxRateText(value)) return;
               event.preventDefault();
               event.stopPropagation();
-              verlassen();
+              leave();
             }}
           />
         </div>

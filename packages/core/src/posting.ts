@@ -4,7 +4,7 @@ import type { TaxTreatment } from "./treatment.ts";
 import { anlagenverkaufKonto } from "./anlagenverkauf.ts";
 import { ACCOUNTS, type Kontenrahmen, type Versteuerung } from "./kontenplan.ts";
 import { paidTaxShares, type TaxShare } from "./steueranteile.ts";
-import { EIGENER_SATZ_MAX, EIGENER_SATZ_MIN } from "./steuersatz.ts";
+import { CUSTOM_RATE_MAX, CUSTOM_RATE_MIN } from "./tax-rate.ts";
 
 export * from "./kontenplan.ts";
 export * from "./steueranteile.ts";
@@ -164,7 +164,7 @@ export function inputTaxCode(rate: BasisPoints): TaxCode {
   if (rate === 0) return "keineVSt";
   if (rate === 1600) return "VSt16";
   if (rate === 500) return "VSt5";
-  if (Number.isInteger(rate) && rate >= EIGENER_SATZ_MIN && rate <= EIGENER_SATZ_MAX) return "VStAndere";
+  if (Number.isInteger(rate) && rate >= CUSTOM_RATE_MIN && rate <= CUSTOM_RATE_MAX) return "VStAndere";
   throw new RangeError(`Steuersatz ${rate} wird nicht unterstützt`);
 }
 
@@ -172,12 +172,12 @@ export function inputTaxCode(rate: BasisPoints): TaxCode {
  * Vorsteuerkonto je Satz: 19 %, 16 %, 7 % und 5 % haben ihr eigenes (16 % und 5 % im 2. Halbjahr 2020, kontenplan.ts).
  * Ein eigener Satz (#696) geht auf „Abziehbare Vorsteuer“.
  */
-export function vorsteuerKonto(kontenrahmen: Kontenrahmen, rate: BasisPoints): string {
+export function inputTaxAccount(kontenrahmen: Kontenrahmen, rate: BasisPoints): string {
   const konten = ACCOUNTS[kontenrahmen].vorsteuer;
   const code = inputTaxCode(rate);
   if (code === "VSt16") return konten[1600];
   if (code === "VSt5") return konten[500];
-  return code === "VStAndere" ? konten.andere : konten[vatRate(rate)];
+  return code === "VStAndere" ? konten.custom : konten[vatRate(rate)];
 }
 
 /** Wie ein Beleg bezahlt wird: offen über die Bank (Abgleich in Phase 4) oder privat ausgelegt. */
@@ -343,7 +343,7 @@ export function vorsteuerAusgleichPosting(shares: readonly TaxShare[], kontenrah
     if (rate === 0 || tax === 0) continue;
     const code = inputTaxCode(rate);
     lines.push({ ...side(accounts.vorsteuerNochNichtAbziehbar, tax, true, code), basis: base });
-    lines.push(side(vorsteuerKonto(kontenrahmen, rate), tax, false, code));
+    lines.push(side(inputTaxAccount(kontenrahmen, rate), tax, false, code));
   }
   return lines;
 }

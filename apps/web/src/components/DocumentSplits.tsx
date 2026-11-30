@@ -1,10 +1,10 @@
-import { allocateSplitTax, formatDecimal, formatEuro, formatSteuersatz, parseEuro, type ExpenseCategory } from "@haben/core";
+import { allocateSplitTax, formatDecimal, formatEuro, formatTaxRate, parseEuro, type ExpenseCategory } from "@haben/core";
 import type { BetragsSatz } from "../lib/betragszeile.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { EigenesKontoWahl, passendesKonto, type OwnAccountChoice } from "./EigenesKontoWahl.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
-import { SteuersatzFeld } from "./SteuersatzFeld.tsx";
+import { TaxRateField } from "./TaxRateField.tsx";
 
 /*
  * Aufteilung eines Belegs auf mehrere Kategorien (#271): Zeilen mit Kategorie, Steuersatz und Netto. Die Vorsteuer je
@@ -65,9 +65,9 @@ export function DocumentSplits({
   onDissolve,
   taxLabel = "Vorsteuer",
   error = () => undefined,
-  ohneNull = false,
-  eigenerSatz = true,
-  datum,
+  withoutZero = false,
+  allowCustom = true,
+  date,
 }: {
   rows: SplitRowState[];
   /** Beträge des Belegs je Satz in Euro; null, solange ein Betrag oben nicht lesbar ist */
@@ -83,11 +83,11 @@ export function DocumentSplits({
   /** Fehler je Zeile aus der Prüfung beim Buchen (useSubmitCheck), erst danach zu sehen */
   error?: (feld: "kategorie" | "netto", key: number) => string | undefined;
   /** § 13b: nur 19 % und 7 % */
-  ohneNull?: boolean;
+  withoutZero?: boolean;
   /** Freier Text für einen eigenen Satz (#696); bei § 13b und Fremdwährung nicht */
-  eigenerSatz?: boolean;
-  /** Tag der Leistung, nach dem sich die Vorgaben richten (satzDatum) */
-  datum: string;
+  allowCustom?: boolean;
+  /** Tag der Leistung, nach dem sich die Vorgaben richten (taxRateDate) */
+  date: string;
   /** Steuer je Zeile: Vorsteuer, ohne Abzug Umsatzsteuer (#978), bei § 13b (#508) die selbst geschuldete Steuer */
   taxLabel?: string;
 }) {
@@ -115,10 +115,10 @@ export function DocumentSplits({
           tax={allocated ? allocated[index]!.tax : null}
           taxLabel={taxLabel}
           error={error}
-          weitere={(amounts ?? []).map((a) => a.taxRate)}
-          ohneNull={ohneNull}
-          eigenerSatz={eigenerSatz}
-          datum={datum}
+          extra={(amounts ?? []).map((a) => a.taxRate)}
+          withoutZero={withoutZero}
+          allowCustom={allowCustom}
+          date={date}
           update={(patch) => update(row.key, patch)}
           // Eine Aufteilung braucht zwei Zeilen: An ihnen fehlt „Entfernen“ (DESIGN.md, Gesperrte Knöpfe)
           remove={rows.length > 2 ? () => onChange(rows.filter((r) => r.key !== row.key)) : null}
@@ -156,7 +156,7 @@ function SummenJeSatz({ rows, amounts }: { rows: SplitRowState[]; amounts: { tax
         const rest = target - sum;
         return (
           <li key={rate}>
-            {formatSteuersatz(rate)}: Zeilen {formatEuro(sum)} von {formatEuro(target)} netto
+            {formatTaxRate(rate)}: Zeilen {formatEuro(sum)} von {formatEuro(target)} netto
             {amounts === null ? "" : rest === 0 ? " · stimmt" : rest > 0 ? ` · noch ${formatEuro(rest)} zu verteilen` : ` · ${formatEuro(-rest)} zu viel`}
           </li>
         );
@@ -174,10 +174,10 @@ function SplitZeile({
   tax,
   taxLabel,
   error,
-  weitere,
-  ohneNull,
-  eigenerSatz,
-  datum,
+  extra,
+  withoutZero,
+  allowCustom,
+  date,
   update,
   remove,
 }: {
@@ -190,10 +190,10 @@ function SplitZeile({
   taxLabel: string;
   error: (feld: "kategorie" | "netto", key: number) => string | undefined;
   /** Eigene Sätze des Belegs, die in der Liste stehen (#696) */
-  weitere: readonly Rate[];
-  ohneNull: boolean;
-  eigenerSatz: boolean;
-  datum: string;
+  extra: readonly Rate[];
+  withoutZero: boolean;
+  allowCustom: boolean;
+  date: string;
   update: (patch: Partial<SplitRowState>) => void;
   /** null: Die Zeile lässt sich nicht entfernen, der Knopf fehlt */
   remove: (() => void) | null;
@@ -216,14 +216,14 @@ function SplitZeile({
         )}
       </Field>
       {/* Die eigenen Sätze des Belegs stehen mit in der Liste, ein anderer lässt sich tippen (#696) */}
-      <SteuersatzFeld
+      <TaxRateField
         label="Satz"
         value={row.taxRate}
-        datum={datum}
+        date={date}
         onChange={(taxRate) => update({ taxRate })}
-        weitere={weitere}
-        ohneNull={ohneNull}
-        eigenerSatz={eigenerSatz}
+        extra={extra}
+        withoutZero={withoutZero}
+        allowCustom={allowCustom}
       />
       <Field label="Netto" hint={`${taxLabel} ${tax === null ? "–" : formatDecimal(tax)}`} error={error("netto", row.key)}>
         {(control) => (

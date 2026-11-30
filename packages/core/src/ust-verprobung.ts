@@ -1,6 +1,6 @@
 import { kennzahlenAusJournal, type JournalKennzahl, type JournalZeile } from "./journal-kennzahlen.ts";
 import type { BasisPoints, Cents } from "./money.ts";
-import { ACCOUNTS, inputTaxCode, vorsteuerKonto, type Kontenrahmen, type Versteuerung } from "./posting.ts";
+import { ACCOUNTS, inputTaxCode, inputTaxAccount, type Kontenrahmen, type Versteuerung } from "./posting.ts";
 
 /*
  * Umsatzsteuer-Verprobung im Journal (#1116): Je Buchung muss die Steuer auf den Steuerkonten zur Bemessungsgrundlage aus
@@ -67,10 +67,10 @@ export function verprobeBuchung(kontenrahmen: Kontenrahmen, versteuerung: Verste
   const steuerkonten = new Set<string>(Object.values(a.vorsteuer));
   const vorsteuer = ([1900, 1600, 700, 500] as const).map((satz) => {
     const code = inputTaxCode(satz);
-    const konto = vorsteuerKonto(kontenrahmen, satz);
+    const account = inputTaxAccount(kontenrahmen, satz);
     // Die Vorsteuerzeile trägt den Schlüssel auch; Bemessungsgrundlage ist die Aufwandszeile
     const bemessung = zeilen.filter((z) => z.taxCode === code && !steuerkonten.has(z.account)).reduce((s, z) => s + (z.basis ?? z.debit - z.credit), 0);
-    const steuer = zeilen.filter((z) => z.account === konto).reduce((s, z) => s + z.debit - z.credit, 0);
+    const steuer = zeilen.filter((z) => z.account === account).reduce((s, z) => s + z.debit - z.credit, 0);
     return { satz, bemessung, steuer, erwartet: steuerZu(bemessung, satz) };
   });
   const erlaubt = toleranz(vorsteuer);
@@ -80,8 +80,8 @@ export function verprobeBuchung(kontenrahmen: Kontenrahmen, versteuerung: Verste
   // Mit eigenem Satz (#696) ist dessen Lücke unbekannt: Der Schlüssel VStAndere nennt keinen Satz, und die nicht abziehbare
   // Steuer steht je Konto über alle Sätze zusammen. Dann gilt die Buchung mit „keineVSt“-Zeilen als anteilig, geprüft wird je
   // Satz nur die Obergrenze
-  const mitEigenemSatz = zeilen.some((z) => z.taxCode === "VStAndere" && !steuerkonten.has(z.account));
-  const anteilig = ohneAbzug.length > 0 && (mitEigenemSatz || fuelltLuecke(ohneAbzug, luecke, erlaubt));
+  const withCustomRate = zeilen.some((z) => z.taxCode === "VStAndere" && !steuerkonten.has(z.account));
+  const anteilig = ohneAbzug.length > 0 && (withCustomRate || fuelltLuecke(ohneAbzug, luecke, erlaubt));
   for (const v of vorsteuer) {
     // Anteilig: dem Betrag nach höchstens die volle Steuer, mit gleichem Vorzeichen (eine Gutschrift dreht beide)
     const zuViel = Math.abs(v.steuer) - Math.abs(v.erwartet) > erlaubt || v.steuer * v.erwartet < 0;

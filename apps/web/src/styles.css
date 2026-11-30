@@ -464,9 +464,9 @@ code { overflow-wrap: anywhere; }
 /* Reicht der Platz unter dem Feld nicht, öffnet die Liste nach oben (OptionList.tsx) */
 .combobox-popup.above { top: auto; bottom: calc(100% + 4px); }
 /* Steuersatz am Beleg (#696): schmales Feld, die Liste braucht Platz für Satz und Zeile darunter */
-.steuersatz-feld .combobox-popup { min-width: 240px; }
+.tax-rate-field .combobox-popup { min-width: 240px; }
 /* Das Merkmal „Eigener Satz, § 24 UStG“ bricht in der schmalen Spalte um, statt über das Feld daneben zu ragen */
-.steuersatz-feld .tag { height: auto; min-height: 20px; line-height: 16px; white-space: normal; }
+.tax-rate-field .tag { height: auto; min-height: 20px; line-height: 16px; white-space: normal; }
 .combobox-option { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--control-h); padding: 8px 12px; border-radius: 6px; font-size: 14px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
 /* Beim Überfahren dieselbe Tönung wie am aktiven Eintrag, in Auswahl und Combobox. Nur mit Maus: Auf Touchgeräten bliebe
    :hover an der zuletzt getippten Zeile hängen, neben der aktiven */

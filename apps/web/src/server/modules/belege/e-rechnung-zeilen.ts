@@ -1,4 +1,4 @@
-import { EIGENER_SATZ_MAX, formatEuro, formatSteuersatz, type BasisPoints, type Cents } from "@haben/core";
+import { CUSTOM_RATE_MAX, formatEuro, formatTaxRate, type BasisPoints, type Cents } from "@haben/core";
 import type { IncomingLine } from "@haben/dokumente";
 
 /*
@@ -14,7 +14,7 @@ import type { IncomingLine } from "@haben/dokumente";
  */
 
 /** Steuersätze, die Haben bucht (document_amounts): die Vorgaben und ein eigener Satz bis 25 % (#696) */
-const bekannterSatz = (rate: number) => Number.isInteger(rate) && rate >= 0 && rate <= EIGENER_SATZ_MAX;
+const supportedRate = (rate: number) => Number.isInteger(rate) && rate >= 0 && rate <= CUSTOM_RATE_MAX;
 
 export type Rechnungszeile = { description: string; taxRate: BasisPoints; net: Cents };
 
@@ -40,7 +40,7 @@ export function positionenAusRechnungszeilen(
   };
   const zeilen: Rechnungszeile[] = [];
   for (const line of lines) {
-    if (!bekannterSatz(line.taxRate)) return abweichend(`Steuersatz ${formatSteuersatz(line.taxRate)} wird nicht unterstützt`);
+    if (!supportedRate(line.taxRate)) return abweichend(`Steuersatz ${formatTaxRate(line.taxRate)} wird nicht unterstützt`);
     // Eine Zeile ohne Betrag trägt nichts bei und wäre beim Buchen ein Fehler (satzIssues verlangt Netto je Position)
     if (line.net === 0) continue;
     zeilen.push({ description: line.description.trim().slice(0, 200), taxRate: line.taxRate, net: line.net });

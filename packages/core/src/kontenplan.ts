@@ -35,7 +35,7 @@ export const ACCOUNTS = {
      * Speer EDV), nicht in einer Quelle von DATEV selbst. Die Schlüssel 9 und 8 arbeiteten in der Zeit mit 16 % und 5 %
      * (DATEV-Serviceinformation Dok.-Nr. 1018040, Abschnitt 5).
      */
-    vorsteuer: { 1900: "1576", 1600: "1575", 700: "1571", 500: "1568", andere: "1570" },
+    vorsteuer: { 1900: "1576", 1600: "1575", 700: "1571", 500: "1568", custom: "1570" },
     /**
      * Zwischenkonto für die Vorsteuer einer Gutschrift, die bereits Bezahltes erstattet (#786): Die Berichtigung wird nach
      * § 17 Abs. 1 Satz 2 und 8 UStG erst gezogen, wenn das Geld zurückkommt oder verrechnet wird. DATEV-Kontenrahmen 2026,
@@ -120,7 +120,7 @@ export const ACCOUNTS = {
      * Wie SKR03; `andere`: DATEV-Kontenrahmen SKR04 2026, 1400 „Abziehbare Vorsteuer“ (#696). 16 % und 5 %: 1405 und 1403
      * nach den Änderungslisten 2020 (Intex, SKR04neu2020.pdf; Speer EDV)
      */
-    vorsteuer: { 1900: "1406", 1600: "1405", 700: "1401", 500: "1403", andere: "1400" },
+    vorsteuer: { 1900: "1406", 1600: "1405", 700: "1401", 500: "1403", custom: "1400" },
     /** Zwischenkonto wie SKR03 1548; DATEV-Kontenrahmen 2026, SKR04 1434 „Vorsteuer in Folgeperiode/im Folgejahr abziehbar“ */
     vorsteuerNochNichtAbziehbar: "1434",
     ustRc: "3837",

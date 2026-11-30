@@ -4,7 +4,7 @@ import {
   betrieblicherAnteil,
   formatEuro,
   formatHundredths,
-  formatSteuersatz,
+  formatTaxRate,
   gespeicherterAnteil,
   parsePercent,
   type BasisPoints,
@@ -80,7 +80,7 @@ interface Props {
    * Eigene Sätze, deren Vorsteuer noch auf die Bestätigung § 24 wartet (#696): Sie zählt nicht als abziehbar und steht
    * in einer eigenen Zeile
    */
-  ausstehend?: readonly BasisPoints[];
+  pending?: readonly BasisPoints[];
   onChange: (value: string) => void;
   onRateChange: (key: number, value: string) => void;
 }
@@ -109,7 +109,7 @@ function AnteilField({
 }
 
 export function VorsteuerAnteil(props: Props) {
-  const { value, rows, company, booked, privateShare, asset, onChange, onRateChange, importVat = false, ausstehend = [] } = props;
+  const { value, rows, company, booked, privateShare, asset, onChange, onRateChange, importVat = false, pending = [] } = props;
   const blocked = !booked && company.kleinunternehmer;
   const defaultShare = zeilenAnteil(props, "");
   const valid = [value, ...rows.map((row) => row.vorsteuerAnteil)].every((text) => text.trim() === "" || parseVorsteuerAnteil(text) !== null);
@@ -123,22 +123,22 @@ export function VorsteuerAnteil(props: Props) {
   // Der Zollbetrag selbst ist Vorsteuer ohne Aufwand (§ 15 Abs. 1 Satz 1 Nr. 2 UStG), nicht die Steuer auf diesen Betrag.
   // Quelle: https://www.gesetze-im-internet.de/ustg_1980/__15.html. Die bestehende EUSt-Grenze erlaubt hier keinen Teilabzug.
   const totals = importVat
-    ? { deductible: rows.reduce((sum, row) => sum + (row.net ?? 0) + (row.tax ?? 0), 0), excluded: 0, cost: 0, offen: 0 }
+    ? { deductible: rows.reduce((sum, row) => sum + (row.net ?? 0) + (row.tax ?? 0), 0), excluded: 0, cost: 0, pendingTax: 0 }
     : rows.reduce(
         (sum, row) => {
           const tax = betrieblicherAnteil(row.tax ?? 0, privat);
           const share = zeilenAnteil(props, row.vorsteuerAnteil);
           const deductible = abziehbareSteuer(tax, share);
           // Bis zur Bestätigung § 24 weder abziehbar noch Aufwand: Sie wird Vorsteuer, sobald der Haken gesetzt ist
-          const wartet = ausstehend.includes(row.taxRate) ? deductible : 0;
+          const withheld = pending.includes(row.taxRate) ? deductible : 0;
           return {
-            deductible: sum.deductible + deductible - wartet,
+            deductible: sum.deductible + deductible - withheld,
             excluded: sum.excluded + tax - deductible,
             cost: sum.cost + betrieblicherAnteil(row.net ?? 0, privat) + tax - deductible,
-            offen: sum.offen + wartet,
+            pendingTax: sum.pendingTax + withheld,
           };
         },
-        { deductible: 0, excluded: 0, cost: 0, offen: 0 },
+        { deductible: 0, excluded: 0, cost: 0, pendingTax: 0 },
       );
   return (
     <div className="stack" style={{ gap: 12 }}>
@@ -162,7 +162,7 @@ export function VorsteuerAnteil(props: Props) {
             {rows.map((row) => (
               <AnteilField
                 key={row.key}
-                label={`Vorsteueranteil bei ${formatSteuersatz(row.taxRate).replace("\u00a0", " ")} in %`}
+                label={`Vorsteueranteil bei ${formatTaxRate(row.taxRate).replace("\u00a0", " ")} in %`}
                 value={row.vorsteuerAnteil}
                 disabled={booked}
                 onChange={(text) => onRateChange(row.key, text)}
@@ -188,9 +188,9 @@ export function VorsteuerAnteil(props: Props) {
           "Vorschau nach gültiger Eingabe der Beträge und Anteile."
         )}
       </p>
-      {preview && totals.offen !== 0 && (
+      {preview && totals.pendingTax !== 0 && (
         <p className="small" style={{ margin: 0 }}>
-          Noch nicht abziehbar: <span className="amount">{formatEuro(totals.offen)}</span> zu {ausstehend.map(formatSteuersatz).join(" und ")}, erst mit
+          Noch nicht abziehbar: <span className="amount">{formatEuro(totals.pendingTax)}</span> zu {pending.map(formatTaxRate).join(" und ")}, erst mit
           Bestätigung nach § 24 UStG.
         </p>
       )}

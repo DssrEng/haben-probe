@@ -13,7 +13,7 @@ import {
   IG_ERWERB,
   side,
   vatRate,
-  vorsteuerKonto,
+  inputTaxAccount,
   type DocumentPayment,
   type ExpenseCategory,
   type Kontenrahmen,
@@ -205,7 +205,7 @@ function documentRatePosting(
   if (deductible !== 0) {
     // Geparkt (vorsteuerParken) steht die Vorsteuer bzw. ihre Minderung auf dem Zwischenkonto, mit Steuerschlüssel und
     // Bemessungsgrundlage
-    const konto = parken ? accounts.vorsteuerNochNichtAbziehbar : vorsteuerKonto(kontenrahmen, rate);
+    const konto = parken ? accounts.vorsteuerNochNichtAbziehbar : inputTaxAccount(kontenrahmen, rate);
     lines.push(side(konto, deductible, true, code));
   }
   return { lines, privatePart };

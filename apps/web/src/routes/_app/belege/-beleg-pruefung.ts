@@ -2,7 +2,7 @@ import {
   amountError,
   convertForeignAmounts,
   CURRENCY_CODE,
-  istEigenerSatz,
+  isCustomRate,
   parseEuro,
   parseExchangeRate,
   usesUsefulLife,
@@ -14,7 +14,7 @@ import { parseVorsteuerAnteil } from "../../../components/VorsteuerAnteil.tsx";
 import { isEuVatId, leistungsendeFehler } from "../../../components/WeitereAngaben.tsx";
 import { PRIVATANTEIL_FEHLER, parsePrivatanteil } from "../../../lib/anteil.ts";
 import { bruttoLesbar } from "../../../lib/betragszeile.ts";
-import { durchschnittssatzBestaetigt, satzDatum, satzFeldFehler } from "../../../lib/steuersatz-feld.ts";
+import { averageRateConfirmed, taxRateDate, taxRateFieldError } from "../../../lib/tax-rate-field.ts";
 import { parseUsefulLifeMonths } from "../../../lib/format.ts";
 import type { DocumentFields } from "./-beleg-felder.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -86,8 +86,8 @@ export function documentFigures(f: DocumentFields, rows: AmountState[], splitRow
 export type DocumentFigures = ReturnType<typeof documentFigures>;
 
 /** Ein eigener Satz (#696), der nach einem Wechsel zu § 13b, Erwerb oder Fremdwährung stehen blieb */
-function eigenerSatzFehler(rate: number, reverseCharge: string | null, foreign: boolean, datum: string): string | null {
-  if (!istEigenerSatz(rate, datum, Boolean(reverseCharge))) return null;
+function customRateError(rate: number, reverseCharge: string | null, foreign: boolean, date: string): string | null {
+  if (!isCustomRate(rate, date, Boolean(reverseCharge))) return null;
   if (reverseCharge) return "Bei § 13b und innergemeinschaftlichem Erwerb gelten nur der Regelsatz und der ermäßigte Satz.";
   return foreign ? "Einen eigenen Satz gibt es nur bei Belegen in Euro." : null;
 }
@@ -109,10 +109,10 @@ export function documentFieldErrors(
       rows.flatMap((r, i) => [
         [
           `satz-${r.key}`,
-          satzFeldFehler(r.taxRate) ??
+          taxRateFieldError(r.taxRate) ??
             (rows.findIndex((x) => x.taxRate === r.taxRate) < i
               ? "Diesen Satz gibt es schon in einer Zeile darüber."
-              : eigenerSatzFehler(r.taxRate, f.reverseCharge, foreign, satzDatum(f))),
+              : customRateError(r.taxRate, f.reverseCharge, foreign, taxRateDate(f))),
         ],
         [`netto-${r.key}`, parsed[i]!.net === null ? BETRAG_FEHLER : null],
         [`steuer-${r.key}`, parsed[i]!.tax === null ? BETRAG_FEHLER : null],
@@ -127,7 +127,7 @@ export function documentFieldErrors(
       splitRows.flatMap((r) => [
         [`kategorie-${r.key}`, r.category === "" ? "Wähle die Kategorie." : null],
         // Über 25 % zeigt das Feld selbst rot; hier hält es Speichern und Buchen an
-        [`aufteilung-satz-${r.key}`, satzFeldFehler(r.taxRate)],
+        [`aufteilung-satz-${r.key}`, taxRateFieldError(r.taxRate)],
         [`aufteilung-${r.key}`, parseEuro(r.net || "0") === null ? BETRAG_FEHLER : null],
       ]),
     ),
@@ -169,13 +169,13 @@ export function documentInput(f: DocumentFields, figures: DocumentFigures, split
     // Nur an einer Gutschrift über die Bank sinnvoll; sonst schickt der Editor immer „nein“ (#786)
     erstattetBezahltes: gross !== null && gross < 0 && f.payment === "bank" ? f.erstattetBezahltes : false,
     // Nur für den Satz, dem der Haken gilt (#696); ohne eigenen Satz oder mit einem anderen schickt der Editor „nein“
-    averageTaxRateApplies: durchschnittssatzBestaetigt(
-      f.bestaetigterSatz,
+    averageTaxRateApplies: averageRateConfirmed(
+      f.confirmedRate,
       parsed.map((p) => p.taxRate),
-      satzDatum(f),
+      taxRateDate(f),
     ),
-    // Der Satz, dem der Haken gilt: Der Server hält den Haken nur für ihn (durchschnittssatz-bestaetigung.ts)
-    averageTaxRate: f.bestaetigterSatz,
+    // Der Satz, dem der Haken gilt: Der Server hält den Haken nur für ihn (average-rate-confirmation.ts)
+    averageTaxRate: f.confirmedRate,
     reverseCharge: f.reverseCharge,
     currency: figures.currencyCode,
     exchangeRate: foreign ? kursFuerSpeichern(f) : null,

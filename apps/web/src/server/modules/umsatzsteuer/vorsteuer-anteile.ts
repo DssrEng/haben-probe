@@ -6,7 +6,7 @@ import {
   betrieblichNetto,
   betrieblichSteuer,
   gespeicherterAnteil,
-  istTabellensatz,
+  isTableRate,
   leistungsdatum,
   paidTaxShares,
   type InvoiceTotals,
@@ -42,22 +42,22 @@ export async function belegTotals(tx: Tx, doc: { id: string; net: number; tax: n
 
 /**
  * Steuersatz zum Steuerschlüssel der Vorsteuer: 19 %, 7 % und der eigene Satz des Belegs (#696), für den VStAndere
- * steht; je Beleg gibt es höchstens einen (eigenerSatzProblem)
+ * steht; je Beleg gibt es höchstens einen (customRateProblem)
  */
-export function satzZumSchluessel(code: string | null, eigenerSatz: number | null = null): number | null {
+export function satzZumSchluessel(code: string | null, customRate: number | null = null): number | null {
   if (code === "VSt19") return 1900;
   if (code === "VSt7") return 700;
   if (code === "VSt16") return 1600;
   if (code === "VSt5") return 500;
-  if (code === "VStAndere") return eigenerSatz;
+  if (code === "VStAndere") return customRate;
   return null;
 }
 
 /** Der eigene Satz des Belegs (#696), null ohne */
-export async function eigenerSatzDesBelegs(tx: Tx, documentId: string): Promise<number | null> {
+export async function customRateOf(tx: Tx, documentId: string): Promise<number | null> {
   const rows = await tx.select({ rate: schema.documentAmounts.taxRate }).from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, documentId));
   // Ein Satz ohne Zeile in der Steuersatztabelle; nur er trägt VStAndere
-  return rows.map((r) => r.rate).find((rate) => !istTabellensatz(rate)) ?? null;
+  return rows.map((r) => r.rate).find((rate) => !isTableRate(rate)) ?? null;
 }
 
 /**
@@ -173,9 +173,9 @@ async function bisherUmgebucht(tx: Tx, documentId: string, ausfuehrung: string |
        -- Nur die Freigabe zum Ausführungsdatum trägt ein Datum, das noch kommen kann; alles andere zählt, auch nachgereicht
        and not (e.source_type = 'freigabe' and ${ausfuehrung}::date is not null and e.date >= ${ausfuehrung}::date)
      group by l.tax_code`);
-  const eigenerSatz = await eigenerSatzDesBelegs(tx, documentId);
+  const customRate = await customRateOf(tx, documentId);
   return [...rows].flatMap((r) => {
-    const rate = satzZumSchluessel(r.tax_code, eigenerSatz);
+    const rate = satzZumSchluessel(r.tax_code, customRate);
     return rate === null ? [] : [{ rate, base: Number(r.basis), tax: Number(r.bewegt) }];
   });
 }

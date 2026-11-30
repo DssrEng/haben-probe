@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { currentDay } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen } from "./einrichtung.ts";
-import { satzWaehlen } from "./steuersatz.ts";
+import { pickTaxRate } from "./pick-tax-rate.ts";
 
 /** In einem seriellen Abschnitt von belege-steuern registriert; die globale Firmenvorgabe bleibt dadurch isoliert. */
 export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
@@ -128,7 +128,7 @@ function einfuhrumsatzsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
     const route = await belegAnlegen(page, browser);
     try {
       await waehleKategorie(page.getByLabel("Kategorie"), "einfuhrumsatzsteuer");
-      await satzWaehlen(page.getByLabel("Satz", { exact: true }), "0");
+      await pickTaxRate(page.getByLabel("Satz", { exact: true }), "0");
       await page.getByLabel("Netto", { exact: true }).fill("380,00");
       const share = page.getByLabel("Abziehbare Vorsteuer in %", { exact: true });
       const preview = page.getByRole("status", { name: "Vorsteuervorschau" });

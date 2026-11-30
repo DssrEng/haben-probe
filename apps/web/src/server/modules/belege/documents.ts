@@ -5,7 +5,7 @@ import {
   ASSET_METHOD_KEYS,
   assetAccount,
   CURRENCY_CODE,
-  EIGENER_SATZ_MAX,
+  CUSTOM_RATE_MAX,
   abziehbarerAnteil,
   abziehbareSteuer,
   BELEGKATEGORIEN,
@@ -46,7 +46,7 @@ import { euroAmounts } from "./belegbetraege.ts";
 import { belegBuchungstag, belegSummen, belegZeilen, totalsOf, leistungNochNichtAusgefuehrt } from "./belegbuchung.ts";
 import { betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { documentAssetMethod, erstattetBezahltesProblem, pruefeBuchungsreife } from "./buchungsreife.ts";
-import { bestaetigungBeimSpeichern } from "./durchschnittssatz-bestaetigung.ts";
+import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
 import {
   belegKategorie,
   einzigePosition,
@@ -59,7 +59,7 @@ import {
 import { resolveRate } from "./kurs.ts";
 import { belegZahlungBuchen, ohneKreditor, zahlungGetrennt } from "./belegzahlung.ts";
 
-export { belegSeitenHinweise, bookingIssueList, bookingIssues, type BookingIssue } from "./buchungsreife.ts";
+export { pageBookingIssues, bookingIssueList, bookingIssues, type BookingIssue } from "./buchungsreife.ts";
 export { applyPublishedRates } from "./kurs.ts";
 
 export type Document = typeof schema.documents.$inferSelect;
@@ -107,8 +107,8 @@ const documentFields = z.object({
   erstattetBezahltes: z.boolean().default(false),
   /** Der eigene Satz ist der Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG, #696); erst damit Vorsteuer */
   averageTaxRateApplies: z.boolean().default(false),
-  /** Der Satz, dem der Haken gilt (das Formular schickt ihn); nur Eingabe, keine Spalte (durchschnittssatz-bestaetigung.ts) */
-  averageTaxRate: z.number().int().min(1).max(EIGENER_SATZ_MAX).nullable().optional(),
+  /** Der Satz, dem der Haken gilt (das Formular schickt ihn); nur Eingabe, keine Spalte (average-rate-confirmation.ts) */
+  averageTaxRate: z.number().int().min(1).max(CUSTOM_RATE_MAX).nullable().optional(),
   /** § 13b oder innergemeinschaftlicher Erwerb: Steuer schuldest du selbst; die Beträge tragen die selbst berechnete Steuer */
   reverseCharge: z.enum(SELF_ASSESSED_TAX_KEYS).nullable().default(null),
   /** Nur bei Kategorie „anlage“ */
@@ -139,8 +139,8 @@ const documentFields = z.object({
   amounts: z
     .array(
       z.object({
-        // 19, 7, 0 % oder ein eigener Satz bis 25 % (#696); ob er gebucht werden kann, prüft eigenerSatzProblem
-        taxRate: inBasisPoints(z.number().int().min(0).max(EIGENER_SATZ_MAX)),
+        // 19, 7, 0 % oder ein eigener Satz bis 25 % (#696); ob er gebucht werden kann, prüft customRateProblem
+        taxRate: inBasisPoints(z.number().int().min(0).max(CUSTOM_RATE_MAX)),
         net: cents,
         tax: cents,
         /** null erbt den Anteil des Belegs. */
@@ -236,9 +236,9 @@ async function applyFields(
     const extracted = amountsByRate(rows).map((a) => ({ ...a, originalNet: a.net, originalTax: a.tax }));
     const amounts = euroAmounts({ currency: fields.currency, exchangeRate: rate.exchangeRate, reverseCharge, amounts: extracted });
     // Ein anderer eigener Satz aus der Auslesung braucht einen neuen Haken § 24 (#696)
-    const datumNeu = { documentDate: fields.documentDate, serviceFrom, serviceTo, reverseCharge };
+    const dateFields = { documentDate: fields.documentDate, serviceFrom, serviceTo, reverseCharge };
     const rates = amounts.map((a) => a.taxRate);
-    const averageTaxRateApplies = await bestaetigungBeimSpeichern(tx, doc, { ...datumNeu, applies: doc.averageTaxRateApplies, rates });
+    const averageTaxRateApplies = await confirmationOnSave(tx, doc, { ...dateFields, applies: doc.averageTaxRateApplies, rates });
     await tx.delete(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id));
     if (amounts.length > 0) {
       await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a })));
@@ -566,8 +566,8 @@ async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput): Promi
     averageTaxRate,
     ...fields
   } = parsed;
-  const neu = { ...fields, applies: fields.averageTaxRateApplies, fuerSatz: averageTaxRate, rates: amounts.map((a) => a.taxRate) };
-  const averageTaxRateApplies = await bestaetigungBeimSpeichern(tx, previous, neu);
+  const nextState = { ...fields, applies: fields.averageTaxRateApplies, forRate: averageTaxRate, rates: amounts.map((a) => a.taxRate) };
+  const averageTaxRateApplies = await confirmationOnSave(tx, previous, nextState);
   await tx
     .update(schema.documents)
     .set({

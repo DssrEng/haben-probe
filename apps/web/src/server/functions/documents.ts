@@ -5,7 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   bookDocument,
-  belegSeitenHinweise,
+  pageBookingIssues,
   cancelDocument,
   cancellationInputSchema,
   cancellationIssues,
@@ -131,7 +131,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       amounts: result.amounts,
       splits: ansicht.splits,
       // Je Hinweis das Feld, an dem er liegt: Die Seite klappt „Weitere Angaben“ dafür auf
-      issues: result.document.lockedAt ? [] : belegSeitenHinweise(result.document, result.amounts, today(), result.positionen, company),
+      issues: result.document.lockedAt ? [] : pageBookingIssues(result.document, result.amounts, today(), result.positionen, company),
       // Andere Belege desselben Lieferanten mit derselben Rechnungsnummer: Hinweis auf eine mögliche Dublette (#1314)
       gleicheNummer: await belegeMitGleicherNummer(result.document),
       // Bisherige Kategorie und Bezahlung des Lieferanten als Hinweis am Feld, nur solange der Beleg offen ist (#295)

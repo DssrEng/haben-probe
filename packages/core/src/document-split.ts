@@ -16,7 +16,7 @@ import {
   type PostingLine,
   type TaxCode,
   vatRate,
-  vorsteuerKonto,
+  inputTaxAccount,
 } from "./posting.ts";
 import { gegenkonto } from "./document-posting.ts";
 import { distribute } from "./rabatt.ts";
@@ -301,7 +301,7 @@ export function documentSplitPosting(
       if (abzugsfaehig !== 0) result.push(side(parken ? accounts.vorsteuerNochNichtAbziehbar : accounts.vorsteuerRc, abzugsfaehig, true, "VSt13b"));
       result.push(side(parken ? accounts.ustRcNochNichtEntstanden : accounts.ustRc, tax, false, rcCode));
     } else if (abzugsfaehig !== 0) {
-      const konto = parken ? accounts.vorsteuerNochNichtAbziehbar : vorsteuerKonto(kontenrahmen, rate);
+      const konto = parken ? accounts.vorsteuerNochNichtAbziehbar : inputTaxAccount(kontenrahmen, rate);
       result.push(side(konto, abzugsfaehig, true, inputTaxCode(rate)));
     }
   }

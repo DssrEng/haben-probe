@@ -29,28 +29,28 @@ function rechnung(taxes: { rate: number; base: number; tax: number }[]): Incomin
 
 describe("E-Rechnung mit eigenem Satz (#696)", () => {
   it("übernimmt 7,8 % mit Betrag und bittet um die Bestätigung § 24", () => {
-    const felder = fieldsFromEInvoice(
+    const fields = fieldsFromEInvoice(
       rechnung([
         { rate: 1900, base: 10_000, tax: 1_900 },
         { rate: 780, base: 25_000, tax: 1_950 },
       ]),
     );
-    expect(felder.amounts).toEqual([
+    expect(fields.amounts).toEqual([
       { taxRate: 1900, net: 10_000, tax: 1_900 },
       { taxRate: 780, net: 25_000, tax: 1_950 },
     ]);
-    expect(felder.warnings).toEqual(["7,8 %: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG); bitte prüfen und bestätigen"]);
+    expect(fields.warnings).toEqual(["7,8 %: Vorsteuer nur als Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG); bitte prüfen und bestätigen"]);
   });
 
   it("16 % aus dem 2. Halbjahr 2020 ist eine Vorgabe, ohne Hinweis auf § 24", () => {
-    const felder = fieldsFromEInvoice({ ...rechnung([{ rate: 1600, base: 10_000, tax: 1_600 }]), issueDate: "2020-11-10" });
-    expect(felder.amounts).toEqual([{ taxRate: 1600, net: 10_000, tax: 1_600 }]);
-    expect(felder.warnings).toEqual([]);
+    const fields = fieldsFromEInvoice({ ...rechnung([{ rate: 1600, base: 10_000, tax: 1_600 }]), issueDate: "2020-11-10" });
+    expect(fields.amounts).toEqual([{ taxRate: 1600, net: 10_000, tax: 1_600 }]);
+    expect(fields.warnings).toEqual([]);
   });
 
   it("verwirft nur, was über 25 % liegt", () => {
-    const felder = fieldsFromEInvoice(rechnung([{ rate: 2700, base: 10_000, tax: 2_700 }]));
-    expect(felder.amounts).toEqual([]);
-    expect(felder.warnings).toEqual(["Steuersatz 27 % wird nicht unterstützt"]);
+    const fields = fieldsFromEInvoice(rechnung([{ rate: 2700, base: 10_000, tax: 2_700 }]));
+    expect(fields.amounts).toEqual([]);
+    expect(fields.warnings).toEqual(["Steuersatz 27 % wird nicht unterstützt"]);
   });
 });

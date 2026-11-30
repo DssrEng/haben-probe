@@ -21,7 +21,7 @@ import { receiptJpeg } from "./belegbild.ts";
 import { vorsteuerPruefen } from "./belege-vorsteuer.ts";
 import { serverAufrufe } from "./warten.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, gesperrtBisNeuGeladen, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
-import { satzWaehlen } from "./steuersatz.ts";
+import { pickTaxRate } from "./pick-tax-rate.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -557,7 +557,7 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   await expect(page.getByText("Zu zahlen (netto)")).toBeVisible();
   await page.getByLabel("Netto", { exact: true }).fill("200");
   await expect(page.getByLabel("Steuer § 13b")).toHaveValue("38,00");
-  await satzWaehlen(page.getByRole("combobox", { name: /^Satz/ }), "7");
+  await pickTaxRate(page.getByRole("combobox", { name: /^Satz/ }), "7");
   await expect(page.getByLabel("Steuer § 13b")).toHaveValue("14,00");
   await page.getByRole("combobox", { name: /^Wer schuldet die Umsatzsteuer/ }).selectOption("drittland");
   await expect(page.getByLabel("Steuer § 13b")).not.toBeEditable();
@@ -622,7 +622,7 @@ test("Beleg mit Bruttobetrag: Netto und Vorsteuer vorgerechnet, Satzwechsel beh�
   await expect(amounts.getByLabel("Netto", { exact: true })).toHaveValue("100,00");
   await expect(amounts.getByLabel("Vorsteuer", { exact: true })).toHaveValue("19,00");
   // Anderer Satz: das Brutto bleibt, Netto und Vorsteuer ändern sich
-  await satzWaehlen(amounts.getByRole("combobox", { name: /^Satz/ }), "7");
+  await pickTaxRate(amounts.getByRole("combobox", { name: /^Satz/ }), "7");
   await expect(amounts.getByLabel("Netto", { exact: true })).toHaveValue("111,21");
   await expect(amounts.getByLabel("Vorsteuer", { exact: true })).toHaveValue("7,79");
   await expect(amounts.getByLabel("Brutto", { exact: true })).toHaveValue("119,00");
@@ -668,19 +668,19 @@ test("Beleg gespeichert und neu geöffnet: Vorsteuer folgt Netto und Satz, ein B
   await speichernUndNeuLaden();
   await amounts.getByLabel("Netto", { exact: true }).fill("200,00");
   await expect(amounts.getByLabel("Vorsteuer", { exact: true })).toHaveValue("38,00");
-  await satzWaehlen(amounts.getByRole("combobox", { name: /^Satz/ }), "7");
+  await pickTaxRate(amounts.getByRole("combobox", { name: /^Satz/ }), "7");
   await expect(amounts.getByLabel("Vorsteuer", { exact: true })).toHaveValue("14,00");
   // Aus dem Brutto gespeichert: ein anderer Satz behält das Brutto wie direkt nach der Eingabe
-  await satzWaehlen(amounts.getByRole("combobox", { name: /^Satz/ }), "19");
+  await pickTaxRate(amounts.getByRole("combobox", { name: /^Satz/ }), "19");
   await amounts.getByLabel("Brutto", { exact: true }).fill("45,00");
   await expect(amounts.getByLabel("Vorsteuer", { exact: true })).toHaveValue("7,18");
   await speichernUndNeuLaden();
-  await satzWaehlen(amounts.getByRole("combobox", { name: /^Satz/ }), "7");
+  await pickTaxRate(amounts.getByRole("combobox", { name: /^Satz/ }), "7");
   await expect(amounts.getByLabel("Netto", { exact: true })).toHaveValue("42,06");
   await expect(amounts.getByLabel("Vorsteuer", { exact: true })).toHaveValue("2,94");
   await expect(amounts.getByLabel("Brutto", { exact: true })).toHaveValue("45,00");
   // Vorsteuer laut Rechnung von Hand: bleibt nach dem Öffnen stehen
-  await satzWaehlen(amounts.getByRole("combobox", { name: /^Satz/ }), "19");
+  await pickTaxRate(amounts.getByRole("combobox", { name: /^Satz/ }), "19");
   await amounts.getByLabel("Netto", { exact: true }).fill("100,00");
   await amounts.getByLabel("Vorsteuer", { exact: true }).fill("18,99");
   await speichernUndNeuLaden();

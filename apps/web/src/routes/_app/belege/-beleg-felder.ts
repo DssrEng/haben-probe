@@ -14,7 +14,7 @@ import { splitRow, type SplitRowState } from "../../../components/DocumentSplits
 import { formatVorsteuerAnteil } from "../../../components/VorsteuerAnteil.tsx";
 import { inWeitereAngaben } from "../../../components/WeitereAngaben.tsx";
 import { betragszeileGespeichert } from "../../../lib/betragszeile.ts";
-import { bestaetigterSatzBeimLaden, satzDatum } from "../../../lib/steuersatz-feld.ts";
+import { confirmedRateOnLoad, taxRateDate } from "../../../lib/tax-rate-field.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type AmountState, nextRowKey } from "./-beleg-zeile.ts";
 
@@ -89,12 +89,12 @@ function useSteuerFields(doc: Detail["document"], issues: Detail["issues"], rate
   // Gutschrift erstattet bereits Bezahltes (#786): die Vorsteuerminderung wartet auf den Ausgleich
   const [erstattetBezahltes, setErstattetBezahltes] = useState(doc.erstattetBezahltes);
   // Der eigene Satz, für den der Haken „Durchschnittssatz eines Land- oder Forstwirts“ (§ 24 UStG, #696) gesetzt ist; ein
-  // anderer eigener Satz danach braucht einen neuen (durchschnittssatzBestaetigt)
-  const [bestaetigterSatz, setBestaetigterSatz] = useState<BasisPoints | null>(() =>
-    bestaetigterSatzBeimLaden(
+  // anderer eigener Satz danach braucht einen neuen (averageRateConfirmed)
+  const [confirmedRate, setConfirmedRate] = useState<BasisPoints | null>(() =>
+    confirmedRateOnLoad(
       doc.averageTaxRateApplies,
       rates,
-      satzDatum({ documentDate: doc.documentDate ?? "", serviceFrom: doc.serviceFrom ?? "", serviceTo: doc.serviceTo ?? "" }),
+      taxRateDate({ documentDate: doc.documentDate ?? "", serviceFrom: doc.serviceFrom ?? "", serviceTo: doc.serviceTo ?? "" }),
     ),
   );
   const [reverseCharge, setReverseCharge] = useState<SelfAssessedTax | null>(doc.reverseCharge ?? null);
@@ -113,8 +113,8 @@ function useSteuerFields(doc: Detail["document"], issues: Detail["issues"], rate
     setVorsteuerAnteil,
     erstattetBezahltes,
     setErstattetBezahltes,
-    bestaetigterSatz,
-    setBestaetigterSatz,
+    confirmedRate,
+    setConfirmedRate,
     reverseCharge,
     setReverseCharge,
     currency,
