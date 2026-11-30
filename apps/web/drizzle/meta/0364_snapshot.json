@@ -1,87 +1,9 @@
 {
-  "id": "a32d07fd-0253-4247-98da-350069204585",
+  "id": "48571f3a-6516-4daf-b042-30b5460a8e93",
   "prevId": "a5bb11e0-1a10-4922-b047-8d473481758b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.abschluss_vermerke": {
-      "name": "abschluss_vermerke",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "art": {
-          "name": "art",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "datum": {
-          "name": "datum",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "abschluss_vermerke_jahr_art": {
-          "name": "abschluss_vermerke_jahr_art",
-          "columns": [
-            {
-              "expression": "year",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "art",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "abschluss_vermerke_art": {
-          "name": "abschluss_vermerke_art",
-          "value": "\"abschluss_vermerke\".\"art\" in ('ebilanz', 'hinterlegung')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.account": {
       "name": "account",
       "schema": "",
@@ -13189,6 +13111,36 @@
           "columns": [
             {
               "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lexoffice_vouchers_number_normalized": {
+          "name": "lexoffice_vouchers_number_normalized",
+          "columns": [
+            {
+              "expression": "lower(regexp_replace(\"number\", '\\s+', '', 'g'))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lexoffice_vouchers_source": {
+          "name": "lexoffice_vouchers_source",
+          "columns": [
+            {
+              "expression": "source",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

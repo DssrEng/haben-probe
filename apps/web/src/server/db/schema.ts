@@ -74,6 +74,7 @@ import {
   RECURRENCE_KEYS,
 } from "@haben/core";
 import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
+import { freitexte, positionsText } from "./volltext.ts";
 
 export * from "./auth-schema.ts";
 
@@ -1716,7 +1717,11 @@ export const invoices = pgTable(
     index("invoices_buyer_order_reference_trgm_idx").using("gin", sql`haben_unaccent(${t.buyerOrderReference}) gin_trgm_ops`),
     index("invoices_seller_order_reference_trgm_idx").using("gin", sql`haben_unaccent(${t.sellerOrderReference}) gin_trgm_ops`),
     index("invoices_buyer_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} ->> 'name') gin_trgm_ops`),
+    // Einleitung, Hinweis und Lieferscheinnummer für die Suche (#2075), Ausdruck aus volltext.ts
+    index("invoices_texte_trgm_idx").using("gin", sql`haben_unaccent(${freitexte(t.intro, t.note, t.despatchAdviceReference)}) gin_trgm_ops`),
     index("invoices_gross_search_idx").on(t.gross),
+    // Datum in der Schnellsuche (#1051); ohne Index las jede Datumssuche alle Rechnungen
+    index("invoices_issue_date_search_idx").on(t.issueDate),
     index("invoices_contactId_search_idx").on(t.contactId),
     index("invoices_corrects").on(t.correctsId),
     index("invoices_quote").on(t.quoteId),
@@ -1768,6 +1773,8 @@ export const invoiceLines = pgTable(
   },
   (t) => [
     index("invoice_lines_invoice").on(t.invoiceId),
+    // Positionstext für die Suche (#2075), Ausdruck aus volltext.ts
+    index("invoice_lines_text_trgm_idx").using("gin", sql`haben_unaccent(${positionsText(t)}) gin_trgm_ops`),
     check("invoice_lines_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("invoice_lines_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
   ],
@@ -1921,6 +1928,7 @@ export const quotes = pgTable(
     check("quotes_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
     index("quotes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("quotes_buyer_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} ->> 'name') gin_trgm_ops`),
+    index("quotes_texte_trgm_idx").using("gin", sql`haben_unaccent(${freitexte(t.intro, t.note)}) gin_trgm_ops`),
     index("quotes_gross_search_idx").on(t.gross),
     index("quotes_contactId_search_idx").on(t.contactId),
     // Kreise wie bei `invoices_number_counter` (#1426)
@@ -1963,6 +1971,8 @@ export const quoteLines = pgTable(
     hidePrice: boolean("hide_price").notNull().default(false),
   },
   (t) => [
+    index("quote_lines_quote").on(t.quoteId),
+    index("quote_lines_text_trgm_idx").using("gin", sql`haben_unaccent(${positionsText(t)}) gin_trgm_ops`),
     check("quote_lines_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("quote_lines_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
     check("quote_lines_kind", sql`${t.kind} is null or ${t.kind} in ('optional', 'alternative')`),
@@ -2430,6 +2440,13 @@ export const documents = pgTable(
     net: integer("net").$type<Cents>().notNull().default(0),
     tax: integer("tax").$type<Cents>().notNull().default(0),
     gross: integer("gross").$type<Cents>().notNull().default(0),
+    /**
+     * Gesamt laut Beleg (#1975) in Belegwährung, bei Fremdwährung also wie original_net nicht in Euro; leer = kein Abgleich.
+     * Vorbelegt aus KI-Auslesung und E-Rechnung (BT-112). Nur zum Abgleich: Der Rest (restLautBeleg) ist Gesamt minus
+     * Brutto der Positionen, gebucht wird immer die Summe der Positionen. bigint wie original_net (HUF, JPY). Ohne
+     * Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    statedGross: bigint("stated_gross", { mode: "number" }).$type<Cents>(),
     /** Bei Kategorie „anlage“: Angaben für die Anlage, die beim Buchen entsteht */
     asset: jsonb("asset").$type<{ name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null }>(),
     /** Beim Buchen festgehalten: false ohne Vorsteuerabzug (Kleinunternehmer, Firmenvorgabe oder am Beleg), dann ist die Steuer Teil des Aufwands */
@@ -2484,7 +2501,9 @@ export const documents = pgTable(
     index("documents_supplier_name_trgm_idx").using("gin", sql`haben_unaccent(${t.supplierName}) gin_trgm_ops`),
     index("documents_invoice_number_trgm_idx").using("gin", sql`haben_unaccent(${t.invoiceNumber}) gin_trgm_ops`),
     index("documents_filename_trgm_idx").using("gin", sql`haben_unaccent(${t.filename}) gin_trgm_ops`),
+    index("documents_note_trgm_idx").using("gin", sql`haben_unaccent(${t.note}) gin_trgm_ops`),
     index("documents_gross_search_idx").on(t.gross),
+    index("documents_document_date_search_idx").on(t.documentDate),
     index("documents_extraction_queue_idx").on(t.extractionQueuePosition).where(sql`${t.extractionQueuePosition} is not null`),
     check("documents_private_share_range", sql`${t.privateShare} between 0 and 100`),
     check("documents_vorsteuer_anteil_range", sql`${t.vorsteuerAnteil} between 0 and 10000`),
@@ -2585,8 +2604,25 @@ export const documentSplits = pgTable(
      * Siegel ohne die Spalte gültig bleiben.
      */
     originalNet: bigint("original_net", { mode: "number" }).$type<Cents>(),
+    /**
+     * Position desselben Belegs, zu der diese gehört (#1975, docs/adr/positionen-parent-id.md). Heute nur ein
+     * Privatanteil (CHECK): die Position, von der er abgespalten ist. Gespeichert bleibt der Betrag; den Prozentsatz
+     * rechnet die Ansicht aus Anteil und Ausgangsposition. Höchstens ein Anteil je Position, die Ausgangsposition gehört
+     * selbst zu keiner und ist keine Entnahme, beide haben denselben Satz (Trigger haben_check_split_parent_id, 0368).
+     * Wird die Ausgangsposition gelöscht, bleibt der Anteil als gewöhnliche Entnahme stehen: Ein Verweis darf keine
+     * Beträge mitnehmen. Ohne Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    parentId: uuid("parent_id").references((): AnyPgColumn => documentSplits.id, { onDelete: "set null" }),
   },
-  (t) => [uniqueIndex("document_splits_position").on(t.documentId, t.position)],
+  (t) => [
+    uniqueIndex("document_splits_position").on(t.documentId, t.position),
+    index("document_splits_description_trgm_idx").using("gin", sql`haben_unaccent(${t.description}) gin_trgm_ops`),
+    uniqueIndex("document_splits_parent_id").on(t.parentId),
+    check(
+      "document_splits_parent_id_entnahme",
+      sql`${t.parentId} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.parentId} <> ${t.id})`,
+    ),
+  ],
 );
 
 /** Bankkonten; der Import ordnet Umsätze über die IBAN zu. */
@@ -4088,6 +4124,9 @@ export const lexofficeVouchers = pgTable(
   (t) => [
     index("lexoffice_vouchers_date").on(t.date),
     index("lexoffice_vouchers_number").on(t.number),
+    // Belegnummer der DATEV-Buchung ohne Leerzeichen (datevVoucherFound in datev-belegnummer.ts), Ausdruck genau wie dort (#2050)
+    index("lexoffice_vouchers_number_normalized").on(sql`lower(regexp_replace(${t.number}, '\\s+', '', 'g'))`),
+    index("lexoffice_vouchers_source").on(t.source),
     index("lexoffice_vouchers_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("lexoffice_vouchers_contact_name_trgm_idx").using("gin", sql`haben_unaccent(${t.contactName}) gin_trgm_ops`),
     index("lexoffice_vouchers_remark_trgm_idx").using("gin", sql`haben_unaccent(${t.remark}) gin_trgm_ops`),

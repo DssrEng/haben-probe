@@ -2553,15 +2553,57 @@
     {
       "idx": 364,
       "version": "7",
-      "when": 1795990886103,
-      "tag": "0364_abschluss_vermerke",
+      "when": 1795993779793,
+      "tag": "0364_belegnummer_index",
       "breakpoints": true
     },
     {
       "idx": 365,
       "version": "7",
-      "when": 1795990889371,
-      "tag": "0365_abschluss_vermerke_trigger",
+      "when": 1795995661304,
+      "tag": "0365_volltext_positionen",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1795995798014,
+      "tag": "0366_suche_datum",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1796016956406,
+      "tag": "0367_positionen_parent_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1796017005402,
+      "tag": "0368_positionen_parent_id_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1796017120907,
+      "tag": "0369_beleg_gesamt_laut_beleg",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1796018797650,
+      "tag": "0370_abschluss_vermerke",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1796018799591,
+      "tag": "0371_abschluss_vermerke_trigger",
       "breakpoints": true
     }
   ]
