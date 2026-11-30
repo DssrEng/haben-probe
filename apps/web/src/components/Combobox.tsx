@@ -96,24 +96,10 @@ export function Combobox<T>({
   /** Seit dem Öffnen der Liste getippt */
   const [typed, setTyped] = useState(false);
   const [tastatur, setTastatur] = useState(false);
-  const klick = useKlickImFeld(
-    open,
-    freeText,
-    () => setOpen(true),
-    () => setTastatur(false),
-  );
+  const klick = useKlickImFeld(open, freeText, setOpen, setTastatur);
 
-  const result: SearchResult<T> = open ? search() : { hits: [], total: 0 };
-  const { hits, total } = result;
-  const options = hits.map(describe);
-  const sichtbareAktionen = open ? aktionen : [];
-  const rows = options.length + sichtbareAktionen.length;
-  const selectedRow = options.findIndex((option) => option.selected);
-  const firstRow = defaultRow({ freeText, typed, text: value, selectedRow, rows: options.length });
-  const active = Math.min(moved ?? firstRow, rows - 1);
-  // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen
-  const popup = open && (rows > 0 || !freeText);
-  const expanded = open && rows > 0;
+  const stand = listenStand({ open, search, describe, aktionen, freeText, typed, value, moved });
+  const { result, hits, total, options, sichtbareAktionen, rows, selectedRow, active, popup, expanded } = stand;
   // Auch die Startzeile beim Öffnen, etwa der gewählte Kontakt weit unten in A bis Z
   useAktiveZeileSichtbar(listId, open && active >= 0 ? active : null);
 
@@ -201,23 +187,64 @@ export function Combobox<T>({
   );
 }
 
+/** Was die offene Liste zeigt und welche Zeile aktiv ist; geschlossen ohne Suche */
+function listenStand<T>({
+  open,
+  search,
+  describe,
+  aktionen,
+  freeText,
+  typed,
+  value,
+  moved,
+}: {
+  open: boolean;
+  search: () => SearchResult<T>;
+  describe: (item: T) => ComboboxOption;
+  aktionen: readonly OptionsAktion[];
+  freeText: boolean;
+  typed: boolean;
+  value: string;
+  moved: number | null;
+}) {
+  const result: SearchResult<T> = open ? search() : { hits: [], total: 0 };
+  const options = result.hits.map(describe);
+  const sichtbareAktionen = open ? aktionen : [];
+  const rows = options.length + sichtbareAktionen.length;
+  const selectedRow = options.findIndex((option) => option.selected);
+  const firstRow = defaultRow({ freeText, typed, text: value, selectedRow, rows: options.length });
+  return {
+    result,
+    hits: result.hits,
+    total: result.total,
+    options,
+    sichtbareAktionen,
+    rows,
+    selectedRow,
+    active: Math.min(moved ?? firstRow, rows - 1),
+    // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen
+    popup: open && (rows > 0 || !freeText),
+    expanded: open && rows > 0,
+  };
+}
+
 /**
  * Ein Klick ins Feld öffnet die Liste. Ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur
  * fokussieren, deshalb zählt nur ein Klick, dessen Druck im Feld begann.
  */
-function useKlickImFeld(open: boolean, freeText: boolean, oeffnen: () => void, perMaus: () => void) {
+function useKlickImFeld(open: boolean, freeText: boolean, setOpen: (offen: boolean) => void, setTastatur: (tastatur: boolean) => void) {
   const pressedInField = useRef(false);
   return {
     onMouseDown: () => {
       pressedInField.current = true;
       // Nach einem Klick zeigt die aktive Zeile nur die Tönung, keinen Fokusring
-      perMaus();
+      setTastatur(false);
     },
     onClick: (event: MouseEvent<HTMLInputElement>) => {
       const pressed = pressedInField.current;
       pressedInField.current = false;
       if (open || !pressed) return;
-      oeffnen();
+      setOpen(true);
       // Im Klick, nicht beim Fokus: Sonst setzt der Browser die Einfügemarke gleich wieder und die Markierung ist weg.
       // Freier Text bleibt unmarkiert, ein Klick dort heißt meist: an dieser Stelle weiterschreiben
       if (!freeText) event.currentTarget.select();
