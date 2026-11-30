@@ -97,12 +97,14 @@ export const submitAnnualReturn = createServerFn({ method: "POST" })
       form: z.enum(["ust", "euer", "est"]),
       year: yearSchema,
       kind: z.enum(["validate", "test", "send"]),
+      berichtigung: z.boolean().optional(),
       pin: z.string().max(64).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
     const result = await submitAnnual(context.user.id, data.form, data.year, elsterClient(), {
       kind: data.kind,
+      berichtigung: data.berichtigung,
       pin: data.pin,
       herstellerId: env().ELSTER_HERSTELLER_ID,
       today: today(),
@@ -225,10 +227,19 @@ export const refreshVastBerechtigung = createServerFn({ method: "POST" })
 /** GmbH und UG: Körperschaft- oder Gewerbesteuererklärung prüfen oder senden */
 export const submitKapgReturn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ form: z.enum(["kst", "gewst"]), year: yearSchema, kind: z.enum(["validate", "test", "send"]), pin: z.string().max(64).optional() }))
+  .validator(
+    z.object({
+      form: z.enum(["kst", "gewst"]),
+      year: yearSchema,
+      kind: z.enum(["validate", "test", "send"]),
+      pin: z.string().max(64).optional(),
+      berichtigung: z.boolean().optional(),
+    }),
+  )
   .handler(async ({ data, context }) => {
     const result = await submitKapg(context.user.id, data.form, data.year, elsterClient(), {
       kind: data.kind,
+      berichtigung: data.berichtigung,
       pin: data.pin,
       herstellerId: env().ELSTER_HERSTELLER_ID,
       today: today(),

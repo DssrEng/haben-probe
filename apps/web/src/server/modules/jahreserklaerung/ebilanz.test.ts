@@ -94,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
       const [anlage] = await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months)
       values ('IAB Maschine', 'sonstiges', 'linear', '0490', '2026-01-01', 3000000, 120) returning id`;
       await assets.bookDepreciation(actor, 2026, today);
-      const { iabErfassen, iabZuordnen } = await import("../buchhaltung/iab.ts");
+      const { iabErfassen, iabZuordnen, iabZuordnungZuruecknehmen } = await import("../buchhaltung/iab.ts");
       const iab = await iabErfassen(actor, { jahr: 2025, betrag: 2_000_000, art: "altbestand" });
       await iabZuordnen(actor, anlage!.id, { iabId: iab.id, hinzurechnung: 1_500_000, herabsetzung: 1_500_000, nutzungBestaetigt: true });
       const company = await stammdaten.loadCompany();
@@ -108,6 +108,15 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
       expect(await assets.listAssets(2026)).toEqual([expect.objectContaining({ year: expect.objectContaining({ depreciation: 300_000 }) })]);
       const result = await ebilanz.submitEbilanz(actor, 2026, new EricGeprueftClient(), { kind: "validate", today });
       expect(result.ok).toBe(true);
+      await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
+        select form, year, 'send', ok, code, message, figures, request_xml, response_xml, server_response_xml
+        from annual_submissions where kind = 'validate'`;
+      const berichtigung = { kind: "validate" as const, today, berichtigung: true };
+      await expect(ebilanz.submitEbilanz(actor, 2026, new EricGeprueftClient(), berichtigung)).rejects.toThrow(/keine IAB-Änderung/);
+      await iabZuordnungZuruecknehmen(actor, anlage!.id, iab.id);
+      expect((await ebilanz.submitEbilanz(actor, 2026, new EricGeprueftClient(), berichtigung)).ok).toBe(true);
+      const [berichtigt] = await sql`select request_xml from annual_submissions where corrects_id is not null`;
+      expect(berichtigt?.request_xml).toContain("revisionStatus.revisionStatus.B");
     },
     30_000,
   );

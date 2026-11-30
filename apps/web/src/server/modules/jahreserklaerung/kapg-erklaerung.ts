@@ -10,7 +10,7 @@ import {
   type GewStXmlInput,
   type KstXmlInput,
 } from "@haben/elster";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { einlagekontoJahr } from "../ausschuettung/index.ts";
@@ -162,6 +162,21 @@ export function gewstInput(year: number, g: Bereit, test: boolean, herstellerId:
   };
 }
 
+function iabStand(g: Grundlagen) {
+  return {
+    abzug: g.iab.iabAbzug ?? 0,
+    vorjahr: g.iab.iabHinzurechnungVorjahr ?? 0,
+    vorZweiJahren: g.iab.iabHinzurechnungVorZweiJahren ?? 0,
+    vorDreiJahren: g.iab.iabHinzurechnungVorDreiJahren ?? 0,
+    anlagenkorrektur: g.anlagenkorrektur,
+  };
+}
+
+function iabStandGeaendert(vorher: unknown, g: Grundlagen): boolean {
+  if (typeof vorher !== "object" || !vorher) return false;
+  return Object.entries(iabStand(g)).some(([name, wert]) => (vorher as Record<string, unknown>)[name] !== wert);
+}
+
 async function history(year: number) {
   return db
     .select({
@@ -169,6 +184,7 @@ async function history(year: number) {
       form: schema.annualSubmissions.form,
       kind: schema.annualSubmissions.kind,
       ok: schema.annualSubmissions.ok,
+      iabStand: sql<unknown>`${schema.annualSubmissions.figures}->'iabStand'`,
       createdAt: schema.annualSubmissions.createdAt,
     })
     .from(schema.annualSubmissions)
@@ -184,7 +200,7 @@ export async function kapgErklaerungen(year: number, today: string) {
   // Wann die Erklärung übermittelt wurde, wie bei der Umsatzsteuer, sonst null
   const gesendet = (form: KapgForm) => {
     const sendung = sent.find((h) => h.form === form && h.kind === "send" && h.ok);
-    return sendung ? { createdAt: sendung.createdAt } : null;
+    return sendung ? { createdAt: sendung.createdAt, iabBerichtigung: iabStandGeaendert(sendung.iabStand, g) } : null;
   };
   // Außerhalb von Haben abgegeben (#2174), etwa von der Steuerberatung über DATEV; wie der Vermerk der Umsatzsteuer
   const vermerke = await jahresvermerke(year);
@@ -217,13 +233,14 @@ export async function kapgErklaerungen(year: number, today: string) {
 export interface KapgSubmitOptions {
   kind: "validate" | "test" | "send";
   pin?: string;
+  berichtigung?: boolean;
   herstellerId?: string;
   today: string;
 }
 
 /** Prüft oder übermittelt die Körperschaft- bzw. Gewerbesteuererklärung; jeder Versuch steht mit XML und Werten im Protokoll */
 export function submitKapg(actor: string, form: KapgForm, year: number, client: ElsterClient, options: KapgSubmitOptions): Promise<ElsterResult> {
-  return uebermitteln(client, {
+  return uebermitteln<{ correctsId: string | null; figures: Record<string, unknown> }>(client, {
     sperre: `haben.jahreserklaerung.${form}.${year}`,
     vorgang: options.kind,
     herstellerId: options.herstellerId,
@@ -233,10 +250,16 @@ export function submitKapg(actor: string, form: KapgForm, year: number, client: 
       if (!g) throw new KoerperschaftError(`Die ${FORM_NAME[form]} gibt es nur für GmbH und UG.`);
       const blocking = issuesFor(form, year, g).filter((i) => i.tone === "fehler");
       if (blocking.length > 0) throw new KoerperschaftError(blocking.map((i) => i.text).join(" "));
-      if (options.kind === "send") {
-        if (!g.closed) throw new KoerperschaftError(`Das Jahr ${year} ist noch nicht abgeschlossen.`);
+      let correctsId: string | null = null;
+      if (options.kind === "send" || options.berichtigung) {
+        if (options.kind === "send" && !g.closed) throw new KoerperschaftError(`Das Jahr ${year} ist noch nicht abgeschlossen.`);
         const bisher = await history(year);
-        if (bisher.some((h) => h.form === form && h.kind === "send" && h.ok)) {
+        const letzteAbgabe = bisher.find((h) => h.form === form && h.kind === "send" && h.ok);
+        if (options.berichtigung) {
+          if (!letzteAbgabe) throw new KoerperschaftError("Für die Berichtigung fehlt eine erfolgreiche Abgabe aus Haben.");
+          if (!iabStandGeaendert(letzteAbgabe.iabStand, g)) throw new KoerperschaftError("Seit der letzten Abgabe ist keine IAB-Änderung nachweisbar.");
+          correctsId = letzteAbgabe.id;
+        } else if (letzteAbgabe) {
           throw new KoerperschaftError(`Diese ${FORM_NAME[form]} ist schon übermittelt. Eine Berichtigung geht über das ELSTER-Portal.`);
         }
         // Eine außerhalb von Haben abgegebene Erklärung ersetzt die Übermittlung; beides wäre eine doppelte Abgabe (#2174)
@@ -247,12 +270,21 @@ export function submitKapg(actor: string, form: KapgForm, year: number, client: 
       const withSteuern: Bereit = { ...g, steuern: g.steuern!, steuerAngaben: g.steuerAngaben! };
       if (form === "kst") {
         const input = kstInput(year, withSteuern, test, herstellerId);
-        return { xml: buildKstXml(input), daten: { ...kstBerechnung(input), anteilseigner: input.anteilseigner.length } as Record<string, unknown> };
+        return {
+          xml: buildKstXml(input),
+          daten: { correctsId, figures: { ...kstBerechnung(input), anteilseigner: input.anteilseigner.length, iabStand: iabStand(g) } },
+        };
       }
       const input = gewstInput(year, withSteuern, test, herstellerId);
-      return { xml: buildGewStXml(input), daten: { gewinn: input.gewinn, hinzurechnungen: input.hinzurechnungen, verlustvortrag: input.verlustvortrag } };
+      return {
+        xml: buildGewStXml(input),
+        daten: {
+          correctsId,
+          figures: { gewinn: input.gewinn, hinzurechnungen: input.hinzurechnungen, verlustvortrag: input.verlustvortrag, iabStand: iabStand(g) },
+        },
+      };
     },
-    protokollieren: (result, xml, figures) =>
+    protokollieren: (result, xml, { figures, correctsId }) =>
       withActor(actor, (tx) =>
         tx.insert(schema.annualSubmissions).values({
           form,
@@ -263,6 +295,7 @@ export function submitKapg(actor: string, form: KapgForm, year: number, client: 
           message: result.message,
           transferTicket: result.transferTicket ?? null,
           figures,
+          correctsId,
           requestXml: xml,
           responseXml: result.responseXml,
           serverResponseXml: result.serverResponseXml,

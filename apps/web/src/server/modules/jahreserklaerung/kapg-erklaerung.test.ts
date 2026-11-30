@@ -77,8 +77,8 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
         ["1200", 4_000_000, 0],
         ["8400", 0, 4_000_000],
       ]);
-      const { iabErfassen } = await import("../buchhaltung/iab.ts");
-      await iabErfassen(actor, {
+      const { iabErfassen, iabRestZuruecknehmen } = await import("../buchhaltung/iab.ts");
+      const abzug = await iabErfassen(actor, {
         art: "neu",
         jahr: 2025,
         betrag: 500_000,
@@ -95,6 +95,18 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
       const protokoll = await sql`select form, request_xml from annual_submissions`;
       expect(protokoll.find((row) => row.form === "kst")?.request_xml).toContain("<E8002602>5000</E8002602>");
       expect(protokoll.find((row) => row.form === "gewst")?.request_xml).toContain("<E4001703>35000</E4001703>");
+      await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
+        select form, year, 'send', ok, code, message, figures, request_xml, response_xml, server_response_xml
+        from annual_submissions where kind = 'validate'`;
+      const options = { kind: "validate" as const, today, berichtigung: true };
+      await expect(erklaerung.submitKapg(actor, "kst", 2025, new EricGeprueftClient(), options)).rejects.toThrow(/keine IAB-Änderung/);
+      await iabRestZuruecknehmen(actor, abzug.id);
+      for (const form of ["kst", "gewst"] as const) {
+        expect((await erklaerung.submitKapg(actor, form, 2025, new EricGeprueftClient(), options)).ok).toBe(true);
+      }
+      const berichtigungen = await sql`select form, request_xml from annual_submissions where corrects_id is not null`;
+      expect(berichtigungen.find((row) => row.form === "kst")?.request_xml).not.toContain("<E8002602>");
+      expect(berichtigungen.find((row) => row.form === "gewst")?.request_xml).toContain("<E4001703>40000</E4001703>");
     },
     30_000,
   );
@@ -282,7 +294,7 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
           values ('gewst', 2025, 'send', false, 610301202, 'abgelehnt', '{}', '', '', '', '2026-01-05T09:00:00Z')`;
         const [gesendet] = await sql`select to_json(created_at) #>> '{}' as zeit from annual_submissions where form = 'kst' and kind = 'send' and ok`;
         const nachSendung = await erklaerung.kapgErklaerungen(2025, today);
-        expect(nachSendung?.kst.sent).toEqual({ createdAt: new Date(gesendet!.zeit) });
+        expect(nachSendung?.kst.sent).toMatchObject({ createdAt: new Date(gesendet!.zeit) });
         expect(nachSendung?.gewst.sent).toBeNull();
 
         // Die Gewerbesteuer gab die Steuerberatung ab (#2174): vermerkt, steht im Stand, und Senden aus Haben ist danach abgelehnt

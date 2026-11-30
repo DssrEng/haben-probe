@@ -2640,6 +2640,13 @@
       "when": 1796031720206,
       "tag": "0376_iab_korrektur",
       "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1796060289225,
+      "tag": "0377_euer_berichtigung",
+      "breakpoints": true
     }
   ]
 }

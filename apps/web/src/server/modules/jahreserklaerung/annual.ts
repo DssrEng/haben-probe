@@ -700,6 +700,7 @@ export async function submissions(year: number) {
         code: schema.annualSubmissions.code,
         message: schema.annualSubmissions.message,
         transferTicket: schema.annualSubmissions.transferTicket,
+        correctsId: schema.annualSubmissions.correctsId,
         filedOn: schema.annualSubmissions.filedOn,
         note: schema.annualSubmissions.note,
         amount: sql<number | null>`(${schema.annualSubmissions.figures}->>'amount')::bigint`.mapWith(Number),
@@ -730,6 +731,15 @@ function abweichungHinweis(form: "ust" | "euer", zeilen: Record<string, number>,
   ];
 }
 
+function iabBerichtigungNoetig(vorher: Record<string, unknown>, aktuell: EuerFigures): boolean {
+  return [...EUER_IAB_KORREKTUREN, "iabHerabsetzung" as const].some((feld) => (vorher[feld] ?? 0) !== (aktuell[feld] ?? 0));
+}
+
+async function gesendeteEuerWerte(id: string) {
+  const [abgabe] = await db.select({ figures: schema.annualSubmissions.figures }).from(schema.annualSubmissions).where(eq(schema.annualSubmissions.id, id));
+  return abgabe?.figures ?? {};
+}
+
 export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
   const [ust, euer, history] = await Promise.all([ustYear(year), euerYear(year), submissions(year)]);
@@ -740,6 +750,8 @@ export async function annualOverview(year: number, today: string) {
   ];
   const sent = (form: AnnualForm) => history.find((h) => h.form === form && h.kind === "send" && h.ok) ?? null;
   // Eine außerhalb von Haben abgegebene Erklärung zählt als erledigt und trägt ihren Betrag (Umsatzsteuer: Abschlusszahlung, EÜR: Gewinn)
+  const euerAbgabe = sent("euer");
+  const iabBerichtigung = euerAbgabe ? iabBerichtigungNoetig(await gesendeteEuerWerte(euerAbgabe.id), euer.figures) : false;
   const submitted = (form: AnnualForm) => {
     const vermerk = history.find((h) => h.form === form && h.kind === "vermerk" && h.ok);
     if (!vermerk) return null;
@@ -787,7 +799,8 @@ export async function annualOverview(year: number, today: string) {
     euer: {
       ...euer,
       issues: [...base, ...euerIssues(company, euer, { vermerkt: euerVermerk !== null }), ...abweichungHinweis("euer", euerZeilen, euerVermerk)],
-      sent: sent("euer"),
+      sent: euerAbgabe,
+      iabBerichtigung,
       submitted: euerVermerk,
       erklaert: euerZeilen,
     },
@@ -817,6 +830,7 @@ export async function annualOverview(year: number, today: string) {
 export interface AnnualSubmitOptions {
   kind: "validate" | "test" | "send";
   pin?: string;
+  berichtigung?: boolean;
   herstellerId?: string;
   today: string;
 }
@@ -829,7 +843,7 @@ export function submitAnnual(actor: string, form: AnnualForm, year: number, clie
     herstellerId: options.herstellerId,
     pin: options.pin,
     vorbereiten: ({ test, herstellerId }) => prepare(form, year, options, test, herstellerId),
-    protokollieren: (result, xml, figures) =>
+    protokollieren: (result, xml, { figures, correctsId }) =>
       withActor(actor, (tx) =>
         tx.insert(schema.annualSubmissions).values({
           form,
@@ -840,6 +854,7 @@ export function submitAnnual(actor: string, form: AnnualForm, year: number, clie
           message: result.message,
           transferTicket: result.transferTicket ?? null,
           figures,
+          correctsId,
           requestXml: xml,
           responseXml: result.responseXml,
           serverResponseXml: result.serverResponseXml,
@@ -870,11 +885,19 @@ async function prepare(form: AnnualForm, year: number, options: AnnualSubmitOpti
         eq(schema.annualSubmissions.kind, "send"),
         eq(schema.annualSubmissions.ok, true),
       ),
-    );
-  if (already && options.kind === "send") {
+    )
+    .orderBy(desc(schema.annualSubmissions.createdAt), desc(schema.annualSubmissions.id))
+    .limit(1);
+  if (options.berichtigung) {
+    if (form !== "euer" || !already) throw new AnnualError("Es gibt keine übermittelte Anlage EÜR für diese Berichtigung.");
+    if (!iabBerichtigungNoetig(await gesendeteEuerWerte(already.id), (checked.data as EuerYear).figures)) {
+      throw new AnnualError("Seit der letzten Übermittlung haben sich keine IAB-Werte geändert.");
+    }
+  } else if (already && options.kind === "send") {
     throw new AnnualError("Diese Erklärung ist schon übermittelt. Eine Berichtigung geht über das ELSTER-Portal.");
   }
-  return annualXml(form, year, checked, test, herstellerId);
+  const { xml, daten: figures } = await annualXml(form, year, checked, test, herstellerId);
+  return { xml, daten: { figures, correctsId: options.berichtigung ? already!.id : null } };
 }
 
 type Checked = { company: Awaited<ReturnType<typeof loadCompany>>; data: UstYear | EuerYear };
