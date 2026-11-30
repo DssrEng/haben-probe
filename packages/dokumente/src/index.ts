@@ -46,11 +46,10 @@ export { buildEInvoice } from "./xml.ts";
 export { validateForFormat } from "./validate.ts";
 export { extractFacturXXml } from "@firsttris/erechnung/zugferd";
 export { girocodeSvg } from "./qr.ts";
+export { extractEmbeddedXml, readEInvoice } from "@firsttris/erechnung/lesen-pdf";
 export {
   EInvoiceParseError,
-  extractEmbeddedXml,
   parseEInvoiceXml,
-  readEInvoice,
   type IncomingInvoice,
   type IncomingLine,
   type IncomingBuyer,

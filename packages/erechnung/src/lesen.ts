@@ -1,18 +1,17 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { EInvoiceParseError } from "./lesen-baum.ts";
 import { parseCii } from "./lesen-cii.ts";
-import { decodeXmlBytes, extractEmbeddedXml } from "./lesen-pdf.ts";
 import type { IncomingInvoice } from "./lesen-typen.ts";
 import { parseUbl } from "./lesen-ubl.ts";
 
 /*
- * Eingehende E-Rechnungen lesen: XRechnung als CII oder UBL, ZUGFeRD 1/2 und Factur-X aus dem PDF. Das Ergebnis enthält,
+ * Eingehende E-Rechnungen aus XML lesen: XRechnung als CII oder UBL, das CII von ZUGFeRD 1/2 und Factur-X. Ohne Node-Module,
+ * damit es auch im Browser läuft (lesen-browser.test.ts prüft das); Dateien und PDFs liest lesen-pdf.ts. Das Ergebnis enthält,
  * was eine Buchhaltung für einen Beleg braucht (Verkäufer, Nummer, Daten, Beträge je Steuersatz, Positionen), nicht alle
  * Felder der EN 16931. Beträge exakt in Cent; mehr als zwei Nachkommastellen bei Summen sind ein Fehler.
  */
 
-export { EInvoiceParseError, parseDecimal } from "./lesen-baum.ts";
-export { decodeXmlBytes, extractEmbeddedXml, MAX_EMBEDDED_ATTEMPTS, MAX_EMBEDDED_BYTES } from "./lesen-pdf.ts";
+export { EInvoiceParseError } from "./lesen-baum.ts";
 export type * from "./lesen-typen.ts";
 
 /** Ergebnis von tryParseEInvoiceXml: die Rechnung oder die Meldung, warum sie sich nicht lesen ließ */
@@ -84,33 +83,4 @@ function finish(invoice: IncomingInvoice): IncomingInvoice {
     duePayable: neg(invoice.duePayable),
     lines: invoice.lines.map((line) => ({ ...line, net: neg(line.net) })),
   };
-}
-
-function looksLikePdf(bytes: Uint8Array): boolean {
-  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 1024));
-  return head.includes("%PDF-");
-}
-
-/**
- * Liest eine hochgeladene Datei als E-Rechnung.
- * null: PDF ohne eingebettete Rechnungs-XML, Bild oder sonstige Datei.
- * EInvoiceParseError: XML, das sich nicht als E-Rechnung lesen lässt.
- */
-export async function readEInvoice(file: {
-  bytes: Uint8Array;
-  mimeType: string;
-  filename: string;
-}): Promise<{ invoice: IncomingInvoice; xml: string; source: "zugferd" | "xrechnung" } | null> {
-  const mime = file.mimeType.toLowerCase();
-  // Als XML angegeben: der Inhalt entscheidet nicht, sonst wäre „%PDF-“ im Text ein PDF
-  if (mime === "application/pdf" || (!mime.includes("xml") && looksLikePdf(file.bytes))) {
-    const embedded = await extractEmbeddedXml(file.bytes);
-    if (!embedded) return null;
-    return { invoice: parseEInvoiceXml(embedded.xml), xml: embedded.xml, source: "zugferd" };
-  }
-  if (mime.startsWith("image/")) return null;
-  const xmlLike = mime.includes("xml") || file.filename.toLowerCase().endsWith(".xml");
-  const xml = decodeXmlBytes(file.bytes);
-  if (!xmlLike && !xml.trimStart().startsWith("<")) return null;
-  return { invoice: parseEInvoiceXml(xml), xml, source: "xrechnung" };
 }

@@ -1,16 +1,10 @@
 import { readFileSync } from "node:fs";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import {
-  EInvoiceParseError,
-  extractEmbeddedXml,
-  MAX_EMBEDDED_ATTEMPTS,
-  MAX_EMBEDDED_BYTES,
-  parseDecimal,
-  parseEInvoiceXml,
-  readEInvoice,
-  tryParseEInvoiceXml,
-} from "./lesen.ts";
+import { EInvoiceParseError, parseEInvoiceXml, tryParseEInvoiceXml } from "./lesen.ts";
+import { parseDecimal } from "./lesen-baum.ts";
+import { readEInvoice } from "./lesen-pdf.ts";
+import { extractEmbeddedXml, MAX_EMBEDDED_ATTEMPTS, MAX_EMBEDDED_BYTES } from "./pdf-anhang.ts";
 
 const fixture = (name: string) => readFileSync(new URL(`../test-fixtures/lesen/${name}`, import.meta.url), "utf8");
 

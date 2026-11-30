@@ -28,7 +28,8 @@
     "./zugferd": "./src/zugferd.ts",
     "./codelisten": "./src/codelisten.ts",
     "./xml-baum": "./src/xml-baum.ts",
-    "./lesen": "./src/lesen.ts"
+    "./lesen": "./src/lesen.ts",
+    "./lesen-pdf": "./src/lesen-pdf.ts"
   },
   "files": [
     "src",
