@@ -224,6 +224,29 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     ]);
   });
 
+  it("Artikel: lehnt mehrdeutige Artikelnummer im Bestand ab und erkennt Wechsel der Preisart", async () => {
+    await sql`insert into articles (number, description, unit, unit_price, tax_rate, price_includes_tax) values
+      ('DOPPELT', 'Erster', 'Std.', 1000, 1900, false),
+      ('doppelt', 'Zweiter', 'Std.', 2000, 1900, false),
+      ('BRUTTO-1', 'Endpreis', 'Stk.', 11900, 1900, false)`;
+    const update = options("artikel", { existingArticles: "aktualisieren" });
+    const file = bytes(
+      ["Artikelnummer;Bezeichnung;Einheit;Bruttopreis;Steuersatz", "DOPPELT;Geändert;Stunde;50,00;19", "BRUTTO-1;Endpreis;Stück;119,00;19"].join("\n"),
+    );
+
+    const preview = await csv.previewCsvImport(file, update);
+    expect(preview.rows.map((row) => [row.status, row.message])).toEqual([
+      ["fehler", "Artikelnummer DOPPELT ist nicht eindeutig"],
+      ["geaendert", "Ändert: Preisart"],
+    ]);
+    expect(await csv.runCsvImport(actor, file, update)).toEqual({ created: 0, updated: 1, duplicates: 0, failed: 1 });
+    expect(await sql`select number, unit_price, price_includes_tax from articles order by unit_price`).toEqual([
+      { number: "DOPPELT", unit_price: 1000, price_includes_tax: false },
+      { number: "doppelt", unit_price: 2000, price_includes_tax: false },
+      { number: "BRUTTO-1", unit_price: 11900, price_includes_tax: true },
+    ]);
+  });
+
   const ANLAGEN = [
     "Bezeichnung;Art;Anschaffungsdatum;Anschaffungskosten;Nutzungsdauer;Restbuchwert",
     "Pkw;Fahrzeug;15.03.2024;36.000,00;6;25.000,00",
