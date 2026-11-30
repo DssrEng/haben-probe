@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { buildEInvoice } from "@haben/einvoice";
+import { buildEInvoice } from "@haben/dokumente";
 import postgres from "postgres";
-import { sampleDocument } from "../../../packages/einvoice/src/samples.ts";
+import { sampleDocument } from "../../../packages/dokumente/src/samples.ts";
 import { day } from "./daten.ts";
 import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, gehe, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
@@ -87,7 +87,7 @@ test("Fehlt der Kunde, legt man ihn im Formular an und er ist gleich gewählt", 
   const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
   await dialog.getByLabel("Name oder Firma").fill("Schreinerei Huber");
   await dialog.getByLabel("Ort").fill("München");
-  await dialog.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await dialog.getByRole("button", { name: "Kunden anlegen" }).click();
   await expect(dialog).toBeHidden();
   // Das Formular hinter dem Dialog ist unberührt und hat den neuen Kunden
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue(/Schreinerei Huber/);

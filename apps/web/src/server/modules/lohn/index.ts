@@ -6,10 +6,22 @@
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
-export { employeeSchema, getEmployee, hasEmployees, listEmployees, LohnError, saveEmployee, type Employee, type EmployeeInput } from "./employees.ts";
+export {
+  employeeSchema,
+  getEmployee,
+  hasEmployees,
+  listEmployees,
+  LohnError,
+  lohnVermerkeSchema,
+  saveEmployee,
+  saveLohnVermerke,
+  type Employee,
+  type EmployeeInput,
+} from "./employees.ts";
 export { searchEmployees, type EmployeeHit } from "./search.ts";
 export {
   abrechnen,
+  berechne,
   abrechnenSchema,
   entwurfLoeschen,
   entwurfNeuBerechnen,
@@ -22,6 +34,7 @@ export {
 } from "./payroll.ts";
 export { abrechnungDatei, lohnkontoDatei, lohnkontoDesJahres } from "./lohnkonto.ts";
 export { gebuchteAbrechnungen, nachbuchen, offeneLohnverbindlichkeit } from "./buchung.ts";
+export { lohnStand, lohnVorschau, type LohnVorschau } from "./vorschau.ts";
 export { svLohnDaten, type SvLohnDaten, type SvMitarbeiter } from "./sv-daten.ts";
 export {
   loadLstaProtocol,
