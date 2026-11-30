@@ -634,6 +634,7 @@ test("Farbe und Modus wechseln, bleiben nach dem Neuladen, Version unten in der 
   /** Farbe und Modus aus den beiden Spalten der Liste wählen (e2e/farbschema.spec.ts prüft die Liste selbst) */
   const waehlen = async (farbe: string, modus: string) => {
     await darstellung.click();
+    await expect(darstellung).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("listbox", { name: "Farbe" }).getByRole("option", { name: farbe }).click();
     await page.getByRole("listbox", { name: "Modus" }).getByRole("option", { name: modus }).click();
     await page.keyboard.press("Escape");
@@ -656,6 +657,8 @@ test("Farbe und Modus wechseln, bleiben nach dem Neuladen, Version unten in der 
   await nav.getByRole("link", { name: "Rechnungen", exact: true }).filter({ visible: true }).click();
   await page.waitForURL(/\/rechnungen$/);
   await expect(themeColor).toHaveAttribute("content", await navFarbe());
+  // Nach dem Seitenwechsel legt die App den Fokus auf den Inhalt; käme das nach dem Öffnen, schlösse es die Liste
+  await expect(page.locator("#inhalt")).toBeFocused();
   await waehlen("Wald", "Hell");
   await expect(html).toHaveAttribute("data-theme", "wald");
   await expect(html).toHaveAttribute("data-mode", "light");
