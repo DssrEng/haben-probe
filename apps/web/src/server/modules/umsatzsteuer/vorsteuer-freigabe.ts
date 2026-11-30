@@ -4,6 +4,7 @@ import { schema, type Tx } from "../../db/index.ts";
 import { anteilZumRechnungsdatum, belegTotals, hatFreigabe, parkart, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 import { post } from "../buchhaltung/index.ts";
 import { type Books, freigabeUmkehren, jahrGeschlossen, offeneFreigaben, schonFreigegeben } from "./freigabe-journal.ts";
+import type { Beleg13b } from "./steuer13b-anteil.ts";
 import { freigabe13bAmAusfuehrung, freigabe13bNachziehen } from "./steuer13b-freigabe.ts";
 
 /*
@@ -92,25 +93,17 @@ const alsFreigabe = (stand: TaxShare[]): TaxShare[] => stand.map((a) => ({ rate:
 /**
  * Gibt die beim Buchen geparkte Vorsteuer im Monat der Ausführung frei. Liefert die ID der Buchung oder null, wenn es
  * nichts freizugeben gibt: keine Leistung nach dem Belegdatum, keine Steuer auf dem Zwischenkonto, schon freigegeben,
- * oder das Jahr der Ausführung ist abgeschlossen (dann bleibt es beim Ausgleich mit der Zahlung).
+ * oder das Jahr der Ausführung ist abgeschlossen (dann bleibt es beim Ausgleich mit der Zahlung). Die geparkte Steuer nach
+ * § 13b gibt steuer13b-freigabe.ts frei, auch mit Teilleistungen je Monat bei einer Rechnung nach der Leistung (#2182);
+ * `bezahltAm` gilt nur dort (bar oder privat getrennt bezahlt).
  */
-export async function freigabeAmAusfuehrung(
-  tx: Tx,
-  doc: {
-    id: string;
-    documentDate: string | null;
-    serviceFrom: string | null;
-    serviceTo: string | null;
-    invoiceNumber: string | null;
-    supplierName: string | null;
-  },
-  books: Books,
-): Promise<string | null> {
+export async function freigabeAmAusfuehrung(tx: Tx, doc: Beleg13b, books: Books, bezahltAm: string | null = null): Promise<string | null> {
   if (!doc.documentDate) return null;
+  // Zuerst die Buchung selbst: Mit Teilleistungen je Monat parkt § 13b auch bei einer Rechnung nach der Leistung
+  if ((await parkart(tx, doc.id)) === "13b") return await freigabe13bAmAusfuehrung(tx, doc, books, bezahltAm);
   const angabe = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
   // Nur ein Zeitraum nach dem Belegdatum parkt überhaupt; sonst gilt der Belegmonat
   if (!leistungNichtAusgefuehrt(angabe)) return null;
-  if ((await parkart(tx, doc.id)) === "13b") return await freigabe13bAmAusfuehrung(tx, doc, books);
   const am = leistungsdatum(angabe);
 
   const anteile = await zwischenkontoSaldo(tx, doc.id);
@@ -159,9 +152,9 @@ export async function freigabeStornieren(tx: Tx, books: Books, documentId: strin
 export async function freigabeNachziehen(tx: Tx, documentId: string, books: Books, datum: string): Promise<boolean> {
   const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
   if (!doc?.documentDate) return false;
+  if ((await parkart(tx, doc.id)) === "13b") return await freigabe13bNachziehen(tx, doc, books, datum);
   const angabe = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
   if (!leistungNichtAusgefuehrt(angabe)) return false;
-  if ((await parkart(tx, doc.id)) === "13b") return await freigabe13bNachziehen(tx, doc, books, datum);
   const am = leistungsdatum(angabe);
   // Nur Belege mit Freigabe zum Leistungsdatum; die Gutschrift nach § 17 Abs. 1 UStG hat keine
   if (!(await hatFreigabe(tx, doc.id))) return false;
@@ -179,9 +172,11 @@ export async function freigabeNachziehen(tx: Tx, documentId: string, books: Book
 
   // 1. Die Freigaben zum Ausführungsdatum zurücknehmen, in ihrem eigenen Monat: Sie deckten den Stand von vor diesem
   //    Ereignis. Rückwirkend gemindert wird dabei nichts — Aufhebung und neue Freigabe stehen am selben Tag. Die Freigaben
-  //    zum Rechnungsdatum (früher datiert) bleiben stehen; ihr Monat kann schon gemeldet sein.
+  //    zum Rechnungsdatum (früher datiert) bleiben stehen; ihr Monat kann schon gemeldet sein. Ebenso eine Freigabe nach
+  //    der Ausführung: Ein Ereignis nach ihr (etwa eine Aufhebung) hat sie an seinem Tag gebucht, sie gleicht dessen
+  //    Umbuchung im selben Monat aus und bleibt dort (#2202, wie bei § 13b in steuer13b-freigabe.ts)
   for (const freigabe of await offeneFreigaben(tx, doc.id)) {
-    if (freigabe.date >= am) await freigabeUmkehren(tx, books, doc.id, freigabe, freigabe.date);
+    if (freigabe.date === am) await freigabeUmkehren(tx, books, doc.id, freigabe, freigabe.date);
   }
 
   // 2. Vorkasse vor dem Rechnungsdatum: Der Ausgleich hat nichts gezogen, weil die Rechnung noch nicht vorlag
