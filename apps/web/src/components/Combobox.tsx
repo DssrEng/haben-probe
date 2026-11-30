@@ -19,7 +19,7 @@ export interface ComboboxCreate {
 }
 
 /** Schlüssel der Zeile zum Anlegen in der Optionsliste */
-const CREATE_KEY = "\u0000anlegen";
+const CREATE_KEY = "\u0000create";
 
 /**
  * Eingabefeld mit Trefferliste nach dem WAI-ARIA-Muster „Editable Combobox With List Autocomplete“
@@ -207,7 +207,7 @@ function ComboboxPopup({
     <OptionList
       id={listId}
       label="Treffer"
-      groups={[{ key: "treffer", items }]}
+      groups={[{ key: "hits", items }]}
       active={active}
       keyboard={keyboard}
       onSelect={commit}

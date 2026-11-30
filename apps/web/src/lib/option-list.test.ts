@@ -43,14 +43,14 @@ describe("listStep: Probe", () => {
 });
 
 describe("listStep: Aktionen der Fußzeile", () => {
-  const withAction = { ...context, rows: [...ROWS, { key: "anlegen", label: "Neu anlegen", disabled: false, action: true as const }] };
+  const withAction = { ...context, rows: [...ROWS, { key: "create", label: "Neu anlegen", disabled: false, action: true as const }] };
 
   it("zeigt auf einer Aktion keine Probe", () => {
     expect(listStep(openAt(3), { type: "move", row: 4 }, withAction)).toEqual({ state: openAt(4), preview: null });
   });
 
   it("löst mit Enter oder Klick aus und schließt, ohne etwas zu wählen", () => {
-    expect(listStep(openAt(4), { type: "select", row: 4 }, withAction)).toEqual({ state: closedState, preview: null, triggered: "anlegen" });
+    expect(listStep(openAt(4), { type: "select", row: 4 }, withAction)).toEqual({ state: closedState, preview: null, triggered: "create" });
     expect(listStep(openAt(4), { type: "select", row: 4 }, { ...withAction, keepOpen: true }).state).toEqual(closedState);
   });
 
@@ -177,11 +177,11 @@ describe("Sprung per Buchstabe", () => {
   });
 
   it("beginnt nach einer Pause eine neue Eingabe", () => {
-    const erst = continueTyping({ text: "", time: 0 }, "r", 1000);
-    const dann = continueTyping(erst, "e", 1000 + TYPEAHEAD_PAUSE_MS);
-    expect(dann.text).toBe("re");
-    expect(continueTyping(dann, "s", 1001 + 2 * TYPEAHEAD_PAUSE_MS).text).toBe("s");
-    expect(isTyping(dann, 1000 + 2 * TYPEAHEAD_PAUSE_MS)).toBe(true);
-    expect(isTyping(dann, 1001 + 2 * TYPEAHEAD_PAUSE_MS)).toBe(false);
+    const first = continueTyping({ text: "", time: 0 }, "r", 1000);
+    const second = continueTyping(first, "e", 1000 + TYPEAHEAD_PAUSE_MS);
+    expect(second.text).toBe("re");
+    expect(continueTyping(second, "s", 1001 + 2 * TYPEAHEAD_PAUSE_MS).text).toBe("s");
+    expect(isTyping(second, 1000 + 2 * TYPEAHEAD_PAUSE_MS)).toBe(true);
+    expect(isTyping(second, 1001 + 2 * TYPEAHEAD_PAUSE_MS)).toBe(false);
   });
 });

@@ -183,10 +183,10 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Ausgeschlossenes ge
     "Die Rechnung weist keine Umsatzsteuer aus, weil du die Kleinunternehmerregelung nutzt.",
   );
   // Was die Firmeneinstellung ausschließt, steht gesperrt mit Grund da, damit man es findet und weiß, warum
-  for (const aus of ["regulaer", "bauleistung_13b", "ausfuhr"] as const) {
-    const option = optionList.getByRole("option", { name: TAX_TREATMENTS[aus].label, exact: true });
+  for (const excluded of ["regulaer", "bauleistung_13b", "ausfuhr"] as const) {
+    const option = optionList.getByRole("option", { name: TAX_TREATMENTS[excluded].label, exact: true });
     await expect(option).toHaveAttribute("aria-disabled", "true");
-    await expect(option).toHaveAccessibleDescription(literal(`Hinweis: ${outgoingTaxIssues(aus, null, true)[0]}`));
+    await expect(option).toHaveAccessibleDescription(literal(`Hinweis: ${outgoingTaxIssues(excluded, null, true)[0]}`));
   }
   const oldOption = optionList.getByRole("option", { name: igLabel, exact: true });
   await expect(oldOption).toHaveAttribute("aria-selected", "true");
