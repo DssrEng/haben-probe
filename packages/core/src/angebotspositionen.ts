@@ -39,6 +39,19 @@ export function alternativeMain<T extends KindLine>(lines: T[], position: number
   return null;
 }
 
+/**
+ * Verschieben im Editor (#358): Eine Alternative hängt am Block ihrer Hauptposition und wandert mit ihr; eine ohne
+ * Hauptposition davor steht für sich. Für `listBlocks` aus reihenfolge.ts.
+ */
+export function continuesQuoteBlock(kinds: readonly (QuoteLineKind | null)[], index: number): boolean {
+  if (kinds[index] !== "alternative") return false;
+  for (let i = index - 1; i >= 0; i--) {
+    if (kinds[i] === null) return true;
+    if (kinds[i] !== "alternative") return false;
+  }
+  return false;
+}
+
 /** Aufbau prüfen: Alternativen direkt unter ihrer Hauptposition, mindestens eine Position zählt; null = in Ordnung */
 export function quoteLineKindProblem<T extends KindLine>(lines: T[]): string | null {
   for (const line of lines) {
