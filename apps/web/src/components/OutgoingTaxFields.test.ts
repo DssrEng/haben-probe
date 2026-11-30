@@ -213,4 +213,14 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     expect(html).toContain('readonly=""');
     expect(html).toContain('value="Bisheriger Belegtext"');
   });
+
+  it("zeigt an gesperrten Steuerangaben (Korrektur, Storno, festgeschrieben) keinen Fehler, auch wenn die Behandlung nicht mehr zur Einstellung passt", () => {
+    // Etwa eine reguläre Rechnung aus der Zeit vor dem Wechsel zur Kleinunternehmerregelung: Storno und Korrektur
+    // übernehmen die Behandlung des Originals (invoice-finalize.ts), das Feld lässt sich nicht ändern
+    const grund = outgoingTaxIssues("regulaer", null, true)[0]!;
+    const html = render({ treatment: "regulaer", kleinunternehmer: true, disabled: true });
+    expect(html).not.toContain(grund);
+    expect(html).not.toContain('aria-invalid="true"');
+    expect(html).not.toContain('class="field-error"');
+  });
 });
