@@ -94,7 +94,7 @@ Gibt es zu einer Aktion mehrere Wege, steht statt mehrerer Knöpfe ein Menüknop
 
 ### Griff zum Verschieben
 
-Was sich in einer Liste umsortieren lässt, etwa die Positionen eines Belegs (#358), hat vorn in der Zeile einen Griff (`grip`, `PositionGriff`). Ziehen verschiebt die Zeile; ein Klick, Enter oder die Leertaste öffnet ein Menü mit **Nach oben** und **Nach unten**, der Weg ohne Ziehen (WCAG 2.5.7) für Maus, Tastatur und Screenreader. Danach bleibt der Fokus am Griff, und eine Statusmeldung nennt die neue Stelle. Gehört eine Zeile zu einem Block, etwa eine Alternative zu ihrer Hauptposition, hat nur die erste Zeile einen Griff und verschiebt alle; die übrigen halten den Platz frei. Steht nur eine Zeile da, fehlt der Griff. Gebaut wird mit `useSortableList` (`lib/use-sortable-list.tsx`); dnd-kit steckt nur dort.
+Was sich in einer Liste umsortieren lässt, etwa die Positionen eines Belegs (#358), hat vorn in der Zeile einen Griff (`grip`, `PositionGriff`). Ziehen verschiebt die Zeile; ein Klick, Enter oder die Leertaste öffnet ein Menü mit **Nach oben** und **Nach unten**, der Weg ohne Ziehen (WCAG 2.5.7) für Maus, Tastatur und Screenreader. Danach bleibt der Fokus am Griff, und eine Statusmeldung nennt die neue Stelle. Gehört eine Zeile zu einem Block, etwa eine Alternative zu ihrer Hauptposition, hat nur die erste Zeile einen Griff und verschiebt alle; die übrigen halten den Platz frei. Gibt es nur eine Zeile oder einen Block, fehlt der Griff. Gebaut wird mit `useSortableList` (`lib/use-sortable-list.tsx`); dnd-kit steckt nur dort.
 
 ### Symbole
 
