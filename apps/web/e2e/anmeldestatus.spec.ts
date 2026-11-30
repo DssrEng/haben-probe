@@ -33,9 +33,17 @@ async function suchen(page: Page, feld: string, text: string): Promise<void> {
   await abgearbeitet(page);
 }
 
-/** Eine eigene Sitzung von USER in einem frischen Kontext */
+let anmeldungen = 0;
+
+/**
+ * Eine eigene Sitzung von USER in einem frischen Kontext. Better Auth lässt je Adresse nur 3 Passwort-Anmeldungen in 10
+ * Sekunden zu und liest sie aus X-Forwarded-For (src/server/auth.ts); jede Anmeldung kommt deshalb von einer eigenen
+ * Adresse aus 192.0.2.0/24 (TEST-NET-1), auch neben anmelden.spec.ts und steuerberatung.spec.ts
+ */
 async function eigeneSitzung(browser: Browser) {
-  const context = await browser.newContext(ANONYMOUS);
+  anmeldungen += 1;
+  const adresse = `192.0.2.${((test.info().parallelIndex * 50 + anmeldungen) % 254) + 1}`;
+  const context = await browser.newContext({ ...ANONYMOUS, extraHTTPHeaders: { "x-forwarded-for": adresse } });
   const page = await context.newPage();
   await page.goto("/login", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Passwort verwenden" }).click();
