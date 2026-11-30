@@ -239,9 +239,9 @@ async function takeOverDocument(
         documentDate: voucher.date,
         dueDate: voucher.dueDate,
         payment: "bank",
-        // Die Vorsteuer bzw. ihre Minderung durch eine Gutschrift zählt nach dem Belegdatum (§ 17 Abs. 1 Satz 2 und 8 UStG), so
-        // rechnet auch der Abgleich mit dem Altprogramm (legacyVatByMonth); ohne „erstattet bereits Bezahltes“ verschiebt die
-        // Erstattung in Haben nichts
+        // Annahme wie im Abgleich mit dem Altprogramm (legacyVatByMonth): Es meldet die Vorsteuer und ihre Minderung durch eine
+        // Gutschrift mit dem Belegdatum, auch wenn sie nach § 17 Abs. 1 Satz 8 UStG bei schon Bezahltem erst mit der Rückzahlung
+        // fällig wäre. Ohne „erstattet bereits Bezahltes“ verschiebt die Erstattung in Haben deshalb nichts
         note:
           voucher.gross < 0
             ? `Gutschrift aus ${sourceLabel(voucher.source)} übernommen; die Minderung der Vorsteuer ist dort schon angemeldet.`

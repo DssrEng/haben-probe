@@ -229,9 +229,10 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
     });
   });
 
-  it("sperrt eine Gutschrift vom Lieferanten mit Plus und Minus", async () => {
+  it("übernimmt eine Gutschrift vom Lieferanten mit Plus und Minus in verschiedenen Sätzen", async () => {
+    // Haben nimmt Plus und Minus nur im selben Satz nicht an (satzIssues in document-split.ts); die Übernahme schreibt je Satz eine Zeile
     await setup("SKR03", "ist");
-    await gutschrift({
+    const id = await gutschrift({
       type: "purchasecreditnote",
       direction: "ausgabe",
       number: "GS-M",
@@ -243,8 +244,13 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
       ],
     });
     const [item] = await legacy.openLegacyItems();
-    expect(item?.blocker).toMatch(/^Beträge mit Plus und Minus gemischt/);
+    expect([item?.claim, item?.open, item?.blocker]).toEqual(["forderung", 6_070, null]);
+    expect(await legacy.takeOverAll(actor)).toEqual([{ number: "GS-M" }]);
+    const [doc] = await sql`select id, gross from documents where lexoffice_voucher_id = ${id}`;
+    expect(doc!.gross).toBe(-6_070);
+    expect(await januar()).toEqual(nichts);
   });
+
   it("übernimmt eine Eingangsrechnung mit einer Minuszeile zu einem anderen Satz wie bisher", async () => {
     // Haben nimmt Plus und Minus nur im selben Satz nicht an (satzIssues in document-split.ts, belege.md „Buchung“)
     await setup("SKR03", "soll");

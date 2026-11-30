@@ -114,7 +114,8 @@ describe.skipIf(!testDatabaseUrl).each([
     legacy = await import("./legacy-open.ts");
     const sevdesk = await import("./sevdesk.ts");
     const importPkg = await import("@haben/import");
-    await leeren(sql)`truncate lexoffice_voucher_files, lexoffice_vouchers, sevdesk_accounting_types, lexoffice_imports, sevdesk_connection, company cascade`;
+    await leeren(sql)`truncate allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, document_amounts, documents,
+      lexoffice_voucher_files, lexoffice_vouchers, sevdesk_accounting_types, lexoffice_imports, sevdesk_connection, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
       values (1, 'Nordlicht', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', ${kontenrahmen}, ${versteuerung}, ${rechtsform})`;
     sevdesk.setSevdeskClientFactory(
@@ -206,6 +207,21 @@ describe.skipIf(!testDatabaseUrl).each([
       ["2026-01-01", verbindlichkeiten, 0, provision.open, null],
       ["2026-01-01", "9000", provision.open, 0, null],
     ]);
+
+    // Zahlung im Januar über den Bankabgleich: nur Ausgabe in der EÜR (§ 11 Abs. 2 EStG); die Vorsteuer meldete sevDesk
+    const bank = await import("../bank/index.ts");
+    const betrag = (provision.open / 100).toFixed(2).replace(".", ",");
+    const csv = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n"12.01.26";"12.01.26";"Gebucht";"Nordlicht";"Vermittler";"GS-2025-0006";"Ausgang";"DE02100100100006820101";"-${betrag}";"";"";""\n`;
+    await bank.importStatement("test-user", { bytes: new TextEncoder().encode(csv), filename: "provision.csv" }, null);
+    const [tx] = await sql`select id from bank_transactions`;
+    await bank.allocate("test-user", { kind: "document", transactionId: tx!.id, documentId: id, amount: -provision.open });
+    expect(await bank.openItems()).toEqual([]);
+    const figures = await import("../umsatzsteuer/vat-figures.ts");
+    expect(await figures.computeVatFigures({ year: 2026, month: 1 })).toMatchObject({ kz66: 0, kz81: 0, tax81: 0, kz86: 0, tax86: 0 });
+    const reports = await import("../auswertungen/reports.ts");
+    expect((await reports.euerForYear(2026)).totalAusgaben).toBe(provision.open);
+    const abgleich = await import("../auswertungen/abgleich.ts");
+    expect(abgleich.abweichungen((await abgleich.abgleichJahr(2026, "2026-11-30")).zeilen)).toEqual([]);
   });
 });
 
