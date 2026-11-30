@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { day, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, gehe, kundeWaehlen, landWaehlen } from "./einrichtung.ts";
+import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, freitextEintragen, gehe, kundeWaehlen, landWaehlen } from "./einrichtung.ts";
 import { HANDY, sichtbar } from "./kopfzeile.ts";
 import { auswaehlen, perTastaturAuswaehlen } from "./auswahl.ts";
 
@@ -91,7 +91,7 @@ async function newDraft(editor: Editor) {
     await page.getByLabel("Bezeichnung", { exact: true }).fill(`Steuerprobe ${token}`);
     await page.getByLabel("Nächste Rechnung am").fill(day(10));
   }
-  await page.getByLabel("Beschreibung Position 1", { exact: true }).fill(`Testleistung ${token}`);
+  await freitextEintragen(page.getByLabel("Beschreibung Position 1", { exact: true }), `Testleistung ${token}`);
   await page.getByLabel("Menge Position 1", { exact: true }).fill("1");
   await page.getByLabel(/Einzelpreis Position 1/).fill("123,45");
   await expect(page.getByLabel("Umsatzsteuer", { exact: true })).toHaveText(TAX_TREATMENTS.kleinunternehmer.label);

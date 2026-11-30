@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, type RefObject, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { blattRand } from "../lib/optionsliste-lage.ts";
 import { useSwipeToClose } from "../lib/use-swipe-to-close.ts";
 import { SheetGrip } from "./SheetGrip.tsx";
@@ -47,6 +47,7 @@ export function feldnameVon(id: string | undefined, label: string | undefined): 
 export function OptionsBlatt({
   id,
   titel,
+  name,
   kopf,
   mitSuche = false,
   startFokus,
@@ -58,6 +59,8 @@ export function OptionsBlatt({
 }: {
   id: string;
   titel: string;
+  /** Name des Dialogs; ohne „<titel> wählen“ */
+  name?: string;
   kopf?: ReactNode;
   /** Mit Suchfeld bleibt das Blatt gleich hoch, während die Treffer wechseln */
   mitSuche?: boolean;
@@ -71,7 +74,6 @@ export function OptionsBlatt({
   /** Die Optionsliste, oder eigener Inhalt in `.optionsblatt-inhalt`, der rollt */
   children?: ReactNode;
 }) {
-  const titelId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const swipe = useSwipeToClose(dialog, onSchliessen, BLATT_MEDIA);
 
@@ -99,7 +101,9 @@ export function OptionsBlatt({
       ref={dialog}
       id={id}
       className={["optionsblatt", mitSuche && "mit-suche", className].filter(Boolean).join(" ")}
-      aria-labelledby={titelId}
+      // Nicht der Feldname allein: Sonst fände die Suche nach dem Feld (getByLabel) bei offenem Blatt Feld und Blatt, wie bei
+      // der Liste („… Einträge“). Der Titel zeigt den Feldnamen
+      aria-label={name ?? `${titel} wählen`}
       onCancel={(event) => {
         // Esc und die Zurück-Geste: Das Blatt schließt über den Zustand des Felds, nicht von selbst
         event.preventDefault();
@@ -112,9 +116,7 @@ export function OptionsBlatt({
     >
       <div className="optionsblatt-kopf">
         <SheetGrip {...swipe} />
-        <h2 id={titelId} {...swipe}>
-          {titel}
-        </h2>
+        <h2 {...swipe}>{titel}</h2>
         {kopf}
       </div>
       <ImBlatt.Provider value={true}>{children}</ImBlatt.Provider>

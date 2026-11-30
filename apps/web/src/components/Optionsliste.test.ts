@@ -160,10 +160,9 @@ describe("Optionsliste im Blatt am Handy", () => {
         createElement(Optionsliste, { id: "l", label: "Treffer", gruppen, aktiv: -1, onWaehle: () => {} }),
       ),
     );
-    const titel = /<h2 id="([^"]+)"/.exec(html)?.[1];
-    expect(html).toContain(`<dialog id="b" class="optionsblatt mit-suche" aria-labelledby="${titel}">`);
+    expect(html).toContain('<dialog id="b" class="optionsblatt mit-suche" aria-label="Kunde wählen">');
     expect(html).toMatch(
-      /<div class="optionsblatt-kopf"><div class="sheet-grip" aria-hidden="true"[^>]*><\/div><h2 [^>]*>Kunde<\/h2><input aria-label="Kunde suchen"\/><\/div><div class="combobox-popup im-blatt"/,
+      /<div class="optionsblatt-kopf"><div class="sheet-grip" aria-hidden="true"[^>]*><\/div><h2[^>]*>Kunde<\/h2><input aria-label="Kunde suchen"\/><\/div><div class="combobox-popup im-blatt"/,
     );
   });
 });
