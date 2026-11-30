@@ -82,8 +82,6 @@ function ManualEntryForm({ data }: { data: Data }) {
   // Was an einer Zeile fehlt, steht an deren Feld; was die ganze Buchung betrifft, als Liste unter der Tabelle. Auf die
   // Liste zeigt das Konto der ersten Zeile und bekommt den Fokus
   const buchungsFehlerId = useId();
-  const vollId = useId();
-  const voll = rows.length >= MANUAL_MAX_LINES;
   // Schlüssel der Zellen je Zeile (`<key>.<feld>`), daher string
   const { form, error, check } = useSubmitCheck<string>({
     date: buchungsdatumFehler(date, data.today, kind),
@@ -195,17 +193,18 @@ function ManualEntryForm({ data }: { data: Data }) {
         </table>
 
         {/* Anfügen einer Zeile steht unter der Tabelle, nicht neben „Buchen“ (DESIGN.md, Knöpfe: btn-dashed); bei der
-            Höchstzahl gesperrt, der Grund steht darüber (Gesperrte Knöpfe) */}
-        {voll && (
-          <p id={vollId} className="small" style={{ margin: 0 }}>
+            Höchstzahl steht die Grenze an seiner Stelle (Gesperrte Knöpfe) */}
+        {rows.length < MANUAL_MAX_LINES ? (
+          <div>
+            <button type="button" className="btn btn-dashed" onClick={addRow}>
+              + Zeile
+            </button>
+          </div>
+        ) : (
+          <p className="small muted" style={{ margin: 0 }}>
             Höchstens {MANUAL_MAX_LINES} Zeilen je Buchung.
           </p>
         )}
-        <div>
-          <button type="button" className="btn btn-dashed" onClick={addRow} disabled={voll} aria-describedby={voll ? vollId : undefined}>
-            + Zeile
-          </button>
-        </div>
         <div className="actions">
           <button type="submit" className="btn btn-primary" disabled={busy}>
             Buchen

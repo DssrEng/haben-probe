@@ -1,5 +1,4 @@
 import { allocateSplitTax, formatDecimal, formatEuro, parseEuro, type ExpenseCategory } from "@haben/core";
-import { useId } from "react";
 import type { BetragsSatz } from "../lib/betragszeile.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { EigenesKontoWahl, passendesKonto, type OwnAccountChoice } from "./EigenesKontoWahl.tsx";
@@ -90,9 +89,6 @@ export function DocumentSplits({
   const options = categories.filter((c) => c.value !== "anlage");
 
   const update = (key: number, patch: Partial<SplitRowState>) => onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
-  // Bei der Höchstzahl ist „+ Zeile“ gesperrt, der Grund steht darüber (DESIGN.md, Gesperrte Knöpfe)
-  const voll = rows.length >= MAX_ZEILEN;
-  const grundId = useId();
 
   return (
     <fieldset className="card" style={{ margin: 0 }} disabled={disabled} aria-describedby="split-hint">
@@ -116,21 +112,17 @@ export function DocumentSplits({
           remove={rows.length > 2 ? () => onChange(rows.filter((r) => r.key !== row.key)) : null}
         />
       ))}
-      {voll && (
-        <p id={grundId} className="small" style={{ margin: 0 }}>
-          Höchstens {MAX_ZEILEN} Zeilen.
-        </p>
-      )}
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <button
-          type="button"
-          className="btn btn-dashed"
-          disabled={voll}
-          aria-describedby={voll ? grundId : undefined}
-          onClick={() => onChange([...rows, splitRow("", rows.at(-1)?.taxRate ?? 1900, "")])}
-        >
-          + Zeile
-        </button>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+        {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
+        {rows.length < MAX_ZEILEN ? (
+          <button type="button" className="btn btn-dashed" onClick={() => onChange([...rows, splitRow("", rows.at(-1)?.taxRate ?? 1900, "")])}>
+            + Zeile
+          </button>
+        ) : (
+          <p className="small muted" style={{ margin: 0 }}>
+            Höchstens {MAX_ZEILEN} Zeilen.
+          </p>
+        )}
         <button type="button" className="btn" onClick={onDissolve}>
           Aufteilung aufheben
         </button>

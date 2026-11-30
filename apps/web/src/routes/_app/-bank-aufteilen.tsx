@@ -1,5 +1,5 @@
 import { amountError, formatDecimal, parseEuro, type DirectBooking } from "@haben/core";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { BEZUGSJAHR_FEHLER, SteuerFelder, steuerangabe, steuerWahlFuer, type SteuerOptionen, type SteuerWahl } from "../../components/SteuerFelder.tsx";
 import { DarlehenFelder, darlehenWahlFuer, type DarlehenOptionen, type DarlehenWahl } from "../../components/DarlehenFelder.tsx";
 import { KategorieFelder, kategorieWahlFuer, type KategorieOptionen, type KategorieWahl } from "../../components/KategorieFelder.tsx";
@@ -247,9 +247,6 @@ export function SplitForm({
   const rest = tx.open - sum;
   const sources = reassignmentDetail.reassignment;
   const { form, error, check } = useSubmitCheck(teilFehler(rows, parsed, rest, tx.open, sources));
-  // Bei der Höchstzahl ist „+ Teil“ gesperrt, der Grund steht darüber (DESIGN.md, Gesperrte Knöpfe)
-  const voll = rows.length >= MAX_TEILE;
-  const grundId = useId();
 
   function update(key: number, patch: Partial<SplitRow>) {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -327,21 +324,21 @@ export function SplitForm({
           />
         </div>
       ))}
-      {voll && (
-        <p id={grundId} className="small" style={{ margin: 0 }}>
-          Höchstens {MAX_TEILE} Teile.
-        </p>
-      )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <button
-          type="button"
-          className="btn btn-dashed"
-          disabled={voll}
-          aria-describedby={voll ? grundId : undefined}
-          onClick={() => setRows((prev) => [...prev, { key: nextSplitKey++, target: "", amount: rest !== 0 ? signed(rest) : "", ...start }])}
-        >
-          + Teil
-        </button>
+        {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
+        {rows.length < MAX_TEILE ? (
+          <button
+            type="button"
+            className="btn btn-dashed"
+            onClick={() => setRows((prev) => [...prev, { key: nextSplitKey++, target: "", amount: rest !== 0 ? signed(rest) : "", ...start }])}
+          >
+            + Teil
+          </button>
+        ) : (
+          <p className="small muted" style={{ margin: 0 }}>
+            Höchstens {MAX_TEILE} Teile.
+          </p>
+        )}
         <span className="small" aria-live="polite">
           {rest === 0 ? "Teile ergeben den Umsatz." : `Noch zu verteilen: ${signed(rest)} €`}
         </span>

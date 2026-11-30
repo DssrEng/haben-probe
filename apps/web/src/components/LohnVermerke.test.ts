@@ -11,7 +11,11 @@ const karte = (zeitraeume: number) =>
   renderToStaticMarkup(
     createElement(LohnVermerke, {
       id: "m1",
-      vermerke: Array.from({ length: zeitraeume }, (_, i) => ({ von: `20${String(10 + Math.floor(i / 12))}-${String((i % 12) + 1).padStart(2, "0")}`, bis: null, grund: "extern" as const })),
+      vermerke: Array.from({ length: zeitraeume }, (_, i) => ({
+        von: `20${String(10 + Math.floor(i / 12))}-${String((i % 12) + 1).padStart(2, "0")}`,
+        bis: null,
+        grund: "extern" as const,
+      })),
     }),
   );
 
