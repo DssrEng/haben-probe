@@ -1,4 +1,4 @@
-import { type ChangeEvent, type KeyboardEvent, type ReactNode, type Ref, useId, useRef } from "react";
+import { type ChangeEvent, type KeyboardEvent, type ReactNode, type RefObject, useId, useRef } from "react";
 import type { ComboboxCreate, ComboboxOption, SearchResult } from "../lib/combobox.ts";
 import { useComboboxListe } from "../lib/use-combobox-liste.ts";
 import { Icon } from "./Icon.tsx";
@@ -142,29 +142,16 @@ export function Combobox<T>({
       />
       <FeldEnde symbole={symbole} />
       {blatt && liste ? (
-        <OptionsBlatt
+        <ComboboxBlatt
           id={blattId}
-          titel={feldname}
-          mitSuche
-          startFokus={suche}
-          zurueck={feld}
+          {...{ feldname, suche, feld, value, placeholder, aktivId, onKeyDown }}
+          listId={expanded ? listId : undefined}
+          markieren={!freeText && !typed}
+          onChange={tippen}
           onSchliessen={abbrechen}
-          kopf={
-            <BlattSuche
-              ref={suche}
-              feldname={feldname}
-              listId={expanded ? listId : undefined}
-              aktivId={aktivId}
-              value={value}
-              placeholder={placeholder}
-              markieren={!freeText && !typed}
-              onChange={tippen}
-              onKeyDown={onKeyDown}
-            />
-          }
         >
           {liste}
-        </OptionsBlatt>
+        </ComboboxBlatt>
       ) : (
         liste
       )}
@@ -172,10 +159,12 @@ export function Combobox<T>({
   );
 }
 
-/** Das Suchfeld oben im Blatt: am Handy die eigentliche Combobox, das Feld auf der Seite öffnet nur das Blatt */
-function BlattSuche({
-  ref,
+/** Das Blatt der Combobox am Handy: oben das Suchfeld, das dort die Combobox ist; das Feld auf der Seite öffnet es nur */
+function ComboboxBlatt({
+  id,
   feldname,
+  suche,
+  feld,
   listId,
   aktivId,
   value,
@@ -183,9 +172,13 @@ function BlattSuche({
   markieren,
   onChange,
   onKeyDown,
+  onSchliessen,
+  children,
 }: {
-  ref: Ref<HTMLInputElement>;
+  id: string;
   feldname: string;
+  suche: RefObject<HTMLInputElement | null>;
+  feld: RefObject<HTMLInputElement | null>;
   /** id der Liste, solange sie Zeilen hat */
   listId: string | undefined;
   aktivId: string | undefined;
@@ -195,10 +188,12 @@ function BlattSuche({
   markieren: boolean;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onSchliessen: () => void;
+  children: ReactNode;
 }) {
-  return (
+  const kopf = (
     <input
-      ref={ref}
+      ref={suche}
       type="text"
       inputMode="search"
       role="combobox"
@@ -220,6 +215,11 @@ function BlattSuche({
         else suchfeld.setSelectionRange(suchfeld.value.length, suchfeld.value.length);
       }}
     />
+  );
+  return (
+    <OptionsBlatt id={id} titel={feldname} mitSuche kopf={kopf} startFokus={suche} zurueck={feld} onSchliessen={onSchliessen}>
+      {children}
+    </OptionsBlatt>
   );
 }
 
