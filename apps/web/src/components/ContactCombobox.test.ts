@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { type ContactChoice, ContactCombobox } from "./ContactCombobox.tsx";
+import { type ContactChoice, ContactCombobox, kontaktAktualisieren } from "./ContactCombobox.tsx";
+import type { SavedContact } from "./ContactForm.tsx";
 
 // Der Dialog lädt über Server Functions; geschlossen zeichnet er nichts
 vi.mock("./KontaktBearbeitenDialog.tsx", () => ({ KontaktBearbeitenDialog: () => null }));
@@ -15,6 +16,23 @@ const kontakt: ContactChoice = {
   isSupplier: true,
   ustId: "DE812871812",
   zuletzt: null,
+};
+
+/** Die Eingaben des Kontaktformulars zu `kontakt`, wie `onSaved` sie meldet */
+const kontaktEingabe: Omit<SavedContact, "id"> = {
+  kundennummer: "",
+  name: kontakt.name,
+  strasse: "",
+  plz: "",
+  ort: kontakt.ort,
+  land: "DE",
+  email: "",
+  ustId: kontakt.ustId,
+  iban: "",
+  leitwegId: "",
+  defaultFormat: null,
+  isCustomer: false,
+  isSupplier: true,
 };
 
 const render = (props: Partial<Parameters<typeof ContactCombobox>[0]>) =>
@@ -63,5 +81,17 @@ describe("ContactCombobox", () => {
     const html = render({ contactId: "k1", symbole: [createElement("button", { key: "x", type: "button", "aria-label": "Extra" })] });
     expect(html.indexOf('aria-label="Extra"')).toBeLessThan(html.indexOf('aria-label="Hetzner Online GmbH bearbeiten"'));
     expect(html).toContain("--feld-symbole:2");
+  });
+
+  it("übernimmt einen im Dialog geänderten Kontakt in eine Liste, die das Formular selbst hält (Fremdrechnung)", () => {
+    const andere: ContactChoice = { ...kontakt, id: "k2", name: "Strato AG", ort: "Berlin", nummer: "L-204" };
+    const liste = [{ ...kontakt, nummer: "L-201", zuletzt: "2026-11-01T00:00:00.000Z" }, andere];
+    const geaendert = kontaktAktualisieren(
+      liste,
+      { ...kontaktEingabe, id: "k1", name: "Hetzner Online", ort: "Nürnberg", lieferantennummer: "L-9" },
+      "lieferant",
+    );
+    expect(geaendert[0]).toEqual({ ...liste[0], name: "Hetzner Online", ort: "Nürnberg", nummer: "L-9" });
+    expect(geaendert[1]).toBe(andere);
   });
 });

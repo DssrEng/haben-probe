@@ -1,8 +1,9 @@
+import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { getBankverbindungAuswahl } from "../server/functions/bankverbindungen.ts";
 import { getContactDetail } from "../server/functions/contacts.ts";
-import { ContactForm } from "./ContactForm.tsx";
+import { ContactForm, type SavedContact } from "./ContactForm.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 
@@ -13,19 +14,24 @@ type Geladen =
 /**
  * Den in einem Formular gewählten Kontakt bearbeiten, ohne das Formular zu verlassen (Stift in der Kontaktauswahl). Der
  * Dialog öffnet erst, wenn der Kontakt geladen ist, damit der Fokus wie bei jedem Dialog im ersten Feld steht. Nach dem
- * Speichern lädt die Seite ihre Daten neu (ContactForm); die Eingaben des Formulars darunter bleiben stehen. Was der
+ * Speichern lädt die Seite ihre Daten neu; die Eingaben des Formulars darunter bleiben stehen. Hält das Formular seine
+ * Kontakte selbst (Fremdrechnung), übernimmt es den gespeicherten über `onGespeichert`. Was der
  * Kontakt beim Wählen vorbelegt hat (Format, Sprache, Skonto), bleibt, wie es ist.
  */
 export function KontaktBearbeitenDialog({
   contactId,
   onClose,
   onLaedt,
+  onGespeichert,
 }: {
   contactId: string | null;
   onClose: () => void;
+  /** Der Kontakt ist gespeichert, mit den Eingaben des Formulars */
+  onGespeichert?: ((saved: SavedContact) => void) | undefined;
   /** Läuft das Laden noch (true), oder ist der Dialog offen oder zu (false); der Stift zeigt es an */
   onLaedt?: (laedt: boolean) => void;
 }) {
+  const router = useRouter();
   const laden = useServerFn(getContactDetail);
   const ladenKonten = useServerFn(getBankverbindungAuswahl);
   const [geladen, setGeladen] = useState<Geladen | null>(null);
@@ -69,7 +75,18 @@ export function KontaktBearbeitenDialog({
           </div>
         </div>
       ) : (
-        geladen && <ContactForm contact={geladen.contact} bankverbindungen={geladen.bankverbindungen} onUpdated={onClose} onCancel={onClose} />
+        geladen && (
+          <ContactForm
+            contact={geladen.contact}
+            bankverbindungen={geladen.bankverbindungen}
+            onSaved={(saved) => {
+              onGespeichert?.(saved);
+              void router.invalidate();
+              onClose();
+            }}
+            onCancel={onClose}
+          />
+        )
       )}
     </FormDialog>
   );

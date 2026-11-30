@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
 import { adoptForeignInvoiceFn, readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
-import { ContactCombobox, savedAsChoice } from "./ContactCombobox.tsx";
+import { ContactCombobox, kontaktAktualisieren, savedAsChoice } from "./ContactCombobox.tsx";
+import type { SavedContact } from "./ContactForm.tsx";
 import { Field } from "./Field.tsx";
 import { FilePicker } from "./FilePicker.tsx";
 import { ForeignCancellationForm } from "./ForeignCancellationForm.tsx";
@@ -211,7 +212,15 @@ function ForeignInvoiceForm({
           </div>
         )}
         <BasicsSection value={basics} onChange={setBasics} />
-        <CustomerSection proposal={p} customers={customers} contactId={contactId} onContactId={setContactId} onNewContact={setNewContactName} />
+        <CustomerSection
+          proposal={p}
+          customers={customers}
+          contactId={contactId}
+          onContactId={setContactId}
+          onNewContact={setNewContactName}
+          // Die Kunden lädt das Formular einmal; eine Änderung über den Stift kommt so ins Feld, ohne die Eingaben zu verlieren
+          onKontaktGespeichert={(saved) => setCustomers((list) => kontaktAktualisieren(list, saved, "kunde"))}
+        />
         <TaxSection
           treatment={treatment}
           onTreatment={(value) => {
@@ -269,6 +278,7 @@ function CustomerSection({
   contactId,
   onContactId,
   onNewContact,
+  onKontaktGespeichert,
 }: {
   proposal: Read["proposal"];
   customers: Read["customers"];
@@ -276,6 +286,7 @@ function CustomerSection({
   onContactId: (id: string) => void;
   /** Öffnet den Dialog mit diesem Namen als Vorgabe */
   onNewContact: (name: string) => void;
+  onKontaktGespeichert: (saved: SavedContact) => void;
 }) {
   return (
     <section className="form-section" aria-labelledby="fremdrechnung-kunde">
@@ -293,6 +304,7 @@ function CustomerSection({
             required
             onChoose={onContactId}
             onCreate={(name) => onNewContact(name || proposal.buyerName || "")}
+            onKontaktGespeichert={onKontaktGespeichert}
           />
         )}
       </Field>

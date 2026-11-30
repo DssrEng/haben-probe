@@ -98,21 +98,31 @@ test("Fehlt der Kunde, legt man ihn im Formular an und er ist gleich gewählt", 
   await expect(page.getByRole("heading", { name: "Rechnung FS-1002" })).toBeVisible();
 });
 
-test("Den gewählten Kunden über den Stift bearbeiten übernimmt die Rechnung nicht mit", async () => {
+test("Den gewählten Kunden über den Stift bearbeiten übernimmt die Rechnung nicht mit, das Feld zeigt den geänderten Kunden", async () => {
   await formularOeffnen(page);
   await datei(page, "FS-1003.pdf", await fremdesPdf(page, "FS-1003"));
   await angabenEintragen("FS-1003");
   await kundeWaehlen(page, KUNDE);
   // Der Dialog steht im Formular der Übernahme; sein Absenden darf nur den Kontakt speichern
-  await page.getByRole("button", { name: `${CUSTOMERS[0]!.name} bearbeiten` }).click();
+  const stift = page.getByRole("button", { name: `${CUSTOMERS[0]!.name} bearbeiten` });
   const dialog = page.getByRole("dialog", { name: "Kontakt bearbeiten" });
-  await dialog.getByLabel("Telefon").fill("+49 40 765432-1");
+  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
+  await stift.click();
+  await dialog.getByLabel("Ort").fill("Altona");
   const aufrufe = serverAufrufe(page);
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toBeHidden();
   await aufrufe.fertig();
   await expect(page).toHaveURL(/\/rechnungen$/);
   await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("FS-1003");
+  // Das Formular hält seine Kunden selbst; der geänderte Ort steht trotzdem im Feld
+  await expect(kunde).toHaveValue(`${CUSTOMERS[0]!.name} · Altona`);
+  // Zurück auf den Ort der Einrichtung, die folgenden Tests rechnen mit ihm
+  await stift.click();
+  await dialog.getByLabel("Ort").fill(CUSTOMERS[0]!.city);
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(kunde).toHaveValue(KUNDE);
   await gehe(page, "/rechnungen");
   await expect(page.getByRole("link", { name: /FS-1003/ })).toHaveCount(0);
 });

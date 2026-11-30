@@ -35,6 +35,26 @@ export const savedAsChoice = (saved: SavedContact): ContactChoice => ({
 
 export type ContactRole = "kunde" | "lieferant";
 
+/**
+ * Einen im Dialog „Kontakt bearbeiten“ gespeicherten Kontakt in eine Liste übernehmen, die ein Formular selbst hält (die
+ * Fremdrechnung lädt ihre Kunden einmal); die übrigen Einträge bleiben dieselben Objekte. Die Nummer ist die der Rolle.
+ */
+export function kontaktAktualisieren(liste: readonly ContactChoice[], saved: SavedContact, rolle: ContactRole): ContactChoice[] {
+  return liste.map((c) =>
+    c.id === saved.id
+      ? {
+          ...c,
+          name: saved.name,
+          ort: saved.ort ?? "",
+          ustId: saved.ustId ?? "",
+          nummer: (rolle === "kunde" ? saved.kundennummer : saved.lieferantennummer) || null,
+          isCustomer: saved.isCustomer ?? c.isCustomer,
+          isSupplier: saved.isSupplier ?? c.isSupplier,
+        }
+      : c,
+  );
+}
+
 /** Was sich je Rolle unterscheidet: Platzhalter, Beschriftung der Aktion zum Anlegen und der Satz ohne Treffer */
 const ROLE_TEXT: Record<ContactRole, { placeholder: string; createNamed: (name: string) => string; createEmpty: string; keineTreffer: string }> = {
   kunde: {
@@ -91,6 +111,7 @@ export function ContactCombobox({
   onCreate,
   freitext,
   symbole = [],
+  onKontaktGespeichert,
   ...control
 }: FieldControlProps & {
   contacts: ContactChoice[];
@@ -106,6 +127,8 @@ export function ContactCombobox({
   freitext?: { value: string; onInput: (text: string) => void };
   /** Weitere Symbolknöpfe im Feld (`FeldSymbol`), vor dem Stift */
   symbole?: ReactNode[];
+  /** Ein Kontakt wurde über den Stift geändert; für Formulare, die ihre Kontakte selbst halten (`kontaktAktualisieren`) */
+  onKontaktGespeichert?: (saved: SavedContact) => void;
 }) {
   const text = ROLE_TEXT[rolle];
   /** Was gerade getippt ist; null = es steht der gewählte Kontakt im Feld */
@@ -209,6 +232,7 @@ export function ContactCombobox({
       <KontaktBearbeitenDialog
         contactId={bearbeiten}
         onLaedt={setLaedt}
+        onGespeichert={onKontaktGespeichert}
         onClose={() => {
           setBearbeiten(null);
           // Erst nach dem Schließen; der Knopf bleibt auch beim Neuladen nach dem Speichern derselbe. Ist er weg, das Feld
