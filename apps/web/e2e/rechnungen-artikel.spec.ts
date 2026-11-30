@@ -17,6 +17,7 @@ import {
   randImDialog,
 } from "./einrichtung.ts";
 import { aktion } from "./auswahl.ts";
+import { serverAufrufe } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
 
 /**
@@ -730,16 +731,29 @@ test("Kunde suchen und mit Tastatur oder Maus wählen (#359)", async () => {
 });
 
 test("Kundenauswahl: leeres Feld zeigt „Zuletzt verwendet“ und alle Kunden A bis Z, die Suche hebt den Treffer hervor", async () => {
-  await go("/rechnungen/neu");
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
   const treffer = trefferliste(page);
+  // Mit den drei Kunden der Einrichtung bleibt es bei einer Liste ohne Überschrift und ohne Doppelte
+  await go("/rechnungen/neu");
   await kunde.click();
-  // Die Rechnungen aus der Einrichtung machen ihre Kunden zu zuletzt verwendeten
-  await expect(treffer.getByRole("group", { name: "Zuletzt verwendet" }).getByRole("option").first()).toBeVisible();
-  const alle = treffer.getByRole("group", { name: "Alle Kunden, A bis Z" });
-  const namen = await alle.getByRole("option").evaluateAll((optionen) => optionen.map((option) => option.firstElementChild?.textContent ?? ""));
-  expect(namen).toContain("Rheinpixel GmbH");
-  expect(namen).toEqual([...namen].sort((a, b) => a.localeCompare(b, "de")));
+  await expect(treffer.getByRole("option").first()).toBeVisible();
+  await expect(treffer.getByRole("group")).toHaveCount(0);
+  await expect(treffer.getByRole("option", { name: "Rheinpixel GmbH" })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  // Ab neun Kunden: oben die zuletzt verwendeten (aus den Rechnungen der Einrichtung), darunter alle von A bis Z
+  const weitere = ["Ostwind", "Nordlicht", "Elbe", "Fuchs", "Lotus", "Morgenrot"].map((name) => ({ name: `Gruppenkunde ${name}`, ort: "Kiel" }));
+  await mitKunden(weitere, async () => {
+    await go("/rechnungen/neu");
+    await kunde.click();
+    await expect(treffer.getByRole("group", { name: "Zuletzt verwendet" }).getByRole("option").first()).toBeVisible();
+    const alle = treffer.getByRole("group", { name: "Alle Kunden, A bis Z" });
+    const namen = await alle.getByRole("option").evaluateAll((optionen) => optionen.map((option) => option.firstElementChild?.textContent ?? ""));
+    expect(namen).toContain("Rheinpixel GmbH");
+    expect(namen).toEqual([...namen].sort((a, b) => a.localeCompare(b, "de")));
+    expect(await axeVerstoesse(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+  });
 
   // Die Suche zeigt alle Treffer unter ihrer Zahl und das Gesuchte im Namen hervorgehoben
   await kunde.fill("pix");
@@ -807,7 +821,10 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
   const stift = page.getByRole("button", { name: "Rheinpixel GmbH bearbeiten" });
   await expect(page.getByRole("button", { name: /bearbeiten$/ })).toHaveCount(0);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  // Ein gültiger Entwurf, der sich speichern ließe
   await page.getByLabel("Beschreibung Position 1").fill("Pflege der Website");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis Position 1/).fill("300");
   // Während getippt wird, gilt der gewählte Kunde noch nicht: kein Stift
   await kunde.fill("Rhein");
   await expect(stift).toHaveCount(0);
@@ -824,9 +841,13 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
 
   await stift.press("Enter");
   await dialog.getByLabel("Telefon").fill("+49 221 987654");
+  const aufrufe = serverAufrufe(page);
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toBeHidden();
-  // Die Eingaben im Editor bleiben stehen
+  await aufrufe.fertig();
+  // Das Absenden im Dialog speichert den Entwurf darunter nicht mit (er stünde sonst unter seiner Adresse); die Eingaben bleiben
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+  await expect(page.getByRole("button", { name: "Entwurf speichern", exact: true })).toBeEnabled();
   await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Pflege der Website");
   await stift.click();
@@ -835,7 +856,8 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
 });
 
 test("Kundenauswahl: lange Liste stückweise, Screenreader hören die ganze Zahl, Pfeiltasten erreichen das Ende (#359)", async () => {
-  const viele = Array.from({ length: 80 }, (_, i) => ({ name: `Aaa Testkunde ${String(i).padStart(2, "0")}`, ort: "Testdorf" }));
+  // Mehr als zwei Stücke: Auch nach einmal Rollen fehlt das Ende noch
+  const viele = Array.from({ length: 200 }, (_, i) => ({ name: `Aaa Testkunde ${String(i).padStart(3, "0")}`, ort: "Testdorf" }));
   await mitKunden(viele, async () => {
     await go("/rechnungen/neu");
     const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
@@ -844,13 +866,14 @@ test("Kundenauswahl: lange Liste stückweise, Screenreader hören die ganze Zahl
     const erste = alle.getByRole("option").first();
     await expect(erste).toHaveAttribute("aria-posinset", "1");
     const gesamt = Number(await erste.getAttribute("aria-setsize"));
-    expect(gesamt).toBeGreaterThanOrEqual(83);
+    expect(gesamt).toBeGreaterThanOrEqual(203);
     const gezeichnet = await alle.getByRole("option").count();
     expect(gezeichnet).toBeLessThan(gesamt);
     // Ans Ende gerollt, kommt das nächste Stück dazu
     await trefferliste(page).evaluate((liste) => liste.scrollTo({ top: liste.scrollHeight }));
     await expect.poll(() => alle.getByRole("option").count()).toBeGreaterThan(gezeichnet);
     // Pfeil hoch über die Fußzeile erreicht die letzte Option, auch wenn sie noch nicht gezeichnet war
+    await expect(alle.getByRole("option").last()).not.toHaveAttribute("aria-posinset", String(gesamt));
     await trefferliste(page).evaluate((liste) => liste.scrollTo({ top: 0 }));
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
@@ -1101,10 +1124,10 @@ test("Trefferliste ist barrierefrei, hell und dunkel, am Desktop und am Handy (#
   await go("/rechnungen/neu");
   const pruefen = async () => {
     const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-    // Ohne Suche: Gruppen und Fußzeile; mit gewähltem Kunden der Stift im Feld
+    // Ohne Suche: Liste und Fußzeile (die Gruppen prüft der Test zur leeren Liste); mit gewähltem Kunden der Stift im Feld
     await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
     await kunde.click();
-    await expect(trefferliste(page).getByRole("group", { name: "Zuletzt verwendet" })).toBeVisible();
+    await expect(trefferliste(page)).toBeVisible();
     await expect(aktion(page, "Neuen Kunden anlegen")).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
     // Esc schließt nur die Liste; ein Klick in die Position öffnete deren Katalog über dem Knopf darunter

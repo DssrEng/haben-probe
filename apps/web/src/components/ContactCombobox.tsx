@@ -124,6 +124,8 @@ export function ContactCombobox({
 
   function choose(next: string) {
     setQuery(null);
+    // Ein noch ladender Dialog gehörte zum bisherigen Kontakt
+    setBearbeiten(null);
     // Derselbe Kontakt noch einmal: nichts ändern, sonst setzte das Format, Sprache und Skonto zurück
     if (next !== contactId) onChoose(next);
   }
