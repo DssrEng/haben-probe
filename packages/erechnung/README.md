@@ -110,4 +110,4 @@ Nicht auf npm, sondern als Datei an den Releases `erechnung-vX.Y.Z` von Haben (A
 bun add https://github.com/Speicherstadt/haben/releases/download/erechnung-v0.2.0/firsttris-erechnung-0.2.0.tgz
 ```
 
-Das Paket enthält TypeScript-Quellen, für Bun und Bundler wie Vite. Es braucht `pdf-lib`, `fast-xml-parser` und `node:zlib` (Bun oder Node).
+Das Paket enthält TypeScript-Quellen, für Bun und Bundler wie Vite. Es braucht `pdf-lib` und `fast-xml-parser`, `zugferd` und `lesen-pdf` dazu `node:zlib` (Bun oder Node).
