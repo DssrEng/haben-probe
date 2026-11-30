@@ -1,24 +1,15 @@
-import { execFileSync } from "node:child_process";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { invoiceDocument, ownSeller } from "./own-invoice-fixtures.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { hasPdftotext } from "./test-text-pdf.ts";
 
 // Die KI wird nicht aufgerufen; je Test liefert die Auslesung feste Werte oder ist gar nicht eingerichtet.
 vi.mock("./extraction.ts", async (importOriginal) => {
   const original = await importOriginal<typeof import("./extraction.ts")>();
   return { ...original, extractionAvailable: vi.fn(() => true), extractDocument: vi.fn() };
 });
-
-const hasPdftotext = (() => {
-  try {
-    execFileSync("pdftotext", ["-v"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-})();
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 1, 2, 3]);
 
@@ -54,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
   let documents: typeof import("./documents.ts");
   let eingabe: typeof import("./beleg-eingabe.ts");
   let extraction: typeof import("./extraction.ts");
-  let einvoice: typeof import("@haben/einvoice");
+  let dokumente: typeof import("@haben/dokumente");
   let sql: postgres.Sql;
   const actor = "test-user";
 
@@ -63,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
     documents = await import("./documents.ts");
     eingabe = await import("./beleg-eingabe.ts");
     extraction = await import("./extraction.ts");
-    einvoice = await import("@haben/einvoice");
+    dokumente = await import("@haben/dokumente");
   }, 30_000);
 
   afterAll(async () => {
@@ -79,7 +70,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
   });
 
   it("eigene ZUGFeRD-Rechnung: Hinweis statt Ausgabe, ohne Kategorie", async () => {
-    const { pdf } = await einvoice.buildEInvoice(invoiceDocument("eigene"));
+    const { pdf } = await dokumente.buildEInvoice(invoiceDocument("eigene"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "RE-2026-042.pdf" });
     const { document } = (await documents.getDocument(id))!;
     expect(document).toMatchObject({ extractedBy: "zugferd", extractionStatus: "fertig", category: null, invoiceNumber: "RE-2026-042" });
@@ -89,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
   });
 
   it("ZUGFeRD-Rechnung eines Lieferanten an uns bleibt ein normaler Beleg", async () => {
-    const { pdf } = await einvoice.buildEInvoice(invoiceDocument("eingang"));
+    const { pdf } = await dokumente.buildEInvoice(invoiceDocument("eingang"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "DS-77812.pdf" });
     const { document } = (await documents.getDocument(id))!;
     expect(document).toMatchObject({ extractedBy: "zugferd", supplierName: "Druckerei Schulze GmbH", extractionError: null });
@@ -141,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
 
   it.skipIf(!hasPdftotext)("ohne KI-Auslesung: eigene PDF-Rechnung ohne XML an der Textebene erkannt", async () => {
     vi.mocked(extraction.extractionAvailable).mockReturnValue(false);
-    const pdf = einvoice.renderInvoicePdf(invoiceDocument("eigene"));
+    const pdf = dokumente.renderInvoicePdf(invoiceDocument("eigene"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "shop-rechnung.pdf" });
     const { document } = (await documents.getDocument(id))!;
     expect(document).toMatchObject({ extractionStatus: "fertig", extractedBy: null, category: null });
@@ -151,7 +142,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
 
   it.skipIf(!hasPdftotext)("ohne KI-Auslesung: PDF eines Lieferanten bleibt unberührt", async () => {
     vi.mocked(extraction.extractionAvailable).mockReturnValue(false);
-    const pdf = einvoice.renderInvoicePdf(invoiceDocument("eingang"));
+    const pdf = dokumente.renderInvoicePdf(invoiceDocument("eingang"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "lieferant.pdf" });
     expect((await documents.getDocument(id))!.document).toMatchObject({ extractionStatus: "keine", extractionError: null, extraction: null });
   });

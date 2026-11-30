@@ -16,6 +16,18 @@ describe("Zähler rechts in der Filterleiste (#1974)", () => {
   });
 
   it("nimmt nach „von“ den Dativ, wo er anders lautet", () => {
+    const belege = ["Beleg", "Belege", "Belegen"] as const;
+    expect(zaehlerText(6, 6, belege)).toBe("6 Belege");
+    expect(zaehlerText(1, 6, belege)).toBe("1 von 6 Belegen");
+    expect(zaehlerText(0, 1, belege)).toBe("0 von 1 Beleg");
+  });
+
+  it("schreibt große Zahlen mit Tausenderpunkt", () => {
+    expect(zaehlerText(1234, 1234, buchungen)).toBe("1.234 Buchungen");
+    expect(zaehlerText(12, 1234, buchungen)).toBe("12 von 1.234 Buchungen");
+  });
+
+  it("nimmt nach „von“ auch bei Umsätzen den Dativ", () => {
     const umsaetze = ["Umsatz", "Umsätze", "Umsätzen"] as const;
     expect(zaehlerText(10, 10, umsaetze)).toBe("10 Umsätze");
     expect(zaehlerText(3, 10, umsaetze)).toBe("3 von 10 Umsätzen");
