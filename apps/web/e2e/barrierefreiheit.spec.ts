@@ -413,6 +413,26 @@ test.describe("Handy", () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
       }
     });
+
+    test("Zeitraumwahl bei 320 px: Das Jahr weicht auch neben einem langen freien Zeitraum im Kontenblatt nicht (#2112)", async ({ page }) => {
+      const jahr = currentYear();
+      // Von–bis aus der BWA ist die längste Option; ohne Pfeile bleibt ihr Platz, das gesperrte Jahr muss trotzdem ganz stehen
+      await open(page, `/konten/1200?von=${jahr}-03-01&bis=${jahr}-05-15`);
+      await page.evaluate(() => document.fonts.ready);
+      const feld = page.locator(".page-head .zeitraum-wahl").getByRole("combobox", { name: "Jahr", exact: true });
+      await expect(feld).toBeDisabled();
+      const { breite, platz } = await feld.evaluate((element) => {
+        const auswahl = element as HTMLSelectElement;
+        const stil = getComputedStyle(auswahl);
+        const kontext = document.createElement("canvas").getContext("2d")!;
+        kontext.font = stil.font;
+        return {
+          breite: Math.ceil(kontext.measureText(auswahl.options[auswahl.selectedIndex]!.text).width),
+          platz: auswahl.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight),
+        };
+      });
+      expect(platz, `${jahr}: ${breite} px Text`).toBeGreaterThanOrEqual(breite);
+    });
   });
 });
 
