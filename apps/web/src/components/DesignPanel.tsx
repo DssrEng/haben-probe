@@ -160,7 +160,8 @@ export function DesignOptionFields({
                 disabled={hint("font")?.aus}
                 gruppen={schriftGruppen(vorgaben?.font)}
                 inhalt={(eintrag) => SchriftEintrag({ label: eintrag.label, font: schriftDesEintrags(eintrag.key, vorgaben?.font) })}
-                bleibtOffen
+                // Offen zum Vergleichen nur neben dem Blatt; in den Einstellungen steht keine Vorschau daneben
+                bleibtOffen={onProbe !== undefined}
                 onProbe={onProbe && ((value) => onProbe(value !== null && istBelegschrift(value) ? { font: value } : null))}
                 onChange={(value) => istBelegschrift(value) && onChange({ font: value })}
               />

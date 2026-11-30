@@ -7,6 +7,14 @@ import type { LayoutHints } from "./LayoutHint.tsx";
 
 // Die Server-Funktion zum Speichern braucht die Umgebung der App; gerendert wird hier nur
 vi.mock("../server/functions/logo.ts", () => ({ saveLetterheadDesign: () => undefined }));
+// Was die Auswahl „Schrift“ bekommt; ihr Verhalten selbst prüfen Auswahl.test.ts und gestaltung.spec.ts
+const auswahlProps: { bleibtOffen?: boolean }[] = [];
+vi.mock("./Auswahl.tsx", () => ({
+  Auswahl: (props: { bleibtOffen?: boolean }) => {
+    auswahlProps.push(props);
+    return null;
+  },
+}));
 
 /** aria-describedby der Gruppe mit diesem Namen, aus dem HTML gelesen; ein DOM braucht die Prüfung nicht */
 function beschreibung(hints: LayoutHints, gruppe: string): string[] {
@@ -59,5 +67,21 @@ describe("Hinweis zur Probe über dem Blatt", () => {
   it("fehlt ohne Probe und wenn die Probe die gewählte Schrift ist", () => {
     expect(hinweis(null)).toBe("");
     expect(hinweis({ font: "lora" }, "lora")).toBe("");
+  });
+});
+
+describe("Auswahl „Schrift“", () => {
+  const bleibtOffen = (onProbe: (() => void) | undefined) => {
+    auswahlProps.length = 0;
+    renderToStaticMarkup(createElement(() => DesignOptionFields({ design: DEFAULT_DESIGN, onChange: () => {}, logoUpload: null, onProbe })));
+    return auswahlProps.at(-1)?.bleibtOffen;
+  };
+
+  it("bleibt nach der Wahl offen, wo daneben ein Blatt die Probe zeigt", () => {
+    expect(bleibtOffen(() => {})).toBe(true);
+  });
+
+  it("schließt nach der Wahl in den Einstellungen, ohne Blatt daneben", () => {
+    expect(bleibtOffen(undefined)).toBe(false);
   });
 });

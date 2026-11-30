@@ -720,6 +720,22 @@ test("Schrift: gespeichert wird die Wahl, nie die Probe", async ({ browser }) =>
   await page.context().close();
 });
 
+test("Schrift in den Einstellungen: Die Liste schließt nach der Wahl, ohne Blatt daneben", async ({ browser }) => {
+  const page = await editor(browser, BREIT);
+  await page.goto("/einstellungen?bereich=gestaltung");
+  await page.waitForLoadState("networkidle");
+  const karte = page.getByRole("region", { name: "Logo und Blatt" });
+  const knopf = karte.getByRole("combobox", { name: "Schrift" });
+  await knopf.click();
+  await (await liste(knopf)).getByRole("option", { name: "Lora", exact: true }).click();
+  await expect(knopf).toHaveText("Lora");
+  await expect(knopf).toHaveAttribute("aria-expanded", "false");
+  await expect(knopf).toBeFocused();
+  // Nicht gespeichert: Der Test ändert die Gestaltung nicht
+  await expect(karte.getByRole("button", { name: "Speichern" })).toBeEnabled();
+  await page.context().close();
+});
+
 test("Schrift am Handy, dunkel: Liste ohne Befund von axe, Pfeiltaste probt, Esc nimmt zurück", async ({ browser }) => {
   const page = await editor(browser, HANDY, "ueberblendung", "dunkel");
   await gestaltungOeffnen(page);
