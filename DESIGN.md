@@ -223,7 +223,7 @@ Eine leere Liste, die man von Hand füllt, nennt kurz, was hier entsteht:
 1. Das **Suchfeld** (`FilterSuche`), das breiteste Element, bis 360px. Es hat keinen sichtbaren Feldnamen (`hideLabel`), der Platzhalter beginnt mit „Suchen:“ und nennt, wonach gesucht wird.
 2. **Chips** für Zustände der Einträge, etwa „Alle“, „Zu prüfen · 3“, „Gebucht“. Eine Zahl steht hinter einem Mittelpunkt und nur dort, wo sie zeigt, was zu tun ist.
 3. **Weitere Filter** als Auswahl- oder schmales Eingabefeld, je in `Field` mit `hideLabel`: Der Feldname bleibt der zugängliche Name, ein Eingabefeld nennt ihn als Platzhalter auch sichtbar („Kontonummer“). Die erste Option einer Auswahl sagt, dass nicht gefiltert wird („Alle Herkünfte“).
-4. Der **Zähler** rechts: „9 Buchungen“, gefiltert „3 von 9 Buchungen“ (`zaehlerText`, nach „von“ im Dativ: „3 von 9 Belegen“). Er ist eine Statusmeldung, so hört ein Screenreader nach dem Tippen, wie viele Einträge passen. Zeigt kein Spaltenkopf die Reihenfolge, nennt er sie dahinter: „6 Belege, zuletzt hochgeladen zuerst“.
+4. Der **Zähler** rechts: „9 Buchungen“, gefiltert „3 von 9 Buchungen“ (`zaehlerText`, nach „von“ im Dativ: „3 von 9 Belegen“). Er ist eine Statusmeldung, so hört ein Screenreader nach dem Tippen, wie viele Einträge passen. Sortieren Spaltenköpfe die Liste und ist keiner gewählt, nennt er die Reihenfolge dahinter: „6 Belege, zuletzt hochgeladen zuerst“.
 
 Die Leiste hat `role="search"` und einen Namen („Buchungen filtern“). Ist die Liste schon ohne Filter leer, fehlt sie. Passt nach dem Filtern nichts, steht in der Liste ein Satz mit dem Link „Filter zurücksetzen“.
 
