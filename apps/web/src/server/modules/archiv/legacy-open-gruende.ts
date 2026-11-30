@@ -98,7 +98,7 @@ function typeBlocker(type: string, direction: LegacyVoucher["direction"]): strin
   return null;
 }
 
-/** Plus und Minus in einem Beleg nimmt Haben nicht an (belege.md, „Buchung“) */
+/** Plus und Minus über die Sätze eines Belegs; Haben selbst lehnt das nur im selben Satz ab (satzIssues in document-split.ts) */
 function mixedSigns(taxes: readonly { net: number; tax: number }[]): boolean {
   const signs = new Set(
     taxes
@@ -139,7 +139,9 @@ export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string 
   if (voucher.taxes.some((t) => ![1900, 700, 0].includes(t.rate))) return "Steuersatz, den Haben nicht kennt";
   // Negativ nur als Gutschrift eines Lieferanten; die eines Kunden sperrt schon typeBlocker
   if (effectiveGross === 0 || (effectiveGross < 0 && voucher.direction !== "ausgabe")) return "Betrag nicht positiv";
-  if (voucher.direction === "ausgabe" && mixedSigns(voucher.taxes)) return "Beträge mit Plus und Minus gemischt – in Haben als zwei Belege erfassen";
+  // Nur Gutschriften: Eine Eingangsrechnung mit Minuszeile in einem anderen Satz war vorher übernehmbar und bleibt es
+  if (voucher.direction === "ausgabe" && effectiveGross < 0 && mixedSigns(voucher.taxes))
+    return "Beträge mit Plus und Minus gemischt – in Haben als zwei Belege erfassen";
   // Dateistand (#345): ein fehlendes XML neben dem PDF blockiert ebenso, das XML einer E-Rechnung ist das Original
   // Ein fehlender Anhang oder ein fehlgeschlagener Abruf blockiert auch neben einer anderen Datei, etwa einem weiteren Anhang aus Lexoffice oder einer
   // später in sevDesk genannten Datei (#472): Unvollständig Abgerufenes übernimmt Haben nicht ohne Rückfrage (Konventionen, „Umzüge“)

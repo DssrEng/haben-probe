@@ -262,7 +262,7 @@ Die Zahlung muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren 
 | Privatentnahme bzw. Privateinlage, Stammkapital oder Darlehen, Gesellschafter, Steuern vom Einkommen, Geldtransit | Weder Einnahme noch Ausgabe, wie im [Abgleich](#einordnung-bei-gmbh-und-ug): die Zahlung im Bankabgleich der genannten Art zuordnen, Stammkapital in Haben direkt buchen |
 | Gewerbesteuer, Einkommensteuer (Einzelunternehmen) | Am Namen der Kategorie erkannt. Gewerbesteuer ist keine Betriebsausgabe (§ 4 Abs. 5b EStG), Einkommen- und Kirchensteuer sind privat (§ 12 Nr. 3 EStG): die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen |
 | Betrag nicht positiv | Rechnung über 0 € oder weniger, Ausgabebeleg über 0 €: von Hand erfassen |
-| Beträge mit Plus und Minus gemischt | Ein Steuersatz positiv, ein anderer negativ: in Haben als zwei Belege erfassen |
+| Beträge mit Plus und Minus gemischt | Gutschrift vom Lieferanten mit einem Steuersatz negativ, einem anderen positiv: in Haben als zwei Belege erfassen |
 | keine Datei aus Lexoffice | Erst die Datei in Lexware Office anhängen und erneut abrufen |
 | XML der E-Rechnung fehlt | Erneut abrufen; bei der Sicherung das Skript noch einmal laufen lassen und die neue Sicherung hochladen |
 | Datei fehlt in der Sicherung | Eine neue Sicherung mit der fehlenden Datei importieren |
