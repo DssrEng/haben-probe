@@ -113,3 +113,10 @@ test("Filterleiste: Suche vor den Chips, Zähler, Adresse und „Filter zurücks
   await expect(page.getByRole("heading", { name: "Bank", level: 1 })).toBeVisible();
   await expect(suche).toHaveValue("2026");
 });
+
+test("Eine Suche über 100 Zeichen in der Adresse kürzt der Loader, statt die Fehlerseite zu zeigen (#1974)", async ({ page }) => {
+  await page.goto(`/bank?filter=alle&suche=${"x".repeat(101)}`);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("heading", { name: "Bank", level: 1 })).toBeVisible();
+  await expect(page.getByText("Keine Umsätze.")).toBeVisible();
+});
