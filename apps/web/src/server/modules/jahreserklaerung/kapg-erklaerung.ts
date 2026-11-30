@@ -1,3 +1,4 @@
+import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import { isKapitalgesellschaft, toElsterSteuernummer, type KapgSteuerAngaben, type KapgSteuern } from "@haben/core";
 import {
   buildGewStXml,
@@ -184,6 +185,7 @@ async function history(year: number) {
       form: schema.annualSubmissions.form,
       kind: schema.annualSubmissions.kind,
       ok: schema.annualSubmissions.ok,
+      aktuell: abgabeNichtErsetzt,
       iabStand: sql<unknown>`${schema.annualSubmissions.figures}->'iabStand'`,
       createdAt: schema.annualSubmissions.createdAt,
     })
@@ -199,7 +201,7 @@ export async function kapgErklaerungen(year: number, today: string) {
   const sent = await history(year);
   // Wann die Erklärung übermittelt wurde, wie bei der Umsatzsteuer, sonst null
   const gesendet = (form: KapgForm) => {
-    const sendung = sent.find((h) => h.form === form && h.kind === "send" && h.ok);
+    const sendung = sent.find((h) => h.form === form && h.kind === "send" && h.ok && h.aktuell);
     return sendung ? { createdAt: sendung.createdAt, iabBerichtigung: iabStandGeaendert(sendung.iabStand, g) } : null;
   };
   // Außerhalb von Haben abgegeben (#2174), etwa von der Steuerberatung über DATEV; wie der Vermerk der Umsatzsteuer
@@ -254,7 +256,7 @@ export function submitKapg(actor: string, form: KapgForm, year: number, client: 
       if (options.kind === "send" || options.berichtigung) {
         if (options.kind === "send" && !g.closed) throw new KoerperschaftError(`Das Jahr ${year} ist noch nicht abgeschlossen.`);
         const bisher = await history(year);
-        const letzteAbgabe = bisher.find((h) => h.form === form && h.kind === "send" && h.ok);
+        const letzteAbgabe = bisher.find((h) => h.form === form && h.kind === "send" && h.ok && h.aktuell);
         if (options.berichtigung) {
           if (!letzteAbgabe) throw new KoerperschaftError("Für die Berichtigung fehlt eine erfolgreiche Abgabe aus Haben.");
           if (!iabStandGeaendert(letzteAbgabe.iabStand, g)) throw new KoerperschaftError("Seit der letzten Abgabe ist keine IAB-Änderung nachweisbar.");

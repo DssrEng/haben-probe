@@ -1,3 +1,4 @@
+import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import { kleinunternehmerAbzuege } from "./euer-ku.ts";
 import { fehlendeMonate } from "./fehlende-voranmeldungen.ts";
 import { vorauszahlungssoll, zuletztGesendet } from "./vorauszahlungen.ts";
@@ -748,7 +749,8 @@ export async function annualOverview(year: number, today: string) {
     ...yearIssues(year, today),
     ...companyIssues(company).map((text): Issue => ({ tone: "fehler", text: `Firmendaten: ${text}`, link: "/einstellungen", bereich: "firma" })),
   ];
-  const sent = (form: AnnualForm) => history.find((h) => h.form === form && h.kind === "send" && h.ok) ?? null;
+  const ersetzt = new Set(history.filter((h) => h.kind === "send" && h.ok).map((h) => h.correctsId));
+  const sent = (form: AnnualForm) => history.find((h) => h.form === form && h.kind === "send" && h.ok && !ersetzt.has(h.id)) ?? null;
   // Eine außerhalb von Haben abgegebene Erklärung zählt als erledigt und trägt ihren Betrag (Umsatzsteuer: Abschlusszahlung, EÜR: Gewinn)
   const euerAbgabe = sent("euer");
   const iabBerichtigung = euerAbgabe ? iabBerichtigungNoetig(await gesendeteEuerWerte(euerAbgabe.id), euer.figures) : false;
@@ -884,6 +886,7 @@ async function prepare(form: AnnualForm, year: number, options: AnnualSubmitOpti
         eq(schema.annualSubmissions.year, year),
         eq(schema.annualSubmissions.kind, "send"),
         eq(schema.annualSubmissions.ok, true),
+        abgabeNichtErsetzt,
       ),
     )
     .orderBy(desc(schema.annualSubmissions.createdAt), desc(schema.annualSubmissions.id))

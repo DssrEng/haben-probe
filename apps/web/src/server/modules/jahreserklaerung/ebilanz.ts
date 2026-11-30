@@ -1,3 +1,4 @@
+import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import {
   anlagenspiegelZeile,
   depreciationAccount,
@@ -172,6 +173,7 @@ export async function ebilanzSubmissions(year: number) {
         id: schema.annualSubmissions.id,
         kind: schema.annualSubmissions.kind,
         ok: schema.annualSubmissions.ok,
+        aktuell: abgabeNichtErsetzt,
         iabStand: sql<string | null>`${schema.annualSubmissions.figures}->>'iabStand'`,
         correctsId: schema.annualSubmissions.correctsId,
         code: schema.annualSubmissions.code,
@@ -200,7 +202,7 @@ export async function ebilanzOverview(year: number, today: string) {
   if (!isKapitalgesellschaft(company.rechtsform)) return null;
   const issues = await ebilanzIssues(year, today, company);
   const [history, vermerke] = await Promise.all([ebilanzSubmissions(year), abschlussVermerke(year)]);
-  const sent = history.find((h) => h.kind === "send" && h.ok) ?? null;
+  const sent = history.find((h) => h.kind === "send" && h.ok && h.aktuell) ?? null;
   const iabBerichtigung = Boolean(sent?.iabStand && !issues.some((i) => i.tone === "fehler") && sent.iabStand !== (await ebilanzDaten(year, company)).iabStand);
   return { taxonomie: ebilanzTaxonomie(year), issues, history, sent, iabBerichtigung, vermerk: vermerke.ebilanz };
 }
@@ -269,7 +271,7 @@ export function submitEbilanz(actor: string, year: number, client: ElsterClient,
         const abschluss = await jahresabschluss(year, options.today);
         if (options.kind === "send" && (!abschluss.kapitalgesellschaft || !abschluss.status))
           throw new EbilanzSubmitError(`Das Jahr ${year} ist noch nicht abgeschlossen.`);
-        const zuletzt = (await ebilanzSubmissions(year)).find((h) => h.kind === "send" && h.ok);
+        const zuletzt = (await ebilanzSubmissions(year)).find((h) => h.kind === "send" && h.ok && h.aktuell);
         if (options.berichtigung) {
           if (!zuletzt?.iabStand || zuletzt.iabStand === iabStand)
             throw new EbilanzSubmitError("Seit der letzten Abgabe ist keine IAB-Änderung der E-Bilanz nachweisbar.");
