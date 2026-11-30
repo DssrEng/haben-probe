@@ -41,7 +41,7 @@ Ein Link gilt **einmal** und **72 Stunden**. Ist er abgelaufen oder verloren, er
 
 ## Was sich geändert hat
 
-Nach der Anmeldung landet die Steuerberatung auf ihrer Startseite **Steuerberatung**. Dort steht, was seit ihrem letzten Besuch dazugekommen ist, ähnlich dem Beleg-Alert in Lexware Office: neue und gebuchte Belege, festgeschriebene Rechnungen und Buchungen. Tragen neue Buchungen ein Datum vor dem letzten Besuch, weist Haben darauf hin, weil sie einen Zeitraum ändern, den die Steuerberatung vielleicht schon angesehen hat. Darunter stehen die Exporte je Jahr und die eigenen Passkeys.
+Nach der Anmeldung landet die Steuerberatung auf ihrer Startseite **Steuerberatung**. Dort steht, was seit ihrem letzten Besuch dazugekommen ist, ähnlich dem Beleg-Alert in Lexware Office: neue und gebuchte Belege, festgeschriebene Rechnungen und Buchungen. Tragen neue Buchungen ein Datum vor dem letzten Besuch, weist Haben darauf hin, weil sie einen Zeitraum ändern, den die Steuerberatung vielleicht schon angesehen hat. Darunter stehen die Exporte je Jahr, die eigenen Passkeys und die [Authenticator-App](einrichtung.md#anmeldung-mit-authenticator-app) für einen zusätzlichen Anmeldeschritt.
 
 Als Inhaber siehst du dieselbe Seite unter `/steuerberatung`, um zu prüfen, was deine Steuerberatung sieht.
 
@@ -50,13 +50,13 @@ Als Inhaber siehst du dieselbe Seite unter `/steuerberatung`, um zu prüfen, was
 In der Liste der Zugänge steht bei jedem Konto die Rolle und die letzte Anmeldung.
 
 - **Sperren** beendet alle Sitzungen des Zugangs sofort und verhindert jede weitere Anmeldung, auch per Passkey. **Freigeben** hebt die Sperre auf.
-- **Entfernen** löscht den Zugang mit Passwort, Passkeys und Sitzungen. Name, E-Mail und Rolle bleiben im Änderungsprotokoll, ebenso jede frühere Anmeldung.
+- **Entfernen** löscht den Zugang mit Passwort, Passkeys, Authenticator und Sitzungen. Name, E-Mail und Rolle bleiben im Änderungsprotokoll, ebenso jede frühere Anmeldung.
 
 Den Zugang des Inhabers kann man weder sperren noch entfernen.
 
 ## Protokoll
 
-Jede Anmeldung steht mit Zeitpunkt, Konto, Rolle und Art (Passwort, Passkey, SSO, nach der Einladung) im Änderungsprotokoll, das als Hash-Kette gegen nachträgliche Änderung gesichert ist ([Buchhaltung in Haben](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)). Im SSO-Modus stehen dort auch jede Bestätigung, Änderung und jeder Entzug der Rolle (`sso_roles`) und jede Übernahme eines bestehenden Kontos durch den Betreiber. Ebenso stehen dort jedes Konto mit seiner Rolle, jede Einladung und jedes Sperren und Entfernen, jeweils mit dem Konto, das es getan hat. Jede Änderung trägt die ID des handelnden Kontos; Name und Rolle dazu stehen in derselben Kette. Passwörter und Sitzungen stehen nicht darin.
+Jede Anmeldung steht mit Zeitpunkt, Konto, Rolle und Art (Passwort, Passkey, Authenticator, Wiederherstellungscode, SSO, nach der Einladung) im Änderungsprotokoll, das als Hash-Kette gegen nachträgliche Änderung gesichert ist ([Buchhaltung in Haben](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)). Im SSO-Modus stehen dort auch jede Bestätigung, Änderung und jeder Entzug der Rolle (`sso_roles`) und jede Übernahme eines bestehenden Kontos durch den Betreiber. Ebenso stehen dort jedes Konto mit seiner Rolle, jede Einladung und jedes Sperren und Entfernen, jeweils mit dem Konto, das es getan hat. Jede Änderung trägt die ID des handelnden Kontos; Name und Rolle dazu stehen in derselben Kette. Bei aktivierter Zwei-Faktor-Anmeldung wird erst der erfolgreiche zweite Schritt als Anmeldung protokolliert. Einrichtung, Aktivierung, Entfernen und Ersetzen der Wiederherstellungscodes stehen ebenfalls im Protokoll. Passwörter, Sitzungen, Authenticator-Schlüssel und Wiederherstellungscodes stehen nicht darin.
 
 ## Sicherheit
 

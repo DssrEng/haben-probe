@@ -2619,6 +2619,20 @@
       "when": 1796026901606,
       "tag": "0373_textebene_pdf_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1796044055031,
+      "tag": "0374_authenticator",
+      "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1796044080832,
+      "tag": "0375_authenticator_trigger",
+      "breakpoints": true
     }
   ]
 }

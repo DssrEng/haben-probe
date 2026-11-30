@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { USER } from "./daten.ts";
 import { einrichten, gehe } from "./einrichtung.ts";
+import { authenticatorPruefen } from "./authenticator.ts";
 
 async function anmelden(page: Page, password: string) {
   await gehe(page, "/login");
@@ -15,7 +16,7 @@ async function mitPasskeyAnmelden(page: Page) {
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-test("Passwort ändern, Passkey-Sitzung abmelden und den Passkey weiterverwenden", async ({ page, browser, baseURL }) => {
+test("Passwortwechsel und Authenticator schützen Passwort- und Passkey-Anmeldungen", async ({ page, browser, baseURL }) => {
   await einrichten(page);
   const second = await browser.newContext({ baseURL });
   try {
@@ -68,6 +69,7 @@ test("Passwort ändern, Passkey-Sitzung abmelden und den Passkey weiterverwenden
     await expect(otherPage.getByRole("alert")).toBeVisible();
     await anmelden(otherPage, newPassword);
     await expect(otherPage).not.toHaveURL(/\/login/);
+    await authenticatorPruefen(otherPage, newPassword);
   } finally {
     await second.close();
   }
