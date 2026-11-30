@@ -189,9 +189,12 @@ describe("Filterleiste der Umsatzliste (#1974)", () => {
     expect(umsatzZaehler({ allAccounts: true, accounts, accountId: null }, 3)).toBe("3 von 12 Umsätzen");
   });
 
-  it("zählt an der Grenze der Liste alle Treffer, nicht nur die gezeigten Zeilen", () => {
-    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro" }, 5, 8)).toBe("8 von 10 Umsätzen");
-    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro" }, 5, null)).toBe("5 von 10 Umsätzen");
+  it("zählt an der Grenze der Liste Umsätze wie der Satz darunter: alle Treffer von allen Umsätzen, ohne Zahlung und Gebühr zusammenzufassen", () => {
+    const mitGebuehren = [{ id: "stripe", transactionCount: 511, transactionTotal: 1021 }] as unknown as Data["accounts"];
+    expect(umsatzZaehler({ allAccounts: false, accounts: mitGebuehren, accountId: "stripe" }, 260, 1021)).toBe("1.021 Umsätze");
+    expect(umsatzZaehler({ allAccounts: false, accounts: mitGebuehren, accountId: "stripe" }, 260, 1020)).toBe("1.020 von 1.021 Umsätzen");
+    // Unter der Grenze, und beim Filter „Vorschlag“ ohne bekannte Zahl der Treffer, zählen die Zeilen
+    expect(umsatzZaehler({ allAccounts: false, accounts: mitGebuehren, accountId: "stripe" }, 260, null)).toBe("260 von 511 Umsätzen");
   });
 
   it("nennt die offenen nicht noch einmal im Filter „Offen“, dort stehen sie schon im Chip und im Zähler", () => {

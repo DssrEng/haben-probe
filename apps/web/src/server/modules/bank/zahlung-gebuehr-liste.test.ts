@@ -58,15 +58,15 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     const voll = bank.UMSATZ_LISTENLIMIT;
 
     expect(await bank.listenGrenze([stripe.id], "alle", "", 3)).toBeNull();
-    // Erst mit mehr Treffern als die Liste fasst: 504 Umsätze, Zahlung und Gebühr in einer Zeile
+    // Erst mit mehr Treffern als die Liste fasst: 504 Umsätze, Zahlung und Gebühr zählen wie die geladenen je für sich
     await masse(-5800, 501);
-    expect(await bank.listenGrenze([stripe.id], "alle", "", voll)).toEqual({ treffer: 503 });
+    expect(await bank.listenGrenze([stripe.id], "alle", "", voll)).toEqual({ treffer: 504 });
     expect(await bank.listenGrenze([stripe.id], "offen", "Masse", voll)).toEqual({ treffer: 501 });
     expect(await bank.listenGrenze([stripe.id], "zugeordnet", "", voll)).toBeNull();
     expect(await bank.listenGrenze([stripe.id], "vorschlag", "", voll)).toEqual({ treffer: null });
   }, 30_000);
 
-  it("zählt an der Grenze Zahlung und Gebühr einer Bewegung einmal, wie der Zähler der Filterleiste alle Umsätze (#1974)", async () => {
+  it("zählt an der Grenze Umsätze, nicht Zeilen: Zahlung und Gebühr einer Bewegung zählen zweimal, wie die geladenen (#1974)", async () => {
     const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
     const csv = [
       "balance_transaction_id,created_utc,available_on_utc,currency,gross,fee,net,reporting_category,description",
@@ -79,10 +79,9 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     await masse(-6750, 498);
     const liste = await bank.umsatzauswahl([{ id: stripe.id, purpose: "zahlungsdienstleister" }], "alle", "", sortierung);
     expect(liste).toHaveLength(bank.UMSATZ_LISTENLIMIT);
-    const gesamt = (await bank.listAccounts()).find((a) => a.id === stripe.id)?.transactionCount;
-    expect(gesamt).toBe(501);
-
-    expect(await bank.listenGrenze([stripe.id], "alle", "", liste.length)).toEqual({ treffer: gesamt });
+    // Unter der Grenze zählt die Filterleiste Zeilen, an der Grenze Umsätze wie der Satz unter der Liste
+    expect((await bank.listAccounts()).find((a) => a.id === stripe.id)).toMatchObject({ transactionCount: 501, transactionTotal: 503 });
+    expect(await bank.listenGrenze([stripe.id], "alle", "", liste.length)).toEqual({ treffer: 503 });
   }, 30_000);
 
   it("nennt bei genau 500 Treffern keine Grenze, ab 501 alle Treffer (#1974)", async () => {
@@ -116,4 +115,30 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     // Wie die Liste (gruppiereGebuehren nur für Zahlungsdienstleister) bleiben beide eigene Zeilen
     expect(await bank.listenGrenze([konto.id], "alle", "", bank.UMSATZ_LISTENLIMIT)).toEqual({ treffer: 502 });
   }, 30_000);
+
+  it("zeigt bei 510 Zahlungen mit Gebühr nach Betrag und Gegenpartei die ersten 500 Umsätze, nie eine leere Liste (#1974, Runde 4)", async () => {
+    const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
+    const tag = (i: number) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10);
+    const zahlungen = Array.from(
+      { length: 510 },
+      (_, i) => `txn_${i},${tag(i)} 10:00:00,${tag(i)} 12:00:00,eur,${100 + i}.00,1.50,${98 + i}.50,charge,Kunde ${i}`,
+    );
+    const csv = [
+      "balance_transaction_id,created_utc,available_on_utc,currency,gross,fee,net,reporting_category,description",
+      ...zahlungen,
+      "payout_1,2027-12-30 06:00:00,2027-12-30 08:00:00,eur,-9999.00,0.00,-9999.00,payout,STRIPE PAYOUT",
+    ].join("\n");
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "stripe.csv" }, stripe.id);
+    const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
+    // 1.021 Umsätze: Der Satz sagt „die ersten 500 von 1.021 Umsätzen“, der Zähler an der Grenze ebenso Umsätze
+    for (const feld of ["betrag", "gegenpartei", "datum"] as const)
+      for (const richtung of ["auf", "ab"] as const) {
+        const liste = await bank.umsatzauswahl(konto, "alle", "", { feld, richtung });
+        expect(liste, `${feld} ${richtung}`).toHaveLength(bank.UMSATZ_LISTENLIMIT);
+        expect(await bank.listenGrenze([stripe.id], "alle", "", liste.length)).toEqual({ treffer: 1021 });
+      }
+    const offen = await bank.umsatzauswahl(konto, "offen", "", { feld: "betrag", richtung: "ab" });
+    expect(offen).toHaveLength(bank.UMSATZ_LISTENLIMIT);
+    expect((await bank.listAccounts()).find((a) => a.id === stripe.id)).toMatchObject({ transactionCount: 511, transactionTotal: 1021 });
+  }, 120_000);
 });

@@ -95,6 +95,8 @@ export async function listAccounts() {
          * Gruppiert über alle Umsätze, wie die Liste „Alle“: Eine Dublette mit derselben Referenz trennt Zahlung und Gebühr
          */
         transactionCount: dienstleister ? gruppiereGebuehren(await zeilen(eq(schema.bankTransactions.bankAccountId, account.id))).length : (gesamt?.n ?? 0),
+        /** Alle Umsätze ohne Zusammenfassen von Zahlung und Gebühr: der Zähler an der Grenze der Liste, wie der Satz darunter (#1974) */
+        transactionTotal: gesamt?.n ?? 0,
         providerBalance: sum ? Number(sum.total) : null,
         staleOpenCount: stale?.n ?? 0,
       };

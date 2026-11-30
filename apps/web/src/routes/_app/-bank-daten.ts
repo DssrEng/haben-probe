@@ -168,12 +168,22 @@ export function bankStand(konten: readonly Pick<Data["accounts"][number], "openC
 export const UMSATZ_WOERTER = ["Umsatz", "Umsätze", "Umsätzen"] as const;
 
 /**
- * Zähler der Filterleiste (#1974): Zeilen der Liste von allen Umsätzen der gezeigten Konten. Ist die Liste an ihrer Grenze,
- * zählen die Treffer des Servers (`treffer`), wie in der Belegliste
+ * Zähler der Filterleiste (#1974): Zeilen der Liste von allen Umsätzen der gezeigten Konten. An der Grenze der Liste
+ * (`treffer` aus `listenGrenze`) zählt er wie der Satz darunter Umsätze, ohne Zahlung und Gebühr zusammenzufassen
  */
 export function umsatzZaehler(data: Pick<Data, "allAccounts" | "accounts" | "accountId">, zeilen: number, treffer: number | null = null): string {
-  const gesamt = gezeigteKonten(data).reduce((summe, konto) => summe + konto.transactionCount, 0);
-  return zaehlerText(treffer ?? zeilen, gesamt, UMSATZ_WOERTER);
+  const konten = gezeigteKonten(data);
+  if (treffer !== null)
+    return zaehlerText(
+      treffer,
+      konten.reduce((summe, konto) => summe + konto.transactionTotal, 0),
+      UMSATZ_WOERTER,
+    );
+  return zaehlerText(
+    zeilen,
+    konten.reduce((summe, konto) => summe + konto.transactionCount, 0),
+    UMSATZ_WOERTER,
+  );
 }
 
 /** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche)? Dann bietet die leere Liste „Filter zurücksetzen“ */

@@ -1,7 +1,6 @@
 // Umsatzliste eines oder mehrerer Konten mit Filter, Suche und Sortierung
 
-import { gruppiereGebuehren } from "@haben/core";
-import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { bankDuplicateConfirmedSql, bankDuplicatePendingSql, bankNeutralizedSql, bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
 import { STANDARD_SORTIERUNG, umsatzReihenfolge, type UmsatzSortierung } from "./umsatzliste.ts";
@@ -42,9 +41,10 @@ function bedingungen(accountIds: string | readonly string[], filter: Transaction
 }
 
 /**
- * Steht die Liste mit `geladen` Umsätzen an ihrer Grenze (#1974) und gibt es mehr Treffer, deren Zahl in Zeilen der Liste:
- * Beim Zahlungsdienstleister zählen Zahlung und Gebühr derselben Bewegung einmal, wie in `transactionCount` (accounts.ts).
- * Den Status „Vorschlag“ bestimmt erst das Anzeigen, die Zahl seiner Treffer bleibt deshalb unbekannt (`treffer: null`).
+ * Steht die Liste mit `geladen` Umsätzen an ihrer Grenze (#1974) und passen mehr, die Zahl aller Treffer in Umsätzen:
+ * Zahlung und Gebühr eines Zahlungsdienstleisters zählen zweimal wie die geladenen, denn die Grenze schneidet Umsätze, und
+ * nach Betrag oder Gegenpartei steht die Gebühr fern ihrer Zahlung. Den Status „Vorschlag“ bestimmt erst das Anzeigen,
+ * die Zahl seiner Treffer bleibt deshalb unbekannt (`treffer: null`).
  */
 export async function listenGrenze(
   accountIds: readonly string[],
@@ -59,30 +59,7 @@ export async function listenGrenze(
     .from(schema.bankTransactions)
     .where(and(...bedingungen(accountIds, filter, search)));
   const umsaetze = row?.n ?? 0;
-  if (umsaetze <= geladen) return null;
-  return { treffer: umsaetze - (await gebuehrenInZahlungen(accountIds, filter, search)) };
-}
-
-/** Gebühren unter den Treffern, die in der Zeile ihrer Zahlung stehen (gruppiereGebuehren, wie die Liste) */
-async function gebuehrenInZahlungen(accountIds: readonly string[], filter: TransactionFilter, search: string): Promise<number> {
-  const dienstleister = (
-    await db
-      .select({ id: schema.bankAccounts.id })
-      .from(schema.bankAccounts)
-      .where(and(inArray(schema.bankAccounts.id, [...accountIds]), eq(schema.bankAccounts.purpose, "zahlungsdienstleister")))
-  ).map((konto) => konto.id);
-  if (dienstleister.length === 0) return 0;
-  const umsaetze = await db
-    .select({
-      id: schema.bankTransactions.id,
-      bankAccountId: schema.bankTransactions.bankAccountId,
-      bankReference: schema.bankTransactions.bankReference,
-      amount: schema.bankTransactions.amount,
-      open: openAmountSql.mapWith(Number),
-    })
-    .from(schema.bankTransactions)
-    .where(and(...bedingungen(dienstleister, filter, search), isNotNull(schema.bankTransactions.bankReference)));
-  return umsaetze.length - gruppiereGebuehren(umsaetze).length;
+  return umsaetze > geladen ? { treffer: umsaetze } : null;
 }
 
 /** Höchstens 500 Umsätze, sortiert vor der Grenze (umsatzliste.ts); ohne Sortierung der neueste oben */

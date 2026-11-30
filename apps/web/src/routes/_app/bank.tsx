@@ -274,7 +274,7 @@ function UmsatzListe({
         ))}
         {data.grenze && (
           <p className="muted small" style={{ margin: 0, padding: "12px 20px 0" }}>
-            {grenzeText(zeilen.length, data.grenze.treffer, UMSATZ_WOERTER)}
+            {grenzeText(data.transactions.length, data.grenze.treffer, UMSATZ_WOERTER)}
           </p>
         )}
       </section>
