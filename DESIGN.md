@@ -234,7 +234,7 @@ Die Leiste hat `role="search"` und einen Namen („Buchungen filtern“). Ist di
 | Eingabefeld | Ein Wert, den man tippt, etwa der Anfang einer Kontonummer | Journal: Kontonummer |
 | Reiter (`.tabs`) | Kein Filter: ein anderer Bereich mit eigenen Spalten, Aktionen und eigener Adresse | Rechnungen, Wiederkehrend, Mahnwesen |
 
-Ein Chip ist ein Link mit `aria-current="page"` auf dem gewählten, der gefüllt ist (`.chip.active`). In der Leiste sind Chips 32px hoch wie in der Bank. Der Zeitraum, für den die ganze Seite gilt (Jahr, Monat), ist kein Filter und steht nicht in der Leiste, sondern im Seitenkopf (siehe Seitenkopf, Jahr und Zeitraum). Chips gibt es nur in der Filterleiste, nie als Schalter im Formular (siehe Felder).
+Ein Chip ist ein Link mit `aria-current="page"` auf dem gewählten, der gefüllt ist (`.chip.active`). In der Leiste sind Chips 32px hoch. Der Zeitraum, für den die ganze Seite gilt (Jahr, Monat), ist kein Filter und steht nicht in der Leiste, sondern im Seitenkopf (siehe Seitenkopf, Jahr und Zeitraum). Chips gibt es nur in der Filterleiste, nie als Schalter im Formular (siehe Felder).
 
 Am Handy (bis 640px) nimmt das Suchfeld die erste Zeile ganz ein. Die Chips stehen darunter in einer Zeile, die seitlich rollt und nie umbricht. Auswahl- und Eingabefelder teilen sich die nächste Zeile zu gleichen Teilen, der Zähler steht rechts in einer eigenen Zeile.
 
