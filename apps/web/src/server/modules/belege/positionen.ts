@@ -152,6 +152,11 @@ export function privatteil(beleg: { privateShare: Prozent }, positionen: readonl
 /** Höchstwert der int4-Spalten net und tax */
 const MAX_SPLIT_CENTS = 2_147_483_647;
 
+/** Ob Netto oder Steuer einer Position nicht in die int4-Spalten von document_splits passen */
+export function positionenZuGross(positionen: readonly { net: number; tax: number }[]): boolean {
+  return positionen.some((p) => Math.abs(p.net) > MAX_SPLIT_CENTS || Math.abs(p.tax) > MAX_SPLIT_CENTS);
+}
+
 /** Eine Position zum Speichern, mit ihrem Anteil an der Steuer des Satzes */
 export type NeuePosition = Omit<Belegposition, "position">;
 
@@ -179,7 +184,7 @@ export async function schreibePositionen(tx: Tx, documentId: string, positionen:
   await tx.delete(schema.documentSplits).where(eq(schema.documentSplits.documentId, documentId));
   if (positionen.length === 0) return;
   // Netto und Steuer stehen in int4-Spalten; die Eingabe erlaubt wie bei den Beträgen mehr
-  if (positionen.some((p) => Math.abs(p.net) > MAX_SPLIT_CENTS || Math.abs(p.tax) > MAX_SPLIT_CENTS)) {
+  if (positionenZuGross(positionen)) {
     throw new UserError("Ein Betrag der Positionen ist zu groß. Stimmen die Nettobeträge?");
   }
   // Kennungen vorab, damit ein Anteil in derselben Anweisung auf seine Ausgangsposition verweisen kann

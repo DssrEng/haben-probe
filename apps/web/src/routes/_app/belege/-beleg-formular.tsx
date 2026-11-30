@@ -15,6 +15,7 @@ import { BelegAktionen, useBelegAktionen } from "./-beleg-aktionen.tsx";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Betraege } from "./-beleg-betraege.tsx";
 import { Bezahlung } from "./-beleg-bezahlung.tsx";
+import { positionenModus } from "./-beleg-pruefung.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
 
@@ -34,6 +35,8 @@ export function DocumentForm({ data, inhaber, onDirtyChange }: { data: Detail; i
       <Betraege f={f} data={data} />
 
       {splitting && <BelegAufteilung f={f} data={data} />}
+
+      {positionenModus(data) && <BelegPositionen data={data} />}
 
       <Bezahlung f={f} data={data} />
 
@@ -156,6 +159,8 @@ function BelegAufteilung({ f, data }: { f: DocumentFormState; data: Detail }) {
         }
         categories={data.categories}
         ownAccounts={data.ownAccounts}
+        // In Fremdwährung trägt die Zeile die Entnahme selbst; ein Privatanteil in Prozent wird dort nicht abgespalten
+        privateShares={foreign ? {} : data.privateShares}
         disabled={fieldsDisabled}
         onChange={touch(setSplitRows)}
         taxLabel={steuerSpalte(reverseCharge, vorsteuerBeleg, rows)}
@@ -168,6 +173,35 @@ function BelegAufteilung({ f, data }: { f: DocumentFormState; data: Detail }) {
         }}
       />
     </div>
+  );
+}
+
+/**
+ * Positionsbeleg (#2274, vierter Zustand): Für einen Satz ergibt die Entnahme keine ganze Prozentzahl. Dann zeigt das
+ * Formular die Zeilen samt ihren Entnahmen nur an; gespeichert wird unverändert über die Positionen, statt einen Anteil zu
+ * raten und die Entnahme zu verlieren.
+ */
+function BelegPositionen({ data }: { data: Detail }) {
+  const kategorie = (category: string | null) =>
+    category === "privatentnahme" ? "Privatentnahme" : (data.categories.find((c) => c.value === category)?.label ?? category ?? "ohne Kategorie");
+  return (
+    <section className="card" id="positionen" aria-labelledby="positionen-titel">
+      <h2 id="positionen-titel" style={{ fontWeight: 600, fontSize: 16, margin: 0 }}>
+        Positionen des Belegs
+      </h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        Für diesen Satz lässt sich kein Prozentsatz anzeigen, weil die Entnahme keine ganze Prozentzahl ergibt. Die Zeilen bleiben, wie sie sind, und werden
+        unverändert gespeichert.
+      </p>
+      <ul className="small" aria-live="polite" style={{ margin: 0, paddingLeft: 20 }}>
+        {data.positions.map((p) => (
+          <li key={p.position}>
+            {kategorie(p.category)}: {formatEuro(p.net)} netto{p.description ? ` · ${p.description}` : ""}
+            {p.category === "privatentnahme" && p.parentId ? ` (zu Zeile ${p.parentId})` : ""}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -10,6 +10,9 @@ import {
   BELEGKATEGORIEN,
   parseExchangeRate,
   periodRange,
+  PRIVATENTNAHME,
+  satzIssues,
+  type ExpenseCategory,
   type VatPeriod,
   SELF_ASSESSED_TAX_KEYS,
   VOLLER_ABZUG,
@@ -50,6 +53,7 @@ import {
   belegKategorie,
   einzigePosition,
   loadPositionen,
+  positionenZuGross,
   schreibePositionen,
   schreibePositionenAusBeleg,
   schreibePositionenAusZeilen,
@@ -186,6 +190,18 @@ export const documentInputSchema = documentFields
   .refine((d) => d.positions.length === 0 || (d.splits.length === 0 && d.category === null && d.ownAccountId === null && d.privateShare === 0), {
     message: "Mit Positionen stehen Kategorie, eigenes Konto und Privatanteil in den Positionen",
     path: ["positions"],
+  })
+  // In `positions` ist die Entnahme schon eine Zeile; ein Prozentwert daneben wäre ein zweiter Weg zur selben Entnahme
+  .refine((d) => d.positions.every((p) => p.privateShare === null), {
+    message: "Mit Positionen steht der Privatanteil nicht in Prozent; die Entnahme ist dort eine eigene Position",
+    path: ["positions"],
+  })
+  // In einer Aufteilung entsteht der Privatanteil aus dem Prozentsatz, nicht als eigene Zeile (#2274). Das gilt, sobald
+  // Prozente im Spiel sind: Die Zeilenform ohne Prozent (Fremdwährung, Altbestand) trägt die Entnahme weiter selbst und
+  // wird hier nicht abgewiesen.
+  .refine((d) => !d.splits.some((s) => s.privateShare !== null) || d.splits.every((s) => s.category !== PRIVATENTNAHME && s.parentId === null), {
+    message: "In einer Aufteilung entsteht der Privatanteil aus dem Prozentsatz, nicht als eigene Zeile",
+    path: ["splits"],
   });
 
 export { euroAmounts } from "./belegbetraege.ts";
@@ -538,11 +554,34 @@ async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput): Promi
   const bisher = { beleg: einzigePosition(bisherigePositionen)?.ownAccountId ?? null, zeilen: bisherigePositionen.map((p) => p.ownAccountId) };
   const [kontoProblem] = await documentOwnAccountProblems(tx, beleg, [...parsed.splits, ...parsed.positions], bisher);
   if (kontoProblem) throw new DocumentError(kontoProblem);
-  const rate = await resolveRate(tx, parsed, previous, (await loadCompany(tx)).tageskurs);
+  const company = await loadCompany(tx);
+  const rate = await resolveRate(tx, parsed, previous, company.tageskurs);
+  // Ein `null` am Privatanteil heißt „Vorgabe der Firmendaten“. Trägt der Satz schon eine gespeicherte Entnahme, würde die
+  // Vorgabe sie still überschreiben; dann muss der Aufrufer den Wert ausdrücklich nennen (#2274)
+  const entnahmeSaetze = new Set(bisherigePositionen.filter((p) => p.category === PRIVATENTNAHME).map((p) => p.taxRate));
+  if (parsed.splits.some((s) => s.privateShare === null && entnahmeSaetze.has(s.taxRate))) {
+    throw new DocumentError(
+      "Für diesen Steuersatz ist schon eine Privatentnahme gespeichert. Trag den Privatanteil der Zeile ausdrücklich ein, sonst gilt die Vorgabe der Firmendaten und die Entnahme ginge verloren.",
+      { felder: ["splits"] },
+    );
+  }
   // Positionen (#1975): Beträge je Satz folgen aus ihnen; im bisherigen Formular aus Kategorie und Privatanteil daneben
   const amounts = euroAmounts({ ...parsed, amounts: betraegeDerEingabe(parsed), exchangeRate: rate.exchangeRate });
-  const positionen = positionenDerEingabe(parsed, amounts);
+  const positionen = positionenDerEingabe(parsed, amounts, company.privateShares);
   const category = belegKategorie(positionen);
+  // Ein Betrag über der int4-Spalte kommt vor den Satzsummen: Sonst meldete R5 an einer zu großen Zeile etwas anderes als
+  // schreibePositionen (#2274)
+  if (positionenZuGross(positionen)) throw new DocumentError("Ein Betrag der Positionen ist zu groß. Stimmen die Nettobeträge?");
+  // R5 (#2274): Netto und Vorsteuer je Satz der Positionen müssen die Beträge derselben Eingabe ergeben. Der Gurt gilt für
+  // die Aufteilung; im `positions`-Weg folgen die Beträge aus den Positionen, und in Fremdwährung tragen die Zeilen das
+  // Netto laut Beleg, das nicht in Euro aufgeht.
+  if (parsed.splits.length > 0 && parsed.currency === "EUR") {
+    const [satzProblem] = satzIssues(
+      positionen.map((p) => ({ category: p.category as ExpenseCategory, taxRate: p.taxRate, net: p.net, tax: p.tax })),
+      amounts,
+    );
+    if (satzProblem) throw new DocumentError(satzProblem, { felder: ["splits"] });
+  }
   if (parsed.erstattetBezahltes) {
     const problem = erstattetBezahltesProblem(totalsOf(amounts, parsed.reverseCharge), parsed.reverseCharge, parsed.payment, category);
     if (problem) throw new DocumentError(problem);

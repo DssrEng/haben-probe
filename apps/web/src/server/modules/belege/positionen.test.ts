@@ -104,13 +104,11 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
       const geladen = (await documents.getDocument(id))!;
       expect(geladen.amounts.map(({ taxRate, net, tax }) => ({ taxRate, net, tax }))).toEqual([{ taxRate: 1900, net: 4_213, tax: 801 }]);
       expect(geladen.document).toMatchObject({ category: null, ownAccountId: null, privateShare: 0, gross: 5_014 });
-      // Das bisherige Formular sieht die Positionen als Aufteilung, mit Beschreibung
-      expect(eingabe.formularansicht(geladen.document, geladen.positionen).splits.map((p) => p.description)).toEqual([
-        "Internet",
-        "25 % von Internet",
-        "Telefon",
-        "40 % von Telefon",
-      ]);
+      // Die Entnahmezeilen tragen keinen Verweis; nach Netto verteilt ergibt sich kein ganzer Prozentsatz je Zeile (#2274,
+      // R3). Das Formular führt den Beleg deshalb als Positionsbeleg und behält dabei jede Beschreibung
+      const ansicht = eingabe.formularansicht(geladen.document, geladen.positionen);
+      expect(ansicht.splits).toEqual([]);
+      expect(ansicht.positions.map((p) => p.description)).toEqual(["Internet", "25 % von Internet", "Telefon", "40 % von Telefon"]);
       await documents.bookDocument(actor, id);
       expect(await salden(id)).toEqual({
         [k.internet]: 2_520,

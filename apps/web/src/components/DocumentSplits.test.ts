@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { DocumentSplits, parseSplitRows, splitRow } from "./DocumentSplits.tsx";
+import { aufhebenHindernis, DocumentSplits, parseSplitRows, privatanteilZeilenFehler, splitRow, type SplitRowState } from "./DocumentSplits.tsx";
 
 describe("Aufteilung im Belegformular (#1975)", () => {
   it("eine Zeile aus Auslesung oder E-Rechnung behält beim Speichern ihre Beschreibung", () => {
@@ -104,5 +104,65 @@ describe("Vorschau der Aufteilung mit gespeicherter Entnahme (#1975)", () => {
     );
     expect(html).toContain("0,48");
     expect(html).not.toContain("0,47");
+  });
+});
+
+describe("Privatanteil je Aufteilungszeile (#2274)", () => {
+  const markup = (zeilen: SplitRowState[], privateShares: Partial<Record<string, number>> = {}) =>
+    renderToStaticMarkup(
+      createElement(DocumentSplits, {
+        rows: zeilen,
+        amounts: [{ taxRate: 1900, net: 4_213, tax: 801 }],
+        categories: [
+          { value: "telefon", label: "Telefon" },
+          { value: "internet", label: "Internet" },
+        ],
+        privateShares,
+        disabled: false,
+        onChange: () => undefined,
+        onDissolve: () => undefined,
+      }),
+    );
+
+  it("zeigt die Vorgabe der Firmendaten vor und rechnet sie an der Zeile vor", () => {
+    const html = markup([splitRow("telefon", 1900, "8,52"), splitRow("internet", 1900, "33,61")], { telefon: 40, internet: 25 });
+    expect(html).toContain("Privatanteil Zeile 1");
+    expect(html).toContain("Privatanteil Zeile 2");
+    expect(html).toContain('placeholder="40 %"');
+    expect(html).toContain('placeholder="25 %"');
+    // Telefon: 40 % von 8,52 € sind 3,41 € privat und 5,11 € betrieblich
+    expect(html).toContain("40 % = 3,41");
+    expect(html).toContain("5,11");
+    // Die Vorschau verteilt die Steuer über die abgespaltene Liste: 0,97 € und 4,79 € betrieblich statt 1,62 € und 6,39 €
+    expect(html).toContain("0,97");
+    expect(html).toContain("4,79");
+  });
+
+  it("rechnet einen geänderten Wert in der Vorschau mit", () => {
+    const html = markup([splitRow("telefon", 1900, "8,52", "", "", null, null, "10"), splitRow("internet", 1900, "33,61", "", "", null, null, "25")]);
+    expect(html).toContain("10 % = 0,85");
+    expect(html).toContain("7,67");
+    expect(html).toContain("1,46");
+  });
+
+  it("trägt den Privatanteil beim Speichern mit und weist 100 % am Feld ab", () => {
+    expect(parseSplitRows([splitRow("telefon", 1900, "8,52", "", "", null, null, "40")])).toEqual([
+      { category: "telefon", taxRate: 1900, net: 852, ownAccountId: null, description: "", tax: null, privateShare: 40 },
+    ]);
+    expect(parseSplitRows([splitRow("telefon", 1900, "8,52", "", "", null, null, "100")])).toBeNull();
+    expect(privatanteilZeilenFehler("100")).toMatch(/0 bis 99/);
+    expect(privatanteilZeilenFehler("40")).toBeNull();
+  });
+
+  it("weist das Aufheben ab, solange eine Zeile einen Anteil trägt", () => {
+    expect(
+      aufhebenHindernis([splitRow("telefon", 1900, "8,52", "", "", null, null, "40"), splitRow("internet", 1900, "33,61", "", "", null, null, "25")]),
+    ).toBe(
+      "Aufheben geht erst, wenn der Privatanteil weg ist: die Zeilen 1 (40 %) und 2 (25 %) tragen eine Entnahme. Setz ihn dort auf 0 %, sonst ginge sie verloren.",
+    );
+    expect(aufhebenHindernis([splitRow("telefon", 1900, "8,52", "", "", null, null, "40"), splitRow("internet", 1900, "33,61")])).toMatch(
+      /^Aufheben geht erst.*Zeile 1 \(40 %\) trägt/,
+    );
+    expect(aufhebenHindernis([splitRow("telefon", 1900, "8,52", "", "", null, null, "0"), splitRow("internet", 1900, "33,61")])).toBeNull();
   });
 });

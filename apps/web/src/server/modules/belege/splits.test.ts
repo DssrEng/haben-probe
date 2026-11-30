@@ -269,8 +269,8 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
 
   it("lehnt ab: Summe passt nicht, § 13b auf Wareneinkauf, Privatanteil, Fremdwährung, Anlagegut", async () => {
     await reset("SKR03", "soll");
-    const mismatch = await draft({ splits: ISSUE_SPLITS.slice(0, 2) });
-    await expect(documents.bookDocument(actor, mismatch)).rejects.toThrow("Aufteilung 19 %: Zeilen zusammen 150,00 € netto, Beleg 170,00 €");
+    // R5 (#2274): Schon das Speichern prüft die Summe je Satz, nicht erst das Buchen; die Meldung bleibt dieselbe
+    await expect(draft({ splits: ISSUE_SPLITS.slice(0, 2) })).rejects.toThrow(/Aufteilung 19 %: Zeilen zusammen 150,00\s€ netto, Beleg 170,00\s€/);
     // § 13b mit Aufteilung geht seit #508 (splits-13b.test.ts), aber wie ohne Aufteilung nicht für Wareneinkäufe
     const rc = await draft({ reverseCharge: "eu" });
     await expect(documents.bookDocument(actor, rc)).rejects.toThrow(/§ 13b gilt nicht für Wareneinkäufe/);

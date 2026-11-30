@@ -74,9 +74,10 @@ describe("passendesKonto", () => {
 describe("Zeilen der Aufteilung mit eigenem Konto", () => {
   it("gibt das Konto je Zeile weiter, leer als null", () => {
     const rows = [splitRow("software", 1900, "60,00", "a"), splitRow("buero", 1900, "40,00")];
+    // Der Privatanteil je Zeile (#2274) steht mit in der Zeile; leer heißt die Vorgabe der Firmendaten
     expect(parseSplitRows(rows)).toEqual([
-      { category: "software", taxRate: 1900, net: 6000, ownAccountId: "a", description: "", tax: null },
-      { category: "buero", taxRate: 1900, net: 4000, ownAccountId: null, description: "", tax: null },
+      { category: "software", taxRate: 1900, net: 6000, ownAccountId: "a", description: "", tax: null, privateShare: null },
+      { category: "buero", taxRate: 1900, net: 4000, ownAccountId: null, description: "", tax: null, privateShare: null },
     ]);
   });
 });

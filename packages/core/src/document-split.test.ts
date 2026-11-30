@@ -8,6 +8,7 @@ import {
   type AbspaltbarePosition,
   type DocumentSplitLine,
 } from "./document-split.ts";
+import { privatanteileAbspalten, privatanteileDerZeilen } from "./privatanteile.ts";
 import { istPrivatentnahme, PRIVATENTNAHME, type ExpenseCategory } from "./posting.ts";
 import { computeEuer } from "./euer.ts";
 import { totalsFromTaxes } from "./invoice.ts";
@@ -498,5 +499,205 @@ describe("privatanteilAbspalten (#1975)", () => {
     expect(sumOf(allocated.filter((line) => !istPrivat(line)).map((line) => line.tax))).toBe(576);
     expect(sumOf(allocated.filter((line) => istPrivat(line)).map((line) => line.tax))).toBe(225);
     expect(splitIssues(allocated, betraege)).toEqual([]);
+  });
+});
+
+describe("privatanteileAbspalten (#2274)", () => {
+  it("spaltet je Zeile vom Brutto ab, lässt 0 und null in Ruhe und führt die Verweise mit (#2303)", () => {
+    // Die Steuer der Zeile kommt von allocateSplitTax; die Entnahme bringt ihren gerundeten Anteil daran mit
+    const geteilt = privatanteileAbspalten(
+      [
+        { category: "telefon", taxRate: 1900, net: 852, tax: 162 },
+        { category: "internet", taxRate: 1900, net: 3_361, tax: 639 },
+        { category: "buero", taxRate: 700, net: 1_000, tax: 70 },
+        { category: "literatur", taxRate: 700, net: 500, tax: 35 },
+      ],
+      [40, 25, 0, null],
+    );
+    expect(geteilt.map((p) => [p.category, p.taxRate, p.net, p.tax, p.parentId ?? null])).toEqual([
+      ["telefon", 1900, 511, 97, null],
+      [entnahmeKategorie, 1900, 341, 65, 1],
+      ["internet", 1900, 2_521, 479, null],
+      [entnahmeKategorie, 1900, 840, 160, 3],
+      ["buero", 700, 1_000, 70, null],
+      ["literatur", 700, 500, 35, null],
+    ]);
+    expect(verweisIssues(geteilt)).toEqual([]);
+  });
+
+  it("behält Konto und Beschreibung an der Zeile und lässt beides an der Entnahme weg", () => {
+    const [zeile, entnahme] = privatanteileAbspalten(
+      [{ category: "internet", taxRate: 1900, net: 3_360, tax: 638, ownAccountId: "konto-1", description: "Anschluss" }],
+      [25],
+    );
+    expect(zeile).toMatchObject({ category: "internet", net: 2_520, tax: 478, ownAccountId: "konto-1", description: "Anschluss" });
+    expect(entnahme).toMatchObject({ category: entnahmeKategorie, net: 840, tax: 160, parentId: 1, ownAccountId: null, description: "" });
+  });
+
+  it("weist 100 %, eine Zeile mit 0 Cent und eine ungleiche Liste mit Klartext ab", () => {
+    expect(() => privatanteileAbspalten([{ category: "telefon", taxRate: 1900, net: 852, tax: 162 }], [100])).toThrow(/ganzer Prozentsatz/);
+    expect(() => privatanteileAbspalten([{ category: "telefon", taxRate: 1900, net: 1, tax: 0 }], [40])).toThrow(/0 Cent/);
+    expect(() => privatanteileAbspalten([{ category: "telefon", taxRate: 1900, net: 852, tax: 162 }], [40, 0])).toThrow(/Zu jeder der 1 Zeilen/);
+  });
+
+  it("erst Steuer verteilen, dann mit Steuer abspalten: 5,76 € betriebliche Vorsteuer, 2,25 € Steuer der Entnahme", () => {
+    // 42,13 € netto, 8,01 € Steuer; Internet 33,61 € zu 25 %, Telefon 8,52 € zu 40 % privat
+    const betraege = [{ taxRate: 1900, net: 4_213, tax: 801 }];
+    const geteilt = privatanteileAbspalten(
+      allocateSplitTax(
+        [
+          { category: "internet", taxRate: 1900, net: 3_361 },
+          { category: "telefon", taxRate: 1900, net: 852 },
+        ],
+        betraege,
+      ),
+      [25, 40],
+    );
+    expect(geteilt.map((line) => [line.category, line.net, line.tax])).toEqual([
+      ["internet", 2_521, 479],
+      [entnahmeKategorie, 840, 160],
+      ["telefon", 511, 97],
+      [entnahmeKategorie, 341, 65],
+    ]);
+    expect(sumOf(geteilt.filter((line) => !istPrivat(line)).map((line) => line.tax))).toBe(576);
+    expect(sumOf(geteilt.filter((line) => istPrivat(line)).map((line) => line.tax))).toBe(225);
+    expect(splitIssues(geteilt, betraege)).toEqual([]);
+  });
+
+  it("Gegenprobe Vodafone: beide Regeln ergeben dasselbe — 10,00 € von 40,00 €, 4,06 € von 10,14 €", () => {
+    // Internet 40,00 € + 7,60 € zu 25 %, Telefon 8,52 € + 1,62 € zu 40 %; die alte Netto-Rundung liefert hier dieselben
+    // Zeilen, deshalb müssen die Zahlen aus #2274 unverändert bleiben
+    const betraege = [{ taxRate: 1900, net: 4_852, tax: 922 }];
+    const geteilt = privatanteileAbspalten(
+      allocateSplitTax(
+        [
+          { category: "internet", taxRate: 1900, net: 4_000 },
+          { category: "telefon", taxRate: 1900, net: 852 },
+        ],
+        betraege,
+      ),
+      [25, 40],
+    );
+    expect(geteilt.map((line) => [line.category, line.net, line.tax])).toEqual([
+      ["internet", 3_000, 570],
+      [entnahmeKategorie, 1_000, 190],
+      ["telefon", 511, 97],
+      [entnahmeKategorie, 341, 65],
+    ]);
+    // Brutto der Entnahmen: 1.000 € + 1,90 € und 3,41 € + 0,65 € = 4,06 €, betrieblich bleiben 6,08 €
+    expect(geteilt[1]!.net + geteilt[1]!.tax).toBe(1_190);
+    expect(geteilt[3]!.net + geteilt[3]!.tax).toBe(406);
+    expect(geteilt[2]!.net + geteilt[2]!.tax).toBe(608);
+  });
+
+  it("Telefon 34,99 € zu 40 %: 14,00 € Entnahme mit 2,24 € Steuer, betrieblich 20,99 € (B2, #2303)", () => {
+    // Der Beleg aus dem Anlass: 38,57 € netto, 7,33 € Steuer bei 19 %; Telefon 29,40 € + 5,59 €, Internet 8,32 €,
+    // Telefon 0,85 €. Die alte Netto-Rundung ergab 13,99 € (11,76 € + 2,23 €), B2 nimmt die Steuer der Position.
+    const betraege = [{ taxRate: 1900, net: 3_857, tax: 733 }];
+    const geteilt = privatanteileAbspalten(
+      allocateSplitTax(
+        [
+          { category: "telefon", taxRate: 1900, net: 2_940 },
+          { category: "internet", taxRate: 1900, net: 832 },
+          { category: "telefon", taxRate: 1900, net: 85 },
+        ],
+        betraege,
+      ),
+      [40, 0, 0],
+    );
+    const [telefon, entnahme] = [geteilt[0]!, geteilt[1]!];
+    expect([telefon.net, telefon.tax]).toEqual([1_764, 335]);
+    expect([entnahme.net, entnahme.tax]).toEqual([1_176, 224]);
+    expect(entnahme.net + entnahme.tax).toBe(1_400);
+    // Abziehbar bleiben die Steuer des Belegs minus die der Entnahme (Kz 66): 5,09 € statt 5,10 €
+    expect(sumOf(geteilt.filter((line) => !istPrivat(line)).map((line) => line.tax))).toBe(509);
+    expect(splitIssues(geteilt, betraege)).toEqual([]);
+  });
+});
+
+describe("privatanteileDerZeilen (#2274)", () => {
+  const zeile = (category: string, net: number, tax: number, parentId: number | null = null, taxRate = 1900) => ({
+    category: category as ExpenseCategory,
+    taxRate,
+    net,
+    tax,
+    parentId,
+  });
+
+  it("führt Netto und Steuer auf Ausgangsposition plus Entnahme zurück und behält Konto und Beschreibung (R1)", () => {
+    const { zeilen, anteile } = privatanteileDerZeilen([
+      { category: "internet", taxRate: 1900, net: 2_521, tax: 479, parentId: null, ownAccountId: "konto-1", description: "Anschluss" },
+      zeile(entnahmeKategorie, 840, 160, 1),
+      zeile("telefon", 511, 97),
+      zeile(entnahmeKategorie, 341, 65, 3),
+    ]);
+    expect(zeilen.map((z) => [z.category, z.net, z.tax])).toEqual([
+      ["internet", 3_361, 639],
+      ["telefon", 852, 162],
+    ]);
+    expect(zeilen[0]).toMatchObject({ ownAccountId: "konto-1", description: "Anschluss" });
+    expect(anteile).toEqual([25, 40]);
+  });
+
+  it("gibt nur einen Prozentwert, der Netto und Steuer nach B2 exakt reproduziert (R2)", () => {
+    // glatt: 7,50 € betrieblich und 2,50 € Entnahme sind 25 %, Steuer 1,50 € und 0,50 € ebenso
+    expect(privatanteileDerZeilen([zeile("software", 750, 150), zeile(entnahmeKategorie, 250, 50, 1)]).anteile).toEqual([25]);
+    // 10,00 € betrieblich und 5,00 € Entnahme wären 33 %; das ergäbe 4,95 € netto und 0,94 € Steuer
+    expect(privatanteileDerZeilen([zeile("software", 1_000, 190), zeile(entnahmeKategorie, 500, 95, 1)]).anteile).toEqual([null]);
+    // 33,61 € betrieblich und 0,17 € Entnahme sind 0,5 %
+    expect(privatanteileDerZeilen([zeile("software", 3_361, 639), zeile(entnahmeKategorie, 17, 3, 1)]).anteile).toEqual([null]);
+    // Die Beträge bleiben trotzdem die der Ausgangspositionen, nur der Prozentwert fehlt
+    expect(privatanteileDerZeilen([zeile("software", 3_361, 639), zeile(entnahmeKategorie, 17, 3, 1)]).zeilen.map((z) => [z.net, z.tax])).toEqual([
+      [3_378, 642],
+    ]);
+  });
+
+  it("gibt für B2-Belege den Prozentsatz, wo die alte Netto-Rundung keinen Wert hatte (#2303)", () => {
+    // 1,53 € brutto zu 7 % (1,43 € + 0,10 €) zu 25 %: B2 rechnet 0,38 € (0,35 € + 0,03 €), die alte Netto-Rundung 0,39 €
+    // (0,36 € + 0,03 €) und damit keinen ganzen Prozentsatz
+    expect(privatanteileDerZeilen([zeile("software", 108, 7, null, 700), zeile(entnahmeKategorie, 35, 3, 1, 700)]).anteile).toEqual([25]);
+  });
+
+  it("verteilt eine Entnahme ohne Verweis nach Netto auf die Zeilen ihres Satzes (R3)", () => {
+    const { zeilen, anteile } = privatanteileDerZeilen([
+      zeile("software", 1_000, 0, null, 0),
+      zeile("buero", 3_000, 0, null, 0),
+      zeile(entnahmeKategorie, 1_000, 0, null, 0),
+    ]);
+    expect(zeilen.map((z) => [z.category, z.net])).toEqual([
+      ["software", 1_250],
+      ["buero", 3_750],
+    ]);
+    // Nach Netto verteilt trägt jede Zeile denselben Prozentsatz
+    expect(anteile).toEqual([20, 20]);
+  });
+
+  it("bietet keinen Prozentwert, wenn die verweislose Entnahme nicht glatt aufgeht (R3)", () => {
+    const { anteile } = privatanteileDerZeilen([
+      zeile("software", 1_000, 0, null, 0),
+      zeile("buero", 1_000, 0, null, 0),
+      zeile(entnahmeKategorie, 333, 0, null, 0),
+    ]);
+    expect(anteile).toEqual([null, null]);
+  });
+
+  it("0 und 0 ergeben keinen Anteil, eine Zeile mit 0 Cent bleibt eine Zeile (R4)", () => {
+    expect(privatanteileDerZeilen([zeile("software", 0, 0)])).toEqual({ zeilen: [zeile("software", 0, 0)], anteile: [0] });
+    // 0 betrieblich und ein Anteil darüber wären 100 %
+    expect(privatanteileDerZeilen([zeile("software", 0, 0), zeile(entnahmeKategorie, 100, 19, 1)]).anteile).toEqual([null]);
+  });
+
+  it("lässt eine Zeile mit 0 Cent nicht in die Verteilung der verweislosen Entnahme einfließen (R4)", () => {
+    // 0,00 € und 10,00 € betrieblich, 2,50 € Entnahme: nur die 10,00 € tragen den Anteil, die Nullzeile bekommt keinen
+    const { zeilen, anteile } = privatanteileDerZeilen([
+      zeile("software", 0, 0, null, 0),
+      zeile("buero", 1_000, 0, null, 0),
+      zeile(entnahmeKategorie, 250, 0, null, 0),
+    ]);
+    expect(zeilen.map((z) => [z.category, z.net])).toEqual([
+      ["software", 0],
+      ["buero", 1_250],
+    ]);
+    expect(anteile).toEqual([0, 20]);
   });
 });

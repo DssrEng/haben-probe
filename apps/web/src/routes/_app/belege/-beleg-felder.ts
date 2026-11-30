@@ -122,12 +122,22 @@ export type DocumentFields = ReturnType<typeof useDocumentFields>;
  * Die Zeilen der Aufteilung, wie der Beleg sie gespeichert hat. Eine Entnahme trägt ihre Steuer und die Steuer ihres Satzes
  * mit: Sie behält ihre Steuer beim Speichern nur, solange die Steuer des Satzes im Formular dieselbe bleibt
  * (gespeicherteSteuer in DocumentSplits.tsx, #1975); rechnet calculateInitialTax sie neu, verteilt Haben wieder nach Netto.
- * In Fremdwährung geht keine Steuer mit.
+ * In Fremdwährung geht keine Steuer mit. Der Privatanteil je Zeile ist der zurückgerechnete Prozentwert (#2274); leer
+ * heißt die Vorgabe der Firmendaten.
  */
 export function aufteilungAusDetail({ document: doc, amounts, splits }: Pick<Detail, "document" | "amounts" | "splits">): SplitRowState[] {
   const satzSteuer = (taxRate: number) => (doc.currency === "EUR" ? (amounts.find((a) => a.taxRate === taxRate)?.tax ?? null) : null);
   return splits.map((s) =>
-    splitRow(s.category as ExpenseCategory, s.taxRate as Rate, formatDecimal(s.net), s.ownAccountId ?? "", s.description ?? "", s.tax, satzSteuer(s.taxRate)),
+    splitRow(
+      s.category as ExpenseCategory,
+      s.taxRate as Rate,
+      formatDecimal(s.net),
+      s.ownAccountId ?? "",
+      s.description ?? "",
+      s.tax,
+      satzSteuer(s.taxRate),
+      s.privateShare === undefined || s.privateShare === null ? "" : String(s.privateShare),
+    ),
   );
 }
 

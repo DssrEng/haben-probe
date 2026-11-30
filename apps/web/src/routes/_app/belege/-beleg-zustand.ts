@@ -13,7 +13,7 @@ import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { saveDocument } from "../../../server/functions/documents.ts";
 import { type DocumentFields, useDocumentFields, useDocumentRows } from "./-beleg-felder.ts";
-import { documentFieldErrors, documentFigures, documentInput } from "./-beleg-pruefung.ts";
+import { documentFieldErrors, documentFigures, documentInput, positionenModus } from "./-beleg-pruefung.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { AmountState } from "./-beleg-zeile.ts";
 
@@ -47,7 +47,8 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
   const actions = documentActions(fields, rowState, data.suppliers);
 
   async function persist() {
-    await save({ data: { id: doc.id, document: documentInput(fields, figures, splitting, ownAccounts) } });
+    // Ein Positionsbeleg (vierter Zustand, #2274) geht unverändert über seine Positionen, nie über einen geratenen Prozentwert
+    await save({ data: { id: doc.id, document: documentInput(fields, figures, splitting, ownAccounts, positionenModus(data) ? data.positions : []) } });
     setDirty(false);
   }
 

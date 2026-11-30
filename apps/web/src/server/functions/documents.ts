@@ -135,6 +135,9 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       tageskurs: company.tageskurs,
       amounts: result.amounts,
       splits: ansicht.splits,
+      // Positionen des Belegs: das Formular führt den Beleg damit unverändert, wenn sich kein ganzer Prozentsatz je Zeile
+      // anbieten lässt (#2274, vierter Zustand)
+      positions: ansicht.positions,
       // Je Hinweis das Feld, an dem er liegt: Die Seite klappt „Weitere Angaben“ dafür auf
       issues: result.document.lockedAt ? [] : bookingIssueList(result.document, result.amounts, today(), result.positionen, company.rechtsform),
       // Andere Belege desselben Lieferanten mit derselben Rechnungsnummer: Hinweis auf eine mögliche Dublette (#1314)

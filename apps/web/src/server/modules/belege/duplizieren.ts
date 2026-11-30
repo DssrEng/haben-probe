@@ -33,16 +33,26 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     vorgabe,
   );
   const ansicht = formularansicht(original, positionen);
-  const alsPositionen = ansicht.splits.length > 0;
-  const fremd = original.currency !== "EUR";
-  // Eine Aufteilung des bisherigen Formulars in Fremdwährung hat kein Netto laut Beleg; als Positionen ergäbe sie 0, als
-  // Aufteilung bleibt sie wie gespeichert neben den Beträgen je Satz
-  const alsAufteilung = fremd && ansicht.splits.some((p) => p.originalNet === null);
-  const zeilen = ansicht.splits.map((p) => ({
+  // Ein aufgeteilter Beleg geht als Aufteilung mit den zurückgeführten Beträgen und dem Privatanteil je Zeile (#2274);
+  // die Entnahme entsteht beim Speichern neu. Ein Beleg, für den sich kein ganzer Prozentsatz ergibt (vierter Zustand),
+  // geht unverändert über seine Positionen.
+  const alsAufteilung = ansicht.splits.length > 0;
+  const alsPositionen = ansicht.positions.length > 0;
+  const aufteilung = ansicht.splits.map((p) => ({
     category: p.category as ExpenseCategory,
     ownAccountId: p.ownAccountId,
     taxRate: p.taxRate as Satz,
-    net: fremd && !alsAufteilung ? (p.originalNet ?? 0) : p.net,
+    // In Fremdwährung trägt die Zeile den Betrag laut Beleg (`originalNet`), sonst das Netto der Zeile (#1975)
+    net: p.originalNet ?? p.net,
+    description: p.description,
+    parentId: null,
+    privateShare: p.privateShare ?? null,
+  }));
+  const alsPositionenZeilen = ansicht.positions.map((p) => ({
+    category: p.category as ExpenseCategory,
+    ownAccountId: p.ownAccountId,
+    taxRate: p.taxRate as Satz,
+    net: p.net,
     description: p.description,
     parentId: p.parentId ?? null,
   }));
@@ -53,11 +63,11 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     invoiceNumber: "",
     documentDate: todayDate,
     dueDate: null,
-    category: alsPositionen ? null : (ansicht.document.category as ExpenseCategory | null),
-    ownAccountId: alsPositionen ? null : ansicht.document.ownAccountId,
+    category: alsAufteilung || alsPositionen ? null : (ansicht.document.category as ExpenseCategory | null),
+    ownAccountId: alsAufteilung || alsPositionen ? null : ansicht.document.ownAccountId,
     payment: original.payment,
     note: "",
-    privateShare: alsPositionen ? 0 : ansicht.document.privateShare,
+    privateShare: alsAufteilung || alsPositionen ? 0 : ansicht.document.privateShare,
     vorsteuerAnteil: anteile.beleg,
     reverseCharge: original.reverseCharge,
     asset: original.asset,
@@ -70,8 +80,8 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
       originalNet: a.originalNet,
       originalTax: a.originalTax,
     })),
-    splits: alsAufteilung ? zeilen : [],
-    positions: alsAufteilung ? [] : zeilen,
+    splits: alsAufteilung ? aufteilung : [],
+    positions: alsPositionen ? alsPositionenZeilen : [],
   };
 }
 

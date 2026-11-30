@@ -39,6 +39,13 @@ export const splitInputSchema = z.object({
   description: z.string().trim().max(200).default(""),
   /** Nur an einem Privatanteil (#1975): Platz (ab 1) seiner Ausgangsposition in derselben Liste; null = kein Verweis */
   parentId: z.number().int().min(1).max(50).nullable().default(null),
+  /**
+   * Privatanteil dieser Zeile in Prozent (#2274): null = Vorgabe der Firmendaten, 0 = voll betrieblich, 1 bis 99 = eigener
+   * Wert. 100 lässt das Schema zu, damit die Absage aus der Fachlogik kommt (privatanteilAbspalten: „… über 0 und unter
+   * 100“) und nicht als technische Zahlengrenze. Gespeichert wird der Prozentwert nicht; Haben spaltet daraus die Entnahme
+   * als Position ab (privatanteileAbspalten). Am Beleg und in `positions` ist der Privatanteil verboten.
+   */
+  privateShare: z.number().int().min(0).max(100).nullable().default(null),
 });
 
 export type SplitInput = z.output<typeof splitInputSchema>;

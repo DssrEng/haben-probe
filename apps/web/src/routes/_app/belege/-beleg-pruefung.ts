@@ -8,7 +8,7 @@ import {
   usesUsefulLife,
   type ExpenseCategory,
 } from "@haben/core";
-import { parseSplitRows, type SplitRowState } from "../../../components/DocumentSplits.tsx";
+import { parseSplitRows, privatanteilZeilenFehler, type SplitRowState } from "../../../components/DocumentSplits.tsx";
 import { passendesKonto } from "../../../components/EigenesKontoWahl.tsx";
 import { parseVorsteuerAnteil } from "../../../components/VorsteuerAnteil.tsx";
 import { isEuVatId, leistungsendeFehler, teilleistungenWaehlbar } from "../../../components/WeitereAngaben.tsx";
@@ -124,6 +124,7 @@ export function documentFieldErrors(
       splitRows.flatMap((r) => [
         [`kategorie-${r.key}`, r.category === "" ? "Wähle die Kategorie." : null],
         [`aufteilung-${r.key}`, parseEuro(r.net || "0") === null ? BETRAG_FEHLER : null],
+        [`privatanteil-${r.key}`, privatanteilZeilenFehler(r.privateShare)],
       ]),
     ),
     privatanteil: figures.privateShareValid ? null : PRIVATANTEIL_FEHLER,
@@ -142,8 +143,33 @@ export function kursFuerSpeichern(f: Pick<DocumentFields, "exchangeRate" | "exch
   return unveraendert ? null : f.exchangeRate;
 }
 
+/**
+ * Führt das Formular den Beleg als Positionsbeleg (#2274, vierter Zustand)? Dann zeigt es die Zeilen samt ihren
+ * Entnahmezeilen nur an und speichert unverändert über `positions`. Ein Entwurf ohne Kategorie (seine Zeilen haben keine)
+ * und ein Beleg mit einer Kategorie oder einem Privatanteil am Beleg ist es nicht; Fremdwährung und Altbestand kommen
+ * schon als Aufteilung zurück.
+ */
+export function positionenModus(data: Pick<Detail, "document" | "splits" | "positions">): boolean {
+  const { document: doc, splits, positions } = data;
+  return (
+    splits.length === 0 &&
+    positions.length > 0 &&
+    doc.category === null &&
+    doc.ownAccountId === null &&
+    doc.privateShare === 0 &&
+    positions.every((p) => p.category !== null)
+  );
+}
+
 /** Was saveDocument als Beleg bekommt */
-export function documentInput(f: DocumentFields, figures: DocumentFigures, splitting: boolean, ownAccounts: Detail["ownAccounts"]) {
+export function documentInput(
+  f: DocumentFields,
+  figures: DocumentFigures,
+  splitting: boolean,
+  ownAccounts: Detail["ownAccounts"],
+  /** Positionen, wenn das Formular den Beleg unverändert als Positionsbeleg führt (#2274, vierter Zustand) */
+  positionen: readonly Detail["positions"][number][] = [],
+) {
   const { category, exchangeRate, assetMethod } = f;
   const { parsed, foreign, gross } = figures;
   return {
@@ -179,6 +205,14 @@ export function documentInput(f: DocumentFields, figures: DocumentFigures, split
           }
         : null,
     splits: figures.parsedSplits ?? [],
+    positions: positionen.map((p) => ({
+      category: p.category as ExpenseCategory,
+      ownAccountId: p.ownAccountId,
+      taxRate: p.taxRate as 1900 | 700 | 0,
+      net: p.net,
+      description: p.description,
+      parentId: p.parentId ?? null,
+    })),
     amounts: parsed
       .filter((p) => p.net !== 0 || p.tax !== 0)
       .map((p) =>

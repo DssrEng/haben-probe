@@ -3,6 +3,9 @@ import {
   betraegeAusPositionen,
   distribute,
   privatanteilDerPositionen,
+  privatanteileAbspalten,
+  privatanteileDerZeilen,
+  type Aufteilungszeile,
   type BasisPoints,
   type Cents,
   type ExpenseCategory,
@@ -20,6 +23,8 @@ import type { SplitInput } from "./splits.ts";
  * - `positions`: Positionen mit Netto in Belegwährung. Die Beträge je Satz folgen daraus (betraegeAusPositionen); die
  *   Steuer je Satz bleibt laut Rechnung korrigierbar (§ 14 Abs. 4 Nr. 8 UStG) und steht dann in `amounts`.
  * - `splits`: die Aufteilung des bisherigen Formulars, mit Beträgen je Satz daneben.
+ *   Jede Zeile trägt ihren Privatanteil in Prozent (#2274); Haben verteilt erst die Steuer des Satzes und spaltet dann mit
+ *   Steuer ab (#2303): Die Entnahme bringt ihren Anteil an der Steuer mit.
  * - sonst Kategorie, eigenes Konto und Privatanteil am Beleg mit Beträgen je Satz (bisheriges Formular, Übergang). Daraus
  *   wird je Satz eine Position und für den Privatanteil eine Entnahme, vom Brutto gerundet (positionenAusBeleg).
  *
@@ -103,8 +108,57 @@ function mitSteuer(
   return positionen.map((p, i) => ({ ...p, tax: verteilt[i]!.tax }));
 }
 
-/** Positionen der Eingabe mit den Euro-Beträgen je Satz (euroAmounts) */
-export function positionenDerEingabe(eingabe: Kontierungseingabe, euro: readonly Satzzeile[]): NeuePosition[] {
+/**
+ * Eine Zeile der Aufteilung mit aufgelöstem Privatanteil: `null` an der Zeile heißt die Vorgabe der Firmendaten, 0 heißt
+ * voll betrieblich. Erst verteilt Haben die Steuer des Satzes auf die Zeilen (mitSteuer), dann spaltet jede Zeile mit Anteil
+ * ihren Privatanteil vom Brutto ab und bringt ihre Steuer mit (#2274, #2303); eine zweite Verteilung gäbe der Entnahme
+ * wieder einen Anteil nach Netto. Die Meldungen von privatanteilAbspalten (100 %, gerundet 0 Cent) sind für den Nutzer
+ * bestimmt.
+ */
+function mitPrivatanteil(
+  splits: readonly SplitInput[],
+  vorgaben: Readonly<Record<string, Prozent>>,
+  euro: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
+): NeuePosition[] {
+  const anteile: (Prozent | null)[] = splits.map((s) => s.privateShare ?? vorgaben[s.category] ?? 0);
+  // Die Steuer je Zeile kommt aus dem Satz; `splits` trägt immer eine Kategorie (splitInputSchema)
+  const zeilen: Aufteilungszeile[] = mitSteuer(
+    splits.map(({ privateShare: _prozent, ...zeile }) => ({ ...zeile, originalNet: null })),
+    euro,
+  ).map((zeile) => ({
+    category: zeile.category as ExpenseCategory,
+    taxRate: zeile.taxRate,
+    net: zeile.net,
+    tax: zeile.tax,
+    ownAccountId: zeile.ownAccountId,
+    description: zeile.description,
+  }));
+  try {
+    return privatanteileAbspalten(zeilen, anteile).map((zeile) => ({
+      category: zeile.category,
+      taxRate: zeile.taxRate,
+      net: zeile.net,
+      tax: zeile.tax,
+      ownAccountId: zeile.ownAccountId ?? null,
+      description: zeile.description ?? "",
+      originalNet: null,
+      parentId: zeile.parentId ?? null,
+    }));
+  } catch (error) {
+    if (error instanceof RangeError) throw new UserError(error.message);
+    throw error;
+  }
+}
+
+/**
+ * Positionen der Eingabe mit den Euro-Beträgen je Satz (euroAmounts). `vorgaben` sind die Privatanteile der Firmendaten
+ * je Kategorie (#2274); sie gelten für eine Zeile der Aufteilung ohne eigenen Wert.
+ */
+export function positionenDerEingabe(
+  eingabe: Kontierungseingabe,
+  euro: readonly Satzzeile[],
+  vorgaben: Readonly<Record<string, Prozent>> = {},
+): NeuePosition[] {
   if (eingabe.positions.length > 0) {
     const netto = fremd(eingabe) ? inEuro(eingabe.positions, euro) : eingabe.positions.map((p) => p.net);
     return mitSteuer(
@@ -123,10 +177,16 @@ export function positionenDerEingabe(eingabe: Kontierungseingabe, euro: readonly
     );
   }
   if (eingabe.splits.length > 0) {
-    return mitSteuer(
-      eingabe.splits.map((s) => ({ ...s, originalNet: null })),
-      euro,
-    );
+    // In Fremdwährung bleibt die Aufteilung wie sie ist: Ihre Zeilen tragen die Entnahme selbst, ein Prozentwert wäre dort
+    // nicht zurückzurechnen (docs/belege.md, Grenzen); die Steuer verteilt Haben mit dem Kurs
+    if (fremd(eingabe))
+      return mitSteuer(
+        eingabe.splits.map(({ privateShare: _prozent, ...s }) => ({ ...s, originalNet: null })),
+        euro,
+      );
+    // Erst die Steuer verteilen, dann mit Steuer abspalten (#2274, #2303): Die Entnahme bringt ihre Steuer mit, eine zweite
+    // Verteilung gäbe ihr wieder einen Anteil nach Netto
+    return mitPrivatanteil(eingabe.splits, vorgaben, euro);
   }
   return ohnePlatz(positionenAusBeleg({ ...eingabe, fremd: fremd(eingabe) }, euro));
 }
@@ -174,16 +234,25 @@ export function positionenZumKurs(positionen: readonly Belegposition[], euro: re
  * Der Beleg, wie ihn das bisherige Formular erwartet (Übergang bis zum Formular mit Positionen, #1975): Kategorie, eigenes
  * Konto und Privatanteil am Beleg aus den Positionen, wenn sie sich so darstellen lassen (bisherigeForm), sonst die
  * Positionen als Aufteilung. Festgeschriebener Altbestand trägt die Angaben noch selbst und bleibt, wie er ist.
+ *
+ * Eine Aufteilung im Euro bekommt ihren Privatanteil je Zeile zurückgerechnet (#2274, privatanteileDerZeilen); die
+ * Entnahmezeilen selbst sind dann keine Formularzeilen mehr, aus dem Prozentwert entstehen sie beim Speichern neu. Ergibt
+ * auch nur ein Satz keinen ganzen Prozentsatz, kommt der Beleg als `positions` zurück und wird unverändert über die
+ * Positionen gespeichert (vierter Zustand). Fremdwährung führt ihre Zeilen wie bisher.
  */
 export function formularansicht<D extends { category: string | null; ownAccountId: string | null; privateShare: Prozent; currency: string }>(
   doc: D,
   positionen: readonly Belegposition[],
   vorgabe: (category: string | null) => Prozent | undefined = () => undefined,
-): { document: D; splits: Belegposition[] } {
+): { document: D; splits: (Belegposition & { privateShare?: Prozent })[]; positions: Belegposition[] } {
   // Ein offener Entwurf mit Aufteilung und Privatanteil am Beleg (von 0352 nicht berührt) behält seine Aufteilung
-  if (doc.privateShare !== 0 && doc.category === null && doc.ownAccountId === null) return { document: doc, splits: [...positionen] };
-  if (doc.category !== null || doc.ownAccountId !== null || doc.privateShare !== 0) return { document: doc, splits: [] };
+  if (doc.privateShare !== 0 && doc.category === null && doc.ownAccountId === null) return { document: doc, splits: [...positionen], positions: [] };
+  if (doc.category !== null || doc.ownAccountId !== null || doc.privateShare !== 0) return { document: doc, splits: [], positions: [] };
   const form = bisherigeForm(positionen, fremd(doc), vorgabe);
-  if (form) return { document: { ...doc, ...form }, splits: [] };
-  return { document: doc, splits: [...positionen] };
+  if (form) return { document: { ...doc, ...form }, splits: [], positions: [] };
+  // Fremdwährung und Zeilen ohne Kategorie (Entwurf) führt das Formular wie bisher
+  if (fremd(doc) || positionen.some((p) => p.category === null)) return { document: doc, splits: [...positionen], positions: [] };
+  const { zeilen, anteile } = privatanteileDerZeilen(positionen.map((p) => ({ ...p, category: p.category as ExpenseCategory })));
+  if (anteile.some((anteil) => anteil === null)) return { document: doc, splits: [], positions: [...positionen] };
+  return { document: doc, splits: zeilen.map((zeile, i) => ({ ...zeile, privateShare: anteile[i]! })), positions: [] };
 }
