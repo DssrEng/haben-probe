@@ -80,8 +80,8 @@ Außerdem: [Fristen](https://haben.app/fristen.html) mit Kalender-Feed,
 [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html), [eigene Seiten](https://haben.app/eigene-seiten.html) im Menü,
 Anmeldung mit [Passkey](https://haben.app/einrichtung.html#konto-anlegen) oder [Single Sign-on](https://haben.app/installation-sso.html),
 Lesezugang für die [Steuerberatung](https://haben.app/steuerberatung.html),
-installierbar als [App](https://haben.app/einrichtung.html#als-app-installieren) und
-[barrierefrei](https://haben.app/barrierefreiheit.html) nach WCAG 2.2 AA.
+installierbar als [App](https://haben.app/einrichtung.html#als-app-installieren);
+[Barrierefreiheit](https://haben.app/barrierefreiheit.html): per Tastatur bedienbar, in der CI gegen WCAG 2.2 AA geprüft.
 
 ## Screenshots
 
