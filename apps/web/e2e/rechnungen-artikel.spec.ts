@@ -244,7 +244,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
   await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("One day on site");
   // Steht so schon im Katalog
-  await expect(page.getByRole("button", { name: "Position 1 als Artikel speichern" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Position 1 als Artikel speichern" })).toHaveCount(0);
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await artikelInPosition(page, 2, "Schulung");
   await expect(page.getByLabel("Beschreibung Position 2")).toHaveValue("Training");
