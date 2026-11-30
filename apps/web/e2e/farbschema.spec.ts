@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { THEMES } from "../src/lib/theme.ts";
 import { SESSION } from "./daten.ts";
+import { abgearbeitet } from "./warten.ts";
 
 /**
  * Farbschema unten in der Navigation (components/ThemePicker.tsx): ein Feld „Darstellung“, dessen Liste zwei Spalten hat,
@@ -305,4 +306,24 @@ test("niedriges Fenster: Pfeiltasten holen die aktive Zeile ganz ins Bild", asyn
   await knopf.press("End");
   await expect(farbe.getByRole("option", { name: "Graphit" })).toBeInViewport({ ratio: 1 });
   await expect(knopf).toBeFocused();
+});
+
+// Safari meldet ein mousemove ohne Bewegung, wenn die Liste unter dem ruhenden Zeiger rollt: Das zählt nicht als Maus
+test("mousemove ohne Bewegung: aktive Zeile, Probe und Fokusring der Tastatur bleiben", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  const knopf = await oeffnen(page);
+  const html = page.locator("html");
+  await knopf.focus();
+  await knopf.press("Enter");
+  const [farbe] = await spalten(knopf);
+  await knopf.press("ArrowDown");
+  await expect(html).toHaveAttribute("data-theme", "ozean");
+  const ozean = (await farbe.getByRole("option", { name: "Ozean" }).getAttribute("id"))!;
+  await expect(knopf).toHaveAttribute("aria-activedescendant", ozean);
+  await expect(page.locator(".farbschema-liste")).toHaveClass(/optionsliste-tastatur/);
+  await farbe.getByRole("option", { name: "Pflaume" }).dispatchEvent("mousemove", { bubbles: true, movementX: 0, movementY: 0 });
+  await abgearbeitet(page);
+  await expect(knopf).toHaveAttribute("aria-activedescendant", ozean);
+  await expect(html).toHaveAttribute("data-theme", "ozean");
+  await expect(page.locator(".farbschema-liste")).toHaveClass(/optionsliste-tastatur/);
 });
