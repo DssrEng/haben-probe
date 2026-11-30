@@ -92,9 +92,10 @@ export function ThemePicker() {
           className={tastatur ? "farbschema-liste nav-ton optionsliste-mit-haken optionsliste-tastatur" : "farbschema-liste nav-ton optionsliste-mit-haken"}
           style={lage}
           onMouseDown={(event) => event.preventDefault()}
-          // Verlässt die Maus die Liste, endet ihre Probe: Was dann zu sehen ist, ist die Wahl
+          // Verlässt die Maus die Liste, endet ihre Probe: Was dann zu sehen ist, ist die Wahl. Hat zuletzt die Tastatur
+          // bewegt, bleibt deren Zeile, sonst übernähme Enter eine andere
           onMouseLeave={() => {
-            if (listen[spalte].offen) listen[spalte].schritt({ typ: "bewegen", zeile: Math.max(gewaehlt[spalte], 0) });
+            if (!tastatur && listen[spalte].offen) listen[spalte].schritt({ typ: "bewegen", zeile: Math.max(gewaehlt[spalte], 0) });
           }}
         >
           <FarbschemaSpalte id={ids.farbe} titel="Farbe" eintraege={farben} inhalt={farbInhalt} {...spalteProps(0)} />
