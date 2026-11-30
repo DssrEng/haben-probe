@@ -197,6 +197,12 @@ describe("Filterleiste der Umsatzliste (#1974)", () => {
     expect(umsatzZaehler({ allAccounts: false, accounts: mitGebuehren, accountId: "stripe" }, 260, null)).toBe("260 von 511 Umsätzen");
   });
 
+  it("zählt im Filter „Vorschlag“ an der Grenze die geladenen Umsätze, wie der Satz „Angezeigt sind die ersten 500 Umsätze“", () => {
+    const mitGebuehren = [{ id: "stripe", transactionCount: 511, transactionTotal: 1021 }] as unknown as Data["accounts"];
+    const vorschlag = { allAccounts: false, accounts: mitGebuehren, accountId: "stripe", grenze: { treffer: null }, transactions: Array.from({ length: 500 }) };
+    expect(umsatzZaehler(vorschlag, 260)).toBe("500 von 1.021 Umsätzen");
+  });
+
   it("nennt die offenen nicht noch einmal im Filter „Offen“, dort stehen sie schon im Chip und im Zähler", () => {
     expect(fortschrittText(undefined, 9)).toBeNull();
     expect(fortschrittText("offen", 9)).toBeNull();
