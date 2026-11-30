@@ -167,8 +167,8 @@ describe.skipIf(!hatPoppler())("Briefkopf", () => {
         ).toEqual([]);
       });
     }
-  // Die Zeilen der Kerndaten stehen auch bei den anderen Belegarten ab 125 mm, die Zahlungshinweise in der rechten Hälfte
-  // (pad left 125 mm), ein Zahlungsplan und die Unterschrift über die volle Breite (pad left 0)
+  // Die Zeilen der Kerndaten stehen auch bei den anderen Belegarten ab 125 mm, der Abschluss mit den Zahlungshinweisen in der
+  // rechten Hälfte (pad left 125 mm), mit Zahlungsplan oder Unterschrift ganz über die volle Breite (pad left 0)
   const kerndatenAb125 = (liste: Wort[], meta: Meta) => {
     const label = liste.find((w) => w.wort === meta[0]!.label.split(" ")[0] && w.oben >= 45 && w.oben < 105);
     expect(label, "Beschriftung im Infoblock").toBeDefined();
@@ -271,6 +271,11 @@ describe.skipIf(!hatPoppler())("Briefkopf", () => {
       const liste = woerter(await client.renderPdf(job, "2026-10-02"))!;
       const absender = liste.filter((w) => w.wort === "Studio" && w.oben < 45 && w.links >= 120);
       expect(absender.length, `${art}: Name im Absenderblock`).toBe(1);
+      for (const wort of [...sampleSeller.strasse.split(" "), sampleSeller.plz, sampleSeller.ort])
+        expect(
+          liste.some((w) => w.wort === wort && w.oben < 45 && w.links >= 120),
+          `${art}: ${wort} im Absenderblock`,
+        ).toBe(true);
     }
   });
 
