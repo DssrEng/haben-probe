@@ -169,13 +169,13 @@ export interface TypeaheadBuffer {
 
 export const TYPEAHEAD_PAUSE_MS = 500;
 
-export function continueTyping(prev: TypeaheadBuffer, char: string, jetzt: number): TypeaheadBuffer {
-  const text = jetzt - prev.time > TYPEAHEAD_PAUSE_MS ? char : prev.text + char;
-  return { text, time: jetzt };
+export function continueTyping(prev: TypeaheadBuffer, char: string, now: number): TypeaheadBuffer {
+  const text = now - prev.time > TYPEAHEAD_PAUSE_MS ? char : prev.text + char;
+  return { text, time: now };
 }
 
 /** Läuft eine Eingabe noch, zählt die Leertaste zu ihr */
-export const isTyping = (prev: TypeaheadBuffer, jetzt: number) => prev.text !== "" && jetzt - prev.time <= TYPEAHEAD_PAUSE_MS;
+export const isTyping = (prev: TypeaheadBuffer, now: number) => prev.text !== "" && now - prev.time <= TYPEAHEAD_PAUSE_MS;
 
 /**
  * Ab wo der Sprung per Buchstabe sucht: offen ab der aktiven Option, geschlossen ab der gewählten. Steht die Tastatur auf
