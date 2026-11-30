@@ -214,4 +214,9 @@ describe("trefferBereiche", () => {
   it("schneidet kein Zeichen außerhalb der Grundebene", () => {
     expect(trefferBereiche("🍰 Café", "cafe")).toEqual([[3, 7]]);
   });
+
+  it("nimmt ein zerlegtes Zeichen samt Akzent, etwa „é“ als e und U+0301 aus einer E-Rechnung", () => {
+    expect(trefferBereiche("Café Bar", "cafe")).toEqual([[0, 5]]);
+    expect(trefferBereiche("Müller GmbH", "mu")).toEqual([[0, 3]]);
+  });
 });

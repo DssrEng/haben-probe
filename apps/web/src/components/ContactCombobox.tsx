@@ -193,7 +193,8 @@ export function ContactCombobox({
         }
         onPick={(c) => choose(c.id)}
         aktionen={aktionen}
-        keineTreffer={text.keineTreffer}
+        // Ohne Kontakte und ohne Suche passt „Kein Kunde passt.“ nicht; dann steht nur das Anlegen da
+        keineTreffer={suche.trim() !== "" || aktionen.length === 0 ? text.keineTreffer : null}
         stueck={KONTAKT_STUECK}
         placeholder={placeholder ?? text.placeholder}
         disabled={disabled}

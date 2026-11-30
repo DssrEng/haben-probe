@@ -123,6 +123,11 @@ export function trefferBereiche(text: string, query: string): [number, number][]
   let stelle = 0;
   for (const zeichen of text) {
     const form = normalize(zeichen);
+    // Ein Akzent als eigenes Zeichen (zerlegt, NFD) fällt in der Vergleichsform weg; er gehört zum Zeichen davor
+    if (form === "" && enden.length > 0) {
+      const davor = anfaenge.at(-1);
+      for (let i = enden.length - 1; i >= 0 && anfaenge[i] === davor; i--) enden[i] = stelle + zeichen.length;
+    }
     vergleich += form;
     for (let i = 0; i < form.length; i++) {
       anfaenge.push(stelle);

@@ -62,8 +62,8 @@ export function Combobox<T>({
   aktionen?: readonly OptionsAktion[];
   /** Name eines Treffers selbst zeichnen (Optionsliste), etwa mit hervorgehobenem Suchtext */
   inhalt?: (eintrag: OptionsEintrag, zustand: OptionsInhalt) => ReactNode | undefined;
-  /** Steht statt der Treffer, wenn keiner passt */
-  keineTreffer?: string;
+  /** Steht statt der Treffer, wenn keiner passt; null: kein Satz, etwa wenn nichts gesucht ist und die Fußzeile genügt */
+  keineTreffer?: string | null;
   /** Zeilen je Stück, wenn die Liste lang sein kann (Optionsliste) */
   stueck?: number;
   freeText?: boolean;
