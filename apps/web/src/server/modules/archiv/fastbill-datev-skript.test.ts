@@ -13,7 +13,8 @@ import { fakeBrowser, runInConsole } from "./test-browser-skript.ts";
  */
 
 const SCRIPT = readFileSync(new URL("../../../../public/fastbill-datev.js", import.meta.url), "utf8");
-const PAGE = "https://my.fastbill.com/index.php?s=Seite123";
+/** Feste Adresse der Seite „Buchungen im DATEV-Format“, wie sie im Skript steht */
+const EXPORT_PAGE = "https://my.fastbill.com/index.php?s=igRSeBR7eUefL_NIo6X5PyoQFaiamDpDvkATdgED89s";
 const ACTION = "index.php?s=Export456";
 
 /** Buchungsstapel, wie FastBill ihn für ein Jahr liefert: Kopf, Spaltennamen, je Buchung eine Zeile */
@@ -68,10 +69,12 @@ const html = (text: string) => new Response(text, { headers: { "content-type": "
 function fakeFastbill(years: Record<number, Answer[]>, page: (token: string) => Response = (token) => html(exportPage(token))) {
   const tries = new Map<number, number>();
   const posts: Record<string, string>[] = [];
+  const gets: string[] = [];
   let loads = 0;
   const fetch = async (input: URL | string, init?: RequestInit): Promise<Response> => {
     expect(init?.credentials).toBe("same-origin");
     if (init?.method !== "POST") {
+      gets.push(String(input));
       loads += 1;
       return page(`token-${loads}`);
     }
@@ -84,21 +87,27 @@ function fakeFastbill(years: Record<number, Answer[]>, page: (token: string) => 
     const answers = years[year]!;
     return answers[Math.min(attempt, answers.length - 1)]!();
   };
-  return { fetch, posts };
+  return { fetch, posts, gets };
 }
 
 /** Führt das Skript mit eingesetzten Jahren aus wie in der Konsole; gibt Downloads, Wartezeiten und Meldungen zurück */
-async function runScript(years: number[] | null, fetchFn: ReturnType<typeof fakeFastbill>["fetch"], hostname = "my.fastbill.com") {
+async function runScript(
+  years: number[] | null,
+  fetchFn: ReturnType<typeof fakeFastbill>["fetch"],
+  hostname = "my.fastbill.com",
+  modalDialog = false,
+  href = EXPORT_PAGE,
+) {
   expect(SCRIPT).toMatch(YEARS_MARKER);
   const withYears = years ? SCRIPT.replace(YEARS_MARKER, JSON.stringify(years)) : SCRIPT;
   // Das Skript wartet nicht auf seinen Ablauf; zurückgegeben wird er, damit der Test ihn abwarten kann
   const source = withYears.replace("(async (JAHRE) =>", "return (async (JAHRE) =>");
   expect(source).not.toBe(withYears);
-  const browser = fakeBrowser();
+  const browser = fakeBrowser({ modalDialog });
   const logs: string[] = [];
   const errors: string[] = [];
   const logger = { log: (...args: unknown[]) => logs.push(args.slice(1).join(" ")), warn: () => {}, error: (text: string) => errors.push(text) };
-  const location = { hostname, href: PAGE };
+  const location = { hostname, href };
   await runInConsole(source, { ...browser.globals, location, fetch: fetchFn, console: logger, DOMParser: FakeDomParser });
   return { downloads: await browser.downloads(), waits: browser.waits, logs, errors };
 }
@@ -291,9 +300,7 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
 
   it("bricht außerhalb von my.fastbill.com und ohne eingesetzte Jahre ab, ohne etwas abzurufen", async () => {
     const fastbill = fakeFastbill({ 2012: [() => datei("EXTF.csv", stapel(2012, []))] });
-    await expect(runScript([2012], fastbill.fetch, "app.lexware.de")).rejects.toThrow(
-      "Bitte in my.fastbill.com ausführen, angemeldet, auf der Seite „Buchungen im DATEV-Format“ unter Import & Export.",
-    );
+    await expect(runScript([2012], fastbill.fetch, "app.lexware.de")).rejects.toThrow("Bitte in my.fastbill.com ausführen, angemeldet; die Seite ist egal.");
     await expect(runScript(null, fastbill.fetch)).rejects.toThrow(
       "Die Liste der Jahre ist leer. Kopiere das Skript in Haben über „Skript kopieren“, nicht aus der Datei.",
     );
@@ -340,10 +347,24 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
     );
     const { downloads, errors } = await runScript([2012, 2013, 2014], fastbill.fetch);
     expect(errors).toContain(
-      "[Haben-FastBill-DATEV] Abgebrochen bei 2013: Formular oder Token nicht gefunden. Ist die Seite „Buchungen im DATEV-Format“ unter Import & Export offen?",
+      "[Haben-FastBill-DATEV] Abgebrochen bei 2013: Auf der Seite „Buchungen im DATEV-Format“ fehlen Formular oder Token. Bist du noch angemeldet? Sonst hat FastBill die Seite geändert.",
     );
     expect(fastbill.posts.map((p) => p.start)).toEqual(["01.01.2012"]);
     expect(unzip(downloads[0]!.bytes).manifest.jahre).toEqual([{ jahr: 2012, datei: "EXTF_2012.csv", buchungen: 1 }]);
+  });
+
+  it("lädt die Exportseite über ihre feste Adresse, auf welcher Seite von FastBill das Skript auch läuft", async () => {
+    const fastbill = fakeFastbill({ 2012: [() => datei("EXTF_2012.csv", stapel(2012, [buchung("119,00", "1403", "RE-2012-001", "Beispiel GmbH")]))] });
+    const { downloads } = await runScript([2012], fastbill.fetch, "my.fastbill.com", false, "https://my.fastbill.com/index.php?s=Dashboard");
+    expect(fastbill.gets).toEqual([EXPORT_PAGE]);
+    expect(downloads).toHaveLength(1);
+  });
+
+  it("lädt auch herunter, wenn der Dialog „DATEV Export anfordern“ noch offen ist", async () => {
+    // Die Anleitung führt auf die Seite mit offenem Dialog; jQuery UI verwirft dort am Dokument jeden Klick von außerhalb
+    const fastbill = fakeFastbill({ 2012: [() => datei("EXTF_2012.csv", stapel(2012, [buchung("119,00", "1403", "RE-2012-001", "Beispiel GmbH")]))] });
+    const { downloads } = await runScript([2012], fastbill.fetch, "my.fastbill.com", true);
+    expect(downloads.map((d) => d.name)).toEqual([expect.stringMatching(/^fastbill-datev-\d{4}-\d{2}-\d{2}\.zip$/)]);
   });
 
   it("bricht ab, wenn FastBill auf die Anmeldung umleitet, ohne es noch einmal zu versuchen", async () => {

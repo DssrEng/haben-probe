@@ -160,7 +160,7 @@ Offene Posten, Exporte ablegen und Abgleich je Jahr funktionieren wie beim [Umzu
 
 Den Buchungsstapel erzeugt FastBill nur für einen Zeitraum, den man im Kalender Monat für Monat zurückblättert. Solange für ein Jahr mit Rechnungen, Ausgaben oder Einnahmen aus FastBill kein Stapel im Archiv liegt, steht in Schritt 4 eingeklappt „Buchungsstapel per Skript holen“ mit den fehlenden Jahren:
 
-1. In my.fastbill.com anmelden, unter Import & Export „Buchungen im DATEV-Format“ öffnen, dann die Konsole der Entwicklerwerkzeuge (F12).
+1. In my.fastbill.com anmelden und die Entwicklerwerkzeuge öffnen (F12), dort die Konsole. Welche Seite offen ist, spielt keine Rolle.
 2. In Haben „Skript kopieren“, in der Konsole einfügen und mit Enter starten. Haben setzt die fehlenden Jahre ein, die du angehakt hast (anfangs alle außer dem laufenden); das Skript schickt für jedes das Exportformular ab wie der Knopf „Weiter“ und lädt eine ZIP mit den Stapeln herunter. In FastBill ändert es nichts.
 3. Die ZIP in Schritt 4 mit „Ins Archiv legen“ hochladen; Art und Geschäftsjahr kannst du lassen, wie sie sind, für die ZIP gelten sie nicht. Haben erkennt sie am Manifest, legt jeden Stapel ab wie einen einzeln hochgeladenen und nennt Jahre ohne Buchungen, Jahre, für die FastBill keine Datei lieferte, und Stapel, deren Zeitraum schon im Archiv liegt.
 

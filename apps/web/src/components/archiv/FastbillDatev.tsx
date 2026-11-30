@@ -42,9 +42,7 @@ export function FastbillDatev({ years }: { years: number[] }) {
     <EinklappAbschnitt id="fastbill-datev" titel="Buchungsstapel per Skript holen" kurz={`fehlen: ${jahreAufzaehlung(years)}`} offen={offen} onOffen={setOffen}>
       <div className="stack" style={{ gap: 12 }}>
         <ol className="small" style={{ margin: 0, paddingLeft: 20 }}>
-          <li>
-            In my.fastbill.com anmelden, unter Import &amp; Export „Buchungen im DATEV-Format“ öffnen, dann die Entwicklerwerkzeuge (F12), dort die Konsole.
-          </li>
+          <li>In my.fastbill.com anmelden und die Entwicklerwerkzeuge öffnen (F12), dort die Konsole. Welche Seite offen ist, spielt keine Rolle.</li>
           <li>
             „Skript kopieren“, in der Konsole einfügen und mit Enter starten. Fragt der Browser beim ersten Einfügen nach einer Bestätigung, tippe ein, was er
             verlangt (in Chrome, Edge und Brave „allow pasting“).

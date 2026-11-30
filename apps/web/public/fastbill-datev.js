@@ -6,8 +6,8 @@
  * Knopf „Weiter“ tut, und ändert in FastBill nichts. Haben setzt beim Kopieren unten die Jahre ein, für die noch kein
  * Buchungsstapel im Archiv liegt.
  *
- * Ausführen: In my.fastbill.com anmelden, unter Import & Export „Buchungen im DATEV-Format“ öffnen, die Entwicklerwerkzeuge öffnen (F12),
- * in der Konsole dieses Skript einfügen und mit Enter starten. Es lädt eine ZIP-Datei herunter, die du in Haben unter
+ * Ausführen: In my.fastbill.com anmelden, auf einer beliebigen Seite die Entwicklerwerkzeuge öffnen (F12), in der Konsole
+ * dieses Skript einfügen und mit Enter starten. Es lädt eine ZIP-Datei herunter, die du in Haben unter
  * Archiv › Umzug › Umzug aus FastBill in Schritt 4 hochlädst.
  *
  * Inhalt der ZIP-Datei:
@@ -23,6 +23,12 @@
   const PAUSE_MS = 1000;
   /** FastBill antwortet bei einzelnen Jahren gelegentlich mit einer Fehlerseite statt der Datei; meist klappt es beim nächsten Versuch */
   const RETRY_MS = [5000, 15000];
+  /**
+   * Seite „Buchungen im DATEV-Format“ (Einstellungen › Buchhaltung mit dem Exportdialog), auf die unter Import & Export der
+   * Knopf weiterleitet. Das s= hängt weder an Sitzung noch Konto: Es war an mehreren Tagen und in zwei Browsern gleich, und
+   * Fremdprojekte tragen für andere Seiten feste s=-Werte ein (invoiceradar/plugins, plugins/fastbill.json).
+   */
+  const EXPORT_PAGE = "https://my.fastbill.com/index.php?s=igRSeBR7eUefL_NIo6X5PyoQFaiamDpDvkATdgED89s";
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const log = (...args) => console.log("[Haben-FastBill-DATEV]", ...args);
@@ -60,7 +66,9 @@
     const html = await response.text();
     const form = new DOMParser().parseFromString(html, "text/html").getElementById("DatevFormatExport_start")?.form;
     const token = /CSRF_Token\s*=\s*'([^']+)'/.exec(html)?.[1];
-    if (!form || !token) throw fatal("Formular oder Token nicht gefunden. Ist die Seite „Buchungen im DATEV-Format“ unter Import & Export offen?");
+    if (!form || !token) {
+      throw fatal("Auf der Seite „Buchungen im DATEV-Format“ fehlen Formular oder Token. Bist du noch angemeldet? Sonst hat FastBill die Seite geändert.");
+    }
     const field = (name) => form.elements.namedItem(name)?.value ?? "";
     return { action: new URL(form.getAttribute("action"), page), field, token };
   };
@@ -198,6 +206,9 @@
     const link = document.createElement("a");
     link.href = url;
     link.download = name;
+    // Ist der Dialog „DATEV Export anfordern“ offen, verwirft jQuery UI am Dokument jeden Klick von außerhalb des Dialogs und
+    // damit den Download; der Klick bleibt deshalb beim Link
+    link.addEventListener("click", (event) => event.stopPropagation());
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -209,7 +220,7 @@
   /** Bricht ab, wenn das Skript nicht in FastBill läuft oder Haben die Jahre nicht eingesetzt hat */
   const checkSetup = (JAHRE) => {
     if (location.hostname !== "my.fastbill.com") {
-      throw new Error("Bitte in my.fastbill.com ausführen, angemeldet, auf der Seite „Buchungen im DATEV-Format“ unter Import & Export.");
+      throw new Error("Bitte in my.fastbill.com ausführen, angemeldet; die Seite ist egal.");
     }
     if (!Array.isArray(JAHRE) || JAHRE.length === 0) {
       throw new Error("Die Liste der Jahre ist leer. Kopiere das Skript in Haben über „Skript kopieren“, nicht aus der Datei.");
@@ -221,7 +232,7 @@
    * abläuft, bleibt, was bis dahin da ist; die übrigen Jahre fehlen in Haben dann weiter.
    */
   const exportYears = async (JAHRE) => {
-    const page = location.href;
+    const page = EXPORT_PAGE;
     const files = [];
     const years = [];
     for (const year of JAHRE) {
