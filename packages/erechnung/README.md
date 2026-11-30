@@ -100,7 +100,7 @@ const ergebnis = tryParseEInvoiceXml(xml);
 if (!ergebnis.ok) console.warn(ergebnis.error); // etwa „Rechnungsnummer fehlt in der E-Rechnung“
 ```
 
-Beträge sind ganze Cent (`Cents`), Steuersätze Basispunkte (`BasisPoints`), Mengen Tausendstel (`Millis`). Summen mit mehr als zwei Nachkommastellen sind ein Fehler, Positionen werden kaufmännisch gerundet, Gutschriften (etwa Rechnungsart 381) stehen negativ im Ergebnis. Gelesen wird, was eine Buchhaltung für den Beleg braucht (Verkäufer, Käufer mit Name und USt-IdNr., Nummer, Daten, Beträge je Steuersatz, Positionen, Zahlungsbedingungen, vorausgegangene Rechnungen), nicht jedes Feld der EN 16931. Aus einem PDF entpackt `lesen-pdf` höchstens acht Anlagen bis je 32 MB (Schutz vor Deflate-Bomben).
+Beträge sind ganze Cent (`Cents`), Steuersätze Basispunkte (`BasisPoints`), Mengen Tausendstel (`Millis`). Summen mit mehr als zwei Nachkommastellen sind ein Fehler, Positionen werden kaufmännisch gerundet, Gutschriften (etwa Rechnungsart 381) stehen negativ im Ergebnis. Gelesen wird, was eine Buchhaltung für den Beleg braucht (Verkäufer, Käufer mit Name und USt-IdNr., Nummer, Daten, Beträge je Steuersatz, Positionen, Zahlungsbedingungen, vorausgegangene Rechnungen), nicht jedes Feld der EN 16931. Aus einem PDF entpackt `lesen-pdf` höchstens acht Anlagen bis je 32 MB.
 
 ## Installieren
 
