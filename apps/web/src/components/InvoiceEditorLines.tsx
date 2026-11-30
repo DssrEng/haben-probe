@@ -17,7 +17,16 @@ import { FormattedTextarea } from "./FormattedTextarea.tsx";
 import { Icon } from "./Icon.tsx";
 import { LineAmount, LineCell } from "./LineCell.tsx";
 import { aloneInBundle, LineHeading, LineHiddenPrice, lineLayoutActions, LineSubtotal } from "./LineLayout.tsx";
-import { AlternativeHinzufuegen, KindTag, kindActions, PositionHinzufuegen, positionNumbers, removeLine } from "./AngebotsPositionen.tsx";
+import {
+  AlternativeHinzufuegen,
+  canRemoveLine,
+  KindTag,
+  kindActions,
+  mainNumberOf,
+  PositionHinzufuegen,
+  positionNumbers,
+  removeLine,
+} from "./AngebotsPositionen.tsx";
 import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import { PositionGriff } from "./PositionGriff.tsx";
 import { PositionsMeldungen, zellenAttribute } from "./PositionsFehler.tsx";
@@ -161,7 +170,7 @@ function SortierbarePositionen({ editor }: { editor: InvoiceEditorModel }) {
                   subtotal={subtotals[block.start + i] ?? null}
                   alone={alone.has(block.start + i)}
                   nummer={nummern[block.start + i]!}
-                  griff={griffFuer(sortierung, block, i === 0 ? griff : null)}
+                  griff={griffFuer(sortierung, block, i === 0 ? griff : null, nummern)}
                 />
               )),
             // Unter der letzten Alternative einer normalen Position (#358)
@@ -176,8 +185,8 @@ function SortierbarePositionen({ editor }: { editor: InvoiceEditorModel }) {
 }
 
 /** Griff vorn in der Zeile; ohne, solange es nur einen Block gibt und nichts zu verschieben ist */
-function griffFuer(list: SortableListModel, block: SortableListBlock, griff: Griff | null): ReactNode {
-  return list.blocks.length > 1 ? <PositionGriff list={list} block={block} griff={griff} /> : null;
+function griffFuer(list: SortableListModel, block: SortableListBlock, griff: Griff | null, nummern: readonly string[]): ReactNode {
+  return list.blocks.length > 1 ? <PositionGriff list={list} block={block} griff={griff} nummern={nummern} /> : null;
 }
 
 /** Am Feld selbst, damit Screenreader ihn mit Einleitung und Hinweis vorlesen; die Liste steht unter den Positionen */
@@ -204,15 +213,15 @@ function EditorLineRow(props: {
   const p = parsed[index]!;
   const { meldung, zelle } = zellenFehler(editor, line);
   return (
-    <div className={quote && line.kind ? `line-row with-discount line-${line.kind}` : "line-row with-discount"}>
-      {quote && <KindTag kind={line.kind} mainNumber={line.kind === "alternative" ? nummer.replace(/[a-z]$/, "") : null} />}
-      {line.heading !== null && <LineHeading index={index} value={line.heading} onChange={(heading) => updateLine(line.key, { heading })} />}
-      <LineTitle editor={editor} line={line} index={index} beschreibung={zelle("beschreibung")} griff={griff} />
+    <div className={quote && line.kind ? `line-row with-discount line-${line.kind}` : "line-row with-discount"} data-line-key={line.key}>
+      {quote && <KindTag kind={line.kind} mainNumber={line.kind === "alternative" ? mainNumberOf(nummer) : null} />}
+      {line.heading !== null && <LineHeading nummer={nummer} value={line.heading} onChange={(heading) => updateLine(line.key, { heading })} />}
+      <LineTitle editor={editor} line={line} nummer={nummer} beschreibung={zelle("beschreibung")} griff={griff} />
       <FormattedTextarea
         className="line-detail"
         rows={line.detail ? Math.min(6, line.detail.split("\n").length) : 1}
         placeholder="Text zur Position (optional, mehrzeilig)"
-        aria-label={`Text zu Position ${index + 1} (optional)`}
+        aria-label={`Text zu Position ${nummer} (optional)`}
         value={line.detail}
         maxLength={LINE_DETAIL_MAX}
         onChange={(e) => updateLine(line.key, { detail: e.target.value })}
@@ -221,7 +230,7 @@ function EditorLineRow(props: {
         <input
           className="num"
           inputMode="decimal"
-          aria-label={`Menge Position ${index + 1}`}
+          aria-label={`Menge Position ${nummer}`}
           value={line.quantity}
           onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
           onBlur={() => markTouched(line.key)}
@@ -230,7 +239,7 @@ function EditorLineRow(props: {
       </LineCell>
       <LineCell label="Einheit">
         {/* biome-ignore lint/plugin: Zeile einer Positionstabelle: Spaltenkopf und aria-label benennen die Zelle, ein Feldname je Zelle gäbe jeder Zeile eine Hülle `.field` */}
-        <select aria-label={`Einheit Position ${index + 1}`} value={line.unit} onChange={(e) => updateLine(line.key, { unit: e.target.value })}>
+        <select aria-label={`Einheit Position ${nummer}`} value={line.unit} onChange={(e) => updateLine(line.key, { unit: e.target.value })}>
           {unitOptions(units, line.unit).map((unit) => (
             <option key={unit}>{unit}</option>
           ))}
@@ -240,7 +249,7 @@ function EditorLineRow(props: {
         <input
           className="num"
           inputMode="decimal"
-          aria-label={`Einzelpreis Position ${index + 1} in Euro`}
+          aria-label={`Einzelpreis Position ${nummer} in Euro`}
           value={line.unitPrice}
           placeholder="0,00"
           onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })}
@@ -254,7 +263,7 @@ function EditorLineRow(props: {
           value={line.discount}
           placeholder="–"
           autoComplete="off"
-          aria-label={`Rabatt Position ${index + 1}, Prozent oder Betrag`}
+          aria-label={`Rabatt Position ${nummer}, Prozent oder Betrag`}
           {...zelle("rabatt")}
           onChange={(e) => updateLine(line.key, { discount: e.target.value })}
           onBlur={() => markTouched(line.key)}
@@ -263,7 +272,7 @@ function EditorLineRow(props: {
       <LineCell label="USt">
         {/* biome-ignore lint/plugin: Zeile einer Positionstabelle: Spaltenkopf und aria-label benennen die Zelle, ein Feldname je Zelle gäbe jeder Zeile eine Hülle `.field` */}
         <select
-          aria-label={`Steuersatz Position ${index + 1}`}
+          aria-label={`Steuersatz Position ${nummer}`}
           value={line.taxRate}
           disabled={special}
           onChange={(e) => updateLine(line.key, { taxRate: Number(e.target.value) as 1900 | 700 | 0 })}
@@ -275,9 +284,9 @@ function EditorLineRow(props: {
       </LineCell>
       <LineAmount label={amountLabel}>
         {p.valid ? formatEuro(discountedLineAmount(p)) : "–"}
-        {quote && line.kind && <span className="line-not-in-total">Nicht in Angebotssumme</span>}
+        {quote && line.kind && <span className="line-not-in-total">nicht in der Angebotssumme</span>}
       </LineAmount>
-      <LineActions editor={editor} line={line} index={index} p={p} />
+      <LineActions editor={editor} line={line} index={index} nummer={nummer} p={p} />
       {line.hidePrice && <LineHiddenPrice quote={quote} alone={alone} />}
       <PositionsMeldungen meldung={meldung} lineKey={line.key} />
       {line.subtotalAfter && <LineSubtotal amount={subtotal} />}
@@ -289,13 +298,13 @@ function EditorLineRow(props: {
 function LineTitle({
   editor,
   line,
-  index,
+  nummer,
   beschreibung,
   griff,
 }: {
   editor: InvoiceEditorModel;
   line: LineState;
-  index: number;
+  nummer: string;
   beschreibung: ReturnType<typeof zellenAttribute>;
   griff: ReactNode;
 }) {
@@ -307,15 +316,15 @@ function LineTitle({
       <input
         className="line-item"
         placeholder="Art.-Nr."
-        aria-label={`Artikelnummer Position ${index + 1} (optional)`}
+        aria-label={`Artikelnummer Position ${nummer} (optional)`}
         value={line.itemNumber}
         maxLength={ITEM_NUMBER_MAX}
         autoComplete="off"
         onChange={(e) => updateLine(line.key, { itemNumber: e.target.value })}
       />
       <ArticleCombobox
-        label={`Beschreibung Position ${index + 1}`}
-        placeholder={`Beschreibung Position ${index + 1}`}
+        label={`Beschreibung Position ${nummer}`}
+        placeholder={`Beschreibung Position ${nummer}`}
         value={line.description}
         articles={articles}
         invalid={beschreibung["aria-invalid"] === true}
@@ -326,7 +335,7 @@ function LineTitle({
         onBlur={() => markTouched(line.key)}
       />
       {arbeitskostenAusweisen && (
-        <LineArbeitskosten index={index} value={line.arbeitskosten} onChange={(arbeitskosten) => updateLine(line.key, { arbeitskosten })} />
+        <LineArbeitskosten nummer={nummer} value={line.arbeitskosten} onChange={(arbeitskosten) => updateLine(line.key, { arbeitskosten })} />
       )}
     </div>
   );
@@ -337,9 +346,9 @@ function LineTitle({
  * nicht, meldet der Knopf die Fehler an ihren Feldern. An der einzigen Position fehlt „Entfernen“ (DESIGN.md, Gesperrte
  * Knöpfe)
  */
-function LineActions({ editor, line, index, p }: { editor: InvoiceEditorModel; line: LineState; index: number; p: InvoiceEditorModel["parsed"][number] }) {
+function LineActions(props: { editor: InvoiceEditorModel; line: LineState; index: number; nummer: string; p: InvoiceEditorModel["parsed"][number] }) {
+  const { editor, line, index, nummer, p } = props;
   const { articles, busy, grossPrices, lines, pruefePosition, quote, storeAsArticle, updateLine } = editor;
-  const sperrgrund = `optional-gesperrt-${line.key}`;
   const inCatalog = articles.some(
     (a) =>
       sameText(a.description, p.description) &&
@@ -355,18 +364,18 @@ function LineActions({ editor, line, index, p }: { editor: InvoiceEditorModel; l
         <button
           type="button"
           className="btn btn-ghost btn-icon"
-          aria-label={`Position ${index + 1} als Artikel speichern`}
+          aria-label={`Position ${nummer} als Artikel speichern`}
           disabled={busy}
           onClick={() => pruefePosition(line.key) && storeAsArticle(p)}
         >
           <Icon name="bookmark" size={16} />
         </button>
       )}
-      {lines.length > 1 ? (
+      {canRemoveLine(editor, index) ? (
         <button
           type="button"
           className="btn btn-ghost btn-icon btn-danger"
-          aria-label={`Position ${index + 1} entfernen`}
+          aria-label={`Position ${nummer} entfernen`}
           onClick={() => removeLine(editor, line.key)}
         >
           <Icon name="close" size={16} />
@@ -376,15 +385,13 @@ function LineActions({ editor, line, index, p }: { editor: InvoiceEditorModel; l
         <span className="btn-icon" aria-hidden="true" />
       )}
       <MoreActionsMenu
-        label={`Mehr zu Position ${index + 1}`}
-        items={[...lineLayoutActions(line, (patch) => updateLine(line.key, patch)), ...(quote ? kindActions(editor, index, sperrgrund) : [])]}
+        label={`Mehr zu Position ${nummer}`}
+        items={[
+          ...lineLayoutActions(line, (patch) => updateLine(line.key, patch)),
+          ...(quote ? kindActions(editor, index, positionNumbers(lines, quote)) : []),
+        ]}
         ghost
       />
-      {quote && (
-        <span id={sperrgrund} hidden>
-          Mindestens eine Position muss zur Angebotssumme zählen.
-        </span>
-      )}
     </div>
   );
 }

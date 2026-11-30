@@ -98,6 +98,30 @@ export function withoutQuoteLine(kinds: Kinds, index: number): (QuoteLineKind | 
   return kinds.filter((_, i) => i !== index).map((k, i) => (promote && i === index ? null : k));
 }
 
+/** Alternativen, die in der Gruppe ihrer Hauptposition nach der Alternative `index` stehen */
+export function followingAlternatives(kinds: Kinds, index: number): number[] {
+  const main = mainIndex(kinds, index);
+  if (main === null) return [];
+  const end = alternativeInsertIndex(kinds, main);
+  return Array.from({ length: end - index - 1 }, (_, i) => index + 1 + i);
+}
+
+/**
+ * Reihenfolge, wenn die Alternative `index` als eigene Position hinter die Gruppe ihrer Hauptposition wandert; die übrigen
+ * Alternativen bleiben bei der Hauptposition. Die Art der gewanderten Position setzt der Aufrufer auf null.
+ */
+export function alternativeOutOrder(kinds: Kinds, index: number): number[] {
+  const end = alternativeInsertIndex(kinds, mainIndex(kinds, index) ?? index);
+  const order = kinds.map((_, i) => i).filter((i) => i !== index);
+  order.splice(end - 1, 0, index);
+  return order;
+}
+
+/** Entfernen geht, solange danach noch eine Position zur Summe zählt (die erste Alternative rückt dafür nach) */
+export function canRemoveQuoteLine(kinds: Kinds, index: number): boolean {
+  return withoutQuoteLine(kinds, index).includes(null);
+}
+
 /** Aufbau prüfen: Alternativen direkt unter ihrer Hauptposition, mindestens eine Position zählt; null = in Ordnung */
 export function quoteLineKindProblem<T extends KindLine>(lines: T[]): string | null {
   for (const line of lines) {
