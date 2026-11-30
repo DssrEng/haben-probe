@@ -1,10 +1,14 @@
 import { DUNNING_LEVELS, type DunningLevel, formatEuro } from "@haben/core";
 import type { IconName } from "../components/Icon.tsx";
+import { type Aktion, seiteDerAktion } from "./aktionen.ts";
 import { buildStufe2Sections } from "./befehlspalette-stufe2.ts";
 import { searchOptions } from "./combobox.ts";
 import { formatDate } from "./format.ts";
 import type { SichtbareSeite } from "./navigation.ts";
 import type { CommandPaletteResult } from "../server/functions/search.ts";
+
+/** Ab so vielen Zeichen sucht die Palette Daten und Aktionen; der Server prüft dieselbe Grenze (`paletteGroups`) */
+export const DATEN_AB_ZEICHEN = 2;
 
 export type MoreTarget = "/kontakte" | "/rechnungen" | "/angebote" | "/belege" | "/bank";
 
@@ -80,6 +84,29 @@ export function buildPageSection(pages: readonly SichtbareSeite[], query: string
   };
 }
 
+/**
+ * Gruppe „Aktionen“ unter den Seiten (#1052), ab zwei Zeichen wie die Datensuche: Bei leerem Feld bleibt „Zuletzt angesehen“
+ * vorn, und ein einzelner Buchstabe träfe fast jede Aktion („n“ in „neu“).
+ */
+export function buildActionSection(aktionen: readonly Aktion[], query: string): PaletteSection | null {
+  if (query.trim().length < DATEN_AB_ZEICHEN) return null;
+  const { hits } = searchOptions(aktionen, query, (a) => [a.label, a.woerter], 3);
+  if (hits.length === 0) return null;
+  return {
+    id: "aktionen",
+    label: "Aktionen",
+    items: hits.map((aktion) => ({
+      id: `aktion-${aktion.key}`,
+      kind: "link",
+      title: aktion.label,
+      meta: seiteDerAktion(aktion),
+      icon: "plus",
+      to: aktion.to,
+      search: aktion.search,
+    })),
+  };
+}
+
 const INVOICE_KIND = { rechnung: "Rechnung", storno: "Storno", korrektur: "Korrektur" } as const;
 
 export function buildRemoteSections(remote: CommandPaletteResult, inhaber: boolean): PaletteSection[] {
@@ -107,6 +134,7 @@ export function buildRemoteSections(remote: CommandPaletteResult, inhaber: boole
         inv.customer,
         formatDate(inv.issueDate),
         inv.dunning && `${DUNNING_LEVELS[inv.dunning.level as DunningLevel].label} bis ${formatDate(inv.dunning.dueDate)}`,
+        inv.fundstelle,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -124,7 +152,7 @@ export function buildRemoteSections(remote: CommandPaletteResult, inhaber: boole
       id: `quote-${q.id}`,
       kind: "quote",
       title: q.number ?? "Angebotsentwurf",
-      meta: `${q.customer} · ${formatDate(q.issueDate)}`,
+      meta: [q.customer, formatDate(q.issueDate), q.fundstelle].filter(Boolean).join(" · "),
       amount: formatEuro(q.gross),
       quote: q,
       icon: "quote",
@@ -139,7 +167,9 @@ export function buildRemoteSections(remote: CommandPaletteResult, inhaber: boole
       id: `document-${doc.id}`,
       kind: "document",
       title: doc.supplierName || doc.filename,
-      meta: [doc.invoiceNumber || (doc.supplierName ? doc.filename : ""), doc.documentDate ? formatDate(doc.documentDate) : ""].filter(Boolean).join(" · "),
+      meta: [doc.invoiceNumber || (doc.supplierName ? doc.filename : ""), doc.documentDate ? formatDate(doc.documentDate) : "", doc.fundstelle]
+        .filter(Boolean)
+        .join(" · "),
       amount: doc.gross === null ? undefined : formatEuro(doc.gross),
       document: doc,
       icon: "receipt",
@@ -154,6 +184,6 @@ export function buildRemoteSections(remote: CommandPaletteResult, inhaber: boole
 
 export function statusMessage(loading: boolean, queryLength: number, itemCount: number): string {
   if (loading) return "Suche läuft …";
-  if (itemCount === 0) return queryLength >= 2 ? "Keine Treffer gefunden." : "Keine passende Seite gefunden.";
+  if (itemCount === 0) return queryLength >= DATEN_AB_ZEICHEN ? "Keine Treffer gefunden." : "Keine passende Seite gefunden.";
   return itemCount === 1 ? "1 Treffer." : `${itemCount} Treffer.`;
 }

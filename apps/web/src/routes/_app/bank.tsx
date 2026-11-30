@@ -13,13 +13,15 @@ import { Fortschritt, LeereListe } from "./-bank-fortschritt.tsx";
 import { AllocationPanel } from "./-bank-zuordnung.tsx";
 import { useFintsZustand } from "../../components/FintsAbruf.tsx";
 import { Icon } from "../../components/Icon.tsx";
-import type { ActionMenuItem } from "../../components/MoreActionsMenu.tsx";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
 import { KontoVerbindenKopf, NameUndZweckDialog, SearchBox, useDateiImport } from "./-bank-konto.tsx";
+import { AmazonAbrufStatus, useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
+import { amazonSpEingerichtetFn } from "../../server/functions/amazon.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { neuParam, useNeuAusAdresse } from "../../lib/use-neu-aus-adresse.ts";
 import bankStyles from "../../styles/bank.css?url";
 import { type KontoAbruf, KontoHinweis, useKontoAbruf } from "./-bank-abruf.tsx";
-import { Kartenleiste } from "./-bank-kartenleiste.tsx";
+import { Kartenleiste, kartenAktionen } from "./-bank-kartenleiste.tsx";
 
 const searchSchema = z.object({
   /** Ein Konto oder „alle“ (#617) */
@@ -33,6 +35,8 @@ const searchSchema = z.object({
   /** Ergebnis der Rückleitung von der Bank */
   abruf: z.optional(z.enum(["ok", "fehler"])),
   meldung: z.optional(z.string().check(z.maxLength(500))),
+  /** „Umsätze importieren“ aus der Schnellsuche (#1052): Fokus auf „Datei importieren“ */
+  neu: neuParam,
 });
 
 export const Route = createFileRoute("/_app/bank")({
@@ -45,17 +49,23 @@ export const Route = createFileRoute("/_app/bank")({
     sort: search.sort,
     dir: search.dir,
   }),
-  loader: ({ deps }) =>
-    getBankOverview({
-      data: {
-        konto: deps.konto,
-        filter: deps.filter ?? "offen",
-        suche: deps.suche ?? "",
-        umsatz: deps.umsatz,
-        sort: deps.sort ?? "datum",
-        dir: deps.dir ?? "ab",
-      },
-    }),
+  loader: async ({ deps }) => {
+    const [overview, amazonAbruf] = await Promise.all([
+      getBankOverview({
+        data: {
+          konto: deps.konto,
+          filter: deps.filter ?? "offen",
+          suche: deps.suche ?? "",
+          umsatz: deps.umsatz,
+          sort: deps.sort ?? "datum",
+          dir: deps.dir ?? "ab",
+        },
+      }),
+      // „Amazon Datenabruf“ nur mit eingerichtetem Zugang (#1947)
+      amazonSpEingerichtetFn(),
+    ]);
+    return { ...overview, amazonAbruf };
+  },
   head: () => ({ meta: [{ title: "Bank · Haben" }], links: [{ rel: "stylesheet", href: bankStyles }] }),
   component: BankPage,
 });
@@ -81,34 +91,6 @@ function useUmsatzTasten(transactions: Data["transactions"], index: number) {
   }, [transactions, index, navigate]);
 }
 
-/** Punkte im Menü `⋯` einer Karte (#1951): Abruf oder Datei, Name und Zweck, die Verbindung, zuletzt alle Verbindungen */
-function kartenAktionen(
-  karte: Kontokarte | "alle",
-  {
-    abruf,
-    dateiFuer,
-    nameUndZweck,
-    zuVerbindungen,
-    hatVerbindungen,
-  }: { abruf: KontoAbruf; dateiFuer: (id: string) => void; nameUndZweck: (id: string) => void; zuVerbindungen: () => void; hatVerbindungen: boolean },
-): ActionMenuItem[] {
-  const alle: ActionMenuItem = { key: "verbindungen", label: "Alle Verbindungen", trenner: true, onSelect: zuVerbindungen };
-  if (karte === "alle")
-    return [
-      ...(hatVerbindungen ? [{ key: "abrufen", label: "Alle abrufen", disabled: abruf.beschaeftigt, onSelect: () => void abruf.alleAbrufen() }] : []),
-      { ...alle, trenner: hatVerbindungen },
-    ];
-  const z = karte.zugang;
-  return [
-    z
-      ? { key: "abrufen", label: "Jetzt abrufen", disabled: !abruf.abrufbar(z).geht, onSelect: () => void abruf.abrufen(z) }
-      : { key: "datei", label: "Datei importieren", onSelect: () => dateiFuer(karte.id) },
-    { key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(karte.id) },
-    ...(z ? [{ key: "zugang", label: "Verbindung bearbeiten", onSelect: () => (z.art === "enablebanking" ? zuVerbindungen() : abruf.zugangAendern(z)) }] : []),
-    alle,
-  ];
-}
-
 function BankPage() {
   const data = Route.useLoaderData();
   const search = Route.useSearch();
@@ -128,12 +110,24 @@ function BankPage() {
     von: "/bank",
   });
   const datei = useDateiImport(data);
+  useNeuAusAdresse(datei.fokussieren);
+  // Ohne Zugang und Amazon-Konto fragt die Seite nicht nach dem Stand (#2042)
+  const amazon = useAmazonAbruf(datei.setMessages, Boolean(data.amazonAbruf && data.accounts.some((a) => a.provider === "amazon")));
+  const hatAmazonKonto = data.accounts.some((a) => a.provider === "amazon");
+  const amazonKonten = new Set(data.accounts.filter((a) => a.provider === "amazon").map((a) => a.id));
   const [nameFuer, setNameFuer] = useState<string | null>(null);
   const nameKonto = data.accounts.find((a) => a.id === nameFuer);
   const zuVerbindungen = () => void navigate({ to: "/bank/verbindungen" });
   const hatVerbindungen = data.karten.karten.some((k) => k.zugang);
   const aktionen = (k: Kontokarte | "alle") =>
-    kartenAktionen(k, { abruf, dateiFuer: datei.oeffnenFuer, nameUndZweck: setNameFuer, zuVerbindungen, hatVerbindungen });
+    kartenAktionen(k, {
+      abruf,
+      dateiFuer: datei.oeffnenFuer,
+      nameUndZweck: setNameFuer,
+      zuVerbindungen,
+      hatVerbindungen,
+      amazon: data.amazonAbruf && hatAmazonKonto ? { konten: amazonKonten, starten: amazon.start, laeuft: amazon.laeuft } : null,
+    });
 
   const bestaetigen = useBestaetigen(sichtbar);
   useLeertasteMarkiert(bestaetigen);
@@ -144,6 +138,7 @@ function BankPage() {
   const bereich = (
     <section key="abruf" className="bank-abruf" aria-label="Automatischer Abruf">
       {abruf.bereich}
+      <AmazonAbrufStatus abruf={amazon} mitAbbrechen />
       {datei.meldungen}
     </section>
   );

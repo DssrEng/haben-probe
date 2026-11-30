@@ -16,10 +16,19 @@ export const FORMAT_HINT =
 
 export const FINALIZE_HINT_ID = "invoice-finalize-hint";
 
+/**
+ * Was vor dem Festschreiben fehlt, in einem Satz: „Firmendaten:“ einmal vor allem, was dort fehlt, die übrigen Punkte mit
+ * Semikolon dahinter, damit sie nicht wie ein Teil der Firmendaten aussehen (#2108)
+ */
+export function vorFestschreibenText(firmendaten: readonly string[], weitere: readonly string[]): string {
+  const teile = [...(firmendaten.length > 0 ? [`Firmendaten: ${firmendaten.join(", ")}`] : []), ...weitere];
+  return `Vor dem Festschreiben: ${teile.join("; ")}.`;
+}
+
 export type ServiceHintState = "angebot" | "teilleistung" | "normal" | "rechnung";
 
 /**
- * Welcher Hinweis zu „Leistung von“ und „Leistung bis“ passt: Im Angebot erscheint ohne Angabe keine Zeile (`packages/einvoice/src/quote.ts`); bei einer Abschlagsrechnung mit erbrachter
+ * Welcher Hinweis zu „Leistung von“ und „Leistung bis“ passt: Im Angebot erscheint ohne Angabe keine Zeile (`packages/dokumente/src/quote.ts`); bei einer Abschlagsrechnung mit erbrachter
  * Teilleistung ist das Feld Pflicht (`finalizeIssues` in `invoice-finalize.ts`); an einer normalen Rechnung (kein Abschlag, EUR, regulär) löst ein eingetragener
  * Tag das Vorauszahlungsverfahren aus, leer nicht (`advanceProcedure` in `advance-procedure.ts`); sonst, auch bei Schlussrechnung, Storno und Korrektur,
  * gilt leer das Rechnungsdatum wie in PDF und XML (`servicePeriod`, `leistungsdatum`). Dauerbelege haben ihr eigenes Formular (`RecurringForm`).
