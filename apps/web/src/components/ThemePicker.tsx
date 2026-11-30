@@ -10,7 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { farbschemaText, type Spalte, spaltenTaste, sprungInSpalten } from "../lib/farbschema.ts";
+import { farbschemaText, type Probe, probeSteuerung, type Spalte, spaltenTaste, sprungInSpalten } from "../lib/farbschema.ts";
 import { auswahlTaste, type Getippt, tipptNoch, weiterTippen } from "../lib/optionsliste.ts";
 import {
   DEFAULT_MODE,
@@ -33,12 +33,9 @@ import { Icon, type IconName } from "./Icon.tsx";
 import { type OptionsEintrag, OptionsZeile, optionId, useOptionsliste, zeilenVon } from "./Optionsliste.tsx";
 
 /** Zeigt die Probe beider Spalten; ohne Probe wieder die gespeicherte Wahl */
-function probeZeigen({ theme, mode }: { theme: ThemeId | null; mode: ModeId | null }) {
-  zeigeProbe(theme === null && mode === null ? null : { theme: theme ?? readTheme(), mode: mode ?? readMode() });
+function probeZeigen(probe: Probe | null) {
+  zeigeProbe(probe && { theme: probe.theme ?? readTheme(), mode: probe.mode ?? readMode() });
 }
-
-/** So lange ruht die Maus auf einer Zeile, bevor die Probe sie zeigt */
-const MAUS_VERWEILEN_MS = 150;
 
 const MODUS_SYMBOL: Record<ModeId, IconName> = { system: "monitor", hell: "sun", dunkel: "moon" };
 
@@ -122,6 +119,10 @@ export function ThemePicker() {
     },
   });
   const aktiveId = offen && listen[spalte].aktiv >= 0 ? optionId(spalte === 0 ? ids.farbe : ids.modus, listen[spalte].aktiv) : undefined;
+  // Rollt die Liste (niedriges Fenster), bleibt die aktive Zeile ganz im Bild, wie in `Auswahl` (Befund Codex)
+  useEffect(() => {
+    if (aktiveId) document.getElementById(aktiveId)?.closest(".combobox-option")?.scrollIntoView({ block: "nearest" });
+  }, [aktiveId]);
 
   return (
     <div ref={huelle} className="nav-theme">
@@ -175,38 +176,26 @@ export function ThemePicker() {
 }
 
 /**
- * Probe je Spalte: aktiv ist immer nur eine, die andere zeigt dabei ihren gespeicherten Wert. Die Maus probt erst nach
- * kurzem Verweilen (`alsMaus`): Wer nur über Zeilen streift, soll die Seite nicht flackern sehen. Pfeiltasten proben sofort.
+ * Probe je Spalte (`probeSteuerung`): aktiv ist immer nur eine, die andere zeigt dabei ihren gespeicherten Wert. Was
+ * `schritt` in `alsMaus` an Probe meldet, kommt von der Maus und wartet aufs Verweilen. Nach einem Wechsel des Geräts
+ * oder in einem anderen Tab zeigt das Skript im <head> die gespeicherte Wahl; die sichtbare Probe kommt danach zurück.
  */
 function useProbe() {
-  const probe = useRef<{ theme: ThemeId | null; mode: ModeId | null }>({ theme: null, mode: null });
+  const steuerung = useRef<ReturnType<typeof probeSteuerung> | null>(null);
+  steuerung.current ??= probeSteuerung(probeZeigen);
   const vonMaus = useRef(false);
-  const mausTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const proben = (teil: Partial<typeof probe.current>) => {
-    probe.current = { ...probe.current, ...teil };
-    clearTimeout(mausTimer.current);
-    if (vonMaus.current && Object.values(teil).some((wert) => wert !== null))
-      mausTimer.current = setTimeout(() => probeZeigen(probe.current), MAUS_VERWEILEN_MS);
-    else probeZeigen(probe.current);
-  };
-  // Wechselt das Gerät zwischen hell und dunkel, zeigt das Skript im <head> die gespeicherte Wahl; eine Probe gilt weiter
-  useEffect(
-    () =>
-      subscribeGeraet(() => {
-        if (probe.current.theme !== null || probe.current.mode !== null) probeZeigen(probe.current);
-      }),
-    [],
-  );
-  // Verschwindet das Feld mit offener Liste (Navigation zu), bleibt keine Probe stehen
-  useEffect(
-    () => () => {
-      clearTimeout(mausTimer.current);
-      if (probe.current.theme !== null || probe.current.mode !== null) zeigeProbe(null);
-    },
-    [],
-  );
-
-  /** Was `schritt` in `aktion` an Probe meldet, kommt von der Maus */
+  useEffect(() => {
+    const erneut = () => steuerung.current?.erneut();
+    const aufhoeren = subscribeGeraet(erneut);
+    window.addEventListener("storage", erneut);
+    return () => {
+      aufhoeren();
+      window.removeEventListener("storage", erneut);
+      // Verschwindet das Feld mit offener Liste (Navigation zu), bleibt keine Probe stehen
+      steuerung.current?.beenden();
+    };
+  }, []);
+  const proben = (teil: Partial<Probe>) => steuerung.current?.proben(teil, vonMaus.current);
   const alsMaus = (aktion: () => void) => {
     vonMaus.current = true;
     try {

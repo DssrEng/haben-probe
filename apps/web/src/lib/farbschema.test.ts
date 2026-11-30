@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { farbschemaText, spaltenTaste, sprungInSpalten } from "./farbschema.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { farbschemaText, MAUS_VERWEILEN_MS, type Probe, probeSteuerung, spaltenTaste, sprungInSpalten } from "./farbschema.ts";
 
 const OHNE = { alt: false, ctrl: false, meta: false };
 const FARBEN = ["Wald", "Ozean", "Pflaume", "Graphit"];
@@ -40,5 +40,49 @@ describe("sprungInSpalten", () => {
 
   it("meldet null, wenn kein Eintrag passt", () => {
     expect(sprungInSpalten([FARBEN, MODI], { spalte: 0, zeile: 0 }, "x")).toBeNull();
+  });
+});
+
+describe("probeSteuerung", () => {
+  function aufbau() {
+    vi.useFakeTimers();
+    const gezeigt: (Probe | null)[] = [];
+    const steuerung = probeSteuerung((probe) => gezeigt.push(probe), globalThis);
+    return { gezeigt, steuerung };
+  }
+  afterEach(() => vi.useRealTimers());
+
+  it("zeigt die Maus erst nach dem Verweilen, Pfeiltasten und das Ende sofort", () => {
+    const { gezeigt, steuerung } = aufbau();
+    steuerung.proben({ theme: "ozean" }, true);
+    expect(gezeigt).toEqual([]);
+    vi.advanceTimersByTime(MAUS_VERWEILEN_MS);
+    expect(gezeigt).toEqual([{ theme: "ozean", mode: null }]);
+    steuerung.proben({ mode: "dunkel" }, false);
+    steuerung.proben({ theme: null, mode: null }, true);
+    expect(gezeigt.slice(1)).toEqual([{ theme: "ozean", mode: "dunkel" }, null]);
+  });
+
+  // Befund Codex: Ein Gerätewechsel zeigte eine noch wartende Probe vor der Zeit
+  it("zeigt nach einem Geräte- oder Tabwechsel nur die sichtbare Probe, eine wartende erst nach ihrer Zeit", () => {
+    const { gezeigt, steuerung } = aufbau();
+    steuerung.proben({ theme: "ozean" }, true);
+    steuerung.erneut();
+    expect(gezeigt).toEqual([]);
+    vi.advanceTimersByTime(MAUS_VERWEILEN_MS);
+    steuerung.erneut();
+    expect(gezeigt).toEqual([
+      { theme: "ozean", mode: null },
+      { theme: "ozean", mode: null },
+    ]);
+  });
+
+  it("beendet beim Abbau eine sichtbare Probe und verwirft eine wartende", () => {
+    const { gezeigt, steuerung } = aufbau();
+    steuerung.proben({ mode: "hell" }, false);
+    steuerung.proben({ theme: "graphit" }, true);
+    steuerung.beenden();
+    vi.advanceTimersByTime(MAUS_VERWEILEN_MS);
+    expect(gezeigt).toEqual([{ theme: null, mode: "hell" }, null]);
   });
 });

@@ -291,3 +291,15 @@ for (const modus of ["hell", "dunkel"] as const) {
     expect(Math.abs(liste.y + liste.height - sichtbar), "sichtbare Unterkante mit Ring").toBeLessThanOrEqual(1);
   });
 }
+
+// Befund Codex: In einem niedrigen Fenster rollt die Liste; Ende traf Graphit, ohne die Zeile ins Bild zu holen
+test("niedriges Fenster: Pfeiltasten holen die aktive Zeile ganz ins Bild", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 210 });
+  const knopf = await oeffnen(page);
+  await knopf.focus();
+  await knopf.press("Enter");
+  const [farbe] = await spalten(knopf);
+  await knopf.press("End");
+  await expect(farbe.getByRole("option", { name: "Graphit" })).toBeInViewport({ ratio: 1 });
+  await expect(knopf).toBeFocused();
+});

@@ -42,3 +42,44 @@ export function sprungInSpalten(
   if (ziel < 0) return null;
   return ziel < links.length ? { spalte: 0, zeile: ziel } : { spalte: 1, zeile: ziel - links.length };
 }
+
+/** Was eine Spalte gerade zur Probe zeigt; null heißt: ihr gespeicherter Wert */
+export interface Probe {
+  theme: ThemeId | null;
+  mode: ModeId | null;
+}
+
+/** So lange ruht die Maus auf einer Zeile, bevor die Probe sie zeigt */
+export const MAUS_VERWEILEN_MS = 150;
+
+const leer = (probe: Probe) => probe.theme === null && probe.mode === null;
+
+/**
+ * Wann eine Probe zu sehen ist. Die Maus probt erst nach `MAUS_VERWEILEN_MS`, Pfeiltasten sofort, das Ende einer Probe
+ * gilt sofort. `erneut` zeigt nach einem Wechsel des Geräts oder in einem anderen Tab, die die gespeicherte Wahl zeigen,
+ * wieder die sichtbare Probe; eine noch wartende bleibt bei ihrer Zeit. `beenden` räumt beim Abbau auf.
+ */
+export function probeSteuerung(zeigen: (probe: Probe | null) => void, uhr: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = globalThis) {
+  let ziel: Probe = { theme: null, mode: null };
+  let sichtbar: Probe = ziel;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const anzeigen = () => {
+    sichtbar = ziel;
+    zeigen(leer(sichtbar) ? null : sichtbar);
+  };
+  return {
+    proben(teil: Partial<Probe>, vonMaus: boolean) {
+      ziel = { ...ziel, ...teil };
+      uhr.clearTimeout(timer);
+      if (vonMaus && Object.values(teil).some((wert) => wert !== null)) timer = uhr.setTimeout(anzeigen, MAUS_VERWEILEN_MS);
+      else anzeigen();
+    },
+    erneut() {
+      if (!leer(sichtbar)) zeigen(sichtbar);
+    },
+    beenden() {
+      uhr.clearTimeout(timer);
+      if (!leer(sichtbar)) zeigen(null);
+    },
+  };
+}
