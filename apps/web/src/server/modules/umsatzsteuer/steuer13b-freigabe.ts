@@ -69,8 +69,10 @@ export async function freigabe13bNachziehen(tx: Tx, doc: Beleg13b, books: Books,
     if (!ohne13b(rest)) await buchen(tx, books, doc, datum, rest);
     return true;
   }
+  // Nur die Freigabe zum Ausführungstag: Eine Freigabe nach ihm hat ein Ereignis nach der Ausführung an seinem Tag gebucht
+  // (etwa eine Aufhebung); sie gleicht dessen Umbuchung im selben Monat aus und bleibt dort
   for (const freigabe of await offeneFreigaben(tx, doc.id)) {
-    if (freigabe.date >= am) await freigabeUmkehren(tx, books, doc.id, freigabe, freigabe.date);
+    if (freigabe.date === am) await freigabeUmkehren(tx, books, doc.id, freigabe, freigabe.date);
   }
   const rest = await rest13b(tx, doc.id);
   if (ohne13b(rest) || (await jahrGeschlossen(tx, am))) return true;
