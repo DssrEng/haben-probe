@@ -21,21 +21,21 @@ description: >-
     - Bedingungen über eine andere Tabelle (Ansprechpartner, Positionen, Buchungszeilen) stehen nicht im `OR`, sondern als eigene Abfrage von Ids (`inEinerVon` in `lib/search.ts`). Ein `OR` mit Unterabfrage lässt PostgreSQL jede Zeile der Tabelle lesen und mit `haben_unaccent` prüfen.
     - Trifft ein Teil sehr viele Zeilen, etwa ein Konto wie 1200 in fast jeder Buchung, holt er nur die neuesten so vielen, wie die Suche zeigt.
 
-**Messung** (`apps/web/src/server/functions/search-messung.test.ts`, je Eingabe 40 Läufe, p95 in ms). „Vorher“ ist `main` ohne [#2203](https://github.com/Speicherstadt/haben/pull/2203) (Suche in Positionen und Texten) in einer VM mit 2 CPUs. „Nachher“ ist der Stand mit #2203 und den Optimierungen aus #1051, die Datenbank auf 2 CPUs begrenzt. Zwischen beiden Läufen wuchs die VM auf 6 CPUs; mit allen 6 CPUs lag der höchste Wert bei 76,1 ms.
+**Messung** (`apps/web/src/server/functions/search-messung.test.ts`, je Eingabe 40 Läufe, p95 in ms). Jede zweite Rechnung ist festgeschrieben, genau 1.190,00 € steht in 1 % der Rechnungen und Belege und in 1 ‰ der Umsätze und Buchungen; vor der Messung prüft der Test, dass jede Eingabe in ihren Gruppen trifft. Beide Läufe auf derselben VM, die Datenbank auf 2 CPUs begrenzt. „Vorher“ ist `main` ohne [#2203](https://github.com/Speicherstadt/haben/pull/2203) (Suche in Positionen und Texten), „nachher“ der Stand mit #2203 und den Optimierungen aus #1051.
 
 | Eingabe | vorher allein | vorher zwei Nutzer | nachher allein | nachher zwei Nutzer |
 | --- | ---: | ---: | ---: | ---: |
-| „Bergblick 42“ (seltener Text) | 76 | 155 | 14 | 17 |
-| „Gegenseite 42“ (häufiger Text) | 99 | 140 | 13 | 20 |
-| „Objekt Nord“ (Text in Positionen) | 61 | 155 | 33 | 72 |
-| „Treppenhaus streichen“ (langer Text in Positionen) | 71 | 145 | 41 | 57 |
-| „4930“ (Ziffern, ein Konto in jeder Buchung) | 139 | 249 | 18 | 18 |
-| „1.190,00“ (Betrag) | 60 | 99 | 7 | 10 |
-| „14.11.2024“ (Datum) | 107 | 219 | 9 | 18 |
-| „xyzxyz“ (kein Treffer) | 83 | 156 | 10 | 17 |
-| „Objekt Nord“, Steuerberatung | 10 | 25 | 35 | 37 |
+| „Bergblick 42“ (seltener Text) | 30 | 78 | 5 | 25 |
+| „Gegenseite 42“ (häufiger Text) | 29 | 82 | 5 | 41 |
+| „Objekt Nord“ (Text in Positionen) | 29 | 76 | 20 | 70 |
+| „Treppenhaus streichen“ (langer Text in Positionen) | 30 | 79 | 20 | 69 |
+| „4930“ (Ziffern, ein Konto in jeder Buchung) | 62 | 114 | 6 | 18 |
+| „1.190,00“ (Betrag) | 30 | 41 | 5 | 7 |
+| „14.11.2024“ (Datum) | 46 | 97 | 4 | 6 |
+| „xyzxyz“ (kein Treffer) | 28 | 75 | 3 | 6 |
+| „Objekt Nord“, Steuerberatung | 15 | 18 | 15 | 65 |
 
-Vorher durchsuchte die Suche keine Positionen; „Objekt Nord“ fand dort also nichts, und die Steuerberatung fragte weniger ab. Die Zeit ging vor allem an drei Stellen verloren: Datum ohne Index bei Rechnungen und Belegen, das `OR` mit Unterabfrage bei Kontakten und Rechnungen, und das Sammeln aller Buchungen eines häufigen Kontos.
+Vorher durchsuchte die Suche keine Positionen; „Objekt Nord“ fand dort also nichts, und die Steuerberatung fragte weniger ab. Teilen sich App und Datenbank insgesamt nur 2 CPUs, lag `main` bei den Ziffern bis 249 ms. Die Zeit ging vor allem an drei Stellen verloren: Datum ohne Index bei Rechnungen und Belegen, das `OR` mit Unterabfrage bei Kontakten und Rechnungen, und das Sammeln aller Buchungen eines häufigen Kontos.
 
 **Neu bewerten,** wenn eines davon eintritt:
 

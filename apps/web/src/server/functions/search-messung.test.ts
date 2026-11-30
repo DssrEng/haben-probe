@@ -6,8 +6,8 @@ import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
 /*
  * Messung der Schnellsuche mit den Mengen aus #617 (#1051): Bleibt das p95 unter 100 ms, bleibt die Suche in PostgreSQL
- * (docs/adr/suche-postgres.md). Läuft nur mit HABEN_SUCHMESSUNG=1, weil das Anlegen der Daten und die Läufe Minuten
- * dauern; die Tabelle mit den Werten steht danach in der Ausgabe.
+ * (docs/adr/suche-postgres.md). Läuft nur mit HABEN_SUCHMESSUNG=1, weil das Anlegen der Daten und die Läufe ein bis
+ * zwei Minuten dauern; die Tabelle mit den Werten steht danach in der Ausgabe.
  */
 
 const LAEUFE = 40;
