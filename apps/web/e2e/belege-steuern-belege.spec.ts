@@ -1501,6 +1501,17 @@ test("Leistungszeitraum: zwei Felder am Beleg, gespeichert und wieder angezeigt 
   await expect(page.getByLabel("Leistung bis")).toHaveValue(day(-9));
 });
 
+/**
+ * Letzter Tag des zweiten Monatsabschnitts ab `von` (§ 188 Abs. 2 und 3 BGB, wie teilleistungsmonate in @haben/core):
+ * Teilleistungen je Monat gehen nur mit ganzen Abschnitten.
+ */
+function zweiMonateAb(von: string): string {
+  const [jahr, monat, tag] = von.split("-").map(Number) as [number, number, number];
+  const ziel = monat + 1; // Monatsindex ab 0: zwei Monate nach `von`
+  const letzter = new Date(Date.UTC(jahr, ziel + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(jahr, ziel, tag > letzter ? letzter : tag - 1)).toISOString().slice(0, 10);
+}
+
 test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über mehrere Monate, gespeichert, nach dem Buchen gesperrt (#2182)", async ({
   browser,
 }) => {
@@ -1523,9 +1534,9 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
   await waehleKategorie(page.getByLabel("Kategorie"), "software");
   await page.getByLabel("Netto", { exact: true }).fill("300,00");
   await weitereAngabenOeffnen(page);
-  // Rund zwei Monate: Die Teilleistungen enden in verschiedenen Monaten
+  // Zwei ganze Monatsabschnitte: Die Teilleistungen enden in verschiedenen Monaten
   await page.getByLabel("Leistung von").fill(day(-80));
-  await page.getByLabel("Leistung bis").fill(day(-20));
+  await page.getByLabel("Leistung bis").fill(zweiMonateAb(day(-80)));
   const haekchen = page.getByRole("checkbox", { name: /^Teilleistungen je Monat/ });
   const schuldner = page.getByRole("combobox", { name: /^Wer schuldet die Umsatzsteuer/ });
   // Ohne § 13b, beim Drittland und mit einem Zeitraum in nur einem Monat ändert es nichts und fehlt

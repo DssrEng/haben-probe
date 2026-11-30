@@ -242,12 +242,13 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Teilleistungen je Monat (#2182)", 
     await expect(documents.bookDocument(actor, gutschrift)).rejects.toThrow(/Teilleistungen.*Gutschrift/);
   });
 
-  it("Schemafehler: Häkchen ohne EU-Leistung, ohne Zeitraum, in nur einem Monat oder mit mehr als 60 Teilleistungen", async () => {
+  it("Schemafehler: Häkchen ohne EU-Leistung, ohne Zeitraum, in nur einem Monat, ohne ganze Monate oder mit mehr als 60 Teilleistungen", async () => {
     await f.firma();
     const fehler = /teilleistungen13b/;
     await expect(f.beleg({ datum: "2026-04-05", ...abo, rc: "drittland", entwurf: true })).rejects.toThrow(fehler);
     await expect(f.beleg({ datum: "2026-04-05", ...abo, von: null, entwurf: true })).rejects.toThrow(fehler);
     await expect(f.beleg({ datum: "2026-04-05", ...abo, von: "2026-01-15", bis: "2026-02-10", entwurf: true })).rejects.toThrow(fehler);
+    await expect(f.beleg({ datum: "2026-04-05", ...abo, von: "2026-01-15", bis: "2026-03-31", entwurf: true })).rejects.toThrow(/ganze Monate/);
     await expect(f.beleg({ datum: "2026-04-05", ...abo, von: "2026-01-01", bis: "2031-01-31", entwurf: true })).rejects.toThrow(fehler);
     // 60 Monate gehen
     await f.beleg({ datum: "2026-04-05", ...abo, von: "2026-01-01", bis: "2030-12-31", entwurf: true });

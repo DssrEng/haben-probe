@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentFields } from "./-beleg-felder.ts";
-import { type DocumentFigures, documentInput } from "./-beleg-pruefung.ts";
+import { type DocumentFigures, documentFieldErrors, documentInput } from "./-beleg-pruefung.ts";
 
 // Ein gesetztes, dann ausgeblendetes Häkchen „Teilleistungen je Monat“ schickt das Formular als „nein“ (sonst lehnt das
 // Schema des Servers das Speichern ab)
@@ -25,5 +25,10 @@ describe("documentInput: Teilleistungen je Monat (#2182)", () => {
     const gutschrift = { ...zahlen, gross: -30_000 } as DocumentFigures;
     expect(documentInput(felder("eu", "2026-01-01", "2026-03-31"), usd, false, []).teilleistungen13b).toBe(false);
     expect(documentInput(felder("eu", "2026-01-01", "2026-03-31"), gutschrift, false, []).teilleistungen13b).toBe(false);
+  });
+
+  it("zeigt am Häkchen, wenn der Zeitraum nicht aus ganzen Monaten besteht", () => {
+    expect(documentFieldErrors(felder("eu", "2026-01-15", "2026-04-14"), [], [], zahlen).teilleistungen13b).toBeNull();
+    expect(documentFieldErrors(felder("eu", "2026-01-15", "2026-03-31"), [], [], zahlen).teilleistungen13b).toMatch(/am 14\.03\.2026 oder am 14\.04\.2026/);
   });
 });

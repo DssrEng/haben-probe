@@ -191,6 +191,19 @@ describe("Wann das Häkchen „Teilleistungen je Monat“ geht (#2182)", () => {
     expect(teilleistungenProblem({ ...abo, von: "2026-01-15", bis: "2026-02-10" })).toMatch(/mehrere Monate/);
     expect(teilleistungenProblem({ ...abo, bis: "2031-01-31" })).toMatch(/Mehr als 60 Teilleistungen gehen nicht/);
   });
+
+  // Entscheidung des Maintainers: Haben verteilt gleichmäßig, ein angebrochener letzter Monat bekäme sonst einen vollen Teil
+  it("nur ganze Monatsabschnitte ab „Leistung von“", () => {
+    expect(teilleistungenProblem({ ...abo, von: "2026-01-15", bis: "2026-04-14" })).toBeNull();
+    expect(teilleistungenProblem({ ...abo, von: "2026-01-31", bis: "2026-03-30" })).toBeNull();
+    expect(teilleistungenProblem({ ...abo, von: "2026-01-15", bis: "2026-03-31" })).toBe(
+      "Teilleistungen je Monat brauchen ganze Monate ab „Leistung von“: „Leistung bis“ am 14.03.2026 oder am 14.04.2026.",
+    );
+    // Ein Monat davor wäre nur eine Teilleistung; dann nennt die Meldung nur das Ende danach
+    expect(teilleistungenProblem({ ...abo, von: "2026-01-15", bis: "2026-03-05" })).toBe(
+      "Teilleistungen je Monat brauchen ganze Monate ab „Leistung von“: „Leistung bis“ am 14.03.2026.",
+    );
+  });
 });
 
 // Was bis zum Ende eines Monats entstanden ist, wird nicht wieder weniger (Rundung von Zahlung und Plan)
