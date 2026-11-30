@@ -57,6 +57,7 @@ function createAuth() {
         ssoRole: { type: "string", input: false, required: false },
         ssoCheckedAt: { type: "date", input: false, required: false },
         ssoExpiresAt: { type: "date", input: false, required: false },
+        loginMethod: { type: "string", input: false, required: false },
       },
     },
     // Nur die erste Zeile der festen Meldung: Argumente und Folgezeilen können SQL-Parameter und Sitzungstokens enthalten
@@ -145,7 +146,7 @@ function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHoo
             if (state?.passwordLoginDisabled && ctx?.path === "/sign-in/email") throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
             // Ein gesperrter Zugang bekommt keine Sitzung, auch nicht mit Passkey
             if (!state?.role || state.locked) throw forbidden("Dieser Zugang ist gesperrt.");
-            return { data: { ...session, oidcIssuer: null, ssoRole: null, ssoCheckedAt: null, ssoExpiresAt: null } };
+            return { data: { ...session, oidcIssuer: null, ssoRole: null, ssoCheckedAt: null, ssoExpiresAt: null, loginMethod: loginMethod(ctx?.path) } };
           },
           // Jede Anmeldung steht im Audit-Log, mit der wirksamen Rolle und Art
           after: async (session, ctx) => {

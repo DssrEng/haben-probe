@@ -2647,6 +2647,13 @@
       "when": 1796072354768,
       "tag": "0377_nur_passkey_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1796073469550,
+      "tag": "0378_sitzung_anmeldeart",
+      "breakpoints": true
     }
   ]
 }

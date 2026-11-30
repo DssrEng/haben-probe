@@ -5,7 +5,10 @@ import { PASSKEYS_NUR_PASSKEY } from "../lib/passwort.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 
 /** Satz über dem Knopf: was die offene Anmeldung mit Passwort bedeutet und was zum Abschalten fehlt */
-export function nurPasskeyHinweis(passkeys: number): string {
+export function nurPasskeyHinweis(passkeys: number, mitPasskey: boolean): string {
+  if (passkeys >= PASSKEYS_NUR_PASSKEY && !mitPasskey) {
+    return "Melde dich einmal mit einem Passkey an, dann kannst du die Anmeldung mit Passwort abschalten. So ist sicher, dass einer an dieser Adresse geht.";
+  }
   if (passkeys >= PASSKEYS_NUR_PASSKEY) {
     return "Solange die Anmeldung mit Passwort offen ist, ist dein Zugang nur so sicher wie das Passwort. Meldest du dich nur mit Passkey an, schalte sie ab.";
   }
@@ -47,12 +50,15 @@ async function schalten(nurPasskey: boolean): Promise<void> {
 export function NurPasskey({
   passkeys,
   nurPasskey,
+  mitPasskey,
   role,
   busy,
   run,
 }: {
   passkeys: number;
   nurPasskey: boolean;
+  /** Die Sitzung wurde per Passkey eröffnet; sonst lässt sich nicht abschalten */
+  mitPasskey: boolean;
   role: Rolle;
   busy: boolean;
   run: (work: () => Promise<void>, success?: string) => Promise<unknown>;
@@ -60,7 +66,7 @@ export function NurPasskey({
   const router = useRouter();
   const [fragen, setFragen] = useState(false);
   const hinweisId = useId();
-  const moeglich = passkeys >= PASSKEYS_NUR_PASSKEY;
+  const moeglich = passkeys >= PASSKEYS_NUR_PASSKEY && mitPasskey;
   // Nach dem Wiederzulassen verschwindet der Knopf; der Fokus geht auf den, der an seine Stelle tritt
   // (erst nach der Sperre durch busy, ein gesperrter Knopf nimmt keinen Fokus an)
   const abschalten = useRef<HTMLButtonElement>(null);
@@ -102,7 +108,7 @@ export function NurPasskey({
       ) : (
         <>
           <p id={hinweisId} className="small muted" style={{ margin: 0 }}>
-            {nurPasskeyHinweis(passkeys)}
+            {nurPasskeyHinweis(passkeys, mitPasskey)}
           </p>
           <div className="actions">
             <button ref={abschalten} type="button" className="btn" disabled={busy || !moeglich} aria-describedby={hinweisId} onClick={() => setFragen(true)}>
@@ -118,7 +124,7 @@ export function NurPasskey({
         onConfirm={() =>
           void run(async () => {
             await schalten(true);
-            window.location.assign("/login");
+            window.location.assign("/login?hinweis=nur-passkey");
           })
         }
         onClose={() => setFragen(false)}
