@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { auswahlTaste, type Getippt, sprungStart, sprungZiel, tipptNoch, weiterTippen, type Zeile } from "../lib/optionsliste.ts";
 import {
   alleEintraege,
@@ -110,9 +110,7 @@ export function Auswahl({
   const onKeyDown = useAuswahlTasten(liste, zeilen, gewaehlt);
 
   const anzeige = eintraege[gewaehlt]?.label ?? value;
-  // Die Liste gibt es nur offen im Browser; ihr Name kommt dann aus dem Label von Field. Ein Verweis per aria-labelledby
-  // auf dasselbe Label fände getByLabel bei offener Liste zweimal
-  const feldname = label ?? (liste.offen && id ? (document.getElementById(`${id}-label`)?.textContent ?? "") : "");
+  const feldname = useFeldname(id, label, liste.offen);
   return (
     <div ref={huelle} className={className ? `auswahl ${className}` : "auswahl"} style={feldEndeStil(symbole)}>
       <button
@@ -132,6 +130,11 @@ export function Auswahl({
         disabled={disabled}
         className="auswahl-knopf"
         onKeyDown={onKeyDown}
+        // Die Leertaste wählt schon beim Drücken; löste ein Browser beim Loslassen noch einen Klick aus, ginge die Liste
+        // gleich wieder auf oder zu
+        onKeyUp={(event) => {
+          if (event.key === " ") event.preventDefault();
+        }}
         onClick={(event) => {
           if (vomLabel.current) {
             vomLabel.current = false;
@@ -167,6 +170,18 @@ export function Auswahl({
       )}
     </div>
   );
+}
+
+/**
+ * Der Name der offenen Liste kommt aus dem Label von `Field` (`<id>-label`), gelesen nach dem Öffnen statt im Render. Ein
+ * Verweis per aria-labelledby auf dasselbe Label fände getByLabel bei offener Liste zweimal
+ */
+function useFeldname(id: string | undefined, label: string | undefined, offen: boolean): string {
+  const [ausLabel, setAusLabel] = useState("");
+  useLayoutEffect(() => {
+    if (offen && !label && id) setAusLabel(document.getElementById(`${id}-label`)?.textContent ?? "");
+  }, [offen, label, id]);
+  return label ?? (offen ? ausLabel : "");
 }
 
 /**

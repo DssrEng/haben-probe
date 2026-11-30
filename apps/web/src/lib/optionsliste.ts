@@ -180,18 +180,18 @@ export function weiterTippen(bisher: Getippt, zeichen: string, jetzt: number): G
 export const tipptNoch = (bisher: Getippt, jetzt: number) => bisher.text !== "" && jetzt - bisher.zeit <= TIPP_PAUSE_MS;
 
 /**
- * Eintrag, dessen Bezeichnung mit dem Getippten beginnt; -1 heißt: keiner. Ein einzelner Buchstabe sucht ab dem Eintrag
- * nach dem aktiven, so springt wiederholtes Drücken derselben Taste („r“, „r“) durch alle passenden. Mehr Zeichen suchen
- * ab dem aktiven, damit „re“ nach „r“ auf demselben Eintrag bleibt, wenn er passt. Verglichen wird wie in der Suche der
- * Combobox: „ä“ findet sich mit „a“.
- */
-/**
  * Ab wo der Sprung per Buchstabe sucht: offen ab der aktiven Option, geschlossen ab der gewählten. Steht die Tastatur auf
  * einer Aktion der Fußzeile, ab der ersten Option, damit der erste passende Eintrag gewinnt.
  */
 export const sprungStart = ({ offen, aktiv, gewaehlt, anzahl }: { offen: boolean; aktiv: number; gewaehlt: number; anzahl: number }) =>
   !offen ? gewaehlt : aktiv < anzahl ? aktiv : -1;
 
+/**
+ * Eintrag, dessen Bezeichnung mit dem Getippten beginnt; -1 heißt: keiner. Ein einzelner Buchstabe sucht ab dem Eintrag
+ * nach dem aktiven, so springt wiederholtes Drücken derselben Taste („r“, „r“) durch alle passenden. Mehr Zeichen suchen
+ * ab dem aktiven, damit „re“ nach „r“ auf demselben Eintrag bleibt, wenn er passt. Verglichen wird wie in der Suche der
+ * Combobox: „ä“ findet sich mit „a“.
+ */
 export function sprungZiel(labels: readonly string[], aktiv: number, text: string): number {
   const anzahl = labels.length;
   if (anzahl === 0 || text === "") return -1;

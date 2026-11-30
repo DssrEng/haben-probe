@@ -11,7 +11,10 @@ export interface OptionsEintrag {
   /** Satz unter der Bezeichnung, vorgelesen als Beschreibung (aria-describedby), nicht als Name */
   beschreibung?: ReactNode;
   gewaehlt?: boolean;
-  /** Gesperrt mit Grund: Der Eintrag bleibt sichtbar und ansteuerbar, der Grund wird vorgelesen und darf einen Link enthalten */
+  /**
+   * Gesperrt mit Grund: Der Eintrag bleibt sichtbar und ansteuerbar, der Grund wird vorgelesen. Nur Text, kein Link: Der
+   * Fokus bleibt am Feld und Tab schließt die Liste, die Tastatur erreichte einen Link nie
+   */
   gesperrt?: ReactNode;
   className?: string;
 }
@@ -329,9 +332,13 @@ function useLage() {
     const popup = ref.current;
     const feld = popup?.parentElement;
     if (!popup || !feld) return;
-    // Die Obergrenze aus dem CSS, gelesen bevor die gemessene Höhe am Element steht
-    const hoechstens = Number.parseFloat(getComputedStyle(popup).maxHeight) || Number.POSITIVE_INFINITY;
     const messen = () => {
+      // Die Obergrenze aus dem CSS (etwa 70dvh) ändert sich mit dem Fenster, beim Drehen des Handys: ohne die gemessene
+      // Höhe am Element lesen, gleich danach steht sie wieder dort, ohne dass der Browser dazwischen zeichnet
+      const gemessen = popup.style.maxHeight;
+      popup.style.maxHeight = "";
+      const hoechstens = Number.parseFloat(getComputedStyle(popup).maxHeight) || Number.POSITIVE_INFINITY;
+      popup.style.maxHeight = gemessen;
       const naechste = messeLage(popup, feld, hoechstens);
       setLage((bisher) => (bisher?.oben === naechste.oben && bisher.maxHeight === naechste.maxHeight ? bisher : naechste));
     };

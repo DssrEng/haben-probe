@@ -1,4 +1,4 @@
-import { formatDecimal, formatEuro, parseEuro, TAX_TREATMENTS } from "@haben/core";
+import { formatDecimal, formatEuro, outgoingTaxIssues, parseEuro, TAX_TREATMENTS } from "@haben/core";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { day, YEAR } from "./daten.ts";
@@ -136,6 +136,9 @@ for (const editor of editors) {
   }
 }
 
+/** Text als RegExp, die ihn wörtlich irgendwo in der Beschreibung findet */
+const wortlaut = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
 /**
  * Abstand in px zwischen der Mitte des Symbols vor dem Grund und der Mitte der Großbuchstaben in der ersten Zeile des
  * Grunds: Grundlinie minus halbe Versalhöhe, gemessen mit einem leeren Element der Höhe 1cap auf der Grundlinie.
@@ -153,7 +156,7 @@ async function symbolVersatz(zeile: Locator): Promise<number> {
   });
 }
 
-test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert, alter Wert gesperrt mit Grund, Tastatur und axe", async () => {
+test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Ausgeschlossenes gesperrt mit Grund, alter Wert schon geschlossen als Fehler, Tastatur und axe", async () => {
   await newDraft(editors[0]);
   // Ein alter Entwurf mit einer Behandlung, die zur Kleinunternehmerregelung nicht mehr passt
   const id = await saveAndReopen(editors[0]);
@@ -165,22 +168,32 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert
   const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
   const ku = TAX_TREATMENTS.kleinunternehmer.label;
   const aktiv = async () => page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`);
+  const grund = outgoingTaxIssues("ig_lieferung", null, true)[0]!;
   await expect(feld).toHaveAttribute("aria-haspopup", "listbox");
+  // Schon geschlossen ist das Feld ungültig, der Fehler steht direkt darunter, im Wortlaut des Grunds in der Liste
+  await expect(feld).toHaveAttribute("aria-invalid", "true");
+  await expect(feld).toHaveAccessibleDescription(wortlaut(grund));
   await feld.click();
   const liste = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
   for (const gruppe of ["Inland", "EU", "Außerhalb der EU"]) await expect(liste.getByRole("group", { name: gruppe, exact: true })).toBeVisible();
-  await expect(liste.getByRole("option", { name: ku, exact: true })).toHaveAccessibleDescription("Ohne Umsatzsteuer, als Kleinunternehmer.");
-  // Was die Firmeneinstellung ausschließt, fehlt; der alte Wert steht gesperrt mit Grund da
-  for (const fehlt of ["regulaer", "bauleistung_13b", "ausfuhr"] as const) {
-    await expect(liste.getByRole("option", { name: TAX_TREATMENTS[fehlt].label, exact: true })).toHaveCount(0);
+  await expect(liste.getByRole("option", { name: ku, exact: true })).toHaveAccessibleDescription(
+    "Die Rechnung weist keine Umsatzsteuer aus, weil du die Kleinunternehmerregelung nutzt.",
+  );
+  // Was die Firmeneinstellung ausschließt, steht gesperrt mit Grund da, damit man es findet und weiß, warum
+  for (const aus of ["regulaer", "bauleistung_13b", "ausfuhr"] as const) {
+    const option = liste.getByRole("option", { name: TAX_TREATMENTS[aus].label, exact: true });
+    await expect(option).toHaveAttribute("aria-disabled", "true");
+    await expect(option).toHaveAccessibleDescription(wortlaut(`Hinweis: ${outgoingTaxIssues(aus, null, true)[0]}`));
   }
   const alt = liste.getByRole("option", { name: ig, exact: true });
   await expect(alt).toHaveAttribute("aria-selected", "true");
   await expect(alt).toHaveAttribute("aria-disabled", "true");
   // Der Grund wird als Hinweis vorgelesen, abgesetzt von der Beschreibung
-  await expect(alt).toHaveAccessibleDescription(/^Ware an ein Unternehmen .*Lieferung\. Hinweis: Nicht mit der Kleinunternehmerregelung\.$/);
+  await expect(alt).toHaveAccessibleDescription(
+    `Ware an ein Unternehmen mit USt\u2011IdNr. in einem anderen EU-Land, steuerfrei mit Nachweis der Lieferung. Hinweis: ${grund}`,
+  );
   // Der Grund steht grau wie die Beschreibung, nicht in Warnfarbe
-  const zeile = liste.locator(".combobox-option.gesperrt");
+  const zeile = liste.locator(".combobox-option.gesperrt").filter({ hasText: ig });
   await expect(zeile).toHaveCount(1);
   const farbe = (klasse: string) => zeile.locator(klasse).evaluate((el) => getComputedStyle(el).color);
   expect(await farbe(".optionsliste-grund")).toBe(await farbe(".optionsliste-beschreibung"));
@@ -205,7 +218,7 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert
 
   // Esc schließt ohne Übernahme, der Fokus bleibt am Knopf
   await feld.press("End");
-  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.drittland.label);
+  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.ausfuhr.label);
   await feld.press("Escape");
   await expect(liste).toHaveCount(0);
   await expect(feld).toHaveText(ig);
@@ -217,9 +230,10 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Einstellung filtert
   await feld.press("Enter");
   await expect(feld).toHaveText(TAX_TREATMENTS.steuerfrei.label);
   await expect(page.getByLabel("Befreiungsvorschrift", { exact: true })).toBeVisible();
-  // Der alte Wert ist danach nicht mehr wählbar und fällt aus der Liste
+  // Danach ist das Feld gültig; der alte Wert bleibt gesperrt in der Liste
+  await expect(feld).not.toHaveAttribute("aria-invalid", "true");
   await feld.click();
-  await expect(liste.getByRole("option", { name: ig, exact: true })).toHaveCount(0);
+  await expect(liste.getByRole("option", { name: ig, exact: true })).toHaveAttribute("aria-disabled", "true");
   await feld.press("Escape");
   await auswaehlen(feld, ku);
 
@@ -246,42 +260,92 @@ test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertas
   const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
   const aktiv = async () => page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`);
   const steht = async (behandlung: keyof typeof TAX_TREATMENTS) => expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS[behandlung].label);
-  // Als Kleinunternehmer: Inland (steuerfrei, kleinunternehmer), EU (reverse_charge, eu_sonstige), außerhalb (drittland)
+  // Als Kleinunternehmer: Inland (kleinunternehmer, steuerfrei, gesperrt regulaer und bauleistung_13b),
+  // EU (reverse_charge, eu_sonstige, gesperrt ig_lieferung), außerhalb (drittland, gesperrt ausfuhr)
   await feld.focus();
   await feld.press("ArrowDown");
   await steht("kleinunternehmer");
   await feld.press("ArrowDown");
-  await steht("reverse_charge");
+  await steht("steuerfrei");
   await feld.press("End");
-  await steht("drittland");
+  await steht("ausfuhr");
   await feld.press("ArrowDown");
-  await steht("steuerfrei");
+  await steht("kleinunternehmer");
   await feld.press("ArrowUp");
-  await steht("drittland");
+  await steht("ausfuhr");
   await feld.press("PageUp");
-  await steht("steuerfrei");
+  await steht("kleinunternehmer");
   await feld.press("PageDown");
-  await steht("drittland");
+  await steht("ausfuhr");
   await feld.press("Home");
-  await steht("steuerfrei");
+  await steht("kleinunternehmer");
+  await feld.press("ArrowDown");
   await feld.press(" ");
   await expect(feld).toHaveText(TAX_TREATMENTS.steuerfrei.label);
   await expect(feld).toHaveAttribute("aria-expanded", "false");
 
   await feld.press("ArrowUp");
   await steht("steuerfrei");
-  await feld.press("ArrowDown");
+  await feld.press("ArrowUp");
   await feld.press("Alt+ArrowUp");
   await expect(feld).toHaveText(TAX_TREATMENTS.kleinunternehmer.label);
   await expect(feld).toHaveAttribute("aria-expanded", "false");
 
+  // Über gesperrte Einträge und die Gruppengrenze hinweg
   await feld.press("Enter");
-  await feld.press("ArrowDown");
-  await steht("reverse_charge");
+  for (const behandlung of ["steuerfrei", "regulaer", "bauleistung_13b", "reverse_charge"] as const) {
+    await feld.press("ArrowDown");
+    await steht(behandlung);
+  }
   await feld.press("Tab");
   await expect(feld).toHaveText(TAX_TREATMENTS.reverse_charge.label);
   await expect(feld).not.toBeFocused();
+  // Die Leertaste wählt beim Drücken; auch das Loslassen ist abgefangen, sonst löste ein Browser noch einen Klick aus
+  expect(await feld.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true, cancelable: true })))).toBe(false);
   await auswaehlen(feld, TAX_TREATMENTS.kleinunternehmer.label);
+});
+
+test("Auswahl Umsatzsteuer: Ändert sich die Fensterhöhe bei offener Liste, gilt ihre neue Höchsthöhe", async () => {
+  await newDraft(editors[0]);
+  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const popup = page.locator(".auswahl .combobox-popup");
+  try {
+    await feld.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 80));
+    await feld.click();
+    await expect(popup).toBeVisible();
+    // Etwa ein Handy, das man dreht: höchstens 70dvh (styles.css), nicht die Grenze vom Öffnen
+    await page.setViewportSize({ width: 1440, height: 560 });
+    await expect.poll(async () => (await popup.boundingBox())!.height).toBeLessThanOrEqual(0.7 * 560 + 1);
+    await feld.press("Escape");
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  }
+});
+
+test("Auswahl Umsatzsteuer: axe bei offener Liste auch dunkel und am Handy", async () => {
+  const faelle = [
+    { modus: "dunkel", groesse: { width: 1440, height: 1000 } },
+    { modus: "hell", groesse: HANDY },
+    { modus: "dunkel", groesse: HANDY },
+  ] as const;
+  try {
+    for (const { modus, groesse } of faelle) {
+      await test.step(`${modus}, ${groesse.width}px`, async () => {
+        await page.setViewportSize(groesse);
+        await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+        await newDraft(editors[0]);
+        await expect(page.locator("html")).toHaveAttribute("data-mode", modus === "dunkel" ? "dark" : "light");
+        const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+        await feld.click();
+        await expect(page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })).toBeVisible();
+        expect(await axeVerstoesse(page)).toEqual([]);
+        await feld.press("Escape");
+      });
+    }
+  } finally {
+    await page.evaluate(() => localStorage.setItem("haben-modus", "hell"));
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  }
 });
 
 test("Auswahl Umsatzsteuer: Klick daneben schließt die Liste, auch wenn der Klick den Knopf nicht fokussiert (Safari)", async () => {
