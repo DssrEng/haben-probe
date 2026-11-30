@@ -176,7 +176,7 @@ export function Combobox<T>({
         }}
       />
       <FeldEnde symbole={symbole} />
-      {popup && <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} tastatur={tastatur} commit={commit} />}
+      {popup && <ComboboxPopup {...{ listId, options, createRow, active, total, tastatur, commit }} onUeberfahren={setMoved} />}
     </div>
   );
 }
@@ -190,6 +190,7 @@ function ComboboxPopup({
   total,
   tastatur,
   commit,
+  onUeberfahren,
 }: {
   listId: string;
   /** Die gezeigten Treffer, höchstens total */
@@ -200,6 +201,8 @@ function ComboboxPopup({
   /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach Klick oder Maus nur die Tönung */
   tastatur: boolean;
   commit: (row: number) => void;
+  /** Die Maus überfährt einen Treffer: Er wird der aktive wie in der Auswahl, damit nur eine Zeile markiert ist und Enter sie übernimmt */
+  onUeberfahren: (row: number) => void;
 }) {
   const eintraege: OptionsEintrag[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, gewaehlt: option.selected }));
   // Die Zeile zum Anlegen ist hier eine Option am Ende der Treffer, ihr Schlüssel kann keinem Treffer gleichen
@@ -212,6 +215,7 @@ function ComboboxPopup({
       aktiv={active}
       tastatur={tastatur}
       onWaehle={commit}
+      onUeberfahren={onUeberfahren}
       inhalt={(eintrag) =>
         eintrag.key === CREATE_KEY ? (
           <>
