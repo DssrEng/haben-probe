@@ -185,6 +185,18 @@ describe.skipIf(!testDatabaseUrl)("Fällige Freigaben: Öffnen der Voranmeldung,
     const meldungen = await runReadOnly(() => umsatzsteuer.freigabenVorDerVoranmeldung("2027-02-10"));
     expect(meldungen).toEqual([expect.objectContaining({ tone: "warn", text: expect.stringMatching(/^1 fällige Umbuchung .* steht noch aus/) })]);
     expect(await freigaben(id)).toEqual([]);
+    // Die KI-Werkzeuge buchen ebenso nichts und warnen gleich (Entscheidung von Thomas)
+    const { MCP_TOOLS } = await import("../mcp/tools.ts");
+    for (const name of ["umsatzsteuer_voranmeldung", "ustva_ausfuellliste"]) {
+      const ergebnis = (await MCP_TOOLS.find((t) => t.name === name)!.run({ zeitraum: "2027-01" }, { today: "2027-02-10" })) as {
+        vorpruefung: { hinweis: string }[];
+      };
+      expect(
+        ergebnis.vorpruefung.map((v) => v.hinweis),
+        name,
+      ).toContainEqual(expect.stringMatching(/^1 fällige Umbuchung .* steht noch aus/));
+    }
+    expect(await freigaben(id)).toEqual([]);
     // Der Inhaber öffnet sie: gebucht, keine Warnung mehr
     expect(await umsatzsteuer.freigabenVorDerVoranmeldung("2027-02-10")).toEqual([]);
     expect(await runReadOnly(() => umsatzsteuer.freigabenVorDerVoranmeldung("2027-02-10"))).toEqual([]);

@@ -91,23 +91,29 @@ async function gesperrtIn(tx: Tx): Promise<Gesperrt> {
 }
 
 /**
+ * Was an fälligen Freigaben aussteht, als Warnung, ohne zu buchen: für den Lesezugriff der Steuerberatung und die
+ * KI-Werkzeuge zur Voranmeldung (Entscheidung von Thomas, #2231: ein Lesewerkzeug bucht nichts).
+ */
+export async function ausstehendeFreigaben(heute: string): Promise<PreflightIssue[]> {
+  let n = 0;
+  for (const id of await kandidaten(db, vorjahrVon(heute), heute)) if (await steht(id, heute)) n += 1;
+  if (n === 0) return [];
+  return [
+    {
+      tone: "warn",
+      text: `${n} fällige ${n === 1 ? "Umbuchung vom Zwischenkonto steht" : "Umbuchungen vom Zwischenkonto stehen"} noch aus; ihre Steuer fehlt in der Voranmeldung, bis der stündliche Lauf sie bucht oder der Inhaber die Voranmeldung öffnet.`,
+      link: "/belege",
+    },
+  ];
+}
+
+/**
  * Vor dem Anzeigen der Voranmeldung und ihres Abgleichs: fällige Freigaben nachholen, falls der stündliche Lauf ausfiel,
  * wie er datiert auf ihren Tag. Was sich nicht buchen ließ, kommt als Meldung in die Vorprüfung. Mit Lesezugriff
  * (Steuerberatung) bucht Haben nichts, sondern warnt, was aussteht. `lauf` nur für Tests.
  */
 export async function freigabenVorDerVoranmeldung(heute: string, lauf = runDueFreigaben): Promise<PreflightIssue[]> {
-  if (isReadOnly()) {
-    let n = 0;
-    for (const id of await kandidaten(db, vorjahrVon(heute), heute)) if (await steht(id, heute)) n += 1;
-    if (n === 0) return [];
-    return [
-      {
-        tone: "warn",
-        text: `${n} fällige ${n === 1 ? "Umbuchung vom Zwischenkonto steht" : "Umbuchungen vom Zwischenkonto stehen"} noch aus; ihre Steuer fehlt in der Voranmeldung, bis der stündliche Lauf sie bucht oder der Inhaber die Voranmeldung öffnet.`,
-        link: "/belege",
-      },
-    ];
-  }
+  if (isReadOnly()) return ausstehendeFreigaben(heute);
   const { fehler } = await lauf(heute);
   return fehler.map((text) => ({
     tone: "warn",

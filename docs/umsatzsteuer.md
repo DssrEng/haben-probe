@@ -379,7 +379,7 @@ Solange die Anmeldung nicht gesendet ist, prüft Haben, was im Monat noch fehlt 
 | Regulär besteuerte Umsätze zu 0 % | Warnung | Im Monat gibt es regulär besteuerte Umsätze zu 0 %, die Haben nicht meldet. Ist es Reverse Charge, eine Leistung ins Drittland oder steuerfrei, stellst du das an der Rechnung ein. |
 | Im Journal passt etwas nicht | Warnung | Eine Buchung im Zeitraum, deren Steuer nicht zur Bemessungsgrundlage passt (Verprobung), oder die gesendete ZM des Quartals passt nicht zu Kz 21 bzw. 41, mit beiden Beträgen. Was verglichen wird, steht unter [Abgleich im Journal](buchhaltung.md#abgleich-im-journal). Der Link führt zu den Konten. |
 | Eine fällige Umbuchung vom Zwischenkonto ließ sich nicht buchen | Warnung | Beim Öffnen holt Haben Umbuchungen geparkter Steuer nach, deren Tag erreicht ist; eine ließ sich nicht buchen, ihre Steuer fehlt in der Voranmeldung. |
-| … fällige Umbuchungen vom Zwischenkonto stehen noch aus | Warnung | Nur im [Zugang der Steuerberatung](steuerberatung.md): Er bucht beim Öffnen nichts. Die Steuer fehlt, bis der stündliche Lauf sie bucht oder der Inhaber die Voranmeldung öffnet. |
+| … fällige Umbuchungen vom Zwischenkonto stehen noch aus | Warnung | Im [Zugang der Steuerberatung](steuerberatung.md) und in den [KI-Werkzeugen](ki-assistenten.md) zur Voranmeldung: Sie buchen nichts. Die Steuer fehlt, bis der stündliche Lauf sie bucht oder der Inhaber die Voranmeldung öffnet. |
 | Bitte prüfen: Vorsteuer … | Hinweis | Die Vorsteuer eines Belegs weicht von Netto mal Satz ab, meist weil der Lieferant je Position rundet. |
 
 Verrechnete und als [privat gekennzeichnete](bank.md#privates-konto-umsätze-ohne-buchungsart) Bankumsätze zählen bei Ein- und Ausgängen nicht.
