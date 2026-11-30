@@ -1,8 +1,13 @@
-import { cancellationProblem } from "@haben/core";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { cancellationProblem, formatEuro, type TaxBreakdown, type TaxShare } from "@haben/core";
+import { and, eq, gt, inArray, ne } from "drizzle-orm";
+import { formatDate } from "../../../lib/format.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { today } from "../../today.ts";
 import { deductedElsewhere } from "./advance-deductions.ts";
-import type { Invoice } from "./invoices.ts";
+import { correctionBasis } from "./invoice-taxes.ts";
+import { listInvoices, type Invoice } from "./invoices.ts";
+import { korrekturAusGesamtstand } from "./korrektur-gesamtstand.ts";
+import { invoiceEntgeltWrittenOff } from "./zahlungsstand.ts";
 
 /* Was gegen Storno oder Korrektur einer Rechnung spricht; geprüft beim Anlegen und beim Festschreiben */
 
@@ -27,19 +32,139 @@ export async function originalProblem(original: Invoice, q: Db | Tx = db, of?: I
   return cancellationProblem(original, { cancelled: Boolean(storno), deductedIn }, kinds);
 }
 
-/** Mehrere Korrekturen zusammen mindern eine Rechnung höchstens bis auf 0, netto (die Steuer rundet jeder Beleg für sich) */
+/**
+ * Mehrere Korrekturen zusammen mindern eine Rechnung höchstens bis auf 0. Gerechnet wird das Netto in der Währung der
+ * Rechnung: Die Steuer folgt daraus (Gesamtstand, #2079), der Euro-Betrag rundet je Beleg; das Netto entscheidet.
+ *
+ * Ist ein Teil als Skonto oder Forderungsausfall ausgebucht, mindern sie höchstens bis auf diesen Teil (#2121): Die
+ * Ausbuchung hat Entgelt und Umsatzsteuer dafür schon gemindert (§ 17 Abs. 1 und Abs. 2 Nr. 1 UStG), eine Korrektur
+ * minderte dasselbe Entgelt ein zweites Mal und stünde als Guthaben offen, für das kein Geld geflossen ist. Verglichen
+ * wird brutto in Euro je Steuersatz, den die Korrektur mindert, mit den Anteilen der Ausbuchung, und über alle Sätze
+ * mit dem ausgebuchten Betrag. Eine Kursdifferenz mindert kein Entgelt und zählt nicht.
+ */
 export async function reductionProblem(invoice: Invoice, original: Invoice, q: Db | Tx = db): Promise<string | null> {
   if (invoice.kind !== "korrektur") return null;
-  const [corrections] = await q
-    .select({ net: sql<number>`coalesce(sum(${schema.invoices.net}), 0)::int` })
-    .from(schema.invoices)
-    .where(
-      and(
-        eq(schema.invoices.correctsId, original.id),
-        eq(schema.invoices.kind, "korrektur"),
-        eq(schema.invoices.status, "final"),
-        ne(schema.invoices.id, invoice.id),
-      ),
-    );
-  return original.net + corrections!.net + invoice.net < 0 ? "Die Korrekturen mindern die Rechnung unter 0" : null;
+  const rest = await gesamtstand(invoice, q);
+  if (rest.netto < 0) return "Die Korrekturen mindern die Rechnung unter 0";
+  // Heute und an jedem Tag ab dem Datum der Korrektur, an dem sich der Stand ändert, je mit Korrekturen und Ausbuchungen
+  // bis zu diesem Tag: Eine später aufgehobene Ausbuchung zählt in dem Zeitraum, für den die Korrektur die Umsatzsteuer
+  // mindert (Soll: Monat der Korrektur), und eine rückdatierte Korrektur auch an den Tagen späterer Korrekturen. Heute
+  // zuerst: Nur dann rät die Meldung, die Ausbuchung aufzuheben; geht es nur an einem früheren Tag nicht, nennt sie den
+  // Tag. Seither aufgehoben ist sie nur, wenn heute weniger ausgebucht ist; sonst liegt es an einer späteren Korrektur,
+  // etwa einer, die einen Satz erhöht
+  const ausgebuchtHeute = await invoiceEntgeltWrittenOff(original.id, q);
+  const heute = ausbuchungProblem(rest, ausgebuchtHeute);
+  if (heute) return heute;
+  for (const tag of await stichtage(invoice, original, q)) {
+    const ausgebucht = await invoiceEntgeltWrittenOff(original.id, q, tag);
+    const problem = ausbuchungProblem(await gesamtstandAm(invoice, original, rest, tag, q), ausgebucht, {
+      tag,
+      aufgehoben: ausgebucht.amount > ausgebuchtHeute.amount,
+    });
+    if (problem) return problem;
+  }
+  return rest.netto === 0 ? aufgehobenProblem(original, q) : null;
+}
+
+/**
+ * Deckel für Ausbuchungen, brutto in Euro: je Satz, den die Korrektur mindert, mindestens die Anteile der Ausbuchungen
+ * (ein Satz ohne Anteil bis 0), dazu über alle Sätze mindestens der ausgebuchte Betrag. Brutto, nicht Netto und Steuer
+ * einzeln: Der Anteil der Ausbuchung rundet seine Steuer aus dem Brutto, der Gesamtstand aus dem Netto (#2079); einzeln
+ * verglichen sperrte der Rundungscent die Erstattung genau des gezahlten Betrags. Ein unberührter Satz bleibt, wie er
+ * ist, auch wenn er bei einer Schlussrechnung nach dem Abzug der Abschläge schon unter seinem Anteil liegt.
+ */
+function ausbuchungProblem(
+  rest: Gesamtstand,
+  ausgebucht: { amount: number; shares: TaxShare[] },
+  frueher?: { tag: string; aufgehoben: boolean },
+): string | null {
+  if (ausgebucht.amount <= 0) return null;
+  const unterAnteil = [...rest.mindert].some((rate) => {
+    const stand = rest.jeSatz.get(rate) ?? { base: 0, tax: 0 };
+    const anteil = ausgebucht.shares.find((a) => a.rate === rate) ?? { base: 0, tax: 0 };
+    return stand.base + stand.tax < anteil.base + anteil.tax;
+  });
+  const brutto = [...rest.jeSatz.values()].reduce((sum, stand) => sum + stand.base + stand.tax, 0);
+  if (!unterAnteil && brutto >= ausgebucht.amount) return null;
+  if (frueher) {
+    const datum = frueher.aufgehoben ? "auf den Tag der Aufhebung oder später" : "später";
+    return `Am ${formatDate(frueher.tag)} waren ${formatEuro(ausgebucht.amount)} als Skonto oder Forderungsausfall ausgebucht; ab ihrem Datum dürfen die Korrekturen die Rechnung an keinem Tag brutto unter den damals ausgebuchten Teil mindern, insgesamt und je Steuersatz. Datiere die Korrektur sonst ${datum}`;
+  }
+  return `${formatEuro(ausgebucht.amount)} sind als Skonto oder Forderungsausfall ausgebucht; die Korrekturen dürfen die Rechnung brutto höchstens bis auf den ausgebuchten Teil mindern, insgesamt und je Steuersatz. Hebe sonst zuerst die Ausbuchung auf, ein Skonto zu einer Zahlung im Bankabgleich mit deren Zuordnung, zu einer Bareinnahme mit deren Storno im Kassenbuch`;
+}
+
+/**
+ * Eine Korrektur, die eine noch unbezahlte Rechnung genau aufhebt, ist ein Storno (#877, #2037). Das wird schon beim
+ * Festschreiben abgewiesen, weil der Beleg danach versiegelt ist und nur noch ein Storno der Rechnung hilft.
+ *
+ * Aufgehoben ist die Rechnung, wenn das Netto von Rechnung und allen Korrekturen in der Währung der Rechnung 0 ergibt;
+ * Steuer und Brutto in dieser Währung sind dann ebenfalls 0, weil die Korrektur ihre Steuer aus dem Gesamtstand rechnet
+ * (#2079).
+ * „Nichts bezahlt" heißt offener Rest gleich Rechnungsbetrag, gelesen auf der festgeschriebenen Rechnung (`invoiceOpen`
+ * liefert für einen Entwurf 0); Verrechnungen zählen als Zahlung, ebenso eine als bereits bezahlt ausgestellte Rechnung,
+ * deren Zahlung erst der Bankabgleich zuordnet. Skonto und Forderungsausfall kommen hier nicht an: Bei Netto 0 bliebe
+ * weniger als der ausgebuchte Teil stehen, das weist reductionProblem vorher ab.
+ * Eine Schlussrechnung zieht immer Abschläge ab: Die Korrektur ihres ganzen Rests lässt den Abschlag als Entgelt stehen,
+ * erst ein Storno gibt ihn wieder frei. Sie ist deshalb keine Aufhebung der Leistung.
+ */
+async function aufgehobenProblem(original: Invoice, q: Db | Tx): Promise<string | null> {
+  if (original.variant === "schluss" || original.paymentMethod === "bereits_bezahlt") return null;
+  const [offen] = await listInvoices(today(), original.id, q);
+  if (offen?.open !== original.gross) return null;
+  return "Diese Korrektur hebt die ganze Rechnung auf. Das ist ein Storno: storniere die Rechnung, statt die Korrektur festzuschreiben";
+}
+
+/**
+ * Gesamtstand von Rechnung, festgeschriebenen Korrekturen und dieser Korrektur: Netto in der Währung der Rechnung,
+ * Netto und Steuer je Satz in Euro, dazu die Sätze, die diese Korrektur mindert. Die Korrektur zählt mit den
+ * Steuerzeilen, die das Festschreiben jetzt rechnet, nicht mit den beim Speichern gerechneten: Ist seither eine andere
+ * Korrektur festgeschrieben, weichen diese um Rundungscent ab (#2079).
+ */
+type Gesamtstand = { netto: number; jeSatz: Map<number, { base: number; tax: number }>; mindert: Set<number> };
+
+async function gesamtstand(invoice: Invoice, q: Db | Tx): Promise<Gesamtstand & { eigene: TaxBreakdown[] }> {
+  const { basis, taxes } = await korrekturAusGesamtstand(q, invoice);
+  const netto = [...basis.document.map((t) => t.base), ...taxes.map((t) => t.originalBase ?? t.base)].reduce((s, n) => s + n, 0);
+  const mindert = new Set(taxes.filter((t) => t.base < 0 || t.tax < 0).map((t) => t.rate));
+  return { netto, jeSatz: jeSatzAus([...basis.euro, ...taxes]), mindert, eigene: taxes };
+}
+
+/** Derselbe Stand an einem Tag: Rechnung, Korrekturen bis zu diesem Tag und diese Korrektur */
+async function gesamtstandAm(
+  invoice: Invoice,
+  original: Invoice,
+  rest: Gesamtstand & { eigene: TaxBreakdown[] },
+  tag: string,
+  q: Db | Tx,
+): Promise<Gesamtstand> {
+  const basis = await correctionBasis(q, original.id, invoice.id, tag);
+  return { ...rest, jeSatz: jeSatzAus([...basis.euro, ...rest.eigene]) };
+}
+
+/**
+ * Tage, an denen sich ab dem Datum der Korrektur der Stand ändert: das Datum selbst, spätere festgeschriebene Korrekturen
+ * und spätere Ausbuchungen oder deren Aufhebung (Skonto und Forderungsausfall)
+ */
+async function stichtage(invoice: Invoice, original: Invoice, q: Db | Tx): Promise<string[]> {
+  const i = schema.invoices;
+  const w = schema.writeOffs;
+  const korrekturen = await q
+    .select({ tag: i.issueDate })
+    .from(i)
+    .where(and(eq(i.correctsId, original.id), eq(i.kind, "korrektur"), eq(i.status, "final"), ne(i.id, invoice.id), gt(i.issueDate, invoice.issueDate)));
+  const ausbuchungen = await q
+    .select({ tag: w.date })
+    .from(w)
+    .where(and(eq(w.invoiceId, original.id), inArray(w.kind, ["skonto", "forderungsausfall"]), gt(w.date, invoice.issueDate)));
+  return [...new Set([invoice.issueDate, ...korrekturen.map((r) => r.tag), ...ausbuchungen.map((r) => r.tag)])].sort();
+}
+
+/** Netto und Steuer je Satz, summiert */
+function jeSatzAus(zeilen: TaxBreakdown[]): Map<number, { base: number; tax: number }> {
+  const jeSatz = new Map<number, { base: number; tax: number }>();
+  for (const t of zeilen) {
+    const bisher = jeSatz.get(t.rate) ?? { base: 0, tax: 0 };
+    jeSatz.set(t.rate, { base: bisher.base + t.base, tax: bisher.tax + t.tax });
+  }
+  return jeSatz;
 }

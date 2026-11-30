@@ -1,9 +1,10 @@
 import { discountFromColumns, formatExchangeRate, type UnitLabel } from "@haben/core";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
+import { lineLayout } from "./draft-line.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import { assertCustomer, insertDraft } from "./invoice-drafts.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
@@ -40,6 +41,16 @@ export async function findInvoiceByReference(reference: ExternalReference): Prom
     .from(schema.invoices)
     .where(and(eq(schema.invoices.externalSource, reference.externalSource), eq(schema.invoices.externalId, reference.externalId)));
   return invoice ?? null;
+}
+
+/** Alle Quellen, aus denen schon Rechnungen kommen, für die Wahl beim Recht rechnungen:festschreiben (#1918) */
+export async function externalInvoiceSources(): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ source: schema.invoices.externalSource })
+    .from(schema.invoices)
+    .where(isNotNull(schema.invoices.externalSource))
+    .orderBy(asc(schema.invoices.externalSource));
+  return rows.flatMap((row) => (row.source ? [row.source] : []));
 }
 
 /**
@@ -122,6 +133,7 @@ export function draftInputOf(invoice: Invoice, lines: InvoiceLine[]): DraftInput
         taxRate: line.taxRate as 1900 | 700 | 0,
         discount: discountFromColumns(line.discountPercent, line.discountAmount),
         arbeitskosten: line.arbeitskosten,
+        ...lineLayout(line),
       })),
   };
 }

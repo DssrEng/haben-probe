@@ -122,6 +122,29 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     expect(text(result.text)).toContain("1.190,00");
   });
 
+  it("setzt im Angebot Überschrift, Zwischensumme und ausgeblendete Preise wie im PDF (#2084)", async () => {
+    const result = text(
+      (
+        await preview.documentPreview(
+          input({
+            kind: "angebot",
+            validUntil: "2026-12-02",
+            lines: [
+              { description: "Konzept", quantity: 1000, unit: "Psch.", unitPrice: 80000, taxRate: 1900, heading: "Paket Website", hidePrice: true },
+              { description: "Gestaltung", quantity: 1000, unit: "Psch.", unitPrice: 120000, taxRate: 1900, hidePrice: true, subtotalAfter: true },
+              { description: "Schulung", quantity: 5000, unit: "Std.", unitPrice: 9000, taxRate: 1900, heading: "Zusätzlich" },
+            ],
+          }),
+        )
+      ).text,
+    );
+    expect(result).toContain("Paket Website");
+    expect(result).toContain("Zusätzlich");
+    expect(result).toMatch(/Zwischensumme: 2\.000,00\s€/);
+    // Einzelpreis und Betrag der ausgeblendeten Positionen stehen nicht auf dem Blatt
+    expect(result).not.toContain("1.200,00");
+  });
+
   it("zeigt Abzüge und Stornos mit negativen Beträgen", async () => {
     const result = await preview.documentPreview(
       input({
@@ -131,6 +154,20 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
       }),
     );
     expect(text(result.text)).toContain("2026-000");
+  });
+
+  it("Korrektur: Steuer aus dem Gesamtstand der Rechnung, wie beim Festschreiben (#2079)", async () => {
+    // Rechnung 100,00 €: −0,50 € für sich −0,10 € Steuer, auf dem Stand 99,50 € → 18,91 € nur −0,09 €
+    const result = await preview.documentPreview(
+      input({
+        kind: "korrektur",
+        corrects: { number: "2026-000", issueDate: "2026-10-01" },
+        lines: [{ description: "Nachlass", quantity: 1000, unit: "Psch.", unitPrice: -50, taxRate: 1900 }],
+        correctionBasis: [{ rate: 1900, base: 10_000, tax: 1_900 }],
+      }),
+    );
+    expect(text(result.text)).toContain("0,59");
+    expect(text(result.text)).not.toContain("0,60");
   });
 
   it("Schlussrechnung: Gesamtrabatt ohne die Abzüge der Abschlagsrechnungen, wie im Editor und beim Speichern", async () => {

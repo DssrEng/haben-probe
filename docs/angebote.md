@@ -7,11 +7,11 @@ description: >-
 
 # Angebote
 
-Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Nimmt der Kunde an, machst du daraus mit einem Klick eine Rechnung. Das Suchfeld über der Liste filtert nach Nummer, Kunde und Bruttobetrag, die [Schnellsuche](suche.md) über alle Bereiche.
+Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Nimmt der Kunde an, machst du daraus mit einem Klick eine Rechnung. Das Suchfeld über der Liste filtert nach Nummer, Kunde und Bruttobetrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet); die [Schnellsuche](suche.md) sucht über alle Bereiche.
 
 ## Angebot schreiben
 
-Einleitung, Texte zu Positionen und Hinweis unterstützen [fett, kursiv und unterstrichen](rechnungen.md#fett-kursiv-und-unterstrichen), mit derselben Darstellung in Vorschau und PDF.
+Einleitung, Texte zu Positionen und Hinweis unterstützen [fett, kursiv, unterstrichen und Listen](rechnungen.md#fett-kursiv-unterstrichen-und-listen), mit derselben Darstellung in Vorschau und PDF.
 
 **Neues Angebot** öffnet den Editor:
 
@@ -35,6 +35,8 @@ Einleitung, Texte zu Positionen und Hinweis unterstützen [fett, kursiv und unte
 
 **Vorschau** im Kopf zeigt das Angebot, von rechts über das Formular oder neben ihm angeheftet ([wie bei der Rechnung](rechnungen.md#vorschau)). Der Entwurf lässt sich beliebig speichern, ändern und löschen. **Kopieren** speichert, was noch nicht gespeichert ist, und legt daraus einen neuen Entwurf an, mit denselben Angaben wie beim Kopieren eines festgeschriebenen Angebots (unten); so lässt sich ein Entwurf als Vorlage für ähnliche Angebote aufheben, dann erst kopieren und in der Kopie ändern. **Entwurf als PDF** lädt ihn als PDF aus der Vorlage des festgeschriebenen Angebots, mit „ENTWURF“ über jeder Seite und statt der Nummer, ohne eine Nummer zu vergeben ([wie bei der Rechnung](rechnungen.md#entwurf-als-pdf)).
 
+Überschriften, Zwischensummen und ausgeblendete Preise setzt du wie in der [Rechnung](rechnungen.md#überschriften-zwischensummen-und-paketpreise) über das Menü `⋯` der Position. Ein Angebot hat kein XML, ein ausgeblendeter Preis steht dort also nirgends. Zwischensummen zählen wie die Angebotssumme ohne optionale und alternative Positionen.
+
 ### Optionale und alternative Positionen
 
 Wie in Lexware Office bietest du in einem Angebot Wahlmöglichkeiten an:
@@ -45,6 +47,8 @@ Wie in Lexware Office bietest du in einem Angebot Wahlmöglichkeiten an:
 Beide zählen nicht zur Angebotssumme, auch nicht für Gesamtrabatt und Zahlungsplan. Im PDF stehen sie mit Preis und dem Hinweis „Optional, nicht in der Angebotssumme“ bzw. „Alternative zu Pos. 1, nicht in der Angebotssumme“. Mindestens eine Position muss zur Summe zählen, und eine Alternative braucht ihre Hauptposition direkt darüber.
 
 Auf dem festgeschriebenen Angebot hältst du unter **Auswahl des Kunden** fest, was er nimmt: optionale Positionen per Haken, je Hauptposition eine Variante. Die Auswahl gilt mit **Angenommen**, **Rechnung erstellen**, den Abschlägen und **Auswahl speichern**. Rechnung, Abschläge, Zahlungsplan, Auftragsbestätigung und Lieferschein übernehmen nur die gewählten Positionen, als normale Positionen; ohne Auswahl die Hauptpositionen. Sobald eine Rechnung zum Angebot festgeschrieben ist, ist die Auswahl fest (auch in der Datenbank); nach dem Storno dieser Rechnung lässt sie sich wieder ändern.
+
+Nach der Auswahl des Kunden (Auftragsbestätigung, Lieferschein, Rechnung) tritt eine gewählte Alternative mit Überschrift und Zwischensumme an die Stelle ihrer Hauptposition. Fällt eine andere Position weg, geht ihre Überschrift an die nächste Position ihres Abschnitts und ihre Zwischensumme an die vorige ihres Blocks; bleibt dort keine, fallen sie mit weg.
 
 ### Zahlungsplan
 
@@ -78,12 +82,12 @@ Mit dem Festschreiben sind die Anhänge zusammen mit dem Angebot gesperrt: Die D
 **Festschreiben** vergibt die Nummer und erzeugt das PDF:
 
 - Angebote haben einen eigenen Nummernkreis: ab Werk `AN-2026-001`, `AN-2026-002` und so weiter, je Jahr neu oder auf Wunsch durchlaufend. Das Format lässt sich ändern, siehe [Nummernformat](einrichtung.md#nummernformat).
-- Das PDF hat dasselbe Layout wie die Rechnung, mit Angebotsnummer, Gültigkeit und dem Satz „Dieses Angebot gilt bis zum …“.
+- Das PDF hat dasselbe Layout wie die Rechnung, mit Angebotsnummer, Gültigkeit und dem Satz „Dieses Angebot gilt bis zum …“ oder deinem eigenen aus den [Firmendaten](einrichtung.md#firmendaten).
 - Ein E-Rechnungs-XML gibt es für Angebote nicht.
 
 Gebucht wird nichts: Ein Angebot ist kein Geschäftsvorfall.
 
-Ein festgeschriebenes Angebot ändert sich nicht mehr, so wie eine Rechnung. Für eine geänderte Fassung legt **Kopieren** einen neuen Entwurf an, mit Kunde, Ansprechpartner (solange aktiv), Einleitung, Positionen (samt Art, Text, Artikelnummer, Rabatt und Kennzeichen für § 35a EStG), Hinweis, Bestell-, Auftrags- und Lieferscheinnummer, Umsatzsteuer, Preismodus, Sprache, Gesamtrabatt, Zahlungsplan und [Anhängen](#anhänge); im neuen Entwurf lassen sich die Anhänge wieder ändern. Datum und Gültigkeit sind dabei neu, die Dauer der Gültigkeit bleibt gleich; der Leistungszeitraum bleibt leer.
+Ein festgeschriebenes Angebot ändert sich nicht mehr, so wie eine Rechnung. Für eine geänderte Fassung legt **Kopieren** einen neuen Entwurf an, mit Kunde, Ansprechpartner (solange aktiv), Einleitung, Positionen (samt Art, Text, Artikelnummer, Rabatt, Kennzeichen für § 35a EStG, Überschrift, Zwischensumme und ausgeblendetem Preis), Hinweis, Bestell-, Auftrags- und Lieferscheinnummer, Umsatzsteuer, Preismodus, Sprache, Gesamtrabatt, Zahlungsplan und [Anhängen](#anhänge); im neuen Entwurf lassen sich die Anhänge wieder ändern. Datum und Gültigkeit sind dabei neu, die Dauer der Gültigkeit bleibt gleich; der Leistungszeitraum bleibt leer.
 
 ## Per E-Mail senden
 
@@ -146,5 +150,5 @@ Beide entstehen bei jedem Abruf neu aus dem festgeschriebenen Angebot und buchen
 
 Angebote sind Handelsbriefe (§ 257 HGB, § 147 AO) und werden sechs Jahre aufbewahrt.
 
-- In der Datenbank sind sie nach dem Festschreiben gesperrt, mit Rabatten, Art der Positionen, Zahlungsplan und Anhängen. Ein Trigger lässt nur noch die Antwort des Kunden und den Verweis auf die Rechnung zu. Die Auswahl des Kunden steht in einer eigenen Tabelle mit Änderungsprotokoll und ist fest, sobald eine Rechnung zum Angebot festgeschrieben ist.
+- In der Datenbank sind sie nach dem Festschreiben gesperrt, mit Rabatten, Art der Positionen, Zahlungsplan und Anhängen. Ein Trigger lässt nur noch die Antwort des Kunden und den Verweis auf die Rechnung zu. Ab dem Festschreiben tragen sie samt Positionen, Anhängen und PDF ein [Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel); Antwort und Rechnung gehören nicht dazu. Die Auswahl des Kunden steht in einer eigenen Tabelle mit Änderungsprotokoll und ist fest, sobald eine Rechnung zum Angebot festgeschrieben ist.
 - Im [Jahresarchiv](auswertungen.md#jahresexport) liegen sie unter `angebote/`: die PDFs plus `angebote.csv` mit Beträgen, Antwort, Rechnungsnummer und SHA-256, die Anhänge unter `angebote/anhaenge/` mit `anhaenge.csv`.

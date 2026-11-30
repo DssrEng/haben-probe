@@ -70,15 +70,15 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toBeVisible();
   await firma.getByLabel("Rechtsform").selectOption("gmbh");
-  await expect(firma.getByLabel("Einkunftsart (für die Anlage EÜR)")).toHaveCount(0);
+  await expect(firma.getByLabel("Einkunftsart", { exact: true })).toHaveCount(0);
   await expect(firma.getByLabel("Privatanteil Telefon in %")).toHaveCount(0);
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toHaveCount(0);
   await go("/kasse");
-  await expect(page.getByRole("button", { name: "Vom Gesellschafter" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Vom Gesellschafter" })).toBeVisible();
   await go("/einstellungen");
   await firma.getByLabel("Rechtsform").selectOption("einzelunternehmen");
-  await expect(firma.getByLabel("Einkunftsart (für die Anlage EÜR)")).toBeVisible();
+  await expect(firma.getByLabel("Einkunftsart", { exact: true })).toBeVisible();
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toBeVisible();
 
@@ -324,6 +324,8 @@ test("Rechnungen schreiben und festschreiben", async () => {
 test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer (#342)", async () => {
   await go("/rechnungen/neu");
   const heading = await page.getByRole("heading", { level: 1 }).textContent();
+  // Der Entwurf trägt seinen Status neben dem Titel wie die festgeschriebene Rechnung (DESIGN.md, Seitenkopf)
+  await expect(page.locator(".main > .page-head .title-with-status .status-draft")).toHaveText("Entwurf");
   // Ohne Kunden gibt es noch kein Dokument: der Knopf sagt es am Feld Kunde (DESIGN.md, Gesperrte Knöpfe)
   await page.getByRole("button", { name: "Speichern und als PDF" }).click();
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
@@ -366,6 +368,8 @@ test("Mahnung als Entwurf prüfen, bevor sie erstellt wird (#342)", async () => 
   await go("/rechnungen/mahnwesen");
   const offen = await page.getByText("noch nicht gemahnt").count();
   expect(offen).toBeGreaterThan(0);
+  // Knopf einer Zeile: klein und neutral, btn-primary bleibt der Hauptaktion (DESIGN.md, Reihenfolge der Knöpfe, #2108)
+  await expect(page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first()).toHaveClass("btn btn-sm");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -610,6 +614,8 @@ test("Beleg hochladen und buchen", async ({ browser }) => {
   await faktenZeigen(page, "Betrag");
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
+  // Offen über das Geschäftskonto: der Inhaber kann ihn per GiroCode überweisen (#1967)
+  await expect(page.getByRole("region", { name: "Zum Überweisen" }).locator("summary")).toContainText("45,90");
 
   // Bis zur Zahlung steht der Beleg in der Übersicht unter den offenen Verbindlichkeiten
   await go("/");
@@ -686,7 +692,10 @@ test("Überweisung als SEPA-Datei: offenen Beleg wählen, Datei herunterladen, V
   await expect(form).toContainText("Überweisung erzeugt am");
   await form.getByRole("link", { name: "Funknetz Mobil GmbH" }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole("status").filter({ hasText: "Überweisung erzeugt am" })).toContainText(endToEndId);
+  const erzeugt = page.getByRole("status").filter({ hasText: "Überweisung erzeugt am" });
+  await expect(erzeugt).toContainText(endToEndId);
+  // Auskunft, keine Warnung
+  await expect(erzeugt).toHaveClass(/\bbanner-info\b/);
 });
 
 test("Kontoauszug importieren und zuordnen", async () => {
@@ -769,10 +778,63 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   const month = Number(day(-12).slice(5, 7));
   await go(`/buchungen?jahr=${YEAR}&monat=${month}`);
   await expect(page.getByRole("table")).toBeVisible();
-  await page.getByRole("button", { name: /^Rechnung \(/ }).click();
+  const filter = page.getByRole("search", { name: "Buchungen filtern" });
+  const zaehler = filter.getByRole("status");
+  const alle = Number((await zaehler.textContent())?.match(/^(\d+) Buchungen$/)?.[1]);
+  // Filterfelder ohne sichtbaren Feldnamen behalten ihren zugänglichen Namen, der Platzhalter nennt ihn sichtbar (#1974)
+  await expect(filter.getByRole("searchbox", { name: "Buchungen durchsuchen", exact: true })).toBeVisible();
+  await expect(filter.getByRole("textbox", { name: "Kontonummer", exact: true })).toHaveAttribute("placeholder", "Kontonummer");
+  await expect(filter.getByRole("combobox", { name: "Herkunft", exact: true })).toBeVisible();
+  // Herkunft ist eine Auswahl mit den Herkünften des Monats, nicht je Herkunft ein Chip (#1974)
+  for (const option of await filter.getByLabel("Herkunft").locator("option").allInnerTexts()) expect(option).not.toMatch(/· 0$/);
+  await filter.getByLabel("Herkunft").selectOption("invoice");
+  await expect(page).toHaveURL(/herkunft=invoice/);
+  await expect(zaehler).toHaveText(new RegExp(`^\\d+ von ${alle} Buchungen$`));
   for (const row of await page.locator("tbody tr:not(.lines-row)").all()) {
     if ((await row.locator("td").count()) > 1) await expect(row.locator(".journal-source")).toHaveText(/Rechnung|Gegenbuchung/);
   }
+  // Filter in der Adresse: Neu laden behält Herkunft und Suche, „Filter zurücksetzen“ leert beide
+  await filter.getByLabel("Buchungen durchsuchen").fill("keine solche buchung");
+  await expect(page).toHaveURL(/suche=keine/);
+  await page.reload();
+  await expect(filter.getByLabel("Herkunft")).toHaveValue("invoice");
+  await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue("keine solche buchung");
+  await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue("");
+  await expect(filter.getByLabel("Herkunft")).toHaveValue("");
+  await expect(zaehler).toHaveText(`${alle} Buchungen`);
+  // Die Pfeile zum Vor- und Folgemonat behalten Herkunft und Suche (DESIGN.md › Filter über Listen)
+  await filter.getByLabel("Herkunft").selectOption("invoice");
+  await filter.getByLabel("Buchungen durchsuchen").fill("miete");
+  await expect(page).toHaveURL(/suche=(%22)?miete/);
+  const vormonat = month === 1 ? { jahr: YEAR - 1, monat: 12 } : { jahr: YEAR, monat: month - 1 };
+  const vormonatName = new Date(Date.UTC(vormonat.jahr, vormonat.monat - 1, 1)).toLocaleString("de-DE", { month: "long", timeZone: "UTC" });
+  await page.getByRole("link", { name: `Vormonat ${vormonatName} ${vormonat.jahr}`, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`monat=${vormonat.monat}(&|$)`));
+  await expect(page).toHaveURL(/herkunft=invoice/);
+  await expect(page).toHaveURL(/suche=(%22)?miete/);
+  // Von Hand geschrieben liest der Router „konto=1200“ als Zahl; die Seite nimmt sie als Kontonummer
+  await go(`/buchungen?jahr=${YEAR}&monat=${month}&konto=1200`);
+  await expect(filter.getByLabel("Kontonummer")).toHaveValue("1200");
+  await expect(zaehler).toHaveText(new RegExp(`^\\d+ von ${alle} Buchungen$`));
+  // Was die Felder annehmen, nimmt auch die Adresse an: Nach der Pause zeigt die Seite keine Fehlerseite (#2180)
+  const ueberschrift = page.getByRole("heading", { level: 1, name: /^Buchungen / });
+  await go(`/buchungen?jahr=${YEAR}&monat=${month}`);
+  // Konten haben vier bis acht Ziffern; eine neunte nimmt das Feld nicht an
+  await filter.getByLabel("Kontonummer").fill("123456789");
+  await expect(page).toHaveURL(/konto=(%22)?12345678(%22)?(&|$)/);
+  await expect(ueberschrift).toBeVisible();
+  await expect(filter.getByLabel("Kontonummer")).toHaveValue("12345678");
+  // Ein langer Suchtext, etwa eingefügt, auch nach dem Neuladen
+  await go(`/buchungen?jahr=${YEAR}&monat=${month}`);
+  const langeSuche = "kein solcher Buchungstext ".repeat(10).trim();
+  await filter.getByLabel("Buchungen durchsuchen").fill(langeSuche);
+  await expect(page).toHaveURL(/suche=kein/);
+  await page.reload();
+  await expect(ueberschrift).toBeVisible();
+  await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue(langeSuche);
+  await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
 });
 
 test("Rechtsform ist nach der ersten Buchung fest", async () => {
@@ -932,154 +994,6 @@ test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunter
   await expect(page.getByText(/Manuell nachgereicht/)).toBeVisible();
   await go(`/archiv?ansicht=auftraege&jahr=${YEAR}`);
   await expect(page.getByRole("row").filter({ hasText: "AN-ARCHIV-1" })).toContainText("1 vorhanden");
-});
-
-// #472: Gutschrift auf ein Buchungskonto aus sevDesk folgt dem Kontostamm; ohne erkannte Kontoart markiert Haben sie. Die Daten
-// stehen in 2019 und werden danach wieder entfernt, damit spätere Tests und Bilder das Archiv wie vorher sehen.
-test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchungskonto nicht erkannt“ und Kontoart von Hand", async ({ browser }) => {
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
-  const note = (id: string, accountingTypeId: string) => ({
-    id,
-    bookingCategory: "ACCOUNTING_TYPE",
-    accountingType: { id: accountingTypeId, objectName: "AccountingType" },
-  });
-  let runId = "";
-  try {
-    await sql.begin(async (tx) => {
-      await tx`select set_config('haben.actor', 'e2e', true)`;
-      const [run] = await tx`insert into lexoffice_imports (source, status, progress)
-        values ('sevdesk', 'fertig', '{"phase":"fertig","contacts":0,"contactsLinked":0,"listed":2,"imported":2,"skipped":0,"files":0,"failed":[]}') returning id`;
-      runId = run!.id as string;
-      await tx`insert into sevdesk_accounting_types (import_id, accounting_type_id, raw)
-        values (${runId}, 'E2E-1', '{"id":"E2E-1","objectName":"AccountingType","skr03":"3100","skr04":"5900"}')`;
-      for (const [id, number, accountingTypeId] of [
-        ["901", "GS-E2E-1", "E2E-1"],
-        ["902", "GS-E2E-2", "E2E-2"],
-      ])
-        await tx`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
-          values (${`creditnote/${id}`}, 'sevdesk', ${runId}, 'creditnote', 'einnahme', ${number}, '2019-03-10', 'open', 'Erfundene Agentur', -10000, -1900, -11900,
-          '[{"rate":1900,"net":-10000,"tax":-1900}]', '[]', '{"status":"open","openAmount":-11900,"paidDate":null,"items":[]}', ${tx.json(note(id!, accountingTypeId!))})`;
-    });
-    await go("/archiv?ansicht=belege&jahr=2019");
-    await expect(page.getByRole("link", { name: /GS-E2E-1/ })).toContainText("Ausgabe-Gutschrift");
-    await expect(page.getByRole("link", { name: /GS-E2E-1/ })).not.toContainText("Buchungskonto nicht erkannt");
-    await expect(page.getByRole("link", { name: /GS-E2E-2/ })).toContainText("Buchungskonto nicht erkannt");
-    await page.getByRole("link", { name: /GS-E2E-2/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "GS-E2E-2" })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "Buchungskonto nicht erkannt" })).toContainText("„Erneut abrufen“");
-    // Markierung und Hinweis prüft axe am Desktop und am Handy (WCAG 2.2 AA wie barrierefreiheit.spec.ts)
-    const context = await browser.newContext({ storageState: await page.context().storageState() });
-    const axePage = await context.newPage();
-    // 320 px ist die schmalste Breite nach WCAG 1.4.10, wie in barrierefreiheit.spec.ts
-    for (const url of ["/archiv?ansicht=belege&jahr=2019", page.url()])
-      for (const width of [1440, 390, 320]) {
-        await axePage.setViewportSize({ width, height: 900 });
-        await axePage.goto(new URL(url, page.url()).toString());
-        await axePage.waitForLoadState("networkidle");
-        // Die Markierung steht ganz in ihrer Spalte, auch am Handy, wo Kontakt und Art schmal sind
-        if (url.startsWith("/archiv?"))
-          expect(
-            await axePage.getByText("Buchungskonto nicht erkannt").evaluate((el) => {
-              const cell = el.closest(".table-row > div")!.getBoundingClientRect();
-              const pill = el.getBoundingClientRect();
-              return pill.left >= cell.left - 0.5 && pill.right <= cell.right + 0.5;
-            }),
-            `Markierung ganz sichtbar bei ${width} px`,
-          ).toBe(true);
-        const { violations } = await new AxeBuilder({ page: axePage })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
-          .analyze();
-        expect(
-          violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-          `${url} bei ${width} px`,
-        ).toEqual([]);
-      }
-    await context.close();
-
-    // #888: Kontoart von Hand festlegen, mit Rückfrage; danach rechnet Haben wie bei einem erkannten Konto
-    await page.getByRole("button", { name: "Als Aufwandskonto festlegen" }).click();
-    const dialog = page.getByRole("dialog", { name: "Kontoart von GS-E2E-2 festlegen?" });
-    await expect(dialog).toContainText("119,00 €");
-    await expect(dialog).toContainText("Kz 66");
-    await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
-    const dialogAxe = await new AxeBuilder({ page })
-      .include(".confirm-dialog")
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
-      .analyze();
-    expect(dialogAxe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-    await dialog.getByRole("button", { name: "Als Aufwandskonto festlegen" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Als Aufwandskonto festgelegt." })).toBeFocused();
-    await expect(page.getByText("Aufwandskonto, von Hand festgelegt")).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "Buchungskonto nicht erkannt" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Stattdessen als Erlöskonto festlegen" })).toBeVisible();
-    const vorher = page.viewportSize();
-    for (const width of [1440, 320]) {
-      await page.setViewportSize({ width, height: 900 });
-      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
-      expect(
-        violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-        `von Hand festgelegt bei ${width} px`,
-      ).toEqual([]);
-    }
-    if (vorher) await page.setViewportSize(vorher);
-    await go("/archiv?ansicht=belege&jahr=2019");
-    await expect(page.getByRole("link", { name: /GS-E2E-2/ })).toContainText("Ausgabe-Gutschrift");
-    await expect(page.getByRole("link", { name: /GS-E2E-2/ })).not.toContainText("Buchungskonto nicht erkannt");
-  } finally {
-    if (runId)
-      await sql.begin(async (tx) => {
-        await tx`set local session_replication_role = replica`;
-        await tx`delete from sevdesk_accounting_type_decisions where voucher_id in (select id from lexoffice_vouchers where import_id = ${runId})`;
-        await tx`delete from sevdesk_accounting_types where import_id = ${runId}`;
-        await tx`delete from lexoffice_vouchers where import_id = ${runId}`;
-        await tx`delete from lexoffice_imports where id = ${runId}`;
-      });
-    await sql.end();
-  }
-});
-
-// #888: Widerspricht ein später abgerufener Kontostamm der Entscheidung von Hand, klärt nur noch die Art des Kontostamms;
-// die Rückfrage nennt nur Kennzahlen, die für die Gutschrift stimmen (hier 7 %: Kz 86, nicht Kz 81). Daten in 2018, danach entfernt.
-test("sevDesk-Gutschrift auf Buchungskonto: Widerspruch zum Kontostamm bietet nur dessen Art an, Rückfrage bei 7 %", async () => {
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
-  let runId = "";
-  try {
-    await sql.begin(async (tx) => {
-      await tx`select set_config('haben.actor', 'e2e', true)`;
-      const [run] = await tx`insert into lexoffice_imports (source, status, progress)
-        values ('sevdesk', 'fertig', '{"phase":"fertig","contacts":0,"contactsLinked":0,"listed":1,"imported":1,"skipped":0,"files":0,"failed":[]}') returning id`;
-      runId = run!.id as string;
-      const [voucher] =
-        await tx`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
-        values ('creditnote/903', 'sevdesk', ${runId}, 'creditnote', 'einnahme', 'GS-E2E-3', '2018-05-14', 'open', 'Erfundener Verlag', -10000, -700, -10700,
-        '[{"rate":700,"net":-10000,"tax":-700}]', '[]', '{"status":"open","openAmount":-10700,"paidDate":null,"items":[]}',
-        ${tx.json({ id: "903", bookingCategory: "ACCOUNTING_TYPE", accountingType: { id: "E2E-3", objectName: "AccountingType" } })}) returning id`;
-      await tx`insert into sevdesk_accounting_type_decisions (voucher_id, kind, decided_by) values (${voucher!.id as string}, 'aufwand', 'e2e')`;
-      await tx`insert into sevdesk_accounting_types (import_id, accounting_type_id, raw)
-        values (${runId}, 'E2E-3', '{"id":"E2E-3","objectName":"AccountingType","skr03":"8300","skr04":"4300"}')`;
-    });
-    await go("/archiv?ansicht=belege&jahr=2018");
-    await page.getByRole("link", { name: /GS-E2E-3/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "GS-E2E-3" })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "von Hand festgelegt ist ein Aufwandskonto" })).toBeVisible();
-    // Aufwand steht schon von Hand fest; ein zweites Aufwand klärt den Widerspruch nicht
-    await expect(page.getByRole("button", { name: "Als Aufwandskonto festlegen" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Als Erlöskonto festlegen" }).click();
-    const dialog = page.getByRole("dialog", { name: "Kontoart von GS-E2E-3 festlegen?" });
-    await expect(dialog).toContainText("107,00 €");
-    await expect(dialog).not.toContainText("Kz 81");
-    await dialog.getByRole("button", { name: "Abbrechen" }).click();
-  } finally {
-    if (runId)
-      await sql.begin(async (tx) => {
-        await tx`set local session_replication_role = replica`;
-        await tx`delete from sevdesk_accounting_type_decisions where voucher_id in (select id from lexoffice_vouchers where import_id = ${runId})`;
-        await tx`delete from sevdesk_accounting_types where import_id = ${runId}`;
-        await tx`delete from lexoffice_vouchers where import_id = ${runId}`;
-        await tx`delete from lexoffice_imports where id = ${runId}`;
-      });
-    await sql.end();
-  }
 });
 
 test("Eigene Seiten: im Menü einhängen, im Rahmen anzeigen, ändern und entfernen", async () => {
@@ -1355,7 +1269,7 @@ test("Umsatzsteuer an das Finanzamt ohne Beleg, für den Drilldown der BWA (#163
 
 // Dieselbe Prüfsumme schreibt der Release-Workflow in die Versionshinweise (#1683)
 test("Kette prüfen zeigt die Prüfsumme der Sperren, gleich der in den Versionshinweisen", async () => {
-  await go("/einstellungen?bereich=export");
+  await go("/einstellungen?bereich=betrieb");
   const card = page.locator("section.card").filter({ has: page.getByRole("heading", { name: "Änderungsprotokoll prüfen", exact: true }) });
   await card.getByRole("button", { name: "Kette prüfen", exact: true }).click();
   await expect(card).toContainText("Kette, Siegel und Sperren sind unverändert");
@@ -1372,7 +1286,7 @@ test("Kette prüfen unterscheidet Betreiberhinweise von abgeschalteten und fehle
   try {
     await sql`create function betreiber_probe() returns trigger language plpgsql as $$ begin return NEW; end $$`;
     await sql`create trigger betreiber_probe after insert on contacts for each row execute function betreiber_probe()`;
-    await go("/einstellungen?bereich=export");
+    await go("/einstellungen?bereich=betrieb");
     const card = page.locator("section.card").filter({ has: page.getByRole("heading", { name: "Änderungsprotokoll prüfen", exact: true }) });
     await card.getByRole("button", { name: "Kette prüfen", exact: true }).click();
     await expect(card).toContainText("Zusätzlicher Trigger public.contacts.betreiber_probe");
@@ -1393,6 +1307,208 @@ test("Kette prüfen unterscheidet Betreiberhinweise von abgeschalteten und fehle
     await sql.unsafe(original!.definition);
     await sql`drop trigger if exists betreiber_probe on contacts`;
     await sql`drop function if exists betreiber_probe()`;
+    await sql.end();
+  }
+});
+
+// Die beiden sevDesk-Tests räumen ihre Daten an den Triggern vorbei weg (session_replication_role = replica). Danach meldet
+// „Kette prüfen“ die gelöschten Zeilen, weil sie im Audit-Log stehen (Abgleich nur anhängbarer Tabellen, #861). Deshalb
+// laufen sie erst nach den Tests zu „Kette prüfen“.
+// #472: Gutschrift auf ein Buchungskonto aus sevDesk folgt dem Kontostamm; ohne erkannte Kontoart markiert Haben sie. Die Daten
+// stehen in 2019 und werden danach wieder entfernt, damit spätere Tests und Bilder das Archiv wie vorher sehen.
+test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchungskonto nicht erkannt“ und Kontoart von Hand", async ({ browser }) => {
+  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const note = (id: string, accountingTypeId: string) => ({
+    id,
+    bookingCategory: "ACCOUNTING_TYPE",
+    accountingType: { id: accountingTypeId, objectName: "AccountingType" },
+  });
+  let runId = "";
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      const [run] = await tx`insert into lexoffice_imports (source, status, progress)
+        values ('sevdesk', 'fertig', '{"phase":"fertig","contacts":0,"contactsLinked":0,"listed":2,"imported":2,"skipped":0,"files":0,"failed":[]}') returning id`;
+      runId = run!.id as string;
+      await tx`insert into sevdesk_accounting_types (import_id, accounting_type_id, raw)
+        values (${runId}, 'E2E-1', '{"id":"E2E-1","objectName":"AccountingType","skr03":"3100","skr04":"5900"}')`;
+      for (const [id, number, accountingTypeId] of [
+        ["901", "GS-E2E-1", "E2E-1"],
+        ["902", "GS-E2E-2", "E2E-2"],
+      ])
+        await tx`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
+          values (${`creditnote/${id}`}, 'sevdesk', ${runId}, 'creditnote', 'einnahme', ${number}, '2019-03-10', 'open', 'Erfundene Agentur', -10000, -1900, -11900,
+          '[{"rate":1900,"net":-10000,"tax":-1900}]', '[]', '{"status":"open","openAmount":-11900,"paidDate":null,"items":[]}', ${tx.json(note(id!, accountingTypeId!))})`;
+    });
+    await go("/archiv?ansicht=belege&jahr=2019");
+    await expect(page.getByRole("link", { name: /GS-E2E-1/ })).toContainText("Ausgabe-Gutschrift");
+    await expect(page.getByRole("link", { name: /GS-E2E-1/ })).not.toContainText("Buchungskonto nicht erkannt");
+    await expect(page.getByRole("link", { name: /GS-E2E-2/ })).toContainText("Buchungskonto nicht erkannt");
+    await page.getByRole("link", { name: /GS-E2E-2/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "GS-E2E-2" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Buchungskonto nicht erkannt" })).toContainText("„Erneut abrufen“");
+    // Markierung und Hinweis prüft axe am Desktop und am Handy (WCAG 2.2 AA wie barrierefreiheit.spec.ts)
+    const context = await browser.newContext({ storageState: await page.context().storageState() });
+    const axePage = await context.newPage();
+    // 320 px ist die schmalste Breite nach WCAG 1.4.10, wie in barrierefreiheit.spec.ts
+    for (const url of ["/archiv?ansicht=belege&jahr=2019", page.url()])
+      for (const width of [1440, 1000, 900, 800, 390, 320]) {
+        await axePage.setViewportSize({ width, height: 900 });
+        await axePage.goto(new URL(url, page.url()).toString());
+        await axePage.waitForLoadState("networkidle");
+        // Das Raster richtet sich nach der Tabelle, nicht dem Fenster: Neben der Seitenleiste hatte „Kontakt · Art“ 0 px
+        // und die letzte Spalte ragte aus der Karte
+        if (url.startsWith("/archiv?") && width >= 800) {
+          // Unter 820 px Tabelle fehlt die Nummer wie am Handy, die Zeile mit der Markierung ist GS-E2E-2
+          const breiten = await axePage.locator("a.table-row", { hasText: "Buchungskonto nicht erkannt" }).evaluate((row) => {
+            const kontakt = [...row.children].find((cell) => cell.textContent?.includes("Erfundene Agentur"))!;
+            const zellen = [...row.children].filter((cell) => getComputedStyle(cell).display !== "none");
+            return {
+              kontakt: kontakt.getBoundingClientRect().width,
+              ueberstand: Math.max(...zellen.map((cell) => cell.getBoundingClientRect().right)) - row.getBoundingClientRect().right,
+            };
+          });
+          expect(breiten.kontakt, `Kontakt · Art bei ${width} px`).toBeGreaterThanOrEqual(120);
+          expect(breiten.ueberstand, `keine Spalte ragt aus der Zeile bei ${width} px`).toBeLessThanOrEqual(0.5);
+        }
+        // Die Markierung steht ganz in ihrer Spalte, auch am Handy, wo Kontakt und Art schmal sind
+        if (url.startsWith("/archiv?"))
+          expect(
+            await axePage.getByText("Buchungskonto nicht erkannt").evaluate((el) => {
+              const cell = el.closest(".table-row > div")!.getBoundingClientRect();
+              const pill = el.getBoundingClientRect();
+              return pill.left >= cell.left - 0.5 && pill.right <= cell.right + 0.5;
+            }),
+            `Markierung ganz sichtbar bei ${width} px`,
+          ).toBe(true);
+        const { violations } = await new AxeBuilder({ page: axePage })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+          .analyze();
+        expect(
+          violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+          `${url} bei ${width} px`,
+        ).toEqual([]);
+      }
+    await context.close();
+
+    // #888: Kontoart von Hand festlegen, mit Rückfrage; danach rechnet Haben wie bei einem erkannten Konto
+    await page.getByRole("button", { name: "Als Aufwandskonto festlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Kontoart von GS-E2E-2 festlegen?" });
+    await expect(dialog).toContainText("119,00 €");
+    await expect(dialog).toContainText("Kz 66");
+    await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+    const dialogAxe = await new AxeBuilder({ page })
+      .include(".confirm-dialog")
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    expect(dialogAxe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    await dialog.getByRole("button", { name: "Als Aufwandskonto festlegen" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Als Aufwandskonto festgelegt." })).toBeFocused();
+    await expect(page.getByText("Aufwandskonto, von Hand festgelegt")).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Buchungskonto nicht erkannt" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Stattdessen als Erlöskonto festlegen" })).toBeVisible();
+    const vorher = page.viewportSize();
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+      expect(
+        violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+        `von Hand festgelegt bei ${width} px`,
+      ).toEqual([]);
+    }
+    if (vorher) await page.setViewportSize(vorher);
+    await go("/archiv?ansicht=belege&jahr=2019");
+    await expect(page.getByRole("link", { name: /GS-E2E-2/ })).toContainText("Ausgabe-Gutschrift");
+    await expect(page.getByRole("link", { name: /GS-E2E-2/ })).not.toContainText("Buchungskonto nicht erkannt");
+  } finally {
+    if (runId)
+      await sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from sevdesk_accounting_type_decisions where voucher_id in (select id from lexoffice_vouchers where import_id = ${runId})`;
+        await tx`delete from sevdesk_accounting_types where import_id = ${runId}`;
+        await tx`delete from lexoffice_vouchers where import_id = ${runId}`;
+        await tx`delete from lexoffice_imports where id = ${runId}`;
+      });
+    await sql.end();
+  }
+});
+
+// Archiv › Dateien: Das Raster richtet sich nach der Tabelle wie bei den Belegen; neben der Seitenleiste hatte „Datei“ nur
+// wenige Pixel. Die Datei wird danach an den Triggern vorbei entfernt wie die Daten der sevDesk-Tests.
+test("Archiv › Dateien: Spalte „Datei“ neben der Seitenleiste breit genug", async () => {
+  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sha256 = "e2".repeat(32);
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      await tx`insert into archive_files (kind, year, filename, sha256, mime_type, size)
+        values ('sonstiges', 2019, 'Erfundener-Jahresabschluss-2019.pdf', ${sha256}, 'application/pdf', 182400)`;
+    });
+    const vorher = page.viewportSize();
+    for (const width of [1440, 1000, 900, 800]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go("/archiv?ansicht=dateien");
+      const breiten = await page.locator(".table-row", { hasText: "Erfundener-Jahresabschluss-2019.pdf" }).evaluate((row) => {
+        const datei = [...row.children].find((cell) => cell.textContent?.includes("Erfundener-Jahresabschluss"))!;
+        const zellen = [...row.children].filter((cell) => getComputedStyle(cell).display !== "none");
+        return {
+          datei: datei.getBoundingClientRect().width,
+          ueberstand: Math.max(...zellen.map((cell) => cell.getBoundingClientRect().right)) - row.getBoundingClientRect().right,
+        };
+      });
+      expect(breiten.datei, `Datei bei ${width} px`).toBeGreaterThanOrEqual(120);
+      expect(breiten.ueberstand, `keine Spalte ragt aus der Zeile bei ${width} px`).toBeLessThanOrEqual(0.5);
+    }
+    if (vorher) await page.setViewportSize(vorher);
+  } finally {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from archive_files where sha256 = ${sha256}`;
+    });
+    await sql.end();
+  }
+});
+
+// #888: Widerspricht ein später abgerufener Kontostamm der Entscheidung von Hand, klärt nur noch die Art des Kontostamms;
+// die Rückfrage nennt nur Kennzahlen, die für die Gutschrift stimmen (hier 7 %: Kz 86, nicht Kz 81). Daten in 2018, danach entfernt.
+test("sevDesk-Gutschrift auf Buchungskonto: Widerspruch zum Kontostamm bietet nur dessen Art an, Rückfrage bei 7 %", async () => {
+  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  let runId = "";
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      const [run] = await tx`insert into lexoffice_imports (source, status, progress)
+        values ('sevdesk', 'fertig', '{"phase":"fertig","contacts":0,"contactsLinked":0,"listed":1,"imported":1,"skipped":0,"files":0,"failed":[]}') returning id`;
+      runId = run!.id as string;
+      const [voucher] =
+        await tx`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
+        values ('creditnote/903', 'sevdesk', ${runId}, 'creditnote', 'einnahme', 'GS-E2E-3', '2018-05-14', 'open', 'Erfundener Verlag', -10000, -700, -10700,
+        '[{"rate":700,"net":-10000,"tax":-700}]', '[]', '{"status":"open","openAmount":-10700,"paidDate":null,"items":[]}',
+        ${tx.json({ id: "903", bookingCategory: "ACCOUNTING_TYPE", accountingType: { id: "E2E-3", objectName: "AccountingType" } })}) returning id`;
+      await tx`insert into sevdesk_accounting_type_decisions (voucher_id, kind, decided_by) values (${voucher!.id as string}, 'aufwand', 'e2e')`;
+      await tx`insert into sevdesk_accounting_types (import_id, accounting_type_id, raw)
+        values (${runId}, 'E2E-3', '{"id":"E2E-3","objectName":"AccountingType","skr03":"8300","skr04":"4300"}')`;
+    });
+    await go("/archiv?ansicht=belege&jahr=2018");
+    await page.getByRole("link", { name: /GS-E2E-3/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "GS-E2E-3" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "von Hand festgelegt ist ein Aufwandskonto" })).toBeVisible();
+    // Aufwand steht schon von Hand fest; ein zweites Aufwand klärt den Widerspruch nicht
+    await expect(page.getByRole("button", { name: "Als Aufwandskonto festlegen" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Als Erlöskonto festlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Kontoart von GS-E2E-3 festlegen?" });
+    await expect(dialog).toContainText("107,00 €");
+    await expect(dialog).not.toContainText("Kz 81");
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  } finally {
+    if (runId)
+      await sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from sevdesk_accounting_type_decisions where voucher_id in (select id from lexoffice_vouchers where import_id = ${runId})`;
+        await tx`delete from sevdesk_accounting_types where import_id = ${runId}`;
+        await tx`delete from lexoffice_vouchers where import_id = ${runId}`;
+        await tx`delete from lexoffice_imports where id = ${runId}`;
+      });
     await sql.end();
   }
 });

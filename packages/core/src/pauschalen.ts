@@ -1,3 +1,4 @@
+import { heutigesKonto } from "./kontenaenderungen.ts";
 import type { Cents } from "./money.ts";
 import type { Kontenrahmen } from "./posting.ts";
 
@@ -89,16 +90,21 @@ export function verpflegungBetrag(year: number, tag: Reisetag, mahlzeiten: Mahlz
   return Math.max(0, satz - kuerzung);
 }
 
+export interface PauschaleKonto {
+  konto: string;
+  name: string;
+}
+
 /**
- * Aufwandskonto je Pauschale; Gegenkonto ist die Privateinlage. Homeoffice auf dem Konto für das
- * häusliche Arbeitszimmer (abziehbarer Anteil), Fahrten und Verpflegung auf den Reisekosten des Unternehmers. Die Wege
- * zur Betriebsstätte auf dem Konto für den abziehbaren Anteil; der DATEV-Kontenrahmen 2026 beschriftet es für Fahrzeuge
- * im Betriebsvermögen und kennt kein eigenes Konto für das Privatfahrzeug.
+ * Aufwandskonto je Pauschale; Gegenkonto ist die Privateinlage. Homeoffice auf dem Konto der Tagespauschale, Fahrten und
+ * Verpflegung auf den Reisekosten des Unternehmers. Die Wege zur Betriebsstätte auf dem Konto für den abziehbaren Anteil;
+ * der DATEV-Kontenrahmen 2026 beschriftet es für Fahrzeuge im Betriebsvermögen und kennt kein eigenes Konto für das
+ * Privatfahrzeug. Namen wie im DATEV-Kontenrahmen 2026.
  */
-export const PAUSCHALE_KONTEN: Record<PauschaleArt, Record<Kontenrahmen, { konto: string; name: string }>> = {
+export const PAUSCHALE_KONTEN: Record<PauschaleArt, Record<Kontenrahmen, PauschaleKonto>> = {
   homeoffice: {
-    SKR03: { konto: "4288", name: "Häusliches Arbeitszimmer, Tagespauschale (abziehbar)" },
-    SKR04: { konto: "6348", name: "Häusliches Arbeitszimmer, Tagespauschale (abziehbar)" },
+    SKR03: { konto: "4287", name: "Tagespauschale für die Tätigkeit in der häuslichen Wohnung" },
+    SKR04: { konto: "6347", name: "Tagespauschale für die Tätigkeit in der häuslichen Wohnung" },
   },
   fahrt: {
     SKR03: { konto: "4673", name: "Reisekosten Unternehmer Fahrtkosten" },
@@ -113,3 +119,20 @@ export const PAUSCHALE_KONTEN: Record<PauschaleArt, Record<Kontenrahmen, { konto
     SKR04: { konto: "6688", name: "Fahrten zwischen Wohnung und Betriebsstätte (abziehbarer Anteil)" },
   },
 };
+
+/**
+ * Die Pauschale, die Haben auf dieses Konto bucht oder früher gebucht hat (kontenaenderungen.ts), sonst null. Die
+ * Homeoffice-Pauschale steht für Jahre bis 2024 und im Bestand von vor #2015 auf dem Konto des häuslichen Arbeitszimmers;
+ * andere Buchungen dort bleiben Arbeitszimmer, deshalb fragt nur, wer eine Pauschale vor sich hat.
+ */
+export function pauschaleArtDesKontos(kontenrahmen: Kontenrahmen, account: string): PauschaleArt | null {
+  const heute = heutigesKonto(kontenrahmen, account, "pauschale");
+  for (const [art, konten] of Object.entries(PAUSCHALE_KONTEN) as [PauschaleArt, Record<Kontenrahmen, PauschaleKonto>][])
+    if (konten[kontenrahmen].konto === heute) return art;
+  return null;
+}
+
+/** Nummer und Name der Konten der Pauschalen; die früheren nennt fruehereKontoNamen */
+export function pauschaleKontoNamen(kontenrahmen: Kontenrahmen): Record<string, string> {
+  return Object.fromEntries(Object.values(PAUSCHALE_KONTEN).map((k) => [k[kontenrahmen].konto, k[kontenrahmen].name]));
+}

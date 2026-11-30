@@ -1,10 +1,12 @@
 import {
   alternativeMain,
   computeInvoice,
+  correctionCalculation,
   DEFAULT_OPTIONS,
   discountSchema,
   ITEM_NUMBER_MAX,
   type LayoutDocumentType,
+  LINE_DESCRIPTION_MAX,
   LINE_DETAIL_MAX,
   letterheadDesignInputSchema,
   orderRateAmounts,
@@ -53,7 +55,7 @@ import {
   typstMeldung,
 } from "../stammdaten/index.ts";
 import { deductedRefs } from "./advance-deductions.ts";
-import { buyerFrom, draftSeller } from "./invoice-document.ts";
+import { buyerFrom, draftSeller, lineLayoutOf } from "./invoice-document.ts";
 import { directDebitFor } from "./lastschrift.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema } from "./order-references.ts";
 import { quoteCalculation } from "./quotes.ts";
@@ -102,6 +104,10 @@ export const documentPreviewSchema = z.object({
         kind: z.enum(QUOTE_LINE_KINDS).nullable().default(null),
         /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712) */
         arbeitskosten: z.boolean().default(false),
+        /** Überschrift, Zwischensumme und ausgeblendeter Preis auf dem Blatt (#2084) */
+        heading: z.string().max(LINE_DESCRIPTION_MAX).default(""),
+        subtotalAfter: z.boolean().default(false),
+        hidePrice: z.boolean().default(false),
         /** Abzug einer Abschlagsrechnung: zählt nicht zur Grundlage des Gesamtrabatts (discountBasis) */
         deductionOf: z.string().max(100).optional(),
       }),
@@ -120,6 +126,12 @@ export const documentPreviewSchema = z.object({
   language: z.enum(["de", "en"]),
   variant: z.enum(["abschlag", "schluss"]).nullable(),
   corrects: z.object({ number: z.string().nullable(), issueDate: z.string() }).nullable(),
+  /** Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen, wie im Editor (#2079) */
+  correctionBasis: z
+    .array(z.object({ rate: inBasisPoints(z.number().int()), base: inCents(z.number().int()), tax: inCents(z.number().int()) }))
+    .max(10)
+    .nullable()
+    .default(null),
   currency: z.string().max(3),
   // Beim Tippen lässt der Editor auch Fristen über 120 Tage durch; solche Stufen fehlen auf dem Blatt, wie das Speichern sie ablehnt
   skonto: z
@@ -168,7 +180,10 @@ function invoiceDocument(
   deducted: NonNullable<InvoiceDocument["deducted"]>,
 ): InvoiceDocument {
   if (input.kind === "angebot") throw new DocumentPreviewError("Ein Angebot ist keine Rechnung.");
-  const { lineNets, totals } = computeInvoice(input.lines, input.priceMode, input.discount);
+  const own = computeInvoice(input.lines, input.priceMode, input.discount);
+  // Eine Korrektur rechnet ihre Steuer aus dem Gesamtstand wie beim Speichern und Festschreiben (#2079)
+  const { lineNets, totals } =
+    input.kind === "korrektur" && input.correctionBasis ? correctionCalculation(own, input.lines, input.priceMode, input.correctionBasis) : own;
   const treatment = input.taxTreatment;
   const { exemptionReason } = outgoingTaxColumns(input);
   return {
@@ -198,6 +213,7 @@ function invoiceDocument(
       ...(line.discount ? { discount: line.discount } : {}),
       ...(line.deductionOf ? { deductionOf: line.deductionOf } : {}),
       ...(line.arbeitskosten ? { arbeitskosten: true } : {}),
+      ...lineLayoutOf(line),
     })),
     totals,
     ...(input.discount ? { discount: input.discount } : {}),
@@ -245,6 +261,7 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
       ...(line.kind ? { kind: line.kind } : {}),
       ...(line.kind === "alternative" ? { alternativeTo: alternativeMain(lines, line.position) ?? 0 } : {}),
       ...(line.arbeitskosten ? { arbeitskosten: true } : {}),
+      ...lineLayoutOf(line),
     })),
     totals: calc.totals,
     ...(input.discount ? { discount: input.discount } : {}),
@@ -286,8 +303,8 @@ export async function documentPreview(input: Input): Promise<DocumentPreview> {
   const t = texts(input.language, input.currency);
   const data =
     input.kind === "angebot"
-      ? quotePdfData(angebotMitPlatzhaltern(quoteDocument(input, seller, buyer, letterhead)))
-      : pdfData(rechnungMitPlatzhaltern(invoiceDocument(input, seller, buyer, letterhead, directDebit, deducted)));
+      ? quotePdfData(angebotMitPlatzhaltern(quoteDocument(input, seller, buyer, letterhead), company))
+      : pdfData(rechnungMitPlatzhaltern(invoiceDocument(input, seller, buyer, letterhead, directDebit, deducted), company));
   const { draft: _noMark, ...sheet } = asDraft(data, t);
   return renderPreview(
     input.kind === "angebot" ? "angebot" : "rechnung",

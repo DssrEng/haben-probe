@@ -137,6 +137,12 @@ export function YearCheck({ year, versteuerung, product }: { year: MigrationData
         )}
       </div>
       {year.neutral.length > 0 && <NeutralSums year={year.year} rows={year.neutral} />}
+      {year.versteuerungHinweis && (
+        <p className="banner" role="status">
+          <Icon name="alert" />
+          <span>{year.versteuerungHinweis}</span>
+        </p>
+      )}
       {year.vatIssue && (
         <p className="banner banner-info" role="status">
           {year.vatIssue}
@@ -145,7 +151,7 @@ export function YearCheck({ year, versteuerung, product }: { year: MigrationData
       {year.vat.length > 0 && (
         <details>
           <summary>Umsatzsteuer je Monat zum Vergleich mit den übermittelten Voranmeldungen</summary>
-          <div className="table-scroll">
+          <ScrollBox label={`Umsatzsteuer je Monat ${year.year}`}>
             <table className="data-table" style={{ marginTop: 8 }}>
               <thead>
                 <tr>
@@ -178,7 +184,7 @@ export function YearCheck({ year, versteuerung, product }: { year: MigrationData
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollBox>
           <p className="small muted">
             Aus den übernommenen Belegen berechnet:{" "}
             {versteuerung === "ist" ? "Einnahmen nach Zahlungsdatum (Ist-Versteuerung)" : "Einnahmen nach Rechnungsdatum (Soll-Versteuerung)"}, Ausgaben

@@ -39,6 +39,8 @@ export {
   type Einrichtung,
   sellerIssues,
   setArchiveSearch,
+  setLiquiditaetLohn,
+  setMindestbestand,
   versteuerungForYear,
   type Company,
   type CompanyInput,
@@ -68,16 +70,15 @@ export {
   getContact,
   listContactChoices,
   listContacts,
-  searchContacts,
   setContactArchived,
   updateContact,
   type Contact,
   type ContactChoice,
-  type ContactHit,
   type ContactInput,
   type ContactRole,
   type UstIdMatch,
 } from "./contacts.ts";
+export { searchContacts, type ContactHit } from "./contact-search.ts";
 export {
   deleteExchangeRate,
   ExchangeRateFetchError,
@@ -179,6 +180,7 @@ export {
 export { saveTaxpayer, taxpayerSchema } from "./taxpayer.ts";
 export {
   createTextBlock,
+  deleteTextBlock,
   listTextBlocks,
   setTextBlockArchived,
   mahnstufeStandard,

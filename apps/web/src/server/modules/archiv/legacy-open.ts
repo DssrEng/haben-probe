@@ -2,24 +2,26 @@ import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
 import {
   addDays,
-  isLegacyVatPayment,
   legacyOpenAt,
   openingDocumentPosting,
   openingInvoicePosting,
   type ExpenseCategory,
   type LegacyOpenAt,
   type TakeoverCutoff,
+  type TaxTreatment,
 } from "@haben/core";
 import { and, eq, getTableColumns, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { loadSevdeskAccountCategories, sevdeskExpenseCategory, sevdeskPositionAccountsOf } from "./sevdesk-kategorie.ts";
+import { accountKindsLookup, vatPaymentBlocker } from "./legacy-open-ust.ts";
 import { openBooks, post, stapelOpeningCovering } from "../buchhaltung/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { createTakenOverInvoice, rebuildInvoiceLines } from "../rechnungen/index.ts";
 import type { LegacyCategoryRow, LegacyFileState } from "../../db/schema.ts";
 import { latestFileStates, takeoverFileIssue } from "./dateistand.ts";
 import { loadFile } from "../../storage.ts";
+import { schreibePositionenAusBeleg } from "../belege/index.ts";
 import { effectivePayment, paymentHistoryIssue, settledOn } from "../auswertungen/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
 import { effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
@@ -57,12 +59,16 @@ export interface OpenLegacyItem {
   blocker: string | null;
 }
 
-function blockerFor(voucher: LegacyVoucher, state: LegacyOpenAt, cutoff: string, hasPdf: boolean, fileState: LegacyFileState | null = null): string | null {
-  // Zahllast an das Finanzamt (#269): als Beleg zählte die Zahlung in der EÜR als Ausgabe ihrer Kategorie. Im Bankabgleich
-  // als „Umsatzsteuer an das Finanzamt“ zugeordnet, bucht sie auf die Vorauszahlungen (SKR03 1780, SKR04 3820) und steht in
-  // der EÜR unter der gezahlten Umsatzsteuer, wie die Zahllast für Dezember nach dem Jahreswechsel.
-  if (isLegacyVatPayment({ ...voucher, categories: voucher.categories.map((c) => c.name) }))
-    return "Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „Umsatzsteuer an das Finanzamt“ zuordnen";
+function blockerFor(
+  voucher: LegacyVoucher,
+  state: LegacyOpenAt,
+  cutoff: string,
+  hasPdf: boolean,
+  fileState: LegacyFileState | null = null,
+  accountKinds: Parameters<typeof vatPaymentBlocker>[1] = null,
+): string | null {
+  const vat = vatPaymentBlocker(voucher, accountKinds);
+  if (vat) return vat;
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
   if (state.issue) return `Stand am Stichtag unklar (${state.issue}) – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
@@ -204,6 +210,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     );
   const withFile = new Set(files.map((f) => f.voucherId));
   const fileStates = await latestFileStates(candidates.map((c) => c.voucher.id));
+  const accountKindsOf = await accountKindsLookup(candidates.map((c) => c.voucher));
   const journalCovered = new Set(
     (
       await db.execute<{ id: string }>(sql`select i.voucher_id as id from external_imports i
@@ -225,7 +232,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     paidAfter: v.date <= cutoff ? state.paidAfter : 0,
     takenOver,
     blocker:
-      blockerFor(v, state, cutoff, withFile.has(v.id), fileStates.get(v.id) ?? null) ??
+      blockerFor(v, state, cutoff, withFile.has(v.id), fileStates.get(v.id) ?? null, accountKindsOf(v)) ??
       (!takenOver && journalCovered.has(v.id)
         ? "Quelljournal bereits übernommen: Forderungen und Verbindlichkeiten vor einer weiteren Eröffnungsbuchung abgleichen."
         : v.source === "import" && !v.dueDate
@@ -336,6 +343,23 @@ async function lockedCovering(tx: Tx, voucher: LegacyVoucher, cutoff: TakeoverCu
   return covering;
 }
 
+/**
+ * Kz 45 und Kz 60 meldet Haben auch bei Ist mit der Rechnung (NACH_RECHNUNGSDATUM). Ob das Quellprogramm bei Ist ebenso oder
+ * mit der Zahlung gemeldet hat, ist nicht belegt (#1402, #1934); im zweiten Fall stünde ein am Stichtag offener Posten in
+ * keiner Voranmeldung.
+ */
+function assertIstMeldung(taxTreatment: TaxTreatment, versteuerung: string): void {
+  if (versteuerung !== "ist") return;
+  if (taxTreatment === "drittland")
+    throw new TakeoverError(
+      "Leistung ins Drittland bei Ist-Versteuerung: Haben meldet Kz 45 mit der Rechnung, das Quellprogramm womöglich erst mit der Zahlung. Den Posten von Hand erfassen.",
+    );
+  if (taxTreatment === "bauleistung_13b")
+    throw new TakeoverError(
+      "Bauleistung nach § 13b bei Ist-Versteuerung: Haben meldet Kz 60 mit der Rechnung, das Quellprogramm womöglich erst mit der Zahlung. Den Posten von Hand erfassen.",
+    );
+}
+
 async function takeOverInvoice(
   actor: string,
   voucher: LegacyVoucher,
@@ -368,13 +392,7 @@ async function takeOverInvoice(
   return withActor(actor, async (tx) => {
     const covering = await lockedCovering(tx, voucher, cutoff);
     const company = await openBooks(tx);
-    // Kz 45 meldet Haben auch bei Ist mit der Rechnung (NACH_RECHNUNGSDATUM). Ob das Quellprogramm bei Ist ebenso oder mit
-    // der Zahlung gemeldet hat, ist nicht belegt (#1402); im zweiten Fall stünde eine am Stichtag offene Drittlandsleistung
-    // in keiner Voranmeldung.
-    if (taxTreatment === "drittland" && company.versteuerung === "ist")
-      throw new TakeoverError(
-        "Leistung ins Drittland bei Ist-Versteuerung: Haben meldet Kz 45 mit der Rechnung, das Quellprogramm womöglich erst mit der Zahlung. Den Posten von Hand erfassen.",
-      );
+    assertIstMeldung(taxTreatment, company.versteuerung);
     let [contact] = voucher.contactId ? await tx.select().from(schema.contacts).where(eq(schema.contacts.id, voucher.contactId)) : [];
     if (!contact) {
       const raw = voucher.raw as { address?: { name?: string; street?: string; zip?: string; city?: string; countryCode?: string } };
@@ -466,7 +484,6 @@ async function takeOverDocument(
         invoiceNumber: voucher.number,
         documentDate: voucher.date,
         dueDate: voucher.dueDate,
-        category,
         payment: "bank",
         note: `Aus ${sourceLabel(voucher.source)} übernommen; die Vorsteuer ist dort schon angemeldet.`,
         net: voucher.net,
@@ -476,7 +493,10 @@ async function takeOverDocument(
       })
       .returning({ id: schema.documents.id });
     const id = doc!.id;
-    await tx.insert(schema.documentAmounts).values(voucher.taxes.map((t) => ({ documentId: id, taxRate: t.rate, net: t.net, tax: t.tax })));
+    const amounts = voucher.taxes.map((t) => ({ taxRate: t.rate, net: t.net, tax: t.tax }));
+    await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a })));
+    // Die Kategorie als Position je Satz (#1975); gesperrt wird erst unten, mit der Buchung
+    await schreibePositionenAusBeleg(tx, id, { category, ownAccountId: null, privateShare: 0, fremd: false }, amounts);
     if (!covering)
       await post(tx, company, {
         date: cutoff.bookingDate,

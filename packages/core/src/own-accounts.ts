@@ -4,7 +4,8 @@ import { EBILANZ_KONTEN } from "./ebilanz.ts";
 import { bereichPosten } from "./hgb.ts";
 import { GEWST_HINZURECHNUNG_KONTEN, KAPG_STEUER_KONTEN } from "./koerperschaft.ts";
 import { LOHN_KONTEN } from "./lohn-buchung.ts";
-import { ledgerManagedAccounts, SACHENTNAHME_FRUEHERE_KONTEN, SACHENTNAHME_KONTEN } from "./manual.ts";
+import { KONTENAENDERUNGEN } from "./kontenaenderungen.ts";
+import { ledgerManagedAccounts, SACHENTNAHME_KONTEN } from "./manual.ts";
 import { PAUSCHALE_KONTEN } from "./pauschalen.ts";
 import { ACCOUNT_NAMES, ACCOUNTS, EXPENSE_CATEGORIES, kategorienMit, type ExpenseCategory, type Kontenrahmen } from "./posting.ts";
 import { PRIVATE_USE_ACCOUNT_NAMES, PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
@@ -47,38 +48,51 @@ function collect(value: unknown, into: Record<Kontenrahmen, Set<string>>, only?:
   }
 }
 
+/** Die Tabellen der Konten, auf die Haben heute bucht */
+const BEBUCHT = [
+  ACCOUNTS,
+  EXPENSE_CATEGORIES,
+  ASSET_ACCOUNTS,
+  PRIVATE_USE_ACCOUNTS,
+  PAUSCHALE_KONTEN,
+  LOHN_KONTEN,
+  STEUER_KONTEN,
+  DARLEHEN_KONTEN,
+  KAPG_STEUER_KONTEN,
+  GEWST_HINZURECHNUNG_KONTEN,
+  SACHENTNAHME_KONTEN,
+  VORTRAG_ACCOUNTS,
+];
+
+function nummernAus(quellen: readonly unknown[]): Record<Kontenrahmen, Set<string>> {
+  const into: Record<Kontenrahmen, Set<string>> = { SKR03: new Set(), SKR04: new Set() };
+  for (const quelle of quellen) collect(quelle, into);
+  return into;
+}
+
+let bebucht: Record<Kontenrahmen, ReadonlySet<string>> | undefined;
+
+/**
+ * Nummern, auf die Haben heute selbst bucht, ohne frühere Konten und ohne Konten, die nur einen Namen oder eine Position
+ * tragen. Eine frühere Nummer (kontenaenderungen.ts) darf hier nicht wieder auftauchen: Die Auswertungen läsen sonst alte
+ * Buchungen als das neue Konto.
+ */
+export function heuteBebuchteKonten(kontenrahmen: Kontenrahmen): ReadonlySet<string> {
+  bebucht ??= nummernAus(BEBUCHT);
+  return bebucht[kontenrahmen];
+}
+
 const reservedCache: Partial<Record<Kontenrahmen, ReadonlySet<string>>> = {};
 
 /**
  * Nummern, die Haben für eigene Zwecke belegt: die Konten der Kategorien, der Buchungen (Bank, Erlöse, Steuer, Lohn, Privat,
- * Gesellschafter, Darlehen, Pauschalen, Anlagen, Körperschaftsteuer) und alle Konten mit Namen oder E-Bilanz-Zuordnung.
- * Ein eigenes Konto darf keine davon nehmen, sonst deutete es bestehende Buchungen um.
+ * Gesellschafter, Darlehen, Pauschalen, Anlagen, Körperschaftsteuer), frühere Konten (kontenaenderungen.ts) und alle Konten
+ * mit Namen oder E-Bilanz-Zuordnung. Ein eigenes Konto darf keine davon nehmen, sonst deutete es bestehende Buchungen um.
  */
 export function reservedAccountNumbers(kontenrahmen: Kontenrahmen): ReadonlySet<string> {
   const cached = reservedCache[kontenrahmen];
   if (cached) return cached;
-  const into: Record<Kontenrahmen, Set<string>> = { SKR03: new Set(), SKR04: new Set() };
-  for (const quelle of [
-    ACCOUNTS,
-    ACCOUNT_NAMES,
-    EXPENSE_CATEGORIES,
-    ASSET_ACCOUNTS,
-    ASSET_ACCOUNT_NAMES,
-    PRIVATE_USE_ACCOUNTS,
-    PRIVATE_USE_ACCOUNT_NAMES,
-    PAUSCHALE_KONTEN,
-    LOHN_KONTEN,
-    STEUER_KONTEN,
-    DARLEHEN_KONTEN,
-    KAPG_STEUER_KONTEN,
-    GEWST_HINZURECHNUNG_KONTEN,
-    SACHENTNAHME_KONTEN,
-    SACHENTNAHME_FRUEHERE_KONTEN,
-    VORTRAG_ACCOUNTS,
-    EBILANZ_KONTEN,
-  ]) {
-    collect(quelle, into);
-  }
+  const into = nummernAus([...BEBUCHT, KONTENAENDERUNGEN, ACCOUNT_NAMES, ASSET_ACCOUNT_NAMES, PRIVATE_USE_ACCOUNT_NAMES, EBILANZ_KONTEN]);
   // Was das Hauptbuch selbst bebucht (Bank, Kasse, Forderungen, Verbindlichkeiten, Steuer, Anlagen), je Kontenrahmen
   for (const nummer of ledgerManagedAccounts(kontenrahmen).keys()) if (/^\d{4}$/.test(nummer)) into[kontenrahmen].add(nummer);
   reservedCache[kontenrahmen] = into[kontenrahmen];
@@ -96,13 +110,26 @@ export const OWN_ACCOUNT_NAME_MAX = 80;
 
 /** Warum ein eigenes Konto so nicht angelegt werden kann; null, wenn es geht. Ob das Journal die Nummer schon kennt, prüft der Server. */
 export function ownAccountProblem(input: OwnAccountInput): string | null {
-  const { kontenrahmen, account, name, parentCategory } = input;
+  return ownAccountNumberProblem(input) ?? ownAccountNameProblem(input.name);
+}
+
+/**
+ * Der Teil von ownAccountProblem, der am Feld der Nummer steht: Form, Kontenklasse, schon belegt, passende Elternkategorie.
+ * Ohne Elternkategorie (null) nur, was nicht von ihr abhängt.
+ */
+export function ownAccountNumberProblem({
+  kontenrahmen,
+  account,
+  parentCategory,
+}: {
+  kontenrahmen: Kontenrahmen;
+  account: string;
+  parentCategory: ExpenseCategory | null;
+}): string | null {
   if (!/^\d{4}$/.test(account)) return "Die Kontonummer hat genau vier Ziffern.";
   if (!account.startsWith(CLASS_PREFIX[kontenrahmen])) return `Im ${kontenrahmen} liegen Aufwandskonten von ${CLASS_RANGE[kontenrahmen]}.`;
   if (reservedAccountNumbers(kontenrahmen).has(account)) return `Das Konto ${account} ist in Haben schon belegt.`;
-  // Zeichen wie die Datenbank zählt (length), nicht UTF-16-Einheiten
-  const nameLength = Array.from(name.trim()).length;
-  if (nameLength === 0 || nameLength > OWN_ACCOUNT_NAME_MAX) return `Der Name fehlt oder ist länger als ${OWN_ACCOUNT_NAME_MAX} Zeichen.`;
+  if (parentCategory === null) return null;
   if (!ownAccountParents(kontenrahmen).includes(parentCategory)) return "Diese Elternkategorie kann kein eigenes Konto haben.";
   // Die Steuerberatung bekommt im DATEV-Stapel die eigene Nummer und legt sie nach dem Kontenrahmen aus: Liegt sie in einem
   // anderen Bereich als das Konto der Kategorie, zählt das Konto dort als andere Art Aufwand als in Haben (#270)
@@ -112,6 +139,13 @@ export function ownAccountProblem(input: OwnAccountInput): string | null {
     return `Die Nummer muss im Bereich von ${EXPENSE_CATEGORIES[parentCategory][kontenrahmen]} (${EXPENSE_CATEGORIES[parentCategory].label}) liegen, sonst legt die Steuerberatung das Konto im DATEV-Export als andere Art Aufwand aus.`;
   }
   return null;
+}
+
+/** Der Name eines eigenen Kontos: nicht leer, höchstens OWN_ACCOUNT_NAME_MAX Zeichen */
+export function ownAccountNameProblem(name: string): string | null {
+  // Zeichen wie die Datenbank zählt (length), nicht UTF-16-Einheiten
+  const nameLength = Array.from(name.trim()).length;
+  return nameLength === 0 || nameLength > OWN_ACCOUNT_NAME_MAX ? `Der Name fehlt oder ist länger als ${OWN_ACCOUNT_NAME_MAX} Zeichen.` : null;
 }
 
 /** Das Konto, mit dem Steuer, EÜR und E-Bilanz rechnen: bei einem eigenen Konto das seiner Elternkategorie, sonst unverändert */

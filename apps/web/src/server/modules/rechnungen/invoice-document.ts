@@ -28,14 +28,26 @@ export function invoiceTitle(invoice: Pick<Invoice, "kind" | "variant">): string
 /** Zahlungskonto des Belegs statt des Standards aus den Firmendaten (#1887), nur die Felder des Kontos */
 type SellerBank = Pick<Company, "iban" | "bic" | "bank" | "kontoinhaber">;
 
+/**
+ * Absenderanschrift der Belege (#923): die abweichende Postanschrift, wenn eine Straße eingetragen ist, sonst die
+ * Firmenanschrift. Der Adresszusatz gilt in beiden Fällen.
+ */
+function postanschrift(company: Company): Pick<Seller, "adresszusatz" | "strasse" | "plz" | "ort"> {
+  const eigene = company.postanschriftStrasse !== "";
+  return {
+    ...(company.postanschriftAdresszusatz ? { adresszusatz: company.postanschriftAdresszusatz } : {}),
+    strasse: eigene ? company.postanschriftStrasse : company.strasse,
+    plz: eigene ? company.postanschriftPlz : company.plz,
+    ort: eigene ? company.postanschriftOrt : company.ort,
+  };
+}
+
 /** Verkäufer aus den Firmendaten; mit `bank` das gewählte weitere Zahlungskonto statt des Standards (#1887) */
 export function sellerFrom(company: Company, bank: SellerBank | null = null): Seller {
   const { iban, bic, kontoinhaber, bank: bankName } = bank ?? company;
   return {
     name: company.name,
-    strasse: company.strasse,
-    plz: company.plz,
-    ort: company.ort,
+    ...postanschrift(company),
     land: "DE",
     email: company.email,
     ...(company.telefon ? { telefon: company.telefon } : {}),
@@ -70,28 +82,31 @@ function sellerLegalInfo(company: Company): Pick<Seller, "legalInfo"> {
  * Angaben. Bankverbindung und Steuernummer bleiben wie auf dem Beleg.
  */
 export function withCurrentSeller(seller: Seller, company: Company): Seller {
-  const { legalInfo: _snapshot, ...rest } = seller;
-  const { name, strasse, plz, ort } = company;
+  // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg (#923)
+  const { legalInfo: _snapshot, adresszusatz: _damals, ...rest } = seller;
   // Die Bankverbindung der Rechnung lautet auf den damaligen Kontoinhaber: ohne eigenen Eintrag auf den damaligen Firmennamen
   const kontoinhaber = rest.iban ? { kontoinhaber: rest.kontoinhaber?.trim() || rest.name } : {};
-  return { ...rest, name, strasse, plz, ort, ...kontoinhaber, ...sellerLegalInfo(company) };
+  return { ...rest, name: company.name, ...postanschrift(company), ...kontoinhaber, ...sellerLegalInfo(company) };
 }
 
 /**
- * Käufer eines festgeschriebenen Belegs in einem neuen Brief: Name und Anschrift des Kontakts von heute, Ansprechpartner
- * und Kundennummer bleiben wie auf dem Beleg. Fehlt der Kontakt, gilt der Käufer des Belegs.
+ * Käufer eines festgeschriebenen Belegs in einem neuen Brief: Name und Anschrift des Kontakts von heute, samt Adresszusatz
+ * (#914), Ansprechpartner und Kundennummer bleiben wie auf dem Beleg. Fehlt der Kontakt, gilt der Käufer des Belegs.
  */
 export async function withCurrentBuyer(q: Db | Tx, buyer: Buyer, contactId: string | null): Promise<Buyer> {
   const [contact] = contactId ? await q.select().from(schema.contacts).where(eq(schema.contacts.id, contactId)) : [];
   if (!contact) return buyer;
-  const { name, strasse, plz, ort, land } = contact;
-  return { ...buyer, name, strasse, plz, ort, land };
+  const { name, adresszusatz, strasse, plz, ort, land } = contact;
+  // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg
+  const { adresszusatz: _damals, ...ohneZusatz } = buyer;
+  return { ...ohneZusatz, name, ...(adresszusatz ? { adresszusatz } : {}), strasse, plz, ort, land };
 }
 
 /** Käufer eines Belegs aus dem Kontakt; mit Ansprechpartner (Stand der Person beim Festschreiben, #424) */
 export function buyerFrom(contact: Contact, ansprechpartner?: Buyer["ansprechpartner"]): Buyer {
   return {
     name: contact.name,
+    ...(contact.adresszusatz ? { adresszusatz: contact.adresszusatz } : {}),
     strasse: contact.strasse,
     plz: contact.plz,
     ort: contact.ort,
@@ -159,6 +174,7 @@ export function documentFor(
       ...lineDiscountOf(line),
       ...(line.deductionOf ? { deductionOf: line.deductionOf } : {}),
       ...(line.arbeitskosten ? { arbeitskosten: true } : {}),
+      ...lineLayoutOf(line),
     })),
     totals,
     ...invoiceDiscountOf(invoice),
@@ -182,6 +198,15 @@ export function documentFor(
 export function lineDiscountOf(line: { discountPercent: number | null; discountAmount: number | null }) {
   const discount = discountFromColumns(line.discountPercent, line.discountAmount);
   return discount ? { discount } : {};
+}
+
+/** Überschrift, Zwischensumme und ausgeblendeter Preis (#2084); ohne sie fehlen die Felder, PDF und XML bleiben wie bisher */
+export function lineLayoutOf(line: { heading?: string; subtotalAfter?: boolean; hidePrice?: boolean }) {
+  return {
+    ...(line.heading?.trim() ? { heading: line.heading.trim() } : {}),
+    ...(line.subtotalAfter ? { subtotalAfter: true } : {}),
+    ...(line.hidePrice ? { hidePrice: true } : {}),
+  };
 }
 
 /** Gesamtrabatt einer gespeicherten Rechnung oder eines Angebots */

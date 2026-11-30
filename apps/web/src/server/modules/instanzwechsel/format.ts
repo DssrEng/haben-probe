@@ -12,4 +12,14 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // für jede Stufe (alterMahnungsStandard in stammdaten/uebernahme.ts).
 // 5: weitere Zahlungskonten und das bevorzugte Zahlungskonto am Kontakt (#1887). Eine ältere Datei hat keine; ihre Kontakte
 // bekommen den Standard.
-export const SETTINGS_EXPORT_VERSION = 5;
+// 6: Adresszusatz am Kontakt (#914). Eine ältere Datei hat keinen; ihre Kontakte bekommen einen leeren (contactSchema).
+// 7: Antwortadresse im E-Mail-Versand (#2045). Eine ältere Datei hat keine; übernommen wird eine leere (mailCommonSchema).
+// 8: Mindestbestand der Liquiditätsvorschau in den Firmendaten (#1381). Eine ältere Datei hat keinen; die Firma bekommt
+// keinen (firmaErgaenzen in stammdaten/uebernahme.ts).
+// 9: Abweichende Postanschrift in den Firmendaten (#923). Eine ältere Datei hat keine; die Firma behält ihre, in einer
+// neuen Instanz also keine (companySchema in stammdaten/company.ts).
+// 10: Zahlungssatz und Schlusssatz in den Firmendaten (#1211). Eine ältere Datei hat keine; die Firma behält ihre, in einer
+// neuen Instanz also die Vorgabe (companySchema in stammdaten/company.ts).
+// 11: Schalter „Lohn in der Liquiditätsvorschau“ in den Firmendaten (#1381). Eine ältere Datei hat keinen; die Firma bekommt
+// „automatisch“ (firmaErgaenzen in stammdaten/uebernahme.ts).
+export const SETTINGS_EXPORT_VERSION = 11;

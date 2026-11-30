@@ -70,17 +70,40 @@ function close(frames: Frame[]): void {
   for (const run of frame.runs) appendTextRun(parent.runs, { ...run, ...styles });
 }
 
+// Pfade und URLs bleiben wörtlich (parseTextFormatting); ROOT_PATH ist ein einzelner Backslash ab Laufwerkswurzel
+const PATH = /^[([{„“‚‘"'«‹]*(?:[^\s*_\\/([{„“‚‘"'«‹][^\s\\/]*(?:\/|\\(?!\*))|\/|\\\\)[^\s]*/u;
+const ROOT_PATH = /^\\[^\s\\]+\\[^\s]*/u;
+
+/** Zeichen einer Listenzeile am Zeilenanfang (#1977): `- `, `* ` oder `<Nummer>. ` */
+export const LIST_MARKER = /^(?:([-*])|(\d+)\.) +/;
+/** Listenzeile in Belegtexten (parseTextBlocks): das Zeichen und dahinter Text */
+export const LIST_LINE = new RegExp(`${LIST_MARKER.source}(?=\\S)`);
+
+/** Derselbe Ausdruck, der am Trenner endet wie an einem Leerzeichen */
+const withSeparator = (pattern: RegExp, separator: string): RegExp =>
+  new RegExp(pattern.source.replaceAll("[^\\s", `[^\\s${separator.replace(/[\\\]^-]/g, "\\$&")}`), pattern.flags);
+
 /**
  * *fett* (auch **fett**), _kursiv_, __unterstrichen__ und ___beides___. Nur Zeichenpaare an Wortgrenzen
  * zählen; Dateinamen, Pfade und nicht geschlossene Zeichen bleiben lesbar erhalten.
  */
-export function parseTextFormatting(text: string): FormattedTextRun[] {
+export function parseTextFormatting(text: string, { separator }: { separator?: string } = {}): FormattedTextRun[] {
+  // Ein Trenner (die Fußzeile mit bündigen Werten trennt an `|`) beendet ein Wort wie ein Leerzeichen: `Web:|*https://…*` ist fett
+  const [pathPattern, rootPathPattern] = separator ? [withSeparator(PATH, separator), withSeparator(ROOT_PATH, separator)] : [PATH, ROOT_PATH];
+  const wordStart = (before: string) => /\s/.test(before) || (separator !== undefined && before === separator);
   const frames: Frame[] = [{ marker: "", styles: [], runs: [] }];
   let at = 0;
   while (at < text.length) {
     const frame = frames.at(-1)!;
+    // `\- ` und `\1. ` am Zeilenanfang: Die Zeile bleibt wörtlich, ohne den Rückstrich (keine Liste in parseTextBlocks)
+    if (text[at] === "\\" && (at === 0 || text[at - 1] === "\n") && LIST_LINE.test(text.slice(at + 1))) {
+      // Das Zeichen dahinter gleich wörtlich: Ein `*` schlösse sonst eine offene Auszeichnung
+      literal(frame, text[at + 1]!);
+      at += 2;
+      continue;
+    }
     // Pfade und URLs sind häufige Bestandteile von IT-Angeboten und bleiben wörtlich.
-    if (frame.runs.length === 0 || /\s/.test(text[at - 1] ?? "")) {
+    if (frame.runs.length === 0 || wordStart(text[at - 1] ?? "")) {
       const rest = text.slice(at);
       // Einzelner Backslash ab Laufwerkswurzel: ein weiterer Trenner macht den
       // Pfad erkennbar. Explizite Paare wie \_wörtlich\_ bleiben dagegen Escapes.
@@ -88,8 +111,7 @@ export function parseTextFormatting(text: string): FormattedTextRun[] {
       // Hinter öffnender Klammer oder Anführungszeichen beginnt ein Pfad nie mit einem
       // Formatierungszeichen: (*01/2026*) ist fett. `\*` ist ein Escape, kein Trenner,
       // denn `*` ist in Windows-Namen unzulässig.
-      const path =
-        /^[([{„“‚‘"'«‹]*(?:[^\s*_\\/([{„“‚‘"'«‹][^\s\\/]*(?:\/|\\(?!\*))|\/|\\\\)[^\s]*/u.exec(rest) ?? (!escaped ? /^\\[^\s\\]+\\[^\s]*/.exec(rest) : null);
+      const path = pathPattern.exec(rest) ?? (!escaped ? rootPathPattern.exec(rest) : null);
       if (path) {
         let end = at + path[0].length;
         // Äußere Auszeichnungen dürfen den ganzen Pfad umschließen. Ihre

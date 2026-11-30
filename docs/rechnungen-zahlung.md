@@ -11,6 +11,8 @@ description: >-
 
 Fällig ist eine Rechnung am Rechnungsdatum plus Zahlungsziel. Fällt dieser Tag auf einen Samstag, Sonntag oder gesetzlichen Feiertag im Bundesland aus deinen Firmendaten, gilt der nächste Werktag (§ 193 BGB). Haben kennt nur Feiertage, die im ganzen Bundesland gelten; Feiertage einzelner Gemeinden (Fronleichnam in Teilen Sachsens und Thüringens, Mariä Himmelfahrt in Bayern, Augsburger Friedensfest) zählen nicht. Ohne Bundesland zählen nur die bundesweiten Feiertage. Bei Zahlungsziel 0 ist die Rechnung am Rechnungsdatum fällig, auch an einem Wochenende. Die Berechnung steht in `packages/core/src/holidays.ts`.
 
+Unter der Summe steht „Bitte überweisen Sie den Betrag bis zum … unter Angabe der Rechnungsnummer.“ Einen eigenen Satz, etwa in der Du-Form, trägst du in den [Firmendaten](einrichtung.md#firmendaten) als **Zahlungssatz auf Rechnungen** ein, mit `{faellig}` für die Fälligkeit und den übrigen [Platzhaltern](rechnungen.md#platzhalter-in-einleitung-und-hinweis). Er gilt für Rechnungen auf Deutsch ab der nächsten Vorschau, dem nächsten Entwurfs-PDF und dem nächsten Festschreiben; festgeschriebene PDFs bleiben, wie sie sind. [Skonto](#skonto) folgt dahinter. [Lastschrift](#lastschrift), [Bereits bezahlt](#bereits-bezahlt), [Storno und Korrektur](rechnungen.md#storno-und-rechnungskorrektur) und Rechnungen ohne Zahlbetrag haben eigene Sätze. Die E-Rechnung nennt die Zahlungsbedingungen weiter mit eigenem Text (BT-20).
+
 ## Skonto
 
 Skonto ist ein Abzug, den der Kunde machen darf, wenn er früh zahlt, etwa 2 % bei Zahlung innerhalb von 10 Tagen. Im Rechnungseditor stehen unter dem Zahlungsziel bis zu drei **Skontostufen**, je mit **Skonto in %** (bis zu zwei Nachkommastellen) und **Frist in Tagen**. Neben jeder Stufe zeigt der Editor das Datum, den Skontobetrag und den Zahlbetrag. Mit **+ Skontostufe hinzufügen** kommt eine weitere Stufe dazu, das Kreuz entfernt eine; ohne Stufe hat die Rechnung kein Skonto.
@@ -85,7 +87,7 @@ Gebucht wird beim Erzeugen nichts. Die Rechnung bleibt offen, bis der Bankabglei
 
 Die folgenden Einstiege zum Mahnen erscheinen, wenn **Mahnwesen** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) eingeschaltet ist. Bereits erstellte Mahnungen kannst du weiterhin als PDF öffnen.
 
-Unter **Rechnungen › Mahnwesen** stehen alle überfälligen Rechnungen: festgeschrieben, nicht storniert, mit offenem Betrag und abgelaufener Fälligkeit. Ob eine Rechnung bezahlt ist, ergibt sich aus den Zuordnungen im [Bankabgleich](bank.md) und den Bareinnahmen im [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Je Rechnung siehst du, wie viele Tage sie überfällig ist, den offenen Betrag und die letzte Mahnung mit ihrer Frist.
+Unter **Rechnungen › Mahnwesen** stehen alle überfälligen Rechnungen: festgeschrieben, nicht storniert, mit offenem Betrag und abgelaufener Fälligkeit. Ob eine Rechnung bezahlt ist, ergibt sich aus den Zuordnungen im [Bankabgleich](bank.md) und den Bareinnahmen im [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Je Rechnung siehst du, auch am Handy, ihre Nummer mit Link auf die Rechnung, wie viele Tage sie überfällig ist, den offenen Betrag und die letzte Mahnung mit ihrer Frist.
 
 Der Knopf rechts schlägt die nächste Stufe vor:
 
@@ -95,7 +97,7 @@ Der Knopf rechts schlägt die nächste Stufe vor:
 | 1. Mahnung | Mahnung |
 | Letzte Mahnung | Letzte Mahnung, mit Hinweis auf gerichtliche Schritte |
 
-Läuft die Frist der letzten Mahnung noch, ist der Knopf hell. Mahnen kannst du trotzdem.
+Läuft die Frist der letzten Mahnung noch, steht unter „Zuletzt“ „Frist läuft bis …“. Mahnen kannst du trotzdem.
 
 Bei einer aus sevDesk übernommenen Rechnung zählt die Mahnstufe aus sevDesk mit ([Mahnungen aus sevDesk](sevdesk.md#mahnungen)).
 
@@ -110,7 +112,7 @@ Im Formular legst du fest:
 | Mahngebühr | Vorschlag je Stufe aus den Einstellungen, höchstens 1.000 € |
 | Verzugszinsen | Geschäftskunde: Basiszinssatz plus 9 Prozentpunkte, Verbraucher: plus 5 (§ 288 BGB). Taggenau ab dem Tag nach der Fälligkeit bis heute, auf 365 Tage, auf den offenen Betrag. Nur mit Basiszinssatz in den Einstellungen. |
 | Verzugspauschale | 40 € nach § 288 Abs. 5 BGB, nur gegenüber Geschäftskunden |
-| Einleitung und Schluss | Vorlage je Stufe, frei änderbar, auch [fett, kursiv und unterstrichen](rechnungen.md#fett-kursiv-und-unterstrichen). Gibt es einen [Standard-Textbaustein](rechnungen.md#standard-je-belegart) für die Stufe, steht sein Kopftext als Einleitung bzw. sein Fußtext als Schluss da, sonst die Vorlage der Stufe. Die Anrede „Sehr geehrte Damen und Herren,“ setzt Haben selbst davor; ein Standard-Kopftext beginnt deshalb ohne eigene Anrede |
+| Einleitung und Schluss | Vorlage je Stufe, frei änderbar, auch [fett, kursiv, unterstrichen und Listen](rechnungen.md#fett-kursiv-unterstrichen-und-listen). Gibt es einen [Standard-Textbaustein](rechnungen.md#standard-je-belegart) für die Stufe, steht sein Kopftext als Einleitung bzw. sein Fußtext als Schluss da, sonst die Vorlage der Stufe. Die Anrede „Sehr geehrte Damen und Herren,“ setzt Haben selbst davor; ein Standard-Kopftext beginnt deshalb ohne eigene Anrede |
 
 Unter dem Formular siehst du die Forderung mit Gesamtbetrag. **Vorschau**, **Entwurf als PDF** und **… erstellen** stehen oben rechts im Kopf. **Vorschau** zeigt das Blatt der Mahnung, während du Stufe, Frist, Gebühr und Texte änderst, von rechts über das Formular oder neben ihm angeheftet, mit dem Zahnrad für die Gestaltung ([wie bei der Rechnung](rechnungen.md#vorschau), ohne Artikelnummer und Spalte USt, die eine Mahnung nicht hat). **Entwurf als PDF** zeigt die Mahnung vorher mit dem Vermerk „ENTWURF“ und einem Platzhalter statt des GiroCodes, mit denselben Prüfungen und Beträgen wie beim Erstellen ([Entwurf als PDF](rechnungen.md#entwurf-als-pdf)); gespeichert wird dabei nichts. **… erstellen** speichert die Mahnung mit PDF und öffnet es. Das PDF hat denselben Briefbogen wie die Rechnung, in der aktuellen Gestaltung: Rechnungsnummer und -datum, Fälligkeit, offener Betrag, Gebühren und Zinsen, Gesamtbetrag und Zahlungsaufforderung mit IBAN. Mahnungen sind wie verschickte Schreiben unveränderlich (Trigger); eine falsche Mahnung ersetzt du durch eine neue. Bereits erstellte Mahnungen behalten ihr PDF; Zeichen wie `*`, die dort als Text stehen, bleiben also stehen.
 

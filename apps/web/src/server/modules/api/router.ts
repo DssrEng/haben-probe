@@ -1,15 +1,16 @@
 import { env } from "../../env.ts";
+import { readBodyLimited } from "../../body-limit.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
 import { withLogComponent } from "../../log-kontext.ts";
 import { today } from "../../today.ts";
 import { authenticateMcp, hasScope, rateLimited, recordMcpCall, type McpAccess } from "../mcp/index.ts";
 import { fail, toResponse, type ApiRequest, type ApiResult } from "./http.ts";
 import { openApiDocument } from "./openapi.ts";
-import { API_ROUTES, type ApiRoute } from "./routes.ts";
+import { API_ROUTES, type ApiRoute, type Multipart } from "./routes.ts";
 
 /*
- * Einstieg der REST-API (#199): Pfad zuordnen, Token und Recht prüfen, Rate begrenzen, Body lesen (JSON, für Belege
- * multipart/form-data), Handler aufrufen, Aufruf protokollieren. Angemeldet wird nur per Bearer-Token, nie mit der Sitzung: Ein Cookie reicht der API nicht,
+ * Einstieg der REST-API (#199): Pfad zuordnen, Token und Recht prüfen, Rate begrenzen, Body lesen (JSON, für Belege und
+ * Anhänge multipart/form-data), Handler aufrufen, Aufruf protokollieren. Angemeldet wird nur per Bearer-Token, nie mit der Sitzung: Ein Cookie reicht der API nicht,
  * deshalb braucht sie keinen Schutz vor Anfragen fremder Seiten (csrf.ts nimmt sie aus).
  */
 
@@ -19,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 1_000_000;
 const WITH_BODY = new Set(["POST", "PATCH"]);
 
-/** Pfadparameter, wenn der Pfad zur Vorlage passt; {id} nur als UUID */
+/** Pfadparameter, wenn der Pfad zur Vorlage passt; jeder Parameter ({id}, {anhangId}) nur als UUID */
 function matchPath(template: string, path: string): Record<string, string> | null {
   const expected = template.split("/");
   const actual = path.split("/");
@@ -46,38 +47,15 @@ async function readJson(request: Request): Promise<{ body: unknown } | { failure
   if (!/^application\/([\w.+-]+\+)?json\b/i.test(type))
     return { failure: fail("unsupported_media_type", "Body bitte als JSON mit Content-Type: application/json.") };
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return { failure: fail("payload_too_large", "Body ist größer als 1 MB.") };
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return { failure: fail("payload_too_large", "Body ist größer als 1 MB.") };
+  // Auch ohne Content-Length (chunked) nicht mehr als die Grenze lesen
+  const bytes = await readBodyLimited(request, MAX_BODY_BYTES);
+  if (!bytes) return { failure: fail("payload_too_large", "Body ist größer als 1 MB.") };
+  const text = new TextDecoder().decode(bytes);
   try {
     return { body: JSON.parse(text) as unknown };
   } catch {
     return { failure: fail("invalid_json", "Body ist kein gültiges JSON.") };
   }
-}
-
-/** Body bis höchstens `limit` Bytes, auch ohne Content-Length; null, sobald er größer ist (Rest wird nicht gelesen) */
-async function readLimited(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer> | null> {
-  if (!request.body) return new Uint8Array();
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
 }
 
 /** Felder eines Formulars als Objekt wie ein JSON-Body; ein mehrfach gesendetes Feld wird zur Liste, die das Schema ablehnt */
@@ -91,16 +69,17 @@ function formFields(form: FormData): Record<string, unknown> {
 }
 
 /** multipart/form-data für Datei-Uploads, mit der Grenze des Endpunkts statt der für JSON */
-async function readMultipart(request: Request, limit: number): Promise<{ body: unknown } | { failure: ApiResult }> {
+async function readMultipart(request: Request, { limit, fields }: Multipart): Promise<{ body: unknown } | { failure: ApiResult }> {
   const type = request.headers.get("content-type") ?? "";
   if (!/^multipart\/form-data\b/i.test(type)) {
+    const field = fields.join(" oder ");
     return {
-      failure: fail("unsupported_media_type", "Body bitte als multipart/form-data mit der Datei im Feld datei (oder file), z. B. curl -F datei=@rechnung.pdf."),
+      failure: fail("unsupported_media_type", `Body bitte als multipart/form-data mit der Datei im Feld ${field}, z. B. curl -F ${fields[0]}=@rechnung.pdf.`),
     };
   }
   const tooLarge = () => ({ failure: fail("payload_too_large", `Body ist größer als ${Math.floor(limit / 1024 / 1024)} MB.`) });
   if (Number(request.headers.get("content-length") ?? 0) > limit) return tooLarge();
-  const bytes = await readLimited(request, limit);
+  const bytes = await readBodyLimited(request, limit);
   if (!bytes) return tooLarge();
   try {
     return { body: formFields(await new Response(bytes, { headers: { "content-type": type } }).formData()) };
@@ -111,7 +90,7 @@ async function readMultipart(request: Request, limit: number): Promise<{ body: u
 
 function readBody(route: ApiRoute, request: Request): Promise<{ body: unknown } | { failure: ApiResult }> {
   if (!WITH_BODY.has(route.method)) return Promise.resolve({ body: undefined });
-  return route.multipartLimit ? readMultipart(request, route.multipartLimit) : readJson(request);
+  return route.multipart ? readMultipart(request, route.multipart) : readJson(request);
 }
 
 async function runHandler(route: ApiRoute, request: ApiRequest): Promise<ApiResult> {
@@ -136,7 +115,7 @@ const apiActor = (access: Pick<McpAccess, "tokenId" | "clientName">) => `api:${a
 /** Ab hier ist das Token gültig: Rate, Recht, Body, Handler */
 async function authorized(route: ApiRoute, access: McpAccess, params: Record<string, string>, request: Request, url: URL): Promise<ApiResult> {
   if (!hasScope(access.scopes, route.scope)) {
-    return fail("forbidden", `Diesem Token fehlt das Recht „${route.scope}“. In Haben unter Einstellungen → KI-Assistenten und API ein Token damit anlegen.`);
+    return fail("forbidden", `Diesem Token fehlt das Recht „${route.scope}“. In Haben unter Einstellungen › KI-Assistenten und API ein Token damit anlegen.`);
   }
   const body = await readBody(route, request);
   if ("failure" in body) return body.failure;
@@ -147,6 +126,7 @@ async function authorized(route: ApiRoute, access: McpAccess, params: Record<str
     body: body.body,
     baseUrl: env().BETTER_AUTH_URL.replace(/\/$/, ""),
     today: today(),
+    finalizeSource: access.finalizeSource,
   });
 }
 
@@ -169,7 +149,7 @@ async function dispatch(request: Request): Promise<ApiResult> {
   if (!access) {
     return fail(
       "unauthorized",
-      "Kein gültiges API-Token. In Haben unter Einstellungen → KI-Assistenten und API anlegen und als Authorization: Bearer … senden.",
+      "Kein gültiges API-Token. In Haben unter Einstellungen › KI-Assistenten und API anlegen und als Authorization: Bearer … senden.",
       {
         headers: { "WWW-Authenticate": 'Bearer realm="haben"' },
       },

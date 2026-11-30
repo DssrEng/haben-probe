@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { Icon } from "./Icon.tsx";
-import { FINALIZE_HINT, FINALIZE_HINT_ID } from "./InvoiceEditorHinweise.tsx";
+import { FINALIZE_HINT, FINALIZE_HINT_ID, vorFestschreibenText } from "./InvoiceEditorHinweise.tsx";
 import { InvoiceCopyButton } from "./InvoiceCopyButton.tsx";
 import { InvoiceReplacementNotice } from "./InvoiceReplacementNotice.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { PreviewButton, type DocumentPreview } from "./DocumentPreview.tsx";
+import { Status } from "./Status.tsx";
 import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
@@ -40,22 +41,29 @@ export function InvoiceEditorHead({
     title,
   } = editor;
   const currentSellerIssues = alreadyPaid || (!quote && kind !== "rechnung") ? sellerIssues.filter((i) => i !== "IBAN fehlt") : sellerIssues;
-  const blocking = [
+  const weitere = [
     ...new Set([
-      ...currentSellerIssues.map((i) => `Firmendaten: ${i}`),
       ...(customerNumberIssue ? [customerNumberIssue.replace(/\.$/, "")] : []),
       ...(numberLengthIssue ? [numberLengthIssue.replace(/\.$/, "")] : []),
       ...(dirty ? [] : issues.filter((i) => !i.startsWith("Firmendaten"))),
     ]),
   ];
+  const blocking = currentSellerIssues.length + weitere.length > 0;
   return (
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">{quote ? <Link to="/angebote">Angebote</Link> : <Link to="/rechnungen">Rechnungen</Link>} › Entwurf</div>
-          <h1>
-            {title} {nextNumber}
-          </h1>
+          {/* „Entwurf“ sagt der Status neben dem Titel; der Pfad führt wie bei der festgeschriebenen Rechnung zur Liste */}
+          <div className="eyebrow">
+            {quote ? <Link to="/angebote">Angebote</Link> : <Link to="/rechnungen">Rechnungen</Link>} › {title}
+          </div>
+          {/* Wie bei der festgeschriebenen Rechnung steht der Status neben dem Titel: Der Ring zeigt, dass noch nichts festgeschrieben ist */}
+          <div className="title-with-status">
+            <h1>
+              {title} {nextNumber}
+            </h1>
+            <Status draft>Entwurf</Status>
+          </div>
         </div>
         <div className="actions editor-actions">
           <PreviewButton preview={preview} />
@@ -78,11 +86,11 @@ export function InvoiceEditorHead({
         </div>
       </div>
 
-      {blocking.length > 0 && (
+      {blocking && (
         <div className="banner" role="status">
           <Icon name="alert" />
           <span>
-            Vor dem Festschreiben: {blocking.join(", ")}.{" "}
+            {vorFestschreibenText(currentSellerIssues, weitere)}{" "}
             {currentSellerIssues.length > 0 && (
               <Link to="/einstellungen" search={{ bereich: "firma" }}>
                 Firmendaten ergänzen

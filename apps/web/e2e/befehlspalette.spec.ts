@@ -19,9 +19,11 @@ test("Knopf in der Navigation und Strg+K öffnen die Befehlspalette und navigier
   const input = dialog.getByRole("combobox");
   await expect(input).toBeFocused();
   await input.fill("Dauerbe");
-  await expect(dialog.getByRole("option", { name: /Dauerbelege/ })).toBeVisible();
+  // In der Gruppe „Seiten“: Unter „Aktionen“ steht „Neuer Dauerbeleg“ mit der Seite „Dauerbelege“ (#1052)
+  const seite = dialog.getByRole("group", { name: "Seiten" }).getByRole("option", { name: /Dauerbelege/ });
+  await expect(seite).toBeVisible();
   // Unter der Seite stehen ihre Gruppe und deren Satz (#1253)
-  await expect(dialog.getByRole("option", { name: /Dauerbelege/ })).toContainText("Ausgaben: Was du ausgibst, belegst und überweist");
+  await expect(seite).toContainText("Ausgaben: Was du ausgibst, belegst und überweist");
   await page.keyboard.press("Enter");
 
   await expect(dialog).toBeHidden();
@@ -85,6 +87,31 @@ test("findet eine Rechnung über ihre Nummer und öffnet „Alle in Rechnungen a
   await expect(dialog.getByRole("group", { name: "Zuletzt angesehen" }).getByRole("option", { name: new RegExp(nummer) })).toBeVisible();
 });
 
+// #2075: „Workshop-Unterlagen“ steht nur in einer Position der Rechnung an Alpenblick (INVOICES in einrichtung.ts)
+test("findet eine Rechnung über den Text einer Position, zeigt die Stelle und dieselben Treffer in der Liste", async ({ page }) => {
+  await page.goto("/rechnungen", { waitUntil: "networkidle" });
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+  // Klein geschrieben und nur der Anfang des Worts
+  await dialog.getByRole("combobox").fill("workshop-unterl");
+  const treffer = dialog
+    .getByRole("group", { name: "Rechnungen" })
+    .getByRole("option", { name: /Alpenblick Media AG/ })
+    .first();
+  await expect(treffer).toContainText("Position: Workshop-Unterlagen");
+
+  await dialog.getByRole("link", { name: "Alle anzeigen: Rechnungen" }).click();
+  await page.waitForURL(/\/rechnungen\?suche=workshop-unterl/);
+  const zeilen = page.locator("section[aria-label='Rechnungsliste'] a.table-row");
+  await expect(zeilen.first()).toContainText("Alpenblick Media AG");
+  await expect(zeilen.filter({ hasText: "Rheinpixel" })).toHaveCount(0);
+
+  // Im Suchfeld der Liste tippen sucht ebenso in den Positionen
+  await page.getByLabel("Rechnungen durchsuchen").fill("Wartung und Supp");
+  await expect(zeilen.first()).toContainText("Rheinpixel GmbH");
+  await expect(zeilen.filter({ hasText: "Alpenblick" })).toHaveCount(0);
+});
+
 test("öffnet nicht über einem anderen bereits offenen Dialog", async ({ page }) => {
   await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
   await page.getByRole("combobox", { name: "Kunde", exact: true }).click();
@@ -128,4 +155,64 @@ test("/ öffnet die Schnellsuche, außer der Fokus steht in einem Eingabefeld", 
   await expect(dialog.getByRole("combobox")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+});
+
+test("Aktionen öffnen nur ein Formular: Route „neu“, Formular der Liste, Fokus auf den Knopf (#1052)", async ({ page }) => {
+  // Keine Aktion öffnet den Dateidialog; das darf nur ein Klick auf den Knopf
+  let dateidialog = false;
+  page.on("filechooser", () => {
+    dateidialog = true;
+  });
+  const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+  async function suche(eingabe: string) {
+    await page.keyboard.press("Control+k");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("combobox").fill(eingabe);
+    return dialog.getByRole("group", { name: "Aktionen" });
+  }
+
+  // Per Tastatur: Ohne passende Seite ist die Aktion der erste Treffer, Enter öffnet die Route „neu“
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect((await suche("kontakt anlegen")).getByRole("option")).toHaveText([/Neuer Kontakt/]);
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/kontakte\/neu$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Neuer Kontakt" })).toBeVisible();
+
+  // Fokus auf den Knopf, `neu` verschwindet aus der Adresse
+  await (await suche("beleg hochladen")).getByRole("option", { name: /Beleg hochladen/ }).click();
+  await page.waitForURL((url) => url.pathname === "/belege" && !url.searchParams.has("neu"));
+  await expect(page.getByRole("button", { name: "Dateien auswählen" })).toBeFocused();
+
+  await (await suche("umsätze importieren")).getByRole("option", { name: /Umsätze importieren/ }).click();
+  await page.waitForURL((url) => url.pathname === "/bank" && !url.searchParams.has("neu"));
+  await expect(page.locator(".page-head").getByRole("button", { name: "Datei importieren" })).toBeFocused();
+
+  // Schon auf der Seite: Die Aktion öffnet das Formular trotzdem und nimmt `neu` danach aus der Adresse
+  await page.goto("/artikel", { waitUntil: "networkidle" });
+  await (await suche("neuer artikel")).getByRole("option", { name: /Neuer Artikel/ }).click();
+  const neuerArtikel = page.getByRole("form", { name: "Neuer Artikel" });
+  await expect(neuerArtikel).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&]neu=/);
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(neuerArtikel).toHaveCount(0);
+
+  // Dieselbe Funktion wie „Neu …“ auf den Seiten Textbausteine und Zeiteinträge
+  await (await suche("neuer textbaustein")).getByRole("option", { name: /Neuer Textbaustein/ }).click();
+  await expect(page.getByRole("form", { name: "Neuer Textbaustein" })).toBeVisible();
+  await expect(page).toHaveURL(/\/textbausteine$/);
+
+  // Ein offenes Formular bleibt stehen, wie dann auch der Knopf „Neuer Eintrag“ fehlt; gespeichert wird nichts
+  await page.goto("/leistungen", { waitUntil: "networkidle" });
+  await page.locator(".page-head").getByRole("button", { name: "Abrechnen", exact: true }).click();
+  const abrechnen = page.getByRole("form", { name: "Leistungen abrechnen" });
+  await expect(abrechnen).toBeVisible();
+  await (await suche("zeiteintrag erfassen")).getByRole("option", { name: /Neuer Zeiteintrag/ }).click();
+  await expect(page).toHaveURL(/\/leistungen$/);
+  await expect(abrechnen).toBeVisible();
+  await expect(page.getByRole("form", { name: "Neuer Eintrag" })).toHaveCount(0);
+  await page.reload({ waitUntil: "networkidle" });
+  await (await suche("zeiteintrag erfassen")).getByRole("option", { name: /Neuer Zeiteintrag/ }).click();
+  await expect(page.getByRole("form", { name: "Neuer Eintrag" })).toBeVisible();
+
+  expect(dateidialog).toBe(false);
 });

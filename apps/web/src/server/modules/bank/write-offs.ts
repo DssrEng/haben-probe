@@ -8,12 +8,12 @@ import {
   invoiceWriteOffPosting,
   WRITE_OFF_KINDS,
   invoiceOpen,
-  hatPrivatanteil,
   type PostingLine,
   type TaxShare,
   inCents,
 } from "@haben/core";
 import { and, asc, eq, isNull } from "drizzle-orm";
+import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
@@ -21,6 +21,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { invoicePaymentPostingMode, invoiceTotalsById, invoicePostingMode, lockInvoice, unbilledAdvanceRequest } from "../rechnungen/index.ts";
 import { belegTotals, freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { belegSkontoPosting } from "./skonto-vorsteuer.ts";
+import { hatEntnahmezeile, skontoMoeglich } from "./skonto-moeglich.ts";
 import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
 import { assertNotCancelled } from "./payment-booking.ts";
 import { invoiceTaxShares, negatedShares, settledOn } from "./settled-amounts.ts";
@@ -90,6 +91,15 @@ async function kursdifferenzBeleg(tx: Tx, company: Awaited<ReturnType<typeof ope
   };
 }
 
+/** Die eine Kategorie des Belegs aus seinen Positionen (#1975), beim Altbestand die am Beleg */
+async function belegKategorieVon(tx: Tx, id: string): Promise<string | null> {
+  const [row] = await tx
+    .select({ category: belegKategorieSql(schema.documents.id, schema.documents.category) })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, id));
+  return row?.category ?? null;
+}
+
 /** Erhaltenes Skonto auf einen Beleg samt Minderung der Vorsteuer (§ 17 Abs. 1 Satz 2 UStG) */
 async function skontoErhalten(
   tx: Tx,
@@ -100,9 +110,15 @@ async function skontoErhalten(
   if (doc?.status !== "gebucht") throw new BankError("Der Beleg muss erst gebucht sein.");
   if (doc.payment !== "bank") throw new BankError("Der Beleg ist privat oder bar bezahlt; dort gibt es nichts auszubuchen.");
   await assertNotCancelled(tx, doc.id);
-  if (doc.reverseCharge) throw new BankError("Skonto auf Belege mit § 13b oder innergemeinschaftlichem Erwerb wird nicht unterstützt.");
-  if (hatPrivatanteil(doc.privateShare)) throw new BankError("Skonto auf Belege mit Privatanteil wird nicht unterstützt.");
-  if (doc.category === "anlage") throw new BankError("Skonto auf Anlagegüter mindert die Anschaffungskosten und wird nicht unterstützt.");
+  // Dieselbe Prüfung wie in der Überweisungsliste (sepa-transfers.ts): Beide Stellen fragen skontoMoeglich (#1975), damit
+  // ein angebotenes Skonto sich auch ausbuchen lässt. Eine Entnahmezeile ist ein Privatanteil, auch ohne Prozentwert am Beleg.
+  const skonto = skontoMoeglich({
+    reverseCharge: doc.reverseCharge,
+    privateShare: doc.privateShare,
+    entnahmezeile: await hatEntnahmezeile(doc.id, tx),
+    category: await belegKategorieVon(tx, doc.id),
+  });
+  if (!skonto.moeglich) throw new BankError(skonto.grund ?? "Skonto auf diesen Beleg wird nicht unterstützt.");
   const open = documentOpen(doc.gross, await settledOn(tx, "document_id", doc.id));
   const amount = input.amount ?? open;
   if (open === 0 || Math.sign(open) !== Math.sign(amount) || Math.abs(amount) > Math.abs(open)) {

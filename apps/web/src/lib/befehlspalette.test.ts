@@ -34,6 +34,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
           settledOn: null,
           cancelledBy: null,
           correctsNumber: null,
+          fundstelle: null,
         },
       ],
       more: false,
@@ -49,6 +50,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
           issueDate: "2026-10-05",
           validUntil: "2026-10-31",
           invoiceNumber: null,
+          fundstelle: null,
         },
       ],
       more: false,
@@ -69,6 +71,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
           cancelledOn: null,
           lockedAt: new Date("2026-10-04"),
           uploadedAt: new Date("2026-10-04"),
+          fundstelle: null,
         },
       ],
       more: false,
@@ -119,8 +122,14 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     ["bmf", "waehrung"],
     ["datev", "export"],
     ["ablage", "export"],
-    ["backup", "export"],
+    ["steuerberatung", "export"],
     ["instanz", "export"],
+    ["backup", "betrieb"],
+    ["kette prüfen", "betrieb"],
+    ["version", "betrieb"],
+    ["datenbankzugriff", "betrieb"],
+    ["verfahrensdokumentation", "betrieb"],
+    ["archiv durchsuchen", "bereiche"],
     ["zertifikat", "elster"],
     ["handelsregister", "firma"],
     ["privatanteile", "firma"],
@@ -135,7 +144,9 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
       elster: "Zertifikat und ERiC",
       waehrung: "USt-Umrechnungskurse des BMF",
       ki: "MCP, API-Tokens, Belegauslesung",
-      export: "Jahresarchiv, DATEV, Ablage, Backup, Prüfung, Version",
+      export: "Jahresarchiv, DATEV, Ablage",
+      betrieb: "Backup, Prüfung, Version",
+      bereiche: "Menüpunkte ausblenden",
     };
     const bereiche = seiten.filter((s) => s.settingsArea);
     for (const [bereich, text] of Object.entries(alt))
@@ -154,6 +165,19 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     expect(sections[1]?.to).toBe("/rechnungen");
     expect(sections[2]?.to).toBe("/angebote");
     expect(sections[3]?.to).toBe("/belege");
+  });
+
+  it("zeigt unter dem Treffer die Fundstelle, wenn er nur über Position oder Text passt (#2075)", () => {
+    const result = {
+      ...sampleResult,
+      invoices: { hits: [{ ...sampleResult.invoices.hits[0]!, fundstelle: "Position: Wartung Objekt Nord" }], more: false },
+      quotes: { hits: [{ ...sampleResult.quotes.hits[0]!, fundstelle: "Einleitung: Sanierung im Objekt Nord" }], more: false },
+      documents: { hits: [{ ...sampleResult.documents.hits[0]!, fundstelle: "Notiz: für Objekt Nord" }], more: false },
+    };
+    const meta = Object.fromEntries(buildRemoteSections(result, true).map((s) => [s.id, s.items[0]?.meta]));
+    expect(meta.rechnungen).toBe("Bergblick Software GmbH · 05.10.2026 · Position: Wartung Objekt Nord");
+    expect(meta.angebote).toBe("Bergblick Software GmbH · 05.10.2026 · Einleitung: Sanierung im Objekt Nord");
+    expect(meta.belege).toBe("BLG-99 · 04.10.2026 · Notiz: für Objekt Nord");
   });
 
   it("blendet für die Steuerberatung Kontakte und Angebote aus", () => {

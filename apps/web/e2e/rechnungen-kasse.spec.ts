@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
+import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { LAPTOP, sichtbar, zumEnde } from "./kopfzeile.ts";
@@ -49,7 +50,7 @@ test("Kassenbuch: Einlage, Entnahme über Bestand abgelehnt, Storno", async () =
   await form.getByLabel("Text (optional)").fill("Wechselgeld");
   await form.getByRole("button", { name: "Buchen" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Nr. 1 gebucht" })).toBeVisible();
-  await form.getByRole("button", { name: "Entnahme" }).click();
+  await form.getByRole("radio", { name: "Entnahme" }).check();
   await form.getByLabel("Betrag (€)").fill("80");
   await form.getByRole("button", { name: "Buchen" }).click();
   await expect(page.getByRole("alert")).toContainText("negativ");
@@ -81,6 +82,10 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   expect(number).not.toBe("");
   const zahlungen = page.getByRole("region", { name: "Zahlungen" });
   await expect(zahlungen).toContainText("Noch keine Zahlung");
+  // Offen und nicht versendet: genau eine Hauptaktion, der Versand (#2113)
+  const hauptaktionen = page.locator("main .btn-primary").filter({ visible: true });
+  await expect(hauptaktionen).toHaveCount(1);
+  await expect(hauptaktionen).toHaveText("Rechnung senden");
 
   // Das Storno nennt, was storniert würde; hier nur ansehen
   await page.getByRole("button", { name: "Stornieren" }).click();
@@ -90,7 +95,7 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   // Teilzahlung in der Kasse: 50,00 € von 119,00 €
   await go("/kasse");
   const form = page.getByRole("form", { name: "Kassenbuchung eintragen" });
-  await form.getByRole("button", { name: "Rechnung bar bezahlt" }).click();
+  await form.getByRole("radio", { name: "Rechnung bar bezahlt" }).check();
   const option = form.getByRole("option", { name: new RegExp(`^${number} · Rheinpixel GmbH`) });
   await form.getByRole("combobox", { name: /^Rechnung/ }).selectOption((await option.getAttribute("value"))!);
   await expect(form.getByLabel("Betrag (€)")).toHaveValue("119,00");
@@ -110,7 +115,7 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   await zahlungen.getByRole("link", { name: "Barzahlung in der Kasse erfassen" }).click();
   await page.waitForURL(/\/kasse\?rechnung=/);
   await page.waitForLoadState("networkidle");
-  await expect(form.getByRole("button", { name: "Rechnung bar bezahlt" })).toHaveAttribute("aria-pressed", "true");
+  await expect(form.getByRole("radio", { name: "Rechnung bar bezahlt" })).toBeChecked();
   await expect(form.getByLabel("Betrag (€)")).toHaveValue("69,00");
   // Die Bareinnahme mit Rechnung prüft axe hier, am Desktop und am Handy (WCAG 2.2 AA wie barrierefreiheit.spec.ts)
   const context = await browser.newContext({ storageState: await page.context().storageState() });
@@ -143,6 +148,9 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   await go(invoicePath);
   await expect(page.getByText("Bezahlt").first()).toBeVisible();
   await expect(zahlungen.getByRole("link", { name: "Barzahlung in der Kasse erfassen" })).toBeHidden();
+  // Bezahlt: kein nächster Schritt, also keine Hauptaktion; der Versand bleibt als normaler Knopf
+  await expect(page.getByRole("region", { name: "Per E-Mail" }).getByRole("button", { name: "Rechnung senden" })).toBeVisible();
+  await expect(hauptaktionen).toHaveCount(0);
 
   // Storno der Restzahlung als Gegenzeile: Die Rechnung ist wieder teilweise offen
   await go("/kasse");
@@ -159,8 +167,8 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
 test("Kasse: Bareinnahme ohne Rechnung als Tagessumme mit Steuer und Notiz, Storno (#276)", async ({ browser }) => {
   await go("/kasse");
   const form = page.getByRole("form", { name: "Kassenbuchung eintragen" });
-  await form.getByRole("button", { name: "Bareinnahme ohne Rechnung" }).click();
-  await expect(form.getByRole("button", { name: "Bareinnahme ohne Rechnung" })).toHaveAttribute("aria-pressed", "true");
+  await form.getByRole("radio", { name: "Bareinnahme ohne Rechnung" }).check();
+  await expect(form.getByRole("radio", { name: "Bareinnahme ohne Rechnung" })).toBeChecked();
   // Regelbesteuert: 19 %, 7 % oder steuerfrei; die Kleinunternehmer-Option fehlt
   const steuer = form.getByLabel("Umsatzsteuer");
   await expect(steuer).toHaveValue("regulaer:1900");
@@ -174,7 +182,7 @@ test("Kasse: Bareinnahme ohne Rechnung als Tagessumme mit Steuer und Notiz, Stor
     await axePage.setViewportSize({ width, height: 900 });
     await axePage.goto(page.url());
     await axePage.waitForLoadState("networkidle");
-    await axePage.getByRole("button", { name: "Bareinnahme ohne Rechnung" }).click();
+    await axePage.getByRole("radio", { name: "Bareinnahme ohne Rechnung" }).check();
     await expect(axePage.getByLabel("Umsatzsteuer")).toBeVisible();
     const { violations } = await new AxeBuilder({ page: axePage })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
@@ -221,7 +229,7 @@ test("Kasse: Barzahlung aufteilen, Rechnung voll und Trinkgeld als weitere Einna
 
   await go("/kasse");
   const form = page.getByRole("form", { name: "Kassenbuchung eintragen" });
-  await form.getByRole("button", { name: "Rechnung bar bezahlt" }).click();
+  await form.getByRole("radio", { name: "Rechnung bar bezahlt" }).check();
   const option = form.getByRole("option", { name: new RegExp(`^${number} · Rheinpixel GmbH`) });
   await form.getByRole("combobox", { name: /^Rechnung/ }).selectOption((await option.getAttribute("value"))!);
   // 125,00 € für 119,00 €: Die Rechnung ist bezahlt, 6,00 € werden eine weitere Einnahme
@@ -342,15 +350,20 @@ test("Kasse: Bareinnahme ohne Rechnung aus einem Monat, in dem noch § 19 galt, 
   const datum = day(-40);
   const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
-    await sql`insert into audit_log (at, actor, table_name, row_id, action, new_value)
-      values (${`${datum}T12:00:00Z`}::timestamptz, 'e2e', 'company', '1', 'UPDATE', ${sql.json({ kleinunternehmer: true })}),
-             (now(), 'e2e', 'company', '1', 'UPDATE', ${sql.json({ kleinunternehmer: false })})`;
+    await protokollEintragen(
+      sql,
+      [
+        { at: `${datum}T12:00:00Z`, tableName: "company", rowId: "1", action: "UPDATE", newValue: { kleinunternehmer: true } },
+        { at: new Date().toISOString(), tableName: "company", rowId: "1", action: "UPDATE", newValue: { kleinunternehmer: false } },
+      ],
+      "e2e",
+    );
   } finally {
     await sql.end();
   }
   await go("/kasse");
   const form = page.getByRole("form", { name: "Kassenbuchung eintragen" });
-  await form.getByRole("button", { name: "Bareinnahme ohne Rechnung" }).click();
+  await form.getByRole("radio", { name: "Bareinnahme ohne Rechnung" }).check();
   await form.getByLabel("Datum").fill(datum);
   const steuer = form.getByLabel("Umsatzsteuer");
   // Für dieses Datum ist nur „Kleinunternehmer“ oder „steuerfrei“ buchbar; 19 % lehnt der Server ab

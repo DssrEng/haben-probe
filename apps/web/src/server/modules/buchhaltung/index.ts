@@ -6,7 +6,6 @@
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
 export { reverseLinesIn } from "./gegenbuchung.ts";
-export { AbschlussError, closeYear, jahresabschluss, reportIssues as abschlussHinweise, type AbschlussHinweis } from "./abschluss.ts";
 export {
   assetInputSchema,
   assetUpdateSchema,
@@ -22,6 +21,7 @@ export {
   withdrawalsForEuer,
 } from "./assets.ts";
 export { bookDepreciation } from "./assets-buchen.ts";
+export { assetWithdrawalsForMonth } from "./asset-entnahme.ts";
 export { assetImportStichtagProblem, insertImportedAssets, planAssetCandidates, planAssetImport } from "./asset-import.ts";
 export { accountName, buchungenZu, knownAccounts, loadJournal, transitBalance, type BuchungVerweis } from "./journal.ts";
 export {
@@ -31,7 +31,18 @@ export {
   type BookingHit,
   type PauschaleHit,
 } from "./search.ts";
-export { kontenblatt, ledgerPeriodSchema, ledgerRange, ledgerRangeVonBis, ledgerVonBisSchema, openBooks, post, saldenliste, uebernahmen } from "./ledger.ts";
+export {
+  datumGesperrt,
+  kontenblatt,
+  ledgerPeriodSchema,
+  ledgerRange,
+  ledgerRangeVonBis,
+  ledgerVonBisSchema,
+  openBooks,
+  post,
+  saldenliste,
+  uebernahmen,
+} from "./ledger.ts";
 export {
   activeOpenings,
   firstEntryBefore,

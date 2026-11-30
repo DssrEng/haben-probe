@@ -5,6 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { count } from "drizzle-orm";
 import { INVITATION_HEADER, accountState, claimInvitation, linkInvitation, loginMethod, openInvitation, recordLogin } from "./anmeldung.ts";
+import { limitAuthBody } from "./body-limit.ts";
 import { atomicAuthCallback, authDatabase, authDatabaseProxy, authTransaction, passwordChangeTransaction } from "./auth-transaction.ts";
 import { changePasswordRequest } from "./change-password.ts";
 import { schema } from "./db/index.ts";
@@ -14,6 +15,7 @@ import { checkSetupCode } from "./setup-code.ts";
 import { confirmSsoSession, requireGrantedProof, revokeRejectedIdentity } from "./sso-callback.ts";
 import { modeStartupProblem } from "./sso-mode.ts";
 import { enforceMode, LOCAL_AUTH_PATHS, ssoOnly } from "./sso-policy.ts";
+import { PASSWORT_MIN } from "../lib/passwort.ts";
 
 const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
 
@@ -37,7 +39,7 @@ function createAuth() {
     secret: env().BETTER_AUTH_SECRET,
     database: drizzleAdapter(authDatabaseProxy, { provider: "pg", schema }),
     // Standardmodus: Passwort für die Ersteinrichtung und als Rückfallebene, Anmeldung per Passkey. SSO-Modus: nichts Lokales.
-    emailAndPassword: { enabled: !sso, minPasswordLength: 12 },
+    emailAndPassword: { enabled: !sso, minPasswordLength: PASSWORT_MIN },
     disabledPaths: sso ? LOCAL_AUTH_PATHS : [],
     rateLimit: { enabled: true, window: 60, max: 20 },
     // Haben läuft hinter Caddy; die Client-Adresse kommt aus X-Forwarded-For.
@@ -198,8 +200,10 @@ async function handleAuthRequest(request: Request): Promise<Response> {
 }
 
 /** Keine SQL-Parameter, Codes oder Providerdetails aus unerwarteten Fehlern nach außen oder ins Log geben. */
-export async function handleAuth(request: Request): Promise<Response> {
+export async function handleAuth(original: Request): Promise<Response> {
   try {
+    const request = await limitAuthBody(original);
+    if (!request) return new Response("Anfrage zu groß", { status: 413 });
     return await handleAuthRequest(request);
   } catch (error) {
     console.error(`Anmeldung: unerwarteter Fehler (${error instanceof Error ? error.name : "unbekannt"})`);

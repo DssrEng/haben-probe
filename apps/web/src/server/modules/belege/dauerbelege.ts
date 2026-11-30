@@ -8,7 +8,9 @@
 import { mapSevRecurringVoucher, type SevDauerbeleg, type SevVoucher, type SevVoucherPos } from "@haben/import";
 import {
   dauerbelegProbleme,
-  EXPENSE_CATEGORY_KEYS,
+  kategorienMit,
+  PRIVATENTNAHME,
+  type ExpenseCategory,
   terminAbStichtag,
   vorschauTermine,
   type DauerbelegStatus,
@@ -17,7 +19,6 @@ import {
   recurrenceParts,
   inCents,
   inBasisPoints,
-  inProzent,
 } from "@haben/core";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -36,19 +37,37 @@ export class DauerbelegError extends UserError {}
 const isoDate = z.iso.date();
 const cents = inCents(z.number().int().min(0).max(100_000_000_00));
 
+/** Kategorien einer Position der Vorlage: die der Dauerbelege und die Entnahme (#1975) */
+const POSITION_KATEGORIEN: [ExpenseCategory, ...ExpenseCategory[]] = (() => {
+  const alle = [...kategorienMit("dauerbeleg"), PRIVATENTNAHME];
+  return [alle[0]!, ...alle.slice(1)];
+})();
+
 export const dauerbelegInputSchema = z.object({
   name: z.string().trim().min(1, "Bezeichnung fehlt").max(200),
   supplierName: z.string().trim().min(1, "Lieferant fehlt").max(200),
   supplierUstId: z.string().trim().max(20).default(""),
   supplierContactId: z.uuid().nullable().default(null),
   reference: z.string().trim().max(100).default(""),
-  category: z.enum(EXPENSE_CATEGORY_KEYS),
+  category: z.enum(kategorienMit("dauerbeleg") as [ExpenseCategory, ...ExpenseCategory[]]),
   payment: z.enum(["bank", "privat", "kasse"]),
-  privateShare: inProzent(z.number().int().min(0).max(100)).default(0),
+  /**
+   * Positionen der Vorlage (#1975): je Zeile Satz, Netto und Steuer, dazu Kategorie und Beschreibung. Ohne Kategorie
+   * gilt die Kategorie der Vorlage; so liegen Vorlagen aus der Zeit vor den Positionen, deren Privatanteil in Prozent
+   * (`recurring_documents.private_share`) erhalten bleibt, aber nicht mehr eingegeben wird.
+   */
   amounts: z
-    .array(z.object({ taxRate: inBasisPoints(z.union([z.literal(1900), z.literal(700), z.literal(0)])), net: cents, tax: cents }))
+    .array(
+      z.object({
+        taxRate: inBasisPoints(z.union([z.literal(1900), z.literal(700), z.literal(0)])),
+        net: cents,
+        tax: cents,
+        category: z.enum(POSITION_KATEGORIEN).nullable().optional(),
+        description: z.string().trim().max(200).default(""),
+      }),
+    )
     .min(1, "Beträge fehlen")
-    .max(3),
+    .max(20),
   taxShown: z.boolean(),
   /** Kleinbetragsrechnung: Endbetrag mit Steuersatz, höchstens 250 € je Termin (§ 33 UStDV, #1101) */
   kleinbetrag: z.boolean().default(false),

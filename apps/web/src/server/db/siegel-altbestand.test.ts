@@ -157,6 +157,8 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
     expect(siegel.map((s) => s.table_name)).toEqual([
       ...["journal_entries", "invoices", "documents", "vat_returns", "cash_entries", "allocations"],
       ...["invoices", "documents", "pauschalen", "asset_depreciations", "document_cancellations"],
+      // Die gebuchte Anlage versiegelt erst das Update auf 0353 (#2039)
+      "assets",
     ]);
     const spalten = (id: string) => siegel.find((s) => s.row_id === id)!.columns;
     // Die Voraussetzung des Tests: Die Siegel von 0064 kennen weder basis noch die später versiegelten Kindtabellen
@@ -170,6 +172,8 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
     expect(spalten(ID.rechnung2).invoices).toContain("intro");
     expect(Object.keys(spalten(ID.rechnung2))).toContain("invoice_attachments");
     expect(spalten(ID.beleg2).document_splits).not.toContain("own_account_id");
+    // Spalten, die ein Update dazubringt, bleiben an festgeschriebenen Zeilen leer, nichts wird nachberechnet (#1975)
+    expect(await sql`select stated_gross from documents where id in (${ID.beleg}, ${ID.beleg2})`).toEqual([{ stated_gross: null }, { stated_gross: null }]);
     expect(await befunde()).toEqual([]);
     // #1580: Auch die Standardwerte stimmen nach dem Update vom ältesten Stand mit dem Sollbestand überein
     const { drizzle } = await import("drizzle-orm/postgres-js");
@@ -262,6 +266,8 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
       ID.beleg,
       (tx: postgres.TransactionSql) => tx`update documents set vorsteuer_anteil = 0 where id = ${ID.beleg}`,
     ],
+    // Gesamt laut Beleg (#1975): Ältere Siegel kennen die Spalte nicht, sie muss leer bleiben
+    ["documents.stated_gross", "documents", ID.beleg2, (tx: postgres.TransactionSql) => tx`update documents set stated_gross = 5950 where id = ${ID.beleg2}`],
     [
       "document_amounts.vorsteuer_anteil",
       "documents",

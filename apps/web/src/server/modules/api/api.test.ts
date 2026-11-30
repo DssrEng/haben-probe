@@ -252,6 +252,18 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(row).toMatchObject({ is_customer: false, is_supplier: true, lieferantennummer: "L-7", kundennummer: null });
     });
 
+    it("liest und schreibt den Adresszusatz; PATCH ohne ihn behält ihn (#914)", async () => {
+      const t = await token(["kontakte:schreiben"]);
+      const created = await call(t, "POST", "/kontakte", { ...kunde, adresszusatz: "c/o Atelier Linde" });
+      expect(created.status).toBe(201);
+      const contact = schemas.contactSchema.parse(created.json);
+      expect(contact.adresszusatz).toBe("c/o Atelier Linde");
+      const patched = await call(t, "PATCH", `/kontakte/${contact.id}`, { email: "einkauf@example.com" });
+      expect(schemas.contactSchema.parse(patched.json).adresszusatz).toBe("c/o Atelier Linde");
+      const falsch = await call(t, "PATCH", `/kontakte/${contact.id}`, { plz: "1011" });
+      expect(falsch.status).toBe(422);
+    });
+
     it("liest und schreibt die Telefonnummer; PATCH ohne Telefon behält sie (#322)", async () => {
       const t = await token(["kontakte:schreiben"]);
       const created = await call(t, "POST", "/kontakte", { ...kunde, telefon: "+49 941 123456" });
@@ -414,6 +426,30 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect((await call(t, "PATCH", `/artikel/${(artikel.json as { id: string }).id}`, { arbeitskosten: false })).json).toMatchObject({
         arbeitskosten: false,
       });
+    });
+
+    it("liest und schreibt Überschrift, Zwischensumme und ausgeblendeten Preis je Position (#2084)", async () => {
+      const t = await token(["rechnungen:entwuerfe"]);
+      const paket = {
+        description: "Konzept",
+        quantity: 1000,
+        unit: "Psch.",
+        unitPrice: 80_000,
+        taxRate: 1900,
+        heading: "Paket",
+        subtotalAfter: true,
+        hidePrice: true,
+      };
+      const schulung = { description: "Schulung", quantity: 5000, unit: "Std.", unitPrice: 9_000, taxRate: 1900 };
+      const created = await call(t, "POST", "/rechnungen", draft({ lines: [paket, schulung] }));
+      expect(created.status).toBe(201);
+      const invoice = schemas.invoiceSchema.parse(created.json);
+      expect(invoice.lines.map(({ heading, subtotalAfter, hidePrice }) => ({ heading, subtotalAfter, hidePrice }))).toEqual([
+        { heading: "Paket", subtotalAfter: true, hidePrice: true },
+        { heading: "", subtotalAfter: false, hidePrice: false },
+      ]);
+      const patched = schemas.invoiceSchema.parse((await call(t, "PATCH", `/rechnungen/${invoice.id}`, { note: "Danke" })).json);
+      expect(patched.lines[0]).toMatchObject({ heading: "Paket", subtotalAfter: true, hidePrice: true });
     });
 
     it("nimmt Format und Sprache ohne Angabe vom Kontakt wie der Rechnungseditor", async () => {
@@ -721,12 +757,16 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/rechnungen/wiederkehrend",
         "/rechnungen/wiederkehrend/{id}",
         "/rechnungen/{id}",
+        "/rechnungen/{id}/anhaenge",
+        "/rechnungen/{id}/anhaenge/{anhangId}",
+        "/rechnungen/{id}/festschreiben",
       ]);
       expect(doc.paths["/rechnungen"]!.post!.security).toEqual([{ token: ["rechnungen:entwuerfe"] }]);
       expect(doc.paths["/rechnungen/wiederkehrend"]!.post!.security).toEqual([{ token: ["rechnungen:vorlagen-anlegen"] }]);
       expect(doc.paths["/leistungen"]!.post!.security).toEqual([{ token: ["leistungen:schreiben"] }]);
       expect(doc.paths["/angebote"]!.get!.security).toEqual([{ token: ["angebote:lesen"] }]);
       expect(doc.paths["/bankimporte"]!.post!.security).toEqual([{ token: ["bank:importieren"] }]);
+      expect(doc.paths["/rechnungen/{id}/festschreiben"]!.post!.security).toEqual([{ token: ["rechnungen:festschreiben"] }]);
     });
   });
 });

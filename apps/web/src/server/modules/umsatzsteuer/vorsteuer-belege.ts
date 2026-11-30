@@ -1,39 +1,54 @@
 import {
   ACCOUNTS,
   abziehbareSteuer,
-  betrieblicherAnteil,
+  belegPrivat,
+  betrieblichNetto,
+  betrieblichSteuer,
   gespeicherterAnteil,
   paidTaxShares,
   periodRange,
+  type BelegPrivat,
   type Cents,
-  type VatPeriod,
   type Prozent,
+  type VatPeriod,
 } from "@haben/core";
-import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { entnahmeZeilen } from "./entnahme-zeilen.ts";
 import { gutschriftAnteile } from "./gutschrift.ts";
 import { ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 import { vorsteuerNachLeistungsdatum } from "./vorsteuer-leistungsdatum.ts";
 import type { InputTaxSource, ReverseChargeSource, IgErwerbSource } from "./vat-figures.ts";
+import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 
 /** Vorsteuer-Nebenbuch: Originalsteuer und historisch festgehaltene Abzugsanteile, unabhängig von heutigen Firmendaten. */
 export async function vorsteuerAusBelegen(period: VatPeriod, q: Db | Tx) {
   const amounts = await belegBetraege(period, q);
+  // Ein Beleg mit Zeilen privatentnahme trägt seinen Privatanteil dort, nicht in documents.private_share (#1975)
+  const entnahme = await entnahmeZeilen(
+    amounts.map((a) => a.documentId),
+    q,
+  );
+  const privat = (documentId: string, privateShare: Prozent) => belegPrivat(privateShare, entnahme.get(documentId));
   // Leistungsdatum nach dem Belegdatum (#693): Die Vorsteuer zählt im Monat der Ausführung, ein vorher gezahlter Anteil
   // im Monat der Zahlung, frühestens in dem der Rechnung (§ 15 Abs. 1 Satz 1 Nr. 1 UStG, UStAE 15.3). Diese Zeilen
   // kommen aus vorsteuer-leistungsdatum.ts; die gewöhnliche Abfrage lässt die Belege aus, sonst zählten sie doppelt
   const nachLeistungsdatum = await vorsteuerNachLeistungsdatum(period, q);
   // Mit Privatanteil zählt nur der betriebliche Teil (beim Storno derselbe wie beim Buchen); Kleinunternehmer ziehen keine Vorsteuer ab
-  const business = (amount: Cents, privateShare: Prozent, sign: number) => sign * betrieblicherAnteil(amount, privateShare);
+  const business = (amount: Cents, p: BelegPrivat, rate: number, art: "netto" | "steuer", sign: number) =>
+    sign * (art === "netto" ? betrieblichNetto(p, rate, amount) : betrieblichSteuer(p, rate, amount));
   // Eine Gutschrift „erstattet bereits Bezahltes“ mindert die Vorsteuer erst mit dem Ausgleich (#690, #786, gutschrift.ts);
   // ohne die Angabe gilt wie bei jedem Beleg das Belegdatum
   const inputTax = amounts
     .filter((a) => a.vorsteuerAbzug && !a.reverseCharge && !a.erstattetBezahltes && !nachLeistungsdatum.belege.has(a.documentId))
-    .map(({ privateShare, vorsteuerAbzug, vorsteuerAnteil, satzAnteil, reverseCharge: _rc, erstattetBezahltes: _e, sign, category: _category, ...a }) => ({
-      ...a,
-      base: business(a.base, privateShare, sign),
-      tax: abziehbareSteuer(business(a.tax, privateShare, sign), gespeicherterAnteil({ vorsteuerAbzug, vorsteuerAnteil }, satzAnteil)),
-    }))
+    .map(({ privateShare, vorsteuerAbzug, vorsteuerAnteil, satzAnteil, reverseCharge: _rc, erstattetBezahltes: _e, sign, category: _category, ...a }) => {
+      const p = privat(a.documentId, privateShare);
+      return {
+        ...a,
+        base: business(a.base, p, a.rate, "netto", sign),
+        tax: abziehbareSteuer(business(a.tax, p, a.rate, "steuer", sign), gespeicherterAnteil({ vorsteuerAbzug, vorsteuerAnteil }, satzAnteil)),
+      };
+    })
     .filter((a) => a.tax !== 0);
   inputTax.push(...nachLeistungsdatum.zeilen);
   inputTax.push(...(await skontoVorsteuerAnteile(period, q, nachLeistungsdatum.skontoOhneMinderung)));
@@ -48,17 +63,23 @@ export async function vorsteuerAusBelegen(period: VatPeriod, q: Db | Tx) {
       base: sign * a.base,
       tax: sign * a.tax,
       reverseCharge: rc,
-      deductible: abziehbareSteuer(business(a.tax, privateShare, sign), gespeicherterAnteil({ vorsteuerAbzug, vorsteuerAnteil }, satzAnteil)),
+      deductible: abziehbareSteuer(
+        business(a.tax, privat(a.documentId, privateShare), a.rate, "steuer", sign),
+        gespeicherterAnteil({ vorsteuerAbzug, vorsteuerAnteil }, satzAnteil),
+      ),
     }));
-  // Innergemeinschaftlicher Erwerb ebenso, nach Belegdatum auch bei Ist-Versteuerung: Die Steuer entsteht mit Ausstellung
-  // der Rechnung, spätestens mit Ablauf des Folgemonats (§ 13 Abs. 1 Nr. 6 UStG), nicht mit der Zahlung
+  // Innergemeinschaftlicher Erwerb ebenso, nach dem Buchungstag auch bei Ist-Versteuerung: Die Steuer entsteht mit
+  // Ausstellung der Rechnung, spätestens mit Ablauf des Folgemonats (§ 13 Abs. 1 Nr. 6 UStG, #2139), nicht mit der Zahlung
   const igErwerb: IgErwerbSource[] = amounts
     .filter((a) => a.reverseCharge === "ig_erwerb")
     .map(({ privateShare, vorsteuerAbzug, vorsteuerAnteil, satzAnteil, reverseCharge: _rc, erstattetBezahltes: _e, sign, ...a }) => ({
       ...a,
       base: sign * a.base,
       tax: sign * a.tax,
-      deductible: abziehbareSteuer(business(a.tax, privateShare, sign), gespeicherterAnteil({ vorsteuerAbzug, vorsteuerAnteil }, satzAnteil)),
+      deductible: abziehbareSteuer(
+        business(a.tax, privat(a.documentId, privateShare), a.rate, "steuer", sign),
+        gespeicherterAnteil({ vorsteuerAbzug, vorsteuerAnteil }, satzAnteil),
+      ),
     }));
   // Einfuhrumsatzsteuer (§ 15 Abs. 1 Satz 1 Nr. 2 UStG): der Betrag des Bescheids ist die Steuer, abziehbar nach Belegdatum
   const einfuhr: InputTaxSource[] = amounts
@@ -74,7 +95,7 @@ export async function vorsteuerAusBelegen(period: VatPeriod, q: Db | Tx) {
 /** Gebuchte Originalbeträge und Gegenbuchungen im angefragten Zeitraum. */
 async function belegBetraege(period: VatPeriod, q: Db | Tx) {
   const { start, end } = periodRange(period);
-  // Belege nach Belegdatum; ein Storno (#237) zählt mit umgekehrtem Vorzeichen im Monat des Stornos (§ 17 Abs. 1 UStG)
+  // Belege nach Buchungstag; ein Storno (#237) zählt mit umgekehrtem Vorzeichen im Monat des Stornos (§ 17 Abs. 1 UStG)
   const documentColumns = {
     documentId: schema.documents.id,
     supplier: schema.documents.supplierName,
@@ -88,20 +109,19 @@ async function belegBetraege(period: VatPeriod, q: Db | Tx) {
     vorsteuerAnteil: schema.documents.vorsteuerAnteil,
     satzAnteil: schema.documentAmounts.vorsteuerAnteil,
     reverseCharge: schema.documents.reverseCharge,
-    category: schema.documents.category,
+    category: belegKategorieSql(schema.documents.id, schema.documents.category),
   };
+  // Am Buchungstag wie das Journal: bei § 13b und Erwerb der Tag, an dem die Steuer entsteht (#2137, #2139), sonst das Belegdatum
+  const buchungstag = sql<string>`coalesce(${schema.journalEntries.date}, ${schema.documents.documentDate})`;
   const booked = await q
-    .select({ ...documentColumns, date: schema.documents.documentDate })
+    .select({ ...documentColumns, date: buchungstag })
     .from(schema.documentAmounts)
     .innerJoin(schema.documents, eq(schema.documents.id, schema.documentAmounts.documentId))
-    .where(
-      and(
-        eq(schema.documents.status, "gebucht"),
-        gte(schema.documents.documentDate, start),
-        lt(schema.documents.documentDate, end),
-        isNull(schema.documents.lexofficeVoucherId),
-      ),
-    );
+    .leftJoin(
+      schema.journalEntries,
+      and(eq(schema.journalEntries.sourceType, "document"), eq(schema.journalEntries.sourceId, schema.documents.id), isNull(schema.journalEntries.reversesId)),
+    )
+    .where(and(eq(schema.documents.status, "gebucht"), gte(buchungstag, start), lt(buchungstag, end), isNull(schema.documents.lexofficeVoucherId)));
   const cancelled = await q
     .select({ ...documentColumns, date: schema.documentCancellations.date })
     .from(schema.documentAmounts)
@@ -124,11 +144,12 @@ function gebuchteSkontoSteuer(
   recorded: { account: string; debit: number; credit: number; code: string | null; kontenrahmen: keyof typeof ACCOUNTS }[],
   rate: number,
 ): number {
+  // § 17 Abs. 1 Satz 2 UStG: 0-%-Posten tragen keine Vorsteuerminderung und dürfen nicht auf VSt7 fallen (#2033)
+  const code = rate === 1900 ? "VSt19" : rate === 700 ? "VSt7" : null;
+  if (code === null) return 0;
   return recorded
     .filter(
-      (l) =>
-        (Object.values(ACCOUNTS[l.kontenrahmen].vorsteuer).some((konto) => konto === l.account) || ZWISCHENKONTEN.includes(l.account)) &&
-        l.code === (rate === 1900 ? "VSt19" : "VSt7"),
+      (l) => (Object.values(ACCOUNTS[l.kontenrahmen].vorsteuer).some((konto) => konto === l.account) || ZWISCHENKONTEN.includes(l.account)) && l.code === code,
     )
     .reduce((sum, l) => sum + l.credit - l.debit, 0);
 }

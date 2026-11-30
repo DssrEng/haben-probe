@@ -1,8 +1,9 @@
-import { DUNNING_LEVELS, formatEuro, parseTextFormatting, type Cents, type DunningAmounts, type DunningLevel } from "@haben/core";
+import { DUNNING_LEVELS, formatEuro, parseTextBlocks, parseTextFormatting, type Cents, type DunningAmounts, type DunningLevel } from "@haben/core";
 import { dunningLayoutData, dunningRate } from "./dunning-layout-data.ts";
 import { accountHolder, formatDate, formatIban } from "./format.ts";
 import { TEXTS } from "./i18n.ts";
-import { asDraft, draftFilename, footerData, recipientLines, renderDunningPdf, showsCustomerNumber, type DraftPdf } from "./pdf.ts";
+import { recipientLines, senderLine } from "./anschrift.ts";
+import { asDraft, draftFilename, footerData, renderDunningPdf, showsCustomerNumber, type DraftPdf } from "./pdf.ts";
 import { girocodeSvg } from "./qr.ts";
 import type { Buyer, Letterhead, Seller } from "./types.ts";
 
@@ -52,12 +53,13 @@ export function dunningPdfData(doc: DunningDocument) {
     author: seller.name,
     title,
     reference: `zur Rechnung ${doc.invoice.number} vom ${formatDate(doc.invoice.issueDate)}`,
-    senderLine: [seller.name, seller.strasse, `${seller.plz} ${seller.ort}`].join(" · "),
+    senderLine: senderLine(seller),
     recipient: recipientLines(buyer),
     meta,
     salutation: "Sehr geehrte Damen und Herren,",
     intro: doc.intro.trim(),
     introFormatted: parseTextFormatting(doc.intro.trim()),
+    introBlocks: parseTextBlocks(doc.intro.trim()),
     invoices: [
       {
         number: doc.invoice.number,
@@ -84,6 +86,7 @@ export function dunningPdfData(doc: DunningDocument) {
         : null,
     closing: doc.closing.trim(),
     closingFormatted: parseTextFormatting(doc.closing.trim()),
+    closingBlocks: parseTextBlocks(doc.closing.trim()),
     greeting: `Mit freundlichen Grüßen\n${seller.name}`,
     ...footerData(seller, TEXTS.de, doc),
   };

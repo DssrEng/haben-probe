@@ -9,7 +9,9 @@ export { searchUmsatzsteuer, type VatReturnHit, type ZmSubmissionHit } from "./s
 export { computeVatFigures, preflight, type PreflightIssue, type RevenueSource, type VatFigures } from "./vat-figures.ts";
 export {
   abgegebeneZeitraeume,
+  aeltesterOffenerZeitraum,
   ersterBuchungsmonat,
+  ersterBuchungszeitraum,
   frequencyOverview,
   loadFrequencies,
   periodProblem,
@@ -43,3 +45,4 @@ export { freigabeAmAusfuehrung, freigabeNachziehen, freigabeStornieren } from ".
 export { belegAusAlterVersion } from "./alte-version.ts";
 export { belegeWieHeute } from "./beleg-alte-version.ts";
 export { zahlungenWieHeute } from "./zahlung-alte-version.ts";
+export { documentsMitEntnahme } from "./entnahme-zeilen.ts";

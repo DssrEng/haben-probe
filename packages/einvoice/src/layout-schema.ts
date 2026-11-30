@@ -29,6 +29,28 @@ const runs = z
   )
   .describe("Text mit Auszeichnungen in Abschnitten, wie im Feld eingegeben (*fett*, _kursiv_, __unterstrichen__)");
 
+/** Derselbe Text in Absätzen und Listen (#1977, parseTextBlocks); die Felder hängen an kind */
+const blocks = z
+  .array(
+    z.strictObject({
+      kind: z.enum(["paragraph", "list"]).describe("„paragraph“ für einen Absatz, „list“ für eine Liste"),
+      runs: runs.optional().describe("Absatz: Text mit Auszeichnungen, Zeilenumbrüche und Leerzeilen wie eingegeben; fehlt bei einer Liste"),
+      ordered: flag("Liste: nummeriert; false bei einer Aufzählung; fehlt beim Absatz").optional(),
+      items: z
+        .array(
+          z.strictObject({
+            marker: text("Zeichen vor dem Punkt, fertig gesetzt: „•“ oder die eingegebene Nummer mit Punkt, z. B. „10.“"),
+            runs: runs.describe("Text des Punkts mit Auszeichnungen"),
+          }),
+        )
+        .optional()
+        .describe("Liste: die Punkte; fehlt beim Absatz"),
+    }),
+  )
+  .describe(
+    "Text mit Auszeichnungen in Absätzen und Listen (- , * oder 1. am Zeilenanfang). Zwischen zwei Blöcken steht ein Zeilenumbruch; ein Punkt, der umbricht, gehört mit hängendem Einzug gesetzt",
+  );
+
 /** Was jede Vorlage bekommt, gleich ob Beleg oder Mahnung */
 const common = {
   docTitle: text("Titel des PDF-Dokuments, z. B. „Rechnung 2026-001“"),
@@ -50,8 +72,28 @@ const common = {
     .describe("Angaben rechts neben der Anschrift: Nummer, Datum, Leistungsdatum, Kundennummer, Referenzen"),
   payment: text("Satz zur Zahlung, etwa Fälligkeit, Skonto oder Lastschrift").nullable(),
   qr: text("GiroCode als SVG; null oder fehlt, wenn keiner gedruckt wird").nullable().optional(),
-  footer: z.array(z.array(z.string())).describe("Spalten der Fußzeile, je Spalte die Zeilen als Text"),
-  footerFormatted: z.array(z.array(runs)).nullable().describe("Eigene Fußzeile mit Auszeichnungen, je Spalte und Zeile; null bei der automatischen Fußzeile"),
+  footer: z
+    .array(z.array(z.string()))
+    .describe("Spalten der Fußzeile, je Spalte die Zeilen als Text; eine leere Zeile der eigenen Fußzeile ist ein leerer Text und bleibt als Abstand stehen"),
+  footerFormatted: z
+    .array(z.array(runs))
+    .nullable()
+    .describe(
+      "Eigene Fußzeile mit Auszeichnungen, je Spalte und Zeile; eine leere Zeile ist ein Abschnitt mit leerem Text; null bei der automatischen Fußzeile",
+    ),
+  footerRows: z
+    .array(
+      z.array(
+        z.strictObject({
+          label: runs.describe("Beschriftung einer Zeile mit bündigem Wert. Fehlt bei einer Zeile über die ganze Spaltenbreite").optional(),
+          runs: runs.describe("Rechter Wert, wenn label vorhanden ist, sonst Inhalt über die ganze Spaltenbreite"),
+        }),
+      ),
+    )
+    .describe(
+      "Eigene Fußzeile je Spalte und Zeile, wenn die Werte bündig stehen (Einstellung „Werte bündig“). footer und footerFormatted enthalten dieselben Zeilen als fortlaufenden Text",
+    )
+    .optional(),
   legal: text(
     "Pflichtangaben einer GmbH oder UG (§ 35a GmbHG) in einer Zeile, Angaben getrennt durch „ · “; null ohne und wenn sie über ihre Platzhalter schon in der eigenen Fußzeile (footer) stehen",
   ).nullable(),
@@ -74,6 +116,12 @@ const common = {
         .describe(
           "Stelle von legal im Fuß: „spalte“ als eigene Spalte neben footer, je Angabe eine Zeile; „zeile“ als Zeile unter den Spalten; „layout“, wie es das Layout vorsieht. Eingebaute Layouts bekommen die Stelle aufgelöst, außer mit Randspalte (Elegant, Atelier): Die setzt legal immer selbst und bekommt die Wahl, wie sie ist",
         ),
+      footerAlign: z
+        .enum(["oben", "unten"])
+        .optional()
+        .describe(
+          "Spalten von footer oben oder unten bündig, für alle gemeinsam; bei „unten“ stehen die letzten Zeilen auf einer Linie. Gilt auch für die Spalte aus legal; eine Randspalte, die die Spalten untereinander setzt, braucht es nicht",
+        ),
       options: z
         .record(z.string(), z.string())
         .optional()
@@ -90,17 +138,22 @@ const common = {
 };
 
 const line = z.strictObject({
+  heading: text("Überschrift über der Position, als eigene Zeile davor; fehlt ohne").optional(),
   pos: text("Positionsnummer"),
   itemNumber: text("Artikelnummer; leer ohne"),
   description: text("Bezeichnung"),
   detail: text("Text zur Position ohne Auszeichnungszeichen; null ohne").nullable(),
   detailFormatted: runs.nullable().describe("Text zur Position mit Auszeichnungen; null ohne"),
+  detailBlocks: blocks.nullable().describe("Text zur Position in Absätzen und Listen; null ohne"),
   quantity: text("Menge mit Einheit, z. B. „8 Std.“"),
-  unitPrice: text("Einzelpreis; leer auf dem Lieferschein"),
+  unitPrice: text("Einzelpreis; leer auf dem Lieferschein und bei ausgeblendetem Preis"),
   rate: text("Steuersatz, z. B. „19 %“; „–“ ohne Steuerausweis, leer auf dem Lieferschein"),
-  net: text("Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein"),
-  discount: text("Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne").nullable().optional(),
+  net: text("Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein und bei ausgeblendetem Preis"),
+  discount: text("Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne und bei ausgeblendetem Preis").nullable().optional(),
   tag: text("Angebot: Kennzeichen über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“").optional(),
+  subtotal: row
+    .optional()
+    .describe("Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein"),
 });
 
 const totalsBlock = z
@@ -151,6 +204,8 @@ export const belegDatenSchema = z
     introFormatted: runs.nullable().optional().describe("Einleitung mit Auszeichnungen; null ohne, fehlt auf dem Lieferschein"),
     note: text("Hinweis unter den Summen ohne Auszeichnungszeichen; null ohne").nullable(),
     noteFormatted: runs.nullable().describe("Hinweis mit Auszeichnungen; null ohne"),
+    introBlocks: blocks.nullable().optional().describe("Einleitung in Absätzen und Listen; null ohne, fehlt auf dem Lieferschein"),
+    noteBlocks: blocks.nullable().describe("Hinweis in Absätzen und Listen; null ohne"),
     plan: z
       .strictObject({
         title: text("Überschrift des Zahlungsplans"),
@@ -184,6 +239,7 @@ export const mahnungDatenSchema = z
     salutation: text("Anrede"),
     intro: text("Einleitung ohne Auszeichnungszeichen"),
     introFormatted: runs.describe("Einleitung mit Auszeichnungen"),
+    introBlocks: blocks.describe("Einleitung in Absätzen und Listen"),
     invoices: z
       .array(z.strictObject({ number: text("Rechnungsnummer"), date: text("Rechnungsdatum"), due: text("Fällig seit"), open: text("Offener Betrag") }))
       .describe("Gemahnte Rechnungen"),
@@ -230,6 +286,7 @@ export const mahnungDatenSchema = z
       .describe("Forderungsbestandteile aus der bestehenden Berechnung; keine neue Berechnung im Layout"),
     closing: text("Schlusstext ohne Auszeichnungszeichen"),
     closingFormatted: runs.describe("Schlusstext mit Auszeichnungen"),
+    closingBlocks: blocks.describe("Schlusstext in Absätzen und Listen"),
     greeting: text("Gruß und Firmenname, mit Zeilenumbruch"),
   })
   .describe(`Daten für Mahnungen (Feldvertrag v${LAYOUT_SCHEMA_VERSION})`);
@@ -276,11 +333,11 @@ export const LAYOUT_PFLICHTFELDER = {
     "senderLine",
     "recipient",
     "meta",
-    "intro|introFormatted",
+    "intro|introFormatted|introBlocks",
     "invoices",
     "rows",
     "total",
-    "closing|closingFormatted",
+    "closing|closingFormatted|closingBlocks",
     "footer|footerFormatted",
     "legal",
     "draft",
@@ -312,6 +369,8 @@ export const LAYOUT_GESTALTUNG = {
   background: { label: "Briefpapier", felder: "background", belege: ALLE_BELEGE },
   backgroundPages: { label: "Seiten mit Briefpapier", felder: "look.backgroundPages", belege: ALLE_BELEGE },
   legalPosition: { label: "Registerangaben", felder: "look.legalPosition", belege: ALLE_BELEGE },
+  footerAlign: { label: "Spalten ausrichten", felder: "look.footerAlign", belege: ALLE_BELEGE },
+  footerAlignValues: { label: "Werte bündig", felder: "footerRows", belege: ALLE_BELEGE },
 } as const satisfies Record<string, { label: string; felder: string; belege: readonly LayoutDocumentType[] }>;
 
 export type LayoutGestaltung = keyof typeof LAYOUT_GESTALTUNG;

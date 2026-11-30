@@ -1,4 +1,4 @@
-import { skontoFristen, type SkontoFrist } from "@haben/core";
+import { parseTextBlocks, parseTextFormatting, skontoFristen, type FormattedTextRun, type SkontoFrist, type TextBlock } from "@haben/core";
 import { TEXTS, type Texts } from "./i18n.ts";
 import type { DirectDebit, InvoiceDocument, OrderReferences, Seller } from "./types.ts";
 
@@ -31,7 +31,7 @@ export function servicePeriod(doc: InvoiceDocument): { from: string; to: string 
   return { from, to };
 }
 
-type PaymentFields = Pick<InvoiceDocument, "kind" | "totals" | "issueDate" | "dueDate" | "skonto" | "directDebit" | "paidPayment">;
+type PaymentFields = Pick<InvoiceDocument, "kind" | "totals" | "issueDate" | "dueDate" | "skonto" | "directDebit" | "paidPayment" | "paymentText">;
 
 export function paidInvoicePayment(doc: Pick<InvoiceDocument, "kind" | "totals" | "paidPayment">): InvoiceDocument["paidPayment"] {
   return doc.kind === "rechnung" && doc.totals.gross > 0 ? doc.paidPayment : undefined;
@@ -62,7 +62,7 @@ export function paymentSentence(doc: PaymentFields, t: Texts = TEXTS.de): string
     return t.directDebit(t.money(doc.totals.gross), t.date(d.collectionDate), formatIban(d.debtorIban), d.mandateReference, d.creditorId);
   }
   const skonto = invoiceSkonto(doc).map((s) => t.skonto(t.percent(s.percent), t.date(s.until), t.money(s.amount), t.money(s.payable)));
-  return [t.payBy(t.date(doc.dueDate)), ...skonto].join(" ");
+  return [doc.paymentText ?? t.payBy(t.date(doc.dueDate)), ...skonto].join(" ");
 }
 
 export function countryName(code: string, locale = "de"): string {
@@ -106,4 +106,17 @@ export function referenceMeta(references: OrderReferences | undefined, t: Pick<T
   return REFERENCE_KEYS.flatMap((key) =>
     present[key] ? [{ label: t.orderReferences[key], value: present[key], ...(key === "buyerOrder" ? {} : { group: "referenz" as const }) }] : [],
   );
+}
+
+/**
+ * Ein Belegtext in den drei Formen des Feldvertrags, etwa `intro`, `introFormatted` und `introBlocks` (#1977): getrimmt,
+ * in Abschnitten und in Absätzen und Listen; alle drei null ohne Text.
+ */
+export function belegText<K extends string>(name: K, text: string | null | undefined) {
+  const trimmed = text?.trim() || null;
+  return {
+    [name]: trimmed,
+    [`${name}Formatted`]: trimmed ? parseTextFormatting(trimmed) : null,
+    [`${name}Blocks`]: trimmed ? parseTextBlocks(trimmed) : null,
+  } as Record<K, string | null> & Record<`${K}Formatted`, FormattedTextRun[] | null> & Record<`${K}Blocks`, TextBlock[] | null>;
 }

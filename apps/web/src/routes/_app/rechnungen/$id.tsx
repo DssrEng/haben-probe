@@ -63,6 +63,7 @@ function InvoicePage() {
           attachments={<InvoiceAttachments ownerId={invoice.id} attachments={data.attachments} editable />}
           // Korrektur einer Schlussrechnung: Ihre Abzüge bleiben fest und außerhalb der Grundlage des Gesamtrabatts
           keptDeductions={keptDeductions(data, invoice)}
+          correctionBasis={data.correctionBasis}
         />
         <Leistungsnachweis data={data} />
       </>
@@ -131,6 +132,9 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
         taxRate: line.taxRate as 1900 | 700 | 0,
         discount: discountFromColumns(line.discountPercent, line.discountAmount),
         arbeitskosten: line.arbeitskosten,
+        heading: line.heading,
+        subtotalAfter: line.subtotalAfter,
+        hidePrice: line.hidePrice,
       })),
   };
 }

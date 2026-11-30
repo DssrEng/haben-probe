@@ -60,14 +60,25 @@ const WEITERE_REFERENZEN = [
 
 const mitWeiterenReferenzen = <T extends { meta: object[] }>(daten: T): T => ({ ...daten, meta: [...daten.meta, ...WEITERE_REFERENZEN] });
 
+/** Überschriften, ein Paket ohne Einzelpreise und seine Zwischensumme (#2084) */
+function paketMitGliederung() {
+  const doc = sampleDocument({});
+  return {
+    ...doc,
+    lines: doc.lines.map((line, i) => (i === 0 ? { ...line, heading: "Paket", hidePrice: true, subtotalAfter: true } : { ...line, heading: "Zusätzlich" })),
+  };
+}
+
 export function layoutBeispiele(): LayoutBeispiel[] {
-  const kopf = briefkopf({ footerColumns: ["*{firma}*\n{strasse}", "{steuernummer}"] });
+  const kopf = briefkopf({ footerColumns: ["*{firma}*\nStraße: | {strasse}", "Steuernummer: | {steuernummer}"], footerAlignValues: true });
   const rechnung = {
-    ...sampleDocument({ intro: "Vielen *Dank* für Ihren Auftrag.", note: "Bitte _pünktlich_ zahlen." }),
+    ...sampleDocument({ intro: "Vielen *Dank* für Ihren Auftrag.", note: "Bitte _pünktlich_ zahlen.\n- Verwendungszweck: Rechnungsnummer" }),
     seller: gmbhSeller,
     skonto: [{ days: 7, percent: 200 }],
     lines: sampleDocument({}).lines.map((line, i) =>
-      i === 0 ? { ...line, itemNumber: "ET-1042", detail: "Konzeption und *Umsetzung*" } : { ...line, discount: { kind: "prozent" as const, value: 1000 } },
+      i === 0
+        ? { ...line, itemNumber: "ET-1042", detail: "Konzeption und *Umsetzung*:\n- Entwurf\n- Abnahme" }
+        : { ...line, discount: { kind: "prozent" as const, value: 1000 } },
     ),
     ...kopf,
   };
@@ -86,14 +97,15 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     references: { buyerOrder: "4500012345", sellerOrder: "A-2026-117", despatchAdvice: "LS-2026-089" },
   };
   const storno = sampleDocument({ kind: "storno" });
-  // Platzhalter der Pflichtangaben in der eigenen Fußzeile: legal ist null (#1651)
+  // Platzhalter der Pflichtangaben in der eigenen Fußzeile: legal ist null (#1651); leere Zeilen am Anfang und in der Mitte (#2046)
   const mitPflichtangaben = briefkopf({
     footerColumns: [
-      "{firma}\n{strasse}",
+      "\n{firma}\n\n{strasse}",
       "Sitz {sitz}\n{registergericht} {registernummer}\nGeschäftsführung {geschaeftsfuehrung}\n{rechtsform}\n{aufsichtsratsvorsitz}",
       "{steuernummer}",
     ],
     legalPosition: "zeile",
+    footerAlign: "unten",
   });
   const totals = sampleDocument({}).totals;
   const angebot = {
@@ -126,8 +138,8 @@ export function layoutBeispiele(): LayoutBeispiel[] {
       { date: "2026-09-12", amount: 20_000, via: "bank" as const, text: "Aufgehobene Zuordnung", reversed: true },
     ],
     amounts: dunningAmounts({ open: 1_740_958, dueDate: "2026-09-16", date: "2026-10-16", fee: 5_000, flatFee: true, interestRate: 1_027 }),
-    intro: "leider haben wir *keinen* Zahlungseingang erhalten.",
-    closing: "Sollten Sie bereits gezahlt haben, ist dieses Schreiben gegenstandslos.",
+    intro: "leider haben wir *keinen* Zahlungseingang erhalten für:\n1. Wartung\n2. Material",
+    closing: "Sollten Sie bereits gezahlt haben, ist dieses Schreiben gegenstandslos.\n- Fragen beantworten wir gern.",
     ...briefkopf(),
   };
   const beleg = (name: string, data: object, lh: Letterhead = {}): LayoutBeispiel => ({ name, art: "beleg", data: templateInputs(data, lh) });
@@ -141,6 +153,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     rechnungBeleg("Rechnung als Kleinunternehmer", pdfData(klein)),
     rechnungBeleg("Rechnung mit Aufbewahrungshinweis", pdfData({ ...rechnung, propertyRetention: true }), kopf),
     rechnungBeleg("Stornorechnung", pdfData(storno)),
+    rechnungBeleg("Rechnung mit Überschriften, Zwischensumme und Paketpreis", pdfData(paketMitGliederung())),
     {
       ...rechnungBeleg("Rechnung mit den Pflichtangaben der GmbH in der Fußzeile", pdfData({ ...rechnung, ...mitPflichtangaben }), mitPflichtangaben),
       legalImFuss: true,

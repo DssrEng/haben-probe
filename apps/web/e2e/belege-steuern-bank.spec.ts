@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
+import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import {
@@ -355,6 +356,54 @@ test("Anlage: Speichern schlägt fehl, der Fokus steht danach wieder im Feld (#1
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
+test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorsteuer beim Kauf (#1970)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Kamera Entnahme");
+  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
+  await form.getByLabel("Übernahmestichtag").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Stichtag (€)").fill("1.200,00");
+  // Die Art des Abgangs gibt es erst mit Abgangsdatum; vorgewählt ist der Verkauf wie bisher
+  const entnahme = form.getByRole("radio", { name: "Entnahme ins Privatvermögen" });
+  await expect(entnahme).toHaveCount(0);
+  await form.getByRole("textbox", { name: /^Abgang/ }).fill(`${YEAR}-10-15`);
+  await expect(form.getByRole("radio", { name: "Verkauf oder Verschrottung" })).toBeChecked();
+  await entnahme.check();
+  // Ohne Entnahmewert: Fehler am Feld, der Fokus steht dort
+  const wert = form.getByLabel("Entnahmewert netto (€)");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await expect(wert).toBeFocused();
+  await expect(wert).toHaveAccessibleDescription(/Trag den Entnahmewert netto ein/);
+  await wert.fill("800,00");
+  const vorsteuer = form.getByRole("checkbox", { name: "Beim Kauf Vorsteuer gezogen" });
+  await expect(vorsteuer).not.toBeChecked();
+  await expect(vorsteuer).toHaveAccessibleDescription(/Umsatzsteuer an, 19\s%/);
+  await vorsteuer.check();
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByRole("radio", { name: "Entnahme ins Privatvermögen" })).toBeChecked();
+  await expect(angaben.getByLabel("Entnahmewert netto (€)")).toHaveValue("800,00");
+  await expect(angaben.getByRole("checkbox", { name: "Beim Kauf Vorsteuer gezogen" })).toBeChecked();
+  // Zurück zum Verkauf: die Entnahme fällt weg
+  await angaben.getByRole("radio", { name: "Verkauf oder Verschrottung" }).check();
+  await expect(angaben.getByLabel("Entnahmewert netto (€)")).toHaveCount(0);
+  await angaben.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  // Das Formular baut sich nach dem Speichern aus den gespeicherten Werten neu auf
+  await expect(angaben.getByRole("radio", { name: "Verkauf oder Verschrottung" })).toBeChecked();
+  await angaben.getByRole("radio", { name: "Entnahme ins Privatvermögen" }).check();
+  await expect(angaben.getByLabel("Entnahmewert netto (€)")).toHaveValue("");
+  // Die Anlage gehört nur diesem Test
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("Aufteilen mit zu viel verteilt: der Fehler am Betrag sagt, wie viel zu viel ist (Review #970)", async () => {
   const csv =
     "\ufeff" +
@@ -537,7 +586,14 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await panel.getByLabel("Buchen als").selectOption("darlehen");
   await expect(panel.getByLabel("Teil der Rate")).toHaveValue("auszahlung");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
-  await page.waitForLoadState("networkidle");
+  // Erst gebucht, dann weiter: waitForLoadState wartet nicht auf die Buchung, ohne sie fehlt der Vorschau der Bestand (#2192).
+  // Das Panel springt danach zum nächsten offenen Umsatz; offen bleibt nur die Rate
+  await expect(page.getByRole("status").filter({ hasText: "1 Umsatz noch offen" })).toBeVisible();
+
+  // Liquiditätsvorschau (#1381): Bestand, aber noch keine Rate zugeordnet
+  await go("/auswertungen/liquiditaet");
+  await expect(page.getByRole("note").filter({ hasText: "Für das Darlehen „Hausbank Investitionskredit“ ist noch keine Rate zugeordnet" })).toBeVisible();
+  await go("/bank");
 
   // Rate: 800 € Tilgung und 200 € Zinsen
   await page
@@ -565,6 +621,21 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
 
   await go("/darlehen");
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText("9.200,00");
+
+  // Die Liquiditätsvorschau schreibt die eine Rate monatlich fort, mit Link zu den Darlehen. Sie steht im nächsten Monat oder,
+  // wenn der Termin auf ein Wochenende oder einen Feiertag fällt, im übernächsten (Rate am 31.12.2026, Termin 31.01.2027 ist
+  // ein Sonntag, abgebucht am 01.02.): deshalb die ersten drei Zeiträume
+  await go("/auswertungen/liquiditaet?horizont=12m");
+  await expect(page.getByText(/noch keine Rate zugeordnet/)).toHaveCount(0);
+  const tabelle = page.getByRole("table", { name: "Liquiditätsvorschau 12 Monate" });
+  const rate = page.locator(".liq-posten").getByRole("link", { name: "Hausbank Investitionskredit, Rate wie zuletzt gezahlt, monatlich angenommen" });
+  for (const umschalter of (await tabelle.locator("a[aria-expanded]").all()).slice(0, 3)) {
+    await umschalter.click();
+    if (await rate.isVisible()) break;
+  }
+  await expect(rate).toBeVisible();
+  await rate.click();
+  await expect(page).toHaveURL(/\/darlehen$/);
 });
 
 test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit Begründung, übernehmen auf Klick (#295)", async ({ browser }) => {
@@ -769,7 +840,10 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   // Der Abgleich läuft, sobald der Kontakt am Beleg hängt
   await expect(page.getByRole("region", { name: "Bankverbindung prüfen" })).toHaveCount(0);
   await lieferantWaehlen(page, "Netzwerk Hosting GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "software");
+  // Die E-Rechnung bringt zwei Zeilen mit, also je Zeile eine Kategorie (#1975); eine Kategorie am ganzen Beleg
+  // gibt es dann nicht mehr
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
   await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
@@ -777,6 +851,13 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   const pruefen = page.getByRole("region", { name: "Bankverbindung prüfen" });
   await expect(pruefen).toContainText("DE75 5121 0800 1245 1261 99");
   await expect(pruefen).toContainText("DE02 1203 0000 0000 2020 51");
+  // Zum Überweisen: ohne Entscheidung kein GiroCode, sondern der Grund (#1967)
+  const ueberweisen = page.getByRole("region", { name: "Zum Überweisen" });
+  await ueberweisen.locator("summary").click();
+  await expect(ueberweisen).toContainText("Die E-Rechnung nennt eine andere IBAN als der Kontakt: am Beleg entscheiden, welche gilt.");
+  await expect(ueberweisen.getByRole("img")).toHaveCount(0);
+  // Entschieden wird am Beleg, nicht im Kontakt
+  await expect(ueberweisen.getByRole("link", { name: "Zum Kontakt" })).toHaveCount(0);
 
   // Ohne Entscheidung nicht auswählbar, auch nicht über „Alle auswählen“
   await go("/ueberweisungen");
@@ -794,6 +875,12 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   // Am gebuchten Beleg entscheiden: die IBAN der E-Rechnung nur für diesen Beleg
   await pruefen.getByRole("button", { name: "IBAN der E-Rechnung nur für diesen Beleg" }).click();
   await expect(pruefen).toContainText("Es gilt die IBAN der E-Rechnung, nur für diesen Beleg. Entschieden von");
+  // Danach der GiroCode an die entschiedene IBAN über den offenen Betrag, mit den Angaben zum Gegenlesen (#1967)
+  await page.reload();
+  await ueberweisen.locator("summary").click();
+  await expect(ueberweisen.getByRole("img", { name: /^GiroCode: 215,63\s€ an Netzwerk Hosting GmbH$/ })).toBeVisible();
+  await expect(ueberweisen).toContainText("DE02 1203 0000 0000 2020 51");
+  await expect(ueberweisen).toContainText("RE-2026/0815");
   await go("/ueberweisungen");
   await expect(zeile.getByRole("checkbox")).toBeEnabled();
   await expect(zeile).toContainText("DE02 1203 0000 0000 2020 51");
@@ -887,9 +974,14 @@ test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Fo
   // Zwei Zahlungen von damals als Erlöse ohne Steuer zugeordnet.
   const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
-    await sql`insert into audit_log (at, actor, table_name, row_id, action, new_value)
-      values (${`${datum}T12:00:00Z`}::timestamptz, 'e2e', 'company', '1', 'UPDATE', ${sql.json({ kleinunternehmer: true })}),
-             (now(), 'e2e', 'company', '1', 'UPDATE', ${sql.json({ kleinunternehmer: false })})`;
+    await protokollEintragen(
+      sql,
+      [
+        { at: `${datum}T12:00:00Z`, tableName: "company", rowId: "1", action: "UPDATE", newValue: { kleinunternehmer: true } },
+        { at: new Date().toISOString(), tableName: "company", rowId: "1", action: "UPDATE", newValue: { kleinunternehmer: false } },
+      ],
+      "e2e",
+    );
     for (const zweck of ["Fenster putzen 1", "Fenster putzen 2"]) {
       await sql`insert into allocations (transaction_id, kind, amount, category, tax_rate)
         select id, 'kategorie', amount, 'erloese', 0 from bank_transactions where purpose = ${zweck}`;
@@ -952,7 +1044,7 @@ test("Neuer Lieferant aus der E-Rechnung: Anschrift vorbelegt, IBAN nur als Vors
   await dialog.getByRole("button", { name: "IBAN übernehmen" }).click();
   await expect(iban).toHaveValue("DE02120300000000202051");
   await expect(iban).toBeFocused();
-  await dialog.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await dialog.getByRole("button", { name: "Lieferanten anlegen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Netzwerk Hosting GmbH");
 });
@@ -980,7 +1072,9 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt bis zur Bestätigung, 
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
   await lieferantWaehlen(page, "Hosting Süd GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "software");
+  // Die E-Rechnung bringt zwei Zeilen mit, je Zeile eine Kategorie (#1975)
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
   // Auf dem Beleg bleiben: Ein anderer Test lässt einen Beleg offen, zu dem Haben sonst weiterspringt
   await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
   await page.getByRole("button", { name: "Bestätigen und buchen" }).click();

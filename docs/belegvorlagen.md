@@ -22,7 +22,7 @@ Unter **Einstellungen › Beleggestaltung › Layouts**:
 - **Hochladen:** Name, Art (Belege oder Mahnung) und die `.typ`-Datei, bis 256 KB. Zuerst sucht Haben im Quelltext jedes Pflichtfeld (Spalte „Pflicht im Layout“ in den [Feldern](#felder)), etwa `taxNote` für den Hinweis bei Reverse Charge, auch wenn kein Beispiel es füllt. Dann setzt das Layout mit jedem Beispiel seiner Art, darunter Entwurf, Bruttopreise mit 40 Positionen, ein Infoblock mit 15 Zeilen, Fremdwährung, Kleinunternehmer, Storno und Lieferschein, und liest das PDF. Fehlt eine Pflichtangabe (Absender mit vollständiger Anschrift, Empfänger, Bezeichnung des Belegs, bei Storno der Bezug auf die Rechnung, Nummer und Daten, Positionen, Summen mit Umsatzsteuer und Steuersatz, Hinweis ohne Steuerausweis, Hinweis auf Skonto, auf Rechnungen Steuernummer oder USt-IdNr., bei GmbH und UG die Angaben nach § 35a GmbHG) oder auf einer Seite der Vermerk „ENTWURF“, oder braucht ein Lauf länger als 5 Sekunden, wird nichts gespeichert und die Meldung nennt den Grund.
 - **Grenzen des Betreibers:** Mit `LAYOUTS_MAX_COUNT` (Anzahl) und `LAYOUTS_MAX_MB` (Speicher samt Paketen) begrenzt der Betreiber die eigenen Layouts, ohne Angabe gilt keine Grenze ([Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen)). Ist sie erreicht, lehnt Haben das Hochladen mit dem Grund ab.
 - **Zuordnen:** wie unter [Layouts](beleggestaltung.md#layouts). Storno und Korrektur folgen der Rechnung, Mahnungen brauchen ein Layout der Art Mahnung. Das gilt für alles, was ab dann erzeugt wird, auch für Entwürfe und die Vorschau; festgeschriebene Belege behalten ihr PDF.
-- **Einstellungen, die das Layout nicht verwendet:** Unter Logo und Blatt, Briefpapier und Akzentfarbe ist eine Einstellung aus, wenn kein Layout, das sie zeigen könnte, ihr Feld nennt, etwa der GiroCode, wenn die Layouts für Rechnung und Mahnung `qr` nicht verwenden. Der Hinweis darunter nennt Layout und Feld. Zeigt ein anderes Layout die Einstellung noch, bleibt sie an, und der Hinweis nennt die Belegarten, auf die sie nicht wirkt. Welche Einstellung an welchem Feld hängt, steht unter [Einstellungen der Gestaltung](#einstellungen-der-gestaltung). Auch das ist nur ein Blick in den Quelltext, keine Gewähr.
+- **Einstellungen, die das Layout nicht verwendet:** Unter Logo und Blatt, Briefpapier, Akzentfarbe und Fußzeile ist eine Einstellung aus, wenn kein Layout, das sie zeigen könnte, ihr Feld nennt, etwa der GiroCode, wenn die Layouts für Rechnung und Mahnung `qr` nicht verwenden. Der Hinweis darunter nennt Layout und Feld. Zeigt ein anderes Layout die Einstellung noch, bleibt sie an, und der Hinweis nennt die Belegarten, auf die sie nicht wirkt. Welche Einstellung an welchem Feld hängt, steht unter [Einstellungen der Gestaltung](#einstellungen-der-gestaltung). Auch das ist nur ein Blick in den Quelltext, keine Gewähr.
 - **Ersetzen, umbenennen, löschen:** Ersetzen prüft wie das Hochladen. Nach dem Löschen gilt dort, wo das Layout zugeordnet war, das eingebaute Layout Klar; machte das die [Pflichtangaben einer GmbH](beleggestaltung.md#pflichtangaben-einer-gmbh-oder-ug) zur fünften Spalte, lehnt Haben das Löschen ab.
 - **Fehler beim Erzeugen:** Lässt sich ein zugeordnetes Layout nicht setzen, etwa nach einem Update von Typst, meldet Haben das mit dem Namen des Layouts. Es fällt nicht still auf ein eingebautes zurück; wähle dann ein anderes Layout.
 
@@ -71,6 +71,10 @@ Eigene Mahnlayouts können Zahlungsbetrag, neue Zahlungsfrist, Verwendungszweck 
 
 Die drei Felder sind Ergänzungen zu Version 1. Für ältere Daten in Typst etwa `d.at("paymentHistory", default: ())` verwenden; `payment`, `rows` und `total` bleiben verfügbar.
 
+## Gliederung der Positionen
+
+Eine Position kann eine Überschrift davor, eine Zwischensumme danach und einen ausgeblendeten Preis haben ([Rechnungen](rechnungen.md#überschriften-zwischensummen-und-paketpreise)). Bei ausgeblendetem Preis sind `unitPrice` und `net` leer und `discount` null, wie auf dem Lieferschein; ein Layout, das leere Werte druckt, blendet also ohne Änderung aus. Überschrift und Zwischensumme stehen in `lines[].heading` und `lines[].subtotal` (Bezeichnung und Betrag), beide Ergänzungen zu Version 1. Ein Layout, das sie nicht liest, zeigt sie nicht; in Typst `l.at("heading", default: none)` und `l.at("subtotal", default: none)` lesen und je eine eigene Tabellenzeile setzen.
+
 ## Felder
 
 Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst mit `d.at("feld", default: none)` lesen.
@@ -93,12 +97,23 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `meta[].group` | `"kerndaten" \| "referenz"` | ja |  | „kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (unser Auftrag, Lieferschein, Leitweg-ID …), die ein Layout gesondert setzen kann |
 | `payment` | `null \| string` | ja | ja | Satz zur Zahlung, etwa Fälligkeit, Skonto oder Lastschrift |
 | `qr` | `null \| string` | nein |  | GiroCode als SVG; null oder fehlt, wenn keiner gedruckt wird |
-| `footer` | `string[][]` | ja | ja | Spalten der Fußzeile, je Spalte die Zeilen als Text |
-| `footerFormatted` | `null \| object[][][]` | ja | ja | Eigene Fußzeile mit Auszeichnungen, je Spalte und Zeile; null bei der automatischen Fußzeile |
+| `footer` | `string[][]` | ja | ja | Spalten der Fußzeile, je Spalte die Zeilen als Text; eine leere Zeile der eigenen Fußzeile ist ein leerer Text und bleibt als Abstand stehen |
+| `footerFormatted` | `null \| object[][][]` | ja | ja | Eigene Fußzeile mit Auszeichnungen, je Spalte und Zeile; eine leere Zeile ist ein Abschnitt mit leerem Text; null bei der automatischen Fußzeile |
 | `footerFormatted[][][].text` | `string` | ja |  | Text des Abschnitts |
 | `footerFormatted[][][].bold` | `boolean` | ja |  | fett |
 | `footerFormatted[][][].italic` | `boolean` | ja |  | kursiv |
 | `footerFormatted[][][].underline` | `boolean` | ja |  | unterstrichen |
+| `footerRows` | `object[][]` | nein |  | Eigene Fußzeile je Spalte und Zeile, wenn die Werte bündig stehen (Einstellung „Werte bündig“). footer und footerFormatted enthalten dieselben Zeilen als fortlaufenden Text |
+| `footerRows[][].label` | `object[]` | nein |  | Beschriftung einer Zeile mit bündigem Wert. Fehlt bei einer Zeile über die ganze Spaltenbreite |
+| `footerRows[][].label[].text` | `string` | ja |  | Text des Abschnitts |
+| `footerRows[][].label[].bold` | `boolean` | ja |  | fett |
+| `footerRows[][].label[].italic` | `boolean` | ja |  | kursiv |
+| `footerRows[][].label[].underline` | `boolean` | ja |  | unterstrichen |
+| `footerRows[][].runs` | `object[]` | ja |  | Rechter Wert, wenn label vorhanden ist, sonst Inhalt über die ganze Spaltenbreite |
+| `footerRows[][].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `footerRows[][].runs[].bold` | `boolean` | ja |  | fett |
+| `footerRows[][].runs[].italic` | `boolean` | ja |  | kursiv |
+| `footerRows[][].runs[].underline` | `boolean` | ja |  | unterstrichen |
 | `legal` | `null \| string` | ja | ja | Pflichtangaben einer GmbH oder UG (§ 35a GmbHG) in einer Zeile, Angaben getrennt durch „ · “; null ohne und wenn sie über ihre Platzhalter schon in der eigenen Fußzeile (footer) stehen |
 | `accent` | `string` | ja |  | Akzentfarbe #RRGGBB |
 | `palette` | `object` | ja |  | Grautöne #RRGGBB, aus der Akzentfarbe abgeleitet |
@@ -113,6 +128,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `look.foldMarks` | `boolean` | ja |  | Falz- und Lochmarken drucken |
 | `look.backgroundPages` | `"erste" \| "alle"` | ja |  | Briefpapier nur auf der ersten oder auf allen Seiten |
 | `look.legalPosition` | `"layout" \| "spalte" \| "zeile"` | nein |  | Stelle von legal im Fuß: „spalte“ als eigene Spalte neben footer, je Angabe eine Zeile; „zeile“ als Zeile unter den Spalten; „layout“, wie es das Layout vorsieht. Eingebaute Layouts bekommen die Stelle aufgelöst, außer mit Randspalte (Elegant, Atelier): Die setzt legal immer selbst und bekommt die Wahl, wie sie ist |
+| `look.footerAlign` | `"oben" \| "unten"` | nein |  | Spalten von footer oben oder unten bündig, für alle gemeinsam; bei „unten“ stehen die letzten Zeilen auf einer Linie. Gilt auch für die Spalte aus legal; eine Randspalte, die die Spalten untereinander setzt, braucht es nicht |
 | `look.options` | `object` | nein |  | Optionen eines eingebauten Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; leer bei eigenen Layouts |
 | `font` | `object` | ja |  | Gewählte Schrift; Familien, wie Typst sie nennt |
 | `font.regular` | `string` | ja |  | Familie für normalen Text |
@@ -135,6 +151,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `itemNumbers` | `boolean` | ja |  | Spalte Artikelnummer zeigen |
 | `hideVatColumn` | `boolean` | nein |  | Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein |
 | `lines` | `object[]` | ja | ja | Positionen |
+| `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; fehlt ohne |
 | `lines[].pos` | `string` | ja |  | Positionsnummer |
 | `lines[].itemNumber` | `string` | ja |  | Artikelnummer; leer ohne |
 | `lines[].description` | `string` | ja | ja | Bezeichnung |
@@ -144,12 +161,30 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `lines[].detailFormatted[].bold` | `boolean` | ja |  | fett |
 | `lines[].detailFormatted[].italic` | `boolean` | ja |  | kursiv |
 | `lines[].detailFormatted[].underline` | `boolean` | ja |  | unterstrichen |
+| `lines[].detailBlocks` | `null \| object[]` | ja |  | Text zur Position in Absätzen und Listen; null ohne |
+| `lines[].detailBlocks[].kind` | `"paragraph" \| "list"` | ja |  | „paragraph“ für einen Absatz, „list“ für eine Liste |
+| `lines[].detailBlocks[].runs` | `object[]` | nein |  | Absatz: Text mit Auszeichnungen, Zeilenumbrüche und Leerzeilen wie eingegeben; fehlt bei einer Liste |
+| `lines[].detailBlocks[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `lines[].detailBlocks[].runs[].bold` | `boolean` | ja |  | fett |
+| `lines[].detailBlocks[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `lines[].detailBlocks[].runs[].underline` | `boolean` | ja |  | unterstrichen |
+| `lines[].detailBlocks[].ordered` | `boolean` | nein |  | Liste: nummeriert; false bei einer Aufzählung; fehlt beim Absatz |
+| `lines[].detailBlocks[].items` | `object[]` | nein |  | Liste: die Punkte; fehlt beim Absatz |
+| `lines[].detailBlocks[].items[].marker` | `string` | ja |  | Zeichen vor dem Punkt, fertig gesetzt: „•“ oder die eingegebene Nummer mit Punkt, z. B. „10.“ |
+| `lines[].detailBlocks[].items[].runs` | `object[]` | ja |  | Text des Punkts mit Auszeichnungen |
+| `lines[].detailBlocks[].items[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `lines[].detailBlocks[].items[].runs[].bold` | `boolean` | ja |  | fett |
+| `lines[].detailBlocks[].items[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `lines[].detailBlocks[].items[].runs[].underline` | `boolean` | ja |  | unterstrichen |
 | `lines[].quantity` | `string` | ja | ja | Menge mit Einheit, z. B. „8 Std.“ |
-| `lines[].unitPrice` | `string` | ja |  | Einzelpreis; leer auf dem Lieferschein |
+| `lines[].unitPrice` | `string` | ja |  | Einzelpreis; leer auf dem Lieferschein und bei ausgeblendetem Preis |
 | `lines[].rate` | `string` | ja | ja | Steuersatz, z. B. „19 %“; „–“ ohne Steuerausweis, leer auf dem Lieferschein |
-| `lines[].net` | `string` | ja | ja | Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein |
-| `lines[].discount` | `null \| string` | nein |  | Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne |
+| `lines[].net` | `string` | ja | ja | Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein und bei ausgeblendetem Preis |
+| `lines[].discount` | `null \| string` | nein |  | Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne und bei ausgeblendetem Preis |
 | `lines[].tag` | `string` | nein |  | Angebot: Kennzeichen über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“ |
+| `lines[].subtotal` | `object` | nein |  | Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein |
+| `lines[].subtotal.label` | `string` | ja |  | Bezeichnung, links |
+| `lines[].subtotal.value` | `string` | ja |  | Wert, rechts |
 | `totals` | `null \| object` | ja | ja | Summenblock; null auf dem Lieferschein |
 | `totals.rows` | `object[]` | ja |  | Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz |
 | `totals.rows[].label` | `string` | ja |  | Bezeichnung, links |
@@ -180,6 +215,36 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `noteFormatted[].bold` | `boolean` | ja |  | fett |
 | `noteFormatted[].italic` | `boolean` | ja |  | kursiv |
 | `noteFormatted[].underline` | `boolean` | ja |  | unterstrichen |
+| `introBlocks` | `null \| object[]` | nein |  | Einleitung in Absätzen und Listen; null ohne, fehlt auf dem Lieferschein |
+| `introBlocks[].kind` | `"paragraph" \| "list"` | ja |  | „paragraph“ für einen Absatz, „list“ für eine Liste |
+| `introBlocks[].runs` | `object[]` | nein |  | Absatz: Text mit Auszeichnungen, Zeilenumbrüche und Leerzeilen wie eingegeben; fehlt bei einer Liste |
+| `introBlocks[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `introBlocks[].runs[].bold` | `boolean` | ja |  | fett |
+| `introBlocks[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `introBlocks[].runs[].underline` | `boolean` | ja |  | unterstrichen |
+| `introBlocks[].ordered` | `boolean` | nein |  | Liste: nummeriert; false bei einer Aufzählung; fehlt beim Absatz |
+| `introBlocks[].items` | `object[]` | nein |  | Liste: die Punkte; fehlt beim Absatz |
+| `introBlocks[].items[].marker` | `string` | ja |  | Zeichen vor dem Punkt, fertig gesetzt: „•“ oder die eingegebene Nummer mit Punkt, z. B. „10.“ |
+| `introBlocks[].items[].runs` | `object[]` | ja |  | Text des Punkts mit Auszeichnungen |
+| `introBlocks[].items[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `introBlocks[].items[].runs[].bold` | `boolean` | ja |  | fett |
+| `introBlocks[].items[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `introBlocks[].items[].runs[].underline` | `boolean` | ja |  | unterstrichen |
+| `noteBlocks` | `null \| object[]` | ja |  | Hinweis in Absätzen und Listen; null ohne |
+| `noteBlocks[].kind` | `"paragraph" \| "list"` | ja |  | „paragraph“ für einen Absatz, „list“ für eine Liste |
+| `noteBlocks[].runs` | `object[]` | nein |  | Absatz: Text mit Auszeichnungen, Zeilenumbrüche und Leerzeilen wie eingegeben; fehlt bei einer Liste |
+| `noteBlocks[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `noteBlocks[].runs[].bold` | `boolean` | ja |  | fett |
+| `noteBlocks[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `noteBlocks[].runs[].underline` | `boolean` | ja |  | unterstrichen |
+| `noteBlocks[].ordered` | `boolean` | nein |  | Liste: nummeriert; false bei einer Aufzählung; fehlt beim Absatz |
+| `noteBlocks[].items` | `object[]` | nein |  | Liste: die Punkte; fehlt beim Absatz |
+| `noteBlocks[].items[].marker` | `string` | ja |  | Zeichen vor dem Punkt, fertig gesetzt: „•“ oder die eingegebene Nummer mit Punkt, z. B. „10.“ |
+| `noteBlocks[].items[].runs` | `object[]` | ja |  | Text des Punkts mit Auszeichnungen |
+| `noteBlocks[].items[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `noteBlocks[].items[].runs[].bold` | `boolean` | ja |  | fett |
+| `noteBlocks[].items[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `noteBlocks[].items[].runs[].underline` | `boolean` | ja |  | unterstrichen |
 | `plan` | `null \| object` | nein |  | Angebot und Auftragsbestätigung: Zahlungsplan; null ohne |
 | `plan.title` | `string` | ja |  | Überschrift des Zahlungsplans |
 | `plan.columns` | `object` | ja |  | Spaltenköpfe |
@@ -213,12 +278,23 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `meta[].group` | `"kerndaten" \| "referenz"` | ja |  | „kerndaten“ bei den Kerndaten (Nummer, Datum, Leistungsdatum, Kundennummer, Bestellung des Kunden …), „referenz“ bei weiteren Referenzen (unser Auftrag, Lieferschein, Leitweg-ID …), die ein Layout gesondert setzen kann |
 | `payment` | `null \| string` | ja |  | Satz zur Zahlung, etwa Fälligkeit, Skonto oder Lastschrift |
 | `qr` | `null \| string` | nein |  | GiroCode als SVG; null oder fehlt, wenn keiner gedruckt wird |
-| `footer` | `string[][]` | ja | ja | Spalten der Fußzeile, je Spalte die Zeilen als Text |
-| `footerFormatted` | `null \| object[][][]` | ja | ja | Eigene Fußzeile mit Auszeichnungen, je Spalte und Zeile; null bei der automatischen Fußzeile |
+| `footer` | `string[][]` | ja | ja | Spalten der Fußzeile, je Spalte die Zeilen als Text; eine leere Zeile der eigenen Fußzeile ist ein leerer Text und bleibt als Abstand stehen |
+| `footerFormatted` | `null \| object[][][]` | ja | ja | Eigene Fußzeile mit Auszeichnungen, je Spalte und Zeile; eine leere Zeile ist ein Abschnitt mit leerem Text; null bei der automatischen Fußzeile |
 | `footerFormatted[][][].text` | `string` | ja |  | Text des Abschnitts |
 | `footerFormatted[][][].bold` | `boolean` | ja |  | fett |
 | `footerFormatted[][][].italic` | `boolean` | ja |  | kursiv |
 | `footerFormatted[][][].underline` | `boolean` | ja |  | unterstrichen |
+| `footerRows` | `object[][]` | nein |  | Eigene Fußzeile je Spalte und Zeile, wenn die Werte bündig stehen (Einstellung „Werte bündig“). footer und footerFormatted enthalten dieselben Zeilen als fortlaufenden Text |
+| `footerRows[][].label` | `object[]` | nein |  | Beschriftung einer Zeile mit bündigem Wert. Fehlt bei einer Zeile über die ganze Spaltenbreite |
+| `footerRows[][].label[].text` | `string` | ja |  | Text des Abschnitts |
+| `footerRows[][].label[].bold` | `boolean` | ja |  | fett |
+| `footerRows[][].label[].italic` | `boolean` | ja |  | kursiv |
+| `footerRows[][].label[].underline` | `boolean` | ja |  | unterstrichen |
+| `footerRows[][].runs` | `object[]` | ja |  | Rechter Wert, wenn label vorhanden ist, sonst Inhalt über die ganze Spaltenbreite |
+| `footerRows[][].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `footerRows[][].runs[].bold` | `boolean` | ja |  | fett |
+| `footerRows[][].runs[].italic` | `boolean` | ja |  | kursiv |
+| `footerRows[][].runs[].underline` | `boolean` | ja |  | unterstrichen |
 | `legal` | `null \| string` | ja | ja | Pflichtangaben einer GmbH oder UG (§ 35a GmbHG) in einer Zeile, Angaben getrennt durch „ · “; null ohne und wenn sie über ihre Platzhalter schon in der eigenen Fußzeile (footer) stehen |
 | `accent` | `string` | ja |  | Akzentfarbe #RRGGBB |
 | `palette` | `object` | ja |  | Grautöne #RRGGBB, aus der Akzentfarbe abgeleitet |
@@ -233,6 +309,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `look.foldMarks` | `boolean` | ja |  | Falz- und Lochmarken drucken |
 | `look.backgroundPages` | `"erste" \| "alle"` | ja |  | Briefpapier nur auf der ersten oder auf allen Seiten |
 | `look.legalPosition` | `"layout" \| "spalte" \| "zeile"` | nein |  | Stelle von legal im Fuß: „spalte“ als eigene Spalte neben footer, je Angabe eine Zeile; „zeile“ als Zeile unter den Spalten; „layout“, wie es das Layout vorsieht. Eingebaute Layouts bekommen die Stelle aufgelöst, außer mit Randspalte (Elegant, Atelier): Die setzt legal immer selbst und bekommt die Wahl, wie sie ist |
+| `look.footerAlign` | `"oben" \| "unten"` | nein |  | Spalten von footer oben oder unten bündig, für alle gemeinsam; bei „unten“ stehen die letzten Zeilen auf einer Linie. Gilt auch für die Spalte aus legal; eine Randspalte, die die Spalten untereinander setzt, braucht es nicht |
 | `look.options` | `object` | nein |  | Optionen eines eingebauten Layouts, schon aufgelöst, etwa { fuss: „rechts“ }; leer bei eigenen Layouts |
 | `font` | `object` | ja |  | Gewählte Schrift; Familien, wie Typst sie nennt |
 | `font.regular` | `string` | ja |  | Familie für normalen Text |
@@ -249,6 +326,21 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `introFormatted[].bold` | `boolean` | ja |  | fett |
 | `introFormatted[].italic` | `boolean` | ja |  | kursiv |
 | `introFormatted[].underline` | `boolean` | ja |  | unterstrichen |
+| `introBlocks` | `object[]` | ja | ja | Einleitung in Absätzen und Listen |
+| `introBlocks[].kind` | `"paragraph" \| "list"` | ja |  | „paragraph“ für einen Absatz, „list“ für eine Liste |
+| `introBlocks[].runs` | `object[]` | nein |  | Absatz: Text mit Auszeichnungen, Zeilenumbrüche und Leerzeilen wie eingegeben; fehlt bei einer Liste |
+| `introBlocks[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `introBlocks[].runs[].bold` | `boolean` | ja |  | fett |
+| `introBlocks[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `introBlocks[].runs[].underline` | `boolean` | ja |  | unterstrichen |
+| `introBlocks[].ordered` | `boolean` | nein |  | Liste: nummeriert; false bei einer Aufzählung; fehlt beim Absatz |
+| `introBlocks[].items` | `object[]` | nein |  | Liste: die Punkte; fehlt beim Absatz |
+| `introBlocks[].items[].marker` | `string` | ja |  | Zeichen vor dem Punkt, fertig gesetzt: „•“ oder die eingegebene Nummer mit Punkt, z. B. „10.“ |
+| `introBlocks[].items[].runs` | `object[]` | ja |  | Text des Punkts mit Auszeichnungen |
+| `introBlocks[].items[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `introBlocks[].items[].runs[].bold` | `boolean` | ja |  | fett |
+| `introBlocks[].items[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `introBlocks[].items[].runs[].underline` | `boolean` | ja |  | unterstrichen |
 | `invoices` | `object[]` | ja | ja | Gemahnte Rechnungen |
 | `invoices[].number` | `string` | ja |  | Rechnungsnummer |
 | `invoices[].date` | `string` | ja |  | Rechnungsdatum |
@@ -291,6 +383,21 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `closingFormatted[].bold` | `boolean` | ja |  | fett |
 | `closingFormatted[].italic` | `boolean` | ja |  | kursiv |
 | `closingFormatted[].underline` | `boolean` | ja |  | unterstrichen |
+| `closingBlocks` | `object[]` | ja | ja | Schlusstext in Absätzen und Listen |
+| `closingBlocks[].kind` | `"paragraph" \| "list"` | ja |  | „paragraph“ für einen Absatz, „list“ für eine Liste |
+| `closingBlocks[].runs` | `object[]` | nein |  | Absatz: Text mit Auszeichnungen, Zeilenumbrüche und Leerzeilen wie eingegeben; fehlt bei einer Liste |
+| `closingBlocks[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `closingBlocks[].runs[].bold` | `boolean` | ja |  | fett |
+| `closingBlocks[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `closingBlocks[].runs[].underline` | `boolean` | ja |  | unterstrichen |
+| `closingBlocks[].ordered` | `boolean` | nein |  | Liste: nummeriert; false bei einer Aufzählung; fehlt beim Absatz |
+| `closingBlocks[].items` | `object[]` | nein |  | Liste: die Punkte; fehlt beim Absatz |
+| `closingBlocks[].items[].marker` | `string` | ja |  | Zeichen vor dem Punkt, fertig gesetzt: „•“ oder die eingegebene Nummer mit Punkt, z. B. „10.“ |
+| `closingBlocks[].items[].runs` | `object[]` | ja |  | Text des Punkts mit Auszeichnungen |
+| `closingBlocks[].items[].runs[].text` | `string` | ja |  | Text des Abschnitts |
+| `closingBlocks[].items[].runs[].bold` | `boolean` | ja |  | fett |
+| `closingBlocks[].items[].runs[].italic` | `boolean` | ja |  | kursiv |
+| `closingBlocks[].items[].runs[].underline` | `boolean` | ja |  | unterstrichen |
 | `greeting` | `string` | ja |  | Gruß und Firmenname, mit Zeilenumbruch |
 
 ### Einstellungen der Gestaltung
@@ -312,5 +419,7 @@ Diese Einstellungen unter Einstellungen › Beleggestaltung kommen nur über ihr
 | Briefpapier | `background` | alle |
 | Seiten mit Briefpapier | `look.backgroundPages` | alle |
 | Registerangaben | `look.legalPosition` | alle |
+| Spalten ausrichten | `look.footerAlign` | alle |
+| Werte bündig | `footerRows` | alle |
 
 <!-- feldvertrag:ende -->

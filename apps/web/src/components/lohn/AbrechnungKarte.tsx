@@ -9,6 +9,7 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { Status, type StatusLook } from "../Status.tsx";
+import { ScrollTable } from "../ScrollTable.tsx";
 
 /*
  * Eine Abrechnung im Monat: Beträge, Hinweise und je nach Stand die Aktionen. Ein Entwurf lässt sich neu rechnen (auf
@@ -40,7 +41,7 @@ function Betraege({ p }: { p: Abrechnung }) {
     ["Arbeitgeber zusätzlich (Anteile, Umlagen, Pauschsteuer)", p.svArbeitgeber],
   ];
   return (
-    <table className="report-table" aria-label="Beträge">
+    <ScrollTable className="report-table" aria-label="Beträge">
       <tbody>
         {zeilen.map(([label, betrag]) => (
           <tr key={label} style={label === "Auszahlung" ? { fontWeight: 600 } : undefined}>
@@ -49,7 +50,7 @@ function Betraege({ p }: { p: Abrechnung }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </ScrollTable>
   );
 }
 
@@ -95,7 +96,7 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
           }, "Entwurf neu berechnet.");
         }}
       >
-        <Field label="Entgelt dieses Monats (leer: Monatsgehalt)">
+        <Field label="Entgelt dieses Monats" describedBy={`entgelt-hinweis-${p.id}`}>
           {(control) => (
             <input {...control} inputMode="decimal" value={entgelt} onChange={(e) => setEntgelt(e.target.value)} placeholder={formatEuro(p.brutto)} />
           )}
@@ -107,6 +108,10 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
           Entwurf löschen
         </button>
       </form>
+      {/* Unter der Zeile statt am Feld: Feld und Knöpfe stehen unten bündig (DESIGN.md, Felder) */}
+      <p id={`entgelt-hinweis-${p.id}`} className="field-hint" style={{ margin: 0 }}>
+        Leer lassen für das Monatsgehalt
+      </p>
       {p.gegenpruefen && (
         <label className="checkbox">
           <input type="checkbox" checked={geprueft} onChange={(e) => setGeprueft(e.target.checked)} />

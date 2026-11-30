@@ -1,0 +1,312 @@
+import {
+  allocateSplitTax,
+  belegAnteile,
+  belegPrivat,
+  distribute,
+  einzigeKontierung,
+  positionenAusSaetzen,
+  PRIVATENTNAHME,
+  type BasisPoints,
+  type Cents,
+  type ExpenseCategory,
+  type Privatteil,
+  type Prozent,
+  verweisIssues,
+} from "@haben/core";
+import { asc, eq, inArray } from "drizzle-orm";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { UserError } from "../../errors.ts";
+
+/*
+ * Positionen eines Belegs (#1975, docs/adr/belege-positionen.md). Jeder neue oder offene Beleg trägt seine Kontierung nur
+ * in document_splits: Kategorie, eigenes Konto, Satz, Netto und Steuer je Position, ein Privatanteil als Position
+ * `privatentnahme`. `documents.category`, `own_account_id` und `private_share` bleiben für diese Belege leer bzw. 0.
+ *
+ * Festgeschriebene Belege aus der Zeit davor haben keine Zeilen und sind gesperrt und versiegelt; ihnen lässt sich nichts
+ * hinzufügen. Diese Datei liest sie als eine Position je Satz mit Kategorie und eigenem Konto des Belegs. Ihr Privatanteil
+ * bleibt der Prozentsatz am Beleg (`privatteil`): Teilzahlungen runden ihn anders als eine Entnahmezeile, und ein
+ * gebuchter Beleg rechnet weiter wie gebucht. Alle Leser nehmen die Positionen von hier, keiner liest die Kategorie am
+ * Beleg selbst.
+ */
+
+export type DocumentSplit = typeof schema.documentSplits.$inferSelect;
+
+/**
+ * Eine Position, wie die Leser sie brauchen; beim Altbestand ohne gespeicherte Zeile. Ein Privatanteil nennt in
+ * `parentId` den Platz (ab 1) seiner Ausgangsposition in der Liste des Belegs (#1975), so wie schreibePositionen ihn
+ * erwartet; gespeichert ist der Verweis als Kennung der Zeile, die beim Neuschreiben wechselt.
+ */
+export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAccountId" | "taxRate" | "net" | "tax" | "description" | "originalNet"> & {
+  parentId?: number | null;
+};
+
+type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId">;
+type Satzbetrag = { taxRate: BasisPoints; net: Cents; tax: Cents; originalNet?: Cents | null };
+
+const absteigend = <T extends { taxRate: number }>(amounts: readonly T[]) => [...amounts].sort((a, b) => b.taxRate - a.taxRate);
+
+/**
+ * Positionen aus der früheren Form: Kategorie und eigenes Konto am Beleg, ein Privatanteil wird eine Entnahme je Satz.
+ * Bei Fremdwährung (`fremd`) teilt sie auch das Netto laut Beleg (originalNet der Beträge).
+ */
+export function positionenAusBeleg(beleg: Altbeleg & { privateShare: Prozent; fremd: boolean }, amounts: readonly Satzbetrag[]): Belegposition[] {
+  const saetze = absteigend(amounts).map((a) => ({ ...a, originalNet: beleg.fremd ? (a.originalNet ?? 0) : null }));
+  return positionenAusSaetzen(beleg.category as ExpenseCategory | null, beleg.privateShare, saetze).map((zeile, i) => ({
+    ...zeile,
+    originalNet: beleg.fremd ? (zeile.originalNet ?? 0) : null,
+    position: i + 1,
+    ownAccountId: zeile.category === PRIVATENTNAHME ? null : beleg.ownAccountId,
+    description: "",
+  }));
+}
+
+/** Ein festgeschriebener Beleg ohne Zeilen: eine Position je Satz in Euro, der Privatanteil bleibt am Beleg (`privatteil`) */
+function altbestand(beleg: Altbeleg, amounts: readonly Satzbetrag[]): Belegposition[] {
+  return positionenAusBeleg({ ...beleg, privateShare: 0, fremd: false }, amounts);
+}
+
+/** Die Zeile ohne Kennungen; der Verweis auf die Ausgangsposition wird deren Platz im Beleg */
+const zeileOhneKennung = (
+  { id: _id, documentId: _documentId, parentId, ...position }: DocumentSplit,
+  platzDer: ReadonlyMap<string, number>,
+): Belegposition => ({ ...position, parentId: parentId === null ? null : (platzDer.get(parentId) ?? null) });
+
+/** Positionen mehrerer Belege, je Beleg in Reihenfolge; ein Beleg ohne Zeilen als Altbestand (siehe oben) */
+export async function positionenJeBeleg(ids: readonly string[], q: Db | Tx = db): Promise<Map<string, Belegposition[]>> {
+  const eindeutig = [...new Set(ids)];
+  const result = new Map<string, Belegposition[]>();
+  if (eindeutig.length === 0) return result;
+  const zeilen = await q
+    .select()
+    .from(schema.documentSplits)
+    .where(inArray(schema.documentSplits.documentId, eindeutig))
+    .orderBy(asc(schema.documentSplits.documentId), asc(schema.documentSplits.position));
+  // Der Verweis zeigt immer in denselben Beleg (Trigger haben_check_split_parent_id), alle Zeilen sind hier geladen.
+  // Platz in der Liste statt `position`: Fehlt eine Zeile (an der App vorbei gelöscht), zeigte die Nummer sonst beim
+  // Neuschreiben auf eine andere Position.
+  const platzDer = new Map<string, number>();
+  const jeBeleg = new Map<string, number>();
+  for (const zeile of zeilen) {
+    const platz = (jeBeleg.get(zeile.documentId) ?? 0) + 1;
+    jeBeleg.set(zeile.documentId, platz);
+    platzDer.set(zeile.id, platz);
+  }
+  for (const zeile of zeilen) result.set(zeile.documentId, [...(result.get(zeile.documentId) ?? []), zeileOhneKennung(zeile, platzDer)]);
+  const ohne = eindeutig.filter((id) => !result.has(id));
+  if (ohne.length === 0) return result;
+  const d = schema.documents;
+  const belege = await q.select({ id: d.id, category: d.category, ownAccountId: d.ownAccountId }).from(d).where(inArray(d.id, ohne));
+  const betraege = await q.select().from(schema.documentAmounts).where(inArray(schema.documentAmounts.documentId, ohne));
+  for (const beleg of belege) {
+    result.set(
+      beleg.id,
+      altbestand(
+        beleg,
+        betraege.filter((a) => a.documentId === beleg.id),
+      ),
+    );
+  }
+  return result;
+}
+
+/** Positionen eines Belegs, wie positionenJeBeleg */
+export async function loadPositionen(id: string, q: Db | Tx = db): Promise<Belegposition[]> {
+  return (await positionenJeBeleg([id], q)).get(id) ?? [];
+}
+
+/** Ob der Beleg gespeicherte Positionen hat; ohne ist er Altbestand aus der Zeit vor den Positionen */
+export async function hatGespeichertePositionen(id: string, q: Db | Tx = db): Promise<boolean> {
+  const [zeile] = await q.select({ id: schema.documentSplits.id }).from(schema.documentSplits).where(eq(schema.documentSplits.documentId, id)).limit(1);
+  return Boolean(zeile);
+}
+
+/**
+ * Die eine betriebliche Kontierung (Kategorie und eigenes Konto) neben Entnahmen; null bei mehreren. Ein solcher Beleg
+ * bucht und rechnet wie früher ein Beleg mit einer Kategorie, sonst wie eine Aufteilung.
+ */
+export function einzigePosition<P extends Pick<Belegposition, "category" | "ownAccountId">>(positionen: readonly P[]): P | null {
+  return einzigeKontierung(positionen, (p) => `${p.category ?? ""}|${p.ownAccountId ?? ""}`);
+}
+
+/** Die Kategorie des Belegs: die seiner einen Kontierung, sonst null (mehrere Kategorien oder keine zugeordnet) */
+export function belegKategorie(positionen: readonly Pick<Belegposition, "category" | "ownAccountId">[]): ExpenseCategory | null {
+  return (einzigePosition(positionen)?.category as ExpenseCategory | null | undefined) ?? null;
+}
+
+/** Ob eine Position eine Entnahme ist */
+export const istEntnahme = (p: Pick<Belegposition, "category">) => p.category === PRIVATENTNAHME;
+
+/**
+ * Der private Teil des Belegs für Buchung und Prüfung: Netto und Steuer seiner Entnahmen je Satz, beim Altbestand der
+ * Prozentsatz am Beleg. Ein Beleg mit Positionen hat dort immer 0.
+ */
+export function privatteil(beleg: { privateShare: Prozent }, positionen: readonly Belegposition[]): Privatteil {
+  if (!positionen.some(istEntnahme)) return beleg.privateShare;
+  return belegPrivat(
+    0,
+    positionen.map((p) => ({ category: p.category ?? "", taxRate: p.taxRate, net: p.net, tax: p.tax })),
+  ).entnahme;
+}
+
+/** Höchstwert der int4-Spalten net und tax */
+const MAX_SPLIT_CENTS = 2_147_483_647;
+
+/** Eine Position zum Speichern, mit ihrem Anteil an der Steuer des Satzes */
+export type NeuePosition = Omit<Belegposition, "position">;
+
+/**
+ * Sperrt die eigenen Konten der Positionen, wie es ihr Fremdschlüssel ohnehin tut, und zwar vor dem ersten Eintrag ins
+ * Audit-Log der Transaktion: Ab dem hält sie die Hash-Kette. Wer gleichzeitig ein Konto umbenennt, hält dessen Zeile und
+ * wartet auf die Kette; sperrte erst danach der Fremdschlüssel, wäre das ein Deadlock (#1978).
+ */
+export async function sperreEigeneKonten(tx: Tx, positionen: readonly { ownAccountId?: string | null }[]): Promise<void> {
+  const konten = [...new Set(positionen.flatMap((p) => (p.ownAccountId ? [p.ownAccountId] : [])))];
+  if (konten.length > 0) await tx.select({ id: schema.ownAccounts.id }).from(schema.ownAccounts).where(inArray(schema.ownAccounts.id, konten)).for("key share");
+}
+
+/**
+ * Ersetzt die Positionen eines offenen Belegs; die Steuer je Position steht schon fest. Hat die Transaktion schon ins
+ * Audit-Log geschrieben, ruft sie vorher sperreEigeneKonten auf. `parentId` nennt den Platz (ab 1) der
+ * Ausgangsposition in `positionen`; gespeichert wird er als Kennung der neuen Zeile.
+ */
+export async function schreibePositionen(tx: Tx, documentId: string, positionen: readonly NeuePosition[]): Promise<void> {
+  // Vor dem Löschen, das ins Audit-Log schreibt
+  const [verweisProblem] = verweisIssues(positionen);
+  if (verweisProblem) throw new UserError(verweisProblem);
+  // Das Löschen der alten Positionen schreibt ins Audit-Log
+  await sperreEigeneKonten(tx, positionen);
+  await tx.delete(schema.documentSplits).where(eq(schema.documentSplits.documentId, documentId));
+  if (positionen.length === 0) return;
+  // Netto und Steuer stehen in int4-Spalten; die Eingabe erlaubt wie bei den Beträgen mehr
+  if (positionen.some((p) => Math.abs(p.net) > MAX_SPLIT_CENTS || Math.abs(p.tax) > MAX_SPLIT_CENTS)) {
+    throw new UserError("Ein Betrag der Positionen ist zu groß. Stimmen die Nettobeträge?");
+  }
+  // Kennungen vorab, damit ein Anteil in derselben Anweisung auf seine Ausgangsposition verweisen kann
+  const ids = positionen.map(() => crypto.randomUUID());
+  await tx.insert(schema.documentSplits).values(
+    positionen.map(({ parentId, ...p }, i) => ({
+      ...p,
+      id: ids[i]!,
+      documentId,
+      position: i + 1,
+      parentId: parentId ? ids[parentId - 1]! : null,
+    })),
+  );
+}
+
+/** Schreibt die Positionen eines offenen Belegs aus der früheren Form (positionenAusBeleg): Kategorie, Konto, Privatanteil */
+export async function schreibePositionenAusBeleg(
+  tx: Tx,
+  documentId: string,
+  beleg: Altbeleg & { privateShare: Prozent; fremd: boolean },
+  amounts: readonly Satzbetrag[],
+): Promise<void> {
+  await schreibePositionen(tx, documentId, ohnePlatz(positionenAusBeleg(beleg, amounts)));
+}
+
+/** Indizes der Zeilen je Steuersatz, in der Reihenfolge der Zeilen */
+function indizesJeSatz(zeilen: readonly { taxRate: BasisPoints }[]): Map<BasisPoints, number[]> {
+  const jeSatz = new Map<BasisPoints, number[]>();
+  zeilen.forEach((zeile, i) => {
+    jeSatz.set(zeile.taxRate, [...(jeSatz.get(zeile.taxRate) ?? []), i]);
+  });
+  return jeSatz;
+}
+
+/**
+ * Euro-Netto je Zeile: in Euro wie gelesen. Bei Fremdwährung steht auf den Zeilen das Netto laut Beleg; das Euro-Netto
+ * des Satzes (euroAmounts) wird danach auf die Zeilen verteilt, wie bei der Eingabe von Positionen (inEuro in
+ * beleg-eingabe.ts). Ohne Kurs ist es 0.
+ */
+function euroNetto(zeilen: readonly { taxRate: BasisPoints; net: Cents }[], amounts: readonly Satzbetrag[], fremd: boolean): Cents[] {
+  if (!fremd) return zeilen.map((zeile) => zeile.net);
+  const result = zeilen.map(() => 0);
+  for (const [satz, indizes] of indizesJeSatz(zeilen)) {
+    const euro = amounts.filter((a) => a.taxRate === satz).reduce((summe, a) => summe + a.net, 0);
+    const teile = distribute(
+      euro,
+      indizes.map((i) => zeilen[i]!.net),
+    );
+    indizes.forEach((i, k) => {
+      result[i] = teile[k]!;
+    });
+  }
+  return result;
+}
+
+/** Zieht von jedem Betrag seinen Anteil an `abzug` ab (distribute nach dem Betrag selbst) */
+function abziehen(betraege: Cents[], indizes: readonly number[], abzug: Cents): void {
+  const teile = distribute(
+    abzug,
+    indizes.map((i) => betraege[i]!),
+  );
+  indizes.forEach((i, k) => {
+    betraege[i] = betraege[i]! - teile[k]!;
+  });
+}
+
+/**
+ * Positionen aus erkannten Belegzeilen (#1975): Jede Zeile wird eine betriebliche Position mit ihrer Beschreibung. Die
+ * Steuer des Satzes verteilt allocateSplitTax nach Netto auf die Zeilen, damit sie zusammen genau die Steuer des Belegs
+ * ergibt. Bei Fremdwährung tragen die Zeilen das Netto laut Beleg (originalNet), das Euro-Netto des Satzes wird danach
+ * verteilt. Ein Privatanteil aus den Firmendaten wird je Satz aus der Summe gerechnet, wie am Beleg selbst
+ * (belegAnteile: privat gerundet, betrieblich der Rest), nach Netto bzw. Steuer von den Zeilen abgezogen und je Satz zu
+ * einer Entnahmezeile zusammengefasst, bei Fremdwährung auch das Netto laut Beleg. So bleiben bei einer Zeile je Satz
+ * genau die Beträge von positionenAusBeleg; die Entnahmen stehen hier aber am Ende statt hinter ihrer Position. Die
+ * Summe bleibt die des Belegs, und je Satz steht höchstens eine Entnahme, wie es die Gegenrichtung
+ * (privatanteilDerPositionen) erwartet. Hat der Satz nur eine Zeile, gehört die Entnahme zu ihr (`parentId`).
+ */
+export function positionenAusZeilen(
+  zeilen: readonly { description: string; taxRate: BasisPoints; net: Cents }[],
+  beleg: Altbeleg & { privateShare: Prozent; fremd: boolean },
+  amounts: readonly Satzbetrag[],
+): NeuePosition[] {
+  if (zeilen.length === 0) return [];
+  const category = (beleg.category ?? "sonstiges") as ExpenseCategory;
+  const netto = euroNetto(zeilen, amounts, beleg.fremd);
+  const steuer = allocateSplitTax(
+    zeilen.map((zeile, i) => ({ category, taxRate: zeile.taxRate, net: netto[i]! })),
+    [...amounts],
+  ).map((line) => line.tax);
+  const original = zeilen.map((zeile) => zeile.net);
+  const entnahmen: NeuePosition[] = [];
+  for (const [taxRate, indizes] of indizesJeSatz(zeilen)) {
+    const summe = (betraege: readonly Cents[]) => indizes.reduce((s, i) => s + betraege[i]!, 0);
+    const privat = {
+      net: belegAnteile(summe(netto), beleg.privateShare).private,
+      tax: belegAnteile(summe(steuer), beleg.privateShare).private,
+      originalNet: beleg.fremd ? belegAnteile(summe(original), beleg.privateShare).private : null,
+    };
+    if (privat.net === 0 && privat.tax === 0 && (privat.originalNet ?? 0) === 0) continue;
+    abziehen(netto, indizes, privat.net);
+    abziehen(steuer, indizes, privat.tax);
+    if (privat.originalNet !== null) abziehen(original, indizes, privat.originalNet);
+    // Mit genau einer Zeile im Satz gehört die Entnahme zu ihr; mehrere Zeilen teilen sich eine Entnahme ohne Verweis
+    const parentId = indizes.length === 1 && beleg.category !== PRIVATENTNAHME ? { parentId: indizes[0]! + 1 } : {};
+    entnahmen.push({ category: PRIVATENTNAHME, ownAccountId: null, taxRate, ...privat, description: "", ...parentId });
+  }
+  const betrieb = zeilen.map((zeile, i) => ({
+    category: beleg.category,
+    ownAccountId: beleg.ownAccountId,
+    taxRate: zeile.taxRate,
+    net: netto[i]!,
+    tax: steuer[i]!,
+    originalNet: beleg.fremd ? original[i]! : null,
+    description: zeile.description,
+  }));
+  return [...betrieb, ...entnahmen];
+}
+
+/** Schreibt die Positionen eines offenen Belegs aus erkannten Belegzeilen (#1975) */
+export async function schreibePositionenAusZeilen(
+  tx: Tx,
+  documentId: string,
+  zeilen: readonly { description: string; taxRate: BasisPoints; net: Cents }[],
+  beleg: Altbeleg & { privateShare: Prozent; fremd: boolean },
+  amounts: readonly Satzbetrag[],
+): Promise<void> {
+  await schreibePositionen(tx, documentId, positionenAusZeilen(zeilen, beleg, amounts));
+}
+
+/** Positionen ohne ihre Nummer, zum neu Schreiben in derselben Reihenfolge */
+export const ohnePlatz = (positionen: readonly Belegposition[]): NeuePosition[] => positionen.map(({ position: _position, ...p }) => p);

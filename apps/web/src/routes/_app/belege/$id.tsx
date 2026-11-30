@@ -12,6 +12,7 @@ import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { getDocumentDetail } from "../../../server/functions/documents.ts";
 import { ConfirmDialog, isDialogOpen } from "../../../components/ConfirmDialog.tsx";
 import { DocumentForm } from "./-beleg-formular.tsx";
+import { BelegGirocode } from "./-beleg-girocode.tsx";
 import { type Detail, Preview } from "./-beleg-vorschau.tsx";
 
 export const Route = createFileRoute("/_app/belege/$id")({
@@ -62,10 +63,13 @@ function DocumentPage() {
           <div className="eyebrow">
             <Link to="/belege">Belege</Link> › {doc.filename}
           </div>
-          <h1>{doc.supplierName || "Neuer Beleg"}</h1>
+          {/* Status neben dem Titel wie bei Rechnung und Angebot (DESIGN.md › Seitenkopf); am Handy bricht er darunter */}
+          <div className="title-with-status">
+            <h1>{doc.supplierName || "Neuer Beleg"}</h1>
+            <DocumentStatus status={doc.status} extractionStatus={doc.extractionStatus} cancelled={data.cancellation !== null} />
+          </div>
         </div>
         <div className="actions">
-          <DocumentStatus status={doc.status} extractionStatus={doc.extractionStatus} cancelled={data.cancellation !== null} />
           <BelegBlaettern navigation={navigation} go={go} />
           {data.assetId && (
             <Link to="/anlagen/$id" params={{ id: data.assetId }} className="btn">
@@ -93,6 +97,8 @@ function DocumentPage() {
       <div className="editor-grid doc-editor">
         <Preview doc={doc} />
         <div className="stack">
+          {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}
+          {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} />}
           {/* key: nach dem Auslesen oder Speichern mit den neuen Werten aufsetzen, mit Millisekunden auch in derselben Sekunde (#1824) */}
           <DocumentForm key={doc.updatedAt.toISOString()} data={data} inhaber={inhaber} onDirtyChange={setDirty} />
           {/* Außerhalb des Formulars: Enter im Feld „Grund“ speichert nicht */}
@@ -110,7 +116,8 @@ function BelegMeldungen({ data, inhaber, geprueft }: { data: Detail; inhaber: bo
   return (
     <>
       {data.sepaTransfers.map((t) => (
-        <div key={t.endToEndId} className="banner" role="status">
+        // Eine Auskunft, keine Warnung: Es fehlt nichts, bis der Bankabgleich die Abbuchung zuordnet
+        <div key={t.endToEndId} className="banner banner-info" role="status">
           <Icon name="bank" />
           <span>
             Überweisung erzeugt am {formatDateTime(t.createdAt)}: {formatEuro(t.amount)}

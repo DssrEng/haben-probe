@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { day, fakeEigeneSeite, firstLink, SESSION, YEAR } from "./daten.ts";
+import { gehe } from "./einrichtung.ts";
 
 /**
  * Lädt jede Seite (Desktop und Handy) mit den Daten aus app.spec.ts: Jede Seite muss laden, eine Überschrift
@@ -80,6 +81,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["einstellungen-bank", "/einstellungen?bereich=bank"],
     ["einstellungen-ki", "/einstellungen?bereich=ki"],
     ["einstellungen-export", "/einstellungen?bereich=export"],
+    ["einstellungen-betrieb", "/einstellungen?bereich=betrieb"],
     ["verfahrensdokumentation", "/einstellungen/verfahrensdokumentation"],
     ["einstellungen-konten", "/einstellungen?bereich=konten"],
     ["einstellungen-seiten", "/einstellungen?bereich=seiten"],
@@ -161,6 +163,28 @@ test("Unbekannter Datensatz oder kaputte Adresse: 404 mit deutscher Seite im Lay
     expect(response?.status(), path).toBe(404);
     await expect(page.getByRole("heading", { level: 1, name: "Seite nicht gefunden" }), path).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Hauptnavigation" }), path).toBeVisible();
+    // Im Layout ohne die Karte der Anmeldung
+    await expect(page.locator(".auth-card"), path).toHaveCount(0);
+  }
+  await page.getByRole("link", { name: "Zur Übersicht" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("Unbekannte Adresse außerhalb des Layouts: 404 in der Karte der Anmeldung, mit Weg zur Übersicht (#2105)", async ({ page }) => {
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const response = await page.goto("/gibt-es-nicht");
+    expect(response?.status()).toBe(404);
+    const karte = page.locator(".auth-card");
+    await expect(karte.getByRole("heading", { level: 1, name: "Seite nicht gefunden" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Hauptnavigation" })).toHaveCount(0);
+    // Die Karte steht mit Abstand zum Fenster, nicht oben links an der Kante
+    const box = await karte.boundingBox();
+    expect(box?.x, `${viewport.width} px`).toBeGreaterThanOrEqual(16);
+    expect(box?.y, `${viewport.width} px`).toBeGreaterThanOrEqual(16);
   }
   await page.getByRole("link", { name: "Zur Übersicht" }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -185,12 +209,70 @@ test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Fo
   const jahr = new Date().getFullYear() - 1;
   await page.goto(`/auswertungen?jahr=${jahr}`);
   const nav = page.getByRole("navigation", { name: "Jahr wählen" });
-  const texte = await nav.getByRole("link").allInnerTexts();
+  await expect(nav.getByLabel("Jahr", { exact: true })).toHaveValue(String(jahr));
+  const texte = await nav.getByLabel("Jahr", { exact: true }).locator("option").allInnerTexts();
   const jahre = texte.flatMap((t) => t.match(/\d{4}/g) ?? []);
   expect(jahre.length, texte.join(" · ")).toBeGreaterThan(0);
   expect(new Set(jahre).size, texte.join(" · ")).toBe(jahre.length);
   await expect(nav.getByRole("link", { name: `Vorjahr ${jahr - 1}` })).toHaveAttribute("href", `/auswertungen?jahr=${jahr - 1}`);
   await expect(nav.getByRole("link", { name: `Folgejahr ${jahr + 1}` })).toHaveAttribute("href", `/auswertungen?jahr=${jahr + 1}`);
+});
+
+test("Jahr im Seitenkopf: Auswahl und Pfeile wechseln das Jahr, Neu laden und Zurück behalten es (#2112)", async ({ page }) => {
+  const kopf = page.locator(".page-head");
+  const auswahl = kopf.getByRole("navigation", { name: "Jahr wählen" }).getByLabel("Jahr", { exact: true });
+  await gehe(page, "/kasse");
+  await expect(auswahl).toHaveValue(String(YEAR));
+  await auswahl.selectOption(String(YEAR - 1));
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${YEAR - 1}`);
+  await expect(page).toHaveURL(new RegExp(`jahr=${YEAR - 1}(&|$)`));
+  await page.reload();
+  await expect(auswahl).toHaveValue(String(YEAR - 1));
+  // Der Pfeil geht über die Auswahl hinaus, das gezeigte Jahr kommt in die Liste
+  await kopf.getByRole("link", { name: `Vorjahr ${YEAR - 2}` }).click();
+  await kopf.getByRole("link", { name: `Vorjahr ${YEAR - 3}` }).click();
+  await expect(auswahl).toHaveValue(String(YEAR - 3));
+  await page.goBack();
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${YEAR - 2}`);
+  await expect(auswahl).toHaveValue(String(YEAR - 2));
+});
+
+test("Monat im Journal: Monat und Jahr zur Auswahl, Filter bleiben stehen (#2112)", async ({ page }) => {
+  const kopf = page.locator(".page-head");
+  const wahl = kopf.getByRole("navigation", { name: "Monat wählen" });
+  await gehe(page, `/buchungen?jahr=${YEAR}&monat=3&herkunft=invoice`);
+  await expect(wahl.getByLabel("Monat", { exact: true })).toHaveValue("3");
+  await wahl.getByLabel("Monat", { exact: true }).selectOption("7");
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Buchungen Juli ${YEAR}`);
+  await wahl.getByLabel("Jahr", { exact: true }).selectOption(String(YEAR - 1));
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Buchungen Juli ${YEAR - 1}`);
+  await expect(page).toHaveURL(/herkunft=invoice/);
+  await wahl.getByRole("link", { name: `Folgemonat August ${YEAR - 1}` }).click();
+  await expect(wahl.getByLabel("Monat", { exact: true })).toHaveValue("8");
+  await page.goBack();
+  await expect(wahl.getByLabel("Monat", { exact: true })).toHaveValue("7");
+});
+
+test("Monat im Journal am schmalen Handy (320 px): Monat und Jahr stehen ganz in der Auswahl (#2112)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  // September ist der längste Monatsname
+  await gehe(page, `/buchungen?jahr=${YEAR}&monat=9`);
+  const auswahl = page.locator(".page-head").getByRole("navigation", { name: "Monat wählen" }).locator("select");
+  await expect(auswahl).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  // Breite des gewählten Texts gegen den Platz zwischen den Innenabständen (rechts liegt der Pfeil der Auswahl)
+  const zuKnapp = await auswahl.evaluateAll((felder) =>
+    (felder as HTMLSelectElement[]).flatMap((feld) => {
+      const stil = getComputedStyle(feld);
+      const kontext = document.createElement("canvas").getContext("2d")!;
+      kontext.font = stil.font;
+      const text = feld.options[feld.selectedIndex]!.text;
+      const breite = Math.ceil(kontext.measureText(text).width);
+      const platz = feld.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+      return breite > platz ? [`${text}: ${breite} px Text, ${platz} px Platz`] : [];
+    }),
+  );
+  expect(zuKnapp).toEqual([]);
 });
 
 test("Jahres- und Monatswechsel enden an den Grenzen der gültigen Jahre", async ({ page }) => {
