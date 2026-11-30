@@ -1,6 +1,6 @@
-import { type ChangeEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { optionId } from "../components/Optionsliste.tsx";
+import { mausBewegt, optionId } from "../components/Optionsliste.tsx";
 import { blattFeldTaste, type ComboboxCreate, type ComboboxOption, defaultRow, listKey, type SearchResult } from "./combobox.ts";
 
 /**
@@ -55,47 +55,24 @@ export function useComboboxListe<T>({
   const expanded = open && rows > 0;
   const rowId = (row: number) => optionId(listId, row);
 
-  /**
-   * Text des Felds beim Öffnen der Liste, auch am Desktop: Wird das Fenster bei offener Liste schmal, bricht das Blatt auf
-   * denselben Text ab
-   */
-  const textVorher = useRef<string | null>(null);
-  /** Den vorigen Text hat `abbrechen` eben wiederhergestellt */
-  const wiederhergestellt = useRef(false);
-
-  // Erst nach dem Rendern mit dem vorigen Text: Die Komponente darum hält ihn sonst als Suche (Kontakt, Land, Kategorie),
-  // und das nächste Öffnen zeigte nur den Treffer zum Text im Feld. onBlur räumt sie auf wie beim Verlassen des Felds
-  useEffect(() => {
-    if (!wiederhergestellt.current) return;
-    wiederhergestellt.current = false;
-    onBlur?.();
-  });
+  const textVorher = useTextVorher({ blatt, freeText, value, onInput, onBlur });
 
   function close() {
-    textVorher.current = null;
+    textVorher.vergessen();
     setOpen(false);
     setMoved(null);
     setTyped(false);
   }
 
-  /** Merkt den Text, bevor die Liste aufgeht */
-  const merken = () => {
-    if (!open) textVorher.current ??= value;
-  };
-
-  /**
-   * Ausdrücklich abbrechen (Esc, Tipp daneben, Wischen, „Schließen“). Im Blatt steht das Feld ohne Tastatur da und zeigte
-   * sonst die halbe Suche statt des Werts; freier Text bleibt stehen, er ist der Wert. Tab und Enter ohne Treffer brechen
-   * nicht ab: Sie schließen nur, und das Verlassen des Felds wertet den Text aus wie am Desktop, ein geleertes Feld etwa
-   * entfernt den Kontakt
-   */
+  /** Ausdrücklich abbrechen (Esc, Tipp daneben, Wischen, „Schließen“); Tab und Enter ohne Treffer schließen nur (`close`) */
   function abbrechen() {
-    if (blatt && !freeText && textVorher.current !== null && textVorher.current !== value) {
-      onInput(textVorher.current);
-      wiederhergestellt.current = true;
-    }
+    textVorher.wiederherstellen();
     close();
   }
+
+  const merken = () => {
+    if (!open) textVorher.merken();
+  };
 
   function commit(row: number) {
     close();
@@ -158,23 +135,75 @@ export function useComboboxListe<T>({
     if (!blatt && !event.defaultPrevented) afterKey?.(event);
   }
 
+  const maus = useMausImFeld(setTastatur);
+  const aktionen = { close, abbrechen, commit, oeffnen, tippen, onKeyDown, onBlattFeldTaste };
+  return { ...maus, ...aktionen, tastatur, open, typed, options, total, createRow, active, popup, expanded };
+}
+
+/**
+ * Text des Felds beim Öffnen der Liste, auch am Desktop: Wird das Fenster bei offener Liste schmal, bricht das Blatt auf
+ * denselben Text ab. Wiederhergestellt wird nur im Blatt und ohne freien Text: Dort steht das Feld ohne Tastatur da und
+ * zeigte sonst die halbe Suche statt des Werts; freier Text ist selbst der Wert. Tab und Enter ohne Treffer stellen nichts
+ * her, das Verlassen des Felds wertet den Text aus wie am Desktop, ein geleertes Feld etwa entfernt den Kontakt.
+ */
+function useTextVorher({
+  blatt,
+  freeText,
+  value,
+  onInput,
+  onBlur,
+}: {
+  blatt: boolean;
+  freeText: boolean;
+  value: string;
+  onInput: (text: string) => void;
+  onBlur: (() => void) | undefined;
+}) {
+  const vorher = useRef<string | null>(null);
+  /** Den vorigen Text hat `wiederherstellen` eben gesetzt */
+  const wiederhergestellt = useRef(false);
+
+  // Erst nach dem Rendern mit dem vorigen Text: Die Komponente darum hält ihn sonst als Suche (Kontakt, Land, Kategorie),
+  // und das nächste Öffnen zeigte nur den Treffer zum Text im Feld. onBlur räumt sie auf wie beim Verlassen des Felds
+  useEffect(() => {
+    if (!wiederhergestellt.current) return;
+    wiederhergestellt.current = false;
+    onBlur?.();
+  });
+
   return {
-    tastatur,
-    setTastatur,
-    open,
-    typed,
-    options,
-    total,
-    createRow,
-    active,
-    popup,
-    expanded,
-    close,
-    abbrechen,
-    commit,
-    oeffnen,
-    tippen,
-    onKeyDown,
-    onBlattFeldTaste,
+    merken() {
+      vorher.current ??= value;
+    },
+    vergessen() {
+      vorher.current = null;
+    },
+    wiederherstellen() {
+      if (!blatt || freeText || vorher.current === null || vorher.current === value) return;
+      onInput(vorher.current);
+      wiederhergestellt.current = true;
+    },
+  };
+}
+
+/**
+ * Maus im Feld der Combobox: Sie nimmt dem aktiven Treffer den Fokusring (`setTastatur(false)`) und merkt, ob ein Klick
+ * aus dem Feld selbst kam; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren
+ */
+function useMausImFeld(setTastatur: (tastatur: boolean) => void) {
+  const imFeld = useRef(false);
+  return {
+    // Safari meldet mousemove auch, wenn die Liste unter dem ruhenden Zeiger rollt (mausBewegt)
+    vonMaus: (event: MouseEvent) => mausBewegt(event) && setTastatur(false),
+    imFeldGedrueckt() {
+      imFeld.current = true;
+      setTastatur(false);
+    },
+    /** Kam der Klick aus dem Feld? Setzt die Marke zurück */
+    klickAusFeld() {
+      const war = imFeld.current;
+      imFeld.current = false;
+      return war;
+    },
   };
 }

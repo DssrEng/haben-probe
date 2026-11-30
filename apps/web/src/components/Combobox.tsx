@@ -4,7 +4,7 @@ import { useComboboxListe } from "../lib/use-combobox-liste.ts";
 import { Icon } from "./Icon.tsx";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
 import { feldnameVon, OptionsBlatt, useBlatt } from "./OptionsBlatt.tsx";
-import { mausBewegt, type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
+import { type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
 
 export type { ComboboxCreate, ComboboxOption } from "../lib/combobox.ts";
 
@@ -74,63 +74,24 @@ export function Combobox<T>({
   const blatt = useBlatt();
   const feld = useRef<HTMLInputElement>(null);
   const suche = useRef<HTMLInputElement>(null);
-  /** Der Klick kam aus dem Feld selbst; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren */
-  const pressedInField = useRef(false);
-  const {
-    tastatur,
-    setTastatur,
-    open,
-    typed,
-    options,
-    total,
-    createRow,
-    active,
-    popup,
-    expanded,
-    close,
-    abbrechen,
-    commit,
-    oeffnen,
-    tippen,
-    onKeyDown,
-    onBlattFeldTaste,
-  } = useComboboxListe({
-    listId,
-    blatt,
-    value,
-    onInput,
-    search,
-    describe,
-    onPick,
-    create,
-    freeText,
-    commitOnTab,
-    afterKey,
-    onBlur,
-  });
+  const liste = useComboboxListe({ listId, blatt, value, onInput, search, describe, onPick, create, freeText, commitOnTab, afterKey, onBlur });
+  const { open, active, expanded, tastatur } = liste;
 
   const feldname = open ? feldnameVon(id, label) : "";
   const aktivId = expanded && active >= 0 ? optionId(listId, active) : undefined;
-  const liste = popup && (
+  const treffer = liste.popup && (
     <ComboboxPopup
-      listId={listId}
-      options={options}
-      createRow={createRow}
-      active={active}
-      total={total}
-      commit={commit}
+      {...{ listId, active, tastatur, freeText }}
+      options={liste.options}
+      createRow={liste.createRow}
+      total={liste.total}
+      commit={liste.commit}
       haken={blatt}
-      freeText={freeText}
-      tastatur={tastatur}
     />
   );
 
   return (
-    <div
-      className={`combobox${className ? ` ${className}` : ""}`}
-      style={feldEndeStil(symbole)}
-      onMouseMove={tastatur ? (event) => mausBewegt(event) && setTastatur(false) : undefined}
-    >
+    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)} onMouseMove={tastatur ? liste.vonMaus : undefined}>
       <input
         id={id}
         role="combobox"
@@ -151,17 +112,12 @@ export function Combobox<T>({
         placeholder={placeholder}
         disabled={disabled}
         required={required}
-        onChange={tippen}
-        onKeyDown={blatt ? onBlattFeldTaste : onKeyDown}
-        onMouseDown={() => {
-          pressedInField.current = true;
-          setTastatur(false);
-        }}
+        onChange={liste.tippen}
+        onKeyDown={blatt ? liste.onBlattFeldTaste : liste.onKeyDown}
+        onMouseDown={liste.imFeldGedrueckt}
         onClick={(event) => {
-          const pressed = pressedInField.current;
-          pressedInField.current = false;
-          if (open || !pressed) return;
-          oeffnen();
+          if (!liste.klickAusFeld() || open) return;
+          liste.oeffnen();
           // Im Klick, nicht beim Fokus: Sonst setzt der Browser die Einfügemarke gleich wieder und die Markierung ist weg.
           // Freier Text bleibt unmarkiert, ein Klick dort heißt meist: an dieser Stelle weiterschreiben
           if (!freeText && !blatt) event.currentTarget.select();
@@ -169,24 +125,25 @@ export function Combobox<T>({
         onBlur={() => {
           // Der Fokus geht ins Blatt; wirklich verlassen wird das Feld erst danach
           if (blatt && open) return;
-          close();
+          liste.close();
           onBlur?.();
         }}
       />
       <FeldEnde symbole={symbole} />
-      {blatt && liste ? (
+      {blatt && treffer ? (
         <ComboboxBlatt
           id={blattId}
-          {...{ feldname, suche, feld, value, placeholder, aktivId, onKeyDown }}
+          {...{ feldname, suche, feld, value, placeholder, aktivId }}
+          onKeyDown={liste.onKeyDown}
           listId={expanded ? listId : undefined}
-          markieren={!freeText && !typed}
-          onChange={tippen}
-          onSchliessen={abbrechen}
+          markieren={!freeText && !liste.typed}
+          onChange={liste.tippen}
+          onSchliessen={liste.abbrechen}
         >
-          {liste}
+          {treffer}
         </ComboboxBlatt>
       ) : (
-        liste
+        treffer
       )}
     </div>
   );
