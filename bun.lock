@@ -94,6 +94,7 @@
       "name": "@haben/einvoice",
       "version": "0.1.0",
       "dependencies": {
+        "@firsttris/erechnung": "workspace:*",
         "@haben/core": "workspace:*",
         "@myriaddreamin/typst-ts-node-compiler": "^0.7.0",
         "fast-xml-parser": "^5.11.2",
@@ -117,6 +118,16 @@
       "devDependencies": {
         "@types/node": "^26.0.0",
         "fflate": "^0.8.3",
+      },
+    },
+    "packages/erechnung": {
+      "name": "@firsttris/erechnung",
+      "version": "0.1.0",
+      "dependencies": {
+        "pdf-lib": "^1.17.1",
+      },
+      "devDependencies": {
+        "@types/node": "^26.0.0",
       },
     },
     "packages/gobd-kern": {
@@ -301,6 +312,8 @@
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.25.12", "", { "os": "win32", "cpu": "x64" }, "sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA=="],
 
     "@firsttris/checks": ["@firsttris/checks@github:firsttris/workflows#c45f6a8", { "dependencies": { "oxc-parser": "^0.156.0" }, "bin": { "checks": "checks/cli.ts" } }, "firsttris-workflows-c45f6a8", "sha512-4ANBCavyTl07BQZTRKmi1Ay6vwE0wSpr3PFu64WCjBKfOS1uenafAu8aYf+3F8QnCh+juCyMIfgN5I7GhLzNFw=="],
+
+    "@firsttris/erechnung": ["@firsttris/erechnung@workspace:packages/erechnung"],
 
     "@firsttris/gobd-kern": ["@firsttris/gobd-kern@workspace:packages/gobd-kern"],
 
