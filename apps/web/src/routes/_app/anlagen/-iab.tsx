@@ -1,4 +1,4 @@
-import { currentYear, formatDecimal, formatEuro, iabInvestitionsfrist, parseEuro } from "@haben/core";
+import { currentYear, formatDecimal, formatEuro, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -289,7 +289,7 @@ function IabBestandsliste({
               Korrektur für {row.jahr}: {formatEuro(row.korrektur)}
             </span>
           )}
-          {row.geprueft && row.offen > 0 && iabInvestitionsfrist(row.jahr) < currentYear() && <span>Investitionsfrist abgelaufen</span>}
+          {row.geprueft && row.offen > 0 && row.jahr + 3 < currentYear() && <span>Investitionsfrist abgelaufen</span>}
           {!row.geprueft && (
             <button type="button" className="btn" onClick={() => bearbeiten(row)}>
               Angaben ergänzen

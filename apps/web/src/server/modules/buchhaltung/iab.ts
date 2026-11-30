@@ -1,4 +1,4 @@
-import { assetIssues, currentYear, iabAbgangZuFrueh, iabAbzug, iabAnlagenbasis, iabInvestitionsfrist, isKapitalgesellschaft } from "@haben/core";
+import { assetIssues, currentYear, iabAbgangZuFrueh, iabAbzug, iabAnlagenbasis, isKapitalgesellschaft } from "@haben/core";
 import { and, asc, eq, getTableColumns, gte, inArray, lt, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -47,11 +47,19 @@ export async function iabBestand(q: Db | Tx = db, bisJahr?: number) {
     .orderBy(asc(abzug.jahr), asc(abzug.createdAt));
 }
 
+async function iabOffenesJahr(tx: Tx, jahr: number): Promise<void> {
+  // Dieselbe Sperre wie der Jahresabschluss, damit kein Abschluss dazwischenkommt.
+  await tx.execute(sql`select haben_lock_audit_chain()`);
+  const [abschluss] = await tx.select({ jahr: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, jahr));
+  if (abschluss) throw new IabError(`Das Jahr ${jahr} ist bereits abgeschlossen.`);
+}
+
 export async function iabErfassen(actor: string, input: z.input<typeof iabErfassungSchema>, entwurfId?: string) {
   const data = iabErfassungSchema.parse(input);
   return withActor(actor, async (tx) => {
     await tx.execute(iabSperre);
     const altbestand = data.art === "altbestand";
+    if (!altbestand) await iabOffenesJahr(tx, data.jahr);
     const bestand = await iabBestand(tx, data.jahr);
     if (entwurfId && !bestand.some((row) => row.id === entwurfId && !row.geprueft && row.art === "neu" && row.jahr === data.jahr)) {
       throw new IabError("Der IAB-Entwurf wurde nicht gefunden oder bereits geprüft.");
@@ -90,15 +98,13 @@ export async function iabZuordnen(actor: string, assetId: string, input: z.input
     await tx.execute(iabSperre);
     const kapitalgesellschaft = isKapitalgesellschaft((await loadCompany(tx)).rechtsform);
     const asset = await iabAnlage(tx, assetId, kapitalgesellschaft);
+    await iabOffenesJahr(tx, Number(asset.acquisitionDate.slice(0, 4)));
     if (iabAbgangZuFrueh(asset.acquisitionDate, asset.disposalDate)) {
       throw new IabError("Die Anlage ist vor Ablauf der IAB-Nutzungsfrist abgegangen.");
     }
     const bestand = await iabBestand(tx);
     const quelle = bestand.find((row) => row.id === data.iabId);
     if (!quelle?.geprueft) throw new IabError("Der IAB fehlt oder die Voraussetzungen sind noch nicht geprüft.");
-    if (quelle.jahr === 2020 && asset.acquisitionDate.startsWith("2024-")) {
-      throw new IabError("Die Hinzurechnung eines IAB aus 2020 im vierten Investitionsjahr muss außerhalb von Haben erklärt werden.");
-    }
     const bisher = await tx
       .select({ iabId: zuordnung.iabId, abzugsjahr: abzug.jahr, hinzurechnung: zuordnung.hinzurechnung, herabsetzung: zuordnung.herabsetzung })
       .from(zuordnung)
@@ -175,8 +181,7 @@ export async function iabEuerWerte(jahr: number, q: Db | Tx = db) {
     iabHinzurechnungVorDreiJahren: hinzurechnung(jahr - 3),
     iabHerabsetzung: zuordnungen.reduce((sum, row) => sum + row.herabsetzung, 0),
   };
-  const offeneIabReste =
-    iabInvestitionsfrist(jahr) < currentYear() ? (await iabBestand(q)).filter((row) => row.jahr === jahr && row.geprueft && row.offen > 0).length : 0;
+  const offeneIabReste = jahr + 3 < currentYear() ? (await iabBestand(q)).filter((row) => row.jahr === jahr && row.geprueft && row.offen > 0).length : 0;
   return {
     offeneIabReste,
     figures: Object.fromEntries(Object.entries(werte).filter(([, betrag]) => betrag !== 0)) as Partial<typeof werte>,

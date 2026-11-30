@@ -14,11 +14,6 @@ export function iabAbgangZuFrueh(anschaffung: string, abgang: string | null): bo
   return abgang !== null && abgang < `${Number(anschaffung.slice(0, 4)) + 1}-12-31`;
 }
 
-/** Investitionsfrist bei Kalenderjahren, einschließlich § 52 Abs. 16 EStG für 2020. */
-export function iabInvestitionsfrist(abzugsjahr: number): number {
-  return abzugsjahr + (abzugsjahr === 2020 ? 4 : 3);
-}
-
 // § 7g Abs. 2 EStG: Kosten und Hinzurechnung begrenzen die Herabsetzung je Wirtschaftsgut.
 export function iabHinzurechnung(
   abzugsjahr: number,
@@ -28,7 +23,7 @@ export function iabHinzurechnung(
   hinzurechnung: number,
   herabsetzung: number,
 ): number {
-  if (investitionsjahr <= abzugsjahr || investitionsjahr > iabInvestitionsfrist(abzugsjahr)) {
+  if (investitionsjahr <= abzugsjahr || investitionsjahr > abzugsjahr + 3) {
     throw new RangeError("Die Anlage liegt außerhalb der Investitionsfrist.");
   }
   if (
@@ -46,7 +41,7 @@ export function iabHinzurechnung(
 
 // § 7g Abs. 3 EStG: Nach Ende der Investitionsfrist ist das Abzugsjahr zu korrigieren.
 export function iabRestkorrektur(abzugsjahr: number, letztesAbgeschlossenesJahr: number, offenerBetrag: number) {
-  if (letztesAbgeschlossenesJahr < iabInvestitionsfrist(abzugsjahr) || offenerBetrag <= 0) return null;
+  if (letztesAbgeschlossenesJahr < abzugsjahr + 3 || offenerBetrag <= 0) return null;
   return { jahr: abzugsjahr, betrag: offenerBetrag };
 }
 

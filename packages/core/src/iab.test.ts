@@ -77,10 +77,10 @@ it("leitet die steuerliche Anlage über Anschaffung, Folgejahr und Abgang aus de
   ]);
 });
 
-it("berücksichtigt die verlängerte Investitionsfrist für den Altbestand 2020", () => {
-  expect(iabRestkorrektur(2020, 2023, 50_000)).toBeNull();
-  expect(iabRestkorrektur(2020, 2024, 50_000)).toEqual({ jahr: 2020, betrag: 50_000 });
-  expect(iabHinzurechnung(2020, 2024, 50_000, 100_000, 50_000, 0)).toBe(100_000);
+it("wendet für das Kalenderjahr 2020 die reguläre Dreijahresfrist an", () => {
+  expect(iabRestkorrektur(2020, 2022, 50_000)).toBeNull();
+  expect(iabRestkorrektur(2020, 2023, 50_000)).toEqual({ jahr: 2020, betrag: 50_000 });
+  expect(() => iabHinzurechnung(2020, 2024, 50_000, 100_000, 50_000, 0)).toThrow("Investitionsfrist");
 });
 
 it("erkennt den Abgang vor dem Ende des Folgejahres", () => {

@@ -4,6 +4,7 @@ import {
   ebilanzPosition,
   ebilanzZuordnung,
   isKapitalgesellschaft,
+  restbuchwertKonto,
   toElsterSteuernummer,
   type AnlagenspiegelZeile,
   type Cents,
@@ -121,7 +122,13 @@ export async function ebilanzDaten(year: number, company: Company): Promise<{ da
     const aufwand = ebilanzPosition(kontenrahmen, depreciationAccount(asset.kind, asset.method, kontenrahmen), 1);
     if (!position || !aufwand) throw new EbilanzError("Kontenzuordnung der IAB-Anlage fehlt.");
     aendern(position, differenz.ende);
-    aendern(aufwand, -differenz.gewinn);
+    aendern(aufwand, differenz.afa - differenz.zugang);
+    if (differenz.abgang !== 0) {
+      const konto = restbuchwertKonto(kontenrahmen, null, 0);
+      const restbuchwert = ebilanzPosition(kontenrahmen, konto, 1);
+      if (!restbuchwert) throw new EbilanzError("Kontenzuordnung des IAB-Anlagenabgangs fehlt.");
+      aendern(restbuchwert, differenz.abgang);
+    }
     aendern("bs.eqLiab.equity.retainedEarnings", differenz.anfang);
     aendern("bs.eqLiab.equity.netIncome", differenz.gewinn);
     bvv.eigenkapitalVorjahr += differenz.anfang;

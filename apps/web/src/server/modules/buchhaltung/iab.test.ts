@@ -14,7 +14,7 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
   }, 30_000);
 
   beforeEach(async () => {
-    await leeren(sql)`truncate iab_zuordnungen, iab_abzuege, assets cascade`;
+    await leeren(sql)`truncate iab_zuordnungen, iab_abzuege, assets, journal_entries cascade`;
   });
 
   afterAll(async () => {
@@ -171,5 +171,20 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
     expect((await iab.iabEuerWerte(2025)).figures.iabAbzug).toBe(1_500_000);
     expect((await iab.iabEuerWerte(2026)).figures.iabHinzurechnungVorjahr).toBe(1_500_000);
     expect((await iab.iabBestand()).find((row) => row.id === abzug.id)).toMatchObject({ offen: 0, korrektur: 500_000 });
+  });
+  it("ändert nach dem Jahresabschluss die Steuerwerte einer GmbH nicht stillschweigend", async () => {
+    await sql`update company set rechtsform = 'gmbh', versteuerung = 'soll'`;
+    const abzug = await iab.iabErfassen("test-user", { jahr: 2025, betrag: 100_000, art: "altbestand" });
+    const [anlage] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months)
+      values ('Geschlossene Anlage', 'sonstiges', 'linear', '0490', '2026-01-01', 300000, 120) returning id`;
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test-user', true)`;
+      await tx`insert into year_closings (year) values (2026)`;
+    });
+    const vorher = await iab.iabEuerWerte(2026);
+    await expect(
+      iab.iabZuordnen("test-user", anlage!.id, { iabId: abzug.id, hinzurechnung: 100_000, herabsetzung: 100_000, nutzungBestaetigt: true }),
+    ).rejects.toThrow("abgeschlossen");
+    expect(await iab.iabEuerWerte(2026)).toEqual(vorher);
   });
 });

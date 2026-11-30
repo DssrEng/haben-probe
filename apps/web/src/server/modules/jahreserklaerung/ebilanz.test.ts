@@ -112,6 +112,24 @@ describe.skipIf(!testDatabaseUrl)("E-Bilanz (Postgres)", () => {
     30_000,
   );
 
+  it("ordnet beim Abgang einer IAB-Anlage AfA und Restbuchwert getrennt zu", async () => {
+    await setup("SKR03", "soll");
+    await book("2025-01-01", [
+      ["0490", 3_000_000, 0],
+      ["1200", 0, 3_000_000],
+    ]);
+    const [anlage] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, disposal_date)
+      values ('Abgang', 'sonstiges', 'linear', '0490', '2025-01-01', 3000000, 120, '2027-12-31') returning id`;
+    const { iabErfassen, iabZuordnen } = await import("../buchhaltung/iab.ts");
+    const iab = await iabErfassen(actor, { jahr: 2024, betrag: 1_500_000, art: "altbestand" });
+    await iabZuordnen(actor, anlage!.id, { iabId: iab.id, hinzurechnung: 1_500_000, herabsetzung: 1_500_000, nutzungBestaetigt: true });
+    for (const jahr of [2025, 2026, 2027]) await assets.bookDepreciation(actor, jahr, "2028-01-10");
+    const { ebilanzPosition } = await import("@haben/core");
+    const { daten } = await ebilanz.ebilanzDaten(2027, await stammdaten.loadCompany());
+    expect(daten.werte[ebilanzPosition("SKR03", "4830", 1)!]).toBe(150_000);
+    expect(daten.werte[ebilanzPosition("SKR03", "2310", 1)!]).toBe(1_050_000);
+  }, 30_000);
+
   describe.each([
     ["SKR03", { bank: "1200", kapital: "0800", vortrag: "0860", gesellschafter: "0730", erloes: "8400", ust: "1776", aufwand: "4900", fremd: "0010" }],
     ["SKR04", { bank: "1800", kapital: "2900", vortrag: "2970", gesellschafter: "3510", erloes: "4400", ust: "3806", aufwand: "6300", fremd: "0010" }],
