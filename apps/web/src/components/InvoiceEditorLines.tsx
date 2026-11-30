@@ -24,6 +24,7 @@ import {
   kindActions,
   mainNumberOf,
   PositionHinzufuegen,
+  PositionsNummer,
   positionNumbers,
   removeLine,
 } from "./AngebotsPositionen.tsx";
@@ -308,11 +309,12 @@ function LineTitle({
   beschreibung: ReturnType<typeof zellenAttribute>;
   griff: ReactNode;
 }) {
-  const { arbeitskostenAusweisen, articles, markTouched, openNewArticle, pickArticle, updateLine } = editor;
-  const selects = [arbeitskostenAusweisen && "with-kind", griff && "with-griff"].filter(Boolean).join(" ");
+  const { arbeitskostenAusweisen, articles, markTouched, openNewArticle, pickArticle, quote, updateLine } = editor;
+  const selects = [arbeitskostenAusweisen && "with-kind", griff && "with-griff", quote && "with-nummer"].filter(Boolean).join(" ");
   return (
     <div className={selects ? `line-title ${selects}` : "line-title"}>
       {griff}
+      {quote && <PositionsNummer nummer={nummer} />}
       <input
         className="line-item"
         placeholder="Art.-Nr."

@@ -226,8 +226,8 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
 
   // 1a in die Summe, hinter die Gruppe: 1b bleibt Alternative zu Pos. 1 und heißt jetzt 1a
   await page.getByRole("button", { name: "Mehr zu Position 1a", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "In Summe aufnehmen, mit 1b als Alternative" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "In Summe aufnehmen, hinter Pos. 1" }).click();
+  await expect(page.getByRole("menuitem", { name: "Als eigene Position, mit 1b als Alternative" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Als eigene Position hinter Pos. 1" }).click();
   await expect(page.getByLabel("Beschreibung Position 1a", { exact: true })).toHaveValue("Website mit Blog");
   await expect(page.getByLabel("Beschreibung Position 2", { exact: true })).toHaveValue("Website mit Shop");
   // Die Zeile ist neu eingehängt, der Fokus steht wieder auf ihrem Menü
@@ -237,7 +237,7 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await page.getByLabel("Beschreibung Position 1b", { exact: true }).fill("Website mit App");
   await page.getByRole("button", { name: "Mehr zu Position 1a", exact: true }).click();
-  await page.getByRole("menuitem", { name: "In Summe aufnehmen, mit 1b als Alternative" }).click();
+  await page.getByRole("menuitem", { name: "Als eigene Position, mit 1b als Alternative" }).click();
   await expect(page.getByLabel("Beschreibung Position 2", { exact: true })).toHaveValue("Website mit Blog");
   await expect(page.getByLabel("Beschreibung Position 2a", { exact: true })).toHaveValue("Website mit App");
   await expect(positionen().getByText("Alternative zu Pos. 2")).toHaveCount(1);

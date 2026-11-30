@@ -60,7 +60,7 @@ function fokusAufMenue(key: number) {
 }
 
 /**
- * Umstellen im Menü der Position: optional anbieten oder in die Angebotssumme aufnehmen. Folgen einer Alternative weitere
+ * Umstellen im Menü der Position: optional oder fest anbieten, eine Alternative als eigene Position. Folgen einer Alternative weitere
  * derselben Hauptposition, gibt es zwei Wege: hinter die Gruppe (die übrigen bleiben bei der Hauptposition) oder an ihrer
  * Stelle (die folgenden gehören dann zu ihr). An der letzten Position, die zählt, fehlt „Als optional anbieten“.
  */
@@ -77,18 +77,21 @@ export function kindActions(editor: Editor, index: number, nummern: readonly str
     return canOfferAsOptional(kinds, index) ? [{ key: "optional", label: "Als optional anbieten", trenner: true, onSelect: () => umstellen("optional") }] : [];
   }
   const folgende = kinds[index] === "alternative" ? followingAlternatives(kinds, index) : [];
-  if (folgende.length === 0) return [{ key: "summe", label: "In Angebotssumme aufnehmen", trenner: true, onSelect: () => umstellen(null) }];
+  if (folgende.length === 0) {
+    const label = kinds[index] === "optional" ? "Fest anbieten" : "Als eigene Position";
+    return [{ key: "summe", label, trenner: true, onSelect: () => umstellen(null) }];
+  }
   const nachher = folgende.map((i) => nummern[i]!);
   return [
     {
       key: "summe-hinter",
-      label: `In Summe aufnehmen, hinter Pos. ${mainNumberOf(nummern[index]!)}`,
+      label: `Als eigene Position hinter Pos. ${mainNumberOf(nummern[index]!)}`,
       trenner: true,
       onSelect: () => aendern((prev) => alternativeOutOrder(kindsOf(prev), index).map((i) => (i === index ? { ...prev[i]!, kind: null } : prev[i]!))),
     },
     {
       key: "summe-mit",
-      label: `In Summe aufnehmen, mit ${nachher.join(", ")} als ${nachher.length > 1 ? "Alternativen" : "Alternative"}`,
+      label: `Als eigene Position, mit ${nachher.join(", ")} als ${nachher.length > 1 ? "Alternativen" : "Alternative"}`,
       onSelect: () => umstellen(null),
     },
   ];
@@ -145,4 +148,13 @@ export function PositionHinzufuegen({ editor }: { editor: Editor }) {
 export function KindTag({ kind, mainNumber }: { kind: QuoteLineKind | null; mainNumber: string | null }) {
   if (kind === null) return null;
   return <p className="line-kind-tag">{kind === "alternative" && mainNumber ? `Alternative zu Pos. ${mainNumber}` : "Optional"}</p>;
+}
+
+/** Nummer wie auf dem Blatt (1, 1a, 1b) vorn in der Zeile, damit das Menü der Position sie nennen kann; die Felder tragen sie im Namen */
+export function PositionsNummer({ nummer }: { nummer: string }) {
+  return (
+    <span className="line-number" aria-hidden="true">
+      {nummer}
+    </span>
+  );
 }
