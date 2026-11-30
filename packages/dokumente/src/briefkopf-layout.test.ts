@@ -1,0 +1,150 @@
+import { DEFAULT_OPTIONS } from "@haben/core";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { dunningPdfData } from "./dunning.ts";
+import { BEISPIEL_PNG } from "./layout-beispiele.ts";
+import { layoutTemplate, pdfData, templateInputs } from "./pdf.ts";
+import { createRenderClient } from "./render-client.ts";
+import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
+import { PACKAGE_DIR } from "./typst-compiler.ts";
+
+/*
+ * Briefkopf (#113): Name und Anschrift des Absenders rechts oben, die Anschrift des Empfängers im Fensterfeld (ab 45 mm),
+ * die Kerndaten als Liste mit linksbündigen Werten rechts daneben, Falzmarken am Blattrand, der Fuß ohne Linie. Gemessen an
+ * der Lage der Wörter im PDF (pdftotext -bbox) und der Linien im SVG, wie infoblock-platz.test.ts und atelier-kopflinie.test.ts.
+ */
+
+const templates = join(PACKAGE_DIR, "templates");
+const client = createRenderClient({ timeoutMs: 20_000 });
+const MM = 72 / 25.4;
+afterAll(() => client.close());
+
+interface Wort {
+  wort: string;
+  links: number;
+  oben: number;
+}
+
+/** Wörter der ersten Seite mit linker Kante und Oberkante in mm; null ohne pdftotext */
+function woerter(pdf: Uint8Array): Wort[] | null {
+  const dir = mkdtempSync(join(tmpdir(), "haben-briefkopf-"));
+  try {
+    writeFileSync(join(dir, "beleg.pdf"), pdf);
+    const html = execFileSync("pdftotext", ["-bbox", "-f", "1", "-l", "1", join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
+    return [...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="[\d.]+" yMax="[\d.]+">([^<]*)<\/word>/g)].map((m) => ({
+      wort: m[3]!,
+      links: Number(m[1]) / MM,
+      oben: Number(m[2]) / MM,
+    }));
+  } catch {
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Lage (mm von oben) und Länge (mm) aller waagerechten Linien im SVG, aus den verschachtelten translate() der Gruppen */
+function linien(svg: string): { y: number; laenge: number }[] {
+  const stapel: number[] = [];
+  const ergebnis: { y: number; laenge: number }[] = [];
+  for (const [tag] of svg.matchAll(/<\/g>|<g\b[^>]*>|<path\b[^>]*>/g)) {
+    if (tag === "</g>") stapel.pop();
+    else if (tag.startsWith("<g")) {
+      if (!tag.endsWith("/>")) stapel.push(Number(/translate\([-\d.]+,\s*([-\d.]+)/.exec(tag)?.[1] ?? 0));
+    } else {
+      const laenge = /d="M 0 0 L ([\d.]+) 0 "/.exec(tag)?.[1];
+      if (laenge) ergebnis.push({ y: stapel.reduce((summe, wert) => summe + wert, 0) / MM, laenge: Number(laenge) / MM });
+    }
+  }
+  return ergebnis;
+}
+
+const mahnung = dunningPdfData({
+  level: 1,
+  date: "2026-10-15",
+  dueDate: "2026-10-25",
+  seller: sampleSeller,
+  buyer: sampleBuyer,
+  invoice: { number: "2026-001", issueDate: "2026-09-01", dueDate: "2026-09-15" },
+  amounts: { open: 119_000, fee: 0, flatFee: 0, interest: 0, interestRate: 0, interestDays: 0, total: 119_000 },
+  intro: "Bitte zahlen.",
+  closing: "",
+});
+
+type Art = "beleg" | "mahnung";
+type Meta = { label: string; value: string }[];
+
+async function setzen(art: Art, mitLogo: boolean) {
+  const letterhead = {
+    ...(mitLogo ? { logo: { data: BEISPIEL_PNG, format: "png" as const } } : {}),
+    options: { ...DEFAULT_OPTIONS },
+    layout: { id: "briefkopf", optionen: {} },
+  };
+  const data = templateInputs(art === "beleg" ? pdfData(sampleDocument()) : mahnung, letterhead);
+  const job = {
+    workspace: templates,
+    main: join(templates, layoutTemplate(art, letterhead)),
+    data,
+    files: mitLogo ? [{ name: "logo.png", base64: Buffer.from(BEISPIEL_PNG).toString("base64") }] : [],
+  };
+  const liste = woerter(await client.renderPdf(job, "2026-10-02"));
+  const meta = (JSON.parse(data) as { meta: Meta }).meta;
+  return { liste: liste!, meta, linien: linien((await client.render(job)).svg) };
+}
+
+describe.skipIf(!hatPoppler())("Briefkopf", () => {
+  for (const art of ["beleg", "mahnung"] as const)
+    for (const mitLogo of [true, false]) {
+      const name = `${art}${mitLogo ? " mit Logo" : " ohne Logo"}`;
+
+      it(`${name}: Name und Anschrift des Absenders rechts oben, über dem Anschriftfeld`, async () => {
+        const { liste } = await setzen(art, mitLogo);
+        for (const wort of ["Erika", "Lindenstraße"]) {
+          const oben = liste.filter((w) => w.wort === wort && w.oben < 45);
+          expect(oben.length, `${wort} über 45 mm`).toBeGreaterThan(0);
+          expect(oben[0]!.links, `${wort} rechts`).toBeGreaterThanOrEqual(120);
+        }
+      });
+
+      it(`${name}: Anschrift des Empfängers im Fensterfeld links, ab 45 mm, auf der Fluchtlinie bei 25 mm`, async () => {
+        const { liste } = await setzen(art, mitLogo);
+        const strasse = liste.find((w) => w.wort === sampleBuyer.strasse.split(" ")[0] && w.links < 60)!;
+        expect(strasse.oben).toBeGreaterThanOrEqual(45);
+        expect(strasse.oben).toBeLessThan(105);
+        expect(strasse.links).toBeCloseTo(25, 0);
+      });
+
+      it(`${name}: Kerndaten als Liste rechts neben der Anschrift, Werte linksbündig`, async () => {
+        const { liste, meta } = await setzen(art, mitLogo);
+        const imInfoblock = (text: string) => liste.find((w) => w.wort === text.split(" ")[0] && w.links >= 120 && w.oben >= 45 && w.oben < 105);
+        const zeilen = meta.slice(0, 2).map((m) => ({ label: imInfoblock(m.label), wert: imInfoblock(m.value) }));
+        for (const { label, wert } of zeilen) {
+          expect(label && wert, "Beschriftung und Wert im Infoblock").toBeTruthy();
+          expect(wert!.links, "Wert rechts der Beschriftung").toBeGreaterThan(label!.links + 10);
+          expect(wert!.oben, "Wert auf der Zeile der Beschriftung").toBeCloseTo(label!.oben, 0);
+        }
+        expect(zeilen[0]!.wert!.links, "Werte untereinander bündig").toBeCloseTo(zeilen[1]!.wert!.links, 0);
+        expect(zeilen[0]!.label!.links).toBeCloseTo(zeilen[1]!.label!.links, 0);
+      });
+
+      it(`${name}: Falzmarken bei 105, 148,5 und 210 mm, der Fuß ohne Linie`, async () => {
+        const { linien: alle } = await setzen(art, mitLogo);
+        for (const [y, laenge] of [[105, 4], [148.5, 6], [210, 4]] as const) {
+          expect(alle.some((l) => Math.abs(l.y - y) < 0.3 && Math.abs(l.laenge - laenge) < 0.3), `Falzmarke bei ${y} mm`).toBe(true);
+        }
+        expect(alle.filter((l) => l.y > 240 && l.laenge > 100), "keine Linie über dem Fuß").toEqual([]);
+      });
+    }
+});
+
+function hatPoppler(): boolean {
+  try {
+    execFileSync("pdftotext", ["-v"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -186,6 +186,16 @@ export const EINGEBAUTE_LAYOUTS: readonly EingebautesLayout[] = [
       ]),
     ],
   },
+  {
+    id: "briefkopf",
+    name: "Briefkopf",
+    beschreibung: "Absender rechts oben, Kerndaten als Liste, Tabelle mit feinen Linien, Fuß ohne Linie",
+    vorlagen: vorlagen("briefkopf"),
+    vorgaben: { font: "inter", accent: "#0369A1" },
+    // Links oben ist der Platz für das Logo; rechts steht der Briefkopf als Text
+    logo: ["links"],
+    optionen: [],
+  },
 ];
 
 /** Standard für neue Installationen; bestehende bekommen per Migration Klar in der Fassung „Klassisch“ */
