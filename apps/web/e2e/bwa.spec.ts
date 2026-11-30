@@ -21,7 +21,9 @@ test("BWA: Zeitraum und Vergleich wählen, Erlöse bis zur Rechnung aufklappen",
   await expect(tabelle.getByRole("columnheader", { name: String(YEAR - 1), exact: true })).toBeVisible();
   await expect(tabelle.getByRole("rowheader", { name: "Gewinn laut EÜR" })).toBeVisible();
 
-  await page.getByLabel("Vergleich").selectOption("keiner");
+  // „Vergleich“ steht wie die Zeitraumwahl ohne sichtbaren Feldnamen im Kopf; der zugängliche Name bleibt (#2112)
+  await expect(page.locator(".page-head").getByText("Vergleich", { exact: true })).toHaveClass(/visually-hidden/);
+  await page.getByRole("combobox", { name: "Vergleich", exact: true }).selectOption("keiner");
   await expect(tabelle.getByRole("columnheader", { name: "Abweichung" })).toHaveCount(0);
 
   // app.spec.ts ordnet Zahlungen auf Rechnungen zu: Die Erlöse führen zur Rechnung
