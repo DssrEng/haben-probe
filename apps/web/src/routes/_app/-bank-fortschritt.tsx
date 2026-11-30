@@ -4,19 +4,20 @@ import {
   type Data,
   filterGesetzt,
   fortschrittArt,
+  fortschrittText,
   gezeigteKonten,
   leereListeText,
   naechsteSchritte,
   naechstenOffenenZiel,
   nextOpenAfter,
-  offenText,
 } from "./-bank-daten.ts";
 
 const bankRoute = getRouteApi("/_app/bank");
 
 /**
  * Fortschritt über der Umsatzliste (#1253), `sichtbar` die Umsätze der Zeilen (ohne Gebühr einer Zahlung): wie viele
- * Umsätze noch offen sind und „Nächsten offenen“; sind alle zugeordnet, der nächste Schritt.
+ * Umsätze noch offen sind (nicht im Filter „Offen“, dort stehen sie im Chip und im Zähler, #1974) und „Nächsten offenen“;
+ * sind alle zugeordnet, der nächste Schritt.
  */
 export function Fortschritt({ data, sichtbar, selectedId }: { data: Data; sichtbar: Data["transactions"]; selectedId: string | undefined }) {
   const search = bankRoute.useSearch();
@@ -45,9 +46,11 @@ export function Fortschritt({ data, sichtbar, selectedId }: { data: Data; sichtb
   }
   const naechster = nextOpenAfter(sichtbar, selectedId);
   const ziel = naechstenOffenenZiel(naechster, search.filter, search.suche);
+  const text = fortschrittText(search.filter, offen);
+  if (!text && !ziel) return null;
   return (
     <div className="tx-fortschritt" role="status">
-      <span className="small">{offenText(offen)}</span>
+      {text && <span className="small">{text}</span>}
       {ziel && (
         <Link to="/bank" search={{ ...search, ...ziel }} replace className="btn btn-sm" onClick={() => document.getElementById(`tx-${naechster}`)?.focus()}>
           Nächsten offenen

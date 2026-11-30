@@ -39,4 +39,21 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     // Der Zähler der Filterleiste zählt alle Zeilen der Liste ebenso
     expect((await bank.listAccounts()).find((a) => a.id === stripe.id)).toMatchObject({ transactionCount: 3, hasTransactions: true });
   }, 30_000);
+
+  it("zählt die Treffer jenseits der Grenze der Liste nur, wenn die Liste voll ist, und nicht beim Filter „Vorschlag“", async () => {
+    const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
+    const csv = [
+      "balance_transaction_id,created_utc,available_on_utc,currency,gross,fee,net,reporting_category,description",
+      "txn_1,2026-10-01 10:00:00,2026-10-08 00:00:00,eur,59.50,1.50,58.00,charge,Rechnung",
+      "txn_3,2026-10-08 06:00:00,2026-10-08 00:00:00,eur,-58.00,0.00,-58.00,payout,STRIPE PAYOUT",
+    ].join("\n");
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "stripe.csv" }, stripe.id);
+    const voll = bank.UMSATZ_LISTENLIMIT;
+
+    expect(await bank.listenGrenze([stripe.id], "alle", "", 3)).toBeNull();
+    expect(await bank.listenGrenze([stripe.id], "alle", "", voll)).toEqual({ treffer: 3 });
+    expect(await bank.listenGrenze([stripe.id], "offen", "PAYOUT", voll)).toEqual({ treffer: 1 });
+    expect(await bank.listenGrenze([stripe.id], "zugeordnet", "", voll)).toEqual({ treffer: 0 });
+    expect(await bank.listenGrenze([stripe.id], "vorschlag", "", voll)).toEqual({ treffer: null });
+  }, 30_000);
 });

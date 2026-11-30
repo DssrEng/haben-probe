@@ -165,15 +165,25 @@ export function bankStand(konten: readonly Pick<Data["accounts"][number], "openC
   return { offen: konten.reduce((summe, konto) => summe + konto.openCount, 0), hatUmsaetze: konten.some((konto) => konto.hasTransactions) };
 }
 
-/** Zähler der Filterleiste (#1974): Zeilen der Liste von allen Umsätzen der gezeigten Konten */
-export function umsatzZaehler(data: Pick<Data, "allAccounts" | "accounts" | "accountId">, zeilen: number): string {
+export const UMSATZ_WOERTER = ["Umsatz", "Umsätze", "Umsätzen"] as const;
+
+/**
+ * Zähler der Filterleiste (#1974): Zeilen der Liste von allen Umsätzen der gezeigten Konten. Ist die Liste an ihrer Grenze,
+ * zählen die Treffer des Servers (`treffer`), wie in der Belegliste
+ */
+export function umsatzZaehler(data: Pick<Data, "allAccounts" | "accounts" | "accountId">, zeilen: number, treffer: number | null = null): string {
   const gesamt = gezeigteKonten(data).reduce((summe, konto) => summe + konto.transactionCount, 0);
-  return zaehlerText(zeilen, gesamt, ["Umsatz", "Umsätze", "Umsätzen"]);
+  return zaehlerText(treffer ?? zeilen, gesamt, UMSATZ_WOERTER);
 }
 
 /** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche)? Dann bietet die leere Liste „Filter zurücksetzen“ */
 export function filterGesetzt(filter: string | undefined, suche: string | undefined): boolean {
   return (filter ?? "offen") !== "offen" || Boolean(suche);
+}
+
+/** Zahl der offenen über der Liste (#1253), nicht im Filter „Offen“: Dort steht sie schon im Chip und im Zähler der Filterleiste */
+export function fortschrittText(filter: string | undefined, offen: number): string | null {
+  return (filter ?? "offen") === "offen" ? null : offenText(offen);
 }
 
 /** Zähler über der Umsatzliste (#1253); die Zahl ist die am Filter „Offen“ */

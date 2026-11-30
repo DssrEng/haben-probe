@@ -26,6 +26,39 @@ export async function countOpenTransactions(accountId: string): Promise<number> 
   return row?.n ?? 0;
 }
 
+/** Filter und Suche der Umsatzliste; mehrere Konten in „Alle Konten“ der Bankseite, wohin „Alle anzeigen“ der Schnellsuche führt (#617) */
+function bedingungen(accountIds: string | readonly string[], filter: TransactionFilter, search: string) {
+  const conditions = [inArray(schema.bankTransactions.bankAccountId, typeof accountIds === "string" ? [accountIds] : [...accountIds])];
+  if (filter === "offen") conditions.push(...offen());
+  if (filter === "zugeordnet") conditions.push(sql`${openAmountSql} = 0`);
+  if (search.trim()) {
+    // Wie die Schnellsuche, dazu der Betrag als Text („19.9“ findet 19,90 €)
+    conditions.push(
+      or(bankTransactionMatch(search), sql`(${schema.bankTransactions.amount}::numeric / 100)::text like ${`%${search.trim().replace(",", ".")}%`}`)!,
+    );
+  }
+  return conditions;
+}
+
+/**
+ * Steht die Liste mit `geladen` Zeilen an ihrer Grenze (#1974), die Zahl aller Treffer von Filter und Suche, sonst null.
+ * Den Status „Vorschlag“ bestimmt erst das Anzeigen, die Zahl seiner Treffer bleibt deshalb unbekannt (`treffer: null`).
+ */
+export async function listenGrenze(
+  accountIds: readonly string[],
+  filter: TransactionFilter | "vorschlag",
+  search: string,
+  geladen: number,
+): Promise<{ treffer: number | null } | null> {
+  if (geladen < UMSATZ_LISTENLIMIT) return null;
+  if (filter === "vorschlag") return { treffer: null };
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.bankTransactions)
+    .where(and(...bedingungen(accountIds, filter, search)));
+  return { treffer: row?.n ?? 0 };
+}
+
 /** Höchstens 500 Umsätze, sortiert vor der Grenze (umsatzliste.ts); ohne Sortierung der neueste oben */
 export async function listTransactions(
   accountIds: string | readonly string[],
@@ -36,17 +69,8 @@ export async function listTransactions(
   /** Nur diese Umsätze (Sammelbestätigung, #1440) */
   ids?: readonly string[],
 ) {
-  // Mehrere Konten in „Alle Konten“ der Bankseite, wohin „Alle anzeigen“ der Schnellsuche führt (#617)
-  const conditions = [inArray(schema.bankTransactions.bankAccountId, typeof accountIds === "string" ? [accountIds] : [...accountIds])];
+  const conditions = bedingungen(accountIds, filter, search);
   if (ids) conditions.push(inArray(schema.bankTransactions.id, [...ids]));
-  if (filter === "offen") conditions.push(...offen());
-  if (filter === "zugeordnet") conditions.push(sql`${openAmountSql} = 0`);
-  if (search.trim()) {
-    // Wie die Schnellsuche, dazu der Betrag als Text („19.9“ findet 19,90 €)
-    conditions.push(
-      or(bankTransactionMatch(search), sql`(${schema.bankTransactions.amount}::numeric / 100)::text like ${`%${search.trim().replace(",", ".")}%`}`)!,
-    );
-  }
   const order = umsatzReihenfolge(sortierung);
   // Beim seitenweisen Lesen braucht auch ein Gleichstand eine eindeutige Reihenfolge.
   if (offset !== undefined) order.push(asc(schema.bankTransactions.id));

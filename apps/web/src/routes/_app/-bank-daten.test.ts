@@ -3,6 +3,7 @@ import {
   bankStand,
   type Data,
   filterGesetzt,
+  fortschrittText,
   type Detail,
   fortschrittArt,
   hatMarktplatzKonto,
@@ -186,6 +187,18 @@ describe("Filterleiste der Umsatzliste (#1974)", () => {
 
   it("zählt in „Alle Konten“ die Umsätze aller Konten", () => {
     expect(umsatzZaehler({ allAccounts: true, accounts, accountId: null }, 3)).toBe("3 von 12 Umsätzen");
+  });
+
+  it("zählt an der Grenze der Liste alle Treffer, nicht nur die gezeigten Zeilen", () => {
+    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro" }, 5, 8)).toBe("8 von 10 Umsätzen");
+    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro" }, 5, null)).toBe("5 von 10 Umsätzen");
+  });
+
+  it("nennt die offenen nicht noch einmal im Filter „Offen“, dort stehen sie schon im Chip und im Zähler", () => {
+    expect(fortschrittText(undefined, 9)).toBeNull();
+    expect(fortschrittText("offen", 9)).toBeNull();
+    expect(fortschrittText("alle", 9)).toBe("9 Umsätze noch offen");
+    expect(fortschrittText("zugeordnet", 1)).toBe("1 Umsatz noch offen");
   });
 
   it("hält „Offen“ ohne Suche für ungefiltert, wie die Seite ohne Adresse startet", () => {

@@ -120,3 +120,16 @@ test("Eine Suche über 100 Zeichen in der Adresse kürzt der Loader, statt die F
   await expect(page.getByRole("heading", { name: "Bank", level: 1 })).toBeVisible();
   await expect(page.getByText("Keine Umsätze.")).toBeVisible();
 });
+
+test("Im Filter „Offen“ nennt nur der Chip die Zahl der offenen, in „Alle“ auch die Zeile über der Liste (#1974)", async ({ page }) => {
+  await page.goto("/bank");
+  await page.waitForLoadState("networkidle");
+  const umsaetze = page.getByRole("region", { name: "Umsätze" });
+  await expect(umsaetze.getByRole("link", { name: /^Offen · \d+$/ })).toHaveAttribute("aria-current", "page");
+  await expect(umsaetze.locator(".tx-row").first()).toBeVisible();
+  await expect(umsaetze.getByText(/noch offen$/)).toHaveCount(0);
+
+  await page.goto("/bank?filter=alle");
+  await page.waitForLoadState("networkidle");
+  await expect(umsaetze.getByText(/^\d+ (Umsatz|Umsätze) noch offen$/)).toBeVisible();
+});
