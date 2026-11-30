@@ -181,7 +181,7 @@ function IabZuordnungsformular({
         <label>
           Optionale Herabsetzung in Euro <input name="herabsetzung" inputMode="decimal" />
         </label>
-        <label>
+        <label className="checkbox">
           <input name="nutzung" type="checkbox" required /> Das bewegliche, abnutzbare Wirtschaftsgut wird mindestens bis zum Ende des Folgejahres vermietet
           oder zu mindestens 90 % in einer inländischen Betriebsstätte dieses Betriebs genutzt
         </label>
@@ -243,7 +243,7 @@ function IabErfassungsformular({
               Steuerlicher Gewinn vor IAB in Euro{" "}
               <input name="gewinn" inputMode="decimal" defaultValue={entwurf?.gewinn == null ? "" : formatDecimal(entwurf.gewinn)} />
             </label>
-            <label>
+            <label className="checkbox">
               <input name="bestand" type="checkbox" defaultChecked={entwurf?.bestandVollstaendig} /> Offene IAB aus diesem Jahr und den drei Vorjahren sind
               vollständig erfasst
             </label>
