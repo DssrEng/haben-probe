@@ -247,6 +247,30 @@ describe.skipIf(!hatPoppler())("Briefkopf", () => {
     expect(strasse.oben).toBeGreaterThanOrEqual(45);
     expect(strasse.links).toBeCloseTo(25, 0);
   });
+
+  it("Firmenname mit „ · “: der Name steht im Absenderblock genau einmal, bei Beleg und Mahnung", async () => {
+    const seller = { ...sampleSeller, name: "Atelier · Studio Mustermann" };
+    const mahnungRoh = dunningPdfData({
+      level: 1,
+      date: "2026-10-15",
+      dueDate: "2026-10-25",
+      seller,
+      buyer: sampleBuyer,
+      invoice: { number: "2026-001", issueDate: "2026-09-01", dueDate: "2026-09-15" },
+      amounts: { open: 119_000, fee: 0, flatFee: 0, interest: 0, interestRate: 0, interestDays: 0, total: 119_000 },
+      intro: "Bitte zahlen.",
+      closing: "",
+    });
+    for (const [art, roh] of [
+      ["beleg", pdfData({ ...sampleDocument(), seller })],
+      ["mahnung", mahnungRoh],
+    ] as const) {
+      const { job } = await auftrag(art, roh, false);
+      const liste = woerter(await client.renderPdf(job, "2026-10-02"))!;
+      const absender = liste.filter((w) => w.wort === "Studio" && w.oben < 45 && w.links >= 120);
+      expect(absender.length, `${art}: Name im Absenderblock`).toBe(1);
+    }
+  });
 });
 
 function hatPoppler(): boolean {
