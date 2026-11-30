@@ -10,8 +10,10 @@ import type { LegacyCategoryRow } from "../../db/schema.ts";
  * Position nur die ID ihres Kontos, die Nummern stehen im gespeicherten Kontostamm (sevdesk_accounting_types, abgerufen in
  * sevdesk-kontoart-abruf.ts). Der ist klein (ein Eintrag je Konto und Stand): Er wird einmal je Abfrage gelesen, nicht je
  * Beleg in SQL nachgeschlagen, damit Abgleich und Zeitraumabfrage keine weitere korrelierte Unterabfrage auf eine Tabelle
- * bekommen. In 2.0 steht das Konto mit seinen Nummern in der Position (`accountDatev`), es braucht keinen Kontostamm. Kommt
- * es dort nur als Verweis ohne Nummer, bleibt die Position „Sonstiges“ wie ein Konto ohne Nummer in 1.0.
+ * bekommen. In 2.0 steht das Konto mit seinen Nummern in der Position (`accountDatev`), es braucht keinen Kontostamm. Bringt
+ * eine Position `accountingType` samt `skr03`/`skr04` mit (in 2.0 ohne `accountDatev`, belegt in belege-credit-debit.json),
+ * zählen diese Nummern, wenn der Kontostamm zu dem Konto keine Antwort hat. Ohne jede Nummer bleibt die Position
+ * „Sonstiges“.
  */
 
 /** Positionen eines Belegs als Mengenfunktion für `from`; ohne Positionen leer */
@@ -27,39 +29,51 @@ export function sevdeskPositionAccount(position: string): SQL<string | null> {
   return sql.raw(`case when coalesce(${position}->'accountDatev'->>'id', '') = '' then ${position}->'accountingType'->>'id' end`) as SQL<string | null>;
 }
 
-/** Konto einer Position: ID im Kontostamm (1.0) oder das Buchungskonto mit seinen Nummern (2.0, `accountDatev`) */
-export type SevdeskPositionAccount = string | ({ datev: string } & SevAccountNumbers);
+/**
+ * Konto einer Position: nur die ID im Kontostamm, oder das Konto mit den Nummern aus der Position. `stamm`: aus
+ * `accountingType`, eine Antwort im Kontostamm geht vor; sonst `accountDatev` (2.0).
+ */
+export type SevdeskPositionAccount = string | ({ id: string; stamm: boolean } & SevAccountNumbers);
 
 /** Konto je Position eines Belegs aus sevDesk, in der Reihenfolge der Positionen; andere Quellen null */
 export function sevdeskPositionAccounts(alias: string): SQL<(SevdeskPositionAccount | null)[] | null> {
-  const datev = (field: string) => `p.value->'accountDatev'->>'${field}'`;
+  const field = (ref: string, name: string) => `p.value->'${ref}'->>'${name}'`;
+  const filled = (value: string) => `coalesce(${value}, '') <> ''`;
+  const type = (name: string) => field("accountingType", name);
   return sql<(SevdeskPositionAccount | null)[] | null>`(case when ${sql.raw(alias)}.source = 'sevdesk' then
-    (select coalesce(jsonb_agg(${sql.raw(`case when coalesce(${datev("id")}, '') <> ''
-        then jsonb_build_object('datev', ${datev("id")}, 'skr03', ${datev("number03")}, 'skr04', ${datev("number")})
-        else to_jsonb(p.value->'accountingType'->>'id') end`)} order by p.ordinality), '[]'::jsonb)
+    (select coalesce(jsonb_agg(${sql.raw(`case when ${filled(field("accountDatev", "id"))}
+        then jsonb_build_object('id', ${field("accountDatev", "id")}, 'stamm', false, 'skr03', ${field("accountDatev", "number03")}, 'skr04', ${field("accountDatev", "number")})
+        when ${filled(type("id"))} and (${filled(type("skr03"))} or ${filled(type("skr04"))})
+        then jsonb_build_object('id', ${type("id")}, 'stamm', true, 'skr03', ${type("skr03")}, 'skr04', ${type("skr04")})
+        else to_jsonb(${type("id")}) end`)} order by p.ordinality), '[]'::jsonb)
       from ${sevdeskPositions(alias)} with ordinality p) end)`;
 }
+
+type PositionRef = { id?: unknown; number?: string | number | null; number03?: string | number | null; skr03?: unknown; skr04?: unknown } | null;
 
 /** Wie sevdeskPositionAccounts, aus der gespeicherten Antwort eines einzelnen Belegs */
 export function sevdeskPositionAccountsOf(raw: unknown): (SevdeskPositionAccount | null)[] | null {
   const positions = (raw as { positions?: unknown } | null)?.positions;
   if (!Array.isArray(positions)) return null;
-  const id = (ref: unknown) => {
-    const value = (ref as { id?: unknown } | null)?.id;
-    return value == null || value === "" ? null : String(value);
-  };
-  return positions.map((p: { accountDatev?: Parameters<typeof sevDatevNumbers>[0] | null; accountingType?: unknown }) => {
-    const datev = id(p?.accountDatev);
-    return datev ? { datev, ...sevDatevNumbers(p.accountDatev!) } : id(p?.accountingType);
+  const text = (value: unknown) => (value == null || value === "" ? null : String(value));
+  return positions.map((p: { accountDatev?: PositionRef; accountingType?: PositionRef } | null): SevdeskPositionAccount | null => {
+    const datev = text(p?.accountDatev?.id);
+    if (datev) return { id: datev, stamm: false, ...sevDatevNumbers(p!.accountDatev!) };
+    const type = p?.accountingType;
+    const id = text(type?.id);
+    const [skr03, skr04] = [text(type?.skr03), text(type?.skr04)];
+    return id && (skr03 || skr04) ? { id, stamm: true, skr03, skr04 } : id;
   });
 }
 
 /** Kennung eines Kontos für Hinweise */
-const accountId = (account: SevdeskPositionAccount) => (typeof account === "string" ? account : account.datev);
+const accountId = (account: SevdeskPositionAccount) => (typeof account === "string" ? account : account.id);
 
-/** Kategorie eines Kontos; undefined = Konto aus 1.0 ohne Antwort im Kontostamm */
-function categoryOf(account: SevdeskPositionAccount, known: SevdeskAccountCategories): SevAccountCategory | null | undefined {
-  return typeof account === "string" ? known.get(account) : sevAccountCategory([account]);
+/** Wert eines Kontos aus dem Kontostamm, sonst aus den Nummern der Position; undefined = ohne Nummer und ohne Antwort */
+function resolve<T>(account: SevdeskPositionAccount, stamm: Map<string, T | null>, fromNumbers: (numbers: SevAccountNumbers[]) => T | null) {
+  if (typeof account === "string") return stamm.get(account);
+  if (account.stamm && stamm.has(account.id)) return stamm.get(account.id);
+  return fromNumbers([account]);
 }
 
 export type SevdeskAccountCategories = Map<string, SevAccountCategory | null>;
@@ -96,7 +110,7 @@ export function sevdeskAccountKinds(
   if (!accounts || accounts.length !== categories.length) return null;
   return accounts.map((account) => {
     if (!account) return null;
-    return typeof account === "string" ? (kinds.get(account) ?? null) : legacyAccountKindOf([account]);
+    return resolve(account, kinds, legacyAccountKindOf) ?? null;
   });
 }
 
@@ -116,7 +130,7 @@ export function sevdeskCategories(
   return categories.map((c, i) => {
     const account = accounts[i];
     if (!account) return c;
-    return { ...c, name: categoryOf(account, known)?.name ?? unknownAccountName(accountId(account)) };
+    return { ...c, name: resolve(account, known, sevAccountCategory)?.name ?? unknownAccountName(accountId(account)) };
   });
 }
 
@@ -132,6 +146,6 @@ export function sevdeskExpenseCategory(
   if (!accounts || accounts.length !== categories.length || categories.length === 0) return null;
   const largest = categories.reduce((best, c, i) => (Math.abs(c.net) > Math.abs(categories[best]!.net) ? i : best), 0);
   const account = accounts[largest];
-  const category = account ? categoryOf(account, known) : null;
+  const category = account ? resolve(account, known, sevAccountCategory) : null;
   return category?.art === "ausgabe" ? category.kategorie : null;
 }

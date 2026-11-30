@@ -56,6 +56,16 @@ const dayOf = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date
 /** Kontonummer aus sevDesk („320“) vierstellig wie in Haben („0320“) */
 const konto = (value: string | null | undefined) => (value && /^\d{1,4}$/.test(value.trim()) ? value.trim().padStart(4, "0") : null);
 
+/** Anlagekonto laut sevDesk (Nummer unter 1000 in SKR03 oder SKR04), jeder Kontenrahmen für sich */
+function sevKontoOf(numbers: { skr03?: string | null; skr04?: string | null } | null): SevAnlage["sevKonto"] {
+  const anlage = (value: string | null | undefined) => {
+    const account = konto(value);
+    return account !== null && account < "1000" ? account : null;
+  };
+  const out = { SKR03: anlage(numbers?.skr03), SKR04: anlage(numbers?.skr04) };
+  return out.SKR03 || out.SKR04 ? out : null;
+}
+
 /** Buchungskonten von sevDesk, deren Art feststeht (translationCode des Kontostamms, 1.0) */
 const KIND_BY_CODE: Record<string, AssetKind> = {
   ACCOUNTING_TYPE_CARS: "kfz",
@@ -122,7 +132,7 @@ export function mapSevAsset(asset: SevAsset, openingDate: string, firstDay: stri
     usefulLifeMonths: null,
     kind,
     kategorie: type?.name ?? (datev?.name || datev?.name03 || null),
-    sevKonto: numbers && (konto(numbers.skr03) ?? "9999") < "1000" ? { SKR03: konto(numbers.skr03), SKR04: konto(numbers.skr04) } : null,
+    sevKonto: sevKontoOf(numbers),
     openingDate,
     openingBookValue: null,
     stand: "ausgeschlossen",

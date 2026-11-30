@@ -123,11 +123,10 @@ describe("Grenzfälle", () => {
     it.each([
       ["SKR03 und SKR04", { number03: "0320", number: "0520" }, { SKR03: "0320", SKR04: "0520" }],
       ["nur SKR03", { number03: "320" }, { SKR03: "0320", SKR04: null }],
-      ["nur SKR04", { number: "0520" }, undefined],
+      ["nur SKR04", { number: "0520" }, { SKR03: null, SKR04: "0520" }],
     ])("Pkw nach der Nummer, %s", (_, numbers, sevKonto) => {
       const anlage = v2({ ...numbers, name: "Pkw" });
-      expect(anlage).toMatchObject({ kind: "kfz", kategorie: "Pkw", hinweise: [] });
-      if (sevKonto) expect(anlage.sevKonto).toEqual(sevKonto);
+      expect(anlage).toMatchObject({ kind: "kfz", kategorie: "Pkw", sevKonto, hinweise: [] });
     });
 
     it("sonstige Transportmittel nach der Nummer; EDV und Büro teilen sich ein Konto, die Art bleibt offen", () => {
@@ -135,6 +134,10 @@ describe("Grenzfälle", () => {
       const bga = v2({ number03: "0420", number: "0650", name: "Büroeinrichtung" });
       expect(bga.kind).toBeNull();
       expect(bga.hinweise[0]).toBe("Art wählen: Das Konto „Büroeinrichtung“ in sevDesk legt sie nicht fest");
+    });
+
+    it("nur SKR04: der Hinweis auf ein anderes Anlagekonto bleibt", () => {
+      expect(sevKontoHinweis(v2({ number: "0520" }), "sonstiges", "SKR04")).toBe("sevDesk führte die Anlage auf 0520, Haben bucht sie auf 0690");
     });
 
     it("widersprechen sich SKR03 und SKR04, bleibt die Art offen", () => {

@@ -16,7 +16,11 @@ const id = z.union([z.string(), z.number()]);
 
 /** Verweis auf ein anderes Objekt: { id, objectName } */
 const ref = z.looseObject({ id, objectName: str }).nullish();
-/** Buchungskonto in Buchhaltungsversion 2.0: in Positionen ganz, mit `number` (SKR04) und `number03` (SKR03), sonst nur Verweis */
+/**
+ * Buchungskonto in Buchhaltungsversion 2.0: in Positionen ganz, mit `number` (SKR04) und `number03` (SKR03), sonst nur
+ * Verweis. Die OpenAPI nennt `number03` nicht; belegt an echten Antworten aus beiden Kontenrahmen, dort ist
+ * `translatedNumber` je nach Kontenrahmen des Kontos gleich `number` bzw. `number03` (test-fixtures/sevdesk/buchhaltung-2.0).
+ */
 const accountDatev = z.looseObject({ id, objectName: str, number: id.nullish(), number03: id.nullish(), name: str, name03: str }).nullish();
 
 /** Listenantwort: { objects: [...] }, mit countAll=true zusätzlich total */

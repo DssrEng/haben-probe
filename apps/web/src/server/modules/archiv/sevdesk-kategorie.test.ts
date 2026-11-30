@@ -69,11 +69,13 @@ describe.skipIf(!testDatabaseUrl)("Kategorien aus dem Buchungskonto von sevDesk 
     contactName?: string;
     /** Tag der Zahlung, sonst das Belegdatum */
     paidOn?: string;
+    /** Nummern im eingebetteten accountingType der Position (skr03, skr04), ohne accountDatev */
+    embedded?: [string, string];
   }) {
     const tax = values.tax ?? 0;
     const each = values.net / values.accounts.length;
     const rate = tax === 0 ? 0 : 1900;
-    const positions = values.accounts.map((a, i) => ({ id: `${values.number}-${i}`, ...account(a) }));
+    const positions = values.accounts.map((a, i) => ({ id: `${values.number}-${i}`, ...(values.embedded ? embedded(a!, values.embedded) : account(a)) }));
     const categories = values.accounts.map((a, i) => ({
       categoryId: a ?? "",
       name: "",
@@ -115,6 +117,11 @@ describe.skipIf(!testDatabaseUrl)("Kategorien aus dem Buchungskonto von sevDesk 
     const [number03, number] = KONTEN[a] ?? [];
     const numbers = number03 || number ? { number03, number, name: `Konto ${a}` } : {};
     return { accountingType: null, accountDatev: { id: a, objectName: "AccountDatev", ...numbers } };
+  }
+
+  /** Eingebettetes accountingType samt Nummern, wie in belege-credit-debit.json aus 2.0 (dort maskiert) */
+  function embedded(id: string, [skr03, skr04]: [string, string]) {
+    return { accountDatev: null, accountingType: { id, objectName: "AccountingType", skr03, skr04 } };
   }
 
   async function setup(rechtsform: "einzelunternehmen" | "gmbh", kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
@@ -292,5 +299,24 @@ describe.skipIf(!testDatabaseUrl)("Kategorien aus dem Buchungskonto von sevDesk 
       expect(await category(tanken)).toBe("kfzBetrieb");
       expect(await category(unklar)).toBe("sonstiges");
     });
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("2.0, %s: eingebettetes accountingType mit Nummern zählt ohne Kontostamm", async (kontenrahmen) => {
+    version = "2.0";
+    await setup("einzelunternehmen", kontenrahmen, "ist");
+    const entnahme = await voucher({ number: "B-30", accounts: ["19"], net: 70_000, embedded: ["1800", "2100"] });
+    await voucher({ number: "B-31", accounts: ["8"], net: 1_000, embedded: ["4930", "6815"] });
+    const { years } = await lexoffice.reconciliation();
+    const year = years.find((y) => y.year === 2025)!;
+    expect(year.neutral.find((n) => n.kind === "privat")).toMatchObject({ count: 1, abfluss: 70_000 });
+    expect((await lexoffice.legacyVoucherDetail(entnahme))!.voucher.categories.map((c) => c.name)).toEqual(["Privatentnahmen"]);
+  });
+
+  it("1.0: eine Antwort im Kontostamm geht den Nummern in der Position vor", async () => {
+    version = "1.0";
+    await setup("einzelunternehmen", "SKR03", "ist");
+    // Kontostamm „buero“: 4930 / 6815; die Position nennt die Nummern der Privatentnahme
+    const id = await voucher({ number: "B-32", accounts: ["buero"], net: 5_000, embedded: ["1800", "2100"] });
+    expect((await lexoffice.legacyVoucherDetail(id))!.voucher.categories.map((c) => c.name)).toEqual(["Bürobedarf"]);
   });
 });
