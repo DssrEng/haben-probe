@@ -27,15 +27,6 @@ export type Gesperrt = (tag: string) => Promise<boolean>;
  */
 export const spaeteresJahr = (tag: string): boolean => tag.slice(0, 4) > today().slice(0, 4);
 
-/** Trägt der Beleg schon eine wirksame Freigabe (ein Storno zählt nicht)? */
-export async function schonFreigegeben(tx: Tx, documentId: string): Promise<boolean> {
-  const [schon] = await tx
-    .select({ id: schema.journalEntries.id })
-    .from(schema.journalEntries)
-    .where(and(eq(schema.journalEntries.sourceType, "freigabe"), eq(schema.journalEntries.sourceId, documentId), isNull(schema.journalEntries.reversesId)));
-  return schon !== undefined;
-}
-
 /** Freigaben des Belegs, die noch stehen: nicht storniert und ohne Gegenbuchung */
 export async function offeneFreigaben(tx: Tx, documentId: string) {
   return await tx

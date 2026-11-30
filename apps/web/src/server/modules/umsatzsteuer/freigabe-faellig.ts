@@ -5,7 +5,8 @@ import { datumGesperrt, openBooks } from "../buchhaltung/index.ts";
 import { type Gesperrt, jahrGeschlossen } from "./freigabe-journal.ts";
 import { ausstehend13b, bezahltAmGetrennt } from "./steuer13b-freigabe.ts";
 import { fuehrtFreigabe, PARKKONTEN, parkart } from "./vorsteuer-anteile.ts";
-import { freigabenNachholen, vorsteuerAusstehend } from "./vorsteuer-freigabe.ts";
+import type { PreflightIssue } from "./vat-figures.ts";
+import { freigabenAusstehend, freigabenNachholen, vorsteuerAusstehend } from "./vorsteuer-freigabe.ts";
 
 /*
  * Freigaben, die auf ihr Jahr warten (#2201): Liegt der Tag einer Umbuchung vom Parkkonto — Vorsteuer aus einem
@@ -20,6 +21,9 @@ import { freigabenNachholen, vorsteuerAusstehend } from "./vorsteuer-freigabe.ts
  * buchen (datumGesperrt, etwa ein abgeschlossenes Jahr), überspringt er ihn wie das Buchen des Belegs: Die Steuer bleibt
  * dann bis zur Zahlung geparkt. Ein Ereignis an dem Beleg (Zahlung, Aufhebung, Storno) holt eine fällige Freigabe vorher
  * selbst nach (freigabenNachholen).
+ *
+ * Fällt der Lauf aus (HABEN_SCHEDULER=off auf allen Instanzen, ein Fehler), holt das Öffnen der Voranmeldung die fälligen
+ * Freigaben nach (freigabenVorDerVoranmeldung, Entscheidung des Maintainers): Sonst fehlte ihre Steuer dort ohne Hinweis.
  *
  * Was noch aussteht, rechnet Haben aus dem Journal und nicht aus einer Vormerkung: Nach jeder Freigabe ist der Stand an
  * ihrem Tag ausgeglichen (vorsteuerAusstehend, ausstehend13b); übrig bleibt nur, was noch auf sein Jahr wartet.
@@ -61,18 +65,37 @@ export async function runDueFreigaben(heute: string, actor = "system:freigaben")
   const fehler: string[] = [];
   for (const id of await kandidaten(db, vorjahr, heute)) {
     try {
+      // Erst ohne Sperre nachsehen: Die meisten Kandidaten sind längst freigegeben, und der Lauf kommt jede Stunde
+      if (!(await db.transaction(async (tx) => await freigabenAusstehend(tx, id, heute, await gesperrtIn(tx))))) continue;
       gebucht += await withActor(actor, async (tx) => {
         // Wie eine Zuordnung (documentBooking): Zwei gleichzeitige Wege dürfen dieselbe Freigabe nicht zweimal buchen
         await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.id, id)).for("update");
-        const books = await openBooks(tx);
-        const gesperrt: Gesperrt = async (tag) => (await datumGesperrt(tx, books, tag)) !== null;
-        return await freigabenNachholen(tx, id, books, heute, gesperrt);
+        return await freigabenNachholen(tx, id, await openBooks(tx), heute, await gesperrtIn(tx));
       });
     } catch (error) {
       fehler.push(`Freigabe zu Beleg ${id}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   return { gebucht, fehler };
+}
+
+/** Tage, an denen sich nicht buchen lässt (datumGesperrt), im eingestellten Kontenrahmen */
+async function gesperrtIn(tx: Tx): Promise<Gesperrt> {
+  const books = await openBooks(tx);
+  return async (tag) => (await datumGesperrt(tx, books, tag)) !== null;
+}
+
+/**
+ * Vor dem Anzeigen der Voranmeldung und ihres Abgleichs: fällige Freigaben nachholen, falls der stündliche Lauf ausfiel,
+ * wie er datiert auf ihren Tag. Was sich nicht buchen ließ, kommt als Meldung in die Vorprüfung. `lauf` nur für Tests.
+ */
+export async function freigabenVorDerVoranmeldung(heute: string, lauf = runDueFreigaben): Promise<PreflightIssue[]> {
+  const { fehler } = await lauf(heute);
+  return fehler.map((text) => ({
+    tone: "warn",
+    text: `Eine fällige Umbuchung vom Zwischenkonto ließ sich nicht buchen (${text}); ihre Steuer fehlt in der Voranmeldung.`,
+    link: "/belege",
+  }));
 }
 
 /**

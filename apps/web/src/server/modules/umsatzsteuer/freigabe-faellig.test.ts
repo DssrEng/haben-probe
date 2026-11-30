@@ -146,6 +146,7 @@ describe.skipIf(!testDatabaseUrl)("Freigaben der Vorsteuer in ein späteres Jahr
     const locks = await guard.settingsLocks("2027-01-05");
     expect({ kontenrahmen: locks.kontenrahmen, versteuerung: locks.versteuerung }).toEqual({ kontenrahmen: null, versteuerung: null });
     expect(locks.kleinunternehmer).toContain(`Lizenzhaus Beispiel GmbH · ${nummer}`);
+    expect(locks.kleinunternehmer).toMatch(/storniere diese Belege und erfasse sie neu mit „Abziehbare Vorsteuer“ 0 %/);
 
     expect(await faellige("2027-12-30")).toBe(0);
     expect(await buchungenAb("2027-01-01")).toBe(0);

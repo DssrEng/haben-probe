@@ -5,7 +5,7 @@ import { anteilZumRechnungsdatum, belegTotals, fuehrtFreigabe, parkart, satzZumS
 import { post } from "../buchhaltung/index.ts";
 import { type Books, freigabeUmkehren, type Gesperrt, jahrGeschlossen, offeneFreigaben, spaeteresJahr } from "./freigabe-journal.ts";
 import type { Beleg13b } from "./steuer13b-anteil.ts";
-import { bezahltAmGetrennt, freigabe13bAmAusfuehrung, freigabe13bNachziehen, nachholen13b } from "./steuer13b-freigabe.ts";
+import { ausstehend13b, bezahltAmGetrennt, freigabe13bAmAusfuehrung, freigabe13bNachziehen, nachholen13b } from "./steuer13b-freigabe.ts";
 
 /*
  * Vorsteuer aus einem Leistungszeitraum, der beim Buchen noch nicht ausgeführt war (#693): Sie liegt auf dem
@@ -235,4 +235,13 @@ export async function freigabenNachholen(tx: Tx, documentId: string, books: Book
   if (!doc?.documentDate || !(await fuehrtFreigabe(tx, doc.id))) return 0;
   if ((await parkart(tx, doc.id)) === "13b") return (await nachholen13b(tx, doc, books, bis, gesperrt, bezahltAmGetrennt(doc))).length;
   return (await vorsteuerNachholen(tx, doc, books, bis, gesperrt)) ? 1 : 0;
+}
+
+/** Würde freigabenNachholen für diesen Beleg bis `bis` jetzt etwas buchen? Bucht nichts, sperrt nichts */
+export async function freigabenAusstehend(tx: Tx, documentId: string, bis: string, gesperrt: Gesperrt): Promise<boolean> {
+  const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
+  if (!doc?.documentDate || !(await fuehrtFreigabe(tx, doc.id))) return false;
+  if ((await parkart(tx, doc.id)) === "13b") return (await ausstehend13b(tx, doc, bis, gesperrt, bezahltAmGetrennt(doc))).some((o) => !spaeteresJahr(o.tag));
+  const offen = await vorsteuerAusstehend(tx, doc, bis, gesperrt);
+  return offen !== null && !spaeteresJahr(offen.tag);
 }
