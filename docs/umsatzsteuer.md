@@ -277,7 +277,7 @@ Die Buchung legt die Vorsteuer beim Buchen auf das Zwischenkonto. Bei der Gutsch
 
 ### § 13b als Leistungsempfänger
 
-Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b) im Monat, in dem die Steuer entsteht, bei Ist- wie bei Soll-Versteuerung. Haben bucht den Beleg in diesem Monat: zum Belegdatum, liegt die Rechnung später, zum letzten Tag des Monats. Welcher Monat das ist:
+Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b) im Monat, in dem die Steuer entsteht, bei Ist- wie bei Soll-Versteuerung. Haben bucht den Beleg in diesem Monat: zum Belegdatum, liegt die Rechnung später, zum letzten Tag des Monats; eine EU-Leistung nach dem Belegmonat zum Belegdatum mit geparkter Steuer (unten). Welcher Monat das ist:
 
 - Leistung eines Unternehmers aus dem EU-Ausland: mit Ablauf des Voranmeldungszeitraums der Leistung, auch wenn die Rechnung später kommt ([§ 13b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Beispiel: Cloud-Dienst für Oktober, Rechnung vom 03.11.: Voranmeldung Oktober.
 - Leistung aus dem Drittland: mit der Rechnung, spätestens mit Ablauf des Monats nach der Leistung (§ 13b Abs. 2 Nr. 1 UStG, UStAE 13b.12 Abs. 1 Nr. 2). Beispiel: Leistung im Oktober, Rechnung vom 15.01.: Voranmeldung November.
