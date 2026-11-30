@@ -151,6 +151,21 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
       expect(q).toEqual({ journal: [616], nebenbuecher: [616] });
     });
 
+    // Wie die beiden davor, über alle Monate: Nach der Ausführung ändert die Aufhebung nichts mehr, was sie im Januar auf das
+    // Zwischenkonto zurücklegt, wird am selben Tag wieder frei. Die nachgereichte Zahlung darf diese Freigabe vom Januar
+    // nicht in den Dezember schieben (sonst Dezember +308/+616, Januar −308/−616, die Nebenbücher 0 und 0)
+    for (const betrag of [-1_928, -3_856]) {
+      it(`${n} Zahlung von ${-betrag} nach der Leistung aufgehoben, dann vor der Leistung nachgereicht: nur November`, async () => {
+        await firma({ journalAb: 2026, ...p });
+        const id = await beleg({ datum: "2026-11-02", von: "2026-12-01", bis: "2026-12-31", amounts: [{ taxRate: 1900, net: 3_240, tax: 616 }] });
+        const z = await zahlung(id, betrag, "2026-11-20");
+        await bank.reverseAllocation(actor, z, "2027-01-15");
+        await zahlung(id, betrag, "2026-11-22");
+        const q = await beideQuellen(M([2026, 11], 3));
+        expect({ ...q, zw: await zw() }).toEqual({ journal: [616, 0, 0], nebenbuecher: [616, 0, 0], zw: 0 });
+      });
+    }
+
     // Vorkasse vor dem Rechnungsdatum, nachdem die Zahlung vom Januar schon zugeordnet ist: Freigabe zum Rechnungsdatum
     // nur mit ihrem Anteil
     it(`${n} Januar zuerst, dann Vorkasse vom 30.10.: Hälfte im November, Hälfte im Dezember`, async () => {
