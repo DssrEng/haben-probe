@@ -6,16 +6,16 @@ import { useEffect, useRef } from "react";
  * Maustaste, etwa die Standardaktion eines Screenreaders, die Liste (Auswahl, Combobox im Blatt). Wer die Marke liest,
  * setzt sie zurück.
  */
-export function useLabelKlick(id: string | undefined) {
-  const vomLabel = useRef(false);
+export function useLabelClick(id: string | undefined) {
+  const fromLabelClick = useRef(false);
   useEffect(() => {
-    const feldLabel = id ? document.getElementById(`${id}-label`) : null;
-    if (!feldLabel) return;
-    const merken = () => {
-      vomLabel.current = true;
+    const fieldLabel = id ? document.getElementById(`${id}-label`) : null;
+    if (!fieldLabel) return;
+    const markLabelClick = () => {
+      fromLabelClick.current = true;
     };
-    feldLabel.addEventListener("click", merken);
-    return () => feldLabel.removeEventListener("click", merken);
+    fieldLabel.addEventListener("click", markLabelClick);
+    return () => fieldLabel.removeEventListener("click", markLabelClick);
   }, [id]);
-  return vomLabel;
+  return fromLabelClick;
 }

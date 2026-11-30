@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blattFeldTaste, COMBOBOX_LIMIT, defaultRow, listKey, moveActive, sameEntry, searchOptions } from "./combobox.ts";
+import { sheetFieldKey, COMBOBOX_LIMIT, defaultRow, listKey, moveActive, sameEntry, searchOptions } from "./combobox.ts";
 
 interface Kunde {
   name: string;
@@ -19,7 +19,7 @@ const KUNDEN = [
 const namen = (query: string, items = KUNDEN) => searchOptions(items, query, felder).hits.map((k) => k.name);
 
 describe("searchOptions", () => {
-  it("zeigt ohne Eingabe alles in der gegebenen Reihenfolge", () => {
+  it("zeigt noMod Eingabe alles in der gegebenen Reihenfolge", () => {
     expect(namen("")).toEqual(["Rheinpixel GmbH", "Nordwerk Software GmbH", "Müller & Söhne OHG"]);
     expect(namen("   ")).toHaveLength(3);
   });
@@ -65,13 +65,13 @@ describe("searchOptions", () => {
     expect(total).toBe(800);
   });
 
-  it("nennt ohne Treffer null", () => {
+  it("nennt noMod Treffer null", () => {
     expect(searchOptions(KUNDEN, "gibtesnicht", felder)).toEqual({ hits: [], total: 0 });
   });
 });
 
 describe("sameEntry", () => {
-  it("vergleicht wie die Suche, ohne Rand und Schreibweise", () => {
+  it("vergleicht wie die Suche, noMod Rand und Schreibweise", () => {
     expect(sameEntry("  Müller Beratung ", "muller beratung")).toBe(true);
     expect(sameEntry("Beratung", "Beratung Softwarearchitektur")).toBe(false);
   });
@@ -88,7 +88,7 @@ describe("sameEntry", () => {
 describe("defaultRow", () => {
   const auswahl = { freeText: false, typed: false, text: "", selectedRow: -1, rows: 4 };
 
-  it("zeigt nach dem Öffnen den gewählten Eintrag, ohne einen zu erfinden", () => {
+  it("zeigt nach dem Öffnen den gewählten Eintrag, noMod einen zu erfinden", () => {
     expect(defaultRow({ ...auswahl, selectedRow: 2, text: "Rheinpixel GmbH" })).toBe(2);
     expect(defaultRow(auswahl)).toBe(-1);
     // Der gewählte Eintrag steht außerhalb der begrenzten Liste
@@ -104,7 +104,7 @@ describe("defaultRow", () => {
     expect(defaultRow({ ...auswahl, typed: true, text: "   ", selectedRow: 1 })).toBe(-1);
   });
 
-  it("bleibt ohne Treffer und bei freier Eingabe ohne Vorgabe", () => {
+  it("bleibt noMod Treffer und bei freier Eingabe noMod Vorgabe", () => {
     expect(defaultRow({ ...auswahl, typed: true, text: "xyz", rows: 0 })).toBe(-1);
     expect(defaultRow({ ...auswahl, freeText: true, typed: true, text: "Beratung" })).toBe(-1);
   });
@@ -121,7 +121,7 @@ describe("moveActive", () => {
     expect(moveActive(0, 3, "ArrowUp")).toBe(2);
   });
 
-  it("bleibt ohne Einträge außerhalb der Liste", () => {
+  it("bleibt noMod Einträge außerhalb der Liste", () => {
     expect(moveActive(-1, 0, "ArrowDown")).toBe(-1);
     expect(moveActive(-1, 0, "ArrowUp")).toBe(-1);
   });
@@ -146,7 +146,7 @@ describe("listKey", () => {
     }
   });
 
-  it("übernimmt mit Enter die aktive Zeile, auch die zum Anlegen; ohne aktive schließt es; beides schickt das Formular nicht ab", () => {
+  it("übernimmt mit Enter die aktive Zeile, auch die zum Anlegen; noMod aktive schließt es; beides schickt das Formular nicht ab", () => {
     expect(listKey("Enter", false, offen)).toEqual({ action: "commit", row: 1, prevent: true });
     expect(listKey("Enter", false, { ...offen, active: 3 })).toEqual({ action: "commit", row: 3, prevent: true });
     expect(listKey("Enter", false, { ...offen, active: -1 })).toEqual({ action: "close", prevent: true });
@@ -169,24 +169,24 @@ describe("listKey", () => {
   });
 });
 
-describe("blattFeldTaste: Feld am Handy, das nur das Blatt öffnet", () => {
-  const ohne = { alt: false, ctrl: false, meta: false };
+describe("sheetFieldKey: Feld am Handy, das nur das Blatt öffnet", () => {
+  const noMod = { alt: false, ctrl: false, meta: false };
 
   it("öffnet mit einem Zeichen und beginnt die Suche damit", () => {
-    expect(blattFeldTaste("N", ohne)).toEqual({ zeichen: "N" });
-    expect(blattFeldTaste("ä", ohne)).toEqual({ zeichen: "ä" });
+    expect(sheetFieldKey("N", noMod)).toEqual({ char: "N" });
+    expect(sheetFieldKey("ä", noMod)).toEqual({ char: "ä" });
   });
 
-  it("öffnet mit Pfeilen, Enter und Leertaste ohne Zeichen, wie die Auswahl", () => {
-    expect(blattFeldTaste("ArrowDown", ohne)).toEqual({});
-    expect(blattFeldTaste("ArrowUp", { ...ohne, alt: true })).toEqual({});
-    expect(blattFeldTaste("Enter", ohne)).toEqual({});
-    expect(blattFeldTaste(" ", ohne)).toEqual({});
+  it("öffnet mit Pfeilen, Enter und Leertaste noMod Zeichen, wie die Auswahl", () => {
+    expect(sheetFieldKey("ArrowDown", noMod)).toEqual({});
+    expect(sheetFieldKey("ArrowUp", { ...noMod, alt: true })).toEqual({});
+    expect(sheetFieldKey("Enter", noMod)).toEqual({});
+    expect(sheetFieldKey(" ", noMod)).toEqual({});
   });
 
   it("lässt Tab und Kürzel mit Strg oder Befehlstaste durch", () => {
-    expect(blattFeldTaste("Tab", ohne)).toBeNull();
-    expect(blattFeldTaste("a", { ...ohne, ctrl: true })).toBeNull();
-    expect(blattFeldTaste("v", { ...ohne, meta: true })).toBeNull();
+    expect(sheetFieldKey("Tab", noMod)).toBeNull();
+    expect(sheetFieldKey("a", { ...noMod, ctrl: true })).toBeNull();
+    expect(sheetFieldKey("v", { ...noMod, meta: true })).toBeNull();
   });
 });

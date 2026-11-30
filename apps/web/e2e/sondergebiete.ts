@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { gehe, kundeWaehlen, landWaehlen } from "./einrichtung.ts";
-import { auswaehlen } from "./auswahl.ts";
+import { pickOption } from "./pick-option.ts";
 import { TAX_TREATMENTS } from "@haben/core";
 
 /** Die PLZ erklärt das Sondergebiet; die ausdrücklich gewählte Behandlung bleibt in beiden Editoren erhalten. */
@@ -24,7 +24,7 @@ export async function sondergebietePruefen(page: Page) {
   for (const route of ["/rechnungen/neu", "/angebote/neu"]) {
     await gehe(page, route);
     const treatment = page.getByLabel("Umsatzsteuer", { exact: true });
-    await auswaehlen(treatment, TAX_TREATMENTS.ig_lieferung.label);
+    await pickOption(treatment, TAX_TREATMENTS.ig_lieferung.label);
     await kundeWaehlen(page, `${name} · Santa Cruz de Tenerife`);
     await expect(hint).toBeVisible();
     await expect(treatment).toHaveAccessibleDescription(/Kanarische Inseln: umsatzsteuerlich Drittland/);
@@ -68,7 +68,7 @@ export async function sondergebietsLeistungsortPruefen(page: Page) {
     const series = route.includes("wiederkehrend");
     await gehe(page, route);
     await kundeWaehlen(page, `${name} · Berlin`);
-    await auswaehlen(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.drittland.label);
+    await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.drittland.label);
     const country = page.getByLabel("Land des tatsächlichen Leistungsorts");
     const postalCode = page.getByLabel("PLZ des tatsächlichen Leistungsorts (optional)");
     const confirmation = page.getByLabel("Ausländische Umsatzsteuer", { exact: true });

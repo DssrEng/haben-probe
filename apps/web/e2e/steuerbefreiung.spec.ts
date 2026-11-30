@@ -3,12 +3,12 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { day, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, freitextEintragen, gehe, kundeWaehlen, landWaehlen } from "./einrichtung.ts";
+import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, enterFreeText, gehe, kundeWaehlen, landWaehlen } from "./einrichtung.ts";
 import { HANDY, sichtbar } from "./kopfzeile.ts";
-import { auswaehlen, perTastaturAuswaehlen } from "./auswahl.ts";
+import { pickOption, pickOptionByKeyboard } from "./pick-option.ts";
 
 /** Ein Handy mit Touch und ohne Maus: `hover: none` wie auf echten Geräten */
-const HANDY_KONTEXT = { viewport: HANDY, isMobile: true, hasTouch: true };
+const MOBILE_CONTEXT = { viewport: HANDY, isMobile: true, hasTouch: true };
 
 /**
  * Eigener Durchlauf zu #433: frische KU-Firma ohne bestehende Buchungen einrichten, getrennt von der
@@ -91,7 +91,7 @@ async function newDraft(editor: Editor) {
     await page.getByLabel("Bezeichnung", { exact: true }).fill(`Steuerprobe ${token}`);
     await page.getByLabel("Nächste Rechnung am").fill(day(10));
   }
-  await freitextEintragen(page.getByLabel("Beschreibung Position 1", { exact: true }), `Testleistung ${token}`);
+  await enterFreeText(page.getByLabel("Beschreibung Position 1", { exact: true }), `Testleistung ${token}`);
   await page.getByLabel("Menge Position 1", { exact: true }).fill("1");
   await page.getByLabel(/Einzelpreis Position 1/).fill("123,45");
   await expect(page.getByLabel("Umsatzsteuer", { exact: true })).toHaveText(TAX_TREATMENTS.kleinunternehmer.label);
@@ -123,7 +123,7 @@ for (const editor of editors) {
   ] as const) {
     test(`${editor.kind}: KU-Befreiung ${provision} speichern, erneut öffnen und Vorschau`, async () => {
       await newDraft(editor);
-      await auswaehlen(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.steuerfrei.label);
+      await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.steuerfrei.label);
       await expect(page.getByLabel("Umsatzsteuer", { exact: true })).toHaveAccessibleDescription(
         /§ 4 UStG.*Die Kleinunternehmerregelung lässt eine eigene Befreiung/,
       );
@@ -140,21 +140,21 @@ for (const editor of editors) {
 }
 
 /** Text als RegExp, die ihn wörtlich irgendwo in der Beschreibung findet */
-const wortlaut = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+const literal = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 
 /**
  * Abstand in px zwischen der Mitte des Symbols vor dem Grund und der Mitte der Großbuchstaben in der ersten Zeile des
  * Grunds: Grundlinie minus halbe Versalhöhe, gemessen mit einem leeren Element der Höhe 1cap auf der Grundlinie.
  */
-async function symbolVersatz(zeile: Locator): Promise<number> {
-  return zeile.locator(".optionsliste-grund").evaluate((grund) => {
-    const symbol = grund.querySelector("svg")!.getBoundingClientRect();
-    const text = grund.lastElementChild!;
-    const mass = document.createElement("span");
-    mass.style.cssText = "display: inline-block; width: 0; height: 1cap; vertical-align: baseline";
-    text.prepend(mass);
-    const cap = mass.getBoundingClientRect();
-    mass.remove();
+async function iconOffset(row: Locator): Promise<number> {
+  return row.locator(".option-list-reason").evaluate((reason) => {
+    const symbol = reason.querySelector("svg")!.getBoundingClientRect();
+    const text = reason.lastElementChild!;
+    const marker = document.createElement("span");
+    marker.style.cssText = "display: inline-block; width: 0; height: 1cap; vertical-align: baseline";
+    text.prepend(marker);
+    const cap = marker.getBoundingClientRect();
+    marker.remove();
     return Math.abs(symbol.top + symbol.height / 2 - (cap.bottom - cap.height / 2));
   });
 }
@@ -167,97 +167,97 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Ausgeschlossenes ge
     await tx`update invoices set tax_treatment = 'ig_lieferung', tax_details = null where id = ${id}`;
   });
   await page.reload({ waitUntil: "networkidle" });
-  const ig = TAX_TREATMENTS.ig_lieferung.label;
-  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-  const ku = TAX_TREATMENTS.kleinunternehmer.label;
-  const aktiv = async () => page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`);
-  const grund = outgoingTaxIssues("ig_lieferung", null, true)[0]!;
-  await expect(feld).toHaveAttribute("aria-haspopup", "listbox");
+  const igLabel = TAX_TREATMENTS.ig_lieferung.label;
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const kuLabel = TAX_TREATMENTS.kleinunternehmer.label;
+  const active = async () => page.locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`);
+  const reason = outgoingTaxIssues("ig_lieferung", null, true)[0]!;
+  await expect(field).toHaveAttribute("aria-haspopup", "listbox");
   // Schon geschlossen ist das Feld ungültig, der Fehler steht direkt darunter, im Wortlaut des Grunds in der Liste
-  await expect(feld).toHaveAttribute("aria-invalid", "true");
-  await expect(feld).toHaveAccessibleDescription(wortlaut(grund));
-  await feld.click();
-  const liste = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
-  for (const gruppe of ["Inland", "EU", "Außerhalb der EU"]) await expect(liste.getByRole("group", { name: gruppe, exact: true })).toBeVisible();
-  await expect(liste.getByRole("option", { name: ku, exact: true })).toHaveAccessibleDescription(
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAccessibleDescription(literal(reason));
+  await field.click();
+  const optionList = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
+  for (const group of ["Inland", "EU", "Außerhalb der EU"]) await expect(optionList.getByRole("group", { name: group, exact: true })).toBeVisible();
+  await expect(optionList.getByRole("option", { name: kuLabel, exact: true })).toHaveAccessibleDescription(
     "Die Rechnung weist keine Umsatzsteuer aus, weil du die Kleinunternehmerregelung nutzt.",
   );
   // Was die Firmeneinstellung ausschließt, steht gesperrt mit Grund da, damit man es findet und weiß, warum
   for (const aus of ["regulaer", "bauleistung_13b", "ausfuhr"] as const) {
-    const option = liste.getByRole("option", { name: TAX_TREATMENTS[aus].label, exact: true });
+    const option = optionList.getByRole("option", { name: TAX_TREATMENTS[aus].label, exact: true });
     await expect(option).toHaveAttribute("aria-disabled", "true");
-    await expect(option).toHaveAccessibleDescription(wortlaut(`Hinweis: ${outgoingTaxIssues(aus, null, true)[0]}`));
+    await expect(option).toHaveAccessibleDescription(literal(`Hinweis: ${outgoingTaxIssues(aus, null, true)[0]}`));
   }
-  const alt = liste.getByRole("option", { name: ig, exact: true });
-  await expect(alt).toHaveAttribute("aria-selected", "true");
-  await expect(alt).toHaveAttribute("aria-disabled", "true");
+  const oldOption = optionList.getByRole("option", { name: igLabel, exact: true });
+  await expect(oldOption).toHaveAttribute("aria-selected", "true");
+  await expect(oldOption).toHaveAttribute("aria-disabled", "true");
   // Der Grund wird als Hinweis vorgelesen, abgesetzt von der Beschreibung
-  await expect(alt).toHaveAccessibleDescription(
-    `Ware an ein Unternehmen mit USt\u2011IdNr. in einem anderen EU-Land, steuerfrei mit Nachweis der Lieferung. Hinweis: ${grund}`,
+  await expect(oldOption).toHaveAccessibleDescription(
+    `Ware an ein Unternehmen mit USt\u2011IdNr. in einem anderen EU-Land, steuerfrei mit Nachweis der Lieferung. Hinweis: ${reason}`,
   );
   // Der Grund steht grau wie die Beschreibung, nicht in Warnfarbe
-  const zeile = liste.locator(".combobox-option.gesperrt").filter({ hasText: ig });
-  await expect(zeile).toHaveCount(1);
-  const farbe = (klasse: string) => zeile.locator(klasse).evaluate((el) => getComputedStyle(el).color);
-  expect(await farbe(".optionsliste-grund")).toBe(await farbe(".optionsliste-beschreibung"));
-  expect(await symbolVersatz(zeile)).toBeLessThanOrEqual(1);
+  const row = optionList.locator(".combobox-option.disabled").filter({ hasText: igLabel });
+  await expect(row).toHaveCount(1);
+  const colorOf = (selector: string) => row.locator(selector).evaluate((el) => getComputedStyle(el).color);
+  expect(await colorOf(".option-list-reason")).toBe(await colorOf(".option-list-description"));
+  expect(await iconOffset(row)).toBeLessThanOrEqual(1);
   // Schmal bricht der Grund zweizeilig um; das Symbol bleibt an der ersten Zeile. Schmal ist das Feld, nicht das Fenster:
   // Bis 640px wäre die Liste ein Blatt in voller Breite (auswahl-blatt.spec.ts)
-  const einzeilig = (await zeile.locator(".optionsliste-grund").boundingBox())!.height;
-  await feld.evaluate((knopf) => {
-    (knopf.parentElement as HTMLElement).style.width = "240px";
+  const singleLine = (await row.locator(".option-list-reason").boundingBox())!.height;
+  await field.evaluate((button) => {
+    (button.parentElement as HTMLElement).style.width = "240px";
   });
-  await expect.poll(async () => (await zeile.locator(".optionsliste-grund").boundingBox())!.height).toBeGreaterThan(1.5 * einzeilig);
-  expect(await symbolVersatz(zeile)).toBeLessThanOrEqual(1);
-  await feld.evaluate((knopf) => {
-    (knopf.parentElement as HTMLElement).style.width = "";
+  await expect.poll(async () => (await row.locator(".option-list-reason").boundingBox())!.height).toBeGreaterThan(1.5 * singleLine);
+  expect(await iconOffset(row)).toBeLessThanOrEqual(1);
+  await field.evaluate((button) => {
+    (button.parentElement as HTMLElement).style.width = "";
   });
   expect(await axeVerstoesse(page)).toEqual([]);
 
   // Buchstaben springen zum Eintrag, kein Tastenkürzel der Seite greift („/“ öffnet sonst die Schnellsuche)
-  await feld.press("/");
+  await field.press("/");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(liste).toBeVisible();
+  await expect(optionList).toBeVisible();
 
   // Ein gesperrter Eintrag lässt sich ansehen, aber nicht wählen
-  await alt.click({ force: true });
-  await expect(liste).toBeVisible();
-  await expect(feld).toHaveText(ig);
+  await oldOption.click({ force: true });
+  await expect(optionList).toBeVisible();
+  await expect(field).toHaveText(igLabel);
 
   // Esc schließt ohne Übernahme, der Fokus bleibt am Knopf
-  await feld.press("End");
-  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.ausfuhr.label);
-  await feld.press("Escape");
-  await expect(liste).toHaveCount(0);
-  await expect(feld).toHaveText(ig);
-  await expect(feld).toBeFocused();
+  await field.press("End");
+  await expect(await active()).toHaveAccessibleName(TAX_TREATMENTS.ausfuhr.label);
+  await field.press("Escape");
+  await expect(optionList).toHaveCount(0);
+  await expect(field).toHaveText(igLabel);
+  await expect(field).toBeFocused();
 
   // Ein Buchstabe öffnet beim passenden Eintrag, Enter übernimmt
-  await feld.press("s");
-  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.steuerfrei.label);
-  await feld.press("Enter");
-  await expect(feld).toHaveText(TAX_TREATMENTS.steuerfrei.label);
+  await field.press("s");
+  await expect(await active()).toHaveAccessibleName(TAX_TREATMENTS.steuerfrei.label);
+  await field.press("Enter");
+  await expect(field).toHaveText(TAX_TREATMENTS.steuerfrei.label);
   await expect(page.getByLabel("Befreiungsvorschrift", { exact: true })).toBeVisible();
   // Danach ist das Feld gültig; der alte Wert bleibt gesperrt in der Liste
-  await expect(feld).not.toHaveAttribute("aria-invalid", "true");
-  await feld.click();
-  await expect(liste.getByRole("option", { name: ig, exact: true })).toHaveAttribute("aria-disabled", "true");
-  await feld.press("Escape");
-  await auswaehlen(feld, ku);
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await field.click();
+  await expect(optionList.getByRole("option", { name: igLabel, exact: true })).toHaveAttribute("aria-disabled", "true");
+  await field.press("Escape");
+  await pickOption(field, kuLabel);
 
   // Am unteren Rand des Fensters öffnet die Liste nach oben und bleibt ganz im Bild
-  await feld.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 24));
-  await feld.click();
-  const rahmen = (await liste.boundingBox())!;
-  const knopf = (await feld.boundingBox())!;
-  expect(rahmen.y + rahmen.height).toBeLessThanOrEqual(knopf.y);
-  expect(rahmen.y).toBeGreaterThanOrEqual(0);
+  await field.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 24));
+  await field.click();
+  const listBox = (await optionList.boundingBox())!;
+  const buttonBox = (await field.boundingBox())!;
+  expect(listBox.y + listBox.height).toBeLessThanOrEqual(buttonBox.y);
+  expect(listBox.y).toBeGreaterThanOrEqual(0);
   // Rollt die Seite bei offener Liste, bis unter dem Feld Platz ist, klappt sie nach unten und bleibt im Bild
-  await feld.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120));
-  await expect.poll(async () => (await liste.boundingBox())!.y).toBeGreaterThan((await feld.boundingBox())!.y);
-  const unten = (await liste.boundingBox())!;
-  expect(unten.y + unten.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-  await feld.press("Escape");
+  await field.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120));
+  await expect.poll(async () => (await optionList.boundingBox())!.y).toBeGreaterThan((await field.boundingBox())!.y);
+  const below = (await optionList.boundingBox())!;
+  expect(below.y + below.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await field.press("Escape");
   await actor(async (tx) => {
     await tx`update invoices set tax_treatment = 'kleinunternehmer' where id = ${id}`;
   });
@@ -265,162 +265,164 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Ausgeschlossenes ge
 
 test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertaste, Alt+Pfeil hoch und Tab", async () => {
   await newDraft(editors[0]);
-  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-  const aktiv = async () => page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`);
-  const steht = async (behandlung: keyof typeof TAX_TREATMENTS) => expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS[behandlung].label);
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const active = async () => page.locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`);
+  const expectActive = async (treatment: keyof typeof TAX_TREATMENTS) => expect(await active()).toHaveAccessibleName(TAX_TREATMENTS[treatment].label);
   // Als Kleinunternehmer: Inland (kleinunternehmer, steuerfrei, gesperrt regulaer und bauleistung_13b),
   // EU (reverse_charge, eu_sonstige, gesperrt ig_lieferung), außerhalb (drittland, gesperrt ausfuhr)
-  await feld.focus();
-  await feld.press("ArrowDown");
-  await steht("kleinunternehmer");
-  await feld.press("ArrowDown");
-  await steht("steuerfrei");
-  await feld.press("End");
-  await steht("ausfuhr");
-  await feld.press("ArrowDown");
-  await steht("kleinunternehmer");
-  await feld.press("ArrowUp");
-  await steht("ausfuhr");
-  await feld.press("PageUp");
-  await steht("kleinunternehmer");
-  await feld.press("PageDown");
-  await steht("ausfuhr");
-  await feld.press("Home");
-  await steht("kleinunternehmer");
-  await feld.press("ArrowDown");
-  await feld.press(" ");
-  await expect(feld).toHaveText(TAX_TREATMENTS.steuerfrei.label);
-  await expect(feld).toHaveAttribute("aria-expanded", "false");
+  await field.focus();
+  await field.press("ArrowDown");
+  await expectActive("kleinunternehmer");
+  await field.press("ArrowDown");
+  await expectActive("steuerfrei");
+  await field.press("End");
+  await expectActive("ausfuhr");
+  await field.press("ArrowDown");
+  await expectActive("kleinunternehmer");
+  await field.press("ArrowUp");
+  await expectActive("ausfuhr");
+  await field.press("PageUp");
+  await expectActive("kleinunternehmer");
+  await field.press("PageDown");
+  await expectActive("ausfuhr");
+  await field.press("Home");
+  await expectActive("kleinunternehmer");
+  await field.press("ArrowDown");
+  await field.press(" ");
+  await expect(field).toHaveText(TAX_TREATMENTS.steuerfrei.label);
+  await expect(field).toHaveAttribute("aria-expanded", "false");
 
-  await feld.press("ArrowUp");
-  await steht("steuerfrei");
-  await feld.press("ArrowUp");
-  await feld.press("Alt+ArrowUp");
-  await expect(feld).toHaveText(TAX_TREATMENTS.kleinunternehmer.label);
-  await expect(feld).toHaveAttribute("aria-expanded", "false");
+  await field.press("ArrowUp");
+  await expectActive("steuerfrei");
+  await field.press("ArrowUp");
+  await field.press("Alt+ArrowUp");
+  await expect(field).toHaveText(TAX_TREATMENTS.kleinunternehmer.label);
+  await expect(field).toHaveAttribute("aria-expanded", "false");
 
   // Über gesperrte Einträge und die Gruppengrenze hinweg
-  await feld.press("Enter");
-  for (const behandlung of ["steuerfrei", "regulaer", "bauleistung_13b", "reverse_charge"] as const) {
-    await feld.press("ArrowDown");
-    await steht(behandlung);
+  await field.press("Enter");
+  for (const treatment of ["steuerfrei", "regulaer", "bauleistung_13b", "reverse_charge"] as const) {
+    await field.press("ArrowDown");
+    await expectActive(treatment);
   }
-  await feld.press("Tab");
-  await expect(feld).toHaveText(TAX_TREATMENTS.reverse_charge.label);
-  await expect(feld).not.toBeFocused();
+  await field.press("Tab");
+  await expect(field).toHaveText(TAX_TREATMENTS.reverse_charge.label);
+  await expect(field).not.toBeFocused();
   // Die Leertaste wählt beim Drücken; auch das Loslassen ist abgefangen, sonst löste ein Browser noch einen Klick aus
-  expect(await feld.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true, cancelable: true })))).toBe(false);
-  await auswaehlen(feld, TAX_TREATMENTS.kleinunternehmer.label);
+  expect(await field.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true, cancelable: true })))).toBe(false);
+  await pickOption(field, TAX_TREATMENTS.kleinunternehmer.label);
 });
 
 test("Auswahl Umsatzsteuer: Fokusring am aktiven Eintrag nur per Tastatur, mit der Maus nur die Tönung", async () => {
   await newDraft(editors[0]);
-  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-  const liste = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const optionList = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
   const ring = async () =>
-    page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`).evaluate((el) => {
-      const zeile = getComputedStyle(el.closest(".combobox-option")!);
-      return `${zeile.outlineStyle} ${zeile.outlineWidth} ${zeile.outlineOffset} ${zeile.boxShadow}`;
+    page.locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`).evaluate((el) => {
+      const row = getComputedStyle(el.closest(".combobox-option")!);
+      return `${row.outlineStyle} ${row.outlineWidth} ${row.outlineOffset} ${row.boxShadow}`;
     });
-  await feld.focus();
-  await feld.press("ArrowDown");
-  await feld.press("ArrowDown");
+  await field.focus();
+  await field.press("ArrowDown");
+  await field.press("ArrowDown");
   // Wie :focus-visible, nach innen versetzt; kein Balken an einer Seite
   expect(await ring()).toBe("solid 2px -2px none");
-  const zeile = liste.locator(".combobox-option").filter({ hasText: TAX_TREATMENTS.reverse_charge.label });
-  await zeile.hover();
-  await expect(zeile).toHaveClass(/\bactive\b/);
+  const row = optionList.locator(".combobox-option").filter({ hasText: TAX_TREATMENTS.reverse_charge.label });
+  await row.hover();
+  await expect(row).toHaveClass(/\bactive\b/);
   expect(await ring()).toMatch(/^none \S+ \S+ none$/);
-  await feld.press("ArrowDown");
+  await field.press("ArrowDown");
   expect(await ring()).toBe("solid 2px -2px none");
-  await feld.press("Escape");
+  await field.press("Escape");
   // Mit der Maus geöffnet: nur die Tönung
-  await feld.click();
+  await field.click();
   expect(await ring()).toMatch(/^none \S+ \S+ none$/);
-  await feld.press("Escape");
+  await field.press("Escape");
 });
 
 test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach dem Öffnen per Klick", async () => {
   await newDraft(editors[0]);
-  const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+  const field = page.getByRole("combobox", { name: "Kunde", exact: true });
   const ring = async () =>
-    page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle);
+    page
+      .locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`)
+      .evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle);
   // Mit gewähltem Kunden öffnet ein Klick die Liste beim Kunden: aktiv, aber nur getönt
-  await feld.click();
-  await expect(feld).toHaveAttribute("aria-expanded", "true");
-  await expect(feld).toHaveAttribute("aria-activedescendant", /.+/);
+  await field.click();
+  await expect(field).toHaveAttribute("aria-expanded", "true");
+  await expect(field).toHaveAttribute("aria-activedescendant", /.+/);
   expect(await ring()).toBe("none");
   // Noch ohne Taste ist der aktive Treffer der gewählte Kunde (fett) und ungetönt: Getönt ist nur, was die Maus überfährt
-  const flaeche = (id: string) => page.locator(`[id="${id}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).backgroundColor);
-  const zeilen = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
-  const gewaehlt = (await feld.getAttribute("aria-activedescendant"))!;
-  const daneben = (await zeilen.evaluateAll((alle, aktiv) => alle.map((zeile) => zeile.id).filter((id) => id !== aktiv), gewaehlt))[0]!;
-  await page.locator(`[id="${daneben}"]`).hover();
-  expect(await flaeche(gewaehlt)).toBe("rgba(0, 0, 0, 0)");
-  expect(await flaeche(daneben)).not.toBe("rgba(0, 0, 0, 0)");
-  await feld.press("ArrowDown");
+  const backgroundOf = (id: string) => page.locator(`[id="${id}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).backgroundColor);
+  const rows = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
+  const selected = (await field.getAttribute("aria-activedescendant"))!;
+  const neighborId = (await rows.evaluateAll((total, active) => total.map((row) => row.id).filter((id) => id !== active), selected))[0]!;
+  await page.locator(`[id="${neighborId}"]`).hover();
+  expect(await backgroundOf(selected)).toBe("rgba(0, 0, 0, 0)");
+  expect(await backgroundOf(neighborId)).not.toBe("rgba(0, 0, 0, 0)");
+  await field.press("ArrowDown");
   expect(await ring()).toBe("solid");
   // Überfährt die Maus einen anderen Treffer, bleibt der aktive bei der Tastatur (#359) und behält den Ring: Er zeigt, was
   // Enter übernimmt, die überfahrene Zeile ist nur getönt
-  const treffer = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
-  expect(await treffer.count()).toBeGreaterThan(1);
-  const aktivId = await feld.getAttribute("aria-activedescendant");
-  const anderesId = (await treffer.evaluateAll((zeilen, aktiv) => zeilen.map((zeile) => zeile.id).filter((id) => id !== aktiv), aktivId))[0];
-  await page.locator(`[id="${anderesId}"]`).hover();
-  await expect(feld).toHaveAttribute("aria-activedescendant", aktivId!);
+  const hitRows = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
+  expect(await hitRows.count()).toBeGreaterThan(1);
+  const activeId = await field.getAttribute("aria-activedescendant");
+  const otherId = (await hitRows.evaluateAll((rows, active) => rows.map((row) => row.id).filter((id) => id !== active), activeId))[0];
+  await page.locator(`[id="${otherId}"]`).hover();
+  await expect(field).toHaveAttribute("aria-activedescendant", activeId!);
   expect(await ring()).toBe("solid");
-  expect(await page.locator(`[id="${anderesId}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle)).toBe("none");
-  await feld.press("Escape");
+  expect(await page.locator(`[id="${otherId}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle)).toBe("none");
+  await field.press("Escape");
   // Tab verlässt das Feld und übernimmt nie eine Zeile, über der nur die Maus stand: Der Kunde bleibt
-  const kunde = await feld.inputValue();
+  const customer = await field.inputValue();
   await page.getByRole("heading", { level: 1 }).click();
-  await feld.click();
-  const fremd = (
-    await treffer.evaluateAll((zeilen, aktiv) => zeilen.map((zeile) => zeile.id).filter((id) => id !== aktiv), await feld.getAttribute("aria-activedescendant"))
+  await field.click();
+  const strangerId = (
+    await hitRows.evaluateAll((rows, active) => rows.map((row) => row.id).filter((id) => id !== active), await field.getAttribute("aria-activedescendant"))
   )[0];
-  await page.locator(`[id="${fremd}"]`).hover();
-  await feld.press("Tab");
-  await expect(feld).toHaveValue(kunde);
+  await page.locator(`[id="${strangerId}"]`).hover();
+  await field.press("Tab");
+  await expect(field).toHaveValue(customer);
 });
 
 test("Auswahl Umsatzsteuer: Rollt die Liste per Tastatur unter dem ruhenden Zeiger, bleiben aktiver Eintrag und Fokusring bei der Tastatur (Safari)", async () => {
   await newDraft(editors[0]);
-  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-  const liste = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
-  const aktiv = async () => page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`);
-  const ring = async () => (await aktiv()).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle);
-  await feld.click();
-  const zeile = liste.locator(".combobox-option").filter({ hasText: TAX_TREATMENTS.steuerfrei.label });
-  await zeile.hover();
-  await expect(zeile).toHaveClass(/\bactive\b/);
-  const rand = (await zeile.boundingBox())!;
-  const zeiger = { x: rand.x + rand.width / 2, y: rand.y + rand.height / 2 };
-  await feld.press("ArrowDown");
-  await feld.press("ArrowDown");
-  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.bauleistung_13b.label);
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const optionList = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
+  const active = async () => page.locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`);
+  const ring = async () => (await active()).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).outlineStyle);
+  await field.click();
+  const row = optionList.locator(".combobox-option").filter({ hasText: TAX_TREATMENTS.steuerfrei.label });
+  await row.hover();
+  await expect(row).toHaveClass(/\bactive\b/);
+  const rect = (await row.boundingBox())!;
+  const pointer = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  await field.press("ArrowDown");
+  await field.press("ArrowDown");
+  await expect(await active()).toHaveAccessibleName(TAX_TREATMENTS.bauleistung_13b.label);
   // Safari (WebKit) meldet nach dem Rollen der Liste ein mousemove an der Stelle des ruhenden Zeigers, ohne dass sich
   // die Maus bewegt hat; hier nachgestellt, weil die CI nur Chromium hat
   await page.evaluate(
     ({ x, y }) => document.elementFromPoint(x, y)!.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, bubbles: true })),
-    zeiger,
+    pointer,
   );
   expect(await ring()).toBe("solid");
-  await expect(await aktiv()).toHaveAccessibleName(TAX_TREATMENTS.bauleistung_13b.label);
-  await feld.press("Escape");
+  await expect(await active()).toHaveAccessibleName(TAX_TREATMENTS.bauleistung_13b.label);
+  await field.press("Escape");
 });
 
 test("Auswahl Umsatzsteuer: Ändert sich die Fensterhöhe bei offener Liste, gilt ihre neue Höchsthöhe", async () => {
   await newDraft(editors[0]);
-  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-  const popup = page.locator(".auswahl .combobox-popup");
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const popup = page.locator(".select .combobox-popup");
   try {
-    await feld.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 80));
-    await feld.click();
+    await field.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 80));
+    await field.click();
     await expect(popup).toBeVisible();
     // Etwa ein Handy, das man dreht: höchstens 70dvh (styles.css), nicht die Grenze vom Öffnen
     await page.setViewportSize({ width: 1440, height: 560 });
     await expect.poll(async () => (await popup.boundingBox())!.height).toBeLessThanOrEqual(0.7 * 560 + 1);
-    await feld.press("Escape");
+    await field.press("Escape");
   } finally {
     await page.setViewportSize({ width: 1440, height: 1000 });
   }
@@ -429,68 +431,68 @@ test("Auswahl Umsatzsteuer: Ändert sich die Fensterhöhe bei offener Liste, gil
 test("Auswahl Umsatzsteuer: Am Handy bleibt keine getippte Zeile markiert, nur die aktive", async ({ browser }) => {
   // Touch ohne Maus: Der Browser meldet hover: none, hält :hover aber an der zuletzt getippten Stelle fest. Das erzwungene
   // :hover steht für diesen Rest; markieren darf dann nur die aktive Zeile
-  const handy = await browser.newContext({ ...HANDY_KONTEXT, storageState: await page.context().storageState() });
+  const mobile = await browser.newContext({ ...MOBILE_CONTEXT, storageState: await page.context().storageState() });
   try {
-    const seite = await handy.newPage();
-    await seite.goto(new URL(editors[0].route, page.url()).href, { waitUntil: "networkidle" });
-    const feld = seite.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-    await feld.click();
-    const zeile = seite
+    const mobilePage = await mobile.newPage();
+    await mobilePage.goto(new URL(editors[0].route, page.url()).href, { waitUntil: "networkidle" });
+    const field = mobilePage.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+    await field.click();
+    const row = mobilePage
       .getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })
       .locator(".combobox-option")
       .filter({ hasText: TAX_TREATMENTS.eu_sonstige.label });
-    await expect(zeile).not.toHaveClass(/\bactive\b/);
-    const id = await zeile.getByRole("option").getAttribute("id");
-    const cdp = await handy.newCDPSession(seite);
+    await expect(row).not.toHaveClass(/\bactive\b/);
+    const id = await row.getByRole("option").getAttribute("id");
+    const cdp = await mobile.newCDPSession(mobilePage);
     const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
     await cdp.send("CSS.enable");
     const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: `.combobox-option:has([id="${id}"])` });
     await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
-    expect(await zeile.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
-    await feld.press("Escape");
+    expect(await row.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    await field.press("Escape");
   } finally {
-    await handy.close();
+    await mobile.close();
   }
 });
 
 test("Auswahl Umsatzsteuer: In einem rollenden Bereich endet die Liste an dessen Rand", async () => {
   await newDraft(editors[0]);
-  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-  const popup = page.locator(".auswahl .combobox-popup");
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const popup = page.locator(".select .combobox-popup");
   // Wie die Spalte Gestaltung der Vorschau: ein Bereich, der selbst rollt und kürzer ist als das Fenster
-  const bereich = await feld.evaluate((el) => {
-    const stapel = el.closest(".stack")!.parentElement!;
-    Object.assign(stapel.style, { maxHeight: "360px", overflowY: "auto" });
-    stapel.scrollIntoView({ block: "center" });
-    stapel.scrollTop += el.getBoundingClientRect().top - stapel.getBoundingClientRect().top - 40;
-    return { top: stapel.getBoundingClientRect().top, bottom: stapel.getBoundingClientRect().bottom };
+  const area = await field.evaluate((el) => {
+    const stack = el.closest(".stack")!.parentElement!;
+    Object.assign(stack.style, { maxHeight: "360px", overflowY: "auto" });
+    stack.scrollIntoView({ block: "center" });
+    stack.scrollTop += el.getBoundingClientRect().top - stack.getBoundingClientRect().top - 40;
+    return { top: stack.getBoundingClientRect().top, bottom: stack.getBoundingClientRect().bottom };
   });
-  await feld.click();
+  await field.click();
   await expect(popup).toBeVisible();
-  const lage = (await popup.boundingBox())!;
-  expect(lage.y).toBeGreaterThanOrEqual(bereich.top);
-  expect(lage.y + lage.height).toBeLessThanOrEqual(bereich.bottom + 1);
-  await feld.press("Escape");
+  const position = (await popup.boundingBox())!;
+  expect(position.y).toBeGreaterThanOrEqual(area.top);
+  expect(position.y + position.height).toBeLessThanOrEqual(area.bottom + 1);
+  await field.press("Escape");
 });
 
 test("Auswahl Umsatzsteuer: axe bei offener Liste auch dunkel und am Handy", async () => {
-  const faelle = [
-    { modus: "dunkel", groesse: { width: 1440, height: 1000 } },
-    { modus: "hell", groesse: HANDY },
-    { modus: "dunkel", groesse: HANDY },
+  const cases = [
+    { mode: "dunkel", size: { width: 1440, height: 1000 } },
+    { mode: "hell", size: HANDY },
+    { mode: "dunkel", size: HANDY },
   ] as const;
   try {
-    for (const { modus, groesse } of faelle) {
-      await test.step(`${modus}, ${groesse.width}px`, async () => {
-        await page.setViewportSize(groesse);
-        await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+    for (const { mode, size } of cases) {
+      await test.step(`${mode}, ${size.width}px`, async () => {
+        await page.setViewportSize(size);
+        await page.evaluate((m) => localStorage.setItem("haben-modus", m), mode);
         await newDraft(editors[0]);
-        await expect(page.locator("html")).toHaveAttribute("data-mode", modus === "dunkel" ? "dark" : "light");
-        const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-        await feld.click();
+        await expect(page.locator("html")).toHaveAttribute("data-mode", mode === "dunkel" ? "dark" : "light");
+        const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+        await field.click();
         await expect(page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })).toBeVisible();
         expect(await axeVerstoesse(page)).toEqual([]);
-        await feld.press("Escape");
+        await field.press("Escape");
       });
     }
   } finally {
@@ -501,37 +503,37 @@ test("Auswahl Umsatzsteuer: axe bei offener Liste auch dunkel und am Handy", asy
 
 test("Auswahl Umsatzsteuer: Klick daneben schließt die Liste, auch wenn der Klick den Knopf nicht fokussiert (Safari)", async () => {
   await newDraft(editors[0]);
-  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
   // Safari am Mac und auf dem iPhone fokussieren Knöpfe beim Klick nicht (DocumentPreview.tsx); so ein Klick, ohne Fokus
-  await feld.dispatchEvent("click");
-  await expect(feld).toHaveAttribute("aria-expanded", "true");
+  await field.dispatchEvent("click");
+  await expect(field).toHaveAttribute("aria-expanded", "true");
   // Die Auswahl holt sich den Fokus selbst, damit Tasten und Blur sie erreichen
-  await expect(feld).toBeFocused();
+  await expect(field).toBeFocused();
   // Tipp daneben auf etwas, das keinen Fokus nimmt: iOS meldet dann kein blur, nur pointerdown
   await page.getByRole("heading", { level: 1 }).dispatchEvent("pointerdown");
-  await expect(feld).toHaveAttribute("aria-expanded", "false");
+  await expect(field).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })).toHaveCount(0);
   // Klick daneben auf die Überschrift der Seite, wie bei <select>
-  await feld.dispatchEvent("click");
+  await field.dispatchEvent("click");
   await page.getByRole("heading", { level: 1 }).click();
-  await expect(feld).toHaveAttribute("aria-expanded", "false");
+  await expect(field).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })).toHaveCount(0);
 });
 
 test("Auswahl Umsatzsteuer: denselben Eintrag noch einmal wählen behält die Befreiungsvorschrift", async () => {
   await newDraft(editors[0]);
-  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
-  await auswaehlen(feld, TAX_TREATMENTS.steuerfrei.label);
-  const vorschrift = page.getByLabel("Befreiungsvorschrift", { exact: true });
-  await vorschrift.selectOption("21");
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  await pickOption(field, TAX_TREATMENTS.steuerfrei.label);
+  const provisionField = page.getByLabel("Befreiungsvorschrift", { exact: true });
+  await provisionField.selectOption("21");
   // Wie bei <select> ist das keine Änderung: Vorschrift und Hinweis bleiben, per Maus und per Enter
-  await auswaehlen(feld, TAX_TREATMENTS.steuerfrei.label);
-  await expect(vorschrift).toHaveValue("21");
-  await feld.press("Enter");
-  await feld.press("Enter");
-  await expect(feld).toHaveAttribute("aria-expanded", "false");
-  await expect(vorschrift).toHaveValue("21");
-  await auswaehlen(feld, TAX_TREATMENTS.kleinunternehmer.label);
+  await pickOption(field, TAX_TREATMENTS.steuerfrei.label);
+  await expect(provisionField).toHaveValue("21");
+  await field.press("Enter");
+  await field.press("Enter");
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  await expect(provisionField).toHaveValue("21");
+  await pickOption(field, TAX_TREATMENTS.kleinunternehmer.label);
 });
 
 test("Alte Befreiungstexte bleiben in Rechnung, Angebot und Serie ausdrücklich ungeklärt", async () => {
@@ -561,7 +563,7 @@ test("EU-Ausland verlangt Leistungsort und ausdrückliche Bestätigung ohne ausl
     await test.step(editor.kind, async () => {
       await newDraft(editor);
       // Die österreichische Anschrift hat die Steuerbehandlung nicht selbst auf Ausland gesetzt.
-      await auswaehlen(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.eu_sonstige.label);
+      await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.eu_sonstige.label);
       await taxActionRejected(editor);
       await page.getByLabel("Land des tatsächlichen Leistungsorts").fill("AT");
       await expect(page.getByLabel("Ausländische Umsatzsteuer", { exact: true })).toHaveValue("");
@@ -596,7 +598,7 @@ test("Handy: neue Steuerfelder per Tastatur, Speichern und Vorschau ohne horizon
     for (const editor of editors) {
       await test.step(editor.kind, async () => {
         await newDraft(editor);
-        await perTastaturAuswaehlen(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.steuerfrei.label);
+        await pickOptionByKeyboard(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.steuerfrei.label);
         await page.keyboard.press("Tab");
         const provision = page.getByLabel("Befreiungsvorschrift", { exact: true });
         await expect(provision).toBeFocused();
@@ -656,7 +658,7 @@ test("Gesamtumsatz: bekannte Einnahme, eigene Befreiungen und unbekannter histor
     await page.getByLabel("Rechnungsdatum", { exact: true }).fill(day(0));
     await page.getByLabel("Beschreibung Position 1", { exact: true }).fill(`${label} ${token}`);
     await page.getByLabel(/Einzelpreis Position 1/).fill(formatDecimal(amount));
-    await auswaehlen(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS[provision ? "steuerfrei" : "eu_sonstige"].label);
+    await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS[provision ? "steuerfrei" : "eu_sonstige"].label);
     if (provision) await page.getByLabel("Befreiungsvorschrift", { exact: true }).selectOption(provision);
     else {
       await page.getByLabel("Land des tatsächlichen Leistungsorts").fill("AT");

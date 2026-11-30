@@ -1,11 +1,11 @@
 import { type ChangeEvent, type KeyboardEvent, type ReactNode, type RefObject, useId, useRef } from "react";
 import type { ComboboxCreate, ComboboxOption, SearchResult } from "../lib/combobox.ts";
-import { useComboboxListe } from "../lib/use-combobox-liste.ts";
-import { useLabelKlick } from "../lib/use-label-klick.ts";
+import { useComboboxList } from "../lib/use-combobox-list.ts";
+import { useLabelClick } from "../lib/use-label-click.ts";
 import { Icon } from "./Icon.tsx";
-import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
-import { feldnameVon, OptionsBlatt, useBlatt } from "./OptionsBlatt.tsx";
-import { type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
+import { FieldEnd, fieldEndStyle } from "./FieldEnd.tsx";
+import { fieldNameOf, OptionSheet, useSheet } from "./OptionSheet.tsx";
+import { type OptionItem, OptionList, optionId } from "./OptionList.tsx";
 
 export type { ComboboxCreate, ComboboxOption } from "../lib/combobox.ts";
 
@@ -23,8 +23,8 @@ const CREATE_KEY = "\u0000anlegen";
  *
  * Gesucht wird nur bei offener Liste (search), denn der Editor rendert bei jedem Tastendruck alle Positionen neu.
  *
- * Am Handy (`useBlatt`) ist das Feld nur der Auslöser: Ein Tipp öffnet ein Blatt mit dem Suchfeld oben und den Treffern
- * darunter (`OptionsBlatt`); das Suchfeld ist dann die Combobox, das Feld bleibt ohne Tastatur (`inputMode="none"`).
+ * Am Handy (`useSheet`) ist das Feld nur der Auslöser: Ein Tipp öffnet ein Blatt mit dem Suchfeld oben und den Treffern
+ * darunter (`OptionSheet`); das Suchfeld ist dann die Combobox, das Feld bleibt ohne Tastatur (`inputMode="none"`).
  */
 export function Combobox<T>({
   id,
@@ -45,7 +45,7 @@ export function Combobox<T>({
   className = "",
   onBlur,
   onKeyDown: afterKey,
-  symbole = [],
+  icons = [],
 }: {
   id?: string;
   /** Zugänglicher Name, wenn kein <label htmlFor> zum Feld gehört */
@@ -67,139 +67,139 @@ export function Combobox<T>({
   onBlur?: () => void;
   /** Taste, die die Liste nicht selbst verbraucht hat, etwa Enter bei geschlossener Liste, bevor es das Formular abschickt */
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
-  /** Symbolknöpfe im Feld vor dem Pfeil (`FeldSymbol`) */
-  symbole?: ReactNode[];
+  /** Symbolknöpfe im Feld vor dem Pfeil (`FieldIcon`) */
+  icons?: ReactNode[];
 }) {
   const listId = useId();
-  const blattId = useId();
-  const blatt = useBlatt();
-  const feld = useRef<HTMLInputElement>(null);
-  const suche = useRef<HTMLInputElement>(null);
-  const vomLabel = useLabelKlick(id);
-  const liste = useComboboxListe({ listId, blatt, value, onInput, search, describe, onPick, create, freeText, commitOnTab, afterKey, onBlur });
-  const { open, active, expanded, tastatur } = liste;
+  const sheetId = useId();
+  const sheet = useSheet();
+  const field = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const vomLabel = useLabelClick(id);
+  const list = useComboboxList({ listId, sheet, value, onInput, search, describe, onPick, create, freeText, commitOnTab, afterKey, onBlur });
+  const { open, active, expanded, keyboard } = list;
 
-  const feldname = open ? feldnameVon(id, label) : "";
-  const aktivId = expanded && active >= 0 ? optionId(listId, active) : undefined;
-  const treffer = liste.popup && (
+  const fieldName = open ? fieldNameOf(id, label) : "";
+  const activeId = expanded && active >= 0 ? optionId(listId, active) : undefined;
+  const hitList = list.popup && (
     <ComboboxPopup
-      {...{ listId, active, tastatur, freeText }}
-      options={liste.options}
-      createRow={liste.createRow}
-      total={liste.total}
-      commit={liste.commit}
-      haken={blatt}
+      {...{ listId, active, keyboard, freeText }}
+      options={list.options}
+      createRow={list.createRow}
+      total={list.total}
+      commit={list.commit}
+      checkmark={sheet}
     />
   );
 
   return (
-    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)}>
+    <div className={`combobox${className ? ` ${className}` : ""}`} style={fieldEndStyle(icons)}>
       <input
         id={id}
         role="combobox"
         aria-label={label}
-        ref={feld}
-        aria-autocomplete={blatt ? undefined : "list"}
-        aria-haspopup={blatt ? "dialog" : undefined}
-        aria-expanded={blatt ? open : expanded}
-        aria-controls={blatt ? (open ? blattId : undefined) : expanded ? listId : undefined}
-        aria-activedescendant={blatt ? undefined : aktivId}
+        ref={field}
+        aria-autocomplete={sheet ? undefined : "list"}
+        aria-haspopup={sheet ? "dialog" : undefined}
+        aria-expanded={sheet ? open : expanded}
+        aria-controls={sheet ? (open ? sheetId : undefined) : expanded ? listId : undefined}
+        aria-activedescendant={sheet ? undefined : activeId}
         aria-describedby={describedBy}
         aria-invalid={invalid}
         autoComplete="off"
         // Am Handy tippt man im Blatt; das Feld öffnet keine Tastatur. inputMode statt readOnly, sonst sagte der Screenreader
-        // „schreibgeschützt“; Zeichen leitet onBlattFeldTaste ins Blatt
-        inputMode={blatt ? "none" : undefined}
+        // „schreibgeschützt“; Zeichen leitet onSheetFieldKey ins Blatt
+        inputMode={sheet ? "none" : undefined}
         value={value}
         placeholder={placeholder}
         disabled={disabled}
         required={required}
-        onChange={liste.tippen}
-        onKeyDown={blatt ? liste.onBlattFeldTaste : liste.onKeyDown}
-        onMouseDown={liste.imFeldGedrueckt}
+        onChange={list.onType}
+        onKeyDown={sheet ? list.onSheetFieldKey : list.onKeyDown}
+        onMouseDown={list.pressedInField}
         onClick={(event) => {
-          const ausFeld = liste.klickAusFeld();
+          const ausFeld = list.clickFromField();
           const ausLabel = vomLabel.current;
           vomLabel.current = false;
           // Am Desktop öffnet nur ein Klick ins Feld, sonst tippt man. Im Blatt öffnet jeder Klick außer dem aufs Label, auch
           // die Standardaktion eines Screenreaders (TalkBack) ohne Maustaste: Das Feld öffnet keine Tastatur zum Tippen
-          if (open || (blatt ? ausLabel : !ausFeld)) return;
-          liste.oeffnen();
+          if (open || (sheet ? ausLabel : !ausFeld)) return;
+          list.openList();
           // Im Klick, nicht beim Fokus: Sonst setzt der Browser die Einfügemarke gleich wieder und die Markierung ist weg.
           // Freier Text bleibt unmarkiert, ein Klick dort heißt meist: an dieser Stelle weiterschreiben
-          if (!freeText && !blatt) event.currentTarget.select();
+          if (!freeText && !sheet) event.currentTarget.select();
         }}
         onBlur={() => {
           // Der Fokus geht ins Blatt; wirklich verlassen wird das Feld erst danach
-          if (blatt && open) return;
-          liste.close();
+          if (sheet && open) return;
+          list.close();
           onBlur?.();
         }}
       />
-      <FeldEnde symbole={symbole} />
-      {blatt && treffer ? (
-        <ComboboxBlatt
-          id={blattId}
-          {...{ feldname, suche, feld, value, placeholder, aktivId }}
-          onKeyDown={liste.onKeyDown}
+      <FieldEnd icons={icons} />
+      {sheet && hitList ? (
+        <ComboboxSheet
+          id={sheetId}
+          {...{ fieldName, searchRef, field, value, placeholder, activeId }}
+          onKeyDown={list.onKeyDown}
           listId={expanded ? listId : undefined}
-          markieren={!freeText && !liste.typed}
-          onChange={liste.tippen}
-          onSchliessen={liste.abbrechen}
+          selectOnFocus={!freeText && !list.typed}
+          onChange={list.onType}
+          onClose={list.cancel}
         >
-          {treffer}
-        </ComboboxBlatt>
+          {hitList}
+        </ComboboxSheet>
       ) : (
-        treffer
+        hitList
       )}
     </div>
   );
 }
 
 /** Das Blatt der Combobox am Handy: oben das Suchfeld, das dort die Combobox ist; das Feld auf der Seite öffnet es nur */
-function ComboboxBlatt({
+function ComboboxSheet({
   id,
-  feldname,
-  suche,
-  feld,
+  fieldName,
+  searchRef,
+  field,
   listId,
-  aktivId,
+  activeId,
   value,
   placeholder,
-  markieren,
+  selectOnFocus,
   onChange,
   onKeyDown,
-  onSchliessen,
+  onClose,
   children,
 }: {
   id: string;
-  feldname: string;
-  suche: RefObject<HTMLInputElement | null>;
-  feld: RefObject<HTMLInputElement | null>;
+  fieldName: string;
+  searchRef: RefObject<HTMLInputElement | null>;
+  field: RefObject<HTMLInputElement | null>;
   /** id der Liste, solange sie Zeilen hat */
   listId: string | undefined;
-  aktivId: string | undefined;
+  activeId: string | undefined;
   value: string;
   placeholder: string | undefined;
   /** Ein gewählter Eintrag steht markiert, damit Tippen ihn ersetzt, wie beim Klick ins Feld am Desktop; sonst weiter am Ende */
-  markieren: boolean;
+  selectOnFocus: boolean;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
-  onSchliessen: () => void;
+  onClose: () => void;
   children: ReactNode;
 }) {
-  const kopf = (
+  const header = (
     <input
-      ref={suche}
+      ref={searchRef}
       type="text"
       inputMode="search"
       role="combobox"
-      className="optionsblatt-suche"
-      aria-label={`${feldname} suchen`}
+      className="option-sheet-search"
+      aria-label={`${fieldName} suchen`}
       aria-autocomplete="list"
       aria-expanded={listId !== undefined}
       aria-controls={listId}
-      aria-activedescendant={aktivId}
+      aria-activedescendant={activeId}
       autoComplete="off"
       enterKeyHint="done"
       value={value}
@@ -207,16 +207,16 @@ function ComboboxBlatt({
       onChange={onChange}
       onKeyDown={onKeyDown}
       onFocus={(event) => {
-        const suchfeld = event.currentTarget;
-        if (markieren) suchfeld.select();
-        else suchfeld.setSelectionRange(suchfeld.value.length, suchfeld.value.length);
+        const searchField = event.currentTarget;
+        if (selectOnFocus) searchField.select();
+        else searchField.setSelectionRange(searchField.value.length, searchField.value.length);
       }}
     />
   );
   return (
-    <OptionsBlatt id={id} titel={feldname} mitSuche kopf={kopf} startFokus={suche} zurueck={feld} onSchliessen={onSchliessen}>
+    <OptionSheet id={id} title={fieldName} withSearch header={header} initialFocus={searchRef} returnFocus={field} onClose={onClose}>
       {children}
-    </OptionsBlatt>
+    </OptionSheet>
   );
 }
 
@@ -228,9 +228,9 @@ function ComboboxPopup({
   active,
   total,
   commit,
-  haken,
+  checkmark,
   freeText,
-  tastatur,
+  keyboard,
 }: {
   listId: string;
   /** Die gezeigten Treffer, höchstens total */
@@ -240,39 +240,39 @@ function ComboboxPopup({
   total: number;
   commit: (row: number) => void;
   /** Im Blatt trägt der gewählte Eintrag einen Haken */
-  haken: boolean;
+  checkmark: boolean;
   /** Bei freiem Text ist eine leere Liste kein Fehlschlag: Im Blatt steht dann nur das Suchfeld */
   freeText: boolean;
   /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach einem Druck ins Feld, bis zur nächsten Taste, ohne */
-  tastatur: boolean;
+  keyboard: boolean;
 }) {
-  const eintraege: OptionsEintrag[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, gewaehlt: option.selected }));
+  const items: OptionItem[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, selected: option.selected }));
   // Die Zeile zum Anlegen ist hier eine Option am Ende der Treffer, ihr Schlüssel kann keinem Treffer gleichen
-  if (createRow) eintraege.push({ key: CREATE_KEY, label: createRow.label, className: "combobox-create" });
+  if (createRow) items.push({ key: CREATE_KEY, label: createRow.label, className: "combobox-create" });
   return (
-    <Optionsliste
+    <OptionList
       id={listId}
       label="Treffer"
-      gruppen={[{ key: "treffer", eintraege }]}
-      aktiv={active}
+      groups={[{ key: "treffer", items }]}
+      active={active}
       // Die Zeilen der Combobox steuert nur die Tastatur an; die Maus zeigt :hover
-      tastatur={tastatur}
-      onWaehle={commit}
-      haken={haken}
-      inhalt={(eintrag) =>
-        eintrag.key === CREATE_KEY ? (
+      keyboard={keyboard}
+      onSelect={commit}
+      checkmark={checkmark}
+      renderLabel={(item) =>
+        item.key === CREATE_KEY ? (
           <>
             <Icon name="plus" size={16} />
-            <span>{eintrag.label}</span>
+            <span>{item.label}</span>
           </>
         ) : undefined
       }
-      leer={freeText ? null : <p className="combobox-note">Keine Treffer</p>}
-      hinweise={
+      empty={freeText ? null : <p className="combobox-note">Keine Treffer</p>}
+      notes={
         <>
           {total > options.length && (
             <p className="combobox-note">
-              {options.length} von {total} Treffern. Weiter tippen grenzt die Liste ein.
+              {options.length} von {total} Treffern. Weiter onType grenzt die Liste ein.
             </p>
           )}
           <span role="status" className="visually-hidden">

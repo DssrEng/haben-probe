@@ -1,15 +1,15 @@
 import { type ChangeEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { optionId } from "../components/Optionsliste.tsx";
-import { blattFeldTaste, type ComboboxCreate, type ComboboxOption, defaultRow, listKey, type SearchResult } from "./combobox.ts";
+import { optionId } from "../components/OptionList.tsx";
+import { sheetFieldKey, type ComboboxCreate, type ComboboxOption, defaultRow, listKey, type SearchResult } from "./combobox.ts";
 
 /**
- * Zustand der Trefferliste: offen, getippt, aktive Zeile, Übernahme und Tasten (`listKey`). Im Blatt am Handy (`blatt`)
+ * Zustand der Trefferliste: offen, getippt, aktive Zeile, Übernahme und Tasten (`listKey`). Im Blatt am Handy (`sheet`)
  * öffnet es sofort, damit das Suchfeld den Fokus noch im Tipp bekommt, und Tab schließt es.
  */
-export function useComboboxListe<T>({
+export function useComboboxList<T>({
   listId,
-  blatt,
+  sheet,
   value,
   onInput,
   search,
@@ -22,7 +22,7 @@ export function useComboboxListe<T>({
   onBlur,
 }: {
   listId: string;
-  blatt: boolean;
+  sheet: boolean;
   value: string;
   onInput: (text: string) => void;
   search: () => SearchResult<T>;
@@ -36,7 +36,7 @@ export function useComboboxListe<T>({
 }) {
   const [open, setOpen] = useState(false);
   /** Pfeile oder Tippen haben den aktiven Treffer bestimmt: Fokusring; ein Druck ins Feld nimmt ihn bis zur nächsten Taste weg */
-  const [tastatur, setTastatur] = useState(false);
+  const [keyboard, setKeyboard] = useState(false);
   /** Mit den Pfeilen gewählte Zeile; null = die Vorgabe. Die Maus zeigt ihre Zeile nur per :hover, sonst rendert jede Zeile das Feld neu */
   const [moved, setMoved] = useState<number | null>(null);
   /** Seit dem Öffnen der Liste getippt */
@@ -51,27 +51,27 @@ export function useComboboxListe<T>({
   const firstRow = defaultRow({ freeText, typed, text: value, selectedRow, rows });
   const active = Math.min(moved ?? firstRow, rows - 1);
   // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen, außer im Blatt das Suchfeld
-  const popup = open && (blatt || rows > 0 || !freeText);
+  const popup = open && (sheet || rows > 0 || !freeText);
   const expanded = open && rows > 0;
   const rowId = (row: number) => optionId(listId, row);
 
-  const textVorher = useTextVorher({ blatt, freeText, value, onInput, onBlur });
+  const previousText = usePreviousText({ sheet, freeText, value, onInput, onBlur });
 
   function close() {
-    textVorher.vergessen();
+    previousText.forget();
     setOpen(false);
     setMoved(null);
     setTyped(false);
   }
 
   /** Ausdrücklich abbrechen (Esc, Tipp daneben, Wischen, „Schließen“); Tab und Enter ohne Treffer schließen nur (`close`) */
-  function abbrechen() {
-    textVorher.wiederherstellen();
+  function cancel() {
+    previousText.restore();
     close();
   }
 
-  const merken = () => {
-    if (!open) textVorher.merken();
+  const rememberText = () => {
+    if (!open) previousText.remember();
   };
 
   function commit(row: number) {
@@ -81,65 +81,65 @@ export function useComboboxListe<T>({
   }
 
   /** Im Blatt rendert das Öffnen sofort, damit das Suchfeld den Fokus noch im Tipp bekommt: Nur dann öffnet iOS die Tastatur */
-  function oeffnen() {
-    merken();
-    if (!blatt) return setOpen(true);
+  function openList() {
+    rememberText();
+    if (!sheet) return setOpen(true);
     flushSync(() => setOpen(true));
   }
 
-  function tippen(event: ChangeEvent<HTMLInputElement>) {
-    merken();
+  function onType(event: ChangeEvent<HTMLInputElement>) {
+    rememberText();
     onInput(event.target.value);
     setMoved(null);
     setTyped(true);
-    setTastatur(true);
+    setKeyboard(true);
     setOpen(true);
   }
 
   /** Taste im Feld, wenn es am Handy nur das Blatt öffnet */
-  function onBlattFeldTaste(event: KeyboardEvent<HTMLInputElement>) {
+  function onSheetFieldKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
-    const taste = blattFeldTaste(event.key, { alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey });
-    if (!taste) return afterKey?.(event);
+    const keyResult = sheetFieldKey(event.key, { alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey });
+    if (!keyResult) return afterKey?.(event);
     event.preventDefault();
-    merken();
+    rememberText();
     // Die Tastatur hat geöffnet: Der aktive Treffer trägt den Ring, sonst übernähme Enter eine Zeile ohne Markierung
-    setTastatur(true);
-    if (taste.zeichen !== undefined) {
-      onInput(freeText ? value + taste.zeichen : taste.zeichen);
+    setKeyboard(true);
+    if (keyResult.char !== undefined) {
+      onInput(freeText ? value + keyResult.char : keyResult.char);
       setTyped(true);
     }
-    oeffnen();
+    openList();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
-    setTastatur(true);
+    setKeyboard(true);
     const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
     // Im Blatt führt Tab hinaus: Es schließt, und der Fokus geht vom Feld aus weiter
-    if (blatt && event.key === "Tab" && step?.action !== "commit") {
+    if (sheet && event.key === "Tab" && step?.action !== "commit") {
       close();
       return;
     }
     if (step?.prevent) event.preventDefault();
     if (step?.stop) event.stopPropagation();
     if (step?.action === "open") {
-      merken();
+      rememberText();
       setOpen(true);
     } else if (step?.action === "close") {
-      if (event.key === "Escape") abbrechen();
+      if (event.key === "Escape") cancel();
       else close();
     } else if (step?.action === "commit") commit(step.row);
     else if (step?.action === "move") {
       setMoved(step.row);
       document.getElementById(rowId(step.row))?.scrollIntoView({ block: "nearest" });
     }
-    if (!blatt && !event.defaultPrevented) afterKey?.(event);
+    if (!sheet && !event.defaultPrevented) afterKey?.(event);
   }
 
-  const maus = useMausImFeld(setTastatur);
-  const aktionen = { close, abbrechen, commit, oeffnen, tippen, onKeyDown, onBlattFeldTaste };
-  return { ...maus, ...aktionen, tastatur, open, typed, options, total, createRow, active, popup, expanded };
+  const pointer = usePointerInField(setKeyboard);
+  const handlers = { close, cancel, commit, openList, onType, onKeyDown, onSheetFieldKey };
+  return { ...pointer, ...handlers, keyboard, open, typed, options, total, createRow, active, popup, expanded };
 }
 
 /**
@@ -148,63 +148,63 @@ export function useComboboxListe<T>({
  * zeigte sonst die halbe Suche statt des Werts; freier Text ist selbst der Wert. Tab und Enter ohne Treffer stellen nichts
  * her, das Verlassen des Felds wertet den Text aus wie am Desktop, ein geleertes Feld etwa entfernt den Kontakt.
  */
-function useTextVorher({
-  blatt,
+function usePreviousText({
+  sheet,
   freeText,
   value,
   onInput,
   onBlur,
 }: {
-  blatt: boolean;
+  sheet: boolean;
   freeText: boolean;
   value: string;
   onInput: (text: string) => void;
   onBlur: (() => void) | undefined;
 }) {
-  const vorher = useRef<string | null>(null);
-  /** Den vorigen Text hat `wiederherstellen` eben gesetzt */
-  const wiederhergestellt = useRef(false);
+  const previous = useRef<string | null>(null);
+  /** Den vorigen Text hat `restore` eben gesetzt */
+  const restored = useRef(false);
 
   // Erst nach dem Rendern mit dem vorigen Text: Die Komponente darum hält ihn sonst als Suche (Kontakt, Land, Kategorie),
   // und das nächste Öffnen zeigte nur den Treffer zum Text im Feld. onBlur räumt sie auf wie beim Verlassen des Felds
   useEffect(() => {
-    if (!wiederhergestellt.current) return;
-    wiederhergestellt.current = false;
+    if (!restored.current) return;
+    restored.current = false;
     onBlur?.();
   });
 
   return {
-    merken() {
-      vorher.current ??= value;
+    remember() {
+      previous.current ??= value;
     },
-    vergessen() {
-      vorher.current = null;
+    forget() {
+      previous.current = null;
     },
-    wiederherstellen() {
-      if (!blatt || freeText || vorher.current === null) return;
-      if (vorher.current !== value) onInput(vorher.current);
+    restore() {
+      if (!sheet || freeText || previous.current === null) return;
+      if (previous.current !== value) onInput(previous.current);
       // Auch bei gleichem Text: Wer geleert und denselben Namen neu getippt hat, hat noch eine Suche, die onBlur aufräumt
-      wiederhergestellt.current = true;
+      restored.current = true;
     },
   };
 }
 
 /**
- * Druck ins Feld der Combobox: Er nimmt dem aktiven Treffer den Fokusring (`setTastatur(false)`) und merkt, ob ein Klick
+ * Druck ins Feld der Combobox: Er nimmt dem aktiven Treffer den Fokusring (`setKeyboard(false)`) und merkt, ob ein Klick
  * aus dem Feld selbst kam; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren
  */
-function useMausImFeld(setTastatur: (tastatur: boolean) => void) {
-  const imFeld = useRef(false);
+function usePointerInField(setKeyboard: (keyboard: boolean) => void) {
+  const inField = useRef(false);
   return {
-    imFeldGedrueckt() {
-      imFeld.current = true;
-      setTastatur(false);
+    pressedInField() {
+      inField.current = true;
+      setKeyboard(false);
     },
     /** Kam der Klick aus dem Feld? Setzt die Marke zurück */
-    klickAusFeld() {
-      const war = imFeld.current;
-      imFeld.current = false;
-      return war;
+    clickFromField() {
+      const was = inField.current;
+      inField.current = false;
+      return was;
     },
   };
 }

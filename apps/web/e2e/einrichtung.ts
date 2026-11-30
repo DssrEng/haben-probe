@@ -129,25 +129,25 @@ export const trefferliste = (page: Page) => page.getByRole("listbox", { name: "T
  * Text in ein Suchfeld (Combobox.tsx) tippen wie `fill`. Am Handy öffnet das Feld ein Blatt (OptionsBlatt) und bleibt
  * selbst ohne Tastatur; getippt wird dann ins Suchfeld oben im Blatt.
  */
-export async function suchen(feld: Locator, text: string): Promise<void> {
-  if ((await feld.getAttribute("aria-haspopup")) !== "dialog") return feld.fill(text);
-  if ((await feld.getAttribute("aria-expanded")) !== "true") await feld.click();
-  // Das offene Blatt heißt wie das Feld; über `feld` fände getByLabel jetzt beide, darum das eine offene Blatt
-  await feld.page().locator("dialog.optionsblatt[open]").getByRole("combobox").fill(text);
+export async function searchCombobox(field: Locator, text: string): Promise<void> {
+  if ((await field.getAttribute("aria-haspopup")) !== "dialog") return field.fill(text);
+  if ((await field.getAttribute("aria-expanded")) !== "true") await field.click();
+  // Das offene Blatt heißt wie das Feld; über `field` fände getByLabel jetzt beide, darum das eine offene Blatt
+  await field.page().locator("dialog.option-sheet[open]").getByRole("combobox").fill(text);
 }
 
 /**
  * Freien Text in ein Suchfeld mit `freeText` schreiben (etwa die Beschreibung einer Position) wie `fill`; am Handy im Blatt,
  * das danach mit Esc schließt und den Text stehen lässt
  */
-export async function freitextEintragen(feld: Locator, text: string): Promise<void> {
-  const imBlatt = (await feld.getAttribute("aria-haspopup")) === "dialog";
-  await suchen(feld, text);
+export async function enterFreeText(field: Locator, text: string): Promise<void> {
+  const imBlatt = (await field.getAttribute("aria-haspopup")) === "dialog";
+  await searchCombobox(field, text);
   if (imBlatt) {
-    await feld.page().keyboard.press("Escape");
-    await expect(feld.page().locator("dialog.optionsblatt[open]")).toHaveCount(0);
+    await field.page().keyboard.press("Escape");
+    await expect(field.page().locator("dialog.option-sheet[open]")).toHaveCount(0);
   }
-  await expect(feld).toHaveValue(text);
+  await expect(field).toHaveValue(text);
 }
 
 /** Kunden im Editor über die Suche wählen, Text wie im Feld: „Name · Ort“; ohne Text den ersten der Liste */
@@ -158,14 +158,14 @@ export async function kundeWaehlen(page: Page, kunde?: string): Promise<void> {
     await trefferliste(page).getByRole("option").first().click();
     return;
   }
-  await suchen(feld, kunde.split(" · ")[0]!);
+  await searchCombobox(feld, kunde.split(" · ")[0]!);
   await trefferliste(page).getByRole("option").first().click();
   await expect(feld).toHaveValue(kunde);
 }
 
 /** Land der Anschrift wählen (#914): den Code tippen, der genau passende Treffer steht vorn */
 export async function landWaehlen(page: Page, code: string): Promise<void> {
-  await suchen(page.getByRole("combobox", { name: "Land", exact: true }), code);
+  await searchCombobox(page.getByRole("combobox", { name: "Land", exact: true }), code);
   await trefferliste(page).getByRole("option").first().click();
   await expect(page.locator('input[name="land"]')).toHaveValue(code);
 }
@@ -183,7 +183,7 @@ const lieferantFeld = (page: Page) => page.getByRole("combobox", { name: /^(Lief
 export async function lieferantWaehlen(page: Page, name: string): Promise<void> {
   const feld = lieferantFeld(page);
   const gesucht = name.split(" · ")[0]!;
-  await suchen(feld, gesucht);
+  await searchCombobox(feld, gesucht);
   await trefferliste(page).getByRole("option").filter({ hasText: gesucht }).first().click();
   await expect(feld).toHaveValue(new RegExp(`^${gesucht.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 }
@@ -195,7 +195,7 @@ export async function lieferantWaehlen(page: Page, name: string): Promise<void> 
 export async function neuenLieferantenOeffnen(page: Page, text?: string): Promise<void> {
   const feld = lieferantFeld(page);
   if (text === undefined) await feld.click();
-  else await suchen(feld, text);
+  else await searchCombobox(feld, text);
   await trefferliste(page)
     .getByRole("option", { name: text === undefined ? /neuen Lieferanten anlegen/i : `„${text}“ als neuen Lieferanten anlegen` })
     .click();
@@ -247,7 +247,7 @@ export async function rechnungFestschreiben(page: Page, rechnung: Rechnung): Pro
   await page.getByLabel("Rechnungsdatum").fill(rechnung.date);
   for (const [i, [description, quantity, price]] of rechnung.lines.entries()) {
     if (i > 0) await page.getByRole("button", { name: "Position hinzufügen" }).click();
-    await page.getByLabel(`Beschreibung Position ${i + 1}`).fill(description);
+    await enterFreeText(page.getByLabel(`Beschreibung Position ${i + 1}`, { exact: true }), description);
     await page.getByLabel(`Menge Position ${i + 1}`).fill(quantity);
     await page.getByLabel(new RegExp(`Einzelpreis Position ${i + 1}`)).fill(price);
   }
