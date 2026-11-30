@@ -557,9 +557,11 @@ async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput): Promi
   const company = await loadCompany(tx);
   const rate = await resolveRate(tx, parsed, previous, company.tageskurs);
   // Ein `null` am Privatanteil heißt „Vorgabe der Firmendaten“. Trägt der Satz schon eine gespeicherte Entnahme, würde die
-  // Vorgabe sie still überschreiben; dann muss der Aufrufer den Wert ausdrücklich nennen (#2274)
+  // Vorgabe sie still überschreiben; dann muss der Aufrufer den Wert ausdrücklich nennen (#2274). Nur in Euro: In
+  // Fremdwährung gilt die Vorgabe nicht, ihre Zeilen tragen die Entnahme selbst (beleg-eingabe.ts) — dort gibt es nichts zu
+  // überschreiben, der Riegel sperrte den Beleg ohne Grund (#2274, B1)
   const entnahmeSaetze = new Set(bisherigePositionen.filter((p) => p.category === PRIVATENTNAHME).map((p) => p.taxRate));
-  if (parsed.splits.some((s) => s.privateShare === null && entnahmeSaetze.has(s.taxRate))) {
+  if (parsed.currency === "EUR" && parsed.splits.some((s) => s.privateShare === null && entnahmeSaetze.has(s.taxRate))) {
     throw new DocumentError(
       "Für diesen Steuersatz ist schon eine Privatentnahme gespeichert. Trag den Privatanteil der Zeile ausdrücklich ein, sonst gilt die Vorgabe der Firmendaten und die Entnahme ginge verloren.",
       { felder: ["splits"] },

@@ -242,6 +242,50 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil je Aufteilungszeile (#2274, Post
     expect(await saetze(id)).toEqual([{ taxRate: 1900, net: 3_378, tax: 642 }]);
   });
 
+  it("Fremdwährungsbeleg mit Aufteilung und gespeicherter Entnahme: `null` am Privatanteil speichert wieder (B1)", async () => {
+    await reset({ telefon: 40 });
+    // In Fremdwährung gilt die Vorgabe der Firmendaten nicht: Die Zeilen tragen ihre Entnahme selbst, ein Prozentwert würde
+    // dort nichts abspalten (beleg-eingabe.ts). Das Formular schickt sie deshalb ohne eigenen Wert zurück.
+    const splits = [
+      { category: "telefon" as const, taxRate: 1900 as const, net: 7_500 },
+      { category: "privatentnahme" as const, taxRate: 1900 as const, net: 2_500 },
+    ];
+    const id = await beleg({
+      currency: "USD",
+      exchangeRate: null,
+      splits,
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }],
+    });
+    const vorher = await positionen(id);
+    expect(vorher.map((p) => [p.category, p.net])).toEqual([
+      ["telefon", 7_500],
+      ["privatentnahme", 2_500],
+    ]);
+    await speichern(id, {
+      currency: "USD",
+      exchangeRate: null,
+      splits: splits.map((z) => ({ ...z, privateShare: null })),
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }],
+    });
+    expect(await positionen(id)).toEqual(vorher);
+  });
+
+  it("in Euro bleibt der Riegel: `null` neben einer gespeicherten Entnahme wird weiter abgewiesen", async () => {
+    await reset({ telefon: 40 });
+    // In Euro heißt `null` „Vorgabe der Firmendaten“; sie überschriebe die gespeicherte Entnahme still (#2274)
+    const id = await beleg({
+      splits: [{ category: "telefon", taxRate: 1900, net: 852 }],
+      amounts: [{ taxRate: 1900, net: 852, tax: 162 }],
+    });
+    expect((await positionen(id)).map((p) => p.category)).toEqual(["telefon", "privatentnahme"]);
+    await expect(
+      speichern(id, {
+        splits: [{ category: "telefon", taxRate: 1900, net: 852, privateShare: null }],
+        amounts: [{ taxRate: 1900, net: 852, tax: 162 }],
+      }),
+    ).rejects.toThrow(/schon eine Privatentnahme gespeichert/);
+  });
+
   it("ein Duplikat eines aufgeteilten Belegs hat dieselben Positionen und Beträge wie das Original", async () => {
     await reset({ telefon: 40, internet: 25 });
     const id = await beleg({ splits: TELEFON_INTERNET, amounts: BETRAEGE });
