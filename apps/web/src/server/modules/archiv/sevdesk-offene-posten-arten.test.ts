@@ -75,6 +75,7 @@ const BELEGE = [
   beleg("7104", "B-2025-0104", "C", ["ID_GEWST"], "320.00"),
   beleg("7105", "B-2025-0105", "C", ["ID_BUERO", "ID_PRIVAT"]),
   beleg("7106", "E-2025-0106", "D", ["ID_ERLOES"], "350.00"),
+  beleg("7107", "B-2025-0107", "C", ["ID_BUERO", "ID_GEWST"]),
 ];
 
 /** Offene Gutschrift an einen Kunden auf das Erlöskonto und offene Provisionsgutschrift (Ausgabe) */
@@ -167,13 +168,14 @@ describe.skipIf(!testDatabaseUrl).each([
     expect(item("B-2025-0103")?.blocker).toMatch(/^Darlehen – kein offener Posten; .*„Darlehen“/);
   });
 
-  it("sperrt Gewerbesteuer nur in der GmbH; im Einzelunternehmen ist sie Betriebsausgabe", () => {
+  it("sperrt Gewerbesteuer: als Beleg übernommen, zöge Haben sie als Betriebsausgabe ab (§ 4 Abs. 5b EStG)", () => {
     if (rechtsform === "gmbh") expect(item("B-2025-0104")?.blocker).toMatch(/^Steuern vom Einkommen – kein offener Posten; .*„Steuerzahlung“/);
-    else expect(item("B-2025-0104")).toMatchObject({ blocker: null });
+    else expect(item("B-2025-0104")?.blocker).toMatch(/^Gewerbesteuer – keine Betriebsausgabe, kein offener Posten; .*„Steuerzahlung“/);
   });
 
   it("sperrt einen Beleg, der nur teils auf einem solchen Konto steht", () => {
     expect(item("B-2025-0105")?.blocker).toMatch(/^teils Privates, Darlehen oder Steuern vom Einkommen – /);
+    expect(item("B-2025-0107")?.blocker).toMatch(/^teils Privates, Darlehen oder Steuern vom Einkommen – /);
   });
 
   it("zeigt einen offenen Einnahmebeleg mit Grund statt ohne", () => {
@@ -217,6 +219,8 @@ describe.skipIf(!testDatabaseUrl).each([
     await lexBeleg("salesinvoice", "einnahme", "E-L-3", 20_000);
     await lexBeleg("purchaseinvoice", "ausgabe", "KSt-2024", 150_000, "Körperschaftsteuer");
     await lexBeleg("purchaseinvoice", "ausgabe", "DL-2025", 80_000, "Darlehen Tilgung");
+    await lexBeleg("purchaseinvoice", "ausgabe", "GewSt-2024", 32_000, "Gewerbesteuer");
+    await lexBeleg("purchaseinvoice", "ausgabe", "ESt-2024", 64_900, "Einkommensteuer");
   }, 30_000);
 
   afterAll(async () => {
@@ -225,7 +229,9 @@ describe.skipIf(!testDatabaseUrl).each([
 
   it("zeigt Gutschriften und Einnahmebelege mit Grund; die Gutschrift vom Lieferanten ist eine Forderung", async () => {
     const items = await legacy.openLegacyItems("2025-12-31");
-    expect(items.filter((i) => !["KSt-2024", "DL-2025"].includes(i.number)).map((i) => [i.number, i.claim, i.open, i.blocker])).toEqual([
+    expect(
+      items.filter((i) => !["KSt-2024", "DL-2025", "GewSt-2024", "ESt-2024"].includes(i.number)).map((i) => [i.number, i.claim, i.open, i.blocker]),
+    ).toEqual([
       ["E-L-3", "forderung", 20_000, expect.stringMatching(/^Einnahmebeleg – /)],
       ["GS-L-1", "verbindlichkeit", 11_900, expect.stringMatching(/^Gutschrift – /)],
       ["GS-L-2", "forderung", 5_000, expect.stringMatching(/^Gutschrift – /)],
@@ -242,5 +248,18 @@ describe.skipIf(!testDatabaseUrl).each([
     const item = (await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "DL-2025")!;
     if (rechtsform === "ug") expect(item.blocker).toMatch(/Darlehen – kein offener Posten; .*„Darlehen“/);
     else expect(item.blocker).toBe("keine Datei aus Lexoffice");
+  });
+
+  it("sperrt Gewerbesteuer und im Einzelunternehmen die Einkommensteuer am Namen der Kategorie", async () => {
+    const items = await legacy.openLegacyItems("2025-12-31");
+    const blocker = (number: string) => items.find((i) => i.number === number)!.blocker;
+    if (rechtsform === "ug") {
+      expect(blocker("GewSt-2024")).toMatch(/^Steuern vom Einkommen – kein offener Posten/);
+      // Einkommensteuer des Gesellschafters, von der Gesellschaft gezahlt
+      expect(blocker("ESt-2024")).toMatch(/^Gesellschafter – kein offener Posten/);
+    } else {
+      expect(blocker("GewSt-2024")).toMatch(/^Gewerbesteuer – keine Betriebsausgabe, kein offener Posten; .*„Steuerzahlung“/);
+      expect(blocker("ESt-2024")).toMatch(/^Einkommensteuer – privat, kein offener Posten; .*„Steuerzahlung“/);
+    }
   });
 });

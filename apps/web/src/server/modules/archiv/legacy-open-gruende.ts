@@ -1,4 +1,12 @@
-import { legacyAccountNeutralKind, legacyNeutralKind, type LegacyAccountKind, type LegacyNeutralKind, type LegacyOpenAt, type Rechtsform } from "@haben/core";
+import {
+  isKapitalgesellschaft,
+  legacyAccountNeutralKind,
+  legacyNeutralKind,
+  type LegacyAccountKind,
+  type LegacyNeutralKind,
+  type LegacyOpenAt,
+  type Rechtsform,
+} from "@haben/core";
 import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import type { LegacyFileState } from "../../db/schema.ts";
 import type { schema } from "../../db/index.ts";
@@ -37,12 +45,35 @@ const NEUTRAL_REASONS: Record<LegacyNeutralKind, (direction: LegacyVoucher["dire
 };
 const LOAN_REASON = "Darlehen – kein offener Posten; die Zahlung im Bankabgleich als „Darlehen“ zuordnen";
 
+/*
+ * Steuern des Einzelunternehmers: Im Abgleich zählt die Gewerbesteuer als Ausgabe der alten Bücher, als Beleg übernommen
+ * zöge Haben sie aber als Betriebsausgabe ab. Sie ist keine (§ 4 Abs. 5b EStG); Haben führt sie über „Steuerzahlung“ nur
+ * nachrichtlich. Einkommen- und Kirchensteuer sind privat (§ 12 Nr. 3 EStG); Lexoffice setzt dafür nicht immer „privat“.
+ */
+const TRADE_TAX_REASON = "Gewerbesteuer – keine Betriebsausgabe, kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen";
+const INCOME_TAX_REASON = "Einkommensteuer – privat, kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen";
+
+function ownerTaxBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
+  if (isKapitalgesellschaft(rechtsform)) return null;
+  if (accountKinds?.length) {
+    const trade = accountKinds.filter((k) => k === "ertragsteuern").length;
+    return trade === 0 ? null : trade === accountKinds.length ? TRADE_TAX_REASON : mixedReason(voucher);
+  }
+  const names = voucher.categories.map((c) => c.name);
+  if (names.length === 0) return null;
+  if (names.every((n) => /gewerbesteuer/i.test(n))) return TRADE_TAX_REASON;
+  if (names.every((n) => /einkommensteuer|kirchensteuer/i.test(n))) return INCOME_TAX_REASON;
+  return null;
+}
+
+const mixedReason = (voucher: LegacyVoucher) =>
+  `teils Privates, Darlehen oder Steuern vom Einkommen – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
+
 function neutralBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
   // sevDesk: Kontoart je Position, auch mit Umsatzsteuer. Liegt nur ein Teil auf einem solchen Konto, lässt sich der Beleg
   // nicht als Ganzes übernehmen.
   const kinds = (accountKinds ?? []).map((k) => legacyAccountNeutralKind(k, rechtsform));
-  if (kinds.some((k) => k !== null) && new Set(kinds).size > 1)
-    return `teils Privates, Darlehen oder Steuern vom Einkommen – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
+  if (kinds.some((k) => k !== null) && new Set(kinds).size > 1) return mixedReason(voucher);
   if (accountKinds?.length && accountKinds.every((k) => k === "darlehen")) return LOAN_REASON;
   const kind =
     kinds[0] ??
@@ -73,7 +104,7 @@ export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string 
   const { state, cutoff, hasPdf, fileState, accountKinds, rechtsform } = input;
   const vat = vatPaymentBlocker(voucher, accountKinds);
   if (vat) return vat;
-  const neutral = neutralBlocker(voucher, accountKinds, rechtsform);
+  const neutral = neutralBlocker(voucher, accountKinds, rechtsform) ?? ownerTaxBlocker(voucher, accountKinds, rechtsform);
   if (neutral) return neutral;
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
