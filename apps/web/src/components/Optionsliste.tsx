@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { type ListeEreignis, type ListeZustand, listeSchritt, type Zeile } from "../lib/optionsliste.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 
@@ -283,43 +283,31 @@ function OptionsZeile({
   );
 }
 
-/**
- * Endbereich im Feld von Combobox und Auswahl: Symbolknöpfe vor dem Pfeil, der immer ganz rechts steht. `feldEndeStil`
- * gehört an die Hülle des Felds und reserviert rechts Platz je Symbol (`--feld-symbole`, styles.css), damit weder Wert
- * noch Platzhalter darunter laufen; beide enden mit Auslassungszeichen. Die Zahl steht als Text, sonst hängt React „px“ an
- * und `calc` in styles.css wird ungültig.
- */
-export const feldEndeStil = (symbole: readonly ReactNode[]): CSSProperties | undefined =>
-  symbole.length > 0 ? ({ "--feld-symbole": String(symbole.length) } as CSSProperties) : undefined;
-
-export function FeldEnde({ symbole }: { symbole: readonly ReactNode[] }) {
-  if (symbole.length === 0) return null;
-  return <div className="feld-ende">{symbole}</div>;
-}
-
-/** Ein Symbolknopf im Endbereich, etwa „Kontakt bearbeiten“; Klickfläche 24px, auf Touchgeräten 44px. Der Name steht in `label` */
-export function FeldSymbol({ label, icon, onClick, disabled = false }: { label: string; icon: IconName; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button type="button" className="feld-symbol" aria-label={label} disabled={disabled} onClick={onClick}>
-      <Icon name={icon} size={16} />
-    </button>
-  );
-}
-
 /** Unter diese Höhe wird die Liste nicht gekürzt, auch wenn sie dann über den Rand reicht */
 const MIN_HOEHE = 160;
 
 type Lage = { oben: boolean; maxHeight: number };
 
 /**
- * Wohin die Liste aufklappt: unter das Feld, solange dort Platz ist, sonst nach oben, wenn dort mehr ist; die Höhe endet
- * am Rand des sichtbaren Bereichs. Seitenkopf und Aktionsleiste rechnet `scroll-padding` an `html` schon ein (styles.css).
+ * Sichtbarer Bereich: das Fenster ohne Seitenkopf und Aktionsleiste (`scroll-padding` an `html`, styles.css), enger, wo ein
+ * Vorfahr rollt und die Liste abschneidet, etwa die Spalte Gestaltung der Vorschau. Dialoge mit eigener Lage: #2222
  */
-function messeLage(popup: HTMLElement, feld: HTMLElement, hoechstens: number): Lage {
+function sichtbarerBereich(feld: HTMLElement) {
   const html = getComputedStyle(document.documentElement);
+  const bereich = { top: Number.parseFloat(html.scrollPaddingTop) || 0, bottom: window.innerHeight - (Number.parseFloat(html.scrollPaddingBottom) || 0) };
+  for (let vorfahr = feld.parentElement; vorfahr && vorfahr !== document.body; vorfahr = vorfahr.parentElement) {
+    const kante = /auto|scroll/.test(getComputedStyle(vorfahr).overflowY) ? vorfahr.getBoundingClientRect() : null;
+    if (kante) Object.assign(bereich, { top: Math.max(bereich.top, kante.top), bottom: Math.min(bereich.bottom, kante.bottom) });
+  }
+  return bereich;
+}
+
+/** Wohin die Liste aufklappt: unter das Feld, solange dort Platz ist, sonst nach oben, wenn dort mehr ist; die Höhe endet am Rand des sichtbaren Bereichs */
+function messeLage(popup: HTMLElement, feld: HTMLElement, hoechstens: number): Lage {
+  const bereich = sichtbarerBereich(feld);
   const rand = feld.getBoundingClientRect();
-  const unten = window.innerHeight - (Number.parseFloat(html.scrollPaddingBottom) || 0) - rand.bottom - 4;
-  const oben = rand.top - (Number.parseFloat(html.scrollPaddingTop) || 0) - 4;
+  const unten = bereich.bottom - rand.bottom - 4;
+  const oben = rand.top - bereich.top - 4;
   const nachOben = Math.min(popup.scrollHeight, hoechstens) > unten && oben > unten;
   return { oben: nachOben, maxHeight: Math.min(hoechstens, Math.max(Math.floor(nachOben ? oben : unten), MIN_HOEHE)) };
 }

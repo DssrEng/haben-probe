@@ -1,9 +1,8 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { auswahlTaste, type Getippt, sprungStart, sprungZiel, tipptNoch, weiterTippen, type Zeile } from "../lib/optionsliste.ts";
+import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
 import {
   alleEintraege,
-  FeldEnde,
-  feldEndeStil,
   type OptionsEintrag,
   type OptionsGruppe,
   type OptionsInhalt,

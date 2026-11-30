@@ -464,7 +464,8 @@ code { overflow-wrap: anywhere; }
 /* Reicht der Platz unter dem Feld nicht, öffnet die Liste nach oben (Optionsliste.tsx) */
 .combobox-popup.oben { top: auto; bottom: calc(100% + 4px); }
 .combobox-option { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--control-h); padding: 8px 12px; border-radius: 6px; font-size: 14px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
-.combobox-option:hover { background: var(--ground); }
+/* Nur mit Maus: Auf Touchgeräten bliebe :hover an der zuletzt getippten Zeile hängen, neben der aktiven */
+@media (hover: hover) { .combobox-option:hover { background: var(--ground); } }
 /* Wo man mit den Pfeilen steht: Tönung und eine Innenkante in --accent, die Kante allein erreicht 3 : 1 (theme-kontrast.test.ts) */
 .combobox-option.active { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
 .combobox-option.gewaehlt[role="option"], .combobox-option.gewaehlt .optionsliste-name { font-weight: 600; }
@@ -485,7 +486,7 @@ code { overflow-wrap: anywhere; }
 .optionsliste-grund-symbol { flex: none; }
 .optionsliste-grund-symbol svg { vertical-align: calc(0.5cap - 7px); }
 .combobox-option.gesperrt { color: var(--muted); cursor: default; }
-.combobox-option.gesperrt:hover:not(.active) { background: transparent; }
+@media (hover: hover) { .combobox-option.gesperrt:hover:not(.active) { background: transparent; } }
 .optionsliste-mit-haken .combobox-option { position: relative; padding-right: 36px; }
 /* Auf Höhe der ersten Zeile, auch wenn darunter eine Beschreibung steht */
 .optionsliste-haken { position: absolute; top: calc(var(--control-h) / 2 - 8px); right: 10px; display: flex; color: var(--accent-ink); }

@@ -7,6 +7,9 @@ import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, gehe, kundeWaeh
 import { HANDY, sichtbar } from "./kopfzeile.ts";
 import { auswaehlen, perTastaturAuswaehlen } from "./auswahl.ts";
 
+/** Ein Handy mit Touch und ohne Maus: `hover: none` wie auf echten Geräten */
+const HANDY_KONTEXT = { viewport: HANDY, isMobile: true, hasTouch: true };
+
 /**
  * Eigener Durchlauf zu #433: frische KU-Firma ohne bestehende Buchungen einrichten, getrennt von der
  * übrigen Firmeneinrichtung. Die Editorprüfungen belassen Entwürfe; der Gesamtumsatz nutzt echte festgeschriebene und
@@ -320,6 +323,53 @@ test("Auswahl Umsatzsteuer: Ändert sich die Fensterhöhe bei offener Liste, gil
   } finally {
     await page.setViewportSize({ width: 1440, height: 1000 });
   }
+});
+
+test("Auswahl Umsatzsteuer: Am Handy bleibt keine getippte Zeile markiert, nur die aktive", async ({ browser }) => {
+  // Touch ohne Maus: Der Browser meldet hover: none, hält :hover aber an der zuletzt getippten Stelle fest. Das erzwungene
+  // :hover steht für diesen Rest; markieren darf dann nur die aktive Zeile
+  const handy = await browser.newContext({ ...HANDY_KONTEXT, storageState: await page.context().storageState() });
+  try {
+    const seite = await handy.newPage();
+    await seite.goto(new URL(editors[0].route, page.url()).href, { waitUntil: "networkidle" });
+    const feld = seite.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+    await feld.click();
+    const zeile = seite
+      .getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true })
+      .locator(".combobox-option")
+      .filter({ hasText: TAX_TREATMENTS.eu_sonstige.label });
+    await expect(zeile).not.toHaveClass(/\bactive\b/);
+    const id = await zeile.getByRole("option").getAttribute("id");
+    const cdp = await handy.newCDPSession(seite);
+    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+    await cdp.send("CSS.enable");
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: `.combobox-option:has([id="${id}"])` });
+    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
+    expect(await zeile.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    await feld.press("Escape");
+  } finally {
+    await handy.close();
+  }
+});
+
+test("Auswahl Umsatzsteuer: In einem rollenden Bereich endet die Liste an dessen Rand", async () => {
+  await newDraft(editors[0]);
+  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const popup = page.locator(".auswahl .combobox-popup");
+  // Wie die Spalte Gestaltung der Vorschau: ein Bereich, der selbst rollt und kürzer ist als das Fenster
+  const bereich = await feld.evaluate((el) => {
+    const stapel = el.closest(".stack")!.parentElement!;
+    Object.assign(stapel.style, { maxHeight: "360px", overflowY: "auto" });
+    stapel.scrollIntoView({ block: "center" });
+    stapel.scrollTop += el.getBoundingClientRect().top - stapel.getBoundingClientRect().top - 40;
+    return { top: stapel.getBoundingClientRect().top, bottom: stapel.getBoundingClientRect().bottom };
+  });
+  await feld.click();
+  await expect(popup).toBeVisible();
+  const lage = (await popup.boundingBox())!;
+  expect(lage.y).toBeGreaterThanOrEqual(bereich.top);
+  expect(lage.y + lage.height).toBeLessThanOrEqual(bereich.bottom + 1);
+  await feld.press("Escape");
 });
 
 test("Auswahl Umsatzsteuer: axe bei offener Liste auch dunkel und am Handy", async () => {

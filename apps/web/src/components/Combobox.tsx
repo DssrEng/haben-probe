@@ -1,7 +1,8 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { defaultRow, listKey, type SearchResult } from "../lib/combobox.ts";
 import { Icon } from "./Icon.tsx";
-import { FeldEnde, feldEndeStil, type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
+import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
+import { type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
 
 export interface ComboboxOption {
   key: string;

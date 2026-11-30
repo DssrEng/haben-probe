@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Auswahl } from "./Auswahl.tsx";
 import { Combobox } from "./Combobox.tsx";
-import { FeldSymbol } from "./Optionsliste.tsx";
+import { FeldSymbol } from "./FeldEnde.tsx";
 
 const stift = createElement(FeldSymbol, { key: "stift", label: "Kontakt bearbeiten", icon: "settings", onClick: () => {} });
 const link = createElement(FeldSymbol, { key: "link", label: "Kontakt öffnen", icon: "external", onClick: () => {} });
