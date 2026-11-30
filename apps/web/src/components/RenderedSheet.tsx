@@ -8,6 +8,7 @@ export function RenderedSheet<I>({
   input,
   revision,
   hinweis,
+  probe = false,
 }: {
   label: string;
   render: SheetRenderer<I>;
@@ -15,8 +16,10 @@ export function RenderedSheet<I>({
   revision: string | null;
   /** Steht über dem Blatt, etwa dass es gerade eine Probe aus der Gestaltung zeigt */
   hinweis?: ReactNode;
+  /** Zeigt eine Probe (Schrift der Gestaltung): Das Blatt wird auch auf einem langsamen Rechner ohne Knopfdruck neu gesetzt */
+  probe?: boolean;
 }) {
-  const { sheet, failure, outdated, refresh } = useRenderedSheet(render, input, revision);
+  const { sheet, failure, outdated, refresh } = useRenderedSheet(render, input, revision, probe);
   return (
     <div className="sheet" aria-label={label}>
       {/* Entsteht beim Tippen: höflich als Status statt alert (DESIGN.md). Solange sie steht, entfällt „Aktualisieren“, ein Knopf genügt */}

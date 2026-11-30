@@ -6,12 +6,14 @@ import { describe, expect, it, vi } from "vitest";
 // Nur die Positionen, die die Vorschau an den Server gibt: Server-Funktion und Blatt bleiben draußen
 const gerendert: { lines: { description: string; heading: string; subtotalAfter: boolean; hidePrice: boolean }[]; design: object }[] = [];
 const revisionen: (string | null)[] = [];
+const proben: (boolean | undefined)[] = [];
 vi.mock("../server/functions/invoices.ts", () => ({ renderDocumentPreview: () => undefined }));
 vi.mock("../server/functions/logo.ts", () => ({ saveLetterheadDesign: () => undefined }));
 vi.mock("./RenderedSheet.tsx", () => ({
-  RenderedSheet: ({ input, revision }: { input: (typeof gerendert)[number]; revision: string | null }) => {
+  RenderedSheet: ({ input, revision, probe }: { input: (typeof gerendert)[number]; revision: string | null; probe?: boolean }) => {
     gerendert.push(input);
     revisionen.push(revision);
+    proben.push(probe);
     return null;
   },
 }));
@@ -80,5 +82,15 @@ describe("Vorschau im Editor (#2084)", () => {
       createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: "logo", design: entwurf({}, null, { ...DEFAULT_DESIGN, font: "lora" }) }),
     );
     expect(revisionen[0]).not.toBe(revisionen[1]);
+  });
+
+  it("sagt dem Blatt, wann es eine Probe zeigt, damit es auch auf einem langsamen Rechner selbst neu setzt", () => {
+    const input = { kind: "rechnung", lines: [zeile("Gestaltung")] } as unknown as Parameters<typeof InvoiceEditorPreview>[0]["input"];
+    proben.length = 0;
+    renderToStaticMarkup(
+      createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: null, design: entwurf({ font: "lora" }, { font: "lora" }) }),
+    );
+    renderToStaticMarkup(createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: null, design: entwurf() }));
+    expect(proben).toEqual([true, false]);
   });
 });

@@ -70,6 +70,7 @@ export function InvoiceEditorPreview({
       revision={blattRevision(revision, design)}
       input={{ ...input, lines, design: design.vorschau }}
       hinweis={<SchriftProbe draft={design} />}
+      probe={design.geprobt !== null}
     />
   );
 }

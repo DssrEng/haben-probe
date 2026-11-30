@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentPreview } from "../server/modules/rechnungen/index.ts";
-import { afterRender, fehlerGilt, merkeBlatt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
+import { afterRender, fehlerGilt, merkeBlatt, naechsterSchritt, previewFailure, renderDelay } from "./vorschau-render.ts";
 
 export type LoadedSheet = Omit<DocumentPreview, "svg" | "ms"> & { url: string };
 
@@ -13,7 +13,7 @@ export type SheetRenderer<I> = (options: { data: I }) => Promise<DocumentPreview
  * verworfen; bis das neue Bild dekodiert ist, bleibt das alte stehen, damit nichts flackert. Die letzten Blätter bleiben
  * gemerkt: Kehrt das Formular zu einem ihrer Stände zurück (Esc nach einer Probe der Schrift), steht es sofort wieder da.
  */
-export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revision: string | null) {
+export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revision: string | null, probe = false) {
   const render = useServerFn(renderer);
   const [sheet, setSheet] = useState<LoadedSheet | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -26,6 +26,8 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
   current.current = input;
   const currentKey = useRef(key);
   currentKey.current = key;
+  const probeRef = useRef(probe);
+  probeRef.current = probe;
   const again = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const loadRef = useRef<() => Promise<void>>(async () => {});
 
@@ -55,7 +57,7 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
       for (const alt of merkeBlatt(gemerkt.current, requested, blatt)) if (alt.url !== url.current) URL.revokeObjectURL(alt.url);
       lastMs.current = ms;
       // Wer während eines Laufs weitertippt, sieht bei langsamen den Knopf, bei schnellen setzt Haben gleich neu
-      const folge = afterRender(requested, currentKey.current, ms, gemerkt.current.has(currentKey.current));
+      const folge = afterRender(requested, currentKey.current, ms, gemerkt.current.has(currentKey.current), probeRef.current);
       if (folge === "verwerfen") return;
       zeige(blatt);
       setOutdated(folge === "knopf");
@@ -77,7 +79,8 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
       return;
     }
     const blatt = gemerkt.current.get(key);
-    if (blatt) {
+    const schritt = naechsterSchritt({ gemerkt: blatt !== undefined, letzteMs: lastMs.current, probe: probeRef.current });
+    if (blatt && schritt === "gemerkt") {
       // Läufe für andere Stände (die zurückgenommene Probe) dürfen weder Blatt noch Fehler zeigen
       latest.current++;
       clearTimeout(again.current);
@@ -85,7 +88,7 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
       setOutdated(false);
       return;
     }
-    if (rendersOnDemand(lastMs.current)) {
+    if (schritt === "knopf") {
       setOutdated(true);
       return;
     }

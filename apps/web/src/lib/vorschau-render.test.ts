@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterRender, fehlerGilt, merkeBlatt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
+import { afterRender, fehlerGilt, merkeBlatt, naechsterSchritt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
 
 describe("Takt der echten Vorschau", () => {
   it("wartet mindestens eine halbe Sekunde", () => {
@@ -121,5 +121,24 @@ describe("Probe der Schrift zurückgenommen, mit Platz für alle Einträge der L
     expect(fehlerGilt("probe-lora", "gewaehlt", true)).toBe(false);
     expect(fehlerGilt("gewaehlt", "gewaehlt", true)).toBe(true);
     expect(fehlerGilt("gewaehlt", "gewaehlt", false)).toBe(false);
+  });
+});
+
+describe("Probe der Schrift auf einem langsamen Rechner", () => {
+  it("setzt die geprobte Schrift auch nach einem Lauf über zwei Sekunden selbst, statt auf „Aktualisieren“ zu warten", () => {
+    // Der Klick auf „Aktualisieren“ schlösse die Liste und nähme die Probe zurück
+    expect(naechsterSchritt({ gemerkt: false, letzteMs: 2500, probe: true })).toBe("setzen");
+    expect(afterRender("probe-lora", "probe-inter", 2500, false, true)).toBe("neu");
+  });
+
+  it("bleibt beim Tippen auf einem langsamen Rechner beim Knopf", () => {
+    expect(naechsterSchritt({ gemerkt: false, letzteMs: 2500, probe: false })).toBe("knopf");
+    expect(afterRender("alt", "neu", 2500, false, false)).toBe("knopf");
+  });
+
+  it("zeigt ein gemerktes Blatt sofort, mit und ohne Probe", () => {
+    expect(naechsterSchritt({ gemerkt: true, letzteMs: 2500, probe: true })).toBe("gemerkt");
+    expect(naechsterSchritt({ gemerkt: true, letzteMs: 100, probe: false })).toBe("gemerkt");
+    expect(naechsterSchritt({ gemerkt: false, letzteMs: 100, probe: false })).toBe("setzen");
   });
 });

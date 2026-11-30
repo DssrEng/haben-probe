@@ -19,6 +19,7 @@ export function Mahnungsblatt({
       revision={blattRevision(logo, draft)}
       input={{ ...input, design: draft.vorschau }}
       hinweis={<SchriftProbe draft={draft} />}
+      probe={draft.geprobt !== null}
     />
   );
 }

@@ -11,12 +11,27 @@ export const rendersOnDemand = (lastMs: number): boolean => lastMs > RENDER_MANU
  * Nach einem Lauf: Passt das Blatt zum Formular, ist es fertig. Ist das Formular zu einem Stand zurückgekehrt, dessen
  * Blatt schon gemerkt ist und darum schon zu sehen ist (eine Probe ist zu Ende), wird der Lauf verworfen. Sonst bleibt
  * bei langsamen Läufen der Knopf, bei schnellen wird gleich neu gesetzt; die Entprellung der Eingabe hatte noch mit der
- * alten Renderzeit gerechnet.
+ * alten Renderzeit gerechnet. Während einer Probe setzt die Vorschau immer neu: Der Knopf schlösse die Liste.
  */
-export function afterRender(renderedKey: string, currentKey: string, ms: number, currentGemerkt = false): "fertig" | "verwerfen" | "knopf" | "neu" {
+export function afterRender(
+  renderedKey: string,
+  currentKey: string,
+  ms: number,
+  currentGemerkt = false,
+  probe = false,
+): "fertig" | "verwerfen" | "knopf" | "neu" {
   if (renderedKey === currentKey) return "fertig";
   if (currentGemerkt) return "verwerfen";
-  return rendersOnDemand(ms) ? "knopf" : "neu";
+  return rendersOnDemand(ms) && !probe ? "knopf" : "neu";
+}
+
+/**
+ * Was ein neuer Stand des Formulars auslöst: ein gemerktes Blatt sofort, auf einem langsamen Rechner beim Tippen den
+ * Knopf „Aktualisieren“, sonst (und während einer Probe immer) ein neues Blatt nach der Entprellung
+ */
+export function naechsterSchritt({ gemerkt, letzteMs, probe }: { gemerkt: boolean; letzteMs: number; probe: boolean }): "gemerkt" | "knopf" | "setzen" {
+  if (gemerkt) return "gemerkt";
+  return rendersOnDemand(letzteMs) && !probe ? "knopf" : "setzen";
 }
 
 /**

@@ -4,7 +4,7 @@ import { DEFAULT_DESIGN } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
 
 // Nur was das Blatt der Mahnung an den Server gibt und was darüber steht: Server-Funktionen und Blatt bleiben draußen
-const gerendert: { input: { design: object }; hinweis: ReactElement; revision: string | null }[] = [];
+const gerendert: { input: { design: object }; hinweis: ReactElement; revision: string | null; probe?: boolean }[] = [];
 vi.mock("../server/functions/dunning.ts", () => ({ renderDunningPreview: () => undefined }));
 vi.mock("../server/functions/logo.ts", () => ({ saveLetterheadDesign: () => undefined }));
 vi.mock("./RenderedSheet.tsx", () => ({
@@ -24,6 +24,8 @@ describe("Blatt der Mahnung in der Vorschau", () => {
     const blatt = gerendert.at(-1)!;
     expect(blatt.input.design).toEqual({ accent: "#1D4E89", font: "lora" });
     expect(renderToStaticMarkup(blatt.hinweis)).toContain("Probe: Lora.");
+    // Während der Probe setzt das Blatt auch auf einem langsamen Rechner selbst neu
+    expect(blatt.probe).toBe(true);
   });
 
   it("setzt nach dem Speichern neu, auch wenn die Änderungen wieder leer sind wie vorher", () => {
