@@ -2,7 +2,7 @@
 title: "Entscheidung: Rundung des Privatanteils"
 description: >-
   Entscheidung zu #1975: Der Privatanteil ist der kaufmännisch gerundete Anteil am Brutto, seine Steuer der kaufmännisch
-  gerundete Anteil an der Steuer, sein Netto der Rest. Vorsteuer und Kz 66 bleiben wie bisher.
+  gerundete Anteil an der Steuer, sein Netto der Rest. Über den Prozentsatz bleiben Vorsteuer und Kz 66 wie bisher.
 ---
 
 # Entscheidung: Rundung des Privatanteils
@@ -21,13 +21,13 @@ description: >-
 - Beide Wege rechnen so: der Prozentsatz je Satz (`positionenAusSaetzen`, `positionenAusZeilen`) und das Abspalten einer Position (`privatanteilAbspalten`). Die Regel steht einmal in `bruttoAnteile` (`packages/core/src/beleg-anteile.ts`).
 - Beim Abspalten trägt die Entnahme ihre Steuer mit, und `allocateSplitTax` lässt sie ihr. Passt sie nicht mehr zur Steuer des Satzes (anderes Vorzeichen, mehr als der Satz, etwa nach einer korrigierten Steuer laut Rechnung), verteilt Haben wieder nach Netto.
 - Netto und Steuer mit verschiedenen Vorzeichen teilt Haben weiter je für sich; gemischte Vorzeichen in einem Satz mit Entnahme bleiben abgewiesen.
-- **Festgeschriebene Belege rechnen unverändert.** Ein Beleg mit Prozentsatz am Beleg bucht weiter mit Netto und Steuer je für sich gerundet (`documentPosting`); gespeicherte Positionen offener Belege rechnet Haben nicht neu. `privatanteilDerPositionen` erkennt beide Rundungen, damit das bisherige Formular den Prozentsatz weiter anzeigt.
+- **Festgeschriebene Belege rechnen unverändert.** Ein Beleg mit Prozentsatz am Beleg bucht weiter mit Netto und Steuer je für sich gerundet (`documentPosting`); gespeicherte Positionen offener Belege rechnet Haben nicht neu, außer wenn der Kurs eines Belegs in Fremdwährung kommt (`positionenZumKurs`). `privatanteilDerPositionen` erkennt beide Rundungen, damit das bisherige Formular den Prozentsatz weiter anzeigt.
 
 **Die drei Wege:**
 
 | Weg | Brutto der Entnahme | Steuer der Entnahme | Netto der Entnahme |
 | --- | --- | --- | --- |
-| A (bisher) | Summe aus Netto und Steuer | round(Steuer × p) | round(Netto × p) |
+| A (bisher, über den Prozentsatz) | Summe aus Netto und Steuer | round(Steuer × p) | round(Netto × p) |
 | B1 | round(Brutto × p) | Brutto − round(Brutto / (1 + Satz)) | round(Brutto / (1 + Satz)) |
 | B2 (gewählt) | round(Brutto × p) | round(Steuer × p) | Brutto − Steuer |
 
@@ -35,7 +35,7 @@ Beispiele (p = Privatanteil):
 
 | Fall | A | B1 | B2 |
 | --- | --- | --- | --- |
-| Telefon 34,99 € (29,40 € + 5,59 €) zu 40 % | 14,00 € (11,76 € + 2,24 €), abziehbar 3,35 € | wie B2 | 14,00 € (11,76 € + 2,24 €), abziehbar 3,35 € |
+| Telefon 34,99 € zu 19 % (29,40 € + 5,59 €) zu 40 % | 14,00 € (11,76 € + 2,24 €), abziehbar 3,35 € | wie B2 | 14,00 € (11,76 € + 2,24 €), abziehbar 3,35 € |
 | 11,92 € zu 19 % (10,02 € + 1,90 €) zu 25 % | 2,99 € (2,51 € + 0,48 €) | 2,98 € (2,50 € + 0,48 €) | 2,98 € (2,50 € + 0,48 €) |
 | 1,53 € zu 7 % (1,43 € + 0,10 €) zu 25 % | 0,39 € (0,36 € + 0,03 €), abziehbar 0,07 € | 0,38 € (0,36 € + 0,02 €), abziehbar 0,08 € | 0,38 € (0,35 € + 0,03 €), abziehbar 0,07 € |
 
@@ -44,7 +44,7 @@ Der Beleg aus dem Anlass hat 38,57 € netto und 7,33 € Steuer bei 19 %; die P
 **Warum B2:**
 
 - [§ 15 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html) teilt die Vorsteuer („der Teil der jeweiligen Vorsteuerbeträge“), nicht das Brutto, und lässt eine sachgerechte Schätzung zu. B2 teilt die Steuer laut Rechnung. B1 rechnet die Steuer aus dem gerundeten Brutto neu und passt am wenigsten dazu.
-- Seit UStAE 15.16 Abs. 4 (BMF-Schreiben vom 29.10.2026) gelten die Grundsätze des § 15 Abs. 4 ausdrücklich auch für die teilweise nichtunternehmerische Nutzung, also für den Privatanteil. Bei Telefon und Internet wird aufgeteilt; voller Abzug mit Wertabgabe gilt nur für Geräte (UStAE 3.4 Abs. 4, 15.2c Abs. 2 Satz 1 Nr. 1).
+- Seit UStAE 15.16 Abs. 4 (BMF-Schreiben vom 29.10.2026) gelten die Grundsätze des § 15 Abs. 4 sinngemäß („analog“) auch für die teilweise nichtunternehmerische Nutzung, also für den Privatanteil. Bei Telefon und Internet wird aufgeteilt; voller Abzug mit Wertabgabe gilt nur für Geräte (UStAE 3.4 Abs. 4, 15.2c Abs. 2 Satz 1 Nr. 1).
 - Das Brutto der Entnahme ist das der Steuerberatung.
 - Über den Prozentsatz bleiben Vorsteuer und Kz 66 wie bei A; nur das Netto der Entnahme verschiebt sich um höchstens einen Cent.
 
@@ -57,8 +57,9 @@ Der Beleg aus dem Anlass hat 38,57 € netto und 7,33 € Steuer bei 19 %; die P
 
 **Folgen:**
 
-- Neue Entnahmen über den Prozentsatz (bisheriges Formular, Vorgabe der Firmendaten, KI-Auslesung, Dauerbelege mit Prozentsatz) haben ein um höchstens einen Cent anderes Netto als bisher. Speichert jemand einen offenen Beleg im bisherigen Formular neu, gilt die neue Rundung; Aufwand und Entnahmekonto können sich um einen Cent verschieben, Vorsteuer und Kz 66 nicht.
-- Beim Abspalten einer Position kann die Vorsteuer des Belegs einen Cent von der bisherigen Verteilung nach Netto abweichen (im Beispiel 5,09 € statt 5,10 €). Die Ansicht muss die Steuer der Entnahme mitschicken (`tax` an der Position `privatentnahme`); ohne sie verteilt Haben wie bisher nach Netto.
+- Neue Entnahmen über den Prozentsatz (bisheriges Formular, Vorgabe der Firmendaten, KI-Auslesung, Dauerbelege mit Prozentsatz, Neuerfassung eines stornierten Belegs mit Prozentsatz, Kurs eines Belegs in Fremdwährung) haben ein um höchstens einen Cent anderes Netto als bisher. Speichert jemand einen offenen Beleg im bisherigen Formular neu, gilt die neue Rundung; Aufwand und Entnahmekonto können sich um einen Cent verschieben, Vorsteuer und Kz 66 nicht.
+- Beim Abspalten einer Position kann die Vorsteuer des Belegs einen Cent von der bisherigen Verteilung nach Netto abweichen (im Beispiel 5,09 € statt 5,10 €). Wer abspaltet, muss die Steuer der Entnahme mitschicken (`tax` an der Position `privatentnahme`); ohne sie verteilt Haben wie bisher nach Netto. Heute ruft nur `packages/core` `privatanteilAbspalten` auf; die geplante Belegansicht (#1975) soll es nutzen. Das bisherige Aufteilungsformular schickt die gespeicherte Steuer einer Entnahme mit, solange Kategorie, Satz und Netto der Zeile bleiben, damit bloßes Speichern nichts verschiebt.
+- Die Steuer der betrieblichen Positionen eines Satzes verteilt `allocateSplitTax` weiter nach Netto (#1976); eine Position behält also nicht zwingend ihre Steuer laut Abspalten minus Entnahme, wenn ein Satz mehrere betriebliche Positionen hat. Maßgeblich ist die Steuer je Satz.
 - Die Migration `0352_belege_positionen.sql` hat offene Belege mit der Rundung A überführt; sie bleibt, wie sie ist.
 
 **Offen:**
@@ -66,6 +67,7 @@ Der Beleg aus dem Anlass hat 38,57 € netto und 7,33 € Steuer bei 19 %; die P
 - Die konsolidierte Fassung des UStAE vom 13.11.2026 wurde nicht geöffnet; geprüft wurde über die Änderungsschreiben seit dem Stand vom 9.4.2026. Das BMF-Schreiben vom 9.4.2026 mit dem Aktenzeichen S 7104 ist nicht gelesen.
 - Wie DATEV beim Faktor 2 intern rundet, ist nicht dokumentiert.
 - EuGH C-484/06 (Koninklijke Ahold) ist nur über C-488/07 Rn. 25 und 27 geprüft, nicht im Volltext.
+- Erkannte Belegzeilen in Fremdwährung mit Privatanteil: Kommt der Kurs später, verteilt Haben das Euro-Netto nach dem Netto laut Beleg und die Steuer nach Netto, nicht nach B2. Das war mit A schon so; Netto und Steuer der Entnahme können dann einen Cent von dem abweichen, was derselbe Beleg mit Kurs beim Auslesen ergibt.
 - Ein Privatanteil, den jemand als Betrag statt als Prozentsatz eingibt, hat p = Betrag / Brutto ohne Zwischenrundung. Leitet Haben p später aus einem Aufteilungsschlüssel ab, wäre er nach UStAE 15.17 Abs. 3 Satz 6 auf zwei Nachkommastellen aufzurunden.
 
 **Quellen:**
@@ -75,5 +77,5 @@ Der Beleg aus dem Anlass hat 38,57 € netto und 7,33 € Steuer bei 19 %; die P
 - [BMF-Schreiben vom 29.10.2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2026-10-29-vorsteuerabzug-leistung-insolvenzverwalter.pdf?__blob=publicationFile) (UStAE 15.16 Abs. 4 neu)
 - [BMF-Schreiben vom 15.10.2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2026-10-15-obligatorische-elektronische-rechnung.pdf?__blob=publicationFile&v=2) (14.5 Abs. 20 unberührt)
 - [EuGH, 18.12.2008, C-488/07](https://lexetius.com/2008,3487), Rn. 25 und 27
-- [BFH, 15.04.2010, V R 11/09](https://www.bundesfinanzhof.de/en/entscheidungen/entscheidungen-online/decision-detail/STRE201050514/) (Rundungsdifferenz von 0,07 €, Verfahrensrecht, keine Bagatellgrenze)
+- [BFH, 15.04.2010, V R 11/09](https://www.bundesfinanzhof.de/en/entscheidungen/entscheidungen-online/decision-detail/STRE201050514/) (Rundungsdifferenz von 0,07 €: unter 1 € wie eine Nullfestsetzung, weil nicht erhoben wird; Verfahrensrecht, keine Grenze für die Aufteilung)
 - DATEV-Hilfe [1004241](https://help-center.apps.datev.de/documents/1004241) und [1004323](https://help-center.apps.datev.de/documents/1004323)
