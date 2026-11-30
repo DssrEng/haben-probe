@@ -197,6 +197,20 @@ describe("Probe und flüchtige Wahl über Gerätewechsel und andere Tabs (Befund
     expect(f.dataset.theme).toBe("ozean");
   });
 
+  // Befund Codex Runde 3: Die Probe hielt beide Werte, die ungeprobte Spalte blieb nach einem anderen Tab alt
+  it("ein anderer Tab ändert den Modus, während die Farbe probt: die Seite zeigt Probe und neuen Modus", async () => {
+    const theme = await frisch();
+    const gespeichert: Record<string, string | null> = { "haben-theme": "wald", "haben-modus": "hell" };
+    const f = fenster(gespeichert);
+    // Über die Steuerung der Auswahl, die nur die geprobte Spalte meldet (FarbschemaSteuerung.ts)
+    const { probeZeigen } = await import("../components/FarbschemaSteuerung.ts");
+    theme.subscribeTheme(() => {});
+    probeZeigen({ theme: "ozean", mode: null });
+    gespeichert["haben-modus"] = "dunkel";
+    f.storage();
+    expect(f.dataset).toEqual({ theme: "ozean", mode: "dark" });
+  });
+
   it("das Gerät wechselt: die Probe bleibt", async () => {
     const theme = await frisch();
     const f = fenster({ "haben-theme": "wald", "haben-modus": "system" });

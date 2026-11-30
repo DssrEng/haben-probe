@@ -1,7 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type Probe, probeSteuerung, type Spalte, spaltenTaste, sprungInSpalten } from "../lib/farbschema.ts";
 import { auswahlTaste, type Getippt, tipptNoch, weiterTippen } from "../lib/optionsliste.ts";
-import { geraetDunkel, MODES, type ModeId, readMode, readTheme, saveMode, saveTheme, subscribeGeraet, THEMES, type ThemeId, zeigeProbe } from "../lib/theme.ts";
+import { geraetDunkel, MODES, type ModeId, saveMode, saveTheme, subscribeGeraet, THEMES, type ThemeId, zeigeProbe } from "../lib/theme.ts";
 import { type OptionsEintrag, useOptionsliste, zeilenVon } from "./Optionsliste.tsx";
 
 /** Steuerung der Farbschema-Auswahl (ThemePicker.tsx): Spalten, Probe, Tasten und Lage der Liste */
@@ -61,8 +61,9 @@ export function useFarbschemaSpalten(theme: ThemeId, mode: ModeId) {
 }
 
 /** Zeigt die Probe beider Spalten; ohne Probe wieder die gespeicherte Wahl */
-function probeZeigen(probe: Probe | null) {
-  zeigeProbe(probe && { theme: probe.theme ?? readTheme(), mode: probe.mode ?? readMode() });
+export function probeZeigen(probe: Probe | null) {
+  // Nur die geprobte Spalte; die andere liest lib/theme.ts beim Zeigen, auch wenn ein anderer Tab sie inzwischen ändert
+  zeigeProbe(probe);
 }
 
 /**

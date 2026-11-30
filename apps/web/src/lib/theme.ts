@@ -61,8 +61,9 @@ function legacy(): [ThemeId, ModeId] | null {
 /** Eine Wahl, die sich nicht speichern ließ (Speicher gesperrt oder voll): Sie gilt bis zum Neuladen */
 let fluechtig: { theme: ThemeId; mode: ModeId } | null = null;
 
-/** Die Probe, die die Auswahl gerade zeigt (zeigeProbe); sie liegt über der Wahl, bis die Auswahl sie beendet */
-let probe: { theme: ThemeId; mode: ModeId } | null = null;
+/** Was die Auswahl gerade zur Probe zeigt (zeigeProbe): nur die geprobte Spalte, die andere bleibt bei der Wahl */
+type Probe = { theme?: ThemeId | null; mode?: ModeId | null };
+let probe: Probe | null = null;
 
 export function readTheme(): ThemeId {
   if (fluechtig) return fluechtig.theme;
@@ -128,9 +129,9 @@ function zeigen(theme: ThemeId, mode: ModeId) {
  */
 function anwenden() {
   const apply = (window as { __habenTheme?: () => void }).__habenTheme;
-  const darueber = probe ?? fluechtig;
-  if (apply && !darueber) apply();
-  else zeigen(darueber?.theme ?? readTheme(), darueber?.mode ?? readMode());
+  // readTheme und readMode liefern die flüchtige Wahl schon selbst
+  if (apply && !probe && !fluechtig) apply();
+  else zeigen(probe?.theme ?? readTheme(), probe?.mode ?? readMode());
 }
 
 let geraetBeobachtet = false;
@@ -168,8 +169,8 @@ function save(theme: ThemeId, mode: ModeId) {
  * Zeigt Farbe und Modus zur Probe, solange man in der Auswahl darüberfährt, ohne zu speichern; null zeigt wieder die
  * gespeicherte Wahl
  */
-export function zeigeProbe(naechste: { theme: ThemeId; mode: ModeId } | null) {
-  probe = naechste;
+export function zeigeProbe(naechste: Probe | null) {
+  probe = naechste && (naechste.theme || naechste.mode) ? naechste : null;
   if (probe) geraetBeobachten();
   anwenden();
 }
