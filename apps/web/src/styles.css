@@ -1227,7 +1227,6 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .doc-nav .small { min-width: 4.5em; text-align: center; white-space: nowrap; }
 
 /* Bank */
-.tx-toolbar { display: flex; gap: 8px; padding: 12px 20px 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 /* Chips gibt es als Link und als Knopf; der Knopf nähme ohne font: inherit die Systemschrift */
 .chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--control-border); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
 .chip:hover { color: var(--ink); }
@@ -1278,6 +1277,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 }
 .tx-confirm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px 20px 8px; }
 .tx-fortschritt { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0; padding: 4px 20px 8px; }
+/* Im Filter „Offen“ steht „Nächsten offenen“ allein, weiter rechts */
+.tx-fortschritt > .btn { margin-left: auto; }
 .tx-row.selected { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
 .tx-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .section-label { font-size: 13px; color: var(--muted); }
@@ -1288,9 +1289,6 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .tx-cols { grid-template-columns: minmax(0, 1fr) 110px; }
   .tx-cols > :nth-child(1), .tx-cols > :nth-child(4) { display: none; }
 }
-
-/* Optionsfelder nebeneinander in der manuellen Buchung; neue Schalter im Formular nehmen `Optionsfelder` */
-.mode-switch { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* Voranmeldung: Herkunft und Quellen der Kennzahlen */
 .kz-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -1402,14 +1400,16 @@ fieldset.card > legend + * { clear: both; }
 .subhead { font-size: 14px; font-weight: 600; padding: 0; margin: 8px 0 8px; color: var(--ink); }
 
 /* Unternavigation unter dem Seitentitel; Aktionen bleiben im Seitenkopf */
-/* Reiter unter dem Seitenkopf, z. B. Rechnungen: Alle, Wiederkehrend, Mahnwesen */
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-top: -8px; overflow-x: auto; scrollbar-width: none; }
+/* Reiter unter dem Seitenkopf, z. B. Rechnungen: Alle, Wiederkehrend, Mahnwesen. Passen nicht alle in eine Zeile, brechen sie
+   um, statt seitlich zu rollen: Alle bleiben im Bild, auch die sechs des Archivs zwischen Handy und breitem Fenster */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin-top: -8px; }
 .tab { display: inline-flex; align-items: center; min-height: 42px; padding: 0 14px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .tab:hover { color: var(--ink); }
 .tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+/* Am Handy füllen die Reiter ihre Zeile */
 @media (max-width: 520px) {
   .tabs { gap: 0; }
-  .tab { flex: 1 1 0; justify-content: center; padding: 0 6px; font-size: 13px; }
+  .tab { flex: 1 1 auto; justify-content: center; padding: 0 4px; font-size: 13px; }
 }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
 
@@ -1561,8 +1561,17 @@ summary { cursor: pointer; min-height: 24px; }
 /* Jahr und Zeitraum der Seite im Seitenkopf (`Zeitraumwahl`, DESIGN.md › Seitenkopf); am Handy beim Seitenkopf */
 .zeitraum-wahl { display: flex; align-items: center; gap: 4px; }
 .zeitraum-wahl-leer { flex: none; width: var(--control-h); }
-/* Schmales Handy: Monat und Jahr des Journals passen neben den Pfeilen nur mit weniger Innenabstand ganz hinein (320 px, auch mit 44px-Pfeilen) */
-@media (max-width: 400px) { .zeitraum-wahl select { padding-inline: 8px 28px; background-position: right 10px center; } }
+/* Schmales Handy: Monat bzw. Zeitraum und Jahr passen neben den Pfeilen nur mit weniger Innenabstand ganz hinein, bei 320 px
+   auch mit 44px-Pfeilen und der größeren Schrift am Touchgerät. Die Pfeile rücken dafür ohne Abstand an die Auswahl, ihre
+   Fläche hat das Symbol ohnehin in der Mitte */
+@media (max-width: 400px) {
+  .zeitraum-wahl { gap: 0; }
+  .zeitraum-wahl > .field + .field { margin-left: 4px; }
+  /* Das Jahr steht als letzte Auswahl vor dem rechten Pfeil (oder seinem leeren Platz) und weicht nie, die Pfeile bleiben
+     44px breit; fehlt Platz, wird der Zeitraum davor schmaler, „September“ passt dann noch */
+  .zeitraum-wahl > .field:nth-last-child(2), .zeitraum-wahl > .btn { flex-shrink: 0; }
+  .zeitraum-wahl select { padding-inline: 8px 20px; background-position: right 4px center; }
+}
 
 /* Schalter im Formular (`Optionsfelder`): Optionsfelder nebeneinander statt Chips */
 .optionsfelder { margin: 0; padding: 0; border: 0; min-width: 0; }

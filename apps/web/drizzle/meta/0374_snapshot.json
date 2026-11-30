@@ -1,5 +1,5 @@
 {
-  "id": "e92a56e8-bce4-4f35-bef2-8e0d52a7879c",
+  "id": "97aeb5d9-6a8a-422d-8e02-31f88162476b",
   "prevId": "509222a1-23d8-443a-92f4-09085e72c9d4",
   "version": "7",
   "dialect": "postgresql",
@@ -8375,6 +8375,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lexoffice_voucher_file_id": {
+          "name": "lexoffice_voucher_file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legacy_order_file_id": {
+          "name": "legacy_order_file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "source": {
           "name": "source",
           "type": "text",
@@ -8439,6 +8451,32 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "file_texts_lexoffice_voucher_file_id_lexoffice_voucher_files_id_fk": {
+          "name": "file_texts_lexoffice_voucher_file_id_lexoffice_voucher_files_id_fk",
+          "tableFrom": "file_texts",
+          "tableTo": "lexoffice_voucher_files",
+          "columnsFrom": [
+            "lexoffice_voucher_file_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "file_texts_legacy_order_file_id_legacy_order_files_id_fk": {
+          "name": "file_texts_legacy_order_file_id_legacy_order_files_id_fk",
+          "tableFrom": "file_texts",
+          "tableTo": "legacy_order_files",
+          "columnsFrom": [
+            "legacy_order_file_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8449,13 +8487,27 @@
           "columns": [
             "document_id"
           ]
+        },
+        "file_texts_lexoffice_voucher_file_id_unique": {
+          "name": "file_texts_lexoffice_voucher_file_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "lexoffice_voucher_file_id"
+          ]
+        },
+        "file_texts_legacy_order_file_id_unique": {
+          "name": "file_texts_legacy_order_file_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "legacy_order_file_id"
+          ]
         }
       },
       "policies": {},
       "checkConstraints": {
         "file_texts_eine_quelle": {
           "name": "file_texts_eine_quelle",
-          "value": "num_nonnulls(\"file_texts\".\"document_id\") = 1"
+          "value": "num_nonnulls(\"file_texts\".\"document_id\", \"file_texts\".\"lexoffice_voucher_file_id\", \"file_texts\".\"legacy_order_file_id\") = 1"
         },
         "file_texts_source": {
           "name": "file_texts_source",
@@ -18815,13 +18867,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "two_factor_verified": {
-          "name": "two_factor_verified",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "ip_address": {
           "name": "ip_address",
           "type": "text",
@@ -20105,92 +20150,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.two_factor": {
-      "name": "two_factor",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ciphertext": {
-          "name": "ciphertext",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "backup_codes_ciphertext": {
-          "name": "backup_codes_ciphertext",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verified": {
-          "name": "verified",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "failed_verification_count": {
-          "name": "failed_verification_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "locked_until": {
-          "name": "locked_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "used_totp_hashes": {
-          "name": "used_totp_hashes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "two_factor_user_id_user_id_fk": {
-          "name": "two_factor_user_id_user_id_fk",
-          "tableFrom": "two_factor",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "two_factor_user_id_unique": {
-          "name": "two_factor_user_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.units": {
       "name": "units",
       "schema": "",
@@ -20313,13 +20272,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "two_factor_enabled": {
-          "name": "two_factor_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {

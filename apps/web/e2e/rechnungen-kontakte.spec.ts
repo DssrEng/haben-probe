@@ -1171,6 +1171,11 @@ test("CSV-Import: Kontakte, Artikel und Anlagen mit Vorschau, Zuordnung und Dubl
   await go("/kontakte");
   await page.getByRole("link", { name: "CSV importieren" }).click();
   await page.waitForURL(/\/csv-import\?art=kontakte$/);
+  // Die Arten sind Reiter mit eigener Adresse, der gewählte trägt aria-current (#2112)
+  const arten = page.getByRole("navigation", { name: "Was importieren" });
+  await expect(arten).toHaveClass("tabs");
+  await expect(arten.getByRole("link", { name: "Kontakte" })).toHaveAttribute("aria-current", "page");
+  await expect(arten.locator('[aria-current="page"]')).toHaveCount(1);
   await page.getByLabel("CSV-Datei").setInputFiles([{ name: "kontakte.csv", mimeType: "text/csv", buffer: Buffer.from(kontakte, "latin1") }]);
   await page.getByRole("button", { name: "Vorschau" }).click();
   const mapping = page.getByRole("region", { name: "Spalten zuordnen" });
@@ -1220,6 +1225,17 @@ test("CSV-Import: Kontakte, Artikel und Anlagen mit Vorschau, Zuordnung und Dubl
   await expect(page.getByRole("status").filter({ hasText: "übernommen" })).toHaveText("2 Artikel übernommen.");
   await go("/artikel");
   await expect(page.getByRole("region", { name: "Artikelliste" })).toContainText("Datenmigration");
+
+  // Ein zweiter Import kann den extern gepflegten Artikelstamm über die Artikelnummer aktualisieren
+  const aktualisierung = ["Artikelnummer,Bezeichnung,Einheit,Nettopreis,Umsatzsteuer", 'CSV-1,Datenmigration aktualisiert,Tag,"1.200,00",19'].join("\n");
+  await page.getByRole("link", { name: "CSV importieren" }).click();
+  await page.waitForURL(/art=artikel$/);
+  await page.getByLabel("Vorhandene Artikel").selectOption("aktualisieren");
+  await page.getByLabel("CSV-Datei").setInputFiles([{ name: "artikel-aktualisierung.csv", mimeType: "text/csv", buffer: Buffer.from(aktualisierung) }]);
+  await page.getByRole("button", { name: "Vorschau" }).click();
+  await expect(page.getByRole("region", { name: "Vorschau" })).toContainText("1 geändert");
+  await page.getByRole("button", { name: "1 Artikel übernehmen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "aktualisiert" })).toHaveText("0 Artikel übernommen, 1 Artikel aktualisiert.");
 
   // Zwei baugleiche Anlagen mit eigener Inventarnummer, eine wiederholte Nummer und eine Anschaffung nach dem Stichtag
   const anlagen = [

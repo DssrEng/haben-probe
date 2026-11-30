@@ -338,7 +338,7 @@ Regulär besteuerte Umsätze zu 0 % (Schlüssel `frei`) meldet Haben nicht; die 
 
 Unter **Buchungen** steht das Journal je Monat, neueste zuerst. Monat und Jahr wählst du rechts im Kopf, die Pfeile daneben blättern zum Vor- und Folgemonat; die Filter bleiben dabei stehen. Jede Buchung ist eine Zeile:
 
-- Datum und Herkunft („Rechnung“, „Beleg“, „Verrechnung“, „Bank“, „Anlage“, „Pauschale“, „Kasse“, „Ausbuchung“, „Vorsteuerfreigabe“ (Vorsteuer eines Belegs mit Leistungsdatum nach dem Belegdatum, [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), „Lohn“, „Manuell“, „Import“ (aus dem [Datenimport](belegimport.md)), in GmbH und UG „Eröffnung“ und „Ausschüttung“, oder „Gegenbuchung“). Ein Klick auf die Herkunft öffnet den Vorgang, bei „Bank“ den Umsatz im [Bankabgleich](bank.md). Bei der Steuerberatung stehen „Bank“ und „Anlage“ nur als Text, weil sie diese Seiten nicht öffnen kann.
+- Datum und Herkunft („Rechnung“, „Beleg“, „Verrechnung“, „Bank“, „Anlage“, „Pauschale“, „Kasse“, „Ausbuchung“, „Vorsteuerfreigabe“ (Vorsteuer eines Belegs mit Leistungsdatum nach dem Belegdatum, [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), „Zahlung zum Beleg“ ([bar oder privat bezahlt, früher gebucht](buchhaltung-buchungssaetze.md#zahlung-zum-beleg)), „Lohn“, „Manuell“, „Import“ (aus dem [Datenimport](belegimport.md)), in GmbH und UG „Eröffnung“ und „Ausschüttung“, oder „Gegenbuchung“). Ein Klick auf die Herkunft öffnet den Vorgang, bei „Bank“ den Umsatz im [Bankabgleich](bank.md). Bei der Steuerberatung stehen „Bank“ und „Anlage“ nur als Text, weil sie diese Seiten nicht öffnen kann.
 - Buchungstext.
 - Soll- und Habenkonto, jeweils das größte. Weitere Konten stehen als „+n“ daneben.
 - Betrag und Steuerschlüssel.
@@ -347,7 +347,7 @@ Der Pfeil links klappt alle Buchungszeilen mit Soll, Haben und Steuerschlüssel 
 
 Darüber lässt sich nach Text, Herkunft und dem Anfang der Kontonummer filtern; zur Wahl stehen nur Herkünfte, die im Monat vorkommen. Rechts daneben steht, wie viele Buchungen passen, unten ihre Summe. Die Filter stehen in der Adresse und bleiben beim Blättern zum Vor- oder Folgemonat stehen.
 
-Der Weg zurück geht auch: Eine festgeschriebene Rechnung nennt unter **Angaben** bei **Im Journal** ihre Buchungen, ein gebuchter Beleg hinter „Im Journal:“ seine Buchung und die der [Vorsteuerfreigabe](umsatzsteuer.md#vorsteuer-kz-66), eine Zuordnung im Bankabgleich ihre Buchung unter **Zugeordnet**. Ein Klick auf „Buchung vom …“ öffnet das Journal des Monats, hebt die Zeile hervor und rollt zu ihr. Gegenbuchungen, etwa nach der Aufhebung einer Zuordnung oder dem Storno eines Belegs, stehen daneben als „Gegenbuchung vom …“. Eine Bankzahlung führt von der Rechnung und vom gebuchten Beleg unter **Zahlungen** auf ihren Umsatz, dort steht ihre Buchung.
+Der Weg zurück geht auch: Eine festgeschriebene Rechnung nennt unter **Angaben** bei **Im Journal** ihre Buchungen, ein gebuchter Beleg hinter „Im Journal:“ seine Buchung und die der [Vorsteuerfreigabe](umsatzsteuer.md#vorsteuer-kz-66) bzw. der [Zahlung zum Beleg](buchhaltung-buchungssaetze.md#zahlung-zum-beleg), eine Zuordnung im Bankabgleich ihre Buchung unter **Zugeordnet**. Ein Klick auf „Buchung vom …“ öffnet das Journal des Monats, hebt die Zeile hervor und rollt zu ihr. Gegenbuchungen, etwa nach der Aufhebung einer Zuordnung oder dem Storno eines Belegs, stehen daneben als „Gegenbuchung vom …“. Eine Bankzahlung führt von der Rechnung und vom gebuchten Beleg unter **Zahlungen** auf ihren Umsatz, dort steht ihre Buchung.
 
 Gebucht wird über Rechnungen, Belege, Bank, Kasse, Anlagen, Pauschalen, Ausbuchungen und Lohnabrechnungen; mit [manuellen Buchungen](#manuelle-und-freie-buchungen); in einer GmbH oder UG zusätzlich mit der [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) und [Ausschüttungen](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug). Ein Klick auf eine Kontonummer öffnet das Kontenblatt des Monats.
 
@@ -414,7 +414,7 @@ Unter **Konten** stehen oben Kacheln:
 
 Im Einzelunternehmen rechnen Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer ab Jahresbeginn, ein Vortrag aus dem Vorjahr fehlt. Was aus dem Vorjahr noch offen ist, fehlt deshalb auf den Konten: Forderungen und Verbindlichkeiten heißen nach ihrem Konto, etwa „Forderungen (1400)“ im SKR03 oder „Verbindlichkeiten (3300)“ im SKR04. Ist das laufende Jahr gewählt und weicht der Saldo von den [offenen Posten](auswertungen.md#offene-posten) ab, nennt die Kachel deren Betrag von heute, mit Link dorthin. In einer GmbH oder UG enthalten Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug); Forderungen und Verbindlichkeiten heißen dort „Offene Forderungen“ und „Offene Verbindlichkeiten“, wie die offenen Posten.
 
-Darunter steht die **Saldenliste**: jedes bebuchte Konto des Jahres, Quartals oder Monats mit Soll, Haben und Saldo.
+Darunter steht die **Saldenliste**: jedes bebuchte Konto des Jahres, Quartals oder Monats mit Soll, Haben und Saldo. Zeitraum und Jahr wählst du rechts im Kopf; ‹ und › daneben blättern um den gewählten Zeitraum, auch über den Jahreswechsel, ebenso im Kontenblatt.
 
 - **Gruppierung:** Die Konten stehen nach Kontenklasse, also nach der ersten Ziffer der Kontonummer. Im SKR03 sind das etwa 1 Finanz- und Privatkonten, 4 Betriebliche Aufwendungen und 8 Erlöskonten. Jede Klasse hat eine Zwischensumme und lässt sich einklappen.
 - **Eröffnung:** Sie ist der Saldo ab Jahresbeginn bis zum Beginn des gewählten Zeitraums, in einer GmbH oder UG dazu der Saldenvortrag aus den Vorjahren und die Eröffnungsbuchungen. Die Spalte erscheint nur, wenn es einen solchen Betrag gibt.
@@ -428,7 +428,7 @@ Ein Klick auf ein Konto öffnet das **Kontenblatt**. Es zeigt:
 - Den Saldoverlauf als Diagramm. Beim Darüberfahren erscheinen Datum, Saldo und Buchung.
 - Jede Buchung mit Datum, Text, Gegenkonten, Herkunft, Soll, Haben und laufendem Saldo.
 
-Über ein Quartal oder Jahr kommt eine Zwischensumme je Monat dazu. Gegenkonten und Herkunft sind verlinkt, die Herkunft wie im Journal. Aus der [BWA](bwa.md#bwa-für-gmbh-und-ug) öffnet das Kontenblatt einen Zeitraum von–bis innerhalb eines Jahres; die Eröffnung reicht dann bis zum Tag vor „von“.
+Über ein Quartal oder Jahr kommt eine Zwischensumme je Monat dazu. Gegenkonten und Herkunft sind verlinkt, die Herkunft wie im Journal. Aus der [BWA](bwa.md#bwa-für-gmbh-und-ug) öffnet das Kontenblatt einen Zeitraum von–bis innerhalb eines Jahres; die Eröffnung reicht dann bis zum Tag vor „von“, und blättern geht erst nach der Wahl eines anderen Zeitraums.
 
 Am Handy werden die Tabellen zu Karten. Das Diagramm lässt sich dort waagrecht verschieben.
 
