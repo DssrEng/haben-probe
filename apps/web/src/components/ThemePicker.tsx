@@ -4,7 +4,7 @@ import { DEFAULT_MODE, DEFAULT_THEME, type ModeId, readMode, readTheme, subscrib
 import { useKlickDaneben } from "./Auswahl.tsx";
 import { useFarbschemaSpalten, useFarbschemaTasten, useSchwebeLage } from "./FarbschemaSteuerung.ts";
 import { Icon, type IconName } from "./Icon.tsx";
-import { type OptionsEintrag, OptionsZeile, optionId } from "./Optionsliste.tsx";
+import { mausBewegt, type OptionsEintrag, OptionsZeile, optionId } from "./Optionsliste.tsx";
 
 const MODUS_SYMBOL: Record<ModeId, IconName> = { system: "monitor", hell: "sun", dunkel: "moon" };
 
@@ -55,8 +55,9 @@ export function ThemePicker() {
     <div
       ref={huelle}
       className="nav-theme"
-      onMouseMove={() => {
-        if (tastatur) setTastatur(false);
+      // Nur echte Bewegung: Safari meldet beim Rollen der Liste unter dem ruhenden Zeiger ein mousemove (mausBewegt)
+      onMouseMove={(event) => {
+        if (tastatur && mausBewegt(event)) setTastatur(false);
       }}
     >
       {/* Kein <label>: Es reichte den Klick an den Knopf weiter und öffnete die Liste; wie bei <select> fokussiert es nur */}
