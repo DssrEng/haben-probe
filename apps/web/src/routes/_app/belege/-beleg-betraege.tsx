@@ -1,10 +1,14 @@
-import { formatDecimal, formatEuro, isKapitalgesellschaft } from "@haben/core";
+import { useRef } from "react";
+import { flushSync } from "react-dom";
+import { durchschnittssatzLabel, formatDecimal, formatEuro, formatSteuersatz, isKapitalgesellschaft, istEigenerSatz } from "@haben/core";
 import { BelegUmsatzsteuer } from "../../../components/BelegUmsatzsteuer.tsx";
 import { betragszeileAus } from "../../../lib/betragszeile.ts";
 import { Field } from "../../../components/Field.tsx";
 import { Icon } from "../../../components/Icon.tsx";
-import { VorsteuerAnteil, privatanteilHinweis, steuerSpalte } from "../../../components/VorsteuerAnteil.tsx";
-import { type AmountState, freierSatz, nextRowKey, type Rate, saetze } from "./-beleg-zeile.ts";
+import { SteuersatzFeld } from "../../../components/SteuersatzFeld.tsx";
+import { ausstehendeSaetze, durchschnittssatzBestaetigt, satzDatum, satzFeldFehler } from "../../../lib/steuersatz-feld.ts";
+import { VorsteuerAnteil, privatanteilHinweis, steuerSpalte, zeilenAnteil } from "../../../components/VorsteuerAnteil.tsx";
+import { type AmountState, freierSatz, nextRowKey } from "./-beleg-zeile.ts";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -35,9 +39,10 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
     touch,
     updateRow,
   } = f;
-  const neuerSatz = freierSatz(rows, Boolean(reverseCharge));
+  const neuerSatz = freierSatz(rows, { reverseCharge: Boolean(reverseCharge), foreign, datum: satzDatum(f) });
+  const karte = useRef<HTMLFieldSetElement>(null);
   return (
-    <fieldset className="card" disabled={fieldsDisabled} style={{ margin: 0 }}>
+    <fieldset ref={karte} className="card" disabled={fieldsDisabled} style={{ margin: 0 }}>
       <legend style={{ fontWeight: 600, fontSize: 16, padding: 0, marginBottom: 4 }}>Beträge je Steuersatz</legend>
       <BelegUmsatzsteuer value={reverseCharge} onChange={chooseReverseCharge} looksLikeReverseCharge={looksLikeReverseCharge} />
       {rows.map((row, index) => (
@@ -49,17 +54,22 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
         </p>
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        {/* Hat jeder Satz eine Zeile, fehlt der Knopf: Einen weiteren Satz gibt es nicht (DESIGN.md, Gesperrte Knöpfe) */}
+        {/* Hat jede Vorgabe eine Zeile und kann kein eigener Satz mehr dazu, fehlt der Knopf (DESIGN.md, Gesperrte Knöpfe).
+            Die Zeile für einen eigenen Satz beginnt beim Regelsatz; der Fokus springt in ihr Satzfeld, getippt wird der Satz */}
         {neuerSatz !== undefined && (
           <button
             type="button"
             className="btn btn-dashed"
             onClick={() => {
-              setRows((prev) => [...prev, { ...betragszeileAus(nextRowKey(), neuerSatz, 0, 0, true, false), vorsteuerAnteil: "" }]);
+              flushSync(() => setRows((prev) => [...prev, { ...betragszeileAus(nextRowKey(), neuerSatz.satz, 0, 0, true, false), vorsteuerAnteil: "" }]));
               setDirty(true);
+              if (!neuerSatz.eigener) return;
+              const feld = satzfeldDerLetztenZeile(karte.current);
+              feld?.focus();
+              feld?.select();
             }}
           >
-            + Steuersatz
+            {neuerSatz.eigener ? "+ Eigener Satz" : "+ Steuersatz"}
           </button>
         )}
         {/* Ohne den Knopf bleibt die Summe rechts */}
@@ -79,7 +89,7 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
                   {euroRows.length > 0 && (
                     <span className="muted">
                       {" "}
-                      ({euroRows.map((e) => `${e.taxRate / 100} %: ${formatDecimal(e.net)} + ${formatDecimal(e.tax)}`).join(" · ")})
+                      ({euroRows.map((e) => `${formatSteuersatz(e.taxRate)}: ${formatDecimal(e.net)} + ${formatDecimal(e.tax)}`).join(" · ")})
                     </span>
                   )}
                 </>
@@ -93,6 +103,7 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
       <p className="small muted" style={{ margin: 0 }}>
         Gutschriften mit Minus eingeben.
       </p>
+      <Durchschnittssatz f={f} fehler={data.issues.find((issue) => issue.feld === "averageTaxRateApplies")?.text} />
       <VorsteuerAnteil
         {...vorsteuerBeleg}
         privateShare={privateShareValue}
@@ -100,6 +111,13 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
         importVat={category === "einfuhrumsatzsteuer"}
         onChange={touch(setVorsteuerAnteil)}
         onRateChange={(key, value) => updateRow(key, { vorsteuerAnteil: value })}
+        ausstehend={ausstehendeSaetze({
+          gebucht: f.locked,
+          bestaetigt: bestaetigt(f),
+          reverseCharge: Boolean(f.reverseCharge),
+          datum: satzDatum(f),
+          zeilen: rows.map((row) => ({ taxRate: row.taxRate, abziehbar: zeilenAnteil(f.vorsteuerBeleg, row.vorsteuerAnteil) > 0 })),
+        })}
         rows={rows.map((row, index) => ({
           key: row.key,
           taxRate: row.taxRate,
@@ -120,22 +138,84 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
   );
 }
 
+/** Satzfeld der letzten Betragszeile, für den Fokus nach „+ Eigener Satz“ */
+function satzfeldDerLetztenZeile(karte: HTMLElement | null): HTMLInputElement | undefined {
+  const felder = karte?.querySelectorAll<HTMLInputElement>(".amount-row .steuersatz-feld input");
+  return felder?.[felder.length - 1];
+}
+
+/** Gilt der Haken § 24 dem eigenen Satz, der jetzt im Beleg steht? */
+const bestaetigt = (f: DocumentFormState) =>
+  durchschnittssatzBestaetigt(
+    f.bestaetigterSatz,
+    f.rows.map((row) => row.taxRate),
+    satzDatum(f),
+  );
+
+/**
+ * Braucht die Zeile die Bestätigung § 24? Eigener Satz, kein § 13b und etwas abziehbar; an einem gebuchten Beleg nur, wenn er
+ * bestätigt gebucht ist (das Kästchen steht dann gesperrt mit Haken), nicht an einem vor dem Update gebuchten (ausstehendeSaetze)
+ */
+const brauchtBestaetigung = (f: DocumentFormState, row: AmountState) =>
+  istEigenerSatz(row.taxRate, satzDatum(f)) && !f.reverseCharge && zeilenAnteil(f.vorsteuerBeleg, row.vorsteuerAnteil) > 0 && (!f.locked || bestaetigt(f));
+
+/**
+ * Bestätigung zum eigenen Satz (#696): Nur der Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG) ist Vorsteuer.
+ * Erscheint, sobald ein eigener Satz gewählt ist und von ihm etwas abziehbar wäre; ohne Abzug (Kleinunternehmer) ist die
+ * Steuer ohnehin Aufwand. Ein Satz über 25 % ist ungültig: Das Kästchen ist dann rot und gesperrt.
+ */
+function Durchschnittssatz({ f, fehler }: { f: DocumentFormState; fehler: string | undefined }) {
+  const { rows, setBestaetigterSatz, touch } = f;
+  const averageTaxRateApplies = bestaetigt(f);
+  const eigener = rows.find((row) => istEigenerSatz(row.taxRate, satzDatum(f)));
+  if (!eigener || !brauchtBestaetigung(f, eigener)) return null;
+  const ungueltig = satzFeldFehler(eigener.taxRate);
+  const meldung = ungueltig ?? (averageTaxRateApplies ? undefined : fehler);
+  return (
+    <div className="checkbox-hinted">
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          name="averageTaxRateApplies"
+          checked={averageTaxRateApplies && !ungueltig}
+          disabled={Boolean(ungueltig)}
+          aria-describedby={meldung ? "durchschnittssatz-fehler durchschnittssatz-hinweis" : "durchschnittssatz-hinweis"}
+          aria-invalid={meldung ? true : undefined}
+          onChange={(e) => touch(setBestaetigterSatz)(e.target.checked ? eigener.taxRate : null)}
+        />
+        {durchschnittssatzLabel(eigener.taxRate)}
+      </label>
+      {/* Über 25 % der Grund der Sperre, sonst der Hinweis „Vor dem Buchen“ vom letzten Speichern, solange das Kästchen leer ist */}
+      {meldung && (
+        <span id="durchschnittssatz-fehler" className="field-error">
+          {meldung}
+        </span>
+      )}
+      <span id="durchschnittssatz-hinweis" className="field-hint">
+        Ohne Haken bucht Haben den Beleg nicht. Ausländische Umsatzsteuer, etwa 20 % aus Österreich, ist keine Vorsteuer: dort 0 % wählen und die Steuer im
+        Aufwand lassen.
+      </span>
+    </div>
+  );
+}
+
 /** Eine Betragszeile: Satz, Netto, Steuer, Brutto und Entfernen */
 function AmountRow({ f, row, index }: { f: DocumentFormState; row: AmountState; index: number }) {
   const { reverseCharge, rows, setRows, setDirty, vorsteuerBeleg, currencyCode, foreign, error, updateRow } = f;
   return (
     <div className={reverseCharge ? "amount-row" : "amount-row with-gross"}>
-      <Field label="Satz" error={error(`satz-${row.key}`)}>
-        {(control) => (
-          <select {...control} value={row.taxRate} onChange={(e) => updateRow(row.key, { taxRate: Number(e.target.value) as Rate })}>
-            {saetze(Boolean(reverseCharge)).map((satz) => (
-              <option key={satz} value={satz}>
-                {satz / 100} %
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      {/* Eigener Satz nur in Euro, ohne § 13b oder Erwerb und höchstens einer je Beleg (#696); sonst bleibt es bei den
+          Vorgaben. Das Feld verweist auf die Bestätigung § 24 weiter unten */}
+      <SteuersatzFeld
+        label="Satz"
+        value={row.taxRate}
+        datum={satzDatum(f)}
+        onChange={(taxRate) => updateRow(row.key, { taxRate })}
+        error={error(`satz-${row.key}`)}
+        ohneNull={Boolean(reverseCharge)}
+        eigenerSatz={!reverseCharge && !foreign && !rows.some((r) => r.key !== row.key && istEigenerSatz(r.taxRate, satzDatum(f)))}
+        describedBy={brauchtBestaetigung(f, row) ? "durchschnittssatz-hinweis" : undefined}
+      />
       <Field label={foreign ? `Netto ${currencyCode}` : "Netto"} error={error(`netto-${row.key}`)}>
         {(control) => (
           <input

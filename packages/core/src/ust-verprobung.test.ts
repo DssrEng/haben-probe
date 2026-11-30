@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { allocateSplitTax, documentSplitPosting } from "./document-split.ts";
 import { totalsFromTaxes } from "./invoice.ts";
 import { documentPosting, invoicePaymentPosting, invoicePosting, settlementTaxShares, ACCOUNTS, type Kontenrahmen, type TaxShare } from "./posting.ts";
 import { verprobeBuchung } from "./ust-verprobung.ts";
@@ -131,5 +132,27 @@ describe.each(["SKR03", "SKR04"] as const)("Umsatzsteuer-Verprobung %s", (kr: Ko
     // Zwei Sätze: bis zwei Cent, wie der Rundungsrest einer Teilzahlung
     expect(verprobeBuchung(kr, "soll", um(rechnung, ACCOUNTS[kr].ust[700], 2))).toEqual([]);
     expect(verprobeBuchung(kr, "soll", um(rechnung, ACCOUNTS[kr].ust[700], 3))).toHaveLength(1);
+  });
+});
+
+// Eigener Satz (#696) mit anteiligem Abzug neben 19 %: Die nicht abziehbare Steuer steht je Konto zusammengefasst, über
+// beide Sätze. Die Verprobung darf die richtig gebuchte Vorsteuer zu 19 % dann nicht als Abweichung melden.
+describe.each(["SKR03", "SKR04"] as const)("Verprobung mit eigenem Satz und Teilabzug %s", (kr: Kontenrahmen) => {
+  it("19 % und 7,8 %, je zur Hälfte auf Telefon und Wareneinkauf, 50 % Abzug: keine Abweichung", () => {
+    const amounts = [
+      { taxRate: 1900, net: 100_00, tax: 19_00, vorsteuerAnteil: 5000 },
+      { taxRate: 780, net: 100_00, tax: 7_80, vorsteuerAnteil: 5000 },
+    ];
+    const lines = allocateSplitTax(
+      [
+        { category: "telefon", taxRate: 1900, net: 50_00 },
+        { category: "wareneinkauf", taxRate: 1900, net: 50_00 },
+        { category: "telefon", taxRate: 780, net: 50_00 },
+        { category: "wareneinkauf", taxRate: 780, net: 50_00 },
+      ],
+      amounts,
+    );
+    const totals = totalsFromTaxes(amounts.map((a) => ({ rate: a.taxRate, base: a.net, tax: a.tax, vorsteuerAnteil: a.vorsteuerAnteil })));
+    expect(verprobeBuchung(kr, "soll", documentSplitPosting(totals, lines, kr, "einzelunternehmen", "bank"))).toEqual([]);
   });
 });

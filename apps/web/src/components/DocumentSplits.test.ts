@@ -25,6 +25,7 @@ describe("Entfernen in der Aufteilung (#2199)", () => {
         disabled: false,
         onChange: () => undefined,
         onDissolve: () => undefined,
+        datum: "2026-09-15",
       }),
     );
   const knoepfe = (markup: string) => markup.match(/aria-label="Zeile \d+ der Aufteilung entfernen"/g) ?? [];
@@ -49,6 +50,7 @@ describe("+ Zeile bei der Höchstzahl (#2233)", () => {
         disabled: false,
         onChange: () => undefined,
         onDissolve: () => undefined,
+        datum: "2026-09-15",
       }),
     );
 

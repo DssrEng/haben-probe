@@ -1,7 +1,7 @@
 import { leistungNichtAusgefuehrt, leistungsdatum, vorsteuerAusgleichPosting, type TaxShare } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
-import { anteilZumRechnungsdatum, belegTotals, hatFreigabe, parkart, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
+import { anteilZumRechnungsdatum, belegTotals, eigenerSatzDesBelegs, hatFreigabe, parkart, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 import { post } from "../buchhaltung/index.ts";
 import { type Books, freigabeUmkehren, jahrGeschlossen, offeneFreigaben, schonFreigegeben } from "./freigabe-journal.ts";
 import { freigabe13bAmAusfuehrung, freigabe13bNachziehen } from "./steuer13b-freigabe.ts";
@@ -58,8 +58,9 @@ async function zwischenkontoSaldo(tx: Tx, documentId: string): Promise<TaxShare[
          -- Auch Skonto: Es schreibt seinen Anteil vom Zwischenkonto ab, und die Freigabe darf ihn nicht noch einmal ziehen
          or (e.source_type = 'ausbuchung' and e.source_id in (select id from write_offs where document_id = ${documentId})))
      group by l.tax_code`);
+  const eigenerSatz = await eigenerSatzDesBelegs(tx, documentId);
   return [...rows].flatMap((r) => {
-    const rate = satzZumSchluessel(r.tax_code);
+    const rate = satzZumSchluessel(r.tax_code, eigenerSatz);
     const tax = Number(r.bewegt);
     return rate === null || tax === 0 ? [] : [{ rate, base: Number(r.basis), tax }];
   });

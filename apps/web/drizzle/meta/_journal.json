@@ -2626,6 +2626,13 @@
       "when": 1796031720204,
       "tag": "0374_textebene_umzugsarchiv",
       "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1796070665825,
+      "tag": "0375_average_tax_rate_applies",
+      "breakpoints": true
     }
   ]
 }

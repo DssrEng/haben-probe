@@ -79,6 +79,15 @@ Befunde `datev-skr03`, `datev-skr04`. Widerspricht eine Kontenfunktion dem Geset
 
 Neu genutzte Nummern können mit bestehenden eigenen Konten kollidieren (Konvention [„Neue Systemkonten“](../../../docs/entwicklung.md#konventionen)).
 
+## Steuersätze
+
+Kein eigener Befund: Anlass ist ein Gesetz, das einen Satz nach § 12 UStG ändert oder befristet (wie § 28 UStG für das zweite Halbjahr 2020). Die Tabelle `STEUERSAETZE` in `packages/core/src/steuersatz.ts` hält je Satz Art, Basispunkte, Gültigkeit nach dem Tag der Leistung (§ 27 Abs. 1 UStG) und Quelle; der Eingangsbeleg zeigt nur, was am Tag der Leistung galt (#696). Ausgangsrechnungen, Dauerbelege und Importe lesen sie noch nicht (#2171).
+
+1. Die alte Zeile mit `bis` beenden, die neue mit `von` und Fundstelle im Bundesgesetzblatt anlegen; nie eine Zeile überschreiben, Belege früherer Leistungen brauchen sie.
+2. Steuerschlüssel und Konto des neuen Satzes in `inputTaxCode` und `vorsteuerKonto` (`packages/core/src/posting.ts`) festlegen, das Konto in `ACCOUNTS.vorsteuer` (`kontenplan.ts`) mit Namen in `EXTRA_NAMES` (`buchhaltung/journal.ts`), mit Quelle zu Konto und DATEV-Steuerschlüssel (für 2020: DATEV-Serviceinformation Dok.-Nr. 1018040). Kz 66 (`journal-kennzahlen.ts`), Sperre für Sachbuchungen (`manual.ts`) und die Verprobung (`ust-verprobung.ts`) mitprüfen.
+3. Tests an den Grenzen (letzter alter, erster neuer Tag) in `steuersatz.test.ts` und `steuersatz-feld.test.ts`, eine Buchung in SKR03 und SKR04 gegen Postgres (`durchschnittssatz.test.ts`).
+4. Den Durchschnittssatz nach § 24 UStG pflegt Haben nicht als Vorgabe: Er ist ein eigener Satz mit Bestätigung.
+
 ## Abschlussbericht
 
 Issue, Pull Request, je Wert die Quelle, was offen blieb und warum.

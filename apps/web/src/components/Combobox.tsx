@@ -52,6 +52,7 @@ export function Combobox<T>({
   onBlur,
   onKeyDown: afterKey,
   icons = [],
+  inputMode,
 }: {
   id?: string;
   /** Zugänglicher Name, wenn kein <label htmlFor> zum Feld gehört */
@@ -75,6 +76,8 @@ export function Combobox<T>({
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   /** Symbolknöpfe im Feld vor dem Pfeil (`FieldIcon`) */
   icons?: ReactNode[];
+  /** Tastatur am Handy, etwa `decimal` für einen Steuersatz */
+  inputMode?: "text" | "decimal" | "numeric";
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -140,13 +143,13 @@ export function Combobox<T>({
         aria-describedby={describedBy}
         aria-invalid={invalid}
         autoComplete="off"
+        inputMode={inputMode}
         value={value}
         placeholder={placeholder}
         disabled={disabled}
         required={required}
         onChange={(event) => {
-          const text = event.target.value;
-          onInput(text);
+          onInput(event.target.value);
           setMoved(null);
           setTyped(true);
           setKeyboard(true);

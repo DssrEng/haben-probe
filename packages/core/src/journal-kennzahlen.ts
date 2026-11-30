@@ -100,7 +100,10 @@ function steuerkonto(
     case a.ustNichtFaellig[700]:
       return null;
     case a.vorsteuer[1900]:
+    case a.vorsteuer[1600]:
     case a.vorsteuer[700]:
+    case a.vorsteuer[500]:
+    case a.vorsteuer.andere:
       return { steuer: "kz66", seite: "soll" };
     // Zwischenkonto einer Gutschrift, die bereits Bezahltes erstattet: keine Kennzahl, auch wenn die Zeile einen
     // Steuerschlüssel trägt. Kz 66 mindert erst die Umbuchung beim Ausgleich (#786).
