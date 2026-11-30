@@ -47,15 +47,15 @@ const LANG = "A".repeat(60);
 
 const optionen = (footerColumns: string[]): LetterheadOptions => ({ ...DEFAULT_OPTIONS, footerColumns, footerCustom: true });
 
-const rechnung = (layout: Letterhead["layout"], options: LetterheadOptions) =>
-  renderInvoicePdf({ ...sampleDocument(), seller: { ...sampleSeller, email: EMAIL }, ...(layout ? { layout } : {}), options });
+const rechnung = (layout: Letterhead["layout"], options: LetterheadOptions, email = EMAIL) =>
+  renderInvoicePdf({ ...sampleDocument(), seller: { ...sampleSeller, email }, ...(layout ? { layout } : {}), options });
 
-const mahnung = (layout: Letterhead["layout"], options: LetterheadOptions) =>
+const mahnung = (layout: Letterhead["layout"], options: LetterheadOptions, email = EMAIL) =>
   buildDunningPdf({
     level: 2,
     date: "2026-10-16",
     dueDate: "2026-10-26",
-    seller: { ...sampleSeller, email: EMAIL },
+    seller: { ...sampleSeller, email },
     buyer: sampleBuyer,
     invoice: { number: "2026-034", issueDate: "2026-09-02", dueDate: "2026-09-16" },
     amounts: dunningAmounts({ open: 1_740_958, dueDate: "2026-09-16", date: "2026-10-16", fee: 5_000, flatFee: true, interestRate: 1_027 }),
@@ -139,6 +139,27 @@ describe.skipIf(!hatPdftotext)("Fußzeile: lange Wörter an sinnvollen Stellen u
         expect(wort).toHaveLength(1);
         expect(wort[0]!.xMax - wort[0]!.xMin).toBeGreaterThan(20);
       });
+    });
+  });
+
+  // Die Breiten gelten für die Schrift von Klar Klassisch (IBM Plex Sans) bei vier Spalten (104,2 pt)
+  describe.each(BELEGE)("%s: Messung in den tatsächlichen Schnitten", (_art, setzen) => {
+    const vier = (spalte: string) => optionen([spalte, "NACHBAR", "Termine", "{steuernummer}"]);
+
+    it("ein Wort, das nur fett zu breit ist, bricht um und läuft nicht in die Nachbarspalte", () => {
+      // „buchhaltung@mustermannco.de“: normal 102,4 pt, fett 105,9 pt
+      const alle = worte(setzen(undefined, vier("*{email}*"), "buchhaltung@mustermannco.de"))!;
+      const nachbar = alle.filter((wort) => wort.text === "NACHBAR").at(-1)!;
+      const adresse = alle.filter((wort) => /buchhaltung|mustermannco|^de$/.test(wort.text));
+      expect(adresse.length).toBeGreaterThan(1);
+      for (const wort of adresse) expect(wort.xMax).toBeLessThanOrEqual(nachbar.xMin);
+    });
+
+    it("ein Teil in Normalschrift hinter einem fetten Teil wird in seinem eigenen Schnitt gemessen", () => {
+      // Der Teil „buchhaltungmustermannconsult“ passt allein (102 pt), mit dem fetten Vorsatz davor wäre er zu breit
+      const teil = "buchhaltungmustermannconsult";
+      const alle = worte(setzen(undefined, vier("*xxxxxxxxxxxxxxxxxxxx.*{email}"), teil))!;
+      expect(alle.find((wort) => wort.text === teil)).toBeDefined();
     });
   });
 
