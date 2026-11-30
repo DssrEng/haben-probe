@@ -162,10 +162,10 @@ Podman Quadlets stehen in [Installation](https://haben.app/installation.html), E
 [Konfiguration](https://haben.app/installation-konfiguration.html).
 
 > [!IMPORTANT]
-> Sichere den Verschlüsselungsschlüssel (`ENCRYPTION_KEY` bzw. das Secret `haben-encryption-key`) und das
-> Backup-Passwort (`RESTIC_PASSWORD` bzw. `haben-restic-password`) zusätzlich an einem zweiten Ort. Ohne den Schlüssel
-> sind ELSTER-Zertifikat und die Schlüssel für Lexoffice und sevDesk nach einer Wiederherstellung nicht mehr lesbar,
-> ohne das Passwort lässt sich das Backup nicht öffnen.
+> Sichere `AUTH_SECRET`, `ENCRYPTION_KEY` und `RESTIC_PASSWORD` zusätzlich an einem zweiten Ort.
+> Für Quadlets heißen die Secrets `haben-auth-secret`, `haben-encryption-key` und `haben-restic-password`.
+> Ohne diese Werte sind die verschlüsselten Daten nicht wiederherstellbar, siehe
+> [Backup und Wiederherstellen](https://haben.app/installation-backup.html#backup-und-wiederherstellen).
 
 Keinen eigenen Server oder keine eigene IT? Haben gibt es [gehostet zum Buchen](https://haben.app/gehostet.html) oder über einen IT-Dienstleister aus dem [Partnerprogramm](https://speicherstadt.org/partner/).
 
