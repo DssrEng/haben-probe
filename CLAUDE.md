@@ -72,9 +72,8 @@ Modules, the audit hash chain and seals: `docs/architektur.md`, tables: `docs/ar
 
 ## Working style
 
-- German for code comments, docs, commit messages, pull requests and everything the user sees. New tables,
-  columns and REST API, MCP and JSON fields are English; in code, a new name follows the code around it, German
-  domain terms (Beleg, Entnahme, Vorsteuer) included (`entwicklung.md`: Konventionen, "Namen").
+- German for code comments, docs, commit messages, pull requests and everything the user sees. Language of
+  names: a new name follows its neighbours (`entwicklung.md`: Konventionen, "Namen").
 - Functional, no classes (except the `UserError` subclasses); a file past ~400 lines and a function past ~80
   get split (`entwicklung.md`: Konventionen).
 - Writes go through `withActor`; a new table gets an audit trigger (nothing checks this automatically).
