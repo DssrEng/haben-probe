@@ -23,6 +23,13 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
               'DE123456789', 'BY', 'DE89370400440532013000', 'ist', 'SKR03')`;
   });
 
+  /** `anzahl` Umsätze ohne Referenz neben der Auszahlung, wie viele Umsätze eines Monats */
+  const masse = (betrag: number, anzahl: number, kennung = "masse") =>
+    sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      select bank_account_id, import_id, booking_date, 100, 'Masse', 'Verkauf', ${kennung} || '-' || g
+      from bank_transactions, generate_series(1, ${anzahl}::int) g where amount = ${betrag}`;
+  const sortierung = { feld: "datum", richtung: "ab" } as const;
+
   it("zählt Zahlung und Gebühr einer Bewegung einmal, wie die Liste sie in einer Zeile zeigt", async () => {
     const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
     const csv = [
@@ -51,18 +58,13 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     const voll = bank.UMSATZ_LISTENLIMIT;
 
     expect(await bank.listenGrenze([stripe.id], "alle", "", 3)).toBeNull();
-    expect(await bank.listenGrenze([stripe.id], "alle", "", voll)).toEqual({ treffer: 3 });
-    expect(await bank.listenGrenze([stripe.id], "offen", "PAYOUT", voll)).toEqual({ treffer: 1 });
-    expect(await bank.listenGrenze([stripe.id], "zugeordnet", "", voll)).toEqual({ treffer: 0 });
+    // Erst mit mehr Treffern als die Liste fasst: 504 Umsätze, Zahlung und Gebühr in einer Zeile
+    await masse(-5800, 501);
+    expect(await bank.listenGrenze([stripe.id], "alle", "", voll)).toEqual({ treffer: 503 });
+    expect(await bank.listenGrenze([stripe.id], "offen", "Masse", voll)).toEqual({ treffer: 501 });
+    expect(await bank.listenGrenze([stripe.id], "zugeordnet", "", voll)).toBeNull();
     expect(await bank.listenGrenze([stripe.id], "vorschlag", "", voll)).toEqual({ treffer: null });
   }, 30_000);
-
-  /** `anzahl` Umsätze ohne Referenz neben der Auszahlung, wie viele Umsätze eines Monats */
-  const masse = (betrag: number, anzahl: number, kennung = "masse") =>
-    sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
-      select bank_account_id, import_id, booking_date, 100, 'Masse', 'Verkauf', ${kennung} || '-' || g
-      from bank_transactions, generate_series(1, ${anzahl}::int) g where amount = ${betrag}`;
-  const sortierung = { feld: "datum", richtung: "ab" } as const;
 
   it("zählt an der Grenze Zahlung und Gebühr einer Bewegung einmal, wie der Zähler der Filterleiste alle Umsätze (#1974)", async () => {
     const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
