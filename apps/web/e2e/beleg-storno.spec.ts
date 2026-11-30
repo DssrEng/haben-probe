@@ -659,6 +659,54 @@ test("Belegliste: höchstens 500 Zeilen, die Suche findet auch ältere Belege, d
   }
 });
 
+test("Belegliste über 500 Belegen: zurück zur Liste zeigt nicht kurz die Treffer einer anderen Suche (#2243)", async () => {
+  // Die Suche steht nicht in den Deps der Route: Listen mit verschiedener Suche teilen sich einen Eintrag im Cache des
+  // Routers. Der Server antwortet hier verzögert; was die Liste vorher zeigt, stammt aus dem Cache
+  await sql`insert into documents (sha256, filename, mime_type, size, status, supplier_name, invoice_number, gross, uploaded_at)
+    select 'grenze-' || g, 'grenze-' || g || '.pdf', 'application/pdf', 1, 'gebucht', case when g = 510 then 'Grenzwerk Uralt' else 'Grenzbeleg' end,
+      'GR-' || g, 1000, timestamptz '2020-01-01' - (g || ' minutes')::interval
+    from generate_series(1, 510) g`;
+  const listenAbruf = (url: URL) => url.pathname.startsWith("/_serverFn/") && Boolean(url.searchParams.get("payload")?.includes('"sort"'));
+  const verzoegert = async () => {
+    await page.waitForLoadState("networkidle");
+    await page.route(listenAbruf, async (route) => {
+      await new Promise((weiter) => setTimeout(weiter, 2000));
+      await route.continue().catch(() => {});
+    });
+  };
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const zeilen = page.getByRole("region", { name: "Belegliste" }).locator("a.table-row.document-cols");
+    const feld = page.getByLabel("Belege durchsuchen");
+    await page.goto("/belege?suche=grenzwerk");
+    await expect(zeilen).toHaveCount(1);
+
+    // Über den Pfad der Belegseite zurück zur Liste ohne Suche: nicht die eine Zeile von „grenzwerk“
+    await zeilen.first().click();
+    await expect(page).toHaveURL(/\/belege\/[0-9a-f-]+/);
+    await verzoegert();
+    await page.locator(".eyebrow").getByRole("link", { name: "Belege" }).click();
+    await expect(feld).toHaveValue("");
+    expect(await zeilen.count()).toBe(500);
+    await page.unroute(listenAbruf);
+
+    // Aus der Schnellsuche mit anderer Suche: nicht die 500 Zeilen ohne Suche
+    await zeilen.first().click();
+    await expect(page).toHaveURL(/\/belege\/[0-9a-f-]+/);
+    await verzoegert();
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+    await dialog.getByRole("combobox").fill("grenzwerk");
+    await dialog.getByRole("link", { name: "Alle anzeigen: Belege" }).click();
+    await expect(feld).toHaveValue("grenzwerk");
+    expect(await zeilen.count()).toBe(1);
+    await expect(zeilen.first()).toContainText("Grenzwerk Uralt");
+  } finally {
+    await page.unroute(listenAbruf);
+    await sql`delete from documents where sha256 like 'grenze-%'`;
+  }
+});
+
 test("Kontaktliste: Spaltenkopf sortiert und nennt die Richtung (#1112)", async () => {
   const stammdaten = await import("../src/server/modules/stammdaten/index.ts");
   const kontakt = (name: string, plz: string, ort: string) =>
