@@ -71,8 +71,13 @@ export const textebeneTrifft = (spalte: AnyColumn, anfrage: string) => sql`${tex
  */
 export function textebeneFund(spalte: AnyColumn, query: string): SQL {
   const erstes = query.match(/[\p{L}\p{N}]+/u)?.[0] ?? query;
+  // Ohne Akzent ist der Text oft länger (ß → ss, … → ...): Die Stelle dort rückt um diese Verlängerung davor zurück, höchstens
+  // um die der Zeichen bis zur Stelle selbst, also nie hinter den Wortanfang
+  const ohneAkzent = sql`nullif(strpos(lower(haben_unaccent(${spalte})), lower(haben_unaccent(${erstes}))), 0)`;
+  const imText = sql`(select greatest(u - (length(haben_unaccent(vorn)) - length(vorn)), 1)
+    from (select u, left(${spalte}, u - 1) as vorn from (select ${ohneAkzent} as u) ohne_akzent) davor)`;
   const stelle = sql`coalesce(nullif(strpos(lower(${spalte}), lower(${query.trim()})), 0), nullif(strpos(lower(${spalte}), lower(${erstes})), 0),
-    nullif(strpos(lower(haben_unaccent(${spalte})), lower(haben_unaccent(${erstes}))), 0), 1)`;
+    ${imText}, 1)`;
   // Ab einem Wortanfang, mit „…“, wenn davor Text steht
   const stueck = sql`(select case when ab > 1 then '… ' || regexp_replace(substring(${spalte} from ab for 200), '^\\S*\\s+', '')
     else substring(${spalte} from 1 for 200) end from (select greatest(${stelle} - 30, 1) as ab) stelle)`;
