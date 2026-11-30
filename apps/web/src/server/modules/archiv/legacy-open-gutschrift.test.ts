@@ -166,7 +166,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
           tax: -950,
           category: "Bürobedarf",
         });
-        expect((await legacy.openLegacyItems()).map((i) => [i.number, i.claim, i.open, i.blocker])).toEqual([["GS-L-2", "forderung", 5_950, null]]);
+        expect((await legacy.openLegacyItems()).map((i) => [i.number, i.claim, i.open, i.blocker])).toEqual([["GS-L-2", "receivable", 5_950, null]]);
 
         expect(await legacy.takeOverAll(actor)).toEqual([{ number: "GS-L-2" }]);
         const [doc] = await sql`select id, status, net, tax, gross, note, erstattet_bezahltes from documents where lexoffice_voucher_id = ${id}`;
@@ -218,7 +218,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
       const [item] = await legacy.openLegacyItems();
       expect(item).toMatchObject({
         number: "GS-L-1",
-        claim: "verbindlichkeit",
+        claim: "payable",
         open: 11_900,
         blocker: expect.stringMatching(/^Gutschrift an einen Kunden – /),
       });
@@ -244,7 +244,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
       ],
     });
     const [item] = await legacy.openLegacyItems();
-    expect([item?.claim, item?.open, item?.blocker]).toEqual(["forderung", 6_070, null]);
+    expect([item?.claim, item?.open, item?.blocker]).toEqual(["receivable", 6_070, null]);
     expect(await legacy.takeOverAll(actor)).toEqual([{ number: "GS-M" }]);
     const [doc] = await sql`select id, gross from documents where lexoffice_voucher_id = ${id}`;
     expect(doc!.gross).toBe(-6_070);
@@ -266,7 +266,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
       ],
     });
     const [item] = await legacy.openLegacyItems();
-    expect([item?.claim, item?.open, item?.blocker]).toEqual(["verbindlichkeit", 10_830, null]);
+    expect([item?.claim, item?.open, item?.blocker]).toEqual(["payable", 10_830, null]);
     expect(await legacy.takeOverAll(actor)).toEqual([{ number: "ER-M" }]);
     const [doc] = await sql`select id from documents where lexoffice_voucher_id = ${id}`;
     expect(await sql`select tax_rate, net, tax from document_amounts where document_id = ${doc!.id} order by tax_rate desc`).toEqual([
