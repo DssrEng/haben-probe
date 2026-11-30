@@ -34,7 +34,13 @@ export function documentFigures(f: DocumentFields, rows: AmountState[], splitRow
   // Mit Aufteilung gibt es (noch) keinen Privatanteil, siehe Grenzen in docs/belege.md
   const privateShareValue = f.category === "anlage" || splitting ? 0 : parsePrivatanteil(f.privateShare);
   const privateShareValid = privateShareValue !== null;
-  const vorsteuerBeleg = { value: f.vorsteuerAnteil, company: data, booked: locked, storedDeduction: data.document.vorsteuerAbzug };
+  const vorsteuerBeleg = {
+    value: f.vorsteuerAnteil,
+    company: data,
+    booked: locked,
+    storedDeduction: data.document.vorsteuerAbzug,
+    prozentAmBeleg: data.privatanteilAmBeleg,
+  };
   const currencyCode = f.currency.trim().toUpperCase();
   const foreign = currencyCode !== "EUR";
   const rate = exchangeRate.trim() ? parseExchangeRate(exchangeRate) : null;

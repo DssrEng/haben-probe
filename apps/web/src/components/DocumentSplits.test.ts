@@ -85,3 +85,24 @@ describe("+ Zeile bei der Höchstzahl (#2233)", () => {
     expect(html(49)).not.toContain("Höchstens 50 Zeilen.");
   });
 });
+
+describe("Vorschau der Aufteilung mit gespeicherter Entnahme (#1975)", () => {
+  it("zeigt die Steuer, die beim Speichern mitgeht, nicht die nach Netto", () => {
+    // 25 % von 11,92 €: Entnahme 2,50 € mit 0,48 €; nach Netto verteilt wären es 0,47 €
+    const html = renderToStaticMarkup(
+      createElement(DocumentSplits, {
+        rows: [splitRow("telefon", 1900, "7,52", "", "", 142, 190), splitRow("privatentnahme", 1900, "2,50", "", "", 48, 190)],
+        amounts: [{ taxRate: 1900, net: 1_002, tax: 190 }],
+        categories: [
+          { value: "telefon", label: "Telefon" },
+          { value: "privatentnahme", label: "Privatentnahme" },
+        ],
+        disabled: false,
+        onChange: () => undefined,
+        onDissolve: () => undefined,
+      }),
+    );
+    expect(html).toContain("0,48");
+    expect(html).not.toContain("0,47");
+  });
+});
