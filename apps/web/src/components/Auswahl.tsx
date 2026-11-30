@@ -87,13 +87,8 @@ export function Auswahl({
   symbole?: ReactNode[];
 }) {
   const listId = useId();
-  const blattId = useId();
   const huelle = useRef<HTMLDivElement>(null);
-  // Wer zuletzt bewegt hat: Tastatur zeigt am aktiven Eintrag den Fokusring, die Maus nur die Tönung
-  const [tastatur, setTastatur] = useState(false);
-  const knopf = useRef<HTMLButtonElement>(null);
-  const listeRef = useRef<HTMLDivElement>(null);
-  const blatt = useBlatt();
+  const { blatt, blattId, knopf, listeRef } = useAuswahlBlatt();
   const vomLabel = useLabelKlick(id);
 
   const listenGruppen = zuGruppen(gruppen ?? [{ titel: "", optionen: optionen ?? [] }], value);
@@ -110,19 +105,15 @@ export function Auswahl({
     onAktion: (key) => aktionen.find((aktion) => aktion.key === key)?.run(),
   });
 
-  useEffect(() => {
-    if (liste.offen && liste.aktiv >= 0)
-      document.getElementById(optionId(listId, liste.aktiv))?.closest(".combobox-option")?.scrollIntoView({ block: "nearest" });
-  }, [liste.offen, liste.aktiv, listId]);
+  useAktivSichtbar(liste, listId);
 
   // Das Blatt steht im DOM in der Hülle; einen Tipp daneben fängt es selbst
   useKlickDaneben(huelle, liste.offen, () => liste.schritt({ typ: "abbrechen" }));
 
-  const onKeyDown = useAuswahlTasten(liste, zeilen, gewaehlt);
+  const { tastatur, setTastatur, tasten } = useTastaturModus(useAuswahlTasten(liste, zeilen, gewaehlt));
 
   const anzeige = eintraege[gewaehlt]?.label ?? value;
   const feldname = useFeldname(id, label, liste.offen);
-  const abbrechen = () => liste.schritt({ typ: "abbrechen" });
   const optionsliste = liste.offen && (
     <Optionsliste
       id={listId}
@@ -136,17 +127,7 @@ export function Auswahl({
       tastatur={tastatur}
       leer={<p className="combobox-note">Keine Einträge</p>}
       aktionen={aktionen}
-      steuerung={
-        blatt
-          ? {
-              ref: listeRef,
-              onKeyDown: (event) => {
-                setTastatur(true);
-                onKeyDown(event);
-              },
-            }
-          : undefined
-      }
+      steuerung={blatt ? { ref: listeRef, onKeyDown: tasten } : undefined}
     />
   );
   return (
@@ -154,9 +135,7 @@ export function Auswahl({
       ref={huelle}
       className={className ? `auswahl ${className}` : "auswahl"}
       style={feldEndeStil(symbole)}
-      onMouseMove={(event) => {
-        if (tastatur && mausBewegt(event)) setTastatur(false);
-      }}
+      onMouseMove={(event) => mausBewegt(event) && setTastatur(false)}
     >
       <button
         ref={knopf}
@@ -174,10 +153,7 @@ export function Auswahl({
         aria-required={required || undefined}
         disabled={disabled}
         className="auswahl-knopf"
-        onKeyDown={(event) => {
-          setTastatur(true);
-          onKeyDown(event);
-        }}
+        onKeyDown={tasten}
         // Die Leertaste wählt schon beim Drücken; löste ein Browser beim Loslassen noch einen Klick aus, ginge die Liste
         // gleich wieder auf oder zu
         onKeyUp={(event) => {
@@ -203,28 +179,77 @@ export function Auswahl({
         <span className={anzeige ? "auswahl-wert" : "auswahl-wert auswahl-platzhalter"}>{anzeige || platzhalter}</span>
       </button>
       <FeldEnde symbole={symbole} />
-      {blatt && optionsliste ? (
-        <OptionsBlatt
-          id={blattId}
-          titel={feldname}
-          startFokus={listeRef}
-          zurueck={knopf}
-          onSchliessen={abbrechen}
-          // Bleibt die Liste nach der Wahl offen, braucht das Blatt einen sichtbaren Ausgang
-          fuss={
-            bleibtOffen ? (
-              <button type="button" className="btn" onClick={abbrechen}>
-                Fertig
-              </button>
-            ) : undefined
-          }
-        >
-          {optionsliste}
-        </OptionsBlatt>
-      ) : (
-        optionsliste
-      )}
+      <AuswahlBlatt
+        an={blatt}
+        id={blattId}
+        titel={feldname}
+        liste={listeRef}
+        knopf={knopf}
+        bleibtOffen={bleibtOffen}
+        onSchliessen={() => liste.schritt({ typ: "abbrechen" })}
+      >
+        {optionsliste}
+      </AuswahlBlatt>
     </div>
+  );
+}
+
+/** Der aktive Eintrag rollt in die offene Liste, wenn Tasten oder Öffnen ihn wechseln */
+function useAktivSichtbar(liste: { offen: boolean; aktiv: number }, listId: string) {
+  useEffect(() => {
+    if (liste.offen && liste.aktiv >= 0)
+      document.getElementById(optionId(listId, liste.aktiv))?.closest(".combobox-option")?.scrollIntoView({ block: "nearest" });
+  }, [liste.offen, liste.aktiv, listId]);
+}
+
+/** Wer zuletzt bewegt hat: Die Tastatur zeigt am aktiven Eintrag den Fokusring, die Maus nur die Tönung */
+function useTastaturModus(onKeyDown: (event: KeyboardEvent<HTMLElement>) => void) {
+  const [tastatur, setTastatur] = useState(false);
+  const tasten = (event: KeyboardEvent<HTMLElement>) => {
+    setTastatur(true);
+    onKeyDown(event);
+  };
+  return { tastatur, setTastatur, tasten };
+}
+
+/** Was das Blatt am Handy braucht: ob es gilt, seine id, der Knopf für den Fokus danach und die Liste für den Fokus darin */
+function useAuswahlBlatt() {
+  return { blatt: useBlatt(), blattId: useId(), knopf: useRef<HTMLButtonElement>(null), listeRef: useRef<HTMLDivElement>(null) };
+}
+
+/**
+ * Die offene Liste, am Handy (`an`) im Blatt; bleibt sie nach der Wahl offen, braucht das Blatt einen sichtbaren Ausgang
+ * („Fertig“)
+ */
+function AuswahlBlatt({
+  an,
+  id,
+  titel,
+  liste,
+  knopf,
+  bleibtOffen,
+  onSchliessen,
+  children,
+}: {
+  an: boolean;
+  id: string;
+  titel: string;
+  liste: RefObject<HTMLDivElement | null>;
+  knopf: RefObject<HTMLButtonElement | null>;
+  bleibtOffen: boolean;
+  onSchliessen: () => void;
+  children: ReactNode;
+}) {
+  if (!an || !children) return children;
+  const fertig = (
+    <button type="button" className="btn" onClick={onSchliessen}>
+      Fertig
+    </button>
+  );
+  return (
+    <OptionsBlatt id={id} titel={titel} startFokus={liste} zurueck={knopf} onSchliessen={onSchliessen} fuss={bleibtOffen ? fertig : undefined}>
+      {children}
+    </OptionsBlatt>
   );
 }
 
