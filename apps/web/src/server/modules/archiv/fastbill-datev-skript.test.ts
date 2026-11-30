@@ -161,13 +161,12 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
 
     expect(downloads.map((d) => d.name)).toEqual([expect.stringMatching(/^fastbill-datev-\d{4}-\d{2}-\d{2}\.zip$/)]);
     const zip = unzip(downloads[0]!.bytes);
-    expect(zip.files).toEqual(["EXTF_20120101-20121231_FastBill.csv", "EXTF_20130101-20131231_FastBill.csv", "fehler-2014.html", "manifest.json"]);
+    // Die Fehlerseite selbst bleibt draußen, nur ihre Meldung steht im Manifest: Sie trüge Token und Sitzung der Seite in die Datei
+    expect(zip.files).toEqual(["EXTF_20120101-20121231_FastBill.csv", "EXTF_20130101-20131231_FastBill.csv", "manifest.json"]);
     expect(zip.entries["EXTF_20120101-20121231_FastBill.csv"]).toEqual(stack2012);
     // Datum des ersten Eintrags im Kopf (MS-DOS, Jahre ab 1980): der Tag des Laufs, nicht leer
     const dosDate = new DataView(downloads[0]!.bytes.buffer, downloads[0]!.bytes.byteOffset).getUint16(12, true);
     expect((dosDate >> 9) + 1980).toBeGreaterThanOrEqual(2026);
-    // Das Token der Fehlerseite ist unkenntlich
-    expect(new TextDecoder().decode(zip.entries["fehler-2014.html"])).toContain("CSRF_Token = '***'");
     expect(zip.manifest).toEqual({
       format: "haben-fastbill-datev",
       version: 1,
@@ -176,11 +175,7 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
         { jahr: 2011, buchungen: 0 },
         { jahr: 2012, datei: "EXTF_20120101-20121231_FastBill.csv", buchungen: 2 },
         { jahr: 2013, datei: "EXTF_20130101-20131231_FastBill.csv", buchungen: 1 },
-        {
-          jahr: 2014,
-          fehler: "keine Datei erhalten (HTTP 200), FastBill meldet: „Export fehlgeschlagen“",
-          antwort: "fehler-2014.html",
-        },
+        { jahr: 2014, fehler: "keine Datei erhalten (HTTP 200), FastBill meldet: „Export fehlgeschlagen“" },
       ],
     });
 

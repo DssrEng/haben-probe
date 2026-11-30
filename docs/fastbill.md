@@ -166,6 +166,8 @@ Den Buchungsstapel erzeugt FastBill nur für einen Zeitraum, den man im Kalender
 
 Antwortet FastBill für ein Jahr mit einer Fehlerseite, versucht das Skript es bis zu dreimal. Läuft die Anmeldung ab, bricht es ab und lädt herunter, was bis dahin da ist. Fehlt danach noch ein Jahr, neu anmelden und das Skript neu kopieren: Es holt nur die Jahre ohne Stapel. Ein Jahr, für das FastBill keine Buchungen hat, bleibt in der Liste, weil Haben einen leeren Stapel nicht ablegt; hake es ab. Einen Stapel für ein Jahr ohne Daten aus FastBill legst du von Hand in Schritt 4 ab. Ein Jahr, das du in FastBill noch änderst, etwa weil es beim Finanzamt noch offen ist, hake ab und lade es erst nach dem Abschluss hoch: Im Archiv lässt sich ein Stapel nicht mehr ersetzen. Das laufende Jahr ist deshalb anfangs nicht angehakt.
 
+Warum das Skript zulässig ist, steht beim Umzug aus Lexoffice unter [Darf ich das?](lexoffice.md#darf-ich-das).
+
 > [!WARNING]
 > Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
 

@@ -11,9 +11,8 @@
  * Archiv › Umzug › Umzug aus FastBill in Schritt 4 hochlädst.
  *
  * Inhalt der ZIP-Datei:
- *   manifest.json     Format, Version, Zeitpunkt und je Jahr: Datei und Zahl der Buchungen, 0 Buchungen oder der Fehler
+ *   manifest.json     Format, Version, Zeitpunkt und je Jahr: Datei und Zahl der Buchungen, 0 Buchungen oder FastBills Meldung
  *   EXTF_….csv        ein Buchungsstapel je Jahr mit Buchungen, unverändert, wie FastBill ihn liefert
- *   fehler-JJJJ.html  nur bei einem gescheiterten Jahr: FastBills Antwort statt der Datei, das Token darin unkenntlich
  */
 {
   // Ein Block statt einer Funktion um alles, wie in fastbill-belege.js: Die Hilfen bleiben lokal, auch wenn man das Skript
@@ -83,9 +82,9 @@
     const disposition = response.headers.get("content-disposition") ?? "";
     if (!/attachment/i.test(disposition)) {
       const type = response.headers.get("content-type") ?? "";
+      // Nur die Meldung, nicht die Seite: Sie trüge Token und Sitzung in die ZIP
       const text = await response.text();
-      const error = new Error(`keine Datei erhalten (HTTP ${response.status}), ${type.includes("html") ? messageOf(text) : `Antwort ${type}`}`);
-      throw Object.assign(error, { answer: text.replace(/(CSRF_Token\s*=\s*')[^']+/g, "$1***") });
+      throw new Error(`keine Datei erhalten (HTTP ${response.status}), ${type.includes("html") ? messageOf(text) : `Antwort ${type}`}`);
     }
     const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? `EXTF_${year}.csv`;
     return { name, bytes: new Uint8Array(await response.arrayBuffer()) };
@@ -218,13 +217,12 @@
   };
 
   /**
-   * Exportiert jedes Jahr; gibt die Stapel, die Antworten gescheiterter Jahre und das Protokoll fürs Manifest zurück. Bricht
-   * es ab, etwa weil die Anmeldung abläuft, bleibt, was bis dahin da ist; die übrigen Jahre fehlen in Haben dann weiter.
+   * Exportiert jedes Jahr; gibt die Stapel und das Protokoll fürs Manifest zurück. Bricht es ab, etwa weil die Anmeldung
+   * abläuft, bleibt, was bis dahin da ist; die übrigen Jahre fehlen in Haben dann weiter.
    */
   const exportYears = async (JAHRE) => {
     const page = location.href;
     const files = [];
-    const answers = [];
     const years = [];
     for (const year of JAHRE) {
       let result;
@@ -236,12 +234,7 @@
       }
       const { file, error } = result;
       if (error) {
-        const entry = { jahr: year, fehler: error.message };
-        if (error.answer) {
-          entry.antwort = `fehler-${year}.html`;
-          answers.push({ name: entry.antwort, bytes: encoder.encode(error.answer) });
-        }
-        years.push(entry);
+        years.push({ jahr: year, fehler: error.message });
         console.error(`[Haben-FastBill-DATEV] ${year}: nach ${RETRY_MS.length + 1} Versuchen aufgegeben.`);
       } else {
         const count = bookingCount(file.bytes);
@@ -254,18 +247,18 @@
       }
       await sleep(PAUSE_MS);
     }
-    return { files, answers, years };
+    return { files, years };
   };
 
   (async (JAHRE) => {
     checkSetup(JAHRE);
     log(`Exportiere ${JAHRE.join(", ")} …`);
-    const { files, answers, years } = await exportYears(JAHRE);
+    const { files, years } = await exportYears(JAHRE);
     if (years.length === 0) return;
     const createdAt = new Date().toISOString();
     const manifest = { format: FORMAT, version: VERSION, createdAt, jahre: years };
     const name = `fastbill-datev-${createdAt.slice(0, 10)}.zip`;
-    download(zip([{ name: "manifest.json", bytes: encoder.encode(JSON.stringify(manifest, null, 2)) }, ...files, ...answers]), name);
+    download(zip([{ name: "manifest.json", bytes: encoder.encode(JSON.stringify(manifest, null, 2)) }, ...files]), name);
     log(`Fertig: ${name} mit ${files.length} Buchungsstapeln. Lade die Datei in Haben hoch.`);
     const failed = years.filter((y) => y.fehler).map((y) => y.jahr);
     if (failed.length) console.error(`[Haben-FastBill-DATEV] Fehlgeschlagen: ${failed.join(", ")}. Nach dem Hochladen das Skript in Haben neu kopieren.`);
