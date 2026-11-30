@@ -33,11 +33,8 @@ export const isLetterheadFontChoice = (value: string): value is LetterheadFontCh
 export const fontFamilyOf = (font: LetterheadFont): string =>
   `"${LETTERHEAD_FONT_FILES[font].family}", ${LETTERHEAD_FONTS[font].serif ? "serif" : "sans-serif"}`;
 
-/** Schrift, in der ein Eintrag steht: seine eigene; „Wie im Layout“ die des Layouts, wo eines feststeht, sonst keine */
-export function fontOfItem(value: string, layoutFont: LetterheadFont | undefined): LetterheadFont | undefined {
-  if (value === "layout") return layoutFont;
-  return value in LETTERHEAD_FONTS ? (value as LetterheadFont) : undefined;
-}
+/** Schrift, in der ein Eintrag steht: seine eigene; „Wie im Layout“ bleibt in der Schrift der Oberfläche */
+export const fontOfItem = (value: string): LetterheadFont | undefined => (value in LETTERHEAD_FONTS ? (value as LetterheadFont) : undefined);
 
 /**
  * Einträge der Auswahl: „Wie im Layout“ allein oben, darunter die Schriften ohne und mit Serifen in der Reihenfolge von

@@ -1,5 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_DESIGN,
   eingebautesLayout,
@@ -99,23 +99,19 @@ const SWITCHES = [
 ] as const;
 
 /** Ziffern und Eurozeichen, wie sie auf dem Beleg stehen; nur zum Ansehen, kein Teil des Namens */
-const FONT_SAMPLE = "Rechnung · 1.234,56 €";
+const FONT_SAMPLE = "Rechnung 1.234,56 €";
 
-/** Eintrag der Liste „Schrift“: der Name in seiner Schrift, darunter die Probe; „Wie im Layout“ ohne festes Layout ohne beides */
-function FontItem({ label, font }: { label: string; font: LetterheadFont | undefined }) {
-  if (!font) return undefined;
+/** Eintrag der Liste „Schrift“: Name und Probezeile in der Schrift; die Probezeile gehört nicht zum Namen */
+function FontItem({ label, font }: { label: string; font: LetterheadFont }) {
   return (
     <span className="letterhead-font" style={{ fontFamily: fontFamilyOf(font) }}>
-      <span>{label}</span>
+      <span className="letterhead-font-name">{label}</span>
       <span className="letterhead-font-sample" aria-hidden="true">
         {FONT_SAMPLE}
       </span>
     </span>
   );
 }
-
-/** Der Knopf zeigt den gewählten Namen in seiner Schrift; als Variable, damit die Liste darunter sie nicht erbt */
-const fontStyle = (font: LetterheadFont | undefined) => (font ? ({ "--letterhead-font": fontFamilyOf(font) } as CSSProperties) : undefined);
 
 /** Logo und Schalter; gleich im Panel der Vorschau und in den Einstellungen */
 export function DesignOptionFields({
@@ -160,19 +156,21 @@ export function DesignOptionFields({
         <h3>Schrift</h3>
         <Field label="Schrift" hideLabel hint={hint("font")?.text}>
           {(control) => (
-            <div className="letterhead-font-field" style={fontStyle(fontOfItem(design.font, vorgaben?.font))}>
-              <Select
-                {...control}
-                value={design.font}
-                disabled={hint("font")?.aus}
-                groups={fontGroups(vorgaben?.font)}
-                renderLabel={(item) => FontItem({ label: item.label, font: fontOfItem(item.key, vorgaben?.font) })}
-                // Offen zum Vergleichen nur neben dem Blatt; in den Einstellungen steht keine Vorschau daneben
-                keepOpen={onPreview !== undefined}
-                onPreview={onPreview && ((value) => onPreview(value !== null && isLetterheadFontChoice(value) ? { font: value } : null))}
-                onChange={(value) => isLetterheadFontChoice(value) && onChange({ font: value })}
-              />
-            </div>
+            <Select
+              {...control}
+              value={design.font}
+              disabled={hint("font")?.aus}
+              groups={fontGroups(vorgaben?.font)}
+              renderLabel={(item) => {
+                // „Wie im Layout“ und das geschlossene Feld bleiben in der Schrift der Oberfläche
+                const font = fontOfItem(item.key);
+                return font ? FontItem({ label: item.label, font }) : undefined;
+              }}
+              // Offen zum Vergleichen nur neben dem Blatt; in den Einstellungen steht keine Vorschau daneben
+              keepOpen={onPreview !== undefined}
+              onPreview={onPreview && ((value) => onPreview(value !== null && isLetterheadFontChoice(value) ? { font: value } : null))}
+              onChange={(value) => isLetterheadFontChoice(value) && onChange({ font: value })}
+            />
           )}
         </Field>
       </section>

@@ -18,11 +18,10 @@ describe("Auswahl der Belegschrift", () => {
     expect(fontGroups("inter")[0]!.options).toEqual([{ value: "layout", label: "Wie im Layout (Inter)" }]);
   });
 
-  it("zeigt jeden Eintrag in seiner Schrift, „Wie im Layout“ in der des Layouts oder in keiner", () => {
-    expect(fontOfItem("lora", "inter")).toBe("lora");
-    expect(fontOfItem("layout", "inter")).toBe("inter");
-    expect(fontOfItem("layout", undefined)).toBeUndefined();
-    expect(fontOfItem("comic-sans", undefined)).toBeUndefined();
+  it("zeigt jeden Eintrag in seiner Schrift, „Wie im Layout“ in keiner", () => {
+    expect(fontOfItem("lora")).toBe("lora");
+    expect(fontOfItem("layout")).toBeUndefined();
+    expect(fontOfItem("comic-sans")).toBeUndefined();
   });
 
   it("lässt nur bekannte Werte als Schrift durch", () => {

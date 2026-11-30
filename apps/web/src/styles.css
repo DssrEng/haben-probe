@@ -531,9 +531,10 @@ code { overflow-wrap: anywhere; }
 .select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .select-placeholder { color: var(--muted); }
 .select .combobox-popup { max-height: min(560px, 70dvh); }
-/* Schrift der Belege: jeder Eintrag in seiner Schrift, der Knopf in der gewählten (letterhead-font.ts) */
-.letterhead-font-field .select-value { font-family: var(--letterhead-font, inherit); }
+/* Schrift der Belege: jeder Eintrag mit Name und Probezeile in seiner Schrift (letterhead-font.ts); 16px, damit sich die
+   Schriften ohne Serifen sichtbar unterscheiden. Feld und „Wie im Layout“ bleiben in der Schrift der Oberfläche */
 .letterhead-font { display: flex; flex-direction: column; }
+.letterhead-font-name { font-size: 16px; line-height: 1.25; }
 .letterhead-font-sample { font-size: 12px; font-weight: 400; color: var(--muted); }
 /* Löschen, Entfernen, Stornieren, Widerrufen */
 .btn-danger { color: var(--danger-ink); border-color: color-mix(in srgb, var(--danger-ink) 45%, var(--line-strong)); }
