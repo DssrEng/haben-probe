@@ -34,10 +34,10 @@ export function FilterSuche({ label, placeholder, value, onChange }: { label: st
  */
 export const textInAdresse = (pruefung: z.ZodMiniString<string>) => z.pipe(z.pipe(z.union([z.string(), z.number()]), z.transform(String)), pruefung);
 
-/** „9 Buchungen“, gefiltert „3 von 9 Buchungen“ */
-export function zaehlerText(gezeigt: number, gesamt: number, [einzahl, mehrzahl]: readonly [string, string]): string {
-  const einheit = gesamt === 1 ? einzahl : mehrzahl;
-  return gezeigt === gesamt ? `${gesamt} ${einheit}` : `${gezeigt} von ${gesamt} ${einheit}`;
+/** „9 Buchungen“, gefiltert „3 von 9 Buchungen“; nach „von“ der Dativ, wo er anders lautet („3 von 10 Umsätzen“) */
+export function zaehlerText(gezeigt: number, gesamt: number, [einzahl, mehrzahl, mehrzahlDativ = mehrzahl]: readonly [string, string, string?]): string {
+  if (gezeigt === gesamt) return `${gesamt} ${gesamt === 1 ? einzahl : mehrzahl}`;
+  return `${gezeigt} von ${gesamt} ${gesamt === 1 ? einzahl : mehrzahlDativ}`;
 }
 
 /**

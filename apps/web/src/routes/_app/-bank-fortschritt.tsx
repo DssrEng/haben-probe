@@ -2,6 +2,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import {
   bankStand,
   type Data,
+  filterGesetzt,
   fortschrittArt,
   gezeigteKonten,
   leereListeText,
@@ -56,14 +57,24 @@ export function Fortschritt({ data, sichtbar, selectedId }: { data: Data; sichtb
   );
 }
 
-/** Text der leeren Liste */
-export function LeereListe({ data, filter }: { data: Data; filter: string }) {
+/** Text der leeren Liste; passt nach Filter oder Suche nichts, mit „Filter zurücksetzen“ (DESIGN.md › Filter über Listen) */
+export function LeereListe({ data }: { data: Data }) {
+  const search = bankRoute.useSearch();
+  const filter = search.filter ?? "offen";
   const { offen, hatUmsaetze } = bankStand(gezeigteKonten(data));
   const text = leereListeText(filter, data.transactions.length, offen, hatUmsaetze);
   return (
     text && (
       <p className="muted" style={{ margin: 0, padding: "16px 20px" }}>
         {text}
+        {hatUmsaetze && filterGesetzt(search.filter, search.suche) && (
+          <>
+            {" "}
+            <Link to="/bank" search={{ ...search, filter: undefined, suche: undefined, umsatz: undefined }}>
+              Filter zurücksetzen
+            </Link>
+          </>
+        )}
       </p>
     )
   );

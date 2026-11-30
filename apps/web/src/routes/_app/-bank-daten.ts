@@ -1,5 +1,6 @@
 import { AUFLADUNG, type DirectBooking, type OffeneKorrektur, zahlungMitKorrektur, type ZahlungMitKorrektur } from "@haben/core";
 import { aufladungWahl, type KategorieWahl } from "../../components/KategorieFelder.tsx";
+import { zaehlerText } from "../../components/ListenFilter.tsx";
 import type { getBankOverview } from "../../server/functions/bank.ts";
 import { today as todayInGermany } from "../../server/today.ts";
 import type { AufzuhebendeZuordnung } from "../../components/ZuordnungAufheben.tsx";
@@ -162,6 +163,17 @@ export function gezeigteKonten(data: Pick<Data, "allAccounts" | "accounts" | "ac
 /** Offene Umsätze der Konten, wie am Filter „Offen“, und ob es überhaupt Umsätze gibt (ein leerer Auszug bringt keine) */
 export function bankStand(konten: readonly Pick<Data["accounts"][number], "openCount" | "hasTransactions">[]) {
   return { offen: konten.reduce((summe, konto) => summe + konto.openCount, 0), hatUmsaetze: konten.some((konto) => konto.hasTransactions) };
+}
+
+/** Zähler der Filterleiste (#1974): Zeilen der Liste von allen Umsätzen der gezeigten Konten */
+export function umsatzZaehler(data: Pick<Data, "allAccounts" | "accounts" | "accountId">, zeilen: number): string {
+  const gesamt = gezeigteKonten(data).reduce((summe, konto) => summe + konto.transactionCount, 0);
+  return zaehlerText(zeilen, gesamt, ["Umsatz", "Umsätze", "Umsätzen"]);
+}
+
+/** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche)? Dann bietet die leere Liste „Filter zurücksetzen“ */
+export function filterGesetzt(filter: string | undefined, suche: string | undefined): boolean {
+  return (filter ?? "offen") !== "offen" || Boolean(suche);
 }
 
 /** Zähler über der Umsatzliste (#1253); die Zahl ist die am Filter „Offen“ */

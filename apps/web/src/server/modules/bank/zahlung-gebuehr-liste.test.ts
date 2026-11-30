@@ -36,5 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
 
     // Fünf Umsätze, drei Zeilen: zwei Zahlungen mit ihrer Gebühr und die Auszahlung
     expect(await zaehler()).toBe(3);
+    // Der Zähler der Filterleiste zählt alle Zeilen der Liste ebenso
+    expect((await bank.listAccounts()).find((a) => a.id === stripe.id)).toMatchObject({ transactionCount: 3, hasTransactions: true });
   }, 30_000);
 });

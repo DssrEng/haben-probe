@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bankStand,
   type Data,
+  filterGesetzt,
   type Detail,
   fortschrittArt,
   hatMarktplatzKonto,
@@ -12,6 +13,7 @@ import {
   offenText,
   type Posten,
   restAngebot,
+  umsatzZaehler,
 } from "./-bank-daten.ts";
 
 // Rechnung über 119,00 €, Korrektur über −23,80 €, der Kunde zahlt 95,20 € (#1398)
@@ -170,6 +172,28 @@ describe("Fortschritt und leere Liste (#1253)", () => {
 
   it("zeigt keinen Text, solange die Liste Umsätze hat", () => {
     expect(leereListeText("alle", 5, 0, true)).toBeNull();
+  });
+});
+
+describe("Filterleiste der Umsatzliste (#1974)", () => {
+  const konto = (id: string, transactionCount: number) => ({ id, transactionCount }) as unknown as Data["accounts"][number];
+  const accounts = [konto("giro", 10), konto("tagesgeld", 2)];
+
+  it("zählt die Zeilen der Liste von allen Umsätzen des gewählten Kontos", () => {
+    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro" }, 10)).toBe("10 Umsätze");
+    expect(umsatzZaehler({ allAccounts: false, accounts, accountId: "giro" }, 9)).toBe("9 von 10 Umsätzen");
+  });
+
+  it("zählt in „Alle Konten“ die Umsätze aller Konten", () => {
+    expect(umsatzZaehler({ allAccounts: true, accounts, accountId: null }, 3)).toBe("3 von 12 Umsätzen");
+  });
+
+  it("hält „Offen“ ohne Suche für ungefiltert, wie die Seite ohne Adresse startet", () => {
+    expect(filterGesetzt(undefined, undefined)).toBe(false);
+    expect(filterGesetzt("offen", "")).toBe(false);
+    expect(filterGesetzt("offen", "Miete")).toBe(true);
+    expect(filterGesetzt("alle", undefined)).toBe(true);
+    expect(filterGesetzt("vorschlag", undefined)).toBe(true);
   });
 });
 

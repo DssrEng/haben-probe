@@ -14,6 +14,13 @@ describe("Zähler rechts in der Filterleiste (#1974)", () => {
     expect(zaehlerText(3, 9, buchungen)).toBe("3 von 9 Buchungen");
     expect(zaehlerText(0, 9, buchungen)).toBe("0 von 9 Buchungen");
   });
+
+  it("nimmt nach „von“ den Dativ, wo er anders lautet", () => {
+    const umsaetze = ["Umsatz", "Umsätze", "Umsätzen"] as const;
+    expect(zaehlerText(10, 10, umsaetze)).toBe("10 Umsätze");
+    expect(zaehlerText(3, 10, umsaetze)).toBe("3 von 10 Umsätzen");
+    expect(zaehlerText(0, 1, umsaetze)).toBe("0 von 1 Umsatz");
+  });
 });
 
 describe("Adresse ändert sich, während getippt wird", () => {
