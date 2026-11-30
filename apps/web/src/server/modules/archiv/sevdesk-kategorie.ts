@@ -1,15 +1,17 @@
 import { legacyAccountKindOf, type ExpenseCategory, type LegacyAccountKind } from "@haben/core";
-import { sevAccountCategory, type SevAccountCategory, type SevAccountNumbers } from "@haben/import";
+import { sevAccountCategory, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "@haben/import";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/index.ts";
 import type { LegacyCategoryRow } from "../../db/schema.ts";
 
 /*
- * Kategorie je Position eines Belegs aus sevDesk (#472), zur Laufzeit aus dem gespeicherten Kontostamm
- * (sevdesk_accounting_types, abgerufen in sevdesk-kontoart-abruf.ts); die Archivkopie bleibt unverändert. Die Positionen
- * stehen in `raw.positions` in derselben Reihenfolge wie `categories` (mapSevVoucher). Der Kontostamm ist klein (ein Eintrag
- * je Konto und Stand): Er wird einmal je Abfrage gelesen, nicht je Beleg in SQL nachgeschlagen, damit Abgleich und
- * Zeitraumabfrage keine weitere korrelierte Unterabfrage auf eine Tabelle bekommen.
+ * Kategorie je Position eines Belegs aus sevDesk (#472), zur Laufzeit; die Archivkopie bleibt unverändert. Die Positionen
+ * stehen in `raw.positions` in derselben Reihenfolge wie `categories` (mapSevVoucher). In Buchhaltungsversion 1.0 nennt eine
+ * Position nur die ID ihres Kontos, die Nummern stehen im gespeicherten Kontostamm (sevdesk_accounting_types, abgerufen in
+ * sevdesk-kontoart-abruf.ts). Der ist klein (ein Eintrag je Konto und Stand): Er wird einmal je Abfrage gelesen, nicht je
+ * Beleg in SQL nachgeschlagen, damit Abgleich und Zeitraumabfrage keine weitere korrelierte Unterabfrage auf eine Tabelle
+ * bekommen. In 2.0 steht das Konto mit seinen Nummern in der Position (`accountDatev`), es braucht keinen Kontostamm. Kommt
+ * es dort nur als Verweis ohne Nummer, bleibt die Position „Sonstiges“ wie ein Konto ohne Nummer in 1.0.
  */
 
 /** Positionen eines Belegs als Mengenfunktion für `from`; ohne Positionen leer */
@@ -17,27 +19,47 @@ export function sevdeskPositions(alias: string): SQL {
   return sql.raw(`jsonb_array_elements(case when jsonb_typeof(${alias}.raw->'positions') = 'array' then ${alias}.raw->'positions' else '[]'::jsonb end)`);
 }
 
-/** Konto einer Position (jsonb); mit `accountDatev` (Buchhaltungsversion 2.0) zählt jenes, wie in mapSevVoucher */
+/**
+ * Konto einer Position aus Buchhaltungsversion 1.0 (jsonb), die ID im Kontostamm. Mit `accountDatev` (2.0) zählt jenes, wie
+ * in mapSevVoucher, und das hier null.
+ */
 export function sevdeskPositionAccount(position: string): SQL<string | null> {
   return sql.raw(`case when coalesce(${position}->'accountDatev'->>'id', '') = '' then ${position}->'accountingType'->>'id' end`) as SQL<string | null>;
 }
 
+/** Konto einer Position: ID im Kontostamm (1.0) oder das Buchungskonto mit seinen Nummern (2.0, `accountDatev`) */
+export type SevdeskPositionAccount = string | ({ datev: string } & SevAccountNumbers);
+
 /** Konto je Position eines Belegs aus sevDesk, in der Reihenfolge der Positionen; andere Quellen null */
-export function sevdeskPositionAccounts(alias: string): SQL<(string | null)[] | null> {
-  return sql<(string | null)[] | null>`(case when ${sql.raw(alias)}.source = 'sevdesk' then
-    (select coalesce(jsonb_agg(${sevdeskPositionAccount("p.value")} order by p.ordinality), '[]'::jsonb)
+export function sevdeskPositionAccounts(alias: string): SQL<(SevdeskPositionAccount | null)[] | null> {
+  const datev = (field: string) => `p.value->'accountDatev'->>'${field}'`;
+  return sql<(SevdeskPositionAccount | null)[] | null>`(case when ${sql.raw(alias)}.source = 'sevdesk' then
+    (select coalesce(jsonb_agg(${sql.raw(`case when coalesce(${datev("id")}, '') <> ''
+        then jsonb_build_object('datev', ${datev("id")}, 'skr03', ${datev("number03")}, 'skr04', ${datev("number")})
+        else to_jsonb(p.value->'accountingType'->>'id') end`)} order by p.ordinality), '[]'::jsonb)
       from ${sevdeskPositions(alias)} with ordinality p) end)`;
 }
 
 /** Wie sevdeskPositionAccounts, aus der gespeicherten Antwort eines einzelnen Belegs */
-export function sevdeskPositionAccountsOf(raw: unknown): (string | null)[] | null {
+export function sevdeskPositionAccountsOf(raw: unknown): (SevdeskPositionAccount | null)[] | null {
   const positions = (raw as { positions?: unknown } | null)?.positions;
   if (!Array.isArray(positions)) return null;
   const id = (ref: unknown) => {
     const value = (ref as { id?: unknown } | null)?.id;
     return value == null || value === "" ? null : String(value);
   };
-  return positions.map((p: { accountDatev?: unknown; accountingType?: unknown }) => (id(p?.accountDatev) ? null : id(p?.accountingType)));
+  return positions.map((p: { accountDatev?: Parameters<typeof sevDatevNumbers>[0] | null; accountingType?: unknown }) => {
+    const datev = id(p?.accountDatev);
+    return datev ? { datev, ...sevDatevNumbers(p.accountDatev!) } : id(p?.accountingType);
+  });
+}
+
+/** Kennung eines Kontos für Hinweise */
+const accountId = (account: SevdeskPositionAccount) => (typeof account === "string" ? account : account.datev);
+
+/** Kategorie eines Kontos; undefined = Konto aus 1.0 ohne Antwort im Kontostamm */
+function categoryOf(account: SevdeskPositionAccount, known: SevdeskAccountCategories): SevAccountCategory | null | undefined {
+  return typeof account === "string" ? known.get(account) : sevAccountCategory([account]);
 }
 
 export type SevdeskAccountCategories = Map<string, SevAccountCategory | null>;
@@ -68,11 +90,14 @@ export async function loadSevdeskAccountKinds(): Promise<SevdeskAccountKinds> {
 /** Kontoart je Position eines Belegs; null bei anderen Quellen und wenn die Positionen nicht zu den Kategorien passen */
 export function sevdeskAccountKinds(
   categories: readonly unknown[],
-  accounts: (string | null)[] | null,
+  accounts: (SevdeskPositionAccount | null)[] | null,
   kinds: SevdeskAccountKinds,
 ): (LegacyAccountKind | null)[] | null {
   if (!accounts || accounts.length !== categories.length) return null;
-  return accounts.map((account) => (account ? (kinds.get(account) ?? null) : null));
+  return accounts.map((account) => {
+    if (!account) return null;
+    return typeof account === "string" ? (kinds.get(account) ?? null) : legacyAccountKindOf([account]);
+  });
 }
 
 export const unknownAccountName = (account: string) => `Sonstiges (Buchungskonto ${account} nicht erkannt)`;
@@ -82,12 +107,16 @@ export const unknownAccountName = (account: string) => `Sonstiges (Buchungskonto
  * Ein Konto ohne Antwort oder ohne erkannte Nummer bleibt „Sonstiges“ und sagt es. Positionen ohne Konto und Belege, deren
  * Positionen nicht zu den Kategorien passen, bleiben wie gespeichert.
  */
-export function sevdeskCategories(categories: LegacyCategoryRow[], accounts: (string | null)[] | null, known: SevdeskAccountCategories): LegacyCategoryRow[] {
+export function sevdeskCategories(
+  categories: LegacyCategoryRow[],
+  accounts: (SevdeskPositionAccount | null)[] | null,
+  known: SevdeskAccountCategories,
+): LegacyCategoryRow[] {
   if (!accounts || accounts.length !== categories.length) return categories;
   return categories.map((c, i) => {
     const account = accounts[i];
     if (!account) return c;
-    return { ...c, name: known.get(account)?.name ?? unknownAccountName(account) };
+    return { ...c, name: categoryOf(account, known)?.name ?? unknownAccountName(accountId(account)) };
   });
 }
 
@@ -97,12 +126,12 @@ export function sevdeskCategories(categories: LegacyCategoryRow[], accounts: (st
  */
 export function sevdeskExpenseCategory(
   categories: LegacyCategoryRow[],
-  accounts: (string | null)[] | null,
+  accounts: (SevdeskPositionAccount | null)[] | null,
   known: SevdeskAccountCategories,
 ): ExpenseCategory | null {
   if (!accounts || accounts.length !== categories.length || categories.length === 0) return null;
   const largest = categories.reduce((best, c, i) => (Math.abs(c.net) > Math.abs(categories[best]!.net) ? i : best), 0);
   const account = accounts[largest];
-  const category = account ? known.get(account) : null;
+  const category = account ? categoryOf(account, known) : null;
   return category?.art === "ausgabe" ? category.kategorie : null;
 }
