@@ -361,7 +361,8 @@
 }
 
 // Positionen. kopf formatiert eine Kopfzelle, stroke und fill kommen vom Layout; Spalte „Art.-Nr.“ nur mit Artikelnummern
-// (BT-155), Spalte USt nur bei mehr als einem Satz, auf dem Lieferschein nur Position, Beschreibung und Menge
+// (BT-155), Spalte USt nur bei mehr als einem Satz, auf dem Lieferschein nur Position, Beschreibung und Menge.
+// leistung setzt den Titel einer Position (statt normal oder mittelfett), pos-farbe die Nummer; ohne beides bleibt es dabei.
 #let positionen(
   kopf: body => medium(text(size: 8pt, fill: accent, body)),
   stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) },
@@ -369,6 +370,8 @@
   inset: (x: 1.6mm, y: 2.2mm),
   tag-farbe: accent,
   haengend: auto,
+  leistung: none,
+  pos-farbe: none,
 ) = {
   let spalten = withItem(if noPrices { (auto, 1fr, auto) } else if hideVat { (auto, 1fr, auto, auto, auto) } else { (auto, 1fr, auto, auto, auto, auto) }, auto)
   satz-tabelle(
@@ -391,15 +394,17 @@
       let detail = l.at("detail", default: none)
       let tag = l.at("tag", default: none)
       let discount = l.at("discount", default: none)
-      let desc = if detail == none and tag == none and discount == none { l.description } else {
+      let name = if leistung != none { leistung(l.description) } else if detail == none and tag == none { l.description } else { medium(l.description) }
+      let pos = if pos-farbe == none { l.pos } else { text(fill: pos-farbe, l.pos) }
+      let desc = if detail == none and tag == none and discount == none { name } else {
         let parts = ()
         if tag != none { parts.push(medium(text(size: 8pt, fill: tag-farbe, tag))) }
-        parts.push(if detail == none and tag == none { l.description } else { medium(l.description) })
+        parts.push(name)
         if detail != none { parts.push(text(size: 0.9em, fill: muted, textbloecke(l.detailBlocks, formatted))) }
         if discount != none { parts.push(text(size: 0.9em, fill: muted, discount)) }
         stack(spacing: 1.4mm, ..parts)
       }
-      let zeile = withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, l.at("itemNumber", default: ""))
+      let zeile = withItem(if noPrices { (pos, desc, l.quantity) } else if hideVat { (pos, desc, l.quantity, l.unitPrice, l.net) } else { (pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, l.at("itemNumber", default: ""))
       // Die Zwischensumme beginnt unter der Beschreibung, die Spalte Pos. bleibt frei
       gegliedert(l, zeile, spalten.len(), vor: ("",))
     }).flatten()

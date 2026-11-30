@@ -91,7 +91,7 @@ async function setzen(art: Art, mitLogo: boolean) {
     files: mitLogo ? [{ name: "logo.png", base64: Buffer.from(BEISPIEL_PNG).toString("base64") }] : [],
   };
   const liste = woerter(await client.renderPdf(job, "2026-10-02"));
-  const meta = (JSON.parse(data) as { meta: Meta }).meta;
+  const meta = (data as { meta: Meta }).meta;
   return { liste: liste!, meta, linien: linien((await client.render(job)).svg) };
 }
 
@@ -132,10 +132,20 @@ describe.skipIf(!hatPoppler())("Briefkopf", () => {
 
       it(`${name}: Falzmarken bei 105, 148,5 und 210 mm, der Fuß ohne Linie`, async () => {
         const { linien: alle } = await setzen(art, mitLogo);
-        for (const [y, laenge] of [[105, 4], [148.5, 6], [210, 4]] as const) {
-          expect(alle.some((l) => Math.abs(l.y - y) < 0.3 && Math.abs(l.laenge - laenge) < 0.3), `Falzmarke bei ${y} mm`).toBe(true);
+        for (const [y, laenge] of [
+          [105, 4],
+          [148.5, 6],
+          [210, 4],
+        ] as const) {
+          expect(
+            alle.some((l) => Math.abs(l.y - y) < 0.3 && Math.abs(l.laenge - laenge) < 0.3),
+            `Falzmarke bei ${y} mm`,
+          ).toBe(true);
         }
-        expect(alle.filter((l) => l.y > 240 && l.laenge > 100), "keine Linie über dem Fuß").toEqual([]);
+        expect(
+          alle.filter((l) => l.y > 240 && l.laenge > 100),
+          "keine Linie über dem Fuß",
+        ).toEqual([]);
       });
     }
 });

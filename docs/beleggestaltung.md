@@ -19,7 +19,7 @@ Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Za
 
 ## Akzentfarbe
 
-Unter **Einstellungen › Beleggestaltung › Akzentfarbe** stellst du die Farbe der Spaltenköpfe und Linien ein, etwa passend zu deinem Logo. Ab Werk ist **Farbe des Layouts** an: Das [Layout](#layouts) bestimmt die Farbe, Atelier ein Gold, alle anderen das Grün `#1F6F5C`. Übernimmst du eine eigene Farbe, gilt sie für alle Layouts, bis du **Farbe des Layouts** wieder einschaltest.
+Unter **Einstellungen › Beleggestaltung › Akzentfarbe** stellst du die Farbe der Spaltenköpfe und Linien ein, etwa passend zu deinem Logo. Ab Werk ist **Farbe des Layouts** an: Das [Layout](#layouts) bestimmt die Farbe, Atelier ein Gold, Briefkopf ein Blau, alle anderen das Grün `#1F6F5C`. Übernimmst du eine eigene Farbe, gilt sie für alle Layouts, bis du **Farbe des Layouts** wieder einschaltest.
 
 - Text, Adressen, Beschriftungen, Positionen, dünne Linien und Fußzeile stehen in Grautönen, die Haben aus der Akzentfarbe ableitet: gleiche Helligkeit wie ab Werk, aber mit ihrem Farbton. Bei Blau sind sie leicht bläulich, bei einer grauen Akzentfarbe neutral grau; mit dem Standardgrün bleibt alles wie bisher.
 - Du wählst sie mit dem Farbfeld oder trägst sie als Hex-Wert in der Form `#RRGGBB` ein, hier wie in der Spalte **Gestaltung** der [Vorschau](rechnungen.md#vorschau). Dort stehen zusätzlich Vorschläge; mit **Schwarz** sind die Belege ohne Farbe, die Grautöne neutral. **Auf Standard zurücksetzen** stellt das Grün wieder her und schaltet wie jede eigene Farbe **Farbe des Layouts** aus.
@@ -103,6 +103,7 @@ Unter **Einstellungen › Beleggestaltung › Layouts** wählst du ein Layout f�
 | Strukturiert | Infoblock als Tabelle oder im Kasten |
 | Elegant | Fuß in der Randspalte (ab Werk) oder unten; Kerndaten als Liste oder zweispaltig (nur mit Fuß unten) |
 | Atelier | Fuß unten (ab Werk) oder in der Randspalte; Kerndaten als Liste oder zweispaltig (nur mit Fuß unten). Steht das Logo links, steht der Name rechts daneben; mit Fuß unten stehen Logo und Name bei jeder Logogröße unten bündig auf derselben Höhe, 4 mm über der Linie unter dem Kopf; die Linie liegt über dem Anschriftfeld und ist im Fensterumschlag nicht zu sehen |
+| Briefkopf | keine Optionen; Name und Anschrift der Firma rechts oben, das Logo links oben, die Anschrift im Fensterfeld, Kerndaten samt Referenzen als Liste rechts daneben, Zahlungshinweise in der rechten Hälfte, der Fuß ohne Linie; das Logo steht nur links |
 
 - Die Optionen stehen unter der Zuordnung, je eingebautem Layout einmal; sie gelten für jede Belegart mit diesem Layout. Ein Wert, den eine andere Option ausschließt, ist ausgegraut.
 - In der [Vorschau](rechnungen.md#vorschau) zeigt das Zahnrad das Layout der Belegart mit seinen Optionen; eine Änderung dort siehst du sofort und speicherst sie mit **Gestaltung speichern**.
