@@ -120,13 +120,16 @@ describe.skipIf(!testDatabaseUrl)("Zahlung und Gebühr eines Zahlungsdienstleist
     expect((await bank.listAccounts()).find((a) => a.id === konto.id)).toMatchObject({ transactionCount: 502, transactionTotal: 502 });
   }, 30_000);
 
-  /** `anzahl` Zahlungen mit Gebühr an aufeinanderfolgenden Tagen ab 2025, alle vom selben Kunden, und eine Auszahlung */
-  const stripeMitPaaren = async (anzahl: number) => {
+  /**
+   * `anzahl` Zahlungen mit Gebühr an aufeinanderfolgenden Tagen ab 2025 und eine Auszahlung; die Namen der Kunden in
+   * anderer Reihenfolge als Datum und Betrag
+   */
+  const stripeMitPaaren = async (anzahl: number, kunde = (i: number) => `Kunde ${String((i * 37) % 1024).padStart(4, "0")}`) => {
     const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
     const tag = (i: number) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10);
     const zahlungen = Array.from(
       { length: anzahl },
-      (_, i) => `txn_${i},${tag(i)} 10:00:00,${tag(i)} 12:00:00,eur,${100 + i}.00,1.50,${98 + i}.50,charge,Kunde`,
+      (_, i) => `txn_${i},${tag(i)} 10:00:00,${tag(i)} 12:00:00,eur,${100 + i}.00,1.50,${98 + i}.50,charge,${kunde(i)}`,
     );
     const csv = [
       "balance_transaction_id,created_utc,available_on_utc,currency,gross,fee,net,reporting_category,description",
@@ -162,6 +165,34 @@ describe.skipIf(!testDatabaseUrl)("Zahlung und Gebühr eines Zahlungsdienstleist
     expect((await bank.listAccounts()).find((a) => a.id === stripe.id)).toMatchObject({ transactionCount: 511, transactionTotal: 1021 });
   }, 300_000);
 
+  /** Rang des Status in der Sortierung (DRINGLICHKEIT in umsatzliste.ts), für die Hinweise dieser Tests */
+  const rang: Record<string, number> = { belegFehlt: 5, vorschlag: 4, offen: 3, teilweise: 2, zugeordnet: 1, verrechnet: 0 };
+  /** Sortierschlüssel eines Umsatzes; eine Zeile aus Zahlung und Gebühr sortiert nach der Zahlung */
+  const schluessel = (
+    feld: (typeof bank.UMSATZ_SORTIERFELDER)[number],
+    u: { amount: number; bookingDate: string; counterpartyName: string | null; hint: string },
+  ): number | string =>
+    feld === "betrag"
+      ? u.amount
+      : feld === "datum"
+        ? u.bookingDate
+        : feld === "gegenpartei"
+          ? (u.counterpartyName ?? "").trim().toLowerCase()
+          : (rang[u.hint] ?? Number.NaN);
+
+  it("ordnet die Zeilen an der Grenze in jeder Sortierung nach ihrer Zahlung, wie unter der Grenze (#2248)", async () => {
+    const stripe = await stripeMitPaaren(510);
+    const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
+    for (const filter of ["alle", "offen"] as const)
+      for (const feld of bank.UMSATZ_SORTIERFELDER)
+        for (const richtung of bank.SORTIERRICHTUNGEN) {
+          const liste = await bank.umsatzauswahl(konto, filter, "", { feld, richtung });
+          const werte = zeilen(liste, stripe.id).map((z) => schluessel(feld, z.umsatz));
+          const falsch = werte.findIndex((w, i) => i > 0 && (richtung === "auf" ? werte[i - 1]! > w : werte[i - 1]! < w));
+          expect.soft(falsch, `${filter} ${feld} ${richtung}: ${werte.slice(Math.max(falsch - 1, 0), falsch + 1).join(" vor ")}`).toBe(-1);
+        }
+  }, 300_000);
+
   it("stellt eine nachgeladene Zahlung an die Stelle ihrer Gebühr (#2248)", async () => {
     const stripe = await stripeMitPaaren(510);
     const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
@@ -178,7 +209,8 @@ describe.skipIf(!testDatabaseUrl)("Zahlung und Gebühr eines Zahlungsdienstleist
   }, 120_000);
 
   it("ergänzt im Filter „Vorschlag“ an der Grenze den Partner, wenn auch er einen Vorschlag hat (#2248)", async () => {
-    const stripe = await stripeMitPaaren(512);
+    // Alle Zahlungen vom selben Kunden, damit sie aus den gebuchten einen Vorschlag lernen
+    const stripe = await stripeMitPaaren(512, () => "Kunde");
     const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
     // Je zwei Zahlungen und Gebühren gebucht: Die übrigen bekommen daraus einen Vorschlag (gelernt von der Gegenpartei)
     const gebucht = await sql<{ id: string; amount: number }[]>`select id, amount from bank_transactions
