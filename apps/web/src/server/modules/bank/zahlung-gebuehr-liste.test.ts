@@ -1,8 +1,9 @@
+import { gruppiereGebuehren } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
-describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr eines Zahlungsdienstleisters (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Zahlung und Gebühr eines Zahlungsdienstleisters in Liste und Zählern (Postgres)", () => {
   let bank: typeof import("./index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
@@ -78,7 +79,8 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     // 503 Umsätze in 501 Zeilen: zwei Zahlungen mit ihrer Gebühr, die Auszahlung und 498 weitere
     await masse(-6750, 498);
     const liste = await bank.umsatzauswahl([{ id: stripe.id, purpose: "zahlungsdienstleister" }], "alle", "", sortierung);
-    expect(liste).toHaveLength(bank.UMSATZ_LISTENLIMIT);
+    // Die Grenze trifft das Paar vom 2. Oktober, sein zweiter Umsatz kommt dazu (#2248)
+    expect(liste).toHaveLength(bank.UMSATZ_LISTENLIMIT + 1);
     // Unter der Grenze zählt die Filterleiste Zeilen, an der Grenze Umsätze wie der Satz unter der Liste
     expect((await bank.listAccounts()).find((a) => a.id === stripe.id)).toMatchObject({ transactionCount: 501, transactionTotal: 503 });
     expect(await bank.listenGrenze([stripe.id], "alle", "", liste.length)).toEqual({ treffer: 503 });
@@ -118,12 +120,13 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     expect((await bank.listAccounts()).find((a) => a.id === konto.id)).toMatchObject({ transactionCount: 502, transactionTotal: 502 });
   }, 30_000);
 
-  it("zeigt bei 510 Zahlungen mit Gebühr nach Betrag und Gegenpartei die ersten 500 Umsätze, nie eine leere Liste (#1974, Runde 4)", async () => {
+  /** `anzahl` Zahlungen mit Gebühr an aufeinanderfolgenden Tagen ab 2025, alle vom selben Kunden, und eine Auszahlung */
+  const stripeMitPaaren = async (anzahl: number) => {
     const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
     const tag = (i: number) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10);
     const zahlungen = Array.from(
-      { length: 510 },
-      (_, i) => `txn_${i},${tag(i)} 10:00:00,${tag(i)} 12:00:00,eur,${100 + i}.00,1.50,${98 + i}.50,charge,Kunde ${i}`,
+      { length: anzahl },
+      (_, i) => `txn_${i},${tag(i)} 10:00:00,${tag(i)} 12:00:00,eur,${100 + i}.00,1.50,${98 + i}.50,charge,Kunde`,
     );
     const csv = [
       "balance_transaction_id,created_utc,available_on_utc,currency,gross,fee,net,reporting_category,description",
@@ -131,16 +134,65 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
       "payout_1,2027-12-30 06:00:00,2027-12-30 08:00:00,eur,-9999.00,0.00,-9999.00,payout,STRIPE PAYOUT",
     ].join("\n");
     await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "stripe.csv" }, stripe.id);
+    return stripe;
+  };
+
+  /** Zeilen der Liste wie auf der Bankseite: Zahlung und Gebühr ganz offen in einer Zeile, sonst je eine */
+  const zeilen = (liste: { id: string; bankAccountId: string; bankReference: string | null; amount: number; open: number }[], kontoId: string) =>
+    gruppiereGebuehren(liste, new Set([kontoId]));
+
+  it("zeigt an der Grenze jede Zahlung mit ihrer Gebühr, in jeder Sortierung, nie eine leere Liste (#2248)", async () => {
+    const stripe = await stripeMitPaaren(510);
     const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
-    // 1.021 Umsätze: Der Satz sagt „die ersten 500 von 1.021 Umsätzen“, der Zähler an der Grenze ebenso Umsätze
-    for (const feld of ["betrag", "gegenpartei", "datum"] as const)
-      for (const richtung of ["auf", "ab"] as const) {
-        const liste = await bank.umsatzauswahl(konto, "alle", "", { feld, richtung });
-        expect(liste, `${feld} ${richtung}`).toHaveLength(bank.UMSATZ_LISTENLIMIT);
-        expect(await bank.listenGrenze([stripe.id], "alle", "", liste.length)).toEqual({ treffer: 1021 });
-      }
-    const offen = await bank.umsatzauswahl(konto, "offen", "", { feld: "betrag", richtung: "ab" });
-    expect(offen).toHaveLength(bank.UMSATZ_LISTENLIMIT);
+    for (const filter of ["alle", "offen"] as const)
+      for (const feld of bank.UMSATZ_SORTIERFELDER)
+        for (const richtung of bank.SORTIERRICHTUNGEN) {
+          const fall = `${filter} ${feld} ${richtung}`;
+          const liste = await bank.umsatzauswahl(konto, filter, "", { feld, richtung });
+          const gezeigt = zeilen(liste, stripe.id);
+          // Außer der Auszahlung steht jede Zeile mit ihrem Partner: keine Gebühr ohne Zahlung, keine Zahlung ohne Gebühr
+          expect(
+            gezeigt.filter((z) => z.gebuehr === null).map((z) => z.umsatz.bankReference),
+            fall,
+          ).toEqual(gezeigt.some((z) => z.umsatz.bankReference === "payout_1") ? ["payout_1"] : []);
+          expect(gezeigt.length, fall).toBeGreaterThanOrEqual(bank.UMSATZ_LISTENLIMIT / 2);
+          // Satz und Zähler zählen die gezeigten Umsätze von allen 1.021
+          expect(await bank.listenGrenze([stripe.id], filter, "", liste.length), fall).toEqual({ treffer: 1021 });
+        }
     expect((await bank.listAccounts()).find((a) => a.id === stripe.id)).toMatchObject({ transactionCount: 511, transactionTotal: 1021 });
+  }, 300_000);
+
+  it("stellt eine nachgeladene Zahlung an die Stelle ihrer Gebühr (#2248)", async () => {
+    const stripe = await stripeMitPaaren(510);
+    const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
+    // Betrag aufsteigend: Die 500 kleinsten Umsätze sind die Auszahlung und 499 Gebühren, ihre Zahlungen lägen hinter der Grenze
+    const sortierung = { feld: "betrag", richtung: "auf" } as const;
+    const geladen = (await bank.listTransactions(stripe.id, "alle", "", sortierung)).map((t) => t.id);
+    const liste = await bank.umsatzauswahl(konto, "alle", "", sortierung);
+    expect(liste).toHaveLength(999);
+    expect(zeilen(liste, stripe.id)).toHaveLength(bank.UMSATZ_LISTENLIMIT);
+    // Die geladenen Umsätze in ihrer Reihenfolge, jede nachgeladene Zahlung unmittelbar vor ihrer Gebühr
+    expect(liste.filter((t) => geladen.includes(t.id)).map((t) => t.id)).toEqual(geladen);
+    for (const [i, t] of liste.entries())
+      if (!geladen.includes(t.id)) expect(liste[i + 1]?.bankReference, t.bankReference ?? "").toBe(`${t.bankReference}-gebuehr`);
+  }, 120_000);
+
+  it("ergänzt im Filter „Vorschlag“ an der Grenze den Partner, wenn auch er einen Vorschlag hat (#2248)", async () => {
+    const stripe = await stripeMitPaaren(512);
+    const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
+    // Je zwei Zahlungen und Gebühren gebucht: Die übrigen bekommen daraus einen Vorschlag (gelernt von der Gegenpartei)
+    const gebucht = await sql<{ id: string; amount: number }[]>`select id, amount from bank_transactions
+      where bank_reference in ('txn_510', 'txn_511', 'txn_510-gebuehr', 'txn_511-gebuehr')`;
+    for (const t of gebucht) await bank.allocate(actor, { kind: t.amount > 0 ? "privat" : "gebuehren", transactionId: t.id, amount: t.amount });
+    for (const richtung of bank.SORTIERRICHTUNGEN) {
+      const liste = await bank.umsatzauswahl(konto, "vorschlag", "", { feld: "betrag", richtung });
+      expect(liste.every((t) => t.hint === "vorschlag")).toBe(true);
+      expect(
+        zeilen(liste, stripe.id)
+          .filter((z) => z.gebuehr === null)
+          .map((z) => z.umsatz.bankReference),
+        richtung,
+      ).toEqual(liste.some((t) => t.bankReference === "payout_1") ? ["payout_1"] : []);
+    }
   }, 120_000);
 });

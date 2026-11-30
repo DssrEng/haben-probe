@@ -54,7 +54,9 @@ export function gruppiereGebuehren<T extends GebuehrUmsatz>(umsaetze: readonly T
     const zahlung = zahlungsReferenz(u.bankReference);
     const [map, ref] = zahlung ? ([gebuehren, zahlung] as const) : ([zahlungen, u.bankReference] as const);
     const k = key(u.bankAccountId, ref);
-    map.set(k, [...(map.get(k) ?? []), u]);
+    const liste = map.get(k);
+    if (liste) liste.push(u);
+    else map.set(k, [u]);
   }
   const ganzOffen = (u: T) => u.open === u.amount;
   const gruppen = new Map<string, T>();
@@ -68,6 +70,26 @@ export function gruppiereGebuehren<T extends GebuehrUmsatz>(umsaetze: readonly T
     versteckt.add(gebuehr.id);
   }
   return umsaetze.filter((u) => !versteckt.has(u.id)).map((u) => ({ umsatz: u, gebuehr: gruppen.get(u.id) ?? null }));
+}
+
+/**
+ * Ergänzt eine an ihrer Grenze abgeschnittene Liste um die Partner, die dahinter lagen (#2248): Nach Betrag oder
+ * Gegenpartei sortiert stehen Zahlung und Gebühr weit auseinander. Eine nachgeladene Zahlung kommt unmittelbar vor ihre
+ * geladene Gebühr, also an deren Stelle, eine nachgeladene Gebühr unmittelbar hinter ihre Zahlung; die Reihenfolge der
+ * geladenen bleibt. Wer zusammengehört, entscheidet `gruppiereGebuehren` über beide Listen. Ein nachgeladener Umsatz,
+ * der so mit keinem geladenen eine Zeile wird, bleibt draußen: Er gehört hinter die Grenze.
+ */
+export function mitGebuehrPartnern<T extends GebuehrUmsatz>(geladen: readonly T[], nachgeladen: readonly T[], konten?: ReadonlySet<string>): T[] {
+  if (nachgeladen.length === 0) return [...geladen];
+  const neu = new Set(nachgeladen.map((u) => u.id));
+  const davor = new Map<string, T>();
+  const dahinter = new Map<string, T>();
+  for (const { umsatz, gebuehr } of gruppiereGebuehren([...geladen, ...nachgeladen], konten)) {
+    if (!gebuehr || neu.has(umsatz.id) === neu.has(gebuehr.id)) continue;
+    if (neu.has(umsatz.id)) davor.set(gebuehr.id, umsatz);
+    else dahinter.set(umsatz.id, gebuehr);
+  }
+  return geladen.flatMap((u) => [davor.get(u.id), u, dahinter.get(u.id)].filter((x): x is T => x !== undefined));
 }
 
 /**

@@ -1,5 +1,6 @@
 // Umsatzliste eines oder mehrerer Konten mit Filter, Suche und Sortierung
 
+import { gebuehrReferenzen, zahlungsReferenz } from "@haben/core";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { bankDuplicateConfirmedSql, bankDuplicatePendingSql, bankNeutralizedSql, bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
@@ -42,9 +43,9 @@ function bedingungen(accountIds: string | readonly string[], filter: Transaction
 
 /**
  * Steht die Liste mit `geladen` Umsätzen an ihrer Grenze (#1974) und passen mehr, die Zahl aller Treffer in Umsätzen:
- * Zahlung und Gebühr eines Zahlungsdienstleisters zählen zweimal wie die geladenen, denn die Grenze schneidet Umsätze, und
- * nach Betrag oder Gegenpartei steht die Gebühr fern ihrer Zahlung. Den Status „Vorschlag“ bestimmt erst das Anzeigen,
- * die Zahl seiner Treffer bleibt deshalb unbekannt (`treffer: null`).
+ * Zahlung und Gebühr eines Zahlungsdienstleisters zählen zweimal wie die gezeigten, denn die Grenze schneidet Umsätze.
+ * `geladen` zählt die an der Grenze nachgeladenen Partner mit (gebuehrPartnerLaden). Den Status „Vorschlag“ bestimmt
+ * erst das Anzeigen, die Zahl seiner Treffer bleibt deshalb unbekannt (`treffer: null`).
  */
 export async function listenGrenze(
   accountIds: readonly string[],
@@ -62,6 +63,25 @@ export async function listenGrenze(
   return umsaetze > geladen ? { treffer: umsaetze } : null;
 }
 
+/** Spalten eines Umsatzes der Liste */
+const spalten = () => ({
+  /** Auf einem privaten Konto als „kein Betriebsvorgang" gekennzeichnet und ganz offen (#1088) */
+  privat: privat().mapWith(Boolean),
+  duplicatePending: bankDuplicatePendingSql.mapWith(Boolean),
+  duplicateConfirmed: bankDuplicateConfirmedSql.mapWith(Boolean),
+  id: schema.bankTransactions.id,
+  bankAccountId: schema.bankTransactions.bankAccountId,
+  bookingDate: schema.bankTransactions.bookingDate,
+  amount: schema.bankTransactions.amount,
+  counterpartyName: schema.bankTransactions.counterpartyName,
+  counterpartyIban: schema.bankTransactions.counterpartyIban,
+  purpose: schema.bankTransactions.purpose,
+  bankReference: schema.bankTransactions.bankReference,
+  endToEndId: schema.bankTransactions.endToEndId,
+  open: openAmountSql.mapWith(Number),
+  neutralized: bankNeutralizedSql.mapWith(Boolean),
+});
+
 /** Höchstens 500 Umsätze, sortiert vor der Grenze (umsatzliste.ts); ohne Sortierung der neueste oben */
 export async function listTransactions(
   accountIds: string | readonly string[],
@@ -78,26 +98,41 @@ export async function listTransactions(
   // Beim seitenweisen Lesen braucht auch ein Gleichstand eine eindeutige Reihenfolge.
   if (offset !== undefined) order.push(asc(schema.bankTransactions.id));
   return db
-    .select({
-      /** Auf einem privaten Konto als „kein Betriebsvorgang" gekennzeichnet und ganz offen (#1088) */
-      privat: privat().mapWith(Boolean),
-      duplicatePending: bankDuplicatePendingSql.mapWith(Boolean),
-      duplicateConfirmed: bankDuplicateConfirmedSql.mapWith(Boolean),
-      id: schema.bankTransactions.id,
-      bankAccountId: schema.bankTransactions.bankAccountId,
-      bookingDate: schema.bankTransactions.bookingDate,
-      amount: schema.bankTransactions.amount,
-      counterpartyName: schema.bankTransactions.counterpartyName,
-      counterpartyIban: schema.bankTransactions.counterpartyIban,
-      purpose: schema.bankTransactions.purpose,
-      bankReference: schema.bankTransactions.bankReference,
-      endToEndId: schema.bankTransactions.endToEndId,
-      open: openAmountSql.mapWith(Number),
-      neutralized: bankNeutralizedSql.mapWith(Boolean),
-    })
+    .select(spalten())
     .from(schema.bankTransactions)
     .where(and(...conditions))
     .orderBy(...order)
     .limit(UMSATZ_LISTENLIMIT)
     .offset(offset ?? 0);
+}
+
+/**
+ * Partner hinter der Grenze (#2248): Nach Betrag oder Gegenpartei sortiert stehen Zahlung und Gebühr eines
+ * Zahlungsdienstleisters weit auseinander, und die Grenze schneidet sie auseinander. Steht die Liste an ihrer Grenze,
+ * holt dies zu den `geladen` Umsätzen der Konten in `dienstleister` über die Referenz (`zahlung-gebuehr.ts` in
+ * `@haben/core`) die Gebühr zur Zahlung und die Zahlung zur Gebühr, sofern sie zu Filter und Suche passen. Ob daraus
+ * eine Zeile wird und wo sie steht, entscheidet `mitGebuehrPartnern`.
+ */
+export async function gebuehrPartnerLaden(
+  dienstleister: readonly string[],
+  filter: TransactionFilter,
+  search: string,
+  geladen: readonly { id: string; bankAccountId: string; bankReference: string | null }[],
+) {
+  if (geladen.length < UMSATZ_LISTENLIMIT || dienstleister.length === 0) return [];
+  const konten = new Set(dienstleister);
+  const referenzen = new Set(
+    geladen.flatMap((u) => {
+      if (!konten.has(u.bankAccountId)) return [];
+      const zahlung = zahlungsReferenz(u.bankReference);
+      return zahlung ? [zahlung] : gebuehrReferenzen(u.bankReference);
+    }),
+  );
+  if (referenzen.size === 0) return [];
+  const schon = new Set(geladen.map((u) => u.id));
+  const partner = await db
+    .select(spalten())
+    .from(schema.bankTransactions)
+    .where(and(...bedingungen(dienstleister, filter, search), inArray(schema.bankTransactions.bankReference, [...referenzen])));
+  return partner.filter((u) => !schon.has(u.id));
 }
