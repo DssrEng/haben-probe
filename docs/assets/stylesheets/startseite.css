@@ -101,6 +101,13 @@
   margin: 1.5rem 0 3rem;
 }
 
+/* Sechs Karten: am Desktop drei Spalten statt einer halb leeren zweiten Zeile, schmaler wie die übrigen Karten */
+@media screen and (min-width: 60em) {
+  .showcase-cards--sechs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .md-typeset .showcase-cards > div {
   padding: 1rem 1.2rem;
   border: 1px solid var(--md-default-fg-color--lightest);

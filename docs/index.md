@@ -30,8 +30,8 @@ zur Voranmeldung an ELSTER. Ohne Abo, für alle, die lieber arbeiten als buchen.
 <div class="showcase-shot showcase-shot--hero" markdown>
 ![Übersicht in Haben: offene Forderungen, Umsatz, Umsatzsteuer-Zahllast, Kontostand und die nächsten Aufgaben](screenshot-uebersicht.png#only-light){ .showcase-breit width="1440" height="900" }
 ![Übersicht in Haben: offene Forderungen, Umsatz, Umsatzsteuer-Zahllast, Kontostand und die nächsten Aufgaben](screenshot-uebersicht-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" }
-![Übersicht in Haben: offene Forderungen, Umsatz, Umsatzsteuer-Zahllast, Kontostand und die nächsten Aufgaben](screenshot-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
-![Übersicht in Haben: offene Forderungen, Umsatz, Umsatzsteuer-Zahllast, Kontostand und die nächsten Aufgaben](screenshot-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Übersicht am Handy: die nächsten Aufgaben, offene Forderungen, Umsatz, Zahllast und Kontostand](screenshot-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Übersicht am Handy: die nächsten Aufgaben, offene Forderungen, Umsatz, Zahllast und Kontostand](screenshot-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
 
 <div class="showcase-feature" markdown>
@@ -49,8 +49,8 @@ Rechnungen, Mahnungen und Versand per E-Mail gehören dazu.
 <div class="showcase-shot" markdown>
 ![Rechnungseditor mit Positionen links und Live-Vorschau des PDFs rechts](screenshot-rechnung.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
 ![Rechnungseditor mit Positionen links und Live-Vorschau des PDFs rechts](screenshot-rechnung-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Rechnungseditor mit Positionen links und Live-Vorschau des PDFs rechts](screenshot-rechnung-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
-![Rechnungseditor mit Positionen links und Live-Vorschau des PDFs rechts](screenshot-rechnung-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Rechnungsentwurf am Handy: Kunde, Datum und Zahlungsziel, unten Vorschau und Festschreiben](screenshot-rechnung-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Rechnungsentwurf am Handy: Kunde, Datum und Zahlungsziel, unten Vorschau und Festschreiben](screenshot-rechnung-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
 </div>
 
@@ -69,8 +69,8 @@ Du prüfst, wählst die Kategorie und buchst.
 <div class="showcase-shot" markdown>
 ![Gebuchte Mobilfunkrechnung der Funknetz Mobil GmbH: links das Original, rechts Lieferant, Kategorie und Beträge je Steuersatz](screenshot-belege.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
 ![Gebuchte Mobilfunkrechnung der Funknetz Mobil GmbH: links das Original, rechts Lieferant, Kategorie und Beträge je Steuersatz](screenshot-belege-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Gebuchte Mobilfunkrechnung der Funknetz Mobil GmbH: links das Original, rechts Lieferant, Kategorie und Beträge je Steuersatz](screenshot-belege-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
-![Gebuchte Mobilfunkrechnung der Funknetz Mobil GmbH: links das Original, rechts Lieferant, Kategorie und Beträge je Steuersatz](screenshot-belege-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Gebuchte Mobilfunkrechnung der Funknetz Mobil GmbH am Handy mit dem Original](screenshot-belege-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Gebuchte Mobilfunkrechnung der Funknetz Mobil GmbH am Handy mit dem Original](screenshot-belege-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
 </div>
 
@@ -88,10 +88,10 @@ Rechnungsnummer, IBAN, Name.
 [Bankimport und Abgleich](bank.md)
 </div>
 <div class="showcase-shot" markdown>
-![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-033 und den Gründen](screenshot-bank.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-033 und den Gründen](screenshot-bank-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-033 und den Gründen](screenshot-bank-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
-![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-033 und den Gründen](screenshot-bank-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-003 und den Gründen](screenshot-bank.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
+![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-003 und den Gründen](screenshot-bank-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
+![Bankabgleich am Handy: Umsatz von Rheinpixel GmbH mit dem Vorschlag Rechnung 2026-003](screenshot-bank-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Bankabgleich am Handy: Umsatz von Rheinpixel GmbH mit dem Vorschlag Rechnung 2026-003](screenshot-bank-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
 </div>
 
@@ -109,8 +109,8 @@ Gesendet wird direkt per ERiC an ELSTER oder, ganz ohne Hersteller-ID, über Mei
 <div class="showcase-shot" markdown>
 ![Voranmeldung mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
 ![Voranmeldung mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Voranmeldung mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
-![Voranmeldung mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Voranmeldung am Handy: Zahllast und Kennzahlen 81, 86 und 66](screenshot-umsatzsteuer-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Voranmeldung am Handy: Zahllast und Kennzahlen 81, 86 und 66](screenshot-umsatzsteuer-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
 </div>
 
@@ -128,8 +128,8 @@ ganze Jahr als ZIP mit Prüfsummen – für die Aufbewahrung und für die Steuer
 <div class="showcase-shot" markdown>
 ![Auswertungen 2026 mit Einnahmen, Ausgaben, Gewinn und Monatsdiagramm](screenshot-auswertungen.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
 ![Auswertungen 2026 mit Einnahmen, Ausgaben, Gewinn und Monatsdiagramm](screenshot-auswertungen-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Auswertungen 2026 mit Einnahmen, Ausgaben, Gewinn und Monatsdiagramm](screenshot-auswertungen-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
-![Auswertungen 2026 mit Einnahmen, Ausgaben, Gewinn und Monatsdiagramm](screenshot-auswertungen-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Auswertungen 2026 am Handy mit Einnahmen, Ausgaben, Gewinn und offenen Forderungen](screenshot-auswertungen-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Auswertungen 2026 am Handy mit Einnahmen, Ausgaben, Gewinn und offenen Forderungen](screenshot-auswertungen-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
 </div>
 
@@ -148,8 +148,8 @@ dass alles da ist, bevor du kündigst.
 <div class="showcase-shot" markdown>
 ![Archiv mit Umzug aus Lexware Office](screenshot-archiv-oben.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
 ![Archiv mit Umzug aus Lexware Office](screenshot-archiv-oben-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Archiv mit Umzug aus Lexware Office](screenshot-archiv-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
-![Archiv mit Umzug aus Lexware Office](screenshot-archiv-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Archiv am Handy mit Umzug aus Lexware Office](screenshot-archiv-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Archiv am Handy mit Umzug aus Lexware Office](screenshot-archiv-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
 </div>
 
@@ -177,14 +177,15 @@ Körperschaft- und Gewerbesteuer neben der Umsatzsteuer, über ELSTER.
 <div markdown>
 **👥 Lohn**
 
-Abrechnung für Beschäftigte, Minijob und Gesellschafter-Geschäftsführer, mit Lohnsteuer-Anmeldung.
+Abrechnung mit Lohnsteuer-Anmeldung, im Einzelunternehmen wie in der GmbH, dort auch für den
+Gesellschafter-Geschäftsführer.
 [Lohn](lohn.md)
 </div>
 <div markdown>
 **💼 Gesellschafter**
 
 Verrechnungskonto und Gewinnausschüttung mit Kapitalertragsteuer.
-[GmbH und UG](gmbh.md)
+[Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug)
 </div>
 </div>
 
@@ -200,8 +201,8 @@ teilst du direkt hinein, die Übersicht hast du unterwegs dabei.
 [Als App installieren](einrichtung.md#als-app-installieren)
 </div>
 <div class="showcase-phone" markdown>
-![Übersicht auf dem Smartphone](screenshot-mobil.png#only-light){ width="390" height="844" loading="lazy" }
-![Übersicht auf dem Smartphone](screenshot-mobil-dunkel.png#only-dark){ width="390" height="844" loading="lazy" }
+![Übersicht am Handy: die nächsten Aufgaben, offene Forderungen, Umsatz, Zahllast und Kontostand](screenshot-mobil.png#only-light){ width="390" height="844" loading="lazy" }
+![Übersicht am Handy: die nächsten Aufgaben, offene Forderungen, Umsatz, Zahllast und Kontostand](screenshot-mobil-dunkel.png#only-dark){ width="390" height="844" loading="lazy" }
 </div>
 </div>
 
@@ -213,7 +214,7 @@ teilst du direkt hinein, die Übersicht hast du unterwegs dabei.
 
 </div>
 
-<div class="showcase-cards" markdown>
+<div class="showcase-cards showcase-cards--sechs" markdown>
 <div markdown>
 **🏠 Deine Daten bleiben bei dir**
 
