@@ -32,11 +32,12 @@ function worte(pdf: Uint8Array): Wort[] | null {
   }
 }
 
-/** Abstand der ersten Zeile von text zur Zeile davor und der letzten Zeile von bis zur Zeile danach */
+/** Abstand der Zeile mit dem Wort von zur Zeile davor und der Zeile mit dem Wort bis zur Zeile danach */
 function abstaende(alle: Wort[], von: string, bis: string) {
   const i = alle.findIndex((w) => w.text === von);
   const j = alle.findIndex((w) => w.text === bis);
   expect(i, von).toBeGreaterThan(0);
+  expect(j, bis).toBeGreaterThanOrEqual(i);
   const davor = alle.slice(0, i).findLast((w) => w.y < alle[i]!.y - 1)!;
   const danach = alle.slice(j + 1).find((w) => w.y > alle[j]!.y + 1)!;
   return { davor: alle[i]!.y - davor.y, danach: danach.y - alle[j]!.y };
