@@ -5,6 +5,7 @@ import { Field } from "../../../components/Field.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { VorsteuerAnteil, privatanteilHinweis, steuerSpalte } from "../../../components/VorsteuerAnteil.tsx";
 import { type AmountState, freierSatz, nextRowKey, type Rate, saetze } from "./-beleg-zeile.ts";
+import { positionenModus } from "./-beleg-pruefung.ts";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -36,12 +37,15 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
     updateRow,
   } = f;
   const neuerSatz = freierSatz(rows, Boolean(reverseCharge));
+  // Positionsbeleg (#2274): Netto und Brutto folgen aus den Positionen, gespeichert werden sie von dort. Was man hier tippte,
+  // verschwände beim Speichern ohne Meldung — darum sind die beiden Felder in diesem Zustand gesperrt (W2)
+  const ausPositionen = positionenModus(data);
   return (
     <fieldset className="card" disabled={fieldsDisabled} style={{ margin: 0 }}>
       <legend style={{ fontWeight: 600, fontSize: 16, padding: 0, marginBottom: 4 }}>Beträge je Steuersatz</legend>
       <BelegUmsatzsteuer value={reverseCharge} onChange={chooseReverseCharge} looksLikeReverseCharge={looksLikeReverseCharge} />
       {rows.map((row, index) => (
-        <AmountRow key={row.key} f={f} row={row} index={index} />
+        <AmountRow key={row.key} f={f} row={row} index={index} ausPositionen={ausPositionen} />
       ))}
       {reverseCharge && (
         <p id="self-assessed-tax-hint" className="small">
@@ -93,6 +97,11 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
       <p className="small muted" style={{ margin: 0 }}>
         Gutschriften mit Minus eingeben.
       </p>
+      {ausPositionen && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Netto und Brutto folgen aus den Positionen des Belegs und lassen sich hier nicht ändern.
+        </p>
+      )}
       <VorsteuerAnteil
         {...vorsteuerBeleg}
         privateShare={privateShareValue}
@@ -109,7 +118,9 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
         }))}
       />
       {/* Privatanteil nur im Einzelunternehmen; in GmbH und UG wäre er Arbeitslohn oder verdeckte Gewinnausschüttung */}
-      {category !== "anlage" && !splitting && !isKapitalgesellschaft(data.rechtsform) && (
+      {/* Im Positionsbeleg trägt die Entnahme schon eine eigene Position; ein Prozentsatz hier ginge beim Speichern still
+          verloren, deshalb steht das Feld dort nicht (#2274, W2) */}
+      {category !== "anlage" && !splitting && !ausPositionen && !isKapitalgesellschaft(data.rechtsform) && (
         <Field label="Privatanteil in %" hint={privatanteilHinweis(vorsteuerBeleg, rows)} error={error("privatanteil")} style={{ maxWidth: 220 }}>
           {(control) => (
             <input {...control} inputMode="numeric" value={privateShare} placeholder="0" onChange={(e) => touch(setPrivateShare)(e.target.value)} />
@@ -120,8 +131,11 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
   );
 }
 
-/** Eine Betragszeile: Satz, Netto, Steuer, Brutto und Entfernen */
-function AmountRow({ f, row, index }: { f: DocumentFormState; row: AmountState; index: number }) {
+/**
+ * Eine Betragszeile: Satz, Netto, Steuer, Brutto und Entfernen. `ausPositionen` sperrt Netto und Brutto: Im Positionsbeleg
+ * folgen beide aus den Positionen, eine Eingabe dort würde beim Speichern still verworfen (#2274, W2).
+ */
+export function AmountRow({ f, row, index, ausPositionen }: { f: DocumentFormState; row: AmountState; index: number; ausPositionen: boolean }) {
   const { reverseCharge, rows, setRows, setDirty, vorsteuerBeleg, currencyCode, foreign, error, updateRow } = f;
   return (
     <div className={reverseCharge ? "amount-row" : "amount-row with-gross"}>
@@ -136,7 +150,11 @@ function AmountRow({ f, row, index }: { f: DocumentFormState; row: AmountState; 
           </select>
         )}
       </Field>
-      <Field label={foreign ? `Netto ${currencyCode}` : "Netto"} error={error(`netto-${row.key}`)}>
+      <Field
+        label={foreign ? `Netto ${currencyCode}` : "Netto"}
+        hint={ausPositionen ? "Folgt aus den Positionen." : undefined}
+        error={error(`netto-${row.key}`)}
+      >
         {(control) => (
           <input
             {...control}
@@ -144,6 +162,7 @@ function AmountRow({ f, row, index }: { f: DocumentFormState; row: AmountState; 
             inputMode="decimal"
             value={row.net}
             placeholder="0,00"
+            readOnly={ausPositionen}
             onChange={(e) => updateRow(row.key, { net: e.target.value })}
           />
         )}
@@ -173,7 +192,11 @@ function AmountRow({ f, row, index }: { f: DocumentFormState; row: AmountState; 
       </Field>
       {/* Brutto laut Beleg (#917): Eingabe rechnet Netto und Vorsteuer vor; bei § 13b gezahlt wird netto, also kein Brutto */}
       {!reverseCharge && (
-        <Field label={foreign ? `Brutto ${currencyCode}` : "Brutto"} error={error(`brutto-${row.key}`)}>
+        <Field
+          label={foreign ? `Brutto ${currencyCode}` : "Brutto"}
+          hint={ausPositionen ? "Folgt aus den Positionen." : undefined}
+          error={error(`brutto-${row.key}`)}
+        >
           {(control) => (
             <input
               {...control}
@@ -181,6 +204,7 @@ function AmountRow({ f, row, index }: { f: DocumentFormState; row: AmountState; 
               inputMode="decimal"
               value={row.gross}
               placeholder="0,00"
+              readOnly={ausPositionen}
               onChange={(e) => updateRow(row.key, { gross: e.target.value })}
             />
           )}
