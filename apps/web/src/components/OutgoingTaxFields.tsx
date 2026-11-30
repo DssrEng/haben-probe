@@ -15,21 +15,24 @@ const TREATMENT_GROUPS: { titel: string; behandlungen: [TaxTreatment, string][] 
       ["regulaer", "Mit Umsatzsteuer, den Satz wählst du je Position."],
       ["bauleistung_13b", "Bauleistung an ein Bauunternehmen, das die Steuer selbst abführt."],
       ["steuerfrei", "Ohne Umsatzsteuer, etwa für Heilbehandlung oder Unterricht; den Grund wählst du darunter."],
-      ["kleinunternehmer", "Ohne Umsatzsteuer, als Kleinunternehmer."],
+      ["kleinunternehmer", "Die Rechnung weist keine Umsatzsteuer aus, weil du die Kleinunternehmerregelung nutzt."],
     ],
   },
   {
     titel: "EU",
     behandlungen: [
-      ["reverse_charge", "Dienstleistung an ein Unternehmen mit USt-IdNr. in einem anderen EU-Land, das die Steuer selbst abführt."],
-      ["eu_sonstige", "Dienstleistung mit Leistungsort in einem anderen EU-Land, auch an Privatkunden, ohne ausländische Umsatzsteuer auf der Rechnung."],
-      ["ig_lieferung", "Ware an ein Unternehmen mit USt-IdNr. in einem anderen EU-Land, steuerfrei mit Nachweis der Lieferung."],
+      ["reverse_charge", "Dienstleistung an ein Unternehmen mit USt\u2011IdNr. in einem anderen EU-Land; das Unternehmen führt die Steuer selbst ab."],
+      [
+        "eu_sonstige",
+        "Nur wenn kein Reverse Charge gilt: Dienstleistung, die steuerlich in einem anderen EU-Land erbracht wird, etwa an Privatkunden; ohne ausländische Umsatzsteuer auf der Rechnung.",
+      ],
+      ["ig_lieferung", "Ware an ein Unternehmen mit USt\u2011IdNr. in einem anderen EU-Land, steuerfrei mit Nachweis der Lieferung."],
     ],
   },
   {
     titel: "Außerhalb der EU",
     behandlungen: [
-      ["drittland", "Dienstleistung mit Leistungsort außerhalb der EU, etwa an ein Unternehmen in der Schweiz; hier ohne Umsatzsteuer."],
+      ["drittland", "Dienstleistung, die steuerlich außerhalb der EU erbracht wird, etwa an ein Unternehmen in der Schweiz; in Deutschland ohne Umsatzsteuer."],
       ["ausfuhr", "Ware, die die EU verlässt, steuerfrei mit Ausfuhrnachweis."],
     ],
   },
@@ -39,20 +42,27 @@ const TREATMENT_GROUPS: { titel: string; behandlungen: [TaxTreatment, string][] 
 const allowed = (value: TaxTreatment, kleinunternehmer: boolean) => (kleinunternehmer ? KU_TREATMENTS.includes(value) : value !== "kleinunternehmer");
 
 /**
- * Die Auswahl „Umsatzsteuer“ in ihren Gruppen. Was zur Kleinunternehmerregelung nicht passt, hängt an den
- * Firmeneinstellungen und fehlt deshalb (DESIGN.md, Auswahllisten). Nur ein schon gewählter Wert, der nicht mehr passt
- * (alter Entwurf), bleibt stehen, gesperrt mit Grund; Gruppen ohne Eintrag fallen weg.
+ * Warum die Behandlung nicht zur Kleinunternehmerregelung der Firma passt: derselbe Satz wie der Fehler beim Speichern
+ * (outgoingTaxIssues), damit Grund in der Liste und Fehler unter dem Feld nicht auseinanderlaufen; passt sie, undefined
  */
-export function treatmentGroups(kleinunternehmer: boolean, treatment: TaxTreatment): AuswahlGruppe[] {
-  const grund = kleinunternehmer ? "Nicht mit der Kleinunternehmerregelung." : "Nur mit der Kleinunternehmerregelung in den Einstellungen.";
-  return TREATMENT_GROUPS.map(({ titel, behandlungen }) => ({
-    titel,
-    optionen: behandlungen.flatMap(([value, beschreibung]) => {
-      const passt = allowed(value, kleinunternehmer);
-      if (!passt && value !== treatment) return [];
-      return [{ value, label: TAX_TREATMENTS[value].label, beschreibung, ...(passt ? {} : { gesperrt: grund }) }];
-    }),
-  })).filter((gruppe) => gruppe.optionen.length > 0);
+export function ausschlussGrund(value: TaxTreatment, kleinunternehmer: boolean): string | undefined {
+  return allowed(value, kleinunternehmer) ? undefined : outgoingTaxIssues(value, null, kleinunternehmer)[0];
+}
+
+/**
+ * Die Auswahl „Umsatzsteuer“ in ihren Gruppen. Was die Kleinunternehmerregelung der Firma ausschließt, steht gesperrt
+ * mit Grund am Ende seiner Gruppe, damit man es findet und weiß, warum (DESIGN.md, Auswahllisten). Bei Kleinunternehmern
+ * steht § 19 als Normalfall vorn.
+ */
+export function treatmentGroups(kleinunternehmer: boolean): AuswahlGruppe[] {
+  return TREATMENT_GROUPS.map(({ titel, behandlungen }) => {
+    const optionen = behandlungen.map(([value, beschreibung]) => {
+      const grund = ausschlussGrund(value, kleinunternehmer);
+      return { value, label: TAX_TREATMENTS[value].label, beschreibung, ...(grund ? { gesperrt: grund } : {}) };
+    });
+    const rang = (value: string) => (kleinunternehmer && value === "kleinunternehmer" ? 0 : 1);
+    return { titel, optionen: optionen.sort((a, b) => Number(Boolean(a.gesperrt)) - Number(Boolean(b.gesperrt)) || rang(a.value) - rang(b.value)) };
+  });
 }
 
 interface TaxFieldsProps {
@@ -94,6 +104,8 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
   const canonicalNote = treatment === "steuerfrei" ? section4Note(values.exemption) : null;
   const foreign = treatment === "reverse_charge" || treatment === "drittland" || treatment === "eu_sonstige";
   const problems = disabled ? [] : outgoingTaxIssues(treatment, details, kleinunternehmer);
+  // Passt die Behandlung nicht zur Firma (alter Entwurf), zeigt das schon das geschlossene Feld: als Fehler direkt darunter
+  const fehler = error ?? (disabled ? undefined : ausschlussGrund(treatment, kleinunternehmer));
   const update = (patch: Partial<OutgoingTaxDetails>) => onDetailsChange({ ...values, ...patch });
   const detailsProps = { values, disabled, update };
 
@@ -106,12 +118,12 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
 
   return (
     <div className="stack" style={{ gridColumn: "1 / -1" }}>
-      <Field label="Umsatzsteuer" hint={treatmentHint(treatment, kleinunternehmer)} error={error} describedBy={describedBy}>
+      <Field label="Umsatzsteuer" hint={treatmentHint(treatment, kleinunternehmer)} error={fehler} describedBy={describedBy}>
         {(control) => (
           <Auswahl
             {...control}
             value={treatment}
-            gruppen={treatmentGroups(kleinunternehmer, treatment)}
+            gruppen={treatmentGroups(kleinunternehmer)}
             disabled={disabled}
             onChange={(value) => chooseTreatment(value as TaxTreatment)}
           />
@@ -141,7 +153,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
       <AssetDisposalField {...detailsProps} />
       {treatment === "steuerfrei" && <TurnoverFields {...detailsProps} />}
       {problems
-        .filter((problem) => problem !== error)
+        .filter((problem) => problem !== fehler)
         .map((problem) => (
           <p key={problem} className="field-error" style={{ margin: 0 }}>
             {problem}
@@ -341,7 +353,9 @@ const KU_HINT = "Die Kleinunternehmerregelung lässt eine eigene Befreiung oder 
 export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean): string | undefined {
   switch (treatment) {
     case "kleinunternehmer":
-      return "Kleinunternehmerregelung nach § 19 UStG, in den Einstellungen eingetragen. Eigene Befreiungen und geklärte Auslandsleistungen wählst du je Beleg.";
+      return kleinunternehmer
+        ? "Kleinunternehmerregelung nach § 19 UStG, in den Einstellungen eingetragen. Eigene Befreiungen und geklärte Auslandsleistungen wählst du je Beleg."
+        : "Kleinunternehmerregelung nach § 19 UStG; gilt nur, wenn sie in den Einstellungen eingeschaltet ist.";
     case "reverse_charge":
       return "Nur für Dienstleistungen und Nutzungsrechte (sonstige Leistungen, § 3 Abs. 9 UStG) an Unternehmen im EU-Ausland mit USt-IdNr.; der Leistungsort liegt beim Kunden (§ 3a Abs. 2 UStG). Zusätzlich in der Zusammenfassenden Meldung angeben. Nicht für Privatkunden.";
     case "bauleistung_13b":

@@ -1,8 +1,8 @@
-import { type OutgoingTaxDetails, section4Note, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
+import { type OutgoingTaxDetails, outgoingTaxIssues, section4Note, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { OutgoingTaxFields, treatmentGroups } from "./OutgoingTaxFields.tsx";
+import { OutgoingTaxFields, treatmentGroups, treatmentHint } from "./OutgoingTaxFields.tsx";
 
 const details: OutgoingTaxDetails = { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: false };
 
@@ -21,11 +21,9 @@ function render(overrides: Partial<ComponentProps<typeof OutgoingTaxFields>> = {
   );
 }
 
-const options = (kleinunternehmer: boolean, treatment: TaxTreatment) => treatmentGroups(kleinunternehmer, treatment).flatMap((gruppe) => gruppe.optionen);
-const waehlbar = (kleinunternehmer: boolean, treatment: TaxTreatment) =>
-  options(kleinunternehmer, treatment).flatMap((option) => (option.gesperrt ? [] : [option.value]));
-const gesperrt = (kleinunternehmer: boolean, treatment: TaxTreatment) =>
-  options(kleinunternehmer, treatment).flatMap((option) => (option.gesperrt ? [option.value] : []));
+const options = (kleinunternehmer: boolean) => treatmentGroups(kleinunternehmer).flatMap((gruppe) => gruppe.optionen);
+const waehlbar = (kleinunternehmer: boolean) => options(kleinunternehmer).flatMap((option) => (option.gesperrt ? [] : [option.value]));
+const gesperrt = (kleinunternehmer: boolean) => options(kleinunternehmer).flatMap((option) => (option.gesperrt ? [option.value] : []));
 
 describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
   it("erfasst den tatsächlichen Sondergebiets-Leistungsort gesondert von der Kundenanschrift", () => {
@@ -45,21 +43,27 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     expect(html).toContain('class="field-error"');
   });
 
-  it("lässt Kleinunternehmer § 19, eigene Befreiungen und geklärte Auslandsfälle wählen; was die Einstellung ausschließt, fehlt", () => {
-    expect(waehlbar(true, "kleinunternehmer").sort()).toEqual(["drittland", "eu_sonstige", "kleinunternehmer", "reverse_charge", "steuerfrei"]);
-    expect(gesperrt(true, "kleinunternehmer")).toEqual([]);
-    expect(treatmentGroups(true, "kleinunternehmer").map((gruppe) => gruppe.optionen.map((option) => option.value))).toEqual([
-      ["steuerfrei", "kleinunternehmer"],
-      ["reverse_charge", "eu_sonstige"],
-      ["drittland"],
+  it("lässt Kleinunternehmer § 19, eigene Befreiungen und geklärte Auslandsfälle wählen; was die Einstellung ausschließt, steht gesperrt mit Grund darunter", () => {
+    expect(waehlbar(true).sort()).toEqual(["drittland", "eu_sonstige", "kleinunternehmer", "reverse_charge", "steuerfrei"]);
+    expect(gesperrt(true).sort()).toEqual(["ausfuhr", "bauleistung_13b", "ig_lieferung", "regulaer"]);
+    // Der Normalfall zuerst, Gesperrtes am Ende seiner Gruppe
+    expect(treatmentGroups(true).map((gruppe) => gruppe.optionen.map((option) => option.value))).toEqual([
+      ["kleinunternehmer", "steuerfrei", "regulaer", "bauleistung_13b"],
+      ["reverse_charge", "eu_sonstige", "ig_lieferung"],
+      ["drittland", "ausfuhr"],
     ]);
+    // Der Grund ist derselbe Satz wie der Fehler beim Speichern und sagt, was zu tun ist
+    for (const option of options(true).filter((option) => option.gesperrt)) {
+      expect(option.gesperrt).toBe(outgoingTaxIssues(option.value as TaxTreatment, null, true)[0]);
+    }
+    expect(options(true).find((option) => option.value === "bauleistung_13b")?.gesperrt).toMatch(/bitte § 19 wählen$/);
   });
 
   it("zeigt jede Behandlung genau einmal, gruppiert nach Inland, EU und außerhalb der EU", () => {
-    const gruppen = treatmentGroups(false, "kleinunternehmer");
+    const gruppen = treatmentGroups(false);
     expect(gruppen.map((gruppe) => gruppe.titel)).toEqual(["Inland", "EU", "Außerhalb der EU"]);
     expect(
-      options(false, "kleinunternehmer")
+      options(false)
         .map((option) => option.value)
         .sort(),
     ).toEqual(Object.keys(TAX_TREATMENTS).sort());
@@ -67,11 +71,19 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
   });
 
   it("nennt in der Auswahl den Klartext mit einem Satz, den Paragrafen im Hinweis darunter", () => {
-    for (const option of options(false, "kleinunternehmer")) {
+    for (const option of options(false)) {
       expect(option.label).toBe(TAX_TREATMENTS[option.value as TaxTreatment].label);
       expect(option.beschreibung).toMatch(/^[A-ZÄÖÜ].*\.$/);
       expect(`${option.label} ${option.beschreibung}`).not.toContain("§");
+      // Am Handy bricht „USt-IdNr.“ sonst am Bindestrich um: geschützter Bindestrich (U+2011)
+      expect(option.beschreibung).not.toContain("USt-IdNr.");
     }
+    const satz = (value: TaxTreatment) => options(false).find((option) => option.value === value)?.beschreibung as string;
+    expect(satz("reverse_charge")).toContain("USt\u2011IdNr.");
+    // Reverse Charge und „Leistungsort EU“ unterscheidet schon der Satz, nicht erst der Hinweis nach der Wahl
+    expect(satz("eu_sonstige")).toMatch(/^Nur wenn kein Reverse Charge gilt/);
+    expect(satz("drittland")).toContain("in Deutschland ohne Umsatzsteuer");
+    expect(satz("kleinunternehmer")).not.toMatch(/Kleinunternehmer\.$/);
     expect(render({ kleinunternehmer: false, treatment: "ig_lieferung" })).toContain("§ 4 Nr. 1 Buchst. b, § 6a UStG");
     expect(render({ kleinunternehmer: false, treatment: "reverse_charge" })).toContain("sonstige Leistungen, § 3 Abs. 9 UStG");
     expect(render()).toContain("nach § 19 UStG");
@@ -90,19 +102,30 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     expect(render({ treatment: "steuerfrei", kleinunternehmer: false })).not.toContain("Kleinunternehmerregelung");
   });
 
-  it("hält eine unzulässige bisherige Behandlung sichtbar, gesperrt mit Grund, und gibt keine weitere frei", () => {
+  it("zeigt eine unzulässige bisherige Behandlung schon geschlossen als Fehler direkt unter dem Feld, im selben Wortlaut wie den Grund in der Liste", () => {
     const html = render({ treatment: "ig_lieferung" });
+    const grund = outgoingTaxIssues("ig_lieferung", null, true)[0]!;
     expect(html).toContain(`>${TAX_TREATMENTS.ig_lieferung.label}</span></button>`);
-    expect(gesperrt(true, "ig_lieferung")).toEqual(["ig_lieferung"]);
-    expect(options(true, "ig_lieferung").find((option) => option.value === "ig_lieferung")?.gesperrt).toBe("Nicht mit der Kleinunternehmerregelung.");
-    expect(options(true, "ig_lieferung").map((option) => option.value)).not.toContain("regulaer");
-    expect(html).toContain("Als Kleinunternehmer bitte § 19");
-    const alt = options(false, "kleinunternehmer").find((option) => option.value === "kleinunternehmer");
-    expect(alt?.gesperrt).toBe("Nur mit der Kleinunternehmerregelung in den Einstellungen.");
+    expect(html).toMatch(/<button[^>]*role="combobox"[^>]*aria-invalid="true"/);
+    expect(options(true).find((option) => option.value === "ig_lieferung")?.gesperrt).toBe(grund);
+    // Einmal, unter dem Feld, nicht noch einmal am Ende der Steuerangaben
+    expect(html.split(grund)).toHaveLength(2);
+    expect(html.indexOf(grund)).toBeLessThan(html.indexOf("Verkauf aus dem Anlagevermögen"));
   });
 
-  it("bietet ohne Kleinunternehmerstatus die regulären Behandlungen und keine neue §-19-Auswahl an", () => {
-    expect(waehlbar(false, "regulaer").sort()).toEqual([
+  it("widerspricht sich beim alten Entwurf mit § 19 ohne Kleinunternehmerregelung nicht: Hinweis, Grund und Fehler", () => {
+    const html = render({ treatment: "kleinunternehmer", kleinunternehmer: false });
+    const grund = "Die Kleinunternehmerregelung ist in den Einstellungen nicht eingeschaltet; bitte eine andere Behandlung wählen";
+    expect(outgoingTaxIssues("kleinunternehmer", null, false)).toEqual([grund]);
+    expect(options(false).find((option) => option.value === "kleinunternehmer")?.gesperrt).toBe(grund);
+    expect(treatmentHint("kleinunternehmer", false)).not.toContain("eingetragen");
+    expect(treatmentHint("kleinunternehmer", true)).toContain("in den Einstellungen eingetragen");
+    expect(html.split(grund)).toHaveLength(2);
+    expect(html).toMatch(/<button[^>]*role="combobox"[^>]*aria-invalid="true"/);
+  });
+
+  it("bietet ohne Kleinunternehmerstatus die regulären Behandlungen an, § 19 nur gesperrt mit Grund", () => {
+    expect(waehlbar(false).sort()).toEqual([
       "ausfuhr",
       "bauleistung_13b",
       "drittland",
@@ -112,7 +135,7 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
       "reverse_charge",
       "steuerfrei",
     ]);
-    expect(options(false, "regulaer").map((option) => option.value)).not.toContain("kleinunternehmer");
+    expect(gesperrt(false)).toEqual(["kleinunternehmer"]);
   });
 
   it.each([{ number: "14", letter: "a" }, { number: "21" }])("zeigt die ausdrücklich gewählte Vorschrift %j als festen Belegtext", (exemption) => {
