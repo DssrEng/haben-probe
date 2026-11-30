@@ -1,4 +1,15 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { selectKey, type TypeaheadBuffer, jumpStart, jumpTarget, isTyping, continueTyping, type Row } from "../lib/option-list.ts";
 import { FieldEnd, fieldEndStyle } from "./FieldEnd.tsx";
 import {
@@ -40,25 +51,7 @@ export interface SelectGroup {
  * nur den Knopf findet. Ohne `Field` nennt `label` den Namen des Knopfs. `onPreview` bekommt den Eintrag unter Pfeiltasten
  * oder Maus und null, wenn wieder `value` gilt (gewählt, Esc, Liste zu).
  */
-export function Select({
-  id,
-  label,
-  value,
-  onChange,
-  options,
-  groups,
-  renderLabel,
-  actions = [],
-  keepOpen = false,
-  onPreview,
-  placeholder = "Bitte wählen",
-  disabled = false,
-  required = false,
-  "aria-describedby": describedBy,
-  "aria-invalid": invalid,
-  className,
-  icons = [],
-}: {
+export interface SelectProps {
   id?: string;
   /** Zugänglicher Name, wenn kein `<label>` aus `Field` zum Knopf gehört */
   label?: string;
@@ -81,7 +74,63 @@ export function Select({
   className?: string;
   /** Symbolknöpfe im Feld vor dem Pfeil (`FieldIcon`) */
   icons?: ReactNode[];
-}) {
+}
+
+export function Select(props: SelectProps) {
+  const { id, label, disabled = false, required = false, className, icons = [], actions = [] } = props;
+  const select = useSelect(props);
+  const { optionList, listId } = select;
+  return (
+    <div ref={select.wrapper} className={className ? `select ${className}` : "select"} style={fieldEndStyle(icons)} onMouseMove={select.onMouseMove}>
+      <button
+        type="button"
+        id={id}
+        role="combobox"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={optionList.open}
+        aria-controls={
+          optionList.open ? [select.items.length > 0 && listId, actions.length > 0 && actionsId(listId)].filter(Boolean).join(" ") || undefined : undefined
+        }
+        aria-activedescendant={optionList.open && optionList.active >= 0 ? optionId(listId, optionList.active) : undefined}
+        aria-describedby={props["aria-describedby"]}
+        aria-invalid={props["aria-invalid"]}
+        aria-required={required || undefined}
+        disabled={disabled}
+        className="select-button"
+        onKeyDown={select.onKeyDown}
+        // Die Leertaste wählt schon beim Drücken; löste ein Browser beim Loslassen noch einen Klick aus, ginge die Liste
+        // gleich wieder auf oder zu
+        onKeyUp={(event) => {
+          if (event.key === " ") event.preventDefault();
+        }}
+        onClick={select.onClick}
+        onBlur={select.onBlur}
+      >
+        <span className={select.display ? "select-value" : "select-value select-placeholder"}>{select.display || (props.placeholder ?? "Bitte wählen")}</span>
+      </button>
+      <FieldEnd icons={icons} />
+      {optionList.open && (
+        <OptionList
+          id={listId}
+          label={`${select.fieldName} Einträge`.trim()}
+          groups={select.listGroups}
+          active={optionList.active}
+          onSelect={(row) => optionList.step({ type: "select", row })}
+          onHover={(row) => optionList.step({ type: "move", row })}
+          renderLabel={props.renderLabel}
+          checkmark
+          keyboard={select.keyboard}
+          empty={<p className="combobox-note">Keine Einträge</p>}
+          actions={actions}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Zustand, Effekte und Handler der Auswahl; `Select` zeichnet nur noch */
+function useSelect({ id, label, value, onChange, options, groups, actions = [], keepOpen = false, onPreview }: SelectProps) {
   const listId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
   // Wer zuletzt bewegt hat: Tastatur zeigt am aktiven Eintrag den Fokusring, die Maus nur die Tönung
@@ -108,82 +157,41 @@ export function Select({
   }, [optionList.open, optionList.active, listId]);
 
   useClickOutside(wrapper, optionList.open, () => optionList.step({ type: "cancel" }));
+  const selectKeys = useSelectKeys(optionList, rows, selected);
 
-  const onKeyDown = useSelectKeys(optionList, rows, selected);
-
-  const display = items[selected]?.label ?? value;
-  const fieldName = useFieldName(id, label, optionList.open);
-  return (
-    <div
-      ref={wrapper}
-      className={className ? `select ${className}` : "select"}
-      style={fieldEndStyle(icons)}
-      onMouseMove={(event) => {
-        if (keyboard && pointerMoved(event)) setKeyboard(false);
-      }}
-    >
-      <button
-        type="button"
-        id={id}
-        role="combobox"
-        aria-label={label}
-        aria-haspopup="listbox"
-        aria-expanded={optionList.open}
-        aria-controls={
-          optionList.open ? [items.length > 0 && listId, actions.length > 0 && actionsId(listId)].filter(Boolean).join(" ") || undefined : undefined
-        }
-        aria-activedescendant={optionList.open && optionList.active >= 0 ? optionId(listId, optionList.active) : undefined}
-        aria-describedby={describedBy}
-        aria-invalid={invalid}
-        aria-required={required || undefined}
-        disabled={disabled}
-        className="select-button"
-        onKeyDown={(event) => {
-          setKeyboard(true);
-          onKeyDown(event);
-        }}
-        // Die Leertaste wählt schon beim Drücken; löste ein Browser beim Loslassen noch einen Klick aus, ginge die Liste
-        // gleich wieder auf oder zu
-        onKeyUp={(event) => {
-          if (event.key === " ") event.preventDefault();
-        }}
-        onClick={(event) => {
-          if (fromLabelClick.current) {
-            fromLabelClick.current = false;
-            event.currentTarget.focus();
-            return;
-          }
-          // Safari fokussiert Knöpfe beim Klick nicht; ohne Fokus erreichten Tasten und Blur die offene Liste nicht
-          event.currentTarget.focus();
-          setKeyboard(false);
-          optionList.step(optionList.open ? { type: "cancel" } : { type: "open", row: Math.max(selected, 0) });
-        }}
-        onBlur={(event) => {
-          // In die Fußzeile darf der Fokus wandern, ohne dass die Liste schließt
-          if (wrapper.current?.contains(event.relatedTarget as Node | null)) return;
-          if (optionList.open) optionList.step({ type: "cancel" });
-        }}
-      >
-        <span className={display ? "select-value" : "select-value select-placeholder"}>{display || placeholder}</span>
-      </button>
-      <FieldEnd icons={icons} />
-      {optionList.open && (
-        <OptionList
-          id={listId}
-          label={`${fieldName} Einträge`.trim()}
-          groups={listGroups}
-          active={optionList.active}
-          onSelect={(row) => optionList.step({ type: "select", row })}
-          onHover={(row) => optionList.step({ type: "move", row })}
-          renderLabel={renderLabel}
-          checkmark
-          keyboard={keyboard}
-          empty={<p className="combobox-note">Keine Einträge</p>}
-          actions={actions}
-        />
-      )}
-    </div>
-  );
+  return {
+    listId,
+    wrapper,
+    keyboard,
+    listGroups,
+    items,
+    optionList,
+    display: items[selected]?.label ?? value,
+    fieldName: useFieldName(id, label, optionList.open),
+    onMouseMove: (event: MouseEvent) => {
+      if (keyboard && pointerMoved(event)) setKeyboard(false);
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+      setKeyboard(true);
+      selectKeys(event);
+    },
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (fromLabelClick.current) {
+        fromLabelClick.current = false;
+        event.currentTarget.focus();
+        return;
+      }
+      // Safari fokussiert Knöpfe beim Klick nicht; ohne Fokus erreichten Tasten und Blur die offene Liste nicht
+      event.currentTarget.focus();
+      setKeyboard(false);
+      optionList.step(optionList.open ? { type: "cancel" } : { type: "open", row: Math.max(selected, 0) });
+    },
+    onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+      // In die Fußzeile darf der Fokus wandern, ohne dass die Liste schließt
+      if (wrapper.current?.contains(event.relatedTarget as Node | null)) return;
+      if (optionList.open) optionList.step({ type: "cancel" });
+    },
+  };
 }
 
 /**
@@ -290,7 +298,9 @@ function useLabelClick(id: string | undefined) {
     const fieldLabel = id ? document.getElementById(`${id}-label`) : null;
     if (!fieldLabel) return;
     const markLabelClick = () => {
-      fromLabelClick.current = true;
+      // Ein gesperrter Knopf (disabled oder im gesperrten fieldset beim Speichern) bekommt den Klick nicht; sonst schluckte
+      // das Flag den ersten echten Klick danach
+      if (!document.getElementById(id!)?.matches(":disabled")) fromLabelClick.current = true;
     };
     fieldLabel.addEventListener("click", markLabelClick);
     return () => fieldLabel.removeEventListener("click", markLabelClick);
