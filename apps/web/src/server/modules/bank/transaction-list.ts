@@ -42,9 +42,10 @@ function bedingungen(accountIds: string | readonly string[], filter: Transaction
 }
 
 /**
- * Steht die Liste mit `geladen` Umsätzen an ihrer Grenze (#1974) und gibt es mehr Treffer, deren Zahl in Zeilen der Liste:
- * Beim Zahlungsdienstleister zählen Zahlung und Gebühr derselben Bewegung einmal, wie in `transactionCount` (accounts.ts).
- * Den Status „Vorschlag“ bestimmt erst das Anzeigen, die Zahl seiner Treffer bleibt deshalb unbekannt (`treffer: null`).
+ * Steht die Liste an ihrer Grenze (#1974), also gibt es mehr Treffer als `UMSATZ_LISTENLIMIT`, deren Zahl in Zeilen der
+ * Liste: Beim Zahlungsdienstleister zählen Zahlung und Gebühr derselben Bewegung einmal, wie in `transactionCount`
+ * (accounts.ts). Den Status „Vorschlag“ bestimmt erst das Anzeigen; dort zählt, ob `geladen` die Grenze erreicht, und die
+ * Zahl der Treffer bleibt unbekannt (`treffer: null`).
  */
 export async function listenGrenze(
   accountIds: readonly string[],
@@ -52,27 +53,50 @@ export async function listenGrenze(
   search: string,
   geladen: number,
 ): Promise<{ treffer: number | null } | null> {
-  if (geladen < UMSATZ_LISTENLIMIT) return null;
-  if (filter === "vorschlag") return { treffer: null };
+  if (filter === "vorschlag") return geladen < UMSATZ_LISTENLIMIT ? null : { treffer: null };
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.bankTransactions)
     .where(and(...bedingungen(accountIds, filter, search)));
   const umsaetze = row?.n ?? 0;
-  if (umsaetze <= geladen) return null;
-  return { treffer: umsaetze - (await gebuehrenInZahlungen(accountIds, filter, search)) };
+  if (umsaetze <= UMSATZ_LISTENLIMIT) return null;
+  return { treffer: gruppiereGebuehren(await dienstleisterTreffer(accountIds, filter, search)).reduce((n, z) => n - (z.gebuehr ? 1 : 0), umsaetze) };
 }
 
-/** Gebühren unter den Treffern, die in der Zeile ihrer Zahlung stehen (gruppiereGebuehren, wie die Liste) */
-async function gebuehrenInZahlungen(accountIds: readonly string[], filter: TransactionFilter, search: string): Promise<number> {
+/**
+ * Lädt die Liste nur die ersten 500 Umsätze, kann die Grenze zwischen Zahlung und Gebühr eines Zahlungsdienstleisters
+ * fallen, etwa nach Betrag sortiert. Dann lässt sie auch den geladenen Partner weg (#1974): So sind ihre Zeilen die ersten
+ * der vollständigen Liste, und Zähler und Satz zur Grenze stimmen.
+ */
+export async function ohneGetrenntePaare<T extends { id: string }>(
+  geladen: readonly T[],
+  accountIds: readonly string[],
+  filter: TransactionFilter,
+  search: string,
+): Promise<T[]> {
+  const partner = new Map<string, string>();
+  for (const { umsatz, gebuehr } of gruppiereGebuehren(await dienstleisterTreffer(accountIds, filter, search))) {
+    if (!gebuehr) continue;
+    partner.set(umsatz.id, gebuehr.id);
+    partner.set(gebuehr.id, umsatz.id);
+  }
+  const da = new Set(geladen.map((u) => u.id));
+  return geladen.filter((u) => {
+    const p = partner.get(u.id);
+    return p === undefined || da.has(p);
+  });
+}
+
+/** Treffer auf Konten von Zahlungsdienstleistern mit Referenz: nur dort fasst die Liste Zahlung und Gebühr zusammen */
+async function dienstleisterTreffer(accountIds: readonly string[], filter: TransactionFilter, search: string) {
   const dienstleister = (
     await db
       .select({ id: schema.bankAccounts.id })
       .from(schema.bankAccounts)
       .where(and(inArray(schema.bankAccounts.id, [...accountIds]), eq(schema.bankAccounts.purpose, "zahlungsdienstleister")))
   ).map((konto) => konto.id);
-  if (dienstleister.length === 0) return 0;
-  const umsaetze = await db
+  if (dienstleister.length === 0) return [];
+  return db
     .select({
       id: schema.bankTransactions.id,
       bankAccountId: schema.bankTransactions.bankAccountId,
@@ -82,7 +106,6 @@ async function gebuehrenInZahlungen(accountIds: readonly string[], filter: Trans
     })
     .from(schema.bankTransactions)
     .where(and(...bedingungen(dienstleister, filter, search), isNotNull(schema.bankTransactions.bankReference)));
-  return umsaetze.length - gruppiereGebuehren(umsaetze).length;
 }
 
 /** Höchstens 500 Umsätze, sortiert vor der Grenze (umsatzliste.ts); ohne Sortierung der neueste oben */

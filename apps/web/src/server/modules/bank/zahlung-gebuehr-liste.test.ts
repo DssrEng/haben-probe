@@ -1,3 +1,4 @@
+import { gruppiereGebuehren } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -78,7 +79,8 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
     // 503 Umsätze in 501 Zeilen: zwei Zahlungen mit ihrer Gebühr, die Auszahlung und 498 weitere
     await masse(-6750, 498);
     const liste = await bank.umsatzauswahl([{ id: stripe.id, purpose: "zahlungsdienstleister" }], "alle", "", sortierung);
-    expect(liste).toHaveLength(bank.UMSATZ_LISTENLIMIT);
+    // Fällt die Grenze zwischen Zahlung und Gebühr, lässt die Liste die geladene Hälfte weg
+    expect(liste.length).toBeGreaterThanOrEqual(bank.UMSATZ_LISTENLIMIT - 1);
     const gesamt = (await bank.listAccounts()).find((a) => a.id === stripe.id)?.transactionCount;
     expect(gesamt).toBe(501);
 
@@ -115,5 +117,62 @@ describe.skipIf(!testDatabaseUrl)("Zähler „Offen“ bei Zahlung und Gebühr e
 
     // Wie die Liste (gruppiereGebuehren nur für Zahlungsdienstleister) bleiben beide eigene Zeilen
     expect(await bank.listenGrenze([konto.id], "alle", "", bank.UMSATZ_LISTENLIMIT)).toEqual({ treffer: 502 });
+    // Auf einem Bankkonto lässt die Liste an der Grenze nichts weg, auch nach Betrag
+    for (const feld of ["datum", "betrag"] as const) {
+      expect(await bank.umsatzauswahl([{ id: konto.id, purpose: "geschaeft" }], "alle", "", { feld, richtung: "auf" })).toHaveLength(bank.UMSATZ_LISTENLIMIT);
+    }
   }, 30_000);
+
+  /** Stripe-Konto mit 260 Zahlungen samt Gebühr, je an einem eigenen Tag, und einer Auszahlung: 521 Umsätze in 261 Zeilen */
+  const stripeMitPaaren = async () => {
+    const stripe = await bank.createProviderAccount(actor, { name: "Stripe", provider: "stripe" });
+    const tag = (i: number) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10);
+    const zahlungen = Array.from(
+      { length: 260 },
+      (_, i) => `txn_${i},${tag(i)} 10:00:00,${tag(i)} 12:00:00,eur,${100 + i}.00,1.50,${98 + i}.50,charge,Rechnung ${i}`,
+    );
+    const csv = [
+      "balance_transaction_id,created_utc,available_on_utc,currency,gross,fee,net,reporting_category,description",
+      ...zahlungen,
+      "payout_1,2025-12-30 06:00:00,2025-12-30 08:00:00,eur,-9999.00,0.00,-9999.00,payout,STRIPE PAYOUT",
+    ].join("\n");
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "stripe.csv" }, stripe.id);
+    return stripe;
+  };
+
+  /** Zeilen der Liste wie auf der Bankseite: keine Gebühr und keine Zahlung ohne ihren Partner, weniger Zeilen als Treffer */
+  const pruefeGrenze = async (stripe: { id: string }, sortierung: Parameters<typeof bank.umsatzauswahl>[3]) => {
+    const liste = await bank.umsatzauswahl([{ id: stripe.id, purpose: "zahlungsdienstleister" }], "alle", "", sortierung);
+    const zeilen = gruppiereGebuehren(liste, new Set([stripe.id]));
+    const grenze = await bank.listenGrenze([stripe.id], "alle", "", liste.length);
+    expect(
+      zeilen.filter((z) => z.umsatz.amount === -150),
+      `${sortierung.feld} ${sortierung.richtung}: Gebühr ohne Zahlung`,
+    ).toHaveLength(0);
+    expect(
+      zeilen.filter((z) => z.umsatz.amount > 0 && !z.gebuehr),
+      `${sortierung.feld} ${sortierung.richtung}: Zahlung ohne Gebühr`,
+    ).toHaveLength(0);
+    expect(grenze?.treffer).toBe(261);
+    expect(zeilen.length).toBeLessThan(261);
+    return zeilen.length;
+  };
+
+  it("lässt an der Grenze Zahlung oder Gebühr weg, deren Partner dahinter liegt, nach Betrag und Gegenpartei (#1974)", async () => {
+    const stripe = await stripeMitPaaren();
+    for (const sortierung of [
+      { feld: "betrag", richtung: "auf" },
+      { feld: "betrag", richtung: "ab" },
+      { feld: "gegenpartei", richtung: "auf" },
+      { feld: "gegenpartei", richtung: "ab" },
+    ] as const)
+      await pruefeGrenze(stripe, sortierung);
+  }, 120_000);
+
+  it("verliert nach Datum, wo Zahlung und Gebühr nebeneinander stehen, an der Grenze höchstens ein halbes Paar (#1974)", async () => {
+    const stripe = await stripeMitPaaren();
+    // 500 Umsätze: die Auszahlung und 249 Paare, ein halbes Paar an der Grenze fällt weg
+    expect(await pruefeGrenze(stripe, { feld: "datum", richtung: "ab" })).toBe(250);
+    expect(await pruefeGrenze(stripe, { feld: "datum", richtung: "auf" })).toBe(250);
+  }, 120_000);
 });
