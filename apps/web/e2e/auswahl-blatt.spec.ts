@@ -18,7 +18,7 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-prac
 const KEYBOARD = 300;
 
 async function load(page: Page, mode: "hell" | "dunkel"): Promise<void> {
-  await page.addInitScript((m) => localStorage.setItem("haben-mode", m), mode);
+  await page.addInitScript((m) => localStorage.setItem("haben-modus", m), mode);
   await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
   await expect(page.locator("html")).toHaveAttribute("data-mode", mode === "hell" ? "light" : "dark");
 }
@@ -151,7 +151,7 @@ test.describe("Handy: Liste als Blatt von unten", () => {
       await page.keyboard.type("Rhein");
       const hit = sheet.getByRole("option", { name: /Rheinpixel GmbH/ });
       await expect(hit).toBeVisible();
-      const createRow = sheet.getByRole("option", { name: "„Rhein“ als neuen Kunden createRow" });
+      const createRow = sheet.getByRole("option", { name: "„Rhein“ als neuen Kunden anlegen" });
       const bottom = await boxOf(createRow);
       expect(bottom.y + bottom.height).toBeLessThanOrEqual(HANDY.height - KEYBOARD);
 
@@ -338,7 +338,7 @@ test.describe("Desktop: Liste weicht nach links aus", () => {
     await field.scrollIntoViewIfNeeded();
     const f = await boxOf(field);
     const minWidth = Math.round(width(f));
-    await page.addStyleTag({ content: `.auswahl .combobox-popup { min-width: ${minWidth}px; }` });
+    await page.addStyleTag({ content: `.select .combobox-popup { min-width: ${minWidth}px; }` });
     await field.click();
     const popup = page.locator(".combobox-popup");
     await expect(popup).toBeVisible();

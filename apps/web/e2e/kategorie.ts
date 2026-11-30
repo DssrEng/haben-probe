@@ -18,14 +18,20 @@ export const kategorieName = (key: Kategorie): RegExp =>
   new RegExp(istEinnahme(key) || key === "anlage" ? `^${maskiert(name(key))}$` : `^[0-9]{4} · ${maskiert(name(key))}$`);
 
 /**
- * Kategorie im Suchfeld wählen: Name eintippen und den Treffer anklicken (das Feld ist kein <select> mehr). Am Handy steht
- * die Liste im Blatt (searchCombobox); offen ist immer nur eine Liste, darum die Treffer der Seite
+ * Kategorie im Suchfeld wählen: Name eintippen und den Treffer anklicken (das Feld ist kein <select> mehr). Am Handy öffnet
+ * das Feld ein Blatt mit eigenem Suchfeld (searchCombobox); das Blatt steht im DOM neben dem Feld, die Treffer also auch.
+ * Die Hülle wird, wo es eine gibt, über die id gesucht: Bei offenem Blatt fände `feld` (getByLabel) auch Blatt und Suchfeld
  */
 export async function waehleKategorie(feld: Locator, key: Kategorie): Promise<void> {
-  await searchCombobox(feld, name(key));
+  const id = await feld.getAttribute("id");
+  const huelle = (id ? feld.page().locator(`[id="${id}"]`) : feld).locator("xpath=..");
+  if ((await feld.getAttribute("aria-haspopup")) === "dialog") await searchCombobox(feld, name(key));
+  else {
+    await feld.click();
+    await feld.fill(name(key));
+  }
   // Der Eintrag nennt neben der Bezeichnung auch die Gruppe, daher nicht über den ganzen Text der Zeile
-  await feld
-    .page()
+  await huelle
     .getByRole("option")
     .filter({ has: feld.page().getByText(kategorieName(key)) })
     .click();
