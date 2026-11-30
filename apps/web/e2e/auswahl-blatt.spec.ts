@@ -280,6 +280,38 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     await expect(feld).toHaveValue(gewaehlt);
   });
 
+  test("Combobox: ein Zeichen im geschlossenen Feld öffnet das Blatt mit markiertem Treffer, erst dann übernimmt Enter", async ({ page }) => {
+    await laden(page, "hell");
+    const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+    await feld.focus();
+    await page.keyboard.press("R");
+    const blatt = await blattVon(feld);
+    await expect(blatt.getByRole("combobox", { name: "Kunde suchen" })).toHaveValue("R");
+    // Der Treffer, den Enter nähme, trägt den Fokusring der Tastatur
+    const markiert = blatt.locator(".combobox-popup.optionsliste-tastatur .combobox-option.active");
+    await expect(markiert).toHaveCount(1);
+    const name = (await markiert.locator("span").first().textContent()) ?? "";
+    expect(name).toMatch(/^R/);
+    await page.keyboard.press("Enter");
+    await expect(feld).toHaveValue(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  });
+
+  test("Combobox: geleert, denselben Namen neu getippt und Esc: Das nächste Öffnen zeigt wieder alle Einträge", async ({ page }) => {
+    await laden(page, "hell");
+    const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+    await kundeWaehlen(page);
+    const gewaehlt = await feld.inputValue();
+    await feld.tap();
+    const alle = await (await blattVon(feld)).getByRole("option").count();
+    const suche = (await blattVon(feld)).getByRole("combobox", { name: "Kunde suchen" });
+    await suche.fill("");
+    await suche.fill(gewaehlt);
+    await page.keyboard.press("Escape");
+    await expect(feld).toHaveValue(gewaehlt);
+    await feld.tap();
+    await expect((await blattVon(feld)).getByRole("option")).toHaveCount(alle);
+  });
+
   test("Wird das Fenster bei offener Liste breiter, wird aus dem Blatt das Popover", async ({ page }) => {
     await laden(page, "hell");
     const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
@@ -324,6 +356,21 @@ test.describe("Desktop: Liste weicht nach links aus", () => {
       await ohneVerstoesse(page, page.getByRole("listbox", { name: "Umsatzsteuer Einträge" }));
     });
   }
+
+  test("wird die offene Liste breiter, rückt sie neu ein, ohne dass das Fenster sich ändert", async ({ page }) => {
+    // Erst so breit wie das Feld, also bündig; dann wächst die Liste, wie mit längeren Treffern
+    const { feld, f } = await vorbereiten(page, "hell", (feld) => feld.width);
+    await feld.evaluate(
+      (knopf, breite) => {
+        const popup = knopf.parentElement?.querySelector<HTMLElement>(".combobox-popup");
+        if (popup) popup.style.minWidth = `${breite}px`;
+      },
+      Math.round(f.x + f.width - 40),
+    );
+    const popup = page.locator(".combobox-popup");
+    await expect.poll(async () => Math.round((await rahmen(popup)).x)).toBe(40);
+    expect((await rahmen(popup)).x + (await rahmen(popup)).width).toBeLessThanOrEqual(FENSTER.width - 8 + 1);
+  });
 
   test("an den linken Rand, wenn sie auch rechtsbündig nicht passt", async ({ page }) => {
     const { p } = await vorbereiten(page, "hell", (feld) => feld.x + feld.width + 8);
