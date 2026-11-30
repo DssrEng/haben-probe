@@ -45,8 +45,8 @@ fremde Cloud. Haben ist die Open-Source-Alternative dazu: eine Web-App für Buch
 du mit Docker oder Podman auf deinem eigenen Server betreibst.
 
 **Für wen?** Freiberufler und Selbstständige mit EÜR, Kleinunternehmer nach § 19 UStG und kleine GmbHs oder
-UGs mit Bilanz; Ist- oder Soll-Versteuerung, Kontenrahmen SKR03 oder SKR04. Du brauchst einen Server oder Rechner
-mit Docker; die Steuerberatung kann einen eigenen Zugang bekommen.
+UGs mit Bilanz; Ist- oder Soll-Versteuerung, Kontenrahmen SKR03 oder SKR04. Die Steuerberatung
+kann einen eigenen Zugang bekommen.
 
 - **Ein Weg vom Beleg bis zum Finanzamt**: festschreiben, Zahlung zuordnen, Voranmeldung prüfen und senden
 - **Nachprüfbar statt „vertrau uns“**: Jede Kennzahl führt zu den Rechnungen, Belegen und Zahlungen dahinter, und
