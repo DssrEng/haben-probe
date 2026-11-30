@@ -406,6 +406,27 @@ test("Auswahl Umsatzsteuer: Rollt die Liste per Tastatur unter dem ruhenden Zeig
   await field.press("Escape");
 });
 
+test("Auswahl Umsatzsteuer: Klick auf den Feldnamen fokussiert nur, die Fläche daneben tut nichts (DESIGN.md, Field)", async () => {
+  await newDraft(editors[0]);
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const fieldName = page.locator(".field-label", { hasText: /^Umsatzsteuer$/ });
+  await page.getByRole("heading", { level: 1 }).click();
+  // Der Feldname fokussiert wie jedes Label; die Liste öffnet erst ein Klick aufs Feld selbst
+  await fieldName.click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  // Die leere Fläche rechts vom Feldnamen gehört nicht zum Feld
+  await page.getByRole("heading", { level: 1 }).click();
+  await field.scrollIntoViewIfNeeded();
+  const box = (await field.boundingBox())!;
+  const name = (await fieldName.boundingBox())!;
+  const point = { x: box.x + box.width - 20, y: name.y + name.height / 2 };
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className, point)).toBe("field");
+  await page.mouse.click(point.x, point.y);
+  await expect(field).not.toBeFocused();
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+});
+
 test("Auswahl Umsatzsteuer: Ändert sich die Fensterhöhe bei offener Liste, gilt ihre neue Höchsthöhe", async () => {
   await newDraft(editors[0]);
   const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
