@@ -95,3 +95,56 @@ describe("zeigeProbe", () => {
     expect(setItem).not.toHaveBeenCalled();
   });
 });
+
+describe("blockierter Speicher (privater Modus)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // Eine nicht gespeicherte Wahl lebt im Modul; jeder Fall beginnt mit einem frischen
+  async function frisch() {
+    vi.resetModules();
+    return import("./theme.ts");
+  }
+
+  /** Speicher, der schreibt nicht (voll) oder gar nicht (gesperrt, Chrome „Alle Cookies blockieren“, Befund tdd-review) */
+  function ohneSpeicher(lesenWirft: boolean) {
+    const dataset: Record<string, string> = {};
+    const wirft = () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    };
+    vi.stubGlobal("document", { documentElement: { dataset } });
+    vi.stubGlobal("localStorage", { getItem: lesenWirft ? wirft : () => null, setItem: wirft });
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    return dataset;
+  }
+
+  it("behält die Wahl bis zum Neuladen, auch nach dem Ende einer Probe (Befund Codex)", async () => {
+    const theme = await frisch();
+    const dataset = ohneSpeicher(false);
+    theme.saveTheme("ozean");
+    theme.saveMode("dunkel");
+    expect(theme.readTheme()).toBe("ozean");
+    expect(theme.readMode()).toBe("dunkel");
+    theme.zeigeProbe({ theme: "pflaume", mode: "hell" });
+    theme.zeigeProbe(null);
+    expect(dataset).toEqual({ theme: "ozean", mode: "dark" });
+  });
+
+  it("behält die gewählte Farbe, wenn danach der Modus gewählt wird", async () => {
+    const theme = await frisch();
+    const dataset = ohneSpeicher(true);
+    theme.saveTheme("pflaume");
+    expect(dataset).toEqual({ theme: "pflaume", mode: "light" });
+    theme.saveMode("dunkel");
+    expect(dataset).toEqual({ theme: "pflaume", mode: "dark" });
+  });
+
+  it("zeigt im Feld die Wahl, die die Seite zeigt", async () => {
+    const theme = await frisch();
+    ohneSpeicher(true);
+    theme.saveTheme("ozean");
+    // Das Feld „Darstellung“ liest readTheme und readMode (useSyncExternalStore in ThemePicker.tsx)
+    expect(theme.readTheme()).toBe("ozean");
+    theme.saveMode("dunkel");
+    expect(theme.readMode()).toBe("dunkel");
+  });
+});

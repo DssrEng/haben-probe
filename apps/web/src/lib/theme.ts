@@ -58,13 +58,18 @@ function legacy(): [ThemeId, ModeId] | null {
   return value !== null && Object.hasOwn(LEGACY, value) ? LEGACY[value]! : null;
 }
 
+/** Eine Wahl, die sich nicht speichern ließ (Speicher gesperrt oder voll): Sie gilt bis zum Neuladen */
+let fluechtig: { theme: ThemeId; mode: ModeId } | null = null;
+
 export function readTheme(): ThemeId {
+  if (fluechtig) return fluechtig.theme;
   const value = stored(THEME_KEY);
   if (THEMES.some((t) => t.id === value)) return value as ThemeId;
   return legacy()?.[0] ?? DEFAULT_THEME;
 }
 
 export function readMode(): ModeId {
+  if (fluechtig) return fluechtig.mode;
   const value = stored(MODE_KEY);
   if (MODES.some((m) => m.id === value)) return value as ModeId;
   return legacy()?.[1] ?? DEFAULT_MODE;
@@ -111,10 +116,11 @@ function zeigen(theme: ThemeId, mode: ModeId) {
   document.documentElement.dataset.mode = mode === "dunkel" || (mode === "system" && geraetDunkel()) ? "dark" : "light";
 }
 
-/** Zeigt die gespeicherte Wahl, über das Skript im <head>, damit „System“ dem Gerät weiter folgt */
+/** Zeigt die gespeicherte Wahl, über das Skript im <head>, damit „System“ dem Gerät weiter folgt; das Skript kennt eine
+ * nicht gespeicherte Wahl nicht */
 function anwenden() {
   const apply = (window as { __habenTheme?: () => void }).__habenTheme;
-  if (apply) apply();
+  if (apply && !fluechtig) apply();
   else zeigen(readTheme(), readMode());
 }
 
@@ -123,11 +129,10 @@ function save(theme: ThemeId, mode: ModeId) {
     // Beide Schlüssel, damit ein früheres „nacht“ nicht mehr als Modus mitzählt
     localStorage.setItem(THEME_KEY, theme);
     localStorage.setItem(MODE_KEY, mode);
+    fluechtig = null;
   } catch {
-    // Privater Modus o. Ä.: gilt dann nur bis zum Neuladen
-    zeigen(theme, mode);
-    for (const listener of listeners) listener();
-    return;
+    // Speicher gesperrt oder voll: Die Wahl gilt bis zum Neuladen, auch im Feld und nach einer Probe
+    fluechtig = { theme, mode };
   }
   anwenden();
   for (const listener of listeners) listener();
