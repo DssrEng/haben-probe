@@ -495,6 +495,15 @@ test("Belegliste: Filter „Zu prüfen“ und „Gebucht“ stehen in der Adress
   await expect(zaehler).toHaveText(`${offen + gebucht} Belege`);
 });
 
+test("Belegliste: eine von Hand geschriebene Zahl in der Adresse sucht wie getippt, statt die Fehlerseite zu zeigen (#1974)", async () => {
+  // Der Router liest `?suche=4711` als Zahl, nicht als Text; Links der App schreiben `?suche=%224711%22`
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/belege?suche=4711");
+  const liste = page.getByRole("region", { name: "Belegliste" });
+  await expect(liste.locator("a.table-row.document-cols")).toHaveText([/L-4711/]);
+  await expect(page.getByLabel("Belege durchsuchen")).toHaveValue("4711");
+});
+
 /** Die Texte einer Spalte der Belegliste, je Zeile die erste Zeile der Zelle (darunter stehen Nummer oder eigenes Konto) */
 async function belegSpalte(n: number) {
   const zeilen = page.locator("a.table-row.document-cols");
