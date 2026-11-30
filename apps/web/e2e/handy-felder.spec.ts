@@ -66,11 +66,11 @@ test("Die Darstellung im Handy-Menü zoomt die Seite nicht und ist 44px hoch", a
   await page.getByRole("button", { name: "Menü" }).click();
   // Ein Knopf, kein Eingabefeld: Safari vergrößert nur beim Fokus in ein Feld. Die schmale Leiste des Desktops steht
   // verborgen daneben im DOM
-  const darstellung = page.getByRole("combobox", { name: "Darstellung" }).filter({ visible: true });
-  await expect(darstellung).toHaveCount(1);
-  expect(await darstellung.evaluate((el) => el.tagName)).toBe("BUTTON");
-  expect((await darstellung.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await darstellung.click();
+  const themeField = page.getByRole("combobox", { name: "Darstellung" }).filter({ visible: true });
+  await expect(themeField).toHaveCount(1);
+  expect(await themeField.evaluate((el) => el.tagName)).toBe("BUTTON");
+  expect((await themeField.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await themeField.click();
   await expect(page.getByRole("listbox", { name: "Farbe" })).toBeVisible();
   expect(await zuKleineFelder(page)).toEqual([]);
 });

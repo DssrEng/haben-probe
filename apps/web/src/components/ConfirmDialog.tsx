@@ -34,7 +34,7 @@ export function isDialogOpen(): boolean {
 }
 
 /** Felder, in denen Tastenkürzel der Seite nicht gelten; die Auswahl (role="combobox") ist ein Knopf, nimmt aber Buchstaben */
-export const EINGABEFELDER = 'input, select, textarea, [contenteditable], [role="combobox"]';
+export const INPUT_SELECTOR = 'input, select, textarea, [contenteditable], [role="combobox"]';
 
 /** Die bestätigte Aktion sperrt den Auslöser, solange sie läuft; einen gesperrten Knopf kann niemand fokussieren */
 function returnFocus(trigger: HTMLElement) {

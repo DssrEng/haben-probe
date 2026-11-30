@@ -756,17 +756,17 @@ test("Suchfeld: Klick neben den Feldnamen und Mausbewegung stören nicht (#359)"
 
 test("Suchfeld in einem Field: Text und Platzhalter enden vor dem Pfeil mit Auslassungszeichen", async () => {
   await go("/rechnungen/neu");
-  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
+  const customer = page.getByRole("combobox", { name: "Kunde", exact: true });
   // .field input (padding 0 12px) gewann gegen .combobox input, der Platzhalter lief unter den Pfeil
-  const stil = await kunde.evaluate((input) => {
+  const styles = await customer.evaluate((input) => {
     const css = getComputedStyle(input);
-    const platzhalter = getComputedStyle(input, "::placeholder");
-    return { rechts: Number.parseFloat(css.paddingRight), auslassung: css.textOverflow, platzhalter: platzhalter.textOverflow };
+    const placeholder = getComputedStyle(input, "::placeholder");
+    return { right: Number.parseFloat(css.paddingRight), ellipsis: css.textOverflow, placeholder: placeholder.textOverflow };
   });
   // Der Pfeil sitzt 14px vom Rand und ist 12px breit; davor bleiben 10px frei
-  expect(stil.rechts).toBeGreaterThanOrEqual(36);
-  expect(stil.auslassung).toBe("ellipsis");
-  expect(stil.platzhalter).toBe("ellipsis");
+  expect(styles.right).toBeGreaterThanOrEqual(36);
+  expect(styles.ellipsis).toBe("ellipsis");
+  expect(styles.placeholder).toBe("ellipsis");
 });
 
 test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#359)", async () => {
