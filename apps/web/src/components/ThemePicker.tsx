@@ -1,41 +1,10 @@
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { farbschemaText, type Probe, probeSteuerung, type Spalte, spaltenTaste, sprungInSpalten } from "../lib/farbschema.ts";
-import { auswahlTaste, type Getippt, tipptNoch, weiterTippen } from "../lib/optionsliste.ts";
-import {
-  DEFAULT_MODE,
-  DEFAULT_THEME,
-  geraetDunkel,
-  MODES,
-  type ModeId,
-  readMode,
-  readTheme,
-  saveMode,
-  saveTheme,
-  subscribeGeraet,
-  subscribeTheme,
-  THEMES,
-  type ThemeId,
-  zeigeProbe,
-} from "../lib/theme.ts";
+import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { farbschemaText, type Spalte } from "../lib/farbschema.ts";
+import { DEFAULT_MODE, DEFAULT_THEME, type ModeId, readMode, readTheme, subscribeTheme, type ThemeId } from "../lib/theme.ts";
 import { useKlickDaneben } from "./Auswahl.tsx";
+import { useFarbschemaSpalten, useFarbschemaTasten, useSchwebeLage } from "./FarbschemaSteuerung.ts";
 import { Icon, type IconName } from "./Icon.tsx";
-import { type OptionsEintrag, OptionsZeile, optionId, useOptionsliste, zeilenVon } from "./Optionsliste.tsx";
-
-/** Zeigt die Probe beider Spalten; ohne Probe wieder die gespeicherte Wahl */
-function probeZeigen(probe: Probe | null) {
-  zeigeProbe(probe && { theme: probe.theme ?? readTheme(), mode: probe.mode ?? readMode() });
-}
+import { type OptionsEintrag, OptionsZeile, optionId } from "./Optionsliste.tsx";
 
 const MODUS_SYMBOL: Record<ModeId, IconName> = { system: "monitor", hell: "sun", dunkel: "moon" };
 
@@ -56,55 +25,13 @@ const MODUS_SYMBOL: Record<ModeId, IconName> = { system: "monitor", hell: "sun",
 export function ThemePicker() {
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => DEFAULT_THEME);
   const mode = useSyncExternalStore(subscribeTheme, readMode, () => DEFAULT_MODE);
-  const dunkel = useSyncExternalStore(subscribeGeraet, geraetDunkel, () => false);
   const id = useId();
   const ids = { label: `${id}-label`, farbe: `${id}-farbe`, modus: `${id}-modus` };
   const huelle = useRef<HTMLDivElement>(null);
   const liste = useRef<HTMLDivElement>(null);
-
-  const farben: OptionsEintrag[] = THEMES.map((t) => ({ key: t.id, label: t.label, gewaehlt: t.id === theme }));
-  const modi: OptionsEintrag[] = MODES.map((m) => ({
-    key: m.id,
-    label: m.label,
-    gewaehlt: m.id === mode,
-    ...(m.id === "system" ? { beschreibung: dunkel ? "Gerät gerade dunkel" : "Gerät gerade hell" } : {}),
-  }));
-  const gewaehlt = [farben.findIndex((e) => e.gewaehlt), modi.findIndex((e) => e.gewaehlt)] as const;
-
-  const { proben, alsMaus } = useProbe();
-
-  const farbe = useOptionsliste({
-    zeilen: zeilenVon(farben),
-    gewaehlt: gewaehlt[0],
-    bleibtOffen: true,
-    onWaehle: (key) => key !== theme && saveTheme(key as ThemeId),
-    onProbe: (key) => proben({ theme: key as ThemeId | null }),
-  });
-  const modus = useOptionsliste({
-    zeilen: zeilenVon(modi),
-    gewaehlt: gewaehlt[1],
-    bleibtOffen: true,
-    onWaehle: (key) => key !== mode && saveMode(key as ModeId),
-    onProbe: (key) => proben({ mode: key as ModeId | null }),
-  });
-  const listen = [farbe, modus] as const;
-  // Offen ist die Liste, solange eine Spalte offen ist; die offene ist die aktive
-  const offen = farbe.offen || modus.offen;
-  const spalte: Spalte = modus.offen ? 1 : 0;
-
-  function schliessen() {
-    farbe.schritt({ typ: "abbrechen" });
-    modus.schritt({ typ: "abbrechen" });
-  }
-
-  /** In die andere Spalte, auf `zeile` oder den gewählten Eintrag dort */
-  function wechsle(ziel: Spalte, zeile?: number) {
-    listen[ziel === 0 ? 1 : 0].schritt({ typ: "abbrechen" });
-    const nach = listen[ziel];
-    if (nach.offen) {
-      if (zeile !== undefined) nach.schritt({ typ: "bewegen", zeile });
-    } else nach.schritt({ typ: "oeffnen", zeile: zeile ?? Math.max(gewaehlt[ziel], 0) });
-  }
+  // Wer zuletzt bewegt hat, wie in `Auswahl`: Tastatur zeigt am aktiven Eintrag den Fokusring, die Maus nur die Tönung
+  const [tastatur, setTastatur] = useState(false);
+  const { farben, modi, gewaehlt, listen, offen, spalte, schliessen, wechsle, alsMaus } = useFarbschemaSpalten(theme, mode);
 
   useKlickDaneben(huelle, offen, schliessen);
   const onKeyDown = useFarbschemaTasten({ listen, offen, spalte, gewaehlt, spalten: [farben, modi], wechsle, schliessen });
@@ -125,41 +52,43 @@ export function ThemePicker() {
   }, [aktiveId]);
 
   return (
-    <div ref={huelle} className="nav-theme">
+    <div
+      ref={huelle}
+      className="nav-theme"
+      onMouseMove={() => {
+        if (tastatur) setTastatur(false);
+      }}
+    >
       {/* Kein <label>: Es reichte den Klick an den Knopf weiter und öffnete die Liste; wie bei <select> fokussiert es nur */}
       <span id={ids.label} className="nav-theme-label" onClick={() => huelle.current?.querySelector("button")?.focus()}>
         Darstellung
       </span>
-      <button
-        type="button"
-        role="combobox"
-        aria-labelledby={ids.label}
-        aria-haspopup="listbox"
-        aria-expanded={offen}
-        aria-controls={offen ? `${ids.farbe} ${ids.modus}` : undefined}
-        aria-activedescendant={aktiveId}
-        className="nav-theme-knopf"
-        onKeyDown={onKeyDown}
-        onClick={(event) => {
-          // Safari fokussiert Knöpfe beim Klick nicht; ohne Fokus erreichten Tasten und Blur die offene Liste nicht
-          event.currentTarget.focus();
-          if (offen) schliessen();
-          else farbe.schritt({ typ: "oeffnen", zeile: Math.max(gewaehlt[0], 0) });
+      <FarbschemaKnopf
+        labelId={ids.label}
+        controls={offen ? `${ids.farbe} ${ids.modus}` : undefined}
+        aktiveId={aktiveId}
+        offen={offen}
+        theme={theme}
+        mode={mode}
+        onTaste={(event) => {
+          setTastatur(true);
+          onKeyDown(event);
         }}
-        onBlur={(event) => {
+        onKlick={() => {
+          setTastatur(false);
+          if (offen) schliessen();
+          else listen[0].schritt({ typ: "oeffnen", zeile: Math.max(gewaehlt[0], 0) });
+        }}
+        onWeg={(event) => {
           if (huelle.current?.contains(event.relatedTarget as Node | null)) return;
           if (offen) schliessen();
         }}
-      >
-        <span className="farbschema-muster" data-farbe={theme} aria-hidden="true" />
-        <span className="nav-theme-wert">{farbschemaText(theme, mode)}</span>
-        <Icon name="chevrons" size={14} />
-      </button>
+      />
       {offen && (
         // Ein Klick in die Liste nimmt dem Knopf nicht den Fokus, sonst schlösse sie vor dem Klick
         <div
           ref={liste}
-          className="farbschema-liste nav-ton optionsliste-mit-haken"
+          className={tastatur ? "farbschema-liste nav-ton optionsliste-mit-haken optionsliste-tastatur" : "farbschema-liste nav-ton optionsliste-mit-haken"}
           style={lage}
           onMouseDown={(event) => event.preventDefault()}
           // Verlässt die Maus die Liste, endet ihre Probe: Was dann zu sehen ist, ist die Wahl
@@ -175,36 +104,56 @@ export function ThemePicker() {
   );
 }
 
-/**
- * Probe je Spalte (`probeSteuerung`): aktiv ist immer nur eine, die andere zeigt dabei ihren gespeicherten Wert. Was
- * `schritt` in `alsMaus` an Probe meldet, kommt von der Maus und wartet aufs Verweilen. Nach einem Wechsel des Geräts
- * oder in einem anderen Tab zeigt das Skript im <head> die gespeicherte Wahl; die sichtbare Probe kommt danach zurück.
- */
-function useProbe() {
-  const steuerung = useRef<ReturnType<typeof probeSteuerung> | null>(null);
-  steuerung.current ??= probeSteuerung(probeZeigen);
-  const vonMaus = useRef(false);
-  useEffect(() => {
-    const erneut = () => steuerung.current?.erneut();
-    const aufhoeren = subscribeGeraet(erneut);
-    window.addEventListener("storage", erneut);
-    return () => {
-      aufhoeren();
-      window.removeEventListener("storage", erneut);
-      // Verschwindet das Feld mit offener Liste (Navigation zu), bleibt keine Probe stehen
-      steuerung.current?.beenden();
-    };
-  }, []);
-  const proben = (teil: Partial<Probe>) => steuerung.current?.proben(teil, vonMaus.current);
-  const alsMaus = (aktion: () => void) => {
-    vonMaus.current = true;
-    try {
-      aktion();
-    } finally {
-      vonMaus.current = false;
-    }
-  };
-  return { proben, alsMaus };
+/** Der Knopf des Felds: Select-Only Combobox, die beide Listen steuert; sein Text ist die Wahl („Wald · System“) */
+function FarbschemaKnopf({
+  labelId,
+  controls,
+  aktiveId,
+  offen,
+  theme,
+  mode,
+  onTaste,
+  onKlick,
+  onWeg,
+}: {
+  labelId: string;
+  controls: string | undefined;
+  aktiveId: string | undefined;
+  offen: boolean;
+  theme: ThemeId;
+  mode: ModeId;
+  onTaste: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  onKlick: () => void;
+  onWeg: (event: FocusEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="combobox"
+      aria-labelledby={labelId}
+      aria-haspopup="listbox"
+      aria-expanded={offen}
+      aria-controls={controls}
+      aria-activedescendant={aktiveId}
+      className="nav-theme-knopf"
+      onKeyDown={onTaste}
+      // Die Leertaste wählt schon beim Drücken; löste ein Browser beim Loslassen noch einen Klick aus, ginge die Liste
+      // gleich wieder zu
+      onKeyUp={(event) => {
+        if (event.key === " ") event.preventDefault();
+      }}
+      onClick={(event) => {
+        // Safari fokussiert Knöpfe beim Klick nicht; ohne Fokus erreichten Tasten und Blur die offene Liste nicht
+        event.currentTarget.focus();
+        onKlick();
+      }}
+      onBlur={onWeg}
+    >
+      <span className="farbschema-muster" data-farbe={theme} aria-hidden="true" />
+      <span className="nav-theme-wert">{farbschemaText(theme, mode)}</span>
+      <Icon name="chevrons" size={14} />
+    </button>
+  );
 }
 
 const farbInhalt = (eintrag: OptionsEintrag) => (
@@ -261,109 +210,4 @@ function FarbschemaSpalte({
       </div>
     </div>
   );
-}
-
-/** Tasten auf dem Knopf: Pfeil links und rechts wechseln die Spalte, alles andere wie in `Auswahl` in der aktiven Spalte */
-function useFarbschemaTasten({
-  listen,
-  offen,
-  spalte,
-  gewaehlt,
-  spalten,
-  wechsle,
-  schliessen,
-}: {
-  listen: readonly [ReturnType<typeof useOptionsliste>, ReturnType<typeof useOptionsliste>];
-  offen: boolean;
-  spalte: Spalte;
-  gewaehlt: readonly [number, number];
-  spalten: readonly [OptionsEintrag[], OptionsEintrag[]];
-  wechsle: (ziel: Spalte, zeile?: number) => void;
-  schliessen: () => void;
-}) {
-  const getippt = useRef<Getippt>({ text: "", zeit: 0 });
-
-  function springe(zeichen: string) {
-    getippt.current = weiterTippen(getippt.current, zeichen, Date.now());
-    const aktiv = offen ? { spalte, zeile: listen[spalte].aktiv } : { spalte: 0 as const, zeile: gewaehlt[0] };
-    const ziel = sprungInSpalten([spalten[0].map((e) => e.label), spalten[1].map((e) => e.label)], aktiv, getippt.current.text);
-    if (!ziel) return;
-    if (!offen) listen[ziel.spalte].schritt({ typ: "oeffnen", zeile: ziel.zeile });
-    else if (ziel.spalte !== spalte) wechsle(ziel.spalte, ziel.zeile);
-    else listen[spalte].schritt({ typ: "bewegen", zeile: ziel.zeile });
-  }
-
-  return function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.nativeEvent.isComposing) return;
-    const mod = { alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey };
-    const ziel = spaltenTaste(event.key, mod, offen);
-    if (ziel !== null) {
-      event.preventDefault();
-      getippt.current = { text: "", zeit: 0 };
-      if (ziel !== spalte) wechsle(ziel);
-      return;
-    }
-    const liste = listen[spalte];
-    const taste = auswahlTaste(event.key, mod, {
-      offen,
-      aktiv: liste.aktiv,
-      anzahl: spalten[spalte].length,
-      gewaehlt: gewaehlt[spalte],
-      tippt: tipptNoch(getippt.current, Date.now()),
-    });
-    if (!taste) return;
-    if (taste.prevent) event.preventDefault();
-    if (taste.stop) event.stopPropagation();
-    if (taste.aktion !== "tippen") getippt.current = { text: "", zeit: 0 };
-    switch (taste.aktion) {
-      case "oeffnen":
-      case "bewegen":
-        return liste.schritt({ typ: taste.aktion, zeile: taste.zeile });
-      case "waehlen":
-        return liste.schritt({ typ: "waehlen", zeile: liste.aktiv, schliessen: taste.schliessen });
-      case "abbrechen":
-        return schliessen();
-      case "tippen":
-        return springe(taste.zeichen);
-    }
-  };
-}
-
-/**
- * Wo die Liste steht: am Desktop rechts neben der Navigation (oder neben dem Menü der eingeklappten Leiste), unten
- * bündig mit dem Knopf und `position: fixed`, weil die Navigation rollt und überstehenden Inhalt abschneidet. Das Feld
- * zeichnet seinen Ring offen nach innen (styles.css), damit seine sichtbare Unterkante die der Liste ist. Am Handy (bis
- * 860px, styles.css) steht sie im Fluss unter dem Knopf; dann `undefined`.
- */
-function useSchwebeLage(huelle: RefObject<HTMLDivElement | null>, liste: RefObject<HTMLDivElement | null>, offen: boolean): CSSProperties | undefined {
-  const [lage, setLage] = useState<CSSProperties | undefined>(undefined);
-  useLayoutEffect(() => {
-    if (!offen) return;
-    const messen = () => {
-      const knopf = huelle.current?.querySelector("button");
-      const rand = huelle.current?.closest(".nav-flyout, .nav");
-      if (!knopf || !rand || window.matchMedia("(max-width: 860px)").matches) return setLage(undefined);
-      const unten = knopf.getBoundingClientRect().bottom;
-      const naechste = {
-        left: Math.round(rand.getBoundingClientRect().right + 4),
-        bottom: Math.max(8, Math.round(window.innerHeight - unten)),
-        // Oben endet die Liste am Fensterrand, auch wenn der Knopf hoch steht (Menü der eingeklappten Leiste)
-        maxHeight: Math.max(160, Math.round(unten - 8)),
-      };
-      setLage((bisher) => (bisher?.left === naechste.left && bisher.bottom === naechste.bottom && bisher.maxHeight === naechste.maxHeight ? bisher : naechste));
-    };
-    messen();
-    // Im Fluss unter dem Knopf, am Handy: die Liste ins Bild holen, der Fokus bleibt am Knopf
-    if (window.matchMedia("(max-width: 860px)").matches) liste.current?.scrollIntoView({ block: "nearest" });
-    const beimRollen = (event: Event) => {
-      if (!liste.current?.contains(event.target as Node)) messen();
-    };
-    window.addEventListener("scroll", beimRollen, { capture: true, passive: true });
-    window.addEventListener("resize", messen);
-    return () => {
-      window.removeEventListener("scroll", beimRollen, { capture: true });
-      window.removeEventListener("resize", messen);
-    };
-  }, [offen, huelle, liste]);
-  return lage;
 }

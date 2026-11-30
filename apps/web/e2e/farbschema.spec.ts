@@ -34,6 +34,9 @@ async function spalten(knopf: Locator): Promise<[Locator, Locator]> {
   return [page.locator(`[id="${farbe}"]`), page.locator(`[id="${modus}"]`)];
 }
 
+/** Der übernommene Eintrag einer Spalte (Haken, fett); aria-selected trägt nach APG der aktive */
+const gewaehlt = (spalte: Locator) => spalte.locator(".combobox-option.gewaehlt");
+
 const gespeichert = (page: Page) => page.evaluate(() => [localStorage.getItem("haben-theme"), localStorage.getItem("haben-modus")]);
 
 async function oeffnen(page: Page) {
@@ -76,8 +79,8 @@ test("Maus: zwei Spalten mit Haken, Probe beim Überfahren, bleibt nach der Wahl
   // „System“ zuerst; der Satz darunter ist Beschreibung, nicht Name
   await expect(modus.getByRole("option")).toHaveText(["System", "Hell", "Dunkel"]);
   await expect(modus.getByRole("option", { name: "System", exact: true })).toHaveAccessibleDescription("Gerät gerade hell");
-  await expect(farbe.getByRole("option", { selected: true })).toHaveText("Wald");
-  await expect(modus.getByRole("option", { selected: true })).toHaveText("System");
+  await expect(gewaehlt(farbe)).toContainText("Wald");
+  await expect(gewaehlt(modus)).toContainText("System");
   // Die Liste steht rechts neben der Navigation, ganz im Bild
   const liste = page.locator(".farbschema-liste");
   const box = (await liste.boundingBox())!;
@@ -99,7 +102,7 @@ test("Maus: zwei Spalten mit Haken, Probe beim Überfahren, bleibt nach der Wahl
   await farbe.getByRole("option", { name: "Pflaume" }).click();
   await expect(html).toHaveAttribute("data-theme", "pflaume");
   await expect(knopf).toHaveAttribute("aria-expanded", "true");
-  await expect(farbe.getByRole("option", { selected: true })).toHaveText("Pflaume");
+  await expect(gewaehlt(farbe)).toContainText("Pflaume");
   await modus.getByRole("option", { name: "Dunkel" }).click();
   await expect(html).toHaveAttribute("data-mode", "dark");
   expect(await gespeichert(page)).toEqual(["pflaume", "dunkel"]);
@@ -151,7 +154,7 @@ test("Tastatur: hoch und runter in der Spalte, links und rechts wechseln sie, En
   await knopf.press("Enter");
   await expect(knopf).toHaveAttribute("aria-expanded", "true");
   expect(await gespeichert(page)).toEqual(["wald", "dunkel"]);
-  await expect(modus.getByRole("option", { selected: true })).toHaveText("Dunkel");
+  await expect(gewaehlt(modus)).toContainText("Dunkel");
 
   // Links zurück; ein Buchstabe springt, auch über die Spalten
   await knopf.press("ArrowLeft");
@@ -261,7 +264,7 @@ test("eingeklappte Leiste: Liste im Menü „Konto & Darstellung“, Pfeile und 
   await knopf.press("ArrowRight");
   await knopf.press("ArrowDown");
   await knopf.press("Enter");
-  await expect(modus.getByRole("option", { selected: true })).toHaveText("Hell");
+  await expect(gewaehlt(modus)).toContainText("Hell");
   await expect(knopf).toHaveAttribute("aria-expanded", "true");
   // Esc schließt erst die Liste, dann das Menü
   await page.keyboard.press("Escape");

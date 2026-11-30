@@ -218,15 +218,14 @@ describe("Farbmuster der Farbschema-Auswahl", () => {
 });
 
 describe("Liste im Ton der Navigation (.nav-ton, Darstellung)", () => {
-  // WCAG 1.4.11: Haken und Innenkante der aktiven Zeile sind Markierungen eines Zustands, mindestens 3 : 1
+  // WCAG 1.4.11: Haken und Fokusring der aktiven Zeile (beide --brand) sind Markierungen eines Zustands, mindestens 3 : 1
   for (const farbe of FARBEN) {
     for (const dunkel of [false, true]) {
-      it(`${farbe}${dunkel ? " dunkel" : ""}: Haken und Innenkante heben sich mit 3 : 1 ab`, () => {
+      it(`${farbe}${dunkel ? " dunkel" : ""}: Haken und Fokusring heben sich mit 3 : 1 ab`, () => {
         const t = tokens(farbe, dunkel);
         for (const flaeche of ["--nav", "--nav-active"]) {
-          expect(kontrast(t["--brand"]!, t[flaeche]!), `Haken --brand auf ${flaeche}`).toBeGreaterThanOrEqual(3);
+          expect(kontrast(t["--brand"]!, t[flaeche]!), `--brand auf ${flaeche}`).toBeGreaterThanOrEqual(3);
         }
-        expect(kontrast(t["--nav-ink"]!, t["--nav-active"]!), "Innenkante --nav-ink auf --nav-active").toBeGreaterThanOrEqual(3);
       });
     }
   }
