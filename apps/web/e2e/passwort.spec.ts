@@ -190,11 +190,11 @@ test("Passkey beim Hinzufügen benennen und später umbenennen (#2301)", async (
     const zeile = passkeys.locator(".history-row", { hasText: "Laptop im Büro" });
     await expect(zeile).toHaveCount(1);
 
-    await zeile.getByRole("button", { name: "Umbenennen" }).click();
+    await zeile.getByRole("button", { name: "Passkey „Laptop im Büro“ umbenennen" }).click();
     const umbenennen = page.getByRole("dialog", { name: "Passkey umbenennen" });
     await expect(umbenennen.getByLabel("Name")).toHaveValue("Laptop im Büro");
     await umbenennen.getByLabel("Name").fill("Laptop zu Hause");
-    await umbenennen.getByRole("button", { name: "Speichern" }).click();
+    await umbenennen.getByRole("button", { name: "Umbenennen" }).click();
     await expect(passkeys.getByText("Passkey umbenannt.")).toBeVisible();
     await expect(passkeys.locator(".history-row", { hasText: "Laptop zu Hause" })).toHaveCount(1);
     await expect(passkeys.locator(".history-row", { hasText: "Laptop im Büro" })).toHaveCount(0);

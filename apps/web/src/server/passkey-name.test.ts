@@ -79,6 +79,9 @@ describe.skipIf(!testDatabaseUrl)("Name eines Passkeys (Postgres)", () => {
   it("lehnt einen leeren oder zu langen Namen ab und lässt den alten stehen", async () => {
     const id = await addPasskey(ownerId);
     expect((await rename(id, "   ")).status).toBe(400);
+    // Nur unsichtbare Zeichen und ein NUL-Byte: 400 statt einer leeren Zeile bzw. 503 aus Postgres
+    expect((await rename(id, "\u200b")).status).toBe(400);
+    expect((await rename(id, "Lap\u0000top")).status).toBe(400);
     await expectNameRejected(await rename(id, zuLang));
     expect(await nameOf(id)).toBe("Haben");
   });

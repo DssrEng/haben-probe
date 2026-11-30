@@ -40,6 +40,9 @@ describe("Karte Passkeys (#2301)", () => {
     ]);
     expect(html).toContain("Safari auf iPhone");
     expect(html).toContain(">Passkey</span>");
+    // Für Screenreader mit dem Passkey im Namen, die Zeilen heißen sonst alle gleich (WCAG 2.4.6)
+    expect(html).toContain('aria-label="Passkey „Safari auf iPhone“ umbenennen"');
+    expect(html).toContain('aria-label="Passkey „Passkey“ entfernen"');
   });
 
   it("umbenennen geht auch, solange „Entfernen“ wegen der Mindestzahl fehlt", () => {
@@ -66,10 +69,10 @@ describe("Namensdialog (#2301)", () => {
     expect(knoepfe(html)).toEqual(["Abbrechen", "Hinzufügen"]);
   });
 
-  it("Umbenennen: derselbe Dialog mit dem bisherigen Namen und „Speichern“", () => {
+  it("Umbenennen: derselbe Dialog mit dem bisherigen Namen, die Hauptaktion nimmt den Titel auf", () => {
     const html = render({ kind: "rename", id: "a", name: "Haben" });
     expect(html).toContain('data-dialog="Passkey umbenennen"');
     expect(html.match(/<input[^>]*>/)?.[0]).toContain('value="Haben"');
-    expect(knoepfe(html)).toEqual(["Abbrechen", "Speichern"]);
+    expect(knoepfe(html)).toEqual(["Abbrechen", "Umbenennen"]);
   });
 });

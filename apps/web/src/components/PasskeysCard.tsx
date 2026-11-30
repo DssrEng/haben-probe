@@ -46,15 +46,27 @@ export function PasskeysCard() {
         passkeys.map((passkey) => (
           <div key={passkey.id} className="history-row">
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <span style={{ fontWeight: 500 }}>{passkey.name || "Passkey"}</span>
+              <span style={{ fontWeight: 500, overflowWrap: "anywhere" }}>{passkey.name || "Passkey"}</span>
               {passkey.createdAt && <span className="small muted">angelegt {formatDate(passkey.createdAt)}</span>}
             </div>
             <div className="actions">
-              <button type="button" className="btn" disabled={busy} onClick={() => setNaming({ kind: "rename", id: passkey.id, name: passkey.name ?? "" })}>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                aria-label={`Passkey „${passkey.name || "Passkey"}“ umbenennen`}
+                onClick={() => setNaming({ kind: "rename", id: passkey.id, name: passkey.name ?? "" })}
+              >
                 Umbenennen
               </button>
               {entfernbar && (
-                <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setRemoving(passkey)}>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={busy}
+                  aria-label={`Passkey „${passkey.name || "Passkey"}“ entfernen`}
+                  onClick={() => setRemoving(passkey)}
+                >
                   Entfernen
                 </button>
               )}

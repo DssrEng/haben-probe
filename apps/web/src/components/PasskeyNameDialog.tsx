@@ -48,7 +48,7 @@ export function PasskeyNameDialog({
             Abbrechen
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {adding ? "Hinzufügen" : "Speichern"}
+            {adding ? "Hinzufügen" : "Umbenennen"}
           </button>
         </div>
       </form>
