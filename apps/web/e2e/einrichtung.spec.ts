@@ -254,7 +254,7 @@ test("Leere Belegliste: Satz mit Beispiel, Weg zum Postfach, kein Filter und kei
   await expect(liste).toContainText("Stromrechnung");
   // Ob Haben ausliest, sagt die Ablagefläche darüber (ohne KI nur E-Rechnungen); die leere Liste verspricht es nicht
   await expect(liste).not.toContainText("liest die Angaben aus");
-  await expect(page.getByRole("navigation", { name: "Filter" })).toHaveCount(0);
+  await expect(page.getByRole("search", { name: "Belege filtern" })).toHaveCount(0);
   // Der Weg zum Postfach steht im Leerzustand, nicht noch einmal darüber
   await expect(page.getByText("Rechnungen per E-Mail?")).toHaveCount(0);
   // Der Hinweis steht unter dem Knopf, nicht daneben, wo er am Handy mitten im Satz umbräche
