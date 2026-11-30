@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
 import { keepLayout } from "@haben/core";
 import { renderDocumentPreview } from "../server/functions/invoices.ts";
 import type { DocumentPreviewInput } from "../server/modules/rechnungen/index.ts";
+import { type DesignDraft, SchriftProbe } from "./DesignPanel.tsx";
 import { RenderedSheet } from "./RenderedSheet.tsx";
 
-type EditorPreviewInput = Omit<DocumentPreviewInput, "lines"> & {
+type EditorPreviewInput = Omit<DocumentPreviewInput, "lines" | "design"> & {
   lines: (DocumentPreviewInput["lines"][number] & { valid: boolean })[];
 };
 
@@ -12,13 +12,13 @@ export function InvoiceEditorPreview({
   input,
   alreadyPaid,
   revision,
-  hinweis,
+  design,
 }: {
   input: EditorPreviewInput;
   alreadyPaid: boolean;
   revision: string | null;
-  /** Über dem Blatt (RenderedSheet) */
-  hinweis?: ReactNode;
+  /** Ungespeicherte Gestaltung samt Probe aus der Spalte Gestaltung */
+  design: DesignDraft;
 }) {
   if (alreadyPaid && !input.paidPayment) {
     return (
@@ -68,8 +68,8 @@ export function InvoiceEditorPreview({
       label={quote ? "Vorschau des Angebots" : "Vorschau der Rechnung"}
       render={renderDocumentPreview}
       revision={revision}
-      input={{ ...input, lines }}
-      hinweis={hinweis}
+      input={{ ...input, lines, design: design.vorschau }}
+      hinweis={<SchriftProbe draft={design} />}
     />
   );
 }

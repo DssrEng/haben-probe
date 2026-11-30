@@ -2,7 +2,7 @@ import { distinctVatRates, CURRENCY_CODE } from "@haben/core";
 import { type ComponentProps, useRef } from "react";
 import { useLoadedState } from "../lib/use-loaded-state.ts";
 import { ActionBar } from "./ActionBar.tsx";
-import { DesignPanel, SchriftProbe, useDesignDraft } from "./DesignPanel.tsx";
+import { DesignPanel, useDesignDraft } from "./DesignPanel.tsx";
 import { PreviewButton, PreviewLayout, useDocumentPreview } from "./DocumentPreview.tsx";
 import { Icon } from "./Icon.tsx";
 import { FINALIZE_HINT, FINALIZE_HINT_ID } from "./InvoiceEditorHinweise.tsx";
@@ -119,7 +119,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
           <InvoiceEditorPreview
             alreadyPaid={alreadyPaid}
             revision={logo}
-            hinweis={<SchriftProbe draft={designDraft} />}
+            design={designDraft}
             input={{
               kind,
               number: nextNumber,
@@ -152,7 +152,6 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
               skonto: skonto.stufen,
               sepaMandateId: lastschrift ? mandateId || null : null,
               ...(paidPayment ? { paidPayment } : {}),
-              design: designDraft.vorschau,
             }}
           />
         }

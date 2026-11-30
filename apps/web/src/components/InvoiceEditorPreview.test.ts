@@ -1,10 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { DEFAULT_DESIGN } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
 
 // Nur die Positionen, die die Vorschau an den Server gibt: Server-Funktion und Blatt bleiben draußen
-const gerendert: { lines: { description: string; heading: string; subtotalAfter: boolean; hidePrice: boolean }[] }[] = [];
+const gerendert: { lines: { description: string; heading: string; subtotalAfter: boolean; hidePrice: boolean }[]; design: object }[] = [];
 vi.mock("../server/functions/invoices.ts", () => ({ renderDocumentPreview: () => undefined }));
+vi.mock("../server/functions/logo.ts", () => ({ saveLetterheadDesign: () => undefined }));
 vi.mock("./RenderedSheet.tsx", () => ({
   RenderedSheet: ({ input }: { input: (typeof gerendert)[number] }) => {
     gerendert.push(input);
@@ -13,6 +15,10 @@ vi.mock("./RenderedSheet.tsx", () => ({
 }));
 
 const { InvoiceEditorPreview } = await import("./InvoiceEditorPreview.tsx");
+
+/** Entwurf der Gestaltung, wie useDesignDraft ihn liefert; das Blatt liest nur `vorschau`, der Hinweis `geprobt` und `design` */
+const entwurf = (vorschau: object = {}, geprobt: object | null = null) =>
+  ({ vorschau, geprobt, design: DEFAULT_DESIGN }) as unknown as Parameters<typeof InvoiceEditorPreview>[0]["design"];
 
 const zeile = (description: string, layout: { heading?: string; subtotalAfter?: boolean; hidePrice?: boolean; valid?: boolean } = {}) => ({
   description,
@@ -43,9 +49,23 @@ describe("Vorschau im Editor (#2084)", () => {
         zeile("Schulung", { subtotalAfter: true, valid: false }),
       ],
     } as unknown as Parameters<typeof InvoiceEditorPreview>[0]["input"];
-    renderToStaticMarkup(createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: null }));
+    renderToStaticMarkup(createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: null, design: entwurf() }));
     expect(gerendert.at(-1)!.lines.map(({ description, heading, subtotalAfter, hidePrice }) => ({ description, heading, subtotalAfter, hidePrice }))).toEqual([
       { description: "Gestaltung", heading: "Paket Website", subtotalAfter: true, hidePrice: true },
     ]);
+  });
+
+  it("setzt das Blatt mit den ungespeicherten Änderungen samt Probe der Schrift", () => {
+    gerendert.length = 0;
+    const input = { kind: "rechnung", lines: [zeile("Gestaltung")] } as unknown as Parameters<typeof InvoiceEditorPreview>[0]["input"];
+    renderToStaticMarkup(
+      createElement(InvoiceEditorPreview, {
+        input,
+        alreadyPaid: false,
+        revision: null,
+        design: entwurf({ accent: "#1D4E89", font: "lora" }, { font: "lora" }),
+      }),
+    );
+    expect(gerendert.at(-1)!.design).toEqual({ accent: "#1D4E89", font: "lora" });
   });
 });

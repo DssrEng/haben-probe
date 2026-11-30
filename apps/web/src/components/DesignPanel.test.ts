@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEFAULT_DESIGN } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
-import { DesignOptionFields } from "./DesignPanel.tsx";
+import { type DesignDraft, DesignOptionFields, SchriftProbe } from "./DesignPanel.tsx";
 import type { LayoutHints } from "./LayoutHint.tsx";
 
 // Die Server-Funktion zum Speichern braucht die Umgebung der App; gerendert wird hier nur
@@ -44,5 +44,20 @@ describe("Hinweise der Gestaltung an den Einstellungen", () => {
     expect(knopf("Mitte")).toContain("disabled");
     expect(knopf("Links")).not.toContain("disabled");
     expect(knopf("Rechts")).not.toContain("disabled");
+  });
+});
+
+describe("Hinweis zur Probe über dem Blatt", () => {
+  const hinweis = (geprobt: object | null, font = DEFAULT_DESIGN.font) =>
+    renderToStaticMarkup(createElement(SchriftProbe, { draft: { geprobt, design: { ...DEFAULT_DESIGN, font } } as unknown as DesignDraft }));
+
+  it("nennt die Schrift, die das Blatt nur zur Probe zeigt", () => {
+    expect(hinweis({ font: "lora" })).toContain("Probe: Lora.");
+    expect(hinweis({ font: "layout" }, "inter")).toContain("Probe: Schrift des Layouts.");
+  });
+
+  it("fehlt ohne Probe und wenn die Probe die gewählte Schrift ist", () => {
+    expect(hinweis(null)).toBe("");
+    expect(hinweis({ font: "lora" }, "lora")).toBe("");
   });
 });
