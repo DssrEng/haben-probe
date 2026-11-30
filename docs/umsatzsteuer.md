@@ -288,9 +288,9 @@ Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänge
     - Beispiel: Rechnung vom 20.11. für Dezember, am 25.11. halb bezahlt: Voranmeldung November und Dezember je zur Hälfte.
     - Teilzahlungen, Aufhebung und Storno laufen wie bei der [Vorsteuer aus einem Leistungszeitraum](#vorsteuer-kz-66).
     - Kursdifferenz: Anders als dort zählt sie als bezahlt. Ist eine Rechnung in Fremdwährung vor der Ausführung ganz bezahlt und der Rest in Euro ausgebucht, ist das Entgelt voll vereinnahmt und die ganze Steuer entsteht im Monat der Zahlung.
-    - Ist das Jahr der Ausführung abgeschlossen, bleibt die Steuer bis zur Zahlung geparkt.
+    - Ist das Jahr der Ausführung abgeschlossen, bleibt die Steuer bis zur Zahlung geparkt. Sie gehört dann in den Monat der Leistung; Haben meldet sie erst mit der Zahlung. Bei vollem Vorsteuerabzug ändert das die Zahllast nicht (Kz 47 = Kz 67), sonst kläre die Berichtigung mit der Steuerberatung.
     - Nur über die Bank: bar oder privat bezahlt ist vorher gezahlt und zählt im Belegmonat.
-    - Vor dem Update gebuchte Belege bleiben, wie sie gebucht sind.
+    - Belege, die Haben vor diesem Verhalten gebucht hat, bleiben, wie sie gebucht sind.
 - Leistung aus dem EU-Ausland über mehrere Monate mit einem Entgelt je Monat (Abo oder Wartung mit Monatspreis), am Beleg mit **Teilleistungen je Monat** markiert:
     - Entstehung: je Teilleistung mit Ablauf des Monats, in dem sie endet (§ 13b Abs. 4 Satz 1 mit § 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG, UStAE 13.4 und 13b.12 Abs. 1 Nr. 1 Satz 2), auch wenn die Rechnung erst nach dem Zeitraum kommt. Wird vorher gezahlt, zählt bis zum Ende jedes Monats der größere Teil aus Gezahltem und Ausgeführtem. Eine einmalige Leistung, die in Raten bezahlt wird, ist keine Teilleistung (UStAE 13.4).
     - Monate: Sie zählen ab **Leistung von**. Beginnt die Leistung am 15.01., endet die erste Teilleistung am 14.02. und gehört in den Februar; ab dem Monatsersten wie Kalendermonate. **Leistung bis** muss einen ganzen Monat abschließen, etwa der 14.04.; ein angebrochener letzter Monat bekäme beim gleichmäßigen Verteilen einen vollen Teil.
