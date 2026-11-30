@@ -243,7 +243,7 @@ function ComboboxPopup({
   haken: boolean;
   /** Bei freiem Text ist eine leere Liste kein Fehlschlag: Im Blatt steht dann nur das Suchfeld */
   freeText: boolean;
-  /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach Klick oder Maus nur die Tönung */
+  /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach einem Druck ins Feld, bis zur nächsten Taste, ohne */
   tastatur: boolean;
 }) {
   const eintraege: OptionsEintrag[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, gewaehlt: option.selected }));

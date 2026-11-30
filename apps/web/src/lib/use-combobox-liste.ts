@@ -35,7 +35,7 @@ export function useComboboxListe<T>({
   onBlur: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
-  /** Pfeile oder Tippen haben den aktiven Treffer bestimmt: Fokusring; nach Klick oder Maus nur die Tönung */
+  /** Pfeile oder Tippen haben den aktiven Treffer bestimmt: Fokusring; ein Druck ins Feld nimmt ihn bis zur nächsten Taste weg */
   const [tastatur, setTastatur] = useState(false);
   /** Mit den Pfeilen gewählte Zeile; null = die Vorgabe. Die Maus zeigt ihre Zeile nur per :hover, sonst rendert jede Zeile das Feld neu */
   const [moved, setMoved] = useState<number | null>(null);
