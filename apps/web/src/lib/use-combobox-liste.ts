@@ -37,8 +37,6 @@ export function useComboboxListe<T>({
   const [open, setOpen] = useState(false);
   /** Pfeile oder Tippen haben den aktiven Treffer bestimmt: Fokusring; nach Klick oder Maus nur die Tönung */
   const [tastatur, setTastatur] = useState(false);
-  /** Mit den Pfeilen gewählte Zeile; null = die Vorgabe. Die Maus zeigt ihre Zeile nur per :hover, sonst rendert jede Zeile das Feld neu */
-  const [moved, setMoved] = useState<number | null>(null);
   /** Seit dem Öffnen der Liste getippt */
   const [typed, setTyped] = useState(false);
 
@@ -49,7 +47,8 @@ export function useComboboxListe<T>({
   const rows = options.length + (createRow ? 1 : 0);
   const selectedRow = options.findIndex((option) => option.selected);
   const firstRow = defaultRow({ freeText, typed, text: value, selectedRow, rows });
-  const active = Math.min(moved ?? firstRow, rows - 1);
+  const zeile = useAktiveZeile(firstRow, rows);
+  const active = zeile.aktiv;
   // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen, außer im Blatt das Suchfeld
   const popup = open && (blatt || rows > 0 || !freeText);
   const expanded = open && rows > 0;
@@ -60,7 +59,7 @@ export function useComboboxListe<T>({
   function close() {
     textVorher.vergessen();
     setOpen(false);
-    setMoved(null);
+    zeile.zuruecksetzen();
     setTyped(false);
   }
 
@@ -90,7 +89,7 @@ export function useComboboxListe<T>({
   function tippen(event: ChangeEvent<HTMLInputElement>) {
     merken();
     onInput(event.target.value);
-    setMoved(null);
+    zeile.zuruecksetzen();
     setTyped(true);
     setTastatur(true);
     setOpen(true);
@@ -115,7 +114,8 @@ export function useComboboxListe<T>({
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     setTastatur(true);
-    const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
+    // Tab übernimmt nur, was Tastatur oder Vorgabe zeigten, nie eine Zeile, über der nur die Maus stand
+    const step = listKey(event.key, event.altKey, { open, active: event.key === "Tab" ? zeile.perTab : active, rows, createIndex, commitOnTab });
     // Im Blatt führt Tab hinaus: Es schließt, und der Fokus geht vom Feld aus weiter
     if (blatt && event.key === "Tab" && step?.action !== "commit") {
       close();
@@ -131,7 +131,7 @@ export function useComboboxListe<T>({
       else close();
     } else if (step?.action === "commit") commit(step.row);
     else if (step?.action === "move") {
-      setMoved(step.row);
+      zeile.perTaste(step.row);
       document.getElementById(rowId(step.row))?.scrollIntoView({ block: "nearest" });
     }
     if (!blatt && !event.defaultPrevented) afterKey?.(event);
@@ -139,7 +139,7 @@ export function useComboboxListe<T>({
 
   const maus = useMausImFeld(setTastatur);
   const aktionen = { close, abbrechen, commit, oeffnen, tippen, onKeyDown, onBlattFeldTaste };
-  return { ...maus, ...aktionen, tastatur, open, typed, options, total, createRow, active, popup, expanded };
+  return { ...maus, ...aktionen, ueberfahren: zeile.perMaus, tastatur, open, typed, options, total, createRow, active, popup, expanded };
 }
 
 /**
@@ -207,6 +207,28 @@ function useMausImFeld(setTastatur: (tastatur: boolean) => void) {
       const war = imFeld.current;
       imFeld.current = false;
       return war;
+    },
+  };
+}
+
+/**
+ * Der aktive Treffer: per Pfeil gewählt, sonst die Vorgabe; überfährt die Maus eine Zeile, gilt sie für Anzeige und Enter.
+ * Tab verlässt das Feld und übernimmt nur, was Tastatur oder Vorgabe zeigten, nie eine Zeile, über der nur die Maus stand
+ */
+function useAktiveZeile(vorgabe: number, rows: number) {
+  const [taste, setTaste] = useState<number | null>(null);
+  const [maus, setMaus] = useState<number | null>(null);
+  return {
+    aktiv: Math.min(maus ?? taste ?? vorgabe, rows - 1),
+    perTab: Math.min(taste ?? vorgabe, rows - 1),
+    perTaste: (row: number) => {
+      setTaste(row);
+      setMaus(null);
+    },
+    perMaus: setMaus,
+    zuruecksetzen: () => {
+      setTaste(null);
+      setMaus(null);
     },
   };
 }
