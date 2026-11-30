@@ -327,3 +327,20 @@ test("mousemove ohne Bewegung: aktive Zeile, Probe und Fokusring der Tastatur bl
   await expect(html).toHaveAttribute("data-theme", "ozean");
   await expect(page.locator(".farbschema-liste")).toHaveClass(/optionsliste-tastatur/);
 });
+
+// Befund Codex: Ruhte die Maus über der Liste, während die Tastatur wählte, setzte ihr Verlassen die aktive Zeile zurück
+test("Maus verlässt die Liste nach einer Wahl per Tastatur: die aktive Zeile bleibt", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  const knopf = await oeffnen(page);
+  await knopf.click();
+  const [farbe] = await spalten(knopf);
+  await farbe.getByRole("option", { name: "Wald" }).hover();
+  await knopf.press("ArrowDown");
+  const ozean = (await farbe.getByRole("option", { name: "Ozean" }).getAttribute("id"))!;
+  await expect(knopf).toHaveAttribute("aria-activedescendant", ozean);
+  await page.mouse.move(1000, 100);
+  await abgearbeitet(page);
+  await expect(knopf).toHaveAttribute("aria-activedescendant", ozean);
+  await knopf.press("Enter");
+  expect(await gespeichert(page)).toEqual(["ozean", "system"]);
+});
