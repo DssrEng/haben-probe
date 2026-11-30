@@ -106,13 +106,14 @@ test("Nur mit Passkey anmelden: ab zwei Passkeys, meldet überall ab, Passwort a
     await expect(page).not.toHaveURL(/\/login/);
     await gehe(page, "/einstellungen?bereich=sicherheit");
     const passkeys = page.getByRole("region", { name: "Passkeys" });
-    // Die Passkeys aus dem ersten Test liegen auf Geräten, die es nicht mehr gibt
-    let anzahl = await passkeys.getByRole("button", { name: "Entfernen" }).count();
-    while (anzahl > 0) {
-      await passkeys.getByRole("button", { name: "Entfernen" }).first().click();
+    // Die beiden Passkeys aus dem ersten Test (einer davon aus authenticatorPruefen) liegen auf Geräten, die es nicht
+    // mehr gibt. Die Liste lädt erst im Browser und nach dem Entfernen neu: count() sähe sie zu früh, toHaveCount wartet
+    const entfernen = passkeys.getByRole("button", { name: "Entfernen" });
+    await expect(entfernen).toHaveCount(2);
+    for (const uebrig of [1, 0]) {
+      await entfernen.first().click();
       await page.getByRole("dialog").getByRole("button", { name: "Entfernen" }).click();
-      anzahl -= 1;
-      await expect(passkeys.getByRole("button", { name: "Entfernen" })).toHaveCount(anzahl);
+      await expect(entfernen).toHaveCount(uebrig);
     }
     const nurPasskey = passkeys.getByRole("button", { name: "Nur mit Passkey anmelden" });
     await expect(nurPasskey).toBeDisabled();
