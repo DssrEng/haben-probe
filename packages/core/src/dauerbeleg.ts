@@ -62,14 +62,16 @@ const mitBetrag = (a: { net: Cents; tax: Cents }) => a.net !== 0 || a.tax !== 0;
 const vorlagenKategorie = (category: string): ExpenseCategory | null => (Object.hasOwn(EXPENSE_CATEGORIES, category) ? (category as ExpenseCategory) : null);
 
 /**
- * Die Positionen, die der Beleg zu einem Termin bekommt (#1975): die Zeilen der Vorlage, ohne die Sätze ohne Betrag und
- * ohne eine Entnahme ohne Betrag. Eine betriebliche Zeile ohne Betrag neben einer Entnahme desselben Satzes bleibt, wie
- * sie die Aufteilung nach Prozent bei einem Privatanteil von 100 % ergab. Ohne jeden Betrag bleiben alle Zeilen, damit
- * der Beleg seine Kategorie behält.
+ * Die Positionen, die der Beleg zu einem Termin bekommt (#1975): die Zeilen der Vorlage mit Betrag, wie bisher der Lauf.
+ * Eine Zeile ohne Betrag bleibt nur, wenn eine Entnahme mit Betrag auf sie verweist (`parentKey`), wie sie die Aufteilung
+ * nach Prozent bei einem Privatanteil von 100 % ergab. Ohne jeden Betrag bleiben alle Zeilen, damit der Beleg seine
+ * Kategorie behält.
  */
 export function dauerbelegPositionen(vorlage: { category: string; amounts: readonly DauerbelegBetrag[] }): DauerbelegPosition[] {
-  const saetze = new Set(vorlage.amounts.filter(mitBetrag).map((a) => a.taxRate));
-  const zeilen = saetze.size === 0 ? vorlage.amounts : vorlage.amounts.filter((a) => saetze.has(a.taxRate) && (a.category !== PRIVATENTNAHME || mitBetrag(a)));
+  const mitVerweis = new Set(vorlage.amounts.filter((a) => a.parentKey && mitBetrag(a)).map((a) => a.parentKey));
+  const zeilen = vorlage.amounts.some(mitBetrag)
+    ? vorlage.amounts.filter((a) => mitBetrag(a) || (a.key !== undefined && mitVerweis.has(a.key)))
+    : vorlage.amounts;
   const kategorie = vorlagenKategorie(vorlage.category);
   const platz = new Map(zeilen.flatMap((a, i) => (a.key ? [[a.key, i + 1] as const] : [])));
   return zeilen.map((a) => {
@@ -117,6 +119,8 @@ export function dauerbelegAlsPositionen(
   const saetze = vorlage.amounts.filter(mitBetrag).sort((a, b) => b.taxRate - a.taxRate);
   if (saetze.some((a) => a.category != null)) return null;
   const positionen = positionenAusSaetzen(vorlagenKategorie(vorlage.category), vorlage.privateShare, saetze);
+  // Unbekannte Kategorie ohne jeden Betrag: Der Lauf legte keine Position an; die Zeilen bleiben, nur der Prozentwert geht
+  if (positionen.length === 0) return null;
   const keys = positionen.map(() => neuerSchluessel());
   // Die Entnahme gehört zu der Zeile, aus der sie abgeteilt ist (parentId, Platz ab 1): je Satz genau eine
   return positionen.map(({ category, taxRate, net, tax, parentId }, i) => ({
@@ -244,13 +248,14 @@ export const KLEINBETRAG_AUFTEILUNG = "Bei einer Kleinbetragsrechnung teilt Habe
 function kleinbetragProbleme(vorlage: { taxShown: boolean; amounts: DauerbelegBetrag[] }): string[] {
   if (vorlage.taxShown) return ["Entweder weist das Dokument die Steuer aus, oder es ist eine Kleinbetragsrechnung."];
   const probleme: string[] = [];
-  // Aufgeteilt wird der Endbetrag je Satz (§ 35 Abs. 1 UStDV), nicht jede Position: Eine Entnahme teilt den Satz mit ihrer Zeile
-  const jeSatz = new Map<BasisPoints, { net: Cents; tax: Cents }>();
-  for (const a of vorlage.amounts) {
-    const satz = jeSatz.get(a.taxRate) ?? { net: 0, tax: 0 };
-    jeSatz.set(a.taxRate, { net: satz.net + a.net, tax: satz.tax + a.tax });
-  }
-  if ([...jeSatz].some(([rate, { net, tax }]) => tax !== taxIncluded(net + tax, rate))) probleme.push(KLEINBETRAG_AUFTEILUNG);
+  // Aufgeteilt wird der Endbetrag je Satz (§ 35 Abs. 1 UStDV): Eine umgestellte Entnahme teilt den Satz mit ihrer Zeile.
+  // Je Zeile aufgeteilt geht ebenso, wie vor der Umstellung; die Abweichung ist höchstens ein Cent je Zeile
+  const aufgeteilt = (zeilen: readonly { net: Cents; tax: Cents }[], rate: BasisPoints) => {
+    const summe = zeilen.reduce((s, a) => ({ net: s.net + a.net, tax: s.tax + a.tax }), { net: 0, tax: 0 });
+    return summe.tax === taxIncluded(summe.net + summe.tax, rate) || zeilen.every((a) => a.tax === taxIncluded(a.net + a.tax, rate));
+  };
+  const saetze = new Set(vorlage.amounts.map((a) => a.taxRate));
+  if ([...saetze].some((rate) => !aufgeteilt(vorlage.amounts.filter((a) => a.taxRate === rate), rate))) probleme.push(KLEINBETRAG_AUFTEILUNG);
   if (dauerbelegSummen(vorlage.amounts).gross > KLEINBETRAG_GRENZE) probleme.push(KLEINBETRAG_HINWEIS);
   return probleme;
 }

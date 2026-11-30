@@ -1,4 +1,4 @@
-import { amountError, dauerbelegSummen, KLEINBETRAG_GRENZE, KLEINBETRAG_HINWEIS, parseEuro, type Recurrence, type Rechtsform } from "@haben/core";
+import { amountError, dauerbelegSummen, KLEINBETRAG_GRENZE, KLEINBETRAG_HINWEIS, parseEuro, type Cents, type Recurrence, type Rechtsform } from "@haben/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { savedAsChoice, type ContactChoice } from "./ContactCombobox.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
@@ -7,7 +7,7 @@ import {
   betragszeileAus,
   betragszeileAusVorlage,
   bruttoLesbar,
-  kleinbetragAus,
+  kleinbetraegeAus,
   steuerausweisUmschalten,
   type Betragszeile,
 } from "../lib/betragszeile.ts";
@@ -89,7 +89,8 @@ export function DauerbelegForm({
   const pickSupplier = (supplier: ContactChoice | null) =>
     set(supplier ? { supplierContactId: supplier.id, supplierName: supplier.name, supplierUstId: supplier.ustId } : { supplierContactId: null });
 
-  const parsed = amounts.map((a) => betragAus(a, nachweis));
+  const klein = nachweis === "kleinbetrag" ? kleinbetraegeAus(amounts) : [];
+  const parsed = amounts.map((a, i) => betragAus(a, nachweis, klein[i]));
   const sums = dauerbelegSummen(parsed);
   const { form, error, check } = useSubmitCheck(dauerbelegErrors(v, amounts, nachweis, parsed, sums.gross, isNew && !hasFile));
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
@@ -230,12 +231,11 @@ function dauerbelegErrors(
 
 /**
  * Betrag einer Zeile in Cent. Mit Steuerausweis Netto und Steuer wie eingegeben, ohne Steuer nur das Netto. Bei der
- * Kleinbetragsrechnung zählt nur der Endbetrag: Haben teilt ihn auf wie am Beleg (`kleinbetragAus`, § 35 Abs. 1 UStDV), so
- * wie es der Server nachrechnet.
+ * Kleinbetragsrechnung zählt nur der Endbetrag: Haben teilt ihn auf wie am Beleg (`kleinbetraegeAus`, § 35 Abs. 1 UStDV),
+ * so wie es der Server nachrechnet.
  */
-function betragAus(a: Betragszeile, nachweis: SteuerNachweis) {
+function betragAus(a: Betragszeile, nachweis: SteuerNachweis, betrag: { net: Cents; tax: Cents } | null | undefined) {
   if (nachweis === "kleinbetrag") {
-    const betrag = kleinbetragAus(a);
     return betrag ? { taxRate: a.taxRate, ...betrag, valid: true } : { taxRate: a.taxRate, net: 0, tax: 0, valid: false };
   }
   const net = parseEuro(a.net);

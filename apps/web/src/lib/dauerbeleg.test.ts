@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseEuro } from "@haben/core";
-import { betragszeileAusVorlage, kleinbetragAus } from "./betragszeile.ts";
+import { type DauerbelegBetrag, dauerbelegProbleme, KLEINBETRAG_AUFTEILUNG, parseEuro } from "@haben/core";
+import { betragszeileAusVorlage, kleinbetraegeAus } from "./betragszeile.ts";
 import { nullNebenBetrag, satzSchonDarueber, vorlagenBetraege } from "./dauerbeleg.ts";
 
 /* Beträge einer Dauerbeleg-Vorlage beim Speichern (#1975): Was das Formular schickt, entscheidet, welche Positionen der
@@ -135,8 +135,9 @@ type Gespeichert = { taxRate: 1900 | 700 | 0; net: number; tax: number; category
 function ladenUndSpeichern(gespeichert: Gespeichert[], nachweis: "ausweis" | "kleinbetrag") {
   const formular = gespeichert.map((a, i) => betragszeileAusVorlage(i + 1, a, true, nullNebenBetrag(gespeichert, i)));
   const fehler = formular.map((_, i) => satzSchonDarueber(formular, i, "telefon"));
-  const betraege = formular.map((z) =>
-    nachweis === "kleinbetrag" ? { taxRate: z.taxRate, ...kleinbetragAus(z)! } : { taxRate: z.taxRate, net: parseEuro(z.net)!, tax: parseEuro(z.tax)! },
+  const klein = kleinbetraegeAus(formular);
+  const betraege = formular.map((z, i) =>
+    nachweis === "kleinbetrag" ? { taxRate: z.taxRate, ...klein[i]! } : { taxRate: z.taxRate, net: parseEuro(z.net)!, tax: parseEuro(z.tax)! },
   );
   return { fehler, gespeichert: vorlagenBetraege(betraege, formular, { gewaehlt: "telefon", geladen: "telefon" }) };
 }
@@ -171,9 +172,38 @@ describe("Umgestellte Vorlage laden und unverändert speichern (#1975)", () => {
       { taxRate: 1900, net: 672, tax: 128, category: "privatentnahme", description: "", key: k(2), parentKey: k(1) },
     ];
     expect(ladenUndSpeichern(migriert, "kleinbetrag").gespeichert).toEqual(migriert);
-    // Ein geänderter Endbetrag wird neu aufgeteilt
-    const zeile = { ...betragszeileAusVorlage(1, migriert[0]!, true), gross: "35,70" };
-    expect(kleinbetragAus(zeile)).toEqual({ net: 3_000, tax: 570 });
+  });
+
+  it("Kleinbetragsrechnung 39,99 € mit 20 % privat, ein Endbetrag geändert: der Satz wird je Zeile neu aufgeteilt und lässt sich speichern", () => {
+    const migriert: Gespeichert[] = [
+      { taxRate: 1900, net: 2_689, tax: 510, category: "telefon", description: "", key: k(1) },
+      { taxRate: 1900, net: 672, tax: 128, category: "privatentnahme", description: "", key: k(2), parentKey: k(1) },
+    ];
+    const vorlage = { nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: false, kleinbetrag: true };
+    const mitEndbetrag = (i: number, gross: string) => {
+      const formular = migriert.map((a, j) => betragszeileAusVorlage(j + 1, a, true, nullNebenBetrag(migriert, j)));
+      formular[i] = { ...formular[i]!, gross };
+      const klein = kleinbetraegeAus(formular);
+      return vorlagenBetraege(
+        formular.map((z, j) => ({ taxRate: z.taxRate, ...klein[j]! })),
+        formular,
+        { gewaehlt: "telefon", geladen: "telefon" },
+      );
+    };
+    // Betriebliche Zeile 32,99 €, 32,04 €, 30,04 € (je Satz zusammen wiche die Steuer um einen Cent ab), oder nur die Entnahme
+    for (const [i, gross] of [[0, "32,99"], [0, "32,04"], [0, "30,04"], [1, "8,04"]] as const) {
+      const amounts = mitEndbetrag(i, gross);
+      expect(dauerbelegProbleme({ ...vorlage, amounts: amounts as DauerbelegBetrag[] }), `${gross}`).not.toContain(KLEINBETRAG_AUFTEILUNG);
+      expect(amounts.map((a) => [a.key, a.parentKey])).toEqual([
+        [k(1), undefined],
+        [k(2), k(1)],
+      ]);
+    }
+    // Je Zeile aufgeteilt wie am Beleg: 32,99 € → 27,72 € + 5,27 €, die unveränderte Entnahme 8,00 € → 6,72 € + 1,28 €
+    expect(mitEndbetrag(0, "32,99").map((a) => [a.net, a.tax])).toEqual([
+      [2_772, 527],
+      [672, 128],
+    ]);
   });
 
   it("derselbe Satz zweimal in derselben Kategorie bleibt ein Fehler", () => {

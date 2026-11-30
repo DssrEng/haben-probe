@@ -268,6 +268,22 @@ describe.skipIf(!testDatabaseUrl)("Datenmigration: Dauerbelege auf Positionen (P
     expect(await umstellung.dauerbelegeAufPositionen(sql)).toBe(0);
   });
 
+  it("unbekannte Kategorie ohne jeden Betrag: die Zeilen bleiben, der Prozentwert wird 0, ein zweiter Start schreibt nichts", async () => {
+    await altbestand("SKR03", "ist");
+    await sql`delete from recurring_documents`;
+    const amounts = [
+      { taxRate: 1900, net: 0, tax: 0 },
+      { taxRate: 700, net: 0, tax: 0 },
+    ];
+    await sql`insert into recurring_documents
+      (name, supplier_name, category, payment, private_share, amounts, tax_shown, status, recurrence, anchor_day, start_date, next_date, sha256, filename, mime_type, size)
+      values ('Altkategorie ohne Betrag', 'Telekom Deutschland', 'gibt-es-nicht', 'bank', 50, ${JSON.stringify(amounts)}::jsonb, true, 'pausiert',
+        'P1M', 1, '2026-09-01', '2026-09-01', ${"a".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)`;
+    expect(await umstellung.dauerbelegeAufPositionen(sql)).toBe(1);
+    expect(await sql`select private_share, amounts from recurring_documents`).toEqual([{ private_share: 0, amounts }]);
+    expect(await umstellung.dauerbelegeAufPositionen(sql)).toBe(0);
+  });
+
   it("eine umgestellte Kleinbetragsrechnung (39,99 €, 20 % privat) lässt sich fortsetzen; die Aufteilung gilt je Satz", async () => {
     await altbestand("SKR03", "ist");
     await sql`delete from recurring_documents`;
