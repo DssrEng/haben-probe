@@ -41,7 +41,7 @@ export const session = pgTable(
     ssoRole: text("sso_role", { enum: ROLLEN }),
     ssoCheckedAt: timestamp("sso_checked_at", { withTimezone: true }),
     ssoExpiresAt: timestamp("sso_expires_at", { withTimezone: true }),
-    /** Nur nach dem erfolgreich geprüften zweiten Schritt, niemals aus der Anfrage. */
+    /** Bestätigte Anmeldung durch Passkey oder Passwort mit zweitem Faktor, niemals aus der Anfrage. */
     twoFactorVerified: boolean("two_factor_verified").notNull().default(false),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),

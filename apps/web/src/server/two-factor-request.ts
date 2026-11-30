@@ -18,7 +18,7 @@ export async function prepareTwoFactor(ctx: GenericEndpointContext): Promise<voi
   const current = await getSessionFromCtx(ctx, { disableCookieCache: true, disableRefresh: true });
   let userId = current?.user.id;
   if (!userId) {
-    // Der signierte, kurzlebige Verweis stammt erst aus der geprüften Passwort- oder Passkey-Anmeldung.
+    // Der signierte, kurzlebige Verweis stammt erst aus der geprüften Passwort-Anmeldung.
     // Cookie-Name und Ablauf: better-auth 1.7.20, plugins/two-factor/verify-two-factor.ts.
     const cookie = ctx.context.createAuthCookie("two_factor");
     const identifier = await ctx.getSignedCookie(cookie.name, ctx.context.secret);

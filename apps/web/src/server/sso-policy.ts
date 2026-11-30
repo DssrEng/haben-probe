@@ -65,7 +65,7 @@ interface AccountFields {
 export function effectiveRole(session: SessionProof | undefined, account: AccountFields, now = Date.now()): Rolle | null {
   if (!ssoOnly()) {
     if (session?.oidcIssuer != null || account.lockedAt) return null;
-    // Auch eine verspätet erzeugte Sitzung von vor der Aktivierung darf den zweiten Schritt nicht umgehen.
+    // Alte Passwort-Sitzungen dürfen den zweiten Schritt nicht umgehen; bestätigte Passkeys gelten bereits als Anmeldung.
     if (account.twoFactorEnabled && session?.twoFactorVerified !== true) return null;
     return isRolle(account.role) ? account.role : null;
   }

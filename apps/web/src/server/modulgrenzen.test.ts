@@ -221,7 +221,6 @@ describe("Struktur der Module", () => {
         "test-eric.ts",
         "test-evatr.ts",
         "today.ts",
-        "two-factor.ts",
         "two-factor-request.ts",
       ].sort(),
     );

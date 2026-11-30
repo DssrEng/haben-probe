@@ -46,16 +46,16 @@ Unter **Einstellungen › Sicherheit › Passwort ändern** gibst du dein bisher
 
 ## Anmeldung mit Authenticator-App
 
-Unter **Einstellungen › Sicherheit › Authenticator-App** kannst du einen zusätzlichen Code für dein eigenes Konto einschalten. Nach Passwort **oder** Passkey fragt Haben dann einen sechsstelligen Code deiner App ab. Für die Steuerberatung steht dieselbe Karte auf ihrer Startseite. Im SSO-Modus verwaltet der Anmeldedienst die zusätzlichen Faktoren.
+Unter **Einstellungen › Sicherheit › Authenticator-App** kannst du deine Passwort-Anmeldung mit einem zusätzlichen sechsstelligen Code absichern. Mit Passkey meldest du dich weiterhin ohne zusätzlichen Code an. Für die Steuerberatung steht dieselbe Karte auf ihrer Startseite. Im SSO-Modus verwaltet der Anmeldedienst die zusätzlichen Faktoren.
 
 1. **Authenticator einrichten** wählen und dein Passwort bestätigen.
 2. Den QR-Code mit einer Authenticator-App scannen oder den Einrichtungsschlüssel von Hand eintragen.
 3. Die zehn Wiederherstellungscodes herunterladen und sicher getrennt vom Gerät aufbewahren.
 4. Das Aufbewahren bestätigen, den aktuellen App-Code eingeben und **Authenticator aktivieren** wählen. Erst damit wird der Schutz wirksam.
 
-Die Aktivierung meldet alle Geräte ab. Melde dich erneut an und verwende den nächsten Code deiner App: Ein bereits angenommener Code gilt nicht noch einmal. Ohne zusätzliche Aktivierung bleibt die Anmeldung wie bisher.
+Die Aktivierung meldet alle Geräte ab. Verwende bei der erneuten Passwort-Anmeldung den nächsten Code deiner App: Ein bereits angenommener Code gilt nicht noch einmal. Ohne zusätzliche Aktivierung bleibt die Anmeldung wie bisher.
 
-Verlierst du die App, wähle nach Passwort oder Passkey **Wiederherstellungscode verwenden**. Jeder dieser Codes gilt nur einmal. Angemeldet kannst du mit deinem Passwort neue Codes erzeugen; damit werden die alten ungültig. **Authenticator entfernen** verlangt ebenfalls dein Passwort und eine Rückfrage und meldet alle Geräte ab. Ohne App und ohne Wiederherstellungscode gibt es keinen öffentlichen Rücksetzweg.
+Verlierst du die App, wähle nach dem Passwort **Wiederherstellungscode verwenden**. Jeder dieser Codes gilt nur einmal. Mit einem vorhandenen Passkey kannst du dich auch ohne App oder Wiederherstellungscode anmelden. Angemeldet kannst du mit deinem Passwort neue Codes erzeugen; damit werden die alten ungültig. **Authenticator entfernen** verlangt ebenfalls dein Passwort und eine Rückfrage und meldet alle Geräte ab. Ohne App, Wiederherstellungscode und nutzbaren Passkey gibt es keinen öffentlichen Rücksetzweg.
 
 Nach fünf falschen Codes musst du die Anmeldung neu beginnen. Zehn falsche Codes sperren die Zwei-Faktor-Prüfung für 15 Minuten, auch wenn du dazwischen die Anmeldung neu beginnst. Prüfe bei wiederholt abgewiesenen App-Codes die automatische Uhrzeit deines Geräts.
 

@@ -2,6 +2,7 @@ import { passkey } from "@better-auth/passkey";
 import { APIError, betterAuth, type BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { count } from "drizzle-orm";
 import { INVITATION_HEADER, claimInvitation, linkInvitation, openInvitation } from "./anmeldung.ts";
@@ -17,7 +18,6 @@ import { modeStartupProblem } from "./sso-mode.ts";
 import { enforceMode, LOCAL_AUTH_PATHS, ssoOnly } from "./sso-policy.ts";
 import { PASSWORT_MIN } from "../lib/passwort.ts";
 import { sessionHooks } from "./auth-session.ts";
-import { authenticatorPlugin } from "./two-factor.ts";
 import { prepareTwoFactor, twoFactorAuthRequest } from "./two-factor-request.ts";
 
 const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
@@ -68,7 +68,7 @@ function createAuth() {
     onAPIError: { throw: true },
     plugins: [
       ...oidcProvider(),
-      ...(sso ? [] : [passkey({ rpID: baseUrl.hostname, rpName: "Haben", origin: baseUrl.origin }), authenticatorPlugin()]),
+      ...(sso ? [] : [passkey({ rpID: baseUrl.hostname, rpName: "Haben", origin: baseUrl.origin }), twoFactor({ issuer: "Haben" })]),
       tanstackStartCookies(),
     ],
     user: {

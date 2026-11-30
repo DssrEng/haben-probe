@@ -16,7 +16,7 @@ async function mitPasskeyAnmelden(page: Page) {
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-test("Passwortwechsel und Authenticator schützen Passwort- und Passkey-Anmeldungen", async ({ page, browser, baseURL }) => {
+test("Authenticator schützt die Passwort-Anmeldung, Passkeys melden ohne zweiten Schritt an", async ({ page, browser, baseURL }) => {
   await einrichten(page);
   const second = await browser.newContext({ baseURL });
   try {

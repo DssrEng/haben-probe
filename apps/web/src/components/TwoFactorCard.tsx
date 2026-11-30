@@ -20,7 +20,7 @@ export function TwoFactorCard() {
   return (
     <section className="card" aria-labelledby="two-factor-heading">
       <h2 id="two-factor-heading">Authenticator-App</h2>
-      <p className="small muted">Ein zusätzlicher Code schützt deine Anmeldung mit Passwort oder Passkey.</p>
+      <p className="small muted">Ein zusätzlicher Code schützt deine Anmeldung mit Passwort. Mit Passkey meldest du dich ohne zusätzlichen Code an.</p>
       {isPending ? (
         <p>Status wird geladen …</p>
       ) : error || !data ? (
@@ -156,7 +156,7 @@ function FactorPassword(props: PasswordProps) {
       >
         <p>
           {action === "disable"
-            ? "Der zusätzliche Schutz entfällt. Alle Sitzungen werden abgemeldet. Zum erneuten Anmelden reicht dein Passwort oder Passkey."
+            ? "Der zusätzliche Schutz für die Passwort-Anmeldung entfällt. Alle Sitzungen werden abgemeldet."
             : "Alle bisherigen Wiederherstellungscodes werden ungültig. Sichere die neuen Codes anschließend."}
         </p>
       </ConfirmDialog>

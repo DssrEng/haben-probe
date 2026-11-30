@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
+import postgres from "postgres";
 import { USER } from "./daten.ts";
+import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { gehe } from "./einrichtung.ts";
 
 /** Gegenprobe nach RFC 6238 ohne den Generator der Auth-Bibliothek. */
@@ -27,6 +29,20 @@ async function recoveryLogin(page: Page, code: string) {
   await page.getByLabel("Wiederherstellungscode", { exact: true }).fill(code);
   await page.getByRole("button", { name: "Anmeldung bestätigen" }).click();
   await expect(page).not.toHaveURL(/\/login/);
+}
+
+async function passkeyLoginPruefen(page: Page) {
+  await expect(page).not.toHaveURL(/\/login/);
+  expect(await (await page.request.get("/api/auth/get-session")).json()).toMatchObject({
+    user: { twoFactorEnabled: true },
+    session: { twoFactorVerified: true },
+  });
+  const sql = postgres(databaseUrlFuer("passwort"));
+  try {
+    expect(await sql`select method from user_logins order by id desc limit 1`).toEqual([{ method: "passkey" }]);
+  } finally {
+    await sql.end();
+  }
 }
 
 /** Im Passwort-Durchlauf nach dem Passwortwechsel: echter WebAuthn- und Authenticator-Ablauf über die Oberfläche. */
@@ -71,7 +87,11 @@ export async function authenticatorPruefen(page: Page, password: string) {
   await gehe(page, "/login");
   await cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled: true });
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
-  await expect(page.getByRole("heading", { name: "Anmeldung bestätigen" })).toBeVisible();
+  await passkeyLoginPruefen(page);
+  // Der Passkey schließt nur seine eigene Anmeldung ab; das Passwort braucht weiterhin den zweiten Schritt.
+  await page.context().clearCookies();
+  await cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled: false });
+  await passwordLogin(page, password);
   expect(await (await page.request.get("/api/auth/get-session")).json()).toBeNull();
   await recoveryLogin(page, codes[1]!);
   await gehe(page, "/einstellungen?bereich=sicherheit");
@@ -80,6 +100,7 @@ export async function authenticatorPruefen(page: Page, password: string) {
   await card.getByRole("button", { name: "Authenticator entfernen" }).click();
   await page.getByRole("dialog", { name: "Authenticator entfernen?" }).getByRole("button", { name: "Authenticator entfernen" }).click();
   await expect(page).toHaveURL(/\/login/);
+  await cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled: true });
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
   await expect(page).not.toHaveURL(/\/login/);
   await cdp.send("WebAuthn.disable");

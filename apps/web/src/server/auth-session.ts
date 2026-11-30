@@ -8,7 +8,7 @@ import { confirmSsoSession } from "./sso-callback.ts";
 const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
 type SessionHooks = NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["session"]>;
 
-/** Sitzungen entstehen erst nach Rollenprüfung; Anmeldungen mit 2FA werden erst nach dem zweiten Faktor protokolliert. */
+/** Sitzungen entstehen nach Rollenprüfung; bei Passwort mit 2FA wird erst der zweite Schritt protokolliert. */
 export function sessionHooks(sso: boolean): SessionHooks {
   return {
     create: {
@@ -20,7 +20,10 @@ export function sessionHooks(sso: boolean): SessionHooks {
         // Ein gesperrter Zugang bekommt keine Sitzung, auch nicht mit Passkey
         const state = await accountState(session.userId, authDatabase());
         if (!state?.role || state.locked) throw forbidden("Dieser Zugang ist gesperrt.");
-        const twoFactorVerified = ctx?.path === "/two-factor/verify-totp" || ctx?.path === "/two-factor/verify-backup-code";
+        // Ein erfolgreich geprüfter Passkey schließt die Anmeldung ab; nur das Passwort benötigt einen zusätzlichen Code.
+        // Entscheidung: https://github.com/Speicherstadt/haben/issues/2260#issuecomment-7286945724
+        const twoFactorVerified =
+          ctx?.path === "/passkey/verify-authentication" || ctx?.path === "/two-factor/verify-totp" || ctx?.path === "/two-factor/verify-backup-code";
         return { data: { ...session, oidcIssuer: null, ssoRole: null, ssoCheckedAt: null, ssoExpiresAt: null, twoFactorVerified } };
       },
       // Jede Anmeldung steht im Audit-Log, mit der wirksamen Rolle und Art

@@ -62,7 +62,9 @@ export function TwoFactorSetup({ uri, codes, onCancel }: { uri: string; codes: s
           <input {...control} name="code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" inputMode="numeric" required />
         )}
       </Field>
-      <p className="small muted">Nach dem Aktivieren wirst du auf allen Geräten abgemeldet. Verwende beim erneuten Anmelden den nächsten Code deiner App.</p>
+      <p className="small muted">
+        Nach dem Aktivieren wirst du auf allen Geräten abgemeldet. Verwende beim erneuten Anmelden mit Passwort den nächsten Code deiner App.
+      </p>
       <div className="actions">
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>
           Abbrechen

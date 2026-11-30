@@ -34,7 +34,7 @@ describe("Wirksame Rolle je Betriebsart", () => {
     expect(effectiveRole({ oidcIssuer: ISSUER, ssoRole: "inhaber", ssoExpiresAt: soon() }, { role: "inhaber" })).toBeNull();
   });
 
-  it("verlangt bei aktivierter 2FA auch für alte lokale Sitzungen einen bestätigten zweiten Faktor", async () => {
+  it("verlangt bei aktivierter 2FA einen bestätigten Passkey oder den zweiten Schritt der Passwort-Anmeldung", async () => {
     const { effectiveRole } = await policy(false);
     for (const role of ["inhaber", "steuerberatung"]) {
       expect(effectiveRole({}, { role, twoFactorEnabled: true })).toBeNull();
