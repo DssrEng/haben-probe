@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kontaktListe, nachName, ZULETZT_ANZAHL, zuletztVerwendet } from "./kontaktauswahl.ts";
+import { GRUPPEN_AB, kontaktListe, nachName, ZULETZT_ANZAHL, zuletztVerwendet } from "./kontaktauswahl.ts";
 
 interface Kontakt {
   name: string;
@@ -20,6 +20,9 @@ const KONTAKTE = [
   k("Brandner Architekten", "K-1034", "München", "2026-11-28T09:30:00Z"),
   k("Hofbräu Events GmbH", "K-1060", "München"),
 ];
+
+/** Genug Kontakte für die Gruppen: KONTAKTE und drei, die nie verwendet wurden */
+const NEUN = [...KONTAKTE, k("Nordlicht Media", "K-1007", "Kiel"), k("Werkstatt Ostwind", "K-1066", "Rostock"), k("Elbe Verlag GmbH", "K-1073", "Dresden")];
 
 describe("nachName", () => {
   it("sortiert A bis Z wie im Telefonbuch: Umlaut beim Grundbuchstaben, klein wie groß", () => {
@@ -53,24 +56,29 @@ describe("zuletztVerwendet", () => {
 
 describe("kontaktListe", () => {
   it("zeigt ohne Suche erst die zuletzt verwendeten, dann alle von A bis Z, unter zwei Überschriften", () => {
-    const liste = kontaktListe(KONTAKTE, "", felder, "kunde");
+    const liste = kontaktListe(NEUN, "", felder, "kunde");
     expect(liste.gruppen).toEqual([
       { titel: "Zuletzt verwendet", anzahl: 3 },
-      { titel: "Alle Kunden, A bis Z", anzahl: 6 },
+      { titel: "Alle Kunden, A bis Z", anzahl: 9 },
     ]);
-    expect(namenVon(liste.hits)).toEqual(["Brandner Architekten", "Ärztehaus am Markt", "Übersetzungsbüro Özdemir", ...namenVon(nachName(KONTAKTE))]);
-    expect(liste.total).toBe(6);
+    expect(namenVon(liste.hits)).toEqual(["Brandner Architekten", "Ärztehaus am Markt", "Übersetzungsbüro Özdemir", ...namenVon(nachName(NEUN))]);
+    expect(liste.total).toBe(9);
+  });
+
+  it(`zeigt die Gruppen erst ab ${GRUPPEN_AB} Kontakten; mit 8 eine Liste A bis Z ohne Überschrift und ohne Doppelte`, () => {
+    expect(GRUPPEN_AB).toBe(9);
+    const acht = NEUN.slice(0, 8);
+    expect(kontaktListe(acht, "", felder, "kunde")).toEqual({ hits: nachName(acht), total: 8 });
+    expect(kontaktListe(NEUN, "", felder, "kunde").gruppen?.map((g) => g.titel)).toEqual(["Zuletzt verwendet", "Alle Kunden, A bis Z"]);
   });
 
   it("nennt die Rolle in der Überschrift der ganzen Liste", () => {
-    expect(kontaktListe(KONTAKTE, "", felder, "lieferant").gruppen?.[1]?.titel).toBe("Alle Lieferanten, A bis Z");
+    expect(kontaktListe(NEUN, "", felder, "lieferant").gruppen?.[1]?.titel).toBe("Alle Lieferanten, A bis Z");
   });
 
-  it("lässt die Überschriften weg, wenn nichts verwendet ist oder unten nichts Weiteres stünde", () => {
-    const nie = KONTAKTE.map((c) => ({ ...c, zuletzt: null }));
-    expect(kontaktListe(nie, "  ", felder, "kunde")).toEqual({ hits: nachName(nie), total: 6 });
-    const nurVerwendete = KONTAKTE.filter((c) => c.zuletzt);
-    expect(kontaktListe(nurVerwendete, "", felder, "kunde").gruppen).toBeUndefined();
+  it("lässt die Überschriften weg, wenn nichts verwendet ist", () => {
+    const nie = NEUN.map((c) => ({ ...c, zuletzt: null }));
+    expect(kontaktListe(nie, "  ", felder, "kunde")).toEqual({ hits: nachName(nie), total: 9 });
   });
 
   it("zeigt nach einer Suche alle Treffer unter einer Überschrift mit ihrer Zahl, ohne die zuletzt verwendeten", () => {

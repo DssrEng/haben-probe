@@ -8,6 +8,9 @@ import { type SearchResult, searchOptions, type TrefferGruppe } from "./combobox
 /** So viele Kontakte stehen höchstens unter „Zuletzt verwendet“ */
 export const ZULETZT_ANZAHL = 5;
 
+/** Ab so vielen Kontakten der Rolle steht „Zuletzt verwendet“ über der Liste; darunter passt die Liste meist ohne Rollen ins Bild */
+export const GRUPPEN_AB = 9;
+
 /** So viele Zeilen zeichnet die Liste auf einmal; weitere kommen beim Rollen dazu (Optionsliste, `stueck`) */
 export const KONTAKT_STUECK = 50;
 
@@ -33,8 +36,8 @@ export function zuletztVerwendet<T extends KontaktEintrag>(kontakte: readonly T[
 
 /**
  * Die Liste für die Eingabe. Ohne Suche: oben „Zuletzt verwendet“, darunter alle Kontakte der Rolle von A bis Z; ein
- * zuletzt verwendeter steht so zweimal da, damit die Liste von A bis Z vollständig bleibt. Gibt es keinen zuletzt
- * verwendeten oder stünden unten keine weiteren, bleibt es bei der einen Liste ohne Überschrift. Mit Suche: alle Treffer
+ * zuletzt verwendeter steht so zweimal da, damit die Liste von A bis Z vollständig bleibt. Unter `GRUPPEN_AB` Kontakten
+ * oder ohne zuletzt verwendeten bleibt es bei der einen Liste ohne Überschrift und ohne Doppelte. Mit Suche: alle Treffer
  * unter „n Treffer“, ohne Begrenzung, denn die Daten sind schon da und die Liste zeichnet stückweise. Die Reihenfolge der
  * Treffer bestimmt `searchOptions`: Treffer am Namensanfang und genau passende Nummern zuerst, sonst A bis Z.
  */
@@ -50,7 +53,7 @@ export function kontaktListe<T extends KontaktEintrag>(
     return { hits, total, gruppen: hits.length > 0 ? [{ titel: `${total.toLocaleString("de-DE")} Treffer`, anzahl: hits.length }] : [] };
   }
   const zuletzt = zuletztVerwendet(kontakte);
-  if (zuletzt.length === 0 || alle.length <= zuletzt.length) return { hits: alle, total: alle.length };
+  if (zuletzt.length === 0 || alle.length < GRUPPEN_AB) return { hits: alle, total: alle.length };
   const gruppen: TrefferGruppe[] = [
     { titel: "Zuletzt verwendet", anzahl: zuletzt.length },
     { titel: rolle === "kunde" ? "Alle Kunden, A bis Z" : "Alle Lieferanten, A bis Z", anzahl: alle.length },
