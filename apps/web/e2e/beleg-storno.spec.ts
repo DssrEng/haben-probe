@@ -495,6 +495,65 @@ test("Belegliste: Filter „Zu prüfen“ und „Gebucht“ stehen in der Adress
   await expect(zaehler).toHaveText(`${offen + gebucht} Belege`);
 });
 
+test("Belegliste: die Suche steht auch unter 500 Belegen in der Adresse, ohne dass eine Tipp-Pause den Server fragt (#2243)", async ({ browser }) => {
+  // „Feldwerk“ passt zu „F“, nicht zu „FI“: Erscheint er nach „F“, hat der Browser in der ganzen Liste gesucht
+  await receipt(browser, "Feldwerk Offen", "FW-1", currentDay(), false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/belege?status=pruefen");
+  const zeilen = page.getByRole("region", { name: "Belegliste" }).locator("a.table-row.document-cols");
+  const feld = page.getByLabel("Belege durchsuchen");
+  const offen = Number((await sql`select count(*) from documents where status = 'neu'`)[0]!.count);
+  await expect(zeilen).toHaveCount(offen);
+  // Abrufe der Liste (getDocuments, die einzige Server-Funktion der Seite mit `sort`) scheitern, solange gesperrt: Lädt die
+  // Seite trotzdem neu, fehlen die Treffer der Suche im Browser. Jede Navigation fragt außerdem `getAuthState` (beforeLoad
+  // von _app), die Texttreffer erst ab drei Zeichen.
+  const abrufe: string[] = [];
+  const listenAbruf = (url: URL) => url.pathname.startsWith("/_serverFn/") && Boolean(url.searchParams.get("payload")?.includes('"sort"'));
+  const sperren = async () => {
+    // Erst nach dem Hydratisieren tippen
+    await page.waitForLoadState("networkidle");
+    await page.route(listenAbruf, (route) => {
+      abrufe.push(route.request().url());
+      return route.abort();
+    });
+  };
+  // Je Buchstabe eine Pause: Die Adresse übernimmt erst „F“, dann „FI“
+  await sperren();
+  await feld.pressSequentially("FI", { delay: 400 });
+  await expect(page).toHaveURL(/status=pruefen&suche=FI$/);
+  await expect(zeilen.filter({ hasText: "FI-1" })).toHaveCount(1);
+  await expect(zeilen.filter({ hasNotText: /fi/i })).toHaveCount(0);
+  await page.unroute(listenAbruf);
+  expect(abrufe).toEqual([]);
+
+  // Neu laden zeigt dieselbe Suche und dieselben Treffer, wie ein geteilter Link
+  await page.reload();
+  await expect(feld).toHaveValue("FI");
+  await expect(zeilen.filter({ hasText: "FI-1" })).toHaveCount(1);
+  await expect(zeilen.filter({ hasNotText: /fi/i })).toHaveCount(0);
+  // Auch nach einem Link mit Suche sucht der Browser: Der Server hat alle Belege des Filters geschickt
+  await sperren();
+  await feld.fill("F");
+  await expect(page).toHaveURL(/status=pruefen&suche=F$/);
+  await expect(zeilen.filter({ hasText: "FW-1" })).toHaveCount(1);
+  await expect(zeilen.filter({ hasNotText: /f/i })).toHaveCount(0);
+  await page.unroute(listenAbruf);
+  expect(abrufe).toEqual([]);
+
+  // Zurück von der Belegseite zeigt die Suche wieder
+  await zeilen.filter({ hasText: "FI-1" }).click();
+  await expect(page).toHaveURL(/\/belege\/[0-9a-f-]+/);
+  await page.goBack();
+  await expect(page).toHaveURL(/status=pruefen&suche=F$/);
+  await expect(feld).toHaveValue("F");
+  await expect(zeilen.filter({ hasText: "FW-1" })).toHaveCount(1);
+
+  // Geleert verschwindet die Suche aus der Adresse, die Liste zeigt wieder alle des Filters
+  await feld.fill("");
+  await expect(page).toHaveURL(/status=pruefen$/);
+  await expect(zeilen).toHaveCount(offen);
+});
+
 test("Belegliste: eine von Hand geschriebene Zahl in der Adresse sucht wie getippt, statt die Fehlerseite zu zeigen (#1974)", async () => {
   // Der Router liest `?suche=4711` als Zahl, nicht als Text; Links der App schreiben `?suche=%224711%22`
   await page.setViewportSize({ width: 1440, height: 900 });
