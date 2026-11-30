@@ -73,6 +73,8 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
     /** Kennung in Lexoffice und gespeicherte Antwort, etwa mit `relatedVouchers` */
     lexofficeId?: string;
     raw?: Record<string, unknown>;
+    /** Belegdatum, sonst der 15.12. des Vorjahres */
+    date?: string;
   }) {
     const rate = values.rate ?? 1900;
     const gross = values.net + values.tax;
@@ -83,7 +85,8 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
       items: [
         {
           type: "partPaymentFinancialTransaction",
-          date: `${year}-01-12`,
+          // Ausgeglichen nach dem Stichtag: mit eigenem Belegdatum im Juli, sonst im Januar
+          date: values.date ? `${values.date.slice(0, 4)}-07-12` : `${year}-01-12`,
           amount: -gross,
         },
       ],
@@ -91,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
     const [row] = await sql`insert into lexoffice_vouchers (source, lexoffice_id, import_id, type, direction, number, date, due_date, status,
         contact_name, net, tax, gross, taxes, categories, payment, raw)
       values ('lexoffice', ${values.lexofficeId ?? crypto.randomUUID()}, (select id from lexoffice_imports limit 1), ${values.type},
-        ${values.direction}, ${values.number}, ${`${alt}-12-15`}, ${`${alt}-12-29`}, 'paid', 'Kontor Hansen',
+        ${values.direction}, ${values.number}, ${values.date ?? `${alt}-12-15`}, ${values.date ?? `${alt}-12-29`}, 'paid', 'Kontor Hansen',
         ${values.net}, ${values.tax}, ${gross}, ${JSON.stringify(values.taxes ?? [{ rate, net: values.net, tax: values.tax }])}::jsonb,
         ${JSON.stringify(values.category ? [{ categoryId: "x", name: values.category, rate, net: values.net, tax: values.tax }] : [])}::jsonb,
         ${JSON.stringify(payment)}::jsonb, ${JSON.stringify(values.raw ?? {})}::jsonb)
@@ -275,6 +278,31 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
       expect(korrektur!.note).not.toMatch(/alten Büchern/);
     });
 
+    it("Gutschrift zu einer gesperrten Rechnung wartet nicht, sondern wird Korrektur ohne Original", async () => {
+      // Rechnung ohne Datei: offen, aber nicht übernehmbar
+      await sql`insert into lexoffice_vouchers (source, lexoffice_id, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
+        values ('lexoffice', 're-7', (select id from lexoffice_imports limit 1), 'invoice', 'einnahme', 'RE-7', ${`${alt}-11-02`}, 'open', 'Kontor Hansen',
+          50000, 9500, 59500, '[{"rate":1900,"net":50000,"tax":9500}]'::jsonb, '[]'::jsonb,
+          '{"status":"open","openAmount":59500,"paidDate":null,"items":[]}'::jsonb, '{}'::jsonb)`;
+      await gutschrift({
+        type: "creditnote",
+        direction: "einnahme",
+        number: "GS-7",
+        net: -10_000,
+        tax: -1_900,
+        raw: { relatedVouchers: [{ id: "re-7", voucherNumber: "RE-7", voucherType: "invoice" }] },
+      });
+      const items = await legacy.openLegacyItems();
+      expect(items.map((i) => [i.number, i.blocker])).toEqual([
+        ["RE-7", "keine Datei aus Lexoffice"],
+        ["GS-7", null],
+      ]);
+      expect(await legacy.takeOverAll(actor)).toEqual([{ number: "GS-7" }]);
+      const [korrektur] = await sql`select corrects_id, note from invoices where number = 'GS-7'`;
+      expect(korrektur!.corrects_id).toBeNull();
+      expect(korrektur!.note).toMatch(/Bezieht sich auf Rechnung RE-7 in den alten Büchern\./);
+    });
+
     it("Gutschrift zu einer Rechnung in den alten Büchern nennt deren Nummer", async () => {
       await sql`insert into lexoffice_vouchers (source, lexoffice_id, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
         values ('lexoffice', 're-8', (select id from lexoffice_imports limit 1), 'invoice', 'einnahme', 'RE-8', ${`${alt}-11-02`}, 'paid', 'Kontor Hansen',
@@ -298,6 +326,26 @@ describe.skipIf(!testDatabaseUrl)("Offene Gutschriften übernehmen (Postgres)", 
       const { getInvoice } = await import("../rechnungen/index.ts");
       expect((await getInvoice(gs8!.id as string))?.archivedReference).toEqual({ id: archiviert!.id, number: "RE-8" });
     });
+  });
+
+  it("Eröffnung nach dem Verfahren des Steuerjahres, wie die Zahlung: nach einem Wechsel auf Ist bleibt nichts „nicht fällig“", async () => {
+    // Haben beginnt im Vorjahr zum 1.7. nach Soll (erste Übernahme), zum Jahreswechsel kommt Ist; die Gutschrift wird erst danach
+    // übernommen. Ihr Steuerjahr ist das Vorjahr, also Soll, wie bei Zahlung und Ausbuchung
+    await setup("SKR03", "soll");
+    const stichtag = `${alt}-06-30`;
+    await gutschrift({ type: "purchaseinvoice", direction: "ausgabe", number: "B-6", net: 10_000, tax: 1_900, date: `${alt}-06-10`, category: "Bürobedarf" });
+    await gutschrift({ type: "salescreditnote", direction: "einnahme", number: "GS-6", net: -10_000, tax: -1_900, date: `${alt}-06-12` });
+    const items = await legacy.openLegacyItems(stichtag);
+    await legacy.takeOverLegacyItem(actor, items.find((i) => i.number === "B-6")!.id, stichtag);
+    await sql`update company set versteuerung = 'ist'`;
+    await legacy.takeOverLegacyItem(actor, items.find((i) => i.number === "GS-6")!.id, stichtag);
+    const [invoice] = await sql`select id from invoices where number = 'GS-6'`;
+    const rows = await sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'invoice' and e.source_id = ${invoice!.id} order by l.account`;
+    expect(rows.map((r) => [r.account, r.debit, r.credit])).toEqual([
+      ["1400", 0, 11_900],
+      ["9000", 11_900, 0],
+    ]);
   });
 
   it("übernimmt eine Gutschrift vom Lieferanten mit Plus und Minus in verschiedenen Sätzen", async () => {

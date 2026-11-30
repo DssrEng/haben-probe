@@ -172,16 +172,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     where i.kind='invoice' and exists (select 1 from external_imports j where j.source=i.source and j.kind='journal')`)
     ).map((r) => r.id),
   );
-  // Eine Gutschrift wird Korrektur der Rechnung, auf die sie sich bezieht, wenn diese in Haben liegt: Ist die Rechnung selbst
-  // noch offen und nicht übernommen, kommt sie zuerst (takeOverAll übernimmt Rechnungen vor Gutschriften)
-  const pendingInvoice = new Map(
-    candidates.filter((c) => !c.takenOver && c.voucher.gross > 0).map((c) => [`${c.voucher.source}:${c.voucher.lexofficeId}`, c.voucher.number]),
-  );
-  const waitsFor = (v: (typeof vouchers)[number]) => {
-    const ref = v.direction === "einnahme" && v.effectiveGross < 0 ? legacyReferencedInvoiceId(v.source, v.raw) : null;
-    return ref ? (pendingInvoice.get(`${v.source}:${ref}`) ?? null) : null;
-  };
-  return candidates.map(({ voucher: v, state, takenOver }) => ({
+  const items: OpenLegacyItem[] = candidates.map(({ voucher: v, state, takenOver }) => ({
     id: v.id,
     source: v.source,
     type: v.type,
@@ -209,7 +200,6 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
         effectiveGross: v.effectiveGross,
         accountingTypeUnclear: v.accountingTypeUnclear,
       }) ??
-      (!takenOver && waitsFor(v) ? `Gutschrift zu Rechnung ${waitsFor(v)}, die noch offen ist – erst die Rechnung übernehmen` : null) ??
       (!takenOver && journalCovered.has(v.id)
         ? "Quelljournal bereits übernommen: Forderungen und Verbindlichkeiten vor einer weiteren Eröffnungsbuchung abgleichen."
         : v.source === "import" && !v.dueDate
@@ -218,6 +208,31 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
             ? taxProblem(v)
             : null),
   }));
+  return waitForInvoices(items, new Map(candidates.map((c) => [c.voucher.id, c.voucher])));
+}
+
+/**
+ * Eine Gutschrift wird Korrektur der Rechnung, auf die sie sich bezieht, wenn diese in Haben liegt. Lässt sich die Rechnung
+ * selbst noch übernehmen, kommt sie zuerst (takeOverAll übernimmt in zwei Durchgängen); ist sie gesperrt, wird die Gutschrift
+ * eine Korrektur ohne Original mit Verweis auf das Archiv.
+ */
+function waitForInvoices(
+  items: OpenLegacyItem[],
+  vouchers: Map<string, Pick<LegacyVoucher, "source" | "lexofficeId" | "raw"> & { effectiveGross: number }>,
+): OpenLegacyItem[] {
+  const key = (source: string, lexofficeId: string) => `${source}:${lexofficeId}`;
+  const takeable = new Map(
+    items
+      .filter((i) => !i.takenOver && !i.blocker && i.direction === "einnahme" && i.gross > 0)
+      .map((i) => [key(i.source, vouchers.get(i.id)!.lexofficeId), i.number]),
+  );
+  return items.map((item) => {
+    const v = vouchers.get(item.id)!;
+    if (item.takenOver || item.blocker || item.direction !== "einnahme" || v.effectiveGross >= 0) return item;
+    const ref = legacyReferencedInvoiceId(v.source, v.raw);
+    const invoice = ref ? takeable.get(key(v.source, ref)) : undefined;
+    return invoice ? { ...item, blocker: `Gutschrift zu Rechnung ${invoice}, die noch offen ist – erst die Rechnung übernehmen` } : item;
+  });
 }
 
 const taxProblem = (v: LegacyVoucher) => {

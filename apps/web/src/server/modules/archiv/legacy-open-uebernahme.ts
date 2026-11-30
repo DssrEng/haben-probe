@@ -5,7 +5,7 @@ import { withActor } from "../../db/actor.ts";
 import { loadSevdeskAccountCategories, sevdeskExpenseCategory, sevdeskPositionAccountsOf } from "./sevdesk-kategorie.ts";
 import { openBooks, post, stapelOpeningCovering } from "../buchhaltung/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { createTakenOverInvoice, rebuildInvoiceLines } from "../rechnungen/index.ts";
+import { createTakenOverInvoice, invoicePostingMode, rebuildInvoiceLines } from "../rechnungen/index.ts";
 import type { LegacyCategoryRow } from "../../db/schema.ts";
 import { loadFile } from "../../storage.ts";
 import { schreibePositionenAusBeleg } from "../belege/index.ts";
@@ -115,6 +115,24 @@ function assertIstMeldung(taxTreatment: TaxTreatment, versteuerung: string): voi
     );
 }
 
+/** Kontakt des Belegs; ohne verknüpften Kontakt einer aus der Anschrift im Original */
+async function contactFor(tx: Tx, voucher: LegacyVoucher) {
+  const [linked] = voucher.contactId ? await tx.select().from(schema.contacts).where(eq(schema.contacts.id, voucher.contactId)) : [];
+  if (linked) return linked;
+  const raw = voucher.raw as { address?: { name?: string; street?: string; zip?: string; city?: string; countryCode?: string } };
+  const [created] = await tx
+    .insert(schema.contacts)
+    .values({
+      name: raw.address?.name || voucher.contactName || "Unbekannt",
+      strasse: raw.address?.street ?? "",
+      plz: raw.address?.zip ?? "",
+      ort: raw.address?.city ?? "",
+      land: raw.address?.countryCode ?? "DE",
+    })
+    .returning();
+  return created!;
+}
+
 async function takeOverInvoice(
   actor: string,
   voucher: LegacyVoucher,
@@ -150,21 +168,7 @@ async function takeOverInvoice(
   return withActor(actor, async (tx) => {
     const covering = await lockedCovering(tx, voucher, cutoff);
     const company = await openBooks(tx);
-    assertIstMeldung(taxTreatment, company.versteuerung);
-    let [contact] = voucher.contactId ? await tx.select().from(schema.contacts).where(eq(schema.contacts.id, voucher.contactId)) : [];
-    if (!contact) {
-      const raw = voucher.raw as { address?: { name?: string; street?: string; zip?: string; city?: string; countryCode?: string } };
-      [contact] = await tx
-        .insert(schema.contacts)
-        .values({
-          name: raw.address?.name || voucher.contactName || "Unbekannt",
-          strasse: raw.address?.street ?? "",
-          plz: raw.address?.zip ?? "",
-          ort: raw.address?.city ?? "",
-          land: raw.address?.countryCode ?? "DE",
-        })
-        .returning();
-    }
+    const contact = await contactFor(tx, voucher);
     const dueDate = voucher.dueDate ?? (gutschrift ? voucher.date : addDays(voucher.date, 14));
     const bezug = gutschrift ? await referencedInvoice(tx, voucher) : null;
     const term = Math.max(0, Math.min(365, Math.round((Date.parse(dueDate) - Date.parse(voucher.date)) / 86_400_000)));
@@ -179,7 +183,7 @@ async function takeOverInvoice(
       tx,
       {
         company,
-        contact: contact!,
+        contact,
         number,
         issueDate: voucher.date,
         dueDate,
@@ -202,13 +206,17 @@ async function takeOverInvoice(
       (taken) => new TakeoverError(`Die Rechnungsnummer ${taken} gibt es in Haben schon.`),
     );
     const id = invoice.id;
+    // Verfahren des Steuerjahres der Rechnung, wie bei Zahlung und Ausbuchung (invoicePostingMode); nach einem Wechsel zwischen
+    // Ist und Soll bliebe sonst „USt nicht fällig“ stehen, die die Zahlung nicht mehr auflöst
+    const versteuerung = await invoicePostingMode(invoice, tx);
+    assertIstMeldung(taxTreatment, versteuerung);
     if (!covering)
       await post(tx, company, {
         date: cutoff.bookingDate,
-        description: `Offene ${art} ${voucher.number} aus ${sourceLabel(voucher.source)} · ${contact!.name}`,
+        description: `Offene ${art} ${voucher.number} aus ${sourceLabel(voucher.source)} · ${contact.name}`,
         sourceType: "invoice",
         sourceId: id,
-        lines: openingInvoicePosting(totals, company.kontenrahmen, company.versteuerung),
+        lines: openingInvoicePosting(totals, company.kontenrahmen, versteuerung),
       });
     return { kind: "invoice" as const, id };
   });
