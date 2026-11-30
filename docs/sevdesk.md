@@ -167,14 +167,22 @@ In allen anderen Fällen bleibt die Gutschrift, wie gespeichert, eine Minderung 
 
 Ist sevDesk schon gekündigt oder klärt auch ein neuer Abruf das Konto nicht, legst du die Kontoart in der Belegansicht der Gutschrift **von Hand** fest: **Als Erlöskonto festlegen** oder **Als Aufwandskonto festlegen**, nachdem du in sevDesk oder im DATEV-Export nachgesehen hast, auf welches Konto gebucht ist ([#888](https://github.com/Speicherstadt/haben/issues/888)). Danach rechnet Haben wie mit einem erkannten Konto, der Punkt im Abgleich und die Sperre fallen weg, und die Belegansicht nennt das Buchungskonto „von Hand festgelegt“. Die Archivkopie bleibt unverändert; die Entscheidung ist ein eigener Nachtrag im Änderungsprotokoll, und eine spätere ersetzt sie. Ein Kontostamm mit erkannter Art, den ein späterer Abruf bringt, geht vor: Nennt er dieselbe Art, gilt sie; nennt er eine andere, bleibt die Gutschrift unklar, bis du seine Art festlegst, und die Belegansicht nennt beide.
 
-**Kategorien** folgen dem Buchungskonto je Position ([#472](https://github.com/Speicherstadt/haben/issues/472)). Die Position nennt nur die ID des Kontos; seine Nummern holt Haben wie bei den Gutschriften über `GET /AccountingType/{id}`, je Konto einmal, in Buchhaltungsversion 2.0 nicht. Die Nummern zählen wie oben nach SKR03 bzw. SKR04; beide müssen dasselbe ergeben.
+**Kategorien** folgen dem Buchungskonto je Position ([#472](https://github.com/Speicherstadt/haben/issues/472)). Die Position nennt nur die ID des Kontos; seine Nummern holt Haben wie bei den Gutschriften über `GET /AccountingType/{id}`, je Konto einmal, in Buchhaltungsversion 2.0 nicht. Die Nummern zählen wie oben nach SKR03 bzw. SKR04, so wie sie im [DATEV-Kontenrahmen SKR 03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf) bzw. [SKR 04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf) 2026 stehen; beide müssen dasselbe ergeben, nicht dasselbe Konto nennen. Ein Standardkonto von sevDesk nennt etwa nach SKR03 ein aufgenommenes Darlehen (0640) und nach SKR04 ein gewährtes (1365); beides gilt als Darlehen.
 
 | Nummer des Kontos | Kategorie in Haben |
 | --- | --- |
 | Konto einer Ausgabenkategorie außer Anlagegut und Einfuhrumsatzsteuer, etwa SKR03 4930 / SKR04 6815 | diese Kategorie, hier Bürobedarf |
-| Verbindlichkeiten gegenüber Gesellschaftern, Gezeichnetes Kapital, Darlehen, Körperschaft-, Gewerbesteuer und Soli, Privatentnahmen, -einlagen und -steuern | Name des DATEV-Kontos; bei GmbH und UG [eingeordnet](lexoffice.md#einordnung-bei-gmbh-und-ug) wie in Lexoffice |
+| Abschluss- und Prüfungskosten (4957 / 6827), Werkzeuge und Kleingeräte (4985 / 6845), Roh-, Hilfs- und Betriebsstoffe (3000 / 5100), Garagenmiete (4550 / 6550) | die Kategorie mit derselben Zeile der Anlage EÜR: Buchführung und Steuerberatung, Sonstiger Betriebsbedarf, Wareneinkauf (Handelsware), Kfz: sonstige Kosten |
+| Zinsaufwendungen (2110 / 7310, 2120 / 7320), Löhne für Minijobs (4195 / 6035), Pauschale Steuer für Minijobber (4194 / 6036), Ausgangsfrachten (4730 / 6740), Sonstige Abgaben (4390 / 6430) | Sonstiger Aufwand unter dem Namen des DATEV-Kontos; Haben hat dafür keine Kategorie |
+| Anlagekonto Pkw (0320 / 0520), Sonstige Transportmittel (0380 / 0560), Büroeinrichtung (0420 / 0650), Sonstige Betriebs- und Geschäftsausstattung (0490 / 0690) | Name des Kontos, keine Ausgabenkategorie: Anlagen übernimmst du in [Schritt 4](#schritt-4-anlagen-übernehmen) |
+| Verbindlichkeiten gegenüber Gesellschaftern, Gezeichnetes Kapital, Darlehen (aufgenommen wie gewährt), Körperschaft-, Gewerbesteuer und Soli, Privatentnahmen, -einlagen und -steuern, Geldtransit | Name des DATEV-Kontos; im Abgleich je nach Rechtsform [weder Einnahme noch Ausgabe](#weder-einnahme-noch-ausgabe) |
+| Spenden (1840 / 2250), Sonderausgaben (1820, 1830 / 2200, 2230), Außergewöhnliche Belastungen (1850 / 2280), Umsatzsteuer-Vorauszahlungen (1780 / 3820), Sondervorauszahlung (1781 / 3830), Umsatzsteuer Vorjahr und frühere Jahre (1790, 1791 / 3841, 3845) | Name des DATEV-Kontos; im Abgleich [weder Einnahme noch Ausgabe](#weder-einnahme-noch-ausgabe) |
 | Erlöskonto | Erlöse |
-| anderes Konto, keine Nummer, Widerspruch, keine Antwort | „Sonstiges“, in der Belegansicht mit dem Konto |
+| anderes Konto, auch ein freies wie 2309 / 6969, keine Nummer, Widerspruch, keine Antwort | „Sonstiges“, in der Belegansicht mit dem Konto |
+
+#### Weder Einnahme noch Ausgabe
+
+sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Umsatzsteuer weg, deren Positionen alle auf Privat- ([§ 4 Abs. 1](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)), Geldtransit-, Darlehens- oder Umsatzsteuerkonten wie SKR03 1780 bzw. SKR04 3820 stehen, bei GmbH und UG auch die [dort neutralen](lexoffice.md#einordnung-bei-gmbh-und-ug); sie stehen unter **Weder Einnahme noch Ausgabe**. In der [EÜR](auswertungen.md#was-zählt) zählt die Umsatzsteuer erst mit der Zahlung im Bankabgleich.
 
 Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag, wenn sie eine Ausgabenkategorie ist, sonst „Sonstiges“. Die Archivkopie bleibt unverändert; Bestand aus einem früheren Abruf bekommt seine Kategorien mit **Erneut abrufen**.
 
@@ -305,6 +313,10 @@ Unter **Archiv › Voranmeldungen** stehen sie je Steuerjahr mit Kz 83; **Kennza
 
 Die Voranmeldungen aus sevDesk sind nur ein Nachweis: Haben rechnet sie nicht neu, sendet sie nicht und zählt sie nicht als [Voranmeldung in Haben](umsatzsteuer.md). Für denselben Zeitraum kannst du in Haben weiter eine eigene anlegen, senden oder vermerken; das Archiv ersetzt und sperrt sie nicht. Im Abgleich je Jahr zählen ihre Protokolle bei „ELSTER-Protokolle archiviert“ mit; unter [Schritt 5](#schritt-3-5-und-6) musst du sie nicht ablegen.
 
+#### Versteuerung wie in sevDesk
+
+Ob sevDesk nach Ist oder Soll versteuert, steht nur in den übermittelten Voranmeldungen (`actualTaxation`). Weicht die jüngste je Zeitraum von Haben ab, nennt der Abgleich je Jahr diese Zeiträume; dort kann die Umsatzsteuer je Monat von den Voranmeldungen abweichen. Haben stellt nichts um und sperrt nichts: Prüfe die [Versteuerung](einrichtung.md#versteuerung-ist-oder-soll) mit **Zur Einrichtung**.
+
 ### Wiederkehrende Rechnungen
 
 sevDesk liefert die Vorlagen nur mit dem Filter `invoiceType=WKR`; belegt ist das in Buchhaltungsversion 1.0 und 2.0. Haben legt jede als wiederkehrende Rechnung an, **pausiert** und mit „Entwurf anlegen“, ohne E-Mail-Versand und mit Zahlungsart Überweisung. Sie erzeugt nichts, bis du sie geprüft und **Aktiv** gesetzt hast. Das gilt für jeden Status in sevDesk: deaktiviert (50), aktiv (100) und beendet (1000). Ein Enddatum übernimmt Haben, auch wenn es vor dem nächsten Termin liegt; die Vorlage erzeugt dann auch aktiviert nichts mehr.
@@ -342,14 +354,14 @@ Ein neuer Abruf überspringt übernommene Vorlagen, auch wenn du sie in Haben ge
 ### Grenzen des aktuellen Imports
 
 - **Keine Buchungen und keine Bankumsätze.** Lade den DATEV-Export aus sevDesk hoch (Schritt 5).
-- **Kategorien nur aus Buchungskonten mit Nummer.** Eigene Konten ohne Nummer und Konten aus Buchhaltungsversion 2.0 (`accountDatev`) bleiben „Sonstiges“; ändere übernommene Belege bei Bedarf in Haben. Bei GmbH und UG zählen solche Positionen im Abgleich als Einnahme bzw. Ausgabe; ziehe Gesellschafter, Kapital, Darlehen und Steuern vom Einkommen darunter beim Vergleich mit sevDesk selbst ab.
+- **Kategorien nur aus Buchungskonten mit Nummer.** Eigene Konten ohne Nummer und Konten aus Buchhaltungsversion 2.0 (`accountDatev`) bleiben „Sonstiges“; ändere übernommene Belege bei Bedarf in Haben. Sie zählen im Abgleich als Einnahme bzw. Ausgabe; ziehe darunter Privates, Darlehen, Umsatzsteuer an das Finanzamt und bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen selbst ab.
 - Entwürfe von Rechnungen, Gutschriften und Belegen bleiben ausgeschlossen.
 
 ## Schritt 4: Anlagen übernehmen
 
 Mit verbundenem Token liest Haben das Anlagenverzeichnis aus sevDesk und schlägt jede Anlage zur [Übernahme mit Restbuchwert](anlagen.md#übernahme-aus-lexoffice) vor. Übernommen wird nur, was du anhakst. Gebucht wird nichts, bis du die AfA des Jahres buchst.
 
-1. **Übernahmestichtag** wählen: ein 1. Januar, in der Regel der erste Tag in Haben. Vorgeschlagen ist der 1. Januar des Jahres, in dem die offenen Posten gebucht werden.
+1. **Übernahmestichtag** wählen: ein 1. Januar, in der Regel der erste Tag in Haben, beim Wechsel unter dem Jahr der 1. Januar des Wechseljahrs. Vorgeschlagen ist der 1. Januar des Jahres, in dem die offenen Posten gebucht werden.
 2. **Anlagen abrufen.** Die Liste zeigt je Anlage Anschaffung, Kosten, Restbuchwert zum Stichtag und die Art in Haben.
 3. Restbuchwerte mit dem Anlagenverzeichnis in sevDesk vergleichen, fehlende Arten wählen, **Anlagen übernehmen**.
 
@@ -359,10 +371,13 @@ sevDesk liefert keine bisherige AfA und keine AfA-Methode, nur Anschaffungsdatum
 | --- | --- |
 | Nutzungsdauer über 0, Restbuchwert über 0 | Übernehmen, linear über die restliche Nutzungsdauer |
 | Nutzungsdauer 0 (GWG), am Stichtag voll abgeschrieben, vor dem Stichtag verkauft | Nicht nötig |
-| Am oder nach dem Stichtag angeschafft | Von Hand: als Beleg mit der Kategorie Anlagegut |
+| Ab dem Übernahmestichtag bis zum [Stichtag der offenen Posten](lexoffice.md#stichtag) angeschafft (Wechsel unter dem Jahr) | Übernehmen zum Anschaffungstag ohne Beleg (Vorsteuer steht schon in sevDesk), AfA ab dem Anschaffungsmonat ([§ 7 Abs. 1 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__7.html)), GWG ganz im Anschaffungsjahr ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)) |
+| Am ersten Tag in Haben oder danach angeschafft, auch vor einem späteren Übernahmestichtag | Von Hand: als Beleg mit der Kategorie Anlagegut |
 | Gebäude, unbekannter Status, Nutzungsdauer 0 über 800 €, Kaufpreis und gebuchter Betrag verschieden | Von Hand mit **Anlage übernehmen** |
 
 Die Art folgt aus dem Buchungskonto in sevDesk: Pkw und Fahrzeug werden **Fahrzeug**, eigene Kategorien nach ihrem Namen („Sonstige Transportmittel“, „Sonstige Betriebs- und Geschäftsausstattung“). Sonst, etwa bei „Kleingeräte“ oder in Buchhaltungsversion 2.0, wählst du die Art; das Anlagekonto in SKR03 oder SKR04 ergibt sich daraus ([Art und Abschreibung](anlagen.md#art-und-abschreibung)). Führte sevDesk die Anlage auf einem anderen Anlagekonto, steht das als Hinweis da. Bei Nutzungsdauer 1 Jahr schreibt Haben wie sevDesk linear über 12 Monate ab; hat sevDesk einen Computer voll im Anschaffungsjahr abgeschrieben, übernimm ihn von Hand. Ist eine Anlage nach dem Stichtag verkauft, trägst du den Abgang danach auf ihrer Seite ein.
+
+Beim Wechsel unter dem Jahr bucht Haben die AfA des ganzen Wechseljahrs, auch für die Monate in sevDesk; in der zusammengeführten EÜR zählt sie nur aus Haben.
 
 Jede übernommene Anlage trägt in der Notiz Nummer und Kennung aus sevDesk. Ein neuer Abruf zeigt sie als übernommen, auch mit geänderter Bezeichnung. Ist für das Jahr des Stichtags schon AfA gebucht oder das Jahr abgeschlossen, sperrt Haben die Übernahme wie beim [CSV-Import](csv-import.md#was-der-import-ablehnt).
 

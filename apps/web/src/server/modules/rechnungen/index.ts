@@ -120,6 +120,7 @@ export {
   type QuoteListStatus,
 } from "./quotes.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
+export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
 export {
   createRecurring,
   deleteRecurring,
@@ -149,7 +150,7 @@ export {
 export { mixeNachVerrechnungen, mixNachKorrekturen, mixNachVerrechnungen } from "./verrechnung-steuermix.ts";
 export { NumberFormatError, saveNumberFormats, type NumberFormats } from "./number-formats.ts";
 
-export { invoicePaymentList, type InvoicePayment } from "./invoice-payment-history.ts";
+export { documentPaymentList, invoicePaymentList, type InvoicePayment } from "./invoice-payment-history.ts";
 export {
   adoptForeignInvoice,
   adoptForeignInvoiceFile,

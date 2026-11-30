@@ -2535,6 +2535,62 @@
       "when": 1795982515092,
       "tag": "0361_liquiditaet_lohn",
       "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1795984215763,
+      "tag": "0362_positionen_gliedern",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1795989424673,
+      "tag": "0363_lohn_vermerke",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1795993779793,
+      "tag": "0364_belegnummer_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1795995661304,
+      "tag": "0365_volltext_positionen",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1795995798014,
+      "tag": "0366_suche_datum",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1796016956406,
+      "tag": "0367_positionen_parent_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1796017005402,
+      "tag": "0368_positionen_parent_id_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1796017120907,
+      "tag": "0369_beleg_gesamt_laut_beleg",
+      "breakpoints": true
     }
   ]
 }
