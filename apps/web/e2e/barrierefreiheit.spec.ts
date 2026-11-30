@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { fristenOeffnen } from "./einrichtung.ts";
 import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
 
@@ -346,7 +346,117 @@ test.describe("Handy", () => {
     await expect(menu).toHaveAttribute("aria-expanded", "false");
     await expect(menu).toBeFocused();
   });
+
+  test("Archiv: Der gewählte Reiter steht im Bild, auch per Link geöffnet", async ({ page }) => {
+    // Die sechs Reiter brechen um; ein hinterer gewählter stünde sonst rechts außerhalb (#2112)
+    for (const ansicht of ["buchungen", "dateien", "umzug"]) {
+      await open(page, ansicht === "umzug" ? "/archiv" : `/archiv?ansicht=${ansicht}`);
+      const gewaehlt = page.getByRole("navigation", { name: "Bereich wählen" }).locator('[aria-current="page"]');
+      // Seitlich ganz im Bild; senkrecht schneidet die Leiste den Unterstrich um 1px (margin-bottom: -1px)
+      await expect(async () => {
+        const box = await gewaehlt.boundingBox();
+        expect(box, ansicht).not.toBeNull();
+        expect(box!.x, ansicht).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width, ansicht).toBeLessThanOrEqual(320);
+      }).toPass();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  });
+
+  test("Reiter brechen um statt seitlich zu rollen: Archiv, CSV-Import und Rechnungen zeigen alle Reiter (#2112)", async ({ page }) => {
+    for (const path of ["/archiv?ansicht=dateien", "/csv-import?art=anlagen", "/rechnungen"]) {
+      await open(page, path);
+      const leiste = page.locator("nav.tabs");
+      const { rollt, ausserhalb } = await leiste.evaluate((nav) => ({
+        rollt: nav.scrollWidth - nav.clientWidth,
+        ausserhalb: [...nav.children]
+          .filter((reiter) => {
+            const { left, right } = reiter.getBoundingClientRect();
+            return left < 0 || right > window.innerWidth;
+          })
+          .map((reiter) => reiter.textContent),
+      }));
+      expect(rollt, `${path}: Leiste rollt seitlich`).toBeLessThanOrEqual(0);
+      expect(ausserhalb, path).toEqual([]);
+    }
+  });
+
+  test.describe("mit Touch", () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test("Zeitraumwahl bei 320 px: Monat, Zeitraum und Jahr stehen ganz in der Auswahl, die Pfeile bleiben 44 px breit (#2112)", async ({ page }) => {
+      const jahr = currentYear();
+      // September ist der längste Monatsname, „Ganzes Jahr“ der längste Zeitraum in Konten, Kontenblatt und BWA
+      for (const path of [
+        `/buchungen?jahr=${jahr}&monat=9`,
+        `/lohn?jahr=${jahr}&monat=9`,
+        `/konten?jahr=${jahr}&zeitraum=m9`,
+        `/auswertungen/bwa?jahr=${jahr}&zeitraum=m9`,
+        `/konten?jahr=${jahr}&zeitraum=jahr`,
+        `/konten/1200?jahr=${jahr}&zeitraum=jahr`,
+        `/auswertungen/bwa?jahr=${jahr}&zeitraum=jahr`,
+      ]) {
+        await open(page, path);
+        await page.evaluate(() => document.fonts.ready);
+        const wahl = page.locator(".page-head .zeitraum-wahl");
+        // Breite des gewählten Texts gegen den Platz zwischen den Innenabständen (rechts liegt der Pfeil der Auswahl)
+        const zuKnapp = await wahl.locator("select").evaluateAll((felder) =>
+          (felder as HTMLSelectElement[]).flatMap((feld) => {
+            const stil = getComputedStyle(feld);
+            const kontext = document.createElement("canvas").getContext("2d")!;
+            kontext.font = stil.font;
+            const text = feld.options[feld.selectedIndex]!.text;
+            const breite = Math.ceil(kontext.measureText(text).width);
+            const platz = feld.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+            return breite > platz ? [`${text}: ${breite} px Text, ${platz} px Platz`] : [];
+          }),
+        );
+        expect(zuKnapp, path).toEqual([]);
+        for (const pfeil of await wahl.getByRole("link").all()) expect((await pfeil.boundingBox())?.width, path).toBeGreaterThanOrEqual(44);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+      }
+    });
+
+    test("Zeitraumwahl bei 320 px: Das Jahr weicht auch neben einem langen freien Zeitraum im Kontenblatt nicht (#2112)", async ({ page }) => {
+      const jahr = currentYear();
+      // Von–bis aus der BWA ist die längste Option; ohne Pfeile bleibt ihr Platz, das gesperrte Jahr muss trotzdem ganz stehen
+      await open(page, `/konten/1200?von=${jahr}-03-01&bis=${jahr}-05-15`);
+      await page.evaluate(() => document.fonts.ready);
+      const feld = page.locator(".page-head .zeitraum-wahl").getByRole("combobox", { name: "Jahr", exact: true });
+      await expect(feld).toBeDisabled();
+      const { breite, platz } = await feld.evaluate((element) => {
+        const auswahl = element as HTMLSelectElement;
+        const stil = getComputedStyle(auswahl);
+        const kontext = document.createElement("canvas").getContext("2d")!;
+        kontext.font = stil.font;
+        return {
+          breite: Math.ceil(kontext.measureText(auswahl.options[auswahl.selectedIndex]!.text).width),
+          platz: auswahl.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight),
+        };
+      });
+      expect(platz, `${jahr}: ${breite} px Text`).toBeGreaterThanOrEqual(breite);
+    });
+  });
 });
+
+// Über 520 px reicht die Breite für die sechs Reiter des Archivs noch nicht überall: bis gut 760 px ohne und bis gut 1050 px mit
+// Seitenleiste. Ohne Nachrücken (#2112) muss die Leiste auch dort alle zeigen
+for (const breite of [600, 1024]) {
+  test(`Archiv bei ${breite} px: Die Reiter rollen nicht seitlich, der gewählte steht im Bild (#2112)`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 800 });
+    for (const ansicht of ["dateien", "buchungen"]) {
+      await open(page, `/archiv?ansicht=${ansicht}`);
+      const leiste = page.getByRole("navigation", { name: "Bereich wählen" });
+      const { rollt, gewaehlt } = await leiste.evaluate((nav) => {
+        const rahmen = nav.getBoundingClientRect();
+        const { left, right } = nav.querySelector('[aria-current="page"]')!.getBoundingClientRect();
+        return { rollt: nav.scrollWidth - nav.clientWidth, gewaehlt: left >= rahmen.left && right <= rahmen.right };
+      });
+      expect(rollt, `${ansicht}: Leiste rollt seitlich`).toBeLessThanOrEqual(0);
+      expect(gewaehlt, `${ansicht}: gewählter Reiter im Bild`).toBe(true);
+    }
+  });
+}
 
 test("Sprunglink führt zum Inhalt, Seitenwechsel per Tastatur setzt den Fokus auf den Inhalt", async ({ page }) => {
   await open(page, "/");
@@ -588,6 +698,72 @@ test.describe("Kontrollkästchen mit Hinweis am Handy", () => {
   });
 });
 
+test.describe("Touch-Ziele und Dialoge am Handy", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  // Jedes Kontrollkästchen und Optionsfeld mit Beschriftung ist ein label.checkbox mit 44px hoher Zeile (DESIGN.md, #2111);
+  // Markierfelder in Listen (.row-check) stehen ohne Label in ihrer Spalte und zählen nicht
+  for (const [i, gruppe] of chunks(PAGES, 12).entries()) {
+    test(`Kästchen und Optionsfelder sind 44px hoch, Teil ${i + 1}`, async ({ page }) => {
+      const zuKlein: string[] = [];
+      for (const path of gruppe) {
+        await open(page, path);
+        const funde = await page.evaluate(() =>
+          [...document.querySelectorAll("label")]
+            .filter((l) => l.querySelector("input[type=checkbox], input[type=radio]") && l.getClientRects().length > 0)
+            .map((l) => ({ hoehe: l.getBoundingClientRect().height, text: (l.textContent ?? "").trim().slice(0, 40) }))
+            .filter(({ hoehe }) => hoehe < 44),
+        );
+        zuKlein.push(...funde.map(({ hoehe, text }) => `${path}: „${text}“ ${Math.round(hoehe)}px`));
+      }
+      expect(zuKlein).toEqual([]);
+    });
+  }
+
+  /** Rollt mit dem Mausrad über dem sichtbaren Teil des Elements weit nach unten, mehr als es selbst rollen kann */
+  async function rollen(page: Page, ziel: Locator) {
+    const box = (await ziel.boundingBox())!;
+    const oben = Math.max(box.y, 0);
+    const unten = Math.min(box.y + box.height, page.viewportSize()!.height);
+    await page.mouse.move(box.x + box.width / 2, (oben + unten) / 2);
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 800);
+    // Chromium rollt erst in späteren Frames (navigation-rollen.spec.ts)
+    await page.evaluate(() => new Promise((fertig) => setTimeout(fertig, 500)));
+  }
+
+  /** Gegenprobe ohne Dialog: Dasselbe Rollen bewegt die Seite, sonst bewiese 0 danach nichts; dann zurück nach oben */
+  async function rollenGeht(page: Page) {
+    await rollen(page, page.locator("main"));
+    await expect.poll(() => page.evaluate(() => window.scrollY), { message: "Rollen bewegt die Seite ohne Dialog" }).toBeGreaterThan(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  }
+
+  // Am Ende der Liste gibt der Inhalt eines Dialogs das Rollen nicht an die Seite dahinter weiter (overscroll-behavior, #2111)
+  test("Kontaktdialog: Rollen bis ans Ende bewegt die Seite dahinter nicht", async ({ page }) => {
+    await open(page, "/rechnungen/neu");
+    await rollenGeht(page);
+    await page.getByRole("combobox", { name: "Kunde", exact: true }).click();
+    await page.getByRole("listbox", { name: "Treffer" }).getByRole("option", { name: "Neuen Kontakt anlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+    await expect(dialog).toBeVisible();
+    const formular = dialog.locator("form");
+    await rollen(page, formular);
+    await expect.poll(() => formular.evaluate((f) => f.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("Schnellsuche: Rollen über der Liste bewegt die Seite dahinter nicht", async ({ page }) => {
+    await open(page, "/rechnungen/neu");
+    await rollenGeht(page);
+    await page.getByRole("button", { name: "Suche", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+    await expect(dialog).toBeVisible();
+    await rollen(page, dialog.locator(".cmd-list"));
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+});
+
 test("Kontrollkästchen mit Hinweis: Der Hinweis fluchtet mit dem Text der Beschriftung", async ({ page }) => {
   await open(page, "/einstellungen");
   await firmaAufklappen(page);
@@ -707,7 +883,7 @@ test("Dateiwähler: Der zugängliche Name enthält den sichtbaren Feldnamen (Lab
   }
   // Accountable hat einen eigenen Upload, den die Seite erst nach der Wahl der Quelle zeigt
   await open(page, "/archiv");
-  await page.getByRole("button", { name: "Umzug aus Accountable" }).click();
+  await page.getByRole("radio", { name: "Accountable", exact: true }).check();
   // Der Upload dieser Quelle muss da sein; der andere Dateiwähler der Seite (Archiv) stünde sonst für ihn
   await expect(page.getByLabel("Exportdatei (ZIP)")).toBeAttached();
   await pruefen("/archiv (Accountable)");
