@@ -3,7 +3,7 @@ import { EigenesKontoWahl, passendesKonto } from "../../../components/EigenesKon
 import { CategoryCombobox } from "../../../components/CategoryCombobox.tsx";
 import { ContactCombobox, savedAsChoice } from "../../../components/ContactCombobox.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
-import { formatDate } from "../../../lib/format.ts";
+import { formatDate, formatDayMonth } from "../../../lib/format.ts";
 import { privatanteilVorgabe } from "../../../lib/anteil.ts";
 import { Field } from "../../../components/Field.tsx";
 import { KATEGORIE_BEISPIEL } from "../../../components/KategorieGruppen.ts";
@@ -36,7 +36,10 @@ export function Belegdaten({ f, data }: { f: DocumentFormState; data: Detail }) 
   } = f;
   return (
     <fieldset className="card" disabled={fieldsDisabled} style={{ margin: 0 }}>
-      <legend className="visually-hidden">Belegdaten</legend>
+      <legend className="card-legend">
+        <span>Belegdaten</span>
+        <ExtractionSource data={data} running={f.running} />
+      </legend>
       <div className="form-grid">
         <Lieferant f={f} data={data} />
         <Field label="Rechnungsnummer">
@@ -99,6 +102,18 @@ export function Belegdaten({ f, data }: { f: DocumentFormState; data: Detail }) 
         <BelegWeitereAngaben f={f} data={data} />
       </div>
     </fieldset>
+  );
+}
+
+/** Woher die Felder kommen, neben der Überschrift: „mit KI ausgelesen am 05.11.“; von Hand erfasst steht nichts */
+function ExtractionSource({ data, running }: { data: Detail; running: boolean }) {
+  const { extractedBy } = data.document;
+  if (!extractedBy || extractedBy === "manuell" || running) return null;
+  const woher = extractedBy === "ki" ? "mit KI" : `aus ${extractedBy === "zugferd" ? "ZUGFeRD" : "XRechnung"}`;
+  return (
+    <span className="small muted">
+      {woher} ausgelesen{data.extractedAt ? ` am ${formatDayMonth(data.extractedAt)}` : ""}
+    </span>
   );
 }
 

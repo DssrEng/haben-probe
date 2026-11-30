@@ -14,6 +14,7 @@ import {
   ohneAxeVerstoesse,
   trefferliste,
   ueberSchnellsuche,
+  belegLoeschen,
 } from "./einrichtung.ts";
 import { footerAction } from "./pick-option.ts";
 import { LAPTOP, sichtbar } from "./kopfzeile.ts";
@@ -48,7 +49,7 @@ test.afterAll(async () => {
 
 const go = (path: string) => gehe(page, path);
 
-test("Beleg prüfen: Ein Fehler beim Speichern steht nicht hinter den stehenden Knöpfen (#356)", async ({ browser }) => {
+test("Beleg prüfen: Ein Fehler beim Speichern rollt unter den stehenden Kopf in den Blick (#356)", async ({ browser }) => {
   const vorher = page.viewportSize();
   await page.setViewportSize(LAPTOP);
   await go("/belege");
@@ -67,18 +68,16 @@ test("Beleg prüfen: Ein Fehler beim Speichern steht nicht hinter den stehenden 
   await page.getByLabel("Belegdatum").fill(day(-9));
   await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
   await page.getByLabel("Netto", { exact: true }).fill("38,57");
-  // Oben im Formular, das in seiner Spalte scrollt; nur dann stehen die Knöpfe über dessen Ende
-  const spalte = page.locator(".doc-editor > .stack");
-  await spalte.evaluate((el) => el.scrollTo(0, 0));
-  expect(await spalte.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(200);
+  // Unten auf der Seite: Gespeichert wird im stehenden Kopf, die Meldung steht über dem Formular (#1975)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeGreaterThan(200);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const abbrechen = (route: Route) => (route.request().method() === "POST" ? route.abort() : route.continue());
   await page.route(/_serverFn/, abbrechen);
-  await page.locator(".doc-actions").getByRole("button", { name: "Speichern" }).click();
-  await sichtbar(page.locator(".doc-editor .banner-danger"));
+  await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
+  await sichtbar(page.locator("#beleg-form .banner-danger"));
   await page.unroute(/_serverFn/, abbrechen);
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
-  await page.locator(".doc-actions").getByRole("button", { name: "Löschen" }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
   if (vorher) await page.setViewportSize(vorher);
 });
@@ -156,8 +155,7 @@ test("Beleg wechseln: J/K, Pfeiltasten und Wischen springen zum Nachbarn, ungesp
     .click();
   for (const ziel of ["wechsel-2.jpg", "wechsel-1.jpg"]) {
     await expect(datei).toContainText(ziel);
-    await page.locator(".doc-actions").getByRole("button", { name: "Löschen" }).click();
-    await bestaetigen(page, "Beleg löschen");
+    await belegLoeschen(page);
   }
   await page.waitForURL(/\/belege$/);
 });
@@ -213,8 +211,7 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await page.keyboard.press("Tab");
   await expect(kategorie).toHaveValue("");
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
-  await page.locator(".doc-actions").getByRole("button", { name: "Löschen" }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 
@@ -269,8 +266,7 @@ test("Beleg prüfen: Die Wahl per Suche übernimmt die Privatanteil-Vorgabe der 
     await waehleKategorie(kategorie, "buero");
     await expect(privat).toHaveValue("");
     // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
-    await page.locator(".doc-actions").getByRole("button", { name: "Löschen" }).click();
-    await bestaetigen(page, "Beleg löschen");
+    await belegLoeschen(page);
     await page.waitForURL(/\/belege$/);
   } finally {
     // Die folgenden Tests rechnen ohne Vorgabe
@@ -302,8 +298,7 @@ test("Beleg prüfen: Ein geleertes Kategoriefeld gilt sofort als leer, auch wenn
   await page.waitForLoadState("networkidle");
   // Gespeichert ist, was im Feld stand: keine Kategorie, nicht die alte
   await expect(page.getByLabel("Kategorie")).toHaveValue("");
-  await page.locator(".doc-actions").getByRole("button", { name: "Löschen" }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 
@@ -334,8 +329,7 @@ test("Beleg prüfen: Nach dem Leeren mit den Pfeilen dieselbe Kategorie markiert
   await kategorie.press("Enter");
   await expect(kategorie).toHaveValue(kategorieName("telefon"));
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
-  await page.locator(".doc-actions").getByRole("button", { name: "Löschen" }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 
@@ -606,8 +600,7 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Löschen", exact: true })).toBeVisible();
   expect(page.url()).toBe(url);
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 
@@ -641,8 +634,7 @@ test("Beleg mit Bruttobetrag: Netto und Vorsteuer vorgerechnet, Satzwechsel beh�
   await page.getByRole("combobox", { name: /^Wer schuldet die Umsatzsteuer/ }).selectOption("");
   await expect(amounts.getByLabel("Brutto", { exact: true })).toHaveValue("118,99");
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 
@@ -661,7 +653,7 @@ test("Beleg gespeichert und neu geöffnet: Vorsteuer folgt Netto und Satz, ein B
   const amounts = page.getByRole("group", { name: "Beträge je Steuersatz" });
   const speichernUndNeuLaden = async () => {
     const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
-    await page.locator(".doc-actions").getByRole("button", { name: "Speichern" }).click();
+    await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
     const antwort = await gespeichert;
     expect(antwort.ok()).toBe(true);
     expect(await antwort.finished()).toBeNull();
@@ -693,8 +685,7 @@ test("Beleg gespeichert und neu geöffnet: Vorsteuer folgt Netto und Satz, ein B
   await amounts.getByLabel("Netto", { exact: true }).fill("200,00");
   await expect(amounts.getByLabel("Vorsteuer", { exact: true })).toHaveValue("18,99");
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 
@@ -732,17 +723,18 @@ test("Beleg am Laptop: Netto, Vorsteuer und Brutto sind neben der Vorschau ganz 
   await expect.poll(async () => (await oben("Brutto")) - (await oben("Netto"))).toBe(0);
   expect(await oben("Vorsteuer")).toBe(await oben("Netto"));
   expect(await abgeschnitten(), "Netto, Vorsteuer und Brutto eingeklappt").toEqual([]);
-  // 1120 px: ausgeklappt untereinander, eingeklappt Beleg und Formular nebeneinander
+  // 1120 px: eingeklappt der Beleg (300 px) links neben dem Formular, ausgeklappt reicht der Platz nicht: Der Beleg
+  // öffnet über „Vorschau“ als Überblendung (#1975)
   await laptop.setViewportSize({ width: 1120, height: 800 });
-  const beleg = laptop.locator(".doc-editor > .doc-image");
-  const formular = laptop.locator(".doc-editor > .stack");
-  await expect.poll(async () => (await formular.boundingBox())!.x).toBeGreaterThan((await beleg.boundingBox())!.x + 400);
+  const beleg = laptop.locator(".preview-layout-file > .preview-pane");
+  const formular = laptop.locator(".preview-layout-file > .stack");
+  await expect.poll(async () => (await formular.boundingBox())!.x).toBeGreaterThan((await beleg.boundingBox())!.x + 280);
   await laptop.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("button", { name: "Seitenleiste ausklappen" }).click();
-  await expect.poll(async () => (await formular.boundingBox())!.y).toBeGreaterThan((await beleg.boundingBox())!.y + 400);
-  // Untereinander bleibt der Beleg nicht stehen, sonst deckt er beim Scrollen das Formular zu und fängt den Klick ab
+  await expect(beleg).toHaveCount(0);
+  await expect(laptop.locator(".page-head").getByRole("button", { name: "Vorschau", exact: true })).toBeVisible();
+  // Das Formular hat die volle Breite, nichts liegt über ihm
   await amounts.getByLabel("Brutto", { exact: true }).click({ timeout: 5_000 });
-  await laptop.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(laptop, "Beleg löschen");
+  await belegLoeschen(laptop);
   await laptop.waitForURL(/\/belege$/);
   await context.close();
 });
@@ -863,8 +855,7 @@ test("Klassische Scrollleiste: Beleg prüfen steht ab 1201 px nebeneinander, ein
   await einklappen("ausklappen");
   await niedrig(1210);
 
-  await seite.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(seite, "Beleg löschen");
+  await belegLoeschen(seite);
   await seite.waitForURL(/\/belege$/);
   await schliessen();
 });
@@ -1054,8 +1045,7 @@ test("Beleg auf mehrere Kategorien aufteilen: Zeilen hinzufügen und entfernen, 
   await expect(page.getByLabel("Kategorie")).toHaveValue(kategorieName("wareneinkauf"));
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern; Buchung, EÜR, UStVA und DATEV prüfen die
   // Integrationstests in server/modules/belege/splits.test.ts
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 
@@ -1103,8 +1093,7 @@ test("Beleg mit § 13b aufteilen: Steuer § 13b je Zeile, innergemeinschaftliche
   await expect(page.getByText(/Vor dem Buchen/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Bestätigen und buchen" })).toBeEnabled();
   // Nicht buchen: Buchung, Voranmeldung, EÜR und DATEV prüfen die Integrationstests in server/modules/belege/splits-13b.test.ts
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 
@@ -1149,8 +1138,7 @@ test("Beleg am Handy: Beträge sind auch mit 16 px Schrift ganz zu lesen", async
   expect.soft(await abgeschnitten(".document-split-row input[inputmode='decimal']"), "Netto in der Aufteilung").toEqual([]);
 
   // Nicht buchen: Die folgenden Tests zählen die Belege und Auswertungen
-  await handy.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(handy, "Beleg löschen");
+  await belegLoeschen(handy);
   await handy.waitForURL(/\/belege$/);
   await context.close();
 });
@@ -1177,11 +1165,11 @@ test("Beleg am Tablet quer: Kontrollkästchen bleiben 44px hoch, mit Maus 28px",
     await seite.waitForLoadState("networkidle");
     const hoehen = (p: Page) =>
       p
-        .locator(".doc-editor label.checkbox")
+        .locator("#beleg-form label.checkbox")
         .evaluateAll((zeilen) => zeilen.filter((z) => z.getClientRects().length > 0).map((z) => z.getBoundingClientRect().height));
 
     expect(await seite.evaluate(() => matchMedia("(pointer: coarse)").matches), "Touch-Gerät").toBe(true);
-    await expect(seite.locator(".doc-editor label.checkbox").first()).toBeVisible();
+    await expect(seite.locator("#beleg-form label.checkbox").first()).toBeVisible();
     const touch = await hoehen(seite);
     expect(touch.length).toBeGreaterThan(0);
     expect(Math.min(...touch)).toBeGreaterThanOrEqual(44);
@@ -1189,13 +1177,12 @@ test("Beleg am Tablet quer: Kontrollkästchen bleiben 44px hoch, mit Maus 28px",
     const mitMaus = await maus.newPage();
     await mitMaus.goto(seite.url());
     await mitMaus.waitForLoadState("networkidle");
-    await expect(mitMaus.locator(".doc-editor label.checkbox").first()).toBeVisible();
+    await expect(mitMaus.locator("#beleg-form label.checkbox").first()).toBeVisible();
     expect(Math.max(...(await hoehen(mitMaus)))).toBeLessThan(44);
   } finally {
     // Nicht buchen: Die folgenden Tests zählen die Belege und Auswertungen; auch nach einem Fehler weg damit
     if (/belege\/[0-9a-f-]{36}$/.test(seite.url())) {
-      await seite.getByRole("button", { name: "Löschen", exact: true }).click();
-      await bestaetigen(seite, "Beleg löschen");
+      await belegLoeschen(seite);
       await seite.waitForURL(/\/belege$/);
     }
     await tablet.close();
@@ -1268,8 +1255,7 @@ test("Lieferant im Kontaktverzeichnis und im Beleg auswählen", async ({ browser
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveAccessibleDescription("Aus den Kontakten gewählt.");
   await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("H-2026-77");
   // Nicht buchen: Beleg löschen und die Lieferanten archivieren, damit die folgenden Tests unverändert rechnen
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
   for (const name of ["Hetzner Online GmbH", "Druckerei Süd GmbH"]) {
     await go("/kontakte?rolle=lieferant");
@@ -1329,8 +1315,7 @@ test("Beleg prüfen: Lieferant im Dialog anlegen speichert den Beleg nicht mit (
   }
 
   // Nicht buchen: Beleg löschen und den Lieferanten archivieren, damit die folgenden Tests unverändert rechnen
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
   await go("/kontakte?rolle=lieferant");
   await page.getByRole("link", { name: /Kopierwerk Nord GmbH/ }).click();
@@ -1435,8 +1420,7 @@ test("Vorgabe „Ohne Vorsteuerabzug“: der Beleg folgt ihr und weicht gespeich
   await expect(anteil).toHaveValue("100");
 
   // Aufräumen: Beleg löschen und Vorgabe zurücknehmen, damit spätere Tests regulär rechnen
-  await page.getByRole("button", { name: "Löschen" }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   // Danach steht Haben auf dem nächsten offenen Beleg oder in der Liste
   await page.waitForURL(/\/belege(\/[0-9a-f-]{36})?$/);
   await go("/einstellungen");
@@ -1705,8 +1689,7 @@ test("Beleg prüfen: Seltenes ist eingeklappt, zeigt Gesetztes in der Überschri
 
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege. Gibt es noch einen offenen, geht es dort weiter
   const belegUrl = page.url();
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await expect(page).not.toHaveURL(belegUrl);
 });
 
@@ -1743,8 +1726,7 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   await kategorie.press("Escape");
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege. Gibt es noch einen offenen, geht es dort weiter
   const belegUrl = page.url();
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await expect(page).not.toHaveURL(belegUrl);
 });
 
@@ -1760,7 +1742,7 @@ test("Beleg prüfen: Der Hinweis „Vor dem Buchen“ bleibt bei Änderungen ste
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
-  const hinweis = page.locator(".doc-editor .banner").filter({ hasText: "Vor dem Buchen:" });
+  const hinweis = page.locator("#beleg-form .banner").filter({ hasText: "Vor dem Buchen:" });
   await expect(hinweis).toContainText("Lieferant fehlt");
   await expect(hinweis).not.toContainText("Stand der letzten Speicherung");
   // Eine Änderung nimmt den Hinweis nicht weg; er sagt, dass er den letzten gespeicherten Stand meint
@@ -1776,8 +1758,7 @@ test("Beleg prüfen: Der Hinweis „Vor dem Buchen“ bleibt bei Änderungen ste
   await expect(hinweis).not.toContainText("Stand der letzten Speicherung");
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege. Gibt es noch einen offenen, geht es dort weiter
   const belegUrl = page.url();
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await expect(page).not.toHaveURL(belegUrl);
 });
 
@@ -1808,8 +1789,7 @@ test("Beleg prüfen: Ein Leistungsende vor dem Beginn klappt „Weitere Angaben�
 
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege. Gibt es noch einen offenen, geht es dort weiter
   const belegUrl = page.url();
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await expect(page).not.toHaveURL(belegUrl);
 });
 
@@ -1837,8 +1817,7 @@ test("Beleg prüfen: Erwerb mit einer zu kurzen USt-IdNr. aus der EU legt das Fe
 
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege. Gibt es noch einen offenen, geht es dort weiter
   const belegUrl = page.url();
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await expect(page).not.toHaveURL(belegUrl);
 });
 
@@ -1870,7 +1849,7 @@ test("Beleg prüfen: Ein Fehler des Servers zu einem Feld in „Weitere Angaben�
   await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeDisabled();
 
   // Der Hinweis „Vor dem Buchen“ nennt die USt-IdNr.: Das Feld liegt offen
-  await expect(page.locator(".doc-editor .banner").filter({ hasText: "Vor dem Buchen:" })).toContainText("FR1234");
+  await expect(page.locator("#beleg-form .banner").filter({ hasText: "Vor dem Buchen:" })).toContainText("FR1234");
   await expect(bereich).toHaveJSProperty("open", true);
   await expect(ustId).toBeVisible();
 
@@ -1879,14 +1858,13 @@ test("Beleg prüfen: Ein Fehler des Servers zu einem Feld in „Weitere Angaben�
   await expect(bereich).toHaveJSProperty("open", false);
   await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
   await bestaetigen(page, "Buchen");
-  await expect(page.locator(".doc-actions").getByText(/Noch nicht bereit: .*FR1234/)).toBeVisible();
+  await expect(page.locator("#beleg-form").getByText(/Noch nicht bereit: .*FR1234/)).toBeVisible();
   await expect(bereich).toHaveJSProperty("open", true);
   await expect(ustId).toBeVisible();
 
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege. Gibt es noch einen offenen, geht es dort weiter
   const belegUrl = page.url();
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await expect(page).not.toHaveURL(belegUrl);
 });
 
@@ -1947,8 +1925,7 @@ test("Beleg prüfen: Zuklappen und Wahl im selben Bild lassen „Weitere Angaben
 
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege. Gibt es noch einen offenen, geht es dort weiter
   const belegUrl = page.url();
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await expect(page).not.toHaveURL(belegUrl);
 });
 
@@ -1969,7 +1946,7 @@ test("Beleg prüfen: Eingaben direkt nach dem Speichern bleiben erhalten (#1824)
   await page.getByLabel("Lieferant", { exact: true }).fill("Papierhaus Sperre GmbH");
   await nummer.fill("PS-0001");
   await eingabeNachAktion(page, {
-    aktion: page.locator(".doc-actions").getByRole("button", { name: "Speichern" }),
+    aktion: page.locator(".page-head").getByRole("button", { name: "Speichern" }),
     feld: nummer,
     text: "Gleich danach getippt",
     // Vor dem ersten Speichern heißt die Seite „Neuer Beleg“
@@ -1981,7 +1958,7 @@ test("Beleg prüfen: Kurz nacheinander gespeichert, baut sich das Formular jedes
   // Der Beleg aus dem Test davor
   await kurzNacheinanderSpeichern({
     feld: page.getByLabel("Rechnungsnummer"),
-    speichern: page.locator(".doc-actions").getByRole("button", { name: "Speichern" }),
+    speichern: page.locator(".page-head").getByRole("button", { name: "Speichern" }),
     texte: ["PS-eins", "PS-zwei", "PS-drei"],
   });
 });

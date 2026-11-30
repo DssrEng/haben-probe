@@ -1336,12 +1336,21 @@ test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahm
     for (const [url, pdf] of seiten) {
       await gehe(seite, url);
       const vorschau = seite.getByRole("region", { name: "PDF" });
-      await expect(vorschau.getByRole("link", { name: "PDF öffnen" }), url).toBeVisible();
-      await expect(vorschau.getByRole("link", { name: "PDF öffnen" })).toHaveAttribute("href", pdf);
-      await expect(vorschau.getByRole("link", { name: "PDF öffnen" })).toHaveAttribute("target", "_blank");
+      // Neben dem Beleg steht der Link als „Neuer Tab“ im Kopf der Spalte statt unter dem Rahmen (#1975)
+      const neben = url.startsWith("/belege/") && anzeige;
+      const oeffnen = neben
+        ? seite.getByRole("region", { name: "Beleg" }).getByRole("link", { name: "Neuer Tab" })
+        : vorschau.getByRole("link", { name: "PDF öffnen" });
+      await expect(oeffnen, url).toBeVisible();
+      await expect(oeffnen).toHaveAttribute("href", pdf);
+      await expect(oeffnen).toHaveAttribute("target", "_blank");
+      if (neben) await expect(vorschau.getByRole("link", { name: "PDF öffnen" })).toBeHidden();
       // Herunterladen steht in beiden Fällen nur im Seitenkopf, bei Rechnung und Angebot als „PDF herunterladen“, beim Beleg als „Original herunterladen“
       await expect(vorschau.getByRole("link", { name: /herunterladen/ })).toHaveCount(0);
+      // Beim Beleg im Menü `⋯` des Kopfs (#1975)
+      if (url.startsWith("/belege/")) await seite.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).click();
       await expect(seite.locator(".page-head").locator(`a[href="${pdf}?download"]`)).toBeVisible();
+      if (url.startsWith("/belege/")) await seite.keyboard.press("Escape");
       if (anzeige) {
         await expect(vorschau.locator("iframe")).toHaveAttribute("src", `${pdf}#view=Fit`);
       } else {

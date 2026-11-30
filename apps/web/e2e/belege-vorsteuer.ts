@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { currentDay } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
-import { bestaetigen } from "./einrichtung.ts";
+import { bestaetigen, belegLoeschen } from "./einrichtung.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 
 /** In einem seriellen Abschnitt von belege-steuern registriert; die globale Firmenvorgabe bleibt dadurch isoliert. */
@@ -115,8 +115,7 @@ function privatanteilVorschauPruefen(getPage: () => Page) {
       await privat.fill("150");
       await expect(preview).toHaveText("Vorschau nach gültiger Eingabe der Beträge und Anteile.");
     } finally {
-      await page.locator(".doc-actions").getByRole("button", { name: "Löschen", exact: true }).click();
-      await bestaetigen(page, "Beleg löschen");
+      await belegLoeschen(page);
       await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
     }
   });
@@ -143,8 +142,7 @@ function einfuhrumsatzsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       await expect(preview).toContainText("Abziehbare Vorsteuer -380,00");
       await expect(preview).toContainText("Aufwand 0,00");
     } finally {
-      await page.locator(".doc-actions").getByRole("button", { name: "Löschen", exact: true }).click();
-      await bestaetigen(page, "Beleg löschen");
+      await belegLoeschen(page);
       // Weitere offene Belege führen zum nächsten Beleg, sonst zur Liste; die eigene Fixture muss in beiden Fällen weg sein.
       await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
       const sql = postgres(databaseUrlFuer(durchlauf), { max: 1 });
@@ -208,8 +206,7 @@ function steuerspaltePruefen(getPage: () => Page) {
       await expect(page.getByLabel("Vorsteuer", { exact: true })).toHaveValue("19,00");
       await expect(split).toContainText("Die Vorsteuer verteilt Haben anteilig");
     } finally {
-      await page.locator(".doc-actions").getByRole("button", { name: "Löschen", exact: true }).click();
-      await bestaetigen(page, "Beleg löschen");
+      await belegLoeschen(page);
       await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
     }
   });

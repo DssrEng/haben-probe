@@ -10,7 +10,9 @@ export type ActionMenuItem = {
   trenner?: boolean;
   /** ID eines Satzes, der den Punkt beschreibt, etwa warum er gerade gesperrt ist */
   beschreibung?: string;
-  onSelect: () => void;
+  /** Ein Link statt einer Aktion, etwa „Original herunterladen“: Der Browser lädt die Datei, onSelect entfällt */
+  href?: string;
+  onSelect?: () => void;
 };
 
 function enabledMenuItems(menu: HTMLElement | null): HTMLElement[] {
@@ -192,20 +194,27 @@ export function MoreActionsMenu({
 function MenuPunkte({ items, schliessen }: { items: ActionMenuItem[]; schliessen: () => void }) {
   return items.map((item) => [
     item.trenner && <hr key={`${item.key}-trenner`} className="split-menu-trenner" />,
-    <button
-      key={item.key}
-      type="button"
-      role="menuitem"
-      tabIndex={-1}
-      disabled={item.disabled}
-      aria-describedby={item.beschreibung}
-      onClick={() => {
-        schliessen();
-        item.onSelect();
-      }}
-    >
-      {item.icon && <Icon name={item.icon} size={16} />}
-      <span>{item.label}</span>
-    </button>,
+    item.href ? (
+      <a key={item.key} href={item.href} role="menuitem" tabIndex={-1} aria-describedby={item.beschreibung} onClick={schliessen}>
+        {item.icon && <Icon name={item.icon} size={16} />}
+        <span>{item.label}</span>
+      </a>
+    ) : (
+      <button
+        key={item.key}
+        type="button"
+        role="menuitem"
+        tabIndex={-1}
+        disabled={item.disabled}
+        aria-describedby={item.beschreibung}
+        onClick={() => {
+          schliessen();
+          item.onSelect?.();
+        }}
+      >
+        {item.icon && <Icon name={item.icon} size={16} />}
+        <span>{item.label}</span>
+      </button>
+    ),
   ]);
 }
