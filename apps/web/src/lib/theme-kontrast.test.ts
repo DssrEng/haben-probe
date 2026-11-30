@@ -22,7 +22,7 @@ function block(selektor: string): Record<string, string> {
 
 /** Gesperrte Felder sehen überall gleich aus, gebucht wie kurz beim Speichern (DESIGN.md › Felder) */
 const GESPERRTE_FELDER =
-  ".field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .auswahl-knopf:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .kz-row input:disabled";
+  ".field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .select-button:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .kz-row input:disabled";
 
 /** Tokens einer Farbe in einem Modus, in der Reihenfolge der Kaskade, var() aufgelöst */
 function tokens(farbe: (typeof FARBEN)[number], dunkel: boolean): Record<string, string> {
@@ -119,13 +119,13 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
   // Wo man mit den Pfeilen steht, zeigt in Auswahllisten der Fokusring wie an jedem Bedienelement (:focus-visible), nach
   // innen versetzt und nicht nur die Tönung (WCAG 1.4.11); kein Balken an einer Seite. Er grenzt an die Tönung der Zeile
   // und an die Fläche der Liste
-  const fokus = block(":focus-visible");
-  const ring = block(".optionsliste-tastatur .combobox-option.active");
-  for (const farbe of FARBEN)
-    for (const dunkel of [false, true])
-      it(`${farbe}${dunkel ? " dunkel" : ""}: Fokusring des aktiven Eintrags gegen Zeile und Liste mindestens 3 : 1`, () => {
-        const t = tokens(farbe, dunkel);
-        expect(ring.outline).toBe(fokus.outline);
+  const focusRule = block(":focus-visible");
+  const ring = block(".option-list-keyboard .combobox-option.active");
+  for (const theme of FARBEN)
+    for (const dark of [false, true])
+      it(`${theme}${dark ? " dunkel" : ""}: Fokusring des aktiven Eintrags gegen Zeile und Liste mindestens 3 : 1`, () => {
+        const t = tokens(theme, dark);
+        expect(ring.outline).toBe(focusRule.outline);
         expect(ring["outline-offset"]).toBe("-2px");
         expect(block(".combobox-option.active")["box-shadow"]).toBeUndefined();
         expect(kontrast(t["--accent"]!, t["--accent-tint"]!)).toBeGreaterThanOrEqual(3);
@@ -182,7 +182,7 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     ["select", "border", "--control-border"],
     ["textarea", "border", "--control-border"],
     [".combobox input", "border", "--control-border"],
-    [".auswahl-knopf", "border", "--control-border"],
+    [".select-button", "border", "--control-border"],
     [".month-picker-trigger", "border", "--control-border"],
     [".kz-row input", "border", "--control-border"],
     [".line-row input, .line-row select", "border", "--control-border"],

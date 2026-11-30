@@ -1,8 +1,8 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { defaultRow, listKey, type SearchResult } from "../lib/combobox.ts";
 import { Icon } from "./Icon.tsx";
-import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
-import { type OptionsEintrag, Optionsliste, optionId } from "./Optionsliste.tsx";
+import { FieldEnd, fieldEndStyle } from "./FieldEnd.tsx";
+import { type OptionItem, OptionList, optionId } from "./OptionList.tsx";
 
 export interface ComboboxOption {
   key: string;
@@ -51,7 +51,7 @@ export function Combobox<T>({
   className = "",
   onBlur,
   onKeyDown: afterKey,
-  symbole = [],
+  icons = [],
 }: {
   id?: string;
   /** Zugänglicher Name, wenn kein <label htmlFor> zum Feld gehört */
@@ -73,8 +73,8 @@ export function Combobox<T>({
   onBlur?: () => void;
   /** Taste, die die Liste nicht selbst verbraucht hat, etwa Enter bei geschlossener Liste, bevor es das Formular abschickt */
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
-  /** Symbolknöpfe im Feld vor dem Pfeil (`FeldSymbol`) */
-  symbole?: ReactNode[];
+  /** Symbolknöpfe im Feld vor dem Pfeil (`FieldIcon`) */
+  icons?: ReactNode[];
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -84,7 +84,7 @@ export function Combobox<T>({
   const [typed, setTyped] = useState(false);
   /** Der Klick kam aus dem Feld selbst; ein Klick auf das Label wird als Klick aufs Feld weitergereicht und soll nur fokussieren */
   const pressedInField = useRef(false);
-  const [tastatur, setTastatur] = useState(false);
+  const [keyboard, setKeyboard] = useState(false);
 
   const { hits, total } = open ? search() : { hits: [] as T[], total: 0 };
   const options = hits.map(describe);
@@ -113,7 +113,7 @@ export function Combobox<T>({
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
-    setTastatur(true);
+    setKeyboard(true);
     const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
     if (step?.prevent) event.preventDefault();
     if (step?.stop) event.stopPropagation();
@@ -128,7 +128,7 @@ export function Combobox<T>({
   }
 
   return (
-    <div className={`combobox${className ? ` ${className}` : ""}`} style={feldEndeStil(symbole)}>
+    <div className={`combobox${className ? ` ${className}` : ""}`} style={fieldEndStyle(icons)}>
       <input
         id={id}
         role="combobox"
@@ -149,13 +149,13 @@ export function Combobox<T>({
           onInput(text);
           setMoved(null);
           setTyped(true);
-          setTastatur(true);
+          setKeyboard(true);
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
         onMouseDown={() => {
           pressedInField.current = true;
-          setTastatur(false);
+          setKeyboard(false);
         }}
         onClick={(event) => {
           const pressed = pressedInField.current;
@@ -171,8 +171,8 @@ export function Combobox<T>({
           onBlur?.();
         }}
       />
-      <FeldEnde symbole={symbole} />
-      {popup && <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} tastatur={tastatur} commit={commit} />}
+      <FieldEnd icons={icons} />
+      {popup && <ComboboxPopup listId={listId} options={options} createRow={createRow} active={active} total={total} keyboard={keyboard} commit={commit} />}
     </div>
   );
 }
@@ -184,7 +184,7 @@ function ComboboxPopup({
   createRow,
   active,
   total,
-  tastatur,
+  keyboard,
   commit,
 }: {
   listId: string;
@@ -197,30 +197,30 @@ function ComboboxPopup({
    * Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach einem Klick ins Feld nur die Tönung.
    * Die Maus ändert den aktiven Treffer nicht (#359), deshalb nimmt sie auch den Ring nicht weg: Er zeigt, was Enter übernimmt
    */
-  tastatur: boolean;
+  keyboard: boolean;
   commit: (row: number) => void;
 }) {
-  const eintraege: OptionsEintrag[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, gewaehlt: option.selected }));
+  const items: OptionItem[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, selected: option.selected }));
   // Die Zeile zum Anlegen ist hier eine Option am Ende der Treffer, ihr Schlüssel kann keinem Treffer gleichen
-  if (createRow) eintraege.push({ key: CREATE_KEY, label: createRow.label, className: "combobox-create" });
+  if (createRow) items.push({ key: CREATE_KEY, label: createRow.label, className: "combobox-create" });
   return (
-    <Optionsliste
+    <OptionList
       id={listId}
       label="Treffer"
-      gruppen={[{ key: "treffer", eintraege }]}
-      aktiv={active}
-      tastatur={tastatur}
-      onWaehle={commit}
-      inhalt={(eintrag) =>
-        eintrag.key === CREATE_KEY ? (
+      groups={[{ key: "treffer", items }]}
+      active={active}
+      keyboard={keyboard}
+      onSelect={commit}
+      renderLabel={(item) =>
+        item.key === CREATE_KEY ? (
           <>
             <Icon name="plus" size={16} />
-            <span>{eintrag.label}</span>
+            <span>{item.label}</span>
           </>
         ) : undefined
       }
-      leer={<p className="combobox-note">Keine Treffer</p>}
-      hinweise={
+      empty={<p className="combobox-note">Keine Treffer</p>}
+      notes={
         <>
           {total > options.length && (
             <p className="combobox-note">
