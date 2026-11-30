@@ -102,6 +102,24 @@ describe("Privatanteil vom Brutto (Regel der Steuerberatung, #1975)", () => {
     expect(sumOf(korrigiert.map((l) => l.tax))).toBe(200);
   });
 
+  it("verteilt nach Netto, wenn zum Satz nur Entnahmen gehören und ihre Steuer nicht die ganze Steuer des Satzes ist", () => {
+    // Steuer laut Rechnung zu 19 % auf 1,90 € korrigiert, die Entnahme trägt noch 1,89 €: Ohne betriebliche Position zu
+    // 19 % bliebe ein Cent ohne Zeile, und der Beleg wäre nicht mehr buchbar
+    const betraege = [
+      { taxRate: 700, net: 1_000, tax: 70 },
+      { taxRate: 1900, net: 1_000, tax: 190 },
+    ];
+    const lines = allocateSplitTax(
+      [
+        { category: "telefon", taxRate: 700, net: 1_000 },
+        { category: PRIVATENTNAHME as ExpenseCategory, taxRate: 1900, net: 1_000, tax: 189 },
+      ],
+      betraege,
+    );
+    expect(lines.map((l) => l.tax)).toEqual([70, 190]);
+    expect(splitIssues(lines, betraege)).toEqual([]);
+  });
+
   it("weist gemischte Vorzeichen weiter ab, auch mit Steuer an der Entnahme", () => {
     const lines = [
       { category: "telefon" as const, taxRate: 1900, net: 2_000 },

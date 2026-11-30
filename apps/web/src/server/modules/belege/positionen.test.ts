@@ -182,6 +182,44 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
     ).rejects.toThrow(/nur an einer Privatentnahme/);
   });
 
+  it("verteilt nach Netto, wenn zu einem Satz nur eine Entnahme gehört und ihre Steuer nicht die ganze Steuer ist", async () => {
+    await reset("SKR04", "ist");
+    const id = await beleg({
+      amounts: [
+        { taxRate: 1900, net: 1_000, tax: 190 },
+        { taxRate: 700, net: 500, tax: 35 },
+      ],
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 1_000, description: "" },
+        { category: "privatentnahme", taxRate: 700, net: 500, tax: 20, description: "" },
+      ],
+    });
+    // Ohne betriebliche Position zu 7 % bliebe der Rest von 0,15 € ohne Zeile, und der Beleg wäre nicht buchbar
+    expect((await positionen(id)).map((p) => [p.category, p.taxRate, p.tax])).toEqual([
+      ["telefon", 1900, 190],
+      ["privatentnahme", 700, 35],
+    ]);
+  }, 60_000);
+
+  it("in Fremdwährung zählt eine mitgeschickte Steuer der Entnahme nicht, ihre Steuer folgt dem Euro-Netto", async () => {
+    await reset("SKR03", "soll");
+    await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1.25" }], "bmf");
+    const id = await beleg({
+      currency: "USD",
+      exchangeRate: null,
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }],
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 7_500, description: "" },
+        { category: "privatentnahme", taxRate: 1900, net: 2_500, tax: 400, description: "" },
+      ],
+    });
+    // 100,00 USD zum Kurs 1,25 = 80,00 € netto, 15,20 € Steuer; nach Netto 60,00 € mit 11,40 € und 20,00 € mit 3,80 €
+    expect((await positionen(id)).map((p) => [p.category, p.net, p.tax])).toEqual([
+      ["telefon", 6_000, 1_140],
+      ["privatentnahme", 2_000, 380],
+    ]);
+  }, 60_000);
+
   it("speichert Kategorie und Privatanteil des bisherigen Formulars als Positionen und zeigt sie dort wie vorher", async () => {
     await reset("SKR03", "soll");
     const id = await beleg({

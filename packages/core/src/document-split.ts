@@ -83,15 +83,16 @@ const innerhalb = (teil: Cents, ganz: Cents) => teil === 0 || (Math.sign(teil) =
  * Die Steuer der Entnahmen eines Satzes. Eine Entnahme mit eigener Steuer (abgespalten vom Brutto, privatanteilAbspalten)
  * behält sie (`fest`); für die übrigen (`frei`) gilt ihr kaufmännisch gerundeter Anteil nach Netto. Der Betrieb trägt den
  * Rest der Steuer des Satzes. Passen die eigenen Steuern nicht zu ihr (anderes Vorzeichen, zusammen mehr als die Steuer
- * des Satzes, etwa nach einer geänderten Steuer laut Rechnung), zählen auch diese Entnahmen nach Netto.
+ * des Satzes, etwa nach einer geänderten Steuer laut Rechnung) oder bliebe ein Rest ohne betriebliches Netto, der ihn
+ * trägt, zählen auch diese Entnahmen nach Netto.
  */
-function entnahmeAnteil(lines: readonly DocumentSplitLine[], entnahme: readonly number[], satzSteuer: Cents, base: Cents) {
+function entnahmeAnteil(lines: readonly DocumentSplitLine[], entnahme: readonly number[], satzSteuer: Cents, base: Cents, betriebNetto: Cents) {
   const nachNetto = (zeilen: readonly number[]) =>
     zeilen.length === 0 ? 0 : roundHalfAwayFromZero((satzSteuer * sum(zeilen.map((i) => lines[i]!.net))) / base);
   const fest = entnahme.filter((i) => lines[i]!.tax !== undefined);
   const frei = entnahme.filter((i) => lines[i]!.tax === undefined);
   const steuer = sum(fest.map((i) => lines[i]!.tax!)) + nachNetto(frei);
-  const passt = fest.every((i) => innerhalb(lines[i]!.tax!, satzSteuer)) && innerhalb(steuer, satzSteuer);
+  const passt = fest.every((i) => innerhalb(lines[i]!.tax!, satzSteuer)) && innerhalb(steuer, satzSteuer) && (betriebNetto !== 0 || steuer === satzSteuer);
   if (fest.length === 0 || passt) return { fest, frei, steuer };
   return { fest: [], frei: [...entnahme], steuer: nachNetto(entnahme) };
 }
@@ -119,7 +120,7 @@ export function allocateSplitTax(lines: DocumentSplitLine[], amounts: DocumentRa
     // Riegel vor der Verteilung (#1976): Mit Entnahme hebt sich im Nenner ihres Anteils Plus und Minus auf, bei Netto 0
     // fiele die Steuer des Satzes still auf 0. Ohne Entnahme bleibt es beim bisherigen Verfahren über das ganze Netto.
     if (entnahme.length > 0 && gemischteVorzeichen(indexes.map((i) => lines[i]!.net))) continue;
-    const { fest, frei, steuer: entnahmeSteuer } = entnahmeAnteil(lines, entnahme, amount.tax, base);
+    const { fest, frei, steuer: entnahmeSteuer } = entnahmeAnteil(lines, entnahme, amount.tax, base, sum(betrieb.map((i) => lines[i]!.net)));
     for (const i of fest) result[i]!.tax = lines[i]!.tax!;
     for (const [gruppe, steuer] of [
       [betrieb, amount.tax - entnahmeSteuer],
