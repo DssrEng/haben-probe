@@ -1,7 +1,16 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { defaultRow, listKey, type SearchResult } from "../lib/combobox.ts";
 import { FeldEnde, feldEndeStil } from "./FeldEnde.tsx";
-import { aktionenId, mausBewegt, type OptionsAktion, type OptionsEintrag, type OptionsGruppe, type OptionsInhalt, Optionsliste, optionId } from "./Optionsliste.tsx";
+import {
+  aktionenId,
+  mausBewegt,
+  type OptionsAktion,
+  type OptionsEintrag,
+  type OptionsGruppe,
+  type OptionsInhalt,
+  Optionsliste,
+  optionId,
+} from "./Optionsliste.tsx";
 
 export interface ComboboxOption {
   key: string;
@@ -87,7 +96,12 @@ export function Combobox<T>({
   /** Seit dem Öffnen der Liste getippt */
   const [typed, setTyped] = useState(false);
   const [tastatur, setTastatur] = useState(false);
-  const klick = useKlickImFeld(open, freeText, () => setOpen(true), () => setTastatur(false));
+  const klick = useKlickImFeld(
+    open,
+    freeText,
+    () => setOpen(true),
+    () => setTastatur(false),
+  );
 
   const result: SearchResult<T> = open ? search() : { hits: [], total: 0 };
   const { hits, total } = result;

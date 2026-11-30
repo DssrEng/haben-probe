@@ -114,7 +114,7 @@ describe("Optionsliste", () => {
     ];
     const html = render(gruppen, { stueck: 4, aktiv: 0 });
     expect(html.match(/role="option"/g)).toHaveLength(4);
-    expect(html).toContain('id="l-0" role="option" tabindex="-1" aria-selected="false" aria-posinset="1" aria-setsize="2"');
+    expect(html).toContain('id="l-0" role="option" tabindex="-1" aria-selected="true" aria-posinset="1" aria-setsize="2"');
     expect(html).toContain('id="l-3" role="option" tabindex="-1" aria-selected="false" aria-posinset="2" aria-setsize="10"');
     expect(html).not.toContain("Weitere");
   });

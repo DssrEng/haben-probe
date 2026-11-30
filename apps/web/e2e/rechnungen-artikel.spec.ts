@@ -712,10 +712,8 @@ test("Kunde suchen und mit Tastatur oder Maus wählen (#359)", async () => {
 
   // Klick zeigt die Liste mit dem gewählten Kunden, die Maus wählt einen anderen
   await kunde.click();
-  // Steht der gewählte Kunde zweimal da (zuletzt verwendet und A bis Z), ist nur der erste gewählt
-  await expect(treffer.getByRole("option", { selected: true })).toContainText("Rheinpixel GmbH");
-  // Ein zuletzt verwendeter Kunde steht auch in A bis Z: zweimal in der Liste
-  await treffer.getByRole("option", { name: "Alpenblick Media AG" }).first().click();
+  await expect(treffer.locator(".combobox-option.gewaehlt")).toContainText("Rheinpixel GmbH");
+  await treffer.getByRole("option", { name: "Alpenblick Media AG" }).click();
   await expect(kunde).toHaveValue("Alpenblick Media AG · München");
 
   // Tab übernimmt den aktiven Treffer
@@ -1097,7 +1095,7 @@ test("Kunde weit hinten in einer langen Liste: Klick und Tab oder Enter wechseln
     const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
     await kunde.click();
     // Die Liste öffnet beim gewählten Kunden, auch wenn er weit unten steht
-    await expect(trefferliste(page).getByRole("option", { selected: true })).toBeInViewport();
+    await expect(trefferliste(page).locator(".combobox-option.gewaehlt")).toBeInViewport();
     await page.keyboard.press("Enter");
     await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
     await kunde.click();

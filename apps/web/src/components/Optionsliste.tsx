@@ -1,5 +1,6 @@
 import { type MouseEvent, type ReactNode, type UIEvent, useLayoutEffect, useRef, useState } from "react";
 import { type ListeEreignis, type ListeZustand, listeSchritt, type Zeile } from "../lib/optionsliste.ts";
+import { Aktionsleiste } from "./Aktionsleiste.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
 
 /** Ein Eintrag der Liste */
@@ -218,7 +219,16 @@ export function Optionsliste({
         </div>
       )}
       {hinweise}
-      <Aktionsleiste id={id} aktionen={aktionen} erste={anzahl} aktiv={aktiv} onWaehle={onWaehle} onUeberfahren={onUeberfahren} />
+      <Aktionsleiste
+        gruppeId={aktionenId(id)}
+        zeileId={(zeile) => optionId(id, zeile)}
+        aktionen={aktionen}
+        erste={anzahl}
+        aktiv={aktiv}
+        onWaehle={onWaehle}
+        // Wie die Zeilen: ein mousemove ohne Bewegung (Safari nach dem Rollen) zählt nicht
+        onUeberfahren={onUeberfahren && ((zeile, event) => mausBewegt(event) && onUeberfahren(zeile))}
+      />
     </div>
   );
 }
@@ -381,45 +391,4 @@ function useLage() {
     };
   }, []);
   return { ref, lage };
-}
-
-/** Die Fußzeile mit den Aktionen; die Zeilen zählen nach den Optionen weiter */
-function Aktionsleiste({
-  id,
-  aktionen,
-  erste,
-  aktiv,
-  onWaehle,
-  onUeberfahren,
-}: {
-  id: string;
-  aktionen: readonly OptionsAktion[];
-  erste: number;
-  aktiv: number;
-  onWaehle: (zeile: number) => void;
-  onUeberfahren: ((zeile: number) => void) | undefined;
-}) {
-  if (aktionen.length === 0) return null;
-  return (
-    <div id={aktionenId(id)} role="group" aria-label="Aktionen" className="optionsliste-fuss">
-      {aktionen.map((aktion, k) => {
-        const index = erste + k;
-        return (
-          // Den Fokus behält das Feld (aria-activedescendant); per Maus bleibt es ein Knopf
-          <button
-            key={aktion.key}
-            id={optionId(id, index)}
-            type="button"
-            tabIndex={-1}
-            className={index === aktiv ? "combobox-option optionsliste-aktion active" : "combobox-option optionsliste-aktion"}
-            onClick={() => onWaehle(index)}
-            onMouseMove={onUeberfahren && index !== aktiv ? (event) => mausBewegt(event) && onUeberfahren(index) : undefined}
-          >
-            <Icon name={aktion.icon} size={16} />
-            <span>{aktion.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
