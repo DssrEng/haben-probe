@@ -5,7 +5,7 @@ import { Select } from "./Select.tsx";
 import { Combobox } from "./Combobox.tsx";
 import { FieldIcon } from "./FieldEnd.tsx";
 
-const pencil = createElement(FieldIcon, { key: "stift", label: "Kontakt bearbeiten", icon: "settings", onClick: () => {} });
+const pencil = createElement(FieldIcon, { key: "pencil", label: "Kontakt bearbeiten", icon: "settings", onClick: () => {} });
 const link = createElement(FieldIcon, { key: "link", label: "Kontakt öffnen", icon: "external", onClick: () => {} });
 
 function renderSelect(icons?: ReturnType<typeof createElement>[]) {
