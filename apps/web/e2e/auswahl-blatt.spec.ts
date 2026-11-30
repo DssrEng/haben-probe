@@ -71,8 +71,8 @@ test.describe("Handy: Liste als Blatt von unten", () => {
       // Die Liste hat den Fokus, der gewählte Eintrag den Haken
       const liste = blatt.getByRole("listbox");
       await expect(liste).toBeFocused();
-      const gewaehlt = liste.getByRole("option", { selected: true });
-      await expect(gewaehlt).toHaveText(vorher ?? "");
+      // Den Wert zeigen Haken und Fettdruck (gewaehlt); aria-selected trägt nach APG der aktive Eintrag
+      await expect(blatt.locator(".combobox-option.gewaehlt")).toContainText(vorher ?? "");
       await expect(blatt.locator(".gewaehlt .optionsliste-haken")).toBeVisible();
       await ohneVerstoesse(page, blatt);
 

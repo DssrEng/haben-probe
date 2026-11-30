@@ -14,7 +14,7 @@ import {
   type OptionsAktion,
   zeilenMitAktionen,
 } from "./Optionsliste.tsx";
-import { feldnameVon, OptionsBlatt, useBlatt } from "./OptionsBlatt.tsx";
+import { OptionsBlatt, useBlatt } from "./OptionsBlatt.tsx";
 
 export interface AuswahlOption {
   value: string;

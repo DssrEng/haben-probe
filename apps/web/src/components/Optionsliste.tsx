@@ -186,7 +186,14 @@ export function Optionsliste({
     // Ein Klick in die Liste nimmt dem Feld nicht den Fokus, sonst schlösse sie vor dem Klick
     <div
       ref={ref}
-      className={["combobox-popup", imBlatt && "im-blatt", lage?.oben && "oben", haken && "optionsliste-mit-haken", tastatur && "optionsliste-tastatur", className]
+      className={[
+        "combobox-popup",
+        imBlatt && "im-blatt",
+        lage?.oben && "oben",
+        haken && "optionsliste-mit-haken",
+        tastatur && "optionsliste-tastatur",
+        className,
+      ]
         .filter(Boolean)
         .join(" ")}
       style={lage ? { maxHeight: lage.maxHeight, translate: lage.links ? `${lage.links}px 0` : undefined } : undefined}
