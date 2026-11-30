@@ -705,7 +705,7 @@ test("Schrift: gespeichert wird die Wahl, nie die Probe", async ({ browser }) =>
   await optionen.getByRole("option", { name: "Lora", exact: true }).click();
   await expect(knopf).toHaveText("Lora");
   await expect(knopf).toHaveAttribute("aria-expanded", "true");
-  await expect(optionen.getByRole("option", { name: "Lora", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(optionen.getByRole("option", { name: "Lora", exact: true })).toHaveClass(/\bgewaehlt\b/);
   const lora = await ruhigesBlatt(page);
   // Während der Probe speichern: Der Klick daneben schließt die Liste, gespeichert wird Lora
   await optionen.getByRole("option", { name: "Inter", exact: true }).hover();
