@@ -21,7 +21,18 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       await expect(preview).toContainText("Abziehbare Vorsteuer 9,50");
       await expect(preview).toContainText("Aufwand 109,50");
       await expect(page.getByLabel("Vorsteuer", { exact: true })).toHaveValue("19,00");
+      // Eine Betragszeile braucht der Beleg: „Entfernen“ fehlt an ihr und erscheint mit der zweiten (#2199)
+      const zeileEntfernen = page.getByRole("button", { name: /^Zeile \d+ entfernen$/ });
+      await expect(zeileEntfernen).toHaveCount(0);
       await page.getByRole("button", { name: "+ Steuersatz", exact: true }).click();
+      await expect(zeileEntfernen).toHaveCount(2);
+      // Mit 19 %, 7 % und 0 % hat jeder Satz eine Zeile: „+ Steuersatz“ fehlt und erscheint nach dem Entfernen wieder (#2233)
+      const steuersatz = page.getByRole("button", { name: "+ Steuersatz", exact: true });
+      await steuersatz.click();
+      await expect(page.getByLabel("Satz", { exact: true }).nth(2)).toHaveValue("0");
+      await expect(steuersatz).toHaveCount(0);
+      await page.getByRole("button", { name: "Zeile 3 entfernen" }).click();
+      await expect(steuersatz).toBeVisible();
       await page.getByLabel("Netto", { exact: true }).nth(1).fill("100,00");
       await page.getByText("Abweichend je Steuersatz", { exact: true }).click();
       const rateShare = page.getByLabel("Vorsteueranteil bei 7 % in %", { exact: true });

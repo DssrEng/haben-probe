@@ -40,11 +40,11 @@ Personalnummern vergibt Haben fortlaufend. Stammdaten lassen sich jederzeit änd
 
 ### Kein Lohn in Haben
 
-Rechnet Haben für eine Person einige Monate nicht ab, vermerkst du das auf ihrer Seite unter **Kein Lohn in Haben**: je Zeitraum den Grund, den ersten Monat und den letzten oder **Ohne Ende**. **Extern abgerechnet** gilt etwa nach dem Wechsel zur Kanzlei, **Ruhend, ohne Lohn** für Elternzeit oder unbezahlten Urlaub. Die Zeiträume dürfen sich nicht überschneiden. Im [Jahresabschluss](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) der GmbH und UG sperren diese Monate nicht, wenn Haben dort keine gültige Abrechnung hat; stattdessen steht ein Hinweis mit dem Vermerk unter **Offene Punkte**. Ein Entwurf oder eine ungebuchte Abrechnung im Zeitraum sperrt weiter. Eine externe Abrechnung prüft Haben nicht.
+Rechnet Haben für eine Person einige Monate nicht ab, vermerkst du das auf ihrer Seite unter **Kein Lohn in Haben**, bis zu 50 Zeiträume: je Zeitraum den Grund, den ersten Monat und den letzten oder **Ohne Ende**. **Extern abgerechnet** gilt etwa nach dem Wechsel zur Kanzlei, **Ruhend, ohne Lohn** für Elternzeit oder unbezahlten Urlaub. Die Zeiträume dürfen sich nicht überschneiden. Im [Jahresabschluss](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) der GmbH und UG sperren diese Monate nicht, wenn Haben dort keine gültige Abrechnung hat; stattdessen steht ein Hinweis mit dem Vermerk unter **Offene Punkte**. Ein Entwurf oder eine ungebuchte Abrechnung im Zeitraum sperrt weiter. Eine externe Abrechnung prüft Haben nicht.
 
 ## Monat abrechnen
 
-Wähle Monat und Jahr, trage den **Zahltag** ein und klicke **Monat abrechnen**. Für jeden Mitarbeiter, der im ganzen Monat beschäftigt ist und noch keine Abrechnung hat, entsteht ein Entwurf; ein geänderter Zahltag gilt auch für die Entwürfe, die der Monat schon hat, festgeschriebene Abrechnungen behalten ihren. Schon vor dem Abrechnen steht an jedem Namen, was voraussichtlich brutto und netto herauskommt. Wer sich nicht rechnen lässt, bekommt keinen Entwurf; der Grund steht an seinem Namen:
+Wähle Monat und Jahr rechts im Kopf (‹ und › blättern nach Monaten), trage den **Zahltag** ein und klicke **Monat abrechnen**. Für jeden Mitarbeiter, der im ganzen Monat beschäftigt ist und noch keine Abrechnung hat, entsteht ein Entwurf; ein geänderter Zahltag gilt auch für die Entwürfe, die der Monat schon hat, festgeschriebene Abrechnungen behalten ihren. Schon vor dem Abrechnen steht an jedem Namen, was voraussichtlich brutto und netto herauskommt. Wer sich nicht rechnen lässt, bekommt keinen Entwurf; der Grund steht an seinem Namen:
 
 | Grund | Bedeutung |
 | --- | --- |

@@ -1,9 +1,87 @@
 {
-  "id": "f6a766ee-ab59-417c-9ac5-35e5882ce822",
+  "id": "e4dc5a88-b14b-47a3-9b22-bdd63af18eb5",
   "prevId": "b7013899-0e94-4fef-8ffb-f3685743bb17",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.abschluss_vermerke": {
+      "name": "abschluss_vermerke",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "art": {
+          "name": "art",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "datum": {
+          "name": "datum",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "abschluss_vermerke_jahr_art": {
+          "name": "abschluss_vermerke_jahr_art",
+          "columns": [
+            {
+              "expression": "year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "art",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "abschluss_vermerke_art": {
+          "name": "abschluss_vermerke_art",
+          "value": "\"abschluss_vermerke\".\"art\" in ('ebilanz', 'hinterlegung')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.account": {
       "name": "account",
       "schema": "",
@@ -6430,13 +6508,6 @@
         },
         "erstattet_bezahltes": {
           "name": "erstattet_bezahltes",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "teilleistungen_13b": {
-          "name": "teilleistungen_13b",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

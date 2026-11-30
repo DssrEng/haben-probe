@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod/mini";
-import { entwurfNachAdresse, textInAdresse, zaehlerText } from "./ListenFilter.tsx";
+import { entwurfNachAdresse, grenzeText, textInAdresse, zaehlerText } from "./ListenFilter.tsx";
 
 describe("Zähler rechts in der Filterleiste (#1974)", () => {
   const buchungen = ["Buchung", "Buchungen"] as const;
@@ -13,6 +13,37 @@ describe("Zähler rechts in der Filterleiste (#1974)", () => {
   it("nennt mit Filter, wie viele von allen passen", () => {
     expect(zaehlerText(3, 9, buchungen)).toBe("3 von 9 Buchungen");
     expect(zaehlerText(0, 9, buchungen)).toBe("0 von 9 Buchungen");
+  });
+
+  it("nimmt nach „von“ den Dativ, wo er anders lautet", () => {
+    const belege = ["Beleg", "Belege", "Belegen"] as const;
+    expect(zaehlerText(6, 6, belege)).toBe("6 Belege");
+    expect(zaehlerText(1, 6, belege)).toBe("1 von 6 Belegen");
+    expect(zaehlerText(0, 1, belege)).toBe("0 von 1 Beleg");
+  });
+
+  it("schreibt große Zahlen mit Tausenderpunkt", () => {
+    expect(zaehlerText(1234, 1234, buchungen)).toBe("1.234 Buchungen");
+    expect(zaehlerText(12, 1234, buchungen)).toBe("12 von 1.234 Buchungen");
+  });
+
+  it("nimmt nach „von“ auch bei Umsätzen den Dativ", () => {
+    const umsaetze = ["Umsatz", "Umsätze", "Umsätzen"] as const;
+    expect(zaehlerText(10, 10, umsaetze)).toBe("10 Umsätze");
+    expect(zaehlerText(3, 10, umsaetze)).toBe("3 von 10 Umsätzen");
+    expect(zaehlerText(0, 1, umsaetze)).toBe("0 von 1 Umsatz");
+  });
+});
+
+describe("Grenze der Liste (#1974, wie die Belegliste in #2118)", () => {
+  const umsaetze = ["Umsatz", "Umsätze", "Umsätzen"] as const;
+
+  it("nennt, wie viele von allen Treffern die Liste zeigt", () => {
+    expect(grenzeText(500, 1234, umsaetze)).toBe("Angezeigt sind die ersten 500 von 1.234 Umsätzen. Suche und Filter finden auch die übrigen.");
+  });
+
+  it("nennt nur die Grenze, wenn die Zahl der Treffer unbekannt ist", () => {
+    expect(grenzeText(500, null, umsaetze)).toBe("Angezeigt sind die ersten 500 Umsätze. Suche und Filter finden auch die übrigen.");
   });
 });
 

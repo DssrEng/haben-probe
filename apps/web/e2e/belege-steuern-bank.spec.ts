@@ -440,6 +440,28 @@ test("Aufteilen mit zu viel verteilt: der Fehler am Betrag sagt, wie viel zu vie
   await panel.getByRole("button", { name: "Aufteilen" }).click();
   const form = panel.getByRole("form", { name: "Umsatz aufteilen" });
   const rows = form.locator(".split-row");
+  // Aufgeteilt wird in mindestens zwei Teile: „Entfernen“ fehlt an beiden und erscheint mit dem dritten (#2199)
+  const teilEntfernen = form.getByRole("button", { name: /^Teil \d+ entfernen$/ });
+  await expect(rows).toHaveCount(2);
+  await expect(teilEntfernen).toHaveCount(0);
+  await form.getByRole("button", { name: "+ Teil" }).click();
+  await expect(teilEntfernen).toHaveCount(3);
+  await form.getByRole("button", { name: "Teil 3 entfernen" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(teilEntfernen).toHaveCount(0);
+  // Bei 20 Teilen fehlt „+ Teil“, an seiner Stelle steht die Grenze; nach dem Entfernen eines Teils ist er wieder da (#2233)
+  const teil = form.getByRole("button", { name: "+ Teil" });
+  const grund = form.getByText("Höchstens 20 Teile.");
+  await expect(grund).toHaveCount(0);
+  for (let n = 2; n < 20; n++) await teil.click();
+  await expect(rows).toHaveCount(20);
+  await expect(teil).toHaveCount(0);
+  await expect(grund).toBeVisible();
+  await form.getByRole("button", { name: "Teil 20 entfernen" }).click();
+  await expect(teil).toBeVisible();
+  await expect(grund).toHaveCount(0);
+  for (let n = 19; n > 2; n--) await form.getByRole("button", { name: `Teil ${n} entfernen` }).click();
+  await expect(rows).toHaveCount(2);
   await rows.nth(0).locator("select").first().selectOption("privat");
   await rows.nth(0).getByLabel("Betrag").fill("-40,00");
   await rows.nth(1).locator("select").first().selectOption("privat");
@@ -588,7 +610,7 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   // Erst gebucht, dann weiter: waitForLoadState wartet nicht auf die Buchung, ohne sie fehlt der Vorschau der Bestand (#2192).
   // Das Panel springt danach zum nächsten offenen Umsatz; offen bleibt nur die Rate
-  await expect(page.getByRole("status").filter({ hasText: "1 Umsatz noch offen" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Filter" }).getByRole("link", { name: "Offen · 1", exact: true })).toBeVisible();
 
   // Liquiditätsvorschau (#1381): Bestand, aber noch keine Rate zugeordnet
   await go("/auswertungen/liquiditaet");
@@ -1178,6 +1200,10 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await page.waitForLoadState("networkidle");
   await expect(panel.getByText(/93,77/).first()).toBeVisible();
   await expect(panel.getByText("Beleg Etsy Ireland UC").first()).toBeVisible();
+  // Unter „Zugeordnet“ führt die Zuordnung zurück zum Beleg (#2187, Schritt 2)
+  await panel.getByRole("link", { name: `Beleg Etsy Ireland UC (ETSY-${year}-10)` }).click();
+  await page.waitForURL((url) => url.pathname === beleg);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Etsy Ireland UC");
 });
 
 test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export geht ohne Rückfrage durch (#1275)", async () => {
