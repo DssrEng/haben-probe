@@ -1,4 +1,5 @@
 import { allocateSplitTax, formatDecimal, formatEuro, parseEuro, type ExpenseCategory } from "@haben/core";
+import type { BetragsSatz } from "../lib/betragszeile.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { EigenesKontoWahl, passendesKonto, type OwnAccountChoice } from "./EigenesKontoWahl.tsx";
 import { Field } from "./Field.tsx";
@@ -10,7 +11,10 @@ import { Icon } from "./Icon.tsx";
  * laufend gegen die Beträge des Belegs geprüft.
  */
 
-type Rate = 1900 | 700 | 0;
+type Rate = BetragsSatz;
+
+/** Höchstzahl der Zeilen, wie `splits` in server/modules/belege/documents.ts */
+const MAX_ZEILEN = 50;
 
 export interface SplitRowState {
   key: number;
@@ -79,10 +83,8 @@ export function DocumentSplits({
   /** Steuer je Zeile: Vorsteuer, ohne Abzug Umsatzsteuer (#978), bei § 13b (#508) die selbst geschuldete Steuer */
   taxLabel?: string;
 }) {
-  const parsed = rows.map((row) => parseEuro(row.net || "0"));
   const lines = parseSplitRows(rows);
   const allocated = lines && amounts ? allocateSplitTax(lines, amounts) : null;
-  const rates = [...new Set([...(amounts ?? []).map((a) => a.taxRate), ...rows.map((r) => r.taxRate)])].sort((a, b) => b - a);
   // Anlagegüter werden über das Anlagenverzeichnis abgeschrieben und lassen sich nicht aufteilen
   const options = categories.filter((c) => c.value !== "anlage");
 
@@ -96,87 +98,128 @@ export function DocumentSplits({
         Zeile.
       </p>
       {rows.map((row, index) => (
-        <div className="document-split-row" key={row.key}>
-          <Field label={`Kategorie Zeile ${index + 1}`} error={error("kategorie", row.key)}>
-            {(control) => (
-              <CategoryCombobox
-                {...control}
-                categories={options}
-                value={row.category}
-                onChoose={(next) =>
-                  update(row.key, {
-                    category: next as ExpenseCategory | "",
-                    ownAccountId: passendesKonto(ownAccounts, next, row.ownAccountId),
-                  })
-                }
-              />
-            )}
-          </Field>
-          <Field label="Satz">
-            {(control) => (
-              <select {...control} value={row.taxRate} onChange={(e) => update(row.key, { taxRate: Number(e.target.value) as Rate })}>
-                <option value={1900}>19 %</option>
-                <option value={700}>7 %</option>
-                <option value={0}>0 %</option>
-              </select>
-            )}
-          </Field>
-          <Field label="Netto" hint={`${taxLabel} ${allocated ? formatDecimal(allocated[index]!.tax) : "–"}`} error={error("netto", row.key)}>
-            {(control) => (
-              <input
-                {...control}
-                className="amount"
-                inputMode="decimal"
-                value={row.net}
-                placeholder="0,00"
-                onChange={(e) => update(row.key, { net: e.target.value })}
-              />
-            )}
-          </Field>
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon btn-danger"
-            aria-label={`Zeile ${index + 1} der Aufteilung entfernen`}
-            disabled={rows.length <= 2}
-            onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
-          >
-            <Icon name="close" size={16} />
-          </button>
-          <EigenesKontoWahl
-            accounts={ownAccounts}
-            category={row.category}
-            value={row.ownAccountId}
-            onChange={(ownAccountId) => update(row.key, { ownAccountId })}
-            style={{ gridColumn: "1 / -1" }}
-          />
-        </div>
+        <SplitZeile
+          key={row.key}
+          row={row}
+          index={index}
+          categories={options}
+          ownAccounts={ownAccounts}
+          tax={allocated ? allocated[index]!.tax : null}
+          taxLabel={taxLabel}
+          error={error}
+          update={(patch) => update(row.key, patch)}
+          // Eine Aufteilung braucht zwei Zeilen: An ihnen fehlt „Entfernen“ (DESIGN.md, Gesperrte Knöpfe)
+          remove={rows.length > 2 ? () => onChange(rows.filter((r) => r.key !== row.key)) : null}
+        />
       ))}
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <button
-          type="button"
-          className="btn btn-dashed"
-          disabled={rows.length >= 50}
-          onClick={() => onChange([...rows, splitRow("", rows.at(-1)?.taxRate ?? 1900, "")])}
-        >
-          + Zeile
-        </button>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+        {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
+        {rows.length < MAX_ZEILEN ? (
+          <button type="button" className="btn btn-dashed" onClick={() => onChange([...rows, splitRow("", rows.at(-1)?.taxRate ?? 1900, "")])}>
+            + Zeile
+          </button>
+        ) : (
+          <p className="small muted" style={{ margin: 0 }}>
+            Höchstens {MAX_ZEILEN} Zeilen.
+          </p>
+        )}
         <button type="button" className="btn" onClick={onDissolve}>
           Aufteilung aufheben
         </button>
       </div>
-      <ul className="small" aria-live="polite" style={{ margin: 0, paddingLeft: 20 }}>
-        {rates.map((rate) => {
-          const target = amounts?.find((a) => a.taxRate === rate)?.net ?? 0;
-          const sum = rows.reduce((s, row, i) => (row.taxRate === rate ? s + (parsed[i] ?? 0) : s), 0);
-          const rest = target - sum;
-          return (
-            <li key={rate}>
-              {percent(rate)}: Zeilen {formatEuro(sum)} von {formatEuro(target)} netto
-              {amounts === null ? "" : rest === 0 ? " · stimmt" : rest > 0 ? ` · noch ${formatEuro(rest)} zu verteilen` : ` · ${formatEuro(-rest)} zu viel`}
-            </li>
-          );
-        })}
-      </ul>
+      <SummenJeSatz rows={rows} amounts={amounts} />
     </fieldset>
+  );
+}
+
+/** Summe der Zeilen je Satz gegen das Netto des Belegs, mit dem Rest, der noch zu verteilen ist */
+function SummenJeSatz({ rows, amounts }: { rows: SplitRowState[]; amounts: { taxRate: Rate; net: number }[] | null }) {
+  const parsed = rows.map((row) => parseEuro(row.net || "0"));
+  const rates = [...new Set([...(amounts ?? []).map((a) => a.taxRate), ...rows.map((r) => r.taxRate)])].sort((a, b) => b - a);
+  return (
+    <ul className="small" aria-live="polite" style={{ margin: 0, paddingLeft: 20 }}>
+      {rates.map((rate) => {
+        const target = amounts?.find((a) => a.taxRate === rate)?.net ?? 0;
+        const sum = rows.reduce((s, row, i) => (row.taxRate === rate ? s + (parsed[i] ?? 0) : s), 0);
+        const rest = target - sum;
+        return (
+          <li key={rate}>
+            {percent(rate)}: Zeilen {formatEuro(sum)} von {formatEuro(target)} netto
+            {amounts === null ? "" : rest === 0 ? " · stimmt" : rest > 0 ? ` · noch ${formatEuro(rest)} zu verteilen` : ` · ${formatEuro(-rest)} zu viel`}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Eine Zeile der Aufteilung: Kategorie, Satz, Netto mit der anteiligen Steuer, Entfernen und das eigene Sachkonto */
+function SplitZeile({
+  row,
+  index,
+  categories,
+  ownAccounts,
+  tax,
+  taxLabel,
+  error,
+  update,
+  remove,
+}: {
+  row: SplitRowState;
+  index: number;
+  categories: { value: string; label: string }[];
+  ownAccounts: OwnAccountChoice[];
+  /** Anteilige Steuer der Zeile; null, solange eine Zeile oder ein Betrag des Belegs nicht lesbar ist */
+  tax: number | null;
+  taxLabel: string;
+  error: (feld: "kategorie" | "netto", key: number) => string | undefined;
+  update: (patch: Partial<SplitRowState>) => void;
+  /** null: Die Zeile lässt sich nicht entfernen, der Knopf fehlt */
+  remove: (() => void) | null;
+}) {
+  return (
+    <div className="document-split-row">
+      <Field label={`Kategorie Zeile ${index + 1}`} error={error("kategorie", row.key)}>
+        {(control) => (
+          <CategoryCombobox
+            {...control}
+            categories={categories}
+            value={row.category}
+            onChoose={(next) =>
+              update({
+                category: next as ExpenseCategory | "",
+                ownAccountId: passendesKonto(ownAccounts, next, row.ownAccountId),
+              })
+            }
+          />
+        )}
+      </Field>
+      <Field label="Satz">
+        {(control) => (
+          <select {...control} value={row.taxRate} onChange={(e) => update({ taxRate: Number(e.target.value) as Rate })}>
+            <option value={1900}>19 %</option>
+            <option value={700}>7 %</option>
+            <option value={0}>0 %</option>
+          </select>
+        )}
+      </Field>
+      <Field label="Netto" hint={`${taxLabel} ${tax === null ? "–" : formatDecimal(tax)}`} error={error("netto", row.key)}>
+        {(control) => (
+          <input {...control} className="amount" inputMode="decimal" value={row.net} placeholder="0,00" onChange={(e) => update({ net: e.target.value })} />
+        )}
+      </Field>
+      {remove && (
+        <button type="button" className="btn btn-ghost btn-icon btn-danger" aria-label={`Zeile ${index + 1} der Aufteilung entfernen`} onClick={remove}>
+          <Icon name="close" size={16} />
+        </button>
+      )}
+      <EigenesKontoWahl
+        accounts={ownAccounts}
+        category={row.category}
+        value={row.ownAccountId}
+        onChange={(ownAccountId) => update({ ownAccountId })}
+        style={{ gridColumn: "1 / -1" }}
+      />
+    </div>
   );
 }
