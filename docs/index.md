@@ -107,10 +107,10 @@ Gesendet wird direkt per ERiC an ELSTER oder, ganz ohne Hersteller-ID, über Mei
 [Umsatzsteuer-Voranmeldung](umsatzsteuer.md)
 </div>
 <div class="showcase-shot" markdown>
-![Voranmeldung September mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Voranmeldung September mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Voranmeldung September mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
-![Voranmeldung September mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Voranmeldung mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
+![Voranmeldung mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
+![Voranmeldung mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Voranmeldung mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER](screenshot-umsatzsteuer-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
 </div>
 

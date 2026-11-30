@@ -122,7 +122,10 @@ async function shotBeide(name: string, mobil = `${name}-mobil`) {
 
 const PROTOKOLL = { name: "Uebermittlungsprotokoll.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Übermittlungsprotokoll\n%%EOF\n") };
 
-/** Die Voranmeldung unter `href` (/umsatzsteuer/JJJJ-MM) als in Mein ELSTER abgegeben vermerken, am 8. des Folgemonats */
+/**
+ * Die Voranmeldung unter `href` (/umsatzsteuer/JJJJ-MM) als heute in Mein ELSTER abgegeben vermerken. Mit einem Tag vor
+ * der Frist stünde jede Zahllast seitdem als „nicht bezahlt“ in der Übersicht.
+ */
 async function voranmeldungVermerken(href: string) {
   await go(href);
   // Vermerken lässt sich nur ein gespeicherter Entwurf
@@ -133,10 +136,8 @@ async function voranmeldungVermerken(href: string) {
   }
   const vermerk = page.getByRole("form", { name: "Außerhalb von Haben abgegeben" });
   if (!(await vermerk.isVisible())) await page.locator('section[aria-labelledby="ust-vermerk"] > details > summary').click();
-  const [jahr, monat] = href.split("/").at(-1)!.split("-").map(Number);
-  await vermerk.getByLabel("Tag der Abgabe").fill(new Date(Date.UTC(jahr, monat, 8)).toISOString().slice(0, 10));
   // Jedes Transferticket gibt es nur einmal
-  await vermerk.getByLabel("Transferticket").fill(`et${jahr}${monat}k9m2q8w4x1z`);
+  await vermerk.getByLabel("Transferticket").fill(`et${href.replace(/\D/g, "")}k9m2q8w4x1z`);
   // Haben nimmt den Vermerk nur an, wenn Kz 83 laut Protokoll zur Voranmeldung passt; der Wert steht im Hinweis am Feld
   const kz83 = (await vermerk.textContent())?.match(/entsprechen \(([^)]*?)\s€\)/)?.[1];
   expect(kz83, "Kz 83 im Hinweis am Feld").toBeTruthy();
@@ -335,9 +336,8 @@ test("Beleg mit ausgelesenen Feldern", async () => {
 });
 
 test("Umsatzsteuer, Auswertungen und Archiv", async () => {
-  // Der Vormonat mit seinen Umsätzen, nicht der älteste offene Zeitraum, den /umsatzsteuer sonst zeigt
-  const [jahr, monat] = day(0).split("-").map(Number);
-  await go(`/umsatzsteuer/${new Date(Date.UTC(jahr, monat - 2, 1)).toISOString().slice(0, 7)}`);
+  // Der laufende Monat: Seine Frist liegt noch vor uns, und er hat Umsätze; /umsatzsteuer zeigt sonst den ältesten offenen
+  await go(`/umsatzsteuer/${day(0).slice(0, 7)}`);
   // Die Voranmeldung testweise gesendet: Verlauf mit Prüfung und Testübermittlung statt „Noch nichts geprüft“
   const elster = await ericSenden(page, "An ELSTER übermitteln");
   await elster.getByLabel("Zertifikats-PIN").fill("123456");
