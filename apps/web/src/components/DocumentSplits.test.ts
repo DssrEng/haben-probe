@@ -13,6 +13,18 @@ describe("Aufteilung im Belegformular (#1975)", () => {
   it("eine neue Zeile hat keine Beschreibung", () => {
     expect(parseSplitRows([splitRow("buero", 700, "10,00")])?.map((z) => z.description)).toEqual([""]);
   });
+
+  it("eine gespeicherte Entnahme behält beim Speichern ihre Steuer, solange Satz und Netto bleiben (#1975)", () => {
+    // 25 % von 11,92 € brutto: 2,98 € Entnahme mit 0,48 € Steuer (Anteil an der Steuer). Nach Netto verteilt wären es
+    // 1,90 € × 2,50 / 10,02 = 0,47 €; ohne die Steuer verschöbe das bloße Speichern die Vorsteuer um einen Cent
+    const telefon = splitRow("telefon", 1900, "7,52", "", "Telefon", 142);
+    const entnahme = splitRow("privatentnahme", 1900, "2,50", "", "", 48);
+    expect(parseSplitRows([telefon, entnahme])?.map((z) => z.tax)).toEqual([null, 48]);
+    // Geändertes Netto oder anderer Satz: Haben verteilt die Steuer wieder nach Netto
+    expect(parseSplitRows([telefon, { ...entnahme, net: "2,60" }])?.[1]?.tax).toBeNull();
+    expect(parseSplitRows([telefon, { ...entnahme, taxRate: 700 }])?.[1]?.tax).toBeNull();
+    expect(parseSplitRows([telefon, { ...entnahme, category: "telefon" }])?.[1]?.tax).toBeNull();
+  });
 });
 
 describe("Entfernen in der Aufteilung (#2199)", () => {

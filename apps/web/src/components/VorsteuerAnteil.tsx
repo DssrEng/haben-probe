@@ -2,6 +2,7 @@ import {
   abziehbarerAnteil,
   abziehbareSteuer,
   betrieblicherAnteil,
+  bruttoAnteile,
   formatEuro,
   formatHundredths,
   gespeicherterAnteil,
@@ -119,13 +120,19 @@ export function VorsteuerAnteil(props: Props) {
     ? { deductible: rows.reduce((sum, row) => sum + (row.net ?? 0) + (row.tax ?? 0), 0), excluded: 0, cost: 0 }
     : rows.reduce(
         (sum, row) => {
-          const tax = betrieblicherAnteil(row.tax ?? 0, privat);
+          // Neu gebucht wird der Privatanteil vom Brutto (bruttoAnteile, #1975); ein festgeschriebener Beleg mit Prozentsatz
+          // ist mit Netto und Steuer je für sich gerundet gebucht. Die Steuer ist bei beiden dieselbe
+          const betrieb =
+            booked && privat !== 0
+              ? { net: betrieblicherAnteil(row.net ?? 0, privat), tax: betrieblicherAnteil(row.tax ?? 0, privat) }
+              : bruttoAnteile({ net: row.net ?? 0, tax: row.tax ?? 0 }, privat).business;
+          const tax = betrieb.tax;
           const share = zeilenAnteil(props, row.vorsteuerAnteil);
           const deductible = abziehbareSteuer(tax, share);
           return {
             deductible: sum.deductible + deductible,
             excluded: sum.excluded + tax - deductible,
-            cost: sum.cost + betrieblicherAnteil(row.net ?? 0, privat) + tax - deductible,
+            cost: sum.cost + betrieb.net + tax - deductible,
           };
         },
         { deductible: 0, excluded: 0, cost: 0 },
