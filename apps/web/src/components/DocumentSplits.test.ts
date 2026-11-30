@@ -38,3 +38,33 @@ describe("Entfernen in der Aufteilung (#2199)", () => {
     expect(html(3)).not.toMatch(/<button[^>]*disabled[^>]*Aufteilung entfernen/);
   });
 });
+
+describe("+ Zeile bei der Höchstzahl (#2233)", () => {
+  const html = (zeilen: number) =>
+    renderToStaticMarkup(
+      createElement(DocumentSplits, {
+        rows: Array.from({ length: zeilen }, () => splitRow("buero", 1900, "1,00")),
+        amounts: [{ taxRate: 1900, net: 100 * zeilen, tax: 19 * zeilen }],
+        categories: [{ value: "buero", label: "Bürobedarf" }],
+        disabled: false,
+        onChange: () => undefined,
+        onDissolve: () => undefined,
+      }),
+    );
+  const knopf = (markup: string) => markup.match(/<button[^>]*>\+ Zeile<\/button>/)?.[0] ?? "";
+
+  it("bei 50 Zeilen gesperrt und zeigt per aria-describedby auf den sichtbaren Grund", () => {
+    const markup = html(50);
+    const id = knopf(markup).match(/aria-describedby="([^"]+)"/)?.[1];
+    expect(knopf(markup)).toMatch(/disabled/);
+    expect(id).toBeTruthy();
+    expect(markup).toContain(`id="${id}"`);
+    expect(markup.match(new RegExp(`id="${id}"[^>]*>([^<]*)<`))?.[1]).toBe("Höchstens 50 Zeilen.");
+  });
+
+  it("darunter frei, ohne den Satz", () => {
+    const markup = html(49);
+    expect(knopf(markup)).not.toMatch(/disabled|aria-describedby/);
+    expect(markup).not.toContain("Höchstens 50 Zeilen.");
+  });
+});
