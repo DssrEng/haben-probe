@@ -191,6 +191,10 @@ describe("tryParseEInvoiceXml", () => {
       error: "Rechnungsnummer fehlt in der E-Rechnung",
     });
   });
+
+  it("gibt nur EInvoiceParseError als Wert zurück, andere Fehler (etwa kein String aus JavaScript) wirft es weiter", () => {
+    expect(() => tryParseEInvoiceXml(null as unknown as string)).toThrow(TypeError);
+  });
 });
 
 describe("Zahlungsbedingungen (BT-20)", () => {
