@@ -175,4 +175,18 @@ describe.skipIf(!testDatabaseUrl)("Fällige Freigaben: Öffnen der Voranmeldung,
     expect(await zwischenkonto()).toBe(0);
     expect((await guard.settingsLocks("2027-01-05")).kleinunternehmer).toBeNull();
   });
+
+  it("mit Lesezugriff (Steuerberatung) bucht das Öffnen nichts und warnt, was aussteht", async () => {
+    await firma();
+    amTag("2026-12-10");
+    const { id } = await beleg({ datum: "2026-12-10", von: "2027-01-01", bis: "2027-01-31" });
+    amTag("2027-02-10");
+    const { runReadOnly } = await import("../../db/actor.ts");
+    const meldungen = await runReadOnly(() => umsatzsteuer.freigabenVorDerVoranmeldung("2027-02-10"));
+    expect(meldungen).toEqual([expect.objectContaining({ tone: "warn", text: expect.stringMatching(/^1 fällige Umbuchung .* steht noch aus/) })]);
+    expect(await freigaben(id)).toEqual([]);
+    // Der Inhaber öffnet sie: gebucht, keine Warnung mehr
+    expect(await umsatzsteuer.freigabenVorDerVoranmeldung("2027-02-10")).toEqual([]);
+    expect(await runReadOnly(() => umsatzsteuer.freigabenVorDerVoranmeldung("2027-02-10"))).toEqual([]);
+  });
 });

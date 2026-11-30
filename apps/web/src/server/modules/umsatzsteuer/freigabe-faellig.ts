@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { withActor } from "../../db/actor.ts";
+import { isReadOnly, withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { datumGesperrt, openBooks } from "../buchhaltung/index.ts";
 import { type Gesperrt, jahrGeschlossen } from "./freigabe-journal.ts";
@@ -60,13 +60,12 @@ async function kandidaten(q: Db | Tx, leistungAb: string, beginntBis: string | n
  * Fehler an einem Beleg hält die übrigen nicht auf; er steht in `fehler` und kommt beim nächsten Lauf wieder dran.
  */
 export async function runDueFreigaben(heute: string, actor = "system:freigaben"): Promise<{ gebucht: number; fehler: string[] }> {
-  const vorjahr = `${Number(heute.slice(0, 4)) - 1}-01-01`;
   let gebucht = 0;
   const fehler: string[] = [];
-  for (const id of await kandidaten(db, vorjahr, heute)) {
+  for (const id of await kandidaten(db, vorjahrVon(heute), heute)) {
     try {
       // Erst ohne Sperre nachsehen: Die meisten Kandidaten sind längst freigegeben, und der Lauf kommt jede Stunde
-      if (!(await db.transaction(async (tx) => await freigabenAusstehend(tx, id, heute, await gesperrtIn(tx))))) continue;
+      if (!(await steht(id, heute))) continue;
       gebucht += await withActor(actor, async (tx) => {
         // Wie eine Zuordnung (documentBooking): Zwei gleichzeitige Wege dürfen dieselbe Freigabe nicht zweimal buchen
         await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.id, id)).for("update");
@@ -79,6 +78,12 @@ export async function runDueFreigaben(heute: string, actor = "system:freigaben")
   return { gebucht, fehler };
 }
 
+/** Erster Tag des Vorjahres: Leistungen, die davor endeten, hätte der Lauf längst freigegeben */
+const vorjahrVon = (heute: string) => `${Number(heute.slice(0, 4)) - 1}-01-01`;
+
+/** Steht für den Beleg bis `heute` eine Freigabe aus? Ohne Sperre und ohne Buchung */
+const steht = (id: string, heute: string) => db.transaction(async (tx) => await freigabenAusstehend(tx, id, heute, await gesperrtIn(tx)));
+
 /** Tage, an denen sich nicht buchen lässt (datumGesperrt), im eingestellten Kontenrahmen */
 async function gesperrtIn(tx: Tx): Promise<Gesperrt> {
   const books = await openBooks(tx);
@@ -87,9 +92,22 @@ async function gesperrtIn(tx: Tx): Promise<Gesperrt> {
 
 /**
  * Vor dem Anzeigen der Voranmeldung und ihres Abgleichs: fällige Freigaben nachholen, falls der stündliche Lauf ausfiel,
- * wie er datiert auf ihren Tag. Was sich nicht buchen ließ, kommt als Meldung in die Vorprüfung. `lauf` nur für Tests.
+ * wie er datiert auf ihren Tag. Was sich nicht buchen ließ, kommt als Meldung in die Vorprüfung. Mit Lesezugriff
+ * (Steuerberatung) bucht Haben nichts, sondern warnt, was aussteht. `lauf` nur für Tests.
  */
 export async function freigabenVorDerVoranmeldung(heute: string, lauf = runDueFreigaben): Promise<PreflightIssue[]> {
+  if (isReadOnly()) {
+    let n = 0;
+    for (const id of await kandidaten(db, vorjahrVon(heute), heute)) if (await steht(id, heute)) n += 1;
+    if (n === 0) return [];
+    return [
+      {
+        tone: "warn",
+        text: `${n} fällige ${n === 1 ? "Umbuchung vom Zwischenkonto steht" : "Umbuchungen vom Zwischenkonto stehen"} noch aus; ihre Steuer fehlt in der Voranmeldung, bis der stündliche Lauf sie bucht oder der Inhaber die Voranmeldung öffnet.`,
+        link: "/belege",
+      },
+    ];
+  }
   const { fehler } = await lauf(heute);
   return fehler.map((text) => ({
     tone: "warn",
