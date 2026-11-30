@@ -1,5 +1,5 @@
 import { passkey } from "@better-auth/passkey";
-import { APIError, betterAuth, type BetterAuthOptions } from "better-auth";
+import { APIError, BASE_ERROR_CODES, betterAuth, type BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
@@ -8,6 +8,7 @@ import { INVITATION_HEADER, accountState, claimInvitation, linkInvitation, login
 import { limitAuthBody } from "./body-limit.ts";
 import { atomicAuthCallback, authDatabase, authDatabaseProxy, authTransaction, passwordChangeTransaction } from "./auth-transaction.ts";
 import { changePasswordRequest } from "./change-password.ts";
+import { PASSWORD_LOGIN_PATH, passkeyMinimumResponse, passwordLoginRequest } from "./passwort-anmeldung.ts";
 import { schema } from "./db/index.ts";
 import { env } from "./env.ts";
 import { oidcProvider, withoutProviderTokens } from "./oidc.ts";
@@ -68,6 +69,8 @@ function createAuth() {
       additionalFields: {
         role: { type: "string", input: false, required: false },
         lockedAt: { type: "date", input: false, required: false },
+        // Für die Oberfläche in der Sitzung; schalten nur über PASSWORD_LOGIN_PATH (passwort-anmeldung.ts) oder Zugänge
+        passwordLoginDisabledAt: { type: "date", input: false, required: false },
       },
     },
     ...authHooks(sso),
@@ -139,6 +142,9 @@ function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHoo
             // Ein gesperrter Zugang bekommt keine Sitzung, auch nicht mit Passkey
             const state = await accountState(session.userId, authDatabase());
             if (!state?.role || state.locked) throw forbidden("Dieser Zugang ist gesperrt.");
+            // Nur mit Passkey (#2280): erst nach der Prüfung des Passworts und mit derselben Antwort wie bei einem falschen,
+            // damit die Antwort nicht verrät, ob es stimmte; auch vor einem späteren zweiten Schritt
+            if (state.passwordLoginDisabled && ctx?.path === "/sign-in/email") throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
             return { data: { ...session, oidcIssuer: null, ssoRole: null, ssoCheckedAt: null, ssoExpiresAt: null } };
           },
           // Jede Anmeldung steht im Audit-Log, mit der wirksamen Rolle und Art
@@ -193,9 +199,10 @@ async function handleAuthRequest(request: Request): Promise<Response> {
   if (ssoOnly() && path === "/api/auth/callback/oidc") {
     return atomicAuthCallback(() => current.handler(request), { errorUrl: loginUrl, afterRejection: revokeRejectedIdentity });
   }
-  if (!ssoOnly() && request.method === "POST" && path.replace(/\/+$/, "") === "/api/auth/change-password") {
-    return changePasswordRequest(current, request);
-  }
+  const localPost = !ssoOnly() && request.method === "POST" ? path.replace(/\/+$/, "") : null;
+  if (localPost === "/api/auth/change-password") return changePasswordRequest(current, request);
+  if (localPost === PASSWORD_LOGIN_PATH) return passwordLoginRequest(current, request);
+  if (localPost === "/api/auth/passkey/delete-passkey") return passkeyMinimumResponse(() => current.handler(request));
   return current.handler(request);
 }
 

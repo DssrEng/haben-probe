@@ -35,6 +35,8 @@ export async function prepareLocalOwner(client: postgres.Sql, request: LocalOwne
     if (passwordHash && credential) await tx`update account set password=${passwordHash}, updated_at=now() where id=${credential.id}`;
     else if (passwordHash)
       await tx`insert into account(id,account_id,provider_id,user_id,password) values(${randomUUID()},${request.userId},'credential',${request.userId},${passwordHash})`;
+    // Notausgang für „Nur mit Passkey anmelden“ (#2280), etwa nach verlorenen Geräten oder einem Umzug auf eine andere Domain
+    if (passwordHash) await tx`update "user" set password_login_disabled_at=null where id=${request.userId}`;
     await tx`delete from session`;
     return { applied: true, passwordRequired: false };
   });
