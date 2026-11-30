@@ -350,6 +350,14 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   await expect(feld).toHaveAttribute("aria-expanded", "true");
   await expect(feld).toHaveAttribute("aria-activedescendant", /.+/);
   expect(await ring()).toBe("none");
+  // Noch ohne Taste ist der aktive Treffer der gewählte Kunde (fett) und ungetönt: Getönt ist nur, was die Maus überfährt
+  const flaeche = (id: string) => page.locator(`[id="${id}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).backgroundColor);
+  const zeilen = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
+  const gewaehlt = (await feld.getAttribute("aria-activedescendant"))!;
+  const daneben = (await zeilen.evaluateAll((alle, aktiv) => alle.map((zeile) => zeile.id).filter((id) => id !== aktiv), gewaehlt))[0]!;
+  await page.locator(`[id="${daneben}"]`).hover();
+  expect(await flaeche(gewaehlt)).toBe("rgba(0, 0, 0, 0)");
+  expect(await flaeche(daneben)).not.toBe("rgba(0, 0, 0, 0)");
   await feld.press("ArrowDown");
   expect(await ring()).toBe("solid");
   // Überfährt die Maus einen anderen Treffer, bleibt der aktive bei der Tastatur (#359) und behält den Ring: Er zeigt, was
