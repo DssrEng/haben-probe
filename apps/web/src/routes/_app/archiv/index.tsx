@@ -1,5 +1,6 @@
 import { currentYear } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { z } from "zod/mini";
 import { ArchiveFiles } from "../../../components/archiv/ArchiveFiles.tsx";
 import { DatevBookings } from "../../../components/archiv/DatevBookings.tsx";
@@ -76,6 +77,16 @@ const VIEWS = [
 function ArchivePage() {
   const data = Route.useLoaderData();
   const search = Route.useSearch();
+  const reiter = useRef<HTMLElement>(null);
+  // Am Handy rollen die Reiter seitlich: Der gewählte rückt ins Bild, auch per Link, Neuladen oder Zurück geöffnet
+  useEffect(() => {
+    const nav = reiter.current;
+    const gewaehlt = nav?.children[VIEWS.findIndex((view) => view.value === data.view)];
+    if (!nav || !gewaehlt) return;
+    const rahmen = nav.getBoundingClientRect();
+    const { left, right } = gewaehlt.getBoundingClientRect();
+    nav.scrollLeft += right > rahmen.right ? right - rahmen.right : left < rahmen.left ? left - rahmen.left : 0;
+  }, [data.view]);
   return (
     <>
       <div className="page-head">
@@ -85,7 +96,7 @@ function ArchivePage() {
         </div>
       </div>
       {/* Reiter: Jede Ansicht hat eigene Spalten, Aktionen und eine eigene Adresse (DESIGN.md › Filter über Listen) */}
-      <nav className="tabs" aria-label="Bereich wählen">
+      <nav ref={reiter} className="tabs" aria-label="Bereich wählen">
         {VIEWS.map((view) => (
           <Link
             key={view.value}
