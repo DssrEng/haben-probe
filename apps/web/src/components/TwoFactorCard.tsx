@@ -1,3 +1,4 @@
+import { getRouteApi } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { authClient } from "../lib/auth-client.ts";
 import { checkTwoFactorError } from "../lib/two-factor.ts";
@@ -10,9 +11,12 @@ import { RecoveryCodes } from "./RecoveryCodes.tsx";
 import { TwoFactorSetup } from "./TwoFactorSetup.tsx";
 import "./two-factor.css";
 
+const app = getRouteApi("/_app");
+
 type Action = "enable" | "codes" | "disable";
 export function TwoFactorCard() {
   const { data, isPending, error } = authClient.useSession();
+  const { user } = app.useRouteContext();
   const [action, setAction] = useState<Action | null>(null);
   const [setup, setSetup] = useState<{ totpURI: string; backupCodes: string[] } | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -42,38 +46,46 @@ export function TwoFactorCard() {
         />
       ) : (
         <div className="stack">
-          <p>{enabled ? "Der zusätzliche Schutz ist aktiviert." : "Der zusätzliche Schutz ist noch nicht aktiviert."}</p>
+          <p>
+            {enabled
+              ? "Der zusätzliche Schutz ist aktiviert."
+              : user.nurPasskey
+                ? "Die Anmeldung mit Passwort ist für diesen Zugang abgeschaltet. Ein zusätzlicher Code ist erst nötig, wenn du Passwörter wieder zulässt."
+                : "Der zusätzliche Schutz ist noch nicht aktiviert."}
+          </p>
           {codes && <RecoveryCodes codes={codes} />}
-          <div className="actions">
-            {enabled ? (
-              <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    setCodes(null);
-                    setAction("codes");
-                  }}
-                >
-                  Neue Wiederherstellungscodes
+          {(enabled || !user.nurPasskey) && (
+            <div className="actions">
+              {enabled ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setCodes(null);
+                      setAction("codes");
+                    }}
+                  >
+                    Neue Wiederherstellungscodes
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => {
+                      setCodes(null);
+                      setAction("disable");
+                    }}
+                  >
+                    Authenticator entfernen
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={() => setAction("enable")}>
+                  Authenticator einrichten
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  onClick={() => {
-                    setCodes(null);
-                    setAction("disable");
-                  }}
-                >
-                  Authenticator entfernen
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn btn-primary" onClick={() => setAction("enable")}>
-                Authenticator einrichten
-              </button>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -142,6 +142,8 @@ describe.skipIf(!testDatabaseUrl)("Authenticator (Postgres)", () => {
     expect((await factor("verify-totp", { code: code(data.totpURI) }, second)).status).toBe(401);
     expect((await factor("verify-totp", { code: code(data.totpURI, 1) }, second)).status).toBe(401);
     expect((await factor("verify-backup-code", { code: data.backupCodes[0], trustDevice: true }, second)).status).toBe(403);
+    expect((await factor("verify-backup-code", { code: data.backupCodes[0], disableSession: true }, second)).status).toBe(403);
+    expect((await factor("enable", { password, method: "otp" }, cookieOf(verified.headers))).status).toBe(403);
   });
 
   it("verbraucht einen Wiederherstellungscode auch parallel nur einmal und kann die übrigen ersetzen", async () => {
@@ -150,6 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Authenticator (Postgres)", () => {
     const b = cookieOf((await signIn()).headers);
     const results = await Promise.all([a, b].map((cookie) => factor("verify-backup-code", { code: data.backupCodes[0] }, cookie)));
     expect(results.map((r) => r.status).sort()).toEqual([200, 401]);
+    expect(await database`select method from user_logins order by id desc limit 1`).toEqual([{ method: "wiederherstellungscode" }]);
     const cookie = cookieOf(results.find((r) => r.ok)!.headers);
     expect((await session(cookie))?.session.twoFactorVerified).toBe(true);
     const renewed = await factor("generate-backup-codes", { password }, cookie);
@@ -163,6 +166,14 @@ describe.skipIf(!testDatabaseUrl)("Authenticator (Postgres)", () => {
     expect(await database`select id from session`).toHaveLength(0);
     expect(await database`select id from two_factor`).toHaveLength(0);
     expect(await (await signIn()).json()).not.toHaveProperty("twoFactorRedirect");
+  });
+
+  it("verrät bei abgeschalteter Passwort-Anmeldung (#2280) keinen zweiten Schritt", async () => {
+    await active();
+    await database`update "user" set password_login_disabled_at = now()`;
+    const response = await signIn();
+    expect(response.status).toBe(401);
+    expect(await response.json()).not.toHaveProperty("twoFactorRedirect");
   });
 
   it("behält Fehlversuche über neue Herausforderungen hinweg und sperrt nach zehn falschen Codes", async () => {

@@ -1,4 +1,4 @@
-import { APIError, type BetterAuthOptions } from "better-auth";
+import { APIError, BASE_ERROR_CODES, type BetterAuthOptions } from "better-auth";
 import { eq } from "drizzle-orm";
 import { accountState, loginMethod, recordLogin } from "./anmeldung.ts";
 import { authDatabase, authTransaction } from "./auth-transaction.ts";
@@ -17,8 +17,11 @@ export function sessionHooks(sso: boolean): SessionHooks {
           if (!ctx?.path?.startsWith("/callback/")) throw forbidden("Eine Anmeldung ist nur über SSO möglich.");
           return { data: { ...session, ...(await confirmSsoSession(session.userId)) } };
         }
-        // Ein gesperrter Zugang bekommt keine Sitzung, auch nicht mit Passkey
         const state = await accountState(session.userId, authDatabase());
+        // Nur mit Passkey (#2280): erst nach der Prüfung des Passworts und mit derselben Antwort wie bei einem falschen,
+        // damit die Antwort nicht verrät, ob es stimmte, auch nicht über die Sperre; auch vor einem späteren zweiten Schritt
+        if (state?.passwordLoginDisabled && ctx?.path === "/sign-in/email") throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
+        // Ein gesperrter Zugang bekommt keine Sitzung, auch nicht mit Passkey
         if (!state?.role || state.locked) throw forbidden("Dieser Zugang ist gesperrt.");
         // Ein erfolgreich geprüfter Passkey schließt die Anmeldung ab; nur das Passwort benötigt einen zusätzlichen Code.
         // Entscheidung: https://github.com/Speicherstadt/haben/issues/2260#issuecomment-7286945724

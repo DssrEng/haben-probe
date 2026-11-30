@@ -23,6 +23,11 @@ export const user = pgTable(
     /** Gesperrt vom Inhaber: keine neue Sitzung, laufende sind gelöscht */
     lockedAt: timestamp("locked_at", { withTimezone: true }),
     twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+    /**
+     * „Nur mit Passkey anmelden“ (#2280): ab hier keine Anmeldung mit Passwort für diesen Zugang. Einschalten nur mit
+     * mindestens zwei Passkeys; der Trigger auf passkey hält sie, solange der Schalter an ist.
+     */
+    passwordLoginDisabledAt: timestamp("password_login_disabled_at", { withTimezone: true }),
   },
   // Genau ein Inhaber, auch bei zwei gleichzeitigen Einrichtungen
   (t) => [uniqueIndex("user_inhaber_single").on(t.role).where(sql`${t.role} = 'inhaber'`), check("user_role", sql`${t.role} in ('inhaber', 'steuerberatung')`)],
