@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
-import { ericSenden } from "./elster-senden.ts";
+import { ericSenden, vermerkKarte } from "./elster-senden.ts";
 
 /**
  * Die Bilder in README und Doku (docs/screenshot-*.png), aufgenommen mit den Daten, die app.spec.ts
@@ -120,23 +120,75 @@ async function shotBeide(name: string, mobil = `${name}-mobil`) {
   await page.setViewportSize(DESKTOP);
 }
 
+const PROTOKOLL = { name: "Uebermittlungsprotokoll.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Übermittlungsprotokoll\n%%EOF\n") };
+
+/** Die Voranmeldung unter `href` (/umsatzsteuer/JJJJ-MM) als in Mein ELSTER abgegeben vermerken, am 8. des Folgemonats */
+async function voranmeldungVermerken(href: string) {
+  await go(href);
+  // Vermerken lässt sich nur ein gespeicherter Entwurf
+  const speichern = page.getByRole("button", { name: "Entwurf speichern" });
+  if (await speichern.isEnabled()) {
+    await speichern.click();
+    await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  }
+  const vermerk = page.getByRole("form", { name: "Außerhalb von Haben abgegeben" });
+  if (!(await vermerk.isVisible())) await page.locator('section[aria-labelledby="ust-vermerk"] > details > summary').click();
+  const [jahr, monat] = href.split("/").at(-1)!.split("-").map(Number);
+  await vermerk.getByLabel("Tag der Abgabe").fill(new Date(Date.UTC(jahr, monat, 8)).toISOString().slice(0, 10));
+  // Jedes Transferticket gibt es nur einmal
+  await vermerk.getByLabel("Transferticket").fill(`et${jahr}${monat}k9m2q8w4x1z`);
+  // Haben nimmt den Vermerk nur an, wenn Kz 83 laut Protokoll zur Voranmeldung passt; der Wert steht im Hinweis am Feld
+  const kz83 = (await vermerk.textContent())?.match(/entsprechen \(([^)]*?)\s€\)/)?.[1];
+  expect(kz83, "Kz 83 im Hinweis am Feld").toBeTruthy();
+  await vermerk.getByLabel("Kz 83 laut Protokoll").fill(kz83!);
+  await vermerk.locator("input[type=file]").setInputFiles(PROTOKOLL);
+  await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
+  await bestaetigen(page, "Abgabe vermerken");
+  await expect(page.getByText(/Abgegeben .* \(vermerkt\)/).first()).toBeVisible();
+}
+
+const ERKLAERUNGEN = [
+  ["Anlage EÜR", "euer"],
+  ["Umsatzsteuererklärung", "ust"],
+  ["Einkommensteuererklärung", "est"],
+] as const;
+
+/** Die Jahreserklärung `titel` (etwa „Anlage EÜR 2025“) unter `href` als außerhalb von Haben abgegeben vermerken */
+async function erklaerungVermerken(href: string, titel: string) {
+  const art = ERKLAERUNGEN.find(([anfang]) => titel.startsWith(anfang))?.[1];
+  if (!art) return;
+  await go(href);
+  const jahr = Number(href.split("/").at(-1));
+  await (await vermerkKarte(page, art, jahr)).getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${titel} als abgegeben vermerken` });
+  await dialog.getByLabel("Transferticket", { exact: true }).fill(`et${art}${jahr}k9m2q8w4x`);
+  await dialog.getByLabel("Begründung", { exact: true }).fill("In Mein ELSTER abgegeben.");
+  await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 /**
- * Vermerkt die fälligen Voranmeldungen als abgegeben, damit die Übersicht im Bild keine verpasste Frist zeigt: Je
- * nach Tag des Laufs ist die des Vormonats schon überfällig. Erst nach dem Bild der Voranmeldung, das den Bereich zum
- * Übermitteln zeigt.
+ * Erledigt, was auf der Seite Fristen überfällig ist, damit die Übersicht im Bild keine verpasste Frist zeigt: Die
+ * Daten aus app.spec.ts reichen bis ins Vorjahr zurück, und abgegeben hat dort niemand etwas. Erst nach dem Bild der
+ * Voranmeldung, das den Bereich zum Übermitteln zeigt.
  */
-async function voranmeldungenVermerken() {
-  for (let runde = 0; runde < 3; runde++) {
-    await go("/");
-    const ueberfaellig = page.getByRole("listitem").filter({ hasText: /Voranmeldung .* senden/ }).filter({ hasText: "Überfällig" });
-    if ((await ueberfaellig.count()) === 0) return;
-    await ueberfaellig.first().getByRole("link").first().click();
-    await page.waitForLoadState("networkidle");
-    const vermerk = page.getByRole("form", { name: "Außerhalb von Haben abgegeben" });
-    await vermerk.getByLabel("Transferticket").fill("et7f3k9m2q8w4x1z");
-    await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
-    await bestaetigen(page, "Abgabe vermerken");
-    await expect(page.getByText(/Abgegeben .* \(vermerkt\)/)).toBeVisible();
+async function ueberfaelligeFristenErledigen() {
+  await go("/fristen");
+  const links = await page
+    .getByRole("region", { name: /^Überfällig/ })
+    .getByRole("link")
+    .evaluateAll((all) => all.map((a) => ({ href: a.getAttribute("href") ?? "", titel: a.textContent ?? "" })));
+  for (const { href, titel } of links) {
+    if (href.startsWith("/umsatzsteuer/")) await voranmeldungVermerken(href);
+    else if (href.startsWith("/jahreserklaerung/")) await erklaerungVermerken(href, titel);
+    else if (href.startsWith("/sv-meldeportal")) {
+      await go(href);
+      await page
+        .getByRole("form", { name: /^Abgabe vermerken: Beitragsnachweis/ })
+        .getByRole("button", { name: "Im Portal abgegeben" })
+        .click();
+      await page.waitForLoadState("networkidle");
+    }
   }
 }
 
@@ -283,8 +335,10 @@ test("Beleg mit ausgelesenen Feldern", async () => {
 });
 
 test("Umsatzsteuer, Auswertungen und Archiv", async () => {
+  // Der Vormonat mit seinen Umsätzen, nicht der älteste offene Zeitraum, den /umsatzsteuer sonst zeigt
+  const [jahr, monat] = day(0).split("-").map(Number);
+  await go(`/umsatzsteuer/${new Date(Date.UTC(jahr, monat - 2, 1)).toISOString().slice(0, 7)}`);
   // Die Voranmeldung testweise gesendet: Verlauf mit Prüfung und Testübermittlung statt „Noch nichts geprüft“
-  await go("/umsatzsteuer");
   const elster = await ericSenden(page, "An ELSTER übermitteln");
   await elster.getByLabel("Zertifikats-PIN").fill("123456");
   await elster.getByRole("button", { name: "Prüfen und testweise senden" }).click();
@@ -301,7 +355,7 @@ test("Umsatzsteuer, Auswertungen und Archiv", async () => {
 });
 
 test("Übersicht, am Desktop und am Handy", async () => {
-  await voranmeldungenVermerken();
+  await ueberfaelligeFristenErledigen();
   await go("/");
   await shotBeide("uebersicht", "mobil");
 });

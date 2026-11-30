@@ -167,6 +167,11 @@
     margin: 0 auto;
     border-radius: 1.4rem;
   }
+
+  /* „Am Handy“ zeigt dieselbe Übersicht wie das erste Bild der Seite am Handy: dort reicht der Text */
+  .showcase-phone {
+    display: none;
+  }
 }
 
 /* Das Bild des anderen Farbschemas bleibt aus (#only-light, #only-dark): display: block an den Bildern oben ist so
