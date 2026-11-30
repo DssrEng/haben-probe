@@ -253,4 +253,35 @@ describe.skipIf(!testDatabaseUrl)("Zahlung und Gebühr eines Zahlungsdienstleist
       ).toEqual(liste.some((t) => t.bankReference === "payout_1") ? ["payout_1"] : []);
     }
   }, 120_000);
+
+  it("lässt im Filter „Vorschlag“ an der Grenze den Partner ohne eigenen Vorschlag weg (#2248)", async () => {
+    // Die Kunden heißen verschieden, ihre Zahlungen bleiben ohne Vorschlag; die Gebühren („Stripe“) lernen aus zwei gebuchten
+    const stripe = await stripeMitPaaren(512);
+    const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
+    const gebucht = await sql<{ id: string; amount: number }[]>`select id, amount from bank_transactions
+      where bank_reference in ('txn_510-gebuehr', 'txn_511-gebuehr')`;
+    for (const t of gebucht) await bank.allocate(actor, { kind: "gebuehren", transactionId: t.id, amount: t.amount });
+    for (const richtung of bank.SORTIERRICHTUNGEN) {
+      const liste = await bank.umsatzauswahl(konto, "vorschlag", "", { feld: "betrag", richtung });
+      // 510 Gebühren und die Auszahlung haben einen Vorschlag, die Zahlungen nicht: Sie kommen auch an der Grenze nicht dazu
+      expect(
+        liste.filter((t) => t.hint !== "vorschlag").map((t) => t.bankReference),
+        richtung,
+      ).toEqual([]);
+      expect(liste, richtung).toHaveLength(bank.UMSATZ_LISTENLIMIT);
+      expect(await bank.listenGrenze([stripe.id], "vorschlag", "", liste.length), richtung).toEqual({ treffer: null, partner: false });
+    }
+  }, 120_000);
+
+  it("meldet im Filter „Vorschlag“ nachgeladene Partner an die Grenze, damit der Satz nicht „die ersten“ sagt (#2248)", async () => {
+    const stripe = await stripeMitPaaren(512, () => "Kunde");
+    const konto = [{ id: stripe.id, purpose: "zahlungsdienstleister" as const }];
+    const gebucht = await sql<{ id: string; amount: number }[]>`select id, amount from bank_transactions
+      where bank_reference in ('txn_510', 'txn_511', 'txn_510-gebuehr', 'txn_511-gebuehr')`;
+    for (const t of gebucht) await bank.allocate(actor, { kind: t.amount > 0 ? "privat" : "gebuehren", transactionId: t.id, amount: t.amount });
+    // Nach Betrag aufsteigend stehen die Gebühren vorn, ihre Zahlungen mit Vorschlag kommen an der Grenze dazu
+    const liste = await bank.umsatzauswahl(konto, "vorschlag", "", { feld: "betrag", richtung: "auf" });
+    expect(liste.length).toBeGreaterThan(bank.UMSATZ_LISTENLIMIT);
+    expect(await bank.listenGrenze([stripe.id], "vorschlag", "", liste.length)).toEqual({ treffer: null, partner: true });
+  }, 120_000);
 });
