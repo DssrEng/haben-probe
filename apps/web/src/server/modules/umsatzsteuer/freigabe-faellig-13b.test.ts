@@ -163,4 +163,17 @@ describe.skipIf(!testDatabaseUrl)("Freigaben nach § 13b in ein späteres Jahr e
     expect(await monate(2027, [1])).toEqual([leer13b]);
     expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
   });
+
+  it("Teilleistungen über zwei Jahreswechsel, das Jahr dazwischen abgeschlossen (SKR03, Soll): seine Teile kommen mit dem ersten offenen Tag", async () => {
+    await f.firma();
+    await sql`update company set journal_ab = 2025`;
+    amTag("2025-12-05");
+    // 14 Monate zu je 100,00 €: Dezember 2025 beim Buchen, 2026 und Januar 2027 warten auf den Lauf
+    await f.beleg({ datum: "2025-12-05", von: "2025-12-01", bis: "2027-01-31", netto: 140_000, teilleistungen: true });
+    await sql`insert into year_closings (year) values (2026)`;
+    expect(await faellige("2027-02-05")).toBe(1);
+    const teile = (n: number) => ({ ...leer13b, kz46: n * 10_000, kz47: n * 1_900, kz67: n * 1_900 });
+    expect([await f.monat(2025, 12), await f.monat(2026, 6), await f.monat(2027, 1), await f.monat(2027, 2)]).toEqual([teile(1), leer13b, teile(13), leer13b]);
+    expect(await f.parkstand()).toEqual({ ust: 0, vorsteuer: 0 });
+  });
 });
