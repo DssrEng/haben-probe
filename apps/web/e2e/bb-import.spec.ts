@@ -138,7 +138,7 @@ test("BuchhaltungsButler: Testlauf, Import und PDF im Archiv", async ({ browser 
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e', true)`;
       await tx`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size)
-        select voucher_id, 'xml', '127.xml', 'application/xml', 'e2e-2112-zweite-datei', 10 from lexoffice_voucher_files where filename = '127.pdf'`;
+        select voucher_id, 'xml', '127.xml', 'application/xml', encode(sha256('e2e-2112'::bytea), 'hex'), 10 from lexoffice_voucher_files where filename = '127.pdf'`;
     });
   } finally {
     await sql.end();
