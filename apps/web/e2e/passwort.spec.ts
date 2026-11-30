@@ -156,8 +156,9 @@ test("Nur mit Passkey anmelden: ab zwei Passkeys, meldet überall ab, Passwort a
     await expect(passkeys.getByRole("button", { name: "Entfernen" })).toHaveCount(0);
     // „Passwort ändern“ sagt, wann ein neues Passwort gilt (#2302)
     const passwortAendern = page.getByRole("region", { name: "Passwort ändern" });
-    const hinweis = passwortAendern.getByText(/Das neue Passwort gilt erst, wenn du sie unter Passkeys/);
+    const hinweis = passwortAendern.getByText(/Das neue Passwort gilt erst, wenn du oben unter Passkeys/);
     await expect(hinweis).toBeVisible();
+    await expect(passwortAendern.getByRole("button", { name: "Passwort ändern" })).toHaveAccessibleDescription(/Das neue Passwort gilt erst/);
     expect(await axeVerstoesse(page), "Sicherheit, nur Passkey").toEqual([]);
     await passkeys.getByRole("button", { name: "Passwort wieder zulassen" }).click();
     await expect(passkeys.getByText("Die Anmeldung mit Passwort geht wieder.")).toBeVisible();

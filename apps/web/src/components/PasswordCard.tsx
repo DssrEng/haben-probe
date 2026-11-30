@@ -1,5 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
-import type { FormEvent } from "react";
+import { type FormEvent, useId } from "react";
 import { authClient } from "../lib/auth-client.ts";
 import { PASSWORT_MIN } from "../lib/passwort.ts";
 import { useAction } from "../lib/use-action.ts";
@@ -20,6 +20,7 @@ export function PasswordCard() {
   const { busy, notice, run } = useAction();
   // „Nur mit Passkey anmelden“ (#2280): Der Wechsel geht weiter, das neue Passwort gilt aber erst nach dem Wiederzulassen (#2302)
   const { nurPasskey } = app.useRouteContext().user;
+  const hinweisId = useId();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,10 +48,10 @@ export function PasswordCard() {
       <p className="small muted">Beim Ändern des Passworts wirst du auf allen Geräten abgemeldet, auch in diesem Browser.</p>
       {nurPasskey && (
         // Ein Element: .banner ist ein Flex-Container und setzte Text und Hervorhebung sonst in Spalten
-        <div className="banner banner-info">
+        <div id={hinweisId} className="banner banner-info">
           <span>
-            Die Anmeldung mit Passwort ist abgeschaltet. Das neue Passwort gilt erst, wenn du sie unter Passkeys mit <strong>Passwort wieder zulassen</strong>{" "}
-            zulässt.
+            Die Anmeldung mit Passwort ist abgeschaltet. Das neue Passwort gilt erst, wenn du oben unter Passkeys <strong>Passwort wieder zulassen</strong>{" "}
+            wählst.
           </span>
         </div>
       )}
@@ -65,7 +66,7 @@ export function PasswordCard() {
           {(control) => <input {...control} name="confirmPassword" type="password" autoComplete="new-password" required />}
         </Field>
         <div className="actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy} aria-describedby={nurPasskey ? hinweisId : undefined}>
             Passwort ändern
           </button>
         </div>

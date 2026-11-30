@@ -18,11 +18,15 @@ describe("Passwort ändern bei „Nur mit Passkey anmelden“ (#2302)", () => {
     expect(html).toContain("Die Anmeldung mit Passwort ist abgeschaltet.");
     expect(html).toContain("<strong>Passwort wieder zulassen</strong>");
     // Der Wechsel bleibt möglich
-    expect(html).toMatch(/<button type="submit"[^>]*>Passwort ändern<\/button>/);
+    const knopf = html.match(/<button type="submit"[^>]*>Passwort ändern<\/button>/)?.[0];
+    expect(knopf).toBeDefined();
+    // Per Tab hört man den Hinweis am Knopf
+    expect(html).toContain(`id="${knopf?.match(/aria-describedby="([^"]+)"/)?.[1]}" class="banner banner-info"`);
     expect(html).not.toMatch(/<button type="submit"[^>]*disabled/);
   });
 
   it("schweigt, solange die Anmeldung mit Passwort offen ist", () => {
     expect(render(false)).not.toContain("Die Anmeldung mit Passwort ist abgeschaltet.");
+    expect(render(false).match(/<button type="submit"[^>]*>/)?.[0]).not.toContain("aria-describedby");
   });
 });
