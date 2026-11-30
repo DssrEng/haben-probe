@@ -135,13 +135,13 @@ test("Tastatur: hoch und runter in der Spalte, links und rechts wechseln sie, En
   await page.emulateMedia({ colorScheme: "light" });
   const button = await openPicker(page);
   const html = page.locator("html");
-  const aktiv = () => button.evaluate((el) => document.getElementById(el.getAttribute("aria-activedescendant") ?? "")?.textContent);
+  const activeText = () => button.evaluate((el) => document.getElementById(el.getAttribute("aria-activedescendant") ?? "")?.textContent);
   await button.focus();
   await button.press("Enter");
   const [colorColumn, modeColumn] = await columns(button);
-  expect(await aktiv()).toBe("Wald");
+  expect(await activeText()).toBe("Wald");
   await button.press("ArrowDown");
-  expect(await aktiv()).toBe("Ozean");
+  expect(await activeText()).toBe("Ozean");
   await expect(html).toHaveAttribute("data-theme", "ozean");
 
   // Rechts: in den Modus auf den gewählten, die Probe der Farbe endet
@@ -150,7 +150,7 @@ test("Tastatur: hoch und runter in der Spalte, links und rechts wechseln sie, En
   await expect(html).toHaveAttribute("data-theme", "wald");
   await button.press("ArrowDown");
   await button.press("ArrowDown");
-  expect(await aktiv()).toBe("Dunkel");
+  expect(await activeText()).toBe("Dunkel");
   await expect(html).toHaveAttribute("data-mode", "dark");
   await button.press("Enter");
   await expect(button).toHaveAttribute("aria-expanded", "true");
@@ -159,9 +159,9 @@ test("Tastatur: hoch und runter in der Spalte, links und rechts wechseln sie, En
 
   // Links zurück; ein Buchstabe springt, auch über die Spalten
   await button.press("ArrowLeft");
-  expect(await aktiv()).toBe("Wald");
+  expect(await activeText()).toBe("Wald");
   await button.press("g");
-  expect(await aktiv()).toBe("Graphit");
+  expect(await activeText()).toBe("Graphit");
   await expect(html).toHaveAttribute("data-theme", "graphit");
   await button.press("Escape");
   await expect(button).toHaveAttribute("aria-expanded", "false");
@@ -170,9 +170,9 @@ test("Tastatur: hoch und runter in der Spalte, links und rechts wechseln sie, En
 
   // Leertaste öffnet, Tab übernimmt die aktive Zeile und schließt
   await button.press(" ");
-  expect(await aktiv()).toBe("Wald");
+  expect(await activeText()).toBe("Wald");
   await button.press("End");
-  expect(await aktiv()).toBe("Graphit");
+  expect(await activeText()).toBe("Graphit");
   await button.press("Tab");
   await expect(button).toHaveAttribute("aria-expanded", "false");
   expect(await stored(page)).toEqual(["graphit", "dunkel"]);
@@ -288,8 +288,8 @@ for (const modeKey of ["hell", "dunkel"] as const) {
     expect(Math.abs(list.y + list.height - (field.y + field.height)), "Rahmen von Feld und Liste").toBeLessThanOrEqual(1);
     // Sichtbar endet das offene Feld am Ring um den Knopf (outline), nicht an seinem Rahmen
     const visible = await button.evaluate((el) => {
-      const stil = getComputedStyle(el);
-      const ring = stil.outlineStyle === "none" ? 0 : Number.parseFloat(stil.outlineWidth) + Number.parseFloat(stil.outlineOffset);
+      const styles = getComputedStyle(el);
+      const ring = styles.outlineStyle === "none" ? 0 : Number.parseFloat(styles.outlineWidth) + Number.parseFloat(styles.outlineOffset);
       return el.getBoundingClientRect().bottom + Math.max(0, ring);
     });
     expect(Math.abs(list.y + list.height - visible), "sichtbare Unterkante mit Ring").toBeLessThanOrEqual(1);

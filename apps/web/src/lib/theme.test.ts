@@ -170,16 +170,16 @@ describe("Probe und flüchtige Wahl über Gerätewechsel und andere Tabs (Befund
     vi.stubGlobal("document", { documentElement: { dataset } });
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => stored[key] ?? null,
-      setItem: (key: string, wert: string) => {
+      setItem: (key: string, value: string) => {
         if (writeThrows) throw new DOMException("voll", "QuotaExceededError");
-        stored[key] = wert;
+        stored[key] = value;
       },
     });
     vi.stubGlobal("window", {
       __habenTheme: headScript,
       matchMedia: () => ({ matches: false, addEventListener: (_: string, f: () => void) => device.push(f), removeEventListener: () => {} }),
-      addEventListener: (typ: string, f: () => void) => typ === "storage" && storage.push(f),
-      removeEventListener: (typ: string, f: () => void) => typ === "storage" && storage.splice(storage.indexOf(f), 1),
+      addEventListener: (type: string, f: () => void) => type === "storage" && storage.push(f),
+      removeEventListener: (type: string, f: () => void) => type === "storage" && storage.splice(storage.indexOf(f), 1),
     });
     const notify = (list: ((e?: unknown) => void)[], event?: unknown) => {
       for (const f of [...list]) f(event);
@@ -327,9 +327,9 @@ describe("tdd-review #2224: nicht gespeicherte Wahl beim Wechsel des Geräts", (
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => values[key] ?? null,
-      setItem: (key: string, wert: string) => {
+      setItem: (key: string, value: string) => {
         if (full) throw new DOMException("Quota", "QuotaExceededError");
-        values[key] = wert;
+        values[key] = value;
       },
     });
     theme.saveTheme("ozean");
@@ -354,7 +354,7 @@ describe("tdd-review #2224: nicht gespeicherte Wahl beim Wechsel des Geräts", (
       removeEventListener: () => {},
     } as Record<string, unknown>;
     const document = { documentElement: { dataset } };
-    const localStorage = { getItem: (key: string) => values[key] ?? null, setItem: (key: string, wert: string) => (values[key] = wert) };
+    const localStorage = { getItem: (key: string) => values[key] ?? null, setItem: (key: string, value: string) => (values[key] = value) };
     vi.stubGlobal("window", window);
     vi.stubGlobal("document", document);
     vi.stubGlobal("localStorage", localStorage);

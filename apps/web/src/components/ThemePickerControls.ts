@@ -171,14 +171,14 @@ export function useFloatingPosition(
     if (!open) return;
     const measure = () => {
       const button = wrapper.current?.querySelector("button");
-      const rect = wrapper.current?.closest(".nav-flyout, .nav");
-      if (!button || !rect || window.matchMedia("(max-width: 860px)").matches) return setPosition(undefined);
-      const below = button.getBoundingClientRect().bottom;
+      const container = wrapper.current?.closest(".nav-flyout, .nav");
+      if (!button || !container || window.matchMedia("(max-width: 860px)").matches) return setPosition(undefined);
+      const buttonBottom = button.getBoundingClientRect().bottom;
       const next = {
-        left: Math.round(rect.getBoundingClientRect().right + 4),
-        bottom: Math.max(8, Math.round(window.innerHeight - below)),
+        left: Math.round(container.getBoundingClientRect().right + 4),
+        bottom: Math.max(8, Math.round(window.innerHeight - buttonBottom)),
         // Oben endet die Liste am Fensterrand, auch wenn der Knopf hoch steht (Menü der eingeklappten Leiste)
-        maxHeight: Math.max(160, Math.round(below - 8)),
+        maxHeight: Math.max(160, Math.round(buttonBottom - 8)),
       };
       setPosition((prev) => (prev?.left === next.left && prev.bottom === next.bottom && prev.maxHeight === next.maxHeight ? prev : next));
     };
