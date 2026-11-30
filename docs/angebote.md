@@ -44,7 +44,14 @@ Wie in Lexware Office bietest du in einem Angebot Wahlmöglichkeiten an:
 - **Optional** ist eine Zusatzleistung, die der Kunde dazu bestellen kann, etwa eine Schulung. Er kann keine, eine oder mehrere optionale Positionen nehmen.
 - Eine **Alternative** ist eine andere Variante der Position direkt darüber, ihrer Hauptposition, etwa „Website mit Shop“ statt „Website“. Unter einer Hauptposition können mehrere Alternativen stehen; der Kunde nimmt genau eine Variante.
 
-Beide zählen nicht zur Angebotssumme, auch nicht für Gesamtrabatt und Zahlungsplan. Im PDF stehen sie mit Preis und dem Hinweis „Optional, nicht in der Angebotssumme“ bzw. „Alternative zu Pos. 1, nicht in der Angebotssumme“. Mindestens eine Position muss zur Summe zählen, und eine Alternative braucht ihre Hauptposition direkt darüber. Beim [Verschieben](rechnungen.md#positionen) wandert eine Hauptposition mit ihren Alternativen; nur sie hat einen Griff.
+So legst du sie an und stellst sie um:
+
+- **Alternative hinzufügen** unter einer Position legt eine Alternative zu ihr an, hinter ihren übrigen Alternativen. Alternativen stehen eingerückt und tragen die Nummer ihrer Hauptposition mit Buchstaben, etwa 1a und 1b.
+- Der Pfeil an **Position hinzufügen** bietet **Optionale Position hinzufügen**.
+- Im Menü `⋯` der Position stellst du um: **Als optional anbieten** oder **In Angebotssumme aufnehmen**. Wird eine Hauptposition optional, werden ihre Alternativen es auch, jede für sich. An der letzten Position, die zur Summe zählt, ist **Als optional anbieten** gesperrt, denn mindestens eine muss zählen.
+- Löschst du eine Hauptposition, rückt ihre erste Alternative an ihre Stelle und zählt zur Summe.
+
+Beide zählen nicht zur Angebotssumme, auch nicht für Gesamtrabatt und Zahlungsplan. Im Editor und im PDF stehen sie gedämpft und kursiv mit Preis, darüber „Optional“ bzw. „Alternative zu Pos. 1“, unter dem Betrag „nicht in der Angebotssumme“. Die Auswahl des Kunden nennt dieselben Nummern. Beim [Verschieben](rechnungen.md#positionen) wandert eine Hauptposition mit ihren Alternativen; nur sie hat einen Griff.
 
 Auf dem festgeschriebenen Angebot hältst du unter **Auswahl des Kunden** fest, was er nimmt: optionale Positionen per Haken, je Hauptposition eine Variante. Die Auswahl gilt mit **Angenommen**, **Rechnung erstellen**, den Abschlägen und **Auswahl speichern**. Rechnung, Abschläge, Zahlungsplan, Auftragsbestätigung und Lieferschein übernehmen nur die gewählten Positionen, als normale Positionen; ohne Auswahl die Hauptpositionen. Sobald eine Rechnung zum Angebot festgeschrieben ist, ist die Auswahl fest (auch in der Datenbank); nach dem Storno dieser Rechnung lässt sie sich wieder ändern.
 

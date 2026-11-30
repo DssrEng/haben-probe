@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { alternativeMain, chosenLines, choiceProblem, continuesQuoteBlock, countsInTotal, quoteLineKindProblem } from "./angebotspositionen.ts";
+import {
+  alternativeInsertIndex,
+  alternativeMain,
+  canOfferAsOptional,
+  chosenLines,
+  choiceProblem,
+  continuesQuoteBlock,
+  countsInTotal,
+  quoteLineKindProblem,
+  quoteLineNumbers,
+  withoutQuoteLine,
+  withQuoteLineKind,
+} from "./angebotspositionen.ts";
 import { listBlocks, moveBlock } from "./reihenfolge.ts";
 
 const lines = [
@@ -89,5 +101,51 @@ describe("Verschieben im Angebot (#358)", () => {
     expect(quoteLineKindProblem(renumbered)).toBeNull();
     expect(alternativeMain(renumbered, 5)).toBe(4);
     expect(alternativeMain(renumbered, 6)).toBe(4);
+  });
+});
+
+describe("Positionseditor im Angebot (#358)", () => {
+  const A = "alternative" as const;
+  const O = "optional" as const;
+
+  it("Alternativen tragen die Nummer ihrer Hauptposition mit Buchstaben, die übrigen zählen weiter", () => {
+    expect(quoteLineNumbers([null, A, A, null, O])).toEqual(["1", "1a", "1b", "2", "3"]);
+    expect(quoteLineNumbers([null, null, A])).toEqual(["1", "2", "2a"]);
+  });
+
+  it("die Nummern der übrigen Positionen lassen sich vorgeben, etwa für Gruppen (#2259)", () => {
+    expect(quoteLineNumbers([null, null, A, O], ["1", "2.1", "2.2"])).toEqual(["1", "2.1", "2.1a", "2.2"]);
+  });
+
+  it("eine Alternative ohne Hauptposition bekommt eine eigene Nummer", () => {
+    expect(quoteLineNumbers([O, A, null])).toEqual(["1", "2", "3"]);
+  });
+
+  it("eine neue Alternative kommt hinter die letzte Alternative ihrer Hauptposition", () => {
+    expect(alternativeInsertIndex([null, A, A, null], 0)).toBe(3);
+    expect(alternativeInsertIndex([null, A, A, null], 3)).toBe(4);
+    expect(alternativeInsertIndex([null, O], 0)).toBe(1);
+  });
+
+  it("als optional anbieten geht nicht an der letzten Position, die zur Summe zählt", () => {
+    expect(canOfferAsOptional([null, O], 0)).toBe(false);
+    expect(canOfferAsOptional([null, null], 1)).toBe(true);
+    expect(canOfferAsOptional([null, A, null], 1)).toBe(false);
+  });
+
+  it("wird eine Hauptposition optional, werden ihre Alternativen es auch, jede für sich", () => {
+    expect(withQuoteLineKind([null, A, A, null, A], 0, O)).toEqual([O, O, O, null, A]);
+    expect(quoteLineKindProblem(withQuoteLineKind([null, A, A, null], 0, O).map((kind, i) => ({ position: i + 1, kind })))).toBeNull();
+  });
+
+  it("eine optionale Position in die Summe aufnehmen ändert nur sie", () => {
+    expect(withQuoteLineKind([null, O, O], 1, null)).toEqual([null, null, O]);
+  });
+
+  it("wird eine Hauptposition gelöscht, rückt ihre erste Alternative nach", () => {
+    expect(withoutQuoteLine([null, null, A, A, O], 1)).toEqual([null, null, A, O]);
+    expect(withoutQuoteLine([null, A], 0)).toEqual([null]);
+    expect(withoutQuoteLine([null, A, A], 1)).toEqual([null, A]);
+    expect(withoutQuoteLine([null, O, null], 1)).toEqual([null, null]);
   });
 });

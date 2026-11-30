@@ -249,7 +249,7 @@ export function RecurringLineRow(props: RowProps) {
             <Icon name="close" size={16} />
           </button>
         )}
-        <MoreActionsMenu label={`Gliederung von Position ${index + 1}`} items={lineLayoutActions(line, update)} ghost />
+        <MoreActionsMenu label={`Mehr zu Position ${index + 1}`} items={lineLayoutActions(line, update)} ghost />
       </div>
       {line.hidePrice && <LineHiddenPrice quote={false} alone={alone ?? false} />}
       <PositionsMeldungen meldung={meldung} lineKey={line.key} />

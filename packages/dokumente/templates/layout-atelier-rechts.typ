@@ -82,7 +82,7 @@
       let parts = ()
       let tag = l.at("tag", default: none)
       let item = l.at("itemNumber", default: "")
-      if tag != none { parts.push(gesperrt(tag, farbe: accent)) }
+      if tag != none { parts.push(gesperrt(tag, farbe: muted)) }
       if itemNumbers and item != "" { parts.push(gesperrt(cols.at("itemNumber", default: "Art.-Nr.") + " " + item)) }
       parts.push(l.description)
       let detail = l.at("detail", default: none)
@@ -90,7 +90,7 @@
       let discount = l.at("discount", default: none)
       if discount != none { parts.push(text(size: 8pt, fill: muted, discount)) }
       let desc = stack(spacing: 1.2mm, ..parts)
-      let zeile = if noPrices { (desc, l.quantity) } else if hideVat { (desc, l.quantity, l.unitPrice, l.net) } else { (desc, l.quantity, l.unitPrice, l.rate, l.net) }
+      let zeile = angebots-zeile(l, if noPrices { (desc, l.quantity) } else if hideVat { (desc, l.quantity, l.unitPrice, l.net) } else { (desc, l.quantity, l.unitPrice, l.rate, l.net) }, muted, d.labels.at("notInTotal", default: none), beschreibung: 0, betrag: if noPrices { none } else { auto })
       gegliedert(l, zeile, n, ueber: body => medium(text(fill: accent, body)), summe: medium)
     }).flatten()
   )

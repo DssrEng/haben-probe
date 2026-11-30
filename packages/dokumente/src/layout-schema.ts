@@ -151,6 +151,12 @@ const line = z.strictObject({
   net: text("Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein und bei ausgeblendetem Preis"),
   discount: text("Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne und bei ausgeblendetem Preis").nullable().optional(),
   tag: text("Angebot: Kennzeichen über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“").optional(),
+  kind: z
+    .enum(["optional", "alternative"])
+    .optional()
+    .describe(
+      "Angebot: Art der Position; fehlt bei einer regulären Position, die zur Summe zählt. Eine Alternative steht unter ihrer Hauptposition, `pos` trägt deren Nummer mit Buchstaben (1a)",
+    ),
   subtotal: row
     .optional()
     .describe("Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein"),
@@ -191,6 +197,9 @@ export const belegDatenSchema = z
           })
           .describe("Köpfe der Positionstabelle in der Sprache des Belegs"),
         page: z.array(z.string()).describe('Teile von „Seite x von y“, z. B. ["Seite", "von"]'),
+        notInTotal: text(
+          "Angebot: Hinweis unter dem Betrag optionaler und alternativer Positionen, z. B. „nicht in der Angebotssumme“; fehlt sonst",
+        ).optional(),
       })
       .describe("Beschriftungen in der Sprache des Belegs"),
     itemNumbers: flag("Spalte Artikelnummer zeigen"),
