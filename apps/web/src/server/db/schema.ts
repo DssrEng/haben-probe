@@ -24,7 +24,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-import type { Buyer, Seller } from "@haben/einvoice";
+import type { Buyer, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
 import type { LetterheadDesign, OutgoingTaxDetails } from "@haben/core";
 import {
@@ -679,6 +679,26 @@ export const residualTerms = pgTable("residual_terms", {
   data: jsonb("data").$type<Record<string, unknown>>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Vermerke zum Jahresabschluss einer GmbH oder UG (#2174): die E-Bilanz außerhalb von Haben übermittelt (§ 5b EStG, etwa
+ * von der Steuerberatung über DATEV) und die Bilanz beim Unternehmensregister hinterlegt (§ 326 Abs. 2 HGB). Je Jahr und
+ * Art einer, mit Tag. Sie ändern keine Buchung und lassen sich zurücknehmen; jede Änderung steht im Audit-Log.
+ */
+export const abschlussVermerke = pgTable(
+  "abschluss_vermerke",
+  {
+    // Eigene ID statt (Jahr, Art): Das Audit-Log nennt je Zeile die ID (haben_audit)
+    id: uuid("id").primaryKey().defaultRandom(),
+    year: smallint("year").notNull(),
+    art: text("art", { enum: ["ebilanz", "hinterlegung"] }).notNull(),
+    /** Tag der Übermittlung bzw. der Hinterlegung */
+    datum: date("datum", { mode: "string" }).notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("abschluss_vermerke_jahr_art").on(t.year, t.art), check("abschluss_vermerke_art", sql`${t.art} in ('ebilanz', 'hinterlegung')`)],
+);
 
 /** Ein Gesellschafter in einer Ausschüttung: Anteil, Beträge und Kirchensteuerabzugsmerkmal zum Zeitpunkt des Beschlusses */
 export interface AusschuettungEmpfaenger {

@@ -1,9 +1,87 @@
 {
-  "id": "08bc723c-6c0a-49b8-9b58-cfa82accd86d",
+  "id": "e4dc5a88-b14b-47a3-9b22-bdd63af18eb5",
   "prevId": "b7013899-0e94-4fef-8ffb-f3685743bb17",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.abschluss_vermerke": {
+      "name": "abschluss_vermerke",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "art": {
+          "name": "art",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "datum": {
+          "name": "datum",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "abschluss_vermerke_jahr_art": {
+          "name": "abschluss_vermerke_jahr_art",
+          "columns": [
+            {
+              "expression": "year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "art",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "abschluss_vermerke_art": {
+          "name": "abschluss_vermerke_art",
+          "value": "\"abschluss_vermerke\".\"art\" in ('ebilanz', 'hinterlegung')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.account": {
       "name": "account",
       "schema": "",
@@ -8278,112 +8356,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.file_texts": {
-      "name": "file_texts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "truncated": {
-          "name": "truncated",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "file_texts_text_tsv_idx": {
-          "name": "file_texts_text_tsv_idx",
-          "columns": [
-            {
-              "expression": "to_tsvector('simple', regexp_replace(haben_unaccent(\"text\"), '[[:punct:]]+', ' ', 'g'))",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "file_texts_document_id_documents_id_fk": {
-          "name": "file_texts_document_id_documents_id_fk",
-          "tableFrom": "file_texts",
-          "tableTo": "documents",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "file_texts_document_id_unique": {
-          "name": "file_texts_document_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "document_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "file_texts_eine_quelle": {
-          "name": "file_texts_eine_quelle",
-          "value": "num_nonnulls(\"file_texts\".\"document_id\") = 1"
-        },
-        "file_texts_source": {
-          "name": "file_texts_source",
-          "value": "\"file_texts\".\"source\" <> ''"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.fints_connections": {
