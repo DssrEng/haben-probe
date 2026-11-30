@@ -106,11 +106,13 @@ test("Nur mit Passkey anmelden: ab zwei Passkeys, meldet überall ab, Passwort a
     await expect(page).not.toHaveURL(/\/login/);
     await gehe(page, "/einstellungen?bereich=sicherheit");
     const passkeys = page.getByRole("region", { name: "Passkeys" });
-    // Der Passkey aus dem ersten Test liegt auf einem Gerät, das es nicht mehr gibt
-    while ((await passkeys.getByRole("button", { name: "Entfernen" }).count()) > 0) {
+    // Die Passkeys aus dem ersten Test liegen auf Geräten, die es nicht mehr gibt
+    let anzahl = await passkeys.getByRole("button", { name: "Entfernen" }).count();
+    while (anzahl > 0) {
       await passkeys.getByRole("button", { name: "Entfernen" }).first().click();
       await page.getByRole("dialog").getByRole("button", { name: "Entfernen" }).click();
-      await expect(passkeys.getByText("Passkey entfernt.")).toBeVisible();
+      anzahl -= 1;
+      await expect(passkeys.getByRole("button", { name: "Entfernen" })).toHaveCount(anzahl);
     }
     const nurPasskey = passkeys.getByRole("button", { name: "Nur mit Passkey anmelden" });
     await expect(nurPasskey).toBeDisabled();
