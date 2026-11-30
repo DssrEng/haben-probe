@@ -5,7 +5,7 @@ import { z } from "zod/mini";
 import { Status } from "../../../components/Status.tsx";
 import { DocumentUpload } from "../../../components/DocumentUpload.tsx";
 import { BelegFilterChips, BelegeLeer, belegZaehler, filterName } from "../../../components/BelegeFilter.tsx";
-import { FilterLeiste, FilterSuche } from "../../../components/ListenFilter.tsx";
+import { FilterLeiste, FilterSuche, textInAdresse } from "../../../components/ListenFilter.tsx";
 import { BELEG_FILTER, BELEG_SPALTEN, BELEG_SUCHE_HOECHSTENS, RICHTUNGEN, belegSucheSenden, sucheBelege } from "../../../lib/belegliste.ts";
 import { suchziel } from "../../../lib/suchziel.ts";
 import { formatDateTime } from "../../../lib/format.ts";
@@ -19,7 +19,8 @@ import { BelegTabelle } from "./-belege-tabelle.tsx";
 
 export const Route = createFileRoute("/_app/belege/")({
   validateSearch: z.object({
-    suche: z.optional(z.string()),
+    /** Text, auch wenn der Router eine von Hand geschriebene Zahl (`?suche=2026`) als Zahl liest */
+    suche: z.optional(textInAdresse(z.string())),
     /** „Zu prüfen“ oder „Gebucht“; ohne Angabe alle Belege, wie „Alle“ in der Bank */
     status: z.optional(z.enum(BELEG_FILTER)),
     /** Spaltenkopf sortiert; der Zustand steht im Link, damit er sich teilen lässt (#1112) */
