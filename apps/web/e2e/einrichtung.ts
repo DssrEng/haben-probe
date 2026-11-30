@@ -126,7 +126,7 @@ export async function kontaktAnlegen(page: Page, kontakt: Kontakt): Promise<void
 export const trefferliste = (page: Page) => page.getByRole("listbox", { name: "Treffer" });
 
 /**
- * Text in ein Suchfeld (Combobox.tsx) tippen wie `fill`. Am Handy öffnet das Feld ein Blatt (OptionsBlatt) und bleibt
+ * Text in ein Suchfeld (Combobox.tsx) tippen wie `fill`. Am Handy öffnet das Feld ein Blatt (OptionSheet) und bleibt
  * selbst ohne Tastatur; getippt wird dann ins Suchfeld oben im Blatt.
  */
 export async function searchCombobox(field: Locator, text: string): Promise<void> {
@@ -141,9 +141,9 @@ export async function searchCombobox(field: Locator, text: string): Promise<void
  * das danach mit Esc schließt und den Text stehen lässt
  */
 export async function enterFreeText(field: Locator, text: string): Promise<void> {
-  const imBlatt = (await field.getAttribute("aria-haspopup")) === "dialog";
+  const inSheet = (await field.getAttribute("aria-haspopup")) === "dialog";
   await searchCombobox(field, text);
-  if (imBlatt) {
+  if (inSheet) {
     await field.page().keyboard.press("Escape");
     await expect(field.page().locator("dialog.option-sheet[open]")).toHaveCount(0);
   }

@@ -201,9 +201,9 @@ describe("OptionSheet: Ton und Schließen", () => {
   });
 
   it("braucht mit „Fertig“ in `footer` keinen versteckten Knopf „Schließen“", () => {
-    const fertig = createElement("button", { type: "button", className: "btn" }, "Fertig");
+    const done = createElement("button", { type: "button", className: "btn" }, "Fertig");
     const html = renderToStaticMarkup(
-      createElement(OptionSheet, { id: "b", title: "Darstellung", footer: fertig, initialFocus: ref, returnFocus: ref, onClose: () => {} }),
+      createElement(OptionSheet, { id: "b", title: "Darstellung", footer: done, initialFocus: ref, returnFocus: ref, onClose: () => {} }),
     );
     expect(html).not.toContain("option-sheet-close");
   });

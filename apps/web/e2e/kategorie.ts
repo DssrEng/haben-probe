@@ -24,14 +24,14 @@ export const kategorieName = (key: Kategorie): RegExp =>
  */
 export async function waehleKategorie(feld: Locator, key: Kategorie): Promise<void> {
   const id = await feld.getAttribute("id");
-  const huelle = (id ? feld.page().locator(`[id="${id}"]`) : feld).locator("xpath=..");
+  const wrapper = (id ? feld.page().locator(`[id="${id}"]`) : feld).locator("xpath=..");
   if ((await feld.getAttribute("aria-haspopup")) === "dialog") await searchCombobox(feld, name(key));
   else {
     await feld.click();
     await feld.fill(name(key));
   }
   // Der Eintrag nennt neben der Bezeichnung auch die Gruppe, daher nicht über den ganzen Text der Zeile
-  await huelle
+  await wrapper
     .getByRole("option")
     .filter({ has: feld.page().getByText(kategorieName(key)) })
     .click();

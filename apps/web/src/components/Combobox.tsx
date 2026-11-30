@@ -75,7 +75,7 @@ export function Combobox<T>({
   const sheet = useSheet();
   const field = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const vomLabel = useLabelClick(id);
+  const fromLabelClick = useLabelClick(id);
   const list = useComboboxList({ listId, sheet, value, onInput, search, describe, onPick, create, freeText, commitOnTab, afterKey, onBlur });
   const { open, active, expanded, keyboard } = list;
 
@@ -118,12 +118,12 @@ export function Combobox<T>({
         onKeyDown={sheet ? list.onSheetFieldKey : list.onKeyDown}
         onMouseDown={list.pressedInField}
         onClick={(event) => {
-          const ausFeld = list.clickFromField();
-          const ausLabel = vomLabel.current;
-          vomLabel.current = false;
+          const fromField = list.clickFromField();
+          const fromLabel = fromLabelClick.current;
+          fromLabelClick.current = false;
           // Am Desktop öffnet nur ein Klick ins Feld, sonst tippt man. Im Blatt öffnet jeder Klick außer dem aufs Label, auch
           // die Standardaktion eines Screenreaders (TalkBack) ohne Maustaste: Das Feld öffnet keine Tastatur zum Tippen
-          if (open || (sheet ? ausLabel : !ausFeld)) return;
+          if (open || (sheet ? fromLabel : !fromField)) return;
           list.openList();
           // Im Klick, nicht beim Fokus: Sonst setzt der Browser die Einfügemarke gleich wieder und die Markierung ist weg.
           // Freier Text bleibt unmarkiert, ein Klick dort heißt meist: an dieser Stelle weiterschreiben

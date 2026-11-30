@@ -44,11 +44,11 @@ export async function kontensuchePruefen(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await konto.evaluate((feld) => feld.scrollIntoView({ block: "start" }));
   await searchCombobox(konto, "verbindlichkeiten");
-  const blatt = page.locator("dialog.option-sheet[open]");
-  const treffer = blatt.getByRole("option").first();
+  const sheet = page.locator("dialog.option-sheet[open]");
+  const treffer = sheet.getByRole("option").first();
   await expect(treffer).toContainText(/^\d{4} · Verbindlichkeiten/);
   await expect(treffer).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Escape");
-  await expect(blatt).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
   if (viewport) await page.setViewportSize(viewport);
 }
