@@ -12,15 +12,18 @@ export interface LineLayout {
 /**
  * Zwischensummen: nach jeder Position mit subtotalAfter die Summe ihrer Beträge seit der vorigen Zwischensumme, sonst
  * seit der ersten Position, auch ausgeblendeter. amount nennt den Betrag, wie ihn die Spalte zeigt; counts lässt
- * Positionen aus, die nicht zur Summe gehören (im Angebot optionale und alternative). null, wo keine steht.
+ * Positionen aus, die nicht zur Summe gehören (im Angebot optionale und alternative). null, wo keine steht. Gegliedert
+ * nummeriert (#2259) beginnt eine Überschrift von vorn: Die Zwischensumme einer Gruppe zählt ab ihrer Überschrift.
  */
 export function lineSubtotals<L extends LineLayout>(
   lines: readonly L[],
   amount: (line: L) => number,
   counts: (line: L) => boolean = () => true,
+  grouped = false,
 ): (number | null)[] {
   let sum = 0;
   return lines.map((line) => {
+    if (grouped && line.heading?.trim()) sum = 0;
     if (counts(line)) sum += amount(line);
     if (!line.subtotalAfter) return null;
     const subtotal = sum;

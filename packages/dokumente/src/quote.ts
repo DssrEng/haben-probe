@@ -47,6 +47,8 @@ export interface QuoteDocument extends Letterhead {
   language?: Language;
   /** Bestellnummer des Kunden, eigene Auftragsnummer und Lieferschein; gehen in die Rechnung aus dem Angebot über */
   references?: OrderReferences;
+  /** Positionen gegliedert nummeriert (#2259); fehlt = durchgehend */
+  groupedNumbering?: boolean;
 }
 
 /** Leistungszeitraum, Kundennummer und Referenzen; auch für die Auftragsbestätigung */
