@@ -347,7 +347,9 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   expect(await ring()).toBe("none");
   // Noch ohne Taste ist der aktive Treffer der gewählte Kunde (fett) und ungetönt: Getönt ist nur, was die Maus überfährt
   const flaeche = (id: string) => page.locator(`[id="${id}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).backgroundColor);
-  const zeilen = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
+  // Zeilen der Liste samt der Aktion in der Fußzeile („Neuen Kunden anlegen“): Mit einem Kunden ist sie die zweite Zeile
+  const zeilen = page.locator(".combobox-popup .combobox-option");
+  expect(await zeilen.count()).toBeGreaterThan(1);
   const gewaehlt = (await feld.getAttribute("aria-activedescendant"))!;
   const daneben = (await zeilen.evaluateAll((alle, aktiv) => alle.map((zeile) => zeile.id).filter((id) => id !== aktiv), gewaehlt))[0]!;
   await page.locator(`[id="${daneben}"]`).hover();
@@ -357,11 +359,8 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   expect(await ring()).toBe("solid");
   // Überfährt die Maus einen anderen Treffer, bleibt der aktive bei der Tastatur (#359) und behält den Ring: Er zeigt, was
   // Enter übernimmt, die überfahrene Zeile ist nur getönt
-  // Zeilen der Liste samt der Aktion in der Fußzeile („Neuen Kunden anlegen“): Mit einem Kunden ist sie die zweite Zeile
-  const treffer = page.locator(".combobox-popup .combobox-option");
-  expect(await treffer.count()).toBeGreaterThan(1);
   const aktivId = await feld.getAttribute("aria-activedescendant");
-  const anderesId = (await treffer.evaluateAll((zeilen, aktiv) => zeilen.map((zeile) => zeile.id).filter((id) => id !== aktiv), aktivId))[0];
+  const anderesId = (await zeilen.evaluateAll((alle, aktiv) => alle.map((zeile) => zeile.id).filter((id) => id !== aktiv), aktivId))[0];
   await page.locator(`[id="${anderesId}"]`).hover();
   await expect(feld).toHaveAttribute("aria-activedescendant", aktivId!);
   expect(await ring()).toBe("solid");
@@ -372,7 +371,7 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   await page.getByRole("heading", { level: 1 }).click();
   await feld.click();
   const fremd = (
-    await treffer.evaluateAll((zeilen, aktiv) => zeilen.map((zeile) => zeile.id).filter((id) => id !== aktiv), await feld.getAttribute("aria-activedescendant"))
+    await zeilen.evaluateAll((alle, aktiv) => alle.map((zeile) => zeile.id).filter((id) => id !== aktiv), await feld.getAttribute("aria-activedescendant"))
   )[0];
   await page.locator(`[id="${fremd}"]`).hover();
   await feld.press("Tab");
