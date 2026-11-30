@@ -272,7 +272,7 @@ function ComboboxPopup({
         <>
           {total > options.length && (
             <p className="combobox-note">
-              {options.length} von {total} Treffern. Weiter onType grenzt die Liste ein.
+              {options.length} von {total} Treffern. Weiter tippen grenzt die Liste ein.
             </p>
           )}
           <span role="status" className="visually-hidden">

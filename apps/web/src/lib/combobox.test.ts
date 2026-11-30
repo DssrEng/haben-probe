@@ -19,7 +19,7 @@ const KUNDEN = [
 const namen = (query: string, items = KUNDEN) => searchOptions(items, query, felder).hits.map((k) => k.name);
 
 describe("searchOptions", () => {
-  it("zeigt noMod Eingabe alles in der gegebenen Reihenfolge", () => {
+  it("zeigt ohne Eingabe alles in der gegebenen Reihenfolge", () => {
     expect(namen("")).toEqual(["Rheinpixel GmbH", "Nordwerk Software GmbH", "Müller & Söhne OHG"]);
     expect(namen("   ")).toHaveLength(3);
   });
@@ -65,13 +65,13 @@ describe("searchOptions", () => {
     expect(total).toBe(800);
   });
 
-  it("nennt noMod Treffer null", () => {
+  it("nennt ohne Treffer null", () => {
     expect(searchOptions(KUNDEN, "gibtesnicht", felder)).toEqual({ hits: [], total: 0 });
   });
 });
 
 describe("sameEntry", () => {
-  it("vergleicht wie die Suche, noMod Rand und Schreibweise", () => {
+  it("vergleicht wie die Suche, ohne Rand und Schreibweise", () => {
     expect(sameEntry("  Müller Beratung ", "muller beratung")).toBe(true);
     expect(sameEntry("Beratung", "Beratung Softwarearchitektur")).toBe(false);
   });
@@ -88,7 +88,7 @@ describe("sameEntry", () => {
 describe("defaultRow", () => {
   const auswahl = { freeText: false, typed: false, text: "", selectedRow: -1, rows: 4 };
 
-  it("zeigt nach dem Öffnen den gewählten Eintrag, noMod einen zu erfinden", () => {
+  it("zeigt nach dem Öffnen den gewählten Eintrag, ohne einen zu erfinden", () => {
     expect(defaultRow({ ...auswahl, selectedRow: 2, text: "Rheinpixel GmbH" })).toBe(2);
     expect(defaultRow(auswahl)).toBe(-1);
     // Der gewählte Eintrag steht außerhalb der begrenzten Liste
@@ -104,7 +104,7 @@ describe("defaultRow", () => {
     expect(defaultRow({ ...auswahl, typed: true, text: "   ", selectedRow: 1 })).toBe(-1);
   });
 
-  it("bleibt noMod Treffer und bei freier Eingabe noMod Vorgabe", () => {
+  it("bleibt ohne Treffer und bei freier Eingabe ohne Vorgabe", () => {
     expect(defaultRow({ ...auswahl, typed: true, text: "xyz", rows: 0 })).toBe(-1);
     expect(defaultRow({ ...auswahl, freeText: true, typed: true, text: "Beratung" })).toBe(-1);
   });
@@ -121,7 +121,7 @@ describe("moveActive", () => {
     expect(moveActive(0, 3, "ArrowUp")).toBe(2);
   });
 
-  it("bleibt noMod Einträge außerhalb der Liste", () => {
+  it("bleibt ohne Einträge außerhalb der Liste", () => {
     expect(moveActive(-1, 0, "ArrowDown")).toBe(-1);
     expect(moveActive(-1, 0, "ArrowUp")).toBe(-1);
   });
@@ -146,7 +146,7 @@ describe("listKey", () => {
     }
   });
 
-  it("übernimmt mit Enter die aktive Zeile, auch die zum Anlegen; noMod aktive schließt es; beides schickt das Formular nicht ab", () => {
+  it("übernimmt mit Enter die aktive Zeile, auch die zum Anlegen; ohne aktive schließt es; beides schickt das Formular nicht ab", () => {
     expect(listKey("Enter", false, offen)).toEqual({ action: "commit", row: 1, prevent: true });
     expect(listKey("Enter", false, { ...offen, active: 3 })).toEqual({ action: "commit", row: 3, prevent: true });
     expect(listKey("Enter", false, { ...offen, active: -1 })).toEqual({ action: "close", prevent: true });
@@ -177,7 +177,7 @@ describe("sheetFieldKey: Feld am Handy, das nur das Blatt öffnet", () => {
     expect(sheetFieldKey("ä", noMod)).toEqual({ char: "ä" });
   });
 
-  it("öffnet mit Pfeilen, Enter und Leertaste noMod Zeichen, wie die Auswahl", () => {
+  it("öffnet mit Pfeilen, Enter und Leertaste ohne Zeichen, wie die Auswahl", () => {
     expect(sheetFieldKey("ArrowDown", noMod)).toEqual({});
     expect(sheetFieldKey("ArrowUp", { ...noMod, alt: true })).toEqual({});
     expect(sheetFieldKey("Enter", noMod)).toEqual({});
