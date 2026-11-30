@@ -1,5 +1,5 @@
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
-import { legacyOpenAt, type TakeoverCutoff } from "@haben/core";
+import { legacyOpenAt, legacyReferencedInvoiceId, type TakeoverCutoff } from "@haben/core";
 import { and, getTableColumns, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { accountKindsLookup } from "./legacy-open-ust.ts";
@@ -10,7 +10,7 @@ import { db, schema } from "../../db/index.ts";
 import { latestFileStates } from "./dateistand.ts";
 import { effectivePayment, paymentHistoryIssue, settledOn } from "../auswertungen/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
-import { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
+import { accountingTypeUnclear, effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 
 type LegacyVoucher = typeof schema.lexofficeVouchers.$inferSelect;
 
@@ -92,6 +92,7 @@ async function openItemVouchers() {
         taxes: effectiveTaxes("lexoffice_vouchers"),
         payment: effectivePayment("lexoffice_vouchers"),
         effectiveGross: effectiveAmount("lexoffice_vouchers", "gross"),
+        accountingTypeUnclear: accountingTypeUnclear("lexoffice_vouchers"),
       })
       .from(schema.lexofficeVouchers)
       // Auch die gespeicherte Art: Früher als Ausgabebeleg übernommene D-Belege bleiben als übernommen sichtbar. Belege aus der
@@ -171,6 +172,15 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     where i.kind='invoice' and exists (select 1 from external_imports j where j.source=i.source and j.kind='journal')`)
     ).map((r) => r.id),
   );
+  // Eine Gutschrift wird Korrektur der Rechnung, auf die sie sich bezieht, wenn diese in Haben liegt: Ist die Rechnung selbst
+  // noch offen und nicht übernommen, kommt sie zuerst (takeOverAll übernimmt Rechnungen vor Gutschriften)
+  const pendingInvoice = new Map(
+    candidates.filter((c) => !c.takenOver && c.voucher.gross > 0).map((c) => [`${c.voucher.source}:${c.voucher.lexofficeId}`, c.voucher.number]),
+  );
+  const waitsFor = (v: (typeof vouchers)[number]) => {
+    const ref = v.direction === "einnahme" && v.effectiveGross < 0 ? legacyReferencedInvoiceId(v.source, v.raw) : null;
+    return ref ? (pendingInvoice.get(`${v.source}:${ref}`) ?? null) : null;
+  };
   return candidates.map(({ voucher: v, state, takenOver }) => ({
     id: v.id,
     source: v.source,
@@ -197,12 +207,14 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
         accountKinds: accountKindsOf(v),
         rechtsform,
         effectiveGross: v.effectiveGross,
+        accountingTypeUnclear: v.accountingTypeUnclear,
       }) ??
+      (!takenOver && waitsFor(v) ? `Gutschrift zu Rechnung ${waitsFor(v)}, die noch offen ist – erst die Rechnung übernehmen` : null) ??
       (!takenOver && journalCovered.has(v.id)
         ? "Quelljournal bereits übernommen: Forderungen und Verbindlichkeiten vor einer weiteren Eröffnungsbuchung abgleichen."
         : v.source === "import" && !v.dueDate
           ? "Fälligkeit fehlt im Original; vor der nativen Übernahme klären."
-          : !takenOver && SALES.has(v.type)
+          : !takenOver && v.direction === "einnahme" && (SALES.has(v.type) || v.effectiveGross < 0)
             ? taxProblem(v)
             : null),
   }));
@@ -236,12 +248,22 @@ export async function takeOverLegacyItem(
   return takeOver(actor, item, cutoff);
 }
 
-/** Alle übernehmbaren offenen Posten auf einmal; Fehler einzelner Posten kommen zurück */
+/**
+ * Alle übernehmbaren offenen Posten auf einmal; Fehler einzelner Posten kommen zurück. Zwei Durchgänge: Eine Gutschrift wartet
+ * auf die offene Rechnung, auf die sie sich bezieht, und wird danach deren Korrektur.
+ */
 export async function takeOverAll(actor: string, requestedCutoff?: string | null) {
   const cutoff = await shownCutoff(requestedCutoff);
-  const items = (await itemsAt(cutoff.date)).filter((i) => !i.takenOver && !i.blocker);
   const results: { number: string; error?: string }[] = [];
+  const done = new Set<string>();
+  for (let pass = 0; pass < 2; pass++) await takeOverPass(actor, cutoff, done, results);
+  return results;
+}
+
+async function takeOverPass(actor: string, cutoff: TakeoverCutoff, done: Set<string>, results: { number: string; error?: string }[]) {
+  const items = (await itemsAt(cutoff.date)).filter((i) => !i.takenOver && !i.blocker && !done.has(i.id));
   for (const item of items) {
+    done.add(item.id);
     try {
       await takeOver(actor, item, cutoff);
       results.push({ number: item.number });
@@ -250,5 +272,4 @@ export async function takeOverAll(actor: string, requestedCutoff?: string | null
       results.push({ number: item.number, error: error.message });
     }
   }
-  return results;
 }

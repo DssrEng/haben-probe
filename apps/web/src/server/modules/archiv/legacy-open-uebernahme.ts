@@ -11,6 +11,7 @@ import { loadFile } from "../../storage.ts";
 import { schreibePositionenAusBeleg } from "../belege/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
 import { effectiveAmount, effectiveContactName, effectiveTaxes } from "../auswertungen/index.ts";
+import { referencedInvoice } from "./legacy-gutschrift-bezug.ts";
 import { sourceLabel } from "./legacy-open-gruende.ts";
 import type { OpenLegacyItem } from "./legacy-open.ts";
 
@@ -129,11 +130,14 @@ async function takeOverInvoice(
   if ("problem" in tax) throw new TakeoverError(tax.problem);
   const taxTreatment = tax.treatment;
 
+  // Gutschrift an einen Kunden (#472): Korrektur mit negativen Summen, ohne Original, wenn die Rechnung in den alten Büchern liegt
+  const gutschrift = voucher.gross < 0;
+  const art = gutschrift ? "Gutschrift" : "Rechnung";
   // Eine Position je Steuersatz; die Summen müssen exakt zur Quelle passen, sonst stimmt die Steuer auch bei einem späteren Storno nicht
   const taxes = voucher.taxes.filter((t) => t.net !== 0);
   const rebuilt = rebuildInvoiceLines(
     taxes,
-    (rate, mehrere) => `Rechnung ${voucher.number} aus ${sourceLabel(voucher.source)}${mehrere ? ` (${rate / 100} %)` : ""}`,
+    (rate, mehrere) => `${art} ${voucher.number} aus ${sourceLabel(voucher.source)}${mehrere ? ` (${rate / 100} %)` : ""}`,
     (totals) => totals.gross === voucher.gross && totals.tax === voucher.tax,
   );
   if (!rebuilt.ok) {
@@ -161,7 +165,8 @@ async function takeOverInvoice(
         })
         .returning();
     }
-    const dueDate = voucher.dueDate ?? addDays(voucher.date, 14);
+    const dueDate = voucher.dueDate ?? (gutschrift ? voucher.date : addDays(voucher.date, 14));
+    const bezug = gutschrift ? await referencedInvoice(tx, voucher) : null;
     const term = Math.max(0, Math.min(365, Math.round((Date.parse(dueDate) - Date.parse(voucher.date)) / 86_400_000)));
     const number =
       voucher.number ||
@@ -182,7 +187,9 @@ async function takeOverInvoice(
         serviceFrom: voucher.serviceFrom,
         serviceTo: voucher.serviceTo,
         taxTreatment,
-        note: `Aus ${sourceLabel(voucher.source)} übernommen; das PDF ist das Original.`,
+        note: gutschrift
+          ? `Gutschrift aus ${sourceLabel(voucher.source)} übernommen; das PDF ist das Original.${bezug && !bezug.invoiceId ? ` Bezieht sich auf Rechnung ${bezug.number} in den alten Büchern.` : ""}`
+          : `Aus ${sourceLabel(voucher.source)} übernommen; das PDF ist das Original.`,
         priceMode,
         totals,
         lines,
@@ -190,6 +197,7 @@ async function takeOverInvoice(
         pdfSha256: pdfFile.sha256,
         xml,
         origin: { lexofficeVoucherId: voucher.id },
+        ...(gutschrift ? { korrektur: { correctsId: bezug?.invoiceId ?? null } } : {}),
       },
       (taken) => new TakeoverError(`Die Rechnungsnummer ${taken} gibt es in Haben schon.`),
     );
@@ -197,7 +205,7 @@ async function takeOverInvoice(
     if (!covering)
       await post(tx, company, {
         date: cutoff.bookingDate,
-        description: `Offene Rechnung ${voucher.number} aus ${sourceLabel(voucher.source)} · ${contact!.name}`,
+        description: `Offene ${art} ${voucher.number} aus ${sourceLabel(voucher.source)} · ${contact!.name}`,
         sourceType: "invoice",
         sourceId: id,
         lines: openingInvoicePosting(totals, company.kontenrahmen, company.versteuerung),
