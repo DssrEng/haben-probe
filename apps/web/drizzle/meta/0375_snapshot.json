@@ -1,5 +1,5 @@
 {
-  "id": "a2eeed56-71e6-414d-90d9-423268c72941",
+  "id": "f62b2a13-8bdf-459e-9acd-dd438aa1ba07",
   "prevId": "97aeb5d9-6a8a-422d-8e02-31f88162476b",
   "version": "7",
   "dialect": "postgresql",
@@ -6508,6 +6508,13 @@
         },
         "erstattet_bezahltes": {
           "name": "erstattet_bezahltes",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "teilleistungen_13b": {
+          "name": "teilleistungen_13b",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -20269,12 +20276,6 @@
         },
         "locked_at": {
           "name": "locked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "password_login_disabled_at": {
-          "name": "password_login_disabled_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
