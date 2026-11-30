@@ -29,7 +29,8 @@ const NEUTRAL_REASONS: Record<LegacyNeutralKind, (direction: LegacyVoucher["dire
   privat: (direction) =>
     `${direction === "einnahme" ? "Privateinlage" : "Privatentnahme"} – kein offener Posten; die Zahlung im Bankabgleich als „Privat“ zuordnen`,
   gesellschafter: () => "Gesellschafter – kein offener Posten; die Zahlung im Bankabgleich als „Gesellschafter (Verrechnungskonto)“ zuordnen",
-  kapital: () => "Stammkapital – kein offener Posten; die Zahlung in Haben direkt buchen",
+  // Lexoffice kennt nur den Namen der Kategorie; „Darlehen“ und „Stammkapital“ ergeben dort dieselbe Art (legacy-einordnung.ts)
+  kapital: () => "Stammkapital oder Darlehen – kein offener Posten; ein Darlehen im Bankabgleich als „Darlehen“ zuordnen, Stammkapital in Haben direkt buchen",
   ertragsteuern: () => "Steuern vom Einkommen – kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen",
   umsatzsteuer: () => "Umsatzsteuer an das Finanzamt – kein Beleg in Haben; die Zahlung im Bankabgleich als „Umsatzsteuer an das Finanzamt“ zuordnen",
   geldtransit: () => "Geldtransit – kein offener Posten; die Zahlung im Bankabgleich als „Geldtransit“ zuordnen",

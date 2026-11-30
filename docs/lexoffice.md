@@ -258,7 +258,7 @@ Die Zahlung muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren 
 | Umsatzsteuer an das Finanzamt | Die Zahlung im Bankabgleich als „Umsatzsteuer an das Finanzamt“ zuordnen (eine Sondervorauszahlung als „Sondervorauszahlung (Dauerfristverlängerung)“), siehe oben |
 | Gutschrift | Die Rückzahlung bzw. Zahlung in Haben [direkt buchen](bank.md#direkt-buchen). Bei Soll-Versteuerung hat Lexware Office die Minderung der Umsatzsteuer schon angemeldet, bei Ist-Versteuerung zählt sie erst mit der Rückzahlung |
 | Einnahmebeleg | Kein Beleg aus dem Rechnungsmodul, also keine Rechnung in Haben: den Zahlungseingang direkt buchen, mit der Umsatzsteuer wie bei der Gutschrift |
-| Privatentnahme bzw. Privateinlage, Darlehen, Gesellschafter, Steuern vom Einkommen, Geldtransit | Weder Einnahme noch Ausgabe, wie im [Abgleich](#einordnung-bei-gmbh-und-ug): die Zahlung im Bankabgleich der genannten Art zuordnen |
+| Privatentnahme bzw. Privateinlage, Stammkapital oder Darlehen, Gesellschafter, Steuern vom Einkommen, Geldtransit | Weder Einnahme noch Ausgabe, wie im [Abgleich](#einordnung-bei-gmbh-und-ug): die Zahlung im Bankabgleich der genannten Art zuordnen, Stammkapital in Haben direkt buchen |
 | Betrag nicht positiv | Rechnung oder Ausgabebeleg über 0 € oder weniger: von Hand erfassen |
 | keine Datei aus Lexoffice | Erst die Datei in Lexware Office anhängen und erneut abrufen |
 | XML der E-Rechnung fehlt | Erneut abrufen; bei der Sicherung das Skript noch einmal laufen lassen und die neue Sicherung hochladen |

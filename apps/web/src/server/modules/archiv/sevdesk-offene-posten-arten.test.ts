@@ -216,6 +216,7 @@ describe.skipIf(!testDatabaseUrl).each([
     await lexBeleg("purchasecreditnote", "ausgabe", "GS-L-2", -5_000);
     await lexBeleg("salesinvoice", "einnahme", "E-L-3", 20_000);
     await lexBeleg("purchaseinvoice", "ausgabe", "KSt-2024", 150_000, "Körperschaftsteuer");
+    await lexBeleg("purchaseinvoice", "ausgabe", "DL-2025", 80_000, "Darlehen Tilgung");
   }, 30_000);
 
   afterAll(async () => {
@@ -224,7 +225,7 @@ describe.skipIf(!testDatabaseUrl).each([
 
   it("zeigt Gutschriften und Einnahmebelege mit Grund; die Gutschrift vom Lieferanten ist eine Forderung", async () => {
     const items = await legacy.openLegacyItems("2025-12-31");
-    expect(items.filter((i) => i.number !== "KSt-2024").map((i) => [i.number, i.claim, i.open, i.blocker])).toEqual([
+    expect(items.filter((i) => !["KSt-2024", "DL-2025"].includes(i.number)).map((i) => [i.number, i.claim, i.open, i.blocker])).toEqual([
       ["E-L-3", "forderung", 20_000, expect.stringMatching(/^Einnahmebeleg – /)],
       ["GS-L-1", "verbindlichkeit", 11_900, expect.stringMatching(/^Gutschrift – /)],
       ["GS-L-2", "forderung", 5_000, expect.stringMatching(/^Gutschrift – /)],
@@ -234,6 +235,12 @@ describe.skipIf(!testDatabaseUrl).each([
   it("sperrt Körperschaftsteuer nur bei GmbH und UG, am Namen der Kategorie", async () => {
     const item = (await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "KSt-2024")!;
     if (rechtsform === "ug") expect(item.blocker).toMatch(/^Steuern vom Einkommen – kein offener Posten/);
+    else expect(item.blocker).toBe("keine Datei aus Lexoffice");
+  });
+
+  it("nennt bei der Tilgung eines Darlehens in GmbH und UG das Darlehen im Bankabgleich, nicht nur das Stammkapital", async () => {
+    const item = (await legacy.openLegacyItems("2025-12-31")).find((i) => i.number === "DL-2025")!;
+    if (rechtsform === "ug") expect(item.blocker).toMatch(/Darlehen – kein offener Posten; .*„Darlehen“/);
     else expect(item.blocker).toBe("keine Datei aus Lexoffice");
   });
 });
