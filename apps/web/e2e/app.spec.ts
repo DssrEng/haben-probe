@@ -70,15 +70,15 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toBeVisible();
   await firma.getByLabel("Rechtsform").selectOption("gmbh");
-  await expect(firma.getByLabel("Einkunftsart (für die Anlage EÜR)")).toHaveCount(0);
+  await expect(firma.getByLabel("Einkunftsart", { exact: true })).toHaveCount(0);
   await expect(firma.getByLabel("Privatanteil Telefon in %")).toHaveCount(0);
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toHaveCount(0);
   await go("/kasse");
-  await expect(page.getByRole("button", { name: "Vom Gesellschafter" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Vom Gesellschafter" })).toBeVisible();
   await go("/einstellungen");
   await firma.getByLabel("Rechtsform").selectOption("einzelunternehmen");
-  await expect(firma.getByLabel("Einkunftsart (für die Anlage EÜR)")).toBeVisible();
+  await expect(firma.getByLabel("Einkunftsart", { exact: true })).toBeVisible();
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toBeVisible();
 
@@ -368,6 +368,8 @@ test("Mahnung als Entwurf prüfen, bevor sie erstellt wird (#342)", async () => 
   await go("/rechnungen/mahnwesen");
   const offen = await page.getByText("noch nicht gemahnt").count();
   expect(offen).toBeGreaterThan(0);
+  // Knopf einer Zeile: klein und neutral, btn-primary bleibt der Hauptaktion (DESIGN.md, Reihenfolge der Knöpfe, #2108)
+  await expect(page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first()).toHaveClass("btn btn-sm");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -776,10 +778,63 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   const month = Number(day(-12).slice(5, 7));
   await go(`/buchungen?jahr=${YEAR}&monat=${month}`);
   await expect(page.getByRole("table")).toBeVisible();
-  await page.getByRole("button", { name: /^Rechnung \(/ }).click();
+  const filter = page.getByRole("search", { name: "Buchungen filtern" });
+  const zaehler = filter.getByRole("status");
+  const alle = Number((await zaehler.textContent())?.match(/^(\d+) Buchungen$/)?.[1]);
+  // Filterfelder ohne sichtbaren Feldnamen behalten ihren zugänglichen Namen, der Platzhalter nennt ihn sichtbar (#1974)
+  await expect(filter.getByRole("searchbox", { name: "Buchungen durchsuchen", exact: true })).toBeVisible();
+  await expect(filter.getByRole("textbox", { name: "Kontonummer", exact: true })).toHaveAttribute("placeholder", "Kontonummer");
+  await expect(filter.getByRole("combobox", { name: "Herkunft", exact: true })).toBeVisible();
+  // Herkunft ist eine Auswahl mit den Herkünften des Monats, nicht je Herkunft ein Chip (#1974)
+  for (const option of await filter.getByLabel("Herkunft").locator("option").allInnerTexts()) expect(option).not.toMatch(/· 0$/);
+  await filter.getByLabel("Herkunft").selectOption("invoice");
+  await expect(page).toHaveURL(/herkunft=invoice/);
+  await expect(zaehler).toHaveText(new RegExp(`^\\d+ von ${alle} Buchungen$`));
   for (const row of await page.locator("tbody tr:not(.lines-row)").all()) {
     if ((await row.locator("td").count()) > 1) await expect(row.locator(".journal-source")).toHaveText(/Rechnung|Gegenbuchung/);
   }
+  // Filter in der Adresse: Neu laden behält Herkunft und Suche, „Filter zurücksetzen“ leert beide
+  await filter.getByLabel("Buchungen durchsuchen").fill("keine solche buchung");
+  await expect(page).toHaveURL(/suche=keine/);
+  await page.reload();
+  await expect(filter.getByLabel("Herkunft")).toHaveValue("invoice");
+  await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue("keine solche buchung");
+  await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue("");
+  await expect(filter.getByLabel("Herkunft")).toHaveValue("");
+  await expect(zaehler).toHaveText(`${alle} Buchungen`);
+  // Die Pfeile zum Vor- und Folgemonat behalten Herkunft und Suche (DESIGN.md › Filter über Listen)
+  await filter.getByLabel("Herkunft").selectOption("invoice");
+  await filter.getByLabel("Buchungen durchsuchen").fill("miete");
+  await expect(page).toHaveURL(/suche=(%22)?miete/);
+  const vormonat = month === 1 ? { jahr: YEAR - 1, monat: 12 } : { jahr: YEAR, monat: month - 1 };
+  const vormonatName = new Date(Date.UTC(vormonat.jahr, vormonat.monat - 1, 1)).toLocaleString("de-DE", { month: "long", timeZone: "UTC" });
+  await page.getByRole("link", { name: `Vormonat ${vormonatName} ${vormonat.jahr}`, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`monat=${vormonat.monat}(&|$)`));
+  await expect(page).toHaveURL(/herkunft=invoice/);
+  await expect(page).toHaveURL(/suche=(%22)?miete/);
+  // Von Hand geschrieben liest der Router „konto=1200“ als Zahl; die Seite nimmt sie als Kontonummer
+  await go(`/buchungen?jahr=${YEAR}&monat=${month}&konto=1200`);
+  await expect(filter.getByLabel("Kontonummer")).toHaveValue("1200");
+  await expect(zaehler).toHaveText(new RegExp(`^\\d+ von ${alle} Buchungen$`));
+  // Was die Felder annehmen, nimmt auch die Adresse an: Nach der Pause zeigt die Seite keine Fehlerseite (#2180)
+  const ueberschrift = page.getByRole("heading", { level: 1, name: /^Buchungen / });
+  await go(`/buchungen?jahr=${YEAR}&monat=${month}`);
+  // Konten haben vier bis acht Ziffern; eine neunte nimmt das Feld nicht an
+  await filter.getByLabel("Kontonummer").fill("123456789");
+  await expect(page).toHaveURL(/konto=(%22)?12345678(%22)?(&|$)/);
+  await expect(ueberschrift).toBeVisible();
+  await expect(filter.getByLabel("Kontonummer")).toHaveValue("12345678");
+  // Ein langer Suchtext, etwa eingefügt, auch nach dem Neuladen
+  await go(`/buchungen?jahr=${YEAR}&monat=${month}`);
+  const langeSuche = "kein solcher Buchungstext ".repeat(10).trim();
+  await filter.getByLabel("Buchungen durchsuchen").fill(langeSuche);
+  await expect(page).toHaveURL(/suche=kein/);
+  await page.reload();
+  await expect(ueberschrift).toBeVisible();
+  await expect(filter.getByLabel("Buchungen durchsuchen")).toHaveValue(langeSuche);
+  await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
 });
 
 test("Rechtsform ist nach der ersten Buchung fest", async () => {
@@ -1297,10 +1352,25 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
     const axePage = await context.newPage();
     // 320 px ist die schmalste Breite nach WCAG 1.4.10, wie in barrierefreiheit.spec.ts
     for (const url of ["/archiv?ansicht=belege&jahr=2019", page.url()])
-      for (const width of [1440, 390, 320]) {
+      for (const width of [1440, 1000, 900, 800, 390, 320]) {
         await axePage.setViewportSize({ width, height: 900 });
         await axePage.goto(new URL(url, page.url()).toString());
         await axePage.waitForLoadState("networkidle");
+        // Das Raster richtet sich nach der Tabelle, nicht dem Fenster: Neben der Seitenleiste hatte „Kontakt · Art“ 0 px
+        // und die letzte Spalte ragte aus der Karte
+        if (url.startsWith("/archiv?") && width >= 800) {
+          // Unter 820 px Tabelle fehlt die Nummer wie am Handy, die Zeile mit der Markierung ist GS-E2E-2
+          const breiten = await axePage.locator("a.table-row", { hasText: "Buchungskonto nicht erkannt" }).evaluate((row) => {
+            const kontakt = [...row.children].find((cell) => cell.textContent?.includes("Erfundene Agentur"))!;
+            const zellen = [...row.children].filter((cell) => getComputedStyle(cell).display !== "none");
+            return {
+              kontakt: kontakt.getBoundingClientRect().width,
+              ueberstand: Math.max(...zellen.map((cell) => cell.getBoundingClientRect().right)) - row.getBoundingClientRect().right,
+            };
+          });
+          expect(breiten.kontakt, `Kontakt · Art bei ${width} px`).toBeGreaterThanOrEqual(120);
+          expect(breiten.ueberstand, `keine Spalte ragt aus der Zeile bei ${width} px`).toBeLessThanOrEqual(0.5);
+        }
         // Die Markierung steht ganz in ihrer Spalte, auch am Handy, wo Kontakt und Art schmal sind
         if (url.startsWith("/archiv?"))
           expect(
@@ -1359,6 +1429,42 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
         await tx`delete from lexoffice_vouchers where import_id = ${runId}`;
         await tx`delete from lexoffice_imports where id = ${runId}`;
       });
+    await sql.end();
+  }
+});
+
+// Archiv › Dateien: Das Raster richtet sich nach der Tabelle wie bei den Belegen; neben der Seitenleiste hatte „Datei“ nur
+// wenige Pixel. Die Datei wird danach an den Triggern vorbei entfernt wie die Daten der sevDesk-Tests.
+test("Archiv › Dateien: Spalte „Datei“ neben der Seitenleiste breit genug", async () => {
+  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sha256 = "e2".repeat(32);
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      await tx`insert into archive_files (kind, year, filename, sha256, mime_type, size)
+        values ('sonstiges', 2019, 'Erfundener-Jahresabschluss-2019.pdf', ${sha256}, 'application/pdf', 182400)`;
+    });
+    const vorher = page.viewportSize();
+    for (const width of [1440, 1000, 900, 800]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go("/archiv?ansicht=dateien");
+      const breiten = await page.locator(".table-row", { hasText: "Erfundener-Jahresabschluss-2019.pdf" }).evaluate((row) => {
+        const datei = [...row.children].find((cell) => cell.textContent?.includes("Erfundener-Jahresabschluss"))!;
+        const zellen = [...row.children].filter((cell) => getComputedStyle(cell).display !== "none");
+        return {
+          datei: datei.getBoundingClientRect().width,
+          ueberstand: Math.max(...zellen.map((cell) => cell.getBoundingClientRect().right)) - row.getBoundingClientRect().right,
+        };
+      });
+      expect(breiten.datei, `Datei bei ${width} px`).toBeGreaterThanOrEqual(120);
+      expect(breiten.ueberstand, `keine Spalte ragt aus der Zeile bei ${width} px`).toBeLessThanOrEqual(0.5);
+    }
+    if (vorher) await page.setViewportSize(vorher);
+  } finally {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from archive_files where sha256 = ${sha256}`;
+    });
     await sql.end();
   }
 });

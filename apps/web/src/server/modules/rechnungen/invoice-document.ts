@@ -9,7 +9,7 @@ import {
   usesCustomerNumber,
   type InvoiceTotals,
 } from "@haben/core";
-import type { Buyer, DirectDebit, InvoiceDocument, InvoiceFormat, Seller } from "@haben/einvoice";
+import type { Buyer, DirectDebit, InvoiceDocument, InvoiceFormat, Seller } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { loadBankverbindung, type Company, type Contact } from "../stammdaten/index.ts";
@@ -174,6 +174,7 @@ export function documentFor(
       ...lineDiscountOf(line),
       ...(line.deductionOf ? { deductionOf: line.deductionOf } : {}),
       ...(line.arbeitskosten ? { arbeitskosten: true } : {}),
+      ...lineLayoutOf(line),
     })),
     totals,
     ...invoiceDiscountOf(invoice),
@@ -197,6 +198,15 @@ export function documentFor(
 export function lineDiscountOf(line: { discountPercent: number | null; discountAmount: number | null }) {
   const discount = discountFromColumns(line.discountPercent, line.discountAmount);
   return discount ? { discount } : {};
+}
+
+/** Überschrift, Zwischensumme und ausgeblendeter Preis (#2084); ohne sie fehlen die Felder, PDF und XML bleiben wie bisher */
+export function lineLayoutOf(line: { heading?: string; subtotalAfter?: boolean; hidePrice?: boolean }) {
+  return {
+    ...(line.heading?.trim() ? { heading: line.heading.trim() } : {}),
+    ...(line.subtotalAfter ? { subtotalAfter: true } : {}),
+    ...(line.hidePrice ? { hidePrice: true } : {}),
+  };
 }
 
 /** Gesamtrabatt einer gespeicherten Rechnung oder eines Angebots */

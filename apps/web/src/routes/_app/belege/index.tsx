@@ -1,7 +1,7 @@
 import { formatEuro } from "@haben/core";
 import { ErrorBanner } from "../../../components/ErrorBanner.tsx";
 import { Link, createFileRoute, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod/mini";
 import { DocumentStatus, SOURCE_LABEL } from "../../../components/DocumentStatus.tsx";
 import { Status } from "../../../components/Status.tsx";
@@ -22,7 +22,9 @@ import {
 import { suchziel } from "../../../lib/suchziel.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
-import { getDocuments } from "../../../server/functions/documents.ts";
+import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
+import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
+import { getDocumentTextHits, getDocuments } from "../../../server/functions/documents.ts";
 import { auslesungAktiv } from "./-auslesung-aktiv.ts";
 import { AuslesungLeiste, BelegMarkierung, useAuslesung } from "./-belege-auslesung.tsx";
 
@@ -34,6 +36,8 @@ export const Route = createFileRoute("/_app/belege/")({
     /** Spaltenkopf sortiert; der Zustand steht im Link, damit er sich teilen lässt (#1112) */
     sort: z.optional(z.enum(BELEG_SPALTEN)),
     dir: z.optional(z.enum(RICHTUNGEN)),
+    /** „Beleg hochladen“ aus der Schnellsuche (#1052): Fokus auf „Dateien auswählen“ */
+    neu: neuParam,
   }),
   // Filter, Suche und Sortierung wendet der Server an und schickt höchstens die Grenze an Zeilen (#2118)
   loaderDeps: ({ search: { status, suche, sort, dir } }) => ({ status, suche, sort, dir }),
@@ -43,6 +47,8 @@ export const Route = createFileRoute("/_app/belege/")({
 });
 
 const richtungText = (dir: "auf" | "ab") => (dir === "ab" ? "absteigend" : "aufsteigend");
+
+const ladeTextTreffer = (suche: string) => getDocumentTextHits({ data: { suche } });
 
 /**
  * Suchfeld der Liste. Hat der Server alle Treffer ohne Suche geschickt, sucht die Seite wie bisher sofort im Browser. Sonst
@@ -74,10 +80,14 @@ function DocumentsPage() {
   const inhaber = user.role === "inhaber";
   const router = useRouter();
   const { suche, status: filter } = Route.useSearch();
+  const hochladen = useRef<HTMLButtonElement>(null);
+  useNeuAusAdresse(() => hochladen.current?.focus());
   // Alle Treffer des Filters sind da: Die Suche filtert sie sofort im Browser, mit derselben Funktion wie der Server
   const imBrowser = !geladeneSuche.trim() && documents.length === anzahl.treffer;
   const [query, setQuery] = useBelegSuche(suche, imBrowser);
-  const shown = imBrowser ? sucheBelege(documents, query) : documents;
+  // Positionsbeschreibung und Notiz kennt nur der Server (#2075); sucht er selbst, sind sie in seinen Treffern
+  const nachText = useTextTreffer(imBrowser ? query : "", ladeTextTreffer, documents);
+  const shown = imBrowser ? sucheBelege(documents, query, nachText) : documents;
   // Spaltenkopf sortiert: erster Klick absteigend, derselbe Kopf nochmal dreht die Richtung (#1112). Ohne gewählte Spalte
   // bleibt die Reihenfolge von listDocuments: zuletzt hochgeladen zuerst (#1735), wie die Navigation am Beleg.
   const { sort, dir = "ab" } = Route.useSearch();
@@ -127,7 +137,7 @@ function DocumentsPage() {
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Hier stehen Eingangsrechnungen und Quittungen, von der Prüfung bis zur Buchung.
       </p>
-      {inhaber && <DocumentUpload aiAvailable={aiAvailable} />}
+      {inhaber && <DocumentUpload aiAvailable={aiAvailable} knopfRef={hochladen} />}
       {inbox ? (
         <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
           Belege per E-Mail: Anhänge an {inbox.username}
@@ -163,7 +173,7 @@ function DocumentsPage() {
                 value={query}
                 maxLength={BELEG_SUCHE_HOECHSTENS}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Suchen: Lieferant, Belegnummer, Datei oder Betrag"
+                placeholder="Suchen: Lieferant, Belegnummer, Datei, Text oder Betrag"
               />
             )}
           </Field>

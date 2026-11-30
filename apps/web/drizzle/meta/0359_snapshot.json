@@ -1,5 +1,5 @@
 {
-  "id": "5a64c676-4546-495b-9296-e411d571b606",
+  "id": "86995bd5-8716-4555-92e2-a6e7bdb65c67",
   "prevId": "2d3f81d3-d7de-4755-a2a3-43caa57b28c7",
   "version": "7",
   "dialect": "postgresql",
@@ -548,6 +548,205 @@
         "allocations_reassignment": {
           "name": "allocations_reassignment",
           "value": "\"allocations\".\"reassigns_id\" is null or (\"allocations\".\"reverses_id\" is null and \"allocations\".\"date\" is not null and \"allocations\".\"reassigns_id\" <> \"allocations\".\"id\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.amazon_settlement_reports": {
+      "name": "amazon_settlement_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "report_id": {
+          "name": "report_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "settlement_id": {
+          "name": "settlement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "marketplace": {
+          "name": "marketplace",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ergebnis": {
+          "name": "ergebnis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meldung": {
+          "name": "meldung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bank_account_id": {
+          "name": "bank_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bank_import_id": {
+          "name": "bank_import_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quelle": {
+          "name": "quelle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "amazon_settlement_reports_abgeschlossen": {
+          "name": "amazon_settlement_reports_abgeschlossen",
+          "columns": [
+            {
+              "expression": "report_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"amazon_settlement_reports\".\"ergebnis\" in ('uebernommen', 'fremdwaehrung')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "amazon_settlement_reports_bank_account_id_bank_accounts_id_fk": {
+          "name": "amazon_settlement_reports_bank_account_id_bank_accounts_id_fk",
+          "tableFrom": "amazon_settlement_reports",
+          "tableTo": "bank_accounts",
+          "columnsFrom": [
+            "bank_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "amazon_settlement_reports_bank_import_id_bank_imports_id_fk": {
+          "name": "amazon_settlement_reports_bank_import_id_bank_imports_id_fk",
+          "tableFrom": "amazon_settlement_reports",
+          "tableTo": "bank_imports",
+          "columnsFrom": [
+            "bank_import_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "amazon_settlement_reports_ergebnis": {
+          "name": "amazon_settlement_reports_ergebnis",
+          "value": "\"amazon_settlement_reports\".\"ergebnis\" in ('uebernommen', 'fremdwaehrung', 'kein_konto', 'mehrdeutig', 'fehler')"
+        },
+        "amazon_settlement_reports_quelle": {
+          "name": "amazon_settlement_reports_quelle",
+          "value": "\"amazon_settlement_reports\".\"quelle\" in ('api', 'datei')"
+        },
+        "amazon_settlement_reports_api": {
+          "name": "amazon_settlement_reports_api",
+          "value": "(\"amazon_settlement_reports\".\"quelle\" = 'api') = (\"amazon_settlement_reports\".\"report_id\" is not null)"
+        },
+        "amazon_settlement_reports_import": {
+          "name": "amazon_settlement_reports_import",
+          "value": "(\"amazon_settlement_reports\".\"ergebnis\" = 'uebernommen') = (\"amazon_settlement_reports\".\"bank_import_id\" is not null and \"amazon_settlement_reports\".\"bank_account_id\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.amazon_sp_connections": {
+      "name": "amazon_sp_connections",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "'amazon'"
+        },
+        "key_hint": {
+          "name": "key_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "amazon_sp_connections_id": {
+          "name": "amazon_sp_connections_id",
+          "value": "\"amazon_sp_connections\".\"id\" = 'amazon'"
         }
       },
       "isRLSEnabled": false
@@ -6165,13 +6364,6 @@
         },
         "erstattet_bezahltes": {
           "name": "erstattet_bezahltes",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "teilleistungen_13b": {
-          "name": "teilleistungen_13b",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

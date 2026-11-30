@@ -5,6 +5,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { bookSteuerrueckstellungenFn, saveKapgAngabenFn } from "../server/functions/abschluss.ts";
+import { rueckstellungZuBuchen } from "./abschluss/AbschlussAblauf.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Field } from "./Field.tsx";
@@ -81,7 +82,7 @@ export function KapgSteuern({ year, data, closed }: { year: number; data: KapgSt
           <Field label={<>Gewerbeverlust zum 31.12.{year - 1}</>} error={error("vortragGewst")}>
             {(control) => <input {...control} inputMode="decimal" value={vortragGewst} onChange={(e) => setVortragGewst(e.target.value)} placeholder="0,00" />}
           </Field>
-          <Field label="Verlustrücktrag in die Vorjahre (nur bei Verlust; leer = Verzicht)" error={error("ruecktrag")}>
+          <Field label="Verlustrücktrag in die Vorjahre" hint="Nur bei Verlust; leer heißt Verzicht auf den Rücktrag." error={error("ruecktrag")}>
             {(control) => <input {...control} inputMode="decimal" value={ruecktrag} onChange={(e) => setRuecktrag(e.target.value)} placeholder="0,00" />}
           </Field>
           {data.angaben && !data.gespeichert && (
@@ -104,9 +105,7 @@ export function KapgSteuern({ year, data, closed }: { year: number; data: KapgSt
       </form>
 
       {s && <SteuerRechnung year={year} s={s} hebesatz={data.angaben?.hebesatz} />}
-      {s && !closed && (s.rueckstellung.kst > 0 || s.rueckstellung.gewst > 0) && (
-        <RueckstellungenBuchen year={year} s={s} disabled={busy || !data.gespeichert} run={run} />
-      )}
+      {s && !closed && rueckstellungZuBuchen(s) && <RueckstellungenBuchen year={year} s={s} disabled={busy || !data.gespeichert} run={run} />}
       <NoticeBanner notice={notice} />
     </section>
   );
