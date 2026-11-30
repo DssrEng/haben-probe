@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freierSatz, type Rate } from "./-beleg-zeile.ts";
+import { freierSatz, splitCustomRateAllowed, type Rate } from "./-beleg-zeile.ts";
 
 const zeilen = (...saetze: Rate[]) => saetze.map((taxRate) => ({ taxRate }));
 const preset = (rate: Rate) => ({ rate, custom: false });
@@ -57,5 +57,19 @@ describe("Zeile für einen eigenen Satz (#696)", () => {
 describe("§ 13b im 2. Halbjahr 2020 (#696)", () => {
   it("bleibt bei 19 % und 7 %", () => {
     expect(freierSatz(zeilen(1900), { ...inEuro, reverseCharge: true, date: "2020-11-10" })).toEqual(preset(700));
+  });
+});
+
+// Aufteilung (#696): Ein eigener Satz kommt aus den Beträgen; hat der Beleg schon einen, tippt man in der Aufteilung keinen weiteren
+describe("eigener Satz in der Aufteilung", () => {
+  it("frei, solange die Beträge keinen eigenen Satz haben", () => {
+    expect(splitCustomRateAllowed(zeilen(1900, 700), inEuro)).toBe(true);
+  });
+  it("kein weiterer, wenn die Beträge schon 7,8 % haben", () => {
+    expect(splitCustomRateAllowed(zeilen(1900, 780), inEuro)).toBe(false);
+  });
+  it("keiner bei § 13b und in fremder Währung", () => {
+    expect(splitCustomRateAllowed(zeilen(1900), { ...inEuro, reverseCharge: true })).toBe(false);
+    expect(splitCustomRateAllowed(zeilen(1900), { ...inEuro, foreign: true })).toBe(false);
   });
 });

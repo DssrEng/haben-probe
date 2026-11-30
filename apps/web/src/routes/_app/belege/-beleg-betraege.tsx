@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type RefObject, useRef } from "react";
 import { flushSync } from "react-dom";
 import { averageRateLabel, formatDecimal, formatEuro, formatTaxRate, isKapitalgesellschaft, isCustomRate } from "@haben/core";
 import { BelegUmsatzsteuer } from "../../../components/BelegUmsatzsteuer.tsx";
@@ -19,27 +19,15 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
     category,
     privateShare,
     setPrivateShare,
-    setVorsteuerAnteil,
     reverseCharge,
     rows,
-    setRows,
     splitting,
-    setDirty,
-    parsed,
-    privateShareValue,
     vorsteuerBeleg,
-    currencyCode,
-    foreign,
     error,
-    gross,
-    euroRows,
-    euroGross,
     looksLikeReverseCharge,
     chooseReverseCharge,
     touch,
-    updateRow,
   } = f;
-  const neuerSatz = freierSatz(rows, { reverseCharge: Boolean(reverseCharge), foreign, date: taxRateDate(f) });
   const card = useRef<HTMLFieldSetElement>(null);
   return (
     <fieldset ref={card} className="card" disabled={fieldsDisabled} style={{ margin: 0 }}>
@@ -54,78 +42,14 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
         </p>
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        {/* Hat jede Vorgabe eine Zeile und kann kein eigener Satz mehr dazu, fehlt der Knopf (DESIGN.md, Gesperrte Knöpfe).
-            Die Zeile für einen eigenen Satz beginnt beim Regelsatz; der Fokus springt in ihr Satzfeld, getippt wird der Satz */}
-        {neuerSatz !== undefined && (
-          <button
-            type="button"
-            className="btn btn-dashed"
-            onClick={() => {
-              flushSync(() => setRows((prev) => [...prev, { ...betragszeileAus(nextRowKey(), neuerSatz.rate, 0, 0, true, false), vorsteuerAnteil: "" }]));
-              setDirty(true);
-              if (!neuerSatz.custom) return;
-              const field = lastRowRateField(card.current);
-              field?.focus();
-              field?.select();
-            }}
-          >
-            {neuerSatz.custom ? "+ Eigener Satz" : "+ Steuersatz"}
-          </button>
-        )}
-        {/* Ohne den Knopf bleibt die Summe rechts */}
-        <div style={{ textAlign: "right", marginLeft: "auto" }}>
-          <span className="muted small">{reverseCharge ? "Zu zahlen (netto) " : "Gesamt "}</span>
-          <span className="amount" style={{ fontWeight: 600 }}>
-            {gross === null ? "–" : foreign ? `${formatDecimal(gross)} ${currencyCode}` : formatEuro(gross)}
-          </span>
-          {foreign && (
-            <div className="small" aria-live="polite">
-              {euroRows ? (
-                <>
-                  in Euro{" "}
-                  <span className="amount" style={{ fontWeight: 600 }}>
-                    {formatEuro(euroGross!)}
-                  </span>
-                  {euroRows.length > 0 && (
-                    <span className="muted">
-                      {" "}
-                      ({euroRows.map((e) => `${formatTaxRate(e.taxRate)}: ${formatDecimal(e.net)} + ${formatDecimal(e.tax)}`).join(" · ")})
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="muted">in Euro erst mit Kurs</span>
-              )}
-            </div>
-          )}
-        </div>
+        <AddRateButton f={f} card={card} />
+        <AmountTotal f={f} />
       </div>
       <p className="small muted" style={{ margin: 0 }}>
         Gutschriften mit Minus eingeben.
       </p>
       <AverageRateConfirmation f={f} issueText={data.issues.find((issue) => issue.feld === "averageTaxRateApplies")?.text} />
-      <VorsteuerAnteil
-        {...vorsteuerBeleg}
-        privateShare={privateShareValue}
-        asset={category === "anlage"}
-        importVat={category === "einfuhrumsatzsteuer"}
-        onChange={touch(setVorsteuerAnteil)}
-        onRateChange={(key, value) => updateRow(key, { vorsteuerAnteil: value })}
-        pending={pendingRates({
-          booked: f.locked,
-          confirmed: isConfirmed(f),
-          reverseCharge: Boolean(f.reverseCharge),
-          date: taxRateDate(f),
-          rows: rows.map((row) => ({ taxRate: row.taxRate, deductible: zeilenAnteil(f.vorsteuerBeleg, row.vorsteuerAnteil) > 0 })),
-        })}
-        rows={rows.map((row, index) => ({
-          key: row.key,
-          taxRate: row.taxRate,
-          vorsteuerAnteil: row.vorsteuerAnteil,
-          net: foreign ? (euroRows?.[index]?.net ?? null) : parsed[index]!.net,
-          tax: foreign ? (euroRows?.[index]?.tax ?? null) : parsed[index]!.tax,
-        }))}
-      />
+      <InputTaxPreview f={f} />
       {/* Privatanteil nur im Einzelunternehmen; in GmbH und UG wäre er Arbeitslohn oder verdeckte Gewinnausschüttung */}
       {category !== "anlage" && !splitting && !isKapitalgesellschaft(data.rechtsform) && (
         <Field label="Privatanteil in %" hint={privatanteilHinweis(vorsteuerBeleg, rows)} error={error("privatanteil")} style={{ maxWidth: 220 }}>
@@ -135,6 +59,97 @@ export function Betraege({ f, data }: { f: DocumentFormState; data: Detail }) {
         </Field>
       )}
     </fieldset>
+  );
+}
+
+/** „+ Steuersatz“ bzw. „+ Eigener Satz“ unter den Betragszeilen */
+function AddRateButton({ f, card }: { f: DocumentFormState; card: RefObject<HTMLFieldSetElement | null> }) {
+  const { rows, setRows, setDirty, reverseCharge, foreign } = f;
+  const neuerSatz = freierSatz(rows, { reverseCharge: Boolean(reverseCharge), foreign, date: taxRateDate(f) });
+  return (
+    <>
+      {/* Hat jede Vorgabe eine Zeile und kann kein eigener Satz mehr dazu, fehlt der Knopf (DESIGN.md, Gesperrte Knöpfe).
+        Die Zeile für einen eigenen Satz beginnt beim Regelsatz; der Fokus springt in ihr Satzfeld, getippt wird der Satz */}
+      {neuerSatz !== undefined && (
+        <button
+          type="button"
+          className="btn btn-dashed"
+          onClick={() => {
+            flushSync(() => setRows((prev) => [...prev, { ...betragszeileAus(nextRowKey(), neuerSatz.rate, 0, 0, true, false), vorsteuerAnteil: "" }]));
+            setDirty(true);
+            if (!neuerSatz.custom) return;
+            const field = lastRowRateField(card.current);
+            field?.focus();
+            field?.select();
+          }}
+        >
+          {neuerSatz.custom ? "+ Eigener Satz" : "+ Steuersatz"}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Summe des Belegs rechts neben dem Knopf, bei Fremdwährung mit dem Betrag in Euro */
+function AmountTotal({ f }: { f: DocumentFormState }) {
+  const { reverseCharge, gross, foreign, currencyCode, euroRows, euroGross } = f;
+  // Ohne den Knopf bleibt die Summe rechts
+  return (
+    <div style={{ textAlign: "right", marginLeft: "auto" }}>
+      <span className="muted small">{reverseCharge ? "Zu zahlen (netto) " : "Gesamt "}</span>
+      <span className="amount" style={{ fontWeight: 600 }}>
+        {gross === null ? "–" : foreign ? `${formatDecimal(gross)} ${currencyCode}` : formatEuro(gross)}
+      </span>
+      {foreign && (
+        <div className="small" aria-live="polite">
+          {euroRows ? (
+            <>
+              in Euro{" "}
+              <span className="amount" style={{ fontWeight: 600 }}>
+                {formatEuro(euroGross!)}
+              </span>
+              {euroRows.length > 0 && (
+                <span className="muted">
+                  {" "}
+                  ({euroRows.map((e) => `${formatTaxRate(e.taxRate)}: ${formatDecimal(e.net)} + ${formatDecimal(e.tax)}`).join(" · ")})
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="muted">in Euro erst mit Kurs</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Vorschau der Vorsteuer mit Anteil je Satz; die Vorsteuer unbestätigter eigener Sätze steht als „Noch nicht abziehbar“ */
+function InputTaxPreview({ f }: { f: DocumentFormState }) {
+  const { vorsteuerBeleg, privateShareValue, category, touch, setVorsteuerAnteil, updateRow, rows, foreign, euroRows, parsed } = f;
+  return (
+    <VorsteuerAnteil
+      {...vorsteuerBeleg}
+      privateShare={privateShareValue}
+      asset={category === "anlage"}
+      importVat={category === "einfuhrumsatzsteuer"}
+      onChange={touch(setVorsteuerAnteil)}
+      onRateChange={(key, value) => updateRow(key, { vorsteuerAnteil: value })}
+      pending={pendingRates({
+        booked: f.locked,
+        confirmed: isConfirmed(f),
+        reverseCharge: Boolean(f.reverseCharge),
+        date: taxRateDate(f),
+        rows: rows.map((row) => ({ taxRate: row.taxRate, deductible: zeilenAnteil(f.vorsteuerBeleg, row.vorsteuerAnteil) > 0 })),
+      })}
+      rows={rows.map((row, index) => ({
+        key: row.key,
+        taxRate: row.taxRate,
+        vorsteuerAnteil: row.vorsteuerAnteil,
+        net: foreign ? (euroRows?.[index]?.net ?? null) : parsed[index]!.net,
+        tax: foreign ? (euroRows?.[index]?.tax ?? null) : parsed[index]!.tax,
+      }))}
+    />
   );
 }
 

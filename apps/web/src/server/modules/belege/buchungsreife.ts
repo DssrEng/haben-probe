@@ -110,9 +110,11 @@ export function bookingIssues(
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
-  rechtsform?: Rechtsform,
+  company?: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">,
 ): string[] {
-  return bookingIssueList(doc, amounts, todayDate, positionen, rechtsform).map((issue) => issue.text);
+  // Mit der Firma wie die Belegseite: Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung § 24 (#696)
+  const issues = company ? pageBookingIssues(doc, amounts, todayDate, positionen, company) : bookingIssueList(doc, amounts, todayDate, positionen);
+  return issues.map((issue) => issue.text);
 }
 
 /**
@@ -168,7 +170,7 @@ export function bookingIssueList(
   // Die Vorgaben richten sich nach dem Tag der Leistung (§ 27 Abs. 1 UStG); ohne Belegdatum nach heute
   const date = taxRateDate(doc, todayDate);
   const customAmount = amounts.find((a) => isCustomRate(a.taxRate, date, Boolean(doc.reverseCharge)));
-  const rateProblem = customRateProblem({
+  const rateCheck = {
     rates: amounts.map((a) => a.taxRate),
     date,
     averageTaxRateApplies: doc.averageTaxRateApplies,
@@ -176,8 +178,12 @@ export function bookingIssueList(
     reverseCharge: doc.reverseCharge,
     currency: doc.currency,
     category,
-  });
-  if (rateProblem) issues.push({ text: rateProblem.replace(/\.$/, ""), feld: "averageTaxRateApplies" });
+  };
+  const rateProblem = customRateProblem(rateCheck);
+  // Am Haken § 24 steht nur die Bitte um Bestätigung: Mit Haken wäre sie weg. Andere Gründe (Einfuhrumsatzsteuer,
+  // Fremdwährung, zwei eigene Sätze) bleiben auch mit Haken und stehen ohne Feld
+  const onlyConfirmation = customRateProblem({ ...rateCheck, averageTaxRateApplies: true }) === null;
+  if (rateProblem) issues.push({ text: rateProblem.replace(/\.$/, ""), ...(onlyConfirmation ? { feld: "averageTaxRateApplies" as const } : {}) });
   if (!doc.supplierName) add("Lieferant fehlt");
   if (!doc.documentDate) add("Belegdatum fehlt");
   add(...kontierungIssues(doc, amounts, positionen, rechtsform));

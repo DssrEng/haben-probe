@@ -306,6 +306,8 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           reverseCharge: d.reverseCharge,
           // Die Neuerfassung mindert dasselbe Entgelt; die Angabe „erstattet bereits Bezahltes“ bleibt (#786)
           erstattetBezahltes: d.erstattetBezahltes,
+          // Dieselben Beträge und Daten: Die Bestätigung § 24 gilt weiter (#696)
+          averageTaxRateApplies: d.averageTaxRateApplies,
           replacesDocumentId: id,
         })
         .returning({ id: schema.documents.id });

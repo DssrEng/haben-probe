@@ -211,7 +211,7 @@ describe.each(["SKR03", "SKR04"] as const)("Buchung mit eigenem Satz, %s", (kr) 
   });
 
   it("die Anlage EÜR zeigt sie als Vorsteuer", () => {
-    expect(euerZuordnung(kr, k.custom)).toBe("vorsteuer");
+    expect(euerZuordnung(kr, k.custom, "sonst", false, "VStAndere")).toBe("vorsteuer");
   });
 
   it("§ 13b lehnt einen eigenen Satz ab", () => {
@@ -258,5 +258,28 @@ describe("§ 13b und Erwerb: Vorgaben 19 % und 7 % unabhängig vom Tag der Leist
   it("die Vorgaben bei § 13b sind 19 % und 7 %, auch 2020", () => {
     expect(taxRatesOn("2020-11-10", true).map((entry) => entry.rate)).toEqual([1900, 700]);
     expect(taxRatesOn("2026-11-20", true).map((entry) => entry.rate)).toEqual([1900, 700]);
+  });
+});
+
+// Bestand (docs/entwicklung.md, „Neue Systemkonten“): Vor #696 waren SKR03 1570/1575/1568 und SKR04 1400/1405/1403 für
+// Umbuchungen frei. Eine alte Zeile dort ohne den Schlüssel des neuen Kontos zählt weiter nicht als Vorsteuer, weder in
+// Kz 66 noch in der EÜR; nur Buchungen mit VStAndere, VSt16 oder VSt5 tun es
+describe.each(["SKR03", "SKR04"] as const)("neue Vorsteuerkonten und alte Umbuchungen %s", (kr) => {
+  const konten = { custom: ACCOUNTS[kr].vorsteuer.custom, sechzehn: ACCOUNTS[kr].vorsteuer[1600], fuenf: ACCOUNTS[kr].vorsteuer[500] };
+  const umbuchung = (account: string, taxCode: string | null) => [
+    { account, debit: 5_000, credit: 0, taxCode },
+    { account: ACCOUNTS[kr].bank, debit: 0, credit: 5_000, taxCode: null },
+  ];
+  it("eine alte Umbuchung ohne Schlüssel zählt nicht in Kz 66 und nicht als EÜR-Vorsteuer", () => {
+    for (const account of Object.values(konten)) {
+      expect(kennzahlenAusJournal(kr, "soll", [umbuchung(account, null) as never]).kz66 ?? 0).toBe(0);
+      expect(euerZuordnung(kr, account, "sonst", false, null)).not.toBe("vorsteuer");
+    }
+  });
+  it("mit dem Schlüssel des Kontos zählt sie", () => {
+    expect(kennzahlenAusJournal(kr, "soll", [umbuchung(konten.custom, "VStAndere") as never]).kz66).toBe(5_000);
+    expect(kennzahlenAusJournal(kr, "soll", [umbuchung(konten.sechzehn, "VSt16") as never]).kz66).toBe(5_000);
+    expect(kennzahlenAusJournal(kr, "soll", [umbuchung(konten.fuenf, "VSt5") as never]).kz66).toBe(5_000);
+    expect(euerZuordnung(kr, konten.custom, "sonst", false, "VStAndere")).toBe("vorsteuer");
   });
 });

@@ -277,6 +277,16 @@ describe.skipIf(!testDatabaseUrl)("Durchschnittssatz § 24 UStG am Eingangsbeleg
     expect(await confirmed()).toBe(true);
   }, 60_000);
 
+  // Am Haken § 24 steht nur die Bitte um Bestätigung; andere Gründe gegen den eigenen Satz verschwinden nicht mit dem Haken
+  it("Einfuhrumsatzsteuer mit 7,8 %: der Grund hängt nicht am Haken § 24", async () => {
+    await company("SKR03", "ist");
+    const id = await draft({ amounts: [FIREWOOD], averageTaxRateApplies: true, category: "einfuhrumsatzsteuer" });
+    const { document, amounts, positionen } = (await documents.getDocument(id))!;
+    const issue = documents.bookingIssueList(document, amounts, "2026-09-20", positionen).find((i) => i.text.includes("Einfuhrumsatzsteuer steht"));
+    expect(issue).toBeDefined();
+    expect(issue!.feld).toBeUndefined();
+  }, 60_000);
+
   it("über 25 % nimmt schon das Speichern nicht an", async () => {
     await company("SKR03", "ist");
     await expect(draft({ amounts: [{ taxRate: 2600, net: 10_000, tax: 2_600 }] })).rejects.toThrow();

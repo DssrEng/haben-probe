@@ -43,3 +43,12 @@ export function freierSatz(rows: { taxRate: Rate }[], doc: { reverseCharge: bool
   if (doc.reverseCharge || doc.foreign || rows.some((r) => isCustomRate(r.taxRate, doc.date))) return undefined;
   return { rate: presets[0]!, custom: true };
 }
+
+/**
+ * Freier Text für einen eigenen Satz in der Aufteilung (#696): nur in Euro und ohne § 13b, und nur solange die Beträge
+ * keinen eigenen Satz haben. Haben sie einen, bietet die Aufteilung ihn in der Liste an (DocumentSplits, `extra`); ein
+ * zweiter wäre nach den Beträgen ohne Gegenstück, und erst der Server lehnte ab.
+ */
+export function splitCustomRateAllowed(rows: { taxRate: Rate }[], doc: { reverseCharge: boolean; foreign: boolean; date: string }): boolean {
+  return !doc.reverseCharge && !doc.foreign && !rows.some((r) => isCustomRate(r.taxRate, doc.date));
+}
