@@ -110,6 +110,11 @@ test("Zeitraum per Tastatur wechseln: Die Auswahl behält über den Neuaufbau de
   await page.goto("/umsatzsteuer/2026-12");
   await page.waitForLoadState("networkidle");
   const zeitraum = page.getByRole("combobox", { name: "Zeitraum", exact: true });
+  // Die Auswahl reicht 13 Monate bis heute zurück, neueste oben; ein Zeitraum außerhalb steht unten angehängt. Aus der Mitte
+  // hat jeder Pfeil einen Nachbarn, gleich in welchem Monat der Test läuft (2026-12 stand bis November unten, ab Dezember oben).
+  const mitte = await zeitraum.evaluate((auswahl: HTMLSelectElement) => auswahl.options[Math.floor(auswahl.options.length / 2)]?.value);
+  await page.goto(`/umsatzsteuer/${mitte}`);
+  await page.waitForLoadState("networkidle");
   const titel = page.getByRole("heading", { level: 1 });
   await zeitraum.focus();
   // Pfeil hoch in der geschlossenen Auswahl wählt den Zeitraum darüber; die Seite wechselt ohne neuen Aufruf und entsteht neu
