@@ -116,14 +116,18 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
         expect(kontrast(token("color")!, token("background-color")!)).toBeGreaterThanOrEqual(4.5);
       });
 
-  // Wo man mit den Pfeilen steht, zeigt in Auswahllisten eine Innenkante in --accent, nicht nur die Tönung (WCAG 1.4.11):
-  // Sie grenzt an die Tönung der Zeile und an die Fläche der Liste
-  const aktiveZeile = block(".combobox-option.active");
+  // Wo man mit den Pfeilen steht, zeigt in Auswahllisten der Fokusring wie an jedem Bedienelement (:focus-visible), nach
+  // innen versetzt und nicht nur die Tönung (WCAG 1.4.11); kein Balken an einer Seite. Er grenzt an die Tönung der Zeile
+  // und an die Fläche der Liste
+  const fokus = block(":focus-visible");
+  const ring = block(".optionsliste-tastatur .combobox-option.active");
   for (const farbe of FARBEN)
     for (const dunkel of [false, true])
-      it(`${farbe}${dunkel ? " dunkel" : ""}: Kante des aktiven Eintrags gegen Zeile und Liste mindestens 3 : 1`, () => {
+      it(`${farbe}${dunkel ? " dunkel" : ""}: Fokusring des aktiven Eintrags gegen Zeile und Liste mindestens 3 : 1`, () => {
         const t = tokens(farbe, dunkel);
-        expect(aktiveZeile["box-shadow"]).toBe("inset 3px 0 0 var(--accent)");
+        expect(ring.outline).toBe(fokus.outline);
+        expect(ring["outline-offset"]).toBe("-2px");
+        expect(block(".combobox-option.active")["box-shadow"]).toBeUndefined();
         expect(kontrast(t["--accent"]!, t["--accent-tint"]!)).toBeGreaterThanOrEqual(3);
         expect(kontrast(t["--accent"]!, t["--surface"]!)).toBeGreaterThanOrEqual(3);
       });

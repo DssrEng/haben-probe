@@ -466,8 +466,11 @@ code { overflow-wrap: anywhere; }
 .combobox-option { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--control-h); padding: 8px 12px; border-radius: 6px; font-size: 14px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
 /* Nur mit Maus: Auf Touchgeräten bliebe :hover an der zuletzt getippten Zeile hängen, neben der aktiven */
 @media (hover: hover) { .combobox-option:hover { background: var(--ground); } }
-/* Wo man mit den Pfeilen steht: Tönung und eine Innenkante in --accent, die Kante allein erreicht 3 : 1 (theme-kontrast.test.ts) */
-.combobox-option.active { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+/* Der aktive Eintrag ist getönt; hat ihn die Tastatur angesteuert, trägt er dazu den Fokusring wie jedes Bedienelement
+   (:focus-visible), nach innen versetzt, damit die Liste ihn nicht abschneidet. Kein Balken an einer Seite. Mit der Maus
+   bleibt es bei der Tönung, sonst gäbe es zwei Markierungen; der Ring erreicht 3 : 1 (theme-kontrast.test.ts) */
+.combobox-option.active { background: var(--accent-tint); }
+.optionsliste-tastatur .combobox-option.active { outline: 2px solid var(--accent); outline-offset: -2px; }
 .combobox-option.gewaehlt[role="option"], .combobox-option.gewaehlt .optionsliste-name { font-weight: 600; }
 .combobox-create { position: sticky; bottom: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 500; background: var(--surface); }
 .combobox-option + .combobox-create { border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }

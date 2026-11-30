@@ -199,6 +199,8 @@ function ComboboxPopup({
       label="Treffer"
       gruppen={[{ key: "treffer", eintraege }]}
       aktiv={active}
+      // Die Zeilen der Combobox steuert nur die Tastatur an; die Maus zeigt :hover
+      tastatur
       onWaehle={commit}
       inhalt={(eintrag) =>
         eintrag.key === CREATE_KEY ? (

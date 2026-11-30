@@ -115,6 +115,7 @@ export function Optionsliste({
   onUeberfahren,
   inhalt,
   haken = false,
+  tastatur = false,
   leer,
   hinweise,
   aktionen = [],
@@ -138,6 +139,8 @@ export function Optionsliste({
   /** Unter der Liste, etwa „50 von 120 Treffern“ */
   hinweise?: ReactNode;
   aktionen?: readonly OptionsAktion[];
+  /** Die Tastatur hat den aktiven Eintrag angesteuert: Er trägt dann den Fokusring, mit der Maus nur die Tönung */
+  tastatur?: boolean;
   className?: string;
 }) {
   let zeile = 0;
@@ -162,7 +165,9 @@ export function Optionsliste({
     // Ein Klick in die Liste nimmt dem Feld nicht den Fokus, sonst schlösse sie vor dem Klick
     <div
       ref={ref}
-      className={["combobox-popup", lage?.oben && "oben", haken && "optionsliste-mit-haken", className].filter(Boolean).join(" ")}
+      className={["combobox-popup", lage?.oben && "oben", haken && "optionsliste-mit-haken", tastatur && "optionsliste-tastatur", className]
+        .filter(Boolean)
+        .join(" ")}
       style={lage ? { maxHeight: lage.maxHeight } : undefined}
       onMouseDown={(event) => event.preventDefault()}
     >
@@ -194,7 +199,7 @@ export function Optionsliste({
  * Eine Zeile der Liste. Ohne Beschreibung und Grund ist sie selbst die Option, ihr Text der Name (so in der Combobox).
  * Mit Beschreibung oder Grund ist die Option nur die Bezeichnung; Beschreibung und Grund stehen daneben in der Zeile
  * (`role="none"`) und gehören per aria-describedby dazu. So ist der sichtbare Text der Option ihr ganzer Name (WCAG
- * 2.5.3, axe label-content-name-mismatch), und ein Link im Grund steckt nicht in der Option (axe nested-interactive).
+ * 2.5.3, axe label-content-name-mismatch), und nichts aus Beschreibung oder Grund steckt in der Option (axe nested-interactive).
  */
 function OptionsZeile({
   rowId,

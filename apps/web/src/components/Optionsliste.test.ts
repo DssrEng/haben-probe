@@ -93,6 +93,12 @@ describe("Optionsliste", () => {
     expect(html.match(/role="option"/g)).toHaveLength(1);
   });
 
+  it("zeigt den Fokusring am aktiven Eintrag nur, wenn die Tastatur ihn angesteuert hat", () => {
+    const gruppen = [{ key: "g", eintraege: [{ key: "a", label: "A" }] }];
+    expect(render(gruppen)).not.toContain("optionsliste-tastatur");
+    expect(render(gruppen, { tastatur: true })).toMatch(/class="combobox-popup[^"]*\boptionsliste-tastatur\b/);
+  });
+
   it("zeigt statt einer leeren Liste den Hinweis", () => {
     const html = render([{ key: "g", eintraege: [] }], { leer: createElement("p", null, "Keine Treffer") });
     expect(html).not.toContain('role="listbox"');

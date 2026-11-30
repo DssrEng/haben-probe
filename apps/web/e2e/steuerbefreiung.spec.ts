@@ -308,6 +308,33 @@ test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertas
   await auswaehlen(feld, TAX_TREATMENTS.kleinunternehmer.label);
 });
 
+test("Auswahl Umsatzsteuer: Fokusring am aktiven Eintrag nur per Tastatur, mit der Maus nur die Tönung", async () => {
+  await newDraft(editors[0]);
+  const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const liste = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
+  const ring = async () =>
+    page.locator(`[id="${await feld.getAttribute("aria-activedescendant")}"]`).evaluate((el) => {
+      const zeile = getComputedStyle(el.closest(".combobox-option")!);
+      return `${zeile.outlineStyle} ${zeile.outlineWidth} ${zeile.outlineOffset} ${zeile.boxShadow}`;
+    });
+  await feld.focus();
+  await feld.press("ArrowDown");
+  await feld.press("ArrowDown");
+  // Wie :focus-visible, nach innen versetzt; kein Balken an einer Seite
+  expect(await ring()).toBe("solid 2px -2px none");
+  const zeile = liste.locator(".combobox-option").filter({ hasText: TAX_TREATMENTS.reverse_charge.label });
+  await zeile.hover();
+  await expect(zeile).toHaveClass(/\bactive\b/);
+  expect(await ring()).toMatch(/^none \S+ \S+ none$/);
+  await feld.press("ArrowDown");
+  expect(await ring()).toBe("solid 2px -2px none");
+  await feld.press("Escape");
+  // Mit der Maus geöffnet: nur die Tönung
+  await feld.click();
+  expect(await ring()).toMatch(/^none \S+ \S+ none$/);
+  await feld.press("Escape");
+});
+
 test("Auswahl Umsatzsteuer: Ändert sich die Fensterhöhe bei offener Liste, gilt ihre neue Höchsthöhe", async () => {
   await newDraft(editors[0]);
   const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });

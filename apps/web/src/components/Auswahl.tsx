@@ -83,6 +83,8 @@ export function Auswahl({
 }) {
   const listId = useId();
   const huelle = useRef<HTMLDivElement>(null);
+  // Wer zuletzt bewegt hat: Tastatur zeigt am aktiven Eintrag den Fokusring, die Maus nur die Tönung
+  const [tastatur, setTastatur] = useState(false);
   const vomLabel = useLabelKlick(id);
 
   const listenGruppen = zuGruppen(gruppen ?? [{ titel: "", optionen: optionen ?? [] }], value);
@@ -111,7 +113,14 @@ export function Auswahl({
   const anzeige = eintraege[gewaehlt]?.label ?? value;
   const feldname = useFeldname(id, label, liste.offen);
   return (
-    <div ref={huelle} className={className ? `auswahl ${className}` : "auswahl"} style={feldEndeStil(symbole)}>
+    <div
+      ref={huelle}
+      className={className ? `auswahl ${className}` : "auswahl"}
+      style={feldEndeStil(symbole)}
+      onMouseMove={() => {
+        if (tastatur) setTastatur(false);
+      }}
+    >
       <button
         type="button"
         id={id}
@@ -128,7 +137,10 @@ export function Auswahl({
         aria-required={required || undefined}
         disabled={disabled}
         className="auswahl-knopf"
-        onKeyDown={onKeyDown}
+        onKeyDown={(event) => {
+          setTastatur(true);
+          onKeyDown(event);
+        }}
         // Die Leertaste wählt schon beim Drücken; löste ein Browser beim Loslassen noch einen Klick aus, ginge die Liste
         // gleich wieder auf oder zu
         onKeyUp={(event) => {
@@ -142,6 +154,7 @@ export function Auswahl({
           }
           // Safari fokussiert Knöpfe beim Klick nicht; ohne Fokus erreichten Tasten und Blur die offene Liste nicht
           event.currentTarget.focus();
+          setTastatur(false);
           liste.schritt(liste.offen ? { typ: "abbrechen" } : { typ: "oeffnen", zeile: Math.max(gewaehlt, 0) });
         }}
         onBlur={(event) => {
@@ -163,6 +176,7 @@ export function Auswahl({
           onUeberfahren={(zeile) => liste.schritt({ typ: "bewegen", zeile })}
           inhalt={inhalt}
           haken
+          tastatur={tastatur}
           leer={<p className="combobox-note">Keine Einträge</p>}
           aktionen={aktionen}
         />
