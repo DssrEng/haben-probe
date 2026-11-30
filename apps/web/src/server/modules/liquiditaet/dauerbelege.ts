@@ -28,8 +28,9 @@ import type { Kontext } from "./kontext.ts";
  * `anteil` aus den Firmendaten (abziehbarerAnteil) am Termin.
  * - Zollbescheid: der ganze Betrag ist Vorsteuer (Kz 62), buchbar nur mit vollem Abzug und ohne Privatanteil
  *   (einfuhrumsatzsteuerPosting); einen Steuerausweis hat ein Bescheid nicht.
- * - Sonst nur mit ausgewiesener Steuer (§ 15 Abs. 1 Satz 1 Nr. 1 UStG) oder aus einer Kleinbetragsrechnung: je Satz der private Teil gerundet und der
- *   betriebliche als Rest, davon der abziehbare Anteil (documentRatePosting in packages/core/src/document-posting.ts).
+ * - Sonst nur mit ausgewiesener Steuer (§ 15 Abs. 1 Satz 1 Nr. 1 UStG) oder aus einer Kleinbetragsrechnung: je Satz die
+ *   Steuer der Entnahme als gerundeter Anteil und die betriebliche als Rest (positionenAusSaetzen), davon der abziehbare
+ *   Anteil.
  */
 function erwarteteVorsteuer(
   vorlage: { category: string; amounts: DauerbelegBetrag[]; privateShare: Prozent; taxShown: boolean; kleinbetrag: boolean },

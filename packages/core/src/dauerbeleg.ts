@@ -57,7 +57,7 @@ export interface DauerbelegPosition {
 /**
  * Die Positionen einer Vorlage (#1975). Trägt jede Zeile ihre Kategorie, sind es genau diese Positionen, samt
  * Entnahmezeile. Zeilen ohne eigene Kategorie stammen aus der Zeit davor: Dann gilt die Kategorie der Vorlage und ihr
- * Privatanteil wird je Satz zu einer Position `privatentnahme`, gerundet wie bisher gebucht (positionenAusSaetzen).
+ * Privatanteil wird je Satz zu einer Position `privatentnahme` (positionenAusSaetzen, bruttoAnteile).
  * Nur dieser Altbestand liest den Prozentsatz der Vorlage noch.
  */
 export function dauerbelegPositionen(vorlage: { category: string; privateShare: Prozent; amounts: DauerbelegBetrag[] }): DauerbelegPosition[] {
