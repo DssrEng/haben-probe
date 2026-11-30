@@ -275,6 +275,34 @@ test("Monat im Journal am schmalen Handy (320 px): Monat und Jahr stehen ganz in
   expect(zuKnapp).toEqual([]);
 });
 
+test("Konten: Die Pfeile blättern um den gewählten Zeitraum, auch über den Jahreswechsel (#2112)", async ({ page }) => {
+  const kopf = page.locator(".page-head");
+  const wahl = kopf.getByRole("navigation", { name: "Zeitraum wählen" });
+  await gehe(page, `/konten?jahr=${YEAR}&zeitraum=m1`);
+  await wahl.getByRole("link", { name: `Vormonat Dezember ${YEAR - 1}` }).click();
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Konten ${YEAR - 1}`);
+  await expect(wahl.getByLabel("Zeitraum", { exact: true })).toHaveValue("m12");
+  await wahl.getByLabel("Zeitraum", { exact: true }).selectOption("q4");
+  await wahl.getByRole("link", { name: `Folgequartal 1. Quartal ${YEAR}` }).click();
+  await expect(wahl.getByLabel("Zeitraum", { exact: true })).toHaveValue("q1");
+  await expect(wahl.getByLabel("Jahr", { exact: true })).toHaveValue(String(YEAR));
+  await wahl.getByLabel("Zeitraum", { exact: true }).selectOption("jahr");
+  await expect(wahl.getByRole("link", { name: `Vorjahr ${YEAR - 1}` })).toHaveAttribute("href", `/konten?jahr=${YEAR - 1}&zeitraum=jahr`);
+});
+
+test("Jahreserklärung: Auswahl und Pfeil wechseln das Jahr, der Pfeil behält über den Neuaufbau der Seite den Fokus (#2112)", async ({ page }) => {
+  const kopf = page.locator(".page-head");
+  const wahl = kopf.getByRole("navigation", { name: "Jahr wählen" });
+  await gehe(page, `/jahreserklaerung/${YEAR - 1}`);
+  await wahl.getByRole("link", { name: `Vorjahr ${YEAR - 2}` }).focus();
+  await page.keyboard.press("Enter");
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Steuerjahr ${YEAR - 2}`);
+  await expect(wahl.getByRole("link", { name: `Vorjahr ${YEAR - 3}` })).toBeFocused();
+  await wahl.getByLabel("Jahr", { exact: true }).selectOption(String(YEAR - 1));
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Steuerjahr ${YEAR - 1}`);
+  await expect(page).toHaveURL(new RegExp(`/jahreserklaerung/${YEAR - 1}$`));
+});
+
 test("Jahres- und Monatswechsel enden an den Grenzen der gültigen Jahre", async ({ page }) => {
   await page.goto("/auswertungen?jahr=2000");
   await expect(page.getByRole("link", { name: "Folgejahr 2001" })).toBeVisible();

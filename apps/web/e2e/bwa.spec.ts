@@ -15,7 +15,7 @@ test("BWA: Zeitraum und Vergleich wählen, Erlöse bis zur Rechnung aufklappen",
   await page.getByRole("link", { name: "BWA", exact: true }).click();
   await expect(page).toHaveURL(/\/auswertungen\/bwa/);
 
-  await page.getByLabel("Zeitraum").selectOption("jahr");
+  await page.getByLabel("Zeitraum", { exact: true }).selectOption("jahr");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA ${YEAR}`);
   const tabelle = page.getByRole("table", { name: `BWA ${YEAR}` });
   await expect(tabelle.getByRole("columnheader", { name: String(YEAR - 1), exact: true })).toBeVisible();
@@ -49,7 +49,7 @@ test("BWA: Warum? erklärt die Abweichung zum Vorjahr nach Kontakt", async ({ pa
 
 test("BWA: freier Zeitraum von–bis", async ({ page }) => {
   await page.goto(`/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`);
-  await page.getByLabel("Zeitraum").selectOption("frei");
+  await page.getByLabel("Zeitraum", { exact: true }).selectOption("frei");
   const form = page.getByRole("form", { name: "Freier Zeitraum" });
   await form.getByLabel("Von").fill(`${YEAR}-03-01`);
   await form.getByLabel("Bis").fill(`${YEAR}-05-15`);
@@ -72,7 +72,7 @@ test("BWA: leere Zeilen anzeigen, der Schalter bleibt beim Wechsel von Zeitraum 
   await expect(page).toHaveURL(/[?&]leer=1/);
   await expect(zeilen).toHaveCount(FORM43.length);
 
-  await page.getByLabel("Zeitraum").selectOption("q1");
+  await page.getByLabel("Zeitraum", { exact: true }).selectOption("q1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA 1. Quartal ${YEAR}`);
   await expect(page).toHaveURL(/[?&]leer=1/);
   await expect(page.getByRole("table", { name: `BWA 1. Quartal ${YEAR}` }).locator("tbody tr")).toHaveCount(FORM43.length);
@@ -168,4 +168,22 @@ test("BWA: Hinweis auf Unvollständiges führt zur Bank (#1635)", async ({ page 
   expect(lage.knopfFarbe).not.toBe(lage.hinweisFarbe);
   await zurBank.click();
   await expect(page).toHaveURL(/\/bank\?konto=alle$/);
+});
+
+test("BWA: Die Pfeile blättern um den gewählten Zeitraum, der Vergleich bleibt; von–bis ohne Pfeile (#2112)", async ({ page }) => {
+  await page.goto(`/auswertungen/bwa?jahr=${YEAR}&zeitraum=q1&vergleich=keiner`);
+  const wahl = page.locator(".page-head").getByRole("navigation", { name: "Zeitraum wählen" });
+  await wahl.getByRole("link", { name: `Vorquartal 4. Quartal ${YEAR - 1}` }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA 4. Quartal ${YEAR - 1}`);
+  await expect(wahl.getByLabel("Zeitraum", { exact: true })).toHaveValue("q4");
+  await expect(wahl.getByLabel("Jahr", { exact: true })).toHaveValue(String(YEAR - 1));
+  await expect(page.getByLabel("Vergleich")).toHaveValue("keiner");
+  await wahl.getByLabel("Zeitraum", { exact: true }).selectOption("m12");
+  await wahl.getByRole("link", { name: `Folgemonat Januar ${YEAR}` }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA Januar ${YEAR}`);
+
+  await wahl.getByLabel("Zeitraum", { exact: true }).selectOption("frei");
+  await expect(page.getByRole("form", { name: "Freier Zeitraum" })).toBeVisible();
+  await expect(wahl.getByRole("link")).toHaveCount(0);
+  await expect(wahl.getByLabel("Jahr", { exact: true })).toBeDisabled();
 });
