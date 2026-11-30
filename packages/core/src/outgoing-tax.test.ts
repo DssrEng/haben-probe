@@ -134,3 +134,9 @@ describe("outgoingTaxClassification", () => {
     expect(input).toEqual(original);
   });
 });
+
+describe("nicht steuerbare Ausgangsleistung", () => {
+  it("zählt echten Schadensersatz nicht als Umsatz nach § 19", () => {
+    expect(outgoingTaxClassification("nicht_steuerbar", null)).toEqual({ kind: "not_turnover" });
+  });
+});

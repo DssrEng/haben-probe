@@ -39,6 +39,7 @@ export function outgoingTaxDetailConflict(
  * Die Ausfuhr und innergemeinschaftliche Lieferung sind bereits § 4 Nr. 1 a/b zugeordnet; sonst kein Freitextparsing.
  */
 export function outgoingTaxClassification(treatment: TaxTreatment, details: OutgoingTaxDetails | null | undefined): TurnoverClassification {
+  if (treatment === "nicht_steuerbar") return { kind: "not_turnover" };
   if (details?.assetDisposal) return { kind: "asset_disposal" };
   switch (treatment) {
     case "steuerfrei":

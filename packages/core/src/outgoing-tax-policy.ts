@@ -11,6 +11,7 @@ import { vatTerritory } from "./vat-territories.ts";
  * https://www.gesetze-im-internet.de/ustg_1980/__1.html
  */
 export function outgoingTaxIssues(treatment: TaxTreatment, details: OutgoingTaxDetails | null | undefined, kleinunternehmer: boolean): string[] {
+  if (treatment === "nicht_steuerbar") return [];
   const issues: string[] = [];
   const place = details?.foreignPlace;
   // Nur der ausdrücklich erfasste tatsächliche Ort zählt hier, niemals die Anschrift des Kunden.
