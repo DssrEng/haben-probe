@@ -8,12 +8,30 @@ export const renderDelay = (lastMs: number): number => Math.max(RENDER_MIN_DELAY
 export const rendersOnDemand = (lastMs: number): boolean => lastMs > RENDER_MANUAL_ABOVE_MS;
 
 /**
- * Nach einem Lauf: Passt das Blatt zum Formular, ist es fertig. Sonst bleibt bei langsamen Läufen der Knopf, bei
- * schnellen wird gleich neu gesetzt; die Entprellung der Eingabe hatte noch mit der alten Renderzeit gerechnet.
+ * Nach einem Lauf: Passt das Blatt zum Formular, ist es fertig. Ist das Formular zu einem Stand zurückgekehrt, dessen
+ * Blatt schon gemerkt ist und darum schon zu sehen ist (eine Probe ist zu Ende), wird der Lauf verworfen. Sonst bleibt
+ * bei langsamen Läufen der Knopf, bei schnellen wird gleich neu gesetzt; die Entprellung der Eingabe hatte noch mit der
+ * alten Renderzeit gerechnet.
  */
-export function afterRender(renderedKey: string, currentKey: string, ms: number): "fertig" | "knopf" | "neu" {
+export function afterRender(renderedKey: string, currentKey: string, ms: number, currentGemerkt = false): "fertig" | "verwerfen" | "knopf" | "neu" {
   if (renderedKey === currentKey) return "fertig";
+  if (currentGemerkt) return "verwerfen";
   return rendersOnDemand(ms) ? "knopf" : "neu";
+}
+
+/** Gesetzte Blätter je Stand des Formulars, höchstens so viele, die zuletzt gesetzten zuletzt; gibt die verdrängten zurück */
+export function merkeBlatt<T>(gemerkt: Map<string, T>, key: string, blatt: T, hoechstens = 8): T[] {
+  const verdraengt: T[] = [];
+  const vorher = gemerkt.get(key);
+  if (vorher !== undefined && vorher !== blatt) verdraengt.push(vorher);
+  gemerkt.delete(key);
+  gemerkt.set(key, blatt);
+  for (const [alt, altesBlatt] of gemerkt) {
+    if (gemerkt.size <= hoechstens) break;
+    gemerkt.delete(alt);
+    verdraengt.push(altesBlatt);
+  }
+  return verdraengt;
 }
 
 const PREVIEW_FAILED = "Die Vorschau ließ sich nicht erzeugen.";

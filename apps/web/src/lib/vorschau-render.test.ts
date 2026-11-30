@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterRender, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
+import { afterRender, merkeBlatt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
 
 describe("Takt der echten Vorschau", () => {
   it("wartet mindestens eine halbe Sekunde", () => {
@@ -86,5 +86,25 @@ describe("Meldung, wenn das Blatt nicht gesetzt werden kann (#1147)", () => {
   it("nennt ohne Meldung nur den eigenen Satz", () => {
     expect(previewFailure(new Error(""))).toBe("Die Vorschau ließ sich nicht erzeugen.");
     expect(previewFailure("kaputt")).toBe("Die Vorschau ließ sich nicht erzeugen.");
+  });
+});
+
+describe("Zurück zu einem schon gesetzten Stand (Probe der Schrift zurückgenommen)", () => {
+  it("verwirft einen Lauf, der nach der Rückkehr fertig wird, wenn das Blatt des jetzigen Stands schon gemerkt ist", () => {
+    expect(afterRender("probe-lora", "gewaehlt", 2500, true)).toBe("verwerfen");
+    expect(afterRender("probe-lora", "gewaehlt", 300, true)).toBe("verwerfen");
+  });
+
+  it("zeigt ihn wie bisher, solange für den jetzigen Stand nichts gemerkt ist", () => {
+    expect(afterRender("probe-lora", "gewaehlt", 2500, false)).toBe("knopf");
+    expect(afterRender("gewaehlt", "gewaehlt", 2500, true)).toBe("fertig");
+  });
+
+  it("merkt die jüngsten Blätter und gibt verdrängte zurück", () => {
+    const gemerkt = new Map<string, string>();
+    for (const key of ["a", "b", "c"]) expect(merkeBlatt(gemerkt, key, `blatt-${key}`, 3)).toEqual([]);
+    expect(merkeBlatt(gemerkt, "a", "blatt-a2", 3)).toEqual(["blatt-a"]);
+    expect(merkeBlatt(gemerkt, "d", "blatt-d", 3)).toEqual(["blatt-b"]);
+    expect([...gemerkt.keys()]).toEqual(["c", "a", "d"]);
   });
 });

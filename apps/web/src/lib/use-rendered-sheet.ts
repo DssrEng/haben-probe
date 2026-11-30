@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentPreview } from "../server/modules/rechnungen/index.ts";
-import { afterRender, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
+import { afterRender, merkeBlatt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
 
 export type LoadedSheet = Omit<DocumentPreview, "svg" | "ms"> & { url: string };
 
@@ -10,7 +10,8 @@ export type SheetRenderer<I> = (options: { data: I }) => Promise<DocumentPreview
 
 /**
  * Hält das gesetzte Blatt zum Formular aktuell, solange die Vorschau zu sehen ist. Was während eines Laufs veraltet, wird
- * verworfen; bis das neue Bild dekodiert ist, bleibt das alte stehen, damit nichts flackert.
+ * verworfen; bis das neue Bild dekodiert ist, bleibt das alte stehen, damit nichts flackert. Die letzten Blätter bleiben
+ * gemerkt: Kehrt das Formular zu einem ihrer Stände zurück (Esc nach einer Probe der Schrift), steht es sofort wieder da.
  */
 export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revision: string | null) {
   const render = useServerFn(renderer);
@@ -28,6 +29,17 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
   const again = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const loadRef = useRef<() => Promise<void>>(async () => {});
 
+  const gemerkt = useRef(new Map<string, LoadedSheet>());
+
+  /** Zeigt ein Blatt; das bisher gezeigte gibt seine Adresse frei, wenn es nicht mehr gemerkt ist */
+  const zeige = useCallback((blatt: LoadedSheet) => {
+    const bisher = url.current;
+    url.current = blatt.url;
+    if (bisher && bisher !== blatt.url && ![...gemerkt.current.values()].some((b) => b.url === bisher)) URL.revokeObjectURL(bisher);
+    setSheet(blatt);
+    setFailure(null);
+  }, []);
+
   const load = useCallback(async () => {
     const run = ++latest.current;
     const requested = currentKey.current;
@@ -39,20 +51,20 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
       image.src = next;
       await image.decode().catch(() => undefined);
       if (run !== latest.current) return URL.revokeObjectURL(next);
-      if (url.current) URL.revokeObjectURL(url.current);
-      url.current = next;
+      const blatt = { ...rest, url: next };
+      for (const alt of merkeBlatt(gemerkt.current, requested, blatt)) if (alt.url !== url.current) URL.revokeObjectURL(alt.url);
       lastMs.current = ms;
-      setSheet({ ...rest, url: next });
-      setFailure(null);
       // Wer während eines Laufs weitertippt, sieht bei langsamen den Knopf, bei schnellen setzt Haben gleich neu
-      const folge = afterRender(requested, currentKey.current, ms);
+      const folge = afterRender(requested, currentKey.current, ms, gemerkt.current.has(currentKey.current));
+      if (folge === "verwerfen") return;
+      zeige(blatt);
       setOutdated(folge === "knopf");
       clearTimeout(again.current);
       if (folge === "neu") again.current = setTimeout(() => void loadRef.current(), renderDelay(ms));
     } catch (error) {
       if (run === latest.current) setFailure(previewFailure(error));
     }
-  }, [render]);
+  }, [render, zeige]);
   loadRef.current = load;
 
   const shown = useRef<string | null>(null);
@@ -64,18 +76,26 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
       void load();
       return;
     }
+    const blatt = gemerkt.current.get(key);
+    if (blatt) {
+      clearTimeout(again.current);
+      zeige(blatt);
+      setOutdated(false);
+      return;
+    }
     if (rendersOnDemand(lastMs.current)) {
       setOutdated(true);
       return;
     }
     const timer = setTimeout(() => void load(), renderDelay(lastMs.current));
     return () => clearTimeout(timer);
-  }, [key, load]);
+  }, [key, load, zeige]);
 
   useEffect(
     () => () => {
       latest.current++;
       clearTimeout(again.current);
+      for (const blatt of gemerkt.current.values()) URL.revokeObjectURL(blatt.url);
       if (url.current) URL.revokeObjectURL(url.current);
     },
     [],
