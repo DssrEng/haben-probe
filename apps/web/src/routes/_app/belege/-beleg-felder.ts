@@ -132,9 +132,15 @@ export function useDocumentRows(data: Detail, calculateInitialTax: boolean) {
       };
     }),
   );
+  // Die gespeicherte Steuer des Satzes: Eine gespeicherte Entnahme behält ihre Steuer nur, solange die Steuer des Satzes im
+  // Formular diese bleibt (gespeicherteSteuer in DocumentSplits.tsx); rechnet calculateInitialTax sie neu, verteilt Haben
+  // wieder nach Netto
+  const satzSteuer = (taxRate: number) => (doc.currency === "EUR" ? (amounts.find((a) => a.taxRate === taxRate)?.tax ?? null) : null);
   // Aufteilung auf mehrere Kategorien (#271); leer = die Kategorie gilt für den ganzen Beleg
   const [splitRows, setSplitRows] = useState<SplitRowState[]>(() =>
-    splits.map((s) => splitRow(s.category as ExpenseCategory, s.taxRate as Rate, formatDecimal(s.net), s.ownAccountId ?? "", s.description ?? "", s.tax)),
+    splits.map((s) =>
+      splitRow(s.category as ExpenseCategory, s.taxRate as Rate, formatDecimal(s.net), s.ownAccountId ?? "", s.description ?? "", s.tax, satzSteuer(s.taxRate)),
+    ),
   );
   const splitting = splitRows.length > 0;
   const [dirty, setDirty] = useState(

@@ -39,7 +39,7 @@ export function documentFigures(f: DocumentFields, rows: AmountState[], splitRow
   const foreign = currencyCode !== "EUR";
   const rate = exchangeRate.trim() ? parseExchangeRate(exchangeRate) : null;
   const currencyValid = CURRENCY_CODE.test(currencyCode) && (!foreign || !exchangeRate.trim() || rate !== null);
-  const parsedSplits = splitting ? parseSplitRows(splitRows) : [];
+  const parsedSplits = splitting ? parseSplitRows(splitRows, parsed) : [];
   const valid =
     parsed.every((p) => p.net !== null && p.tax !== null) &&
     // Ein vertipptes Brutto lässt die vorigen Beträge stehen; bei § 13b gibt es kein Brutto
