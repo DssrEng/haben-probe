@@ -152,15 +152,15 @@ describe("Entstandene Steuer bis zum Ende eines Monats (#2182)", () => {
     expect(entstanden13b(plan, gesamt, 30_000, 15_000, "2026-02-28")).toEqual({ base: 20_000, tax: 3_800, abziehbar: 3_800 });
   });
 
-  it("Gleichstand von Zahlung und Ausführung: der Plan, damit die Rundung zu den Freigaben passt", () => {
+  it("Gleichstand von Zahlung und Ausführung: je Wert der größere Betrag, damit der Stand nicht hinter den Vormonat fällt", () => {
     const saetze = [
       { base: 10_000, tax: 1_900 },
       { base: 20_000, tax: 1_400 },
     ];
     const zwei = teilleistungsplan13b(saetze, 3_300, "2026-01-01", "2026-03-31");
     const summe = { base: 30_000, tax: 3_300, abziehbar: 3_300 };
-    // Ein Drittel bezahlt, ein Drittel ausgeführt: anteilig gerundet wären es 10.000 / 1.100
-    expect(entstanden13b(zwei, summe, 30_000, 10_000, "2026-01-31")).toEqual({ base: 9_999, tax: 1_099, abziehbar: 1_099 });
+    // Ein Drittel bezahlt, ein Drittel ausgeführt: anteilig gerundet 10.000 / 1.100, nach Plan abgeschnitten 9.999 / 1.099
+    expect(entstanden13b(zwei, summe, 30_000, 10_000, "2026-01-31")).toEqual({ base: 10_000, tax: 1_100, abziehbar: 1_100 });
     expect(entstanden13b(zwei, summe, 30_000, 10_001, "2026-01-31")).toEqual({ base: 10_001, tax: 1_100, abziehbar: 1_100 });
   });
 
@@ -189,6 +189,43 @@ describe("Wann das Häkchen „Teilleistungen je Monat“ geht (#2182)", () => {
     expect(teilleistungenProblem({ ...abo, reverseCharge: null })).toMatch(/nur bei § 13b mit EU-Leistung/);
     expect(teilleistungenProblem({ ...abo, von: null })).toMatch(/Leistungszeitraum/);
     expect(teilleistungenProblem({ ...abo, von: "2026-01-15", bis: "2026-02-10" })).toMatch(/mehrere Monate/);
-    expect(teilleistungenProblem({ ...abo, bis: "2031-01-31" })).toMatch(/Höchstens 60 Teilleistungen/);
+    expect(teilleistungenProblem({ ...abo, bis: "2031-01-31" })).toMatch(/Mehr als 60 Teilleistungen gehen nicht/);
+  });
+
+  // Entscheidung des Maintainers: Haben verteilt gleichmäßig, ein angebrochener letzter Monat bekäme sonst einen vollen Teil
+  it("nur ganze Monatsabschnitte ab „Leistung von“", () => {
+    expect(teilleistungenProblem({ ...abo, von: "2026-01-15", bis: "2026-04-14" })).toBeNull();
+    expect(teilleistungenProblem({ ...abo, von: "2026-01-31", bis: "2026-03-30" })).toBeNull();
+    expect(teilleistungenProblem({ ...abo, von: "2026-01-15", bis: "2026-03-31" })).toBe(
+      "Teilleistungen je Monat brauchen ganze Monate ab „Leistung von“: „Leistung bis“ am 14.03.2026 oder am 14.04.2026.",
+    );
+    // Ein Monat davor wäre nur eine Teilleistung; dann nennt die Meldung nur das Ende danach
+    expect(teilleistungenProblem({ ...abo, von: "2026-01-15", bis: "2026-03-05" })).toBe(
+      "Teilleistungen je Monat brauchen ganze Monate ab „Leistung von“: „Leistung bis“ am 14.03.2026.",
+    );
+  });
+});
+
+// Was bis zum Ende eines Monats entstanden ist, wird nicht wieder weniger (Rundung von Zahlung und Plan)
+describe("entstanden13b fällt nicht", () => {
+  it("Abo über 12 Monate, 1.000,00 € netto, die Hälfte vorab bezahlt: im 6. Monat nicht weniger als im 5.", () => {
+    const gesamt = { base: 100_000, tax: 19_000, abziehbar: 19_000 };
+    const plan = teilleistungsplan13b([{ base: 100_000, tax: 19_000 }], 19_000, "2026-05-01", "2027-04-30");
+    const fuenf = entstanden13b(plan, gesamt, 100_000, 50_000, "2026-09-30");
+    const sechs = entstanden13b(plan, gesamt, 100_000, 50_000, "2026-10-31");
+    expect(fuenf).toEqual({ base: 50_000, tax: 9_500, abziehbar: 9_500 });
+    expect(sechs.base).toBeGreaterThanOrEqual(fuenf.base);
+    expect(sechs.tax).toBeGreaterThanOrEqual(fuenf.tax);
+    expect(sechs.abziehbar).toBeGreaterThanOrEqual(fuenf.abziehbar);
+  });
+
+  it("Abo über 3 Monate, 100,00 € netto, 66,66 € vorab bezahlt: im 2. Monat nicht weniger Steuer als im 1.", () => {
+    const gesamt = { base: 10_000, tax: 1_900, abziehbar: 1_900 };
+    const plan = teilleistungsplan13b([{ base: 10_000, tax: 1_900 }], 1_900, "2026-05-01", "2026-07-31");
+    const eins = entstanden13b(plan, gesamt, 10_000, 6_666, "2026-05-31");
+    const zwei = entstanden13b(plan, gesamt, 10_000, 6_666, "2026-06-30");
+    expect(eins).toEqual({ base: 6_666, tax: 1_267, abziehbar: 1_267 });
+    expect(zwei.tax).toBeGreaterThanOrEqual(eins.tax);
+    expect(zwei.abziehbar).toBeGreaterThanOrEqual(eins.abziehbar);
   });
 });
