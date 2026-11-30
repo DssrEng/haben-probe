@@ -259,7 +259,7 @@ Die Zahlung muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren 
 | Gutschrift | Die Rückzahlung bzw. Zahlung in Haben [direkt buchen](bank.md#direkt-buchen). Vorher in Lexware Office nachsehen, ob die Umsatzsteuer dazu schon angemeldet ist: Dann darf die Buchung in Haben sie nicht noch einmal ändern |
 | Einnahmebeleg | Kein Beleg aus dem Rechnungsmodul, also keine Rechnung in Haben: den Zahlungseingang direkt buchen. Ist die Umsatzsteuer dazu schon angemeldet (Soll-Versteuerung), darf sie in Haben nicht noch einmal anfallen |
 | Privatentnahme bzw. Privateinlage, Stammkapital oder Darlehen, Gesellschafter, Steuern vom Einkommen, Geldtransit | Weder Einnahme noch Ausgabe, wie im [Abgleich](#einordnung-bei-gmbh-und-ug): die Zahlung im Bankabgleich der genannten Art zuordnen, Stammkapital in Haben direkt buchen |
-| Gewerbesteuer, Einkommensteuer (Einzelunternehmen) | Am Namen der Kategorie erkannt. Gewerbesteuer ist keine Betriebsausgabe (§ 4 Abs. 5b EStG), Einkommen- und Kirchensteuer sind privat: die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen |
+| Gewerbesteuer, Einkommensteuer (Einzelunternehmen) | Am Namen der Kategorie erkannt. Gewerbesteuer ist keine Betriebsausgabe (§ 4 Abs. 5b EStG), Einkommen- und Kirchensteuer sind privat (§ 12 Nr. 3 EStG): die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen |
 | Betrag nicht positiv | Rechnung oder Ausgabebeleg über 0 € oder weniger: von Hand erfassen |
 | keine Datei aus Lexoffice | Erst die Datei in Lexware Office anhängen und erneut abrufen |
 | XML der E-Rechnung fehlt | Erneut abrufen; bei der Sicherung das Skript noch einmal laufen lassen und die neue Sicherung hochladen |
