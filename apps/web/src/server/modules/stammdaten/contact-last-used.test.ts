@@ -46,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Kontakte: zuletzt verwendet für die Auswahl 
       // Das Angebot ist neuer als die Rechnung: Es zählt
       await tx`insert into quotes (contact_id, issue_date, valid_until, created_at) values (${alpenblickId}, '2026-04-01', '2026-05-01', '2026-04-01T07:15:00Z')`;
       await tx`insert into documents (sha256, filename, mime_type, size, supplier_contact_id, updated_at)
-        values (${"a".repeat(64)}, 'hetznerId.pdf', 'application/pdf', 100, ${hetznerId}, '2026-02-20T10:00:00Z')`;
+        values (${"a".repeat(64)}, 'hetzner.pdf', 'application/pdf', 100, ${hetznerId}, '2026-02-20T10:00:00Z')`;
     });
 
     const customers = await contacts.contactsLastUsed("kunde");

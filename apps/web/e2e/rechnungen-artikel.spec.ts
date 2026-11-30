@@ -900,11 +900,11 @@ test("Kundenauswahl: lange Liste stückweise, Screenreader hören die ganze Zahl
     const rendered = await all.getByRole("option").count();
     expect(rendered).toBeLessThan(total);
     // Ans Ende gerollt, kommt das nächste Stück dazu
-    await trefferliste(page).evaluate((liste) => liste.scrollTo({ top: liste.scrollHeight }));
+    await trefferliste(page).evaluate((list) => list.scrollTo({ top: list.scrollHeight }));
     await expect.poll(() => all.getByRole("option").count()).toBeGreaterThan(rendered);
     // Pfeil hoch über die Fußzeile erreicht die letzte Option, auch wenn sie noch nicht gezeichnet war
     await expect(all.getByRole("option").last()).not.toHaveAttribute("aria-posinset", String(total));
-    await trefferliste(page).evaluate((liste) => liste.scrollTo({ top: 0 }));
+    await trefferliste(page).evaluate((list) => list.scrollTo({ top: 0 }));
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     const last = all.getByRole("option").last();

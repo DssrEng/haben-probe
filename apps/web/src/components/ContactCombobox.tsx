@@ -107,9 +107,9 @@ function highlight(name: string, searchText: string): ReactNode {
  * Kontakt; ein geleertes Feld nimmt ihn weg (onChoose mit leerer id).
  *
  * Das leere Feld zeigt „Zuletzt verwendet“ und darunter alle Kontakte der Rolle von A bis Z, nach einer Suche alle Treffer
- * mit dem Gesuchten im Namen hervorgehoben (`kontaktListe`); die Liste zeichnet stückweise. Neu anlegen steht als Aktion
+ * mit dem Gesuchten im Namen hervorgehoben (`contactList`); die Liste zeichnet stückweise. Neu anlegen steht als Aktion
  * in der Fußzeile, ohne onCreate fehlt sie. Mit gewähltem Kontakt steht im Feld ein Stift, der ihn im Dialog bearbeitet;
- * `symbole` kommen davor.
+ * `icons` kommen davor.
  */
 export function ContactCombobox({
   contacts,
@@ -136,9 +136,9 @@ export function ContactCombobox({
   /** Dialog für den neuen Kontakt, mit dem getippten Namen */
   onCreate?: (name: string) => void;
   freitext?: { value: string; onInput: (text: string) => void };
-  /** Weitere Symbolknöpfe im Feld (`FeldSymbol`), vor dem Stift */
+  /** Weitere Symbolknöpfe im Feld (`FieldIcon`), vor dem Stift */
   icons?: ReactNode[];
-  /** Ein Kontakt wurde über den Stift geändert; für Formulare, die ihre Kontakte selbst halten (`kontaktAktualisieren`) */
+  /** Ein Kontakt wurde über den Stift geändert; für Formulare, die ihre Kontakte selbst halten (`replaceContactChoice`) */
   onContactSaved?: (saved: SavedContact) => void;
 }) {
   const text = ROLE_TEXT[rolle];

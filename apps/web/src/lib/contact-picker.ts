@@ -11,7 +11,7 @@ export const RECENT_COUNT = 5;
 /** Ab so vielen Kontakten der Rolle steht „Zuletzt verwendet“ über der Liste; darunter passt die Liste meist ohne Rollen ins Bild */
 export const GROUPS_FROM = 9;
 
-/** So viele Zeilen zeichnet die Liste auf einmal; weitere kommen beim Rollen dazu (Optionsliste, `stueck`) */
+/** So viele Zeilen zeichnet die Liste auf einmal; weitere kommen beim Rollen dazu (OptionList, `chunk`) */
 export const CONTACT_CHUNK = 50;
 
 /** Was die Liste von einem Kontakt braucht */
@@ -36,7 +36,7 @@ export function recentlyUsed<T extends ContactEntry>(contacts: readonly T[], cou
 
 /**
  * Die Liste für die Eingabe. Ohne Suche: oben „Zuletzt verwendet“, darunter alle Kontakte der Rolle von A bis Z; ein
- * zuletzt verwendeter steht so zweimal da, damit die Liste von A bis Z vollständig bleibt. Unter `GRUPPEN_AB` Kontakten
+ * zuletzt verwendeter steht so zweimal da, damit die Liste von A bis Z vollständig bleibt. Unter `GROUPS_FROM` Kontakten
  * oder ohne zuletzt verwendeten bleibt es bei der einen Liste ohne Überschrift und ohne Doppelte. Mit Suche: alle Treffer
  * unter „n Treffer“, ohne Begrenzung, denn die Daten sind schon da und die Liste zeichnet stückweise. Die Reihenfolge der
  * Treffer bestimmt `searchOptions`: Treffer am Namensanfang und genau passende Nummern zuerst, sonst A bis Z.

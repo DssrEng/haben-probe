@@ -15,7 +15,7 @@ type Loaded =
  * Den in einem Formular gewählten Kontakt bearbeiten, ohne das Formular zu verlassen (Stift in der Kontaktauswahl). Der
  * Dialog öffnet erst, wenn der Kontakt geladen ist, damit der Fokus wie bei jedem Dialog im ersten Feld steht. Nach dem
  * Speichern lädt die Seite ihre Daten neu; die Eingaben des Formulars darunter bleiben stehen. Hält das Formular seine
- * Kontakte selbst (Fremdrechnung), übernimmt es den gespeicherten über `onGespeichert`. Was der
+ * Kontakte selbst (Fremdrechnung), übernimmt es den gespeicherten über `onSaved`. Was der
  * Kontakt beim Wählen vorbelegt hat (Format, Sprache, Skonto), bleibt, wie es ist.
  */
 export function EditContactDialog({

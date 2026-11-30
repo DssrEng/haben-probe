@@ -77,7 +77,7 @@ export function Combobox<T>({
   onBlur?: () => void;
   /** Taste, die die Liste nicht selbst verbraucht hat, etwa Enter bei geschlossener Liste, bevor es das Formular abschickt */
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
-  /** Symbolknöpfe im Feld vor dem Pfeil (`FeldSymbol`) */
+  /** Symbolknöpfe im Feld vor dem Pfeil (`FieldIcon`) */
   icons?: ReactNode[];
 }) {
   const listId = useId();

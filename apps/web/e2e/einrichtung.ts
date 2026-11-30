@@ -133,8 +133,8 @@ export async function kundeWaehlen(page: Page, kunde?: string): Promise<void> {
     await feld.click();
     // Unter „Zuletzt verwendet“ steht die ganze Liste unter eigener Überschrift; ohne zuletzt verwendete ohne Überschrift
     await expect(trefferliste(page).getByRole("option").first()).toBeVisible();
-    const alle = trefferliste(page).getByRole("group", { name: "Alle Kunden, A bis Z" });
-    await ((await alle.count()) > 0 ? alle : trefferliste(page)).getByRole("option").first().click();
+    const all = trefferliste(page).getByRole("group", { name: "Alle Kunden, A bis Z" });
+    await ((await all.count()) > 0 ? all : trefferliste(page)).getByRole("option").first().click();
     return;
   }
   await feld.fill(kunde.split(" · ")[0]!);

@@ -1572,7 +1572,7 @@ summary { cursor: pointer; min-height: 24px; }
 .form-dialog { --dialog-footer: 73px; --dialog-pad: 24px; width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); overflow: hidden; }
 .form-dialog[open] { display: flex; flex-direction: column; }
 .form-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
-/* Meldung statt Formular, etwa wenn der Kontakt nicht lädt (KontaktBearbeitenDialog) */
+/* Meldung statt Formular, etwa wenn der Kontakt nicht lädt (EditContactDialog) */
 .form-dialog-message { display: flex; flex-direction: column; gap: 16px; padding: var(--dialog-pad); }
 /* Eine Meldung ist kein Formular: Kopf ohne Linie wie bei Rückfragen */
 .form-dialog:has(> .form-dialog-message) > h2 { border-bottom: 0; }
