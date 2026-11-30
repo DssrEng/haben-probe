@@ -187,9 +187,7 @@ describe("Dauerbelege: Umstellung auf Positionen (#1975)", () => {
     // 31,99 € und 8,00 € je für sich: 5,11 € + 1,28 € = 6,39 €, der Satz zusammen (39,99 €) ergäbe 6,38 €
     expect(dauerbelegProbleme({ ...vorlage, amounts: [zeile(2_688, 511, "telefon"), zeile(672, 128, "privatentnahme")] })).toEqual([]);
     // Weder je Zeile noch je Satz: abgewiesen
-    expect(dauerbelegProbleme({ ...vorlage, amounts: [zeile(2_689, 510, "telefon"), zeile(671, 129, "privatentnahme")] })).toEqual([
-      KLEINBETRAG_AUFTEILUNG,
-    ]);
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [zeile(2_689, 510, "telefon"), zeile(671, 129, "privatentnahme")] })).toEqual([KLEINBETRAG_AUFTEILUNG]);
   });
 
   it("unbekannte Kategorie der Vorlage: die Positionen bleiben ohne Kategorie, wie der Lauf sie anlegte", () => {

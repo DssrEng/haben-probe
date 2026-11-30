@@ -255,7 +255,16 @@ function kleinbetragProbleme(vorlage: { taxShown: boolean; amounts: DauerbelegBe
     return summe.tax === taxIncluded(summe.net + summe.tax, rate) || zeilen.every((a) => a.tax === taxIncluded(a.net + a.tax, rate));
   };
   const saetze = new Set(vorlage.amounts.map((a) => a.taxRate));
-  if ([...saetze].some((rate) => !aufgeteilt(vorlage.amounts.filter((a) => a.taxRate === rate), rate))) probleme.push(KLEINBETRAG_AUFTEILUNG);
+  if (
+    [...saetze].some(
+      (rate) =>
+        !aufgeteilt(
+          vorlage.amounts.filter((a) => a.taxRate === rate),
+          rate,
+        ),
+    )
+  )
+    probleme.push(KLEINBETRAG_AUFTEILUNG);
   if (dauerbelegSummen(vorlage.amounts).gross > KLEINBETRAG_GRENZE) probleme.push(KLEINBETRAG_HINWEIS);
   return probleme;
 }

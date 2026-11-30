@@ -191,7 +191,12 @@ describe("Umgestellte Vorlage laden und unverändert speichern (#1975)", () => {
       );
     };
     // Betriebliche Zeile 32,99 €, 32,04 €, 30,04 € (je Satz zusammen wiche die Steuer um einen Cent ab), oder nur die Entnahme
-    for (const [i, gross] of [[0, "32,99"], [0, "32,04"], [0, "30,04"], [1, "8,04"]] as const) {
+    for (const [i, gross] of [
+      [0, "32,99"],
+      [0, "32,04"],
+      [0, "30,04"],
+      [1, "8,04"],
+    ] as const) {
       const amounts = mitEndbetrag(i, gross);
       expect(dauerbelegProbleme({ ...vorlage, amounts: amounts as DauerbelegBetrag[] }), `${gross}`).not.toContain(KLEINBETRAG_AUFTEILUNG);
       expect(amounts.map((a) => [a.key, a.parentKey])).toEqual([
