@@ -211,6 +211,33 @@ describe("Probe und flüchtige Wahl über Gerätewechsel und andere Tabs (Befund
     expect(f.dataset).toEqual({ theme: "ozean", mode: "dark" });
   });
 
+  // tdd-review Runde 3, Gegenprobe: Meldet sich ein Feld ab (eingeklappte Leiste schließt), hört das andere weiter
+  it("ein Feld meldet sich ab: das andere erfährt weiter von einem anderen Tab", async () => {
+    const theme = await frisch();
+    const gespeichert: Record<string, string | null> = { "haben-theme": "wald", "haben-modus": "hell" };
+    const f = fenster(gespeichert);
+    const bleibt = vi.fn();
+    theme.subscribeTheme(bleibt);
+    const abmelden = theme.subscribeTheme(() => {});
+    abmelden();
+    gespeichert["haben-theme"] = "ozean";
+    f.storage();
+    expect(bleibt).toHaveBeenCalledTimes(1);
+    expect(f.dataset.theme).toBe("ozean");
+  });
+
+  // tdd-review Runde 3, Gegenprobe: Ohne Speicher liegt die Probe über der flüchtigen Wahl, nicht darunter
+  it("ohne Speicher zeigt die Probe ihre Farbe über der flüchtigen Wahl", async () => {
+    const theme = await frisch();
+    const f = fenster({}, true);
+    theme.saveTheme("ozean");
+    theme.saveMode("dunkel");
+    theme.zeigeProbe({ theme: "pflaume", mode: "hell" });
+    expect(f.dataset).toEqual({ theme: "pflaume", mode: "light" });
+    theme.zeigeProbe(null);
+    expect(f.dataset).toEqual({ theme: "ozean", mode: "dark" });
+  });
+
   it("das Gerät wechselt: die Probe bleibt", async () => {
     const theme = await frisch();
     const f = fenster({ "haben-theme": "wald", "haben-modus": "system" });

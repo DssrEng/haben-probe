@@ -344,3 +344,17 @@ test("Maus verlässt die Liste nach einer Wahl per Tastatur: die aktive Zeile bl
   await knopf.press("Enter");
   expect(await gespeichert(page)).toEqual(["ozean", "system"]);
 });
+
+// Befund Codex Runde 3: Eine Taste, die nichts ansteuert (Umschalt), galt als Tastatur; das Verlassen beendete die Probe nicht
+test("Maus probt, Umschalt, Maus verlässt die Liste: die Probe endet", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  const knopf = await oeffnen(page);
+  const html = page.locator("html");
+  await knopf.click();
+  const [farbe] = await spalten(knopf);
+  await farbe.getByRole("option", { name: "Ozean" }).hover();
+  await expect(html).toHaveAttribute("data-theme", "ozean");
+  await knopf.press("Shift");
+  await page.mouse.move(1000, 100);
+  await expect(html).toHaveAttribute("data-theme", "wald");
+});
