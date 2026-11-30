@@ -5,11 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 // Nur die Positionen, die die Vorschau an den Server gibt: Server-Funktion und Blatt bleiben draußen
 const gerendert: { lines: { description: string; heading: string; subtotalAfter: boolean; hidePrice: boolean }[]; design: object }[] = [];
+const revisionen: (string | null)[] = [];
 vi.mock("../server/functions/invoices.ts", () => ({ renderDocumentPreview: () => undefined }));
 vi.mock("../server/functions/logo.ts", () => ({ saveLetterheadDesign: () => undefined }));
 vi.mock("./RenderedSheet.tsx", () => ({
-  RenderedSheet: ({ input }: { input: (typeof gerendert)[number] }) => {
+  RenderedSheet: ({ input, revision }: { input: (typeof gerendert)[number]; revision: string | null }) => {
     gerendert.push(input);
+    revisionen.push(revision);
     return null;
   },
 }));
@@ -17,8 +19,8 @@ vi.mock("./RenderedSheet.tsx", () => ({
 const { InvoiceEditorPreview } = await import("./InvoiceEditorPreview.tsx");
 
 /** Entwurf der Gestaltung, wie useDesignDraft ihn liefert; das Blatt liest nur `vorschau`, der Hinweis `geprobt` und `design` */
-const entwurf = (vorschau: object = {}, geprobt: object | null = null) =>
-  ({ vorschau, geprobt, design: DEFAULT_DESIGN }) as unknown as Parameters<typeof InvoiceEditorPreview>[0]["design"];
+const entwurf = (vorschau: object = {}, geprobt: object | null = null, design: object = DEFAULT_DESIGN) =>
+  ({ vorschau, geprobt, design }) as unknown as Parameters<typeof InvoiceEditorPreview>[0]["design"];
 
 const zeile = (description: string, layout: { heading?: string; subtotalAfter?: boolean; hidePrice?: boolean; valid?: boolean } = {}) => ({
   description,
@@ -67,5 +69,16 @@ describe("Vorschau im Editor (#2084)", () => {
       }),
     );
     expect(gerendert.at(-1)!.design).toEqual({ accent: "#1D4E89", font: "lora" });
+  });
+
+  it("setzt nach dem Speichern neu, auch wenn die Änderungen wieder leer sind wie vorher", () => {
+    // Vor der Wahl und nach dem Speichern von Lora schickt das Blatt dieselben (leeren) Änderungen; nur der gespeicherte Stand unterscheidet sie
+    const input = { kind: "rechnung", lines: [zeile("Gestaltung")] } as unknown as Parameters<typeof InvoiceEditorPreview>[0]["input"];
+    revisionen.length = 0;
+    renderToStaticMarkup(createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: "logo", design: entwurf({}, null, DEFAULT_DESIGN) }));
+    renderToStaticMarkup(
+      createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: "logo", design: entwurf({}, null, { ...DEFAULT_DESIGN, font: "lora" }) }),
+    );
+    expect(revisionen[0]).not.toBe(revisionen[1]);
   });
 });

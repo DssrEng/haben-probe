@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterRender, merkeBlatt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
+import { afterRender, fehlerGilt, merkeBlatt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
 
 describe("Takt der echten Vorschau", () => {
   it("wartet mindestens eine halbe Sekunde", () => {
@@ -106,5 +106,20 @@ describe("Zurück zu einem schon gesetzten Stand (Probe der Schrift zurückgenom
     expect(merkeBlatt(gemerkt, "a", "blatt-a2", 3)).toEqual(["blatt-a"]);
     expect(merkeBlatt(gemerkt, "d", "blatt-d", 3)).toEqual(["blatt-b"]);
     expect([...gemerkt.keys()]).toEqual(["c", "a", "d"]);
+  });
+});
+
+describe("Probe der Schrift zurückgenommen, mit Platz für alle Einträge der Liste", () => {
+  it("verdrängt das Blatt der gewählten Schrift nicht, auch wenn jede andere geprobt wurde", () => {
+    const gemerkt = new Map<string, string>();
+    merkeBlatt(gemerkt, "gewaehlt", "blatt");
+    for (let probe = 0; probe < 10; probe++) merkeBlatt(gemerkt, `probe-${probe}`, `blatt-${probe}`);
+    expect(gemerkt.has("gewaehlt")).toBe(true);
+  });
+
+  it("zeigt den Fehler eines Laufs nur, wenn er noch dem jetzigen Stand gilt", () => {
+    expect(fehlerGilt("probe-lora", "gewaehlt", true)).toBe(false);
+    expect(fehlerGilt("gewaehlt", "gewaehlt", true)).toBe(true);
+    expect(fehlerGilt("gewaehlt", "gewaehlt", false)).toBe(false);
   });
 });

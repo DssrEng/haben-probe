@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentPreview } from "../server/modules/rechnungen/index.ts";
-import { afterRender, merkeBlatt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
+import { afterRender, fehlerGilt, merkeBlatt, previewFailure, renderDelay, rendersOnDemand } from "./vorschau-render.ts";
 
 export type LoadedSheet = Omit<DocumentPreview, "svg" | "ms"> & { url: string };
 
@@ -62,7 +62,7 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
       clearTimeout(again.current);
       if (folge === "neu") again.current = setTimeout(() => void loadRef.current(), renderDelay(ms));
     } catch (error) {
-      if (run === latest.current) setFailure(previewFailure(error));
+      if (fehlerGilt(requested, currentKey.current, run === latest.current)) setFailure(previewFailure(error));
     }
   }, [render, zeige]);
   loadRef.current = load;
@@ -78,6 +78,8 @@ export function useRenderedSheet<I>(renderer: SheetRenderer<I>, input: I, revisi
     }
     const blatt = gemerkt.current.get(key);
     if (blatt) {
+      // Läufe für andere Stände (die zurückgenommene Probe) dürfen weder Blatt noch Fehler zeigen
+      latest.current++;
       clearTimeout(again.current);
       zeige(blatt);
       setOutdated(false);

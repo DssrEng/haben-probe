@@ -60,6 +60,12 @@ export function useDesignDraft(initial: LetterheadDesign = DEFAULT_DESIGN) {
 
 export type DesignDraft = ReturnType<typeof useDesignDraft>;
 
+/**
+ * Revision des Blatts: das Logo und die Gestaltung ohne Probe. Nach dem Speichern sind die Änderungen leer wie vor der
+ * ersten, das Blatt muss trotzdem neu gesetzt werden und darf kein gemerktes von vorher zeigen
+ */
+export const blattRevision = (logo: string | null, draft: DesignDraft): string => JSON.stringify([logo, draft.design]);
+
 /** Über dem Blatt, solange es eine Schrift nur zur Probe zeigt: Das Feld nennt weiter die gewählte, am Handy ist es verdeckt */
 export function SchriftProbe({ draft }: { draft: DesignDraft }) {
   const font = draft.geprobt?.font;

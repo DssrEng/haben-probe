@@ -19,8 +19,11 @@ export function afterRender(renderedKey: string, currentKey: string, ms: number,
   return rendersOnDemand(ms) ? "knopf" : "neu";
 }
 
-/** Gesetzte Blätter je Stand des Formulars, höchstens so viele, die zuletzt gesetzten zuletzt; gibt die verdrängten zurück */
-export function merkeBlatt<T>(gemerkt: Map<string, T>, key: string, blatt: T, hoechstens = 8): T[] {
+/**
+ * Gesetzte Blätter je Stand des Formulars, höchstens so viele, die zuletzt gesetzten zuletzt; gibt die verdrängten zurück.
+ * 16 Plätze: mehr als die Liste „Schrift“ Einträge hat, so verdrängt keine Reihe von Proben das Blatt der gewählten
+ */
+export function merkeBlatt<T>(gemerkt: Map<string, T>, key: string, blatt: T, hoechstens = 16): T[] {
   const verdraengt: T[] = [];
   const vorher = gemerkt.get(key);
   if (vorher !== undefined && vorher !== blatt) verdraengt.push(vorher);
@@ -58,3 +61,6 @@ export function previewFailure(error: unknown): string {
   // renderPreview beginnt seine Meldung schon mit dem Satz
   return error.message.startsWith(PREVIEW_FAILED) ? error.message : `${PREVIEW_FAILED} ${error.message}`;
 }
+
+/** Ob der Fehler eines Laufs zu sehen sein soll: nur für den jüngsten Lauf, und nur wenn er dem jetzigen Stand galt */
+export const fehlerGilt = (requested: string, currentKey: string, juengsterLauf: boolean): boolean => juengsterLauf && requested === currentKey;

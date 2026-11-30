@@ -706,10 +706,13 @@ test("Schrift: gespeichert wird die Wahl, nie die Probe", async ({ browser }) =>
   await expect(knopf).toHaveText("Lora");
   await expect(knopf).toHaveAttribute("aria-expanded", "true");
   await expect(optionen.getByRole("option", { name: "Lora", exact: true })).toHaveAttribute("aria-selected", "true");
+  const lora = await ruhigesBlatt(page);
   // Während der Probe speichern: Der Klick daneben schließt die Liste, gespeichert wird Lora
   await optionen.getByRole("option", { name: "Inter", exact: true }).hover();
   await panel(page).getByRole("button", { name: "Gestaltung speichern" }).click();
   await expect(panel(page).getByRole("status").last()).toContainText("Gespeichert");
+  // Vor dem Neuladen: Das Blatt zeigt Lora, kein gemerktes Blatt von vor der Wahl
+  await expect.poll(() => gesetzt(page)).toBe(lora);
 
   await page.reload();
   await page.waitForLoadState("networkidle");

@@ -4,7 +4,7 @@ import { DEFAULT_DESIGN } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
 
 // Nur was das Blatt der Mahnung an den Server gibt und was darüber steht: Server-Funktionen und Blatt bleiben draußen
-const gerendert: { input: { design: object }; hinweis: ReactElement }[] = [];
+const gerendert: { input: { design: object }; hinweis: ReactElement; revision: string | null }[] = [];
 vi.mock("../server/functions/dunning.ts", () => ({ renderDunningPreview: () => undefined }));
 vi.mock("../server/functions/logo.ts", () => ({ saveLetterheadDesign: () => undefined }));
 vi.mock("./RenderedSheet.tsx", () => ({
@@ -24,5 +24,15 @@ describe("Blatt der Mahnung in der Vorschau", () => {
     const blatt = gerendert.at(-1)!;
     expect(blatt.input.design).toEqual({ accent: "#1D4E89", font: "lora" });
     expect(renderToStaticMarkup(blatt.hinweis)).toContain("Probe: Lora.");
+  });
+
+  it("setzt nach dem Speichern neu, auch wenn die Änderungen wieder leer sind wie vorher", () => {
+    const input = { invoiceId: "r1", level: 1 } as unknown as Parameters<typeof Mahnungsblatt>[0]["input"];
+    const blatt = (design: object) => {
+      const draft = { vorschau: {}, geprobt: null, design } as unknown as Parameters<typeof Mahnungsblatt>[0]["draft"];
+      renderToStaticMarkup(createElement(Mahnungsblatt, { input, logo: "logo", draft }));
+      return gerendert.at(-1)!.revision;
+    };
+    expect(blatt(DEFAULT_DESIGN)).not.toBe(blatt({ ...DEFAULT_DESIGN, font: "lora" }));
   });
 });
