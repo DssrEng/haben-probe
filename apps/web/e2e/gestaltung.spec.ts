@@ -707,7 +707,7 @@ test("Schrift: gespeichert wird die Wahl, nie die Probe", async ({ browser }) =>
   await expect(field).toHaveAttribute("aria-expanded", "true");
   await expect(options.getByRole("option", { name: "Lora", exact: true })).toHaveClass(/\bselected\b/);
   const loraSheet = await ruhigesBlatt(page);
-  // Während der Probe saveButton: Der Klick daneben schließt die Liste, gespeichert wird Lora
+  // Während der Probe speichern: Der Klick daneben schließt die Liste, gespeichert wird Lora
   await options.getByRole("option", { name: "Inter", exact: true }).hover();
   await panel(page).getByRole("button", { name: "Gestaltung speichern" }).click();
   await expect(panel(page).getByRole("status").last()).toContainText("Gespeichert");
@@ -750,7 +750,7 @@ async function slowRenderer(page: Page): Promise<() => number> {
   await page.route("**/_serverFn/**", async (route) => {
     const response = await route.fetch();
     const text = await response.text();
-    if (!text.includes('"ms"')) return route.fulfill({ response: response });
+    if (!text.includes('"ms"')) return route.fulfill({ response });
     const data = JSON.parse(text) as unknown;
     const replaceMs = (node: unknown): void => {
       if (!node || typeof node !== "object") return;
@@ -763,7 +763,7 @@ async function slowRenderer(page: Page): Promise<() => number> {
       for (const value of Object.values(node)) replaceMs(value);
     };
     replaceMs(data);
-    return route.fulfill({ response: response, body: JSON.stringify(data) });
+    return route.fulfill({ response, body: JSON.stringify(data) });
   });
   return () => rewritten;
 }

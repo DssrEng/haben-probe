@@ -110,7 +110,7 @@ describe("Vorschau im Editor (#2084)", () => {
         design: draftOf({ font: "lora" }, null, { ...DEFAULT_DESIGN, font: "lora" }),
       }),
     );
-    const keys = gerendert.map((sheetInput, i) => JSON.stringify([sheetInput, revisions[i]]));
+    const keys = gerendert.map((sentInput, i) => JSON.stringify([sentInput, revisions[i]]));
     expect(keys[1]).toBe(keys[0]);
   });
 });
