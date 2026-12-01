@@ -128,6 +128,18 @@ test("Steuersatz: Tippen, Pfeile, Esc, Enter und Tab; Verlassen nur mit Eindeuti
   await page.locator(".doc-actions").getByRole("button", { name: "Speichern" }).click();
   await expect(field).toBeFocused();
 
+  // Am Handy steht der Fokus zum Korrigieren im Suchfeld des Blatts: Es sagt, dass der Satz ungültig ist und warum
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize(HANDY);
+  await field.click();
+  const search = page.getByRole("dialog", { name: "Satz wählen" }).getByRole("combobox", { name: "Satz suchen" });
+  await expect(search).toBeFocused();
+  await expect(search).toHaveAttribute("aria-invalid", "true");
+  await expect(search).toHaveAccessibleDescription(/Höchstens 25 %\./);
+  await search.press("Escape");
+  await expect(field).toHaveValue("26 %");
+  await page.setViewportSize(desktop);
+
   // Eindeutig ohne Wahl: „16“ beginnt keine Vorgabe und gilt beim Verlassen als eigener Satz; danach wieder 19 %
   await field.fill("16");
   await page.getByLabel("Rechnungsnummer").click();
