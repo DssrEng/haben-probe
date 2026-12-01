@@ -1248,6 +1248,11 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await expect(page).toHaveURL(/umsatz=/);
   await expect(panel.getByText(/93,77/).first()).toBeVisible();
   await expect(panel.getByRole("button", { name: `Vorschau: Beleg Etsy Ireland UC (ETSY-${year}-10)` })).toBeFocused();
+  // Gleich wieder geöffnet, während sie noch hinausfährt: Sie geht wieder auf (Befund der Selbstprüfung)
+  await page.keyboard.press("Enter");
+  await expect(vorschau).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(vorschau).toBeHidden();
   // Unter „Zugeordnet“ führt die Zuordnung zurück zum Beleg (#2187, Schritt 2)
   await panel.getByRole("link", { name: `Beleg Etsy Ireland UC (ETSY-${year}-10)` }).click();
   await page.waitForURL((url) => url.pathname === beleg);
