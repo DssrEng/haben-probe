@@ -1,34 +1,32 @@
 import { type ChangeEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { optionId } from "../components/OptionList.tsx";
-import { sheetFieldKey, type ComboboxCreate, type ComboboxOption, defaultRow, listKey, type SearchResult } from "./combobox.ts";
+import type { OptionAction } from "../components/OptionList.tsx";
+import { sheetFieldKey, type ComboboxOption, defaultRow, listKey, type SearchResult } from "./combobox.ts";
 
 /**
  * Zustand der Trefferliste: offen, getippt, aktive Zeile, Übernahme und Tasten (`listKey`). Im Blatt am Handy (`sheet`)
  * öffnet es sofort, damit das Suchfeld den Fokus noch im Tipp bekommt, und Tab schließt es.
  */
 export function useComboboxList<T>({
-  listId,
   sheet,
   value,
   onInput,
   search,
   describe,
   onPick,
-  create,
+  actions,
   freeText,
   commitOnTab,
   afterKey,
   onBlur,
 }: {
-  listId: string;
   sheet: boolean;
   value: string;
   onInput: (text: string) => void;
   search: () => SearchResult<T>;
   describe: (item: T) => ComboboxOption;
   onPick: (item: T) => void;
-  create: ComboboxCreate | null | undefined;
+  actions: readonly OptionAction[];
   freeText: boolean;
   commitOnTab: boolean;
   afterKey: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
@@ -42,18 +40,8 @@ export function useComboboxList<T>({
   /** Seit dem Öffnen der Liste getippt */
   const [typed, setTyped] = useState(false);
 
-  const { hits, total } = open ? search() : { hits: [] as T[], total: 0 };
-  const options = hits.map(describe);
-  const createRow = open && create ? create : null;
-  const createIndex = createRow ? options.length : -1;
-  const rows = options.length + (createRow ? 1 : 0);
-  const selectedRow = options.findIndex((option) => option.selected);
-  const firstRow = defaultRow({ freeText, typed, text: value, selectedRow, rows });
-  const active = Math.min(moved ?? firstRow, rows - 1);
-  // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen, außer im Blatt das Suchfeld
-  const popup = open && (sheet || rows > 0 || !freeText);
-  const expanded = open && rows > 0;
-  const rowId = (row: number) => optionId(listId, row);
+  const view = listView({ open, sheet, search, describe, actions, freeText, typed, value, moved });
+  const { hits, options, visibleActions, rows, active } = view;
 
   const previousText = usePreviousText({ sheet, freeText, value, onInput, onBlur });
 
@@ -76,7 +64,7 @@ export function useComboboxList<T>({
 
   function commit(row: number) {
     close();
-    if (row === createIndex) createRow?.run();
+    if (row >= options.length) visibleActions[row - options.length]?.run();
     else onPick(hits[row]!);
   }
 
@@ -115,7 +103,7 @@ export function useComboboxList<T>({
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     setKeyboard(true);
-    const step = listKey(event.key, event.altKey, { open, active, rows, createIndex, commitOnTab });
+    const step = listKey(event.key, event.altKey, { open, active, rows, actionsFrom: options.length, commitOnTab });
     // Im Blatt führt Tab hinaus: Es schließt, und der Fokus geht vom Feld aus weiter
     if (sheet && event.key === "Tab" && step?.action !== "commit") {
       close();
@@ -130,16 +118,56 @@ export function useComboboxList<T>({
       if (event.key === "Escape") cancel();
       else close();
     } else if (step?.action === "commit") commit(step.row);
-    else if (step?.action === "move") {
-      setMoved(step.row);
-      document.getElementById(rowId(step.row))?.scrollIntoView({ block: "nearest" });
-    }
+    else if (step?.action === "move") setMoved(step.row);
     if (!sheet && !event.defaultPrevented) afterKey?.(event);
   }
 
   const pointer = usePointerInField(setKeyboard, open);
   const handlers = { close, cancel, commit, openList, onType, onKeyDown, onSheetFieldKey };
-  return { ...pointer, ...handlers, keyboard, open, typed, options, total, createRow, active, popup, expanded };
+  return { ...pointer, ...handlers, ...view, keyboard, open, typed };
+}
+
+/** Was die offene Liste zeigt und welche Zeile aktiv ist; geschlossen ohne Suche */
+function listView<T>({
+  open,
+  sheet,
+  search,
+  describe,
+  actions,
+  freeText,
+  typed,
+  value,
+  moved,
+}: {
+  open: boolean;
+  sheet: boolean;
+  search: () => SearchResult<T>;
+  describe: (item: T) => ComboboxOption;
+  actions: readonly OptionAction[];
+  freeText: boolean;
+  typed: boolean;
+  value: string;
+  moved: number | null;
+}) {
+  const result: SearchResult<T> = open ? search() : { hits: [], total: 0 };
+  const options = result.hits.map(describe);
+  const visibleActions = open ? actions : [];
+  const rows = options.length + visibleActions.length;
+  const selectedRow = options.findIndex((option) => option.selected);
+  const firstRow = defaultRow({ freeText, typed, text: value, selectedRow, rows: options.length });
+  return {
+    groups: result.groups,
+    hits: result.hits,
+    total: result.total,
+    options,
+    visibleActions,
+    rows,
+    selectedRow,
+    active: Math.min(moved ?? firstRow, rows - 1),
+    // Bei freier Eingabe ohne Zeilen (noch kein Artikel im Katalog) gibt es nichts zu zeigen, außer im Blatt das Suchfeld
+    popup: open && (sheet || rows > 0 || !freeText),
+    expanded: open && rows > 0,
+  };
 }
 
 /**

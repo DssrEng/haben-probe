@@ -1,21 +1,21 @@
-import { type ChangeEvent, type KeyboardEvent, type ReactNode, type RefObject, useId, useRef } from "react";
-import type { ComboboxCreate, ComboboxOption, SearchResult } from "../lib/combobox.ts";
+import { type ChangeEvent, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import type { ComboboxOption, SearchResult } from "../lib/combobox.ts";
 import { useComboboxList } from "../lib/use-combobox-list.ts";
 import { useLabelClick } from "../lib/use-label-click.ts";
-import { Icon } from "./Icon.tsx";
 import { FieldEnd, fieldEndStyle } from "./FieldEnd.tsx";
 import { fieldNameOf, OptionSheet, useSheet } from "./OptionSheet.tsx";
-import { type OptionItem, OptionList, optionId } from "./OptionList.tsx";
+import { actionsId, type OptionAction, type OptionGroup, type OptionItem, type OptionRenderState, OptionList, optionId } from "./OptionList.tsx";
 
-export type { ComboboxCreate, ComboboxOption } from "../lib/combobox.ts";
-
-/** Schlüssel der Zeile zum Anlegen in der Optionsliste */
-const CREATE_KEY = "\u0000create";
+export type { ComboboxOption } from "../lib/combobox.ts";
 
 /**
  * Eingabefeld mit Trefferliste nach dem WAI-ARIA-Muster „Editable Combobox With List Autocomplete“
  * (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/): Der Fokus bleibt im Feld, aria-activedescendant zeigt den
  * Eintrag. Pfeile bewegen, Enter übernimmt, Escape schließt.
+ *
+ * Aktionen wie „Neuen Kunden anlegen“ stehen in der Fußzeile, nicht unter den Treffern: Pfeil runter vom letzten Treffer
+ * (oder Pfeil hoch vom ersten) erreicht sie, Enter oder Klick lösen sie aus, Tab nie. Pos1, Ende und Bild auf/ab bleiben
+ * beim Feld und bewegen die Einfügemarke.
  *
  * Ein Klick zeigt die Liste. Zwei Arten: Ohne freeText ist es eine Auswahl, der erste Treffer einer Suche ist aktiv. Mit freeText
  * bleibt der getippte Text gültig; ein Eintrag zählt nur, wenn er gewählt wird. Tab übernimmt nur mit commitOnTab: wo die
@@ -34,7 +34,10 @@ export function Combobox<T>({
   search,
   describe,
   onPick,
-  create,
+  actions = [],
+  renderLabel,
+  noHits = "Keine Treffer",
+  chunk,
   freeText = false,
   commitOnTab = false,
   placeholder,
@@ -55,7 +58,14 @@ export function Combobox<T>({
   search: () => SearchResult<T>;
   describe: (item: T) => ComboboxOption;
   onPick: (item: T) => void;
-  create?: ComboboxCreate | null;
+  /** Aktionen in der Fußzeile, etwa etwas Neues anlegen */
+  actions?: readonly OptionAction[];
+  /** Name eines Treffers selbst zeichnen (OptionList), etwa mit hervorgehobenem Suchtext */
+  renderLabel?: (item: OptionItem, state: OptionRenderState) => ReactNode | undefined;
+  /** Steht statt der Treffer, wenn keiner passt; null: kein Satz, etwa wenn nichts gesucht ist und die Fußzeile genügt */
+  noHits?: string | null;
+  /** Zeilen je Stück, wenn die Liste lang sein kann (OptionList) */
+  chunk?: number;
   freeText?: boolean;
   commitOnTab?: boolean;
   placeholder?: string;
@@ -76,19 +86,25 @@ export function Combobox<T>({
   const field = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const fromLabelClick = useLabelClick(id);
-  const list = useComboboxList({ listId, sheet, value, onInput, search, describe, onPick, create, freeText, commitOnTab, afterKey, onBlur });
-  const { open, active, expanded, keyboard } = list;
+  const list = useComboboxList({ sheet, value, onInput, search, describe, onPick, actions, freeText, commitOnTab, afterKey, onBlur });
+  const { open, active, expanded, keyboard, options, visibleActions } = list;
+  // Auch die Startzeile beim Öffnen, etwa der gewählte Kontakt weit unten in A bis Z
+  useActiveRowInView(listId, open && active >= 0 ? active : null);
 
   const fieldName = open ? fieldNameOf(id, label) : "";
   const activeId = expanded && active >= 0 ? optionId(listId, active) : undefined;
   const hitList = list.popup && (
     <ComboboxPopup
-      {...{ listId, active, keyboard, freeText }}
-      options={list.options}
-      createRow={list.createRow}
+      {...{ listId, options, active, keyboard, renderLabel, chunk }}
+      selectedRow={list.selectedRow}
+      groups={list.groups}
+      actions={visibleActions}
       total={list.total}
       commit={list.commit}
       checkmark={sheet}
+      // Bei freier Eingabe gilt der getippte Text auch ohne Treffer; die Aktion reicht dann als Angebot, im Blatt das Suchfeld
+      noHits={freeText && (sheet || visibleActions.length > 0) ? null : noHits}
+      typedSinceOpen={list.typed}
     />
   );
 
@@ -102,7 +118,7 @@ export function Combobox<T>({
         aria-autocomplete={sheet ? undefined : "list"}
         aria-haspopup={sheet ? "dialog" : undefined}
         aria-expanded={sheet ? open : expanded}
-        aria-controls={sheet ? (open ? sheetId : undefined) : expanded ? listId : undefined}
+        aria-controls={sheet ? (open ? sheetId : undefined) : expanded ? listIds(listId, options.length, visibleActions.length) : undefined}
         aria-activedescendant={sheet ? undefined : activeId}
         aria-describedby={describedBy}
         aria-invalid={invalid}
@@ -142,7 +158,7 @@ export function Combobox<T>({
           id={sheetId}
           {...{ fieldName, searchRef, field, value, placeholder, activeId }}
           onKeyDown={list.onKeyDown}
-          listId={expanded ? listId : undefined}
+          listId={expanded ? listIds(listId, options.length, visibleActions.length) : undefined}
           selectOnFocus={!freeText && !list.typed}
           onChange={list.onType}
           onClose={list.cancel}
@@ -176,7 +192,7 @@ function ComboboxSheet({
   fieldName: string;
   searchRef: RefObject<HTMLInputElement | null>;
   field: RefObject<HTMLInputElement | null>;
-  /** id der Liste, solange sie Zeilen hat */
+  /** ids von Liste und Fußzeile, solange sie Zeilen haben */
   listId: string | undefined;
   activeId: string | undefined;
   value: string;
@@ -220,66 +236,99 @@ function ComboboxSheet({
   );
 }
 
-/** Die aufgeklappte Liste: Treffer, die Zeile zum Anlegen, Hinweise und die Ansage der Trefferzahl */
+/** ids für `aria-controls`: die Liste, wenn sie Treffer hat, und die Fußzeile, wenn sie Aktionen hat */
+const listIds = (listId: string, options: number, actions: number) => [options > 0 && listId, actions > 0 && actionsId(listId)].filter(Boolean).join(" ");
+
+/** Die mit den Pfeilen gewählte Zeile in den sichtbaren Teil der Liste rollen; nach dem Zeichnen, denn eine Zeile weiter unten zeichnet die Liste erst, wenn sie aktiv ist */
+function useActiveRowInView(listId: string, row: number | null) {
+  useEffect(() => {
+    if (row !== null) document.getElementById(optionId(listId, row))?.scrollIntoView({ block: "nearest" });
+  }, [listId, row]);
+}
+
+/** Die aufgeklappte Liste: Treffer, wo gewünscht unter Überschriften, Hinweise, die Ansage der Trefferzahl und die Aktionen */
 function ComboboxPopup({
   listId,
   options,
-  createRow,
+  selectedRow,
+  groups,
+  actions,
   active,
   total,
+  keyboard,
   commit,
   checkmark,
-  freeText,
-  keyboard,
+  renderLabel,
+  noHits,
+  chunk,
+  typedSinceOpen,
 }: {
   listId: string;
-  /** Die gezeigten Treffer, höchstens total */
+  /** Die gezeigten Treffer, höchstens total, außer ein Treffer steht in zwei Gruppen */
   options: ComboboxOption[];
-  createRow: ComboboxCreate | null;
+  /** Der gewählte Eintrag; steht er zweimal da (zuletzt verwendet und A bis Z), gilt der erste */
+  selectedRow: number;
+  groups: SearchResult<unknown>["groups"];
+  actions: readonly OptionAction[];
   active: number;
   total: number;
+  /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach Klick oder Maus nur die Tönung */
+  keyboard: boolean;
   commit: (row: number) => void;
   /** Im Blatt trägt der gewählte Eintrag einen Haken */
   checkmark: boolean;
-  /** Bei freiem Text ist eine leere Liste kein Fehlschlag: Im Blatt steht dann nur das Suchfeld */
-  freeText: boolean;
-  /** Die Tastatur hat den aktiven Treffer angesteuert (Pfeile, Tippen): Fokusring; nach einem Druck ins Feld, bis zur nächsten Taste, ohne */
-  keyboard: boolean;
+  renderLabel: ((item: OptionItem, state: OptionRenderState) => ReactNode | undefined) | undefined;
+  /** null: ohne Treffer kein Satz */
+  noHits: string | null;
+  chunk: number | undefined;
+  /** Seit dem Öffnen getippt; erst dann sagt der Screenreader die Zahl der Treffer an */
+  typedSinceOpen: boolean;
 }) {
-  const items: OptionItem[] = options.map((option) => ({ key: option.key, label: option.label, meta: option.meta, selected: option.selected }));
-  // Die Zeile zum Anlegen ist hier eine Option am Ende der Treffer, ihr Schlüssel kann keinem Treffer gleichen
-  if (createRow) items.push({ key: CREATE_KEY, label: createRow.label, className: "combobox-create" });
+  const items: OptionItem[] = options.map((option, row) => ({
+    key: option.key,
+    label: option.label,
+    meta: option.meta,
+    selected: row === selectedRow,
+  }));
   return (
     <OptionList
       id={listId}
       label="Treffer"
-      groups={[{ key: "hits", items }]}
+      groups={toOptionGroups(items, groups)}
       active={active}
-      // Die Zeilen der Combobox steuert nur die Tastatur an; die Maus zeigt :hover
       keyboard={keyboard}
       onSelect={commit}
       checkmark={checkmark}
-      renderLabel={(item) =>
-        item.key === CREATE_KEY ? (
-          <>
-            <Icon name="plus" size={16} />
-            <span>{item.label}</span>
-          </>
-        ) : undefined
-      }
-      empty={freeText ? null : <p className="combobox-note">Keine Treffer</p>}
+      renderLabel={renderLabel}
+      empty={noHits && <p className="combobox-note">{noHits}</p>}
+      actions={actions}
+      chunk={chunk}
       notes={
         <>
           {total > options.length && (
             <p className="combobox-note">
-              {options.length} von {total} Treffern. Weiter tippen grenzt die Liste ein.
+              {count(options.length)} von {count(total)} Treffern. Weiter tippen grenzt die Liste ein.
             </p>
           )}
           <span role="status" className="visually-hidden">
-            {total === 1 ? "1 Treffer" : `${total} Treffer`}
+            {typedSinceOpen && `${count(total)} Treffer`}
           </span>
         </>
       }
     />
   );
+}
+
+/** Zahl mit Tausenderpunkt: „1.200 Treffer“ */
+const count = (value: number) => value.toLocaleString("de-DE");
+
+/** Die Treffer unter den Überschriften aus der Suche; ohne Überschriften eine Gruppe ohne Titel */
+function toOptionGroups(items: OptionItem[], groups: SearchResult<unknown>["groups"]): OptionGroup[] {
+  if (!groups || groups.length === 0) return [{ key: "hits", items }];
+  let from = 0;
+  return groups.map((group, index) => {
+    const part = items.slice(from, from + group.count);
+    from += group.count;
+    return { key: `g${index}`, title: group.title, items: part };
+  });
 }
