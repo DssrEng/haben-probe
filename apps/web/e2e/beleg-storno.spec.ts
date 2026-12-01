@@ -452,6 +452,8 @@ test("Belegliste: Filter „Zu prüfen“ und „Gebucht“ stehen in der Adress
   await expect(zeilen).toHaveCount(offen + gebucht);
   await expect(filter.getByRole("link", { name: "Alle", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(filter.getByRole("link", { name: `Zu prüfen · ${offen}`, exact: true })).toBeVisible();
+  // Solange kein Beleg laut KI keiner ist, fehlt der Filter „Kein Beleg“ (#2353)
+  await expect(filter.getByRole("link", { name: /^Kein Beleg/ })).toHaveCount(0);
 
   await filter.getByRole("link", { name: /^Zu prüfen/ }).click();
   await expect(page).toHaveURL(/status=pruefen/);
