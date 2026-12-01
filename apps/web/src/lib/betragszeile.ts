@@ -134,16 +134,24 @@ export function betragszeileAusVorlage(
 
 /**
  * Netto und Steuer der Zeilen einer Kleinbetragsrechnung aus dem Endbetrag (§ 35 Abs. 1 UStDV, `bruttoZerlegen`), in der
- * Reihenfolge der Zeilen; null bei ungültigem Betrag. Sind alle Zeilen eines Satzes unverändert geladen, bleibt ihre
- * gespeicherte Teilung: Eine umgestellte Entnahme und ihre Zeile teilen sich die Aufteilung des Satzes, je Zeile neu
- * aufgeteilt wiche die Steuer um einen Cent ab (#1975). Ist eine Zeile des Satzes geändert, wird jede Zeile des Satzes für
- * sich aufgeteilt, wie der Server es ebenso annimmt.
+ * Reihenfolge der Zeilen; null bei ungültigem Betrag. Sind alle Zeilen eines Satzes unverändert geladen und stimmt ihre
+ * summierte gespeicherte Steuer mit `taxIncluded` des Satz-Endbetrags überein, bleibt ihre gespeicherte Teilung: Eine
+ * umgestellte Entnahme und ihre Zeile teilen sich die Aufteilung des Satzes, je Zeile neu aufgeteilt wiche die Steuer um
+ * einen Cent ab (#1975). Sonst (Zeile geändert/entfernt, Satz gewechselt oder aus Steuerausweis umgestellt) wird jede
+ * Zeile des Satzes für sich aufgeteilt, wie der Server es ebenso annimmt.
  */
 export function kleinbetraegeAus(rows: readonly Pick<Betragszeile, "taxRate" | "gross" | "gespeichert">[]): ({ net: Cents; tax: Cents } | null)[] {
   const unveraendert = (a: (typeof rows)[number]) => a.gespeichert?.taxRate === a.taxRate && a.gespeichert.gross === a.gross;
-  const geaendert = new Set(rows.filter((a) => !unveraendert(a)).map((a) => a.taxRate));
+  const behalten = new Set(
+    [...new Set(rows.map((a) => a.taxRate))].filter((rate) => {
+      const satz = rows.filter((a) => a.taxRate === rate);
+      if (!satz.every(unveraendert)) return false;
+      const summe = satz.reduce((s, a) => ({ net: s.net + a.gespeichert!.net, tax: s.tax + a.gespeichert!.tax }), { net: 0, tax: 0 });
+      return summe.tax === taxIncluded(summe.net + summe.tax, rate);
+    }),
+  );
   return rows.map((a) => {
-    if (a.gespeichert && !geaendert.has(a.taxRate)) return { net: a.gespeichert.net, tax: a.gespeichert.tax };
+    if (a.gespeichert && behalten.has(a.taxRate)) return { net: a.gespeichert.net, tax: a.gespeichert.tax };
     const gross = parseEuro(a.gross);
     return gross === null || gross < 0 ? null : bruttoZerlegen(gross, a.taxRate);
   });
