@@ -43,7 +43,7 @@ jobs:
           if [ -n "$lauf" ]; then
             gh run download "$lauf" --repo "$GITHUB_REPOSITORY" --name jahreswerte-stand --dir "$RUNNER_TEMP/jahreswerte-vorher" || echo "Lauf $lauf hat keinen Stand"
           fi
-      - run: bun scripts/jahreswerte/pruefen.ts --stand-vorher "$RUNNER_TEMP/jahreswerte-vorher/stand.json" --stand "$RUNNER_TEMP/jahreswerte-stand/stand.json"
+      - run: bun scripts/jahreswerte/pruefen.ts --stand-vorher "$RUNNER_TEMP/jahreswerte-vorher/stand.json" --stand "$RUNNER_TEMP/jahreswerte-stand/stand.json" --trocken
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Auch wenn das Anlegen der Issues scheitert: Das Skript schreibt den Stand vorher
