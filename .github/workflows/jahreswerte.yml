@@ -4,7 +4,8 @@ name: Jahreswerte prüfen
 # gesetze-im-internet.de (Sozialversicherungsrechengrößen, Normen in scripts/jahreswerte/normen.json), download.elster.de
 # (ERiC) und den DATEV-Shop (SKR03/SKR04) und öffnet je Befund ein Issue mit dem Label „jahreswerte“. Ein offenes Issue
 # mit derselben Kennung bekommt kein zweites, bei geändertem Befund einen Kommentar. Eine Quelle, die nicht antwortet,
-# ist nur eine Warnung. Was dann zu tun ist: docs/entwicklung.md, „Jahreswerte“, die Schritte im Skill jahreswerte.
+# ist nur eine Warnung; eine Norm, die auch im vorigen Lauf nicht antwortete, ein Befund (Artefakt jahreswerte-stand).
+# Was dann zu tun ist: docs/entwicklung.md, „Jahreswerte“, die Schritte im Skill jahreswerte.
 on:
   schedule:
     # Montags früh (UTC); der BMF veröffentlicht den PAP meist im November, die SV-Werte erscheinen im November
@@ -12,15 +13,12 @@ on:
     # Am 1. Dezember: ab dann meldet der Lauf fehlende Werte des nächsten Jahres (scripts/jahreswerte/jahresbeginn.ts)
     - cron: "23 6 1 12 *"
   workflow_dispatch:
-    inputs:
-      diagnose:
-        description: "Vorübergehend (#2329): nur Abrufe von gesetze-im-internet.de untersuchen, keine Issues"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
   issues: write
+  # Artefakt jahreswerte-stand des vorigen Laufs herunterladen
+  actions: read
 
 concurrency:
   group: jahreswerte
@@ -36,9 +34,23 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - if: inputs.diagnose
-        run: bash scripts/jahreswerte/diagnose.sh
-      - if: ${{ !inputs.diagnose }}
-        run: bun scripts/jahreswerte/pruefen.ts
+      # Welche Normen der vorige abgeschlossene Lauf desselben Branches nicht erreicht hat; ohne Artefakt gilt: keine
+      - name: Stand des vorigen Laufs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lauf=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow jahreswerte.yml --branch "$GITHUB_REF_NAME" --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$lauf" ]; then
+            gh run download "$lauf" --repo "$GITHUB_REPOSITORY" --name jahreswerte-stand --dir "$RUNNER_TEMP/jahreswerte-vorher" || echo "Lauf $lauf hat keinen Stand"
+          fi
+      - run: bun scripts/jahreswerte/pruefen.ts --stand-vorher "$RUNNER_TEMP/jahreswerte-vorher/stand.json" --stand "$RUNNER_TEMP/jahreswerte-stand/stand.json"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Auch wenn das Anlegen der Issues scheitert: Das Skript schreibt den Stand vorher
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jahreswerte-stand
+          path: ${{ runner.temp }}/jahreswerte-stand/stand.json
+          retention-days: 30
+          if-no-files-found: ignore
