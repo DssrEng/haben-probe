@@ -268,7 +268,7 @@ Der Ordner `lexoffice/` enthält, falls du aus Lexoffice umgezogen bist (siehe [
 | `lexoffice/datev-buchungen.csv` | Die Zeilen des DATEV-Buchungsstapels mit Datei und Zeilennummer im Original |
 | `lexoffice/originale/<Art>/` | Die unveränderten Originalexporte des Jahres: `datev`, `idea`, `elster`, `kontoauszug`, `storebericht` (Finanzberichte von Google Play und App Store), `sonstiges` |
 
-Aus sevDesk kommen unter `sevdesk/` dazu der Verlauf des Jahres mit Notizen und Einträgen des Systems (`verlauf.csv`), die Notizen je Kontakt als Text (`kontaktnotizen.txt`) und die eigenen Kontaktfelder beim Export (`kontaktfelder.csv`), siehe [Tags, Kontaktfelder und Verlauf](sevdesk-belege.md#tags-kontaktfelder-und-verlauf).
+Aus sevDesk liegen unter `sevdesk/` außerdem die [Auftragsdokumente](sevdesk.md#angebote-auftragsbestätigungen-und-lieferscheine) (`auftraege.csv` mit Spalte „Tags“, `auftraege/`), die [Mahnungen](sevdesk.md#mahnungen) (`mahnungen.csv`), die [übermittelten Voranmeldungen](sevdesk.md#übermittelte-voranmeldungen) (`voranmeldungen.csv`) sowie der Verlauf des Jahres mit Notizen und Einträgen des Systems (`verlauf.csv`), die Notizen je Kontakt als Text (`kontaktnotizen.txt`) und die eigenen Kontaktfelder beim Export (`kontaktfelder.csv`), siehe [Tags, Kontaktfelder und Verlauf](sevdesk-belege.md#tags-kontaktfelder-und-verlauf).
 
 PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale. Fehlt eine Belegdatei im Speicher oder passt ihr Inhalt nicht mehr zum Hash, bricht der Export nicht ab: Die Zeile in `belege.csv` trägt dann „FEHLT“, und `FEHLER.txt` nennt den Beleg.
 
