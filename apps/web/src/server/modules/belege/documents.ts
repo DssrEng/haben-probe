@@ -32,6 +32,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { fileInUse } from "../../db/file-in-use.ts";
 import { amountsByRate, fieldsFromEInvoice } from "./e-rechnung-felder.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
+import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
 import { isPaused, type RequestGate } from "./extraction-limits.ts";
 import { enqueue, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
 import { loadFile, removeFile, sniff, storeFile } from "../../storage.ts";
@@ -192,7 +193,6 @@ export { euroAmounts } from "./belegbetraege.ts";
 
 export type DocumentInput = z.input<typeof documentInputSchema>;
 
-/** Übernimmt ausgelesene Felder, solange der Beleg noch nicht gebucht ist. */
 /**
  * Kategorie und Bezahlung aus den gebuchten Belegen desselben Lieferanten gehen vor (#295), sonst die der Auslesung;
  * gebucht wird erst auf Bestätigung. Keine Ausgabe (eigene Ausgangsrechnung, laut KI kein Beleg): kein Vorschlag.
@@ -206,10 +206,30 @@ async function vorschlaege(fields: ExtractedFields, categoryKnown: boolean, kein
   return { category, payment, privateShare: category ? (privateShares[category] ?? 0) : 0 };
 }
 
+/**
+ * Laut KI gar kein Beleg (#2353): Nur der Absender bleibt, damit man in der Liste sieht, von wem es kam. Preise, Nummer
+ * und Datum eines Angebots oder Katalogs sind keine Ausgabe und werden nicht gespeichert.
+ */
+function ohneBelegdaten(fields: ExtractedFields): ExtractedFields {
+  const { positionen: _zeilen, ...rest } = fields;
+  return {
+    ...rest,
+    invoiceNumber: "",
+    documentDate: null,
+    dueDate: null,
+    serviceFrom: null,
+    serviceTo: null,
+    reverseCharge: null,
+    amounts: [],
+    statedGross: null,
+  };
+}
+
+/** Übernimmt ausgelesene Felder, solange der Beleg noch nicht gebucht ist. */
 async function applyFields(
   actor: string,
   id: string,
-  fields: ExtractedFields,
+  ausgelesen: ExtractedFields,
   extractedBy: "zugferd" | "xrechnung" | "ki",
   raw: Record<string, unknown>,
   categoryKnown: boolean,
@@ -217,8 +237,11 @@ async function applyFields(
 ) {
   // Eigene Ausgangsrechnung: keine Ausgabe vorschlagen, also keine Kategorie, auch nicht die des Lieferanten (= wir selbst)
   const hint = ownInvoice && ownInvoiceHint(ownInvoice);
-  // Laut KI gar kein Beleg (#2353): ebenso keine Ausgabe vorschlagen; den Grund nennen schon die Hinweise aus toFields
-  const keineAusgabe = Boolean(hint) || fields.keinBeleg === true;
+  // Laut KI gar kein Beleg (#2353), außer es ist die eigene Ausgangsrechnung: deren Hinweis geht vor. Keine Ausgabe
+  // vorschlagen und keine Belegdaten speichern; den Grund nennen schon die Hinweise aus toFields
+  const keinBeleg = ausgelesen.keinBeleg === true && !hint;
+  const fields = keinBeleg ? ohneBelegdaten(ausgelesen) : ausgelesen;
+  const keineAusgabe = Boolean(hint) || keinBeleg;
   const company = await loadCompany();
   const { category, payment, privateShare } = await vorschlaege(fields, categoryKnown, keineAusgabe, company.privateShares);
   await withActor(actor, async (tx) => {
@@ -239,7 +262,7 @@ async function applyFields(
     );
     // Mit dem Kurs des Monats ist der Hinweis auf den fehlenden Kurs erledigt
     const rateWarnings = rate.exchangeRate ? fields.warnings.filter((w) => !w.startsWith(`Währung ${fields.currency}`)) : fields.warnings;
-    const warnings = hint ? [hint, ...rateWarnings] : rateWarnings;
+    const warnings = hint ? [hint, ...rateWarnings.filter((w) => !w.startsWith(KEIN_BELEG_HINWEIS))] : rateWarnings;
     // Der Beleg weist bei § 13b 0 % aus; gebucht wird mit dem Satz, den der Leistungsempfänger schuldet (§ 12 Abs. 1
     // UStG, 19 %; einen ermäßigten Satz stellt der Nutzer von Hand ein). Die Zeilen ziehen mit, sonst passten sie nicht
     // zu den Beträgen und das Buchen scheiterte an satzIssues
@@ -524,6 +547,12 @@ async function lockOpen(tx: Tx, id: string): Promise<Document> {
   return doc;
 }
 
+/** Die Hinweise am Beleg ohne den zu „kein Beleg“ (#2353); sie stehen mit „ · “ getrennt in einer Spalte */
+function ohneKeinBelegHinweis(hinweise: string | null): string | null {
+  const rest = (hinweise ?? "").split(" · ").filter((h) => h !== "" && !h.startsWith(KEIN_BELEG_HINWEIS));
+  return rest.length > 0 ? rest.join(" · ") : null;
+}
+
 export async function updateDocument(actor: string, id: string, input: DocumentInput): Promise<void> {
   await withActor(actor, (tx) => updateDocumentIn(tx, id, input));
 }
@@ -583,8 +612,11 @@ async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput): Promi
       asset: category === "anlage" ? (asset ?? null) : null,
       supplierUstId: fields.supplierUstId.replace(/\s/g, "").toUpperCase(),
       ...totalsOf(amounts, fields.reverseCharge),
-      // Von Hand gespeichert ist es ein Beleg (#2353): die Einschätzung der KI fällt weg, ihre übrige Antwort bleibt
-      ...(previous.extraction?.["keinBeleg"] === true ? { extraction: sql`${schema.documents.extraction} - 'keinBeleg'` } : {}),
+      // Mit Beträgen von Hand gespeichert ist es ein Beleg (#2353): Einschätzung und Hinweis der KI fallen weg, ihre
+      // übrige Antwort bleibt. Nur eine Notiz an einer Beilage ändert daran nichts
+      ...(previous.extraction?.["keinBeleg"] === true && amounts.length > 0
+        ? { extraction: sql`${schema.documents.extraction} - 'keinBeleg'`, extractionError: ohneKeinBelegHinweis(previous.extractionError) }
+        : {}),
       updatedAt: new Date(),
     })
     .where(eq(schema.documents.id, id));

@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { belegAufteilungSql, belegKategorieSql, belegKontoSql } from "../../db/beleg-kategorie.ts";
 import { db, schema } from "../../db/index.ts";
 import { filterBelege, sortiere, sucheBelege, type BelegAuswahl } from "../../../lib/belegliste.ts";
+import { keinBelegSql } from "./kein-beleg.ts";
 import { documentIdsByText } from "./search.ts";
 import { mitZahlungsstand } from "./zahlungsstand-liste.ts";
 
@@ -33,9 +34,7 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       status: schema.documents.status,
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
-      /** Laut KI gar kein Beleg (#2353), dieselbe Regel wie keinBelegLautKi: nur nach fertiger KI-Auslesung, deren Antwort es sagt */
-      keinBeleg: sql<boolean>`coalesce(${schema.documents.extractedBy} = 'ki' and ${schema.documents.extractionStatus} = 'fertig'
-        and (${schema.documents.extraction} ->> 'keinBeleg')::boolean, false)`,
+      keinBeleg: keinBelegSql(schema.documents),
       supplierName: schema.documents.supplierName,
       invoiceNumber: schema.documents.invoiceNumber,
       documentDate: schema.documents.documentDate,

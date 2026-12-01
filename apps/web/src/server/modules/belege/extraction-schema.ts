@@ -127,7 +127,10 @@ Wähle die passende Ausgabenkategorie:
 ${CATEGORY_LIST}
 Steht ein Reverse-Charge-Hinweis auf dem Beleg (Steuerschuldnerschaft des Leistungsempfängers, Art. 196 MwStSystRL, „0 % USt. ausgewiesen“, „reverse charge“), dann setze reverseCharge: eu bei einem Rechnungssteller in der EU, drittland bei einem Dritten Land, ig_erwerb bei Ware aus der EU. Die Beträge bleiben wie auf dem Beleg, also mit 0 % USt.; Haben rechnet die Steuer aus dem Netto. Wähle für sonstige Leistungen in diesem Fall fremdleistung statt sonstiges.
 Beschreibe Unklarheiten kurz im Feld hinweis.
-Ist das Dokument gar kein Beleg über eine Ausgabe, etwa Allgemeine Geschäftsbedingungen, eine Widerrufsbelehrung, ein Angebot, ein Katalog oder Werbung, ein Lieferschein oder eine Zustellbestätigung ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung, dann setze keinBeleg auf true, nenne in hinweis in einem Satz, was es ist, und lass Beträge, Nummer und Datum leer. Eine Rechnung, Quittung, Gutschrift oder ein Kassenbon ist immer ein Beleg.`;
+Ist das Dokument gar keine Rechnung und kein Beleg, etwa Allgemeine Geschäftsbedingungen, eine Widerrufsbelehrung, ein Angebot, ein Katalog oder Werbung, ein Lieferschein oder eine Zustellbestätigung ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung, dann setze keinBeleg auf true und nenne in hinweis in einem Satz, was es ist. Jede Rechnung, Quittung, Gutschrift und jeder Kassenbon ist ein Beleg, auch eine Rechnung, die der Empfänger selbst ausgestellt hat.`;
+
+/** Anfang des Hinweises am Beleg, wenn die KI ein Dokument nicht für einen Beleg hält (#2353) */
+export const KEIN_BELEG_HINWEIS = "Laut KI kein Beleg";
 
 export const EXTRACTION_REQUEST = "Lies diesen Beleg aus.";
 
@@ -170,33 +173,8 @@ export function decimalToCentsGerundet(value: string): { cents: Cents; gerundet:
   return { cents: match[1] ? -cents : cents, gerundet: true };
 }
 
-/**
- * Laut KI gar kein Beleg (#2353), etwa AGB oder ein Katalog: Nur der Absender bleibt, damit man in der Liste sieht, von
- * wem es kam. Preise, Nummer und Datum eines Angebots oder Katalogs sind keine Ausgabe und werden nicht übernommen.
- */
-function keinBelegFelder(extraction: Extraction): ExtractedFields {
-  const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
-  return {
-    supplierName: extraction.lieferant?.trim().slice(0, 200) ?? "",
-    supplierUstId: "",
-    invoiceNumber: "",
-    documentDate: null,
-    dueDate: null,
-    serviceFrom: null,
-    serviceTo: null,
-    currency: "EUR",
-    category: extraction.kategorie,
-    reverseCharge: null,
-    amounts: [],
-    statedGross: null,
-    keinBeleg: true,
-    warnings: [hinweis ? `Laut KI kein Beleg: ${hinweis}` : "Laut KI kein Beleg"],
-  };
-}
-
 /** Wandelt die Modellantwort in Belegfelder um und prüft die Summen. */
 export function toFields(extraction: Extraction): ExtractedFields {
-  if (extraction.keinBeleg) return keinBelegFelder(extraction);
   const warnings: string[] = [];
   const sign = extraction.istGutschrift ? -1 : 1;
   // „€“ oder „Euro“ statt des Codes ist trotzdem Euro
@@ -242,8 +220,11 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
+  // Kein Beleg (#2353): der Grund vor den Hinweisen zu den Beträgen. Die Felder bleiben, wie die KI sie las: Die Erkennung
+  // eigener Ausgangsrechnungen braucht Nummer und Betrag; was davon gespeichert wird, entscheidet applyFields
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
-  if (hinweis) warnings.push(hinweis);
+  if (extraction.keinBeleg) warnings.unshift(hinweis ? `${KEIN_BELEG_HINWEIS}: ${hinweis}` : KEIN_BELEG_HINWEIS);
+  else if (hinweis) warnings.push(hinweis);
   // Belegzeilen (#1975): nur übernehmen, wenn jede Zeile lesbar ist und die Summen je Steuersatz zur ausgewiesenen
   // Summe passen. Sonst bliebe eine Aufteilung stehen, die dem Beleg widerspricht; dann gilt weiter die Summe je Satz.
   const zeilen: { description: string; taxRate: 1900 | 700 | 0; net: Cents }[] = [];

@@ -21,10 +21,13 @@ const base: Extraction = {
 };
 
 describe("KI-Auslesung umwandeln", () => {
-  it("stellt bei „kein Beleg“ den Grund vorn in die Hinweise; ohne die Angabe gilt die Antwort als Beleg (#2353)", () => {
+  it("nennt bei „kein Beleg“ zuerst den Grund und lässt die Felder für die weitere Prüfung stehen (#2353)", () => {
     const agb = toFields({ ...base, keinBeleg: true, hinweis: " Nur AGB, keine Rechnung. " });
     expect(agb.keinBeleg).toBe(true);
     expect(agb.warnings[0]).toBe("Laut KI kein Beleg: Nur AGB, keine Rechnung.");
+    // Die Erkennung eigener Ausgangsrechnungen braucht Nummer und Betrag; was gespeichert wird, entscheidet applyFields
+    expect(agb).toMatchObject({ invoiceNumber: "R0018834512", statedGross: 3856 });
+    expect(agb.amounts).toHaveLength(1);
     expect(toFields({ ...base, keinBeleg: true }).warnings).toEqual(["Laut KI kein Beleg"]);
     expect(toFields({ ...base, hinweis: "Datum unleserlich." })).toMatchObject({ keinBeleg: false, warnings: ["Datum unleserlich."] });
     expect(EXTRACTION_INSTRUCTIONS).toContain("setze keinBeleg auf true");

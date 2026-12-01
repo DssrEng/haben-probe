@@ -61,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     ...(keinBeleg === undefined ? {} : { keinBeleg }),
   });
 
-  async function hochladen(ki: ReturnType<typeof antwort>, name: string) {
+  async function hochladen(ki: import("./extraction.ts").Extraction, name: string) {
     vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: ki, fields: extraction.toFields(ki) });
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, ++seq]), filename: name });
     return { id, ...(await stand(id)) };
@@ -112,20 +112,39 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     }
   });
 
-  it("von Hand gespeichert ist es ein Beleg, wenn die KI sich geirrt hat", async () => {
+  const vonHand = (amounts: { taxRate: 1900; net: number; tax: number }[]) => ({
+    supplierName: "Beispiel Grillwaren GmbH",
+    supplierUstId: "",
+    invoiceNumber: amounts.length > 0 ? "R-99" : "",
+    documentDate: amounts.length > 0 ? "2026-10-30" : null,
+    dueDate: null,
+    category: amounts.length > 0 ? ("edv" as const) : null,
+    payment: "bank" as const,
+    note: "Beilage zu R-12",
+    amounts,
+  });
+
+  it("mit Beträgen von Hand gespeichert ist es ein Beleg, wenn die KI sich geirrt hat; Einschätzung und Hinweis fallen weg", async () => {
     await firma();
     const { id } = await hochladen(antwort(true, "Angebot, keine Rechnung."), "angebot.jpg");
-    await documents.updateDocument(actor, id, {
-      supplierName: "Beispiel Grillwaren GmbH",
-      supplierUstId: "",
-      invoiceNumber: "R-99",
-      documentDate: "2026-10-30",
-      dueDate: null,
-      category: "edv",
-      payment: "bank",
-      note: "",
-      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
-    });
-    expect((await stand(id)).keinBeleg).toBe(false);
+    await documents.updateDocument(actor, id, vonHand([{ taxRate: 1900, net: 10_000, tax: 1_900 }]));
+    expect(await stand(id)).toMatchObject({ keinBeleg: false, hinweis: null });
+  });
+
+  it("nur eine Notiz an einer Beilage ändert nichts an der Einschätzung", async () => {
+    await firma();
+    const { id } = await hochladen(antwort(true, "Allgemeine Geschäftsbedingungen."), "agb-notiz.jpg");
+    await documents.updateDocument(actor, id, vonHand([]));
+    expect(await stand(id)).toMatchObject({ keinBeleg: true, hinweis: "Laut KI kein Beleg: Allgemeine Geschäftsbedingungen." });
+  });
+
+  it("erkennt Haben die eigene Ausgangsrechnung, geht deren Hinweis vor", async () => {
+    await firma();
+    await sql`update company set ust_id = 'DE123456789' where id = 1`;
+    const eigene = { ...antwort(true, "Rechnung an einen Kunden."), lieferant: "Testfirma", lieferantUstId: "DE123456789" };
+    const beleg = await hochladen(eigene, "eigene.jpg");
+    expect(beleg.hinweis).toMatch(/^Das ist eine eigene Ausgangsrechnung/);
+    expect(beleg.hinweis).not.toContain("Laut KI kein Beleg");
+    expect(beleg.keinBeleg).toBe(false);
   });
 });

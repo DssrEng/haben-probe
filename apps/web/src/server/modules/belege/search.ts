@@ -5,6 +5,7 @@ import { type Fundstelle, fundstelleText } from "../../../lib/volltext.ts";
 import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
 import { fundstelleFeld, fundstelleSql, textebeneAnfrage, textebeneFund, textebeneTrifft, volltextMuster } from "../../db/volltext.ts";
+import { keinBelegSql } from "./kein-beleg.ts";
 import { recurringDocumentsPart } from "./search-recurring.ts";
 
 export type { RecurringDocumentHit } from "./search-recurring.ts";
@@ -113,6 +114,8 @@ function documentsPart(query: string | { id: string }, limit: number) {
       status: d.status,
       cancelled: isNotNull(schema.documentCancellations.documentId).mapWith(Boolean),
       extractionStatus: d.extractionStatus,
+      /** Wie in der Liste „Kein Beleg?“ (#2353) */
+      keinBeleg: keinBelegSql(d),
       cancelledOn: schema.documentCancellations.date,
       lockedAt: d.lockedAt,
       uploadedAt: d.uploadedAt,
