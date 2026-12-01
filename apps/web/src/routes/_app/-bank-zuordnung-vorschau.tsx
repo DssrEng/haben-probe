@@ -8,9 +8,12 @@ import type { Allocation } from "./-bank-daten.ts";
 /** Offene Vorschau unter „Zugeordnet“: die Zuordnung, ihr Text als Titel und der Knopf, der den Fokus zurückbekommt */
 export type OffeneVorschau = { a: Allocation; titel: string; knopf: HTMLButtonElement };
 
-/** Symbolknopf „Vorschau“ einer Zuordnung mit Rechnung oder Beleg (#2187); ohne Ziel gibt es keinen */
+/**
+ * Symbolknopf „Vorschau“ einer Zuordnung mit Rechnung oder Beleg (#2187). Ohne Ziel steht ein leerer Platz in Knopfgröße,
+ * damit „Aufheben“ in allen Zeilen an derselben Stelle steht und kein Tipp aufs Auge ihn trifft
+ */
 export function VorschauKnopf({ a, titel, onOpen }: { a: Allocation; titel: string; onOpen: (offen: OffeneVorschau) => void }) {
-  if (!vorgangZumBeleg(a)) return null;
+  if (!vorgangZumBeleg(a)) return <span className="btn-icon btn-sm" aria-hidden="true" />;
   return (
     <button
       type="button"
