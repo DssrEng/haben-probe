@@ -1363,10 +1363,30 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   :where([data-nav="collapsed"]) .amount-row.with-gross > .btn-icon { grid-column: 2; grid-row: 1; justify-self: end; }
 }
 .page-head .actions { align-items: center; }
-/* Kopf der Belegansicht: Titel, Blättern in der Mitte, Aktionen rechts; reicht die Breite nicht, bricht er um */
-.beleg-head { align-items: flex-end; }
-.beleg-head > .doc-nav { align-self: flex-end; margin-inline: auto; }
+/* Kopf der Belegansicht: Titel links, rechts oben das Blättern, darunter die Aktionen. „Nächster“ steht so immer am
+   rechten Rand, gleich wie lang der Lieferant heißt und ob die Vorschau angeheftet ist (#1975) */
 .beleg-head-title { min-width: 0; }
+.beleg-head .eyebrow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 861px) {
+  .beleg-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title nav" "title actions"; align-items: end; gap: 8px 24px; }
+  .beleg-head > .beleg-head-title { grid-area: title; }
+  .beleg-head > .doc-nav { grid-area: nav; justify-self: end; align-self: start; }
+  .beleg-head > .actions { grid-area: actions; margin-left: 0; }
+}
+/* Schmaler bliebe dem Titel neben den Aktionen kaum Platz: Die Aktionen bekommen eine eigene Zeile, das Blättern
+   bleibt oben rechts, nur mit Pfeilen wie die Zeitraumwahl (DESIGN.md › Seitenkopf); der Name steht im Knopf */
+@media (min-width: 861px) and (max-width: 1239px) {
+  .beleg-head { grid-template-areas: "title nav" "actions actions"; }
+  .beleg-head > .actions { justify-self: end; }
+  .beleg-head .doc-nav { gap: 4px; }
+  .beleg-head .doc-nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Mit eingeklappter Leiste oder angeheftetem Beleg (ohne „Vorschau“ im Kopf) reicht der Platz ab 1100 px nebeneinander */
+@media (min-width: 1100px) and (max-width: 1239px) {
+  :is([data-nav="collapsed"] .beleg-head, .beleg-head:not(:has([data-action="preview"]))) { grid-template-areas: "title nav" "title actions"; }
+  :is([data-nav="collapsed"] .beleg-head, .beleg-head:not(:has([data-action="preview"]))) .doc-nav { gap: 8px; }
+  :is([data-nav="collapsed"] .beleg-head, .beleg-head:not(:has([data-action="preview"]))) .doc-nav-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+}
 .doc-nav { display: flex; align-items: center; gap: 8px; }
 .doc-nav .small { min-width: 4.5em; text-align: center; white-space: nowrap; }
 

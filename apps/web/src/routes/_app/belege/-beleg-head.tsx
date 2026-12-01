@@ -161,15 +161,15 @@ function BelegBlaettern({ navigation, go }: { navigation: Detail["navigation"]; 
   if (navigation.position <= 0) return null;
   return (
     <div className="doc-nav" role="group" aria-label="Zwischen Belegen wechseln">
-      <button type="button" className="btn btn-ghost" onClick={() => go(navigation.previousId)} disabled={!navigation.previousId}>
+      <button type="button" className="btn btn-ghost" onClick={() => go(navigation.previousId)} disabled={!navigation.previousId} title="Vorheriger Beleg (K)">
         <Icon name="chevron-left" size={16} />
-        Vorheriger
+        <span className="doc-nav-label">Vorheriger</span>
       </button>
       <span className="small muted">
         {navigation.position} von {navigation.total}
       </span>
-      <button type="button" className="btn btn-ghost" onClick={() => go(navigation.nextId)} disabled={!navigation.nextId}>
-        Nächster
+      <button type="button" className="btn btn-ghost" onClick={() => go(navigation.nextId)} disabled={!navigation.nextId} title="Nächster Beleg (J)">
+        <span className="doc-nav-label">Nächster</span>
         <Icon name="chevron-right" size={16} />
       </button>
     </div>

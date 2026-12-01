@@ -293,6 +293,36 @@ test("Belegkopf: Pfeil links/rechts im offenen Menü ⋯ wechselt nicht den Bele
   await belegLoeschen(page);
 });
 
+test("Belegkopf: „Nächster“ bleibt oben rechts, auch mit „Vorschau“ im Kopf; schmal nur Pfeile (#1975)", async ({ browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await newDocument(browser, "kopf-blaettern-1.jpg");
+  await newDocument(browser, "kopf-blaettern-2.jpg");
+  const kopf = page.locator(".page-head");
+  const naechster = kopf.getByRole("group", { name: "Zwischen Belegen wechseln" }).getByRole("button", { name: "Nächster" });
+  const angeheftet = await naechster.boundingBox();
+  // Ausgeblendet kommt „Vorschau“ zu den Aktionen; das Blättern darüber rückt nicht
+  await page.getByRole("region", { name: "Beleg" }).getByRole("button", { name: "Ausblenden" }).click();
+  await expect(kopf.getByRole("button", { name: "Vorschau" }).first()).toBeVisible();
+  const ausgeblendet = await naechster.boundingBox();
+  expect(Math.abs(ausgeblendet!.x - angeheftet!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(ausgeblendet!.y - angeheftet!.y)).toBeLessThanOrEqual(1);
+  // Schmal: über den Aktionen, nur der Pfeil sichtbar, der Name bleibt
+  await page.setViewportSize({ width: 1024, height: 900 });
+  const schmal = await naechster.boundingBox();
+  const speichern = await kopf.getByRole("button", { name: "Speichern" }).boundingBox();
+  expect(schmal!.y + schmal!.height).toBeLessThanOrEqual(speichern!.y);
+  expect(schmal!.width).toBeLessThan(60);
+  await expect(naechster).toHaveAttribute("title", "Nächster Beleg (J)");
+  await belegLoeschen(page);
+  await gehe(page, "/belege");
+  const erster = await page
+    .getByRole("link", { name: /kopf-blaettern-1\.jpg/ })
+    .first()
+    .getAttribute("href");
+  await gehe(page, erster!);
+  await belegLoeschen(page);
+});
+
 test("Belegdaten: daneben steht, woher und wann ausgelesen wurde (#1975)", async ({ browser }) => {
   await newDocument(browser, "review-ki.jpg");
   const id = page.url().split("/").at(-1)!;
