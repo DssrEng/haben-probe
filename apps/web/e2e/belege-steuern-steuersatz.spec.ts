@@ -258,14 +258,29 @@ for (const mode of ["hell", "dunkel"] as const) {
       await page.evaluate((m) => localStorage.setItem("haben-modus", m), mode);
       await newDocument(browser, `hofladen-${mode}-${device}.jpg`);
       const field = rateField();
-      await field.fill("7,8");
-      expect(await optionTexts(field)).toEqual(["7,8 % als eigenen Satz verwenden"]);
-      // Die Liste bleibt im Bild: rechts nicht über den Rand, sonst rechtsbündig am Feld
-      const list = page.locator(`[id="${await field.getAttribute("aria-controls")}"]`).locator("xpath=..");
-      const box = (await list.boundingBox())!;
-      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-      expect.soft(await axeVerstoesse(page)).toEqual([]);
-      await field.press("Escape");
+      if (device === "Handy") {
+        // Am Handy ein Blatt von unten mit dem Suchfeld oben; es bringt die Zifferntastatur des Felds mit
+        await field.click();
+        const sheet = page.getByRole("dialog", { name: "Satz wählen" });
+        const search = sheet.getByRole("combobox", { name: "Satz suchen" });
+        await expect(search).toHaveAttribute("inputmode", "decimal");
+        await search.fill("7,8");
+        expect(await optionTexts(search)).toEqual(["7,8 % als eigenen Satz verwenden"]);
+        const box = (await sheet.boundingBox())!;
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        expect.soft(await axeVerstoesse(page)).toEqual([]);
+        await search.press("Escape");
+        await expect(sheet).toBeHidden();
+      } else {
+        await field.fill("7,8");
+        expect(await optionTexts(field)).toEqual(["7,8 % als eigenen Satz verwenden"]);
+        // Die Liste bleibt im Bild: rechts nicht über den Rand, sonst rechtsbündig am Feld
+        const list = page.locator(`[id="${await field.getAttribute("aria-controls")}"]`).locator("xpath=..");
+        const box = (await list.boundingBox())!;
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        expect.soft(await axeVerstoesse(page)).toEqual([]);
+        await field.press("Escape");
+      }
       await page.locator(".doc-actions").getByRole("button", { name: "Löschen" }).click();
       await page
         .getByRole("dialog")
