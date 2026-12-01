@@ -25,7 +25,6 @@ import {
   actionsId,
   type OptionAction,
   rowsWithActions,
-  scrollRowIntoList,
 } from "./OptionList.tsx";
 import { OptionSheet, useSheet } from "./OptionSheet.tsx";
 
@@ -101,7 +100,6 @@ export function Select(props: SelectProps) {
       empty={<p className="combobox-note">Keine Einträge</p>}
       actions={actions}
       control={sheet ? { ref: select.listRef, onKeyDown: select.onKeyDown } : undefined}
-      onOutOfView={() => optionList.step({ type: "cancel" })}
     />
   );
   return (
@@ -215,8 +213,10 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
  * und Blatt wechselt: Sie hängt dann neu und stünde oben, Enter nähme einen Eintrag, den niemand sieht
  */
 function useActiveVisible(optionList: { open: boolean; active: number }, listId: string, sheet: boolean) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sheet löst das Rollen neu aus, die Liste hängt nach dem Wechsel neu
   useEffect(() => {
-    if (optionList.open && optionList.active >= 0) scrollRowIntoList(optionId(listId, optionList.active));
+    if (optionList.open && optionList.active >= 0)
+      document.getElementById(optionId(listId, optionList.active))?.closest(".combobox-option")?.scrollIntoView({ block: "nearest" });
   }, [optionList.open, optionList.active, listId, sheet]);
 }
 

@@ -5,9 +5,7 @@ import { type OptionGroup, OptionList } from "./OptionList.tsx";
 import { InSheet, OptionSheet } from "./OptionSheet.tsx";
 
 function render(groups: OptionGroup[], extra: Partial<Parameters<typeof OptionList>[0]> = {}) {
-  return renderToStaticMarkup(
-    createElement(OptionList, { id: "l", label: "Umsatzsteuer Einträge", groups, active: 1, onSelect: () => {}, onOutOfView: () => {}, ...extra }),
-  );
+  return renderToStaticMarkup(createElement(OptionList, { id: "l", label: "Umsatzsteuer Einträge", groups, active: 1, onSelect: () => {}, ...extra }));
 }
 
 describe("OptionList", () => {
@@ -164,13 +162,10 @@ describe("OptionList im Blatt am Handy", () => {
           active: 1,
           onSelect: () => {},
           control: { ref: null, onKeyDown: () => {} },
-          onOutOfView: () => {},
         }),
       ),
     );
     expect(html).toContain('class="combobox-popup in-sheet"');
-    // Im Blatt kein Popover der obersten Ebene: Die Liste steht im Dialog
-    expect(html).not.toContain("popover");
     expect(html).toContain('<div id="l" role="listbox" aria-label="Umsatzsteuer Einträge" tabindex="0" aria-activedescendant="l-1">');
   });
 
@@ -178,7 +173,6 @@ describe("OptionList im Blatt am Handy", () => {
     const html = render(groups);
     expect(html).toContain('<div id="l" role="listbox" aria-label="Umsatzsteuer Einträge">');
     expect(html).not.toContain("in-sheet");
-    expect(html).toContain('popover="manual"');
   });
 
   it("nennt das Blatt nach seinem Titel, dem Feldnamen, mit Griff und Kopf vor der Liste", () => {
@@ -195,7 +189,7 @@ describe("OptionList im Blatt am Handy", () => {
           returnFocus: ref,
           onClose: () => {},
         },
-        createElement(OptionList, { id: "l", label: "Treffer", groups, active: -1, onSelect: () => {}, onOutOfView: () => {} }),
+        createElement(OptionList, { id: "l", label: "Treffer", groups, active: -1, onSelect: () => {} }),
       ),
     );
     expect(html).toContain('<dialog id="b" class="option-sheet with-search" aria-label="Kunde wählen">');

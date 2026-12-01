@@ -1,6 +1,6 @@
 import { type KeyboardEventHandler, type MouseEvent, type ReactNode, type Ref, type UIEvent, useContext, useRef, useState } from "react";
 import { type ListEvent, type ListState, listStep, type Row } from "../lib/option-list.ts";
-import { useTopLayer } from "../lib/use-top-layer.ts";
+import { usePopoverPosition } from "../lib/use-popover-position.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import { InSheet } from "./OptionSheet.tsx";
 import { OptionActions } from "./OptionActions.tsx";
@@ -39,21 +39,6 @@ export const pointerMoved = (event: { movementX: number; movementY: number }) =>
 
 /** id der Fußzeile; `aria-controls` des steuernden Felds nennt sie neben der Liste */
 export const actionsId = (listId: string) => `${listId}-actions`;
-
-/**
- * Die Zeile `id` in den sichtbaren Teil der Liste rollen, nur in der Liste. `scrollIntoView` rollte auch das Fenster, damit
- * die Zeile unter dem Seitenkopf steht (`scroll-padding`), obwohl die Liste im Top-Layer am Feld hängt: Die Seite spränge.
- * Aktionen der Fußzeile rollen nicht mit, sie stehen immer da.
- */
-export function scrollRowIntoList(id: string) {
-  const row = document.getElementById(id);
-  const list = row?.closest<HTMLElement>('[role="listbox"]');
-  if (!row || !list) return;
-  const edges = (row.closest(".combobox-option") ?? row).getBoundingClientRect();
-  const area = list.getBoundingClientRect();
-  if (edges.top < area.top) list.scrollTop -= area.top - edges.top;
-  else if (edges.bottom > area.bottom) list.scrollTop += edges.bottom - area.bottom;
-}
 
 /** Die Zeilen für `listStep`: erst die Optionen, dann die Aktionen der Fußzeile */
 export const rowsWithActions = (items: readonly OptionItem[], actions: readonly OptionAction[]): Row[] => [
@@ -135,8 +120,8 @@ export function useOptionList({
  * Gruppe „Aktionen“ unter der Liste, keine Optionen: Enter nach einer Suche übernimmt so immer einen Treffer und legt nie
  * etwas an. Sie zählen als Zeilen nach den Optionen (`optionId(id, options + k)`), Pfeiltasten erreichen sie.
  *
- * Am Desktop liegt sie als Popover in der obersten Ebene am Feld (`useTopLayer`); in einem `OptionSheet` am Handy steht sie
- * im Blatt, ohne Popover, und misst nichts.
+ * Am Desktop ist sie ein Popover am Feld (`usePopoverPosition`: nach oben, nach links); in einem `OptionSheet` am Handy steht
+ * sie im Blatt und misst nichts.
  *
  * Mit `chunk` zeichnet die Liste ihre Optionen stückweise: erst so viele, dann je ein Stück mehr, wenn sie ans Ende
  * gerollt wird, und immer bis zur aktiven. Jede Option nennt dann ihre Stelle in der Gruppe (`aria-posinset`,
@@ -159,7 +144,6 @@ export function OptionList({
   control,
   chunk,
   className,
-  onOutOfView,
 }: {
   /** id der Liste; die Zeilen heißen `optionId(id, row)` */
   id: string;
@@ -186,11 +170,6 @@ export function OptionList({
   /** Zeilen je Stück; ohne zeichnet die Liste alle auf einmal */
   chunk?: number;
   className?: string;
-  /**
-   * Das Feld ist ganz aus dem Bild gerollt, etwa aus dem Formular eines Dialogs: Der Aufrufer schließt die Liste. Nur
-   * ausgeblendet ließe sie sich weiter bedienen, und Tab übernähme einen Treffer, den niemand sieht
-   */
-  onOutOfView: () => void;
 }) {
   const count = allItems(groups).length;
   const [until, setUntil] = useState(chunk ?? Number.POSITIVE_INFINITY);
@@ -220,16 +199,22 @@ export function OptionList({
   };
   const isEmpty = groups.every((group) => group.items.length === 0);
   const inSheet = useContext(InSheet);
-  // Im Blatt am Handy steht die Liste im Dialog, ohne Popover und ohne eigene Lage
-  const ref = useTopLayer(onOutOfView, !inSheet);
+  const { ref, position } = usePopoverPosition(!inSheet);
   return (
     // Ein Klick in die Liste nimmt dem Feld nicht den Fokus, sonst schlösse sie vor dem Klick
     <div
       ref={ref}
-      popover={inSheet ? undefined : "manual"}
-      className={["combobox-popup", inSheet && "in-sheet", checkmark && "option-list-with-check", keyboard && "option-list-keyboard", className]
+      className={[
+        "combobox-popup",
+        inSheet && "in-sheet",
+        position?.above && "above",
+        checkmark && "option-list-with-check",
+        keyboard && "option-list-keyboard",
+        className,
+      ]
         .filter(Boolean)
         .join(" ")}
+      style={position ? { maxHeight: position.maxHeight, translate: position.left ? `${position.left}px 0` : undefined } : undefined}
       onMouseDown={(event) => event.preventDefault()}
     >
       {isEmpty ? (
