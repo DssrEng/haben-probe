@@ -35,6 +35,13 @@ describe.skipIf(!testDatabaseUrl)("Nur mit Passkey anmelden (Postgres)", () => {
     expect(response.status).toBe(200);
     return cookieOf(response.headers);
   };
+  /** Eine per Passkey eröffnete Sitzung; WebAuthn gibt es im Test nicht, die Art der Anmeldung setzt der Test (Playwright prüft den echten Weg) */
+  const passkeySitzung = async () => {
+    const cookie = await session();
+    const token = decodeURIComponent(cookie.match(/session_token=([^;]+)/)![1]!).split(".")[0]!;
+    await database`update session set login_method = 'passkey' where token = ${token}`;
+    return cookie;
+  };
   const addPasskeys = async (userId: string, n: number) => {
     for (let i = 0; i < n; i++) {
       const id = `${userId}-pk-${Math.random().toString(36).slice(2)}`;
@@ -82,9 +89,20 @@ describe.skipIf(!testDatabaseUrl)("Nur mit Passkey anmelden (Postgres)", () => {
     expect(await sessions(ownerId)).toBeGreaterThan(0);
   });
 
-  it("beendet beim Einschalten alle Sitzungen und lehnt das richtige Passwort ab wie ein falsches", async () => {
+  it("schaltet nur aus einer per Passkey eröffneten Sitzung ein, damit einer an dieser Adresse geht", async () => {
     await addPasskeys(ownerId, 2);
     const cookie = await session();
+    expect((await database`select login_method from session where user_id = ${ownerId}`).map((row) => row.login_method)).toContain("passwort");
+    const mitPasswort = await schalten(cookie, true);
+    expect(mitPasswort.status).toBe(400);
+    expect((await mitPasswort.json()).message).toMatch(/mit einem Passkey an/);
+    expect(await disabledAt(ownerId)).toBeNull();
+    expect(await sessions(ownerId)).toBeGreaterThan(0);
+  });
+
+  it("beendet beim Einschalten alle Sitzungen und lehnt das richtige Passwort ab wie ein falsches", async () => {
+    await addPasskeys(ownerId, 2);
+    const cookie = await passkeySitzung();
     await session();
     const eingeschaltet = await schalten(cookie, true);
     expect(eingeschaltet.status).toBe(200);
@@ -126,7 +144,7 @@ describe.skipIf(!testDatabaseUrl)("Nur mit Passkey anmelden (Postgres)", () => {
 
   it("zählt Einschalten und gleichzeitiges Entfernen eines Passkeys nacheinander", async () => {
     await addPasskeys(ownerId, 2);
-    const cookie = await session();
+    const cookie = await passkeySitzung();
     const [erster] = await passkeyIds(ownerId);
     const results = await Promise.all([
       database.begin(async (tx) => {
@@ -188,6 +206,21 @@ describe.skipIf(!testDatabaseUrl)("Nur mit Passkey anmelden (Postgres)", () => {
     expect(await disabledAt(ownerId)).toBeNull();
     expect((await signIn()).status).toBe(200);
     expect((await schalten("", false)).status).toBe(401);
+  });
+
+  it("ändert das Passwort auch bei eingeschaltetem Schalter, der Schalter bleibt an (#2302)", async () => {
+    await addPasskeys(ownerId, 2);
+    const cookie = await session();
+    await database`update "user" set password_login_disabled_at = now() where id = ${ownerId}`;
+    const neu = "ein-neues-langes-testpasswort";
+    const geaendert = await request("/change-password", { currentPassword: password, newPassword: neu, revokeOtherSessions: true }, { cookie });
+    expect(geaendert.status).toBe(200);
+    expect(await disabledAt(ownerId)).not.toBeNull();
+    expect(await sessions(ownerId)).toBe(0);
+    // Das neue Passwort gilt erst nach dem Wiederzulassen
+    expect((await signIn(neu)).status).toBe(401);
+    await database`update "user" set password_login_disabled_at = null where id = ${ownerId}`;
+    expect((await signIn(neu)).status).toBe(200);
   });
 
   it("entfernt einen Zugang samt Passkeys auch bei eingeschaltetem Schalter", async () => {
