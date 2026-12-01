@@ -213,6 +213,10 @@ export const EXPENSE_CATEGORIES = {
   reparatur: { label: "Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz)", SKR03: "4805", SKR04: "6470", nicht: [] },
   // DATEV „Miete (unbewegliche Wirtschaftsgüter)“: Geschäftsräume und betrieblich genutzte Grundstücke (#312)
   miete: { label: "Miete für Geschäftsräume", SKR03: "4210", SKR04: "6310", nicht: [] },
+  // DATEV-Kontenrahmen 2026 „Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und Geschäftsausstattung“ (SKR03 4965,
+  // SKR04 6840, G K): Leasing und Miete von Geräten und Ausstattung ohne Fahrzeuge (#2363). Hinzurechnung nach § 8 Nr. 1 d
+  // GewStG und E-Bilanz-Position kommen über das Konto (koerperschaft.ts, ebilanz-hinzurechnung.ts)
+  mieteLeasing: { label: "Miete und Leasing (Geräte, Ausstattung, ohne Kfz)", SKR03: "4965", SKR04: "6840", nicht: [] },
   hardware: { label: "Hardware (GWG bis 800 € netto)", SKR03: "0480", SKR04: "0670", nicht: ["direkt", "eigenesKonto"] },
   telefon: { label: "Telefon", SKR03: "4920", SKR04: "6805", nicht: [] },
   internet: { label: "Internet", SKR03: "4925", SKR04: "6810", nicht: [] },

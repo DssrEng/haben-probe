@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { postenOf } from "./hgb.ts";
 import { GEWST_HINZURECHNUNG_KONTEN, KAPG_STEUER_KONTEN, kapgSteuern, mindestHebesatz } from "./koerperschaft.ts";
+import { EXPENSE_CATEGORIES } from "./posting.ts";
 
 const ohneVortrag = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
 
@@ -334,6 +335,12 @@ describe("Körperschaft- und Gewerbesteuer", () => {
         ohneVortrag,
       ).gewstHinzurechnungen,
     ).toMatchObject([{ art: "zinsen", brutto: 80_000, betrag: 80_000 }]);
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: die Kategorie Miete und Leasing zählt zu einem Fünftel nach § 8 Nr. 1 d GewStG (#2363)", (kontenrahmen) => {
+    const konto = EXPENSE_CATEGORIES.mieteLeasing[kontenrahmen];
+    const s = kapgSteuern(kontenrahmen, 2026, [{ account: konto, saldo: 1_200_000 }], 1_000_000, ohneVortrag);
+    expect(s.gewstHinzurechnungen).toEqual([expect.objectContaining({ art: "beweglich", brutto: 1_200_000, betrag: 240_000, anteil: 2000 })]);
   });
 
   it("Jede Gruppe der Hinzurechnung hat in SKR03 und SKR04 gleich viele Konten", () => {
