@@ -354,6 +354,49 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("Combobox: Pfeil auf einen Eintrag, der schon ganz zu sehen ist, rollt die Liste im Blatt nicht", async ({ page }) => {
+    // Niedrig, damit die Liste im Blatt mit Suche rollt
+    await page.setViewportSize({ width: HANDY.width, height: 320 });
+    await load(page, "hell");
+    const field = page.getByRole("combobox", { name: "Kunde", exact: true });
+    await field.tap();
+    const sheet = await sheetOf(field);
+    const list = sheet.getByRole("listbox");
+    const search = sheet.getByRole("combobox", { name: "Kunde suchen" });
+    const scrollTop = () => list.evaluate((element) => element.scrollTop);
+    for (let i = 0; i < 3; i++) await search.press("ArrowDown");
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+    const before = await scrollTop();
+    // Bedingung des Tests: Der Eintrag darüber ist schon ganz zu sehen, Pfeil hoch muss nichts rollen
+    const previous = sheet.getByRole("option").nth(1);
+    const area = await boxOf(list);
+    const row = await boxOf(previous);
+    expect(row.y).toBeGreaterThanOrEqual(area.y);
+    expect(row.y + row.height).toBeLessThanOrEqual(area.y + area.height);
+    await search.press("ArrowUp");
+    await expect(search).toHaveAttribute("aria-activedescendant", (await previous.getAttribute("id"))!);
+    expect(await scrollTop()).toBe(before);
+  });
+
+  test("Combobox: Wechselt das Fenster bei offener Liste vom Popover zum Blatt, bleibt der aktive Eintrag im Bild", async ({ page, browserName }) => {
+    test.skip(browserName === "webkit", "Popover am Desktop nur in Chromium");
+    // Niedrig, damit die Liste rollt, im Popover wie im Blatt
+    await page.setViewportSize({ width: 1024, height: 320 });
+    await load(page, "hell");
+    const field = page.getByRole("combobox", { name: "Kunde", exact: true });
+    await field.click();
+    for (let i = 0; i < 3; i++) await field.press("ArrowDown");
+    const id = await field.getAttribute("aria-activedescendant");
+    expect(id).toBeTruthy();
+    const active = page.locator(`[id="${id}"]`);
+    await expect(active).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: HANDY.width, height: 320 });
+    const sheet = await sheetOf(field);
+    await expect(sheet.getByRole("combobox", { name: "Kunde suchen" })).toHaveAttribute("aria-activedescendant", id!);
+    await expect(active).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+  });
+
   test("Combobox: ein Zeichen im geschlossenen Feld öffnet das Blatt mit markiertem Treffer, erst dann übernimmt Enter", async ({ page }) => {
     await load(page, "hell");
     const field = page.getByRole("combobox", { name: "Kunde", exact: true });

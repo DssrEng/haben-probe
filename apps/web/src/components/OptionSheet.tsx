@@ -145,11 +145,15 @@ function useSearchSheetHeight(dialogRef: RefObject<HTMLDialogElement | null>, on
   useLayoutEffect(() => {
     const sheet = dialogRef.current;
     if (!on || !sheet) return;
+    // Ohne Grenzen passt die ganze Liste ins Blatt, und der Browser setzt ihren Rollstand auf 0: danach wieder herstellen,
+    // sonst sprängen gerollte Treffer an den Anfang (etwa beim Pfeil vom letzten Treffer in die Fußzeile)
+    const scrollers = [...sheet.querySelectorAll<HTMLElement>('[role="listbox"], .option-sheet-content')].map((el) => [el, el.scrollTop] as const);
     sheet.style.height = "auto";
     sheet.style.maxHeight = "none";
     const natural = sheet.offsetHeight;
     sheet.style.removeProperty("height");
     sheet.style.removeProperty("max-height");
+    for (const [el, top] of scrollers) el.scrollTop = top;
     if (natural <= tallest.current) return;
     tallest.current = natural;
     sheet.style.setProperty("--sheet-content-height", `${natural}px`);
