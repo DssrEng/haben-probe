@@ -99,10 +99,10 @@ export async function* orderFiles(year: number, problems: string[]): AsyncGenera
 }
 
 /** Übernommene Belege aus Lexoffice, sevDesk und den anderen Quellen samt Dateistand, Zahlungen, Bankumsätzen, DATEV-Stapel und Originalen */
-export async function* legacyFiles(year: number, problems: string[], now: Date = new Date()): AsyncGenerator<ArchiveFile> {
+export async function* legacyFiles(year: number, problems: string[], importsUntil?: Date): AsyncGenerator<ArchiveFile> {
   const usedPaths = new Set<string>();
   yield* voucherArchiveFiles(year, problems, usedPaths);
-  for (const file of [fileStatesFile, paymentsFile, (y: number) => legacyBankFile(y, now), datevBookingsFile]) {
+  for (const file of [fileStatesFile, paymentsFile, (y: number) => legacyBankFile(y, importsUntil), datevBookingsFile]) {
     const content = await file(year);
     if (content) yield content;
   }

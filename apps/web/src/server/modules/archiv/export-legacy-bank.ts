@@ -17,15 +17,16 @@ const l = schema.legacyBankTransactions;
  *
  * Den letzten Tag eines Imports führt Haben nur, wenn der Import nach diesem Tag lief; ein Abruf am Mittag kennt die
  * Umsätze des Nachmittags nicht. Importe nach Beginn des Exports zählen nicht: Der Haben-Teil bank/ ist dann schon
- * gelesen, sonst fehlte ein Umsatz in beiden Teilen.
+ * gelesen, sonst fehlte ein Umsatz in beiden Teilen. Den Beginn misst die Uhr der Datenbank wie `created_at`; die des
+ * App-Servers kann abweichen.
  *
  * Das Konto erkennt Haben an der IBAN. PayPal hat keine; dort gilt das PayPal-Konto nur, wenn es auf beiden Seiten genau
  * eines gibt.
  */
-export const inHabenGefuehrt = (now: Date) => sql<boolean>`exists (
+export const inHabenGefuehrt = (importsUntil?: Date) => sql<boolean>`exists (
   select 1 from bank_accounts a
   join bank_imports i on i.bank_account_id = a.id
-    and i.created_at <= ${now.toISOString()}::timestamptz
+    and i.created_at <= ${importsUntil ? sql`${importsUntil.toISOString()}::timestamptz` : sql`clock_timestamp()`}
     and ${l.date} >= i.period_from
     and (${l.date} < i.period_to
       or (${l.date} = i.period_to and i.created_at >= (i.period_to + 1)::timestamp at time zone 'Europe/Berlin'))
@@ -36,7 +37,7 @@ export const inHabenGefuehrt = (now: Date) => sql<boolean>`exists (
         and (select count(distinct o.account_id) from legacy_bank_transactions o where o.source = ${l.source} and o.account_kind = 'paypal') = 1)))`;
 
 /** Bankumsätze der bisherigen Buchhaltung im Jahr, ohne die Tage, die Haben selbst führt (`lexoffice/bankumsaetze.csv` wie die übrigen Dateien des Altbestands) */
-export async function legacyBankFile(year: number, now: Date = new Date()): Promise<ArchiveFile | null> {
+export async function legacyBankFile(year: number, importsUntil?: Date): Promise<ArchiveFile | null> {
   const rows = await db
     .select({
       date: l.date,
@@ -57,7 +58,7 @@ export async function legacyBankFile(year: number, now: Date = new Date()): Prom
       createdAt: l.createdAt,
     })
     .from(l)
-    .where(and(between(l.date, yearStart(year), yearEnd(year)), sql`not ${inHabenGefuehrt(now)}`))
+    .where(and(between(l.date, yearStart(year), yearEnd(year)), sql`not ${inHabenGefuehrt(importsUntil)}`))
     .orderBy(asc(l.accountId), asc(l.date), asc(l.externalId));
   if (rows.length === 0) return null;
   return {
