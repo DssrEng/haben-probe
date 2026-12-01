@@ -1,10 +1,12 @@
 import { formatEuro } from "@haben/core";
 import { getRouteApi } from "@tanstack/react-router";
+import { useState } from "react";
 import { vorschlagTitel } from "../../components/DirektVorschlag.ts";
 import { Icon } from "../../components/Icon.tsx";
 import { BuchungLinks, VorgangLink, vorgangZumBeleg } from "../../components/Ledger.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { type Allocation, type Data, type Detail, itemLabel, zuordnungText } from "./-bank-daten.ts";
+import { type OffeneVorschau, VorschauKnopf, ZuordnungVorschau } from "./-bank-zuordnung-vorschau.tsx";
 
 /*
  * Anzeigeteile der Zuordnung eines Bankumsatzes (AllocationPanel in -bank-zuordnung.tsx): Kopf mit dem Umsatz, die
@@ -58,6 +60,7 @@ export function ZuordnungenListe({
   busy: boolean;
   onAufheben: (a: Allocation) => void;
 }) {
+  const [vorschau, setVorschau] = useState<OffeneVorschau | null>(null);
   if (allocations.length === 0) return null;
   const firstOfSplit = ersteTeile(allocations);
   return (
@@ -78,13 +81,18 @@ export function ZuordnungenListe({
               </span>
             )}
           </div>
-          {!a.reversed && (!a.splitId || firstOfSplit.has(a.id)) && (
-            <button type="button" className="btn btn-sm btn-danger" onClick={() => onAufheben(a)} disabled={busy}>
-              {a.splitId ? "Aufteilung aufheben" : "Aufheben"}
-            </button>
-          )}
+          {/* Knöpfe am Ende der Zeile: erst Aufheben, dann der Symbolknopf (DESIGN.md › Knöpfe) */}
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            {!a.reversed && (!a.splitId || firstOfSplit.has(a.id)) && (
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => onAufheben(a)} disabled={busy}>
+                {a.splitId ? "Aufteilung aufheben" : "Aufheben"}
+              </button>
+            )}
+            <VorschauKnopf a={a} titel={zuordnungText(a, gesellschaft)} onOpen={setVorschau} />
+          </div>
         </div>
       ))}
+      {vorschau && <ZuordnungVorschau key={vorschau.a.id} offen={vorschau} onClose={() => setVorschau(null)} />}
     </div>
   );
 }
