@@ -2396,6 +2396,21 @@ export const extractionStatusEnum = pgEnum("extraction_status", ["keine", "laeuf
 export const documentsExtractionQueueSeq = pgSequence("documents_extraction_queue_seq");
 
 /**
+ * Anthropic-API-Schlüssel für die KI-Auslesung, in der Oberfläche eingetragen, genau eine Zeile (id = 1). Gilt nur,
+ * solange die Umgebung keinen Anbieter vorgibt (extraction-config.ts). Der Schlüssel steht verschlüsselt in
+ * `ciphertext`, das haben_audit auslässt.
+ */
+export const extractionKey = pgTable(
+  "extraction_key",
+  {
+    id: smallint("id").primaryKey().default(1),
+    ciphertext: bytea("ciphertext").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("extraction_key_single_row", sql`${t.id} = 1`)],
+);
+
+/**
  * Belege (Eingangsrechnungen, Quittungen). Die Datei liegt im Dateisystem unter ihrem SHA-256;
  * Beträge in Cent, Gutschriften negativ. Beim Buchen gesperrt.
  */
@@ -2469,6 +2484,13 @@ export const documents = pgTable(
      * Zahlungsstand abgeleitet. Nur an Gutschriften (negativer Beleg).
      */
     erstattetBezahltes: boolean("erstattet_bezahltes").notNull().default(false),
+    /**
+     * Teilleistungen je Monat bei § 13b Abs. 1 UStG (#2182): Die Leistung über mehrere Monate besteht aus monatlichen
+     * Teilleistungen (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG, UStAE 13.4); Haben verteilt Netto und Steuer
+     * gleichmäßig und gibt die Steuer je Teilleistung zum Monatsende frei. Ausdrückliche Angabe; ohne sie entsteht die
+     * Steuer mit Ablauf des Monats, in dem die Leistung endet. Bestehende Belege bleiben ohne.
+     */
+    teilleistungen13b: boolean("teilleistungen_13b").notNull().default(false),
     /**
      * § 13b (eu, drittland) oder innergemeinschaftlicher Erwerb (ig_erwerb, § 1a UStG): Die Steuer schuldest du selbst.
      * Die Beträge tragen die selbst berechnete Steuer, gezahlt wird nur netto (gross = net).
