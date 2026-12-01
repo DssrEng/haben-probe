@@ -59,7 +59,8 @@ export function PositionsZeilen<L extends Position>(props: {
             ...zeilen.slice(block.start, block.start + block.length).map((zeile, i) => {
               const line = lines[zeile.line]!;
               const griffKnopf =
-                mitGriff && zeile.art !== "zwischensumme" ? (
+                // Kein Griff an der Zwischensumme und an einer Überschrift ohne Text, die noch keine Gruppe ist
+                mitGriff && zeile.art !== "zwischensumme" && !zeile.leer ? (
                   <PositionGriff
                     list={sortierung}
                     block={block}
@@ -72,8 +73,9 @@ export function PositionsZeilen<L extends Position>(props: {
                 const nummer = grouped ? groupNumber(nummern[zeile.line]!) : null;
                 return (
                   <div key={`u${line.key}`} className="line-row line-group-head">
-                    {griffKnopf}
-                    {nummer && <span className="line-number">{nummer}</span>}
+                    {/* Ohne Griff bleibt sein Platz frei, damit das Feld bündig mit den Positionen steht */}
+                    {griffKnopf ?? (mitGriff && <span className="griff-platz" aria-hidden="true" />)}
+                    {grouped && <span className="line-number">{nummer}</span>}
                     <LineHeading nummer={nummern[zeile.line]!} value={line.heading ?? ""} onChange={(heading) => props.updateHeading(line.key, heading)} />
                   </div>
                 );

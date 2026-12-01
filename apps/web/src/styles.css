@@ -1195,6 +1195,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Kopfzeile einer Gruppe (#2259): Griff, Nummer und Überschrift in einer Reihe; die Zwischensumme als letzte Zeile der Gruppe */
 .line-row.line-group-head { display: flex; align-items: center; gap: 8px; }
 .line-row.line-group-head > .line-number { width: 3em; flex-shrink: 0; }
+.line-row.line-group-head > .griff-platz { width: 40px; flex-shrink: 0; }
 .line-row.line-group-head > .line-heading { flex: 1; min-width: 0; }
 .line-row.line-subtotal-row { display: block; padding-top: 0; border-top: 0; }
 .btn.griff { cursor: grab; touch-action: none; color: var(--muted); }

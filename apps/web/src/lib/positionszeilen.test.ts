@@ -101,6 +101,12 @@ describe("Zeilen des Editors (#2259)", () => {
     expect(linesAusZeilen(lines, verschiebeZeilen(zeilen, blocks, 0, 1))?.map((l) => l.name)).toEqual(["Reisekosten", "Konzept", "Konzept B"]);
   });
 
+  it("macht aus einer Überschrift ohne Text keine Gruppe, wie auf dem Blatt", () => {
+    // Überschrift über A noch leer, dann B, dann Hosting: C. Hosting nach oben springt nur über B, nicht über A und B
+    const lines = [pos("A", ""), pos("B"), pos("C", "Hosting")];
+    expect(nach(lines, 3, 2)).toEqual(["#", "A", "#Hosting", "C", "B"]);
+  });
+
   it("verschiebt eine Gruppe ohne Zwischensumme bis vor die nächste Überschrift", () => {
     const zwei = [pos("A1", "A"), pos("A2"), pos("B1", "B")];
     expect(nach(zwei, 3, 0)).toEqual(["#B", "B1", "#A", "A1", "A2"]);

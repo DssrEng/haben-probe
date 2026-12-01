@@ -17,11 +17,13 @@ export interface GliederungsStand {
 export interface Zeile {
   art: "ueberschrift" | "position" | "zwischensumme";
   line: number;
+  /** Überschrift ohne Text: Feld offen, aber noch keine Gruppe, wie auf dem Blatt */
+  leer?: boolean;
 }
 
 export function zeilenAus(lines: readonly GliederungsStand[]): Zeile[] {
   return lines.flatMap((line, i): Zeile[] => [
-    ...(line.heading !== null ? [{ art: "ueberschrift" as const, line: i }] : []),
+    ...(line.heading !== null ? [{ art: "ueberschrift" as const, line: i, ...(line.heading.trim() ? {} : { leer: true }) }] : []),
     { art: "position", line: i },
     ...(line.subtotalAfter ? [{ art: "zwischensumme" as const, line: i }] : []),
   ]);
@@ -74,11 +76,12 @@ export function einheitenAus(zeilen: readonly Zeile[], blocks: readonly ListBloc
   const einheitVon: number[] = [];
   let gruppeOffen = false;
   for (const block of blocks) {
-    const erste = zeilen[block.start]!.art;
-    if (erste === "ueberschrift" || !gruppeOffen) einheiten.push({ start: block.start, length: 0 });
+    const erste = zeilen[block.start]!;
+    const beginntGruppe = erste.art === "ueberschrift" && !erste.leer;
+    if (beginntGruppe || !gruppeOffen) einheiten.push({ start: block.start, length: 0 });
     einheiten.at(-1)!.length += block.length;
     einheitVon.push(einheiten.length - 1);
-    if (erste === "ueberschrift") gruppeOffen = true;
+    if (beginntGruppe) gruppeOffen = true;
     // Die Zwischensumme schließt die Gruppe, auch mitten in einem Block (Hauptposition, Zwischensumme, Alternative)
     if (zeilen.slice(block.start, block.start + block.length).some((z) => z.art === "zwischensumme")) gruppeOffen = false;
   }
