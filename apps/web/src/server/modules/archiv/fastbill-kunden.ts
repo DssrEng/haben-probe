@@ -3,7 +3,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
-import { contactPersonInputSchema, insertContactPerson, personenkontoBelegtVon } from "../stammdaten/index.ts";
+import { contactPersonInputSchema, insertContactPerson, lockLedgerAccounts, personenkontoBelegtVon } from "../stammdaten/index.ts";
 
 /*
  * Kunden aus FastBill beim Abruf (fastbill.ts): neu anlegen, über den Namen verknüpfen oder die Rolle ergänzen. Telefon,
@@ -22,6 +22,8 @@ export async function importFastbillCustomers(actor: string, client: FastbillCli
     const details = mapFbCustomerDetails(raw);
     let problems: string[] = [];
     await withActor(actor, async (tx) => {
+      // Ein Debitor wird unter der Sperre der Vergabe geprüft und gesetzt, vor dem ersten Schreiben (lockLedgerAccounts)
+      if (details.debitorNr !== null) await lockLedgerAccounts(tx);
       const [known] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.fastbillId, contact.fastbillId));
       if (known) {
         await tx

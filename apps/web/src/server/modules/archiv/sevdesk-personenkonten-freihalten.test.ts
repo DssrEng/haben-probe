@@ -98,15 +98,31 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Personenkonten gelöschter Kontakte f
     expect((await sevdesk.latestSevdeskImport())!.status).toBe("fertig");
   });
 
-  it("hält eine Nummer nicht frei, die ein Kontakt in Haben trägt, und nennt ihn", async () => {
+  it("hält eine Nummer auch frei, die ein Kontakt in Haben trägt, und nennt ihn", async () => {
     await contacts.createContact(actor, input("Hand GmbH", { kreditorNr: 70006 }));
     weitere = [{ id: "493", objectName: "AccountingContact", contact: null, contactName: "Früher KG", debitorNumber: null, creditorNumber: "70006" }];
     await sevdesk.startSevdeskImport(actor, { wait: true });
     weitere = [];
-    expect(await sql`select count(*)::int as n from reserved_ledger_accounts where number = 70006`).toEqual([{ n: 0 }]);
+    expect(await sql`select partner_name from reserved_ledger_accounts where number = 70006`).toEqual([{ partner_name: "Früher KG" }]);
     expect((await sevdesk.latestSevdeskImport())!.progress.failed.find((f) => f.lexofficeId === "personenkonto/geloescht/kreditor/70006")?.message).toBe(
-      "Kreditor 70006 eines gelöschten Kontakts aus sevDesk nicht freigehalten: Die Nummer gehört in Haben zu Hand GmbH. Prüfe mit der Steuerberatung, ob unter ihr Buchungen zweier Partner stehen.",
+      "Kreditor 70006 gehörte in sevDesk einem gelöschten Kontakt und gehört in Haben zu Hand GmbH. Prüfe mit der Steuerberatung, ob unter ihr Buchungen zweier Partner stehen.",
     );
+    // Hand GmbH behält ihre Nummer; trägt sie die Nummer nicht mehr, bekommt sie kein anderer Kontakt
+    const hand = await sql`select id from contacts where name = 'Hand GmbH'`;
+    await contacts.updateContact(actor, hand[0]!.id, input("Hand GmbH", { kreditorNr: null }));
+    await expect(contacts.createContact(actor, input("Dritte GmbH", { kreditorNr: 70006 }))).rejects.toThrow("Kreditor 70006 ist freigehalten");
+  });
+
+  it("wartet beim Eintragen von Hand auf einen Umzug, der die Nummer gerade freihält", async () => {
+    const parallel = await sql.reserve();
+    await parallel`begin`;
+    await parallel`select id from company where id = 1 for update`;
+    await parallel`insert into reserved_ledger_accounts (role, number, source, partner_name) values ('kreditor', 70020, 'sevdesk', 'Später KG')`;
+    const hand = contacts.createContact(actor, input("Gleichzeitig GmbH", { kreditorNr: 70020 }));
+    await new Promise((r) => setTimeout(r, 500));
+    await parallel`commit`;
+    parallel.release();
+    await expect(hand).rejects.toThrow("Kreditor 70020 ist freigehalten");
   });
 
   it("lässt die Tabelle nur anhängen", async () => {

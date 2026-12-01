@@ -1,4 +1,5 @@
 import { PERSONENKONTO_LABEL, type PersonenkontoRolle } from "@haben/core";
+import type { PlannedRow } from "@haben/import";
 import { and, eq } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 
@@ -7,6 +8,8 @@ import { schema, type Db, type Tx } from "../../db/index.ts";
  * Haben trägt sie, bei der Steuerberatung stehen darunter aber noch Buchungen des alten Partners. Haben vergibt sie deshalb
  * nie, weder automatisch noch von Hand noch aus einem Import; die Tabelle wächst nur.
  */
+
+type Numbers = { debitorNr?: number | null; kreditorNr?: number | null };
 
 export type ReservedLedgerAccount = { role: PersonenkontoRolle; number: number; source: string; partnerName: string | null };
 
@@ -22,6 +25,15 @@ export const reservedProblem = (r: ReservedLedgerAccount) =>
 /** Für „Die Nummer gehört in Haben zu …“ */
 export const reservedOwner = (r: ReservedLedgerAccount) => `${partner(r)} aus ${source(r)} (freigehalten)`;
 
+/**
+ * Sperre der Firmenzeile wie bei der Vergabe (personenkonten-vergabe.ts) und im Umzug: Wer eine Nummer prüft und setzt,
+ * hält sie bis zum Ende der Transaktion. Vor dem ersten Schreiben nehmen, sonst hält der Audit-Trigger schon die Kette,
+ * und eine Vergabe, die erst die Firmenzeile und dann die Kette sperrt, wartet im Kreis.
+ */
+export async function lockLedgerAccounts(tx: Tx): Promise<void> {
+  await tx.select({ id: schema.company.id }).from(schema.company).where(eq(schema.company.id, 1)).for("update");
+}
+
 export async function reservedLedgerAccount(q: Db | Tx, role: PersonenkontoRolle, number: number): Promise<ReservedLedgerAccount | null> {
   const t = schema.reservedLedgerAccounts;
   const [row] = await q
@@ -32,11 +44,7 @@ export async function reservedLedgerAccount(q: Db | Tx, role: PersonenkontoRolle
 }
 
 /** Wirft mit `fail`, wenn eine der Nummern freigehalten ist */
-export async function assertNotReserved(
-  q: Db | Tx,
-  numbers: { debitorNr?: number | null; kreditorNr?: number | null },
-  fail: (message: string, rolle: PersonenkontoRolle) => Error,
-): Promise<void> {
+export async function assertNotReserved(q: Db | Tx, numbers: Numbers, fail: (message: string, rolle: PersonenkontoRolle) => Error): Promise<void> {
   for (const rolle of ["debitor", "kreditor"] as const) {
     const nr = numbers[`${rolle}Nr`];
     if (nr == null) continue;
@@ -61,29 +69,40 @@ export async function assertLedgerAccountsFree(
   };
   const numbers = { debitorNr: added("debitor"), kreditorNr: added("kreditor") };
   if (numbers.debitorNr === null && numbers.kreditorNr === null) return;
-  await tx.select({ id: schema.company.id }).from(schema.company).where(eq(schema.company.id, 1)).for("update");
+  await lockLedgerAccounts(tx);
   await assertNotReserved(tx, numbers, fail);
 }
 
-/**
- * Zeilen eines Imports (CSV, DATEV-Stammdaten) mit freigehaltener Nummer bekommen einen Fehler, damit die Vorschau sie
- * zeigt, statt dass erst das Übernehmen scheitert.
- */
-export async function markReserved<R extends { value: { debitorNr?: number | null; kreditorNr?: number | null } | null; errors: readonly string[] }>(
-  q: Db | Tx,
-  rows: readonly R[],
-): Promise<R[]> {
+async function reservedProblems(q: Db | Tx): Promise<(value: Numbers | null) => string[]> {
   const t = schema.reservedLedgerAccounts;
   const all = await q.select({ role: t.role, number: t.number, source: t.source, partnerName: t.partnerName }).from(t);
-  if (all.length === 0) return [...rows];
   const byKey = new Map(all.map((r) => [`${r.role}:${r.number}`, r]));
-  return rows.map((row) => {
-    const problems = (["debitor", "kreditor"] as const).flatMap((rolle) => {
-      const nr = row.value?.[`${rolle}Nr`];
+  return (value) =>
+    (["debitor", "kreditor"] as const).flatMap((rolle) => {
+      const nr = value?.[`${rolle}Nr`];
       const reserved = nr == null ? undefined : byKey.get(`${rolle}:${nr}`);
       return reserved ? [reservedProblem(reserved)] : [];
     });
-    return problems.length === 0 ? row : { ...row, value: null, errors: [...row.errors, ...problems] };
+}
+
+/**
+ * Zeilen der DATEV-Stammdaten mit freigehaltener Nummer bekommen einen Fehler, bevor der Plan Kontakte zuordnet, damit
+ * die Vorschau sie zeigt, statt dass erst das Übernehmen scheitert.
+ */
+export async function markReserved<R extends { value: Numbers | null; errors: readonly string[] }>(q: Db | Tx, rows: readonly R[]): Promise<R[]> {
+  const problems = await reservedProblems(q);
+  return rows.map((row) => {
+    const found = problems(row.value);
+    return found.length === 0 ? row : { ...row, value: null, errors: [...row.errors, ...found] };
+  });
+}
+
+/** Im CSV-Import nach der Suche nach Dubletten: Eine neue Zeile mit freigehaltener Nummer wird ein Fehler */
+export async function markReservedPlan<T extends Numbers>(q: Db | Tx, rows: readonly PlannedRow<T>[]): Promise<PlannedRow<T>[]> {
+  const problems = await reservedProblems(q);
+  return rows.map((row) => {
+    const found = row.status === "neu" ? problems(row.value) : [];
+    return found.length === 0 ? row : { line: row.line, title: row.title, status: "fehler", value: null, message: found.join("; ") };
   });
 }
 

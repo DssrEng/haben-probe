@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
-import { personenkontoBelegtVon, reservedLedgerAccount, reserveLedgerAccounts } from "../stammdaten/index.ts";
+import { personenkontoBelegtVon, personenkontoKontakt, reserveLedgerAccounts } from "../stammdaten/index.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 
 /*
@@ -84,9 +84,9 @@ export async function importSevdeskPersonenkonten(actor: string, client: Sevdesk
 }
 
 /**
- * Nummern gelöschter Kontakte freihalten, in der Transaktion und unter der Sperre der Übernahme. Eine schon freigehaltene
- * zählt mit (zweiter Abruf); trägt ein Kontakt in Haben die Nummer schon oder trug sie, hält Haben sie nicht frei und
- * nennt den Fall. Gibt die freigehaltenen Nummern mit Namen zurück.
+ * Nummern gelöschter Kontakte freihalten, in der Transaktion und unter der Sperre der Übernahme; eine schon freigehaltene
+ * bleibt (zweiter Abruf). Trägt ein Kontakt in Haben die Nummer oder trug er sie, hält Haben sie trotzdem frei, damit
+ * sie kein weiterer bekommt, und nennt den Kontakt. Gibt die freigehaltenen Nummern mit Namen zurück.
  */
 async function reserveDeleted(tx: Tx, entries: readonly SevPersonenkontoOhneKontakt[], progress: LexofficeImportProgress): Promise<string[]> {
   const reserved: string[] = [];
@@ -94,29 +94,26 @@ async function reserveDeleted(tx: Tx, entries: readonly SevPersonenkontoOhneKont
     for (const rolle of ["debitor", "kreditor"] as const) {
       const nr = entry[rolle];
       if (nr === null) continue;
-      const label = `${nr}${entry.name ? ` (${entry.name})` : ""}`;
-      const hinweis = (message: string) =>
+      const label = PERSONENKONTO_LABEL[rolle];
+      const problem = personenkontoProblem(rolle, nr);
+      if (problem) {
         progress.failed.push({
           lexofficeId: `personenkonto/geloescht/${rolle}/${nr}`,
           number: entry.name ?? "Gelöschter Kontakt",
-          message: `${PERSONENKONTO_LABEL[rolle]} ${nr} eines gelöschten Kontakts aus sevDesk nicht freigehalten: ${message}`,
+          message: `${label} ${nr} eines gelöschten Kontakts aus sevDesk nicht freigehalten: ${problem}.`,
         });
-      const problem = personenkontoProblem(rolle, nr);
-      if (problem) {
-        hinweis(`${problem}.`);
         continue;
       }
-      if (await reservedLedgerAccount(tx, rolle, nr)) {
-        reserved.push(label);
-        continue;
-      }
-      const owner = await personenkontoBelegtVon(tx, rolle, nr, null);
-      if (owner) {
-        hinweis(`Die Nummer gehört in Haben zu ${owner}. Prüfe mit der Steuerberatung, ob unter ihr Buchungen zweier Partner stehen.`);
-        continue;
-      }
+      const kontakt = await personenkontoKontakt(tx, rolle, nr, null);
+      // Gleicher Name: derselbe Partner, in sevDesk erst nach dem Umzug gelöscht; kein Zusammenstoß
+      if (kontakt && kontakt.trim().toLowerCase() !== entry.name?.toLowerCase())
+        progress.failed.push({
+          lexofficeId: `personenkonto/geloescht/${rolle}/${nr}`,
+          number: entry.name ?? "Gelöschter Kontakt",
+          message: `${label} ${nr} gehörte in sevDesk einem gelöschten Kontakt und gehört in Haben zu ${kontakt}. Prüfe mit der Steuerberatung, ob unter ihr Buchungen zweier Partner stehen.`,
+        });
       await reserveLedgerAccounts(tx, [{ role: rolle, number: nr, source: "sevdesk", partnerName: entry.name }]);
-      reserved.push(label);
+      reserved.push(`${nr}${entry.name ? ` (${entry.name})` : ""}`);
     }
   }
   return reserved;

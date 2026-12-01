@@ -27,19 +27,24 @@ async function vergebeneNummern(tx: Tx, rolle: PersonenkontoRolle): Promise<Set<
   return new Set(rows.map((r) => Number(r.nr)));
 }
 
-/**
- * Kontakt außer `contactId`, der die Nummer trägt, früher trug oder mit ihr exportiert wurde, oder der gelöschte Kontakt,
- * für den sie freigehalten ist; null = frei. Dieselben Quellen wie `vergebeneNummern`, für eine einzelne Nummer, etwa aus
- * einem Umzug.
- */
-export async function personenkontoBelegtVon(tx: Tx, rolle: PersonenkontoRolle, nr: number, contactId: string | null): Promise<string | null> {
+/** Kontakt außer `contactId`, der die Nummer trägt, früher trug oder mit ihr exportiert wurde; null = keiner */
+export async function personenkontoKontakt(tx: Tx, rolle: PersonenkontoRolle, nr: number, contactId: string | null): Promise<string | null> {
   const column = sql.raw(COLUMN[rolle]);
   const [row] = await tx.execute<{ name: string }>(sql`
     select c.name from contacts c where c.id is distinct from ${contactId} and (c.${column} = ${nr}
       or exists (select 1 from contact_versions v where v.contact_id = c.id and (v.data->>${COLUMN[rolle]})::int = ${nr})
       or exists (select 1 from datev_personenkonten p where p.contact_id = c.id and p.rolle = ${rolle} and p.nummer = ${nr}))
     limit 1`);
-  if (row) return row.name;
+  return row?.name ?? null;
+}
+
+/**
+ * Wie `personenkontoKontakt`, dazu der gelöschte Kontakt, für den die Nummer freigehalten ist; null = frei. Dieselben
+ * Quellen wie `vergebeneNummern`, für eine einzelne Nummer, etwa aus einem Umzug.
+ */
+export async function personenkontoBelegtVon(tx: Tx, rolle: PersonenkontoRolle, nr: number, contactId: string | null): Promise<string | null> {
+  const kontakt = await personenkontoKontakt(tx, rolle, nr, contactId);
+  if (kontakt) return kontakt;
   const reserved = await reservedLedgerAccount(tx, rolle, nr);
   return reserved && reservedOwner(reserved);
 }

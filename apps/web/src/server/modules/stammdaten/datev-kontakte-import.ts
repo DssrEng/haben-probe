@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { type Db, schema, type Tx } from "../../db/index.ts";
 import { ContactError, contactSchema } from "./contacts.ts";
 import { insertImportedContacts, validated } from "./csv-import.ts";
-import { assertNotReserved, markReserved } from "./reserved-ledger-accounts.ts";
+import { assertNotReserved, lockLedgerAccounts, markReserved } from "./reserved-ledger-accounts.ts";
 
 /*
  * Kontakte aus DATEV-Stammdaten „Debitoren/Kreditoren“ (docs/csv-import.md, „Kontakte aus DATEV“): Planen und Zusammenführen
@@ -52,6 +52,8 @@ export async function applyDatevContactImport(
   confirmed: ReadonlySet<number>,
   createNew: ReadonlySet<number> = new Set(),
 ): Promise<{ created: number; assigned: number }> {
+  // Vor dem ersten Schreiben: Neuanlage und Zuordnung prüfen freigehaltene Nummern unter derselben Sperre wie die Vergabe
+  await lockLedgerAccounts(tx);
   const created = await insertImportedContacts(
     tx,
     plan.flatMap((p) => (p.status === "neu" ? [p.value] : p.status === "zuordnen" && p.orNew && createNew.has(p.line) ? [p.orNew] : [])),
