@@ -130,4 +130,26 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: DATEV-Export über die API (Postgres
     await expect(api.holeSevdeskDatevExport(2024, { sleep })).rejects.toThrow(/nicht fertig/);
     expect(calls.some((c) => c.path === "S3")).toBe(false);
   });
+
+  it("setzt einen angenommenen Auftrag nach einem Fehler fort, statt einen zweiten anzulegen", async () => {
+    const ok = antwort;
+    let einmalKaputt = true;
+    antwort = (path, method) => {
+      if (path === "/Progress/getProgress" && einmalKaputt) {
+        einmalKaputt = false;
+        return json({ error: { message: "kaputt" } }, 500);
+      }
+      return ok(path, method);
+    };
+    await expect(api.holeSevdeskDatevExport(2023, { sleep })).rejects.toThrow(/ließ sich nicht abholen/);
+    await api.holeSevdeskDatevExport(2023, { sleep });
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("übernimmt nur die Vorschau, die die Person gesehen hat", async () => {
+    const erste = await api.holeSevdeskDatevExport(2024, { sleep });
+    // Ein zweiter Tab lädt inzwischen einen anderen Export hoch
+    await sev.analyseSevdeskExport(zip({ [`EXTF_Buchungsstapel_${zeitraum}.csv`]: unmaskedStack10(), "x.txt": new Uint8Array([1]) }), "anderer.zip");
+    await expect(sev.startSevdeskExportImport("test-user", { wait: true, pruefsumme: erste.pruefsumme })).rejects.toThrow(/nicht mehr aktuell/);
+  });
 });

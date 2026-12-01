@@ -8,6 +8,7 @@ const auftrag = JSON.parse(readFileSync(new URL("../../test-fixtures/sevdesk/buc
 >;
 
 type Call = { url: URL; method: string; auth: string | null };
+const S3 = "https://sevexport-filestorage-workload-prod.s3.eu-central-1.amazonaws.com/datei.zip";
 
 function client(answer: (url: URL, method: string) => Response) {
   const calls: Call[] = [];
@@ -67,13 +68,26 @@ describe("DATEV-Export über die API (Version 1.0)", () => {
     expect(calls.every((x) => x.method === "GET")).toBe(true);
   });
 
-  it("schickt den Token nur an sevDesk, nicht an den Dateispeicher, und nur über https", async () => {
+  it("lädt nur vom Dateispeicher (S3) über https, nie mit Token, und nie von anderen Hosts", async () => {
     const { c, calls } = client(() => new Response(new Uint8Array([80, 75, 3, 4])));
-    await c.datevExportDownload("https://bucket.s3.eu-central-1.amazonaws.com/datei.zip?X-Amz-Signature=x");
-    await c.datevExportDownload("https://my.sevdesk.de/api/v1/datei.zip");
-    expect(calls.map((x) => x.auth)).toEqual([null, "token"]);
-    await expect(c.datevExportDownload("http://bucket.example/datei.zip")).rejects.toBeInstanceOf(SevdeskApiError);
-    expect(calls).toHaveLength(2);
+    await c.datevExportDownload("https://sevexport-filestorage-workload-prod.s3.eu-central-1.amazonaws.com/datei.zip?X-Amz-Signature=x");
+    expect(calls.map((x) => x.auth)).toEqual([null]);
+    for (const link of [
+      "http://bucket.s3.eu-central-1.amazonaws.com/a.zip",
+      "https://my.sevdesk.de/api/v1/a.zip",
+      "https://intern.example/a.zip",
+      "https://169.254.169.254/a",
+    ])
+      await expect(c.datevExportDownload(link)).rejects.toBeInstanceOf(SevdeskApiError);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("bricht den Download ab, sobald er größer als die Grenze wird", async () => {
+    const gross = (laenge: number, ankuendigen: boolean) =>
+      client(() => new Response(new Uint8Array(laenge), { headers: ankuendigen ? { "content-length": String(laenge) } : {} })).c;
+    await expect(gross(2000, true).datevExportDownload(S3, 1000)).rejects.toThrow(/größer als/);
+    await expect(gross(2000, false).datevExportDownload(S3, 1000)).rejects.toThrow(/größer als/);
+    expect((await gross(500, false).datevExportDownload(S3, 1000)).byteLength).toBe(500);
   });
 
   it("hat im Client genau eine Stelle, die nicht liest", () => {
