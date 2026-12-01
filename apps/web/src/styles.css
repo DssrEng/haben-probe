@@ -662,7 +662,7 @@ html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
 .theme-sheet-row svg { color: var(--brand); }
 .theme-sheet-row .theme-swatch { width: 24px; height: 24px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
 .theme-sheet-name { flex: 1; }
-.theme-sheet-note { margin: 6px 4px 0; font-size: 13px; color: var(--muted); }
+.theme-sheet-note { margin: 8px 4px 0; font-size: 13px; color: var(--muted); }
 .theme-sheet-segment:has(input:focus-visible), .theme-sheet-row:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: -2px; }
 /* Die Seite hinter dem Blatt rollt nicht mit; der Rand hält die Breite der weggefallenen Scrollleiste wie beim PreviewDialog */
 html:has(.option-sheet[open]) { overflow: hidden; }
