@@ -28,7 +28,7 @@ cp apps/web/.env.example apps/web/.env
 In `apps/web/.env` trägst du mindestens `DATABASE_URL`, `BETTER_AUTH_SECRET` und `HABEN_ENCRYPTION_KEY` ein (beide mit `openssl rand -base64 32`). `BETTER_AUTH_URL` bleibt `http://localhost:3000`. Alle Variablen erklärt [Konfiguration](installation-konfiguration.md#umgebungsvariablen).
 
 > [!NOTE]
-> Leere Zeilen wie `ELSTER_HERSTELLER_ID=` gelten als nicht gesetzt. Ohne ERiC (`ERIC_HOME` oder unter Einstellungen geladen nach `ERIC_DIR`) arbeitet Haben mit dem simulierten ELSTER-Client, ohne `ANTHROPIC_API_KEY` oder `EXTRACTION_BASE_URL` ohne KI-Auslesung. Für die Auslesung mit einem eigenen Modell genügt ein lokales Ollama mit `EXTRACTION_BASE_URL=http://localhost:11434/v1` und `EXTRACTION_MODEL=qwen2.5vl:7b`; PDFs brauchen dafür `pdftoppm` (Paket poppler-utils). Für die Entwicklung reicht beides.
+> Leere Zeilen wie `ELSTER_HERSTELLER_ID=` gelten als nicht gesetzt. Ohne ERiC (`ERIC_HOME` oder unter Einstellungen geladen nach `ERIC_DIR`) arbeitet Haben mit dem simulierten ELSTER-Client, ohne `ANTHROPIC_API_KEY`, `EXTRACTION_BASE_URL` oder Schlüssel in den Einstellungen ohne KI-Auslesung. Für die Auslesung mit einem eigenen Modell genügt ein lokales Ollama mit `EXTRACTION_BASE_URL=http://localhost:11434/v1` und `EXTRACTION_MODEL=qwen2.5vl:7b`; PDFs brauchen dafür `pdftoppm` (Paket poppler-utils). Für die Entwicklung reicht beides.
 
 Läuft die Instanz hinter einem Proxy mit eigener Domain, lehnt Vite fremde Hostnamen ab („Blocked request. This host … is not allowed"). Die erlaubten Hosts gehören nicht in `vite.config.ts`, sondern in die Umgebungsvariable — sie gilt dann nur für die eigene Umgebung:
 
@@ -111,6 +111,8 @@ HABEN_DEV_PORT=3001 HABEN_DEV_DB_PORT=5433 docker compose -p haben-mein-branch u
 
 Projektname und Ports gelten für jeden Befehl dieser Umgebung, auch für `run`, `exec` und `down`; `run` startet die Datenbank mit und stieße auf dem Standardport mit einer laufenden Umgebung zusammen. `docker compose -p haben-mein-branch down -v` räumt die Umgebung samt Daten wieder ab.
 
+Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwright legen ihre Datenbanken neben dem Namen in `TEST_DATABASE_URL` und `E2E_DATABASE_URL` an ([Tests](#tests)). Mehrere Worktrees teilen sich deshalb einen Postgres, auch gleichzeitig, mit eigenen Datenbanknamen und eigenem `E2E_PORT`; die SSO-Specs haben feste Ports und laufen nur einzeln.
+
 ## Befehle
 
 | Befehl | Was er tut |
@@ -156,7 +158,10 @@ Die Tests laufen mit Vitest (`vitest.config.ts`), jede Datei in einem eigenen Wo
 bun run test
 TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun run test
 bun --bun vitest run packages/core     # nur ein Bereich
+TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun --bun vitest related --run $(git diff --name-only origin/<branch> HEAD)   # nur Tests, die die geänderten Dateien importieren
 ```
+
+`related` folgt den Imports: Eine Änderung in `apps/web` wählt meist eine Handvoll Dateien, eine in `packages/core` über dessen `index.ts` drei Viertel der Suite.
 
 Die Integrationstests in `apps/web/src/server` brauchen `TEST_DATABASE_URL`, sonst werden sie übersprungen. Jeder Worker bekommt eine eigene Datenbank neben der genannten, geklont aus einer einmal migrierten Vorlage (`apps/web/src/server/test-db.ts`); der Benutzer braucht `CREATEDB` und, damit die Tests gesperrte Tabellen leeren können, Superuser-Rechte. Der aus `compose.yml` hat beides.
 
@@ -286,6 +291,14 @@ Pull Requests mit Migration werden einzeln gemergt; deine Migration erzeugst du 
 
 Bestehende Migrationen änderst du nicht; sie sind auf laufenden Installationen schon angewendet.
 
+Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts` (Beispiel: `dauerbelege-positionen.ts`):
+
+- nach den SQL-Migrationen, unter derselben Sperre;
+- in einer Transaktion mit dem Akteur `system:migration`;
+- so, dass ein weiterer Start nichts mehr findet.
+
+Weil dieser Schritt erst nach allen SQL-Migrationen läuft, darf keine spätere SQL-Migration die Spalten entfernen oder umdeuten, die er liest, solange eine Installation ihn noch vor sich haben kann.
+
 Im Betrieb laufen Migrationen nie neben der App: Der Container migriert, bevor er den Server startet (`deploy/entrypoint.sh`, in der Entwicklung `deploy/dev/start.sh`), und jeder Weg in `deploy/` beendet beim Update den alten Container vor dem neuen, Helm mit `strategy: Recreate`; ein neuer Weg muss das ebenso halten. Zwei gleichzeitig startende Container migrieren über eine Sperre in `migrate.ts` nacheinander. Eine Migration darf deshalb Tabellen sperren (`LOCK TABLE`), ohne die Reihenfolge auf die App abzustimmen, deren Schreibzugriffe selbst verschieden sperren (die Kette im Audit-Log mal vor, mal nach der Tabelle, die sie schreiben). Ein Update, das den neuen startet, solange der alte noch läuft (Rolling Update), ist nicht vorgesehen, schon weil die Migrationen nur vorwärts gehen ([Kubernetes](kubernetes.md)). Lokal kann `bun run db:migrate` neben dem Dev-Server an einer solchen Sperre abbrechen; dann den Server kurz anhalten.
 
 ## Jahreswerte
@@ -325,6 +338,12 @@ Nicht geprüft werden die Seiten von esteuer.de (unvollständige Zertifikatskett
 - **Eine Datei tut eine Sache:** ab etwa 400 Zeilen teilen, eine Funktion über 80 Zeilen ohne Leerzeilen (Tests ausgenommen). Ältere größere Dateien stehen in `.checks/large-files.txt`; Neues kommt möglichst in eine eigene Datei; wer eine davon berührt, teilt sie gleich mit, wo es ohne großen Umbau geht (Pfadfinder-Regel in [Mitwirken](mitwirken.md), [Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)). Ein Refactor ändert kein Verhalten.
 - **Bun statt Node:** Die Skripte starten Vite, Vitest, Playwright, Biome, tsc und drizzle-kit mit `bun --bun`; ohne den Schalter nähme Bun das `node` aus deren Startzeile, falls eines installiert ist. Install-Skripte führt `bun install` nur für die Pakete in `trustedDependencies` aus (esbuild lädt sein Binary, koffi sein natives Modul für ERiC). `bunfig.toml` legt die Abhängigkeiten wie früher pnpm isoliert ab: Jedes Paket sieht nur, was es selbst einträgt.
 - **Oberfläche auf Deutsch**, auch Fehlermeldungen, die beim Nutzer ankommen.
+- **Namen:** Ein neuer Name folgt seinen Nachbarn, in Code, Schema und Schnittstellen.
+    - Nachbarn sind die Spalten derselben Tabelle, die Felder derselben Ressource in REST-API, MCP und Feldvertrag, die Namen derselben Datei. Bei Enum-Werten sind es die Werte desselben Felds. An `documents` heißt ein neuer Betrag also englisch (`stated_gross` neben `gross`), eine neue Adressangabe an Kontakten deutsch (neben `strasse`, `plz`, `ort`). Ein neues MCP-Werkzeug heißt wie die vorhandenen (`ueberfaellige_rechnungen`), ein neuer Belegstatus deutsch wie `"gebucht"`, ein neuer Rechnungsstatus englisch wie `"final"`.
+    - Sind die Nachbarn gemischt, zählen die fachlich nächsten: ein neuer Schalter an Kontakten wie `is_customer`, eine neue Anschrift wie `strasse`.
+    - Ohne Nachbarn, etwa bei einer neuen Tabelle oder Ressource, ist der Name englisch. Deutsche Fachbegriffe bleiben erlaubt, wo der englische ungenau wäre (`belegAnteile`, `kirchensteuer`).
+    - Innerhalb einer Datei hat ein eigener neuer Begriff eine Sprache: nicht `BelegKopf` neben `DocumentHeader`. Namen aus Schema und Schnittstelle bleiben, wie sie sind.
+    - Bestehende Namen werden nicht nur wegen der Sprache umbenannt.
 - **Oberfläche:** Gestaltung, Knopfarten, Seitenkopf, Rückfragen, Vorschau der Belegeditoren und Barrierefreiheit stehen in [`DESIGN.md`](https://github.com/Speicherstadt/haben/blob/main/DESIGN.md).
 - **Unveränderlichkeit (GoBD) in der Datenbank:** Festgeschriebene Rechnungen, Buchungen, gesendete Voranmeldungen, Bankumsätze und übernommene Lexoffice-Daten sperren Postgres-Trigger gegen `UPDATE` und `DELETE`, ebenso gegen `TRUNCATE`; eine neue Tabelle mit Trigger gegen `DELETE` oder mit Audit-Trigger braucht auch einen vor `TRUNCATE` (`haben_reject_truncate`, sonst schlägt `apps/web/src/server/db/truncate.test.ts` fehl). Korrekturen sind neue Datensätze (Storno, Gegenbuchung, berichtigte Anmeldung). Beim Festschreiben einer Buchung prüft ein Trigger Soll = Haben. In versiegelten Tabellen (`invoices`, `journal_entries`, …) wird keine Spalte umbenannt, gelöscht oder neu berechnet. Neue Spalten gehen, solange ihr Standardwert eine Konstante ist und keine Migration ihn später ändert oder die Spalte für festgeschriebene Zeilen füllt: An älteren Siegeln erwartet die Prüfung dort `NULL` oder den Standardwert (`apps/web/src/server/db/siegel-altbestand.test.ts`). Ausnahme `assets`: Dort nennt `haben_seal_columns` die Spalten fest, die `haben_reject_booked_asset` sperrt; eine neue Spalte, die ab der ersten Buchung fest sein soll, kommt in derselben Migration in beide. Eine Spalte der Anlage, die je gebuchtem Jahr fest wird (wie die Sonder-AfA), kommt in den Teil `assets` des AfA-Siegels (`haben_seal_columns` und `haben_seal_digest` für `asset_depreciations`). Kommt eine Kindtabelle neu ins Siegel, trägt dieselbe Migration in `haben_integrity_problems` ein, über welche Spalte ihre Zeilen zum Datensatz gehören. Eine neue nur anhängbare Tabelle ohne Siegel bekommt einen Audit-Trigger beim Einfügen, und dieselbe Migration trägt sie in `haben_audited_append_only_tables()` ein (sonst schlägt `apps/web/src/server/modules/auswertungen/integrity-anhaengbar.test.ts` fehl). Eine Sperre oder ein Siegel wird nie gelockert, damit etwas funktioniert.
 - **Audit-Log:** Änderungen laufen über `withActor` (`apps/web/src/server/db/actor.ts`), damit der Trigger sie dem Nutzer zuschreibt. Neue Tabellen bekommen einen Audit-Trigger.

@@ -2665,15 +2665,36 @@
     {
       "idx": 380,
       "version": "7",
-      "when": 1796077108055,
-      "tag": "0380_passwort_link",
+      "when": 1796104081058,
+      "tag": "0380_ki_schluessel",
       "breakpoints": true
     },
     {
       "idx": 381,
       "version": "7",
-      "when": 1796077110127,
-      "tag": "0381_passwort_link_trigger",
+      "when": 1796104087149,
+      "tag": "0381_ki_schluessel_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1796108729139,
+      "tag": "0382_sitzung_anmeldeart",
+      "breakpoints": true
+    },
+    {
+      "idx": 383,
+      "version": "7",
+      "when": 1796115011770,
+      "tag": "0383_passwort_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 384,
+      "version": "7",
+      "when": 1796115013900,
+      "tag": "0384_passwort_link_trigger",
       "breakpoints": true
     }
   ]

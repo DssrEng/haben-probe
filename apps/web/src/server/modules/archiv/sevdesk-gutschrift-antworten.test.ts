@@ -133,8 +133,13 @@ describe.skipIf(!testDatabaseUrl)("Gutschriften aus sevDesk 1.0 mit Zahlungen (P
     }
   });
 
-  it("bietet keine der Gutschriften als offenen Posten an", async () => {
+  it("zeigt offene Gutschriften; übernehmbar sind nur Honorar und Provision", async () => {
     await importAll();
-    expect(await legacy.openLegacyItems("2025-12-31")).toEqual([]);
+    const items = await legacy.openLegacyItems("2025-12-31");
+    // Gutschrift an den Kunden wie Honorar und Provision: Haben schuldet die Zahlung. Übernehmbar sind nur Honorar und Provision
+    // (Gutschriftverfahren, wie eine Eingangsrechnung); hier fehlt ihnen die Datei
+    expect(items.map((i) => i.claim)).toEqual(Array.from({ length: 4 }, () => "payable"));
+    for (const i of items) expect(i.blocker).toMatch(i.direction === "einnahme" ? /^Gutschrift an einen Kunden – / : /^keine Datei aus sevDesk$/);
+    expect(new Set(items.map((i) => i.direction))).toEqual(new Set(["einnahme", "ausgabe"]));
   });
 });

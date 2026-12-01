@@ -16,3 +16,7 @@ export const PASSWORT_LINK_PFAD = "/api/auth/password-link";
  */
 export const PASSWORT_LINK_UNGUELTIG =
   "Hast du mit diesem Link schon ein Passwort gesetzt? Dann melde dich damit an. Sonst ist er abgelaufen oder zurückgezogen; bitte den Inhaber um einen neuen.";
+
+/** Grund, wenn die Sitzung nicht per Passkey eröffnet ist: in der Karte Passkeys und als Meldung des Servers */
+export const NUR_PASSKEY_ERST_ANMELDEN =
+  "Du bist mit Passwort angemeldet. Melde dich einmal mit einem Passkey an, dann kannst du die Anmeldung mit Passwort abschalten.";
