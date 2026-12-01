@@ -47,9 +47,13 @@ export function useVorschauFenster(ids: string[]) {
   };
 }
 
-/** Lädt die Angaben zum gezeigten Eintrag; solange sie fehlen null, nie die eines anderen Eintrags */
-export function useVorschauDaten<T>(id: string, laden: (id: string) => Promise<T>): { daten: T | null; fehler: boolean } {
+/**
+ * Lädt die Angaben zum gezeigten Eintrag; solange sie fehlen null, nie die eines anderen Eintrags. `zeile` ist die Zeile
+ * der Liste als Text: Ändert sie sich (etwa nach der KI-Auslesung), lädt der Hook neu und zeigt bis dahin das Bisherige.
+ */
+export function useVorschauDaten<T>(id: string, laden: (id: string) => Promise<T>, zeile: string): { daten: T | null; fehler: boolean } {
   const [stand, setStand] = useState<{ id: string; daten: T | null; fehler: boolean } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `zeile` löst die neue Anfrage aus, gelesen wird sie nicht
   useEffect(() => {
     let gilt = true;
     laden(id).then(
@@ -59,7 +63,7 @@ export function useVorschauDaten<T>(id: string, laden: (id: string) => Promise<T
     return () => {
       gilt = false;
     };
-  }, [id, laden]);
+  }, [id, laden, zeile]);
   return stand?.id === id ? stand : { daten: null, fehler: false };
 }
 

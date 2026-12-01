@@ -30,7 +30,7 @@ export function RechnungFenster({ rechnungen, fenster, rolle }: { rechnungen: Re
 }
 
 function RechnungAngaben({ invoice, rolle }: { invoice: Rechnung; rolle: string }) {
-  const { daten, fehler } = useVorschauDaten(invoice.id, ladeRechnung);
+  const { daten, fehler } = useVorschauDaten(invoice.id, ladeRechnung, JSON.stringify(invoice));
   return (
     <>
       <section className="card" aria-label="Rechnungsdaten">

@@ -41,7 +41,7 @@ export function BelegFenster({
 }
 
 function BelegAngaben({ doc, kontenrahmen, rolle }: { doc: Beleg; kontenrahmen: Kontenrahmen; rolle: string }) {
-  const { daten, fehler } = useVorschauDaten(doc.id, ladeBeleg);
+  const { daten, fehler } = useVorschauDaten(doc.id, ladeBeleg, JSON.stringify(doc));
   return (
     <>
       <section className="card" aria-label="Belegdaten">
