@@ -1,6 +1,6 @@
 import { listBlocks } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { linesAusZeilen, setztBlockFort, verschiebeZeilen, type Zeile, zeilenAus } from "./positionszeilen.ts";
+import { einheitenAus, linesAusZeilen, setztBlockFort, verschiebeZeilen, type Zeile, zeilenAus } from "./positionszeilen.ts";
 
 type L = { name: string; heading: string | null; subtotalAfter: boolean };
 const pos = (name: string, heading: string | null = null, subtotalAfter = false): L => ({ name, heading, subtotalAfter });
@@ -17,6 +17,18 @@ function nach(lines: L[], from: number, to: number): string[] | null {
 }
 
 describe("Zeilen des Editors (#2259)", () => {
+  it("eine Überschrift an einer Alternative beginnt keine Gruppe, wie bei den Nummern (2.1a)", () => {
+    // Website: Konzept, Design (Alternative mit eigener Überschrift) + Zwischensumme | Reisekosten
+    const lines = [pos("Konzept", "Website"), { ...pos("Design", "Premium", true), kind: "alternative" }, pos("Reisekosten")];
+    const zeilen = zeilenAus(lines);
+    const { einheiten } = einheitenAus(
+      zeilen,
+      listBlocks(zeilen.length, () => false),
+    );
+    // Eine Einheit für die ganze Gruppe Website bis zur Zwischensumme, dann Reisekosten
+    expect(einheiten.map((e) => e.length)).toEqual([5, 1]);
+  });
+
   it("macht Überschrift und Zwischensumme zu eigenen Zeilen und zurück", () => {
     const zeilen = zeilenAus(beispiel);
     expect(zeilen.map((z: Zeile) => z.art[0])).toEqual(["p", "u", "p", "p", "z", "p", "u", "p", "p"]);

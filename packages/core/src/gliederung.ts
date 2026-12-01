@@ -7,6 +7,8 @@ export interface LineLayout {
   heading?: string;
   /** Zwischensumme nach der Position */
   subtotalAfter?: boolean;
+  /** Art im Angebot; die Überschrift einer Alternative beginnt keine Gruppe, sie gehört zu ihrer Hauptposition (2.1a) */
+  kind?: string | null;
 }
 
 /**
@@ -23,7 +25,7 @@ export function lineSubtotals<L extends LineLayout>(
 ): (number | null)[] {
   let sum = 0;
   return lines.map((line) => {
-    if (grouped && line.heading?.trim()) sum = 0;
+    if (grouped && line.heading?.trim() && line.kind !== "alternative") sum = 0;
     if (counts(line)) sum += amount(line);
     if (!line.subtotalAfter) return null;
     const subtotal = sum;

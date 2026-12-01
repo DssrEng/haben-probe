@@ -11,19 +11,23 @@ import { type ListBlock, moveBlock } from "@haben/core";
 export interface GliederungsStand {
   heading: string | null;
   subtotalAfter: boolean;
+  /** Art im Angebot: Die Überschrift einer Alternative beginnt keine Gruppe (wie lineSubtotals und die Nummer 2.1a) */
+  kind?: string | null;
 }
 
 /** Eine Zeile des Editors; `line` ist der Index der Position, an der Überschrift oder Zwischensumme hängt */
 export interface Zeile {
   art: "ueberschrift" | "position" | "zwischensumme";
   line: number;
-  /** Überschrift ohne Text: Feld offen, aber noch keine Gruppe, wie auf dem Blatt */
+  /** Überschrift ohne Text oder an einer Alternative: Feld offen, aber keine Gruppe, wie auf dem Blatt */
   leer?: boolean;
 }
 
 export function zeilenAus(lines: readonly GliederungsStand[]): Zeile[] {
   return lines.flatMap((line, i): Zeile[] => [
-    ...(line.heading !== null ? [{ art: "ueberschrift" as const, line: i, ...(line.heading.trim() ? {} : { leer: true }) }] : []),
+    ...(line.heading !== null
+      ? [{ art: "ueberschrift" as const, line: i, ...(line.heading.trim() && line.kind !== "alternative" ? {} : { leer: true }) }]
+      : []),
     { art: "position", line: i },
     ...(line.subtotalAfter ? [{ art: "zwischensumme" as const, line: i }] : []),
   ]);
