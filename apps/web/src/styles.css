@@ -1375,14 +1375,14 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 }
 /* Schmaler bliebe dem Titel neben den Aktionen kaum Platz: Die Aktionen bekommen eine eigene Zeile, das Blättern
    bleibt oben rechts, nur mit Pfeilen wie die Zeitraumwahl (DESIGN.md › Seitenkopf); der Name steht im Knopf */
-@media (min-width: 861px) and (max-width: 1239px) {
+@media (min-width: 861px) and (max-width: 1109px) {
   .beleg-head { grid-template-areas: "title nav" "actions actions"; }
   .beleg-head > .actions { justify-self: end; }
   .beleg-head .doc-nav { gap: 4px; }
   .beleg-head .doc-nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
-/* Mit eingeklappter Leiste oder angeheftetem Beleg (ohne „Vorschau“ im Kopf) reicht der Platz ab 1100 px nebeneinander */
-@media (min-width: 1100px) and (max-width: 1239px) {
+/* Mit eingeklappter Leiste oder angeheftetem Beleg (ohne „Vorschau“ im Kopf) reicht der Platz ab 1060 px nebeneinander */
+@media (min-width: 1060px) and (max-width: 1109px) {
   :is([data-nav="collapsed"] .beleg-head, .beleg-head:not(:has([data-action="preview"]))) { grid-template-areas: "title nav" "title actions"; }
   :is([data-nav="collapsed"] .beleg-head, .beleg-head:not(:has([data-action="preview"]))) .doc-nav { gap: 8px; }
   :is([data-nav="collapsed"] .beleg-head, .beleg-head:not(:has([data-action="preview"]))) .doc-nav-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }

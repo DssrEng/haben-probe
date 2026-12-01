@@ -277,7 +277,7 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       const steuerschuldner = page.getByRole("combobox", { name: /^Wer schuldet die Umsatzsteuer/ });
       const dialog = page.getByRole("dialog", { name: "Beleg buchen?" });
       const oeffnen = async () => {
-        await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+        await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
         await expect(dialog).toBeVisible();
       };
 

@@ -723,7 +723,7 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
     await beleg(n);
     await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
     await page.getByLabel("Privat bezahlt (Privateinlage)").check();
-    await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+    await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
     await bestaetigen(page, "Buchen");
     await page.waitForLoadState("networkidle");
     await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
@@ -745,7 +745,7 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
   await expect(page.getByLabel("Kategorie")).toHaveValue(kategorieName("telefon"));
   // Nichts ist gebucht, bis bestätigt wird
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeHidden();
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
@@ -906,7 +906,7 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   // gibt es dann nicht mehr
   await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
   await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   ibanBeleg = new URL(page.url()).pathname;
@@ -1139,7 +1139,7 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt bis zur Bestätigung, 
   await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
   // Auf dem Beleg bleiben: Ein anderer Test lässt einen Beleg offen, zu dem Haben sonst weiterspringt
   await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   const belegUrl = page.url();
@@ -1191,7 +1191,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await pickTaxRate(page.getByRole("combobox", { name: /^Satz/ }), "0");
   // Gebühren minus Gutschriften unten: 7,44 + 9,89 + 8,19 + 93,77 − 1,50 − 1,22
   await page.getByLabel("Netto", { exact: true }).fill("116,57");
-  await page.locator(".page-head").getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.locator(".page-head").getByText("Gebucht", { exact: true })).toBeVisible();
 

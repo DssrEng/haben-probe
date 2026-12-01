@@ -20,8 +20,8 @@ export type BelegHeadState = {
 };
 
 /**
- * Seitenkopf der Belegansicht (Runde 3 des Entwurfs zu #1975): Titel mit Status, Blättern in der Mitte, rechts Speichern,
- * „Bestätigen und buchen“ und `⋯` am Ende wie in den anderen Ansichten. Ist der Beleg ausgeblendet, steht davor
+ * Seitenkopf der Belegansicht (Runde 3 des Entwurfs zu #1975): Titel mit Status, rechts oben das Blättern, darunter
+ * Speichern, „Buchen“ und `⋯` am Ende wie in den anderen Ansichten. Ist der Beleg ausgeblendet, steht davor
  * „Vorschau“. Am Handy stehen die Aktionen in der Leiste unten (BelegActionBar), das Blättern bleibt eine eigene Zeile.
  */
 export function BelegHead({
@@ -59,15 +59,8 @@ export function BelegHead({
             <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
               Speichern
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              data-action="book"
-              disabled={gesperrt}
-              title={bookTitle}
-              onClick={() => headState.api.current?.book()}
-            >
-              Bestätigen und buchen
+            <button type="button" className="btn btn-primary" disabled={gesperrt} title={bookTitle} onClick={() => headState.api.current?.book()}>
+              Buchen
             </button>
           </>
         )}
@@ -111,8 +104,7 @@ export function BelegActionBar({ data, headState, preview }: { data: Detail; hea
           <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
             Speichern
           </button>
-          {/* Kurz wie im Entwurf fürs Handy: „Bestätigen und buchen“ bräche die Leiste in zwei Zeilen */}
-          <button type="button" className="btn btn-primary" data-action="book" disabled={gesperrt} onClick={() => headState.api.current?.book()}>
+          <button type="button" className="btn btn-primary" disabled={gesperrt} onClick={() => headState.api.current?.book()}>
             Buchen
           </button>
         </>

@@ -164,7 +164,7 @@ test("Steuersatz: Bestätigung § 24, sonst bucht Haben nicht; gebucht auf „Ab
 
   // Erst die Rückfrage, dann lehnt der Server ab und nennt den Grund
   const book = async () => {
-    await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+    await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
     await page.getByRole("dialog", { name: "Beleg buchen?" }).getByRole("button", { name: "Buchen", exact: true }).click();
   };
   await book();

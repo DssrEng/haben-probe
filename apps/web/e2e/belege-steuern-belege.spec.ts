@@ -576,7 +576,7 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel("Steuer § 13b")).toHaveValue("14,00");
-  // Die Korrektur ist ungespeichert, damit auch „Bestätigen und buchen“ sie zuerst persistiert.
+  // Die Korrektur ist ungespeichert, damit auch „Buchen“ sie zuerst persistiert.
   await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeEnabled();
   const korrigiert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
@@ -745,7 +745,7 @@ test("Beleg am Laptop: Netto, Vorsteuer und Brutto sind neben der Vorschau ganz 
   await laptop.getByRole("menuitem", { name: /Neben Formular anheften/ }).press("Enter");
   await expect(spalte.getByRole("button", { name: "Vergrößern" })).toBeFocused();
   // Unter 861 px stehen die Aktionen in der Leiste und heißen kürzer; der Fokus geht trotzdem mit (WCAG 2.4.3)
-  const buchenKopf = laptop.locator(".page-head").getByRole("button", { name: "Bestätigen und buchen" });
+  const buchenKopf = laptop.locator(".page-head").getByRole("button", { name: "Buchen", exact: true });
   await buchenKopf.focus();
   await laptop.setViewportSize({ width: 800, height: 800 });
   await expect(laptop.locator(".action-bar").getByRole("button", { name: "Buchen", exact: true })).toBeFocused();
@@ -822,11 +822,14 @@ test("Klassische Scrollleiste: Dauerbeleg steht ab 1201 px neben dem Vertrag, ei
   await page.waitForURL(/\/dauerbelege$/);
 });
 
-test("Klassische Scrollleiste: Beleg prüfen steht ab 1201 px nebeneinander, eingeklappt ab 1033 px, nichts ragt über die Seite (#1152)", async ({
+test("Klassische Scrollleiste: Beleg prüfen heftet den Beleg an, sobald Formular und Beleg Platz haben, nichts ragt über die Seite (#1152, #1975)", async ({
   browser,
   baseURL,
 }) => {
-  const { seite, breite, spalten, scrollleiste, einklappen, schliessen } = await mitScrollleiste(baseURL, { width: 1200, height: 800 });
+  const { seite, breite, scrollleiste, einklappen, schliessen } = await mitScrollleiste(baseURL, { width: 1160, height: 800 });
+  /** Spalten neben dem Beleg: 1 ohne angehefteten Beleg, 2 angeheftet. Die genaue Grenze prüft vorschau.test.ts; die
+   *  Scrollleiste nimmt dem Formular Platz und schiebt sie um ihre Breite */
+  const spalten = () => seite.locator(".preview-layout-file").evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length);
   await seite.goto("/belege");
   await seite.waitForLoadState("networkidle");
   await seite
@@ -843,20 +846,20 @@ test("Klassische Scrollleiste: Beleg prüfen steht ab 1201 px nebeneinander, ein
   /** Nichts ragt unten aus .main heraus: Sonst scrollen Seitenkopf und Leiste mit der Seite weg */
   const ueberstand = () => main.evaluate((m) => m.scrollHeight - m.clientHeight);
 
-  // Untereinander scrollt die Seite mit Scrollleiste; ab 1201 px stehen beide nebeneinander, so hoch wie das Fenster
+  // Ohne Platz zum Anheften scrollt die Seite mit Scrollleiste; breiter steht der Beleg links daneben
   expect(await spalten()).toBe(1);
   expect(await scrollleiste()).toBeGreaterThan(0);
-  await breite(1201);
+  await breite(1210);
   await expect.poll(spalten).toBe(2);
   expect(await ueberstand()).toBeLessThanOrEqual(0);
   await einklappen("einklappen");
-  await breite(1032);
+  await breite(980);
   await expect.poll(spalten).toBe(1);
-  await breite(1033);
+  await breite(1040);
   await expect.poll(spalten).toBe(2);
   expect(await ueberstand()).toBeLessThanOrEqual(0);
 
-  // Niedriges Fenster: Der Beleg behält seine 520 px, die Seite scrollt ein Stück; .main wächst mit, Kopf und Leiste bleiben stehen
+  // Niedriges Fenster: Die Seite scrollt; .main wächst mit, Kopf und Leiste bleiben stehen
   const niedrig = async (width: number) => {
     await breite(width, 560);
     await expect.poll(spalten).toBe(2);
@@ -865,7 +868,9 @@ test("Klassische Scrollleiste: Beleg prüfen steht ab 1201 px nebeneinander, ein
     await seite.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     expect(await seite.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await expect(seite.locator(".main > .page-head")).toBeInViewport({ ratio: 1 });
-    expect((await seite.getByRole("navigation", { name: "Hauptnavigation" }).boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    // Die Leiste bleibt stehen; die Seite ist bruchteilig hoch (etwa 1670,5 px), der Browser rundet die Scrollhöhe auf,
+    // und die Leiste rückt um diesen Rest unter einem Pixel mit
+    expect((await seite.getByRole("navigation", { name: "Hauptnavigation" }).boundingBox())!.y).toBeGreaterThan(-1);
     await seite.evaluate(() => window.scrollTo(0, 0));
   };
   await niedrig(1040);
@@ -1036,7 +1041,7 @@ test("Beleg auf mehrere Kategorien aufteilen: Zeilen hinzufügen und entfernen, 
   await expect(split.getByRole("textbox", { name: "Netto", exact: true })).toHaveCount(3);
   await expect(split.getByRole("textbox", { name: "Netto", exact: true }).nth(2)).toHaveValue("20,00");
   await expect(page.getByText(/Vor dem Buchen/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Bestätigen und buchen" })).toBeEnabled();
+  await expect(page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true })).toBeEnabled();
 
   // Barrierefrei auch mit Aufteilung, am Desktop und am Handy
   const context = await browser.newContext({ storageState: await page.context().storageState() });
@@ -1108,7 +1113,7 @@ test("Beleg mit § 13b aufteilen: Steuer § 13b je Zeile, innergemeinschaftliche
   await page.waitForLoadState("networkidle");
   await expect(page.getByText("aufgeteilt auf 2 Zeilen")).toBeVisible();
   await expect(page.getByText(/Vor dem Buchen/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Bestätigen und buchen" })).toBeEnabled();
+  await expect(page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true })).toBeEnabled();
   // Nicht buchen: Buchung, Voranmeldung, EÜR und DATEV prüfen die Integrationstests in server/modules/belege/splits-13b.test.ts
   await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
@@ -1519,7 +1524,7 @@ test("Eigene Konten: anlegen, am Beleg und in der Aufteilung wählen, buchen, ar
   // Gebucht: die Buchung steht auf 4999, in der Belegliste neben der Aufteilung
   // Auf dem Beleg bleiben: Ein anderer Test lässt einen Beleg offen, zu dem Haben sonst weiterspringt
   await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   await go(`/konten/4999?jahr=${YEAR}`);
@@ -1640,7 +1645,7 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
 
   // Gebucht: gesperrt wie die übrigen Felder; auf dem Beleg bleiben
   await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   await weitereAngabenOeffnen(page);
@@ -1681,11 +1686,11 @@ test("Beleg prüfen: Seltenes ist eingeklappt, zeigt Gesetztes in der Überschri
   await expect(page.getByLabel(/^USt-IdNr\. des Lieferanten/)).toBeVisible();
   await page.getByRole("combobox", { name: /^Wer schuldet die Umsatzsteuer/ }).selectOption("");
 
-  // Fehler: Ein zugeklappter Bereich verschluckt ihn nicht, „Bestätigen und buchen“ klappt auf und setzt den Fokus aufs Feld
+  // Fehler: Ein zugeklappter Bereich verschluckt ihn nicht, „Buchen“ klappt auf und setzt den Fokus aufs Feld
   await page.getByLabel("Währung").fill("EU");
   await ueberschrift.click();
   await expect(bereich).toHaveJSProperty("open", false);
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await expect(bereich).toHaveJSProperty("open", true);
   await expect(page.getByLabel("Währung")).toBeFocused();
   await expect(page.getByLabel("Währung")).toHaveAccessibleDescription(/drei Buchstaben/);
@@ -1873,7 +1878,7 @@ test("Beleg prüfen: Ein Fehler des Servers zu einem Feld in „Weitere Angaben�
   // Zugeklappt lehnt der Server das Buchen ab: Seine Meldung klappt den Bereich wieder auf
   await bereich.locator("summary").click();
   await expect(bereich).toHaveJSProperty("open", false);
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.locator("#beleg-form").getByText(/Noch nicht bereit: .*FR1234/)).toBeVisible();
   await expect(bereich).toHaveJSProperty("open", true);
@@ -1993,7 +1998,7 @@ test("Beleg prüfen: Nach dem Buchen werden die Felder bis zum Neuaufbau nicht f
   await waehleKategorie(page.getByLabel("Kategorie"), "buero");
   await page.getByLabel("Netto", { exact: true }).fill("42,00");
   await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await gesperrtBisNeuGeladen(page, {
     aktion: page.getByRole("dialog").getByRole("button", { name: "Buchen", exact: true }),
     feld: page.getByLabel("Rechnungsnummer"),

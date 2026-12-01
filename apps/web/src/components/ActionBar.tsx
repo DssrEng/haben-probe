@@ -11,7 +11,7 @@ const NARROW = "(max-width: 860px)";
  * Die Knöpfe stehen zweimal im Markup, im Kopf und in der Leiste, und CSS blendet je nach Breite eine Reihe aus. Wird
  * das Fenster über die Grenze hinweg breiter oder schmaler (auch beim Zoomen, WCAG 1.4.4), verschwände der Knopf mit
  * dem Fokus; der Fokus geht deshalb auf den gleichnamigen Knopf der anderen Reihe (WCAG 2.4.3). Heißt ein Knopf in der
- * Leiste kürzer („Buchen“ statt „Bestätigen und buchen“), verbindet `data-action` die beiden.
+ * Leiste anders („Beleg“ statt „Vorschau“), verbindet `data-action` die beiden.
  */
 export function ActionBar({ children }: { children: ReactNode }) {
   const bar = useRef<HTMLDivElement>(null);

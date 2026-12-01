@@ -46,8 +46,8 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       // Die Aktionen bleiben erreichbar; ein ungültiger Anteil darf weder speichern noch die Buchungsrückfrage öffnen.
       const before = await sql`select to_jsonb(d) as record from documents d where id=${id}`;
       const amountsBefore = await sql`select to_jsonb(a) as record from document_amounts a where document_id=${id} order by tax_rate`;
-      for (const name of ["Speichern", "Bestätigen und buchen"]) {
-        const action = page.getByRole("button", { name, exact: true });
+      for (const name of ["Speichern", "Buchen"]) {
+        const action = page.locator(".page-head").getByRole("button", { name, exact: true });
         await expect(action).toBeEnabled();
         await action.click();
         await expect(share).toBeFocused();
@@ -79,7 +79,7 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       await expect(preview).toContainText("Aufwand 225,14");
       await share.fill("50");
       await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
-      await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+      await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
       await bestaetigen(page, "Buchen");
       await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
       await expect(share).toBeDisabled();

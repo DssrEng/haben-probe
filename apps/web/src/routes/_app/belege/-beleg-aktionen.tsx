@@ -11,7 +11,7 @@ import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 // Buchen, Löschen und neu Auslesen eines Belegs: Abläufe und Tastenkürzel; die Knöpfe stehen im Seitenkopf (-beleg-head.tsx)
 
-/** Bucht wie ein Klick auf „Bestätigen und buchen“, auch aus einem Eingabefeld */
+/** Bucht wie ein Klick auf „Buchen“, auch aus einem Eingabefeld */
 export const BUCHEN_KUERZEL: readonly Taste[] = ["mod", "Enter"];
 
 /** Rückfragen und Abläufe zu Buchen, Löschen und neu Auslesen */
@@ -56,7 +56,7 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
     });
   };
 
-  // Strg+Enter (Mac: ⌘+Enter) wie ein Klick auf „Bestätigen und buchen“, auch aus einem Eingabefeld; gebucht wird
+  // Strg+Enter (Mac: ⌘+Enter) wie ein Klick auf „Buchen“, auch aus einem Eingabefeld; gebucht wird
   // erst im Dialog, nicht mit einem zweiten Strg+Enter, das den Hinweis überginge
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
