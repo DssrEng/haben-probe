@@ -69,7 +69,7 @@ export function SevdeskExportImport({ initial, api }: { initial: Run | null; api
   const onStart = () =>
     action.run(async () => {
       setConfirming(false);
-      const { id } = await start();
+      const { id } = await start({ data: { pruefsumme: analysis?.pruefsumme } });
       const next = await poll({ data: { id } });
       setAnalysis(null);
       setRun(next);

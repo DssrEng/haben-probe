@@ -149,7 +149,12 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: DATEV-Export über die API (Postgres
   it("übernimmt nur die Vorschau, die die Person gesehen hat", async () => {
     const erste = await api.holeSevdeskDatevExport(2024, { sleep });
     // Ein zweiter Tab lädt inzwischen einen anderen Export hoch
-    await sev.analyseSevdeskExport(zip({ [`EXTF_Buchungsstapel_${zeitraum}.csv`]: unmaskedStack10(), "x.txt": new Uint8Array([1]) }), "anderer.zip");
+    const andere = zip({
+      [`EXTF_Buchungsstapel_${zeitraum}.csv`]: unmaskedStack10(),
+      [`EXTF_GP_Stamm_${zeitraum}.csv`]: fixture("buchhaltung-1.0/extf-gp-stamm.csv"),
+      [`DATEV_Rechnungsausgang_${zeitraum}.zip`]: innerZip(fixture("buchhaltung-1.0/document-rechnungsausgang.xml")),
+    });
+    await sev.analyseSevdeskExport(andere, "anderer.zip");
     await expect(sev.startSevdeskExportImport("test-user", { wait: true, pruefsumme: erste.pruefsumme })).rejects.toThrow(/nicht mehr aktuell/);
   });
 });

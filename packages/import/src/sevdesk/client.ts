@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseContentDispositionFilename } from "../lexoffice/client.ts";
-import { DATEV_EXPORT_QUERY } from "./datev-auftrag.ts";
+import { DATEV_EXPORT_MAX_BYTES, DATEV_EXPORT_QUERY, S3_HOST } from "./datev-auftrag.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 import {
   listSchema,
@@ -353,17 +353,44 @@ export class SevdeskClient {
   }
 
   /**
-   * Lädt die ZIP-Datei über den Link aus `datevExportDownloadInfo`. Der Link zeigt auf einen Dateispeicher außerhalb von
-   * sevDesk und trägt seine Berechtigung selbst; der API-Token geht deshalb nur an Adressen von sevDesk, nie an andere.
+   * Lädt die ZIP-Datei über den Link aus `datevExportDownloadInfo`. Der Link zeigt auf den Dateispeicher von sevDesk bei
+   * AWS S3 und trägt seine Berechtigung selbst (signierte Adresse); der API-Token geht nie mit. Andere Hosts, http und
+   * Weiterleitungen lehnt Haben ab, damit eine fremde Antwort den Server nicht an eine beliebige Adresse schickt. Größer
+   * als `maxBytes` bricht der Download ab, schon beim angekündigten und sonst beim gelesenen Umfang.
    */
-  async datevExportDownload(link: string): Promise<Uint8Array> {
+  async datevExportDownload(link: string, maxBytes = DATEV_EXPORT_MAX_BYTES): Promise<Uint8Array> {
+    const path = "/ExportJob/download";
     const url = new URL(link);
-    if (url.protocol !== "https:") throw new SevdeskApiError("Der Link zum DATEV-Export ist nicht https.", 0, "/ExportJob/jobDownloadInfo");
-    const own = url.hostname === "sevdesk.de" || url.hostname.endsWith(".sevdesk.de");
-    this.#checkAborted("/ExportJob/download");
-    const res = await this.#fetch(url, { method: "GET", headers: own ? { Authorization: this.#apiKey } : {}, signal: this.#signal, redirect: "error" });
-    if (!res.ok) throw new SevdeskApiError(`Download des DATEV-Exports fehlgeschlagen (${res.status}).`, res.status, "/ExportJob/download");
-    return new Uint8Array(await res.arrayBuffer());
+    if (url.protocol !== "https:" || !S3_HOST.test(url.hostname))
+      throw new SevdeskApiError("Der Link zum DATEV-Export zeigt nicht auf den Dateispeicher von sevDesk.", 0, path);
+    this.#checkAborted(path);
+    const res = await this.#fetch(url, { method: "GET", signal: this.#signal, redirect: "error" });
+    if (!res.ok) throw new SevdeskApiError(`Download des DATEV-Exports fehlgeschlagen (${res.status}).`, res.status, path);
+    const zuGross = () => new SevdeskApiError(`Der DATEV-Export ist größer als ${Math.floor(maxBytes / 1024 / 1024)} MB.`, 0, path);
+    if (Number(res.headers.get("content-length") ?? 0) > maxBytes) {
+      await res.body?.cancel();
+      throw zuGross();
+    }
+    const teile: Uint8Array[] = [];
+    let gelesen = 0;
+    const reader = res.body?.getReader();
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      gelesen += value.byteLength;
+      if (gelesen > maxBytes) {
+        await reader.cancel();
+        throw zuGross();
+      }
+      teile.push(value);
+    }
+    const out = new Uint8Array(gelesen);
+    let pos = 0;
+    for (const t of teile) {
+      out.set(t, pos);
+      pos += t.byteLength;
+    }
+    return out;
   }
 
   /** Datei eines Belegs (Document); null, wenn sevDesk sie nicht herausgibt (404). */

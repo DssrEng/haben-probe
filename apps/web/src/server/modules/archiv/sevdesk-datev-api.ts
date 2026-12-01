@@ -14,6 +14,13 @@ import { sevdeskClient } from "./sevdesk-zugang.ts";
 const VERSUCHE = 150;
 const PAUSE_MS = 2000;
 
+/**
+ * Angenommene Aufträge je Geschäftsjahr: Scheitert danach Fortschritt oder Download, setzt ein neuer Versuch denselben
+ * Auftrag fort, statt in sevDesk einen zweiten anzulegen. Nur im Prozess; nach einem Tag gilt ein Auftrag als verbraucht.
+ */
+const auftraege = new Map<number, { jobId: string; seit: number }>();
+const AUFTRAG_GILT_MS = 24 * 60 * 60 * 1000;
+
 const HAND = "Lade den Export stattdessen von Hand hoch (Steuern › Mein Steuerberater in sevDesk).";
 
 export interface DatevApiOptionen {
@@ -24,9 +31,11 @@ export interface DatevApiOptionen {
 export async function holeSevdeskDatevExport(year: number, optionen: DatevApiOptionen = {}): Promise<SevdeskExportProgress> {
   const sleep = optionen.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const client = await sevdeskClient();
+  const offen = auftraege.get(year);
   let jobId: string;
   try {
-    jobId = await client.createDatevExportJob(`${year}-01-01`, `${year}-12-31`);
+    jobId = offen && Date.now() - offen.seit < AUFTRAG_GILT_MS ? offen.jobId : await client.createDatevExportJob(`${year}-01-01`, `${year}-12-31`);
+    auftraege.set(year, { jobId, seit: offen?.jobId === jobId ? offen.seit : Date.now() });
   } catch (error) {
     if (error instanceof SevdeskApiError && (error.status === 401 || error.status === 403)) throw new SevdeskExportError(error.message);
     // Etwa ohne Beginn des Wirtschaftsjahres in sevDesk (accountingYearBegin); den setzt Haben bewusst nicht
@@ -44,7 +53,9 @@ export async function holeSevdeskDatevExport(year: number, optionen: DatevApiOpt
     if (!fertig) throw new SevdeskExportError(`Der Export ist nach fünf Minuten nicht fertig. Versuche es später noch einmal oder: ${HAND}`);
     const info = await client.datevExportDownloadInfo(jobId);
     const bytes = await client.datevExportDownload(info.link);
-    return await analyseSevdeskExport(bytes, info.filename ?? `sevdesk-datev-${year}.zip`, { nurStapel: true });
+    const analyse = await analyseSevdeskExport(bytes, info.filename ?? `sevdesk-datev-${year}.zip`, { nurStapel: true });
+    auftraege.delete(year);
+    return analyse;
   } catch (error) {
     if (error instanceof SevdeskExportError) throw error;
     throw new SevdeskExportError(`Der Export ließ sich nicht abholen: ${grund(error)} ${HAND}`);

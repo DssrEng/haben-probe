@@ -38,7 +38,8 @@ export const fetchSevdeskDatevExport = createServerFn({ method: "POST" })
 
 export const startSevdeskExportImport = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(async ({ context }) => ({ id: await startRun(context.user.id) }));
+  .validator(z.object({ pruefsumme: z.string().length(64).optional() }))
+  .handler(async ({ data, context }) => ({ id: await startRun(context.user.id, { pruefsumme: data.pruefsumme }) }));
 
 export const cancelSevdeskExportImport = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
