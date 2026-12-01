@@ -17,13 +17,18 @@ export interface Row {
   credit: string;
   /** Steuerschlüssel einer freien Buchung; der Betrag ist dann brutto */
   taxCode: FreierSteuerschluessel | "";
+  /** Aus dem Vorschlag der Bankbestände (sevdeskEroeffnungZeilen): ein weiteres Übernehmen ersetzt die Zeile */
+  vorschlag?: true;
 }
 
 export const emptyRow = (key: number): Row => ({ key, account: "", accountText: "", debit: "", credit: "", taxCode: "" });
 
-/** Zeilen nach dem Übernehmen eines Vorschlags: leere Zeilen weichen ihm, schon getippte bleiben davor stehen */
+/**
+ * Zeilen nach dem Übernehmen eines Vorschlags: leere Zeilen und die eines früheren Vorschlags weichen ihm, schon getippte
+ * bleiben davor stehen. Sonst stünden die Bankbestände nach zweimal Übernehmen doppelt in der Eröffnung.
+ */
 export function mitVorschlag(current: readonly Row[], neu: Row[]): Row[] {
-  return [...current.filter((r) => r.account || r.accountText || r.debit || r.credit), ...neu];
+  return [...current.filter((r) => !r.vorschlag && (r.account || r.accountText || r.debit || r.credit)), ...neu];
 }
 
 /** Zeilen des Formulars mit fortlaufenden Schlüsseln: ändern, anhängen, entfernen, Vorschlag übernehmen */
@@ -58,6 +63,7 @@ export function sevdeskEroeffnungZeilen(zeilen: readonly { konto: string; betrag
     accountText: account,
     debit: betrag > 0 ? formatDecimal(betrag) : "",
     credit: betrag < 0 ? formatDecimal(-betrag) : "",
+    vorschlag: true,
   });
   const summe: Cents = zeilen.reduce((s, z) => s + z.betrag, 0);
   return [...zeilen.map((z, i) => zeile(firstKey + i, z.konto, z.betrag)), zeile(firstKey + zeilen.length, "9000", -summe)];
