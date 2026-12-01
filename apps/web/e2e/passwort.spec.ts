@@ -327,6 +327,9 @@ test("Link für neues Passwort: der Inhaber erzeugt ihn, die Steuerberatung setz
     await zeile.getByRole("menuitem", { name: "Freigeben" }).click();
     await expect(zeile).not.toContainText("Gesperrt");
     await expect(zeile).not.toContainText("Link für neues Passwort offen");
+    // Auch der eben erzeugte, beim Sperren zurückgezogene Link steht nach dem Freigeben nicht wieder zum Kopieren da
+    await expect(feld).toHaveCount(0);
+    await expect(zeile.getByRole("button", { name: `Link für ${kanzlei.name} zurückziehen` })).toHaveCount(0);
     await gehe(kanzleiSeite, vierter);
     await expect(kanzleiSeite.getByRole("heading", { name: "Link ungültig" })).toBeVisible();
 
