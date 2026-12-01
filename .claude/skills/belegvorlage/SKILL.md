@@ -35,6 +35,8 @@ Nur diese Schriften sind eingebettet; andere fehlen auf dem Server, und PDF/A ve
 - „Lora“, Gewichte 400, 500 und 600, normal und kursiv
 - „Nunito Sans“, Gewichte 400, 500 und 600, normal und kursiv
 
+Dazu kommen eigene Schriften, die jemand unter Einstellungen › Beleggestaltung › Layouts › Eigene Schriften hochgeladen hat (OTF oder TTF je Schnitt). Nenne sie mit dem Familiennamen, etwa `#set text(font: "Hausschrift")`. Fehlt eine Familie, setzt Typst eine Ersatzschrift, und Haben nennt sie nach dem Hochladen des Layouts und über der Vorschau. Für alle Fälle eine eingebaute dahinter: `font: ("Hausschrift", d.font.regular)`.
+
 ## Dateien und Pakete
 
 - Logo und Briefpapier liegen beim Setzen neben der Vorlage, ihre Dateinamen stehen in `d.logo` und `d.background` (fehlen ohne). Lies sie mit `image(d.logo)`, nie mit festem Namen.

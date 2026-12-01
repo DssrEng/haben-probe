@@ -2752,6 +2752,20 @@
       "when": 1796131234402,
       "tag": "0392_sevdesk_anfangsbestand_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 393,
+      "version": "7",
+      "when": 1796153552993,
+      "tag": "0393_eigene_schriften",
+      "breakpoints": true
+    },
+    {
+      "idx": 394,
+      "version": "7",
+      "when": 1796153554781,
+      "tag": "0394_eigene_schriften_trigger",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,111 @@
+import { createHash } from "node:crypto";
+import { SchriftFehler, schriftInfo } from "@haben/dokumente";
+import type { RenderFont } from "@haben/dokumente";
+import { asc, count, eq } from "drizzle-orm";
+import { withActor } from "../../db/actor.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
+import { UserError } from "../../errors.ts";
+import { rendererFor } from "./layout-pakete.ts";
+import { fehlendeSchriften } from "./layout-pruefung.ts";
+
+/*
+ * Eigene Schriften für eigene Layouts (#1376): OTF oder TTF je Schnitt, für die ganze Instanz. Eine Vorlage nennt sie über
+ * die Familie (`#set text(font: "…")`). Typst bettet sie in jedes PDF ein; ob die Lizenz das erlaubt, bestätigt beim
+ * Hochladen, wer hochlädt. Verbietet die Datei das Einbetten (fsType), merkt Haben sich das und zeigt es an.
+ */
+
+export class SchriftError extends UserError {}
+
+export const MAX_FONT_BYTES = 5 * 1024 * 1024;
+export const MAX_FONTS = 40;
+
+export interface CustomFont {
+  id: string;
+  family: string;
+  style: string;
+  filename: string;
+  embeddingRestricted: boolean;
+  createdAt: Date;
+}
+
+let fontCache: { key: string; fonts: RenderFont[] } = { key: "", fonts: [] };
+
+/**
+ * Eigene Schriften (#1376) für den Render-Prozess. Die Dateien liest Haben nur neu, wenn sich die Liste der SHA-256
+ * geändert hat; die Vorschau setzt bei jedem Tippen neu
+ */
+export async function fontsForRender(): Promise<RenderFont[]> {
+  const rows = await db.select({ sha256: schema.customFonts.sha256 }).from(schema.customFonts).orderBy(asc(schema.customFonts.sha256));
+  const key = rows.map((row) => row.sha256).join(",");
+  if (key !== fontCache.key) {
+    const files = await db.select({ sha256: schema.customFonts.sha256, font: schema.customFonts.font }).from(schema.customFonts);
+    fontCache = { key, fonts: files.map(({ sha256, font }) => ({ sha256, base64: Buffer.from(font).toString("base64") })) };
+  }
+  return fontCache.fonts;
+}
+
+export function listFonts(): Promise<CustomFont[]> {
+  const f = schema.customFonts;
+  return db
+    .select({ id: f.id, family: f.family, style: f.style, filename: f.filename, embeddingRestricted: f.embeddingRestricted, createdAt: f.createdAt })
+    .from(f)
+    .orderBy(asc(f.family), asc(f.style), asc(f.filename));
+}
+
+export interface FontUpload {
+  filename: string;
+  data: Uint8Array;
+}
+
+export async function saveFont(actor: string, upload: FontUpload & { licenseConfirmed: boolean }): Promise<CustomFont> {
+  if (!upload.licenseConfirmed) throw new SchriftError("Bestätige, dass die Lizenz der Schrift das Einbetten in PDF-Dokumente erlaubt.");
+  return withActor(actor, (tx) => putFont(tx, upload));
+}
+
+/** saveFont in der Transaktion des Aufrufers, etwa beim Übernehmen der Einstellungen einer anderen Instanz */
+export async function putFont(tx: Tx, { filename, data }: FontUpload): Promise<CustomFont> {
+  if (data.length === 0) throw new SchriftError("Die Datei ist leer.");
+  if (data.length > MAX_FONT_BYTES) throw new SchriftError("Eine Schrift darf höchstens 5 MB groß sein.");
+  let info;
+  try {
+    info = schriftInfo(data);
+  } catch (error) {
+    if (error instanceof SchriftFehler) throw new SchriftError(error.message);
+    throw error;
+  }
+  const sha256 = createHash("sha256").update(data).digest("hex");
+  const [doppelt] = await tx.select({ id: schema.customFonts.id }).from(schema.customFonts).where(eq(schema.customFonts.sha256, sha256));
+  if (doppelt) throw new SchriftError(`Diese Datei ist schon hochgeladen (${info.family} ${info.style}).`);
+  const [{ anzahl }] = (await tx.select({ anzahl: count() }).from(schema.customFonts)) as [{ anzahl: number }];
+  if (anzahl >= MAX_FONTS) throw new SchriftError(`Es gehen höchstens ${MAX_FONTS} Schriftdateien. Lösche eine, die kein Layout mehr braucht.`);
+  const [row] = await tx
+    .insert(schema.customFonts)
+    .values({ ...info, filename: filename.slice(0, 200), font: Buffer.from(data), sha256 })
+    .returning({ id: schema.customFonts.id, createdAt: schema.customFonts.createdAt });
+  return { id: row!.id, ...info, filename: filename.slice(0, 200), createdAt: row!.createdAt };
+}
+
+export async function removeFont(actor: string, id: string): Promise<void> {
+  await withActor(actor, (tx) => tx.delete(schema.customFonts).where(eq(schema.customFonts.id, id)));
+}
+
+/**
+ * Eigene Layouts, die die Familie der Schrift ohne diese Datei nicht mehr fänden: Haben setzt jedes probeweise ohne sie.
+ * Bleibt ein anderer Schnitt derselben Familie, findet Typst die Familie weiter und nimmt den nächsten Schnitt.
+ */
+export async function layoutsNeedingFont(id: string): Promise<string[]> {
+  const [font] = await db
+    .select({ family: schema.customFonts.family, sha256: schema.customFonts.sha256 })
+    .from(schema.customFonts)
+    .where(eq(schema.customFonts.id, id));
+  if (!font) return [];
+  const ohne = (await fontsForRender()).filter((f) => f.sha256 !== font.sha256);
+  const layouts = await db.select().from(schema.belegLayouts).orderBy(asc(schema.belegLayouts.name));
+  const betroffen: string[] = [];
+  for (const layout of layouts) {
+    // Ein Layout, das schon so nicht setzt, meldet die Vorschau; hier zählt nur die Schrift
+    const fehlt = await fehlendeSchriften(layout, await rendererFor(layout), ohne).catch((): string[] => []);
+    if (fehlt.includes(font.family.toLowerCase())) betroffen.push(layout.name);
+  }
+  return betroffen;
+}

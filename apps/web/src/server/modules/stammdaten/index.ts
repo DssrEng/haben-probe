@@ -104,6 +104,7 @@ export {
 } from "./exchange-rates.ts";
 export { AccentColorError, loadDesign, loadLetterhead, lockFooter, saveAccentColor, saveDesign } from "./letterhead.ts";
 export { loadLogo, logoInfo, MAX_LOGO_BYTES, removeLogo, saveLogo } from "./logo.ts";
+export { type CustomFont, fontsForRender, layoutsNeedingFont, listFonts, MAX_FONT_BYTES, MAX_FONTS, putFont, removeFont, saveFont } from "./schriften.ts";
 export {
   loadNavMark,
   NavMarkError,

@@ -22,4 +22,5 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // neuen Instanz also die Vorgabe (companySchema in stammdaten/company.ts).
 // 11: Schalter „Lohn in der Liquiditätsvorschau“ in den Firmendaten (#1381). Eine ältere Datei hat keinen; die Firma bekommt
 // „automatisch“ (firmaErgaenzen in stammdaten/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 11;
+// 12: eigene Schriften für eigene Layouts (#1376). Eine ältere Datei hat keine.
+export const SETTINGS_EXPORT_VERSION = 12;
