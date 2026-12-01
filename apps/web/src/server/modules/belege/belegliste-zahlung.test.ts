@@ -140,6 +140,14 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit Zahlungsstand (Postgres, #2187
     expect(await zahlungVon(id)).toMatchObject({ stand: "bezahlt", bezahlt: 11_900, am: "2026-09-26" });
   }, 30_000);
 
+  it("Befund Selbstprüfung: viele Belege sprengen die Abfragen nicht (je Abfrage ein Array statt einer Liste von Parametern)", async () => {
+    const rechnungen = await import("../rechnungen/index.ts");
+    // Mehr als 65 535 Parameter je Abfrage lehnt der Treiber ab; mit drei Tabellen je Abfrage trafen das schon 21 846 Belege
+    const ids = Array.from({ length: 25_000 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    expect((await rechnungen.paidByTarget("document_id", ids)).size).toBe(0);
+    expect((await rechnungen.documentLastSettledOn(ids)).size).toBe(0);
+  }, 30_000);
+
   it("bar, privat, storniert und ungebucht: kein Zahlungsstand", async () => {
     await bank.createCashEntry(actor, { kind: "einlage", date: "2026-09-01", amount: 50_000, text: "Wechselgeld" }, "2026-09-30");
     const bar = await beleg("Tankstelle Am Ring", 2_000, "kasse");
