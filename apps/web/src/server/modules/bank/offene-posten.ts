@@ -107,6 +107,18 @@ export async function restMixeNachKorrekturen(
     [...gruppen].flatMap(([rechnung, korrekturen]) => [rechnung, ...korrekturen.map((k) => k.id)]),
     q,
   );
+  const s = schema.invoiceSettlements;
+  const verrechnet = new Map<string, number>();
+  const rechnungen = [...gruppen.keys()];
+  if (rechnungen.length > 0) {
+    for (const z of await q
+      .select({ invoiceId: s.invoiceId, counterInvoiceId: s.counterInvoiceId, amount: s.amount })
+      .from(s)
+      .where(inArray(s.invoiceId, rechnungen))) {
+      const key = `${z.invoiceId}/${z.counterInvoiceId}`;
+      verrechnet.set(key, (verrechnet.get(key) ?? 0) + Number(z.amount));
+    }
+  }
   const mixe = new Map<string, { rechnung: InvoiceTotals; rest: InvoiceTotals }>();
   for (const [id, korrekturen] of gruppen) {
     const rechnung = totals.get(id);
@@ -116,7 +128,7 @@ export async function restMixeNachKorrekturen(
         rechnung,
         korrekturen.flatMap((k) => {
           const t = totals.get(k.id);
-          return t ? [offenerTeil(t, k.open)] : [];
+          return t ? [offenerTeil(t, k.open, Math.max(0, verrechnet.get(`${id}/${k.id}`) ?? 0))] : [];
         }),
       );
     if (rechnung && rest) mixe.set(id, { rechnung, rest });
@@ -127,14 +139,16 @@ export async function restMixeNachKorrekturen(
 /**
  * Der offene Teil einer Korrektur je Satz: die Korrektur minus ihr erledigter Teil, wie eine Zahlung über ihren Mix verteilt
  * (paidTaxShares); ganz offen: die Korrektur. Als Ergänzung gerechnet, nicht für sich gerundet, damit offener und erledigter
- * Teil je Satz genau die Korrektur ergeben; sonst minderte die Ausbuchung einen Satz um einen Cent zu viel (#2136)
+ * Teil je Satz genau die Korrektur ergeben; sonst minderte die Ausbuchung einen Satz um einen Cent zu viel (#2136). Verrechnung
+ * gegen die Rechnung (`verrechnet`) und Erstattung zieht es getrennt ab, wie sie auch einzeln gerundet gebucht sind.
  */
-function offenerTeil(korrektur: InvoiceTotals, open: number): InvoiceTotals {
+function offenerTeil(korrektur: InvoiceTotals, open: number, verrechnet = 0): InvoiceTotals {
   if (open === korrektur.gross) return korrektur;
-  const erledigt = paidTaxShares(korrektur, korrektur.gross - open);
+  const erstattet = korrektur.gross - open + verrechnet;
+  const erledigt = [...(verrechnet ? paidTaxShares(korrektur, -verrechnet) : []), ...(erstattet ? paidTaxShares(korrektur, erstattet) : [])];
   const taxes = korrektur.taxes.map((t) => {
-    const weg = erledigt.find((s) => s.rate === t.rate);
-    return { rate: t.rate, base: t.base - (weg?.base ?? 0), tax: t.tax - (weg?.tax ?? 0) };
+    const weg = erledigt.filter((s) => s.rate === t.rate);
+    return { rate: t.rate, base: t.base - weg.reduce((a, w) => a + w.base, 0), tax: t.tax - weg.reduce((a, w) => a + w.tax, 0) };
   });
   const net = taxes.reduce((sum, t) => sum + t.base, 0);
   const tax = taxes.reduce((sum, t) => sum + t.tax, 0);

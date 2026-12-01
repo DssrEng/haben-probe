@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { actor, firma, gebuchteAnteile, korrektur, pruefeInvarianten, rechnung, stand, umgebung, umsatz, type Umgebung } from "../auswertungen/test-korrektur-ausbuchung.ts";
+import {
+  actor,
+  firma,
+  gebuchteAnteile,
+  korrektur,
+  pruefeInvarianten,
+  rechnung,
+  stand,
+  umgebung,
+  umsatz,
+  type Umgebung,
+} from "../auswertungen/test-korrektur-ausbuchung.ts";
 import { testDatabaseUrl } from "../../test-db.ts";
 
 /*
