@@ -1,6 +1,6 @@
 ---
 name: "jahreswerte"
-description: "Amtliche Jahreswerte in Haben nachziehen (Lohnsteuer-PAP, Sozialversicherung, E-Bilanz-Taxonomie, ERiC, Normen, SKR03/SKR04). Wenn ein Issue mit dem Label jahreswerte offen ist oder ein Jahreswechsel-Test fehlschlägt."
+description: "Amtliche Jahreswerte in Haben nachziehen (Lohnsteuer-PAP, Sozialversicherung, E-Bilanz-Taxonomie, ERiC, Normen, SKR03/SKR04, Steuersätze nach § 12/§ 28 UStG). Wenn ein Issue mit dem Label jahreswerte offen ist oder ein Jahreswechsel-Test fehlschlägt."
 ---
 
 # Jahreswerte nachziehen
@@ -84,7 +84,7 @@ Neu genutzte Nummern können mit bestehenden eigenen Konten kollidieren (Konvent
 Kein eigener Befund: Anlass ist ein Gesetz, das einen Satz nach § 12 UStG ändert oder befristet (wie § 28 UStG für das zweite Halbjahr 2020). Die Tabelle `TAX_RATE_TABLE` in `packages/core/src/tax-rate.ts` hält je Satz Art, Basispunkte, Gültigkeit nach dem Tag der Leistung (§ 27 Abs. 1 UStG) und Quelle; der Eingangsbeleg zeigt nur, was am Tag der Leistung galt (#696). Ausgangsrechnungen, Dauerbelege und Importe lesen sie noch nicht (#2171).
 
 1. Die alte Zeile mit `bis` beenden, die neue mit `von` und Fundstelle im Bundesgesetzblatt anlegen; nie eine Zeile überschreiben, Belege früherer Leistungen brauchen sie.
-2. Steuerschlüssel und Konto des neuen Satzes in `inputTaxCode` und `inputTaxAccount` (`packages/core/src/posting.ts`) festlegen, das Konto in `ACCOUNTS.vorsteuer` (`kontenplan.ts`) mit Namen in `EXTRA_NAMES` (`buchhaltung/journal.ts`), mit Quelle zu Konto und DATEV-Steuerschlüssel (für 2020: DATEV-Serviceinformation Dok.-Nr. 1018040). Kz 66 (`journal-kennzahlen.ts`), Sperre für Sachbuchungen (`manual.ts`) und die Verprobung (`ust-verprobung.ts`) mitprüfen.
+2. Steuerschlüssel und Konto des neuen Satzes in `inputTaxCode` und `inputTaxAccount` (`packages/core/src/posting.ts`) festlegen, das Konto in `ACCOUNTS.vorsteuer` (`kontenplan.ts`) mit Namen in `EXTRA_NAMES` (`buchhaltung/journal.ts`), mit Quelle zu Konto und DATEV-Steuerschlüssel (für 2020: DATEV-Serviceinformation Dok.-Nr. 1018040, Konten nach Buchungsjahr: DATEV Dok.-Nr. 1029365 und `input-tax-2020.ts`). Jede Stelle, die einen Schlüssel kennt, nennt `git grep -n VSt16`: Kz 66, Sperre für Sachbuchungen, Verprobung, `satzZumSchluessel`, Gesamtumsatz und Datenimport; jede zieht mit.
 3. Tests an den Grenzen (letzter alter, erster neuer Tag) in `tax-rate.test.ts` und `tax-rate-field.test.ts`, eine Buchung in SKR03 und SKR04 gegen Postgres (`average-tax-rate.test.ts`).
 4. Den Durchschnittssatz nach § 24 UStG pflegt Haben nicht als Vorgabe: Er ist ein eigener Satz mit Bestätigung.
 
