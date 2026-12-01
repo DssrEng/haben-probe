@@ -35,7 +35,7 @@ export function unerreichbarBefund(vorher: readonly string[], jetzt: readonly st
   const anzahl = beide.length === 1 ? "1 Norm" : `${beide.length} Normen`;
   return {
     schluessel: SCHLUESSEL,
-    titel: `${anzahl} seit zwei Läufen nicht geprüft (gesetze-im-internet.de nicht erreichbar)`,
+    titel: `${anzahl} seit zwei Läufen nicht geprüft (gesetze-im-internet.de oder Spiegel nicht erreichbar)`,
     // Ohne Datum und Grund der Warnung: Sonst bekäme das Issue bei jedem Lauf einen Kommentar
     text: [
       "Diese Normen aus `scripts/jahreswerte/normen.json` waren in diesem und im vorigen Lauf nicht abrufbar. Solange das so bleibt, bemerkt der Workflow nicht, wenn sich ihr Text ändert:",
