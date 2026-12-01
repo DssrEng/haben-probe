@@ -804,17 +804,16 @@ test("Schrift am Handy, dunkel: Liste ohne Befund von axe, Pfeiltaste probt, Esc
   const field = fontSelect(page);
 
   await field.click();
-  await optionList(field);
+  // Am Handy ein Blatt von unten (OptionSheet); darin hat die Liste den Fokus, die Tasten gehen an sie
+  const list = await optionList(field);
+  await expect(list.getByRole("listbox")).toBeFocused();
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
-  await field.press("End");
+  await page.keyboard.press("End");
   await expect.poll(() => gesetzt(page)).not.toBe(chosen);
-  // Die Liste endet über der stehenden Fußleiste der Gestaltung: Der aktive Eintrag ist ganz zu sehen
-  const activeOption = (await optionList(field)).getByRole("option", { name: "Lora", exact: true });
-  const footerTop = (await panel(page).locator(".design-panel-foot").boundingBox())!.y;
-  const rowBox = (await activeOption.boundingBox())!;
-  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(footerTop);
-  await field.press("Escape");
+  // Das Blatt liegt über der stehenden Fußleiste der Gestaltung: Der aktive Eintrag ist ganz zu sehen
+  await expect(list.getByRole("option", { name: "Lora", exact: true })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
   await expect(field).toHaveAttribute("aria-expanded", "false");
   await expect.poll(() => gesetzt(page)).toBe(chosen);
   await page.context().close();

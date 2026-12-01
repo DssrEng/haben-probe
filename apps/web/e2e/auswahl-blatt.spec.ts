@@ -145,13 +145,13 @@ test.describe("Handy: Liste als Blatt von unten", () => {
           return Math.round(box.y + box.height);
         })
         .toBe(HANDY.height - KEYBOARD);
-      // Suchfeld oben und die letzte Zeile (anlegen) bleiben über der Tastatur sichtbar
+      // Suchfeld oben und die Aktion „anlegen“ in der Fußzeile bleiben über der Tastatur sichtbar
       const top = await boxOf(search);
       expect(top.y).toBeGreaterThanOrEqual(0);
       await page.keyboard.type("Rhein");
       const hit = sheet.getByRole("option", { name: /Rheinpixel GmbH/ });
       await expect(hit).toBeVisible();
-      const createRow = sheet.getByRole("option", { name: "„Rhein“ als neuen Kunden anlegen" });
+      const createRow = sheet.getByRole("group", { name: "Aktionen" }).getByRole("button", { name: "„Rhein“ als neuen Kunden anlegen" });
       const bottom = await boxOf(createRow);
       expect(bottom.y + bottom.height).toBeLessThanOrEqual(HANDY.height - KEYBOARD);
 
