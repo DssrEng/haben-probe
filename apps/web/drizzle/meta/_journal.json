@@ -2630,8 +2630,43 @@
     {
       "idx": 375,
       "version": "7",
-      "when": 1796070665825,
-      "tag": "0375_average_tax_rate_applies",
+      "when": 1796043341693,
+      "tag": "0375_teilleistungen_13b",
+      "breakpoints": true
+    },
+    {
+      "idx": 376,
+      "version": "7",
+      "when": 1796072344783,
+      "tag": "0376_nur_passkey",
+      "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1796072354768,
+      "tag": "0377_nur_passkey_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1796074587012,
+      "tag": "0378_authenticator",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1796074597211,
+      "tag": "0379_authenticator_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1796081994920,
+      "tag": "0380_average_tax_rate_applies",
       "breakpoints": true
     }
   ]

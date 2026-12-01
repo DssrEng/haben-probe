@@ -5,13 +5,14 @@ import {
   isCustomRate,
   parseEuro,
   parseExchangeRate,
+  teilleistungenProblem,
   usesUsefulLife,
   type ExpenseCategory,
 } from "@haben/core";
 import { parseSplitRows, type SplitRowState } from "../../../components/DocumentSplits.tsx";
 import { passendesKonto } from "../../../components/EigenesKontoWahl.tsx";
 import { parseVorsteuerAnteil } from "../../../components/VorsteuerAnteil.tsx";
-import { isEuVatId, leistungsendeFehler } from "../../../components/WeitereAngaben.tsx";
+import { isEuVatId, leistungsendeFehler, teilleistungenWaehlbar } from "../../../components/WeitereAngaben.tsx";
 import { PRIVATANTEIL_FEHLER, parsePrivatanteil } from "../../../lib/anteil.ts";
 import { bruttoLesbar } from "../../../lib/betragszeile.ts";
 import { averageRateConfirmed, taxRateDate, taxRateFieldError } from "../../../lib/tax-rate-field.ts";
@@ -105,6 +106,11 @@ export function documentFieldErrors(
     currency: CURRENCY_CODE.test(currencyCode) ? null : "Trag den Code der Währung mit drei Buchstaben ein, etwa USD.",
     exchangeRate: foreign && f.exchangeRate.trim() && rate === null ? "Trag den Kurs als Zahl ein, etwa 1,0812." : null,
     serviceTo: leistungsendeFehler(f.serviceFrom, f.serviceTo),
+    // Wie das Schema des Servers; zu sehen ist das Häkchen nur, wo es gilt, offen bleibt die Grenze von 60 Teilleistungen
+    teilleistungen13b:
+      f.teilleistungen13b && teilleistungenWaehlbar(f.reverseCharge, f.serviceFrom, f.serviceTo, foreign, figures.gross)
+        ? teilleistungenProblem({ reverseCharge: f.reverseCharge, von: f.serviceFrom, bis: f.serviceTo })
+        : null,
     ...Object.fromEntries(
       rows.flatMap((r, i) => [
         [
@@ -177,6 +183,8 @@ export function documentInput(f: DocumentFields, figures: DocumentFigures, split
     // Der Satz, dem der Haken gilt: Der Server hält den Haken nur für ihn (average-rate-confirmation.ts)
     averageTaxRate: f.confirmedRate,
     reverseCharge: f.reverseCharge,
+    // Ausgeblendet gilt das Häkchen nicht, auch wenn es vorher gesetzt war (#2182)
+    teilleistungen13b: teilleistungenWaehlbar(f.reverseCharge, f.serviceFrom, f.serviceTo, foreign, gross) && f.teilleistungen13b,
     currency: figures.currencyCode,
     exchangeRate: foreign ? kursFuerSpeichern(f) : null,
     exchangeRateDate: foreign && exchangeRate.trim() && f.exchangeRateDate ? f.exchangeRateDate : null,

@@ -98,6 +98,8 @@ function useSteuerFields(doc: Detail["document"], issues: Detail["issues"], rate
     ),
   );
   const [reverseCharge, setReverseCharge] = useState<SelfAssessedTax | null>(doc.reverseCharge ?? null);
+  // Teilleistungen je Monat bei § 13b mit EU-Leistung (#2182); geschickt wird es nur, wo es gilt (teilleistungenWaehlbar)
+  const [teilleistungen13b, setTeilleistungen13b] = useState(doc.teilleistungen13b);
   const [currency, setCurrency] = useState(doc.currency);
   const [exchangeRate, setExchangeRate] = useState(doc.exchangeRate ? formatExchangeRate(doc.exchangeRate) : "");
   const [exchangeRateDate, setExchangeRateDate] = useState(doc.exchangeRateSource === "ust" ? "" : (doc.exchangeRateDate ?? ""));
@@ -117,6 +119,8 @@ function useSteuerFields(doc: Detail["document"], issues: Detail["issues"], rate
     setConfirmedRate,
     reverseCharge,
     setReverseCharge,
+    teilleistungen13b,
+    setTeilleistungen13b,
     currency,
     setCurrency,
     exchangeRate,

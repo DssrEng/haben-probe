@@ -1,5 +1,5 @@
 {
-  "id": "c86ee242-6140-497e-96af-48274e3d53d4",
+  "id": "f62b2a13-8bdf-459e-9acd-dd438aa1ba07",
   "prevId": "97aeb5d9-6a8a-422d-8e02-31f88162476b",
   "version": "7",
   "dialect": "postgresql",
@@ -6513,8 +6513,8 @@
           "notNull": true,
           "default": false
         },
-        "average_tax_rate_applies": {
-          "name": "average_tax_rate_applies",
+        "teilleistungen_13b": {
+          "name": "teilleistungen_13b",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

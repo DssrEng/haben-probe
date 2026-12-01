@@ -2,20 +2,24 @@ import { passkey } from "@better-auth/passkey";
 import { APIError, betterAuth, type BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { count } from "drizzle-orm";
-import { INVITATION_HEADER, accountState, claimInvitation, linkInvitation, loginMethod, openInvitation, recordLogin } from "./anmeldung.ts";
+import { INVITATION_HEADER, claimInvitation, linkInvitation, openInvitation } from "./anmeldung.ts";
 import { limitAuthBody } from "./body-limit.ts";
-import { atomicAuthCallback, authDatabase, authDatabaseProxy, authTransaction, passwordChangeTransaction } from "./auth-transaction.ts";
+import { atomicAuthCallback, authDatabase, authDatabaseProxy, passwordChangeTransaction } from "./auth-transaction.ts";
 import { changePasswordRequest } from "./change-password.ts";
+import { PASSWORD_LOGIN_PATH, passkeyMinimumResponse, passwordLoginRequest } from "./passwort-anmeldung.ts";
 import { schema } from "./db/index.ts";
 import { env } from "./env.ts";
 import { oidcProvider, withoutProviderTokens } from "./oidc.ts";
 import { checkSetupCode } from "./setup-code.ts";
-import { confirmSsoSession, requireGrantedProof, revokeRejectedIdentity } from "./sso-callback.ts";
+import { requireGrantedProof, revokeRejectedIdentity } from "./sso-callback.ts";
 import { modeStartupProblem } from "./sso-mode.ts";
 import { enforceMode, LOCAL_AUTH_PATHS, ssoOnly } from "./sso-policy.ts";
 import { PASSWORT_MIN } from "../lib/passwort.ts";
+import { sessionHooks } from "./auth-session.ts";
+import { prepareTwoFactor, twoFactorAuthRequest } from "./two-factor-request.ts";
 
 const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
 
@@ -56,18 +60,25 @@ function createAuth() {
         ssoRole: { type: "string", input: false, required: false },
         ssoCheckedAt: { type: "date", input: false, required: false },
         ssoExpiresAt: { type: "date", input: false, required: false },
+        twoFactorVerified: { type: "boolean", input: false, required: false, defaultValue: false },
       },
     },
     // Nur die erste Zeile der festen Meldung: Argumente und Folgezeilen können SQL-Parameter und Sitzungstokens enthalten
     logger: { level: "error", log: (_level, message) => console.error(`Better Auth: ${message.split("\n")[0]!.slice(0, 200)}`) },
     // Better-Call würde ungefangene Adapterfehler trotz deaktiviertem Logger samt SQL-Parametern ausgeben.
     onAPIError: { throw: true },
-    plugins: [...oidcProvider(), ...(sso ? [] : [passkey({ rpID: baseUrl.hostname, rpName: "Haben", origin: baseUrl.origin })]), tanstackStartCookies()],
+    plugins: [
+      ...oidcProvider(),
+      ...(sso ? [] : [passkey({ rpID: baseUrl.hostname, rpName: "Haben", origin: baseUrl.origin }), twoFactor({ issuer: "Haben" })]),
+      tanstackStartCookies(),
+    ],
     user: {
       // Rolle und Sperre setzt nur der Server (Hooks unten, Modul zugang), nie die Anfrage
       additionalFields: {
         role: { type: "string", input: false, required: false },
         lockedAt: { type: "date", input: false, required: false },
+        // Für die Oberfläche in der Sitzung; schalten nur über PASSWORD_LOGIN_PATH (passwort-anmeldung.ts) oder Zugänge
+        passwordLoginDisabledAt: { type: "date", input: false, required: false },
       },
     },
     ...authHooks(sso),
@@ -79,6 +90,7 @@ function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHoo
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         await enforceMode(ctx);
+        await prepareTwoFactor(ctx);
         if (ctx.path === "/change-password") {
           if (!passwordChangeTransaction() || ctx.body?.revokeOtherSessions !== true) {
             throw forbidden("Beim Passwortwechsel müssen die anderen Sitzungen abgemeldet werden.");
@@ -129,26 +141,7 @@ function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHoo
           },
         },
       },
-      session: {
-        create: {
-          before: async (session, ctx) => {
-            if (sso) {
-              if (!ctx?.path?.startsWith("/callback/")) throw forbidden("Eine Anmeldung ist nur über SSO möglich.");
-              return { data: { ...session, ...(await confirmSsoSession(session.userId)) } };
-            }
-            // Ein gesperrter Zugang bekommt keine Sitzung, auch nicht mit Passkey
-            const state = await accountState(session.userId, authDatabase());
-            if (!state?.role || state.locked) throw forbidden("Dieser Zugang ist gesperrt.");
-            return { data: { ...session, oidcIssuer: null, ssoRole: null, ssoCheckedAt: null, ssoExpiresAt: null } };
-          },
-          // Jede Anmeldung steht im Audit-Log, mit der wirksamen Rolle und Art
-          after: async (session, ctx) => {
-            if (ctx?.path === "/change-password") return;
-            const role = sso ? (session as { ssoRole?: string }).ssoRole : (await accountState(session.userId, authDatabase()))?.role;
-            if (role === "inhaber" || role === "steuerberatung") await recordLogin(session.userId, role, loginMethod(ctx?.path), authTransaction());
-          },
-        },
-      },
+      session: sessionHooks(sso),
     },
   };
 }
@@ -193,9 +186,11 @@ async function handleAuthRequest(request: Request): Promise<Response> {
   if (ssoOnly() && path === "/api/auth/callback/oidc") {
     return atomicAuthCallback(() => current.handler(request), { errorUrl: loginUrl, afterRejection: revokeRejectedIdentity });
   }
-  if (!ssoOnly() && request.method === "POST" && path.replace(/\/+$/, "") === "/api/auth/change-password") {
-    return changePasswordRequest(current, request);
-  }
+  const localPost = !ssoOnly() && request.method === "POST" ? path.replace(/\/+$/, "") : null;
+  if (localPost === "/api/auth/change-password") return changePasswordRequest(current, request);
+  if (localPost === PASSWORD_LOGIN_PATH) return passwordLoginRequest(current, request);
+  if (localPost === "/api/auth/passkey/delete-passkey") return passkeyMinimumResponse(() => current.handler(request));
+  if (localPost?.startsWith("/api/auth/two-factor/")) return twoFactorAuthRequest(current, request);
   return current.handler(request);
 }
 
