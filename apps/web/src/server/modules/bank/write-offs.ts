@@ -167,7 +167,7 @@ async function rechnungAusbuchen(
     throw new BankError(
       korrekturen.length > 0
         ? `Rechnung ${invoice.number} ist nach den offenen Korrekturen nur noch über ${formatEuro(rest)} offen; mehr lässt sich nicht ausbuchen.`
-        : `Rechnung ${invoice.number} ist nur noch über ${open / 100} € offen.`,
+        : `Rechnung ${invoice.number} ist nur noch über ${formatEuro(open)} offen.`,
     );
   }
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;

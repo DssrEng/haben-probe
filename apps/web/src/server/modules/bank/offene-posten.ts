@@ -124,10 +124,18 @@ export async function restMixeNachKorrekturen(
   return mixe;
 }
 
-/** Der offene Teil einer Korrektur je Satz, wie eine Zahlung über ihren Mix verteilt (paidTaxShares); ganz offen: die Korrektur */
+/**
+ * Der offene Teil einer Korrektur je Satz: die Korrektur minus ihr erledigter Teil, wie eine Zahlung über ihren Mix verteilt
+ * (paidTaxShares); ganz offen: die Korrektur. Als Ergänzung gerechnet, nicht für sich gerundet, damit offener und erledigter
+ * Teil je Satz genau die Korrektur ergeben; sonst minderte die Ausbuchung einen Satz um einen Cent zu viel (#2136)
+ */
 function offenerTeil(korrektur: InvoiceTotals, open: number): InvoiceTotals {
   if (open === korrektur.gross) return korrektur;
-  const taxes = paidTaxShares(korrektur, open).map((s) => ({ rate: s.rate, base: s.base, tax: s.tax }));
+  const erledigt = paidTaxShares(korrektur, korrektur.gross - open);
+  const taxes = korrektur.taxes.map((t) => {
+    const weg = erledigt.find((s) => s.rate === t.rate);
+    return { rate: t.rate, base: t.base - (weg?.base ?? 0), tax: t.tax - (weg?.tax ?? 0) };
+  });
   const net = taxes.reduce((sum, t) => sum + t.base, 0);
   const tax = taxes.reduce((sum, t) => sum + t.tax, 0);
   return { net, tax, gross: net + tax, taxes };

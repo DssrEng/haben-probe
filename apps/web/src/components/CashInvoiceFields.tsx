@@ -126,7 +126,8 @@ export function CashInvoiceFields({
       )}
       {rest > 0 && parsed !== null && parsed > 0 && invoice.offeneKorrektur && (
         <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
-          Eine offene Korrektur mindert den Rest; als Skonto ausbuchen geht er hier nicht. Verrechne die Korrektur oder buche den Rest an der Rechnung aus.
+          Eine offene Korrektur mindert den Rest; als Skonto ausbuchen geht er hier nicht. Verrechne an der Rechnung die Korrektur und buche dort aus, was
+          danach noch offen ist.
         </p>
       )}
       {rest > 0 && parsed !== null && parsed > 0 && !invoice.offeneKorrektur && (
