@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v7
         continue-on-error: true
         with:
-          repository: thomas-baumeister/haben-normen
+          repository: Speicherstadt/haben-normen
           path: normen-spiegel
           persist-credentials: false
       # Welche Normen der letzte Lauf desselben Branches mit Stand nicht erreicht hat; ohne Artefakt oder wenn die API
