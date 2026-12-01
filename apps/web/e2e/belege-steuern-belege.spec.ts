@@ -566,10 +566,15 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   expect((await gespeichert).ok()).toBe(true);
   await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeDisabled();
-  // Altbestand: Die bisherige Maske erlaubte, selbst geschuldete Steuer manuell auf 0 zu setzen.
+  // Altbestand: Die bisherige Maske erlaubte, selbst geschuldete Steuer manuell auf 0 zu setzen. Erst wenn die Seite
+  // nach dem Speichern nichts mehr schreibt, und neu geladen erst, wenn die 0 gelesen wird: Sonst lädt das Formular
+  // noch die alte Steuer und gilt nicht als ungespeichert (Wackler in der CI, #2305)
+  await page.waitForLoadState("networkidle");
+  const id = page.url().split("/").pop()!;
   const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
-    await sql`update document_amounts set tax = 0 where document_id = ${page.url().split("/").pop()!}`;
+    await sql`update document_amounts set tax = 0 where document_id = ${id}`;
+    await expect.poll(async () => (await sql`select tax from document_amounts where document_id = ${id}`).map((r) => r.tax)).toEqual([0]);
   } finally {
     await sql.end();
   }
