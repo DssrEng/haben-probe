@@ -86,7 +86,7 @@ Bei gleichnamigen verknüpften Kontakten und bei **Erneut abrufen** ergänzt Hab
 Sonst bleibt alles, wie es ist, und der Abruf nennt Kontakt und Grund:
 
 - **Der Kontakt hat schon eine andere Nummer:** Entscheide unter **Kontakte**, welche gilt.
-- **Die Nummer gehört in Haben einem anderen Kontakt oder liegt außerhalb des Bereichs:** Haben nimmt sie auch im Formular nicht an. Kläre mit der Steuerberatung, welche Nummer der Kontakt bekommt.
+- **Die Nummer gehört in Haben einem anderen Kontakt oder liegt außerhalb des Bereichs:** Nummern außerhalb des Bereichs oder aktuell an einem anderen Kontakt nimmt Haben auch im Formular nicht an; eine nur früher vergebene Nummer übernimmt der Abruf nicht automatisch, sie lässt sich unter **Kontakte** aber noch von Hand eintragen. Kläre mit der Steuerberatung, welche Nummer der Kontakt bekommt.
 - **Nummern gelöschter Kontakte:** sevDesk nennt sie ohne Kontakt, nur mit dem Namen. Haben hält sie nicht frei und nennt sie im Abruf; vergibt Haben später eine davon neu, kläre das mit der Steuerberatung.
 
 ### Wie sevDesk-Belege abgebildet werden
