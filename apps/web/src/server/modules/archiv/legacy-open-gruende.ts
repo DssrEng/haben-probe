@@ -30,8 +30,9 @@ export const LISTED_TYPES = new Set([...SALES, ...PURCHASES, ...CREDIT_NOTES, "s
 /**
  * Was weder Einnahme noch Ausgabe ist, ist kein offener Posten: Als Beleg übernommen, zählte etwa eine Privatentnahme bei der
  * Zahlung als Betriebsausgabe (§ 4 Abs. 1 Satz 2, § 12 Nr. 1 EStG), die Tilgung eines Darlehens ebenso. Die Zahlung ordnet man
- * im Bankabgleich der passenden Art zu. Wie im Abgleich (legacyNeutralKind) nach Rechtsform: Im Einzelunternehmen ist die
- * Gewerbesteuer Betriebsausgabe, in GmbH und UG sind Steuern vom Einkommen und das Konto des Gesellschafters neutral.
+ * im Bankabgleich der passenden Art zu. Wie im Abgleich (legacyNeutralKind) nach Rechtsform: In GmbH und UG sind Steuern vom
+ * Einkommen und das Konto des Gesellschafters neutral; im Einzelunternehmen ist die Gewerbesteuer keine Betriebsausgabe
+ * (§ 4 Abs. 5b EStG, siehe ownerTaxBlocker).
  */
 const NEUTRAL_REASONS: Record<LegacyNeutralKind, (direction: LegacyVoucher["direction"]) => string> = {
   privat: (direction) =>
@@ -128,7 +129,6 @@ export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string 
   if (voucher.taxes.some((t) => ![1900, 700, 0].includes(t.rate))) return "Steuersatz, den Haben nicht kennt";
   // Negativ nur als Gutschrift eines Lieferanten; die eines Kunden sperrt schon typeBlocker
   if (effectiveGross === 0 || (effectiveGross < 0 && voucher.direction !== "ausgabe")) return "Betrag nicht positiv";
-  // Nur Gutschriften: Eine Eingangsrechnung mit Minuszeile in einem anderen Satz war vorher übernehmbar und bleibt es
   // Dateistand (#345): ein fehlendes XML neben dem PDF blockiert ebenso, das XML einer E-Rechnung ist das Original
   // Ein fehlender Anhang oder ein fehlgeschlagener Abruf blockiert auch neben einer anderen Datei, etwa einem weiteren Anhang aus Lexoffice oder einer
   // später in sevDesk genannten Datei (#472): Unvollständig Abgerufenes übernimmt Haben nicht ohne Rückfrage (Konventionen, „Umzüge“)
