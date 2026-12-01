@@ -3,7 +3,6 @@ import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
 import { entnahmeQuellen } from "./entnahme-quellen.ts";
 import { vorsteuerAusBelegen } from "./vorsteuer-belege.ts";
 import { kennzahlenDerVoranmeldung } from "./umsaetze-nach-leistung.ts";
-import { NACH_RECHNUNGSDATUM } from "./umsatz-quellen-kontext.ts";
 import { ausbuchungsQuellen, rechnungsQuellen } from "./umsatz-quellen-rechnungen.ts";
 import { bareinnahmeQuellen, direktKategorieQuellen } from "./umsatz-quellen-ohne-rechnung.ts";
 import { anzahlungsQuellen, zahlungsQuellenBeiIst } from "./umsatz-quellen-zahlungen.ts";
@@ -60,8 +59,6 @@ export interface IgErwerbSource extends InputTaxSource {
   /** Davon als Vorsteuer abziehbar (Kz 61): betrieblicher Teil */
   deductible: Cents;
 }
-
-export { NACH_RECHNUNGSDATUM };
 
 /**
  * Kennzahlen der Voranmeldung aus dem Journal (#542, #1116, docs/adr/journal-als-quelle.md). Die Listen (revenue,
