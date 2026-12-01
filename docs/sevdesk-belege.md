@@ -142,6 +142,16 @@ Den Stand in sevDesk rechnet Haben aus den archivierten [Bankumsätzen](#bankums
 
 Bei GmbH und UG steht der bestätigte oder festgelegte Anfangsbestand danach in der [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) zum Tag nach dem Stichtag als Vorschlag: Banken auf das Bankkonto (SKR03 1200, SKR04 1800), Zahlungsdienstleister auf ihr Verrechnungskonto, gegen 9000 Saldenvorträge; private Konten nicht, ihr Geld gehört nicht der Gesellschaft. **In die Buchung übernehmen** ergänzt das Formular, schon getippte Zeilen bleiben; steht ein vorgeschlagenes Bankkonto schon von Hand darin, übernimmt Haben nichts und nennt das Konto. Heben sich die Bestände auf, fehlt die Zeile auf 9000; gebucht wird erst mit **Buchen**. Konten ohne Entscheidung nennt der Vorschlag, statt sie zu übernehmen; ebenso Konten, deren Bestand zu einem anderen Stichtag bestätigt ist als dem der Eröffnung (bestätigt zum X, Eröffnung zum Y). Steht zu dem Tag schon eine Eröffnung, etwa aus dem DATEV-Stapel, entfällt der Vorschlag.
 
+## Tags, Kontaktfelder und Verlauf
+
+Haben hat noch keine Tags, keine eigenen Kontaktfelder und keine Notizen am Kontakt ([#2377](https://github.com/Speicherstadt/haben/issues/2377), [#2378](https://github.com/Speicherstadt/haben/issues/2378)). Damit nichts verloren geht, archiviert der Abruf sie unverändert, ohne Wirkung auf Buchung und Steuer; eine spätere Funktion kann sie über die Kennung in sevDesk nachziehen.
+
+- **Tags** (`GET /Tag`, `GET /TagRelation`) an Rechnungen, Gutschriften, Belegen, Aufträgen und Kontakten. Die Belegansicht im Archiv nennt sie unter der Kategorie, der Jahresexport in der Spalte „Tags“ von `lexoffice/belege.csv` und `sevdesk/auftraege.csv`.
+- **Eigene Kontaktfelder** (`GET /ContactCustomField` mit dem Namen aus `GET /ContactCustomFieldSetting`). Der Jahresexport enthält den Stand des letzten Abrufs in `sevdesk/kontaktfelder.csv`. Gebaut nach der [OpenAPI](https://api.sevdesk.de/openapi.yaml), an einem Konto mit eigenen Feldern nicht geprüft.
+- **Verlauf** (Reiter „Verlauf“ in sevDesk, `GET /Feed`, in der OpenAPI nicht beschrieben): Notizen mit Zeit und Text und die Einträge, die sevDesk selbst schreibt, etwa „als neue Organisation hinzugefügt“ oder Statuswechsel eines Belegs. Notizen von Personen tragen den Typ 1; die übrigen Typen haben einen festen Text, eine Statusnummer oder einen Betrag. Eine nach dem Abruf bearbeitete Notiz kommt beim nächsten Abruf als weitere Fassung dazu, die frühere bleibt; eine gelöschte bleibt im Archiv. Der Jahresexport enthält den Verlauf des Jahres in `sevdesk/verlauf.csv` und die Notizen an Kontakten je Kontakt als Text in `sevdesk/kontaktnotizen.txt`.
+
+Kennt sevDesk einen der Endpunkte nicht, fehlt der Teil still; scheitert ein Abruf, nennt ihn der Fortschritt, und der Umzug läuft weiter.
+
 ## Dateistand
 
 Fehlt einem Beleg eine Datei, hält Haben fest, warum. Fortschritt, Belegliste, Belegansicht, Abgleich und Jahresexport zeigen den Stand ([#345](https://github.com/Speicherstadt/haben/issues/345)):

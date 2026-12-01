@@ -55,6 +55,7 @@ Füge den Token ein und klicke „Prüfen und speichern“. Haben fragt damit di
 9. **Fehlende und neue Dateien:** Zu früher übernommenen Belegen holt jeder Abruf die Dateien noch einmal, deren Abruf fehlgeschlagen war, und hängt sie an denselben Beleg. Nennt sevDesk an einem Beleg eine Datei, die Haben noch nicht hat, weil sie erst nach dem ersten Abruf hochgeladen wurde, hängt der Abruf sie zusätzlich an, auch an einen als „ohne Datei“ bestätigten Beleg. Die Belegansicht zeigt sie als nachgeladen, siehe [Dateistand](sevdesk-belege.md#dateistand).
 10. **Bankumsätze:** alle Umsätze aller Zahlungskonten, nur ins Archiv, siehe [Bankumsätze](sevdesk-belege.md#bankumsätze).
 11. **Wiederkehrende Rechnungen:** die Vorlagen mit ihren Positionen, als pausierte [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen), siehe [unten](#wiederkehrende-rechnungen).
+12. **Tags, eigene Kontaktfelder und Verlauf:** nur ins Archiv, siehe [Tags, Kontaktfelder und Verlauf](sevdesk-belege.md#tags-kontaktfelder-und-verlauf).
 
 Haben ruft die PDFs mit `preventSendBy=true` ab; der Abruf markiert also keine Rechnung als versendet. Die Antwort der API wird je Beleg samt Positionen gespeichert, zum Nachweis.
 

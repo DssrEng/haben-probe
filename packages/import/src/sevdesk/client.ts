@@ -16,15 +16,20 @@ import {
   sevCommunicationWaySchema,
   sevContactAddressSchema,
   sevContactSchema,
+  sevContactCustomFieldSchema,
+  sevContactCustomFieldSettingSchema,
   sevCreditNoteSchema,
   sevDocumentPosSchema,
   sevDocumentSchema,
   type sevFileBodySchema,
+  sevFeedSchema,
   sevFileResponseSchema,
   sevInvoiceSchema,
   sevOrderSchema,
   sevPartSchema,
   sevRelatedObjectsResponseSchema,
+  sevTagRelationSchema,
+  sevTagSchema,
   sevUnitySchema,
   sevVoucherPosSchema,
   sevVatReportSchema,
@@ -38,13 +43,18 @@ import {
   type SevCommunicationWay,
   type SevContact,
   type SevContactAddress,
+  type SevContactCustomField,
+  type SevContactCustomFieldSetting,
   type SevCreditNote,
   type SevDocument,
   type SevDocumentPos,
+  type SevFeed,
   type SevFile,
   type SevInvoice,
   type SevOrder,
   type SevPart,
+  type SevTag,
+  type SevTagRelation,
   type SevUnity,
   type SevVatReport,
   type SevTaxSet,
@@ -242,6 +252,31 @@ export class SevdeskClient {
   /** Einheiten, feste von sevDesk und eigene; Artikel nennen sie nur als ID */
   unities(): AsyncGenerator<SevUnity> {
     return this.#pages("/Unity", {}, sevUnitySchema);
+  }
+
+  /** Tags; welche an welchem Objekt hängen, liefert tagRelations() */
+  tags(): AsyncGenerator<SevTag> {
+    return this.#pages("/Tag", {}, sevTagSchema);
+  }
+
+  /** Zuordnungen von Tags an Objekte, ohne embed: mit embed=tag,object bricht sevDesk an einem gelöschten Beleg mit 404 ab */
+  tagRelations(): AsyncGenerator<SevTagRelation> {
+    return this.#pages("/TagRelation", {}, sevTagRelationSchema);
+  }
+
+  /** Werte eigener Kontaktfelder */
+  contactCustomFields(): AsyncGenerator<SevContactCustomField> {
+    return this.#pages("/ContactCustomField", {}, sevContactCustomFieldSchema);
+  }
+
+  /** Eigene Kontaktfelder: Name und Beschreibung */
+  contactCustomFieldSettings(): AsyncGenerator<SevContactCustomFieldSetting> {
+    return this.#pages("/ContactCustomFieldSetting", {}, sevContactCustomFieldSettingSchema);
+  }
+
+  /** Verlauf aller Objekte (GET /Feed, nicht in der OpenAPI): Notizen und Einträge des Systems */
+  feed(): AsyncGenerator<SevFeed> {
+    return this.#pages("/Feed", {}, sevFeedSchema);
   }
 
   orders(): AsyncGenerator<SevOrder> {
