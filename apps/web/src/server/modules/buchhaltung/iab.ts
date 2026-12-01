@@ -47,6 +47,10 @@ export async function iabBestand(q: Db | Tx = db, bisJahr?: number) {
     .orderBy(asc(abzug.jahr), asc(abzug.createdAt));
 }
 
+function offenerIabBestand(bestand: Awaited<ReturnType<typeof iabBestand>>, jahr: number): number {
+  return bestand.filter((row) => row.jahr >= jahr - 3 && row.jahr <= jahr && row.geprueft).reduce((sum, row) => sum + row.offen, 0);
+}
+
 async function iabOffenesJahr(tx: Tx, jahr: number): Promise<void> {
   // Dieselbe Sperre wie der Jahresabschluss, damit kein Abschluss dazwischenkommt.
   await tx.execute(sql`select haben_lock_audit_chain()`);
@@ -64,7 +68,7 @@ export async function iabErfassen(actor: string, input: z.input<typeof iabErfass
     if (entwurfId && !bestand.some((row) => row.id === entwurfId && !row.geprueft && row.art === "neu" && row.jahr === data.jahr)) {
       throw new IabError("Der IAB-Entwurf wurde nicht gefunden oder bereits geprüft.");
     }
-    const offen = bestand.filter((row) => row.jahr >= data.jahr - 3 && row.jahr <= data.jahr && row.geprueft).reduce((sum, row) => sum + row.offen, 0);
+    const offen = offenerIabBestand(bestand, data.jahr);
     const grenze = altbestand ? null : iabAbzug(data.gewinn, data.bestandVollstaendig ? offen : null, data.kosten);
     if (!altbestand && (data.betrag > Math.floor(data.kosten / 2) || (grenze !== null && data.betrag > grenze))) {
       throw new IabError("Der Abzug überschreitet die Kosten-, Gewinn- oder Bestandsgrenze nach § 7g EStG.");
@@ -76,6 +80,19 @@ export async function iabErfassen(actor: string, input: z.input<typeof iabErfass
       geprueft: altbestand || grenze !== null,
     };
     const [row] = entwurfId ? await tx.update(abzug).set(values).where(eq(abzug.id, entwurfId)).returning() : await tx.insert(abzug).values(values).returning();
+    if (values.geprueft) {
+      // Ein rückdatierter Abzug darf auch die Grenze schon geprüfter Folgejahre nicht verletzen.
+      const folgejahre = new Set(
+        bestand
+          .filter((eintrag) => eintrag.geprueft && eintrag.art === "neu" && eintrag.jahr > data.jahr && eintrag.jahr <= data.jahr + 3)
+          .map(({ jahr }) => jahr),
+      );
+      for (const jahr of folgejahre) {
+        if (offenerIabBestand(await iabBestand(tx, jahr), jahr) > 20_000_000) {
+          throw new IabError(`Der Abzug überschreitet die IAB-Bestandsgrenze für ${jahr} nach § 7g EStG.`);
+        }
+      }
+    }
     return row!;
   });
 }

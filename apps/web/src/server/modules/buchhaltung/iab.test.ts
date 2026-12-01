@@ -21,6 +21,15 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
     await sql?.end();
   });
 
+  it("verhindert eine Überschreitung der Bestandsgrenze durch nachträgliche Erfassung eines Vorjahres", async () => {
+    const eingabe = { art: "neu" as const, gewinn: 10_000_000, bestandVollstaendig: true };
+    await iab.iabErfassen("test-user", { ...eingabe, jahr: 2025, betrag: 18_000_000, kosten: 36_000_000 });
+    await expect(iab.iabErfassen("test-user", { ...eingabe, jahr: 2024, betrag: 3_000_000, kosten: 6_000_000 })).rejects.toThrow("Bestandsgrenze für 2025");
+    expect(await iab.iabErfassen("test-user", { ...eingabe, jahr: 2024, betrag: 2_000_000, kosten: 4_000_000 })).toMatchObject({
+      geprueft: true,
+    });
+  });
+
   it("speichert Entwürfe mit offenen Voraussetzungen und übernommene Altbestände", async () => {
     const entwurf = await iab.iabErfassen("test-user", {
       jahr: 2024,
