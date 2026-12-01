@@ -100,6 +100,31 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil je Aufteilungszeile (#2274, Post
     expect((await positionen(id)).filter((p) => p.category !== "privatentnahme").reduce((s, p) => s + p.tax, 0)).toBe(576);
   });
 
+  it("bucht den Prozentpfad: Entnahme brutto, Vorsteuer nur betrieblich", async () => {
+    await reset({ telefon: 40, internet: 25 });
+    const id = await beleg({ splits: TELEFON_INTERNET, amounts: BETRAEGE });
+    const gespeichert = (await documents.getDocument(id))!;
+    expect(documents.bookingIssues(gespeichert.document, gespeichert.amounts, "2026-09-20", gespeichert.positionen)).toEqual([]);
+    await documents.bookDocument(actor, id);
+    const zeilen = await sql`select l.account, l.debit, l.credit, l.tax_code from journal_lines l
+      join journal_entries e on e.id = l.entry_id
+      where e.source_type = 'document' and e.source_id = ${id} and e.reverses_id is null order by l.account`;
+    // Telefon 852 + 162 = 1.014 brutto zu 40 % = 406 (Steuer 65, Netto 341); Internet 3.361 + 639 = 4.000 zu 25 % = 1.000
+    // (Steuer 160, Netto 840). Gebucht: Aufwand 511 + 2.521, Entnahme brutto 341 + 840 + 65 + 160 = 1.406,
+    // Vorsteuer betrieblich 97 + 479 = 576, Verbindlichkeit 4.213 + 801 = 5.014.
+    expect(zeilen).toEqual([
+      { account: "1576", debit: 576, credit: 0, tax_code: "VSt19" },
+      { account: "1600", debit: 0, credit: 5_014, tax_code: null },
+      { account: "1800", debit: 1_406, credit: 0, tax_code: null },
+      { account: "4920", debit: 511, credit: 0, tax_code: "VSt19" },
+      { account: "4925", debit: 2_521, credit: 0, tax_code: "VSt19" },
+    ]);
+    const soll = zeilen.reduce((summe, zeile) => summe + (zeile.debit as number), 0);
+    const haben = zeilen.reduce((summe, zeile) => summe + (zeile.credit as number), 0);
+    expect(soll).toBe(5_014);
+    expect(haben).toBe(5_014);
+  });
+
   it("ein eigener Wert an der Zeile überschreibt die Vorgabe der Firmendaten", async () => {
     await reset({ telefon: 40, internet: 25 });
     const id = await beleg({
