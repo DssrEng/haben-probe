@@ -16,15 +16,16 @@ const anchorPositioning = () =>
  * sein Steuerelement (`role="combobox"`) bekommt einen eigenen `anchor-name`. Ohne Anchor Positioning legt die Messung sie
  * am Fenster an das Feld, neu beim Rollen und wenn sich das Fenster ändert.
  *
- * Ist das Feld ganz aus dem Bild gerollt, auch nur aus dem rollenden Formular eines Dialogs oder dort unter dessen stehende
- * Knopfzeile, meldet `onOutOfView` das, und der Aufrufer schließt die Liste; sonst stünde sie ohne Feld über Titel oder
- * Knopfzeile, und Tab übernähme einen Treffer, den niemand sieht. Das Abschneiden durch rollende Vorfahren misst ein
- * IntersectionObserver, das Verdecken beim Rollen eines solchen Bereichs `hidden`. `position-visibility: anchors-visible`
- * leistet beides im Top-Layer nicht (Chrome 159 lässt die Liste stehen) und blendete nur aus.
+ * Ist das Feld aus einem rollenden Vorfahren gerollt (etwa dem Formular eines Dialogs) oder dort unter dessen stehende
+ * Knopfzeile gerutscht, meldet `onOutOfView` das, und der Aufrufer schließt die Liste; sonst stünde sie ohne Feld über Titel
+ * oder Knopfzeile, und Tab übernähme einen Treffer, den niemand sieht. Das Abschneiden durch rollende Vorfahren messen
+ * IntersectionObserver mit dem jeweiligen Vorfahren als `root`, das Verdecken beim Rollen eines solchen Bereichs `hidden`.
+ * `position-visibility: anchors-visible` leistet beides im Top-Layer nicht (Chrome 159 lässt die Liste stehen) und blendete
+ * nur aus.
  *
- * Rollt das Fenster selbst, zählt Verdecken nicht: `scrollIntoView` auf einem Eintrag der Liste rollt in Chrome das Fenster
- * um das `scroll-padding` von Seitenkopf und Aktionsleiste (Playwright vor jedem Klick, Hilfsmittel beim Ansteuern), und
- * schöbe dabei das Feld unter den Seitenkopf; die Liste schlösse unter dem Klick.
+ * Rollt das Fenster selbst, schließt die Liste nicht: `scrollIntoView` auf einem Eintrag der Liste (Playwright vor jedem
+ * Klick, Hilfsmittel beim Ansteuern) darf das Feld nicht aus dem Bild schieben und die Liste unter dem Klick schließen;
+ * `styles.css` hebt dafür bei offener Liste auch `scroll-padding-block` an `html` auf.
  */
 export function useTopLayer(onOutOfView: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -43,10 +44,16 @@ export function useTopLayer(onOutOfView: () => void) {
     }
     // React zeichnet Effekte im Entwicklungsmodus zweimal; ein zweites showPopover() würfe
     if (!popup.matches(":popover-open")) popup.showPopover();
-    const inView = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting === false) outOfView.current();
+    const observers = scrollAncestors(control).map((root) => {
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry?.isIntersecting === false) outOfView.current();
+        },
+        { root },
+      );
+      observer.observe(control);
+      return observer;
     });
-    inView.observe(control);
     const measure = () => (anchored ? alignAnchored(popup, field) : placeFallback(popup, field));
     // Rollt die Liste selbst, bleibt die Lage; nur Rollen um sie herum verschiebt das Feld. Mit Anchor Positioning folgt
     // die Liste von selbst, nur die Seite wird beim Ändern des Fensters oder der Treffer neu bestimmt
@@ -67,7 +74,7 @@ export function useTopLayer(onOutOfView: () => void) {
     }
     window.addEventListener("resize", measure);
     return () => {
-      inView.disconnect();
+      for (const observer of observers) observer.disconnect();
       content.disconnect();
       control.style.removeProperty("anchor-name");
       window.removeEventListener("scroll", onScroll, { capture: true });
@@ -77,6 +84,25 @@ export function useTopLayer(onOutOfView: () => void) {
     };
   }, [anchor]);
   return ref;
+}
+
+const isScrollable = (overflow: string) => overflow === "auto" || overflow === "scroll";
+
+/**
+ * Rollende Vorfahren des Felds ohne das Fenster selbst (`html`, `body`): Dort kann das Feld aus dem sichtbaren Bereich
+ * gerollt werden, während die Liste in der obersten Ebene stehen bliebe. Das Fenster selbst zählt nicht.
+ */
+export function scrollAncestors(
+  element: Pick<Element, "parentElement">,
+  styleOf: (node: Element) => Pick<CSSStyleDeclaration, "overflowX" | "overflowY"> = getComputedStyle,
+  stopAt: readonly (Element | null)[] = typeof document === "undefined" ? [] : [document.body, document.documentElement],
+): Element[] {
+  const roots: Element[] = [];
+  for (let parent = element.parentElement; parent && !stopAt.includes(parent); parent = parent.parentElement) {
+    const { overflowX, overflowY } = styleOf(parent);
+    if (isScrollable(overflowX) || isScrollable(overflowY)) roots.push(parent);
+  }
+  return roots;
 }
 
 /**

@@ -526,6 +526,10 @@ code { overflow-wrap: anywhere; }
    hier nicht; ohne Anchor Positioning setzt lib/use-top-layer.ts Lage und Höhe am Element */
 .combobox-popup { position: fixed; inset: auto; margin: 0; padding: 0; flex-direction: column; max-height: min(320px, 50dvh); overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; color: inherit; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .combobox-popup:popover-open { display: flex; }
+/* Die offene Liste liegt in der obersten Ebene über Seitenkopf und Aktionsleiste und bleibt ganz im Fenster. Ohne diese
+   Regel rollte Chrome bei `scrollIntoView` auf einem Eintrag oder einer Aktion das Fenster wegen `scroll-padding` an `html`
+   und verschöbe Feld und verankerte Liste unter dem Klick */
+html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
 .combobox-popup [role="listbox"] { padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
 /* Am Feld (anchor-name setzt lib/use-top-layer.ts): darunter, linksbündig, so breit wie das Feld oder breiter (min-width);
    rechtsbündig (data-align="end"), wenn sie breiter ist und rechts nicht passt. Passt sie unten nicht ganz, steht sie
