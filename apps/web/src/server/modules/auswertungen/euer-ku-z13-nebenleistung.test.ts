@@ -65,7 +65,8 @@ describe.skipIf(!testDatabaseUrl)("Belegte USt-Erstattungszinsen nachrichtlich i
     const invoice = await f.invoice("nicht_steuerbar", 25_000, 0);
     const transactionId = await f.transaction(25_000);
     const kind = "invoice";
-    const [allocation] = await sql`insert into allocations (transaction_id, invoice_id, kind, amount) values (${transactionId}, ${invoice}, ${kind}, 25000) returning id`;
+    const [allocation] =
+      await sql`insert into allocations (transaction_id, invoice_id, kind, amount) values (${transactionId}, ${invoice}, ${kind}, 25000) returning id`;
     await f.journal("allocation", allocation!.id as string, [
       { account: "1200", debit: 25_000, credit: 0, taxCode: null },
       { account: "2742", debit: 0, credit: 25_000, taxCode: null },
