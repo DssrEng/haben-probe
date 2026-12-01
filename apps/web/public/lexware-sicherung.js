@@ -17,7 +17,10 @@
  *                            Buchung ohne Beleg (direkt auf einen Bankumsatz gebucht) mit den Bankumsätzen dazu
  *   dateien/<id>/<name>      Original-PDF bzw. E-Rechnungs-XML
  */
-(async () => {
+{
+  // Ein Block statt einer Funktion um alles: Die Hilfen bleiben lokal, auch wenn man das Skript zweimal einfügt, und keine
+  // Funktion wird länger als 80 Zeilen (#770). Der Kommentar oben muss vor der Klammer bleiben: Safari setzt eine Eingabe,
+  // die mit { beginnt und mit } endet, ungeprüft in runde Klammern (WebKit, RuntimeManager.wrapLiteralExpression)
   const FORMAT = "haben-lexware-web";
   const VERSION = 2;
   const PART_LIMIT = 50 * 1024 * 1024;
@@ -28,10 +31,6 @@
   const SALES_TYPES = ["Invoice", "CreditNote", "DownPaymentInvoice"];
   const BOOKKEEPING_TYPES = ["SalesInvoice", "SalesCreditNote", "PurchaseInvoice", "PurchaseCreditNote"];
   const NO_FILE = [204, 400, 404, 406];
-
-  if (!/^app\.lex(ware|office)\.de$/.test(location.hostname)) {
-    throw new Error("Bitte in app.lexware.de ausführen, angemeldet, in der Konsole der Entwicklerwerkzeuge.");
-  }
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const log = (...args) => console.log("[Haben-Sicherung]", ...args);
@@ -351,76 +350,102 @@
 
   // ------------------------------------------------------------------ Ablauf
 
-  const createdAt = new Date().toISOString();
-  const stamp = createdAt.slice(0, 10);
-  log("Kontakte …");
-  const allContacts = await contacts();
-  log(`${allContacts.length} Kontakte. Belegliste …`);
-  const { items, omitted } = await voucherList();
-  log(`${items.length} Belege. Lade Details und Dateien; das dauert etwa ${Math.ceil((items.length * 4 * (PAUSE_MS + 150)) / 60000)} Minuten.`);
-
-  const contactsJson = encoder.encode(JSON.stringify(allContacts));
-  let part = 0;
-  let zip = null;
-  let failed = [];
-  let inPart = 0;
-
-  function startPart() {
-    part += 1;
-    zip = zipWriter();
-    failed = [];
-    inPart = 0;
-    zip.add("kontakte.json", contactsJson);
+  /** Schreibt die ZIP-Teile; der Zustand des laufenden Teils steht in `state`, damit `failed` für alle Aufrufer dasselbe Feld bleibt */
+  function partWriter(contactsJson, createdAt, stamp, omitted) {
+    const state = { part: 0, zip: null, failed: [], inPart: 0 };
+    return {
+      state,
+      startPart() {
+        state.part += 1;
+        state.zip = zipWriter();
+        state.failed = [];
+        state.inPart = 0;
+        state.zip.add("kontakte.json", contactsJson);
+      },
+      finishPart() {
+        const { part, zip, failed, inPart } = state;
+        const manifest = { format: FORMAT, version: VERSION, part, createdAt, origin: location.origin, vouchers: inPart, failed, omitted };
+        zip.add("manifest.json", encoder.encode(JSON.stringify(manifest, null, 2)));
+        const name = `lexware-sicherung-${stamp}-teil-${String(part).padStart(2, "0")}.zip`;
+        download(zip.finish(), name);
+        log(`${name} heruntergeladen (${inPart} Belege).`);
+      },
+    };
   }
 
-  function finishPart() {
-    const manifest = { format: FORMAT, version: VERSION, part, createdAt, origin: location.origin, vouchers: inPart, failed, omitted };
-    zip.add("manifest.json", encoder.encode(JSON.stringify(manifest, null, 2)));
-    const name = `lexware-sicherung-${stamp}-teil-${String(part).padStart(2, "0")}.zip`;
-    download(zip.finish(), name);
-    log(`${name} heruntergeladen (${inPart} Belege).`);
-  }
-
-  startPart();
-  for (const [index, item] of items.entries()) {
-    let result;
-    try {
-      result = await voucher(item);
-    } catch (error) {
-      // Ein Fehler hält den Lauf nicht auf; Haben zeigt den Beleg in der Liste der fehlgeschlagenen an
-      failed.push({ id: item.entityId, type: item.entitySubType, number: item.identificationNumber ?? "", message: String(error?.message ?? error) });
-      log(`Fehler bei ${item.identificationNumber || item.entityId}:`, error);
-      continue;
-    }
-    const size = result.files.reduce((sum, f) => sum + f.bytes.length, 0);
-    if (inPart > 0 && zip.size + size > PART_LIMIT) {
-      finishPart();
-      startPart();
-    }
+  /** Legt einen Beleg mit seinen Dateien im aktuellen Teil ab */
+  function addVoucher(state, item, result) {
     const fileList = [];
     for (const [n, f] of result.files.entries()) {
       const fallback = `${(item.identificationNumber || item.entityId).replace(/[^\w.-]+/g, "_")}-${n + 1}.${f.role === "xml" ? "xml" : "pdf"}`;
       const path = `dateien/${item.entityId}/${n + 1}-${f.filename ?? fallback}`;
-      zip.add(path, f.bytes);
+      state.zip.add(path, f.bytes);
       fileList.push({ path, role: f.role, mimeType: f.mimeType, filename: f.filename });
     }
-    zip.add(`belege/${item.entityId}.json`, encoder.encode(JSON.stringify({ ...result.entry, files: fileList })));
-    inPart += 1;
-    if ((index + 1) % 25 === 0) log(`${index + 1} von ${items.length} Belegen`);
+    state.zip.add(`belege/${item.entityId}.json`, encoder.encode(JSON.stringify({ ...result.entry, files: fileList })));
+    state.inPart += 1;
   }
 
-  let withoutReceipt = [];
-  try {
-    withoutReceipt = await financialVouchers(failed);
-  } catch (error) {
-    // Ohne Bankumsätze fehlen nur die Buchungen ohne Beleg; Haben zeigt das in der Liste der fehlgeschlagenen
-    failed.push({ id: "bankumsaetze", type: "FinancialTransaction", number: "Bankumsätze", message: String(error?.message ?? error) });
-    log("Fehler bei den Bankumsätzen:", error);
+  /** Lädt jeden Beleg und teilt bei PART_LIMIT in neue Teile */
+  async function saveVouchers(items, writer) {
+    const { state } = writer;
+    for (const [index, item] of items.entries()) {
+      let result;
+      try {
+        result = await voucher(item);
+      } catch (error) {
+        // Ein Fehler hält den Lauf nicht auf; Haben zeigt den Beleg in der Liste der fehlgeschlagenen an
+        state.failed.push({ id: item.entityId, type: item.entitySubType, number: item.identificationNumber ?? "", message: String(error?.message ?? error) });
+        log(`Fehler bei ${item.identificationNumber || item.entityId}:`, error);
+        continue;
+      }
+      const size = result.files.reduce((sum, f) => sum + f.bytes.length, 0);
+      if (state.inPart > 0 && state.zip.size + size > PART_LIMIT) {
+        writer.finishPart();
+        writer.startPart();
+      }
+      addVoucher(state, item, result);
+      if ((index + 1) % 25 === 0) log(`${index + 1} von ${items.length} Belegen`);
+    }
   }
-  for (const entry of withoutReceipt) {
-    zip.add(`belege/${entry.list.entityId}.json`, encoder.encode(JSON.stringify({ ...entry, files: [] })));
-    inPart += 1;
+
+  /** Buchungen ohne Beleg (direkt auf einen Bankumsatz gebucht) kommen in den letzten Teil; gibt ihre Anzahl zurück */
+  async function saveWithoutReceipt(state) {
+    let withoutReceipt = [];
+    try {
+      withoutReceipt = await financialVouchers(state.failed);
+    } catch (error) {
+      // Ohne Bankumsätze fehlen nur die Buchungen ohne Beleg; Haben zeigt das in der Liste der fehlgeschlagenen
+      state.failed.push({ id: "bankumsaetze", type: "FinancialTransaction", number: "Bankumsätze", message: String(error?.message ?? error) });
+      log("Fehler bei den Bankumsätzen:", error);
+    }
+    for (const entry of withoutReceipt) {
+      state.zip.add(`belege/${entry.list.entityId}.json`, encoder.encode(JSON.stringify({ ...entry, files: [] })));
+      state.inPart += 1;
+    }
+    return withoutReceipt.length;
   }
-  finishPart();
-  log(`Fertig: ${items.length} Belege und ${withoutReceipt.length} Buchungen ohne Beleg in ${part} Datei(en). Jetzt in Haben unter Archiv › Umzug hochladen.`);
-})();
+
+  // Die Prüfung des Hostnamens steht in der async-Funktion: Sie lehnt die Promise ab, statt beim Einfügen zu werfen
+  (async () => {
+    if (!/^app\.lex(ware|office)\.de$/.test(location.hostname)) {
+      throw new Error("Bitte in app.lexware.de ausführen, angemeldet, in der Konsole der Entwicklerwerkzeuge.");
+    }
+    const createdAt = new Date().toISOString();
+    const stamp = createdAt.slice(0, 10);
+    log("Kontakte …");
+    const allContacts = await contacts();
+    log(`${allContacts.length} Kontakte. Belegliste …`);
+    const { items, omitted } = await voucherList();
+    log(`${items.length} Belege. Lade Details und Dateien; das dauert etwa ${Math.ceil((items.length * 4 * (PAUSE_MS + 150)) / 60000)} Minuten.`);
+
+    const writer = partWriter(encoder.encode(JSON.stringify(allContacts)), createdAt, stamp, omitted);
+    writer.startPart();
+    await saveVouchers(items, writer);
+    const withoutReceipt = await saveWithoutReceipt(writer.state);
+    writer.finishPart();
+    log(
+      `Fertig: ${items.length} Belege und ${withoutReceipt} Buchungen ohne Beleg in ${writer.state.part} Datei(en). Jetzt in Haben unter Archiv › Umzug hochladen.`,
+    );
+  })();
+}
