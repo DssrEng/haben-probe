@@ -31,13 +31,13 @@ describe("fallbackPosition: oben oder unten", () => {
 
 describe("fallbackPosition: Bildschirmtastatur", () => {
   it("rechnet mit dem sichtbaren Teil: Deckt die Tastatur den Platz unter dem Feld, geht die Liste nach oben", () => {
-    const keyboard = { top: 0, bottom: 380 };
+    const keyboard = { top: 0, bottom: 380, left: 0, right: 1280 };
     const position = fallbackPosition({ ...base, height: 220, visible: keyboard, field: field(320) });
     expect(position).toMatchObject({ top: null, bottom: 800 - 320 + GAP, maxHeight: 312 });
   });
 
   it("zählt oben ab dem sichtbaren Teil, wenn er verschoben ist", () => {
-    const position = fallbackPosition({ ...base, height: 900, maxAllowed: 560, visible: { top: 200, bottom: 600 }, field: field(450) });
+    const position = fallbackPosition({ ...base, height: 900, maxAllowed: 560, visible: { top: 200, bottom: 600, left: 0, right: 1280 }, field: field(450) });
     // unten 600 − 490 − 8 = 102, oben 450 − 200 − 8 = 242
     expect(position).toMatchObject({ top: null, maxHeight: 242 });
   });
@@ -50,6 +50,15 @@ describe("fallbackPosition: zur Seite", () => {
 
   it("steht rechtsbündig, wenn sie breiter als das Feld ist und rechts nicht passt", () => {
     expect(fallbackPosition({ ...base, field: field(100, 1100, 120), width: 240 }).left).toBe(1220 - 240);
+  });
+
+  it("richtet sich beim Zoomen nach dem sichtbaren Ausschnitt, nicht nach dem ganzen Fenster", () => {
+    // Ausschnitt x 80 bis 360: linksbündig ab 60 ragte sie links, ab 200 rechts hinaus; rechtsbündig am Feld passt sie
+    const zoom = { top: 0, bottom: 800, left: 80, right: 360 };
+    const position = fallbackPosition({ ...base, visible: zoom, field: field(100, 200, 140), width: 240 });
+    expect(position.left).toBe(340 - 240);
+    // Ragte auch rechtsbündig links hinaus: 8px Abstand zum Rand des Ausschnitts
+    expect(fallbackPosition({ ...base, visible: zoom, field: field(100, 250, 60), width: 260 }).left).toBe(80 + SIDE);
   });
 
   it("hält am linken Rand Abstand, wenn auch rechtsbündig kein Platz ist", () => {

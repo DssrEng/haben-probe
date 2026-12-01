@@ -531,9 +531,9 @@ code { overflow-wrap: anywhere; }
    rechtsbündig (data-align="end"), wenn sie breiter ist und rechts nicht passt. Passt sie unten nicht ganz, steht sie
    darüber; passt sie nirgends ganz, auf der Seite mit mehr Platz bis kurz vor den Fensterrand: --option-list-fill verlangt
    dafür mindestens die Hälfte des Platzes neben dem Feld. Chrome probiert höchstens fünf Ausweichlagen und stürzt bei
-   „flip-block flip-inline“ ab, deshalb wählt die Seite das Skript. Rollt das Feld ganz aus dem Bild, schließt
+   „flip-block flip-inline“ ab, deshalb wählt die Seite das Skript. Ist vom Feld nichts mehr zu sehen, schließt
    die Liste (lib/use-top-layer.ts) */
-@supports (anchor-name: --a) and (position-try-fallbacks: flip-block) {
+@supports (anchor-name: --a) and (position-area: block-end span-inline-end) and (position-try-fallbacks: flip-block) {
   .combobox-popup {
     position-area: block-end span-inline-end;
     width: anchor-size(width);

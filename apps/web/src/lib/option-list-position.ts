@@ -28,28 +28,37 @@ export interface FallbackPosition {
 
 /**
  * Steht die Liste rechtsbündig am Feld? Nur wenn sie breiter ist als das Feld und linksbündig über den rechten Rand ragte,
- * etwa die Steuersätze am schmalen Feld des Belegs. Gilt für beide Wege; mit Anchor Positioning setzt `useTopLayer` danach
- * `data-align="end"`, weil Chrome höchstens fünf Ausweichlagen probiert und die senkrechten sie schon brauchen.
+ * etwa die Steuersätze am schmalen Feld des Belegs. `right` ist der rechte Rand des sichtbaren Teils. Gilt für beide Wege;
+ * mit Anchor Positioning setzt `useTopLayer` danach `data-align="end"`, weil Chrome höchstens fünf Ausweichlagen probiert
+ * und die senkrechten sie schon brauchen.
  */
-export const alignsEnd = (field: Edges, width: number, viewportWidth: number) => width > field.right - field.left && field.left + width > viewportWidth - SIDE;
+export const alignsEnd = (field: Edges, width: number, right: number) => width > field.right - field.left && field.left + width > right - SIDE;
+
+/** Der sichtbare Teil des Fensters, in dessen Koordinaten; beim Zoomen am Handy nur ein Ausschnitt */
+export interface Visible {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
 
 /**
  * Wohin die Liste aufklappt. `field` ist der Rahmen des Felds, `height` die Höhe des Inhalts der Liste, `maxAllowed` die
  * Obergrenze aus dem CSS (etwa 560px oder 70dvh) und `width` die Breite der Liste, mindestens die des Felds. `viewport`
- * ist das Fenster, an dem `position: fixed` misst; `visible` der Teil davon, den man sieht, ohne Bildschirmtastatur
- * (`visualViewport`), ohne Angabe das ganze Fenster.
+ * ist das Fenster, an dem `position: fixed` misst; `visible` der Teil davon, den man sieht, ohne Bildschirmtastatur und
+ * beim Zoomen nur der Ausschnitt (`visualViewport`), ohne Angabe das ganze Fenster.
  */
 export function fallbackPosition({
   field,
   viewport,
-  visible = { top: 0, bottom: viewport.height },
+  visible = { top: 0, bottom: viewport.height, left: 0, right: viewport.width },
   height,
   maxAllowed,
   width,
 }: {
   field: Edges;
   viewport: { width: number; height: number };
-  visible?: { top: number; bottom: number };
+  visible?: Visible;
   height: number;
   maxAllowed: number;
   width: number;
@@ -59,11 +68,11 @@ export function fallbackPosition({
   const wanted = Math.min(height, maxAllowed);
   // Erst ganz unten, dann ganz oben; passt sie nirgends ganz, auf der Seite mit mehr Platz
   const upward = wanted > below && (wanted <= above || above > below);
-  const right = alignsEnd(field, width, viewport.width);
+  const right = alignsEnd(field, width, visible.right);
   return {
     top: upward ? null : field.bottom + GAP,
     bottom: upward ? viewport.height - field.top + GAP : null,
-    left: right ? Math.max(SIDE, field.right - width) : field.left,
+    left: right ? Math.max(visible.left + SIDE, field.right - width) : field.left,
     maxHeight: Math.max(0, Math.floor(Math.min(maxAllowed, upward ? above : below))),
   };
 }

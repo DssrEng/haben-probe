@@ -82,7 +82,7 @@ for (const modus of ["hell", "dunkel"] as const) {
   }
 }
 
-test("Rollen bei offener Liste: Sie folgt dem Feld und schließt, wenn es ganz aus dem Dialog rollt; Tab übernimmt dann nichts", async ({ page }) => {
+test("Rollen bei offener Liste: Sie folgt dem Feld und schließt, wenn es hinter der Knopfzeile verschwindet; Tab übernimmt dann nichts", async ({ page }) => {
   await page.setViewportSize(NIEDRIG.desktop);
   const { feld, formular } = await landImDialog(page);
   await feldMittig(feld);
@@ -101,7 +101,7 @@ test("Rollen bei offener Liste: Sie folgt dem Feld und schließt, wenn es ganz a
   await expect.poll(abstand).toBeLessThanOrEqual(5);
   await expect(feld).toHaveAttribute("aria-expanded", "true");
 
-  // Ganz aus dem rollenden Formular gerollt (unter die Knopfzeile): Die Liste schließt. Nur ausgeblendet ließe sie sich
+  // Ganz hinter der stehenden Knopfzeile, noch im rollenden Formular: Die Liste schließt. Nur ausgeblendet ließe sie sich
   // weiter bedienen, und Tab übernähme einen Treffer, den niemand sieht
   await page.keyboard.press("ArrowDown");
   await expect(feld).toHaveAttribute("aria-activedescendant", /.+/);
@@ -110,8 +110,18 @@ test("Rollen bei offener Liste: Sie folgt dem Feld und schließt, wenn es ganz a
   const vorher = await formular.evaluate((form) => form.scrollTop);
   await feld.evaluate((element) => {
     const form = element.closest("form")!;
-    form.scrollTop -= form.getBoundingClientRect().bottom - element.getBoundingClientRect().top + 20;
+    const leiste = form.querySelector(":scope > .actions:last-child")!.getBoundingClientRect();
+    const r = element.getBoundingClientRect();
+    form.scrollTop -= (leiste.top + leiste.bottom) / 2 - (r.top + r.bottom) / 2;
   });
+  expect(
+    await feld.evaluate((element) => {
+      const r = element.getBoundingClientRect();
+      const form = element.closest("form")!.getBoundingClientRect();
+      const leiste = element.closest("form")!.querySelector(":scope > .actions:last-child")!.getBoundingClientRect();
+      return r.top >= leiste.top && r.bottom <= leiste.bottom && r.bottom <= form.bottom;
+    }),
+  ).toBe(true);
   await expect(feld).toHaveAttribute("aria-expanded", "false");
   await expect(feld).not.toHaveAttribute("aria-activedescendant", /.*/);
   await expect(popover).toHaveCount(0);
@@ -123,6 +133,35 @@ test("Rollen bei offener Liste: Sie folgt dem Feld und schließt, wenn es ganz a
     form.scrollTop = top;
   }, vorher);
   await expect(feld).toHaveAttribute("aria-expanded", "false");
+});
+
+test("Ohne Anchor Positioning: Die Messung legt die Liste neu, wenn sich die Treffer ändern", async ({ page }) => {
+  // Rückfallweg erzwingen, wie in Browsern ohne Anchor Positioning
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = ((...args: [string, string?]) => !/anchor|position-try/.test(args.join(" ")) && supports(...(args as [string]))) as typeof CSS.supports;
+  });
+  await page.setViewportSize(NIEDRIG.desktop);
+  const { feld } = await landImDialog(page);
+  // Das Feld knapp über der Knopfzeile: unten Platz für wenige Treffer, oben für viele
+  await feld.evaluate((element) => {
+    const form = element.closest("form")!;
+    const leiste = form.querySelector(":scope > .actions:last-child")!.getBoundingClientRect();
+    form.scrollTop -= leiste.top - element.getBoundingClientRect().bottom - 4;
+  });
+  await feld.click();
+  await feld.fill("Deutschland");
+  const { listbox, popover } = liste(feld);
+  await expect(listbox.getByRole("option")).toHaveCount(1);
+  let [p, f] = [await rahmen(popover), await rahmen(feld)];
+  expect(p.y).toBeGreaterThanOrEqual(f.y + f.height);
+  await feld.fill("a");
+  await expect.poll(async () => listbox.getByRole("option").count()).toBeGreaterThan(5);
+  // Mehr Treffer, als unten Platz haben: Die Liste geht nach oben auf, statt unten gekürzt zu bleiben
+  await expect.poll(async () => (await rahmen(popover)).y + (await rahmen(popover)).height).toBeLessThanOrEqual(f.y);
+  [p, f] = [await rahmen(popover), await rahmen(feld)];
+  expect(p.height).toBeGreaterThan(150);
+  expect(p.y).toBeGreaterThanOrEqual(0);
 });
 
 test("Esc schließt erst die Liste, dann den Dialog; Klick daneben schließt die Liste, der Dialog bleibt", async ({ page }) => {
