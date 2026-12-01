@@ -186,6 +186,31 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     }
   });
 
+  test("Combobox: die Aktion der Fußzeile bleibt unten im Blatt, bei vielen, einem und keinem Treffer", async ({ page }) => {
+    await load(page, "hell");
+    const field = page.getByRole("combobox", { name: "Kunde", exact: true });
+    await field.tap();
+    const sheet = await sheetOf(field);
+    const search = sheet.getByRole("combobox", { name: "Kunde suchen" });
+    const actions = sheet.getByRole("group", { name: "Aktionen" });
+    const bottomOf = async () => {
+      const box = await boxOf(actions);
+      return Math.round(box.y + box.height);
+    };
+    const many = await bottomOf();
+    // Unten im Blatt, nicht direkt unter den Treffern
+    const sheetBox = await boxOf(sheet);
+    expect(sheetBox.y + sheetBox.height - many).toBeLessThanOrEqual(48);
+    await search.fill("Rheinpixel");
+    await expect(sheet.getByRole("option")).toHaveCount(1);
+    expect(await bottomOf()).toBe(many);
+    await search.fill("Zzzz");
+    await expect(sheet.getByText("Kein Kunde passt.")).toBeVisible();
+    expect(await bottomOf()).toBe(many);
+    await actions.getByRole("button", { name: "„Zzzz“ als neuen Kunden anlegen" }).tap();
+    await expect(page.getByRole("dialog", { name: "Neuen Kunden anlegen" }).getByLabel("Name oder Firma")).toHaveValue("Zzzz");
+  });
+
   test("Auswahl: per Tastatur im Blatt wählen", async ({ page }) => {
     await load(page, "hell");
     const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });

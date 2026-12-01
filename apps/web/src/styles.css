@@ -594,6 +594,8 @@ code { overflow-wrap: anywhere; }
 .option-sheet .combobox-popup.in-sheet > [role="listbox"]:focus-visible { outline: none; }
 .option-sheet .combobox-popup:not(.option-list-keyboard) .combobox-option.active { background: transparent; }
 .option-sheet .option-list-footer { padding: 8px; }
+/* Mit Suche steht die Fußzeile unten im Blatt fest; sonst wanderte „anlegen“ beim Filtern unter das Suchfeld */
+.option-sheet .combobox-popup.in-sheet > .option-list-footer { margin-top: auto; }
 .option-sheet .combobox-popup.in-sheet > [role="listbox"]:has(+ .option-list-footer) { padding-bottom: 4px; }
 /* Eigener Inhalt statt Optionsliste (Farbschema) rollt; „Fertig“ steht unten fest, voll breit wie im ConfirmDialog */
 .option-sheet-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 16px; }
