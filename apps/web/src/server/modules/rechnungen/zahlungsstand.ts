@@ -12,7 +12,7 @@ import { mixNachVerrechnungen } from "./verrechnung-steuermix.ts";
  */
 
 /**
- * Die IDs als ein Array-Parameter (`= any(…)`) statt als Liste: Der Treiber nimmt höchstens 65 534 Parameter je Abfrage,
+ * Die IDs als ein Array-Parameter (`= any(…)`) statt als Liste: Der Treiber nimmt höchstens 65 533 Parameter je Abfrage,
  * und die Abfragen hier nennen die IDs je Tabelle; die Belegliste fragt alle Bankbelege auf einmal ab (#2187)
  */
 const inIds = (ids: string[]) => sql`= any(${sql.param(ids)}::uuid[])`;

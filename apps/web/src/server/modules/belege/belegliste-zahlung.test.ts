@@ -142,7 +142,7 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit Zahlungsstand (Postgres, #2187
 
   it("Befund Selbstprüfung: viele Belege sprengen die Abfragen nicht (je Abfrage ein Array statt einer Liste von Parametern)", async () => {
     const rechnungen = await import("../rechnungen/index.ts");
-    // Mehr als 65 534 Parameter je Abfrage lehnt der Treiber ab; mit drei Tabellen je Abfrage trafen das schon 21 845 Belege
+    // Ab 65 534 Parametern je Abfrage lehnt der Treiber ab; mit drei Tabellen je Abfrage trafen das schon 21 845 Belege
     const ids = Array.from({ length: 25_000 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
     expect((await rechnungen.paidByTarget("document_id", ids)).size).toBe(0);
     expect((await rechnungen.documentLastSettledOn(ids)).size).toBe(0);
