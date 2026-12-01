@@ -121,7 +121,8 @@ describe("Text in Backticks und Rückstriche (#2102)", () => {
   });
 
   it("schreibt mit \\` den Backtick als Text", () => {
-    expect(parseTextFormatting("\\`*fett*\\`")).toEqual([run("`"), run("fett", { bold: true }), run("`")]);
+    // Wie bei `\\*`: Vor einem Rückstrich schließt kein Zeichen, darum mit Leerzeichen
+    expect(parseTextFormatting("\\` *fett* \\`")).toEqual([run("` "), run("fett", { bold: true }), run(" `")]);
     expect(parseTextFormatting("\\`nicht\\` wörtlich")).toEqual(plain("`nicht` wörtlich"));
   });
 

@@ -1,5 +1,6 @@
 import { RECURRING_PLACEHOLDERS } from "./recurring.ts";
 import { parseTextBlocks } from "./text-blocks.ts";
+import { SPAN_CONTENT, mitBereichenAusgeblendet } from "./text-format-bereiche.ts";
 import {
   type FormattedTextRun,
   LIST_LINE,
@@ -61,7 +62,9 @@ function joinsWord(text: string, at: number): boolean {
   const dotJoins =
     (ALNUM.test(before) || PLACEHOLDERS.some((p) => text.endsWith(p, at))) && (ALNUM.test(after) || PLACEHOLDERS.some((p) => text.startsWith(p, at + 1)));
   // Der Punkt in „datei.zip“ und das Komma in „1.000,50“ halten das Wort zusammen, am Satzende nicht
-  return WORD.test(char) || (char === "." && dotJoins) || (char === "," && DIGIT.test(before) && DIGIT.test(after));
+  // Die Backticks eines Bereichs (#2102) gehören zu seinem Wort, sonst kämen Zeichen zwischen Backtick und Inhalt
+  const spanEdge = char === "`" && (before === SPAN_CONTENT || after === SPAN_CONTENT);
+  return WORD.test(char) || spanEdge || (char === "." && dotJoins) || (char === "," && DIGIT.test(before) && DIGIT.test(after));
 }
 
 /** Auszeichnungen wirken nur an Wortgrenzen, also wird die Auswahl auf ganze Wörter erweitert. */
@@ -363,9 +366,14 @@ const listShape = (text: string) =>
 
 /**
  * Schaltet eine Auszeichnung für die Auswahl um und gibt Text und neue Auswahl zurück. `null`, wenn sie
- * dort nicht möglich ist, etwa hinter einem offenen Sternchen; das Feld bleibt dann unverändert.
+ * dort nicht möglich ist, etwa hinter einem offenen Sternchen; das Feld bleibt dann unverändert. Bereiche in
+ * Backticks (#2102) bleiben unberührt: Ihr Inhalt ist für die Regeln der Knöpfe ausgeblendet.
  */
 export function toggleTextStyle(text: string, selectionStart: number, selectionEnd: number, style: TextStyle): TextEdit | null {
+  return mitBereichenAusgeblendet(text, (masked) => toggleMasked(masked, selectionStart, selectionEnd, style));
+}
+
+function toggleMasked(text: string, selectionStart: number, selectionEnd: number, style: TextStyle): TextEdit | null {
   const found = toggleWithin(text, selectionStart, selectionEnd, style);
   if (!found) return null;
   // Das leere Paar (Kürzel ohne Wort) ist wie getippter Text: Hinter `- ` beginnt es den Punkt, ohne Backslash
