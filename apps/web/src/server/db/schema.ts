@@ -2330,10 +2330,14 @@ export const recurringDocuments = pgTable(
     payment: text("payment", { enum: ["bank", "privat", "kasse"] })
       .notNull()
       .default("bank"),
+    /**
+     * Privatanteil in Prozent aus der Zeit vor den Positionen (#1975). Seit der Datenmigration in dauerbelege-positionen.ts
+     * 0 und nicht mehr gelesen: Den Privatanteil trägt eine Zeile `privatentnahme` in `amounts`.
+     */
     privateShare: smallint("private_share").$type<Prozent>().notNull().default(0),
     /**
-     * Positionen der Vorlage (#1975): Satz, Netto und Steuer je Zeile, dazu optional Kategorie und Beschreibung. Ohne
-     * Kategorie ist es eine Zeile aus der Zeit davor (Kategorie und Privatanteil der Vorlage gelten).
+     * Positionen der Vorlage (#1975): Satz, Netto und Steuer je Zeile, dazu Kategorie und Beschreibung. Ohne Kategorie
+     * gilt die Kategorie der Vorlage.
      */
     amounts: jsonb("amounts").$type<DauerbelegBetrag[]>().notNull(),
     /** Das Dokument weist die Umsatzsteuer gesondert aus (Dauerrechnung, Vertrag mit Steuerbetrag); sonst keine Vorsteuer */
@@ -2394,6 +2398,21 @@ export const extractionStatusEnum = pgEnum("extraction_status", ["keine", "laeuf
 
 /** Reihenfolge der Warteschlange der KI-Auslesung (#1735); ein vorgezogener Beleg bekommt den negativen Wert */
 export const documentsExtractionQueueSeq = pgSequence("documents_extraction_queue_seq");
+
+/**
+ * Anthropic-API-Schlüssel für die KI-Auslesung, in der Oberfläche eingetragen, genau eine Zeile (id = 1). Gilt nur,
+ * solange die Umgebung keinen Anbieter vorgibt (extraction-config.ts). Der Schlüssel steht verschlüsselt in
+ * `ciphertext`, das haben_audit auslässt.
+ */
+export const extractionKey = pgTable(
+  "extraction_key",
+  {
+    id: smallint("id").primaryKey().default(1),
+    ciphertext: bytea("ciphertext").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("extraction_key_single_row", sql`${t.id} = 1`)],
+);
 
 /**
  * Belege (Eingangsrechnungen, Quittungen). Die Datei liegt im Dateisystem unter ihrem SHA-256;
@@ -2469,6 +2488,13 @@ export const documents = pgTable(
      * Zahlungsstand abgeleitet. Nur an Gutschriften (negativer Beleg).
      */
     erstattetBezahltes: boolean("erstattet_bezahltes").notNull().default(false),
+    /**
+     * Teilleistungen je Monat bei § 13b Abs. 1 UStG (#2182): Die Leistung über mehrere Monate besteht aus monatlichen
+     * Teilleistungen (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG, UStAE 13.4); Haben verteilt Netto und Steuer
+     * gleichmäßig und gibt die Steuer je Teilleistung zum Monatsende frei. Ausdrückliche Angabe; ohne sie entsteht die
+     * Steuer mit Ablauf des Monats, in dem die Leistung endet. Bestehende Belege bleiben ohne.
+     */
+    teilleistungen13b: boolean("teilleistungen_13b").notNull().default(false),
     /**
      * § 13b (eu, drittland) oder innergemeinschaftlicher Erwerb (ig_erwerb, § 1a UStG): Die Steuer schuldest du selbst.
      * Die Beträge tragen die selbst berechnete Steuer, gezahlt wird nur netto (gross = net).

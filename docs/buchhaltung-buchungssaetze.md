@@ -98,7 +98,7 @@ Eine EU-Leistung nach § 13b, die in einem Monat nach dem Belegmonat ausgeführt
 | 1725 Umsatzsteuer in Folgeperiode fällig (`RC13bEU`) | 3865 Umsatzsteuer in Folgeperiode fällig (`RC13bEU`) | | Steuer |
 | 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | | netto |
 
-Die Umbuchung zum letzten Tag des Monats der Leistung (Herkunft „Vorsteuerfreigabe“, Beschreibung `Steuer nach § 13b zur Ausführung: <Lieferant> · <Nummer>`) bzw. anteilig in der Buchung einer Zahlung oder Verrechnung davor:
+Die Umbuchung zum letzten Tag des Monats der Leistung (Herkunft „Vorsteuerfreigabe“, Beschreibung `Steuer nach § 13b zur Ausführung: <Lieferant> · <Nummer>`, in einem späteren Jahr als dem Tag des Buchens erst an diesem Tag gebucht) bzw. anteilig in der Buchung einer Zahlung oder Verrechnung davor:
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
@@ -106,6 +106,8 @@ Die Umbuchung zum letzten Tag des Monats der Leistung (Herkunft „Vorsteuerfrei
 | 1787 Umsatzsteuer nach § 13b (`RC13bEU`, Bemessungsgrundlage für Kz 46) | 3837 | | Steuer |
 | 1577 Vorsteuer nach § 13b (`VSt13b`) | 1407 | abziehbare Steuer | |
 | 1548 (`VSt13b`) | 1434 | | abziehbare Steuer |
+
+Mit **Teilleistungen je Monat** steht die Belegbuchung zum Belegdatum, spätestens zum Ende des Monats, in dem die erste Teilleistung endet, und je Monat eine solche Umbuchung zum Monatsende über den Anteil dieses Monats. Ändert eine Zahlung, Ausbuchung, Aufhebung oder Verrechnung, was in einem späteren Monat noch entsteht, kehrt Haben die Umbuchung dieses Monats in ihrem eigenen Monat um und bucht sie neu; bar oder privat bezahlt bringt eine Umbuchung zum Belegdatum den Rest.
 
 Den nicht abziehbaren Teil der Steuer (anteiliger Abzug, ohne Vorsteuerabzug die ganze Steuer) bucht Haben als eigene Zeile mit `keineVSt` auf das Aufwandskonto, den privaten Teil von Netto und Steuer auf die Entnahmen; die Umbuchung betrifft sie nicht. Ohne Vorsteuerabzug entfallen die Zeilen auf 1548/1434 und 1577/1407.
 
@@ -180,6 +182,8 @@ Offener Eingangsbeleg (die Vorsteuer ist schon angemeldet):
 | --- | --- | --- | --- |
 | 9000 Saldenvorträge | 9000 Saldenvorträge | brutto | |
 | 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | | brutto |
+
+Eine offene Gutschrift vom Lieferanten bucht Haben genauso mit negativem Betrag, also Verbindlichkeiten an Saldenvortrag; die Minderung der Vorsteuer ist schon angemeldet. Eine Gutschrift im Gutschriftverfahren (Honorar, Provision aus sevDesk) ist ein Eingangsbeleg.
 
 Die spätere Zahlung wird wie jede andere gebucht. Für die Voranmeldung zählt bei Soll-Versteuerung eine übernommene Rechnung nicht noch einmal, ebenso wenig die Vorsteuer eines übernommenen Belegs. Steht schon eine [Eröffnung aus dem DATEV-Stapel](lexoffice.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug) nach dem Belegdatum, entfällt die Buchung: Der Posten steckt im Saldo der Forderungen bzw. Verbindlichkeiten der Eröffnung. Umgekehrt rechnet der Vorschlag der Eröffnung vorher übernommene Posten heraus.
 
