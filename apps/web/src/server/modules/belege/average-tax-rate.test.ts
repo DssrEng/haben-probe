@@ -199,6 +199,23 @@ describe.skipIf(!testDatabaseUrl)("Durchschnittssatz § 24 UStG am Eingangsbeleg
     }, 60_000);
   }
 
+  // DATEV Dok.-Nr. 1029365, Kap. 4.1: 1575/1568 bzw. 1405/1403 gibt es ab 2024 nicht mehr. Eine Rechnung von 2024 für eine
+  // Leistung im November 2020 bucht 16 % mit VSt16 auf „Abziehbare Vorsteuer“, Kz 66
+  for (const [kontenrahmen, versteuerung] of [
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const) {
+    it(`${kontenrahmen}/${versteuerung}: 16 % für eine Leistung von 2020, gebucht 2024, auf „Abziehbare Vorsteuer“`, async () => {
+      const k = ACCOUNTS_OF[kontenrahmen];
+      await company(kontenrahmen, versteuerung, { journalFrom: 2024 });
+      const id = await draft({ amounts: [{ taxRate: 1600, net: 10_000, tax: 1_600 }], date: "2024-03-01", from: "2020-11-01", to: "2020-11-30" });
+      await documents.bookDocument(actor, id);
+      expect(await lines(id)).toContainEqual({ account: k.custom, debit: 1_600, credit: 0, tax_code: "VSt16" });
+      expect((await lines(id)).some((line) => line.account === k.inputTax16)).toBe(false);
+      expect((await figures.computeVatFigures({ year: 2024, month: 3 })).kz66).toBe(1_600);
+    }, 60_000);
+  }
+
   it("16 % nach 2020 ist ein eigener Satz: ohne Bestätigung bucht Haben nicht", async () => {
     await company("SKR03", "soll");
     const id = await draft({ amounts: [{ taxRate: 1600, net: 10_000, tax: 1_600 }], date: "2026-09-15" });

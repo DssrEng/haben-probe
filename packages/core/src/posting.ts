@@ -169,15 +169,14 @@ export function inputTaxCode(rate: BasisPoints): TaxCode {
 }
 
 /**
- * Vorsteuerkonto je Satz: 19 %, 16 %, 7 % und 5 % haben ihr eigenes (16 % und 5 % im 2. Halbjahr 2020, kontenplan.ts).
- * Ein eigener Satz (#696) geht auf „Abziehbare Vorsteuer“.
+ * Vorsteuerkonto je Satz in der heutigen Ausgabe des Kontenrahmens: 19 % und 7 % haben ihr eigenes. 16 % und 5 %
+ * (2. Halbjahr 2020) und ein eigener Satz (#696) gehen auf „Abziehbare Vorsteuer“; für ein Buchungsjahr bis 2023 setzt
+ * das Journal 16 % und 5 % auf die damaligen Konten (input-tax-2020.ts).
  */
 export function inputTaxAccount(kontenrahmen: Kontenrahmen, rate: BasisPoints): string {
   const konten = ACCOUNTS[kontenrahmen].vorsteuer;
   const code = inputTaxCode(rate);
-  if (code === "VSt16") return konten[1600];
-  if (code === "VSt5") return konten[500];
-  return code === "VStAndere" ? konten.custom : konten[vatRate(rate)];
+  return code === "VSt16" || code === "VSt5" || code === "VStAndere" ? konten.custom : konten[vatRate(rate)];
 }
 
 /** Wie ein Beleg bezahlt wird: offen über die Bank (Abgleich in Phase 4) oder privat ausgelegt. */

@@ -7,6 +7,8 @@ import { ACCOUNTS, type Kontenrahmen } from "./kontenplan.ts";
  */
 export function isLegacyLineOnNewInputTaxAccount(kontenrahmen: Kontenrahmen, line: { account: string; taxCode?: string | null }): boolean {
   const konten = ACCOUNTS[kontenrahmen].vorsteuer;
-  const code = { [konten[1600]]: "VSt16", [konten[500]]: "VSt5", [konten.custom]: "VStAndere" }[line.account];
-  return code !== undefined && line.taxCode !== code;
+  // Auf „Abziehbare Vorsteuer“ stehen der eigene Satz und ab 2024 auch 16 % und 5 % (input-tax-2020.ts)
+  const codes: Record<string, readonly string[]> = { [konten[1600]]: ["VSt16"], [konten[500]]: ["VSt5"], [konten.custom]: ["VStAndere", "VSt16", "VSt5"] };
+  const erlaubt = codes[line.account];
+  return erlaubt !== undefined && !erlaubt.includes(line.taxCode ?? "");
 }

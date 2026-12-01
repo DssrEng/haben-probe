@@ -4,6 +4,7 @@ import { documentSplitPosting } from "./document-split.ts";
 import { documentWriteOffPosting } from "./document-write-off.ts";
 import { euerZuordnung } from "./journal-euer.ts";
 import { kennzahlenAusJournal } from "./journal-kennzahlen.ts";
+import { zeilenFuersJournal } from "./kontenaenderungen.ts";
 import { ACCOUNTS, inputTaxCode, inputTaxAccount, type Kontenrahmen, type Versteuerung } from "./posting.ts";
 import { averageRateLabel, customRateProblem, CUSTOM_RATE_LABEL, formatTaxRate, isCustomRate, parseTaxRate, isTableRate, taxRatesOn } from "./tax-rate.ts";
 
@@ -188,7 +189,10 @@ describe.each(["SKR03", "SKR04"] as const)("Buchung mit eigenem Satz, %s", (kr) 
     expect(kennzahlenAusJournal(kr, "soll", [lines]).kz66).toBe(0);
   });
 
-  it("16 % und 5 % (2. Halbjahr 2020) stehen mit eigenem Schlüssel auf eigenen Konten (1575/1568, 1405/1403), Kz 66", () => {
+  // DATEV Dok.-Nr. 1029365, Kap. 4.1: SKR03 1575/1568 und SKR04 1405/1403 sind seit dem Jahreswechsel 2023/2024 gelöscht
+  // bzw. reserviert. Die Buchung kontiert mit der heutigen Ausgabe auf „Abziehbare Vorsteuer“ (1570/1400); erst das
+  // Journal setzt sie für ein Buchungsjahr bis 2023 auf die damaligen Konten (zeilenFuersJournal)
+  it("16 % und 5 % (2. Halbjahr 2020) mit eigenem Schlüssel, kontiert auf „Abziehbare Vorsteuer“, Kz 66", () => {
     expect([inputTaxCode(1600), inputTaxCode(500)]).toEqual(["VSt16", "VSt5"]);
     const lines = documentPosting(
       totals([
@@ -202,12 +206,35 @@ describe.each(["SKR03", "SKR04"] as const)("Buchung mit eigenem Satz, %s", (kr) 
     );
     expect(lines).toEqual([
       { account: k.goods, debit: 10_000, credit: 0, taxCode: "VSt16" },
-      { account: k.inputTax16, debit: 1_600, credit: 0, taxCode: "VSt16" },
+      { account: k.custom, debit: 1_600, credit: 0, taxCode: "VSt16" },
       { account: k.goods, debit: 20_000, credit: 0, taxCode: "VSt5" },
-      { account: k.inputTax5, debit: 1_000, credit: 0, taxCode: "VSt5" },
+      { account: k.custom, debit: 1_000, credit: 0, taxCode: "VSt5" },
       { account: k.payables, debit: 0, credit: 32_600, taxCode: null },
     ]);
     expect(kennzahlenAusJournal(kr, "soll", [lines]).kz66).toBe(2_600);
+  });
+
+  it("im Journal bis Buchungsjahr 2023 auf 1575/1568 bzw. 1405/1403, ab 2024 auf „Abziehbare Vorsteuer“", () => {
+    const zeilen = [
+      { account: k.custom, debit: 1_600, credit: 0, taxCode: "VSt16" },
+      { account: k.custom, debit: 1_000, credit: 0, taxCode: "VSt5" },
+      { account: k.custom, debit: 780, credit: 0, taxCode: "VStAndere" },
+    ];
+    const konten = (jahr: number, ursprungsjahr?: number, z = zeilen) =>
+      zeilenFuersJournal(kr, { jahr, herkunft: "document", ursprungsjahr, zeilen: z }).map((zeile) => zeile.account);
+    expect(konten(2020)).toEqual([k.inputTax16, k.inputTax5, k.custom]);
+    expect(konten(2023)).toEqual([k.inputTax16, k.inputTax5, k.custom]);
+    expect(konten(2024)).toEqual([k.custom, k.custom, k.custom]);
+    // Gegenbuchung 2026 zu einer Buchung von 2020: auf die Konten von 2026, also „Abziehbare Vorsteuer“
+    const alt = [
+      { account: k.inputTax16, debit: 0, credit: 1_600, taxCode: "VSt16" },
+      { account: k.inputTax5, debit: 0, credit: 1_000, taxCode: "VSt5" },
+    ];
+    expect(konten(2026, 2020, alt)).toEqual([k.custom, k.custom]);
+    expect(konten(2020, 2020, alt)).toEqual([k.inputTax16, k.inputTax5]);
+    // Auf „Abziehbare Vorsteuer“ zählen VSt16 und VSt5 in Kz 66 wie der eigene Satz
+    const lines = zeilen.map((zeile) => ({ ...zeile }));
+    expect(kennzahlenAusJournal(kr, "soll", [[...lines, { account: k.payables, debit: 0, credit: 3_380, taxCode: null }]]).kz66).toBe(3_380);
   });
 
   it("die Anlage EÜR zeigt sie als Vorsteuer", () => {

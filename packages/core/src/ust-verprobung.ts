@@ -70,7 +70,12 @@ export function verprobeBuchung(kontenrahmen: Kontenrahmen, versteuerung: Verste
     const account = inputTaxAccount(kontenrahmen, satz);
     // Die Vorsteuerzeile trägt den Schlüssel auch; Bemessungsgrundlage ist die Aufwandszeile
     const bemessung = zeilen.filter((z) => z.taxCode === code && !steuerkonten.has(z.account)).reduce((s, z) => s + (z.basis ?? z.debit - z.credit), 0);
-    const steuer = zeilen.filter((z) => z.account === account).reduce((s, z) => s + z.debit - z.credit, 0);
+    // 16 % und 5 % (2020) stehen je nach Buchungsjahr auf ihren damaligen Konten oder auf „Abziehbare Vorsteuer“ neben dem
+    // eigenen Satz (input-tax-2020.ts): über den Schlüssel; 19 % und 7 % über ihr Konto
+    const byCode = satz === 1600 || satz === 500;
+    const steuer = zeilen
+      .filter((z) => (byCode ? steuerkonten.has(z.account) && z.taxCode === code : z.account === account))
+      .reduce((s, z) => s + z.debit - z.credit, 0);
     return { satz, bemessung, steuer, erwartet: steuerZu(bemessung, satz) };
   });
   const erlaubt = toleranz(vorsteuer);
