@@ -786,9 +786,20 @@ test("Kontaktliste: Rechnungsformat sortiert nach dem angezeigten Text", async (
 
 test("Belegliste: laut KI kein Beleg steht als „Kein Beleg?“ unter eigenem Filter und zählt weiter zu „Zu prüfen“ (#2353)", async ({ browser }) => {
   const id = await receipt(browser, "Beilagenhaus Muster GmbH", "KB-1", currentDay(), false);
+  const [vorher] = await sql`select extracted_by, extraction_status from documents where id = ${id}`;
   // So speichert applyFields die Antwort der KI, wenn das Dokument kein Beleg ist (Beilage wie AGB oder Katalog)
   await sql`update documents set extracted_by = 'ki', extraction_status = 'fertig', extraction = ${sql.json({ keinBeleg: true })},
     extraction_error = 'Laut KI kein Beleg: nur Allgemeine Geschäftsbedingungen' where id = ${id}`;
+  try {
+    await pruefeKeinBeleg();
+  } finally {
+    // Danach wieder ein gewöhnlicher Beleg, auch wenn etwas fehlschlug, damit die Zählungen der anderen Tests stimmen
+    await sql`update documents set extracted_by = ${vorher!.extracted_by}, extraction_status = ${vorher!.extraction_status},
+      extraction = null, extraction_error = null where id = ${id}`;
+  }
+});
+
+async function pruefeKeinBeleg() {
   await page.goto("/belege");
   const filter = page.getByRole("navigation", { name: "Filter" });
   const offen = Number((await sql`select count(*) from documents where status = 'neu'`)[0]!.count);
@@ -800,6 +811,6 @@ test("Belegliste: laut KI kein Beleg steht als „Kein Beleg?“ unter eigenem F
   await expect(zeilen.first()).toContainText("Kein Beleg?");
   await zeilen.first().click();
   await expect(page.getByText("Laut KI kein Beleg: nur Allgemeine Geschäftsbedingungen")).toBeVisible();
-  // Danach wieder ein gewöhnlicher Beleg, damit die Zählungen der anderen Tests stimmen
-  await sql`update documents set extraction = null, extraction_error = null where id = ${id}`;
-});
+  // Die Detailseite nennt denselben Status wie die Liste
+  await expect(page.locator(".title-with-status")).toContainText("Kein Beleg?");
+}

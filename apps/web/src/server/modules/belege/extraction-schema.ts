@@ -170,8 +170,33 @@ export function decimalToCentsGerundet(value: string): { cents: Cents; gerundet:
   return { cents: match[1] ? -cents : cents, gerundet: true };
 }
 
+/**
+ * Laut KI gar kein Beleg (#2353), etwa AGB oder ein Katalog: Nur der Absender bleibt, damit man in der Liste sieht, von
+ * wem es kam. Preise, Nummer und Datum eines Angebots oder Katalogs sind keine Ausgabe und werden nicht übernommen.
+ */
+function keinBelegFelder(extraction: Extraction): ExtractedFields {
+  const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
+  return {
+    supplierName: extraction.lieferant?.trim().slice(0, 200) ?? "",
+    supplierUstId: "",
+    invoiceNumber: "",
+    documentDate: null,
+    dueDate: null,
+    serviceFrom: null,
+    serviceTo: null,
+    currency: "EUR",
+    category: extraction.kategorie,
+    reverseCharge: null,
+    amounts: [],
+    statedGross: null,
+    keinBeleg: true,
+    warnings: [hinweis ? `Laut KI kein Beleg: ${hinweis}` : "Laut KI kein Beleg"],
+  };
+}
+
 /** Wandelt die Modellantwort in Belegfelder um und prüft die Summen. */
 export function toFields(extraction: Extraction): ExtractedFields {
+  if (extraction.keinBeleg) return keinBelegFelder(extraction);
   const warnings: string[] = [];
   const sign = extraction.istGutschrift ? -1 : 1;
   // „€“ oder „Euro“ statt des Codes ist trotzdem Euro
@@ -217,10 +242,8 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
-  // Kein Beleg (#2353): der Grund steht vorn, damit er am Beleg als Erstes zu lesen ist
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
-  if (extraction.keinBeleg) warnings.unshift(hinweis ? `Laut KI kein Beleg: ${hinweis}` : "Laut KI kein Beleg");
-  else if (hinweis) warnings.push(hinweis);
+  if (hinweis) warnings.push(hinweis);
   // Belegzeilen (#1975): nur übernehmen, wenn jede Zeile lesbar ist und die Summen je Steuersatz zur ausgewiesenen
   // Summe passen. Sonst bliebe eine Aufteilung stehen, die dem Beleg widerspricht; dann gilt weiter die Summe je Satz.
   const zeilen: { description: string; taxRate: 1900 | 700 | 0; net: Cents }[] = [];

@@ -193,6 +193,19 @@ export { euroAmounts } from "./belegbetraege.ts";
 export type DocumentInput = z.input<typeof documentInputSchema>;
 
 /** Übernimmt ausgelesene Felder, solange der Beleg noch nicht gebucht ist. */
+/**
+ * Kategorie und Bezahlung aus den gebuchten Belegen desselben Lieferanten gehen vor (#295), sonst die der Auslesung;
+ * gebucht wird erst auf Bestätigung. Keine Ausgabe (eigene Ausgangsrechnung, laut KI kein Beleg): kein Vorschlag.
+ * Der Privatanteil kommt aus den Vorgaben der Firmendaten, z. B. Telefon 20 %.
+ */
+async function vorschlaege(fields: ExtractedFields, categoryKnown: boolean, keineAusgabe: boolean, privateShares: Record<string, number>) {
+  if (keineAusgabe) return { category: null, payment: null, privateShare: 0 };
+  const lieferant = { supplierName: fields.supplierName, supplierUstId: fields.supplierUstId, supplierContactId: null };
+  const category = (await supplierCategory(lieferant))?.category ?? (categoryKnown ? fields.category : null);
+  const payment = (await supplierPayment(lieferant))?.payment ?? null;
+  return { category, payment, privateShare: category ? (privateShares[category] ?? 0) : 0 };
+}
+
 async function applyFields(
   actor: string,
   id: string,
@@ -206,14 +219,8 @@ async function applyFields(
   const hint = ownInvoice && ownInvoiceHint(ownInvoice);
   // Laut KI gar kein Beleg (#2353): ebenso keine Ausgabe vorschlagen; den Grund nennen schon die Hinweise aus toFields
   const keineAusgabe = Boolean(hint) || fields.keinBeleg === true;
-  // Kategorie und Bezahlung aus den gebuchten Belegen desselben Lieferanten gehen vor (#295); gebucht wird erst auf Bestätigung
-  const lieferant = { supplierName: fields.supplierName, supplierUstId: fields.supplierUstId, supplierContactId: null };
-  const category = keineAusgabe ? null : ((await supplierCategory(lieferant))?.category ?? (categoryKnown ? fields.category : null));
-  const payment = keineAusgabe ? null : ((await supplierPayment(lieferant))?.payment ?? null);
   const company = await loadCompany();
-  // Privatanteil aus den Vorgaben der Firmendaten, z. B. Telefon 20 %
-  const { privateShares } = company;
-  const privateShare = category ? (privateShares[category] ?? 0) : 0;
+  const { category, payment, privateShare } = await vorschlaege(fields, categoryKnown, keineAusgabe, company.privateShares);
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
@@ -246,14 +253,11 @@ async function applyFields(
     }
     // Neu ausgelesen gilt die ausgelesene Kategorie als Position je Satz, der Privatanteil der Firmendaten gleich
     // abgespalten (#1975); frühere Positionen passten zu den alten Beträgen
-    const fremd = fields.currency !== "EUR";
+    const kontierung = { category, ownAccountId: null, privateShare, fremd: fields.currency !== "EUR" };
     // Erkannte Belegzeilen gehen vor: Sie ergeben eine Position je Zeile statt einer je Steuersatz (#1975)
     const zeilen = (fields.positionen ?? []).map(mitSatz);
-    if (zeilen.length > 0) {
-      await schreibePositionenAusZeilen(tx, id, zeilen, { category, ownAccountId: null, privateShare, fremd }, amounts);
-    } else {
-      await schreibePositionenAusBeleg(tx, id, { category, ownAccountId: null, privateShare, fremd }, amounts);
-    }
+    if (zeilen.length > 0) await schreibePositionenAusZeilen(tx, id, zeilen, kontierung, amounts);
+    else await schreibePositionenAusBeleg(tx, id, kontierung, amounts);
     await tx
       .update(schema.documents)
       .set({
@@ -579,6 +583,8 @@ async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput): Promi
       asset: category === "anlage" ? (asset ?? null) : null,
       supplierUstId: fields.supplierUstId.replace(/\s/g, "").toUpperCase(),
       ...totalsOf(amounts, fields.reverseCharge),
+      // Von Hand gespeichert ist es ein Beleg (#2353): die Einschätzung der KI fällt weg, ihre übrige Antwort bleibt
+      ...(previous.extraction?.["keinBeleg"] === true ? { extraction: sql`${schema.documents.extraction} - 'keinBeleg'` } : {}),
       updatedAt: new Date(),
     })
     .where(eq(schema.documents.id, id));

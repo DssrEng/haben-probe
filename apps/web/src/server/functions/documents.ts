@@ -61,7 +61,7 @@ import { eq } from "drizzle-orm";
 import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
 import { detailId, textSucheSchema } from "./schemas.ts";
-import { beleglisteSchema } from "../../lib/belegliste.ts";
+import { beleglisteSchema, keinBelegLautKi } from "../../lib/belegliste.ts";
 
 /** KI-Auslesung läuft nach der Antwort weiter; Fehler landen am Beleg. */
 const inBackground = (work: Promise<void>) => void work.catch((error) => console.error("Belegauslesung", error));
@@ -104,6 +104,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     const { cancellation, reentryId } = await documentCancellation(data);
     return {
       document,
+      // Laut KI gar kein Beleg (#2353), aus der Rohantwort, die auf dem Server bleibt
+      keinBeleg: keinBelegLautKi(result.document),
       // Der Prozentsatz steht am Beleg selbst (Altbestand), nicht aus den Positionen abgeleitet; die Vorschau rechnet ihn wie gebucht
       privatanteilAmBeleg: result.document.privateShare !== 0,
       cancellation,

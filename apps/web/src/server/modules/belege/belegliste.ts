@@ -33,8 +33,9 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       status: schema.documents.status,
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
-      /** Laut KI gar kein Beleg (#2353), aus ihrer gespeicherten Antwort; ohne das Feld (E-Rechnung, ältere Antwort) nicht */
-      keinBeleg: sql<boolean>`coalesce((${schema.documents.extraction} ->> 'keinBeleg')::boolean, false)`,
+      /** Laut KI gar kein Beleg (#2353), dieselbe Regel wie keinBelegLautKi: nur nach fertiger KI-Auslesung, deren Antwort es sagt */
+      keinBeleg: sql<boolean>`coalesce(${schema.documents.extractedBy} = 'ki' and ${schema.documents.extractionStatus} = 'fertig'
+        and (${schema.documents.extraction} ->> 'keinBeleg')::boolean, false)`,
       supplierName: schema.documents.supplierName,
       invoiceNumber: schema.documents.invoiceNumber,
       documentDate: schema.documents.documentDate,

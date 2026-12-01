@@ -64,18 +64,24 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
   async function hochladen(ki: ReturnType<typeof antwort>, name: string) {
     vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: ki, fields: extraction.toFields(ki) });
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, ++seq]), filename: name });
-    const [doc] = await sql<{ extraction_error: string | null }[]>`select extraction_error from documents where id = ${id}`;
-    const kategorien = ((await positionen.positionenJeBeleg([id])).get(id) ?? []).map((p) => p.category);
-    const zeile = (await liste.listDocuments()).find((d) => d.id === id);
-    return { id, hinweis: doc?.extraction_error ?? null, kategorien, keinBeleg: zeile?.keinBeleg };
+    return { id, ...(await stand(id)) };
   }
 
-  it("eine Beilage bekommt keine Kategorie, den Grund vorn im Hinweis und steht unter „Kein Beleg“", async () => {
+  async function stand(id: string) {
+    const [doc] = await sql<{ extraction_error: string | null; gross: number }[]>`select extraction_error, gross from documents where id = ${id}`;
+    const kategorien = ((await positionen.positionenJeBeleg([id])).get(id) ?? []).map((p) => p.category);
+    const zeile = (await liste.listDocuments()).find((d) => d.id === id);
+    return { hinweis: doc?.extraction_error ?? null, brutto: doc?.gross, kategorien, keinBeleg: zeile?.keinBeleg };
+  }
+
+  it("eine Beilage bekommt weder Beträge noch Kategorie, den Grund im Hinweis und steht unter „Kein Beleg“", async () => {
     await firma();
     const agb = await hochladen(antwort(true, "Allgemeine Geschäftsbedingungen, keine Rechnung."), "agb.jpg");
 
     expect(agb.hinweis).toBe("Laut KI kein Beleg: Allgemeine Geschäftsbedingungen, keine Rechnung.");
-    expect(agb.kategorien).toEqual([null]);
+    // Die Preise eines Katalogs sind keine Ausgabe: nichts davon wird übernommen
+    expect(agb.brutto).toBe(0);
+    expect(agb.kategorien).toEqual([]);
     expect(agb.keinBeleg).toBe(true);
     const { anzahl, documents: gefiltert } = await liste.belegliste({ status: "kein-beleg" }, "SKR03");
     expect(gefiltert.map((d) => d.id)).toEqual([agb.id]);
@@ -95,5 +101,31 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     }
     const { anzahl } = await liste.belegliste({}, "SKR03");
     expect(anzahl).toMatchObject({ offen: 2, keinBeleg: 0 });
+  });
+
+  it("neu ausgelesen oder fehlgeschlagen gilt die alte Einschätzung nicht mehr", async () => {
+    await firma();
+    const { id } = await hochladen(antwort(true, "Katalog."), "katalog.jpg");
+    for (const status of ["wartet", "laeuft", "fehler"]) {
+      await sql`update documents set extraction_status = ${status} where id = ${id}`;
+      expect((await stand(id)).keinBeleg).toBe(false);
+    }
+  });
+
+  it("von Hand gespeichert ist es ein Beleg, wenn die KI sich geirrt hat", async () => {
+    await firma();
+    const { id } = await hochladen(antwort(true, "Angebot, keine Rechnung."), "angebot.jpg");
+    await documents.updateDocument(actor, id, {
+      supplierName: "Beispiel Grillwaren GmbH",
+      supplierUstId: "",
+      invoiceNumber: "R-99",
+      documentDate: "2026-10-30",
+      dueDate: null,
+      category: "edv",
+      payment: "bank",
+      note: "",
+      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+    });
+    expect((await stand(id)).keinBeleg).toBe(false);
   });
 });

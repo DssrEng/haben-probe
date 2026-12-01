@@ -66,6 +66,16 @@ type Zustand = {
   keinBeleg?: boolean;
 };
 
+/**
+ * Laut KI gar kein Beleg (#2353): nur nach einer fertigen KI-Auslesung, deren Antwort es sagt. Wartet der Beleg auf eine
+ * neue Auslesung oder ist sie fehlgeschlagen, gilt die alte Antwort nicht mehr. Dieselbe Regel steht als SQL in
+ * listDocuments (server/modules/belege/belegliste.ts).
+ */
+export function keinBelegLautKi(doc: { extractedBy: string | null; extractionStatus: ExtractionStatus; extraction: unknown }): boolean {
+  const antwort = doc.extraction as { keinBeleg?: unknown } | null;
+  return doc.extractedBy === "ki" && doc.extractionStatus === "fertig" && antwort?.keinBeleg === true;
+}
+
 /** Das Wort des Status; die Belegliste sortiert nach demselben Text, den die Zelle zeigt */
 export function documentStatusText({ status, extractionStatus, cancelled = false, zahlung = null, keinBeleg = false }: Zustand): string {
   if (status === "gebucht") return cancelled ? "Storniert" : zahlung ? ZAHLUNG_TEXT[zahlung.stand] : "Gebucht";
