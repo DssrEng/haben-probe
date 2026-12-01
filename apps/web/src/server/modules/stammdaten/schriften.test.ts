@@ -89,4 +89,17 @@ describe.skipIf(!testDatabaseUrl || !hasPoppler)("Eigene Schriften (Postgres)", 
       await sql`select count(*)::int as n from audit_log where table_name = 'custom_fonts' and action = 'DELETE' and row_id in (${regular.id}, ${italic.id})`,
     ).toEqual([{ n: 2 }]);
   }, 60_000);
+
+  it("setzt ein Layout auch als PDF mit einer Schrift, die das Hochladen angenommen hat (Einbettungsverbot, fsType 2)", async () => {
+    // Die Vorschau (SVG) setzt mit ihr; das PDF/A-3b beim Festschreiben darf an der angenommenen Schrift nicht scheitern
+    const angenommen = await hochladen(testschrift({ fsType: 0x0002 })).then(
+      () => true,
+      () => false,
+    );
+    if (angenommen)
+      await expect(
+        layouts.createLayout(actor, { name: "Hausschrift", art: "beleg", source: `${inTestschrift}Text in der Hausschrift\n` }),
+      ).resolves.toMatchObject({ missingFonts: [] });
+  }, 60_000);
+
 });
