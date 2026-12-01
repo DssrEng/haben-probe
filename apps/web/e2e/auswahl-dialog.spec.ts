@@ -135,6 +135,29 @@ test("Rollen bei offener Liste: Sie folgt dem Feld und schließt, wenn es hinter
   await expect(feld).toHaveAttribute("aria-expanded", "false");
 });
 
+test("Rollt das Fenster bei offener Liste, bleibt sie offen, auch wenn das Feld unter dem Seitenkopf liegt", async ({ page }) => {
+  // So rollt Chrome bei scrollIntoView auf einem Eintrag (Playwright vor jedem Klick, Hilfsmittel): um das scroll-padding
+  // von Seitenkopf und Aktionsleiste. Schlösse die Liste dabei, ginge der Klick auf den Eintrag ins Leere
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+  await feld.click();
+  await expect(feld).toHaveAttribute("aria-expanded", "true");
+  // Das Feld mittig hinter den Seitenkopf; der Kopf wird beim Rollen niedriger, daher bis es passt
+  const unterKopf = () =>
+    feld.evaluate((element) => {
+      const kopf = document.querySelector(".page-head")!.getBoundingClientRect();
+      const r = element.getBoundingClientRect();
+      window.scrollBy(0, (r.top + r.bottom) / 2 - (kopf.top + kopf.bottom) / 2);
+      const neu = element.getBoundingClientRect();
+      return neu.top >= kopf.top && neu.bottom <= document.querySelector(".page-head")!.getBoundingClientRect().bottom;
+    });
+  await expect.poll(unterKopf).toBe(true);
+  await expect(feld).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("group", { name: "Aktionen", exact: true }).getByRole("button", { name: "Neuen Kunden anlegen", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Neuen Kunden anlegen" })).toBeVisible();
+});
+
 test("Ohne Anchor Positioning: Die Messung legt die Liste neu, wenn sich die Treffer ändern", async ({ page }) => {
   // Rückfallweg erzwingen, wie in Browsern ohne Anchor Positioning
   await page.addInitScript(() => {

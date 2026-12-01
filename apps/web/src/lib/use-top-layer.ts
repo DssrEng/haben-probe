@@ -16,11 +16,15 @@ const anchorPositioning = () =>
  * sein Steuerelement (`role="combobox"`) bekommt einen eigenen `anchor-name`. Ohne Anchor Positioning legt die Messung sie
  * am Fenster an das Feld, neu beim Rollen und wenn sich das Fenster ändert.
  *
- * Ist das Feld ganz aus dem Bild gerollt, auch nur aus dem rollenden Formular eines Dialogs oder unter eine stehende Leiste
- * (Knopfzeile des Dialogs, Aktionsleiste, Seitenkopf), meldet `onOutOfView` das, und der Aufrufer schließt die Liste; sonst
- * stünde sie ohne Feld über Titel oder Knopfzeile, und Tab übernähme einen Treffer, den niemand sieht. Das Abschneiden
- * durch rollende Vorfahren misst ein IntersectionObserver, das Verdecken beim Rollen `hidden`. `position-visibility:
- * anchors-visible` leistet beides im Top-Layer nicht (Chrome 159 lässt die Liste stehen) und blendete nur aus.
+ * Ist das Feld ganz aus dem Bild gerollt, auch nur aus dem rollenden Formular eines Dialogs oder dort unter dessen stehende
+ * Knopfzeile, meldet `onOutOfView` das, und der Aufrufer schließt die Liste; sonst stünde sie ohne Feld über Titel oder
+ * Knopfzeile, und Tab übernähme einen Treffer, den niemand sieht. Das Abschneiden durch rollende Vorfahren misst ein
+ * IntersectionObserver, das Verdecken beim Rollen eines solchen Bereichs `hidden`. `position-visibility: anchors-visible`
+ * leistet beides im Top-Layer nicht (Chrome 159 lässt die Liste stehen) und blendete nur aus.
+ *
+ * Rollt das Fenster selbst, zählt Verdecken nicht: `scrollIntoView` auf einem Eintrag der Liste rollt in Chrome das Fenster
+ * um das `scroll-padding` von Seitenkopf und Aktionsleiste (Playwright vor jedem Klick, Hilfsmittel beim Ansteuern), und
+ * schöbe dabei das Feld unter den Seitenkopf; die Liste schlösse unter dem Klick.
  */
 export function useTopLayer(onOutOfView: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -49,7 +53,7 @@ export function useTopLayer(onOutOfView: () => void) {
     const onScroll = (event: Event) => {
       if (popup.contains(event.target as Node)) return;
       if (!anchored) measure();
-      if (hidden(control, field, popup)) outOfView.current();
+      if (event.target instanceof Element && hidden(control, field, popup)) outOfView.current();
     };
     // Andere Treffer ändern Höhe und Breite der Liste: neu messen, bevor der Browser zeichnet
     const content = new MutationObserver(measure);
