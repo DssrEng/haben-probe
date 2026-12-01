@@ -88,7 +88,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags, Kontaktfelder und Verlauf (Pos
   it("archiviert Listen und Verlauf unverändert, Notiz mit Text, angelegter Kontakt ohne", async () => {
     await sevdesk.startSevdeskImport("test-user", { wait: true });
     const latest = (await sevdesk.latestSevdeskImport())!;
-    const [snapshot] = await sql<{ raw: unknown }[]>`select raw from sevdesk_list_snapshots where endpoint = 'TagRelation' and import_id = ${latest.id}`;
+    const [snapshot] = await sql<{ raw: unknown }[]>`select raw from sevdesk_list_snapshots where endpoint = 'TagRelation' order by created_at desc limit 1`;
     expect(snapshot!.raw).toEqual(tagRelationFixture.objects);
     const rows = await feedRows();
     expect(rows).toHaveLength(feedFixture.objects.length);
@@ -99,12 +99,27 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags, Kontaktfelder und Verlauf (Pos
     expect(latest.progress.sevdeskFeed).toEqual({ imported: 7, known: 0, notes: 1 });
   });
 
+  it("speichert unveränderte Listen nicht noch einmal", async () => {
+    const before = await sql`select 1 from sevdesk_list_snapshots`;
+    await sevdesk.startSevdeskImport("test-user", { wait: true });
+    expect(await sql`select 1 from sevdesk_list_snapshots`).toHaveLength(before.length);
+  });
+
   it("legt beim zweiten Abruf nichts doppelt an; eine bearbeitete Notiz kommt als weitere Fassung, die alte bleibt", async () => {
     feed = feedFixture.objects.map((f) => (f.id === "301" ? { ...f, text: "<anon> neu", update: "2026-12-02T08:00:00+01:00" } : f));
     await sevdesk.startSevdeskImport("test-user", { wait: true });
     const versions = (await feedRows()).filter((r) => r.external_id === "301");
     expect(versions.map((v) => v.text)).toEqual(["<anon>", "<anon> neu"]);
     expect((await sevdesk.latestSevdeskImport())!.progress.sevdeskFeed).toEqual({ imported: 1, known: 6, notes: 1 });
+    feed = feedFixture.objects;
+  });
+
+  it("meldet einen Verlauf, den Postgres nicht speichern kann, und bricht den Umzug nicht ab", async () => {
+    feed = [{ ...feedFixture.objects[0]!, id: "399", text: "a\u0000b" }];
+    await sevdesk.startSevdeskImport("test-user", { wait: true });
+    const latest = (await sevdesk.latestSevdeskImport())!;
+    expect(latest.status).toBe("fertig");
+    expect(latest.progress.failed.map((f) => f.number)).toEqual(["Verlauf"]);
     feed = feedFixture.objects;
   });
 
@@ -166,6 +181,29 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags, Kontaktfelder und Verlauf (Pos
       expect(line!.endsWith(";Fahrzeug")).toBe(true);
       expect((await belege.legacyVoucherDetail(voucherId))!.voucher.tags).toEqual(["Fahrzeug"]);
     });
+
+    it("behält die Tags des letzten vollständigen Abrufs, wenn danach nur /Tag scheitert", async () => {
+      status["/Tag"] = 500;
+      await sevdesk.startSevdeskImport("test-user", { wait: true });
+      delete status["/Tag"];
+      expect((await belege.legacyVoucherDetail(voucherId))!.voucher.tags).toEqual(["Fahrzeug"]);
+    });
+
+    it("schreibt die Kontaktfelder auch bei sehr vielen Werten, ohne die Parametergrenze von Postgres zu reißen", async () => {
+      const [last] = await sql<{ id: string }[]>`select id from lexoffice_imports order by started_at desc limit 1`;
+      const many = Array.from({ length: 70_000 }, (_, i) => ({
+        id: String(i),
+        objectName: "ContactCustomField",
+        contact: { id: String(100_000 + i), objectName: "Contact" },
+        contactCustomFieldSetting: { id: "451", objectName: "ContactCustomFieldSetting" },
+        value: "x",
+      }));
+      await sql`insert into lexoffice_imports (status, progress, source) values ('fertig', '{"failed":[],"files":0}', 'sevdesk')`;
+      const [run] = await sql<{ id: string }[]>`select id from lexoffice_imports where id <> ${last!.id} order by started_at desc limit 1`;
+      await sql`insert into sevdesk_list_snapshots (import_id, endpoint, raw) values (${run!.id}, 'ContactCustomField', ${JSON.stringify(many)}::jsonb)`;
+      const csv = (await files(2025)).get("sevdesk/kontaktfelder.csv")!;
+      expect(csv.split("\r\n").length).toBeGreaterThan(70_000);
+    }, 120_000);
 
     it("bietet ein Jahr an, aus dem nur Verlauf stammt", async () => {
       expect(await archiveExport.exportYears()).toContain(2023);

@@ -150,7 +150,7 @@ Haben hat noch keine Tags, keine eigenen Kontaktfelder und keine Notizen am Kont
 - **Eigene Kontaktfelder** (`GET /ContactCustomField` mit dem Namen aus `GET /ContactCustomFieldSetting`). Der Jahresexport enthält den Stand des letzten Abrufs in `sevdesk/kontaktfelder.csv`. Gebaut nach der [OpenAPI](https://api.sevdesk.de/openapi.yaml), an einem Konto mit eigenen Feldern nicht geprüft.
 - **Verlauf** (Reiter „Verlauf“ in sevDesk, `GET /Feed`, in der OpenAPI nicht beschrieben): Notizen mit Zeit und Text und die Einträge, die sevDesk selbst schreibt, etwa „als neue Organisation hinzugefügt“ oder Statuswechsel eines Belegs. Notizen von Personen tragen den Typ 1; die übrigen Typen haben einen festen Text, eine Statusnummer oder einen Betrag. Eine nach dem Abruf bearbeitete Notiz kommt beim nächsten Abruf als weitere Fassung dazu, die frühere bleibt; eine gelöschte bleibt im Archiv. Der Jahresexport enthält den Verlauf des Jahres in `sevdesk/verlauf.csv` und die Notizen an Kontakten je Kontakt als Text in `sevdesk/kontaktnotizen.txt`.
 
-Kennt sevDesk einen der Endpunkte nicht, fehlt der Teil still; scheitert ein Abruf, nennt ihn der Fortschritt, und der Umzug läuft weiter.
+Ein Abruf speichert eine Liste nur, wenn sie sich seit dem letzten geändert hat; gelesen wird je Liste der jüngste Stand, so bleiben die Tags auch dann lesbar, wenn später nur der Abruf der Tag-Namen scheitert. Kennt sevDesk einen der Endpunkte nicht, fehlt der Teil still; scheitert ein Abruf oder das Speichern, nennt ihn der Fortschritt, und der Umzug läuft weiter. Ein ungültiger Token (401, 403) beendet den Umzug wie in den übrigen Schritten.
 
 ## Dateistand
 

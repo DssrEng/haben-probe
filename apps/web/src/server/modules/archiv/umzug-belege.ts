@@ -22,7 +22,7 @@ import { archivPdfIds } from "./search.ts";
 import { ohneSevdeskExportBelegbildSql } from "./sevdesk-export-abgleich.ts";
 import { loadSevdeskAccountCategories, sevdeskCategories, sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
 import { accountingTypeDecidable, accountingTypeIssue } from "./sevdesk-kontoart.ts";
-import { legacyTagsByObject } from "./sevdesk-zusatzdaten.ts";
+import { legacyTagsOf } from "./sevdesk-zusatzdaten.ts";
 
 /** Buchung ohne Beleg aus der Sicherung der Web-Oberfläche: hat keine Datei und braucht keine */
 export const WITHOUT_RECEIPT = sql<boolean>`coalesce((lexoffice_vouchers.raw->>'ohneBeleg')::boolean, false)`;
@@ -144,7 +144,7 @@ export async function legacyVoucherDetail(id: string) {
   const dunnings = voucher.direction === "einnahme" ? await legacyDunningsFor([voucher.lexofficeId]) : [];
   // Tags aus sevDesk, nur zum Lesen (#2377)
   const tagKey = voucher.source === "sevdesk" ? sevObjectKeyOfVoucher(voucher.lexofficeId) : null;
-  const tags = tagKey ? ((await legacyTagsByObject()).get(tagKey) ?? []) : [];
+  const tags = tagKey ? await legacyTagsOf(tagKey.slice(0, tagKey.indexOf("/")), tagKey.slice(tagKey.indexOf("/") + 1)) : [];
   const { positionAccounts, rawQuelle, ...shown } = voucher;
   const fileState = await legacyVoucherFileState(shown, files.length, rawQuelle);
   const categories = positionAccounts ? sevdeskCategories(voucher.categories, positionAccounts, await loadSevdeskAccountCategories()) : voucher.categories;

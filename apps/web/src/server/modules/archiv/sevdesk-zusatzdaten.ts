@@ -11,7 +11,7 @@ import {
   type SevTag,
   type SevTagRelation,
 } from "@haben/import";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress, SevdeskListEndpoint } from "../../db/schema.ts";
@@ -40,27 +40,28 @@ function isFatal(error: unknown, signal: AbortSignal): boolean {
   return signal.aborted || (error instanceof Error && error.name === "AbortError");
 }
 
-/** Liest einen Endpunkt ganz; null, wenn er fehlt (404) oder scheitert, dann mit Eintrag im Fortschritt */
-async function fetchAll<T>(
-  endpoint: SevdeskListEndpoint | "Feed",
-  items: () => AsyncGenerator<T>,
-  progress: LexofficeImportProgress,
-  signal: AbortSignal,
-): Promise<T[] | null> {
+/**
+ * Ein Teil des Schritts: Abruf und Speichern. Ein Fehler, auch beim Speichern, steht im Fortschritt, und die übrigen Teile
+ * laufen weiter; 404 endet still; 401, 403 und Abbruch beenden den Umzug wie in den anderen Schritten.
+ */
+async function part(endpoint: SevdeskListEndpoint | "Feed", progress: LexofficeImportProgress, signal: AbortSignal, run: () => Promise<void>) {
   try {
-    const out: T[] = [];
-    for await (const item of items()) out.push(item);
-    return out;
+    await run();
   } catch (error) {
     if (isFatal(error, signal)) throw error;
-    if (error instanceof SevdeskApiError && error.status === 404) return null;
+    if (error instanceof SevdeskApiError && error.status === 404) return;
     progress.failed.push({
       lexofficeId: endpoint.toLowerCase(),
       number: LABELS[endpoint],
       message: `${LABELS[endpoint]} nicht abgerufen: ${progressMessage(error)}`,
     });
-    return null;
   }
+}
+
+async function fetchAll<T>(items: () => AsyncGenerator<T>): Promise<T[]> {
+  const out: T[] = [];
+  for await (const item of items()) out.push(item);
+  return out;
 }
 
 export async function importSevdeskExtras(
@@ -77,23 +78,28 @@ export async function importSevdeskExtras(
     ["ContactCustomFieldSetting", () => client.contactCustomFieldSettings()],
   ];
   for (const [endpoint, items] of lists) {
-    const raw = await fetchAll(endpoint, items, progress, signal);
-    if (!raw) continue;
-    await withActor(actor, (tx) =>
-      tx
-        .insert(schema.sevdeskListSnapshots)
-        .values({ importId, endpoint, raw: raw as Record<string, unknown>[] })
-        .onConflictDoNothing({ target: [schema.sevdeskListSnapshots.importId, schema.sevdeskListSnapshots.endpoint] }),
-    );
-    progress.sevdeskLists = { ...progress.sevdeskLists, [endpoint]: raw.length };
+    await part(endpoint, progress, signal, async () => {
+      const raw = (await fetchAll(items)) as Record<string, unknown>[];
+      // Ein unveränderter Stand kommt nicht noch einmal an: die Tabelle und das Audit-Log wachsen nur mit Änderungen
+      await withActor(actor, async (tx) => {
+        const [same] = await tx.execute<{ same: boolean }>(sql`
+          select raw = ${JSON.stringify(raw)}::jsonb as same from sevdesk_list_snapshots where endpoint = ${endpoint}
+          order by created_at desc, id desc limit 1`);
+        if (same?.same) return;
+        await tx
+          .insert(schema.sevdeskListSnapshots)
+          .values({ importId, endpoint, raw })
+          .onConflictDoNothing({ target: [schema.sevdeskListSnapshots.importId, schema.sevdeskListSnapshots.endpoint] });
+      });
+      progress.sevdeskLists = { ...progress.sevdeskLists, [endpoint]: raw.length };
+    });
   }
-  await importFeed(actor, importId, client, progress, signal);
+  await part("Feed", progress, signal, () => importFeed(actor, importId, client, progress));
 }
 
 /** Verlauf aller Objekte; je Eintrag und Stand eine Zeile, ein weiterer Abruf ergänzt nur neue Fassungen */
-async function importFeed(actor: string, importId: string, client: SevdeskClient, progress: LexofficeImportProgress, signal: AbortSignal) {
-  const raw = await fetchAll("Feed", () => client.feed(), progress, signal);
-  if (!raw) return;
+async function importFeed(actor: string, importId: string, client: SevdeskClient, progress: LexofficeImportProgress) {
+  const raw = await fetchAll(() => client.feed());
   const rows = raw.flatMap((entry) => {
     const mapped = mapSevFeed(entry);
     return mapped
@@ -127,33 +133,46 @@ async function importFeed(actor: string, importId: string, client: SevdeskClient
   progress.sevdeskFeed = { imported, known: rows.length - imported, notes: rows.filter((r) => r.typeId === SEV_FEED_NOTE).length };
 }
 
-/** Antwort einer Liste aus dem jüngsten Abruf, der sie hat; leer, wenn nie abgerufen */
-async function latestList<T>(endpoint: SevdeskListEndpoint, importId?: string): Promise<{ importId: string | null; raw: T[] }> {
+/**
+ * Jüngster gespeicherter Stand einer Liste, je Liste für sich: Scheitert in einem späteren Abruf nur /Tag, bleiben die
+ * Namen des früheren Abrufs gültig. Leer, wenn nie abgerufen.
+ */
+async function latestList<T>(endpoint: SevdeskListEndpoint): Promise<T[]> {
   const [row] = await db
-    .select({ importId: schema.sevdeskListSnapshots.importId, raw: schema.sevdeskListSnapshots.raw })
+    .select({ raw: schema.sevdeskListSnapshots.raw })
     .from(schema.sevdeskListSnapshots)
-    .where(
-      importId
-        ? and(eq(schema.sevdeskListSnapshots.endpoint, endpoint), eq(schema.sevdeskListSnapshots.importId, importId))
-        : eq(schema.sevdeskListSnapshots.endpoint, endpoint),
-    )
+    .where(eq(schema.sevdeskListSnapshots.endpoint, endpoint))
     .orderBy(desc(schema.sevdeskListSnapshots.createdAt), desc(schema.sevdeskListSnapshots.id))
     .limit(1);
-  return { importId: row?.importId ?? null, raw: (row?.raw ?? []) as T[] };
+  return (row?.raw ?? []) as T[];
 }
 
-/** Tag-Namen je Objekt in sevDesk („Voucher/123“) aus dem jüngsten Abruf der Zuordnungen und den Tags desselben Abrufs */
+/** Tag-Namen je Objekt in sevDesk („Voucher/123“) */
 export async function legacyTagsByObject(): Promise<Map<string, string[]>> {
   const relations = await latestList<SevTagRelation>("TagRelation");
-  if (!relations.importId || relations.raw.length === 0) return new Map();
-  const tags = await latestList<SevTag>("Tag", relations.importId);
-  return sevTagNamesByObject(tags.raw, relations.raw);
+  if (relations.length === 0) return new Map();
+  return sevTagNamesByObject(await latestList<SevTag>("Tag"), relations);
 }
 
-/** Werte der eigenen Kontaktfelder aus dem jüngsten Abruf, mit dem Feldnamen desselben Abrufs */
+/** Tag-Namen eines Objekts in sevDesk, ohne die ganze Liste zu laden (Belegansicht) */
+export async function legacyTagsOf(objectName: string, objectId: string): Promise<string[]> {
+  const relations = await db.execute<{ raw: SevTagRelation }>(sql`
+    select r as raw from (
+      select raw from sevdesk_list_snapshots where endpoint = 'TagRelation' order by created_at desc, id desc limit 1
+    ) s, jsonb_array_elements(s.raw) r
+    where r->'object'->>'objectName' = ${objectName} and r->'object'->>'id' = ${objectId}`);
+  if (relations.length === 0) return [];
+  return (
+    sevTagNamesByObject(
+      await latestList<SevTag>("Tag"),
+      relations.map((r) => r.raw),
+    ).get(`${objectName}/${objectId}`) ?? []
+  );
+}
+
+/** Werte der eigenen Kontaktfelder mit dem Feldnamen */
 export async function legacyContactFields(): Promise<SevContactFieldValue[]> {
   const fields = await latestList<SevContactCustomField>("ContactCustomField");
-  if (!fields.importId || fields.raw.length === 0) return [];
-  const settings = await latestList<SevContactCustomFieldSetting>("ContactCustomFieldSetting", fields.importId);
-  return sevContactFieldValues(fields.raw, settings.raw);
+  if (fields.length === 0) return [];
+  return sevContactFieldValues(fields, await latestList<SevContactCustomFieldSetting>("ContactCustomFieldSetting"));
 }

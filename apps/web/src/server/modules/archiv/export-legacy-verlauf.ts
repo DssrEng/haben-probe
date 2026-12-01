@@ -27,40 +27,53 @@ const OBJECT_LABELS: Record<string, string> = {
 
 const VOUCHER_KINDS: Record<string, string> = { Invoice: "invoice", CreditNote: "creditnote", Voucher: "voucher" };
 
+/** Je Abfrage höchstens so viele Kennungen; Postgres erlaubt 65535 Parameter je Anweisung */
+const CHUNK = 1000;
+
+/** Fragt für viele Kennungen in Blöcken, ohne Doppelte */
+async function inChunks<T>(ids: string[], query: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
+  const unique = [...new Set(ids)];
+  const out: T[] = [];
+  for (let i = 0; i < unique.length; i += CHUNK) out.push(...(await query(unique.slice(i, i + CHUNK))));
+  return out;
+}
+
 type Entry = typeof schema.legacyFeedEntries.$inferSelect;
 
 /** Name des Kontakts bzw. Nummer des Belegs oder Auftrags je Objekt in sevDesk, soweit übernommen */
 async function references(entries: Entry[]): Promise<Map<string, string>> {
-  const ids = (name: string) => [...new Set(entries.filter((e) => e.objectName === name).map((e) => e.objectId))];
+  const ids = (name: string) => entries.filter((e) => e.objectName === name).map((e) => e.objectId);
   const result = new Map<string, string>();
-  const contactIds = ids("Contact");
-  if (contactIds.length) {
-    for (const c of await db
-      .select({ sevdeskId: schema.contacts.sevdeskId, name: schema.contacts.name })
-      .from(schema.contacts)
-      .where(inArray(schema.contacts.sevdeskId, contactIds)))
-      result.set(`Contact/${c.sevdeskId}`, c.name);
-  }
+  for (const c of await contactsBySevdeskId(ids("Contact"))) result.set(`Contact/${c.sevdeskId}`, c.name);
   const voucherIds = Object.entries(VOUCHER_KINDS).flatMap(([name, kind]) => ids(name).map((id) => `${kind}/${id}`));
-  if (voucherIds.length) {
-    for (const v of await db
+  const vouchers = await inChunks(voucherIds, (chunk) =>
+    db
       .select({ lexofficeId: schema.lexofficeVouchers.lexofficeId, number: schema.lexofficeVouchers.number })
       .from(schema.lexofficeVouchers)
-      .where(and(eq(schema.lexofficeVouchers.source, "sevdesk"), inArray(schema.lexofficeVouchers.lexofficeId, voucherIds)))) {
-      const [kind, id] = v.lexofficeId.split("/");
-      const name = Object.keys(VOUCHER_KINDS).find((k) => VOUCHER_KINDS[k] === kind);
-      if (name && v.number) result.set(`${name}/${id}`, v.number);
-    }
+      .where(and(eq(schema.lexofficeVouchers.source, "sevdesk"), inArray(schema.lexofficeVouchers.lexofficeId, chunk))),
+  );
+  for (const v of vouchers) {
+    const [kind, id] = v.lexofficeId.split("/");
+    const name = Object.keys(VOUCHER_KINDS).find((k) => VOUCHER_KINDS[k] === kind);
+    if (name && v.number) result.set(`${name}/${id}`, v.number);
   }
-  const orderIds = ids("Order");
-  if (orderIds.length) {
-    for (const o of await db
+  const orders = await inChunks(ids("Order"), (chunk) =>
+    db
       .select({ externalId: schema.legacyOrderDocuments.externalId, number: schema.legacyOrderDocuments.number })
       .from(schema.legacyOrderDocuments)
-      .where(and(eq(schema.legacyOrderDocuments.source, "sevdesk"), inArray(schema.legacyOrderDocuments.externalId, orderIds))))
-      if (o.number) result.set(`Order/${o.externalId}`, o.number);
-  }
+      .where(and(eq(schema.legacyOrderDocuments.source, "sevdesk"), inArray(schema.legacyOrderDocuments.externalId, chunk))),
+  );
+  for (const o of orders) if (o.number) result.set(`Order/${o.externalId}`, o.number);
   return result;
+}
+
+function contactsBySevdeskId(ids: string[]) {
+  return inChunks(ids, (chunk) =>
+    db
+      .select({ id: schema.contacts.id, sevdeskId: schema.contacts.sevdeskId, name: schema.contacts.name, kundennummer: schema.contacts.kundennummer })
+      .from(schema.contacts)
+      .where(inArray(schema.contacts.sevdeskId, chunk)),
+  );
 }
 
 const createOf = (e: Entry) => (typeof e.raw.create === "string" ? e.raw.create : "");
@@ -103,15 +116,7 @@ export async function* sevdeskHistoryFiles(year: number): AsyncGenerator<Archive
   }
   const fields = await legacyContactFields();
   if (fields.length) {
-    const contacts = await db
-      .select({ id: schema.contacts.id, sevdeskId: schema.contacts.sevdeskId, name: schema.contacts.name, kundennummer: schema.contacts.kundennummer })
-      .from(schema.contacts)
-      .where(
-        inArray(
-          schema.contacts.sevdeskId,
-          fields.map((f) => f.contactId),
-        ),
-      );
+    const contacts = await contactsBySevdeskId(fields.map((f) => f.contactId));
     const bySevdesk = new Map(contacts.map((c) => [c.sevdeskId, c]));
     yield {
       path: "sevdesk/kontaktfelder.csv",
