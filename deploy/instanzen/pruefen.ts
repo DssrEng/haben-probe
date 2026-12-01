@@ -78,8 +78,8 @@ export function pruefeBetreiber(b: NonNullable<NeuAngaben["betreiber"]>): void {
   for (const [option, adresse] of adressen) {
     if (adresse === undefined) continue;
     const url = URL.canParse(adresse) ? new URL(adresse) : undefined;
-    if (!adresse.startsWith("https://") || !url || url.username || url.password || /\s/.test(adresse))
-      abbrechen(`${option} braucht eine https://-Adresse ohne Zugangsdaten und Leerzeichen: ${adresse}`);
+    if (!adresse.startsWith("https://") || adresse.length > 2000 || !url || url.username || url.password || /\s/.test(adresse))
+      abbrechen(`${option} braucht eine https://-Adresse ohne Zugangsdaten und Leerzeichen, höchstens 2000 Zeichen: ${adresse.slice(0, 80)}`);
     pruefeWoertlich(adresse, option);
   }
 }

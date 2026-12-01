@@ -160,6 +160,13 @@ describe("neu", () => {
     expect(t.docker.aufrufe).toEqual([]);
   });
 
+  it("lehnt eine Betreiber-Adresse über 2000 Zeichen ab wie die App beim Start (.max(2000) in env.ts)", async () => {
+    const r = await t.lauf("neu", "firma1", "firma1.example.de", "--betreiber-support-url", `https://muster-hosting.example/${"a".repeat(2000)}`);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("höchstens 2000 Zeichen");
+    expect(existsSync(join(t.basis, "firma1"))).toBe(false);
+  });
+
   it("vergibt mit SSO eindeutige Gruppen je Instanz und übernimmt das Secret wörtlich", async () => {
     const sso = (name: string) => [
       "--sso",
