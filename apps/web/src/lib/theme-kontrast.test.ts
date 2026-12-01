@@ -149,10 +149,13 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
   const WAEHLT_ZEILE_MIT_MARKIERFELD = ".card:has(.tx-check) .tx-wrap:has(> .tx-row.selected)";
 
   it("kein farbiger Balken an einer Seite: kein innerer Schatten nur mit waagrechtem Versatz", () => {
-    const balken = /box-shadow:[^;}]*inset\s+-?(?:[1-9]\d*(?:\.\d+)?|0?\.\d*[1-9]\d*)(?:px|rem|em)?\s+0(?:px)?\s+0(?:px)?(?![\d.])/;
+    const versatz = String.raw`-?(?:[1-9]\d*(?:\.\d+)?|0?\.\d*[1-9]\d*)(?:px|rem|em)?\s+0(?:px)?\s+0(?:px)?`;
+    // `inset` steht in CSS vor oder nach den Maßen
+    const balken = new RegExp(String.raw`box-shadow:[^;}]*(?:inset\s+${versatz}(?![\d.])|${versatz}(?![\d.])[^;},]*\binset\b)`);
     expect("box-shadow: inset 3px 0 0 var(--accent)").toMatch(balken);
     expect("box-shadow: inset -2px 0 0 red").toMatch(balken);
     expect("box-shadow: inset 0 0 0 1px red").not.toMatch(balken);
+    expect("box-shadow: 3px 0 0 var(--accent) inset").toMatch(balken);
     expect("box-shadow: inset 0 -1px 0 red").not.toMatch(balken);
     expect(css).not.toMatch(balken);
   });
@@ -171,6 +174,10 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
         expect(kontrast(t["--accent"]!, t["--accent-tint"]!)).toBeGreaterThanOrEqual(3);
         expect(kontrast(t["--accent"]!, t["--surface"]!)).toBeGreaterThanOrEqual(3);
       });
+
+  it("mit Markierfeld trägt nur der Umschlag die Kontur, die Zeile nur bei Tastaturfokus ihren Fokusring", () => {
+    expect(css).toMatch(/\n\.card:has\(\.tx-check\) \.tx-wrap > \.tx-row\.selected:not\(:focus-visible\) \{ outline: none; \}/);
+  });
 
   it("erzwungene Farben: Die gewählte Umsatzzeile behält ihre Kontur, mit Markierfeld auf dem Umschlag", () => {
     expect(css).toMatch(
