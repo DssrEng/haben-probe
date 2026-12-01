@@ -148,6 +148,7 @@ export function OptionList({
   actions = [],
   chunk,
   className,
+  onOutOfView,
 }: {
   /** id der Liste; die Zeilen heißen `optionId(id, row)` */
   id: string;
@@ -172,6 +173,11 @@ export function OptionList({
   /** Zeilen je Stück; ohne zeichnet die Liste alle auf einmal */
   chunk?: number;
   className?: string;
+  /**
+   * Das Feld ist ganz aus dem Bild gerollt, etwa aus dem Formular eines Dialogs: Der Aufrufer schließt die Liste. Nur
+   * ausgeblendet ließe sie sich weiter bedienen, und Tab übernähme einen Treffer, den niemand sieht
+   */
+  onOutOfView: () => void;
 }) {
   const count = allItems(groups).length;
   const [until, setUntil] = useState(chunk ?? Number.POSITIVE_INFINITY);
@@ -200,7 +206,7 @@ export function OptionList({
     );
   };
   const isEmpty = groups.every((group) => group.items.length === 0);
-  const ref = useTopLayer();
+  const ref = useTopLayer(onOutOfView);
   return (
     // Ein Klick in die Liste nimmt dem Feld nicht den Fokus, sonst schlösse sie vor dem Klick
     <div

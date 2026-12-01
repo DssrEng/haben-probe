@@ -11,13 +11,15 @@ const anchorPositioning = () => typeof CSS !== "undefined" && CSS.supports("anch
  * sein Steuerelement (`role="combobox"`) bekommt einen eigenen `anchor-name`. Ohne Anchor Positioning legt die Messung sie
  * am Fenster an das Feld, neu beim Rollen und wenn sich das Fenster ändert.
  *
- * Ist das Feld ganz aus dem Bild gerollt, auch nur aus dem rollenden Formular eines Dialogs, ist die Liste unsichtbar, bis
- * es zurückkommt; sonst stünde sie ohne Feld über Titel oder Knopfzeile. Das misst ein IntersectionObserver, der das
- * Abschneiden durch rollende Vorfahren mitrechnet. `position-visibility: anchors-visible` leistet das im Top-Layer nicht
- * (Chrome 159 lässt die Liste stehen).
+ * Ist das Feld ganz aus dem Bild gerollt, auch nur aus dem rollenden Formular eines Dialogs, meldet `onOutOfView` das, und
+ * der Aufrufer schließt die Liste; sonst stünde sie ohne Feld über Titel oder Knopfzeile. Das misst ein
+ * IntersectionObserver, der das Abschneiden durch rollende Vorfahren mitrechnet. `position-visibility: anchors-visible`
+ * leistet das im Top-Layer nicht (Chrome 159 lässt die Liste stehen) und blendete nur aus, statt zu schließen.
  */
-export function useTopLayer() {
+export function useTopLayer(onOutOfView: () => void) {
   const ref = useRef<HTMLDivElement>(null);
+  const outOfView = useRef(onOutOfView);
+  outOfView.current = onOutOfView;
   const anchor = `--option-list-${useId().replace(/[^\w-]/g, "")}`;
   useLayoutEffect(() => {
     const popup = ref.current;
@@ -32,7 +34,7 @@ export function useTopLayer() {
     // React zeichnet Effekte im Entwicklungsmodus zweimal; ein zweites showPopover() würfe
     if (!popup.matches(":popover-open")) popup.showPopover();
     const inView = new IntersectionObserver(([entry]) => {
-      popup.style.visibility = entry?.isIntersecting === false ? "hidden" : "";
+      if (entry?.isIntersecting === false) outOfView.current();
     });
     inView.observe(control);
     const measure = () => (anchored ? alignAnchored(popup, field) : placeFallback(popup, field));
@@ -42,13 +44,20 @@ export function useTopLayer() {
       if (!popup.contains(event.target as Node)) measure();
     };
     measure();
-    if (!anchored) window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    if (!anchored) {
+      window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+      // Die Bildschirmtastatur verkleinert nur den sichtbaren Teil des Fensters (visualViewport), nicht das Fenster
+      window.visualViewport?.addEventListener("resize", measure);
+      window.visualViewport?.addEventListener("scroll", measure);
+    }
     window.addEventListener("resize", measure);
     return () => {
       inView.disconnect();
       control.style.removeProperty("anchor-name");
       window.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
     };
   }, [anchor]);
   return ref;
@@ -73,6 +82,7 @@ function placeFallback(popup: HTMLElement, field: HTMLElement) {
   const next = fallbackPosition({
     field: rect,
     viewport: { width: document.documentElement.clientWidth, height: window.innerHeight },
+    visible: visibleArea(),
     height,
     maxAllowed,
     width: popup.offsetWidth,
@@ -83,4 +93,10 @@ function placeFallback(popup: HTMLElement, field: HTMLElement) {
     left: `${next.left}px`,
     maxHeight: `${next.maxHeight}px`,
   });
+}
+
+/** Der sichtbare Teil des Fensters in dessen Koordinaten: ohne die Bildschirmtastatur, die nur `visualViewport` verkleinert */
+function visibleArea() {
+  const visual = window.visualViewport;
+  return visual ? { top: visual.offsetTop, bottom: visual.offsetTop + visual.height } : { top: 0, bottom: window.innerHeight };
 }

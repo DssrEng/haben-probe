@@ -124,6 +124,7 @@ export function Select(props: SelectProps) {
           keyboard={select.keyboard}
           empty={<p className="combobox-note">Keine Einträge</p>}
           actions={actions}
+          onOutOfView={() => optionList.step({ type: "cancel" })}
         />
       )}
     </div>

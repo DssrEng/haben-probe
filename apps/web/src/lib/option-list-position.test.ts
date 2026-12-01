@@ -29,6 +29,20 @@ describe("fallbackPosition: oben oder unten", () => {
   });
 });
 
+describe("fallbackPosition: Bildschirmtastatur", () => {
+  it("rechnet mit dem sichtbaren Teil: Deckt die Tastatur den Platz unter dem Feld, geht die Liste nach oben", () => {
+    const keyboard = { top: 0, bottom: 380 };
+    const position = fallbackPosition({ ...base, height: 220, visible: keyboard, field: field(320) });
+    expect(position).toMatchObject({ top: null, bottom: 800 - 320 + GAP, maxHeight: 312 });
+  });
+
+  it("zählt oben ab dem sichtbaren Teil, wenn er verschoben ist", () => {
+    const position = fallbackPosition({ ...base, height: 900, maxAllowed: 560, visible: { top: 200, bottom: 600 }, field: field(450) });
+    // unten 600 − 490 − 8 = 102, oben 450 − 200 − 8 = 242
+    expect(position).toMatchObject({ top: null, maxHeight: 242 });
+  });
+});
+
 describe("fallbackPosition: zur Seite", () => {
   it("steht linksbündig am Feld, solange sie rechts passt", () => {
     expect(fallbackPosition({ ...base, field: field(100, 900, 120), width: 240 }).left).toBe(900);

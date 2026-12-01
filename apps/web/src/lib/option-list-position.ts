@@ -35,23 +35,27 @@ export const alignsEnd = (field: Edges, width: number, viewportWidth: number) =>
 
 /**
  * Wohin die Liste aufklappt. `field` ist der Rahmen des Felds, `height` die Höhe des Inhalts der Liste, `maxAllowed` die
- * Obergrenze aus dem CSS (etwa 560px oder 70dvh) und `width` die Breite der Liste, mindestens die des Felds.
+ * Obergrenze aus dem CSS (etwa 560px oder 70dvh) und `width` die Breite der Liste, mindestens die des Felds. `viewport`
+ * ist das Fenster, an dem `position: fixed` misst; `visible` der Teil davon, den man sieht, ohne Bildschirmtastatur
+ * (`visualViewport`), ohne Angabe das ganze Fenster.
  */
 export function fallbackPosition({
   field,
   viewport,
+  visible = { top: 0, bottom: viewport.height },
   height,
   maxAllowed,
   width,
 }: {
   field: Edges;
   viewport: { width: number; height: number };
+  visible?: { top: number; bottom: number };
   height: number;
   maxAllowed: number;
   width: number;
 }): FallbackPosition {
-  const below = viewport.height - field.bottom - 2 * GAP;
-  const above = field.top - 2 * GAP;
+  const below = visible.bottom - field.bottom - 2 * GAP;
+  const above = field.top - visible.top - 2 * GAP;
   const wanted = Math.min(height, maxAllowed);
   // Erst ganz unten, dann ganz oben; passt sie nirgends ganz, auf der Seite mit mehr Platz
   const upward = wanted > below && (wanted <= above || above > below);

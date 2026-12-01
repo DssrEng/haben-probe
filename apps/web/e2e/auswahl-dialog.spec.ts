@@ -82,7 +82,7 @@ for (const modus of ["hell", "dunkel"] as const) {
   }
 }
 
-test("Rollen bei offener Liste: Sie folgt dem Feld, ist weg, solange es aus dem Dialog gerollt ist, und kommt mit ihm zurück", async ({ page }) => {
+test("Rollen bei offener Liste: Sie folgt dem Feld und schließt, wenn es ganz aus dem Dialog rollt; Tab übernimmt dann nichts", async ({ page }) => {
   await page.setViewportSize(NIEDRIG.desktop);
   const { feld, formular } = await landImDialog(page);
   await feldMittig(feld);
@@ -101,20 +101,28 @@ test("Rollen bei offener Liste: Sie folgt dem Feld, ist weg, solange es aus dem 
   await expect.poll(abstand).toBeLessThanOrEqual(5);
   await expect(feld).toHaveAttribute("aria-expanded", "true");
 
-  // Ganz aus dem rollenden Formular gerollt (unter die Knopfzeile): Die Liste steht nicht ohne Feld über dem Dialog
+  // Ganz aus dem rollenden Formular gerollt (unter die Knopfzeile): Die Liste schließt. Nur ausgeblendet ließe sie sich
+  // weiter bedienen, und Tab übernähme einen Treffer, den niemand sieht
+  await page.keyboard.press("ArrowDown");
+  await expect(feld).toHaveAttribute("aria-activedescendant", /.+/);
+  const land = page.locator('input[name="land"]');
+  const vorherLand = await land.inputValue();
   const vorher = await formular.evaluate((form) => form.scrollTop);
   await feld.evaluate((element) => {
     const form = element.closest("form")!;
     form.scrollTop -= form.getBoundingClientRect().bottom - element.getBoundingClientRect().top + 20;
   });
-  await expect(popover).toBeHidden();
-  await expect(feld).toHaveAttribute("aria-expanded", "true");
-  // Zurückgerollt: wieder da, am Feld
+  await expect(feld).toHaveAttribute("aria-expanded", "false");
+  await expect(feld).not.toHaveAttribute("aria-activedescendant", /.*/);
+  await expect(popover).toHaveCount(0);
+  await expect(feld).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(land).toHaveValue(vorherLand);
+  // Zurückgerollt bleibt sie zu, bis man sie wieder öffnet
   await formular.evaluate((form, top) => {
     form.scrollTop = top;
   }, vorher);
-  await expect(popover).toBeVisible();
-  await expect.poll(abstand).toBeLessThanOrEqual(5);
+  await expect(feld).toHaveAttribute("aria-expanded", "false");
 });
 
 test("Esc schließt erst die Liste, dann den Dialog; Klick daneben schließt die Liste, der Dialog bleibt", async ({ page }) => {
