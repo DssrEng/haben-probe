@@ -33,7 +33,7 @@ Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Za
 
 | Einstellung | Bedeutung |
 | --- | --- |
-| Schrift | **Wie im Layout** (ab Werk; jedes Layout bringt seine Schrift mit), IBM Plex Sans, IBM Plex Serif, Source Sans 3, Figtree, Fira Sans, Inter, Libre Franklin, Literata, Lora oder Nunito Sans; im PDF eingebettet, wie PDF/A es verlangt |
+| Schrift | **Wie im Layout** (ab Werk; jedes Layout bringt seine Schrift mit), ohne Serifen IBM Plex Sans, Source Sans 3, Fira Sans, Figtree, Inter, Libre Franklin oder Nunito Sans, mit Serifen IBM Plex Serif, Literata oder Lora; im PDF eingebettet, wie PDF/A es verlangt. In der Liste steht jede Schrift in sich selbst. In der Vorschau zeigt das Blatt die Schrift unter der Maus oder den Pfeiltasten gleich zur Probe, ein Hinweis darüber nennt sie; Esc oder Zuklappen nimmt die Probe zurück, gespeichert wird nur die gewählte; dort bleibt die Liste nach der Wahl offen, unter Einstellungen schließt sie |
 | Logo S, M, L | Höchstens 12 × 40 mm, 18 × 60 mm (ab Werk) oder 24 × 80 mm; auch L endet über dem Anschriftfeld |
 | Logo links, Mitte, rechts | Stelle im Briefkopf; „Mitte“ steht mittig auf dem Blatt. Elegant mit Fuß in der Randspalte kennt keine Mitte und setzt das Logo dann rechts; in der Vorschau ist „Mitte“ dort aus. Ein eigenes Layout, das nur `look.logoLeft` kennt, setzt es bei „Mitte“ rechts |
 | Falz- und Lochmarken | Striche am linken Rand für den Fensterumschlag nach DIN 5008 |
@@ -65,6 +65,7 @@ Unter **Einstellungen › Beleggestaltung › Fußzeile** schaltest du von der a
 - Eine leere Zeile bleibt als Abstand stehen, auch am Anfang einer Spalte, und zählt zu den fünf Zeilen. Leere Zeilen am Ende einer Spalte entfallen.
 - Steuernummer oder USt-IdNr. muss auf der Rechnung stehen (§ 14 Abs. 4 Nr. 2 UStG). Haben speichert die Fußzeile nur, wenn `{steuernummer}` oder `{ustid}` vorkommt.
 - Hat deine Firma die genannte Nummer nicht, setzt Haben die vorhandene ans Ende der letzten Spalte. Bei Reverse Charge und innergemeinschaftlicher Lieferung steht die USt-IdNr. immer auf der Rechnung (§ 14a UStG).
+- Ein Wort, das nicht in die Spalte passt, etwa eine lange E-Mail-Adresse, bricht nach `@`, Punkt, `/` oder `-` um. In der Randspalte von Elegant und Atelier wird eine zu breite Zeile stattdessen etwas kleiner gesetzt.
 - Bricht eine Zeile um oder sind die Spalten hoch, wächst der untere Rand mit; es steht dann weniger Inhalt auf der Seite.
 - Dein Text wird nicht übersetzt: Auf englischen Belegen steht er so, wie du ihn schreibst.
 

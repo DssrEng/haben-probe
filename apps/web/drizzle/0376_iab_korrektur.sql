@@ -1,1 +1,0 @@
-ALTER TABLE "iab_abzuege" ADD COLUMN "korrektur" integer DEFAULT 0 NOT NULL;

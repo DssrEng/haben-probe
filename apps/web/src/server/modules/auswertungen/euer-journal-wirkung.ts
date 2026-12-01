@@ -9,7 +9,7 @@ import {
   type Kontenrahmen,
 } from "@haben/core";
 import type { Db, Tx } from "../../db/index.ts";
-import { type Buchung, offenerPosten, type Verrechnung as RechnungsVerrechnung, type Zeile } from "./euer-journal-buchungen.ts";
+import { type Buchung, offenerPosten, type Verrechnung as RechnungsVerrechnung, type Zeile, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
 import { belegTeilzahlung, uebernommeneZeilen, type BelegNebenbuch } from "./euer-journal-nebenbuch.ts";
 import { offenerSaldo as offen, rechnungsAnteile } from "./euer-journal-anteile.ts";
 import type { importAnteile } from "./euer-import.ts";
@@ -101,23 +101,15 @@ export function dazu(nach: EuerAusJournal, von: EuerAusJournal, vorzeichen: 1 | 
 }
 
 /**
- * Das Zwischenkonto der noch nicht abziehbaren Vorsteuer (SKR03 1548, SKR04 1434; #693, #786) zählt wie die Vorsteuer: In
- * der EÜR ist gezahlte Vorsteuer Betriebsausgabe im Jahr der Zahlung (§ 11 Abs. 2 EStG), gleich, ob sie bis zur Ausführung
- * geparkt ist. Die Umbuchung vom Zwischenkonto auf die Vorsteuer (Freigabe, Zahlung vor der Ausführung) hebt sich so auf;
- * eine Zahlung zieht ihren Anteil an der geparkten Steuer, gerundet wie die Steuer der Nebenbücher (zahlungsStand).
- * Liefert die Zeilen ohne Forderungen und Verbindlichkeiten (offenerPosten).
+ * Rechnung bzw. Beleg, den eine Zahlung ausgleicht, einmal je Lauf aufbereitet. `ohneStorno`: nur die Buchung selbst, ohne
+ * ihre Gegenbuchung; so wirkt die getrennte Zahlung eines bar oder privat bezahlten Belegs (#2147) wie dessen frühere eine
+ * Buchung im Jahr der Zahlung, und ihr Storno im Jahr des Stornos, auch wenn das ein späteres ist.
  */
-function zwischenkontoAlsVorsteuer(kr: Kontenrahmen, zeilen: readonly Zeile[]): Zeile[] {
-  const a = ACCOUNTS[kr];
-  return zeilen.filter((z) => !offenerPosten(kr, z)).map((z) => (z.account === a.vorsteuerNochNichtAbziehbar ? { ...z, account: a.vorsteuer[1900] } : z));
-}
-
-/** Rechnung bzw. Beleg, den eine Zahlung ausgleicht, einmal je Lauf aufbereitet */
-async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string, kr: Kontenrahmen): Promise<Ursprung> {
-  const key = `${typ}|${id}`;
+async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string, kr: Kontenrahmen, ohneStorno = false): Promise<Ursprung> {
+  const key = `${typ}|${id}${ohneStorno ? "|ohneStorno" : ""}`;
   const vorhanden = l.ursprung.get(key);
   if (vorhanden) return vorhanden;
-  const gebucht = l.gebuchtVon[typ].get(id) ?? [];
+  const gebucht = (l.gebuchtVon[typ].get(id) ?? []).filter((b) => !ohneStorno || b.reversesId === null);
   const kontenrahmen = gebucht[0]?.kontenrahmen ?? kr;
   const alle = gebucht.flatMap((b) => b.zeilen);
   const istUebernommen = gebucht.length === 0 || alle.some((z) => z.account === ACCOUNTS[kontenrahmen].saldenvortrag);
@@ -202,7 +194,7 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   const typ = ziel?.invoiceId ? "invoice" : ziel?.documentId ? "document" : null;
   const zielId = ziel?.invoiceId ?? ziel?.documentId;
   if (!typ || !zielId) return summe;
-  const u = await ursprungVon(l, typ, zielId, kr);
+  const u = await ursprungVon(l, typ, zielId, kr, b.sourceType === "belegzahlung");
   // Storniert: nichts mehr offen, Zahlung und Gegenbuchung heben sich auf
   if (u.gesamt === 0) return summe;
   const anteil = u.anteile?.get(b.id);

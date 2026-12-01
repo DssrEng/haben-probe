@@ -22,7 +22,7 @@ function block(selektor: string): Record<string, string> {
 
 /** Gesperrte Felder sehen überall gleich aus, gebucht wie kurz beim Speichern (DESIGN.md › Felder) */
 const GESPERRTE_FELDER =
-  ".field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .kz-row input:disabled";
+  ".field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .select-button:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .kz-row input:disabled";
 
 /** Tokens einer Farbe in einem Modus, in der Reihenfolge der Kaskade, var() aufgelöst */
 function tokens(farbe: (typeof FARBEN)[number], dunkel: boolean): Record<string, string> {
@@ -116,6 +116,31 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
         expect(kontrast(token("color")!, token("background-color")!)).toBeGreaterThanOrEqual(4.5);
       });
 
+  // Wo man mit den Pfeilen steht, zeigt in Auswahllisten der Fokusring wie an jedem Bedienelement (:focus-visible), nach
+  // innen versetzt und nicht nur die Tönung (WCAG 1.4.11); kein Balken an einer Seite. Er grenzt an die Tönung der Zeile
+  // und an die Fläche der Liste
+  const focusRule = block(":focus-visible");
+  const ring = block(".option-list-keyboard .combobox-option.active");
+  for (const theme of FARBEN)
+    for (const dark of [false, true])
+      it(`${theme}${dark ? " dunkel" : ""}: Fokusring des aktiven Eintrags gegen Zeile und Liste mindestens 3 : 1`, () => {
+        const t = tokens(theme, dark);
+        expect(ring.outline).toBe(focusRule.outline);
+        expect(ring["outline-offset"]).toBe("-2px");
+        expect(block(".combobox-option.active")["box-shadow"]).toBeUndefined();
+        expect(kontrast(t["--accent"]!, t["--accent-tint"]!)).toBeGreaterThanOrEqual(3);
+        expect(kontrast(t["--accent"]!, t["--surface"]!)).toBeGreaterThanOrEqual(3);
+      });
+
+  it("Überfahren zeigt in Auswahl und Combobox dieselbe Fläche wie der aktive Eintrag", () => {
+    const hover = css.match(/@media \(hover: hover\) \{ \.combobox-option:hover \{ background: ([^;]+); \} \}/)?.[1];
+    expect(hover).toBe(block(".combobox-option.active").background);
+  });
+
+  it("erzwungene Farben: Der aktive Eintrag einer Auswahlliste behält eine Kontur", () => {
+    expect(css).toMatch(/@media \(forced-colors: active\) \{[^@]*\.combobox-option\.active \{ outline: 2px solid Highlight; outline-offset: -2px; \}/);
+  });
+
   it("rechnet wie WCAG: Schwarz auf Weiß 21 : 1, #777 auf Weiß 4,48 : 1", () => {
     expect(kontrast("#000", "#fff")).toBeCloseTo(21, 5);
     expect(kontrast("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
@@ -157,13 +182,14 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     ["select", "border", "--control-border"],
     ["textarea", "border", "--control-border"],
     [".combobox input", "border", "--control-border"],
+    [".select-button", "border", "--control-border"],
     [".month-picker-trigger", "border", "--control-border"],
     [".kz-row input", "border", "--control-border"],
     [".line-row input, .line-row select", "border", "--control-border"],
     [".line-row .line-detail", "border", "--control-border"],
     [".chip", "border", "--control-border"],
     [".search-box", "border", "--control-border"],
-    [".nav-theme select", "border", "--nav-control-border"],
+    [".nav-theme-button", "border", "--nav-control-border"],
     [".firma-wechsler .firma-suche input,\n.nav-flyout .firma-suche input", "border-color", "--nav-control-border"],
   ];
   it.each(RAHMEN)("%s: Rahmen (%s) aus %s", (selektor, eigenschaft, token) => {
@@ -178,4 +204,29 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
   it("gesperrte Felder bleiben blasser (1.4.11 nimmt sie aus)", () => {
     expect(block(GESPERRTE_FELDER)["border-color"]).toBe("var(--line)");
   });
+});
+
+describe("Farbmuster der Farbschema-Auswahl", () => {
+  // Das Muster (ThemePicker.tsx) zeigt jede Farbe außerhalb ihres Themes, also stehen die Werte eigens in styles.css
+  for (const theme of FARBEN) {
+    it(`${theme}: Muster aus dem Akzent hell und dunkel`, () => {
+      const swatch = block(`.theme-swatch[data-swatch="${theme}"]`);
+      expect(swatch["--swatch-light"]).toBe(tokens(theme, false)["--accent"]);
+      expect(swatch["--swatch-dark"]).toBe(tokens(theme, true)["--accent"]);
+    });
+  }
+});
+
+describe("Liste im Ton der Navigation (.nav-tone, Darstellung)", () => {
+  // WCAG 1.4.11: Haken und Fokusring der aktiven Zeile (beide --brand) sind Markierungen eines Zustands, mindestens 3 : 1
+  for (const theme of FARBEN) {
+    for (const dark of [false, true]) {
+      it(`${theme}${dark ? " dunkel" : ""}: Haken und Fokusring heben sich mit 3 : 1 ab`, () => {
+        const t = tokens(theme, dark);
+        for (const surface of ["--nav", "--nav-active"]) {
+          expect(kontrast(t["--brand"]!, t[surface]!), `--brand auf ${surface}`).toBeGreaterThanOrEqual(3);
+        }
+      });
+    }
+  }
 });

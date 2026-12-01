@@ -1,5 +1,5 @@
 {
-  "id": "9bcfe02b-92ad-4e7e-b568-f37a4360945f",
+  "id": "f62b2a13-8bdf-459e-9acd-dd438aa1ba07",
   "prevId": "97aeb5d9-6a8a-422d-8e02-31f88162476b",
   "version": "7",
   "dialect": "postgresql",
@@ -6508,6 +6508,13 @@
         },
         "erstattet_bezahltes": {
           "name": "erstattet_bezahltes",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "teilleistungen_13b": {
+          "name": "teilleistungen_13b",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -21985,202 +21992,6 @@
         "zm_submissions_month": {
           "name": "zm_submissions_month",
           "value": "(\"zm_submissions\".\"month\" between 1 and 12) or (\"zm_submissions\".\"month\" between 41 and 44)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.iab_abzuege": {
-      "name": "iab_abzuege",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "jahr": {
-          "name": "jahr",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "betrag": {
-          "name": "betrag",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "art": {
-          "name": "art",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kosten": {
-          "name": "kosten",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "gewinn": {
-          "name": "gewinn",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bestand_vollstaendig": {
-          "name": "bestand_vollstaendig",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "geprueft": {
-          "name": "geprueft",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "iab_abzuege_jahr_idx": {
-          "name": "iab_abzuege_jahr_idx",
-          "columns": [
-            {
-              "expression": "jahr",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "iab_abzuege_betrag": {
-          "name": "iab_abzuege_betrag",
-          "value": "\"iab_abzuege\".\"betrag\" between 1 and 20000000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.iab_zuordnungen": {
-      "name": "iab_zuordnungen",
-      "schema": "",
-      "columns": {
-        "iab_id": {
-          "name": "iab_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "asset_id": {
-          "name": "asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hinzurechnung": {
-          "name": "hinzurechnung",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "herabsetzung": {
-          "name": "herabsetzung",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nutzung_bestaetigt": {
-          "name": "nutzung_bestaetigt",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "iab_zuordnungen_asset_idx": {
-          "name": "iab_zuordnungen_asset_idx",
-          "columns": [
-            {
-              "expression": "asset_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "iab_zuordnungen_iab_id_iab_abzuege_id_fk": {
-          "name": "iab_zuordnungen_iab_id_iab_abzuege_id_fk",
-          "tableFrom": "iab_zuordnungen",
-          "tableTo": "iab_abzuege",
-          "columnsFrom": [
-            "iab_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "iab_zuordnungen_asset_id_assets_id_fk": {
-          "name": "iab_zuordnungen_asset_id_assets_id_fk",
-          "tableFrom": "iab_zuordnungen",
-          "tableTo": "assets",
-          "columnsFrom": [
-            "asset_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "iab_zuordnungen_iab_id_asset_id_pk": {
-          "name": "iab_zuordnungen_iab_id_asset_id_pk",
-          "columns": [
-            "iab_id",
-            "asset_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "iab_zuordnungen_betrag": {
-          "name": "iab_zuordnungen_betrag",
-          "value": "\"iab_zuordnungen\".\"hinzurechnung\" > 0 and \"iab_zuordnungen\".\"herabsetzung\" between 0 and \"iab_zuordnungen\".\"hinzurechnung\""
         }
       },
       "isRLSEnabled": false

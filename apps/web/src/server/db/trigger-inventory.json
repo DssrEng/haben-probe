@@ -1268,6 +1268,20 @@
       "function": "public.haben_external_imports_no_truncate()"
     },
     {
+      "table": "public.extraction_key",
+      "name": "extraction_key_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER extraction_key_audit AFTER INSERT OR DELETE OR UPDATE ON public.extraction_key FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.extraction_key",
+      "name": "extraction_key_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER extraction_key_no_truncate BEFORE TRUNCATE ON public.extraction_key FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.fastbill_connection",
       "name": "fastbill_connection_audit",
       "enabled": "O",
@@ -2283,6 +2297,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.passkey",
+      "name": "passkey_minimum",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER passkey_minimum BEFORE DELETE ON public.passkey FOR EACH ROW EXECUTE FUNCTION public.haben_passkey_minimum()",
+      "function": "public.haben_passkey_minimum()"
+    },
+    {
+      "table": "public.passkey",
+      "name": "passkey_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER passkey_no_truncate BEFORE TRUNCATE ON public.passkey FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.password_changes",
       "name": "password_changes_append_only",
       "enabled": "O",
@@ -3144,6 +3172,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.two_factor",
+      "name": "two_factor_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER two_factor_audit AFTER INSERT OR DELETE OR UPDATE ON public.two_factor FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.two_factor",
+      "name": "two_factor_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER two_factor_no_truncate BEFORE TRUNCATE ON public.two_factor FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.units",
       "name": "units_audit",
       "enabled": "O",
@@ -3594,8 +3636,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "0df688faa36dd7850928a440f0b891a579f2a905abd12dbff3540c5e75721ccd",
-      "definitionHash": "da60f9d481a52dafebc1143a24dd5618bb5d6b4226417d7b81f8811833be7845"
+      "sourceHash": "ca61c25fdd488fdc68b07ab7b112ff4ba1a56a77d82ce13526dc9591b5469bbc",
+      "definitionHash": "a6fdaa41d9ee095cbd487f4be13003660ff7fc7a361210dccdb9258f834983ef"
     },
     {
       "name": "public.haben_audit_omitted_sha256(rec anyelement)",
@@ -3950,6 +3992,14 @@
       "definitionHash": "277763b02f9fb9ae62398deb63ae4b0f34dd44af76d2a292f0f30378e90bf2ea"
     },
     {
+      "name": "public.haben_passkey_minimum()",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "a0c6639102e84c1259dac73a1c7e4c52fe8e26acb20676679fea48909046faae",
+      "definitionHash": "af6e5145161370a1f07c2f7f72f0a8acb6b6781d587b415740d3e35befa37aba"
+    },
+    {
       "name": "public.haben_pick(row_json jsonb, cols jsonb)",
       "config": [],
       "language": "sql",
@@ -4216,6 +4266,7 @@
     { "table": "public.documents", "column": "supplier_name", "expression": "''::text" },
     { "table": "public.documents", "column": "supplier_ust_id", "expression": "''::text" },
     { "table": "public.documents", "column": "tax", "expression": "0" },
+    { "table": "public.documents", "column": "teilleistungen_13b", "expression": "false" },
     { "table": "public.documents", "column": "updated_at", "expression": "now()" },
     { "table": "public.documents", "column": "uploaded_at", "expression": "now()" },
     { "table": "public.documents", "column": "vorsteuer_abzug", "expression": "true" },

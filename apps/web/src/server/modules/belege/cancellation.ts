@@ -8,7 +8,8 @@ import { documentBankAllocations, lockCash, reverseAllocationIn, reverseDocument
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { openBooks, periodReported, post } from "../buchhaltung/index.ts";
 import { belegZeilen } from "./belegbuchung.ts";
-import { freigabeStornieren, ZWISCHENKONTEN } from "../umsatzsteuer/index.ts";
+import { belegZahlungStornieren } from "./belegzahlung.ts";
+import { freigabeStornieren, PARKKONTEN } from "../umsatzsteuer/index.ts";
 
 export { vatPeriodsOf } from "../buchhaltung/index.ts";
 import { DocumentError, type Document } from "./documents.ts";
@@ -82,14 +83,15 @@ async function reverseConfirmedAllocations(tx: Tx, doc: Pick<Document, "id" | "p
 
 /**
  * Steht die Vorsteuer des Belegs auf dem Zwischenkonto (Leistung beim Buchen noch nicht ausgeführt, #693, oder Gutschrift
- * „erstattet bereits Bezahltes“, #786), hat jede Zahlung ihren Anteil auf die Vorsteuer umgebucht, und ihre Aufhebung
+ * „erstattet bereits Bezahltes“, #786) oder die Steuer nach § 13b auf ihrem Parkkonto (#2181, ohne Vorsteuerabzug gibt es
+ * nur diese Zeile), hat jede Zahlung ihren Anteil umgebucht, und ihre Aufhebung
  * nimmt ihn am Tag des Stornos zurück. Der Storno liegt dann nie vor der jüngsten aufgehobenen Zahlung: Sonst minderte er
  * die Vorsteuer in einem Zeitraum, in dem sie noch nicht zählte (§ 17 Abs. 1 UStG, Berichtigung im Zeitraum der Änderung).
  */
 async function nieVorDerUmbuchung(tx: Tx, entryId: string, doc: Pick<Document, "id" | "payment">, allocationIds: string[], date: string) {
   if (doc.payment !== "bank" || allocationIds.length === 0) return date;
   const zeilen = await tx.select({ account: schema.journalLines.account }).from(schema.journalLines).where(eq(schema.journalLines.entryId, entryId));
-  if (!zeilen.some((z) => ZWISCHENKONTEN.includes(z.account))) return date;
+  if (!zeilen.some((z) => PARKKONTEN.includes(z.account))) return date;
   const tage = (await documentBankAllocations(doc.id, tx)).filter((a) => allocationIds.includes(a.id)).map((a) => a.date);
   return tage.reduce((spaetester, tag) => (tag.localeCompare(spaetester) > 0 ? tag : spaetester), date);
 }
@@ -218,12 +220,14 @@ export async function cancelDocument(actor: string, id: string, input: Cancellat
       // Soll und Haben getauscht, Steuerschlüssel wie gebucht
       lines: zeilen.map((l) => ({ account: l.account, debit: l.credit, credit: l.debit, taxCode: l.taxCode })),
     });
+    // Getrennt gebuchte Zahlung (bar oder privat, #2147) mit zurück; die Gegenzeile im Kassenbuch hängt dann an ihr
+    const zahlungStorno = await belegZahlungStornieren(tx, books, id, date);
     if (doc.payment === "kasse") {
       await reverseDocumentCashEntry(tx, {
         documentId: id,
         date,
         text: `Storno: ${doc.supplierName}${doc.invoiceNumber ? ` · ${doc.invoiceNumber}` : ""}`,
-        journalEntryId,
+        journalEntryId: zahlungStorno ?? journalEntryId,
       });
     }
     // Eine beim Buchen freigegebene Vorsteuer (#693) nimmt der Storno mit zurück; sonst bliebe sie auf dem Vorsteuerkonto,
@@ -302,6 +306,8 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           reverseCharge: d.reverseCharge,
           // Die Neuerfassung mindert dasselbe Entgelt; die Angabe „erstattet bereits Bezahltes“ bleibt (#786)
           erstattetBezahltes: d.erstattetBezahltes,
+          // Mit dem Leistungszeitraum bleiben die Teilleistungen je Monat (#2182)
+          teilleistungen13b: d.teilleistungen13b,
           replacesDocumentId: id,
         })
         .returning({ id: schema.documents.id });

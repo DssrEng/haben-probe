@@ -1,5 +1,0 @@
-DROP INDEX "annual_submissions_sent";--> statement-breakpoint
-ALTER TABLE "annual_submissions" ADD COLUMN "corrects_id" uuid;--> statement-breakpoint
-ALTER TABLE "annual_submissions" ADD CONSTRAINT "annual_submissions_corrects_fk" FOREIGN KEY ("corrects_id") REFERENCES "public"."annual_submissions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "annual_submissions_correction" ON "annual_submissions" USING btree ("corrects_id") WHERE "annual_submissions"."kind" = 'send' and "annual_submissions"."ok" and "annual_submissions"."corrects_id" is not null;--> statement-breakpoint
-CREATE UNIQUE INDEX "annual_submissions_sent" ON "annual_submissions" USING btree ("form","year") WHERE "annual_submissions"."kind" = 'send' and "annual_submissions"."ok" and "annual_submissions"."corrects_id" is null;

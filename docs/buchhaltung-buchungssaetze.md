@@ -63,19 +63,53 @@ Der Steueranteil ist Zahlbetrag mal Steuer durch Bruttobetrag der Rechnung, je S
 
 ## Beleg buchen
 
-Beim Buchen eines Eingangsbelegs, gebucht auf das Belegdatum, bei § 13b und innergemeinschaftlichem Erwerb über die Bank auf den Tag, an dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger), [Innergemeinschaftlicher Erwerb](umsatzsteuer.md#innergemeinschaftlicher-erwerb)). Beschreibung: `Beleg <Rechnungsnummer> · <Lieferant>`. Die Beträge je Satz kommen vom Beleg, Haben rechnet die Steuer nicht nach.
+Beim Buchen eines Eingangsbelegs, gebucht auf das Belegdatum, bei § 13b und innergemeinschaftlichem Erwerb auf den Tag, an dem die Steuer entsteht, bei einer EU-Leistung nach dem Belegmonat auf das Belegdatum ([unten](#-13b-mit-leistung-nach-dem-belegmonat)) ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger), [Innergemeinschaftlicher Erwerb](umsatzsteuer.md#innergemeinschaftlicher-erwerb)). Beschreibung: `Beleg <Rechnungsnummer> · <Lieferant>`. Die Beträge je Satz kommen vom Beleg, Haben rechnet die Steuer nicht nach.
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |
 | Aufwandskonto der Kategorie | Aufwandskonto der Kategorie | netto je Satz | |
 | 1576 / 1571 Vorsteuer | 1406 / 1401 Vorsteuer | Steuer je Satz | |
 | Zahlung „Bank“: 1600 Verbindlichkeiten | Zahlung „Bank“: 3300 Verbindlichkeiten | | brutto |
-| Zahlung „privat“: 1890 Privateinlagen | Zahlung „privat“: 2180 Privateinlagen | | brutto |
+| Zahlung „privat“: 1890 Privateinlagen (GmbH, UG: 0730 Gesellschafter-Verrechnungskonto) | Zahlung „privat“: 2180 Privateinlagen (GmbH, UG: 3510) | | brutto |
 | Zahlung „Kasse“: 1000 Kasse | Zahlung „Kasse“: 1600 Kasse | | brutto |
 
-Ein privat oder bar aus der [Kasse](kasse.md) bezahlter Beleg ist damit erledigt. Ein über die Bank zu zahlender bleibt als Verbindlichkeit offen, bis die Zahlung im Bankabgleich zugeordnet ist. Gutschriften (negative Beträge) drehen die Seiten.
+Ein privat oder bar aus der [Kasse](kasse.md) bezahlter Beleg ist damit erledigt, außer bei der [Zahlung zum Beleg](#zahlung-zum-beleg). Ein über die Bank zu zahlender bleibt als Verbindlichkeit offen, bis die Zahlung im Bankabgleich zugeordnet ist. Gutschriften (negative Beträge) drehen die Seiten.
 
 Ohne Vorsteuerabzug (Kleinunternehmer, steuerfreie Umsätze nach § 4 UStG oder am Beleg gewählt) entfällt die Vorsteuerzeile: Der Bruttobetrag je Satz geht mit dem Steuerschlüssel `keineVSt` auf das Aufwandskonto. Ob mit oder ohne Vorsteuerabzug gebucht wurde, speichert Haben am Beleg (`documents.vorsteuer_abzug`, den angewandten Anteil in `documents.vorsteuer_anteil`), damit Voranmeldung und EÜR auch nach einem späteren Wechsel stimmen.
+
+### Zahlung zum Beleg
+
+Liegt der Tag, an dem die Steuer entsteht, vor dem Belegdatum (§ 13b, Erwerb) und ist der Beleg privat oder bar bezahlt, bucht Haben ihn wie einen über die Bank bezahlten gegen Verbindlichkeiten und die Zahlung als eigene Buchung zum Belegdatum, Herkunft „Zahlung zum Beleg“. Bar bezahlt hängt die Zeile im [Kassenbuch](kasse.md) an dieser Buchung. Ein Storno nimmt beide zurück, die Zahlung nie vor ihrem eigenen Datum. Mit [DATEV-Personenkonten](auswertungen.md#personenkonten) und ohne Lieferanten aus den Kontakten bleibt es bei einer Buchung zum Belegdatum, weil der Export Buchungen auf Verbindlichkeiten ohne Kreditor ablehnt.
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | Zahlbetrag | |
+| Zahlung „privat“: 1890 Privateinlagen (GmbH, UG: 0730 Gesellschafter-Verrechnungskonto) | Zahlung „privat“: 2180 Privateinlagen (GmbH, UG: 3510) | | Zahlbetrag |
+| Zahlung „Kasse“: 1000 Kasse | Zahlung „Kasse“: 1600 Kasse | | Zahlbetrag |
+
+### § 13b mit Leistung nach dem Belegmonat
+
+Eine EU-Leistung nach § 13b, die in einem Monat nach dem Belegmonat ausgeführt wird, bucht Haben über die Bank zum Belegdatum mit geparkter Steuer ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)). Aufwand und ein privater Teil auf den Entnahmen tragen dabei keinen Steuerschlüssel; die Bemessungsgrundlage für Kz 46 trägt erst die Umbuchung an 1787/3837.
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| Aufwandskonto der Kategorie | Aufwandskonto der Kategorie | netto | |
+| 1548 Vorsteuer in Folgeperiode abziehbar (`VSt13b`) | 1434 Vorsteuer in Folgeperiode abziehbar (`VSt13b`) | abziehbare Steuer | |
+| 1725 Umsatzsteuer in Folgeperiode fällig (`RC13bEU`) | 3865 Umsatzsteuer in Folgeperiode fällig (`RC13bEU`) | | Steuer |
+| 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | | netto |
+
+Die Umbuchung zum letzten Tag des Monats der Leistung (Herkunft „Vorsteuerfreigabe“, Beschreibung `Steuer nach § 13b zur Ausführung: <Lieferant> · <Nummer>`, in einem späteren Jahr als dem Tag des Buchens erst an diesem Tag gebucht) bzw. anteilig in der Buchung einer Zahlung oder Verrechnung davor:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| 1725 | 3865 | Steuer | |
+| 1787 Umsatzsteuer nach § 13b (`RC13bEU`, Bemessungsgrundlage für Kz 46) | 3837 | | Steuer |
+| 1577 Vorsteuer nach § 13b (`VSt13b`) | 1407 | abziehbare Steuer | |
+| 1548 (`VSt13b`) | 1434 | | abziehbare Steuer |
+
+Mit **Teilleistungen je Monat** steht die Belegbuchung zum Belegdatum, spätestens zum Ende des Monats, in dem die erste Teilleistung endet, und je Monat eine solche Umbuchung zum Monatsende über den Anteil dieses Monats. Ändert eine Zahlung, Ausbuchung, Aufhebung oder Verrechnung, was in einem späteren Monat noch entsteht, kehrt Haben die Umbuchung dieses Monats in ihrem eigenen Monat um und bucht sie neu; bar oder privat bezahlt bringt eine Umbuchung zum Belegdatum den Rest.
+
+Den nicht abziehbaren Teil der Steuer (anteiliger Abzug, ohne Vorsteuerabzug die ganze Steuer) bucht Haben als eigene Zeile mit `keineVSt` auf das Aufwandskonto, den privaten Teil von Netto und Steuer auf die Entnahmen; die Umbuchung betrifft sie nicht. Ohne Vorsteuerabzug entfallen die Zeilen auf 1548/1434 und 1577/1407.
 
 ## Zahlung eines Belegs
 
@@ -148,6 +182,8 @@ Offener Eingangsbeleg (die Vorsteuer ist schon angemeldet):
 | --- | --- | --- | --- |
 | 9000 Saldenvorträge | 9000 Saldenvorträge | brutto | |
 | 1600 Verbindlichkeiten | 3300 Verbindlichkeiten | | brutto |
+
+Eine offene Gutschrift vom Lieferanten bucht Haben genauso mit negativem Betrag, also Verbindlichkeiten an Saldenvortrag; die Minderung der Vorsteuer ist schon angemeldet. Eine Gutschrift im Gutschriftverfahren (Honorar, Provision aus sevDesk) ist ein Eingangsbeleg.
 
 Die spätere Zahlung wird wie jede andere gebucht. Für die Voranmeldung zählt bei Soll-Versteuerung eine übernommene Rechnung nicht noch einmal, ebenso wenig die Vorsteuer eines übernommenen Belegs. Steht schon eine [Eröffnung aus dem DATEV-Stapel](lexoffice.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug) nach dem Belegdatum, entfällt die Buchung: Der Posten steckt im Saldo der Forderungen bzw. Verbindlichkeiten der Eröffnung. Umgekehrt rechnet der Vorschlag der Eröffnung vorher übernommene Posten heraus.
 

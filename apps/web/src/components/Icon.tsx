@@ -142,6 +142,8 @@ const PATHS = {
   pin: <path d="M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8" />,
   expand: <path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  /** Bearbeiten, etwa den gewählten Kontakt im Feld */
+  pencil: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />,
   /** Als Artikel speichern: Lesezeichen */
   bookmark: <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />,
   /** Belege hochladen: Pfeil aus der Ablage nach oben */
@@ -158,6 +160,22 @@ const PATHS = {
       <path d="M12 11v5M12 8h.01" />
     </>
   ),
+  /* Modus der Darstellung (ThemePicker.tsx): Hell, Dunkel, System */
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
+  monitor: (
+    <>
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </>
+  ),
+  /* Feld, das eine Liste nach oben oder unten öffnet */
+  chevrons: <path d="M7 15l5 5 5-5M7 9l5-5 5 5" />,
   search: (
     <>
       <circle cx="11" cy="11" r="7" />
@@ -171,6 +189,19 @@ const PATHS = {
       <circle cx="19" cy="12" r="1.2" fill="currentColor" />
     </>
   ),
+  /** Griff zum Verschieben einer Zeile: zwei Spalten mit je drei Punkten */
+  grip: (
+    <>
+      <circle cx="9" cy="6" r="1.2" fill="currentColor" />
+      <circle cx="15" cy="6" r="1.2" fill="currentColor" />
+      <circle cx="9" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="15" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="9" cy="18" r="1.2" fill="currentColor" />
+      <circle cx="15" cy="18" r="1.2" fill="currentColor" />
+    </>
+  ),
+  "arrow-up": <path d="M12 19V5M6 11l6-6 6 6" />,
+  "arrow-down": <path d="M12 5v14M6 13l6 6 6-6" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;

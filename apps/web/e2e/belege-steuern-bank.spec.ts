@@ -649,7 +649,7 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   // Erst gebucht, dann weiter: waitForLoadState wartet nicht auf die Buchung, ohne sie fehlt der Vorschau der Bestand (#2192).
   // Das Panel springt danach zum nächsten offenen Umsatz; offen bleibt nur die Rate
-  await expect(page.getByRole("status").filter({ hasText: "1 Umsatz noch offen" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Filter" }).getByRole("link", { name: "Offen · 1", exact: true })).toBeVisible();
 
   // Liquiditätsvorschau (#1381): Bestand, aber noch keine Rate zugeordnet
   await go("/auswertungen/liquiditaet");
@@ -889,7 +889,7 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
 
   // E-Rechnung mit IBAN DE02 1203 … (BT-84), anders als im Kontakt
   await go("/belege");
-  const xml = readFileSync(new URL("../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url));
+  const xml = readFileSync(new URL("../../../packages/erechnung/test-fixtures/lesen/cii-prefixes.xml", import.meta.url));
   await page.locator("input[type=file][multiple]").setInputFiles([{ name: "RE-2026-0815.xml", mimeType: "application/xml", buffer: xml }]);
   await expect(page.getByText("RE-2026-0815.xml: abgelegt.")).toBeVisible();
   await page
@@ -1080,7 +1080,7 @@ test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Fo
 test("Neuer Lieferant aus der E-Rechnung: Anschrift vorbelegt, IBAN nur als Vorschlag zum Übernehmen (#329)", async () => {
   await go("/belege");
   // Eigene Rechnungsnummer, damit die Datei keine Dublette eines anderen Tests ist
-  const xml = readFileSync(new URL("../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
+  const xml = readFileSync(new URL("../../../packages/erechnung/test-fixtures/lesen/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
     "RE-2026/0815",
     "RE-2026/0816",
   );
@@ -1120,7 +1120,7 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt bis zur Bestätigung, 
   const kontaktUrl = page.url();
 
   await go("/belege");
-  const xml = readFileSync(new URL("../../../packages/dokumente/test-fixtures/incoming/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
+  const xml = readFileSync(new URL("../../../packages/erechnung/test-fixtures/lesen/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
     "RE-2026/0815",
     "RE-2026/0817",
   );
@@ -1239,6 +1239,10 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await page.waitForLoadState("networkidle");
   await expect(panel.getByText(/93,77/).first()).toBeVisible();
   await expect(panel.getByText("Beleg Etsy Ireland UC").first()).toBeVisible();
+  // Unter „Zugeordnet“ führt die Zuordnung zurück zum Beleg (#2187, Schritt 2)
+  await panel.getByRole("link", { name: `Beleg Etsy Ireland UC (ETSY-${year}-10)` }).click();
+  await page.waitForURL((url) => url.pathname === beleg);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Etsy Ireland UC");
 });
 
 test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export geht ohne Rückfrage durch (#1275)", async () => {
