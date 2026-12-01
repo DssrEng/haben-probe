@@ -203,9 +203,13 @@ export function umsatzZaehler(
   );
 }
 
-/** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche)? Dann bietet die leere Liste „Filter zurücksetzen“ */
-export function filterGesetzt(filter: string | undefined, suche: string | undefined): boolean {
-  return (filter ?? "offen") !== "offen" || Boolean(suche);
+/** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche, kein Zeitraum)? Dann bietet die leere Liste „Filter zurücksetzen“ */
+export function filterGesetzt(
+  filter: string | undefined,
+  suche: string | undefined,
+  zeitraum: { von?: string | undefined; bis?: string | undefined } = {},
+): boolean {
+  return (filter ?? "offen") !== "offen" || Boolean(suche) || Boolean(zeitraum.von || zeitraum.bis);
 }
 
 /** Zahl der offenen über der Liste (#1253), nicht im Filter „Offen“: Dort steht sie schon im Chip und im Zähler der Filterleiste */
