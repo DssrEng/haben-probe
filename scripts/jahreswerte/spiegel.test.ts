@@ -150,6 +150,16 @@ describe("Spiegel auf der Platte", () => {
     expect(beschreibe(a)).toBe(`Pfad außerhalb des Spiegels: ${DATEI_13B}`);
   });
 
+  // Ohne den Trenner nach dem Ordner ginge ein Nachbarordner mit demselben Namensanfang durch
+  it("liest keinen Symlink auf einen Nachbarordner mit demselben Namensanfang", async () => {
+    const { wurzel, spiegelOrdner, holen } = aufPlatte();
+    mkdirSync(join(wurzel, "spiegel-x"));
+    writeFileSync(join(wurzel, "spiegel-x/geheim"), "GEHEIM");
+    writeFileSync(join(spiegelOrdner, "stand.json"), stand(SEITEN));
+    symlinkSync(join(wurzel, "spiegel-x/geheim"), join(spiegelOrdner, DATEI_13B));
+    expect(beschreibe(await abrufen(holen(), URL_13B))).toBe(`Pfad außerhalb des Spiegels: ${DATEI_13B}`);
+  });
+
   it("nimmt ein stand.json, das als Symlink herauszeigt, als fehlend", async () => {
     const { wurzel, spiegelOrdner, holen } = aufPlatte();
     writeFileSync(join(wurzel, "stand.json"), stand(SEITEN));
