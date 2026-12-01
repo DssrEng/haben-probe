@@ -162,6 +162,30 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     });
   }
 
+  test("Combobox: die Aktion der Fußzeile im Blatt per Tippen und per Tastatur", async ({ page }) => {
+    await load(page, "hell");
+    const field = page.getByRole("combobox", { name: "Kunde", exact: true });
+    for (const via of ["Tippen", "Tastatur"] as const) {
+      await field.tap();
+      const sheet = await sheetOf(field);
+      await sheet.getByRole("combobox", { name: "Kunde suchen" }).fill("Rhein");
+      const create = sheet.getByRole("group", { name: "Aktionen" }).getByRole("button", { name: "„Rhein“ als neuen Kunden anlegen" });
+      if (via === "Tippen") await create.tap();
+      else {
+        // Pfeil hoch vom ersten Treffer erreicht die Fußzeile
+        await page.keyboard.press("ArrowUp");
+        await expect(sheet.getByRole("combobox", { name: "Kunde suchen" })).toHaveAttribute("aria-activedescendant", (await create.getAttribute("id"))!);
+        await page.keyboard.press("Enter");
+      }
+      await expect(sheet, via).toBeHidden();
+      const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+      await expect(dialog.getByLabel("Name oder Firma"), via).toHaveValue("Rhein");
+      await expect(dialog.getByLabel("Name oder Firma"), via).toBeFocused();
+      await dialog.getByRole("button", { name: "Abbrechen" }).click();
+      await expect(dialog).toBeHidden();
+    }
+  });
+
   test("Auswahl: per Tastatur im Blatt wählen", async ({ page }) => {
     await load(page, "hell");
     const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
