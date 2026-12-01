@@ -141,18 +141,23 @@ export async function documentLastSettledOn(ids: string[], q: Db | Tx = db): Pro
   return letzterTagJeZiel("document_id", ids, q);
 }
 
-/** Spätester Tag je Rechnung bzw. Beleg: Zuordnungen am Buchungstag des Umsatzes, Ausbuchungen, Kasse bzw. Verrechnungen */
+/**
+ * Spätester Tag je Rechnung bzw. Beleg: Zuordnungen am Buchungstag des Umsatzes, Ausbuchungen, Kasse bzw. Verrechnungen.
+ * Nur, was noch gilt: Gegenzeilen und aufgehobene Zeilen zählen nicht, sonst stünde nach einer Aufhebung deren Tag da (#2187)
+ */
 async function letzterTagJeZiel(column: "invoice_id" | "document_id", ids: string[], q: Db | Tx): Promise<Map<string, string>> {
   const col = sql.raw(column);
+  const gilt = (tabelle: string, alias: string) =>
+    sql.raw(`${alias}.reverses_id is null and not exists (select 1 from ${tabelle} r where r.reverses_id = ${alias}.id)`);
   const dazu =
     column === "invoice_id"
-      ? sql`union all select invoice_id as id, date as d from cash_entries where invoice_id in ${ids}`
-      : sql`union all select document_id as id, date as d from document_settlements where document_id in ${ids}`;
+      ? sql`union all select c.invoice_id as id, c.date as d from cash_entries c where c.invoice_id in ${ids} and ${gilt("cash_entries", "c")}`
+      : sql`union all select s.document_id as id, s.date as d from document_settlements s where s.document_id in ${ids} and ${gilt("document_settlements", "s")}`;
   const rows = await q.execute<{ id: string; settled_on: string }>(
     sql`select id, max(d)::text as settled_on from (
           select a.${col} as id, t.booking_date as d from allocations a join bank_transactions t on t.id = a.transaction_id
-            where a.${col} in ${ids}
-          union all select ${col} as id, date as d from write_offs where ${col} in ${ids}
+            where a.${col} in ${ids} and ${gilt("allocations", "a")}
+          union all select w.${col} as id, w.date as d from write_offs w where w.${col} in ${ids} and ${gilt("write_offs", "w")}
           ${dazu}
         ) settled group by 1`,
   );
