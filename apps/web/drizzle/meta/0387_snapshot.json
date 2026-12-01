@@ -1,5 +1,5 @@
 {
-  "id": "ff997a54-c433-486b-acd1-66a8d827f059",
+  "id": "c3c82133-3859-43f0-a73c-2664ad44edfa",
   "prevId": "54bbd041-1916-4410-8655-de6e9ec7fdea",
   "version": "7",
   "dialect": "postgresql",
@@ -6551,13 +6551,6 @@
         },
         "teilleistungen_13b": {
           "name": "teilleistungen_13b",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "average_tax_rate_applies": {
-          "name": "average_tax_rate_applies",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -14456,6 +14449,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "sent_folder": {
+          "name": "sent_folder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_folder_error": {
+          "name": "sent_folder_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reminder_keys": {
           "name": "reminder_keys",
           "type": "text[]",
@@ -14612,6 +14617,20 @@
         },
         "reply_to": {
           "name": "reply_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "sent_folder": {
+          "name": "sent_folder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "imap_host": {
+          "name": "imap_host",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

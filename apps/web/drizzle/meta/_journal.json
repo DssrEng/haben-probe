@@ -2714,8 +2714,15 @@
     {
       "idx": 387,
       "version": "7",
-      "when": 1796120184877,
-      "tag": "0387_average_tax_rate_applies",
+      "when": 1796124168729,
+      "tag": "0387_mail_gesendet_ablage",
+      "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1796129700990,
+      "tag": "0388_average_tax_rate_applies",
       "breakpoints": true
     }
   ]

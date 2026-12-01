@@ -8,7 +8,7 @@ Die Oberfläche ist schlichtes CSS mit Variablen, ohne Komponentenbibliothek. Ha
 
 ## Farben und Themes
 
-Keine Verläufe, Leuchteffekte oder Endlos-Animationen; Farbe trägt Bedeutung (Akzent, Status, Diagrammreihen). Keine Markierung als farbiger Balken an einer Seite einer Zeile, Karte oder Liste: Gewählt oder aktiv zeigen Tönung und Fokusring, Auffälliges der Status (die Bankseite stellt ihre gewählte Umsatzzeile noch um, #2292). Eine Grenze im Diagramm, etwa der Mindestbestand der Liquiditätsvorschau, ist eine gestrichelte Linie in `--warn-dot` unter der Kurve. Ihre Beschriftung in `--warn-ink` steht rechtsbündig über der Linie, unter ihr, wenn die Kurve dort knapp über, aber nicht knapp unter der Linie verläuft und unter ihr Platz bis zur Achse der Monate ist; sie wird nach der Kurve gezeichnet und ohne Rand, damit beide sichtbar bleiben, wo sie sich überlappen (`grenze` und `grenzeLabelSeite` in `BalanceChart`).
+Keine Verläufe, Leuchteffekte oder Endlos-Animationen; Farbe trägt Bedeutung (Akzent, Status, Diagrammreihen). Keine Markierung als farbiger Balken an einer Seite einer Zeile, Karte oder Liste: Gewählt oder von der Tastatur angesteuert zeigt die Tönung und dazu ein farbunabhängiges Zeichen mit mindestens 3 : 1 gegen Tönung und Fläche (Kontur oder Fokusring nach innen, Haken), mit erzwungenen Farben die Kontur in `Highlight`; Auffälliges zeigt der Status. Eine Grenze im Diagramm, etwa der Mindestbestand der Liquiditätsvorschau, ist eine gestrichelte Linie in `--warn-dot` unter der Kurve. Ihre Beschriftung in `--warn-ink` steht rechtsbündig über der Linie, unter ihr, wenn die Kurve dort knapp über, aber nicht knapp unter der Linie verläuft und unter ihr Platz bis zur Achse der Monate ist; sie wird nach der Kurve gezeichnet und ohne Rand, damit beide sichtbar bleiben, wo sie sich überlappen (`grenze` und `grenzeLabelSeite` in `BalanceChart`).
 
 Farben kommen aus den Variablen in `:root` von `styles.css`; die Farben überschreiben sie unter `[data-theme="…"]`, der dunkle Modus unter `[data-mode="dark"]`:
 
@@ -374,7 +374,7 @@ Das Blatt setzt Typst aus derselben Vorlage wie das PDF (`RenderedSheet`), es gi
 
 ### Gespeichertes PDF
 
-Festgeschriebene Rechnung, Angebot und Beleg zeigen ihr gespeichertes PDF mit `PdfVorschau`: ein Rahmen und darunter **PDF öffnen** in einem eigenen Tab, für Browser, die eingebettet nur die erste Seite zeigen; am Handy nur der Knopf. Meldet der Browser `navigator.pdfViewerEnabled === false`, bliebe der Rahmen leer: Dann steht dort eine Karte mit einem Satz und **PDF öffnen**, und kein Rahmen lädt das PDF. Herunterladen steht im Seitenkopf der Seite, nicht in der Vorschau; eine neue Seite mit `PdfVorschau` braucht dort also einen Download.
+Festgeschriebene Rechnung, Angebot und Beleg zeigen ihr gespeichertes PDF mit `PdfVorschau`: ein Rahmen und darunter **PDF öffnen** in einem eigenen Tab, für Browser, die eingebettet nur die erste Seite zeigen; am Handy nur der Knopf. Meldet der Browser `navigator.pdfViewerEnabled === false`, bliebe der Rahmen leer: Dann steht dort eine Karte mit einem Satz und **PDF öffnen**, und kein Rahmen lädt das PDF. Herunterladen steht im Seitenkopf der Seite, nicht in der Vorschau; eine neue Seite mit `PdfVorschau` braucht dort also einen Download. Ausnahme ist die Vorschau unter **Zugeordnet** auf der Bankseite (`PreviewDialog` ohne Seitenkopf, #2187): Den Download hat die Seite von Rechnung oder Beleg, auf die der Text der Zuordnung verlinkt.
 
 ## Barrierefreiheit
 
