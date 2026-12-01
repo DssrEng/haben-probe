@@ -54,7 +54,8 @@ export interface SelectGroup {
  * oder Maus und null, wenn wieder `value` gilt (gewählt, Esc, Liste zu).
  *
  * Am Handy (`useSheet`) öffnet die Liste als Blatt von unten (`OptionSheet`); darin hat die Liste selbst den Fokus und
- * dieselben Tasten, beim Schließen kehrt er zum Knopf zurück.
+ * dieselben Tasten, beim Schließen kehrt er zum Knopf zurück. Eine Liste mit `keepOpen` probt, was sie zeigt (Schrift der
+ * Gestaltung); das Blatt deckte die Probe zu, darum klappt sie auch am Handy am Feld auf.
  */
 export interface SelectProps {
   id?: string;
@@ -137,7 +138,6 @@ export function Select(props: SelectProps) {
         title={select.fieldName}
         list={select.listRef}
         button={select.button}
-        keepOpen={props.keepOpen ?? false}
         onClose={() => optionList.step({ type: "cancel" })}
       >
         {list}
@@ -150,7 +150,7 @@ export function Select(props: SelectProps) {
 function useSelect({ id, label, value, onChange, options, groups, actions = [], keepOpen = false, onPreview }: SelectProps) {
   const listId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
-  const { sheet, sheetId, button, listRef } = useSelectSheet();
+  const { sheet, sheetId, button, listRef } = useSelectSheet(keepOpen);
   const fromLabelClick = useLabelClick(id);
 
   const listGroups = toGroups(groups ?? [{ title: "", options: options ?? [] }], value);
@@ -228,22 +228,22 @@ function useKeyboardMode(onKeyDown: (event: KeyboardEvent<HTMLElement>) => void)
   return { keyboard, setKeyboard, onKeys, fromPointer };
 }
 
-/** Was das Blatt am Handy braucht: ob es gilt, seine id, der Knopf für den Fokus danach und die Liste für den Fokus darin */
-function useSelectSheet() {
-  return { sheet: useSheet(), sheetId: useId(), button: useRef<HTMLButtonElement>(null), listRef: useRef<HTMLDivElement>(null) };
+/**
+ * Was das Blatt am Handy braucht: ob es gilt (nicht bei `keepOpen`, siehe `Select`), seine id, der Knopf für den Fokus
+ * danach und die Liste für den Fokus darin
+ */
+function useSelectSheet(keepOpen: boolean) {
+  const sheet = useSheet() && !keepOpen;
+  return { sheet, sheetId: useId(), button: useRef<HTMLButtonElement>(null), listRef: useRef<HTMLDivElement>(null) };
 }
 
-/**
- * Die offene Liste, am Handy (`on`) im Blatt; bleibt sie nach der Wahl offen, braucht das Blatt einen sichtbaren Ausgang
- * („Fertig“)
- */
+/** Die offene Liste, am Handy (`on`) im Blatt */
 function SelectSheet({
   on,
   id,
   title,
   list,
   button,
-  keepOpen,
   onClose,
   children,
 }: {
@@ -252,18 +252,12 @@ function SelectSheet({
   title: string;
   list: RefObject<HTMLDivElement | null>;
   button: RefObject<HTMLButtonElement | null>;
-  keepOpen: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   if (!on || !children) return children;
-  const done = (
-    <button type="button" className="btn" onClick={onClose}>
-      Fertig
-    </button>
-  );
   return (
-    <OptionSheet id={id} title={title} initialFocus={list} returnFocus={button} onClose={onClose} footer={keepOpen ? done : undefined}>
+    <OptionSheet id={id} title={title} initialFocus={list} returnFocus={button} onClose={onClose}>
       {children}
     </OptionSheet>
   );
