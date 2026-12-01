@@ -3,6 +3,18 @@ import { parseOrigin } from "@haben/core";
 import { parseFirmen } from "../lib/firmen.ts";
 import { LOG_FORMATS, LOG_LEVELS } from "../lib/log-werte.ts";
 
+/** Adresse, die als Link auf der Seite steht (#949): nur https, ohne Zugangsdaten, da sie im Quelltext und in der Anmeldeseite jedem zu sehen ist */
+const httpsAdresse = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((adresse) => {
+    if (!URL.canParse(adresse)) return false;
+    const url = new URL(adresse);
+    return url.protocol === "https:" && !url.username && !url.password;
+  }, "nur https://-Adressen ohne Zugangsdaten")
+  .optional();
+
 const envSchema = z
   .object({
     DATABASE_URL: z.string().url(),
@@ -135,6 +147,14 @@ const envSchema = z
       .string()
       .optional()
       .transform((value) => (value?.trim() ? (parseOrigin(value.trim()) ?? value) : undefined)),
+    /** Wer die Instanz für andere betreibt (#949): „Betrieben von <Name>“ unten in der Navigation und auf der Anmeldeseite; ohne die vier Variablen ändert sich nichts */
+    HABEN_BETREIBER_NAME: z.string().trim().min(1).max(80).optional(),
+    /** Wohin sich Nutzer bei Problemen wenden (Support nach § 7 ERiC-Lizenzvertrag); nur https */
+    HABEN_BETREIBER_SUPPORT_URL: httpsAdresse,
+    /** Impressum des Betreibers; nur https */
+    HABEN_BETREIBER_IMPRESSUM_URL: httpsAdresse,
+    /** Datenschutzerklärung des Betreibers; nur https */
+    HABEN_BETREIBER_DATENSCHUTZ_URL: httpsAdresse,
   })
   // Unvollständig eingerichteter Dienst: lieber nicht starten als stillschweigend einen anderen Anbieter nehmen
   .superRefine((value, ctx) => {

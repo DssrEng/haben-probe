@@ -9,6 +9,7 @@ import { type Company, loadCompany, loadEinrichtung, logoInfo } from "../modules
 import { fragenFehlen, type OffeneFrage } from "../../lib/einrichtung.ts";
 import { env } from "../env.ts";
 import { andereFirmen } from "../../lib/firmen.ts";
+import { betreiberAngaben } from "../betreiber.ts";
 import { oidcPublicConfig } from "../oidc.ts";
 import { ssoInitialized } from "../sso-callback.ts";
 import { ssoOnly, ssoSitzungAbgelaufen } from "../sso-policy.ts";
@@ -50,6 +51,8 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
   const logo = company?.navLogo ? await logoInfo() : null;
   return {
     oidc: oidcPublicConfig(),
+    // Öffentlich, auch vor der Anmeldung: nur die vier Angaben des Betreibers (#949), `null` ohne HABEN_BETREIBER_*
+    betreiber: betreiberAngaben(),
     initialized: init,
     user: user ? { name: user.name, email: user.email, role: user.role, nurPasskey: user.nurPasskey, mitPasskey: user.mitPasskey } : null,
     // Frist abgelaufen (#2048): die App führt dann zur Anmeldung, die von selbst startet und auf dieselbe Seite zurückkehrt
