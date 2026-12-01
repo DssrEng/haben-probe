@@ -5,7 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   bookDocument,
-  bookingIssueList,
+  pageBookingIssues,
   cancelDocument,
   cancellationInputSchema,
   cancellationIssues,
@@ -38,6 +38,7 @@ import {
   extractionAvailable,
   extractionKeySchema,
   extractionSettings,
+  keinBelegLautKi,
   saveExtractionKey,
   supplierSuggestion,
   zeigtZahlungen,
@@ -104,6 +105,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     const { cancellation, reentryId } = await documentCancellation(data);
     return {
       document,
+      // Laut KI gar kein Beleg (#2353), aus der Rohantwort, die auf dem Server bleibt
+      keinBeleg: await keinBelegLautKi(data),
       // Der Prozentsatz steht am Beleg selbst (Altbestand), nicht aus den Positionen abgeleitet; die Vorschau rechnet ihn wie gebucht
       privatanteilAmBeleg: result.document.privateShare !== 0,
       cancellation,
@@ -136,7 +139,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       amounts: result.amounts,
       splits: ansicht.splits,
       // Je Hinweis das Feld, an dem er liegt: Die Seite klappt „Weitere Angaben“ dafür auf
-      issues: result.document.lockedAt ? [] : bookingIssueList(result.document, result.amounts, today(), result.positionen, company.rechtsform),
+      issues: result.document.lockedAt ? [] : pageBookingIssues(result.document, result.amounts, today(), result.positionen, company),
       // Andere Belege desselben Lieferanten mit derselben Rechnungsnummer: Hinweis auf eine mögliche Dublette (#1314)
       gleicheNummer: await belegeMitGleicherNummer(result.document),
       // Bisherige Kategorie und Bezahlung des Lieferanten als Hinweis am Feld, nur solange der Beleg offen ist (#295)

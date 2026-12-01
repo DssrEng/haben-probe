@@ -6,7 +6,7 @@ import antworten from "../../../../../../packages/import/test-fixtures/sevdesk/b
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * docs/sevdesk.md: Eine Gutschrift mit `bookingCategory` ACCOUNTING_TYPE folgt dem Konto, das in sevDesk gewählt ist (#472).
+ * docs/sevdesk-belege.md: Eine Gutschrift mit `bookingCategory` ACCOUNTING_TYPE folgt dem Konto, das in sevDesk gewählt ist (#472).
  * Mit Aufwandskonto bucht sevDesk wie Honorar auf das gewählte Konto (DATEV: BU 9), mit Erlöskonto als Erlösminderung (Soll 8200, BU 3).
  * Die Art kommt zur Laufzeit aus der gespeicherten Antwort von GET /AccountingType/{id}: skr03 nach SKR03, skr04 nach SKR04.
  * Beträge erfunden, so gespeichert wie der Abruf sie speichert.
@@ -168,6 +168,13 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften auf Buchungskonto nach K
       const [row] = await sql`select direction, type, net, tax, gross from lexoffice_vouchers where id = ${id}`;
       expect(row).toEqual({ direction: "einnahme", type: "creditnote", net: -10_000, tax: -1_900, gross: -11_900 });
     });
+  });
+
+  it("sperrt eine offene Gutschrift, deren Buchungskonto Haben nicht erkennt, in den offenen Posten (#2307)", async () => {
+    // Ohne Antwort zum Konto ist die Richtung nicht sicher: als Kundengutschrift übernommen würde sie eine Rechnungskorrektur
+    await insert("ID_99", { status: "200", payDate: null }, false);
+    const items = await legacy.openLegacyItems("2025-12-31");
+    expect(items.map((i) => i.blocker)).toEqual(["Gutschrift auf ein Buchungskonto, das Haben nicht erkennt – in der Belegansicht einordnen, dann übernehmen"]);
   });
 
   describe("Erlöskonto (8200/4200)", () => {

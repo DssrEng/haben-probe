@@ -83,7 +83,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
           )}
 
           {inhaber && invoice.kind !== "storno" && (data.open > 0 || data.writeOffs.length > 0) && (
-            <WriteOffs invoiceId={invoice.id} open={data.open} writeOffs={data.writeOffs} today={data.today} />
+            <WriteOffs invoiceId={invoice.id} open={data.open} ausbuchbar={data.ausbuchbar} writeOffs={data.writeOffs} today={data.today} />
           )}
 
           {invoice.status === "final" && invoice.kind !== "storno" && <RechnungVerrechnung invoiceId={invoice.id} readOnly={!inhaber} />}
@@ -127,6 +127,8 @@ function MailKarte({
               <span className="small muted" style={{ display: "block" }}>
                 {formatDateTime(m.createdAt)}
                 {!m.ok && ` · ${m.error}`}
+                {m.ok && m.sentFolder && ` · abgelegt in „${m.sentFolder}“`}
+                {m.ok && m.sentFolderError && ` · ${m.sentFolderError}`}
               </span>
               {m.attachments.length > 0 && (
                 <span className="small muted" style={{ display: "block" }}>
