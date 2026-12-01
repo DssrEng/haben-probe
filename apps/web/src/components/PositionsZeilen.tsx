@@ -46,7 +46,9 @@ export function PositionsZeilen<L extends Position>(props: {
     // Am Griff der Überschrift wandert die ganze Gruppe schon beim Ziehen sichtbar mit
     einheiten: (list, blocks) => einheitenAus(list, blocks).einheiten,
   });
-  const mitGriff = sortierung.blocks.length > 1;
+  // Mit nur einem Block aus Positionen (im Angebot auch Hauptposition mit Alternativen) gibt es nichts zu verschieben, auch
+  // wenn Überschrift und Zwischensumme eigene Zeilen sind
+  const mitGriff = lines.filter((_, i) => i === 0 || !props.continuesLine?.(lines, i)).length > 1;
   // Einheit je Block, damit „Nach unten“ an der letzten Gruppe gesperrt ist
   const { einheiten, einheitVon } = einheitenAus(zeilen, sortierung.blocks);
   return (

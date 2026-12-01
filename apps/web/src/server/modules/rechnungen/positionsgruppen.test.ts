@@ -21,11 +21,15 @@ function pdfText(pdf: Uint8Array): string | null {
   }
 }
 
-/** Das Blatt nummeriert gegliedert: die Position unter der Überschrift heißt 2.1 */
+/** Das Blatt nummeriert gegliedert: die Position unter der Überschrift heißt 2.1, die hinter ihrer Zwischensumme 3 */
 const gegliedert = (pdf: Uint8Array | null | undefined) => {
   expect(pdf).toBeTruthy();
   const text = pdfText(pdf!);
-  if (text !== null) expect(text).toMatch(/2\.1 Konzept/);
+  if (text !== null) {
+    expect(text).toMatch(/2\.1 Konzept/);
+    // Reisekosten steht hinter der Zwischensumme wieder oben (3), nicht als 2.2 in der Gruppe; pdftotext stellt die 3 vor den Betrag der Zwischensumme
+    expect(text).not.toMatch(/2\.2 /);
+  }
 };
 
 // Gegliederte Positionsnummern (#2259): ein Schalter je Beleg, gespeichert und weitergegeben, wo ein Beleg aus einem anderen entsteht
@@ -77,7 +81,9 @@ describe.skipIf(!testDatabaseUrl)("Positionsgruppen (Postgres, #2259)", () => {
 
   const lines = [
     { description: "Anfahrt", quantity: 1000, unit: "Psch." as const, unitPrice: 8_000, taxRate: 1900 as const },
-    { description: "Konzept", quantity: 1000, unit: "Psch." as const, unitPrice: 80_000, taxRate: 1900 as const, heading: "Website" },
+    { description: "Konzept", quantity: 1000, unit: "Psch." as const, unitPrice: 80_000, taxRate: 1900 as const, heading: "Website", subtotalAfter: true },
+    // Hinter der Zwischensumme wieder oben: 3, auch auf dem Lieferschein
+    { description: "Reisekosten", quantity: 1000, unit: "Psch." as const, unitPrice: 12_000, taxRate: 1900 as const },
   ];
   const rechnung = (overrides = {}) => ({
     contactId,
@@ -106,7 +112,10 @@ describe.skipIf(!testDatabaseUrl)("Positionsgruppen (Postgres, #2259)", () => {
     gegliedert(final.pdf);
     // BT-126 ist ein Text: die Nummer der Position steht gegliedert in der E-Rechnung
     expect(final.xml).toContain(">2.1<");
-    gegliedert((await orderDocuments.deliveryNotePdf("rechnung", final.id)).pdf);
+    const lieferschein = (await orderDocuments.deliveryNotePdf("rechnung", final.id)).pdf;
+    gegliedert(lieferschein);
+    // Ohne Preise keine Zwischensumme auf dem Lieferschein, sie schließt nur die Gruppe
+    expect(pdfText(lieferschein) ?? "").not.toContain("Zwischensumme");
     expect(await invoices.copyInvoice(actor, final.id, "2026-12-01")).toMatchObject({ groupedNumbering: true });
     expect(await invoices.createCorrection(actor, final.id, "2026-11-03")).toMatchObject({ groupedNumbering: true });
     await sql`delete from invoices where kind = 'korrektur'`;
