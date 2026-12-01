@@ -65,6 +65,7 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit Zahlungsstand (Postgres, #2187
   }
 
   const txId = async (amount: number) => (await sql`select id from bank_transactions where amount = ${amount}`)[0]!.id as string;
+  const txAm = async (bookingDate: string) => (await sql`select id from bank_transactions where booking_date = ${bookingDate}`)[0]!.id as string;
   const liste = async (sort?: "status") => (await documents.belegliste(sort ? { sort, dir: "auf" } : {}, "SKR03")).documents;
   const zahlungVon = async (id: string) => (await liste()).find((d) => d.id === id)!.zahlung;
 
@@ -100,6 +101,43 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit Zahlungsstand (Postgres, #2187
     await bank.allocate(actor, { kind: "document", transactionId: await txId(-11_662), documentId: id, amount: -11_662 });
     await bank.writeOff(actor, { kind: "skontoErhalten", documentId: id, date: "2026-09-22" });
     expect(await zahlungVon(id)).toMatchObject({ stand: "bezahlt", am: "2026-09-22" });
+  }, 30_000);
+
+  it("Verrechnung mit einer Gutschrift: die Gutschrift ist bezahlt, die Rechnung teilbezahlt, am Tag der Aufrechnung", async () => {
+    const rechnung = await beleg("Codewerk Lizenzen GmbH", 10_000, "bank"); // 119,00
+    const gutschrift = await beleg("Codewerk Lizenzen GmbH", -4_000, "bank"); // −47,60
+    await bank.settleDocuments(actor, { documentId: rechnung, counterDocumentId: gutschrift, amount: 4_760, date: "2026-09-21", note: "Gutschrift G-1" });
+    expect(await zahlungVon(rechnung)).toEqual({ stand: "teilbezahlt", bezahlt: 4_760, brutto: 11_900, am: "2026-09-21", faellig: null });
+    expect(await zahlungVon(gutschrift)).toEqual({ stand: "bezahlt", bezahlt: -4_760, brutto: -4_760, am: "2026-09-21", faellig: null });
+  }, 30_000);
+
+  it("Befund TDD-Review: falscher Umsatz zugeordnet und aufgehoben, dann der richtige: bezahlt am Tag des richtigen Umsatzes", async () => {
+    const id = await beleg("Werkzeug Kontor KG", 5_000, "bank"); // 59,50
+    // Zwei Abbuchungen über denselben Betrag; zuerst die falsche (24.09.) erwischt, z. B. aus dem Vorschlag
+    await importRows([
+      ["24.09.26", "-59,50"],
+      ["20.09.26", "-59,50"],
+    ]);
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-09-24"), documentId: id, amount: -5_950 });
+    const [falsch] = await sql`select id from allocations where document_id = ${id}`;
+    await bank.reverseAllocation(actor, falsch!.id as string, "2026-09-25");
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-09-20"), documentId: id, amount: -5_950 });
+    expect(await zahlungVon(id)).toMatchObject({ stand: "bezahlt", bezahlt: 5_950, am: "2026-09-20" });
+  }, 30_000);
+
+  it("Befund TDD-Review: erhaltenes Skonto ausgebucht und aufgehoben, Rest per Bank: bezahlt am Tag der Bankzahlung", async () => {
+    const id = await beleg("Druckerei Süd GmbH", 10_000, "bank"); // 119,00
+    await importRows([
+      ["20.09.26", "-116,62"],
+      ["26.09.26", "-2,38"],
+    ]);
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-09-20"), documentId: id, amount: -11_662 });
+    await bank.writeOff(actor, { kind: "skontoErhalten", documentId: id, date: "2026-09-22" });
+    const [skonto] = await sql`select id from write_offs where document_id = ${id}`;
+    // Der Lieferant erkennt das Skonto nicht an; aufgehoben am 30.09., der Rest kam schon am 26.09. vom Konto
+    await bank.reverseWriteOff(actor, skonto!.id as string, "2026-09-30");
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-09-26"), documentId: id, amount: -238 });
+    expect(await zahlungVon(id)).toMatchObject({ stand: "bezahlt", bezahlt: 11_900, am: "2026-09-26" });
   }, 30_000);
 
   it("bar, privat, storniert und ungebucht: kein Zahlungsstand", async () => {
