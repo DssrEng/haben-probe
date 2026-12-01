@@ -54,6 +54,18 @@ function ManualEntryPage() {
 
 export type Data = Awaited<ReturnType<typeof getManualEntryForm>>;
 
+/** Bankbestände aus sevDesk ins Formular; gibt die Konten zurück, die schon von Hand dastehen (dann ohne Übernahme) */
+function takeOverBankBalances(
+  eroeffnung: Data["sevdeskEroeffnung"],
+  uebernehmen: ReturnType<typeof useZeilen>["uebernehmen"],
+  danach: (datum: string) => void,
+): string[] {
+  if (!eroeffnung) return [];
+  const doppelt = uebernehmen((firstKey) => sevdeskEroeffnungZeilen(eroeffnung.zeilen, firstKey));
+  if (doppelt.length === 0) danach(eroeffnung.datum);
+  return doppelt;
+}
+
 function ManualEntryForm({ data }: { data: Data }) {
   const navigate = useNavigate();
   const create = useServerFn(createManualEntryFn);
@@ -96,16 +108,11 @@ function ManualEntryForm({ data }: { data: Data }) {
   const [versucht, setVersucht] = useState(false);
   const liste = versucht ? buchung : manualFindingTexts(findings);
 
-  /** Bankbestände aus sevDesk ins Formular; gibt die Konten zurück, die schon von Hand dastehen (dann ohne Übernahme) */
-  function uebernehmeSevdesk(): string[] {
-    if (!data.sevdeskEroeffnung) return [];
-    const { zeilen } = data.sevdeskEroeffnung;
-    const doppelt = uebernehmen((firstKey) => sevdeskEroeffnungZeilen(zeilen, firstKey));
-    if (doppelt.length > 0) return doppelt;
-    setDate(data.sevdeskEroeffnung.datum);
-    if (!description.trim()) setDescription("Eröffnung Bankbestände");
-    return [];
-  }
+  const uebernehmeSevdesk = () =>
+    takeOverBankBalances(data.sevdeskEroeffnung, uebernehmen, (datum) => {
+      setDate(datum);
+      if (!description.trim()) setDescription("Eröffnung Bankbestände");
+    });
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
