@@ -1,6 +1,6 @@
 import { groupNumber } from "@haben/core";
 import type { ReactNode } from "react";
-import { einheitenAus, type GliederungsStand, linesAusZeilen, verschiebeZeilen, type Zeile, zeilenAus } from "../lib/positionszeilen.ts";
+import { einheitenAus, type GliederungsStand, linesAusZeilen, setztBlockFort, verschiebeZeilen, type Zeile, zeilenAus } from "../lib/positionszeilen.ts";
 import { SortableBlock, SortableList, type SortableListBlock, useSortableList } from "../lib/use-sortable-list.tsx";
 import { LineHeading, LineSubtotal } from "./LineLayout.tsx";
 import { PositionGriff } from "./PositionGriff.tsx";
@@ -36,7 +36,7 @@ export function PositionsZeilen<L extends Position>(props: {
     items: zeilen,
     keyOf: (zeile) => `${zeile.art}-${lines[zeile.line]!.key}`,
     setItems: (update) => setLines((prev) => linesAusZeilen(prev, update(zeilenAus(prev))) ?? prev),
-    continuesBlock: (list, i) => list[i]!.art === "position" && list[i - 1]?.art === "position" && (props.continuesLine?.(lines, list[i]!.line) ?? false),
+    continuesBlock: (list, i) => setztBlockFort(list, i, (line) => props.continuesLine?.(lines, line) ?? false),
     // Was die Gliederung bräche (eine Gruppe ohne Position), bleibt, wie es war
     verschieben: (list, blocks, from, to) => {
       const next = verschiebeZeilen(list, blocks, from, to);
@@ -109,7 +109,10 @@ function griffName(zeilen: Zeile[], block: SortableListBlock, lines: readonly Gl
 /** Satz für Screenreader: wo die Position oder Gruppe jetzt steht, gezählt in Positionen */
 function ansage(next: Zeile[], moved: Zeile, length: number): string {
   const anzahl = next.filter((z) => z.art === "position").length;
-  const von = next.slice(0, next.indexOf(moved)).filter((z) => z.art === "position").length + 1;
+  const start = next.indexOf(moved);
+  const von = next.slice(0, start).filter((z) => z.art === "position").length + 1;
   if (moved.art === "ueberschrift") return `Gruppe verschoben, beginnt jetzt bei Position ${von} von ${anzahl}`;
-  return length > 1 ? `Verschoben, jetzt Position ${von} bis ${von + length - 1} von ${anzahl}` : `Verschoben, jetzt Position ${von} von ${anzahl}`;
+  // Eine Zwischensumme im Block (Hauptposition, Zwischensumme, Alternative) zählt nicht als Position
+  const positionen = next.slice(start, start + length).filter((z) => z.art === "position").length;
+  return positionen > 1 ? `Verschoben, jetzt Position ${von} bis ${von + positionen - 1} von ${anzahl}` : `Verschoben, jetzt Position ${von} von ${anzahl}`;
 }

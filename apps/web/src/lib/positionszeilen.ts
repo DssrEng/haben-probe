@@ -54,6 +54,18 @@ export function linesAusZeilen<L extends GliederungsStand>(lines: readonly L[], 
 }
 
 /**
+ * Gehört Zeile i zum Block davor (useSortableList)? Eine Position, wenn `fortsetzung` es für sie sagt (im Angebot eine
+ * Alternative zu ihrer Hauptposition), auch über die Zwischensumme der Hauptposition hinweg; die Zwischensumme dann mit.
+ * Über eine Überschrift hinweg nie.
+ */
+export function setztBlockFort(zeilen: readonly Zeile[], i: number, fortsetzung: (line: number) => boolean): boolean {
+  const zeile = zeilen[i]!;
+  const davor = zeilen[i - 1]?.art;
+  if (zeile.art === "zwischensumme") return davor === "position" && zeilen[i + 1]?.art === "position" && fortsetzung(zeilen[i + 1]!.line);
+  return zeile.art === "position" && (davor === "position" || davor === "zwischensumme") && fortsetzung(zeile.line);
+}
+
+/**
  * Einheiten der obersten Ebene: je Gruppe eine, von der Überschrift bis zur Zwischensumme oder vor die nächste
  * Überschrift, sonst je Block eine. `einheitVon[i]` ist die Einheit, zu der Block i gehört.
  */
@@ -67,7 +79,8 @@ export function einheitenAus(zeilen: readonly Zeile[], blocks: readonly ListBloc
     einheiten.at(-1)!.length += block.length;
     einheitVon.push(einheiten.length - 1);
     if (erste === "ueberschrift") gruppeOffen = true;
-    if (erste === "zwischensumme") gruppeOffen = false;
+    // Die Zwischensumme schließt die Gruppe, auch mitten in einem Block (Hauptposition, Zwischensumme, Alternative)
+    if (zeilen.slice(block.start, block.start + block.length).some((z) => z.art === "zwischensumme")) gruppeOffen = false;
   }
   return { einheiten, einheitVon };
 }

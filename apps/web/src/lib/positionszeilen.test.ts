@@ -1,6 +1,6 @@
 import { listBlocks } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { linesAusZeilen, verschiebeZeilen, type Zeile, zeilenAus } from "./positionszeilen.ts";
+import { linesAusZeilen, setztBlockFort, verschiebeZeilen, type Zeile, zeilenAus } from "./positionszeilen.ts";
 
 type L = { name: string; heading: string | null; subtotalAfter: boolean };
 const pos = (name: string, heading: string | null = null, subtotalAfter = false): L => ({ name, heading, subtotalAfter });
@@ -79,6 +79,26 @@ describe("Zeilen des Editors (#2259)", () => {
     expect(namen(1, 0)).toEqual(["#Website", "Konzept", "Konzept B", "=", "Anfahrt", "Reisekosten"]);
     // Konzept mit Alternative aus der Gruppe nach unten hinter die Zwischensumme: Die Gruppe wäre leer, es bleibt
     expect(linesAusZeilen(lines, verschiebeZeilen(zeilen, blocks, 2, 3))).toBeNull();
+  });
+
+  it("hält im Angebot die Alternative bei ihrer Hauptposition, auch wenn diese eine Zwischensumme hat (#358)", () => {
+    // Website + Zwischensumme | Website günstig (Alternative) | Hosting
+    const lines = [pos("Website", null, true), pos("Website günstig"), pos("Hosting")];
+    const zeilen = zeilenAus(lines);
+    const blocks = listBlocks(zeilen.length, (i) => setztBlockFort(zeilen, i, (line) => line === 1));
+    // Ein Block aus Website, Zwischensumme und Alternative, dann Hosting
+    expect(blocks.map((b) => b.length)).toEqual([3, 1]);
+    // Hosting nach oben springt über den ganzen Block
+    expect(linesAusZeilen(lines, verschiebeZeilen(zeilen, blocks, 1, 0))?.map((l) => l.name)).toEqual(["Hosting", "Website", "Website günstig"]);
+  });
+
+  it("schließt die Gruppe mit einem Block, in dem ihre Zwischensumme steht", () => {
+    // #Website: Konzept + Zwischensumme | Konzept B (Alternative) | Reisekosten; Reisekosten steht oben, nicht in der Gruppe
+    const lines = [pos("Konzept", "Website", true), pos("Konzept B"), pos("Reisekosten")];
+    const zeilen = zeilenAus(lines);
+    const blocks = listBlocks(zeilen.length, (i) => setztBlockFort(zeilen, i, (line) => line === 1));
+    // Die Gruppe Website nach unten springt über Reisekosten
+    expect(linesAusZeilen(lines, verschiebeZeilen(zeilen, blocks, 0, 1))?.map((l) => l.name)).toEqual(["Reisekosten", "Konzept", "Konzept B"]);
   });
 
   it("verschiebt eine Gruppe ohne Zwischensumme bis vor die nächste Überschrift", () => {

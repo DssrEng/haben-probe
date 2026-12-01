@@ -433,6 +433,28 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
   await bestaetigen(page, "Entwurf löschen");
 });
 
+test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn diese eine Zwischensumme hat (#2259, #358)", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page);
+  await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Website");
+  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("800");
+  await page.getByRole("button", { name: "Mehr zu Position 1" }).click();
+  await page.getByRole("menuitem", { name: "Zwischensumme danach" }).click();
+  await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung Position 1a", { exact: true }).fill("Website günstig");
+  await page.getByLabel("Einzelpreis Position 1a in Euro", { exact: true }).fill("500");
+  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Hosting");
+  await page.getByLabel("Einzelpreis Position 2 in Euro", { exact: true }).fill("300");
+  expect(await reihenfolge()).toEqual(["Website", "Website günstig", "Hosting"]);
+  // Wie ohne Zwischensumme: Hauptposition und Alternative haben einen Griff zusammen
+  await expect(page.getByRole("button", { name: "Position 1a verschieben" })).toHaveCount(0);
+  // Hosting nach oben springt über Website samt Alternative, nicht zwischen beide
+  await page.getByRole("button", { name: "Position 2 verschieben" }).click();
+  await page.getByRole("menuitem", { name: "Nach oben" }).click();
+  expect(await reihenfolge()).toEqual(["Hosting", "Website", "Website günstig"]);
+});
+
 test("Rechnung per E-Mail: Zugang einrichten, Vorlage, Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
   const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
