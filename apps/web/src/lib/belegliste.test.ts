@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatEuro } from "@haben/core";
-import {
-  BELEG_SUCHE_HOECHSTENS,
-  belegZahlungAuskunft,
-  belegZahlungsstand,
-  beleglisteSchema,
-  documentStatusText,
-  filterBelege,
-  sortiere,
-  sucheBelege,
-} from "./belegliste.ts";
+import { BELEG_SUCHE_HOECHSTENS, belegZahlungAuskunft, beleglisteSchema, documentStatusText, filterBelege, sortiere, sucheBelege } from "./belegliste.ts";
 
 const documents = [
   { id: "a", status: "neu" as const },
@@ -109,14 +100,6 @@ describe("beleglisteSchema", () => {
 });
 
 describe("Zahlungsstand gebuchter Belege über das Geschäftskonto (#2187)", () => {
-  it("bezahlt, teilbezahlt, offen; Zuordnungen mit dem Vorzeichen des Bankumsatzes", () => {
-    expect(belegZahlungsstand(23_800, -23_800)).toBe("bezahlt");
-    expect(belegZahlungsstand(23_800, -10_000)).toBe("teilbezahlt");
-    expect(belegZahlungsstand(23_800, 0)).toBe("offen");
-    // Gutschrift: Die Erstattung kommt herein
-    expect(belegZahlungsstand(-5_950, 5_950)).toBe("bezahlt");
-  });
-
   it("das Wort zeigt den Zahlungsstand; Storno und Ungebuchtes bleiben, wie sie sind", () => {
     const gebucht = { status: "gebucht" as const, extractionStatus: "fertig" as const };
     expect(documentStatusText({ ...gebucht, zahlung: { stand: "bezahlt" } })).toBe("Bezahlt");

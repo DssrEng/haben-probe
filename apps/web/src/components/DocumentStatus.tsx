@@ -1,6 +1,10 @@
 import { type BelegZahlung, belegZahlungAuskunft, documentStatusText, type ExtractionStatus } from "../lib/belegliste.ts";
 import { formatDayMonth } from "../lib/format.ts";
-import { Status } from "./Status.tsx";
+import type { DocumentListStatus } from "@haben/core";
+import { Status, type StatusLook } from "./Status.tsx";
+
+/** Zahlungsstand in der Belegliste wie in der Rechnungsliste (InvoiceStatus): Bezahlt grün, Teilbezahlt als Auskunft, Offen ruhig */
+const ZAHLUNG_LOOK: Record<DocumentListStatus, Omit<StatusLook, "text">> = { bezahlt: { tone: "ok" }, teilbezahlt: { tone: "info" }, offen: {} };
 
 export function DocumentStatus({
   status,
@@ -29,10 +33,9 @@ export function DocumentStatus({
         {text}
       </Status>
     );
-  // Wie die Rechnungsliste: Bezahlt grün, Teilbezahlt als Auskunft, Offen ruhig (InvoiceStatus)
-  if (status === "gebucht" && zahlung)
+  if (status === "gebucht" && !cancelled && zahlung)
     return (
-      <Status tone={zahlung.stand === "bezahlt" ? "ok" : zahlung.stand === "teilbezahlt" ? "info" : undefined} detail={belegZahlungAuskunft(zahlung)}>
+      <Status {...ZAHLUNG_LOOK[zahlung.stand]} detail={belegZahlungAuskunft(zahlung)}>
         {text}
       </Status>
     );

@@ -1,4 +1,4 @@
-import { documentOpen, formatEuro, inCentRange, kategorieMitKonto, parseEuroSearchRange, type Kontenrahmen } from "@haben/core";
+import { type DocumentListStatus, formatEuro, inCentRange, kategorieMitKonto, parseEuroSearchRange, type Kontenrahmen } from "@haben/core";
 import { z } from "zod";
 import { formatDayMonth } from "./format.ts";
 
@@ -38,20 +38,14 @@ export type ExtractionStatus = "keine" | "wartet" | "laeuft" | "fertig" | "fehle
  * oder Verrechnung. Bar und privat Bezahltes hat keinen Stand, es ist mit dem Buchen bezahlt.
  */
 export interface BelegZahlung {
-  stand: "bezahlt" | "teilbezahlt" | "offen";
+  stand: DocumentListStatus;
   bezahlt: number;
   brutto: number;
   am: string | null;
   faellig: string | null;
 }
 
-const ZAHLUNG_TEXT = { bezahlt: "Bezahlt", teilbezahlt: "Teilbezahlt", offen: "Offen" } as const satisfies Record<BelegZahlung["stand"], string>;
-
-/** Stand aus Brutto und Erledigtem (paidByTarget, Vorzeichen wie auf dem Konto), mit derselben Regel wie der Bankabgleich */
-export function belegZahlungsstand(gross: number, paid: number): BelegZahlung["stand"] {
-  if (documentOpen(gross, paid) === 0) return "bezahlt";
-  return paid === 0 ? "offen" : "teilbezahlt";
-}
+const ZAHLUNG_TEXT = { bezahlt: "Bezahlt", teilbezahlt: "Teilbezahlt", offen: "Offen" } as const satisfies Record<DocumentListStatus, string>;
 
 /** Auskunft unter dem Zahlungsstand, wie bei der Rechnung (invoiceStatusDetail) */
 export function belegZahlungAuskunft(z: BelegZahlung): string | null {
