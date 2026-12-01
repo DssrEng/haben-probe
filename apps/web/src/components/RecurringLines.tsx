@@ -127,8 +127,6 @@ type RowProps = {
   index: number;
   /** Nummer wie auf dem Blatt, gegliedert 2.1 (#2259) */
   nummer: string;
-  /** Gegliedert nummeriert: Nummer vorn in der Zeile zeigen */
-  gegliedert: boolean;
   special: boolean;
   amountLabel: string;
   units: readonly string[];
@@ -149,17 +147,16 @@ type RowProps = {
 function LineTitle({
   line,
   nummer,
-  gegliedert,
   update,
   arbeitskosten,
   meldung,
   griff,
-}: Pick<RowProps, "line" | "nummer" | "gegliedert" | "update" | "arbeitskosten" | "meldung" | "griff">) {
-  const klassen = ["line-title", arbeitskosten && "with-kind", griff && "with-griff", gegliedert && "with-nummer"].filter(Boolean).join(" ");
+}: Pick<RowProps, "line" | "nummer" | "update" | "arbeitskosten" | "meldung" | "griff">) {
+  const klassen = ["line-title", "with-nummer", arbeitskosten && "with-kind", griff && "with-griff"].filter(Boolean).join(" ");
   return (
     <div className={klassen}>
       {griff}
-      {gegliedert && <PositionsNummer nummer={nummer} />}
+      <PositionsNummer nummer={nummer} />
       <input
         className="line-item"
         placeholder="Art.-Nr."
@@ -311,7 +308,6 @@ export function RecurringPositions(props: {
             parsed={props.parsed[index]!}
             index={index}
             nummer={nummern[index]!}
-            gegliedert={props.grouped}
             special={props.special}
             amountLabel={props.amountLabel}
             units={props.units}

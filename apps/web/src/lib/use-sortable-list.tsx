@@ -1,4 +1,4 @@
-import { type Announcements, closestCenter, DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { type Announcements, closestCenter, DndContext, type DragEndEvent, MeasuringStrategy, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { type ListBlock, listBlocks, moveBlock } from "@haben/core";
 import { type CSSProperties, type PointerEventHandler, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
@@ -17,9 +17,13 @@ export interface SortableListBlock extends ListBlock {
 }
 
 export interface SortableList {
+  /** Blöcke zum Zeigen; beim Ziehen einer ganzen Einheit (Gruppe, #2259) ist sie ein Block */
   blocks: SortableListBlock[];
   /** Block `from` an die Stelle des Blocks `to` */
   move: (from: number, to: number) => void;
+  /** Ziehen beginnt am Block mit dieser ID; endet mit `ablegen` (Ziel null = abgebrochen) */
+  aufnehmen: (id: string) => void;
+  ablegen: (id: string, ziel: string | null) => void;
   /** Satz für Screenreader nach dem Verschieben */
   ansage: string;
   /** Griffe je Block, damit der Fokus nach dem Verschieben am Griff bleibt */
@@ -33,6 +37,7 @@ export function useSortableList<T>({
   continuesBlock,
   verschieben = moveBlock,
   ansageNach,
+  einheiten,
 }: {
   items: T[];
   keyOf: (item: T) => string | number;
@@ -43,11 +48,17 @@ export function useSortableList<T>({
   verschieben?: (items: T[], blocks: ListBlock[], from: number, to: number) => T[];
   /** Eigener Satz nach dem Verschieben; `moved` ist das erste Element des verschobenen Blocks, `length` seine Länge */
   ansageNach?: (next: T[], moved: T, length: number) => string;
+  /** Größere Einheiten, die beim Ziehen am ersten Block als Ganzes wandern (Gruppe mit Überschrift, #2259) */
+  einheiten?: (items: T[], blocks: ListBlock[]) => ListBlock[];
 }): SortableList {
   const [ansage, setAnsage] = useState("");
   const griffe = useRef(new Map<string, HTMLElement>());
   const blocksOf = (list: T[]) => listBlocks(list.length, (i) => continuesBlock?.(list, i) ?? false);
-  const blocks = blocksOf(items).map((b, index) => ({ ...b, index, id: String(keyOf(items[b.start]!)) }));
+  const mitId = (list: ListBlock[]) => list.map((b, index) => ({ ...b, index, id: String(keyOf(items[b.start]!)) }));
+  const blocks = mitId(blocksOf(items));
+  // ID des Blocks, dessen Einheit gerade als Ganzes gezogen wird
+  const [ganz, setGanz] = useState<string | null>(null);
+  const einheitsBlocks = ganz && einheiten ? mitId(einheiten(items, blocksOf(items))) : null;
   const move = (from: number, to: number) => {
     const next = verschieben(items, blocksOf(items), from, to);
     if (next === items) return;
@@ -66,7 +77,21 @@ export function useSortableList<T>({
         : `Verschoben, jetzt Position ${start} von ${next.length}`;
     setAnsage((alt) => (alt === satz ? `${satz}.` : satz));
   };
-  return { blocks, move, ansage, griffe };
+  const aufnehmen = (id: string) => {
+    if (!einheiten) return;
+    const einheit = mitId(einheiten(items, blocksOf(items))).find((e) => e.id === id);
+    if (einheit && einheit.length > blocks.find((b) => b.id === id)!.length) setGanz(id);
+  };
+  // Eine Einheit beginnt mit einem Block derselben ID; verschoben wird nach den Blöcken
+  const ablegen = (id: string, ziel: string | null) => {
+    setGanz(null);
+    if (ziel === null || ziel === id) return;
+    move(
+      blocks.findIndex((b) => b.id === id),
+      blocks.findIndex((b) => b.id === ziel),
+    );
+  };
+  return { blocks: einheitsBlocks ?? blocks, move, aufnehmen, ablegen, ansage, griffe };
 }
 
 const ANSAGEN: Announcements = {
@@ -85,15 +110,16 @@ export function SortableList({ list, children }: { list: SortableList; children:
   // nach dem Einhängen an body, sonst wiche das HTML des Clients von dem des Servers ab
   const [body, setBody] = useState<HTMLElement>();
   useEffect(() => setBody(document.body), []);
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    list.move(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
-  };
+  const onDragEnd = ({ active, over }: DragEndEvent) => list.ablegen(String(active.id), over ? String(over.id) : null);
+  // Wird eine Gruppe beim Aufnehmen zu einem Block, ändern sich die Maße der Blöcke; dnd-kit misst deshalb laufend
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+      onDragStart={({ active }) => list.aufnehmen(String(active.id))}
       onDragEnd={onDragEnd}
+      onDragCancel={({ active }) => list.ablegen(String(active.id), null)}
       accessibility={{ announcements: ANSAGEN, screenReaderInstructions: { draggable: "" }, container: body }}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>

@@ -367,7 +367,8 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
     }
   }
   const nummern = () => page.locator(".line-title .line-number").allTextContents();
-  await expect(page.locator(".line-number")).toHaveCount(0);
+  // Ohne Haken durchgezählt wie die Spalte „Pos.“ auf dem Blatt
+  expect(await nummern()).toEqual(["1", "2", "3", "4", "5"]);
   await schalter.check();
   expect(await nummern()).toEqual(["1", "2.1", "2.2", "3", "4.1"]);
   const vorschau = page.getByLabel("Vorschau der Rechnung");
@@ -396,12 +397,29 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
   expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "4"]);
   await expect(page.locator(".line-subtotal")).toContainText("800,00");
 
+  // Ziehen am Griff der Überschrift: Schon beim Ziehen hängt die ganze Gruppe am Griff, mit Position und Zwischensumme
+  // Die Maus erreicht nur, was im Fenster steht
+  await page.getByRole("button", { name: "Gruppe „Website“ verschieben" }).scrollIntoViewIfNeeded();
+  const von = (await page.getByRole("button", { name: "Gruppe „Website“ verschieben" }).boundingBox())!;
+  const nach = (await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).boundingBox())!;
+  await page.mouse.move(von.x + von.width / 2, von.y + von.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(von.x + von.width / 2, von.y + von.height / 2 - 10, { steps: 3 });
+  const gezogen = page.locator(".sortable-block.dragging");
+  await expect(gezogen.getByLabel("Beschreibung Position 3.1")).toHaveValue("Konzept");
+  await expect(gezogen.locator(".line-subtotal")).toBeVisible();
+  await page.mouse.move(nach.x + nach.width / 2, nach.y + nach.height / 2 - 20, { steps: 15 });
+  await page.mouse.up();
+  // Hosting hat keine Zwischensumme und reicht jetzt bis zum Ende: Design gehört dazu
+  expect(await reihenfolge()).toEqual(["Anfahrt", "Konzept", "Server", "Reisekosten", "Design"]);
+  expect(await nummern()).toEqual(["1", "2.1", "3.1", "3.2", "3.3"]);
+
   await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(schalter).toBeChecked();
-  expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "4"]);
+  expect(await nummern()).toEqual(["1", "2.1", "3.1", "3.2", "3.3"]);
   await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
   await page.getByRole("button", { name: "Entwurf löschen", exact: true }).click();
   await bestaetigen(page, "Entwurf löschen");

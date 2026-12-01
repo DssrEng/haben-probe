@@ -1,6 +1,6 @@
 import { groupNumber } from "@haben/core";
 import type { ReactNode } from "react";
-import { type GliederungsStand, linesAusZeilen, verschiebeZeilen, type Zeile, zeilenAus } from "../lib/positionszeilen.ts";
+import { einheitenAus, type GliederungsStand, linesAusZeilen, verschiebeZeilen, type Zeile, zeilenAus } from "../lib/positionszeilen.ts";
 import { SortableBlock, SortableList, type SortableListBlock, useSortableList } from "../lib/use-sortable-list.tsx";
 import { LineHeading, LineSubtotal } from "./LineLayout.tsx";
 import { PositionGriff } from "./PositionGriff.tsx";
@@ -43,6 +43,8 @@ export function PositionsZeilen<L extends Position>(props: {
       return linesAusZeilen(lines, next) ? next : list;
     },
     ansageNach: ansage,
+    // Am Griff der Überschrift wandert die ganze Gruppe schon beim Ziehen sichtbar mit
+    einheiten: (list, blocks) => einheitenAus(list, blocks).einheiten,
   });
   const mitGriff = sortierung.blocks.length > 1;
   return (

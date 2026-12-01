@@ -26,7 +26,6 @@ function render(nachDemSpeichern: boolean, removable = false) {
         removable,
         griff: null,
         nummer: "1",
-        gegliedert: false,
         arbeitskosten: false,
         update: () => undefined,
         remove: () => undefined,

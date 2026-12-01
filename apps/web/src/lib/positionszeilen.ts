@@ -54,15 +54,10 @@ export function linesAusZeilen<L extends GliederungsStand>(lines: readonly L[], 
 }
 
 /**
- * Block `from` an die Stelle von Block `to` (Blöcke wie in useSortableList). Eine Überschrift nimmt ihre Gruppe mit, bis
- * zur Zwischensumme oder vor die nächste Überschrift, und landet nie mitten in einer anderen Gruppe; eine Zwischensumme
- * bleibt stehen. Ob das Ergebnis eine gültige Gliederung ist, sagt linesAusZeilen.
+ * Einheiten der obersten Ebene: je Gruppe eine, von der Überschrift bis zur Zwischensumme oder vor die nächste
+ * Überschrift, sonst je Block eine. `einheitVon[i]` ist die Einheit, zu der Block i gehört.
  */
-export function verschiebeZeilen(zeilen: Zeile[], blocks: ListBlock[], from: number, to: number): Zeile[] {
-  const art = zeilen[blocks[from]?.start ?? -1]?.art;
-  if (art === "zwischensumme") return zeilen;
-  if (art === "position") return moveBlock(zeilen, blocks, from, to);
-  // Einheiten der obersten Ebene: je Gruppe eine, sonst je Block eine
+export function einheitenAus(zeilen: readonly Zeile[], blocks: readonly ListBlock[]): { einheiten: ListBlock[]; einheitVon: number[] } {
   const einheiten: ListBlock[] = [];
   const einheitVon: number[] = [];
   let gruppeOffen = false;
@@ -74,5 +69,18 @@ export function verschiebeZeilen(zeilen: Zeile[], blocks: ListBlock[], from: num
     if (erste === "ueberschrift") gruppeOffen = true;
     if (erste === "zwischensumme") gruppeOffen = false;
   }
+  return { einheiten, einheitVon };
+}
+
+/**
+ * Block `from` an die Stelle von Block `to` (Blöcke wie in useSortableList). Eine Überschrift nimmt ihre Gruppe mit
+ * (einheitenAus) und landet nie mitten in einer anderen Gruppe; eine Zwischensumme bleibt stehen. Ob das Ergebnis eine
+ * gültige Gliederung ist, sagt linesAusZeilen.
+ */
+export function verschiebeZeilen(zeilen: Zeile[], blocks: ListBlock[], from: number, to: number): Zeile[] {
+  const art = zeilen[blocks[from]?.start ?? -1]?.art;
+  if (art === "zwischensumme") return zeilen;
+  if (art === "position") return moveBlock(zeilen, blocks, from, to);
+  const { einheiten, einheitVon } = einheitenAus(zeilen, blocks);
   return moveBlock(zeilen, einheiten, einheitVon[from]!, einheitVon[to]!);
 }

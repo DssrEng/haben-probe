@@ -275,14 +275,13 @@ function LineTitle({
   beschreibung: ReturnType<typeof zellenAttribute>;
   griff: ReactNode;
 }) {
-  const { arbeitskostenAusweisen, articles, groupedNumbering, markTouched, openNewArticle, pickArticle, quote, updateLine } = editor;
-  // Nummer sichtbar im Angebot (1a) und gegliedert (2.1, #2259)
-  const mitNummer = quote || groupedNumbering;
-  const selects = [arbeitskostenAusweisen && "with-kind", griff && "with-griff", mitNummer && "with-nummer"].filter(Boolean).join(" ");
+  const { arbeitskostenAusweisen, articles, markTouched, openNewArticle, pickArticle, updateLine } = editor;
+  // Nummer wie in der Spalte „Pos.“ auf dem Blatt: 3, im Angebot 1a, gegliedert 2.1 (#2259)
+  const selects = ["with-nummer", arbeitskostenAusweisen && "with-kind", griff && "with-griff"].filter(Boolean).join(" ");
   return (
     <div className={selects ? `line-title ${selects}` : "line-title"}>
       {griff}
-      {mitNummer && <PositionsNummer nummer={nummer} />}
+      <PositionsNummer nummer={nummer} />
       <input
         className="line-item"
         placeholder="Art.-Nr."
