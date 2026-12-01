@@ -4,7 +4,16 @@ import { useComboboxList } from "../lib/use-combobox-list.ts";
 import { useLabelClick } from "../lib/use-label-click.ts";
 import { FieldEnd, fieldEndStyle } from "./FieldEnd.tsx";
 import { fieldNameOf, OptionSheet, useSheet } from "./OptionSheet.tsx";
-import { actionsId, type OptionAction, type OptionGroup, type OptionItem, type OptionRenderState, OptionList, optionId } from "./OptionList.tsx";
+import {
+  actionsId,
+  type OptionAction,
+  type OptionGroup,
+  type OptionItem,
+  type OptionRenderState,
+  OptionList,
+  optionId,
+  scrollRowIntoList,
+} from "./OptionList.tsx";
 
 export type { ComboboxOption } from "../lib/combobox.ts";
 
@@ -104,6 +113,7 @@ export function Combobox<T>({
       actions={visibleActions}
       total={list.total}
       commit={list.commit}
+      close={list.close}
       checkmark={sheet}
       // Bei freier Eingabe gilt der getippte Text auch ohne Treffer; die Aktion reicht dann als Angebot, im Blatt das Suchfeld
       noHits={freeText && (sheet || visibleActions.length > 0) ? null : noHits}
@@ -259,7 +269,7 @@ const listIds = (listId: string, options: number, actions: number) => [options >
 function useActiveRowInView(listId: string, row: number | null, sheet: boolean) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: sheet löst das Rollen neu aus, die Liste hängt nach dem Wechsel neu
   useEffect(() => {
-    if (row !== null) document.getElementById(optionId(listId, row))?.scrollIntoView({ block: "nearest" });
+    if (row !== null) scrollRowIntoList(optionId(listId, row));
   }, [listId, row, sheet]);
 }
 
@@ -275,6 +285,7 @@ function ComboboxPopup({
   keyboard,
   commit,
   checkmark,
+  close,
   renderLabel,
   noHits,
   chunk,
@@ -294,6 +305,8 @@ function ComboboxPopup({
   commit: (row: number) => void;
   /** Im Blatt trägt der gewählte Eintrag einen Haken */
   checkmark: boolean;
+  /** Feld aus dem Bild gerollt: Liste zu, ohne Wahl */
+  close: () => void;
   renderLabel: ((item: OptionItem, state: OptionRenderState) => ReactNode | undefined) | undefined;
   /** null: ohne Treffer kein Satz */
   noHits: string | null;
@@ -320,6 +333,7 @@ function ComboboxPopup({
       empty={noHits && <p className="combobox-note">{noHits}</p>}
       actions={actions}
       chunk={chunk}
+      onOutOfView={close}
       notes={
         <>
           {total > options.length && (
