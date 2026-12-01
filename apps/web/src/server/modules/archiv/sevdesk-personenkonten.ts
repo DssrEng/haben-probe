@@ -71,6 +71,8 @@ export async function importSevdeskPersonenkonten(actor: string, client: Sevdesk
     progress.sevdeskPersonenkonten = counts;
   } catch (error) {
     if (signal.aborted || (error instanceof SevdeskApiError && (error.status === 401 || error.status === 403))) throw error;
+    // Kennt sevDesk den Endpunkt nicht, fehlen die Nummern still, wie bei Einzelzahlungen und Bankumsätzen
+    if (error instanceof SevdeskApiError && error.status === 404) return;
     progress.failed.push({ lexofficeId: "personenkonten", number: "Debitoren und Kreditoren", message: `Nicht abgerufen: ${progressMessage(error)}` });
   }
 }
