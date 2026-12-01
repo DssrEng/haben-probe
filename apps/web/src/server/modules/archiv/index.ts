@@ -95,6 +95,7 @@ export { previewWisoContacts } from "./wiso-contacts.ts";
 export {
   AnfangsbestandError,
   anfangsbestaende,
+  openingBalanceOverview,
   entscheideAnfangsbestand,
   eroeffnungAusSevdesk,
   type Anfangsbestand,

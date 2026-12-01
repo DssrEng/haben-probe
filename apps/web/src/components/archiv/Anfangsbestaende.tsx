@@ -90,7 +90,8 @@ export function Anfangsbestaende({ bestaende, gmbh }: { bestaende: Bestand[]; gm
                   ))}
               </span>
               <span className="actions">
-                {a.ergebnis !== "bestaetigt" && (
+                {/* In fremder Währung nur festlegen, in Euro: der Betrag aus sevDesk käme sonst unverändert als Euro in die Eröffnung */}
+                {a.ergebnis !== "bestaetigt" && !a.fremdwaehrung && (
                   <button type="button" className="btn btn-sm" onClick={() => setBestaetigen(a)} disabled={busy} aria-label={`Bestätigen: ${a.name}`}>
                     Bestätigen
                   </button>

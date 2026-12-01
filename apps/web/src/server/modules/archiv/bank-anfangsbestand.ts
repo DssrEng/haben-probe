@@ -2,7 +2,7 @@ import { lexToCents, sevNumber } from "@haben/import";
 import { ACCOUNTS, isKapitalgesellschaft, paymentProviderAccount, type Cents } from "@haben/core";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { echterImport } from "../../db/bank-open.ts";
+import { bankDuplicateConfirmedSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
@@ -35,6 +35,8 @@ export interface Anfangsbestand {
   haben: Cents | null;
   /** Haben minus sevDesk; null ohne Stand in Haben */
   differenz: Cents | null;
+  /** sevDesk führt ein passendes Konto nicht in Euro: Bestätigen geht nicht, festlegen in Euro */
+  fremdwaehrung: boolean;
   /** Warum der Stand aus sevDesk nicht sicher ist; leer = sicher */
   gruende: string[];
   entscheidung: { betrag: Cents; art: "confirmed" | "set"; am: string; notiz: string | null } | null;
@@ -76,23 +78,37 @@ async function summe(accountId: string, bis?: string): Promise<Cents> {
   return Number(row?.s ?? 0);
 }
 
-/** Stand in Haben am Ende von `tag`: erster echter Kontoauszug, der bis dahin beginnt, mit Anfangssaldo, plus Umsätze */
+/**
+ * Stand in Haben am Ende von `tag`: erster echter Kontoauszug mit Anfangssaldo, plus Umsätze bis dahin ohne bestätigte
+ * Dubletten. Nur wenn die Zeiträume der Auszüge lückenlos bis `tag` reichen; sonst fehlen Umsätze und der Stand ist unbekannt.
+ */
 async function habenStand(bankAccountId: string, tag: string): Promise<{ stand: Cents | null; grund: string | null }> {
   const i = schema.bankImports;
-  const [erster] = await db
-    .select({ von: i.periodFrom, anfang: i.openingBalance })
+  const auszuege = await db
+    .select({ von: i.periodFrom, bis: i.periodTo, anfang: i.openingBalance })
     .from(i)
     .where(and(eq(i.bankAccountId, bankAccountId), echterImport, sql`${i.periodFrom} is not null`))
-    .orderBy(i.periodFrom, i.createdAt)
-    .limit(1);
+    .orderBy(i.periodFrom, i.createdAt);
+  const erster = auszuege[0];
   if (!erster?.von) return { stand: null, grund: "In Haben gibt es für das Konto noch keinen Kontoauszug oder Abruf mit Zeitraum." };
   if (erster.von > addDays(tag, 1)) return { stand: null, grund: `Haben führt das Konto erst ab ${formatDe(erster.von)}, nicht ab dem Tag nach dem Stichtag.` };
   if (erster.anfang === null) return { stand: null, grund: "Der erste Kontoauszug in Haben nennt keinen Anfangssaldo." };
+  let bis = addDays(erster.von, -1);
+  for (const a of auszuege) {
+    if (bis >= tag) break;
+    if (a.von! > addDays(bis, 1))
+      return { stand: null, grund: `Den Kontoauszügen in Haben fehlt die Zeit vom ${formatDe(addDays(bis, 1))} bis ${formatDe(addDays(a.von!, -1))}.` };
+    const ende = a.bis ?? a.von!;
+    if (ende > bis) bis = ende;
+  }
+  if (bis < tag) return { stand: null, grund: `Die Kontoauszüge in Haben reichen nur bis ${formatDe(bis)}, nicht bis zum Stichtag.` };
   const t = schema.bankTransactions;
   const [row] = await db
     .select({ s: sql<string | null>`sum(${t.amount})` })
     .from(t)
-    .where(and(eq(t.bankAccountId, bankAccountId), sql`${t.bookingDate} >= ${erster.von} and ${t.bookingDate} <= ${tag}`));
+    .where(
+      and(eq(t.bankAccountId, bankAccountId), sql`${t.bookingDate} >= ${erster.von} and ${t.bookingDate} <= ${tag}`, sql`not ${bankDuplicateConfirmedSql}`),
+    );
   return { stand: erster.anfang + Number(row?.s ?? 0), grund: null };
 }
 
@@ -126,7 +142,7 @@ export async function anfangsbestaende(requested?: string | null): Promise<Anfan
     let sevdesk = 0;
     for (const k of passend) {
       sevdesk += await summe(k.id, tag);
-      if (k.currency !== "EUR") gruende.push(`${k.name ?? "Konto"} führt sevDesk in ${k.currency}.`);
+      if (k.currency !== "EUR") gruende.push(`${k.name ?? "Konto"} führt sevDesk in ${k.currency}; leg den Stand am Stichtag in Euro fest.`);
       const stand = staende.get(k.id);
       if (!stand) {
         gruende.push(`Für ${k.name ?? "das Konto"} fehlt der Kontostand aus sevDesk; rufe noch einmal ab.`);
@@ -165,6 +181,7 @@ export async function anfangsbestaende(requested?: string | null): Promise<Anfan
       sevdeskKonten: passend.map((k) => k.name ?? k.id),
       stichtag: tag,
       sevdesk: sevdesk,
+      fremdwaehrung: passend.some((k) => k.currency !== "EUR"),
       haben: haben.stand,
       differenz,
       gruende,
@@ -175,6 +192,12 @@ export async function anfangsbestaende(requested?: string | null): Promise<Anfan
     });
   }
   return result;
+}
+
+/** Für die Seite des Umzugs: Anfangsbestände und ob die Eröffnung sie vorschlägt (nur GmbH und UG) */
+export async function openingBalanceOverview(requested?: string | null): Promise<{ openingBalances: Anfangsbestand[]; kapitalgesellschaft: boolean }> {
+  const [openingBalances, company] = await Promise.all([anfangsbestaende(requested), loadCompany()]);
+  return { openingBalances, kapitalgesellschaft: isKapitalgesellschaft(company.rechtsform) };
 }
 
 /**
@@ -189,6 +212,9 @@ export async function entscheideAnfangsbestand(
   if (!aktuell || aktuell.stichtag !== input.stichtag) throw new AnfangsbestandError("Zu diesem Konto und Stichtag gibt es keinen Stand aus sevDesk.");
   if (aktuell.sevdesk !== input.gesehen)
     throw new AnfangsbestandError("Der Stand aus sevDesk hat sich geändert. Lade die Seite neu und prüfe ihn noch einmal.");
+  // Der Stand in fremder Währung käme sonst unverändert als Euro in die Eröffnung
+  if (input.art === "confirmed" && aktuell.fremdwaehrung)
+    throw new AnfangsbestandError("sevDesk führt das Konto nicht in Euro. Leg den Stand am Stichtag in Euro fest.");
   if (input.art === "confirmed" && input.betrag !== aktuell.sevdesk) throw new AnfangsbestandError("Bestätigen geht nur mit dem Stand aus sevDesk.");
   if (!Number.isSafeInteger(input.betrag)) throw new AnfangsbestandError("Der Betrag ist ungültig.");
   await withActor(actor, (tx) =>

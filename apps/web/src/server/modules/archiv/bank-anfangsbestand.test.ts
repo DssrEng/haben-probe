@@ -209,7 +209,7 @@ describe.skipIf(!testDatabaseUrl)("Anfangsbestand der Bankkonten aus sevDesk (Po
     await import605({ von: "2025-11-01", bis: "2025-12-20", anfang: 10000 });
     try {
       const k605 = (await modul.anfangsbestaende(STICHTAG)).find((a) => a.bankAccountId === konto605)!;
-      expect(k605).toMatchObject({ haben: null, ergebnis: "unsicher" });
+      expect(k605.haben).toBeNull();
       expect(k605.gruende).toEqual(["Die Kontoauszüge in Haben reichen nur bis 20.12.2025, nicht bis zum Stichtag."]);
     } finally {
       await import605(start605);
@@ -239,7 +239,7 @@ describe.skipIf(!testDatabaseUrl)("Anfangsbestand der Bankkonten aus sevDesk (Po
       );
       await decideDuplicate("test-user", { id: review!.id, decision: "duplicate", requestId: crypto.randomUUID() });
       // 105,00 Anfangssaldo minus einmal 5,00 Gebühr: wie in sevDesk; die Dublette zählt nicht
-      expect((await modul.anfangsbestaende(STICHTAG)).find((a) => a.bankAccountId === konto605)).toMatchObject({ haben: 10000, ergebnis: "passt" });
+      expect((await modul.anfangsbestaende(STICHTAG)).find((a) => a.bankAccountId === konto605)).toMatchObject({ haben: 10000, differenz: 0, gruende: [] });
     } finally {
       await import605(start605);
     }

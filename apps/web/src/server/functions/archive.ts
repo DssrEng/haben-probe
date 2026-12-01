@@ -1,5 +1,3 @@
-import { isKapitalgesellschaft } from "@haben/core";
-import { loadCompany } from "../modules/stammdaten/index.ts";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -57,7 +55,7 @@ import {
   latestFastbillImport,
 } from "../modules/archiv/index.ts";
 import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
-import { anfangsbestaende, latestSevdeskExportImport } from "../modules/archiv/index.ts";
+import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { UserError } from "../errors.ts";
@@ -90,7 +88,6 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillDatev,
       sevdeskExportImport,
       openingBalances,
-      company,
     ] = await Promise.all([
       connectionStatus(),
       reconciliation(),
@@ -109,8 +106,7 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillReceiptsOverview(),
       fastbillDatevYears(),
       latestSevdeskExportImport(),
-      anfangsbestaende(data.stichtag),
-      loadCompany(),
+      openingBalanceOverview(data.stichtag),
     ]);
     return {
       connection,
@@ -130,8 +126,7 @@ export const getMigration = createServerFn({ method: "GET" })
       openItems,
       cutoff,
       cutoffError,
-      openingBalances,
-      kapitalgesellschaft: isKapitalgesellschaft(company.rechtsform),
+      ...openingBalances,
       ...check,
       orderArchive,
       externalImports,

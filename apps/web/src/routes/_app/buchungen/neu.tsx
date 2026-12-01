@@ -96,12 +96,15 @@ function ManualEntryForm({ data }: { data: Data }) {
   const [versucht, setVersucht] = useState(false);
   const liste = versucht ? buchung : manualFindingTexts(findings);
 
-  function uebernehmeSevdesk() {
-    if (!data.sevdeskEroeffnung) return;
+  /** Bankbestände aus sevDesk ins Formular; gibt die Konten zurück, die schon von Hand dastehen (dann ohne Übernahme) */
+  function uebernehmeSevdesk(): string[] {
+    if (!data.sevdeskEroeffnung) return [];
     const { zeilen } = data.sevdeskEroeffnung;
-    uebernehmen((firstKey) => sevdeskEroeffnungZeilen(zeilen, firstKey));
+    const doppelt = uebernehmen((firstKey) => sevdeskEroeffnungZeilen(zeilen, firstKey));
+    if (doppelt.length > 0) return doppelt;
     setDate(data.sevdeskEroeffnung.datum);
     if (!description.trim()) setDescription("Eröffnung Bankbestände");
+    return [];
   }
 
   function onSubmit(event: FormEvent) {

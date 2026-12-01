@@ -31,6 +31,16 @@ export function mitVorschlag(current: readonly Row[], neu: Row[]): Row[] {
   return [...current.filter((r) => !r.vorschlag && (r.account || r.accountText || r.debit || r.credit)), ...neu];
 }
 
+/**
+ * Bankkonten des Vorschlags, die schon von Hand im Formular stehen. Übernehmen trüge ihren Bestand sonst ein zweites Mal
+ * ein; Soll und Haben gingen trotzdem auf, die Prüfung der Buchung fände es nicht. 9000 und Zeilen eines früheren
+ * Vorschlags zählen nicht.
+ */
+export function typedProposalAccounts(current: readonly Row[], neu: readonly Row[]): string[] {
+  const bank = new Set(neu.filter((r) => r.account !== "9000").map((r) => r.account));
+  return [...new Set(current.filter((r) => !r.vorschlag && bank.has(r.account)).map((r) => r.account))];
+}
+
 /** Zeilen des Formulars mit fortlaufenden Schlüsseln: ändern, anhängen, entfernen, Vorschlag übernehmen */
 export function useZeilen() {
   const [rows, setRows] = useState<Row[]>([emptyRow(1), emptyRow(2)]);
@@ -43,18 +53,25 @@ export function useZeilen() {
       setNextKey((k) => k + 1);
     },
     entfernen: (key: number) => setRows((current) => current.filter((r) => r.key !== key)),
-    /** Vorschlag übernehmen: leere Zeilen weichen ihm, schon getippte bleiben davor stehen; `bauen` bekommt den ersten freien Schlüssel */
-    uebernehmen: (bauen: (firstKey: number) => Row[]) => {
+    /**
+     * Vorschlag übernehmen: leere Zeilen weichen ihm, schon getippte bleiben davor stehen; `bauen` bekommt den ersten freien
+     * Schlüssel. Steht ein Bankkonto des Vorschlags schon von Hand da, übernimmt es nichts und nennt die Konten.
+     */
+    uebernehmen: (bauen: (firstKey: number) => Row[]): string[] => {
       const neu = bauen(nextKey);
+      const doppelt = typedProposalAccounts(rows, neu);
+      if (doppelt.length > 0) return doppelt;
       setRows((current) => mitVorschlag(current, neu));
       setNextKey(nextKey + neu.length);
+      return [];
     },
   };
 }
 
 /**
  * Zeilen der Eröffnung aus den bestätigten Bankbeständen des Umzugs aus sevDesk (#472): je Konto eine Zeile, Guthaben im
- * Soll, ein Minus im Haben, dazu die Gegenbuchung auf 9000 Saldenvorträge. Schlüssel ab `firstKey`.
+ * Soll, ein Minus im Haben, dazu die Gegenbuchung auf 9000 Saldenvorträge, wenn die Summe nicht null ist. Schlüssel ab
+ * `firstKey`.
  */
 export function sevdeskEroeffnungZeilen(zeilen: readonly { konto: string; betrag: Cents }[], firstKey: number): Row[] {
   const zeile = (key: number, account: string, betrag: Cents): Row => ({
@@ -66,7 +83,9 @@ export function sevdeskEroeffnungZeilen(zeilen: readonly { konto: string; betrag
     vorschlag: true,
   });
   const summe: Cents = zeilen.reduce((s, z) => s + z.betrag, 0);
-  return [...zeilen.map((z, i) => zeile(firstKey + i, z.konto, z.betrag)), zeile(firstKey + zeilen.length, "9000", -summe)];
+  const banken = zeilen.map((z, i) => zeile(firstKey + i, z.konto, z.betrag));
+  // Heben sich die Bestände auf, bliebe 9000 ohne Betrag stehen, und die Buchung ginge nicht durch
+  return summe === 0 ? banken : [...banken, zeile(firstKey + zeilen.length, "9000", -summe)];
 }
 
 /** Fehler eines Felds der Zeile, zu sehen erst nach dem ersten Druck auf „Buchen“ (useSubmitCheck) */

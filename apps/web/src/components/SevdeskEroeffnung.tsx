@@ -1,18 +1,32 @@
 import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { getManualEntryForm } from "../server/functions/journal.ts";
 import { formatDate } from "../lib/format.ts";
+import type { Notice } from "../lib/use-action.ts";
+import { NoticeBanner } from "./NoticeBanner.tsx";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getManualEntryForm>>["sevdeskEroeffnung"]>;
 
 /**
  * Vorschlag für die Bankbestände in der Eröffnungsbuchung aus dem Umzug aus sevDesk (#472), nur GmbH und UG: je Konto der
  * Anfangsbestand, den eine Person im Umzug bestätigt oder festgelegt hat. „In die Buchung übernehmen“ füllt das Formular;
- * gebucht wird erst mit „Buchen“.
+ * gebucht wird erst mit „Buchen“. Steht ein Bankkonto schon von Hand im Formular, übernimmt sie nichts und sagt es.
  */
-export function SevdeskEroeffnung({ data, onUebernehmen }: { data: Data; onUebernehmen: () => void }) {
+export function SevdeskEroeffnung({ data, onUebernehmen }: { data: Data; onUebernehmen: () => string[] }) {
   const headingId = useId();
+  const [notice, setNotice] = useState<Notice>(null);
+  const uebernehmen = () => {
+    const doppelt = onUebernehmen();
+    setNotice(
+      doppelt.length > 0
+        ? {
+            tone: "danger",
+            text: `Konto ${doppelt.join(", ")} steht schon im Formular. Entferne die Zeile oder trag den Bestand dort selbst ein; sonst stünde er doppelt in der Eröffnung.`,
+          }
+        : null,
+    );
+  };
   return (
     <section className="card stack" aria-labelledby={headingId}>
       <h2 id={headingId} style={{ margin: 0 }}>
@@ -45,9 +59,10 @@ export function SevdeskEroeffnung({ data, onUebernehmen }: { data: Data; onUeber
           Noch nicht bestätigt: {data.offen.join(", ")}. Bestätige den Stand im Umzug, dann steht er hier.
         </p>
       )}
+      <NoticeBanner notice={notice} />
       {data.zeilen.length > 0 && (
         <div className="actions">
-          <button type="button" className="btn" onClick={onUebernehmen}>
+          <button type="button" className="btn" onClick={uebernehmen}>
             In die Buchung übernehmen
           </button>
         </div>
