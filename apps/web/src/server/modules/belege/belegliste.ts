@@ -4,6 +4,7 @@ import { belegAufteilungSql, belegKategorieSql, belegKontoSql } from "../../db/b
 import { db, schema } from "../../db/index.ts";
 import { filterBelege, sortiere, sucheBelege, type BelegAuswahl } from "../../../lib/belegliste.ts";
 import { documentIdsByText } from "./search.ts";
+import { mitZahlungsstand } from "./zahlungsstand-liste.ts";
 
 /** Höchstens so viele Zeilen schickt die Belegliste an den Browser, wie die Umsatzliste der Bank (#2118) */
 export const BELEGLISTE_GRENZE = 500;
@@ -77,7 +78,8 @@ export async function countDocuments(filter: DocumentListFilter = {}): Promise<n
  * einem Link mit Suche, und eine neue Suche braucht keine Anfrage (#2243).
  */
 export async function belegliste(auswahl: BelegAuswahl, kontenrahmen: Kontenrahmen) {
-  const alle = await listDocuments();
+  // Mit Zahlungsstand vor Filter und Sortierung: Die Liste sortiert nach dem Wort, das die Zelle zeigt (#2187)
+  const alle = await mitZahlungsstand(await listDocuments());
   const gefiltert = filterBelege(alle, auswahl.status);
   const suche = gefiltert.length > BELEGLISTE_GRENZE ? (auswahl.suche ?? "") : "";
   const nachText = await documentIdsByText(suche);

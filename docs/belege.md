@@ -568,7 +568,10 @@ Die Spaltenköpfe Datum, Lieferant, Kategorie, Brutto und Status sortieren die L
 | Wird ausgelesen | Die KI liest den Beleg gerade; der Punkt pulsiert. Das Formular ist solange gesperrt. Wurde der Server während der Auslesung neu gestartet, kommt der Beleg an seinem Platz in der Warteschlange wieder dran. |
 | Zu prüfen | Bereit zur Prüfung, noch nicht gebucht. |
 | Prüfen | Die Auslesung ist fehlgeschlagen; der Grund steht am Beleg. |
-| Gebucht | Festgeschrieben. |
+| Gebucht | Festgeschrieben, bar oder privat bezahlt (mit dem Buchen erledigt). |
+| Offen | Gebucht, über das Geschäftskonto zu bezahlen, noch keine Zahlung zugeordnet; dahinter „fällig …“, wenn der Beleg eine Fälligkeit hat. |
+| Teilbezahlt | Gebucht, ein Teil ist im [Bankabgleich](bank.md) zugeordnet; dahinter „100,00 € von 238,00 €“. |
+| Bezahlt | Gebucht und ganz bezahlt, auch mit ausgebuchtem Skonto oder verrechnet; dahinter der Tag der letzten Zahlung. Die einzelnen Zahlungen stehen am Beleg unter **Zahlungen** ([Belege bezahlen](belege-bezahlen.md#bezahlung)). |
 | Storniert | Gebucht und per Gegenbuchung aufgehoben, siehe [Stornieren und neu erfassen](#stornieren-und-neu-erfassen). |
 
 Mit **Original herunterladen** bekommst du die Datei so zurück, wie du sie hochgeladen hast. Für XML und HEIC zeigt Haben keine Vorschau, sondern einen Link zum Öffnen der Datei.

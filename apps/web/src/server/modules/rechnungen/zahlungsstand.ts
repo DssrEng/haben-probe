@@ -119,16 +119,7 @@ export async function invoiceLosses(ids: string[], q: Db | Tx = db, bis?: string
 export async function invoiceLastSettledOn(ids: string[], q: Db | Tx = db): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const groups = await invoicePaymentGroups(ids, q);
-  const targets = [...new Set([...groups.values()].flat())];
-  const rows = await q.execute<{ id: string; settled_on: string }>(
-    sql`select id, max(d)::text as settled_on from (
-          select a.invoice_id as id, t.booking_date as d from allocations a join bank_transactions t on t.id = a.transaction_id
-            where a.invoice_id in ${targets}
-          union all select invoice_id as id, date as d from write_offs where invoice_id in ${targets}
-          union all select invoice_id as id, date as d from cash_entries where invoice_id in ${targets}
-        ) settled group by 1`,
-  );
-  const byTarget = new Map([...rows].map((r) => [r.id, r.settled_on]));
+  const byTarget = await letzterTagJeZiel("invoice_id", [...new Set([...groups.values()].flat())], q);
   const result = new Map<string, string>();
   for (const [id, group] of groups) {
     // JJJJ-MM-TT: das späteste Datum ist das letzte nach dem Sortieren
@@ -139,4 +130,31 @@ export async function invoiceLastSettledOn(ids: string[], q: Db | Tx = db): Prom
     if (last) result.set(id, last);
   }
   return result;
+}
+
+/**
+ * Datum der letzten Zahlung, Ausbuchung (Skonto) oder Verrechnung je Beleg, für „Bezahlt am …“ in der Belegliste (#2187);
+ * dieselbe Abfrage wie bei der Rechnung, statt der Kasse mit den Verrechnungen zwischen Belegen (wie paidByTarget)
+ */
+export async function documentLastSettledOn(ids: string[], q: Db | Tx = db): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  return letzterTagJeZiel("document_id", ids, q);
+}
+
+/** Spätester Tag je Rechnung bzw. Beleg: Zuordnungen am Buchungstag des Umsatzes, Ausbuchungen, Kasse bzw. Verrechnungen */
+async function letzterTagJeZiel(column: "invoice_id" | "document_id", ids: string[], q: Db | Tx): Promise<Map<string, string>> {
+  const col = sql.raw(column);
+  const dazu =
+    column === "invoice_id"
+      ? sql`union all select invoice_id as id, date as d from cash_entries where invoice_id in ${ids}`
+      : sql`union all select document_id as id, date as d from document_settlements where document_id in ${ids}`;
+  const rows = await q.execute<{ id: string; settled_on: string }>(
+    sql`select id, max(d)::text as settled_on from (
+          select a.${col} as id, t.booking_date as d from allocations a join bank_transactions t on t.id = a.transaction_id
+            where a.${col} in ${ids}
+          union all select ${col} as id, date as d from write_offs where ${col} in ${ids}
+          ${dazu}
+        ) settled group by 1`,
+  );
+  return new Map([...rows].map((r) => [r.id, r.settled_on]));
 }

@@ -1,4 +1,4 @@
-import { documentStatusText, type ExtractionStatus } from "../lib/belegliste.ts";
+import { type BelegZahlung, belegZahlungAuskunft, documentStatusText, type ExtractionStatus } from "../lib/belegliste.ts";
 import { formatDayMonth } from "../lib/format.ts";
 import { Status } from "./Status.tsx";
 
@@ -9,6 +9,7 @@ export function DocumentStatus({
   cancelledOn,
   lockedAt,
   uploadedAt,
+  zahlung = null,
 }: {
   status: "neu" | "gebucht";
   extractionStatus: ExtractionStatus;
@@ -18,11 +19,20 @@ export function DocumentStatus({
   cancelledOn?: string | null;
   lockedAt?: string | Date | null;
   uploadedAt?: string | Date | null;
+  /** Nur die Belegliste: Zahlungsstand gebuchter Belege über das Geschäftskonto (#2187) */
+  zahlung?: BelegZahlung | null;
 }) {
-  const text = documentStatusText({ status, extractionStatus, cancelled });
+  const text = documentStatusText({ status, extractionStatus, cancelled, zahlung });
   if (status === "gebucht" && cancelled)
     return (
       <Status tone="danger" detail={cancelledOn ? `am ${formatDayMonth(cancelledOn)}` : null}>
+        {text}
+      </Status>
+    );
+  // Wie die Rechnungsliste: Bezahlt grün, Teilbezahlt als Auskunft, Offen ruhig (InvoiceStatus)
+  if (status === "gebucht" && zahlung)
+    return (
+      <Status tone={zahlung.stand === "bezahlt" ? "ok" : zahlung.stand === "teilbezahlt" ? "info" : undefined} detail={belegZahlungAuskunft(zahlung)}>
         {text}
       </Status>
     );
