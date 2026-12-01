@@ -16,6 +16,8 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Personenkonten gelöschter Kontakte f
   let sevdesk: typeof import("./sevdesk.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
   let vergabe: typeof import("../stammdaten/personenkonten-vergabe.ts");
+  // Zusätzliche Einträge nach der Fixture
+  let weitere: object[] = [];
   const kontakte = contactFixture.objects.map((c) => ({ ...c, name: `Kontakt ${c.id}` }));
   const input = (name: string, extra: Record<string, unknown> = {}) => ({
     kundennummer: "",
@@ -52,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Personenkonten gelöschter Kontakte f
           sleep: async () => {},
           fetch: sevdeskFakeFetch(({ path, list }) => {
             if (path === "/Contact") return list(kontakte);
-            if (path === "/AccountingContact") return list(accountingFixture.objects);
+            if (path === "/AccountingContact") return list([...accountingFixture.objects, ...weitere]);
           }),
         }),
     );
@@ -94,6 +96,17 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Personenkonten gelöschter Kontakte f
     await sevdesk.startSevdeskImport(actor, { wait: true });
     expect(await sql`select count(*)::int as n from reserved_ledger_accounts`).toEqual([{ n: 2 }]);
     expect((await sevdesk.latestSevdeskImport())!.status).toBe("fertig");
+  });
+
+  it("hält eine Nummer nicht frei, die ein Kontakt in Haben trägt, und nennt ihn", async () => {
+    await contacts.createContact(actor, input("Hand GmbH", { kreditorNr: 70006 }));
+    weitere = [{ id: "493", objectName: "AccountingContact", contact: null, contactName: "Früher KG", debitorNumber: null, creditorNumber: "70006" }];
+    await sevdesk.startSevdeskImport(actor, { wait: true });
+    weitere = [];
+    expect(await sql`select count(*)::int as n from reserved_ledger_accounts where number = 70006`).toEqual([{ n: 0 }]);
+    expect((await sevdesk.latestSevdeskImport())!.progress.failed.find((f) => f.lexofficeId === "personenkonto/geloescht/kreditor/70006")?.message).toBe(
+      "Kreditor 70006 eines gelöschten Kontakts aus sevDesk nicht freigehalten: Die Nummer gehört in Haben zu Hand GmbH. Prüfe mit der Steuerberatung, ob unter ihr Buchungen zweier Partner stehen.",
+    );
   });
 
   it("lässt die Tabelle nur anhängen", async () => {

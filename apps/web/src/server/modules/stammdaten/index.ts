@@ -139,6 +139,7 @@ export {
 export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
 export { CustomerNumberError, customerNumbering, saveCustomerNumbering } from "./customer-numbers.ts";
 export { personenkontoBelegtVon, personenkontoKey, vergibPersonenkonten } from "./personenkonten-vergabe.ts";
+export { reservedLedgerAccount, reserveLedgerAccounts } from "./reserved-ledger-accounts.ts";
 export { PlanTemplateError, planTemplatesProblem, savePlanTemplates } from "./plan-templates.ts";
 export {
   addMandateFile,

@@ -17,6 +17,7 @@ import type { Db, Tx } from "../../db/index.ts";
 import { schema } from "../../db/index.ts";
 import { articleInputSchema, insertArticle, updateImportedArticle } from "./articles.ts";
 import type { Article, ArticleInput, articlePatchSchema } from "./articles.ts";
+import { markReserved } from "./reserved-ledger-accounts.ts";
 import { listUnits } from "./units.ts";
 import { type ContactInput, contactSchema, insertContact } from "./contacts.ts";
 
@@ -66,7 +67,7 @@ export async function planContactImport(q: Db | Tx, table: CsvTable, mapping: Co
   const candidates = contactCandidates(table, mapping).map((row) =>
     validated(row, (c) => contactSchema.safeParse({ ...c, defaultFormat: null, language: "de" }), CONTACT_FIELDS),
   );
-  return planRows(candidates, await contactKeysInStock(q));
+  return planRows(await markReserved(q, candidates), await contactKeysInStock(q));
 }
 
 /**

@@ -1,9 +1,9 @@
 import { type FastbillClient, mapFbContactPerson, mapFbCustomer, mapFbCustomerDetails } from "@haben/import";
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
-import { contactPersonInputSchema, insertContactPerson } from "../stammdaten/index.ts";
+import { contactPersonInputSchema, insertContactPerson, personenkontoBelegtVon } from "../stammdaten/index.ts";
 
 /*
  * Kunden aus FastBill beim Abruf (fastbill.ts): neu anlegen, über den Namen verknüpfen oder die Rolle ergänzen. Telefon,
@@ -80,12 +80,9 @@ async function fillEmpty(tx: Tx, contactId: string, details: Details): Promise<s
   const problems = { ...details.problems };
   const [current] = await tx.select({ debitorNr: c.debitorNr }).from(c).where(eq(c.id, contactId));
   if (details.debitorNr !== null && current?.debitorNr === null) {
-    const [taken] = await tx
-      .select({ id: c.id })
-      .from(c)
-      .where(and(eq(c.debitorNr, details.debitorNr), ne(c.id, contactId)))
-      .limit(1);
-    if (taken) problems.debitorNr = `DATEV-Debitor ${details.debitorNr} ist schon an einem anderen Kontakt vergeben`;
+    // Wie bei der Vergabe: auch eine Nummer, die ein anderer Kontakt früher trug, exportierte oder die freigehalten ist
+    const taken = await personenkontoBelegtVon(tx, "debitor", details.debitorNr, contactId);
+    if (taken) problems.debitorNr = `DATEV-Debitor ${details.debitorNr} gehört in Haben schon zu ${taken}`;
     else await tx.update(c).set({ debitorNr: details.debitorNr }).where(eq(c.id, contactId));
   }
   const [after] = await tx.select({ telefon: c.telefon, leitwegId: c.leitwegId, debitorNr: c.debitorNr }).from(c).where(eq(c.id, contactId));
