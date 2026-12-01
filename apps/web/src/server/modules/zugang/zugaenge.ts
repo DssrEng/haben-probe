@@ -1,4 +1,4 @@
-import { asc, desc, eq, isNotNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, max, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { requireLocalManagement, ZugangError } from "./einladungen.ts";
@@ -66,12 +66,19 @@ export async function lockSteuerberatung(tx: Tx, userId: string, inhaber = "Den 
   return { locked: row.lockedAt !== null };
 }
 
-/** Sperrt einen Zugang: keine neue Anmeldung, laufende Sitzungen enden sofort */
+/**
+ * Sperrt einen Zugang: keine neue Anmeldung, laufende Sitzungen enden sofort, und ein offener Link für ein neues Passwort
+ * ist zurückgezogen (Thomas, #2300): Wer sperrt, weil der Link in falsche Hände geraten ist, muss nicht daran denken.
+ */
 export async function lockAccount(actor: string, userId: string): Promise<void> {
   await withActor(actor, async (tx) => {
     await lockSteuerberatung(tx, userId);
     await tx.update(schema.user).set({ lockedAt: new Date() }).where(eq(schema.user.id, userId));
     await tx.delete(schema.session).where(eq(schema.session.userId, userId));
+    await tx
+      .update(schema.passwordResetLinks)
+      .set({ revokedAt: sql`now()` })
+      .where(and(eq(schema.passwordResetLinks.userId, userId), isNull(schema.passwordResetLinks.redeemedAt), isNull(schema.passwordResetLinks.revokedAt)));
   });
 }
 

@@ -138,16 +138,27 @@ describe.skipIf(!testDatabaseUrl)("Link für ein neues Passwort (Postgres)", () 
     expect((await einloesen(fremd)).status).toBe(400);
     expect((await signIn(ownerPassword, ownerEmail)).status).toBe(200);
 
-    const { token } = await zugang.createPasswordLink(ownerId, "stb");
     await zugang.lockAccount(ownerId, "stb");
     await expect(zugang.createPasswordLink(ownerId, "stb")).rejects.toThrow(/zuerst frei/);
+    // Am Modul vorbei offen gelassen: auch dann setzt ein gesperrter Zugang kein Passwort
+    const gesperrt = "ein-token-fuer-den-gesperrten-zugang";
+    await database`insert into password_reset_links(token_hash, user_id, created_by, expires_at) values (${sha256(gesperrt)}, 'stb', ${ownerId}, now() + interval '1 hour')`;
     const vorher = await credential();
-    expect((await einloesen(token)).status).toBe(400);
+    expect((await einloesen(gesperrt)).status).toBe(400);
     expect(await credential()).toBe(vorher);
     expect((await database`select locked_at from "user" where id = 'stb'`)[0]!.locked_at).not.toBeNull();
-    // Nach dem Freigeben gilt der Link wieder, solange er nicht abgelaufen ist
+  });
+
+  it("Sperren zieht einen offenen Link zurück; nach dem Freigeben gilt er nicht wieder (#2300, Thomas)", async () => {
+    const { token } = await zugang.createPasswordLink(ownerId, "stb");
+    await zugang.lockAccount(ownerId, "stb");
+    expect((await links())[0]!.revoked_at).not.toBeNull();
+    const [eintrag] = await database`select actor from audit_log where table_name = 'password_reset_links' and action = 'UPDATE'`;
+    expect(eintrag!.actor).toBe(ownerId);
     await zugang.unlockAccount(ownerId, "stb");
-    expect((await einloesen(token)).status).toBe(200);
+    expect(await zugang.openPasswordLinks()).toEqual([]);
+    expect((await einloesen(token)).status).toBe(400);
+    expect((await signIn(stbPassword)).status).toBe(200);
   });
 
   it("steht mit Akteur im Änderungsprotokoll, ohne Token, Passwort oder dessen Hash", async () => {
