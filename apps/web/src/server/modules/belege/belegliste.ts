@@ -71,7 +71,8 @@ export async function countDocuments(filter: DocumentListFilter = {}): Promise<n
 /**
  * Die Belegliste unter Belege: Filter, Suche und Sortierung der Adresse über alle Belege, davon höchstens die Grenze
  * (#2118). Gelesen werden weiter alle Zeilen, denn Suche und Sortierung nach Kategorie und Status nehmen die Texte, die
- * die Liste zeigt (lib/belegliste.ts); das kostet bei 5.000 Belegen 15 bis 30 ms. Teuer war, alle an den Browser zu
+ * die Liste zeigt (lib/belegliste.ts), seit #2187 auch den Zahlungsstand (mitZahlungsstand, drei Abfragen über alle
+ * Bankbelege). Ohne den Zahlungsstand kostete das bei 5.000 Belegen 15 bis 30 ms; teuer war, alle an den Browser zu
  * schicken und dort zu zeichnen.
  *
  * Passen alle Belege des Filters unter die Grenze, schickt der Server sie ohne Suche: Der Browser sucht darin, auch nach
