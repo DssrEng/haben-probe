@@ -86,17 +86,21 @@ export function heuteBebuchteKonten(kontenrahmen: Kontenrahmen): ReadonlySet<str
 const reservedCache: Partial<Record<Kontenrahmen, ReadonlySet<string>>> = {};
 const festCache: Partial<Record<Kontenrahmen, ReadonlySet<string>>> = {};
 
-/** Die Quellen der gesperrten Nummern, die nur eine Zuordnung tragen: Gewerbesteuer-Hinzurechnung, Kontenname, E-Bilanz-Position */
-const NUR_ZUORDNUNG: readonly unknown[] = [GEWST_HINZURECHNUNG_KONTEN, ACCOUNT_NAMES, EBILANZ_KONTEN];
+/**
+ * Die Quellen der gesperrten Nummern, die nur eine Zuordnung tragen: Gewerbesteuer-Hinzurechnung und E-Bilanz-Position. Ein
+ * Kontenname gehört nicht dazu: Haben zeigte ihn statt des Namens eines eigenen Kontos (accountName im Journal).
+ */
+const NUR_ZUORDNUNG: readonly unknown[] = [GEWST_HINZURECHNUNG_KONTEN, EBILANZ_KONTEN];
 
 /**
- * Gesperrte Nummern, auf die Haben selbst bucht, früher gebucht hat (kontenaenderungen.ts) oder die das Hauptbuch führt (Bank,
- * Kasse, Forderungen, Verbindlichkeiten, Steuer, Anlagen); anders als NUR_ZUORDNUNG nie frei
+ * Gesperrte Nummern, auf die Haben selbst bucht, früher gebucht hat (kontenaenderungen.ts), die einen Namen tragen oder die
+ * das Hauptbuch führt (Bank, Kasse, Forderungen, Verbindlichkeiten, Steuer, Anlagen); anders als NUR_ZUORDNUNG nie frei
  */
 function festBelegteKonten(kontenrahmen: Kontenrahmen): ReadonlySet<string> {
   const cached = festCache[kontenrahmen];
   if (cached) return cached;
-  const into = nummernAus([...BEBUCHT, KONTENAENDERUNGEN, ASSET_ACCOUNT_NAMES, PRIVATE_USE_ACCOUNT_NAMES].filter((q) => !NUR_ZUORDNUNG.includes(q)));
+  const bebucht = BEBUCHT.filter((quelle) => quelle !== GEWST_HINZURECHNUNG_KONTEN);
+  const into = nummernAus([...bebucht, KONTENAENDERUNGEN, ACCOUNT_NAMES, ASSET_ACCOUNT_NAMES, PRIVATE_USE_ACCOUNT_NAMES]);
   for (const nummer of ledgerManagedAccounts(kontenrahmen).keys()) if (/^\d{4}$/.test(nummer)) into[kontenrahmen].add(nummer);
   festCache[kontenrahmen] = into[kontenrahmen];
   return into[kontenrahmen];
@@ -108,13 +112,12 @@ function hinzurechnungArt(kontenrahmen: Kontenrahmen, account: string): string |
 }
 
 /**
- * Ob eine gesperrte Nummer als eigenes Konto unter der Elternkategorie frei ist (#2363): Haben kennt sie nur für Hinzurechnung,
- * Namen und E-Bilanz, und sie zählt wie das Konto der Elternkategorie, also in derselben Gruppe der Hinzurechnung, auf
+ * Ob eine gesperrte Nummer als eigenes Konto unter der Elternkategorie frei ist (#2363): Haben kennt sie nur für Hinzurechnung
+ * und E-Bilanz, und sie zählt wie das Konto der Elternkategorie, also in derselben Gruppe der Hinzurechnung, auf
  * derselben Position der E-Bilanz und mit derselben Kostenart der BWA. Dann ändert die Auflösung auf das Konto der Kategorie
  * (resolveOwnAccount) nichts an Steuer, E-Bilanz und BWA, und die Steuerberatung liest die Nummer im DATEV-Export so, wie Haben
  * sie zählt. Etwa SKR03 4810 „Mietleasing bewegliche Wirtschaftsgüter für technische Anlagen und Maschinen“ unter der Kategorie
- * auf 4965; nicht 4960 „Mieten für Einrichtungen“, das die E-Bilanz unter Miete statt Leasing führt, und nicht 4810 unter
- * „Kfz: Leasing“, das in der BWA bei den Fahrzeugkosten steht.
+ * auf 4965; nicht 4810 unter „Kfz: Leasing“, das in der BWA bei den Fahrzeugkosten steht.
  */
 function wieKontoDerKategorie(kontenrahmen: Kontenrahmen, account: string, parentCategory: ExpenseCategory): boolean {
   if (festBelegteKonten(kontenrahmen).has(account) || !Object.hasOwn(EXPENSE_CATEGORIES, parentCategory)) return false;

@@ -242,7 +242,8 @@ const EUER_CATEGORY_FIELDS: Record<Aufwandskategorie, EuerFigureKey> = {
   reparatur: "erhaltung",
   miete: "miete",
   // Anlage EÜR 2025, Zeile 47 (Kz 222) „Miete/Leasing für bewegliche Wirtschaftsgüter (ohne Kfz)“ (#2363)
-  mieteLeasing: "mieteLeasing",
+  geraeteMiete: "mieteLeasing",
+  geraeteLeasing: "mieteLeasing",
   hardware: "gwg",
   telefon: "telekommunikation",
   internet: "telekommunikation",

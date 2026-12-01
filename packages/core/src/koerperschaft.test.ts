@@ -337,9 +337,12 @@ describe("Körperschaft- und Gewerbesteuer", () => {
     ).toMatchObject([{ art: "zinsen", brutto: 80_000, betrag: 80_000 }]);
   });
 
-  it.each(["SKR03", "SKR04"] as const)("%s: die Kategorie Miete und Leasing zählt zu einem Fünftel nach § 8 Nr. 1 d GewStG (#2363)", (kontenrahmen) => {
-    const konto = EXPENSE_CATEGORIES.mieteLeasing[kontenrahmen];
-    const s = kapgSteuern(kontenrahmen, 2026, [{ account: konto, saldo: 1_200_000 }], 1_000_000, ohneVortrag);
+  it.each(["SKR03", "SKR04"] as const)("%s: Miete und Leasing von Geräten zählen zu einem Fünftel nach § 8 Nr. 1 d GewStG (#2363)", (kontenrahmen) => {
+    const salden = [
+      { account: EXPENSE_CATEGORIES.geraeteMiete[kontenrahmen], saldo: 300_000 },
+      { account: EXPENSE_CATEGORIES.geraeteLeasing[kontenrahmen], saldo: 900_000 },
+    ];
+    const s = kapgSteuern(kontenrahmen, 2026, salden, 1_000_000, ohneVortrag);
     expect(s.gewstHinzurechnungen).toEqual([expect.objectContaining({ art: "beweglich", brutto: 1_200_000, betrag: 240_000, anteil: 2000 })]);
   });
 

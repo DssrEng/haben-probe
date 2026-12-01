@@ -1725,11 +1725,16 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   const kategorie = page.getByLabel("Kategorie");
   await kategorie.click();
   // Alle Kategorien eines Belegs, in Gruppen geordnet; jeder Eintrag nennt seine Gruppe. Miete und Leasing von Geräten
-  // steht neben der Miete für Geschäftsräume (#2363)
+  // stehen neben der Miete für Geschäftsräume (#2363)
   const liste = kategorie.locator("xpath=..").getByRole("option");
-  await expect(liste).toHaveCount(36);
+  await expect(liste).toHaveCount(37);
   await expect(liste.filter({ hasText: "Fahrzeug" })).toHaveCount(6);
-  await expect(liste.filter({ hasText: "Räume und Ausstattung" })).toHaveText([/Miete für Geschäftsräume/, /Miete und Leasing/, /Reparatur/]);
+  await expect(liste.filter({ hasText: "Räume und Ausstattung" })).toHaveText([
+    /Miete für Geschäftsräume/,
+    /Miete für Geräte/,
+    /Leasing für Geräte/,
+    /Reparatur/,
+  ]);
   await expect(liste.first()).toContainText("Büro und IT");
   await expect(page.getByText("Z. B. Hosting oder Software unter „Büro und IT“")).toBeVisible();
   await kategorie.press("Escape");

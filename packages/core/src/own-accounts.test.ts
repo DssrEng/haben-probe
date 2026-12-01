@@ -137,12 +137,12 @@ describe("Gesperrte Nummer wie das Konto der Elternkategorie (#2363)", () => {
   it.each([
     ["SKR03", "4810"],
     ["SKR04", "6498"],
-  ] as const)("%s: Mietleasing für technische Anlagen und Maschinen (%s) geht unter Miete und Leasing", (kr, nummer) => {
+  ] as const)("%s: Mietleasing für technische Anlagen und Maschinen (%s) geht unter Leasing für Geräte", (kr, nummer) => {
     expect(reservedAccountNumbers(kr).has(nummer)).toBe(true);
-    expect(anlegen(kr, nummer, "mieteLeasing")).toBeNull();
+    expect(anlegen(kr, nummer, "geraeteLeasing")).toBeNull();
     // Hinzurechnung und E-Bilanz bleiben nach der Auflösung auf das Konto der Kategorie gleich
-    const aufgeloest = resolveOwnAccount(kr, nummer, new Map([[nummer, "mieteLeasing"]]));
-    expect(aufgeloest).toBe(EXPENSE_CATEGORIES.mieteLeasing[kr]);
+    const aufgeloest = resolveOwnAccount(kr, nummer, new Map([[nummer, "geraeteLeasing"]]));
+    expect(aufgeloest).toBe(EXPENSE_CATEGORIES.geraeteLeasing[kr]);
     expect(ebilanzPosition(kr, aufgeloest, 1)).toBe(ebilanzPosition(kr, nummer, 1));
     expect(GEWST_HINZURECHNUNG_KONTEN[kr].beweglich).toEqual(expect.arrayContaining([nummer, aufgeloest]));
   });
@@ -150,9 +150,9 @@ describe("Gesperrte Nummer wie das Konto der Elternkategorie (#2363)", () => {
   it.each([
     ["SKR03", "4960"],
     ["SKR04", "6835"],
-  ] as const)("%s: Miete beweglicher Wirtschaftsgüter (%s) bleibt gesperrt, die E-Bilanz führt sie unter Miete statt Leasing", (kr, nummer) => {
-    expect(ebilanzPosition(kr, nummer, 1)).not.toBe(ebilanzPosition(kr, EXPENSE_CATEGORIES.mieteLeasing[kr], 1));
-    expect(anlegen(kr, nummer, "mieteLeasing")).toMatch(/belegt/);
+  ] as const)("%s: Miete beweglicher Wirtschaftsgüter (%s) geht nicht unter Leasing für Geräte, die E-Bilanz führt sie unter Miete", (kr, nummer) => {
+    expect(ebilanzPosition(kr, nummer, 1)).not.toBe(ebilanzPosition(kr, EXPENSE_CATEGORIES.geraeteLeasing[kr], 1));
+    expect(anlegen(kr, nummer, "geraeteLeasing")).toMatch(/belegt/);
   });
 
   it.each(KR)("%s: unter einer anderen Elternkategorie, ohne Elternkategorie und als Konto der Kategorie selbst bleibt sie gesperrt", (kr) => {
@@ -161,7 +161,7 @@ describe("Gesperrte Nummer wie das Konto der Elternkategorie (#2363)", () => {
     // Gruppe und E-Bilanz wie Kfz-Leasing, in der BWA aber nicht bei den Fahrzeugkosten
     expect(anlegen(kr, nummer, "kfzLeasing")).toMatch(/belegt/);
     expect(ownAccountNumberProblem({ kontenrahmen: kr, account: nummer, parentCategory: null })).toMatch(/belegt/);
-    expect(anlegen(kr, EXPENSE_CATEGORIES.mieteLeasing[kr], "mieteLeasing")).toMatch(/belegt/);
+    expect(anlegen(kr, EXPENSE_CATEGORIES.geraeteLeasing[kr], "geraeteLeasing")).toMatch(/belegt/);
     expect(ownAccountNumberReserved(kr, nummer, "gibtsnicht" as ExpenseCategory)).toBe(true);
   });
 
