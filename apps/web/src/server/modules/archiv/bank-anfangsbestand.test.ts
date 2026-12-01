@@ -146,6 +146,17 @@ describe.skipIf(!testDatabaseUrl)("Anfangsbestand der Bankkonten aus sevDesk (Po
     expect(vorschlag.offen).toEqual(["Konto 2051"]);
   });
 
+  it("füllt eine Bestätigung zu einem anderen Stichtag nicht vor, sondern nennt beide Tage", async () => {
+    await sql`update company set kontenrahmen = 'SKR03', rechtsform = 'gmbh'`;
+    // Konto 605 wurde zu einem anderen Stichtag bestätigt als dem, zu dem die Eröffnung steht
+    await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, suggested, source, decided_by)
+      values (${konto605}, '2025-06-30', 10000, 'confirmed', 10000, 'sevdesk', 'test-user')`;
+    const vorschlag = (await modul.eroeffnungAusSevdesk())!;
+    expect(vorschlag.zeilen.map((z) => z.bezeichnung)).toEqual(["Konto 3000"]);
+    expect(vorschlag.offen).toEqual([]);
+    expect(vorschlag.anderesDatum).toEqual([{ name: "Konto 2051", bestaetigtZum: "2025-06-30" }]);
+  });
+
   it("schlägt einem Einzelunternehmen keine Eröffnung vor", async () => {
     await sql`update company set rechtsform = 'einzelunternehmen'`;
     expect(await modul.eroeffnungAusSevdesk()).toBeNull();
