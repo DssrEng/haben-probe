@@ -21,6 +21,15 @@ const base: Extraction = {
 };
 
 describe("KI-Auslesung umwandeln", () => {
+  it("stellt bei „kein Beleg“ den Grund vorn in die Hinweise; ohne die Angabe gilt die Antwort als Beleg (#2353)", () => {
+    const agb = toFields({ ...base, keinBeleg: true, hinweis: " Nur AGB, keine Rechnung. " });
+    expect(agb.keinBeleg).toBe(true);
+    expect(agb.warnings[0]).toBe("Laut KI kein Beleg: Nur AGB, keine Rechnung.");
+    expect(toFields({ ...base, keinBeleg: true }).warnings).toEqual(["Laut KI kein Beleg"]);
+    expect(toFields({ ...base, hinweis: "Datum unleserlich." })).toMatchObject({ keinBeleg: false, warnings: ["Datum unleserlich."] });
+    expect(EXTRACTION_INSTRUCTIONS).toContain("setze keinBeleg auf true");
+  });
+
   it("rundet Beträge ab vier Nachkommastellen, statt sie zu verwerfen (#1906)", () => {
     expect(decimalToCentsGerundet("42.13")).toEqual({ cents: 4213, gerundet: false });
     expect(decimalToCentsGerundet("42.1336")).toEqual({ cents: 4213, gerundet: true });

@@ -33,6 +33,8 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       status: schema.documents.status,
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
+      /** Laut KI gar kein Beleg (#2353), aus ihrer gespeicherten Antwort; ohne das Feld (E-Rechnung, ältere Antwort) nicht */
+      keinBeleg: sql<boolean>`coalesce((${schema.documents.extraction} ->> 'keinBeleg')::boolean, false)`,
       supplierName: schema.documents.supplierName,
       invoiceNumber: schema.documents.invoiceNumber,
       documentDate: schema.documents.documentDate,
@@ -93,6 +95,8 @@ export async function belegliste(auswahl: BelegAuswahl, kontenrahmen: Kontenrahm
       alle: alle.length,
       /** Ungebuchte für „… zu prüfen“ im Seitenkopf und am Chip, unabhängig von Filter und Suche */
       offen: filterBelege(alle, "pruefen").length,
+      /** Davon laut KI kein Beleg (#2353), für den Chip „Kein Beleg“ */
+      keinBeleg: filterBelege(alle, "kein-beleg").length,
       /** Nach dem Filter, vor der Suche: Ist das 0, sagt die Liste etwas zum Filter statt zur Suche */
       gefiltert: gefiltert.length,
       treffer: treffer.length,

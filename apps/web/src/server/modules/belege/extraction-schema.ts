@@ -60,6 +60,11 @@ export const extractionSchema = z.object({
     .default(null)
     .describe("Steuerbehandlung nach § 13b, wenn der Beleg sie nennt: eu (EU-Ausland), drittland (Drittes Land), ig_erwerb (Ware aus der EU), sonst null"),
   hinweis: z.string().nullable().describe("Kurzer Hinweis, wenn etwas unklar oder unleserlich ist"),
+  // Beilagen aus dem Postfach (#2353): AGB, Kataloge, Prüfprotokolle … Ältere Antworten ohne das Feld gelten als Beleg
+  keinBeleg: z
+    .boolean()
+    .default(false)
+    .describe("true, wenn das Dokument gar kein Beleg über eine Ausgabe ist, etwa AGB, Angebot, Katalog oder Prüfprotokoll; der Grund steht dann in hinweis"),
 });
 
 /** Antwort nach dem Schema; die Felder mit Vorgabe (IBAN-Vorschlag) dürfen fehlen */
@@ -86,6 +91,8 @@ export interface ExtractedFields {
   positionen?: { description: string; taxRate: 1900 | 700 | 0; net: Cents }[];
   /** Gesamt laut Beleg in Belegwährung (#1975, documents.stated_gross); null, wenn der Beleg keins nennt oder es nicht lesbar ist */
   statedGross?: Cents | null;
+  /** Laut KI gar kein Beleg (#2353): kein Vorschlag für Kategorie und Bezahlung, in der Liste „Kein Beleg?“ */
+  keinBeleg?: boolean;
   warnings: string[];
 }
 
@@ -119,7 +126,8 @@ Trage außerdem die Zeilen des Belegs in positionen ein, so wie sie dastehen: je
 Wähle die passende Ausgabenkategorie:
 ${CATEGORY_LIST}
 Steht ein Reverse-Charge-Hinweis auf dem Beleg (Steuerschuldnerschaft des Leistungsempfängers, Art. 196 MwStSystRL, „0 % USt. ausgewiesen“, „reverse charge“), dann setze reverseCharge: eu bei einem Rechnungssteller in der EU, drittland bei einem Dritten Land, ig_erwerb bei Ware aus der EU. Die Beträge bleiben wie auf dem Beleg, also mit 0 % USt.; Haben rechnet die Steuer aus dem Netto. Wähle für sonstige Leistungen in diesem Fall fremdleistung statt sonstiges.
-Beschreibe Unklarheiten kurz im Feld hinweis.`;
+Beschreibe Unklarheiten kurz im Feld hinweis.
+Ist das Dokument gar kein Beleg über eine Ausgabe, etwa Allgemeine Geschäftsbedingungen, eine Widerrufsbelehrung, ein Angebot, ein Katalog oder Werbung, ein Lieferschein oder eine Zustellbestätigung ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung, dann setze keinBeleg auf true, nenne in hinweis in einem Satz, was es ist, und lass Beträge, Nummer und Datum leer. Eine Rechnung, Quittung, Gutschrift oder ein Kassenbon ist immer ein Beleg.`;
 
 export const EXTRACTION_REQUEST = "Lies diesen Beleg aus.";
 
@@ -209,7 +217,10 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
-  if (extraction.hinweis) warnings.push(extraction.hinweis.slice(0, 500));
+  // Kein Beleg (#2353): der Grund steht vorn, damit er am Beleg als Erstes zu lesen ist
+  const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
+  if (extraction.keinBeleg) warnings.unshift(hinweis ? `Laut KI kein Beleg: ${hinweis}` : "Laut KI kein Beleg");
+  else if (hinweis) warnings.push(hinweis);
   // Belegzeilen (#1975): nur übernehmen, wenn jede Zeile lesbar ist und die Summen je Steuersatz zur ausgewiesenen
   // Summe passen. Sonst bliebe eine Aufteilung stehen, die dem Beleg widerspricht; dann gilt weiter die Summe je Satz.
   const zeilen: { description: string; taxRate: 1900 | 700 | 0; net: Cents }[] = [];
@@ -266,6 +277,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
     ...(zeilenBrauchbar ? { positionen: zeilen } : {}),
     // Mit dem Vorzeichen der Beträge: Eine Gutschrift trägt das Gesamt negativ wie ihre Positionen
     statedGross: gross === null ? null : sign * Math.abs(gross),
+    keinBeleg: extraction.keinBeleg ?? false,
     warnings,
   };
 }

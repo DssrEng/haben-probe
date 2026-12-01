@@ -1,0 +1,99 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/*
+ * Laut KI gar kein Beleg (#2353): Die KI-Auslesung ist gemockt, geprüft wird der Weg durch applyFields bis in die
+ * Belegliste. Beilagen wie AGB oder Kataloge bekommen keinen Vorschlag und stehen unter „Kein Beleg“.
+ */
+
+vi.mock("./extraction.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./extraction.ts")>();
+  return { ...original, extractionAvailable: vi.fn(() => true), extractDocument: vi.fn() };
+});
+
+const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46];
+
+describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => {
+  let documents: typeof import("./documents.ts");
+  let positionen: typeof import("./positionen.ts");
+  let extraction: typeof import("./extraction.ts");
+  let liste: typeof import("./belegliste.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  let seq = 0;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    documents = await import("./documents.ts");
+    positionen = await import("./positionen.ts");
+    extraction = await import("./extraction.ts");
+    liste = await import("./belegliste.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function firma() {
+    await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, cash_entries, asset_depreciations, assets,
+      journal_lines, journal_entries, document_splits, document_amounts, documents, exchange_rates, year_closings, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'ist', 'SKR03', false)`;
+  }
+
+  /** Antwort der KI; ohne `keinBeleg` wie eine ältere Antwort vor #2353 */
+  const antwort = (keinBeleg?: boolean, hinweis: string | null = null) => ({
+    lieferant: "Beispiel Grillwaren GmbH",
+    lieferantUstId: null,
+    empfaenger: null,
+    empfaengerUstId: null,
+    rechnungsnummer: keinBeleg ? null : `R-${++seq}`,
+    belegdatum: keinBeleg ? null : "2026-10-30",
+    faelligAm: null,
+    waehrung: "EUR",
+    istGutschrift: false,
+    // Auch wenn die KI bei einer Beilage Beträge liefert (etwa Preise aus einem Katalog), schlägt Haben nichts vor
+    betraege: [{ steuersatz: "19" as const, netto: "100.00", steuer: "19.00" }],
+    brutto: "119.00",
+    kategorie: "edv" as const,
+    hinweis,
+    ...(keinBeleg === undefined ? {} : { keinBeleg }),
+  });
+
+  async function hochladen(ki: ReturnType<typeof antwort>, name: string) {
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({ extraction: ki, fields: extraction.toFields(ki) });
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, ++seq]), filename: name });
+    const [doc] = await sql<{ extraction_error: string | null }[]>`select extraction_error from documents where id = ${id}`;
+    const kategorien = ((await positionen.positionenJeBeleg([id])).get(id) ?? []).map((p) => p.category);
+    const zeile = (await liste.listDocuments()).find((d) => d.id === id);
+    return { id, hinweis: doc?.extraction_error ?? null, kategorien, keinBeleg: zeile?.keinBeleg };
+  }
+
+  it("eine Beilage bekommt keine Kategorie, den Grund vorn im Hinweis und steht unter „Kein Beleg“", async () => {
+    await firma();
+    const agb = await hochladen(antwort(true, "Allgemeine Geschäftsbedingungen, keine Rechnung."), "agb.jpg");
+
+    expect(agb.hinweis).toBe("Laut KI kein Beleg: Allgemeine Geschäftsbedingungen, keine Rechnung.");
+    expect(agb.kategorien).toEqual([null]);
+    expect(agb.keinBeleg).toBe(true);
+    const { anzahl, documents: gefiltert } = await liste.belegliste({ status: "kein-beleg" }, "SKR03");
+    expect(gefiltert.map((d) => d.id)).toEqual([agb.id]);
+    // Er bleibt ungebucht und zählt weiter zu „zu prüfen“
+    expect(anzahl).toMatchObject({ offen: 1, keinBeleg: 1 });
+  });
+
+  it("eine Rechnung und eine ältere Antwort ohne das Feld bleiben, wie sie waren", async () => {
+    await firma();
+    const rechnung = await hochladen(antwort(false), "rechnung.jpg");
+    const alt = await hochladen(antwort(), "alt.jpg");
+
+    for (const beleg of [rechnung, alt]) {
+      expect(beleg.hinweis).toBeNull();
+      expect(beleg.kategorien).toEqual(["edv"]);
+      expect(beleg.keinBeleg).toBe(false);
+    }
+    const { anzahl } = await liste.belegliste({}, "SKR03");
+    expect(anzahl).toMatchObject({ offen: 2, keinBeleg: 0 });
+  });
+});

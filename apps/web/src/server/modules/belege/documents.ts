@@ -204,10 +204,12 @@ async function applyFields(
 ) {
   // Eigene Ausgangsrechnung: keine Ausgabe vorschlagen, also keine Kategorie, auch nicht die des Lieferanten (= wir selbst)
   const hint = ownInvoice && ownInvoiceHint(ownInvoice);
+  // Laut KI gar kein Beleg (#2353): ebenso keine Ausgabe vorschlagen; den Grund nennen schon die Hinweise aus toFields
+  const keineAusgabe = Boolean(hint) || fields.keinBeleg === true;
   // Kategorie und Bezahlung aus den gebuchten Belegen desselben Lieferanten gehen vor (#295); gebucht wird erst auf Bestätigung
   const lieferant = { supplierName: fields.supplierName, supplierUstId: fields.supplierUstId, supplierContactId: null };
-  const category = hint ? null : ((await supplierCategory(lieferant))?.category ?? (categoryKnown ? fields.category : null));
-  const payment = hint ? null : ((await supplierPayment(lieferant))?.payment ?? null);
+  const category = keineAusgabe ? null : ((await supplierCategory(lieferant))?.category ?? (categoryKnown ? fields.category : null));
+  const payment = keineAusgabe ? null : ((await supplierPayment(lieferant))?.payment ?? null);
   const company = await loadCompany();
   // Privatanteil aus den Vorgaben der Firmendaten, z. B. Telefon 20 %
   const { privateShares } = company;
@@ -218,7 +220,7 @@ async function applyFields(
     // Neu ausgelesen bleibt die Steuerbehandlung des Belegs; § 13b und Erwerbsteuer rechnet der Server aus dem Netto.
     // Ist am Beleg noch nichts gewählt, gilt der Vorschlag aus dem Beleg (Reverse-Charge-Hinweis, #1054), nicht aber bei
     // einer eigenen Ausgangsrechnung: Dort schuldet der Kunde die Steuer (§ 13b Abs. 5 UStG)
-    const reverseCharge = doc.reverseCharge ?? (hint ? null : (fields.reverseCharge ?? null));
+    const reverseCharge = doc.reverseCharge ?? (keineAusgabe ? null : (fields.reverseCharge ?? null));
     // Fremdwährung: die ausgelesenen Beträge sind die Originalbeträge; Euro mit dem USt-Kurs des Monats, sobald es ihn
     // gibt, nach Leistungszeitraum und Steuerbehandlung (kursdatumBeleg)
     const { serviceFrom = null, serviceTo = null } = fields;
