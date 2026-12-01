@@ -370,7 +370,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .nav-link[aria-disabled="true"] { display: none; }
   .nav-spacer { display: none; }
   .nav-group .nav-link, .nav-foot-link, .nav-theme-button { min-height: 44px; }
-  /* Am Handy im Fluss unter dem Knopf in voller Breite, bis die Optionsliste ein Blatt von unten hat */
+  /* Im Handy-Menü bis 860px im Fluss unter dem Knopf in voller Breite; bis 640px statt der Liste das Blatt (ThemeSheet.tsx) */
   .theme-picker-list { position: static; width: auto; max-height: none; overflow: visible; margin-top: 4px; box-shadow: none; }
   .nav-collapse-btn { display: none; }
   .main { padding: 20px var(--main-pad-x); }
@@ -606,6 +606,23 @@ code { overflow-wrap: anywhere; }
 /* Nur für Screenreader und Tastatur: sichtbar erst mit Fokus, dann voll breit über dem unteren Rand */
 .option-sheet-close:not(:focus-visible) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .option-sheet-close:focus-visible { flex: none; margin: 0 16px calc(16px + env(safe-area-inset-bottom)); min-height: 48px; }
+/* Darstellung am Handy (ThemeSheet.tsx): Modus als drei Knöpfe nebeneinander, Farbe als Liste, beides Radios, sichtbar nur
+   ihre Beschriftung. Im Ton der Navigation (.nav-tone): Haken und Fokusring in --brand wie in der Liste am Desktop */
+.theme-sheet-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.theme-sheet-group legend { margin-bottom: 8px; padding: 0; font-size: 14px; color: var(--muted); }
+.theme-sheet-segment input, .theme-sheet-row input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.theme-sheet-segments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--ground); }
+.theme-sheet-segment { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid transparent; border-radius: 8px; color: var(--muted); font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.theme-sheet-segment:has(input:checked) { border-color: var(--nav-ink); background: var(--surface); color: var(--ink); font-weight: 600; }
+.theme-sheet-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.theme-sheet-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; font-size: 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.theme-sheet-row + .theme-sheet-row { border-top: 1px solid var(--line); }
+.theme-sheet-row:active { background: var(--hover); }
+.theme-sheet-row:has(input:checked) { font-weight: 600; }
+.theme-sheet-row svg { color: var(--brand); }
+.theme-sheet-row .theme-swatch { width: 24px; height: 24px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
+.theme-sheet-name { flex: 1; }
+.theme-sheet-segment:has(input:focus-visible), .theme-sheet-row:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: -2px; }
 /* Die Seite hinter dem Blatt rollt nicht mit; der Rand hält die Breite der weggefallenen Scrollleiste wie beim PreviewDialog */
 html:has(.option-sheet[open]) { overflow: hidden; }
 html:has(.option-sheet[open]) body { padding-right: var(--page-scrollbar, 0px); }
