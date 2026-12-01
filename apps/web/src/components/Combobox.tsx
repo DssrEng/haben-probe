@@ -49,6 +49,7 @@ export function Combobox<T>({
   onBlur,
   onKeyDown: afterKey,
   icons = [],
+  inputMode,
 }: {
   id?: string;
   /** Zugänglicher Name, wenn kein <label htmlFor> zum Feld gehört */
@@ -79,6 +80,8 @@ export function Combobox<T>({
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   /** Symbolknöpfe im Feld vor dem Pfeil (`FieldIcon`) */
   icons?: ReactNode[];
+  /** Tastatur am Handy, etwa `decimal` für einen Steuersatz */
+  inputMode?: "text" | "decimal" | "numeric";
 }) {
   const listId = useId();
   const sheetId = useId();
@@ -125,7 +128,7 @@ export function Combobox<T>({
         autoComplete="off"
         // Am Handy tippt man im Blatt; das Feld öffnet keine Tastatur. inputMode statt readOnly, sonst sagte der Screenreader
         // „schreibgeschützt“; Zeichen leitet onSheetFieldKey ins Blatt
-        inputMode={sheet ? "none" : undefined}
+        inputMode={sheet ? "none" : inputMode}
         value={value}
         placeholder={placeholder}
         disabled={disabled}
@@ -156,7 +159,7 @@ export function Combobox<T>({
       {sheet && hitList ? (
         <ComboboxSheet
           id={sheetId}
-          {...{ fieldName, searchRef, field, value, placeholder, activeId }}
+          {...{ fieldName, searchRef, field, value, placeholder, activeId, inputMode }}
           onKeyDown={list.onKeyDown}
           listId={expanded ? listIds(listId, options.length, visibleActions.length) : undefined}
           selectOnFocus={!freeText && !list.typed}
@@ -182,6 +185,7 @@ function ComboboxSheet({
   activeId,
   value,
   placeholder,
+  inputMode,
   selectOnFocus,
   onChange,
   onKeyDown,
@@ -197,6 +201,8 @@ function ComboboxSheet({
   activeId: string | undefined;
   value: string;
   placeholder: string | undefined;
+  /** Die Tastatur des Felds auf der Seite, etwa `decimal` für einen Steuersatz; sonst die zum Suchen */
+  inputMode: "text" | "decimal" | "numeric" | undefined;
   /** Ein gewählter Eintrag steht markiert, damit Tippen ihn ersetzt, wie beim Klick ins Feld am Desktop; sonst weiter am Ende */
   selectOnFocus: boolean;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -208,7 +214,7 @@ function ComboboxSheet({
     <input
       ref={searchRef}
       type="text"
-      inputMode="search"
+      inputMode={inputMode ?? "search"}
       role="combobox"
       className="option-sheet-search"
       aria-label={`${fieldName} suchen`}
