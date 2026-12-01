@@ -1,5 +1,5 @@
 {
-  "id": "0a7ed474-1d7f-4234-98e6-a85bc3d670c1",
+  "id": "c3c82133-3859-43f0-a73c-2664ad44edfa",
   "prevId": "54bbd041-1916-4410-8655-de6e9ec7fdea",
   "version": "7",
   "dialect": "postgresql",
@@ -12090,192 +12090,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.legacy_bank_transactions": {
-      "name": "legacy_bank_transactions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "import_id": {
-          "name": "import_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_name": {
-          "name": "account_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "account_iban": {
-          "name": "account_iban",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "account_kind": {
-          "name": "account_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value_date": {
-          "name": "value_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fee": {
-          "name": "fee",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "counterparty_name": {
-          "name": "counterparty_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "counterparty_iban": {
-          "name": "counterparty_iban",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "purpose": {
-          "name": "purpose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "transfer_id": {
-          "name": "transfer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "raw": {
-          "name": "raw",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "legacy_bank_transactions_source_external": {
-          "name": "legacy_bank_transactions_source_external",
-          "columns": [
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "legacy_bank_transactions_date": {
-          "name": "legacy_bank_transactions_date",
-          "columns": [
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "legacy_bank_transactions_import_id_lexoffice_imports_id_fk": {
-          "name": "legacy_bank_transactions_import_id_lexoffice_imports_id_fk",
-          "tableFrom": "legacy_bank_transactions",
-          "tableTo": "lexoffice_imports",
-          "columnsFrom": [
-            "import_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.legacy_dunning_files": {
       "name": "legacy_dunning_files",
       "schema": "",
@@ -14635,6 +14449,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "sent_folder": {
+          "name": "sent_folder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_folder_error": {
+          "name": "sent_folder_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reminder_keys": {
           "name": "reminder_keys",
           "type": "text[]",
@@ -14791,6 +14617,20 @@
         },
         "reply_to": {
           "name": "reply_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "sent_folder": {
+          "name": "sent_folder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "imap_host": {
+          "name": "imap_host",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
