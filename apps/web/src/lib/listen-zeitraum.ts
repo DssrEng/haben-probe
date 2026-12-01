@@ -10,11 +10,11 @@ import { formatDate } from "./format.ts";
 
 export type ListenZeitraum = { von?: string | undefined; bis?: string | undefined };
 
-/** ISO-Datum in der Adresse und an der Server-Funktion */
-export const ISO_DATUM = /^\d{4}-\d{2}-\d{2}$/;
+/** ISO-Datum in der Adresse und an der Server-Funktion, nur Tage, die es gibt: den 30. Februar lehnte Postgres erst beim Vergleich ab */
+export const isoDatum = z.iso.date();
 
 /** `von` und `bis` im Schema einer Server-Funktion */
-export const zeitraumFelder = { von: z.string().regex(ISO_DATUM).optional(), bis: z.string().regex(ISO_DATUM).optional() };
+export const zeitraumFelder = { von: isoDatum.optional(), bis: isoDatum.optional() };
 
 /** Jahr, Quartal (1–4) oder Monat (1–12) eines Jahres als Zeitraum */
 export const jahrZeitraum = (jahr: number) => bwaZeitraum("jahr", jahr);

@@ -3,7 +3,7 @@ import { SESSION } from "./daten.ts";
 
 /**
  * Zeitraum in der Filterleiste von Bank und Belegen (#2330): Jahr aus dem Fenster und eigener Zeitraum in die Adresse,
- * Zähler, „Filter zurücksetzen“. Mit den Daten und der Sitzung aus app.spec.ts (Projekt „mit-daten“); geschrieben wird nichts.
+ * Zähler, „Filter zurücksetzen“, Bis vor Von. Mit den Daten und der Sitzung aus app.spec.ts (Projekt „mit-daten“); geschrieben wird nichts.
  */
 
 test.use({ storageState: SESSION });
@@ -15,6 +15,13 @@ async function eigenerZeitraumOhneTreffer(page: Page, leiste: string, leer: stri
   const filter = page.getByRole("search", { name: leiste });
   const ausloeser = filter.getByRole("button", { name: "Zeitraum: alle" });
   await ausloeser.click();
+  // Bis vor Von: Meldung am Feld, die Adresse bleibt
+  await fenster(page).getByLabel("Von").fill("2099-03-01");
+  await fenster(page).getByLabel("Bis").fill("2099-01-01");
+  await fenster(page).getByRole("button", { name: "Anzeigen" }).click();
+  await expect(fenster(page).getByLabel("Bis")).toHaveAccessibleDescription("Bis liegt vor Von.");
+  await expect(page).not.toHaveURL(/von=/);
+  await fenster(page).getByLabel("Bis").fill("");
   await fenster(page).getByLabel("Von").fill("2099-01-01");
   await fenster(page).getByRole("button", { name: "Anzeigen" }).click();
   await expect(page).toHaveURL(/von=2099-01-01/);

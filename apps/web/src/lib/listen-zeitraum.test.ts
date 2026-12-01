@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { imZeitraum, monatZeitraum, quartalZeitraum, zeitraumText } from "./listen-zeitraum.ts";
+import { imZeitraum, isoDatum, monatZeitraum, quartalZeitraum, zeitraumFelder, zeitraumText } from "./listen-zeitraum.ts";
 
 describe("Zeitraum über Belegen und Umsätzen (#2330)", () => {
+  it("lässt in der Adresse nur Tage durch, die es gibt, sonst bricht Postgres beim Vergleich ab", () => {
+    expect(isoDatum.safeParse("2028-02-29").success).toBe(true);
+    expect(isoDatum.safeParse("2026-02-30").success).toBe(false);
+    expect(isoDatum.safeParse("2026-13-01").success).toBe(false);
+    expect(zeitraumFelder.von.safeParse("2026-02-30").success).toBe(false);
+    expect(zeitraumFelder.bis.safeParse("2026-04-31").success).toBe(false);
+  });
+
   it("Quartal und Monat mit erstem und letztem Tag, auch im Schaltjahr", () => {
     expect(quartalZeitraum(2026, 4)).toEqual({ von: "2026-10-01", bis: "2026-12-31" });
     expect(monatZeitraum(2028, 2)).toEqual({ von: "2028-02-01", bis: "2028-02-29" });

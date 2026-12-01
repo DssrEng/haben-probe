@@ -7,7 +7,7 @@ import { DocumentUpload } from "../../../components/DocumentUpload.tsx";
 import { BelegFilterChips, BelegeLeer, belegZaehler, filterName } from "../../../components/BelegeFilter.tsx";
 import { FilterLeiste, FilterSuche, grenzeText, textInAdresse } from "../../../components/ListenFilter.tsx";
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
-import { ISO_DATUM, zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
+import { isoDatum, zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
 import { BELEG_FILTER, BELEG_SPALTEN, BELEG_SUCHE_HOECHSTENS, RICHTUNGEN, sucheBelege } from "../../../lib/belegliste.ts";
 import { offenerEntwurf, suchziel } from "../../../lib/suchziel.ts";
 import { formatDateTime } from "../../../lib/format.ts";
@@ -29,8 +29,8 @@ const adresse = z.object({
   sort: z.optional(z.enum(BELEG_SPALTEN)),
   dir: z.optional(z.enum(RICHTUNGEN)),
   /** Zeitraum nach Belegdatum (#2330) */
-  von: z.optional(z.string().check(z.regex(ISO_DATUM))),
-  bis: z.optional(z.string().check(z.regex(ISO_DATUM))),
+  von: z.optional(isoDatum),
+  bis: z.optional(isoDatum),
   /** „Beleg hochladen“ aus der Schnellsuche (#1052): Fokus auf „Dateien auswählen“ */
   neu: neuParam,
 });

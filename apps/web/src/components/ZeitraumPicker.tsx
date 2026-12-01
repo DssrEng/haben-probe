@@ -118,21 +118,30 @@ function ZeitraumFenster({ zeitraum, waehle, schliessen }: { zeitraum: ListenZei
 
 /** Von und bis als Datumsfelder; „Anzeigen“ übernimmt, ein leeres Feld begrenzt auf seiner Seite nicht */
 function EigenerZeitraum({ zeitraum, waehle }: { zeitraum: ListenZeitraum; waehle: (z: ListenZeitraum) => void }) {
+  // Liegt Von nach Bis, sagt es das Feld „Bis“, statt dass „Anzeigen“ stumm nichts tut
+  const [fehler, setFehler] = useState<string | null>(null);
   return (
     <form
       className="zeitraum-eigener"
       aria-label="Eigener Zeitraum"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         const daten = new FormData(event.currentTarget);
         const von = String(daten.get("von") ?? "") || undefined;
         const bis = String(daten.get("bis") ?? "") || undefined;
-        if (von && bis && von > bis) return;
+        if (von && bis && von > bis) {
+          setFehler("Bis liegt vor Von.");
+          return;
+        }
+        setFehler(null);
         waehle({ von, bis });
       }}
     >
       <Field label="Von">{(control) => <input {...control} type="date" name="von" defaultValue={zeitraum.von ?? ""} />}</Field>
-      <Field label="Bis">{(control) => <input {...control} type="date" name="bis" defaultValue={zeitraum.bis ?? ""} />}</Field>
+      <Field label="Bis" error={fehler} announceError>
+        {(control) => <input {...control} type="date" name="bis" defaultValue={zeitraum.bis ?? ""} />}
+      </Field>
       <div className="zeitraum-eigener-aktionen">
         {(zeitraum.von || zeitraum.bis) && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => waehle({})}>

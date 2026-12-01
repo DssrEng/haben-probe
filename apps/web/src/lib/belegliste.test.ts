@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { formatEuro } from "@haben/core";
-import { BELEG_SUCHE_HOECHSTENS, belegeImZeitraum, belegZahlungAuskunft, beleglisteSchema, documentStatusText, filterBelege, sortiere, sucheBelege } from "./belegliste.ts";
+import {
+  BELEG_SUCHE_HOECHSTENS,
+  belegeImZeitraum,
+  belegZahlungAuskunft,
+  beleglisteSchema,
+  documentStatusText,
+  filterBelege,
+  sortiere,
+  sucheBelege,
+} from "./belegliste.ts";
 
 const documents = [
   { id: "a", status: "neu" as const },
