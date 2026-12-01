@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import accountFixture from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/check-account.json" with { type: "json" };
 import transactionFixture from "../../../../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/check-account-transaction.json" with { type: "json" };
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -164,5 +164,20 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Bankumsätze (Postgres)", () => {
     expect(await ids(2024)).not.toContain("7108");
     // Ein Export, der vor diesem Abruf begann, sieht ihn nicht: Haben-Teil und Altbestand haben denselben Stand
     expect(await ids(2024, new Date(new Date(spaeter!.created_at).getTime() - 1000))).toContain("7108");
+  });
+
+  it("zählt einen Import, der vor dem Export in der Datenbank steht, auch wenn die Uhr des App-Servers nachgeht", async () => {
+    // Das Hauptkonto aus dem Test oben, wieder geführt
+    const [konto] = await sql`update bank_accounts set excluded_at = null where iban = ${IBAN} returning id`;
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
+      values (${konto!.id}, 'auszug-oktober', ${"7".repeat(64)}, 'camt053', 0, 0, '2024-10-01', '2024-10-31')`;
+    // Die Uhr des App-Servers geht eine Minute nach: Der Import ist trotzdem vor dem Export gespeichert
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 60_000 });
+    try {
+      const file = await exportBank.legacyBankFile(2024);
+      expect(new TextDecoder().decode(file!.content as Uint8Array)).not.toMatch(/;7114;\d+;sevDesk;/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
