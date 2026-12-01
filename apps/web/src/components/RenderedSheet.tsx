@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { type SheetRenderer, useRenderedSheet } from "../lib/use-rendered-sheet.ts";
-import { fehlendeSchriftenText } from "./EigeneSchriften.tsx";
+import { fehlendeSchriftenText } from "../lib/schriften-meldungen.ts";
 
 /** Das echte Blatt aus Typst: dieselbe Vorlage wie das PDF, Seite für Seite aus einem gemeinsamen Bild geschnitten */
 export function RenderedSheet<I>({

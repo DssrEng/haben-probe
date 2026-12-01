@@ -1,7 +1,8 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
-import { formatDate } from "../lib/format.ts";
+import { errorMessage, formatDate } from "../lib/format.ts";
+import { uploadNotice } from "../lib/schriften-meldungen.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { deleteFont, getFontUsage, uploadFont } from "../server/functions/schriften.ts";
@@ -17,15 +18,6 @@ export interface FontRow {
   filename: string;
   embeddingRestricted: boolean;
   createdAt: Date | string;
-}
-
-/** Hinweis nach dem Prüfen eines Layouts und über der Vorschau; Typst nennt die Familien in Kleinbuchstaben */
-export function fehlendeSchriftenText(families: readonly string[]): string | null {
-  if (families.length === 0) return null;
-  const namen = families.map((family) => `„${family}“`).join(", ");
-  return families.length === 1
-    ? `Das Layout nennt die Schrift ${namen}, die nicht hochgeladen ist. Bis du sie unter „Eigene Schriften“ hochlädst, steht dort eine Ersatzschrift.`
-    : `Das Layout nennt die Schriften ${namen}, die nicht hochgeladen sind. Bis du sie unter „Eigene Schriften“ hochlädst, steht dort eine Ersatzschrift.`;
 }
 
 /** Datei als Base64 ohne data:-Präfix */
@@ -126,33 +118,35 @@ function FontUpload() {
   const router = useRouter();
   const upload = useServerFn(uploadFont);
   const { busy, notice, setNotice, run } = useAction();
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [license, setLicense] = useState(false);
   // Neuer key leert die Dateiauswahl samt Anzeige nach dem Speichern
   const [saved, setSaved] = useState(0);
   const licenseHint = useId();
   const licenseError = useId();
   const { form, error, check } = useSubmitCheck({
-    file: file ? null : "Wähle die Schriftdatei.",
-    license: license ? null : "Bestätige die Lizenz, sonst lädt Haben die Schrift nicht hoch.",
+    file: files.length > 0 ? null : "Wähle mindestens eine Schriftdatei.",
+    license: license ? null : "Bestätige die Lizenz, sonst lädt Haben die Schriften nicht hoch.",
   });
 
-  const send = async (chosen: File) => {
-    let font: Awaited<ReturnType<typeof upload>> | undefined;
-    const ok = await run(async () => {
-      font = await upload({ data: { filename: chosen.name, base64: await readBase64(chosen), licenseConfirmed: true } });
-      setFile(null);
+  /** Jede Datei für sich: Eine abgelehnte hält die anderen nicht auf, die Meldung nennt beides */
+  const send = async (chosen: File[]) => {
+    const fonts: Awaited<ReturnType<typeof upload>>[] = [];
+    const failed: string[] = [];
+    await run(async () => {
+      for (const file of chosen) {
+        try {
+          fonts.push(await upload({ data: { filename: file.name, base64: await readBase64(file), licenseConfirmed: true } }));
+        } catch (error) {
+          failed.push(`${file.name}: ${errorMessage(error)}`);
+        }
+      }
+      setFiles([]);
       setLicense(false);
       setSaved((n) => n + 1);
       await router.invalidate();
     });
-    if (ok && font) {
-      setNotice(
-        font.embeddingRestricted
-          ? { tone: "info", text: `„${font.family} ${font.style}“ hochgeladen. Laut Datei verbietet der Hersteller das Einbetten; prüfe deine Lizenz.` }
-          : { tone: "ok", text: `„${font.family} ${font.style}“ hochgeladen. Im Layout heißt sie „${font.family}“.` },
-      );
-    }
+    setNotice(uploadNotice(fonts, failed));
   };
 
   const licenseMessage = error("license");
@@ -164,16 +158,23 @@ function FontUpload() {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (check() && file) void send(file);
+        if (check()) void send(files);
       }}
     >
       <h4 id="schrift-upload-heading" className="visually-hidden">
-        Schrift hochladen
+        Schriften hochladen
       </h4>
       <div className="form-grid">
-        <Field label="Schriftdatei" hint=".otf oder .ttf, bis 5 MB" error={error("file")}>
+        <Field label="Schriftdateien" hint=".otf oder .ttf, je Datei bis 5 MB; alle Schnitte auf einmal" error={error("file")}>
           {(control) => (
-            <FilePicker key={saved} {...control} accept=".otf,.ttf,font/otf,font/ttf" required onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            <FilePicker
+              key={saved}
+              {...control}
+              accept=".otf,.ttf,font/otf,font/ttf"
+              multiple
+              required
+              onChange={(event) => setFiles([...(event.target.files ?? [])])}
+            />
           )}
         </Field>
       </div>
@@ -186,7 +187,7 @@ function FontUpload() {
             aria-describedby={licenseMessage ? `${licenseHint} ${licenseError}` : licenseHint}
             aria-invalid={licenseMessage ? true : undefined}
           />
-          Die Lizenz der Schrift erlaubt das Einbetten in PDF-Dokumente
+          Die Lizenz der Schriften erlaubt das Einbetten in PDF-Dokumente
         </label>
         <span id={licenseHint} className="field-hint">
           Dafür bist du verantwortlich. Freie Schriften (SIL Open Font License) erlauben es; gekaufte brauchen oft eine eigene Lizenz für Server oder Dokumente.
@@ -199,7 +200,7 @@ function FontUpload() {
       </div>
       <div className="actions">
         <button type="submit" className="btn" disabled={busy}>
-          Schrift hochladen
+          Schriften hochladen
         </button>
       </div>
       <NoticeBanner notice={notice} />

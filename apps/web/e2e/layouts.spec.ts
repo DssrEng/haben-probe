@@ -160,15 +160,29 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
     await page.goto("/einstellungen?bereich=gestaltung");
     await page.waitForLoadState("networkidle");
     await schriften()
-      .getByLabel("Schriftdatei")
-      .setInputFiles({ name: "Testschrift-Regular.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift()) });
+      .getByLabel("Schriftdateien")
+      .setInputFiles([
+        { name: "Testschrift-Regular.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift()) },
+        { name: "Testschrift-Italic.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift({ schnitt: "Italic" })) },
+        { name: "kaputt.ttf", mimeType: "font/ttf", buffer: Buffer.from("keine Schrift") },
+      ]);
     // Ohne Bestätigung der Lizenz lädt Haben nichts hoch
-    await schriften().getByRole("button", { name: "Schrift hochladen" }).click();
+    await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
     await expect(schriften().getByText("Bestätige die Lizenz")).toBeVisible();
-    await schriften().getByLabel("Die Lizenz der Schrift erlaubt das Einbetten in PDF-Dokumente").check();
-    await schriften().getByRole("button", { name: "Schrift hochladen" }).click();
-    await expect(schriften().locator(".banner").last()).toContainText("„Testschrift A Regular“ hochgeladen");
-    await expect(schriften().getByRole("listitem").filter({ hasText: "Testschrift-Regular.ttf" })).toBeVisible();
+    await schriften().getByLabel("Die Lizenz der Schriften erlaubt das Einbetten in PDF-Dokumente").check();
+    await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
+    // Mehrere Schnitte auf einmal; eine kaputte Datei hält die anderen nicht auf
+    const nachHochladen = schriften().locator(".banner").last();
+    await expect(nachHochladen).toContainText("Hochgeladen: Testschrift A Regular, Testschrift A Italic");
+    await expect(nachHochladen).toContainText("Nicht hochgeladen: kaputt.ttf");
+    await expect(schriften().getByRole("listitem").filter({ hasText: "Testschrift-Italic.ttf" })).toBeVisible();
+    // Ohne Italic findet das Layout die Familie weiter; die Rückfrage beim Löschen von Regular nennt es deshalb erst danach
+    await schriften().getByRole("listitem").filter({ hasText: "Testschrift-Italic.ttf" }).getByRole("button", { name: "Löschen" }).click();
+    await page
+      .getByRole("dialog", { name: /Schrift „Testschrift A Italic“ löschen\?/ })
+      .getByRole("button", { name: "Schrift löschen" })
+      .click();
+    await expect(schriften().getByRole("listitem").filter({ hasText: "Testschrift-Italic.ttf" })).toHaveCount(0);
 
     const dialog = await vorschau();
     await expect(dialog.locator(".sheet-page img").first()).toBeVisible();
@@ -185,7 +199,10 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
     await page.goto("/einstellungen?bereich=gestaltung");
     await page.waitForLoadState("networkidle");
     await karte(page).getByRole("listitem").filter({ hasText: "Hausschrift" }).getByRole("button", { name: "Löschen" }).click();
-    await page.getByRole("dialog", { name: /Layout „Hausschrift“ löschen\?/ }).getByRole("button", { name: "Layout löschen" }).click();
+    await page
+      .getByRole("dialog", { name: /Layout „Hausschrift“ löschen\?/ })
+      .getByRole("button", { name: "Layout löschen" })
+      .click();
     await expect(karte(page).getByText("Hausschrift", { exact: true })).toHaveCount(0);
   }
   await page.context().close();
