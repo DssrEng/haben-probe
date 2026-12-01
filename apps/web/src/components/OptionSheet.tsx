@@ -62,7 +62,7 @@ export function OptionSheet({
   /** Name des Dialogs; ohne „<title> wählen“ */
   name?: string;
   header?: ReactNode;
-  /** Mit Suchfeld bleibt das Blatt gleich hoch, während die Treffer wechseln */
+  /** Mit Suchfeld so hoch wie der Inhalt, und es schrumpft nicht, während die Treffer wechseln (`useSearchSheetHeight`) */
   withSearch?: boolean;
   initialFocus: RefObject<HTMLElement | null>;
   returnFocus: RefObject<HTMLElement | null>;
@@ -95,6 +95,7 @@ export function OptionSheet({
   }, [initialFocus, returnFocus]);
 
   useKeyboardInset(dialogRef);
+  useSearchSheetHeight(dialogRef, withSearch);
 
   return (
     <dialog
@@ -131,6 +132,28 @@ export function OptionSheet({
       )}
     </dialog>
   );
+}
+
+/**
+ * Mit Suchfeld ist das Blatt so hoch wie sein Inhalt, höchstens der sichtbare Bereich (styles.css): Bei wenigen Einträgen
+ * (Steuersatz) bleibt die Seite darüber zu sehen. Die Höhe wächst mit mehr Treffern, schrumpft aber nicht, solange das Blatt
+ * offen ist: Filtern beim Tippen ließe sonst Oberkante und Suchfeld unter dem Finger springen. Gemessen wird nach jedem
+ * Zeichnen, vor dem Bild, ohne die Grenzen aus dem CSS (`--sheet-content-height`)
+ */
+function useSearchSheetHeight(dialogRef: RefObject<HTMLDialogElement | null>, on: boolean) {
+  const tallest = useRef(0);
+  useLayoutEffect(() => {
+    const sheet = dialogRef.current;
+    if (!on || !sheet) return;
+    sheet.style.height = "auto";
+    sheet.style.maxHeight = "none";
+    const natural = sheet.offsetHeight;
+    sheet.style.removeProperty("height");
+    sheet.style.removeProperty("max-height");
+    if (natural <= tallest.current) return;
+    tallest.current = natural;
+    sheet.style.setProperty("--sheet-content-height", `${natural}px`);
+  });
 }
 
 /** Setzt `--sheet-bottom` und `--sheet-height` am Blatt, solange es offen ist, und misst neu, wenn die Tastatur kommt oder geht */

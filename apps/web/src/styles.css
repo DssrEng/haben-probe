@@ -600,8 +600,10 @@ code { overflow-wrap: anywhere; }
    Schrift, darum setzt es Farbe und Größe selbst. Unten endet es über der Bildschirmtastatur (--sheet-bottom, --sheet-height) */
 .option-sheet { position: fixed; inset: auto 0 var(--sheet-bottom, 0) 0; width: 100%; max-width: none; max-height: calc(var(--sheet-height, 100dvh) - 24px); margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; font-size: 16px; font-weight: 400; line-height: normal; letter-spacing: normal; text-align: start; white-space: normal; font-variant-numeric: normal; color: var(--ink); background: var(--surface); box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2); overflow: hidden; }
 .option-sheet[open] { display: flex; flex-direction: column; }
-/* Mit Suche gleich hoch, während die Treffer wechseln; Suchfeld oben und Aktionen unten stehen, nur die Liste rollt */
-.option-sheet.with-search { height: calc(var(--sheet-height, 100dvh) - 24px); }
+/* Mit Suche so hoch wie der Inhalt beim Öffnen und danach höchstens mehr (OptionSheet.tsx, useSearchSheetHeight), nie
+   höher als der sichtbare Bereich über der Tastatur: Bei wenigen Treffern bleibt die Seite darüber zu sehen. Suchfeld oben
+   und Aktionen unten stehen, nur die Liste rollt */
+.option-sheet.with-search { height: min(calc(var(--sheet-height, 100dvh) - 24px), var(--sheet-content-height, 100dvh)); }
 .option-sheet::backdrop { background: rgb(0 0 0 / 0.4); }
 .option-sheet .sheet-grip { display: flex; }
 .option-sheet-head { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 8px; }

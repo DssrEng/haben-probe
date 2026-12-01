@@ -276,9 +276,14 @@ for (const mode of ["hell", "dunkel"] as const) {
         const sheet = page.getByRole("dialog", { name: "Satz wählen" });
         const search = sheet.getByRole("combobox", { name: "Satz suchen" });
         await expect(search).toHaveAttribute("inputmode", "decimal");
+        // Drei Sätze: Das Blatt ist so hoch wie sein Inhalt, darüber bleibt die Seite zu sehen
+        const opened = (await sheet.boundingBox())!;
+        expect(opened.y).toBeGreaterThan(viewport.height / 3);
         await search.fill("7,8");
         expect(await optionTexts(search)).toEqual(["7,8 % als eigenen Satz verwenden"]);
+        // Weniger Treffer beim Tippen: Das Blatt schrumpft nicht, Oberkante und Suchfeld bleiben stehen
         const box = (await sheet.boundingBox())!;
+        expect(Math.round(box.y)).toBe(Math.round(opened.y));
         expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
         expect.soft(await axeVerstoesse(page)).toEqual([]);
         await search.press("Escape");
