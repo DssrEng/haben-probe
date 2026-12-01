@@ -32,7 +32,10 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Positionen im Massenabruf (Postgres)"
     sumGross: "119",
   });
   // Zwölf Rechnungen; der Massenabruf kennt die zwölfte nicht, etwa weil sie danach angelegt wurde
-  const rechnungen = Array.from({ length: 12 }, (_, i) => rechnung(i + 1));
+  // Rechnung 5 hat zwei Positionen; der Massenabruf liefert nur eine, etwa weil zwischen zwei Seiten eine Position
+  // eines anderen Belegs gelöscht wurde: Die Summe passt nicht, die Rechnung kommt einzeln
+  const rechnungen = Array.from({ length: 12 }, (_, i) => (i === 4 ? { ...rechnung(5), sumNet: "200", sumTax: "38", sumGross: "238" } : rechnung(i + 1)));
+  const zweite = { ...position(5), id: "5900" };
   // Scheitert der Massenabruf (etwa ein 500 auf einer Seite), antworten die Abrufe je Beleg weiter
   let massenabrufScheitert = false;
 
@@ -56,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Positionen im Massenabruf (Postgres)"
             if (path === "/InvoicePos" && massenabrufScheitert) return json({ error: { message: "Serverfehler" } }, 500);
             if (path === "/InvoicePos") return list(Array.from({ length: 11 }, (_, i) => position(i + 1)));
             const einzeln = /^\/Invoice\/(\d+)\/getPositions$/.exec(path);
-            if (einzeln) return list([position(Number(einzeln[1]) - 9000)]);
+            if (einzeln) return list(einzeln[1] === "9005" ? [position(5), zweite] : [position(Number(einzeln[1]) - 9000)]);
           }),
         }),
     );
@@ -70,11 +73,13 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Positionen im Massenabruf (Postgres)"
   it("holt die Positionen vieler Rechnungen in einem Abruf und eine fehlende einzeln", async () => {
     await sevdesk.startSevdeskImport("test-user", { wait: true });
     expect(calls.filter((c) => c === "/InvoicePos")).toHaveLength(1);
-    expect(calls.filter((c) => c.endsWith("/getPositions"))).toEqual(["/Invoice/9012/getPositions"]);
+    expect(calls.filter((c) => c.endsWith("/getPositions"))).toEqual(["/Invoice/9005/getPositions", "/Invoice/9012/getPositions"]);
     const rows = await sql<{ lexoffice_id: string; raw: { positions: { id: string }[] } }[]>`
       select lexoffice_id, raw from lexoffice_vouchers where source = 'sevdesk' order by lexoffice_id`;
     expect(rows).toHaveLength(12);
-    for (const r of rows) expect(r.raw.positions.map((p) => p.id)).toEqual([String(5000 + Number(r.lexoffice_id.split("/")[1]) - 9000)]);
+    for (const r of rows.filter((r) => r.lexoffice_id !== "invoice/9005"))
+      expect(r.raw.positions.map((p) => p.id)).toEqual([String(5000 + Number(r.lexoffice_id.split("/")[1]) - 9000)]);
+    expect(rows.find((r) => r.lexoffice_id === "invoice/9005")!.raw.positions.map((p) => p.id)).toEqual(["5005", "5900"]);
   });
 
   it("fragt bei wenigen neuen Rechnungen je Rechnung, ohne Massenabruf", async () => {
@@ -95,5 +100,14 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Positionen im Massenabruf (Postgres)"
       select lexoffice_id, raw from lexoffice_vouchers where source = 'sevdesk' and lexoffice_id >= 'invoice/9014' order by lexoffice_id`;
     expect(rows.map((r) => r.lexoffice_id)).toEqual(Array.from({ length: 12 }, (_, i) => `invoice/${9014 + i}`));
     for (const r of rows) expect(r.raw.positions.map((p) => p.id)).toEqual([String(5000 + Number(r.lexoffice_id.split("/")[1]) - 9000)]);
+  });
+
+  it("lädt nicht alle Positionen, wenn die neuen Rechnungen nur ein kleiner Teil des Bestands sind", async () => {
+    calls.length = 0;
+    massenabrufScheitert = false;
+    rechnungen.push(...Array.from({ length: 10 }, (_, i) => rechnung(i + 26)));
+    await sevdesk.startSevdeskImport("test-user", { wait: true });
+    expect(calls).not.toContain("/InvoicePos");
+    expect(calls.filter((c) => c.endsWith("/getPositions"))).toHaveLength(10);
   });
 });
