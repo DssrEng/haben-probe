@@ -60,7 +60,13 @@ Was in den Entwurf kommt:
 - **Leistungszeitraum** vom ersten bis zum letzten Arbeitstag der Einträge, Rechnungsdatum heute, Steuersatz und Zahlungsziel wie bei einem neuen Entwurf. Format (bei einer Leitweg-ID XRechnung), Sprache und Skonto übernimmt Haben vom Kunden, wie im Rechnungseditor.
 - Fehlt bei einem Eintrag der Stundensatz, legt Haben nichts an: Trage ihn am Eintrag oder im Kontakt ein.
 
-Die Einzelaufstellung (Tag, Dauer, Tätigkeit) steht noch nicht auf der Rechnung selbst; in Haben zeigt der Entwurf und die festgeschriebene Rechnung unter **Enthaltene Leistungen**, aus welchen Einträgen sie entstanden ist.
+In Haben zeigen der Entwurf und die festgeschriebene Rechnung unter **Enthaltene Leistungen**, aus welchen Einträgen sie entstanden ist.
+
+### Stundennachweis
+
+Beim Festschreiben hängt Haben den Stundennachweis als PDF an die Rechnung (`Stundennachweis-<Rechnungsnummer>.pdf`): je Eintrag Datum, Projekt, Tätigkeit und abrechenbare Dauer, darunter die Summe in Stunden und Minuten und als Menge wie in der Position; bei verschiedenen Stundensätzen auch Satz und Summe je Satz. Kopf mit Rechnungsnummer, Kunde und Leistungszeitraum, Logo und Fuß wie auf der Rechnung, in ihrer Sprache. Er steht danach unter **Anhänge**, gesperrt wie die Rechnung, und beim Versand wählst du wie bei jedem [Anhang](rechnungen.md#zusätzliche-anhänge), ob er mitgeht.
+
+Festschreiben geht nicht, solange Stunden oder Satz einer Position nicht mehr zu den Einträgen passen, etwa nach einer Änderung im Entwurf, oder schon zehn Anhänge an der Rechnung hängen. Eine Rechnungskorrektur übernimmt den Nachweis mit den übrigen Anhängen.
 
 ### Nicht zweimal abrechnen
 
