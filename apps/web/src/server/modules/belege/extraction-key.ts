@@ -18,7 +18,13 @@ export const extractionKeySchema = z
 
 export async function loadExtractionKey(): Promise<string | null> {
   const [row] = await db.select({ ciphertext: schema.extractionKey.ciphertext }).from(schema.extractionKey).where(eq(schema.extractionKey.id, 1));
-  return row ? new TextDecoder().decode(decrypt(row.ciphertext)) : null;
+  if (!row) return null;
+  try {
+    return new TextDecoder().decode(decrypt(row.ciphertext));
+  } catch {
+    // Mit einem anderen HABEN_ENCRYPTION_KEY verschlüsselt: gilt als nicht hinterlegt, der Inhaber trägt ihn neu ein
+    return null;
+  }
 }
 
 export async function saveExtractionKey(actor: string, input: string): Promise<void> {
