@@ -1,5 +1,7 @@
 import { isUniqueViolation } from "../../errors.ts";
 import {
+  lexToCents,
+  sevNumber,
   isSevCreditNoteImportable,
   isSevInvoiceImportable,
   isSevVoucherImportable,
@@ -134,20 +136,36 @@ type Listed =
 type Save = (force?: boolean) => Promise<void>;
 
 /** Ab so vielen offenen Belegen einer Art holt der Lauf ihre Positionen im Massenabruf statt je Beleg */
+const cent = (v: string | number | null | undefined) => lexToCents(sevNumber(v));
 const MASSENABRUF_AB = 10;
 
 /**
  * Positionen je Beleg, für viele offene Belege einer Art einmal im Massenabruf (#472), sonst je Beleg. Fehlt ein Beleg im
  * Massenabruf, etwa weil er danach angelegt wurde, fragt der Lauf ihn einzeln ab.
  */
-function positionenQuelle(client: SevdeskClient, offen: Listed[]) {
-  const offenJeArt = new Map<Listed["kind"], number>();
-  for (const i of offen) offenJeArt.set(i.kind, (offenJeArt.get(i.kind) ?? 0) + 1);
-  const anzahl = (kind: Listed["kind"]) => offenJeArt.get(kind) ?? 0;
+function positionenQuelle(client: SevdeskClient, offen: Listed[], alle: Listed[]) {
+  const zaehlen = (liste: Listed[]) => {
+    const je = new Map<Listed["kind"], number>();
+    for (const i of liste) je.set(i.kind, (je.get(i.kind) ?? 0) + 1);
+    return je;
+  };
+  const offenJeArt = zaehlen(offen);
+  const alleJeArt = zaehlen(alle);
+  // Massenabruf erst ab zehn offenen Belegen und nur, wenn sie mindestens die Hälfte der Art sind; sonst lüde ein
+  // Folgelauf mit wenigen neuen Belegen alle Positionen des Bestands
+  const lohnt = (kind: Listed["kind"]) => {
+    const n = offenJeArt.get(kind) ?? 0;
+    return n >= MASSENABRUF_AB && n * 2 >= (alleJeArt.get(kind) ?? 0);
+  };
   const vorab = new Map<string, Promise<Map<string, unknown[]> | null>>();
-  const massen = <P>(kind: Listed["kind"], laden: () => Promise<Map<string, P[]>>, einzeln: (id: string) => Promise<P[]>) => {
-    return async (id: string): Promise<P[]> => {
-      if (anzahl(kind) < MASSENABRUF_AB) return einzeln(id);
+  const massen = <P extends { sumNet?: string | number | null }>(
+    kind: Listed["kind"],
+    laden: () => Promise<Map<string, P[]>>,
+    einzeln: (id: string) => Promise<P[]>,
+  ) => {
+    /** `sumNet`: Netto des Belegs; passt die Summe der Positionen aus dem Massenabruf nicht, kommt der Beleg einzeln */
+    return async (id: string, sumNet?: string | number | null): Promise<P[]> => {
+      if (!lohnt(kind)) return einzeln(id);
       // Scheitert der Massenabruf, fragt der Lauf je Beleg wie ohne ihn; Token- und Abbruchfehler kommen dort wieder
       if (!vorab.has(kind))
         vorab.set(
@@ -155,7 +173,10 @@ function positionenQuelle(client: SevdeskClient, offen: Listed[]) {
           (laden() as Promise<Map<string, unknown[]>>).catch(() => null),
         );
       const alle = (await vorab.get(kind)!) as Map<string, P[]> | null;
-      return alle?.get(id) ?? einzeln(id);
+      const gefunden = alle?.get(id);
+      // Seiten über offset sind kein Schnappschuss: Wird zwischen zwei Seiten etwas gelöscht, fehlt hier eine Position
+      if (!gefunden || (sumNet != null && cent(sumNet) !== gefunden.reduce((s, p) => s + cent(p.sumNet), 0))) return einzeln(id);
+      return gefunden;
     };
   };
   return {
@@ -233,6 +254,7 @@ async function importListed(
   const positionen = positionenQuelle(
     client,
     listed.filter((i) => !done.has(`${i.kind}/${i.id}`)),
+    listed,
   );
   progress.phase = "belege";
   await save(true);
@@ -334,17 +356,17 @@ async function importVoucher(
   progress: LexofficeImportProgress,
   signal: AbortSignal,
 ): Promise<boolean> {
-  if (item.kind === "order") return importOrder(actor, importId, client, item.raw, positionen.order);
+  if (item.kind === "order") return importOrder(actor, importId, client, item.raw, (id) => positionen.order(id, item.raw.sumNet));
   let mapped: SevMappedVoucher;
   let positions: unknown[];
   if (item.kind === "invoice") {
-    const pos = await positionen.invoice(item.id);
+    const pos = await positionen.invoice(item.id, item.raw.sumNet);
     [positions, mapped] = [pos, mapSevInvoice(item.raw, pos)];
   } else if (item.kind === "creditnote") {
-    const pos = await positionen.creditnote(item.id);
+    const pos = await positionen.creditnote(item.id, item.raw.sumNet);
     [positions, mapped] = [pos, mapSevCreditNote(item.raw, pos)];
   } else {
-    const pos = await positionen.voucher(item.id);
+    const pos = await positionen.voucher(item.id, item.raw.sumNet);
     [positions, mapped] = [pos, mapSevVoucher(item.raw, pos)];
   }
   // Dateien und ihr Stand (#345): Rechnung und Gutschrift brauchen ihr PDF, ein Beleg genau die Datei aus `document`
