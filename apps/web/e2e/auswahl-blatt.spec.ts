@@ -52,7 +52,7 @@ test.describe("Handy: Liste als Blatt von unten", () => {
   test.use({ viewport: HANDY, hasTouch: true, isMobile: true });
 
   for (const mode of ["hell", "dunkel"] as const) {
-    test(`Auswahl: Blatt mit Titel und Haken, schließt per Wahl, Tipp daneben, Esc und Wischen (${mode})`, async ({ page }) => {
+    test(`Auswahl: Blatt mit Titel und Haken, schließt per Wahl, Tipp daneben, Esc und Wischen (${mode})`, async ({ page, browserName }) => {
       await load(page, mode);
       const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
       await field.scrollIntoViewIfNeeded();
