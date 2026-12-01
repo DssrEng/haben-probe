@@ -83,6 +83,7 @@ export {
   startSevdeskExportImport,
   type SevdeskExportRun,
 } from "./sevdesk-export.ts";
+export { holeSevdeskDatevExport } from "./sevdesk-datev-api.ts";
 
 export { bookDatevEroeffnung, datevEroeffnung, DatevEroeffnungError, datevEroeffnungSchema, type DatevEroeffnung } from "./datev-eroeffnung.ts";
 export { legacyDunningFile, legacyDunningsFor, type LegacyDunningRow } from "./mahnungen-archiv.ts";
@@ -92,3 +93,12 @@ export { contactHistory, type ContactHistoryRow, type ContactHistorySection } fr
 export { confirmWithoutFile, revokeFileConfirmation, FileStateError } from "./dateistand.ts";
 export { previewWisoAssets } from "./wiso-assets.ts";
 export { previewWisoContacts } from "./wiso-contacts.ts";
+export {
+  AnfangsbestandError,
+  anfangsbestaende,
+  openingBalanceOverview,
+  entscheideAnfangsbestand,
+  eroeffnungAusSevdesk,
+  type Anfangsbestand,
+  type EroeffnungAusSevdesk,
+} from "./bank-anfangsbestand.ts";

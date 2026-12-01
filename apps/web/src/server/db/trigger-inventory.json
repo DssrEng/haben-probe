@@ -575,6 +575,27 @@
       "function": "public.haben_check_bank_operation_not_duplicate()"
     },
     {
+      "table": "public.bank_opening_balances",
+      "name": "bank_opening_balances_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_opening_balances_append_only BEFORE DELETE OR UPDATE ON public.bank_opening_balances FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.bank_opening_balances",
+      "name": "bank_opening_balances_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_opening_balances_audit AFTER INSERT ON public.bank_opening_balances FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_opening_balances",
+      "name": "bank_opening_balances_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_opening_balances_no_truncate BEFORE TRUNCATE ON public.bank_opening_balances FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.bank_private_marks",
       "name": "bank_private_marks_audit",
       "enabled": "O",
@@ -1863,6 +1884,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.legacy_bank_transactions",
+      "name": "legacy_bank_transactions_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_bank_transactions_append_only BEFORE DELETE OR UPDATE ON public.legacy_bank_transactions FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.legacy_bank_transactions",
+      "name": "legacy_bank_transactions_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_bank_transactions_audit AFTER INSERT ON public.legacy_bank_transactions FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.legacy_bank_transactions",
+      "name": "legacy_bank_transactions_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER legacy_bank_transactions_no_truncate BEFORE TRUNCATE ON public.legacy_bank_transactions FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.legacy_dunning_files",
       "name": "legacy_dunning_files_append_only",
       "enabled": "O",
@@ -2969,6 +3011,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.sevdesk_check_account_balances",
+      "name": "sevdesk_check_account_balances_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER sevdesk_check_account_balances_append_only BEFORE DELETE OR UPDATE ON public.sevdesk_check_account_balances FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.sevdesk_check_account_balances",
+      "name": "sevdesk_check_account_balances_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER sevdesk_check_account_balances_audit AFTER INSERT ON public.sevdesk_check_account_balances FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.sevdesk_check_account_balances",
+      "name": "sevdesk_check_account_balances_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER sevdesk_check_account_balances_no_truncate BEFORE TRUNCATE ON public.sevdesk_check_account_balances FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.sevdesk_connection",
       "name": "sevdesk_connection_audit",
       "enabled": "O",
@@ -3673,8 +3736,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "04ff60348bd2ce739253e0c979a0a9cbfa96e02f7be4df1b47b9a775eec14c73",
-      "definitionHash": "71ae678324c7af3020c9eab232aebd4c167709b61640eb7d1f93e3581f5f48e8"
+      "sourceHash": "ade26c8ffac690883ead8064f349847d9c17ab14a70e10b116f4497a9c99f870",
+      "definitionHash": "f2820e0a688bdcdb481b57225684a1102070a3d432590be1176fefc2a6ad32b9"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4281,6 +4344,7 @@
     { "table": "public.document_cancellations", "column": "reason", "expression": "''::text" },
     { "table": "public.document_splits", "column": "description", "expression": "''::text" },
     { "table": "public.document_splits", "column": "id", "expression": "gen_random_uuid()" },
+    { "table": "public.documents", "column": "average_tax_rate_applies", "expression": "false" },
     { "table": "public.documents", "column": "currency", "expression": "'EUR'::text" },
     { "table": "public.documents", "column": "erstattet_bezahltes", "expression": "false" },
     { "table": "public.documents", "column": "extraction_status", "expression": "'keine'::public.extraction_status" },

@@ -2710,6 +2710,48 @@
       "when": 1796119226008,
       "tag": "0386_passwort_link_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1796124168729,
+      "tag": "0387_mail_gesendet_ablage",
+      "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1796129700990,
+      "tag": "0388_average_tax_rate_applies",
+      "breakpoints": true
+    },
+    {
+      "idx": 389,
+      "version": "7",
+      "when": 1796130649315,
+      "tag": "0389_sevdesk_bankumsaetze",
+      "breakpoints": true
+    },
+    {
+      "idx": 390,
+      "version": "7",
+      "when": 1796130668659,
+      "tag": "0390_sevdesk_bankumsaetze_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 391,
+      "version": "7",
+      "when": 1796131231841,
+      "tag": "0391_sevdesk_anfangsbestand",
+      "breakpoints": true
+    },
+    {
+      "idx": 392,
+      "version": "7",
+      "when": 1796131234402,
+      "tag": "0392_sevdesk_anfangsbestand_trigger",
+      "breakpoints": true
     }
   ]
 }
