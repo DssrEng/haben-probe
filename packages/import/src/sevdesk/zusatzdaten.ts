@@ -1,4 +1,4 @@
-import type { SevContactCustomField, SevContactCustomFieldSetting, SevFeed, SevTag, SevTagRelation } from "./types.ts";
+import type { SevContactCustomField, SevContactCustomFieldSetting, SevFeed, SevTag, SevTagRelation } from "./types-zusatzdaten.ts";
 
 /*
  * Tags, eigene Kontaktfelder und Verlauf aus sevDesk (#2377, #2378). Haben hat dafür noch keine eigene Funktion; die

@@ -15,11 +15,6 @@ export type {
   SevOrder,
   SevPart,
   SevUnity,
-  SevContactCustomField,
-  SevContactCustomFieldSetting,
-  SevFeed,
-  SevTag,
-  SevTagRelation,
   SevTaxSet,
   SevVatReport,
   SevVoucher,
@@ -46,6 +41,7 @@ export { sevFileExpectation, sevFileFinding, type SevFileExpectation, type SevFi
 export { SEV_HEAD_RATES, SEV_TEMPORARY_HEAD_RATES } from "./steuersaetze.ts";
 export { isSevDunning, mapSevDunning, type SevMappedDunning } from "./mahnung.ts";
 export { sevTaxSetFields, type SevTaxSetFields } from "./steuerart.ts";
+export type { SevContactCustomField, SevContactCustomFieldSetting, SevFeed, SevTag, SevTagRelation } from "./types-zusatzdaten.ts";
 export {
   mapSevFeed,
   SEV_FEED_CONTACT_CREATED,

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { SevContactCustomField, SevContactCustomFieldSetting, SevFeed, SevTag, SevTagRelation } from "./types.ts";
+import type { SevContactCustomField, SevContactCustomFieldSetting, SevFeed, SevTag, SevTagRelation } from "./types-zusatzdaten.ts";
 import { mapSevFeed, sevContactFieldValues, sevFeedTypeLabel, sevObjectKeyOfVoucher, sevTagNamesByObject } from "./zusatzdaten.ts";
 
 const fixture = <T>(name: string): T => JSON.parse(readFileSync(new URL(`../../test-fixtures/sevdesk/buchhaltung-1.0/${name}`, import.meta.url), "utf8")) as T;
