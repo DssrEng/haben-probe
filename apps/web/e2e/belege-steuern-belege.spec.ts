@@ -1506,7 +1506,10 @@ test("Eigene Konten: anlegen, am Beleg und in der Aufteilung wählen, buchen, ar
   await waehleKategorie(split.getByLabel("Kategorie").nth(1), "buero");
   await split.getByRole("textbox", { name: "Netto", exact: true }).nth(1).fill("40,00");
   await expect(split.getByLabel("Eigenes Konto")).toHaveCount(1);
+  // Erst neu laden, wenn das Speichern beim Server angekommen ist: „aufgeteilt auf 2 Zeilen“ zeigt schon das Formular
+  const aufgeteilt = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Speichern" }).click();
+  expect((await aufgeteilt).ok()).toBe(true);
   await expect(page.getByText(/aufgeteilt auf 2 Zeilen/)).toBeVisible();
   await page.reload();
   await page.waitForLoadState("networkidle");
