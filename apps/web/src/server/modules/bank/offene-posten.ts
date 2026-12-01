@@ -2,7 +2,15 @@ import { compactIban, documentOpen, invoiceOpen, paidTaxShares, skontoZahlfriste
 import { and, eq, inArray } from "drizzle-orm";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
-import { invoicePayments, invoiceTotalsById, mixNachKorrekturen, paidByTarget, paperCancellationIds } from "../rechnungen/index.ts";
+import {
+  invoicePayments,
+  invoiceTotalsById,
+  mixNachKorrekturen,
+  paidByTarget,
+  paperCancellationIds,
+  verrechnetJeGegenrechnung,
+  verrechnungsZeilen,
+} from "../rechnungen/index.ts";
 import { listBankverbindungen, loadCompany } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
 import { documentPayees, ibanDecisions, payeeIbans } from "./document-payees.ts";
@@ -107,28 +115,18 @@ export async function restMixeNachKorrekturen(
     [...gruppen].flatMap(([rechnung, korrekturen]) => [rechnung, ...korrekturen.map((k) => k.id)]),
     q,
   );
-  const s = schema.invoiceSettlements;
-  const verrechnet = new Map<string, number>();
-  const rechnungen = [...gruppen.keys()];
-  if (rechnungen.length > 0) {
-    for (const z of await q
-      .select({ invoiceId: s.invoiceId, counterInvoiceId: s.counterInvoiceId, amount: s.amount })
-      .from(s)
-      .where(inArray(s.invoiceId, rechnungen))) {
-      const key = `${z.invoiceId}/${z.counterInvoiceId}`;
-      verrechnet.set(key, (verrechnet.get(key) ?? 0) + Number(z.amount));
-    }
-  }
+  const zeilen = await verrechnungsZeilen([...gruppen.keys()], q);
   const mixe = new Map<string, { rechnung: InvoiceTotals; rest: InvoiceTotals }>();
   for (const [id, korrekturen] of gruppen) {
     const rechnung = totals.get(id);
+    const verrechnet = verrechnetJeGegenrechnung(zeilen.filter((z) => z.invoiceId === id));
     const rest =
       rechnung &&
       mixNachKorrekturen(
         rechnung,
         korrekturen.flatMap((k) => {
           const t = totals.get(k.id);
-          return t ? [offenerTeil(t, k.open, Math.max(0, verrechnet.get(`${id}/${k.id}`) ?? 0))] : [];
+          return t ? [offenerTeil(t, k.open, verrechnet.get(k.id) ?? 0)] : [];
         }),
       );
     if (rechnung && rest) mixe.set(id, { rechnung, rest });
