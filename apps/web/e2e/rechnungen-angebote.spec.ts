@@ -186,7 +186,7 @@ test("Rechnung mit Positions- und Gesamtrabatt in der Vorschau", async () => {
 
 /** Bezeichnungen der Positionen von oben nach unten */
 async function reihenfolge(): Promise<string[]> {
-  return page.getByLabel(/^Beschreibung Position \d+[a-z]?$/).evaluateAll((felder) => felder.map((f) => (f as HTMLInputElement).value));
+  return page.getByLabel(/^Beschreibung Position \d+(\.\d+)?[a-z]?$/).evaluateAll((felder) => felder.map((f) => (f as HTMLInputElement).value));
 }
 
 /** Griff am Knopf fassen und mit der Maus bis unter das Ziel ziehen (dnd-kit startet erst nach 4 px Weg) */
@@ -357,17 +357,17 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
     if (ueberschrift) {
       // Der Haken erscheint erst mit einer Überschrift
       if (n === 2) await expect(schalter).toHaveCount(0);
-      await page.getByRole("button", { name: `Gliederung von Position ${n}` }).click();
+      await page.getByRole("button", { name: `Mehr zu Position ${n}` }).click();
       await page.getByRole("menuitem", { name: "Überschrift davor" }).click();
       await page.getByLabel(`Überschrift über Position ${n}`).fill(ueberschrift);
     }
     if (zwischensumme) {
-      await page.getByRole("button", { name: `Gliederung von Position ${n}` }).click();
+      await page.getByRole("button", { name: `Mehr zu Position ${n}` }).click();
       await page.getByRole("menuitem", { name: "Zwischensumme danach" }).click();
     }
   }
-  const nummern = () => page.locator(".line-title .line-pos").allTextContents();
-  await expect(page.locator(".line-pos")).toHaveCount(0);
+  const nummern = () => page.locator(".line-title .line-number").allTextContents();
+  await expect(page.locator(".line-number")).toHaveCount(0);
   await schalter.check();
   expect(await nummern()).toEqual(["1", "2.1", "2.2", "3", "4.1"]);
   const vorschau = page.getByLabel("Vorschau der Rechnung");
@@ -388,8 +388,9 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
   expect(await reihenfolge()).toEqual(["Anfahrt", "Server", "Reisekosten", "Konzept", "Design"]);
   expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "3.2"]);
 
-  // Design hinter die Zwischensumme: steht wieder oben, die Zwischensumme bleibt am Ende der Gruppe Website
-  await page.getByRole("button", { name: "Position 5 verschieben" }).click();
+  // Design hinter die Zwischensumme: steht wieder oben, die Zwischensumme bleibt am Ende der Gruppe Website. Der Griff
+  // heißt nach der gegliederten Nummer
+  await page.getByRole("button", { name: "Position 3.2 verschieben" }).click();
   await page.getByRole("menuitem", { name: "Nach unten" }).click();
   expect(await reihenfolge()).toEqual(["Anfahrt", "Server", "Reisekosten", "Konzept", "Design"]);
   expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "4"]);
