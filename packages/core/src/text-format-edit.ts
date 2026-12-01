@@ -1,6 +1,6 @@
 import { RECURRING_PLACEHOLDERS } from "./recurring.ts";
 import { parseTextBlocks } from "./text-blocks.ts";
-import { SPAN_EDGE, withSpansMasked } from "./text-format-spans.ts";
+import { maskedSpanEdge, withSpansMasked } from "./text-format-spans.ts";
 import {
   type FormattedTextRun,
   LIST_LINE,
@@ -63,7 +63,7 @@ function joinsWord(text: string, at: number): boolean {
     (ALNUM.test(before) || PLACEHOLDERS.some((p) => text.endsWith(p, at))) && (ALNUM.test(after) || PLACEHOLDERS.some((p) => text.startsWith(p, at + 1)));
   // Der Punkt in „datei.zip“ und das Komma in „1.000,50“ halten das Wort zusammen, am Satzende nicht
   // Die Backticks eines Bereichs (#2102) gehören zu seinem Wort, sonst kämen Zeichen zwischen Backtick und Inhalt
-  return WORD.test(char) || char === SPAN_EDGE || (char === "." && dotJoins) || (char === "," && DIGIT.test(before) && DIGIT.test(after));
+  return WORD.test(char) || maskedSpanEdge(text, at) || (char === "." && dotJoins) || (char === "," && DIGIT.test(before) && DIGIT.test(after));
 }
 
 /** Auszeichnungen wirken nur an Wortgrenzen, also wird die Auswahl auf ganze Wörter erweitert. */

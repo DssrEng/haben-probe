@@ -8,14 +8,17 @@ const SPAN_CONTENT = "\uA66E";
  * Backtick, für die Knöpfe Teil des Worts (`joinsWord`). Anders als den Backtick liest der Parser es mit, so stehen Nachbarn
  * wie im echten Text.
  */
-export const SPAN_EDGE = "\uE001";
+const SPAN_EDGE = "\uE001";
+
+/** Platzhalter eines Backticks im ausgeblendeten Text: Er gehört für die Knöpfe zum Wort; ein gewöhnliches U+E001 nicht */
+export const maskedSpanEdge = (text: string, at: number): boolean => text[at] === SPAN_EDGE && (text[at - 1] === SPAN_CONTENT || text[at + 1] === SPAN_CONTENT);
 
 const MASKED_SPAN = new RegExp(`${SPAN_EDGE}${SPAN_CONTENT}+${SPAN_EDGE}`, "g");
 /** Steht für einen Backtick ohne Gegenstück: für Parser und Knöpfe ein Satzzeichen wie er, aber ohne Paar über einen ausgeblendeten Bereich hinweg */
 const LONE_TICK = "\uE002";
 const withLoneTicks = (part: string) => part.replace(/(?<!\\)`/g, LONE_TICK);
 
-/** Jeder Bereich in Backticks und jeder einzelne Backtick als Platzhalter gleicher Länge; null, wenn der Text die Platzhalter schon enthält */
+/** Jeder Bereich in Backticks und jeder einzelne Backtick als Platzhalter gleicher Länge; null, wenn ein Text mit Bereich die Platzhalter schon enthält */
 function maskSpans(text: string): { masked: string; contents: string[] } | null {
   const spans = literalSpans(text);
   if (spans.length === 0) return { masked: text, contents: [] };
@@ -47,8 +50,12 @@ function unmaskSpans(text: string, contents: readonly string[], tick = "`"): str
  */
 export function withSpansMasked(text: string, toggle: (masked: string) => TextEdit | null): TextEdit | null {
   const mask = maskSpans(text);
-  // Ohne Bereich bleibt alles wie ohne Ausblenden, auch mit Zeichen, die sonst als Platzhalter stehen
-  if (mask?.contents.length === 0) return toggle(text);
+  // Ohne Bereich bleibt alles wie ohne Ausblenden, auch mit Zeichen, die sonst als Platzhalter stehen. Nur macht ein Knopf aus
+  // zwei Backticks keinen Bereich: Ein leeres Paar dazwischen (`**`) stünde sonst wörtlich auf dem Beleg
+  if (mask?.contents.length === 0) {
+    const edit = toggle(text);
+    return edit && literalSpans(edit.text).length === 0 ? edit : null;
+  }
   // Liest der Parser den ausgeblendeten Text anders als den echten (etwa einen Pfad, der hinter dem Platzhalter weiterläuft, wo
   // der Bereich das Wort beendet), ändert der Knopf nichts
   if (!mask || unmaskSpans(plainFormattedText(mask.masked), mask.contents, "") !== plainFormattedText(text)) return null;
