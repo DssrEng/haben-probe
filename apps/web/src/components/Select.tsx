@@ -24,6 +24,7 @@ import {
   actionsId,
   type OptionAction,
   rowsWithActions,
+  scrollRowIntoList,
 } from "./OptionList.tsx";
 
 export interface SelectOption {
@@ -152,8 +153,7 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
   });
 
   useEffect(() => {
-    if (optionList.open && optionList.active >= 0)
-      document.getElementById(optionId(listId, optionList.active))?.closest(".combobox-option")?.scrollIntoView({ block: "nearest" });
+    if (optionList.open && optionList.active >= 0) scrollRowIntoList(optionId(listId, optionList.active));
   }, [optionList.open, optionList.active, listId]);
 
   useClickOutside(wrapper, optionList.open, () => optionList.step({ type: "cancel" }));
