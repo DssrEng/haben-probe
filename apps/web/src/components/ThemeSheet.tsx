@@ -1,5 +1,5 @@
-import { type RefObject, useId, useRef } from "react";
-import { MODES, type ModeId, saveMode, saveTheme, THEMES, type ThemeId } from "../lib/theme.ts";
+import { type RefObject, useId, useRef, useSyncExternalStore } from "react";
+import { deviceIsDark, MODES, type ModeId, saveMode, saveTheme, subscribeDevice, THEMES, type ThemeId } from "../lib/theme.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import { OptionSheet } from "./OptionSheet.tsx";
 
@@ -9,7 +9,8 @@ const MODE_ICON: Record<ModeId, IconName> = { system: "monitor", hell: "sun", du
  * Darstellung am Handy (Artboard „Farbschema-Handy“): ein Blatt von unten im Ton der Navigation, oben der Modus als drei
  * Knöpfe nebeneinander, darunter die Farbe als Liste mit Haken. Beides sind echte Radiogruppen (`<fieldset>` mit
  * `<input type="radio">`): Die Pfeiltasten wählen darin wie gewohnt, jede Wahl gilt sofort, „Fertig“ schließt. Am Handy
- * gibt es keine Maus, also keine Probe wie in der Liste am Desktop.
+ * gibt es keine Maus, also keine Probe wie in der Liste am Desktop. Bei „System“ sagt eine Zeile unter den Knöpfen, ob
+ * das Gerät gerade hell oder dunkel ist.
  */
 export function ThemeSheet({
   id,
@@ -25,6 +26,7 @@ export function ThemeSheet({
   onClose: () => void;
 }) {
   const name = useId();
+  const dark = useSyncExternalStore(subscribeDevice, deviceIsDark, () => false);
   // Wie bei einer Radiogruppe üblich steht der Fokus beim Öffnen auf der Wahl der ersten Gruppe
   const checkedMode = useRef<HTMLInputElement>(null);
   const done = (
@@ -42,6 +44,8 @@ export function ThemeSheet({
               <label key={m.id} className="theme-sheet-segment">
                 <input
                   ref={m.id === mode ? checkedMode : undefined}
+                  // Wie am Desktop die Beschreibung unter „System“
+                  aria-describedby={m.id === "system" && mode === "system" ? `${name}-device` : undefined}
                   type="radio"
                   name={`${name}-mode`}
                   value={m.id}
@@ -53,6 +57,11 @@ export function ThemeSheet({
               </label>
             ))}
           </div>
+          {mode === "system" && (
+            <p id={`${name}-device`} className="theme-sheet-note">
+              {dark ? "Gerät gerade dunkel" : "Gerät gerade hell"}
+            </p>
+          )}
         </fieldset>
         <fieldset className="theme-sheet-group">
           <legend>Farbe</legend>

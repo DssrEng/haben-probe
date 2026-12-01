@@ -242,6 +242,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(button).toHaveAttribute("aria-controls", (await sheet.getAttribute("id"))!);
     // Wie in einer Radiogruppe steht der Fokus auf der Wahl der ersten Gruppe
     await expect(sheet.getByRole("radio", { name: "System" })).toBeFocused();
+    // Wie am Desktop sagt „System“, wie das Gerät gerade steht; nur solange „System“ gewählt ist
+    const device = colorScheme === "dark" ? "Gerät gerade dunkel" : "Gerät gerade hell";
+    await expect(sheet.getByRole("radio", { name: "System" })).toHaveAccessibleDescription(device);
+    await expect(sheet.getByText(device)).toBeVisible();
     // Unten bündig, voll breit, Fläche wie die Navigation
     const box = (await sheet.boundingBox())!;
     expect(Math.abs(box.y + box.height - 812)).toBeLessThanOrEqual(1);
@@ -256,6 +260,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await noViolations(page, `Blatt ${colorScheme}`);
 
     await sheet.getByText("Dunkel", { exact: true }).click();
+    await expect(sheet.getByText(/^Gerät gerade/)).toHaveCount(0);
     await sheet.getByText("Ozean", { exact: true }).click();
     const html = page.locator("html");
     await expect(html).toHaveAttribute("data-theme", "ozean");
