@@ -124,8 +124,10 @@ export function literalSpans(text: string, { separator }: Pick<ParseOptions, "se
 
 function scanText(text: string, { separator, literalSeparator }: ParseOptions): { runs: FormattedTextRun[]; spans: [number, number][] } {
   // Ein Trenner (die Fußzeile mit bündigen Werten trennt an `|`) beendet ein Wort wie ein Leerzeichen: `Web:|*https://…*` ist fett
-  const [pathPattern, rootPathPattern] = separator ? [withSeparator(PATH, separator), withSeparator(ROOT_PATH, separator)] : [PATH, ROOT_PATH];
-  const wordStart = (before: string) => /\s/.test(before) || (separator !== undefined && before === separator);
+  // Der Ersatz für `\|` (Fußzeile) beendet ein Wort wie der Trenner, sonst läse der Parser Bereiche anders als literalSpans
+  const stops = separator ? separator + (literalSeparator ?? "") : undefined;
+  const [pathPattern, rootPathPattern] = stops ? [withSeparator(PATH, stops), withSeparator(ROOT_PATH, stops)] : [PATH, ROOT_PATH];
+  const wordStart = (before: string) => /\s/.test(before) || (stops !== undefined && before !== "" && stops.includes(before));
   const frames: Frame[] = [{ marker: "", styles: [], runs: [] }];
   const spans: [number, number][] = [];
   let at = 0;

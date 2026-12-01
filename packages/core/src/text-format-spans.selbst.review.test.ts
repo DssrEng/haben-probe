@@ -1,23 +1,16 @@
 // Befunde der Selbstprüfung zu #2102: leeres Paar neben einem Bereich, Fußzeile wie literalSpans, Pflichtangabe in Backticks
 import { describe, expect, it } from "vitest";
-import { customFooter, footerIssues } from "./footer-template.ts";
+import { customFooter, footerIssues, footerValues } from "./footer-template.ts";
 import { toggleTextStyle } from "./text-format-edit.ts";
 
-const values = {
-  firma: "Studio Nord",
-  adresszusatz: "",
-  strasse: "",
-  plz: "",
-  ort: "",
+const values = footerValues({
+  name: "Studio Nord",
+  strasse: "Musterweg 1",
+  plz: "20095",
+  ort: "Hamburg",
   email: "post@example.org",
-  telefon: "",
-  bank: "",
-  kontoinhaber: "",
-  iban: "",
-  bic: "",
   steuernummer: "12/345/67890",
-  ustid: "",
-};
+});
 const alignment = { alignValues: true };
 
 describe("Selbstprüfung zu #2102", () => {
