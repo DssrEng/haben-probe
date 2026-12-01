@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { aufhebenHindernis, DocumentSplits, parseSplitRows, privatanteilZeilenFehler, splitRow, type SplitRowState } from "./DocumentSplits.tsx";
+import { kategorieWahl, SplitZeile } from "./DocumentSplitsZeile.tsx";
 
 describe("Aufteilung im Belegformular (#1975)", () => {
   it("eine Zeile aus Auslesung oder E-Rechnung behält beim Speichern ihre Beschreibung", () => {
@@ -164,5 +165,89 @@ describe("Privatanteil je Aufteilungszeile (#2274)", () => {
       /^Aufheben geht erst.*Zeile 1 \(40 %\) trägt/,
     );
     expect(aufhebenHindernis([splitRow("telefon", 1900, "8,52", "", "", null, null, "0"), splitRow("internet", 1900, "33,61")])).toBeNull();
+  });
+});
+
+describe("Vorgabe als Platzhalter, nicht als Wert (#2274)", () => {
+  const markup = (zeilen: SplitRowState[], privateShares: Partial<Record<string, number>> = {}) =>
+    renderToStaticMarkup(
+      createElement(DocumentSplits, {
+        rows: zeilen,
+        amounts: [{ taxRate: 1900, net: 4_213, tax: 801 }],
+        categories: [
+          { value: "telefon", label: "Telefon" },
+          { value: "internet", label: "Internet" },
+          { value: "buero", label: "Bürobedarf" },
+        ],
+        privateShares,
+        disabled: false,
+        onChange: () => undefined,
+        onDissolve: () => undefined,
+      }),
+    );
+  /** Das eine Eingabefeld, dessen grauer Platzhalter diese Vorgabe zeigt */
+  const feld = (html: string, vorgabe: string) => {
+    const treffer = [...html.matchAll(/<input[^>]*>/g)].map((treffer) => treffer[0]).filter((tag) => tag.includes(`placeholder="${vorgabe} %"`));
+    expect(treffer).toHaveLength(1);
+    return treffer[0]!;
+  };
+
+  it("schreibt beim Wählen der Kategorie keinen Privatanteil ins Feld", () => {
+    // Der Vorschlag der Firmendaten steht als Platzhalter am Feld; als Wert eingetragen überschriebe er eine eingetragene 0
+    expect(kategorieWahl("telefon", splitRow("", 1900, "8,52"), [])).not.toHaveProperty("privateShare");
+    // Ohne Vorgabe darf die Wahl keine 0 eintragen: 0 heißt „voll betrieblich“ und ist eine Aussage des Nutzers
+    expect(kategorieWahl("buero", splitRow("", 1900, "8,52"), [])).not.toHaveProperty("privateShare");
+    // Und eine eingetragene 0 bleibt beim Wechsel der Kategorie stehen
+    expect(kategorieWahl("internet", splitRow("telefon", 1900, "8,52", "", "", null, null, "0"), [])).not.toHaveProperty("privateShare");
+  });
+
+  it("zeigt die Vorgabe grau am leeren Feld, darunter die Vorschau", () => {
+    const html = markup([splitRow("telefon", 1900, "8,52"), splitRow("internet", 1900, "33,61")], { telefon: 40, internet: 25 });
+    expect(feld(html, "40")).toContain('value=""');
+    expect(feld(html, "25")).toContain('value=""');
+    expect(html).toContain("40 % = 3,41");
+    expect(feld(html, "40")).toContain("aria-describedby");
+  });
+
+  it("ohne Vorgabe steht keine 0 als Platzhalter am Feld", () => {
+    const html = markup([splitRow("buero", 1900, "10,00")], { telefon: 40 });
+    expect(html).not.toContain('placeholder="0 %"');
+    expect(html).toContain("voll betrieblich");
+  });
+
+  it("lässt eine eingetragene 0 als Wert stehen", () => {
+    const html = markup([splitRow("telefon", 1900, "8,52", "", "", null, null, "0")], { telefon: 40 });
+    expect(feld(html, "40")).toContain('value="0"');
+    expect(html).toContain("voll betrieblich");
+  });
+
+  it("setzt den Privatanteil in eine eigene Neben-Zeile unter die Zeile", () => {
+    const html = markup([splitRow("telefon", 1900, "8,52", "", "", null, null, "10")], { telefon: 40 });
+    const neben = html.indexOf('class="document-split-nebenzeile"');
+    // Nach Kategorie, Satz und Netto der Hauptzeile, und sie trägt den Privatanteil mit seiner Vorschau
+    expect(neben).toBeGreaterThan(html.indexOf("Netto"));
+    expect(html.slice(neben)).toContain("Privatanteil Zeile 1");
+    expect(html.slice(neben)).toContain("10 % = ");
+    // Die Hauptzeile trägt das Feld nicht mehr zwischen Netto und dem Entfernen
+    expect(html.indexOf("Privatanteil Zeile 1")).toBeGreaterThan(html.indexOf("Netto"));
+  });
+
+  it("meldet einen ungültigen Privatanteil in der Neben-Zeile", () => {
+    const html = renderToStaticMarkup(
+      createElement(SplitZeile, {
+        row: splitRow("telefon", 1900, "8,52", "", "", null, null, "100"),
+        index: 0,
+        categories: [{ value: "telefon", label: "Telefon" }],
+        ownAccounts: [],
+        tax: 162,
+        vorschau: { vorgabe: 40, anteil: null, privat: 0, betrieblich: null, steuer: null },
+        taxLabel: "Vorsteuer",
+        error: () => "Trag eine ganze Zahl von 0 bis 99 ein.",
+        update: () => undefined,
+        remove: null,
+      }),
+    );
+    expect(html).toContain("Trag eine ganze Zahl von 0 bis 99 ein.");
+    expect(html).toContain('value="100"');
   });
 });

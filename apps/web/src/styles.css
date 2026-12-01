@@ -1330,6 +1330,11 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .document-split-row { display: grid; grid-template-columns: minmax(0, 2fr) 90px minmax(0, 1fr) var(--control-h); gap: 8px; align-items: start; }
 .document-split-row input, .document-split-row select { width: 100%; min-width: 0; }
 .document-split-row > .btn-icon { margin-top: 22px; }
+/* Neben-Zeile der Aufteilung (#2274): der Privatanteil steht eingerückt an einer Kante unter seiner Zeile, in der
+   ruhigeren Schrift der Hinweise; so bleibt oben Platz für Kategorie, Satz und Netto */
+.document-split-nebenzeile { grid-column: 1 / -1; margin-left: 8px; padding-left: 12px; border-left: 2px solid var(--line-soft); }
+.document-split-nebenzeile .field { max-width: 420px; }
+.document-split-nebenzeile input { max-width: 96px; }
 /* Auf dem Handy haben Felder 16 px Schrift: Beträge brauchen die halbe Breite, in schmaleren Spalten fehlten die Cent */
 @media (max-width: 560px) {
   .amount-row, .amount-row.with-gross { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

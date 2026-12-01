@@ -14,7 +14,20 @@ export interface ZeilenVorschau {
   steuer: Cents | null;
 }
 
-/** Eine Zeile der Aufteilung: Kategorie, Satz, Netto mit der anteiligen Steuer, Privatanteil, Entfernen und das eigene Sachkonto */
+/**
+ * Was die Wahl einer Kategorie an einer Zeile ändert (#2274): Kategorie und das passende eigene Konto; der eingetragene
+ * Privatanteil bleibt, wie er ist. Ein Vorschlag der Firmendaten kommt nicht als Wert ins Feld: Er steht als Platzhalter
+ * am leeren Feld und gilt beim Speichern. Eingetragen würde er die ausdrückliche 0 („voll betrieblich“) überschreiben, und
+ * ohne Vorgabe schriebe die Wahl die 0 als Wert hinein, die doch nur eine Aussage des Nutzers sein darf.
+ */
+export function kategorieWahl(next: string, row: SplitRowState, ownAccounts: OwnAccountChoice[]): Partial<SplitRowState> {
+  return { category: next as ExpenseCategory | "", ownAccountId: passendesKonto(ownAccounts, next, row.ownAccountId) };
+}
+
+/**
+ * Eine Zeile der Aufteilung in zwei Zeilen (#2274): oben Kategorie, Satz und Netto mit der anteiligen Steuer, darunter
+ * eingerückt der Privatanteil mit der Vorschau; dazu das Entfernen und das eigene Sachkonto.
+ */
 export function SplitZeile({
   row,
   index,
@@ -23,7 +36,6 @@ export function SplitZeile({
   tax,
   vorschau,
   taxLabel,
-  vorgabe,
   error,
   update,
   remove,
@@ -37,8 +49,6 @@ export function SplitZeile({
   /** Vorbelegter Anteil und was er ergibt; ohne Anteil bleibt es bei „voll betrieblich“ */
   vorschau: ZeilenVorschau;
   taxLabel: string;
-  /** Privatanteil der Firmendaten zu einer Kategorie (#2274) */
-  vorgabe: (category: string) => number;
   error: (feld: "kategorie" | "netto" | "privatanteil", key: number) => string | undefined;
   update: (patch: Partial<SplitRowState>) => void;
   /** null: Die Zeile lässt sich nicht entfernen, der Knopf fehlt */
@@ -54,19 +64,7 @@ export function SplitZeile({
     <div className="document-split-row">
       <Field label={`Kategorie Zeile ${index + 1}`} error={error("kategorie", row.key)}>
         {(control) => (
-          <CategoryCombobox
-            {...control}
-            categories={categories}
-            value={row.category}
-            onChoose={(next) =>
-              update({
-                category: next as ExpenseCategory | "",
-                ownAccountId: passendesKonto(ownAccounts, next, row.ownAccountId),
-                // Vorbelegt aus den Firmendaten; ein schon eingetragener Wert bleibt stehen (#2274)
-                ...(row.privateShare.trim() === "" ? { privateShare: String(next === "" ? 0 : vorgabe(next)) } : {}),
-              })
-            }
-          />
+          <CategoryCombobox {...control} categories={categories} value={row.category} onChoose={(next) => update(kategorieWahl(next, row, ownAccounts))} />
         )}
       </Field>
       <Field label="Satz">
@@ -83,23 +81,26 @@ export function SplitZeile({
           <input {...control} className="amount" inputMode="decimal" value={row.net} placeholder="0,00" onChange={(e) => update({ net: e.target.value })} />
         )}
       </Field>
-      <Field label={`Privatanteil Zeile ${index + 1}`} hint={anteilText} error={error("privatanteil", row.key)}>
-        {(control) => (
-          <input
-            {...control}
-            className="amount"
-            inputMode="numeric"
-            value={row.privateShare}
-            placeholder={`${vorschau.vorgabe} %`}
-            onChange={(e) => update({ privateShare: e.target.value })}
-          />
-        )}
-      </Field>
       {remove && (
         <button type="button" className="btn btn-ghost btn-icon btn-danger" aria-label={`Zeile ${index + 1} der Aufteilung entfernen`} onClick={remove}>
           <Icon name="close" size={16} />
         </button>
       )}
+      <div className="document-split-nebenzeile">
+        <Field label={`Privatanteil Zeile ${index + 1}`} hint={anteilText} error={error("privatanteil", row.key)}>
+          {(control) => (
+            <input
+              {...control}
+              className="amount"
+              inputMode="numeric"
+              value={row.privateShare}
+              // Die Vorgabe der Firmendaten ist ein Platzhalter, kein Wert (#2274); leer heißt: sie gilt beim Speichern
+              placeholder={vorschau.vorgabe > 0 ? `${vorschau.vorgabe} %` : undefined}
+              onChange={(e) => update({ privateShare: e.target.value })}
+            />
+          )}
+        </Field>
+      </div>
       <EigenesKontoWahl
         accounts={ownAccounts}
         category={row.category}

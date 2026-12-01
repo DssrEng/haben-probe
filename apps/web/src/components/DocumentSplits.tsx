@@ -254,7 +254,8 @@ export function DocumentSplits({
       <legend style={{ fontWeight: 600, fontSize: 16, padding: 0, marginBottom: 4 }}>Aufteilung auf Kategorien</legend>
       <p id="split-hint" className="small muted" style={{ margin: 0 }}>
         Netto je Zeile; zusammen ergibt jeder Steuersatz das Netto des Belegs. Die {taxLabel} verteilt Haben anteilig, den Rundungscent bekommt die größte
-        Zeile. Der Privatanteil wird je Zeile aus den Firmendaten vorbelegt, vom Brutto gerundet und beim Speichern als Entnahme abgespalten.
+        Zeile. Der Privatanteil steht je Zeile in der eingerückten Zeile darunter: Sein Platzhalter zeigt die Vorgabe der Firmendaten, die beim Speichern gilt,
+        solange nichts eingetragen ist; gerechnet wird vom Brutto, beim Speichern entsteht die Entnahme.
       </p>
       {rows.map((row, index) => (
         <SplitZeile
@@ -266,7 +267,6 @@ export function DocumentSplits({
           tax={geteilt ? (geteilt.zeilen[geteilt.stellen[index]!]?.tax ?? null) : null}
           vorschau={vorschauFuer(index, parseEuro(row.net || "0"), allocated?.[index]?.tax ?? null, geteilt, anteile[index]!, vorgabe(row.category))}
           taxLabel={taxLabel}
-          vorgabe={vorgabe}
           error={error}
           update={(patch) => update(row.key, patch)}
           // Eine Aufteilung braucht zwei Zeilen: An ihnen fehlt „Entfernen“ (DESIGN.md, Gesperrte Knöpfe)
