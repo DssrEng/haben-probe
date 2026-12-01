@@ -6,6 +6,7 @@ import { copyText } from "../lib/zwischenablage.ts";
 import { ROLLEN_LABEL } from "../lib/rollen.ts";
 import { createPasswordLinkFn, revokePasswordLinkFn, type getZugaenge } from "../server/functions/zugang.ts";
 import { Field } from "./Field.tsx";
+import { type ActionMenuItem, MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import { Status, Tag } from "./Status.tsx";
 
 type Account = Extract<Awaited<ReturnType<typeof getZugaenge>>, { mode: "lokal" }>["accounts"][number];
@@ -27,8 +28,8 @@ function useFokusDanach(busy: boolean) {
 }
 
 /**
- * Ein Zugang mit Rolle, Merkmalen und letzter Anmeldung; bei der Steuerberatung mit Link für ein neues Passwort (#2300),
- * Passwort zulassen, Sperren und Entfernen
+ * Ein Zugang mit Rolle, Merkmalen und letzter Anmeldung; bei der Steuerberatung mit dem Menü `⋯` (Link für ein neues
+ * Passwort, #2300, Passwort zulassen, Sperren, Entfernen) und darunter einem offenen Link
  */
 export function ZugangZeile({
   account,
@@ -51,8 +52,7 @@ export function ZugangZeile({
   const router = useRouter();
   const createLink = useServerFn(createPasswordLinkFn);
   const revokeLink = useServerFn(revokePasswordLinkFn);
-  const sperre = useRef<HTMLButtonElement>(null);
-  const neuerLink = useRef<HTMLButtonElement>(null);
+  const menuKnopf = useRef<HTMLButtonElement>(null);
   const linkFeld = useRef<HTMLInputElement>(null);
   const fokusDanach = useFokusDanach(busy);
   /** Der eben erzeugte Link; Haben zeigt ihn nur jetzt */
@@ -60,7 +60,8 @@ export function ZugangZeile({
   const zulassenId = useId();
   const linkId = useId();
   const steuerberatung = account.role === "steuerberatung";
-  const offen = erzeugt ?? link;
+  // Sperren zieht den Link zurück; auch der eben erzeugte steht dann nicht mehr da
+  const offen = account.lockedAt ? undefined : (erzeugt ?? link);
 
   const linkErzeugen = () =>
     void run(async () => {
@@ -74,20 +75,20 @@ export function ZugangZeile({
       await revokeLink({ data: account.id });
       setErzeugt(null);
       await router.invalidate();
-      fokusDanach(neuerLink);
+      fokusDanach(menuKnopf);
     }, `Link für ${account.name} zurückgezogen.`);
 
   return (
     <div className="history-row">
       <Angaben account={account} zulassenId={zulassenId} />
       {steuerberatung && (
-        <Knoepfe
+        <Aktionen
           account={account}
           busy={busy}
-          refs={{ sperre, neuerLink }}
+          menuKnopf={menuKnopf}
           beschreibung={{ zulassen: zulassenId, link: offen ? linkId : undefined }}
           onLink={linkErzeugen}
-          onZulassen={() => act(account.id, "passwortErlauben", `${account.name} kann sich wieder mit Passwort anmelden.`, () => fokusDanach(sperre))}
+          onZulassen={() => act(account.id, "passwortErlauben", `${account.name} kann sich wieder mit Passwort anmelden.`, () => fokusDanach(menuKnopf))}
           act={act}
           onRemove={onRemove}
         />
@@ -110,10 +111,10 @@ export function ZugangZeile({
   );
 }
 
-/** Name, Rolle, Merkmale und letzte Anmeldung; bei „nur Passkey“ der Satz, wann welcher der beiden Knöpfe hilft */
+/** Name, Rolle, Merkmale und letzte Anmeldung; bei „nur Passkey“ der Satz, wann welcher Punkt hilft. Schrumpft, damit `⋯` auch am Handy daneben bleibt */
 function Angaben({ account, zulassenId }: { account: Account; zulassenId: string }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: "1 1 0" }}>
       <span style={{ fontWeight: 500, overflowWrap: "anywhere" }}>
         {account.name} {account.role && <Tag>{ROLLEN_LABEL[account.role]}</Tag>} {account.passwordLoginDisabledAt && <Tag>nur Passkey</Tag>}{" "}
         {account.lockedAt && (
@@ -136,13 +137,15 @@ function Angaben({ account, zulassenId }: { account: Account; zulassenId: string
 }
 
 /**
- * Knöpfe eines Zugangs der Steuerberatung: zuerst der, der „nur Passkey“ löst, dann Link, Sperren bzw. Freigeben, Entfernen.
- * `beschreibung.link` ist gesetzt, solange ein Link offen ist, den ein neuer ersetzen würde.
+ * Menü `⋯` am Ende der Zeile eines Zugangs der Steuerberatung (Thomas, #2300): Mit Link, Passwort zulassen, Sperren und
+ * Entfernen brach die Zeile auch am Laptop unter die Angaben um. Zuerst der Punkt, der „nur Passkey“ löst, „Entfernen“ nach
+ * einer Linie und mit Rückfrage. Ein Punkt schließt das Menü mit dem Fokus auf dem Knopf; `beschreibung.link` ist gesetzt,
+ * solange ein Link offen ist, den ein neuer ersetzen würde.
  */
-function Knoepfe({
+function Aktionen({
   account,
   busy,
-  refs,
+  menuKnopf,
   beschreibung,
   onLink,
   onZulassen,
@@ -151,70 +154,44 @@ function Knoepfe({
 }: {
   account: Account;
   busy: boolean;
-  refs: { sperre: RefObject<HTMLButtonElement | null>; neuerLink: RefObject<HTMLButtonElement | null> };
+  menuKnopf: RefObject<HTMLButtonElement | null>;
   beschreibung: { zulassen: string; link: string | undefined };
   onLink: () => void;
   onZulassen: () => void;
   act: Aktion;
   onRemove: () => void;
 }) {
+  const items = menuPunkte(account, busy, beschreibung, {
+    zulassen: onZulassen,
+    link: onLink,
+    sperren: () => act(account.id, "sperren", `${account.name} gesperrt.`),
+    freigeben: () => act(account.id, "entsperren", `${account.name} wieder freigegeben.`),
+    entfernen: onRemove,
+  });
+  return <MoreActionsMenu label={`Aktionen für ${account.name}`} ghost triggerRef={menuKnopf} items={items} />;
+}
+
+/** Die Punkte des Menüs je Zustand des Zugangs; ohne die Handler zu kennen prüfbar */
+export function menuPunkte(
+  account: Pick<Account, "lockedAt" | "passwordLoginDisabledAt">,
+  busy: boolean,
+  beschreibung: { zulassen: string; link: string | undefined },
+  aktion: Record<"zulassen" | "link" | "sperren" | "freigeben" | "entfernen", () => void>,
+): ActionMenuItem[] {
   const nurPasskey = account.passwordLoginDisabledAt !== null;
-  return (
-    <div className="actions">
-      {nurPasskey && (
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          aria-label={`Passwort zulassen für ${account.name}`}
-          aria-describedby={beschreibung.zulassen}
-          // Der Knopf verschwindet danach; der Fokus bleibt in der Zeile
-          onClick={onZulassen}
-        >
-          Passwort zulassen
-        </button>
-      )}
-      {!account.lockedAt && (
-        <button
-          ref={refs.neuerLink}
-          type="button"
-          className="btn"
-          disabled={busy}
-          aria-label={`Link für neues Passwort für ${account.name}`}
-          aria-describedby={[nurPasskey ? beschreibung.zulassen : "", beschreibung.link ?? ""].filter(Boolean).join(" ") || undefined}
-          onClick={onLink}
-        >
-          Link für neues Passwort
-        </button>
-      )}
-      {account.lockedAt ? (
-        <button
-          ref={refs.sperre}
-          type="button"
-          className="btn"
-          disabled={busy}
-          aria-label={`Zugang ${account.name} freigeben`}
-          onClick={() => act(account.id, "entsperren", `${account.name} wieder freigegeben.`)}
-        >
-          Freigeben
-        </button>
-      ) : (
-        <button
-          ref={refs.sperre}
-          type="button"
-          className="btn"
-          disabled={busy}
-          aria-label={`Zugang ${account.name} sperren`}
-          onClick={() => act(account.id, "sperren", `${account.name} gesperrt.`)}
-        >
-          Sperren
-        </button>
-      )}
-      <button type="button" className="btn btn-danger" disabled={busy} aria-label={`Zugang ${account.name} entfernen`} onClick={onRemove}>
-        Entfernen
-      </button>
-    </div>
+  const items: ActionMenuItem[] = [];
+  if (nurPasskey) items.push({ key: "zulassen", label: "Passwort zulassen", disabled: busy, beschreibung: beschreibung.zulassen, onSelect: aktion.zulassen });
+  if (!account.lockedAt) {
+    const zu = [nurPasskey ? beschreibung.zulassen : "", beschreibung.link ?? ""].filter(Boolean).join(" ");
+    items.push({ key: "link", label: "Link für neues Passwort", disabled: busy, beschreibung: zu || undefined, onSelect: aktion.link });
+  }
+  items.push(
+    account.lockedAt
+      ? { key: "freigeben", label: "Freigeben", disabled: busy, onSelect: aktion.freigeben }
+      : { key: "sperren", label: "Sperren", disabled: busy, onSelect: aktion.sperren },
+    { key: "entfernen", label: "Entfernen", trenner: true, disabled: busy, onSelect: aktion.entfernen },
   );
+  return items;
 }
 
 /** Was „Link kopieren“ ansagt, je Ausgang */

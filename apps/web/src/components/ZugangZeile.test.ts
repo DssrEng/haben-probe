@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../server/functions/zugang.ts", () => ({ createPasswordLinkFn: vi.fn(), revokePasswordLinkFn: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: vi.fn() }) }));
-const { PasswortLink, ZugangZeile } = await import("./ZugangZeile.tsx");
+const { menuPunkte, PasswortLink, ZugangZeile } = await import("./ZugangZeile.tsx");
 
 type Props = Parameters<typeof ZugangZeile>[0];
 const kanzlei: Props["account"] = {
@@ -31,44 +31,64 @@ const render = (props: Partial<Props>) =>
       ...props,
     }),
   );
-const knoepfe = (html: string) => [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(([, text]) => text);
+const knoepfe = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, inhalt]) => inhalt!.replace(/<[^>]*>/g, ""));
 
-/** Wert eines Attributs am ersten Knopf mit diesem Text */
-const attr = (html: string, knopf: string, name: string) =>
-  html.match(new RegExp(`<button([^>]*)>${knopf}</button>`))?.[1]?.match(new RegExp(`${name}="([^"]*)"`))?.[1];
 /** Text des Elements mit dieser ID */
 const textVon = (html: string, id: string) => html.match(new RegExp(`id="${id}"[^>]*>(.*?)</span>`))?.[1];
 
+const leer = () => {};
+const handler = { zulassen: leer, link: leer, sperren: leer, freigeben: leer, entfernen: leer };
+const punkte = (account: Partial<Props["account"]>, link?: string, busy = false) =>
+  menuPunkte({ ...kanzlei, ...account }, busy, { zulassen: "z", link }, handler).map(({ key, label, trenner, disabled, beschreibung }) => ({
+    key,
+    label,
+    trenner,
+    disabled,
+    beschreibung,
+  }));
+
 describe("Link für ein neues Passwort unter Zugänge (#2300)", () => {
-  it("steht nur beim ungesperrten Zugang der Steuerberatung; Sperren und Freigeben nennen den Zugang", () => {
-    expect(knoepfe(render({}))).toEqual(["Link für neues Passwort", "Sperren", "Entfernen"]);
-    expect(render({})).toContain('aria-label="Link für neues Passwort für Kanzlei Muster"');
-    expect(attr(render({}), "Sperren", "aria-label")).toBe("Zugang Kanzlei Muster sperren");
-    const gesperrt = render({ account: { ...kanzlei, lockedAt: new Date() } });
-    expect(knoepfe(gesperrt)).toEqual(["Freigeben", "Entfernen"]);
-    expect(attr(gesperrt, "Freigeben", "aria-label")).toBe("Zugang Kanzlei Muster freigeben");
+  it("die Zeile der Steuerberatung hat nur das Menü ⋯ mit dem Namen des Zugangs, der Inhaber keins", () => {
+    const html = render({});
+    expect(knoepfe(html)).toEqual([""]);
+    expect(html).toContain('aria-label="Aktionen für Kanzlei Muster"');
+    expect(html).toContain('aria-haspopup="menu"');
     expect(knoepfe(render({ account: { ...kanzlei, role: "inhaber" } }))).toEqual([]);
   });
 
-  it("bei „nur Passkey“: erst Passwort zulassen, und ein Satz sagt beiden Knöpfen, wann welcher hilft", () => {
-    const html = render({ account: { ...kanzlei, passwordLoginDisabledAt: new Date() } });
-    expect(knoepfe(html)).toEqual(["Passwort zulassen", "Link für neues Passwort", "Sperren", "Entfernen"]);
-    const id = attr(html, "Passwort zulassen", "aria-describedby")!;
-    expect(textVon(html, id)).toContain("gibt das bisherige Passwort wieder frei; weiß die Steuerberatung es nicht mehr, schick ihr einen Link");
-    expect(attr(html, "Link für neues Passwort", "aria-describedby")).toBe(id);
-    expect(attr(render({}), "Link für neues Passwort", "aria-describedby")).toBeUndefined();
+  it("Punkte des Menüs je Zustand: Link nur ungesperrt, bei „nur Passkey“ zuerst Passwort zulassen, Entfernen nach einer Linie", () => {
+    expect(punkte({}).map((p) => p.label)).toEqual(["Link für neues Passwort", "Sperren", "Entfernen"]);
+    expect(punkte({ lockedAt: new Date() }).map((p) => p.label)).toEqual(["Freigeben", "Entfernen"]);
+    expect(punkte({ passwordLoginDisabledAt: new Date() }).map((p) => p.label)).toEqual([
+      "Passwort zulassen",
+      "Link für neues Passwort",
+      "Sperren",
+      "Entfernen",
+    ]);
+    expect(punkte({}).find((p) => p.key === "entfernen")?.trenner).toBe(true);
+    expect(punkte({}, undefined, true).every((p) => p.disabled)).toBe(true);
   });
 
-  it("zeigt einen offenen Link als Zustand mit Frist und Zurückziehen; der Knopf sagt, dass ein neuer ihn ersetzt", () => {
+  it("die Punkte zeigen auf die Sätze: wann welcher der beiden hilft, und dass ein neuer Link den offenen ersetzt", () => {
+    expect(punkte({}).find((p) => p.key === "link")?.beschreibung).toBeUndefined();
+    expect(punkte({}, "l").find((p) => p.key === "link")?.beschreibung).toBe("l");
+    const nurPasskey = punkte({ passwordLoginDisabledAt: new Date() }, "l");
+    expect(nurPasskey.find((p) => p.key === "zulassen")?.beschreibung).toBe("z");
+    expect(nurPasskey.find((p) => p.key === "link")?.beschreibung).toBe("z l");
+    const html = render({ account: { ...kanzlei, passwordLoginDisabledAt: new Date() } });
+    expect(html).toContain("Passwort zulassen gibt das bisherige Passwort wieder frei; weiß die Steuerberatung es nicht mehr, schick ihr einen Link");
+  });
+
+  it("zeigt einen offenen Link als Zustand mit Frist und Zurückziehen, aber nicht den Link selbst; gesperrt nicht mehr", () => {
     const html = render({ link: { expiresAt: new Date("2026-12-03T10:00:00Z") } });
     expect(html).toMatch(/class="status status-info status-inline">.*Link für neues Passwort offen/);
-    const id = attr(html, "Link für neues Passwort", "aria-describedby")!;
-    expect(textVon(html, id)).toBe("gültig bis 03.12.2026, 11:00; ein neuer Link ersetzt ihn.");
-    expect(knoepfe(html)).toEqual(["Link für neues Passwort", "Sperren", "Entfernen", "Zurückziehen"]);
+    expect(html).toContain("gültig bis 03.12.2026, 11:00; ein neuer Link ersetzt ihn.");
+    expect(knoepfe(html)).toEqual(["", "Zurückziehen"]);
     expect(html).toContain('aria-label="Link für Kanzlei Muster zurückziehen"');
     expect(html).not.toContain("<input");
-    // Der Inhaber hat keinen Link
+    // Der Inhaber hat keinen Link, ein gesperrter Zugang keinen offenen mehr
     expect(render({ account: { ...kanzlei, role: "inhaber" }, link: { expiresAt: new Date() } })).not.toContain("Zurückziehen");
+    expect(render({ account: { ...kanzlei, lockedAt: new Date() }, link: { expiresAt: new Date() } })).not.toContain("Zurückziehen");
   });
 
   it("zeigt den eben erzeugten Link einmal zum Kopieren: Hinweis am Feld, erst Kopieren, dann Zurückziehen, Ansage vorbereitet", () => {

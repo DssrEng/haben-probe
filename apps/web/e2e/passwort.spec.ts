@@ -195,11 +195,18 @@ test("Link für neues Passwort: der Inhaber erzeugt ihn, die Steuerberatung setz
     await kanzleiSeite.getByRole("link", { name: "Später" }).click();
     await kanzleiSeite.waitForURL(/\/steuerberatung$/);
 
-    // Per Tastatur: Enter auf dem Knopf, danach hat das Feld mit dem Link den Fokus
+    // Per Tastatur: Enter auf „⋯“ öffnet das Menü mit dem Fokus auf dem ersten Punkt, Enter darauf erzeugt den Link, danach
+    // hat das Feld mit dem Link den Fokus
     await gehe(owner, "/einstellungen?bereich=sicherheit");
     const zeile = owner.locator(".history-row", { hasText: kanzlei.email }).filter({ hasText: "Steuerberatung" });
-    await expect(owner.locator(".history-row", { hasText: USER.email }).getByRole("button", { name: /Link für neues Passwort/ })).toHaveCount(0);
-    await zeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` }).focus();
+    await expect(owner.locator(".history-row", { hasText: USER.email }).getByRole("button", { name: /Aktionen für/ })).toHaveCount(0);
+    const menue = zeile.getByRole("button", { name: `Aktionen für ${kanzlei.name}` });
+    const neuerLink = zeile.getByRole("menuitem", { name: "Link für neues Passwort" });
+    await menue.focus();
+    await owner.keyboard.press("Enter");
+    await expect(neuerLink).toBeFocused();
+    expect(await axeVerstoesse(owner), "Zugänge mit offenem Menü").toEqual([]);
+    await expect(zeile.getByRole("menuitem")).toHaveText(["Link für neues Passwort", "Sperren", "Entfernen"]);
     await owner.keyboard.press("Enter");
     const feld = zeile.getByRole("textbox", { name: `Link für ein neues Passwort für ${kanzlei.name}` });
     await expect(feld).toBeFocused();
@@ -217,15 +224,16 @@ test("Link für neues Passwort: der Inhaber erzeugt ihn, die Steuerberatung setz
     expect(await owner.evaluate(() => navigator.clipboard.readText())).toBe(link);
 
     // Ein zweiter Link macht den ersten ungültig, „Kopiert“ gilt nicht für ihn; Zurückziehen entwertet auch den zweiten,
-    // der Fokus geht zurück auf den Knopf
-    await zeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` }).click();
+    // der Fokus geht zurück auf „⋯“
+    await menue.click();
+    await neuerLink.click();
     await expect(feld).not.toHaveValue(link);
     await expect(kopieren).toBeVisible();
     await expect(zeile.getByRole("status")).toHaveText("");
     const zweiter = await feld.inputValue();
     await zeile.getByRole("button", { name: `Link für ${kanzlei.name} zurückziehen` }).click();
     await expect(owner.getByText(`Link für ${kanzlei.name} zurückgezogen.`)).toBeVisible();
-    await expect(zeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` })).toBeFocused();
+    await expect(menue).toBeFocused();
     await expect(feld).toHaveCount(0);
     const neuSeite = await fremd.newPage();
     for (const ungueltig of [link, zweiter]) {
@@ -234,13 +242,15 @@ test("Link für neues Passwort: der Inhaber erzeugt ihn, die Steuerberatung setz
     }
 
     // Dritter Link: offen nach dem Neuladen, nur noch mit Frist
-    await zeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` }).click();
+    await menue.click();
+    await neuerLink.click();
     const dritter = await feld.inputValue();
     await owner.reload();
     await expect(zeile).toContainText("Link für neues Passwort offen");
-    await expect(zeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` })).toHaveAccessibleDescription(
-      /^gültig bis .*; ein neuer Link ersetzt ihn\.$/,
-    );
+    await menue.click();
+    await expect(neuerLink).toHaveAccessibleDescription(/^gültig bis .*; ein neuer Link ersetzt ihn\.$/);
+    await owner.keyboard.press("Escape");
+    await expect(menue).toBeFocused();
     await expect(feld).toHaveCount(0);
 
     // Die Steuerberatung setzt das Passwort, am Handy im dunklen Modus
@@ -292,7 +302,8 @@ test("Link für neues Passwort: der Inhaber erzeugt ihn, die Steuerberatung setz
     const ohnePage = await ohne.newPage();
     await gehe(ohnePage, "/einstellungen?bereich=sicherheit");
     const ohneZeile = ohnePage.locator(".history-row", { hasText: kanzlei.email }).filter({ hasText: "Steuerberatung" });
-    await ohneZeile.getByRole("button", { name: `Link für neues Passwort für ${kanzlei.name}` }).click();
+    await ohneZeile.getByRole("button", { name: `Aktionen für ${kanzlei.name}` }).click();
+    await ohneZeile.getByRole("menuitem", { name: "Link für neues Passwort" }).click();
     await ohneZeile.getByRole("button", { name: "Link kopieren" }).click();
     await expect(ohneZeile.getByRole("status")).toHaveText(
       "Der Browser lässt nicht in die Zwischenablage schreiben. Der Link ist markiert; kopiere ihn von Hand.",
@@ -301,6 +312,23 @@ test("Link für neues Passwort: der Inhaber erzeugt ihn, die Steuerberatung setz
     await ohneZeile.getByRole("button", { name: `Link für ${kanzlei.name} zurückziehen` }).click();
     await expect(ohneZeile).not.toContainText("Link für neues Passwort offen");
     await ohne.close();
+
+    // Sperren zieht einen offenen Link zurück, nach dem Freigeben steht er nicht wieder da (Thomas)
+    await menue.click();
+    await neuerLink.click();
+    const vierter = await feld.inputValue();
+    await menue.click();
+    await zeile.getByRole("menuitem", { name: "Sperren" }).click();
+    await expect(zeile).toContainText("Gesperrt");
+    await expect(feld).toHaveCount(0);
+    await expect(zeile).not.toContainText("Link für neues Passwort offen");
+    await menue.click();
+    await expect(zeile.getByRole("menuitem")).toHaveText(["Freigeben", "Entfernen"]);
+    await zeile.getByRole("menuitem", { name: "Freigeben" }).click();
+    await expect(zeile).not.toContainText("Gesperrt");
+    await expect(zeile).not.toContainText("Link für neues Passwort offen");
+    await gehe(kanzleiSeite, vierter);
+    await expect(kanzleiSeite.getByRole("heading", { name: "Link ungültig" })).toBeVisible();
 
     // Der Link gilt nur einmal
     await gehe(kanzleiSeite, dritter);
