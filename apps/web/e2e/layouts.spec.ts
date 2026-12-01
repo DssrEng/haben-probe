@@ -174,7 +174,7 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
     await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
     // Mehrere Schnitte auf einmal; eine kaputte Datei hält die anderen nicht auf
     const nachHochladen = schriften().locator(".banner").last();
-    await expect(nachHochladen).toContainText("Hochgeladen: Testschrift A Regular, Testschrift A Italic, Testschrift A SemiBold");
+    await expect(nachHochladen).toContainText("Hochgeladen: Testschrift A Regular, Testschrift A Italic, Testschrift A SmBld SemiBold");
     await expect(nachHochladen).toContainText("Nicht hochgeladen: kaputt.ttf");
     await expect(schriften().getByRole("listitem").filter({ hasText: "Testschrift-Italic.ttf" })).toBeVisible();
     // Ohne Italic findet das Layout die Familie weiter; die Rückfrage beim Löschen von Regular nennt es deshalb erst danach

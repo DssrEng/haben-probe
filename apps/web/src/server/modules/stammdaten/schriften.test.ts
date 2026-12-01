@@ -34,7 +34,8 @@ describe.skipIf(!testDatabaseUrl || !hasPoppler)("Eigene Schriften (Postgres)", 
 
   it("speichert Familie und Schnitt aus der Datei und hält die Datei aus dem Protokoll", async () => {
     const font = await hochladen(testschrift({ schnitt: "SemiBold" }));
-    expect(font).toMatchObject({ family: TESTSCHRIFT_FAMILIE, style: "SemiBold", embeddingRestricted: false });
+    // Familie wie Typst sie findet: Name-ID 1 („… SmBld“), nicht die typografische (ID 16)
+    expect(font).toMatchObject({ family: `${TESTSCHRIFT_FAMILIE} SmBld`, style: "SemiBold", embeddingRestricted: false });
     expect(await schriften.listFonts()).toEqual([expect.objectContaining({ id: font.id, filename: "Testschrift-Regular.ttf" })]);
     const [audit] = await sql`select actor, action, new_value from audit_log where table_name = 'custom_fonts' and row_id = ${font.id}`;
     expect(audit).toMatchObject({ actor, action: "INSERT" });
