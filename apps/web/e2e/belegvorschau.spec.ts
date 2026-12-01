@@ -3,6 +3,7 @@ import { hasPdftoppm, textPdf } from "../src/server/modules/belege/test-text-pdf
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse, bestaetigen } from "./einrichtung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
+import { bilder } from "./warten.ts";
 
 /** Vorschaubild je Zeile in Beleg- und Rechnungsliste und das Fenster dazu (#2253) */
 
@@ -93,6 +94,22 @@ test("Belege: Ein unlesbares PDF zeigt auch nach dem Neuladen das Symbol statt e
   await expect(knopf(page, name).locator("img")).toHaveCount(0);
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await loeschen(page);
+});
+
+test("Belege: Gleich nach Esc wieder geöffnet, bleibt das Fenster offen", async ({ page }) => {
+  const [, neu] = DATEIEN;
+  await page.goto("/belege");
+  await page.waitForLoadState("networkidle");
+  await knopf(page, neu).click();
+  await expect(page.getByRole("dialog", { name: neu })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(knopf(page, neu)).toBeFocused();
+  // Der Fokus steht schon wieder auf dem Bild, während das Blatt noch hinausfährt
+  await page.keyboard.press("Enter");
+  // Erst wenn keine Fahrt mehr läuft, steht fest, ob das Blatt geblieben ist
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await bilder(page);
+  await expect(page.getByRole("dialog", { name: neu })).toBeVisible();
 });
 
 test("Rechnungen: Fenster mit Rechnungsdaten, am Handy bedienbar", async ({ page }) => {

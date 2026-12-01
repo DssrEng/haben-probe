@@ -27,10 +27,14 @@ export function VorschauKnopf({ quelle, name, onOeffnen }: { quelle: VorschauQue
 export function useVorschauFenster() {
   const [offen, setOffen] = useState<string | null>(null);
   const ausloeser = useRef<HTMLButtonElement | null>(null);
+  // Jedes Öffnen bekommt einen neuen Dialog, wie in DocumentPreview: Der alte fährt vielleicht noch hinaus
+  const [lauf, setLauf] = useState(0);
   return {
     offen,
+    lauf,
     oeffnen: (id: string, knopf: HTMLButtonElement) => {
       ausloeser.current = knopf;
+      setLauf((n) => n + 1);
       setOffen(id);
     },
     zeigen: setOffen,
@@ -105,6 +109,7 @@ export function DokumentFenster({
   const weiter = naechster(ids, id);
   return (
     <PreviewDialog
+      key={fenster.lauf}
       label={titel}
       caption={`${ids.indexOf(id) + 1} von ${ids.length}`}
       onClosing={fenster.fokusZurueck}
