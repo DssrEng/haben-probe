@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { BankError } from "./bank-error.ts";
 import { documentOpen, invoiceOpen, paidTaxShares } from "@haben/core";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { openBooks } from "../buchhaltung/index.ts";
@@ -13,6 +13,7 @@ import { type LockedTransaction, lockTransaction } from "./payment-booking.ts";
 import { settledOn } from "./settled-amounts.ts";
 import { bookWriteOff } from "./write-offs.ts";
 import { restMixeNachKorrekturen } from "./offene-posten.ts";
+import { offeneKorrekturen } from "./ausbuchbarer-rest.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 
 export const restSchema = z.object({
@@ -87,15 +88,7 @@ async function allocateWithCorrectionsAndSkonto(
     throw new BankError(`Rechnung ${invoice.number} ist schon teilweise bezahlt; Skonto gibt es nur auf den ganzen Betrag.`);
   // Alle offenen Korrekturen der Rechnung, nicht eine Auswahl: Eine übergangene bliebe offen, und ihre spätere Erstattung
   // minderte das Entgelt neben dem Skonto ein zweites Mal
-  const rows = await tx
-    .select()
-    .from(schema.invoices)
-    .where(and(eq(schema.invoices.correctsId, invoice.id), eq(schema.invoices.kind, "korrektur"), eq(schema.invoices.status, "final")));
-  const parts: Part[] = [];
-  for (const row of rows) {
-    const open = invoiceOpen({ ...row, paid: await settledOn(tx, "invoice_id", row.id), cancelled: false });
-    if (open < 0) parts.push({ kind: "invoice", invoiceId: row.id, amount: open });
-  }
+  const parts: Part[] = (await offeneKorrekturen(invoice.id, tx)).map((k) => ({ kind: "invoice", invoiceId: k.id, amount: k.open }));
   const gewaehlt = new Set(korrekturen);
   if (parts.length !== gewaehlt.size || parts.some((p) => p.kind === "invoice" && !gewaehlt.has(p.invoiceId))) {
     throw new BankError("Die gewählten Korrekturen passen nicht zu den offenen Korrekturen der Rechnung. Bitte die Ansicht neu laden.");

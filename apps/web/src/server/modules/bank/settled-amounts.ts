@@ -6,7 +6,7 @@ import { db, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTotalsById, mixeNachVerrechnungen, invoicePaymentGroup, paidByTarget } from "../rechnungen/index.ts";
 
 /** Erledigter Betrag einer Rechnung bzw. eines Belegs innerhalb einer Transaktion (nach dem Sperren) */
-export async function settledOn(tx: Tx, column: "invoice_id" | "document_id", id: string): Promise<number> {
+export async function settledOn(tx: Db | Tx, column: "invoice_id" | "document_id", id: string): Promise<number> {
   const ids = column === "invoice_id" ? await invoicePaymentGroup(id, tx) : [id];
   const paid = await paidByTarget(column, ids, tx);
   return ids.reduce((sum, target) => sum + (paid.get(target) ?? 0), 0);

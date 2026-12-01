@@ -640,6 +640,8 @@ Zahlt der Kunde später doch, hebst du die Ausbuchung nach einer Rückfrage mit 
 
 Eine ausgebuchte Rechnung lässt sich erst stornieren, wenn die Ausbuchung aufgehoben ist; sonst minderte das Storno die Umsatzsteuer ein zweites Mal. Eine Rechnungskorrektur mindert die Rechnung höchstens bis auf den ausgebuchten Teil (Zeile „Bedingung“ unter [Storno und Rechnungskorrektur](#storno-und-rechnungskorrektur)).
 
+Umgekehrt gilt dasselbe: Steht eine festgeschriebene Korrektur noch offen, also nicht erstattet und nicht [verrechnet](#verrechnen-ohne-zahlung), lassen sich Skonto und Forderungsausfall zusammen höchstens bis auf den Stand nach der Korrektur ausbuchen. Bei einer Rechnung über 119,00 € mit einer offenen Korrektur über −11,90 € sind das 107,10 €. Die Korrektur hat das Entgelt schon gemindert (§ 17 Abs. 1 UStG), der Forderungsausfall (§ 17 Abs. 2 Nr. 1 UStG) darf es nicht noch einmal mindern. **Rest ausbuchen** zeigt dann „Nach Korrekturen“ mit diesem Betrag und belegt ihn vor; mehr weist Haben mit dem möglichen Betrag ab. Die Ausbuchung verteilt sich auf den Rest je Steuersatz nach der Korrektur. Hat eine Korrektur einen Steuersatz, den die Rechnung nicht hat, verrechnest du sie zuerst.
+
 ## Verrechnen ohne Zahlung
 
 Eine offene Rechnung und die Kundenkorrektur zu ihr lassen sich ohne Geldfluss gegeneinander ausgleichen. Auf der Seite der festgeschriebenen Rechnung steht dafür der Abschnitt **Verrechnung** mit **Mit der Korrektur verrechnen**: die Korrektur wählen (angeboten werden nur offene Korrekturen derselben Rechnung), Datum, Betrag und einen Grund eintragen. Der Rechnungsbetrag bleibt stehen, offen ist danach nur noch der Rest; die Korrektur gilt als erledigt.
