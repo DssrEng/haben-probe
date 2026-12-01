@@ -112,6 +112,24 @@ test("Belege: Gleich nach Esc wieder geöffnet, bleibt das Fenster offen", async
   await expect(page.getByRole("dialog", { name: neu })).toBeVisible();
 });
 
+test("Belege: Fällt der gezeigte Beleg aus der Liste, kommt das Fenster nicht von selbst zurück", async ({ page }) => {
+  const [alt, neu] = DATEIEN;
+  await page.goto(`/belege?suche=${neu}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("navigation").getByRole("link", { name: "Belege", exact: true }).first().click();
+  await knopf(page, alt).click();
+  await expect(page.getByRole("dialog", { name: alt })).toBeVisible();
+
+  // Zurück: Die Suche der vorigen Adresse zeigt den Beleg nicht
+  await page.goBack();
+  await expect(knopf(page, alt)).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goForward();
+  await expect(knopf(page, alt)).toBeVisible();
+  await bilder(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("Rechnungen: Fenster mit Rechnungsdaten, am Handy bedienbar", async ({ page }) => {
   await page.setViewportSize(HANDY);
   await page.goto("/rechnungen");

@@ -106,7 +106,7 @@ export function BelegTabelle({
   rolle: string;
 }) {
   const kopf = { sort, dir };
-  const fenster = useVorschauFenster();
+  const fenster = useVorschauFenster(belege.map((b) => b.id));
   return (
     <div className="table">
       <div className="table-row head document-cols">

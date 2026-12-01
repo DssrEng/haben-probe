@@ -23,9 +23,13 @@ export function VorschauKnopf({ quelle, name, onOeffnen }: { quelle: VorschauQue
   );
 }
 
-/** Welcher Eintrag im Fenster steht; beim Schließen geht der Fokus zum Vorschaubild zurück, das es geöffnet hat */
-export function useVorschauFenster() {
+/**
+ * Welcher Eintrag im Fenster steht; beim Schließen geht der Fokus zum Vorschaubild zurück, das es geöffnet hat. Fällt er
+ * aus der Liste (`ids`), etwa durch „Zurück“ im Browser, ist das Fenster zu und kommt nicht von selbst wieder.
+ */
+export function useVorschauFenster(ids: string[]) {
   const [offen, setOffen] = useState<string | null>(null);
+  if (offen !== null && !ids.includes(offen)) setOffen(null);
   const ausloeser = useRef<HTMLButtonElement | null>(null);
   // Jedes Öffnen bekommt einen neuen Dialog, wie in DocumentPreview: Der alte fährt vielleicht noch hinaus
   const [lauf, setLauf] = useState(0);

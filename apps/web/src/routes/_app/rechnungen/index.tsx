@@ -32,7 +32,6 @@ function InvoicesPage() {
   const invoices = Route.useLoaderData();
   const rolle = Route.useRouteContext().user.role;
   const inhaber = rolle === "inhaber";
-  const fenster = useVorschauFenster();
   const { suche } = Route.useSearch();
   const [query, setQuery] = useState(suche ?? "");
   const [importing, setImporting] = useState(false);
@@ -54,6 +53,7 @@ function InvoicesPage() {
           ),
       )
     : invoices;
+  const fenster = useVorschauFenster(shown.map((invoice) => invoice.id));
   return (
     <>
       <div className="page-head">
