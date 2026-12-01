@@ -2740,17 +2740,17 @@
       "breakpoints": true
     },
     {
-      "idx": 389,
+      "idx": 391,
       "version": "7",
-      "when": 1796121410989,
-      "tag": "0389_sevdesk_anfangsbestand",
+      "when": 1796131231841,
+      "tag": "0391_sevdesk_anfangsbestand",
       "breakpoints": true
     },
     {
-      "idx": 390,
+      "idx": 392,
       "version": "7",
-      "when": 1796121414514,
-      "tag": "0390_sevdesk_anfangsbestand_trigger",
+      "when": 1796131234402,
+      "tag": "0392_sevdesk_anfangsbestand_trigger",
       "breakpoints": true
     }
   ]
