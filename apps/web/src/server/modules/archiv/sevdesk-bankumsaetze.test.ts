@@ -14,7 +14,8 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Bankumsätze (Postgres)", () => {
   let exportBank: typeof import("./export-legacy-bank.ts");
   let transactionsStatus = 200;
   // Das Hauptkonto bekommt eine echte IBAN, damit Haben es seinem Bankkonto zuordnen kann
-  const accounts = accountFixture.objects.map((a) => (a.id === "601" ? { ...a, iban: IBAN } : a));
+  const IBAN_605 = "DE02120300000000202051";
+  const accounts = accountFixture.objects.map((a) => (a.id === "601" ? { ...a, iban: IBAN } : a.id === "605" ? { ...a, iban: IBAN_605 } : a));
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -145,5 +146,23 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Bankumsätze (Postgres)", () => {
     // Ein ausgeschlossenes Konto führt Haben nicht: dann zählen wieder die Umsätze aus sevDesk
     await sql`update bank_accounts set excluded_at = now() where id = ${bank!.id}`;
     expect(await ids(2025)).toEqual(expect.arrayContaining(["7101", "7102", "7115"]));
+  });
+
+  it("führt den letzten Tag eines Abrufs nur, wenn der Abruf nach dem Tag lief, und nie Importe nach Beginn des Exports", async () => {
+    const ids = async (year: number, now?: Date) => {
+      const file = await exportBank.legacyBankFile(year, now);
+      return file ? [...new TextDecoder().decode(file.content as Uint8Array).matchAll(/;(71\d\d);\d+;sevDesk;/g)].map((m) => m[1]) : [];
+    };
+    const [konto] = await sql`insert into bank_accounts (name, iban) values ('Altkonto', ${IBAN_605}) returning id`;
+    // Abruf am 30.12. mittags bis einschließlich 30.12.: spätere Umsätze des Tages fehlten in Haben noch
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to, created_at)
+      values (${konto!.id}, 'abruf-mittags', ${"5".repeat(64)}, 'enablebanking', 0, 0, '2024-12-01', '2024-12-30', '2024-12-30T12:00:00+01:00')`;
+    expect(await ids(2024)).toContain("7108");
+    // Ein Abruf am Folgetag deckt den 30.12. ganz ab
+    const [spaeter] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to, created_at)
+      values (${konto!.id}, 'abruf-folgetag', ${"6".repeat(64)}, 'enablebanking', 0, 0, '2024-12-01', '2024-12-30', '2024-12-31T09:00:00+01:00') returning created_at`;
+    expect(await ids(2024)).not.toContain("7108");
+    // Ein Export, der vor diesem Abruf begann, sieht ihn nicht: Haben-Teil und Altbestand haben denselben Stand
+    expect(await ids(2024, new Date(spaeter!.created_at.getTime() - 1000))).toContain("7108");
   });
 });
