@@ -932,6 +932,10 @@ export const mailSettings = pgTable(
     fromName: text("from_name").notNull().default(""),
     /** Antwortadresse (Reply-To) aller Mails, wenn Antworten nicht an `from_address` gehen sollen; leer: keine (#2045) */
     replyTo: text("reply_to").notNull().default(""),
+    /** SMTP: Ordner im eigenen Postfach, in den Haben jede gesendete Mail per IMAP legt; leer: keine Ablage (#2326) */
+    sentFolder: text("sent_folder").notNull().default(""),
+    /** IMAP-Server für die Ablage; leer: der SMTP-Server mit „imap.“ statt „smtp.“ (imapHostFor in mail/ablage.ts) */
+    imapHost: text("imap_host").notNull().default(""),
     /** Empfänger der Erinnerungen */
     reminderTo: text("reminder_to").notNull(),
     remindersEnabled: boolean("reminders_enabled").notNull().default(true),
@@ -1068,6 +1072,10 @@ export const mailLog = pgTable("mail_log", {
   subject: text("subject").notNull(),
   ok: boolean("ok").notNull(),
   error: text("error"),
+  /** Ordner im eigenen Postfach, in dem die gesendete Mail abgelegt ist (#2326); null: keine Ablage */
+  sentFolder: text("sent_folder"),
+  /** Warum die Ablage nicht gelang; die Mail ist trotzdem gesendet (`ok`) */
+  sentFolderError: text("sent_folder_error"),
   /** Fristen-ID und Tage vorher, z. B. ustva-2026-09:7 */
   reminderKeys: text("reminder_keys").array().notNull().default(sql`'{}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2503,6 +2511,12 @@ export const documents = pgTable(
      */
     teilleistungen13b: boolean("teilleistungen_13b").notNull().default(false),
     /**
+     * Der eigene Satz des Belegs (#696, ein Satz außer 19, 7 und 0 %) ist der Durchschnittssatz eines Land- oder Forstwirts
+     * nach § 24 UStG: ausdrückliche Bestätigung, ohne die Haben ihn nicht als Vorsteuer bucht (Abgrenzung zu ausländischer
+     * Umsatzsteuer). Ohne eigenen Satz bedeutungslos.
+     */
+    averageTaxRateApplies: boolean("average_tax_rate_applies").notNull().default(false),
+    /**
      * § 13b (eu, drittland) oder innergemeinschaftlicher Erwerb (ig_erwerb, § 1a UStG): Die Steuer schuldest du selbst.
      * Die Beträge tragen die selbst berechnete Steuer, gezahlt wird nur netto (gross = net).
      */
@@ -3886,6 +3900,10 @@ export type SevdeskExportProgress = {
   apiYears: number[];
   /** Belege in diesen Jahren */
   inApiYears: number;
+  /** Über die API geholt, ohne Belegbilder: nur ZIP-Datei und Buchungsstapel, keine Belege (#472) */
+  nurStapel?: boolean;
+  /** SHA-256 der geprüften ZIP-Datei; Übernehmen nimmt nur genau diese Vorschau */
+  pruefsumme?: string;
   /** ZIP liegt schon im Archiv (gleiche Prüfsumme) */
   zipArchived: boolean;
   /** Stapel des Exports: schon im Archiv (gleiche Prüfsumme), Zeitraum schon von einem anderen Stapel belegt, oder neu */
@@ -3945,6 +3963,8 @@ export type LexofficeImportProgress = {
   sevdeskArticles?: { imported: number; linked: number; known: number };
   /** sevDesk: Dateistand der Belege dieses Laufs nach den Zuständen in legacy_file_states (#345) */
   sevdeskFiles?: { ohneDatei: number; abrufFehlgeschlagen: number; anhangFehlt: number; nachgeladen: number };
+  /** sevDesk: Bankumsätze aller Konten ins Archiv (legacy_bank_transactions), neu und schon früher abgerufen (#472) */
+  sevdeskBank?: { imported: number; known: number; accounts: number };
 };
 
 /** Abrufe über die API; der Fortschritt wird während des Laufs fortgeschrieben. */
@@ -4235,6 +4255,46 @@ export const legacyVoucherPayments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("legacy_voucher_payments_source_external").on(t.source, t.externalId), index("legacy_voucher_payments_voucher").on(t.voucherId)],
+);
+
+/**
+ * Bankumsätze der bisherigen Buchhaltung (sevDesk: GET /CheckAccountTransaction), alle Konten, auch ohne Zuordnung zu einem
+ * Beleg. Nur Archiv: keine Buchung und kein Umsatz im Bankabgleich (#472). Nur anhängen; jeder Umsatz kommt einmal an, ein
+ * späterer Abruf ergänzt nur neue.
+ */
+export const legacyBankTransactions = pgTable(
+  "legacy_bank_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    importId: uuid("import_id")
+      .notNull()
+      .references(() => lexofficeImports.id),
+    source: text("source", { enum: LEGACY_SOURCES }).notNull(),
+    /** Kennung des Umsatzes in der Quelle */
+    externalId: text("external_id").notNull(),
+    accountId: text("account_id").notNull(),
+    accountName: text("account_name"),
+    /** Eigene IBAN, normalisiert; leer bei Kasse und Zahlungsdienst */
+    accountIban: text("account_iban"),
+    accountKind: text("account_kind", { enum: ["bank", "paypal", "offline"] }).notNull(),
+    currency: text("currency").notNull(),
+    /** Buchungstag bei der Bank */
+    date: date("date", { mode: "string" }).notNull(),
+    /** Wertstellung */
+    valueDate: date("value_date", { mode: "string" }),
+    amount: integer("amount").$type<Cents>().notNull(),
+    /** Gebühr des Umsatzes, etwa bei PayPal */
+    fee: integer("fee").$type<Cents>(),
+    status: text("status").notNull(),
+    counterpartyName: text("counterparty_name"),
+    counterpartyIban: text("counterparty_iban"),
+    purpose: text("purpose"),
+    /** Umbuchung zwischen zwei eigenen Konten: Kennung des Umsatzes auf der Gegenseite */
+    transferId: text("transfer_id"),
+    raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("legacy_bank_transactions_source_external").on(t.source, t.externalId), index("legacy_bank_transactions_date").on(t.date)],
 );
 
 /**
