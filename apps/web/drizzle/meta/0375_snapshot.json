@@ -1,5 +1,5 @@
 {
-  "id": "8f2bdccf-fd18-48c8-8098-acbb2a49a4e1",
+  "id": "f62b2a13-8bdf-459e-9acd-dd438aa1ba07",
   "prevId": "97aeb5d9-6a8a-422d-8e02-31f88162476b",
   "version": "7",
   "dialect": "postgresql",
@@ -6513,6 +6513,13 @@
           "notNull": true,
           "default": false
         },
+        "teilleistungen_13b": {
+          "name": "teilleistungen_13b",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "reverse_charge": {
           "name": "reverse_charge",
           "type": "text",
@@ -11327,7 +11334,7 @@
         },
         "invoices_corrects_original": {
           "name": "invoices_corrects_original",
-          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null or (\"invoices\".\"kind\" = 'korrektur' and \"invoices\".\"lexoffice_voucher_id\" is not null)"
+          "value": "\"invoices\".\"kind\" = 'rechnung' or \"invoices\".\"corrects_id\" is not null"
         }
       },
       "isRLSEnabled": false

@@ -30,8 +30,9 @@ export const LISTED_TYPES = new Set([...SALES, ...PURCHASES, ...CREDIT_NOTES, "s
 /**
  * Was weder Einnahme noch Ausgabe ist, ist kein offener Posten: Als Beleg übernommen, zählte etwa eine Privatentnahme bei der
  * Zahlung als Betriebsausgabe (§ 4 Abs. 1 Satz 2, § 12 Nr. 1 EStG), die Tilgung eines Darlehens ebenso. Die Zahlung ordnet man
- * im Bankabgleich der passenden Art zu. Wie im Abgleich (legacyNeutralKind) nach Rechtsform: Im Einzelunternehmen ist die
- * Gewerbesteuer Betriebsausgabe, in GmbH und UG sind Steuern vom Einkommen und das Konto des Gesellschafters neutral.
+ * im Bankabgleich der passenden Art zu. Wie im Abgleich (legacyNeutralKind) nach Rechtsform: In GmbH und UG sind Steuern vom
+ * Einkommen und das Konto des Gesellschafters neutral; im Einzelunternehmen ist die Gewerbesteuer keine Betriebsausgabe
+ * (§ 4 Abs. 5b EStG, siehe ownerTaxBlocker).
  */
 const NEUTRAL_REASONS: Record<LegacyNeutralKind, (direction: LegacyVoucher["direction"]) => string> = {
   privat: (direction) =>
