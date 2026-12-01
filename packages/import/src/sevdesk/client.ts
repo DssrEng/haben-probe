@@ -3,7 +3,6 @@ import { parseContentDispositionFilename } from "../lexoffice/client.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 import {
   listSchema,
-  sevAccountingContactSchema,
   sevAccountingTypeSchema,
   sevAssetSchema,
   sevBookkeepingVersionSchema,
@@ -27,7 +26,6 @@ import {
   sevVatReportSchema,
   sevTaxSetSchema,
   sevVoucherSchema,
-  type SevAccountingContact,
   type SevAccountingType,
   type SevAsset,
   type SevCheckAccount,
@@ -49,6 +47,7 @@ import {
   type SevVoucher,
   type SevVoucherPos,
 } from "./types.ts";
+import { type SevAccountingContact, sevAccountingContactSchema } from "./personenkonten.ts";
 
 export const SEVDESK_DEFAULT_BASE_URL = "https://my.sevdesk.de/api/v1";
 

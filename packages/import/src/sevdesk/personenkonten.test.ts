@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { mapSevPersonenkonten } from "./personenkonten.ts";
-import type { SevAccountingContact } from "./types.ts";
+import type { SevAccountingContact } from "./personenkonten.ts";
 
 const eintraege = (
   JSON.parse(readFileSync(new URL("../../test-fixtures/sevdesk/buchhaltung-1.0/accounting-contact.json", import.meta.url), "utf8")) as {

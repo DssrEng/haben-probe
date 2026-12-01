@@ -1,4 +1,22 @@
-import type { SevAccountingContact } from "./types.ts";
+import { z } from "zod";
+
+const sevId = z.union([z.string(), z.number()]);
+const sevNummer = z.union([z.string(), z.number()]).nullish();
+
+/**
+ * Debitor- bzw. Kreditornummer eines Kontakts (GET /AccountingContact). Je Kontakt höchstens ein Eintrag; ohne `contact`
+ * gehört er zu einem gelöschten Kontakt und nennt nur noch `contactName` (Version 1.0 belegt, test-fixtures/sevdesk).
+ * Steht hier statt in types.ts, damit diese Datei unter 400 Zeilen bleibt.
+ */
+export const sevAccountingContactSchema = z.looseObject({
+  id: sevId,
+  objectName: z.string().nullish(),
+  contact: z.looseObject({ id: sevId, objectName: z.string().nullish() }).nullish(),
+  contactName: z.string().nullish(),
+  debitorNumber: sevNummer,
+  creditorNumber: sevNummer,
+});
+export type SevAccountingContact = z.infer<typeof sevAccountingContactSchema>;
 
 /*
  * DATEV-Personenkonten aus sevDesk (GET /AccountingContact): Debitor- und Kreditornummer je Kontakt, damit ein
