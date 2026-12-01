@@ -63,6 +63,24 @@ describe("Zeilen des Editors (#2259)", () => {
     expect(nach(einzeln, 1, 3)).toBeNull();
   });
 
+  it("nimmt im Angebot eine Hauptposition mit ihrer Alternative als Block mit, in der Gruppe und allein (#358)", () => {
+    // Anfahrt | Website: Konzept, Konzept B (Alternative) + Zwischensumme | Reisekosten
+    const lines = [pos("Anfahrt"), pos("Konzept", "Website"), pos("Konzept B", null, true), pos("Reisekosten")];
+    const alternative = new Set(["Konzept B"]);
+    const zeilen = zeilenAus(lines);
+    const blocks = listBlocks(zeilen.length, (i) => zeilen[i]!.art === "position" && alternative.has(lines[zeilen[i]!.line]!.name));
+    const namen = (from: number, to: number) =>
+      linesAusZeilen(lines, verschiebeZeilen(zeilen, blocks, from, to))?.flatMap((l) => [
+        ...(l.heading !== null ? [`#${l.heading}`] : []),
+        l.name,
+        ...(l.subtotalAfter ? ["="] : []),
+      ]);
+    // Blöcke: Anfahrt, #Website, Konzept + Konzept B, =, Reisekosten; die Gruppe nach oben
+    expect(namen(1, 0)).toEqual(["#Website", "Konzept", "Konzept B", "=", "Anfahrt", "Reisekosten"]);
+    // Konzept mit Alternative aus der Gruppe nach unten hinter die Zwischensumme: Die Gruppe wäre leer, es bleibt
+    expect(linesAusZeilen(lines, verschiebeZeilen(zeilen, blocks, 2, 3))).toBeNull();
+  });
+
   it("verschiebt eine Gruppe ohne Zwischensumme bis vor die nächste Überschrift", () => {
     const zwei = [pos("A1", "A"), pos("A2"), pos("B1", "B")];
     expect(nach(zwei, 3, 0)).toEqual(["#B", "B1", "#A", "A1", "A2"]);

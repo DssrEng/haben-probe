@@ -29,8 +29,10 @@ export const columnAmount = (line: InvoiceDocumentLine, gross: boolean) => (gros
  * Nummer je Position auf dem Blatt und in der E-Rechnung: gegliedert nummeriert (#2259) 1, 2.1, 2.2, sonst die
  * gespeicherte Positionsnummer wie bisher
  */
-export const lineNumbers = (lines: readonly Pick<InvoiceDocumentLine, "position" | "heading" | "subtotalAfter">[], grouped?: boolean): string[] =>
-  grouped ? positionNumbers(lines, true) : lines.map((line) => String(line.position));
+export const lineNumbers = (
+  lines: readonly Pick<InvoiceDocumentLine, "position" | "heading" | "subtotalAfter" | "deductionOf">[],
+  grouped?: boolean,
+): string[] => (grouped ? positionNumbers(lines, true) : lines.map((line) => String(line.position)));
 
 /**
  * Überschrift über der Position; ohne Text fehlt das Feld, damit Belege ohne Gliederung dieselben Daten haben wie bisher.

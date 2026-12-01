@@ -25,6 +25,12 @@ describe("Nummern der Positionen (#2259)", () => {
     expect(positionNumbers([p(), p("", true), p(), p("A", true), p()], true)).toEqual(["1", "2", "3", "4.1", "5"]);
   });
 
+  it("stellt Abzüge einer Schlussrechnung auf die oberste Ebene, auch hinter einer offenen Gruppe", () => {
+    // Die Abzüge hängt der Server ans Ende; sie gehören zu keiner Gruppe
+    const abzug = { heading: "", subtotalAfter: false, deductionOf: "abschlag-1" };
+    expect(positionNumbers([p(), p("Hosting"), p(), abzug, abzug], true)).toEqual(["1", "2.1", "2.2", "3", "4"]);
+  });
+
   it("zählt eine leere Überschrift nicht als Gruppe", () => {
     expect(positionNumbers([p("  "), p()], true)).toEqual(["1", "2"]);
   });

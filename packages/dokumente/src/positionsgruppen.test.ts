@@ -93,6 +93,15 @@ describe("Blatt", () => {
     expect(blatt[2]!.heading).toBe("2. Website");
   });
 
+  it("stellt den Abzug einer Schlussrechnung auf die oberste Ebene, auch hinter der offenen Gruppe Hosting", async () => {
+    const abzug: InvoiceLineInput = { description: "Abschlagsrechnung RE-2026-001", quantity: 1000, unit: "Psch.", unitPrice: -50_000, taxRate: 1900 };
+    const basis = sampleDocument({ lines: [...positionen, abzug] });
+    const doc = mitGruppen({ ...basis, lines: basis.lines.map((l, i) => (i === 5 ? { ...l, deductionOf: "abschlag-1" } : l)) }, true);
+    expect(pdfData(doc).lines.map((l) => l.pos)).toEqual(["1", "2.1", "2.2", "3", "4.1", "5"]);
+    const { xml } = await buildEInvoice(doc);
+    expect([...xml.matchAll(/<ram:LineID>([^<]+)<\/ram:LineID>/g)].map((m) => m[1]).at(-1)).toBe("5");
+  });
+
   it("bleibt ohne Überschriften mit Schalter dasselbe wie ohne", () => {
     expect(pdfData({ ...rechnung(), groupedNumbering: true })).toEqual(pdfData(rechnung()));
   });
