@@ -118,4 +118,25 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Personenkonten (Postgres)", () => {
       "Kreditor 5000 aus sevDesk nicht übernommen: Kreditor: 70000 bis 99999 (fünfstellig, nach DATEV-Kontenrahmen).",
     ]);
   });
+
+  it("wartet auf eine gleichzeitige Vergabe von Hand und überschreibt sie nicht", async () => {
+    // Kontakt 301 ohne Nummer; eine zweite Verbindung vergibt 10006, während der Abruf läuft
+    const [k] = await sql`select id from contacts where sevdesk_id = '301'`;
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update contacts set debitor_nr = null where id = ${k!.id}`;
+    });
+    const parallel = await sql.reserve();
+    await parallel`begin`;
+    await parallel`update contacts set debitor_nr = 10006 where id = ${k!.id}`;
+    const lauf = sevdesk.startSevdeskImport("test-user", { wait: true });
+    await new Promise((r) => setTimeout(r, 1500));
+    await parallel`commit`;
+    parallel.release();
+    await lauf;
+    const [c] = await sql`select debitor_nr from contacts where id = ${k!.id}`;
+    expect(c!.debitor_nr).toBe(10006);
+    const latest = (await sevdesk.latestSevdeskImport())!;
+    expect(latest.progress.failed.map((f) => f.message)).toContain("Debitor 10001 aus sevDesk nicht übernommen: Der Kontakt hat in Haben schon 10006.");
+  });
 });

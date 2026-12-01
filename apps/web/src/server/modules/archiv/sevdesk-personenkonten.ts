@@ -1,6 +1,6 @@
 import { PERSONENKONTO_LABEL, personenkontoProblem } from "@haben/core";
 import { mapSevPersonenkonten, SevdeskApiError, type SevAccountingContact, type SevdeskClient } from "@haben/import";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
@@ -27,7 +27,9 @@ export async function importSevdeskPersonenkonten(actor: string, client: Sevdesk
         const [contact] = await tx
           .select({ id: schema.contacts.id, name: schema.contacts.name, debitorNr: schema.contacts.debitorNr, kreditorNr: schema.contacts.kreditorNr })
           .from(schema.contacts)
-          .where(eq(schema.contacts.sevdeskId, konto.sevdeskId));
+          .where(eq(schema.contacts.sevdeskId, konto.sevdeskId))
+          // Die Zeile bis zum Schreiben sperren: Eine Nummer, die jemand gleichzeitig von Hand vergibt, ginge sonst verloren
+          .for("update");
         if (!contact) {
           // Ansprechpartner und Kontakte, die der Umzug nicht übernimmt
           counts.nichtInHaben += 1;
@@ -49,11 +51,14 @@ export async function importSevdeskPersonenkonten(actor: string, client: Sevdesk
             const andere = await personenkontoBelegtVon(tx, rolle, nr, contact.id);
             if (andere) hinweis(`${label} ${nr} aus sevDesk nicht übernommen: Die Nummer gehört in Haben zu ${andere}.`);
             else {
-              await tx
+              const column = rolle === "debitor" ? schema.contacts.debitorNr : schema.contacts.kreditorNr;
+              const gesetzt = await tx
                 .update(schema.contacts)
                 .set(rolle === "debitor" ? { debitorNr: nr } : { kreditorNr: nr })
-                .where(eq(schema.contacts.id, contact.id));
-              counts.uebernommen += 1;
+                .where(and(eq(schema.contacts.id, contact.id), isNull(column)))
+                .returning({ id: schema.contacts.id });
+              if (gesetzt.length > 0) counts.uebernommen += 1;
+              else hinweis(`${label} ${nr} aus sevDesk nicht übernommen: Der Kontakt hat inzwischen eine andere Nummer.`);
             }
           }
         }
