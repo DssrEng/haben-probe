@@ -37,7 +37,7 @@ export function ThemePicker() {
   const sheetId = `${id}-sheet`;
   // Wer zuletzt bewegt hat, wie in `Select`: Tastatur zeigt am aktiven Eintrag den Fokusring, die Maus nur die Tönung
   const [keyboard, setKeyboard] = useState(false);
-  const { colors, modes, selected, lists, open, column, close, switchTo, asPointer } = useThemeColumns(theme, mode);
+  const { colors, modes, selected, lists, open, column, close, switchTo, asPointer } = useThemeColumns(theme, mode, sheet);
 
   useClickOutside(wrapper, open, close);
   const onKeyDown = useThemePickerKeys({ lists, open, column, selected, columns: [colors, modes], switchTo, close });
