@@ -60,7 +60,8 @@ export function ZugangZeile({
   const zulassenId = useId();
   const linkId = useId();
   const steuerberatung = account.role === "steuerberatung";
-  // Sperren zieht den Link zurück; auch der eben erzeugte steht dann nicht mehr da
+  // Sperren zieht den Link zurück; auch der eben erzeugte steht dann nicht mehr da und kommt nach dem Freigeben nicht wieder
+  if (account.lockedAt && erzeugt) setErzeugt(null);
   const offen = account.lockedAt ? undefined : (erzeugt ?? link);
 
   const linkErzeugen = () =>
