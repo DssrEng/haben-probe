@@ -26,9 +26,3 @@ function berlinOffsetMinutes(date: Date): number {
   const m = /GMT([+-]\d+)(?::(\d+))?/.exec(name);
   return m ? Number(m[1]) * 60 + Math.sign(Number(m[1])) * Number(m[2] ?? 0) : 60;
 }
-
-/** Größte ZIP-Datei, die Haben über die API lädt; wie beim Upload von Hand (MAX_SEVDESK_EXPORT_SIZE) */
-export const DATEV_EXPORT_MAX_BYTES = 100 * 1024 * 1024;
-
-/** Dateispeicher von sevDesk für Exporte (AWS S3, belegt: test-fixtures/sevdesk/…/datev-exportauftrag.json) */
-export const S3_HOST = /^[a-z0-9.-]+\.s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com$/;

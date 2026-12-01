@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { parseContentDispositionFilename } from "../lexoffice/client.ts";
-import { DATEV_EXPORT_MAX_BYTES, DATEV_EXPORT_QUERY, S3_HOST } from "./datev-auftrag.ts";
+import { DATEV_EXPORT_QUERY } from "./datev-auftrag.ts";
+import { DATEV_EXPORT_MAX_BYTES, downloadDatevExport } from "./datev-download.ts";
+import { SevdeskApiError } from "./error.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 import {
   listSchema,
@@ -49,25 +51,13 @@ import {
   type SevVoucherPos,
 } from "./types.ts";
 
+export { SevdeskApiError };
+
 export const SEVDESK_DEFAULT_BASE_URL = "https://my.sevdesk.de/api/v1";
 
 const PAGE_SIZE = 100;
 /** Schutz gegen eine Endlosschleife, falls die API immer volle Seiten liefert. */
 const MAX_PAGES = 10_000;
-
-/** Fehler beim Zugriff auf die sevDesk-API (HTTP-Fehler, Netzwerk, unerwartete Antwort). */
-export class SevdeskApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern. Bei Schemafehlern der (erfolgreiche) Status der Antwort. */
-  readonly status: number;
-  /** Angefragter Pfad relativ zur Basis-URL, z. B. "/Invoice/…" */
-  readonly path: string;
-  constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.name = "SevdeskApiError";
-    this.status = status;
-    this.path = path;
-  }
-}
 
 export interface SevdeskClientOptions {
   apiKey: string;
@@ -352,45 +342,10 @@ export class SevdeskClient {
     return { link: data.objects.link, filename: data.objects.filename ?? null };
   }
 
-  /**
-   * Lädt die ZIP-Datei über den Link aus `datevExportDownloadInfo`. Der Link zeigt auf den Dateispeicher von sevDesk bei
-   * AWS S3 und trägt seine Berechtigung selbst (signierte Adresse); der API-Token geht nie mit. Andere Hosts, http und
-   * Weiterleitungen lehnt Haben ab, damit eine fremde Antwort den Server nicht an eine beliebige Adresse schickt. Größer
-   * als `maxBytes` bricht der Download ab, schon beim angekündigten und sonst beim gelesenen Umfang.
-   */
+  /** Lädt die ZIP-Datei über den Link aus `datevExportDownloadInfo`, nur vom Dateispeicher von sevDesk (`downloadDatevExport`) */
   async datevExportDownload(link: string, maxBytes = DATEV_EXPORT_MAX_BYTES): Promise<Uint8Array> {
-    const path = "/ExportJob/download";
-    const url = new URL(link);
-    if (url.protocol !== "https:" || !S3_HOST.test(url.hostname))
-      throw new SevdeskApiError("Der Link zum DATEV-Export zeigt nicht auf den Dateispeicher von sevDesk.", 0, path);
-    this.#checkAborted(path);
-    const res = await this.#fetch(url, { method: "GET", signal: this.#signal, redirect: "error" });
-    if (!res.ok) throw new SevdeskApiError(`Download des DATEV-Exports fehlgeschlagen (${res.status}).`, res.status, path);
-    const zuGross = () => new SevdeskApiError(`Der DATEV-Export ist größer als ${Math.floor(maxBytes / 1024 / 1024)} MB.`, 0, path);
-    if (Number(res.headers.get("content-length") ?? 0) > maxBytes) {
-      await res.body?.cancel();
-      throw zuGross();
-    }
-    const teile: Uint8Array[] = [];
-    let gelesen = 0;
-    const reader = res.body?.getReader();
-    while (reader) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      gelesen += value.byteLength;
-      if (gelesen > maxBytes) {
-        await reader.cancel();
-        throw zuGross();
-      }
-      teile.push(value);
-    }
-    const out = new Uint8Array(gelesen);
-    let pos = 0;
-    for (const t of teile) {
-      out.set(t, pos);
-      pos += t.byteLength;
-    }
-    return out;
+    this.#checkAborted("/ExportJob/download");
+    return downloadDatevExport(this.#fetch, link, { signal: this.#signal, maxBytes });
   }
 
   /** Datei eines Belegs (Document); null, wenn sevDesk sie nicht herausgibt (404). */
