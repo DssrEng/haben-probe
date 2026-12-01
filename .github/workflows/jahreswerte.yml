@@ -12,6 +12,11 @@ on:
     # Am 1. Dezember: ab dann meldet der Lauf fehlende Werte des nächsten Jahres (scripts/jahreswerte/jahresbeginn.ts)
     - cron: "23 6 1 12 *"
   workflow_dispatch:
+    inputs:
+      diagnose:
+        description: "Vorübergehend (#2329): nur Abrufe von gesetze-im-internet.de untersuchen, keine Issues"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +36,9 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun scripts/jahreswerte/pruefen.ts
+      - if: inputs.diagnose
+        run: bash scripts/jahreswerte/diagnose.sh
+      - if: ${{ !inputs.diagnose }}
+        run: bun scripts/jahreswerte/pruefen.ts
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
