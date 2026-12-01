@@ -20,7 +20,7 @@ Abgerufene Belege landen im selben unveränderlichen Archiv wie die aus Lexoffic
 
 - Einen **API-Token** von sevDesk. Du findest ihn unter **Erweiterungen › Integrationen** im Bereich „API-Token für Integrationen“ (je nach Tarif auch unter **Erweiterungen › API**): **Einblenden** und mit deinem Passwort bestätigen ([sevDesk-Hilfe](https://hilfe.sevdesk.de/de/articles/9374740-wo-finde-ich-meinen-api-token-in-sevdesk)). Die REST-API gehört laut sevDesk erst ab dem Tarif **Buchhaltung Pro** dazu ([Preisseite](https://sevdesk.de/preise/), [sevDesk-Hilfe zur API](https://hilfe.sevdesk.de/de/articles/9374668-sevdesk-api), Stand November 2026); in kleineren Tarifen ist sie womöglich nicht nutzbar, siehe [Ohne REST-API](#ohne-rest-api).
 - Firmendaten, Kontenrahmen und Versteuerungsart (Ist oder Soll) sind in Haben eingerichtet, wie in sevDesk ([Einrichtung](einrichtung.md)).
-- Der Server braucht Zugriff auf `https://my.sevdesk.de`.
+- Der Server braucht Zugriff auf `https://my.sevdesk.de`; für den DATEV-Export über die API zusätzlich ausgehendes HTTPS zu AWS S3 (`*.s3.amazonaws.com` / `*.s3.<region>.amazonaws.com`).
 
 > [!IMPORTANT]
 > Mit dem API-Token lassen sich die Daten deines sevDesk-Kontos lesen und ändern. Entferne ihn nach dem Umzug in Haben (siehe [Vor der Kündigung](#vor-der-kündigung)); das löscht ihn nur in Haben, nicht in sevDesk.
@@ -43,7 +43,7 @@ Füge den Token ein und klicke „Prüfen und speichern“. Haben fragt damit di
 1. **Kontakte:** Organisationen und Personen mit Name, Rolle, erster Adresse samt Land, Haupt-E-Mail und USt-IdNr. Wer als Kunde angelegt wird, erhält auch seine Kundennummer. Ansprechpartner einer Organisation werden keine eigenen Kontakte. Gibt es in Haben schon einen Kontakt mit demselben Namen und ohne sevDesk-Herkunft, verknüpft Haben ihn.
 2. **Artikel:** alle Artikel mit Nummer, Bezeichnung, Beschreibung, Einheit, Preis, Steuersatz und internem Kommentar; inaktive kommen archiviert an, siehe [Artikel](#artikel).
 3. **Belegliste:** alle Rechnungen, Gutschriften und Belege. Draußen bleiben Entwürfe; Mahnungen, Voranmeldungen und die Vorlagen für wiederkehrende Belege und Rechnungen holen eigene Schritte.
-4. **Positionen und Dateien:** je Beleg die Positionen (für die Aufteilung nach Steuersatz), das PDF der Rechnung bzw. Gutschrift, bei E-Rechnungen das XML und bei Belegen die hochgeladene Datei.
+4. **Positionen und Dateien:** je Beleg die Positionen (für die Aufteilung nach Steuersatz; bei vielen neuen Belegen einer Art, mindestens der Hälfte ihres Bestands, alle in einem Abruf; passt die Summe der Positionen nicht zum Beleg, holt Haben ihn einzeln, `GET /InvoicePos`, `/CreditNotePos`, `/VoucherPos` und `/OrderPos`, mit demselben Inhalt wie je Beleg), das PDF der Rechnung bzw. Gutschrift, bei E-Rechnungen das XML und bei Belegen die hochgeladene Datei.
 5. **Mahnungen:** jede gespeicherte Mahnstufe mit PDF, siehe [Mahnungen](#mahnungen).
 6. **Voranmeldungen:** jede übermittelte Umsatzsteuer-Voranmeldung mit Protokoll, nur zum Nachweis, siehe [Übermittelte Voranmeldungen](#übermittelte-voranmeldungen).
 7. **Vorlagen für wiederkehrende Belege:** als angehaltene [Dauerbelege](belege.md#dauerbelege), siehe [unten](#vorlagen-für-wiederkehrende-belege).
@@ -75,7 +75,19 @@ Bei gleichnamigen verknüpften Kontakten und bei **Erneut abrufen** ergänzt Hab
 
 **Ältere Importe werden damit nur teilweise berichtigt:** Ein Lieferant, der früher fälschlich als Kunde angelegt wurde, erhält beim nächsten Abruf die Lieferantenrolle und hat danach beide Rollen. Ob die Kundenrolle irrtümlich importiert oder später bewusst vergeben wurde, ist nicht verlässlich erkennbar. Entferne sie gegebenenfalls selbst unter **Kontakte**. Prüfe dort auch alte Nummernzuordnungen; der erneute Abruf löscht oder ersetzt sie nicht.
 
-`Contact.customerNumber` wird bei neu angelegten Kontakten mit Kundenrolle zur **Kundennummer**, also auch bei Partnern, Interessenten und unklaren Kategorien. Es ist kein DATEV-Personenkonto. Die eigene Nummer eines Lieferanten in sevDesk wird weder als Kundennummer noch als **Lieferantennummer** übernommen: Letztere kann in Haben deine Nummer beim Lieferanten bezeichnen. Der Import legt keine DATEV-Personenkonten an.
+`Contact.customerNumber` wird bei neu angelegten Kontakten mit Kundenrolle zur **Kundennummer**, also auch bei Partnern, Interessenten und unklaren Kategorien. Es ist kein DATEV-Personenkonto. Die eigene Nummer eines Lieferanten in sevDesk wird weder als Kundennummer noch als **Lieferantennummer** übernommen: Letztere kann in Haben deine Nummer beim Lieferanten bezeichnen.
+
+**Debitor und Kreditor** (DATEV-Personenkonten) holt Haben aus `GET /AccountingContact` und setzt sie an den übernommenen Kontakt, damit der DATEV-Export aus Haben mit [Personenkonten](auswertungen.md#personenkonten) dieselben Nummern nennt wie der alte Stand bei der Steuerberatung ([#472](https://github.com/Speicherstadt/haben/issues/472)). Die Bereiche stehen unter [Kontakte](kontakte.md) und gelten in SKR03 und SKR04 gleich. Haben setzt eine Nummer nur, wenn
+
+- der Kontakt noch keine hat,
+- sie im Bereich liegt und
+- kein anderer Kontakt sie trägt, früher trug oder mit ihr exportiert wurde.
+
+Sonst bleibt alles, wie es ist, und der Abruf nennt Kontakt und Grund:
+
+- **Der Kontakt hat schon eine andere Nummer:** Entscheide unter **Kontakte**, welche gilt.
+- **Die Nummer gehört in Haben einem anderen Kontakt oder liegt außerhalb des Bereichs:** Nummern außerhalb des Bereichs oder aktuell an einem anderen Kontakt nimmt Haben auch im Formular nicht an; eine nur früher vergebene Nummer übernimmt der Abruf nicht automatisch, sie lässt sich unter **Kontakte** aber noch von Hand eintragen. Kläre mit der Steuerberatung, welche Nummer der Kontakt bekommt.
+- **Nummern gelöschter Kontakte:** sevDesk nennt sie ohne Kontakt, nur mit dem Namen. Haben hält sie nicht frei und nennt sie im Abruf; vergibt Haben später eine davon neu, kläre das mit der Steuerberatung.
 
 ### Wie sevDesk-Belege abgebildet werden
 
@@ -207,6 +219,11 @@ Jede übernommene Anlage trägt in der Notiz Nummer und Kennung aus sevDesk. Ein
 
 Offene Posten, Exporte ablegen und Abgleich je Jahr funktionieren wie beim [Umzug aus Lexoffice](lexoffice.md#schritt-3-offene-posten-übernehmen). Unterschiede:
 
+- **DATEV-Export über die API:** Mit API-Token holt Haben den Export eines Geschäftsjahres auch direkt aus sevDesk, in der Karte **DATEV-Export übernehmen** („Aus sevDesk holen und prüfen“). Das Hochladen von Hand bleibt daneben möglich. Die ZIP-Datei geht denselben Weg wie ein Upload: [prüfen und übernehmen](sevdesk-export.md#export-übernehmen), mit ZIP-Datei und Buchungsstapel im Archiv. Belege legt sie nicht an, weil sie ohne Belegbilder kommt; die Belege kommen aus Schritt 2. Haben fragt den Export nach Belegdatum an (`exportByPaydate=false`), mit Einnahmen, Ausgaben, Zahlungen, Kasse und Anlagen (`scope` EXTCD) und mit festgeschriebenen Daten, laut [OpenAPI](https://api.sevdesk.de/openapi.yaml).
+    - Den Auftrag nimmt sevDesk nur als POST an (`/Export/createDatevCsvZipExportJob`). Er ist das Einzige, was Haben in sevDesk anlegt; alles andere liest Haben nur. Haben schreibt dabei nie fest (`enshrineDocuments=false`) und holt keine Belegbilder (die kommen aus Schritt 2). Fortschritt und Download sind Abfragen. Scheitert danach Fortschritt oder Download, setzt der nächste Versuch für dasselbe Jahr den Auftrag fort, statt einen zweiten anzulegen.
+    - Die ZIP-Datei lädt Haben nur vom Dateispeicher von sevDesk (AWS S3, über https) und ohne den API-Token, höchstens 100 MB.
+    - An einem echten Konto (Buchhaltungsversion 1.0) waren Belege, Rechnungen, Gutschriften und Bankumsätze nach dem Auftrag unverändert, festgeschrieben war nichts ([#472](https://github.com/Speicherstadt/haben/issues/472)).
+    - Lehnt sevDesk den Auftrag ab, etwa weil dort der Beginn des Wirtschaftsjahres fehlt, sagt Haben das und verweist auf den Upload; die Einstellung in sevDesk ändert Haben nicht.
 - sevDesk entfernt aus Belegnummern Zeichen, die im DATEV-Feld nicht erlaubt sind (etwa Punkt und Umlaute), und schreibt von längeren Nummern nur die letzten 36 ins Belegfeld 1 des DATEV-Exports. Der Abgleich „Jede Buchung mit Belegnummer findet ihren Beleg“ erkennt das.
 - In Zahlungsbuchungen steht im Belegfeld 1 oft eine interne Kennung von sevDesk (UUID). Sie ist keine Belegnummer und zählt im Abgleich unter „ohne Belegnummer“.
 

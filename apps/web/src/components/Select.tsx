@@ -25,6 +25,7 @@ import {
   actionsId,
   type OptionAction,
   rowsWithActions,
+  scrollRowIntoList,
 } from "./OptionList.tsx";
 import { OptionSheet, useSheet } from "./OptionSheet.tsx";
 
@@ -100,6 +101,7 @@ export function Select(props: SelectProps) {
       empty={<p className="combobox-note">Keine Einträge</p>}
       actions={actions}
       control={sheet ? { ref: select.listRef, onKeyDown: select.onKeyDown } : undefined}
+      onOutOfView={() => optionList.step({ type: "cancel" })}
     />
   );
   return (
@@ -211,8 +213,7 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
 /** Der aktive Eintrag rollt in die offene Liste, wenn Tasten oder Öffnen ihn wechseln */
 function useActiveVisible(optionList: { open: boolean; active: number }, listId: string) {
   useEffect(() => {
-    if (optionList.open && optionList.active >= 0)
-      document.getElementById(optionId(listId, optionList.active))?.closest(".combobox-option")?.scrollIntoView({ block: "nearest" });
+    if (optionList.open && optionList.active >= 0) scrollRowIntoList(optionId(listId, optionList.active));
   }, [optionList.open, optionList.active, listId]);
 }
 

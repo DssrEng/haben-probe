@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, type RefObject, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { sheetInset } from "../lib/popover-position.ts";
+import { sheetInset } from "../lib/sheet-inset.ts";
 import { useSwipeToClose } from "../lib/use-swipe-to-close.ts";
 import { SheetGrip } from "./SheetGrip.tsx";
 
