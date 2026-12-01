@@ -31,7 +31,7 @@ describe("Gegenproben zu withSpansMasked (#2102, TDD-Review Runde 2)", () => {
     expect(plainFormattedText(toggleTextStyle(text, start, end, style)?.text ?? text), mitKlammern).toBe(plainFormattedText(text));
   }
 
-  it("verliert keinen Backtick, wenn einzelne Backticks im ausgeblendeten Text ein Paar bilden (Vorabprüfung)", () => {
+  it("verliert keinen Backtick um einen Bereich zwischen einzelnen Backticks", () => {
     liestGleich("Taste `(`[Strg]`)` drücken", "bold");
     liestGleich("Mit `-`[a]`-` hier", "bold");
   });
