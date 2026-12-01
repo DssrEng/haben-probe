@@ -28,7 +28,7 @@ import { pruefeLohnsteuer } from "./lohnsteuer.ts";
 import { mitAktuellenHashes, type Norm, type NormStand, pruefeNormen } from "./normen.ts";
 import { normenDatei } from "./normendatei.ts";
 import { pruefeSozialversicherung } from "./sozialversicherung.ts";
-import { ausSpiegel } from "./spiegel.ts";
+import { ausSpiegel, spiegelLeser } from "./spiegel.ts";
 import { leseStand, schreibeStand, unerreichbarBefund } from "./unerreichbar.ts";
 
 const NORMEN_DATEI = join(import.meta.dirname, "normen.json");
@@ -78,8 +78,7 @@ async function main(argv: readonly string[]): Promise<void> {
   const vorherDatei = wert(argv, "--stand-vorher");
   const vorher = leseStand(vorherDatei && existsSync(vorherDatei) ? readFileSync(vorherDatei, "utf8") : null);
   const spiegel = wert(argv, "--spiegel");
-  const lesen = (pfad: string) => (spiegel && existsSync(join(spiegel, pfad)) ? readFileSync(join(spiegel, pfad)) : null);
-  const holen = spiegel ? ausSpiegel(lesen, new Date(), mitWiederholung(fetch)) : mitWiederholung(fetch);
+  const holen = spiegel ? ausSpiegel(spiegelLeser(spiegel), new Date(), mitWiederholung(fetch)) : mitWiederholung(fetch);
   const { ergebnis, normen: stand, nichtErreichbar } = await pruefeAlles(new Date(), normen, holen, vorher);
   ausgeben(ergebnis);
 

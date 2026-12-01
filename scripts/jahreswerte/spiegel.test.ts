@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import { abrufen, beschreibe } from "./abruf.ts";
-import { ausSpiegel } from "./spiegel.ts";
+import { ausSpiegel, spiegelLeser } from "./spiegel.ts";
 
 const HEUTE = new Date("2026-12-07T04:23:00Z");
 const URL_13B = "https://www.gesetze-im-internet.de/ustg_1980/__13b.html";
@@ -105,5 +108,60 @@ describe("Spiegel von gesetze-im-internet.de", () => {
   it("nimmt einen Stand von knapp drei Tagen noch an", async () => {
     const { holen } = spiegel({ "stand.json": stand(SEITEN, "2026-12-04T04:24:00Z"), [DATEI_13B]: BYTES });
     expect(await abrufen(holen, URL_13B)).toMatchObject({ art: "antwort", status: 200 });
+  });
+});
+
+// Tristan im Review zu #2348: `..` fängt imSpiegel ab, einen Symlink im Spiegel-Repo nicht. Im Schritt steht GITHUB_TOKEN
+// in der Umgebung; wer Schreibzugang zum Spiegel hat, könnte sonst Dateien außerhalb auslesen und in ein Issue bringen.
+describe("Spiegel auf der Platte", () => {
+  const ordner: string[] = [];
+  afterEach(() => {
+    for (const o of ordner.splice(0)) rmSync(o, { recursive: true, force: true });
+  });
+
+  /** Ein Spiegel in einem frischen Ordner und daneben eine Datei, die nicht dazugehört */
+  function aufPlatte() {
+    const wurzel = mkdtempSync(join(tmpdir(), "spiegel-"));
+    ordner.push(wurzel);
+    const spiegelOrdner = join(wurzel, "spiegel");
+    mkdirSync(join(spiegelOrdner, "www.gesetze-im-internet.de/ustg_1980"), { recursive: true });
+    writeFileSync(join(wurzel, "geheim.txt"), "GITHUB_TOKEN=ghs_geheim");
+    const holen = () =>
+      ausSpiegel(spiegelLeser(spiegelOrdner), HEUTE, async () => {
+        throw new Error("nicht erwartet");
+      });
+    return { wurzel, spiegelOrdner, holen };
+  }
+
+  it("liest Seiten und stand.json aus dem Ordner", async () => {
+    const { spiegelOrdner, holen } = aufPlatte();
+    writeFileSync(join(spiegelOrdner, "stand.json"), stand(SEITEN));
+    writeFileSync(join(spiegelOrdner, DATEI_13B), BYTES);
+    const a = await abrufen(holen(), URL_13B);
+    expect(a).toMatchObject({ art: "antwort", status: 200 });
+    expect(a.art === "antwort" && [...a.inhalt]).toEqual([...BYTES]);
+  });
+
+  it("liest keine Seite, die als Symlink aus dem Spiegel herauszeigt", async () => {
+    const { wurzel, spiegelOrdner, holen } = aufPlatte();
+    writeFileSync(join(spiegelOrdner, "stand.json"), stand(SEITEN));
+    symlinkSync(join(wurzel, "geheim.txt"), join(spiegelOrdner, DATEI_13B));
+    const a = await abrufen(holen(), URL_13B);
+    expect(beschreibe(a)).toBe(`Pfad außerhalb des Spiegels: ${DATEI_13B}`);
+  });
+
+  it("nimmt ein stand.json, das als Symlink herauszeigt, als fehlend", async () => {
+    const { wurzel, spiegelOrdner, holen } = aufPlatte();
+    writeFileSync(join(wurzel, "stand.json"), stand(SEITEN));
+    symlinkSync(join(wurzel, "stand.json"), join(spiegelOrdner, "stand.json"));
+    expect(beschreibe(await abrufen(holen(), URL_13B))).toBe("Spiegel ohne lesbares stand.json");
+  });
+
+  it("nimmt eine fehlende Datei und einen fehlenden Ordner als fehlend", async () => {
+    const { spiegelOrdner, holen } = aufPlatte();
+    writeFileSync(join(spiegelOrdner, "stand.json"), stand(SEITEN));
+    expect(beschreibe(await abrufen(holen(), URL_13B))).toBe(`${DATEI_13B} fehlt im Spiegel`);
+    const ohne = ausSpiegel(spiegelLeser(join(spiegelOrdner, "gibt-es-nicht")), HEUTE, fetch);
+    expect(beschreibe(await abrufen(ohne, URL_13B))).toBe("Spiegel ohne lesbares stand.json");
   });
 });

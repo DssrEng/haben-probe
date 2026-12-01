@@ -10,8 +10,10 @@
  * Mit `--spiegel <ordner>` beantwortet `ausSpiegel` Abrufe dieses Hosts aus dem Ordner statt aus dem Netz. Alles, was der
  * Spiegel nicht sauber liefert, ist ein Netzwerkfehler und zählt wie eine unerreichbare Seite (unerreichbar.ts): ein
  * fehlendes oder kaputtes stand.json, ein Stand älter als drei Tage, eine fehlende URL, eine Seite, die beim Abruf nicht
- * antwortete, ein Eintrag ohne Status, eine fehlende Datei und ein Pfad außerhalb des Spiegels.
+ * antwortete, ein Eintrag ohne Status, eine fehlende Datei und ein Pfad außerhalb des Spiegels, auch über einen Symlink.
  */
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { join, sep } from "node:path";
 import type { Holen } from "./abruf.ts";
 
 export const SPIEGEL_HOST = "www.gesetze-im-internet.de";
@@ -47,12 +49,33 @@ function leseStand(inhalt: Uint8Array | null): Stand | null {
 /** Nur Pfade unter dem Host, damit ein Eintrag in stand.json keine Datei außerhalb des Spiegels lesen kann */
 const imSpiegel = (datei: string) => datei.startsWith(`${SPIEGEL_HOST}/`) && !datei.split("/").includes("..");
 
+/** Liest eine Datei des Spiegels (Pfad relativ zum Ordner) oder null; wirft, wenn sie aus dem Ordner herausführt */
+export type Lesen = (pfad: string) => Uint8Array | null;
+
 /**
- * `holen`, das Seiten von gesetze-im-internet.de aus dem Spiegel liefert, alle anderen über `holen`. `lesen` gibt eine
- * Datei des Spiegels zurück (Pfad relativ zum Spiegel) oder null.
+ * Dateien aus dem Ordner des Spiegels. Ein Symlink, der hinausführt, wird abgelehnt: Im Schritt des Workflows steht
+ * GITHUB_TOKEN in der Umgebung, und wer auf den Spiegel schreiben darf, soll keine Dateien daneben in ein Issue bringen.
  */
-export function ausSpiegel(lesen: (pfad: string) => Uint8Array | null, heute: Date, holen: Holen): Holen {
-  const stand = leseStand(lesen("stand.json"));
+export const spiegelLeser =
+  (ordner: string): Lesen =>
+  (pfad) => {
+    const datei = join(ordner, pfad);
+    if (!existsSync(datei)) return null;
+    if (!realpathSync(datei).startsWith(realpathSync(ordner) + sep)) throw new Error(`Pfad außerhalb des Spiegels: ${pfad}`);
+    return readFileSync(datei);
+  };
+
+function oderNull(lesen: Lesen, pfad: string): Uint8Array | null {
+  try {
+    return lesen(pfad);
+  } catch {
+    return null;
+  }
+}
+
+/** `holen`, das Seiten von gesetze-im-internet.de aus dem Spiegel liefert, alle anderen über `holen` */
+export function ausSpiegel(lesen: Lesen, heute: Date, holen: Holen): Holen {
+  const stand = leseStand(oderNull(lesen, "stand.json"));
   return async (url, init) => {
     if (new URL(url).hostname !== SPIEGEL_HOST) return holen(url, init);
     if (!stand) throw new Error("Spiegel ohne lesbares stand.json");
