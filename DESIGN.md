@@ -330,7 +330,8 @@ Am Desktop ist die offene Liste ein Popover in der obersten Ebene (`popover="man
 - **Rollen:** Rollt die Seite oder das Formular, folgt sie dem Feld. Die Pfeiltasten rollen nur die Liste, nie die Seite.
 - **Schließen:** Ist vom Feld nichts mehr zu sehen, weil es aus seinem Bereich gerollt ist oder dort unter dessen stehender Leiste liegt (Knopfzeile des Dialogs), schließt sie ohne Wahl: Nur ausgeblendet ließe sie sich weiter bedienen, und Tab übernähme einen Treffer, den niemand sieht.
 
-Die Fläche beim Überfahren ist in `Select` und `Combobox` dieselbe Tönung wie am aktiven Eintrag (`--accent-tint`) und gilt nur mit Maus (`@media (hover: hover)`): Auf Touchgeräten bliebe sie an der zuletzt getippten Zeile hängen, neben der aktiven. 
+Die Fläche beim Überfahren ist in `Select` und `Combobox` dieselbe Tönung wie am aktiven Eintrag (`--accent-tint`) und gilt nur mit Maus (`@media (hover: hover)`): Auf Touchgeräten bliebe sie an der zuletzt getippten Zeile hängen, neben der aktiven.
+
 Am Handy (bis 640px) ist die Liste ein Blatt von unten (`OptionSheet`), kein Popover und kein natives `<select>`; Auswahl und Combobox bekommen es ohne eigenes Zutun:
 
 - **Aufbau:** Griff, der Feldname als Titel (der Dialog heißt „<Feldname> wählen“, damit die Suche nach dem Feldnamen auch offen nur das Feld findet), darunter die Liste mit Haken am Gewählten; die Aktionen der Fußzeile stehen unten fest, nur die Liste rollt. Die Seite dahinter rollt nicht mit.

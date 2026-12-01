@@ -169,7 +169,7 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
     onAction: (key) => actions.find((action) => action.key === key)?.run(),
   });
 
-  useActiveVisible(optionList, listId);
+  useActiveVisible(optionList, listId, sheet);
 
   // Das Blatt steht im DOM in der Hülle; einen Tipp daneben fängt es selbst
   useClickOutside(wrapper, optionList.open, () => optionList.step({ type: "cancel" }));
@@ -210,11 +210,14 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
   };
 }
 
-/** Der aktive Eintrag rollt in die offene Liste, wenn Tasten oder Öffnen ihn wechseln */
-function useActiveVisible(optionList: { open: boolean; active: number }, listId: string) {
+/**
+ * Der aktive Eintrag rollt in die offene Liste, wenn Tasten oder Öffnen ihn wechseln, und wenn die Liste zwischen Popover
+ * und Blatt wechselt: Sie hängt dann neu und stünde oben, Enter nähme einen Eintrag, den niemand sieht
+ */
+function useActiveVisible(optionList: { open: boolean; active: number }, listId: string, sheet: boolean) {
   useEffect(() => {
     if (optionList.open && optionList.active >= 0) scrollRowIntoList(optionId(listId, optionList.active));
-  }, [optionList.open, optionList.active, listId]);
+  }, [optionList.open, optionList.active, listId, sheet]);
 }
 
 /** Wer zuletzt bewegt hat: Die Tastatur zeigt am aktiven Eintrag den Fokusring, die Maus nur die Tönung */

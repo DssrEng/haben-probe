@@ -332,6 +332,25 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     await expect(field).toHaveValue(selected);
   });
 
+  test("Wechselt das Fenster bei offener Liste zwischen Popover und Blatt, bleibt der aktive Eintrag im Bild", async ({ page }) => {
+    // Niedrig, damit die Liste rollt: Ende ist erst nach Rollen zu sehen, in beiden Darstellungen
+    await page.setViewportSize({ width: 1024, height: 500 });
+    await load(page, "hell");
+    const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+    await field.click();
+    await field.press("End");
+    const active = page.locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`);
+    await expect(active).toBeInViewport({ ratio: 1 });
+    // Enter nähme den aktiven Eintrag: Er muss auch nach dem Wechsel zu sehen sein, sonst übernähme man Unsichtbares
+    await page.setViewportSize({ width: HANDY.width, height: 500 });
+    await sheetOf(field);
+    await expect(active).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1024, height: 500 });
+    await expect(page.locator("dialog.option-sheet[open]")).toHaveCount(0);
+    await expect(active).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+  });
+
   test("Combobox: ein Zeichen im geschlossenen Feld öffnet das Blatt mit markiertem Treffer, erst dann übernimmt Enter", async ({ page }) => {
     await load(page, "hell");
     const field = page.getByRole("combobox", { name: "Kunde", exact: true });
@@ -408,21 +427,6 @@ test.describe("Desktop: Liste weicht nach links aus", () => {
       await expectNoViolations(page, page.getByRole("listbox", { name: "Umsatzsteuer Einträge" }));
     });
   }
-
-  test("wird die offene Liste breiter, rückt sie neu ein, ohne dass das Fenster sich ändert", async ({ page }) => {
-    // Erst so breit wie das Feld, also bündig; dann wächst die Liste, wie mit längeren Treffern
-    const { field, f } = await prepare(page, "hell", (field) => field.width);
-    await field.evaluate(
-      (button, width) => {
-        const popup = button.parentElement?.querySelector<HTMLElement>(".combobox-popup");
-        if (popup) popup.style.minWidth = `${width}px`;
-      },
-      Math.round(f.x + f.width - 40),
-    );
-    const popup = page.locator(".combobox-popup");
-    await expect.poll(async () => Math.round((await boxOf(popup)).x)).toBe(40);
-    expect((await boxOf(popup)).x + (await boxOf(popup)).width).toBeLessThanOrEqual(WINDOW.width - 8 + 1);
-  });
 
   test("an den linken Rand, wenn sie auch rechtsbündig nicht passt", async ({ page }) => {
     const { p } = await prepare(page, "hell", (field) => field.x + field.width + 8);

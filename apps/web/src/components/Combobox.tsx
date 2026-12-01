@@ -101,7 +101,7 @@ export function Combobox<T>({
   const list = useComboboxList({ sheet, value, onInput, search, describe, onPick, actions, freeText, commitOnTab, afterKey, onBlur });
   const { open, active, expanded, keyboard, options, visibleActions } = list;
   // Auch die Startzeile beim Öffnen, etwa der gewählte Kontakt weit unten in A bis Z
-  useActiveRowInView(listId, open && active >= 0 ? active : null);
+  useActiveRowInView(listId, open && active >= 0 ? active : null, sheet);
 
   const fieldName = open ? fieldNameOf(id, label) : "";
   const activeId = expanded && active >= 0 ? optionId(listId, active) : undefined;
@@ -262,11 +262,14 @@ function ComboboxSheet({
 /** ids für `aria-controls`: die Liste, wenn sie Treffer hat, und die Fußzeile, wenn sie Aktionen hat */
 const listIds = (listId: string, options: number, actions: number) => [options > 0 && listId, actions > 0 && actionsId(listId)].filter(Boolean).join(" ");
 
-/** Die mit den Pfeilen gewählte Zeile in den sichtbaren Teil der Liste rollen; nach dem Zeichnen, denn eine Zeile weiter unten zeichnet die Liste erst, wenn sie aktiv ist */
-function useActiveRowInView(listId: string, row: number | null) {
+/**
+ * Die mit den Pfeilen gewählte Zeile in den sichtbaren Teil der Liste rollen; nach dem Zeichnen, denn eine Zeile weiter
+ * unten zeichnet die Liste erst, wenn sie aktiv ist. Auch beim Wechsel zwischen Popover und Blatt: Die Liste hängt neu
+ */
+function useActiveRowInView(listId: string, row: number | null, sheet: boolean) {
   useEffect(() => {
     if (row !== null) scrollRowIntoList(optionId(listId, row));
-  }, [listId, row]);
+  }, [listId, row, sheet]);
 }
 
 /** Die aufgeklappte Liste: Treffer, wo gewünscht unter Überschriften, Hinweise, die Ansage der Trefferzahl und die Aktionen */
