@@ -221,11 +221,8 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
-  // Kein Beleg (#2353): der Grund vor den Hinweisen zu den Beträgen. Die Felder bleiben, wie die KI sie las: Die Erkennung
-  // eigener Ausgangsrechnungen braucht Nummer und Betrag; was davon gespeichert wird, entscheidet applyFields
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
-  if (extraction.keinBeleg) warnings.unshift(hinweis ? `${KEIN_BELEG_HINWEIS}: ${hinweis}` : KEIN_BELEG_HINWEIS);
-  else if (hinweis) warnings.push(hinweis);
+  if (!extraction.keinBeleg && hinweis) warnings.push(hinweis);
   // Belegzeilen (#1975): nur übernehmen, wenn jede Zeile lesbar ist und die Summen je Steuersatz zur ausgewiesenen
   // Summe passen. Sonst bliebe eine Aufteilung stehen, die dem Beleg widerspricht; dann gilt weiter die Summe je Satz.
   const zeilen: { description: string; taxRate: 1900 | 700 | 0; net: Cents }[] = [];
@@ -283,6 +280,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
     // Mit dem Vorzeichen der Beträge: Eine Gutschrift trägt das Gesamt negativ wie ihre Positionen
     statedGross: gross === null ? null : sign * Math.abs(gross),
     keinBeleg: extraction.keinBeleg ?? false,
-    warnings,
+    // Kein Beleg (#2353): nur der Grund. Hinweise zu Beträgen, Währung und Zeilen beträfen Werte, die bei einer Beilage
+    // nicht gespeichert werden (ohneBelegdaten); die Felder bleiben trotzdem, wie die KI sie las, denn die Erkennung eigener
+    // Ausgangsrechnungen braucht Nummer und Betrag. Hinweise des Anbieters zur Eingabe (gekürztes PDF) stellt extractDocument davor
+    warnings: extraction.keinBeleg ? [hinweis ? `${KEIN_BELEG_HINWEIS}: ${hinweis}` : KEIN_BELEG_HINWEIS] : warnings,
   };
 }

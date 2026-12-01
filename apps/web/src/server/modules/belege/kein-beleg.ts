@@ -22,7 +22,7 @@ export async function keinBelegLautKi(id: string): Promise<boolean> {
 
 /**
  * Laut KI gar kein Beleg: Nur der Absender bleibt, damit man in der Liste sieht, von wem es kam. Preise, Nummer und Datum
- * eines Angebots oder Katalogs sind keine Ausgabe und werden nicht gespeichert, ebenso wenig Hinweise zu ihnen.
+ * eines Angebots oder Katalogs sind keine Ausgabe und werden nicht gespeichert; Hinweise zu ihnen lässt toFields weg.
  */
 export function ohneBelegdaten(fields: ExtractedFields): ExtractedFields {
   const { positionen: _zeilen, ...rest } = fields;
@@ -36,7 +36,6 @@ export function ohneBelegdaten(fields: ExtractedFields): ExtractedFields {
     reverseCharge: null,
     amounts: [],
     statedGross: null,
-    warnings: fields.warnings.filter((w) => w.startsWith(KEIN_BELEG_HINWEIS)),
   };
 }
 
