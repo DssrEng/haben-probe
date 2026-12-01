@@ -9,7 +9,8 @@ export function VorschauKnopf({ quelle, name, onOeffnen }: { quelle: VorschauQue
   const [fehler, setFehler] = useState(false);
   // Der Fehler kann vor dem Laden des Skripts passiert sein, dann meldet ihn nur der Zustand des Bildes
   const pruefen = (bild: HTMLImageElement | null) => {
-    if (bild?.complete && bild.naturalWidth === 0 && bild.loading !== "lazy") setFehler(true);
+    // decode() scheitert nur bei einem kaputten Bild; ein noch nicht geladenes („lazy“) wartet es ab
+    if (bild?.complete && bild.naturalWidth === 0) bild.decode().catch(() => setFehler(true));
   };
   return (
     <button type="button" className="vorschau-knopf" aria-haspopup="dialog" aria-label={`Vorschau von ${name}`} onClick={(e) => onOeffnen(e.currentTarget)}>

@@ -12,6 +12,15 @@ test.describe.configure({ mode: "serial" });
 const DATEIEN = ["vorschau-eins.pdf", "vorschau-zwei.pdf"] as const;
 const knopf = (page: Page, datei: string) => page.getByRole("button", { name: `Vorschau von ${datei}, ${datei}` });
 
+/** Löscht den geöffneten Beleg; danach steht die Liste da oder der nächste Beleg zum Prüfen */
+async function loeschen(page: Page) {
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  const beleg = page.url();
+  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Beleg löschen");
+  await page.waitForURL((url) => url.href !== beleg);
+}
+
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage({ storageState: SESSION });
   await page.goto("/belege");
@@ -31,12 +40,7 @@ test.afterAll(async ({ browser }) => {
     await page.goto("/belege");
     await page.waitForLoadState("networkidle");
     await page.getByRole("link", { name: new RegExp(name) }).click();
-    await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-    const beleg = page.url();
-    await page.getByRole("button", { name: "Löschen", exact: true }).click();
-    await bestaetigen(page, "Beleg löschen");
-    // Nach dem Löschen steht die Liste da oder der nächste Beleg zum Prüfen
-    await page.waitForURL((url) => url.href !== beleg);
+    await loeschen(page);
   }
   await page.close();
 });
@@ -74,6 +78,21 @@ test("Belege: „Nächster Beleg“ folgt der Suche und endet beim letzten Treff
   await expect(page.getByRole("region", { name: "Belegliste" }).locator("a.table-row")).toHaveCount(1);
   await knopf(page, alt).click();
   await expect(page.getByRole("dialog", { name: alt }).getByRole("button", { name: "Nächster Beleg" })).toBeDisabled();
+});
+
+test("Belege: Ein unlesbares PDF zeigt auch nach dem Neuladen das Symbol statt eines kaputten Bildes", async ({ page }) => {
+  const name = "vorschau-kaputt.pdf";
+  await page.goto("/belege");
+  await page.waitForLoadState("networkidle");
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 kaputt") }]);
+  await expect(page.getByText(`${name}: abgelegt.`)).toBeVisible();
+  // Beim neuen Aufruf scheitert das Bild, bevor die Seite hydriert ist
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(knopf(page, name).locator("svg")).toBeVisible();
+  await expect(knopf(page, name).locator("img")).toHaveCount(0);
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  await loeschen(page);
 });
 
 test("Rechnungen: Fenster mit Rechnungsdaten, am Handy bedienbar", async ({ page }) => {
