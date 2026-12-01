@@ -223,10 +223,39 @@ describe("Vorschläge aus den ELSTER-Belegen (VaSt)", () => {
     expect(text).toContain("keiner Person");
   });
 
-  it("2026 hat noch keine Zuordnung: kein Vorschlag, mit Hinweis", () => {
-    const v = vastVorschlag({ year: 2026, idnr, belege: [lstb(2026, A, "1", { BruttoArbLohn: "1000.00" })] });
+  it("2027 hat noch keine Zuordnung: kein Vorschlag, mit Hinweis", () => {
+    const v = vastVorschlag({ year: 2027, idnr, belege: [lstb(2027, A, "1", { BruttoArbLohn: "1000.00" })] });
     expect(v.arbeitnehmer).toEqual({});
-    expect(v.hinweise).toEqual(["Für 2026 gibt es noch keine amtliche Zuordnung der Belege; Haben schlägt nichts vor."]);
+    expect(v.hinweise).toEqual(["Für 2027 gibt es noch keine amtliche Zuordnung der Belege; Haben schlägt nichts vor."]);
+  });
+
+  // Zuordnung 2026 aus ERiC 45.2.6.0 (#2271): Die Aktivrente (Besteuerungsgrund/Wert, „Steuerfreibetrag Aktivrente“) hat
+  // eigene Zeilen der Anlage N (Berechne_E0202002, E0201403) und eigene Plätze; eine Spalte für Arbeitslohn bekommt eine
+  // Bescheinigung nur mit Bruttoarbeitslohn (Berechne_Platz_LStB_1_5_Arbeitslohn_PersonA)
+  it("2026: Lohnsteuerbescheinigung wie 2025, die Aktivrente steht als Hinweis", () => {
+    const b = lstb(2026, A, "1", { BruttoArbLohn: "24000.00", LSteuer: "1200.00", Wert: "24000.00" });
+    const v = vastVorschlag({ year: 2026, idnr, belege: [b] });
+    expect(v.arbeitnehmer.a).toEqual([{ herkunft: b.id, bescheinigung: { steuerklasse: 1, brutto: 2_400_000, lohnsteuer: 120_000 } }]);
+    expect(v.hinweise.join(" ")).toContain("Aktivrente");
+  });
+
+  it("2026: nur Aktivrente, ohne Bruttoarbeitslohn: keine Spalte der Anlage N, mit Hinweis", () => {
+    const b = lstb(2026, A, "6", { Wert: "12000.00" });
+    const v = vastVorschlag({ year: 2026, idnr, belege: [b] });
+    expect(v.arbeitnehmer.a).toBeUndefined();
+    expect(v.hinweise.join(" ")).toContain("Aktivrente");
+  });
+
+  it("2025: ohne Bruttoarbeitslohn weiter eine Spalte mit 0 (Berechne_Platz_LStB_1_5_PersonA ohne diese Bedingung)", () => {
+    const b = lstb(2025, A, "1", { LSteuer: "10.00" });
+    expect(vastVorschlag({ year: 2025, idnr, belege: [b] }).arbeitnehmer.a).toEqual([
+      { herkunft: b.id, bescheinigung: { steuerklasse: 1, brutto: 0, lohnsteuer: 1_000 } },
+    ]);
+  });
+
+  it("2026: Zuwendungsbestätigungen (VaSt_ZUW) übernimmt Haben nicht und nennt sie beim Namen", () => {
+    const zuw = beleg("VaSt_ZUW", "202601", "");
+    expect(vastVorschlag({ year: 2026, idnr, belege: [zuw] }).hinweise.join(" ")).toContain("Zuwendungsbestätigung");
   });
 
   it("nennt Werte, die Haben noch nicht übernimmt: Lohnersatz in der Lohnsteuerbescheinigung, Zuschüsse nach § 10 Abs. 4b EStG, andere Belegarten", () => {
