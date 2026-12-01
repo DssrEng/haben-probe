@@ -19,6 +19,8 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
   let positionen: typeof import("./positionen.ts");
   let extraction: typeof import("./extraction.ts");
   let liste: typeof import("./belegliste.ts");
+  let suche: typeof import("./search.ts");
+  let keinBeleg: typeof import("./kein-beleg.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let seq = 0;
@@ -29,6 +31,8 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     positionen = await import("./positionen.ts");
     extraction = await import("./extraction.ts");
     liste = await import("./belegliste.ts");
+    suche = await import("./search.ts");
+    keinBeleg = await import("./kein-beleg.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -44,7 +48,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
 
   /** Antwort der KI; ohne `keinBeleg` wie eine ältere Antwort vor #2353 */
   const antwort = (keinBeleg?: boolean, hinweis: string | null = null) => ({
-    lieferant: "Beispiel Grillwaren GmbH",
+    lieferant: "Beispiel Lieferant GmbH",
     lieferantUstId: null,
     empfaenger: null,
     empfaengerUstId: null,
@@ -67,11 +71,15 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     return { id, ...(await stand(id)) };
   }
 
+  /** Liste, Schnellsuche und Detailseite lesen dieselbe Regel; weichen sie ab, ist keinBeleg undefined */
   async function stand(id: string) {
     const [doc] = await sql<{ extraction_error: string | null; gross: number }[]>`select extraction_error, gross from documents where id = ${id}`;
     const kategorien = ((await positionen.positionenJeBeleg([id])).get(id) ?? []).map((p) => p.category);
-    const zeile = (await liste.listDocuments()).find((d) => d.id === id);
-    return { hinweis: doc?.extraction_error ?? null, brutto: doc?.gross, kategorien, keinBeleg: zeile?.keinBeleg };
+    const inListe = (await liste.listDocuments()).find((d) => d.id === id)?.keinBeleg;
+    const inSuche = (await suche.searchDocuments({ id })).hits[0]?.keinBeleg;
+    const amBeleg = await keinBeleg.keinBelegLautKi(id);
+    const einig = inListe === inSuche && inSuche === amBeleg;
+    return { hinweis: doc?.extraction_error ?? null, brutto: doc?.gross, kategorien, keinBeleg: einig ? inListe : undefined };
   }
 
   it("eine Beilage bekommt weder Beträge noch Kategorie, den Grund im Hinweis und steht unter „Kein Beleg“", async () => {
@@ -87,6 +95,13 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(gefiltert.map((d) => d.id)).toEqual([agb.id]);
     // Er bleibt ungebucht und zählt weiter zu „zu prüfen“
     expect(anzahl).toMatchObject({ offen: 1, keinBeleg: 1 });
+  });
+
+  it("Hinweise zu den verworfenen Beträgen und zur Währung fallen weg, nur der Grund bleibt", async () => {
+    await firma();
+    const katalog = await hochladen({ ...antwort(true, "Katalog mit Preisen."), waehrung: "USD", brutto: "250.00" }, "katalog-usd.jpg");
+    expect(katalog.hinweis).toBe("Laut KI kein Beleg: Katalog mit Preisen.");
+    expect(katalog.keinBeleg).toBe(true);
   });
 
   it("eine Rechnung und eine ältere Antwort ohne das Feld bleiben, wie sie waren", async () => {
@@ -113,7 +128,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
   });
 
   const vonHand = (amounts: { taxRate: 1900; net: number; tax: number }[]) => ({
-    supplierName: "Beispiel Grillwaren GmbH",
+    supplierName: "Beispiel Lieferant GmbH",
     supplierUstId: "",
     invoiceNumber: amounts.length > 0 ? "R-99" : "",
     documentDate: amounts.length > 0 ? "2026-10-30" : null,

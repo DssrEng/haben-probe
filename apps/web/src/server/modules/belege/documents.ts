@@ -34,6 +34,7 @@ import { fileInUse } from "../../db/file-in-use.ts";
 import { amountsByRate, fieldsFromEInvoice } from "./e-rechnung-felder.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
 import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
+import { ohneBelegdaten, ohneKeinBelegHinweis } from "./kein-beleg.ts";
 import { isPaused, type RequestGate } from "./extraction-limits.ts";
 import { enqueue, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
 import { loadFile, removeFile, sniff, storeFile } from "../../storage.ts";
@@ -212,25 +213,6 @@ async function vorschlaege(fields: ExtractedFields, categoryKnown: boolean, kein
   const category = (await supplierCategory(lieferant))?.category ?? (categoryKnown ? fields.category : null);
   const payment = (await supplierPayment(lieferant))?.payment ?? null;
   return { category, payment, privateShare: category ? (privateShares[category] ?? 0) : 0 };
-}
-
-/**
- * Laut KI gar kein Beleg (#2353): Nur der Absender bleibt, damit man in der Liste sieht, von wem es kam. Preise, Nummer
- * und Datum eines Angebots oder Katalogs sind keine Ausgabe und werden nicht gespeichert.
- */
-function ohneBelegdaten(fields: ExtractedFields): ExtractedFields {
-  const { positionen: _zeilen, ...rest } = fields;
-  return {
-    ...rest,
-    invoiceNumber: "",
-    documentDate: null,
-    dueDate: null,
-    serviceFrom: null,
-    serviceTo: null,
-    reverseCharge: null,
-    amounts: [],
-    statedGross: null,
-  };
 }
 
 /** Übernimmt ausgelesene Felder, solange der Beleg noch nicht gebucht ist. */
@@ -558,12 +540,6 @@ async function lockOpen(tx: Tx, id: string): Promise<Document> {
   if (!doc) throw new DocumentError("Beleg nicht gefunden.");
   if (doc.lockedAt) throw new DocumentError("Der Beleg ist gebucht und kann nicht mehr geändert werden.");
   return doc;
-}
-
-/** Die Hinweise am Beleg ohne den zu „kein Beleg“ (#2353); sie stehen mit „ · “ getrennt in einer Spalte */
-function ohneKeinBelegHinweis(hinweise: string | null): string | null {
-  const rest = (hinweise ?? "").split(" · ").filter((h) => h !== "" && !h.startsWith(KEIN_BELEG_HINWEIS));
-  return rest.length > 0 ? rest.join(" · ") : null;
 }
 
 export async function updateDocument(actor: string, id: string, input: DocumentInput): Promise<void> {

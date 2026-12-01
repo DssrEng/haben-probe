@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatEuro } from "@haben/core";
-import {
-  BELEG_SUCHE_HOECHSTENS,
-  belegZahlungAuskunft,
-  beleglisteSchema,
-  documentStatusText,
-  filterBelege,
-  keinBelegLautKi,
-  sortiere,
-  sucheBelege,
-} from "./belegliste.ts";
+import { BELEG_SUCHE_HOECHSTENS, belegZahlungAuskunft, beleglisteSchema, documentStatusText, filterBelege, sortiere, sucheBelege } from "./belegliste.ts";
 
 const documents = [
   { id: "a", status: "neu" as const },
@@ -42,17 +33,6 @@ describe("filterBelege", () => {
     ];
     expect(filterBelege(mitBeilage, "kein-beleg").map((d) => d.id)).toEqual(["agb"]);
     expect(filterBelege(mitBeilage, "pruefen").map((d) => d.id)).toEqual(["rechnung", "agb"]);
-  });
-});
-
-describe("keinBelegLautKi (#2353)", () => {
-  const fertig = { extractedBy: "ki" as const, extractionStatus: "fertig" as const, extraction: { keinBeleg: true } };
-  it("gilt nur nach einer fertigen KI-Auslesung, deren Antwort es sagt", () => {
-    expect(keinBelegLautKi(fertig)).toBe(true);
-    expect(keinBelegLautKi({ ...fertig, extractionStatus: "wartet" })).toBe(false);
-    expect(keinBelegLautKi({ ...fertig, extractedBy: "zugferd" })).toBe(false);
-    expect(keinBelegLautKi({ ...fertig, extraction: { keinBeleg: false } })).toBe(false);
-    expect(keinBelegLautKi({ ...fertig, extraction: null })).toBe(false);
   });
 });
 

@@ -24,6 +24,8 @@ export interface DocumentHit {
   lockedAt: Date | null;
   uploadedAt: Date;
   extractionStatus: typeof schema.documents.$inferSelect.extractionStatus;
+  /** Laut KI gar kein Beleg, wie in der Liste „Kein Beleg?“ (#2353) */
+  keinBeleg?: boolean;
   /** Wo der Treffer passt, wenn nur über Positionsbeschreibung, Notiz oder PDF, etwa „Position: Farbe für Objekt Nord“ */
   fundstelle: string | null;
 }
