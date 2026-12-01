@@ -150,6 +150,28 @@ test("Belege: Vorschaubilder lädt die Liste erst, wenn ihre Zeile in Sicht komm
   await expect.poll(() => angefordert.length).toBe(2);
 });
 
+test("Neben dem Vorschaubild bleiben Lieferant und Kunde bei schmaler Arbeitsfläche lesbar", async ({ page }) => {
+  const listen = [
+    { pfad: "/belege", zelle: "a.table-row.document-cols > :nth-child(2)" },
+    { pfad: "/rechnungen", zelle: "a.table-row.invoice-cols > :nth-child(2)" },
+  ];
+  const schmal: string[] = [];
+  // Knapp über der Handyansicht und mit Seitenleiste knapp über dem Tablet (styles.css: 760px, 1024px)
+  for (const width of [761, 1100]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const { pfad, zelle } of listen) {
+      await page.goto(pfad);
+      await page.waitForLoadState("networkidle");
+      const breite = await page
+        .locator(zelle)
+        .first()
+        .evaluate((e) => e.getBoundingClientRect().width);
+      if (breite < 100) schmal.push(`${pfad} bei ${width}px: ${Math.round(breite)}px`);
+    }
+  }
+  expect(schmal).toEqual([]);
+});
+
 test("Rechnungen: Fenster mit Rechnungsdaten, am Handy bedienbar", async ({ page }) => {
   await page.setViewportSize(HANDY);
   await page.goto("/rechnungen");
