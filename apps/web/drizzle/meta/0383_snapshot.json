@@ -1,5 +1,5 @@
 {
-  "id": "1cfe2cc8-8954-4e2c-8d54-ea726e230be6",
+  "id": "f0b56b38-c0a4-4e09-b93b-f315ff123d31",
   "prevId": "c3ab121b-ce9d-4b89-bdc5-758314bfec18",
   "version": "7",
   "dialect": "postgresql",
@@ -957,6 +957,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "corrects_id": {
+          "name": "corrects_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "transfer_ticket": {
           "name": "transfer_ticket",
           "type": "text",
@@ -1052,7 +1058,23 @@
             }
           ],
           "isUnique": true,
-          "where": "\"annual_submissions\".\"kind\" = 'send' and \"annual_submissions\".\"ok\"",
+          "where": "\"annual_submissions\".\"kind\" = 'send' and \"annual_submissions\".\"ok\" and \"annual_submissions\".\"corrects_id\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "annual_submissions_correction": {
+          "name": "annual_submissions_correction",
+          "columns": [
+            {
+              "expression": "corrects_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"annual_submissions\".\"kind\" = 'send' and \"annual_submissions\".\"ok\" and \"annual_submissions\".\"corrects_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1080,7 +1102,21 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "annual_submissions_corrects_fk": {
+          "name": "annual_submissions_corrects_fk",
+          "tableFrom": "annual_submissions",
+          "tableTo": "annual_submissions",
+          "columnsFrom": [
+            "corrects_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -8662,6 +8698,209 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.iab_abzuege": {
+      "name": "iab_abzuege",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "jahr": {
+          "name": "jahr",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "betrag": {
+          "name": "betrag",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "art": {
+          "name": "art",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kosten": {
+          "name": "kosten",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gewinn": {
+          "name": "gewinn",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bestand_vollstaendig": {
+          "name": "bestand_vollstaendig",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "korrektur": {
+          "name": "korrektur",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "geprueft": {
+          "name": "geprueft",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "iab_abzuege_jahr_idx": {
+          "name": "iab_abzuege_jahr_idx",
+          "columns": [
+            {
+              "expression": "jahr",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "iab_abzuege_betrag": {
+          "name": "iab_abzuege_betrag",
+          "value": "\"iab_abzuege\".\"betrag\" between 1 and 20000000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.iab_zuordnungen": {
+      "name": "iab_zuordnungen",
+      "schema": "",
+      "columns": {
+        "iab_id": {
+          "name": "iab_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hinzurechnung": {
+          "name": "hinzurechnung",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "herabsetzung": {
+          "name": "herabsetzung",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nutzung_bestaetigt": {
+          "name": "nutzung_bestaetigt",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "iab_zuordnungen_asset_idx": {
+          "name": "iab_zuordnungen_asset_idx",
+          "columns": [
+            {
+              "expression": "asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "iab_zuordnungen_iab_id_iab_abzuege_id_fk": {
+          "name": "iab_zuordnungen_iab_id_iab_abzuege_id_fk",
+          "tableFrom": "iab_zuordnungen",
+          "tableTo": "iab_abzuege",
+          "columnsFrom": [
+            "iab_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "iab_zuordnungen_asset_id_assets_id_fk": {
+          "name": "iab_zuordnungen_asset_id_assets_id_fk",
+          "tableFrom": "iab_zuordnungen",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "iab_zuordnungen_iab_id_asset_id_pk": {
+          "name": "iab_zuordnungen_iab_id_asset_id_pk",
+          "columns": [
+            "iab_id",
+            "asset_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "iab_zuordnungen_betrag": {
+          "name": "iab_zuordnungen_betrag",
+          "value": "\"iab_zuordnungen\".\"hinzurechnung\" > 0 and \"iab_zuordnungen\".\"herabsetzung\" between 0 and \"iab_zuordnungen\".\"hinzurechnung\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.import_batches": {
       "name": "import_batches",
       "schema": "",
@@ -14210,18 +14449,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sent_folder": {
-          "name": "sent_folder",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sent_folder_error": {
-          "name": "sent_folder_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "reminder_keys": {
           "name": "reminder_keys",
           "type": "text[]",
@@ -14378,20 +14605,6 @@
         },
         "reply_to": {
           "name": "reply_to",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "sent_folder": {
-          "name": "sent_folder",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "imap_host": {
-          "name": "imap_host",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
