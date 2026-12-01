@@ -52,6 +52,9 @@ function imapSentFolder(settings: MailSettingsRow): SentFolder {
         greetingTimeout: 15_000,
         socketTimeout: 60_000,
       });
+      // Bricht die Verbindung nach connect() ab (etwa Socket timeout im APPEND), meldet imapflow das als Ereignis „error“
+      // und lässt den laufenden Befehl scheitern; ohne Listener würfe emit() außerhalb jeder Promise und beendete den Server
+      client.on("error", () => {});
       await client.connect();
       try {
         // imapflow setzt in mailboxCreate und append das Präfix des Namensraums davor (etwa „INBOX.“), list() nennt es mit
