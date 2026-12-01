@@ -102,4 +102,10 @@ describe.skipIf(!testDatabaseUrl || !hasPoppler)("Eigene Schriften (Postgres)", 
       ).resolves.toMatchObject({ missingFonts: [] });
   }, 60_000);
 
+  it("lehnt die Schrift nach der 40. Datei ab", async () => {
+    // Verschiedene Dateien: fsType in den reservierten Bits 4 bis 7 und 10 bis 15 ändert nur den SHA-256
+    for (let i = 0; i < schriften.MAX_FONTS; i++) await hochladen(testschrift({ fsType: (i % 16) * 0x10 + Math.floor(i / 16) * 0x400 }), `s${i}.ttf`);
+    await expect(hochladen(testschrift({ fsType: 0xfc00 }), "zu-viel.ttf")).rejects.toThrow(/höchstens 40 Schriftdateien/);
+    expect(await schriften.listFonts()).toHaveLength(schriften.MAX_FONTS);
+  }, 60_000);
 });
