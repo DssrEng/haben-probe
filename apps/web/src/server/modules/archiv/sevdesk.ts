@@ -175,6 +175,7 @@ async function importListed(
   client: SevdeskClient,
   listed: Listed[],
   done: Set<string>,
+  doneOrders: Set<string>,
   progress: LexofficeImportProgress,
   save: Save,
   signal: AbortSignal,
@@ -182,7 +183,7 @@ async function importListed(
   const importOrderPdf = createOrderPdfImporter(actor, client, signal);
   const positionen = positionenQuelle(
     client,
-    listed.filter((i) => !done.has(`${i.kind}/${i.id}`)),
+    listed.filter((i) => !done.has(`${i.kind}/${i.id}`) && !(i.kind === "order" && doneOrders.has(i.id))),
     listed,
   );
   progress.phase = "belege";
@@ -238,9 +239,15 @@ async function runImport(actor: string, importId: string, client: SevdeskClient,
       (r) => r.id,
     ),
   );
+  // Bereits übernommene Aufträge nur vom Positions-Massenabruf ausnehmen, nicht in done: sonst überspringt importListed den PDF-Nachimport
+  const doneOrders = new Set(
+    (
+      await db.select({ id: schema.legacyOrderDocuments.externalId }).from(schema.legacyOrderDocuments).where(eq(schema.legacyOrderDocuments.source, "sevdesk"))
+    ).map((r) => r.id),
+  );
 
   // 3. Je Beleg Positionen und Dateien
-  await importListed(actor, importId, client, listed, done, progress, save, signal);
+  await importListed(actor, importId, client, listed, done, doneOrders, progress, save, signal);
   await importSevdeskArchiveOnly(actor, importId, client, progress, signal);
   // Die Datei einer Vorlage brauchen Dauerbeleg und Belege aus der Vorlage; sevDesk liefert sie je Lauf nur einmal
   const templateFiles = new Map<string, Promise<SevFile | null>>();
