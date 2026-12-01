@@ -1,6 +1,6 @@
 import { passkey } from "@better-auth/passkey";
 import { APIError, betterAuth, type BetterAuthOptions, type GenericEndpointContext } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
@@ -109,21 +109,29 @@ async function checkSignUp(ctx: GenericEndpointContext) {
 }
 
 /**
- * Name eines Passkeys (#2301) beim Umbenennen und beim Hinzufügen. Gespeichert wird der Name aus verify-registration;
- * generate-register-options gibt den aus der Query als Benutzernamen an den Authenticator. Better Auth selbst verlangt nur
- * beim Umbenennen einen nicht leeren Namen, eine Höchstlänge kennt es nicht.
+ * Name eines Passkeys (#2301) beim Umbenennen und beim Speichern eines neuen: Better Auth speichert den Namen aus dem Body
+ * von verify-registration und verlangt selbst nur beim Umbenennen einen nicht leeren, eine Höchstlänge kennt es nicht.
  */
-const PASSKEY_NAME_SOURCE = new Map<string, "body" | "query">([
-  ["/passkey/update-passkey", "body"],
-  ["/passkey/verify-registration", "body"],
-  ["/passkey/generate-register-options", "query"],
-]);
+const PASSKEY_NAME_PATHS = new Set(["/passkey/update-passkey", "/passkey/verify-registration"]);
 
 function checkPasskeyName(ctx: GenericEndpointContext) {
-  const source = PASSKEY_NAME_SOURCE.get(ctx.path);
-  if (!source) return;
-  const message = passkeyNameError(source === "body" ? ctx.body?.name : ctx.query?.name);
+  if (!PASSKEY_NAME_PATHS.has(ctx.path)) return;
+  const message = passkeyNameError(ctx.body?.name);
   if (message) throw new APIError("BAD_REQUEST", { code: "PASSKEY_NAME", message });
+}
+
+/**
+ * Im Schlüsselbund des Systems (iCloud, Google Passwortmanager) steht beim Passkey die E-Mail des Zugangs, in Haben der
+ * gewählte Name (Entscheidung von Thomas, #2301). generate-register-options nähme sonst die Query `name`, die der Client
+ * von Better Auth mit dem Namen für Haben füllt, als WebAuthn-`userName` (@better-auth/passkey 1.7.20). Ohne Sitzung
+ * bleibt die Query, wie sie ist, und Better Auth lehnt ab.
+ */
+async function passkeyUserName(ctx: GenericEndpointContext) {
+  if (ctx.path !== "/passkey/generate-register-options") return;
+  const current = await getSessionFromCtx(ctx, { disableCookieCache: true, disableRefresh: true });
+  if (!current) return;
+  // hooks.before darf einen geänderten Kontext zurückgeben; Better Auth übernimmt ihn vor dem Endpunkt (api/dispatch)
+  return { context: { query: { ...ctx.query, name: current.user.email } } };
 }
 
 function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHooks"> {
@@ -138,6 +146,7 @@ function authHooks(sso: boolean): Pick<BetterAuthOptions, "hooks" | "databaseHoo
         if (ctx.path === "/update-user") throw forbidden("Das Konto lässt sich hier nicht ändern.");
         checkPasskeyName(ctx);
         if (ctx.path === "/sign-up/email") await checkSignUp(ctx);
+        return passkeyUserName(ctx);
       }),
     },
     databaseHooks: {

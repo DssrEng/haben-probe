@@ -5,8 +5,8 @@ import { cookieOf } from "./sso-test-provider.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "./test-db.ts";
 
 /*
- * Name eines Passkeys (#2301): Der Hook in auth.ts prüft ihn beim Umbenennen und beim Hinzufügen (Optionen und Speichern),
- * fremde Passkeys lehnt Better Auth selbst ab.
+ * Name eines Passkeys (#2301): Der Hook in auth.ts prüft ihn beim Umbenennen und beim Speichern eines neuen, fremde Passkeys
+ * lehnt Better Auth selbst ab. Im Schlüsselbund des Systems steht die E-Mail des Zugangs, nicht der Name für Haben.
  */
 describe.skipIf(!testDatabaseUrl)("Name eines Passkeys (Postgres)", () => {
   let database: postgres.Sql;
@@ -93,11 +93,17 @@ describe.skipIf(!testDatabaseUrl)("Name eines Passkeys (Postgres)", () => {
     expect(await nameOf(fremd)).toBe("Haben");
   });
 
-  it("prüft den Namen schon bei den Optionen zum Hinzufügen", async () => {
-    expect((await registerOptions("Safari auf iPhone")).status).toBe(200);
-    await expectNameRejected(await registerOptions(zuLang));
-    await expectNameRejected(await registerOptions(" "));
-    await expectNameRejected(await registerOptions());
+  it("die Optionen zum Hinzufügen nennen dem Authenticator die E-Mail, was auch immer in der Query steht", async () => {
+    for (const name of ["Safari auf iPhone", zuLang, " ", undefined]) {
+      const response = await registerOptions(name);
+      expect(response.status).toBe(200);
+      expect((await response.json()).user).toMatchObject({ name: email, displayName: email });
+    }
+  });
+
+  it("ohne Sitzung gibt es keine Optionen zum Hinzufügen", async () => {
+    cookie = "";
+    expect((await registerOptions("Safari auf iPhone")).status).toBe(401);
   });
 
   it("prüft den Namen beim Speichern eines neuen Passkeys, bevor Better Auth die Antwort des Authenticators ansieht", async () => {

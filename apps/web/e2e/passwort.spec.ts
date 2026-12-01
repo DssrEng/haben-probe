@@ -18,10 +18,12 @@ async function geraet(browser: Browser, baseURL: string | undefined, adresse: st
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
   });
-  return { context, page };
+  /** Was der Authenticator gespeichert hat, so wie es der Schlüsselbund des Systems anzeigt */
+  const credentials = async () => (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials;
+  return { context, page, credentials };
 }
 
 async function anmelden(page: Page, password: string) {
@@ -166,7 +168,7 @@ test("Nur mit Passkey anmelden: ab zwei Passkeys, meldet überall ab, Passwort a
 });
 
 test("Passkey beim Hinzufügen benennen und später umbenennen (#2301)", async ({ browser, baseURL }) => {
-  const { context, page } = await geraet(browser, baseURL, "192.0.2.13");
+  const { context, page, credentials } = await geraet(browser, baseURL, "192.0.2.13");
   try {
     await anmelden(page, NEUES_PASSWORT);
     await expect(page).not.toHaveURL(/\/login/);
@@ -189,6 +191,8 @@ test("Passkey beim Hinzufügen benennen und später umbenennen (#2301)", async (
     await expect(hinzufuegen).toHaveCount(0);
     const zeile = passkeys.locator(".history-row", { hasText: "Laptop im Büro" });
     await expect(zeile).toHaveCount(1);
+    // Im Schlüsselbund des Systems steht die E-Mail des Zugangs, in Haben der gewählte Name
+    expect((await credentials()).map((c) => c.userName)).toEqual([USER.email]);
 
     await zeile.getByRole("button", { name: "Passkey „Laptop im Büro“ umbenennen" }).click();
     const umbenennen = page.getByRole("dialog", { name: "Passkey umbenennen" });
