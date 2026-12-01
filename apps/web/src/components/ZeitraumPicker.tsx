@@ -47,7 +47,8 @@ export function ZeitraumPicker({ zeitraum, onChange }: { zeitraum: ListenZeitrau
         type="button"
         ref={triggerRef}
         className="month-picker-trigger"
-        aria-label={`Zeitraum: ${text ?? "alle"}`}
+        // Ohne Wahl ist der sichtbare Text „Zeitraum wählen“ der Name; mit Wahl steht er im Namen (WCAG 2.5.3)
+        aria-label={text ? `Zeitraum: ${text}` : undefined}
         aria-haspopup="dialog"
         aria-expanded={offen}
         onClick={() => setOffen(!offen)}

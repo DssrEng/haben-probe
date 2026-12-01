@@ -13,7 +13,7 @@ const fenster = (page: Page) => page.getByRole("dialog", { name: "Zeitraum wähl
 /** Eigener Zeitraum ab 2099: Danach passt nichts, und „Filter zurücksetzen“ führt zur Liste ohne Zeitraum */
 async function eigenerZeitraumOhneTreffer(page: Page, leiste: string, leer: string) {
   const filter = page.getByRole("search", { name: leiste });
-  const ausloeser = filter.getByRole("button", { name: "Zeitraum: alle" });
+  const ausloeser = filter.getByRole("button", { name: "Zeitraum wählen" });
   await ausloeser.click();
   // Bis vor Von: Meldung am Feld, die Adresse bleibt
   await fenster(page).getByLabel("Von").fill("2099-03-01");
@@ -39,7 +39,7 @@ test("Bank: Zeitraum nach Buchungsdatum in der Filterleiste", async ({ page }) =
   await page.waitForLoadState("networkidle");
   const jahr = new Date().getFullYear();
   const filter = page.getByRole("search", { name: "Umsätze filtern" });
-  await filter.getByRole("button", { name: "Zeitraum: alle" }).click();
+  await filter.getByRole("button", { name: "Zeitraum wählen" }).click();
   await fenster(page)
     .getByRole("button", { name: `Ganzes Jahr ${jahr}` })
     .click();
