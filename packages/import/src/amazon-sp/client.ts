@@ -121,8 +121,8 @@ export class AmazonSpClient {
   }
 
   /** Prüft Zugang und Rolle mit einer Seite der Settlement Reports */
-  async pruefen(signal?: AbortSignal): Promise<void> {
-    await this.#json(`${REPORTS_PATH}?${new URLSearchParams({ reportTypes: AMAZON_SETTLEMENT_REPORT_TYPE, pageSize: "1" })}`, listSchema, signal);
+  async pruefen(): Promise<void> {
+    await this.#json(`${REPORTS_PATH}?${new URLSearchParams({ reportTypes: AMAZON_SETTLEMENT_REPORT_TYPE, pageSize: "1" })}`, listSchema);
   }
 
   /** Alle fertigen Settlement Reports, die Amazon noch bereithält, über alle Seiten */

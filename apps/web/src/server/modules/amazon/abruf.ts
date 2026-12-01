@@ -163,6 +163,56 @@ async function ladeListe(
   }
 }
 
+/** Lädt und übernimmt die Reports der Reihe nach, bis der Abruf endet; `ergebnis` sammelt, was geschah */
+async function ladeReports(
+  actor: string,
+  client: ReturnType<typeof amazonSpClientFor>,
+  z: Zeitrahmen,
+  offen: AmazonSettlementReportInfo[],
+  konten: Map<string, Konto[]>,
+  ergebnis: AmazonAbrufErgebnis,
+): Promise<void> {
+  const gesamt = offen.length;
+  let zuletzt: string | null = null;
+  let i = 0;
+  const ende = (): boolean => {
+    ergebnis.abbruch = endeGrund(z);
+    if (ergebnis.abbruch) ergebnis.nichtGeprueft = gesamt - i;
+    return ergebnis.abbruch !== null;
+  };
+  while (i < gesamt) {
+    if (ende()) break;
+    const report = offen[i]!;
+    z.optionen.fortschritt?.({ phase: "laden", nummer: i + 1, gesamt, zuletzt });
+    let bytes: Uint8Array;
+    try {
+      bytes = await client.download(report.reportDocumentId, z.stopp);
+    } catch (error) {
+      if (ende()) break;
+      if (error instanceof AmazonSpApiError && error.art === "drosselung") {
+        if (await warteNachDrosselung(z, error, i + 1, gesamt)) continue;
+        ergebnis.abbruch = "zeitlimit";
+        ergebnis.nichtGeprueft = gesamt - i;
+        break;
+      }
+      if (error instanceof AmazonSpApiError && error.art !== "sonstig") {
+        // Zugang, Rolle oder keine Antwort: die übrigen Reports scheitern genauso; nichts davon kommt ins Protokoll
+        ergebnis.nichtGeprueft = gesamt - i;
+        ergebnis.fehler.push(error.message);
+        break;
+      }
+      const meldung = amazonFehlertext(error);
+      await versuch(actor, { reportId: report.reportId, ergebnis: "fehler", meldung });
+      ergebnis.fehler.push(`Report ${report.reportId}: ${meldung}`);
+      zuletzt = `Report ${report.reportId}: Fehler`;
+      i++;
+      continue;
+    }
+    zuletzt = await verarbeite(actor, report, bytes, konten, ergebnis);
+    i++;
+  }
+}
+
 export async function amazonDatenabruf(actor: string, optionen: AbrufOptionen = {}): Promise<AmazonAbrufErgebnis> {
   const connection = await loadAmazonSpConnection();
   if (!connection) throw new AmazonSpError("Der Amazon-Zugang ist nicht eingerichtet (Geld › Verbindungen).");
@@ -203,44 +253,7 @@ export async function amazonDatenabruf(actor: string, optionen: AbrufOptionen = 
   ergebnis.schonAbgerufen = auswahl.schonAbgerufen;
   ergebnis.ohneKonto.push(...auswahl.ohneKonto);
   ergebnis.mehrdeutig.push(...auswahl.mehrdeutig);
-  const gesamt = offen.length;
-  let zuletzt: string | null = null;
-  for (let i = 0; i < gesamt; ) {
-    const ende = (): boolean => {
-      ergebnis.abbruch = endeGrund(z);
-      if (ergebnis.abbruch) ergebnis.nichtGeprueft = gesamt - i;
-      return ergebnis.abbruch !== null;
-    };
-    if (ende()) break;
-    const report = offen[i]!;
-    optionen.fortschritt?.({ phase: "laden", nummer: i + 1, gesamt, zuletzt });
-    let bytes: Uint8Array;
-    try {
-      bytes = await client.download(report.reportDocumentId, z.stopp);
-    } catch (error) {
-      if (ende()) break;
-      if (error instanceof AmazonSpApiError && error.art === "drosselung") {
-        if (await warteNachDrosselung(z, error, i + 1, gesamt)) continue;
-        ergebnis.abbruch = "zeitlimit";
-        ergebnis.nichtGeprueft = gesamt - i;
-        break;
-      }
-      if (error instanceof AmazonSpApiError && error.art !== "sonstig") {
-        // Zugang, Rolle oder keine Antwort: die übrigen Reports scheitern genauso; nichts davon kommt ins Protokoll
-        ergebnis.nichtGeprueft = gesamt - i;
-        ergebnis.fehler.push(error.message);
-        break;
-      }
-      const meldung = amazonFehlertext(error);
-      await versuch(actor, { reportId: report.reportId, ergebnis: "fehler", meldung });
-      ergebnis.fehler.push(`Report ${report.reportId}: ${meldung}`);
-      zuletzt = `Report ${report.reportId}: Fehler`;
-      i++;
-      continue;
-    }
-    zuletzt = await verarbeite(actor, report, bytes, konten, ergebnis);
-    i++;
-  }
+  await ladeReports(actor, client, z, offen, konten, ergebnis);
   return ergebnis;
 }
 
