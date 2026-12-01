@@ -67,9 +67,8 @@ Befund `norm-<id>`. `scripts/jahreswerte/normen.json` nennt je Norm, wofür Habe
 
 Befund `normen-unerreichbar`: Die genannten Normen waren zwei Läufe hintereinander nicht abrufbar, ihre Änderungen bemerkt der Workflow so lange nicht.
 
-1. Den Grund in den Warnungen im Log beider Läufe lesen.
-2. Auf dem eigenen Rechner `bun scripts/jahreswerte/pruefen.ts --trocken` laufen lassen. Meldet er für eine der Normen `norm-<id>`, wie oben; ohne Befund ist nichts zu ändern.
-3. Das Issue schließen, sobald ein Lauf die Normen wieder erreicht. Bleibt eine Norm danach zwei Läufe unerreichbar, entsteht ein neues.
+1. Auf dem eigenen Rechner `bun scripts/jahreswerte/pruefen.ts --trocken` laufen lassen. Meldet er für eine der Normen `norm-<id>`, wie oben; ohne Befund ist nichts zu ändern. Erreicht auch dieser Rechner die Seite nicht (etwa in einer Cloud-Session), die Person bitten, den Befehl auf ihrem auszuführen.
+2. Das Issue schließen, sobald im Log eines Laufs keine Warnung `nicht erreichbar` oder `nicht abgerufen` zu einer Norm mehr steht (`gh run view <id> --log`). Bleibt eine Norm danach zwei Läufe unerreichbar, entsteht ein neues.
 
 ## Kontenrahmen
 

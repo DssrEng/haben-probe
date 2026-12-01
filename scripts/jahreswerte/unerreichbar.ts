@@ -1,14 +1,14 @@
 /*
  * Normen, die zwei Läufe hintereinander nicht abrufbar waren (#2329). Eine Quelle, die einmal nicht antwortet, ist nur
- * eine Warnung; bleibt eine Norm aber auch im nächsten Lauf unerreichbar, bemerkt der Workflow seit einer Woche keine
- * Änderung an ihr. Dann entsteht ein Issue mit fester Kennung. Welche Normen der vorige Lauf nicht erreicht hat, steht
+ * eine Warnung; bleibt eine Norm aber auch im nächsten Lauf unerreichbar, bemerkt der Workflow seit dem vorigen Lauf
+ * keine Änderung an ihr. Dann entsteht ein Issue mit fester Kennung. Welche Normen der vorige Lauf nicht erreicht hat, steht
  * in seinem Artefakt `jahreswerte-stand` (stand.json); der Workflow lädt es vor dem Lauf herunter.
  */
 import type { Befund } from "./abruf.ts";
-import { SKILL_JAHRESWERTE } from "./abruf.ts";
-import type { Norm } from "./normen.ts";
+import { DOKU_NORMEN, type Norm } from "./normen.ts";
 
 export const SCHLUESSEL = "normen-unerreichbar";
+const DOKU_ENTWICKLUNG = "https://haben.app/entwicklung.html#jahreswerte";
 const VERSION = 1;
 
 /** Inhalt von stand.json für den nächsten Lauf */
@@ -42,9 +42,9 @@ export function unerreichbarBefund(vorher: readonly string[], jetzt: readonly st
       "",
       ...beide.map((n) => `- ${n.norm}: ${n.url}`),
       "",
-      "Den Grund nennen die Warnungen im Log. Seit November 2026 verwirft gesetze-im-internet.de (juris) die Verbindungen vieler GitHub-Runner schon beim Aufbau; ob ein Lauf durchkommt, hängt von der Adresse des Runners ab (#2329).",
+      `Den Grund nennen die Warnungen im Log; was über die Ursache bekannt ist, steht in [Entwicklung, „Jahreswerte“](${DOKU_ENTWICKLUNG}).`,
       "",
-      `Zu tun, bis ein Lauf die Normen wieder erreicht: sie auf dem eigenen Rechner mit \`bun scripts/jahreswerte/pruefen.ts --trocken\` prüfen und einen Befund \`norm-<id>\` wie in [Skill jahreswerte, „Normen“](${SKILL_JAHRESWERTE}#normen) nachziehen. Wieder erreichbar: Issue schließen. Ändert sich die Liste, kommt ein Kommentar.`,
+      `Zu tun, bis ein Lauf die Normen wieder erreicht: sie auf dem eigenen Rechner mit \`bun scripts/jahreswerte/pruefen.ts --trocken\` prüfen und einen Befund \`norm-<id>\` wie in [Skill jahreswerte, „Normen“](${DOKU_NORMEN}) nachziehen. Wieder erreichbar: Issue schließen.`,
     ].join("\n"),
   };
 }

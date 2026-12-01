@@ -7,7 +7,7 @@
  */
 import { abrufen, begrenzt, befund, beschreibe, type Ergebnis, type Holen, LEER, SKILL_JAHRESWERTE, sha256, text, warnung, zusammen } from "./abruf.ts";
 
-const DOKU_NORMEN = `${SKILL_JAHRESWERTE}#normen`;
+export const DOKU_NORMEN = `${SKILL_JAHRESWERTE}#normen`;
 
 export interface Norm {
   /** Kennung im Issue, z. B. `ustg-18` */
@@ -26,8 +26,9 @@ export interface Norm {
 const PARALLEL = 4;
 
 /**
- * Bekommen so viele Normen am Anfang keine Antwort, ruft der Lauf die übrigen nicht mehr ab: juris verwirft die
- * Verbindungen mancher GitHub-Runner schon beim Aufbau (#2329), und jede Norm wartete sonst zweimal 30 s.
+ * Sind so viele Normen am Anfang nicht abrufbar (Netzwerkfehler, Zeitüberschreitung, ein Status außer 200 und 404), ruft
+ * der Lauf die übrigen nicht mehr ab: juris verwirft die Verbindungen vieler GitHub-Runner schon beim Aufbau (#2329),
+ * und jede Norm wartete sonst zweimal 30 s.
  */
 const PROBE = PARALLEL;
 
@@ -87,7 +88,7 @@ export interface NormStand {
 export async function pruefeNormen(normen: readonly Norm[], holen: Holen): Promise<{ ergebnis: Ergebnis; stand: NormStand[]; nichtErreichbar: string[] }> {
   const abruf = async (norm: Norm) => ({ norm, ...(await aktuell(norm, holen)) });
   const erste = await begrenzt(normen.slice(0, PROBE), PARALLEL, abruf);
-  const keineAntwort = erste.length === PROBE && erste.every((s) => s.ausfall);
+  const keineAntwort = erste.every((s) => s.ausfall);
   const uebrige = keineAntwort
     ? normen.slice(PROBE).map((norm) => ({ norm, sha256: null, problem: `nicht abgerufen, die ersten ${PROBE} Normen waren nicht erreichbar`, ausfall: true }))
     : await begrenzt(normen.slice(PROBE), PARALLEL, abruf);
