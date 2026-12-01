@@ -142,10 +142,22 @@ describe.skipIf(!testDatabaseUrl)("Belegliste mit Zahlungsstand (Postgres, #2187
 
   it("Befund Selbstprüfung: viele Belege sprengen die Abfragen nicht (je Abfrage ein Array statt einer Liste von Parametern)", async () => {
     const rechnungen = await import("../rechnungen/index.ts");
-    // Mehr als 65 535 Parameter je Abfrage lehnt der Treiber ab; mit drei Tabellen je Abfrage trafen das schon 21 846 Belege
+    // Mehr als 65 534 Parameter je Abfrage lehnt der Treiber ab; mit drei Tabellen je Abfrage trafen das schon 21 845 Belege
     const ids = Array.from({ length: 25_000 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
     expect((await rechnungen.paidByTarget("document_id", ids)).size).toBe(0);
     expect((await rechnungen.documentLastSettledOn(ids)).size).toBe(0);
+  }, 30_000);
+
+  it("Befund TDD-Review 2: Verrechnung mit der Gutschrift aufgehoben, dann ganz per Bank bezahlt: bezahlt am Tag der Bankzahlung", async () => {
+    const rechnung = await beleg("Codewerk Lizenzen GmbH", 10_000, "bank"); // 119,00
+    const gutschrift = await beleg("Codewerk Lizenzen GmbH", -4_000, "bank"); // −47,60
+    await bank.settleDocuments(actor, { documentId: rechnung, counterDocumentId: gutschrift, amount: 4_760, date: "2026-09-21", note: "Gutschrift G-1" });
+    const [zeile] = await sql`select id from document_settlements where document_id = ${rechnung}`;
+    // Die Gutschrift war schon erstattet; Verrechnung am 25.09. aufgehoben, die Rechnung ging am 20.09. ganz vom Konto
+    await bank.reverseSettlement(actor, zeile!.id as string, "2026-09-25");
+    await importRows([["20.09.26", "-119,00"]]);
+    await bank.allocate(actor, { kind: "document", transactionId: await txAm("2026-09-20"), documentId: rechnung, amount: -11_900 });
+    expect(await zahlungVon(rechnung)).toMatchObject({ stand: "bezahlt", bezahlt: 11_900, am: "2026-09-20" });
   }, 30_000);
 
   it("bar, privat, storniert und ungebucht: kein Zahlungsstand", async () => {
