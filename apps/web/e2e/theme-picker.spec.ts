@@ -301,6 +301,23 @@ test("Handy: Pfeiltasten wählen im Blatt, Esc und Tipp daneben schließen, das 
   await expect(page.locator(".nav.open")).toHaveCount(1);
 });
 
+test("Handy: Ende oder ein Buchstabe auf dem Feld öffnen das Blatt ohne Probe, die Seite zeigt die angehakte Wahl", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  const button = await openMobileMenu(page);
+  const html = page.locator("html");
+  for (const key of ["End", "o"]) {
+    await button.focus();
+    await page.keyboard.press(key);
+    const sheet = themeSheet(page);
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("radio", { name: "Wald" })).toBeChecked();
+    // Im Blatt gibt es keine Probe: Die Seite zeigt, was angehakt ist, sonst käme man per Tippen nicht zur Wahl zurück
+    await expect(html, key).toHaveAttribute("data-theme", "wald");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  }
+});
+
 test("Maus: Streifen probt nicht sofort, Verlassen der Liste beendet die Probe", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   const button = await openPicker(page);
