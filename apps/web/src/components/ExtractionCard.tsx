@@ -1,5 +1,5 @@
 import type { getExtractionSettings } from "../server/functions/documents.ts";
-import { ExtractionKeyForm } from "./ExtractionKeyForm.tsx";
+import type { ReactNode } from "react";
 
 type Settings = Awaited<ReturnType<typeof getExtractionSettings>>;
 
@@ -25,10 +25,11 @@ export function pdfEingabe(input: NonNullable<Settings["input"]>, maxPages: numb
 }
 
 /**
- * Einstellungen → KI-Assistenten und API: wer Belege ausliest. Gibt die Umgebung keinen Anbieter vor, trägt der Inhaber hier
- * den Anthropic-Schlüssel ein; sonst nur die Anzeige dessen, was auf dem Server eingestellt ist.
+ * Einstellungen → KI-Assistenten und API: wer Belege ausliest. Gibt die Umgebung keinen Anbieter vor, steht unter der
+ * Anzeige das Formular für den Anthropic-Schlüssel (`children`, ExtractionKeyForm); die Seite reicht es herein, damit die
+ * Karte ohne Serverfunktionen ladbar bleibt (ExtractionCard.test.ts).
  */
-export function ExtractionCard({ settings }: { settings: Settings }) {
+export function ExtractionCard({ settings, children }: { settings: Settings; children?: ReactNode }) {
   const docs = (
     <a href={EXTRACTION_DOCS} target="_blank" rel="noreferrer">
       Belegauslesung einrichten
@@ -85,7 +86,7 @@ export function ExtractionCard({ settings }: { settings: Settings }) {
           </p>
         </>
       )}
-      {settings.keyEditable && <ExtractionKeyForm stored={settings.source === "einstellungen"} />}
+      {settings.keyEditable && children}
     </section>
   );
 }

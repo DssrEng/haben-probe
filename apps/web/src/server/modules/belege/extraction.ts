@@ -3,7 +3,6 @@ import { UserError } from "../../errors.ts";
 import type { DocumentKind } from "../../storage.ts";
 import { describeAnthropicError, extractWithAnthropic } from "./extraction-anthropic.ts";
 import { extractionConfig, extractionSettings as settingsOf, storedKeyApplies, type ExtractionConfig, type ExtractionSettings } from "./extraction-config.ts";
-import { loadExtractionKey } from "./extraction-key.ts";
 import { isPaused, openGate, type RequestGate } from "./extraction-limits.ts";
 import { extractWithOpenAiCompatible } from "./extraction-openai.ts";
 import { ExtractionError, toFields, type ExtractedFields, type Extraction, type ProviderResult } from "./extraction-schema.ts";
@@ -27,10 +26,16 @@ export type ExtractDeps = {
 
 const PROVIDERS: ExtractDeps = { anthropic: extractWithAnthropic, "openai-compatible": extractWithOpenAiCompatible };
 
-/** Aus der Umgebung oder, wenn sie keinen Anbieter vorgibt, mit dem Schlüssel aus den Einstellungen */
+/**
+ * Aus der Umgebung oder, wenn sie keinen Anbieter vorgibt, mit dem Schlüssel aus den Einstellungen. extraction-key.ts
+ * kommt erst hier dazu: Es öffnet über db/index.ts die Datenbank, und dieses Modul soll ohne sie ladbar bleiben
+ * (extraction.test.ts, Aufrufer mit fester Konfiguration).
+ */
 async function activeConfig(): Promise<ExtractionConfig | null> {
   const current = env();
-  return extractionConfig(current, storedKeyApplies(current) ? await loadExtractionKey() : null);
+  if (!storedKeyApplies(current)) return extractionConfig(current);
+  const { loadExtractionKey } = await import("./extraction-key.ts");
+  return extractionConfig(current, await loadExtractionKey());
 }
 
 export async function extractionAvailable(): Promise<boolean> {

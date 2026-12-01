@@ -912,7 +912,8 @@ test("Wiederkehrende Rechnung: Wechsel ohne Neuladen zu einer Vorlage mit gleich
 test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer und Beleg über die API", async ({ browser }) => {
   await go("/einstellungen?bereich=ki");
   // Ohne ANTHROPIC_API_KEY, EXTRACTION_BASE_URL und gespeicherten Schlüssel ist die Belegauslesung aus; die Karte sagt es und verweist auf die Doku
-  const auslesung = page.getByRole("region", { name: "Belegauslesung" });
+  // exact: Mit Schlüssel kommt die Karte „Grenzen der Belegauslesung“ dazu
+  const auslesung = page.getByRole("region", { name: "Belegauslesung", exact: true });
   await expect(auslesung).toContainText("Die KI-Auslesung ist aus.");
   await expect(auslesung.getByRole("link", { name: "Belegauslesung einrichten" })).toHaveAttribute("href", /einrichtung\.html#ki-auslesung-von-belegen/);
   // Gibt die Umgebung keinen Anbieter vor, trägt der Inhaber den Anthropic-Schlüssel selbst ein; er kommt nie zurück in den Browser
