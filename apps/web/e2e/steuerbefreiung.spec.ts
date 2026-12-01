@@ -201,12 +201,19 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Ausgeschlossenes ge
   const colorOf = (selector: string) => row.locator(selector).evaluate((el) => getComputedStyle(el).color);
   expect(await colorOf(".option-list-reason")).toBe(await colorOf(".option-list-description"));
   expect(await iconOffset(row)).toBeLessThanOrEqual(1);
-  // Schmal bricht der Grund zweizeilig um; das Symbol bleibt an der ersten Zeile
+  // Schmal bricht der Grund zweizeilig um; das Symbol bleibt an der ersten Zeile. Neu geöffnet: Beim Umbruch rutscht das
+  // Feld aus dem Fenster, und ohne Feld im Bild schließt die Liste (#2222)
   const singleLine = (await row.locator(".option-list-reason").boundingBox())!.height;
-  await page.setViewportSize({ width: 320, height: 720 });
+  const reopenAt = async (size: { width: number; height: number }) => {
+    await field.press("Escape");
+    await page.setViewportSize(size);
+    await field.click();
+    await expect(optionList).toBeVisible();
+  };
+  await reopenAt({ width: 320, height: 720 });
   await expect.poll(async () => (await row.locator(".option-list-reason").boundingBox())!.height).toBeGreaterThan(1.5 * singleLine);
   expect(await iconOffset(row)).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await reopenAt({ width: 1440, height: 1000 });
   expect(await axeVerstoesse(page)).toEqual([]);
 
   // Buchstaben springen zum Eintrag, kein Tastenkürzel der Seite greift („/“ öffnet sonst die Schnellsuche)
