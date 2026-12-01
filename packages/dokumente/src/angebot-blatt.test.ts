@@ -1,16 +1,17 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { computeInvoice, EINGEBAUTE_LAYOUTS, layoutVorlagen, wertErlaubt } from "@haben/core";
 import { describe, expect, it } from "vitest";
+import { BEISPIEL_PNG } from "./layout-beispiele.ts";
 import { type QuoteDocument, quotePdfData } from "./quote.ts";
 import { sampleDocument } from "./samples.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, createCompiler, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
 import { templateInputs } from "./vorlage-eingaben.ts";
 
-// Optionale und alternative Positionen sagen auf dem Blatt, dass sie nicht zur Angebotssumme zählen (#358). Eigene Layouts
-// nach Feldvertrag v1 bekommen den Hinweis nur über labels.notInTotal; die Kennzeile tag ist bewusst kürzer (#358).
+// Optionale und alternative Positionen sagen auf dem Blatt, dass sie nicht zur Angebotssumme zählen (#358): die eingebauten
+// Layouts über kindLabel und labels.notInTotal, eigene nach Feldvertrag v1 über den ganzen Satz in tag.
 
 const hasPoppler = spawnSync("pdftotext", ["-v"]).status === 0;
 
@@ -65,5 +66,17 @@ describe.skipIf(!hasPoppler)("Angebot auf dem Blatt (#358)", () => {
       "Probe",
     );
     expect(vorkommen(pdfText(pdf))).toBe(2);
+  });
+
+  it("ein eigenes Layout nach Feldvertrag v1 nennt es weiter, ohne Änderung an der Vorlage", () => {
+    const vorlage = join(PACKAGE_DIR, "templates", "kompatibel", "v1", "rechnung.typ");
+    const typst = createCompiler(dirname(vorlage));
+    const dateien = ["logo.png", "briefpapier.png"].map((datei) => join(dirname(vorlage), datei));
+    for (const datei of dateien) typst.mapShadow(datei, Buffer.from(BEISPIEL_PNG));
+    try {
+      expect(vorkommen(pdfText(compileWith(typst, vorlage, angebot(), "2026-10-01", "Probe")))).toBe(2);
+    } finally {
+      for (const datei of dateien) typst.unmapShadow(datei);
+    }
   });
 });

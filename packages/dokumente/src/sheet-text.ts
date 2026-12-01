@@ -18,6 +18,8 @@ interface SheetLine {
   itemNumber?: string;
   /** Angebot: „Optional“ oder „Alternative zu Pos. 1“ */
   tag?: string | null;
+  /** Angebot: kurze Kennzeile ohne den Hinweis, der dann unter dem Betrag steht */
+  kindLabel?: string;
   /** Angebot: optionale oder alternative Position, zählt nicht zur Summe (#358) */
   kind?: string;
   description: string;
@@ -73,7 +75,7 @@ export function sheetText(data: SheetData): SheetTextPart[] {
           data.hideVatColumn ? null : line.rate,
           line.net,
         ]).join(" "),
-        ...filled([line.tag, line.kind ? data.labels?.notInTotal : null, plain(line.detailFormatted), line.discount]),
+        ...filled([line.kindLabel ?? line.tag, line.kind ? data.labels?.notInTotal : null, plain(line.detailFormatted), line.discount]),
         ...(line.subtotal ? [row(line.subtotal)] : []),
       ]),
     },

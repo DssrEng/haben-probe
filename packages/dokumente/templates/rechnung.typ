@@ -228,7 +228,7 @@
     // Bezeichnung, darunter die mehrzeilige Beschreibung der Position
     let detail = l.at("detail", default: none)
     // Kennzeichen optionaler und alternativer Positionen im Angebot, Positionsrabatt unter dem Text
-    let tag = l.at("tag", default: none)
+    let tag = l.at("kindLabel", default: none)
     let discount = l.at("discount", default: none)
     let desc = if detail == none and tag == none and discount == none { l.description } else {
       let parts = ()

@@ -87,8 +87,15 @@ function quoteLineMarks(doc: QuoteDocument, t: Texts) {
   const numbers = quoteLineNumbers(doc.lines.map((l) => l.kind ?? null));
   return doc.lines.map((line, i) => {
     if (!line.kind) return { pos: numbers[i]! };
-    const tag = line.kind === "optional" ? t.optionalTag : t.alternativeTag(numbers[i]!.replace(/[a-z]$/, ""));
-    return { pos: numbers[i]!, kind: line.kind, tag };
+    const main = numbers[i]!.replace(/[a-z]$/, "");
+    const optional = line.kind === "optional";
+    // tag mit dem ganzen Satz für eigene Layouts nach v1, kindLabel kurz für die eingebauten mit notInTotal am Betrag
+    return {
+      pos: numbers[i]!,
+      kind: line.kind,
+      tag: optional ? t.optionalTag : t.alternativeTag(main),
+      kindLabel: optional ? t.optionalLabel : t.alternativeLabel(main),
+    };
   });
 }
 
