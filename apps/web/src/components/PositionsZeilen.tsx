@@ -47,6 +47,8 @@ export function PositionsZeilen<L extends Position>(props: {
     einheiten: (list, blocks) => einheitenAus(list, blocks).einheiten,
   });
   const mitGriff = sortierung.blocks.length > 1;
+  // Einheit je Block, damit „Nach unten“ an der letzten Gruppe gesperrt ist
+  const { einheiten, einheitVon } = einheitenAus(zeilen, sortierung.blocks);
   return (
     <SortableList list={sortierung}>
       {sortierung.blocks.map((block) => (
@@ -56,7 +58,13 @@ export function PositionsZeilen<L extends Position>(props: {
               const line = lines[zeile.line]!;
               const griffKnopf =
                 mitGriff && zeile.art !== "zwischensumme" ? (
-                  <PositionGriff list={sortierung} block={block} griff={i === 0 ? griff : null} name={griffName(zeilen, block, lines, nummern)} />
+                  <PositionGriff
+                    list={sortierung}
+                    block={block}
+                    griff={i === 0 ? griff : null}
+                    name={griffName(zeilen, block, lines, nummern)}
+                    ganzUnten={zeile.art === "ueberschrift" ? einheitVon[block.index] === einheiten.length - 1 : undefined}
+                  />
                 ) : null;
               if (zeile.art === "ueberschrift") {
                 const nummer = grouped ? groupNumber(nummern[zeile.line]!) : null;

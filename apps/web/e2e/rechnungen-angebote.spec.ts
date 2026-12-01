@@ -388,6 +388,14 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
   await page.getByRole("menuitem", { name: "Nach oben" }).click();
   expect(await reihenfolge()).toEqual(["Anfahrt", "Server", "Reisekosten", "Konzept", "Design"]);
   expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "3.2"]);
+  // Und zurück mit „Nach unten“: wieder über die ganze Gruppe Website; als letzte Gruppe geht es nicht weiter nach unten
+  await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).click();
+  await page.getByRole("menuitem", { name: "Nach unten" }).click();
+  expect(await reihenfolge()).toEqual(["Anfahrt", "Konzept", "Design", "Server", "Reisekosten"]);
+  await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).click();
+  await expect(page.getByRole("menuitem", { name: "Nach unten" })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Nach oben" }).click();
+  expect(await reihenfolge()).toEqual(["Anfahrt", "Server", "Reisekosten", "Konzept", "Design"]);
 
   // Design hinter die Zwischensumme: steht wieder oben, die Zwischensumme bleibt am Ende der Gruppe Website. Der Griff
   // heißt nach der gegliederten Nummer

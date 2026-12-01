@@ -82,5 +82,8 @@ export function verschiebeZeilen(zeilen: Zeile[], blocks: ListBlock[], from: num
   if (art === "zwischensumme") return zeilen;
   if (art === "position") return moveBlock(zeilen, blocks, from, to);
   const { einheiten, einheitVon } = einheitenAus(zeilen, blocks);
-  return moveBlock(zeilen, einheiten, einheitVon[from]!, einheitVon[to]!);
+  const von = einheitVon[from]!;
+  // „Nach unten“ zielt auf den nächsten Block, bei einer Gruppe ihre eigene erste Position: gemeint ist die Einheit danach
+  const nach = einheitVon[to]! === von && to > from ? von + 1 : einheitVon[to]!;
+  return nach < einheiten.length ? moveBlock(zeilen, einheiten, von, nach) : zeilen;
 }

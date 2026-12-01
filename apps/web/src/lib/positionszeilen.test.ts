@@ -28,6 +28,14 @@ describe("Zeilen des Editors (#2259)", () => {
     expect(nach(beispiel, 1, 0)).toEqual(["#Website", "Konzept", "Design", "=", "Anfahrt", "Reisekosten", "#Hosting", "Server", "Wartung"]);
   });
 
+  it("verschiebt eine Gruppe mit „Nach unten“ hinter die nächste Einheit, nicht auf sich selbst", () => {
+    // „Nach unten“ an „Website“ (Zeile 1) zielt auf den nächsten Block, ihre eigene erste Position Konzept
+    expect(nach(beispiel, 1, 2)).toEqual(["Anfahrt", "Reisekosten", "#Website", "Konzept", "Design", "=", "#Hosting", "Server", "Wartung"]);
+    // Danach steht Hosting: ein weiteres Mal nach unten springt Website über die ganze Gruppe
+    const einmal = [pos("Anfahrt"), pos("Reisekosten"), pos("Konzept", "Website"), pos("Design", null, true), pos("Server", "Hosting"), pos("Wartung")];
+    expect(nach(einmal, 2, 3)).toEqual(["Anfahrt", "Reisekosten", "#Hosting", "Server", "Wartung", "#Website", "Konzept", "Design", "="]);
+  });
+
   it("springt mit einer Gruppe über eine ganze andere Gruppe, nie in sie hinein", () => {
     // „Hosting“ (Zeile 6) nach oben auf Reisekosten, dann auf die Zwischensumme der Gruppe Website
     expect(nach(beispiel, 6, 5)).toEqual(["Anfahrt", "#Website", "Konzept", "Design", "=", "#Hosting", "Server", "Wartung", "Reisekosten"]);
