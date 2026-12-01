@@ -196,6 +196,74 @@ describe.skipIf(!testDatabaseUrl)("Anfangsbestand der Bankkonten aus sevDesk (Po
     }
   });
 
+  /** Ändert den Import von Konto 605 ohne die Sperre der Importe; danach wieder wie zu Beginn */
+  async function import605(werte: { von: string; bis: string; anfang: number }) {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update bank_imports set period_from = ${werte.von}, period_to = ${werte.bis}, opening_balance = ${werte.anfang} where bank_account_id = ${konto605} and format = 'camt053'`;
+    });
+  }
+  const start605 = { von: "2026-01-01", bis: "2026-01-31", anfang: 10000 };
+
+  it("wird unsicher, wenn die Kontoauszüge in Haben vor dem Stichtag enden", async () => {
+    await import605({ von: "2025-11-01", bis: "2025-12-20", anfang: 10000 });
+    try {
+      const k605 = (await modul.anfangsbestaende(STICHTAG)).find((a) => a.bankAccountId === konto605)!;
+      expect(k605).toMatchObject({ haben: null, ergebnis: "unsicher" });
+      expect(k605.gruende).toEqual(["Die Kontoauszüge in Haben reichen nur bis 20.12.2025, nicht bis zum Stichtag."]);
+    } finally {
+      await import605(start605);
+    }
+  });
+
+  it("rechnet bestätigte Dubletten aus dem Stand in Haben heraus", async () => {
+    const { withActor } = await import("../../db/actor.ts");
+    const { decideDuplicate } = await import("../bank/duplicate-review.ts");
+    const { sql: query } = await import("drizzle-orm");
+    await import605({ von: "2025-12-01", bis: "2026-01-31", anfang: 10500 });
+    try {
+      const [imp] = await sql`select id from bank_imports where bank_account_id = ${konto605}`;
+      // Die Dublette kommt aus einem zweiten Abruf ohne Zeitraum; ein Verdacht braucht verschiedene Importe
+      const [zweiter] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+        values (${konto605}, 'abruf-dublette.json', ${"d".repeat(64)}, 'enablebanking', 1, 0) returning id`;
+      const ids: string[] = [];
+      for (const [i, quelle] of [imp!.id, zweiter!.id].entries()) {
+        const [t] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, purpose, dedup_hash)
+          values (${konto605}, ${quelle}, '2025-12-15', -500, 'Gebühr', ${`gebuehr-${i}`}) returning id`;
+        ids.push(String(t!.id));
+      }
+      const [review] = await withActor("system:bank-import", (tx) =>
+        tx.execute<{ id: string }>(
+          query`insert into bank_duplicate_reviews (transaction_id, original_transaction_id) values (${ids[1]}, ${ids[0]}) returning id`,
+        ),
+      );
+      await decideDuplicate("test-user", { id: review!.id, decision: "duplicate", requestId: crypto.randomUUID() });
+      // 105,00 Anfangssaldo minus einmal 5,00 Gebühr: wie in sevDesk; die Dublette zählt nicht
+      expect((await modul.anfangsbestaende(STICHTAG)).find((a) => a.bankAccountId === konto605)).toMatchObject({ haben: 10000, ergebnis: "passt" });
+    } finally {
+      await import605(start605);
+    }
+  });
+
+  it("bestätigt keinen Stand in fremder Währung; festlegen geht in Euro", async () => {
+    const waehrung = (currency: string) =>
+      sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update legacy_bank_transactions set currency = ${currency} where account_id = '605'`;
+      });
+    await waehrung("USD");
+    try {
+      const k605 = (await modul.anfangsbestaende(STICHTAG)).find((a) => a.bankAccountId === konto605)!;
+      expect(k605.fremdwaehrung).toBe(true);
+      const basis = { bankAccountId: konto605, stichtag: STICHTAG, gesehen: k605.sevdesk };
+      await expect(modul.entscheideAnfangsbestand("test-user", { ...basis, art: "confirmed", betrag: k605.sevdesk })).rejects.toThrow(/in Euro fest/);
+      await modul.entscheideAnfangsbestand("test-user", { ...basis, art: "set", betrag: 9200, notiz: "Kurs am Stichtag" });
+      expect((await modul.anfangsbestaende(STICHTAG)).find((a) => a.bankAccountId === konto605)).toMatchObject({ ergebnis: "festgelegt" });
+    } finally {
+      await waehrung("EUR");
+    }
+  });
+
   it("schlägt nichts vor, wenn zu dem Tag schon eine Eröffnung steht", async () => {
     await sql`update company set kontenrahmen = 'SKR03', rechtsform = 'gmbh'`;
     const { createManualEntry } = await import("../buchhaltung/index.ts");
