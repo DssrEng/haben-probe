@@ -589,6 +589,7 @@ export const annualSubmissions = pgTable(
     ok: boolean("ok").notNull(),
     code: integer("code").notNull(),
     message: text("message").notNull(),
+    correctsId: uuid("corrects_id"),
     transferTicket: text("transfer_ticket"),
     /** Abgabe außerhalb von Haben: Tag laut Übermittlungsprotokoll und Begründung */
     filedOn: date("filed_on", { mode: "string" }),
@@ -602,8 +603,10 @@ export const annualSubmissions = pgTable(
   },
   (t) => [
     index("annual_submissions_form_year").on(t.form, t.year),
-    // Je Erklärung und Jahr höchstens eine erfolgreiche Echtübermittlung
-    uniqueIndex("annual_submissions_sent").on(t.form, t.year).where(sql`${t.kind} = 'send' and ${t.ok}`),
+    // Je Erklärung und Jahr eine Erstabgabe, je erfolgreich übermitteltem Stand eine Berichtigung.
+    uniqueIndex("annual_submissions_sent").on(t.form, t.year).where(sql`${t.kind} = 'send' and ${t.ok} and ${t.correctsId} is null`),
+    uniqueIndex("annual_submissions_correction").on(t.correctsId).where(sql`${t.kind} = 'send' and ${t.ok} and ${t.correctsId} is not null`),
+    foreignKey({ name: "annual_submissions_corrects_fk", columns: [t.correctsId], foreignColumns: [t.id] }),
     // Je Erklärung und Jahr höchstens ein Vermerk auf eine Abgabe außerhalb von Haben
     uniqueIndex("annual_submissions_vermerk").on(t.form, t.year).where(sql`${t.kind} = 'vermerk'`),
   ],
@@ -1707,8 +1710,12 @@ export const invoices = pgTable(
     check("invoices_plan_row", sql`${t.paymentPlanRow} is null or (${t.variant} = 'abschlag' and ${t.quoteId} is not null and ${t.paymentPlanRow} >= 0)`),
     check("invoices_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("invoices_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
-    // Storno und Korrektur verweisen immer auf das Original
-    check("invoices_corrects_original", sql`${t.kind} = 'rechnung' or ${t.correctsId} is not null`),
+    // Storno und Korrektur verweisen auf das Original. Ausnahme: eine aus dem Altprogramm übernommene Gutschrift an einen Kunden,
+    // deren Rechnung in den alten Büchern liegt (#472); sie ist eine Korrektur ohne Original in Haben
+    check(
+      "invoices_corrects_original",
+      sql`${t.kind} = 'rechnung' or ${t.correctsId} is not null or (${t.kind} = 'korrektur' and ${t.lexofficeVoucherId} is not null)`,
+    ),
     // Gleiche laufende Nummer in zwei Kreisen erlaubt, im selben Kreis nicht; Entwürfe tragen noch keinen Kreis.
     // NULLS NOT DISTINCT am Index ergänzt die Migration von Hand — drizzle kennt es an Indexen nicht (#1426).
     uniqueIndex("invoices_number_counter").on(t.numberYear, t.numberContactId, t.numberCounter).where(sql`${t.numberYear} is not null`),
@@ -2330,10 +2337,14 @@ export const recurringDocuments = pgTable(
     payment: text("payment", { enum: ["bank", "privat", "kasse"] })
       .notNull()
       .default("bank"),
+    /**
+     * Privatanteil in Prozent aus der Zeit vor den Positionen (#1975). Seit der Datenmigration in dauerbelege-positionen.ts
+     * 0 und nicht mehr gelesen: Den Privatanteil trägt eine Zeile `privatentnahme` in `amounts`.
+     */
     privateShare: smallint("private_share").$type<Prozent>().notNull().default(0),
     /**
-     * Positionen der Vorlage (#1975): Satz, Netto und Steuer je Zeile, dazu optional Kategorie und Beschreibung. Ohne
-     * Kategorie ist es eine Zeile aus der Zeit davor (Kategorie und Privatanteil der Vorlage gelten).
+     * Positionen der Vorlage (#1975): Satz, Netto und Steuer je Zeile, dazu Kategorie und Beschreibung. Ohne Kategorie
+     * gilt die Kategorie der Vorlage.
      */
     amounts: jsonb("amounts").$type<DauerbelegBetrag[]>().notNull(),
     /** Das Dokument weist die Umsatzsteuer gesondert aus (Dauerrechnung, Vertrag mit Steuerbetrag); sonst keine Vorsteuer */
@@ -2394,6 +2405,21 @@ export const extractionStatusEnum = pgEnum("extraction_status", ["keine", "laeuf
 
 /** Reihenfolge der Warteschlange der KI-Auslesung (#1735); ein vorgezogener Beleg bekommt den negativen Wert */
 export const documentsExtractionQueueSeq = pgSequence("documents_extraction_queue_seq");
+
+/**
+ * Anthropic-API-Schlüssel für die KI-Auslesung, in der Oberfläche eingetragen, genau eine Zeile (id = 1). Gilt nur,
+ * solange die Umgebung keinen Anbieter vorgibt (extraction-config.ts). Der Schlüssel steht verschlüsselt in
+ * `ciphertext`, das haben_audit auslässt.
+ */
+export const extractionKey = pgTable(
+  "extraction_key",
+  {
+    id: smallint("id").primaryKey().default(1),
+    ciphertext: bytea("ciphertext").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("extraction_key_single_row", sql`${t.id} = 1`)],
+);
 
 /**
  * Belege (Eingangsrechnungen, Quittungen). Die Datei liegt im Dateisystem unter ihrem SHA-256;
@@ -4384,6 +4410,44 @@ export const assets = pgTable(
     index("assets_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("assets_account_trgm_idx").using("gin", sql`haben_unaccent(${t.account}) gin_trgm_ops`),
     index("assets_note_trgm_idx").using("gin", sql`haben_unaccent(${t.note}) gin_trgm_ops`),
+  ],
+);
+
+export const iabAbzuege = pgTable(
+  "iab_abzuege",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    jahr: smallint("jahr").notNull(),
+    betrag: integer("betrag").$type<Cents>().notNull(),
+    art: text("art", { enum: ["neu", "altbestand"] }).notNull(),
+    kosten: integer("kosten").$type<Cents>(),
+    gewinn: bigint("gewinn", { mode: "number" }).$type<Cents>(),
+    bestandVollstaendig: boolean("bestand_vollstaendig").notNull(),
+    korrektur: integer("korrektur").$type<Cents>().notNull().default(0),
+    geprueft: boolean("geprueft").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("iab_abzuege_betrag", sql`${t.betrag} between 1 and 20000000`), index("iab_abzuege_jahr_idx").on(t.jahr)],
+);
+
+export const iabZuordnungen = pgTable(
+  "iab_zuordnungen",
+  {
+    iabId: uuid("iab_id")
+      .notNull()
+      .references(() => iabAbzuege.id),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => assets.id),
+    hinzurechnung: integer("hinzurechnung").$type<Cents>().notNull(),
+    herabsetzung: integer("herabsetzung").$type<Cents>().notNull(),
+    nutzungBestaetigt: boolean("nutzung_bestaetigt").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.iabId, t.assetId] }),
+    check("iab_zuordnungen_betrag", sql`${t.hinzurechnung} > 0 and ${t.herabsetzung} between 0 and ${t.hinzurechnung}`),
+    index("iab_zuordnungen_asset_idx").on(t.assetId),
   ],
 );
 

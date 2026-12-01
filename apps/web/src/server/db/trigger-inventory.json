@@ -1268,6 +1268,20 @@
       "function": "public.haben_external_imports_no_truncate()"
     },
     {
+      "table": "public.extraction_key",
+      "name": "extraction_key_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER extraction_key_audit AFTER INSERT OR DELETE OR UPDATE ON public.extraction_key FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.extraction_key",
+      "name": "extraction_key_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER extraction_key_no_truncate BEFORE TRUNCATE ON public.extraction_key FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.fastbill_connection",
       "name": "fastbill_connection_audit",
       "enabled": "O",
@@ -1321,6 +1335,34 @@
       "name": "fints_connections_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER fints_connections_no_truncate BEFORE TRUNCATE ON public.fints_connections FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.iab_abzuege",
+      "name": "iab_abzuege_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER iab_abzuege_audit AFTER INSERT OR DELETE OR UPDATE ON public.iab_abzuege FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.iab_abzuege",
+      "name": "iab_abzuege_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER iab_abzuege_no_truncate BEFORE TRUNCATE ON public.iab_abzuege FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.iab_zuordnungen",
+      "name": "iab_zuordnungen_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER iab_zuordnungen_audit AFTER INSERT OR DELETE OR UPDATE ON public.iab_zuordnungen FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.iab_zuordnungen",
+      "name": "iab_zuordnungen_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER iab_zuordnungen_no_truncate BEFORE TRUNCATE ON public.iab_zuordnungen FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {

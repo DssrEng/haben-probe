@@ -263,11 +263,13 @@ test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertas
   const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
   const active = async () => page.locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`);
   const expectActive = async (treatment: keyof typeof TAX_TREATMENTS) => expect(await active()).toHaveAccessibleName(TAX_TREATMENTS[treatment].label);
-  // Als Kleinunternehmer: Inland (kleinunternehmer, steuerfrei, gesperrt regulaer und bauleistung_13b),
+  // Als Kleinunternehmer: Inland (kleinunternehmer, nicht_steuerbar, steuerfrei, gesperrt regulaer und bauleistung_13b),
   // EU (reverse_charge, eu_sonstige, gesperrt ig_lieferung), außerhalb (drittland, gesperrt ausfuhr)
   await field.focus();
   await field.press("ArrowDown");
   await expectActive("kleinunternehmer");
+  await field.press("ArrowDown");
+  await expectActive("nicht_steuerbar");
   await field.press("ArrowDown");
   await expectActive("steuerfrei");
   await field.press("End");
@@ -283,6 +285,7 @@ test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertas
   await field.press("Home");
   await expectActive("kleinunternehmer");
   await field.press("ArrowDown");
+  await field.press("ArrowDown");
   await field.press(" ");
   await expect(field).toHaveText(TAX_TREATMENTS.steuerfrei.label);
   await expect(field).toHaveAttribute("aria-expanded", "false");
@@ -290,13 +293,15 @@ test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertas
   await field.press("ArrowUp");
   await expectActive("steuerfrei");
   await field.press("ArrowUp");
+  await expectActive("nicht_steuerbar");
+  await field.press("ArrowUp");
   await field.press("Alt+ArrowUp");
   await expect(field).toHaveText(TAX_TREATMENTS.kleinunternehmer.label);
   await expect(field).toHaveAttribute("aria-expanded", "false");
 
   // Über gesperrte Einträge und die Gruppengrenze hinweg
   await field.press("Enter");
-  for (const treatment of ["steuerfrei", "regulaer", "bauleistung_13b", "reverse_charge"] as const) {
+  for (const treatment of ["nicht_steuerbar", "steuerfrei", "regulaer", "bauleistung_13b", "reverse_charge"] as const) {
     await field.press("ArrowDown");
     await expectActive(treatment);
   }
@@ -349,7 +354,9 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   expect(await ring()).toBe("none");
   // Noch ohne Taste ist der aktive Treffer der gewählte Kunde (fett) und ungetönt: Getönt ist nur, was die Maus überfährt
   const backgroundOf = (id: string) => page.locator(`[id="${id}"]`).evaluate((el) => getComputedStyle(el.closest(".combobox-option")!).backgroundColor);
-  const rows = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
+  // Zeilen der Liste samt der Aktion in der Fußzeile („Neuen Kunden anlegen“): Mit einem Kunden ist sie die zweite Zeile
+  const rows = page.locator(".combobox-popup .combobox-option");
+  expect(await rows.count()).toBeGreaterThan(1);
   const selected = (await field.getAttribute("aria-activedescendant"))!;
   const neighborId = (await rows.evaluateAll((total, active) => total.map((row) => row.id).filter((id) => id !== active), selected))[0]!;
   await page.locator(`[id="${neighborId}"]`).hover();
@@ -359,10 +366,8 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   expect(await ring()).toBe("solid");
   // Überfährt die Maus einen anderen Treffer, bleibt der aktive bei der Tastatur (#359) und behält den Ring: Er zeigt, was
   // Enter übernimmt, die überfahrene Zeile ist nur getönt
-  const hitRows = page.getByRole("listbox", { name: "Treffer", exact: true }).getByRole("option");
-  expect(await hitRows.count()).toBeGreaterThan(1);
   const activeId = await field.getAttribute("aria-activedescendant");
-  const otherId = (await hitRows.evaluateAll((rows, active) => rows.map((row) => row.id).filter((id) => id !== active), activeId))[0];
+  const otherId = (await rows.evaluateAll((total, active) => total.map((row) => row.id).filter((id) => id !== active), activeId))[0];
   await page.locator(`[id="${otherId}"]`).hover();
   await expect(field).toHaveAttribute("aria-activedescendant", activeId!);
   expect(await ring()).toBe("solid");
@@ -382,7 +387,7 @@ test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach 
   await page.getByRole("heading", { level: 1 }).click();
   await field.click();
   const strangerId = (
-    await hitRows.evaluateAll((rows, active) => rows.map((row) => row.id).filter((id) => id !== active), await field.getAttribute("aria-activedescendant"))
+    await rows.evaluateAll((total, active) => total.map((row) => row.id).filter((id) => id !== active), await field.getAttribute("aria-activedescendant"))
   )[0];
   await page.locator(`[id="${strangerId}"]`).hover();
   await field.press("Tab");

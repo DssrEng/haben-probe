@@ -1,5 +1,5 @@
 {
-  "id": "3871d717-b676-438c-80c1-a46039c74b46",
+  "id": "0e8a9fd5-fd7b-4453-bdb1-93b54b5434b0",
   "prevId": "50d9da33-ab30-4d48-82e2-4a4243aa0a9a",
   "version": "7",
   "dialect": "postgresql",
@@ -6520,13 +6520,6 @@
           "notNull": true,
           "default": false
         },
-        "average_tax_rate_applies": {
-          "name": "average_tax_rate_applies",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "reverse_charge": {
           "name": "reverse_charge",
           "type": "text",
@@ -8058,6 +8051,44 @@
         "external_imports_target": {
           "name": "external_imports_target",
           "value": "(\"external_imports\".\"kind\" = 'invoice' and \"external_imports\".\"voucher_id\" is not null and \"external_imports\".\"order_document_id\" is null and \"external_imports\".\"entry_id\" is null)\n      or (\"external_imports\".\"kind\" = 'quote' and \"external_imports\".\"order_document_id\" is not null and \"external_imports\".\"voucher_id\" is null and \"external_imports\".\"entry_id\" is null)\n      or (\"external_imports\".\"kind\" = 'journal' and \"external_imports\".\"entry_id\" is not null and \"external_imports\".\"voucher_id\" is null and \"external_imports\".\"order_document_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.extraction_key": {
+      "name": "extraction_key",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "extraction_key_single_row": {
+          "name": "extraction_key_single_row",
+          "value": "\"extraction_key\".\"id\" = 1"
         }
       },
       "isRLSEnabled": false
