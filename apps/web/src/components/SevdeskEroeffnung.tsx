@@ -34,6 +34,12 @@ export function SevdeskEroeffnung({ data, onUebernehmen }: { data: Data; onUeber
           ))}
         </ul>
       )}
+      {data.anderesDatum.map((k) => (
+        <p key={k.name} className="small" style={{ margin: 0 }}>
+          {k.name}: bestätigt zum {formatDate(k.bestaetigtZum)}, Eröffnung zum {formatDate(data.datum)}. Haben übernimmt den Betrag deshalb nicht; bestätige den
+          Stand im Umzug zum Stichtag dieser Eröffnung.
+        </p>
+      ))}
       {data.offen.length > 0 && (
         <p className="small" style={{ margin: 0 }}>
           Noch nicht bestätigt: {data.offen.join(", ")}. Bestätige den Stand im Umzug, dann steht er hier.

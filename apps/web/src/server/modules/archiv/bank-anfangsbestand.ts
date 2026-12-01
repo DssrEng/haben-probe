@@ -211,6 +211,8 @@ export interface EroeffnungAusSevdesk {
   zeilen: { konto: string; bezeichnung: string; betrag: Cents }[];
   /** Konten ohne bestätigten Anfangsbestand: noch kein Vorschlag */
   offen: string[];
+  /** Konten, deren Anfangsbestand zu einem anderen Stichtag bestätigt ist: Haben füllt sie nicht vor */
+  anderesDatum: { name: string; bestaetigtZum: string }[];
 }
 
 /**
@@ -230,12 +232,21 @@ export async function eroeffnungAusSevdesk(): Promise<EroeffnungAusSevdesk | nul
   const konten = new Map((await db.select().from(schema.bankAccounts)).map((a) => [a.id, a]));
   const zeilen = new Map<string, { konto: string; bezeichnung: string; betrag: Cents }>();
   const offen: string[] = [];
+  const anderesDatum: { name: string; bestaetigtZum: string }[] = [];
   for (const a of bestaende) {
     const konto = konten.get(a.bankAccountId)!;
     // Das Geld auf einem privaten Konto gehört nicht der Gesellschaft (privatKontoPosting): kein Bankbestand der Eröffnung
     if (konto.purpose === "privat") continue;
     if (!a.entscheidung) {
-      offen.push(a.name);
+      // Eine Entscheidung zu einem anderen Stichtag gilt nicht für diese Eröffnung: nennen, nicht vorfüllen
+      const [andere] = await db
+        .select({ cutoff: schema.bankOpeningBalances.cutoff })
+        .from(schema.bankOpeningBalances)
+        .where(eq(schema.bankOpeningBalances.bankAccountId, a.bankAccountId))
+        .orderBy(desc(schema.bankOpeningBalances.createdAt))
+        .limit(1);
+      if (andere) anderesDatum.push({ name: a.name, bestaetigtZum: andere.cutoff });
+      else offen.push(a.name);
       continue;
     }
     const nummer =
@@ -249,5 +260,5 @@ export async function eroeffnungAusSevdesk(): Promise<EroeffnungAusSevdesk | nul
       betrag: (vorher?.betrag ?? 0) + a.entscheidung.betrag,
     });
   }
-  return { datum, zeilen: [...zeilen.values()].filter((z) => z.betrag !== 0), offen };
+  return { datum, zeilen: [...zeilen.values()].filter((z) => z.betrag !== 0), offen, anderesDatum };
 }
