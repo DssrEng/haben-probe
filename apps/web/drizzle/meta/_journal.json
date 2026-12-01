@@ -2710,6 +2710,20 @@
       "when": 1796119226008,
       "tag": "0386_passwort_link_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1796120823647,
+      "tag": "0387_sevdesk_bankumsaetze",
+      "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1796120825757,
+      "tag": "0388_sevdesk_bankumsaetze_trigger",
+      "breakpoints": true
     }
   ]
 }
