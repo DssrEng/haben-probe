@@ -10,7 +10,7 @@ import { type KrvBeitrag, krvBeitraege, krvOhneFeld, krvSumme } from "./vast-vor
  * amtlichen Zuordnung: ERiC-Dokumentation 44.3.6.0 und für 2026 45.2.6.0, VaSt-Belege/Zuordnungsinformationen/ESt_<Jahr>/
  * Jahresdokumentation_VAST_Vorberechnungen_<Jahr>.ods (2022 bis 2026). Nur für Angaben, die Haben schon schreibt; alles
  * andere steht als Hinweis da. Die Zuordnung ist ein Vorschlag der Finanzverwaltung, Hersteller dürfen abweichen
- * (Entwicklerhandbuch S. 332, Fußnote 68); Abweichungen stehen an der jeweiligen Stelle.
+ * (Entwicklerhandbuch 44.3.6.0, S. 332, Fußnote 68); Abweichungen stehen an der jeweiligen Stelle.
  */
 
 /** Jahre mit amtlicher Zuordnung im ERiC-Paket */
@@ -87,7 +87,9 @@ function bescheinigung(root: XmlKnoten, year: number): EstLohnsteuerbescheinigun
     return "ohne Steuerklasse, keine Spalte der Anlage N; Renten-, Kranken-, Pflege- und Arbeitslosenversicherung daraus fehlen im Vorschlag.";
   const g = alle(root, "Besteuerungsgrund")[0];
   // Ab 2026 zählt eine Bescheinigung für den Arbeitslohn nur mit Bruttoarbeitslohn (Berechne_Platz_LStB_1_5_Arbeitslohn_PersonA)
-  if (year >= 2026 && betrag(g, "BruttoArbLohn") === undefined) return "ohne Bruttoarbeitslohn, keine Spalte der Anlage N.";
+  // Die Beiträge zählen amtlich trotzdem (VaSt_LStB_Gesamt, Berechne_E2000401 u. a.), Haben führt sie aber nur über die Spalte
+  if (year >= 2026 && betrag(g, "BruttoArbLohn") === undefined)
+    return "ohne Bruttoarbeitslohn, keine Spalte der Anlage N; Renten-, Kranken-, Pflege- und Arbeitslosenversicherung daraus fehlen im Vorschlag.";
   const kirchensteuer = betrag(g, "ArbnKiSteuer");
   return {
     steuerklasse: (klasse === "0" ? 6 : Number(klasse)) as EstLohnsteuerbescheinigung["steuerklasse"],

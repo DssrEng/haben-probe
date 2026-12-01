@@ -72,7 +72,7 @@ Die PIN fragt Haben bei jeder Übermittlung ab. Nur für den automatischen Postf
 Vor dem Senden prüft Haben die Firmendaten: Name, Anschrift, Bundesland und eine gültige Steuernummer müssen vorhanden sein.
 
 > [!IMPORTANT]
-> Die ERiC-Anbindung ist mit ERiC 45.2.6.0, 44.3.6.0, 45.1.5.0 und 43.4.6.0 geprüft: Funktionssignaturen und Strukturen gegen die mitgelieferten Header, alle Nachrichten lokal gegen ERiCs Schemas und Plausibilitätsprüfungen, Zertifikat und PIN mit dem Testzertifikat aus dem ERiC-Paket. Die Übertragung an den ELSTER-Server lässt sich nur mit eigener Hersteller-ID testen; das ist deine erste Testübermittlung. ERiC-Updates spielst du erst ein, wenn eine Testübermittlung damit geklappt hat.
+> Die ERiC-Anbindung ist mit ERiC 44.3.6.0, 45.1.5.0 und 43.4.6.0 geprüft: Funktionssignaturen und Strukturen gegen die mitgelieferten Header, alle Nachrichten lokal gegen ERiCs Schemas und Plausibilitätsprüfungen, Zertifikat und PIN mit dem Testzertifikat aus dem ERiC-Paket. Die Übertragung an den ELSTER-Server lässt sich nur mit eigener Hersteller-ID testen; das ist deine erste Testübermittlung. ERiC-Updates spielst du erst ein, wenn eine Testübermittlung damit geklappt hat.
 
 ## Welche ERiC-Version
 
@@ -80,13 +80,13 @@ Haben lädt vorgeschlagen ERiC 45.2.6.0, die neueste für Echtfälle freigegeben
 
 | Was | ab ERiC |
 | --- | --- |
-| Voranmeldung, Dauerfristverlängerung und Sondervorauszahlung 2027, Kapitalertragsteuer-Anmeldung 2027, Anlage EÜR und Einkommensteuer 2026 | 45 |
+| Voranmeldung, Dauerfristverlängerung und Sondervorauszahlung 2027, Lohnsteuer- und Kapitalertragsteuer-Anmeldung 2027, Anlage EÜR und Einkommensteuer 2026 | 45.2 (45.1 nur mit Testmerker) |
 | Sonstige Nachricht und Antrag auf Anpassung der Vorauszahlungen als Echtfall (Version 22) | 43.5 |
 | E-Bilanz ohne rechtsformfremde Angaben | jede; ERiC prüft das ab 43.5 |
 | Postfach und Belegabruf (Datenabholung Version 32) | 43.4 |
 
 Den Firmennamen samt Anschrift im Kopf jeder Übermittlung und im Datenlieferanten von Voranmeldung, Dauerfristverlängerung und Lohnsteuer-Anmeldung lässt ELSTER nur im Zeichensatz der Datenarten zu. Gedankenstriche und Mittelpunkte („Mustermann IT · Max Mustermann“) schreibt Haben dort als `-`, typografische Anführungszeichen als `"` und `'`; bis Version 0.14 lehnte ERiC eine Übermittlung mit solchen Zeichen im Firmennamen ab. Mehr unter [Finanzamt](finanzamt.md#verlauf).
 
-Mit dem Mindestversionswechsel im April sperrt ELSTER die Versionen 43 und 44 für den Versand (ERiC-Entwicklerhandbuch, Kap. 2.3); bis dahin brauchst du die 45.
+Mit dem Mindestversionswechsel im April sperrt ELSTER die Versionen 43 und 44 für den Versand (ERiC-Entwicklerhandbuch, Kap. 2.3); bis dahin brauchst du die 45.2.
 
 Wie du Voranmeldungen erstellst und was die Vorprüfung meldet, steht in [Umsatzsteuer](umsatzsteuer.md). Gibst du nicht monatlich ab, stellst du dort den [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ein: vierteljährlich oder keine Voranmeldung, so wie es das Finanzamt festgelegt hat.

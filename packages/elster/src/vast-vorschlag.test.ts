@@ -5,7 +5,7 @@ import { type VastQuelle, vastVorschlag } from "./vast-vorschlag.ts";
 
 /*
  * Vorschläge aus den Belegen der vorausgefüllten Steuererklärung (#1328). Die Belege sind erfunden, im Aufbau der Schemas
- * VaSt-Belege/Schema/<Jahr>/VaSt_<Beleg>-<Jahr>01-Nutzdaten.xsd (ERiC-Dokumentation 44.3.6.0); die Regeln stehen in
+ * VaSt-Belege/Schema/<Jahr>/VaSt_<Beleg>-<Jahr>01-Nutzdaten.xsd (ERiC-Dokumentation 44.3.6.0, für 2026 45.2.6.0); die Regeln stehen in
  * Zuordnungsinformationen/ESt_<Jahr>/Jahresdokumentation_VAST_Vorberechnungen_<Jahr>.ods.
  */
 
@@ -27,6 +27,12 @@ function beleg(belegart: string, version: string, inhalt: string, extra: Partial
   };
 }
 
+/** Beschäftigungszeitraum: bis 2025 Dauer mit Jahr, Anfang und Ende, ab 2026 Zeitraum mit Von und Bis (VaSt_LStB-202601.xsd) */
+const dauer = (year: number) =>
+  year >= 2026
+    ? `<Zeitraum><Von>01.01.${year}</Von><Bis>31.12.${year}</Bis></Zeitraum>`
+    : `<Dauer><Jahr>${year}</Jahr><Anfang>01.01</Anfang><Ende>31.12</Ende></Dauer>`;
+
 /** Lohnsteuerbescheinigung: Klasse im ersten ELStAM, Werte in Besteuerungsgrund */
 function lstb(year: number, person: string, klasse: string, werte: Record<string, string>, extra: Partial<VastQuelle> = {}) {
   const grund = Object.entries(werte)
@@ -35,7 +41,7 @@ function lstb(year: number, person: string, klasse: string, werte: Record<string
   return beleg(
     "VaSt_LStB",
     `${year}01`,
-    `<ArbGName>Nordwerk GmbH</ArbGName><Allgemein><IdNr>${person}</IdNr></Allgemein><Dauer><Jahr>${year}</Jahr><Anfang>01.01</Anfang><Ende>31.12</Ende></Dauer>` +
+    `<ArbGName>Nordwerk GmbH</ArbGName><Allgemein><IdNr>${person}</IdNr></Allgemein>${dauer(year)}` +
       `<Besteuerungsmerkmal><ELStAM><GueltigAb>01.01</GueltigAb><Steuerklasse><Klasse>${klasse}</Klasse></Steuerklasse></ELStAM></Besteuerungsmerkmal>` +
       `<Besteuerungsgrund>${grund}</Besteuerungsgrund>`,
     extra,
@@ -244,6 +250,15 @@ describe("Vorschläge aus den ELSTER-Belegen (VaSt)", () => {
     const v = vastVorschlag({ year: 2026, idnr, belege: [b] });
     expect(v.arbeitnehmer.a).toBeUndefined();
     expect(v.hinweise.join(" ")).toContain("Aktivrente");
+  });
+
+  // Aus dem TDD-Review von #2367: VaSt_LStB_Gesamt summiert die Beiträge ohne Bedingung an den Platz (Berechne_E2000401,
+  // E2000801, E2001203, E2001505); Haben führt sie nur über die Spalte, also fehlen sie ohne Spalte und der Hinweis sagt es
+  it("2026: Aktivrente ohne Bruttoarbeitslohn, aber mit Beiträgen: der Hinweis nennt die fehlenden Versicherungen", () => {
+    const b = lstb(2026, A, "1", { Wert: "12000.00", ArbgAnteilRenVers: "900.00", ArbnAnteilKrankVers: "800.00", ArbnAnteilPflegVers: "200.00" });
+    const text = vastVorschlag({ year: 2026, idnr, belege: [b] }).hinweise.join(" ");
+    expect(text).toContain("ohne Bruttoarbeitslohn");
+    expect(text).toContain("Renten-, Kranken-, Pflege- und Arbeitslosenversicherung daraus fehlen im Vorschlag");
   });
 
   it("2025: ohne Bruttoarbeitslohn weiter eine Spalte mit 0 (Berechne_Platz_LStB_1_5_PersonA ohne diese Bedingung)", () => {
