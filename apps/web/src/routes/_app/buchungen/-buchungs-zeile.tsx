@@ -21,6 +21,11 @@ export interface Row {
 
 export const emptyRow = (key: number): Row => ({ key, account: "", accountText: "", debit: "", credit: "", taxCode: "" });
 
+/** Zeilen nach dem Übernehmen eines Vorschlags: leere Zeilen weichen ihm, schon getippte bleiben davor stehen */
+export function mitVorschlag(current: readonly Row[], neu: Row[]): Row[] {
+  return [...current.filter((r) => r.account || r.accountText || r.debit || r.credit), ...neu];
+}
+
 /** Zeilen des Formulars mit fortlaufenden Schlüsseln: ändern, anhängen, entfernen, Vorschlag übernehmen */
 export function useZeilen() {
   const [rows, setRows] = useState<Row[]>([emptyRow(1), emptyRow(2)]);
@@ -36,7 +41,7 @@ export function useZeilen() {
     /** Vorschlag übernehmen: leere Zeilen weichen ihm, schon getippte bleiben davor stehen; `bauen` bekommt den ersten freien Schlüssel */
     uebernehmen: (bauen: (firstKey: number) => Row[]) => {
       const neu = bauen(nextKey);
-      setRows((current) => [...current.filter((r) => r.account || r.accountText || r.debit || r.credit), ...neu]);
+      setRows((current) => mitVorschlag(current, neu));
       setNextKey(nextKey + neu.length);
     },
   };
