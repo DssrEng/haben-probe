@@ -363,7 +363,7 @@ describe("Anlage EÜR (E77) mit AVEÜR", () => {
     expect(buildEuerXml({ ...base, allgemein, figures, anlagen: [] })).not.toContain("Raumkosten_u_sonst");
   });
 
-  it("übermittelt Miete und Leasing beweglicher Wirtschaftsgüter in Zeile 47 zwischen Rechtsberatung und Erhaltungsaufwand (#2363)", () => {
+  it("übermittelt Miete und Leasing beweglicher Wirtschaftsgüter (Kz 222) zwischen Rechtsberatung und Erhaltungsaufwand (#2363)", () => {
     // Schema E77-2023 bis E77-2026 (ERiC 45.2.6.0): /EUER/BAus/Sonst_unbeschraenkt/Miete_Leasing_bewegl_WG/Sum/E6004304
     const mitLeasing = { ...figures, beratung: 50_00, mieteLeasing: 1_234_56, erhaltung: 300_00 };
     const xml = buildEuerXml({ ...base, allgemein, figures: mitLeasing, anlagen: [] });

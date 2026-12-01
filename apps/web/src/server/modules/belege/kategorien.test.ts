@@ -91,7 +91,7 @@ describe.skipIf(!testDatabaseUrl)("Weitere Ausgabekategorien (Postgres)", () => 
     for (const kategorie of Object.keys(KATEGORIEN)) expect(euer.ausgaben.find((l) => l.key === `ausgabe:${kategorie}`)?.amount, kategorie).toBe(100_00);
 
     // Anlage EÜR: Berufsgenossenschaft und Versorgungskassen beim Personal, sonstige Kfz-Kosten bei den Fahrtkosten, Miete in
-    // Zeile 39, Miete und Leasing beweglicher Wirtschaftsgüter in Zeile 47, Reparatur in Zeile 48, Betriebsbedarf bei den
+    // Zeile 39, Miete und Leasing beweglicher Wirtschaftsgüter in Zeile 47 (2025), Reparatur in Zeile 48, Betriebsbedarf bei den
     // übrigen Betriebsausgaben
     const { figures: anlage } = await annual.euerYear(2026);
     expect(anlage.personal).toBe(200_00);

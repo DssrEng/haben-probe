@@ -67,7 +67,7 @@ export interface EuerFigures {
   kfzSonstige?: Cents;
   /** Zeile 39 (Kz 150) und Zeile 48 (Kz 225) */
   miete?: Cents;
-  /** Zeile 47: Miete und Leasing beweglicher Wirtschaftsgüter ohne Kraftfahrzeuge */
+  /** Kz 222: Miete und Leasing beweglicher Wirtschaftsgüter ohne Kraftfahrzeuge */
   mieteLeasing?: Cents;
   erhaltung?: Cents;
   /** Fahrten mit dem Privatfahrzeug (Kilometersatz), als Nutzungseinlage */
@@ -197,7 +197,7 @@ export const EUER_FIELDS: Record<
   // (Zeile 39, Kz 150) und /EUER/BAus/Sonst_unbeschraenkt/Erhaltungsaufwand/Sum/E6004313 (Zeile 48, Kz 225)
   miete: { kz: "E6003201", label: "Miete/Pacht für Geschäftsräume und betrieblich genutzte Grundstücke" },
   // Schema E77-2023 bis E77-2026 im Dokumentationspaket von ERiC 45.2.6.0: /EUER/BAus/Sonst_unbeschraenkt/Miete_Leasing_bewegl_WG/Sum/E6004304,
-  // Zeile 47 laut Jahresdokumentation E77 2025 und 2026
+  // Kz 222; Zeile 45 (2023), 47 (2024, 2025) und 48 (2026) laut Jahresdokumentation E77
   mieteLeasing: { kz: "E6004304", label: "Miete/Leasing für bewegliche Wirtschaftsgüter (ohne Kfz)" },
   erhaltung: { kz: "E6004313", label: "Erhaltungsaufwendungen (z. B. Instandhaltung, Wartung, Reparatur; ohne solche für Gebäude und Kfz)" },
   // Kennungen und Reihenfolge wie im EÜR-Formular 2025 von EasyCash&Tax, das ECTElster in dieser Reihenfolge übermittelt
