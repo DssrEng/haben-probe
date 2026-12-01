@@ -80,6 +80,20 @@ describe("Spiegel von gesetze-im-internet.de", () => {
       URL_13B,
       "Pfad außerhalb des Spiegels: www.gesetze-im-internet.de/../../etc/passwd",
     ],
+    // Sonst würde etwa die README des Spiegels als Seite gelesen
+    [
+      "mit einem Pfad neben dem Host",
+      { "stand.json": stand({ [URL_13B]: { status: 200, datei: "README.md" } }), "README.md": "# Spiegel" },
+      URL_13B,
+      "Pfad außerhalb des Spiegels: README.md",
+    ],
+    // Sonst würde daraus „200 mit leerem Körper“, also „keine Einzelnorm erkannt“ statt einer unerreichbaren Norm
+    [
+      "ohne Status",
+      { "stand.json": stand({ [URL_13B]: { content_type: "text/html", datei: DATEI_13B } }), [DATEI_13B]: BYTES },
+      URL_13B,
+      "Spiegel ohne Status",
+    ],
   ])("meldet einen Ausfall %s", async (_fall, dateien, url, meldung) => {
     const { holen, netz } = spiegel(dateien);
     const a = await abrufen(holen, url);

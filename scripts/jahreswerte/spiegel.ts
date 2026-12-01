@@ -1,14 +1,16 @@
 /*
  * Spiegel von gesetze-im-internet.de (#2338): Die Seite verwirft Verbindungen von GitHub-Runnern (#2329). Ein Job
- * außerhalb der Rechenzentren ruft die Seiten der Normen und der Sozialversicherungsrechengrößen täglich ab und legt
- * sie in einem Repo ab, das der Workflow auscheckt:
+ * außerhalb von GitHub (docs/entwicklung.md, „Jahreswerte“; Skript in Speicherstadt/haben-normen) ruft die Seiten der
+ * Normen aus `normen.json` auf `main` und der Sozialversicherungsrechengrößen des laufenden und nächsten Jahres täglich
+ * ab und legt sie in Speicherstadt/haben-normen ab, das der Workflow auscheckt:
  *
  *   stand.json                                   { version: 1, abgerufen: ISO-Zeit, seiten: { <url>: Seite } }
  *   www.gesetze-im-internet.de/ustg_1980/__13b.html   die Bytes der Antwort, unverändert ("/" am Ende: index.html)
  *
- * Mit `--spiegel <ordner>` beantwortet `ausSpiegel` Abrufe dieses Hosts aus dem Ordner statt aus dem Netz. Was der Spiegel
- * nicht hat, ist ein Netzwerkfehler und zählt wie eine unerreichbare Seite (unerreichbar.ts): eine fehlende URL, eine
- * Seite, die beim Abruf nicht antwortete, ein fehlendes oder kaputtes stand.json und ein Stand älter als drei Tage.
+ * Mit `--spiegel <ordner>` beantwortet `ausSpiegel` Abrufe dieses Hosts aus dem Ordner statt aus dem Netz. Alles, was der
+ * Spiegel nicht sauber liefert, ist ein Netzwerkfehler und zählt wie eine unerreichbare Seite (unerreichbar.ts): ein
+ * fehlendes oder kaputtes stand.json, ein Stand älter als drei Tage, eine fehlende URL, eine Seite, die beim Abruf nicht
+ * antwortete, ein Eintrag ohne Status, eine fehlende Datei und ein Pfad außerhalb des Spiegels.
  */
 import type { Holen } from "./abruf.ts";
 
