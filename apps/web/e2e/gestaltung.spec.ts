@@ -797,7 +797,7 @@ test("Schrift auf einem langsamen Rechner: Die Probe setzt das Blatt ohne Aktual
   await page.context().close();
 });
 
-test("Schrift am Handy, dunkel: Liste ohne Befund von axe, Pfeiltaste probt, Esc nimmt zurück", async ({ browser }) => {
+test("Schrift am Handy, dunkel: Liste ohne Befund von axe, Pfeiltaste probt, Esc nimmt zurück, Tipp wählt und schließt", async ({ browser }) => {
   const page = await editor(browser, HANDY, "ueberblendung", "dunkel");
   await gestaltungOeffnen(page);
   const chosen = await ruhigesBlatt(page);
@@ -816,6 +816,15 @@ test("Schrift am Handy, dunkel: Liste ohne Befund von axe, Pfeiltaste probt, Esc
   await page.keyboard.press("Escape");
   await expect(field).toHaveAttribute("aria-expanded", "false");
   await expect.poll(() => gesetzt(page)).toBe(chosen);
+
+  // Ohne keepOpen am Handy: Das Blatt deckte die Vorschau zu, ein Tipp wählt und schließt, danach ist das Ergebnis zu sehen
+  await field.click();
+  await (await optionList(field)).getByRole("option", { name: "Lora", exact: true }).click();
+  await expect(page.locator("dialog.option-sheet")).toHaveCount(0);
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  await expect(field).toHaveText("Lora");
+  await expect.poll(() => gesetzt(page)).not.toBe(chosen);
+  await panel(page).getByRole("button", { name: "Verwerfen" }).click();
   await page.context().close();
 });
 

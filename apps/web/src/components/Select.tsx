@@ -54,7 +54,8 @@ export interface SelectGroup {
  * oder Maus und null, wenn wieder `value` gilt (gewählt, Esc, Liste zu).
  *
  * Am Handy (`useSheet`) öffnet die Liste als Blatt von unten (`OptionSheet`); darin hat die Liste selbst den Fokus und
- * dieselben Tasten, beim Schließen kehrt er zum Knopf zurück.
+ * dieselben Tasten, beim Schließen kehrt er zum Knopf zurück. `keepOpen` gilt dort nicht: Das Blatt deckt die Probe zu,
+ * offen zeigte es nach der Wahl nur den wandernden Haken; ein Tipp wählt und schließt wie in jeder Auswahl.
  */
 export interface SelectProps {
   id?: string;
@@ -137,7 +138,6 @@ export function Select(props: SelectProps) {
         title={select.fieldName}
         list={select.listRef}
         button={select.button}
-        keepOpen={props.keepOpen ?? false}
         onClose={() => optionList.step({ type: "cancel" })}
       >
         {list}
@@ -161,7 +161,7 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
   const optionList = useOptionList({
     rows,
     selected,
-    keepOpen,
+    keepOpen: keepOpen && !sheet,
     onSelect: (key) => key !== value && onChange(key),
     onPreview,
     onAction: (key) => actions.find((action) => action.key === key)?.run(),
@@ -233,17 +233,13 @@ function useSelectSheet() {
   return { sheet: useSheet(), sheetId: useId(), button: useRef<HTMLButtonElement>(null), listRef: useRef<HTMLDivElement>(null) };
 }
 
-/**
- * Die offene Liste, am Handy (`on`) im Blatt; bleibt sie nach der Wahl offen, braucht das Blatt einen sichtbaren Ausgang
- * („Fertig“)
- */
+/** Die offene Liste, am Handy (`on`) im Blatt */
 function SelectSheet({
   on,
   id,
   title,
   list,
   button,
-  keepOpen,
   onClose,
   children,
 }: {
@@ -252,18 +248,12 @@ function SelectSheet({
   title: string;
   list: RefObject<HTMLDivElement | null>;
   button: RefObject<HTMLButtonElement | null>;
-  keepOpen: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   if (!on || !children) return children;
-  const done = (
-    <button type="button" className="btn" onClick={onClose}>
-      Fertig
-    </button>
-  );
   return (
-    <OptionSheet id={id} title={title} initialFocus={list} returnFocus={button} onClose={onClose} footer={keepOpen ? done : undefined}>
+    <OptionSheet id={id} title={title} initialFocus={list} returnFocus={button} onClose={onClose}>
       {children}
     </OptionSheet>
   );
