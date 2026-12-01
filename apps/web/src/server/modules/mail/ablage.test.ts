@@ -6,37 +6,62 @@ const state = {
   calls: [] as string[],
   appended: [] as { folder: string; raw: string; flags: string[] }[],
   fail: "",
+  /** imapflow liefert undefined statt eines Ergebnisses, etwa wenn die Sitzung nicht mehr angemeldet ist */
+  ohneErgebnis: false,
+  /** Zeitüberschreitung mitten im APPEND: imapflow meldet sie als Ereignis „error“ aus einem Timer */
+  zeitueberschreitung: false,
+  /** Was emit("error") ohne Listener geworfen hätte; im Server wäre das ein uncaughtException */
+  unbehandelt: undefined as unknown,
   prefix: "",
   options: {} as Record<string, unknown>,
 };
 
-vi.mock("imapflow", () => ({
-  ImapFlow: class {
-    options: Record<string, unknown>;
-    namespace = { prefix: state.prefix, delimiter: "." };
-    constructor(options: Record<string, unknown>) {
-      this.options = options;
-      state.options = options;
-      state.calls.push(`connect ${String(options.host)}:${String(options.port)} secure=${String(options.secure)}`);
-    }
-    async connect() {}
-    async list() {
-      return state.boxes.map((path) => ({ path }));
-    }
-    async mailboxCreate(path: string) {
-      state.calls.push(`create ${path}`);
-      state.boxes.push(path);
-    }
-    async append(folder: string, raw: Buffer, flags: string[]) {
-      if (state.fail) throw Object.assign(new Error("Command failed"), { responseText: state.fail });
-      state.appended.push({ folder, raw: raw.toString("utf8"), flags });
-      return { destination: folder, uid: 1 };
-    }
-    async logout() {
-      state.calls.push("logout");
-    }
-  },
-}));
+vi.mock("imapflow", async () => {
+  const { EventEmitter } = await import("node:events");
+  return {
+    ImapFlow: class extends EventEmitter {
+      options: Record<string, unknown>;
+      namespace = { prefix: state.prefix, delimiter: "." };
+      constructor(options: Record<string, unknown>) {
+        super();
+        this.options = options;
+        state.options = options;
+        state.calls.push(`connect ${String(options.host)}:${String(options.port)} secure=${String(options.secure)}`);
+      }
+      async connect() {}
+      async list() {
+        return state.boxes.map((path) => ({ path }));
+      }
+      async mailboxCreate(path: string) {
+        state.calls.push(`create ${path}`);
+        state.boxes.push(path);
+      }
+      async append(folder: string, raw: Buffer, flags: string[]) {
+        if (state.fail) throw Object.assign(new Error("Command failed"), { responseText: state.fail });
+        if (state.ohneErgebnis) return undefined;
+        if (state.zeitueberschreitung) {
+          // wie emitError() in imapflow: Verbindung schließen (bricht den Befehl ab), dann das Ereignis „error“
+          const fehler = Object.assign(new Error("Socket timeout"), { code: "ETIMEOUT" });
+          return new Promise((_, reject) =>
+            setTimeout(() => {
+              setImmediate(() => reject(fehler));
+              try {
+                this.emit("error", fehler);
+              } catch (error) {
+                state.unbehandelt = error;
+              }
+            }),
+          );
+        }
+        state.appended.push({ folder, raw: raw.toString("utf8"), flags });
+        return { destination: folder, uid: 1 };
+      }
+      async logout() {
+        state.calls.push("logout");
+      }
+    },
+  };
+});
 
 vi.mock("../../crypto.ts", () => ({ decrypt: () => new TextEncoder().encode("geheim") }));
 
@@ -58,6 +83,9 @@ describe("Ablage gesendeter Mails per IMAP (#2326)", () => {
     state.calls = [];
     state.appended = [];
     state.fail = "";
+    state.ohneErgebnis = false;
+    state.zeitueberschreitung = false;
+    state.unbehandelt = undefined;
     state.prefix = "";
   });
 
@@ -93,5 +121,18 @@ describe("Ablage gesendeter Mails per IMAP (#2326)", () => {
     state.fail = "[OVERQUOTA] Postfach voll";
     expect(await ablegen(settings(), Buffer.from("x"))).toBe("Nicht in „Rechnungen gesendet“ abgelegt: [OVERQUOTA] Postfach voll");
     expect(state.calls.at(-1)).toBe("logout");
+  });
+
+  it("zählt ein APPEND ohne Ergebnis nicht als abgelegt", async () => {
+    state.ohneErgebnis = true;
+    expect(await ablegen(settings(), Buffer.from("x"))).toBe(
+      "Nicht in „Rechnungen gesendet“ abgelegt: Der Server hat die Mail nicht in „Rechnungen gesendet“ angenommen.",
+    );
+  });
+
+  it("fängt eine abgebrochene Verbindung während der Ablage ab, statt den Server mit einem unbehandelten „error“ zu beenden", async () => {
+    state.zeitueberschreitung = true;
+    expect(await ablegen(settings(), Buffer.from("x"))).toBe("Nicht in „Rechnungen gesendet“ abgelegt: Socket timeout");
+    expect(state.unbehandelt).toBeUndefined();
   });
 });
