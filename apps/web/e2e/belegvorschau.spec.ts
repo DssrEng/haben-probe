@@ -130,6 +130,26 @@ test("Belege: Fällt der gezeigte Beleg aus der Liste, kommt das Fenster nicht v
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("Belege: Vorschaubilder lädt die Liste erst, wenn ihre Zeile in Sicht kommt", async ({ page }) => {
+  const [alt, neu] = DATEIEN;
+  // Zeilen weit auseinander, wie in einer langen Liste
+  await page.addInitScript(() => {
+    const abstand = new CSSStyleSheet();
+    abstand.replaceSync(".doc-wrap { margin-bottom: 5000px !important; }");
+    document.adoptedStyleSheets = [abstand];
+  });
+  const angefordert: string[] = [];
+  page.on("request", (r) => {
+    if (/\/api\/(vorschaubild\/beleg|beleg)\//.test(r.url())) angefordert.push(r.url());
+  });
+  await page.goto("/belege");
+  await page.waitForLoadState("networkidle");
+  await expect(knopf(page, neu)).toBeVisible();
+  expect(angefordert).toHaveLength(1);
+  await knopf(page, alt).scrollIntoViewIfNeeded();
+  await expect.poll(() => angefordert.length).toBe(2);
+});
+
 test("Rechnungen: Fenster mit Rechnungsdaten, am Handy bedienbar", async ({ page }) => {
   await page.setViewportSize(HANDY);
   await page.goto("/rechnungen");
