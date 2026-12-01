@@ -22,7 +22,7 @@ function ersetzen(bytes: Uint8Array, von: Uint8Array, nach: Uint8Array) {
 
 const utf16be = (text: string) => new Uint8Array([...text].flatMap((c) => [0, c.charCodeAt(0)]));
 
-/** Schnitt aus den mitgelieferten Dateien (Regular, SemiBold, …); mit fsType etwa 2, um ein Einbettungsverbot zu prüfen */
+/** Schnitt aus den mitgelieferten Dateien (Regular, SemiBold, …); mit fsType etwa 2 oder 0x0200, um Verbot und Einschränkung des Einbettens zu prüfen */
 export function testschrift({ schnitt = "Regular", fsType }: { schnitt?: string; fsType?: number } = {}): Uint8Array {
   const bytes = new Uint8Array(readFileSync(join(PACKAGE_DIR, "fonts", `IBMPlexSans-${schnitt}.ttf`)));
   for (const [von, nach] of ERSATZ) {

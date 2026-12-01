@@ -25,7 +25,7 @@ export function uploadNotice(fonts: readonly Uploaded[], failed: readonly string
   const verboten = fonts.filter((font) => font.embeddingRestricted);
   if (verboten.length > 0)
     teile.push(
-      `Laut Datei verbietet der Hersteller das Einbetten bei ${verboten.map((font) => `${font.family} ${font.style}`).join(", ")}; prüfe deine Lizenz.`,
+      `Laut Datei schränkt der Hersteller das Einbetten ein bei ${verboten.map((font) => `${font.family} ${font.style}`).join(", ")}; prüfe deine Lizenz.`,
     );
   if (failed.length > 0) teile.push(`Nicht hochgeladen: ${failed.join(" · ")}`);
   const tone = failed.length > 0 ? (fonts.length > 0 ? "info" : "danger") : verboten.length > 0 ? "info" : "ok";

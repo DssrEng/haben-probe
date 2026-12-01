@@ -16,8 +16,11 @@ describe("schriftInfo", () => {
     expect(schriftInfo(font("IBMPlexSans-SemiBold.ttf")).family).toBe("IBM Plex Sans SmBld");
   });
 
-  it("meldet, wenn die Datei das Einbetten verbietet, wie Typst es macht", () => {
-    expect(schriftInfo(testschrift({ fsType: 0x0002 })).embeddingRestricted).toBe(true);
+  it("lehnt eine Schrift ab, die jedes Einbetten verbietet: Typst setzt mit ihr kein PDF/A", () => {
+    expect(() => schriftInfo(testschrift({ fsType: 0x0002 }))).toThrow(/verbietet/);
+  });
+
+  it("meldet, wenn die Datei das Einbetten einschränkt", () => {
     // Bit 9: nur Bitmaps, keine Konturen; Bit 8: nicht unterteilen. Typst bettet Konturen und nur die benutzten Zeichen ein
     expect(schriftInfo(testschrift({ fsType: 0x0200 })).embeddingRestricted).toBe(true);
     expect(schriftInfo(testschrift({ fsType: 0x0108 })).embeddingRestricted).toBe(true);

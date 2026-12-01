@@ -11,7 +11,7 @@ export interface SchriftInfo {
   family: string;
   /** Schnitt, etwa „Bold Italic“ */
   style: string;
-  /** fsType verbietet das Einbetten, wie Typst es macht: ganz (Restricted), als Kontur (Bitmap only) oder als Teilmenge (No subsetting) */
+  /** fsType schränkt das Einbetten ein: nur als Bitmap (Bitmap only) oder nur ganz (No subsetting). Typst setzt sie trotzdem */
   embeddingRestricted: boolean;
 }
 
@@ -24,7 +24,7 @@ const TTC = 0x74746366; /* ttcf */
 /** Name-IDs: Familie (1) wie Typst; zur Anzeige der Schnitt typografisch (17), sonst der alte (2) */
 const FAMILY = 1;
 const STYLE = [17, 2];
-/** fsType: Restricted License embedding (Bits 0 bis 3 = 2), No subsetting (Bit 8), Bitmap embedding only (Bit 9) */
+/** fsType: Restricted License embedding (Bits 0 bis 3 = 2) lehnt Typst im PDF/A ab; No subsetting (Bit 8) und Bitmap embedding only (Bit 9) nicht */
 const RESTRICTED = 0x0002;
 const NO_SUBSETTING_OR_BITMAP_ONLY = 0x0300;
 
@@ -45,7 +45,11 @@ export function schriftInfo(bytes: Uint8Array): SchriftInfo {
   const style = STYLE.map((id) => names.get(id)?.trim()).find(Boolean) ?? "Regular";
   const os2 = tables.get("OS/2");
   const fsType = os2 && os2.length >= 10 ? view.getUint16(os2.offset + 8) : 0;
-  return { family, style, embeddingRestricted: (fsType & 0x000f) === RESTRICTED || (fsType & NO_SUBSETTING_OR_BITMAP_ONLY) !== 0 };
+  if ((fsType & 0x000f) === RESTRICTED)
+    throw new SchriftFehler(
+      "Die Datei verbietet jedes Einbetten. In ein PDF/A darf sie nicht, Typst setzt mit ihr kein PDF. Frag beim Hersteller nach einer Fassung für Dokumente.",
+    );
+  return { family, style, embeddingRestricted: (fsType & NO_SUBSETTING_OR_BITMAP_ONLY) !== 0 };
 }
 
 const SEPARATORS = [" ", "-", "_"];

@@ -83,7 +83,8 @@ function FontList({ fonts }: { fonts: FontRow[] }) {
             </div>
             {font.embeddingRestricted && (
               <div className="banner banner-warn" role="status">
-                Laut Datei verbietet der Hersteller das Einbetten. Haben bettet sie trotzdem ein, weil du bestätigt hast, dass deine Lizenz es erlaubt.
+                Laut Datei erlaubt der Hersteller das Einbetten nur eingeschränkt (nur als Bitmap oder nur ganz). Haben bettet sie trotzdem ein, weil du
+                bestätigt hast, dass deine Lizenz es erlaubt.
               </div>
             )}
             <div className="actions">

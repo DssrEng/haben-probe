@@ -11,7 +11,8 @@ import { fehlendeSchriften } from "./layout-pruefung.ts";
 /*
  * Eigene Schriften für eigene Layouts (#1376): OTF oder TTF je Schnitt, für die ganze Instanz. Eine Vorlage nennt sie über
  * die Familie (`#set text(font: "…")`). Typst bettet sie in jedes PDF ein; ob die Lizenz das erlaubt, bestätigt beim
- * Hochladen, wer hochlädt. Verbietet die Datei das Einbetten (fsType), merkt Haben sich das und zeigt es an.
+ * Hochladen, wer hochlädt. Verbietet die Datei jedes Einbetten (fsType), lehnt Haben sie ab, denn Typst setzt mit ihr kein
+ * PDF/A; schränkt sie es nur ein, merkt Haben sich das und zeigt es an.
  */
 
 export class SchriftError extends UserError {}

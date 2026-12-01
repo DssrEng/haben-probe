@@ -14,7 +14,7 @@ describe("uploadNotice", () => {
   it("weist auf ein Einbettungsverbot und auf abgelehnte Dateien hin", () => {
     const notice = uploadNotice([schnitt("Regular"), schnitt("Bold", true)], ["alt.woff: WOFF ist ein Format für Webseiten."]);
     expect(notice?.tone).toBe("info");
-    expect(notice?.text).toContain("verbietet der Hersteller das Einbetten bei Hausschrift Bold");
+    expect(notice?.text).toContain("schränkt der Hersteller das Einbetten ein bei Hausschrift Bold");
     expect(notice?.text).toContain("Nicht hochgeladen: alt.woff: WOFF");
   });
 

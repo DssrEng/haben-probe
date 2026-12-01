@@ -54,9 +54,11 @@ describe.skipIf(!testDatabaseUrl || !hasPoppler)("Eigene Schriften (Postgres)", 
     expect(await schriften.listFonts()).toHaveLength(1);
   });
 
-  it("nimmt eine Schrift mit Einbettungsverbot an und merkt es sich", async () => {
-    expect((await hochladen(testschrift({ fsType: 2 }))).embeddingRestricted).toBe(true);
+  it("nimmt eine Schrift mit eingeschränktem Einbetten an und merkt es sich, eine mit Verbot nicht", async () => {
+    expect((await hochladen(testschrift({ fsType: 0x0200 }))).embeddingRestricted).toBe(true);
     expect((await schriften.listFonts())[0]!.embeddingRestricted).toBe(true);
+    await expect(hochladen(testschrift({ fsType: 0x0002, schnitt: "Italic" }))).rejects.toThrow(/verbietet/);
+    expect(await schriften.listFonts()).toHaveLength(1);
   });
 
   it("nennt beim Hochladen eines Layouts die fehlende Schrift und setzt mit ihr, sobald sie da ist", async () => {

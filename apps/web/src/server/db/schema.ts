@@ -2084,7 +2084,7 @@ export const customFonts = pgTable(
     filename: text("filename").notNull(),
     font: bytea("font").notNull(),
     sha256: text("sha256").notNull(),
-    /** fsType der Datei verbietet das Einbetten; hochgeladen wurde sie trotzdem, mit Bestätigung der Lizenz */
+    /** fsType der Datei schränkt das Einbetten ein (nur Bitmap, nur ganz); hochgeladen wurde sie mit Bestätigung der Lizenz */
     embeddingRestricted: boolean("embedding_restricted").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
