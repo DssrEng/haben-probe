@@ -24,13 +24,11 @@ export interface SentFolder {
  * Haben sie mit demselben MailComposer, den nodemailer beim Versand nutzt; die Blindkopie steht wie dort nur im Umschlag.
  */
 export async function zusammensetzen(mail: OutgoingMail): Promise<{ raw: Buffer; envelope: { from: string; to: string[] } }> {
-  const raw = await new MailComposer(mail).compile().build();
-  const adressen = (liste?: string) =>
-    (liste ?? "")
-      .split(",")
-      .map((a) => a.trim())
-      .filter(Boolean);
-  return { raw, envelope: { from: mail.from.address, to: [...adressen(mail.to), ...adressen(mail.bcc)] } };
+  const node = new MailComposer(mail).compile();
+  const raw = await node.build();
+  // Umschlag wie nodemailer ihn beim Versand bildet: Absender und alle Empfänger samt Blindkopie
+  const { from, to } = node.getEnvelope();
+  return { raw, envelope: { from: from || mail.from.address, to } };
 }
 
 /** IMAP-Server: eingetragen, sonst der SMTP-Server mit „imap.“ statt „smtp.“ (smtp.example.de → imap.example.de) */
@@ -49,11 +47,16 @@ function imapSentFolder(settings: MailSettingsRow): SentFolder {
         secure: true,
         auth: { user: settings.username ?? "", pass: new TextDecoder().decode(decrypt(settings.ciphertext!)) },
         logger: false,
+        // wie beim SMTP-Zugang (transport-smtp.ts): ein nicht erreichbarer Server hält den Versand nicht lange auf
+        connectionTimeout: 15_000,
+        greetingTimeout: 15_000,
         socketTimeout: 60_000,
       });
       await client.connect();
       try {
-        const vorhanden = (await client.list()).some((box) => box.path === folder);
+        // imapflow setzt in mailboxCreate und append das Präfix des Namensraums davor (etwa „INBOX.“), list() nennt es mit
+        const praefix = client.namespace?.prefix ?? "";
+        const vorhanden = (await client.list()).some((box) => box.path === folder || box.path === praefix + folder);
         if (!vorhanden) await client.mailboxCreate(folder);
         const ergebnis = await client.append(folder, raw, ["\\Seen"]);
         if (!ergebnis) throw new Error(`Der Server hat die Mail nicht in „${folder}“ angenommen.`);

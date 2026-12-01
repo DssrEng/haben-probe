@@ -1,13 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Gemockter ImapFlow: welche Ordner es gibt und was die Ablage aufruft */
-const state = { boxes: [] as string[], calls: [] as string[], appended: [] as { folder: string; raw: string; flags: string[] }[], fail: "" };
+const state = {
+  boxes: [] as string[],
+  calls: [] as string[],
+  appended: [] as { folder: string; raw: string; flags: string[] }[],
+  fail: "",
+  prefix: "",
+  options: {} as Record<string, unknown>,
+};
 
 vi.mock("imapflow", () => ({
   ImapFlow: class {
     options: Record<string, unknown>;
+    namespace = { prefix: state.prefix, delimiter: "." };
     constructor(options: Record<string, unknown>) {
       this.options = options;
+      state.options = options;
       state.calls.push(`connect ${String(options.host)}:${String(options.port)} secure=${String(options.secure)}`);
     }
     async connect() {}
@@ -49,6 +58,7 @@ describe("Ablage gesendeter Mails per IMAP (#2326)", () => {
     state.calls = [];
     state.appended = [];
     state.fail = "";
+    state.prefix = "";
   });
 
   it("leitet den IMAP-Server aus dem SMTP-Server ab, ein eingetragener gilt", () => {
@@ -62,6 +72,15 @@ describe("Ablage gesendeter Mails per IMAP (#2326)", () => {
     expect(await ablegen(settings(), Buffer.from("Subject: Rechnung 1\r\n\r\nHallo"))).toBeNull();
     expect(state.calls).toEqual(["connect imap.example.de:993 secure=true", "create Rechnungen gesendet", "logout"]);
     expect(state.appended).toEqual([{ folder: "Rechnungen gesendet", raw: "Subject: Rechnung 1\r\n\r\nHallo", flags: ["\\Seen"] }]);
+    // ein nicht erreichbarer Server hält den Versand nicht länger auf als beim SMTP-Zugang
+    expect(state.options).toMatchObject({ connectionTimeout: 15_000, greetingTimeout: 15_000 });
+  });
+
+  it("erkennt einen vorhandenen Ordner auch mit dem Präfix des Namensraums (INBOX.)", async () => {
+    state.prefix = "INBOX.";
+    state.boxes = ["INBOX", "INBOX.Rechnungen gesendet"];
+    await ablegen(settings(), Buffer.from("x"));
+    expect(state.calls).not.toContain("create Rechnungen gesendet");
   });
 
   it("legt einen vorhandenen Ordner nicht noch einmal an", async () => {
