@@ -1100,6 +1100,13 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 .preview-pane-file > .pdf-vorschau > .doc-preview { border: 0; border-radius: 0; }
 /* „PDF öffnen“ steht in der Spalte oben als „Neuer Tab“; in der Überblendung und am Handy bleibt der Knopf */
 .preview-pane-file > .pdf-vorschau > .pdf-open { display: none; }
+/* Leiste am Handy (#1975): „Beleg“ öffnet das Blatt, bei einem PDF bis 720 px gleich den eigenen Tab (PdfVorschau zeigt dort keinen Rahmen) */
+.beleg-blatt { display: contents; }
+.beleg-pdf { display: none; }
+@media (max-width: 720px) {
+  .beleg-blatt:has(+ .beleg-pdf) { display: none; }
+  .beleg-pdf { display: inline-flex; }
+}
 .preview-pane-file > .doc-image { border: 0; border-radius: 0; }
 .preview-layout-file .preview-pane-head > .small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-layout-file .preview-pane-actions { flex-shrink: 0; gap: 4px; }

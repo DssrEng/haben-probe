@@ -149,8 +149,10 @@ function useBelegWechsel(navigation: { previousId: string | null; nextId: string
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
-      // defaultPrevented: Esc hat schon ein Menü geschlossen (`⋯` im Kopf, Vorschau), das führt nicht zur Liste
-      if (event.defaultPrevented || isDialogOpen() || target.closest(INPUT_SELECTOR) || event.metaKey || event.ctrlKey || event.altKey) return;
+      // defaultPrevented: Esc hat schon ein Menü geschlossen (`⋯` im Kopf, Vorschau), das führt nicht zur Liste; im offenen
+      // Menü gehören auch die übrigen Tasten ihm, Pfeil links/rechts wechselt dort nicht den Beleg
+      const inMenu = target.closest('[role="menu"]');
+      if (event.defaultPrevented || inMenu || isDialogOpen() || target.closest(INPUT_SELECTOR) || event.metaKey || event.ctrlKey || event.altKey) return;
       const id =
         event.key === "j" || event.key === "ArrowRight"
           ? navigation.nextId

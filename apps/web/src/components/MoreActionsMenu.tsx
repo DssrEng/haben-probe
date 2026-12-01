@@ -149,7 +149,11 @@ export function MoreActionsMenu({
     else if (e.key === "ArrowUp") move(at - 1);
     else if (e.key === "Home") move(0);
     else if (e.key === "End") move(all.length - 1);
-    else if (e.key === "Escape") {
+    else if (e.key === " " && document.activeElement instanceof HTMLAnchorElement) {
+      // Ein Link löst nur mit Enter aus; im Menü gilt die Leertaste wie bei den Knöpfen daneben (WAI-ARIA APG), und die Seite rollt nicht
+      e.preventDefault();
+      document.activeElement.click();
+    } else if (e.key === "Escape") {
       e.preventDefault();
       closeMenu(true);
     } else if (e.key === "Tab") setOpen(false);

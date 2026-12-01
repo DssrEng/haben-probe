@@ -1357,6 +1357,19 @@ test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahm
         await expect(vorschau.locator("iframe")).toHaveCount(0);
         await expect(vorschau).toContainText("Dein Browser zeigt das PDF hier nicht an.");
       }
+      if (url.startsWith("/belege/") && anzeige) {
+        // Die Leertaste lädt den Link im Menü wie Enter, das Menü schließt (#1975)
+        await seite.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).press("Enter");
+        await expect(seite.getByRole("menuitem", { name: "Original herunterladen" })).toBeFocused();
+        const download = seite.waitForEvent("download");
+        await seite.keyboard.press(" ");
+        await download;
+        await expect(seite.getByRole("menu")).toHaveCount(0);
+        // Am Handy öffnet „Beleg“ ein PDF gleich im eigenen Tab; im Blatt stünde nur „PDF öffnen“
+        await seite.setViewportSize({ width: 375, height: 812 });
+        await expect(seite.locator(".action-bar").getByRole("link", { name: "Beleg" })).toHaveAttribute("href", pdf);
+        await seite.setViewportSize({ width: 1280, height: 900 });
+      }
     }
     if (!anzeige) expect(geladen).toEqual([]);
     await context.close();

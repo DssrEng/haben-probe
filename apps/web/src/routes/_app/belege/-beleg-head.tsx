@@ -59,7 +59,14 @@ export function BelegHead({
             <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
               Speichern
             </button>
-            <button type="button" className="btn btn-primary" disabled={gesperrt} title={bookTitle} onClick={() => headState.api.current?.book()}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              data-action="book"
+              disabled={gesperrt}
+              title={bookTitle}
+              onClick={() => headState.api.current?.book()}
+            >
               Bestätigen und buchen
             </button>
           </>
@@ -79,24 +86,33 @@ export function BelegActionBar({ data, headState, preview }: { data: Detail; hea
     <ActionBar>
       <BelegMenu data={data} headState={headState} />
       {/* Wie im Rechnungseditor: Safari fokussiert Knöpfe beim Tippen nicht, die Überblendung merkt sich diesen als Auslöser */}
-      <PreviewButton
-        text="Beleg"
-        preview={{
-          ...preview,
-          triggerRef: barPreviewBtn,
-          openOverlay: () => {
-            barPreviewBtn.current?.focus({ preventScroll: true });
-            preview.openOverlay();
-          },
-        }}
-      />
+      <span className="beleg-blatt">
+        <PreviewButton
+          text="Beleg"
+          preview={{
+            ...preview,
+            triggerRef: barPreviewBtn,
+            openOverlay: () => {
+              barPreviewBtn.current?.focus({ preventScroll: true });
+              preview.openOverlay();
+            },
+          }}
+        />
+      </span>
+      {/* Bis 720 px zeigt der Browser ein PDF nicht eingebettet, das Blatt hätte nur „PDF öffnen“: dann gleich der eigene Tab */}
+      {data.document.mimeType === "application/pdf" && (
+        <a className="btn beleg-pdf" href={`/api/beleg/${data.document.id}`} target="_blank" rel="noreferrer">
+          <Icon name="eye" size={16} />
+          Beleg
+        </a>
+      )}
       {istOffen(data, headState.inhaber) && (
         <>
           <button type="submit" form="beleg-form" className="btn" disabled={gesperrt || !headState.dirty}>
             Speichern
           </button>
           {/* Kurz wie im Entwurf fürs Handy: „Bestätigen und buchen“ bräche die Leiste in zwei Zeilen */}
-          <button type="button" className="btn btn-primary" disabled={gesperrt} onClick={() => headState.api.current?.book()}>
+          <button type="button" className="btn btn-primary" data-action="book" disabled={gesperrt} onClick={() => headState.api.current?.book()}>
             Buchen
           </button>
         </>

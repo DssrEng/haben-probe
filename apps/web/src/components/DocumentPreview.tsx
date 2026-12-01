@@ -32,6 +32,8 @@ export type DocumentPreview = {
   closeOverlay: () => void;
   pin: () => void;
   unpin: () => void;
+  /** „Vergrößern“ in der angehefteten Spalte; bekommt nach dem Anheften den Fokus, wenn der Auslöser dabei verschwand (Beleg) */
+  paneFocusRef: RefObject<HTMLButtonElement | null>;
 };
 
 type PaneMotion = "in" | "out" | null;
@@ -51,6 +53,12 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
   useEffect(() => {
     if (refocus > 0) triggerRef.current?.focus({ preventScroll: true });
   }, [refocus]);
+  // Umgekehrt nach dem Anheften: Verschwindet „Vorschau“ samt Pfeil aus dem Kopf, stünde der Fokus sonst auf <body>
+  const paneFocusRef = useRef<HTMLButtonElement>(null);
+  const [pinFocus, setPinFocus] = useState(0);
+  useEffect(() => {
+    if (pinFocus > 0 && document.activeElement === document.body) paneFocusRef.current?.focus({ preventScroll: true });
+  }, [pinFocus]);
 
   // Erst im Browser: localStorage und die Breite gibt es auf dem Server nicht
   useEffect(() => setStored(readPreviewMode(browserStorage(), config.key)), [config.key]);
@@ -93,6 +101,7 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
   return {
     layoutRef,
     triggerRef,
+    paneFocusRef,
     canPin,
     pinned,
     paneMotion,
@@ -111,6 +120,7 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
     pin: () => {
       setPaneMotion("in");
       choose("angeheftet");
+      setPinFocus((n) => n + 1);
     },
     unpin: () => {
       if (pinned && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPaneMotion("out");
@@ -178,7 +188,7 @@ export function PreviewLayout({
                   <span className="preview-pane-label">Neuer Tab</span>
                 </a>
               )}
-              <button type="button" className="btn btn-sm btn-ghost" aria-haspopup="dialog" onClick={preview.openOverlay}>
+              <button ref={preview.paneFocusRef} type="button" className="btn btn-sm btn-ghost" aria-haspopup="dialog" onClick={preview.openOverlay}>
                 <Icon name="expand" size={16} />
                 <span className="preview-pane-label">Vergrößern</span>
               </button>
@@ -256,6 +266,8 @@ export function PreviewButton({
       type="button"
       className="btn"
       aria-haspopup="dialog"
+      // Kopf und Leiste am Handy heißen beim Beleg verschieden („Vorschau“, „Beleg“); ActionBar findet ihn darüber
+      data-action="preview"
       onClick={() => {
         setMenuOpen(false);
         preview.openOverlay();

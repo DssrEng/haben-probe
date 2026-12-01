@@ -15,6 +15,7 @@ import {
   trefferliste,
   ueberSchnellsuche,
   belegLoeschen,
+  belegMenue,
 } from "./einrichtung.ts";
 import { footerAction } from "./pick-option.ts";
 import { LAPTOP, sichtbar } from "./kopfzeile.ts";
@@ -593,12 +594,12 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   await page.getByLabel("Netto", { exact: true }).fill("400");
   await expect(page.getByLabel("Vorsteuer", { exact: true })).toHaveValue("20,99");
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
-  await page.getByRole("button", { name: "Löschen" }).click();
+  await belegMenue(page, "Löschen");
   // Esc bricht nur die Rückfrage ab und bleibt beim Beleg
   const url = page.url();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Löschen", exact: true })).toBeVisible();
+  await expect(page.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" })).toBeVisible();
   expect(page.url()).toBe(url);
   await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
@@ -734,6 +735,22 @@ test("Beleg am Laptop: Netto, Vorsteuer und Brutto sind neben der Vorschau ganz 
   await expect(laptop.locator(".page-head").getByRole("button", { name: "Vorschau", exact: true })).toBeVisible();
   // Das Formular hat die volle Breite, nichts liegt über ihm
   await amounts.getByLabel("Brutto", { exact: true }).click({ timeout: 5_000 });
+  // Eingeklappt ausgeblendet und per Tastatur wieder angeheftet: „Vorschau“ verschwindet aus dem Kopf, der Fokus geht in
+  // die Spalte statt auf <body>
+  const nav = laptop.getByRole("navigation", { name: "Hauptnavigation" });
+  await nav.getByRole("button", { name: "Seitenleiste einklappen" }).click();
+  const spalte = laptop.getByRole("region", { name: "Beleg" });
+  await spalte.getByRole("button", { name: "Ausblenden" }).click();
+  await laptop.locator(".page-head").getByRole("button", { name: "Weitere Vorschau-Optionen" }).press("ArrowDown");
+  await laptop.getByRole("menuitem", { name: /Neben Formular anheften/ }).press("Enter");
+  await expect(spalte.getByRole("button", { name: "Vergrößern" })).toBeFocused();
+  // Unter 861 px stehen die Aktionen in der Leiste und heißen kürzer; der Fokus geht trotzdem mit (WCAG 2.4.3)
+  const buchenKopf = laptop.locator(".page-head").getByRole("button", { name: "Bestätigen und buchen" });
+  await buchenKopf.focus();
+  await laptop.setViewportSize({ width: 800, height: 800 });
+  await expect(laptop.locator(".action-bar").getByRole("button", { name: "Buchen", exact: true })).toBeFocused();
+  await laptop.setViewportSize({ width: 1120, height: 800 });
+  await expect(buchenKopf).toBeFocused();
   await belegLoeschen(laptop);
   await laptop.waitForURL(/\/belege$/);
   await context.close();
