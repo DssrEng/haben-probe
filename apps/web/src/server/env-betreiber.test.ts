@@ -18,7 +18,7 @@ describe("Betreiber-Angaben", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
   const load = async () => (await import("./env.ts")).env();
-  const angaben = async () => (await import("./betreiber.ts")).betreiberAngaben();
+  const angaben = async () => (await import("./env.ts")).betreiberAngaben();
 
   it("ohne die Variablen ist kein Betreiber gesetzt", async () => {
     const werte = await load();
