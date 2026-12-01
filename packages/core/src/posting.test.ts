@@ -667,6 +667,8 @@ describe("kategorieMitKonto (#1438)", () => {
 describe("Nicht steuerbarer Schadensersatz als Ausgangsrechnung", () => {
   it.each([
     ["SKR03", "ist", "2742"],
+    ["SKR03", "soll", "2742"],
+    ["SKR04", "ist", "4970"],
     ["SKR04", "soll", "4970"],
   ] as const)("bucht im %s ohne Umsatzsteuerkennzahl auf das Schadensersatzkonto", (kr, mode, account) => {
     const totals = computeInvoiceTotals([{ quantity: 1000, unitPrice: 25_000, taxRate: 0 }]);

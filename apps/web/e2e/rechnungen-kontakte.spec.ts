@@ -25,6 +25,8 @@ import {
 import { receiptJpeg } from "./belegbild.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { eingabeNachAktion, fokusNachFehlschlag } from "./felder-sperre.ts";
+import { TAX_TREATMENTS } from "@haben/core";
+import { pickOption } from "./pick-option.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -250,19 +252,19 @@ test("Abschlag: Anzahlung ist Vorgabe, erbrachte Teilleistung braucht ein Leistu
   await expect(page.getByText("Bei Soll-Versteuerung entsteht die Umsatzsteuer mit der Teilleistung.", { exact: true })).toBeVisible();
   await erbracht.uncheck();
   await expect(page.getByLabel("Leistung von", { exact: true })).not.toHaveAttribute("required");
-  for (const treatment of ["reverse_charge", "ig_lieferung", "drittland"]) {
-    await page.getByLabel("Umsatzsteuer", { exact: true }).selectOption(treatment);
+  for (const treatment of ["reverse_charge", "ig_lieferung", "drittland"] as const) {
+    await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS[treatment].label);
     await expect(erbracht).toHaveAccessibleDescription(
       "Für diese Steuerbehandlung gelten die bisherigen Meldezeitpunkte; die Zahlungsregel für inländische Anzahlungen gilt hier nicht.",
     );
   }
-  for (const treatment of ["ausfuhr", "steuerfrei"]) {
-    await page.getByLabel("Umsatzsteuer", { exact: true }).selectOption(treatment);
+  for (const treatment of ["ausfuhr", "steuerfrei"] as const) {
+    await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS[treatment].label);
     await expect(erbracht).toHaveAccessibleDescription(
       "Steuerfreie Anzahlung ohne Umsatzsteuerausweis. Der Meldezeitpunkt richtet sich nach Zahlung und Schlussleistung.",
     );
   }
-  await page.getByLabel("Umsatzsteuer", { exact: true }).selectOption("regulaer");
+  await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.regulaer.label);
 });
 
 test("Kontaktseite: Rechnungen des Kunden mit Summe je Jahr (#587)", async () => {
@@ -909,10 +911,25 @@ test("Wiederkehrende Rechnung: Wechsel ohne Neuladen zu einer Vorlage mit gleich
 
 test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer und Beleg über die API", async ({ browser }) => {
   await go("/einstellungen?bereich=ki");
-  // Ohne ANTHROPIC_API_KEY und EXTRACTION_BASE_URL ist die Belegauslesung aus; die Karte sagt es und verweist auf die Doku
-  const auslesung = page.getByRole("region", { name: "Belegauslesung" });
+  // Ohne ANTHROPIC_API_KEY, EXTRACTION_BASE_URL und gespeicherten Schlüssel ist die Belegauslesung aus; die Karte sagt es und verweist auf die Doku
+  // exact: Mit Schlüssel kommt die Karte „Grenzen der Belegauslesung“ dazu
+  const auslesung = page.getByRole("region", { name: "Belegauslesung", exact: true });
   await expect(auslesung).toContainText("Die KI-Auslesung ist aus.");
   await expect(auslesung.getByRole("link", { name: "Belegauslesung einrichten" })).toHaveAttribute("href", /einrichtung\.html#ki-auslesung-von-belegen/);
+  // Gibt die Umgebung keinen Anbieter vor, trägt der Inhaber den Anthropic-Schlüssel selbst ein; er kommt nie zurück in den Browser
+  const schluessel = auslesung.getByLabel("Anthropic-API-Schlüssel");
+  await schluessel.fill("kein-schluessel");
+  await auslesung.getByRole("button", { name: "Schlüssel speichern" }).click();
+  await expect(auslesung.getByText("Ein Schlüssel der Anthropic-API beginnt mit sk-ant-")).toBeVisible();
+  await schluessel.fill("sk-ant-e2e-nie-benutzt");
+  await auslesung.getByRole("button", { name: "Schlüssel speichern" }).click();
+  await expect(auslesung).toContainText("hier hinterlegt");
+  await expect(schluessel).toHaveValue("");
+  expect(await page.content()).not.toContain("sk-ant-e2e");
+  await auslesung.getByRole("button", { name: "Entfernen" }).click();
+  await page.getByRole("dialog", { name: "Schlüssel entfernen?" }).getByRole("button", { name: "Entfernen" }).click();
+  await expect(auslesung).toContainText("Die KI-Auslesung ist aus.");
+  await expect(auslesung.getByRole("button", { name: "Schlüssel speichern" })).toBeVisible();
   // Gesteuertes Kästchen: es zeigt den Stand erst nach der Antwort des Servers
   const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   await zugang.click();

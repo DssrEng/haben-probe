@@ -26,6 +26,8 @@ direkt an ELSTER. Für die GoBD gebaut, auf deinem Server; Daten gehen nur an Di
 [Dokumentation](https://haben.app/) •
 [Entwicklung](#entwicklung)
 
+🖼️ **[Rundgang in Bildern](https://haben.app/)**: Rechnung, Beleg, Bankabgleich und Voranmeldung, ohne Installation
+
 <sub>English: self-hosted open-source bookkeeping for German freelancers, small businesses and small limited companies (GmbH, UG), with e-invoicing (ZUGFeRD, XRechnung), bank reconciliation, EÜR or balance sheet with E-Bilanz, and VAT, corporate and trade tax returns via ELSTER. The app and its [documentation](https://haben.app/) are in German. **Want a version for your country? [Open an issue](https://github.com/Speicherstadt/haben/issues/new); an Austrian one is underway in [haben-at](https://github.com/Speicherstadt/haben-at).**</sub>
 
 </div>
@@ -90,7 +92,7 @@ installierbar als [App](https://haben.app/einrichtung.html#als-app-installieren)
   </tr>
   <tr>
     <td width="50%"><a href="docs/screenshot-rechnung.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-rechnung-dunkel.png"><img src="docs/screenshot-rechnung.png" alt="Rechnungseditor mit Positionen links und Live-Vorschau des PDFs rechts"></picture></a><br><sub><b>Rechnung schreiben</b>: Vorschau des PDFs, während du tippst</sub></td>
-    <td width="50%"><a href="docs/screenshot-bank.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-bank-dunkel.png"><img src="docs/screenshot-bank.png" alt="Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-033 und den Gründen"></picture></a><br><sub><b>Bankabgleich</b>: Vorschlag mit Begründung, Enter ordnet zu</sub></td>
+    <td width="50%"><a href="docs/screenshot-bank.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-bank-dunkel.png"><img src="docs/screenshot-bank.png" alt="Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-003 und den Gründen"></picture></a><br><sub><b>Bankabgleich</b>: Vorschlag mit Begründung, Enter ordnet zu</sub></td>
   </tr>
   <tr>
     <td width="50%"><a href="docs/screenshot-umsatzsteuer.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-umsatzsteuer-dunkel.png"><img src="docs/screenshot-umsatzsteuer.png" alt="Voranmeldung mit Kennzahlen 81, 86, 66 und 83 und dem Bereich zum Übermitteln an ELSTER"></picture></a><br><sub><b>Voranmeldung</b>: aus den Buchungen berechnet, direkt an ELSTER</sub></td>
@@ -138,11 +140,10 @@ wie in [Erste Schritte](https://haben.app/einrichtung.html) beschrieben. ERiC f�
 [Konfiguration](https://haben.app/installation-konfiguration.html).
 
 > [!IMPORTANT]
-> Sichere den Verschlüsselungsschlüssel (`ENCRYPTION_KEY` bzw. das Secret `haben-encryption-key`) und das
-> Backup-Passwort (`RESTIC_PASSWORD` bzw. `haben-restic-password`) zusätzlich an einem zweiten Ort. Ohne den Schlüssel
-> sind das ELSTER-Zertifikat und alle gespeicherten Zugangsdaten (Bank, E-Mail, Zahlungsdienstleister, Shops, Umzug)
-> nach einer Wiederherstellung nicht mehr lesbar,
-> ohne das Passwort lässt sich das Backup nicht öffnen.
+> Sichere `AUTH_SECRET`, `ENCRYPTION_KEY` und `RESTIC_PASSWORD` zusätzlich an einem zweiten Ort.
+> Für Quadlets heißen die Secrets `haben-auth-secret`, `haben-encryption-key` und `haben-restic-password`.
+> Ohne diese Werte sind die verschlüsselten Daten nicht wiederherstellbar, siehe
+> [Backup und Wiederherstellen](https://haben.app/installation-backup.html#backup-und-wiederherstellen).
 
 ## FAQ
 

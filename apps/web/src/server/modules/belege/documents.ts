@@ -17,6 +17,7 @@ import {
   inBasisPoints,
   inCents,
   inProzent,
+  teilleistungenProblem,
 } from "@haben/core";
 import { readEInvoice } from "@haben/dokumente";
 import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
@@ -103,6 +104,11 @@ const documentFields = z.object({
    * (§ 17 Abs. 1 Satz 2 und 8 UStG) und steht bis dahin auf dem Zwischenkonto. Nur an Gutschriften.
    */
   erstattetBezahltes: z.boolean().default(false),
+  /**
+   * Teilleistungen je Monat bei § 13b Abs. 1 UStG (#2182): Steuer je Teilleistung zum Monatsende, gleichmäßig verteilt.
+   * Nur mit EU-Leistung und einem Leistungszeitraum über mehrere Monate (teilleistungenProblem)
+   */
+  teilleistungen13b: z.boolean().default(false),
   /** § 13b oder innergemeinschaftlicher Erwerb: Steuer schuldest du selbst; die Beträge tragen die selbst berechnete Steuer */
   reverseCharge: z.enum(SELF_ASSESSED_TAX_KEYS).nullable().default(null),
   /** Nur bei Kategorie „anlage“ */
@@ -165,6 +171,11 @@ export const documentInputSchema = documentFields
   .refine((d) => !d.serviceFrom || !d.serviceTo || d.serviceFrom <= d.serviceTo, {
     message: "Leistungszeitraum endet vor seinem Beginn",
     path: ["serviceTo"],
+  })
+  // Das Formular schickt das Häkchen nur, wo es gilt; ein gesetztes an einem Beleg, an dem es nichts ändern könnte, wäre ein Fehler
+  .superRefine((d, ctx) => {
+    const problem = d.teilleistungen13b ? teilleistungenProblem({ reverseCharge: d.reverseCharge, von: d.serviceFrom, bis: d.serviceTo }) : null;
+    if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["teilleistungen13b"] });
   })
   // Mit Aufteilung ist ein Privatanteil eine Zeile „Privatentnahme“; am Beleg gespeichert wird er nicht mehr (#1975)
   .refine((d) => d.splits.length === 0 || d.privateShare === 0, {
@@ -483,14 +494,15 @@ export async function uploadDocument(
     }
   }
 
-  if (!extractionAvailable() && type.kind === "pdf") {
+  const ai = await extractionAvailable();
+  if (!ai && type.kind === "pdf") {
     // Ohne KI-Auslesung bleibt der Beleg leer; eine eigene Rechnung lässt sich trotzdem an der Textebene erkennen
     const lines = await pdfTextLines(file.bytes);
     if (lines) await applyOwnInvoiceHint(actor, id, await detectOwnInvoiceFor({ lines }));
     return { id, duplicate: false };
   }
 
-  if (extractionAvailable() && (type.kind === "pdf" || type.kind === "jpeg" || type.kind === "png" || type.kind === "webp")) {
+  if (ai && (type.kind === "pdf" || type.kind === "jpeg" || type.kind === "png" || type.kind === "webp")) {
     // Vorn in die Warteschlange, wie die Liste ihn oben zeigt: Ausgelesen wird dort von oben nach unten
     const { work } = await queueExtraction(actor, [id], { first: true });
     if (options.background) options.background(work);
@@ -630,14 +642,9 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
   const now = new Date();
   // Bar oder privat bezahlt und früher gebucht (#2147): der Beleg gegen Verbindlichkeiten, die Zahlung zum Belegdatum
   const getrennt = zahlungGetrennt(doc, buchungstag);
-  const lines = belegZeilen(
-    getrennt ? { ...doc, payment: "bank" } : doc,
-    wirksameBetraege,
-    positionen,
-    company,
-    vorsteuerAnteil,
-    await loadOwnAccountNumbers(tx),
-  );
+  // Dann parkt er wie über die Bank bezahlt; die Zahlung zum Belegdatum gibt den Rest der Steuer nach § 13b frei (#2182)
+  const wieBank = getrennt ? { ...doc, payment: "bank" as const } : doc;
+  const lines = belegZeilen(wieBank, wirksameBetraege, positionen, company, vorsteuerAnteil, await loadOwnAccountNumbers(tx));
   const entryId = await post(tx, company, {
     date: buchungstag,
     description: `Beleg ${doc.invoiceNumber || doc.filename} · ${doc.supplierName}`,
@@ -647,7 +654,7 @@ export async function bookDocumentIn(tx: Tx, id: string): Promise<void> {
   });
   // Leistung beim Buchen noch nicht ausgeführt: Die Vorsteuer verlässt das Zwischenkonto im Monat der Ausführung (#693),
   // nicht erst mit der Zahlung. Die Freigabe entsteht als eigene Buchung, damit der Beleg selbst unverändert bleibt.
-  if (leistungNochNichtAusgefuehrt(doc, positionen)) await freigabeAmAusfuehrung(tx, doc, company);
+  if (leistungNochNichtAusgefuehrt(wieBank, positionen)) await freigabeAmAusfuehrung(tx, wieBank, company, getrennt ? doc.documentDate : null);
   const zahlungId = getrennt ? await belegZahlungBuchen(tx, company, doc, totals.gross) : entryId;
   // Bar aus der Kasse: Zeile im Kassenbuch; lehnt ab, wenn der Bestand dadurch negativ würde
   if (doc.payment === "kasse") {
