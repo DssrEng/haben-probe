@@ -1,0 +1,127 @@
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { naechster, type VorschauQuelle } from "../lib/dokument-vorschau.ts";
+import { Icon } from "./Icon.tsx";
+import { PdfVorschau } from "./PdfVorschau.tsx";
+import { PreviewDialog } from "./PreviewDialog.tsx";
+
+/** Erste Seite links in der Zeile; der Knopf steht neben dem Zeilenlink und öffnet das Fenster (#2253) */
+export function VorschauKnopf({ quelle, name, onOeffnen }: { quelle: VorschauQuelle; name: string; onOeffnen: (knopf: HTMLButtonElement) => void }) {
+  const [fehler, setFehler] = useState(false);
+  // Der Fehler kann vor dem Laden des Skripts passiert sein, dann meldet ihn nur der Zustand des Bildes
+  const pruefen = (bild: HTMLImageElement | null) => {
+    if (bild?.complete && bild.naturalWidth === 0 && bild.loading !== "lazy") setFehler(true);
+  };
+  return (
+    <button type="button" className="vorschau-knopf" aria-haspopup="dialog" aria-label={`Vorschau von ${name}`} onClick={(e) => onOeffnen(e.currentTarget)}>
+      {quelle.bild && !fehler ? (
+        <img ref={pruefen} src={quelle.bild} alt="" loading="lazy" decoding="async" onError={() => setFehler(true)} />
+      ) : (
+        <Icon name="receipt" size={20} />
+      )}
+    </button>
+  );
+}
+
+/** Welcher Eintrag im Fenster steht; beim Schließen geht der Fokus zum Vorschaubild zurück, das es geöffnet hat */
+export function useVorschauFenster() {
+  const [offen, setOffen] = useState<string | null>(null);
+  const ausloeser = useRef<HTMLButtonElement | null>(null);
+  return {
+    offen,
+    oeffnen: (id: string, knopf: HTMLButtonElement) => {
+      ausloeser.current = knopf;
+      setOffen(id);
+    },
+    zeigen: setOffen,
+    fokusZurueck: () => ausloeser.current?.focus(),
+    schliessen: () => setOffen(null),
+  };
+}
+
+/** Lädt die Angaben zum gezeigten Eintrag; solange sie fehlen null, nie die eines anderen Eintrags */
+export function useVorschauDaten<T>(id: string, laden: (id: string) => Promise<T>): { daten: T | null; fehler: boolean } {
+  const [stand, setStand] = useState<{ id: string; daten: T | null; fehler: boolean } | null>(null);
+  useEffect(() => {
+    let gilt = true;
+    laden(id).then(
+      (daten) => gilt && setStand({ id, daten, fehler: false }),
+      () => gilt && setStand({ id, daten: null, fehler: true }),
+    );
+    return () => {
+      gilt = false;
+    };
+  }, [id, laden]);
+  return stand?.id === id ? stand : { daten: null, fehler: false };
+}
+
+function Dokument({ quelle, titel }: { quelle: VorschauQuelle; titel: string }) {
+  if (quelle.datei && quelle.art === "pdf") return <PdfVorschau key={quelle.datei} src={quelle.datei} title={titel} />;
+  if (quelle.datei && quelle.art === "bild") {
+    return (
+      <div className="pdf-vorschau">
+        <img className="doc-image" src={quelle.datei} alt={titel} />
+        <a className="btn pdf-open" href={quelle.datei} target="_blank" rel="noreferrer">
+          Datei öffnen
+        </a>
+      </div>
+    );
+  }
+  return (
+    <p className="muted" style={{ margin: 0 }}>
+      {quelle.datei ? (
+        <>
+          Für dieses Format gibt es keine Vorschau.{" "}
+          <a href={quelle.datei} target="_blank" rel="noreferrer">
+            Datei öffnen
+          </a>
+        </>
+      ) : (
+        "Ein Entwurf hat noch kein PDF."
+      )}
+    </p>
+  );
+}
+
+/** Fenster über der Liste: links das Dokument, rechts die Angaben. Es zeigt nur an (#2253) */
+export function DokumentFenster({
+  fenster,
+  ids,
+  id,
+  titel,
+  quelle,
+  weiterText,
+  children,
+}: {
+  fenster: ReturnType<typeof useVorschauFenster>;
+  /** Einträge in der Reihenfolge der gefilterten und sortierten Liste */
+  ids: string[];
+  id: string;
+  titel: string;
+  quelle: VorschauQuelle;
+  weiterText: string;
+  children: ReactNode;
+}) {
+  const weiter = naechster(ids, id);
+  return (
+    <PreviewDialog
+      label={titel}
+      caption={`${ids.indexOf(id) + 1} von ${ids.length}`}
+      onClosing={fenster.fokusZurueck}
+      onDismissed={() => {}}
+      onClose={fenster.schliessen}
+      designPanel={null}
+      designOpen={false}
+      onToggleDesign={() => {}}
+    >
+      <div className="dokument-fenster">
+        <Dokument quelle={quelle} titel={titel} />
+        <div className="stack">
+          <button type="button" className="btn" disabled={!weiter} onClick={() => weiter && fenster.zeigen(weiter)}>
+            {weiterText}
+          </button>
+          {children}
+        </div>
+      </div>
+    </PreviewDialog>
+  );
+}

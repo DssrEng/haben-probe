@@ -95,3 +95,4 @@ export {
   runDueDauerbelege,
 } from "./dauerbelege-lauf.ts";
 export { runDueTextebene } from "./textebene.ts";
+export { vorschaubild } from "./vorschaubild.ts";
