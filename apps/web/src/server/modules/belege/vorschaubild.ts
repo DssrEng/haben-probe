@@ -15,6 +15,8 @@ export type Vorschaubild = (schluessel: string, pdf: () => Promise<Uint8Array>) 
 
 export function vorschaubilder(wandeln: PdfToImages = pdfToPageImages, hoechstens = HOECHSTENS): Vorschaubild {
   const fertig = new Map<string, Uint8Array>();
+  /** Was gerade wartet oder umgewandelt wird; weitere Anfragen derselben Datei warten mit */
+  const unterwegs = new Map<string, Promise<Uint8Array>>();
   let laufend = 0;
   const wartende: (() => void)[] = [];
 
@@ -41,9 +43,18 @@ export function vorschaubilder(wandeln: PdfToImages = pdfToPageImages, hoechsten
     }
   }
 
+  function umwandeln(schluessel: string, pdf: () => Promise<Uint8Array>) {
+    let bild = unterwegs.get(schluessel);
+    if (!bild) {
+      bild = begrenzt(async () => (await wandeln(await pdf(), 1, KANTE)).pages[0]!).finally(() => unterwegs.delete(schluessel));
+      unterwegs.set(schluessel, bild);
+    }
+    return bild;
+  }
+
   /** Wirft, wenn sich das PDF nicht lesen lässt oder pdftoppm fehlt */
   return async (schluessel, pdf) => {
-    const bild = fertig.get(schluessel) ?? (await begrenzt(async () => fertig.get(schluessel) ?? (await wandeln(await pdf(), 1, KANTE)).pages[0]!));
+    const bild = fertig.get(schluessel) ?? (await umwandeln(schluessel, pdf));
     merken(schluessel, bild);
     return bild;
   };

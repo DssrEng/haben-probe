@@ -40,6 +40,17 @@ describe("Vorschaubild der Listen (#2253)", () => {
     expect(hoechstens).toBe(2);
   });
 
+  it("wandelt eine Datei, die gerade umgewandelt wird oder wartet, nicht ein zweites Mal um", async () => {
+    const aufrufe: number[] = [];
+    const bild = vorschaubilder(async (pdf) => {
+      aufrufe.push(pdf[0]!);
+      await new Promise((weiter) => setTimeout(weiter, 5));
+      return { pages: [pdf], truncated: false };
+    });
+    await Promise.all([1, 2, 3, 3, 1].map((n) => bild(`k${n}`, datei(n))));
+    expect(aufrufe).toEqual([1, 2, 3]);
+  });
+
   it.skipIf(!hasPdftoppm)("liefert ein PNG und wirft bei einem beschädigten PDF", async () => {
     const png = await vorschaubild("echt", async () => new Uint8Array(textPdf(["Rechnung 1"])));
     expect([...png.slice(1, 4)]).toEqual([...Buffer.from("PNG")]);
