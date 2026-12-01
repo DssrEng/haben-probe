@@ -163,6 +163,6 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Bankumsätze (Postgres)", () => {
       values (${konto!.id}, 'abruf-folgetag', ${"6".repeat(64)}, 'enablebanking', 0, 0, '2024-12-01', '2024-12-30', '2024-12-31T09:00:00+01:00') returning created_at`;
     expect(await ids(2024)).not.toContain("7108");
     // Ein Export, der vor diesem Abruf begann, sieht ihn nicht: Haben-Teil und Altbestand haben denselben Stand
-    expect(await ids(2024, new Date(spaeter!.created_at.getTime() - 1000))).toContain("7108");
+    expect(await ids(2024, new Date(new Date(spaeter!.created_at).getTime() - 1000))).toContain("7108");
   });
 });

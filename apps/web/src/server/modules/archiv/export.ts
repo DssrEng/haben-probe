@@ -90,7 +90,7 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
   yield* vatFiles(year, problems);
 
   // Altbestand aus Lexoffice und sevDesk ----------------------------------------
-  yield* legacyFiles(year, problems);
+  yield* legacyFiles(year, problems, now);
   yield* orderFiles(year, problems);
   yield* dunningFiles(year, problems);
   yield* await vatReportFiles(year, problems);
