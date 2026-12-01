@@ -141,6 +141,43 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
     expect(css).toMatch(/@media \(forced-colors: active\) \{[^@]*\.combobox-option\.active \{ outline: 2px solid Highlight; outline-offset: -2px; \}/);
   });
 
+  /**
+   * Die gewählte Umsatzzeile der Bankseite (#2292): Tönung und Kontur rundum statt eines Balkens an einer Seite (DESIGN.md). Die
+   * Tönung allein hat gegen die Karte nur etwa 1,1 : 1, die Kontur muss die 3 : 1 tragen (WCAG 1.4.11).
+   */
+  const WAEHLT_ZEILE = ".tx-row.selected";
+  const WAEHLT_ZEILE_MIT_MARKIERFELD = ".card:has(.tx-check) .tx-wrap:has(> .tx-row.selected)";
+
+  it("kein farbiger Balken an einer Seite: kein innerer Schatten nur mit waagrechtem Versatz", () => {
+    const balken = /box-shadow:[^;}]*inset\s+-?(?:[1-9]\d*(?:\.\d+)?|0?\.\d*[1-9]\d*)(?:px|rem|em)?\s+0(?:px)?\s+0(?:px)?(?![\d.])/;
+    expect("box-shadow: inset 3px 0 0 var(--accent)").toMatch(balken);
+    expect("box-shadow: inset -2px 0 0 red").toMatch(balken);
+    expect("box-shadow: inset 0 0 0 1px red").not.toMatch(balken);
+    expect("box-shadow: inset 0 -1px 0 red").not.toMatch(balken);
+    expect(css).not.toMatch(balken);
+  });
+
+  for (const theme of FARBEN)
+    for (const dark of [false, true])
+      it(`${theme}${dark ? " dunkel" : ""}: Kontur der gewählten Umsatzzeile in --accent, gegen Tönung und Karte mindestens 3 : 1`, () => {
+        const t = tokens(theme, dark);
+        for (const selektor of [WAEHLT_ZEILE, WAEHLT_ZEILE_MIT_MARKIERFELD]) {
+          const regel = block(selektor);
+          expect(regel.outline, selektor).toBe("1px solid var(--accent)");
+          expect(regel["outline-offset"], selektor).toBe("-1px");
+          expect(regel.background, selektor).toBe("var(--accent-tint)");
+          expect(regel["box-shadow"], selektor).toBeUndefined();
+        }
+        expect(kontrast(t["--accent"]!, t["--accent-tint"]!)).toBeGreaterThanOrEqual(3);
+        expect(kontrast(t["--accent"]!, t["--surface"]!)).toBeGreaterThanOrEqual(3);
+      });
+
+  it("erzwungene Farben: Die gewählte Umsatzzeile behält ihre Kontur, mit Markierfeld auf dem Umschlag", () => {
+    expect(css).toMatch(
+      /@media \(forced-colors: active\) \{[^@]*\.tx-row\.selected, \.card:has\(\.tx-check\) \.tx-wrap:has\(> \.tx-row\.selected\) \{ outline: 2px solid Highlight; outline-offset: -2px; \}/,
+    );
+  });
+
   it("rechnet wie WCAG: Schwarz auf Weiß 21 : 1, #777 auf Weiß 4,48 : 1", () => {
     expect(kontrast("#000", "#fff")).toBeCloseTo(21, 5);
     expect(kontrast("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
