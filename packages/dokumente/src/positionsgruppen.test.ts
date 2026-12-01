@@ -102,6 +102,29 @@ describe("Blatt", () => {
     expect([...xml.matchAll(/<ram:LineID>([^<]+)<\/ram:LineID>/g)].map((m) => m[1]).at(-1)).toBe("5");
   });
 
+  it("Review: eine Überschrift an einer Alternative setzt die Zwischensumme der Gruppe ihrer Hauptposition nicht auf null", () => {
+    // 1 Anfahrt | Gruppe 2 Website: 2.1 Konzept, 2.1a Design (Alternative mit eigener Überschrift) und Zwischensumme | 3 Reisekosten
+    const doc = sampleDocument({ lines: positionen.slice(0, 4) });
+    const lines = doc.lines.map((line, i) =>
+      i === 1 ? { ...line, heading: "Website" } : i === 2 ? { ...line, heading: "Premium", kind: "alternative" as const, subtotalAfter: true } : line,
+    );
+    const angebot: QuoteDocument = {
+      number: "AN-2026-009",
+      issueDate: "2026-09-01",
+      validUntil: "2026-10-01",
+      seller: sampleSeller,
+      buyer: sampleBuyer,
+      lines,
+      totals: doc.totals,
+      groupedNumbering: true,
+    };
+    const blatt = quotePdfData(angebot).lines;
+    // Die Nummern sagen: Die Alternative gehört zur Gruppe 2, ihre Zwischensumme schließt sie
+    expect(blatt.map((l) => l.pos)).toEqual(["1", "2.1", "2.1a", "3"]);
+    // Zur Summe zählt in der Gruppe nur die Hauptposition Konzept (800 €), nicht 0 €
+    expect(blatt[2]!.subtotal?.value).toBe(geld(80_000));
+  });
+
   it("bleibt ohne Überschriften mit Schalter dasselbe wie ohne", () => {
     expect(pdfData({ ...rechnung(), groupedNumbering: true })).toEqual(pdfData(rechnung()));
   });
