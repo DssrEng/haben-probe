@@ -29,7 +29,7 @@ const vorschau = (a: Allocation, titel: string) =>
   renderToStaticMarkup(createElement(ZuordnungVorschau, { offen: { a, titel, knopf: {} as HTMLButtonElement }, onClose: () => {} }));
 
 describe("Vorschau unter „Zugeordnet“ zeigt das richtige Ziel (#2187, Review)", () => {
-  it("Rechnung, auch Rücklastschrift: das gespeicherte PDF der Rechnung, nicht ein Beleg", () => {
+  it("Rechnung: das gespeicherte PDF der Rechnung, nicht ein Beleg", () => {
     const html = vorschau(zuordnung({ kind: "invoice", invoiceId: "r7", invoiceNumber: "RE-2026-0042" }), "Rechnung RE-2026-0042");
     expect(html).toContain("Gespeichertes PDF");
     expect(html).toContain('href="/api/rechnung/r7/pdf"');
