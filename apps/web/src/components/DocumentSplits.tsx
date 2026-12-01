@@ -1,8 +1,10 @@
 import {
   allocateSplitTax,
+  betrieblicherAnteil,
   bruttoAnteile,
   formatEuro,
   parseEuro,
+  privaterAnteil,
   privatanteileAbspalten,
   PRIVATENTNAHME,
   type Aufteilungszeile,
@@ -42,7 +44,7 @@ export interface SplitRowState {
    * Netto und Steuer des Satzes von damals. Bleibt das alles und die Kategorie, geht sie beim Speichern mit; sonst verteilt
    * Haben nach Netto, etwa nach einer korrigierten Steuer laut Rechnung.
    */
-  gespeichert?: { taxRate: Rate; net: string; tax: Cents; satzSteuer: Cents };
+  gespeichert?: { taxRate: Rate; net: Cents | null; tax: Cents; satzSteuer: Cents };
   /**
    * Privatanteil der Zeile in Prozent (#2274) als Text; leer heißt „Vorgabe der Firmendaten“, die der Server auflöst.
    * Gespeichert wird der Prozentwert nicht, sondern die Entnahme als eigene Position.
@@ -64,14 +66,16 @@ export function splitRow(
   /** Privatanteil der Zeile in Prozent (#2274); leer heißt die Vorgabe der Firmendaten */
   privateShare = "",
 ): SplitRowState {
-  const gespeichert = category === PRIVATENTNAHME && tax !== null && satzSteuer !== null ? { gespeichert: { taxRate, net, tax, satzSteuer } } : {};
+  const gespeichert =
+    category === PRIVATENTNAHME && tax !== null && satzSteuer !== null ? { gespeichert: { taxRate, net: parseEuro(net || "0"), tax, satzSteuer } } : {};
   return { key: nextSplitKey++, category, taxRate, net, ownAccountId, description, ...gespeichert, privateShare };
 }
 
 /** Die gespeicherte Steuer einer Entnahme, solange Kategorie, Satz, Netto und Steuer des Satzes unverändert sind; sonst null */
 function gespeicherteSteuer(row: SplitRowState, saetze: readonly { taxRate: number; tax: number | null }[]): Cents | null {
   const g = row.gespeichert;
-  if (!g || row.category !== PRIVATENTNAHME || row.taxRate !== g.taxRate || row.net !== g.net) return null;
+  // Verglichen wird der Betrag, nicht die Schreibweise: „2,5“ ist dasselbe Netto wie „2,50“
+  if (!g || g.net === null || row.category !== PRIVATENTNAHME || row.taxRate !== g.taxRate || parseEuro(row.net || "0") !== g.net) return null;
   return saetze.find((satz) => satz.taxRate === g.taxRate)?.tax === g.satzSteuer ? g.tax : null;
 }
 
@@ -185,6 +189,7 @@ export function DocumentSplits({
   categories,
   ownAccounts = [],
   privateShares = {},
+  jeFuerSich = false,
   disabled,
   onChange,
   onDissolve,
@@ -199,6 +204,12 @@ export function DocumentSplits({
   ownAccounts?: OwnAccountChoice[];
   /** Privatanteile der Firmendaten je Kategorie (#2274): Vorbelegung und Vorgabe einer Zeile ohne eigenen Wert */
   privateShares?: Partial<Record<string, number>>;
+  /**
+   * Der Privatanteil des Belegs ist mit Netto und Steuer je für sich gerundet gespeichert (#1975, jeFuerSichGerundet): so
+   * ist er gebucht, und so rechnet die Vorschau der Zeile. Gilt am festgeschriebenen Beleg; offen gilt beim Speichern die
+   * Regel vom Brutto.
+   */
+  jeFuerSich?: boolean;
   /** Gebucht oder während der Auslesung: nur ansehen */
   disabled: boolean;
   onChange: (rows: SplitRowState[]) => void;
@@ -265,7 +276,15 @@ export function DocumentSplits({
           categories={options}
           ownAccounts={ownAccounts}
           tax={geteilt ? (geteilt.zeilen[geteilt.stellen[index]!]?.tax ?? null) : null}
-          vorschau={vorschauFuer(index, parseEuro(row.net || "0"), allocated?.[index]?.tax ?? null, geteilt, anteile[index]!, vorgabe(row.category))}
+          vorschau={vorschauFuer(
+            index,
+            parseEuro(row.net || "0"),
+            allocated?.[index]?.tax ?? null,
+            geteilt,
+            anteile[index]!,
+            vorgabe(row.category),
+            jeFuerSich,
+          )}
           taxLabel={taxLabel}
           error={error}
           update={(patch) => update(row.key, patch)}
@@ -300,7 +319,10 @@ export function DocumentSplits({
 
 /**
  * Was eine Zeile mit ihrem Privatanteil ergibt: vorbelegter Wert, privater und betrieblicher Teil, Steuer der Zeile. Der
- * private Teil ist nach B2 der gerundete Anteil am Brutto der Zeile, sein Netto Brutto minus Steuer (#2303).
+ * private Teil ist nach B2 der gerundete Anteil am Brutto der Zeile, sein Netto Brutto minus Steuer (#2303). Ist der Beleg
+ * mit Netto und Steuer je für sich gerundet gebucht (jeFuerSich, Migration 0352), zeigt die Zeile diesen Betrag: dann ist
+ * der private Teil je Betrag der gerundete Anteil (betrieblicherAnteil, wie die Vorschau der Vorsteuer), die Steuer der
+ * Entnahme ist bei beiden dieselbe.
  */
 function vorschauFuer(
   index: number,
@@ -309,8 +331,17 @@ function vorschauFuer(
   geteilt: ReturnType<typeof geteilteZeilen>,
   anteil: Prozent | null,
   vorgabe: number,
+  jeFuerSich: boolean,
 ): ZeilenVorschau {
-  const teile = netto !== null && steuer !== null && anteil !== null && anteil > 0 ? bruttoAnteile({ net: netto, tax: steuer }, anteil) : null;
+  const teile =
+    netto !== null && steuer !== null && anteil !== null && anteil > 0
+      ? jeFuerSich
+        ? {
+            private: { net: privaterAnteil(netto, anteil), tax: privaterAnteil(steuer, anteil) },
+            business: { net: betrieblicherAnteil(netto, anteil), tax: betrieblicherAnteil(steuer, anteil) },
+          }
+        : bruttoAnteile({ net: netto, tax: steuer }, anteil)
+      : null;
   return {
     vorgabe,
     anteil: teile === null ? null : anteil,

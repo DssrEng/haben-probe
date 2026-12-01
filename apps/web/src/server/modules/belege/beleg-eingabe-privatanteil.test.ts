@@ -201,6 +201,9 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil je Aufteilungszeile (#2274, Post
       ["telefon", 852, 162, 40],
       ["internet", 3_361, 639, 25],
     ]);
+    // Ein Prozentwert kommt nur heraus, wenn die Regel vom Brutto die Entnahme exakt ergibt (R2): je für sich gerundet ist
+    // der Beleg dann nicht, die Vorschau der Zeile rechnet wie das Speichern
+    expect(ansicht.jeFuerSich).toBe(false);
     await speichern(id, {
       splits: ansicht.splits.map((z) => ({
         category: z.category as "telefon" | "internet",
@@ -252,6 +255,8 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil je Aufteilungszeile (#2274, Post
       ["software", 3_361, 639, null],
       ["privatentnahme", 17, 3, 1],
     ]);
+    // Auch hier keine Vorschau: Die Positionen bleiben, wie sie sind, und rechnen nicht neu
+    expect(ansicht.jeFuerSich).toBe(false);
     await speichern(id, {
       positions: ansicht.positions.map((p) => ({
         category: p.category as "software" | "privatentnahme",

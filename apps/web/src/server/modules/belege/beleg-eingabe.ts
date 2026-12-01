@@ -2,6 +2,7 @@ import {
   allocateSplitTax,
   betraegeAusPositionen,
   distribute,
+  jeFuerSichGerundet,
   privatanteilDerPositionen,
   privatanteileAbspalten,
   privatanteileDerZeilen,
@@ -239,20 +240,31 @@ export function positionenZumKurs(positionen: readonly Belegposition[], euro: re
  * Entnahmezeilen selbst sind dann keine Formularzeilen mehr, aus dem Prozentwert entstehen sie beim Speichern neu. Ergibt
  * auch nur ein Satz keinen ganzen Prozentsatz, kommt der Beleg als `positions` zurück und wird unverändert über die
  * Positionen gespeichert (vierter Zustand). Fremdwährung führt ihre Zeilen wie bisher.
+ *
+ * `jeFuerSich`: Der Privatanteil ist mit Netto und Steuer je für sich gerundet gespeichert (#1975): am Beleg selbst oder in
+ * Positionen wie aus der Migration 0352 (jeFuerSichGerundet). So bucht der Beleg, und so rechnet die Vorschau der
+ * Vorsteuer; sonst vom Brutto (#1975, docs/adr/privatanteil-rundung.md). Eine Aufteilung mit Prozentwert je Zeile gibt es
+ * nur, wenn die Regel vom Brutto die gespeicherte Entnahme exakt ergibt (privatanteileDerZeilen, R2); eine solche Zeile ist
+ * deshalb nie je für sich gerundet.
  */
 export function formularansicht<D extends { category: string | null; ownAccountId: string | null; privateShare: Prozent; currency: string }>(
   doc: D,
   positionen: readonly Belegposition[],
   vorgabe: (category: string | null) => Prozent | undefined = () => undefined,
-): { document: D; splits: (Belegposition & { privateShare?: Prozent })[]; positions: Belegposition[] } {
-  // Ein offener Entwurf mit Aufteilung und Privatanteil am Beleg (von 0352 nicht berührt) behält seine Aufteilung
-  if (doc.privateShare !== 0 && doc.category === null && doc.ownAccountId === null) return { document: doc, splits: [...positionen], positions: [] };
-  if (doc.category !== null || doc.ownAccountId !== null || doc.privateShare !== 0) return { document: doc, splits: [], positions: [] };
+): { document: D; splits: (Belegposition & { privateShare?: Prozent })[]; positions: Belegposition[]; jeFuerSich: boolean } {
+  // Ein offener Entwurf mit Aufteilung und Privatanteil am Beleg (von 0352 nicht berührt) behält seine Aufteilung; sein
+  // Prozentwert steht am Beleg, nicht in den Zeilen: gebucht würde er je für sich gerundet (belegAnteile)
+  if (doc.privateShare !== 0 && doc.category === null && doc.ownAccountId === null)
+    return { document: doc, splits: [...positionen], positions: [], jeFuerSich: true };
+  // Festgeschriebener Altbestand trägt den Prozentwert am Beleg; gebucht ist er mit Netto und Steuer je für sich gerundet
+  if (doc.category !== null || doc.ownAccountId !== null || doc.privateShare !== 0)
+    return { document: doc, splits: [], positions: [], jeFuerSich: doc.privateShare !== 0 };
   const form = bisherigeForm(positionen, fremd(doc), vorgabe);
-  if (form) return { document: { ...doc, ...form }, splits: [], positions: [] };
+  if (form) return { document: { ...doc, ...form }, splits: [], positions: [], jeFuerSich: jeFuerSichGerundet(positionen, form.privateShare) };
   // Fremdwährung und Zeilen ohne Kategorie (Entwurf) führt das Formular wie bisher
-  if (fremd(doc) || positionen.some((p) => p.category === null)) return { document: doc, splits: [...positionen], positions: [] };
+  if (fremd(doc) || positionen.some((p) => p.category === null)) return { document: doc, splits: [...positionen], positions: [], jeFuerSich: false };
   const { zeilen, anteile } = privatanteileDerZeilen(positionen.map((p) => ({ ...p, category: p.category as ExpenseCategory })));
-  if (anteile.some((anteil) => anteil === null)) return { document: doc, splits: [], positions: [...positionen] };
-  return { document: doc, splits: zeilen.map((zeile, i) => ({ ...zeile, privateShare: anteile[i]! })), positions: [] };
+  if (anteile.some((anteil) => anteil === null)) return { document: doc, splits: [], positions: [...positionen], jeFuerSich: false };
+  // Ein Prozentwert je Zeile kommt hier nur heraus, wenn die Regel vom Brutto die Entnahme exakt ergibt (R2)
+  return { document: doc, splits: zeilen.map((zeile, i) => ({ ...zeile, privateShare: anteile[i]! })), positions: [], jeFuerSich: false };
 }

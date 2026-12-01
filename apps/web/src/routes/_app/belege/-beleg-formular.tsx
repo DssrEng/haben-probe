@@ -149,7 +149,8 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
 
 /** Aufteilung auf mehrere Kategorien (#271) */
 function BelegAufteilung({ f, data }: { f: DocumentFormState; data: Detail }) {
-  const { fieldsDisabled, reverseCharge, rows, splitRows, setSplitRows, parsed, vorsteuerBeleg, foreign, error, touch, setCategory, setOwnAccountId } = f;
+  const { fieldsDisabled, locked, reverseCharge, rows, splitRows, setSplitRows, parsed, vorsteuerBeleg, foreign, error, touch, setCategory, setOwnAccountId } =
+    f;
   return (
     <div id="aufteilung">
       <DocumentSplits
@@ -161,6 +162,9 @@ function BelegAufteilung({ f, data }: { f: DocumentFormState; data: Detail }) {
         ownAccounts={data.ownAccounts}
         // In Fremdwährung trägt die Zeile die Entnahme selbst; ein Privatanteil in Prozent wird dort nicht abgespalten
         privateShares={foreign ? {} : data.privateShares}
+        // Wie an der Vorschau der Vorsteuer: nur am festgeschriebenen Beleg rechnet die Zeile wie gebucht, offen gilt beim
+        // Speichern die Regel vom Brutto (#1975, jeFuerSich)
+        jeFuerSich={locked && data.privatanteilJeFuerSich}
         disabled={fieldsDisabled}
         onChange={touch(setSplitRows)}
         taxLabel={steuerSpalte(reverseCharge, vorsteuerBeleg, rows)}

@@ -28,6 +28,13 @@ describe("Aufteilung im Belegformular (#1975)", () => {
     expect(parseSplitRows([telefon, { ...entnahme, category: "telefon" }], satz)?.[1]?.tax).toBeNull();
   });
 
+  it("dasselbe Netto in anderer Schreibweise behält die Steuer der Entnahme (#1975)", () => {
+    const entnahme = splitRow("privatentnahme", 1900, "2,50", "", "", 48, 190);
+    const satz = [{ taxRate: 1900, tax: 190 }];
+    expect(parseSplitRows([splitRow("telefon", 1900, "7,52"), { ...entnahme, net: "2,5" }], satz)?.[1]?.tax).toBe(48);
+    expect(parseSplitRows([splitRow("telefon", 1900, "7,52"), { ...entnahme, net: " 2,50 " }], satz)?.[1]?.tax).toBe(48);
+  });
+
   it("die Steuer der Entnahme folgt einer korrigierten Steuer des Satzes (#1975)", () => {
     // Telefon 29,40 € + 5,59 €, 40 % privat: Entnahme 11,76 € mit 2,24 €. Wird die Steuer des Satzes auf 6,00 €
     // korrigiert, darf die Entnahme nicht bei 2,24 € bleiben; sonst landete der ganze Unterschied in der Vorsteuer
@@ -165,6 +172,35 @@ describe("Privatanteil je Aufteilungszeile (#2274)", () => {
       /^Aufheben geht erst.*Zeile 1 \(40 %\) trägt/,
     );
     expect(aufhebenHindernis([splitRow("telefon", 1900, "8,52", "", "", null, null, "0"), splitRow("internet", 1900, "33,61")])).toBeNull();
+  });
+});
+
+describe("Vorschau je für sich gerundeter Belege in der Zeile (#1975, #2345)", () => {
+  const markup = (jeFuerSich: boolean) =>
+    renderToStaticMarkup(
+      createElement(DocumentSplits, {
+        rows: [splitRow("telefon", 1900, "10,02", "", "", null, null, "25")],
+        amounts: [{ taxRate: 1900, net: 1_002, tax: 190 }],
+        categories: [{ value: "telefon", label: "Telefon" }],
+        jeFuerSich,
+        disabled: true,
+        onChange: () => undefined,
+        onDissolve: () => undefined,
+      }),
+    );
+
+  it("zeigt am festgeschriebenen Beleg aus Migration 0352 den gebuchten Betrag: 2,51 € privat, 7,51 € betrieblich", () => {
+    // 25 % von 10,02 € netto und 1,90 € Steuer, je für sich gerundet: 2,51 € + 0,48 € = 2,99 € Entnahme. Vom Brutto wären
+    // es 2,50 € netto + 0,48 € = 2,98 €; die Zeile zeigt das Netto des privaten Teils
+    const html = markup(true);
+    expect(html).toContain("25 % = 2,51");
+    expect(html).toContain("7,51");
+  });
+
+  it("rechnet ohne den Zustand vom Brutto, wie beim Speichern (#2303)", () => {
+    const html = markup(false);
+    expect(html).toContain("25 % = 2,50");
+    expect(html).toContain("7,52");
   });
 });
 
