@@ -2,8 +2,9 @@ import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { DokumentFenster, useVorschauDaten, type useVorschauFenster } from "../../../components/DokumentVorschau.tsx";
 import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
+import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
-import { formatSaetze, rechnungQuelle } from "../../../lib/dokument-vorschau.ts";
+import { formatSaetze } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { getInvoiceDetail, type getInvoices } from "../../../server/functions/invoices.ts";
@@ -22,7 +23,15 @@ export function RechnungFenster({ rechnungen, fenster, rolle }: { rechnungen: Re
       ids={rechnungen.map((r) => r.id)}
       id={invoice.id}
       titel={invoice.customer}
-      quelle={rechnungQuelle(invoice.id, invoice.number)}
+      dokument={
+        invoice.number ? (
+          <PdfVorschau key={invoice.id} src={`/api/rechnung/${invoice.id}/pdf`} title={invoice.customer} />
+        ) : (
+          <p className="muted" style={{ margin: 0 }}>
+            Ein Entwurf hat noch kein PDF.
+          </p>
+        )
+      }
       weiterText="Nächste Rechnung"
     >
       <RechnungAngaben invoice={invoice} rolle={rolle} />

@@ -8,7 +8,7 @@ import { ForeignInvoiceImport } from "../../../components/ForeignInvoiceImport.t
 import { PostfachAusgang } from "../../../components/PostfachAusgang.tsx";
 import { InvoiceTabs } from "../../../components/InvoiceTabs.tsx";
 import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
-import { rechnungQuelle } from "../../../lib/dokument-vorschau.ts";
+import { rechnungBild } from "../../../lib/dokument-vorschau.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { VARIANT_TITLE } from "../../../lib/invoice.ts";
@@ -115,7 +115,7 @@ function InvoicesPage() {
             {shown.map((invoice) => (
               <div key={invoice.id} className="doc-wrap">
                 <VorschauKnopf
-                  quelle={rechnungQuelle(invoice.id, invoice.number)}
+                  bild={rechnungBild(invoice.id, invoice.number)}
                   name={`${invoice.customer}, ${invoice.number ?? "Entwurf"}`}
                   onOeffnen={(knopf) => fenster.oeffnen(invoice.id, knopf)}
                 />

@@ -1,23 +1,14 @@
-/** Ein Eintrag der Beleg- oder Rechnungsliste, wie ihn Vorschaubild und Fenster brauchen (#2253) */
-export interface VorschauQuelle {
-  /** Das Original; null ohne Datei (Entwurf einer Rechnung) */
-  datei: string | null;
-  art: "pdf" | "bild" | "sonst";
-  /** Quelle des Vorschaubilds; null zeigt das Symbol */
-  bild: string | null;
+/** Quelle des Vorschaubilds eines Belegs in der Liste (#2253); null zeigt das Symbol */
+export function belegBild(id: string, mimeType: string): string | null {
+  if (mimeType === "application/pdf") return `/api/vorschaubild/beleg/${id}`;
+  // Bilder zeigt der Browser selbst; HEIC zeigt kaum einer, wie in BelegVorschau
+  if (mimeType.startsWith("image/") && mimeType !== "image/heic") return `/api/beleg/${id}`;
+  return null;
 }
 
-export function belegQuelle(id: string, mimeType: string): VorschauQuelle {
-  const datei = `/api/beleg/${id}`;
-  if (mimeType === "application/pdf") return { datei, art: "pdf", bild: `/api/vorschaubild/beleg/${id}` };
-  // HEIC zeigt kaum ein Browser, wie auf der Detailseite
-  if (mimeType.startsWith("image/") && mimeType !== "image/heic") return { datei, art: "bild", bild: datei };
-  return { datei, art: "sonst", bild: null };
-}
-
-export function rechnungQuelle(id: string, nummer: string | null): VorschauQuelle {
-  if (!nummer) return { datei: null, art: "sonst", bild: null };
-  return { datei: `/api/rechnung/${id}/pdf`, art: "pdf", bild: `/api/vorschaubild/rechnung/${id}` };
+/** Quelle des Vorschaubilds einer Rechnung; ein Entwurf ohne Nummer hat noch kein PDF */
+export function rechnungBild(id: string, nummer: string | null): string | null {
+  return nummer ? `/api/vorschaubild/rechnung/${id}` : null;
 }
 
 /** Der Eintrag nach `id` in der Reihenfolge der Liste; null am Ende */

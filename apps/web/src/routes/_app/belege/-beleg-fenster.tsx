@@ -1,10 +1,11 @@
 import { formatEuro, type Kontenrahmen } from "@haben/core";
 import { Link } from "@tanstack/react-router";
+import { BelegVorschau } from "../../../components/BelegVorschau.tsx";
 import { DocumentStatus } from "../../../components/DocumentStatus.tsx";
 import { DokumentFenster, useVorschauDaten, type useVorschauFenster } from "../../../components/DokumentVorschau.tsx";
 import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
 import { kategorieText, lieferantText } from "../../../lib/belegliste.ts";
-import { belegQuelle, formatSaetze } from "../../../lib/dokument-vorschau.ts";
+import { formatSaetze } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { getDocumentDetail, type getDocuments } from "../../../server/functions/documents.ts";
 
@@ -32,7 +33,7 @@ export function BelegFenster({
       ids={belege.map((b) => b.id)}
       id={doc.id}
       titel={lieferantText(doc)}
-      quelle={belegQuelle(doc.id, doc.mimeType)}
+      dokument={<BelegVorschau key={doc.id} beleg={doc} />}
       weiterText="Nächster Beleg"
     >
       <BelegAngaben doc={doc} kontenrahmen={kontenrahmen} rolle={rolle} />
@@ -64,6 +65,7 @@ function BelegAngaben({ doc, kontenrahmen, rolle }: { doc: Beleg; kontenrahmen: 
           cancelledOn={doc.cancelledOn}
           lockedAt={doc.lockedAt}
           uploadedAt={doc.uploadedAt}
+          zahlung={doc.zahlung}
         />
         <Link to="/belege/$id" params={{ id: doc.id }} className="btn">
           Zum Beleg

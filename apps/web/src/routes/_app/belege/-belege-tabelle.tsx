@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { DocumentStatus, SOURCE_LABEL } from "../../../components/DocumentStatus.tsx";
 import { type BelegSpalte, kategorieText, lieferantText } from "../../../lib/belegliste.ts";
 import { useVorschauFenster, VorschauKnopf } from "../../../components/DokumentVorschau.tsx";
-import { belegQuelle } from "../../../lib/dokument-vorschau.ts";
+import { belegBild } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import type { getDocuments } from "../../../server/functions/documents.ts";
 import { BelegFenster } from "./-beleg-fenster.tsx";
@@ -52,7 +52,7 @@ function BelegZeile({
     <div className="doc-wrap">
       {auslesung && <BelegMarkierung id={doc.id} a={auslesung} label={lieferantText(doc)} />}
       <VorschauKnopf
-        quelle={belegQuelle(doc.id, doc.mimeType)}
+        bild={belegBild(doc.id, doc.mimeType)}
         name={`${lieferantText(doc)}, ${doc.invoiceNumber || doc.filename}`}
         onOeffnen={(knopf) => onVorschau(doc.id, knopf)}
       />

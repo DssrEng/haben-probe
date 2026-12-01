@@ -1,11 +1,10 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { naechster, type VorschauQuelle } from "../lib/dokument-vorschau.ts";
+import { naechster } from "../lib/dokument-vorschau.ts";
 import { Icon } from "./Icon.tsx";
-import { PdfVorschau } from "./PdfVorschau.tsx";
 import { PreviewDialog } from "./PreviewDialog.tsx";
 
 /** Erste Seite links in der Zeile; der Knopf steht neben dem Zeilenlink und öffnet das Fenster (#2253) */
-export function VorschauKnopf({ quelle, name, onOeffnen }: { quelle: VorschauQuelle; name: string; onOeffnen: (knopf: HTMLButtonElement) => void }) {
+export function VorschauKnopf({ bild, name, onOeffnen }: { bild: string | null; name: string; onOeffnen: (knopf: HTMLButtonElement) => void }) {
   const [fehler, setFehler] = useState(false);
   // Der Fehler kann vor dem Laden des Skripts passiert sein, dann meldet ihn nur der Zustand des Bildes
   const pruefen = (bild: HTMLImageElement | null) => {
@@ -14,8 +13,8 @@ export function VorschauKnopf({ quelle, name, onOeffnen }: { quelle: VorschauQue
   };
   return (
     <button type="button" className="vorschau-knopf" aria-haspopup="dialog" aria-label={`Vorschau von ${name}`} onClick={(e) => onOeffnen(e.currentTarget)}>
-      {quelle.bild && !fehler ? (
-        <img ref={pruefen} src={quelle.bild} alt="" loading="lazy" decoding="async" onError={() => setFehler(true)} />
+      {bild && !fehler ? (
+        <img ref={pruefen} src={bild} alt="" loading="lazy" decoding="async" onError={() => setFehler(true)} />
       ) : (
         <Icon name="receipt" size={20} />
       )}
@@ -67,41 +66,13 @@ export function useVorschauDaten<T>(id: string, laden: (id: string) => Promise<T
   return stand?.id === id ? stand : { daten: null, fehler: false };
 }
 
-function Dokument({ quelle, titel }: { quelle: VorschauQuelle; titel: string }) {
-  if (quelle.datei && quelle.art === "pdf") return <PdfVorschau key={quelle.datei} src={quelle.datei} title={titel} />;
-  if (quelle.datei && quelle.art === "bild") {
-    return (
-      <div className="pdf-vorschau">
-        <img className="doc-image" src={quelle.datei} alt={titel} />
-        <a className="btn pdf-open" href={quelle.datei} target="_blank" rel="noreferrer">
-          Datei öffnen
-        </a>
-      </div>
-    );
-  }
-  return (
-    <p className="muted" style={{ margin: 0 }}>
-      {quelle.datei ? (
-        <>
-          Für dieses Format gibt es keine Vorschau.{" "}
-          <a href={quelle.datei} target="_blank" rel="noreferrer">
-            Datei öffnen
-          </a>
-        </>
-      ) : (
-        "Ein Entwurf hat noch kein PDF."
-      )}
-    </p>
-  );
-}
-
 /** Fenster über der Liste: links das Dokument, rechts die Angaben. Es zeigt nur an (#2253) */
 export function DokumentFenster({
   fenster,
   ids,
   id,
   titel,
-  quelle,
+  dokument,
   weiterText,
   children,
 }: {
@@ -110,7 +81,8 @@ export function DokumentFenster({
   ids: string[];
   id: string;
   titel: string;
-  quelle: VorschauQuelle;
+  /** Beleg oder PDF in der Vorschau, die auch die Detailseite nutzt */
+  dokument: ReactNode;
   weiterText: string;
   children: ReactNode;
 }) {
@@ -128,7 +100,7 @@ export function DokumentFenster({
       onToggleDesign={() => {}}
     >
       <div className="dokument-fenster">
-        <Dokument quelle={quelle} titel={titel} />
+        {dokument}
         <div className="stack">
           <button type="button" className="btn" disabled={!weiter} onClick={() => weiter && fenster.zeigen(weiter)}>
             {weiterText}
