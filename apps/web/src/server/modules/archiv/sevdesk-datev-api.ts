@@ -46,7 +46,10 @@ export async function holeSevdeskDatevExport(year: number, optionen: DatevApiOpt
     let fertig = false;
     for (let i = 0; i < VERSUCHE && !fertig; i++) {
       const stand = await client.datevExportProgress(hash);
-      if (stand?.failure) throw new SevdeskExportError(`sevDesk meldet einen Fehler beim Export. ${HAND}`);
+      if (stand?.failure) {
+        auftraege.delete(year);
+        throw new SevdeskExportError(`sevDesk meldet einen Fehler beim Export. ${HAND}`);
+      }
       fertig = (stand?.percent ?? 0) >= 100;
       if (!fertig) await sleep(PAUSE_MS);
     }
