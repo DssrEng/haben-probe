@@ -5,7 +5,7 @@ import { errorMessage, formatDate } from "../lib/format.ts";
 import { uploadNotice } from "../lib/schriften-meldungen.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import { deleteFont, getFontUsage, uploadFont } from "../server/functions/schriften.ts";
+import { deleteAllFonts, deleteFont, getFontUsage, uploadFont } from "../server/functions/schriften.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { FilePicker } from "./FilePicker.tsx";
@@ -45,21 +45,29 @@ export function EigeneSchriften({ fonts }: { fonts: FontRow[] }) {
   );
 }
 
+/** Was gelöscht werden soll: eine Datei oder alle; layouts sind die, die danach eine Familie nicht mehr fänden (null: wird geprüft) */
+type Loeschen = { font: FontRow | "alle"; layouts: string[] | null };
+
 function FontList({ fonts }: { fonts: FontRow[] }) {
   const router = useRouter();
   const remove = useServerFn(deleteFont);
+  const removeAll = useServerFn(deleteAllFonts);
   const usage = useServerFn(getFontUsage);
   const { notice, run } = useAction();
-  const [deleting, setDeleting] = useState<{ font: FontRow; layouts: string[] | null } | null>(null);
+  const [deleting, setDeleting] = useState<Loeschen | null>(null);
 
-  const askDelete = (font: FontRow) => {
+  const askDelete = (font: FontRow | "alle") => {
     setDeleting({ font, layouts: null });
-    void usage({ data: font.id })
-      .then((layouts) => setDeleting((current) => (current?.font.id === font.id ? { font, layouts } : current)))
-      .catch(() => setDeleting((current) => (current?.font.id === font.id ? { font, layouts: [] } : current)));
+    const gleich = (current: Loeschen | null) =>
+      current !== null && (current.font === font || (current.font !== "alle" && font !== "alle" && current.font.id === font.id));
+    void usage({ data: font === "alle" ? "alle" : font.id })
+      .then((layouts) => setDeleting((current) => (gleich(current) ? { font, layouts } : current)))
+      .catch(() => setDeleting((current) => (gleich(current) ? { font, layouts: [] } : current)));
   };
 
   if (fonts.length === 0) return <p className="small muted">Noch keine eigenen Schriften.</p>;
+  const alle = deleting?.font === "alle";
+  const name = deleting && deleting.font !== "alle" ? `${deleting.font.family} ${deleting.font.style}` : "";
   return (
     <>
       <ul className="own-layouts" data-scrolls={fonts.length >= 7 || undefined} aria-label="Eigene Schriften">
@@ -86,28 +94,39 @@ function FontList({ fonts }: { fonts: FontRow[] }) {
           </li>
         ))}
       </ul>
+      {fonts.length > 1 && (
+        <div className="actions">
+          <button type="button" className="btn btn-sm btn-danger" onClick={() => askDelete("alle")}>
+            Alle {fonts.length} Schriften löschen
+          </button>
+        </div>
+      )}
       <NoticeBanner notice={notice} />
       <ConfirmDialog
         open={deleting !== null}
-        title={`Schrift „${deleting ? `${deleting.font.family} ${deleting.font.style}` : ""}“ löschen?`}
-        confirmLabel="Schrift löschen"
+        title={alle ? `Alle ${fonts.length} Schriften löschen?` : `Schrift „${name}“ löschen?`}
+        confirmLabel={alle ? "Alle Schriften löschen" : "Schrift löschen"}
         danger
         onConfirm={() =>
-          void run(async () => {
-            await remove({ data: deleting!.font.id });
-            await router.invalidate();
-          }, "Gelöscht.")
+          void run(
+            async () => {
+              const target = deleting!.font;
+              await (target === "alle" ? removeAll() : remove({ data: target.id }));
+              await router.invalidate();
+            },
+            alle ? "Alle eigenen Schriften gelöscht." : "Gelöscht.",
+          )
         }
         onClose={() => setDeleting(null)}
       >
-        {deleting?.layouts === null && <p role="status">Haben prüft, welche Layouts die Schrift brauchen …</p>}
+        {deleting?.layouts === null && <p role="status">Haben prüft, welche Layouts die {alle ? "Schriften" : "Schrift"} brauchen …</p>}
         {deleting?.layouts && deleting.layouts.length > 0 && (
           <p>
-            Diese Layouts finden die Familie „{deleting.font.family}“ danach nicht mehr und setzen mit einer Ersatzschrift:{" "}
-            {deleting.layouts.map((name) => `„${name}“`).join(", ")}.
+            Diese Layouts finden {alle ? "ihre eigenen Schriften" : `die Familie „${deleting.font !== "alle" ? deleting.font.family : ""}“`} danach nicht mehr
+            und setzen mit einer Ersatzschrift: {deleting.layouts.map((layout) => `„${layout}“`).join(", ")}.
           </p>
         )}
-        {deleting?.layouts?.length === 0 && <p>Kein eigenes Layout braucht nur diese Datei.</p>}
+        {deleting?.layouts?.length === 0 && <p>{alle ? "Kein eigenes Layout braucht diese Schriften." : "Kein eigenes Layout braucht nur diese Datei."}</p>}
         <p>Festgeschriebene Belege behalten ihr PDF.</p>
       </ConfirmDialog>
     </>

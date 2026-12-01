@@ -37,7 +37,10 @@ const aufbauSchema = z.object({
   logo: bild.nullable(),
   background: bild.nullable(),
   // Ab Version 12 (#1376); ältere Dateien haben keine
-  fonts: z.array(verweis.extend({ filename: z.string().max(255) })).max(MAX_FONTS).default([]),
+  fonts: z
+    .array(verweis.extend({ filename: z.string().max(255) }))
+    .max(MAX_FONTS)
+    .default([]),
   layouts: zeilen,
   units: zeilen,
   articles: zeilen,

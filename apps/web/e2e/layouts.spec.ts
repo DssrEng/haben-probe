@@ -164,6 +164,7 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
       .setInputFiles([
         { name: "Testschrift-Regular.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift()) },
         { name: "Testschrift-Italic.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift({ schnitt: "Italic" })) },
+        { name: "Testschrift-SemiBold.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift({ schnitt: "SemiBold" })) },
         { name: "kaputt.ttf", mimeType: "font/ttf", buffer: Buffer.from("keine Schrift") },
       ]);
     // Ohne Bestätigung der Lizenz lädt Haben nichts hoch
@@ -173,7 +174,7 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
     await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
     // Mehrere Schnitte auf einmal; eine kaputte Datei hält die anderen nicht auf
     const nachHochladen = schriften().locator(".banner").last();
-    await expect(nachHochladen).toContainText("Hochgeladen: Testschrift A Regular, Testschrift A Italic");
+    await expect(nachHochladen).toContainText("Hochgeladen: Testschrift A Regular, Testschrift A Italic, Testschrift A SemiBold");
     await expect(nachHochladen).toContainText("Nicht hochgeladen: kaputt.ttf");
     await expect(schriften().getByRole("listitem").filter({ hasText: "Testschrift-Italic.ttf" })).toBeVisible();
     // Ohne Italic findet das Layout die Familie weiter; die Rückfrage beim Löschen von Regular nennt es deshalb erst danach
@@ -190,10 +191,13 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
 
     await page.goto("/einstellungen?bereich=gestaltung");
     await page.waitForLoadState("networkidle");
-    await schriften().getByRole("listitem").filter({ hasText: "Testschrift-Regular.ttf" }).getByRole("button", { name: "Löschen" }).click();
-    const rueckfrage = page.getByRole("dialog", { name: /Schrift „Testschrift A Regular“ löschen\?/ });
+    // Zum Schluss alle auf einmal; die Rückfrage nennt das Layout, das die Familie dann nicht mehr fände
+    await schriften()
+      .getByRole("button", { name: /^Alle \d+ Schriften löschen$/ })
+      .click();
+    const rueckfrage = page.getByRole("dialog", { name: /^Alle \d+ Schriften löschen\?$/ });
     await expect(rueckfrage).toContainText("„Hausschrift“");
-    await rueckfrage.getByRole("button", { name: "Schrift löschen" }).click();
+    await rueckfrage.getByRole("button", { name: "Alle Schriften löschen" }).click();
     await expect(schriften().getByText("Noch keine eigenen Schriften.")).toBeVisible();
   } finally {
     await page.goto("/einstellungen?bereich=gestaltung");

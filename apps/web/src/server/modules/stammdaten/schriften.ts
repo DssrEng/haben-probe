@@ -89,23 +89,28 @@ export async function removeFont(actor: string, id: string): Promise<void> {
   await withActor(actor, (tx) => tx.delete(schema.customFonts).where(eq(schema.customFonts.id, id)));
 }
 
+/** Alle eigenen Schriften auf einmal, etwa um einen Satz Schnitte durch einen anderen zu ersetzen */
+export async function removeAllFonts(actor: string): Promise<void> {
+  await withActor(actor, (tx) => tx.delete(schema.customFonts));
+}
+
 /**
- * Eigene Layouts, die die Familie der Schrift ohne diese Datei nicht mehr fänden: Haben setzt jedes probeweise ohne sie.
- * Bleibt ein anderer Schnitt derselben Familie, findet Typst die Familie weiter und nimmt den nächsten Schnitt.
+ * Eigene Layouts, die eine Familie ohne diese Dateien nicht mehr fänden (ids, oder "alle"): Haben setzt jedes probeweise
+ * ohne sie. Bleibt ein anderer Schnitt derselben Familie, findet Typst die Familie weiter und nimmt den nächsten Schnitt.
  */
-export async function layoutsNeedingFont(id: string): Promise<string[]> {
-  const [font] = await db
-    .select({ family: schema.customFonts.family, sha256: schema.customFonts.sha256 })
-    .from(schema.customFonts)
-    .where(eq(schema.customFonts.id, id));
-  if (!font) return [];
-  const ohne = (await fontsForRender()).filter((f) => f.sha256 !== font.sha256);
+export async function layoutsNeedingFonts(ids: readonly string[] | "alle"): Promise<string[]> {
+  const fonts = await db.select({ id: schema.customFonts.id, family: schema.customFonts.family, sha256: schema.customFonts.sha256 }).from(schema.customFonts);
+  const weg = fonts.filter((font) => ids === "alle" || ids.includes(font.id));
+  if (weg.length === 0) return [];
+  const shas = new Set(weg.map((font) => font.sha256));
+  const familien = new Set(weg.map((font) => font.family.toLowerCase()));
+  const ohne = (await fontsForRender()).filter((f) => !shas.has(f.sha256));
   const layouts = await db.select().from(schema.belegLayouts).orderBy(asc(schema.belegLayouts.name));
   const betroffen: string[] = [];
   for (const layout of layouts) {
     // Ein Layout, das schon so nicht setzt, meldet die Vorschau; hier zählt nur die Schrift
     const fehlt = await fehlendeSchriften(layout, await rendererFor(layout), ohne).catch((): string[] => []);
-    if (fehlt.includes(font.family.toLowerCase())) betroffen.push(layout.name);
+    if (fehlt.some((family) => familien.has(family))) betroffen.push(layout.name);
   }
   return betroffen;
 }

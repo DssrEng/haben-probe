@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl || !hasPoppler)("Eigene Schriften (Postgres)", 
     expect(await layouts.replaceLayoutSource(actor, id, inTestschrift)).toEqual({ ok: true, missingFonts: [] });
   }, 60_000);
 
-  it("nennt vor dem Löschen die Layouts, die die Familie dann nicht mehr fänden", async () => {
+  it("nennt vor dem Löschen einer, mehrerer oder aller Schriften die Layouts, die die Familie dann nicht mehr fänden", async () => {
     const regular = await hochladen(testschrift());
     await layouts.createLayout(actor, { name: "Hausschrift", art: "beleg", source: inTestschrift });
     await layouts.createLayout(actor, {
@@ -74,9 +74,18 @@ describe.skipIf(!testDatabaseUrl || !hasPoppler)("Eigene Schriften (Postgres)", 
       art: "beleg",
       source: startvorlage("beleg") + `\n// ${LAYOUT_PFLICHTFELDER.beleg.join(" ").replaceAll("|", " ")}\n`,
     });
-    expect(await schriften.layoutsNeedingFont(regular.id)).toEqual(["Hausschrift"]);
+    expect(await schriften.layoutsNeedingFonts([regular.id])).toEqual(["Hausschrift"]);
     // Bleibt ein anderer Schnitt der Familie, findet Typst sie weiter
     await hochladen(testschrift({ schnitt: "Italic" }), "Testschrift-Italic.ttf");
-    expect(await schriften.layoutsNeedingFont(regular.id)).toEqual([]);
+    const italic = (await schriften.listFonts()).find((font) => font.style === "Italic")!;
+    expect(await schriften.layoutsNeedingFonts([regular.id])).toEqual([]);
+    // Ohne beide Schnitte oder ohne alle fehlt die Familie wieder
+    expect(await schriften.layoutsNeedingFonts([regular.id, italic.id])).toEqual(["Hausschrift"]);
+    expect(await schriften.layoutsNeedingFonts("alle")).toEqual(["Hausschrift"]);
+    await schriften.removeAllFonts(actor);
+    expect(await schriften.listFonts()).toEqual([]);
+    expect(
+      await sql`select count(*)::int as n from audit_log where table_name = 'custom_fonts' and action = 'DELETE' and row_id in (${regular.id}, ${italic.id})`,
+    ).toEqual([{ n: 2 }]);
   }, 60_000);
 });
