@@ -516,7 +516,7 @@ test("Auswahl Umsatzsteuer: Am Handy bleibt keine getippte Zeile markiert, nur d
   }
 });
 
-test("Auswahl Umsatzsteuer: In einem rollenden Bereich endet die Liste an dessen Rand", async () => {
+test("Auswahl Umsatzsteuer: Ein rollender Bereich schneidet die Liste nicht ab, sie steht ganz im Fenster (#2222)", async () => {
   await newDraft(editors[0]);
   const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
   const popup = page.locator(".select .combobox-popup");
@@ -531,8 +531,14 @@ test("Auswahl Umsatzsteuer: In einem rollenden Bereich endet die Liste an dessen
   await field.click();
   await expect(popup).toBeVisible();
   const position = (await popup.boundingBox())!;
-  expect(position.y).toBeGreaterThanOrEqual(area.top);
-  expect(position.y + position.height).toBeLessThanOrEqual(area.bottom + 1);
+  const fenster = await page.evaluate(() => window.innerHeight);
+  // In der obersten Ebene: über den Rand des Bereichs hinaus, aber ganz im Fenster und an beiden Kanten wirklich die Liste
+  expect(position.y < area.top || position.y + position.height > area.bottom + 1).toBe(true);
+  expect(position.y).toBeGreaterThanOrEqual(0);
+  expect(position.y + position.height).toBeLessThanOrEqual(fenster);
+  for (const y of [position.y + 3, position.y + position.height - 3]) {
+    expect(await popup.evaluate((el, [px, py]) => el.contains(document.elementFromPoint(px!, py!)), [position.x + position.width / 2, y])).toBe(true);
+  }
   await field.press("Escape");
 });
 
