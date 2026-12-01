@@ -211,6 +211,60 @@ describe("Umgestellte Vorlage laden und unverändert speichern (#1975)", () => {
     ]);
   });
 
+  it("Kleinbetragsrechnung 39,99 € mit 20 % privat, Entnahmezeile entfernt: verbleibende Zeile wird neu aufgeteilt und lässt sich speichern", () => {
+    const migriert: Gespeichert[] = [
+      { taxRate: 1900, net: 2_689, tax: 510, category: "telefon", description: "", key: k(1) },
+      { taxRate: 1900, net: 672, tax: 128, category: "privatentnahme", description: "", key: k(2), parentKey: k(1) },
+    ];
+    const vorlage = { nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: false, kleinbetrag: true };
+    const formular = migriert.map((a, j) => betragszeileAusVorlage(j + 1, a, true, nullNebenBetrag(migriert, j))).slice(0, 1);
+    const klein = kleinbetraegeAus(formular);
+    const amounts = vorlagenBetraege(
+      formular.map((z, j) => ({ taxRate: z.taxRate, ...klein[j]! })),
+      formular,
+      { gewaehlt: "telefon", geladen: "telefon" },
+    );
+    expect(dauerbelegProbleme({ ...vorlage, amounts: amounts as DauerbelegBetrag[] })).not.toContain(KLEINBETRAG_AUFTEILUNG);
+    // 31,99 € zu 19 % → 26,88 € + 5,11 € (nicht mehr die gespeicherten 26,89 € + 5,10 €)
+    expect(amounts.map((a) => [a.net, a.tax])).toEqual([[2_688, 511]]);
+  });
+
+  it("Kleinbetragsrechnung 39,99 € mit 20 % privat, Steuersatz der Entnahme geändert: alter Satz wird neu aufgeteilt und lässt sich speichern", () => {
+    const migriert: Gespeichert[] = [
+      { taxRate: 1900, net: 2_689, tax: 510, category: "telefon", description: "", key: k(1) },
+      { taxRate: 1900, net: 672, tax: 128, category: "privatentnahme", description: "", key: k(2), parentKey: k(1) },
+    ];
+    const vorlage = { nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: false, kleinbetrag: true };
+    const formular = migriert.map((a, j) => betragszeileAusVorlage(j + 1, a, true, nullNebenBetrag(migriert, j)));
+    formular[1] = { ...formular[1]!, taxRate: 700 };
+    const klein = kleinbetraegeAus(formular);
+    const amounts = vorlagenBetraege(
+      formular.map((z, j) => ({ taxRate: z.taxRate, ...klein[j]! })),
+      formular,
+      { gewaehlt: "telefon", geladen: "telefon" },
+    );
+    expect(dauerbelegProbleme({ ...vorlage, amounts: amounts as DauerbelegBetrag[] })).not.toContain(KLEINBETRAG_AUFTEILUNG);
+    expect(amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual([
+      [1900, 2_688, 511],
+      [700, 748, 52],
+    ]);
+  });
+
+  it("Vorlage mit Steuerausweis und 1 Cent Abweichung auf Kleinbetragsrechnung umgestellt: wird aus dem Endbetrag neu aufgeteilt", () => {
+    const ausweis: Gespeichert[] = [{ taxRate: 1900, net: 3_362, tax: 637, category: "telefon", description: "", key: k(1) }];
+    const vorlage = { nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: false, kleinbetrag: true };
+    const formular = ausweis.map((a, j) => betragszeileAusVorlage(j + 1, a, true));
+    const klein = kleinbetraegeAus(formular);
+    const amounts = vorlagenBetraege(
+      formular.map((z, j) => ({ taxRate: z.taxRate, ...klein[j]! })),
+      formular,
+      { gewaehlt: "telefon", geladen: "telefon" },
+    );
+    expect(dauerbelegProbleme({ ...vorlage, amounts: amounts as DauerbelegBetrag[] })).not.toContain(KLEINBETRAG_AUFTEILUNG);
+    // 39,99 € zu 19 % → 33,61 € + 6,38 € (nicht die gespeicherten 33,62 € + 6,37 €)
+    expect(amounts.map((a) => [a.net, a.tax])).toEqual([[3_361, 638]]);
+  });
+
   it("derselbe Satz zweimal in derselben Kategorie bleibt ein Fehler", () => {
     const zeilen = [{ taxRate: 1900, category: "telefon" }, { taxRate: 1900 }];
     expect(satzSchonDarueber(zeilen, 1, "telefon")).toBe(true);
