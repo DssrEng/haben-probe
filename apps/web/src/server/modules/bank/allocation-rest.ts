@@ -13,7 +13,7 @@ import { type LockedTransaction, lockTransaction } from "./payment-booking.ts";
 import { settledOn } from "./settled-amounts.ts";
 import { bookWriteOff } from "./write-offs.ts";
 import { restMixeNachKorrekturen } from "./offene-posten.ts";
-import { offeneKorrekturen } from "./ausbuchbarer-rest.ts";
+import { ausbuchbarerRest, offeneKorrekturen } from "./ausbuchbarer-rest.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 
 export const restSchema = z.object({
@@ -57,11 +57,18 @@ export async function allocateWithRest(actor: string, input: z.infer<typeof rest
         : { kind: "document", documentId: input.target.documentId, amount: bank.open };
     const date = await bookPart(tx, company, bank, { ...part, reassignsId: input.reassignsId }, null);
     const base = { date, transactionId: bank.id };
+    // Der ganze Rest nach der Zahlung, wie angeboten: Mindern offene Korrekturen ihn, weist das Ausbuchen ab und nennt den
+    // möglichen Betrag (#2136), statt still weniger auszubuchen und Rechnung und Korrektur offen zu lassen
     await bookWriteOff(
       tx,
       company,
       input.target.kind === "invoice"
-        ? { ...base, kind: input.rest as "skonto" | "forderungsausfall", invoiceId: input.target.invoiceId }
+        ? {
+            ...base,
+            kind: input.rest as "skonto" | "forderungsausfall",
+            invoiceId: input.target.invoiceId,
+            amount: (await ausbuchbarerRest(input.target.invoiceId, tx)).offen,
+          }
         : { ...base, kind: "skontoErhalten", documentId: input.target.documentId },
     );
   });
@@ -93,7 +100,9 @@ async function allocateWithCorrectionsAndSkonto(
   if (parts.length !== gewaehlt.size || parts.some((p) => p.kind === "invoice" && !gewaehlt.has(p.invoiceId))) {
     throw new BankError("Die gewählten Korrekturen passen nicht zu den offenen Korrekturen der Rechnung. Bitte die Ansicht neu laden.");
   }
-  const mix = (await restMixeNachKorrekturen(new Map([[invoice.id, [...gewaehlt]]]), tx)).get(invoice.id);
+  const mix = (
+    await restMixeNachKorrekturen(new Map([[invoice.id, parts.flatMap((p) => (p.kind === "invoice" ? [{ id: p.invoiceId, open: p.amount }] : []))]]), tx)
+  ).get(invoice.id);
   if (!mix) {
     throw new BankError(
       "Skonto nach einer Korrektur geht nur, wenn die Korrekturen keinen Steuersatz haben, den die Rechnung nicht hat. Teile den Umsatz auf und buche den Rest einzeln.",

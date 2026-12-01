@@ -1,4 +1,4 @@
-import { compactIban, documentOpen, invoiceOpen, skontoZahlfristen, type InvoiceTotals, type OpenItem } from "@haben/core";
+import { compactIban, documentOpen, invoiceOpen, paidTaxShares, skontoZahlfristen, type InvoiceTotals, type OpenItem } from "@haben/core";
 import { and, eq, inArray } from "drizzle-orm";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
@@ -94,15 +94,17 @@ function attachOpenCorrections(items: OpenItem[], invoices: { id: string; kind: 
 
 /**
  * Rechnungen, deren Rest nach den Korrekturen sich je Satz bestimmen lässt (mixNachKorrekturen): Nur dann verteilt sich ein
- * Skonto nach der Korrektur auf die verbleibenden Entgelte (#1586). Die eine Prüfung für Abgleich und Buchung; sie
- * schließt nur Korrekturen mit einem Satz aus, den die Rechnung nicht hat.
+ * Skonto nach der Korrektur (#1586) bzw. eine Ausbuchung nach offener Korrektur (#2136) auf die verbleibenden Entgelte. Die
+ * eine Prüfung für Abgleich und Buchung; sie schließt nur Korrekturen mit einem Satz aus, den die Rechnung nicht hat.
+ * Angerechnet wird je Korrektur ihr offener Teil (`open`): Den schon verrechneten Teil zieht invoiceTaxShares über die
+ * Verrechnung ab (mixeNachVerrechnungen); ganz angerechnet minderte er einen Satz doppelt (#2136, Befund der Prüfung).
  */
 export async function restMixeNachKorrekturen(
-  gruppen: ReadonlyMap<string, readonly string[]>,
+  gruppen: ReadonlyMap<string, readonly { id: string; open: number }[]>,
   q: Db | Tx = db,
 ): Promise<Map<string, { rechnung: InvoiceTotals; rest: InvoiceTotals }>> {
   const totals = await invoiceTotalsById(
-    [...gruppen].flatMap(([rechnung, korrekturen]) => [rechnung, ...korrekturen]),
+    [...gruppen].flatMap(([rechnung, korrekturen]) => [rechnung, ...korrekturen.map((k) => k.id)]),
     q,
   );
   const mixe = new Map<string, { rechnung: InvoiceTotals; rest: InvoiceTotals }>();
@@ -112,11 +114,23 @@ export async function restMixeNachKorrekturen(
       rechnung &&
       mixNachKorrekturen(
         rechnung,
-        korrekturen.map((k) => totals.get(k)).filter((t): t is InvoiceTotals => t !== undefined),
+        korrekturen.flatMap((k) => {
+          const t = totals.get(k.id);
+          return t ? [offenerTeil(t, k.open)] : [];
+        }),
       );
     if (rechnung && rest) mixe.set(id, { rechnung, rest });
   }
   return mixe;
+}
+
+/** Der offene Teil einer Korrektur je Satz, wie eine Zahlung über ihren Mix verteilt (paidTaxShares); ganz offen: die Korrektur */
+function offenerTeil(korrektur: InvoiceTotals, open: number): InvoiceTotals {
+  if (open === korrektur.gross) return korrektur;
+  const taxes = paidTaxShares(korrektur, open).map((s) => ({ rate: s.rate, base: s.base, tax: s.tax }));
+  const net = taxes.reduce((sum, t) => sum + t.base, 0);
+  const tax = taxes.reduce((sum, t) => sum + t.tax, 0);
+  return { net, tax, gross: net + tax, taxes };
 }
 
 /**
@@ -131,7 +145,7 @@ async function attachSkontoNachKorrektur(
 ): Promise<void> {
   const byId = new Map(invoices.map((inv) => [inv.id, inv]));
   const kandidaten = items.filter((item) => item.skonto && item.openCorrections);
-  const mixe = await restMixeNachKorrekturen(new Map(kandidaten.map((item) => [item.id, item.openCorrections!.map((k) => k.id)])));
+  const mixe = await restMixeNachKorrekturen(new Map(kandidaten.map((item) => [item.id, item.openCorrections!])));
   for (const item of kandidaten) {
     const inv = byId.get(item.id);
     if (!inv || !item.openCorrections || !mixe.has(item.id)) continue;

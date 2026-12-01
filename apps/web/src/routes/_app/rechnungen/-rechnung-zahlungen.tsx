@@ -77,7 +77,8 @@ export function WriteOffs({
             }}
           />
           <NoticeBanner notice={zeilen.notice} />
-          {open <= 0 && <NoticeBanner notice={formular.notice} />}
+          {/* Ohne Formular steht „Ausgebucht.“ hier, auch wenn eine offene Korrektur die Rechnung noch offen hält (#2136) */}
+          {ausbuchbar <= 0 && <NoticeBanner notice={formular.notice} />}
         </section>
       )}
       {ausbuchbar > 0 && <RestAusbuchen invoiceId={invoiceId} open={ausbuchbar} gemindert={ausbuchbar < open} today={today} action={formular} />}
@@ -166,7 +167,7 @@ function RestAusbuchen({
   const [amount, setAmount] = useState(formatDecimal(open));
   const [date, setDate] = useState(today);
   const parsed = parseEuro(amount);
-  const pruefung = useSubmitCheck(ausbuchenFehler({ betrag: amount, offen: open, datum: date }));
+  const pruefung = useSubmitCheck(ausbuchenFehler({ betrag: amount, offen: open, datum: date, nachKorrekturen: gemindert }));
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();

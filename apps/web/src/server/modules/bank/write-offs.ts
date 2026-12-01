@@ -196,9 +196,9 @@ async function rechnungAusbuchen(
  * Entgelte je Satz, auf die sich eine Ausbuchung verteilt: mit offenen Korrekturen der Rest nach ihnen, wie beim Skonto nach
  * Korrektur (#1586), sonst minderte bei zwei Sätzen der korrigierte Satz ein zweites Mal (#2136). Ohne Korrektur die Rechnung.
  */
-async function restNachKorrekturen(tx: Tx, invoiceId: string, totals: InvoiceTotals, korrekturen: { id: string }[]): Promise<InvoiceTotals> {
+async function restNachKorrekturen(tx: Tx, invoiceId: string, totals: InvoiceTotals, korrekturen: { id: string; open: number }[]): Promise<InvoiceTotals> {
   if (korrekturen.length === 0) return totals;
-  const mix = (await restMixeNachKorrekturen(new Map([[invoiceId, korrekturen.map((k) => k.id)]]), tx)).get(invoiceId);
+  const mix = (await restMixeNachKorrekturen(new Map([[invoiceId, korrekturen]]), tx)).get(invoiceId);
   if (!mix) {
     throw new BankError(
       "Ausbuchen nach einer Korrektur geht nur, wenn die Korrekturen keinen Steuersatz haben, den die Rechnung nicht hat. Verrechne die Korrektur zuerst oder buche den Rest von Hand.",
