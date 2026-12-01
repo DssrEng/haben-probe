@@ -78,8 +78,11 @@ export const TEXTS = {
     bundle: "Paket",
     documentDiscount: (label: string | null) => (label ? `Gesamtrabatt ${label}` : "Gesamtrabatt"),
     lineDiscount: (label: string, amount: string | null) => `abzüglich ${label} Rabatt${amount ? ` (${amount})` : ""}`,
-    optionalTag: "Optional",
-    alternativeTag: (position: string) => `Alternative zu Pos. ${position}`,
+    optionalTag: "Optional, nicht in der Angebotssumme",
+    alternativeTag: (position: string) => `Alternative zu Pos. ${position}, nicht in der Angebotssumme`,
+    /** Kurze Kennzeile für die eingebauten Layouts, die den Hinweis am Betrag zeigen (#358) */
+    optionalLabel: "Optional",
+    alternativeLabel: (position: string) => `Alternative zu Pos. ${position}`,
     /** Unter dem Betrag optionaler und alternativer Positionen (#358) */
     notInTotal: "nicht in der Angebotssumme",
     plan: {
@@ -194,8 +197,10 @@ export const TEXTS = {
     bundle: "Package",
     documentDiscount: (label: string | null) => (label ? `Discount ${label}` : "Discount"),
     lineDiscount: (label: string, amount: string | null) => `less ${label} discount${amount ? ` (${amount})` : ""}`,
-    optionalTag: "Optional",
-    alternativeTag: (position: string) => `Alternative to item ${position}`,
+    optionalTag: "Optional, not included in the quote total",
+    alternativeTag: (position: string) => `Alternative to item ${position}, not included in the quote total`,
+    optionalLabel: "Optional",
+    alternativeLabel: (position: string) => `Alternative to item ${position}`,
     notInTotal: "not included in the quote total",
     plan: {
       title: "Payment schedule",

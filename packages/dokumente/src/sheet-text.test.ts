@@ -35,7 +35,10 @@ describe("Text des gesetzten Blatts", () => {
     const angebot: SheetData = {
       ...d,
       labels: { notInTotal: "nicht in der Angebotssumme" },
-      lines: [d.lines[0]!, { ...d.lines[1]!, pos: "1a", kind: "alternative", tag: "Alternative zu Pos. 1" }],
+      lines: [
+        d.lines[0]!,
+        { ...d.lines[1]!, pos: "1a", kind: "alternative", tag: "Alternative zu Pos. 1, nicht in der Angebotssumme", kindLabel: "Alternative zu Pos. 1" },
+      ],
     };
     const text = lines("positionen", angebot);
     expect(text.filter((l) => l === "nicht in der Angebotssumme")).toHaveLength(1);

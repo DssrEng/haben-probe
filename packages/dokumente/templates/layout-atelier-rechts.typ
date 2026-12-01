@@ -80,7 +80,7 @@
     table.header(..(if noPrices { (cols.description, cols.quantity) } else if hideVat { (cols.description, cols.quantity, cols.unitPrice, cols.net) } else { (cols.description, cols.quantity, cols.unitPrice, cols.vat, cols.net) }).map(kopf)),
     ..d.lines.map(l => {
       let parts = ()
-      let tag = l.at("tag", default: none)
+      let tag = l.at("kindLabel", default: none)
       let item = l.at("itemNumber", default: "")
       if tag != none { parts.push(gesperrt(tag, farbe: muted)) }
       if itemNumbers and item != "" { parts.push(gesperrt(cols.at("itemNumber", default: "Art.-Nr.") + " " + item)) }

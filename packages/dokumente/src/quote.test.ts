@@ -60,10 +60,11 @@ describe("Angebot", () => {
       }),
     );
     // Die Alternative trägt die Nummer ihrer Hauptposition mit Buchstaben, der Hinweis steht unter dem Betrag (#358)
-    expect(data.lines.map((l) => [l.pos, "kind" in l ? l.kind : null, "tag" in l ? l.tag : null])).toEqual([
-      ["1", null, null],
-      ["1a", "alternative", "Alternative zu Pos. 1"],
-      ["2", "optional", "Optional"],
+    // tag mit dem ganzen Satz für eigene Layouts nach v1, kindLabel kurz für die eingebauten (#358)
+    expect(data.lines.map((l) => [l.pos, "kind" in l ? l.kind : null, "tag" in l ? l.tag : null, "kindLabel" in l ? l.kindLabel : null])).toEqual([
+      ["1", null, null, null],
+      ["1a", "alternative", "Alternative zu Pos. 1, nicht in der Angebotssumme", "Alternative zu Pos. 1"],
+      ["2", "optional", "Optional, nicht in der Angebotssumme", "Optional"],
     ]);
     expect(data.labels.notInTotal).toBe("nicht in der Angebotssumme");
     expect(data.totals.rows[0]).toEqual({ label: "Summe netto", value: "14.440,00\u00a0€" });
