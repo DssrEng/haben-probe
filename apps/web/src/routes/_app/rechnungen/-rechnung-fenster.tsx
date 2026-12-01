@@ -5,6 +5,7 @@ import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
 import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
 import { formatSaetze, rechnungQuelle } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
+import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { getInvoiceDetail, type getInvoices } from "../../../server/functions/invoices.ts";
 
 type Rechnung = Awaited<ReturnType<typeof getInvoices>>[number];
@@ -50,7 +51,7 @@ function RechnungAngaben({ invoice, rolle }: { invoice: Rechnung; rolle: string 
         </Link>
       </section>
       {fehler && <p className="muted">Die Angaben ließen sich nicht laden.</p>}
-      {daten?.invoice.status === "final" && (
+      {daten?.invoice.status === "final" && zeigtZahlungskarte(daten.invoice.kind, daten.payments.length, daten.open) && (
         <section className="card" aria-label="Zahlungen">
           <h3>Zahlungen</h3>
           {daten.payments.length === 0 && <KeineZahlung rolle={rolle} />}
