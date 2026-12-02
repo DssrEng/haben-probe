@@ -34,13 +34,13 @@ export function abrufNachtrag(bisher: ImportMessage[], ausnahme: AbrufAusnahme, 
 export function useDateienImportieren() {
   const router = useRouter();
   const importFiles = useServerFn(importStatements);
-  return async (files: File[], accountId: string | null, ausnahme?: Pick<AbrufAusnahme, "zuordnungPruefsumme">): Promise<Meldungsergebnis> => {
+  return async (files: File[], accountId: string | null, ausnahme?: Pick<AbrufAusnahme, "zuordnungBestaetigung">): Promise<Meldungsergebnis> => {
     const form = new FormData();
     for (const file of files) form.append("files", file);
     if (accountId) form.append("accountId", accountId);
     if (ausnahme) {
       form.append("trotzAbruf", "ja");
-      if (ausnahme.zuordnungPruefsumme) form.append("zuordnungPruefsumme", ausnahme.zuordnungPruefsumme);
+      if (ausnahme.zuordnungBestaetigung) form.append("zuordnungBestaetigung", ausnahme.zuordnungBestaetigung);
     }
     try {
       const results = await importFiles({ data: form });

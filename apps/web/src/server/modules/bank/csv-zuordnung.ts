@@ -63,13 +63,15 @@ async function savedMapping(accountId: string | null): Promise<BankCsvMapping | 
 /** Ergebnis eines Imports; `mitZuordnung`: gelesen mit der Zuordnung am Konto, `zuordnungGespeichert`: sie ist neu oder geändert */
 export type CsvImportResult = ImportResult & { mitZuordnung: boolean; zuordnungGespeichert: boolean };
 
-function zuordnungHash(mapping: BankCsvMapping): string {
-  const werte = [mapping.header, mapping.amountFormat, BANK_CSV_FIELDS.map((feld) => mapping.columns[feld.key] ?? null)];
-  return sha256Of(new TextEncoder().encode(JSON.stringify(werte)));
+function zuordnungBestaetigung(accountId: string, dateiHash: string, headerRow: number, mapping: BankCsvMapping): string {
+  const werte = [accountId, dateiHash, headerRow, mapping.header, mapping.amountFormat, BANK_CSV_FIELDS.map((feld) => mapping.columns[feld.key] ?? null)];
+  return `${headerRow}:${sha256Of(new TextEncoder().encode(JSON.stringify(werte)))}`;
 }
 
 function zuordnungGeaendert(): BankError {
-  return new BankError("Die Spaltenzuordnung hat sich geändert. Importiere die Datei erneut und prüfe die Umsätze vor der Übernahme.");
+  return new BankError(
+    "Die Spaltenzuordnung hat sich geändert oder die Datei stimmt nicht überein. Importiere sie erneut und prüfe die Umsätze vor der Übernahme.",
+  );
 }
 
 /**
@@ -84,6 +86,7 @@ export async function importStatementFile(
   stichtagModus: DateiStichtagModus = "ueberspringen",
   erwarteteZuordnung?: string,
 ): Promise<CsvImportResult> {
+  if (stichtagModus === "trotzdem" && erwarteteZuordnung && detectStatementFormat(file.bytes) !== null) throw zuordnungGeaendert();
   try {
     return { ...(await importStatement(actor, file, accountId, stichtagModus)), mitZuordnung: false, zuordnungGespeichert: false };
   } catch (error) {
@@ -91,7 +94,18 @@ export async function importStatementFile(
     const csv = readBankCsv(file.bytes);
     if ("error" in csv) throw error;
     const mapping = await savedMapping(accountId);
-    if (stichtagModus === "trotzdem" && (!mapping || zuordnungHash(mapping) !== erwarteteZuordnung)) throw zuordnungGeaendert();
+    if (stichtagModus === "trotzdem") {
+      const headerRow = Number(erwarteteZuordnung?.split(":", 1)[0]);
+      if (
+        !accountId ||
+        !mapping ||
+        !csvZuordnungSchema.shape.headerRow.safeParse(headerRow).success ||
+        zuordnungBestaetigung(accountId, sha256Of(file.bytes), headerRow, mapping) !== erwarteteZuordnung
+      ) {
+        throw zuordnungGeaendert();
+      }
+      return importMapped(actor, file, accountId, csv, headerRow, mapping, stichtagModus);
+    }
     const headerRow = mapping ? findSavedHeader(csv.records, mapping.header) : -1;
     if (!mapping || headerRow < 0) throw new UnbekannteCsvError(`${file.filename}: Haben kennt diese Bank nicht. Ordne die Spalten einmal selbst zu.`);
     // Ergibt mit der gespeicherten Zuordnung keine Zeile einen Umsatz, hilft nur eine neue: wieder anbieten
@@ -113,14 +127,9 @@ async function importMapped(
   const result = parseMappedStatement(csv.records, headerRow, mapping);
   if (!result.statement) throw new BankError(`${file.filename}: ${result.problem}`);
   const statement = result.statement;
+  const dateiHash = sha256Of(file.bytes);
   return withActor(actor, async (tx) => {
-    const imported = await storeStatement(
-      tx,
-      statement,
-      { filename: file.filename, sha256: sha256Of(file.bytes), csvMapping: mapping },
-      accountId,
-      stichtagModus,
-    );
+    const imported = await storeStatement(tx, statement, { filename: file.filename, sha256: dateiHash, csvMapping: mapping }, accountId, stichtagModus);
     // Nur eine neue oder geänderte Zuordnung schreiben: jedes UPDATE steht im Änderungsprotokoll
     const [account] = await tx.select({ csvMapping: schema.bankAccounts.csvMapping }).from(schema.bankAccounts).where(eq(schema.bankAccounts.id, accountId));
     const changed = !account?.csvMapping || !sameMapping(account.csvMapping, mapping);
@@ -130,7 +139,7 @@ async function importMapped(
     const abruf = imported.abrufAusgelassen;
     return {
       ...imported,
-      ...(abruf ? { abrufAusgelassen: { ...abruf, zuordnungPruefsumme: zuordnungHash(mapping) } } : {}),
+      ...(abruf ? { abrufAusgelassen: { ...abruf, zuordnungBestaetigung: zuordnungBestaetigung(accountId, dateiHash, headerRow, mapping) } } : {}),
       mitZuordnung: true,
       zuordnungGespeichert: changed,
     };

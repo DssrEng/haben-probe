@@ -4,7 +4,7 @@ import { BankCsvZuordnung, type ImportedCsv, type ZuordnungKonto } from "./BankC
 import { Field } from "./Field.tsx";
 
 type AbrufAusgelassen = NonNullable<ImportedCsv["abrufAusgelassen"]>;
-export type AbrufAusnahme = { file: File; accountId: string; zuordnungPruefsumme?: string };
+export type AbrufAusnahme = { file: File; accountId: string; zuordnungBestaetigung?: string };
 
 /**
  * Meldung nach einem Import. `datei` ist eine Datei, deren Spalten sich zuordnen lassen (#1275): eine unbekannte Bank
@@ -33,7 +33,7 @@ function abrufMeldungen(r: Importiert, file: File | undefined): ImportMessage[] 
     {
       tone: "info",
       text: `${r.filename}: ${umsaetze} vom ${datumsspanne(abruf)} für ${r.accountName} nicht importiert. Ab ${formatDate(abruf.stichtag)} liefert der Abruf die Umsätze.`,
-      abrufAusnahme: file ? { file, accountId: r.accountId, zuordnungPruefsumme: abruf.zuordnungPruefsumme } : undefined,
+      abrufAusnahme: file ? { file, accountId: r.accountId, zuordnungBestaetigung: abruf.zuordnungBestaetigung } : undefined,
     },
   ];
 }

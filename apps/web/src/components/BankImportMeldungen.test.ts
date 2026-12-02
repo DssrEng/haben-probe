@@ -27,7 +27,7 @@ describe("Meldungen für beim Dateiimport ausgelassene Abrufumsätze", () => {
           von: "2026-04-04",
           bis: "2026-04-09",
           stichtag: "2026-04-03",
-          zuordnungPruefsumme: "a".repeat(64),
+          zuordnungBestaetigung: `2:${"a".repeat(64)}`,
         },
       },
       auszug,
@@ -41,7 +41,7 @@ describe("Meldungen für beim Dateiimport ausgelassene Abrufumsätze", () => {
     ]);
     expect(meldungen[1]?.abrufAusnahme?.file).toBe(auszug);
     expect(meldungen[1]?.abrufAusnahme?.accountId).toBe("zielkonto");
-    expect(meldungen[1]?.abrufAusnahme?.zuordnungPruefsumme).toBe("a".repeat(64));
+    expect(meldungen[1]?.abrufAusnahme?.zuordnungBestaetigung).toBe(`2:${"a".repeat(64)}`);
   });
 
   it("bietet ohne betroffene Zeilen keine Ausnahme an", () => {

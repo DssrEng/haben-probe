@@ -19,12 +19,12 @@ function bankDateienForm(data: unknown) {
   if (trotzAbruf && (!accountId || files.length !== 1)) {
     throw new UserError("Für eine Lücke im Abruf kannst du eine einzelne Datei für das ausgewählte Konto übernehmen.");
   }
-  const zuordnungPruefsumme = z
+  const zuordnungBestaetigung = z
     .string()
-    .regex(/^[a-f0-9]{64}$/)
+    .regex(/^(?:[0-9]|[1-3][0-9]):[a-f0-9]{64}$/)
     .optional()
-    .parse(data.get("zuordnungPruefsumme") ?? undefined);
-  return { files, accountId, trotzAbruf, zuordnungPruefsumme };
+    .parse(data.get("zuordnungBestaetigung") ?? undefined);
+  return { files, accountId, trotzAbruf, zuordnungBestaetigung };
 }
 
 export const importStatements = createServerFn({ method: "POST" })
@@ -39,7 +39,7 @@ export const importStatements = createServerFn({ method: "POST" })
           { bytes: new Uint8Array(await file.arrayBuffer()), filename: file.name },
           data.accountId,
           data.trotzAbruf ? "trotzdem" : "ueberspringen",
-          data.zuordnungPruefsumme,
+          data.zuordnungBestaetigung,
         );
         results.push({ filename: file.name, ...result });
       } catch (error) {

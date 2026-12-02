@@ -3,7 +3,7 @@ import type { ParsedStatement } from "@haben/import";
 import { and, eq, isNotNull, min } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 
-export type AbrufAusgelassen = { anzahl: number; von: string; bis: string; stichtag: string; zuordnungPruefsumme?: string };
+export type AbrufAusgelassen = { anzahl: number; von: string; bis: string; stichtag: string; zuordnungBestaetigung?: string };
 export type DateiStichtagModus = "ueberspringen" | "trotzdem";
 
 export async function stichtagAmKonto(tx: Tx, kontoId: string): Promise<string | null> {
