@@ -129,6 +129,7 @@ export const TEXTS = {
     accountHolder: "Kontoinhaber",
     taxNumber: "Steuernummer",
     vatId: "USt-IdNr.",
+    weee: "WEEE-Reg.-Nr.",
     legal: {
       legalForm: "Rechtsform",
       seat: "Sitz der Gesellschaft",
@@ -243,6 +244,7 @@ export const TEXTS = {
     accountHolder: "Account holder",
     taxNumber: "Tax number",
     vatId: "VAT ID",
+    weee: "WEEE reg. no.",
     legal: {
       legalForm: "Legal form",
       seat: "Registered office",

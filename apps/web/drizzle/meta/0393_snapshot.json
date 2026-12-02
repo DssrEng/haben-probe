@@ -1,5 +1,5 @@
 {
-  "id": "ebc47cc4-75b7-409e-afcc-9882fc6f3783",
+  "id": "5c099d84-503c-4bc1-be8e-9ccf44f3202a",
   "prevId": "05b4ea39-f04e-41b8-9458-8c352c9d4514",
   "version": "7",
   "dialect": "postgresql",
@@ -1532,6 +1532,20 @@
         },
         "detail": {
           "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "description_en": {
+          "name": "description_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "detail_en": {
+          "name": "detail_en",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -10972,13 +10986,6 @@
           "notNull": true,
           "default": false
         },
-        "grouped_numbering": {
-          "name": "grouped_numbering",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "buyer_order_reference": {
           "name": "buyer_order_reference",
           "type": "text",
@@ -17425,13 +17432,6 @@
           "notNull": true,
           "default": "''"
         },
-        "grouped_numbering": {
-          "name": "grouped_numbering",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "buyer_order_reference": {
           "name": "buyer_order_reference",
           "type": "text",
@@ -18192,13 +18192,6 @@
         },
         "property_retention": {
           "name": "property_retention",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "grouped_numbering": {
-          "name": "grouped_numbering",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

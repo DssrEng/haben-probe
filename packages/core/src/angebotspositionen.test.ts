@@ -156,6 +156,11 @@ describe("Positionseditor im Angebot (#358)", () => {
     expect(quoteLineNumbers(kinds)).toEqual(["1", "1a", "2", "3"]);
   });
 
+  it("für eine normale Position oder eine Alternative ohne Hauptposition gibt es keine folgenden Alternativen", () => {
+    expect(followingAlternatives([null, A, A, null], 0)).toEqual([]);
+    expect(followingAlternatives([O, A, A], 1)).toEqual([]);
+  });
+
   it("entfernen geht nicht, wenn danach keine Position mehr zur Summe zählt", () => {
     expect(canRemoveQuoteLine([null, O], 0)).toBe(false);
     expect(canRemoveQuoteLine([null, A, O], 0)).toBe(true);

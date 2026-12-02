@@ -32,6 +32,7 @@ const DUNNING_TEMPLATE = join(PACKAGE_DIR, "templates", "mahnung.typ");
 const STEUERBESCHEINIGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "steuerbescheinigung.typ");
 const HINTERLEGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "hinterlegung.typ");
 const USTID_BESTAETIGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "ustid-bestaetigung.typ");
+const STUNDENNACHWEIS_TEMPLATE = join(PACKAGE_DIR, "templates", "stundennachweis.typ");
 /** Spaltenköpfe und Seitenzahl für das Template; bei Bruttopreisen steht in der letzten Spalte der Bruttobetrag */
 export function templateLabels(t: Texts, gross = false) {
   return {
@@ -240,6 +241,11 @@ export function renderHinterlegungPdf(data: object, date: string): Uint8Array {
   return compilePdf(HINTERLEGUNG_TEMPLATE, data, date, "Bilanz-PDF", {});
 }
 
+/** Stundennachweis zu einer Rechnung als PDF/A-3b mit dem Logo des Briefkopfs; die Daten kommen aus timesheetPdfData (#417) */
+export function renderStundennachweisPdf(data: object, date: string, letterhead: Letterhead): Uint8Array {
+  return compilePdf(STUNDENNACHWEIS_TEMPLATE, data, date, "Stundennachweis", letterhead);
+}
+
 /** Antwort des BZSt zu einer USt-IdNr. als PDF/A-3b, ohne Logo; die Daten kommen aus ustidBestaetigungPdfData */
 export function renderUstidBestaetigungPdf(data: object, date: string): Uint8Array {
   return compilePdf(USTID_BESTAETIGUNG_TEMPLATE, data, date, "Bestätigung-PDF", {});
@@ -256,7 +262,7 @@ export function renderLohnPdf(
   return compilePdf(join(PACKAGE_DIR, "templates", template), data, date, label, letterhead);
 }
 
-/** Fußzeile wie auf der Rechnung: Kontakt, Bank, Steuernummern */
+/** Fußzeile wie auf der Rechnung: Kontakt, Bank, Steuernummern und WEEE-Reg.-Nr. */
 export function footerColumns(seller: InvoiceDocument["seller"], t: Texts = TEXTS.de): string[][] {
   const contact = [seller.name, ...addressLines(seller, t), seller.email];
   if (seller.telefon) contact.push(`${t.phone} ${seller.telefon}`);
@@ -268,6 +274,7 @@ export function footerColumns(seller: InvoiceDocument["seller"], t: Texts = TEXT
   const tax: string[] = [];
   if (seller.steuernummer) tax.push(`${t.taxNumber} ${seller.steuernummer}`);
   if (seller.ustId) tax.push(`${t.vatId} ${seller.ustId}`);
+  if (seller.weeeNummer) tax.push(`${t.weee} ${seller.weeeNummer}`);
   return [contact, bank, tax];
 }
 
@@ -308,7 +315,7 @@ export function footerData(seller: InvoiceDocument["seller"], t: Texts = TEXTS.d
   const legal = !letterhead.legalFieldOnly && legalInFooter(columns) ? null : legalLine(seller.legalInfo, t);
   const values = { ...footerValues(seller), iban: seller.iban ? formatIban(seller.iban) : "" };
   const footerRows = customFooterRows(columns, letterhead.legalFieldOnly ? { ...values, ...legalFooterValues(undefined) } : values, {
-    labels: { taxNumber: t.taxNumber, vatId: t.vatId },
+    labels: { taxNumber: t.taxNumber, vatId: t.vatId, weee: t.weee },
     needsVatId: needsSellerVatId(treatment),
     alignValues: options?.footerAlignValues ?? false,
   });

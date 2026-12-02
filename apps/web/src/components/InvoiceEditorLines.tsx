@@ -1,6 +1,6 @@
 import { continuesQuoteBlock, discountedLineAmount, formatEuro, ITEM_NUMBER_MAX, LINE_DETAIL_MAX, lineSubtotals } from "@haben/core";
 import type { ReactNode } from "react";
-import { type LineState, type PositionsFeld, positionsFehler, positionsSchluessel, sameText } from "../lib/editor-lines.ts";
+import { articleTexts, type LineState, type PositionsFeld, positionsFehler, positionsSchluessel, sameText } from "../lib/editor-lines.ts";
 import { unitOptions } from "../lib/units.ts";
 import { ArbeitskostenField, LineArbeitskosten } from "./ArbeitskostenField.tsx";
 import { ArticleCombobox, CatalogCombobox } from "./ArticleCombobox.tsx";
@@ -317,11 +317,12 @@ function LineTitle({
  */
 function LineActions(props: { editor: InvoiceEditorModel; line: LineState; index: number; nummer: string; p: InvoiceEditorModel["parsed"][number] }) {
   const { editor, line, index, nummer, p } = props;
-  const { articles, busy, grossPrices, lines, pruefePosition, quote, storeAsArticle, updateLine } = editor;
+  const { articles, busy, grossPrices, language, lines, pruefePosition, quote, storeAsArticle, updateLine } = editor;
+  // Verglichen mit den Texten, die der Artikel in der Sprache des Belegs einfügt (#2150)
   const inCatalog = articles.some(
     (a) =>
-      sameText(a.description, p.description) &&
-      sameText(a.detail, p.detail) &&
+      sameText(articleTexts(a, language).description, p.description) &&
+      sameText(articleTexts(a, language).detail, p.detail) &&
       a.number === p.itemNumber &&
       a.unitPrice === p.unitPrice &&
       a.unit === p.unit &&

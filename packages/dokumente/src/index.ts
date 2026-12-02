@@ -17,7 +17,8 @@ export {
   type DraftPdf,
 } from "./pdf.ts";
 export { createRenderClient, packageCacheRoot, type RenderClient } from "./render-client.ts";
-export type { RenderedSheet, RenderJob } from "./render-protocol.ts";
+export type { RenderedSheet, RenderFont, RenderJob } from "./render-protocol.ts";
+export { SchriftFehler, schriftInfo, type SchriftInfo } from "./schrift-info.ts";
 export { dunningSheetText, type DunningSheetData, sheetText, type SheetData, type SheetTextPart } from "./sheet-text.ts";
 export { BEISPIEL_PNG, layoutBeispiele, type LayoutBeispiel } from "./layout-beispiele.ts";
 export {
@@ -42,6 +43,7 @@ export { buildLstbAusdruckPdf, lstbAusdruckPdfData, type LstbAusdruckDocument } 
 export { buildDunningDraftPdf, buildDunningPdf, dunningPdfData, type DunningDocument } from "./dunning.ts";
 export { buildHinterlegungPdf, hinterlegungPdfData } from "./hinterlegung.ts";
 export { buildUstidBestaetigungPdf, ustidBestaetigungPdfData, type UstidBestaetigungDocument } from "./ustid-bestaetigung.ts";
+export { timesheetPdf, timesheetPdfData, type TimesheetDocument, type TimesheetEntry } from "./stundennachweis.ts";
 export { buildEInvoice } from "./xml.ts";
 export { validateForFormat } from "./validate.ts";
 export { extractFacturXXml } from "@firsttris/erechnung/zugferd";
