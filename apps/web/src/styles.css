@@ -1377,7 +1377,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
   .line-row.line-alternative { margin-left: 16px; }
   /* Am Handy weniger Innenabstand, damit die Bezeichnung in Fläche und Rahmen lesbar breit bleibt */
   .line-row:not(.head, .line-group-head, .line-subtotal-row) { padding: 8px; }
-  .sortable-block.gruppe { padding-inline: 6px; }
+  .sortable-block.gruppe { padding-inline: 8px; }
   .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 8px; }
   .line-row:is(.line-optional, .line-alternative) > .line-net, .line-not-in-total { text-align: left; }
   .line-add-alternative { margin-left: 16px; }
