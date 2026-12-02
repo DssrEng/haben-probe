@@ -26,25 +26,30 @@ Kapitel der Doku und in den [Releases](https://github.com/Speicherstadt/haben/re
 
 ## Vorschlag zur Abstimmung: Ist-Kosten je Kostenstelle
 
-Externe Projektwerkzeuge sollen gebuchte Kosten aus Haben lesen und mit ihrer Planung vergleichen können. Die
-Projektplanung bleibt im Projektwerkzeug. Grundlage sind die Kostenstellen aus
-[#313](https://github.com/Speicherstadt/haben/issues/313). Die Schnittstelle ist in
-[#1957](https://github.com/Speicherstadt/haben/issues/1957) vorgeschlagen. Sie ist noch nicht verfügbar.
+Externe Projektwerkzeuge sollen gebuchte Kosten aus Haben lesen und mit ihrer Planung vergleichen können.
+Die Schnittstelle ist in [#1957](https://github.com/Speicherstadt/haben/issues/1957) vorgeschlagen und noch
+nicht verfügbar. Die Betragsgrundlage liefert die Kostenstellenauswertung aus
+[PR #2441 zu #313](https://github.com/Speicherstadt/haben/pull/2441).
 
-- Ein eigener Lesebereich für API-Schlüssel erlaubt die Abfrage nach Kostenstellen-ID und Buchungszeitraum.
-  Einträge werden seitenweise nach Buchungsdatum und stabiler ID geliefert.
-- Ein Eintrag entspricht einer gebuchten Kostenzuordnung. Er enthält die Zuordnungs-ID, die Buchungs-ID, das
-  Buchungsdatum, den vorzeichenbehafteten Betrag in Cent und die Währung des Betrags. Die Auswertung verwendet
-  dieselbe Betragsgrundlage wie die Kostenstellenauswertung in Haben. Bei einer Aufteilung zählt nur der gebuchte
-  Anteil der Kostenstelle. Soweit vorhanden verweist die Beleg-ID auf den Beleg in Haben. Sie erteilt kein
-  zusätzliches Leserecht für den Beleg oder sein Original.
-- Storno und Korrektur erscheinen mit ihren gebuchten Beträgen und einem Verweis auf die ursprüngliche Zuordnung.
-  Entwürfe erscheinen erst nach der Buchung. Ein Zahlungsvorgang erscheint nicht zusätzlich, wenn die Kosten
-  bereits in der Kostenstellenauswertung enthalten sind.
+- Ein eigenes Leserecht für API-Schlüssel erlaubt die Abfrage nach Buchungszeitraum und KOST1. Die Abfrage
+  unterscheidet alle Kosten, eine konkrete Kostenstellenkennung und „Ohne Kostenstelle“. Archivierte
+  Kostenstellen bleiben anhand ihrer gebuchten Kennung abrufbar.
+- Jeder Eintrag steht für eine Aufwandszeile der Auswertung. Er enthält die stabile Buchungszeilen-ID,
+  die Buchungs-ID, den Buchungstag, die gebuchte KOST1-Kennung oder `null` und den Betrag in EUR-Cent
+  als Soll minus Haben. Die Beleg-ID ist vorhanden, soweit die Buchung einem Beleg zugeordnet werden kann.
+  Sie erteilt kein zusätzliches Leserecht auf den Beleg oder sein Original. Die Seitenfolge verwendet
+  Buchungstag und Buchungszeilen-ID. Ein neuer Abruf des Zeitraums erfasst auch später nachgebuchte Zeilen.
+- Gegenbuchungen behalten die Kennung der ursprünglichen Buchung und erscheinen mit ihrem Buchungstag,
+  Betrag und einem Verweis auf die ursprüngliche Buchungs-ID. Wird ein stornierter Beleg neu erfasst,
+  lässt sich die neue Kostenzeile über den neuen Beleg und dessen Verweis auf den ersetzten Beleg
+  nachvollziehen. Entwürfe und Zahlungen ohne zusätzlichen Aufwand liefern keine Kostenzeile.
 
-Ein Abnahmetest vergleicht eine auf zwei Kostenstellen aufgeteilte Buchung mit ihrer Gegenbuchung in der
-Kostenstellenauswertung. Für jede Kostenstelle müssen API-Summe und Auswertung übereinstimmen. Welche Buchungen
-Kosten zugeordnet bekommen und wie Gegenbuchungen referenziert werden, wird mit #313 abgestimmt.
+Zur Abnahme wird ein Beleg über 119,00 € mit separat gebuchter Vorsteuer auf 60,00 € und 40,00 € Aufwand
+aufgeteilt. Eine Zahlung über 59,50 € erzeugt keinen weiteren Aufwand. Der Belegstorno liefert
+−60,00 € und −40,00 € an seinem Buchungstag. Bei erneuter Buchung auf eine andere Kostenstelle erscheinen
+die Kosten dort, mit dem Bezug zum ersetzten Beleg. API und Kostenstellenauswertung müssen je Kostenstelle
+und Zeitraum dieselbe Summe liefern, auch für Buchungen ohne Zuordnung. Leserecht, Filter und Seitenfolge
+werden im OpenAPI-Vertrag dokumentiert und geprüft.
 
 ## Bewusst nicht
 
