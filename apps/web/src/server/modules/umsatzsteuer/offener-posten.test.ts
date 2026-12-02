@@ -332,8 +332,11 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung als offener Posten (Postgres)", 
     await vat.saveDraft(actor, oktober, { mode: "manuell", kz81: 150_000, kz86: 0, kz66: 0, reason: "Rechnung nachträglich gefunden" });
     await vermerk.vermerkeAbgabe(actor, correction.id, abgabe(28_500, { filedOn: "2026-12-01", transferTicket: "etBERICHTIGUNG1" }), "2026-12-01");
     const posten = (await zahlung.ustvaPosten()).posten;
-    // Ohne Reihenfolge: Die Posten stehen nach Fälligkeit, und die erste ist der Tag des Sendens, also heute; ab dem
-    // 02.12.2026 stünde die Berichtigung davor
+    // Die Posten stehen nach Fälligkeit. Die erste ist der Tag des Sendens, also der Tag des Testlaufs: Ab dem 02.12.2026
+    // steht die Berichtigung vorn, am 01.12.2026 sind beide gleich fällig. Daher die Fälligkeiten aufsteigend, die Posten
+    // ohne feste Reihenfolge
+    const faelligkeiten = posten.map((p) => p.faellig);
+    expect(faelligkeiten).toEqual([...faelligkeiten].sort());
     expect(posten.map((p) => [p.vatReturnId, p.betrag, p.berichtigt, p.faellig])).toHaveLength(2);
     expect(posten.map((p) => [p.vatReturnId, p.betrag, p.berichtigt, p.faellig])).toEqual(
       expect.arrayContaining([
