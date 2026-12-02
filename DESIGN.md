@@ -103,7 +103,7 @@ Hat eine Aktion einen häufigen Weg und seltene Varianten, steht der häufige al
 
 ### Positionen im Editor
 
-Im Editor eines Belegs (Rechnung, Angebot, wiederkehrende Rechnung) ist jede Position eine leicht getönte Fläche mit runden Ecken, gemischt aus `--ink` (6 %) und `--surface`: hell etwas dunkler, dunkel etwas heller als die Karte (#2343). Eine Gruppe steht in einem Rahmen in `--line-strong` von der Überschrift bis zur Zwischensumme (`gruppenLagen` in `lib/positionszeilen.ts`), ihr Kopf auf einem Band in `--accent-soft`. Die Farbe sagt nur „hier beginnt eine Gruppe“; Positionen ohne Gruppe bekommen keine. Eine Alternative hat ihre eigene Fläche.
+Im Editor eines Belegs (Rechnung, Angebot, wiederkehrende Rechnung) ist jede Position eine leicht getönte Fläche mit runden Ecken, gemischt aus `--ink` (6 %) und `--surface`: hell etwas dunkler, dunkel etwas heller als die Karte (#2343). Eine Gruppe steht in einem Rahmen in `--line-strong` von der Überschrift bis zur Zwischensumme (`gruppenLagen` in `lib/positionszeilen.ts`), ihr Kopf auf einem Band in `--accent-soft`. Die Farbe sagt nur „hier beginnt eine Gruppe“; Positionen ohne Gruppe bekommen keine. Eine Alternative hat ihre eigene Fläche. Auf Fläche und Kopf mischt sich 25 % `--ink` in `--control-border`, damit die Rahmen der Felder dort 3 : 1 halten; `theme-kontrast.test.ts` rechnet es für jedes Theme nach.
 
 ### Was nicht zur Summe zählt
 
