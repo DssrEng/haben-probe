@@ -64,10 +64,17 @@ const CODES: Record<string, [MovementKind, string]> = {
   T1900: ["adjustment", "General account correction"],
 };
 
-/** Beschreibungen nativer Umsätze nach T-Code. T0014 ist ein Bonus und keine Kundenzahlung. */
-const KUNDENZAHLUNGSART = new Map(
-  Object.entries(CODES).map(([code, [kind, beschreibung]]) => [beschreibung.toLowerCase(), kind === "payment" && code !== "T0014"] as const),
-);
+/**
+ * Beschreibungen nativer Umsätze nach T-Code (https://developer.paypal.com/reports/reference/t-codes).
+ * T0014 ist Cashback; T0001 (Massenzahlung) sowie T1113, T1602 und T1800 (Guthaben-/Kreditbewegungen)
+ * enden ebenfalls auf „payment“, sind aber keine Kundenzahlungen.
+ */
+const NICHT_KUNDENZAHLUNGEN = ["Mass payment", "Non-reference credit payment", "Buyer Credit payment", "General Buyer Credit payment"] as const;
+
+const KUNDENZAHLUNGSART = new Map([
+  ...Object.entries(CODES).map(([code, [kind, beschreibung]]) => [beschreibung.toLowerCase(), kind === "payment" && code !== "T0014"] as const),
+  ...NICHT_KUNDENZAHLUNGEN.map((beschreibung) => [beschreibung.toLowerCase(), false] as const),
+]);
 
 export function paypalKundenzahlungsart(art: string): boolean | undefined {
   return KUNDENZAHLUNGSART.get(art.toLowerCase());

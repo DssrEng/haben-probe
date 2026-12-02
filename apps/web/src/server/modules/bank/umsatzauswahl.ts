@@ -35,7 +35,7 @@ const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "mahngebu
 // Unbekannte Typen bleiben in der Detailansicht, auch wenn der Betrag zu einem offenen Posten passt.
 const DIENSTLEISTER_KUNDENZAHLUNG = /^(charge|sale|verkauf|order|bestellung)$|(?:zahlung|payment)$/iu;
 const DIENSTLEISTER_KEINE_KUNDENZAHLUNG =
-  /gebühr|fee|erstattung|rückzahlung|rückbelastung|rückbuchung|refund|reversal|chargeback|korrektur|adjustment|auszahlung|abbuchung|payout|bankgutschrift|einzahlung|topup/iu;
+  /gebühr|fee|erstattung|rückzahlung|rückbelastung|rückbuchung|refund|reversal|chargeback|korrektur|adjustment|auszahlung|abbuchung|payout|bankgutschrift|einzahlung|topup|massenzahlung|rabatt|cashback|bonus/iu;
 
 // Etsy-Zeilen der Art „Zahlung“/„Payment“ sind keine Verkäufe (Karteneinzug, Ausgleich oder unbekannte Art; #1313).
 const ETSY_GUTHABENBEWEGUNG = /^(zahlung|payment)(?: · |$)/iu;
