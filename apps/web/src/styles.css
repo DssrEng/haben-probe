@@ -433,7 +433,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
    deshalb im Kopf. Nur eine der beiden Fassungen ist sichtbar, display: none nimmt die andere auch Screenreadern. */
 .begruessung { margin: 0; font-size: 15px; color: var(--muted); }
 .begruessung-fluss { margin-top: -16px; }
-.begruessung-kopf { display: none; margin-top: 2px; }
+.begruessung-kopf { display: none; margin-top: 4px; }
 @media (max-width: 720px) {
   .begruessung-kopf { display: block; }
   .begruessung-fluss { display: none; }
