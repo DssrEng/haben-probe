@@ -315,6 +315,30 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
       body: "Dear Harbour Labs Ltd, please disregard invoice 2026-003.",
       attachments: ["Cancellation-invoice-2026-003.pdf"],
     });
+    // Abschlagsrechnung auf Englisch: Belegart in Betreff und Anhang aus der Variante, nicht „Invoice“ (#2400)
+    const partial = await invoices.finalizeInvoice(
+      actor,
+      (
+        await invoices.createDraft(actor, {
+          contactId: english.id,
+          issueDate: "2026-09-12",
+          serviceFrom: null,
+          serviceTo: null,
+          paymentTermDays: 14,
+          format: "zugferd",
+          note: "",
+          taxTreatment: "drittland",
+          language: "en",
+          variant: "abschlag",
+          lines: [{ description: "1st instalment", quantity: 1000, unit: "Psch.", unitPrice: 30_000, taxRate: 0 }],
+        })
+      ).id,
+      kleinunternehmerStand,
+    );
+    expect(await invoiceMail.invoiceMailDraft(partial.id)).toMatchObject({
+      subject: `Partial invoice ${partial.number} from Testfirma`,
+      attachments: [`Partial-invoice-${partial.number}.pdf`],
+    });
     // Deutsche Rechnungen nutzen weiter die eigene Vorlage
     expect((await invoiceMail.invoiceMailDraft(invoiceId)).subject).toBe("Rechnung 2026-001 für Nordwerk Software GmbH");
   });
