@@ -77,6 +77,21 @@ describe.skipIf(!testDatabaseUrl)("storeBatch (Postgres)", () => {
 
   const speichere = (input: ReturnType<typeof abruf>) => db.db.transaction((t) => importBatch.storeBatch(t, input, null));
 
+  it("übernimmt nach der Quellenbindung aus einer Datei nur die Umsätze vor dem Stichtag, der Folgeabruf dupliziert nichts", async () => {
+    const konto = neuesKonto();
+    const start = await speichere(abruf(konto, []));
+    const { importStatementFile } = await import("./csv-zuordnung.ts");
+    const header = '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"';
+    const zeilen = ["30.09.26", "01.10.26", "02.11.26"].map(
+      (datum) => `"${datum}";"${datum}";"Gebucht";"Musterfirma";"Telekom";"Aus Datei";"Ausgang";"";"-10,00";"";"";""`,
+    );
+    const bytes = new TextEncoder().encode([`"Girokonto";"${konto.iban}"`, '""', '"Kontostand vom 02.11.2026:";"70,00 €"', '""', header, ...zeilen].join("\n"));
+    const datei = await importStatementFile("test", { bytes, filename: "auszug.csv" }, start.accountId);
+    await speichere(abruf(konto, [tx("NOV-2", "2026-11-02", "10.00")], { from: "2026-11-01", to: "2026-11-30" }));
+    expect(await umsaetze(konto.iban)).toHaveLength(2);
+    expect(datei).toMatchObject({ added: 1, skipped: 0, abrufAusgelassen: { anzahl: 2, von: "2026-10-01", bis: "2026-11-02", stichtag: "2026-10-01" } });
+  });
+
   async function umsaetze(iban: string) {
     return sql<{ amount: number; bank_reference: string | null }[]>`
       select t.amount, t.bank_reference from bank_transactions t join bank_accounts a on a.id = t.bank_account_id
