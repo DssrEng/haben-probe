@@ -27,22 +27,22 @@ export function VorschauKnopf({ bild, name, onOeffnen }: { bild: string | null; 
  * aus der Liste (`ids`), etwa durch „Zurück“ im Browser, ist das Fenster zu und kommt nicht von selbst wieder.
  */
 export function useVorschauFenster(ids: string[]) {
-  const [offen, setOffen] = useState<string | null>(null);
-  if (offen !== null && !ids.includes(offen)) setOffen(null);
+  const [zustand, setZustand] = useState<{ id: string; lauf: number } | null>(null);
+  if (zustand !== null && !ids.includes(zustand.id)) setZustand(null);
   const ausloeser = useRef<HTMLButtonElement | null>(null);
   // Jedes Öffnen bekommt einen neuen Dialog, wie in DocumentPreview: Der alte fährt vielleicht noch hinaus
-  const [lauf, setLauf] = useState(0);
+  const zaehler = useRef(0);
+  const lauf = zustand?.lauf ?? 0;
   return {
-    offen,
+    offen: zustand?.id ?? null,
     lauf,
     oeffnen: (id: string, knopf: HTMLButtonElement) => {
       ausloeser.current = knopf;
-      setLauf((n) => n + 1);
-      setOffen(id);
+      setZustand({ id, lauf: ++zaehler.current });
     },
-    zeigen: setOffen,
+    zeigen: (id: string) => setZustand((akt) => (akt ? { ...akt, id } : null)),
     fokusZurueck: () => ausloeser.current?.focus(),
-    schliessen: () => setOffen(null),
+    schliessen: () => setZustand((akt) => (akt?.lauf === lauf ? null : akt)),
   };
 }
 
