@@ -62,7 +62,13 @@ function bestaetigungFuer(
   const art = direkt ?? gelernt;
   if (!art || art.requiresCounterpart) return null;
   if (art.kind === "kategorie") {
-    return art.kategorie ? { input: { kind: "kategorie", transactionId, amount, kategorie: art.kategorie }, text: kategorieText(art.kategorie) } : null;
+    // Das gelernte eigene Aufwandskonto (#270) ging sonst unterwegs verloren: Die Buchung braucht die ID, nicht die Angabe
+    if (!art.kategorie) return null;
+    const { kategorie, steuersatz, ownAccount } = art.kategorie;
+    return {
+      input: { kind: "kategorie", transactionId, amount, kategorie: { kategorie, steuersatz, ownAccountId: ownAccount?.id } },
+      text: kategorieText(art.kategorie),
+    };
   }
   const kind = EINFACHE_ARTEN.find((k) => k === art.kind);
   if (!kind) return null;

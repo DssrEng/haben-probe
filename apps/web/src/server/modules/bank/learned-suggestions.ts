@@ -23,26 +23,46 @@ async function allocationHistory(by: "iban" | "name", keys: string[]): Promise<H
     kind: string;
     category: string | null;
     tax_rate: number | null;
+    own_account_id: string | null;
+    own_account: string | null;
+    own_account_name: string | null;
+    own_parent_category: string | null;
+    own_archived_at: string | null;
     count: string;
     last: string;
     total: string;
   }>(sql`
     with h as (
-      select ${key} || '|' || sign(t.amount)::int as key, a.kind, a.category, a.tax_rate, t.id, t.booking_date,
+      select ${key} || '|' || sign(t.amount)::int as key, a.kind, a.category, a.tax_rate, a.own_account_id,
+             oa.account as own_account, oa.name as own_account_name, oa.parent_category as own_parent_category,
+             oa.archived_at::text as own_archived_at, t.id, t.booking_date,
              sign(a.amount) = sign(t.amount) as same
         from allocations a join bank_transactions t on t.id = a.transaction_id
+        left join own_accounts oa on oa.id = a.own_account_id
        where a.reverses_id is null
          and not exists (select 1 from allocations r where r.reverses_id = a.id)
          and ${key} in ${keys}
     ),
     totals as (select key, count(distinct id) as total from h group by key)
-    select h.key, h.kind, h.category, h.tax_rate, count(distinct h.id) as count, max(h.booking_date)::text as last, totals.total
+    select h.key, h.kind, h.category, h.tax_rate, h.own_account_id, h.own_account, h.own_account_name,
+           h.own_parent_category, h.own_archived_at, count(distinct h.id) as count, max(h.booking_date)::text as last, totals.total
       from h join totals on totals.key = h.key
      where h.same
-     group by h.key, h.kind, h.category, h.tax_rate, totals.total`);
+     group by h.key, h.kind, h.category, h.tax_rate, h.own_account_id, h.own_account, h.own_account_name,
+              h.own_parent_category, h.own_archived_at, totals.total`);
   for (const r of rows) {
     const entry = result.get(r.key) ?? { kinds: [], total: Number(r.total) };
-    const kategorie = r.category !== null && r.tax_rate !== null ? { kategorie: r.category as DirektKategorie, steuersatz: r.tax_rate } : undefined;
+    // Ein eigenes Aufwandskonto (#270), das inzwischen archiviert ist, lässt den ganzen Vorschlag wegfallen; auf das
+    // Konto der Kategorie zurückzufallen wäre eine andere Buchung als die gelernte
+    if (r.own_account_id !== null && (r.own_archived_at !== null || r.own_account === null)) continue;
+    const ownAccount =
+      r.own_account_id === null
+        ? undefined
+        : { id: r.own_account_id, account: r.own_account!, name: r.own_account_name ?? "", parentCategory: r.own_parent_category ?? "" };
+    const kategorie =
+      r.category !== null && r.tax_rate !== null
+        ? { kategorie: r.category as DirektKategorie, steuersatz: r.tax_rate, ...(ownAccount ? { ownAccount } : {}) }
+        : undefined;
     entry.kinds.push({ value: kategorie ? { kind: r.kind, kategorie } : { kind: r.kind }, count: Number(r.count), last: r.last });
     result.set(r.key, entry);
   }

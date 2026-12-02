@@ -2794,6 +2794,13 @@
       "when": 1796197635341,
       "tag": "0398_sevdesk_tags_verlauf_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1796200870687,
+      "tag": "0399_allocations_own_account",
+      "breakpoints": true
     }
   ]
 }
