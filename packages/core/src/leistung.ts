@@ -1,4 +1,4 @@
-import { lineAmount, type Millis } from "./invoice.ts";
+import { lineAmount, type Millis, type UnitLabel } from "./invoice.ts";
 import { roundHalfAwayFromZero, type Cents } from "./money.ts";
 
 /*
@@ -31,6 +31,9 @@ export function parseDuration(input: string): number | null {
 export function formatDuration(minutes: number): string {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 }
+
+/** Einheit der Positionen aus „Abrechnen“; der Abgleich mit dem Stundennachweis zählt nur Positionen in ihr */
+export const SERVICE_UNIT: UnitLabel = "Std.";
 
 /** Minuten als Menge in Tausendstel Stunden, wie die Position „Leistungen“ sie hat: 100 → 1667 */
 export function minutesToMillis(minutes: number): Millis {
@@ -155,7 +158,7 @@ export function timesheetMismatches(
     .map(([rateCents, minutes]) => ({
       rateCents,
       entries: minutesToMillis(minutes),
-      invoiced: lines.filter((l) => l.unit === "Std." && l.unitPrice === rateCents).reduce((sum, l) => sum + l.quantity, 0),
+      invoiced: lines.filter((l) => l.unit === SERVICE_UNIT && l.unitPrice === rateCents).reduce((sum, l) => sum + l.quantity, 0),
     }))
     .filter((m) => m.entries !== m.invoiced);
 }
