@@ -347,6 +347,39 @@ test("Auswahl Umsatzsteuer: Fokusring am aktiven Eintrag nur per Tastatur, mit d
   await field.press("Escape");
 });
 
+test("Auswahl Umsatzsteuer: Nach dem Öffnen per Klick ist der gewählte Eintrag ungetönt, ab der ersten Taste getönt mit Ring", async () => {
+  await newDraft(editors[0]);
+  const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const optionList = page.getByRole("listbox", { name: "Umsatzsteuer Einträge", exact: true });
+  const look = async (row?: Locator) =>
+    (row ?? page.locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`)).evaluate((el) => {
+      const style = getComputedStyle(el.closest(".combobox-option")!);
+      return { background: style.backgroundColor, outline: style.outlineStyle };
+    });
+  const untinted = "rgba(0, 0, 0, 0)";
+  // Per Klick geöffnet steht die Liste beim gewählten Eintrag: Haken und Fettdruck zeigen ihn, keine Tönung wie in der Combobox
+  await field.click();
+  await expect(optionList).toBeVisible();
+  const selectedRow = optionList.locator(".combobox-option.selected");
+  await expect(selectedRow).toHaveClass(/\bactive\b/);
+  expect(await look(selectedRow)).toEqual({ background: untinted, outline: "none" });
+  // Die erste Taste tönt den aktiven Eintrag und gibt ihm den Fokusring
+  await field.press("ArrowDown");
+  const keyboard = await look();
+  expect(keyboard.background).not.toBe(untinted);
+  expect(keyboard.outline).toBe("solid");
+  // Die Fläche beim Überfahren bleibt
+  const hovered = optionList.locator(".combobox-option").filter({ hasText: TAX_TREATMENTS.steuerfrei.label });
+  await hovered.hover();
+  expect((await look(hovered)).background).not.toBe(untinted);
+  await field.press("Escape");
+  // Per Tastatur geöffnet: getönt wie bisher
+  await field.press("ArrowDown");
+  await expect(optionList).toBeVisible();
+  expect((await look()).background).not.toBe(untinted);
+  await field.press("Escape");
+});
+
 test("Combobox Kunde: Fokusring am aktiven Treffer nur per Tastatur, nicht nach dem Öffnen per Klick", async () => {
   await newDraft(editors[0]);
   const field = page.getByRole("combobox", { name: "Kunde", exact: true });
