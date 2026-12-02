@@ -29,7 +29,8 @@ export async function importAccount(tx: Tx, statement: ParsedStatement, filename
       );
     }
     // Und nur in das Konto des Dienstleisters, von dem er stammt: ein Shopify-Export nicht ins PayPal-Konto. Ein Konto
-    // „Anderer Zahlungsdienstleister“ nimmt jeden an, damit ältere Konten ohne eigenen Anbieter importfähig bleiben.
+    // „Anderer Zahlungsdienstleister“ nimmt jeden an (außer der Amazon-Abrechnung, die ihren Marktplatz prüft), damit ältere
+    // Konten ohne eigenen Anbieter importfähig bleiben.
     const fileProvider = PSP_FORMAT_PROVIDER[statement.format];
     if (fileProvider && account.provider && account.provider !== "sonstige" && account.provider !== fileProvider) {
       const label = PAYMENT_PROVIDERS[fileProvider].label;
