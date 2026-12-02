@@ -104,6 +104,17 @@ describe.skipIf(!testDatabaseUrl)("Belegte USt-Erstattungszinsen nachrichtlich i
     expect(await figures(2027)).toEqual({ z12: -25, z13: -25, z16: 0, z18: 0, gewinn: -25, gesamtumsatz: 0 });
   });
 
+  it("weist belegten Schadenersatz auch in der Kleinunternehmer-EÜR 2024 nachrichtlich aus", async () => {
+    const f = await fixture();
+    await sql`update company set journal_ab=2024`;
+    const transactionId = await f.transaction(25, "2024-12-30");
+    await bank.allocate("ku-z13-test", { kind: "kategorie", transactionId, amount: 25, kategorie: { kategorie: "nichtSteuerbar", steuersatz: 0 } });
+    const euer = await annual.euerYear(2024);
+    expect(euer.figures.kleinunternehmer).toBe(25);
+    expect(euer.figures.kleinunternehmerAbzuege).toBe(25);
+    expect(euer.gewinn).toBe(25);
+  });
+
   it("berücksichtigt die Aufhebung vor einem Bankbuchungstag im Folgejahr auch in Zeile 13", async () => {
     const { today } = await import("../../today.ts");
     const reversalDate = today();
