@@ -9,9 +9,12 @@ import { SevdeskApiError, SevdeskClient } from "./client.ts";
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
-/** 150 Belege; über Seiten zu 100 fehlt Nr. 100, Nr. 101 steht doppelt. Eine Seite über alles ist vollständig. */
-function wackelndeListe(options: { total?: boolean; ganzeListe?: number } = {}) {
-  const alle = Array.from({ length: 150 }, (_, i) => ({ id: String(i + 1), voucherDate: "2026-05-12" }));
+/**
+ * Belege mit gleichem Datum; über Seiten zu 100 fehlt Nr. 100, Nr. 101 steht doppelt. Seiten anderer Größe sind
+ * vollständig. `nieDa`: ein Beleg, den keine Seite liefert, obwohl `total` ihn zählt.
+ */
+function wackelndeListe(options: { total?: boolean; anzahl?: number; nieDa?: string } = {}) {
+  const alle = Array.from({ length: options.anzahl ?? 150 }, (_, i) => ({ id: String(i + 1), voucherDate: "2026-05-12" }));
   const calls: URL[] = [];
   const fetchFn = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
@@ -19,9 +22,9 @@ function wackelndeListe(options: { total?: boolean; ganzeListe?: number } = {}) 
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const limit = Number(url.searchParams.get("limit"));
     const total = url.searchParams.get("countAll") === "true" && options.total !== false ? { total: alle.length } : {};
-    if (limit >= alle.length) return json({ objects: alle.slice(0, options.ganzeListe ?? alle.length), ...total });
-    const seite = alle.slice(offset, offset + limit);
-    if (offset === 0) seite[99] = alle[100]!;
+    if (limit > 1000) return new Response("limit zu groß", { status: 400 });
+    const seite = alle.slice(offset, offset + limit).filter((v) => v.id !== options.nieDa);
+    if (limit === 100 && offset === 0) seite[99] = alle[100]!;
     return json({ objects: seite, ...total });
   }) as typeof fetch;
   const client = new SevdeskClient({ apiKey: "token", fetch: fetchFn, minIntervalMs: 0, sleep: async () => {} });
@@ -35,14 +38,20 @@ async function ids(gen: AsyncGenerator<{ id: string | number }>): Promise<string
 }
 
 describe("SevdeskClient: Seiten bei gleichem Sortierwert", () => {
-  it("holt fehlende Einträge mit einer Abfrage über die ganze Liste nach", async () => {
+  it("holt fehlende Einträge mit Seiten anderer Größe nach", async () => {
     const { client, calls } = wackelndeListe();
     const gefunden = await ids(client.vouchers());
     expect(gefunden).toHaveLength(150);
     expect(new Set(gefunden).size).toBe(150);
     expect(gefunden).toContain("100");
     expect(calls[0]!.searchParams.get("countAll")).toBe("true");
-    expect(calls.at(-1)!.searchParams.get("limit")).toBe("150");
+    expect(calls.at(-1)!.searchParams.get("limit")).toBe("1000");
+  });
+
+  it("fragt auch bei mehr als 1000 Einträgen höchstens 1000 je Anfrage ab", async () => {
+    const { client, calls } = wackelndeListe({ anzahl: 2500 });
+    expect(new Set(await ids(client.vouchers())).size).toBe(2500);
+    expect(Math.max(...calls.map((c) => Number(c.searchParams.get("limit"))))).toBe(1000);
   });
 
   it("fragt nicht nach, wenn die Seiten alles enthalten", async () => {
@@ -59,15 +68,43 @@ describe("SevdeskClient: Seiten bei gleichem Sortierwert", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("ohne total wie bisher: keine Nachfrage", async () => {
-    const { client, calls } = wackelndeListe({ total: false });
-    expect(await ids(client.vouchers())).toHaveLength(149);
-    expect(calls).toHaveLength(2);
+  it("ohne total: ein doppelter Eintrag bricht ab, weil dann einer fehlen kann", async () => {
+    await expect(ids(wackelndeListe({ total: false }).client.vouchers())).rejects.toThrow(/doppelt, sevDesk nennt keine Gesamtzahl/);
   });
 
-  it("bricht ab, statt still Einträge zu verlieren, wenn auch die ganze Liste nicht vollständig kommt", async () => {
-    const { client } = wackelndeListe({ ganzeListe: 120 });
+  it("bricht ab, statt still Einträge zu verlieren, wenn auch weitere Durchläufe nicht alle bringen", async () => {
+    const { client } = wackelndeListe({ nieDa: "42" });
     await expect(ids(client.vouchers())).rejects.toThrow(SevdeskApiError);
-    await expect(ids(wackelndeListe({ ganzeListe: 120 }).client.vouchers())).rejects.toThrow(/120 von 150/);
+    await expect(ids(wackelndeListe({ nieDa: "42" }).client.vouchers())).rejects.toThrow(/149 von 150/);
+  });
+
+  it("zählt eindeutige Einträge: eine volle Seite mit einem doppelten ist nicht vollständig", async () => {
+    // Jede Seitengröße liefert einen doppelten statt Nr. 7
+    const alle = Array.from({ length: 50 }, (_, i) => ({ id: String(i + 1) }));
+    const fetchFn = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const offset = Number(url.searchParams.get("offset"));
+      const seite = alle.slice(offset, offset + Number(url.searchParams.get("limit"))).map((v) => (v.id === "7" ? alle[7]! : v));
+      return json({ objects: seite, total: alle.length });
+    }) as typeof fetch;
+    const client = new SevdeskClient({ apiKey: "token", fetch: fetchFn, minIntervalMs: 0, sleep: async () => {} });
+    await expect(ids(client.vouchers())).rejects.toThrow(/49 von 50/);
+  });
+
+  it("nimmt einen Eintrag mit, der während des Abrufs dazukommt", async () => {
+    const alle = Array.from({ length: 150 }, (_, i) => ({ id: String(i + 1) }));
+    let anfragen = 0;
+    const fetchFn = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      anfragen += 1;
+      // Nach der ersten Seite kommt ein Beleg dazu; die zweite Seite zu 100 verliert Nr. 150
+      if (anfragen === 2) alle.push({ id: "151" });
+      const offset = Number(url.searchParams.get("offset"));
+      const limit = Number(url.searchParams.get("limit"));
+      const seite = alle.slice(offset, offset + limit).filter((v) => !(limit === 100 && v.id === "150"));
+      return json({ objects: seite, ...(url.searchParams.get("countAll") ? { total: alle.length } : {}) });
+    }) as typeof fetch;
+    const client = new SevdeskClient({ apiKey: "token", fetch: fetchFn, minIntervalMs: 0, sleep: async () => {} });
+    expect(new Set(await ids(client.vouchers())).size).toBe(151);
   });
 });
