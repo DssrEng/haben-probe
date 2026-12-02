@@ -92,8 +92,11 @@ export function einheitenAus(zeilen: readonly Zeile[], blocks: readonly ListBloc
   return { einheiten, einheitVon };
 }
 
-/** Wo Block i in seiner Gruppe steht, für den Rahmen um die Gruppe (#2343); null außerhalb einer Gruppe */
-export type GruppenLage = "anfang" | "mitte" | "ende" | null;
+/**
+ * Wo Block i in seiner Gruppe steht, für den Rahmen um die Gruppe (#2343); null außerhalb einer Gruppe. „ganz“: Der Block
+ * ist die ganze Gruppe, so beim Ziehen an einer Überschrift (useSortableList, einheiten).
+ */
+export type GruppenLage = "anfang" | "mitte" | "ende" | "ganz" | null;
 
 export function gruppenLagen(zeilen: readonly Zeile[], blocks: readonly ListBlock[]): GruppenLage[] {
   const { einheiten, einheitVon } = einheitenAus(zeilen, blocks);
@@ -101,8 +104,9 @@ export function gruppenLagen(zeilen: readonly Zeile[], blocks: readonly ListBloc
     const einheit = einheiten[einheitVon[i]!]!;
     const erste = zeilen[einheit.start]!;
     if (erste.art !== "ueberschrift" || erste.leer) return null;
-    if (block.start === einheit.start) return "anfang";
-    return block.start + block.length === einheit.start + einheit.length ? "ende" : "mitte";
+    const amEnde = block.start + block.length === einheit.start + einheit.length;
+    if (block.start === einheit.start) return amEnde ? "ganz" : "anfang";
+    return amEnde ? "ende" : "mitte";
   });
 }
 
