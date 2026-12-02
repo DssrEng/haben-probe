@@ -1345,7 +1345,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-row.line-group-head, .line-row.line-subtotal-row { padding-block: 0; }
 .sortable-block.gruppe { padding-inline: 12px; border-inline: 1px solid var(--line-strong); }
 .sortable-block.gruppe:not(.gruppe-anfang) { margin-top: -12px; padding-top: 12px; }
-.sortable-block.gruppe-anfang { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-strong); border-radius: 12px 12px 0 0; }
+.sortable-block.gruppe-anfang { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-strong); border-radius: 12px 12px 0 0; padding-bottom: 12px; background: var(--accent-soft); }
 .sortable-block.gruppe-ende { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line-strong); border-radius: 0 0 12px 12px; }
 .line-row > .line-kind-tag { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); }
 .line-row:is(.line-optional, .line-alternative) > .line-net { font-style: italic; color: var(--muted); text-align: right; }
