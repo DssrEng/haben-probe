@@ -34,6 +34,7 @@ const exportZip = (jahr: number, stapelDateien: Record<string, Uint8Array>) =>
 
 describe.skipIf(!testDatabaseUrl)("sevDesk-Export: Nebenstapel – Review (Postgres)", () => {
   let sev: typeof import("./sevdesk-export.ts");
+  let archive: typeof import("./archive.ts");
   let stichtag: typeof import("../auswertungen/index.ts");
   let eroeffnung: typeof import("./datev-eroeffnung.ts");
   let dbModule: typeof import("../../db/index.ts");
@@ -42,13 +43,14 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Export: Nebenstapel – Review (Postg
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    [sev, stichtag, eroeffnung, dbModule] = await Promise.all([
+    [sev, archive, stichtag, eroeffnung, dbModule] = await Promise.all([
       import("./sevdesk-export.ts"),
+      import("./archive.ts"),
       import("../auswertungen/index.ts"),
       import("./datev-eroeffnung.ts"),
       import("../../db/index.ts"),
     ]);
-  }, 60_000);
+  }, 120_000);
 
   afterAll(async () => {
     await sql?.end();
@@ -82,5 +84,49 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Export: Nebenstapel – Review (Postg
     expect(await stichtag.lastStapelYear(dbModule.db)).toBe(2024);
     expect(await stichtag.legacyTakeoverCutoff()).toMatchObject({ date: "2024-12-31", bookingDate: "2025-01-01" });
     expect(await eroeffnung.datevEroeffnung("2025-06-01")).toMatchObject({ schlussjahr: 2024, year: 2025, date: "2025-01-01" });
+  });
+
+  it("Analyse mit zwei Nebenstapeln: ein vorhandener Nebenstapel sperrt den zweiten nicht und nennt bei belegtem Hauptstapel die Archivdatei", async () => {
+    const neben2023 = stapel(2023, differenz.replace(";ER-2024-7;", ";ER-2024-1;"));
+    const neben2025 = stapel(2025, differenz);
+    await archive.addArchiveFile(actor, {
+      bytes: neben2023,
+      filename: "EXTF_Buchungsstapel_20230101_bis_20231231.csv",
+      kind: "datev",
+      year: 2023,
+    });
+
+    const analyse = await sev.analyseSevdeskExport(
+      exportZip(2024, {
+        "EXTF_Buchungsstapel_20240101_bis_20241231.csv": stapel(2024, rechnung!, ausgabe!),
+        "abweichende Wirtschaftsjahre/2023/EXTF_Buchungsstapel_20230101_bis_20231231.csv": neben2023,
+        [NEBENSTAPEL_2025]: neben2025,
+      }),
+      "BITTE-ENTPACKEN_Buchungsstapel_2024.zip",
+    );
+    expect(analyse.stacks).toEqual([
+      expect.objectContaining({ name: "EXTF_Buchungsstapel_20240101_bis_20241231.csv", state: "neu" }),
+      expect.objectContaining({ name: "abweichende Wirtschaftsjahre/2023/EXTF_Buchungsstapel_20230101_bis_20231231.csv", state: "vorhanden" }),
+      expect.objectContaining({ name: NEBENSTAPEL_2025, state: "neu" }),
+    ]);
+
+    // Hauptstapel schon unter anderem Namen im Archiv: Nebenstapel nennt die Archivdatei als other
+    await archive.addArchiveFile(actor, {
+      bytes: stapel(2024, rechnung!),
+      filename: "eigen_2024.csv",
+      kind: "datev",
+      year: 2024,
+    });
+    const belegt = await sev.analyseSevdeskExport(
+      exportZip(2024, {
+        "EXTF_Buchungsstapel_20240101_bis_20241231.csv": stapel(2024, rechnung!, ausgabe!),
+        [NEBENSTAPEL_2025]: neben2025,
+      }),
+      "BITTE-ENTPACKEN_Buchungsstapel_2024_neu.zip",
+    );
+    expect(belegt.stacks).toEqual([
+      expect.objectContaining({ state: "zeitraum", other: "eigen_2024.csv" }),
+      expect.objectContaining({ state: "zeitraum", other: "eigen_2024.csv" }),
+    ]);
   });
 });
