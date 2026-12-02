@@ -1451,14 +1451,10 @@ test("Direkt buchen auf ein eigenes Aufwandskonto: die Auswahl nennt Nummer und 
   try {
     const [{ kontenrahmen }] = await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`;
     const nummer = kontenrahmen === "SKR03" ? "4950" : "6950";
+    // Das Anlegen eigener Konten ist in belege-steuern-belege.spec.ts im Browser geprüft; hier zählt der Bankdialog
     await sql`delete from own_accounts where account = ${nummer}`;
-    await go("/einstellungen?bereich=konten");
-    const neu = page.getByRole("region", { name: "Eigene Konten", exact: true }).getByRole("form", { name: "Neues Konto" });
-    await neu.getByLabel("Elternkategorie").selectOption("telefon");
-    await neu.getByLabel("Kontonummer").fill(nummer);
-    await neu.getByLabel("Name", { exact: true }).fill("Werkstattbedarf");
-    await neu.getByRole("button", { name: "Konto anlegen" }).click();
-    await expect(page.getByText(`Konto ${nummer} angelegt.`)).toBeVisible();
+    await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
+      values (${kontenrahmen}, ${nummer}, 'Werkstattbedarf', 'telefon', 'e2e')`;
 
     const zeile = (empfaenger: string, zweck: string, betrag: string) =>
       [dkb(day(0)), dkb(day(0)), "Gebucht", empfaenger, empfaenger, zweck]
