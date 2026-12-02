@@ -3847,6 +3847,22 @@
       "definitionHash": "3283b2b35052416b48b0c0f424a4d1f51d8e82a70e0a996572d039d1b1a60238"
     },
     {
+      "name": "public.haben_bank_duplicate_import_blocked(left_id uuid, right_id uuid, manuell boolean)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e36f699cc6dd34b8ade47a1164916e35ef4f7d10276e847dd6456faf86a9490d",
+      "definitionHash": "6a619ea605b9d7a4e253c51e53a3b27f9c77c53b0cfcf0d6ecdc7ea9e3d37a0e"
+    },
+    {
+      "name": "public.haben_bank_duplicate_offen_block_reason(candidate_id uuid, original_id uuid, manuell boolean)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "13333817d3c3aef91c34491e821046098eb3341f0335c2d9bc83bd3377cf989a",
+      "definitionHash": "d41296c254bdff5a56f843ddc182e114e2e73eb13b79c7bec1f245e0f188e605"
+    },
+    {
       "name": "public.haben_bank_neutralized(tx_id uuid)",
       "config": [],
       "language": "sql",
@@ -3923,8 +3939,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "e783f0fafaf3c8ca0277df6864275e5d707d9cec36773d258e2c95c15a372d35",
-      "definitionHash": "0294086b6a6fbd5be7584274ff7b628e64fe14bac5a2e4fd08af50048fdcccc5"
+      "sourceHash": "28c17c5567333b1507be840d10a6f62a6e9d8e7c4352d01fa4b53be74dc528f1",
+      "definitionHash": "7787b169498c01bf814d9793782ab923e02c1e5e15e5eef563addcc388f2c4de"
     },
     {
       "name": "public.haben_check_bank_neutralization()",
@@ -4019,8 +4035,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "82a3702fd21c6bfb24c495640fbebb20c23c788b3d846d7a35b5dc6bbcc69b6c",
-      "definitionHash": "e4e73bb28bfb9456f22a45d438a27a1dca1ac993cc68227db378071223a8a699"
+      "sourceHash": "059c2bf9e8e0d4bd03f151c6a12350564e7d03c11cd8f399afa7f292974fa277",
+      "definitionHash": "b161f4bd2deb27524d4a4d7bddfbc9fbcc4c8140d10e2a472cb2c9691b113244"
     },
     {
       "name": "public.haben_check_password_reset_link()",
