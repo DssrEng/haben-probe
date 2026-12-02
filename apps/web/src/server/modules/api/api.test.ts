@@ -456,6 +456,45 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         const patched = await call(t, "PATCH", `/rechnungen/${invoice.id}`, { contactId: b });
         expect(patched.json).toMatchObject({ contactId: b, sepaMandateId: mandatB });
       });
+
+      it("idempotenter Wiederholungsaufruf mit externalSource/externalId liefert 200 auch nach Mandatsänderung", async () => {
+        const t = await token(["rechnungen:entwuerfe", "kontakte:schreiben"]);
+        const contactId = await kontakt(t);
+        await mandat(contactId, "MANDAT-IDEM-1");
+        const payload = draft({ contactId, paymentMethod: "lastschrift", externalSource: "shop", externalId: "order-42" });
+        const first = await call(t, "POST", "/rechnungen", payload);
+        expect(first.status).toBe(201);
+        await mandat(contactId, "MANDAT-IDEM-2", { signedOn: `${year - 1}-02-01` });
+        const second = await call(t, "POST", "/rechnungen", payload);
+        expect(second.status).toBe(200);
+        expect(second.json!.id).toBe(first.json!.id);
+      });
+
+      it("lässt Standard-Skonto bei POST weg und räumt bestehendes Skonto bei PATCH auf Lastschrift leer", async () => {
+        const t = await token(["rechnungen:entwuerfe", "kontakte:schreiben"]);
+        const contactId = (
+          await call(t, "POST", "/kontakte", {
+            name: "Skonto-Kundin",
+            strasse: "Teststraße 1",
+            plz: "93047",
+            ort: "Regensburg",
+            skonto: [{ days: 7, percent: 200 }],
+          })
+        ).json!.id as string;
+        await mandat(contactId, "MANDAT-SKONTO");
+
+        const direct = await call(t, "POST", "/rechnungen", draft({ contactId, paymentMethod: "lastschrift" }));
+        expect(direct.status).toBe(201);
+        expect(direct.json).toMatchObject({ paymentMethod: "lastschrift", skonto: [] });
+
+        const transfer = await call(t, "POST", "/rechnungen", draft({ contactId, paymentMethod: "ueberweisung" }));
+        expect(transfer.status).toBe(201);
+        expect(transfer.json!.skonto).toEqual([{ days: 7, percent: 200 }]);
+
+        const switched = await call(t, "PATCH", `/rechnungen/${transfer.json!.id}`, { paymentMethod: "lastschrift" });
+        expect(switched.status).toBe(200);
+        expect(switched.json).toMatchObject({ paymentMethod: "lastschrift", skonto: [] });
+      });
     });
 
     it("liest und schreibt Bestell-, Auftrags- und Lieferscheinnummer; PATCH ohne sie behält sie (#389)", async () => {
