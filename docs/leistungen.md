@@ -24,7 +24,7 @@ Eine Buchung entsteht aus einem Eintrag nicht: Er ist die Grundlage, aus der die
 | Nicht abrechenbar | Erfasst, kommt aber nie in einen Rechnungsentwurf, etwa interne Zeit. Der Eintrag zählt in der Liste mit seiner Dauer, aber ohne Betrag. |
 | Projekt | Optional, freier Text zum Gruppieren und Filtern. Haben hat keine Projektverwaltung: keine Budgets und keine eigenen Sätze je Projekt, siehe [Roadmap](roadmap.md#bewusst-nicht). |
 | Stundensatz | Optional. Ohne Angabe nimmt Haben den Satz des Kunden, siehe unten. |
-| Tätigkeit | Optional. Steht später auf der Rechnung. |
+| Tätigkeit | Optional. Steht später im [Stundennachweis](#stundennachweis) zur Rechnung. |
 
 Die Liste zeigt die neuesten Arbeitstage zuerst und lässt sich nach Kunde, Zeitraum, Projekt und Tätigkeit eingrenzen; Projekt und Tätigkeit suchen einen Teil des Textes, ohne auf Groß- und Kleinschreibung zu achten. Je Eintrag stehen Kunde und Tätigkeit in einer Zeile, darunter Projekt und „nicht abrechenbar“; weicht die abrechenbare Dauer ab, steht sie als „abr.“ unter der Dauer. Unter der Liste stehen Anzahl, Stunden und Summe der Einträge im Filter; ein Eintrag ohne Stundensatz zählt in der Summe nicht mit. Einträge lassen sich ändern und löschen, solange sie auf keiner Rechnung stehen; sonst fehlen die Knöpfe. Jede Änderung steht im Änderungsprotokoll. Der Filter **Stand** zeigt offene, abgerechnete und nicht abrechenbare Einträge. Bei [eingeschaltetem Bereich](einrichtung.md#bereiche-ausblenden) erreichst du die Einträge eines Kunden auch von seiner Kontaktseite mit **Zeiteinträge** ([Kontakte](kontakte.md#rechnungen-und-belege-am-kontakt)).
 
