@@ -119,6 +119,30 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
     expect((await invoices.finalizeIssues(id)).join(" ")).toMatch(/Für den Stundennachweis ist kein Platz: höchstens 10 Anhänge je Rechnung/);
   });
 
+  it("ohne Leistungseinträge braucht es keinen Platz: zehn Anhänge von Hand hindern das Festschreiben nicht", async () => {
+    const draft = await invoices.createDraft(actor, {
+      ...(await invoices.newDraftDefaults(heute)),
+      contactId: kunde,
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Std.", unitPrice: 9500, taxRate: 0 }],
+    });
+    for (let i = 0; i < 10; i++) {
+      const pdf = Buffer.from(`%PDF-1.4\n% Anhang ${i}\n%%EOF\n`);
+      await attachments.addInvoiceAttachment(actor, draft.id, { filename: `anhang-${i}.pdf`, bytes: pdf });
+    }
+    expect(await invoices.finalizeIssues(draft.id)).toEqual([]);
+    expect((await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).status).toBe("final");
+    expect(await attachments.listInvoiceAttachments(draft.id)).toHaveLength(10);
+  });
+
+  it("in der Sprache der Rechnung: ein Kunde mit Englisch bekommt den Timesheet", async () => {
+    // Abrechnen übernimmt die Sprache des Kontakts in den Entwurf, der Nachweis die der Rechnung
+    await sql`update contacts set language = 'en' where id = ${kunde}`;
+    const id = await entwurfAusLeistungen();
+    const final = await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+    expect(final.language).toBe("en");
+    expect((await attachments.listInvoiceAttachments(id)).map((a) => a.filename)).toEqual([`Timesheet-${final.number}.pdf`]);
+  });
+
   it("eine Korrektur übernimmt den Nachweis der Rechnung und legt beim Festschreiben keinen zweiten an", async () => {
     const id = await entwurfAusLeistungen();
     await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
