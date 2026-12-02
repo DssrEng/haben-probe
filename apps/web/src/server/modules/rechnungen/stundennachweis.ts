@@ -77,12 +77,24 @@ export async function renderTimesheet(
   return timesheetPdf({ ...letterhead, number, issueDate, currency, ...(language ? { language } : {}), seller, buyer, entries });
 }
 
+type StoredTimesheet = { filename: string; sha256: string; size: number };
+
 /**
- * Hängt den Nachweis an, in der Transaktion des Festschreibens und vor dem Statuswechsel: Danach lehnt die Datenbank
- * neue Anhänge ab (invoice_attachments_locked). Eine Korrektur hat keine eigenen Einträge (sie bleiben an der Rechnung)
- * und übernimmt deren Nachweis mit den übrigen Anhängen (copyInvoiceAttachments).
+ * Legt das PDF des Nachweises im Dateispeicher ab, noch vor dem ersten Schreiben mit Audit-Eintrag: Das Schreiben der
+ * Datei samt fsync hält so die Hash-Kette nicht auf, wie beim Rendern (finalizeDraft). Die Sperre auf den Hash hält bis
+ * zum Ende der Transaktion; scheitert sie, bleibt die Datei unter ihrem Hash liegen, ohne Schaden (add in
+ * attachment-store.ts).
  */
-export async function attachTimesheet(tx: Tx, invoiceId: string, nachweis: { filename: string; pdf: Uint8Array } | null): Promise<void> {
-  if (!nachweis) return;
-  await attachStoredToInvoice(tx, invoiceId, [await storeAttachmentFile(tx, { filename: nachweis.filename, bytes: Buffer.from(nachweis.pdf) })]);
+export async function storeTimesheet(tx: Tx, nachweis: { filename: string; pdf: Uint8Array } | null): Promise<StoredTimesheet | null> {
+  if (!nachweis) return null;
+  return storeAttachmentFile(tx, { filename: nachweis.filename, bytes: Buffer.from(nachweis.pdf) });
+}
+
+/**
+ * Hängt den abgelegten Nachweis an, in der Transaktion des Festschreibens und vor dem Statuswechsel: Danach lehnt die
+ * Datenbank neue Anhänge ab (invoice_attachments_locked). Eine Korrektur hat keine eigenen Einträge (sie bleiben an der
+ * Rechnung) und übernimmt deren Nachweis mit den übrigen Anhängen (copyInvoiceAttachments).
+ */
+export async function attachTimesheet(tx: Tx, invoiceId: string, stored: StoredTimesheet | null): Promise<void> {
+  if (stored) await attachStoredToInvoice(tx, invoiceId, [stored]);
 }
