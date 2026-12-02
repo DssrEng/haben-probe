@@ -309,11 +309,11 @@ Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein e
 ### Kostenstellen
 
 Unter **Einstellungen › Eigene Konten › Kostenstellen** legst du Kennung und Namen an, etwa `KFZ_A` für Fahrzeug A. Die
-Kennung ist auf 36 Zeichen begrenzt und bleibt fest. Einen Namen kannst du ändern. Archivierte Kostenstellen bleiben in
+Kennung hat 1 bis 36 Zeichen (`A–Z`, `0–9`, Unterstrich, Leerzeichen; [DATEV-Buchungsstapel, Felder 37 und 38](https://developer.datev.de/de/file-format/details/datev-format/format-description/booking-batch)) und bleibt fest. Den Namen kannst du ändern. Archivierte Kostenstellen bleiben in
 alten Buchungen sichtbar und stehen für neue Zuordnungen nicht mehr zur Auswahl.
 
 Wähle die Kostenstelle am Eingangsbeleg, je Aufteilungszeile oder an der Anlage. So können zwei Positionen mit demselben
-Sachkonto auf verschiedene Fahrzeuge entfallen. Haben verteilt die ausgewiesene Vorsteuer wie bisher auf die Zeilen.
+Sachkonto auf verschiedene Fahrzeuge entfallen. Haben verteilt die ausgewiesene Vorsteuer anteilig auf die Zeilen.
 Bei einer Rechnung über 119 € mit 19 % Vorsteuer ergeben 60 € und 40 € netto zwei Bruttoteile von 71,40 € und 47,60 €.
 Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenbuchung übernimmt die Kennungen ihrer ursprünglichen Buchung.
 Eigene Kostenstellen stehen im Journal und im DATEV-Buchungsstapel. Die Auswahl im Formular verwendet KOST1.
