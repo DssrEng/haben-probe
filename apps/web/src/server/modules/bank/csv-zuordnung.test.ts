@@ -151,4 +151,26 @@ describe.skipIf(!testDatabaseUrl)("Bank-CSV mit eigener Spaltenzuordnung (Postgr
     );
     await expect(zuordnung.importStatementFile(actor, { bytes: kaputt, filename: "kaputt.csv" }, konto.id)).rejects.toThrow(bank.UnbekannteCsvError);
   });
+
+  it("bestätigt eine Stichtagsausnahme nur mit der beim ersten Import verwendeten Zuordnung", async () => {
+    const konto = await account();
+    await bank.addExternalSource(actor, { accountId: konto.id, provider: "test-provider", externalAccountId: "bank", cutoverDate: "2026-10-01" });
+    const auszug = { filename: "luecke.csv", bytes: new TextEncoder().encode("TagX;TextX;BetragA;BetragB\n2026-10-02;Telekom;-10,00;-99,00\n") };
+    const mapping = (amount: number): BankCsvMapping => ({
+      header: ["TagX", "TextX", "BetragA", "BetragB"],
+      columns: { bookingDate: 0, purpose: 1, amount },
+      amountFormat: "de",
+    });
+    const speichern = (amount: number) => zuordnung.importCsvZuordnung(actor, auszug, { accountId: konto.id, headerRow: 0, mapping: mapping(amount) });
+    const vorher = await speichern(2);
+    const checksum = vorher.abrufAusgelassen?.zuordnungPruefsumme;
+    expect(vorher).toMatchObject({ added: 0, abrufAusgelassen: { anzahl: 1, zuordnungPruefsumme: expect.stringMatching(/^[a-f0-9]{64}$/) } });
+    await speichern(3);
+    await expect(zuordnung.importStatementFile(actor, auszug, konto.id, "trotzdem", checksum)).rejects.toThrow("Spaltenzuordnung hat sich geändert");
+    expect(await sql`select id from bank_transactions where bank_account_id=${konto.id}`).toEqual([]);
+    await speichern(2);
+    const results = await Promise.all([0, 1].map(() => zuordnung.importStatementFile(actor, auszug, konto.id, "trotzdem", checksum)));
+    expect(results.map((result) => result.added).sort()).toEqual([0, 1]);
+    expect(await sql`select amount from bank_transactions where bank_account_id=${konto.id}`).toEqual([{ amount: -1000 }]);
+  });
 });

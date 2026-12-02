@@ -16,6 +16,7 @@ import { db, schema } from "../../db/index.ts";
 import { sha256Of } from "../../storage.ts";
 import { BankError } from "./bank-error.ts";
 import { importStatement, type ImportResult, storeStatement, UnbekannteCsvError } from "./statement-import.ts";
+import type { DateiStichtagModus } from "./datei-stichtag.ts";
 
 /*
  * Bank-CSV, die Haben nicht kennt, über eine Spaltenzuordnung von Hand importieren (#1275). Die Zuordnung hängt am
@@ -62,25 +63,41 @@ async function savedMapping(accountId: string | null): Promise<BankCsvMapping | 
 /** Ergebnis eines Imports; `mitZuordnung`: gelesen mit der Zuordnung am Konto, `zuordnungGespeichert`: sie ist neu oder geändert */
 export type CsvImportResult = ImportResult & { mitZuordnung: boolean; zuordnungGespeichert: boolean };
 
+function zuordnungHash(mapping: BankCsvMapping): string {
+  const werte = [mapping.header, mapping.amountFormat, BANK_CSV_FIELDS.map((feld) => mapping.columns[feld.key] ?? null)];
+  return sha256Of(new TextEncoder().encode(JSON.stringify(werte)));
+}
+
+function zuordnungGeaendert(): BankError {
+  return new BankError("Die Spaltenzuordnung hat sich geändert. Importiere die Datei erneut und prüfe die Umsätze vor der Übernahme.");
+}
+
 /**
  * Importiert eine Kontoauszugsdatei wie `importStatement`. Kennt Haben die Bank nicht, liest es die Datei mit der am
  * Konto gespeicherten Zuordnung, wenn die Kopfzeile passt; sonst meldet `UnbekannteCsvError`, dass sich die Spalten
  * zuordnen lassen.
  */
-export async function importStatementFile(actor: string, file: { bytes: Uint8Array; filename: string }, accountId: string | null): Promise<CsvImportResult> {
+export async function importStatementFile(
+  actor: string,
+  file: { bytes: Uint8Array; filename: string },
+  accountId: string | null,
+  stichtagModus: DateiStichtagModus = "ueberspringen",
+  erwarteteZuordnung?: string,
+): Promise<CsvImportResult> {
   try {
-    return { ...(await importStatement(actor, file, accountId)), mitZuordnung: false, zuordnungGespeichert: false };
+    return { ...(await importStatement(actor, file, accountId, stichtagModus)), mitZuordnung: false, zuordnungGespeichert: false };
   } catch (error) {
     if (!(error instanceof BankError) || detectStatementFormat(file.bytes) !== null) throw error;
     const csv = readBankCsv(file.bytes);
     if ("error" in csv) throw error;
     const mapping = await savedMapping(accountId);
+    if (stichtagModus === "trotzdem" && (!mapping || zuordnungHash(mapping) !== erwarteteZuordnung)) throw zuordnungGeaendert();
     const headerRow = mapping ? findSavedHeader(csv.records, mapping.header) : -1;
     if (!mapping || headerRow < 0) throw new UnbekannteCsvError(`${file.filename}: Haben kennt diese Bank nicht. Ordne die Spalten einmal selbst zu.`);
     // Ergibt mit der gespeicherten Zuordnung keine Zeile einen Umsatz, hilft nur eine neue: wieder anbieten
     const problem = parseMappedStatement(csv.records, headerRow, mapping).problem;
     if (problem) throw new UnbekannteCsvError(`${file.filename}: ${problem}`);
-    return importMapped(actor, file, accountId!, csv, headerRow, mapping);
+    return importMapped(actor, file, accountId!, csv, headerRow, mapping, stichtagModus);
   }
 }
 
@@ -91,17 +108,32 @@ async function importMapped(
   csv: BankCsvFile,
   headerRow: number,
   mapping: BankCsvMapping,
+  stichtagModus: DateiStichtagModus = "ueberspringen",
 ): Promise<CsvImportResult> {
   const result = parseMappedStatement(csv.records, headerRow, mapping);
   if (!result.statement) throw new BankError(`${file.filename}: ${result.problem}`);
   const statement = result.statement;
   return withActor(actor, async (tx) => {
-    const imported = await storeStatement(tx, statement, { filename: file.filename, sha256: sha256Of(file.bytes), csvMapping: mapping }, accountId);
+    const imported = await storeStatement(
+      tx,
+      statement,
+      { filename: file.filename, sha256: sha256Of(file.bytes), csvMapping: mapping },
+      accountId,
+      stichtagModus,
+    );
     // Nur eine neue oder geänderte Zuordnung schreiben: jedes UPDATE steht im Änderungsprotokoll
     const [account] = await tx.select({ csvMapping: schema.bankAccounts.csvMapping }).from(schema.bankAccounts).where(eq(schema.bankAccounts.id, accountId));
     const changed = !account?.csvMapping || !sameMapping(account.csvMapping, mapping);
+    // storeStatement hält die Kontosperre. Bei geändertem Mapping wird die gesamte Übernahme dieser Datei zurückgerollt.
+    if (changed && stichtagModus === "trotzdem") throw zuordnungGeaendert();
     if (changed) await tx.update(schema.bankAccounts).set({ csvMapping: mapping }).where(eq(schema.bankAccounts.id, accountId));
-    return { ...imported, mitZuordnung: true, zuordnungGespeichert: changed };
+    const abruf = imported.abrufAusgelassen;
+    return {
+      ...imported,
+      ...(abruf ? { abrufAusgelassen: { ...abruf, zuordnungPruefsumme: zuordnungHash(mapping) } } : {}),
+      mitZuordnung: true,
+      zuordnungGespeichert: changed,
+    };
   });
 }
 
