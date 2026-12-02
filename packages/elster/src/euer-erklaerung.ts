@@ -1,4 +1,4 @@
-import { formatEuro, type Cents } from "@haben/core";
+import { formatEuro, iabGewinnkorrektur, type Cents } from "@haben/core";
 import { aveuer, type AveuerAnlage } from "./aveuer.ts";
 import { amount, checkEnvelope, envelope, render, vorsatz, type Envelope, type XmlNode } from "./erklaerung.ts";
 import { EUER_AUSGABEN, EUER_EINNAHMEN, EUER_FIELDS, type EuerFigureKey, type EuerFigures } from "./euer-felder.ts";
@@ -38,7 +38,7 @@ export function euerVorzeichenMeldungen(f: EuerFigures, year: number): string[] 
 export function euerTotals(f: EuerFigures): { einnahmen: Cents; ausgaben: Cents; gewinn: Cents } {
   const einnahmen = EUER_EINNAHMEN.reduce((s, k) => s + (f[k] ?? 0), 0);
   const ausgaben = EUER_AUSGABEN.reduce((s, k) => s + (f[k] ?? 0), 0);
-  return { einnahmen, ausgaben, gewinn: einnahmen - ausgaben };
+  return { einnahmen, ausgaben, gewinn: einnahmen - ausgaben + iabGewinnkorrektur(f) };
 }
 
 export interface EuerAllgemein {
@@ -106,6 +106,7 @@ function bausAfa(f: EuerFigures): XmlNode {
     [
       [kz("afaBeweglich"), amount(f.afaBeweglich)],
       [kz("sonderAfa"), amount(f.sonderAfa)],
+      sumNode("Herabsetzung_P7g", kz("iabHerabsetzung"), f.iabHerabsetzung),
       sumNode("Wirtschaftsgut_geringwertig", kz("gwg"), f.gwg),
       [
         "Weitere_Angabe",
@@ -126,7 +127,8 @@ function sonstigeUnbeschraenkt(f: EuerFigures): XmlNode {
       sumNode("Auswertstaetigkeit", kz("reisekosten"), f.reisekosten),
       sumNode("Fortbildung", kz("fortbildung"), f.fortbildung),
       sumNode("Rechtsberatung_StB_Buchf", kz("beratung"), f.beratung),
-      // Zeile 48; im Schema nach Miete/Leasing beweglicher Wirtschaftsgüter, vor den Beiträgen
+      // Zeilen 47 und 48; im Schema nach der Rechtsberatung, vor den Beiträgen
+      sumNode("Miete_Leasing_bewegl_WG", kz("mieteLeasing"), f.mieteLeasing),
       sumNode("Erhaltungsaufwand", kz("erhaltung"), f.erhaltung),
       sumNode("Beitrag_Gebuehr_Abgabe_Versicherung", kz("beitraegeVersicherungen"), f.beitraegeVersicherungen),
       sumNode("EDV", kz("edv"), f.edv),
@@ -205,7 +207,7 @@ function betriebsausgaben(f: EuerFigures, year: number, ausgaben: Cents): XmlNod
 }
 
 /** Ermittlung des Gewinns */
-function gewinnermittlung(einnahmen: Cents, ausgaben: Cents, gewinn: Cents): XmlNode {
+function gewinnermittlung(f: EuerFigures, einnahmen: Cents, ausgaben: Cents, gewinn: Cents): XmlNode {
   return [
     "Ermittlung_Gewinn",
     [
@@ -216,6 +218,10 @@ function gewinnermittlung(einnahmen: Cents, ausgaben: Cents, gewinn: Cents): Xml
           ["E6005601", elsterDecimal(ausgaben)],
         ],
       ],
+      sumNode("InvestAbzugsbetrag_P7g_VZm3", EUER_FIELDS.iabHinzurechnungVorDreiJahren.kz, f.iabHinzurechnungVorDreiJahren),
+      sumNode("InvestAbzugsbetrag_P7g_VZm2", EUER_FIELDS.iabHinzurechnungVorZweiJahren.kz, f.iabHinzurechnungVorZweiJahren),
+      sumNode("InvestAbzugsbetrag_P7g_VZm1", EUER_FIELDS.iabHinzurechnungVorjahr.kz, f.iabHinzurechnungVorjahr),
+      sumNode("InvestAbzugsbetrag_P7g", EUER_FIELDS.iabAbzug.kz, f.iabAbzug),
       ["Korrektur_GuV", [["E6006801", elsterDecimal(gewinn)]]],
       [
         "Stpfl_GuV",
@@ -260,7 +266,7 @@ export function buildEuerXml(input: EuerXmlInput): string {
       allgemein(input),
       betriebseinnahmen(f, input.year, einnahmen),
       betriebsausgaben(f, input.year, ausgaben),
-      gewinnermittlung(einnahmen, ausgaben, gewinn),
+      gewinnermittlung(f, einnahmen, ausgaben, gewinn),
       entnahmenEinlagen(f),
     ],
   ];

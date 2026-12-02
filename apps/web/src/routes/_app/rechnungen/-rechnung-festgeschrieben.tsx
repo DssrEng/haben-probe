@@ -6,6 +6,7 @@ import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
 import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
+import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
@@ -78,12 +79,12 @@ export function FinalInvoice({ data }: { data: Detail }) {
             onMailDone={mailDone}
           />
 
-          {inhaber && (data.payments.length > 0 || (data.open > 0 && invoice.kind !== "storno")) && (
+          {inhaber && zeigtZahlungskarte(invoice.kind, data.payments.length, data.open) && (
             <Payments invoiceId={invoice.id} payments={data.payments} open={data.open} cashable={invoice.kind !== "storno" && invoice.currency === "EUR"} />
           )}
 
           {inhaber && invoice.kind !== "storno" && (data.open > 0 || data.writeOffs.length > 0) && (
-            <WriteOffs invoiceId={invoice.id} open={data.open} writeOffs={data.writeOffs} today={data.today} />
+            <WriteOffs invoiceId={invoice.id} open={data.open} ausbuchbar={data.ausbuchbar} writeOffs={data.writeOffs} today={data.today} />
           )}
 
           {invoice.status === "final" && invoice.kind !== "storno" && <RechnungVerrechnung invoiceId={invoice.id} readOnly={!inhaber} />}
@@ -127,6 +128,8 @@ function MailKarte({
               <span className="small muted" style={{ display: "block" }}>
                 {formatDateTime(m.createdAt)}
                 {!m.ok && ` · ${m.error}`}
+                {m.ok && m.sentFolder && ` · abgelegt in „${m.sentFolder}“`}
+                {m.ok && m.sentFolderError && ` · ${m.sentFolderError}`}
               </span>
               {m.attachments.length > 0 && (
                 <span className="small muted" style={{ display: "block" }}>

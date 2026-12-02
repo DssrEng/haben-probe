@@ -40,6 +40,7 @@ import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMetricsRouteImport } from './routes/api/metrics'
 import { Route as EinladungTokenRouteImport } from './routes/einladung.$token'
 import { Route as OauthAutorisierenRouteImport } from './routes/oauth/autorisieren'
+import { Route as PasswortNeuTokenRouteImport } from './routes/passwort-neu.$token'
 import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './routes/[.]well-known/oauth-protected-resource.$'
 import { Route as AppAbschlussIndexRouteImport } from './routes/_app/abschluss/index'
 import { Route as AppAbschlussJahrRouteImport } from './routes/_app/abschluss/$jahr'
@@ -133,6 +134,7 @@ import { Route as ApiEntwurfRechnungIdRouteImport } from './routes/api/entwurf/r
 import { Route as ApiLohnAbrechnungIdRouteImport } from './routes/api/lohn/abrechnung.$id'
 import { Route as ApiRechnungIdDateiRouteImport } from './routes/api/rechnung/$id.$datei'
 import { Route as ApiSteuerbescheinigungIdNrRouteImport } from './routes/api/steuerbescheinigung/$id.$nr'
+import { Route as ApiVorschaubildArtIdRouteImport } from './routes/api/vorschaubild/$art.$id'
 import { Route as ApiLohnBescheinigungIdJahrRouteImport } from './routes/api/lohn/bescheinigung.$id.$jahr'
 import { Route as ApiLohnLohnkontoIdJahrFormatRouteImport } from './routes/api/lohn/lohnkonto.$id.$jahr.$format'
 
@@ -290,6 +292,11 @@ const EinladungTokenRoute = EinladungTokenRouteImport.update({
 const OauthAutorisierenRoute = OauthAutorisierenRouteImport.update({
   id: '/oauth/autorisieren',
   path: '/oauth/autorisieren',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PasswortNeuTokenRoute = PasswortNeuTokenRouteImport.update({
+  id: '/passwort-neu/$token',
+  path: '/passwort-neu/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownOauthProtectedResourceSplatRoute =
@@ -774,6 +781,11 @@ const ApiSteuerbescheinigungIdNrRoute =
     path: '/api/steuerbescheinigung/$id/$nr',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiVorschaubildArtIdRoute = ApiVorschaubildArtIdRouteImport.update({
+  id: '/api/vorschaubild/$art/$id',
+  path: '/api/vorschaubild/$art/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLohnBescheinigungIdJahrRoute =
   ApiLohnBescheinigungIdJahrRouteImport.update({
     id: '/api/lohn/bescheinigung/$id/$jahr',
@@ -818,6 +830,7 @@ export interface FileRoutesByFullPath {
   '/api/metrics': typeof ApiMetricsRoute
   '/einladung/$token': typeof EinladungTokenRoute
   '/oauth/autorisieren': typeof OauthAutorisierenRoute
+  '/passwort-neu/$token': typeof PasswortNeuTokenRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/abschluss/$jahr': typeof AppAbschlussJahrRoute
   '/angebote/$id': typeof AppAngeboteIdRoute
@@ -908,6 +921,7 @@ export interface FileRoutesByFullPath {
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
+  '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
   '/lohn/anmeldung/': typeof AppLohnAnmeldungIndexRoute
   '/rechnungen/mahnwesen/': typeof AppRechnungenMahnwesenIndexRoute
   '/rechnungen/wiederkehrend/': typeof AppRechnungenWiederkehrendIndexRoute
@@ -944,6 +958,7 @@ export interface FileRoutesByTo {
   '/api/metrics': typeof ApiMetricsRoute
   '/einladung/$token': typeof EinladungTokenRoute
   '/oauth/autorisieren': typeof OauthAutorisierenRoute
+  '/passwort-neu/$token': typeof PasswortNeuTokenRoute
   '/': typeof AppIndexRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/abschluss/$jahr': typeof AppAbschlussJahrRoute
@@ -1035,6 +1050,7 @@ export interface FileRoutesByTo {
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
+  '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
   '/lohn/anmeldung': typeof AppLohnAnmeldungIndexRoute
   '/rechnungen/mahnwesen': typeof AppRechnungenMahnwesenIndexRoute
   '/rechnungen/wiederkehrend': typeof AppRechnungenWiederkehrendIndexRoute
@@ -1073,6 +1089,7 @@ export interface FileRoutesById {
   '/api/metrics': typeof ApiMetricsRoute
   '/einladung/$token': typeof EinladungTokenRoute
   '/oauth/autorisieren': typeof OauthAutorisierenRoute
+  '/passwort-neu/$token': typeof PasswortNeuTokenRoute
   '/_app/': typeof AppIndexRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/_app/abschluss/$jahr': typeof AppAbschlussJahrRoute
@@ -1164,6 +1181,7 @@ export interface FileRoutesById {
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
+  '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
   '/_app/lohn/anmeldung/': typeof AppLohnAnmeldungIndexRoute
   '/_app/rechnungen/mahnwesen/': typeof AppRechnungenMahnwesenIndexRoute
   '/_app/rechnungen/wiederkehrend/': typeof AppRechnungenWiederkehrendIndexRoute
@@ -1203,6 +1221,7 @@ export interface FileRouteTypes {
     | '/api/metrics'
     | '/einladung/$token'
     | '/oauth/autorisieren'
+    | '/passwort-neu/$token'
     | '/.well-known/oauth-protected-resource/$'
     | '/abschluss/$jahr'
     | '/angebote/$id'
@@ -1293,6 +1312,7 @@ export interface FileRouteTypes {
     | '/api/lohn/abrechnung/$id'
     | '/api/rechnung/$id/$datei'
     | '/api/steuerbescheinigung/$id/$nr'
+    | '/api/vorschaubild/$art/$id'
     | '/lohn/anmeldung/'
     | '/rechnungen/mahnwesen/'
     | '/rechnungen/wiederkehrend/'
@@ -1329,6 +1349,7 @@ export interface FileRouteTypes {
     | '/api/metrics'
     | '/einladung/$token'
     | '/oauth/autorisieren'
+    | '/passwort-neu/$token'
     | '/'
     | '/.well-known/oauth-protected-resource/$'
     | '/abschluss/$jahr'
@@ -1420,6 +1441,7 @@ export interface FileRouteTypes {
     | '/api/lohn/abrechnung/$id'
     | '/api/rechnung/$id/$datei'
     | '/api/steuerbescheinigung/$id/$nr'
+    | '/api/vorschaubild/$art/$id'
     | '/lohn/anmeldung'
     | '/rechnungen/mahnwesen'
     | '/rechnungen/wiederkehrend'
@@ -1457,6 +1479,7 @@ export interface FileRouteTypes {
     | '/api/metrics'
     | '/einladung/$token'
     | '/oauth/autorisieren'
+    | '/passwort-neu/$token'
     | '/_app/'
     | '/.well-known/oauth-protected-resource/$'
     | '/_app/abschluss/$jahr'
@@ -1548,6 +1571,7 @@ export interface FileRouteTypes {
     | '/api/lohn/abrechnung/$id'
     | '/api/rechnung/$id/$datei'
     | '/api/steuerbescheinigung/$id/$nr'
+    | '/api/vorschaubild/$art/$id'
     | '/_app/lohn/anmeldung/'
     | '/_app/rechnungen/mahnwesen/'
     | '/_app/rechnungen/wiederkehrend/'
@@ -1570,6 +1594,7 @@ export interface RootRouteChildren {
   ApiMetricsRoute: typeof ApiMetricsRoute
   EinladungTokenRoute: typeof EinladungTokenRoute
   OauthAutorisierenRoute: typeof OauthAutorisierenRoute
+  PasswortNeuTokenRoute: typeof PasswortNeuTokenRoute
   ApiAltbelegIdRoute: typeof ApiAltbelegIdRoute
   ApiAngebotIdRoute: typeof ApiAngebotIdRoute
   ApiAngebotsanhangIdRoute: typeof ApiAngebotsanhangIdRoute
@@ -1612,6 +1637,7 @@ export interface RootRouteChildren {
   ApiLohnAbrechnungIdRoute: typeof ApiLohnAbrechnungIdRoute
   ApiRechnungIdDateiRoute: typeof ApiRechnungIdDateiRoute
   ApiSteuerbescheinigungIdNrRoute: typeof ApiSteuerbescheinigungIdNrRoute
+  ApiVorschaubildArtIdRoute: typeof ApiVorschaubildArtIdRoute
   ApiLohnBescheinigungIdJahrRoute: typeof ApiLohnBescheinigungIdJahrRoute
   ApiLohnLohnkontoIdJahrFormatRoute: typeof ApiLohnLohnkontoIdJahrFormatRoute
 }
@@ -1833,6 +1859,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/autorisieren'
       fullPath: '/oauth/autorisieren'
       preLoaderRoute: typeof OauthAutorisierenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/passwort-neu/$token': {
+      id: '/passwort-neu/$token'
+      path: '/passwort-neu/$token'
+      fullPath: '/passwort-neu/$token'
+      preLoaderRoute: typeof PasswortNeuTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/oauth-protected-resource/$': {
@@ -2486,6 +2519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSteuerbescheinigungIdNrRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/vorschaubild/$art/$id': {
+      id: '/api/vorschaubild/$art/$id'
+      path: '/api/vorschaubild/$art/$id'
+      fullPath: '/api/vorschaubild/$art/$id'
+      preLoaderRoute: typeof ApiVorschaubildArtIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/lohn/bescheinigung/$id/$jahr': {
       id: '/api/lohn/bescheinigung/$id/$jahr'
       path: '/api/lohn/bescheinigung/$id/$jahr'
@@ -2678,6 +2718,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMetricsRoute: ApiMetricsRoute,
   EinladungTokenRoute: EinladungTokenRoute,
   OauthAutorisierenRoute: OauthAutorisierenRoute,
+  PasswortNeuTokenRoute: PasswortNeuTokenRoute,
   ApiAltbelegIdRoute: ApiAltbelegIdRoute,
   ApiAngebotIdRoute: ApiAngebotIdRoute,
   ApiAngebotsanhangIdRoute: ApiAngebotsanhangIdRoute,
@@ -2720,6 +2761,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLohnAbrechnungIdRoute: ApiLohnAbrechnungIdRoute,
   ApiRechnungIdDateiRoute: ApiRechnungIdDateiRoute,
   ApiSteuerbescheinigungIdNrRoute: ApiSteuerbescheinigungIdNrRoute,
+  ApiVorschaubildArtIdRoute: ApiVorschaubildArtIdRoute,
   ApiLohnBescheinigungIdJahrRoute: ApiLohnBescheinigungIdJahrRoute,
   ApiLohnLohnkontoIdJahrFormatRoute: ApiLohnLohnkontoIdJahrFormatRoute,
 }

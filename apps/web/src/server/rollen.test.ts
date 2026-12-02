@@ -39,8 +39,8 @@ const STEUERBERATUNG_LIEST = [
   "zugang.ts:getSteuerberatungStart",
 ];
 
-/** Ohne Anmeldung: Zustand für Anmelde- und Einrichtungsseite, Prüfung eines Einladungslinks, ob es die OAuth-Zustimmung gibt. Alle lesen nur. */
-const OEFFENTLICH = ["oauth.ts:getOAuthAvailable", "setup.ts:getAuthState", "zugang.ts:checkInvitation"];
+/** Ohne Anmeldung: Zustand für Anmelde- und Einrichtungsseite, Prüfung eines Einladungslinks oder Links für ein neues Passwort, ob es die OAuth-Zustimmung gibt. Alle lesen nur. */
+const OEFFENTLICH = ["oauth.ts:getOAuthAvailable", "setup.ts:getAuthState", "zugang.ts:checkInvitation", "zugang.ts:checkPasswordLink"];
 
 /**
  * API-Routen mit Sitzung, die auch die Steuerberatung abrufen darf (nur GET, Dateien und Exporte). Ihr Handler steht in
@@ -56,6 +56,7 @@ const STEUERBERATUNG_LAEDT = [
   "mahnung/$id.ts",
   "rechnung/$id.$datei.ts",
   "rechnungsanhang/$id.ts",
+  "vorschaubild/$art.$id.ts",
 ];
 
 /** API-Routen ohne Sitzung: eigene Anmeldung (Better Auth), API-Token (MCP, REST), OAuth-Client (Registrierung, Token), geheimer Link (Kalender), eigenes Token (Metriken) oder öffentlicher Healthcheck */

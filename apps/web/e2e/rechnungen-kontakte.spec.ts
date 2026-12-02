@@ -21,6 +21,7 @@ import {
   randImDialog,
   ueberSchnellsuche,
   weitereAngabenOeffnen,
+  belegLoeschen,
 } from "./einrichtung.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { abzugEinspielen } from "./abzug.ts";
@@ -153,7 +154,7 @@ test("Gliederung: Überschrift, ausgeblendeter Preis und Zwischensumme über das
   await page.getByLabel("Beschreibung Position 2").fill("Schulung");
   await page.getByLabel(/Einzelpreis Position 2/).fill("90,00");
   const menue = async (position: number, punkt: string) => {
-    await page.getByRole("button", { name: `Gliederung von Position ${position}` }).click();
+    await page.getByRole("button", { name: `Mehr zu Position ${position}` }).click();
     await page.getByRole("menuitem", { name: punkt }).click();
   };
   const ueberschrift = page.getByLabel("Überschrift über Position 1");
@@ -1006,8 +1007,7 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   await page.waitForURL(new URL(document.url).pathname);
   await page.waitForLoadState("networkidle");
   // Nicht buchen: wieder löschen, damit die übrigen Seiten und Bilder dieselben Daten zeigen wie ohne diesen Test
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
   expect((await page.request.get(`/api/v1/belege/${document.id}`, { headers: auth })).status()).toBe(404);
 

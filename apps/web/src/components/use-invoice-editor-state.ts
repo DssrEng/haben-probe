@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
-import { type LineState, toLineState } from "../lib/editor-lines.ts";
+import { type LineState, linesInLanguage, toLineState } from "../lib/editor-lines.ts";
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
 import type { ArticlePrefill } from "./ArticleForm.tsx";
 import { orderReferenceValues } from "./OrderReferenceFields.tsx";
@@ -59,6 +59,12 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     setDirty(true);
   }
 
+  /** Sprache wechseln, über das Feld oder mit dem Kunden; Positionen aus dem Katalog wechseln mit (#2150) */
+  function setLanguage(next: "de" | "en") {
+    setLines((prev) => linesInLanguage(prev, props.articles ?? [], steuer.language, next));
+    steuer.setLanguage(next);
+  }
+
   // § 35a EStG (#712), dieselbe Regel wie in der wiederkehrenden Rechnung
   const [arbeitskostenAusweisen, schalteArbeitskosten] = useArbeitskostenSchalter(zahlung.lines, setLines);
   function setArbeitskostenAusweisen(on: boolean) {
@@ -66,10 +72,18 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     setDirty(true);
   }
 
+  // Gegliederte Positionsnummern 1, 2.1, 2.2 (#2259), bei Rechnung und Angebot
+  const [groupedNumbering, setGroupedNumberingState] = useState(initial.groupedNumbering ?? false);
+  function setGroupedNumbering(on: boolean) {
+    setGroupedNumberingState(on);
+    setDirty(true);
+  }
+
   return {
     ...editorProps(props),
     ...kopf,
     ...steuer,
+    setLanguage,
     ...zahlung,
     id,
     initialId,
@@ -97,6 +111,8 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     updateLine,
     arbeitskostenAusweisen,
     setArbeitskostenAusweisen,
+    groupedNumbering,
+    setGroupedNumbering,
   };
 }
 

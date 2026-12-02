@@ -1,3 +1,4 @@
+import { INPUT_TAX_2020_ACCOUNTS } from "./input-tax-2020.ts";
 import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
 
 /*
@@ -27,7 +28,15 @@ export const ACCOUNTS = {
     },
     ust: { 1900: "1776", 700: "1771" },
     ustNichtFaellig: { 1900: "1766", 700: "1761" },
-    vorsteuer: { 1900: "1576", 700: "1571" },
+    /**
+     * Vorsteuer je Satz; `custom` für einen eigenen Satz am Eingangsbeleg (#696), etwa den Durchschnittssatz eines Land- oder
+     * Forstwirts (§ 24 UStG): DATEV-Kontenrahmen SKR03 2026, 1570 „Abziehbare Vorsteuer“, kein Automatikkonto, Kz 66.
+     * 16 % und 5 % (1.7.–31.12.2020, § 28 UStG) bis Buchungsjahr 2023 auf 1575 „Abziehbare Vorsteuer 16 %“ und 1568
+     * „Abziehbare Vorsteuer 5 %“, ab 2024 auf 1570: DATEV hat 1575/1568 zum Jahreswechsel 2023/2024 gelöscht bzw. reserviert
+     * (DATEV Dok.-Nr. 1029365, Kap. 4.1; input-tax-2020.ts). Die Schlüssel 9 und 8 arbeiteten in der Zeit mit 16 % und 5 %
+     * (DATEV-Serviceinformation Dok.-Nr. 1018040, Abschnitt 5).
+     */
+    vorsteuer: { 1900: "1576", 700: "1571", ...INPUT_TAX_2020_ACCOUNTS.SKR03 },
     /**
      * Zwischenkonto für die Vorsteuer einer Gutschrift, die bereits Bezahltes erstattet (#786): Die Berichtigung wird nach
      * § 17 Abs. 1 Satz 2 und 8 UStG erst gezogen, wenn das Geld zurückkommt oder verrechnet wird. DATEV-Kontenrahmen 2026,
@@ -120,7 +129,11 @@ export const ACCOUNTS = {
     },
     ust: { 1900: "3806", 700: "3801" },
     ustNichtFaellig: { 1900: "3816", 700: "3811" },
-    vorsteuer: { 1900: "1406", 700: "1401" },
+    /**
+     * Wie SKR03; `custom`: DATEV-Kontenrahmen SKR04 2026, 1400 „Abziehbare Vorsteuer“ (#696). 16 % und 5 %: bis
+     * Buchungsjahr 2023 auf 1405 und 1403, ab 2024 auf 1400 (DATEV Dok.-Nr. 1029365, Kap. 4.1)
+     */
+    vorsteuer: { 1900: "1406", 700: "1401", ...INPUT_TAX_2020_ACCOUNTS.SKR04 },
     /** Zwischenkonto wie SKR03 1548; DATEV-Kontenrahmen 2026, SKR04 1434 „Vorsteuer in Folgeperiode/im Folgejahr abziehbar“ */
     vorsteuerNochNichtAbziehbar: "1434",
     ustRc: "3837",
@@ -216,6 +229,12 @@ export const EXPENSE_CATEGORIES = {
   reparatur: { label: "Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz)", SKR03: "4805", SKR04: "6470", nicht: [] },
   // DATEV „Miete (unbewegliche Wirtschaftsgüter)“: Geschäftsräume und betrieblich genutzte Grundstücke (#312)
   miete: { label: "Miete für Geschäftsräume", SKR03: "4210", SKR04: "6310", nicht: [] },
+  // Miete und Leasing beweglicher Wirtschaftsgüter ohne Fahrzeuge (#2363), getrennt wie im DATEV-Kontenrahmen 2026 (G K):
+  // „Mieten für Einrichtungen (bewegliche Wirtschaftsgüter)“ und „Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und
+  // Geschäftsausstattung“. Die E-Bilanz trennt sie ebenso (leaseMoveable, leasingAll.moveable); Anlage EÜR und Hinzurechnung
+  // nach § 8 Nr. 1 d GewStG nicht (Kz 222, ein Fünftel, koerperschaft.ts)
+  geraeteMiete: { label: "Miete für Geräte und Ausstattung (ohne Kfz)", SKR03: "4960", SKR04: "6835", nicht: [] },
+  geraeteLeasing: { label: "Leasing für Geräte und Ausstattung (ohne Kfz)", SKR03: "4965", SKR04: "6840", nicht: [] },
   hardware: { label: "Hardware (GWG bis 800 € netto)", SKR03: "0480", SKR04: "0670", nicht: ["direkt", "eigenesKonto"] },
   telefon: { label: "Telefon", SKR03: "4920", SKR04: "6805", nicht: [] },
   internet: { label: "Internet", SKR03: "4925", SKR04: "6810", nicht: [] },

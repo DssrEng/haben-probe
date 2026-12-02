@@ -1,7 +1,6 @@
 import { UserError } from "../../errors.ts";
 import {
   addDays,
-  alternativeMain,
   chosenWithLayout,
   computeInvoice,
   countsInTotal,
@@ -95,6 +94,8 @@ export const quoteDraftSchema = z
     taxDetails: outgoingTaxDetailsSchema,
     /** Einzelpreise netto oder brutto inkl. USt; brutto nur bei regulärer Besteuerung */
     priceMode: z.enum(PRICE_MODES).default("netto"),
+    /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften */
+    groupedNumbering: z.boolean().default(false),
     /** Sprache des PDFs für den Kunden */
     language: z.enum(["de", "en"]).default("de"),
     lines: z.array(quoteDraftLineSchema).max(200),
@@ -196,6 +197,7 @@ function draftValues(input: QuoteDraftInput, bankverbindungId: string | null) {
     ...referenceColumns(input),
     ...outgoingTaxColumns(input),
     priceMode,
+    groupedNumbering: input.groupedNumbering ?? false,
     language: input.language ?? "de",
     ...discountColumns(input.discount),
     paymentPlan: input.paymentPlan ?? [],
@@ -300,6 +302,7 @@ export async function newQuoteDefaults(today: string) {
     taxTreatment: (company.kleinunternehmer ? "kleinunternehmer" : "regulaer") as TaxTreatment,
     exemptionReason: "",
     priceMode: "netto" as PriceMode,
+    groupedNumbering: false,
     language: "de" as const,
     lines: [{ description: "", quantity: 1000, unit: "Std." as UnitLabel, unitPrice: 0, taxRate: (company.kleinunternehmer ? 0 : 1900) as 1900 | 0 }],
     discount: null,
@@ -448,7 +451,6 @@ export function quoteDocumentFor(
         ...(line.kind ? { kind: line.kind } : {}),
         ...(line.arbeitskosten ? { arbeitskosten: true } : {}),
         ...lineLayoutOf(line),
-        ...(line.kind === "alternative" ? { alternativeTo: alternativeMain(lines, line.position) ?? 0 } : {}),
       }),
     ),
     totals: calc.totals,
@@ -460,6 +462,7 @@ export function quoteDocumentFor(
     ...(quote.taxTreatment !== "regulaer" ? { taxTreatment: quote.taxTreatment } : {}),
     ...(quote.exemptionReason ? { exemptionReason: quote.exemptionReason } : {}),
     ...(quote.priceMode === "brutto" ? { priceMode: quote.priceMode } : {}),
+    ...(quote.groupedNumbering ? { groupedNumbering: true } : {}),
     language: quote.language,
   };
 }
@@ -648,6 +651,7 @@ export async function quoteToInvoice(
         exemptionReason: locked.exemptionReason,
         taxDetails: locked.taxDetails,
         priceMode: locked.priceMode,
+        groupedNumbering: locked.groupedNumbering,
         language: locked.language,
         variant,
         deducts,
@@ -704,6 +708,7 @@ export async function copyQuote(actor: string, id: string, today: string): Promi
     exemptionReason: quote.exemptionReason,
     taxDetails: quote.taxDetails,
     priceMode: quote.priceMode,
+    groupedNumbering: quote.groupedNumbering,
     language: quote.language,
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,

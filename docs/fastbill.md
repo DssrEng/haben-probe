@@ -34,7 +34,7 @@ Trag Login-E-Mail, Tarif und API-Schlüssel ein und klicke „Prüfen und speich
 
 „Alles abrufen“ startet den Abruf im Hintergrund, mit Fortschritt, Abbrechen und Fortsetzen wie bei Lexoffice. Es läuft immer nur ein Abruf, gleich aus welcher Quelle.
 
-1. **Kunden:** Name (Firma oder Person), Adresse, Land, E-Mail, USt-IdNr. und Kundennummer, als Kontakte mit der Rolle Kunde. Gibt es in Haben schon einen Kontakt mit demselben Namen und ohne FastBill-Herkunft, verknüpft Haben ihn. FastBill führt Lieferanten nicht als Kontakte; sie stehen in den Ausgaben nur als Name. Dazu kommen Telefon (sonst Mobiltelefon), Leitweg-ID und DATEV-Debitor an den [Kontakt](kontakte.md) und die [Ansprechpartner](kontakte.md#ansprechpartner) aus FastBill mit Name, E-Mail, Telefon und Position als Funktion. Diese Angaben füllen nur leere Felder, und ein Ansprechpartner mit demselben Namen kommt nicht doppelt. Ein Telefon oder eine Leitweg-ID des Kunden, die das Kontaktformular ablehnen würde, und ein Debitor außerhalb von 10000 bis 69999 oder an einem anderen Kontakt übernimmt Haben nicht; solange das Feld in Haben leer ist, nennt der Abruf den Kunden dann in der Liste der fehlgeschlagenen Belege, angelegt ist er trotzdem. Bei Ansprechpartnern bleiben eine ungültige E-Mail oder ein ungültiges Telefon ohne Meldung leer; eine Person ohne Vor- und Nachnamen oder ohne bekannten Kunden bleibt weg. Nicht übernommen werden das Zahlungsziel je Kunde, für das ein Kontakt kein Feld hat, die Bankverbindung des Kunden, die wie bei den Belegen draußen bleibt, und die Mandatsreferenz: FastBill nennt kein Datum der Unterschrift, ohne das kein gültiges SEPA-Mandat entsteht.
+1. **Kunden:** Name (Firma oder Person), Adresse, Land, E-Mail, USt-IdNr. und Kundennummer, als Kontakte mit der Rolle Kunde. Gibt es in Haben schon einen Kontakt mit demselben Namen und ohne FastBill-Herkunft, verknüpft Haben ihn. FastBill führt Lieferanten nicht als Kontakte; sie stehen in den Ausgaben nur als Name. Dazu kommen Telefon (sonst Mobiltelefon), Leitweg-ID und DATEV-Debitor an den [Kontakt](kontakte.md) und die [Ansprechpartner](kontakte.md#ansprechpartner) aus FastBill mit Name, E-Mail, Telefon und Position als Funktion. Diese Angaben füllen nur leere Felder, und ein Ansprechpartner mit demselben Namen kommt nicht doppelt. Ein Telefon oder eine Leitweg-ID des Kunden, die das Kontaktformular ablehnen würde, und ein Debitor außerhalb von 10000 bis 69999 übernimmt Haben nicht, ebenso wenig einen, den ein anderer Kontakt trägt, früher trug oder exportierte oder den Haben für einen gelöschten Kontakt [freihält](sevdesk.md#kontaktrollen-und-nummern-prüfen); solange das Feld in Haben leer ist, nennt der Abruf den Kunden dann in der Liste der fehlgeschlagenen Belege, angelegt ist er trotzdem. Bei Ansprechpartnern bleiben eine ungültige E-Mail oder ein ungültiges Telefon ohne Meldung leer; eine Person ohne Vor- und Nachnamen oder ohne bekannten Kunden bleibt weg. Nicht übernommen werden das Zahlungsziel je Kunde, für das ein Kontakt kein Feld hat, die Bankverbindung des Kunden, die wie bei den Belegen draußen bleibt, und die Mandatsreferenz: FastBill nennt kein Datum der Unterschrift, ohne das kein gültiges SEPA-Mandat entsteht.
 2. **Belegliste:** Ausgangsrechnungen, Gutschriften und stornierte Rechnungen, je Art ein eigener Abruf, dazu die Ausgaben und die Einnahmen, die du in FastBill unter „Einnahmen“ erfasst hast, etwa die Gutschrift einer Plattform. Entwürfe bleiben draußen. Antwortet FastBill beim Abruf der Einnahmen mit einem Fehler, etwa weil der Tarif sie nicht freigibt, läuft der Abruf mit den übrigen Belegen weiter und nennt den Fehler in der Liste der fehlgeschlagenen Belege.
 3. **Dateien:** je Rechnung und Gutschrift das PDF, je Ausgabe und Einnahme der hochgeladene Beleg. Gibt FastBill den Beleg einer Ausgabe oder Einnahme nur im angemeldeten Browser heraus, wartet der Eintrag, siehe [Belege, die FastBill nur im Browser herausgibt](#belege-die-fastbill-nur-im-browser-herausgibt).
 4. **Wiederkehrende Rechnungen:** als pausierte Vorlagen, siehe [Wiederkehrende Rechnungen](#wiederkehrende-rechnungen).
@@ -151,10 +151,30 @@ Eine Projektverwaltung und die Dokumentenablage von FastBill übernimmt Haben ni
 
 Offene Posten, Exporte ablegen und Abgleich je Jahr funktionieren wie beim [Umzug aus Lexoffice](lexoffice.md#schritt-3-offene-posten-übernehmen). Unterschiede:
 
-- Die API liefert keine Buchungen und keine Bankumsätze. Die Exporte stehen in FastBill unter **Import & Export** (Stand November 2026). Lege je Geschäftsjahr „Buchungen im DATEV-Format“ als **DATEV-Buchungsstapel** ab und „DATEV XML-Schnittstelle online“ (ZIP mit Rechnungsdaten und Belegbildern) als **Sonstiges**, dazu die ELSTER-Protokolle und die Kontoauszüge.
+- Die API liefert keine Buchungen und keine Bankumsätze. Die Exporte stehen in FastBill unter **Import & Export** (Stand November 2026). Lege je Geschäftsjahr „Buchungen im DATEV-Format“ als **DATEV-Buchungsstapel** ab, für alle Jahre auf einmal mit dem [Skript](#buchungsstapel-per-skript), und „DATEV XML-Schnittstelle online“ (ZIP mit Rechnungsdaten und Belegbildern) als **Sonstiges**, dazu die ELSTER-Protokolle und die Kontoauszüge.
 - Einen Export für die Betriebsprüfung (GoBD, IDEA-Format) bietet FastBill dort nicht an; die Prüfung „IDEA-Export archiviert“ bleibt deshalb offen.
 - Eine offene Rechnung ohne Nummer bekommt in Haben die Nummer `FB-` plus die ID aus FastBill.
 - Im Jahresexport stehen die Belege aus FastBill ebenfalls unter `lexoffice/`; die Spalte „Quelle“ in `belege.csv` sagt, woher ein Beleg stammt.
+
+### Buchungsstapel per Skript
+
+Den Buchungsstapel erzeugt FastBill nur für einen Zeitraum, den man im Kalender Monat für Monat zurückblättert. Solange für ein Jahr mit Rechnungen, Ausgaben oder Einnahmen aus FastBill kein Stapel im Archiv liegt, steht in Schritt 4 eingeklappt „Buchungsstapel per Skript holen“ mit den fehlenden Jahren:
+
+1. In my.fastbill.com anmelden und die Entwicklerwerkzeuge öffnen (F12), dort die Konsole. Welche Seite offen ist, spielt keine Rolle.
+2. In Haben „Skript kopieren“, in der Konsole einfügen und mit Enter starten. Haben setzt die fehlenden Jahre ein, die du angehakt hast (anfangs alle außer dem laufenden); das Skript schickt für jedes das Exportformular ab wie der Knopf „Weiter“ und lädt eine ZIP mit den Stapeln herunter. In FastBill ändert es nichts.
+3. Die ZIP in Schritt 4 mit „Ins Archiv legen“ hochladen; Art und Geschäftsjahr kannst du lassen, wie sie sind, für die ZIP gelten sie nicht. Haben erkennt sie am Manifest, legt jeden Stapel ab wie einen einzeln hochgeladenen und nennt Jahre ohne Buchungen, Jahre, für die FastBill keine Datei lieferte, und Stapel, deren Zeitraum schon im Archiv liegt.
+
+- Antwortet FastBill für ein Jahr mit einer Fehlerseite, versucht das Skript es bis zu dreimal.
+- Läuft die Anmeldung ab, bricht es ab und lädt herunter, was bis dahin da ist.
+- Fehlt danach noch ein Jahr: neu anmelden und das Skript neu kopieren; es holt nur die Jahre ohne Stapel.
+- Ein Jahr, für das FastBill keine Buchungen hat, bleibt in der Liste, weil Haben einen leeren Stapel nicht ablegt; hake es bei jedem Kopieren ab.
+- Einen Stapel für ein Jahr ohne Daten aus FastBill legst du von Hand in Schritt 4 ab.
+- Ein Jahr, das du in FastBill noch änderst, etwa weil es beim Finanzamt noch offen ist, hake ab und lade es erst nach dem Abschluss hoch: Im Archiv lässt sich ein Stapel nicht mehr ersetzen.
+
+Warum das Skript zulässig ist, steht beim Umzug aus Lexoffice unter [Darf ich das?](lexoffice.md#darf-ich-das).
+
+> [!WARNING]
+> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
 
 ## Andere API-Adresse
 

@@ -3,9 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   accountTotals,
-  addArchiveFile,
+  archiveUpload,
   ARCHIVE_KINDS,
-  ArchiveError,
   datevAbschluss,
   listArchiveFiles,
   listDatevBookings,
@@ -20,7 +19,6 @@ import {
 import {
   cancelImport,
   connectionStatus,
-  latestImport,
   legacyVoucherDetail,
   listLegacyVouchers,
   reconciliation,
@@ -47,9 +45,17 @@ import {
   sevdeskConnectionStatus,
   startSevdeskImport as startSevdesk,
 } from "../modules/archiv/index.ts";
-import { FASTBILL_PLANS, fastbillConnectionStatus, fastbillReceiptsOverview, fastbillUsage, latestFastbillImport } from "../modules/archiv/index.ts";
+import {
+  FASTBILL_PLANS,
+  fastbillConnectionStatus,
+  fastbillDatevYears,
+  fastbillReceiptsOverview,
+  fastbillUsage,
+  latestFastbillImport,
+} from "../modules/archiv/index.ts";
+import { latestMocoImport, mocoConnectionStatus } from "../modules/archiv/index.ts";
 import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
-import { latestSevdeskExportImport } from "../modules/archiv/index.ts";
+import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { UserError } from "../errors.ts";
@@ -79,7 +85,11 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillCallsUsed,
       fastbillImport,
       fastbillReceipts,
+      fastbillDatev,
       sevdeskExportImport,
+      openingBalances,
+      mocoConnection,
+      mocoImport,
     ] = await Promise.all([
       connectionStatus(),
       reconciliation(),
@@ -96,7 +106,11 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillUsage(),
       latestFastbillImport(),
       fastbillReceiptsOverview(),
+      fastbillDatevYears(),
       latestSevdeskExportImport(),
+      openingBalanceOverview(data.stichtag),
+      mocoConnectionStatus(),
+      latestMocoImport(),
     ]);
     return {
       connection,
@@ -108,12 +122,17 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillImport,
       fastbillPlans: FASTBILL_PLANS.map((p) => ({ ...p })),
       fastbillReceipts,
+      /** Jahre ohne Buchungsstapel für das Skript public/fastbill-datev.js */
+      fastbillDatevYears: fastbillDatev,
+      mocoConnection,
+      mocoImport,
       bbImport,
       wisoImport,
       accountableImport,
       openItems,
       cutoff,
       cutoffError,
+      ...openingBalances,
       ...check,
       orderArchive,
       externalImports,
@@ -126,11 +145,6 @@ export const getMigration = createServerFn({ method: "GET" })
       kinds: Object.entries(ARCHIVE_KINDS).map(([value, label]) => ({ value: value as ArchiveKind, label })),
     };
   });
-
-export const getImportStatus = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(z.object({ source: z.enum(["lexoffice", "sevdesk", "fastbill"]) }))
-  .handler(async ({ data }) => (data.source === "sevdesk" ? latestSevdeskImport() : data.source === "fastbill" ? latestFastbillImport() : latestImport()));
 
 export const saveLexofficeKey = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -292,16 +306,10 @@ export const uploadArchiveFiles = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data, context }) => {
-    const results: { filename: string; bookings?: number; warnings?: string[]; error?: string }[] = [];
+    const results: Awaited<ReturnType<typeof archiveUpload>> = [];
     for (const file of data.files) {
-      try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const result = await addArchiveFile(context.user.id, { bytes, filename: file.name, kind: data.kind, year: data.year, note: data.note });
-        results.push({ filename: file.name, bookings: result.bookings, warnings: result.warnings });
-      } catch (error) {
-        if (!(error instanceof ArchiveError)) throw error;
-        results.push({ filename: file.name, error: error.message });
-      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      results.push(...(await archiveUpload(context.user.id, { bytes, filename: file.name, kind: data.kind, year: data.year, note: data.note })));
     }
     return results;
   });

@@ -48,6 +48,17 @@ Den Download macht Haben selbst, nicht Typst, damit Grenzen gegen kaputte oder b
 
 Ein Archiv darf nur Dateien und Ordner enthalten, keine Links und keine Pfade außerhalb des Pakets, und muss das verlangte Paket sein (Name und Version in `typst.toml`). Nur der Namensraum `@preview` ist möglich. Ein Paketname, der erst beim Setzen zusammengesetzt wird, ist nie freigegeben: Ohne Netz findet Typst ihn nicht, und das Hochladen scheitert. Zur Speichergrenze des Betreibers (`LAYOUTS_MAX_MB`) zählen die entpackten Pakete mit.
 
+### Eigene Schriften
+
+Neben den eingebauten Schriften kann ein eigenes Layout eigene verwenden, etwa die Hausschrift. Unter **Einstellungen › Beleggestaltung › Layouts › Eigene Schriften**:
+
+- **Hochladen:** je Schnitt eine OTF- oder TTF-Datei bis 5 MB, insgesamt höchstens 20 Dateien und zusammen 50 MB; alle Schnitte einer Familie gehen auf einmal. Eine abgelehnte Datei hält die anderen nicht auf, die Meldung nennt sie. WOFF und Schriftsammlungen (`.ttc`) gehen nicht. Die Liste zeigt die Familie so, wie Typst sie findet (Name-ID 1 ohne angehängte Stilwörter wie „Bold“ oder „Light“; bei manchen Schnitten bleibt etwas stehen, etwa „IBM Plex Sans SmBld“), und den Schnitt. Im Layout nennst du genau diese Familie, etwa `#set text(font: "Hausschrift")`; sie gilt für alle eigenen Layouts, nicht für die eingebauten.
+- **Lizenz:** Haben bettet die Schrift in jedes PDF ein, das sie verwendet (PDF/A verlangt das). Beim Hochladen bestätigst du, dass die Lizenz das erlaubt; die Verantwortung liegt bei dir. Freie Schriften (SIL Open Font License) erlauben es, gekaufte brauchen dafür oft eine eigene Lizenz für Server oder Dokumente. Was die Datei selbst erlaubt, steht in `fsType` in der Tabelle `OS/2` ([OpenType-Spezifikation](https://learn.microsoft.com/typography/opentype/spec/os2#fstype)): Verbietet sie das Einbetten ganz, lehnt Haben sie ab, denn PDF/A verbietet solche Schriften und Typst setzt mit ihr kein PDF. Erlaubt sie nur Bitmaps oder kein Unterteilen, lädt Haben sie mit deiner Bestätigung hoch und zeigt das in der Liste an.
+- **Fehlende Schriften:** Nennt ein Layout eine Familie, die es nicht gibt, setzt Typst eine Ersatzschrift. Haben zeigt das nach dem Hochladen oder Ersetzen des Layouts und über der Vorschau an, mit dem Namen in Kleinbuchstaben, wie Typst ihn meldet. Ein Layout lässt sich also vor seiner Schrift hochladen. Geprüft wird mit dem ersten Beispiel seiner Art; eine Schrift, die nur in einem anderen Fall gesetzt wird, etwa nur auf Gutschriften, fällt erst dort auf.
+- **Löschen:** einzeln oder mit **Alle … Schriften löschen**, etwa um einen Satz Schnitte durch einen anderen zu ersetzen. Vorher setzt Haben jedes eigene Layout probeweise ohne die Dateien, wie oben mit dem ersten Beispiel seiner Art, und nennt die, die eine Familie dann nicht mehr fänden. Bleibt ein anderer Schnitt der Familie, nimmt Typst diesen. Festgeschriebene Belege behalten ihr PDF.
+
+Die Schriften gehen mit [Einstellungen exportieren](einrichtung-echtbetrieb.md) in die neue Instanz.
+
 ## Sicherheit
 
 Ein Layout ist Code, den Haben auf dem Server ausführt; hochladen kann nur, wer Inhaber ist. Gesetzt wird in einem eigenen Prozess: ohne die Umgebung der App (keine Datenbank, keine Schlüssel), ohne Netz, mit einem eigenen, sonst leeren Ordner als Projektwurzel und nach 5 Sekunden hart beendet. Typst liest keine Datei außerhalb dieses Ordners. Bei jedem Update des Typst-Compilers prüft `render-client.test.ts` diese Grenzen erneut.
@@ -148,11 +159,12 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `labels.columns.vat` | `string` | ja |  | Kopf der Spalte Steuersatz |
 | `labels.columns.net` | `string` | ja |  | Kopf der Spalte Betrag |
 | `labels.page` | `string[]` | ja |  | Teile von „Seite x von y“, z. B. ["Seite", "von"] |
+| `labels.notInTotal` | `string` | nein |  | Angebot: Hinweis unter dem Betrag optionaler und alternativer Positionen, z. B. „nicht in der Angebotssumme“; fehlt sonst |
 | `itemNumbers` | `boolean` | ja |  | Spalte Artikelnummer zeigen |
 | `hideVatColumn` | `boolean` | nein |  | Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein |
 | `lines` | `object[]` | ja | ja | Positionen |
-| `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; fehlt ohne |
-| `lines[].pos` | `string` | ja |  | Positionsnummer |
+| `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne |
+| `lines[].pos` | `string` | ja |  | Positionsnummer, gegliedert nummeriert z. B. „2.1“ |
 | `lines[].itemNumber` | `string` | ja |  | Artikelnummer; leer ohne |
 | `lines[].description` | `string` | ja | ja | Bezeichnung |
 | `lines[].detail` | `null \| string` | ja |  | Text zur Position ohne Auszeichnungszeichen; null ohne |
@@ -181,7 +193,9 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `lines[].rate` | `string` | ja | ja | Steuersatz, z. B. „19 %“; „–“ ohne Steuerausweis, leer auf dem Lieferschein |
 | `lines[].net` | `string` | ja | ja | Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein und bei ausgeblendetem Preis |
 | `lines[].discount` | `null \| string` | nein |  | Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne und bei ausgeblendetem Preis |
-| `lines[].tag` | `string` | nein |  | Angebot: Kennzeichen über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“ |
+| `lines[].tag` | `string` | nein |  | Angebot: Kennzeichen über der Bezeichnung mit dem Hinweis, etwa „Optional, nicht in der Angebotssumme“ oder „Alternative zu Pos. 1, nicht in der Angebotssumme“ |
+| `lines[].kind` | `"optional" \| "alternative"` | nein |  | Angebot: Art der Position; fehlt bei einer regulären Position, die zur Summe zählt. Eine Alternative steht unter ihrer Hauptposition, `pos` trägt deren Nummer mit Buchstaben (1a) |
+| `lines[].kindLabel` | `string` | nein |  | Angebot: kurze Kennzeile über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“, für Layouts, die labels.notInTotal am Betrag zeigen; fehlt wie kind bei einer regulären Position |
 | `lines[].subtotal` | `object` | nein |  | Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein |
 | `lines[].subtotal.label` | `string` | ja |  | Bezeichnung, links |
 | `lines[].subtotal.value` | `string` | ja |  | Wert, rechts |

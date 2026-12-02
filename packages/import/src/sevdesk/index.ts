@@ -3,6 +3,7 @@ export type {
   SevAccountingType,
   SevAsset,
   SevCheckAccount,
+  SevCheckAccountTransaction,
   SevCheckAccountTransactionLog,
   SevCommunicationWay,
   SevContact,
@@ -40,6 +41,19 @@ export { sevFileExpectation, sevFileFinding, type SevFileExpectation, type SevFi
 export { SEV_HEAD_RATES, SEV_TEMPORARY_HEAD_RATES } from "./steuersaetze.ts";
 export { isSevDunning, mapSevDunning, type SevMappedDunning } from "./mahnung.ts";
 export { sevTaxSetFields, type SevTaxSetFields } from "./steuerart.ts";
+export type { SevContactCustomField, SevContactCustomFieldSetting, SevFeed, SevTag, SevTagRelation } from "./types-zusatzdaten.ts";
+export {
+  mapSevFeed,
+  SEV_FEED_CONTACT_CREATED,
+  SEV_FEED_NOTE,
+  sevContactFieldValues,
+  sevFeedTypeLabel,
+  sevObjectKey,
+  sevObjectKeyOfVoucher,
+  sevTagNamesByObject,
+  type SevContactFieldValue,
+  type SevFeedEntry,
+} from "./zusatzdaten.ts";
 export { isSevVatReportArchivable, mapSevVatReport, type SevMappedVatReport } from "./voranmeldung.ts";
 export { mapSevPart, resolveSevUnity, type SevArticle, type SevArticleResult, type SevUnitOption } from "./artikel.ts";
 export * from "./export/index.ts";
@@ -63,3 +77,5 @@ export {
   type SevAnlageStand,
 } from "./anlagen.ts";
 export { sevAccountCategory, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "./kategorie.ts";
+export { mapSevBankumsaetze, sevBankKontoArt, SEV_UMSATZ_STATUS, type SevBankKontoArt, type SevBankumsatz } from "./bankumsaetze.ts";
+export { mapSevPersonenkonten, type SevAccountingContact, type SevPersonenkonto, type SevPersonenkontoOhneKontakt } from "./personenkonten.ts";

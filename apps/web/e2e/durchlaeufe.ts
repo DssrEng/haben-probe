@@ -22,6 +22,8 @@ export const DURCHLAEUFE = {
   firmen: 14,
   passwort: 16,
   "fastbill-import": 17,
+  // Umzug aus MOCO: Formular der Verbindung und verbundener Stand, ohne die API von MOCO aufzurufen
+  "moco-import": 7,
   "wiso-import": 18,
   "sevdesk-export": 19,
   "sevdesk-anlagen": 21,
@@ -67,6 +69,8 @@ export const DURCHLAEUFE = {
   "amazon-abruf": 53,
   // 52 gehört der nachgebauten Amazon-API; der Abschlussserver muss auch im gemeinsamen lokalen Lauf getrennt bleiben.
   abschlusskontrollen: 54,
+  // Steuersatz am Eingangsbeleg (#696), Abschnitt von belege-steuern
+  "belege-steuern-steuersatz": 55,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -80,6 +84,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-erklaerungen": "belege-steuern",
   "belege-steuern-bank": "belege-steuern",
   "belege-steuern-einstellungen": "belege-steuern",
+  "belege-steuern-steuersatz": "belege-steuern",
   "rechnungen-kontakte": "rechnungen",
   "rechnungen-artikel": "rechnungen",
   "rechnungen-kasse": "rechnungen",
@@ -87,7 +92,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
 };
 
 /** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in drei Gruppen (MIT_DATEN) */
-export const HAUPTPROJEKTE = ["ablauf", "abzug", "mit-daten", "mit-daten-2", "mit-daten-3", "ohne-daten"] as const;
+export const HAUPTPROJEKTE = ["ablauf", "abzug", "mit-daten", "mit-daten-2", "mit-daten-3", "handy-webkit", "ohne-daten"] as const;
 export type Projekt = (typeof HAUPTPROJEKTE)[number] | Durchlauf;
 
 /** Die Projekte, die nach „ablauf“ mit dessen Daten aus dem Abzug laufen; jedes in einem eigenen Teil mit „ablauf“ und „abzug“ */
@@ -102,12 +107,31 @@ export const MIT_DATEN = ["mit-daten", "mit-daten-2", "mit-daten-3"] as const sa
  * einem (e2e-teile.test.ts); ein neuer Durchlauf kommt in den kürzesten Teil.
  */
 export const TEILE = {
-  "belege-steuern": ["belege-steuern", "belege-steuern-belege", "belege-steuern-erklaerungen", "belege-steuern-bank", "belege-steuern-einstellungen"],
+  "belege-steuern": [
+    "belege-steuern",
+    "belege-steuern-belege",
+    "belege-steuern-erklaerungen",
+    "belege-steuern-bank",
+    "belege-steuern-einstellungen",
+    "belege-steuern-steuersatz",
+  ],
   rechnungen: ["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote"],
   ablauf: ["ablauf", "abzug", "mit-daten", "fremdrechnung-kleinunternehmer", "fints-abruf", "etsy-abruf"],
   "ablauf-2": ["ablauf", "abzug", "mit-daten-2", "zahlung-gebuehr", "bank-dubletten", "bank-bestaetigen"],
-  "ablauf-3": ["ablauf", "abzug", "mit-daten-3", "paypal-abruf", "stripe-abruf", "ki-warteschlange", "amazon-abruf"],
-  gmbh: ["gmbh", "rueckfragen", "belegimport", "bb-import", "beleg-storno", "dauerfrist-euer", "verrechnung", "firmen", "passwort", "fastbill-import"],
+  "ablauf-3": ["ablauf", "abzug", "mit-daten-3", "handy-webkit", "paypal-abruf", "stripe-abruf", "ki-warteschlange", "amazon-abruf"],
+  gmbh: [
+    "gmbh",
+    "rueckfragen",
+    "belegimport",
+    "bb-import",
+    "beleg-storno",
+    "dauerfrist-euer",
+    "verrechnung",
+    "firmen",
+    "passwort",
+    "fastbill-import",
+    "moco-import",
+  ],
   importe: [
     "abschlusskontrollen",
     "wiso-import",
@@ -192,6 +216,14 @@ export const ANDERE_FIRMEN = [
   { name: "Werkstatt Süd", url: "https://werkstatt.example.de" },
   { name: "Gebäudereinigungsgesellschaft Nordfriesland", url: "https://reinigung.example.de" },
 ];
+
+/** HABEN_BETREIBER_* im Durchlauf „firmen“ (#949): eine gehostete Instanz mit Name und den drei Links des Betreibers */
+export const BETREIBER = {
+  name: "Muster Hosting",
+  support: "https://hilfe.muster-hosting.example/support",
+  impressum: "https://muster-hosting.example/impressum",
+  datenschutz: "https://muster-hosting.example/datenschutz",
+};
 
 /** HABEN_FIRMEN für einen Server unter `eigene`: er selbst als „Studio Nord“ und die anderen */
 export const habenFirmen = (eigene: string, andere = ANDERE_FIRMEN) =>

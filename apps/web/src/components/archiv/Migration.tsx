@@ -2,8 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Icon } from "../Icon.tsx";
 import { Optionsfelder } from "../Optionsfelder.tsx";
+import { Anfangsbestaende } from "./Anfangsbestaende.tsx";
 import { ArchiveUpload } from "./ArchiveUpload.tsx";
 import { auftragsarchivText } from "./auftragsarchiv-text.ts";
+import { FastbillDatev } from "./FastbillDatev.tsx";
 import { YearCheck } from "./MigrationJahre.tsx";
 import { MigrationCards } from "./MigrationKarten.tsx";
 import { OpenItems } from "./OpenItems.tsx";
@@ -15,6 +17,7 @@ function startSource(data: MigrationData): Source {
   if (data.connection || data.lastImport) return "lexoffice";
   if (data.sevdeskConnection || data.sevdeskImport || data.sevdeskExportImport) return "sevdesk";
   if (data.fastbillConnection || data.fastbillImport) return "fastbill";
+  if (data.mocoConnection || data.mocoImport) return "moco";
   if (data.accountableImport) return "accountable";
   if (data.bbImport) return "buchhaltungsbutler";
   if (data.wisoImport) return "wiso";
@@ -63,6 +66,7 @@ export function Migration({ data }: { data: MigrationData }) {
             data.sevdeskImport ||
             data.sevdeskExportImport ||
             data.fastbillImport ||
+            data.mocoImport ||
             data.accountableImport ||
             data.bbImport ||
             data.wisoImport ||
@@ -81,7 +85,9 @@ export function Migration({ data }: { data: MigrationData }) {
         <p className="small muted" style={{ margin: 0 }}>
           {config.exportsHelp} Die Dateien bleiben unverändert und mit Prüfsumme im Archiv; den Buchungsstapel liest Haben zusätzlich zeilenweise ein.
         </p>
-        <ArchiveUpload kinds={data.kinds} />
+        {source === "fastbill" && <FastbillDatev years={data.fastbillDatevYears} />}
+        {/* Je Quelle neu: Die Meldungen eines Uploads gehören zur Quelle, für die er war */}
+        <ArchiveUpload key={source} kinds={data.kinds} />
       </section>
       <section className="stack" aria-labelledby="check-heading">
         <div className="card stack">
@@ -113,6 +119,7 @@ export function Migration({ data }: { data: MigrationData }) {
             </div>
           )}
         </div>
+        {source === "sevdesk" && <Anfangsbestaende bestaende={data.openingBalances} gmbh={data.kapitalgesellschaft} />}
         {data.years.map((year) => (
           <YearCheck key={year.year} year={year} versteuerung={data.versteuerung} product={config.product} />
         ))}

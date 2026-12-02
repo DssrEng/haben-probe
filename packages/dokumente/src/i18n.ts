@@ -35,6 +35,7 @@ const EN_NOTES: Record<Exclude<TaxTreatment, "regulaer">, string> = {
   ausfuhr: "VAT-exempt export of goods outside the EU (Art. 146 VAT Directive; § 4 No. 1(a), § 6 UStG).",
   steuerfrei: "VAT exempt under § 4 UStG.",
   kleinunternehmer: "No VAT is charged under § 19 UStG (small business).",
+  nicht_steuerbar: "Not taxable: genuine damages or documented dunning costs; no exchange of services (§ 1.3 German VAT Application Decree).",
 };
 
 const isoParts = (iso: string) => iso.split("-").map(Number) as [number, number, number];
@@ -80,6 +81,11 @@ export const TEXTS = {
     lineDiscount: (label: string, amount: string | null) => `abzüglich ${label} Rabatt${amount ? ` (${amount})` : ""}`,
     optionalTag: "Optional, nicht in der Angebotssumme",
     alternativeTag: (position: string) => `Alternative zu Pos. ${position}, nicht in der Angebotssumme`,
+    /** Kurze Kennzeile für die eingebauten Layouts, die den Hinweis am Betrag zeigen (#358) */
+    optionalLabel: "Optional",
+    alternativeLabel: (position: string) => `Alternative zu Pos. ${position}`,
+    /** Unter dem Betrag optionaler und alternativer Positionen (#358) */
+    notInTotal: "nicht in der Angebotssumme",
     plan: {
       title: "Zahlungsplan",
       columns: { label: "Zahlung", due: "Fällig bei", share: "Anteil", amount: "Betrag" },
@@ -123,6 +129,7 @@ export const TEXTS = {
     accountHolder: "Kontoinhaber",
     taxNumber: "Steuernummer",
     vatId: "USt-IdNr.",
+    weee: "WEEE-Reg.-Nr.",
     legal: {
       legalForm: "Rechtsform",
       seat: "Sitz der Gesellschaft",
@@ -194,6 +201,9 @@ export const TEXTS = {
     lineDiscount: (label: string, amount: string | null) => `less ${label} discount${amount ? ` (${amount})` : ""}`,
     optionalTag: "Optional, not included in the quote total",
     alternativeTag: (position: string) => `Alternative to item ${position}, not included in the quote total`,
+    optionalLabel: "Optional",
+    alternativeLabel: (position: string) => `Alternative to item ${position}`,
+    notInTotal: "not included in the quote total",
     plan: {
       title: "Payment schedule",
       columns: { label: "Payment", due: "Due on", share: "Share", amount: "Amount" },
@@ -234,6 +244,7 @@ export const TEXTS = {
     accountHolder: "Account holder",
     taxNumber: "Tax number",
     vatId: "VAT ID",
+    weee: "WEEE reg. no.",
     legal: {
       legalForm: "Legal form",
       seat: "Registered office",

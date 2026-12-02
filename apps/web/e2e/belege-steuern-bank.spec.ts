@@ -17,11 +17,13 @@ import {
   ohneAxeVerstoesse,
   axeVerstoesse,
   zahlungsdienstleisterKonto,
+  belegLoeschen,
 } from "./einrichtung.ts";
 import { LAPTOP } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
+import { pickTaxRate } from "./pick-tax-rate.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -46,6 +48,45 @@ test.afterAll(async () => {
 });
 
 const go = (path: string) => gehe(page, path);
+
+test("IAB erfassen, einer Anlage zuordnen und wieder freigeben (#1913)", async () => {
+  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months)
+      values ('IAB-Testmaschine', 'sonstiges', 'linear', '0490', ${`${YEAR}-01-01`}, 3000000, 120)`;
+  } finally {
+    await sql.end();
+  }
+  await go("/anlagen");
+  const iab = page.getByRole("region", { name: "Investitionsabzugsbeträge" });
+  await iab.getByText("IAB erfassen", { exact: true }).click();
+  await iab.getByLabel("Erfassung").selectOption("altbestand");
+  await iab.getByLabel("Abzugsjahr").fill(String(YEAR - 1));
+  await iab.getByLabel("Offener Altbestand in Euro").fill("20.000,00");
+  await iab.getByRole("button", { name: "IAB speichern" }).click();
+  await expect(iab.getByText("Offen: 20.000,00 €")).toBeVisible();
+
+  await iab.getByText("IAB einer Anlage zuordnen", { exact: true }).click();
+  await iab.getByLabel("Investitionsabzugsbetrag", { exact: true }).selectOption({ label: `${YEAR - 1} · offen 20.000,00\u00a0€` });
+  await iab.getByLabel("Anlage", { exact: true }).selectOption({ label: "IAB-Testmaschine" });
+  await iab.getByLabel("Hinzurechnung in Euro").fill("15.000,00");
+  await iab.getByLabel("Optionale Herabsetzung in Euro").fill("15.000,00");
+  await iab.getByRole("checkbox", { name: /Das bewegliche/ }).check();
+  await iab.getByRole("button", { name: "IAB zuordnen" }).click();
+  await expect(iab.getByText("Offen: 5.000,00 €")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Anlagen", exact: true }).getByText("IAB-Testmaschine")).toBeVisible();
+
+  await iab.getByRole("button", { name: "Zuordnung zurücknehmen" }).click();
+  await expect(iab.getByText("Offen: 20.000,00 €")).toBeVisible();
+  await iab.getByRole("button", { name: "Rest zurücknehmen" }).click();
+  await expect(iab.getByText(`Korrektur für ${YEAR - 1}: 20.000,00 €`)).toBeVisible();
+  const aufraeumen = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await aufraeumen`delete from assets where name = 'IAB-Testmaschine'`;
+  } finally {
+    await aufraeumen.end();
+  }
+});
 
 test("Fremdwährung: Kurs von Hand mit der Monatsauswahl, fehlende Angaben stehen am Feld (#928)", async () => {
   await go("/einstellungen?bereich=waehrung");
@@ -288,8 +329,7 @@ test("Beleg als Anlagegut: Wechsel von Fahrzeug zu Sonstige Transportmittel läs
   await page.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)" });
   await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("");
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
-  await page.getByRole("button", { name: "Löschen" }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 
@@ -683,14 +723,14 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
     await beleg(n);
     await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
     await page.getByLabel("Privat bezahlt (Privateinlage)").check();
-    await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+    await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
     await bestaetigen(page, "Buchen");
     await page.waitForLoadState("networkidle");
     await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
   }
   // Der dritte: Hinweise mit Anzahl und Tag der letzten Buchung, gewählt wird erst mit „übernehmen“
   await beleg(3);
-  await page.locator(".doc-actions").getByRole("button", { name: "Speichern" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
   await page.waitForLoadState("networkidle");
   const heute = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
   const kategorie = page.locator(".field").filter({ has: page.getByLabel("Kategorie") });
@@ -705,7 +745,7 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
   await expect(page.getByLabel("Kategorie")).toHaveValue(kategorieName("telefon"));
   // Nichts ist gebucht, bis bestätigt wird
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeHidden();
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
@@ -866,7 +906,7 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   // gibt es dann nicht mehr
   await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
   await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   ibanBeleg = new URL(page.url()).pathname;
@@ -1099,7 +1139,7 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt bis zur Bestätigung, 
   await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
   // Auf dem Beleg bleiben: Ein anderer Test lässt einen Beleg offen, zu dem Haben sonst weiterspringt
   await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
-  await page.getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   const belegUrl = page.url();
@@ -1148,10 +1188,10 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await page.getByLabel("Rechnungsnummer").fill(`ETSY-${year}-10`);
   await page.getByLabel("Belegdatum").fill(`${year}-10-31`);
   await waehleKategorie(page.getByLabel("Kategorie"), "geldverkehr");
-  await page.getByRole("combobox", { name: /^Satz/ }).selectOption("0");
+  await pickTaxRate(page.getByRole("combobox", { name: /^Satz/ }), "0");
   // Gebühren minus Gutschriften unten: 7,44 + 9,89 + 8,19 + 93,77 − 1,50 − 1,22
   await page.getByLabel("Netto", { exact: true }).fill("116,57");
-  await page.locator(".doc-actions").getByRole("button", { name: "Bestätigen und buchen" }).click();
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.locator(".page-head").getByText("Gebucht", { exact: true })).toBeVisible();
 
@@ -1200,6 +1240,22 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await page.waitForLoadState("networkidle");
   await expect(panel.getByText(/93,77/).first()).toBeVisible();
   await expect(panel.getByText("Beleg Etsy Ireland UC").first()).toBeVisible();
+  // Vorschau des Belegs auf der Bankseite: Escape schließt sie, der Umsatz bleibt gewählt (#2187, Schritt 3)
+  const vorschauKnopf = panel.getByRole("button", { name: `Vorschau: Beleg Etsy Ireland UC (ETSY-${year}-10)` });
+  await vorschauKnopf.click();
+  const vorschau = page.getByRole("dialog", { name: `Beleg Etsy Ireland UC (ETSY-${year}-10)` });
+  await expect(vorschau.getByRole("img", { name: "Beleg etsy-gebuehren.jpg" })).toBeVisible();
+  // Gleich wieder geöffnet, während sie noch hinausfährt: Enter direkt nach Escape öffnet sie wieder (Befund der Selbstprüfung)
+  await page.keyboard.press("Escape");
+  await expect(vorschauKnopf).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(vorschau).toHaveJSProperty("open", true);
+  await expect(vorschau.getByRole("img", { name: "Beleg etsy-gebuehren.jpg" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(vorschau).toBeHidden();
+  await expect(page).toHaveURL(/umsatz=/);
+  await expect(panel.getByText(/93,77/).first()).toBeVisible();
+  await expect(vorschauKnopf).toBeFocused();
   // Unter „Zugeordnet“ führt die Zuordnung zurück zum Beleg (#2187, Schritt 2)
   await panel.getByRole("link", { name: `Beleg Etsy Ireland UC (ETSY-${year}-10)` }).click();
   await page.waitForURL((url) => url.pathname === beleg);

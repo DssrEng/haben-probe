@@ -1,15 +1,19 @@
-import { type DocumentListStatus, formatEuro, inCentRange, kategorieMitKonto, parseEuroSearchRange, type Kontenrahmen } from "@haben/core";
+import { type DocumentListStatus, formatEuro, germanDay, inCentRange, kategorieMitKonto, parseEuroSearchRange, type Kontenrahmen } from "@haben/core";
 import { z } from "zod";
 import { formatDayMonth } from "./format.ts";
+import { imZeitraum, type ListenZeitraum, zeitraumFelder } from "./listen-zeitraum.ts";
 
 /*
  * Filter, Suche und Sortierung der Belegliste. Der Server wendet sie an und schickt höchstens die Grenze an Zeilen (#2118);
  * die Seite sucht mit denselben Funktionen im Browser, solange alle Treffer geladen sind.
  */
 
-/** Filter der Belegliste in der Adresse; ohne Angabe „Alle“. „Gebucht“ zählt auch stornierte Belege, die im Code „gebucht“ bleiben. */
-export type BelegFilter = "pruefen" | "gebucht";
-export const BELEG_FILTER = ["pruefen", "gebucht"] as const satisfies readonly BelegFilter[];
+/**
+ * Filter der Belegliste in der Adresse; ohne Angabe „Alle“. „Gebucht“ zählt auch stornierte Belege, die im Code „gebucht“
+ * bleiben. „Kein Beleg“ sind die ungebuchten, die laut KI gar kein Beleg sind (#2353); sie zählen auch zu „Zu prüfen“.
+ */
+export type BelegFilter = "pruefen" | "kein-beleg" | "gebucht";
+export const BELEG_FILTER = ["pruefen", "kein-beleg", "gebucht"] as const satisfies readonly BelegFilter[];
 
 /** Spaltenköpfe, nach denen die Liste sortiert (#1112) */
 export const BELEG_SPALTEN = ["datum", "lieferant", "kategorie", "brutto", "status"] as const;
@@ -28,6 +32,8 @@ export const beleglisteSchema = z.object({
     .optional(),
   sort: z.enum(BELEG_SPALTEN).optional(),
   dir: z.enum(RICHTUNGEN).optional(),
+  /** Zeitraum nach Belegdatum (#2330), beide Tage eingeschlossen */
+  ...zeitraumFelder,
 });
 export type BelegAuswahl = z.output<typeof beleglisteSchema>;
 
@@ -54,20 +60,35 @@ export function belegZahlungAuskunft(z: BelegZahlung): string | null {
   return z.faellig ? `fällig ${formatDayMonth(z.faellig)}` : null;
 }
 
-type Zustand = { status: "neu" | "gebucht"; extractionStatus: ExtractionStatus; cancelled?: boolean; zahlung?: Pick<BelegZahlung, "stand"> | null };
+type Zustand = {
+  status: "neu" | "gebucht";
+  extractionStatus: ExtractionStatus;
+  cancelled?: boolean;
+  zahlung?: Pick<BelegZahlung, "stand"> | null;
+  /** Laut KI gar kein Beleg (#2353) */
+  keinBeleg?: boolean;
+};
 
 /** Das Wort des Status; die Belegliste sortiert nach demselben Text, den die Zelle zeigt */
-export function documentStatusText({ status, extractionStatus, cancelled = false, zahlung = null }: Zustand): string {
+export function documentStatusText({ status, extractionStatus, cancelled = false, zahlung = null, keinBeleg = false }: Zustand): string {
   if (status === "gebucht") return cancelled ? "Storniert" : zahlung ? ZAHLUNG_TEXT[zahlung.stand] : "Gebucht";
   if (extractionStatus === "laeuft") return "Wird ausgelesen";
   if (extractionStatus === "wartet") return "Wartet auf Auslesung";
-  return extractionStatus === "fehler" ? "Prüfen" : "Zu prüfen";
+  if (extractionStatus === "fehler") return "Prüfen";
+  return keinBeleg ? "Kein Beleg?" : "Zu prüfen";
 }
 
-/** „Zu prüfen“ sind alle Belege mit Status „neu“, wie die Zahl im Seitenkopf */
-export function filterBelege<T extends { status: "neu" | "gebucht" }>(documents: T[], filter: BelegFilter | undefined): T[] {
+/** „Zu prüfen“ sind alle Belege mit Status „neu“, wie die Zahl im Seitenkopf; „Kein Beleg“ ein Teil davon (#2353) */
+export function filterBelege<T extends { status: "neu" | "gebucht"; keinBeleg?: boolean }>(documents: T[], filter: BelegFilter | undefined): T[] {
   if (!filter) return documents;
+  if (filter === "kein-beleg") return documents.filter((doc) => doc.status === "neu" && doc.keinBeleg === true);
   return documents.filter((doc) => doc.status === (filter === "pruefen" ? "neu" : "gebucht"));
+}
+
+/** Belege im Zeitraum (#2330) nach Belegdatum; ohne Belegdatum (noch nicht ausgelesen) zählt der Tag des Hochladens */
+export function belegeImZeitraum<T extends { documentDate: string | null; uploadedAt: Date | string }>(documents: T[], zeitraum: ListenZeitraum): T[] {
+  if (!zeitraum.von && !zeitraum.bis) return documents;
+  return documents.filter((doc) => imZeitraum(doc.documentDate ?? germanDay(new Date(doc.uploadedAt)), zeitraum));
 }
 
 /**

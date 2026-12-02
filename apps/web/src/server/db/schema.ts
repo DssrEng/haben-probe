@@ -133,6 +133,8 @@ export const company = pgTable(
     email: text("email").notNull().default(""),
     steuernummer: text("steuernummer").notNull().default(""),
     ustId: text("ust_id").notNull().default(""),
+    /** WEEE-Registrierungsnummer der Stiftung ear (§ 6 ElektroG), für alle Rechtsformen; steht im Fuß der Belege und in BT-33, leer = keine */
+    weeeNummer: text("weee_nummer").notNull().default(""),
     finanzamt: text("finanzamt").notNull().default(""),
     bundesland: bundeslandEnum("bundesland"),
     versteuerung: versteuerungEnum("versteuerung").notNull().default("ist"),
@@ -589,6 +591,7 @@ export const annualSubmissions = pgTable(
     ok: boolean("ok").notNull(),
     code: integer("code").notNull(),
     message: text("message").notNull(),
+    correctsId: uuid("corrects_id"),
     transferTicket: text("transfer_ticket"),
     /** Abgabe außerhalb von Haben: Tag laut Übermittlungsprotokoll und Begründung */
     filedOn: date("filed_on", { mode: "string" }),
@@ -602,8 +605,10 @@ export const annualSubmissions = pgTable(
   },
   (t) => [
     index("annual_submissions_form_year").on(t.form, t.year),
-    // Je Erklärung und Jahr höchstens eine erfolgreiche Echtübermittlung
-    uniqueIndex("annual_submissions_sent").on(t.form, t.year).where(sql`${t.kind} = 'send' and ${t.ok}`),
+    // Je Erklärung und Jahr eine Erstabgabe, je erfolgreich übermitteltem Stand eine Berichtigung.
+    uniqueIndex("annual_submissions_sent").on(t.form, t.year).where(sql`${t.kind} = 'send' and ${t.ok} and ${t.correctsId} is null`),
+    uniqueIndex("annual_submissions_correction").on(t.correctsId).where(sql`${t.kind} = 'send' and ${t.ok} and ${t.correctsId} is not null`),
+    foreignKey({ name: "annual_submissions_corrects_fk", columns: [t.correctsId], foreignColumns: [t.id] }),
     // Je Erklärung und Jahr höchstens ein Vermerk auf eine Abgabe außerhalb von Haben
     uniqueIndex("annual_submissions_vermerk").on(t.form, t.year).where(sql`${t.kind} = 'vermerk'`),
   ],
@@ -929,6 +934,10 @@ export const mailSettings = pgTable(
     fromName: text("from_name").notNull().default(""),
     /** Antwortadresse (Reply-To) aller Mails, wenn Antworten nicht an `from_address` gehen sollen; leer: keine (#2045) */
     replyTo: text("reply_to").notNull().default(""),
+    /** SMTP: Ordner im eigenen Postfach, in den Haben jede gesendete Mail per IMAP legt; leer: keine Ablage (#2326) */
+    sentFolder: text("sent_folder").notNull().default(""),
+    /** IMAP-Server für die Ablage; leer: der SMTP-Server mit „imap.“ statt „smtp.“ (imapHostFor in mail/ablage.ts) */
+    imapHost: text("imap_host").notNull().default(""),
     /** Empfänger der Erinnerungen */
     reminderTo: text("reminder_to").notNull(),
     remindersEnabled: boolean("reminders_enabled").notNull().default(true),
@@ -1065,6 +1074,10 @@ export const mailLog = pgTable("mail_log", {
   subject: text("subject").notNull(),
   ok: boolean("ok").notNull(),
   error: text("error"),
+  /** Ordner im eigenen Postfach, in dem die gesendete Mail abgelegt ist (#2326); null: keine Ablage */
+  sentFolder: text("sent_folder"),
+  /** Warum die Ablage nicht gelang; die Mail ist trotzdem gesendet (`ok`) */
+  sentFolderError: text("sent_folder_error"),
   /** Fristen-ID und Tage vorher, z. B. ustva-2026-09:7 */
   reminderKeys: text("reminder_keys").array().notNull().default(sql`'{}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1259,6 +1272,8 @@ export const contacts = pgTable(
     sevdeskId: text("sevdesk_id").unique(),
     /** Herkunft aus dem FastBill-Import (CUSTOMER_ID) */
     fastbillId: text("fastbill_id").unique(),
+    /** Herkunft aus dem MOCO-Import (id der Firma) */
+    mocoId: text("moco_id").unique(),
     /**
      * DATEV-Personenkonten für den Buchungsstapel (#327), getrennt von Kunden- und Lieferantennummer; beide an einem
      * Kontakt möglich. Bereiche bei vierstelligen Sachkonten nach DATEV-Kontenrahmen SKR 03/04 2026, S. 36.
@@ -1580,6 +1595,8 @@ export const invoices = pgTable(
     noteVorlage: text("note_vorlage").notNull().default(""),
     /** Aufbewahrungshinweis für Grundstücksleistungen (§ 14 Abs. 4 Satz 1 Nr. 9 UStG), getrennt vom freien Fußtext */
     propertyRetention: boolean("property_retention").notNull().default(false),
+    /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften; aus = durchgehend 1, 2, 3 */
+    groupedNumbering: boolean("grouped_numbering").notNull().default(false),
     /**
      * Referenzen nach EN 16931 (#389), leer = keine: Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und
      * Lieferschein (BT-16). Im XML an ihrem eigenen Feld, im PDF im Kopfblock.
@@ -1707,8 +1724,12 @@ export const invoices = pgTable(
     check("invoices_plan_row", sql`${t.paymentPlanRow} is null or (${t.variant} = 'abschlag' and ${t.quoteId} is not null and ${t.paymentPlanRow} >= 0)`),
     check("invoices_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("invoices_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
-    // Storno und Korrektur verweisen immer auf das Original
-    check("invoices_corrects_original", sql`${t.kind} = 'rechnung' or ${t.correctsId} is not null`),
+    // Storno und Korrektur verweisen auf das Original. Ausnahme: eine aus dem Altprogramm übernommene Gutschrift an einen Kunden,
+    // deren Rechnung in den alten Büchern liegt (#472); sie ist eine Korrektur ohne Original in Haben
+    check(
+      "invoices_corrects_original",
+      sql`${t.kind} = 'rechnung' or ${t.correctsId} is not null or (${t.kind} = 'korrektur' and ${t.lexofficeVoucherId} is not null)`,
+    ),
     // Gleiche laufende Nummer in zwei Kreisen erlaubt, im selben Kreis nicht; Entwürfe tragen noch keinen Kreis.
     // NULLS NOT DISTINCT am Index ergänzt die Migration von Hand — drizzle kennt es an Indexen nicht (#1426).
     uniqueIndex("invoices_number_counter").on(t.numberYear, t.numberContactId, t.numberCounter).where(sql`${t.numberYear} is not null`),
@@ -1878,6 +1899,8 @@ export const quotes = pgTable(
     /** Einleitung und Hinweis mit Platzhaltern wie bei Rechnungen (#1334); Kopie, Rechnung und Auftragsbestätigung nehmen sie */
     introVorlage: text("intro_vorlage").notNull().default(""),
     noteVorlage: text("note_vorlage").notNull().default(""),
+    /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften; aus = durchgehend 1, 2, 3 */
+    groupedNumbering: boolean("grouped_numbering").notNull().default(false),
     /**
      * Referenzen nach EN 16931 (#389), leer = keine: Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und
      * Lieferschein (BT-16). Gehen in die Rechnung aus dem Angebot über.
@@ -2055,6 +2078,27 @@ export const companyLogo = pgTable(
   (t) => [check("company_logo_single", sql`${t.id} = 1`)],
 );
 
+/**
+ * Eigene Schriften für eigene Layouts (#1376), OTF oder TTF je Schnitt. Die Vorlage nennt sie über family; die Datei steht
+ * wie Logo und Briefpapier nicht im Änderungsprotokoll, nur dass und wann sie kam oder ging.
+ */
+export const customFonts = pgTable(
+  "custom_fonts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Familie und Schnitt aus der Tabelle „name“ der Datei, zur Anzeige */
+    family: text("family").notNull(),
+    style: text("style").notNull(),
+    filename: text("filename").notNull(),
+    font: bytea("font").notNull(),
+    sha256: text("sha256").notNull(),
+    /** fsType der Datei schränkt das Einbetten ein (nur Bitmap, nur ganz); hochgeladen wurde sie mit Bestätigung der Lizenz */
+    embeddingRestricted: boolean("embedding_restricted").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("custom_fonts_sha256").on(t.sha256)],
+);
+
 /** Briefpapier als Bild hinter Rechnungen, Angeboten und Mahnungen; höchstens eine Zeile */
 export const letterheadBackground = pgTable(
   "letterhead_background",
@@ -2140,6 +2184,9 @@ export const articles = pgTable(
     description: text("description").notNull(),
     /** Beschreibung unter der Bezeichnung, mehrzeilig; leer = keine */
     detail: text("detail").notNull().default(""),
+    /** Bezeichnung und Beschreibung für Belege auf Englisch (#2150); leer = die deutsche */
+    descriptionEn: text("description_en").notNull().default(""),
+    detailEn: text("detail_en").notNull().default(""),
     unit: text("unit").notNull(),
     unitPrice: integer("unit_price").$type<Cents>().notNull(),
     taxRate: smallint("tax_rate").$type<BasisPoints>().notNull(),
@@ -2495,6 +2542,12 @@ export const documents = pgTable(
      * Steuer mit Ablauf des Monats, in dem die Leistung endet. Bestehende Belege bleiben ohne.
      */
     teilleistungen13b: boolean("teilleistungen_13b").notNull().default(false),
+    /**
+     * Der eigene Satz des Belegs (#696, ein Satz außer 19, 7 und 0 %) ist der Durchschnittssatz eines Land- oder Forstwirts
+     * nach § 24 UStG: ausdrückliche Bestätigung, ohne die Haben ihn nicht als Vorsteuer bucht (Abgrenzung zu ausländischer
+     * Umsatzsteuer). Ohne eigenen Satz bedeutungslos.
+     */
+    averageTaxRateApplies: boolean("average_tax_rate_applies").notNull().default(false),
     /**
      * § 13b (eu, drittland) oder innergemeinschaftlicher Erwerb (ig_erwerb, § 1a UStG): Die Steuer schuldest du selbst.
      * Die Beträge tragen die selbst berechnete Steuer, gezahlt wird nur netto (gross = net).
@@ -3643,6 +3696,28 @@ export const datevPersonenkonten = pgTable(
   ],
 );
 
+/**
+ * Personenkonten, die kein Kontakt in Haben trägt und die Haben trotzdem nie vergibt (Refs #2315): Nummern gelöschter
+ * Kontakte aus einem Umzug, unter denen die Steuerberatung noch Buchungen des alten Partners führt. Nur anhängen.
+ */
+export const reservedLedgerAccounts = pgTable(
+  "reserved_ledger_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    role: text("role", { enum: ["debitor", "kreditor"] }).notNull(),
+    number: integer("number").notNull(),
+    /** Woher die Nummer kommt, etwa `sevdesk` */
+    source: text("source").notNull(),
+    /** Name des gelöschten Kontakts, soweit die Quelle ihn kennt */
+    partnerName: text("partner_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("reserved_ledger_accounts_number").on(t.role, t.number),
+    check("reserved_ledger_accounts_role", sql`${t.role} in ('debitor', 'kreditor')`),
+  ],
+);
+
 /** Buchungen aus einem DATEV-Buchungsstapel, je Zeile unverändert. Nur anhängen. */
 export const datevBookings = pgTable(
   "datev_bookings",
@@ -3805,6 +3880,18 @@ export const fastbillConnection = pgTable(
   (t) => [check("fastbill_connection_single_row", sql`${t.id} = 1`), check("fastbill_connection_calls_per_hour", sql`${t.callsPerHour} between 1 and 10000`)],
 );
 
+/** Zugang zur MOCO-API: Subdomain des Kontos und API-Schlüssel, der Schlüssel AES-256-GCM-verschlüsselt; eine Zeile. */
+export const mocoConnection = pgTable(
+  "moco_connection",
+  {
+    id: smallint("id").primaryKey().default(1),
+    domain: text("domain").notNull(),
+    ciphertext: bytea("ciphertext").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("moco_connection_single_row", sql`${t.id} = 1`)],
+);
+
 /**
  * Ausgabenbelege aus FastBill, die die API nicht herausgibt (DOCUMENT_URL nur mit Anmeldung im Browser). Der Abruf
  * merkt eine solche Ausgabe als „wartet“ vor, statt sie ohne Datei zu archivieren; das Browser-Skript lädt die Datei
@@ -3834,7 +3921,7 @@ export const fastbillReceipts = pgTable("fastbill_receipts", {
 
 /** Woher ein Altbestand stammt */
 /** `sevdesk-export`: Belege aus der Export-ZIP „Buchungsdaten & Belegbilder“ von sevDesk, ohne API-Antwort in `raw` */
-export const LEGACY_SOURCES = ["lexoffice", "sevdesk", "buchhaltungsbutler", "accountable", "wiso", "import", "fastbill", "sevdesk-export"] as const;
+export const LEGACY_SOURCES = ["lexoffice", "sevdesk", "buchhaltungsbutler", "accountable", "wiso", "import", "fastbill", "sevdesk-export", "moco"] as const;
 export type LegacySource = (typeof LEGACY_SOURCES)[number];
 
 /**
@@ -3882,6 +3969,10 @@ export type SevdeskExportProgress = {
   apiYears: number[];
   /** Belege in diesen Jahren */
   inApiYears: number;
+  /** Über die API geholt, ohne Belegbilder: nur ZIP-Datei und Buchungsstapel, keine Belege (#472) */
+  nurStapel?: boolean;
+  /** SHA-256 der geprüften ZIP-Datei; Übernehmen nimmt nur genau diese Vorschau */
+  pruefsumme?: string;
   /** ZIP liegt schon im Archiv (gleiche Prüfsumme) */
   zipArchived: boolean;
   /** Stapel des Exports: schon im Archiv (gleiche Prüfsumme), Zeitraum schon von einem anderen Stapel belegt, oder neu */
@@ -3937,10 +4028,20 @@ export type LexofficeImportProgress = {
   fastbillRecurring?: { imported: number; known: number };
   /** Umzug aus FastBill: archivierte, schon vorhandene und Angebote ohne PDF */
   fastbillEstimates?: { imported: number; known: number; withoutPdf: number; pdfNachgeholt?: number };
+  /** Umzug aus MOCO: archivierte, schon vorhandene und Angebote ohne PDF */
+  mocoOffers?: { imported: number; known: number; withoutPdf: number };
   /** sevDesk: Artikel aus GET /Part, in diesem Lauf neu angelegt, mit vorhandenen verknüpft und schon früher übernommen */
   sevdeskArticles?: { imported: number; linked: number; known: number };
   /** sevDesk: Dateistand der Belege dieses Laufs nach den Zuständen in legacy_file_states (#345) */
   sevdeskFiles?: { ohneDatei: number; abrufFehlgeschlagen: number; anhangFehlt: number; nachgeladen: number };
+  /** sevDesk: Bankumsätze aller Konten ins Archiv (legacy_bank_transactions), neu und schon früher abgerufen (#472) */
+  sevdeskBank?: { imported: number; known: number; accounts: number };
+  /** sevDesk: Einträge je Liste (Tags, Zuordnungen, eigene Kontaktfelder) in sevdesk_list_snapshots (#2377, #2378) */
+  sevdeskLists?: Partial<Record<SevdeskListEndpoint, number>>;
+  /** sevDesk: Verlauf (GET /Feed) in legacy_feed_entries, neue Fassungen und schon archivierte (#2378) */
+  sevdeskFeed?: { imported: number; known: number; notes: number };
+  /** sevDesk: Debitor- und Kreditornummern an Kontakten: übernommen, schon gleich, nicht übernommen, zu gelöschten und zu nicht übernommenen Kontakten (#472) */
+  sevdeskPersonenkonten?: { uebernommen: number; vorhanden: number; abweichend: number; ohneKontakt: number; nichtInHaben: number };
 };
 
 /** Abrufe über die API; der Fortschritt wird während des Laufs fortgeschrieben. */
@@ -4017,7 +4118,7 @@ export const legacyOrderFiles = pgTable(
     mimeType: text("mime_type").notNull(),
     sha256: text("sha256").notNull(),
     size: integer("size").notNull(),
-    origin: text("origin", { enum: ["sevdesk", "fastbill", "manuell", "import"] }).notNull(),
+    origin: text("origin", { enum: ["sevdesk", "fastbill", "moco", "manuell", "import"] }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("legacy_order_files_unique").on(t.orderId, t.sha256)],
@@ -4234,6 +4335,151 @@ export const legacyVoucherPayments = pgTable(
 );
 
 /**
+ * Bankumsätze der bisherigen Buchhaltung (sevDesk: GET /CheckAccountTransaction), alle Konten, auch ohne Zuordnung zu einem
+ * Beleg. Nur Archiv: keine Buchung und kein Umsatz im Bankabgleich (#472). Nur anhängen; jeder Umsatz kommt einmal an, ein
+ * späterer Abruf ergänzt nur neue.
+ */
+export const legacyBankTransactions = pgTable(
+  "legacy_bank_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    importId: uuid("import_id")
+      .notNull()
+      .references(() => lexofficeImports.id),
+    source: text("source", { enum: LEGACY_SOURCES }).notNull(),
+    /** Kennung des Umsatzes in der Quelle */
+    externalId: text("external_id").notNull(),
+    accountId: text("account_id").notNull(),
+    accountName: text("account_name"),
+    /** Eigene IBAN, normalisiert; leer bei Kasse und Zahlungsdienst */
+    accountIban: text("account_iban"),
+    accountKind: text("account_kind", { enum: ["bank", "paypal", "offline"] }).notNull(),
+    currency: text("currency").notNull(),
+    /** Buchungstag bei der Bank */
+    date: date("date", { mode: "string" }).notNull(),
+    /** Wertstellung */
+    valueDate: date("value_date", { mode: "string" }),
+    amount: integer("amount").$type<Cents>().notNull(),
+    /** Gebühr des Umsatzes, etwa bei PayPal */
+    fee: integer("fee").$type<Cents>(),
+    status: text("status").notNull(),
+    counterpartyName: text("counterparty_name"),
+    counterpartyIban: text("counterparty_iban"),
+    purpose: text("purpose"),
+    /** Umbuchung zwischen zwei eigenen Konten: Kennung des Umsatzes auf der Gegenseite */
+    transferId: text("transfer_id"),
+    raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("legacy_bank_transactions_source_external").on(t.source, t.externalId), index("legacy_bank_transactions_date").on(t.date)],
+);
+
+/**
+ * Stand eines Zahlungskontos in sevDesk beim Abruf (GET /CheckAccount/{id}/getBalanceAtDate mit dem Tag des Abrufs) und
+ * das Konto selbst (raw, mit IBAN und `balance`). Daran prüft der Abgleich des Anfangsbestands, ob das Archiv alle Umsätze
+ * hat und ob sevDesk frühe Umsätze kennt (#472). Nur anhängen; je Lauf und Konto einmal.
+ */
+export const sevdeskCheckAccountBalances = pgTable(
+  "sevdesk_check_account_balances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    importId: uuid("import_id")
+      .notNull()
+      .references(() => lexofficeImports.id),
+    checkAccountId: text("check_account_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    balance: integer("balance").$type<Cents>().notNull(),
+    raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("sevdesk_check_account_balances_run").on(t.importId, t.checkAccountId)],
+);
+
+/**
+ * Anfangsbestand eines Bankkontos zum Stichtag, von einer Person bestätigt oder festgelegt, als Nachtrag (#472). Keine
+ * Buchung; bei GmbH und UG Vorschlag für die Eröffnungsbuchung. Nur anhängen; die jüngste Entscheidung je Konto und
+ * Stichtag gilt.
+ */
+export const bankOpeningBalances = pgTable(
+  "bank_opening_balances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id),
+    cutoff: date("cutoff", { mode: "string" }).notNull(),
+    amount: integer("amount").$type<Cents>().notNull(),
+    kind: text("kind", { enum: ["confirmed", "set"] }).notNull(),
+    /** Stand aus der bisherigen Buchhaltung, als die Person entschied */
+    suggested: integer("suggested").$type<Cents>(),
+    source: text("source", { enum: LEGACY_SOURCES }).notNull(),
+    note: text("note"),
+    /** Wer entschieden hat (Benutzer-ID wie im Audit-Log) */
+    decidedBy: text("decided_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("bank_opening_balances_account").on(t.bankAccountId, t.cutoff), check("bank_opening_balances_kind", sql`${t.kind} in ('confirmed', 'set')`)],
+);
+
+/** Listen aus sevDesk, die Haben nur archiviert (#2377, #2378) */
+export const SEVDESK_LIST_ENDPOINTS = ["Tag", "TagRelation", "ContactCustomField", "ContactCustomFieldSetting"] as const;
+export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
+
+/**
+ * Antwort einer Liste aus sevDesk je Abruf, unverändert: Tags mit ihren Zuordnungen an Belege, Aufträge und Kontakte und
+ * die eigenen Kontaktfelder. Haben hat dafür noch keine Funktion; ein späteres Feature zieht sie über die Kennung in sevDesk
+ * nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`). Gelesen wird der jüngste Abruf. Nur anhängen.
+ */
+export const sevdeskListSnapshots = pgTable(
+  "sevdesk_list_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    importId: uuid("import_id")
+      .notNull()
+      .references(() => lexofficeImports.id),
+    endpoint: text("endpoint", { enum: SEVDESK_LIST_ENDPOINTS }).notNull(),
+    raw: jsonb("raw").$type<Record<string, unknown>[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("sevdesk_list_snapshots_import_endpoint").on(t.importId, t.endpoint)],
+);
+
+/**
+ * Verlauf eines Objekts in der bisherigen Buchhaltung (sevDesk: GET /Feed, nicht in der OpenAPI): Notizen von Personen
+ * (`type_id` 1) und Einträge des Systems, an Kontakten, Belegen, Rechnungen, Aufträgen, Gutschriften und Artikeln. Nur
+ * anhängen; eine später bearbeitete Notiz kommt als weitere Fassung an, die frühere bleibt (#2378).
+ */
+export const legacyFeedEntries = pgTable(
+  "legacy_feed_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    importId: uuid("import_id")
+      .notNull()
+      .references(() => lexofficeImports.id),
+    source: text("source", { enum: LEGACY_SOURCES }).notNull(),
+    /** Kennung des Eintrags in der Quelle */
+    externalId: text("external_id").notNull(),
+    /** Stand des Eintrags in der Quelle (`update`); je Stand eine Zeile */
+    sourceUpdated: text("source_updated").notNull(),
+    /** Objekt in der Quelle, etwa Contact oder Voucher, mit seiner Kennung */
+    objectName: text("object_name").notNull(),
+    objectId: text("object_id").notNull(),
+    /** Art des Eintrags in der Quelle; in sevDesk 1 = Notiz */
+    typeId: text("type_id").notNull(),
+    /** Tag des Eintrags in der Quelle */
+    date: date("date", { mode: "string" }),
+    text: text("text"),
+    raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("legacy_feed_entries_source_external_version").on(t.source, t.externalId, t.sourceUpdated),
+    index("legacy_feed_entries_object").on(t.source, t.objectName, t.objectId),
+    index("legacy_feed_entries_date").on(t.date),
+  ],
+);
+
+/**
  * Kontostamm eines Buchungskontos aus sevDesk (GET /AccountingType/{id}), unverändert. Gutschriften mit `bookingCategory`
  * ACCOUNTING_TYPE folgen zur Laufzeit dessen Kontonummern (#472). Nur anhängen; ein gleicher Stand kommt nur einmal an.
  */
@@ -4403,6 +4649,44 @@ export const assets = pgTable(
   ],
 );
 
+export const iabAbzuege = pgTable(
+  "iab_abzuege",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    jahr: smallint("jahr").notNull(),
+    betrag: integer("betrag").$type<Cents>().notNull(),
+    art: text("art", { enum: ["neu", "altbestand"] }).notNull(),
+    kosten: integer("kosten").$type<Cents>(),
+    gewinn: bigint("gewinn", { mode: "number" }).$type<Cents>(),
+    bestandVollstaendig: boolean("bestand_vollstaendig").notNull(),
+    korrektur: integer("korrektur").$type<Cents>().notNull().default(0),
+    geprueft: boolean("geprueft").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("iab_abzuege_betrag", sql`${t.betrag} between 1 and 20000000`), index("iab_abzuege_jahr_idx").on(t.jahr)],
+);
+
+export const iabZuordnungen = pgTable(
+  "iab_zuordnungen",
+  {
+    iabId: uuid("iab_id")
+      .notNull()
+      .references(() => iabAbzuege.id),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => assets.id),
+    hinzurechnung: integer("hinzurechnung").$type<Cents>().notNull(),
+    herabsetzung: integer("herabsetzung").$type<Cents>().notNull(),
+    nutzungBestaetigt: boolean("nutzung_bestaetigt").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.iabId, t.assetId] }),
+    check("iab_zuordnungen_betrag", sql`${t.hinzurechnung} > 0 and ${t.herabsetzung} between 0 and ${t.hinzurechnung}`),
+    index("iab_zuordnungen_asset_idx").on(t.assetId),
+  ],
+);
+
 /** Gebuchte Abschreibungen je Anlage und Jahr, nur anhängen */
 export const assetDepreciations = pgTable(
   "asset_depreciations",
@@ -4445,6 +4729,8 @@ export const recurringInvoices = pgTable(
     intro: text("intro").notNull().default(""),
     note: text("note").notNull().default(""),
     propertyRetention: boolean("property_retention").notNull().default(false),
+    /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften; aus = durchgehend 1, 2, 3 */
+    groupedNumbering: boolean("grouped_numbering").notNull().default(false),
     taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }).notNull().default("regulaer"),
     exemptionReason: text("exemption_reason").notNull().default(""),
     /** Vorlage und erzeugte Rechnungen verwenden dieselbe explizite Ausgangszuordnung. */

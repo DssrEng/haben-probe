@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { postenOf } from "./hgb.ts";
 import { GEWST_HINZURECHNUNG_KONTEN, KAPG_STEUER_KONTEN, kapgSteuern, mindestHebesatz } from "./koerperschaft.ts";
+import { EXPENSE_CATEGORIES } from "./posting.ts";
 
 const ohneVortrag = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
 
@@ -336,6 +337,15 @@ describe("Körperschaft- und Gewerbesteuer", () => {
     ).toMatchObject([{ art: "zinsen", brutto: 80_000, betrag: 80_000 }]);
   });
 
+  it.each(["SKR03", "SKR04"] as const)("%s: Miete und Leasing von Geräten zählen zu einem Fünftel nach § 8 Nr. 1 d GewStG (#2363)", (kontenrahmen) => {
+    const salden = [
+      { account: EXPENSE_CATEGORIES.geraeteMiete[kontenrahmen], saldo: 300_000 },
+      { account: EXPENSE_CATEGORIES.geraeteLeasing[kontenrahmen], saldo: 900_000 },
+    ];
+    const s = kapgSteuern(kontenrahmen, 2026, salden, 1_000_000, ohneVortrag);
+    expect(s.gewstHinzurechnungen).toEqual([expect.objectContaining({ art: "beweglich", brutto: 1_200_000, betrag: 240_000, anteil: 2000 })]);
+  });
+
   it("Jede Gruppe der Hinzurechnung hat in SKR03 und SKR04 gleich viele Konten", () => {
     const anzahl = (kontenrahmen: "SKR03" | "SKR04") =>
       Object.fromEntries(Object.entries(GEWST_HINZURECHNUNG_KONTEN[kontenrahmen]).map(([art, konten]) => [art, konten.length]));
@@ -349,4 +359,12 @@ describe("Körperschaft- und Gewerbesteuer", () => {
     for (const account of k.nichtAbziehbar) expect(postenOf(kontenrahmen, account), account).toBe("sonstigeAufwendungen");
     for (const account of [k.rueckstellungKst, k.rueckstellungGewst]) expect(postenOf(kontenrahmen, account), account).toBe("passiva.B");
   });
+});
+
+it("berücksichtigt Abzug und Hinzurechnung in KSt und GewSt bei gleichem handelsrechtlichem Ergebnis", () => {
+  const angaben = { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 };
+  const abzug = kapgSteuern("SKR03", 2025, [], 10_000_000, angaben, { iabAbzug: 2_000_000 });
+  expect(abzug).toMatchObject({ jahresergebnis: 10_000_000, einkommen: 8_000_000, zvE: 8_000_000, gewerbeertrag: 8_000_000 });
+  const hinzurechnung = kapgSteuern("SKR03", 2026, [], 10_000_000, angaben, { iabHinzurechnungVorjahr: 1_500_000 }, -1_350_000);
+  expect(hinzurechnung).toMatchObject({ jahresergebnis: 10_000_000, einkommen: 10_150_000, zvE: 10_150_000, gewerbeertrag: 10_150_000 });
 });

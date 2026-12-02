@@ -12,6 +12,7 @@ import {
   EVATR_PORT,
   FINTS_PRODUKT_E2E,
   KI_PORT,
+  BETREIBER,
   habenFirmen,
   LAYOUT_PAKETE_PORT,
   PAYPAL_PORT,
@@ -111,6 +112,11 @@ function webServer(durchlauf?: Durchlauf) {
         : {}),
       // Firma wechseln (#504) nur im Durchlauf „firmen“: diese Instanz und zwei andere
       HABEN_FIRMEN: durchlauf === "firmen" ? habenFirmen(serverURL) : "",
+      // Betreiber-Angaben (#949) nur im Durchlauf „firmen“, dem einer gehosteten Instanz; sonst wie ohne die Variablen
+      HABEN_BETREIBER_NAME: durchlauf === "firmen" ? BETREIBER.name : "",
+      HABEN_BETREIBER_SUPPORT_URL: durchlauf === "firmen" ? BETREIBER.support : "",
+      HABEN_BETREIBER_IMPRESSUM_URL: durchlauf === "firmen" ? BETREIBER.impressum : "",
+      HABEN_BETREIBER_DATENSCHUTZ_URL: durchlauf === "firmen" ? BETREIBER.datenschutz : "",
     },
   };
 }
@@ -145,6 +151,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[]; grepInv
       "bestaetigung.spec.ts",
       "layouts.spec.ts",
       "liquiditaet.spec.ts",
+      "listen-zeitraum.spec.ts",
       "rechtsform.spec.ts",
     ],
     // Alle Tests der anderen Dateien bleiben, von barrierefreiheit.spec.ts nur BARRIEREFREIHEIT_2
@@ -152,8 +159,11 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[]; grepInv
   },
   "mit-daten-3": {
     testMatch: [
+      "auswahl-blatt.spec.ts",
+      "auswahl-dialog.spec.ts",
       "barrierefreiheit.spec.ts",
       "befehlspalette.spec.ts",
+      "belegvorschau.spec.ts",
       "bwa.spec.ts",
       "dateiauswahl.spec.ts",
       "theme-picker.spec.ts",
@@ -202,6 +212,9 @@ export default defineConfig({
     // für drei CI-Teile (TEILE); barrierefreiheit.spec.ts ist allein länger als eine Gruppe und nach Titeln geteilt. Playwright
     // startet „abzug“ (und ohne E2E_ABZUG „ablauf“) auch mit, wenn nur eine dieser Dateien laufen soll
     ...MIT_DATEN.map((name) => ({ name, ...gruppen[name], dependencies: ["abzug"], use: chromium })),
+    // Das Blatt am Handy auch in WebKit, der Engine von Safari am iPhone (Tastatur über visualViewport, Fokus, Top Layer);
+    // mit den Daten aus dem Abzug wie „mit-daten“
+    { name: "handy-webkit", testMatch: "auswahl-blatt.spec.ts", grep: /Handy:/, dependencies: ["abzug"], use: { ...devices["iPhone 13"] } },
     // Durchläufe mit eigenem Server und eigener Datenbank, von Anfang an daneben: die GmbH, weil die Rechtsform ab der
     // ersten Buchung fest ist, die übrigen, damit app.spec.ts kurz bleibt
     ...durchlaeufe.map((durchlauf) => ({
