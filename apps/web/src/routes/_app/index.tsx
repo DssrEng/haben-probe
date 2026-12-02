@@ -292,7 +292,7 @@ function OverviewPage() {
         <div>
           <div className="eyebrow">{formatLongDate(jetzt)}</div>
           <h1>{gruss(user.name, jetzt)}</h1>
-          {/* Am Handy steht der Satz im Kopf über „Neue Rechnung“, sonst darunter im Fluss (DESIGN.md, Übersicht) */}
+          {/* Am Handy steht der Satz im Kopf über den Knöpfen, sonst darunter im Fluss (DESIGN.md, Seitenkopf) */}
           <p className="begruessung begruessung-kopf">{satz}</p>
         </div>
         <div className="actions">

@@ -428,9 +428,8 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .page-head > .actions, .page-head > .stack > .actions { justify-content: flex-end; }
 }
 .page-head .eyebrow { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-/* Ermutigender Satz unter dem Gruß der Übersicht. Am Desktop rückt er an den Kopf heran (statt des Abstands von .main)
-   und scrollt mit, damit der stehende Kopf nicht höher wird; am Handy stünde er so unter „Neue Rechnung“ und steht
-   deshalb im Kopf. Nur eine der beiden Fassungen ist sichtbar, display: none nimmt die andere auch Screenreadern. */
+/* Satz unter dem Gruß der Übersicht, am Desktop unter dem Kopf, am Handy darin (DESIGN.md, Seitenkopf). Nur eine
+   Fassung ist sichtbar; display: none nimmt die andere auch Screenreadern. */
 .begruessung { margin: 0; font-size: 15px; color: var(--muted); }
 .begruessung-fluss { margin-top: -16px; }
 .begruessung-kopf { display: none; margin-top: 4px; }
