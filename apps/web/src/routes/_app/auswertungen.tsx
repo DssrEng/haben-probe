@@ -108,7 +108,7 @@ function ReportsPage() {
         {/* Der Gewinn rechnet brutto, die Karten daneben zeigen netto: Die Zeile unter dem Gewinn nennt die Summen, aus denen er sich ergibt */}
         <div className="card">
           <div className="kpi-label">
-            {gesellschaft ? (euer.gewinn >= 0 ? "Überschuss nach Zahlung" : "Fehlbetrag nach Zahlung") : euer.gewinn >= 0 ? "Gewinn" : "Verlust"} {year}
+            {gesellschaft ? (euer.gewinn >= 0 ? "Überschuss" : "Fehlbetrag") : euer.gewinn >= 0 ? "Gewinn" : "Verlust"} {year}
           </div>
           <div className="kpi-value">{formatEuro(euer.gewinn)}</div>
           <div className="small muted">

@@ -17,10 +17,10 @@ export function ergebnisSatz(a: {
   const betrag = formatEuro(Math.abs(a.gewinn));
   const bisher = laufend ? "bisher " : "";
   if (a.gesellschaft) {
-    const vorn = `Nach Zahlung hast du ${a.jahr} ${bisher}`;
+    const vorn = "In dieser Auswertung (inkl. Abschreibungen)";
     const hinten = "; den Gewinn zeigt der Jahresabschluss.";
-    if (a.gewinn === 0) return `${vorn}genauso viel eingenommen wie ausgegeben${hinten}`;
-    return `${vorn}${betrag} mehr ${a.gewinn > 0 ? "eingenommen als ausgegeben" : "ausgegeben als eingenommen"}${hinten}`;
+    if (a.gewinn === 0) return `${vorn} gleichen sich Einnahmen und Ausgaben für ${a.jahr} ${bisher}aus${hinten}`;
+    return `${vorn} ergibt sich für ${a.jahr} ${bisher}ein ${a.gewinn > 0 ? "Überschuss" : "Fehlbetrag"} von ${betrag}${hinten}`;
   }
   const vorn = `${a.jahr} hast du ${bisher}`;
   if (a.gewinn === 0) return `${vorn}weder Gewinn noch Verlust gemacht (EÜR, nach Zahlung).`;
