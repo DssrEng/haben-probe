@@ -42,7 +42,7 @@ export const stagedSevdeskExport = () => staged;
 
 /** Läufe, die gerade im Prozess laufen; nach einem Neustart des Servers gelten sie als abgebrochen */
 const running = runningUploadsFor("sevdesk-export");
-const cancelledSevdeskExport = new Set<string>();
+const laufzustand = new Map<string, "abbrechbar" | "abgebrochen" | "abschluss">();
 
 export { sevdeskApiYears } from "./sevdesk-export-ergaenzung.ts";
 
@@ -174,10 +174,16 @@ export async function startSevdeskExportImport(actor: string, options: { wait?: 
   });
   const id = row!.id;
   running.add(id);
-  cancelledSevdeskExport.delete(id);
-  // Eine Transaktion je Lauf, wie bei Accountable: Scheitert er, ist nichts angelegt, und ein neuer Lauf nimmt alles mit
-  const job = withActor(actor, (tx) => runSevdeskExportImport(tx, actor, id, upload, progress, () => cancelledSevdeskExport.has(id)))
-    .then(() => finish(id, progress, "fertig", null))
+  laufzustand.set(id, "abbrechbar");
+  const cancelled = () => laufzustand.get(id) === "abgebrochen";
+  // Das fertige Ergebnis wird gemeinsam mit den Archivdaten gespeichert.
+  const job = withActor(actor, async (tx) => {
+    await runSevdeskExportImport(tx, actor, id, upload, progress, cancelled);
+    if (cancelled()) throw new Error("Abgebrochen.");
+    await finish(id, progress, "fertig", null, tx);
+    if (cancelled()) throw new Error("Abgebrochen.");
+    laufzustand.set(id, "abschluss");
+  })
     .catch((error: unknown) => {
       // Datenbankänderungen im Lauf wurden zurückgerollt. Hinweise bleiben für die Diagnose sichtbar.
       progress.imported = 0;
@@ -189,20 +195,22 @@ export async function startSevdeskExportImport(actor: string, options: { wait?: 
         delete progress.sevdeskExport.stackFileIds;
         delete progress.sevdeskExport.note;
       }
-      const stopped = cancelledSevdeskExport.has(id);
+      const stopped = cancelled();
+      laufzustand.set(id, "abschluss");
       return finish(id, progress, stopped ? "abgebrochen" : "fehler", stopped ? "Abgebrochen." : progressMessage(error));
     })
     .catch((error: unknown) => console.error("sevDesk-Export: Abschluss nicht gespeichert", error))
     .finally(() => {
       running.delete(id);
-      cancelledSevdeskExport.delete(id);
+      laufzustand.delete(id);
     });
   if (options.wait) await job;
   return id;
 }
 
 export function cancelSevdeskExportImport(id: string): boolean {
-  if (!running.has(id)) return false;
-  cancelledSevdeskExport.add(id);
+  const state = laufzustand.get(id);
+  if (state === undefined || state === "abschluss") return false;
+  laufzustand.set(id, "abgebrochen");
   return true;
 }
