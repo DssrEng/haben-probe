@@ -380,12 +380,13 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
   });
 
   it.each([
-    ["SKR03", "1200", "4950", "4920"],
-    ["SKR04", "1800", "6950", "6805"],
+    ["SKR03", "ist", "1200", "4950", "4920"],
+    ["SKR04", "ist", "1800", "6950", "6805"],
+    ["SKR03", "soll", "1200", "4950", "4920"],
   ] as const)(
-    "%s: eigenes Aufwandskonto ersetzt nur die Nummer; EÜR und Voranmeldung bleiben bei der Kategorie",
-    async (kr, bankKonto, eigenes, kategorieKonto) => {
-      await firma(kr, "ist");
+    "%s, %s: eigenes Aufwandskonto ersetzt nur die Nummer; EÜR und Voranmeldung bleiben bei der Kategorie",
+    async (kr, versteuerung, bankKonto, eigenes, kategorieKonto) => {
+      await firma(kr, versteuerung);
       await sql`delete from own_accounts`;
       const [konto] = await sql<{ id: string }[]>`
         insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
