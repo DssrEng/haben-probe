@@ -5,7 +5,8 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 /*
  * Gelernte Vorschläge mit eigenem Aufwandskonto (#270): Die Historie gruppiert über das Konto, der Vorschlag bringt es
  * aufgelöst mit — im Zuordnungsdialog wie im Sammelweg („… bestätigen“). Ein inzwischen archiviertes Konto lässt den
- * ganzen Vorschlag wegfallen, statt still auf das Konto der Kategorie zurückzufallen. Alle Daten sind erfunden.
+ * ganzen Vorschlag wegfallen, statt still auf das Konto der Kategorie zurückzufallen; dasselbe gilt für ein Konto
+ * des alten Kontenrahmens nach einem Wechsel. Alle Daten sind erfunden.
  */
 
 const COMPANY_IBAN = "DE89370400440532013000";
@@ -151,6 +152,40 @@ describe.skipIf(!testDatabaseUrl)("Gelerntes eigenes Aufwandskonto (Postgres, #2
     await sql`update own_accounts set archived_at = now() where id = ${konto}`;
 
     // Kein Vorschlag auf das Konto der Kategorie: Der gelernte Vorgang ist ein anderer
+    expect((await bank.transactionDetail(await idVon("Dritte")))?.direct ?? null).toBeNull();
+    expect(await bestaetigung("Dritte")).toBeNull();
+  });
+
+  it("nach dem Wechsel des Kontenrahmens schlägt Haben das Konto des alten Rahmens nicht mehr vor", async () => {
+    await firma();
+    const konto = await eigenesKonto();
+    await bank.importStatement(
+      actor,
+      dkbCsv([
+        ["01.05.25", "Funknetz Mobil", "Erste", "-35,70"],
+        ["02.05.25", "Funknetz Mobil", "Zweite", "-35,70"],
+        ["03.05.25", "Funknetz Mobil", "Dritte", "-35,70"],
+      ]),
+      null,
+    );
+    for (const purpose of ["Erste", "Zweite"]) {
+      await bank.allocate(actor, {
+        kind: "kategorie",
+        transactionId: await idVon(purpose),
+        amount: -35_70,
+        kategorie: { kategorie: "telefon", steuersatz: 0, ownAccountId: konto },
+      });
+    }
+
+    // Kontrollzeile: vor dem Wechsel trägt der Vorschlag das Konto
+    expect((await bank.transactionDetail(await idVon("Dritte")))?.direct?.kategorie).toMatchObject({
+      ownAccount: { id: konto, account: "4950" },
+    });
+
+    // 4950 gibt es nur in SKR03. Der Wechsel ist zum Jahreswechsel erlaubt, weil 2026 noch nichts gebucht ist; die
+    // Buchung würde das Konto im neuen Rahmen ablehnen, also entfällt der Vorschlag
+    await sql`update company set kontenrahmen = 'SKR04'`;
+
     expect((await bank.transactionDetail(await idVon("Dritte")))?.direct ?? null).toBeNull();
     expect(await bestaetigung("Dritte")).toBeNull();
   });

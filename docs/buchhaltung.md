@@ -304,7 +304,7 @@ Haben lehnt eine Nummer ab, die es selbst belegt (Konten der Kategorien, Bank, E
 
 Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) steht dieselbe Auswahl, wenn du eine Ausgabe ohne Beleg direkt auf eine Kategorie buchst. Am Beleg erscheint unter der Kategorie **Eigenes Konto**, wenn es zur gewählten Kategorie eines gibt; leer gilt das Konto der Kategorie. Bei einem [aufgeteilten Beleg](belege.md#auf-mehrere-kategorien-aufteilen) steht die Auswahl je Zeile. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Vorsteuer und Gegenbuchung bleiben wie bei der Kategorie. In der Belegliste steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
 
-Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren. Noch nicht möglich sind eigene Konten für Erlöse, bei Dauerbelegen und im Bankabgleich (**Direkt buchen**).
+Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Noch nicht möglich sind eigene Konten für Erlöse und bei Dauerbelegen.
 
 ## Buchungssätze
 
