@@ -375,36 +375,67 @@ describe.skipIf(!testDatabaseUrl)("sevDesk ohne API: Export-ZIP übernehmen (Pos
     expect(await sql`select voucher_id, role from lexoffice_voucher_files`).toEqual([{ voucher_id: row!.id, role: "datev-export" }]);
   });
 
-  it("rollt den bestätigten Abbruch während der letzten Fortschrittsmeldung zurück (Review #1107)", async () => {
-    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+  it.each([
+    { moment: "vor dem ersten Dateianhang", lock: 72439, accepted: true },
+    { moment: "während der letzten Fortschrittsmeldung", lock: 72440, accepted: true },
+    { moment: "während der Fertigmeldung in der Transaktion", lock: 72441, accepted: true },
+    { moment: "während PostgreSQL den Commit ausführt", lock: 72442, accepted: false },
+  ])("ordnet den Abbruch $moment korrekt ein (Nachprüfung #1107)", async ({ lock, accepted }) => {
+    const voucherId = await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
     await sev.analyseSevdeskExport(exportZip("SKR03"), NAME);
     await sql`create function test_1107_warte_auf_abbruch() returns trigger language plpgsql as $$
       begin
-        if new.status = 'laeuft' and new.progress->'sevdeskExport' ? 'note' then
-          perform pg_advisory_xact_lock(72429);
+        if new.status = 'laeuft' and not (new.progress->'sevdeskExport' ? 'note') then
+          perform pg_advisory_xact_lock(72439);
+        elsif new.status = 'laeuft' and new.progress->'sevdeskExport' ? 'note' then
+          perform pg_advisory_xact_lock(72440);
+        elsif new.status = 'fertig' then
+          perform pg_advisory_xact_lock(72441);
         end if;
         return new;
       end
     $$`;
     await sql`create trigger test_1107_warte_auf_abbruch before update on lexoffice_imports
       for each row execute function test_1107_warte_auf_abbruch()`;
+    await sql`create function test_1107_warte_beim_commit() returns trigger language plpgsql as $$
+      begin
+        perform pg_advisory_xact_lock(72442);
+        return new;
+      end
+    $$`;
+    await sql`create constraint trigger test_1107_warte_beim_commit
+      after update on lexoffice_imports deferrable initially deferred for each row
+      when (new.status = 'fertig') execute function test_1107_warte_beim_commit()`;
     try {
-      const id = await sql.begin(async (tx) => {
-        await tx`select pg_advisory_xact_lock(72429)`;
+      const probe = await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(${lock})`;
         const id = await sev.startSevdeskExportImport(actor);
         for (let i = 0; i < 100; i += 1) {
-          const [row] = await tx`select exists(select 1 from pg_locks where locktype = 'advisory' and objid = 72429 and not granted) as wartet`;
+          const [row] = await tx`select exists(select 1 from pg_locks where locktype = 'advisory' and objid = ${lock} and not granted) as wartet`;
           if (row!.wartet) break;
-          if (i === 99) throw new Error("Der Lauf erreichte die letzte Fortschrittsmeldung nicht.");
+          if (i === 99) throw new Error("Der Lauf erreichte den getesteten Zeitpunkt nicht.");
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
-        expect(sev.cancelSevdeskExportImport(id)).toBe(true);
-        return id;
+        expect((await sev.sevdeskExportImportStatus(id))?.status).toBe("laeuft");
+        return { id, cancelled: sev.cancelSevdeskExportImport(id) };
       });
+      const { id, cancelled } = probe;
       await expect.poll(async () => (await sev.sevdeskExportImportStatus(id))?.status).not.toBe("laeuft");
-      expect(await sev.sevdeskExportImportStatus(id)).toMatchObject({ status: "abgebrochen", progress: { files: 0 } });
-      expect(await counts()).toMatchObject({ vouchers: 0, files: 0, archived: 0, bookings: 0 });
+      expect(cancelled).toBe(accepted);
+      const files = accepted ? 0 : 1;
+      expect(await sev.sevdeskExportImportStatus(id)).toMatchObject({
+        status: accepted ? "abgebrochen" : "fertig",
+        progress: { files },
+        sevdeskExport: { ergaenzteApiDateien: files },
+      });
+      expect(await counts()).toMatchObject({ vouchers: 0, files, archived: accepted ? 0 : 2, bookings: accepted ? 0 : 3 });
+      expect(await sql`select role, state from legacy_file_states where voucher_id = ${voucherId}`).toEqual(
+        accepted ? [] : [{ role: "datev-export", state: "nachgeladen" }],
+      );
+      expect(sev.cancelSevdeskExportImport(id)).toBe(false);
     } finally {
+      await sql`drop trigger test_1107_warte_beim_commit on lexoffice_imports`;
+      await sql`drop function test_1107_warte_beim_commit()`;
       await sql`drop trigger test_1107_warte_auf_abbruch on lexoffice_imports`;
       await sql`drop function test_1107_warte_auf_abbruch()`;
     }
