@@ -1,5 +1,5 @@
 {
-  "id": "56154ea6-be9d-497c-90ff-27945fb378fd",
+  "id": "fe51c998-7b1e-4e62-a7fa-15fbc9639de3",
   "prevId": "781c0082-9b7e-4b74-aeb8-2ac49a0f4b6c",
   "version": "7",
   "dialect": "postgresql",
@@ -353,12 +353,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "own_account_id": {
-          "name": "own_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "direct_debit_item_id": {
           "name": "direct_debit_item_id",
           "type": "uuid",
@@ -561,19 +555,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "allocations_own_account_id_own_accounts_id_fk": {
-          "name": "allocations_own_account_id_own_accounts_id_fk",
-          "tableFrom": "allocations",
-          "tableTo": "own_accounts",
-          "columnsFrom": [
-            "own_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "allocations_direct_debit_item_id_sepa_direct_debit_items_id_fk": {
           "name": "allocations_direct_debit_item_id_sepa_direct_debit_items_id_fk",
           "tableFrom": "allocations",
@@ -636,7 +617,7 @@
         },
         "allocations_kategorie": {
           "name": "allocations_kategorie",
-          "value": "(case when \"allocations\".\"kind\"::text in ('kategorie', 'aufladung') then \"allocations\".\"category\" is not null and \"allocations\".\"tax_rate\" is not null else \"allocations\".\"category\" is null and \"allocations\".\"tax_rate\" is null end) and (\"allocations\".\"own_account_id\" is null or \"allocations\".\"kind\"::text = 'kategorie')"
+          "value": "case when \"allocations\".\"kind\"::text in ('kategorie', 'aufladung') then \"allocations\".\"category\" is not null and \"allocations\".\"tax_rate\" is not null else \"allocations\".\"category\" is null and \"allocations\".\"tax_rate\" is null end"
         },
         "allocations_loan": {
           "name": "allocations_loan",
@@ -11104,6 +11085,13 @@
           "notNull": true,
           "default": false
         },
+        "grouped_numbering": {
+          "name": "grouped_numbering",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "buyer_order_reference": {
           "name": "buyer_order_reference",
           "type": "text",
@@ -17765,6 +17753,13 @@
           "notNull": true,
           "default": "''"
         },
+        "grouped_numbering": {
+          "name": "grouped_numbering",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "buyer_order_reference": {
           "name": "buyer_order_reference",
           "type": "text",
@@ -18525,6 +18520,13 @@
         },
         "property_retention": {
           "name": "property_retention",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "grouped_numbering": {
+          "name": "grouped_numbering",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
