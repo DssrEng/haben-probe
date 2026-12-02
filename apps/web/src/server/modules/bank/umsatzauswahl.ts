@@ -26,7 +26,7 @@ import { nachStatusSortieren, type UmsatzSortierung } from "./umsatzliste.ts";
 
 type Umsatz = Awaited<ReturnType<typeof listTransactions>>[number];
 
-type Konto = { id: string; purpose: AccountPurpose };
+type Konto = { id: string; purpose: AccountPurpose; provider?: string | null };
 
 /** Buchungsarten, die sich ohne weitere Angaben bestätigen lassen; Geldtransit braucht die Gegenbuchung, Aufladung eine Kategorie, Steuerzahlungen den Zeitraum der Anmeldung */
 const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "mahngebuehrGezahlt", "verzugszinsGezahlt", "zinsertrag"] as const;
@@ -37,7 +37,8 @@ const DIENSTLEISTER_KUNDENZAHLUNG = /^(charge|sale|verkauf|order|bestellung)$|(?
 const DIENSTLEISTER_KEINE_KUNDENZAHLUNG =
   /gebühr|fee|erstattung|rückzahlung|rückbelastung|rückbuchung|refund|reversal|chargeback|korrektur|adjustment|auszahlung|abbuchung|payout|bankgutschrift|einzahlung|topup/iu;
 
-// Etsy-Altdaten vor #1313 führen Ausgleich und Karteneinzug noch mit der Art „Zahlung“.
+// Etsy-Zeilen der Art „Zahlung“/„Payment“ sind keine Verkäufe (Karteneinzug, Ausgleich oder unbekannte Art; #1313).
+const ETSY_GUTHABENBEWEGUNG = /^(zahlung|payment)(?: · |$)/iu;
 const ETSY_ALTE_GUTHABENBEWEGUNG = /^(zahlung|payment) · (kartenzahlung|gebühr für rückerstattung)\b/iu;
 
 /** Was „Bestätigen“ bucht (#1440): genau der Vorschlag, den die Liste zeigt; null, wenn er sich nicht ohne Rückfrage buchen lässt */
@@ -50,7 +51,7 @@ function bestaetigungFuer(
   gelernt: DirectSuggestion | undefined,
   rechtsform: Parameters<typeof directBookingLabel>[1],
   kontenrahmen: Parameters<typeof kategorieAnzeige>[1],
-  zahlungsdienstleister: boolean,
+  konto: Pick<Konto, "purpose" | "provider">,
 ): Bestaetigung | null {
   const transactionId = row.id;
   const amount = row.open;
@@ -58,7 +59,7 @@ function bestaetigungFuer(
     // Nur der volle Betrag ohne Skonto oder Kursdifferenz; alles andere entscheidet der Mensch in der Detailansicht.
     // Zahlungseingänge beim Zahlungsdienstleister nur bei voller Übereinstimmung. Eine separate Gebühr bleibt offen.
     if (match.amount !== amount || match.skonto || match.exchangeDifference) return null;
-    if (zahlungsdienstleister && amount > 0) {
+    if (konto.purpose === "zahlungsdienstleister" && amount > 0) {
       const art = row.type ?? "";
       // Neben dem exakten Betrag muss noch ein Merkmal des Vorschlags passen, etwa die Bestellnummer.
       // Gebühren, Geldtransit und Rückbuchungen bleiben auch bei passender Referenz in der Detailansicht.
@@ -68,7 +69,7 @@ function bestaetigungFuer(
         match.reasons.length < 2 ||
         !(paypalKundenzahlungsart(art) ?? DIENSTLEISTER_KUNDENZAHLUNG.test(art)) ||
         DIENSTLEISTER_KEINE_KUNDENZAHLUNG.test(art) ||
-        ETSY_ALTE_GUTHABENBEWEGUNG.test(row.purpose) ||
+        (konto.provider === "etsy" ? ETSY_GUTHABENBEWEGUNG : ETSY_ALTE_GUTHABENBEWEGUNG).test(row.purpose) ||
         zahlungsReferenz(row.bankReference)
       )
         return null;
@@ -126,7 +127,8 @@ export async function mitHinweisen(
     if (row.privat) return { ...row, suggestion: null, bestaetigung: null, hint: "privat" as const };
     if (row.open === 0) return { ...row, suggestion: null, bestaetigung: null, hint: "zugeordnet" as const };
     const current = own.find((account) => account.id === row.bankAccountId);
-    const purpose = konten.find((konto) => konto.id === row.bankAccountId)?.purpose ?? "geschaeft";
+    const konto = konten.find((k) => k.id === row.bankAccountId);
+    const purpose = konto?.purpose ?? "geschaeft";
     // Wie die Detailansicht mit dem Konto des Umsatzes: Es zählt für Rechnungen auf diese IBAN (#1887)
     const [match] = suggestMatches({ ...row, amount: row.open, kontoIban: current?.iban ?? null }, items, 1);
     // PayPal auf dem Bankkonto braucht die Gegenbuchung, die erst die Detailansicht sucht.
@@ -138,7 +140,7 @@ export async function mitHinweisen(
     const hasSuggestion = !!match || (direct !== null && !direct.requiresCounterpart) || (previous !== undefined && aufKontoAngeboten(previous.kind, purpose));
     const gelerntErlaubt = previous !== undefined && aufKontoAngeboten(previous.kind, purpose) ? previous : undefined;
     const bestaetigung = hasSuggestion
-      ? bestaetigungFuer(row, match, direct, gelerntErlaubt, rechtsform, kontenrahmen, purpose === "zahlungsdienstleister")
+      ? bestaetigungFuer(row, match, direct, gelerntErlaubt, rechtsform, kontenrahmen, { purpose, provider: konto?.provider })
       : null;
     return {
       ...row,
