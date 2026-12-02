@@ -15,12 +15,12 @@ Eine GmbH oder UG bilanziert (§ 238 HGB, § 8 Abs. 1 KStG) und macht keine EÜR
 
 ## Überblick
 
-Rechts im Kopf wählst du das Jahr: Die Auswahl bietet das laufende Jahr und alle Jahre mit Bankumsätzen, festgeschriebenen Rechnungen, gebuchten Belegen oder Buchungen, etwa aus dem [Datenimport](belegimport.md), ‹ und › daneben blättern ins Vor- und Folgejahr. **Konten** bietet dieselben Jahre zur Auswahl, **Steuerjahr** davon die abgeschlossenen und immer das Vorjahr. Darunter stehen vier Kennzahlen:
+Rechts im Kopf wählst du das Jahr: Die Auswahl bietet das laufende Jahr und alle Jahre mit Bankumsätzen, festgeschriebenen Rechnungen, gebuchten Belegen oder Buchungen, etwa aus dem [Datenimport](belegimport.md), ‹ und › daneben blättern ins Vor- und Folgejahr. **Konten** bietet dieselben Jahre zur Auswahl, **Steuerjahr** davon die abgeschlossenen und immer das Vorjahr. Darunter steht in einem Satz das Ergebnis: „2026 hast du bisher … Gewinn gemacht“, bei einem Verlust „Verlust“, bei Gleichstand „weder Gewinn noch Verlust“, ohne Buchungen, dass noch nichts gebucht ist. Bei GmbH und UG steht dort, wie viel du nach Zahlung mehr eingenommen als ausgegeben hast. Der Betrag ist derselbe wie in der Kennzahl Gewinn bzw. Verlust. Danach folgen vier Kennzahlen (die Bruttowerte stehen zugeklappt darunter unter „Brutto laut EÜR anzeigen“, bei GmbH und UG „Brutto nach Zahlung anzeigen“):
 
 | Kennzahl | Bedeutung |
 | --- | --- |
-| Einnahmen (netto) | Summe der Monatswerte, ohne Umsatzsteuer; darunter der Bruttowert laut EÜR |
-| Ausgaben (netto) | Summe der Monatswerte, ohne Vorsteuer (Belege ohne Vorsteuerabzug brutto); darunter der Bruttowert laut EÜR mit Vorsteuer und gezahlter Umsatzsteuer |
+| Einnahmen (netto) | Summe der Monatswerte, ohne Umsatzsteuer; den Bruttowert laut EÜR zeigt „Brutto laut EÜR anzeigen“ unter den Kennzahlen |
+| Ausgaben (netto) | Summe der Monatswerte, ohne Vorsteuer (Belege ohne Vorsteuerabzug brutto); den Bruttowert laut EÜR mit Vorsteuer und gezahlter Umsatzsteuer zeigt „Brutto laut EÜR anzeigen“ |
 | Gewinn bzw. Verlust | Betriebseinnahmen minus Betriebsausgaben laut EÜR, mit vereinnahmter Umsatzsteuer, gezahlter Vorsteuer und gezahlter Umsatzsteuer; nicht die Netto-Werte der ersten beiden Kennzahlen voneinander abgezogen |
 | Offene Forderungen | Summe aller offenen Rechnungen zum gewählten Stand (heute oder 31.12.), mit Anzahl und Zahl der überfälligen |
 
