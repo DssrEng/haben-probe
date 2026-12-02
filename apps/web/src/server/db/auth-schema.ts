@@ -46,6 +46,8 @@ export const session = pgTable(
     ssoRole: text("sso_role", { enum: ROLLEN }),
     ssoCheckedAt: timestamp("sso_checked_at", { withTimezone: true }),
     ssoExpiresAt: timestamp("sso_expires_at", { withTimezone: true }),
+    /** Standardmodus: Art der Anmeldung dieser Sitzung (`loginMethod` in server/anmeldung.ts); „Nur mit Passkey anmelden“ schaltet nur eine per Passkey eröffnete ein (#2280) */
+    loginMethod: text("login_method"),
     /** Bestätigte Anmeldung durch Passkey oder Passwort mit zweitem Faktor, niemals aus der Anfrage. */
     twoFactorVerified: boolean("two_factor_verified").notNull().default(false),
     ipAddress: text("ip_address"),
@@ -150,6 +152,27 @@ export const invitations = pgTable(
   },
   // Über eine Einladung entsteht nie ein zweiter Inhaber
   (t) => [check("invitations_role", sql`${t.role} = 'steuerberatung'`)],
+);
+
+/**
+ * Einmalige Links des Inhabers, mit denen ein Zugang der Steuerberatung ein neues Passwort setzt (#2300). Wie bei der
+ * Einladung ist nur der SHA-256 des Tokens gespeichert. Eine Zeile wird nur eingelöst oder zurückgezogen, nie gelöscht
+ * (Trigger); je Zugang ist höchstens ein Link offen. Audit-Log per Trigger.
+ */
+export const passwordResetLinks = pgTable(
+  "password_reset_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** Ohne Fremdschlüssel: der Link bleibt nach dem Entfernen des Zugangs im Protokoll */
+    userId: text("user_id").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("password_reset_links_open").on(t.userId).where(sql`${t.redeemedAt} is null and ${t.revokedAt} is null`)],
 );
 
 /** Jede Anmeldung mit Rolle und Art (Passwort, Passkey, nach der Einladung), nur anhängen, Audit-Log per Trigger */

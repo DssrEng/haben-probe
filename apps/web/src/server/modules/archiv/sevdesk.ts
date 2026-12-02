@@ -1,4 +1,5 @@
 import { isUniqueViolation } from "../../errors.ts";
+import { type PositionenQuelle, positionenQuelle } from "./sevdesk-positionen-quelle.ts";
 import {
   isSevCreditNoteImportable,
   isSevInvoiceImportable,
@@ -31,6 +32,8 @@ import { importSevdeskAccountingTypes } from "./sevdesk-kontoart-abruf.ts";
 import { importSevdeskArchiveOnly } from "./sevdesk-nur-archiv.ts";
 import { importSevdeskRecurringVouchers } from "./sevdesk-dauerbelege.ts";
 import { importSevdeskPayments } from "./sevdesk-payments.ts";
+import { importSevdeskBankTransactions } from "./sevdesk-bankumsaetze.ts";
+import { importSevdeskPersonenkonten } from "./sevdesk-personenkonten.ts";
 import { checkSevdeskFiles, fetchSevdeskFiles, recordSevdeskFinding } from "./sevdesk-dateien.ts";
 import { importSevdeskTemplateFiles } from "./sevdesk-vorlagen-dateien.ts";
 import { importSevdeskRecurringInvoices } from "./sevdesk-vorlagen.ts";
@@ -173,11 +176,17 @@ async function importListed(
   client: SevdeskClient,
   listed: Listed[],
   done: Set<string>,
+  doneOrders: Set<string>,
   progress: LexofficeImportProgress,
   save: Save,
   signal: AbortSignal,
 ) {
   const importOrderPdf = createOrderPdfImporter(actor, client, signal);
+  const positionen = positionenQuelle(
+    client,
+    listed.filter((i) => !done.has(`${i.kind}/${i.id}`) && !(i.kind === "order" && doneOrders.has(i.id))),
+    listed,
+  );
   progress.phase = "belege";
   await save(true);
   for (const item of listed) {
@@ -188,7 +197,7 @@ async function importListed(
     }
     try {
       // false: ein gleichzeitiger Lauf hat den Beleg schon übernommen
-      if (await importVoucher(actor, importId, client, item, progress, signal)) progress.imported += 1;
+      if (await importVoucher(actor, importId, client, item, positionen, progress, signal)) progress.imported += 1;
       else progress.skipped += 1;
       if (item.kind === "order") {
         try {
@@ -220,6 +229,8 @@ async function runImport(actor: string, importId: string, client: SevdeskClient,
   };
 
   await importSevdeskContacts(actor, client, progress, save);
+  // 1a. DATEV-Personenkonten der Kontakte (#472)
+  await importSevdeskPersonenkonten(actor, client, progress, signal);
 
   // 1b. Artikel (GET /Part) in den Artikelkatalog, verknüpft über die sevDesk-ID
   await importSevdeskArticles(actor, client, progress, signal);
@@ -231,9 +242,15 @@ async function runImport(actor: string, importId: string, client: SevdeskClient,
       (r) => r.id,
     ),
   );
+  // Bereits übernommene Aufträge nur vom Positions-Massenabruf ausnehmen, nicht in done: sonst überspringt importListed den PDF-Nachimport
+  const doneOrders = new Set(
+    (
+      await db.select({ id: schema.legacyOrderDocuments.externalId }).from(schema.legacyOrderDocuments).where(eq(schema.legacyOrderDocuments.source, "sevdesk"))
+    ).map((r) => r.id),
+  );
 
   // 3. Je Beleg Positionen und Dateien
-  await importListed(actor, importId, client, listed, done, progress, save, signal);
+  await importListed(actor, importId, client, listed, done, doneOrders, progress, save, signal);
   await importSevdeskArchiveOnly(actor, importId, client, progress, signal);
   // Die Datei einer Vorlage brauchen Dauerbeleg und Belege aus der Vorlage; sevDesk liefert sie je Lauf nur einmal
   const templateFiles = new Map<string, Promise<SevFile | null>>();
@@ -260,6 +277,8 @@ async function runImport(actor: string, importId: string, client: SevdeskClient,
   await save(true);
   // 6. Einzelzahlungen, auch für schon früher übernommene Belege (#343)
   await importSevdeskPayments(actor, importId, client, progress, signal);
+  // 6b. Alle Bankumsätze ins Archiv, auch ohne Zuordnung zu einem Beleg (#472)
+  await importSevdeskBankTransactions(actor, importId, client, progress, signal);
   // 7. Kontostamm der Buchungskonten von Gutschriften, ebenso für früher übernommene (#472)
   await importSevdeskAccountingTypes(actor, importId, client, progress, signal);
   // 8. Vorlagen wiederkehrender Rechnungen, pausiert (#472)
@@ -272,20 +291,21 @@ async function importVoucher(
   importId: string,
   client: SevdeskClient,
   item: Listed,
+  positionen: PositionenQuelle,
   progress: LexofficeImportProgress,
   signal: AbortSignal,
 ): Promise<boolean> {
-  if (item.kind === "order") return importOrder(actor, importId, client, item.raw);
+  if (item.kind === "order") return importOrder(actor, importId, client, item.raw, (id) => positionen.order(id, item.raw.sumNet));
   let mapped: SevMappedVoucher;
   let positions: unknown[];
   if (item.kind === "invoice") {
-    const pos = await client.invoicePositions(item.id);
+    const pos = await positionen.invoice(item.id, item.raw.sumNet);
     [positions, mapped] = [pos, mapSevInvoice(item.raw, pos)];
   } else if (item.kind === "creditnote") {
-    const pos = await client.creditNotePositions(item.id);
+    const pos = await positionen.creditnote(item.id, item.raw.sumNet);
     [positions, mapped] = [pos, mapSevCreditNote(item.raw, pos)];
   } else {
-    const pos = await client.voucherPositions(item.id);
+    const pos = await positionen.voucher(item.id, item.raw.sumNet);
     [positions, mapped] = [pos, mapSevVoucher(item.raw, pos)];
   }
   // Dateien und ihr Stand (#345): Rechnung und Gutschrift brauchen ihr PDF, ein Beleg genau die Datei aus `document`

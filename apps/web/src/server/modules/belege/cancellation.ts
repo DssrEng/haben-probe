@@ -267,8 +267,8 @@ export async function reenterDocument(actor: string, id: string): Promise<string
       const amounts = await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id));
       const d = doc!;
       // Positionen (#1975) wie gebucht, mit derselben Steuer je Position. Ein Beleg aus der Zeit davor bekommt sie aus
-      // Kategorie, eigenem Konto und Privatanteil, gerundet, wie er gebucht ist. Ihre Konten vor dem Anlegen sperren: Das
-      // schreibt schon ins Audit-Log
+      // Kategorie, eigenem Konto und Privatanteil, dieser nach der Regel für den Privatanteil (bruttoAnteile). Ihre Konten
+      // vor dem Anlegen sperren: Das schreibt schon ins Audit-Log
       const positionen = (await hatGespeichertePositionen(id, tx))
         ? await loadPositionen(id, tx)
         : positionenAusBeleg({ ...d, fremd: d.currency !== "EUR" }, amounts);
@@ -308,6 +308,8 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           erstattetBezahltes: d.erstattetBezahltes,
           // Mit dem Leistungszeitraum bleiben die Teilleistungen je Monat (#2182)
           teilleistungen13b: d.teilleistungen13b,
+          // Dieselben Beträge und Daten: Die Bestätigung § 24 gilt weiter (#696)
+          averageTaxRateApplies: d.averageTaxRateApplies,
           replacesDocumentId: id,
         })
         .returning({ id: schema.documents.id });

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * docs/sevdesk.md: Die Gutschrift folgt der Buchung von sevDesk. Belegt am DATEV-Export von sevDesk (#472): Honorar und
+ * docs/sevdesk-belege.md: Die Gutschrift folgt der Buchung von sevDesk. Belegt am DATEV-Export von sevDesk (#472): Honorar und
  * Provision stehen im Soll eines Aufwandskontos mit BU 9, Minderleistung und Buchungskonto mit Erlöskonto mindern den Umsatz.
  * Beträge erfunden, so gespeichert wie der Abruf sie speichert.
  */
@@ -105,9 +105,10 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Gutschriften je Buchungskategorie (Po
       expect(period.vouchers[0]!.taxes).toEqual([{ rate: 1900, net: 10_000, tax: 1_900 }]);
     });
 
-    it("wird nicht als offener Posten zur Übernahme angeboten", async () => {
+    it("steht als Verbindlichkeit in den offenen Posten, übernehmbar wie eine Eingangsrechnung; hier fehlt nur die Datei", async () => {
       await insert(category, "200");
-      expect(await legacy.openLegacyItems("2025-12-31")).toEqual([]);
+      const items = await legacy.openLegacyItems("2025-12-31");
+      expect(items.map((i) => [i.claim, i.blocker])).toEqual([["payable", "keine Datei aus sevDesk"]]);
     });
   });
 

@@ -34,7 +34,7 @@ Bei einer GmbH oder UG zeigt die Seite die Umsatzsteuererklärung, die [Körpers
 4. **Testübermittlung** mit Zertifikat und PIN: geht an den ELSTER-Server, aber nicht ans Finanzamt (Testmerker). Das Protokoll-PDF liegt im Verlauf.
 5. **Echtübermittlung:** Häkchen „Nur Testübermittlung“ entfernen und im Dialog **Verbindlich senden** bestätigen. Der Dialog nennt Erklärung, Jahr und das Ergebnis: die Abschlusszahlung bzw. Erstattung, bei der Anlage EÜR den Gewinn bzw. Verlust, bei der Einkommensteuer den Gewinn laut EÜR (bei 0 € entfällt die Zeile; ein Verlust steht als „Verlust laut EÜR“ im Dialog). Dafür brauchst du wie bei der Voranmeldung ERiC und eine eigene Hersteller-ID.
 
-Jede Prüfung und Übermittlung speichert Haben mit XML, Antwort, Protokoll und den gesendeten Werten; ändern oder löschen lässt sich das nicht. Je Erklärung und Jahr ist nur eine Echtübermittlung möglich. Eine berichtigte Erklärung gibst du über das ELSTER-Portal ab.
+Jede Prüfung und Übermittlung speichert Haben mit XML, Antwort, Protokoll und den gesendeten Werten; ändern oder löschen lässt sich das nicht. Je Erklärung und Jahr gibt es eine Erstübermittlung. Bei geänderten Werten zum Investitionsabzugsbetrag (IAB) kannst du eine aus Haben übermittelte Anlage EÜR sowie Körperschaft- und Gewerbesteuererklärungen mit gespeichertem IAB-Stand berichtigen. Andere Berichtigungen reichst du über das ELSTER-Portal oder deine Steuerberatung ein.
 
 Fristen: [Fristen und Erinnerungen](fristen.md#welche-fristen).
 
@@ -130,8 +130,9 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | Fremdleistungen | Bezogene Fremdleistungen |
 | Lohn, Lohnsteuer und SV-Beiträge aus dem Bankabgleich ([Lohn](lohn.md#buchung)) | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge). Lohnzahlungen zwischen 22. Dezember und 10. Januar zeigt die Vorprüfung als Hinweis (§ 11 Abs. 2 Satz 2 EStG) |
 | Kontoführung und Gebühren, Sonstiger Aufwand, Sonstiger Betriebsbedarf | Übrige Betriebsausgaben |
-| Miete für Geschäftsräume | Miete/Pacht für Geschäftsräume und betrieblich genutzte Grundstücke (Zeile 39, Kz 150) |
-| Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | Erhaltungsaufwendungen, ohne solche für Gebäude und Kfz (Zeile 48, Kz 225) |
+| Miete für Geschäftsräume | Miete/Pacht für Geschäftsräume und betrieblich genutzte Grundstücke (Kz 150, 2025 Zeile 39) |
+| Miete für Geräte und Ausstattung, Leasing für Geräte und Ausstattung | Miete/Leasing für bewegliche Wirtschaftsgüter, ohne Kfz (Kz 222, 2025 Zeile 47) |
+| Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | Erhaltungsaufwendungen, ohne solche für Gebäude und Kfz (Kz 225, 2025 Zeile 48) |
 | Beiträge zur Berufsgenossenschaft, Versorgungskassen | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge für Arbeitnehmer) |
 | [Direkt gebuchte](bank.md#auf-eine-kategorie-buchen) Einnahme bzw. Ausgabe auf eine Kategorie | Umsatzsteuerpflichtige Betriebseinnahmen und vereinnahmte Umsatzsteuer (Kleinunternehmer: Betriebseinnahmen als Kleinunternehmer; nicht steuerbare Einnahme: Umsatzsteuerfreie und nicht steuerbare Betriebseinnahmen) bzw. die Zeile der Kategorie wie bei einem Beleg |
 | AfA aus dem Anlagenverzeichnis, linear, degressiv und für Elektrofahrzeuge (§ 7 Abs. 2a EStG) sowie Sonder-AfA nach § 7g EStG | AfA auf bewegliche Wirtschaftsgüter, Sonderabschreibungen nach § 7g EStG, Auflösung Sammelposten, Restbuchwert ausgeschiedener Anlagen |
@@ -159,7 +160,9 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 
 **Allgemeine Angaben:** Rechtsform „Angehörige freier Berufe“ bzw. „Einzelgewerbetreibende“, Betriebsinhaber ist die steuerpflichtige Person, keine Veräußerung von Grundstücken.
 
-Nicht abgebildet sind das häusliche Arbeitszimmer als Mittelpunkt (die Tagespauschale schon), Verpflegung im Ausland, Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen (Zeile 72), Investitionsabzugsbeträge und Rücklagen. Brauchst du davon etwas, ergänze die Anlage im ELSTER-Portal statt sie hier zu senden.
+[Investitionsabzugsbeträge](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) erfasst du im Anlagenverzeichnis. Haben übernimmt Abzug, Hinzurechnung und Herabsetzung in die Anlage EÜR.
+
+Nicht abgebildet sind das häusliche Arbeitszimmer als Mittelpunkt (die Tagespauschale schon), Verpflegung im Ausland, Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen (Zeile 72) und Rücklagen. Brauchst du davon etwas, ergänze die Anlage im ELSTER-Portal statt sie hier zu senden.
 
 ### Anlage AVEÜR
 
@@ -268,7 +271,7 @@ Ohne Angaben für das Jahr übernimmt die Seite Anteilseigner und Verträge aus 
 | Körperschaftsteuer (KSt 1 mit Anlagen GK, ZVE, WA, KSt 1 F, Verluste) | Jahresüberschuss, nicht abziehbare Steuern und Betriebsausgaben (Anlage GK Zeilen 81 bis 90), Einkünfte aus Gewerbebetrieb, Verlustabzug mit Mindestbesteuerung, zu versteuerndes Einkommen und 15 % Körperschaftsteuer; Anteilseigner, Verträge, kein schädlicher Beteiligungserwerb nach § 8c KStG, Einlagekonto (Anlage KSt 1 F) mit den [Ausschüttungen](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) des Jahres, dem ausschüttbaren Gewinn und dem Teil aus dem Einlagekonto |
 | Gewerbesteuer (GewSt 1 A) | Rechtsform, Gegenstand (Einstellungen › Art des Betriebs), einzige Betriebsstätte am Sitz, Gewinn aus Gewerbebetrieb, Finanzierungsanteile nach § 8 Nr. 1 GewStG in voller Höhe und Gewerbeverlust des Vorjahres. Gewinn- und Verlustanteile typisch stiller Gesellschafter stehen mit Vorzeichen in Zeile 52, Leasing für Elektrofahrzeuge und Fahrräder in Zeile 54. Den Hinzurechnungsbetrag ermittelt das Finanzamt. |
 
-Alle Beträge in vollen Euro; die Summen rechnet Haben aus den Einzelbeträgen, wie die Plausibilitätsregeln es verlangen. **Nur prüfen** und die **Testübermittlung** gehen schon vor dem Abschluss, wenn keine [offenen Punkte](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) sperren; in einem abgeschlossenen Jahr sind Bilanzfehler dort nur ein Hinweis; **echt senden** erst, wenn das Jahr [abgeschlossen](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) ist, und je Erklärung nur einmal. Gibt die Steuerberatung eine Erklärung ab, vermerkst du das unter **Schon anders abgegeben?** ([Abgabe außerhalb von Haben vermerken](#abgabe-außerhalb-von-haben-vermerken)). Die Körperschaftsteuererklärung kennt Haben für 2025, die Gewerbesteuererklärung für 2024 und 2025; für spätere Jahre kommt das Formular mit dem nächsten ERiC.
+Alle Beträge in vollen Euro; die Summen rechnet Haben aus den Einzelbeträgen, wie die Plausibilitätsregeln es verlangen. **Nur prüfen** und die **Testübermittlung** gehen schon vor dem Abschluss, wenn keine [offenen Punkte](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) sperren; in einem abgeschlossenen Jahr sind Bilanzfehler dort nur ein Hinweis; **echt senden** erst, wenn das Jahr [abgeschlossen](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) ist. Hat Haben die Erklärung bereits mit gespeichertem IAB-Stand übermittelt, kannst du sie nach einer [IAB-Änderung](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) erneut als Berichtigung senden. Gibt die Steuerberatung eine Erklärung ab, vermerkst du das unter **Schon anders abgegeben?** ([Abgabe außerhalb von Haben vermerken](#abgabe-außerhalb-von-haben-vermerken)). Die Körperschaftsteuererklärung kennt Haben für 2025, die Gewerbesteuererklärung für 2024 und 2025; für spätere Jahre kommt das Formular mit dem nächsten ERiC.
 
 > [!WARNING]
 > Nicht abgedeckt sind Organschaft, Beteiligungen an anderen Gesellschaften (§ 8b KStG), verdeckte Gewinnausschüttungen, Spenden, Einlagen in das Einlagekonto, ausländische Einkünfte, mehrere Betriebsstätten, Kürzungen nach § 9 GewStG und ein schädlicher Beteiligungserwerb (§ 8c KStG). Hat die GmbH davon etwas, gibt die Steuerberatung die Erklärungen ab.

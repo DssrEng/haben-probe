@@ -1,6 +1,9 @@
-import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEventHandler, type MouseEvent, type ReactNode, type Ref, type UIEvent, useContext, useRef, useState } from "react";
 import { type ListEvent, type ListState, listStep, type Row } from "../lib/option-list.ts";
+import { useTopLayer } from "../lib/use-top-layer.ts";
 import { Icon, type IconName } from "./Icon.tsx";
+import { InSheet } from "./OptionSheet.tsx";
+import { OptionActions } from "./OptionActions.tsx";
 
 /** Ein Eintrag der Liste */
 export interface OptionItem {
@@ -37,11 +40,32 @@ export const pointerMoved = (event: { movementX: number; movementY: number }) =>
 /** id der Fußzeile; `aria-controls` des steuernden Felds nennt sie neben der Liste */
 export const actionsId = (listId: string) => `${listId}-actions`;
 
+/**
+ * Die Zeile `id` in den sichtbaren Teil der Liste rollen, nur in der Liste. `scrollIntoView` rollte auch das Fenster, damit
+ * die Zeile unter dem Seitenkopf steht (`scroll-padding`), obwohl die Liste im Top-Layer am Feld hängt: Die Seite spränge.
+ * Aktionen der Fußzeile rollen nicht mit, sie stehen immer da.
+ */
+export function scrollRowIntoList(id: string) {
+  const row = document.getElementById(id);
+  const list = row?.closest<HTMLElement>('[role="listbox"]');
+  if (!row || !list) return;
+  const edges = (row.closest(".combobox-option") ?? row).getBoundingClientRect();
+  const area = list.getBoundingClientRect();
+  if (edges.top < area.top) list.scrollTop -= area.top - edges.top;
+  else if (edges.bottom > area.bottom) list.scrollTop += edges.bottom - area.bottom;
+}
+
 /** Die Zeilen für `listStep`: erst die Optionen, dann die Aktionen der Fußzeile */
 export const rowsWithActions = (items: readonly OptionItem[], actions: readonly OptionAction[]): Row[] => [
   ...rowsOf(items),
   ...actions.map((action) => ({ key: action.key, label: action.label, disabled: false, action: true as const })),
 ];
+
+/** Nimmt die Liste selbst den Fokus: ihr Ref und ihre Tasten; `aria-activedescendant` folgt `active` */
+export interface ListControl {
+  ref: Ref<HTMLDivElement>;
+  onKeyDown: KeyboardEventHandler<HTMLDivElement>;
+}
 
 /** Einträge unter einer Überschrift; ohne `title` stehen sie ohne Gruppe in der Liste */
 export interface OptionGroup {
@@ -110,6 +134,13 @@ export function useOptionList({
  * es `undefined` zurück, gilt die Vorgabe (Bezeichnung und `meta`). Die Aktionen stehen in der Fußzeile, einer eigenen
  * Gruppe „Aktionen“ unter der Liste, keine Optionen: Enter nach einer Suche übernimmt so immer einen Treffer und legt nie
  * etwas an. Sie zählen als Zeilen nach den Optionen (`optionId(id, options + k)`), Pfeiltasten erreichen sie.
+ *
+ * Am Desktop liegt sie als Popover in der obersten Ebene am Feld (`useTopLayer`); in einem `OptionSheet` am Handy steht sie
+ * im Blatt, ohne Popover, und misst nichts.
+ *
+ * Mit `chunk` zeichnet die Liste ihre Optionen stückweise: erst so viele, dann je ein Stück mehr, wenn sie ans Ende
+ * gerollt wird, und immer bis zur aktiven. Jede Option nennt dann ihre Stelle in der Gruppe (`aria-posinset`,
+ * `aria-setsize`), damit ein Screenreader die ganze Zahl ansagt, nicht nur die gezeichnete.
  */
 export function OptionList({
   id,
@@ -125,7 +156,10 @@ export function OptionList({
   empty,
   notes,
   actions = [],
+  control,
+  chunk,
   className,
+  onOutOfView,
 }: {
   /** id der Liste; die Zeilen heißen `optionId(id, row)` */
   id: string;
@@ -147,16 +181,35 @@ export function OptionList({
   actions?: readonly OptionAction[];
   /** Die Tastatur hat den aktiven Eintrag angesteuert: Er trägt dann den Fokusring, mit der Maus nur die Tönung */
   keyboard?: boolean;
+  /** Die Liste selbst nimmt den Fokus, etwa im Blatt der Auswahl, wo der Knopf dahinter liegt: Tasten und aktive Zeile */
+  control?: ListControl;
+  /** Zeilen je Stück; ohne zeichnet die Liste alle auf einmal */
+  chunk?: number;
   className?: string;
+  /**
+   * Das Feld ist ganz aus dem Bild gerollt, etwa aus dem Formular eines Dialogs: Der Aufrufer schließt die Liste. Nur
+   * ausgeblendet ließe sie sich weiter bedienen, und Tab übernähme einen Treffer, den niemand sieht
+   */
+  onOutOfView: () => void;
 }) {
+  const count = allItems(groups).length;
+  const [until, setUntil] = useState(chunk ?? Number.POSITIVE_INFINITY);
+  // Pfeiltasten und Pos1/Ende springen über das Gezeichnete hinaus: bis zur aktiven Option mitzeichnen
+  const visible = Math.max(until, active < count ? active + 1 : 0);
+  const loadMoreOnScroll = (event: UIEvent<HTMLElement>) => {
+    const list = event.currentTarget;
+    if (chunk && visible < count && list.scrollTop + list.clientHeight >= list.scrollHeight - 200) setUntil(visible + chunk);
+  };
   let row = 0;
-  const renderItem = (item: OptionItem) => {
+  const renderItem = (item: OptionItem, place: number, group: readonly OptionItem[]) => {
     const index = row++;
+    if (index >= visible) return null;
     return (
       <OptionRow
         key={item.key}
         rowId={optionId(id, index)}
         item={item}
+        place={chunk ? { posinset: place + 1, setsize: group.length } : undefined}
         active={index === active}
         checkmark={checkmark}
         renderLabel={renderLabel}
@@ -166,23 +219,40 @@ export function OptionList({
     );
   };
   const isEmpty = groups.every((group) => group.items.length === 0);
-  const { ref, position } = usePosition();
+  const inSheet = useContext(InSheet);
+  // Im Blatt am Handy steht die Liste im Dialog, ohne Popover und ohne eigene Lage
+  const ref = useTopLayer(onOutOfView, !inSheet);
   return (
     // Ein Klick in die Liste nimmt dem Feld nicht den Fokus, sonst schlösse sie vor dem Klick
     <div
       ref={ref}
-      className={["combobox-popup", position?.above && "above", checkmark && "option-list-with-check", keyboard && "option-list-keyboard", className]
+      popover={inSheet ? undefined : "manual"}
+      className={["combobox-popup", inSheet && "in-sheet", checkmark && "option-list-with-check", keyboard && "option-list-keyboard", className]
         .filter(Boolean)
         .join(" ")}
-      style={position ? { maxHeight: position.maxHeight } : undefined}
       onMouseDown={(event) => event.preventDefault()}
     >
       {isEmpty ? (
         empty
       ) : (
-        <div id={id} role="listbox" aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy}>
-          {groups.map((group) =>
-            group.title ? (
+        <div
+          id={id}
+          ref={control?.ref}
+          role="listbox"
+          aria-label={labelledBy ? undefined : label}
+          aria-labelledby={labelledBy}
+          tabIndex={control ? 0 : undefined}
+          aria-activedescendant={control && active >= 0 ? optionId(id, active) : undefined}
+          onKeyDown={control?.onKeyDown}
+          onScroll={chunk ? loadMoreOnScroll : undefined}
+        >
+          {groups.map((group) => {
+            // Eine Gruppe, von der noch nichts gezeichnet ist, fehlt samt Überschrift
+            if (row >= visible) {
+              row += group.items.length;
+              return null;
+            }
+            return group.title ? (
               <div key={group.key} role="group" aria-labelledby={`${id}-${group.key}`} className="option-list-group">
                 <div id={`${id}-${group.key}`} role="presentation" className="option-list-title">
                   {group.title}
@@ -191,12 +261,21 @@ export function OptionList({
               </div>
             ) : (
               group.items.map(renderItem)
-            ),
-          )}
+            );
+          })}
         </div>
       )}
       {notes}
-      <OptionActions id={id} actions={actions} first={allItems(groups).length} active={active} onSelect={onSelect} onHover={onHover} />
+      <OptionActions
+        groupId={actionsId(id)}
+        rowId={(index) => optionId(id, index)}
+        actions={actions}
+        first={count}
+        active={active}
+        onSelect={onSelect}
+        // Wie die Zeilen: ein mousemove ohne Bewegung (Safari nach dem Rollen) zählt nicht
+        onHover={onHover && ((index, event) => pointerMoved(event) && onHover(index))}
+      />
     </div>
   );
 }
@@ -207,9 +286,10 @@ export function OptionList({
  * (`role="none"`) und gehören per aria-describedby dazu. So ist der sichtbare Text der Option ihr ganzer Name (WCAG
  * 2.5.3, axe label-content-name-mismatch), und nichts aus Beschreibung oder Grund steckt in der Option (axe nested-interactive).
  */
-function OptionRow({
+export function OptionRow({
   rowId,
   item,
+  place,
   active,
   checkmark,
   renderLabel,
@@ -218,6 +298,8 @@ function OptionRow({
 }: {
   rowId: string;
   item: OptionItem;
+  /** Stelle in der Gruppe, wenn die Liste nur einen Teil zeichnet */
+  place?: { posinset: number; setsize: number } | undefined;
   active: boolean;
   checkmark: boolean;
   renderLabel: ((item: OptionItem, state: OptionRenderState) => ReactNode | undefined) | undefined;
@@ -243,6 +325,8 @@ function OptionRow({
     // APG: aria-selected trägt der Eintrag, auf dem man steht; den übernommenen Wert zeigen Haken und Fettdruck (selected)
     "aria-selected": active,
     "aria-disabled": item.disabledReason != null ? true : undefined,
+    "aria-posinset": place?.posinset,
+    "aria-setsize": place?.setsize,
     "aria-describedby": [item.description != null && ids.description, item.disabledReason != null && ids.reason].filter(Boolean).join(" ") || undefined,
   } as const;
   const row = {
@@ -290,109 +374,6 @@ function OptionRow({
         </span>
       )}
       {checkIcon}
-    </div>
-  );
-}
-
-/** Unter diese Höhe wird die Liste nicht gekürzt, auch wenn sie dann über den Rand reicht */
-const MIN_HEIGHT = 160;
-
-type Position = { above: boolean; maxHeight: number };
-
-/**
- * Sichtbarer Bereich: das Fenster ohne Seitenkopf und Aktionsleiste (`scroll-padding` an `html`, styles.css), enger, wo ein
- * Vorfahr rollt und die Liste abschneidet, etwa die Spalte Gestaltung der Vorschau. Dialoge mit eigener Lage: #2222
- */
-function visibleArea(field: HTMLElement) {
-  const html = getComputedStyle(document.documentElement);
-  const area = { top: Number.parseFloat(html.scrollPaddingTop) || 0, bottom: window.innerHeight - (Number.parseFloat(html.scrollPaddingBottom) || 0) };
-  for (let ancestor = field.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
-    const edge = /auto|scroll/.test(getComputedStyle(ancestor).overflowY) ? ancestor.getBoundingClientRect() : null;
-    if (edge) Object.assign(area, { top: Math.max(area.top, edge.top), bottom: Math.min(area.bottom, edge.bottom) });
-  }
-  return area;
-}
-
-/** Wohin die Liste aufklappt: unter das Feld, solange dort Platz ist, sonst nach oben, wenn dort mehr ist; die Höhe endet am Rand des sichtbaren Bereichs */
-function measurePosition(popup: HTMLElement, field: HTMLElement, maxAllowed: number): Position {
-  const area = visibleArea(field);
-  const rect = field.getBoundingClientRect();
-  const below = area.bottom - rect.bottom - 4;
-  const above = rect.top - area.top - 4;
-  const upward = Math.min(popup.scrollHeight, maxAllowed) > below && above > below;
-  return { above: upward, maxHeight: Math.min(maxAllowed, Math.max(Math.floor(upward ? above : below), MIN_HEIGHT)) };
-}
-
-/** Die Lage der offenen Liste, neu gemessen, wenn die Seite rollt oder das Fenster die Größe ändert */
-function usePosition() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<Position | null>(null);
-  useLayoutEffect(() => {
-    const popup = ref.current;
-    const field = popup?.parentElement;
-    if (!popup || !field) return;
-    const measure = () => {
-      // Die Obergrenze aus dem CSS (etwa 70dvh) ändert sich mit dem Fenster, beim Drehen des Handys: ohne die gemessene
-      // Höhe am Element lesen, gleich danach steht sie wieder dort, ohne dass der Browser dazwischen zeichnet
-      const measured = popup.style.maxHeight;
-      popup.style.maxHeight = "";
-      const maxAllowed = Number.parseFloat(getComputedStyle(popup).maxHeight) || Number.POSITIVE_INFINITY;
-      popup.style.maxHeight = measured;
-      const next = measurePosition(popup, field, maxAllowed);
-      setPosition((prev) => (prev?.above === next.above && prev.maxHeight === next.maxHeight ? prev : next));
-    };
-    measure();
-    // Rollt die Liste selbst, bleibt die Lage; nur Rollen um sie herum verschiebt das Feld
-    const onScroll = (event: Event) => {
-      if (!popup.contains(event.target as Node)) measure();
-    };
-    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    window.addEventListener("resize", measure);
-    return () => {
-      window.removeEventListener("scroll", onScroll, { capture: true });
-      window.removeEventListener("resize", measure);
-    };
-  }, []);
-  return { ref, position };
-}
-
-/** Die Fußzeile mit den Aktionen; die Zeilen zählen nach den Optionen weiter */
-function OptionActions({
-  id,
-  actions,
-  first,
-  active,
-  onSelect,
-  onHover,
-}: {
-  id: string;
-  actions: readonly OptionAction[];
-  first: number;
-  active: number;
-  onSelect: (row: number) => void;
-  onHover: ((row: number) => void) | undefined;
-}) {
-  if (actions.length === 0) return null;
-  return (
-    <div id={actionsId(id)} role="group" aria-label="Aktionen" className="option-list-footer">
-      {actions.map((action, k) => {
-        const index = first + k;
-        return (
-          // Den Fokus behält das Feld (aria-activedescendant); per Maus bleibt es ein Knopf
-          <button
-            key={action.key}
-            id={optionId(id, index)}
-            type="button"
-            tabIndex={-1}
-            className={index === active ? "combobox-option option-list-action active" : "combobox-option option-list-action"}
-            onClick={() => onSelect(index)}
-            onMouseMove={onHover && index !== active ? (event) => pointerMoved(event) && onHover(index) : undefined}
-          >
-            <Icon name={action.icon} size={16} />
-            <span>{action.label}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }

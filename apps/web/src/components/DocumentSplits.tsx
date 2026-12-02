@@ -1,9 +1,10 @@
-import { allocateSplitTax, formatDecimal, formatEuro, parseEuro, type ExpenseCategory } from "@haben/core";
+import { allocateSplitTax, formatDecimal, formatEuro, formatTaxRate, parseEuro, PRIVATENTNAHME, type Cents, type ExpenseCategory } from "@haben/core";
 import type { BetragsSatz } from "../lib/betragszeile.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { EigenesKontoWahl, passendesKonto, type OwnAccountChoice } from "./EigenesKontoWahl.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
+import { TaxRateField } from "./TaxRateField.tsx";
 
 /*
  * Aufteilung eines Belegs auf mehrere Kategorien (#271): Zeilen mit Kategorie, Steuersatz und Netto. Die Vorsteuer je
@@ -25,24 +26,52 @@ export interface SplitRowState {
   ownAccountId: string;
   /** Beschreibung der Position, etwa aus Auslesung oder E-Rechnung (#1975); das Formular zeigt sie nicht, trägt sie aber mit */
   description: string;
+  /**
+   * Nur an einer gespeicherten Entnahme: ihre Steuer, wie Haben sie gespeichert hat (Anteil an der Steuer, #1975), mit Satz,
+   * Netto und Steuer des Satzes von damals. Bleibt das alles und die Kategorie, geht sie beim Speichern mit; sonst verteilt
+   * Haben nach Netto, etwa nach einer korrigierten Steuer laut Rechnung.
+   */
+  gespeichert?: { taxRate: Rate; net: string; tax: Cents; satzSteuer: Cents };
 }
 
 let nextSplitKey = 1;
 
-export function splitRow(category: ExpenseCategory | "", taxRate: Rate, net: string, ownAccountId = "", description = ""): SplitRowState {
-  return { key: nextSplitKey++, category, taxRate, net, ownAccountId, description };
+export function splitRow(
+  category: ExpenseCategory | "",
+  taxRate: Rate,
+  net: string,
+  ownAccountId = "",
+  description = "",
+  tax: Cents | null = null,
+  /** Steuer des Satzes am Beleg beim Laden; ohne sie geht die Steuer der Entnahme nicht mit */
+  satzSteuer: Cents | null = null,
+): SplitRowState {
+  const gespeichert = category === PRIVATENTNAHME && tax !== null && satzSteuer !== null ? { gespeichert: { taxRate, net, tax, satzSteuer } } : {};
+  return { key: nextSplitKey++, category, taxRate, net, ownAccountId, description, ...gespeichert };
 }
 
-/** Eingegebene Zeilen als Daten; null, wenn eine Zeile noch keine Kategorie oder kein lesbares Netto hat */
+/** Die gespeicherte Steuer einer Entnahme, solange Kategorie, Satz, Netto und Steuer des Satzes unverändert sind; sonst null */
+function gespeicherteSteuer(row: SplitRowState, saetze: readonly { taxRate: number; tax: number | null }[]): Cents | null {
+  const g = row.gespeichert;
+  if (!g || row.category !== PRIVATENTNAHME || row.taxRate !== g.taxRate || row.net !== g.net) return null;
+  return saetze.find((satz) => satz.taxRate === g.taxRate)?.tax === g.satzSteuer ? g.tax : null;
+}
+
+/**
+ * Eingegebene Zeilen als Daten; null, wenn eine Zeile noch keine Kategorie oder kein lesbares Netto hat. `saetze` sind die
+ * Beträge des Belegs je Satz, wie sie gerade im Formular stehen (gespeicherteSteuer).
+ */
 export function parseSplitRows(
   rows: SplitRowState[],
-): { category: ExpenseCategory; taxRate: Rate; net: number; ownAccountId: string | null; description: string }[] | null {
+  saetze: readonly { taxRate: number; tax: number | null }[] = [],
+): { category: ExpenseCategory; taxRate: Rate; net: number; ownAccountId: string | null; description: string; tax: Cents | null }[] | null {
   const parsed = rows.map((row) => ({
     category: row.category,
     taxRate: row.taxRate,
     net: parseEuro(row.net || "0"),
     ownAccountId: row.ownAccountId || null,
     description: row.description,
+    tax: gespeicherteSteuer(row, saetze),
   }));
   if (parsed.some((p) => p.category === "" || p.net === null)) return null;
   return parsed.map((p) => ({
@@ -51,10 +80,9 @@ export function parseSplitRows(
     net: p.net!,
     ownAccountId: p.ownAccountId,
     description: p.description,
+    tax: p.tax,
   }));
 }
-
-const percent = (rate: number) => `${rate / 100} %`;
 
 export function DocumentSplits({
   rows,
@@ -66,6 +94,9 @@ export function DocumentSplits({
   onDissolve,
   taxLabel = "Vorsteuer",
   error = () => undefined,
+  withoutZero = false,
+  allowCustom = true,
+  date,
 }: {
   rows: SplitRowState[];
   /** Beträge des Belegs je Satz in Euro; null, solange ein Betrag oben nicht lesbar ist */
@@ -80,11 +111,24 @@ export function DocumentSplits({
   onDissolve: () => void;
   /** Fehler je Zeile aus der Prüfung beim Buchen (useSubmitCheck), erst danach zu sehen */
   error?: (feld: "kategorie" | "netto", key: number) => string | undefined;
+  /** § 13b: nur 19 % und 7 % */
+  withoutZero?: boolean;
+  /** Freier Text für einen eigenen Satz (#696); bei § 13b und Fremdwährung nicht */
+  allowCustom?: boolean;
+  /** Tag der Leistung, nach dem sich die Vorgaben richten (taxRateDate) */
+  date: string;
   /** Steuer je Zeile: Vorsteuer, ohne Abzug Umsatzsteuer (#978), bei § 13b (#508) die selbst geschuldete Steuer */
   taxLabel?: string;
 }) {
-  const lines = parseSplitRows(rows);
-  const allocated = lines && amounts ? allocateSplitTax(lines, amounts) : null;
+  const lines = parseSplitRows(rows, amounts ?? []);
+  // Wie beim Speichern: eine gespeicherte Entnahme behält ihre Steuer (gespeicherteSteuer)
+  const allocated =
+    lines && amounts
+      ? allocateSplitTax(
+          lines.map(({ tax, ...line }) => (tax === null ? line : { ...line, tax })),
+          amounts,
+        )
+      : null;
   // Anlagegüter werden über das Anlagenverzeichnis abgeschrieben und lassen sich nicht aufteilen
   const options = categories.filter((c) => c.value !== "anlage");
 
@@ -107,6 +151,10 @@ export function DocumentSplits({
           tax={allocated ? allocated[index]!.tax : null}
           taxLabel={taxLabel}
           error={error}
+          extra={(amounts ?? []).map((a) => a.taxRate)}
+          withoutZero={withoutZero}
+          allowCustom={allowCustom}
+          date={date}
           update={(patch) => update(row.key, patch)}
           // Eine Aufteilung braucht zwei Zeilen: An ihnen fehlt „Entfernen“ (DESIGN.md, Gesperrte Knöpfe)
           remove={rows.length > 2 ? () => onChange(rows.filter((r) => r.key !== row.key)) : null}
@@ -144,7 +192,7 @@ function SummenJeSatz({ rows, amounts }: { rows: SplitRowState[]; amounts: { tax
         const rest = target - sum;
         return (
           <li key={rate}>
-            {percent(rate)}: Zeilen {formatEuro(sum)} von {formatEuro(target)} netto
+            {formatTaxRate(rate)}: Zeilen {formatEuro(sum)} von {formatEuro(target)} netto
             {amounts === null ? "" : rest === 0 ? " · stimmt" : rest > 0 ? ` · noch ${formatEuro(rest)} zu verteilen` : ` · ${formatEuro(-rest)} zu viel`}
           </li>
         );
@@ -162,6 +210,10 @@ function SplitZeile({
   tax,
   taxLabel,
   error,
+  extra,
+  withoutZero,
+  allowCustom,
+  date,
   update,
   remove,
 }: {
@@ -173,6 +225,11 @@ function SplitZeile({
   tax: number | null;
   taxLabel: string;
   error: (feld: "kategorie" | "netto", key: number) => string | undefined;
+  /** Eigene Sätze des Belegs, die in der Liste stehen (#696) */
+  extra: readonly Rate[];
+  withoutZero: boolean;
+  allowCustom: boolean;
+  date: string;
   update: (patch: Partial<SplitRowState>) => void;
   /** null: Die Zeile lässt sich nicht entfernen, der Knopf fehlt */
   remove: (() => void) | null;
@@ -194,15 +251,16 @@ function SplitZeile({
           />
         )}
       </Field>
-      <Field label="Satz">
-        {(control) => (
-          <select {...control} value={row.taxRate} onChange={(e) => update({ taxRate: Number(e.target.value) as Rate })}>
-            <option value={1900}>19 %</option>
-            <option value={700}>7 %</option>
-            <option value={0}>0 %</option>
-          </select>
-        )}
-      </Field>
+      {/* Die eigenen Sätze des Belegs stehen mit in der Liste, ein anderer lässt sich tippen (#696) */}
+      <TaxRateField
+        label="Satz"
+        value={row.taxRate}
+        date={date}
+        onChange={(taxRate) => update({ taxRate })}
+        extra={extra}
+        withoutZero={withoutZero}
+        allowCustom={allowCustom}
+      />
       <Field label="Netto" hint={`${taxLabel} ${tax === null ? "–" : formatDecimal(tax)}`} error={error("netto", row.key)}>
         {(control) => (
           <input {...control} className="amount" inputMode="decimal" value={row.net} placeholder="0,00" onChange={(e) => update({ net: e.target.value })} />

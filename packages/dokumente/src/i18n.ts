@@ -35,6 +35,7 @@ const EN_NOTES: Record<Exclude<TaxTreatment, "regulaer">, string> = {
   ausfuhr: "VAT-exempt export of goods outside the EU (Art. 146 VAT Directive; § 4 No. 1(a), § 6 UStG).",
   steuerfrei: "VAT exempt under § 4 UStG.",
   kleinunternehmer: "No VAT is charged under § 19 UStG (small business).",
+  nicht_steuerbar: "Not taxable: genuine damages or documented dunning costs; no exchange of services (§ 1.3 German VAT Application Decree).",
 };
 
 const isoParts = (iso: string) => iso.split("-").map(Number) as [number, number, number];
@@ -128,6 +129,7 @@ export const TEXTS = {
     accountHolder: "Kontoinhaber",
     taxNumber: "Steuernummer",
     vatId: "USt-IdNr.",
+    weee: "WEEE-Reg.-Nr.",
     legal: {
       legalForm: "Rechtsform",
       seat: "Sitz der Gesellschaft",
@@ -242,6 +244,7 @@ export const TEXTS = {
     accountHolder: "Account holder",
     taxNumber: "Tax number",
     vatId: "VAT ID",
+    weee: "WEEE reg. no.",
     legal: {
       legalForm: "Legal form",
       seat: "Registered office",

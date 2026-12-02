@@ -1,5 +1,6 @@
 import type { Cents } from "./money.ts";
 import { ACCOUNTS, type Kontenrahmen, type Versteuerung } from "./posting.ts";
+import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 
 /*
  * Kennzahlen der Umsatzsteuer-Voranmeldung aus Konto und Steuerschlüssel der Journalzeilen (#542, Schritt 2). Heute
@@ -102,6 +103,11 @@ function steuerkonto(
     case a.vorsteuer[1900]:
     case a.vorsteuer[700]:
       return { steuer: "kz66", seite: "soll" };
+    case a.vorsteuer[1600]:
+    case a.vorsteuer[500]:
+    case a.vorsteuer.custom:
+      // Eine Umbuchung von vor #696 ohne den Schlüssel des Kontos bleibt, was sie war: kein Steuerkonto
+      return isLegacyLineOnNewInputTaxAccount(kontenrahmen, zeile) ? undefined : { steuer: "kz66", seite: "soll" };
     // Zwischenkonto einer Gutschrift, die bereits Bezahltes erstattet: keine Kennzahl, auch wenn die Zeile einen
     // Steuerschlüssel trägt. Kz 66 mindert erst die Umbuchung beim Ausgleich (#786).
     case a.vorsteuerNochNichtAbziehbar:
@@ -159,7 +165,7 @@ export function leereJournalKennzahlen(): JournalKennzahlen {
  * Bemessungsgrundlagen, die das Journal bei Ist-Versteuerung erst mit der Zahlung bucht: steuerpflichtige und steuerfreie
  * inländische Umsätze (Kz 81, 86, 43, 48, 0 %), dazu Kz 50: Ein ausgefallener Rest war bei Ist nie gemeldet. Reverse
  * Charge (auch § 13b im Inland, Kz 60), innergemeinschaftliche Lieferung und Drittland zählen auch bei Ist mit der Rechnung (DATEV-Dok. 1080673;
- * NACH_RECHNUNGSDATUM in vat-figures.ts). Kz 43 und 48 meldet die Voranmeldung trotzdem im Zeitraum der Leistung
+ * NACH_RECHNUNGSDATUM in umsatz-quellen-kontext.ts). Kz 43 und 48 meldet die Voranmeldung trotzdem im Zeitraum der Leistung
  * (IST_NACH_LEISTUNG).
  */
 export const IST_NACH_ZAHLUNG: ReadonlySet<JournalKennzahl> = new Set(["kz81", "kz86", "kz43", "kz48", "kz50", "steuerfrei"]);

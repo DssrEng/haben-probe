@@ -6,6 +6,8 @@ import {
   betrieblichNetto,
   betrieblichSteuer,
   gespeicherterAnteil,
+  isTableRate,
+  leistungNichtAusgefuehrt,
   leistungsdatum,
   paidTaxShares,
   type InvoiceTotals,
@@ -39,11 +41,24 @@ export async function belegTotals(tx: Tx, doc: { id: string; net: number; tax: n
   return { net: doc.net, tax: doc.tax, gross: doc.gross, taxes };
 }
 
-/** Steuersatz zum Steuerschlüssel der Vorsteuer; das Zwischenkonto trägt nur 19 % und 7 % */
-export function satzZumSchluessel(code: string | null): number | null {
+/**
+ * Steuersatz zum Steuerschlüssel der Vorsteuer: 19 %, 7 % und der eigene Satz des Belegs (#696), für den VStAndere
+ * steht; je Beleg gibt es höchstens einen (customRateProblem)
+ */
+export function satzZumSchluessel(code: string | null, customRate: number | null = null): number | null {
   if (code === "VSt19") return 1900;
   if (code === "VSt7") return 700;
+  if (code === "VSt16") return 1600;
+  if (code === "VSt5") return 500;
+  if (code === "VStAndere") return customRate;
   return null;
+}
+
+/** Der eigene Satz des Belegs (#696), null ohne */
+export async function customRateOf(tx: Tx, documentId: string): Promise<number | null> {
+  const rows = await tx.select({ rate: schema.documentAmounts.taxRate }).from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, documentId));
+  // Ein Satz ohne Zeile in der Steuersatztabelle; nur er trägt VStAndere
+  return rows.map((r) => r.rate).find((rate) => !isTableRate(rate)) ?? null;
 }
 
 /**
@@ -104,7 +119,7 @@ export async function steuerlichAusgeglichen(tx: Tx, documentId: string, ausfueh
 }
 
 /** Trägt der Beleg eine Freigabe zum Leistungs- oder Rechnungsdatum (auch eine aufgehobene)? */
-export async function hatFreigabe(tx: Tx, documentId: string): Promise<boolean> {
+async function hatFreigabe(tx: Tx, documentId: string): Promise<boolean> {
   const [freigabe] = await tx
     .select({ id: schema.journalEntries.id })
     .from(schema.journalEntries)
@@ -114,9 +129,41 @@ export async function hatFreigabe(tx: Tx, documentId: string): Promise<boolean> 
 }
 
 /**
- * Tag der Ausführung, wenn der Beleg eine Freigabe zum Leistungs- oder Rechnungsdatum trägt oder trug (#693); sonst
- * null, etwa bei der Gutschrift „erstattet bereits Bezahltes“ (#786), deren Kursdifferenz weiter ausgleicht. Bei der
- * geparkten Steuer nach § 13b der Ablauf des Monats der Leistung (#2181): Erst dann entsteht sie ohne Zahlung.
+ * Führt der Beleg seine geparkte Steuer über Freigaben zur Ausführung? Ja, wenn er eine trägt oder trug, und ebenso, wenn
+ * sie noch auf ihren Tag in einem späteren Jahr wartet (#2201, freigabe-faellig.ts): Dann zählt er für Zahlungen und
+ * Aufhebungen wie einer mit gebuchter Freigabe. Nein bei der Gutschrift „erstattet bereits Bezahltes“ (#786, sie parkt
+ * ohne Freigabe) und wenn das Jahr der Ausführung abgeschlossen ist (dort bucht Haben keine Freigabe, die Steuer bleibt bis
+ * zur Zahlung geparkt). Die Belegbuchung selbst sagt, ob geparkt ist (parkart), nicht die Angaben am Beleg.
+ */
+export async function fuehrtFreigabe(tx: Tx, documentId: string): Promise<boolean> {
+  if (await hatFreigabe(tx, documentId)) return true;
+  const [doc] = await tx
+    .select({
+      documentDate: schema.documents.documentDate,
+      serviceFrom: schema.documents.serviceFrom,
+      serviceTo: schema.documents.serviceTo,
+      gross: schema.documents.gross,
+      erstattetBezahltes: schema.documents.erstattetBezahltes,
+    })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, documentId));
+  if (!doc?.documentDate || doc.gross < 0 || doc.erstattetBezahltes) return false;
+  const art = await parkart(tx, documentId);
+  const angabe = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
+  if (art === null || (art === "vorsteuer" && !leistungNichtAusgefuehrt(angabe))) return false;
+  const tag = art === "13b" ? ausfuehrungstag13b(angabe) : leistungsdatum(angabe);
+  const [geschlossen] = await tx
+    .select({ year: schema.yearClosings.year })
+    .from(schema.yearClosings)
+    .where(eq(schema.yearClosings.year, Number(tag.slice(0, 4))));
+  return geschlossen === undefined;
+}
+
+/**
+ * Tag der Ausführung, wenn der Beleg seine Steuer über eine Freigabe zum Leistungs- oder Rechnungsdatum führt (#693,
+ * fuehrtFreigabe, auch wenn sie noch wartet); sonst null, etwa bei der Gutschrift „erstattet bereits Bezahltes“ (#786),
+ * deren Kursdifferenz weiter ausgleicht. Bei der geparkten Steuer nach § 13b der Ablauf des Monats der Leistung (#2181):
+ * Erst dann entsteht sie ohne Zahlung.
  */
 export async function ausfuehrungMitFreigabe(tx: Tx, documentId: string): Promise<string | null> {
   const [doc] = await tx
@@ -124,7 +171,7 @@ export async function ausfuehrungMitFreigabe(tx: Tx, documentId: string): Promis
     .from(schema.documents)
     .where(eq(schema.documents.id, documentId));
   if (!doc?.documentDate) return null;
-  if (!(await hatFreigabe(tx, documentId))) return null;
+  if (!(await fuehrtFreigabe(tx, documentId))) return null;
   const angabe = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
   return (await parkart(tx, documentId)) === "13b" ? ausfuehrungstag13b(angabe) : leistungsdatum(angabe);
 }
@@ -160,8 +207,9 @@ async function bisherUmgebucht(tx: Tx, documentId: string, ausfuehrung: string |
        -- Nur die Freigabe zum Ausführungsdatum trägt ein Datum, das noch kommen kann; alles andere zählt, auch nachgereicht
        and (${ausfuehrung}::date is null or e.date < ${ausfuehrung}::date)
      group by l.tax_code`);
+  const customRate = await customRateOf(tx, documentId);
   return [...rows].flatMap((r) => {
-    const rate = satzZumSchluessel(r.tax_code);
+    const rate = satzZumSchluessel(r.tax_code, customRate);
     return rate === null ? [] : [{ rate, base: Number(r.basis), tax: Number(r.bewegt) }];
   });
 }

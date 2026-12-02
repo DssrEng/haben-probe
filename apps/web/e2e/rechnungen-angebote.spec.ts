@@ -353,6 +353,9 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlage, Fehler im Protokoll", asy
   // Optional: Antworten der Kunden an ein anderes Postfach als den Absender (#2045)
   await expect(zugang.getByLabel("Antworten an")).toHaveValue("");
   await zugang.getByLabel("Antworten an").fill("buchhaltung@mustermann.example");
+  // Optional: gesendete Mails per IMAP im eigenen Postfach ablegen (#2326); der Versand hier scheitert vorher, abgelegt wird nichts
+  await expect(zugang.getByLabel("Gesendete Mails ablegen in Ordner")).toHaveValue("");
+  await zugang.getByLabel("Gesendete Mails ablegen in Ordner").fill("Gesendet");
   await zugang.getByLabel("Erinnerungen an", { exact: true }).fill("max@mustermann.example");
   // Die Tage vor einer Frist sind Kontrollkästchen in einer Gruppe mit Feldnamen, keine Chips (#2112)
   const tage = zugang.getByRole("group", { name: "Tage vorher" });
@@ -363,6 +366,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlage, Fehler im Protokoll", asy
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(zugang.getByLabel("Antworten an")).toHaveValue("buchhaltung@mustermann.example");
+  await expect(zugang.getByLabel("Gesendete Mails ablegen in Ordner")).toHaveValue("Gesendet");
   await expect(tage.getByRole("checkbox", { name: "3 Tage vorher" })).toBeChecked();
   // Die Sprache der Vorlage ist ein Optionsfeld; Mahnungen gibt es nur auf Deutsch, auf Englisch fehlen sie (#2112)
   await zugang.getByText("Vorlagen für Rechnungen, Angebote und Mahnungen").click();
@@ -663,7 +667,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await expect(page.getByText("Hier stehen deine Zeiteinträge je Kunde.")).toBeVisible();
 });
 
-test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar (#417, #1933)", async () => {
+test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis als Anhang (#417, #1933)", async () => {
   await go("/leistungen");
   const eintraege: [string, string, string, boolean][] = [
     ["1:30", "Konzept Datenmodell", "Relaunch Shop", false],
@@ -751,6 +755,19 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(zweites).toContainText("2 Einträge gewählt, 3:00 Std., zusammen 285,00");
   await zweites.getByRole("button", { name: "Rechnungsentwurf anlegen" }).click();
   await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}/);
+
+  // Festgeschrieben hängt der Stundennachweis als PDF an, gesperrt wie die Rechnung (#417); die Wahl beim Versand prüft
+  // der Test „Anhänge an der Rechnung“, den Nachweis darin stundennachweis.test.ts
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+  const nummer = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Rechnung ", "").trim();
+  const datei = `Stundennachweis-${nummer.replace(/[\\/:*?"<>|\s]+/g, "-")}.pdf`;
+  const anhaenge = page.getByRole("region", { name: "Anhänge" });
+  await expect(anhaenge.getByRole("link", { name: datei, exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
+  const pdf = await page.request.get((await anhaenge.getByRole("link", { name: `${datei} herunterladen` }).getAttribute("href"))!);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await go("/leistungen");
   await page.getByRole("button", { name: "Abrechnen", exact: true }).click();
   await filter.getByLabel("Kunde").selectOption({ label: "Rheinpixel GmbH" });
@@ -1401,17 +1418,39 @@ test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahm
     for (const [url, pdf] of seiten) {
       await gehe(seite, url);
       const vorschau = seite.getByRole("region", { name: "PDF" });
-      await expect(vorschau.getByRole("link", { name: "PDF öffnen" }), url).toBeVisible();
-      await expect(vorschau.getByRole("link", { name: "PDF öffnen" })).toHaveAttribute("href", pdf);
-      await expect(vorschau.getByRole("link", { name: "PDF öffnen" })).toHaveAttribute("target", "_blank");
+      // Neben dem Beleg steht der Link als „Neuer Tab“ im Kopf der Spalte statt unter dem Rahmen (#1975)
+      const neben = url.startsWith("/belege/") && anzeige;
+      const oeffnen = neben
+        ? seite.getByRole("region", { name: "Beleg" }).getByRole("link", { name: "Neuer Tab" })
+        : vorschau.getByRole("link", { name: "PDF öffnen" });
+      await expect(oeffnen, url).toBeVisible();
+      await expect(oeffnen).toHaveAttribute("href", pdf);
+      await expect(oeffnen).toHaveAttribute("target", "_blank");
+      if (neben) await expect(vorschau.getByRole("link", { name: "PDF öffnen" })).toBeHidden();
       // Herunterladen steht in beiden Fällen nur im Seitenkopf, bei Rechnung und Angebot als „PDF herunterladen“, beim Beleg als „Original herunterladen“
       await expect(vorschau.getByRole("link", { name: /herunterladen/ })).toHaveCount(0);
+      // Beim Beleg im Menü `⋯` des Kopfs (#1975)
+      if (url.startsWith("/belege/")) await seite.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).click();
       await expect(seite.locator(".page-head").locator(`a[href="${pdf}?download"]`)).toBeVisible();
+      if (url.startsWith("/belege/")) await seite.keyboard.press("Escape");
       if (anzeige) {
         await expect(vorschau.locator("iframe")).toHaveAttribute("src", `${pdf}#view=Fit`);
       } else {
         await expect(vorschau.locator("iframe")).toHaveCount(0);
         await expect(vorschau).toContainText("Dein Browser zeigt das PDF hier nicht an.");
+      }
+      if (url.startsWith("/belege/") && anzeige) {
+        // Die Leertaste lädt den Link im Menü wie Enter, das Menü schließt (#1975)
+        await seite.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).press("Enter");
+        await expect(seite.getByRole("menuitem", { name: "Original herunterladen" })).toBeFocused();
+        const download = seite.waitForEvent("download");
+        await seite.keyboard.press(" ");
+        await download;
+        await expect(seite.getByRole("menu")).toHaveCount(0);
+        // Am Handy öffnet „Beleg“ ein PDF gleich im eigenen Tab; im Blatt stünde nur „PDF öffnen“
+        await seite.setViewportSize({ width: 375, height: 812 });
+        await expect(seite.locator(".action-bar").getByRole("link", { name: "Beleg" })).toHaveAttribute("href", pdf);
+        await seite.setViewportSize({ width: 1280, height: 900 });
       }
     }
     if (!anzeige) expect(geladen).toEqual([]);

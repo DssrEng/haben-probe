@@ -5,7 +5,7 @@ import type { SevBelegInfo, SevExportDirection, SevExportDocument, SevExportLine
 
 /*
  * Belege aus den Zeilen der Buchungsstapel. Ein Beleg ist eine GUID aus dem Beleglink (`BEDI "<guid>"`): Am
- * Jahresexport aus 1.0 gehört jede GUID zu genau einer Datei (docs/sevdesk.md). Zeilen ohne Beleglink werden nur
+ * Jahresexport aus 1.0 gehört jede GUID zu genau einer Datei (docs/sevdesk-export.md). Zeilen ohne Beleglink werden nur
  * dann ein Beleg, wenn sie Netto, Steuer oder Satz in Beleginfo tragen und auf einem Erlös- oder Aufwandskonto
  * stehen. Ihr Schlüssel ist Belegnummer plus Belegdatum, denn wiederkehrende Belege teilen die Nummer, dazu
  * Personenkonto und Kontoart, denn zwei Lieferanten können dieselbe Rechnungsnummer am selben Tag vergeben.
@@ -138,7 +138,7 @@ const sameOf = <T>(values: T[]) => (values.length > 0 && values.every((v) => v =
 const INPUT_TAX_KEYS = new Set(["8", "9"]);
 
 /**
- * Gutschrift im Gutschriftverfahren (§ 14 Abs. 2 Satz 2 UStG): Wer die Leistung empfängt, stellt die Abrechnung aus,
+ * Gutschrift im Gutschriftverfahren (§ 14 Abs. 2 Satz 5 UStG): Wer die Leistung empfängt, stellt die Abrechnung aus,
  * etwa für Honorar oder Provision. sevDesk legt sie in den Rechnungsausgang, bucht sie aber im Soll eines Aufwandskontos
  * mit Vorsteuer (Testdaten 2.0: 4760 und 3100, BU 9; echte Exporte, #472). Maßgeblich ist die Buchung; der Ordner
  * widerspricht ihr dann nicht.

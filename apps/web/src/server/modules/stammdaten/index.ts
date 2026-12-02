@@ -76,6 +76,7 @@ export {
   createContact,
   findContactsByUstId,
   getContact,
+  contactsLastUsed,
   listContactChoices,
   listContacts,
   setContactArchived,
@@ -137,7 +138,8 @@ export {
 } from "./layouts.ts";
 export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
 export { CustomerNumberError, customerNumbering, saveCustomerNumbering } from "./customer-numbers.ts";
-export { personenkontoKey, vergibPersonenkonten } from "./personenkonten-vergabe.ts";
+export { personenkontoBelegtVon, personenkontoKey, personenkontoKontakt, vergibPersonenkonten } from "./personenkonten-vergabe.ts";
+export { lockLedgerAccounts, reservedLedgerAccount, reserveLedgerAccounts } from "./reserved-ledger-accounts.ts";
 export { PlanTemplateError, planTemplatesProblem, savePlanTemplates } from "./plan-templates.ts";
 export {
   addMandateFile,

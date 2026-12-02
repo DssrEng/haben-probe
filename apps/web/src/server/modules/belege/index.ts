@@ -8,12 +8,14 @@
 export {
   applyPublishedRates,
   bookDocument,
+  pageBookingIssues,
   bookingIssueList,
   bookingIssues,
   type BookingIssue,
   deleteDocument,
   DocumentError,
   documentFileProblem,
+  extractedAt,
   documentInputSchema,
   getDocument,
   inputTaxForPeriod,
@@ -28,6 +30,7 @@ export { zeigtZahlungen } from "./zahlungen-karte.ts";
 export { duplicateDocument } from "./duplizieren.ts";
 export { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
 export { documentIdsByText, searchBelege, searchDocuments, type DocumentHit, type RecurringDocumentHit } from "./search.ts";
+export { keinBelegLautKi } from "./kein-beleg.ts";
 export { type Lieferant, supplierCategory, supplierPayment } from "./vorschlaege.ts";
 export {
   cancelDocument,
@@ -39,6 +42,7 @@ export {
   type DocumentCancellation,
 } from "./cancellation.ts";
 export { extractionAvailable, extractionSettings } from "./extraction.ts";
+export { deleteExtractionKey, extractionKeySchema, saveExtractionKey } from "./extraction-key.ts";
 export { loadExtractionLimits, queueOverview, type QueueOverview } from "./extraction-queue.ts";
 export { supplierSuggestion, type SupplierSuggestion } from "./lieferantenvorschlag.ts";
 export {

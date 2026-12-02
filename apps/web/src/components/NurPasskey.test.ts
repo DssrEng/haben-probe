@@ -8,7 +8,9 @@ const { NurPasskey } = await import("./NurPasskey.tsx");
 
 type Props = Parameters<typeof NurPasskey>[0];
 const render = (props: Partial<Props>) =>
-  renderToStaticMarkup(createElement(NurPasskey, { passkeys: 2, nurPasskey: false, role: "inhaber", busy: false, run: async () => true, ...props }));
+  renderToStaticMarkup(
+    createElement(NurPasskey, { passkeys: 2, nurPasskey: false, mitPasskey: true, role: "inhaber", busy: false, run: async () => true, ...props }),
+  );
 const knopf = (html: string, name: string) => html.match(new RegExp(`<button[^>]*>${name}</button>`))?.[0];
 
 describe("Nur mit Passkey anmelden (#2280)", () => {
@@ -26,6 +28,14 @@ describe("Nur mit Passkey anmelden (#2280)", () => {
     }
   });
 
+  it("aus einer Sitzung mit Passwort verlangt er erst eine Anmeldung per Passkey", () => {
+    const html = render({ passkeys: 2, mitPasskey: false });
+    expect(html).toContain("Melde dich einmal mit einem Passkey an");
+    expect(knopf(html, "Nur mit Passkey anmelden")).toContain("disabled");
+    expect(knopf(html, "Abmelden und mit Passkey anmelden")).not.toContain("disabled");
+    expect(knopf(render({ passkeys: 2 }), "Abmelden und mit Passkey anmelden")).toBeUndefined();
+  });
+
   it("ab zwei Passkeys rät er zum Abschalten, der Knopf geht", () => {
     const html = render({ passkeys: 2 });
     expect(html).toContain("nur so sicher wie das Passwort");
@@ -38,6 +48,8 @@ describe("Nur mit Passkey anmelden (#2280)", () => {
     expect(inhaber).toContain("local-owner.ts");
     expect(knopf(inhaber, "Passwort wieder zulassen")).toBeDefined();
     expect(inhaber).not.toContain("Nur mit Passkey anmelden</button>");
-    expect(render({ nurPasskey: true, role: "steuerberatung" })).toContain("lässt der Inhaber das Passwort unter Einstellungen › Sicherheit wieder zu");
+    expect(render({ nurPasskey: true, role: "steuerberatung" })).toContain(
+      "lässt der Inhaber das Passwort unter Einstellungen › Sicherheit wieder zu oder schickt dir einen Link für ein neues",
+    );
   });
 });

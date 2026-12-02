@@ -21,12 +21,13 @@ import {
   randImDialog,
   ueberSchnellsuche,
   weitereAngabenOeffnen,
+  belegLoeschen,
 } from "./einrichtung.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { eingabeNachAktion, fokusNachFehlschlag } from "./felder-sperre.ts";
 import { TAX_TREATMENTS } from "@haben/core";
-import { pickOption } from "./pick-option.ts";
+import { footerAction, pickOption } from "./pick-option.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -855,7 +856,7 @@ test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen
 
   // Neuer Kunde mit dem getippten Namen, die Eingaben der Vorlage bleiben
   await kunde.fill("Vorlagenkunde GmbH");
-  await trefferliste(page).getByRole("option", { name: "„Vorlagenkunde GmbH“ als neuen Kunden anlegen" }).click();
+  await footerAction(page, "„Vorlagenkunde GmbH“ als neuen Kunden anlegen").click();
   const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
   await expect(dialog.getByLabel("Name oder Firma")).toHaveValue("Vorlagenkunde GmbH");
   await expect(dialog.getByLabel("Kunde", { exact: true })).toBeChecked();
@@ -911,10 +912,25 @@ test("Wiederkehrende Rechnung: Wechsel ohne Neuladen zu einer Vorlage mit gleich
 
 test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer und Beleg über die API", async ({ browser }) => {
   await go("/einstellungen?bereich=ki");
-  // Ohne ANTHROPIC_API_KEY und EXTRACTION_BASE_URL ist die Belegauslesung aus; die Karte sagt es und verweist auf die Doku
-  const auslesung = page.getByRole("region", { name: "Belegauslesung" });
+  // Ohne ANTHROPIC_API_KEY, EXTRACTION_BASE_URL und gespeicherten Schlüssel ist die Belegauslesung aus; die Karte sagt es und verweist auf die Doku
+  // exact: Mit Schlüssel kommt die Karte „Grenzen der Belegauslesung“ dazu
+  const auslesung = page.getByRole("region", { name: "Belegauslesung", exact: true });
   await expect(auslesung).toContainText("Die KI-Auslesung ist aus.");
   await expect(auslesung.getByRole("link", { name: "Belegauslesung einrichten" })).toHaveAttribute("href", /einrichtung\.html#ki-auslesung-von-belegen/);
+  // Gibt die Umgebung keinen Anbieter vor, trägt der Inhaber den Anthropic-Schlüssel selbst ein; er kommt nie zurück in den Browser
+  const schluessel = auslesung.getByLabel("Anthropic-API-Schlüssel");
+  await schluessel.fill("kein-schluessel");
+  await auslesung.getByRole("button", { name: "Schlüssel speichern" }).click();
+  await expect(auslesung.getByText("Ein Schlüssel der Anthropic-API beginnt mit sk-ant-")).toBeVisible();
+  await schluessel.fill("sk-ant-e2e-nie-benutzt");
+  await auslesung.getByRole("button", { name: "Schlüssel speichern" }).click();
+  await expect(auslesung).toContainText("hier hinterlegt");
+  await expect(schluessel).toHaveValue("");
+  expect(await page.content()).not.toContain("sk-ant-e2e");
+  await auslesung.getByRole("button", { name: "Entfernen" }).click();
+  await page.getByRole("dialog", { name: "Schlüssel entfernen?" }).getByRole("button", { name: "Entfernen" }).click();
+  await expect(auslesung).toContainText("Die KI-Auslesung ist aus.");
+  await expect(auslesung.getByRole("button", { name: "Schlüssel speichern" })).toBeVisible();
   // Gesteuertes Kästchen: es zeigt den Stand erst nach der Antwort des Servers
   const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   await zugang.click();
@@ -991,8 +1007,7 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   await page.waitForURL(new URL(document.url).pathname);
   await page.waitForLoadState("networkidle");
   // Nicht buchen: wieder löschen, damit die übrigen Seiten und Bilder dieselben Daten zeigen wie ohne diesen Test
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
   expect((await page.request.get(`/api/v1/belege/${document.id}`, { headers: auth })).status()).toBe(404);
 

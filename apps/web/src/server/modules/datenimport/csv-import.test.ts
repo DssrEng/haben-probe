@@ -21,7 +21,9 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
   });
 
   async function company(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll" = "ist") {
-    await leeren(sql)`truncate asset_depreciations, assets, journal_lines, journal_entries, year_closings, contacts, articles, company cascade`;
+    await leeren(
+      sql,
+    )`truncate asset_depreciations, assets, journal_lines, journal_entries, year_closings, reserved_ledger_accounts, contacts, articles, company cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, customer_number_format, customer_number_next)
       values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen}, 'BY', 'K-{n}', 1)`;
   }
@@ -122,6 +124,19 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     expect({ ...partner }).toEqual({ kundennummer: "K-42", debitor_nr: 10043, kreditor_nr: 70087, is_customer: true, is_supplier: true });
   });
 
+  it("Kontakte: eine freigehaltene Nummer wird ein Fehler, eine Dublette bleibt eine Dublette (Refs #2315)", async () => {
+    await sql`insert into contacts (name, land, kundennummer, kreditor_nr) values ('Bestand KG', 'DE', 'K-7', 70070)`;
+    await sql`insert into reserved_ledger_accounts (role, number, source, partner_name) values ('kreditor', 70070, 'sevdesk', 'Alte Firma KG'), ('kreditor', 70071, 'sevdesk', null)`;
+    const datei = ["Kundennummer;Kreditorennummer;Firmenname", "K-7;70070;Bestand KG", ";70071;Neu GmbH", ";70072;Frei GmbH"].join("\r\n");
+    const preview = await csv.previewCsvImport(bytes(datei), options("kontakte"));
+    expect(preview.rows.map((r) => [r.line, r.status, r.message])).toEqual([
+      [2, "dublette", "Gibt es schon (Kundennummer k-7)"],
+      [3, "fehler", "Kreditor 70071 ist freigehalten: In sevDesk gehörte sie einem gelöschten Kontakt."],
+      [4, "neu", null],
+    ]);
+    expect(await csv.runCsvImport(actor, bytes(datei), options("kontakte"))).toEqual({ created: 1, duplicates: 1, failed: 1 });
+  });
+
   it("Artikel: Windows-1252 mit Tabulator, eigene Zuordnung, Dubletten nach Artikelnummer", async () => {
     await sql`insert into articles (number, description, unit, unit_price, tax_rate) values ('A-1', 'Alt', 'Std.', 100, 1900)`;
     // Ü ist in Windows-1252 das Byte 0xDC, wie in Latin-1
@@ -187,6 +202,25 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
 
     expect((await csv.previewCsvImport(file, update)).counts).toMatchObject({ neu: 0, geaendert: 0, unveraendert: 2 });
     await expect(csv.runCsvImport(actor, file, update)).rejects.toThrow("Alle Zeilen sind Dubletten oder fehlerhaft");
+  });
+
+  it("Artikel: Aktualisieren übernimmt die englischen Spalten und lässt sie ohne Spalte stehen (#2150)", async () => {
+    await sql`insert into articles (number, description, description_en, detail_en, unit, unit_price, tax_rate)
+      values ('A-1', 'Schulung', '', '', 'Std.', 9500, 1900), ('A-2', 'Beratung', 'Consulting', 'On site', 'Std.', 9500, 1900)`;
+    const update = options("artikel", { existingArticles: "aktualisieren" });
+    const mitEnglisch = bytes(
+      ["Artikelnummer;Bezeichnung;Bezeichnung englisch;Beschreibung englisch;Nettopreis;Steuersatz", "A-1;Schulung;Training;One day;95,00;19"].join("\n"),
+    );
+    const preview = await csv.previewCsvImport(mitEnglisch, update);
+    expect(preview.rows.map((row) => row.status)).toEqual(["geaendert"]);
+    await csv.runCsvImport(actor, mitEnglisch, update);
+    // Eine Datei ohne die englischen Spalten ändert sie nicht
+    await csv.runCsvImport(actor, bytes("Artikelnummer;Bezeichnung;Nettopreis;Steuersatz\nA-2;Beratung;99,00;19\n"), update);
+    const rows = await sql`select number, description_en, detail_en from articles order by number`;
+    expect(rows.map((row) => ({ ...row }))).toEqual([
+      { number: "A-1", description_en: "Training", detail_en: "One day" },
+      { number: "A-2", description_en: "Consulting", detail_en: "On site" },
+    ]);
   });
 
   it("Artikel: ohne Nummer bleiben Dubletten, doppelte Nummern und fehlerhafte Zeilen unverändert", async () => {

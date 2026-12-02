@@ -8,7 +8,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  * Gutschriften aus Buchhaltungsversion 2.0 (#472): Provision und Honorar mit `taxRule` 9 am Kopf, `taxRate` 0 am Kopf und
  * 19 % an den Positionen, fertiggestellt und nicht bezahlt. Provision und `ROYALTY_ASSIGNED` bucht sevDesk wie in 1.0 im Soll
  * des Aufwandskontos mit BU 9 (DATEV-Export in den Fixtures); `ROYALTY_UNASSIGNED` über 0 € hat keine Buchung. Haben folgt
- * dem wie bei 1.0 (docs/sevdesk.md).
+ * dem wie bei 1.0 (docs/sevdesk-belege.md).
  */
 
 type Fixture = { creditNote: Record<string, unknown>; positions: unknown[] };
@@ -99,9 +99,13 @@ describe.skipIf(!testDatabaseUrl)("Gutschriften aus sevDesk 2.0 (Postgres)", () 
     expect(byCategory("ROYALTY_UNASSIGNED").creditNote.sumGross).toBe("0");
   });
 
-  it("bietet keine der offenen Gutschriften als offenen Posten an", async () => {
+  it("zeigt offene Gutschriften; übernehmbar sind nur Honorar und Provision", async () => {
     await reset("SKR03", "ist");
     await importAll();
-    expect(await legacy.openLegacyItems("2026-11-12")).toEqual([]);
+    const items = await legacy.openLegacyItems("2026-11-12");
+    // Gutschrift an den Kunden wie Honorar und Provision: Haben schuldet die Zahlung. Übernehmbar sind nur Honorar und Provision
+    // (Gutschriftverfahren, wie eine Eingangsrechnung); hier fehlt ihnen die Datei
+    expect(items.map((i) => i.claim)).toEqual(Array.from({ length: 2 }, () => "payable"));
+    for (const i of items) expect(i.blocker).toMatch(i.direction === "einnahme" ? /^Gutschrift an einen Kunden – / : /^keine Datei aus sevDesk$/);
   });
 });

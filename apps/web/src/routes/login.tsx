@@ -7,6 +7,7 @@ import { authClient } from "../lib/auth-client.ts";
 import { errorMessage } from "../lib/format.ts";
 import { getAuthState } from "../server/functions/setup.ts";
 import { AuthKarte } from "../components/AuthKarte.tsx";
+import { BetreiberAngaben } from "../components/BetreiberAngaben.tsx";
 import { Field } from "../components/Field.tsx";
 import { emailFehler, useSubmitCheck } from "../lib/use-submit-check.ts";
 import { weiterNachAnmeldung } from "../lib/weiter.ts";
@@ -17,7 +18,8 @@ export const Route = createFileRoute("/login")({
     // Den Hinweis eines abgewiesenen SSO-Callbacks (?sso=…) mitnehmen
     if (!state.initialized) throw redirect({ href: `/setup${location.searchStr}` });
     if (state.user) throw redirect({ to: "/" });
-    return { oidc: state.oidc };
+    // Nach „Nur mit Passkey anmelden“ (#2280) führt NurPasskey hierher; schon beim Server, damit nichts nachrückt
+    return { oidc: state.oidc, betreiber: state.betreiber, nurPasskeyHinweis: new URLSearchParams(location.searchStr).get("hinweis") === "nur-passkey" };
   },
   head: () => ({ meta: [{ title: "Anmelden · Haben" }] }),
   component: LoginPage,
@@ -25,7 +27,7 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const router = useRouter();
-  const { oidc } = Route.useRouteContext();
+  const { oidc, betreiber, nurPasskeyHinweis } = Route.useRouteContext();
   const [error, setError] = useState<string | null>(null);
   const [challenge, setChallenge] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -118,6 +120,11 @@ function LoginPage() {
         </>
       ) : (
         <>
+          {nurPasskeyHinweis && (
+            <div className="banner banner-info" role="status">
+              Die Anmeldung mit Passwort ist für deinen Zugang abgeschaltet, du bist überall abgemeldet. Melde dich mit einem Passkey wieder an.
+            </div>
+          )}
           <button type="button" className="btn btn-primary" onClick={withPasskey} disabled={busy}>
             Mit Passkey anmelden
           </button>
@@ -140,6 +147,7 @@ function LoginPage() {
           {error}
         </p>
       )}
+      <BetreiberAngaben betreiber={betreiber} ort="anmeldung" />
     </AuthKarte>
   );
 }

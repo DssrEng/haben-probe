@@ -1,14 +1,19 @@
-import { inCentRange, kategorieMitKonto, parseEuroSearchRange, type Kontenrahmen } from "@haben/core";
+import { type DocumentListStatus, formatEuro, germanDay, inCentRange, kategorieMitKonto, parseEuroSearchRange, type Kontenrahmen } from "@haben/core";
 import { z } from "zod";
+import { formatDayMonth } from "./format.ts";
+import { imZeitraum, type ListenZeitraum, zeitraumFelder } from "./listen-zeitraum.ts";
 
 /*
  * Filter, Suche und Sortierung der Belegliste. Der Server wendet sie an und schickt höchstens die Grenze an Zeilen (#2118);
  * die Seite sucht mit denselben Funktionen im Browser, solange alle Treffer geladen sind.
  */
 
-/** Filter der Belegliste in der Adresse; ohne Angabe „Alle“. „Gebucht“ zählt auch stornierte Belege, die im Code „gebucht“ bleiben. */
-export type BelegFilter = "pruefen" | "gebucht";
-export const BELEG_FILTER = ["pruefen", "gebucht"] as const satisfies readonly BelegFilter[];
+/**
+ * Filter der Belegliste in der Adresse; ohne Angabe „Alle“. „Gebucht“ zählt auch stornierte Belege, die im Code „gebucht“
+ * bleiben. „Kein Beleg“ sind die ungebuchten, die laut KI gar kein Beleg sind (#2353); sie zählen auch zu „Zu prüfen“.
+ */
+export type BelegFilter = "pruefen" | "kein-beleg" | "gebucht";
+export const BELEG_FILTER = ["pruefen", "kein-beleg", "gebucht"] as const satisfies readonly BelegFilter[];
 
 /** Spaltenköpfe, nach denen die Liste sortiert (#1112) */
 export const BELEG_SPALTEN = ["datum", "lieferant", "kategorie", "brutto", "status"] as const;
@@ -27,24 +32,63 @@ export const beleglisteSchema = z.object({
     .optional(),
   sort: z.enum(BELEG_SPALTEN).optional(),
   dir: z.enum(RICHTUNGEN).optional(),
+  /** Zeitraum nach Belegdatum (#2330), beide Tage eingeschlossen */
+  ...zeitraumFelder,
 });
 export type BelegAuswahl = z.output<typeof beleglisteSchema>;
 
 export type ExtractionStatus = "keine" | "wartet" | "laeuft" | "fertig" | "fehler";
-type Zustand = { status: "neu" | "gebucht"; extractionStatus: ExtractionStatus; cancelled?: boolean };
-
-/** Das Wort des Status; die Belegliste sortiert nach demselben Text, den die Zelle zeigt */
-export function documentStatusText({ status, extractionStatus, cancelled = false }: Zustand): string {
-  if (status === "gebucht") return cancelled ? "Storniert" : "Gebucht";
-  if (extractionStatus === "laeuft") return "Wird ausgelesen";
-  if (extractionStatus === "wartet") return "Wartet auf Auslesung";
-  return extractionStatus === "fehler" ? "Prüfen" : "Zu prüfen";
+/**
+ * Zahlungsstand eines gebuchten, nicht stornierten Belegs über das Geschäftskonto in der Belegliste (#2187), wie die
+ * Rechnungsliste: `bezahlt` aus Sicht des Belegs (die Abbuchung −119,00 bezahlt 119,00), `am` letzte Zahlung, Ausbuchung
+ * oder Verrechnung. Bar und privat Bezahltes hat keinen Stand, es ist mit dem Buchen bezahlt.
+ */
+export interface BelegZahlung {
+  stand: DocumentListStatus;
+  bezahlt: number;
+  brutto: number;
+  am: string | null;
+  faellig: string | null;
 }
 
-/** „Zu prüfen“ sind alle Belege mit Status „neu“, wie die Zahl im Seitenkopf */
-export function filterBelege<T extends { status: "neu" | "gebucht" }>(documents: T[], filter: BelegFilter | undefined): T[] {
+const ZAHLUNG_TEXT = { bezahlt: "Bezahlt", teilbezahlt: "Teilbezahlt", offen: "Offen" } as const satisfies Record<DocumentListStatus, string>;
+
+/** Auskunft unter dem Zahlungsstand, wie bei der Rechnung (invoiceStatusDetail) */
+export function belegZahlungAuskunft(z: BelegZahlung): string | null {
+  if (z.stand === "bezahlt") return z.am ? `am ${formatDayMonth(z.am)}` : null;
+  if (z.stand === "teilbezahlt") return `${formatEuro(z.bezahlt)} von ${formatEuro(z.brutto)}`;
+  return z.faellig ? `fällig ${formatDayMonth(z.faellig)}` : null;
+}
+
+type Zustand = {
+  status: "neu" | "gebucht";
+  extractionStatus: ExtractionStatus;
+  cancelled?: boolean;
+  zahlung?: Pick<BelegZahlung, "stand"> | null;
+  /** Laut KI gar kein Beleg (#2353) */
+  keinBeleg?: boolean;
+};
+
+/** Das Wort des Status; die Belegliste sortiert nach demselben Text, den die Zelle zeigt */
+export function documentStatusText({ status, extractionStatus, cancelled = false, zahlung = null, keinBeleg = false }: Zustand): string {
+  if (status === "gebucht") return cancelled ? "Storniert" : zahlung ? ZAHLUNG_TEXT[zahlung.stand] : "Gebucht";
+  if (extractionStatus === "laeuft") return "Wird ausgelesen";
+  if (extractionStatus === "wartet") return "Wartet auf Auslesung";
+  if (extractionStatus === "fehler") return "Prüfen";
+  return keinBeleg ? "Kein Beleg?" : "Zu prüfen";
+}
+
+/** „Zu prüfen“ sind alle Belege mit Status „neu“, wie die Zahl im Seitenkopf; „Kein Beleg“ ein Teil davon (#2353) */
+export function filterBelege<T extends { status: "neu" | "gebucht"; keinBeleg?: boolean }>(documents: T[], filter: BelegFilter | undefined): T[] {
   if (!filter) return documents;
+  if (filter === "kein-beleg") return documents.filter((doc) => doc.status === "neu" && doc.keinBeleg === true);
   return documents.filter((doc) => doc.status === (filter === "pruefen" ? "neu" : "gebucht"));
+}
+
+/** Belege im Zeitraum (#2330) nach Belegdatum; ohne Belegdatum (noch nicht ausgelesen) zählt der Tag des Hochladens */
+export function belegeImZeitraum<T extends { documentDate: string | null; uploadedAt: Date | string }>(documents: T[], zeitraum: ListenZeitraum): T[] {
+  if (!zeitraum.von && !zeitraum.bis) return documents;
+  return documents.filter((doc) => imZeitraum(doc.documentDate ?? germanDay(new Date(doc.uploadedAt)), zeitraum));
 }
 
 /**

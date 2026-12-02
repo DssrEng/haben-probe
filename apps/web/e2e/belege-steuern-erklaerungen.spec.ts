@@ -19,6 +19,7 @@ import {
   neuenLieferantenOeffnen,
   weitereAngabenOeffnen,
   ohneAxeVerstoesse,
+  belegLoeschen,
 } from "./einrichtung.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
@@ -28,6 +29,7 @@ import { ericSenden } from "./elster-senden.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, gesperrtBisNeuGeladen, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { TAX_TREATMENTS } from "@haben/core";
 import { pickOption } from "./pick-option.ts";
+import { pickTaxRate } from "./pick-tax-rate.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -465,14 +467,13 @@ test("Beleg mit innergemeinschaftlichem Erwerb: 500 € netto, 95 € Erwerbsteu
   await expect(page.getByText("Erwerbsteuer (automatisch)", { exact: true })).toBeVisible();
   await page.getByLabel("Netto", { exact: true }).fill("600");
   await expect(tax).toHaveValue("114,00");
-  await page.getByRole("combobox", { name: /^Satz/ }).selectOption("700");
+  await pickTaxRate(page.getByRole("combobox", { name: /^Satz/ }), "7");
   await expect(tax).toHaveValue("42,00");
   await page.getByText("Details zur Voranmeldung", { exact: true }).click();
   await expect(page.getByText(/Netto in Kz 89 \(19 %\) bzw\. Kz 93 \(7 %\), Vorsteuer in Kz 61/)).toBeVisible();
   await expect(page.getByText("Zu zahlen (netto)")).toBeVisible();
   // Nicht buchen: der Beleg würde die folgenden Auswertungen und Bilder verändern
-  await page.getByRole("button", { name: "Löschen" }).click();
-  await bestaetigen(page, "Beleg löschen");
+  await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
 

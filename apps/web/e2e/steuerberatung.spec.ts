@@ -137,7 +137,10 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   const beleg = await firstLink(stb, "/belege", /^\/belege\/[0-9a-f-]{36}$/);
   expect(beleg, "app.spec.ts hat einen Beleg gebucht").not.toBeNull();
   await stb.goto(beleg!);
-  await expect(stb.getByRole("link", { name: "Original herunterladen" })).toBeVisible();
+  // Im Menü `⋯` des Kopfs nur, was nichts ändert: herunterladen, kein Löschen und kein neu Auslesen (#1975)
+  await stb.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).click();
+  await expect(stb.getByRole("menuitem")).toHaveText(["Original herunterladen"]);
+  await stb.keyboard.press("Escape");
   await expect(stb.getByRole("button", { name: /buchen|Speichern|Löschen|Stornieren/ })).toHaveCount(0);
   const rechnung = await firstLink(stb, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
   await stb.goto(rechnung!);
@@ -176,11 +179,16 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   // Die Zeile des Kontos, nicht die der eingelösten Einladung darunter
   const row = owner.locator(".history-row", { hasText: KANZLEI.email }).filter({ hasText: "Steuerberatung" });
   await expect(row).toContainText("zuletzt angemeldet");
-  await row.getByRole("button", { name: "Sperren" }).click();
+  const aktionen = row.getByRole("button", { name: `Aktionen für ${KANZLEI.name}` });
+  await aktionen.click();
+  await row.getByRole("menuitem", { name: "Sperren" }).click();
   await expect(row).toContainText("Gesperrt");
   await stb.goto("/steuerberatung");
   await stb.waitForURL(/\/login$/);
-  await row.getByRole("button", { name: "Freigeben" }).click();
-  await expect(row.getByRole("button", { name: "Sperren" })).toBeVisible();
+  await aktionen.click();
+  await row.getByRole("menuitem", { name: "Freigeben" }).click();
+  await expect(row).not.toContainText("Gesperrt");
+  await aktionen.click();
+  await expect(row.getByRole("menuitem", { name: "Sperren" })).toBeVisible();
   await context.close();
 });

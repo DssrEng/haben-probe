@@ -8,7 +8,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Anonymisierte Gutschriften aus Buchhaltungsversion 1.0, je eine je `bookingCategory`, dazu zwei bezahlte Honorar-Gutschriften
- * mit ihrer Zahlung aus `CheckAccountTransactionLog` (Auszahlung, `amountPaid` negativ). docs/sevdesk.md: Honorar und Provision
+ * mit ihrer Zahlung aus `CheckAccountTransactionLog` (Auszahlung, `amountPaid` negativ). docs/sevdesk-belege.md: Honorar und Provision
  * folgen der Buchung von sevDesk als Aufwand mit Vorsteuer (#472). Beträge maskiert.
  */
 
@@ -133,8 +133,11 @@ describe.skipIf(!testDatabaseUrl)("Gutschriften aus sevDesk 1.0 mit Zahlungen (P
     }
   });
 
-  it("bietet keine der Gutschriften als offenen Posten an", async () => {
+  it("zeigt offene Gutschriften als Verbindlichkeit; übernehmbar wären alle, hier fehlt nur die Datei", async () => {
     await importAll();
-    expect(await legacy.openLegacyItems("2025-12-31")).toEqual([]);
+    const items = await legacy.openLegacyItems("2025-12-31");
+    // Gutschrift an den Kunden (Korrektur) wie Honorar und Provision (Gutschriftverfahren, Eingangsbeleg): Haben schuldet die Zahlung
+    expect(items.map((i) => [i.claim, i.blocker])).toEqual(Array.from({ length: 4 }, () => ["payable", "keine Datei aus sevDesk"]));
+    expect(new Set(items.map((i) => i.direction))).toEqual(new Set(["einnahme", "ausgabe"]));
   });
 });

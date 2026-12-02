@@ -7,7 +7,7 @@ import { firmaInNavigation, navMark } from "../../lib/navigation.ts";
 import { hasEmployees } from "../modules/lohn/index.ts";
 import { type Company, loadCompany, loadEinrichtung, logoInfo } from "../modules/stammdaten/index.ts";
 import { fragenFehlen, type OffeneFrage } from "../../lib/einrichtung.ts";
-import { env } from "../env.ts";
+import { betreiberAngaben, env } from "../env.ts";
 import { andereFirmen } from "../../lib/firmen.ts";
 import { oidcPublicConfig } from "../oidc.ts";
 import { ssoInitialized } from "../sso-callback.ts";
@@ -50,8 +50,10 @@ export const getAuthState = createServerFn({ method: "GET" }).handler(async () =
   const logo = company?.navLogo ? await logoInfo() : null;
   return {
     oidc: oidcPublicConfig(),
+    // Öffentlich, auch vor der Anmeldung: nur die vier Angaben des Betreibers (#949), `null` ohne HABEN_BETREIBER_*
+    betreiber: betreiberAngaben(),
     initialized: init,
-    user: user ? { name: user.name, email: user.email, role: user.role, nurPasskey: user.nurPasskey } : null,
+    user: user ? { name: user.name, email: user.email, role: user.role, nurPasskey: user.nurPasskey, mitPasskey: user.mitPasskey } : null,
     // Frist abgelaufen (#2048): die App führt dann zur Anmeldung, die von selbst startet und auf dieselbe Seite zurückkehrt
     sitzungAbgelaufen: ssoSitzungAbgelaufen(headers, user !== null),
     // Für die Navigation: eine GmbH oder UG hat keine Pauschalen; erst nach der Anmeldung

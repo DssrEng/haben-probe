@@ -15,7 +15,7 @@ import {
   telefonProblem,
   inCents,
 } from "@haben/core";
-import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -24,6 +24,7 @@ import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
 import { contactSearchFilter } from "./contact-search.ts";
 import { takeCustomerNumber } from "./customer-numbers.ts";
 import { customerNumberLocked } from "./kundennummer-sperre.ts";
+import { assertLedgerAccountsFree } from "./reserved-ledger-accounts.ts";
 
 function personenkonto(rolle: PersonenkontoRolle) {
   return z.optional(
@@ -133,6 +134,46 @@ export interface ContactChoice {
   ustId: string;
   isCustomer: boolean;
   isSupplier: boolean;
+  /** Zuletzt in der Rolle verwendet (ISO-Zeitpunkt), für „Zuletzt verwendet“ in der Auswahl; null = nie */
+  lastUsed: string | null;
+}
+
+/** Ein Zeitpunkt als ISO-Text in UTC, gleich lang und so als Text vergleichbar */
+const isoUtc = (column: unknown) => sql<string>`to_char(max(${column}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+/**
+ * Wann jeder Kontakt zuletzt in der Rolle verwendet wurde, für „Zuletzt verwendet“ in der Kontaktauswahl: als Kunde das
+ * Anlegen der neuesten Rechnung oder des neuesten Angebots, als Lieferant die letzte Änderung eines Belegs, denn den
+ * Lieferanten setzt meist erst die Prüfung nach dem Hochladen. Liest die Tabellen von rechnungen und belege; lesen darf
+ * jedes Modul (docs/architektur.md, Module im Server).
+ */
+export async function contactsLastUsed(role: ContactRole): Promise<Map<string, string>> {
+  const queries =
+    role === "kunde"
+      ? [
+          db
+            .select({ id: schema.invoices.contactId, lastUsed: isoUtc(schema.invoices.createdAt) })
+            .from(schema.invoices)
+            .where(isNotNull(schema.invoices.contactId))
+            .groupBy(schema.invoices.contactId),
+          db
+            .select({ id: schema.quotes.contactId, lastUsed: isoUtc(schema.quotes.createdAt) })
+            .from(schema.quotes)
+            .where(isNotNull(schema.quotes.contactId))
+            .groupBy(schema.quotes.contactId),
+        ]
+      : [
+          db
+            .select({ id: schema.documents.supplierContactId, lastUsed: isoUtc(schema.documents.updatedAt) })
+            .from(schema.documents)
+            .where(isNotNull(schema.documents.supplierContactId))
+            .groupBy(schema.documents.supplierContactId),
+        ];
+  const lastUsed = new Map<string, string>();
+  for (const { id, lastUsed: when } of (await Promise.all(queries)).flat()) {
+    if (id && when > (lastUsed.get(id) ?? "")) lastUsed.set(id, when);
+  }
+  return lastUsed;
 }
 
 /**
@@ -142,7 +183,7 @@ export interface ContactChoice {
  * als Nummer gilt.
  */
 export async function listContactChoices(role: ContactRole): Promise<ContactChoice[]> {
-  const contacts = await listContacts(false, role === "lieferant" ? "lieferant" : undefined);
+  const [contacts, lastUsed] = await Promise.all([listContacts(false, role === "lieferant" ? "lieferant" : undefined), contactsLastUsed(role)]);
   return contacts.map((c) => ({
     id: c.id,
     name: c.name,
@@ -151,6 +192,7 @@ export async function listContactChoices(role: ContactRole): Promise<ContactChoi
     ustId: c.ustId,
     isCustomer: c.isCustomer,
     isSupplier: c.isSupplier,
+    lastUsed: lastUsed.get(c.id) ?? null,
   }));
 }
 
@@ -281,6 +323,7 @@ export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben 
   // ein reiner Lieferant hat keine Kundennummer (#224)
   // Eine eigene Nummer geht immer über die Sperre der Firmenzeile, damit keine gleichzeitige Vergabe sie doppelt nimmt
   const kundennummer = values.kundennummer || (vergeben && values.isCustomer) ? await takeCustomerNumber(tx, values.kundennummer) : null;
+  await assertLedgerAccountsFree(tx, values, null, personenkontoError);
   const [created] = await samePersonenkonto(tx, () =>
     tx
       .insert(schema.contacts)
@@ -289,6 +332,8 @@ export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben 
   );
   return created!;
 }
+
+const personenkontoError = (message: string, rolle: PersonenkontoRolle) => new ContactError(message, { felder: [`${rolle}Nr`] });
 
 /**
  * Debitor und Kreditor sind eindeutig (Unique-Constraints in contacts). Statt des Fehlers der Datenbank nennt die Meldung
@@ -314,7 +359,13 @@ export async function updateContact(actor: string, id: string, input: ContactInp
   return withActor(actor, async (tx) => {
     const values = clean(input);
     const [current] = await tx
-      .select({ kundennummer: schema.contacts.kundennummer, plz: schema.contacts.plz, land: schema.contacts.land })
+      .select({
+        kundennummer: schema.contacts.kundennummer,
+        plz: schema.contacts.plz,
+        land: schema.contacts.land,
+        debitorNr: schema.contacts.debitorNr,
+        kreditorNr: schema.contacts.kreditorNr,
+      })
       .from(schema.contacts)
       .where(eq(schema.contacts.id, id));
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
@@ -325,6 +376,7 @@ export async function updateContact(actor: string, id: string, input: ContactInp
         `Die Kundennummer ${current.kundennummer} ist gesperrt, weil festgeschriebene Belege im Nummernkreis dieses Kunden sie in der Nummer tragen.`,
       );
     }
+    await assertLedgerAccountsFree(tx, values, current, personenkontoError);
     const [updated] = await samePersonenkonto(tx, () => tx.update(schema.contacts).set(values).where(eq(schema.contacts.id, id)).returning());
     if (!updated) throw new ContactError("Kontakt nicht gefunden.");
     return updated;
