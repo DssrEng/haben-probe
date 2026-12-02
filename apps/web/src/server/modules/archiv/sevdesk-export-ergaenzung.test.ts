@@ -11,12 +11,14 @@ const [kopf, spalten, rechnung, ausgabe] = new TextDecoder().decode(fixture("buc
 describe.skipIf(!testDatabaseUrl)("sevDesk-Export: Belegbild-Ergänzung (Postgres)", () => {
   let dbMod: typeof import("../../db/index.ts");
   let ergaenzung: typeof import("./sevdesk-export-ergaenzung.ts");
+  let open: typeof import("./legacy-open.ts");
   let sql: postgres.Sql;
 
   beforeAll(async () => {
     sql = await setupTestDb();
     dbMod = await import("../../db/index.ts");
     ergaenzung = await import("./sevdesk-export-ergaenzung.ts");
+    open = await import("./legacy-open.ts");
   }, 60_000);
 
   afterAll(async () => {
@@ -46,5 +48,23 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Export: Belegbild-Ergänzung (Postgre
     const mehrdeutig = result.hinweise.filter((h) => /XX-1111111111.*mehrdeutig/i.test(h));
     expect(mehrdeutig).toHaveLength(1);
     expect(new Set(result.hinweise).size).toBe(result.hinweise.length);
+  });
+
+  it("lässt offene Ausgangsrechnung mit DATEV-PDF und offenen Ausgabebeleg mit DATEV-Bild zur Übernahme zu (#1107)", async () => {
+    const [imp] = await sql`insert into lexoffice_imports (status, progress, source) values ('fertig', '{"phase":"fertig"}'::jsonb, 'sevdesk') returning id`;
+    const [ausgang] = await sql<{ id: string }[]>`
+      insert into lexoffice_vouchers (lexoffice_id, import_id, source, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, raw)
+      values ('invoice/10', ${imp!.id}, 'sevdesk', 'invoice', 'einnahme', 'RE-10', '2024-12-01', 'open', 'Kunde', 8403, 1597, 10000,
+              '[{"rate":1900,"net":8403,"tax":1597}]'::jsonb, '[]', '{"taxRule":{"id":"1"},"document":null}'::jsonb) returning id`;
+    const [eingang] = await sql<{ id: string }[]>`
+      insert into lexoffice_vouchers (lexoffice_id, import_id, source, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, raw)
+      values ('voucher/20', ${imp!.id}, 'sevdesk', 'purchaseinvoice', 'ausgabe', 'EB-20', '2024-12-01', 'open', 'Lieferant', 8403, 1597, 10000,
+              '[{"rate":1900,"net":8403,"tax":1597}]'::jsonb, '[]', '{"creditDebit":"C","document":null}'::jsonb) returning id`;
+    await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size)
+      values (${ausgang!.id}, 'datev-export', 're-10.pdf', 'application/pdf', ${"1".repeat(64)}, 10),
+             (${eingang!.id}, 'datev-export', 'eb-20.jpg', 'image/jpeg', ${"2".repeat(64)}, 10)`;
+    const items = await open.openLegacyItems("2024-12-31");
+    expect(items.find((item) => item.id === ausgang!.id)).toMatchObject({ blocker: null });
+    expect(items.find((item) => item.id === eingang!.id)).toMatchObject({ blocker: null });
   });
 });
