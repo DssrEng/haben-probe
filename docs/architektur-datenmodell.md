@@ -26,6 +26,7 @@ Alle Tabellen stehen in `apps/web/src/server/db/schema.ts`. Beträge sind ganze 
 | `sepa_mandate_revocations` | Widerruf eines Mandats mit Tag und Grund; je Mandat höchstens einer | nur anhängen, Audit |
 | `ustid_bestaetigungen` | Bestätigungen ausländischer USt-IdNrn. beim BZSt (#1385): je Antwort zur Nummer die gesendeten Angaben (eigene und angefragte USt-IdNr., bei qualifizierter Abfrage Name und Anschrift), Status (`evatr-…`), Zeitpunkt beim BZSt, Gültigkeit, Vergleich A bis D je Angabe, technische ID und der empfangene Datensatz unverändert (`antwort`) | nur anhängen, Audit, kein `TRUNCATE` |
 | `datev_personenkonten` | Debitoren und Kreditoren, die ein DATEV-Export geschrieben hat, je Kontakt und Rolle die erste Ausgabe; ab dann ist die Nummer am Kontakt fest (Trigger auf `contacts`) | nur anhängen, Audit |
+| `reserved_ledger_accounts` | Freigehaltene Debitoren und Kreditoren gelöschter Kontakte aus einem Umzug (Rolle, Nummer, Herkunft, Name); kein Kontakt bekommt sie | nur anhängen, Audit |
 | `bank_accounts` | Bankkonten, über die IBAN zugeordnet; `csv_mapping` hält die Spaltenzuordnung für die CSV einer Bank, die Haben nicht kennt; `excluded_at` markiert ein Konto, das nicht zu dieser Firma gehört (ausgeblendet, kein Abruf, kein Import; nur ohne zugeordneten, verrechneten oder ausgebuchten Umsatz, ein Trigger prüft es) | Audit |
 | `company_logo` | Aktuelles Firmenlogo (PNG oder JPEG) für Rechnungen, Angebote und Mahnungen; höchstens eine Zeile | Audit ohne Bilddaten (mit SHA-256) |
 | `letterhead_background` | Aktuelles Briefpapier (PNG oder JPEG, aus einem PDF die erste Seite als Bild) hinter den Belegen; höchstens eine Zeile | Audit ohne Bilddaten (mit SHA-256) |
@@ -166,8 +167,10 @@ Alle Tabellen stehen in `apps/web/src/server/db/schema.ts`. Beträge sind ganze 
 | `lexoffice_voucher_files` | Dateiverweise zu archivierten Belegen aller Umzugsquellen | nur anhängen, Audit |
 | `sevdesk_check_account_balances` | Stand je Zahlungskonto in sevDesk am Tag des Abrufs mit dem Konto (raw); prüft Archiv und Anfangsbestand | nur anhängen, Audit |
 | `bank_opening_balances` | Anfangsbestand eines Bankkontos zum Stichtag, von einer Person bestätigt oder festgelegt; die jüngste Entscheidung gilt, keine Buchung | nur anhängen, Audit |
+| `legacy_feed_entries` | Verlauf aus sevDesk (`GET /Feed`): Notizen und Einträge des Systems je Objekt, mit unveränderter Antwort; je Eintrag und Stand eine Zeile | nur anhängen, Audit, TRUNCATE gesperrt |
 | `legacy_bank_transactions` | Bankumsätze aus sevDesk, alle Konten, auch ohne Zuordnung, mit unveränderter Antwort; eindeutig je Umsatz der Quelle, nicht im Bankabgleich | nur anhängen, Audit |
 | `legacy_voucher_payments` | Belegte Einzelzahlungen aus sevDesk oder lokalen Paketen mit Datum, Betrag, Konto und Herkunft; eindeutig je Zuordnung | nur anhängen, Audit |
+| `sevdesk_list_snapshots` | Listen aus sevDesk je Abruf, unverändert: Tags, ihre Zuordnungen und eigene Kontaktfelder; gelesen wird der jüngste Abruf | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_types` | Kontostamm der Buchungskonten aus sevDesk (`GET /AccountingType/{id}`), unverändert; eindeutig je Konto und Stand | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_type_decisions` | Kontoart einer sevDesk-Gutschrift auf ein Buchungskonto, von Hand festgelegt (Erlös- oder Aufwandskonto); die jüngste gilt | nur anhängen, Audit, TRUNCATE gesperrt |
 | `legacy_order_documents` | Angebote, Auftragsbestätigungen und Lieferscheine aus sevDesk oder lokalen Paketen, Angebote aus FastBill und MOCO, mit Positionen und Quelldaten; ohne Buchungswirkung | nur anhängen, Audit |
