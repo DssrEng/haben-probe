@@ -17,7 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({
     options,
     useLoaderData: () => state.data,
-    useRouteContext: () => ({ einrichtung: null }),
+    useRouteContext: () => ({ einrichtung: null, user: { name: "Max Mustermann", role: "inhaber" } }),
   }),
   // Die Seite nutzt den Router nur zum Neuladen nach dem Abhaken eines Bescheids
   useRouter: () => ({ invalidate: async () => undefined }),
