@@ -20,6 +20,7 @@ Einleitung, Texte zu Positionen und Hinweis unterstützen [fett, kursiv, unterst
 - **Gültig bis**, vorbelegt mit 30 Tagen
 - optional der geplante Leistungszeitraum
 - optional **Bestellnummer**, **Eigene Auftragsnummer** und **Lieferscheinnummer**; sie stehen im Kopfblock des PDFs und gehen in die Rechnung aus dem Angebot über ([wie bei der Rechnung](rechnungen.md#bestellnummer-auftrag-und-lieferschein))
+- optional eine abweichende **Lieferanschrift**; sie steht im PDF und geht in Auftragsbestätigung, Lieferschein und die Rechnung aus dem Angebot über ([wie bei der Rechnung](rechnungen.md#lieferanschrift))
 - Umsatzsteuer: dieselbe Auswahl und ausdrückliche Zuordnung wie bei der [Rechnung](rechnungen.md#umsatzsteuer-auf-der-rechnung), auch eine eigene §-4-Befreiung neben § 19 oder ein geklärter ausländischer Leistungsort. Die Rechnung übernimmt die gespeicherte Zuordnung.
 - Sprache, vorbelegt vom Kunden (siehe [Rechnungen auf Englisch](rechnungen.md#rechnungen-auf-englisch))
 - mit weiteren Zahlungskonten das **Zahlungskonto**, vorbelegt mit dem bevorzugten des Kunden; die Rechnung aus dem Angebot übernimmt es ([Zahlungskonto](rechnungen-zahlung.md#zahlungskonto))
