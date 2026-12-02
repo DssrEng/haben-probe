@@ -354,6 +354,27 @@ describe.skipIf(!testDatabaseUrl)("sevDesk ohne API: Export-ZIP übernehmen (Pos
     expect(result.progress).toMatchObject({ imported: 0, files: 0 });
   });
 
+  it("ergänzt ein DATEV-Bild an der Provisionsgutschrift aus sevDesk 2.0 (Review #1107)", async () => {
+    const number = "XX-1111111117";
+    // Die Testdaten spiegeln die erfasste 2.0-Provisionsgutschrift. Die API speichert alle Gutschriften
+    // als negative Einnahme; im Archiv erscheint die Provisionsgutschrift als Ausgabe.
+    const [imp] = await sql`insert into lexoffice_imports (status, progress, source) values ('fertig', '{"phase":"fertig"}'::jsonb, 'sevdesk') returning id`;
+    const [row] = await sql<{ id: string }[]>`
+      insert into lexoffice_vouchers (lexoffice_id, import_id, source, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, raw)
+      values ('creditnote/ID_1', ${imp!.id}, 'sevdesk', 'creditnote', 'einnahme', ${number}, '2026-11-12', 'open', 'Musterkunde', -100, -19, -119, '[]', '[]',
+              '{"bookingCategory":"PROVISION"}'::jsonb) returning id`;
+    expect(await lex.legacyVoucherDetail(row!.id)).toMatchObject({ voucher: { direction: "ausgabe" } });
+
+    const bytes = zip({
+      "EXTF_Buchungsstapel_20261001_20261130.csv": fixture("buchhaltung-2.0/extf-buchungsstapel-gutschriften.csv"),
+      "DATEV_Rechnungsausgang_20261001_20261130.zip": innerZip(fixture("buchhaltung-2.0/document-rechnungsausgang-gutschriften.xml")),
+    });
+    const result = await run(bytes);
+    expect(result.sevdeskExport?.hints).not.toContainEqual(expect.stringMatching(/XX-1111111117.*Richtung/i));
+    expect(result.progress).toMatchObject({ imported: 0, files: 1 });
+    expect(await sql`select voucher_id, role from lexoffice_voucher_files`).toEqual([{ voucher_id: row!.id, role: "datev-export" }]);
+  });
+
   function exportMitEinemBild(bytes: Uint8Array) {
     const xml = fixture("buchhaltung-2.0/document-rechnungsausgang.xml");
     const name = fileNamesOf(xml).find((s) => s.includes("_Rechnung_XX-1111111111_"))!;
