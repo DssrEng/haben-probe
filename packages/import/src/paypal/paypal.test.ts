@@ -76,6 +76,16 @@ describe("Einordnung der Zeilen", () => {
     expect(result.unsupported).toEqual([]);
   });
 
+  it("behandelt T0300 mit negativem Betrag nicht als Bankgutschrift", () => {
+    const ausstehend = classify([tx({ eventCode: "T0300", status: "P", amount: -4_200, fee: 0 })], window);
+    expect(ausstehend.entries).toEqual([]);
+    expect(ausstehend.unsupported).toEqual([expect.objectContaining({ reason: "Status P (ausstehend); folgt, sobald PayPal ihn abschließt." })]);
+
+    const abgeschlossen = classify([tx({ eventCode: "T0300", status: "S", amount: -4_200, fee: 0 })], window);
+    expect(abgeschlossen.entries.map((entry) => entry.kind)).toEqual([null]);
+    expect(abgeschlossen.unsupported).toEqual([expect.objectContaining({ reason: "Ereignis nicht unterstützt: T0300." })]);
+  });
+
   it("übernimmt abgeschlossene und nachträglich zurückgebuchte Zeilen und meldet den Rest unter unsupported", async () => {
     const { entries, unsupported } = classify(await load(), window);
     expect(entries.map((e) => [e.tx.id, e.kind, e.bookingDate])).toEqual([
