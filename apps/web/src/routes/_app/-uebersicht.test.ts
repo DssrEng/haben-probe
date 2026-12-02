@@ -228,7 +228,7 @@ describe("Übersicht: Aufbau", () => {
 
   it("grüßt im Titel mit dem Vornamen, der ermutigende Satz steht unter dem Kopf", () => {
     const html = render();
-    expect(html).toMatch(/<h1>(Guten Morgen|Hallo|Guten Abend), Max<\/h1>/);
+    expect(html).toMatch(/<h1>(Guten Morgen, |Hallo, |Guten Abend, |Hallo, Nachteule )Max<\/h1>/);
     expect(html).not.toContain("<h1>Übersicht</h1>");
     expect(html.indexOf('class="begruessung"')).toBeGreaterThan(html.indexOf("</h1>"));
   });
