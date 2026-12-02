@@ -14,10 +14,15 @@ const render = (kleinunternehmer: boolean, value: KategorieWahl) =>
   );
 
 describe("KategorieFelder", () => {
-  it.each([false, true])("bietet die nicht steuerbare Einnahme ohne Steuersatz an (Kleinunternehmer: %s)", (kleinunternehmer) => {
-    expect(kategorieAngebot({ kategorien: direktKategorienFuer(), kleinunternehmer }).map((e) => e.value)).toContain("nichtSteuerbar");
-    const html = render(kleinunternehmer, { kategorie: "nichtSteuerbar", steuersatz: 0 });
-    expect(html).toContain('value="Nicht steuerbare Einnahme (z. B. Schadenersatz)"');
+  it.each([
+    [false, "nichtSteuerbar", "Nicht steuerbare Einnahme (z. B. Schadenersatz)"],
+    [true, "nichtSteuerbar", "Nicht steuerbare Einnahme (z. B. Schadenersatz)"],
+    [false, "kartenCashback", "Karten-Cashback"],
+    [true, "kartenCashback", "Karten-Cashback"],
+  ] as const)("bietet %s ohne Steuersatz an (Kleinunternehmer: %s)", (kleinunternehmer, kategorie, label) => {
+    expect(kategorieAngebot({ kategorien: direktKategorienFuer(), kleinunternehmer }).map((e) => e.value)).toContain(kategorie);
+    const html = render(kleinunternehmer, { kategorie, steuersatz: 0 });
+    expect(html).toContain(`value="${label}"`);
     expect(html).not.toContain("Steuersatz");
     expect(html).toContain("Gutschrift ohne Leistungsaustausch");
   });
