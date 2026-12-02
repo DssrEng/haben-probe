@@ -4,7 +4,7 @@ import { SevdeskApiError, SevdeskClient } from "./client.ts";
 /*
  * Blättern bei gleichem Sortierwert: sevDesk sortiert Listen wie GET /Voucher nach Datum und reicht bei gleichem Datum
  * an der Seitengrenze je Abfrage eine andere Reihenfolge aus. Ein Eintrag kommt dann auf zwei Seiten, ein anderer auf
- * keiner (Buchhaltungsversion 1.0 belegt: 939 Belege laut `total`, 937 über Seiten zu 100). Erfundene Einträge.
+ * keiner (Buchhaltungsversion 1.0 belegt: weniger Belege über Seiten als laut `total`). Erfundene Einträge.
  */
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
