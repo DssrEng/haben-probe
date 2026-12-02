@@ -12,7 +12,7 @@ import { z } from "zod";
 export const deliveryAddressSchema = z
   .object({
     name: z.string().trim().min(1, "Empfänger fehlt").max(200),
-    adresszusatz: z.string().trim().max(100).default(""),
+    adresszusatz: z.string().trim().max(100).optional(),
     strasse: z.string().trim().min(1, "Straße fehlt").max(200),
     plz: z.string().trim().min(1, "PLZ fehlt").max(10),
     ort: z.string().trim().min(1, "Ort fehlt").max(100),
