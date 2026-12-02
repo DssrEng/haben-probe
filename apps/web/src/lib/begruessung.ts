@@ -45,9 +45,13 @@ function nachts(jetzt: Date): boolean {
   return h >= 23 || h < 5;
 }
 
-/** Erster Vorname aus dem Namen des Kontos; Titel wie „Dr.“ fallen weg. Kein Name, oder nur eine E-Mail-Adresse: null */
+/**
+ * Erster Vorname aus dem Namen des Kontos; Titel wie „Dr.“ fallen weg. Bei „Nachname, Vorname“ (Anzeigename aus dem
+ * Verzeichnis beim SSO) zählt der Teil nach dem Komma. Kein Name, oder nur eine E-Mail-Adresse: null
+ */
 export function vorname(name: string): string | null {
-  const wort = name
+  const komma = name.indexOf(",");
+  const wort = (komma === -1 ? name : name.slice(komma + 1))
     .trim()
     .split(/\s+/)
     .find((teil) => teil !== "" && !teil.endsWith("."));
