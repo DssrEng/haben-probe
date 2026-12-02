@@ -484,8 +484,12 @@ test("Spaltenkopf steht über den Feldern der Positionen, auch mit Fläche um je
   const kopf = page.locator(".line-row.head");
   const links = async (locator: Locator) => (await locator.boundingBox())!.x;
   // Kopf und Position teilen dieselben Spalten: „Menge“ beginnt dort, wo das Feld Menge beginnt
-  await expect.poll(async () => Math.round(await links(kopf.getByText("Menge", { exact: true })))).toBe(Math.round(await links(page.getByLabel("Menge Position 1"))));
-  await expect.poll(async () => Math.round(await links(kopf.getByText("USt", { exact: true })))).toBe(Math.round(await links(page.getByLabel("Steuersatz Position 1"))));
+  await expect
+    .poll(async () => Math.round(await links(kopf.getByText("Menge", { exact: true }))))
+    .toBe(Math.round(await links(page.getByLabel("Menge Position 1"))));
+  await expect
+    .poll(async () => Math.round(await links(kopf.getByText("USt", { exact: true }))))
+    .toBe(Math.round(await links(page.getByLabel("Steuersatz Position 1"))));
 });
 
 test("Textknöpfe: Esc auf einem Knopf schließt die Leiste und führt zurück ins Feld", async () => {
