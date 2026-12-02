@@ -344,7 +344,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung als offener Posten (Postgres)", 
     ]);
     // Dasselbe Transferticket ein zweites Mal: abgelehnt
     const second = await vat.createCorrection(actor, oktober);
-    await expect(vermerk.vermerkeAbgabe(actor, second.id, abgabe(28_500, { transferTicket: "etBERICHTIGUNG1" }), zweiteAm)).rejects.toThrow(
+    await expect(vermerk.vermerkeAbgabe(actor, second.id, abgabe(28_500, { filedOn: zweiteAm, transferTicket: "etBERICHTIGUNG1" }), zweiteAm)).rejects.toThrow(
       /schon bei der Voranmeldung 2026-10/,
     );
 
