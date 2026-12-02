@@ -41,11 +41,9 @@ Beträge und Kennzahlen stehen in `--sans` mit gleich breiten Ziffern (`font-var
 
 ## Sprache und Umfang
 
-Vier Leitlinien halten die Oberfläche ruhig, für Menschen ohne Buchhaltungs-, Steuer- oder IT-Wissen und für Menschen mit ADHS oder im Autismus-Spektrum, die dasselbe brauchen wie alle, nur dringender; die Einzelheiten stehen an den genannten Stellen:
-
 1. **Klartext zuerst.** Ein Hinweis nennt erst die Folge im Alltag, dann Fachbegriff, Paragraf oder den Link zur Doku. Kein Hinweis beginnt mit einem Paragrafen, und ein Fachbegriff ist beim ersten Auftreten erklärt. Vorbild ist „Senden ist noch nicht eingerichtet“ (`EricHinweis`, siehe Karten).
-2. **Seltenes eingeklappt.** Seltenes steht eingeklappt, Gesetztes in der Überschrift (Felder).
-3. **Ein nächster Schritt je Seite.** Jeder Leerzustand hat einen Satz, der sagt, was als Nächstes geht, und einen Knopf, wenn der Seitenkopf einen zum Anlegen hat (Seitenkopf, Absatz zur leeren Liste).
+2. **Seltenes eingeklappt.** Regel und Baustein `EinklappAbschnitt`: Felder.
+3. **Ein nächster Schritt je Seite.** Jeder Leerzustand sagt in einem Satz, was als Nächstes geht; ob ein Knopf dabei steht, regelt der Absatz zur leeren Liste unter Seitenkopf.
 4. **Gleiche Muster an gleicher Stelle.** Eyebrow aus `menueGruppe`, Kopf und Leerzustand stehen unter Seitenkopf, die Filterleiste unter Filter über Listen.
 
 ## Komponenten
