@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { hasPdftoppm, textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { SESSION } from "./daten.ts";
-import { axeVerstoesse, bestaetigen } from "./einrichtung.ts";
+import { axeVerstoesse, belegMenue, bestaetigen } from "./einrichtung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
 import { bilder } from "./warten.ts";
 
@@ -17,7 +17,7 @@ const knopf = (page: Page, datei: string) => page.getByRole("button", { name: `V
 async function loeschen(page: Page) {
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   const beleg = page.url();
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await belegMenue(page, "Löschen");
   await bestaetigen(page, "Beleg löschen");
   await page.waitForURL((url) => url.href !== beleg);
 }
