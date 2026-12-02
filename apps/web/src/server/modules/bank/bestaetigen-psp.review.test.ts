@@ -87,4 +87,26 @@ describe.skipIf(!testDatabaseUrl)("Sammelbestätigung Zahlungsdienstleister: Rev
     await expect(bestaetigen.bestaetigeVorschlaege(actor, [await idVon(zweck)])).rejects.toThrow(/nichts gebucht/);
     expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id: docId, type: "document", open: 662 }));
   });
+
+  it.each([
+    ["Non-reference credit payment", "3DD00000DD0000001"],
+    ["Mass Payment", "3DD00000DD0000002"],
+    ["Buyer Credit payment", "3DD00000DD0000003"],
+  ])("englischer PayPal-CSV-Typ „%s“ (keine Kundenzahlung laut T-Code-Referenz) bleibt trotz betragsgleichem Beleg offen", async (typ, code) => {
+    await firma();
+    const docId = await gutschriftBeleg("2026-02-12", -587, -112);
+    expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id: docId, type: "document", open: 699 }));
+
+    const konto = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+    const csv = [
+      "Date,Time,TimeZone,Name,Type,Status,Currency,Gross,Fee,Net,Transaction ID,Balance,Balance Impact",
+      `12/02/2026,09:14:02,CET,PayPal,${typ},Completed,EUR,6.99,0.00,6.99,${code},6.99,Credit`,
+    ].join("\n");
+    expect(await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "paypal-en.csv" }, konto.id)).toMatchObject({ added: 1 });
+
+    const zweck = `${typ} · ${code}`;
+    expect(await vorschlag(zweck)).toBeNull();
+    await expect(bestaetigen.bestaetigeVorschlaege(actor, [await idVon(zweck)])).rejects.toThrow(/nichts gebucht/);
+    expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id: docId, type: "document", open: 699 }));
+  });
 });
