@@ -332,10 +332,15 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung als offener Posten (Postgres)", 
     await vat.saveDraft(actor, oktober, { mode: "manuell", kz81: 150_000, kz86: 0, kz66: 0, reason: "Rechnung nachträglich gefunden" });
     await vermerk.vermerkeAbgabe(actor, correction.id, abgabe(28_500, { filedOn: "2026-12-01", transferTicket: "etBERICHTIGUNG1" }), "2026-12-01");
     const posten = (await zahlung.ustvaPosten()).posten;
-    expect(posten.map((p) => [p.vatReturnId, p.betrag, p.berichtigt, p.faellig])).toEqual([
-      [draft.id, 19_000, false, faellig],
-      [correction.id, 9_500, true, "2026-12-01"],
-    ]);
+    // Ohne Reihenfolge: Die Posten stehen nach Fälligkeit, und die erste ist der Tag des Sendens, also heute; ab dem
+    // 02.12.2026 stünde die Berichtigung davor
+    expect(posten.map((p) => [p.vatReturnId, p.betrag, p.berichtigt, p.faellig])).toHaveLength(2);
+    expect(posten.map((p) => [p.vatReturnId, p.betrag, p.berichtigt, p.faellig])).toEqual(
+      expect.arrayContaining([
+        [draft.id, 19_000, false, faellig],
+        [correction.id, 9_500, true, "2026-12-01"],
+      ]),
+    );
     // Dasselbe Transferticket ein zweites Mal: abgelehnt
     const second = await vat.createCorrection(actor, oktober);
     await expect(vermerk.vermerkeAbgabe(actor, second.id, abgabe(28_500, { transferTicket: "etBERICHTIGUNG1" }), "2026-12-02")).rejects.toThrow(
