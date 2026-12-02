@@ -304,6 +304,8 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     // Die deutsche Vorlage gilt nicht für englische Rechnungen; ohne englische Rechnungsvorlage der Standardtext
     expect(invoiceDraft.subject).toBe("Invoice 2026-002 from Testfirma");
     expect(invoiceDraft.body).toContain("please find attached Invoice 2026-002 dated 10 Sept 2026 for €1,000.00, payable by 24 Sept 2026.");
+    // Der Anhang heißt in der Sprache der Rechnung (#2400)
+    expect(invoiceDraft.attachments).toEqual(["Invoice-2026-002.pdf"]);
 
     const storno = await invoices.cancelInvoice(actor, invoice.id, "2026-09-11");
     expect(storno.language).toBe("en");
@@ -311,6 +313,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     expect(await invoiceMail.invoiceMailDraft(storno.id)).toMatchObject({
       subject: "Cancelled: 2026-003",
       body: "Dear Harbour Labs Ltd, please disregard invoice 2026-003.",
+      attachments: ["Cancellation-invoice-2026-003.pdf"],
     });
     // Deutsche Rechnungen nutzen weiter die eigene Vorlage
     expect((await invoiceMail.invoiceMailDraft(invoiceId)).subject).toBe("Rechnung 2026-001 für Nordwerk Software GmbH");
