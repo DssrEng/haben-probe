@@ -375,6 +375,56 @@ describe.skipIf(!testDatabaseUrl)("sevDesk ohne API: Export-ZIP übernehmen (Pos
     expect(await sql`select voucher_id, role from lexoffice_voucher_files`).toEqual([{ voucher_id: row!.id, role: "datev-export" }]);
   });
 
+  it("rollt den bestätigten Abbruch während der letzten Fortschrittsmeldung zurück (Review #1107)", async () => {
+    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    await sev.analyseSevdeskExport(exportZip("SKR03"), NAME);
+    await sql`create function test_1107_warte_auf_abbruch() returns trigger language plpgsql as $$
+      begin
+        if new.status = 'laeuft' and new.progress->'sevdeskExport' ? 'note' then
+          perform pg_advisory_xact_lock(72429);
+        end if;
+        return new;
+      end
+    $$`;
+    await sql`create trigger test_1107_warte_auf_abbruch before update on lexoffice_imports
+      for each row execute function test_1107_warte_auf_abbruch()`;
+    try {
+      const id = await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(72429)`;
+        const id = await sev.startSevdeskExportImport(actor);
+        for (let i = 0; i < 100; i += 1) {
+          const [row] = await tx`select exists(select 1 from pg_locks where locktype = 'advisory' and objid = 72429 and not granted) as wartet`;
+          if (row!.wartet) break;
+          if (i === 99) throw new Error("Der Lauf erreichte die letzte Fortschrittsmeldung nicht.");
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        expect(sev.cancelSevdeskExportImport(id)).toBe(true);
+        return id;
+      });
+      await expect.poll(async () => (await sev.sevdeskExportImportStatus(id))?.status).not.toBe("laeuft");
+      expect(await sev.sevdeskExportImportStatus(id)).toMatchObject({ status: "abgebrochen", progress: { files: 0 } });
+      expect(await counts()).toMatchObject({ vouchers: 0, files: 0, archived: 0, bookings: 0 });
+    } finally {
+      await sql`drop trigger test_1107_warte_auf_abbruch on lexoffice_imports`;
+      await sql`drop function test_1107_warte_auf_abbruch()`;
+    }
+  });
+
+  it("rollt bei einem Fehler am Abschluss auch angehängte Dateien zurück (Review #1107)", async () => {
+    await apiBeleg("Invoice/01", "XX-1111111111", "2024-01-15");
+    await sql`alter table lexoffice_imports add constraint test_1107_abschlussmeldung
+      check (source <> 'sevdesk-export' or status <> 'fertig')`;
+    try {
+      const result = await run(exportZip("SKR03"));
+      const actual = await counts();
+      expect(result).toMatchObject({ status: "fehler", progress: { files: 0 } });
+      expect(actual).toMatchObject({ vouchers: 0, files: 0, archived: 0, bookings: 0 });
+      expect(result.sevdeskExport?.ergaenzteApiDateien).toBe(0);
+    } finally {
+      await sql`alter table lexoffice_imports drop constraint test_1107_abschlussmeldung`;
+    }
+  });
+
   function exportMitEinemBild(bytes: Uint8Array) {
     const xml = fixture("buchhaltung-2.0/document-rechnungsausgang.xml");
     const name = fileNamesOf(xml).find((s) => s.includes("_Rechnung_XX-1111111111_"))!;
