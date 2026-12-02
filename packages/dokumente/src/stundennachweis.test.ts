@@ -44,6 +44,16 @@ function pdfWords(pdf: Uint8Array): { page: number; text: string; x0: number; y0
   }
 }
 
+/** Paare von Wörtern auf derselben Seite, deren Kästen sich überlappen */
+function ueberlappendeWoerter(woerter: ReturnType<typeof pdfWords>): string[] {
+  return woerter.flatMap((a, i) =>
+    woerter
+      .slice(i + 1)
+      .filter((b) => a.page === b.page && a.x1 > b.x0 + 0.5 && b.x1 > a.x0 + 0.5 && a.y1 > b.y0 + 0.5 && b.y1 > a.y0 + 0.5)
+      .map((b) => `${a.text} / ${b.text}`),
+  );
+}
+
 const entries: TimesheetEntry[] = [
   { workedOn: "2026-10-01", minutes: 90, description: "Konzeption Schnittstelle", project: "Portal", hourlyRateCents: 9500 },
   { workedOn: "2026-10-02", minutes: 100, description: "Umsetzung; Tests", project: "", hourlyRateCents: 9500 },
@@ -139,14 +149,28 @@ describe("Stundennachweis (#417)", () => {
       { workedOn: "2026-10-02", minutes: 60, description: "Abstimmung", project: "Wartung", hourlyRateCents: 14_000 },
     ];
     const seller = { ...sampleSeller, email: "buchhaltung.rechnungseingang.abteilung@sehr-lange-domain-beispiel.example" };
-    const woerter = pdfWords(timesheetPdf(doc({ entries: lang, seller }))!.pdf);
-    const ueberlappend = woerter.flatMap((a, i) =>
-      woerter
-        .slice(i + 1)
-        .filter((b) => a.page === b.page && a.x1 > b.x0 + 0.5 && b.x1 > a.x0 + 0.5 && a.y1 > b.y0 + 0.5 && b.y1 > a.y0 + 0.5)
-        .map((b) => `${a.text} / ${b.text}`),
-    );
-    expect(ueberlappend).toEqual([]);
+    expect(ueberlappendeWoerter(pdfWords(timesheetPdf(doc({ entries: lang, seller }))!.pdf))).toEqual([]);
+  });
+
+  // TDD-Review #2390, Runde 2: Ein Wort, das ungetrennt nicht in die Spalte passt, bekam hinter jedem Zeichen ein U+200B,
+  // auch wenn die Silbentrennung es untergebracht hätte. Das U+200B steht in der Textebene, Suchen und Kopieren finden das
+  // Wort dann nicht mehr; umbrochen wurde mitten im Wort ohne Trennstrich.
+  it.skipIf(!hasPoppler)("ein langes zusammengesetztes Wort trennt die Silbentrennung, ohne Umbruchzeichen in der Textebene", () => {
+    const zusammengesetzt: TimesheetEntry[] = [
+      { workedOn: "2026-10-01", minutes: 90, description: "Konzeption", project: "Digitalisierungsstrategieberatung", hourlyRateCents: 9500 },
+      { workedOn: "2026-10-02", minutes: 90, description: "Abstimmung", project: "Portal", hourlyRateCents: 14_000 },
+    ];
+    const pdf = timesheetPdf(doc({ entries: zusammengesetzt }))!.pdf;
+    expect(pdfText(pdf)).not.toContain("​");
+    expect(ueberlappendeWoerter(pdfWords(pdf))).toEqual([]);
+  });
+
+  it.skipIf(!hasPoppler)("ein Wort ohne Trennstelle bricht in der Zelle trotzdem um, statt in die Nachbarspalte zu laufen", () => {
+    const ohneTrennstelle: TimesheetEntry[] = [
+      { workedOn: "2026-10-01", minutes: 90, description: "Abstimmung", project: "4711081500004711081500004711081500004711", hourlyRateCents: 9500 },
+      { workedOn: "2026-10-02", minutes: 90, description: "Abstimmung", project: "Portal", hourlyRateCents: 14_000 },
+    ];
+    expect(ueberlappendeWoerter(pdfWords(timesheetPdf(doc({ entries: ohneTrennstelle }))!.pdf))).toEqual([]);
   });
 
   it.skipIf(!hasPoppler)("das PDF trägt Kopf, Einträge, Summe und den Fuß mit den Pflichtangaben der GmbH", () => {
