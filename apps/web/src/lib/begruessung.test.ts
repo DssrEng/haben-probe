@@ -9,6 +9,11 @@ describe("vorname", () => {
     expect(vorname("Prof. Dr. Hans-Peter Muster")).toBe("Hans-Peter");
   });
 
+  it("nimmt bei „Nachname, Vorname“ (Anzeigename aus dem Verzeichnis beim SSO) den Vornamen nach dem Komma", () => {
+    expect(vorname("Musterfrau, Erika")).toBe("Erika");
+    expect(vorname("Musterfrau, Dr. Erika Maria")).toBe("Erika");
+  });
+
   it("gibt ohne brauchbaren Namen null", () => {
     expect(vorname("")).toBeNull();
     expect(vorname("   ")).toBeNull();
