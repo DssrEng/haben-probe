@@ -50,6 +50,7 @@ import { bankverbindungFuerEntwurf, uebernommeneBankverbindung } from "./beleg-b
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf, lineLayoutOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
+import { InvoiceError } from "./invoice-error.ts";
 import type { Invoice } from "./invoices.ts";
 import { removeFiles, unusedFiles } from "./attachment-store.ts";
 import { attachStoredToQuote, copyQuoteAttachments, quoteAttachmentFiles } from "./quote-attachments.ts";
@@ -635,6 +636,26 @@ export async function quoteToInvoice(
     // Die Person des Angebots geht in die Rechnung über, solange sie noch aktiv ist; sonst wählt man in der Rechnung neu
     const contactPersonId =
       locked.contactPersonId && (await contactPersonProblem(tx, locked.contactId, locked.contactPersonId)) === null ? locked.contactPersonId : null;
+    const invoiceLines: DraftInput["lines"] = [
+      ...lines.map((line) => ({
+        description: line.description,
+        detail: line.detail,
+        itemNumber: line.itemNumber,
+        quantity: line.quantity,
+        unit: line.unit as UnitLabel,
+        unitPrice: line.unitPrice,
+        taxRate: line.taxRate as 1900 | 700 | 0,
+        ...lineDiscountOf(line),
+        arbeitskosten: line.arbeitskosten,
+        ...lineLayout(line),
+      })),
+      ...(options.extraLines ?? []),
+    ];
+    // Zusatzzeilen der API (#2432) mit dem Gesamtrabatt prüfen wie draftSchema; ohne sie hat finalizeQuote schon geprüft
+    if (options.extraLines?.length && variant !== "abschlag") {
+      const discountProblem = documentDiscountProblem(invoiceLines, invoiceDiscountOf(locked).discount);
+      if (discountProblem) throw new InvoiceError(discountProblem);
+    }
     const invoice = await insertDraft(
       tx,
       {
@@ -661,24 +682,7 @@ export async function quoteToInvoice(
         quoteId: id,
         // Der Abschlag ist schon rabattiert berechnet; Rechnung und Schlussrechnung übernehmen die Rabatte des Angebots
         ...(variant === "abschlag" ? {} : invoiceDiscountOf(locked)),
-        lines:
-          variant === "abschlag"
-            ? (planned?.lines ?? [abschlagLine])
-            : [
-                ...lines.map((line) => ({
-                  description: line.description,
-                  detail: line.detail,
-                  itemNumber: line.itemNumber,
-                  quantity: line.quantity,
-                  unit: line.unit as UnitLabel,
-                  unitPrice: line.unitPrice,
-                  taxRate: line.taxRate as 1900 | 700 | 0,
-                  ...lineDiscountOf(line),
-                  arbeitskosten: line.arbeitskosten,
-                  ...lineLayout(line),
-                })),
-                ...(options.extraLines ?? []),
-              ],
+        lines: variant === "abschlag" ? (planned?.lines ?? [abschlagLine]) : invoiceLines,
       },
       { ...(planned ? { paymentPlanRow: planned.row } : {}), ...options.reference },
     );
