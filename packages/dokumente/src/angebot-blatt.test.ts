@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { computeInvoice, EINGEBAUTE_LAYOUTS, layoutVorlagen, wertErlaubt } from "@haben/core";
+import { computeInvoice, EINGEBAUTE_LAYOUTS, layoutVarianten, layoutVorlagen } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { BEISPIEL_PNG } from "./layout-beispiele.ts";
 import { type QuoteDocument, quotePdfData } from "./quote.ts";
@@ -44,13 +44,7 @@ const vorkommen = (text: string) => text.replace(/\s+/g, " ").split("nicht in de
 describe.skipIf(!hasPoppler)("Angebot auf dem Blatt (#358)", () => {
   const vorlagen = new Map<string, Record<string, string>>();
   for (const layout of EINGEBAUTE_LAYOUTS) {
-    let kombinationen: Record<string, string>[] = [{}];
-    for (const option of layout.optionen) {
-      kombinationen = kombinationen.flatMap((bisher) =>
-        option.werte.filter((wert) => wertErlaubt(wert, bisher)).map((wert) => ({ ...bisher, [option.id]: wert.id })),
-      );
-    }
-    for (const optionen of kombinationen) {
+    for (const optionen of layoutVarianten(layout)) {
       const beleg = layoutVorlagen(layout, optionen).beleg;
       if (!vorlagen.has(beleg)) vorlagen.set(beleg, optionen);
     }
