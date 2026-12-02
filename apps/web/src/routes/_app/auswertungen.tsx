@@ -105,6 +105,7 @@ function ReportsPage() {
           <div className="kpi-value">{formatEuro(netOut)}</div>
           <div className="small muted">ohne Vorsteuer und Umsatzsteuer</div>
         </div>
+        {/* Der Gewinn rechnet brutto, die Karten daneben zeigen netto: Die Zeile unter dem Gewinn nennt die Summen, aus denen er sich ergibt */}
         <div className="card">
           <div className="kpi-label">
             {gesellschaft ? (euer.gewinn >= 0 ? "Überschuss nach Zahlung" : "Fehlbetrag nach Zahlung") : euer.gewinn >= 0 ? "Gewinn" : "Verlust"} {year}
@@ -112,9 +113,16 @@ function ReportsPage() {
           <div className="kpi-value">{formatEuro(euer.gewinn)}</div>
           <div className="small muted">
             {gesellschaft ? (
-              <>Einnahmen minus Ausgaben; den Gewinn zeigt der {inhaber ? <Link to="/abschluss">Jahresabschluss</Link> : "Jahresabschluss"}</>
+              <>
+                Brutto: <span className="amount">{formatEuro(euer.totalEinnahmen)}</span> Einnahmen minus{" "}
+                <span className="amount">{formatEuro(euer.totalAusgaben)}</span> Ausgaben; den Gewinn zeigt der{" "}
+                {inhaber ? <Link to="/abschluss">Jahresabschluss</Link> : "Jahresabschluss"}
+              </>
             ) : (
-              "Einnahmen minus Ausgaben mit Umsatzsteuer (EÜR)"
+              <>
+                Brutto: <span className="amount">{formatEuro(euer.totalEinnahmen)}</span> Einnahmen minus{" "}
+                <span className="amount">{formatEuro(euer.totalAusgaben)}</span> Ausgaben (EÜR)
+              </>
             )}
           </div>
         </div>
@@ -127,15 +135,6 @@ function ReportsPage() {
           </div>
         </div>
       </div>
-
-      <details className="chart-table brutto-zeile">
-        <summary>{gesellschaft ? "Brutto nach Zahlung anzeigen" : "Brutto laut EÜR anzeigen"}</summary>
-        <p className="small muted">
-          {gesellschaft ? "Nach Zahlung brutto" : "Die EÜR rechnet brutto"}: Einnahmen <span className="amount">{formatEuro(euer.totalEinnahmen)}</span> mit
-          vereinnahmter Umsatzsteuer, Ausgaben <span className="amount">{formatEuro(euer.totalAusgaben)}</span> mit Vorsteuer und gezahlter Umsatzsteuer.{" "}
-          {gesellschaft ? "Der Überschuss" : "Der Gewinn"} rechnet mit diesen Beträgen, die Karten Einnahmen und Ausgaben zeigen netto.
-        </p>
-      </details>
 
       {gesamtumsatz && <Gesamtumsatz result={gesamtumsatz} />}
 

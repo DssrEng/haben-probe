@@ -6,8 +6,8 @@ import { ergebnisSatz } from "./-auswertungen-satz.ts";
 // Im Text steht vor „€“ ein geschütztes Leerzeichen ( ), wie bei formatEuro.
 
 const JETZT = 2026;
-const EUER = " Gewinn gemacht (Einnahmen minus Ausgaben nach Zahlung, EÜR).";
-const EUER_VERLUST = " Verlust gemacht (Einnahmen minus Ausgaben nach Zahlung, EÜR).";
+const EUER = " Gewinn gemacht (EÜR, nach Zahlung).";
+const EUER_VERLUST = " Verlust gemacht (EÜR, nach Zahlung).";
 
 const satz = (gewinn: number, optionen: Partial<Parameters<typeof ergebnisSatz>[0]> = {}): string =>
   ergebnisSatz({
@@ -40,11 +40,9 @@ describe("ergebnisSatz: Einzelunternehmen", () => {
   });
 
   it("sagt bei Gewinn 0 mit Buchungen, dass sich beides ausgleicht", () => {
-    expect(satz(0, { totalEinnahmen: 100_000, totalAusgaben: 100_000 })).toBe(
-      "2026 hast du bisher weder Gewinn noch Verlust gemacht: Einnahmen und Ausgaben nach Zahlung gleichen sich aus.",
-    );
+    expect(satz(0, { totalEinnahmen: 100_000, totalAusgaben: 100_000 })).toBe("2026 hast du bisher weder Gewinn noch Verlust gemacht (EÜR, nach Zahlung).");
     expect(satz(0, { jahr: 2025, totalEinnahmen: 100_000, totalAusgaben: 100_000 })).toBe(
-      "2025 hast du weder Gewinn noch Verlust gemacht: Einnahmen und Ausgaben nach Zahlung gleichen sich aus.",
+      "2025 hast du weder Gewinn noch Verlust gemacht (EÜR, nach Zahlung).",
     );
   });
 

@@ -23,6 +23,6 @@ export function ergebnisSatz(a: {
     return `${vorn}${betrag} mehr ${a.gewinn > 0 ? "eingenommen als ausgegeben" : "ausgegeben als eingenommen"}${hinten}`;
   }
   const vorn = `${a.jahr} hast du ${bisher}`;
-  if (a.gewinn === 0) return `${vorn}weder Gewinn noch Verlust gemacht: Einnahmen und Ausgaben nach Zahlung gleichen sich aus.`;
-  return `${vorn}${betrag} ${a.gewinn > 0 ? "Gewinn" : "Verlust"} gemacht (Einnahmen minus Ausgaben nach Zahlung, EÜR).`;
+  if (a.gewinn === 0) return `${vorn}weder Gewinn noch Verlust gemacht (EÜR, nach Zahlung).`;
+  return `${vorn}${betrag} ${a.gewinn > 0 ? "Gewinn" : "Verlust"} gemacht (EÜR, nach Zahlung).`;
 }
