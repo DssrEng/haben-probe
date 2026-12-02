@@ -1,5 +1,5 @@
 {
-  "id": "1410f730-6948-4128-a786-5a77ea5d7322",
+  "id": "7cfb023d-8c34-4e95-a5eb-85162792e390",
   "prevId": "abf56159-3b0c-4b3b-80db-d1b52a7339e4",
   "version": "7",
   "dialect": "postgresql",
@@ -353,12 +353,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "own_account_id": {
-          "name": "own_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "direct_debit_item_id": {
           "name": "direct_debit_item_id",
           "type": "uuid",
@@ -561,19 +555,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "allocations_own_account_id_own_accounts_id_fk": {
-          "name": "allocations_own_account_id_own_accounts_id_fk",
-          "tableFrom": "allocations",
-          "tableTo": "own_accounts",
-          "columnsFrom": [
-            "own_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "allocations_direct_debit_item_id_sepa_direct_debit_items_id_fk": {
           "name": "allocations_direct_debit_item_id_sepa_direct_debit_items_id_fk",
           "tableFrom": "allocations",
@@ -636,7 +617,7 @@
         },
         "allocations_kategorie": {
           "name": "allocations_kategorie",
-          "value": "(case when \"allocations\".\"kind\"::text in ('kategorie', 'aufladung') then \"allocations\".\"category\" is not null and \"allocations\".\"tax_rate\" is not null else \"allocations\".\"category\" is null and \"allocations\".\"tax_rate\" is null end) and (\"allocations\".\"own_account_id\" is null or \"allocations\".\"kind\"::text = 'kategorie')"
+          "value": "case when \"allocations\".\"kind\"::text in ('kategorie', 'aufladung') then \"allocations\".\"category\" is not null and \"allocations\".\"tax_rate\" is not null else \"allocations\".\"category\" is null and \"allocations\".\"tax_rate\" is null end"
         },
         "allocations_loan": {
           "name": "allocations_loan",
@@ -5080,6 +5061,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "moco_id": {
+          "name": "moco_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "debitor_nr": {
           "name": "debitor_nr",
           "type": "integer",
@@ -5305,6 +5292,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "fastbill_id"
+          ]
+        },
+        "contacts_moco_id_unique": {
+          "name": "contacts_moco_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "moco_id"
           ]
         },
         "contacts_debitor_nr_unique": {
@@ -15504,6 +15498,50 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.moco_connection": {
+      "name": "moco_connection",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "moco_connection_single_row": {
+          "name": "moco_connection_single_row",
+          "value": "\"moco_connection\".\"id\" = 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.own_accounts": {
