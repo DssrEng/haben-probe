@@ -76,7 +76,3 @@ Festschreiben geht nicht, solange Stunden oder Satz einer Position nicht mehr zu
 - Mit der **festgeschriebenen** Rechnung ist er gesperrt: Dauer, Satz, Kunde, Tag, Text und die Verknüpfung ändern sich nicht mehr, auch nicht über die API.
 - Ein **Storno** der Rechnung macht die Einträge wieder offen und änderbar; sie lassen sich auf eine neue Rechnung abrechnen. Eine **Korrektur** gibt sie nicht frei.
 - Eine Zeiterfassung, die einen schon abgerechneten Eintrag erneut schickt, ändert ihn nicht und bekommt trotzdem `200`.
-
-## Was noch nicht geht
-
-Die Einzelaufstellung (Tag, Dauer, Tätigkeit) als Anlage zur Rechnung für den Kunden gibt es noch nicht. Bis dahin steht auf der Rechnung nur die Summe je Stundensatz.
