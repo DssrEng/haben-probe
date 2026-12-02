@@ -84,7 +84,7 @@ export function ImportMeldungen({
         <div role="status">
           <ul className="upload-messages" style={{ maxWidth: 560 }}>
             {messages.map(({ abrufAusnahme, ...m }, i) => (
-              <li key={i} className={`banner banner-${m.tone}${abrufAusnahme && onTrotzAbruf ? " banner-aktion" : ""}`}>
+              <li key={i} className={`banner banner-${m.tone}${abrufAusnahme && onTrotzAbruf ? " bank-abruf-ausnahme" : ""}`}>
                 {abrufAusnahme && onTrotzAbruf ? <span>{m.text} Wenn du diese Umsätze trotzdem importierst, können sie doppelt im Konto stehen.</span> : m.text}
                 {m.datei && (
                   <>
