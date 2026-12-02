@@ -43,7 +43,7 @@ Beträge und Kennzahlen stehen in `--sans` mit gleich breiten Ziffern (`font-var
 
 1. **Klartext zuerst.** Ein Hinweis nennt erst die Folge im Alltag, dann Fachbegriff, Paragraf oder den Link zur Doku. Kein Hinweis beginnt mit einem Paragrafen, und ein Fachbegriff ist beim ersten Auftreten erklärt. Vorbild ist „Senden ist noch nicht eingerichtet“ (`EricHinweis`, siehe Karten).
 2. **Seltenes eingeklappt.** Regel und Baustein `EinklappAbschnitt`: Felder.
-3. **Ein nächster Schritt je Seite.** Jeder Leerzustand sagt in einem Satz, was als Nächstes geht; ob ein Knopf dabei steht, regelt der Absatz zur leeren Liste unter Seitenkopf.
+3. **Ein nächster Schritt je Seite.** Leerzustände: Seitenkopf, Absatz „Eine leere Liste …“.
 4. **Gleiche Muster an gleicher Stelle.** Eyebrow aus `menueGruppe`, Kopf und Leerzustand stehen unter Seitenkopf, die Filterleiste unter Filter über Listen.
 
 ## Komponenten
