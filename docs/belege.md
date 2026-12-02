@@ -296,6 +296,8 @@ Die Kategorie bestimmt das Aufwandskonto. Die Zuordnung steht in `packages/core/
 | Beiträge | 4380 | 6420 |
 | Sonstiger Aufwand | 4900 | 6300 |
 | Miete für Geschäftsräume | 4210 | 6310 |
+| Miete für Geräte und Ausstattung (ohne Kfz) | 4960 | 6835 |
+| Leasing für Geräte und Ausstattung (ohne Kfz) | 4965 | 6840 |
 | Sonstiger Betriebsbedarf | 4980 | 6850 |
 | Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | 4805 | 6470 |
 | Beiträge zur Berufsgenossenschaft | 4138 | 6120 |
@@ -520,7 +522,7 @@ Was das Zwischenkonto für die Auswertungen bedeutet:
 
 ## Belege nacheinander prüfen
 
-Nach einem Import liegen oft viele Belege auf „Zu prüfen“. Damit du sie ohne Umweg über die Liste abarbeitest, steht oben rechts in der Detailansicht **‹ Vorheriger**, die Position („3 von 17“) und **Nächster ›**; in einem schmalen Fenster nur die Pfeile **‹** und **›**. Die Reihenfolge ist die der Liste ohne gewählte Spalte: der zuletzt hochgeladene Beleg zuerst.
+Nach einem Import liegen oft viele Belege auf „Zu prüfen“. Damit du sie ohne Umweg über die Liste abarbeitest, steht oben rechts in der Detailansicht **‹ Vorheriger**, die Position („3 von 17“) und **Nächster ›**; wird es neben dem Titel eng, nur die Pfeile **‹** und **›**. Am Handy stehen sie in einer eigenen Zeile. Die Reihenfolge ist die der Liste ohne gewählte Spalte: der zuletzt hochgeladene Beleg zuerst.
 
 - **Nach dem Buchen** springt die Ansicht zum nächsten Beleg „Zu prüfen“; am Ende der Liste geht es vorn weiter. Ist keiner mehr offen, bleibt der gebuchte Beleg stehen, darüber steht „Alle Belege geprüft“ mit einem Link zur Liste.
 - **Hierbleiben:** Entfernst du den Haken **Nach dem Buchen zum nächsten offenen Beleg** unter dem Formular, bleibt die Ansicht nach dem Buchen beim gebuchten Beleg, etwa um ihn danach im Bankabgleich zuzuordnen. Haben merkt sich die Wahl in diesem Browser.

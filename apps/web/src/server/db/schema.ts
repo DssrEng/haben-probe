@@ -133,6 +133,8 @@ export const company = pgTable(
     email: text("email").notNull().default(""),
     steuernummer: text("steuernummer").notNull().default(""),
     ustId: text("ust_id").notNull().default(""),
+    /** WEEE-Registrierungsnummer der Stiftung ear (§ 6 ElektroG), für alle Rechtsformen; steht im Fuß der Belege und in BT-33, leer = keine */
+    weeeNummer: text("weee_nummer").notNull().default(""),
     finanzamt: text("finanzamt").notNull().default(""),
     bundesland: bundeslandEnum("bundesland"),
     versteuerung: versteuerungEnum("versteuerung").notNull().default("ist"),
@@ -3661,6 +3663,28 @@ export const datevPersonenkonten = pgTable(
     uniqueIndex("datev_personenkonten_kontakt").on(t.contactId, t.rolle),
     uniqueIndex("datev_personenkonten_nummer").on(t.rolle, t.nummer),
     check("datev_personenkonten_rolle", sql`${t.rolle} in ('debitor', 'kreditor')`),
+  ],
+);
+
+/**
+ * Personenkonten, die kein Kontakt in Haben trägt und die Haben trotzdem nie vergibt (Refs #2315): Nummern gelöschter
+ * Kontakte aus einem Umzug, unter denen die Steuerberatung noch Buchungen des alten Partners führt. Nur anhängen.
+ */
+export const reservedLedgerAccounts = pgTable(
+  "reserved_ledger_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    role: text("role", { enum: ["debitor", "kreditor"] }).notNull(),
+    number: integer("number").notNull(),
+    /** Woher die Nummer kommt, etwa `sevdesk` */
+    source: text("source").notNull(),
+    /** Name des gelöschten Kontakts, soweit die Quelle ihn kennt */
+    partnerName: text("partner_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("reserved_ledger_accounts_number").on(t.role, t.number),
+    check("reserved_ledger_accounts_role", sql`${t.role} in ('debitor', 'kreditor')`),
   ],
 );
 

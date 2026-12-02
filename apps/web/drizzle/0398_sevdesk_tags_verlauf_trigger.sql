@@ -18,7 +18,7 @@ CREATE TRIGGER sevdesk_list_snapshots_audit AFTER INSERT ON sevdesk_list_snapsho
 CREATE TRIGGER sevdesk_list_snapshots_no_truncate BEFORE TRUNCATE ON sevdesk_list_snapshots
   FOR EACH STATEMENT EXECUTE FUNCTION haben_reject_truncate();
 --> statement-breakpoint
--- Liste wie in 0392, dazu legacy_feed_entries und sevdesk_list_snapshots
+-- Liste wie in 0396, dazu legacy_feed_entries und sevdesk_list_snapshots
 CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
 LANGUAGE sql IMMUTABLE AS $$
   SELECT ARRAY['amazon_settlement_reports', 'annual_submission_figures', 'annual_submissions', 'app_versions', 'archive_files', 'audit_hash_since',
@@ -30,7 +30,7 @@ LANGUAGE sql IMMUTABLE AS $$
     'legacy_order_documents', 'legacy_order_files', 'legacy_order_pdf_attempts', 'legacy_vat_report_files', 'legacy_vat_reports', 'legacy_voucher_payments',
     'legacy_bank_transactions', 'legacy_feed_entries',
     'lexoffice_voucher_files', 'lexoffice_vouchers', 'local_owner_recoveries', 'lsta_submissions', 'lstb_submissions', 'mail_log',
-    'password_changes', 'postfach_documents', 'postfach_erledigt', 'postfach_requests', 'sepa_direct_debit_items', 'sepa_direct_debits',
+    'password_changes', 'postfach_documents', 'postfach_erledigt', 'postfach_requests', 'reserved_ledger_accounts', 'sepa_direct_debit_items', 'sepa_direct_debits',
     'sepa_mandate_files', 'sepa_mandate_revocations', 'sepa_mandates', 'sepa_transfer_items', 'sepa_transfers', 'sevdesk_accounting_type_decisions',
     'sevdesk_accounting_types', 'sevdesk_list_snapshots', 'sevdesk_check_account_balances', 'sevdesk_tax_sets', 'sso_issuers', 'sso_takeovers', 'store_payouts', 'store_reports',
     'sv_portal_filings', 'token_events', 'user_logins', 'ustid_bestaetigungen', 'vast_belege', 'vast_requests',

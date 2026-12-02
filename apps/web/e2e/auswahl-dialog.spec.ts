@@ -12,8 +12,11 @@ import { neuenKontaktOeffnen } from "./einrichtung.ts";
 test.use({ storageState: SESSION });
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-/** Niedriges Fenster: Der Dialog rollt, und neben dem Feld ist im Formular weniger Platz als die Liste braucht */
-const NIEDRIG = { desktop: { width: 1280, height: 600 }, handy: { width: 375, height: 600 } } as const;
+/**
+ * Niedriges Fenster: Der Dialog rollt, und neben dem Feld ist im Formular weniger Platz als die Liste braucht. „handy“ ist
+ * schmal, aber über 640px: Darunter öffnet die Liste als Blatt von unten (auswahl-blatt.spec.ts)
+ */
+const NIEDRIG = { desktop: { width: 1280, height: 600 }, handy: { width: 700, height: 600 } } as const;
 
 const rahmen = async (element: Locator) => (await element.boundingBox())!;
 
@@ -158,6 +161,35 @@ test("Rollt das Fenster bei offener Liste, bleibt sie offen, auch wenn das Feld 
   await expect(page.getByRole("dialog", { name: "Neuen Kunden anlegen" })).toBeVisible();
 });
 
+// Desktop: Umsatzsteuer etwas unter der Mitte, die Liste füllt nach oben bis unter den Seitenkopf. Handy: Kunde oben auf der
+// Seite, die Liste geht nach unten über die stehende Aktionsleiste
+for (const [geraet, viewport, name, oben] of [
+  ["desktop", { width: 1440, height: 900 }, "Umsatzsteuer", 0.53],
+  ["handy", { width: 375, height: 600 }, "Kunde", null],
+] as const) {
+  test(`Einen Eintrag ins Bild rollen (${geraet}, ${name}): Das Fenster rollt nicht, die Liste bleibt offen`, async ({ page }) => {
+    // Playwright rollt vor jedem Klick das Ziel ins Bild, Hilfsmittel beim Ansteuern ebenso. Ein Eintrag über dem Seitenkopf
+    // oder der Aktionsleiste liegt im scroll-padding des Fensters; rollte Chrome deshalb das Fenster, verließe das Feld am
+    // Fensterrand das Bild, die Liste schlösse, und der Klick ginge ins Leere
+    await page.setViewportSize(viewport);
+    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    const feld = page.getByRole("combobox", { name, exact: true });
+    if (oben !== null) await feld.evaluate((element, anteil) => window.scrollBy(0, element.getBoundingClientRect().top - anteil * window.innerHeight), oben);
+    await feld.click();
+    await expect(feld).toHaveAttribute("aria-expanded", "true");
+    const popup = page.locator(".combobox-popup");
+    const eintraege = popup.getByRole("option").or(popup.getByRole("button"));
+    const anzahl = await eintraege.count();
+    expect(anzahl).toBeGreaterThan(1);
+    for (let i = 0; i < anzahl; i++) {
+      const vorher = await page.evaluate(() => window.scrollY);
+      await eintraege.nth(i).scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => window.scrollY), `Eintrag ${i}`).toBe(vorher);
+      await expect(feld).toHaveAttribute("aria-expanded", "true");
+    }
+  });
+}
+
 test("Ohne Anchor Positioning: Die Messung legt die Liste neu, wenn sich die Treffer ändern", async ({ page }) => {
   // Rückfallweg erzwingen, wie in Browsern ohne Anchor Positioning
   await page.addInitScript(() => {
@@ -218,7 +250,8 @@ test("Esc schließt erst die Liste, dann den Dialog; Klick daneben schließt die
 
 for (const [geraet, viewport] of [
   ["desktop", { width: 1280, height: 800 }],
-  ["handy", { width: 375, height: 812 }],
+  // Schmal, aber über 640px; darunter wäre es ein Blatt (auswahl-blatt.spec.ts)
+  ["handy", { width: 700, height: 812 }],
 ] as const) {
   test(`Auswahl am unteren Fensterrand (${geraet}): Die Liste geht nach oben auf und bleibt ganz im Fenster`, async ({ page }) => {
     await page.setViewportSize(viewport);
