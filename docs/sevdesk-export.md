@@ -30,7 +30,7 @@ Doppelt angelegt wird nichts:
 
 - Ein zweiter Upload derselben oder einer neueren ZIP-Datei überspringt Belege, die es schon gibt; ein fehlendes Belegbild hängt er an.
 - Liegen ZIP-Datei oder Buchungsstapel schon im Archiv, etwa auf dem früheren Weg als **Sonstiges** und **DATEV-Buchungsstapel**, bleibt es bei der vorhandenen Datei. Belegt ein anderer Buchungsstapel den Zeitraum schon, legt Haben den aus der ZIP-Datei nicht an und sagt das.
-- In einem Jahr mit Belegen aus der API legt der Export keine Belege an.
+- In einem Jahr mit Belegen aus der API ergänzt der Export nur fehlende Belegbilder an vorhandenen Belegen. Dazu müssen Belegnummer und Belegdatum eindeutig passen. Haben berücksichtigt die DATEV-Schreibweise der Nummer, damit auch wiederkehrende Nummern dem richtigen Datum zugeordnet werden. Mehrdeutige Zuordnungen bleiben offen und stehen in den Hinweisen. In der Belegansicht ist die Herkunft als „aus dem DATEV-Export von sevDesk“ sichtbar.
 
 ## Abgleich für Jahre aus dem Export
 

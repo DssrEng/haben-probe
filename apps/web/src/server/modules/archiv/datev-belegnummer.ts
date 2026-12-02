@@ -6,8 +6,6 @@ const BELEGFELD_LENGTH = 36;
 
 const UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 
-const normalized = (text: string) => `lower(regexp_replace(${text}, '\\s+', '', 'g'))`;
-
 /**
  * sevDesk entfernt alle Zeichen außerhalb des Zeichensatzes von Belegfeld 1, belegt für Punkt und Umlaute (#472), dann
  * bleiben die letzten 36. Die übrigen Fälle prüfen, ob nur Leerzeichen fehlen.
@@ -27,10 +25,17 @@ export function truncatedNumberMatches(alias: string, value: SQL): SQL<boolean> 
       or lower(right(regexp_replace(${table}.number, '\\s+', '', 'g'), ${length})) = ${wanted}))))`;
 }
 
+/** Derselbe Nummernvergleich für den DATEV-Abgleich und den Nachtrag eines sevDesk-Belegbildes. */
+export function datevVoucherNumberMatches(alias: string, value: SQL): SQL<boolean> {
+  const table = sql.raw(alias);
+  return sql<boolean>`(${table}.number <> '' and (
+    lower(regexp_replace(${table}.number, '\\s+', '', 'g')) = lower(regexp_replace(${value}, '\\s+', '', 'g'))
+    or ${truncatedNumberMatches(alias, value)}))`;
+}
+
 /** Gibt es zur Belegnummer der Buchung einen Beleg? Ohne Leerzeichen, Groß-/Kleinschreibung egal. */
 export function datevVoucherFound(field: string): SQL<boolean> {
-  const exact = sql.raw(`${normalized("v.number")} = ${normalized(field)}`);
-  return sql<boolean>`exists (select 1 from lexoffice_vouchers v where v.number <> '' and (${exact} or ${truncatedNumberMatches("v", sql.raw(field))}))`;
+  return sql<boolean>`exists (select 1 from lexoffice_vouchers v where ${datevVoucherNumberMatches("v", sql.raw(field))})`;
 }
 
 /** Die GUID aus einem Beleglink `BEDI "<guid>"`, sonst null */
