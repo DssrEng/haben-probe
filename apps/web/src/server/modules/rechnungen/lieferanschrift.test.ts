@@ -120,7 +120,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferanschrift an Rechnung und Angebot (Post
       (await invoices.createDraft(actor, invoiceDraft({ deliveryAddress: LAGER }))).id,
       kleinunternehmerStand,
     );
-    await expect(sql`update invoices set delivery_address = null where id = ${final.id}`).rejects.toThrow();
+    await expect(sql`update invoices set delivery_address = null where id = ${final.id}`).rejects.toThrow(/festgeschrieben/);
     await contacts.updateContact(actor, contactId, { ...kunde, strasse: "Neue Straße 1" });
     expect((await invoices.getInvoice(final.id))!.invoice.deliveryAddress).toEqual(LAGER);
   });
