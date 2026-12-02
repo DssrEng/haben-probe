@@ -284,24 +284,24 @@ describe("kategorieVorschlag (#1440)", () => {
  * Eigenes Aufwandskonto (#270): Im Bankabgleich ersetzt es nur die Kontonummer der Ausgabe. Betrag, fehlende Vorsteuer
  * und die EÜR-Zeile bleiben an der Kategorie, weil das Konto seine Elternkategorie erbt; der Buchungstext auch.
  */
-const eigenesKonto = { id: "8f14e45f-ea0b-4c1a-9f0d-6c1a2b3d4e5f", account: "4950", parentCategory: "telefon", name: "Werkstattbedarf" };
+const eigenesKonto = { id: "8f14e45f-ea0b-4c1a-9f0d-6c1a2b3d4e5f", account: "4985", parentCategory: "telefon", name: "Werkstattbedarf" };
 const mitKonto: KategorieAngabe = { kategorie: "telefon", steuersatz: 0, ownAccount: eigenesKonto };
 
 describe("eigenes Aufwandskonto (#270)", () => {
   it("bucht die Ausgabe auf seine Nummer, Betrag und Steuer wie ohne Konto, in beiden Kontenrahmen", () => {
     expect(kategoriePosting(mitKonto, -35_70, "SKR03")).toEqual([
       { account: "1200", debit: 0, credit: 35_70, taxCode: null },
-      { account: "4950", debit: 35_70, credit: 0, taxCode: "keineVSt" },
+      { account: "4985", debit: 35_70, credit: 0, taxCode: "keineVSt" },
     ]);
     expect(kategoriePosting(mitKonto, -35_70, "SKR04")).toEqual([
       { account: "1800", debit: 0, credit: 35_70, taxCode: null },
-      { account: "4950", debit: 35_70, credit: 0, taxCode: "keineVSt" },
+      { account: "4985", debit: 35_70, credit: 0, taxCode: "keineVSt" },
     ]);
     expect(kategorieFehler(mitKonto, false)).toBeNull();
     // Die Gegenrichtung (Erstattung) dreht die Seiten wie bei der Kategorie, nur die Kontonummer ist eine andere
     const ohne = kategoriePosting({ kategorie: "telefon", steuersatz: 0 }, 5_70, "SKR03");
     const mit = kategoriePosting(mitKonto, 5_70, "SKR03");
-    expect(mit.map((l) => l.account)).toEqual(["1200", "4950"]);
+    expect(mit.map((l) => l.account)).toEqual(["1200", "4985"]);
     expect(mit.map((l) => [l.debit, l.credit, l.taxCode])).toEqual(ohne.map((l) => [l.debit, l.credit, l.taxCode]));
   });
 
@@ -312,8 +312,8 @@ describe("eigenes Aufwandskonto (#270)", () => {
   });
 
   it("steht in Anzeige und Buchungsvorschlag mit Nummer und Namen, der Buchungstext bleibt die Kategorie", () => {
-    expect(kategorieAnzeige(mitKonto, "SKR03")).toBe("4950 · Werkstattbedarf");
-    expect(kategorieVorschlag(mitKonto, -35_70, "SKR03", 2026)).toEqual([{ konto: "4950", kontoName: "Werkstattbedarf", betrag: -35_70, steuer: "ohne" }]);
+    expect(kategorieAnzeige(mitKonto, "SKR03")).toBe("4985 · Werkstattbedarf");
+    expect(kategorieVorschlag(mitKonto, -35_70, "SKR03", 2026)).toEqual([{ konto: "4985", kontoName: "Werkstattbedarf", betrag: -35_70, steuer: "ohne" }]);
     expect(kategorieText(mitKonto)).toBe("Telefon");
     // Ohne eigenes Konto bleibt alles wie bisher
     expect(kategorieAnzeige({ kategorie: "telefon", steuersatz: 0 }, "SKR03")).toBe("4920 · Telefon");

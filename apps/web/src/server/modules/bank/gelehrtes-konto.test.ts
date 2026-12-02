@@ -67,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Gelerntes eigenes Aufwandskonto (Postgres, #2
     (
       await sql<{ id: string }[]>`
         insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
-        values ('SKR03', '4950', 'Werkstattbedarf', 'telefon', 'test-user') returning id`
+        values ('SKR03', '4985', 'Werkstattbedarf', 'telefon', 'test-user') returning id`
     )[0]!.id;
 
   const idVon = async (purpose: string) => (await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${purpose}`)[0]!.id;
@@ -119,14 +119,14 @@ describe.skipIf(!testDatabaseUrl)("Gelerntes eigenes Aufwandskonto (Postgres, #2
     expect(detail?.direct?.kategorie).toMatchObject({
       kategorie: "telefon",
       steuersatz: 0,
-      ownAccount: { id: konto, account: "4950", name: "Werkstattbedarf", parentCategory: "telefon" },
+      ownAccount: { id: konto, account: "4985", name: "Werkstattbedarf", parentCategory: "telefon" },
     });
 
     // Sammelweg: Die Zeile nennt Nummer und Namen des Kontos, bestätigt wird genau das, was dasteht
     const zeile = await bestaetigung("Dritte");
-    expect(zeile?.text).toBe("4950 · Werkstattbedarf");
+    expect(zeile?.text).toBe("4985 · Werkstattbedarf");
     await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dritte")]);
-    expect(await salden()).toEqual({ "1200": -107_10, "4950": 107_10 });
+    expect(await salden()).toEqual({ "1200": -107_10, "4985": 107_10 });
     expect(await sql`select own_account_id from allocations where transaction_id = ${await idVon("Dritte")}`).toMatchObject([{ own_account_id: konto }]);
   });
 
@@ -180,10 +180,10 @@ describe.skipIf(!testDatabaseUrl)("Gelerntes eigenes Aufwandskonto (Postgres, #2
 
     // Kontrollzeile: vor dem Wechsel trägt der Vorschlag das Konto
     expect((await bank.transactionDetail(await idVon("Dritte")))?.direct?.kategorie).toMatchObject({
-      ownAccount: { id: konto, account: "4950" },
+      ownAccount: { id: konto, account: "4985" },
     });
 
-    // 4950 gibt es nur in SKR03. Der Wechsel ist zum Jahreswechsel erlaubt, weil 2026 noch nichts gebucht ist; die
+    // 4985 gibt es nur in SKR03. Der Wechsel ist zum Jahreswechsel erlaubt, weil 2026 noch nichts gebucht ist; die
     // Buchung würde das Konto im neuen Rahmen ablehnen, also entfällt der Vorschlag
     await sql`update company set kontenrahmen = 'SKR04'`;
 

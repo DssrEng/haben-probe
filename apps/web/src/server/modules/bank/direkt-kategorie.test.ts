@@ -358,7 +358,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     await sql`delete from own_accounts`;
     const [konto] = await sql<{ id: string }[]>`
       insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
-      values ('SKR03', '4950', 'Werkstattbedarf', 'telefon', 'test-user') returning id`;
+      values ('SKR03', '4985', 'Werkstattbedarf', 'telefon', 'test-user') returning id`;
     await bank.importStatement(actor, dkbCsv([["05.05.26", "Funknetz Mobil", "Ersatzteil Telefon", "-35,70"]]), null);
     const transactionId = await umsatz(-35_70);
     await bank.allocate(actor, {
@@ -368,10 +368,10 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
       kategorie: { kategorie: "telefon", steuersatz: 0, ownAccountId: konto!.id },
     });
     // Nur die Kontonummer ersetzt das eigene Konto; Betrag und fehlende Vorsteuer bleiben wie bei der Kategorie
-    expect(await salden()).toEqual({ "1200": -35_70, "4950": 35_70 });
+    expect(await salden()).toEqual({ "1200": -35_70, "4985": 35_70 });
     const [allocation] = await sql`select id, own_account_id, category, tax_rate from allocations`;
     expect(allocation).toMatchObject({ own_account_id: konto!.id, category: "telefon", tax_rate: 0 });
-    expect((await bank.transactionDetail(transactionId))?.allocations[0]?.kategorieLabel).toBe("4950 · Werkstattbedarf");
+    expect((await bank.transactionDetail(transactionId))?.allocations[0]?.kategorieLabel).toBe("4985 · Werkstattbedarf");
 
     await bank.reverseAllocation(actor, allocation!.id, "2026-05-31");
     const [reversal] = await sql`select own_account_id, amount from allocations where reverses_id = ${allocation!.id}`;
@@ -380,9 +380,9 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
   });
 
   it.each([
-    ["SKR03", "ist", "1200", "4950", "4920"],
+    ["SKR03", "ist", "1200", "4985", "4920"],
     ["SKR04", "ist", "1800", "6950", "6805"],
-    ["SKR03", "soll", "1200", "4950", "4920"],
+    ["SKR03", "soll", "1200", "4985", "4920"],
   ] as const)(
     "%s, %s: eigenes Aufwandskonto ersetzt nur die Nummer; EÜR und Voranmeldung bleiben bei der Kategorie",
     async (kr, versteuerung, bankKonto, eigenes, kategorieKonto) => {
@@ -433,7 +433,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
           insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
           values ('SKR03', ${account}, ${`Konto ${account}`}, ${category}, 'test-user') returning id`
       )[0]!.id;
-    const telefon = await konto("4950", "telefon");
+    const telefon = await konto("4985", "telefon");
     const software = await konto("4980", "software");
     const archiviert = await konto("4951", "telefon");
     await sql`update own_accounts set archived_at = now() where id = ${archiviert}`;
@@ -518,7 +518,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     await sql`delete from own_accounts`;
     const [konto] = await sql<{ id: string }[]>`
       insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
-      values ('SKR03', '4950', 'Werkstattbedarf', 'telefon', 'test-user') returning id`;
+      values ('SKR03', '4985', 'Werkstattbedarf', 'telefon', 'test-user') returning id`;
     await bank.importStatement(actor, dkbCsv([["05.05.26", "Funknetz Mobil", "Sammelrechnung", "-50,00"]]), null);
     await bank.allocateSplit(actor, {
       transactionId: await umsatz(-50_00),
@@ -527,7 +527,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
         { kind: "kategorie", amount: -14_30, kategorie: { kategorie: "telefon", steuersatz: 0 } },
       ],
     });
-    expect(await salden()).toEqual({ "1200": -50_00, "4950": 35_70, "4920": 14_30 });
+    expect(await salden()).toEqual({ "1200": -50_00, "4985": 35_70, "4920": 14_30 });
     const [teil] = await sql<{ id: string }[]>`select id from allocations where own_account_id is not null`;
     await bank.reverseAllocation(actor, teil!.id, "2026-05-31");
     expect(await salden()).toEqual({});
@@ -542,7 +542,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     await sql`delete from own_accounts`;
     const [konto] = await sql<{ id: string }[]>`
       insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
-      values ('SKR03', '4950', 'Werkstattbedarf', 'telefon', 'test-user') returning id`;
+      values ('SKR03', '4985', 'Werkstattbedarf', 'telefon', 'test-user') returning id`;
     await bank.importStatement(actor, dkbCsv([["05.05.26", "Funknetz Mobil", "Ersatzteil", "-35,70"]]), null);
     // Eine Zuordnung ohne Journalzeile, wie sie nach einer Aufhebung bleibt: kein Journalkonto, aber die Zuordnung
     await sql`insert into allocations (transaction_id, kind, amount, category, tax_rate, own_account_id)

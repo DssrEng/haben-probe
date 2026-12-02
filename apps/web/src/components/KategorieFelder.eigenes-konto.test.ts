@@ -15,7 +15,7 @@ import { KategorieFelder, kategorieAngabe, type KategorieWahl } from "./Kategori
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children?: unknown }) => createElement("a", null, children as never) }));
 
 const KONTEN: OwnAccountChoice[] = [
-  { id: "8f14e45f-ea0b-4c1a-9f0d-6c1a2b3d4e5f", account: "4950", name: "Werkstattbedarf", parentCategory: "telefon", archived: false },
+  { id: "8f14e45f-ea0b-4c1a-9f0d-6c1a2b3d4e5f", account: "4985", name: "Werkstattbedarf", parentCategory: "telefon", archived: false },
   { id: "c9f0f895-fb98-4c4e-8b1d-2e3f4a5b6c7d", account: "4980", name: "Software-Abos", parentCategory: "software", archived: false },
 ];
 
@@ -28,7 +28,7 @@ describe("KategorieFelder mit eigenem Aufwandskonto (#270)", () => {
   it("bietet bei einer Ausgabe die Konten der gewählten Kategorie an, keine fremden", () => {
     const html = render({ kategorie: "telefon", steuersatz: 0 });
     expect(html).toContain("Eigenes Konto");
-    expect(html).toContain("4950 Werkstattbedarf");
+    expect(html).toContain("4985 Werkstattbedarf");
     expect(html).not.toContain("Software-Abos");
     expect(html).toContain("Konto der Kategorie");
   });
@@ -56,7 +56,7 @@ describe("KategorieFelder mit eigenem Aufwandskonto (#270)", () => {
     expect(kategorieAngabe({ kategorie: "telefon", steuersatz: 0, ownAccountId: KONTEN[0]!.id }, KONTEN)).toEqual({
       kategorie: "telefon",
       steuersatz: 0,
-      ownAccount: { id: KONTEN[0]!.id, account: "4950", name: "Werkstattbedarf", parentCategory: "telefon" },
+      ownAccount: { id: KONTEN[0]!.id, account: "4985", name: "Werkstattbedarf", parentCategory: "telefon" },
     });
     // Ohne Konto bleibt es bei der Angabe ohne eigenes Konto
     expect(kategorieAngabe({ kategorie: "telefon", steuersatz: 0 }, KONTEN)).toEqual({ kategorie: "telefon", steuersatz: 0 });
