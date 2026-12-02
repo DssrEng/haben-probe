@@ -1450,7 +1450,8 @@ test("Direkt buchen auf ein eigenes Aufwandskonto: die Auswahl nennt Nummer und 
   const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     const [{ kontenrahmen }] = await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`;
-    const nummer = kontenrahmen === "SKR03" ? "4950" : "6950";
+    // 4950 ist im SKR03 das Systemkonto für Rechts- und Beratungskosten; 4985 ist frei
+    const nummer = kontenrahmen === "SKR03" ? "4985" : "6985";
     // Das Anlegen eigener Konten ist in belege-steuern-belege.spec.ts im Browser geprüft; hier zählt der Bankdialog
     await sql`delete from own_accounts where account = ${nummer}`;
     await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
@@ -1470,10 +1471,9 @@ test("Direkt buchen auf ein eigenes Aufwandskonto: die Auswahl nennt Nummer und 
     await page
       .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
       .setInputFiles([{ name: "eigenes-konto.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
-    await page
-      .getByRole("link", { name: /Werkzeug Weber/ })
-      .first()
-      .click({ timeout: 30_000 });
+    const umsatz = page.getByRole("link", { name: /Werkzeug Weber/ }).first();
+    await expect(umsatz).toBeVisible({ timeout: 30_000 });
+    await umsatz.click();
     await page.waitForLoadState("networkidle");
 
     const panel = page.getByRole("complementary", { name: "Zuordnung" });
