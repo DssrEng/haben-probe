@@ -73,19 +73,19 @@ export async function markiereManuelleDublette(actor: string, input: ManuelleDub
       .select({
         id: reviews.id,
         transactionId: reviews.transactionId,
-        manuell: reviews.manuell,
+        manual: reviews.manual,
         aktiv: sql<boolean>`haben_active_bank_duplicate_decision(${reviews.id}) is not null`,
       })
       .from(reviews)
       .where(and(inArray(reviews.transactionId, [transactionId, originalId]), inArray(reviews.originalTransactionId, [transactionId, originalId])));
-    const vorhanden = vorhandene.find((paar) => paar.manuell && paar.transactionId === transactionId);
-    if (vorhandene.some((paar) => !paar.manuell || (paar.transactionId !== transactionId && paar.aktiv))) {
+    const vorhanden = vorhandene.find((paar) => paar.manual && paar.transactionId === transactionId);
+    if (vorhandene.some((paar) => !paar.manual || (paar.transactionId !== transactionId && paar.aktiv))) {
       if (vorhanden && (await entscheidungBereitsErfasst(tx, { id: vorhanden.id, decision: "duplicate", requestId }))) return;
       throw new UserError("Für diese Umsätze gibt es bereits eine Dublettenprüfung. Öffne die Prüfung im Umsatzdetail.");
     }
     const [review] = vorhanden
       ? [vorhanden]
-      : await tx.insert(reviews).values({ transactionId, originalTransactionId: originalId, manuell: true }).returning({ id: reviews.id });
+      : await tx.insert(reviews).values({ transactionId, originalTransactionId: originalId, manual: true }).returning({ id: reviews.id });
     await entscheideGesperrtesPaar(tx, { id: review!.id, decision: "duplicate", requestId });
   });
 }
@@ -114,7 +114,7 @@ export async function manuelleDublettenOriginale({ transactionId, suche }: z.out
         sql`not exists (select 1 from bank_duplicate_reviews r
         where least(r.transaction_id, r.original_transaction_id) = least(${transactionId}::uuid, ${t.id})
           and greatest(r.transaction_id, r.original_transaction_id) = greatest(${transactionId}::uuid, ${t.id})
-          and (not r.manuell or (r.transaction_id <> ${transactionId}::uuid and haben_active_bank_duplicate_decision(r.id) is not null)))`,
+          and (not r.manual or (r.transaction_id <> ${transactionId}::uuid and haben_active_bank_duplicate_decision(r.id) is not null)))`,
       ),
     )
     .orderBy(desc(eq(t.amount, umsatz.amount)), asc(sql`abs(${t.bookingDate} - ${umsatz.bookingDate}::date)`), desc(t.bookingDate), asc(t.id))
@@ -139,13 +139,13 @@ export async function duplicateReviewsForTransaction(id: string) {
       original.counterparty_name as "originalName", original.booking_date::text as "originalDate",
       coalesce(d.decision, 'pending') as decision, d.id as "decisionId",
       gen_random_uuid()::text as "requestId",
-      haben_bank_duplicate_import_blocked(dupe.transaction_id, dupe.original_transaction_id, dupe.manuell) as "sharedFetch",
+      haben_bank_duplicate_import_blocked(dupe.transaction_id, dupe.original_transaction_id, dupe.manual) as "sharedFetch",
       case when d.decision is distinct from 'distinct' then
         haben_bank_duplicate_block_reason(dupe.transaction_id, dupe.original_transaction_id)
       end as "confirmationBlockReason"
     from bank_duplicate_reviews dupe join bank_transactions original on original.id = dupe.original_transaction_id
     left join bank_duplicate_decisions d on d.id = haben_active_bank_duplicate_decision(dupe.id)
-    where dupe.transaction_id = ${id} and (d.id is not null or (not dupe.manuell and not haben_bank_duplicate(dupe.transaction_id) and ${separateDuplicateFetchesSql}))
+    where dupe.transaction_id = ${id} and (d.id is not null or (not dupe.manual and not haben_bank_duplicate(dupe.transaction_id) and ${separateDuplicateFetchesSql}))
     order by dupe.created_at, dupe.id
   `),
   );

@@ -1,8 +1,10 @@
 -- Die automatische Entscheidung behält die Quellenprüfung aus #865. Von Hand darf nur dieselbe
 -- nachgewiesene Originaldatei überstimmt werden, nie ein gemeinsamer Nachweis aus einer Wiederbeobachtung.
-CREATE FUNCTION haben_bank_duplicate_import_blocked(left_id uuid, right_id uuid, manuell boolean) RETURNS boolean
+-- Beispiel: PayPal-Autorisierung und Express-Zahlung aus derselben Datei, siehe
+-- https://github.com/Speicherstadt/haben/issues/2025#issuecomment-7258188505
+CREATE FUNCTION haben_bank_duplicate_import_blocked(left_id uuid, right_id uuid, manual boolean) RETURNS boolean
 LANGUAGE sql STABLE AS $$
-  SELECT CASE WHEN manuell IS NOT TRUE THEN haben_bank_shared_fetch(left_id, right_id)
+  SELECT CASE WHEN manual IS NOT TRUE THEN haben_bank_shared_fetch(left_id, right_id)
     ELSE EXISTS (
       SELECT 1
       FROM (
@@ -32,12 +34,12 @@ BEGIN
   IF NEW.decision <> 'pending' OR NOT EXISTS (
     SELECT 1 FROM bank_transactions a JOIN bank_transactions b ON b.bank_account_id = a.bank_account_id
     WHERE a.id = NEW.transaction_id AND b.id = NEW.original_transaction_id AND a.id <> b.id
-      AND CASE WHEN NEW.manuell
+      AND CASE WHEN NEW.manual
         THEN NOT haben_bank_duplicate_import_blocked(a.id, b.id, true)
         ELSE b.import_id <> a.import_id
       END
   ) THEN
-    IF NEW.manuell THEN
+    IF NEW.manual THEN
       RAISE EXCEPTION 'Manuelle Dubletten brauchen zwei Umsätze desselben Kontos ohne gesperrte gemeinsame Herkunft' USING ERRCODE = 'check_violation';
     END IF;
     RAISE EXCEPTION 'Ein neuer Dublettenverdacht braucht dasselbe Konto und verschiedene Importe' USING ERRCODE = 'check_violation';
@@ -48,7 +50,7 @@ $$;
 --> statement-breakpoint
 -- Die manuelle Auswahl und ihre Bestätigung prüfen beide Umsätze. Automatische Entscheidungen
 -- behalten die bisherige Prüfung des zu markierenden Umsatzes und dieselbe Reihenfolge der Gründe.
-CREATE FUNCTION haben_bank_duplicate_offen_block_reason(candidate_id uuid, original_id uuid, manuell boolean) RETURNS text
+CREATE FUNCTION haben_bank_duplicate_offen_block_reason(candidate_id uuid, original_id uuid, manual boolean) RETURNS text
 LANGUAGE sql STABLE AS $$
   SELECT CASE
     WHEN EXISTS (
@@ -68,7 +70,7 @@ LANGUAGE sql STABLE AS $$
       JOIN store_payouts p ON p.store = a.provider AND t.bank_reference = ANY(p.covered)
       WHERE t.id IN (candidate_id, auch_original)
     ) THEN 'Der Umsatz gehört zu einer bereits übernommenen Store-Auszahlung'
-    WHEN manuell AND EXISTS (
+    WHEN manual AND EXISTS (
       SELECT 1 FROM bank_transactions t
       JOIN bank_accounts a ON a.id = t.bank_account_id
       WHERE t.id IN (candidate_id, auch_original)
@@ -77,9 +79,12 @@ LANGUAGE sql STABLE AS $$
         )))
     ) THEN 'Beide Umsätze müssen offen und ungleich null sein'
   END
-  FROM (SELECT CASE WHEN manuell THEN original_id END AS auch_original) umfang;
+  FROM (SELECT CASE WHEN manual THEN original_id END AS auch_original) umfang;
 $$;
 --> statement-breakpoint
+-- § 146 Abs. 4 AO verlangt, dass der ursprüngliche Inhalt feststellbar bleibt.
+-- Deshalb schreibt Haben Entscheidung und Rücknahme getrennt zu den erhaltenen Importzeilen.
+-- https://www.gesetze-im-internet.de/ao_1977/__146.html
 CREATE OR REPLACE FUNCTION haben_check_bank_duplicate_decision() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -105,7 +110,7 @@ BEGIN
   IF active_id IS NOT NULL THEN
     RAISE EXCEPTION 'Der Dublettenverdacht ist bereits entschieden' USING ERRCODE = 'check_violation';
   END IF;
-  IF haben_bank_duplicate_import_blocked(d.transaction_id, d.original_transaction_id, d.manuell) THEN
+  IF haben_bank_duplicate_import_blocked(d.transaction_id, d.original_transaction_id, d.manual) THEN
     RAISE EXCEPTION 'Beide Umsätze stammen aus einem gemeinsamen Abruf' USING ERRCODE = 'check_violation';
   END IF;
   IF NEW.decision = 'duplicate' THEN
@@ -117,7 +122,7 @@ BEGIN
     IF blocking_reason IS NOT NULL THEN
       RAISE EXCEPTION '%', blocking_reason USING ERRCODE = 'check_violation';
     END IF;
-    blocking_reason := haben_bank_duplicate_offen_block_reason(d.transaction_id, d.original_transaction_id, d.manuell);
+    blocking_reason := haben_bank_duplicate_offen_block_reason(d.transaction_id, d.original_transaction_id, d.manual);
     IF blocking_reason IS NOT NULL THEN
       RAISE EXCEPTION '%', blocking_reason USING ERRCODE = 'check_violation';
     END IF;

@@ -2840,14 +2840,14 @@
     {
       "idx": 405,
       "version": "7",
-      "when": 1796212815371,
+      "when": 1796213990931,
       "tag": "0405_manuelle_bankdubletten",
       "breakpoints": true
     },
     {
       "idx": 406,
       "version": "7",
-      "when": 1796212820286,
+      "when": 1796213995587,
       "tag": "0406_manuelle_bankdubletten_trigger",
       "breakpoints": true
     }

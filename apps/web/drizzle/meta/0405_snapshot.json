@@ -1,5 +1,5 @@
 {
-  "id": "9b4c2dc3-7151-4cb3-b19b-ab929f02b388",
+  "id": "6fd3abd0-bd9c-4a8e-836f-4063eacc8ae0",
   "prevId": "189f3df9-8e9d-421f-833c-af8d774ee82f",
   "version": "7",
   "dialect": "postgresql",
@@ -2701,8 +2701,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "manuell": {
-          "name": "manuell",
+        "manual": {
+          "name": "manual",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -2741,7 +2741,7 @@
             }
           ],
           "isUnique": true,
-          "where": "not \"bank_duplicate_reviews\".\"manuell\"",
+          "where": "not \"bank_duplicate_reviews\".\"manual\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2763,7 +2763,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"bank_duplicate_reviews\".\"manuell\"",
+          "where": "\"bank_duplicate_reviews\".\"manual\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
