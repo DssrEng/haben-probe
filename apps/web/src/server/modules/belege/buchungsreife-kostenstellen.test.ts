@@ -108,10 +108,7 @@ describe("bookingIssues mit verschiedenen Kostenstellen derselben Kategorie (#31
 
   it("meldet innergemeinschaftlichen Erwerb mit Aufteilung schon vor dem Buchen", () => {
     const doc = baseDoc({ reverseCharge: "ig_erwerb", supplierUstId: "ATU12345678", gross: 10_000 });
-    const positionen = [
-      pos(1, { kost1Id: KOST_A, net: 6_000, tax: 1_140 }),
-      pos(2, { kost1Id: KOST_B, net: 4_000, tax: 760 }),
-    ];
+    const positionen = [pos(1, { kost1Id: KOST_A, net: 6_000, tax: 1_140 }), pos(2, { kost1Id: KOST_B, net: 4_000, tax: 760 })];
     expect(bookingIssues(doc, [amount()], "2026-06-20", positionen)).toContain("Innergemeinschaftlicher Erwerb mit Aufteilung wird nicht unterstützt");
   });
 
@@ -123,6 +120,19 @@ describe("bookingIssues mit verschiedenen Kostenstellen derselben Kategorie (#31
       pos(1, { category: "anlage", kost1Id: KOST_A, net: 6_000, tax: 1_140 }),
       pos(2, { category: "anlage", kost1Id: KOST_B, net: 4_000, tax: 760 }),
     ];
-    expect(bookingIssues(doc, [amount()], "2026-06-20", positionen)).toContain("Anlagegüter lassen sich nicht aufteilen");
+    expect(bookingIssues(doc, [amount()], "2026-06-20", positionen)).toContain("Anlagegüter lassen sich nicht aufteilen; erfasse sie als eigenen Beleg");
+  });
+
+  it("lässt dieselbe Kostenstelle über mehrere Steuersätze in Fremdwährung zu", () => {
+    const doc = baseDoc({ currency: "USD", exchangeRate: "1.0800" });
+    const amounts = [
+      amount({ taxRate: 1900, net: 6_000, tax: 1_140, originalNet: 6_480, originalTax: 1_231 }),
+      amount({ taxRate: 700, net: 4_000, tax: 280, originalNet: 4_320, originalTax: 302 }),
+    ];
+    const positionen = [
+      pos(1, { taxRate: 1900, kost1Id: KOST_A, net: 6_000, tax: 1_140, originalNet: 6_480 }),
+      pos(2, { taxRate: 700, kost1Id: KOST_A, net: 4_000, tax: 280, originalNet: 4_320 }),
+    ];
+    expect(bookingIssues(doc, amounts, "2026-06-20", positionen)).toEqual([]);
   });
 });
