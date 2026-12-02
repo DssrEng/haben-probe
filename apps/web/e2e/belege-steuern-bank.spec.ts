@@ -1471,6 +1471,13 @@ test("Direkt buchen auf ein eigenes Aufwandskonto: die Auswahl nennt Nummer und 
     await page
       .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
       .setInputFiles([{ name: "eigenes-konto.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
+    // Im CI-Durchlauf steht die Liste auf einem anderen Konto als dem, in das der Import ging;
+    // die Meldung nennt das Girokonto, also dort nachsehen.
+    await page
+      .getByRole("link", { name: /^Girokonto/ })
+      .first()
+      .click();
+    await page.waitForLoadState("networkidle");
     const umsatz = page.getByRole("link", { name: /Werkzeug Weber/ }).first();
     await expect(umsatz).toBeVisible({ timeout: 30_000 });
     await umsatz.click();
