@@ -183,6 +183,7 @@ In der Einleitung, im mehrzeiligen Text zu einer Position und im Hinweis stehen 
 | `_Text_` | *Text* |
 | `__Text__` | unterstrichen |
 | `___Text___` | kursiv und unterstrichen |
+| `` `Text` `` | Text wörtlich, ohne Auszeichnung und ohne die Backticks |
 | `- Text` oder `* Text` am Zeilenanfang | Aufzählung mit • |
 | `1. Text` am Zeilenanfang | nummerierte Liste |
 
@@ -190,7 +191,8 @@ Du musst die Zeichen nicht tippen: Sobald du Text markierst, erscheinen direkt d
 
 Die Vorschau und das PDF zeigen dieselbe Formatierung. Kombinationen wie `*_fett und kursiv_*` sind möglich.
 Leerzeilen bleiben Absätze. Die Zeichen müssen den Text direkt umschließen; mitten in der Zeile bleibt `* Text *` wörtlich.
-Dateinamen und Pfade wie `backup_2026_final.zip` bleiben unverändert. Mit `\*` bzw. `\_` lässt sich ein Zeichen wörtlich schreiben; innerhalb von Pfaden ist das nicht nötig, dort bleibt auch der Backslash stehen.
+Dateinamen und Pfade wie `backup_2026_final.zip` bleiben unverändert, in Pfaden auch der Backslash. Mit `\*`, `\_` bzw. `` \` `` lässt sich ein Zeichen wörtlich schreiben. Vor `*`, `_` oder `|` ist `\\` immer ein Backslash, auch am Wortanfang und in einem Pfad: `\\*` ergibt `\*`.
+Text in Backticks bleibt ganz wörtlich: `` `*nicht fett*` `` steht mit Sternen auf dem Beleg, ebenso ein Pfad wie `` `C:\Projekte\_alt\` ``. Steht der Bereich in einer Auszeichnung, bekommt er deren Stil, sein Inhalt bleibt wörtlich. Die Backticks gelten innerhalb einer Zeile und, wie die anderen Zeichen, nur an Wortgrenzen: ``Rock`n`Roll`` bleibt, wie getippt. Platzhalter wie `{jahr}` setzt Haben auch darin ein. Die Knöpfe **F**, **K** und **U** ändern am Inhalt nichts und setzen die Zeichen um den ganzen Bereich.
 HTML, Links und sonstige Markdown- oder Typst-Befehle werden nicht ausgeführt.
 
 Eine Liste braucht das Zeichen am Zeilenanfang und ein Leerzeichen dahinter; jede Zeile ist ein Punkt, eine Zeile ohne Zeichen beendet die Liste. Bricht ein Punkt um, steht die Folgezeile unter dem Text, die Nummern stehen rechtsbündig untereinander. Haben zeigt die getippte Nummer und zählt nicht um. Es gibt eine Ebene. Fett, kursiv und unterstrichen gehen auch über mehrere Punkte. Soll eine Zeile wie `1. Rate` oder `- 50,00 € Rabatt` keine Liste werden, schreib einen Backslash davor: `\1. Rate`, `\- 50,00 €`.
@@ -387,9 +389,11 @@ Haben nimmt die Angaben aus den [Firmendaten](einrichtung.md#firmendaten) und se
 - in die E-Rechnung: die Registernummer als Kennung aus einem amtlichen Register (BT-30, in CII `SpecifiedLegalOrganization/ID`, in UBL `PartyLegalEntity/CompanyID`) und die ganze Zeile als „Seller additional legal information“ (BT-33, in CII `Description` des Verkäufers, in UBL `CompanyLegalForm`) nach dem semantischen Modell der EN 16931-1 (Gruppe BG-4).
 - als Signatur unter E-Mails mit Rechnung, Angebot oder Mahnung, siehe [Per E-Mail versenden](#per-e-mail-versenden).
 
+Die WEEE-Reg.-Nr. aus den Firmendaten gehört nicht zu den Pflichtangaben nach § 35a GmbHG und steht in jeder Rechtsform: im Fuß wie die Steuernummern und in der E-Rechnung hinter den Pflichtangaben, getrennt durch „ · “, beim Einzelunternehmen allein, als „WEEE-Reg.-Nr. DE 12345678“ in BT-33. Die Signatur der E-Mail nennt sie nicht.
+
 **Hinweis, keine Sperre:** Fehlt etwas, zeigen Firmendaten und Editor einen Hinweis, das Festschreiben bleibt möglich; der Fuß nennt dann nur, was eingetragen ist. Die Rechnung bleibt umsatzsteuerlich gültig, denn § 14 Abs. 4 UStG verlangt die Angaben nicht; fehlende Angaben kann das Registergericht mit Zwangsgeld durchsetzen ([§ 79 Abs. 1 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__79.html)). Eine Gesellschaft in Gründung hat vor der Eintragung noch keine Registernummer, schreibt aber schon Rechnungen, und Storno und Korrektur müssen immer möglich sein.
 
-**Festgeschriebene Rechnungen bleiben, wie sie sind:** Absender und Kunde sind mit der Rechnung gespeichert, PDF und XML sind gesperrt. Mahnung, Auftragsbestätigung und Lieferschein entstehen dagegen neu und tragen Namen, Anschrift und Pflichtangaben aus den aktuellen Firmendaten, die Anschrift aus der aktuellen [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift), wenn eine eingetragen ist, und Namen und Anschrift des Kunden aus dem aktuellen Kontakt, auch zu einer älteren Rechnung. Bankverbindung, Steuernummer und Kundennummer bleiben wie auf der Rechnung.
+**Festgeschriebene Rechnungen bleiben, wie sie sind:** Absender und Kunde sind mit der Rechnung gespeichert, PDF und XML sind gesperrt. Mahnung, Auftragsbestätigung und Lieferschein entstehen dagegen neu und tragen Namen, Anschrift, Pflichtangaben und WEEE-Reg.-Nr. aus den aktuellen Firmendaten, die Anschrift aus der aktuellen [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift), wenn eine eingetragen ist, und Namen und Anschrift des Kunden aus dem aktuellen Kontakt, auch zu einer älteren Rechnung. Bankverbindung, Steuernummer und Kundennummer bleiben wie auf der Rechnung.
 
 ## Buchungen
 

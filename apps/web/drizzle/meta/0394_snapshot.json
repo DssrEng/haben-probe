@@ -1,5 +1,5 @@
 {
-  "id": "788eeeb6-5180-473b-adbf-90a8ad6bcd8c",
+  "id": "fc57177c-1313-4302-a944-ff47c6943aaa",
   "prevId": "5c099d84-503c-4bc1-be8e-9ccf44f3202a",
   "version": "7",
   "dialect": "postgresql",
@@ -4166,6 +4166,13 @@
         },
         "ust_id": {
           "name": "ust_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "weee_nummer": {
+          "name": "weee_nummer",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -18352,84 +18359,6 @@
         "recurring_anchor_day": {
           "name": "recurring_anchor_day",
           "value": "\"recurring_invoices\".\"anchor_day\" between 1 and 31"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.reserved_ledger_accounts": {
-      "name": "reserved_ledger_accounts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "partner_name": {
-          "name": "partner_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "reserved_ledger_accounts_number": {
-          "name": "reserved_ledger_accounts_number",
-          "columns": [
-            {
-              "expression": "role",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "reserved_ledger_accounts_role": {
-          "name": "reserved_ledger_accounts_role",
-          "value": "\"reserved_ledger_accounts\".\"role\" in ('debitor', 'kreditor')"
         }
       },
       "isRLSEnabled": false
