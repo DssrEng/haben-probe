@@ -56,8 +56,8 @@ const bildAmTag = ({ guid, datum }: BildVerweis) => `${guid}|${datum}`;
 export async function sevdeskExportErgaenzung(q: Db | Tx, exp: SevExport, apiYears: readonly number[]) {
   const verweise = bildVerweise(exp, apiYears);
   const bilder: { voucherId: string; verweis: BildVerweis; file: SevExportFile }[] = [];
-  const hinweise: string[] = [];
-  if (verweise.length === 0 || !verweise.some(({ guid }) => exp.files.has(guid))) return { bilder, hinweise };
+  const hinweise = new Set<string>();
+  if (verweise.length === 0 || !verweise.some(({ guid }) => exp.files.has(guid))) return { bilder, hinweise: [] };
 
   const jeVerweis = new Map<number, Treffer[]>();
   const jeBeleg = new Map<string, Set<string>>();
@@ -84,25 +84,25 @@ export async function sevdeskExportErgaenzung(q: Db | Tx, exp: SevExport, apiYea
     const matches = jeVerweis.get(index) ?? [];
     const [treffer] = matches;
     if (!treffer) {
-      hinweise.push(`${prefix}: Kein passender API-Beleg für das Bild aus dem DATEV-Export.`);
+      hinweise.add(`${prefix}: Kein passender API-Beleg für das Bild aus dem DATEV-Export.`);
     } else if (
       matches.length > 1 ||
       jeBeleg.get(treffer.voucherId)!.size > 1 ||
       jeBild.get(bildAmTag(verweis))!.size > 1 ||
       exp.ambiguousFiles?.has(verweis.guid)
     ) {
-      hinweise.push(`${prefix}: Zuordnung mehrdeutig. Das Bild aus dem DATEV-Export wurde nicht zugeordnet.`);
+      hinweise.add(`${prefix}: Zuordnung mehrdeutig. Das Bild aus dem DATEV-Export wurde nicht zugeordnet.`);
     } else if (treffer.richtung !== verweis.richtung) {
-      hinweise.push(`${prefix}: Die Richtung des DATEV-Belegs stimmt mit dem API-Beleg nicht überein.`);
+      hinweise.add(`${prefix}: Die Richtung des DATEV-Belegs stimmt mit dem API-Beleg nicht überein.`);
     } else if (!treffer.hatDatei && !vorgesehen.has(treffer.voucherId)) {
       const typ = sniff(file.bytes);
       if (!typ || (typ.kind !== "pdf" && !typ.mimeType.startsWith("image/"))) {
-        hinweise.push(`${prefix}: Die Datei ist leer oder kein unterstütztes Belegbild.`);
+        hinweise.add(`${prefix}: Die Datei ist leer oder kein unterstütztes Belegbild.`);
         continue;
       }
       vorgesehen.add(treffer.voucherId);
       bilder.push({ voucherId: treffer.voucherId, verweis, file });
     }
   }
-  return { bilder, hinweise };
+  return { bilder, hinweise: [...hinweise] };
 }
