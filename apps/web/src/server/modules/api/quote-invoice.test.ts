@@ -166,4 +166,33 @@ describe.skipIf(!testDatabaseUrl)("REST-API POST /angebote/{id}/rechnung (Postgr
     expect((await call(await token(["angebote:entwuerfe", "rechnungen:lesen"]), `/angebote/${quote.id}/rechnung`, {})).status).toBe(403);
     expect((await rechnungen.getQuote(quote.id))!.quote).toMatchObject({ decision: null, invoiceId: null });
   });
+
+  it("legt bei gleichzeitigen Aufrufen mit derselben Referenz nur einen Entwurf an", async () => {
+    const quote = await finalQuote();
+    const reference = { externalSource: "alfcon", externalId: "auftrag-gleichzeitig" };
+    const responses = await Promise.all([1, 2, 3].map(() => call(entwuerfe, `/angebote/${quote.id}/rechnung`, reference)));
+    const bodies = await Promise.all(responses.map((r) => r.json()));
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 200, 201]);
+    expect(new Set(bodies.map((b) => b.id)).size).toBe(1);
+  });
+
+  it("lehnt Zusatzzeilen ab, mit denen der Gesamtrabatt des Angebots höher wäre als die Summe", async () => {
+    const created = await rechnungen.createQuoteDraft(actor, {
+      contactId,
+      issueDate: "2026-10-01",
+      validUntil: "2099-12-31",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      discount: { kind: "betrag", value: 10_000 },
+      lines: [line({ quantity: 1000, unitPrice: 100_000 })],
+    });
+    const quote = await rechnungen.finalizeQuote(actor, created.id);
+    const response = await call(entwuerfe, `/angebote/${quote.id}/rechnung`, {
+      lines: [{ description: "Rücknahme Altgerät", quantity: 1000, unit: "Stk.", unitPrice: -95_000, taxRate: 1900 }],
+    });
+    expect(response.status).toBe(422);
+    expect((await response.json()).error.message).toContain("Gesamtrabatt");
+    expect((await rechnungen.getQuote(quote.id))!.quote).toMatchObject({ invoiceId: null });
+  });
 });
