@@ -39,6 +39,13 @@ Die Schriften stehen in `--sans` und `--mono`, die einheitliche Höhe von Eingab
 
 Beträge und Kennzahlen stehen in `--sans` mit gleich breiten Ziffern (`font-variant-numeric: tabular-nums`), damit sie bündig untereinander stehen: in Tabellen `.num`, im Fließtext `.amount`. Ein negativer Saldo oder Stand (Konto, Liquiditätsvorschau) steht in `.betrag-negativ`, der Farbe für Gefahr; positive Salden bleiben in der Schrift, eine eigene Klasse dafür gibt es nicht. Umsätze und Buchungen mit Minus bleiben schwarz: Eine Ausgabe ist kein Problem. `--mono` bleibt für Kennungen und Code wie IBAN, Token, Kennzahlen der Formulare und Eingaben, deren Zeichen man einzeln prüft.
 
+## Sprache und Umfang
+
+1. **Klartext zuerst.** Ein Hinweis nennt erst die Folge im Alltag, dann Fachbegriff, Paragraf oder den Link zur Doku. Kein Hinweis beginnt mit einem Paragrafen, und ein Fachbegriff ist beim ersten Auftreten erklärt. Vorbild ist „Senden ist noch nicht eingerichtet“ (`EricHinweis`, siehe Karten).
+2. **Seltenes eingeklappt.** Regel und Baustein `EinklappAbschnitt`: Felder.
+3. **Ein nächster Schritt je Seite.** Leerzustände: Seitenkopf, Absatz „Eine leere Liste …“.
+4. **Gleiche Muster an gleicher Stelle.** Eyebrow aus `menueGruppe`, Kopf und Leerzustand stehen unter Seitenkopf, die Filterleiste unter Filter über Listen.
+
 ## Komponenten
 
 ### Knöpfe
@@ -155,6 +162,8 @@ Die Gruppe **Aktionen** ([Suchen](docs/suche.md#aktionen), `lib/aktionen.ts`) st
 ### Kennzahlen
 
 Die Kennzahlenreihe zeigt nur Zahlen, unter dem Wert klein eine Zeile Auskunft. Bei den Quoten der BWA (`BwaKennzahlen.tsx`) sagt sie, was durch was geteilt ist; mit Vergleich steht darüber der Wert im Vergleichszeitraum.
+
+Auf Auswertungen steht das Ergebnis in einem Satz über der Reihe (`.ergebnis-satz`). Einnahmen und Ausgaben stehen netto, die Gewinn-Karte nennt die Bruttosummen, aus denen sie sich ergibt; brutto steht nicht gleichrangig daneben.
 
 Auf der Übersicht steht „Zu erledigen“ vor der Reihe: Fristen der nächsten zwei Wochen zuerst (auch überfällige), die früheste vorn; eine überfällige Frist der Seite Fristen steht mit ihrem Titel und führt zu ihrer Seite, mehrere sind ein Eintrag „n Fristen überfällig“ mit der ältesten und Link auf `/fristen`, dann Warnung vor Hinweis vor Anstehendem; offen stehen die drei dringendsten, der Rest zugeklappt unter „Weitere (n)“. Die Reihe entfällt, solange keine Zahlen da sind (`ohneKennzahlen`). Fehlt „Letzte Voranmeldungen“, nimmt „Letzte Rechnungen“ die ganze Breite (`.uebersicht-listen`).
 
