@@ -61,7 +61,7 @@ Die Kürzel wirken nicht, solange der Fokus in einem Eingabefeld steht; nur `Str
 
 ## PDFs
 
-Rechnungen, Angebote, Mahnungen und die übrigen PDFs aus Haben sind getaggt: Ein Screenreader liest Tabellen als Tabellen, findet den Titel („Rechnung“, „Mahnung“ …) als Überschrift und nennt beim Logo den Namen deiner Firma. Briefpapier, Falzmarken und den Entwurfsvermerk überspringt er. Manche PDF-Programme zeigen im Fenstertitel noch den Dateinamen statt des Titels. Ein [eigenes Layout](belegvorlagen.md) bestimmt das alles selbst. `packages/dokumente/src/barrierefreiheit.test.ts` prüft Überschrift und Alternativtexte an jedem eingebauten Layout.
+Rechnungen, Angebote, Mahnungen und die übrigen PDFs, die Haben selbst setzt, sind getaggt (nicht das Übermittlungsprotokoll von ELSTER, das erzeugt ERiC): Ein Screenreader liest Tabellen als Tabellen, findet den Titel („Rechnung“, „Mahnung“ …) als Überschrift und nennt beim Logo den Namen deiner Firma. Briefpapier, Falzmarken und den Entwurfsvermerk überspringt er. Manche PDF-Programme zeigen im Fenstertitel noch den Dateinamen statt des Titels. Ein [eigenes Layout](belegvorlagen.md) bestimmt das alles selbst. `packages/dokumente/src/barrierefreiheit.test.ts` prüft Überschrift und Alternativtexte an jedem eingebauten Layout.
 
 ## Wie das geprüft wird
 
