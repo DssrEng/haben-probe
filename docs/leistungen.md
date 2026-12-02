@@ -64,7 +64,7 @@ In Haben zeigen der Entwurf und die festgeschriebene Rechnung unter **Enthaltene
 
 ### Stundennachweis
 
-Beim Festschreiben hängt Haben den Stundennachweis als PDF an die Rechnung (`Stundennachweis-<Rechnungsnummer>.pdf`, auf Englisch `Timesheet-…`): je Eintrag Datum, Projekt, Tätigkeit und abrechenbare Dauer, darunter die Summe in Stunden und Minuten und als Menge wie in der Position; bei verschiedenen Stundensätzen auch Satz und Summe je Satz. Kopf mit Rechnungsnummer, Kunde und Leistungszeitraum, Logo und Fuß wie auf der Rechnung, in ihrer Sprache. Er steht danach unter **Anhänge**, gesperrt wie die Rechnung, und beim Versand wählst du wie bei jedem [Anhang](rechnungen.md#zusätzliche-anhänge), ob er mitgeht.
+Beim Festschreiben hängt Haben den Stundennachweis als PDF an die Rechnung (`Stundennachweis-<Rechnungsnummer>.pdf`, auf Englisch `Timesheet-…`): je Eintrag Datum, Projekt, Tätigkeit und abrechenbare Dauer, darunter die Summe in Stunden und Minuten und als Menge wie in der Position; bei verschiedenen Stundensätzen auch Satz und Summe je Satz. Kopf mit Rechnungsnummer, Kunde und Leistungszeitraum, in der Sprache der Rechnung. Logo, Schrift, Farbe und Fußzeile kommen aus der [Beleggestaltung](beleggestaltung.md), Briefpapier und Layout der Rechnung nicht. Er steht danach unter **Anhänge**, gesperrt wie die Rechnung, und beim Versand wählst du wie bei jedem [Anhang](rechnungen.md#zusätzliche-anhänge), ob er mitgeht.
 
 Festschreiben geht nicht, solange Stunden oder Satz einer Position nicht mehr zu den Einträgen passen, etwa nach einer Änderung im Entwurf, oder schon zehn Anhänge an der Rechnung hängen. Eine Rechnungskorrektur übernimmt den Nachweis mit den übrigen Anhängen.
 
