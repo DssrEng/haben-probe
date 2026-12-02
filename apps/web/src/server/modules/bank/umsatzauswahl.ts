@@ -12,6 +12,7 @@ import {
   suggestMatches,
   zahlungsReferenz,
 } from "@haben/core";
+import { paypalKundenzahlungsart } from "@haben/import";
 import { db } from "../../db/index.ts";
 import { lstaZahlbetraege } from "../lohn/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -57,14 +58,15 @@ function bestaetigungFuer(
     // Zahlungseingänge beim Zahlungsdienstleister nur bei voller Übereinstimmung. Eine separate Gebühr bleibt offen.
     if (match.amount !== amount || match.skonto || match.exchangeDifference) return null;
     if (zahlungsdienstleister && amount > 0) {
+      const art = row.type ?? "";
       // Neben dem exakten Betrag muss noch ein Merkmal des Vorschlags passen, etwa die Bestellnummer.
       // Gebühren, Geldtransit und Rückbuchungen bleiben auch bei passender Referenz in der Detailansicht.
       if (
         match.item.open !== amount ||
         !ganzOffen(row) ||
         match.reasons.length < 2 ||
-        !DIENSTLEISTER_KUNDENZAHLUNG.test(row.type ?? "") ||
-        DIENSTLEISTER_KEINE_KUNDENZAHLUNG.test(row.type ?? "") ||
+        !(paypalKundenzahlungsart(art) ?? DIENSTLEISTER_KUNDENZAHLUNG.test(art)) ||
+        DIENSTLEISTER_KEINE_KUNDENZAHLUNG.test(art) ||
         ETSY_ALTE_GUTHABENBEWEGUNG.test(row.purpose) ||
         zahlungsReferenz(row.bankReference)
       )

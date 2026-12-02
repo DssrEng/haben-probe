@@ -64,6 +64,15 @@ const CODES: Record<string, [MovementKind, string]> = {
   T1900: ["adjustment", "General account correction"],
 };
 
+/** Beschreibungen nativer Umsätze nach T-Code. T0014 ist ein Bonus und keine Kundenzahlung. */
+const KUNDENZAHLUNGSART = new Map(
+  Object.entries(CODES).map(([code, [kind, beschreibung]]) => [beschreibung.toLowerCase(), kind === "payment" && code !== "T0014"] as const),
+);
+
+export function paypalKundenzahlungsart(art: string): boolean | undefined {
+  return KUNDENZAHLUNGSART.get(art.toLowerCase());
+}
+
 /** Bei diesen Arten steht PayPal selbst auf der Gegenseite */
 const PAYPAL_IST_GEGENPARTEI = new Set<MovementKind>(["payout", "fee"]);
 

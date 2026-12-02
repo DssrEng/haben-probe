@@ -327,6 +327,156 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge bestätigen: Rechnung, Beleg, ein
     expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id, type: "document", open: 699 }));
   });
 
+  it("PayPal-Cashback bleibt trotz betragsgleichem Beleg offen", async () => {
+    await firma("SKR03", "soll");
+    folge++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, folge % 256, 37]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: "gutschrift.jpg" });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Codewerk Lizenzen GmbH",
+      supplierUstId: "",
+      invoiceNumber: "GS-2026-04",
+      documentDate: "2026-02-12",
+      dueDate: null,
+      category: "software",
+      payment: "bank",
+      note: "",
+      erstattetBezahltes: true,
+      amounts: [{ taxRate: 1900, net: -587, tax: -112 }],
+    });
+    await documents.bookDocument(actor, id);
+    expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id, type: "document", open: 699 }));
+
+    const konto = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+    const { classify, paypalBatch, paypalStatement, paypalEventOf } = await import("@haben/import");
+    const { withActor } = await import("../../db/actor.ts");
+    const klassifiziert = classify(
+      [
+        {
+          id: "3CC00000CC0000003",
+          eventCode: "T0014",
+          initiated: "2026-02-12T09:14:02+01:00",
+          status: "S",
+          amount: 699,
+          currency: "EUR",
+          fee: 0,
+          feeCurrency: null,
+        },
+      ],
+      { dateFrom: "2026-02-12", dateTo: "2026-02-12", zone: "Europe/Berlin" },
+    );
+    const batch = paypalBatch({
+      externalAccountId: "PAYPALTEST",
+      classified: klassifiziert,
+      dateFrom: "2026-02-12",
+      dateTo: "2026-02-12",
+      fetchedAt: "2026-02-13T16:00:00+01:00",
+      fetchId: "cashback",
+    });
+    const statement = paypalStatement(klassifiziert.entries);
+    expect(
+      await withActor(actor, (tx) =>
+        bank.storeBatch(
+          tx,
+          {
+            batch,
+            statement,
+            eventOf: paypalEventOf(new Set(batch.movements.map(bank.eventKey))),
+            binding: { provider: "paypal", externalAccountId: "PAYPALTEST", accountKind: "psp" },
+            source: { filename: "PayPal Abruf", sha256: "cashback" },
+          },
+          konto.id,
+        ),
+      ),
+    ).toMatchObject({ added: 1 });
+    const zweck = "Rebate payment or cash back with a payment · 3CC00000CC0000003";
+
+    await expect(bestaetigen.bestaetigeVorschlaege(actor, [await idVon(zweck)])).rejects.toThrow(/nichts gebucht/);
+    expect(await vorschlag(zweck)).toBeNull();
+    expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id, type: "document", open: 699 }));
+  });
+
+  it.each([
+    ["T0003", "Preapproved payment from a user for a recurring bill"],
+    ["T0022", "PayPal Seller Profiles"],
+  ])("PayPal-API bestätigt die passende Kundenbewegung %s", async (eventCode, type) => {
+    await firma("SKR03", "soll");
+    const kunde = await contacts.createContact(actor, {
+      kundennummer: "",
+      name: "Nordwerk Software GmbH",
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "buchhaltung@nordwerk.example",
+      ustId: "",
+      iban: CUSTOMER_IBAN,
+      leitwegId: "",
+      defaultFormat: null,
+    });
+
+    const draft = await invoices.createDraft(actor, {
+      ...(await invoices.newDraftDefaults("2026-09-25")),
+      contactId: kunde.id,
+      format: "zugferd",
+      lines: [{ description: "Leistungen September", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 }],
+    });
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    if (!rechnung.number) throw new Error("Die Testrechnung hat keine Rechnungsnummer.");
+    const konto = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+    const { classify, paypalBatch, paypalStatement, paypalEventOf } = await import("@haben/import");
+    const { withActor } = await import("../../db/actor.ts");
+    const klassifiziert = classify(
+      [
+        {
+          id: "3CC00000CC0000003",
+          eventCode,
+          initiated: "2026-10-12T09:14:02+01:00",
+          status: "S",
+          amount: 119_000,
+          currency: "EUR",
+          fee: -2_000,
+          feeCurrency: "EUR",
+          invoiceId: rechnung.number,
+          payerName: "Nordwerk Software GmbH",
+        },
+      ],
+      { dateFrom: "2026-10-12", dateTo: "2026-10-12", zone: "Europe/Berlin" },
+    );
+    const batch = paypalBatch({
+      externalAccountId: `PAYPAL${eventCode}`,
+      classified: klassifiziert,
+      dateFrom: "2026-10-12",
+      dateTo: "2026-10-12",
+      fetchedAt: "2026-10-13T16:00:00+01:00",
+      fetchId: "recurring",
+    });
+    const statement = paypalStatement(klassifiziert.entries);
+    expect(
+      await withActor(actor, (tx) =>
+        bank.storeBatch(
+          tx,
+          {
+            batch,
+            statement,
+            eventOf: paypalEventOf(new Set(batch.movements.map(bank.eventKey))),
+            binding: { provider: "paypal", externalAccountId: `PAYPAL${eventCode}`, accountKind: "psp" },
+            source: { filename: "PayPal Abruf", sha256: "recurring" },
+          },
+          konto.id,
+        ),
+      ),
+    ).toMatchObject({ added: 2 });
+
+    const zweck = `${type} · ${rechnung.number} · 3CC00000CC0000003`;
+    const id = await idVon(zweck);
+    expect((await bank.transactionDetail(id))?.suggestions).toContainEqual(
+      expect.objectContaining({ item: expect.objectContaining({ id: rechnung.id }), amount: 119_000 }),
+    );
+    await bestaetigen.bestaetigeVorschlaege(actor, [id]);
+    expect((await invoices.listInvoices("2026-12-31")).find((i) => i.id === rechnung.id)?.open).toBe(0);
+  });
+
   it("Etsy-Guthabenausgleich bleibt trotz betragsgleichem Beleg offen", async () => {
     await firma("SKR03", "soll");
     folge++;
