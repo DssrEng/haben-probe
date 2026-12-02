@@ -28,6 +28,17 @@ describe("Zeilen des Editors (#2259)", () => {
     ).toEqual([null, "anfang", "mitte", "mitte", "ende", null, "anfang", "mitte", "ende"]);
   });
 
+  it("schließt den Rahmen auch um eine Gruppe, die beim Ziehen an der Überschrift ein einziger Block ist (#2343)", () => {
+    const zeilen = zeilenAus(beispiel);
+    // Beim Ziehen an einer Überschrift sind die Blöcke die Einheiten (useSortableList, einheiten): je Gruppe ein Block
+    const { einheiten } = einheitenAus(
+      zeilen,
+      listBlocks(zeilen.length, () => false),
+    );
+    // Anfahrt | #Website Konzept Design = | Reisekosten | #Hosting Server Wartung: Rahmen oben und unten zu
+    expect(gruppenLagen(zeilen, einheiten)).toEqual([null, "ganz", null, "ganz"]);
+  });
+
   it("eine Überschrift an einer Alternative beginnt keine Gruppe, wie bei den Nummern (2.1a)", () => {
     // Website: Konzept, Design (Alternative mit eigener Überschrift) + Zwischensumme | Reisekosten
     const lines = [pos("Konzept", "Website"), { ...pos("Design", "Premium", true), kind: "alternative" }, pos("Reisekosten")];
