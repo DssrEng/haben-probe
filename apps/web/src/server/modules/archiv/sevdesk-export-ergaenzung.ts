@@ -1,9 +1,11 @@
-import type { SevExport, SevExportFile } from "@haben/import";
+import { archiveVoucherOf, type SevExport, type SevExportFile } from "@haben/import";
 import { sql } from "drizzle-orm";
 import { db, type Db, type Tx } from "../../db/index.ts";
+import { sniff } from "../../storage.ts";
 import { datevVoucherNumberMatches } from "./datev-belegnummer.ts";
 
-type BildVerweis = { nummer: string; datum: string; guid: string };
+type Richtung = "einnahme" | "ausgabe";
+type BildVerweis = { nummer: string; datum: string; guid: string; richtung: Richtung };
 const MAX_HINWEISE = 50;
 
 export function sevdeskExportHinweise(exportHinweise: string[], ergaenzung: string[]) {
@@ -11,7 +13,7 @@ export function sevdeskExportHinweise(exportHinweise: string[], ergaenzung: stri
   return { hints: [...ergaenzung, ...exportHinweise].slice(0, MAX_HINWEISE), hintCount: ergaenzung.length + exportHinweise.length };
 }
 
-type Treffer = { index: number; voucherId: string; hatDatei: boolean };
+type Treffer = { index: number; voucherId: string; hatDatei: boolean; richtung: Richtung };
 
 export async function sevdeskApiYears(q: Db | Tx = db): Promise<number[]> {
   const rows = await q.execute<{ year: number }>(
@@ -25,10 +27,11 @@ function bildVerweise(exp: SevExport, apiYears: readonly number[]) {
   const verweise = new Map<string, BildVerweis>();
   for (const voucher of exp.vouchers) {
     if (!voucher.guid) continue;
+    const { direction: richtung } = archiveVoucherOf(exp, voucher);
     for (const { booking } of voucher.lines) {
       // Eine GUID kann bei wiederkehrenden Belegen an mehreren Monatsdaten vorkommen. Maßgeblich ist die Belegzeile.
       if (!booking.voucherField1.trim() || !jahre.has(Number(booking.date.slice(0, 4))) || !/^BEDI\s+"/i.test(booking.documentLink)) continue;
-      const verweis = { nummer: booking.voucherField1, datum: booking.date, guid: voucher.guid };
+      const verweis = { nummer: booking.voucherField1, datum: booking.date, guid: voucher.guid, richtung };
       verweise.set(JSON.stringify(verweis), verweis);
     }
   }
@@ -38,7 +41,7 @@ function bildVerweise(exp: SevExport, apiYears: readonly number[]) {
 async function apiTreffer(q: Db | Tx, verweise: readonly BildVerweis[]) {
   const eingabe = verweise.map(({ nummer, datum }, index) => ({ index, nummer, datum }));
   return q.execute<Treffer>(sql`
-    select e.index, v.id as "voucherId", exists (
+    select e.index, v.id as "voucherId", v.direction as richtung, exists (
       select 1 from lexoffice_voucher_files f where f.voucher_id = v.id
     ) as "hatDatei"
     from jsonb_to_recordset(${JSON.stringify(eingabe)}::jsonb) as e(index integer, datum date, nummer text)
@@ -88,7 +91,14 @@ export async function sevdeskExportErgaenzung(q: Db | Tx, exp: SevExport, apiYea
       exp.ambiguousFiles?.has(verweis.guid)
     ) {
       hinweise.push(`${prefix}: Zuordnung mehrdeutig. Das Bild aus dem DATEV-Export wurde nicht zugeordnet.`);
+    } else if (treffer.richtung !== verweis.richtung) {
+      hinweise.push(`${prefix}: Die Richtung des DATEV-Belegs stimmt mit dem API-Beleg nicht überein.`);
     } else if (!treffer.hatDatei && !vorgesehen.has(treffer.voucherId)) {
+      const typ = sniff(file.bytes);
+      if (!typ || (typ.kind !== "pdf" && !typ.mimeType.startsWith("image/"))) {
+        hinweise.push(`${prefix}: Die Datei ist leer oder kein unterstütztes Belegbild.`);
+        continue;
+      }
       vorgesehen.add(treffer.voucherId);
       bilder.push({ voucherId: treffer.voucherId, verweis, file });
     }

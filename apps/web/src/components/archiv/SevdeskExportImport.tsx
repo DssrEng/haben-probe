@@ -216,7 +216,11 @@ function Facts({ analysis }: { analysis: Analysis }) {
           </li>
         )}
         {(analysis.ergaenzteApiDateien ?? 0) > 0 && (
-          <li>{analysis.ergaenzteApiDateien} Belegbilder aus dem DATEV-Export werden an vorhandene API-Belege angehängt.</li>
+          <li>
+            {analysis.ergaenzteApiDateien === 1
+              ? "Ein Belegbild aus dem DATEV-Export wird an einen vorhandenen API-Beleg angehängt."
+              : `${analysis.ergaenzteApiDateien} Belegbilder aus dem DATEV-Export werden an vorhandene API-Belege angehängt.`}
+          </li>
         )}
         {analysis.otherAccounts > 0 && (
           <li>{analysis.otherAccounts} Belege auf Konten wie Darlehen, Privat, Steuern oder Zinsen; sie zählen nicht als Einnahme oder Ausgabe.</li>
@@ -258,9 +262,11 @@ function RunState({ run, onCancel, busy }: { run: Run; onCancel: () => void; bus
           {run.sevdeskExport.note}
         </p>
       )}
-      {(run.sevdeskExport?.ergaenzteApiDateien ?? 0) > 0 && (
+      {run.status === "fertig" && (run.sevdeskExport?.ergaenzteApiDateien ?? 0) > 0 && (
         <p className="small muted" style={{ margin: 0 }}>
-          {run.sevdeskExport?.ergaenzteApiDateien} Belegbilder aus dem DATEV-Export wurden an vorhandene API-Belege angehängt.
+          {run.sevdeskExport?.ergaenzteApiDateien === 1
+            ? "Ein Belegbild aus dem DATEV-Export wurde an einen vorhandenen API-Beleg angehängt."
+            : `${run.sevdeskExport?.ergaenzteApiDateien} Belegbilder aus dem DATEV-Export wurden an vorhandene API-Belege angehängt.`}
         </p>
       )}
       {run.status === "fertig" && run.sevdeskExport && <ExportHinweise analysis={run.sevdeskExport} />}

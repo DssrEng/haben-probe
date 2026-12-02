@@ -179,6 +179,16 @@ export async function startSevdeskExportImport(actor: string, options: { wait?: 
   const job = withActor(actor, (tx) => runSevdeskExportImport(tx, actor, id, upload, progress, () => cancelledSevdeskExport.has(id)))
     .then(() => finish(id, progress, "fertig", null))
     .catch((error: unknown) => {
+      // Datenbankänderungen im Lauf wurden zurückgerollt. Hinweise bleiben für die Diagnose sichtbar.
+      progress.imported = 0;
+      progress.skipped = 0;
+      progress.files = 0;
+      if (progress.sevdeskExport) {
+        progress.sevdeskExport.ergaenzteApiDateien = 0;
+        delete progress.sevdeskExport.archivedFileId;
+        delete progress.sevdeskExport.stackFileIds;
+        delete progress.sevdeskExport.note;
+      }
       const stopped = cancelledSevdeskExport.has(id);
       return finish(id, progress, stopped ? "abgebrochen" : "fehler", stopped ? "Abgebrochen." : progressMessage(error));
     })
