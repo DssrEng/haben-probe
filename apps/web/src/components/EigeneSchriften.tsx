@@ -37,7 +37,7 @@ export function EigeneSchriften({ fonts }: { fonts: FontRow[] }) {
       <h3 id="eigene-schriften-heading">Eigene Schriften</h3>
       <p className="small muted" style={{ margin: "0 0 8px" }}>
         Für eigene Layouts: je Schnitt eine OTF- oder TTF-Datei. Im Layout nennst du die Familie, etwa <code>#set text(font: "Hausschrift")</code>. Haben bettet
-        die Schrift in jedes PDF ein.
+        die Schrift in jedes PDF ein, das sie verwendet.
       </p>
       <FontList fonts={fonts} />
       <FontUpload />
@@ -185,7 +185,11 @@ function FontUpload() {
         Schriften hochladen
       </h4>
       <div className="form-grid">
-        <Field label="Schriftdateien" hint=".otf oder .ttf, je Datei bis 5 MB; alle Schnitte auf einmal" error={error("file")}>
+        <Field
+          label="Schriftdateien"
+          hint=".otf oder .ttf, je Datei bis 5 MB, zusammen bis 20 Dateien und 50 MB; alle Schnitte auf einmal"
+          error={error("file")}
+        >
           {(control) => (
             <FilePicker
               key={saved}

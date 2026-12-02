@@ -10,7 +10,7 @@ import { createCompiler } from "./typst-compiler.ts";
 let current: { key: string; typst: NodeCompiler } | undefined;
 /**
  * Eigene Schriften (#1376), die der Prozess schon bekommen hat; danach schickt render-client.ts nur noch sha256.
- * ponytail: wächst bis zum Ende des Prozesses (Leerlauf nach 5 Minuten), gelöschte Schriften bleiben bis dahin.
+ * Die Liste wächst bis zum Ende des Prozesses (Leerlauf nach 5 Minuten), gelöschte Schriften bleiben bis dahin.
  */
 const fonts = new Map<string, Buffer>();
 

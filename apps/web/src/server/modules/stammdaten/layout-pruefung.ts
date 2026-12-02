@@ -110,7 +110,7 @@ const probeLetterhead: Letterhead = { logo: { data: BEISPIEL_PNG, format: "png" 
 
 /**
  * Schriftfamilien, die das Layout nennt, die Haben aber nicht hat (#1376), aus den Warnungen von Typst beim ersten Beispiel
- * seiner Art. ponytail: nur Code, den dieses Beispiel ausführt; eine Schrift nur für Gutschriften fällt erst dort auf.
+ * seiner Art. Das erfasst nur Code, den dieses Beispiel ausführt; eine Schrift nur für Gutschriften fällt erst dort auf.
  */
 export async function fehlendeSchriften(
   layout: { id: string; source: string; art: "beleg" | "mahnung" },

@@ -63,7 +63,7 @@ const SUFFIXES = [
 ];
 
 /**
- * Familie aus Name-ID 1 ohne angehängte Stilwörter, Zeile für Zeile wie typographic_family in Typst 0.14.2. ponytail:
+ * Familie aus Name-ID 1 ohne angehängte Stilwörter, Zeile für Zeile wie typographic_family in Typst 0.14.2, aber
  * ohne Typsts Ausnahmen je PostScript-Name (font/exceptions.rs: Noto, Latin Modern, New Computer Modern und einige
  * mehr); stimmt der Name dort nicht, meldet ihn der Hinweis auf fehlende Schriften
  */

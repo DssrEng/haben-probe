@@ -104,10 +104,23 @@ describe.skipIf(!testDatabaseUrl || !hasPoppler)("Eigene Schriften (Postgres)", 
       ).resolves.toMatchObject({ missingFonts: [] });
   }, 60_000);
 
-  it("lehnt die Schrift nach der 40. Datei ab", async () => {
+  it("lehnt die Schrift nach der 20. Datei ab", async () => {
     // Verschiedene Dateien: fsType in den reservierten Bits 4 bis 7 und 10 bis 15 ändert nur den SHA-256
     for (let i = 0; i < schriften.MAX_FONTS; i++) await hochladen(testschrift({ fsType: (i % 16) * 0x10 + Math.floor(i / 16) * 0x400 }), `s${i}.ttf`);
-    await expect(hochladen(testschrift({ fsType: 0xfc00 }), "zu-viel.ttf")).rejects.toThrow(/höchstens 40 Schriftdateien/);
+    await expect(hochladen(testschrift({ fsType: 0xfc00 }), "zu-viel.ttf")).rejects.toThrow(/höchstens 20 Schriftdateien/);
     expect(await schriften.listFonts()).toHaveLength(schriften.MAX_FONTS);
   }, 60_000);
+
+  it("lehnt die Schrift ab, mit der alle zusammen mehr als 50 MB wären", async () => {
+    // Nullen hinter den Tabellen stören den Parser nicht; zehn Dateien knapp unter 5 MB sind fast 50 MB
+    const gross = (i: number) => {
+      const kern = testschrift({ fsType: i * 0x10 });
+      const datei = new Uint8Array(schriften.MAX_FONT_BYTES - 1024);
+      datei.set(kern);
+      return datei;
+    };
+    for (let i = 0; i < 10; i++) await hochladen(gross(i), `g${i}.ttf`);
+    await expect(hochladen(gross(10), "zu-gross.ttf")).rejects.toThrow(/zusammen dürfen höchstens 50 MB/);
+    expect(await schriften.listFonts()).toHaveLength(10);
+  }, 120_000);
 });

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { SchriftFehler, schriftInfo } from "@haben/dokumente";
 import type { RenderFont } from "@haben/dokumente";
-import { asc, count, eq } from "drizzle-orm";
+import { asc, count, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -18,7 +18,9 @@ import { fehlendeSchriften } from "./layout-pruefung.ts";
 export class SchriftError extends UserError {}
 
 export const MAX_FONT_BYTES = 5 * 1024 * 1024;
-export const MAX_FONTS = 40;
+export const MAX_FONTS = 20;
+/** Alle zusammen: Der Render-Prozess hält jede Datei als Base64 im Speicher (fontsForRender) */
+export const MAX_FONTS_TOTAL_BYTES = 50 * 1024 * 1024;
 
 export interface CustomFont {
   id: string;
@@ -77,8 +79,12 @@ export async function putFont(tx: Tx, { filename, data }: FontUpload): Promise<C
   const sha256 = createHash("sha256").update(data).digest("hex");
   const [doppelt] = await tx.select({ id: schema.customFonts.id }).from(schema.customFonts).where(eq(schema.customFonts.sha256, sha256));
   if (doppelt) throw new SchriftError(`Diese Datei ist schon hochgeladen (${info.family} ${info.style}).`);
-  const [{ anzahl }] = (await tx.select({ anzahl: count() }).from(schema.customFonts)) as [{ anzahl: number }];
+  const [{ anzahl, bytes }] = (await tx
+    .select({ anzahl: count(), bytes: sql<number>`coalesce(sum(octet_length(${schema.customFonts.font})), 0)::int` })
+    .from(schema.customFonts)) as [{ anzahl: number; bytes: number }];
   if (anzahl >= MAX_FONTS) throw new SchriftError(`Es gehen höchstens ${MAX_FONTS} Schriftdateien. Lösche eine, die kein Layout mehr braucht.`);
+  if (bytes + data.length > MAX_FONTS_TOTAL_BYTES)
+    throw new SchriftError("Alle Schriften zusammen dürfen höchstens 50 MB groß sein. Lösche eine, die kein Layout mehr braucht.");
   const [row] = await tx
     .insert(schema.customFonts)
     .values({ ...info, filename: filename.slice(0, 200), font: Buffer.from(data), sha256 })
