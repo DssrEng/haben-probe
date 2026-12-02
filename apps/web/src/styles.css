@@ -1373,6 +1373,10 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
   .line-row.with-discount > .line-actions { grid-column: 1 / -1; }
   .line-row > .line-subtotal { padding-right: 0; padding-left: 0; }
   .line-row.line-alternative { margin-left: 16px; }
+  /* Am Handy weniger Innenabstand, damit die Bezeichnung in Fläche und Rahmen lesbar breit bleibt */
+  .line-row:not(.head, .line-group-head, .line-subtotal-row) { padding: 8px; }
+  .sortable-block.gruppe { padding-inline: 6px; }
+  .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 8px; }
   .line-row:is(.line-optional, .line-alternative) > .line-net, .line-not-in-total { text-align: left; }
   .line-add-alternative { margin-left: 16px; }
   .line-row > .line-title, .line-row > .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) 6.5em minmax(0, 1fr); }
