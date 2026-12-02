@@ -15,6 +15,7 @@ export {
   deleteDocument,
   DocumentError,
   documentFileProblem,
+  extractedAt,
   documentInputSchema,
   getDocument,
   inputTaxForPeriod,
@@ -29,6 +30,7 @@ export { zeigtZahlungen } from "./zahlungen-karte.ts";
 export { duplicateDocument } from "./duplizieren.ts";
 export { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
 export { documentIdsByText, searchBelege, searchDocuments, type DocumentHit, type RecurringDocumentHit } from "./search.ts";
+export { keinBelegLautKi } from "./kein-beleg.ts";
 export { type Lieferant, supplierCategory, supplierPayment } from "./vorschlaege.ts";
 export {
   cancelDocument,

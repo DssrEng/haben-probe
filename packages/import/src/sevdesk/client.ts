@@ -1,6 +1,10 @@
 import { z } from "zod";
-import { parseContentDispositionFilename } from "../lexoffice/client.ts";
+import { parseContentDispositionFilename } from "../dateiname.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
+import { DATEV_EXPORT_QUERY } from "./datev-auftrag.ts";
+import { DATEV_EXPORT_MAX_BYTES, downloadDatevExport } from "./datev-download.ts";
+import { SevdeskApiError } from "./error.ts";
+import { byParent } from "./nach-beleg.ts";
 import {
   listSchema,
   sevAccountingTypeSchema,
@@ -47,26 +51,27 @@ import {
   type SevVoucher,
   type SevVoucherPos,
 } from "./types.ts";
+import {
+  sevContactCustomFieldSchema,
+  sevContactCustomFieldSettingSchema,
+  sevFeedSchema,
+  sevTagRelationSchema,
+  sevTagSchema,
+  type SevContactCustomField,
+  type SevContactCustomFieldSetting,
+  type SevFeed,
+  type SevTag,
+  type SevTagRelation,
+} from "./types-zusatzdaten.ts";
+import { type SevAccountingContact, sevAccountingContactSchema } from "./personenkonten.ts";
+
+export { SevdeskApiError };
 
 export const SEVDESK_DEFAULT_BASE_URL = "https://my.sevdesk.de/api/v1";
 
 const PAGE_SIZE = 100;
 /** Schutz gegen eine Endlosschleife, falls die API immer volle Seiten liefert. */
 const MAX_PAGES = 10_000;
-
-/** Fehler beim Zugriff auf die sevDesk-API (HTTP-Fehler, Netzwerk, unerwartete Antwort). */
-export class SevdeskApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern. Bei Schemafehlern der (erfolgreiche) Status der Antwort. */
-  readonly status: number;
-  /** Angefragter Pfad relativ zur Basis-URL, z. B. "/Invoice/…" */
-  readonly path: string;
-  constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.name = "SevdeskApiError";
-    this.status = status;
-    this.path = path;
-  }
-}
 
 export interface SevdeskClientOptions {
   apiKey: string;
@@ -132,6 +137,11 @@ export class SevdeskClient {
     return this.#pages("/Contact", { depth: "1" }, sevContactSchema);
   }
 
+  /** Debitor- und Kreditornummern der Kontakte (DATEV-Personenkonten), auch zu gelöschten Kontakten */
+  accountingContacts(): AsyncGenerator<SevAccountingContact> {
+    return this.#pages("/AccountingContact", {}, sevAccountingContactSchema);
+  }
+
   /** Alle Adressen; mit dem Land samt ISO-Code. */
   contactAddresses(): AsyncGenerator<SevContactAddress> {
     return this.#pages("/ContactAddress", { embed: "country" }, sevContactAddressSchema);
@@ -193,6 +203,20 @@ export class SevdeskClient {
   }
 
   /**
+   * Stand eines Zahlungskontos am Ende des Tages: die Summe aller Umsätze, die sevDesk kennt, gleich welcher Status. Kein
+   * Kontostand der Bank, wenn sevDesk frühe Umsätze nicht kennt (OpenAPI getBalanceAtDate; im Konto belegt, test-fixtures).
+   * sevDesk liefert Text ohne Nullen am Ende („-23.8“, „0“).
+   */
+  async balanceAtDate(checkAccountId: string, date: string): Promise<string> {
+    const data = await this.#json(
+      `/CheckAccount/${enc(checkAccountId)}/getBalanceAtDate`,
+      { date },
+      z.looseObject({ objects: z.union([z.string(), z.number()]) }),
+    );
+    return String(data.objects);
+  }
+
+  /**
    * Alle Bankumsätze aller Zahlungskonten, auch die ohne Zuordnung zu einem Beleg (offen, privat, Umbuchung). Ohne Filter
    * liefert sevDesk jeden Umsatz einmal (Version 1.0 belegt, test-fixtures/sevdesk).
    */
@@ -232,6 +256,31 @@ export class SevdeskClient {
     return this.#pages("/Unity", {}, sevUnitySchema);
   }
 
+  /** Tags; welche an welchem Objekt hängen, liefert tagRelations() */
+  tags(): AsyncGenerator<SevTag> {
+    return this.#pages("/Tag", {}, sevTagSchema);
+  }
+
+  /** Zuordnungen von Tags an Objekte, ohne embed: mit embed=tag,object bricht sevDesk an einem gelöschten Beleg mit 404 ab */
+  tagRelations(): AsyncGenerator<SevTagRelation> {
+    return this.#pages("/TagRelation", {}, sevTagRelationSchema);
+  }
+
+  /** Werte eigener Kontaktfelder */
+  contactCustomFields(): AsyncGenerator<SevContactCustomField> {
+    return this.#pages("/ContactCustomField", {}, sevContactCustomFieldSchema);
+  }
+
+  /** Eigene Kontaktfelder: Name und Beschreibung */
+  contactCustomFieldSettings(): AsyncGenerator<SevContactCustomFieldSetting> {
+    return this.#pages("/ContactCustomFieldSetting", {}, sevContactCustomFieldSettingSchema);
+  }
+
+  /** Verlauf aller Objekte (GET /Feed, nicht in der OpenAPI): Notizen und Einträge des Systems */
+  feed(): AsyncGenerator<SevFeed> {
+    return this.#pages("/Feed", {}, sevFeedSchema);
+  }
+
   orders(): AsyncGenerator<SevOrder> {
     return this.#pages("/Order", {}, sevOrderSchema);
   }
@@ -256,6 +305,20 @@ export class SevdeskClient {
   async orderRelatedObjects(orderId: string) {
     const data = await this.#json(`/Order/${enc(orderId)}/getRelatedObjects`, {}, sevRelatedObjectsResponseSchema);
     return data.objects;
+  }
+
+  /**
+   * Alle Positionen einer Belegart in einem Durchgang, nach Beleg: eine Anfrage je 100 Positionen statt einer je Beleg.
+   * Inhalt Feld für Feld wie beim Abruf je Beleg (Version 1.0 belegt, test-fixtures/sevdesk/…/positionen-massenabruf.json);
+   * `GET /InvoicePos` liefert auch die Positionen der Vorlagen wiederkehrender Rechnungen.
+   */
+  async allDocumentPositions(kind: "invoice" | "order" | "creditNote"): Promise<Map<string, SevDocumentPos[]>> {
+    const path = { invoice: "/InvoicePos", order: "/OrderPos", creditNote: "/CreditNotePos" }[kind];
+    return byParent(await this.#all(path, {}, sevDocumentPosSchema), kind);
+  }
+
+  async allVoucherPositions(): Promise<Map<string, SevVoucherPos[]>> {
+    return byParent(await this.#all("/VoucherPos", {}, sevVoucherPosSchema), "voucher");
   }
 
   async invoicePositions(invoiceId: string): Promise<SevDocumentPos[]> {
@@ -310,6 +373,51 @@ export class SevdeskClient {
     const objects = Array.isArray(data.objects) ? data.objects : [data.objects];
     if (objects.length !== 1 || String(objects[0]!.id) !== documentId) throw new SevdeskApiError("Datei nicht eindeutig gefunden.", 200, path);
     return objects[0]!;
+  }
+
+  // ------------------------------------------------------------ DATEV-Export (#472)
+
+  /**
+   * Startet einen DATEV-Exportauftrag (Buchungsstapel und Stammdaten als ZIP) für den Zeitraum. **Der einzige Aufruf, der
+   * in sevDesk etwas anlegt:** sevDesk nimmt ihn nur als POST an. `enshrineDocuments` steht fest auf `false`, nichts wird
+   * festgeschrieben, und es gibt keine Wiederholung, damit kein zweiter Auftrag entsteht. Belegt an einem echten Konto
+   * (Version 1.0): Belege, Rechnungen, Gutschriften und Bankumsätze waren danach unverändert
+   * (test-fixtures/sevdesk/buchhaltung-1.0/datev-exportauftrag.json). `accountingYearBegin` setzt Haben nie.
+   */
+  async createDatevExportJob(from: string, to: string): Promise<string> {
+    const path = "/Export/createDatevCsvZipExportJob";
+    const res = await this.#request(path, DATEV_EXPORT_QUERY(from, to), "application/json", { method: "POST", maxRetries: 0, redirect: "error" });
+    const data = parseJson(res, path, z.looseObject({ objects: z.string().min(1) }));
+    return data.objects;
+  }
+
+  /** Kennung, mit der sich der Fortschritt eines Exportauftrags abfragen lässt */
+  async datevExportProgressHash(jobId: string): Promise<string> {
+    const data = await this.#json("/Progress/generateDownloadHash", { jobId }, z.looseObject({ objects: z.looseObject({ progressHash: z.string().min(1) }) }));
+    return data.objects.progressHash;
+  }
+
+  /** Fortschritt in Prozent; null, solange sevDesk den Auftrag noch nicht kennt (`objects: false`) */
+  async datevExportProgress(hash: string): Promise<{ percent: number; failure: boolean; errors: unknown[] } | null> {
+    const schema = z.looseObject({
+      objects: z.union([z.literal(false), z.looseObject({ percent: z.number(), failure: z.boolean().optional(), errors: z.array(z.unknown()).optional() })]),
+    });
+    const data = await this.#json("/Progress/getProgress", { hash }, schema);
+    if (data.objects === false) return null;
+    return { percent: data.objects.percent, failure: data.objects.failure ?? false, errors: data.objects.errors ?? [] };
+  }
+
+  /** Link und Dateiname des fertigen Exports */
+  async datevExportDownloadInfo(jobId: string): Promise<{ link: string; filename: string | null }> {
+    const schema = z.looseObject({ objects: z.looseObject({ link: z.string().min(1), filename: z.string().nullish() }) });
+    const data = await this.#json("/ExportJob/jobDownloadInfo", { jobId }, schema);
+    return { link: data.objects.link, filename: data.objects.filename ?? null };
+  }
+
+  /** Lädt die ZIP-Datei über den Link aus `datevExportDownloadInfo`, nur vom Dateispeicher von sevDesk (`downloadDatevExport`) */
+  async datevExportDownload(link: string, maxBytes = DATEV_EXPORT_MAX_BYTES): Promise<Uint8Array> {
+    this.#checkAborted("/ExportJob/download");
+    return downloadDatevExport(this.#fetch, link, { signal: this.#signal, maxBytes });
   }
 
   /** Datei eines Belegs (Document); null, wenn sevDesk sie nicht herausgibt (404). */
@@ -379,9 +487,15 @@ export class SevdeskClient {
     };
   }
 
-  async #request(path: string, query: Record<string, string>, accept: string, options: { maxRetries?: number; redirect?: "error" } = {}): Promise<RawResponse> {
+  async #request(
+    path: string,
+    query: Record<string, string>,
+    accept: string,
+    options: { maxRetries?: number; redirect?: "error"; method?: "GET" | "POST" } = {},
+  ): Promise<RawResponse> {
     const params = new URLSearchParams(query).toString();
     const url = this.#baseUrl + path + (params ? `?${params}` : "");
+    const method = options.method ?? "GET";
     const maxRetries = options.maxRetries ?? this.#maxRetries;
     for (let attempt = 0; ; attempt++) {
       this.#checkAborted(path);
@@ -390,7 +504,7 @@ export class SevdeskClient {
       let res: Response;
       try {
         res = await this.#fetch(url, {
-          method: "GET",
+          method,
           headers: { Authorization: this.#apiKey, Accept: accept },
           signal: this.#signal,
           redirect: options.redirect ?? "follow",
@@ -404,7 +518,7 @@ export class SevdeskClient {
           continue;
         }
         const msg = cause instanceof Error ? cause.message : String(cause);
-        throw new SevdeskApiError(`Netzwerkfehler bei GET ${path}: ${msg}`, 0, path, { cause });
+        throw new SevdeskApiError(`Netzwerkfehler bei ${method} ${path}: ${msg}`, 0, path, { cause });
       }
 
       if (res.ok) {
@@ -417,7 +531,7 @@ export class SevdeskClient {
         await this.#sleep(retryAfter ?? backoff(attempt));
         continue;
       }
-      throw new SevdeskApiError(errorMessage(res.status, path, body), res.status, path);
+      throw new SevdeskApiError(errorMessage(res.status, `${method} ${path}`, body), res.status, path);
     }
   }
 
@@ -493,12 +607,13 @@ function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<vo
   });
 }
 
-function errorMessage(status: number, path: string, body: string): string {
+/** `request` ist Methode und Pfad, etwa „GET /Invoice“ */
+function errorMessage(status: number, request: string, body: string): string {
   if (status === 401) return "API-Token ungültig oder abgelaufen";
   if (status === 403) return "Kein Zugriff – der API-Token hat keine Berechtigung";
-  if (status === 429) return `Rate-Limit der sevDesk-API überschritten (GET ${path}), auch nach mehreren Versuchen`;
+  if (status === 429) return `Rate-Limit der sevDesk-API überschritten (${request}), auch nach mehreren Versuchen`;
   const detail = apiErrorDetail(body);
-  const prefix = status === 404 ? `Nicht gefunden: GET ${path}` : `sevDesk-API-Fehler ${status} bei GET ${path}`;
+  const prefix = status === 404 ? `Nicht gefunden: ${request}` : `sevDesk-API-Fehler ${status} bei ${request}`;
   return detail ? `${prefix} – ${detail}` : prefix;
 }
 
@@ -516,3 +631,5 @@ function apiErrorDetail(body: string): string {
   text = text.replace(/\s+/g, " ").trim();
   return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 }
+
+export { DATEV_EXPORT_QUERY } from "./datev-auftrag.ts";

@@ -79,6 +79,7 @@ function BelegZeile({
             lockedAt={doc.lockedAt}
             uploadedAt={doc.uploadedAt}
             zahlung={doc.zahlung}
+            keinBeleg={doc.keinBeleg}
           />
         </div>
       </Link>

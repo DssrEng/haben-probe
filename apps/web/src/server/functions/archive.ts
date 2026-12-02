@@ -19,7 +19,6 @@ import {
 import {
   cancelImport,
   connectionStatus,
-  latestImport,
   legacyVoucherDetail,
   listLegacyVouchers,
   reconciliation,
@@ -54,8 +53,9 @@ import {
   fastbillUsage,
   latestFastbillImport,
 } from "../modules/archiv/index.ts";
+import { latestMocoImport, mocoConnectionStatus } from "../modules/archiv/index.ts";
 import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
-import { latestSevdeskExportImport } from "../modules/archiv/index.ts";
+import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { UserError } from "../errors.ts";
@@ -87,6 +87,9 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillReceipts,
       fastbillDatev,
       sevdeskExportImport,
+      openingBalances,
+      mocoConnection,
+      mocoImport,
     ] = await Promise.all([
       connectionStatus(),
       reconciliation(),
@@ -105,6 +108,9 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillReceiptsOverview(),
       fastbillDatevYears(),
       latestSevdeskExportImport(),
+      openingBalanceOverview(data.stichtag),
+      mocoConnectionStatus(),
+      latestMocoImport(),
     ]);
     return {
       connection,
@@ -118,12 +124,15 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillReceipts,
       /** Jahre ohne Buchungsstapel für das Skript public/fastbill-datev.js */
       fastbillDatevYears: fastbillDatev,
+      mocoConnection,
+      mocoImport,
       bbImport,
       wisoImport,
       accountableImport,
       openItems,
       cutoff,
       cutoffError,
+      ...openingBalances,
       ...check,
       orderArchive,
       externalImports,
@@ -136,11 +145,6 @@ export const getMigration = createServerFn({ method: "GET" })
       kinds: Object.entries(ARCHIVE_KINDS).map(([value, label]) => ({ value: value as ArchiveKind, label })),
     };
   });
-
-export const getImportStatus = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(z.object({ source: z.enum(["lexoffice", "sevdesk", "fastbill"]) }))
-  .handler(async ({ data }) => (data.source === "sevdesk" ? latestSevdeskImport() : data.source === "fastbill" ? latestFastbillImport() : latestImport()));
 
 export const saveLexofficeKey = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

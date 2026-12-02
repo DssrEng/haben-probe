@@ -22,4 +22,11 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // neuen Instanz also die Vorgabe (companySchema in stammdaten/company.ts).
 // 11: Schalter „Lohn in der Liquiditätsvorschau“ in den Firmendaten (#1381). Eine ältere Datei hat keinen; die Firma bekommt
 // „automatisch“ (firmaErgaenzen in stammdaten/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 11;
+// 12: Englische Bezeichnung und Beschreibung der Artikel (#2150). Eine ältere Datei hat keine; die Artikel kommen ohne
+// an (articleInputSchema in stammdaten/articles.ts).
+// 13: WEEE-Reg.-Nr. in den Firmendaten. Eine ältere Datei hat keine; die Firma behält ihre, in einer neuen Instanz also
+// keine (companySchema in stammdaten/company.ts).
+// 14: Herkunft aus dem Umzug aus MOCO am Kontakt (mocoId). Eine ältere Datei hat keine; ihre Kontakte bekommen keine
+// (kontaktZusatzSchema in stammdaten/uebernahme.ts).
+// 15: eigene Schriften für eigene Layouts (#1376). Eine ältere Datei hat keine.
+export const SETTINGS_EXPORT_VERSION = 15;

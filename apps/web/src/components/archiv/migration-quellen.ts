@@ -8,13 +8,14 @@ import {
   type getMigration,
 } from "../../server/functions/archive.ts";
 import { cancelFastbillImport, removeFastbillLogin, saveFastbillLogin } from "../../server/functions/fastbill.ts";
+import { cancelMocoImport, removeMocoLogin, saveMocoLogin } from "../../server/functions/moco.ts";
 
 /* Quellen für den Umzug (Migration.tsx): was sich je Anbieter unterscheidet */
 
 export type MigrationData = Awaited<ReturnType<typeof getMigration>>;
 export type ImportRow = NonNullable<MigrationData["lastImport"]>;
 /** Quellen mit API-Verbindung: Schlüssel speichern, entfernen, Abruf starten */
-export type ConnectedSource = "lexoffice" | "sevdesk" | "fastbill";
+export type ConnectedSource = "lexoffice" | "sevdesk" | "fastbill" | "moco";
 export type FastbillPlan = MigrationData["fastbillPlans"][number];
 /** Alle Quellen; Accountable, BuchhaltungsButler und WISO kennen keine API, dort gibt es nur den Datei-Upload */
 export type Source = ConnectedSource | "accountable" | "buchhaltungsbutler" | "wiso";
@@ -38,7 +39,8 @@ export const SOURCES = {
   sevdesk: {
     product: "sevDesk",
     keyLabel: "API-Token",
-    keyHelp: "Den API-Token findest du in sevDesk unter Einstellungen › Benutzer, beim jeweiligen Benutzer. Haben liest nur, es ändert nichts in sevDesk.",
+    keyHelp:
+      "Den API-Token findest du in sevDesk unter Einstellungen › Benutzer, beim jeweiligen Benutzer. Haben liest nur; einzige Ausnahme ist der Auftrag für den DATEV-Export, wenn du ihn unten anstößt. Festgeschrieben wird dabei nichts.",
     removeLabel: "Token entfernen",
     importHelp:
       "Holt alle Kontakte, Rechnungen, Gutschriften und Belege mit ihren PDFs bzw. Belegdateien. Angebote, Auftragsbestätigungen und Lieferscheine werden zusätzlich als Archivkopien übernommen. Auftrags-PDFs werden nur bei frisch bestätigter Buchhaltungsversion 1.0 oder 2.0 automatisch abgerufen; bei unbekannter Version können sie manuell ergänzt werden. Du kannst die Seite währenddessen verlassen.",
@@ -61,6 +63,20 @@ export const SOURCES = {
     save: saveFastbillLogin,
     remove: removeFastbillLogin,
     cancel: cancelFastbillImport,
+  },
+  moco: {
+    product: "MOCO",
+    keyLabel: "API-Schlüssel",
+    keyHelp:
+      "Den API-Schlüssel findest du in MOCO in deinem Profil unter Integrationen oder als Konto-Schlüssel mit Leserechten unter Einstellungen › Erweiterungen › API & Webhooks. Dazu die Subdomain deines Kontos, etwa „firma“ für firma.mocoapp.com. Haben liest nur, es ändert nichts in MOCO.",
+    removeLabel: "Zugang entfernen",
+    importHelp:
+      "Holt alle Firmen mit Ansprechpartnern, Ausgangsrechnungen samt Stornos und Zahlungen und Angebote, je mit PDF. MOCO erlaubt etwa eine Anfrage pro Sekunde; bei einigen hundert Rechnungen dauert das eine Viertelstunde, du kannst die Seite währenddessen verlassen. Ein neuer Abruf überspringt alles, was schon da ist.",
+    exportsHelp:
+      "MOCO führt keine Buchhaltung, die API liefert keine Buchungen und keine Bankumsätze; Eingangsrechnungen übernimmt Haben noch nicht. Lade deshalb je Geschäftsjahr den DATEV-Buchungsstapel (CSV) hoch, aus dem DATEV-Export von MOCO oder von deiner Steuerberatung, dazu die ELSTER-Übertragungsprotokolle und die Kontoauszüge der Bank als PDF.",
+    save: saveMocoLogin,
+    remove: removeMocoLogin,
+    cancel: cancelMocoImport,
   },
   accountable: {
     product: "Accountable",
