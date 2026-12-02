@@ -2,6 +2,7 @@ import { archiveVoucherOf, type SevExport, type SevExportFile } from "@haben/imp
 import { sql } from "drizzle-orm";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { sniff } from "../../storage.ts";
+import { effectiveDirection } from "../auswertungen/index.ts";
 import { datevVoucherNumberMatches } from "./datev-belegnummer.ts";
 
 type Richtung = "einnahme" | "ausgabe";
@@ -41,7 +42,7 @@ function bildVerweise(exp: SevExport, apiYears: readonly number[]) {
 async function apiTreffer(q: Db | Tx, verweise: readonly BildVerweis[]) {
   const eingabe = verweise.map(({ nummer, datum }, index) => ({ index, nummer, datum }));
   return q.execute<Treffer>(sql`
-    select e.index, v.id as "voucherId", v.direction as richtung, exists (
+    select e.index, v.id as "voucherId", ${effectiveDirection("v")} as richtung, exists (
       select 1 from lexoffice_voucher_files f where f.voucher_id = v.id
     ) as "hatDatei"
     from jsonb_to_recordset(${JSON.stringify(eingabe)}::jsonb) as e(index integer, datum date, nummer text)
