@@ -1,7 +1,20 @@
 import { z } from "zod";
 import { parseOrigin } from "@haben/core";
+import type { Betreiber } from "../lib/betreiber.ts";
 import { parseFirmen } from "../lib/firmen.ts";
 import { LOG_FORMATS, LOG_LEVELS } from "../lib/log-werte.ts";
+
+/** Adresse, die als Link auf der Seite steht (#949): nur https, ohne Zugangsdaten, da sie im Quelltext und in der Anmeldeseite jedem zu sehen ist */
+const httpsAdresse = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((adresse) => {
+    if (!URL.canParse(adresse)) return false;
+    const url = new URL(adresse);
+    return url.protocol === "https:" && !url.username && !url.password;
+  }, "nur https://-Adressen ohne Zugangsdaten")
+  .optional();
 
 const envSchema = z
   .object({
@@ -97,6 +110,8 @@ const envSchema = z
     SEVDESK_API_URL: z.union([z.literal(""), z.string().url()]).optional(),
     /** Adresse der FastBill-API, nur zum Testen oder falls FastBill die Adresse ändert */
     FASTBILL_API_URL: z.union([z.literal(""), z.string().url()]).optional(),
+    /** Adresse der MOCO-API statt https://<subdomain>.mocoapp.com/api/v1, nur zum Testen */
+    MOCO_API_URL: z.union([z.literal(""), z.string().url()]).optional(),
     /** Automatischer Kontoabruf: Application ID und privater Schlüssel (PEM oder Pfad zur PEM-Datei) der Enable-Banking-Anwendung */
     ENABLE_BANKING_APP_ID: z.string().optional(),
     ENABLE_BANKING_KEY: z.string().optional(),
@@ -135,6 +150,14 @@ const envSchema = z
       .string()
       .optional()
       .transform((value) => (value?.trim() ? (parseOrigin(value.trim()) ?? value) : undefined)),
+    /** Wer die Instanz für andere betreibt (#949): „Betrieben von <Name>“ unten in der Navigation und auf der Anmeldeseite; ohne die vier Variablen ändert sich nichts */
+    HABEN_BETREIBER_NAME: z.string().trim().min(1).max(80).optional(),
+    /** Wohin sich Nutzer bei Problemen wenden (Support nach § 7 ERiC-Lizenzvertrag); nur https */
+    HABEN_BETREIBER_SUPPORT_URL: httpsAdresse,
+    /** Impressum des Betreibers; nur https */
+    HABEN_BETREIBER_IMPRESSUM_URL: httpsAdresse,
+    /** Datenschutzerklärung des Betreibers; nur https */
+    HABEN_BETREIBER_DATENSCHUTZ_URL: httpsAdresse,
   })
   // Unvollständig eingerichteter Dienst: lieber nicht starten als stillschweigend einen anderen Anbieter nehmen
   .superRefine((value, ctx) => {
@@ -235,4 +258,19 @@ export function env(): Env {
     ),
   );
   return cached;
+}
+
+/**
+ * Die Betreiber-Angaben (#949) aus HABEN_BETREIBER_*, `null`, solange keine gesetzt ist. Sie gehen auch ohne Anmeldung an den
+ * Browser (Anmeldeseite): Deshalb nur diese vier Werte, nie das Objekt aus `env()`.
+ */
+export function betreiberAngaben(): Betreiber | null {
+  const e = env();
+  const angaben: Betreiber = {
+    name: e.HABEN_BETREIBER_NAME ?? null,
+    supportUrl: e.HABEN_BETREIBER_SUPPORT_URL ?? null,
+    impressumUrl: e.HABEN_BETREIBER_IMPRESSUM_URL ?? null,
+    datenschutzUrl: e.HABEN_BETREIBER_DATENSCHUTZ_URL ?? null,
+  };
+  return Object.values(angaben).some((wert) => wert !== null) ? angaben : null;
 }

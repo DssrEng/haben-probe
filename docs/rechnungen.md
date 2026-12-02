@@ -159,7 +159,7 @@ Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einric
 
 Unter **Artikel** (Seitenleiste, Bereich Verkauf) legst du Positionen an, die du oft brauchst: Stundensatz, Tagessatz, Wartungspauschale.
 
-- Jeder Artikel hat eine Bezeichnung (eine Zeile), eine Einheit, einen Preis und einen Steuersatz, dazu optional einen **Text zur Position** (mehrzeilig, bis 2000 Zeichen), eine Artikelnummer, die Vorgabe **Kosten für § 35a EStG** ([Arbeits-, Maschinen- und Fahrtkosten](#arbeits--maschinen--und-fahrtkosten--35a-estg)) und eine interne Notiz. Unter **Preis ist** legst du fest, ob der Preis netto oder brutto inklusive Umsatzsteuer gilt; in der Liste steht bei Bruttopreisen „brutto“.
+- Jeder Artikel hat eine Bezeichnung (eine Zeile), eine Einheit, einen Preis und einen Steuersatz, dazu optional einen **Text zur Position** (mehrzeilig, bis 2000 Zeichen), Bezeichnung und Text für [Rechnungen auf Englisch](#rechnungen-auf-englisch) (**Auf Englisch**, **Englischer Text**), eine Artikelnummer, die Vorgabe **Kosten für § 35a EStG** ([Arbeits-, Maschinen- und Fahrtkosten](#arbeits--maschinen--und-fahrtkosten--35a-estg)) und eine interne Notiz. Unter **Preis ist** legst du fest, ob der Preis netto oder brutto inklusive Umsatzsteuer gilt; in der Liste steht bei Bruttopreisen „brutto“.
 - Passt der Preis nicht zum Preismodus der Rechnung, rechnet Haben ihn beim Einfügen um, kaufmännisch auf Cent gerundet: Ein Artikel zu 9,80 € brutto steht in einer Netto-Rechnung mit 8,24 €, ein Artikel zu 100,00 € netto in einer Brutto-Rechnung mit 119,00 €. Ohne Steuerausweis übernimmt Haben den Preis unverändert.
 - Im Editor für Rechnungen und Angebote sucht **Aus dem Katalog einfügen** nach Bezeichnung und Artikelnummer und fügt den Artikel als Position mit Menge 1 ein, mit Bezeichnung, Text und Artikelnummer. Ist die einzige Zeile noch leer, ersetzt er sie.
 - Ein Klick in die Beschreibung einer Position zeigt den Katalog, beim Tippen passende Artikel, jeweils mit Nummer, Preis (netto oder brutto) und Einheit; gesucht wird nach Bezeichnung und Artikelnummer, die Liste zeigt höchstens 50 Treffer. Wählst du einen Treffer mit Tastatur oder Maus, übernimmt die Position dessen Text, Artikelnummer, Einheit, Preis und Steuersatz; die Menge bleibt, bei einem Artikel ohne Text auch ein schon eingegebener Text der Position. Danach kannst du alles von Hand ändern.
@@ -183,6 +183,7 @@ In der Einleitung, im mehrzeiligen Text zu einer Position und im Hinweis stehen 
 | `_Text_` | *Text* |
 | `__Text__` | unterstrichen |
 | `___Text___` | kursiv und unterstrichen |
+| `` `Text` `` | Text wörtlich, ohne Auszeichnung und ohne die Backticks |
 | `- Text` oder `* Text` am Zeilenanfang | Aufzählung mit • |
 | `1. Text` am Zeilenanfang | nummerierte Liste |
 
@@ -190,7 +191,8 @@ Du musst die Zeichen nicht tippen: Sobald du Text markierst, erscheinen direkt d
 
 Die Vorschau und das PDF zeigen dieselbe Formatierung. Kombinationen wie `*_fett und kursiv_*` sind möglich.
 Leerzeilen bleiben Absätze. Die Zeichen müssen den Text direkt umschließen; mitten in der Zeile bleibt `* Text *` wörtlich.
-Dateinamen und Pfade wie `backup_2026_final.zip` bleiben unverändert. Mit `\*` bzw. `\_` lässt sich ein Zeichen wörtlich schreiben; innerhalb von Pfaden ist das nicht nötig, dort bleibt auch der Backslash stehen.
+Dateinamen und Pfade wie `backup_2026_final.zip` bleiben unverändert, in Pfaden auch der Backslash. Mit `\*`, `\_` bzw. `` \` `` lässt sich ein Zeichen wörtlich schreiben. Vor `*`, `_` oder `|` ist `\\` immer ein Backslash, auch am Wortanfang und in einem Pfad: `\\*` ergibt `\*`.
+Text in Backticks bleibt ganz wörtlich: `` `*nicht fett*` `` steht mit Sternen auf dem Beleg, ebenso ein Pfad wie `` `C:\Projekte\_alt\` ``. Steht der Bereich in einer Auszeichnung, bekommt er deren Stil, sein Inhalt bleibt wörtlich. Die Backticks gelten innerhalb einer Zeile und, wie die anderen Zeichen, nur an Wortgrenzen: ``Rock`n`Roll`` bleibt, wie getippt. Platzhalter wie `{jahr}` setzt Haben auch darin ein. Die Knöpfe **F**, **K** und **U** ändern am Inhalt nichts und setzen die Zeichen um den ganzen Bereich.
 HTML, Links und sonstige Markdown- oder Typst-Befehle werden nicht ausgeführt.
 
 Eine Liste braucht das Zeichen am Zeilenanfang und ein Leerzeichen dahinter; jede Zeile ist ein Punkt, eine Zeile ohne Zeichen beendet die Liste. Bricht ein Punkt um, steht die Folgezeile unter dem Text, die Nummern stehen rechtsbündig untereinander. Haben zeigt die getippte Nummer und zählt nicht um. Es gibt eine Ebene. Fett, kursiv und unterstrichen gehen auch über mehrere Punkte. Soll eine Zeile wie `1. Rate` oder `- 50,00 € Rabatt` keine Liste werden, schreib einen Backslash davor: `\1. Rate`, `\- 50,00 €`.
@@ -387,9 +389,11 @@ Haben nimmt die Angaben aus den [Firmendaten](einrichtung.md#firmendaten) und se
 - in die E-Rechnung: die Registernummer als Kennung aus einem amtlichen Register (BT-30, in CII `SpecifiedLegalOrganization/ID`, in UBL `PartyLegalEntity/CompanyID`) und die ganze Zeile als „Seller additional legal information“ (BT-33, in CII `Description` des Verkäufers, in UBL `CompanyLegalForm`) nach dem semantischen Modell der EN 16931-1 (Gruppe BG-4).
 - als Signatur unter E-Mails mit Rechnung, Angebot oder Mahnung, siehe [Per E-Mail versenden](#per-e-mail-versenden).
 
+Die WEEE-Reg.-Nr. aus den Firmendaten gehört nicht zu den Pflichtangaben nach § 35a GmbHG und steht in jeder Rechtsform: im Fuß wie die Steuernummern und in der E-Rechnung hinter den Pflichtangaben, getrennt durch „ · “, beim Einzelunternehmen allein, als „WEEE-Reg.-Nr. DE 12345678“ in BT-33. Die Signatur der E-Mail nennt sie nicht.
+
 **Hinweis, keine Sperre:** Fehlt etwas, zeigen Firmendaten und Editor einen Hinweis, das Festschreiben bleibt möglich; der Fuß nennt dann nur, was eingetragen ist. Die Rechnung bleibt umsatzsteuerlich gültig, denn § 14 Abs. 4 UStG verlangt die Angaben nicht; fehlende Angaben kann das Registergericht mit Zwangsgeld durchsetzen ([§ 79 Abs. 1 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__79.html)). Eine Gesellschaft in Gründung hat vor der Eintragung noch keine Registernummer, schreibt aber schon Rechnungen, und Storno und Korrektur müssen immer möglich sein.
 
-**Festgeschriebene Rechnungen bleiben, wie sie sind:** Absender und Kunde sind mit der Rechnung gespeichert, PDF und XML sind gesperrt. Mahnung, Auftragsbestätigung und Lieferschein entstehen dagegen neu und tragen Namen, Anschrift und Pflichtangaben aus den aktuellen Firmendaten, die Anschrift aus der aktuellen [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift), wenn eine eingetragen ist, und Namen und Anschrift des Kunden aus dem aktuellen Kontakt, auch zu einer älteren Rechnung. Bankverbindung, Steuernummer und Kundennummer bleiben wie auf der Rechnung.
+**Festgeschriebene Rechnungen bleiben, wie sie sind:** Absender und Kunde sind mit der Rechnung gespeichert, PDF und XML sind gesperrt. Mahnung, Auftragsbestätigung und Lieferschein entstehen dagegen neu und tragen Namen, Anschrift, Pflichtangaben und WEEE-Reg.-Nr. aus den aktuellen Firmendaten, die Anschrift aus der aktuellen [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift), wenn eine eingetragen ist, und Namen und Anschrift des Kunden aus dem aktuellen Kontakt, auch zu einer älteren Rechnung. Bankverbindung, Steuernummer und Kundennummer bleiben wie auf der Rechnung.
 
 ## Buchungen
 
@@ -520,7 +524,8 @@ Auf Englisch erscheinen:
 
 - im PDF Titel („Invoice“, „Cancellation invoice“, „Corrective invoice“, „Quote“), Beschriftungen, Einheiten, Datumsangaben („10 Sept 2026“), Beträge („€1,190.00“), Zahlungsaufforderung, Hinweise zur Umsatzsteuer und Fußzeile,
 - Betreff und Text der E-Mail, aus der englischen Vorlage (siehe [Vorlagen](#per-e-mail-versenden)),
-- der Hinweis „As per our quote …“, wenn aus einem englischen Angebot eine Rechnung wird.
+- der Hinweis „As per our quote …“, wenn aus einem englischen Angebot eine Rechnung wird,
+- Positionen aus dem Artikelkatalog, wenn der Artikel unter **Auf Englisch** und **Englischer Text** englische Texte hat. Fehlt einer, kommt der deutsche. Wechselst du danach die Sprache, von Hand oder mit dem Kunden, wechseln Positionen mit, die noch genau Artikelnummer und Text des Artikels tragen; von Hand geänderte Positionen bleiben, wie sie sind.
 
 Das englische Monatskürzel für September ist auf allen Plattformen einheitlich „Sept“, sowohl im PDF als auch in E-Mails.
 
@@ -612,7 +617,7 @@ Manche Kunden wollen mit der Rechnung weitere Unterlagen: Stundenzettel, Leistun
 2. **PDF anhängen** öffnet die Dateiauswahl; mehrere Dateien auf einmal gehen. Jede Datei steht danach mit Name und Größe in der Liste, ein Klick auf den Namen öffnet sie, **Herunterladen** lädt sie herunter.
 3. **Entfernen** nimmt einen Anhang nach einer Rückfrage wieder von der Rechnung, solange sie ein Entwurf ist. Nutzt sonst nichts die Datei, ist sie danach aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.
 
-Erlaubt sind nur PDF-Dateien bis 20 MB, höchstens zehn je Rechnung. Den Typ erkennt Haben am Inhalt, nicht an der Endung: Ein umbenanntes Foto wird abgelehnt. Dieselbe Datei hängt nur einmal an derselben Rechnung. Die Dateien liegen wie Belege unter ihrem SHA-256 im Belegverzeichnis (siehe [Architektur](architektur.md#dateiablage)).
+Erlaubt sind nur PDF-Dateien bis 20 MB, höchstens zehn je Rechnung, den [Stundennachweis](leistungen.md#stundennachweis) eingerechnet, den Haben einer Rechnung aus „Abrechnen“ beim Festschreiben anhängt. Den Typ erkennt Haben am Inhalt, nicht an der Endung: Ein umbenanntes Foto wird abgelehnt. Dieselbe Datei hängt nur einmal an derselben Rechnung. Die Dateien liegen wie Belege unter ihrem SHA-256 im Belegverzeichnis (siehe [Architektur](architektur.md#dateiablage)).
 
 Mit dem Festschreiben sind die Anhänge zusammen mit der Rechnung gesperrt: Die Datenbank lehnt Hinzufügen, Ändern und Entfernen ab, das Siegel der Rechnung schließt Dateiname, Größe und SHA-256 jedes Anhangs ein. Auf der Seite der festgeschriebenen Rechnung stehen sie weiter unter **Anhänge** zum Ansehen und Herunterladen, im [Jahresarchiv](auswertungen.md#jahresexport) unter `rechnungen/anhaenge/` mit `anhaenge.csv`.
 
