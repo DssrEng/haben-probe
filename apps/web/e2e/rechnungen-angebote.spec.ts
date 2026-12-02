@@ -598,7 +598,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await expect(page.getByText("Hier stehen deine Zeiteinträge je Kunde.")).toBeVisible();
 });
 
-test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis als Anhang (#417, #1933)", async () => {
+test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis im Entwurf ansehen und als Anhang (#417, #1933, #2397)", async () => {
   await go("/leistungen");
   const eintraege: [string, string, string, boolean][] = [
     ["1:30", "Konzept Datenmodell", "Relaunch Shop", false],
@@ -665,6 +665,13 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(nachweis).not.toContainText("Entwicklung Warenkorb");
   await expect(nachweis).not.toContainText("Rufbereitschaft");
   await expect(nachweis).not.toContainText("Interne Abstimmung");
+  // Den Stundennachweis gibt es schon im Entwurf zum Ansehen, in einem eigenen Tab, ohne Nummer (#2397); Inhalt und
+  // Entwurfsvermerk prüfen stundennachweis.test.ts hier und in packages/dokumente
+  const ansehen = nachweis.getByRole("link", { name: "Stundennachweis ansehen" });
+  await expect(ansehen).toHaveAttribute("target", "_blank");
+  const entwurfsNachweis = await page.request.get((await ansehen.getAttribute("href"))!);
+  expect(entwurfsNachweis.headers()["content-type"]).toBe("application/pdf");
+  expect(entwurfsNachweis.headers()["content-disposition"]).toMatch(/^inline; filename\*=UTF-8''Stundennachweis-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
 
   // Zurück in der Liste: der abgerechnete Eintrag ist verknüpft und nicht mehr änderbar, die übrigen bleiben offen
   await go("/leistungen");
@@ -697,6 +704,9 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   const anhaenge = page.getByRole("region", { name: "Anhänge" });
   await expect(anhaenge.getByRole("link", { name: datei, exact: true })).toBeVisible();
   await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
+  // Festgeschrieben ist der Nachweis ein Anhang; die Aktion des Entwurfs fällt weg
+  await expect(page.getByRole("region", { name: "Enthaltene Leistungen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Stundennachweis ansehen" })).toHaveCount(0);
   const pdf = await page.request.get((await anhaenge.getByRole("link", { name: `${datei} herunterladen` }).getAttribute("href"))!);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await go("/leistungen");

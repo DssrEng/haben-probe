@@ -4,6 +4,7 @@
 
 #let d = json(bytes(sys.inputs.data))
 #import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar
+#import "entwurf.typ": entwurf-vermerk
 // Pflichtangaben einer GmbH oder UG (§ 35a GmbHG) unter den Spalten des Fußes, mit look.legalPosition „spalte“ als eigene
 // Spalte daneben; ohne sie bleibt der Fuß wie bisher
 #let legal = d.at("legal", default: none)
@@ -68,6 +69,8 @@
   paper: "a4",
   margin: (top: 20mm, bottom: 34mm, left: 25mm, right: 20mm),
   footer-descent: 10.2mm,
+  // Zum Rechnungsentwurf (#2397): Vermerk über jeder Seite wie auf dem Entwurf der Rechnung (entwurf.typ)
+  foreground: entwurf-vermerk(d.at("draft", default: none)),
   footer: context {
     foot-spalten
     let total = counter(page).final().first()
