@@ -313,7 +313,7 @@ Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst
 - `lines`: Zusatzzeilen nach den Positionen des Angebots, aufgebaut wie bei der Rechnung, etwa Seriennummern mit `"unitPrice": 0` und `"hidePrice": true`. Ein Gesamtrabatt des Angebots gilt auch für sie.
 - `externalSource` und `externalId`: wie bei `POST /rechnungen`. Gibt es die Referenz schon, kommt diese Rechnung mit `200` unverändert zurück.
 
-Ist das Angebot Entwurf, abgelehnt oder schon abgerechnet, antwortet Haben mit `409`. Den Entwurf änderst, schreibst fest und versendest du in Haben. Abschlags- und Schlussrechnungen legst du in Haben an.
+Ist das Angebot Entwurf, abgelehnt oder schon abgerechnet, antwortet Haben mit `409`. Mit `422` lehnt Haben eine Auswahl ab, die nicht zu den Positionen passt, und Zusatzzeilen, mit denen die Rechnung mehr als 200 Positionen hätte oder der Gesamtrabatt des Angebots über der Summe läge. Den Entwurf änderst, schreibst fest und versendest du in Haben. Abschlags- und Schlussrechnungen legst du in Haben an.
 
 ## Artikelkatalog
 

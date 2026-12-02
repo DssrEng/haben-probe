@@ -79,7 +79,7 @@ export const QUOTE_INVOICE_ROUTES: ApiRoute[] = [
     },
     errors: {
       409: "Das Angebot ist Entwurf, abgelehnt oder schon abgerechnet",
-      422: "Die Auswahl passt nicht zu den Positionen des Angebots",
+      422: "Die Auswahl passt nicht zu den Positionen des Angebots, oder mit den Zusatzzeilen wären es mehr als 200 Positionen oder der Gesamtrabatt läge über der Summe",
     },
     handler: createInvoiceFromQuoteHandler,
   },

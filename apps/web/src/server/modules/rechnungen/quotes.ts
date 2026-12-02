@@ -651,8 +651,9 @@ export async function quoteToInvoice(
       })),
       ...(options.extraLines ?? []),
     ];
-    // Zusatzzeilen der API (#2432) mit dem Gesamtrabatt prüfen wie draftSchema; ohne sie hat finalizeQuote schon geprüft
+    // Zusatzzeilen der API (#2432) wie draftSchema prüfen (höchstens 200 Positionen, Gesamtrabatt); ohne sie hat finalizeQuote schon geprüft
     if (options.extraLines?.length && variant !== "abschlag") {
+      if (invoiceLines.length > 200) throw new InvoiceError("Höchstens 200 Positionen je Rechnung, mit den Positionen des Angebots.");
       const discountProblem = documentDiscountProblem(invoiceLines, invoiceDiscountOf(locked).discount);
       if (discountProblem) throw new InvoiceError(discountProblem);
     }
