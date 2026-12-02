@@ -1,6 +1,6 @@
 # Plan: #270 Teil 3b — im Bankabgleich direkt auf ein eigenes Aufwandskonto buchen
 
-Entwurf, zur Prüfung. Umgesetzt ist hier noch nichts.
+Umgesetzt mit #2395 auf dem Branch dieses Pull Requests. Der Plan steht hier, damit die Entscheidungen und die Stolpersteine nachvollziehbar bleiben.
 
 ## Worum es geht
 
@@ -17,14 +17,14 @@ Daran hängt #313, die Kostenstellen. Solange eine Zahlung ohne Beleg nur die Ka
 
 Die EÜR löst eigene Konten heute schon auf, über `parent_category` in `apps/web/src/server/modules/auswertungen/euer-journal-buchungen.ts` (`resolveOwnAccount`). Journal und Kontenblatt lesen die gebuchten `journal_lines`, nicht die Zuordnung.
 
-## Was fehlt
+## Der Ausgangsstand
 
-Eine Direktbuchung kennt nur Kategorie und Steuersatz.
+Eine Direktbuchung kannte nur Kategorie und Steuersatz.
 
-- Kern: `KategorieAngabe` in `packages/core/src/direkt-kategorie.ts` Zeile 52, `kategoriePosting` Zeile 120 baut die Ausgabezeile aus `EXPENSE_CATEGORIES[kategorie][kontenrahmen]` und `accounts.bank`.
-- Server: `kategorieAngabeSchema` in `apps/web/src/server/modules/bank/direkt-kategorie.ts` Zeile 28, `kategoriebuchung` Zeile 40, `Kategoriebuchung.target` Zeile 36.
-- Gespeichert wird an `allocations.category` und `allocations.tax_rate`; für ein eigenes Konto gibt es dort kein Feld.
-- Oberfläche: `KategorieWahl` in `apps/web/src/components/KategorieFelder.tsx` Zeile 8, zwei Felder.
+- Kern: `KategorieAngabe` und `kategoriePosting` in `packages/core/src/direkt-kategorie.ts` bauen die Ausgabezeile aus `EXPENSE_CATEGORIES[kategorie][kontenrahmen]` und `accounts.bank`.
+- Server: `kategorieAngabeSchema` und `kategoriebuchung` in `apps/web/src/server/modules/bank/direkt-kategorie.ts`, dazu `Kategoriebuchung.target`.
+- Gespeichert war an `allocations.category` und `allocations.tax_rate`; für ein eigenes Konto gab es dort kein Feld.
+- Oberfläche: `KategorieWahl` in `apps/web/src/components/KategorieFelder.tsx`, zwei Felder.
 
 ## Entscheidungen
 
@@ -75,7 +75,7 @@ Die Reihenfolge ist die Baureihenfolge: Spalte vor Schreiben, Serverdaten vor Ob
 
 ## Abnahme
 
-- `/root/work/haben-test.sh` auf dem Arbeitsbaum grün, dazu Typecheck, Biome und `scripts/pr-regeln`.
+- Die Testbefehle aus `docs/entwicklung.md` auf dem Arbeitsbaum grün, dazu Typecheck, Biome und `scripts/pr-regeln`.
 - PR gegen `main`, Titel mit `(#270)` am Ende, Text mit „Umgesetzt #270“. Der Issue geht erst zu, wenn das in einem Release ist.
 
 ## Was dieser Schritt nicht macht
