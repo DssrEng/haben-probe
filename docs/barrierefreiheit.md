@@ -59,6 +59,10 @@ Die Kürzel wirken nicht, solange der Fokus in einem Eingabefeld steht; nur `Str
 - **Weniger Bewegung:** Ist im System „Bewegung reduzieren“ eingestellt, verzichtet Haben auf Übergänge.
 - **Sprache:** Die Seiten sind als Deutsch ausgezeichnet (`lang="de"`), damit Vorlese- und Übersetzungsprogramme richtig betonen.
 
+## PDFs
+
+Rechnungen, Angebote, Mahnungen und die übrigen PDFs aus Haben sind getaggt: Ein Screenreader liest Tabellen als Tabellen, findet den Titel („Rechnung“, „Mahnung“ …) als Überschrift und nennt beim Logo den Namen deiner Firma. Briefpapier, Falzmarken und den Entwurfsvermerk überspringt er. Manche PDF-Programme zeigen im Fenstertitel noch den Dateinamen statt des Titels. Ein [eigenes Layout](belegvorlagen.md) bestimmt das alles selbst. `packages/dokumente/src/barrierefreiheit.test.ts` prüft Überschrift und Alternativtexte an jedem eingebauten Layout.
+
 ## Wie das geprüft wird
 
 `apps/web/e2e/barrierefreiheit.spec.ts` läuft in der CI nach dem Durchlauf in `app.spec.ts`, also mit Kunden, Rechnungen, Belegen und Bankumsätzen in der Datenbank. Seiten, deren Daten die Abschnitte `rechnungen-*.spec.ts` und `belege-steuern-*.spec.ts` anlegen (Angebote, Kasse, Anlagen, Darlehen, Zusammenfassende Meldung …), prüfen diese Dateien am Ende selbst mit axe, am Desktop und am Handy; die ELSTER-Einstellungen mit Zertifikat dazu hell und dunkel. Ebenso prüft `gmbh.spec.ts` Abschluss, Jahreserklärung und Archiv der GmbH am Handy und scrollt dort die DATEV-Buchungen nur mit `Tab` und Pfeiltaste bis zur letzten Spalte. Die Seiten sind auf mehrere Tests verteilt, die parallel laufen:
