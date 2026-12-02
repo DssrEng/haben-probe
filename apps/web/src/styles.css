@@ -1359,7 +1359,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .line-cell-label { display: none; font-size: 13px; font-weight: 400; color: var(--muted); }
 .line-row > .line-net { align-items: flex-end; padding: 0 9px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.line-row.head { padding-block: 0 6px; border-top: 0; font-size: 13px; color: var(--muted); }
+.line-row.head { padding: 0 0 6px; padding-inline: 12px; border-top: 0; font-size: 13px; color: var(--muted); }
 /* Kopfzeile bündig mit dem Text in den Feldern: Rand (1px) und Innenabstand (8px) */
 .line-row.head > div { padding: 0 9px; }
 .line-row.head > .num { text-align: right; font-family: var(--sans); font-size: 13px; }
