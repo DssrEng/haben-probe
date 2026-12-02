@@ -93,11 +93,14 @@ async function customerDefaults(tx: Tx, contactId: string) {
 
 /*
  * Texte der Position in der Sprache des Entwurfs. Der Stundennachweis hängt erst beim Festschreiben an; die Position nennt
- * ihn schon im Entwurf (#2398), damit die Rechnung auf das Dokument mit der Einzelaufstellung verweist: Eine Rechnung kann
- * aus mehreren Dokumenten bestehen, die anderen Dokumente sind dann zu bezeichnen (§ 31 Abs. 1 UStDV,
- * https://www.gesetze-im-internet.de/ustdv_1980/__31.html), und zu den Pflichtangaben gehören Umfang und Art der sonstigen
- * Leistung (§ 14 Abs. 4 Satz 1 Nr. 5 UStG, https://www.gesetze-im-internet.de/ustg_1980/__14.html). Den Dateinamen mit der
- * Rechnungsnummer kennt der Entwurf noch nicht, „zu dieser Rechnung“ bezeichnet ihn eindeutig. Der Text steht in der
+ * ihn schon im Entwurf (#2398), damit die Rechnung auf das Dokument mit der Einzelaufstellung verweist. Zu den
+ * Pflichtangaben gehören Umfang und Art der sonstigen Leistung (§ 14 Abs. 4 Satz 1 Nr. 5 UStG,
+ * https://www.gesetze-im-internet.de/ustg_1980/__14.html). Eine sonstige Rechnung kann aus mehreren Dokumenten bestehen,
+ * die anderen sind dann zu bezeichnen (§ 31 Abs. 1 UStDV, https://www.gesetze-im-internet.de/ustdv_1980/__31.html). Bei
+ * einer E-Rechnung zählt dagegen nur der strukturierte Teil, ergänzende Angaben wie ein Stundennachweis gehören in einen
+ * eingebetteten Anhang (Abschnitt 14.5 Abs. 1 Satz 15 und Abs. 15 Satz 2 bis 4 UStAE, BG-24 bleibt #1279); dort ist der
+ * Verweis ein Hinweis für den Kunden, keine Pflichtangabe. Den Dateinamen mit der Rechnungsnummer kennt der Entwurf noch
+ * nicht, „zu dieser Rechnung“ bezeichnet ihn eindeutig (der Nachweis trägt die Nummer im Kopf). Der Text steht in der
  * Beschreibung der Position, im PDF und im XML (BT-154); ändert man ihn im Entwurf, gilt der geänderte.
  */
 const LINE_TEXT = {
