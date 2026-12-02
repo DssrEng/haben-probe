@@ -282,6 +282,7 @@ function OverviewPage() {
   todos.push(...einstellungsAufgaben(data, data.backup));
 
   const geordnet = ordneAufgaben(todos);
+  const satz = ermutigung(jetzt, geordnet.length === 0);
   // Steht die Voranmeldung nicht unter den offenen Aufgaben (gesendet, keine Pflicht oder unter „Weitere“), bleibt der Weg hier
   const voranmeldungOffen = geordnet.slice(0, ZUERST).some((todo) => todo.to === "/umsatzsteuer/$zeitraum");
 
@@ -291,6 +292,8 @@ function OverviewPage() {
         <div>
           <div className="eyebrow">{formatLongDate(jetzt)}</div>
           <h1>{gruss(user.name, jetzt)}</h1>
+          {/* Am Handy steht der Satz im Kopf über „Neue Rechnung“, sonst darunter im Fluss (DESIGN.md, Übersicht) */}
+          <p className="begruessung begruessung-kopf">{satz}</p>
         </div>
         <div className="actions">
           {showVatPeriod && !voranmeldungOffen && (
@@ -307,7 +310,7 @@ function OverviewPage() {
         </div>
       </div>
 
-      <p className="begruessung">{ermutigung(jetzt, geordnet.length === 0)}</p>
+      <p className="begruessung begruessung-fluss">{satz}</p>
 
       {data.mode === "simuliert" && vatRequired && <EricHinweis />}
 
