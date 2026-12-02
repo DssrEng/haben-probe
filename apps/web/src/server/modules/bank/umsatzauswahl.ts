@@ -12,9 +12,11 @@ import {
   suggestMatches,
   zahlungsReferenz,
 } from "@haben/core";
+import { db } from "../../db/index.ts";
 import { lstaZahlbetraege } from "../lohn/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { ownAccounts } from "./accounts.ts";
+import { reassignmentSourcesForTransactions } from "./allocation-reassignment.ts";
 import type { AllocationInput, SplitInput } from "./allocation.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
 import { openItems } from "./offene-posten.ts";
@@ -27,6 +29,10 @@ type Konto = { id: string; purpose: AccountPurpose };
 
 /** Buchungsarten, die sich ohne weitere Angaben bestätigen lassen; Geldtransit braucht die Gegenbuchung, Aufladung eine Kategorie, Steuerzahlungen den Zeitraum der Anmeldung */
 const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "mahngebuehrGezahlt", "verzugszinsGezahlt", "zinsertrag"] as const;
+
+// Importvertrag (type aus MovementKind) und Typbezeichnungen der Kontoexporte.
+const DIENSTLEISTER_KEINE_KUNDENZAHLUNG =
+  /gebühr|fee|erstattung|rückzahlung|rückbelastung|rückbuchung|refund|reversal|chargeback|korrektur|adjustment|auszahlung|abbuchung|payout|bankgutschrift|einzahlung|topup/iu;
 
 /** Was „Bestätigen“ bucht (#1440): genau der Vorschlag, den die Liste zeigt; null, wenn er sich nicht ohne Rückfrage buchen lässt */
 export type Bestaetigung = { input: AllocationInput; text: string } | { split: SplitInput; text: string };
@@ -46,8 +52,16 @@ function bestaetigungFuer(
     // Zahlungseingänge beim Zahlungsdienstleister nur bei voller Übereinstimmung. Eine separate Gebühr bleibt offen.
     if (match.amount !== amount || match.skonto || match.exchangeDifference) return null;
     if (zahlungsdienstleister && amount > 0) {
-      // Eine gutgeschriebene Gebühr ist keine Rechnungszahlung, auch bei zufällig passendem Betrag.
-      if (match.item.open !== amount || !ganzOffen(row) || row.type === "Gebühr" || zahlungsReferenz(row.bankReference)) return null;
+      // Neben dem exakten Betrag muss noch ein Merkmal des Vorschlags passen, etwa die Bestellnummer.
+      // Gebühren, Geldtransit und Rückbuchungen bleiben auch bei passender Referenz in der Detailansicht.
+      if (
+        match.item.open !== amount ||
+        !ganzOffen(row) ||
+        match.reasons.length < 2 ||
+        DIENSTLEISTER_KEINE_KUNDENZAHLUNG.test(row.type ?? "") ||
+        zahlungsReferenz(row.bankReference)
+      )
+        return null;
     }
     // „Rechnung minus Korrektur“ (#1398): wie „Mit Korrektur … aufteilen“, die Rechnung voll und jede Korrektur negativ
     if (match.item.type === "invoice" && match.corrections) {
@@ -85,7 +99,8 @@ export async function mitHinweisen(
   const lohnsteuer = await lstaZahlbetraege();
   const learned = await learnedDirectSuggestions(umsatze.filter((row) => !row.duplicatePending && row.open !== 0 && row.open === row.amount));
   const { rechtsform } = await loadCompany();
-  return umsatze.map((row) => {
+  const zahlungsdienstleister = new Set(konten.filter((konto) => konto.purpose === "zahlungsdienstleister").map((konto) => konto.id));
+  const mitVorschlaegen = umsatze.map((row) => {
     if (row.duplicateConfirmed) return { ...row, suggestion: null, bestaetigung: null, hint: "bestaetigteDublette" as const };
     if (row.duplicatePending) return { ...row, suggestion: null, bestaetigung: null, hint: "dublette" as const };
     if (row.neutralized) return { ...row, suggestion: null, bestaetigung: null, hint: "verrechnet" as const };
@@ -118,6 +133,27 @@ export async function mitHinweisen(
             : ("offen" as const),
     };
   });
+  const kandidaten = mitVorschlaegen.filter((row) => {
+    const vorschlag = row.bestaetigung;
+    if (!vorschlag || !("input" in vorschlag) || row.open <= 0 || !zahlungsdienstleister.has(row.bankAccountId)) return false;
+    return vorschlag.input.kind === "invoice" || vorschlag.input.kind === "document";
+  });
+  if (kandidaten.length === 0) return mitVorschlaegen;
+
+  // Die Wiederzuordnung verlangt bei mehreren Aufhebungen oder einem zu kleinen Rest eine Wahl in der Detailansicht.
+  const reste = new Map<string, number>();
+  const quellen = await reassignmentSourcesForTransactions(
+    db,
+    kandidaten.map((row) => row.id),
+  );
+  for (const quelle of quellen) {
+    if (quelle.remaining > 0) reste.set(quelle.transactionId, reste.has(quelle.transactionId) ? 0 : quelle.remaining);
+  }
+  for (const row of kandidaten) {
+    const rest = reste.get(row.id);
+    if (rest !== undefined && rest < row.open) row.bestaetigung = null;
+  }
+  return mitVorschlaegen;
 }
 
 type UmsatzAuswahlFilter = Parameters<typeof listTransactions>[1] | "vorschlag";

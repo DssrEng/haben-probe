@@ -231,7 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge bestätigen: Rechnung, Beleg, ein
       defaultFormat: null,
     });
     const rechnungen = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const draft = await invoices.createDraft(actor, {
         ...(await invoices.newDraftDefaults("2026-09-25")),
         contactId: kunde.id,
@@ -249,8 +249,12 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge bestätigen: Rechnung, Beleg, ein
         return `0${i + 3}.10.2026,Nordwerk Software GmbH,Website-Zahlung,Abgeschlossen,EUR,${betraege},PP${i + 1},${number}`;
       }),
       '07.10.2026,Nordwerk Software GmbH,Rückzahlung,Abgeschlossen,EUR,"-1.190,00","11,90","-1.178,10",PP5,',
+      `08.10.2026,Nordwerk Software GmbH,Rückbuchung einer Rückbelastung,Abgeschlossen,EUR,"11,90","0,00","11,90",PP6,${rechnungen[4]!.number}`,
+      '09.10.2026,PayPal,Bankgutschrift auf PayPal-Konto,Abgeschlossen,EUR,"11,90","0,00","11,90",PP7,',
+      '10.10.2026,Unbekannt,Website-Zahlung,Abgeschlossen,EUR,"11,90","0,00","11,90",PP8,',
+      `11.10.2026,Nordwerk Software GmbH,Website-Zahlung,Abgeschlossen,EUR,"1.190,00","0,00","1.190,00",PP9,${rechnungen[5]!.number}`,
     ].join("\n");
-    expect(await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "paypal.csv" }, konto.id)).toMatchObject({ added: 10 });
+    expect(await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "paypal.csv" }, konto.id)).toMatchObject({ added: 14 });
     const zwecke = rechnungen.map(({ number }, i) => `Website-Zahlung · ${number} · PP${i + 1}`);
     const [eins, zwei, einzeln, teilbetrag] = zwecke as [string, string, string, string];
     expect(await vorschlag(eins)).toMatchObject({ input: { kind: "invoice", invoiceId: rechnungen[0]!.id, amount: 119_000 } });
@@ -260,6 +264,21 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge bestätigen: Rechnung, Beleg, ein
       expect.objectContaining({ item: expect.objectContaining({ id: rechnungen[3]!.id }), amount: 80_000 }),
     );
     expect(await vorschlag("Gebühr · PP5")).toBeNull();
+    expect(await vorschlag(`Rückbuchung einer Rückbelastung · ${rechnungen[4]!.number} · PP6`)).toBeNull();
+    expect(await vorschlag("Bankgutschrift auf PayPal-Konto · PP7")).toBeNull();
+    expect(await vorschlag("Website-Zahlung · PP8")).toBeNull();
+
+    const wiederzuordnung = `Website-Zahlung · ${rechnungen[5]!.number} · PP9`;
+    const transactionId = await idVon(wiederzuordnung);
+    const invoiceId = rechnungen[5]!.id;
+    expect(await vorschlag(wiederzuordnung)).toMatchObject({ input: { kind: "invoice", invoiceId, amount: 119_000 } });
+    for (const amount of [50_000, 69_000]) {
+      await bank.allocate(actor, { kind: "invoice", transactionId, invoiceId, amount });
+    }
+    const urspruenge = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+    expect(urspruenge).toHaveLength(2);
+    for (const { id } of urspruenge) await bank.reverseAllocation(actor, id, "2026-10-12");
+    expect(await vorschlag(wiederzuordnung)).toBeNull();
 
     const vorher = await alleBuchungen();
     await bestaetigen.bestaetigeVorschlaege(actor, [await idVon(eins), await idVon(zwei)]);
