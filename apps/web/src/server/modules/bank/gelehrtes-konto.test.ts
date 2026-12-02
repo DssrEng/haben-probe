@@ -122,8 +122,9 @@ describe.skipIf(!testDatabaseUrl)("Gelerntes eigenes Aufwandskonto (Postgres, #2
       ownAccount: { id: konto, account: "4950", name: "Werkstattbedarf", parentCategory: "telefon" },
     });
 
-    // Sammelweg: „… bestätigen“ bucht dasselbe Konto wie der Dialog
-    expect(await bestaetigung("Dritte")).not.toBeNull();
+    // Sammelweg: Die Zeile nennt Nummer und Namen des Kontos, bestätigt wird genau das, was dasteht
+    const zeile = await bestaetigung("Dritte");
+    expect(zeile?.text).toBe("4950 · Werkstattbedarf");
     await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dritte")]);
     expect(await salden()).toEqual({ "1200": -107_10, "4950": 107_10 });
     expect(await sql`select own_account_id from allocations where transaction_id = ${await idVon("Dritte")}`).toMatchObject([{ own_account_id: konto }]);

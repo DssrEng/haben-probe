@@ -81,7 +81,7 @@ Die Reihenfolge ist die Baureihenfolge: Spalte vor Schreiben, Serverdaten vor Ob
 ## Was dieser Schritt nicht macht
 
 - Keine eigenen Konten für Einnahmen, das ist Stufe 2 und liegt in #1281.
-- Keine Kostenstellen, das ist #313. Solange eine Aufladung eines Guthabens kein eigenes Konto trägt, zählt sie in einer Kostenstellen-Auswertung nicht mit.
+- Keine Kostenstellen, das ist #313. Eine Aufladung eines Guthabens trägt in diesem Schritt kein eigenes Aufwandskonto und bleibt bei dem ihrer Kategorie. Ob sie eines bekommen soll, ist eine eigene Frage und nicht Teil von #313.
 - Kein Umhängen einer bestehenden Buchung auf ein anderes eigenes Konto; dafür bleibt Storno und Neuerfassung.
 
 _Erzeugt mit Hermes Agent, unter KI-Unterstützung._
