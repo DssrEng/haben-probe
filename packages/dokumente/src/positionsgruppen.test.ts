@@ -123,6 +123,9 @@ describe("Blatt", () => {
     expect(blatt.map((l) => l.pos)).toEqual(["1", "2.1", "2.1a", "3"]);
     // Zur Summe zählt in der Gruppe nur die Hauptposition Konzept (800 €), nicht 0 €
     expect(blatt[2]!.subtotal?.value).toBe(geld(80_000));
+    // Nur die Gruppenüberschrift trägt die Gruppennummer, nicht die Überschrift an der Alternative
+    expect(blatt[1]!.heading).toBe("2. Website");
+    expect(blatt[2]!.heading).toBe("Premium");
   });
 
   it("bleibt ohne Überschriften mit Schalter dasselbe wie ohne", () => {

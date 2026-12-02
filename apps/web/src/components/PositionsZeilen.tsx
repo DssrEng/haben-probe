@@ -70,7 +70,7 @@ export function PositionsZeilen<L extends Position>(props: {
                   />
                 ) : null;
               if (zeile.art === "ueberschrift") {
-                const nummer = grouped ? groupNumber(nummern[zeile.line]!) : null;
+                const nummer = grouped && !zeile.leer ? groupNumber(nummern[zeile.line]!) : null;
                 return (
                   <div key={`u${line.key}`} className="line-row line-group-head">
                     {/* Ohne Griff bleibt sein Platz frei, damit das Feld bündig mit den Positionen steht */}

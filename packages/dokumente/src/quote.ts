@@ -90,7 +90,7 @@ function quoteLineMarks(doc: QuoteDocument, t: Texts) {
   const numbers = groupedQuoteLineNumbers(doc.lines, doc.groupedNumbering ?? false);
   return doc.lines.map((line, i) => {
     // Gegliedert (#2259) zählt die Gruppe wie die Nummern ohne Alternativen: „2. Website“ über 2.1, 2.1a
-    const heading = headingField(line, numbers[i]);
+    const heading = headingField(line, line.kind === "alternative" ? undefined : numbers[i]);
     if (!line.kind) return { pos: numbers[i]!, ...heading };
     const main = numbers[i]!.replace(/[a-z]$/, "");
     const optional = line.kind === "optional";
