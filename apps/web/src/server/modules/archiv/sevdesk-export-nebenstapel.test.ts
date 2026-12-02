@@ -107,9 +107,50 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Export: Nebenstapel abweichender Wirt
     expect(analyse.stacks).toEqual([expect.objectContaining({ state: "neu" })]);
   });
 
-  it("derselbe Nebenstapel aus einem zweiten Export mit anderer Datei kommt nicht doppelt", async () => {
-    const anders = export2024(stapel(2025, differenz.replace(";ER-2024-7;", ";ER-2024-8;")));
-    const analyse = await sev.analyseSevdeskExport(anders, "BITTE-ENTPACKEN_Buchungsstapel_1_1_20240101_bis_20241231.zip");
+  /** Export eines Teils von `jahr` (TTMM bis TTMM) mit Nebenstapel des Folgejahres: Differenz `nummer` am 02.01. */
+  const teilExport = (jahr: number, von: string, bis: string, nummer: string) =>
+    exportZip(jahr, {
+      [`EXTF_Buchungsstapel_${jahr}${von}_bis_${jahr}${bis}.csv`]: strToU8(
+        [
+          kopf!.replace(";20240101;4;20240101;20241231;", `;${jahr}0101;4;${jahr}${von};${jahr}${bis};`),
+          spalten,
+          ausgabe!.replace(";1501;", `;${von.slice(2)}${von.slice(0, 2)};`),
+        ].join("\n"),
+      ),
+      [`abweichende Wirtschaftsjahre/${jahr + 1}/EXTF_Buchungsstapel_${jahr + 1}0101_bis_${jahr + 1}1231.csv`]: stapel(
+        jahr + 1,
+        differenz.replace(";ER-2024-7;", `;${nummer};`),
+      ),
+    });
+  const uebernehmen = async (bytes: Uint8Array) => {
+    await sev.analyseSevdeskExport(bytes, "BITTE-ENTPACKEN_Buchungsstapel_teil.zip");
+    const id = await sev.startSevdeskExportImport(actor, { wait: true });
+    expect((await sev.sevdeskExportImportStatus(id))!.status).toBe("fertig");
+  };
+  const zweiterExport = () => export2024(stapel(2025, differenz.replace(";ER-2024-7;", ";ER-2024-8;")));
+  const differenzen = async (tag: string) => (await sql`select voucher_field1 from datev_bookings where date = ${tag} order by 1`).map((r) => r.voucher_field1);
+
+  it("zwei Exporte über getrennte Hälften eines Jahres bringen je ihren Nebenstapel mit, auch am selben Tag", async () => {
+    await uebernehmen(teilExport(2023, "0101", "0630", "ER-2023-1"));
+    await uebernehmen(teilExport(2023, "0701", "1231", "ER-2023-2"));
+    expect(await differenzen("2024-01-02")).toEqual(["ER-2023-1", "ER-2023-2"]);
+  });
+
+  it("ein Export über einen schon übernommenen Zeitraum bringt seinen Nebenstapel nicht noch einmal", async () => {
+    // Anderer Stand desselben Jahres: eine Ausgabe mehr, die Differenz mit anderer Nummer
+    const mitAusgabe = exportZip(2024, {
+      "EXTF_Buchungsstapel_20240101_bis_20241231.csv": stapel(2024, rechnung!, ausgabe!, ausgabeAm("2001")),
+      [NEBENSTAPEL]: stapel(2025, differenz.replace(";ER-2024-7;", ";ER-2024-8;")),
+    });
+    const analyse = await sev.analyseSevdeskExport(mitAusgabe, "BITTE-ENTPACKEN_Buchungsstapel_teil.zip");
+    expect(analyse.stacks.map((s) => s.state)).toEqual(["zeitraum", "zeitraum"]);
+    await uebernehmen(mitAusgabe);
+    expect(await differenzen("2025-01-02")).toEqual(["ER-2024-7"]);
+    expect(await stapelCheck(2025)).toMatchObject({ ok: false, detail: "fehlt, nur 1 Buchung aus dem Export eines anderen Jahres" });
+  });
+
+  it("derselbe Export mit anderem Nebenstapel: der Nebenstapel kommt nicht dazu", async () => {
+    const analyse = await sev.analyseSevdeskExport(zweiterExport(), "BITTE-ENTPACKEN_Buchungsstapel_1_1_20240101_bis_20241231.zip");
     expect(analyse.stacks).toEqual([expect.objectContaining({ state: "vorhanden" }), expect.objectContaining({ state: "zeitraum" })]);
   });
 });

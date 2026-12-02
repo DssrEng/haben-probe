@@ -30,16 +30,17 @@ export interface DatevBookingCounts {
 
 /**
  * Bedingung für einen schon übernommenen DATEV-Stapel, dessen Zeitraum sich mit `from` bis `to` überschneidet. Ein
- * Nebenstapel aus dem sevDesk-Export eines anderen Jahres (`meta.nebenstapelVon`) sperrt nur Nebenstapel desselben
- * Exports, nicht den Stapel des Jahres selbst; sonst ließe er sich nach dem Export des Vorjahres nie mehr übernehmen.
+ * Nebenstapel aus dem sevDesk-Export eines anderen Zeitraums (`meta.nebenstapelVon`) sperrt nur Nebenstapel aus einem
+ * Export desselben Zeitraums, nicht den Stapel des Jahres selbst; sonst ließe der sich nach dem Export des Vorjahres
+ * nie mehr übernehmen.
  */
-export function datevStackOverlap(from: string, to: string, nebenstapelVon?: number): SQL {
+export function datevStackOverlap(from: string, to: string, nebenstapelVon?: string): SQL {
   const meta = schema.archiveFiles.meta;
   return and(
     eq(schema.archiveFiles.kind, "datev"),
     sql`${meta} ->> 'dateFrom' <= ${to}`,
     sql`${meta} ->> 'dateTo' >= ${from}`,
-    nebenstapelVon === undefined ? sql`not coalesce(${meta} ? 'nebenstapelVon', false)` : sql`${meta} ->> 'nebenstapelVon' = ${String(nebenstapelVon)}`,
+    nebenstapelVon === undefined ? sql`not coalesce(${meta} ? 'nebenstapelVon', false)` : sql`${meta} ->> 'nebenstapelVon' = ${nebenstapelVon}`,
   )!;
 }
 

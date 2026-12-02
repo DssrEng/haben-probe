@@ -30,7 +30,7 @@ Doppelt angelegt wird nichts:
 
 - Ein zweiter Upload derselben oder einer neueren ZIP-Datei überspringt Belege, die es schon gibt; ein fehlendes Belegbild hängt er an.
 - Liegen ZIP-Datei oder Buchungsstapel schon im Archiv, etwa auf dem früheren Weg als **Sonstiges** und **DATEV-Buchungsstapel**, bleibt es bei der vorhandenen Datei. Belegt ein anderer Buchungsstapel den Zeitraum schon, legt Haben den aus der ZIP-Datei nicht an und sagt das.
-- Buchungen eines Belegs, die in ein anderes Jahr fallen (etwa eine Zahlungsdifferenz am 2. Januar zu einer Rechnung vom November), legt sevDesk unter `abweichende Wirtschaftsjahre/<Jahr>/` in einen eigenen Stapel. Haben übernimmt ihn, zählt ihn im Abgleich aber nicht als Buchungsstapel jenes Jahres und lässt dessen eigenen Stapel danach noch zu.
+- Buchungen eines Belegs, die in ein anderes Jahr fallen (etwa eine Zahlungsdifferenz am 2. Januar zu einer Rechnung vom November), legt sevDesk unter `abweichende Wirtschaftsjahre/<Jahr>/` in einen eigenen Stapel. Haben übernimmt ihn, zählt ihn im Abgleich aber nicht als Buchungsstapel jenes Jahres und lässt dessen eigenen Stapel danach noch zu. Liegt ein Stapel des Exports schon im Archiv, kommt sein Nebenstapel nicht noch einmal dazu.
 - In einem Jahr mit Belegen aus der API legt der Export keine Belege an.
 
 ## Abgleich für Jahre aus dem Export

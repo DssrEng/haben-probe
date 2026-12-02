@@ -168,7 +168,8 @@ function stackCheck(bookings: DatevBookingCounts | undefined): ReconciliationChe
   return {
     ok: own > 0,
     label: "DATEV-Buchungsstapel übernommen",
-    detail: own > 0 ? `${bookings!.total} ${bookings!.total === 1 ? "Buchung" : "Buchungen"}` : other > 0 ? `fehlt, nur ${otherText}` : "fehlt",
+    detail:
+      own > 0 ? `${own} ${own === 1 ? "Buchung" : "Buchungen"}${other > 0 ? `, dazu ${otherText}` : ""}` : other > 0 ? `fehlt, nur ${otherText}` : "fehlt",
   };
 }
 
@@ -201,11 +202,12 @@ function jahresPruefungen(
     fileCheck(fileStatuses),
     stackCheck(bookings),
     {
-      ok: Boolean(bookings) && bookings!.unmatched === 0,
+      // Nur Buchungen aus dem Export eines anderen Jahres: Der Stapel fehlt, geprüft ist nichts
+      ok: Boolean(bookings) && bookings!.total > bookings!.fromOtherExport && bookings!.unmatched === 0,
       // Buchungen ohne Belegnummer (Umbuchungen, Privates) brauchen nicht immer einen Beleg; sie stehen nur im Hinweis.
       // Ein Belegfeld ohne Ziffer ist keine Nummer, sondern etwa der Name eines Zahlungsdienstleisters (#1355).
       label: "Jede Buchung mit Belegnummer findet ihren Beleg",
-      detail: bookings ? bookingsCheckDetail(bookings) : "–",
+      detail: bookings && bookings.total > bookings.fromOtherExport ? bookingsCheckDetail(bookings) : "–",
     },
     ...(nurAccountable ? [] : [{ ok: kinds("idea") > 0, label: "IDEA-Export archiviert", detail: kinds("idea") > 0 ? "liegt vor" : "fehlt" }]),
     {

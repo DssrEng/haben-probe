@@ -53,10 +53,14 @@ export async function sevdeskApiYears(): Promise<number[]> {
   return [...rows].map((r) => Number(r.year));
 }
 
-/** Je Stapel: schon im Archiv, Zeitraum von einem anderen Stapel belegt, oder neu */
+/**
+ * Je Stapel: schon im Archiv, Zeitraum von einem anderen Stapel belegt, oder neu. Ein Nebenstapel ist nur neu, wenn
+ * alle Stapel seines Zeitraums neu sind (wie im Lauf, sevdesk-export-lauf.ts).
+ */
 async function stackStates(exp: SevExport): Promise<SevdeskExportProgress["stacks"]> {
   const result: SevdeskExportProgress["stacks"] = [];
-  for (const { name, bytes, stack, nebenstapelVon } of exp.stacks) {
+  const reihenfolge = [...exp.stacks.filter((s) => s.nebenstapelVon === undefined), ...exp.stacks.filter((s) => s.nebenstapelVon !== undefined)];
+  for (const { name, bytes, stack, nebenstapelVon } of reihenfolge) {
     const dates = stack.bookings.map((b) => b.date).sort();
     const from = dates[0] ?? stack.header.dateFrom ?? "";
     const to = dates.at(-1) ?? stack.header.dateTo ?? "";
@@ -66,6 +70,11 @@ async function stackStates(exp: SevExport): Promise<SevdeskExportProgress["stack
       .where(eq(schema.archiveFiles.sha256, sha256Of(bytes)));
     if (same) {
       result.push({ name, from, to, state: "vorhanden" });
+      continue;
+    }
+    const nichtNeu = nebenstapelVon === undefined ? undefined : result.find((r) => r.state !== "neu");
+    if (nichtNeu) {
+      result.push({ name, from, to, state: "zeitraum", other: nichtNeu.name.split("/").pop() });
       continue;
     }
     const [overlap] = await db

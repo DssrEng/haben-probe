@@ -45,8 +45,16 @@ export async function runSevdeskExportImport(
   // 1. Originale
   result.archivedFileId = await storeZip(tx, importId, upload, year);
   result.stackFileIds = [];
-  for (const stack of upload.export.stacks) {
-    const id = await storeStack(tx, importId, stack);
+  // Erst die Stapel des Zeitraums: Liegt einer davon schon im Archiv, kam der Nebenstapel mit ihm oder einem Export
+  // desselben Zeitraums; er käme sonst doppelt
+  let alleNeu = true;
+  for (const stack of upload.export.stacks.filter((s) => s.nebenstapelVon === undefined)) {
+    const stored = await storeStack(tx, importId, stack, true);
+    alleNeu &&= stored.neu;
+    if (stored.id) result.stackFileIds.push(stored.id);
+  }
+  for (const stack of upload.export.stacks.filter((s) => s.nebenstapelVon !== undefined)) {
+    const { id } = await storeStack(tx, importId, stack, alleNeu);
     if (id) result.stackFileIds.push(id);
   }
   await save(true);
@@ -125,24 +133,29 @@ async function storeZip(tx: Tx, importId: string, upload: StagedSevdeskExport, y
 }
 
 /**
- * Ein Stapel als DATEV-Buchungsstapel mit seinen Zeilen. Gleiche Datei: die vorhandene. Anderer Stapel im selben Zeitraum:
- * null, nichts angelegt (wie addArchiveFile, nur ohne Abbruch des Laufs).
+ * Ein Stapel als DATEV-Buchungsstapel mit seinen Zeilen. Gleiche Datei: die vorhandene. Anderer Stapel im selben Zeitraum
+ * oder `erlaubt` falsch: keine, nichts angelegt (wie addArchiveFile, nur ohne Abbruch des Laufs). `neu`: jetzt angelegt.
  */
-async function storeStack(tx: Tx, importId: string, { name, bytes, stack, nebenstapelVon }: SevExportStack): Promise<string | null> {
+async function storeStack(
+  tx: Tx,
+  importId: string,
+  { name, bytes, stack, nebenstapelVon }: SevExportStack,
+  erlaubt: boolean,
+): Promise<{ id: string | null; neu: boolean }> {
   const sha256 = sha256Of(bytes);
   const known = await existingFile(sha256);
-  if (known) return known;
+  if (known) return { id: known, neu: false };
   const dates = stack.bookings.map((b) => b.date).sort();
   const from = dates[0];
   const to = dates.at(-1);
-  if (!from || !to) return null;
+  if (!from || !to || !erlaubt) return { id: null, neu: false };
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.archive.datev'))`);
   const [overlap] = await tx
     .select({ id: schema.archiveFiles.id })
     .from(schema.archiveFiles)
     .where(datevStackOverlap(from, to, nebenstapelVon))
     .limit(1);
-  if (overlap) return null;
+  if (overlap) return { id: null, neu: false };
   await storeFile(bytes);
   const [row] = await tx
     .insert(schema.archiveFiles)
@@ -165,7 +178,7 @@ async function storeStack(tx: Tx, importId: string, { name, bytes, stack, nebens
     })
     .returning({ id: schema.archiveFiles.id });
   await storeDatevBookings(tx, row!.id, stack.bookings);
-  return row!.id;
+  return { id: row!.id, neu: true };
 }
 
 type Archive = ReturnType<typeof archiveVoucherOf>;
