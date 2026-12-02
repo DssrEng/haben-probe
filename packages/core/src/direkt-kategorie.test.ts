@@ -175,8 +175,12 @@ describe("kategoriePosting", () => {
       { account: "1800", debit: 0, credit: 10, taxCode: null },
       { account: "4830", debit: 10, credit: 0, taxCode: null },
     ]);
-    expect(kategorieVorschlag(cashback, 25, "SKR03", 2026)).toEqual([{ konto: "8603", kontoName: "Sonstige betriebliche Erträge", betrag: 25, steuer: "ohne" }]);
-    expect(kategorieVorschlag(cashback, 25, "SKR04", 2026)).toEqual([{ konto: "4830", kontoName: "Sonstige betriebliche Erträge", betrag: 25, steuer: "ohne" }]);
+    expect(kategorieVorschlag(cashback, 25, "SKR03", 2026)).toEqual([
+      { konto: "8603", kontoName: "Sonstige betriebliche Erträge", betrag: 25, steuer: "ohne" },
+    ]);
+    expect(kategorieVorschlag(cashback, 25, "SKR04", 2026)).toEqual([
+      { konto: "4830", kontoName: "Sonstige betriebliche Erträge", betrag: 25, steuer: "ohne" },
+    ]);
   });
 
   it("Nicht steuerbare Einnahme mit Steuersatz wirft", () => {
