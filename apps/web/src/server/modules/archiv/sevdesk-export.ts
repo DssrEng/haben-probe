@@ -53,7 +53,8 @@ export { sevdeskApiYears } from "./sevdesk-export-ergaenzung.ts";
  */
 async function stackStates(exp: SevExport): Promise<SevdeskExportProgress["stacks"]> {
   const result: SevdeskExportProgress["stacks"] = [];
-  const reihenfolge = [...exp.stacks.filter((s) => s.nebenstapelVon === undefined), ...exp.stacks.filter((s) => s.nebenstapelVon !== undefined)];
+  const haupt = exp.stacks.filter((s) => s.nebenstapelVon === undefined);
+  const reihenfolge = [...haupt, ...exp.stacks.filter((s) => s.nebenstapelVon !== undefined)];
   for (const { name, bytes, stack, nebenstapelVon } of reihenfolge) {
     const dates = stack.bookings.map((b) => b.date).sort();
     const from = dates[0] ?? stack.header.dateFrom ?? "";
@@ -66,9 +67,9 @@ async function stackStates(exp: SevExport): Promise<SevdeskExportProgress["stack
       result.push({ name, from, to, state: "vorhanden" });
       continue;
     }
-    const nichtNeu = nebenstapelVon === undefined ? undefined : result.find((r) => r.state !== "neu");
+    const nichtNeu = nebenstapelVon === undefined ? undefined : result.slice(0, haupt.length).find((r) => r.state !== "neu");
     if (nichtNeu) {
-      result.push({ name, from, to, state: "zeitraum", other: nichtNeu.name.split("/").pop() });
+      result.push({ name, from, to, state: "zeitraum", other: nichtNeu.other ?? nichtNeu.name.split("/").pop() });
       continue;
     }
     const [overlap] = await db
