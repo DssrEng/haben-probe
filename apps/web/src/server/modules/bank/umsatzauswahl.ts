@@ -30,15 +30,20 @@ type Konto = { id: string; purpose: AccountPurpose };
 /** Buchungsarten, die sich ohne weitere Angaben bestätigen lassen; Geldtransit braucht die Gegenbuchung, Aufladung eine Kategorie, Steuerzahlungen den Zeitraum der Anmeldung */
 const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "mahngebuehrGezahlt", "verzugszinsGezahlt", "zinsertrag"] as const;
 
-// Importvertrag (type aus MovementKind) und Typbezeichnungen der Kontoexporte.
+// Der Importvertrag speichert „Zahlung“, Exporte nennen auch Verkauf/Bestellung oder ihren Zahlungstyp.
+// Unbekannte Typen bleiben in der Detailansicht, auch wenn der Betrag zu einem offenen Posten passt.
+const DIENSTLEISTER_KUNDENZAHLUNG = /^(charge|sale|verkauf|order|bestellung)$|(?:zahlung|payment)$/iu;
 const DIENSTLEISTER_KEINE_KUNDENZAHLUNG =
   /gebühr|fee|erstattung|rückzahlung|rückbelastung|rückbuchung|refund|reversal|chargeback|korrektur|adjustment|auszahlung|abbuchung|payout|bankgutschrift|einzahlung|topup/iu;
+
+// Etsy-Altdaten vor #1313 führen Ausgleich und Karteneinzug noch mit der Art „Zahlung“.
+const ETSY_ALTE_GUTHABENBEWEGUNG = /^(zahlung|payment) · (kartenzahlung|gebühr für rückerstattung)\b/iu;
 
 /** Was „Bestätigen“ bucht (#1440): genau der Vorschlag, den die Liste zeigt; null, wenn er sich nicht ohne Rückfrage buchen lässt */
 export type Bestaetigung = { input: AllocationInput; text: string } | { split: SplitInput; text: string };
 
 function bestaetigungFuer(
-  row: Pick<Umsatz, "id" | "open" | "amount" | "type" | "bankReference">,
+  row: Pick<Umsatz, "id" | "open" | "amount" | "type" | "bankReference" | "purpose">,
   match: Suggestion | undefined,
   direkt: DirectSuggestion | null,
   gelernt: DirectSuggestion | undefined,
@@ -58,7 +63,9 @@ function bestaetigungFuer(
         match.item.open !== amount ||
         !ganzOffen(row) ||
         match.reasons.length < 2 ||
+        !DIENSTLEISTER_KUNDENZAHLUNG.test(row.type ?? "") ||
         DIENSTLEISTER_KEINE_KUNDENZAHLUNG.test(row.type ?? "") ||
+        ETSY_ALTE_GUTHABENBEWEGUNG.test(row.purpose) ||
         zahlungsReferenz(row.bankReference)
       )
         return null;

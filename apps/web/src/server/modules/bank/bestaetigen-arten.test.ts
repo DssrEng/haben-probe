@@ -294,6 +294,78 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge bestätigen: Rechnung, Beleg, ein
     expect(offen.find((u) => u.purpose === teilbetrag)?.open).toBe(80_000);
   });
 
+  it("englische PayPal-Bankgutschrift bleibt trotz betragsgleichem Beleg offen", async () => {
+    await firma("SKR03", "soll");
+    folge++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, folge % 256, 37]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: "gutschrift.jpg" });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Codewerk Lizenzen GmbH",
+      supplierUstId: "",
+      invoiceNumber: "GS-2026-04",
+      documentDate: "2026-02-12",
+      dueDate: null,
+      category: "software",
+      payment: "bank",
+      note: "",
+      erstattetBezahltes: true,
+      amounts: [{ taxRate: 1900, net: -587, tax: -112 }],
+    });
+    await documents.bookDocument(actor, id);
+    expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id, type: "document", open: 699 }));
+
+    const konto = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+    const csv = [
+      "Date,Time,TimeZone,Name,Type,Status,Currency,Gross,Fee,Net,Transaction ID,Balance,Balance Impact",
+      "12/02/2026,09:14:02,CET,Example Shipping Ltd,Express Checkout Payment,Completed,EUR,-6.99,0.00,-6.99,2BB00000BB0000002,-6.99,Debit",
+      "12/02/2026,09:14:02,CET,,Bank Deposit to PP Account ,Pending,EUR,6.99,0.00,6.99,3CC00000CC0000003,0.00,Credit",
+    ].join("\n");
+    expect(await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "paypal.csv" }, konto.id)).toMatchObject({ added: 2 });
+    const zweck = "Bank Deposit to PP Account · 3CC00000CC0000003";
+    await expect(bestaetigen.bestaetigeVorschlaege(actor, [await idVon(zweck)])).rejects.toThrow(/nichts gebucht/);
+    expect(await vorschlag(zweck)).toBeNull();
+    expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id, type: "document", open: 699 }));
+  });
+
+  it("Etsy-Guthabenausgleich bleibt trotz betragsgleichem Beleg offen", async () => {
+    await firma("SKR03", "soll");
+    folge++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, folge % 256, 37]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: "gutschrift.jpg" });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Codewerk Lizenzen GmbH",
+      supplierUstId: "",
+      invoiceNumber: "GS-2026-04",
+      documentDate: "2022-10-02",
+      dueDate: null,
+      category: "software",
+      payment: "bank",
+      note: "",
+      erstattetBezahltes: true,
+      amounts: [{ taxRate: 1900, net: -556, tax: -106 }],
+    });
+    await documents.bookDocument(actor, id);
+    expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id, type: "document", open: 662 }));
+
+    const konto = await bank.createProviderAccount(actor, { name: "Etsy", provider: "etsy" });
+    const csv = [
+      "Datum,Art,Titel,Info,Währung,Betrag,Gebühren & Steuern,Netto,Steuerdetails",
+      '"02. October 2022",Zahlung,"Gebühr für Rückerstattung 2618701358",,EUR,€6.62,--,€6.62,--',
+    ].join("\n");
+    expect(await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "etsy.csv" }, konto.id)).toMatchObject({ added: 1 });
+    const zweck = "Zahlung · Gebühr für Rückerstattung 2618701358";
+    const transactionId = await idVon(zweck);
+    await expect(bestaetigen.bestaetigeVorschlaege(actor, [transactionId])).rejects.toThrow(/nichts gebucht/);
+    // Vor #1313 trug diese Exportzeile die rohe Art „Zahlung“. Auch vorhandene Umsätze dieser Form bleiben offen.
+    const [alt] = await sql<{ id: string }[]>`
+      insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, purpose, type, dedup_hash)
+      select bank_account_id, import_id, booking_date, amount, currency, purpose, 'Zahlung', ${crypto.randomUUID()}
+      from bank_transactions where id = ${transactionId} returning id`;
+    await expect(bestaetigen.bestaetigeVorschlaege(actor, [alt!.id])).rejects.toThrow(/nichts gebucht/);
+    expect(await vorschlag(zweck)).toBeNull();
+    expect(await bank.openItems()).toContainEqual(expect.objectContaining({ id, type: "document", open: 662 }));
+  });
+
   it("eine Ausgabe mit Beleg auf dem Konto eines Zahlungsdienstleisters bleibt bestätigbar", async () => {
     await firma("SKR03", "soll");
     folge++;
