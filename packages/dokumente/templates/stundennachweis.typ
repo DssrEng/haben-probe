@@ -111,9 +111,20 @@
 #v(6mm)
 // Kopf wie in der Rechnung (head in rechnung.typ)
 #let head(body) = medium(text(size: 8pt, fill: accent, body))
-// Text in Projekt und Tätigkeit: Silbentrennung, und ein Wort ohne Trennstelle, das nicht in die Zelle passt, bricht
-// trotzdem um (umbrechbar), statt in die Nachbarspalte zu laufen
-#let zelle(inhalt, rechts) = if rechts { inhalt } else { layout(platz => text(hyphenate: true, umbrechbar(inhalt, platz.width))) }
+// Text in Projekt und Tätigkeit: Silbentrennung, und ein Wort, das auch getrennt nicht in die Zelle passt, bricht
+// trotzdem um (umbrechbar), statt in die Nachbarspalte zu laufen. Nur dieses Wort: Die Umbruchstellen stehen als U+200B
+// in der Textebene, Suchen und Kopieren fänden ein Wort mit ihnen nicht mehr
+#let zelle(inhalt, rechts) = if rechts { inhalt } else {
+  layout(platz => {
+    // Ungetrennt zu breit: Teilt die Silbentrennung das Wort auf Zeilen, passt es. Bleibt es eine Zeile, läuft es über;
+    // die Breite verrät das nicht, measure kappt sie bei der Zellbreite
+    let passt(wort) = {
+      let zeile = measure(text(wort))
+      zeile.width <= platz.width or measure(text(hyphenate: true, wort), width: platz.width).height > zeile.height
+    }
+    text(hyphenate: true, inhalt.split(" ").map(wort => if passt(wort) { wort } else { umbrechbar(wort, platz.width) }).join(" "))
+  })
+}
 #table(
   columns: d.columns.map(c => if c.fr == none { auto } else { c.fr * 1fr }),
   align: (x, y) => if d.columns.at(x).right { right + top } else { left + top },
