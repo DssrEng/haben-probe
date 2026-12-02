@@ -90,7 +90,7 @@ Jeder Fehler hat dieselbe Form, mit einer deutschen Meldung und bei ungültigen 
 | 403 | `forbidden` | Dem Token fehlt das Recht; die Meldung nennt es |
 | 404 | `not_found` | Unbekannter Pfad oder Datensatz |
 | 405 | `method_not_allowed` | Methode gibt es hier nicht; `Allow` nennt die erlaubten |
-| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, Abschlag, Schlussrechnung, aus einem Angebot); bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg |
+| 409 | `conflict` | Die Rechnung oder das Angebot ist festgeschrieben, Gesamtrabatt oder Zahlungsplan eines Angebotsentwurfs passen nicht zu den neuen Positionen, ein Angebot für eine Rechnung ist Entwurf, abgelehnt oder schon abgerechnet, oder ein Entwurf, den nur Haben selbst bearbeitet (Storno, Korrektur, Abschlag, Schlussrechnung, aus einem Angebot); bei Belegen: dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor, `existingId` nennt den Beleg |
 | 413, 415 | `payload_too_large`, `unsupported_media_type` | Body größer als 1 MB (Beleg, Anhang: Datei größer als 20 MB) oder nicht als JSON (Beleg, Anhang: nicht als `multipart/form-data`, oder die Datei ist beim Beleg kein PDF, Bild oder E-Rechnungs-XML, beim Anhang kein PDF) |
 | 422 | `unprocessable` | Fachlich abgelehnt, etwa ein unbekannter Kontakt |
 | 429 | `rate_limited` | Zu viele Anfragen |
@@ -313,7 +313,7 @@ Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst
 - `lines`: Zusatzzeilen nach den Positionen des Angebots, aufgebaut wie bei der Rechnung, etwa Seriennummern mit `"unitPrice": 0` und `"hidePrice": true`. Ein Gesamtrabatt des Angebots gilt auch für sie.
 - `externalSource` und `externalId`: wie bei `POST /rechnungen`. Gibt es die Referenz schon, kommt diese Rechnung mit `200` unverändert zurück.
 
-Ist das Angebot Entwurf, abgelehnt oder schon abgerechnet, antwortet Haben mit `409`. Den Entwurf änderst, schreibst fest und versendest du in Haben; `PATCH /rechnungen/{id}` lehnt Rechnungen zu einem Angebot mit `409` ab. Abschlags- und Schlussrechnungen legst du in Haben an.
+Ist das Angebot Entwurf, abgelehnt oder schon abgerechnet, antwortet Haben mit `409`. Den Entwurf änderst, schreibst fest und versendest du in Haben. Abschlags- und Schlussrechnungen legst du in Haben an.
 
 ## Artikelkatalog
 
