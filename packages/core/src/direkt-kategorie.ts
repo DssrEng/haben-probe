@@ -28,7 +28,7 @@ import {
  * - Nicht steuerbare Einnahme (#1131): Echter Schadenersatz ist kein Entgelt, es fehlt am Leistungsaustausch (UStAE 1.3
  *   Abs. 1 Satz 1 bis 3), etwa die Erstattung einer Plattform für verlorene Ware. Ohne Umsatzsteuer und ohne Kennzahl; in
  *   der EÜR „nicht umsatzsteuerbare Betriebseinnahmen“ und bei Kleinunternehmern Zeile 12 sowie nachrichtlich Zeile 13.
- *   https://www.elster.de/elsterweb/helpGlobal?themaGlobal=help_euer_ufa_77_2026
+ *   https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=4 (S. 15–16)
  *   Ob eine Einnahme ohne Leistungsaustausch vorliegt, entscheidet der Nutzer anhand des Belegs.
  * - Ausgabe: brutto als Aufwand, ohne Vorsteuer. Den Vorsteuerabzug gibt es nur mit einer Rechnung nach §§ 14, 14a UStG
  *   (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 2 UStG); mit Rechnung gehört die Ausgabe als Beleg unter Belege.
