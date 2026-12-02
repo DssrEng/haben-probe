@@ -1,6 +1,7 @@
 import {
   aufKontoAngeboten,
   directBookingLabel,
+  ganzOffen,
   kategorieText,
   mitGebuehrPartnern,
   type AccountPurpose,
@@ -9,6 +10,7 @@ import {
   suggestDirectBooking,
   suggestLohnsteuer,
   suggestMatches,
+  zahlungsReferenz,
 } from "@haben/core";
 import { lstaZahlbetraege } from "../lohn/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -30,7 +32,7 @@ const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "mahngebu
 export type Bestaetigung = { input: AllocationInput; text: string } | { split: SplitInput; text: string };
 
 function bestaetigungFuer(
-  row: { id: string; open: number },
+  row: Pick<Umsatz, "id" | "open" | "amount" | "type" | "bankReference">,
   match: Suggestion | undefined,
   direkt: DirectSuggestion | null,
   gelernt: DirectSuggestion | undefined,
@@ -41,8 +43,12 @@ function bestaetigungFuer(
   const amount = row.open;
   if (match) {
     // Nur der volle Betrag ohne Skonto oder Kursdifferenz; alles andere entscheidet der Mensch in der Detailansicht.
-    // Beim Zahlungsdienstleister kann zur Zahlung eine Gebühr gehören, die erst die Detailansicht mitbucht („Zuordnen und Gebühr buchen“)
-    if (match.amount !== amount || match.skonto || match.exchangeDifference || (zahlungsdienstleister && amount > 0)) return null;
+    // Zahlungseingänge beim Zahlungsdienstleister nur bei voller Übereinstimmung. Eine separate Gebühr bleibt offen.
+    if (match.amount !== amount || match.skonto || match.exchangeDifference) return null;
+    if (zahlungsdienstleister && amount > 0) {
+      // Eine gutgeschriebene Gebühr ist keine Rechnungszahlung, auch bei zufällig passendem Betrag.
+      if (match.item.open !== amount || !ganzOffen(row) || row.type === "Gebühr" || zahlungsReferenz(row.bankReference)) return null;
+    }
     // „Rechnung minus Korrektur“ (#1398): wie „Mit Korrektur … aufteilen“, die Rechnung voll und jede Korrektur negativ
     if (match.item.type === "invoice" && match.corrections) {
       const parts = [match.item, ...match.corrections].map((p) => ({ kind: "invoice" as const, invoiceId: p.id, amount: p.open }));

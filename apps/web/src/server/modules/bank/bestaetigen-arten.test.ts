@@ -215,8 +215,8 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge bestätigen: Rechnung, Beleg, ein
     });
   });
 
-  it("Zahlung auf dem Konto eines Zahlungsdienstleisters ist nicht bestätigbar: dort kann eine Gebühr mitgebucht werden", async () => {
-    await firma("SKR03", "soll");
+  it.each(VARIANTEN)("bestätigt passende PayPal-Zahlungen zusammen wie Zuordnen ohne Gebühren (%s, %s)", async (kontenrahmen, versteuerung) => {
+    await firma(kontenrahmen, versteuerung);
     const kunde = await contacts.createContact(actor, {
       kundennummer: "",
       name: "Nordwerk Software GmbH",
@@ -230,23 +230,52 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge bestätigen: Rechnung, Beleg, ein
       leitwegId: "",
       defaultFormat: null,
     });
-    const defaults = await invoices.newDraftDefaults("2026-09-25");
-    const draft = await invoices.createDraft(actor, {
-      ...defaults,
-      contactId: kunde.id,
-      format: "zugferd",
-      lines: [{ description: "Leistungen September", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 }],
-    });
-    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
-    const zweck = `RE ${rechnung.number}`;
-    await bank.importStatement(actor, dkbCsv([["03.10.26", "Nordwerk Software GmbH", zweck, "1.190,00"]]), null);
-    expect(await vorschlag(zweck)).not.toBeNull();
-    await sql`update bank_accounts set purpose = 'zahlungsdienstleister', provider = 'paypal', ledger_index = 1, iban = null`;
-    expect(await vorschlag(zweck)).toBeNull();
-    await expect(bestaetigen.bestaetigeVorschlaege(actor, [await idVon(zweck)])).rejects.toThrow(/nichts gebucht/);
+    const rechnungen = [];
+    for (let i = 0; i < 5; i++) {
+      const draft = await invoices.createDraft(actor, {
+        ...(await invoices.newDraftDefaults("2026-09-25")),
+        contactId: kunde.id,
+        format: "zugferd",
+        lines: [{ description: "Leistungen September", quantity: 1000, unit: "Psch.", unitPrice: i === 4 ? 1_000 : 100_000, taxRate: 1900 }],
+      });
+      rechnungen.push(await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand));
+    }
+
+    const konto = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+    const csv = [
+      "Datum,Name,Typ,Status,Währung,Brutto,Gebühr,Netto,Transaktionscode,Rechnungsnummer",
+      ...rechnungen.slice(0, 4).map(({ number }, i) => {
+        const betraege = i === 3 ? '"800,00","-20,00","780,00"' : '"1.190,00","-20,00","1.170,00"';
+        return `0${i + 3}.10.2026,Nordwerk Software GmbH,Website-Zahlung,Abgeschlossen,EUR,${betraege},PP${i + 1},${number}`;
+      }),
+      '07.10.2026,Nordwerk Software GmbH,Rückzahlung,Abgeschlossen,EUR,"-1.190,00","11,90","-1.178,10",PP5,',
+    ].join("\n");
+    expect(await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "paypal.csv" }, konto.id)).toMatchObject({ added: 10 });
+    const zwecke = rechnungen.map(({ number }, i) => `Website-Zahlung · ${number} · PP${i + 1}`);
+    const [eins, zwei, einzeln, teilbetrag] = zwecke as [string, string, string, string];
+    expect(await vorschlag(eins)).toMatchObject({ input: { kind: "invoice", invoiceId: rechnungen[0]!.id, amount: 119_000 } });
+    expect(await vorschlag(zwei)).toMatchObject({ input: { kind: "invoice", invoiceId: rechnungen[1]!.id, amount: 119_000 } });
+    expect(await vorschlag(teilbetrag)).toBeNull();
+    expect((await bank.transactionDetail(await idVon(teilbetrag)))?.suggestions).toContainEqual(
+      expect.objectContaining({ item: expect.objectContaining({ id: rechnungen[3]!.id }), amount: 80_000 }),
+    );
+    expect(await vorschlag("Gebühr · PP5")).toBeNull();
+
+    const vorher = await alleBuchungen();
+    await bestaetigen.bestaetigeVorschlaege(actor, [await idVon(eins), await idVon(zwei)]);
+    const sammelbuchungen = await neueZeilen(vorher);
+    const danach = await alleBuchungen();
+    await bank.allocate(actor, { kind: "invoice", transactionId: await idVon(einzeln), invoiceId: rechnungen[2]!.id, amount: 119_000 });
+    const einzelbuchungen = await neueZeilen(danach);
+    expect(einzelbuchungen).toHaveLength(1);
+    expect(sammelbuchungen).toEqual([...einzelbuchungen, ...einzelbuchungen]);
+    expect((await invoices.listInvoices("2026-12-31")).filter((i) => i.open === 0)).toHaveLength(3);
+    const offen = await bank.listTransactions([konto.id], "offen", "");
+    expect(offen.filter((u) => u.purpose.startsWith("Gebühr") && u.amount < 0).map((u) => u.open)).toEqual([-2_000, -2_000, -2_000, -2_000]);
+    expect(offen.find((u) => u.purpose === teilbetrag)?.open).toBe(80_000);
   });
 
-  it("eine Ausgabe mit Beleg auf dem Konto eines Zahlungsdienstleisters bleibt bestätigbar, nur der Eingang nicht", async () => {
+  it("eine Ausgabe mit Beleg auf dem Konto eines Zahlungsdienstleisters bleibt bestätigbar", async () => {
     await firma("SKR03", "soll");
     folge++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, folge % 256, 37]);
