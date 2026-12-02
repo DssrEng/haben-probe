@@ -238,6 +238,22 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
       expect(draftBuyer.name).toBe(finalBuyer.name);
     });
 
+    it("Absender mit dem Zahlungskonto des Entwurfs wie beim Festschreiben (#1887)", async () => {
+      const [konto] = await sql`insert into bankverbindungen (bezeichnung, iban, bank) values ('Projektkonto', 'DE02120300000000202051', 'Deutsche Kreditbank')
+        returning id`;
+      try {
+        const id = await entwurfAusLeistungen();
+        await sql`update invoices set bankverbindung_id = ${konto!.id} where id = ${id}`;
+        await drafts.timesheetDraftPdf(id);
+        await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+        const draft = seen.draft.at(-1) as { seller: { iban: string } };
+        expect(draft.seller).toMatchObject({ iban: "DE02120300000000202051", bank: "Deutsche Kreditbank" });
+        expect(draft.seller).toEqual((seen.final.at(-1) as { seller: unknown }).seller);
+      } finally {
+        await sql`delete from bankverbindungen where id = ${konto!.id}`;
+      }
+    });
+
     it("keiner ohne Einträge, zur festgeschriebenen Rechnung oder ohne Entwurf", async () => {
       const ohne = await entwurfOhneLeistungen();
       expect(await drafts.timesheetDraftPdf(ohne.id)).toBeNull();
