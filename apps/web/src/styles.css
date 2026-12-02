@@ -431,7 +431,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 /* Satz unter dem Gruß der Übersicht, am Desktop unter dem Kopf, am Handy darin (DESIGN.md, Seitenkopf). Nur eine
    Fassung ist sichtbar; display: none nimmt die andere auch Screenreadern. */
 .begruessung { margin: 0; font-size: 14px; color: var(--muted); }
-.begruessung-fluss { margin-top: -16px; }
+.begruessung-fluss { margin-top: -12px; }
 .begruessung-kopf { display: none; margin-top: 4px; }
 @media (max-width: 720px) {
   .begruessung-kopf { display: block; }
