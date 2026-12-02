@@ -175,6 +175,15 @@ describe("Übersicht: Reihenfolge der Aufgaben", () => {
     expect(titel(render())).toEqual([]);
     expect(render()).toContain("Alles erledigt.");
   });
+
+  it("der Satz unter dem Gruß sagt „Alles erledigt“ nur ohne offene Aufgabe", () => {
+    data.exempt = true;
+    expect(render()).toContain("Alles erledigt. Genieß den Moment!");
+    data.invoices.drafts = 2;
+    const html = render();
+    expect(titel(html)).toEqual(["2 Rechnungsentwürfe"]);
+    expect(html).not.toContain("Genieß den Moment");
+  });
 });
 
 describe("Übersicht: überfällige Fristen wie auf der Seite Fristen (#2103)", () => {
