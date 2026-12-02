@@ -193,10 +193,10 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
   });
 
   describe("zum Entwurf ansehen (#2397)", () => {
-    const get = async (id: string) => {
+    const get = async (id: string, query = "") => {
       const { Route } = await import("../../../routes/api/entwurf/stundennachweis.$id.ts");
       const handlers = (Route.options.server as { handlers: { GET: (ctx: { request: Request; params: { id: string } }) => Promise<Response> } }).handlers;
-      return handlers.GET({ request: new Request(`http://localhost/api/entwurf/stundennachweis/${id}`), params: { id } });
+      return handlers.GET({ request: new Request(`http://localhost/api/entwurf/stundennachweis/${id}${query}`), params: { id } });
     };
 
     /** Was ein Nachweis zum Ansehen nicht anlegen darf */
@@ -259,6 +259,19 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
       session.role = "inhaber";
       const ohne = await entwurfOhneLeistungen();
       expect((await get(ohne.id)).status).toBe(404);
+    });
+
+    it("die Route: ohne Kunde 409 mit der Meldung, ohne gültige Id 404, mit ?download als Datei", async () => {
+      const id = await entwurfAusLeistungen();
+      const datei = await get(id, "?download");
+      expect(datei.status).toBe(200);
+      expect(datei.headers.get("Content-Disposition")).toBe(`attachment; filename*=UTF-8''Stundennachweis-Entwurf-${heute}.pdf`);
+      // Einen Kundenwechsel lehnt updateDraft ab (leistungen-kunde.ts); ohne Kunde gibt es nur Entwürfe von vorher
+      await sql`update invoices set contact_id = null where id = ${id}`;
+      const ohneKunde = await get(id);
+      expect(ohneKunde.status).toBe(409);
+      expect(await ohneKunde.text()).toBe("Für das Entwurfs-PDF fehlt noch der Kunde.");
+      expect((await get("keine-uuid")).status).toBe(404);
     });
   });
 });
