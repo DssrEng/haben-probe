@@ -1340,11 +1340,13 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    als die Karte. Überschrift, Zwischensumme und Spaltenkopf stehen ohne Fläche und Linie auf der Karte. */
 .line-row:not(.head, .line-group-head, .line-subtotal-row) { padding: 12px; border-top: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
 .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 12px; border-top: 0; }
-/* Eine Gruppe steht als Einheit da: Überschrift dicht über der ersten Position, Zwischensumme dicht unter der letzten,
-   davor und danach viel Luft zur nächsten Position oder Gruppe */
+/* Eine Gruppe steht in einem Rahmen, von der Überschrift bis zur Zwischensumme (#2343, gruppenLagen). Die Blöcke darin
+   rücken über den Abstand der Karte zusammen, damit der Rahmen durchgeht. */
 .line-row.line-group-head, .line-row.line-subtotal-row { padding-block: 0; }
-.sortable-block:has(> .line-group-head):not(:first-child), .sortable-block:has(> .line-subtotal-row) + .sortable-block { margin-top: 24px; }
-.sortable-block:has(> .line-group-head) + .sortable-block, .sortable-block:has(> .line-subtotal-row) { margin-top: -4px; }
+.sortable-block.gruppe { padding-inline: 12px; border-inline: 1px solid var(--line-strong); }
+.sortable-block.gruppe:not(.gruppe-anfang) { margin-top: -12px; padding-top: 12px; }
+.sortable-block.gruppe-anfang { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-strong); border-radius: 12px 12px 0 0; }
+.sortable-block.gruppe-ende { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line-strong); border-radius: 0 0 12px 12px; }
 .line-row > .line-kind-tag { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); }
 .line-row:is(.line-optional, .line-alternative) > .line-net { font-style: italic; color: var(--muted); text-align: right; }
 .line-not-in-total { display: block; white-space: normal; text-align: right; font-size: 12px; font-weight: 400; font-style: normal; }

@@ -92,6 +92,20 @@ export function einheitenAus(zeilen: readonly Zeile[], blocks: readonly ListBloc
   return { einheiten, einheitVon };
 }
 
+/** Wo Block i in seiner Gruppe steht, für den Rahmen um die Gruppe (#2343); null außerhalb einer Gruppe */
+export type GruppenLage = "anfang" | "mitte" | "ende" | null;
+
+export function gruppenLagen(zeilen: readonly Zeile[], blocks: readonly ListBlock[]): GruppenLage[] {
+  const { einheiten, einheitVon } = einheitenAus(zeilen, blocks);
+  return blocks.map((block, i) => {
+    const einheit = einheiten[einheitVon[i]!]!;
+    const erste = zeilen[einheit.start]!;
+    if (erste.art !== "ueberschrift" || erste.leer) return null;
+    if (block.start === einheit.start) return "anfang";
+    return block.start + block.length === einheit.start + einheit.length ? "ende" : "mitte";
+  });
+}
+
 /**
  * Block `from` an die Stelle von Block `to` (Blöcke wie in useSortableList). Eine Überschrift nimmt ihre Gruppe mit
  * (einheitenAus) und landet nie mitten in einer anderen Gruppe; eine Zwischensumme bleibt stehen. Ob das Ergebnis eine
