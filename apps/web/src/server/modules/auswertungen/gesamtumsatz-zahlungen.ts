@@ -1,4 +1,11 @@
-import { bareinnahmeAnteil, kategorieAnteil, outgoingTaxClassification, type InvoiceTotals } from "@haben/core";
+import {
+  bareinnahmeAnteil,
+  istNichtSteuerbareDirekteinnahme,
+  kategorieAnteil,
+  NICHT_STEUERBARE_DIREKTEINNAHMEN,
+  outgoingTaxClassification,
+  type InvoiceTotals,
+} from "@haben/core";
 import { and, eq, gte, inArray, lt, ne, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { bankAccountIncludedSql, bankNotPrivateMarkedSql, bankOpenAmountSql } from "../../db/bank-open.ts";
@@ -108,7 +115,7 @@ function ustRefundInterest(row: Allocation, original?: Allocation): boolean {
 
 function allocationItem(row: Allocation, date: string, data: PaymentData, cancelled: Set<string>, original?: Allocation): GesamtumsatzItem {
   const refundInterest = ustRefundInterest(row, original);
-  const nichtSteuerbareDirekteinnahme = row.kind === "kategorie" && row.category === "nichtSteuerbar" && row.taxRate === 0;
+  const nichtSteuerbareDirekteinnahme = row.kind === "kategorie" && istNichtSteuerbareDirekteinnahme(row.category) && row.taxRate === 0;
   if (refundInterest || nichtSteuerbareDirekteinnahme) date = row.date ?? date;
   const item = unknownTurnover("bank", row.id, "Bankzuordnung", date, row.amount, "Die Ausgangsleistung oder ihre Umsatzart ist ungeklärt.");
   item.transactionId = row.transactionId;
@@ -123,7 +130,7 @@ function allocationItem(row: Allocation, date: string, data: PaymentData, cancel
       basisSource: "stored",
       classification: { kind: "not_turnover" },
       nonTaxableIncome: true,
-      label: refundInterest ? "Erstattungszinsen zur Umsatzsteuer" : "Nicht steuerbare Einnahme",
+      label: refundInterest ? "Erstattungszinsen zur Umsatzsteuer" : row.category === "kartenCashback" ? "Karten-Cashback" : "Nicht steuerbare Einnahme",
       uncertainty: undefined,
     };
   if (cancelled.has(row.id)) return { ...item, net: 0, basisSource: "stored", classification: { kind: "not_turnover" }, label: "Aufgehobene Bankzuordnung" };
@@ -190,7 +197,10 @@ export async function nativeTurnoverItems(year: number, q: Db | Tx): Promise<Ges
       .where(
         and(
           // Eine Gegenbuchung kann vor dem Buchungstag eines vorgehaltenen Kontoauszugs wirksam sein.
-          or(lt(t.bookingDate, end), and(eq(a.kind, "kategorie"), eq(a.category, "nichtSteuerbar"), eq(a.taxRate, 0), gte(a.date, start), lt(a.date, end))),
+          or(
+            lt(t.bookingDate, end),
+            and(eq(a.kind, "kategorie"), inArray(a.category, NICHT_STEUERBARE_DIREKTEINNAHMEN), eq(a.taxRate, 0), gte(a.date, start), lt(a.date, end)),
+          ),
           bankAccountIncludedSql("bank_transactions.bank_account_id"),
         ),
       ),

@@ -73,7 +73,7 @@ test("Kleinunternehmer: § 19 oder Auslandsleistung mit Pflicht-Leistungsort; ü
   await expect(page.getByRole("heading", { name: "Rechnung FS-2001" })).toBeVisible();
 });
 
-test("Kleinunternehmer: Cashback im Bankabgleich als nicht steuerbare Einnahme buchen (#2374)", async () => {
+test("Kleinunternehmer: Karten-Cashback im Bankabgleich buchen (#2374)", async () => {
   const tag = dkb(day(0));
   const csv =
     "\ufeff" +
@@ -92,13 +92,13 @@ test("Kleinunternehmer: Cashback im Bankabgleich als nicht steuerbare Einnahme b
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   if (await panel.getByRole("button", { name: "Direkt buchen" }).isVisible()) await panel.getByRole("button", { name: "Direkt buchen" }).click();
   await panel.getByLabel("Buchen als").selectOption("kategorie");
-  await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "nichtSteuerbar");
+  await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "kartenCashback");
   await expect(panel.getByRole("combobox", { name: "Steuersatz" })).toHaveCount(0);
   const vorschlag = panel.getByRole("table", { name: "Buchungsvorschlag" });
-  await expect(vorschlag).toContainText(/2742|4970/);
+  await expect(vorschlag).toContainText(/8603|4830/);
   await expect(vorschlag).toContainText("0,25");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
-  await expect(panel.getByText("Direkt: Nicht steuerbare Einnahme")).toBeVisible();
+  await expect(panel.getByText("Direkt: Karten-Cashback")).toBeVisible();
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {

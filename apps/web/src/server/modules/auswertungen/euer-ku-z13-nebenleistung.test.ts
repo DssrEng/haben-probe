@@ -92,7 +92,7 @@ describe.skipIf(!testDatabaseUrl)("Belegte USt-Erstattungszinsen nachrichtlich i
   it("Cashback als direkte nicht steuerbare Einnahme zählt in Zeilen 12 und 13 und mindert beide am Aufhebungstag (#2374)", async () => {
     const f = await fixture("SKR04", "soll");
     const transactionId = await f.transaction(25, "2026-12-30");
-    await bank.allocate("ku-z13-test", { kind: "kategorie", transactionId, amount: 25, kategorie: { kategorie: "nichtSteuerbar", steuersatz: 0 } });
+    await bank.allocate("ku-z13-test", { kind: "kategorie", transactionId, amount: 25, kategorie: { kategorie: "kartenCashback", steuersatz: 0 } });
     expect((await turnover.gesamtumsatzForYear(2026)).items).toContainEqual(
       expect.objectContaining({ transactionId, occurredOn: "2026-12-30", net: 25, decision: "excluded", nonTaxableIncome: true }),
     );

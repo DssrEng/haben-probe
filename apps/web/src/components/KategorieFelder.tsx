@@ -1,4 +1,12 @@
-import { AUFLADUNG, formatEuro, kategorieAnteil, kategorieArt, type DirektKategorie, type KategorieAngabe } from "@haben/core";
+import {
+  AUFLADUNG,
+  formatEuro,
+  istNichtSteuerbareDirekteinnahme,
+  kategorieAnteil,
+  kategorieArt,
+  type DirektKategorie,
+  type KategorieAngabe,
+} from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Field } from "./Field.tsx";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
@@ -67,7 +75,7 @@ export function KategorieFelder({
   onChange: (wahl: KategorieWahl) => void;
 }) {
   const einnahme = options.kategorien.find((k) => k.value === value.kategorie)?.art === "einnahme";
-  const nichtSteuerbar = value.kategorie === "nichtSteuerbar";
+  const nichtSteuerbar = istNichtSteuerbareDirekteinnahme(value.kategorie);
   const anteil = amount !== null && einnahme && value.steuersatz !== 0 ? kategorieAnteil(value, amount) : null;
   // Auswahl und Hinweis nach dem gewählten Satz, nicht nach dem Stand von heute: Ein gelernter Vorschlag (#295) kann aus
   // einem Monat mit anderem Kleinunternehmer-Stand stammen; gebucht wird, was hier steht (Stand am Tag der Zahlung prüft der Server)
