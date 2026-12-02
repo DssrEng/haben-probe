@@ -333,13 +333,21 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     await keineAbweichung(2026, 8);
   });
 
-  it("Kleinunternehmer: nicht steuerbare Einnahme wird abgelehnt (#1131)", async () => {
+  it("Kleinunternehmer: Cashback als nicht steuerbare Einnahme ohne Kennzahl buchen (#2374)", async () => {
     await firma("SKR03", "ist", true);
-    await bank.importStatement(actor, dkbCsv([[heuteDkb, "Versandlager GmbH", "Erstattung verlorene Ware", "12,50"]]), null);
+    await bank.importStatement(actor, dkbCsv([[heuteDkb, "Musterbank", "Pro Cashback from plan", "0,25"]]), null);
+    const transactionId = await umsatz(25);
     await expect(
-      bank.allocate(actor, { kind: "kategorie", transactionId: await umsatz(12_50), amount: 12_50, kategorie: { kategorie: "nichtSteuerbar", steuersatz: 0 } }),
-    ).rejects.toThrow(/Kleinunternehmer/);
-    expect(await salden()).toEqual({});
+      bank.allocate(actor, { kind: "kategorie", transactionId, amount: 25, kategorie: { kategorie: "nichtSteuerbar", steuersatz: 1900 } }),
+    ).rejects.toThrow(/keine Umsatzsteuer/);
+    await bank.allocate(actor, { kind: "kategorie", transactionId, amount: 25, kategorie: { kategorie: "nichtSteuerbar", steuersatz: 0 } });
+    expect(await salden()).toEqual({ "1200": 25, "2742": -25 });
+    const year = Number(heute.slice(0, 4));
+    const month = Number(heute.slice(5, 7));
+    expect(await figures.computeVatFigures({ year, month })).toMatchObject({ kz48: 0, kz48Kleinunternehmer: 0, kz81: 0, revenue: [] });
+    const euer = await annual.euerYear(year);
+    expect(euer.figures).toMatchObject({ kleinunternehmer: 25, kleinunternehmerAbzuege: 25 });
+    expect(euer.gewinn).toBe(25);
   });
 
   it("Die Datenbank lehnt eine Zuordnung „kategorie“ ohne Kategorie ab und Kategorie an anderen Arten", async () => {

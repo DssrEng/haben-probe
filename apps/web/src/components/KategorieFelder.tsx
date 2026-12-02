@@ -45,15 +45,10 @@ export function kategorieWahlFuer(options: KategorieOptionen, amount: number): K
   return { kategorie, steuersatz: steuersatzFuer(options, kategorie) };
 }
 
-/**
- * Die Kategorien zur Auswahl: erst die Einnahmen, dann die Ausgaben in ihren Gruppen. Kleinunternehmer bekommen die nicht
- * steuerbare Einnahme nicht angeboten; eine schon gewählte (gelernter Vorschlag) bleibt sichtbar, sonst zeigte das Feld
- * „Erlöse“ (#1131). Den Stand am Tag der Zahlung prüft der Server.
- */
-export function kategorieAngebot(options: KategorieOptionen, gewaehlt: DirektKategorie): { value: string; label: string }[] {
-  const angeboten = options.kategorien.filter((k) => !(options.kleinunternehmer && k.value === "nichtSteuerbar" && gewaehlt !== "nichtSteuerbar"));
-  const ausgaben = angeboten.filter((k) => k.art === "ausgabe").sort((a, b) => kategorieRang(a.value) - kategorieRang(b.value));
-  return [...angeboten.filter((k) => k.art === "einnahme"), ...ausgaben];
+/** Die Kategorien zur Auswahl: erst die Einnahmen, dann die Ausgaben in ihren Gruppen. */
+export function kategorieAngebot({ kategorien }: KategorieOptionen): { value: string; label: string }[] {
+  const ausgaben = kategorien.filter((k) => k.art === "ausgabe").sort((a, b) => kategorieRang(a.value) - kategorieRang(b.value));
+  return [...kategorien.filter((k) => k.art === "einnahme"), ...ausgaben];
 }
 
 /** Gruppe in der Auswahl: die Einnahmen für sich, die Ausgaben in ihren Gruppen */
@@ -85,7 +80,7 @@ export function KategorieFelder({
           {(control) => (
             <CategoryCombobox
               {...control}
-              categories={kategorieAngebot(options, value.kategorie)}
+              categories={kategorieAngebot(options)}
               gruppe={gruppeDirekt}
               sortieren={false}
               value={value.kategorie}
@@ -129,7 +124,7 @@ export function KategorieFelder({
             Gebucht brutto als Ausgabe, ohne Vorsteuer: Die gibt es nur mit Rechnung. Mit Rechnung den Beleg unter <Link to="/belege">Belege</Link> buchen.
           </>
         ) : nichtSteuerbar ? (
-          "Gebucht als Einnahme ohne Umsatzsteuer, nicht in der Voranmeldung. Ob echter Schadenersatz vorliegt, entscheidest du bzw. deine Steuerberatung."
+          "Gebucht als Einnahme ohne Umsatzsteuer, nicht in der Voranmeldung. Prüfe anhand der Abrechnung, ob die Gutschrift ohne Leistungsaustausch erfolgt."
         ) : ohneSteuer ? (
           "Als Kleinunternehmer ohne Umsatzsteuer (§ 19 UStG)."
         ) : (

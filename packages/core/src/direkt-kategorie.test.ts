@@ -49,10 +49,11 @@ describe("kategorieFehler", () => {
     expect(kategorieFehler({ kategorie: "telefon", steuersatz: 1900 }, false)).toMatch(/Vorsteuer/);
   });
 
-  it("Nicht steuerbare Einnahme: nur ohne Steuersatz, nicht als Kleinunternehmer (#1131)", () => {
+  it("Nicht steuerbare Einnahme: auch für Kleinunternehmer ohne Steuersatz (#2374)", () => {
     expect(kategorieFehler(nichtSteuerbar, false)).toBeNull();
     expect(kategorieFehler({ kategorie: "nichtSteuerbar", steuersatz: 1900 }, false)).toMatch(/keine Umsatzsteuer/);
-    expect(kategorieFehler(nichtSteuerbar, true)).toMatch(/Kleinunternehmer/);
+    expect(kategorieFehler(nichtSteuerbar, true)).toBeNull();
+    expect(kategorieFehler({ ...nichtSteuerbar, steuersatz: 1900 }, true)).toMatch(/keine Umsatzsteuer/);
   });
 
   it("lehnt Kategorien ab, die einen Beleg oder ein Verzeichnis brauchen, und unbekannte", () => {
