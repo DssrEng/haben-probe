@@ -572,7 +572,7 @@ html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
 /* Combobox und Auswahl ohne Tastatur: Ist der aktive Eintrag der gewählte Wert (fett, in der Auswahl mit Haken), ändert
    Enter nichts, und getönt ist nur, was die Maus überfährt; sonst sähen nach dem Öffnen per Klick zwei Zeilen gleich aus.
    Jeder andere aktive Eintrag bleibt getönt, auch wenn die Maus die Liste verlässt: Enter und in der Auswahl Tab
-   übernähmen ihn. Per Tastatur Tönung und Ring */
+   übernähmen ihn, wenn er wählbar ist. Per Tastatur Tönung und Ring */
 :is(.combobox, .select) .combobox-popup:not(.option-list-keyboard) .combobox-option.active.selected:not(:hover) { background: transparent; }
 .combobox-option.selected[role="option"], .combobox-option.selected .option-list-name { font-weight: 600; }
 .combobox-meta { font-size: 12px; font-weight: 400; color: var(--muted); }
