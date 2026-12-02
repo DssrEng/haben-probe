@@ -41,14 +41,14 @@ const LABELS = {
     invoice: "Zur Rechnung",
     invoiceOf: (number: string, date: string) => `${number} vom ${date}`,
     customer: "Kunde",
-    period: "Leistungszeitraum",
     date: "Datum",
     project: "Projekt",
     activity: "Tätigkeit",
     rate: "Stundensatz",
     duration: "Dauer",
-    total: "Summe",
-    totalAt: (rate: string) => `Summe zu ${rate}`,
+    // „Stunden“, nicht „Summe“: neben einem Eurobetrag läse man sonst Geld
+    total: "Stunden gesamt",
+    totalAt: (rate: string) => `Stunden zu ${rate}`,
     durationWithHours: (duration: string, hours: string) => `${duration} (${hours} Std.)`,
   },
   en: {
@@ -56,14 +56,13 @@ const LABELS = {
     invoice: "Relating to invoice",
     invoiceOf: (number: string, date: string) => `${number} of ${date}`,
     customer: "Customer",
-    period: "Service period",
     date: "Date",
     project: "Project",
     activity: "Activity",
     rate: "Hourly rate",
     duration: "Duration",
-    total: "Total",
-    totalAt: (rate: string) => `Total at ${rate}`,
+    total: "Total hours",
+    totalAt: (rate: string) => `Hours at ${rate}`,
     durationWithHours: (duration: string, hours: string) => `${duration} (${hours} hrs)`,
   },
 } as const;
@@ -100,12 +99,14 @@ export function timesheetPdfData(doc: TimesheetDocument) {
   const withProject = doc.entries.some((e) => e.project.trim() !== "");
   const first = doc.entries[0]?.workedOn;
   const last = doc.entries.at(-1)?.workedOn;
+  // fr: Anteil an der freien Breite, sonst so breit wie der Inhalt. Projekt und Tätigkeit teilen sich die Breite 1 : 2;
+  // als auto-Spalte nähme sich ein langes Projekt (bis 200 Zeichen) die Breite und die Tätigkeit liefe über den Satz
   const columns = [
-    { label: l.date, wide: false, right: false },
-    ...(withProject ? [{ label: l.project, wide: false, right: false }] : []),
-    { label: l.activity, wide: true, right: false },
-    ...(withRate ? [{ label: l.rate, wide: false, right: true }] : []),
-    { label: l.duration, wide: false, right: true },
+    { label: l.date, fr: null, right: false },
+    ...(withProject ? [{ label: l.project, fr: 1, right: false }] : []),
+    { label: l.activity, fr: 2, right: false },
+    ...(withRate ? [{ label: l.rate, fr: null, right: true }] : []),
+    { label: l.duration, fr: null, right: true },
   ];
   const rows = doc.entries.map((e) => [
     t.date(e.workedOn),
@@ -120,7 +121,7 @@ export function timesheetPdfData(doc: TimesheetDocument) {
     { label: l.total, value: total(doc.entries) },
   ];
   // Ohne Briefpapier gesetzt: Den Fuß blendet footerData nur mit Briefpapier aus, hier muss er also immer stehen
-  const { footer, legal } = footerData(doc.seller, t, { ...(doc.options ? { options: doc.options } : {}) });
+  const { footer, legal, ...eigeneSpalten } = footerData(doc.seller, t, { ...(doc.options ? { options: doc.options } : {}) });
   return {
     docTitle: `${l.title} ${doc.number}`,
     author: doc.seller.name,
@@ -129,13 +130,15 @@ export function timesheetPdfData(doc: TimesheetDocument) {
     meta: [
       { label: l.invoice, value: l.invoiceOf(doc.number, t.date(doc.issueDate)) },
       { label: l.customer, value: doc.buyer.name },
-      ...(first && last ? [{ label: l.period, value: first === last ? t.date(first) : `${t.date(first)} – ${t.date(last)}` }] : []),
+      ...(first && last ? [{ label: t.servicePeriod, value: first === last ? t.date(first) : t.period(first, last) }] : []),
     ],
     columns,
     rows,
     totals,
     labels: { page: templateLabels(t).page },
     footer,
+    // Eigene Fußspalten aus der Beleggestaltung, mit Auszeichnungen und bündigen Werten wie auf der Rechnung
+    ...eigeneSpalten,
     legal,
   };
 }
