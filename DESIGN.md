@@ -103,6 +103,8 @@ Hat eine Aktion einen häufigen Weg und seltene Varianten, steht der häufige al
 
 ### Was nicht zur Summe zählt
 
+Die Positionen eines Belegs (Rechnung, Angebot, wiederkehrende Rechnung) trennt eine Linie in `--line-strong` mit 20px Abstand darüber und darunter (`.line-row`, #2343), damit man auch ohne Vorschau sieht, wo eine Position endet. Was an der Zeile darüber hängt, behält die leise Linie in `--line-soft` mit 12px: eine Alternative unter ihrer Hauptposition und die erste Position unter einer Überschrift; die Zwischensumme bleibt gestrichelt.
+
 Optionale und alternative Positionen im Angebot stehen mit Betrag da, aber gedämpft: Betrag in `--muted` und kursiv, darunter „nicht in der Angebotssumme“, damit es nicht an der Farbe allein hängt (WCAG 1.4.1). Nie in der Akzentfarbe, die bei einer kräftigen Farbe stärker hervorstäche als eine normale Position. Eine Alternative steht eingerückt unter ihrer Hauptposition, darüber „Alternative zu Pos. 1“. Im PDF steht die ganze Zeile in `palette.muted` und kursiv, unter dem Betrag derselbe Hinweis (`angebot-zeile.typ`).
 
 ### Griff zum Verschieben
