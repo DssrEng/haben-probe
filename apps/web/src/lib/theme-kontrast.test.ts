@@ -238,8 +238,8 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
   it("die Regeln der Positionsfläche mischen mit denselben Anteilen wie der Test", () => {
     const flaeche = block(".line-row:not(.head, .line-group-head, .line-subtotal-row)");
     expect(flaeche.background).toBe(`color-mix(in srgb, var(--ink) ${FLAECHE_POSITION * 100}%, var(--surface))`);
-    for (const regel of [flaeche, block(".sortable-block.gruppe-anfang")])
-      expect(regel["--control-border"]).toBe(`color-mix(in srgb, var(--ink) ${RAHMEN_AUF_FLAECHE * 100}%, var(--control-border))`);
+    expect(block(":root")["--control-border-flaeche"]).toBe(`color-mix(in srgb, var(--ink) ${RAHMEN_AUF_FLAECHE * 100}%, var(--control-border))`);
+    for (const regel of [flaeche, block(".sortable-block.gruppe-anfang")]) expect(regel["--control-border"]).toBe("var(--control-border-flaeche)");
   });
 
   // Die Regeln der Felder nehmen den Token wirklich, nicht --line-strong oder --line
