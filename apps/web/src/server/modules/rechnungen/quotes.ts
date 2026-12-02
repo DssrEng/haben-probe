@@ -45,7 +45,7 @@ import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeNumber } from "./number-counter.ts";
 import { lineLayout, quoteDraftLineSchema } from "./draft-line.ts";
 import { openAbschlaege } from "./advance-deductions.ts";
-import { effectivePriceMode } from "./draft-schema.ts";
+import { effectivePriceMode, type DraftInput } from "./draft-schema.ts";
 import { bankverbindungFuerEntwurf, uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf, lineLayoutOf } from "./invoice-document.ts";
@@ -590,13 +590,16 @@ export async function setQuoteDecision(actor: string, id: string, decision: "ang
  * - `abschlag`: Abschlagsrechnung mit einer Position „Abschlag gemäß Angebot …“, den Betrag trägst du ein. Das Angebot
  *   bleibt offen für weitere Abschläge und die Schlussrechnung.
  * - `schluss`: Schlussrechnung mit allen Positionen; abgezogen werden die festgeschriebenen Abschläge dieses Angebots.
+ *
+ * Die REST-API (#2432) hängt `extraLines` nach den Positionen des Angebots an (etwa Seriennummern ohne Preis) und gibt dem
+ * Entwurf eine externe Referenz; der eindeutige Index invoices_external_ref verhindert ein Duplikat.
  */
 export async function quoteToInvoice(
   actor: string,
   id: string,
   today: string,
   variant: "abschlag" | "schluss" | null = null,
-  options: { choices?: number[] | null; planLines?: PlanLinesFor } = {},
+  options: { choices?: number[] | null; planLines?: PlanLinesFor; extraLines?: DraftInput["lines"]; reference?: ExternalReference } = {},
 ): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     const locked = await lockQuote(tx, id);
@@ -661,20 +664,23 @@ export async function quoteToInvoice(
         lines:
           variant === "abschlag"
             ? (planned?.lines ?? [abschlagLine])
-            : lines.map((line) => ({
-                description: line.description,
-                detail: line.detail,
-                itemNumber: line.itemNumber,
-                quantity: line.quantity,
-                unit: line.unit as UnitLabel,
-                unitPrice: line.unitPrice,
-                taxRate: line.taxRate as 1900 | 700 | 0,
-                ...lineDiscountOf(line),
-                arbeitskosten: line.arbeitskosten,
-                ...lineLayout(line),
-              })),
+            : [
+                ...lines.map((line) => ({
+                  description: line.description,
+                  detail: line.detail,
+                  itemNumber: line.itemNumber,
+                  quantity: line.quantity,
+                  unit: line.unit as UnitLabel,
+                  unitPrice: line.unitPrice,
+                  taxRate: line.taxRate as 1900 | 700 | 0,
+                  ...lineDiscountOf(line),
+                  arbeitskosten: line.arbeitskosten,
+                  ...lineLayout(line),
+                })),
+                ...(options.extraLines ?? []),
+              ],
       },
-      planned ? { paymentPlanRow: planned.row } : {},
+      { ...(planned ? { paymentPlanRow: planned.row } : {}), ...options.reference },
     );
     // invoice_id setzt insertDraft (syncQuoteBilling): ein Abschlag rechnet das Angebot noch nicht ab, erst die Schlussrechnung
     // bzw. die Rechnung über alles

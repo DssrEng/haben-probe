@@ -1,0 +1,169 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/*
+ * Rechnungsentwurf aus einem Angebot über die REST-API (#2432): derselbe Weg wie „Rechnung aus Angebot“ in Haben, dazu
+ * Zusatzzeilen nach den Positionen des Angebots und eine externe Referenz.
+ */
+
+describe.skipIf(!testDatabaseUrl)("REST-API POST /angebote/{id}/rechnung (Postgres, #2432)", () => {
+  type Scope = import("../mcp/index.ts").TokenScope;
+  let api: typeof import("./index.ts");
+  let mcp: typeof import("../mcp/index.ts");
+  let mcpServer: typeof import("../mcp/server.ts");
+  let rechnungen: typeof import("../rechnungen/index.ts");
+  let stammdaten: typeof import("../stammdaten/index.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  let contactId: string;
+  let entwuerfe: string;
+
+  const line = (extra = {}) => ({
+    description: "Messgerät",
+    itemNumber: "MG-100",
+    quantity: 2000,
+    unit: "Stk." as const,
+    unitPrice: 50_000,
+    taxRate: 1900 as const,
+    ...extra,
+  });
+  const serial = (number: string) => ({ description: `Seriennummer ${number}`, quantity: 1000, unit: "Stk.", unitPrice: 0, taxRate: 1900, hidePrice: true });
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber')`;
+    api = await import("./index.ts");
+    mcp = await import("../mcp/index.ts");
+    mcpServer = await import("../mcp/server.ts");
+    rechnungen = await import("../rechnungen/index.ts");
+    stammdaten = await import("../stammdaten/index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    mcpServer.resetRateLimitForTests();
+    await leeren(sql)`truncate mcp_calls, mcp_tokens, quote_choices, quote_lines, quotes, quote_number_counters, invoice_lines, invoices,
+      invoice_number_counters, contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
+              'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 21)`;
+    await mcp.setMcpEnabled(actor, true);
+    const contact = await stammdaten.createContact(actor, {
+      kundennummer: "10001",
+      name: "Händler GmbH",
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "einkauf@haendler.example",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: "zugferd",
+    });
+    contactId = contact.id;
+    entwuerfe = await token(["rechnungen:entwuerfe"]);
+  });
+
+  async function token(scopes: Scope[]) {
+    return (await mcp.createMcpToken({ name: "Auslieferung", days: 30, scopes }, new Date(), actor)).token;
+  }
+
+  function call(tokenValue: string, path: string, body?: object) {
+    return api.handleApiRequest(
+      new Request(`http://localhost:3000/api/v1${path}`, {
+        method: body === undefined ? "GET" : "POST",
+        headers: { Authorization: `Bearer ${tokenValue}`, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    );
+  }
+
+  /** Festgeschriebenes Angebot mit 10 % Rabatt auf die erste Position, einer optionalen Position und Referenzen */
+  async function finalQuote() {
+    const created = await rechnungen.createQuoteDraft(actor, {
+      contactId,
+      issueDate: "2026-10-01",
+      validUntil: "2099-12-31",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      buyerOrderReference: "B-4711",
+      lines: [
+        line({ discount: { kind: "prozent", value: 1000 } }),
+        line({ description: "Wandhalter", itemNumber: "WH-1", quantity: 1000, unitPrice: 4000 }),
+        line({ description: "Kalibrierschein", itemNumber: "KS-1", quantity: 1000, unitPrice: 9000, kind: "optional" }),
+      ],
+    });
+    return rechnungen.finalizeQuote(actor, created.id);
+  }
+
+  const linesOf = (invoice: { lines: { description: string; quantity: number; unitPrice: number; net: number; hidePrice: boolean }[] }) =>
+    invoice.lines.map(({ description, quantity, unitPrice, net, hidePrice }) => ({ description, quantity, unitPrice, net, hidePrice }));
+
+  it("legt denselben Entwurf an wie „Rechnung aus Angebot“ in Haben und nimmt das Angebot an", async () => {
+    const viaApi = await finalQuote();
+    const viaUi = await finalQuote();
+    const response = await call(entwuerfe, `/angebote/${viaApi.id}/rechnung`, { choices: [3] });
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(response.headers.get("Location")).toBe(`/api/v1/rechnungen/${body.id}`);
+
+    const ui = await rechnungen.quoteToInvoice(actor, viaUi.id, body.issueDate, null, { choices: [3] });
+    const expected = (await call(entwuerfe, `/rechnungen/${ui.id}`).then((r) => r.json())) as typeof body;
+    expect(body).toMatchObject({ status: "draft", contactId, quoteId: viaApi.id, buyerOrderReference: "B-4711", net: expected.net, gross: expected.gross });
+    expect(linesOf(body)).toEqual(linesOf(expected));
+    expect(body.lines.map((l: { description: string }) => l.description)).toEqual(["Messgerät", "Wandhalter", "Kalibrierschein"]);
+    expect(body.net).toBe(90_000 + 4000 + 9000);
+    expect((await rechnungen.getQuote(viaApi.id))!.quote).toMatchObject({ decision: "angenommen" });
+  });
+
+  it("hängt Zusatzzeilen ohne Preis nach den Positionen an, ohne die Summe zu ändern", async () => {
+    const quote = await finalQuote();
+    const response = await call(entwuerfe, `/angebote/${quote.id}/rechnung`, { lines: [serial("A-0001"), serial("A-0002")] });
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body.lines.map((l: { description: string }) => l.description)).toEqual(["Messgerät", "Wandhalter", "Seriennummer A-0001", "Seriennummer A-0002"]);
+    expect(body.lines.slice(2)).toEqual([expect.objectContaining({ hidePrice: true, net: 0 }), expect.objectContaining({ hidePrice: true, net: 0 })]);
+    expect(body.net).toBe(90_000 + 4000);
+  });
+
+  it("liefert mit derselben externen Referenz den vorhandenen Entwurf, ohne Referenz 409", async () => {
+    const quote = await finalQuote();
+    const reference = { externalSource: "alfcon", externalId: "auftrag-17" };
+    const first = await call(entwuerfe, `/angebote/${quote.id}/rechnung`, reference);
+    expect(first.status).toBe(201);
+    const { id } = await first.json();
+    const again = await call(entwuerfe, `/angebote/${quote.id}/rechnung`, { ...reference, lines: [serial("A-0003")] });
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ id, ...reference });
+    expect((await rechnungen.getInvoice(id))!.lines).toHaveLength(2);
+
+    const without = await call(entwuerfe, `/angebote/${quote.id}/rechnung`, {});
+    expect(without.status).toBe(409);
+    expect((await without.json()).error.message).toContain("bereits eine Rechnung");
+  });
+
+  it("lehnt Entwürfe, unbekannte Angebote, halbe Referenzen und fehlende Rechte ab", async () => {
+    const draft = await rechnungen.createQuoteDraft(actor, {
+      contactId,
+      issueDate: "2026-10-01",
+      validUntil: "2099-12-31",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      lines: [line()],
+    });
+    expect((await call(entwuerfe, `/angebote/${draft.id}/rechnung`, {})).status).toBe(409);
+    expect((await call(entwuerfe, "/angebote/00000000-0000-4000-8000-000000000000/rechnung", {})).status).toBe(404);
+    const quote = await finalQuote();
+    expect((await call(entwuerfe, `/angebote/${quote.id}/rechnung`, { externalSource: "alfcon" })).status).toBe(400);
+    expect((await call(entwuerfe, `/angebote/${quote.id}/rechnung`, { choices: [1] })).status).toBe(422);
+    expect((await call(await token(["angebote:entwuerfe", "rechnungen:lesen"]), `/angebote/${quote.id}/rechnung`, {})).status).toBe(403);
+    expect((await rechnungen.getQuote(quote.id))!.quote).toMatchObject({ decision: null, invoiceId: null });
+  });
+});
