@@ -2,6 +2,7 @@ import { invoiceDueDate } from "@haben/core";
 import type { z } from "zod";
 import {
   createDraftForReference,
+  findInvoiceByReference,
   createDraft,
   defaultSkonto,
   deleteDraft,
@@ -203,10 +204,14 @@ export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResu
       isEuro(fields.currency) && fields.paymentMethod !== "lastschrift" ? defaultSkonto(await loadCompany(), contact, merged.paymentTermDays) : [];
   const input = validate(draftSchema, merged);
   if ("failure" in input) return input.failure;
-  const directDebit = await lastschriftProblem(input.data);
-  if (directDebit) return directDebit;
   const reference =
     shape.data.externalSource && shape.data.externalId ? { externalSource: shape.data.externalSource, externalId: shape.data.externalId } : null;
+  if (reference) {
+    const existing = await findInvoiceByReference(reference);
+    if (existing) return respondWith(existing.id, request, 200, { Location: `/api/v1/rechnungen/${existing.id}` });
+  }
+  const directDebit = await lastschriftProblem(input.data);
+  if (directDebit) return directDebit;
   const { invoice, created } = reference
     ? await createDraftForReference(request.actor, input.data, reference)
     : { invoice: await createDraft(request.actor, input.data), created: true };
