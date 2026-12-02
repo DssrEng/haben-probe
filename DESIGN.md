@@ -165,8 +165,6 @@ Die Kennzahlenreihe zeigt nur Zahlen, unter dem Wert klein eine Zeile Auskunft. 
 
 Auf Auswertungen steht das Ergebnis in einem Satz über der Reihe (`.ergebnis-satz`). Einnahmen und Ausgaben stehen netto, die Gewinn-Karte nennt die Bruttosummen, aus denen sie sich ergibt; brutto steht nicht gleichrangig daneben.
 
-Der Titel der Übersicht ist ein Gruß nach Tageszeit mit Vornamen, darunter ein ermutigender Satz in `--muted` (`.begruessung`, `lib/begruessung.ts`). Am Desktop steht der Satz unter dem Kopf und scrollt mit, damit der stehende Kopf nicht höher wird; am Handy steht er im Kopf zwischen Gruß und Knöpfen, weil er sonst unter ihnen stünde. Er ermutigt nur, ohne Zahlen, Fristen oder Mahnungen: Was ansteht, sagt „Zu erledigen“. Im Tab und in der Navigation heißt die Seite „Übersicht“.
-
 Auf der Übersicht steht „Zu erledigen“ vor der Reihe: Fristen der nächsten zwei Wochen zuerst (auch überfällige), die früheste vorn; eine überfällige Frist der Seite Fristen steht mit ihrem Titel und führt zu ihrer Seite, mehrere sind ein Eintrag „n Fristen überfällig“ mit der ältesten und Link auf `/fristen`, dann Warnung vor Hinweis vor Anstehendem; offen stehen die drei dringendsten, der Rest zugeklappt unter „Weitere (n)“. Die Reihe entfällt, solange keine Zahlen da sind (`ohneKennzahlen`). Fehlt „Letzte Voranmeldungen“, nimmt „Letzte Rechnungen“ die ganze Breite (`.uebersicht-listen`).
 
 ### Status
@@ -235,6 +233,8 @@ Der Eyebrow über dem Titel einer Seite in einer Menügruppe ist der Name dieser
 **Pfade:** Ein Weg durch Menü und Bereiche trennt die Stufen mit „›“ wie der Eyebrow, in der Oberfläche ebenso wie in Meldungen, Mails, Exporten, REST-API, MCP und Doku, auch bei Menüs anderer Programme („Einstellungen › Benutzer“ in sevDesk). „→“ steht nur für „wird zu“ („Anfang → Ende des Jahres“).
 
 Ein Fachbegriff, der Orientierung gibt, steht nicht im Eyebrow, sondern in einem Satz unter dem Kopf (`<p className="muted small">`); eine längere Einleitung, die es auf einer Seite schon gibt, bleibt, und der Begriff steht dann in ihrem ersten Satz oder in einem eigenen davor.
+
+Der Titel der Übersicht ist ein Gruß nach Tageszeit mit Vornamen, darunter ein ermutigender Satz in `--muted` (`.begruessung`, `lib/begruessung.ts`). Am Desktop steht der Satz unter dem Kopf und scrollt mit, damit der stehende Kopf nicht höher wird; am Handy steht er im Kopf zwischen Gruß und Knöpfen, weil er sonst unter ihnen stünde. Er ermutigt nur, ohne Zahlen, Fristen oder Mahnungen: Was ansteht, sagt „Zu erledigen“. Im Tab und in der Navigation heißt die Seite „Übersicht“.
 
 Eine leere Liste, die man von Hand füllt, nennt kurz, was hier entsteht:
 
