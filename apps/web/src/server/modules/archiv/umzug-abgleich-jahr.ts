@@ -2,7 +2,7 @@ import { legacyNeutralSums, legacyVatByMonth } from "@haben/core";
 import { datevYearSums } from "@haben/import";
 import { unclearFrom } from "../auswertungen/index.ts";
 import { fileCheck, fileCounts, legacyFileStatus, OPEN_FILE_STATUSES } from "./dateistand.ts";
-import { bookingsCheckDetail } from "./datev-abgleich.ts";
+import { bookingsCheckDetail, type DatevBookingCounts } from "./datev-abgleich.ts";
 import { fastbillPartlyCanceledChecks, fastbillWaitingChecks } from "./fastbill-abgleich.ts";
 import { mocoOverpaidChecks } from "./moco-abgleich.ts";
 import type { ReconciliationCheck, ReconciliationData } from "./umzug-abgleich.ts";
@@ -157,6 +157,21 @@ function letzteRechnungsnummer(vouchers: Beleg[], yearRows: Beleg[]) {
   return invoices.at(-1)?.number ?? null;
 }
 
+/**
+ * Buchungen aus einem Nebenstapel (sevDesk-Export eines anderen Jahres) sind nicht der Stapel des Jahres: Er fehlt,
+ * solange nur sie da sind, etwa eine Zahlungsdifferenz vom 2. Januar aus dem Export des Vorjahres.
+ */
+function stackCheck(bookings: DatevBookingCounts | undefined): ReconciliationCheck {
+  const own = bookings ? bookings.total - bookings.fromOtherExport : 0;
+  const other = bookings?.fromOtherExport ?? 0;
+  const otherText = `${other} ${other === 1 ? "Buchung" : "Buchungen"} aus dem Export eines anderen Jahres`;
+  return {
+    ok: own > 0,
+    label: "DATEV-Buchungsstapel übernommen",
+    detail: own > 0 ? `${bookings!.total} ${bookings!.total === 1 ? "Buchung" : "Buchungen"}` : other > 0 ? `fehlt, nur ${otherText}` : "fehlt",
+  };
+}
+
 /** Was für das Jahr vor der Kündigung des alten Programms vorliegen muss */
 function jahresPruefungen(
   year: number,
@@ -184,11 +199,7 @@ function jahresPruefungen(
     ...mocoOverpaidChecks(d.mocoOverpaid.get(year)),
     ...voucherSourceChecks({ sevdeskExport, apiVouchers: vouchers.length, yearRows, withoutReceipt }),
     fileCheck(fileStatuses),
-    {
-      ok: Boolean(bookings && bookings.total > 0),
-      label: "DATEV-Buchungsstapel übernommen",
-      detail: bookings ? `${bookings.total} Buchungen` : "fehlt",
-    },
+    stackCheck(bookings),
     {
       ok: Boolean(bookings) && bookings!.unmatched === 0,
       // Buchungen ohne Belegnummer (Umbuchungen, Privates) brauchen nicht immer einen Beleg; sie stehen nur im Hinweis.

@@ -23,6 +23,12 @@ export interface SevExportStack {
   bytes: Uint8Array;
   stack: DatevStack;
   kontenrahmen: Kontenrahmen;
+  /**
+   * Nebenstapel unter „abweichende Wirtschaftsjahre/<Jahr>/“: Buchungen von Belegen des exportierten Jahres, die in ein
+   * anderes Jahr fallen (etwa eine Zahlungsdifferenz im Januar danach). Sein Kopf nennt trotzdem das ganze andere Jahr;
+   * er ist nicht dessen Buchungsstapel. Wert: das exportierte Jahr; fehlt bei den Stapeln des Jahres selbst.
+   */
+  nebenstapelVon?: number;
 }
 
 /** Ein `<document>` aus `document.xml` einer inneren ZIP */

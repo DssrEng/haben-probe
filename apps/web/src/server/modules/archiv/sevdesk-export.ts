@@ -9,6 +9,7 @@ import { sha256Of } from "../../storage.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { finish } from "./umzug-lauf.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
+import { datevStackOverlap } from "./datev-abgleich.ts";
 import { sevdeskExportNeedsFile } from "./sevdesk-export-abgleich.ts";
 import { runSevdeskExportImport } from "./sevdesk-export-lauf.ts";
 
@@ -55,7 +56,7 @@ export async function sevdeskApiYears(): Promise<number[]> {
 /** Je Stapel: schon im Archiv, Zeitraum von einem anderen Stapel belegt, oder neu */
 async function stackStates(exp: SevExport): Promise<SevdeskExportProgress["stacks"]> {
   const result: SevdeskExportProgress["stacks"] = [];
-  for (const { name, bytes, stack } of exp.stacks) {
+  for (const { name, bytes, stack, nebenstapelVon } of exp.stacks) {
     const dates = stack.bookings.map((b) => b.date).sort();
     const from = dates[0] ?? stack.header.dateFrom ?? "";
     const to = dates.at(-1) ?? stack.header.dateTo ?? "";
@@ -70,13 +71,7 @@ async function stackStates(exp: SevExport): Promise<SevdeskExportProgress["stack
     const [overlap] = await db
       .select({ filename: schema.archiveFiles.filename })
       .from(schema.archiveFiles)
-      .where(
-        and(
-          eq(schema.archiveFiles.kind, "datev"),
-          sql`${schema.archiveFiles.meta} ->> 'dateFrom' <= ${to}`,
-          sql`${schema.archiveFiles.meta} ->> 'dateTo' >= ${from}`,
-        ),
-      )
+      .where(datevStackOverlap(from, to, nebenstapelVon))
       .limit(1);
     result.push(overlap ? { name, from, to, state: "zeitraum", other: overlap.filename } : { name, from, to, state: "neu" });
   }

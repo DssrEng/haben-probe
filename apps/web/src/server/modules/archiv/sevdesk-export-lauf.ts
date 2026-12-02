@@ -1,10 +1,11 @@
 import { archiveVoucherOf, type SevExportStack, type SevExportVoucher } from "@haben/import";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import type { LexofficeImportProgress, SevdeskExportProgress } from "../../db/schema.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
 import { storeDatevBookings } from "./accountable-import.ts";
+import { datevStackOverlap } from "./datev-abgleich.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 import { sevdeskExportNeedsFile } from "./sevdesk-export-abgleich.ts";
 import type { StagedSevdeskExport } from "./sevdesk-export.ts";
@@ -127,7 +128,7 @@ async function storeZip(tx: Tx, importId: string, upload: StagedSevdeskExport, y
  * Ein Stapel als DATEV-Buchungsstapel mit seinen Zeilen. Gleiche Datei: die vorhandene. Anderer Stapel im selben Zeitraum:
  * null, nichts angelegt (wie addArchiveFile, nur ohne Abbruch des Laufs).
  */
-async function storeStack(tx: Tx, importId: string, { name, bytes, stack }: SevExportStack): Promise<string | null> {
+async function storeStack(tx: Tx, importId: string, { name, bytes, stack, nebenstapelVon }: SevExportStack): Promise<string | null> {
   const sha256 = sha256Of(bytes);
   const known = await existingFile(sha256);
   if (known) return known;
@@ -139,13 +140,7 @@ async function storeStack(tx: Tx, importId: string, { name, bytes, stack }: SevE
   const [overlap] = await tx
     .select({ id: schema.archiveFiles.id })
     .from(schema.archiveFiles)
-    .where(
-      and(
-        eq(schema.archiveFiles.kind, "datev"),
-        sql`${schema.archiveFiles.meta} ->> 'dateFrom' <= ${to}`,
-        sql`${schema.archiveFiles.meta} ->> 'dateTo' >= ${from}`,
-      ),
-    )
+    .where(datevStackOverlap(from, to, nebenstapelVon))
     .limit(1);
   if (overlap) return null;
   await storeFile(bytes);
@@ -159,7 +154,14 @@ async function storeStack(tx: Tx, importId: string, { name, bytes, stack }: SevE
       mimeType: "text/csv",
       size: bytes.byteLength,
       note: `Aus dem sevDesk-Export, Lauf ${importId.slice(0, 8)}`,
-      meta: { header: stack.header, dateFrom: from, dateTo: to, bookings: stack.bookings.length, warnings: stack.warnings },
+      meta: {
+        header: stack.header,
+        dateFrom: from,
+        dateTo: to,
+        bookings: stack.bookings.length,
+        warnings: stack.warnings,
+        ...(nebenstapelVon === undefined ? {} : { nebenstapelVon }),
+      },
     })
     .returning({ id: schema.archiveFiles.id });
   await storeDatevBookings(tx, row!.id, stack.bookings);
