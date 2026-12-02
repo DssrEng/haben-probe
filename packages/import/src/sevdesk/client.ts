@@ -427,30 +427,51 @@ export class SevdeskClient {
 
   // ------------------------------------------------------------ Interna
 
+  /**
+   * Alle Einträge einer Liste, seitenweise. sevDesk sortiert etwa Belege nach Datum und reicht bei gleichem Datum an der
+   * Seitengrenze je Abfrage eine andere Reihenfolge aus: Ein Eintrag kommt doppelt, ein anderer gar nicht (Version 1.0
+   * belegt, eine Sortierung nach id nimmt die API nicht an). Die erste Seite fragt deshalb mit `countAll` die Gesamtzahl
+   * ab; fehlt danach etwas, holt eine Abfrage ohne Seitengrenze den Rest. Kommt auch sie nicht vollständig, bricht der
+   * Abruf ab, statt still Einträge zu verlieren.
+   */
   async *#pages<S extends z.ZodType>(path: string, query: Record<string, string>, item: S): AsyncGenerator<z.infer<S>> {
     const seen = new Set<string>();
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const objects = await this.#list(path, { ...query, limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) }, item);
-      for (const o of objects) {
+    const neue = (objects: z.infer<S>[]) =>
+      objects.filter((o) => {
         const key = String((o as { id: string | number }).id);
-        if (seen.has(key)) continue;
+        if (seen.has(key)) return false;
         seen.add(key);
-        yield o;
-      }
-      if (objects.length < PAGE_SIZE) return;
+        return true;
+      });
+    let total: number | null = null;
+    for (let page = 0; ; page++) {
+      if (page === MAX_PAGES) throw new SevdeskApiError(`Zu viele Seiten bei ${path} – Abbruch`, 0, path);
+      const first: Record<string, string> = page === 0 ? { countAll: "true" } : {};
+      const list = await this.#listWithTotal(path, { ...query, ...first, limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) }, item);
+      if (page === 0) total = list.total;
+      yield* neue(list.objects);
+      if (list.objects.length < PAGE_SIZE) break;
     }
-    throw new SevdeskApiError(`Zu viele Seiten bei ${path} – Abbruch`, 0, path);
+    if (total === null || seen.size >= total) return;
+    const ganz = await this.#listWithTotal(path, { ...query, countAll: "true", limit: String(total) }, item);
+    yield* neue(ganz.objects);
+    const erwartet = ganz.total ?? total;
+    if (ganz.objects.length < erwartet) {
+      throw new SevdeskApiError(`Liste ${path} unvollständig: ${ganz.objects.length} von ${erwartet} Einträgen. Abruf bitte wiederholen.`, 0, path);
+    }
+  }
+
+  /** Eine Seite mit der Gesamtzahl, wenn sevDesk sie nennt (countAll) */
+  async #listWithTotal<S extends z.ZodType>(path: string, query: Record<string, string>, item: S): Promise<{ objects: z.infer<S>[]; total: number | null }> {
+    const data = (await this.#json(path, query, listSchema(item))) as { objects: z.infer<S>[]; total?: string | number | null };
+    const total = data.total == null || data.total === "" ? null : Number(data.total);
+    return { objects: data.objects, total: Number.isFinite(total) ? total : null };
   }
 
   async #all<S extends z.ZodType>(path: string, query: Record<string, string>, item: S): Promise<z.infer<S>[]> {
     const out: z.infer<S>[] = [];
     for await (const o of this.#pages(path, query, item)) out.push(o);
     return out;
-  }
-
-  async #list<S extends z.ZodType>(path: string, query: Record<string, string>, item: S): Promise<z.infer<S>[]> {
-    const data = (await this.#json(path, query, listSchema(item))) as { objects: z.infer<S>[] };
-    return data.objects;
   }
 
   async #json<S extends z.ZodType>(path: string, query: Record<string, string>, schema: S): Promise<z.infer<S>> {
