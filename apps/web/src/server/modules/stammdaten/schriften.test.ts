@@ -123,4 +123,16 @@ describe.skipIf(!testDatabaseUrl || !hasPoppler)("Eigene Schriften (Postgres)", 
     await expect(hochladen(gross(10), "zu-gross.ttf")).rejects.toThrow(/zusammen dürfen höchstens 50 MB/);
     expect(await schriften.listFonts()).toHaveLength(10);
   }, 120_000);
+
+  it("hält die 50 MB auch bei zwei Schriften gleichzeitig", async () => {
+    const gross = (i: number) => {
+      const datei = new Uint8Array(schriften.MAX_FONT_BYTES - 1024);
+      datei.set(testschrift({ fsType: i * 0x10 }));
+      return datei;
+    };
+    for (let i = 0; i < 9; i++) await hochladen(gross(i), `g${i}.ttf`);
+    const ergebnisse = await Promise.allSettled([hochladen(gross(9), "a.ttf"), hochladen(gross(10), "b.ttf")]);
+    expect(ergebnisse.map((e) => e.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await schriften.listFonts()).toHaveLength(10);
+  }, 120_000);
 });

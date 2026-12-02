@@ -79,6 +79,8 @@ export async function putFont(tx: Tx, { filename, data }: FontUpload): Promise<C
   const sha256 = createHash("sha256").update(data).digest("hex");
   const [doppelt] = await tx.select({ id: schema.customFonts.id }).from(schema.customFonts).where(eq(schema.customFonts.sha256, sha256));
   if (doppelt) throw new SchriftError(`Diese Datei ist schon hochgeladen (${info.family} ${info.style}).`);
+  // Zwei Uploads zugleich sähen sonst dieselbe Summe und kämen zusammen über die Grenzen
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.eigene-schriften'))`);
   const [{ anzahl, bytes }] = (await tx
     .select({ anzahl: count(), bytes: sql<number>`coalesce(sum(octet_length(${schema.customFonts.font})), 0)::int` })
     .from(schema.customFonts)) as [{ anzahl: number; bytes: number }];
