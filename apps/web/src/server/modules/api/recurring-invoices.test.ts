@@ -157,6 +157,26 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect((await call(readToken, "GET", path("00000000-0000-4000-8000-000000000000"))).status).toBe(404);
   });
 
+  it("liest Positionen älterer Vorlagen ohne die später eingeführten Felder", async () => {
+    const id = await create();
+    const legacy = [{ description: "Alt", quantity: 2000, unit: "Std.", unitPrice: 7000, taxRate: 700 }];
+    await sql`update recurring_invoices set lines = ${JSON.stringify(legacy)}::jsonb where id = ${id}`;
+    const response = await (await call(readToken, "GET", path(id))).json();
+    expect(response.lines).toEqual([{ ...legacy[0], detail: "", itemNumber: "", arbeitskosten: false, heading: "", subtotalAfter: false, hidePrice: false }]);
+  });
+
+  it("filtert auch mit UUIDs in Großbuchstaben", async () => {
+    const id = await create();
+    await sql`update recurring_invoices set active = true where id = ${id}`;
+    expect(await rechnungen.runDueRecurring("2026-01-31", kleinunternehmerStand)).toMatchObject({ errors: [] });
+    const [generated] = (await rechnungen.getRecurring(id))!.invoices;
+
+    const vorlagen = await (await call(readToken, "GET", `${collection}?contactId=${contactId.toUpperCase()}&status=aktiv`)).json();
+    expect(vorlagen.data.map((r: { id: string }) => r.id)).toContain(id);
+    const invoices = await (await call(readToken, "GET", `/rechnungen?contactId=${contactId.toUpperCase()}&recurringId=${id.toUpperCase()}`)).json();
+    expect(invoices).toMatchObject({ total: 1, data: [{ id: generated!.id }] });
+  });
+
   it("verlangt zum Lesen das Recht rechnungen:lesen", async () => {
     const id = await create();
     expect((await call(editToken, "GET", path(id))).status).toBe(403);
