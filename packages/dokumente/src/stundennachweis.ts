@@ -69,8 +69,8 @@ const LABELS = {
 } as const;
 
 /** Tausendstel Stunden mit höchstens drei Nachkommastellen, wie die Menge der Position: 1667 → "1,667" bzw. "1.667" */
-function decimalHours(millis: Millis, language: Language, grouping = true): string {
-  return new Intl.NumberFormat(language === "en" ? "en-GB" : "de-DE", { maximumFractionDigits: 3, useGrouping: grouping }).format(millis / 1000);
+function decimalHours(millis: Millis, language: Language): string {
+  return new Intl.NumberFormat(language === "en" ? "en-GB" : "de-DE", { maximumFractionDigits: 3 }).format(millis / 1000);
 }
 
 /** Verschiedene Stundensätze der Einträge, aufsteigend; ein Eintrag ohne Satz zählt nicht mit */
