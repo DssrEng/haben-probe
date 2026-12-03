@@ -1,6 +1,7 @@
 import { getInvoice, getQuote, loadQuotePdf } from "../rechnungen/index.ts";
 import { fail, fileResult, notFound, type ApiRequest, type ApiResult } from "./http.ts";
 import { INVOICE_NOT_FOUND } from "./invoices.ts";
+import { QUOTE_NOT_FOUND } from "./quotes.ts";
 import type { ApiRoute } from "./routes.ts";
 
 /*
@@ -10,7 +11,6 @@ import type { ApiRoute } from "./routes.ts";
  */
 
 const PDF = "application/pdf";
-const QUOTE_NOT_FOUND = "Angebot nicht gefunden.";
 
 async function invoicePdfHandler(request: ApiRequest): Promise<ApiResult> {
   const found = await getInvoice(request.params.id!);
