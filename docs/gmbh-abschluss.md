@@ -116,6 +116,8 @@ Unter **Jahresabschluss › Gesellschafterprotokoll** erstellt Haben eine PDF-Vo
 
 Vorlage, Abschlusszahlen und hochgeladene Dateien bleiben unverändert gespeichert; spätere Firmendaten ändern sie nicht. Eine weitere unterschriebene Fassung braucht eine Erläuterung und bleibt neben den früheren Dateien sichtbar. Ein erzeugtes PDF allein gilt in Haben noch nicht als unterschrieben. Die bezeichnete vollständige Abschlussfassung musst du gesondert aufbewahren; das Protokoll ersetzt sie nicht.
 
+Haben prüft beim Ablegen und bei der Datumsübernahme auch die Abschlusszahlen einschließlich Vorträgen. Haben sie sich seit der Vorlage geändert, oder stammt die Vorlage aus einer älteren Version ohne diese Prüfung, musst du den Abschluss erneut prüfen und eine neue Vorlage erstellen und unterschrieben ablegen. Gespeicherte Vorlagen und Dateien bleiben abrufbar.
+
 Die Vorlage umfasst weder Ausschüttung noch Rücklagenbildung oder -auflösung, gilt nicht für eine UG oder mehrere Gesellschafter und enthält keine Geschäftsführerentlastung: Über die eigene Entlastung darf ein Gesellschafter nicht abstimmen ([§ 47 Abs. 4 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__47.html)). Erstellen und Ablegen lösen keine Buchung oder Übermittlung aus.
 
 ## Hinterlegung beim Unternehmensregister (GmbH und UG)

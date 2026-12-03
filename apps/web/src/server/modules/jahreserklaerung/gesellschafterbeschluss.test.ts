@@ -279,9 +279,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     const hinterlegung = await import("./hinterlegung.ts");
     const { saveRestlaufzeiten } = await import("./restlaufzeiten.ts");
     await saveRestlaufzeiten("test-user", 2025, { jahr: [{ account: "0730", ueber1Jahr: 0 }], vorjahr: [{ account: "0730", ueber1Jahr: 0 }] });
-    await expect(hinterlegung.hinterlegungBilanzFuer(2025, { haftungsverhaeltnisse: "", organkredite: "" }, heute)).rejects.toThrow(
-      /Vorlage.*Jahresabschluss/,
-    );
+    await expect(hinterlegung.hinterlegungBilanzFuer(2025, { haftungsverhaeltnisse: "", organkredite: "" }, heute)).rejects.toThrow(/Vorlage.*Jahresabschluss/);
     expect((await hinterlegung.hinterlegungStand(2025, heute))?.maengel).toEqual(expect.arrayContaining([expect.stringMatching(/Vorlage.*Jahresabschluss/)]));
   });
   it("bewahrt alte Vorlagen ohne Zahlenprüfwert, sperrt aber ihre erneute Bestätigung und automatische Feststellung", async () => {
@@ -319,9 +317,9 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     const stand = await hinterlegung.hinterlegungStand(2025, heute);
     expect(stand?.festgestelltAm).toBeNull();
     expect(stand?.maengel).toEqual(expect.arrayContaining([expect.stringMatching(/noch keinen Prüfwert/)]));
-    await expect(
-      hinterlegung.hinterlegungBilanzFuer(2025, { haftungsverhaeltnisse: "", organkredite: "", festgestelltAm: heute }, heute),
-    ).rejects.toThrow(/noch keinen Prüfwert/);
+    await expect(hinterlegung.hinterlegungBilanzFuer(2025, { haftungsverhaeltnisse: "", organkredite: "", festgestelltAm: heute }, heute)).rejects.toThrow(
+      /noch keinen Prüfwert/,
+    );
   });
   it("nimmt keine beliebigen oder unbestätigten Dateien als Unterschrift an", async () => {
     await setup();

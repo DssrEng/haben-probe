@@ -18,7 +18,10 @@ describe("Abschlussbezug der Beschlussvorlage", () => {
   });
   it("erkennt geänderte Kontensalden trotz gleicher Bilanzsummen und Jahresergebnisse", () => {
     const original = abschluss("SKR03", salden);
-    const anders = abschluss("SKR03", salden.map((s) => (s.account === "0730" ? { ...s, account: "0740" } : s)));
+    const anders = abschluss(
+      "SKR03",
+      salden.map((s) => (s.account === "0730" ? { ...s, account: "0740" } : s)),
+    );
     expect(anders.aktiva).toBe(original.aktiva);
     expect(anders.passiva).toBe(original.passiva);
     expect(anders.jahresergebnis).toBe(original.jahresergebnis);
