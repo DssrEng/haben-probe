@@ -92,7 +92,7 @@ Viele Auftraggeber verlangen ihre Bestellnummer auf jeder Rechnung und weisen Re
 
 Geht die Ware nicht an die Rechnungsanschrift, sondern etwa an ein Lager, eine Filiale oder eine Baustelle, wählst du unter **Lieferanschrift** „Abweichend“ und trägst Empfänger, Straße, PLZ, Ort und Land ein, auf Wunsch einen Adresszusatz. Die Anschrift gilt nur für diesen Beleg; die Anschrift des Kunden bleibt die Rechnungsanschrift.
 
-- Im PDF steht sie als „Lieferanschrift“ (englisch „Delivery address“) bei den weiteren Angaben unter dem Anschriftfeld, in jedem Layout. [Eigene Layouts](belegvorlagen.md) bekommen sie zusätzlich als Feld `deliveryAddress`.
+- Im PDF steht sie als „Lieferanschrift“ (englisch „Delivery address“) im Kopfblock bei den weiteren Angaben, in jedem Layout. [Eigene Layouts](belegvorlagen.md) bekommen sie zusätzlich als Feld `deliveryAddress`.
 - In der E-Rechnung steht der Empfänger als BT-70 und die Anschrift als BG-15 (UBL `cac:Delivery/cac:DeliveryParty` und `cac:DeliveryLocation`, CII `ram:ShipToTradeParty`), in ZUGFeRD und XRechnung.
 - Die Umsatzsteuer richtet sich weiter nach dem Kunden. Liegt die Lieferanschrift in einem anderen Land als der Kunde, zeigt der Editor nur einen Hinweis; prüfe dann, ob die gewählte Umsatzsteuer passt.
 - Storno, Rechnungskorrektur und die Rechnung aus einem Angebot übernehmen die Lieferanschrift, ebenso der [Lieferschein](angebote.md#auftragsbestätigung-und-lieferschein) zur Rechnung.
