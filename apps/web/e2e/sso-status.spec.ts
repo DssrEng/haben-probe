@@ -94,6 +94,7 @@ test("Token: Fehler bleibt sichtbar, Sperre schweigt nicht und Schließen fokuss
   await page.keyboard.press("Enter");
   await abgearbeitet(page);
   await expect(status(page)).toBeInViewport();
+  await expect(page.locator("#inhalt")).toBeFocused();
   await expect(status(page).getByRole("button", { name: "Anmeldung erneuern", exact: true })).toBeVisible();
   expect(attempts).toHaveLength(1);
   await status(page).getByRole("button", { name: "Hinweis schließen", exact: true }).focus();
@@ -104,6 +105,7 @@ test("Token: Fehler bleibt sichtbar, Sperre schweigt nicht und Schließen fokuss
   await page.keyboard.press("Enter");
   await abgearbeitet(page);
   await expect(status(page)).toBeInViewport();
+  await expect(page.locator("#inhalt")).toBeFocused();
   expect(attempts).toHaveLength(1);
   await blockPopup(page, false);
   const popupPromise = page.waitForEvent("popup");

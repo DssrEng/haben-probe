@@ -22,6 +22,15 @@ export function SsoErneuerungStatus() {
     fokusImHinweis.current = false;
     if (document.activeElement === document.body) document.getElementById("inhalt")?.focus({ preventScroll: true });
   }, [status.art]);
+  useEffect(() => {
+    if (status.art !== "fehler") return;
+    // Das Formular gibt den Fokus erst nach dem Busy-Ende zurück; danach muss der Fehler das Bild bestimmen.
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("inhalt")?.focus({ preventScroll: true });
+      ref.current?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [status, ref]);
   const fokusMerken = () => {
     fokusImHinweis.current = true;
   };
