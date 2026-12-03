@@ -29,6 +29,7 @@ import {
   quoteDecisionProblem,
   quoteEditProblem,
   quoteInvoiceProblem,
+  finalAbschlaege,
   quoteStatus as coreQuoteStatus,
   type QuoteListStatus,
   outgoingTaxIssues,
@@ -606,6 +607,10 @@ export async function quoteToInvoice(
     const locked = await lockQuote(tx, id);
     const problem = quoteInvoiceProblem(locked);
     if (problem) throw new QuoteError(problem);
+    // Wie die Oberfläche: Nach festgeschriebenen Abschlägen rechnet nur die Schlussrechnung ab, sonst doppelt (#2432)
+    if (variant === null && finalAbschlaege(await quoteBilling(id, null, tx)).length > 0) {
+      throw new QuoteError("Zum Angebot gibt es Abschlagsrechnungen; die Schlussrechnung bitte in Haben erstellen.");
+    }
     // Auswahl des Kunden zuerst festhalten: Rechnung, Abschläge und Auftragsbestätigung beruhen auf ihr
     if (options.choices) await storeQuoteChoices(tx, id, options.choices);
     const { lines: allLines, contact, choices } = (await getQuote(id, tx))!;
