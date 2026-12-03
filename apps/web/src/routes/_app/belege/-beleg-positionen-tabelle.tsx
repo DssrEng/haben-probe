@@ -215,16 +215,13 @@ function PositionsZeile({
   mitKost: boolean;
   griff: ReactNode;
 }) {
-  const { updatePosition, positionen, basis, reverseCharge, foreign, currencyCode, readOnly } = f;
-  const betrieblich = positionen.filter((x) => !istAnteil(x)).length;
+  const { updatePosition, positionen, basis, reverseCharge, foreign, currencyCode } = f;
   const kategorie = zelle(f, p.key, "kategorie");
   const betrag = zelle(f, p.key, "betrag");
   const satz = zelle(f, p.key, "satz");
   // Höchstens ein eigener Satz je Beleg (#696): Trägt eine andere Position schon einen, steht er zur Wahl, ein neuer nicht
   const eigeneSaetze = [...new Set(positionen.filter((x) => x.key !== p.key && isCustomRate(x.taxRate, taxRateDate(f))).map((x) => x.taxRate))];
   const betragName = `${reverseCharge || basis === "netto" ? "Netto" : "Brutto"} Position ${nummer}${foreign ? ` in ${currencyCode}` : " in Euro"}`;
-  // Mit der Position geht ihr Privatanteil
-  const entfernen = () => entfernenUndFokus(f, (x) => x.key === p.key || x.parentKey === p.key);
   return (
     <>
       <div className="position-row" data-position={p.key}>
@@ -298,26 +295,7 @@ function PositionsZeile({
           allowCustom={!reverseCharge && !foreign && eigeneSaetze.length === 0}
           extra={eigeneSaetze}
         />
-        <div className="position-aktionen">
-          {betrieblich > 1 && !readOnly ? (
-            <button type="button" className="btn btn-ghost btn-icon btn-danger" aria-label={`Position ${nummer} entfernen`} onClick={entfernen}>
-              <Icon name="trash" size={16} />
-            </button>
-          ) : (
-            <span className="btn-icon" aria-hidden="true" />
-          )}
-          {!readOnly && (
-            <MoreActionsMenu
-              label={`Mehr zu Position ${nummer}`}
-              ghost
-              schwebend
-              items={[
-                abspaltenPunkt(f, data, p),
-                { key: "darunter", label: "Position darunter einfügen", icon: "plus", onSelect: () => positionDarunter(f, p.key) },
-              ].filter((item): item is ActionMenuItem => item !== null)}
-            />
-          )}
-        </div>
+        <PositionAktionen f={f} data={data} p={p} nummer={nummer} />
       </div>
       {p.category === PRIVATENTNAHME && (
         <p className="small muted position-hinweis">Privat: keine Betriebsausgabe, keine Vorsteuer. Gebucht wird brutto als Entnahme.</p>
@@ -336,5 +314,34 @@ function PositionsZeile({
         </div>
       )}
     </>
+  );
+}
+
+/** Mülleimer (ab zwei Positionen) und ⋯ mit „Privatanteil abspalten“ und „Position darunter einfügen“ */
+function PositionAktionen({ f, data, p, nummer }: { f: DocumentFormState; data: Detail; p: PositionState; nummer: number }) {
+  const betrieblich = f.positionen.filter((x) => !istAnteil(x)).length;
+  // Mit der Position geht ihr Privatanteil
+  const entfernen = () => entfernenUndFokus(f, (x) => x.key === p.key || x.parentKey === p.key);
+  return (
+    <div className="position-aktionen">
+      {betrieblich > 1 && !f.readOnly ? (
+        <button type="button" className="btn btn-ghost btn-icon btn-danger" aria-label={`Position ${nummer} entfernen`} onClick={entfernen}>
+          <Icon name="trash" size={16} />
+        </button>
+      ) : (
+        <span className="btn-icon" aria-hidden="true" />
+      )}
+      {!f.readOnly && (
+        <MoreActionsMenu
+          label={`Mehr zu Position ${nummer}`}
+          ghost
+          schwebend
+          items={[
+            abspaltenPunkt(f, data, p),
+            { key: "darunter", label: "Position darunter einfügen", icon: "plus", onSelect: () => positionDarunter(f, p.key) },
+          ].filter((item): item is ActionMenuItem => item !== null)}
+        />
+      )}
+    </div>
   );
 }
