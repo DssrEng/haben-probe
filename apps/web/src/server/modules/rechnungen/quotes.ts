@@ -607,7 +607,14 @@ export async function quoteToInvoice(
   id: string,
   today: string,
   variant: "abschlag" | "schluss" | null = null,
-  options: { choices?: number[] | null; planLines?: PlanLinesFor; extraLines?: DraftInput["lines"]; reference?: ExternalReference } = {},
+  options: {
+    choices?: number[] | null;
+    planLines?: PlanLinesFor;
+    extraLines?: DraftInput["lines"];
+    reference?: ExternalReference;
+    /** REST-API (#913): ersetzt die Lieferanschrift des Angebots für diese Rechnung, null = wie Rechnungsanschrift; fehlt = die des Angebots */
+    deliveryAddress?: DraftInput["deliveryAddress"];
+  } = {},
 ): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     const locked = await lockQuote(tx, id);
@@ -688,7 +695,7 @@ export async function quoteToInvoice(
         taxDetails: locked.taxDetails,
         priceMode: locked.priceMode,
         groupedNumbering: locked.groupedNumbering,
-        deliveryAddress: locked.deliveryAddress,
+        deliveryAddress: options.deliveryAddress === undefined ? locked.deliveryAddress : options.deliveryAddress,
         language: locked.language,
         variant,
         deducts,
