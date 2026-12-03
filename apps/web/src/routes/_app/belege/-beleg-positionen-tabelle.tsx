@@ -336,10 +336,12 @@ function AnteilZeile({ f, p, nummer }: { f: DocumentFormState; p: PositionState;
       </div>
       <div className="position-text small muted">{p.description}</div>
       <div className="position-betrag num">
+        <ZellenName>{betragKopf(f)}</ZellenName>
         <span className="visually-hidden">{betragKopf(f)} </span>
         {p.betrag}
       </div>
       <div className="position-satz small muted">
+        <ZellenName>Satz</ZellenName>
         <span className="visually-hidden">Satz </span>
         {formatTaxRate(p.taxRate)}
       </div>

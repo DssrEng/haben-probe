@@ -1559,6 +1559,19 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
       // Der Satz trägt seinen Namen im Label, einzeilig nur verborgen (1 px)
       const satzName = await erste.locator(".position-satz > label").boundingBox();
       expect(satzName!.width > 1, `Satz ${name}`).toBe(umbruch);
+      // Der Mülleimer steht mittig zum Feld daneben, nicht zu dessen Namen; auch wenn unter dem Satz ein Hinweis steht
+      // (eigener Satz, Fehler), der die Zeile höher macht: hier nachgestellt
+      const mitte = (b: { y: number; height: number } | null) => b!.y + b!.height / 2;
+      const nachbar = umbruch && width <= 460 ? ".position-text input" : ".position-satz input";
+      const muell = erste.locator(".position-aktionen .btn-danger");
+      expect(Math.round(mitte(await muell.boundingBox()) - mitte(await erste.locator(nachbar).boundingBox())), `Mülleimer ${name}`).toBe(0);
+      await erste.locator(".position-satz").evaluate((satz) => {
+        const hinweis = document.createElement("span");
+        hinweis.className = "field-hint";
+        hinweis.textContent = "Eigener Satz: Haben prüft ihn vor dem Buchen. Hinweis über mehrere Zeilen, damit er die Zeile höher macht.";
+        satz.append(hinweis);
+      });
+      expect(Math.round(mitte(await muell.boundingBox()) - mitte(await erste.locator(nachbar).boundingBox())), `Mülleimer mit Hinweis ${name}`).toBe(0);
       await context.close();
     }
   }

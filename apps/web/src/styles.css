@@ -1523,7 +1523,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .positionen { container-type: inline-size; clear: both; width: 100%; display: flex; flex-direction: column; --position-einzug: 48px; }
 .position-row { --aktionen-w: calc(2 * var(--control-h) + 4px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 104px 92px var(--aktionen-w); grid-template-areas: "kategorie text betrag satz weg"; gap: 8px; align-items: start; padding: 4px 0; }
 .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 104px 92px var(--aktionen-w); grid-template-areas: "griff kategorie text betrag satz weg"; }
-.position-griff { grid-area: griff; }
+/* --name-h: Höhe des Feldnamens über dem Feld (zweizeilig und am Handy); Griff und Aktionen stehen um sie tiefer, mittig zum Feld */
+.position-griff { grid-area: griff; padding-top: var(--name-h, 0px); }
 .position-kategorie { grid-area: kategorie; min-width: 0; }
 .position-text { grid-area: text; }
 .position-kost { grid-area: kost; min-width: 0; }
@@ -1532,11 +1533,11 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .zellen-name { display: none; }
 .position-betrag { grid-area: betrag; }
 .position-satz { grid-area: satz; gap: 4px; }
-.position-aktionen { grid-area: weg; display: flex; gap: 4px; justify-content: flex-end; }
+.position-aktionen { grid-area: weg; display: flex; gap: 4px; justify-content: flex-end; padding-top: var(--name-h, 0px); }
 /* Mit Maus: Mülleimer und ⋯ als kleine Symbolknöpfe, mittig zur Feldhöhe; so bleibt Platz für Kategorie und Beschreibung */
 @media (pointer: fine) {
   .position-row { --aktionen-w: 68px; }
-  .position-aktionen { padding-top: calc((var(--control-h) - 32px) / 2); }
+  .position-aktionen { padding-top: calc(var(--name-h, 0px) + (var(--control-h) - 32px) / 2); }
   .position-aktionen .btn-icon, .position-aktionen .btn { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; }
   .position-griff .btn { width: 32px; min-width: 32px; }
 }
@@ -1571,8 +1572,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .mit-kost > .position-row.head { display: none; }
   .mit-kost .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
   .mit-kost .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--muted); }
-  .mit-kost .position-aktionen { align-self: end; }
-  .mit-kost .position-griff { padding-top: 20px; }
+  .mit-kost .position-row { --name-h: 20px; }
 }
 @container (max-width: 640px) {
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff . . betrag satz weg"; column-gap: 0; row-gap: 8px; }
@@ -1584,9 +1584,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
   /* Der Abstand zum Feld kommt aus dem gap von .position-satz; ein eigener Rand setzte den Satz 4 px tiefer als den Betrag */
   .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--muted); }
-  .position-aktionen { align-self: end; }
-  /* Der Griff steht mittig zum Feld Kategorie, nicht zu dessen Namen: Name 16 px und 4 px Abstand */
-  .position-griff { padding-top: 20px; }
+  /* Name 16 px und 4 px Abstand zum Feld */
+  .position-row { --name-h: 20px; }
 }
 /* Handy: je Feld eine Zeile, mit Namen wie zweizeilig; die Aktionen neben der Beschreibung, damit Betrag und Satz
    die ganze Breite haben (10.000,00 € bleibt mit 16 px Schrift lesbar). Ohne feste Breiten passt die Zeile auch bei 320 px
