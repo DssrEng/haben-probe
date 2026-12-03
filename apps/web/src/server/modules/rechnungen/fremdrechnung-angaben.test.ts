@@ -105,4 +105,44 @@ describe("Angaben aus der REST-API zum Vorschlag", () => {
     expect(result.success).toBe(false);
     expect(result.error!.issues.map((i) => i.path.join("."))).toEqual(expect.arrayContaining(["issueDate", "taxes.0.rate", ""]));
   });
+  it("mit E-Rechnung: ein abweichender Leistungszeitraum steht als Hinweis", () => {
+    const xml = aus({
+      number: "SHOP-1001",
+      issueDate: "2026-09-25",
+      dueDate: "2026-10-09",
+      serviceFrom: "2026-09-01",
+      serviceTo: "2026-09-30",
+      taxes: [{ rate: 1900, net: 400_000, tax: 76_000 }],
+    });
+    // angaben nennt Leistung 01.08.–31.08.2026, die E-Rechnung September: anderer Voranmeldungszeitraum bei Soll
+    const result = mitAngaben(xml, { ...angaben, contactId: undefined });
+    expect(result.warnings).toEqual([expect.stringMatching(/Leistung/)]);
+  });
+
+  it("jeden Steuersatz einmal: doppelte Sätze lehnt das Schema ab und verdecken keine Abweichung", () => {
+    const doppelt = [
+      { rate: 1900, net: 400_000, tax: 76_000 },
+      { rate: 1900, net: 400_000, tax: 76_000 },
+    ];
+    const xml = aus({
+      number: "SHOP-1001",
+      issueDate: "2026-09-25",
+      dueDate: "2026-10-09",
+      taxes: [
+        { rate: 1900, net: 400_000, tax: 76_000 },
+        { rate: 700, net: 10_000, tax: 700 },
+      ],
+    });
+    const abweichung = mitAngaben(xml, { number: "SHOP-1001", taxes: doppelt }).warnings;
+    expect(abweichung).toEqual(["Die REST-API nennt andere Beträge je Steuersatz als die E-Rechnung; vorgeschlagen sind die Werte aus der E-Rechnung."]);
+    expect(foreignInvoiceAngabenSchema.safeParse({ taxes: doppelt }).success).toBe(false);
+  });
+  it("mit E-Rechnung: ein abweichendes Rechnungsdatum steht als Hinweis", () => {
+    const xml = aus({ number: "SHOP-1001", issueDate: "2026-09-30", dueDate: "2026-10-09", taxes: [{ rate: 1900, net: 400_000, tax: 76_000 }] });
+    const result = mitAngaben(xml, { number: "SHOP-1001", issueDate: "2026-09-25", dueDate: "2026-10-09" });
+    expect(result.warnings).toEqual([
+      "Die REST-API nennt Rechnungsdatum 25.09.2026, die E-Rechnung 30.09.2026; vorgeschlagen ist der Wert aus der E-Rechnung.",
+    ]);
+    expect(result.issueDate).toBe("2026-09-30");
+  });
 });

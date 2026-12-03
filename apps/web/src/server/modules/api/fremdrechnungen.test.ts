@@ -255,4 +255,23 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     expect(wieder).toMatchObject({ status: 200, json: { id: b, status: "verworfen" } });
     expect((await send(t, "GET", "/rechnungen/extern/00000000-0000-4000-8000-000000000000")).status).toBe(404);
   }, 30_000);
+  it("doppelter Steuersatz in angaben ergibt 400, wie die Doku sagt (jeden Satz einmal)", async () => {
+    const t = await token(["rechnungen:extern"]);
+    const doppelt = await einliefern(t, pdf("r1"), {
+      angaben: angaben({
+        taxes: [
+          { rate: 1900, net: 200_000, tax: 38_000 },
+          { rate: 1900, net: 200_000, tax: 38_000 },
+        ],
+      }),
+    });
+    expect(doppelt.status).toBe(400);
+    expect(await offene()).toBe(0);
+  });
+
+  it("unbekannter Kunde in angaben ergibt 400", async () => {
+    const t = await token(["rechnungen:extern"]);
+    const unbekannt = await einliefern(t, pdf("r2"), { angaben: angaben({ contactId: crypto.randomUUID() }) });
+    expect(unbekannt.status).toBe(400);
+  });
 });
