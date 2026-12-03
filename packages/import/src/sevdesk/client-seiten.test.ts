@@ -126,4 +126,35 @@ describe("SevdeskClient: Seiten bei gleichem Sortierwert", () => {
     expect(gefunden).toContain("1000");
     expect(limits).toContain(999);
   });
+
+  it("wertet total als Text aus und behandelt leere oder ungültige Angaben wie fehlend", async () => {
+    const alle = Array.from({ length: 150 }, (_, i) => ({ id: String(i + 1) }));
+    const clientMitTotal = (rawTotal: string) =>
+      new SevdeskClient({
+        apiKey: "token",
+        minIntervalMs: 0,
+        sleep: async () => {},
+        fetch: (async (input: RequestInfo | URL) => {
+          const url = new URL(String(input));
+          const offset = Number(url.searchParams.get("offset") ?? 0);
+          const limit = Number(url.searchParams.get("limit"));
+          const seite = alle.slice(offset, offset + limit);
+          if (limit === 100 && offset === 0) seite[99] = alle[100]!;
+          return json({ objects: seite, total: rawTotal });
+        }) as typeof fetch,
+      });
+
+    // sevDesk liefert total in der API als Zeichenkette („150“)
+    expect(new Set(await ids(clientMitTotal("150").vouchers())).size).toBe(150);
+    // Leerstring darf nicht zu 0 werden und einen fehlenden Eintrag verdecken
+    await expect(ids(clientMitTotal("").vouchers())).rejects.toThrow(/doppelt, sevDesk nennt keine Gesamtzahl/);
+    // Ungültige Angabe darf nicht als NaN einen vollständigen Abruf abbrechen
+    const vollstaendig = new SevdeskClient({
+      apiKey: "token",
+      minIntervalMs: 0,
+      sleep: async () => {},
+      fetch: (async () => json({ objects: [{ id: "1" }, { id: "2" }], total: "abc" })) as typeof fetch,
+    });
+    expect(await ids(vollstaendig.vouchers())).toEqual(["1", "2"]);
+  });
 });
