@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { receiptJpeg } from "./belegbild.ts";
-import { BASE, ISSUER, providerLogin, startSso } from "./sso-helfer.ts";
+import { BASE, expectClosed, ISSUER, providerLogin, startSso } from "./sso-helfer.ts";
 import { abgearbeitet } from "./warten.ts";
 
 const status = (page: Page) => page.getByTestId("sso-erneuern-status");
@@ -118,10 +118,12 @@ test("Beleg: gehaltene Anbieter-Autorisierung schreibt nichts, Freigabe wiederho
   await page.getByLabel("Lieferant", { exact: true }).fill("SSO Testlieferant");
   await page.getByLabel("Rechnungsnummer").fill(marker);
   const url = page.url();
+  const saveButton = page.locator(".page-head").getByRole("button", { name: "Speichern" });
   await page.evaluate(() => {
     (window as Window & { ssoE2eMarker?: string }).ssoE2eMarker = "Hauptfenster bleibt erhalten";
     window.scrollTo(0, document.documentElement.scrollHeight);
   });
+  await saveButton.scrollIntoViewIfNeeded();
   const scroll = await page.evaluate(() => window.scrollY);
   expect(scroll).toBeGreaterThan(0);
   await expireSession();
@@ -130,7 +132,7 @@ test("Beleg: gehaltene Anbieter-Autorisierung schreibt nichts, Freigabe wiederho
   const attempts = writes(page);
   let authentications = 0;
   const popupPromise = page.waitForEvent("popup");
-  await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
+  await saveButton.click();
   const popup = await popupPromise;
   popup.on("request", (request) => {
     if (new URL(request.url()).pathname === "/authenticate") authentications += 1;
@@ -182,7 +184,7 @@ test("Rechnungsentwurf: bestehende Anbieter-Anmeldung erneuert ohne Interaktion 
   expect(page.url()).toBe(url);
   expect(await auditSeq()).toBe(beforeAudit);
   await releaseProvider(page);
-  await expect(popup).toBeClosed();
+  await expectClosed(popup);
   await expect(status(page)).not.toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Entwurf gespeichert." })).toBeVisible();
   expect(page.url()).toBe(url);
@@ -208,7 +210,7 @@ test("Token: bestehende Anbieter-Anmeldung erneuert ohne Interaktion und legt ge
   expect(await sql`select id from mcp_tokens where name = ${marker}`).toHaveLength(0);
   await expect(card.getByLabel("Name", { exact: true })).toHaveValue(marker);
   await releaseProvider(page);
-  await expect(popup).toBeClosed();
+  await expectClosed(popup);
   await expect(card.getByLabel(`Token für „${marker}“ (wird nur jetzt angezeigt)`)).toBeVisible();
   expect(page.url()).toBe(url);
   expect(attempts).toHaveLength(2);
@@ -230,7 +232,7 @@ test("Token: nicht erreichbarer Anbieter erhält das Formular und wiederholt nic
   expect(await sql`select id from mcp_tokens where name = ${marker}`).toHaveLength(0);
   await expect(card.getByLabel("Name", { exact: true })).toHaveValue(marker);
   await status(page).getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await expect(popup).toBeClosed();
+  await expectClosed(popup);
   await abgearbeitet(page);
   await expect(status(page).getByRole("button", { name: "Anmeldung erneuern", exact: true })).toBeVisible();
   expect(attempts).toHaveLength(1);
@@ -250,7 +252,7 @@ test("Token: Abbrechen über den Haben-Status verwirft nur die Wiederholung und 
   const popup = await popupPromise;
   await expectHeld(page);
   await status(page).getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await expect(popup).toBeClosed();
+  await expectClosed(popup);
   await releaseProvider(page);
   await abgearbeitet(page);
   expect(attempts).toHaveLength(1);
@@ -280,7 +282,7 @@ test("Token: blockiertes Popup erneuert erst auf ausdrücklichen Klick und sende
   const popupPromise = page.waitForEvent("popup");
   await status(page).getByRole("button", { name: "Anmeldung erneuern", exact: true }).click();
   const renewedPopup = await popupPromise;
-  await expect(renewedPopup).toBeClosed();
+  await expectClosed(renewedPopup);
   await expect(status(page)).toContainText("Anmeldung erneuert. Führe den Vorgang jetzt erneut aus.");
   expect(attempts).toHaveLength(1);
   expect(await sql`select id from mcp_tokens where name = ${marker}`).toHaveLength(0);
@@ -301,14 +303,14 @@ test("Token: Anbieterstart schlägt fehl; nur erneuern, ausdrücklich erneut abs
   const popupPromise = page.waitForEvent("popup");
   await card.getByRole("button", { name: "Token anlegen", exact: true }).click();
   const failedPopup = await popupPromise;
-  await expect(failedPopup).toBeClosed();
+  await expectClosed(failedPopup);
   await expect(status(page).getByRole("button", { name: "Anmeldung erneuern", exact: true })).toBeVisible();
   expect(attempts).toHaveLength(1);
   expect(await sql`select id from mcp_tokens where name = ${marker}`).toHaveLength(0);
   const popupPromiseRetry = page.waitForEvent("popup");
   await status(page).getByRole("button", { name: "Anmeldung erneuern", exact: true }).click();
   const renewedPopup = await popupPromiseRetry;
-  await expect(renewedPopup).toBeClosed();
+  await expectClosed(renewedPopup);
   await expect(status(page)).toContainText("Anmeldung erneuert. Führe den Vorgang jetzt erneut aus.");
   expect(attempts).toHaveLength(1);
   await status(page).getByRole("button", { name: "Hinweis schließen", exact: true }).click();
@@ -353,7 +355,7 @@ test("Token: Gruppenverweigerung erlaubt ausdrückliche Erneuerung und ausdrück
   const retryPromise = page.waitForEvent("popup");
   await status(page).getByRole("button", { name: "Anmeldung erneuern", exact: true }).click();
   const renewedPopup = await retryPromise;
-  await expect(renewedPopup).toBeClosed();
+  await expectClosed(renewedPopup);
   await expect(status(page)).toContainText("Anmeldung erneuert. Führe den Vorgang jetzt erneut aus.");
   expect(attempts).toHaveLength(1);
   await status(page).getByRole("button", { name: "Hinweis schließen", exact: true }).click();

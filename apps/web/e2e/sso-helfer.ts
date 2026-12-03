@@ -9,10 +9,17 @@ export const ISSUER = `${process.env.E2E_SERVER_COMMAND ? "https" : "http"}://12
  * (198.51.100.0/24, TEST-NET-2), statt dass der Test wartet.
  */
 let starts = 0;
+const workerOctet = 1 + (process.pid % 250);
+
 export async function startSso(page: Page, button: string) {
   starts += 1;
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.51.100.${starts}` });
+  const ip = `198.18.${workerOctet}.${((starts - 1) % 250) + 1}`;
+  await page.context().setExtraHTTPHeaders({ "x-forwarded-for": ip });
   await page.getByRole("button", { name: button }).click();
+}
+
+export async function expectClosed(page: Page) {
+  await expect.poll(() => page.isClosed()).toBe(true);
 }
 
 export async function providerLogin(page: Page, email: string, groups: string) {

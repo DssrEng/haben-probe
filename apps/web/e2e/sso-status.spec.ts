@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import postgres from "postgres";
-import { BASE, ISSUER, providerLogin, startSso } from "./sso-helfer.ts";
+import { BASE, expectClosed, ISSUER, providerLogin, startSso } from "./sso-helfer.ts";
 import { abgearbeitet } from "./warten.ts";
 
 const status = (page: Page) => page.getByTestId("sso-erneuern-status");
@@ -110,7 +110,7 @@ test("Token: Fehler bleibt sichtbar, Sperre schweigt nicht und Schließen fokuss
   await blockPopup(page, false);
   const popupPromise = page.waitForEvent("popup");
   await status(page).getByRole("button", { name: "Anmeldung erneuern", exact: true }).click();
-  await expect(await popupPromise).toBeClosed();
+  await expectClosed(await popupPromise);
   await expect(status(page)).toContainText("Anmeldung erneuert. Führe den Vorgang jetzt erneut aus.");
   await expect(status(page)).toBeInViewport();
   await status(page).getByRole("button", { name: "Hinweis schließen", exact: true }).focus();
@@ -130,7 +130,7 @@ test("Token: automatischer Abschluss fokussiert nach dem Verschwinden des Status
   await expectHeld(page);
   await status(page).getByRole("button", { name: "Anmeldefenster erneut öffnen", exact: true }).focus();
   await releaseProvider(page);
-  await expect(popup).toBeClosed();
+  await expectClosed(popup);
   await expect(status(page)).not.toBeVisible();
   await expect(page.locator("#inhalt")).toBeFocused();
   await expect(card.getByLabel(`Token für „${marker}“ (wird nur jetzt angezeigt)`)).toBeVisible();
