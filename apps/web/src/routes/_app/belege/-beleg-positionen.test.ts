@@ -245,3 +245,48 @@ describe("Positionen des Belegformulars (#1975)", () => {
     expect(krumm.net! + 778 + restSteuerAusgleich([], krumm, 11_900, {}, "netto")).toBe(11_900);
   });
 });
+
+// Review #2463: Wird eine Position mit Privatanteil ganz privat, bleibt das Brutto laut Beleg stehen
+describe("Ganz privat aus Position mit Anteil (Review #2463)", () => {
+  it("brutto eingegeben ändert sich die Summe nicht um einen Cent", () => {
+    // 100,00 € zu 19 %, davon 20 % privat: 80,00 € (67,23 € + 12,77 €) und 20,00 € (16,81 € + 3,19 €)
+    const geladen = positionenAusDetail(
+      [
+        { category: "telefon", ownAccountId: null, description: "Handy", taxRate: 1900, net: 6_723, tax: 1_277, originalNet: null },
+        { category: "privatentnahme", ownAccountId: null, description: "privat", taxRate: 1900, net: 1_681, tax: 319, originalNet: null, parentId: 1 },
+      ],
+      [],
+      false,
+      "brutto",
+    );
+    expect(saetzeDerPositionen(geladen, {}, "brutto")!.map((s) => s.net + s.tax)).toEqual([10_000]);
+    const ganz = aenderePositionen(geladen, geladen[0]!.key, { category: "privatentnahme" }, "brutto");
+    expect(ganz.map((p) => p.betrag)).toEqual(["100,00"]);
+    expect(saetzeDerPositionen(ganz, {}, "brutto")!.map((s) => s.net + s.tax)).toEqual([10_000]);
+  });
+
+  it("mit unlesbarem Betrag hängt der Anteil nicht an einer Entnahme, sondern steht für sich", () => {
+    const [tarif, anteil] = positionenAusDetail(
+      [gespeichert[0]!, { ...gespeichert[0]!, category: "privatentnahme", net: 1_960, tax: 372, parentId: 1 }],
+      [],
+      false,
+      "brutto",
+    );
+    const unlesbar = aenderePositionen([tarif!, anteil!], tarif!.key, { betrag: "34,9x" }, "brutto");
+    const neu = aenderePositionen(unlesbar, tarif!.key, { category: "privatentnahme" }, "brutto");
+    expect(neu.map((p) => [p.category, p.parentKey])).toEqual([
+      ["privatentnahme", null],
+      ["privatentnahme", null],
+    ]);
+  });
+});
+
+// Review #2463: Die eigene Steuer gibt es nur an einer Privatentnahme (mitSteuer); wer die Kategorie wechselt, verliert sie
+describe("Kategorie weg von der Privatentnahme (Review #2463)", () => {
+  it("verwirft die eigene Steuer der Entnahme", () => {
+    const [entnahme] = positionenAusDetail([{ ...gespeichert[0]!, category: "privatentnahme" }], [], false, "brutto");
+    expect(entnahme!.tax).toBe(559);
+    const buero = aenderePositionen([entnahme!], entnahme!.key, { category: "buero" }, "brutto");
+    expect(buero.map((p) => [p.category, p.tax, p.net, p.betrag])).toEqual([["buero", null, 2_940, "34,99"]]);
+  });
+});

@@ -142,3 +142,32 @@ describe("§ 13b: die Steuer rechnet Haben", () => {
     expect(documentInput(f, z, documentFigures(f, z, data, false)).amounts[0]).toMatchObject({ originalNet: 12_345, originalTax: null });
   });
 });
+
+// Review #2463: Eine Entnahme ohne Verweis (Altbestand vor parent_id, KI-Auslesung) ist eine eigene Position, zählt für die
+// Kategorie des Belegs aber nicht mit, wie beim Server (belegKategorie, einzigeKontierung ohne Entnahmen)
+describe("Kategorie des Belegs neben einer Entnahme ohne Verweis (Review #2463)", () => {
+  const felder = {
+    ...{ supplierName: "Technik GmbH", supplierUstId: "", supplierContactId: null, invoiceNumber: "R-1", note: "" },
+    ...{ documentDate: "2026-11-04", dueDate: "", serviceFrom: "", serviceTo: "", currency: "EUR", reverseCharge: null },
+    ...{ payment: "bank", vorsteuerAnteil: "", erstattetBezahltes: false, teilleistungen13b: false, confirmedRate: null },
+    ...{ exchangeRate: "", exchangeRateGeladen: null, exchangeRateDate: "", assetMethod: "linear", assetName: "Laptop", assetKind: "computer" },
+    ...{ assetYears: "3" },
+  } as unknown as DocumentFields;
+  const data = { document: { vorsteuerAbzug: true }, privatanteilAmBeleg: false, kleinunternehmer: false, ohneVorsteuerabzug: false } as unknown as Detail;
+
+  it("Anlage mit Privatanteil aus der Zeit vor dem Verweis bleibt eine Anlage", () => {
+    const positionen = positionenAusDetail(
+      [
+        { category: "anlage", ownAccountId: null, description: "Laptop", taxRate: 1900, net: 140_000, tax: 26_600, originalNet: null },
+        { category: "privatentnahme", ownAccountId: null, description: "Privatanteil", taxRate: 1900, net: 60_000, tax: 11_400, originalNet: null },
+      ],
+      [],
+      false,
+      "brutto",
+    );
+    const z = { positionen, steuerLautBeleg: {}, vorsteuerAnteile: {}, gesamt: "", basis: "brutto" } as unknown as DocumentRows;
+    const zahlen = documentFigures(felder, z, data, false);
+    expect(zahlen.category).toBe("anlage");
+    expect(documentInput(felder, z, zahlen).asset).not.toBeNull();
+  });
+});

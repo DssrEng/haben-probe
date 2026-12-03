@@ -312,7 +312,7 @@ Die Kategorie bestimmt das Aufwandskonto. Die Zuordnung steht in `packages/core/
 
 **Berufsgenossenschaft** und **Versorgungskassen** sind Personalaufwand: Beiträge und betriebliche Altersversorgung für deine Arbeitnehmer (§ 4c EStG). Deine eigene Altersvorsorge als Inhaber ist keine Betriebsausgabe (§ 12 Nr. 1 EStG), sondern privat; buche sie als Position mit der Kategorie **Privatentnahme** oder gar nicht. Die Beiträge zu einer freiwilligen Unternehmerversicherung bei der Berufsgenossenschaft für dich selbst gehören zu **Beiträge**.
 
-**Bewirtung** von Geschäftspartnern zählt zu 70 % als Betriebsausgabe, die Vorsteuer voll; die Aufteilung macht die EÜR. **Geschenke** an Geschäftspartner sind nur bis 50 € netto je Empfänger und Jahr abziehbar (bis 2023: 35 €). Teurere Geschenke sind keine Betriebsausgabe, auch die Vorsteuer nicht: Buche sie als Position mit der Kategorie **Privatentnahme**.
+**Bewirtung** von Geschäftspartnern zählt zu 70 % als Betriebsausgabe, die Vorsteuer voll; die Aufteilung macht die EÜR. **Geschenke** an Geschäftspartner sind nur bis 50 € netto je Empfänger und Jahr abziehbar (bis 2023: 35 €). Teurere Geschenke sind keine Betriebsausgabe, auch die Vorsteuer nicht: Buche sie im Einzelunternehmen als Position mit der Kategorie **Privatentnahme**.
 
 Mit **Anlagegut** wird der Beleg nicht zum Aufwand, sondern legt beim Buchen eine Anlage im Verzeichnis an, die über die Nutzungsdauer abgeschrieben wird. Das Formular fragt dann nach Bezeichnung, Art, Abschreibung und Nutzungsdauer. Mehr unter [Anlagen und AfA](anlagen.md).
 
@@ -354,7 +354,7 @@ Grenzen:
 
 ## Mehrere Kategorien auf einem Beleg
 
-Stehen auf einer Rechnung Dinge, die auf verschiedene Konten gehören, etwa Handelsware, Softwarelizenzen und Bürobedarf, bekommt jeder Teil eine Position mit seiner Kategorie. Der Beleg bleibt einer, mit einer Datei, einem offenen Posten und einer Zahlung. Bis zu 50 Positionen; mehrere mit derselben Kategorie und demselben Satz sind erlaubt. Gibt es zur Kategorie einer Position ein [eigenes Konto](buchhaltung.md#eigene-konten), wählst du es in der Auswahl der Kategorie; Betrag und Steuer bleiben, nur die Kontonummer der Aufwandszeile ist eine andere.
+Stehen auf einer Rechnung Dinge, die auf verschiedene Konten gehören, etwa Handelsware, Softwarelizenzen und Bürobedarf, bekommt jeder Teil eine Position mit seiner Kategorie. Der Beleg bleibt einer, mit einer Datei, einem offenen Posten und einer Zahlung. Bis zu 50 Positionen; mehrere mit derselben Kategorie und demselben Satz sind erlaubt. Ein [eigenes Konto](buchhaltung.md#eigene-konten) wählst du in der Auswahl der Kategorie.
 
 Ein gebuchter Beleg lässt sich nicht mehr ändern: [Storniere](#stornieren-und-neu-erfassen) ihn und ändere die Positionen der Neuerfassung.
 

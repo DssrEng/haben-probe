@@ -198,7 +198,8 @@ export function abweichendeSteuer(
 
 /** Eine Position nach einer Eingabe: Betrag oder Satz rechnen das Netto neu, dann fällt eine eigene Steuer weg */
 export function aenderePosition(p: PositionState, patch: Partial<Omit<PositionState, "key">>, basis: Basis): PositionState {
-  const next = { ...p, ...patch };
+  // Eine eigene Steuer gibt es nur an einer Privatentnahme (mitSteuer); mit einer anderen Kategorie fällt sie weg
+  const next = { ...p, ...patch, ...(patch.category !== undefined && patch.category !== PRIVATENTNAHME ? { tax: null } : {}) };
   const betragGeaendert = patch.betrag !== undefined && patch.betrag !== p.betrag;
   // Brutto bleibt beim Wechsel des Satzes stehen, das Netto folgt; netto bleibt das Netto
   const satzGeaendert = patch.taxRate !== undefined && patch.taxRate !== p.taxRate && basis === "brutto";
@@ -216,10 +217,17 @@ export function aenderePositionen(
 ): PositionState[] {
   const alt = positionen.find((p) => p.key === key);
   const anteil = positionen.find((p) => p.parentKey === key);
-  // Ganz privat: Der Anteil geht in der Position auf, eine Entnahme hat keinen Privatanteil (verweisIssues)
-  if (alt && anteil && patch.category === PRIVATENTNAHME && alt.net !== null && anteil.net !== null) {
+  // Ganz privat: Der Anteil geht in der Position auf, eine Entnahme hat keinen Privatanteil (verweisIssues). Brutto
+  // eingegeben zählen die Bruttobeträge, so bleibt die Summe des Belegs auf den Cent (docs/adr/privatanteil-rundung.md).
+  // Ist ein Betrag nicht lesbar, steht der Anteil für sich, statt an einer Entnahme zu hängen
+  if (alt && anteil && patch.category === PRIVATENTNAHME) {
+    const brutto = basis === "brutto" ? [lies(alt.betrag), lies(anteil.betrag)] : null;
+    if (alt.net === null || anteil.net === null || brutto?.some((b) => b === null)) {
+      return positionen.map((p) => (p.key === key ? aenderePosition(p, patch, basis) : p.key === anteil.key ? { ...p, parentKey: null } : p));
+    }
     const net = alt.net + anteil.net;
-    const ganz = { ...aenderePosition(alt, patch, basis), net, betrag: betragText(net, alt.taxRate, basis), tax: null };
+    const betrag = brutto ? formatDecimal(brutto[0]! + brutto[1]!) : betragText(net, alt.taxRate, basis);
+    const ganz = { ...aenderePosition(alt, patch, basis), net, betrag, tax: null };
     return positionen.flatMap((p) => (p.key === key ? [ganz] : p.key === anteil.key ? [] : [p]));
   }
   const satz = alt && patch.taxRate !== undefined && patch.taxRate !== alt.taxRate ? patch.taxRate : null;

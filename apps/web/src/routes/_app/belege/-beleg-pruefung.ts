@@ -7,6 +7,7 @@ import {
   isCustomRate,
   parseEuro,
   parseExchangeRate,
+  PRIVATENTNAHME,
   teilleistungenProblem,
   usesUsefulLife,
   type Cents,
@@ -34,9 +35,11 @@ import type { Detail } from "./-beleg-vorschau.tsx";
 export function documentFigures(f: DocumentFields, rowState: DocumentRows, data: Detail, locked: boolean) {
   const { reverseCharge, exchangeRate } = f;
   const { positionen, steuerLautBeleg, vorsteuerAnteile, gesamt: gesamtText } = rowState;
-  // Eine Kategorie für den ganzen Beleg, wenn alle betrieblichen Positionen sie haben (Anlage, Einfuhrumsatzsteuer)
-  // Eine Position ohne Betrag zählt mit, sobald sie eine Kategorie hat: Die Angaben zur Anlage stehen schon vor dem Betrag
-  const kategorien = [...new Set(positionen.filter((p) => !istAnteil(p) && (p.category !== "" || gefuellt([p]).length > 0)).map((p) => p.category))];
+  // Eine Kategorie für den ganzen Beleg, wenn alle betrieblichen Positionen sie haben (Anlage, Einfuhrumsatzsteuer); eine
+  // Entnahme zählt nicht mit, auch ohne Verweis, wie beim Server (belegKategorie). Eine Position ohne Betrag zählt mit,
+  // sobald sie eine Kategorie hat: Die Angaben zur Anlage stehen schon vor dem Betrag
+  const betrieblich = positionen.filter((p) => !istAnteil(p) && p.category !== PRIVATENTNAHME && (p.category !== "" || gefuellt([p]).length > 0));
+  const kategorien = [...new Set(betrieblich.map((p) => p.category))];
   const category = kategorien.length === 1 ? kategorien[0]! : "";
   const steuer = steuerDerSaetze(positionen, steuerLautBeleg, Boolean(reverseCharge));
   const gerechnet = saetzeDerPositionen(positionen, steuer, f.reverseCharge ? "netto" : rowState.basis);
