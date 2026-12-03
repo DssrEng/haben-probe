@@ -270,6 +270,8 @@ async function importContacts(actor: string, client: LexofficeSource, progress: 
         land: contact.land,
         email: contact.email,
         ustId: contact.ustId,
+        // Lieferadressen aus Lexware Office als gespeicherte Lieferanschriften, ohne Vorgabe (#913)
+        lieferanschriften: contact.lieferanschriften,
         archivedAt: contact.archived ? new Date() : null,
       });
       progress.contacts += 1;

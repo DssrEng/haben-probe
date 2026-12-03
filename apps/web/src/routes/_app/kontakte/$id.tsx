@@ -6,6 +6,7 @@ import { z } from "zod/mini";
 import { ContactForm } from "../../../components/ContactForm.tsx";
 import { ContactHistory } from "../../../components/ContactHistory.tsx";
 import { ContactPersonsCard } from "../../../components/ContactPersonsCard.tsx";
+import { LieferanschriftenCard } from "../../../components/LieferanschriftenCard.tsx";
 import { MandateCard } from "../../../components/MandateCard.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { NumberingCard } from "../../../components/NumberingCard.tsx";
@@ -147,6 +148,7 @@ function ContactCards({ nachSpeichern, onNachSpeichernErledigt }: { nachSpeicher
         />
       )}
       <ContactPersonsCard contactId={contact.id} persons={persons} />
+      {contact.isCustomer && <LieferanschriftenCard contactId={contact.id} lieferanschriften={contact.lieferanschriften} />}
       <MandateCard
         contactId={contact.id}
         contactName={contact.name}

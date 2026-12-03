@@ -199,6 +199,14 @@ export {
   type ContactPerson,
   type ContactPersonInput,
 } from "./contact-persons.ts";
+export {
+  deliveryAddressSchema,
+  LieferanschriftError,
+  lieferanschriftenSchema,
+  MAX_LIEFERANSCHRIFTEN,
+  setLieferanschriften,
+  type Lieferanschrift,
+} from "./lieferanschriften.ts";
 export { saveTaxpayer, taxpayerSchema } from "./taxpayer.ts";
 export {
   createTextBlock,
