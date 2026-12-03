@@ -102,7 +102,7 @@ Der Beleg speichert die Lieferanschrift als Kopie; die Anschrift des Kunden blei
 - Die Umsatzsteuer richtet sich weiter nach dem Kunden. Liegt die Lieferanschrift in einem anderen Land als der Kunde, zeigt der Editor nur einen Hinweis; prüfe dann, ob die gewählte Umsatzsteuer passt.
 - Storno, Rechnungskorrektur und die Rechnung aus einem Angebot übernehmen die Lieferanschrift, ebenso der [Lieferschein](angebote.md#auftragsbestätigung-und-lieferschein) zur Rechnung.
 - Nach dem Festschreiben ist sie Teil der Rechnung, gesperrt und versiegelt; ändert sich später der Kontakt, bleibt sie, wie sie war.
-- Wiederkehrende Rechnungen und Entwürfe aus der REST-API oder aus [Zeiteinträgen](leistungen.md) nehmen keine Lieferanschrift von selbst, auch nicht die Vorgabe des Kontakts.
+- Wiederkehrende Rechnungen tragen keine Lieferanschrift. Entwürfe aus der REST-API oder aus [Zeiteinträgen](leistungen.md) bekommen die Vorgabe des Kontakts nicht von selbst; du wählst sie danach im Editor.
 
 ### Positionen
 

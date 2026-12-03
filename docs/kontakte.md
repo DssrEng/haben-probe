@@ -52,10 +52,9 @@ Auf der Detailseite eines Kontakts steht die Karte **Ansprechpartner**: eine ode
 
 Geht Ware oder Leistung an ein Lager, eine Filiale oder eine Baustelle, legst du auf der Detailseite eines Kunden in der Karte **Lieferanschriften** eine oder mehrere an: Empfänger, Adresszusatz, Straße, PLZ, Ort und Land. Höchstens eine ist **Vorgabe für neue Belege**; die erste ist es gleich, den Haken nimmst du bei Bedarf heraus.
 
-- **Im Entwurf** von Rechnung und Angebot wählst du sie unter **Lieferanschrift** › **Gespeicherte** ([Lieferanschrift](rechnungen.md#lieferanschrift)). Die Vorgabe steht beim Wählen des Kunden schon drin; ohne Vorgabe bleibt es bei „Wie Rechnungsanschrift“.
-- **Kopie am Beleg:** Der Beleg speichert die Anschrift selbst. Ändern oder Löschen am Kontakt berührt festgeschriebene Rechnungen und Angebote nicht und auch keine Entwürfe.
-- **Löschen** fragt nach. Jede Änderung erhöht die Version des Kontakts.
-- **Umzug:** Aus Lexware Office kommen die Lieferadressen eines Kontakts als gespeicherte Lieferanschriften, ohne Vorgabe ([Lexoffice](lexoffice.md#schritt-2-kontakte-rechnungen-und-belege-abrufen)). Über die [REST-API](api.md) liest und setzt `lieferanschriften` die Liste.
+- **Im Entwurf** von Rechnung und Angebot wählst du sie unter **Lieferanschrift** › **Gespeicherte**; der Beleg speichert eine Kopie, Ändern oder Löschen hier berührt ihn nicht ([Lieferanschrift](rechnungen.md#lieferanschrift)).
+- **Löschen** fragt nach.
+- **Umzug und API:** Aus Lexware Office kommen die Lieferadressen eines Kontakts als gespeicherte Lieferanschriften, ohne Vorgabe ([Lexoffice](lexoffice.md#schritt-2-kontakte-rechnungen-und-belege-abrufen)). Über die [REST-API](api.md) liest und setzt `lieferanschriften` die Liste.
 
 **Versionen.** Jede Änderung erhöht die Versionsnummer, der vorige Stand bleibt als Version erhalten. Die Detailseite listet alle Versionen mit Zeitpunkt.
 
