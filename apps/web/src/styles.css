@@ -1588,9 +1588,18 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* auch mit Kostenstelle: Deren Regel für 760 px ist spezifischer und ließe sonst 48 px stehen */
   .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 32px; }
   .mit-griff > .positionen-hinzufuegen, .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 40px; }
+  /* Ohne Griff ist dessen Spalte leer, der Abstand dahinter bliebe: Die Zeile rückt ihn nach links, so fluchten Feld und Knopf */
+  .positionen:not(.mit-griff) .position-row { margin-left: -8px; }
   .position-row > *, .position-row > * + *, .mit-kost .position-row > * + * { margin-left: 0; }
   .position-kost.leer { display: none; }
   .position-aktionen { align-self: end; }
+}
+/* Am Handy mit Touch ist der Griff 44 px breit (--control-h); seine Spalte wächst mit, sonst ragt er ins Feld Kategorie */
+@media (pointer: coarse) {
+  @container (max-width: 460px) {
+    .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 44px; }
+    .mit-griff > .positionen-hinzufuegen, .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 52px; }
+  }
 }
 /* Sehr schmal (Handy mit 320 px): Betrag und Satz untereinander, sonst bliebe dem Betrag kaum Platz für 10.000,00 */
 @container (max-width: 300px) {

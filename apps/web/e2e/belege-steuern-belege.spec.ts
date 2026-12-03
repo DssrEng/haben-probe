@@ -1457,6 +1457,10 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
       }
       // „Position hinzufügen“ fluchtet mit der Spalte Kategorie, nicht mit dem Griff
       expect(await knopfVersatz(seite), `Knopf ${name}`).toBe(0);
+      // Der Griff (am Handy 44 px) ragt nicht ins Feld Kategorie
+      const griff = await seite.getByRole("button", { name: "Position 1 verschieben", exact: true }).boundingBox();
+      const kategorie = await seite.locator(".position-row[data-position] .position-kategorie input").first().boundingBox();
+      expect(Math.round(kategorie!.x - (griff!.x + griff!.width)), `Griff ${name}`).toBeGreaterThanOrEqual(0);
       await context.close();
     }
   }
@@ -1522,6 +1526,40 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);
+});
+
+test("Review #2463: „Position hinzufügen“ ohne Griff am Handy bündig mit dem Feld Kategorie", async ({ browser }) => {
+  await go("/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "knopf-handy.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Knopfhaus Süd GmbH") }]);
+  await expect(page.getByText("knopf-handy.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /knopf-handy\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const versaetze: string[] = [];
+  for (const width of [390, 320]) {
+    const context = await browser.newContext({
+      storageState: await page.context().storageState(),
+      viewport: { width, height: 900 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const seite = await context.newPage();
+    await seite.goto(page.url());
+    await seite.waitForLoadState("networkidle");
+    // Eine Position: kein Griff
+    await expect(seite.locator(".positionen")).toBeVisible();
+    await expect(seite.locator(".positionen.mit-griff")).toHaveCount(0);
+    versaetze.push(`${width} px: ${await knopfVersatz(seite)}`);
+    await context.close();
+  }
+  await belegLoeschen(page);
+  await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);
+  expect(versaetze).toEqual(["390 px: 0", "320 px: 0"]);
 });
 
 test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", async ({ browser }) => {
