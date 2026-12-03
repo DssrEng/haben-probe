@@ -242,9 +242,9 @@ export function InputTaxPreview({ f }: { f: DocumentFormState }) {
   return (
     <VorsteuerAnteil
       {...vorsteuerBeleg}
-      // Ein Privatanteil steht als Position, nicht als Prozent am Beleg (#1975): Die Zeilen sind schon ohne Entnahmen; ein
-      // ungültiger Anteil lässt keine Vorschau zu (#1221)
-      privateShare={entnahmen === null ? null : 0}
+      // Ein Privatanteil steht als Position (#1975): Die Zeilen sind schon ohne Entnahmen; ein ungültiger Anteil lässt keine
+      // Vorschau zu (#1221). Festgeschriebener Altbestand trägt ihn noch als Prozentsatz am Beleg und rechnet wie gebucht
+      privateShare={entnahmen === null ? null : f.vorsteuerBeleg.prozentAmBeleg ? f.privateShareAmBeleg : 0}
       ohneEntnahmen={entnahmen !== null && entnahmen.size > 0}
       asset={category === "anlage"}
       importVat={category === "einfuhrumsatzsteuer"}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import { positionenAusDetail } from "./-beleg-positionen.ts";
+import { neuerAnteil } from "./-beleg-privatanteil.ts";
 import { type DocumentFigures, documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN } from "./-beleg-pruefung.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -73,6 +74,19 @@ describe("Belegformular mit Positionen (#1975)", () => {
     const zahlen = documentFigures(felder, z, data, false);
     expect(documentInput(felder, z, zahlen).amounts[0]).toMatchObject({ tax: 718 });
     expect(zahlen.rest).toBe(4_591 - 3_772 - 718);
+  });
+
+  it("Entnahmen je Satz für die Vorsteuervorschau; Prozentsatz nur am festgeschriebenen Altbestand (#1975)", () => {
+    const mitAnteil = [positionen[0]!, neuerAnteil(positionen[0]!.key, 999, "40", 1900), positionen[1]!];
+    const z = { ...zeilen("45,90"), positionen: mitAnteil } as DocumentRows;
+    const zahlen = documentFigures(felder, z, data, false);
+    expect(zahlen.entnahmen).toEqual(new Map([[1900, { net: 1_176, tax: 224 }]]));
+    expect(zahlen.privateShareAmBeleg).toBe(0);
+    const alt = { ...data, amounts: [], privatanteilAmBeleg: true, document: { vorsteuerAbzug: true, privateShare: 25 } } as unknown as Detail;
+    expect(documentFigures(felder, zeilen(""), alt, true).privateShareAmBeleg).toBe(25);
+    // Ein ungültiger Anteil: keine Entnahmen, die Vorschau wartet (#1221)
+    const ungueltig = { ...z, positionen: [positionen[0]!, neuerAnteil(positionen[0]!.key, 998, "150", 1900)] } as DocumentRows;
+    expect(documentFigures(felder, ungueltig, data, false).entnahmen).toBeNull();
   });
 
   it("Kategorie und Rest halten nur das Buchen an", () => {

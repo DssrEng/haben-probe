@@ -69,6 +69,8 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     storedDeduction: data.document.vorsteuerAbzug,
     prozentAmBeleg: data.privatanteilAmBeleg,
   };
+  // Privatanteil in Prozent am festgeschriebenen Altbestand (vor den Positionen); neue Belege tragen ihn als Entnahme
+  const privateShareAmBeleg = data.privatanteilAmBeleg ? data.document.privateShare : 0;
   const currencyCode = f.currency.trim().toUpperCase();
   const foreign = currencyCode !== "EUR";
   const rate = exchangeRate.trim() ? parseExchangeRate(exchangeRate) : null;
@@ -101,6 +103,7 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     category,
     saetze,
     entnahmen,
+    privateShareAmBeleg,
     parsed,
     vorsteuerBeleg,
     currencyCode,

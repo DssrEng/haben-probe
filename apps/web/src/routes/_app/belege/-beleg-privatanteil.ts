@@ -7,7 +7,6 @@ import {
   privatanteilInProzent,
   taxOf,
   type BasisPoints,
-  type Cents,
   type ExpenseCategory,
   type NettoSteuer,
   type Prozent,
