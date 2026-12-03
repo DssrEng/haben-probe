@@ -29,7 +29,6 @@ import { getBwa, getBwaKonten, getBwaWarum, getBwaZeile } from "../../server/fun
 import type { BwaGruppe } from "../../server/modules/auswertungen/index.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { BwaVorgangLink } from "./-bwa-vorgang.tsx";
-import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 /*
  * BWA (#1380): Einnahmen-Ausgaben-BWA (Form 43) nach Zufluss und Abfluss für Einzelunternehmen, Kurzfristige
@@ -62,7 +61,7 @@ function auswahl(s: Suche): { jahr: number; art: string; zeitraum: Zeitraum; ver
 }
 
 export const Route = createFileRoute("/_app/auswertungen_/bwa")({
-  validateSearch: nachsichtig(search),
+  validateSearch: search,
   // „leer“ filtert nur die Anzeige: kein neuer Aufruf beim Umschalten
   loaderDeps: ({ search: { leer: _leer, ...deps } }) => deps,
   loader: async ({ deps, context }) => {

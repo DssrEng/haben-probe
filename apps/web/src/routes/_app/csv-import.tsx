@@ -14,7 +14,6 @@ import { Field } from "../../components/Field.tsx";
 import { CsvExistingArticleMode, type ExistingArticleMode } from "../../components/CsvExistingArticleMode.tsx";
 import { type Choice, type Choices, NameChoice } from "../../components/CsvNameChoice.tsx";
 import { Status, type StatusLook } from "../../components/Status.tsx";
-import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 type Kind = "kontakte" | "artikel" | "anlagen";
 type Preview = Awaited<ReturnType<typeof previewCsvImportFn>>;
@@ -28,13 +27,11 @@ type Settings = {
 
 export const Route = createFileRoute("/_app/csv-import")({
   // quelle=fastbill: Artikel aus dem Umzug aus FastBill statt aus einer Datei (docs/fastbill.md#artikel)
-  validateSearch: nachsichtig(
-    z.object({
-      art: z.optional(z.enum(["kontakte", "artikel", "anlagen"])),
-      quelle: z.optional(z.enum(["fastbill"])),
-      stichtag: z.optional(z.iso.date()),
-    }),
-  ),
+  validateSearch: z.object({
+    art: z.optional(z.enum(["kontakte", "artikel", "anlagen"])),
+    quelle: z.optional(z.enum(["fastbill"])),
+    stichtag: z.optional(z.iso.date()),
+  }),
   head: () => ({ meta: [{ title: "CSV-Import · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),
   component: CsvImportPage,
 });

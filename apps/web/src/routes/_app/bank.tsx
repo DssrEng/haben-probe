@@ -25,7 +25,6 @@ import { neuParam, useNeuAusAdresse } from "../../lib/use-neu-aus-adresse.ts";
 import bankStyles from "../../styles/bank.css?url";
 import { type KontoAbruf, KontoHinweis, useKontoAbruf } from "./-bank-abruf.tsx";
 import { Kartenleiste, kartenAktionen } from "./-bank-kartenleiste.tsx";
-import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 const searchSchema = z.object({
   /** Ein Konto oder „alle“ (#617) */
@@ -48,7 +47,7 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute("/_app/bank")({
-  validateSearch: nachsichtig(searchSchema),
+  validateSearch: searchSchema,
   loaderDeps: ({ search }) => ({
     konto: search.konto,
     filter: search.filter,

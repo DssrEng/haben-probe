@@ -25,7 +25,6 @@ import { useKontoAbruf } from "./-bank-abruf.tsx";
 import { KontoVerbindenKopf, NameUndZweckDialog, useDateiImport } from "./-bank-konto.tsx";
 import type { VerbindenDialog } from "./-bank-verbinden.tsx";
 import { VerbindungsGruppe, type Zeile, zeilenDerGruppe, zeilenMenue } from "./-verbindungen-zeilen.tsx";
-import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 /*
  * Seite Verbindungen (#1951): alle Konten der Banken und Zahlungsdienstleister mit Weg, Stand und Status. Hier liegen
@@ -34,13 +33,11 @@ import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
  */
 
 export const Route = createFileRoute("/_app/bank_/verbindungen")({
-  validateSearch: nachsichtig(
-    z.object({
-      /** Ergebnis der Rückleitung von der Bank */
-      abruf: z.optional(z.enum(["ok", "fehler"])),
-      meldung: z.optional(z.string().check(z.maxLength(500))),
-    }),
-  ),
+  validateSearch: z.object({
+    /** Ergebnis der Rückleitung von der Bank */
+    abruf: z.optional(z.enum(["ok", "fehler"])),
+    meldung: z.optional(z.string().check(z.maxLength(500))),
+  }),
   loader: async () => {
     const [seite, quellen, stores, etsy, amazon, vivid] = await Promise.all([
       getBankVerbindungen(),

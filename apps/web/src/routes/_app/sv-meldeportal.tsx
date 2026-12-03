@@ -10,7 +10,6 @@ import { JahrAuswahl, MonatAuswahl, Zeitraumwahl } from "../../components/Zeitra
 import { naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
 import { Status } from "../../components/Status.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
-import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 /*
  * Personal › SV-Meldeportal: Ausfüllliste je Monat (docs/lohn-plan.md, PR 6). Beitragsnachweise je Einzugsstelle und
@@ -19,7 +18,7 @@ import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
  */
 
 export const Route = createFileRoute("/_app/sv-meldeportal")({
-  validateSearch: nachsichtig(z.object({ jahr: z.number().int().min(2000).max(2100).optional(), monat: z.number().int().min(1).max(12).optional() })),
+  validateSearch: z.object({ jahr: z.number().int().min(2000).max(2100).optional(), monat: z.number().int().min(1).max(12).optional() }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr ?? currentYear(), monat: search.monat ?? currentMonth().month }),
   loader: ({ deps }) => getSvMeldeportal({ data: { year: deps.jahr, month: deps.monat } }),
   head: () => ({ meta: [{ title: "SV-Meldeportal · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),

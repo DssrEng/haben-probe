@@ -14,21 +14,18 @@ import { AdvanceOpenTables, OpenTable } from "./-auswertungen-offen.tsx";
 import { ergebnisSatz } from "./-auswertungen-satz.ts";
 import { EuerCard, MonthlyChart } from "./-auswertungen-teile.tsx";
 import { KostenstellenAnsicht } from "./-auswertungen-kostenstellen.tsx";
-import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/auswertungen")({
   // `stichtag` ist der Schalter „Heute“ / „31.12.“ über den offenen Posten (#1110); er steht in der Adresse,
   // damit ein Link auf den Abschlussstand weitergabefähig ist und die Ansicht ohne JavaScript bedienbar bleibt
-  validateSearch: nachsichtig(
-    z.object({
-      jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
-      stichtag: z.optional(z.literal("31.12.")),
-      kostenstellen: z.optional(z.literal("ja")),
-      monat: z.optional(z.int().check(z.minimum(1), z.maximum(12))),
-      kost: z.optional(z.string().check(z.maxLength(36))),
-      seite: z.optional(z.int().check(z.minimum(1), z.maximum(100_000))),
-    }),
-  ),
+  validateSearch: z.object({
+    jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
+    stichtag: z.optional(z.literal("31.12.")),
+    kostenstellen: z.optional(z.literal("ja")),
+    monat: z.optional(z.int().check(z.minimum(1), z.maximum(12))),
+    kost: z.optional(z.string().check(z.maxLength(36))),
+    seite: z.optional(z.int().check(z.minimum(1), z.maximum(100_000))),
+  }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const year = deps.jahr ?? currentYear();

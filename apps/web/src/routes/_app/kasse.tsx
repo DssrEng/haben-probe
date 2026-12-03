@@ -30,16 +30,13 @@ import { Optionsfelder } from "../../components/Optionsfelder.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { ERSTES_JAHR, LETZTES_JAHR, naheJahre } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
-import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/kasse")({
-  validateSearch: nachsichtig(
-    z.object({
-      jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
-      /** Von der Rechnung aus: diese Rechnung bar kassieren */
-      rechnung: z.optional(z.string()),
-    }),
-  ),
+  validateSearch: z.object({
+    jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
+    /** Von der Rechnung aus: diese Rechnung bar kassieren */
+    rechnung: z.optional(z.string()),
+  }),
   loaderDeps: ({ search }) => ({ year: search.jahr ?? currentYear() }),
   loader: ({ deps }) => getCashBook({ data: deps.year }),
   head: () => ({ meta: [{ title: "Kasse · Haben" }] }),

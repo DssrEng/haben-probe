@@ -14,11 +14,10 @@ import { Field } from "../../../components/Field.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
 import { z } from "zod/mini";
-import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/textbausteine/")({
   // neu=1: „Neuer Textbaustein“ aus der Schnellsuche (#1052)
-  validateSearch: nachsichtig(z.object({ neu: neuParam })),
+  validateSearch: z.object({ neu: neuParam }),
   loader: () => getTextBlocks(),
   head: () => ({ meta: [{ title: "Textbausteine · Haben" }] }),
   component: TextBlocksPage,

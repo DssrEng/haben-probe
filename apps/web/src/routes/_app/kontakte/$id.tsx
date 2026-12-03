@@ -23,17 +23,14 @@ import { getMandates } from "../../../server/functions/mandate.ts";
 import { getUstIdBestaetigungen } from "../../../server/functions/ustid-bestaetigung.ts";
 import chartStyles from "../../../styles/auswertungen.css?url";
 import styles from "../../../styles/kontakte.css?url";
-import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/kontakte/$id")({
-  validateSearch: nachsichtig(
-    z.object({
-      /** Jahr der Listen unter „Umsatz und Rechnungen“ und „Ausgaben und Belege“; ohne das neueste mit Einträgen */
-      jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
-      /** Gerade angelegt: USt-IdNr. beim BZSt bestätigen, wenn fällig (#1385) */
-      bestaetigen: z.optional(z.boolean()),
-    }),
-  ),
+  validateSearch: z.object({
+    /** Jahr der Listen unter „Umsatz und Rechnungen“ und „Ausgaben und Belege“; ohne das neueste mit Einträgen */
+    jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
+    /** Gerade angelegt: USt-IdNr. beim BZSt bestätigen, wenn fällig (#1385) */
+    bestaetigen: z.optional(z.boolean()),
+  }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr }),
   loader: async ({ params, deps }) => {
     const [detail, mandates, personen, history, ustid, kreise, service, bankverbindungen] = await Promise.all([

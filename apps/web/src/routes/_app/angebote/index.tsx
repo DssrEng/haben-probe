@@ -9,10 +9,9 @@ import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
 import { getQuoteTextHits, getQuotes } from "../../../server/functions/quotes.ts";
 import { Icon } from "../../../components/Icon.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
-import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/angebote/")({
-  validateSearch: nachsichtig(z.object({ suche: z.optional(z.string()) })),
+  validateSearch: z.object({ suche: z.optional(z.string()) }),
   loader: () => getQuotes(),
   head: () => ({ meta: [{ title: "Angebote · Haben" }] }),
   component: QuotesPage,
