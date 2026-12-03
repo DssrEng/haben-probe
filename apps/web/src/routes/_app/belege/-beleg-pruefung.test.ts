@@ -84,6 +84,21 @@ describe("Belegformular mit Positionen (#1975)", () => {
     expect(offen).toEqual([]);
   });
 
+  it("Review #2463: Bei einer Gutschrift fehlt ein negativer Rest, ein positiver ist zu viel verteilt (Fehler vor dem Buchen)", () => {
+    const gutschrift = positionenAusDetail(
+      [{ category: "telefon", ownAccountId: null, description: "Gutschrift Tarif", taxRate: 1900, net: -5_000, tax: -950, originalNet: null }],
+      [],
+      false,
+      "brutto",
+    );
+    const rest = (gesamt: string) => {
+      const z = { positionen: gutschrift, steuerLautBeleg: {}, vorsteuerAnteile: {}, gesamt } as unknown as DocumentRows;
+      return documentFieldErrors(felder, z, documentFigures(felder, z, data, false)).rest;
+    };
+    expect(rest("-119,00")).toMatch(/59,50\s€ sind noch nicht verteilt/);
+    expect(rest("-50,00")).toMatch(/9,50\s€ zu viel verteilt/);
+  });
+
   it("ohne Gesamt laut Beleg kein Abgleich, ein unlesbares hält an", () => {
     expect(documentFigures(felder, zeilen(""), data, false).rest).toBeNull();
     const z = zeilen("45,9x");

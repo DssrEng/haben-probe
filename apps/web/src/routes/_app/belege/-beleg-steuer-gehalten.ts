@@ -1,5 +1,5 @@
 import { formatDecimal, type BasisPoints } from "@haben/core";
-import { type Basis, type PositionState, saetzeDerPositionen, type SteuerLautBeleg, wechsleBasis } from "./-beleg-positionen.ts";
+import { type Basis, gefuellt, type PositionState, saetzeDerPositionen, type SteuerLautBeleg, wechsleBasis } from "./-beleg-positionen.ts";
 
 /*
  * Steuer laut Beleg, die Haben selbst festhält (#1975): Beim Umschalten brutto ↔ netto bliebe die Steuer je Satz nicht immer
@@ -26,3 +26,6 @@ export function basisWechseln(
 export function ohneSaetze(steuerLautBeleg: SteuerLautBeleg, saetze: readonly BasisPoints[]): SteuerLautBeleg {
   return Object.fromEntries(Object.entries(steuerLautBeleg).filter(([satz]) => !saetze.includes(Number(satz))));
 }
+
+/** Die Sätze, deren Summe sich ändert, wenn die Positionen wegfallen; eine leere Zeile zählt nicht und ändert nichts */
+export const saetzeDerEntfernten = (entfernt: readonly PositionState[]): BasisPoints[] => gefuellt(entfernt).map((p) => p.taxRate);

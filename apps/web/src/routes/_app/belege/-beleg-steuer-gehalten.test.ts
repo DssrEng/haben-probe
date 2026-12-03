@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aenderePosition, neuePosition, positionenFuerSpeichern, saetzeDerPositionen, wechsleBasis } from "./-beleg-positionen.ts";
-import { basisWechseln, ohneSaetze } from "./-beleg-steuer-gehalten.ts";
+import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
 
 /** Zwei Positionen zu 7 %, brutto eingegeben: 119,00 € und 107,00 € */
 function zweiZuSieben() {
@@ -27,6 +27,12 @@ describe("Festgehaltene Steuer beim Umschalten brutto ↔ netto (#1975)", () => 
 
   it("eine eingetippte Steuer laut Beleg bleibt beim Umschalten, Haben hält nichts zusätzlich fest", () => {
     expect(basisWechseln(zweiZuSieben(), { 700: "14,80" }, "brutto", "netto").halten).toEqual({});
+  });
+
+  it("Codex-Review: Eine leere Zeile entfernt gibt die festgehaltene Steuer ihres Satzes nicht frei", () => {
+    const [erste] = zweiZuSieben();
+    expect(saetzeDerEntfernten([neuePosition([erste!], 700)])).toEqual([]);
+    expect(saetzeDerEntfernten([erste!])).toEqual([700]);
   });
 
   it("ohneSaetze lässt die anderen Sätze stehen", () => {

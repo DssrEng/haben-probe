@@ -14,7 +14,7 @@ import { saveDocument } from "../../../server/functions/documents.ts";
 import { type DocumentFields, type DocumentRows, useDocumentFields, useDocumentRows } from "./-beleg-felder.ts";
 import { documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN } from "./-beleg-pruefung.ts";
 import { aenderePosition, aenderePositionen, type Basis, beruehrteSaetze, type PositionState, wechsleBasis } from "./-beleg-positionen.ts";
-import { basisWechseln, ohneSaetze } from "./-beleg-steuer-gehalten.ts";
+import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 /** Zustand, Prüfung und Speichern des Belegformulars; Buchen, Löschen und die Knöpfe stehen in DocumentForm */
@@ -172,7 +172,7 @@ function documentActions(fields: DocumentFields, rowState: DocumentRows, supplie
   /** Entfernt die Positionen, auf die `weg` zutrifft (mit Privatanteil); ihre Sätze rechnen wieder */
   function removePositionen(weg: (p: PositionState) => boolean) {
     setPositionen((prev) => prev.filter((p) => !weg(p)));
-    steuerFreigeben(rowState.positionen.filter(weg).map((p) => p.taxRate));
+    steuerFreigeben(saetzeDerEntfernten(rowState.positionen.filter(weg)));
     setDirty(true);
   }
 

@@ -627,6 +627,9 @@ test("Review #2463: Entfernen gibt die festgehaltene Steuer frei, leere Zeile, G
   await expect(nettoFeld(page, 3)).toHaveValue("");
   // Festgehalten: Netto gerechnet wären es 14,78 €
   await expect(summenWert(page, /^USt 7/)).toHaveText(/^14,79\s€\s*gerechnet 14,78\s€$/);
+  // Die leere Zeile entfernt: Kein Betrag ändert sich, die Steuer bleibt festgehalten
+  await karte.getByRole("button", { name: "Position 3 entfernen" }).click();
+  await expect(summenWert(page, /^USt 7/)).toHaveText(/^14,79\s€\s*gerechnet 14,78\s€$/);
   // Die erste entfernt: Die festgehaltene Steuer folgt wieder dem Netto, 7 % von 100,00 €
   await karte.getByRole("button", { name: "Position 1 entfernen" }).click();
   await expect(summenWert(page, /^USt 7/)).toHaveText(/^7,00\s€$/);
