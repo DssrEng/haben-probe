@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { ContactChoice } from "../../../components/ContactCombobox.tsx";
+import { vorsteuerAnteilWeichtAb } from "../../../components/VorsteuerAnteil.tsx";
 import { inWeitereAngaben, isEuVatId } from "../../../components/WeitereAngaben.tsx";
 import { fehlerFelder } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -29,7 +30,7 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
     doc,
     issues,
     data.amounts.map((a) => a.taxRate),
-    data.ohneVorsteuerabzug || doc.vorsteuerAnteil !== null || data.amounts.some((a) => a.vorsteuerAnteil !== null),
+    vorsteuerAnteilWeichtAb(data.ohneVorsteuerabzug, [doc.vorsteuerAnteil, ...data.amounts.map((a) => a.vorsteuerAnteil)]),
   );
   // Alte Entwürfe können noch manuell eingegebene Steuer § 13b enthalten; festgeschriebene Beträge bleiben unverändert
   const calculateInitialTax = !readOnly && !running && Boolean(doc.reverseCharge);
