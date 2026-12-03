@@ -37,3 +37,22 @@ export async function waehleKategorie(feld: Locator, key: Kategorie): Promise<vo
     .click();
   await expect(feld).toHaveValue(kategorieName(key));
 }
+
+/**
+ * Eigenes Konto (#270) im Suchfeld der Kategorie wählen: Es steht als Eintrag „Name (Nummer)“ unter seiner Kategorie und
+ * bringt die Kategorie mit. Dieselbe Bedienung wie waehleKategorie, nur über die Bezeichnung des Kontos
+ */
+export async function waehleEigenesKonto(feld: Locator, bezeichnung: string): Promise<void> {
+  const id = await feld.getAttribute("id");
+  const wrapper = (id ? feld.page().locator(`[id="${id}"]`) : feld).locator("xpath=..");
+  if ((await feld.getAttribute("aria-haspopup")) === "dialog") await searchCombobox(feld, bezeichnung);
+  else {
+    await feld.click();
+    await feld.fill(bezeichnung);
+  }
+  await wrapper
+    .getByRole("option")
+    .filter({ has: feld.page().getByText(bezeichnung, { exact: true }) })
+    .click();
+  await expect(feld).toHaveValue(bezeichnung);
+}

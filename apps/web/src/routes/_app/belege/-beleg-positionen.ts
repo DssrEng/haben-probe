@@ -49,8 +49,11 @@ export function nextPositionKey(): number {
   return nextKey++;
 }
 
-/** Ein Privatanteil hängt an der Position davor und wandert mit ihr */
-export const istAnteil = (p: Pick<PositionState, "parentKey" | "category">) => p.parentKey !== null || p.category === PRIVATENTNAHME;
+/**
+ * Ein Privatanteil verweist auf seine Position, steht als Unterzeile darunter und wandert mit ihr. Eine Entnahme ohne
+ * Verweis (ganz privat, oder aus der Zeit vor dem Verweis) ist eine eigene Position (docs/adr/positionen-parent-id.md).
+ */
+export const istAnteil = (p: Pick<PositionState, "parentKey">) => p.parentKey !== null;
 
 /** Netto eines eingegebenen Betrags; brutto zerlegt wie die Betragszeilen (bruttoZerlegen) */
 export function nettoAus(betrag: Cents, taxRate: BasisPoints, basis: Basis): Cents {
@@ -212,6 +215,13 @@ export function aenderePositionen(
   basis: Basis,
 ): PositionState[] {
   const alt = positionen.find((p) => p.key === key);
+  const anteil = positionen.find((p) => p.parentKey === key);
+  // Ganz privat: Der Anteil geht in der Position auf, eine Entnahme hat keinen Privatanteil (verweisIssues)
+  if (alt && anteil && patch.category === PRIVATENTNAHME && alt.net !== null && anteil.net !== null) {
+    const net = alt.net + anteil.net;
+    const ganz = { ...aenderePosition(alt, patch, basis), net, betrag: betragText(net, alt.taxRate, basis), tax: null };
+    return positionen.flatMap((p) => (p.key === key ? [ganz] : p.key === anteil.key ? [] : [p]));
+  }
   const satz = alt && patch.taxRate !== undefined && patch.taxRate !== alt.taxRate ? patch.taxRate : null;
   return positionen.map((p) => {
     if (p.key === key) return aenderePosition(p, patch, basis);

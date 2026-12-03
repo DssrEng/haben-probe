@@ -4,6 +4,7 @@ import {
   aenderePosition,
   aenderePositionen,
   beruehrteSaetze,
+  istAnteil,
   neuePosition,
   positionenAusDetail,
   positionenFuerSpeichern,
@@ -41,6 +42,37 @@ describe("Positionen des Belegformulars (#1975)", () => {
     // Netto bleibt beim Satzwechsel das Netto
     expect(aenderePosition({ ...neu, betrag: "38,57" }, { taxRate: 700 }, "netto").net).toBe(3_857);
     expect(aenderePosition(neu, { betrag: "abc" }, "brutto").net).toBeNull();
+  });
+
+  it("Privatentnahme ohne Verweis ist eine eigene Position, keine Unterzeile der vorigen", () => {
+    // Ganz privater Beleg oder Entnahme aus der Zeit vor dem Verweis (docs/adr/positionen-parent-id.md)
+    const ohne = positionenAusDetail(
+      [gespeichert[0]!, { category: "privatentnahme", ownAccountId: null, description: "Privat", taxRate: 1900, net: 500, tax: 95, originalNet: null }],
+      [],
+      false,
+      "brutto",
+    );
+    expect(ohne.map((p) => [p.category, p.parentKey, istAnteil(p)])).toEqual([
+      ["telefon", null, false],
+      ["privatentnahme", null, false],
+    ]);
+    // Mit Verweis bleibt sie die Unterzeile ihrer Position
+    const mit = positionenAusDetail([gespeichert[0]!, { ...gespeichert[0]!, category: "privatentnahme", net: 500, tax: 95, parentId: 1 }], [], false, "brutto");
+    expect(mit.map(istAnteil)).toEqual([false, true]);
+    // Eine neue Position nach einer ganz privaten übernimmt deren Kategorie
+    expect(neuePosition(ohne.slice(1), 1900).category).toBe("privatentnahme");
+  });
+
+  it("Position mit Privatanteil wird ganz privat: der Anteil geht in ihr auf", () => {
+    const [tarif, anteil] = positionenAusDetail(
+      [gespeichert[0]!, { ...gespeichert[0]!, category: "privatentnahme", net: 1_960, tax: 372, parentId: 1 }],
+      [],
+      false,
+      "brutto",
+    );
+    const neu = aenderePositionen([tarif!, anteil!], tarif!.key, { category: "privatentnahme" }, "brutto");
+    // 29,40 € + 19,60 € netto, eine Entnahme ohne Verweis; die Datenbank lässt keine Entnahme unter einer Entnahme zu
+    expect(neu.map((p) => [p.category, p.net, p.betrag, p.parentKey, p.tax])).toEqual([["privatentnahme", 4_900, "58,31", null, null]]);
   });
 
   it("wechselt brutto und netto ohne das Netto zu ändern", () => {

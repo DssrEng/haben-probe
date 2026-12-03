@@ -1523,6 +1523,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-griff { grid-area: griff; }
 .position-kategorie { grid-area: kategorie; min-width: 0; }
 .position-text { grid-area: text; }
+.position-kost { grid-area: kost; min-width: 0; }
+/* Felder füllen ihre Zelle über das Strecken des Rasters, nicht über width: 100 %; sonst ragt ein Feld mit Abstand links (schmal) um diesen hinaus */
+.position-row > .zeilen-feld { width: auto; }
 .position-betrag { grid-area: betrag; }
 .position-satz { grid-area: satz; gap: 4px; }
 .position-aktionen { grid-area: weg; display: flex; gap: 4px; justify-content: flex-end; }
@@ -1534,6 +1537,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .position-griff .btn { width: 32px; min-width: 32px; }
 }
 .positionen:not(.mit-griff) .position-griff { display: none; }
+/* Kostenstelle (#313) als eigene Spalte zwischen Beschreibung und Betrag, nur wenn die Firma welche hat */
+.mit-kost > * > .position-row, .mit-kost > .position-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 104px 92px var(--aktionen-w); grid-template-areas: "kategorie text kost betrag satz weg"; }
+.mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 120px 104px 92px var(--aktionen-w); grid-template-areas: "griff kategorie text kost betrag satz weg"; }
 .position-row.head { padding: 0 0 4px; font-size: 13px; color: var(--muted); }
 .position-row.head .num { text-align: right; }
 .positionen .sortable-block + .sortable-block { border-top: 1px solid var(--line-soft); padding-top: 4px; }
@@ -1546,6 +1552,13 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .positionen .sortable-block > .field { margin: 4px 0 8px var(--position-einzug); max-width: 360px; }
 .position-meldungen { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px var(--position-einzug); }
 .positionen:not(.mit-griff) .position-meldungen, .positionen:not(.mit-griff) .sortable-block > .field { margin-left: 0; }
+/* Mit Kostenstelle wird die Zeile früher zweizeilig: Die Kostenstelle steht unten links neben Betrag und Satz */
+@container (max-width: 760px) {
+  .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff kost kost betrag satz weg"; column-gap: 0; row-gap: 8px; }
+  .mit-kost .position-row > * + * { margin-left: 8px; }
+  .mit-kost .position-row > .position-kategorie, .mit-kost .position-row > .position-kost { margin-left: 0; }
+  .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 48px; }
+}
 @container (max-width: 640px) {
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff . . betrag satz weg"; column-gap: 0; row-gap: 8px; }
   .position-row > * + * { margin-left: 8px; }
@@ -1555,6 +1568,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 @container (max-width: 460px) {
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie kategorie weg" "griff text text text ." "griff . betrag satz ."; }
   .position-row > .position-text { margin-left: 0; }
+  .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie kategorie weg" "griff text text text ." "griff kost kost kost ." "griff . betrag satz ."; }
+  .mit-kost .position-row > .position-text, .mit-kost .position-row > .position-betrag { margin-left: 0; }
 }
 /* Belegdaten (#1975): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die Umsatzsteuer;
    schmal (Beleg daneben, Handy) untereinander */

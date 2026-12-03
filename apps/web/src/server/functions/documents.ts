@@ -1,5 +1,5 @@
 import { notFound } from "@tanstack/react-router";
-import { BELEGKATEGORIEN, kategorieMitKonto, type Kontenrahmen } from "@haben/core";
+import { BELEGKATEGORIEN, kategorieMitKonto, type Kontenrahmen, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
 import { lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -152,6 +152,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       paymentHint: result.document.lockedAt ? null : await supplierPayment(result.document),
       aiAvailable: await extractionAvailable(),
       categories: categoryOptions(company.kontenrahmen),
+      // Eine ganz private Position (#1975): nur im Einzelunternehmen, nur an einer Position, nicht als Kategorie des Belegs
+      entnahme: privatZulaessig(company.rechtsform) ? { value: PRIVATENTNAHME, label: kategorieMitKonto(company.kontenrahmen, PRIVATENTNAHME) } : null,
       // Eigene Sachkonten (#270) zur Wahl bei der Kategorie und je Zeile der Aufteilung
       ownAccounts: (await ownAccountsOverview()).accounts,
       kostenstellen: await listCostCenters(),

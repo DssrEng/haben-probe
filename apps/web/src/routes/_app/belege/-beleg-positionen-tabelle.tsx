@@ -2,12 +2,13 @@ import { formatTaxRate, isCustomRate, PRIVATENTNAHME } from "@haben/core";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { CategoryCombobox } from "../../../components/CategoryCombobox.tsx";
-import { EigenesKontoWahl, passendesKonto } from "../../../components/EigenesKontoWahl.tsx";
 import { Icon } from "../../../components/Icon.tsx";
-import { KostenstelleWahl } from "../../../components/KostenstelleWahl.tsx";
+import { ausWahl, gruppeMitKonten, kategorienMitKonten, wahlWert } from "../../../components/KategorieMitKonten.ts";
+import { kost1Auswahl, kostenstellenEintraege } from "../../../components/KostenstelleWahl.tsx";
 import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 import { PositionGriff } from "../../../components/PositionGriff.tsx";
 import { Segmented } from "../../../components/Segmented.tsx";
+import { Select } from "../../../components/Select.tsx";
 import { TaxRateField } from "../../../components/TaxRateField.tsx";
 import { taxRateDate } from "../../../lib/tax-rate-field.ts";
 import { SortableBlock, SortableList, useSortableList } from "../../../lib/use-sortable-list.tsx";
@@ -138,12 +139,15 @@ function PositionsListe({ f, data }: { f: DocumentFormState; data: Detail }) {
   });
   // Verschieben erst ab zwei Positionen; ein Anteil zählt nicht mit
   const mitGriff = list.blocks.length > 1 && !f.readOnly;
+  // Spalte Kostenstelle nur, wenn die Firma welche angelegt hat oder eine Position noch eine archivierte trägt (#313)
+  const mitKost = kost1Auswahl(data.kostenstellen, "").length > 0 || positionen.some((p) => p.kost1Id !== "");
   return (
-    <div className={mitGriff ? "positionen mit-griff" : "positionen"}>
+    <div className={["positionen", mitGriff && "mit-griff", mitKost && "mit-kost"].filter(Boolean).join(" ")}>
       <div className="position-row head" aria-hidden="true">
         <div className="position-griff" />
         <div className="position-kategorie">Kategorie</div>
         <div className="position-text">Beschreibung</div>
+        {mitKost && <div className="position-kost">Kostenstelle</div>}
         <div className="position-betrag num">
           {reverseCharge || basis === "netto" ? "Netto" : "Brutto"}
           {f.foreign ? `\u00a0${f.currencyCode}` : ""}
@@ -166,6 +170,7 @@ function PositionsListe({ f, data }: { f: DocumentFormState; data: Detail }) {
                     data={data}
                     p={p}
                     nummer={nummer}
+                    mitKost={mitKost}
                     griff={mitGriff ? <PositionGriff list={list} block={block} griff={griff} name={`Position ${nummer}`} /> : null}
                   />
                 );
@@ -185,7 +190,21 @@ function zelle(f: DocumentFormState, key: number, feld: "kategorie" | "betrag" |
   return { id, meldung, attribute: meldung ? { "aria-invalid": true as const, "aria-describedby": `${id}-fehler` } : {} };
 }
 
-function PositionsZeile({ f, data, p, nummer, griff }: { f: DocumentFormState; data: Detail; p: PositionState; nummer: number; griff: ReactNode }) {
+function PositionsZeile({
+  f,
+  data,
+  p,
+  nummer,
+  mitKost,
+  griff,
+}: {
+  f: DocumentFormState;
+  data: Detail;
+  p: PositionState;
+  nummer: number;
+  mitKost: boolean;
+  griff: ReactNode;
+}) {
   const { updatePosition, positionen, basis, reverseCharge, foreign, currencyCode, readOnly } = f;
   const betrieblich = positionen.filter((x) => !istAnteil(x)).length;
   const kategorie = zelle(f, p.key, "kategorie");
@@ -206,16 +225,20 @@ function PositionsZeile({ f, data, p, nummer, griff }: { f: DocumentFormState; d
             label={`Kategorie Position ${nummer}`}
             aria-describedby={kategorie.meldung ? `${kategorie.id}-fehler` : undefined}
             aria-invalid={kategorie.meldung ? true : undefined}
-            categories={data.categories}
-            value={p.category}
-            onChoose={(next) =>
+            // Eigene Konten (#270) stehen als Einträge unter ihrer Kategorie; eins zu wählen setzt beide
+            categories={kategorienMitKonten(data.entnahme ? [...data.categories, data.entnahme] : data.categories, data.ownAccounts, p.ownAccountId)}
+            sortieren={false}
+            gruppe={gruppeMitKonten(data.categories, data.ownAccounts)}
+            value={wahlWert(p.category, p.ownAccountId)}
+            onChoose={(next) => {
+              const { category, ownAccountId } = ausWahl(next, data.ownAccounts);
               updatePosition(p.key, {
-                category: next as PositionState["category"],
-                ownAccountId: passendesKonto(data.ownAccounts, next, p.ownAccountId),
+                category: category as PositionState["category"],
+                ownAccountId,
                 // Einfuhrumsatzsteuer ist kein Aufwand, eine Entnahme keiner des Betriebs: ohne Kostenstelle (#313)
-                ...(ohneKostenstelle(next) ? { kost1Id: "", kost2Id: "" } : {}),
-              })
-            }
+                ...(ohneKostenstelle(category) ? { kost1Id: "", kost2Id: "" } : {}),
+              });
+            }}
           />
         </div>
         <input
@@ -228,6 +251,7 @@ function PositionsZeile({ f, data, p, nummer, griff }: { f: DocumentFormState; d
           placeholder="Beschreibung (optional)"
           onChange={(e) => updatePosition(p.key, { description: e.target.value })}
         />
+        {mitKost && <KostenstelleZelle f={f} data={data} p={p} nummer={nummer} />}
         <input
           id={betrag.id}
           className="zeilen-feld num position-betrag"
@@ -267,20 +291,6 @@ function PositionsZeile({ f, data, p, nummer, griff }: { f: DocumentFormState; d
           )}
         </div>
       </div>
-      <EigenesKontoWahl
-        accounts={data.ownAccounts}
-        category={p.category}
-        value={p.ownAccountId}
-        onChange={(id) => updatePosition(p.key, { ownAccountId: id })}
-      />
-      {p.category !== "" && !ohneKostenstelle(p.category) && (
-        <KostenstelleWahl
-          kostenstellen={data.kostenstellen}
-          value={p.kost1Id}
-          label={`Kostenstelle Position ${nummer}`}
-          onChange={(kost1Id) => updatePosition(p.key, { kost1Id })}
-        />
-      )}
       {(kategorie.meldung || betrag.meldung) && (
         <div className="position-meldungen">
           {[kategorie, betrag].map(
@@ -294,6 +304,21 @@ function PositionsZeile({ f, data, p, nummer, griff }: { f: DocumentFormState; d
         </div>
       )}
     </>
+  );
+}
+
+/** Spalte Kostenstelle (#313): eine Auswahl, sobald die Position eine Kategorie mit Aufwand hat, sonst eine leere Zelle */
+function KostenstelleZelle({ f, data, p, nummer }: { f: DocumentFormState; data: Detail; p: PositionState; nummer: number }) {
+  if (p.category === "" || ohneKostenstelle(p.category)) return <div className="position-kost" />;
+  return (
+    <Select
+      className="position-kost"
+      label={`Kostenstelle Position ${nummer}`}
+      value={p.kost1Id}
+      options={kostenstellenEintraege(data.kostenstellen, p.kost1Id)}
+      disabled={f.readOnly}
+      onChange={(kost1Id) => f.updatePosition(p.key, { kost1Id })}
+    />
   );
 }
 

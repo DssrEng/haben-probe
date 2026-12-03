@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Field } from "./Field.tsx";
+import type { SelectOption } from "./Select.tsx";
 
 export interface KostenstellenWahlwert {
   id: string;
@@ -24,7 +25,7 @@ export function KostenstelleWahl({
   style?: CSSProperties;
   disabled?: boolean;
 }) {
-  const auswahl = kostenstellen.filter((k) => k.dimension === "kost1" && (!k.archivedAt || k.id === value));
+  const auswahl = kost1Auswahl(kostenstellen, value);
   if (auswahl.length === 0) return null;
   return (
     <Field label={label} style={style}>
@@ -42,3 +43,17 @@ export function KostenstelleWahl({
     </Field>
   );
 }
+
+/** Kostenstellen (KOST1) zur Wahl: alle offenen, eine archivierte nur, solange sie gewählt ist */
+export const kost1Auswahl = (kostenstellen: readonly KostenstellenWahlwert[], value: string): KostenstellenWahlwert[] =>
+  kostenstellen.filter((k) => k.dimension === "kost1" && (!k.archivedAt || k.id === value));
+
+/** Einträge für eine Auswahl (Select) in einer Zeile, „Ohne“ zuerst; eine archivierte ist gesperrt und sagt es */
+export const kostenstellenEintraege = (kostenstellen: readonly KostenstellenWahlwert[], value: string): SelectOption[] => [
+  { value: "", label: "Ohne" },
+  ...kost1Auswahl(kostenstellen, value).map((k) => ({
+    value: k.id,
+    label: `${k.code} ${k.name}`,
+    ...(k.archivedAt ? { disabledReason: "archiviert" } : {}),
+  })),
+];

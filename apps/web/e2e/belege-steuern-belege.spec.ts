@@ -1,4 +1,4 @@
-import { kategorieName, waehleKategorie } from "./kategorie.ts";
+import { kategorieName, waehleEigenesKonto, waehleKategorie } from "./kategorie.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, expect, type Page, type Route, test } from "@playwright/test";
 import postgres from "postgres";
@@ -17,7 +17,7 @@ import {
   belegLoeschen,
   belegMenue,
 } from "./einrichtung.ts";
-import { footerAction } from "./pick-option.ts";
+import { footerAction, pickOption } from "./pick-option.ts";
 import { LAPTOP, sichtbar } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
@@ -1422,23 +1422,35 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
-  // Ohne Kategorie keine Wahl; mit Kategorie „Kostenstelle Position 1“
-  await expect(page.getByLabel("Kostenstelle Position 1")).toHaveCount(0);
+  // Spalte „Kostenstelle“ in der Zeile; ohne Kategorie keine Wahl
+  const kost = (n: number) => page.getByRole("combobox", { name: `Kostenstelle Position ${n}`, exact: true });
+  await expect(kost(1)).toHaveCount(0);
   await waehleKategorie(kategorieFeld(page, 1), "buero");
-  await page.getByLabel("Kostenstelle Position 1").selectOption({ label: "210 · Vertrieb E2E" });
+  await pickOption(kost(1), "210 Vertrieb E2E");
   await nettoEintragen(page, "50,00");
   // Die neue Position übernimmt die Kostenstelle der vorigen
   await positionHinzufuegen(page);
-  await expect(page.getByLabel("Kostenstelle Position 2")).toHaveValue(/.+/);
-  await page.getByLabel("Kostenstelle Position 2").selectOption({ label: "Ohne Kostenstelle" });
+  await expect(kost(2)).toHaveText("210 Vertrieb E2E");
+  await pickOption(kost(2), "Ohne");
   await nettoEintragen(page, "20,00", 2);
   const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Speichern" }).click();
   expect((await gespeichert).ok()).toBe(true);
   await page.reload();
   await page.waitForLoadState("networkidle");
-  await expect(page.getByLabel("Kostenstelle Position 1")).toHaveValue(/.+/);
-  await expect(page.getByLabel("Kostenstelle Position 2")).toHaveValue("");
+  await expect(kost(1)).toHaveText("210 Vertrieb E2E");
+  await expect(kost(2)).toHaveText("Ohne");
+  // Ganz privat: Eine Position mit Kategorie Privatentnahme bleibt eine Position mit Kategorie, ohne Kostenstelle, auch
+  // nach dem Neuladen (Entnahme ohne Verweis, docs/adr/positionen-parent-id.md)
+  await waehleKategorie(kategorieFeld(page, 2), "privatentnahme");
+  await expect(kost(2)).toHaveCount(0);
+  const privat = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  expect((await privat).ok()).toBe(true);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("privatentnahme"));
+  await expect(page.getByRole("button", { name: "Position 2 entfernen" })).toBeVisible();
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);
@@ -1486,30 +1498,29 @@ test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", 
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Lieferant", { exact: true }).fill("Codewerk GmbH");
   await page.getByLabel("Belegdatum").fill(day(-3));
-  await waehleKategorie(kategorieFeld(page, 1), "buero");
-  await expect(page.getByLabel("Eigenes Konto")).toHaveCount(0);
-  await waehleKategorie(kategorieFeld(page, 1), "software");
-  await page.getByLabel("Eigenes Konto").selectOption({ label: "4999 Software: Entwicklung" });
+  // Das Konto steht in der Auswahl der Kategorie unter seiner Elternkategorie und bringt sie mit
+  const konto = "Software: Entwicklung (4999)";
+  await kategorieFeld(page, 1).fill("Entwicklung");
+  await expect(page.getByRole("option").filter({ hasText: konto })).toContainText(/Eigenes Konto zu Software/);
+  await waehleEigenesKonto(kategorieFeld(page, 1), konto);
   await nettoEintragen(page, "60,00");
-  // Kategorie gewechselt: das Konto gehört nicht mehr dazu und fällt weg
-  await waehleKategorie(kategorieFeld(page, 1), "buero");
-  await expect(page.getByLabel("Eigenes Konto")).toHaveCount(0);
+  // Eine Kategorie gewählt: das Konto der Kategorie, das eigene fällt weg
   await waehleKategorie(kategorieFeld(page, 1), "software");
-  await expect(page.getByLabel("Eigenes Konto")).toHaveValue("");
-  await page.getByLabel("Eigenes Konto").selectOption({ label: "4999 Software: Entwicklung" });
+  await expect(kategorieFeld(page, 1)).toHaveValue(kategorieName("software"));
+  await waehleEigenesKonto(kategorieFeld(page, 1), konto);
 
   // Je Position wählbar: Die neue übernimmt Kategorie und Konto der vorigen, eine andere Kategorie hat keins
   await positionHinzufuegen(page);
-  await expect(page.getByLabel("Eigenes Konto")).toHaveCount(2);
+  await expect(kategorieFeld(page, 2)).toHaveValue(konto);
   await waehleKategorie(kategorieFeld(page, 2), "buero");
   await nettoEintragen(page, "40,00", 2);
-  await expect(page.getByLabel("Eigenes Konto")).toHaveCount(1);
   const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Speichern" }).click();
   expect((await gespeichert).ok()).toBe(true);
   await page.reload();
   await page.waitForLoadState("networkidle");
-  await expect(page.getByLabel("Eigenes Konto")).toHaveValue(/.+/);
+  await expect(kategorieFeld(page, 1)).toHaveValue(konto);
+  await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("buero"));
 
   // Gebucht: die Buchung steht auf 4999
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
