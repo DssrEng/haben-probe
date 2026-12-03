@@ -117,6 +117,8 @@ test("Beleg: gehaltene Anbieter-Autorisierung schreibt nichts, Freigabe wiederho
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Lieferant", { exact: true }).fill("SSO Testlieferant");
   await page.getByLabel("Rechnungsnummer").fill(marker);
+  await page.getByLabel("Rechnungsnummer").blur();
+  await page.waitForLoadState("networkidle");
   const url = page.url();
   const saveButton = page.locator(".page-head").getByRole("button", { name: "Speichern" });
   await page.evaluate(() => {
