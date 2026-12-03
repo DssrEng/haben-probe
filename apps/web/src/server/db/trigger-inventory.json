@@ -876,6 +876,41 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.cost_centers",
+      "name": "cost_centers_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER cost_centers_audit AFTER INSERT OR UPDATE ON public.cost_centers FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.cost_centers",
+      "name": "cost_centers_fest",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER cost_centers_fest BEFORE DELETE OR UPDATE ON public.cost_centers FOR EACH ROW EXECUTE FUNCTION public.haben_cost_centers_fest()",
+      "function": "public.haben_cost_centers_fest()"
+    },
+    {
+      "table": "public.cost_centers",
+      "name": "cost_centers_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER cost_centers_no_truncate BEFORE TRUNCATE ON public.cost_centers FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.custom_fonts",
+      "name": "custom_fonts_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER custom_fonts_audit AFTER INSERT OR DELETE OR UPDATE ON public.custom_fonts FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.custom_fonts",
+      "name": "custom_fonts_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER custom_fonts_no_truncate BEFORE TRUNCATE ON public.custom_fonts FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.custom_pages",
       "name": "custom_pages_audit",
       "enabled": "O",
@@ -3158,6 +3193,48 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.shareholder_resolution_files",
+      "name": "shareholder_resolution_files_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER shareholder_resolution_files_append_only BEFORE DELETE OR UPDATE ON public.shareholder_resolution_files FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.shareholder_resolution_files",
+      "name": "shareholder_resolution_files_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER shareholder_resolution_files_audit AFTER INSERT ON public.shareholder_resolution_files FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.shareholder_resolution_files",
+      "name": "shareholder_resolution_files_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER shareholder_resolution_files_no_truncate BEFORE TRUNCATE ON public.shareholder_resolution_files FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.shareholder_resolutions",
+      "name": "shareholder_resolutions_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER shareholder_resolutions_append_only BEFORE DELETE OR UPDATE ON public.shareholder_resolutions FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.shareholder_resolutions",
+      "name": "shareholder_resolutions_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER shareholder_resolutions_audit AFTER INSERT ON public.shareholder_resolutions FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.shareholder_resolutions",
+      "name": "shareholder_resolutions_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER shareholder_resolutions_no_truncate BEFORE TRUNCATE ON public.shareholder_resolutions FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.sso_issuers",
       "name": "sso_issuers_append_only",
       "enabled": "O",
@@ -3627,6 +3704,20 @@
       "function": "public.haben_seal()"
     },
     {
+      "table": "public.vivid_connections",
+      "name": "vivid_connections_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER vivid_connections_audit AFTER INSERT OR DELETE OR UPDATE ON public.vivid_connections FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.vivid_connections",
+      "name": "vivid_connections_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER vivid_connections_no_truncate BEFORE TRUNCATE ON public.vivid_connections FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.write_offs",
       "name": "write_offs_append_only",
       "enabled": "O",
@@ -3797,8 +3888,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "ca61c25fdd488fdc68b07ab7b112ff4ba1a56a77d82ce13526dc9591b5469bbc",
-      "definitionHash": "a6fdaa41d9ee095cbd487f4be13003660ff7fc7a361210dccdb9258f834983ef"
+      "sourceHash": "84e8b763d0b053530024af810bef89be693aefe9ff847236edfacd83e7a66add",
+      "definitionHash": "bb09c06eb6f247901f4ee132902235ea16c5e77311db191f54c3f8ff2a70b26c"
     },
     {
       "name": "public.haben_audit_omitted_sha256(rec anyelement)",
@@ -3813,8 +3904,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "0504b2b67c9454d0187904ef89803d60dc77dc76efc8fa5cabc1427bd04b81fe",
-      "definitionHash": "d1c53be834d4c93de0d575530db6304aa26ca7a53e4dfcd3ddcb4a3b0990192b"
+      "sourceHash": "2f37c728d0cdaccc60b58a8dd828963b98b0e3703bf8f0fd63620c1a95878fe6",
+      "definitionHash": "748a0bf12f83a391c2aa1ceaaa3e66f163b951f7c4752e75764ffa8a7a51fcf0"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -3831,6 +3922,22 @@
       "securityDefiner": false,
       "sourceHash": "504c85f31a0e79fff773ff8f4f8784f0aeb26c1ff56ce37ff8d59797421ec444",
       "definitionHash": "3283b2b35052416b48b0c0f424a4d1f51d8e82a70e0a996572d039d1b1a60238"
+    },
+    {
+      "name": "public.haben_bank_duplicate_import_blocked(left_id uuid, right_id uuid, manual boolean)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "619782fbe2b43b6f60cb2f9f74deeadaf0c58b697396d4cc52f02d6c29f1cfdd",
+      "definitionHash": "8fe375dc8003d2bc065bae3591559cc9d4993d79cb30dddbd321c0ab4ee293df"
+    },
+    {
+      "name": "public.haben_bank_duplicate_offen_block_reason(candidate_id uuid, original_id uuid, manual boolean)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "1be13a60f9847d3fc1b76712ed96740fef0571751c8dc36db8ba412f436df741",
+      "definitionHash": "676861be734659fcde4b0266e5c83bf0f89a9a8788c2ac03e3c9cc7ce6adecac"
     },
     {
       "name": "public.haben_bank_neutralized(tx_id uuid)",
@@ -3909,8 +4016,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "e783f0fafaf3c8ca0277df6864275e5d707d9cec36773d258e2c95c15a372d35",
-      "definitionHash": "0294086b6a6fbd5be7584274ff7b628e64fe14bac5a2e4fd08af50048fdcccc5"
+      "sourceHash": "fa3642762b70152fcb19f853864bdfd5182f3310673a60a7921eb035d63de4da",
+      "definitionHash": "67abbb844cc5a097436103fdb4eb89f8359b4da28d237c9ab08e86fdaba88e84"
     },
     {
       "name": "public.haben_check_bank_neutralization()",
@@ -4005,8 +4112,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "82a3702fd21c6bfb24c495640fbebb20c23c788b3d846d7a35b5dc6bbcc69b6c",
-      "definitionHash": "e4e73bb28bfb9456f22a45d438a27a1dca1ac993cc68227db378071223a8a699"
+      "sourceHash": "862d64e11e8f9b9457546be44d90fdd0571156049433740ac2c5ac59d1fc28d6",
+      "definitionHash": "7561a6448cc2ad8776818e186f540f904279ff77fa5f99f12e0b5a9ad544ec94"
     },
     {
       "name": "public.haben_check_password_reset_link()",
@@ -4103,6 +4210,14 @@
       "securityDefiner": false,
       "sourceHash": "acb9de27f8d43361009fb8dc53e05972302cc13a9456605e151d2ed1d72f1915",
       "definitionHash": "286d2e9bbc22c7476d850865f0ba5e566c6280148b8caeb2e94b8eae2bd933e2"
+    },
+    {
+      "name": "public.haben_cost_centers_fest()",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "cbf76fe7b4bbd70c28f79a9cfa756a301f98fd3e789eb70ddb9bc8323f97b53f",
+      "definitionHash": "9365f82685945e3ffa82a6b43bebbbf72f3793a93d9c2f1a11306e38131782d0"
     },
     {
       "name": "public.haben_counter_monotonic()",
@@ -4205,8 +4320,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "3187f20b24e52c24b01cf5814fc59e856b03c450b8e88c3543c05a66c96792bf",
-      "definitionHash": "e354bb386c26a5df9a0e1cbe5f31f58ac0ab7d6654a38713e97e91847bfc8679"
+      "sourceHash": "69af4aa011e9ab579a62cb8583ec592305a42d0e2bf4498c9ccdd27cf2d47065",
+      "definitionHash": "4d1fd066834f4a2a4d79c0bac24ae0762e616a71f705facf5c58bf2ee4c21e13"
     },
     {
       "name": "public.haben_reject_locked()",
@@ -4317,8 +4432,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "1dc51b5c7a0460f682c33e0fa70e4397207dad565bb89bf91be97075a21eda72",
-      "definitionHash": "44b5bcbf5bd5cf56141365eabc0e2d8076491bdfaaa1b64a4cc797881e3ebe97"
+      "sourceHash": "b78039a63140adde0f8aa4a3ba7fa44d349d58209e42ca43cdfe4453f1f485ed",
+      "definitionHash": "6acadbd2a65e27734bc04d792eeccb7c926a59fcbd9992b3f8c789b3f5a42d7f"
     },
     {
       "name": "public.haben_seal_digest(tbl text, rid uuid, cols jsonb)",
@@ -4456,6 +4571,7 @@
     { "table": "public.invoices", "column": "exemption_reason", "expression": "''::text" },
     { "table": "public.invoices", "column": "format", "expression": "'zugferd'::public.invoice_format" },
     { "table": "public.invoices", "column": "gross", "expression": "0" },
+    { "table": "public.invoices", "column": "grouped_numbering", "expression": "false" },
     { "table": "public.invoices", "column": "id", "expression": "gen_random_uuid()" },
     { "table": "public.invoices", "column": "intro", "expression": "''::text" },
     { "table": "public.invoices", "column": "intro_vorlage", "expression": "''::text" },
@@ -4503,6 +4619,7 @@
     { "table": "public.quotes", "column": "despatch_advice_reference", "expression": "''::text" },
     { "table": "public.quotes", "column": "exemption_reason", "expression": "''::text" },
     { "table": "public.quotes", "column": "gross", "expression": "0" },
+    { "table": "public.quotes", "column": "grouped_numbering", "expression": "false" },
     { "table": "public.quotes", "column": "id", "expression": "gen_random_uuid()" },
     { "table": "public.quotes", "column": "intro", "expression": "''::text" },
     { "table": "public.quotes", "column": "intro_vorlage", "expression": "''::text" },

@@ -93,6 +93,7 @@ import { Route as ApiEinstellungenExportRouteImport } from './routes/api/einstel
 import { Route as ApiEtsyCallbackRouteImport } from './routes/api/etsy/callback'
 import { Route as ApiExportJahrRouteImport } from './routes/api/export/$jahr'
 import { Route as ApiFristenKalenderRouteImport } from './routes/api/fristen/kalender'
+import { Route as ApiGesellschafterbeschlussIdRouteImport } from './routes/api/gesellschafterbeschluss/$id'
 import { Route as ApiHinterlegungJahrRouteImport } from './routes/api/hinterlegung/$jahr'
 import { Route as ApiKasseJahrRouteImport } from './routes/api/kasse/$jahr'
 import { Route as ApiKontenJahrRouteImport } from './routes/api/konten/$jahr'
@@ -135,6 +136,7 @@ import { Route as ApiEntwurfStundennachweisIdRouteImport } from './routes/api/en
 import { Route as ApiLohnAbrechnungIdRouteImport } from './routes/api/lohn/abrechnung.$id'
 import { Route as ApiRechnungIdDateiRouteImport } from './routes/api/rechnung/$id.$datei'
 import { Route as ApiSteuerbescheinigungIdNrRouteImport } from './routes/api/steuerbescheinigung/$id.$nr'
+import { Route as ApiVorschaubildArtIdRouteImport } from './routes/api/vorschaubild/$art.$id'
 import { Route as ApiLohnBescheinigungIdJahrRouteImport } from './routes/api/lohn/bescheinigung.$id.$jahr'
 import { Route as ApiLohnLohnkontoIdJahrFormatRouteImport } from './routes/api/lohn/lohnkonto.$id.$jahr.$format'
 
@@ -563,6 +565,12 @@ const ApiFristenKalenderRoute = ApiFristenKalenderRouteImport.update({
   path: '/api/fristen/kalender',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGesellschafterbeschlussIdRoute =
+  ApiGesellschafterbeschlussIdRouteImport.update({
+    id: '/api/gesellschafterbeschluss/$id',
+    path: '/api/gesellschafterbeschluss/$id',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiHinterlegungJahrRoute = ApiHinterlegungJahrRouteImport.update({
   id: '/api/hinterlegung/$jahr',
   path: '/api/hinterlegung/$jahr',
@@ -787,6 +795,11 @@ const ApiSteuerbescheinigungIdNrRoute =
     path: '/api/steuerbescheinigung/$id/$nr',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiVorschaubildArtIdRoute = ApiVorschaubildArtIdRouteImport.update({
+  id: '/api/vorschaubild/$art/$id',
+  path: '/api/vorschaubild/$art/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLohnBescheinigungIdJahrRoute =
   ApiLohnBescheinigungIdJahrRouteImport.update({
     id: '/api/lohn/bescheinigung/$id/$jahr',
@@ -869,6 +882,7 @@ export interface FileRoutesByFullPath {
   '/api/etsy/callback': typeof ApiEtsyCallbackRoute
   '/api/export/$jahr': typeof ApiExportJahrRoute
   '/api/fristen/kalender': typeof ApiFristenKalenderRoute
+  '/api/gesellschafterbeschluss/$id': typeof ApiGesellschafterbeschlussIdRoute
   '/api/hinterlegung/$jahr': typeof ApiHinterlegungJahrRoute
   '/api/kasse/$jahr': typeof ApiKasseJahrRoute
   '/api/konten/$jahr': typeof ApiKontenJahrRoute
@@ -923,6 +937,7 @@ export interface FileRoutesByFullPath {
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
+  '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
   '/lohn/anmeldung/': typeof AppLohnAnmeldungIndexRoute
   '/rechnungen/mahnwesen/': typeof AppRechnungenMahnwesenIndexRoute
   '/rechnungen/wiederkehrend/': typeof AppRechnungenWiederkehrendIndexRoute
@@ -998,6 +1013,7 @@ export interface FileRoutesByTo {
   '/api/etsy/callback': typeof ApiEtsyCallbackRoute
   '/api/export/$jahr': typeof ApiExportJahrRoute
   '/api/fristen/kalender': typeof ApiFristenKalenderRoute
+  '/api/gesellschafterbeschluss/$id': typeof ApiGesellschafterbeschlussIdRoute
   '/api/hinterlegung/$jahr': typeof ApiHinterlegungJahrRoute
   '/api/kasse/$jahr': typeof ApiKasseJahrRoute
   '/api/konten/$jahr': typeof ApiKontenJahrRoute
@@ -1052,6 +1068,7 @@ export interface FileRoutesByTo {
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
+  '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
   '/lohn/anmeldung': typeof AppLohnAnmeldungIndexRoute
   '/rechnungen/mahnwesen': typeof AppRechnungenMahnwesenIndexRoute
   '/rechnungen/wiederkehrend': typeof AppRechnungenWiederkehrendIndexRoute
@@ -1129,6 +1146,7 @@ export interface FileRoutesById {
   '/api/etsy/callback': typeof ApiEtsyCallbackRoute
   '/api/export/$jahr': typeof ApiExportJahrRoute
   '/api/fristen/kalender': typeof ApiFristenKalenderRoute
+  '/api/gesellschafterbeschluss/$id': typeof ApiGesellschafterbeschlussIdRoute
   '/api/hinterlegung/$jahr': typeof ApiHinterlegungJahrRoute
   '/api/kasse/$jahr': typeof ApiKasseJahrRoute
   '/api/konten/$jahr': typeof ApiKontenJahrRoute
@@ -1183,6 +1201,7 @@ export interface FileRoutesById {
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
+  '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
   '/_app/lohn/anmeldung/': typeof AppLohnAnmeldungIndexRoute
   '/_app/rechnungen/mahnwesen/': typeof AppRechnungenMahnwesenIndexRoute
   '/_app/rechnungen/wiederkehrend/': typeof AppRechnungenWiederkehrendIndexRoute
@@ -1260,6 +1279,7 @@ export interface FileRouteTypes {
     | '/api/etsy/callback'
     | '/api/export/$jahr'
     | '/api/fristen/kalender'
+    | '/api/gesellschafterbeschluss/$id'
     | '/api/hinterlegung/$jahr'
     | '/api/kasse/$jahr'
     | '/api/konten/$jahr'
@@ -1314,6 +1334,7 @@ export interface FileRouteTypes {
     | '/api/lohn/abrechnung/$id'
     | '/api/rechnung/$id/$datei'
     | '/api/steuerbescheinigung/$id/$nr'
+    | '/api/vorschaubild/$art/$id'
     | '/lohn/anmeldung/'
     | '/rechnungen/mahnwesen/'
     | '/rechnungen/wiederkehrend/'
@@ -1389,6 +1410,7 @@ export interface FileRouteTypes {
     | '/api/etsy/callback'
     | '/api/export/$jahr'
     | '/api/fristen/kalender'
+    | '/api/gesellschafterbeschluss/$id'
     | '/api/hinterlegung/$jahr'
     | '/api/kasse/$jahr'
     | '/api/konten/$jahr'
@@ -1443,6 +1465,7 @@ export interface FileRouteTypes {
     | '/api/lohn/abrechnung/$id'
     | '/api/rechnung/$id/$datei'
     | '/api/steuerbescheinigung/$id/$nr'
+    | '/api/vorschaubild/$art/$id'
     | '/lohn/anmeldung'
     | '/rechnungen/mahnwesen'
     | '/rechnungen/wiederkehrend'
@@ -1519,6 +1542,7 @@ export interface FileRouteTypes {
     | '/api/etsy/callback'
     | '/api/export/$jahr'
     | '/api/fristen/kalender'
+    | '/api/gesellschafterbeschluss/$id'
     | '/api/hinterlegung/$jahr'
     | '/api/kasse/$jahr'
     | '/api/konten/$jahr'
@@ -1573,6 +1597,7 @@ export interface FileRouteTypes {
     | '/api/lohn/abrechnung/$id'
     | '/api/rechnung/$id/$datei'
     | '/api/steuerbescheinigung/$id/$nr'
+    | '/api/vorschaubild/$art/$id'
     | '/_app/lohn/anmeldung/'
     | '/_app/rechnungen/mahnwesen/'
     | '/_app/rechnungen/wiederkehrend/'
@@ -1611,6 +1636,7 @@ export interface RootRouteChildren {
   ApiEtsyCallbackRoute: typeof ApiEtsyCallbackRoute
   ApiExportJahrRoute: typeof ApiExportJahrRoute
   ApiFristenKalenderRoute: typeof ApiFristenKalenderRoute
+  ApiGesellschafterbeschlussIdRoute: typeof ApiGesellschafterbeschlussIdRoute
   ApiHinterlegungJahrRoute: typeof ApiHinterlegungJahrRoute
   ApiKasseJahrRoute: typeof ApiKasseJahrRoute
   ApiKontenJahrRoute: typeof ApiKontenJahrRoute
@@ -1639,6 +1665,7 @@ export interface RootRouteChildren {
   ApiLohnAbrechnungIdRoute: typeof ApiLohnAbrechnungIdRoute
   ApiRechnungIdDateiRoute: typeof ApiRechnungIdDateiRoute
   ApiSteuerbescheinigungIdNrRoute: typeof ApiSteuerbescheinigungIdNrRoute
+  ApiVorschaubildArtIdRoute: typeof ApiVorschaubildArtIdRoute
   ApiLohnBescheinigungIdJahrRoute: typeof ApiLohnBescheinigungIdJahrRoute
   ApiLohnLohnkontoIdJahrFormatRoute: typeof ApiLohnLohnkontoIdJahrFormatRoute
 }
@@ -2233,6 +2260,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFristenKalenderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gesellschafterbeschluss/$id': {
+      id: '/api/gesellschafterbeschluss/$id'
+      path: '/api/gesellschafterbeschluss/$id'
+      fullPath: '/api/gesellschafterbeschluss/$id'
+      preLoaderRoute: typeof ApiGesellschafterbeschlussIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/hinterlegung/$jahr': {
       id: '/api/hinterlegung/$jahr'
       path: '/api/hinterlegung/$jahr'
@@ -2527,6 +2561,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSteuerbescheinigungIdNrRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/vorschaubild/$art/$id': {
+      id: '/api/vorschaubild/$art/$id'
+      path: '/api/vorschaubild/$art/$id'
+      fullPath: '/api/vorschaubild/$art/$id'
+      preLoaderRoute: typeof ApiVorschaubildArtIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/lohn/bescheinigung/$id/$jahr': {
       id: '/api/lohn/bescheinigung/$id/$jahr'
       path: '/api/lohn/bescheinigung/$id/$jahr'
@@ -2735,6 +2776,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEtsyCallbackRoute: ApiEtsyCallbackRoute,
   ApiExportJahrRoute: ApiExportJahrRoute,
   ApiFristenKalenderRoute: ApiFristenKalenderRoute,
+  ApiGesellschafterbeschlussIdRoute: ApiGesellschafterbeschlussIdRoute,
   ApiHinterlegungJahrRoute: ApiHinterlegungJahrRoute,
   ApiKasseJahrRoute: ApiKasseJahrRoute,
   ApiKontenJahrRoute: ApiKontenJahrRoute,
@@ -2763,6 +2805,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLohnAbrechnungIdRoute: ApiLohnAbrechnungIdRoute,
   ApiRechnungIdDateiRoute: ApiRechnungIdDateiRoute,
   ApiSteuerbescheinigungIdNrRoute: ApiSteuerbescheinigungIdNrRoute,
+  ApiVorschaubildArtIdRoute: ApiVorschaubildArtIdRoute,
   ApiLohnBescheinigungIdJahrRoute: ApiLohnBescheinigungIdJahrRoute,
   ApiLohnLohnkontoIdJahrFormatRoute: ApiLohnLohnkontoIdJahrFormatRoute,
 }

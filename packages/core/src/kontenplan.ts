@@ -85,6 +85,18 @@ export const ACCOUNTS = {
     saldenvortrag: "9000",
     /** Bezahlte Mahngebühren, Pauschalen und Verzugszinsen: kein Entgelt für eine Leistung, deshalb ohne Umsatzsteuer */
     mahnerloes: "2650",
+    /**
+     * Gezahlte Mahngebühren und Verzugskosten an Lieferanten (Aufwand, ohne Vorsteuer, kein Entgelt für eine Leistung):
+     * DATEV SKR03 4900 „Sonstige betriebliche Aufwendungen“, wie die Kategorie „sonstiges“ (EXPENSE_CATEGORIES); in der EÜR
+     * unter „Sonstiger Aufwand“, den übrigen Betriebsausgaben (Anleitung zur Anlage EÜR 2025)
+     */
+    mahngebuehrGezahlt: "4900",
+    /**
+     * Gezahlte Verzugszinsen an Lieferanten: DATEV SKR03 2110 „Zinsaufwendungen für kurzfristige Verbindlichkeiten“, wie
+     * die Zinsen eines kurzfristigen Darlehens (darlehen.ts); in der EÜR „Übrige Schuldzinsen“, Zeile 56 (§ 4 Abs. 4a EStG,
+     * Anleitung zur Anlage EÜR 2025)
+     */
+    verzugszinsGezahlt: "2110",
     /** Zinsen auf Guthaben eines betrieblichen Kontos (DATEV SKR03 2650 „Sonstige Zinsen und ähnliche Erträge“) */
     zinsertraege: "2650",
     /**
@@ -92,6 +104,8 @@ export const ACCOUNTS = {
      * Kontenrahmen 2026, SKR03 2742 „Versicherungsentschädigungen und Schadenersatzleistungen“ (S. 17), kein Automatikkonto
      */
     schadenersatz: "2742",
+    /** DATEV SKR03 2026, Art.-Nr. 11174, S. 27: Sonstige betriebliche Erträge ohne Umsatzsteuer-Automatik. */
+    kartenCashback: "8603",
     /** Ausbuchungen (§ 17 UStG): gewährte und erhaltene Skonti, Forderungsverluste */
     skontiGewaehrt: "8730",
     skontiErhalten: "3730",
@@ -150,9 +164,15 @@ export const ACCOUNTS = {
     nebenkostenGeldverkehr: "6855",
     saldenvortrag: "9000",
     mahnerloes: "7100",
+    /** Wie SKR03 4900; DATEV SKR04 6300 „Sonstige betriebliche Aufwendungen“ */
+    mahngebuehrGezahlt: "6300",
+    /** Wie SKR03 2110; DATEV SKR04 7310 „Zinsaufwendungen für kurzfristige Verbindlichkeiten“ */
+    verzugszinsGezahlt: "7310",
     zinsertraege: "7100",
     /** Wie SKR03 2742; DATEV-Kontenrahmen 2026, SKR04 4970 „Versicherungsentschädigungen und Schadenersatzleistungen“ (S. 18) */
     schadenersatz: "4970",
+    /** DATEV SKR04 2026, Art.-Nr. 11175, S. 17: Sonstige betriebliche Erträge ohne Umsatzsteuer-Automatik. */
+    kartenCashback: "4830",
     skontiGewaehrt: "4730",
     skontiErhalten: "5730",
     forderungsverluste: "6930",

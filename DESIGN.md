@@ -39,6 +39,13 @@ Die Schriften stehen in `--sans` und `--mono`, die einheitliche Höhe von Eingab
 
 Beträge und Kennzahlen stehen in `--sans` mit gleich breiten Ziffern (`font-variant-numeric: tabular-nums`), damit sie bündig untereinander stehen: in Tabellen `.num`, im Fließtext `.amount`. Ein negativer Saldo oder Stand (Konto, Liquiditätsvorschau) steht in `.betrag-negativ`, der Farbe für Gefahr; positive Salden bleiben in der Schrift, eine eigene Klasse dafür gibt es nicht. Umsätze und Buchungen mit Minus bleiben schwarz: Eine Ausgabe ist kein Problem. `--mono` bleibt für Kennungen und Code wie IBAN, Token, Kennzahlen der Formulare und Eingaben, deren Zeichen man einzeln prüft.
 
+## Sprache und Umfang
+
+1. **Klartext zuerst.** Ein Hinweis nennt erst die Folge im Alltag, dann Fachbegriff, Paragraf oder den Link zur Doku. Kein Hinweis beginnt mit einem Paragrafen, und ein Fachbegriff ist beim ersten Auftreten erklärt. Vorbild ist „Senden ist noch nicht eingerichtet“ (`EricHinweis`, siehe Karten).
+2. **Seltenes eingeklappt.** Regel und Baustein `EinklappAbschnitt`: Felder.
+3. **Ein nächster Schritt je Seite.** Leerzustände: Seitenkopf, Absatz „Eine leere Liste …“.
+4. **Gleiche Muster an gleicher Stelle.** Eyebrow aus `menueGruppe`, Kopf und Leerzustand stehen unter Seitenkopf, die Filterleiste unter Filter über Listen.
+
 ## Komponenten
 
 ### Knöpfe
@@ -80,7 +87,7 @@ Der Hinweis steht über der Knopfzeile, bei Knöpfen im Kopf eines Bereichs nebe
 
 In einer Knopfzeile (`.actions`, auch `.form-footer` und Dialoge) steht die Hauptaktion (`btn-primary`) als letzter Knopf, rechts; Abbrechen und Nebenaktionen („Entwurf speichern“, „Nur prüfen“) stehen davor. Das Überlaufmenü `⋯` ist keine Aktion der Zeile und zählt dabei nicht mit: Am Laptop steht es ganz rechts hinter der Hauptaktion, am Handy links neben der Vorschau (#355, Variante E).
 
-In einer Zeile einer Tabelle oder Liste stehen die Knöpfe am Ende, nach der Spalte Status: zuerst der Knopf, der den Status löst (etwa „Klären“, „Zugang ändern“; `btn btn-sm`, auch bei einem dringenden Status: Die Dringlichkeit zeigt der Status, `btn-primary` bleibt der einen Hauptaktion von Karte oder Kopf und `btn-danger` dem, was löscht oder trennt), dann Symbolknöpfe wie „Jetzt abrufen“ (`btn-ghost btn-icon` mit `aria-label`), `⋯` immer zuletzt. Ein Knopf mitten in der Zeile, etwa `⋯` neben dem Namen, wird übersehen oder mit dem Namen verwechselt. Links in einer Zelle, etwa die Zahl offener Umsätze, bleiben in ihrer Zelle. Passen die Knöpfe einer Zeile (`.history-row`) schon am Laptop nicht neben ihre Angaben, wandern die selteneren Aktionen in `⋯` (`btn-ghost`, „Aktionen für {Name}“), statt unter die Angaben zu brechen, etwa bei einem Zugang der Steuerberatung unter Zugänge; „Entfernen“ steht dort nach einer Linie und fragt nach.
+In einer Zeile einer Tabelle oder Liste stehen die Knöpfe am Ende, nach der Spalte Status: zuerst der Knopf, der den Status löst (etwa „Klären“, „Zugang ändern“; `btn btn-sm`, auch bei einem dringenden Status: Die Dringlichkeit zeigt der Status, `btn-primary` bleibt der einen Hauptaktion von Karte oder Kopf und `btn-danger` dem, was löscht oder trennt), dann Symbolknöpfe wie „Jetzt abrufen“ (`btn-ghost btn-icon` mit `aria-label`), `⋯` immer zuletzt. Ein Knopf mitten in der Zeile, etwa `⋯` neben dem Namen, wird übersehen oder mit dem Namen verwechselt. Links in einer Zelle, etwa die Zahl offener Umsätze, bleiben in ihrer Zelle. Passen die Knöpfe einer Zeile (`.history-row`) schon am Laptop nicht neben ihre Angaben, wandern die selteneren Aktionen in `⋯` (`btn-ghost`, „Aktionen für {Name}“), statt unter die Angaben zu brechen, etwa bei einem Zugang der Steuerberatung unter Zugänge; „Entfernen“ steht dort nach einer Linie und fragt nach. Ausnahme ist das Vorschaubild der Beleg- und Rechnungsliste (`VorschauKnopf`, #2253): Es steht vor dem Zeilenlink am Anfang der Zeile, hinter dem Markierfeld, und öffnet das Fenster `DokumentFenster`, das nur anzeigt.
 
 In einer Zeile mit Hauptaktion steht ein Gefahrknopf (`btn-danger`: Löschen, Entfernen, Trennen) ganz vorn, links, so weit wie möglich von ihr weg: Ein Klick oder Tipp, der die Hauptaktion knapp verfehlt, trifft dann einen harmlosen Knopf. Löscht er Gespeichertes oder lässt sich die Folge nicht zurücknehmen, öffnet er erst den `ConfirmDialog` (siehe Rückfragen). Das ist nötig, weil er vorn auch der erste Tab-Stopp der Zeile ist: Tab aus dem letzten Feld und Enter dürfen nichts löschen. Ohne Rückfrage bleiben nur Umkehrbares (Ausschalten, das sich wieder einschalten lässt) und das Entfernen einer Zeile aus einem noch nicht gespeicherten Formular. In Zeilen ohne Hauptaktion, etwa „Bearbeiten · Entfernen“ an einem Listeneintrag, ist die Folge frei; die Rückfrage gilt dort genauso.
 
@@ -94,13 +101,17 @@ Gibt es zu einer Aktion mehrere Wege, steht statt mehrerer Knöpfe ein Menüknop
 
 Hat eine Aktion einen häufigen Weg und seltene Varianten, steht der häufige als Knopf und die Varianten hinter einem Pfeil daneben (`split-btn`), etwa „Position hinzufügen“ im Angebot mit „Optionale Position hinzufügen“. Der Pfeil ist ein `MoreActionsMenu` mit `chevron-down` und eigenem Namen („Weitere Arten von Positionen“).
 
+### Positionen im Editor
+
+Im Editor eines Belegs (Rechnung, Angebot, wiederkehrende Rechnung) ist jede Position eine leicht getönte Fläche mit runden Ecken, gemischt aus `--ink` (6 %) und `--surface`: hell etwas dunkler, dunkel etwas heller als die Karte (#2343). Eine Gruppe steht in einem Rahmen in `--line-strong` von der Überschrift bis zur Zwischensumme (`gruppenLagen` in `lib/positionszeilen.ts`), ihr Kopf auf einem Band in `--accent-soft`. Die Farbe sagt nur „hier beginnt eine Gruppe“; Positionen ohne Gruppe bekommen keine. Eine Alternative hat ihre eigene Fläche. Auf Fläche und Kopf mischt sich 25 % `--ink` in `--control-border`, damit die Rahmen der Felder dort 3 : 1 halten; `theme-kontrast.test.ts` rechnet es für jedes Theme nach.
+
 ### Was nicht zur Summe zählt
 
 Optionale und alternative Positionen im Angebot stehen mit Betrag da, aber gedämpft: Betrag in `--muted` und kursiv, darunter „nicht in der Angebotssumme“, damit es nicht an der Farbe allein hängt (WCAG 1.4.1). Nie in der Akzentfarbe, die bei einer kräftigen Farbe stärker hervorstäche als eine normale Position. Eine Alternative steht eingerückt unter ihrer Hauptposition, darüber „Alternative zu Pos. 1“. Im PDF steht die ganze Zeile in `palette.muted` und kursiv, unter dem Betrag derselbe Hinweis (`angebot-zeile.typ`).
 
 ### Griff zum Verschieben
 
-Was sich in einer Liste umsortieren lässt, etwa die Positionen eines Belegs (#358), hat vorn in der Zeile einen Griff (`grip`, `PositionGriff`). Ziehen verschiebt die Zeile; ein Klick, Enter oder die Leertaste öffnet ein Menü mit **Nach oben** und **Nach unten**, der Weg ohne Ziehen (WCAG 2.5.7) für Maus, Tastatur und Screenreader. Danach bleibt der Fokus am Griff, und eine Statusmeldung nennt die neue Stelle. Gehört eine Zeile zu einem Block, etwa eine Alternative zu ihrer Hauptposition, hat nur die erste Zeile einen Griff und verschiebt alle; die übrigen halten den Platz frei. Gibt es nur eine Zeile oder einen Block, fehlt der Griff. Gebaut wird mit `useSortableList` (`lib/use-sortable-list.tsx`); dnd-kit steckt nur dort.
+Was sich in einer Liste umsortieren lässt, etwa die Positionen eines Belegs (#358), hat vorn in der Zeile einen Griff (`grip`, `PositionGriff`). Ziehen verschiebt die Zeile; ein Klick, Enter oder die Leertaste öffnet ein Menü mit **Nach oben** und **Nach unten**, der Weg ohne Ziehen (WCAG 2.5.7) für Maus, Tastatur und Screenreader. Danach bleibt der Fokus am Griff, und eine Statusmeldung nennt die neue Stelle. Gehört eine Zeile zu einem Block, etwa eine Alternative zu ihrer Hauptposition, hat nur die erste Zeile einen Griff und verschiebt alle; die übrigen halten den Platz frei. Gibt es nur eine Zeile oder einen Block, fehlt der Griff. In den Positionen stehen Überschrift und Zwischensumme als eigene Zeilen (`PositionsZeilen`, #2259): Der Griff der Überschrift verschiebt ihre ganze Gruppe und springt über andere Gruppen hinweg; beim Ziehen ist die Gruppe ein Block (`einheiten` in `useSortableList`), so sieht man, was wandert. Die Zwischensumme hat keinen Griff und bleibt das Ende ihrer Gruppe. Gebaut wird mit `useSortableList` (`lib/use-sortable-list.tsx`); dnd-kit steckt nur dort.
 
 ### Symbole
 
@@ -155,6 +166,8 @@ Die Gruppe **Aktionen** ([Suchen](docs/suche.md#aktionen), `lib/aktionen.ts`) st
 ### Kennzahlen
 
 Die Kennzahlenreihe zeigt nur Zahlen, unter dem Wert klein eine Zeile Auskunft. Bei den Quoten der BWA (`BwaKennzahlen.tsx`) sagt sie, was durch was geteilt ist; mit Vergleich steht darüber der Wert im Vergleichszeitraum.
+
+Auf Auswertungen steht das Ergebnis in einem Satz über der Reihe (`.ergebnis-satz`). Einnahmen und Ausgaben stehen netto, die Gewinn-Karte nennt die Bruttosummen, aus denen sie sich ergibt; brutto steht nicht gleichrangig daneben.
 
 Auf der Übersicht steht „Zu erledigen“ vor der Reihe: Fristen der nächsten zwei Wochen zuerst (auch überfällige), die früheste vorn; eine überfällige Frist der Seite Fristen steht mit ihrem Titel und führt zu ihrer Seite, mehrere sind ein Eintrag „n Fristen überfällig“ mit der ältesten und Link auf `/fristen`, dann Warnung vor Hinweis vor Anstehendem; offen stehen die drei dringendsten, der Rest zugeklappt unter „Weitere (n)“. Die Reihe entfällt, solange keine Zahlen da sind (`ohneKennzahlen`). Fehlt „Letzte Voranmeldungen“, nimmt „Letzte Rechnungen“ die ganze Breite (`.uebersicht-listen`).
 
@@ -224,6 +237,8 @@ Der Eyebrow über dem Titel einer Seite in einer Menügruppe ist der Name dieser
 **Pfade:** Ein Weg durch Menü und Bereiche trennt die Stufen mit „›“ wie der Eyebrow, in der Oberfläche ebenso wie in Meldungen, Mails, Exporten, REST-API, MCP und Doku, auch bei Menüs anderer Programme („Einstellungen › Benutzer“ in sevDesk). „→“ steht nur für „wird zu“ („Anfang → Ende des Jahres“).
 
 Ein Fachbegriff, der Orientierung gibt, steht nicht im Eyebrow, sondern in einem Satz unter dem Kopf (`<p className="muted small">`); eine längere Einleitung, die es auf einer Seite schon gibt, bleibt, und der Begriff steht dann in ihrem ersten Satz oder in einem eigenen davor.
+
+Der Titel der Übersicht ist ein Gruß nach Tageszeit mit Vornamen, darunter ein ermutigender Satz in `--muted` (`.begruessung`, `lib/begruessung.ts`). Am Desktop steht der Satz unter dem Kopf und scrollt mit, damit der stehende Kopf nicht höher wird; am Handy steht er im Kopf zwischen Gruß und Knöpfen, weil er sonst unter ihnen stünde. Er ermutigt nur, ohne Zahlen, Fristen oder Mahnungen: Was ansteht, sagt „Zu erledigen“. Im Tab und in der Navigation heißt die Seite „Übersicht“.
 
 Eine leere Liste, die man von Hand füllt, nennt kurz, was hier entsteht:
 
@@ -405,7 +420,7 @@ Der Beleg (`PreviewLayout` mit `file`; Grenzen zum Anheften in `FILE_PREVIEW`, S
 
 ### Gespeichertes PDF
 
-Festgeschriebene Rechnung, Angebot und Beleg zeigen ihr gespeichertes PDF mit `PdfVorschau`: ein Rahmen und darunter **PDF öffnen** in einem eigenen Tab, für Browser, die eingebettet nur die erste Seite zeigen; am Handy nur der Knopf. Meldet der Browser `navigator.pdfViewerEnabled === false`, bliebe der Rahmen leer: Dann steht dort eine Karte mit einem Satz und **PDF öffnen**, und kein Rahmen lädt das PDF. Herunterladen steht im Seitenkopf der Seite, nicht in der Vorschau, beim Beleg als Link im Menü `⋯` (`href` an `ActionMenuItem`); eine neue Seite mit `PdfVorschau` braucht dort also einen Download. Ausnahme ist die Vorschau unter **Zugeordnet** auf der Bankseite (`PreviewDialog` ohne Seitenkopf, #2187): Den Download hat die Seite von Rechnung oder Beleg, auf die der Text der Zuordnung verlinkt.
+Festgeschriebene Rechnung, Angebot und Beleg zeigen ihr gespeichertes PDF mit `PdfVorschau`: ein Rahmen und darunter **PDF öffnen** in einem eigenen Tab, für Browser, die eingebettet nur die erste Seite zeigen; am Handy nur der Knopf. Meldet der Browser `navigator.pdfViewerEnabled === false`, bliebe der Rahmen leer: Dann steht dort eine Karte mit einem Satz und **PDF öffnen**, und kein Rahmen lädt das PDF. Herunterladen steht im Seitenkopf der Seite, nicht in der Vorschau, beim Beleg als Link im Menü `⋯` (`href` an `ActionMenuItem`); eine neue Seite mit `PdfVorschau` braucht dort also einen Download. Ausnahme ist die Vorschau unter **Zugeordnet** auf der Bankseite (`PreviewDialog` ohne Seitenkopf, #2187): Den Download hat die Seite von Rechnung oder Beleg, auf die der Text der Zuordnung verlinkt. Ebenso ohne Download ist das Fenster der Beleg- und Rechnungsliste (`DokumentFenster`, #2253): Dort führt „Zum Beleg“ oder „Zur Rechnung“ auf die Seite.
 
 ## Barrierefreiheit
 

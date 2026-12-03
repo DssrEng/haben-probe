@@ -17,6 +17,7 @@ import {
 import { asc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { kleinunternehmerHistory, lastDayOfMonth, loadCompany, type Company } from "../stammdaten/index.ts";
+import { loadCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
@@ -175,6 +176,7 @@ export async function createAsset(actor: string, input: AssetInput): Promise<Ass
 export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
   // Anlagekonto und Umsatzsteuer auf die Privatnutzung nach den Firmendaten in derselben Transaktion
   const company = await loadCompany(tx);
+  await loadCostCenterCodes(tx, input);
   const values = {
     ...input,
     ...methodValues(input.method, input),
@@ -207,6 +209,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
 
     const next: Asset = {
       ...asset,
+      ...(await updatedCostCenters(tx, asset, input, booked)),
       name: input.name,
       note: input.note ?? asset.note,
     };
@@ -252,9 +255,6 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       }
       next.specialDepreciation = amounts;
     }
-    if (next.specialDepreciation.some(({ amount }) => amount > 0) && isKapitalgesellschaft(company.rechtsform)) {
-      throw new AssetUserError("Sonder-AfA ist nur für Einzelunternehmen verfügbar.");
-    }
     const iab = (await iabHerabsetzungen([id], tx)).get(id);
     if (iab !== undefined && iabAbgangZuFrueh(next.acquisitionDate, next.disposalDate)) {
       throw new AssetUserError("Nimm vor einem Abgang innerhalb der Nutzungsfrist zuerst die IAB-Zuordnung zurück.");
@@ -265,10 +265,10 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     if (next.specialDepreciation.length > 0) {
       try {
         const taxSchedule = depreciationSchedule({
-          ...scheduleInput(next, isKapitalgesellschaft(company.rechtsform) ? 0 : iab),
+          ...scheduleInput(next, iab),
           specialDepreciation: next.specialDepreciation,
         });
-        if (next.openingDate && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
+        if (next.openingDate && !isKapitalgesellschaft(company.rechtsform) && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
           throw new AssetUserError("Der übernommene Buchwert muss zum steuerlichen Plan einschließlich der bisherigen Sonder-AfA passen.");
         }
       } catch (error) {
@@ -291,6 +291,15 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       .returning();
     return updated!;
   });
+}
+
+async function updatedCostCenters(tx: Tx, asset: Asset, input: CostCenterAssignment, booked: boolean): Promise<CostCenterAssignment> {
+  const { kost1Id = asset.kost1Id, kost2Id = asset.kost2Id } = input;
+  if (kost1Id === asset.kost1Id && kost2Id === asset.kost2Id) return {};
+  if (booked) throw new AssetUserError("Für die Anlage ist schon gebucht; die Kostenstelle lässt sich nicht mehr ändern.");
+  const zuordnung = { kost1Id, kost2Id };
+  await loadCostCenterCodes(tx, zuordnung, { previous: asset });
+  return zuordnung;
 }
 
 /**

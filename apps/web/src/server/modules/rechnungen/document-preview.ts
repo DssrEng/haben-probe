@@ -43,6 +43,7 @@ import {
   customLayoutFor,
   mitEingebautemLayout,
   customLayoutJob,
+  fontsForRender,
   dataForVersion,
   ansprechpartnerSnapshot,
   contactPersonProblem,
@@ -56,6 +57,7 @@ import {
 import { deductedRefs } from "./advance-deductions.ts";
 import { buyerFrom, draftSeller, lineLayoutOf } from "./invoice-document.ts";
 import { directDebitFor } from "./lastschrift.ts";
+import { deliveryAddressSchema, documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema } from "./order-references.ts";
 import { quoteCalculation } from "./quotes.ts";
 import { outgoingTaxColumns, outgoingTaxDetailsSchema } from "./tax-details.ts";
@@ -88,6 +90,8 @@ export const documentPreviewSchema = z.object({
   /** Gewähltes Zahlungskonto (#1887); null = Standard aus den Firmendaten */
   bankverbindungId: z.uuid().nullable().default(null),
   ...referenceFieldsSchema,
+  // Unfertige Lieferanschrift beim Tippen: Die Vorschau zeigt sie erst, wenn sie vollständig ist
+  deliveryAddress: deliveryAddressSchema.nullable().catch(null).default(null),
   lines: z
     .array(
       z.object({
@@ -117,6 +121,7 @@ export const documentPreviewSchema = z.object({
   intro: z.string().max(4000),
   note: z.string().max(4000),
   propertyRetention: z.boolean().default(false),
+  groupedNumbering: z.boolean().default(false),
   taxTreatment: z.enum(TAX_TREATMENT_KEYS),
   exemptionReason: z.string().max(600),
   // Unfertige Ortsangaben beim Tippen blockieren die reine Vorschau nicht; gespeichert wird hier nichts.
@@ -220,6 +225,7 @@ function invoiceDocument(
     ...(input.intro ? { intro: input.intro } : {}),
     ...(input.note ? { note: input.note } : {}),
     ...(input.propertyRetention ? { propertyRetention: true } : {}),
+    ...(input.groupedNumbering ? { groupedNumbering: true } : {}),
     ...(treatment !== "regulaer" ? { taxTreatment: treatment } : {}),
     ...(input.priceMode === "brutto" ? { priceMode: input.priceMode } : {}),
     ...(exemptionReason ? { exemptionReason } : {}),
@@ -227,6 +233,7 @@ function invoiceDocument(
     ...(input.variant ? { variant: input.variant } : {}),
     ...(deducted.length > 0 ? { deducted } : {}),
     ...documentReferences(referenceColumns(input)),
+    ...documentDeliveryAddress(input),
     ...(directDebit ? { directDebit } : {}),
     ...(input.kind === "rechnung" && input.paidPayment ? { paidPayment: input.paidPayment } : {}),
   };
@@ -267,9 +274,11 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
     ...(input.intro ? { intro: input.intro } : {}),
     ...(input.note ? { note: input.note } : {}),
     ...documentReferences(referenceColumns(input)),
+    ...documentDeliveryAddress(input),
     ...(input.taxTreatment !== "regulaer" ? { taxTreatment: input.taxTreatment } : {}),
     ...(exemptionReason ? { exemptionReason } : {}),
     ...(input.priceMode === "brutto" ? { priceMode: input.priceMode } : {}),
+    ...(input.groupedNumbering ? { groupedNumbering: true } : {}),
     language: input.language,
   };
 }
@@ -329,11 +338,13 @@ export async function renderPreview(
 ): Promise<DocumentPreview> {
   const layout = await customLayoutFor(type);
   const job = layout
-    ? await customLayoutJob(layout, dataForVersion(layout.schemaVersion, templateInputs(sheet, letterhead)), letterhead)
+    ? await customLayoutJob(layout, dataForVersion(layout.schemaVersion, templateInputs(sheet, letterhead)), letterhead, await fontsForRender())
     : renderJob(template === "mahnung.typ" ? "mahnung" : "beleg", sheet, await mitEingebautemLayout(type, letterhead, layoutOptions));
   try {
     const renderer = layout ? await rendererFor(layout) : layoutRenderer;
-    return { ...(await renderer.render(job)), text: text() };
+    const sheet = await renderer.render(job);
+    // Fehlende Schriften zählen nur bei eigenen Layouts (#1376); die eingebauten bringen ihre Schriften mit
+    return { ...sheet, missingFonts: layout ? sheet.missingFonts : [], text: text() };
   } catch (error) {
     if (layout) throw new DocumentPreviewError(`Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}`);
     throw new DocumentPreviewError(

@@ -138,8 +138,10 @@ const common = {
 };
 
 const line = z.strictObject({
-  heading: text("Überschrift über der Position, als eigene Zeile davor; fehlt ohne").optional(),
-  pos: text("Positionsnummer"),
+  heading: text(
+    "Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne",
+  ).optional(),
+  pos: text("Positionsnummer, gegliedert nummeriert z. B. „2.1“"),
   itemNumber: text("Artikelnummer; leer ohne"),
   description: text("Bezeichnung"),
   detail: text("Text zur Position ohne Auszeichnungszeichen; null ohne").nullable(),
@@ -166,6 +168,13 @@ const line = z.strictObject({
     .optional()
     .describe("Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein"),
 });
+
+/** Abweichende Lieferanschrift (#913); steht außerdem als Zeile in meta, ein Layout braucht sie nur für einen eigenen Block */
+const lieferanschrift = z
+  .strictObject({ label: text("Beschriftung, z. B. „Lieferanschrift“"), lines: z.array(z.string()).describe("Name und Anschrift, je Zeile ein Eintrag") })
+  .nullable()
+  .optional()
+  .describe("Lieferanschrift, wenn sie von der des Empfängers abweicht, sonst null oder fehlt; steht auch als Zeile in meta (Gruppe „referenz“)");
 
 const totalsBlock = z
   .strictObject({
@@ -207,6 +216,7 @@ export const belegDatenSchema = z
         ).optional(),
       })
       .describe("Beschriftungen in der Sprache des Belegs"),
+    deliveryAddress: lieferanschrift,
     itemNumbers: flag("Spalte Artikelnummer zeigen"),
     hideVatColumn: flag("Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein").optional(),
     lines: z.array(line).describe("Positionen"),

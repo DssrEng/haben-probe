@@ -7,6 +7,7 @@ import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
 import { type LineState, linesInLanguage, toLineState } from "../lib/editor-lines.ts";
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
 import type { ArticlePrefill } from "./ArticleForm.tsx";
+import { deliveryValues } from "./DeliveryAddressFields.tsx";
 import { orderReferenceValues } from "./OrderReferenceFields.tsx";
 import { toPlanRows } from "./PaymentPlanFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
@@ -72,6 +73,13 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     setDirty(true);
   }
 
+  // Gegliederte Positionsnummern 1, 2.1, 2.2 (#2259), bei Rechnung und Angebot
+  const [groupedNumbering, setGroupedNumberingState] = useState(initial.groupedNumbering ?? false);
+  function setGroupedNumbering(on: boolean) {
+    setGroupedNumberingState(on);
+    setDirty(true);
+  }
+
   return {
     ...editorProps(props),
     ...kopf,
@@ -104,6 +112,8 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     updateLine,
     arbeitskostenAusweisen,
     setArbeitskostenAusweisen,
+    groupedNumbering,
+    setGroupedNumbering,
   };
 }
 
@@ -196,6 +206,7 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"]) {
   const [format, setFormat] = useState(initial.format);
   const [intro, setIntro] = useState(initial.intro ?? "");
   const [references, setReferences] = useState(() => orderReferenceValues(initial));
+  const [delivery, setDelivery] = useState(() => deliveryValues(initial.deliveryAddress));
   const [note, setNote] = useState(initial.note);
   const [propertyRetention, setPropertyRetention] = useState(initial.propertyRetention ?? false);
   return {
@@ -225,6 +236,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"]) {
     setIntro,
     references,
     setReferences,
+    delivery,
+    setDelivery,
     note,
     setNote,
     propertyRetention,

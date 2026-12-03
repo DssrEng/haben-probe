@@ -20,6 +20,7 @@ Einleitung, Texte zu Positionen und Hinweis unterstützen [fett, kursiv, unterst
 - **Gültig bis**, vorbelegt mit 30 Tagen
 - optional der geplante Leistungszeitraum
 - optional **Bestellnummer**, **Eigene Auftragsnummer** und **Lieferscheinnummer**; sie stehen im Kopfblock des PDFs und gehen in die Rechnung aus dem Angebot über ([wie bei der Rechnung](rechnungen.md#bestellnummer-auftrag-und-lieferschein))
+- optional eine abweichende **Lieferanschrift**; sie steht im PDF und geht in Auftragsbestätigung, Lieferschein und die Rechnung aus dem Angebot über ([wie bei der Rechnung](rechnungen.md#lieferanschrift))
 - Umsatzsteuer: dieselbe Auswahl und ausdrückliche Zuordnung wie bei der [Rechnung](rechnungen.md#umsatzsteuer-auf-der-rechnung), auch eine eigene §-4-Befreiung neben § 19 oder ein geklärter ausländischer Leistungsort. Die Rechnung übernimmt die gespeicherte Zuordnung.
 - Sprache, vorbelegt vom Kunden (siehe [Rechnungen auf Englisch](rechnungen.md#rechnungen-auf-englisch))
 - mit weiteren Zahlungskonten das **Zahlungskonto**, vorbelegt mit dem bevorzugten des Kunden; die Rechnung aus dem Angebot übernimmt es ([Zahlungskonto](rechnungen-zahlung.md#zahlungskonto))
@@ -35,7 +36,7 @@ Einleitung, Texte zu Positionen und Hinweis unterstützen [fett, kursiv, unterst
 
 **Vorschau** im Kopf zeigt das Angebot, von rechts über das Formular oder neben ihm angeheftet ([wie bei der Rechnung](rechnungen.md#vorschau)). Der Entwurf lässt sich beliebig speichern, ändern und löschen. **Kopieren** speichert, was noch nicht gespeichert ist, und legt daraus einen neuen Entwurf an, mit denselben Angaben wie beim Kopieren eines festgeschriebenen Angebots (unten); so lässt sich ein Entwurf als Vorlage für ähnliche Angebote aufheben, dann erst kopieren und in der Kopie ändern. **Entwurf als PDF** lädt ihn als PDF aus der Vorlage des festgeschriebenen Angebots, mit „ENTWURF“ über jeder Seite und statt der Nummer, ohne eine Nummer zu vergeben ([wie bei der Rechnung](rechnungen.md#entwurf-als-pdf)).
 
-Überschriften, Zwischensummen und ausgeblendete Preise setzt du wie in der [Rechnung](rechnungen.md#überschriften-zwischensummen-und-paketpreise) über das Menü `⋯` der Position. Ein Angebot hat kein XML, ein ausgeblendeter Preis steht dort also nirgends. Zwischensummen zählen wie die Angebotssumme ohne optionale und alternative Positionen.
+Überschriften, Zwischensummen und ausgeblendete Preise setzt du wie in der [Rechnung](rechnungen.md#überschriften-zwischensummen-und-paketpreise) über das Menü `⋯` der Position. Ein Angebot hat kein XML, ein ausgeblendeter Preis steht dort also nirgends. Zwischensummen zählen wie die Angebotssumme ohne optionale und alternative Positionen. Eine Überschrift an einer Alternative beginnt keine Gruppe: Die Alternative gehört zur Gruppe ihrer Hauptposition (2.1a).
 
 ### Optionale und alternative Positionen
 
@@ -95,7 +96,7 @@ Mit dem Festschreiben sind die Anhänge zusammen mit dem Angebot gesperrt: Die D
 
 Gebucht wird nichts: Ein Angebot ist kein Geschäftsvorfall.
 
-Ein festgeschriebenes Angebot ändert sich nicht mehr, so wie eine Rechnung. Für eine geänderte Fassung legt **Kopieren** einen neuen Entwurf an, mit Kunde, Ansprechpartner (solange aktiv), Einleitung, Positionen (samt Art, Text, Artikelnummer, Rabatt, Kennzeichen für § 35a EStG, Überschrift, Zwischensumme und ausgeblendetem Preis), Hinweis, Bestell-, Auftrags- und Lieferscheinnummer, Umsatzsteuer, Preismodus, Sprache, Gesamtrabatt, Zahlungsplan und [Anhängen](#anhänge); im neuen Entwurf lassen sich die Anhänge wieder ändern. Datum und Gültigkeit sind dabei neu, die Dauer der Gültigkeit bleibt gleich; der Leistungszeitraum bleibt leer.
+Ein festgeschriebenes Angebot ändert sich nicht mehr, so wie eine Rechnung. Für eine geänderte Fassung legt **Kopieren** einen neuen Entwurf an, mit Kunde, Ansprechpartner (solange aktiv), Einleitung, Positionen (samt Art, Text, Artikelnummer, Rabatt, Kennzeichen für § 35a EStG, Überschrift, Zwischensumme und ausgeblendetem Preis) und dem Haken zum Nummerieren nach Überschriften, Hinweis, Bestell-, Auftrags- und Lieferscheinnummer, abweichende Lieferanschrift, Umsatzsteuer, Preismodus, Sprache, Gesamtrabatt, Zahlungsplan und [Anhängen](#anhänge); im neuen Entwurf lassen sich die Anhänge wieder ändern. Datum und Gültigkeit sind dabei neu, die Dauer der Gültigkeit bleibt gleich; der Leistungszeitraum bleibt leer.
 
 ## Per E-Mail senden
 
@@ -134,7 +135,7 @@ Vor dem Festschreiben passt du den Entwurf an, etwa die tatsächlich geleisteten
 
 Jedes Angebot lässt sich nur einmal abrechnen. Löschst du den Rechnungsentwurf, kannst du das Angebot wieder abrechnen. Ein abgelehntes Angebot rechnet Haben nicht ab; mit **Antwort zurücknehmen** setzt du es wieder auf offen.
 
-Eine Auftragsverwaltung oder ein eigenes Skript liest Angebote samt Antwort des Kunden und Rechnung über die [REST-API](api.md#angebote), angemeldet mit einem API-Token, das das Recht „Angebote und Entwürfe lesen“ (`angebote:lesen`) hat. Mit dem Recht „Angebote lesen, Entwürfe anlegen, ändern und löschen“ (`angebote:entwuerfe`) legt sie auch [Entwürfe](api.md#angebotsentwürfe) an; festgeschrieben und versendet wird in Haben.
+Eine Auftragsverwaltung oder ein eigenes Skript liest Angebote samt Antwort des Kunden und Rechnung über die [REST-API](api.md#angebote), angemeldet mit einem API-Token, das das Recht „Angebote und Entwürfe lesen“ (`angebote:lesen`) hat. Mit dem Recht „Angebote lesen, Entwürfe anlegen, ändern und löschen“ (`angebote:entwuerfe`) legt sie auch [Entwürfe](api.md#angebotsentwürfe) an, mit „Rechnungen lesen, Entwürfe anlegen, ändern und löschen“ (`rechnungen:entwuerfe`) aus einem festgeschriebenen Angebot einen [Rechnungsentwurf](api.md#rechnung-aus-einem-angebot). Festgeschrieben und versendet wird in Haben, ein bereits bezahlter Rechnungsentwurf einer freigegebenen Quelle auch über die API ([Festschreiben und versenden](api.md#festschreiben-und-versenden)).
 
 ### In Abschlägen abrechnen
 
