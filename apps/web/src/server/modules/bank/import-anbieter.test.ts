@@ -69,4 +69,9 @@ describe.skipIf(!testDatabaseUrl)("Import: Export passt zum Zahlungsdienstleiste
     // Für „sonstige“ gibt es keinen eigenen Export; wer so ein Konto vor einem eigenen Anbieter angelegt hat, bleibt importfähig
     expect(await bank.importStatement(actor, datei(ETSY, "etsy.csv"), sonstige.id)).toMatchObject({ added: 1 });
   }, 30_000);
+
+  it("meldet KontoWaehlenError bei falschem Anbieter, damit der Dialog nach dem Konto fragt", async () => {
+    const paypal = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+    await expect(bank.importStatement(actor, datei(SHOPIFY, "shopify.csv"), paypal.id)).rejects.toBeInstanceOf(bank.KontoWaehlenError);
+  }, 30_000);
 });
