@@ -1727,9 +1727,11 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   const kategorie = page.getByLabel("Kategorie");
   await kategorie.click();
   // Alle Kategorien eines Belegs, in Gruppen geordnet; jeder Eintrag nennt seine Gruppe. Miete und Leasing von Geräten
-  // stehen neben der Miete für Geschäftsräume (#2363)
+  // stehen neben der Miete für Geschäftsräume (#2363). Dazu im Einzelunternehmen „Privatentnahme“ für eine ganz private
+  // Position, als letzte Gruppe
   const liste = kategorie.locator("xpath=..").getByRole("option");
-  await expect(liste).toHaveCount(37);
+  await expect(liste).toHaveCount(38);
+  await expect(liste.last()).toContainText(/^Privatentnahme \([0-9]{4}\)Privat$/);
   await expect(liste.filter({ hasText: "Fahrzeug" })).toHaveCount(6);
   await expect(liste.filter({ hasText: "Räume und Ausstattung" })).toHaveText([
     /Miete für Geschäftsräume/,
