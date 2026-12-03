@@ -361,4 +361,23 @@ describe.skipIf(!testDatabaseUrl)("Lexoffice-Übernahme (Postgres)", () => {
       lieferanschriften: [{ name: "Musterbau GmbH", adresszusatz: "Tor 3", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE", vorgabe: false }],
     });
   });
+
+  it("übernimmt nur Lieferadressen, die als Lieferanschrift gültig sind, und höchstens 50 (#913)", async () => {
+    // Lexware Office gibt keine Form der PLZ vor; eine ungültige ließe sonst jedes Speichern der Liste und die Übernahme scheitern
+    const lager = (i: number) => ({ street: `Lagerweg ${i}`, zip: "80331", city: "München", countryCode: "DE" });
+    const kunde = {
+      id: "a1b2c3d4-0000-4000-8000-000000000914",
+      roles: { customer: { number: 10914 } },
+      company: { name: "Baustoffe Süd GmbH" },
+      addresses: {
+        billing: [{ street: "Hauptstr. 1", zip: "10115", city: "Berlin", countryCode: "DE" }],
+        shipping: [{ street: "Kurzweg 1", zip: "8033", city: "München", countryCode: "DE" }, ...Array.from({ length: 51 }, (_, i) => lager(i + 1))],
+      },
+    };
+    installFakeApi({ contacts: [kunde] });
+    await lexoffice.startImport(actor, { wait: true });
+    const [contact] = await sql`select lieferanschriften from contacts where lexoffice_id = ${kunde.id}`;
+    const strassen = (contact!.lieferanschriften as { strasse: string }[]).map((a) => a.strasse);
+    expect(strassen).toEqual(Array.from({ length: 50 }, (_, i) => `Lagerweg ${i + 1}`));
+  });
 });
