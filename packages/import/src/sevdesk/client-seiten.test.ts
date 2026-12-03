@@ -107,4 +107,23 @@ describe("SevdeskClient: Seiten bei gleichem Sortierwert", () => {
     const client = new SevdeskClient({ apiKey: "token", fetch: fetchFn, minIntervalMs: 0, sleep: async () => {} });
     expect(new Set(await ids(client.vouchers())).size).toBe(151);
   });
+
+  it("wechselt auf weitere Seitengrößen (999), wenn auch 1000 an der Seitengrenze verliert", async () => {
+    const alle = Array.from({ length: 1500 }, (_, i) => ({ id: String(i + 1) }));
+    const limits: number[] = [];
+    const fetchFn = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const offset = Number(url.searchParams.get("offset"));
+      const limit = Number(url.searchParams.get("limit"));
+      limits.push(limit);
+      // Sowohl bei limit=100 (Seite 10) als auch bei limit=1000 (Seite 1) liegt Nr. 1000 an der Seitengrenze und fällt raus
+      const seite = alle.slice(offset, offset + limit).map((v) => ((limit === 100 || limit === 1000) && v.id === "1000" ? alle[1000]! : v));
+      return json({ objects: seite, total: alle.length });
+    }) as typeof fetch;
+    const client = new SevdeskClient({ apiKey: "token", fetch: fetchFn, minIntervalMs: 0, sleep: async () => {} });
+    const gefunden = await ids(client.vouchers());
+    expect(gefunden).toHaveLength(1500);
+    expect(gefunden).toContain("1000");
+    expect(limits).toContain(999);
+  });
 });
