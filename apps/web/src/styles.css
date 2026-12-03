@@ -82,6 +82,8 @@
   --warn-dot: #b45309;
   --info-ink: #1d4e89;
   --info-soft: #e6eef8;
+  /* Verbindungslinie des Vorschlags unter einer Position (#1975), wie --line-strong bei „davon privat“ */
+  --info-line: #b9cde3;
   --danger-ink: #9b1c1c;
   --danger-soft: #fbe4e4;
   --sans: "IBM Plex Sans", system-ui, sans-serif;
@@ -152,7 +154,7 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
   --warn-ink: #f0bd8c; --warn-soft: #30241a; --warn-dot: #e08a3c;
   --ausgelesen-soft: #2a2614;
   --ausgelesen-line: #9c8a45;
-  --info-ink: #a3c4ee; --info-soft: #1a2536;
+  --info-ink: #a3c4ee; --info-soft: #1a2536; --info-line: #34507a;
   --danger-ink: #f2a8a8; --danger-soft: #371d1e;
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
 }
@@ -1558,10 +1560,11 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Die Liste der Kategorien braucht mehr Breite als die Spalte, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
 .position-kategorie .combobox-popup { min-width: 280px; }
 /* Unterzeile „davon privat“ (#1975): eingerückt unter ihrer Position, Prozentfeld (96 px) rechts in der Spalte der
-   Beschreibung, die Entnahme in der Spalte des Betrags, „wie oben“ beim Satz. Die Linie in --line zeigt die Zugehörigkeit,
-   keine Markierung */
+   Beschreibung, die Entnahme in der Spalte des Betrags, „wie oben“ beim Satz. Die Linie vorn verbindet sie mit ihrer
+   Position wie im Entwurf; sie ist keine Markierung für aktiv oder gewählt */
 .position-anteil { align-items: center; min-height: var(--control-h); }
-.position-anteil > .position-kategorie { padding-left: 24px; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+/* Spezifisch genug für die schmalen Raster, die den Abstand links an den Zellen auf 0 setzen */
+.positionen .position-row.position-anteil > .anteil-name { margin-left: 8px; padding-left: 16px; border-left: 2px solid var(--line-strong); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
 .anteil-name > .small { white-space: nowrap; }
 .anteil-mitte { display: flex; justify-content: flex-end; min-width: 0; }
 .prozent-feld { position: relative; flex: 0 0 96px; }
@@ -1569,9 +1572,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .prozent-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .anteil-betrag { padding: 0 12px; font-variant-numeric: tabular-nums; text-align: right; }
 /* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */
-.position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px var(--position-einzug); padding: 4px 0 4px 24px; }
-.positionen:not(.mit-griff) .position-vorschlag { margin-left: 0; }
-.position-vorschlag > svg { flex-shrink: 0; color: var(--muted); }
+.position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px calc(var(--position-einzug) + 8px); padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
+.positionen:not(.mit-griff) .position-vorschlag { margin-left: 8px; }
+.position-vorschlag > svg { flex-shrink: 0; color: var(--info-ink); }
 .position-vorschlag-text { flex: 1 1 160px; }
 .position-vorschlag-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .position-vorschlag-knoepfe > .btn { white-space: nowrap; }

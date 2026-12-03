@@ -1670,6 +1670,15 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
         satz.append(hinweis);
       });
       expect(Math.round(mitte(await muell.boundingBox()) - mitte(await erste.locator(nachbar).boundingBox())), `Mülleimer mit Hinweis ${name}`).toBe(0);
+      // Die Linie vorn verbindet „davon privat“ mit der Position: 8 px rechts vom Beginn der Kategorie, in jeder Breite
+      if ((await seite.locator(".position-anteil").count()) > 0) {
+        const abstand = await seite.locator(".position-anteil").first().evaluate((zeile) => {
+          const name = zeile.querySelector(".anteil-name") as HTMLElement;
+          const kategorie = zeile.closest(".sortable-block")?.querySelector(".position-row:not(.position-anteil) > .position-kategorie") as HTMLElement;
+          return { links: Math.round(name.getBoundingClientRect().left - kategorie.getBoundingClientRect().left), linie: getComputedStyle(name).borderLeftWidth };
+        });
+        expect(abstand, `Linie ${name}`).toEqual({ links: 8, linie: "2px" });
+      }
       await context.close();
     }
   }
