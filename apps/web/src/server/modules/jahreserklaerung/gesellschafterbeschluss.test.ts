@@ -154,6 +154,33 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     expect(found).toContainEqual(expect.objectContaining({ tabelle: "shareholder_resolutions", art: "siegel" }));
     expect(await sql`select id from annual_submissions`).toHaveLength(0);
   });
+  it.each([
+    ["SKR03", "ist", "4900", "0730"],
+    ["SKR04", "soll", "6300", "3510"],
+  ] as const)("%s/%s: weist die Bilanzsumme einschließlich des nicht gedeckten Fehlbetrags aus", async (kr, art, aufwand, gegenkonto) => {
+    await setup(kr, art);
+    await manual.createManualEntry(
+      "test-user",
+      {
+        kind: "umbuchung",
+        date: "2025-12-31",
+        description: "Zusätzlicher Verlust über das Eigenkapital hinaus",
+        lines: [
+          { account: aufwand, debit: 3000000, credit: 0 },
+          { account: gegenkonto, debit: 0, credit: 3000000 },
+        ],
+      },
+      heute,
+    );
+    await erstellen();
+    // 22.500 € Vermögen + 8.500 € ungedeckter Fehlbetrag = 31.000 € Bilanzsumme (§ 268 Abs. 3 HGB).
+    expect((await mod.beschlussStand(2025)).vorlagen[0]!.snapshot).toMatchObject({
+      bilanzsumme: 3100000,
+      ergebnisvortrag: -250000,
+      jahresergebnis: -3100000,
+      neuerVortrag: -3350000,
+    });
+  });
   it("sperrt offene Jahre und nicht bestätigte Eingaben ohne neue Daten", async () => {
     await setup();
     await expect(mod.erstelleBeschluss("test-user", eingabe, heute)).rejects.toThrow(/zuerst ab/);

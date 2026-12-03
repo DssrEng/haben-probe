@@ -1,4 +1,4 @@
-import { beschlussErgebnis, type Gesellschafterbeschluss } from "@haben/core";
+import { bilanzsumme, beschlussErgebnis, type Gesellschafterbeschluss } from "@haben/core";
 import { buildGesellschafterbeschlussPdf } from "@haben/dokumente";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -110,7 +110,7 @@ export async function erstelleBeschluss(actor: string, raw: z.input<typeof besch
       fassungDatum: input.fassungDatum,
       fassungBezeichnung: input.fassungBezeichnung,
       abschlussPruefwert: geschlossen.digest,
-      bilanzsumme: abschluss.report.aktiva,
+      bilanzsumme: bilanzsumme(abschluss.report),
       ...beschlussErgebnis(abschluss.report, abschluss.kontenrahmen),
     };
     if (Object.values(snapshot.firma).some((s) => !s.trim()))

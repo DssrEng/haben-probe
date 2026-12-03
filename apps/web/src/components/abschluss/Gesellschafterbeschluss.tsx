@@ -92,7 +92,7 @@ function BeschlussForm({ year, today, stand, report, kontenrahmen, onClose }: Pr
         <BeschlussFelder werte={werte} setWerte={setWerte} error={error} min={min} today={today} />
         <p className="small">
           Die bezeichnete Fassung ist der vollständige Jahresabschluss. Das Protokoll enthält dessen Eckwerte; es ersetzt Bilanz, GuV und ergänzende Angaben
-          nicht.
+          nicht. Prüfe auch, dass der Gesellschaftsvertrag den vollständigen Ergebnisvortrag erlaubt (§ 29 Abs. 2 GmbHG).
         </p>
         <dl className="facts" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
           <dt>Bisheriger Gewinn-/Verlustvortrag</dt>
