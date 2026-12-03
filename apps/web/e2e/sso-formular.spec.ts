@@ -13,7 +13,7 @@ const writes = (page: Page) => {
   return requests;
 };
 
-async function providerControl(page: Page, data: { auto?: boolean; hold?: boolean; failNext?: boolean }) {
+async function providerControl(page: Page, data: { auto?: boolean; hold?: boolean; failNext?: boolean; unreachable?: boolean }) {
   const response = await page.request.post(`${ISSUER}/__test/control`, { data });
   expect(response.ok()).toBe(true);
 }
@@ -97,6 +97,14 @@ async function openTokenForm(page: Page) {
   return page.getByRole("region", { name: "API-Tokens", exact: true });
 }
 
+async function prepareToken(page: Page) {
+  const card = await openTokenForm(page);
+  const marker = `SSO-TOKEN-${identities}`;
+  await card.getByLabel("Name", { exact: true }).fill(marker);
+  await card.locator('input[name="scopes"][value="kontakte:lesen"]').check();
+  return { card, marker };
+}
+
 test("Beleg: gehaltene Anbieter-Autorisierung schreibt nichts, Freigabe wiederholt genau einmal ohne Interaktion", async ({ page, browser }) => {
   const marker = `SSO-BELEG-${identities}`;
   await page.goto("/belege", { waitUntil: "networkidle" });
@@ -157,15 +165,14 @@ test("Beleg: gehaltene Anbieter-Autorisierung schreibt nichts, Freigabe wiederho
   expect(await sql`select id from audit_log where table_name = 'documents' and new_value->>'invoice_number' = ${marker}`).toHaveLength(1);
 });
 
-test("Rechnungsentwurf: erforderliche Interaktion bleibt im Popup, automatische Wiederholung navigiert nicht", async ({ page }) => {
+test("Rechnungsentwurf: bestehende Anbieter-Anmeldung erneuert ohne Interaktion und navigiert nicht", async ({ page }) => {
   await createInvoiceDraft(page);
   const marker = `SSO-RECHNUNG-${identities}`;
   const description = page.getByLabel("Beschreibung Position 1");
   await description.fill(marker);
   const url = page.url();
   await expireSession();
-  // Keine verwendbare automatische Anbieter-Sitzung: Das Formular erscheint nach der Freigabe im Popup.
-  await providerControl(page, { auto: false, hold: true });
+  await providerControl(page, { hold: true });
   const beforeAudit = await auditSeq();
   const attempts = writes(page);
   const popupPromise = page.waitForEvent("popup");
@@ -175,9 +182,7 @@ test("Rechnungsentwurf: erforderliche Interaktion bleibt im Popup, automatische 
   expect(page.url()).toBe(url);
   expect(await auditSeq()).toBe(beforeAudit);
   await releaseProvider(page);
-  await expect(popup.getByRole("heading", { name: "Testanbieter" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Testanbieter" })).toHaveCount(0);
-  await providerLogin(popup, email, "haben-inhaber");
+  await expect(popup).toBeClosed();
   await expect(status(page)).not.toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Entwurf gespeichert." })).toBeVisible();
   expect(page.url()).toBe(url);
@@ -187,11 +192,55 @@ test("Rechnungsentwurf: erforderliche Interaktion bleibt im Popup, automatische 
   expect(await sql`select id from audit_log where table_name = 'invoice_lines' and new_value->>'description' = ${marker}`).toHaveLength(1);
 });
 
+test("Token: bestehende Anbieter-Anmeldung erneuert ohne Interaktion und legt genau ein Token an", async ({ page }) => {
+  const { card, marker } = await prepareToken(page);
+  const url = page.url();
+  await expireSession();
+  await providerControl(page, { hold: true });
+  const beforeAudit = await auditSeq();
+  const attempts = writes(page);
+  const popupPromise = page.waitForEvent("popup");
+  await card.getByRole("button", { name: "Token anlegen", exact: true }).click();
+  const popup = await popupPromise;
+  await expectHeld(page);
+  expect(attempts).toHaveLength(1);
+  expect(await auditSeq()).toBe(beforeAudit);
+  expect(await sql`select id from mcp_tokens where name = ${marker}`).toHaveLength(0);
+  await expect(card.getByLabel("Name", { exact: true })).toHaveValue(marker);
+  await releaseProvider(page);
+  await expect(popup).toBeClosed();
+  await expect(card.getByLabel(`Token für „${marker}“ (wird nur jetzt angezeigt)`)).toBeVisible();
+  expect(page.url()).toBe(url);
+  expect(attempts).toHaveLength(2);
+  const [token] = await sql`select id from mcp_tokens where name = ${marker}`;
+  expect(token).toBeDefined();
+  expect(await sql`select id from token_events where token_id = ${token!.id}`).toHaveLength(1);
+});
+
+test("Token: nicht erreichbarer Anbieter erhält das Formular und wiederholt nicht", async ({ page }) => {
+  const { card, marker } = await prepareToken(page);
+  await expireSession();
+  await providerControl(page, { unreachable: true });
+  const attempts = writes(page);
+  const popupPromise = page.waitForEvent("popup");
+  await card.getByRole("button", { name: "Token anlegen", exact: true }).click();
+  const popup = await popupPromise;
+  await expect(status(page).getByRole("button", { name: "Abbrechen", exact: true })).toBeVisible();
+  expect(attempts).toHaveLength(1);
+  expect(await sql`select id from mcp_tokens where name = ${marker}`).toHaveLength(0);
+  await expect(card.getByLabel("Name", { exact: true })).toHaveValue(marker);
+  await status(page).getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(popup).toBeClosed();
+  await abgearbeitet(page);
+  await expect(status(page).getByRole("button", { name: "Anmeldung erneuern", exact: true })).toBeVisible();
+  expect(attempts).toHaveLength(1);
+  expect(await sql`select id from mcp_tokens where name = ${marker}`).toHaveLength(0);
+  await expect(card.getByLabel("Name", { exact: true })).toHaveValue(marker);
+  expect(page.context().pages()).toHaveLength(1);
+});
+
 test("Token: Abbrechen über den Haben-Status verwirft nur die Wiederholung und erhält das Formular", async ({ page }) => {
-  const card = await openTokenForm(page);
-  const marker = `SSO-TOKEN-${identities}`;
-  await card.getByLabel("Name", { exact: true }).fill(marker);
-  await card.locator('input[name="scopes"][value="kontakte:lesen"]').check();
+  const { card, marker } = await prepareToken(page);
   await expireSession();
   await providerControl(page, { hold: true });
   const beforeAudit = await auditSeq();
@@ -211,10 +260,7 @@ test("Token: Abbrechen über den Haben-Status verwirft nur die Wiederholung und 
 });
 
 test("Token: blockiertes Popup erneuert erst auf ausdrücklichen Klick und sendet erst die Originalaktion erneut", async ({ page }) => {
-  const card = await openTokenForm(page);
-  const marker = `SSO-TOKEN-${identities}`;
-  await card.getByLabel("Name", { exact: true }).fill(marker);
-  await card.locator('input[name="scopes"][value="kontakte:lesen"]').check();
+  const { card, marker } = await prepareToken(page);
   await expireSession();
   await page.evaluate(() => {
     const w = window as Window & { originalOpen?: typeof window.open };
@@ -248,10 +294,7 @@ test("Token: blockiertes Popup erneuert erst auf ausdrücklichen Klick und sende
 });
 
 test("Token: Anbieterstart schlägt fehl; nur erneuern, ausdrücklich erneut absenden", async ({ page }) => {
-  const card = await openTokenForm(page);
-  const marker = `SSO-TOKEN-${identities}`;
-  await card.getByLabel("Name", { exact: true }).fill(marker);
-  await card.locator('input[name="scopes"][value="kontakte:lesen"]').check();
+  const { card, marker } = await prepareToken(page);
   await expireSession();
   await providerControl(page, { failNext: true });
   const attempts = writes(page);
@@ -280,10 +323,7 @@ for (const scenario of [
   { name: "andere Rolle", email: "", groups: ["haben-steuerberatung"] },
 ])
   test(`Token: ${scenario.name} löst keine automatische Wiederholung aus`, async ({ page }) => {
-    const card = await openTokenForm(page);
-    const marker = `SSO-TOKEN-${identities}`;
-    await card.getByLabel("Name", { exact: true }).fill(marker);
-    await card.locator('input[name="scopes"][value="kontakte:lesen"]').check();
+    const { card, marker } = await prepareToken(page);
     await expireSession();
     await providerSession(page, scenario.email || email, scenario.groups);
     const attempts = writes(page);
@@ -298,10 +338,7 @@ for (const scenario of [
   });
 
 test("Token: Gruppenverweigerung erlaubt ausdrückliche Erneuerung und ausdrückliches erneutes Absenden", async ({ page }) => {
-  const card = await openTokenForm(page);
-  const marker = `SSO-TOKEN-${identities}`;
-  await card.getByLabel("Name", { exact: true }).fill(marker);
-  await card.locator('input[name="scopes"][value="kontakte:lesen"]').check();
+  const { card, marker } = await prepareToken(page);
   await expireSession();
   await providerSession(page, email, ["familie"]);
   const attempts = writes(page);
@@ -352,6 +389,6 @@ test("Rechnungsentwurf: echte Schreibantwort als allgemeine 401 wird nicht wiede
   await expect(status(page)).toHaveCount(0);
   expect(page.url()).toBe(url);
   await expect(description).toHaveValue(marker);
-  expect(await sql`select id from invoice_positions where description = ${marker}`).toHaveLength(1);
-  expect(await sql`select id from audit_log where table_name = 'invoice_positions' and new_value->>'description' = ${marker}`).toHaveLength(1);
+  expect(await sql`select id from invoice_lines where description = ${marker}`).toHaveLength(1);
+  expect(await sql`select id from audit_log where table_name = 'invoice_lines' and new_value->>'description' = ${marker}`).toHaveLength(1);
 });

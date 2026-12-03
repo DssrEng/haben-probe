@@ -13,7 +13,7 @@ const issuer = process.env.SSO_E2E_TLS_CERT ? "https://127.0.0.1:3216" : "http:/
 const cookieName = "haben_sso_e2e";
 
 type Session = { email: string; groups: string[] };
-type Control = { auto?: boolean; hold?: boolean; failNext?: boolean };
+type Control = { auto?: boolean; hold?: boolean; failNext?: boolean; unreachable?: boolean };
 
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const flows = new Map<string, URL>();
@@ -21,7 +21,7 @@ const codes = new Map<string, { flow: URL; email: string; groups: string[] }>();
 const profiles = new Map<string, Record<string, unknown>>();
 const sessions = new Map<string, Session>();
 const held = new Map<string, () => void>();
-const control = { auto: false, hold: false, failNext: false };
+const control = { auto: false, hold: false, failNext: false, unreachable: false };
 
 function sessionId(req: IncomingMessage) {
   const cookies = Object.fromEntries(
@@ -57,6 +57,7 @@ function resetControl() {
   control.auto = false;
   control.hold = false;
   control.failNext = false;
+  control.unreachable = false;
   for (const respond of held.values()) respond();
   held.clear();
   flows.clear();
@@ -92,6 +93,11 @@ const handler: RequestListener = async (req, res) => {
     const id = randomBytes(16).toString("hex");
     const flow = new URL(url);
     flows.set(id, flow);
+    if (control.unreachable) {
+      flows.delete(id);
+      req.socket.destroy();
+      return;
+    }
     if (control.failNext) {
       control.failNext = false;
       flows.delete(id);
@@ -125,6 +131,7 @@ const handler: RequestListener = async (req, res) => {
     if (change.auto !== undefined) control.auto = change.auto;
     if (change.hold !== undefined) control.hold = change.hold;
     if (change.failNext !== undefined) control.failNext = change.failNext;
+    if (change.unreachable !== undefined) control.unreachable = change.unreachable;
     return void res.end(JSON.stringify({ held: held.size, ...control }));
   }
   if (url.pathname === "/__test/release") {
