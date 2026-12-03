@@ -76,6 +76,25 @@ describe("Angaben aus der REST-API zum Vorschlag", () => {
     expect(anderer.warnings).toContain("Die REST-API nennt einen anderen Kunden als den, der zur E-Rechnung passt; vorgeschlagen ist der zur E-Rechnung.");
   });
 
+  it("mit E-Rechnung ohne Fälligkeit (BT-9) gilt die aus den Angaben statt der errechneten, ohne Hinweis", () => {
+    const xml = aus({ number: "SHOP-1001", issueDate: "2026-09-25", dueDate: "2026-10-09", taxes: [{ rate: 1900, net: 400_000, tax: 76_000 }] });
+    const result = mitAngaben(xml, { ...angaben, dueDate: "2026-10-25" }, { ohneFaelligkeit: true });
+    expect(result.dueDate).toBe("2026-10-25");
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("mit E-Rechnung ohne Leistungszeitraum gilt der aus den Angaben; nennt die Datei einen anderen, steht das als Hinweis", () => {
+    const xml = aus({ number: "SHOP-1001", issueDate: "2026-09-25", dueDate: "2026-10-09", taxes: [{ rate: 1900, net: 400_000, tax: 76_000 }] });
+    const ohne = mitAngaben(xml, angaben);
+    expect(ohne).toMatchObject({ serviceFrom: "2026-08-01", serviceTo: "2026-08-31" });
+    expect(ohne.warnings).toEqual([]);
+    const anders = mitAngaben({ ...xml, serviceFrom: "2026-09-01", serviceTo: "2026-09-25" }, angaben);
+    expect(anders).toMatchObject({ serviceFrom: "2026-09-01", serviceTo: "2026-09-25" });
+    expect(anders.warnings).toEqual([
+      "Die REST-API nennt Leistungszeitraum 01.08.2026 bis 31.08.2026, die E-Rechnung 01.09.2026 bis 25.09.2026; vorgeschlagen ist der Wert aus der E-Rechnung.",
+    ]);
+  });
+
   it("ein erkanntes Storno nimmt keine Angaben an", () => {
     const storno = aus({ cancels: { invoiceId: "x", number: "2026-034", issueDate: "2026-10-02", gross: 1, contactName: null, problem: null } });
     expect(mitAngaben(storno, angaben)).toBe(storno);

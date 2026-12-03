@@ -201,6 +201,25 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     const { id: invoiceId } = await rechnungen.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, datei, kleinunternehmerStand);
     const stand = await send(t, "GET", `/rechnungen/extern/${ohneRechnung.json!.id as string}`);
     expect(stand.json).toMatchObject({ art: "storno", storniert: { id: invoiceId, number: "2026-034" }, hinweise: [] });
+    // Dasselbe Storno noch einmal, auch mit Angaben: der vorhandene Eintrag, keine 422
+    const nochmal = await einliefern(t, stornoPdf, { angaben: angaben() }, "2026-035.pdf");
+    expect(nochmal).toMatchObject({ status: 200, json: { id: ohneRechnung.json!.id, art: "storno" } });
+
+    // Übernommen: Der Stand nennt das Storno als Rechnung und die stornierte Rechnung
+    const eintrag = ohneRechnung.json!.id as string;
+    const { id: stornoId } = await rechnungen.adoptForeignCancellationFile(
+      actor,
+      { invoiceId, number: "2026-035", issueDate: (await rechnungen.foreignInvoiceProposal({ ...datei, bytes: stornoPdf })).issueDate },
+      { bytes: stornoPdf, filename: "2026-035.pdf", mimeType: "application/pdf" },
+      (tx, id) => belege.markOutgoingAdopted(actor, eintrag, id, tx),
+    );
+    expect((await send(t, "GET", `/rechnungen/extern/${eintrag}`)).json).toMatchObject({
+      status: "uebernommen",
+      art: "storno",
+      invoiceId: stornoId,
+      storniert: { id: invoiceId, number: "2026-034" },
+      hinweise: [],
+    });
 
     await sql`delete from inbox_outgoing`;
     const mitAngaben = await einliefern(t, stornoPdf, { angaben: angaben() }, "2026-035.pdf");
