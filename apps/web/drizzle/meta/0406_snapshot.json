@@ -1,5 +1,5 @@
 {
-  "id": "70bfe1b5-bcb6-4eb8-8fca-ef1493102e3f",
+  "id": "39214db7-4646-4085-8b05-f2a936060cf1",
   "prevId": "263a71bb-497d-41b6-8cc4-98b023deb0a0",
   "version": "7",
   "dialect": "postgresql",
@@ -1839,6 +1839,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "kost1_id": {
+          "name": "kost1_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kost2_id": {
+          "name": "kost2_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "acquisition_date": {
           "name": "acquisition_date",
           "type": "date",
@@ -1995,6 +2007,32 @@
         }
       },
       "foreignKeys": {
+        "assets_kost1_id_cost_centers_id_fk": {
+          "name": "assets_kost1_id_cost_centers_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "cost_centers",
+          "columnsFrom": [
+            "kost1_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assets_kost2_id_cost_centers_id_fk": {
+          "name": "assets_kost2_id_cost_centers_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "cost_centers",
+          "columnsFrom": [
+            "kost2_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "assets_document_id_documents_id_fk": {
           "name": "assets_document_id_documents_id_fk",
           "tableFrom": "assets",
@@ -5380,6 +5418,105 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.cost_centers": {
+      "name": "cost_centers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "dimension": {
+          "name": "dimension",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cost_centers_dimension_code_key": {
+          "name": "cost_centers_dimension_code_key",
+          "columns": [
+            {
+              "expression": "dimension",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cost_centers_dimension": {
+          "name": "cost_centers_dimension",
+          "value": "\"cost_centers\".\"dimension\" in ('kost1', 'kost2')"
+        },
+        "cost_centers_code": {
+          "name": "cost_centers_code",
+          "value": "\"cost_centers\".\"code\" ~ '^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$' and \"cost_centers\".\"code\" = btrim(\"cost_centers\".\"code\")"
+        },
+        "cost_centers_name": {
+          "name": "cost_centers_name",
+          "value": "length(btrim(\"cost_centers\".\"name\")) between 1 and 80"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.custom_fonts": {
       "name": "custom_fonts",
       "schema": "",
@@ -6424,6 +6561,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "kost1_id": {
+          "name": "kost1_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kost2_id": {
+          "name": "kost2_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "tax_rate": {
           "name": "tax_rate",
           "type": "smallint",
@@ -6528,6 +6677,32 @@
           "tableTo": "own_accounts",
           "columnsFrom": [
             "own_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "document_splits_kost1_id_cost_centers_id_fk": {
+          "name": "document_splits_kost1_id_cost_centers_id_fk",
+          "tableFrom": "document_splits",
+          "tableTo": "cost_centers",
+          "columnsFrom": [
+            "kost1_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "document_splits_kost2_id_cost_centers_id_fk": {
+          "name": "document_splits_kost2_id_cost_centers_id_fk",
+          "tableFrom": "document_splits",
+          "tableTo": "cost_centers",
+          "columnsFrom": [
+            "kost2_id"
           ],
           "columnsTo": [
             "id"
@@ -11290,12 +11465,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "delivery_address": {
-          "name": "delivery_address",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "pdf": {
           "name": "pdf",
           "type": "bytea",
@@ -12082,6 +12251,24 @@
         "basis": {
           "name": "basis",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kost1": {
+          "name": "kost1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kost2": {
+          "name": "kost2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "euer_gruppierung": {
+          "name": "euer_gruppierung",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": false
         }
@@ -17869,12 +18056,6 @@
         },
         "buyer": {
           "name": "buyer",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "delivery_address": {
-          "name": "delivery_address",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
