@@ -1534,7 +1534,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .position-griff .btn { width: 32px; min-width: 32px; }
 }
 .positionen:not(.mit-griff) .position-griff { display: none; }
-.position-row.head { padding: 0 0 2px; font-size: 13px; color: var(--muted); }
+.position-row.head { padding: 0 0 4px; font-size: 13px; color: var(--muted); }
 .position-row.head .num { text-align: right; }
 .positionen .sortable-block + .sortable-block { border-top: 1px solid var(--line-soft); padding-top: 4px; }
 /* Der Satz ohne eigenen Feldnamen: Merkmal „Eigener Satz“ bleibt, der Name steht im Spaltenkopf und verborgen im Label */
@@ -1542,9 +1542,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Die Liste der Kategorien braucht mehr Breite als die Spalte, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
 .position-kategorie .combobox-popup { min-width: 280px; }
 .position-anteil { align-items: center; min-height: var(--control-h); }
-.position-anteil > .position-kategorie { padding-left: 14px; border-left: 2px solid var(--line); }
+.position-anteil > .position-kategorie { padding-left: 12px; border-left: 2px solid var(--line); }
 .positionen .sortable-block > .field { margin: 4px 0 8px var(--position-einzug); max-width: 360px; }
-.position-meldungen { display: flex; flex-direction: column; gap: 2px; margin: 0 0 6px var(--position-einzug); }
+.position-meldungen { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px var(--position-einzug); }
 .positionen:not(.mit-griff) .position-meldungen, .positionen:not(.mit-griff) .sortable-block > .field { margin-left: 0; }
 @container (max-width: 640px) {
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff . . betrag satz weg"; column-gap: 0; row-gap: 8px; }
@@ -1582,15 +1582,15 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .beleg-summen { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .summen-tabelle { align-self: flex-end; width: min(100%, 420px); border-collapse: collapse; font-size: 14px; }
 .summen-tabelle th, .summen-tabelle td { padding: 4px 0 4px 12px; font-weight: 400; text-align: left; vertical-align: middle; }
-.summen-tabelle thead th { font-size: 12px; color: var(--muted); padding-bottom: 6px; }
+.summen-tabelle thead th { font-size: 12px; color: var(--muted); padding-bottom: 8px; }
 .summen-tabelle th[scope="row"] { padding-left: 0; color: var(--muted); }
 .summen-tabelle .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.summen-tabelle .summen-feld { width: 104px; }
+.summen-tabelle .summen-feld { width: 112px; }
 .summen-tabelle .summen-feld.ausgelesen { background-color: var(--ausgelesen-soft); border-style: dashed; border-color: var(--ausgelesen-line); }
 .summen-tabelle .summen-feld.ausgelesen[aria-invalid="true"] { border-style: solid; }
 .summen-legende { align-self: flex-end; width: min(100%, 420px); margin: 0; }
-.summen-legende .muster { display: inline-block; width: 16px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 1px dashed var(--ausgelesen-line); border-radius: 3px; background: var(--ausgelesen-soft); }
-.summen-tabelle .summen-gesamt > * { border-top: 1px solid var(--line); padding-top: 10px; font-weight: 600; }
+.summen-legende .muster { display: inline-block; width: 16px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px dashed var(--ausgelesen-line); border-radius: 3px; background: var(--ausgelesen-soft); }
+.summen-tabelle .summen-gesamt > * { border-top: 1px solid var(--line); padding-top: 12px; font-weight: 600; }
 .summen-gesamt th[scope="row"] { color: var(--ink); }
 .summen-ergebnis { align-self: flex-end; width: min(100%, 420px); }
 .summen-ergebnis > .banner { align-items: center; }
