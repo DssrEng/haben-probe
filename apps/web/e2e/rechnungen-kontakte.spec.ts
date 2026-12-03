@@ -1450,6 +1450,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   await karte.getByRole("button", { name: "Lieferanschrift anlegen" }).click();
   await expect(karte.getByLabel("Empfänger")).toBeFocused();
   await expect(karte.getByText("Trag den Ort der Lieferanschrift ein.")).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
   // Die erste ist gleich die Vorgabe
   await expect(karte.getByLabel("Vorgabe für neue Belege")).toBeChecked();
   await karte.getByLabel("Empfänger").fill("Rheinpixel GmbH, Lager Deutz");
@@ -1478,6 +1479,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   await auswahl.click();
   await page.getByRole("option", { name: /Baustelle Rheinauhafen/ }).click();
   await expect(page.getByText("Harry-Blum-Platz 2, 50678 Köln")).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
   await page.getByLabel("Beschreibung Position 1").fill("Montage vor Ort");
   await page.getByLabel(/Einzelpreis Position 1/).fill("500");
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("Harry-Blum-Platz 2");
