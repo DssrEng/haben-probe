@@ -1631,15 +1631,67 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
             };
           });
         if (width !== 320) expect(hoehen, `Betrag und Satz ${name}`).toEqual({ namen: 0, felder: 0 });
-        // Auch die Unterzeile „davon privat“ nennt ihre Felder
+        // Auch die Unterzeile „davon privat“ nennt ihre Felder; das Kreuz steht mittig zu „davon privat“ daneben
         const anteil = seite.locator(".position-anteil");
-        if ((await anteil.count()) > 0) await expect(anteil.first().getByText("Prozent", { exact: true })).toBeVisible();
+        if ((await anteil.count()) > 0) {
+          await expect(anteil.first().getByText("Prozent", { exact: true })).toBeVisible();
+          const mitten = await anteil.first().evaluate((zeile) => {
+            const mitte = (sel: string) => {
+              const b = zeile.querySelector(sel)!.getBoundingClientRect();
+              return Math.round(b.top + b.height / 2);
+            };
+            return mitte(".position-aktionen button") - mitte(".anteil-name");
+          });
+          expect(mitten, `Kreuz der Unterzeile ${name}`).toBe(0);
+        }
       } else {
-        // Neben dem Beleg wird die Zeile mit Kostenstelle zweizeilig; „davon privat“ bleibt eine Zeile: Prozent und Entnahme auf einer Höhe
+        // Neben dem Beleg wird die Zeile mit Kostenstelle zweizeilig; „davon privat“ bleibt eine Zeile. Mit den Namen über den
+        // Feldern stehen „davon privat“, „wie oben“ und das Kreuz mittig zu den Feldern, nicht zu deren Namen
         const anteil = seite.locator(".position-anteil").first();
-        const prozent = await anteil.locator(".prozent-feld").boundingBox();
-        const entnahme = await anteil.locator(".anteil-betrag input").boundingBox();
-        expect(prozent && entnahme && Math.abs(prozent.y + prozent.height / 2 - (entnahme.y + entnahme.height / 2)), `Unterzeile ${name}`).toBeLessThan(4);
+        const mitten = await anteil.evaluate((zeile) => {
+          const mitte = (sel: string) => {
+            const b = zeile.querySelector(sel)!.getBoundingClientRect();
+            return Math.round(b.top + b.height / 2);
+          };
+          const entnahme = mitte(".anteil-betrag input");
+          return {
+            prozent: mitte(".prozent-feld") - entnahme,
+            // Mitte des Texts „davon privat“ samt „betrieblich …“ darunter
+            name:
+              Math.round(
+                (zeile.querySelector(".anteil-name > :first-child")!.getBoundingClientRect().top +
+                  zeile.querySelector(".anteil-name > :last-child")!.getBoundingClientRect().bottom) /
+                  2,
+              ) - entnahme,
+            // „wie oben“ als Text, ohne den Abstand für die Namen über der Zelle
+            satz:
+              (() => {
+                const text = document.createRange();
+                text.selectNodeContents(zeile.querySelector(".position-satz")!);
+                const b = text.getBoundingClientRect();
+                return Math.round(b.top + b.height / 2);
+              })() - entnahme,
+            kreuz: mitte(".position-aktionen button") - entnahme,
+            // Der Name „Prozent“ steht über dem Feld, nicht daneben
+            prozentName: (() => {
+              const n = zeile.querySelector(".anteil-mitte .zellen-name")!;
+              return (
+                getComputedStyle(n).display !== "none" &&
+                Math.round(n.getBoundingClientRect().bottom) <= Math.round(zeile.querySelector(".prozent-feld")!.getBoundingClientRect().top)
+              );
+            })(),
+          };
+        });
+        const mitNamen = await anteil.getByText("Prozent", { exact: true }).isVisible();
+        // Text sitzt je nach Schrift einen Pixel höher oder tiefer: 1 px gilt als mittig
+        const text = (abstand: number) => (Math.abs(abstand) <= 1 ? 0 : abstand);
+        expect({ ...mitten, name: text(mitten.name), satz: text(mitten.satz) }, `Unterzeile ${name}`).toEqual({
+          prozent: 0,
+          name: 0,
+          satz: 0,
+          kreuz: 0,
+          prozentName: mitNamen,
+        });
       }
       // „Position hinzufügen“ fluchtet mit der Spalte Kategorie, nicht mit dem Griff
       expect(await knopfVersatz(seite), `Knopf ${name}`).toBe(0);

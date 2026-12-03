@@ -1562,12 +1562,15 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Unterzeile „davon privat“ (#1975): eingerückt unter ihrer Position, Prozentfeld (96 px) rechts in der Spalte der
    Beschreibung, das Feld der Entnahme in der Spalte des Betrags, „wie oben“ beim Satz. Die Linie vorn verbindet sie mit ihrer
    Position wie im Entwurf; sie ist keine Markierung für aktiv oder gewählt */
-.position-anteil { align-items: center; min-height: var(--control-h); }
-/* Spezifisch genug für die schmalen Raster, die den Abstand links an den Zellen auf 0 setzen */
-.positionen .position-row.position-anteil > .anteil-name { margin-left: 8px; padding-left: 16px; border-left: 2px solid var(--line-strong); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.position-anteil { min-height: var(--control-h); }
+/* Spezifisch genug für die schmalen Raster, die den Abstand links an den Zellen auf 0 setzen. Stehen Namen über den Feldern
+   (--name-h), stehen „davon privat“ und „wie oben“ mittig zu den Feldern, nicht zu deren Namen */
+.positionen .position-row.position-anteil > .anteil-name { margin-left: 8px; padding-left: 16px; padding-top: var(--name-h, 0px); border-left: 2px solid var(--line-strong); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.position-anteil > .position-satz { align-self: stretch; display: flex; align-items: center; padding-top: var(--name-h, 0px); }
 .anteil-name > .small { white-space: nowrap; }
 .anteil-mitte { display: flex; justify-content: flex-end; min-width: 0; }
 .prozent-feld { position: relative; flex: 0 0 96px; }
+.anteil-mitte > .zellen-name { width: 96px; }
 .prozent-feld > input { width: 100%; padding-right: 28px; }
 .prozent-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 /* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */
@@ -1594,8 +1597,10 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .mit-kost .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
   .mit-kost .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--muted); }
   .mit-kost .position-row { --name-h: 20px; }
-  /* „davon privat“ bleibt einzeilig: Prozent rechts in der Spalte der Beschreibung, die Entnahme unter dem Betrag */
+  /* „davon privat“ bleibt einzeilig: Prozent rechts in der Spalte der Beschreibung, sein Name darüber, die Entnahme unter dem Betrag */
   .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
+  .mit-kost .anteil-mitte { flex-direction: column; align-items: flex-end; }
+  .mit-kost .prozent-feld { flex: none; width: 96px; }
 }
 @container (max-width: 640px) {
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff . . betrag satz weg"; column-gap: 0; row-gap: 8px; }
@@ -1610,6 +1615,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* Name 16 px und 4 px Abstand zum Feld */
   .position-row { --name-h: 20px; }
   .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
+  .anteil-mitte { flex-direction: column; align-items: flex-end; }
+  .prozent-feld { flex: none; width: 96px; }
 }
 /* Handy: je Feld eine Zeile, mit Namen wie zweizeilig; die Aktionen neben der Beschreibung, damit Betrag und Satz
    die ganze Breite haben (10.000,00 € bleibt mit 16 px Schrift lesbar). Ohne feste Breiten passt die Zeile auch bei 320 px
@@ -1627,6 +1634,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* „davon privat“ in zwei Zeilen: Name und Kreuz, darunter Prozent und Entnahme; „wie oben“ entfällt */
   .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text betrag betrag"; }
   .position-anteil > .position-satz { display: none; }
+  /* Oben stehen nur „davon privat“ und das Kreuz, ohne Feld und Namen darüber */
+  .positionen .position-row.position-anteil { --name-h: 0px; }
   /* Feldname über Prozent und Entnahme wie an den übrigen Feldern */
   .anteil-mitte { flex-direction: column; align-items: flex-start; }
   .prozent-feld { flex: none; width: 96px; }
