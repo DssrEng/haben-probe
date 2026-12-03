@@ -104,7 +104,7 @@ function bestaetigungFuer(
     };
   }
   const kind = EINFACHE_ARTEN.find((k) => k === art.kind);
-  if (!kind) return null;
+  if (!kind || (kind === "privat" && rechtsform === "gbr")) return null;
   return { input: { kind, transactionId, amount }, text: directBookingLabel(kind, rechtsform) };
 }
 

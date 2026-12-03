@@ -35,6 +35,12 @@ describe("navLinkSichtbar", () => {
     expect(navLinkSichtbar(ausschuettungen, { gesellschaft: false, hatMitarbeiter: false })).toBe(false);
     expect(navLinkSichtbar(ausschuettungen, { gesellschaft: true, hatMitarbeiter: false })).toBe(true);
   });
+
+  it("zeigt der GbR weder Pauschalen noch Ausschüttungen (#639)", () => {
+    expect(navLinkSichtbar(pauschalen, { gesellschaft: false, gbr: true, hatMitarbeiter: false })).toBe(false);
+    expect(navLinkSichtbar(ausschuettungen, { gesellschaft: false, gbr: true, hatMitarbeiter: false })).toBe(false);
+    expect(navLinkSichtbar({ to: "/kasse" }, { gesellschaft: false, gbr: true, hatMitarbeiter: false })).toBe(true);
+  });
 });
 
 // Ausgeblendete Bereiche (#266): nur der Menüpunkt verschwindet, auch wenn die Rechtsform oder Mitarbeiter ihn sonst zeigten

@@ -201,6 +201,7 @@ function useSsoKonto(user: AppKontext["user"]) {
 function AppLayout() {
   const { user, rechtsform, eigeneSeiten, hatMitarbeiter, ausgeblendet, firmen, firmenportal, firma, oidc, betreiber } = Route.useRouteContext();
   const gesellschaft = isKapitalgesellschaft(rechtsform);
+  const gbr = rechtsform === "gbr";
   const inhaber = user.role === "inhaber";
   const groups = inhaber ? NAV_GROUPS : STEUERBERATUNG_NAV;
   const router = useRouter();
@@ -225,7 +226,7 @@ function AppLayout() {
   const toggle = useRef<HTMLButtonElement>(null);
   const firstPath = useRef(resolvedPathname);
   const sichtbareGruppen = groups
-    .map((group) => ({ ...group, links: group.links.filter((link) => navLinkSichtbar(link, { gesellschaft, hatMitarbeiter, ausgeblendet })) }))
+    .map((group) => ({ ...group, links: group.links.filter((link) => navLinkSichtbar(link, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet })) }))
     .filter((group) => group.links.length > 0);
   usePageHeadHeight(main);
   const scrolled = useScrolled();
@@ -305,6 +306,7 @@ function AppLayout() {
         onNavigate={() => setMenuOpen(false)}
         inhaber={inhaber}
         gesellschaft={gesellschaft}
+        gbr={gbr}
         hatMitarbeiter={hatMitarbeiter}
         ausgeblendet={ausgeblendet}
         eigeneSeiten={eigeneSeiten}

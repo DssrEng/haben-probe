@@ -153,7 +153,10 @@ async function eingabePruefen(form: VermerkForm, year: number, input: Jahresverm
     throw new AnnualError(`Der Tag der Abgabe liegt vor dem Ende des Jahres ${year}; so früh kann die Erklärung nicht abgegeben worden sein.`);
   // Kapitalgesellschaften bilanzieren (§ 6, § 238 HGB); eine EÜR nach § 4 Abs. 3 EStG gibt es für sie nicht
   // Einkommensteuer zahlt sie auch nicht, sondern Körperschaftsteuer (§ 1 KStG); wie checkAnnual beim Senden
-  const kapg = isKapitalgesellschaft((await loadCompany()).rechtsform);
+  const { rechtsform } = await loadCompany();
+  const kapg = isKapitalgesellschaft(rechtsform);
+  // Die GbR hat keine Einkommensteuer; ihr Gewinn wird gesondert und einheitlich festgestellt (§ 180 Abs. 1 Satz 1 Nr. 2 Buchst. a AO)
+  if (form === "est" && rechtsform === "gbr") throw new AnnualError("Für die GbR gehört der Gewinn in die Feststellung.");
   if ((form === "euer" || form === "est") && kapg)
     throw new AnnualError(
       `Eine Kapitalgesellschaft gibt keine ${FORM_LABEL[form]} ab; vermerken lassen sich Umsatz-, Körperschaft- und Gewerbesteuererklärung.`,

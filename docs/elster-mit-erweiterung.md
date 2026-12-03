@@ -16,7 +16,7 @@ Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTE
 | Anlage EÜR | **Jahreserklärung** › Jahr › Anlage EÜR | – |
 | Einkommensteuererklärung | **Jahreserklärung** › Jahr › Einkommensteuererklärung | – |
 
-Mit eigener Hersteller-ID sendet Haben alle vier direkt über ERiC; den [KI-Assistenten](elster-mit-assistent.md) gibt es für alles, was die Erweiterung nicht abdeckt. Alle Wege im Vergleich: [Abgabe an ELSTER](elster-abgabe.md).
+Mit eigener Hersteller-ID kann Haben die Formulare der Tabelle direkt über ERiC senden. Für die [Anlage EÜR einer GbR](jahreserklaerung.md#feststellung-für-die-gbr) übernimmst du die Werte von Hand in Mein ELSTER. Die [Abgabewege im Vergleich](elster-abgabe.md) führen auch den KI-Assistenten auf.
 
 ## Wie es funktioniert
 

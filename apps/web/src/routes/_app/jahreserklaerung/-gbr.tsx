@@ -1,0 +1,177 @@
+import { formatEuro } from "@haben/core";
+import { useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import type { FormEvent } from "react";
+import { Field } from "../../../components/Field.tsx";
+import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
+import { ScrollTable } from "../../../components/ScrollTable.tsx";
+import type { Data } from "../../../components/jahreserklaerung/typen.ts";
+import { saveBase64File } from "../../../lib/download.ts";
+import { useAction } from "../../../lib/use-action.ts";
+import { getGbrReportCsv, saveGbrPartnerFn, saveGbrSharesFn } from "../../../server/functions/gbr.ts";
+
+type Report = NonNullable<Data["gbr"]>;
+
+export function GbrSection({ report }: { report: Report }) {
+  const downloaden = useServerFn(getGbrReportCsv);
+  const { run, notice, busy } = useAction();
+  const rows = report.rows.filter((row) => row.weight !== null || row.einlagen !== 0 || row.entnahmen !== 0);
+  const { einlagen, entnahmen } = report.ohneZuordnung;
+  return (
+    <section className="card jump-target" id="feststellung" aria-labelledby="feststellung-heading">
+      <div className="actions" style={{ justifyContent: "space-between" }}>
+        <h2 id="feststellung-heading" style={{ margin: 0 }}>
+          Feststellung {report.year}
+        </h2>
+        {report.gewichtSumme > 0 && (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                saveBase64File(await downloaden({ data: report.year }), "text/csv;charset=utf-8");
+              })
+            }
+          >
+            CSV herunterladen
+          </button>
+        )}
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        Übertrage den Gewinn der GbR und die Anteile in die Feststellungserklärung (ESt 1 B) in Mein ELSTER. Die <a href="#euer">Anlage EÜR</a> reichst du dort
+        für die GbR ein.
+      </p>
+      <p style={{ margin: 0 }}>
+        Ergebnis laut Anlage EÜR <strong className="num">{formatEuro(report.gewinn)}</strong>
+      </p>
+      {report.gewichtSumme === 0 && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Erfasse mindestens zwei Gesellschafter und ihren Verteilungsschlüssel für dieses Jahr.
+        </p>
+      )}
+      {(rows.length > 0 || einlagen !== 0 || entnahmen !== 0) && (
+        <ScrollTable className="report-table">
+          <thead>
+            <tr>
+              <th scope="col">Nr.</th>
+              <th scope="col">Gesellschafter</th>
+              <th scope="col" className="num">
+                Anteil
+              </th>
+              <th scope="col" className="num">
+                Gewinnanteil
+              </th>
+              <th scope="col" className="num">
+                Einlagen
+              </th>
+              <th scope="col" className="num">
+                Entnahmen
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.number}>
+                <td>{p.number}</td>
+                <th scope="row">{p.name}</th>
+                <td className="num">{p.weight === null ? "–" : `${p.weight}/${report.gewichtSumme}`}</td>
+                <td className="num">{p.gewinnanteil === null ? "–" : formatEuro(p.gewinnanteil)}</td>
+                <td className="num">{formatEuro(p.einlagen)}</td>
+                <td className="num">{formatEuro(p.entnahmen)}</td>
+              </tr>
+            ))}
+            {(einlagen !== 0 || entnahmen !== 0) && (
+              <tr>
+                <td>–</td>
+                <th scope="row">Ohne Zuordnung</th>
+                <td>–</td>
+                <td>–</td>
+                <td className="num">{formatEuro(einlagen)}</td>
+                <td className="num">{formatEuro(entnahmen)}</td>
+              </tr>
+            )}
+          </tbody>
+        </ScrollTable>
+      )}
+      <NoticeBanner notice={notice} />
+      <PartnerForm />
+      {report.rows.length >= 2 && <SharesForm report={report} />}
+    </section>
+  );
+}
+
+function PartnerForm() {
+  const router = useRouter();
+  const save = useServerFn(saveGbrPartnerFn);
+  const { run, notice, busy, setNotice } = useAction();
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    void run(async () => {
+      await save({ data: { number: Number(values.get("number")), name: String(values.get("name") ?? "") } });
+      form.reset();
+      await router.invalidate();
+      setNotice({ tone: "ok", text: "Gesellschafter gespeichert." });
+    });
+  }
+  return (
+    <details className="form-section">
+      <summary>Gesellschafter erfassen oder Namen berichtigen</summary>
+      <form className="stack" aria-label="Gesellschafter speichern" onSubmit={submit}>
+        <div className="form-grid">
+          <Field label="Beteiligtennummer" hint="Verwende die Nummer aus Anlage FB. Dieselbe Nummer berichtigt den Namen.">
+            {(control) => <input {...control} type="number" name="number" min={1} max={9999} required />}
+          </Field>
+          <Field label="Name">{(control) => <input {...control} name="name" maxLength={200} required />}</Field>
+        </div>
+        <button type="submit" className="btn" disabled={busy}>
+          Gesellschafter speichern
+        </button>
+        <NoticeBanner notice={notice} />
+      </form>
+    </details>
+  );
+}
+
+function SharesForm({ report }: { report: Report }) {
+  const router = useRouter();
+  const save = useServerFn(saveGbrSharesFn);
+  const { run, notice, busy, setNotice } = useAction();
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const shares = report.rows.flatMap((p) => {
+      const value = values.get(`weight-${p.number}`);
+      return value ? [{ partnerNumber: p.number, weight: Number(value) }] : [];
+    });
+    void run(async () => {
+      await save({ data: { year: report.year, shares } });
+      await router.invalidate();
+      setNotice({ tone: "ok", text: "Verteilungsschlüssel gespeichert." });
+    });
+  }
+  return (
+    <details className="form-section">
+      <summary>Verteilungsschlüssel {report.year}</summary>
+      <form className="stack" aria-label="Verteilungsschlüssel speichern" onSubmit={submit}>
+        <p className="small muted" style={{ margin: 0 }}>
+          Trage ganze Verhältniszahlen ein, etwa 1 und 1 für gleiche Anteile oder 60 und 40 für 60 zu 40. Lass das Feld frei, wenn jemand in diesem Jahr
+          unbeteiligt war.
+        </p>
+        <div className="form-grid">
+          {report.rows.map((p) => (
+            <Field key={p.number} label={`Verhältniszahl für ${p.number} · ${p.name}`}>
+              {(control) => <input {...control} type="number" name={`weight-${p.number}`} min={0} max={1_000_000} step={1} defaultValue={p.weight ?? ""} />}
+            </Field>
+          ))}
+        </div>
+        <button type="submit" className="btn" disabled={busy}>
+          Verteilung speichern
+        </button>
+        <NoticeBanner notice={notice} />
+      </form>
+    </details>
+  );
+}

@@ -7,7 +7,9 @@ description: >-
 
 # Jahreserklärungen
 
-Unter **Jahreserklärung** berechnet Haben für ein abgeschlossenes Jahr die **Umsatzsteuererklärung** und die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**) und übermittelt beide über ERiC an das Finanzamt, wie die [Voranmeldung](umsatzsteuer.md). Dazu kommt die **Einkommensteuererklärung** mit den Anlagen, die ein Selbständiger typischerweise braucht: Der Gewinn kommt aus der EÜR; Arbeitslohn, Vorsorge, Sonderausgaben, Kinder und Kapitalerträge trägst du ein.
+Unter **Jahreserklärung** berechnet Haben für ein abgeschlossenes Jahr die **Umsatzsteuererklärung** und übermittelt sie wie die [Voranmeldung](umsatzsteuer.md) über ERiC an das Finanzamt. Für Einzelunternehmen und GbRs berechnet Haben auch die **Anlage EÜR** mit dem Anlagenverzeichnis (**Anlage AVEÜR**). Einzelunternehmen können die EÜR aus Haben übermitteln. Bei einer GbR gibst du sie in Mein ELSTER ab.
+
+Beim Einzelunternehmen kommt die **Einkommensteuererklärung** hinzu. Haben übernimmt den Gewinn aus der EÜR. Weitere Angaben wie Arbeitslohn, Vorsorge, Sonderausgaben, Kinder und Kapitalerträge trägst du ein.
 
 Die Seite zeigt je Erklärung Hinweise, die Summen und einen eigenen Bereich zum Übermitteln. Bei der Umsatzsteuererklärung sind das die Umsatzsteuer, das Vorauszahlungssoll und die Abschlusszahlung bzw. Erstattung, bei der Anlage EÜR die Summe der Betriebseinnahmen und -ausgaben und der Gewinn. Die einzelnen Zeilen mit Kennzahl bzw. Feldkennung stehen eingeklappt hinter **Zeilen anzeigen**. Ohne Jahr in der Adresse öffnet sie das Vorjahr.
 
@@ -26,6 +28,18 @@ Eine Zeile mit Links zu **Belege von ELSTER** und **Verlauf** schließt den Kast
 
 Bei einer GmbH oder UG zeigt die Seite die Umsatzsteuererklärung, die [Körperschaftsteuererklärung und die Gewerbesteuererklärung](#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug); Anlage EÜR und Einkommensteuer gibt es für eine Kapitalgesellschaft nicht, und der Server lehnt ihre Übermittlung ab. Bilanz, GuV und E-Bilanz stehen unter [Jahresabschluss](gmbh-abschluss.md#e-bilanz-gmbh-und-ug).
 
+## Feststellung für die GbR
+
+Wähle in den Firmendaten **GbR (mit EÜR)**, solange es noch keine Buchungen gibt. Die Umsatzsteuer und die Gewinnermittlung gehören zur GbR. Das Finanzamt stellt die Einkünfte der Beteiligten nach [§ 180 Abs. 1 Satz 1 Nr. 2 Buchst. a AO](https://www.gesetze-im-internet.de/ao_1977/__180.html) grundsätzlich gesondert und einheitlich fest.
+
+1. Öffne **Jahreserklärung › Feststellung** und erfasse die Gesellschafter mit Name und Beteiligtennummer aus Anlage FB. Berichtige einen Namen unter derselben Nummer.
+2. Trage den nach [§ 709 Abs. 3 BGB](https://www.gesetze-im-internet.de/bgb/__709.html) maßgeblichen Schlüssel für das gewählte Jahr als ganze Verhältniszahlen für mindestens zwei Beteiligte ein. `1` und `2` ergeben zum Beispiel ein Drittel und zwei Drittel. Lass das Feld eines im Jahr unbeteiligten Gesellschafters leer. Haben verteilt den aus den Buchungen ermittelten EÜR-Gewinn oder -Verlust in ganzen Cent. Restcent gehen in der Reihenfolge der größten Reste an die Beteiligten. Bei Gleichstand entscheidet die Beteiligtennummer.
+3. Die **CSV** enthält Anteile und Geldbewegungen je Gesellschafter. Sie liegt bei gespeichertem Verteilungsschlüssel auch im Jahresarchiv unter `steuer/feststellung.csv`. Übertrage die Grundlagen in die [Feststellungserklärung ESt 1 B](https://www.elster.de/eportal/formulare-leistungen/alleformulare/fein90). Die [Anlage EÜR der GbR](https://www.elster.de/eportal/formulare-leistungen/alleformulare/euer) füllst du mit den Jahreswerten in Mein ELSTER aus. Die Abgabe kannst du bei der Anlage EÜR in Haben vermerken.
+
+Wähle bei einer privaten Bankzuordnung oder einer Bareinlage bzw. Barentnahme den Gesellschafter aus. Der Bericht weist die Bewegungen getrennt vom Gewinn aus. Einlagen und Entnahmen ohne Beteiligtennummer im Journal erscheinen unter **Ohne Zuordnung**. Der DATEV-Buchungsstapel führt die Einlagen und Entnahmen auf den Sammelkonten des Kontenrahmens.
+
+Haben bildet einen gemeinsamen Schlüssel für Gewinn und Verlust je Kalenderjahr ab. Sondervergütungen, Sonder- und Ergänzungsrechnungen sowie eventuell nötige Gewerbesteuererklärungen erfasst du außerhalb von Haben.
+
 ## Ablauf
 
 1. **Jahr abschließen:** Bankumsätze bis 31.12. zuordnen, Belege buchen, unter [Anlagen](anlagen.md) die AfA des Jahres buchen. Solange AfA oder Privatnutzung fehlen, lässt sich die Anlage EÜR nicht senden.
@@ -40,7 +54,7 @@ Fristen: [Fristen und Erinnerungen](fristen.md#welche-fristen).
 
 ## Ohne Hersteller-ID: in Mein ELSTER eintragen
 
-Ohne eigene Hersteller-ID steht je Erklärung **In Mein ELSTER eintragen** zuerst, darunter zugeklappt **Schon anders abgegeben?**, zuletzt das Senden über ERiC. „Werte für Mein ELSTER kopieren“ legt die Feldkennungen und Werte der Erklärung in die Zwischenablage, genau die aus dem XML, das Haben senden würde. Die Erweiterung **Haben für Mein ELSTER** trägt sie dann Seite für Seite in das Formular ein; prüfen und absenden machst du dort. Einrichten und Ablauf: [Mein ELSTER mit Erweiterung](elster-mit-erweiterung.md). Einen XML-Import wie bei der Voranmeldung bietet Mein ELSTER für die Jahreserklärungen nicht; alle Wege: [Abgabe an ELSTER](elster-abgabe.md).
+Ohne eigene Hersteller-ID steht je Erklärung **In Mein ELSTER eintragen** zuerst, darunter zugeklappt **Schon anders abgegeben?**, zuletzt das Senden über ERiC. „Werte für Mein ELSTER kopieren“ legt die Feldkennungen und Werte der Erklärung in die Zwischenablage, genau die aus dem XML, das Haben senden würde. Die Erweiterung **Haben für Mein ELSTER** trägt sie dann Seite für Seite in das Formular ein; prüfen und absenden machst du dort. Einrichten und Ablauf: [Mein ELSTER mit Erweiterung](elster-mit-erweiterung.md). Einen XML-Import wie bei der Voranmeldung bietet Mein ELSTER für die Jahreserklärungen nicht; alle Wege: [Abgabe an ELSTER](elster-abgabe.md). Für die [GbR-EÜR](#feststellung-für-die-gbr) übernimmst du die Werte von Hand.
 
 ## Abgabe außerhalb von Haben vermerken
 
