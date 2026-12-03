@@ -70,6 +70,14 @@ const summeDerPosition = (gesamt: NettoSteuer, basis: Basis) => (basis === "brut
  */
 export function entnahmeAusBetrag(gesamt: NettoSteuer, betrag: Cents, basis: Basis): NettoSteuer {
   const summe = summeDerPosition(gesamt, basis);
+  // Ergibt ein ganzer Prozentsatz nach B2 genau diesen Betrag, gilt dessen Aufteilung: Wer den angezeigten Betrag eines
+  // Prozentsatzes noch einmal eintippt, verschiebt keinen Cent zwischen Netto und Steuer
+  const mitte = roundHalfAwayFromZero((Math.abs(betrag) * 100) / Math.abs(summe));
+  for (const k of [mitte, mitte - 1, mitte + 1]) {
+    if (k <= 0 || k >= 100) continue;
+    const b2 = bruttoAnteile(gesamt, k).private;
+    if ((basis === "brutto" ? b2.net + b2.tax : b2.net) === betrag) return b2;
+  }
   const steuer = roundHalfAwayFromZero((betrag * gesamt.tax) / summe);
   if (basis === "netto") return { net: betrag, tax: steuer };
   // Wie bruttoAnteile: ohne Vorzeichen gerechnet, die Steuer reicht nie über den Betrag und lässt der Position kein negatives Netto
@@ -91,9 +99,20 @@ export function privatBetragFehler(position: PositionState | undefined, anteil: 
   const privat = summe === 0 ? null : entnahmeAusBetrag(gesamt, betrag, basis);
   const zulaessig = summe > 0 ? betrag > 0 && betrag < summe : betrag < 0 && betrag > summe;
   if (!privat || !zulaessig || privat.net === 0 || gesamt.net === privat.net) {
-    return `Der Privatanteil liegt über 0 und unter ${formatEuro(Math.abs(summe))} ${basis}. Ganz privat? Wähle als Kategorie Privatentnahme.`;
+    const grenze = summe > 0 ? `über 0 und unter ${formatEuro(summe)}` : `bei einer Gutschrift zwischen 0 und ${formatEuro(summe)}`;
+    return `Der Privatanteil liegt ${grenze} ${basis}. Ganz privat? Wähle als Kategorie Privatentnahme.`;
   }
   return null;
+}
+
+/**
+ * Brutto einer Entnahme, von der nur das Netto feststeht (Fremdwährung: Der Server verteilt die Steuer des Satzes nach
+ * Netto neu): der Betrag, den entnahmeAusBetrag zu diesem Netto zerlegt, sonst das Netto mit seinem Anteil an der Steuer
+ */
+export function bruttoDerEntnahme(gesamt: NettoSteuer, net: Cents): Cents {
+  const schaetzung = gesamt.net === 0 ? net : net + roundHalfAwayFromZero((net * gesamt.tax) / gesamt.net);
+  const passt = [0, -1, 1, -2, 2].map((d) => schaetzung + d).find((b) => b !== 0 && entnahmeAusBetrag(gesamt, b, "brutto").net === net);
+  return passt ?? schaetzung;
 }
 
 /** Beträge eines eingegebenen Privatanteils für `fest`; null, solange er nicht gilt (privatBetragFehler) */

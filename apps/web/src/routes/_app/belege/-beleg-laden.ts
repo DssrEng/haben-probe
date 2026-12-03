@@ -1,6 +1,6 @@
 import { formatDecimal, PRIVATENTNAHME, taxOf, type BasisPoints, type Cents, type ExpenseCategory } from "@haben/core";
 import { type Basis, nettoAus, nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
-import { neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
+import { bruttoDerEntnahme, neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
 
 // Gespeicherte Positionen und Beträge je Satz eines Belegs ins Belegformular (#1975): Beträge in Belegwährung, ein
 // Privatanteil als Unterzeile „davon privat“ unter seiner Position, und welche Steuer als „laut Beleg“ kommt
@@ -101,7 +101,9 @@ export function positionenAusDetail(
     if (!anteil) return [position];
     const unterzeile = neuerAnteil(position.key, nextPositionKey(), anteil.prozent, p.taxRate);
     // Ohne ganzen Prozentsatz gilt die Entnahme als Betrag: Er steht im Feld und bleibt, auch wenn sich die Position ändert
-    const privatBetrag = anteil.prozent ? null : formatDecimal(basis === "brutto" ? anteil.fest.net + anteil.fest.tax : anteil.fest.net);
+    // In Fremdwährung hat der Server die Steuer nach Netto verteilt: das Brutto aus dem Netto, wie es eingegeben war
+    const brutto = fremd ? bruttoDerEntnahme({ net: p.net, tax: p.tax }, anteil.fest.net) : anteil.fest.net + anteil.fest.tax;
+    const privatBetrag = anteil.prozent ? null : formatDecimal(basis === "brutto" ? brutto : anteil.fest.net);
     return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest, privatBetrag }];
   });
 }

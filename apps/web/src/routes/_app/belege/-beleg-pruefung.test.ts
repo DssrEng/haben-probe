@@ -89,6 +89,18 @@ describe("Belegformular mit Positionen (#1975)", () => {
     expect(documentFigures(felder, ungueltig, data, false).entnahmen).toBeNull();
   });
 
+  it("ein eingegebener Privatanteil unter einer leeren Position hält das Speichern an, statt still zu verschwinden (Codex #2467)", () => {
+    const leer = { ...positionen[1]!, key: 777, category: "" as const, description: "", betrag: "", net: 0 };
+    const anteil = { ...neuerAnteil(777, 778, "", 1900), privatBetrag: "15,00" };
+    const z = { ...zeilen("45,90"), positionen: [...positionen, leer, anteil] } as DocumentRows;
+    const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));
+    expect(fehler["position-privat-betrag-778"]).toBe("Trag zuerst den Betrag der Position darüber ein.");
+    expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("position-privat-betrag-778");
+    // Ein Prozentsatz aus „Position hinzufügen“ unter einer leeren Position hält nichts an
+    const nurProzent = { ...z, positionen: [...positionen, leer, neuerAnteil(777, 778, "40", 1900)] } as DocumentRows;
+    expect(documentFieldErrors(felder, nurProzent, documentFigures(felder, nurProzent, data, false))["position-privat-betrag-778"]).toBeNull();
+  });
+
   it("Kategorie und Rest halten nur das Buchen an", () => {
     const z = zeilen("45,90");
     const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));

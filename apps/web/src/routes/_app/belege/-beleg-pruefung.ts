@@ -166,7 +166,15 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
           ? []
           : [
               [`position-privat-${p.key}`, zaehlen.has(p.parentKey) ? anteilFehler(positionVon(positionen, p), p, basis) : null],
-              [`position-privat-betrag-${p.key}`, zaehlen.has(p.parentKey) ? privatBetragFehler(positionVon(positionen, p), p, basis) : null],
+              [
+                `position-privat-betrag-${p.key}`,
+                zaehlen.has(p.parentKey)
+                  ? privatBetragFehler(positionVon(positionen, p), p, basis)
+                  : // Ein eingegebener Betrag unter einer leeren Position ginge beim Speichern still verloren
+                    p.privatBetrag?.trim()
+                    ? "Trag zuerst den Betrag der Position darüber ein."
+                    : null,
+              ],
             ]),
       ]),
     ),
