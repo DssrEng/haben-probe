@@ -157,6 +157,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect((await call(readToken, "GET", path("00000000-0000-4000-8000-000000000000"))).status).toBe(404);
   });
 
+  it("nennt eine pausierte Vorlage mit Enddatum nach dem nächsten Termin pausiert, nicht beendet", async () => {
+    const id = await create();
+    await sql`update recurring_invoices set end_date = '2026-06-30' where id = ${id}`;
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ status: "pausiert", endDate: "2026-06-30" });
+  });
+
   it("liest Positionen älterer Vorlagen ohne die später eingeführten Felder", async () => {
     const id = await create();
     const legacy = [{ description: "Alt", quantity: 2000, unit: "Std.", unitPrice: 7000, taxRate: 700 }];
