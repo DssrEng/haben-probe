@@ -315,11 +315,17 @@ Mit `externalSource` (z. B. `desk`) und `externalId` (stabile Vorgangs-ID) legst
 
 - `choices`: die gewählten optionalen und alternativen Positionen, als Nummern der Positionen im Angebot; ohne sie gilt die in Haben gespeicherte Auswahl.
 - `lines`: Zusatzzeilen nach den Positionen des Angebots, aufgebaut wie bei der Rechnung. Ein Gesamtrabatt des Angebots gilt auch für sie.
-- `lineDetails`: Text je Position, etwa Seriennummern, die erst beim Ausliefern feststehen: `[{"position": 1, "detail": "Seriennummern: A123, A124"}]`. `position` ist die Nummer im Angebot wie bei `choices`. Haben hängt den Text in einer neuen Zeile an den Positionstext an (im PDF unter der Bezeichnung, in der E-Rechnung BT-154); der Text aus dem Angebot bleibt.
+- `lineDetails`: Text je Position, etwa Seriennummern, die erst beim Ausliefern feststehen: `[{"position": 1, "detail": "Seriennummern: A123, A124"}]`. `position` ist das Feld `position` der Zeile aus `GET /angebote/{id}`, wie bei `choices`, nicht die Nummer im PDF (dort mit Gruppen etwa „2.1“). Haben hängt den Text in einer neuen Zeile an `detail` der Position an; der Text aus dem Angebot bleibt.
 - `deliveryAddress`: die [Lieferanschrift](rechnungen.md#lieferanschrift) dieser Rechnung, aufgebaut wie bei Rechnungsentwürfen. Fehlt das Feld, gilt die des Angebots; `null` heißt wie Rechnungsanschrift. Der Lieferschein zur festgeschriebenen Rechnung zeigt sie.
 - `externalSource` und `externalId`: wie bei `POST /rechnungen`. Gibt es die Referenz schon, kommt diese Rechnung mit `200` unverändert zurück.
 
-Ist das Angebot Entwurf, abgelehnt oder schon abgerechnet, oder hat es festgeschriebene Abschlagsrechnungen, antwortet Haben mit `409`; die Schlussrechnung legst du dann in Haben an. Mit `422` lehnt Haben eine Auswahl ab, die nicht zu den Positionen passt, Zusatzzeilen, mit denen die Rechnung mehr als 200 Positionen hätte oder der Gesamtrabatt des Angebots über der Summe läge, und `lineDetails` für eine Position, die nicht zum Auftrag gehört (unbekannt oder nicht gewählt), oder mit der ihr Text länger als 2000 Zeichen würde; `issues` nennt das Feld. Den Entwurf änderst du in Haben. Festgeschrieben und versendet wird er wie jeder Entwurf aus der API: in Haben, ein bereits bezahlter mit externer Referenz auch über [Festschreiben und versenden](#festschreiben-und-versenden).
+Ist das Angebot Entwurf, abgelehnt oder schon abgerechnet, oder hat es festgeschriebene Abschlagsrechnungen, antwortet Haben mit `409`; die Schlussrechnung legst du dann in Haben an. Mit `422` lehnt Haben ab:
+
+- eine Auswahl, die nicht zu den Positionen passt,
+- Zusatzzeilen, mit denen die Rechnung mehr als 200 Positionen hätte oder der Gesamtrabatt des Angebots über der Summe läge,
+- `lineDetails` für eine Position, die nicht zum Auftrag gehört (unbekannt oder nicht gewählt), oder mit der ihr Text länger als 2000 Zeichen würde; hier nennt `issues` das Feld, etwa `lineDetails.0.position`.
+
+Den Entwurf änderst du in Haben. Festgeschrieben und versendet wird er wie jeder Entwurf aus der API: in Haben, ein bereits bezahlter mit externer Referenz auch über [Festschreiben und versenden](#festschreiben-und-versenden).
 
 ## Artikelkatalog
 
