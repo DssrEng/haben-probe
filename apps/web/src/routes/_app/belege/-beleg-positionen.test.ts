@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  abweichendeSteuer,
   aenderePosition,
   aenderePositionen,
   beruehrteSaetze,
   istAnteil,
   neuePosition,
-  positionenAusDetail,
   positionenFuerSpeichern,
   restFehlt,
   restPosition,
@@ -16,6 +14,7 @@ import {
   wechsleBasis,
   type PositionState,
 } from "./-beleg-positionen.ts";
+import { abweichendeSteuer, positionenAusDetail } from "./-beleg-laden.ts";
 import { neuerAnteil } from "./-beleg-privatanteil.ts";
 
 // Beispiel aus dem Entwurf (#1975): Funknetz-Rechnung über 45,90 €, drei Positionen zu 19 %

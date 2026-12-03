@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  aenderePositionen,
-  neuePosition,
-  neuePositionenWieVorige,
-  positionenAusDetail,
-  positionenFuerSpeichern,
-  saetzeDerPositionen,
-} from "./-beleg-positionen.ts";
+import { aenderePositionen, neuePosition, neuePositionenWieVorige, positionenFuerSpeichern, saetzeDerPositionen } from "./-beleg-positionen.ts";
+import { positionenAusDetail } from "./-beleg-laden.ts";
 import { anteilFehler, entnahme, entnahmenJeSatz, neuerAnteil, prozentWert } from "./-beleg-privatanteil.ts";
 
 // Privatanteil als Unterzeile „davon privat“ (#1975, #2274), Rundung nach B2 (docs/adr/privatanteil-rundung.md)

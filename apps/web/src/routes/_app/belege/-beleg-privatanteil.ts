@@ -11,7 +11,8 @@ import {
   type NettoSteuer,
   type Prozent,
 } from "@haben/core";
-import type { Basis, GespeichertePosition, PositionState } from "./-beleg-positionen.ts";
+import type { Basis, PositionState } from "./-beleg-positionen.ts";
+import type { GespeichertePosition } from "./-beleg-laden.ts";
 
 /*
  * Privatanteil einer Position als Unterzeile „davon privat“ (#1975, #2274; docs/adr/privatanteil-rundung.md). Die

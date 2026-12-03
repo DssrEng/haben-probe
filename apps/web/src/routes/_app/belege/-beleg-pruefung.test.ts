@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
-import { positionenAusDetail } from "./-beleg-positionen.ts";
+import { positionenAusDetail } from "./-beleg-laden.ts";
 import { neuerAnteil } from "./-beleg-privatanteil.ts";
 import { type DocumentFigures, documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN } from "./-beleg-pruefung.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";

@@ -10,7 +10,7 @@ import {
   type ExpenseCategory,
 } from "@haben/core";
 import { bruttoZerlegen } from "../../../lib/betragszeile.ts";
-import { anteilVon, entnahme, neuerAnteil, privatanteilMoeglich, prozentWert, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
+import { anteilVon, entnahme, neuerAnteil, privatanteilMoeglich, prozentWert } from "./-beleg-privatanteil.ts";
 
 /*
  * Positionen des Belegformulars (#1975, docs/adr/belege-positionen.md): je Zeile Kategorie, Beschreibung, Betrag und
@@ -78,132 +78,6 @@ export function betragText(net: Cents, taxRate: BasisPoints, basis: Basis): stri
 /** Liest den Betragstext; leer ist 0, unlesbar null */
 function lies(text: string): Cents | null {
   return parseEuro(text.trim() || "0");
-}
-
-/** Gespeicherte Position, wie die Detailansicht sie liefert */
-export interface GespeichertePosition {
-  category: string | null;
-  ownAccountId: string | null;
-  kost1Id?: string | null;
-  kost2Id?: string | null;
-  description: string;
-  taxRate: BasisPoints;
-  net: Cents;
-  tax: Cents;
-  originalNet: Cents | null;
-  parentId?: number | null;
-}
-
-/** Gespeicherte Beträge je Satz, in Euro und in Belegwährung */
-export interface GespeicherterSatz {
-  taxRate: BasisPoints;
-  net: Cents;
-  tax: Cents;
-  originalNet: Cents | null;
-  originalTax: Cents | null;
-}
-
-/** Verteilt `summe` nach `anteile` auf den Cent; ohne Grundlage (Summe der Anteile 0) null */
-function verteile(summe: Cents, anteile: readonly Cents[]): Cents[] | null {
-  const basis = anteile.reduce((a, b) => a + b, 0);
-  if (basis === 0) return null;
-  const roh = anteile.map((a) => Math.trunc((summe * a) / basis));
-  const groesste = anteile.reduce((best, a, i) => (Math.abs(a) > Math.abs(anteile[best]!) ? i : best), 0);
-  roh[groesste]! += summe - roh.reduce((a, b) => a + b, 0);
-  return roh;
-}
-
-/**
- * Netto und Anteil an der gespeicherten Steuer des Satzes je Position, in Belegwährung (`fremd`) oder Euro. In Euro
- * verteilt der Server die Steuer schon (`tax`); in Belegwährung verteilt Haben die des Satzes nach Netto. Ein
- * festgeschriebener Altbeleg in Fremdwährung hat keine Zeilen; seine Position je Satz bekommt das Netto des Satzes.
- */
-function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: readonly GespeicherterSatz[], fremd: boolean) {
-  if (!fremd) return positionen.map((p) => ({ net: p.net, tax: p.tax }));
-  const satz = new Map(saetze.map((a) => [a.taxRate, a]));
-  const einzig = (rate: BasisPoints) => positionen.filter((p) => p.taxRate === rate).length === 1;
-  const netto = positionen.map((p) => p.originalNet ?? (einzig(p.taxRate) ? (satz.get(p.taxRate)?.originalNet ?? 0) : 0));
-  const steuer = positionen.map((p, i) => taxOf(netto[i]!, p.taxRate));
-  for (const [rate, a] of satz) {
-    const idx = positionen.flatMap((p, i) => (p.taxRate === rate ? [i] : []));
-    const verteilt =
-      a.originalTax === null
-        ? null
-        : verteile(
-            a.originalTax,
-            idx.map((i) => netto[i]!),
-          );
-    if (!verteilt) continue;
-    for (const [j, i] of idx.entries()) steuer[i] = verteilt[j]!;
-  }
-  return netto.map((net, i) => ({ net, tax: steuer[i]! }));
-}
-
-/**
- * Gespeicherte Positionen fürs Formular; `fremd`: Netto laut Beleg statt Euro. Brutto steht, wie es gespeichert ist:
- * Netto und Anteil an der Steuer des Satzes, so bleiben 119,00 € zu 7 % auch nach dem Neuöffnen 119,00 €. Eine Entnahme
- * mit Verweis wird die Unterzeile „davon privat“ direkt unter ihrer Position, die dann ihr ganzes Netto trägt
- * (zeilenAusGespeichert).
- */
-export function positionenAusDetail(
-  positionen: readonly GespeichertePosition[],
-  saetze: readonly GespeicherterSatz[],
-  fremd: boolean,
-  basis: Basis,
-): PositionState[] {
-  const werte = nettoUndSteuer(positionen, saetze, fremd);
-  const inBelegwaehrung = positionen.map((p, i) => ({ ...p, net: werte[i]!.net, tax: werte[i]!.tax }));
-  return zeilenAusGespeichert(inBelegwaehrung, fremd).flatMap(({ position: p, anteil }) => {
-    const position: PositionState = {
-      key: nextPositionKey(),
-      category: (p.category ?? "") as ExpenseCategory | "",
-      ownAccountId: p.ownAccountId ?? "",
-      kost1Id: p.kost1Id ?? "",
-      kost2Id: p.kost2Id ?? "",
-      description: p.description,
-      taxRate: p.taxRate,
-      betrag: formatDecimal(basis === "brutto" ? p.net + p.tax : p.net),
-      net: p.net,
-      parentKey: null,
-      // Die eigene Steuer eines Privatanteils ohne Verweis geht mit, solange er sich nicht ändert
-      // (docs/adr/privatanteil-rundung.md), wenn mehrere Positionen eines Satzes eine Entnahme teilen
-      tax: !fremd && p.category === PRIVATENTNAHME ? p.tax : null,
-      prozent: "",
-      fest: null,
-      vorschlag: false,
-    };
-    if (!anteil) return [position];
-    const unterzeile = neuerAnteil(position.key, nextPositionKey(), anteil.prozent, p.taxRate);
-    return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest }];
-  });
-}
-
-/**
- * Sätze, deren gespeicherte Steuer als „laut Beleg“ ins Formular kommt: ausgelesen (`ausBeleg`) alle, von Hand erfasst nur
- * eine abweichende. Abweichend ist sie, wenn weder netto (Steuer aus dem Netto des Satzes) noch brutto eingegeben dasselbe
- * herauskäme; brutto heißt: Jede Position ergibt aus Netto plus ihrem Anteil an der Steuer wieder ihr Netto.
- */
-export function abweichendeSteuer(
-  positionen: readonly GespeichertePosition[],
-  saetze: readonly GespeicherterSatz[],
-  fremd: boolean,
-  ausBeleg: boolean,
-): GespeicherterSatz[] {
-  const werte = nettoUndSteuer(positionen, saetze, fremd);
-  // So, wie das Formular sie zeigt: eine Position samt „davon privat“ hat ihr ganzes Brutto (zeilenAusGespeichert)
-  const zeilen = zeilenAusGespeichert(
-    positionen.map((p, i) => ({ ...p, ...werte[i]! })),
-    fremd,
-  ).map((z) => z.position);
-  return saetze.filter((a) => {
-    if (ausBeleg) return true;
-    const net = fremd ? (a.originalNet ?? 0) : a.net;
-    const tax = fremd ? (a.originalTax ?? 0) : a.tax;
-    if (tax === taxOf(net, a.taxRate)) return false;
-    const imSatz = zeilen.filter((p) => p.taxRate === a.taxRate);
-    const ausBrutto = imSatz.length > 0 && imSatz.every((p) => nettoAus(p.net + p.tax, a.taxRate, "brutto") === p.net);
-    return !ausBrutto;
-  });
 }
 
 /** Eine Position nach einer Eingabe: Betrag oder Satz rechnen das Netto neu, dann fällt eine eigene Steuer weg */
