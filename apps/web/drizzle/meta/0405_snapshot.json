@@ -1,5 +1,5 @@
 {
-  "id": "6fd3abd0-bd9c-4a8e-836f-4063eacc8ae0",
+  "id": "263a71bb-497d-41b6-8cc4-98b023deb0a0",
   "prevId": "189f3df9-8e9d-421f-833c-af8d774ee82f",
   "version": "7",
   "dialect": "postgresql",
@@ -353,6 +353,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "own_account_id": {
+          "name": "own_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "direct_debit_item_id": {
           "name": "direct_debit_item_id",
           "type": "uuid",
@@ -555,6 +561,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "allocations_own_account_id_own_accounts_id_fk": {
+          "name": "allocations_own_account_id_own_accounts_id_fk",
+          "tableFrom": "allocations",
+          "tableTo": "own_accounts",
+          "columnsFrom": [
+            "own_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "allocations_direct_debit_item_id_sepa_direct_debit_items_id_fk": {
           "name": "allocations_direct_debit_item_id_sepa_direct_debit_items_id_fk",
           "tableFrom": "allocations",
@@ -617,7 +636,7 @@
         },
         "allocations_kategorie": {
           "name": "allocations_kategorie",
-          "value": "case when \"allocations\".\"kind\"::text in ('kategorie', 'aufladung') then \"allocations\".\"category\" is not null and \"allocations\".\"tax_rate\" is not null else \"allocations\".\"category\" is null and \"allocations\".\"tax_rate\" is null end"
+          "value": "(case when \"allocations\".\"kind\"::text in ('kategorie', 'aufladung') then \"allocations\".\"category\" is not null and \"allocations\".\"tax_rate\" is not null else \"allocations\".\"category\" is null and \"allocations\".\"tax_rate\" is null end) and (\"allocations\".\"own_account_id\" is null or \"allocations\".\"kind\"::text = 'kategorie')"
         },
         "allocations_loan": {
           "name": "allocations_loan",
@@ -2701,13 +2720,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "manual": {
-          "name": "manual",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "decision": {
           "name": "decision",
           "type": "text",
@@ -2741,29 +2753,6 @@
             }
           ],
           "isUnique": true,
-          "where": "not \"bank_duplicate_reviews\".\"manual\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "bank_duplicate_reviews_manual_pair": {
-          "name": "bank_duplicate_reviews_manual_pair",
-          "columns": [
-            {
-              "expression": "transaction_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "original_transaction_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"bank_duplicate_reviews\".\"manual\"",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -45,6 +45,13 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await page.getByLabel(/Einzelpreis Position 1/).fill("110");
   // Bestellnummer des Kunden (BT-13) als eigenes Feld; geht in die Rechnung aus dem Angebot über (#389)
   await page.getByLabel("Bestellnummer (optional)").fill("4500012345");
+  // Abweichende Lieferanschrift (#913): steht in der Vorschau und geht in die Rechnung aus dem Angebot über
+  await page.getByLabel("Abweichend", { exact: true }).check();
+  await page.getByLabel("Empfänger", { exact: true }).fill("Nordwerk Software GmbH, Lager Süd");
+  await page.getByLabel("Straße und Hausnummer").fill("Lagerweg 7");
+  await page.getByLabel("PLZ", { exact: true }).fill("80331");
+  await page.getByLabel("Ort", { exact: true }).fill("München");
+  await expect(page.getByLabel("Vorschau des Angebots")).toContainText("Lieferanschrift");
   await expect(page.getByLabel("Vorschau des Angebots")).toContainText("Dieses Angebot gilt bis zum");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
@@ -77,6 +84,8 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   // Bestellnummer aus dem Angebot, als eigene Auftragsnummer (BT-14) dessen Nummer
   await expect(page.getByLabel("Bestellnummer (optional)")).toHaveValue("4500012345");
   await expect(page.getByLabel("Eigene Auftragsnummer (optional)")).toHaveValue(/^AN-\d{4}-001$/);
+  await expect(page.getByLabel("Abweichend", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Empfänger", { exact: true })).toHaveValue("Nordwerk Software GmbH, Lager Süd");
   // Den Entwurf wieder verwerfen; das Angebot lässt sich danach erneut abrechnen
   await page.getByRole("button", { name: "Entwurf löschen" }).click();
   await bestaetigen(page, "Entwurf löschen");
@@ -406,10 +415,15 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
   await expect(page.locator(".line-subtotal")).toContainText("800,00");
 
   // Ziehen am Griff der Überschrift: Schon beim Ziehen hängt die ganze Gruppe am Griff, mit Position und Zwischensumme
-  // Die Maus erreicht nur, was im Fenster steht
-  await page.getByRole("button", { name: "Gruppe „Website“ verschieben" }).scrollIntoViewIfNeeded();
+  // Die Maus erreicht nur, was im Fenster steht. Am Rand des Fensters scrollt dnd-kit beim Ziehen selbst, unter dem
+  // festen Seitenkopf läge das Ziel sogar verdeckt: Beide Griffe kommen deshalb mit Abstand zu den Rändern ins Bild
+  const fenster = page.viewportSize()!;
+  await page.setViewportSize({ width: fenster.width, height: 1400 });
+  const hosting = page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" });
+  await hosting.scrollIntoViewIfNeeded();
+  await page.evaluate((y) => window.scrollBy(0, y - 400), (await hosting.boundingBox())!.y);
   const von = (await page.getByRole("button", { name: "Gruppe „Website“ verschieben" }).boundingBox())!;
-  const nach = (await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).boundingBox())!;
+  const nach = (await hosting.boundingBox())!;
   await page.mouse.move(von.x + von.width / 2, von.y + von.height / 2);
   await page.mouse.down();
   await page.mouse.move(von.x + von.width / 2, von.y + von.height / 2 - 10, { steps: 3 });
@@ -418,6 +432,7 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
   await expect(gezogen.locator(".line-subtotal")).toBeVisible();
   await page.mouse.move(nach.x + nach.width / 2, nach.y + nach.height / 2 - 20, { steps: 15 });
   await page.mouse.up();
+  await page.setViewportSize(fenster);
   // Hosting hat keine Zwischensumme und reicht jetzt bis zum Ende: Design gehört dazu
   expect(await reihenfolge()).toEqual(["Anfahrt", "Konzept", "Server", "Reisekosten", "Design"]);
   expect(await nummern()).toEqual(["1", "2.1", "3.1", "3.2", "3.3"]);

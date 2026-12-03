@@ -29,6 +29,7 @@ import {
   quoteDecisionProblem,
   quoteEditProblem,
   quoteInvoiceProblem,
+  finalAbschlaege,
   quoteStatus as coreQuoteStatus,
   type QuoteListStatus,
   outgoingTaxIssues,
@@ -45,17 +46,19 @@ import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeNumber } from "./number-counter.ts";
 import { lineLayout, quoteDraftLineSchema } from "./draft-line.ts";
 import { openAbschlaege } from "./advance-deductions.ts";
-import { effectivePriceMode } from "./draft-schema.ts";
+import { effectivePriceMode, type DraftInput } from "./draft-schema.ts";
 import { bankverbindungFuerEntwurf, uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf, lineLayoutOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
+import { InvoiceError } from "./invoice-error.ts";
 import type { Invoice } from "./invoices.ts";
 import { removeFiles, unusedFiles } from "./attachment-store.ts";
 import { attachStoredToQuote, copyQuoteAttachments, quoteAttachmentFiles } from "./quote-attachments.ts";
 import { listQuoteDefaultAttachments } from "./quote-default-attachments.ts";
 import { quoteChoices, storeQuoteChoices } from "./quote-choices.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema, referencesFromQuote } from "./order-references.ts";
+import { deliveryAddressColumn, deliveryAddressField, documentDeliveryAddress } from "./delivery-address.ts";
 import { defaultSkonto } from "./skonto.ts";
 import { outgoingTaxColumns, outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { angebotMitPlatzhaltern, mitVorlage, textMitVorlage } from "./beleg-platzhalter.ts";
@@ -96,6 +99,8 @@ export const quoteDraftSchema = z
     priceMode: z.enum(PRICE_MODES).default("netto"),
     /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften */
     groupedNumbering: z.boolean().default(false),
+    /** Abweichende Lieferanschrift (#913); null = wie die Anschrift des Kunden */
+    ...deliveryAddressField,
     /** Sprache des PDFs für den Kunden */
     language: z.enum(["de", "en"]).default("de"),
     lines: z.array(quoteDraftLineSchema).max(200),
@@ -198,6 +203,7 @@ function draftValues(input: QuoteDraftInput, bankverbindungId: string | null) {
     ...outgoingTaxColumns(input),
     priceMode,
     groupedNumbering: input.groupedNumbering ?? false,
+    deliveryAddress: deliveryAddressColumn(input.deliveryAddress),
     language: input.language ?? "de",
     ...discountColumns(input.discount),
     paymentPlan: input.paymentPlan ?? [],
@@ -303,6 +309,7 @@ export async function newQuoteDefaults(today: string) {
     exemptionReason: "",
     priceMode: "netto" as PriceMode,
     groupedNumbering: false,
+    deliveryAddress: null,
     language: "de" as const,
     lines: [{ description: "", quantity: 1000, unit: "Std." as UnitLabel, unitPrice: 0, taxRate: (company.kleinunternehmer ? 0 : 1900) as 1900 | 0 }],
     discount: null,
@@ -463,6 +470,7 @@ export function quoteDocumentFor(
     ...(quote.exemptionReason ? { exemptionReason: quote.exemptionReason } : {}),
     ...(quote.priceMode === "brutto" ? { priceMode: quote.priceMode } : {}),
     ...(quote.groupedNumbering ? { groupedNumbering: true } : {}),
+    ...documentDeliveryAddress(quote),
     language: quote.language,
   };
 }
@@ -590,18 +598,32 @@ export async function setQuoteDecision(actor: string, id: string, decision: "ang
  * - `abschlag`: Abschlagsrechnung mit einer Position „Abschlag gemäß Angebot …“, den Betrag trägst du ein. Das Angebot
  *   bleibt offen für weitere Abschläge und die Schlussrechnung.
  * - `schluss`: Schlussrechnung mit allen Positionen; abgezogen werden die festgeschriebenen Abschläge dieses Angebots.
+ *
+ * Die REST-API (#2432) hängt `extraLines` nach den Positionen des Angebots an (etwa Seriennummern ohne Preis) und gibt dem
+ * Entwurf eine externe Referenz; der eindeutige Index invoices_external_ref verhindert ein Duplikat.
  */
 export async function quoteToInvoice(
   actor: string,
   id: string,
   today: string,
   variant: "abschlag" | "schluss" | null = null,
-  options: { choices?: number[] | null; planLines?: PlanLinesFor } = {},
+  options: {
+    choices?: number[] | null;
+    planLines?: PlanLinesFor;
+    extraLines?: DraftInput["lines"];
+    reference?: ExternalReference;
+    /** REST-API (#913): ersetzt die Lieferanschrift des Angebots für diese Rechnung, null = wie Rechnungsanschrift; fehlt = die des Angebots */
+    deliveryAddress?: DraftInput["deliveryAddress"];
+  } = {},
 ): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     const locked = await lockQuote(tx, id);
     const problem = quoteInvoiceProblem(locked);
     if (problem) throw new QuoteError(problem);
+    // Wie die Oberfläche: Nach festgeschriebenen Abschlägen rechnet nur die Schlussrechnung ab, sonst doppelt (#2432)
+    if (variant === null && finalAbschlaege(await quoteBilling(id, null, tx)).length > 0) {
+      throw new QuoteError("Zum Angebot gibt es Abschlagsrechnungen; die Schlussrechnung bitte in Haben erstellen.");
+    }
     // Auswahl des Kunden zuerst festhalten: Rechnung, Abschläge und Auftragsbestätigung beruhen auf ihr
     if (options.choices) await storeQuoteChoices(tx, id, options.choices);
     const { lines: allLines, contact, choices } = (await getQuote(id, tx))!;
@@ -632,6 +654,27 @@ export async function quoteToInvoice(
     // Die Person des Angebots geht in die Rechnung über, solange sie noch aktiv ist; sonst wählt man in der Rechnung neu
     const contactPersonId =
       locked.contactPersonId && (await contactPersonProblem(tx, locked.contactId, locked.contactPersonId)) === null ? locked.contactPersonId : null;
+    const invoiceLines: DraftInput["lines"] = [
+      ...lines.map((line) => ({
+        description: line.description,
+        detail: line.detail,
+        itemNumber: line.itemNumber,
+        quantity: line.quantity,
+        unit: line.unit as UnitLabel,
+        unitPrice: line.unitPrice,
+        taxRate: line.taxRate as 1900 | 700 | 0,
+        ...lineDiscountOf(line),
+        arbeitskosten: line.arbeitskosten,
+        ...lineLayout(line),
+      })),
+      ...(options.extraLines ?? []),
+    ];
+    // Zusatzzeilen der API (#2432) wie draftSchema prüfen (höchstens 200 Positionen, Gesamtrabatt); ohne sie hat finalizeQuote schon geprüft
+    if (options.extraLines?.length && variant !== "abschlag") {
+      if (invoiceLines.length > 200) throw new InvoiceError("Höchstens 200 Positionen je Rechnung, mit den Positionen des Angebots.");
+      const discountProblem = documentDiscountProblem(invoiceLines, invoiceDiscountOf(locked).discount);
+      if (discountProblem) throw new InvoiceError(discountProblem);
+    }
     const invoice = await insertDraft(
       tx,
       {
@@ -652,29 +695,16 @@ export async function quoteToInvoice(
         taxDetails: locked.taxDetails,
         priceMode: locked.priceMode,
         groupedNumbering: locked.groupedNumbering,
+        deliveryAddress: options.deliveryAddress === undefined ? locked.deliveryAddress : options.deliveryAddress,
         language: locked.language,
         variant,
         deducts,
         quoteId: id,
         // Der Abschlag ist schon rabattiert berechnet; Rechnung und Schlussrechnung übernehmen die Rabatte des Angebots
         ...(variant === "abschlag" ? {} : invoiceDiscountOf(locked)),
-        lines:
-          variant === "abschlag"
-            ? (planned?.lines ?? [abschlagLine])
-            : lines.map((line) => ({
-                description: line.description,
-                detail: line.detail,
-                itemNumber: line.itemNumber,
-                quantity: line.quantity,
-                unit: line.unit as UnitLabel,
-                unitPrice: line.unitPrice,
-                taxRate: line.taxRate as 1900 | 700 | 0,
-                ...lineDiscountOf(line),
-                arbeitskosten: line.arbeitskosten,
-                ...lineLayout(line),
-              })),
+        lines: variant === "abschlag" ? (planned?.lines ?? [abschlagLine]) : invoiceLines,
       },
-      planned ? { paymentPlanRow: planned.row } : {},
+      { ...(planned ? { paymentPlanRow: planned.row } : {}), ...options.reference },
     );
     // invoice_id setzt insertDraft (syncQuoteBilling): ein Abschlag rechnet das Angebot noch nicht ab, erst die Schlussrechnung
     // bzw. die Rechnung über alles
@@ -709,6 +739,7 @@ export async function copyQuote(actor: string, id: string, today: string): Promi
     taxDetails: quote.taxDetails,
     priceMode: quote.priceMode,
     groupedNumbering: quote.groupedNumbering,
+    deliveryAddress: quote.deliveryAddress,
     language: quote.language,
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
