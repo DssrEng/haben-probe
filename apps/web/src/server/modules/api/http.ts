@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { de } from "zod/locales";
+import { fileResponse } from "../../file-response.ts";
 import { MAX_DOCUMENT_SIZE, type FileProblem } from "../../grenzen.ts";
 import type { ErrorCode } from "./schemas.ts";
 
@@ -12,6 +13,8 @@ export interface ApiResult {
   status: number;
   body?: unknown;
   headers?: Record<string, string>;
+  /** Datei statt JSON, etwa das PDF einer festgeschriebenen Rechnung; geht immer als Download */
+  file?: { bytes: Uint8Array; mimeType: string; filename: string };
 }
 
 export interface Issue {
@@ -48,6 +51,8 @@ export const MAX_DOCUMENT_MB = MAX_DOCUMENT_SIZE / 1024 / 1024;
 export const ok = (body: unknown, status = 200, headers: Record<string, string> = {}): ApiResult => ({ status, body, headers });
 
 export const noContent = (): ApiResult => ({ status: 204 });
+
+export const fileResult = (bytes: Uint8Array, mimeType: string, filename: string): ApiResult => ({ status: 200, file: { bytes, mimeType, filename } });
 
 const STATUS: Record<ErrorCode, number> = {
   unauthorized: 401,
@@ -89,6 +94,7 @@ export function validate<T extends z.ZodType>(schema: T, value: unknown): { data
 }
 
 export function toResponse(result: ApiResult): Response {
+  if (result.file) return fileResponse(result.file.bytes, result.file, true);
   const headers = {
     "Cache-Control": "no-store",
     ...(result.body === undefined ? {} : { "Content-Type": "application/json; charset=utf-8" }),

@@ -8,6 +8,7 @@ import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from 
 import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvoicesHandler, updateInvoiceHandler } from "./invoices.ts";
 import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
+import { INVOICE_PDF_ROUTES, QUOTE_PDF_ROUTES } from "./pdfs.ts";
 import { createServiceEntryHandler, deleteServiceEntryHandler, getServiceEntryHandler, listServiceEntriesHandler } from "./leistungen.ts";
 import { serviceEntryQuerySchema } from "./leistungen-schemas.ts";
 import { createQuoteHandler, deleteQuoteHandler, getQuoteHandler, listQuotesHandler, updateQuoteHandler } from "./quotes.ts";
@@ -49,8 +50,8 @@ export interface ApiRoute {
   requestBody?: string;
   /** Body als multipart/form-data statt JSON */
   multipart?: Multipart;
-  /** Status → Name in responseSchemas (null: ohne Inhalt) und Beschreibung */
-  responses: Record<number, { schema: string | null; description: string }>;
+  /** Status → Name in responseSchemas (null: ohne Inhalt oder eine Datei vom Typ mediaType) und Beschreibung */
+  responses: Record<number, { schema: string | null; mediaType?: string; description: string }>;
   /** Fehler, die nur dieser Endpunkt kennt: Status → Beschreibung */
   errors?: Record<number, string>;
   handler: Handler;
@@ -130,6 +131,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...QUOTE_INVOICE_ROUTES,
   ...INVOICE_FINALIZE_ROUTES,
   ...INVOICE_ATTACHMENT_ROUTES,
+  ...INVOICE_PDF_ROUTES,
   {
     method: "GET",
     path: "/rechnungen/{id}",
@@ -192,6 +194,7 @@ export const API_ROUTES: ApiRoute[] = [
     errors: { 422: "Den Kontakt gibt es nicht, oder er ist kein Kunde" },
     handler: createQuoteHandler,
   },
+  ...QUOTE_PDF_ROUTES,
   {
     method: "GET",
     path: "/angebote/{id}",

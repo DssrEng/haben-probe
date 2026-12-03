@@ -95,9 +95,14 @@ function requestBody(route: ApiRoute, schema: string) {
 
 function operation(route: ApiRoute) {
   const responses = Object.fromEntries(
-    Object.entries(route.responses).map(([status, { schema, description }]) => [
+    Object.entries(route.responses).map(([status, { schema, mediaType, description }]) => [
       status,
-      schema ? { description, content: { "application/json": { schema: { $ref: REF(schema) } } } } : { description },
+      schema
+        ? { description, content: { "application/json": { schema: { $ref: REF(schema) } } } }
+        : // Eine Datei als Body: der Medientyp ohne Schema, wie die Beispiele zu Dateien im Media Type Object von OpenAPI 3.1
+          mediaType
+          ? { description, content: { [mediaType]: {} } }
+          : { description },
     ]),
   );
   return {
@@ -125,9 +130,13 @@ function buildDocument() {
       {
         name: "Rechnungen",
         description:
-          "Alle Rechnungen lesen, Entwürfe anlegen, ändern und löschen, PDFs an Entwürfe anhängen, Entwürfe einer Quelle festschreiben und versenden",
+          "Alle Rechnungen lesen, festgeschriebene auch als PDF, Entwürfe anlegen, ändern und löschen, PDFs an Entwürfe anhängen, Entwürfe einer Quelle festschreiben und versenden",
       },
-      { name: "Angebote", description: "Alle Angebote lesen, Entwürfe anlegen, ändern und löschen; festgeschrieben, versendet und abgerechnet wird in Haben" },
+      {
+        name: "Angebote",
+        description:
+          "Alle Angebote lesen, festgeschriebene auch als PDF, Entwürfe anlegen, ändern und löschen; festgeschrieben, versendet und abgerechnet wird in Haben",
+      },
       { name: "Belege", description: "Eingangsbelege hochladen und ihren Stand lesen; geprüft und gebucht wird in Haben" },
       { name: "Artikel", description: "Katalogartikel lesen, anlegen und ändern" },
       { name: "Leistungen", description: "Zeiteinträge je Kunde, auch aus Zeiterfassungsprogrammen wie Kimai; abgerechnet wird in Haben" },
