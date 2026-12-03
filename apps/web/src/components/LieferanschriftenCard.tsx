@@ -37,7 +37,6 @@ export function LieferanschriftenCard({ contactId, lieferanschriften }: { contac
   const [eingabe, setEingabe] = useState<AnschriftWerte & { vorgabe: boolean }>({ ...anschriftWerte(null), vorgabe: false });
   const [loeschen, setLoeschen] = useState<number | null>(null);
   const { form, error, check } = useSubmitCheck(anschriftFehler(eingabe));
-  const vorgabeHint = useId();
   const voll = lieferanschriften.length >= MAX_LIEFERANSCHRIFTEN;
   // Fokus nach dem Schließen des Formulars und nach dem Löschen (WCAG 2.4.3): zurück auf „Ändern“ der Zeile, sonst auf „hinzufügen“
   const fokusNach = useRef<number | "neu" | null>(null);
@@ -115,36 +114,16 @@ export function LieferanschriftenCard({ contactId, lieferanschriften }: { contac
         <p>Rechnungen und Angebote, die sie schon tragen, behalten sie. Neue Belege bieten sie nicht mehr an.</p>
       </ConfirmDialog>
       {lieferanschriften.map((a, i) => (
-        <div key={schluessel[i]} className="history-row stack" style={{ alignItems: "stretch", gap: 4 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            <strong>{a.name}</strong>
-            {a.vorgabe && <Tag>Vorgabe</Tag>}
-          </div>
-          <span className="small muted">{anschriftZeile(anschriftWerte(a))}</span>
-          <div className="actions" style={{ marginTop: 4 }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              ref={(el) => {
-                aendern.current[i] = el;
-              }}
-              disabled={busy || offen !== null}
-              onClick={() => oeffnen(i)}
-              aria-label={`${a.name} ändern`}
-            >
-              Ändern
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-danger"
-              disabled={busy || offen !== null}
-              onClick={() => setLoeschen(i)}
-              aria-label={`${a.name} löschen`}
-            >
-              Löschen
-            </button>
-          </div>
-        </div>
+        <LieferanschriftZeile
+          key={schluessel[i]}
+          anschrift={a}
+          gesperrt={busy || offen !== null}
+          aendernRef={(el) => {
+            aendern.current[i] = el;
+          }}
+          onAendern={() => oeffnen(i)}
+          onLoeschen={() => setLoeschen(i)}
+        />
       ))}
       {lieferanschriften.length === 0 && offen === null && (
         <p className="small muted" style={{ margin: 0 }}>
@@ -167,20 +146,7 @@ export function LieferanschriftenCard({ contactId, lieferanschriften }: { contac
         <form ref={form} onSubmit={onSubmit} className="stack" aria-label={offen === "neu" ? "Neue Lieferanschrift" : "Lieferanschrift ändern"} noValidate>
           <fieldset className="fieldset-plain form-grid" disabled={busy}>
             <AnschriftFelder value={eingabe} onChange={(patch) => setEingabe((e) => ({ ...e, ...patch }))} error={error} autoFocus />
-            <div className="checkbox-hinted" style={{ gridColumn: "1 / -1" }}>
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={eingabe.vorgabe}
-                  aria-describedby={vorgabeHint}
-                  onChange={(e) => setEingabe((bisher) => ({ ...bisher, vorgabe: e.target.checked }))}
-                />
-                Vorgabe für neue Belege
-              </label>
-              <span id={vorgabeHint} className="field-hint">
-                Steht beim Wählen des Kunden in Rechnung und Angebot gleich als Lieferanschrift drin.
-              </span>
-            </div>
+            <VorgabeHaken checked={eingabe.vorgabe} onChange={(vorgabe) => setEingabe((bisher) => ({ ...bisher, vorgabe }))} />
           </fieldset>
           <div className="actions">
             <button type="button" className="btn" onClick={schliessen} disabled={busy}>
@@ -193,5 +159,53 @@ export function LieferanschriftenCard({ contactId, lieferanschriften }: { contac
         </form>
       )}
     </section>
+  );
+}
+
+/** Eine gespeicherte Lieferanschrift; „Ändern“ und „Löschen“ sind gesperrt, solange gespeichert wird oder das Formular offen ist */
+function LieferanschriftZeile({
+  anschrift,
+  gesperrt,
+  aendernRef,
+  onAendern,
+  onLoeschen,
+}: {
+  anschrift: Lieferanschrift;
+  gesperrt: boolean;
+  aendernRef: (el: HTMLButtonElement | null) => void;
+  onAendern: () => void;
+  onLoeschen: () => void;
+}) {
+  return (
+    <div className="history-row stack" style={{ alignItems: "stretch", gap: 4 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <strong>{anschrift.name}</strong>
+        {anschrift.vorgabe && <Tag>Vorgabe</Tag>}
+      </div>
+      <span className="small muted">{anschriftZeile(anschriftWerte(anschrift))}</span>
+      <div className="actions" style={{ marginTop: 4 }}>
+        <button type="button" className="btn btn-sm" ref={aendernRef} disabled={gesperrt} onClick={onAendern} aria-label={`${anschrift.name} ändern`}>
+          Ändern
+        </button>
+        <button type="button" className="btn btn-sm btn-danger" disabled={gesperrt} onClick={onLoeschen} aria-label={`${anschrift.name} löschen`}>
+          Löschen
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function VorgabeHaken({ checked, onChange }: { checked: boolean; onChange: (vorgabe: boolean) => void }) {
+  const hint = useId();
+  return (
+    <div className="checkbox-hinted" style={{ gridColumn: "1 / -1" }}>
+      <label className="checkbox">
+        <input type="checkbox" checked={checked} aria-describedby={hint} onChange={(e) => onChange(e.target.checked)} />
+        Vorgabe für neue Belege
+      </label>
+      <span id={hint} className="field-hint">
+        Steht beim Wählen des Kunden in Rechnung und Angebot gleich als Lieferanschrift drin.
+      </span>
+    </div>
   );
 }
