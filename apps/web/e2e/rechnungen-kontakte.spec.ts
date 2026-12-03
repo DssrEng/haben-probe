@@ -1476,6 +1476,13 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   await expect(page.getByLabel("Gespeicherte", { exact: true })).toBeChecked();
   const auswahl = page.getByRole("combobox", { name: "Gespeicherte Lieferanschrift" });
   await expect(auswahl).toHaveText(/Rheinpixel GmbH, Lager Deutz · Köln/);
+  // Kundenwechsel im Entwurf: ein Kunde ohne Lieferanschriften setzt zurück auf „Wie Rechnungsanschrift“, zurück kommt die Vorgabe
+  await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
+  await expect(page.getByLabel("Wie Rechnungsanschrift", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Gespeicherte", { exact: true })).toHaveCount(0);
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  await expect(page.getByLabel("Gespeicherte", { exact: true })).toBeChecked();
+  await expect(auswahl).toHaveText(/Rheinpixel GmbH, Lager Deutz · Köln/);
   await auswahl.click();
   await page.getByRole("option", { name: /Baustelle Rheinauhafen/ }).click();
   await expect(page.getByText("Harry-Blum-Platz 2, 50678 Köln")).toBeVisible();
