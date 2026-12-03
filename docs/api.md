@@ -8,7 +8,7 @@ description: >-
 
 # REST-API
 
-Über die REST-API legen eigene Werkzeuge und Automationen Kontakte, Rechnungs- und Angebotsentwürfe in Haben an oder liefern Ausgangsrechnungen aus einem anderen Programm ein, etwa eine Automation, die Bestellungen aus Etsy oder eBay holt. Haben bekommt dafür keine eigene Bestellverwaltung: Die Bestellung bleibt auf der Plattform, Haben schreibt die Rechnung dazu. Ebenso liefern eigene Werkzeuge, Dokumentenarchive und Skripte Eingangsbelege an Haben, die dort unter **Belege** als „Zu prüfen“ landen.
+Über die REST-API legen eigene Werkzeuge und Automationen Kontakte, Rechnungs- und Angebotsentwürfe in Haben an, etwa eine Automation, die Bestellungen aus Etsy oder eBay holt. Haben bekommt dafür keine eigene Bestellverwaltung: Die Bestellung bleibt auf der Plattform, Haben schreibt die Rechnung dazu. Schreibt ein anderes Programm die Rechnung selbst, liefert es sie [zum Übernehmen](#ausgangsrechnungen-aus-einem-fremdsystem) ein. Ebenso liefern eigene Werkzeuge, Dokumentenarchive und Skripte Eingangsbelege an Haben, die dort unter **Belege** als „Zu prüfen“ landen.
 
 Die Oberfläche einer solchen Automation kannst du als [eigene Seite](eigene-seiten.md) ins Menü von Haben hängen.
 
@@ -273,7 +273,7 @@ curl -s -X POST "$HABEN/rechnungen/5f3e…/anhaenge" -H "Authorization: Bearer $
 
 ## Ausgangsrechnungen aus einem Fremdsystem
 
-Schreibt ein anderes Programm deine Rechnungen mit eigener Nummer und eigenem PDF, etwa ein Shop oder eine Praxissoftware, liefert es das PDF mit `POST /rechnungen/extern` ein. Die Datei wartet dann in Haben auf der Seite **Rechnungen** unter **Zu übernehmen**, mit dem Namen des Tokens als Quelle; übernommen und gebucht wird dort mit demselben Formular wie beim Hochladen ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)). Die API bucht nichts.
+Schreibt ein anderes Programm deine Rechnungen mit eigener Nummer und eigenem PDF, etwa ein Shop oder eine Praxissoftware, liefert es das PDF mit `POST /rechnungen/extern` ein. Die Datei wartet dann in Haben auf der Seite **Rechnungen** unter **Zu übernehmen**, mit dem Namen des Tokens als Quelle; übernommen und gebucht wird dort mit demselben Formular wie beim Hochladen ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
 
 ```sh
 curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F "datei=@Rechnung-SHOP-1042.pdf" \
@@ -281,10 +281,10 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 ```
 
 - **Datei:** ein PDF je Anfrage im Feld `datei` oder `file`, höchstens 20 MB; ein anderes Format ergibt `415`. Steckt eine E-Rechnung (ZUGFeRD) darin, liest Haben die Angaben daraus.
-- **Angaben** (optional, JSON im Feld `angaben`) füllen das Formular für ein PDF ohne E-Rechnung vor: `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment` und `taxes` mit Netto und Steuer in Cent je Satz. Bei einer E-Rechnung gilt die Datei; was die Angaben anders nennen, steht in `hinweise` und über dem Formular.
+- **Angaben** (optional, JSON im Feld `angaben`) füllen das Formular für ein PDF ohne E-Rechnung vor: `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment` und `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal. Unbekannte Felder oder ungültige Werte ergeben `400`. Bei einer E-Rechnung gilt die Datei; nur `contactId` hilft, wenn der Kunde der E-Rechnung zu keinem Kontakt passt. Was die Angaben sonst anders nennen, steht in `hinweise`.
 - **Storno:** Ein Storno einer übernommenen Rechnung kommt auf demselben Weg, als E-Rechnung mit Bezug auf die Rechnung (BT-25) und ohne `angaben` (sonst `422`). `art` ist dann `storno`, `storniert` nennt die Rechnung, sobald Haben sie kennt.
 - **Antwort:** `201` mit `id`, `status` (`offen`), `art` (`rechnung`, `storno` oder ohne E-Rechnung `unbekannt`), `hinweise` und `url`. Dieselbe Datei ein zweites Mal ergibt `200` mit dem vorhandenen Eintrag, auch wenn er schon übernommen oder verworfen ist.
-- **Stand:** `GET /rechnungen/extern/{id}` sagt, ob die Datei noch wartet (`offen`), übernommen ist (`uebernommen`, mit `invoiceId` für `GET /rechnungen/{id}`) oder verworfen (`verworfen`).
+- **Stand:** `GET /rechnungen/extern/{id}` sagt, ob die Datei noch wartet (`offen`), übernommen ist (`uebernommen`, mit `invoiceId`; die Rechnung selbst liest `GET /rechnungen/{id}` mit `rechnungen:lesen`) oder verworfen (`verworfen`).
 
 ## Wiederkehrende Rechnungen
 
@@ -527,7 +527,7 @@ Die Antwort (`201`):
 ## Sicherheit
 
 - Der Zugang ist standardmäßig aus. Tokens laufen nach 30, 90 oder 365 Tagen ab und lassen sich einzeln widerrufen. Gespeichert ist nur ihr SHA-256-Hash.
-- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur beim Festschreiben: Das kann nur ein Token mit `rechnungen:festschreiben`, und nur für bereits bezahlte Entwürfe der einen Quelle, die du beim Anlegen gewählt hast, die es auch versenden darf; von Hand angelegte Entwürfe fasst es nicht an. Ein Token mit `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest keine anderen Rechnungen. Ein Token mit `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen. Ein Token mit `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
+- Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur beim Festschreiben: Das kann nur ein Token mit `rechnungen:festschreiben`, und nur für bereits bezahlte Entwürfe der einen Quelle, die du beim Anlegen gewählt hast, die es auch versenden darf; von Hand angelegte Entwürfe fasst es nicht an. Ein Token mit `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand, nicht `GET /rechnungen`. Ein Token mit `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen. Ein Token mit `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
 - Die API meldet sich nur mit dem Token an, nie mit dem Sitzungscookie. Eine fremde Webseite, die du im selben Browser öffnest, kann sie deshalb nicht in deinem Namen aufrufen.
 - Ein Token ist so viel wert wie seine Rechte. Halte es in den Zugangsdaten deines Werkzeugs, nicht im Klartext in Skripten oder Workflows, und erreichst du Haben aus dem Internet, dann nur über HTTPS.
 - Im SSO-Modus hat jedes Token einen verantwortlichen Inhaber; verliert er die Inhaberrolle, deaktiviert Haben seine Tokens, siehe [Tokens nach Gruppenentzug](installation-sso.md#tokens-nach-gruppenentzug).
