@@ -46,7 +46,7 @@ interface DraftContact<S, L> {
 }
 
 /** Die gespeicherte Lieferanschrift, die Vorgabe des Kunden ist (#913), als Kopie für den Beleg; sonst null */
-function lieferVorgabe(saved: DraftContact<unknown, unknown>["lieferanschriften"]): DeliveryAddress | null {
+export function lieferVorgabe(saved: DraftContact<unknown, unknown>["lieferanschriften"]): DeliveryAddress | null {
   const vorgabe = saved?.find((s) => s.vorgabe);
   if (!vorgabe) return null;
   const { vorgabe: _vorgabe, ...address } = vorgabe;

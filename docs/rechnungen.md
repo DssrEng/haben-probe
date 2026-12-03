@@ -92,7 +92,7 @@ Viele Auftraggeber verlangen ihre Bestellnummer auf jeder Rechnung und weisen Re
 
 Geht die Ware nicht an die Rechnungsanschrift, sondern etwa an ein Lager, eine Filiale oder eine Baustelle, wählst du unter **Lieferanschrift**:
 
-- **Gespeicherte:** eine der [Lieferanschriften am Kontakt](kontakte.md#lieferanschriften). Hat der Kunde dort eine Vorgabe, steht sie beim Wählen des Kunden schon drin, auch über **Rechnung schreiben** auf der Kontaktseite.
+- **Gespeicherte:** eine der [Lieferanschriften am Kontakt](kontakte.md#lieferanschriften). Hat der Kunde dort eine Vorgabe, steht sie beim Wählen des Kunden schon drin, auch über **Rechnung schreiben** auf der Kontaktseite und in Entwürfen aus [Zeiteinträgen](leistungen.md).
 - **Nur für diesen Beleg:** Empfänger, Straße, PLZ, Ort und Land, auf Wunsch einen Adresszusatz. Wechselst du von einer gespeicherten hierher, stehen deren Angaben zum Ändern da.
 
 Der Beleg speichert die Lieferanschrift als Kopie; die Anschrift des Kunden bleibt die Rechnungsanschrift. Ändert sich die gespeicherte am Kontakt, behält ein Entwurf seine Kopie und zeigt sie danach unter „Nur für diesen Beleg“.
@@ -102,7 +102,7 @@ Der Beleg speichert die Lieferanschrift als Kopie; die Anschrift des Kunden blei
 - Die Umsatzsteuer richtet sich weiter nach dem Kunden. Liegt die Lieferanschrift in einem anderen Land als der Kunde, zeigt der Editor nur einen Hinweis; prüfe dann, ob die gewählte Umsatzsteuer passt.
 - Storno, Rechnungskorrektur und die Rechnung aus einem Angebot übernehmen die Lieferanschrift, ebenso der [Lieferschein](angebote.md#auftragsbestätigung-und-lieferschein) zur Rechnung.
 - Nach dem Festschreiben ist sie Teil der Rechnung, gesperrt und versiegelt; ändert sich später der Kontakt, bleibt sie, wie sie war.
-- Wiederkehrende Rechnungen tragen keine Lieferanschrift. Entwürfe aus der REST-API oder aus [Zeiteinträgen](leistungen.md) bekommen die Vorgabe des Kontakts nicht von selbst; du wählst sie danach im Editor.
+- Wiederkehrende Rechnungen tragen keine Lieferanschrift. Entwürfe aus der REST-API bekommen die Vorgabe des Kontakts nicht von selbst; du wählst sie danach im Editor.
 
 ### Positionen
 
