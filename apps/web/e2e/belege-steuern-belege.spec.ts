@@ -1771,6 +1771,27 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("privatentnahme"));
   await expect(page.getByRole("button", { name: "Position 2 entfernen" })).toBeVisible();
   await expect(page.getByText("Privat: keine Betriebsausgabe, keine Vorsteuer.")).toBeVisible();
+  // „davon privat“ ist keine eigene Position: zwei Positionen, zwei Griffe, die Unterzeile ohne; verschoben wandert sie mit
+  const griffe = page.getByRole("button", { name: /^Position \d verschieben$/ });
+  await expect(griffe).toHaveCount(2);
+  await expect(page.locator(".position-anteil .position-griff *")).toHaveCount(0);
+  const block = (n: number) => page.locator(".positionen .sortable-block").nth(n);
+  await page.getByRole("button", { name: "Position 1 verschieben", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Nach unten", exact: true }).click();
+  await expect(kategorieFeld(page, 1)).toHaveValue(kategorieName("privatentnahme"));
+  await expect(block(0).locator(".position-anteil")).toHaveCount(0);
+  await expect(block(1).locator(".position-anteil")).toHaveCount(1);
+  await page.getByRole("button", { name: "Position 2 verschieben", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Nach oben", exact: true }).click();
+  await expect(block(0).locator(".position-anteil")).toHaveCount(1);
+  await expect(griffe).toHaveCount(2);
+  // Eine Position mit „davon privat“ allein: kein Griff
+  await page.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
+  await expect(griffe).toHaveCount(0);
+  await expect(page.locator(".position-anteil")).toHaveCount(1);
+  expect(await knopfVersatz(page)).toBe(0);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
   await kostenstelleSpalteGeprueft(browser, page.url());
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
