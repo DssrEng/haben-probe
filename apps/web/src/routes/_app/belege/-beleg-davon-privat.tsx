@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
-import { anteilVon, entnahme, neuerAnteil, nettoSteuer, positionVon, privatanteilMoeglich, vorschlagText } from "./-beleg-privatanteil.ts";
+import { anteilVon, entnahme, neuerAnteil, nettoSteuer, positionVon, privatanteilMoeglich, prozentAnzeige, vorschlagText } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -89,8 +89,9 @@ export function PrivatVorschlag({ f, data, p }: { f: DocumentFormState; data: De
 }
 
 /**
- * Unterzeile „davon privat“ einer Position: Prozentfeld, Entnahme, betrieblicher Rest, „wie oben“ beim Satz und das Kreuz
- * zum Entfernen. Eine Entnahme ohne Verweis ist eine gewöhnliche Position mit der Kategorie Privatentnahme.
+ * Unterzeile „davon privat“ einer Position: Prozentfeld, Betrag der Entnahme (beide eingebbar, das zuletzt bearbeitete gilt),
+ * betrieblicher Rest, „wie oben“ beim Satz und das Kreuz zum Entfernen. Eine Entnahme ohne Verweis ist eine gewöhnliche
+ * Position mit der Kategorie Privatentnahme.
  */
 export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState; p: PositionState; nummer: number; entfernen: () => void }) {
   const { readOnly, error, updatePosition, positionen } = f;
@@ -98,11 +99,16 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const position = positionVon(positionen, p);
   if (!position) return null;
   const id = `position-privat-${p.key}`;
-  const fehler = error(id);
+  const betragId = `position-privat-betrag-${p.key}`;
+  const betragFehler = error(betragId);
+  const fehler = error(id) ?? betragFehler;
   const privat = entnahme(position, p, basis);
+  const anzeige = prozentAnzeige(position, p, basis, f.foreign);
+  // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet
+  const hinweis = !fehler && !anzeige.ganz;
   const gesamt = nettoSteuer(position, basis);
   const brutto = basis === "brutto";
-  const privatBetrag = privat && (brutto ? privat.net + privat.tax : privat.net);
+  const entnahmeBetrag = privat && (brutto ? privat.net + privat.tax : privat.net);
   const restBetrag = privat && gesamt && (brutto ? gesamt.net + gesamt.tax - privat.net - privat.tax : gesamt.net - privat.net);
   return (
     <>
@@ -121,11 +127,10 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
               inputMode="numeric"
               autoComplete="off"
               aria-label={`Privatanteil Position ${nummer} in Prozent`}
-              value={p.prozent}
-              placeholder={p.fest ? "–" : ""}
+              value={anzeige.text}
               readOnly={readOnly}
-              aria-invalid={fehler ? true : undefined}
-              aria-describedby={fehler ? `${id}-fehler` : p.fest && !p.prozent ? `${id}-hinweis` : undefined}
+              aria-invalid={error(id) ? true : undefined}
+              aria-describedby={error(id) ? `${id}-fehler` : hinweis ? `${id}-hinweis` : undefined}
               onChange={(e) => updatePosition(p.key, { prozent: e.target.value })}
             />
             <span aria-hidden="true">%</span>
@@ -133,9 +138,18 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
         </div>
         <div className="position-betrag anteil-betrag">
           <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
-          <output className="num" aria-label={`Privatanteil Position ${nummer}${brutto ? " brutto" : " netto"}`}>
-            {privatBetrag !== null && !fehler ? formatDecimal(privatBetrag) : "–"}
-          </output>
+          <input
+            id={betragId}
+            className="zeilen-feld num"
+            inputMode="decimal"
+            autoComplete="off"
+            aria-label={`Privatanteil Position ${nummer} ${brutto ? "brutto" : "netto"}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
+            value={p.privatBetrag ?? (entnahmeBetrag !== null && !fehler ? formatDecimal(entnahmeBetrag) : "")}
+            readOnly={readOnly}
+            aria-invalid={betragFehler ? true : undefined}
+            aria-describedby={betragFehler ? `${id}-fehler` : hinweis ? `${id}-hinweis` : undefined}
+            onChange={(e) => updatePosition(p.key, { privatBetrag: e.target.value })}
+          />
         </div>
         <div className="position-satz small muted">wie oben</div>
         <div className="position-aktionen">
@@ -146,7 +160,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
           )}
         </div>
       </div>
-      {(fehler || (p.fest && !p.prozent)) && (
+      {(fehler || hinweis) && (
         <div className="position-meldungen">
           {fehler ? (
             <span id={`${id}-fehler`} className="field-error">
@@ -154,7 +168,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
             </span>
           ) : (
             <span id={`${id}-hinweis`} className="field-hint">
-              Gespeichert als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.
+              Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.
             </span>
           )}
         </div>

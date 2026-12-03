@@ -28,7 +28,7 @@ import {
   saetzeDerPositionen,
   type SteuerLautBeleg,
 } from "./-beleg-positionen.ts";
-import { anteilFehler, entnahmenJeSatz, positionVon } from "./-beleg-privatanteil.ts";
+import { anteilFehler, entnahmenJeSatz, positionVon, privatBetragFehler } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 // Aus dem Eingabestand des Belegformulars gerechnet: gelesene Beträge, Summen, Fehler je Feld und was gespeichert wird
@@ -162,7 +162,12 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
         [`position-satz-${p.key}`, taxRateFieldError(p.taxRate) ?? customRateError(p.taxRate, f.reverseCharge, foreign, taxRateDate(f))],
         [`position-kategorie-${p.key}`, zaehlen.has(p.key) && p.category === "" ? "Wähle die Kategorie." : null],
         // Die Unterzeile „davon privat“ einer Position, die zählt (#1975)
-        ...(p.parentKey === null ? [] : [[`position-privat-${p.key}`, zaehlen.has(p.parentKey) ? anteilFehler(positionVon(positionen, p), p, basis) : null]]),
+        ...(p.parentKey === null
+          ? []
+          : [
+              [`position-privat-${p.key}`, zaehlen.has(p.parentKey) ? anteilFehler(positionVon(positionen, p), p, basis) : null],
+              [`position-privat-betrag-${p.key}`, zaehlen.has(p.parentKey) ? privatBetragFehler(positionVon(positionen, p), p, basis) : null],
+            ]),
       ]),
     ),
     ...Object.fromEntries(

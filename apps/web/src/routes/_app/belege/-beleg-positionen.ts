@@ -10,7 +10,7 @@ import {
   type ExpenseCategory,
 } from "@haben/core";
 import { bruttoZerlegen } from "../../../lib/betragszeile.ts";
-import { anteilVon, entnahme, neuerAnteil, privatanteilMoeglich, prozentWert } from "./-beleg-privatanteil.ts";
+import { anteilVon, entnahme, festAusBetrag, neuerAnteil, privatanteilMoeglich, prozentWert } from "./-beleg-privatanteil.ts";
 
 /*
  * Positionen des Belegformulars (#1975, docs/adr/belege-positionen.md): je Zeile Kategorie, Beschreibung, Betrag und
@@ -49,6 +49,11 @@ export interface PositionState {
    * noch Betrag und Satz der Position sich ändern; dann rechnet ihn das Formular neu (-beleg-privatanteil.ts)
    */
   fest: { net: Cents; tax: Cents | null } | null;
+  /**
+   * Nur an einem Privatanteil: der Betrag im Feld der Entnahme, wenn er zuletzt eingegeben wurde (sonst null, dann gilt der
+   * Prozentsatz). Brutto oder netto wie die Positionen; seine Beträge stehen in `fest`, der Prozentsatz wird daraus gelesen
+   */
+  privatBetrag: string | null;
   /** Kategorie mit Vorgabe der Firmendaten gerade gewählt: Unter der Position steht der Vorschlag zum Privatanteil */
   vorschlag: boolean;
 }
@@ -117,10 +122,17 @@ export function aenderePositionen(
     return positionen.flatMap((p) => (p.key === key ? [ganz] : p.parentKey === key ? [] : [p]));
   }
   const neuGerechnet = nachher.net !== vorher.net || nachher.taxRate !== vorher.taxRate || nachher.betrag !== vorher.betrag;
+  // Das zuletzt bearbeitete Feld der Unterzeile gilt: ein Prozentsatz rechnet die Entnahme nach B2, ein Betrag bleibt, wie er
+  // eingegeben ist (festAusBetrag); auch wenn sich danach die Position ändert
+  const position = positionen.find((p) => p.key === vorher.parentKey);
   return positionen.map((p) => {
-    if (p.key === key) return patch.prozent !== undefined && patch.prozent !== vorher.prozent ? { ...nachher, fest: null } : nachher;
+    if (p.key === key) {
+      if (patch.privatBetrag != null && position) return { ...nachher, fest: festAusBetrag(position, patch.privatBetrag, basis) };
+      return patch.prozent !== undefined && patch.prozent !== vorher.prozent ? { ...nachher, fest: null, privatBetrag: null } : nachher;
+    }
     if (p.parentKey !== key || !neuGerechnet) return p;
-    return { ...p, taxRate: nachher.taxRate, tax: null, fest: null };
+    const neu = { ...p, taxRate: nachher.taxRate, tax: null };
+    return { ...neu, fest: p.privatBetrag === null ? null : festAusBetrag(nachher, p.privatBetrag, basis) };
   });
 }
 
@@ -135,7 +147,13 @@ export function beruehrteSaetze(p: PositionState | undefined, patch: Partial<Omi
 
 /** Brutto ↔ netto: die Texte neu aus dem Netto, das Netto bleibt; ein leeres Feld bleibt leer, sonst zählte die Zeile */
 export function wechsleBasis(positionen: PositionState[], basis: Basis): PositionState[] {
-  return positionen.map((p) => (p.net === null || p.betrag.trim() === "" ? p : { ...p, betrag: betragText(p.net, p.taxRate, basis) }));
+  return positionen.map((p) => {
+    // Ein eingegebener Privatanteil bleibt derselbe Betrag und steht danach brutto bzw. netto im Feld
+    if (p.privatBetrag !== null) {
+      return p.fest ? { ...p, privatBetrag: formatDecimal(basis === "netto" ? p.fest.net : p.fest.net + (p.fest.tax ?? taxOf(p.fest.net, p.taxRate))) } : p;
+    }
+    return p.net === null || p.betrag.trim() === "" ? p : { ...p, betrag: betragText(p.net, p.taxRate, basis) };
+  });
 }
 
 /** Leere Position; Kategorie, Konto, Kostenstellen und Satz der letzten Position, die kein Privatanteil ist (ohne deren Privatanteil) */
@@ -155,6 +173,7 @@ export function neuePosition(positionen: readonly PositionState[], satz: BasisPo
     tax: null,
     prozent: "",
     fest: null,
+    privatBetrag: null,
     vorschlag: false,
   };
 }

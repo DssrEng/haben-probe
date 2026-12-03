@@ -95,11 +95,14 @@ export function positionenAusDetail(
       tax: !fremd && p.category === PRIVATENTNAHME ? p.tax : null,
       prozent: "",
       fest: null,
+      privatBetrag: null,
       vorschlag: false,
     };
     if (!anteil) return [position];
     const unterzeile = neuerAnteil(position.key, nextPositionKey(), anteil.prozent, p.taxRate);
-    return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest }];
+    // Ohne ganzen Prozentsatz gilt die Entnahme als Betrag: Er steht im Feld und bleibt, auch wenn sich die Position ändert
+    const privatBetrag = anteil.prozent ? null : formatDecimal(basis === "brutto" ? anteil.fest.net + anteil.fest.tax : anteil.fest.net);
+    return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest, privatBetrag }];
   });
 }
 

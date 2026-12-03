@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { aenderePositionen, neuePosition, neuePositionenWieVorige, positionenFuerSpeichern, saetzeDerPositionen } from "./-beleg-positionen.ts";
+import { aenderePositionen, neuePosition, neuePositionenWieVorige, positionenFuerSpeichern, saetzeDerPositionen, wechsleBasis } from "./-beleg-positionen.ts";
 import { positionenAusDetail } from "./-beleg-laden.ts";
-import { anteilFehler, entnahme, entnahmenJeSatz, neuerAnteil, prozentWert } from "./-beleg-privatanteil.ts";
+import { anteilFehler, entnahme, entnahmenJeSatz, neuerAnteil, privatBetragFehler, prozentAnzeige, prozentWert } from "./-beleg-privatanteil.ts";
 
 // Privatanteil als Unterzeile „davon privat“ (#1975, #2274), Rundung nach B2 (docs/adr/privatanteil-rundung.md)
 
@@ -45,7 +45,7 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
     ]);
   });
 
-  it("eine Entnahme, die kein ganzer Prozentsatz ist, behält ihren Betrag bei leerem Feld", () => {
+  it("eine Entnahme, die kein ganzer Prozentsatz ist, öffnet als Betrag und behält ihn", () => {
     // 13,99 € (alte Netto-Rundung) ergibt nach B2 keinen ganzen Prozentsatz
     const p = positionenAusDetail(
       [
@@ -56,8 +56,10 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
       false,
       "brutto",
     );
-    expect(p[1]).toMatchObject({ prozent: "", fest: { net: 1_176, tax: 223 } });
+    expect(p[1]).toMatchObject({ prozent: "", fest: { net: 1_176, tax: 223 }, privatBetrag: "13,99" });
+    expect(prozentAnzeige(p[0]!, p[1]!, "brutto")).toEqual({ text: "39,98", ganz: false });
     expect(anteilFehler(p[0], p[1]!, "brutto")).toBeNull();
+    expect(privatBetragFehler(p[0], p[1]!, "brutto")).toBeNull();
     expect(positionenFuerSpeichern(p, "brutto").map((x) => [x.net, x.tax])).toEqual([
       [1_764, null],
       [1_176, 223],
@@ -194,5 +196,83 @@ describe("Ganz privat bei eingetragener Steuer laut Beleg (Codex #2467)", () => 
     expect(ganz).toHaveLength(1);
     expect(ganz[0]).toMatchObject({ category: "privatentnahme", net: 10_000 });
     expect(saetzeDerPositionen(ganz, steuer, "brutto")).toEqual(vorher);
+  });
+});
+
+describe("Privatanteil als Betrag (Entwurf R3)", () => {
+  const telefonZeile = () => {
+    const [position] = positionenAusDetail([telefon], [], false, "brutto");
+    return [position!, neuerAnteil(position!.key, 98, "")];
+  };
+  const speichern = (p: ReturnType<typeof telefonZeile>) => positionenFuerSpeichern(p, "brutto").map((x) => [x.category, x.net, x.tax, x.parentId]);
+
+  it("34,99 € brutto, 14,00 € privat: gespeichert auf den Cent wie 40 %, beim Öffnen wieder 40 % und 14,00 €", () => {
+    const p = aenderePositionen(telefonZeile(), 98, { privatBetrag: "14,00" }, "brutto");
+    expect(entnahme(p[0]!, p[1]!, "brutto")).toEqual({ net: 1_176, tax: 224 });
+    expect(prozentAnzeige(p[0]!, p[1]!, "brutto")).toEqual({ text: "40", ganz: true });
+    expect(speichern(p)).toEqual([
+      ["telefon", 1_764, null, null],
+      ["privatentnahme", 1_176, 224, 1],
+    ]);
+    const geladen = positionenAusDetail([telefonBetrieblich, telefonEntnahme], [], false, "brutto");
+    expect(geladen[1]).toMatchObject({ prozent: "40", privatBetrag: null, fest: { net: 1_176, tax: 224 } });
+  });
+
+  it("15,00 € privat ergibt keinen ganzen Prozentsatz: zwei Stellen im Feld, gespeichert und geöffnet bleibt der Betrag", () => {
+    const p = aenderePositionen(telefonZeile(), 98, { privatBetrag: "15,00" }, "brutto");
+    // Steuer als Anteil an 5,59 €: 15,00 × 5,59 / 34,99 = 2,3964 → 2,40
+    expect(entnahme(p[0]!, p[1]!, "brutto")).toEqual({ net: 1_260, tax: 240 });
+    expect(prozentAnzeige(p[0]!, p[1]!, "brutto")).toEqual({ text: "42,87", ganz: false });
+    expect(speichern(p)).toEqual([
+      ["telefon", 1_680, null, null],
+      ["privatentnahme", 1_260, 240, 1],
+    ]);
+    const geladen = positionenAusDetail(
+      [
+        { ...telefon, net: 1_680, tax: 319 },
+        { ...telefonEntnahme, net: 1_260, tax: 240 },
+      ],
+      [],
+      false,
+      "brutto",
+    );
+    expect(geladen[0]!.betrag).toBe("34,99");
+    expect(geladen[1]).toMatchObject({ prozent: "", privatBetrag: "15,00", fest: { net: 1_260, tax: 240 } });
+    expect(speichern(geladen)).toEqual([
+      ["telefon", 1_680, null, null],
+      ["privatentnahme", 1_260, 240, 1],
+    ]);
+  });
+
+  it("das zuletzt bearbeitete Feld gilt; ein Betrag bleibt, wenn sich die Position ändert", () => {
+    const betrag = aenderePositionen(telefonZeile(), 98, { privatBetrag: "15,00" }, "brutto");
+    const prozent = aenderePositionen(betrag, 98, { prozent: "40" }, "brutto");
+    expect(prozent[1]).toMatchObject({ privatBetrag: null, fest: null });
+    expect(entnahme(prozent[0]!, prozent[1]!, "brutto")).toEqual({ net: 1_176, tax: 224 });
+    const wiederBetrag = aenderePositionen(prozent, 98, { privatBetrag: "15,00" }, "brutto");
+    const groesser = aenderePositionen(wiederBetrag, wiederBetrag[0]!.key, { betrag: "45,90" }, "brutto");
+    const privat = entnahme(groesser[0]!, groesser[1]!, "brutto")!;
+    expect(groesser[1]!.privatBetrag).toBe("15,00");
+    expect(privat.net + privat.tax).toBe(1_500);
+  });
+
+  it("netto eingegeben ist der Betrag das Netto der Entnahme; Brutto ↔ netto zeigt denselben Betrag", () => {
+    const [position] = positionenAusDetail([telefon], [], false, "netto");
+    const p = aenderePositionen([position!, neuerAnteil(position!.key, 97, "")], 97, { privatBetrag: "11,76" }, "netto");
+    expect(entnahme(p[0]!, p[1]!, "netto")).toEqual({ net: 1_176, tax: 224 });
+    expect(wechsleBasis(p, "brutto")[1]!.privatBetrag).toBe("14,00");
+  });
+
+  it("lehnt einen Betrag von 0, ab dem der Position, und Unlesbares am Feld ab", () => {
+    for (const text of ["0", "-1,00", "34,99", "40,00", "vierzehn"]) {
+      const p = aenderePositionen(telefonZeile(), 98, { privatBetrag: text }, "brutto");
+      expect(privatBetragFehler(p[0], p[1]!, "brutto"), text).not.toBeNull();
+      expect(entnahme(p[0]!, p[1]!, "brutto"), text).toBeNull();
+      expect(anteilFehler(p[0], p[1]!, "brutto"), text).toBeNull();
+    }
+    const ganz = aenderePositionen(telefonZeile(), 98, { privatBetrag: "34,99" }, "brutto");
+    expect(privatBetragFehler(ganz[0], ganz[1]!, "brutto")).toMatch(
+      /^Der Privatanteil liegt über 0 und unter 34,99\s€ brutto\. Ganz privat\? Wähle als Kategorie Privatentnahme\.$/,
+    );
   });
 });

@@ -280,7 +280,8 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(privat).toBeFocused();
     await bruttoFeld(page).fill("34,99");
     // 20 % von 34,99 € sind 7,00 € (6,998 kaufmännisch gerundet)
-    await expect(karte.getByLabel("Privatanteil Position 1 brutto", { exact: true })).toHaveText("7,00");
+    const privatBetrag = karte.getByLabel("Privatanteil Position 1 brutto in Euro", { exact: true });
+    await expect(privatBetrag).toHaveValue("7,00");
     // Abspalten geht nur einmal: Im Menü ist der Punkt gesperrt und sagt warum
     await karte.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /^Privatanteil abspalten/ })).toBeDisabled();
@@ -297,6 +298,26 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await page.keyboard.press("Enter");
     await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
     await expect(privat).toHaveValue("20");
+    // Statt des Prozentsatzes der Betrag (Entwurf R3): Er gilt, wie er eingegeben ist, das Prozentfeld zeigt, was er ergibt
+    await karte.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
+    await privatBetrag.fill("14,00");
+    await expect(privat).toHaveValue("40");
+    await privatBetrag.fill("15,00");
+    await expect(privat).toHaveValue("42,87");
+    await expect(karte.getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
+    // Über dem Brutto der Position: Speichern meldet es am Feld
+    await privatBetrag.fill("40,00");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(privatBetrag).toHaveAttribute("aria-invalid", "true");
+    await expect(privatBetrag).toHaveAccessibleDescription(/unter 34,99\s€ brutto/);
+    await privatBetrag.fill("15,00");
+    const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    expect((await gespeichert).ok()).toBe(true);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(privatBetrag).toHaveValue("15,00");
+    await expect(privat).toHaveValue("42,87");
     // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
     await belegLoeschen(page);
     await page.waitForURL(/\/belege$/);
@@ -1617,7 +1638,7 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
         // Neben dem Beleg wird die Zeile mit Kostenstelle zweizeilig; „davon privat“ bleibt eine Zeile: Prozent und Entnahme auf einer Höhe
         const anteil = seite.locator(".position-anteil").first();
         const prozent = await anteil.locator(".prozent-feld").boundingBox();
-        const entnahme = await anteil.locator(".anteil-betrag output").boundingBox();
+        const entnahme = await anteil.locator(".anteil-betrag input").boundingBox();
         expect(prozent && entnahme && Math.abs(prozent.y + prozent.height / 2 - (entnahme.y + entnahme.height / 2)), `Unterzeile ${name}`).toBeLessThan(4);
       }
       // „Position hinzufügen“ fluchtet mit der Spalte Kategorie, nicht mit dem Griff
@@ -1672,11 +1693,17 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
       expect(Math.round(mitte(await muell.boundingBox()) - mitte(await erste.locator(nachbar).boundingBox())), `Mülleimer mit Hinweis ${name}`).toBe(0);
       // Die Linie vorn verbindet „davon privat“ mit der Position: 8 px rechts vom Beginn der Kategorie, in jeder Breite
       if ((await seite.locator(".position-anteil").count()) > 0) {
-        const abstand = await seite.locator(".position-anteil").first().evaluate((zeile) => {
-          const name = zeile.querySelector(".anteil-name") as HTMLElement;
-          const kategorie = zeile.closest(".sortable-block")?.querySelector(".position-row:not(.position-anteil) > .position-kategorie") as HTMLElement;
-          return { links: Math.round(name.getBoundingClientRect().left - kategorie.getBoundingClientRect().left), linie: getComputedStyle(name).borderLeftWidth };
-        });
+        const abstand = await seite
+          .locator(".position-anteil")
+          .first()
+          .evaluate((zeile) => {
+            const name = zeile.querySelector(".anteil-name") as HTMLElement;
+            const kategorie = zeile.closest(".sortable-block")?.querySelector(".position-row:not(.position-anteil) > .position-kategorie") as HTMLElement;
+            return {
+              links: Math.round(name.getBoundingClientRect().left - kategorie.getBoundingClientRect().left),
+              linie: getComputedStyle(name).borderLeftWidth,
+            };
+          });
         expect(abstand, `Linie ${name}`).toEqual({ links: 8, linie: "2px" });
       }
       await context.close();

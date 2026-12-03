@@ -1560,7 +1560,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Die Liste der Kategorien braucht mehr Breite als die Spalte, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
 .position-kategorie .combobox-popup { min-width: 280px; }
 /* Unterzeile „davon privat“ (#1975): eingerückt unter ihrer Position, Prozentfeld (96 px) rechts in der Spalte der
-   Beschreibung, die Entnahme in der Spalte des Betrags, „wie oben“ beim Satz. Die Linie vorn verbindet sie mit ihrer
+   Beschreibung, das Feld der Entnahme in der Spalte des Betrags, „wie oben“ beim Satz. Die Linie vorn verbindet sie mit ihrer
    Position wie im Entwurf; sie ist keine Markierung für aktiv oder gewählt */
 .position-anteil { align-items: center; min-height: var(--control-h); }
 /* Spezifisch genug für die schmalen Raster, die den Abstand links an den Zellen auf 0 setzen */
@@ -1570,7 +1570,6 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .prozent-feld { position: relative; flex: 0 0 96px; }
 .prozent-feld > input { width: 100%; padding-right: 28px; }
 .prozent-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.anteil-betrag { padding: 0 12px; font-variant-numeric: tabular-nums; text-align: right; }
 /* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */
 .position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px calc(var(--position-einzug) + 8px); padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
 .positionen:not(.mit-griff) .position-vorschlag { margin-left: 8px; }
@@ -1628,11 +1627,10 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* „davon privat“ in zwei Zeilen: Name und Kreuz, darunter Prozent und Entnahme; „wie oben“ entfällt */
   .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text betrag betrag"; }
   .position-anteil > .position-satz { display: none; }
-  /* Feldname über Prozent und Entnahme wie an den übrigen Feldern; die Entnahme steht links unter ihrem Namen */
+  /* Feldname über Prozent und Entnahme wie an den übrigen Feldern */
   .anteil-mitte { flex-direction: column; align-items: flex-start; }
   .prozent-feld { flex: none; width: 96px; }
-  .anteil-betrag { padding: 0; text-align: left; align-self: end; }
-  .anteil-betrag > output { display: block; min-height: var(--control-h); line-height: var(--control-h); }
+  .anteil-betrag { align-self: end; }
 }
 /* Am Handy mit Touch ist der Griff 44 px breit (--control-h); seine Spalte wächst mit, sonst ragt er ins Feld Kategorie */
 @media (pointer: coarse) {
