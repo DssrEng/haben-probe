@@ -225,7 +225,8 @@ export function aenderePositionen(
     if (alt.net === null || anteil.net === null || brutto?.some((b) => b === null)) {
       return positionen.map((p) => (p.key === key ? aenderePosition(p, patch, basis) : p.key === anteil.key ? { ...p, parentKey: null } : p));
     }
-    const net = alt.net + anteil.net;
+    // Brutto zählt das Brutto: das Netto zerlegt wie eine Eingabe, sonst hielte das Neuöffnen eine Steuer für abweichend
+    const net = brutto ? nettoAus(brutto[0]! + brutto[1]!, alt.taxRate, "brutto") : alt.net + anteil.net;
     const betrag = brutto ? formatDecimal(brutto[0]! + brutto[1]!) : betragText(net, alt.taxRate, basis);
     const ganz = { ...aenderePosition(alt, patch, basis), net, betrag, tax: null };
     return positionen.flatMap((p) => (p.key === key ? [ganz] : p.key === anteil.key ? [] : [p]));

@@ -1104,6 +1104,9 @@ test("Beleg am Handy: Beträge sind auch mit 16 px Schrift ganz zu lesen", async
   await positionHinzufuegen(handy);
   await bruttoFeld(handy, 2).fill("10.000,00");
   expect.soft(await abgeschnitten(".positionen-karte input[inputmode='decimal']"), "mit zwei Positionen").toEqual([]);
+  // Auch auf dem kleinsten Handy (320 px, Touch-Knöpfe): Betrag und Satz stehen dann untereinander
+  await handy.setViewportSize({ width: 320, height: 844 });
+  expect.soft(await abgeschnitten(".positionen-karte input[inputmode='decimal']"), "mit zwei Positionen bei 320 px").toEqual([]);
 
   // Nicht buchen: Die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(handy);
@@ -1553,6 +1556,8 @@ test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", 
   const konto = "Software: Entwicklung (4999)";
   await kategorieFeld(page, 1).fill("Entwicklung");
   await expect(page.getByRole("option").filter({ hasText: konto })).toContainText(/Eigenes Konto zu Software/);
+  // Eingerückt unter seiner Kategorie
+  await expect(page.getByRole("option").filter({ hasText: konto })).toHaveCSS("padding-left", "28px");
   await waehleEigenesKonto(kategorieFeld(page, 1), konto);
   await nettoEintragen(page, "60,00");
   // Eine Kategorie gewählt: das Konto der Kategorie, das eigene fällt weg

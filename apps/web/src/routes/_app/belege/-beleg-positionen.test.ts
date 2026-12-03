@@ -305,3 +305,54 @@ describe("Nummern der Positionen", () => {
     expect([nummern.get(tarif!.key), nummern.get(anteil!.key), nummern.get(daten!.key)]).toEqual([1, 1, 2]);
   });
 });
+
+// TDD-Review #2463 (Runde 3): Ganz privat aus Position mit Anteil, gespeichert und neu geöffnet
+describe("Ganz privat aus Position mit Anteil nach dem Neuöffnen (TDD-Review #2463)", () => {
+  it("brutto eingegeben steht nach dem Speichern keine Steuer laut Beleg, die niemand eingetragen hat", () => {
+    const geladen = positionenAusDetail(
+      [
+        { category: "telefon", ownAccountId: null, description: "Handy", taxRate: 1900, net: 6_723, tax: 1_277, originalNet: null },
+        { category: "privatentnahme", ownAccountId: null, description: "privat", taxRate: 1900, net: 1_681, tax: 319, originalNet: null, parentId: 1 },
+      ],
+      [],
+      false,
+      "brutto",
+    );
+    // Vorher, mit Position und Anteil, ist nichts abweichend
+    expect(
+      abweichendeSteuer(
+        [
+          { category: "telefon", ownAccountId: null, description: "Handy", taxRate: 1900, net: 6_723, tax: 1_277, originalNet: null },
+          { category: "privatentnahme", ownAccountId: null, description: "privat", taxRate: 1900, net: 1_681, tax: 319, originalNet: null, parentId: 1 },
+        ],
+        [{ taxRate: 1900, net: 8_404, tax: 1_596, originalNet: null, originalTax: null }],
+        false,
+        false,
+      ),
+    ).toEqual([]);
+    const ganz = aenderePositionen(geladen, geladen[0]!.key, { category: "privatentnahme" }, "brutto");
+    const [satz] = saetzeDerPositionen(ganz, {}, "brutto")!;
+    const [p] = positionenFuerSpeichern(ganz);
+    // Gespeichert, wie der Server es aus `positions` und `amounts` macht: die Steuer des Satzes trägt die eine Position
+    const gespeichertGanz = [
+      { category: p!.category, ownAccountId: null, description: p!.description, taxRate: 1900, net: p!.net, tax: satz!.tax, originalNet: null },
+    ];
+    const saetze = [{ taxRate: 1900, net: satz!.net, tax: satz!.tax, originalNet: null, originalTax: null }];
+    expect(abweichendeSteuer(gespeichertGanz, saetze, false, false)).toEqual([]);
+  });
+});
+
+// TDD-Review #2463 (Gegenprobe): Ansage nach dem Verschieben zählt wie die Namen der Felder, ohne Privatanteile
+describe("Ansage nach dem Verschieben (TDD-Review #2463)", () => {
+  it("nennt die Nummer der Position und die Zahl der Positionen ohne Privatanteile", async () => {
+    const { verschobenAnsage } = await import("./-beleg-positionen-zellen.tsx");
+    const [tarif, anteil, daten] = positionenAusDetail(
+      [gespeichert[0]!, { ...gespeichert[0]!, category: "privatentnahme", net: 1_960, tax: 372, parentId: 1 }, gespeichert[1]!],
+      [],
+      false,
+      "brutto",
+    );
+    expect(verschobenAnsage([daten!, tarif!, anteil!], daten!)).toBe("Verschoben, jetzt Position 1 von 2");
+    expect(verschobenAnsage([daten!, tarif!, anteil!], tarif!)).toBe("Verschoben, jetzt Position 2 von 2");
+  });
+});
