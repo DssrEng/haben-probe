@@ -28,10 +28,10 @@ Kapitel der Doku und in den [Releases](https://github.com/Speicherstadt/haben/re
 
 Externe Projektwerkzeuge sollen gebuchte Kosten aus Haben lesen und mit ihrer Planung vergleichen können.
 Die Schnittstelle ist in [#1957](https://github.com/Speicherstadt/haben/issues/1957) vorgeschlagen und noch
-nicht verfügbar. Die Betragsgrundlage liefert die Kostenstellenauswertung aus
-[PR #2441 zu #313](https://github.com/Speicherstadt/haben/pull/2441).
+nicht verfügbar. Die Betragsgrundlage liefert die Kostenstellenauswertung
+([Auswertungen](auswertungen.md), [#313](https://github.com/Speicherstadt/haben/issues/313)).
 
-- Ein eigenes Leserecht für API-Schlüssel erlaubt die Abfrage nach Buchungszeitraum und KOST1. Die Abfrage
+- Ein eigenes Leserecht für API-Tokens erlaubt die Abfrage nach Buchungszeitraum und KOST1. Die Abfrage
   unterscheidet alle Kosten, eine konkrete Kostenstellenkennung und „Ohne Kostenstelle“. Archivierte
   Kostenstellen bleiben anhand ihrer gebuchten Kennung abrufbar.
 - Jeder Eintrag steht für eine Aufwandszeile der Auswertung. Er enthält die stabile Buchungszeilen-ID,
@@ -39,10 +39,10 @@ nicht verfügbar. Die Betragsgrundlage liefert die Kostenstellenauswertung aus
   als Soll minus Haben. Die Beleg-ID ist vorhanden, soweit die Buchung einem Beleg zugeordnet werden kann.
   Sie erteilt kein zusätzliches Leserecht auf den Beleg oder sein Original. Die Seitenfolge verwendet
   Buchungstag und Buchungszeilen-ID. Ein neuer Abruf des Zeitraums erfasst auch später nachgebuchte Zeilen.
-- Gegenbuchungen behalten die Kennung der ursprünglichen Buchung und erscheinen mit ihrem Buchungstag,
+- Gegenbuchungen behalten die KOST1-Kennung der ursprünglichen Buchung und erscheinen mit ihrem Buchungstag,
   Betrag und einem Verweis auf die ursprüngliche Buchungs-ID. Wird ein stornierter Beleg neu erfasst,
-  lässt sich die neue Kostenzeile über den neuen Beleg und dessen Verweis auf den ersetzten Beleg
-  nachvollziehen. Entwürfe und Zahlungen ohne zusätzlichen Aufwand liefern keine Kostenzeile.
+  liefert die neue Kostenzeile den Verweis auf den ersetzten Beleg direkt mit (ohne zusätzliches Leserecht
+  `belege:lesen`). Entwürfe und Zahlungen ohne zusätzlichen Aufwand liefern keine Kostenzeile.
 
 Zur Abnahme wird ein Beleg über 119,00 € mit separat gebuchter Vorsteuer auf 60,00 € und 40,00 € Aufwand
 aufgeteilt. Eine Zahlung über 59,50 € erzeugt keinen weiteren Aufwand. Der Belegstorno liefert
