@@ -1,6 +1,6 @@
 import { latestImportFor, refreshImportRuns, runningUploadsFor } from "./umzug-lauf.ts";
 import { readSevdeskExport, type SevExport } from "@haben/import";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress, SevdeskExportProgress } from "../../db/schema.ts";
