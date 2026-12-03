@@ -50,9 +50,9 @@ Auf der Detailseite eines Kontakts steht die Karte **Ansprechpartner**: eine ode
 
 ## Lieferanschriften
 
-Geht Ware oder Leistung an ein Lager, eine Filiale oder eine Baustelle, legst du auf der Detailseite eines Kunden in der Karte **Lieferanschriften** eine oder mehrere an: Empfänger, Adresszusatz, Straße, PLZ, Ort und Land. Höchstens eine ist **Vorgabe für neue Belege**; die erste ist es gleich, den Haken nimmst du bei Bedarf heraus.
+Geht Ware oder Leistung an ein Lager, eine Filiale oder eine Baustelle, legst du auf der Detailseite eines Kunden in der Karte **Lieferanschriften** eine oder mehrere an, höchstens 50: Empfänger, Adresszusatz, Straße, PLZ, Ort und Land. Höchstens eine ist **Vorgabe für neue Belege**; die erste ist es gleich, den Haken nimmst du bei Bedarf heraus.
 
-- **Im Entwurf** von Rechnung und Angebot wählst du sie unter **Lieferanschrift** › **Gespeicherte**; der Beleg speichert eine Kopie, Ändern oder Löschen hier berührt ihn nicht ([Lieferanschrift](rechnungen.md#lieferanschrift)).
+- **Im Entwurf** von Rechnung und Angebot wählst du sie unter **Lieferanschrift** › **Gespeicherte Anschrift**; der Beleg speichert eine Kopie, Ändern oder Löschen hier berührt ihn nicht ([Lieferanschrift](rechnungen.md#lieferanschrift)).
 - **Löschen** fragt nach.
 - **Umzug und API:** Aus Lexware Office kommen die Lieferadressen eines Kontakts als gespeicherte Lieferanschriften, ohne Vorgabe ([Lexoffice](lexoffice.md#schritt-2-kontakte-rechnungen-und-belege-abrufen)). Über die [REST-API](api.md) liest und setzt `lieferanschriften` die Liste.
 

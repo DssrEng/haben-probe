@@ -107,11 +107,14 @@ export function AnschriftFelder({
   onChange,
   error,
   landDescribedBy,
+  autoFocus = false,
 }: {
   value: AnschriftWerte;
   onChange: (patch: Partial<AnschriftWerte>) => void;
   error: (key: FehlerSchluessel) => string | undefined;
   landDescribedBy?: string | undefined;
+  /** In der Karte am Kontakt: Öffnen setzt den Fokus in „Empfänger“ */
+  autoFocus?: boolean;
 }) {
   const text = (key: "name" | "adresszusatz" | "strasse" | "plz" | "ort") => ({
     value: value[key],
@@ -126,7 +129,7 @@ export function AnschriftFelder({
         error={error("deliveryName")}
         style={{ gridColumn: "1 / -1" }}
       >
-        {(control) => <input {...control} {...text("name")} maxLength={200} />}
+        {(control) => <input {...control} {...text("name")} maxLength={200} autoFocus={autoFocus} />}
       </Field>
       <Field label="Adresszusatz (optional)" hint="Abteilung, c/o, Tor, Gebäude" style={{ gridColumn: "1 / -1" }}>
         {(control) => <input {...control} {...text("adresszusatz")} maxLength={100} />}
@@ -161,7 +164,7 @@ export function DeliveryAddressFields({
   onChange: (value: DeliveryValues) => void;
   /** Land des Kunden; weicht das der Lieferanschrift ab, erscheint der Hinweis zur Umsatzsteuer */
   customerLand: string | undefined;
-  /** Gespeicherte Lieferanschriften des Kunden (#913); ohne fehlt die Art „Gespeicherte“ */
+  /** Gespeicherte Lieferanschriften des Kunden (#913); ohne fehlt die Art „Gespeicherte Anschrift“ */
   saved: readonly Lieferanschrift[];
   error: (key: keyof ReturnType<typeof deliveryErrors>) => string | undefined;
   disabled?: boolean;
@@ -172,7 +175,7 @@ export function DeliveryAddressFields({
   const gewaehlt = gespeicherteIndex(value, saved);
   const arten: { value: DeliveryArt; label: string }[] = [
     { value: "kunde", label: "Wie Rechnungsanschrift" },
-    ...(saved.length > 0 || value.art === "gespeichert" ? [{ value: "gespeichert" as const, label: "Gespeicherte" }] : []),
+    ...(saved.length > 0 || value.art === "gespeichert" ? [{ value: "gespeichert" as const, label: "Gespeicherte Anschrift" }] : []),
     { value: "abweichend", label: "Nur für diesen Beleg" },
   ];
 
@@ -203,7 +206,8 @@ export function DeliveryAddressFields({
               disabled={disabled}
               options={saved.map((s, i) => ({
                 value: String(i),
-                label: `${s.name} · ${s.ort}`,
+                // Nur der Empfänger: am Handy schnitte ein längeres Label gerade den Ort ab, die Zeile darunter nennt ihn
+                label: s.name,
                 description: [anschriftZeile(anschriftWerte(s)), s.vorgabe ? "Vorgabe" : ""].filter(Boolean).join(" · "),
               }))}
               onChange={(i) => onChange({ art: "gespeichert", ...anschriftWerte(saved[Number(i)]) })}
