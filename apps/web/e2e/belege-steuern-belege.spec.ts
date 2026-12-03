@@ -1543,6 +1543,21 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
       const griff = await seite.getByRole("button", { name: "Position 1 verschieben", exact: true }).boundingBox();
       const kategorie = await seite.locator(".position-row[data-position] .position-kategorie input").first().boundingBox();
       expect(Math.round(kategorie!.x - (griff!.x + griff!.width)), `Griff ${name}`).toBeGreaterThanOrEqual(0);
+      // Die Linie zwischen zwei Positionen hält Abstand zur vorigen: mindestens 12 px unter deren Inhalt
+      const ueberLinie = await seite
+        .locator(".positionen .sortable-block + .sortable-block")
+        .first()
+        .evaluate((block) => {
+          const unten = Math.max(
+            ...[...block.previousElementSibling!.querySelectorAll("*")]
+              .filter((e) => e.childElementCount === 0)
+              .map((e) => e.getBoundingClientRect())
+              .filter((r) => r.height > 1)
+              .map((r) => r.bottom),
+          );
+          return Math.round(block.getBoundingClientRect().top - unten);
+        });
+      expect(ueberLinie, `Linie ${name}`).toBeGreaterThanOrEqual(12);
       // Der Griff steht mittig zum Feld Kategorie, auch wenn über den Feldern ihre Namen stehen
       expect(Math.round(griff!.y + griff!.height / 2 - (kategorie!.y + kategorie!.height / 2)), `Griff mittig ${name}`).toBe(0);
       // Bricht die Zeile um, steht über jedem Feld sein Name statt des Spaltenkopfs: Der stünde sonst über anderen Feldern

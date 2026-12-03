@@ -1549,7 +1549,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Der Kopf steht über dem Text im Feld, nicht über dessen Rand: „Brutto“ und „Satz“ lesen sich sonst wie ein Wort */
 .position-row.head .position-betrag { padding-right: 12px; }
 .position-row.head .position-satz { padding-left: 12px; }
-.positionen .sortable-block + .sortable-block { border-top: 1px solid var(--line-soft); padding-top: 4px; }
+/* Linie zwischen Positionen: 12 px unter der vorigen (4 px Rand der Zeile und 8 px), darunter 8 px bis zur nächsten */
+.positionen .sortable-block + .sortable-block { border-top: 1px solid var(--line-soft); margin-top: 8px; padding-top: 4px; }
 /* Der Satz ohne eigenen Feldnamen: Merkmal „Eigener Satz“ bleibt, der Name steht im Spaltenkopf und verborgen im Label */
 .position-satz > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Die Liste der Kategorien braucht mehr Breite als die Spalte, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
