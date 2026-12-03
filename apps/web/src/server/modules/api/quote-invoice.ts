@@ -8,7 +8,7 @@ import { lineInputSchema, requestSchemas } from "./schemas.ts";
 
 /*
  * Rechnungsentwurf aus einem Angebot über die REST-API (#2432): derselbe Weg wie „Rechnung aus Angebot“ in Haben
- * (quoteToInvoice), nur die Rechnung über alles. Abschlags- und Schlussrechnung, Festschreiben und Versand bleiben in Haben.
+ * (quoteToInvoice), nur die Rechnung über alles. Abschlags- und Schlussrechnung sowie Änderungen am Entwurf bleiben in Haben.
  */
 
 const quoteInvoiceCreateSchema = z
@@ -71,7 +71,7 @@ export const QUOTE_INVOICE_ROUTES: ApiRoute[] = [
     tag: "Angebote",
     summary: "Rechnungsentwurf aus einem Angebot anlegen",
     description:
-      "Wie „Rechnung aus Angebot“ in Haben: Kunde, Positionen samt Rabatten, Referenzen und Umsatzsteuer aus dem festgeschriebenen Angebot, Datum heute; das Angebot gilt danach als angenommen. Zusatzzeilen folgen den Positionen. Der Entwurf lässt sich danach nur in Haben ändern, festschreiben und versenden.",
+      "Wie „Rechnung aus Angebot“ in Haben: Kunde, Positionen samt Rabatten, Referenzen und Umsatzsteuer aus dem festgeschriebenen Angebot, Datum heute; das Angebot gilt danach als angenommen. Zusatzzeilen folgen den Positionen. Der Entwurf lässt sich nur in Haben ändern; festgeschrieben und versendet wird er wie jeder API-Entwurf in Haben, ein bereits bezahlter mit externer Referenz auch über POST /rechnungen/{id}/festschreiben.",
     requestBody: "QuoteInvoiceCreate",
     responses: {
       201: { schema: "Invoice", description: "Entwurf angelegt; Location führt zur Rechnung" },
