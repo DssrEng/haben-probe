@@ -1404,6 +1404,13 @@ test("Vorgabe „Ohne Vorsteuerabzug“: der Beleg folgt ihr und weicht gespeich
   await expect(firma.getByRole("status")).toContainText("Firmendaten gespeichert.");
 });
 
+/** Abstand von „Position hinzufügen“ zum Feld Kategorie der ersten Position, waagerecht; 0 heißt bündig */
+async function knopfVersatz(seite: Page): Promise<number> {
+  const knopf = await seite.locator(".positionen-neu").boundingBox();
+  const feld = await seite.locator(".position-row[data-position] .position-kategorie input").first().boundingBox();
+  return Math.round(knopf!.x - feld!.x);
+}
+
 /**
  * Positionen mit Spalte Kostenstelle in beiden Themes (Design-Prüfung #2463): barrierefrei am Desktop und am Handy, am
  * Handy mit Touch-Knöpfen und bei 320 px ohne Überlauf aus der Karte (WCAG 1.4.10), mit Feldnamen an jeder Zelle
@@ -1448,6 +1455,8 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
         expect(await seite.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `quer ${name}`).toBe(true);
         await expect(seite.locator(".position-row[data-position]").first().getByText("Kostenstelle", { exact: true })).toBeVisible();
       }
+      // „Position hinzufügen“ fluchtet mit der Spalte Kategorie, nicht mit dem Griff
+      expect(await knopfVersatz(seite), `Knopf ${name}`).toBe(0);
       await context.close();
     }
   }
@@ -1477,12 +1486,17 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   // Spalte „Kostenstelle“ in der Zeile; ohne Kategorie keine Wahl
   const kost = (n: number) => page.getByRole("combobox", { name: `Kostenstelle Position ${n}`, exact: true });
   await expect(kost(1)).toHaveCount(0);
+  // Eine Position: nichts zu verschieben, kein Griff, der Knopf steht bündig unter ihr
+  await expect(page.getByRole("button", { name: /^Position \d verschieben$/ })).toHaveCount(0);
+  expect(await knopfVersatz(page)).toBe(0);
   await waehleKategorie(kategorieFeld(page, 1), "buero");
   await pickOption(kost(1), "210 Vertrieb E2E");
   await nettoEintragen(page, "50,00");
   // Die neue Position übernimmt die Kostenstelle der vorigen
   await positionHinzufuegen(page);
   await expect(kost(2)).toHaveText("210 Vertrieb E2E");
+  // Ab zwei Positionen je ein Griff
+  await expect(page.getByRole("button", { name: /^Position \d verschieben$/ })).toHaveCount(2);
   await pickOption(kost(2), "Ohne Kostenstelle");
   await nettoEintragen(page, "20,00", 2);
   const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");

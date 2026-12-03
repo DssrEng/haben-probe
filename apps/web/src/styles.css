@@ -1558,18 +1558,23 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .positionen .sortable-block > .field { margin: 4px 0 8px var(--position-einzug); max-width: 360px; }
 .position-meldungen, .position-hinweis { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px var(--position-einzug); }
 .positionen:not(.mit-griff) .position-meldungen, .positionen:not(.mit-griff) .position-hinweis, .positionen:not(.mit-griff) .sortable-block > .field { margin-left: 0; }
+/* „Position hinzufügen“ steht in der Liste und fluchtet mit der Spalte Kategorie: mit Griff hinter dessen Spalte, sonst links */
+.positionen-hinzufuegen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.mit-griff > .positionen-hinzufuegen { margin-left: 40px; }
 /* Mit Kostenstelle wird die Zeile früher zweizeilig: Die Kostenstelle steht unten links neben Betrag und Satz */
 @container (max-width: 760px) {
   .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff kost kost betrag satz weg"; column-gap: 0; row-gap: 8px; }
   .mit-kost .position-row > * + * { margin-left: 8px; }
   .mit-kost .position-row > .position-kategorie, .mit-kost .position-row > .position-kost { margin-left: 0; }
   .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 48px; }
+  .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 48px; }
 }
 @container (max-width: 640px) {
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff . . betrag satz weg"; column-gap: 0; row-gap: 8px; }
   .position-row > * + * { margin-left: 8px; }
   .position-row > .position-kategorie, .position-row > .position-betrag { margin-left: 0; }
   .mit-griff > * > .position-row, .mit-griff > .position-row { --griff: 48px; }
+  .mit-griff > .positionen-hinzufuegen { margin-left: 48px; }
 }
 /* Handy: je Feld eine Zeile mit eigenem Namen statt des Kopfs; die Aktionen neben der Beschreibung, damit Betrag und Satz
    die ganze Breite haben (10.000,00 € bleibt mit 16 px Schrift lesbar). Ohne feste Breiten passt die Zeile auch bei 320 px
@@ -1580,7 +1585,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 3fr) minmax(0, 1fr) auto; grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag satz satz"; column-gap: 8px; }
   .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff kost kost kost" "griff betrag satz satz"; }
-  .mit-griff > * > .position-row, .mit-griff > .position-row { --griff: 32px; }
+  /* auch mit Kostenstelle: Deren Regel für 760 px ist spezifischer und ließe sonst 48 px stehen */
+  .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 32px; }
+  .mit-griff > .positionen-hinzufuegen, .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 40px; }
   .position-row > *, .position-row > * + *, .mit-kost .position-row > * + * { margin-left: 0; }
   .position-kost.leer { display: none; }
   .position-aktionen { align-self: end; }
@@ -1607,7 +1614,6 @@ fieldset.beleg-leistung { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .beleg-leistung-felder { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .beleg-leistung-bis { font-size: 14px; color: var(--muted); }
-.positionen-hinzufuegen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .positionen-basis { display: inline-flex; align-items: center; gap: 8px; }
 @media (pointer: fine) {
   .positionen-basis .segmented .btn { min-height: 32px; padding-inline: 12px; font-size: 13px; }

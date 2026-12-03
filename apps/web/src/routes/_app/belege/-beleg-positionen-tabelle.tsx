@@ -52,26 +52,28 @@ export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) 
         // er sich stornieren lässt: Bei einem Anlagegut oder einem übernommenen Beleg nennt die Seite den Grund
         <p className="small muted">Gebucht: Positionen ändern geht vor dem Buchen. Ein gebuchter Beleg lässt sich stornieren und die Kopie danach ändern.</p>
       )}
-      <PositionsListe f={f} data={data} />
-      {!readOnly && (
-        <div className="positionen-hinzufuegen">
-          <button
-            type="button"
-            className="btn btn-dashed positionen-neu"
-            onClick={() => positionHinzufuegen(f)}
-            aria-describedby={nurEineKategorie(f) ? "nur-eine-kategorie" : undefined}
-          >
-            <Icon name="plus" size={16} />
-            Position hinzufügen
-          </button>
-          <span className="small muted">
-            {nurEineKategorie(f) && (
-              <span id="nur-eine-kategorie">Mit {nurEineKategorie(f)} bucht Haben alle Positionen auf eine Kategorie; mehrere gehen noch nicht. </span>
-            )}
-            Gutschriften mit Minus eingeben.
-          </span>
-        </div>
-      )}
+      {/* Der Knopf steht in der Liste: So fluchtet er mit der Spalte Kategorie, ob mit Griff oder ohne */}
+      <PositionsListe f={f} data={data}>
+        {!readOnly && (
+          <div className="positionen-hinzufuegen">
+            <button
+              type="button"
+              className="btn btn-dashed positionen-neu"
+              onClick={() => positionHinzufuegen(f)}
+              aria-describedby={nurEineKategorie(f) ? "nur-eine-kategorie" : undefined}
+            >
+              <Icon name="plus" size={16} />
+              Position hinzufügen
+            </button>
+            <span className="small muted">
+              {nurEineKategorie(f) && (
+                <span id="nur-eine-kategorie">Mit {nurEineKategorie(f)} bucht Haben alle Positionen auf eine Kategorie; mehrere gehen noch nicht. </span>
+              )}
+              Gutschriften mit Minus eingeben.
+            </span>
+          </div>
+        )}
+      </PositionsListe>
       {category === "anlage" && <AnlageFelder f={f} data={data} />}
       <BelegSummen f={f} data={data} />
     </fieldset>
@@ -124,7 +126,7 @@ function entfernenUndFokus(f: DocumentFormState, weg: (p: PositionState) => bool
 /** Ein Privatanteil gehört zum Block der Position davor */
 const anteilFolgt = (list: PositionState[], i: number) => istAnteil(list[i]!);
 
-function PositionsListe({ f, data }: { f: DocumentFormState; data: Detail }) {
+function PositionsListe({ f, data, children }: { f: DocumentFormState; data: Detail; children: ReactNode }) {
   const { positionen, setPositionen, setDirty } = f;
   const list = useSortableList({
     items: positionen,
@@ -176,6 +178,7 @@ function PositionsListe({ f, data }: { f: DocumentFormState; data: Detail }) {
           </SortableBlock>
         ))}
       </SortableList>
+      {children}
     </div>
   );
 }
