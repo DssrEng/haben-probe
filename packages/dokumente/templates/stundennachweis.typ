@@ -116,13 +116,13 @@
 // in der Textebene, Suchen und Kopieren fänden ein Wort mit ihnen nicht mehr
 #let zelle(inhalt, rechts) = if rechts { inhalt } else {
   layout(platz => {
-    // Ungetrennt zu breit: Teilt die Silbentrennung das Wort auf Zeilen, passt es. Bleibt es eine Zeile, läuft es über;
-    // die Breite verrät das nicht, measure kappt sie bei der Zellbreite
-    let passt(wort) = {
-      let zeile = measure(text(wort))
-      zeile.width <= platz.width or measure(text(hyphenate: true, wort), width: platz.width).height > zeile.height
+    let umbrechen(wort) = {
+      // measure kappt die Breite bei seiner Vorgabe. Knapp über der Zellbreite messen, damit auch eine
+      // genau passende Zeile vom Überlauf unterscheidbar ist (etwa der Zahlenteil nach „Projekt-“).
+      let zeilen = measure(text(hyphenate: true, wort), width: platz.width + 0.001pt)
+      if zeilen.width <= platz.width { wort } else { umbrechbar(wort, platz.width) }
     }
-    text(hyphenate: true, inhalt.split(" ").map(wort => if passt(wort) { wort } else { umbrechbar(wort, platz.width) }).join(" "))
+    text(hyphenate: true, inhalt.split(" ").map(umbrechen).join(" "))
   })
 }
 #table(
