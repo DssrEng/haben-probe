@@ -3,7 +3,6 @@ import {
   formatEuro,
   parseEuro,
   PRIVATENTNAHME,
-  privatanteileDerZeilen,
   privatanteilInProzent,
   taxOf,
   type BasisPoints,
@@ -89,7 +88,7 @@ export function anteilFehler(position: PositionState | undefined, anteil: Positi
   if (anteil.fest) return null;
   if (prozentWert(anteil.prozent) === null) {
     // 100 % ist keine Unterzeile: Die ganze Position ist dann eine Entnahme
-    if (anteil.prozent.replace("%", "").trim() === "100") return "Ganz privat? Entferne den Privatanteil und wähle als Kategorie Privatentnahme.";
+    if (anteil.prozent.replace("%", "").trim() === "100") return "Ganz privat? Wähle als Kategorie Privatentnahme; der Anteil geht darin auf.";
     return "Trag den Privatanteil als ganzen Prozentsatz von 1 bis 99 ein.";
   }
   const gesamt = nettoSteuer(position, basis);
@@ -139,27 +138,14 @@ type Formularzeile = { position: GespeichertePosition; anteil: { prozent: string
 /**
  * Gespeicherte Positionen fürs Formular, mit Netto und Steuer in Belegwährung: jede Entnahme mit Verweis zurück an ihre
  * Position (R1), die dann ihr ganzes Netto trägt, und mit dem Prozentsatz, wenn er die Beträge nach B2 genau ergibt
- * (privatanteilInProzent), sonst mit leerem Feld und festem Betrag. Entnahmen ohne Verweis (Altbestand der Auslesung, eine
- * je Satz) verteilt Haben nach Netto auf die Positionen ihres Satzes, wenn sich für jede ein ganzer Prozentsatz ergibt
- * (R3); sonst bleiben sie eigene Zeilen. Ergebnis in der Reihenfolge der Formularzeilen: jede Unterzeile direkt unter
- * ihrer Position, auch wenn die Auslesung die Entnahmen ans Ende gesetzt hat.
+ * (privatanteilInProzent), sonst mit leerem Feld und festem Betrag. Eine Entnahme ohne Verweis bleibt eine eigene Position
+ * Privatentnahme: Eine bewusst ganz private Position sieht genauso aus wie eine Entnahme der Auslesung vor dem Verweis
+ * (docs/adr/positionen-parent-id.md). 100 % privat (Position zu 0,00 € mit allem als Entnahme) wird eine Position
+ * Privatentnahme. Ergebnis in der Reihenfolge der Formularzeilen: jede Unterzeile direkt unter ihrer Position, auch wenn
+ * die Auslesung die Entnahmen ans Ende gesetzt hat.
  */
 export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[], fremd = false): Formularzeile[] {
   const istEntnahme = (p: GespeichertePosition) => p.category === PRIVATENTNAHME;
-  if (positionen.some((p) => istEntnahme(p) && !p.parentId)) {
-    const r = privatanteileDerZeilen(positionen.map((p) => ({ ...p, category: (p.category ?? "") as ExpenseCategory })));
-    // Nur wenn jede Entnahme eine Position bekommt: Hat ihr Satz keine, ginge sie sonst beim Speichern verloren
-    const summe = (liste: readonly NettoSteuer[]) => liste.reduce((s, x) => ({ net: s.net + x.net, tax: s.tax + x.tax }), { net: 0, tax: 0 });
-    const vorher = summe(positionen.filter(istEntnahme));
-    const verteilt = summe(r.privat);
-    if (r.anteile.every((a) => a !== null) && verteilt.net === vorher.net && verteilt.tax === vorher.tax) {
-      const betrieb = positionen.filter((p) => !istEntnahme(p));
-      return betrieb.map((p, i) => ({
-        position: { ...p, net: r.zeilen[i]!.net, tax: r.zeilen[i]!.tax },
-        anteil: r.anteile[i] ? { prozent: String(r.anteile[i]), fest: r.privat[i]! } : null,
-      }));
-    }
-  }
   // Entnahme mit Verweis auf eine Position desselben Satzes; je Position höchstens eine
   const anteilVonPlatz = new Map<number, number>();
   positionen.forEach((p, i) => {
@@ -168,8 +154,22 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
     if (istEntnahme(p) && ziel && !istEntnahme(ziel) && ziel.taxRate === p.taxRate && !anteilVonPlatz.has(von)) anteilVonPlatz.set(von, i);
   });
   const zugeordnet = new Set(anteilVonPlatz.values());
+  const ohneBetrag = (p: GespeichertePosition) => p.net === 0 && p.tax === 0 && (p.originalNet ?? 0) === 0;
+  // Frühere Form mit 100 % ohne Verweis (Migration 0352, Auslesung vor parent_id): im Satz nur Positionen zu 0,00 € und
+  // genau eine Entnahme. Sie ist die ganze Position; die Positionen zu 0,00 € fallen weg, ihre Beschreibung geht mit
+  const weg = new Set<number>();
+  const beschreibung = new Map<number, string>();
+  for (const satz of new Set(positionen.map((p) => p.taxRate))) {
+    const im = positionen.flatMap((p, i) => (p.taxRate === satz ? [i] : []));
+    const frei = im.filter((i) => istEntnahme(positionen[i]!) && !zugeordnet.has(i));
+    const betrieb = im.filter((i) => !istEntnahme(positionen[i]!));
+    if (frei.length !== 1 || betrieb.length === 0 || !betrieb.every((i) => ohneBetrag(positionen[i]!) && !anteilVonPlatz.has(i))) continue;
+    for (const i of betrieb) weg.add(i);
+    if (betrieb.length === 1 && !positionen[frei[0]!]!.description) beschreibung.set(frei[0]!, positionen[betrieb[0]!]!.description);
+  }
   return positionen.flatMap((p, i): Formularzeile[] => {
-    if (zugeordnet.has(i)) return [];
+    if (zugeordnet.has(i) || weg.has(i)) return [];
+    if (beschreibung.has(i)) return [{ position: { ...p, description: beschreibung.get(i)! }, anteil: null }];
     const e = anteilVonPlatz.has(i) ? positionen[anteilVonPlatz.get(i)!]! : undefined;
     if (!e) return [{ position: p, anteil: null }];
     const gesamt = { net: p.net + e.net, tax: p.tax + e.tax };

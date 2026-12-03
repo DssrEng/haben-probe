@@ -159,7 +159,7 @@ function documentActions(fields: DocumentFields, rowState: DocumentRows, supplie
   }
 
   function updatePosition(key: number, patch: Partial<Omit<PositionState, "key">>) {
-    setPositionen((prev) => aenderePositionen(prev, key, patch, basis));
+    setPositionen((prev) => aenderePositionen(prev, key, patch, basis, rowState.steuerLautBeleg));
     steuerFreigeben(
       beruehrteSaetze(
         rowState.positionen.find((p) => p.key === key),

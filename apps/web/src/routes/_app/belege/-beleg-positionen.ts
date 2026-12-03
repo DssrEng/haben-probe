@@ -102,6 +102,8 @@ export function aenderePositionen(
   key: number,
   patch: Partial<Omit<PositionState, "key">>,
   basis: Basis,
+  /** Steuer laut Beleg je Satz: Steht eine, bleibt beim Zusammenführen das Netto, sonst änderte sich das Brutto */
+  steuer: SteuerLautBeleg = {},
 ): PositionState[] {
   const vorher = positionen.find((p) => p.key === key);
   if (!vorher) return [...positionen];
@@ -110,7 +112,7 @@ export function aenderePositionen(
   // trägt ihren ganzen Betrag schon (davon privat). Brutto eingegeben zerlegt Haben das Brutto neu wie eine Eingabe, sonst
   // hielte das Neuöffnen die gespeicherte Steuer für abweichend (docs/adr/privatanteil-rundung.md)
   if (patch.category === PRIVATENTNAHME && positionen.some((p) => p.parentKey === key)) {
-    const brutto = basis === "brutto" ? lies(nachher.betrag) : null;
+    const brutto = basis === "brutto" && !steuer[nachher.taxRate]?.trim() ? lies(nachher.betrag) : null;
     const ganz = { ...nachher, tax: null, ...(brutto === null ? {} : { net: nettoAus(brutto, nachher.taxRate, "brutto") }) };
     return positionen.flatMap((p) => (p.key === key ? [ganz] : p.parentKey === key ? [] : [p]));
   }

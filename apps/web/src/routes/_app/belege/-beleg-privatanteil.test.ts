@@ -64,7 +64,9 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
     ]);
   });
 
-  it("verteilt eine Entnahme ohne Verweis (Altbestand der Auslesung) nach Netto, wenn sich je Position ein Prozentsatz ergibt", () => {
+  it("lässt eine Entnahme ohne Verweis als eigene Position stehen, auch wenn sich ein Prozentsatz ergäbe (Review #2467)", () => {
+    // Eine bewusst ganz private Position und eine Entnahme aus der Auslesung vor dem Verweis sehen gleich aus; verteilt
+    // Haben sie, wird aus Bürobedarf 50 € und Privatentnahme 50 € „Bürobedarf, davon privat 50 %“
     const p = positionenAusDetail(
       [
         { category: "software", ownAccountId: null, description: "A", taxRate: 0, net: 1_000, tax: 0, originalNet: null },
@@ -75,27 +77,22 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
       false,
       "netto",
     );
-    expect(p.map((x) => [x.category, x.net, x.prozent])).toEqual([
-      ["software", 1_250, ""],
-      ["privatentnahme", 0, "20"],
-      ["buero", 3_750, ""],
-      ["privatentnahme", 0, "20"],
+    expect(p.map((x) => [x.category, x.net, x.parentKey])).toEqual([
+      ["software", 1_000, null],
+      ["buero", 3_000, null],
+      ["privatentnahme", 1_000, null],
     ]);
-    // Geht es nicht glatt auf, bleibt die Entnahme eine eigene Zeile mit ihrem Betrag
-    const krumm = positionenAusDetail(
-      [
-        { category: "software", ownAccountId: null, description: "A", taxRate: 0, net: 1_000, tax: 0, originalNet: null },
-        { category: "buero", ownAccountId: null, description: "B", taxRate: 0, net: 1_000, tax: 0, originalNet: null },
-        { category: "privatentnahme", ownAccountId: null, description: "", taxRate: 0, net: 333, tax: 0, originalNet: null },
-      ],
+    // Neben einer Position mit „davon privat“ ebenso: Die eigene Entnahme geht nicht in deren Anteil auf (Codex #2467)
+    const daneben = positionenAusDetail(
+      [telefonBetrieblich, telefonEntnahme, { ...telefonEntnahme, net: 2_000, tax: 380, parentId: null }],
       [],
       false,
-      "netto",
+      "brutto",
     );
-    expect(krumm.map((x) => [x.category, x.net, x.parentKey])).toEqual([
-      ["software", 1_000, null],
-      ["buero", 1_000, null],
-      ["privatentnahme", 333, null],
+    expect(daneben.map((x) => [x.category, x.net, x.parentKey === null])).toEqual([
+      ["telefon", 2_940, true],
+      ["privatentnahme", 0, false],
+      ["privatentnahme", 2_000, true],
     ]);
   });
 
@@ -164,5 +161,38 @@ describe("100 % privat ist eine Privatentnahme (#1975)", () => {
   it("eine Position mit 0,00 € ohne Anteil bleibt, wie sie ist", () => {
     const positionen = positionenAusDetail([{ ...telefon, net: 0, tax: 0 }], [], false, "brutto");
     expect(positionen).toEqual([expect.objectContaining({ category: "telefon", net: 0 })]);
+  });
+});
+
+// TDD-Review #2467, Delta 5400007ed..84b800251
+describe("Review #2467: 100 % privat aus dem Altbestand", () => {
+  it("Entnahme ohne Verweis (0352, vor parent_id, Auslesung mit mehreren Zeilen je Satz): keine Position zu 0,00 € bleibt", () => {
+    // So stehen offene Belege mit 100 % aus der Migration 0352 und der Auslesung von v0.17.0 (mehrere Zeilen im Satz) in der
+    // Datenbank: die betriebliche Zeile mit 0, damit die Kategorie bleibt, die Entnahme ohne Verweis
+    const gespeichert = [
+      { ...telefon, net: 0, tax: 0 },
+      { ...telefonEntnahme, net: 2_940, tax: 559, parentId: null },
+    ];
+    const positionen = positionenAusDetail(gespeichert, [], false, "brutto");
+    expect(positionen.map((p) => [p.category, p.betrag])).toEqual([["privatentnahme", "34,99"]]);
+  });
+});
+
+describe("Ganz privat bei eingetragener Steuer laut Beleg (Codex #2467)", () => {
+  it("behält das Netto der Position, die Belegsumme ändert sich um keinen Cent", () => {
+    // 100,00 € netto, laut Beleg 18,99 € Steuer: Die Position zeigt 118,99 €, davon 40 % privat
+    const [position] = positionenAusDetail(
+      [{ ...telefon, net: 10_000, tax: 1_899 }],
+      [{ taxRate: 1900, net: 10_000, tax: 1_899, originalNet: null, originalTax: null }],
+      false,
+      "brutto",
+    );
+    const p = [position!, neuerAnteil(position!.key, 50, "40", 1900)];
+    const steuer = { 1900: "18,99" };
+    const vorher = saetzeDerPositionen(p, steuer, "brutto");
+    const ganz = aenderePositionen(p, position!.key, { category: "privatentnahme" }, "brutto", steuer);
+    expect(ganz).toHaveLength(1);
+    expect(ganz[0]).toMatchObject({ category: "privatentnahme", net: 10_000 });
+    expect(saetzeDerPositionen(ganz, steuer, "brutto")).toEqual(vorher);
   });
 });
