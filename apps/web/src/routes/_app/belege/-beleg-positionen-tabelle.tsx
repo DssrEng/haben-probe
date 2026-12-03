@@ -113,8 +113,7 @@ function entfernenUndFokus(f: DocumentFormState, weg: (p: PositionState) => bool
   const bleiben = vorher.filter((p) => !weg(p));
   const betrieblich = bleiben.filter((p) => !istAnteil(p));
   const ziel = betrieblich.find((p) => vorher.indexOf(p) > index) ?? betrieblich.findLast((p) => vorher.indexOf(p) < index);
-  flushSync(() => f.setPositionen(bleiben));
-  f.setDirty(true);
+  flushSync(() => f.removePositionen(weg));
   const zeile = ziel ? document.querySelector(`[data-position="${ziel.key}"]`) : null;
   const knopf =
     zeile?.querySelector<HTMLElement>(".position-aktionen .btn-danger") ??

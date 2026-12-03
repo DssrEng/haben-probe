@@ -248,9 +248,9 @@ export function beruehrteSaetze(p: PositionState | undefined, patch: Partial<Omi
   return saetze;
 }
 
-/** Brutto ↔ netto: die Texte neu aus dem Netto, das Netto bleibt */
+/** Brutto ↔ netto: die Texte neu aus dem Netto, das Netto bleibt; ein leeres Feld bleibt leer, sonst zählte die Zeile */
 export function wechsleBasis(positionen: PositionState[], basis: Basis): PositionState[] {
-  return positionen.map((p) => (p.net === null ? p : { ...p, betrag: betragText(p.net, p.taxRate, basis) }));
+  return positionen.map((p) => (p.net === null || p.betrag.trim() === "" ? p : { ...p, betrag: betragText(p.net, p.taxRate, basis) }));
 }
 
 /** Leere Position; Kategorie, Konto, Kostenstellen und Satz der letzten Position, die kein Privatanteil ist */
@@ -355,6 +355,12 @@ export function restZumBeleg(saetze: readonly { net: Cents; tax: Cents }[] | nul
   if (saetze === null || gesamt === null || gesamt === undefined) return null;
   return restLautBeleg(gesamt, saetze, steuerSelbstBerechnet);
 }
+
+/**
+ * Fehlt der Rest noch (true) oder ist zu viel verteilt (false)? Es fehlt, was dasselbe Vorzeichen wie das Gesamt hat: Bei einer
+ * Gutschrift über −119,00 € fehlen nach −59,50 € noch −59,50 €
+ */
+export const restFehlt = (rest: Cents, gesamt: Cents) => (gesamt < 0 ? rest < 0 : rest > 0);
 
 /** Gesamt laut Beleg aus dem Feld: null = leer (kein Abgleich), undefined = unlesbar */
 export function gesamtLautBeleg(text: string): Cents | null | undefined {

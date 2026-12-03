@@ -23,10 +23,13 @@ const WEITERE_ANGABEN_FELDER = [
   "currency",
   "exchangeRate",
   "exchangeRateDate",
+  "vorsteuerAnteil",
   "note",
 ] as const satisfies readonly NonNullable<BookingIssue["feld"]>[];
-type WeitereAngabenFeld = (typeof WEITERE_ANGABEN_FELDER)[number];
-export const inWeitereAngaben = (feld: string | undefined): feld is WeitereAngabenFeld => (WEITERE_ANGABEN_FELDER as readonly string[]).includes(feld ?? "");
+/** Der Vorsteueranteil des Belegs und je Satz, wie die Prüfung im Browser sie nennt (`documentFieldErrors`) */
+const VORSTEUER_FELD = /^vorsteuer(-\d+)?$/;
+export const inWeitereAngaben = (feld: string | undefined): boolean =>
+  (WEITERE_ANGABEN_FELDER as readonly string[]).includes(feld ?? "") || VORSTEUER_FELD.test(feld ?? "");
 
 /**
  * USt-IdNr. aus einem anderen EU-Land, wie der Server sie beim Erwerb annimmt (`ustIdProblem`, Aufbau je Mitgliedstaat);

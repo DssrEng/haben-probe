@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
 import { VorsteuerAnteil, zeilenAnteil } from "../../../components/VorsteuerAnteil.tsx";
 import { averageRateConfirmed, pendingRates, taxRateDate, taxRateFieldError } from "../../../lib/tax-rate-field.ts";
-import { restPosition, restSteuerAusgleich, saetzeDerPositionen } from "./-beleg-positionen.ts";
+import { gesamtLautBeleg, restFehlt, restPosition, restSteuerAusgleich, saetzeDerPositionen } from "./-beleg-positionen.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -165,7 +165,7 @@ function abgleichZustand(f: DocumentFormState): string {
   if (!gesamt.trim()) return "Ohne Gesamt vom Beleg prüft Haben nichts nach.";
   if (rest === null || saetze === null) return "";
   if (rest === 0) return "Stimmt mit dem Beleg";
-  return rest > 0 ? "Noch nicht alles verteilt" : "Zu viel verteilt";
+  return restFehlt(rest, gesamtLautBeleg(gesamt) ?? 0) ? "Noch nicht alles verteilt" : "Zu viel verteilt";
 }
 
 /** Ergebnis des Abgleichs: stimmt, Rest offen, zu viel verteilt oder kein Gesamt laut Beleg */
@@ -196,15 +196,16 @@ function RestBox({ f }: { f: DocumentFormState }) {
       </div>
     );
   }
+  const fehlt = restFehlt(rest, gesamtLautBeleg(gesamt) ?? 0);
   return (
     <div id="beleg-rest" className="banner">
       <Icon name="alert" size={16} />
       <span>
-        <strong>{rest > 0 ? `${betrag(f, rest)} nicht verteilt` : `${betrag(f, -rest)} zu viel verteilt`}</strong>
+        <strong>{fehlt ? `${betrag(f, Math.abs(rest))} nicht verteilt` : `${betrag(f, Math.abs(rest))} zu viel verteilt`}</strong>
         <br />
         {error("rest") ? "Erst wenn die Positionen das Gesamt ergeben, bucht Haben." : "Beim Buchen hält Haben hier an."}
       </span>
-      {rest > 0 && !readOnly && (
+      {fehlt && !readOnly && (
         <button
           type="button"
           className="btn btn-sm"

@@ -27,6 +27,7 @@ import { eingabeNachAktion, fokusNachFehlschlag, gesperrtBisNeuGeladen, kurzNach
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import {
   aufBrutto,
+  aufNetto,
   bruttoFeld,
   gesamtLautBeleg,
   kategorieFeld,
@@ -597,6 +598,71 @@ test("Beleg mit Bruttobetrag: Netto und Steuer vorgerechnet, Satzwechsel behält
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
+});
+
+test("Review #2463: Entfernen gibt die festgehaltene Steuer frei, leere Zeile, Gutschrift und Vorsteueranteil (#1975)", async ({ browser }) => {
+  await go("/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "review-2463.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürohaus Nord GmbH") }]);
+  await expect(page.getByText("review-2463.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /review-2463\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const karte = positionsKarte(page);
+  const rest = karte.locator("#beleg-rest");
+  // Zwei Positionen zu 7 %, brutto 119,00 € und 107,00 €, dahinter eine leere: 14,79 € Steuer (226,00 − 211,21)
+  await bruttoFeld(page).fill("119,00");
+  await pickTaxRate(satzFeld(page), "7");
+  await positionHinzufuegen(page);
+  await bruttoFeld(page, 2).fill("107,00");
+  await positionHinzufuegen(page);
+  await expect(summenWert(page, /^USt 7/)).toHaveText(/^14,79\s€$/);
+  // Netto: Die Steuer bleibt beim Umschalten stehen, die leere Zeile bleibt leer und zählt nicht
+  await aufNetto(page);
+  await expect(nettoFeld(page, 2)).toHaveValue("100,00");
+  await expect(nettoFeld(page, 3)).toHaveValue("");
+  // Festgehalten: Netto gerechnet wären es 14,78 €
+  await expect(summenWert(page, /^USt 7/)).toHaveText(/^14,79\s€\s*gerechnet 14,78\s€$/);
+  // Die erste entfernt: Die festgehaltene Steuer folgt wieder dem Netto, 7 % von 100,00 €
+  await karte.getByRole("button", { name: "Position 1 entfernen" }).click();
+  await expect(summenWert(page, /^USt 7/)).toHaveText(/^7,00\s€$/);
+  // Gespeichert und neu geladen: eine Position mit 7,00 € Steuer, die leere Zeile ist nicht gespeichert
+  const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  expect((await gespeichert).ok()).toBe(true);
+  await expect(page.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(karte.getByRole("button", { name: /^Position \d+ entfernen$/ })).toHaveCount(0);
+  await expect(summenWert(page, /^USt 7/)).toHaveText(/^7,00\s€$/);
+
+  // Gutschrift: −119,00 € laut Beleg, −59,50 € erfasst; es fehlen noch −59,50 €, der Rest kommt mit Minus
+  await aufBrutto(page);
+  await bruttoFeld(page).fill("-59,50");
+  await gesamtLautBeleg(page).fill("-119,00");
+  await expect(rest).toContainText(/59,50\s€ nicht verteilt/);
+  await rest.getByRole("button", { name: "Rest als Position" }).click();
+  await expect(bruttoFeld(page, 2)).toHaveValue("-59,50");
+  await expect(rest).toContainText("Stimmt mit dem Beleg");
+
+  // Ein ungültiger Vorsteueranteil im zugeklappten Bereich: Speichern klappt „Weitere Angaben“ auf, der Fokus steht im Feld
+  const bereich = page.locator("details.weitere-angaben");
+  await weitereAngabenOeffnen(page);
+  await page.getByLabel("Abziehbare Vorsteuer in %").fill("101");
+  await bereich.locator(":scope > summary").click();
+  await expect(bereich).toHaveJSProperty("open", false);
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(bereich).toHaveJSProperty("open", true);
+  await expect(page.getByLabel("Abziehbare Vorsteuer in %")).toBeFocused();
+
+  // Nicht buchen: Die folgenden Tests zählen die Belege und Auswertungen
+  const belegUrl = page.url();
+  await belegLoeschen(page);
+  await expect(page).not.toHaveURL(belegUrl);
 });
 
 test("Beleg gespeichert und neu geöffnet: Steuer folgt Netto und Satz, ein Brutto bleibt (#1099)", async ({ browser }) => {

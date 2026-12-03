@@ -8,6 +8,7 @@ import {
   neuePosition,
   positionenAusDetail,
   positionenFuerSpeichern,
+  restFehlt,
   restPosition,
   restSteuerAusgleich,
   restZumBeleg,
@@ -354,5 +355,16 @@ describe("Ansage nach dem Verschieben (TDD-Review #2463)", () => {
     );
     expect(verschobenAnsage([daten!, tarif!, anteil!], daten!)).toBe("Verschoben, jetzt Position 1 von 2");
     expect(verschobenAnsage([daten!, tarif!, anteil!], tarif!)).toBe("Verschoben, jetzt Position 2 von 2");
+  });
+
+  it("Review #2463: Bei einer Gutschrift fehlt ein negativer Rest, ein positiver ist zu viel verteilt", () => {
+    // −119,00 € laut Beleg, −59,50 € erfasst: Es fehlen −59,50 €
+    expect(restFehlt(-5_950, -11_900)).toBe(true);
+    expect(restFehlt(5_950, -11_900)).toBe(false);
+    expect(restFehlt(5_950, 11_900)).toBe(true);
+    expect(restFehlt(-5_950, 11_900)).toBe(false);
+    // Der Rest kommt mit seinem Vorzeichen in die neue Position
+    const neu = restPosition([], 1900, -5_950, "brutto", () => false);
+    expect([neu.betrag, neu.net]).toEqual(["-59,50", -5_000]);
   });
 });

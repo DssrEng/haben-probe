@@ -23,6 +23,7 @@ import {
   istAnteil,
   type PositionState,
   positionenFuerSpeichern,
+  restFehlt,
   restZumBeleg,
   saetzeDerPositionen,
   type SteuerLautBeleg,
@@ -166,16 +167,16 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
       ]),
     ),
     gesamt: gesamtLautBeleg(gesamt) === undefined ? BETRAG_FEHLER : null,
-    rest: restFehler(rest, figures.foreign ? figures.currencyCode : null),
+    rest: restFehler(rest, gesamtLautBeleg(gesamt) ?? 0, figures.foreign ? figures.currencyCode : null),
     vorsteuer: f.vorsteuerAnteil.trim() === "" || parseVorsteuerAnteil(f.vorsteuerAnteil) !== null ? null : "Trag einen Vorsteueranteil von 0 bis 100 % ein.",
   };
 }
 
 /** Vor dem Buchen: Die Positionen ergeben das Gesamt laut Beleg auf den Cent */
-function restFehler(rest: Cents | null, waehrung: string | null): string | null {
+function restFehler(rest: Cents | null, gesamt: Cents, waehrung: string | null): string | null {
   if (rest === null || rest === 0) return null;
   const betrag = waehrung ? `${formatDecimal(Math.abs(rest))} ${waehrung}` : formatEuro(Math.abs(rest));
-  return rest > 0
+  return restFehlt(rest, gesamt)
     ? `${betrag} sind noch nicht verteilt. Trag eine Position dafür ein oder korrigiere das Gesamt laut Beleg.`
     : `${betrag} zu viel verteilt. Korrigiere die Positionen oder das Gesamt laut Beleg.`;
 }

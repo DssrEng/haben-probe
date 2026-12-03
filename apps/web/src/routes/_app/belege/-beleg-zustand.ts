@@ -1,4 +1,4 @@
-import { formatDecimal, type SelfAssessedTax } from "@haben/core";
+import type { BasisPoints, SelfAssessedTax } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, type FormEvent } from "react";
@@ -13,7 +13,8 @@ import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { saveDocument } from "../../../server/functions/documents.ts";
 import { type DocumentFields, type DocumentRows, useDocumentFields, useDocumentRows } from "./-beleg-felder.ts";
 import { documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN } from "./-beleg-pruefung.ts";
-import { aenderePosition, aenderePositionen, type Basis, beruehrteSaetze, type PositionState, saetzeDerPositionen, wechsleBasis } from "./-beleg-positionen.ts";
+import { aenderePosition, aenderePositionen, type Basis, beruehrteSaetze, type PositionState, wechsleBasis } from "./-beleg-positionen.ts";
+import { basisWechseln, ohneSaetze } from "./-beleg-steuer-gehalten.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 /** Zustand, Prüfung und Speichern des Belegformulars; Buchen, Löschen und die Knöpfe stehen in DocumentForm */
@@ -140,33 +141,38 @@ function documentActions(fields: DocumentFields, rowState: DocumentRows, supplie
     }
   }
 
-  /**
-   * Brutto ↔ netto: Das Netto bleibt, die Felder zeigen den anderen Betrag. Die Steuer je Satz bliebe dabei nicht immer
-   * gleich (brutto rechnet sie aus Brutto minus Netto, netto aus dem Netto); wo sie sich um Cents änderte, steht sie danach
-   * als Steuer laut Beleg, damit das Umschalten keinen Betrag ändert
-   */
+  /** Brutto ↔ netto: Das Netto bleibt; wo sich die Steuer eines Satzes um Cents änderte, hält Haben sie fest */
   function chooseBasis(next: Basis) {
     if (next === basis) return;
-    const { positionen, steuerLautBeleg, setSteuerLautBeleg } = rowState;
-    const umgeschaltet = wechsleBasis(positionen, next);
-    const vorher = saetzeDerPositionen(positionen, steuerLautBeleg, basis);
-    const nachher = saetzeDerPositionen(umgeschaltet, steuerLautBeleg, next);
-    const halten = (vorher ?? []).filter((s) => !steuerLautBeleg[s.taxRate]?.trim() && nachher?.find((n) => n.taxRate === s.taxRate)?.tax !== s.tax);
-    if (halten.length > 0) setSteuerLautBeleg((prev) => ({ ...prev, ...Object.fromEntries(halten.map((s) => [s.taxRate, formatDecimal(s.tax)])) }));
-    for (const s of halten) rowState.steuerGehalten.current.add(s.taxRate);
-    setPositionen(umgeschaltet);
+    const { positionen, halten } = basisWechseln(rowState.positionen, rowState.steuerLautBeleg, basis, next);
+    const saetze = Object.keys(halten).map(Number);
+    if (saetze.length > 0) rowState.setSteuerLautBeleg((prev) => ({ ...prev, ...halten }));
+    for (const satz of saetze) rowState.steuerGehalten.current.add(satz);
+    setPositionen(positionen);
     setBasis(next);
   }
 
+  /** Eine festgehaltene Steuer folgt wieder den Beträgen, sobald sich einer ihres Satzes ändert oder wegfällt */
+  function steuerFreigeben(saetze: readonly BasisPoints[]) {
+    const frei = saetze.filter((satz) => rowState.steuerGehalten.current.delete(satz));
+    if (frei.length > 0) rowState.setSteuerLautBeleg((prev) => ohneSaetze(prev, frei));
+  }
+
   function updatePosition(key: number, patch: Partial<Omit<PositionState, "key">>) {
-    const { positionen, setSteuerLautBeleg, steuerGehalten } = rowState;
     setPositionen((prev) => aenderePositionen(prev, key, patch, basis));
-    // Eine beim Umschalten festgehaltene Steuer folgt wieder den Beträgen, sobald sich einer ihres Satzes ändert
-    const frei = beruehrteSaetze(
-      positionen.find((p) => p.key === key),
-      patch,
-    ).filter((satz) => steuerGehalten.current.delete(satz));
-    if (frei.length > 0) setSteuerLautBeleg((prev) => Object.fromEntries(Object.entries(prev).filter(([satz]) => !frei.includes(Number(satz)))));
+    steuerFreigeben(
+      beruehrteSaetze(
+        rowState.positionen.find((p) => p.key === key),
+        patch,
+      ),
+    );
+    setDirty(true);
+  }
+
+  /** Entfernt die Positionen, auf die `weg` zutrifft (mit Privatanteil); ihre Sätze rechnen wieder */
+  function removePositionen(weg: (p: PositionState) => boolean) {
+    setPositionen((prev) => prev.filter((p) => !weg(p)));
+    steuerFreigeben(rowState.positionen.filter(weg).map((p) => p.taxRate));
     setDirty(true);
   }
 
@@ -184,5 +190,5 @@ function documentActions(fields: DocumentFields, rowState: DocumentRows, supplie
     if (supplierContactId && suppliers.find((s) => s.id === supplierContactId)?.name !== name) setSupplierContactId(null);
   }
 
-  return { touch, chooseReverseCharge, chooseBasis, updatePosition, pickSupplier, typeSupplierName };
+  return { touch, chooseReverseCharge, chooseBasis, updatePosition, removePositionen, pickSupplier, typeSupplierName };
 }
