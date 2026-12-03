@@ -19,21 +19,15 @@ function pruefe(schema: Adressschema, wert: Record<string, unknown>): Ergebnis<u
   return ergebnis;
 }
 
-/** Lässt jeden Parameter weg, den das Schema bemängelt, und prüft den Rest */
+/** Lässt jeden Parameter weg, den das Schema bemängelt, und prüft den Rest; jeder Schritt nimmt mindestens einen weg */
 export function nachsichtigPruefen<S extends Adressschema>(schema: S, search: Record<string, unknown>): Ausgabe<S> {
-  let rest = search;
-  // Jede Runde nimmt mindestens einen Parameter weg; mehr Runden als Parameter gibt es nicht
-  for (let runde = 0; runde <= Object.keys(search).length; runde++) {
-    const ergebnis = pruefe(schema, rest);
-    if (!ergebnis.issues) return ergebnis.value as Ausgabe<S>;
-    const falsch = new Set(ergebnis.issues.map((i) => schluessel(i.path?.[0])).filter((k) => k !== undefined && Object.hasOwn(rest, k)));
-    if (falsch.size === 0) break;
-    rest = Object.fromEntries(Object.entries(rest).filter(([k]) => !falsch.has(k)));
-  }
+  const ergebnis = pruefe(schema, search);
+  if (!ergebnis.issues) return ergebnis.value as Ausgabe<S>;
+  const falsch = new Set(ergebnis.issues.map((i) => schluessel(i.path?.[0])).filter((k) => k !== undefined && Object.hasOwn(search, k)));
+  if (falsch.size > 0) return nachsichtigPruefen(schema, Object.fromEntries(Object.entries(search).filter(([k]) => !falsch.has(k))));
   // Bemängelt das Schema etwas ohne Parameter (Prüfung über mehrere Felder), gilt die Adresse ohne Parameter
-  const leer = pruefe(schema, {});
-  if (leer.issues) throw new Error("Das Schema der Adressparameter lässt keine leere Adresse zu.");
-  return leer.value as Ausgabe<S>;
+  if (Object.keys(search).length === 0) throw new Error("Das Schema der Adressparameter lässt keine leere Adresse zu.");
+  return nachsichtigPruefen(schema, {});
 }
 
 /** Für `validateSearch` der Route: das Schema, nur nachsichtig (nachsichtigPruefen) */
