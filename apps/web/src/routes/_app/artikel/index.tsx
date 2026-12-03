@@ -12,10 +12,11 @@ import { getUnits } from "../../../server/functions/units.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
 import { z } from "zod/mini";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/artikel/")({
   // neu=1: „Neuer Artikel“ aus der Schnellsuche (#1052)
-  validateSearch: z.object({ neu: neuParam }),
+  validateSearch: nachsichtig(z.object({ neu: neuParam })),
   loader: async () => {
     const [articles, units] = await Promise.all([getArticles(), getUnits()]);
     return { articles, units: units.filter((unit) => !unit.archivedAt).map((unit) => unit.label) };

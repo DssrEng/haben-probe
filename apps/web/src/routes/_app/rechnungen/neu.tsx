@@ -3,10 +3,11 @@ import { z } from "zod/mini";
 import { InvoiceEditor } from "../../../components/InvoiceEditor.tsx";
 import { customerDraft } from "../../../lib/invoice.ts";
 import { getNewInvoice } from "../../../server/functions/invoices.ts";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/rechnungen/neu")({
   /** schluss: Schlussrechnung zu dieser Abschlagsrechnung vorbereiten; kunde: Entwurf für diesen Kunden (Kontaktseite, #1557) */
-  validateSearch: z.object({ schluss: z.optional(z.uuid()), kunde: z.optional(z.uuid()) }),
+  validateSearch: nachsichtig(z.object({ schluss: z.optional(z.uuid()), kunde: z.optional(z.uuid()) })),
   loader: () => getNewInvoice(),
   head: () => ({ meta: [{ title: "Neue Rechnung · Haben" }] }),
   component: NewInvoicePage,

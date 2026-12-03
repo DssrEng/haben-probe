@@ -14,6 +14,7 @@ import { JahrAuswahl, MonatAuswahl, Zeitraumwahl } from "../../../components/Zei
 import { naheJahre, zeitraumSchritt } from "../../../lib/jahre.ts";
 import { Icon } from "../../../components/Icon.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 /*
  * Personal › Lohn: Mitarbeiter und die Abrechnung eines Monats. Haben rechnet Lohnsteuer und Sozialversicherung, hält
@@ -22,7 +23,7 @@ import { menueGruppe } from "../../../lib/menue-gruppe.ts";
  */
 
 export const Route = createFileRoute("/_app/lohn/")({
-  validateSearch: z.object({ jahr: z.number().int().min(2000).max(2100).optional(), monat: z.number().int().min(1).max(12).optional() }),
+  validateSearch: nachsichtig(z.object({ jahr: z.number().int().min(2000).max(2100).optional(), monat: z.number().int().min(1).max(12).optional() })),
   loaderDeps: ({ search }) => ({ jahr: search.jahr ?? currentYear(), monat: search.monat ?? currentMonth().month }),
   loader: ({ deps }) => getLohn({ data: { year: deps.jahr, month: deps.monat } }),
   head: () => ({ meta: [{ title: "Lohn · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),

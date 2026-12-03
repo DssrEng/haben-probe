@@ -10,6 +10,7 @@ import { getKontenblatt } from "../../../server/functions/ledger.ts";
 import styles from "../../../styles/auswertungen.css?url";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { artZuCode, codeZuArt, naheJahre, zeitraumSchritt } from "../../../lib/jahre.ts";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 const datum = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/));
 
@@ -18,12 +19,14 @@ const datum = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/));
  * Rest prüft die Server-Funktion.
  */
 export const Route = createFileRoute("/_app/konten/$konto")({
-  validateSearch: z.object({
-    jahr: z.optional(z.int()),
-    zeitraum: z.optional(z.string().check(z.regex(/^(jahr|q[1-4]|m([1-9]|1[0-2]))$/))),
-    von: z.optional(datum),
-    bis: z.optional(datum),
-  }),
+  validateSearch: nachsichtig(
+    z.object({
+      jahr: z.optional(z.int()),
+      zeitraum: z.optional(z.string().check(z.regex(/^(jahr|q[1-4]|m([1-9]|1[0-2]))$/))),
+      von: z.optional(datum),
+      bis: z.optional(datum),
+    }),
+  ),
   loaderDeps: ({ search }) => search,
   loader: ({ params, deps }) => {
     if (!/^\d{4,8}$/.test(params.konto)) throw notFound();

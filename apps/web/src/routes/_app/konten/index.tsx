@@ -11,6 +11,7 @@ import styles from "../../../styles/auswertungen.css?url";
 import { Field } from "../../../components/Field.tsx";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { artZuCode, codeZuArt, zeitraumSchritt } from "../../../lib/jahre.ts";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 const search = z.object({
   jahr: z.optional(z.int()),
@@ -18,7 +19,7 @@ const search = z.object({
 });
 
 export const Route = createFileRoute("/_app/konten/")({
-  validateSearch: search,
+  validateSearch: nachsichtig(search),
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => getSaldenliste({ data: { year: deps.jahr ?? currentYear(), period: deps.zeitraum ?? "jahr" } }),
   head: () => ({ meta: [{ title: "Konten · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),

@@ -6,16 +6,19 @@ import { getContacts } from "../../../server/functions/contacts.ts";
 import { Field } from "../../../components/Field.tsx";
 import { Tag } from "../../../components/Status.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/kontakte/")({
-  validateSearch: z.object({
-    archiv: z.optional(z.boolean()),
-    rolle: z.optional(z.enum(["kunde", "lieferant"])),
-    suche: z.optional(z.string()),
-    /** Spaltenkopf sortiert; der Zustand steht im Link, damit er sich teilen lässt (#1112) */
-    sort: z.optional(z.enum(["name", "email", "ort", "format"])),
-    dir: z.optional(z.enum(["auf", "ab"])),
-  }),
+  validateSearch: nachsichtig(
+    z.object({
+      archiv: z.optional(z.boolean()),
+      rolle: z.optional(z.enum(["kunde", "lieferant"])),
+      suche: z.optional(z.string()),
+      /** Spaltenkopf sortiert; der Zustand steht im Link, damit er sich teilen lässt (#1112) */
+      sort: z.optional(z.enum(["name", "email", "ort", "format"])),
+      dir: z.optional(z.enum(["auf", "ab"])),
+    }),
+  ),
   loaderDeps: ({ search }) => ({ archived: search.archiv ?? false, role: search.rolle, query: search.suche?.trim().slice(0, 100) }),
   loader: async ({ deps }) => {
     const filters = { archived: deps.archived, ...(deps.role ? { role: deps.role } : {}) };

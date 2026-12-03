@@ -13,20 +13,23 @@ import { Field } from "../../../components/Field.tsx";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { type Entry, JournalTabelle } from "./-journal-tabelle.tsx";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 /** Konten haben vier bis acht Ziffern; das Feld nimmt nicht mehr an als die Adresse, sonst zeigte sie die Fehlerseite */
 const KONTO_STELLEN = 8;
 
 export const Route = createFileRoute("/_app/buchungen/")({
-  validateSearch: z.object({
-    jahr: z.optional(z.int()),
-    monat: z.optional(z.int().check(z.minimum(1), z.maximum(12))),
-    /** Filter über der Liste (DESIGN.md › Filter über Listen); sie laden nichts neu */
-    herkunft: z.optional(z.enum(Object.keys(JOURNAL_SOURCE) as [JournalSource, ...JournalSource[]])),
-    konto: z.optional(textInAdresse(z.string().check(z.regex(new RegExp(`^\\d{1,${KONTO_STELLEN}}$`))))),
-    // Ohne Längengrenze wie in Bank und Belegen: Das Suchfeld nimmt jeden Text, gefiltert wird nur im Browser
-    suche: z.optional(textInAdresse(z.string())),
-  }),
+  validateSearch: nachsichtig(
+    z.object({
+      jahr: z.optional(z.int()),
+      monat: z.optional(z.int().check(z.minimum(1), z.maximum(12))),
+      /** Filter über der Liste (DESIGN.md › Filter über Listen); sie laden nichts neu */
+      herkunft: z.optional(z.enum(Object.keys(JOURNAL_SOURCE) as [JournalSource, ...JournalSource[]])),
+      konto: z.optional(textInAdresse(z.string().check(z.regex(new RegExp(`^\\d{1,${KONTO_STELLEN}}$`))))),
+      // Ohne Längengrenze wie in Bank und Belegen: Das Suchfeld nimmt jeden Text, gefiltert wird nur im Browser
+      suche: z.optional(textInAdresse(z.string())),
+    }),
+  ),
   loaderDeps: ({ search }) => ({ jahr: search.jahr, monat: search.monat }),
   loader: ({ deps }) => {
     const now = currentMonth();

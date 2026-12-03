@@ -18,9 +18,10 @@ import styles from "../../../styles/dokument-vorschau.css?url";
 import { Icon } from "../../../components/Icon.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { RechnungFenster } from "./-rechnung-fenster.tsx";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/rechnungen/")({
-  validateSearch: z.object({ suche: z.optional(z.string()) }),
+  validateSearch: nachsichtig(z.object({ suche: z.optional(z.string()) })),
   loader: () => getInvoices(),
   head: () => ({ meta: [{ title: "Rechnungen · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),
   component: InvoicesPage,

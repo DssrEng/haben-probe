@@ -15,9 +15,10 @@ import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx"
 import { ERSTES_JAHR, LETZTES_JAHR, jahrSchritt } from "../../../lib/jahre.ts";
 
 import { IabAnlagen } from "./-iab.tsx";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/anlagen/")({
-  validateSearch: z.object({ jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))) }),
+  validateSearch: nachsichtig(z.object({ jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))) })),
   loaderDeps: ({ search }) => ({ year: search.jahr ?? currentYear() }),
   loader: async ({ deps }) => {
     const [anlagen, iab] = await Promise.all([getAssets({ data: deps.year }), getIabFn()]);

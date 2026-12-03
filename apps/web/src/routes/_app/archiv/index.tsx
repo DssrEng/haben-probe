@@ -11,6 +11,7 @@ import { getDatevBookings, getLegacyVouchers, getMigration, getOrderDocuments } 
 import { getLegacyVatReports } from "../../../server/functions/sevdesk-voranmeldungen.ts";
 import styles from "../../../styles/archiv.css?url";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
+import { nachsichtig } from "../../../lib/nachsichtige-adresse.ts";
 
 const searchSchema = z.object({
   ansicht: z.optional(z.enum(["umzug", "belege", "auftraege", "voranmeldungen", "buchungen", "dateien"])),
@@ -30,7 +31,7 @@ const searchSchema = z.object({
 export type ArchiveSearch = z.infer<typeof searchSchema>;
 
 export const Route = createFileRoute("/_app/archiv/")({
-  validateSearch: searchSchema,
+  validateSearch: nachsichtig(searchSchema),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const view = deps.ansicht ?? "umzug";

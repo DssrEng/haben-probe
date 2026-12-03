@@ -9,9 +9,10 @@ import { jahrSchritt, naheJahre } from "../../lib/jahre.ts";
 import { NeueAusschuettung } from "./-ausschuettungen-neu.tsx";
 import { AusschuettungCard } from "./-ausschuettungen-teile.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 export const Route = createFileRoute("/_app/ausschuettungen")({
-  validateSearch: z.object({ jahr: z.number().int().min(2000).max(2100).optional() }),
+  validateSearch: nachsichtig(z.object({ jahr: z.number().int().min(2000).max(2100).optional() })),
   loaderDeps: ({ search }) => ({ jahr: search.jahr ?? currentYear() }),
   loader: ({ deps }) => getAusschuettungen({ data: deps.jahr }),
   head: () => ({ meta: [{ title: "Ausschüttungen · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),

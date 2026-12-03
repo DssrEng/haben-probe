@@ -19,6 +19,7 @@ import styles from "../../../styles/dokument-vorschau.css?url";
 import { auslesungAktiv } from "./-auslesung-aktiv.ts";
 import { AuslesungLeiste, useAuslesung } from "./-belege-auslesung.tsx";
 import { BelegTabelle } from "./-belege-tabelle.tsx";
+import { nachsichtig, nachsichtigPruefen } from "../../../lib/nachsichtige-adresse.ts";
 
 /** Was die Adresse der Belegliste wählt; der Loader liest die Suche selbst daraus, sie fehlt in den Deps */
 const adresse = z.object({
@@ -37,13 +38,13 @@ const adresse = z.object({
 });
 
 export const Route = createFileRoute("/_app/belege/")({
-  validateSearch: adresse,
+  validateSearch: nachsichtig(adresse),
   // Filter, Suche und Sortierung wendet der Server an und schickt höchstens die Grenze an Zeilen (#2118). Die Suche fehlt
   // in den Deps, damit sie allein nicht neu lädt: Passen alle Belege des Filters unter die Grenze, schickt der Server sie
   // ohne Suche, und der Browser sucht darin. Sonst lädt `useBelegSuche` neu, und der Server sucht (#2243)
   loaderDeps: ({ search: { status, sort, dir, von, bis } }) => ({ status, sort, dir, von, bis }),
   loader: {
-    handler: ({ deps, location }) => getDocuments({ data: { ...deps, suche: adresse.parse(location.search).suche } }),
+    handler: ({ deps, location }) => getDocuments({ data: { ...deps, suche: nachsichtigPruefen(adresse, location.search).suche } }),
     // Über der Grenze kann der Eintrag im Cache die Treffer einer anderen Suche halten: Beim Betreten wartet die Seite auf
     // die neue Liste, statt ihn bis dahin zu zeigen
     staleReloadMode: "blocking",

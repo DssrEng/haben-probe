@@ -21,6 +21,7 @@ import { darf, siehtSeite } from "../../lib/rollen.ts";
 import { getLiquiditaet } from "../../server/functions/liquiditaet.ts";
 import type { Kontostaende } from "../../server/modules/liquiditaet/index.ts";
 import styles from "../../styles/auswertungen.css?url";
+import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 /*
  * Liquiditätsvorschau (#1381): Kontostand heute und was bis zum Ende des Horizonts kommt und geht, als Kurve und als Tabelle
@@ -38,7 +39,7 @@ const search = z.object({
 type Suche = z.infer<typeof search>;
 
 export const Route = createFileRoute("/_app/auswertungen_/liquiditaet")({
-  validateSearch: search,
+  validateSearch: nachsichtig(search),
   loaderDeps: ({ search: { horizont, ueberfaellige } }) => ({ horizont, ueberfaellige }),
   loader: ({ deps }) => getLiquiditaet({ data: { horizont: deps.horizont ?? STANDARD_HORIZONT, ueberfaellige: deps.ueberfaellige ?? true } }),
   head: () => ({ meta: [{ title: "Liquiditätsvorschau · Haben" }], links: [{ rel: "stylesheet", href: styles }] }),

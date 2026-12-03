@@ -14,6 +14,7 @@ import { useBereichAktiv } from "../../lib/use-bereich.ts";
 import { getServiceEntries, removeServiceEntry } from "../../server/functions/leistungen.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../lib/use-neu-aus-adresse.ts";
+import { nachsichtig } from "../../lib/nachsichtige-adresse.ts";
 
 const searchSchema = z.object({
   kunde: z.uuid().optional(),
@@ -29,7 +30,7 @@ const searchSchema = z.object({
 type Search = z.infer<typeof searchSchema>;
 
 export const Route = createFileRoute("/_app/leistungen")({
-  validateSearch: searchSchema,
+  validateSearch: nachsichtig(searchSchema),
   loaderDeps: ({ search }) => ({
     kunde: search.kunde,
     von: search.von,
