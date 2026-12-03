@@ -75,7 +75,7 @@ test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
 
-const karte = () => page.getByRole("region", { name: "Zahlungsdienstleister", exact: true }).getByRole("region", { name: "Vivid Business" });
+const karte = () => page.getByRole("region", { name: "Banken", exact: true }).getByRole("region", { name: "Vivid Business" });
 const formular = () => karte().getByRole("form", { name: "Vivid verbinden" });
 
 test("Einrichtung", async () => {
@@ -84,7 +84,7 @@ test("Einrichtung", async () => {
 
 test("verlangt den Schlüssel im Formular, bevor Haben Vivid fragt", async () => {
   await gehe(page, "/bank/verbindungen");
-  await expect(page.getByRole("region", { name: "Banken", exact: true }).getByText("Vivid Business")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Zahlungsdienstleister", exact: true }).getByText("Vivid Business")).toHaveCount(0);
   await expect(karte().getByText("nicht verbunden", { exact: true })).toBeVisible();
   await expect(formular()).toBeHidden();
   await karte().getByText("Vivid Business", { exact: true }).click();

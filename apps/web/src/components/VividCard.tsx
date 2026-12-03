@@ -10,7 +10,7 @@ import { Field } from "./Field.tsx";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { type Ergebnis, type Meldung, MeldungsListe, meldungenAus, VividZeilen } from "./VividAbruf.tsx";
 
-const VIVID_ANLEITUNG = "https://github.com/firsttris/haben/blob/main/docs/installation-anbindungen.md#kontoabruf-über-vivid";
+const VIVID_ANLEITUNG = "https://github.com/Speicherstadt/haben/blob/main/docs/installation-anbindungen.md#kontoabruf-über-vivid";
 
 function VerbindenForm({ onErgebnis }: { onErgebnis: (e: Ergebnis) => Promise<void> }) {
   const connect = useServerFn(connectVivid);
@@ -91,7 +91,7 @@ function VerbindenForm({ onErgebnis }: { onErgebnis: (e: Ergebnis) => Promise<vo
   );
 }
 
-/** Einrichtung und Abruf der Vivid Business API unter Zahlungsdienstleister (#1393). */
+/** Einrichtung und Abruf der Vivid Business API unter Banken (#1393). */
 export function VividAbschnitt({ data }: { data: Awaited<ReturnType<typeof getVividSettings>> }) {
   const router = useRouter();
   const [meldungen, setMeldungen] = useState<Meldung[]>([]);

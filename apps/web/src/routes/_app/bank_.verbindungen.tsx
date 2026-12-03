@@ -149,7 +149,9 @@ function VerbindungenPage() {
         leer="Noch keine Bank. Verbinde ein Konto oder importiere einen Kontoauszug."
         zeilen={zeilenDerGruppe(data, "banken")}
         {...gruppe}
-      />
+      >
+        <VividAbschnitt data={data.vivid} />
+      </VerbindungsGruppe>
       <VerbindungsGruppe
         titel="Zahlungsdienstleister"
         hinzufuegen={
@@ -160,9 +162,7 @@ function VerbindungenPage() {
         leer="Noch kein Zahlungsdienstleister."
         zeilen={zeilenDerGruppe(data, "zahlungsdienstleister")}
         {...gruppe}
-      >
-        <VividAbschnitt data={data.vivid} />
-      </VerbindungsGruppe>
+      />
       <StoresUndMarktplaetze
         stores={data.stores}
         etsy={data.etsy}
