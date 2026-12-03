@@ -1,4 +1,4 @@
-import { bilanzsumme, beschlussErgebnis, type Gesellschafterbeschluss } from "@haben/core";
+import { bilanzsumme, beschlussErgebnis, type Gesellschafterbeschluss, type Abschluss, type Kontenrahmen } from "@haben/core";
 import { buildGesellschafterbeschlussPdf } from "@haben/dokumente";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import { loadFile, sha256Of } from "../../storage.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { jahresabschluss } from "../jahresabschluss/index.ts";
 import { kapgErklaerungAngaben } from "../koerperschaft/index.ts";
+import { beschlussZahlenFehler, beschlussZahlenPruefwert } from "./beschluss-pruefwert.ts";
 
 export class BeschlussError extends UserError {}
 const text = z.string().trim().min(1, "Bitte alle Angaben zur Beschlussfassung ausfüllen.").max(200);
@@ -60,7 +61,7 @@ export async function beschlussStand(year: number) {
 }
 
 /** Datum der neuesten Vorlage mit unterschriebener Ablage; weitere Scans älterer Vorlagen ändern es nicht. */
-export async function beschlussFeststellung(year: number): Promise<string | null> {
+export async function beschlussFeststellung(year: number, report: Abschluss, kontenrahmen: Kontenrahmen) {
   const [vorlage] = await db
     .select({ snapshot: schema.shareholderResolutions.snapshot })
     .from(schema.shareholderResolutions)
@@ -68,7 +69,8 @@ export async function beschlussFeststellung(year: number): Promise<string | null
     .where(eq(schema.shareholderResolutions.year, year))
     .orderBy(desc(schema.shareholderResolutions.createdAt), desc(schema.shareholderResolutions.id))
     .limit(1);
-  return vorlage?.snapshot.datum ?? null;
+  const fehler = vorlage ? beschlussZahlenFehler(vorlage.snapshot, report, kontenrahmen) : null;
+  return { datum: fehler ? null : (vorlage?.snapshot.datum ?? null), fehler };
 }
 
 async function gepruefterAbschluss(year: number, heute: string, tx: Tx) {
@@ -110,6 +112,7 @@ export async function erstelleBeschluss(actor: string, raw: z.input<typeof besch
       fassungDatum: input.fassungDatum,
       fassungBezeichnung: input.fassungBezeichnung,
       abschlussPruefwert: geschlossen.digest,
+      abschlussZahlenPruefwert: beschlussZahlenPruefwert(input.year, abschluss.report, abschluss.kontenrahmen),
       bilanzsumme: bilanzsumme(abschluss.report),
       ...beschlussErgebnis(abschluss.report, abschluss.kontenrahmen),
     };
@@ -135,8 +138,10 @@ export async function beschlussUnterschrift(actor: string, raw: z.input<typeof b
     await tx.execute(sql`select haben_lock_audit_chain()`);
     const [vorlage] = await tx.select().from(schema.shareholderResolutions).where(eq(schema.shareholderResolutions.id, input.id));
     if (!vorlage) throw new BeschlussError("Beschlussvorlage nicht gefunden.");
-    const { geschlossen } = await gepruefterAbschluss(vorlage.year, heute, tx);
+    const { abschluss, geschlossen } = await gepruefterAbschluss(vorlage.year, heute, tx);
     if (geschlossen.digest !== vorlage.snapshot.abschlussPruefwert) throw new BeschlussError("Die Vorlage gehört nicht mehr zum Jahresabschluss.");
+    const zahlenFehler = beschlussZahlenFehler(vorlage.snapshot, abschluss.report, abschluss.kontenrahmen);
+    if (zahlenFehler) throw new BeschlussError(zahlenFehler);
     const vorher = await tx.select().from(schema.shareholderResolutionFiles).where(eq(schema.shareholderResolutionFiles.resolutionId, input.id));
     const hash = sha256Of(file.bytes);
     if (hash === vorlage.sha256) throw new BeschlussError("Das ist die unveränderte Vorlage. Bitte das unterschriebene Protokoll auswählen.");

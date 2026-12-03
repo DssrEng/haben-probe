@@ -56,13 +56,14 @@ export async function hinterlegungStand(year: number, today: string): Promise<Hi
   const { report, vorjahr } = await jahresBilanzen(year, company.kontenrahmen);
   const vermerke = await bilanzVermerkeFuer(year, company.kontenrahmen);
   const frist = hinterlegungFrist(year);
+  const beschluss = company.rechtsform === "gmbh" ? await beschlussFeststellung(year, report, company.kontenrahmen) : null;
   return {
     frist,
     fristAbgelaufen: frist < today,
-    maengel: [...hinterlegungMaengel(firmaOf(company), report, vorjahr), ...vermerke.maengel],
+    maengel: [...hinterlegungMaengel(firmaOf(company), report, vorjahr), ...vermerke.maengel, ...(beschluss?.fehler ? [beschluss.fehler] : [])],
     vorjahr: vorjahr !== null,
     hinterlegt: (await abschlussVermerke(year)).hinterlegung,
-    festgestelltAm: company.rechtsform === "gmbh" ? await beschlussFeststellung(year) : null,
+    festgestelltAm: beschluss?.datum ?? null,
   };
 }
 
@@ -71,14 +72,16 @@ export async function hinterlegungBilanzFuer(year: number, angaben: Hinterlegung
   const company = await loadCompany();
   if (!isKapitalgesellschaft(company.rechtsform)) throw new HinterlegungError("Hinterlegen beim Unternehmensregister gibt es nur für GmbH und UG.");
   if (`${year}-12-31` >= today) throw new HinterlegungError(`Das Jahr ${year} ist noch nicht vorbei.`);
+  const { report, vorjahr } = await jahresBilanzen(year, company.kontenrahmen);
+  const beschluss = company.rechtsform === "gmbh" ? await beschlussFeststellung(year, report, company.kontenrahmen) : null;
+  if (beschluss?.fehler) throw new HinterlegungError(beschluss.fehler);
   // § 328 Abs. 1a, 5 HGB: Maßgeblich ist der bestätigte Beschlusstag, nicht eine zweite Eingabe beim Download.
   // https://www.gesetze-im-internet.de/hgb/__328.html
-  const festgestelltAm = (company.rechtsform === "gmbh" ? await beschlussFeststellung(year) : null) ?? angaben.festgestelltAm;
+  const festgestelltAm = beschluss?.datum ?? angaben.festgestelltAm;
   if (!festgestelltAm) throw new HinterlegungError("Tag der Feststellung fehlt.");
   const fehler = feststellungFehler(year, festgestelltAm, today);
   if (fehler) throw new HinterlegungError(fehler);
   const firma = firmaOf(company);
-  const { report, vorjahr } = await jahresBilanzen(year, company.kontenrahmen);
   const { maengel: offen, ...vermerke } = await bilanzVermerkeFuer(year, company.kontenrahmen);
   const maengel = [...hinterlegungMaengel(firma, report, vorjahr), ...offen];
   if (maengel.length > 0) throw new HinterlegungError(maengel.join(" "));

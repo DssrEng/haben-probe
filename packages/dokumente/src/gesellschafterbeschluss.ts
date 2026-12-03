@@ -21,7 +21,7 @@ export function gesellschafterbeschlussPdfData(d: Gesellschafterbeschluss) {
           : "Nach Verrechnung beträgt der Ergebnisvortrag 0,00 €. Eine Ausschüttung wird nicht beschlossen.",
     ortDatum: `${d.ort}, den ${formatDate(d.datum)}`,
     name: d.gesellschafter,
-    referenz: `Abschlussbezug Haben ${d.year}: ${d.abschlussPruefwert}`,
+    referenz: `Abschlussbezug Haben ${d.year}: ${d.abschlussZahlenPruefwert ?? d.abschlussPruefwert}`,
   };
 }
 export function buildGesellschafterbeschlussPdf(d: Gesellschafterbeschluss): Uint8Array {

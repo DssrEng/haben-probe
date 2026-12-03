@@ -17,6 +17,8 @@ export interface Gesellschafterbeschluss {
   fassungDatum: string;
   fassungBezeichnung: string;
   abschlussPruefwert: string;
+  /** Bilanz, GuV und Kontensalden einschließlich Vorträgen; fehlt bei früheren Vorlagen. */
+  abschlussZahlenPruefwert?: string;
   bilanzsumme: Cents;
   jahresergebnis: Cents;
   ergebnisvortrag: Cents;

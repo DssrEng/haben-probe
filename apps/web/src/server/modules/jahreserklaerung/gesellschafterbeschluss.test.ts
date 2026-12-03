@@ -284,6 +284,45 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     );
     expect((await hinterlegung.hinterlegungStand(2025, heute))?.maengel).toEqual(expect.arrayContaining([expect.stringMatching(/Vorlage.*Jahresabschluss/)]));
   });
+  it("bewahrt alte Vorlagen ohne Zahlenprüfwert, sperrt aber ihre erneute Bestätigung und automatische Feststellung", async () => {
+    await setup();
+    const id = await erstellen();
+    const v = (await mod.beschlussStand(2025)).vorlagen[0]!;
+    await mod.beschlussUnterschrift(
+      "test-user",
+      { id, unterschrieben: true },
+      { filename: "unterschrieben.pdf", bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Unterschriebenes Testexemplar" }) },
+      heute,
+    );
+    const snapshot = { ...v.snapshot };
+    delete snapshot.abschlussZahlenPruefwert;
+    // Früher gespeicherte Zeilen nachstellen, ohne bestehende Vorlagen oder Schutztrigger zu ändern.
+    const legacyId = await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test-user', true)`;
+      const [legacy] = await tx`insert into shareholder_resolutions (year,snapshot,filename,sha256,size)
+        values(2025,${JSON.stringify(snapshot)}::jsonb,${v.filename},${v.sha256},${v.size}) returning id`;
+      await tx`insert into shareholder_resolution_files (resolution_id,filename,sha256,size)
+        select ${legacy!.id},filename,sha256,size from shareholder_resolution_files where resolution_id=${id}`;
+      return legacy!.id as string;
+    });
+    const alteDatei = await mod.beschlussDatei(legacyId, "vorlage");
+    expect(alteDatei!.bytes).toEqual((await mod.beschlussDatei(id, "vorlage"))!.bytes);
+    await expect(
+      mod.beschlussUnterschrift(
+        "test-user",
+        { id: legacyId, unterschrieben: true, note: "Lesbarerer Scan" },
+        { filename: "scan.pdf", bytes: alteDatei!.bytes },
+        heute,
+      ),
+    ).rejects.toThrow(/noch keinen Prüfwert/);
+    const hinterlegung = await import("./hinterlegung.ts");
+    const stand = await hinterlegung.hinterlegungStand(2025, heute);
+    expect(stand?.festgestelltAm).toBeNull();
+    expect(stand?.maengel).toEqual(expect.arrayContaining([expect.stringMatching(/noch keinen Prüfwert/)]));
+    await expect(
+      hinterlegung.hinterlegungBilanzFuer(2025, { haftungsverhaeltnisse: "", organkredite: "", festgestelltAm: heute }, heute),
+    ).rejects.toThrow(/noch keinen Prüfwert/);
+  });
   it("nimmt keine beliebigen oder unbestätigten Dateien als Unterschrift an", async () => {
     await setup();
     const id = await erstellen();

@@ -28,6 +28,10 @@ describe("Gesellschafterprotokoll", () => {
     expect(JSON.stringify(d)).not.toMatch(/Entlastung|steuerlicher Verlust/);
     expect(d.name).toBe("Erika Muster");
   });
+  it("druckt den vollständigen Zahlenbezug und erhält alte Vorlagen ohne diesen Prüfwert", () => {
+    expect(gesellschafterbeschlussPdfData(daten).referenz).toContain(daten.abschlussPruefwert);
+    expect(gesellschafterbeschlussPdfData({ ...daten, abschlussZahlenPruefwert: "b".repeat(64) }).referenz).toContain("b".repeat(64));
+  });
   it.each([
     [-350000, "Verlust"],
     [350000, "Gewinn"],
