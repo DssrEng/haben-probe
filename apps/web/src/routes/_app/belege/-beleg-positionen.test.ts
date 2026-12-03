@@ -271,7 +271,7 @@ describe("Ganz privat aus Position mit Anteil (Review #2463)", () => {
     expect(saetzeDerPositionen(ganz, {}, "brutto")!.map((s) => s.net + s.tax)).toEqual([10_000]);
   });
 
-  it("mit unlesbarem Betrag hängt der Anteil nicht an einer Entnahme, sondern steht für sich", () => {
+  it("mit unlesbarem Betrag geht der Anteil ebenso in der Position auf: sie trägt ihren ganzen Betrag (davon privat)", () => {
     const [tarif, anteil] = positionenAusDetail(
       [gespeichert[0]!, { ...gespeichert[0]!, category: "privatentnahme", net: 1_960, tax: 372, parentId: 1 }],
       [],
@@ -280,10 +280,7 @@ describe("Ganz privat aus Position mit Anteil (Review #2463)", () => {
     );
     const unlesbar = aenderePositionen([tarif!, anteil!], tarif!.key, { betrag: "34,9x" }, "brutto");
     const neu = aenderePositionen(unlesbar, tarif!.key, { category: "privatentnahme" }, "brutto");
-    expect(neu.map((p) => [p.category, p.parentKey])).toEqual([
-      ["privatentnahme", null],
-      ["privatentnahme", null],
-    ]);
+    expect(neu.map((p) => [p.category, p.parentKey, p.betrag])).toEqual([["privatentnahme", null, "34,9x"]]);
   });
 });
 

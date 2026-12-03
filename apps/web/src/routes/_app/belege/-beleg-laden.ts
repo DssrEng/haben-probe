@@ -115,18 +115,20 @@ export function abweichendeSteuer(
   ausBeleg: boolean,
 ): GespeicherterSatz[] {
   const werte = nettoUndSteuer(positionen, saetze, fremd);
+  const einzeln = positionen.map((p, i) => ({ ...p, ...werte[i]! }));
   // So, wie das Formular sie zeigt: eine Position samt „davon privat“ hat ihr ganzes Brutto (zeilenAusGespeichert)
-  const zeilen = zeilenAusGespeichert(
-    positionen.map((p, i) => ({ ...p, ...werte[i]! })),
-    fremd,
-  ).map((z) => z.position);
+  const zusammen = zeilenAusGespeichert(einzeln, fremd).map((z) => z.position);
+  // Brutto erfasst, wenn jede Position aus ihrem Brutto wieder ihr Netto ergibt: einzeln gespeichert (Position und
+  // Entnahme je für sich) oder so, wie das Formular sie zeigt
+  const ausBrutto = (zeilen: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[], rate: BasisPoints) => {
+    const imSatz = zeilen.filter((p) => p.taxRate === rate);
+    return imSatz.length > 0 && imSatz.every((p) => nettoAus(p.net + p.tax, rate, "brutto") === p.net);
+  };
   return saetze.filter((a) => {
     if (ausBeleg) return true;
     const net = fremd ? (a.originalNet ?? 0) : a.net;
     const tax = fremd ? (a.originalTax ?? 0) : a.tax;
     if (tax === taxOf(net, a.taxRate)) return false;
-    const imSatz = zeilen.filter((p) => p.taxRate === a.taxRate);
-    const ausBrutto = imSatz.length > 0 && imSatz.every((p) => nettoAus(p.net + p.tax, a.taxRate, "brutto") === p.net);
-    return !ausBrutto;
+    return !ausBrutto(einzeln, a.taxRate) && !ausBrutto(zusammen, a.taxRate);
   });
 }

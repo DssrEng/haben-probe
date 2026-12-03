@@ -107,9 +107,12 @@ export function aenderePositionen(
   if (!vorher) return [...positionen];
   const nachher = aenderePosition(vorher, patch, basis);
   // Ganz privat: Der Anteil geht in der Position auf, eine Entnahme hat keinen Privatanteil (verweisIssues); die Position
-  // trägt ihr ganzes Netto schon (davon privat)
+  // trägt ihren ganzen Betrag schon (davon privat). Brutto eingegeben zerlegt Haben das Brutto neu wie eine Eingabe, sonst
+  // hielte das Neuöffnen die gespeicherte Steuer für abweichend (docs/adr/privatanteil-rundung.md)
   if (patch.category === PRIVATENTNAHME && positionen.some((p) => p.parentKey === key)) {
-    return positionen.flatMap((p) => (p.key === key ? [{ ...nachher, tax: null }] : p.parentKey === key ? [] : [p]));
+    const brutto = basis === "brutto" ? lies(nachher.betrag) : null;
+    const ganz = { ...nachher, tax: null, ...(brutto === null ? {} : { net: nettoAus(brutto, nachher.taxRate, "brutto") }) };
+    return positionen.flatMap((p) => (p.key === key ? [ganz] : p.parentKey === key ? [] : [p]));
   }
   const neuGerechnet = nachher.net !== vorher.net || nachher.taxRate !== vorher.taxRate || nachher.betrag !== vorher.betrag;
   return positionen.map((p) => {
