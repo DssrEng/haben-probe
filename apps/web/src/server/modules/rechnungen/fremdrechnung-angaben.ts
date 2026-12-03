@@ -31,6 +31,7 @@ export const foreignInvoiceAngabenSchema = z.strictObject({
     )
     .min(1)
     .max(3)
+    .refine((taxes) => new Set(taxes.map((t) => t.rate)).size === taxes.length, "Jeden Steuersatz bitte nur einmal nennen.")
     .optional()
     .describe("Netto und Steuer je Steuersatz, wie auf der Rechnung ausgewiesen, jeden Satz einmal"),
 });
@@ -46,7 +47,12 @@ const gilt = (feld: string, api: string, xml: string) =>
   `Die REST-API nennt ${feld} ${api}, die E-Rechnung ${xml}; vorgeschlagen ist der Wert aus der E-Rechnung.`;
 
 type Taxes = ForeignInvoiceProposal["taxes"];
-const gleicheSteuer = (a: Taxes, b: Taxes) => a.length === b.length && a.every((x) => b.some((y) => y.rate === x.rate && y.net === x.net && y.tax === x.tax));
+const sortiert = (t: Taxes) => [...t].sort((x, y) => x.rate - y.rate || x.net - y.net || x.tax - y.tax);
+/** Dieselben Zeilen je Satz, unabhängig von der Reihenfolge; ein doppelter Satz gleicht keinen anderen aus */
+const gleicheSteuer = (a: Taxes, b: Taxes) => {
+  const [x, y] = [sortiert(a), sortiert(b)];
+  return x.length === y.length && x.every((t, i) => t.rate === y[i]!.rate && t.net === y[i]!.net && t.tax === y[i]!.tax);
+};
 
 const zeitraum = (von: string | null | undefined, bis: string | null | undefined) => `${von ? datum(von) : "–"} bis ${bis ? datum(bis) : "–"}`;
 

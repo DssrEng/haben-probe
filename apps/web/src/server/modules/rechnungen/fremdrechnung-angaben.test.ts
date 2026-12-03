@@ -123,7 +123,7 @@ describe("Angaben aus der REST-API zum Vorschlag", () => {
     const doppelt = [
       { rate: 1900, net: 400_000, tax: 76_000 },
       { rate: 1900, net: 400_000, tax: 76_000 },
-    ];
+    ] as const satisfies ForeignInvoiceProposal["taxes"];
     const xml = aus({
       number: "SHOP-1001",
       issueDate: "2026-09-25",

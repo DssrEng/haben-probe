@@ -269,9 +269,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     expect(await offene()).toBe(0);
   });
 
-  it("unbekannter Kunde in angaben ergibt 400", async () => {
+  it("unbekannter Kunde in angaben ergibt 422 wie bei Entwürfen, nichts wird abgelegt", async () => {
     const t = await token(["rechnungen:extern"]);
     const unbekannt = await einliefern(t, pdf("r2"), { angaben: angaben({ contactId: crypto.randomUUID() }) });
-    expect(unbekannt.status).toBe(400);
+    expect(unbekannt.status).toBe(422);
+    expect(unbekannt.json!.error!.message).toMatch(/Kontakt nicht gefunden/);
+    expect(await offene()).toBe(0);
   });
 });

@@ -3,6 +3,7 @@ import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry
 import { foreignDeliveryCheck, foreignInvoiceAngabenSchema, getInvoice } from "../rechnungen/index.ts";
 import { loadFile, sha256Of, sniff } from "../../storage.ts";
 import { fail, fileProblemFailure, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
+import { contactProblem } from "./invoices.ts";
 import type { ApiRoute } from "./routes.ts";
 import { requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
 
@@ -121,6 +122,9 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   if (sniff(file.bytes)?.kind !== "pdf") return fail("unsupported_media_type", `${file.filename}: Ausgangsrechnungen übernimmt Haben nur als PDF.`);
   const angaben = parseAngaben(input.data.angaben);
   if ("failure" in angaben) return angaben.failure;
+  // Wie bei Entwürfen: einen unbekannten Kunden lehnt die API ab, statt ihn ins Formular zu legen
+  const kunde = await contactProblem((angaben.data as { contactId?: string } | null)?.contactId);
+  if (kunde) return kunde;
 
   // Dieselbe Datei noch einmal: der vorhandene Eintrag, wie er ist, gleich mit welchen Angaben
   const vorhanden = await outgoingBySha256(sha256Of(file.bytes));
@@ -156,7 +160,7 @@ export const EXTERNAL_INVOICE_ROUTES: ApiRoute[] = [
       201: { schema: "ExternalInvoice", description: "Abgelegt; Location zeigt auf den Stand" },
       200: { schema: "ExternalInvoice", description: "Diese Datei liegt schon in Haben; der Eintrag bleibt, wie er ist" },
     },
-    errors: { 422: "Ein Storno mit angaben: Stornos übernimmt Haben nur aus der E-Rechnung" },
+    errors: { 422: "Ein Storno mit angaben (Stornos übernimmt Haben nur aus der E-Rechnung) oder ein unbekannter Kunde in angaben" },
     handler: uploadHandler,
   },
   {
