@@ -201,9 +201,7 @@ export {
 } from "./contact-persons.ts";
 export {
   deliveryAddressSchema,
-  LieferanschriftError,
   lieferanschriftenSchema,
-  MAX_LIEFERANSCHRIFTEN,
   setLieferanschriften,
   type Lieferanschrift,
 } from "./lieferanschriften.ts";

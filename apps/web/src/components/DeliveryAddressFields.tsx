@@ -1,5 +1,6 @@
 import { landName, plzProblem } from "@haben/core";
 import { useId } from "react";
+import { lieferVorgabe } from "../lib/invoice.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 import type { Lieferanschrift } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
@@ -58,8 +59,7 @@ export function deliveryValues(address: DeliveryAddress | null | undefined, save
 
 /** Vorgabe beim Wählen des Kunden: seine gespeicherte Vorgabe, sonst „Wie Rechnungsanschrift“ */
 export function deliveryVorgabe(saved: readonly Lieferanschrift[] | undefined): DeliveryValues {
-  const vorgabe = saved?.find((s) => s.vorgabe);
-  return vorgabe ? { art: "gespeichert", ...anschriftWerte(vorgabe) } : { art: "kunde", ...anschriftWerte(null) };
+  return deliveryValues(lieferVorgabe(saved), saved);
 }
 
 /** Was der Entwurf speichert; „Wie Rechnungsanschrift“ ist null, die eingegebenen Felder bleiben im Editor stehen */

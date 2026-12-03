@@ -45,6 +45,9 @@ interface DraftContact<S, L> {
   lieferanschriften?: readonly (DeliveryAddress & { vorgabe: boolean })[];
 }
 
+/** Höchstzahl gespeicherter Lieferanschriften je Kontakt (#913): eine Grenze gegen versehentliche Massen, keine fachliche */
+export const MAX_LIEFERANSCHRIFTEN = 50;
+
 /** Die gespeicherte Lieferanschrift, die Vorgabe des Kunden ist (#913), als Kopie für den Beleg; sonst null */
 export function lieferVorgabe(saved: DraftContact<unknown, unknown>["lieferanschriften"]): DeliveryAddress | null {
   const vorgabe = saved?.find((s) => s.vorgabe);

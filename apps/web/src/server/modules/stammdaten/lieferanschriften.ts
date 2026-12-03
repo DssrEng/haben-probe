@@ -1,6 +1,7 @@
 import { plzProblem } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { MAX_LIEFERANSCHRIFTEN } from "../../../lib/invoice.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -27,9 +28,6 @@ export const deliveryAddressSchema = z
     if (problem) ctx.addIssue({ code: "custom", path: ["plz"], message: problem });
   });
 
-/** Höchstzahl je Kontakt: eine Grenze gegen versehentliche Massen, keine fachliche */
-export const MAX_LIEFERANSCHRIFTEN = 50;
-
 export const lieferanschriftenSchema = z
   .array(deliveryAddressSchema.extend({ vorgabe: z.boolean() }))
   .max(MAX_LIEFERANSCHRIFTEN, `Höchstens ${MAX_LIEFERANSCHRIFTEN} Lieferanschriften je Kontakt`)
@@ -37,7 +35,7 @@ export const lieferanschriftenSchema = z
 
 export type Lieferanschrift = z.output<typeof lieferanschriftenSchema>[number];
 
-export class LieferanschriftError extends UserError {}
+class LieferanschriftError extends UserError {}
 
 /** Ersetzt die gespeicherten Lieferanschriften des Kontakts; das erhöht wie jede Änderung am Kontakt seine Version */
 export async function setLieferanschriften(actor: string, contactId: string, input: z.input<typeof lieferanschriftenSchema>): Promise<void> {
