@@ -2522,8 +2522,6 @@ export const documents = pgTable(
     category: text("category"),
     /** Eigenes Sachkonto (#270) der Kategorie; `category` bleibt die Elternkategorie, auf die Steuer und EÜR rechnen */
     ownAccountId: uuid("own_account_id").references(() => ownAccounts.id),
-    kost1Id: uuid("kost1_id").references(() => costCenters.id),
-    kost2Id: uuid("kost2_id").references(() => costCenters.id),
     payment: text("payment", { enum: ["bank", "privat", "kasse"] })
       .notNull()
       .default("bank"),

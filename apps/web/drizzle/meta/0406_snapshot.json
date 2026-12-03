@@ -1,5 +1,5 @@
 {
-  "id": "c0cc6777-cde0-431f-af2c-48d779c61fb7",
+  "id": "39214db7-4646-4085-8b05-f2a936060cf1",
   "prevId": "263a71bb-497d-41b6-8cc4-98b023deb0a0",
   "version": "7",
   "dialect": "postgresql",
@@ -6873,18 +6873,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kost1_id": {
-          "name": "kost1_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kost2_id": {
-          "name": "kost2_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "payment": {
           "name": "payment",
           "type": "text",
@@ -7262,32 +7250,6 @@
           "tableTo": "own_accounts",
           "columnsFrom": [
             "own_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "documents_kost1_id_cost_centers_id_fk": {
-          "name": "documents_kost1_id_cost_centers_id_fk",
-          "tableFrom": "documents",
-          "tableTo": "cost_centers",
-          "columnsFrom": [
-            "kost1_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "documents_kost2_id_cost_centers_id_fk": {
-          "name": "documents_kost2_id_cost_centers_id_fk",
-          "tableFrom": "documents",
-          "tableTo": "cost_centers",
-          "columnsFrom": [
-            "kost2_id"
           ],
           "columnsTo": [
             "id"

@@ -16,8 +16,6 @@ ALTER TABLE "assets" ADD COLUMN "kost1_id" uuid;--> statement-breakpoint
 ALTER TABLE "assets" ADD COLUMN "kost2_id" uuid;--> statement-breakpoint
 ALTER TABLE "document_splits" ADD COLUMN "kost1_id" uuid;--> statement-breakpoint
 ALTER TABLE "document_splits" ADD COLUMN "kost2_id" uuid;--> statement-breakpoint
-ALTER TABLE "documents" ADD COLUMN "kost1_id" uuid;--> statement-breakpoint
-ALTER TABLE "documents" ADD COLUMN "kost2_id" uuid;--> statement-breakpoint
 ALTER TABLE "journal_lines" ADD COLUMN "kost1" text;--> statement-breakpoint
 ALTER TABLE "journal_lines" ADD COLUMN "kost2" text;--> statement-breakpoint
 ALTER TABLE "journal_lines" ADD COLUMN "euer_gruppierung" smallint;--> statement-breakpoint
@@ -25,6 +23,4 @@ CREATE UNIQUE INDEX "cost_centers_dimension_code_key" ON "cost_centers" USING bt
 ALTER TABLE "assets" ADD CONSTRAINT "assets_kost1_id_cost_centers_id_fk" FOREIGN KEY ("kost1_id") REFERENCES "public"."cost_centers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assets" ADD CONSTRAINT "assets_kost2_id_cost_centers_id_fk" FOREIGN KEY ("kost2_id") REFERENCES "public"."cost_centers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "document_splits" ADD CONSTRAINT "document_splits_kost1_id_cost_centers_id_fk" FOREIGN KEY ("kost1_id") REFERENCES "public"."cost_centers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "document_splits" ADD CONSTRAINT "document_splits_kost2_id_cost_centers_id_fk" FOREIGN KEY ("kost2_id") REFERENCES "public"."cost_centers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "documents" ADD CONSTRAINT "documents_kost1_id_cost_centers_id_fk" FOREIGN KEY ("kost1_id") REFERENCES "public"."cost_centers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "documents" ADD CONSTRAINT "documents_kost2_id_cost_centers_id_fk" FOREIGN KEY ("kost2_id") REFERENCES "public"."cost_centers"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "document_splits" ADD CONSTRAINT "document_splits_kost2_id_cost_centers_id_fk" FOREIGN KEY ("kost2_id") REFERENCES "public"."cost_centers"("id") ON DELETE no action ON UPDATE no action;

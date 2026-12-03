@@ -98,7 +98,7 @@ export async function duplicateDocument(actor: string, id: string, file: { bytes
   const konto = async (ownAccountId: string | null, category: string | null) =>
     ownAccountId && !(await ownAccountAssignmentProblem(db, ownAccountId, category)) ? ownAccountId : null;
   const positionen = await loadPositionen(id);
-  const kostenstellen = [original, ...positionen].some((p) => p.kost1Id || p.kost2Id) ? await listCostCenters() : [];
+  const kostenstellen = positionen.some((p) => p.kost1Id || p.kost2Id) ? await listCostCenters() : [];
   const aktiveIds = new Set(kostenstellen.filter((k) => k.archivedAt === null).map((k) => k.id));
   const uebernehmeKostenstellen = ({ kost1Id, kost2Id }: CostCenterAssignment) => ({
     kost1Id: kost1Id && aktiveIds.has(kost1Id) ? kost1Id : null,
@@ -106,7 +106,6 @@ export async function duplicateDocument(actor: string, id: string, file: { bytes
   });
   const beleg = {
     ...original,
-    ...uebernehmeKostenstellen(original),
     supplierContactId: kontakt,
     ownAccountId: await konto(original.ownAccountId, original.category),
   };

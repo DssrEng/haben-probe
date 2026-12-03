@@ -100,10 +100,7 @@ export async function positionenJeBeleg(ids: readonly string[], q: Db | Tx = db)
   const ohne = eindeutig.filter((id) => !result.has(id));
   if (ohne.length === 0) return result;
   const d = schema.documents;
-  const belege = await q
-    .select({ id: d.id, category: d.category, ownAccountId: d.ownAccountId, kost1Id: d.kost1Id, kost2Id: d.kost2Id })
-    .from(d)
-    .where(inArray(d.id, ohne));
+  const belege = await q.select({ id: d.id, category: d.category, ownAccountId: d.ownAccountId }).from(d).where(inArray(d.id, ohne));
   const betraege = await q.select().from(schema.documentAmounts).where(inArray(schema.documentAmounts.documentId, ohne));
   for (const beleg of belege) {
     result.set(

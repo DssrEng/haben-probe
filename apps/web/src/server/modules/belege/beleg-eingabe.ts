@@ -195,11 +195,12 @@ export function formularansicht<D extends { category: string | null; ownAccountI
   doc: D,
   positionen: readonly Belegposition[],
   vorgabe: (category: string | null) => Prozent | undefined = () => undefined,
-): { document: D; splits: Belegposition[] } {
+): { document: D & { kost1Id: string | null; kost2Id: string | null }; splits: Belegposition[] } {
+  const ohneKost = { ...doc, kost1Id: null, kost2Id: null };
   // Ein offener Entwurf mit Aufteilung und Privatanteil am Beleg (von 0352 nicht berührt) behält seine Aufteilung
-  if (doc.privateShare !== 0 && doc.category === null && doc.ownAccountId === null) return { document: doc, splits: [...positionen] };
-  if (doc.category !== null || doc.ownAccountId !== null || doc.privateShare !== 0) return { document: doc, splits: [] };
+  if (doc.privateShare !== 0 && doc.category === null && doc.ownAccountId === null) return { document: ohneKost, splits: [...positionen] };
+  if (doc.category !== null || doc.ownAccountId !== null || doc.privateShare !== 0) return { document: ohneKost, splits: [] };
   const form = bisherigeForm(positionen, fremd(doc), vorgabe);
-  if (form) return { document: { ...doc, ...form }, splits: [] };
-  return { document: doc, splits: [...positionen] };
+  if (form) return { document: { ...ohneKost, ...form, kost1Id: form.kost1Id ?? null, kost2Id: form.kost2Id ?? null }, splits: [] };
+  return { document: ohneKost, splits: [...positionen] };
 }
