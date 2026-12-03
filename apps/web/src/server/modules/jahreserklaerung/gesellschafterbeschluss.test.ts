@@ -29,7 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
   afterAll(async () => {
     await sql?.end();
   });
-  async function setup(kr: "SKR03" | "SKR04" = "SKR03", art: "ist" | "soll" = "ist", rechtsform: "gmbh" | "ug" = "gmbh") {
+  async function setup(kr: "SKR03" | "SKR04" = "SKR03", art: "ist" | "soll" = "ist", rechtsform: "gmbh" | "ug" = "gmbh", eroeffnungsjahr = 2025) {
     await leeren(sql)`truncate seals, audit_log, audit_chain, company, journal_entries, year_closings, shareholder_resolutions, corporate_tax_inputs cascade`;
     await sql`insert into company(id,name,strasse,plz,ort,sitz,registergericht,registernummer,rechtsform,kontenrahmen,versteuerung)
       values(1,'Nordlicht GmbH','Hafenstraße 1','28195','Bremen','Bremen','Amtsgericht Bremen','HRB 12345 HB',${rechtsform},${kr},${art})`;
@@ -41,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
       "test-user",
       {
         kind: "eroeffnung",
-        date: "2025-01-01",
+        date: `${eroeffnungsjahr}-01-01`,
         description: "Eröffnung",
         lines: [
           { account: k.bank, debit: 2250000, credit: 0 },
@@ -221,6 +221,68 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
       await tamper(tx, () => tx`update journal_lines set debit=debit+1 where debit>0`);
     });
     await expect(mod.erstelleBeschluss("test-user", eingabe, heute)).rejects.toThrow(/weichen/);
+  });
+  it("lehnt die Unterschrift zu überholten Vorträgen aus einem noch offenen Vorjahr ab", async () => {
+    await setup("SKR03", "ist", "gmbh", 2024);
+    const id = await erstellen();
+    const vorlage = (await mod.beschlussStand(2025)).vorlagen[0]!;
+    await manual.createManualEntry(
+      "test-user",
+      {
+        kind: "umbuchung",
+        date: "2024-12-31",
+        description: "Nachträgliche Abschlusskosten des noch offenen Vorjahrs",
+        lines: [
+          { account: "4900", debit: 70000, credit: 0 },
+          { account: "0730", debit: 0, credit: 70000 },
+        ],
+      },
+      heute,
+    );
+    const aktuell = await abschluss.jahresabschluss(2025, heute);
+    expect(aktuell.kapitalgesellschaft && aktuell.status?.intact).toBe(true);
+    expect(aktuell.kapitalgesellschaft && aktuell.report.bilanz["passiva.A"]).toBe(2080000);
+    expect(vorlage.snapshot.ergebnisvortrag).toBe(-250000);
+    await expect(
+      mod.beschlussUnterschrift(
+        "test-user",
+        { id, unterschrieben: true },
+        { filename: "unterschrieben.pdf", bytes: buildGesellschafterbeschlussPdf({ ...vorlage.snapshot, ort: "Unterschriebenes Testexemplar" }) },
+        heute,
+      ),
+    ).rejects.toThrow(/Vorlage.*Jahresabschluss/);
+    expect((await mod.beschlussStand(2025)).vorlagen[0]!.dateien).toHaveLength(0);
+  });
+  it("übernimmt nach geänderten Vorträgen keinen überholten Beschluss in die Hinterlegung", async () => {
+    await setup("SKR03", "ist", "gmbh", 2024);
+    const id = await erstellen();
+    const vorlage = (await mod.beschlussStand(2025)).vorlagen[0]!;
+    await mod.beschlussUnterschrift(
+      "test-user",
+      { id, unterschrieben: true },
+      { filename: "unterschrieben.pdf", bytes: buildGesellschafterbeschlussPdf({ ...vorlage.snapshot, ort: "Unterschriebenes Testexemplar" }) },
+      heute,
+    );
+    await manual.createManualEntry(
+      "test-user",
+      {
+        kind: "umbuchung",
+        date: "2024-12-31",
+        description: "Nachträgliche Abschlusskosten des noch offenen Vorjahrs",
+        lines: [
+          { account: "4900", debit: 70000, credit: 0 },
+          { account: "0730", debit: 0, credit: 70000 },
+        ],
+      },
+      heute,
+    );
+    const hinterlegung = await import("./hinterlegung.ts");
+    const { saveRestlaufzeiten } = await import("./restlaufzeiten.ts");
+    await saveRestlaufzeiten("test-user", 2025, { jahr: [{ account: "0730", ueber1Jahr: 0 }], vorjahr: [{ account: "0730", ueber1Jahr: 0 }] });
+    await expect(hinterlegung.hinterlegungBilanzFuer(2025, { haftungsverhaeltnisse: "", organkredite: "" }, heute)).rejects.toThrow(
+      /Vorlage.*Jahresabschluss/,
+    );
+    expect((await hinterlegung.hinterlegungStand(2025, heute))?.maengel).toEqual(expect.arrayContaining([expect.stringMatching(/Vorlage.*Jahresabschluss/)]));
   });
   it("nimmt keine beliebigen oder unbestätigten Dateien als Unterschrift an", async () => {
     await setup();
