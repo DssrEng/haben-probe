@@ -32,10 +32,10 @@ export default defineConfig({
   workers: 1,
   // sso-only zuerst, es braucht eine frische Instanz. Playwright ordnet Dateien sonst nach dem Namen, und
   // „sso-firmenportal“ stünde vor „sso-only“; die Abhängigkeiten halten die Reihenfolge unabhängig davon.
-  // sso-formular setzt die Anbietersteuerung nach jedem Test zurück, bevor firmenportal denselben Prozess verwendet.
+  // Die Formularprojekte setzen die Anbietersteuerung zurück, bevor firmenportal denselben Prozess verwendet.
   projects: [
     { name: "sso-only", testMatch: "sso-only.spec.ts" },
-    { name: "sso-formular", testMatch: "sso-formular.spec.ts", dependencies: ["sso-only"] },
+    { name: "sso-formular", testMatch: ["sso-formular.spec.ts", "sso-status.spec.ts"], dependencies: ["sso-only"] },
     { name: "firmenportal", testMatch: ["sso-firmenportal.spec.ts", "sso-firmenportal-abmelden.spec.ts"], dependencies: ["sso-formular"] },
   ],
   timeout: 60_000,

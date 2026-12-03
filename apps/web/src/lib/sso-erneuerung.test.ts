@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSsoFetch, merkeSsoKonto, UNKLARES_ERGEBNIS, vergissSsoKonto, type SsoErneuerungResult } from "./sso-erneuerung.ts";
+import {
+  createSsoFetch,
+  merkeSsoKonto,
+  schliesseSsoErneuerungHinweis,
+  UNKLARES_ERGEBNIS,
+  vergissSsoKonto,
+  type SsoErneuerungResult,
+} from "./sso-erneuerung.ts";
 import { SSO_VORAB_HEADER, SSO_VORAB_VALUE } from "./sso-vorab.ts";
 
 const URL = "https://haben.test/_serverFn/speichern";
@@ -97,13 +104,23 @@ describe("SSO-Transport", () => {
     expect(base).toHaveBeenCalledTimes(2);
   });
 
-  it("akzeptiert keine zweite Vorab-Ablehnung nach bereits erfolgter Erneuerung", async () => {
-    const base = vi.fn<typeof fetch>().mockResolvedValue(vorab());
-    const renew = renewal();
-    await expect(createSsoFetch(base, renew)(URL, INIT)).rejects.toThrow(/nicht angenommen/);
-    expect(base).toHaveBeenCalledTimes(2);
-    expect(renew).toHaveBeenCalledTimes(1);
-  });
+  it.each([
+    { lokalAbgelaufen: false, erwarteteRequests: 2 },
+    { lokalAbgelaufen: true, erwarteteRequests: 1 },
+  ])(
+    "sperrt nach einer zweiten Vorab-Ablehnung weitere automatische Erneuerungen (lokal abgelaufen: $lokalAbgelaufen)",
+    async ({ lokalAbgelaufen, erwarteteRequests }) => {
+      if (lokalAbgelaufen) merkeSsoKonto({ id: "inhaber", role: "inhaber", ssoExpiresAt: Date.now() - 1 });
+      const base = vi.fn<typeof fetch>().mockResolvedValue(vorab());
+      const renew = renewal();
+      const fetcher = createSsoFetch(base, renew);
+      await expect(fetcher(URL, INIT)).rejects.toThrow(/nicht angenommen/);
+      schliesseSsoErneuerungHinweis();
+      await expect(fetcher(URL, INIT)).rejects.toThrow(/nicht angenommen/);
+      expect(base).toHaveBeenCalledTimes(erwarteteRequests);
+      expect(renew).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("öffnet für GET und den Standardmodus keine Erneuerung und verändert deren 401 nicht", async () => {
     const base = vi.fn<typeof fetch>().mockResolvedValue(new Response("weiter", { status: 401 }));

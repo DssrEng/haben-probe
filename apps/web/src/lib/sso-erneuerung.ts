@@ -269,7 +269,10 @@ function einzelneErneuerung(): Promise<SsoErneuerungResult> {
 }
 
 export async function erneuereSso(): Promise<SsoErneuerungResult> {
-  if (sperre) return { ok: false, grund: sperre };
+  if (sperre) {
+    setStand({ art: "fehler", grund: sperre });
+    return { ok: false, grund: sperre };
+  }
   const result = await einzelneErneuerung();
   sperre = result.ok ? null : result.grund;
   if (!result.ok && stand.art !== "fehler") setStand({ art: "fehler", grund: result.grund });
@@ -313,6 +316,12 @@ function erneuerungsfehler(result: { ok: false; grund: SsoErneuerungFehler }): S
   return new SsoErneuerungAusnahme(`${ssoErneuerungText(result.grund)} Der Vorgang wurde nicht ausgeführt. Deine Eingaben bleiben erhalten.`);
 }
 
+function sperrfehler(grund: SsoErneuerungFehler): SsoErneuerungAusnahme {
+  sperre = grund;
+  setStand({ art: "fehler", grund });
+  return erneuerungsfehler({ ok: false, grund });
+}
+
 function unklaresErgebnis(response?: Response): Error {
   if (response) abbrechen(response);
   return new Error(UNKLARES_ERGEBNIS);
@@ -329,6 +338,7 @@ function postSso(init: RequestInit | undefined): boolean {
 export function createSsoFetch(base: typeof fetch, renew: () => Promise<SsoErneuerungResult> = erneuereSso): typeof fetch {
   return async (input, init) => {
     if (!postSso(init) || init?.signal?.aborted) return base(input, init);
+    if (sperre) throw sperrfehler(sperre);
     let erneuert = false;
     if (konto!.ssoExpiresAt! <= Date.now()) {
       const result = await renew();
@@ -348,14 +358,14 @@ export function createSsoFetch(base: typeof fetch, renew: () => Promise<SsoErneu
     let response = await senden();
     if (istSsoVorab(response)) {
       abbrechen(response);
-      if (erneuert) throw new Error(`${ssoErneuerungText("nicht-angenommen")} Der Vorgang wurde nicht ausgeführt.`);
+      if (erneuert) throw sperrfehler("nicht-angenommen");
       const result = await renew();
       if (!result.ok) throw erneuerungsfehler(result);
       erneuert = true;
       response = await senden();
       if (istSsoVorab(response)) {
         abbrechen(response);
-        throw new Error(`${ssoErneuerungText("nicht-angenommen")} Der Vorgang wurde nicht ausgeführt.`);
+        throw sperrfehler("nicht-angenommen");
       }
     }
     if (response.status === 401 || response.status >= 500) throw unklaresErgebnis(response);

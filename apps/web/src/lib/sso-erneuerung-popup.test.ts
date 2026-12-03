@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { erneuereSso, merkeSsoKonto, schliesseSsoErneuerungHinweis, vergissSsoKonto } from "./sso-erneuerung.ts";
+import { erneuereSso, merkeSsoKonto, schliesseSsoErneuerungHinweis, ssoErneuerungStand, vergissSsoKonto } from "./sso-erneuerung.ts";
 
 class Channel {
   static instances: Channel[] = [];
@@ -72,6 +72,7 @@ describe("SSO-Popup-Koordinator", () => {
     schliesseSsoErneuerungHinweis();
     open.mockReturnValue({ close: vi.fn() });
     await expect(erneuereSso()).resolves.toEqual({ ok: false, grund: "popup-blockiert" });
+    expect(ssoErneuerungStand()).toEqual({ art: "fehler", grund: "popup-blockiert" });
     expect(open).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   brichSsoErneuerungAb,
   erneuereSsoVonHand,
@@ -9,15 +9,27 @@ import {
   ssoErneuerungText,
   subscribeSsoErneuerung,
 } from "../lib/sso-erneuerung.ts";
+import { useRevealWhen } from "../lib/use-page-head.ts";
 
 /** Ein zentraler Zustand für alle Formulare; kein Seitenwechsel und kein Neuladen während der Anmeldung. */
 export function SsoErneuerungStatus() {
   const status = useSyncExternalStore(subscribeSsoErneuerung, ssoErneuerungStand, ssoErneuerungStandServer);
+  const abschluss = status.art === "fehler" || status.art === "manuell-erneuert" ? status : null;
+  const ref = useRevealWhen<HTMLDivElement>(abschluss);
+  const fokusImHinweis = useRef(false);
+  useEffect(() => {
+    if (status.art === "laeuft" || !fokusImHinweis.current) return;
+    fokusImHinweis.current = false;
+    if (document.activeElement === document.body) document.getElementById("inhalt")?.focus({ preventScroll: true });
+  }, [status.art]);
+  const fokusMerken = () => {
+    fokusImHinweis.current = true;
+  };
   if (status.art === "ruhig") return null;
 
   if (status.art === "laeuft") {
     return (
-      <div className="banner banner-info" role="status" data-testid="sso-erneuern-status">
+      <div ref={ref} className="banner banner-info" role="status" data-testid="sso-erneuern-status" onFocusCapture={fokusMerken}>
         <p>Die Anmeldung wird in einem separaten Fenster erneuert. Deine Eingaben bleiben auf dieser Seite erhalten.</p>
         <div className="actions">
           <button type="button" className="btn" onClick={brichSsoErneuerungAb}>
@@ -33,7 +45,7 @@ export function SsoErneuerungStatus() {
 
   if (status.art === "manuell-erneuert") {
     return (
-      <div className="banner banner-ok" role="status" data-testid="sso-erneuern-status">
+      <div ref={ref} className="banner banner-ok" role="status" data-testid="sso-erneuern-status" onFocusCapture={fokusMerken}>
         <p>Anmeldung erneuert. Führe den Vorgang jetzt erneut aus.</p>
         <div className="actions">
           <button type="button" className="btn" onClick={schliesseSsoErneuerungHinweis}>
@@ -46,7 +58,7 @@ export function SsoErneuerungStatus() {
 
   const feststehend = status.grund === "konto" || status.grund === "rolle";
   return (
-    <div className="banner banner-danger" role="alert" data-testid="sso-erneuern-status">
+    <div ref={ref} className="banner banner-danger" role="alert" data-testid="sso-erneuern-status" onFocusCapture={fokusMerken}>
       <p>
         {ssoErneuerungText(status.grund)} Der Vorgang wurde nicht ausgeführt. Deine Eingaben bleiben erhalten.
         {feststehend ? " Bitte prüfe die Anmeldung, bevor du weiterarbeitest." : ""}
