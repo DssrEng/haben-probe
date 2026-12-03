@@ -90,7 +90,7 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
         taxes: [{ rate: 1900, net: 400_000, tax: 76_000 }],
       });
       expect(ohneXml.proposal).toMatchObject({ number: "SHOP-1001", contactId, taxes: [{ rate: 1900, net: 400_000, tax: 76_000 }] });
-      const { id: shop } = await foreign.adoptForeignInvoiceFile(actor, ohneXml.proposal, ohneXml.datei, kleinunternehmerStand, (tx, id) =>
+      const { id: shop } = await foreign.adoptForeignInvoiceFile(actor, { ...ohneXml.proposal, contactId }, ohneXml.datei, kleinunternehmerStand, (tx, id) =>
         belege.markOutgoingAdopted(actor, ohneXml.eintrag, id, tx),
       );
       expect(await salden()).toEqual({
@@ -103,8 +103,12 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
       const rechnungPdf = (await buildEInvoice(sampleDocument())).pdf;
       const stornoPdf = (await buildEInvoice({ ...sampleDocument({ kind: "storno" }), corrects: { number: "2026-034", issueDate: "2026-10-02" } })).pdf;
       const rechnung = await perApi(rechnungPdf, "2026-034.pdf", null);
-      const { id: rechnungId } = await foreign.adoptForeignInvoiceFile(actor, { ...rechnung.proposal, contactId }, rechnung.datei, kleinunternehmerStand, (tx, id) =>
-        belege.markOutgoingAdopted(actor, rechnung.eintrag, id, tx),
+      const { id: rechnungId } = await foreign.adoptForeignInvoiceFile(
+        actor,
+        { ...rechnung.proposal, contactId },
+        rechnung.datei,
+        kleinunternehmerStand,
+        (tx, id) => belege.markOutgoingAdopted(actor, rechnung.eintrag, id, tx),
       );
       const storno = await perApi(stornoPdf, "2026-035.pdf", null);
       expect(storno.proposal.cancels).toMatchObject({ invoiceId: rechnungId, problem: null });

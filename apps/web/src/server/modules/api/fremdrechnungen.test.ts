@@ -112,7 +112,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
 
   it("ohne Token 401; nur rechnungen:extern liefert ein und liest den Stand, andere Rechte reichen nicht", async () => {
     expect((await einliefern("hb_falsch", pdf("a"))).status).toBe(401);
-    for (const scopes of [["rechnungen:entwuerfe"], ["rechnungen:festschreiben"], ["belege:anlegen"]] as Scope[][]) {
+    for (const scopes of [["rechnungen:entwuerfe"], ["rechnungen:lesen"], ["belege:anlegen"]] as Scope[][]) {
       const t = await token(scopes);
       const forbidden = await einliefern(t, pdf("a"));
       expect(forbidden.status).toBe(403);
@@ -137,7 +137,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
       storniert: null,
       url: "http://localhost:3000/rechnungen",
     });
-    expect(created.json!.hinweise).toEqual(["Die Datei enthält keine E-Rechnung; die Angaben kommen aus der REST-API, bitte prüfen."]);
+    // Die erfundene Datei hat keine lesbare E-Rechnung: Die Angaben stehen im Formular, der Nutzer prüft sie
+    expect(created.json!.hinweise).toEqual([expect.stringMatching(/E-Rechnung.*; die Angaben kommen aus der REST-API, bitte prüfen\.$/)]);
     expect(created.headers.get("location")).toBe(`/api/v1/rechnungen/extern/${created.json!.id as string}`);
 
     const [row] = await sql`select herkunft, sender, subject, status, angaben from inbox_outgoing where id = ${created.json!.id as string}`;

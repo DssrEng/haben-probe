@@ -28,6 +28,7 @@ import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
 import { cancellationProposal } from "./fremdstorno.ts";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
+import { foreignInvoiceAngabenSchema, mitAngaben } from "./fremdrechnung-angaben.ts";
 
 /*
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): Die Rechnung ist dort geschrieben und verschickt worden und
@@ -242,8 +243,19 @@ export interface ForeignInvoiceProposal {
   cancels: Awaited<ReturnType<typeof cancellationProposal>>;
 }
 
-/** Liest, was die Datei selbst über die Rechnung sagt; ohne E-Rechnung bleibt der Vorschlag leer */
-export async function foreignInvoiceProposal(file: { bytes: Uint8Array; filename: string; mimeType: string }): Promise<ForeignInvoiceProposal> {
+/**
+ * Liest, was die Datei selbst über die Rechnung sagt; ohne E-Rechnung bleibt der Vorschlag leer. `angaben` hat ein Fremdsystem
+ * über die REST-API mitgeschickt (#297): Sie füllen ohne E-Rechnung den Vorschlag, mit E-Rechnung gilt die Datei.
+ */
+export async function foreignInvoiceProposal(
+  file: { bytes: Uint8Array; filename: string; mimeType: string },
+  angaben: Record<string, unknown> | null = null,
+): Promise<ForeignInvoiceProposal> {
+  const parsed = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
+  return mitAngaben(await proposalOfFile(file), parsed?.success ? parsed.data : null);
+}
+
+async function proposalOfFile(file: { bytes: Uint8Array; filename: string; mimeType: string }): Promise<ForeignInvoiceProposal> {
   const empty: ForeignInvoiceProposal = {
     from: null,
     number: "",

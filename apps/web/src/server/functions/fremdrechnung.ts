@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { UserError } from "../errors.ts";
 import { authMiddleware } from "../middleware.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
-import { assertOutgoingOpen, markOutgoingAdopted } from "../modules/belege/index.ts";
+import { assertOutgoingOpen, markOutgoingAdopted, outgoingEntry } from "../modules/belege/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import {
   adoptForeignCancellationFile,
@@ -24,14 +24,18 @@ function fileOf(data: unknown): File {
   return file;
 }
 
-/** Vorschlag aus der Datei (E-Rechnung, falls eingebettet) und die Kunden zur Auswahl; gespeichert wird nichts */
+/**
+ * Vorschlag aus der Datei (E-Rechnung, falls eingebettet) und die Kunden zur Auswahl; gespeichert wird nichts. Wartet die Datei
+ * unter „Zu übernehmen“ (Feld `postfach`), kommen die Angaben dazu, die ein Fremdsystem über die REST-API mitgeschickt hat.
+ */
 export const readForeignInvoice = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((data: unknown) => fileOf(data))
+  .validator((data: unknown) => ({ file: fileOf(data), postfach: postfachOf(data) }))
   .handler(async ({ data }) => {
-    const bytes = new Uint8Array(await data.arrayBuffer());
+    const bytes = new Uint8Array(await data.file.arrayBuffer());
+    const angaben = data.postfach ? ((await outgoingEntry(data.postfach))?.angaben ?? null) : null;
     return {
-      proposal: await foreignInvoiceProposal({ bytes, filename: data.name, mimeType: data.type }),
+      proposal: await foreignInvoiceProposal({ bytes, filename: data.file.name, mimeType: data.file.type }, angaben),
       customers: await listContactChoices("kunde"),
       /** Bestimmt, welche Steuerbehandlungen das Formular anbietet */
       kleinunternehmer: (await loadCompany()).kleinunternehmer,
