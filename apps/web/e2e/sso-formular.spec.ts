@@ -115,10 +115,12 @@ test("Beleg: gehaltene Anbieter-Autorisierung schreibt nichts, Freigabe wiederho
   await page.getByRole("link", { name: new RegExp(`${marker}\\.jpg`) }).click();
   await page.waitForURL(/\/belege\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
+  const duplicateCheck = page.waitForResponse(
+    (response) => response.ok() && response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/_serverFn/"),
+  );
   await page.getByLabel("Lieferant", { exact: true }).fill("SSO Testlieferant");
   await page.getByLabel("Rechnungsnummer").fill(marker);
-  await page.getByLabel("Rechnungsnummer").blur();
-  await page.waitForLoadState("networkidle");
+  await duplicateCheck;
   const url = page.url();
   const saveButton = page.locator(".page-head").getByRole("button", { name: "Speichern" });
   await page.evaluate(() => {
