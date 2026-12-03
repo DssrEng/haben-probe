@@ -1,6 +1,6 @@
 {
-  "id": "8a920203-57b2-45ff-87ba-2ae5d1e97017",
-  "prevId": "fa06a856-f635-4b93-822e-79e5bd2b83ef",
+  "id": "1e601e78-fc64-4694-b50c-4fb20958c4f6",
+  "prevId": "bf15328a-f235-4aa8-8f21-31daea83833e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2758,6 +2758,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "manual": {
+          "name": "manual",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "decision": {
           "name": "decision",
           "type": "text",
@@ -2793,6 +2800,29 @@
           "isUnique": true,
           "with": {},
           "method": "btree",
+          "where": "not \"bank_duplicate_reviews\".\"manual\"",
+          "concurrently": false
+        },
+        "bank_duplicate_reviews_manual_pair": {
+          "name": "bank_duplicate_reviews_manual_pair",
+          "columns": [
+            {
+              "expression": "transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "original_transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"bank_duplicate_reviews\".\"manual\"",
           "concurrently": false
         },
         "bank_duplicate_reviews_transaction": {
@@ -23223,65 +23253,6 @@
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.vivid_connections": {
-      "name": "vivid_connections",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "ciphertext": {
-          "name": "ciphertext",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'aktiv'"
-        },
-        "accounts": {
-          "name": "accounts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "last_sync_at": {
-          "name": "last_sync_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
