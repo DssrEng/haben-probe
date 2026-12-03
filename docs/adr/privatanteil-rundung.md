@@ -68,7 +68,7 @@ Der Beleg aus dem Anlass hat 38,57 € netto und 7,33 € Steuer bei 19 %; die P
 - Wie DATEV beim Faktor 2 intern rundet, ist nicht dokumentiert.
 - EuGH C-484/06 (Koninklijke Ahold) ist nur über C-488/07 Rn. 25 und 27 geprüft, nicht im Volltext.
 - Erkannte Belegzeilen in Fremdwährung mit Privatanteil: Kommt der Kurs später, verteilt Haben das Euro-Netto nach dem Netto laut Beleg und die Steuer nach Netto, nicht nach B2. Das war mit A schon so; Netto und Steuer der Entnahme können dann einen Cent von dem abweichen, was derselbe Beleg mit Kurs beim Auslesen ergibt.
-- Ein Privatanteil, den jemand als Betrag statt als Prozentsatz eingibt, hat p = Betrag / Brutto ohne Zwischenrundung. Leitet Haben p später aus einem Aufteilungsschlüssel ab, wäre er nach UStAE 15.17 Abs. 3 Satz 6 auf zwei Nachkommastellen aufzurunden.
+- Ein Privatanteil, den jemand als Betrag statt als Prozentsatz eingibt, hat p = Betrag / Brutto ohne Zwischenrundung. Leitet Haben p später aus einem Aufteilungsschlüssel ab, wäre er nach UStAE 15.17 Abs. 3 Satz 6 auf zwei Nachkommastellen aufzurunden. Seit #2467 lässt sich der Betrag in „davon privat“ eingeben: Seine Steuer ist der kaufmännisch gerundete Anteil Betrag / Brutto an der Steuer der Position; ergibt der Betrag genau einen ganzen Prozentsatz nach B2, gilt dessen Aufteilung.
 
 **Quellen:**
 
