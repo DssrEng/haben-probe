@@ -205,6 +205,13 @@ function useMobileMenuEscape(menuOpen: boolean, paletteOpen: boolean, onClose: (
   }, [menuOpen, paletteOpen, onClose, toggle]);
 }
 
+function useSsoKonto(user: AppKontext["user"]) {
+  useEffect(() => {
+    merkeSsoKonto({ id: user.id, role: user.role, ssoExpiresAt: user.ssoExpiresAt });
+  }, [user.id, user.role, user.ssoExpiresAt]);
+  useEffect(() => vergissSsoKonto, []);
+}
+
 function AppLayout() {
   const { user, rechtsform, eigeneSeiten, hatMitarbeiter, ausgeblendet, firmen, firmenportal, firma, oidc, betreiber } = Route.useRouteContext();
   const gesellschaft = isKapitalgesellschaft(rechtsform);
@@ -216,10 +223,7 @@ function AppLayout() {
   const { collapsed, openFlyout, setOpenFlyout } = useRailState();
   useNavTipEscape();
   useEinklappKuerzel();
-  useEffect(() => {
-    merkeSsoKonto({ id: user.id, role: user.role, ssoExpiresAt: user.ssoExpiresAt });
-  }, [user.id, user.role, user.ssoExpiresAt]);
-  useEffect(() => vergissSsoKonto, []);
+  useSsoKonto(user);
   // Die Navigation markiert das Ziel sofort; solange eine andere Seite lädt, zeigt <main> die Ladeansicht statt der alten Seite
   const { resolvedPathname, navPathname, wechseltSeite } = useRouterState({
     select: (state) =>
