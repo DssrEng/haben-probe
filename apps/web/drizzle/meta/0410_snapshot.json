@@ -1,6 +1,6 @@
 {
-  "id": "c027b535-cfe8-4dc6-bafc-10a24789ce3a",
-  "prevId": "eaf93213-5f59-47bc-9d29-34bbaaf58af3",
+  "id": "1e601e78-fc64-4694-b50c-4fb20958c4f6",
+  "prevId": "bf15328a-f235-4aa8-8f21-31daea83833e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2758,6 +2758,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "manual": {
+          "name": "manual",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "decision": {
           "name": "decision",
           "type": "text",
@@ -2793,6 +2800,29 @@
           "isUnique": true,
           "with": {},
           "method": "btree",
+          "where": "not \"bank_duplicate_reviews\".\"manual\"",
+          "concurrently": false
+        },
+        "bank_duplicate_reviews_manual_pair": {
+          "name": "bank_duplicate_reviews_manual_pair",
+          "columns": [
+            {
+              "expression": "transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "original_transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"bank_duplicate_reviews\".\"manual\"",
           "concurrently": false
         },
         "bank_duplicate_reviews_transaction": {
@@ -20857,149 +20887,6 @@
           "nullsNotDistinct": false
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.shareholder_resolution_files": {
-      "name": "shareholder_resolution_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "resolution_id": {
-          "name": "resolution_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "shareholder_resolution_files_resolution_id_shareholder_resolutions_id_fk": {
-          "name": "shareholder_resolution_files_resolution_id_shareholder_resolutions_id_fk",
-          "tableFrom": "shareholder_resolution_files",
-          "columnsFrom": [
-            "resolution_id"
-          ],
-          "tableTo": "shareholder_resolutions",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.shareholder_resolutions": {
-      "name": "shareholder_resolutions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "year": {
-          "name": "year",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "snapshot": {
-          "name": "snapshot",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "shareholder_resolutions_year_year_closings_year_fk": {
-          "name": "shareholder_resolutions_year_year_closings_year_fk",
-          "tableFrom": "shareholder_resolutions",
-          "columnsFrom": [
-            "year"
-          ],
-          "tableTo": "year_closings",
-          "columnsTo": [
-            "year"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

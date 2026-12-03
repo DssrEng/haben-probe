@@ -2985,6 +2985,24 @@ export const fintsConnections = pgTable("fints_connections", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Verbindungen für den Kontoabruf über die Vivid Business API (#1393): ein API-Schlüssel, verschlüsselt in `ciphertext`.
+ * `accounts[].uid` ist die `id` des Kontos bei Vivid, zugleich die Kennung der Quellenbindung (import_sources). Status
+ * „fehler“: Vivid hat den Schlüssel abgelehnt (abgelaufen, gelöscht, ohne Recht); der Hintergrund versucht es nicht wieder.
+ */
+export const vividConnections = pgTable("vivid_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** API-Schlüssel, AES-256-GCM-verschlüsselt; bleibt aus dem Audit-Log */
+  ciphertext: bytea("ciphertext").notNull(),
+  status: text("status", { enum: ["aktiv", "fehler"] })
+    .notNull()
+    .default("aktiv"),
+  accounts: jsonb("accounts").$type<BankConnectionAccount[]>().notNull().default([]),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Importierte Umsätze; unveränderlich ab Import. Eingang positiv, Ausgang negativ. */
 export const bankTransactions = pgTable(
   "bank_transactions",
@@ -3100,16 +3118,19 @@ export const bankDuplicateReviews = pgTable(
     originalTransactionId: uuid("original_transaction_id")
       .notNull()
       .references(() => bankTransactions.id),
+    /** Von Hand geprüfte Dublette statt eines automatisch erzeugten Verdachts. */
+    manual: boolean("manual").notNull().default(false),
     decision: text("decision", { enum: ["pending", "duplicate", "distinct"] })
       .notNull()
       .default("pending"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("bank_duplicate_reviews_pair").on(
-      sql`least(${t.transactionId}, ${t.originalTransactionId})`,
-      sql`greatest(${t.transactionId}, ${t.originalTransactionId})`,
-    ),
+    uniqueIndex("bank_duplicate_reviews_pair")
+      .on(sql`least(${t.transactionId}, ${t.originalTransactionId})`, sql`greatest(${t.transactionId}, ${t.originalTransactionId})`)
+      .where(sql`not ${t.manual}`),
+    // Nach einer Rücknahme kann die manuelle Entscheidung in Gegenrichtung erfolgen.
+    uniqueIndex("bank_duplicate_reviews_manual_pair").on(t.transactionId, t.originalTransactionId).where(sql`${t.manual}`),
     index("bank_duplicate_reviews_transaction").on(t.transactionId),
     check("bank_duplicate_reviews_distinct_rows", sql`${t.transactionId} <> ${t.originalTransactionId}`),
     check("bank_duplicate_reviews_decision", sql`${t.decision} in ('pending', 'duplicate', 'distinct')`),
