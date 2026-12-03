@@ -173,6 +173,18 @@ describe("Stundennachweis (#417)", () => {
     expect(ueberlappendeWoerter(pdfWords(timesheetPdf(doc({ entries: ohneTrennstelle }))!.pdf))).toEqual([]);
   });
 
+  it.skipIf(!hasPoppler)("auch der lange Zahlenteil einer Projektkennung bleibt in der Projektspalte", () => {
+    const nummer = "4711081500004711081500004711081500004711";
+    const projekt = [{ ...entries[0]!, project: `Projekt-${nummer}` }, entries[1]!];
+    const woerter = pdfWords(timesheetPdf(doc({ entries: projekt }))!.pdf);
+    const nachbarspalte = woerter.find((wort) => wort.text === "Tätigkeit")!;
+    const projektspalte = woerter.find((wort) => wort.text === "Projekt")!;
+    const zweiteZeile = woerter.find((wort) => wort.text === "02.10.2026")!;
+    const teile = woerter.filter((wort) => wort.y0 > projektspalte.y0 && wort.y0 < zweiteZeile.y0 && Math.abs(wort.x0 - projektspalte.x0) < 0.5);
+    expect(teile.map((wort) => wort.text.replace(/[\u00AD\u200B]/gu, "")).join("")).toBe(`Projekt-${nummer}`);
+    for (const teil of teile) expect(teil.x1).toBeLessThan(nachbarspalte.x0);
+  });
+
   it.skipIf(!hasPoppler)("das PDF trägt Kopf, Einträge, Summe und den Fuß mit den Pflichtangaben der GmbH", () => {
     const text = pdfText(timesheetPdf(doc({ number: "RE/2026/042", seller: gmbhSeller }))!.pdf);
     expect(text).toContain("Stundennachweis");
