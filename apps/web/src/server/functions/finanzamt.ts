@@ -9,7 +9,7 @@ import {
   listMessages,
   messageIssues,
   messageSchema,
-  prepaymentBasis,
+  prepaymentBasisFor,
   sendBankChange,
   sendMessage,
 } from "../modules/finanzamt/index.ts";
@@ -33,7 +33,7 @@ export const getFinanzamt = createServerFn({ method: "GET" })
   .handler(async () => {
     const company = await loadCompany();
     const [basis, messages, certificate, documents, lastFetch, pendingTest, pendingLive, autoFetch, accounts] = await Promise.all([
-      company.rechtsform === "einzelunternehmen" ? prepaymentBasis(today()) : null,
+      prepaymentBasisFor(company.rechtsform, today()),
       listMessages(),
       loadActiveCertificate(),
       listPostfachDocuments(),
@@ -58,7 +58,6 @@ export const getFinanzamt = createServerFn({ method: "GET" })
       lastFetch,
       pendingConfirmations: { test: pendingTest.length, live: pendingLive.length },
       autoFetch,
-      // Einkommensteuer-Vorauszahlungen hat nur ein Einzelunternehmen; eine GmbH oder UG zahlt Körperschaftsteuer
       basis,
       // Der Haken „Keine Einkommensteuer-Vorauszahlungen festgesetzt“ steuert den Hinweis im Reiter (#1287)
       keineVorauszahlungen: company.taxpayer.keineVorauszahlungen ?? false,

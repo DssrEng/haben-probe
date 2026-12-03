@@ -15,7 +15,7 @@ type Report = NonNullable<Data["gbr"]>;
 export function GbrSection({ report }: { report: Report }) {
   const downloaden = useServerFn(getGbrReportCsv);
   const { run, notice, busy } = useAction();
-  const rows = report.rows.filter((row) => row.weight !== null || row.einlagen !== 0 || row.entnahmen !== 0);
+  const rows = report.rows.filter((row) => row.gewicht !== null || row.einlagen !== 0 || row.entnahmen !== 0);
   const { einlagen, entnahmen } = report.ohneZuordnung;
   return (
     <section className="card jump-target" id="feststellung" aria-labelledby="feststellung-heading">
@@ -75,7 +75,7 @@ export function GbrSection({ report }: { report: Report }) {
               <tr key={p.number}>
                 <td>{p.number}</td>
                 <th scope="row">{p.name}</th>
-                <td className="num">{p.weight === null ? "–" : `${p.weight}/${report.gewichtSumme}`}</td>
+                <td className="num">{p.gewicht === null ? "–" : `${p.gewicht}/${report.gewichtSumme}`}</td>
                 <td className="num">{p.gewinnanteil === null ? "–" : formatEuro(p.gewinnanteil)}</td>
                 <td className="num">{formatEuro(p.einlagen)}</td>
                 <td className="num">{formatEuro(p.entnahmen)}</td>
@@ -121,7 +121,7 @@ function PartnerForm() {
       <summary>Gesellschafter erfassen oder Namen berichtigen</summary>
       <form className="stack" aria-label="Gesellschafter speichern" onSubmit={submit}>
         <div className="form-grid">
-          <Field label="Beteiligtennummer" hint="Verwende die Nummer aus Anlage FB. Dieselbe Nummer berichtigt den Namen.">
+          <Field label="Beteiligtennummer" hint="Nimm dieselbe Nummer wie in der Feststellungserklärung. Dieselbe Nummer berichtigt den Namen.">
             {(control) => <input {...control} type="number" name="number" min={1} max={9999} required />}
           </Field>
           <Field label="Name">{(control) => <input {...control} name="name" maxLength={200} required />}</Field>
@@ -163,7 +163,7 @@ function SharesForm({ report }: { report: Report }) {
         <div className="form-grid">
           {report.rows.map((p) => (
             <Field key={p.number} label={`Verhältniszahl für ${p.number} · ${p.name}`}>
-              {(control) => <input {...control} type="number" name={`weight-${p.number}`} min={0} max={1_000_000} step={1} defaultValue={p.weight ?? ""} />}
+              {(control) => <input {...control} type="number" name={`weight-${p.number}`} min={0} max={1_000_000} step={1} defaultValue={p.gewicht ?? ""} />}
             </Field>
           ))}
         </div>

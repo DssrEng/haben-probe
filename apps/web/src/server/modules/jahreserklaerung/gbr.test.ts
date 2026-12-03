@@ -10,6 +10,7 @@ describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", ()
   let jahreserklaerung: typeof import("./index.ts");
   let bank: typeof import("../bank/index.ts");
   let buchhaltung: typeof import("../buchhaltung/index.ts");
+  let archiv: typeof import("../archiv/index.ts");
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -17,6 +18,7 @@ describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", ()
     jahreserklaerung = await import("./index.ts");
     bank = await import("../bank/index.ts");
     buchhaltung = await import("../buchhaltung/index.ts");
+    archiv = await import("../archiv/index.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -24,12 +26,15 @@ describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", ()
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate cash_entries, allocations, journal_entries, bank_accounts, gbr_partners, gbr_shares, company cascade`;
+    await leeren(
+      sql,
+    )`truncate cash_entries, pauschalen, annual_submissions, allocations, journal_entries, bank_accounts, gbr_partners, gbr_shares, company cascade`;
   });
 
   async function firma(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
-    await sql`insert into company (id, name, rechtsform, kontenrahmen, versteuerung)
-      values (1, 'Testgesellschaft GbR', 'gbr', ${kontenrahmen}, ${versteuerung})`;
+    // Vollständige Firmendaten: Die Umsatzsteuererklärung soll an der Rechtsform vorbeikommen, nicht an fehlenden Angaben
+    await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland, rechtsform, kontenrahmen, versteuerung)
+      values (1, 'Testgesellschaft GbR', 'Musterstraße 1', '93047', 'Regensburg', '198/113/10010', 'BY', 'gbr', ${kontenrahmen}, ${versteuerung})`;
     await stammdaten.saveGbrPartner(actor, { number: 1, name: "Testperson A" });
     await stammdaten.saveGbrPartner(actor, { number: 2, name: "Testperson B" });
   }
@@ -84,9 +89,21 @@ describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", ()
       await expect(jahreserklaerung.checkAnnual("est", 2025, "2026-01-15")).rejects.toThrow(/Feststellung/);
       await expect(jahreserklaerung.checkAnnual("euer", 2025, "2026-01-15")).rejects.toThrow(/Feststellung/);
       await expect(jahreserklaerung.saveEstAngaben(actor, 2025, {})).rejects.toThrow(/Feststellung/);
-      await expect(jahreserklaerung.checkAnnual("ust", 2025, "2026-01-15")).rejects.not.toThrow(/Feststellung/);
+      // Die Umsatzsteuererklärung gibt die GbR selbst ab: Die Prüfung läuft durch
+      await expect(jahreserklaerung.checkAnnual("ust", 2025, "2026-01-15")).resolves.toMatchObject({ company: { rechtsform: "gbr" } });
     }, 60_000);
   }
+
+  it("lehnt Pauschalen und den Vermerk der Einkommensteuererklärung ab und bucht nichts", async () => {
+    await firma("SKR04", "soll");
+    await expect(buchhaltung.createPauschale(actor, { art: "homeoffice", month: "2025-09", tage: 5 }, "2026-01-15")).rejects.toThrow(
+      /Pauschalen gibt es nur im Einzelunternehmen/,
+    );
+    expect(await sql`select id from journal_entries`).toEqual([]);
+    const vermerk = { filedOn: "2026-01-10", transferTicket: "EST123456789", note: "Im ELSTER-Portal abgegeben." };
+    await expect(jahreserklaerung.vermerkeJahresabgabe(actor, "est", 2025, vermerk, "2026-01-15")).rejects.toThrow(/Feststellung/);
+    expect(await sql`select id from annual_submissions`).toEqual([]);
+  });
 
   it("erfordert einen Gesellschafter für private Bankzuordnungen und führt Stornos auf demselben Partnerkonto", async () => {
     await firma("SKR03", "ist");
@@ -139,5 +156,6 @@ describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", ()
       ]),
     ).rejects.toThrow(/Gesellschafter/);
     expect(await jahreserklaerung.gbrReport(2025, 900)).toMatchObject({ gewichtSumme: 0, rows: [{ gewinnanteil: null }, { gewinnanteil: null }] });
+    await expect(archiv.feststellungCsv(2025)).rejects.toThrow(/Verteilungsschlüssel/);
   });
 });

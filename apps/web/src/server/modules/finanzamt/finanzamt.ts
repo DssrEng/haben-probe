@@ -87,6 +87,14 @@ export interface PrepaymentBasis {
   priorBenefitsOmitted: boolean;
 }
 
+/**
+ * Die Zahlen für die Seite Finanzamt: Einkommensteuer-Vorauszahlungen hat nur ein Einzelunternehmen. Eine GmbH oder UG
+ * zahlt Körperschaftsteuer, der Gewinn einer GbR wird gesondert festgestellt (§ 180 Abs. 1 Satz 1 Nr. 2 Buchst. a AO).
+ */
+export async function prepaymentBasisFor(rechtsform: Rechtsform, today: string): Promise<PrepaymentBasis | null> {
+  return rechtsform === "einzelunternehmen" ? prepaymentBasis(today) : null;
+}
+
 /** Zahlen für den Antrag auf Herabsetzung der Einkommensteuer-Vorauszahlungen */
 export async function prepaymentBasis(today: string): Promise<PrepaymentBasis> {
   const year = Number(today.slice(0, 4));

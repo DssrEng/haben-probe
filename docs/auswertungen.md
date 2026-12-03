@@ -192,6 +192,7 @@ Unter **Einstellungen › Export › DATEV-Export** lädst du die Buchungen eine
 - **Festschreibung:** gesetzt, wie in Haben.
 - **Kostenstellen:** `KOST1` und `KOST2` (Felder 37 und 38, bis 36 Zeichen) aus dem Journal ([Kostenstellen](buchhaltung.md#kostenstellen)).
 - **Personenkonten:** auf Wunsch statt der Sammelkonten, siehe unten.
+- **GbR:** Einlagen und Entnahmen stehen auf den Sammelkonten Privateinlagen und Privatentnahmen; die Beteiligtennummer geht nicht in den Stapel. Sie steht im Journal des Jahresarchivs und in der [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr).
 
 ### Personenkonten
 

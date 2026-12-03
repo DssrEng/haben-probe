@@ -40,19 +40,19 @@ export async function gbrReport(year: number, gewinn: Cents) {
   const s = schema.gbrShares;
   const [beteiligte, bewegungen] = await Promise.all([
     db
-      .select({ number: p.id, name: p.name, weight: s.weight })
+      .select({ number: p.id, name: p.name, gewicht: s.weight })
       .from(p)
       .leftJoin(s, and(eq(s.partnerNumber, p.id), eq(s.year, year)))
       .orderBy(p.id),
     privateBewegungen(year),
   ]);
-  const gewichte = beteiligte.map(({ weight }) => weight ?? 0);
-  const gewichtSumme = gewichte.reduce((sum, weight) => sum + weight, 0);
+  const gewichte = beteiligte.map(({ gewicht }) => gewicht ?? 0);
+  const gewichtSumme = gewichte.reduce((summe, gewicht) => summe + gewicht, 0);
   const ergebnisse = gewichtSumme > 0 ? gewinnanteile(gewinn, gewichte) : [];
   const leer = { einlagen: 0, entnahmen: 0 };
   const rows = beteiligte.map((p, i) => ({
     ...p,
-    gewinnanteil: p.weight === null ? null : (ergebnisse[i] ?? null),
+    gewinnanteil: p.gewicht === null ? null : (ergebnisse[i] ?? null),
     ...(bewegungen.get(p.number) ?? leer),
   }));
   return { year, gewinn, gewichtSumme, rows, ohneZuordnung: bewegungen.get(null) ?? leer };

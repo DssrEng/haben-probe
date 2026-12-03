@@ -9,8 +9,8 @@ describe("Feststellungs-CSV", () => {
         gewinn: -101,
         gewichtSumme: 3,
         rows: [
-          { number: 1, name: '=HYPERLINK("Test")', weight: 1, gewinnanteil: -34, einlagen: 20, entnahmen: 0 },
-          { number: 2, name: "Testperson B", weight: 2, gewinnanteil: -67, einlagen: 0, entnahmen: 0 },
+          { number: 1, name: '=HYPERLINK("Test")', gewicht: 1, gewinnanteil: -34, einlagen: 20, entnahmen: 0 },
+          { number: 2, name: "Testperson B", gewicht: 2, gewinnanteil: -67, einlagen: 0, entnahmen: 0 },
         ],
         ohneZuordnung: { einlagen: 0, entnahmen: 10 },
       }),

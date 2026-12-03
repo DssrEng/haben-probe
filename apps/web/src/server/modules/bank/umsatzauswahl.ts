@@ -44,7 +44,7 @@ const ETSY_ALTE_GUTHABENBEWEGUNG = /^(zahlung|payment) · (kartenzahlung|gebühr
 /** Was „Bestätigen“ bucht (#1440): genau der Vorschlag, den die Liste zeigt; null, wenn er sich nicht ohne Rückfrage buchen lässt */
 export type Bestaetigung = { input: AllocationInput; text: string } | { split: SplitInput; text: string };
 
-function bestaetigungFuer(
+export function bestaetigungFuer(
   row: Pick<Umsatz, "id" | "open" | "amount" | "type" | "bankReference" | "purpose">,
   match: Suggestion | undefined,
   direkt: DirectSuggestion | null,

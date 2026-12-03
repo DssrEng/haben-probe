@@ -171,13 +171,22 @@ describe("Reihenfolge der GbR (#639)", () => {
     expect(markup).not.toContain('href="#est"');
     expect(markup).not.toContain('href="#vast"');
     expect(markup).toContain('href="#feststellung"');
-    expect(markup).toContain('Nächster Schritt:</strong> <a href="#euer">Anlage EÜR prüfen und übermitteln</a>');
+    // Haben sendet die Anlage EÜR der GbR nicht: abgeben in Mein ELSTER, dann vermerken
+    expect(markup).toContain('Nächster Schritt:</strong> <a href="#euer">Anlage EÜR in Mein ELSTER abgeben und vermerken</a>');
+    expect(markup).not.toContain("prüfen und übermitteln");
   });
 
-  it("meldet beide abgegeben, ohne „drei“", () => {
+  it("verlangt auch in der GbR bei einem Fehler zuerst die Hinweise", () => {
+    expect(html(gbr(gesendet, fehler))).toContain('<a href="#euer">Hinweise zur Anlage EÜR klären</a>');
+  });
+
+  it("meldet beide abgegeben, ohne „drei“, und nennt die Feststellungserklärung, die Haben nicht führt", () => {
     const fertig = html(gbr(gesendet, vermerkt(null)));
     expect(fertig).toContain("Alle Erklärungen sind abgegeben.");
+    expect(fertig).toContain("Die Feststellungserklärung gibst du in Mein ELSTER ab; Haben führt sie nicht als Pflicht.");
     expect(fertig).not.toContain("Nächster Schritt");
+    // Im Einzelunternehmen steht der Satz nicht
+    expect(html(stand(gesendet, gesendet, vermerkt(null)))).not.toContain("Feststellungserklärung");
   });
 });
 

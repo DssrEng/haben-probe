@@ -3,13 +3,13 @@ import { csv, money, type CsvValue } from "./csv.ts";
 
 export function gbrReportCsv(report: Awaited<ReturnType<typeof gbrReport>>): Uint8Array {
   const rows: CsvValue[][] = report.rows
-    .filter((row) => row.weight !== null || row.einlagen !== 0 || row.entnahmen !== 0)
+    .filter((row) => row.gewicht !== null || row.einlagen !== 0 || row.entnahmen !== 0)
     .map((row) => [
       report.year,
       row.number,
       row.name,
-      row.weight,
-      row.weight === null ? null : report.gewichtSumme,
+      row.gewicht,
+      row.gewicht === null ? null : report.gewichtSumme,
       money(row.gewinnanteil),
       money(row.einlagen),
       money(row.entnahmen),

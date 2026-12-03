@@ -2337,7 +2337,7 @@ export const quoteNumberCounters = pgTable(
 );
 
 /** Buchungen. Festgeschrieben ab Entstehung; Korrektur nur per Gegenbuchung. */
-/** Gesellschafter einer GbR (#639); die Beteiligtennummer aus Anlage FB ist der Schlüssel und bleibt über die Jahre gleich */
+/** Gesellschafter einer GbR (#639); die Beteiligtennummer (wie in der Feststellungserklärung) ist der Schlüssel und bleibt über die Jahre gleich */
 export const gbrPartners = pgTable(
   "gbr_partners",
   {
