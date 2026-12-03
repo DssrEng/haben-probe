@@ -28,6 +28,8 @@ type Fall = {
   spaeter?: boolean;
   /** Kleinunternehmer: kein Vorsteuerabzug, § 13b schuldet er trotzdem */
   klein?: boolean;
+  /** Ganz privat: nur eine Position Privatentnahme statt 100 % Privatanteil am Beleg (Review #2463) */
+  ganz?: boolean;
 };
 
 describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgres)", () => {
@@ -78,19 +80,21 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
       category: mitAufteilung ? "sonstiges" : "telefon",
       payment: "bank",
       note: "",
-      privateShare: mitAufteilung ? 0 : 25,
+      privateShare: mitAufteilung ? 0 : f.ganz ? 100 : 25,
       reverseCharge: f.rc,
       currency: "EUR",
       exchangeRate: null,
       erstattetBezahltes: f.erstattet ?? false,
       vorsteuerAnteil: f.anteil,
       amounts: [{ taxRate: 1900, net: s * 10_000, tax: s * 1_900 }],
-      splits: mitAufteilung
-        ? [
-            { category: "telefon", taxRate: 1900, net: s * 7_500 },
-            { category: "privatentnahme", taxRate: 1900, net: s * 2_500 },
-          ]
-        : [],
+      splits: !mitAufteilung
+        ? []
+        : f.ganz
+          ? [{ category: "privatentnahme", taxRate: 1900, net: s * 10_000 }]
+          : [
+              { category: "telefon", taxRate: 1900, net: s * 7_500 },
+              { category: "privatentnahme", taxRate: 1900, net: s * 2_500 },
+            ],
     } as Parameters<typeof documents.updateDocument>[2]);
     return id;
   }
@@ -238,6 +242,31 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
         teilweise: aufteilung.teilweise,
         bezahlt: aufteilung.bezahlt,
       }).toEqual({
+        gebucht: privatanteil.gebucht,
+        teilweise: privatanteil.teilweise,
+        bezahlt: privatanteil.bezahlt,
+      });
+    },
+  );
+
+  // Ganz privat (Review #2463): Eine Position Privatentnahme bucht wie 100 % Privatanteil am Beleg, den der Belegeditor
+  // nicht mehr anbietet; brutto auf das Entnahmekonto, keine Vorsteuer, bei § 13b die geschuldete Steuer
+  const ganz: Fall[] = [
+    { kontenrahmen: "SKR03", versteuerung: "ist", rc: null, anteil: null, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR04", versteuerung: "soll", rc: null, anteil: null, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR03", versteuerung: "soll", rc: "eu", anteil: null, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR04", versteuerung: "ist", rc: "eu", anteil: 5_000, gutschrift: false, ganz: true },
+    { kontenrahmen: "SKR03", versteuerung: "ist", rc: null, anteil: null, gutschrift: true, ganz: true },
+    { kontenrahmen: "SKR03", versteuerung: "ist", rc: null, anteil: null, gutschrift: false, klein: true, ganz: true },
+  ];
+  it.each(ganz)(
+    "$kontenrahmen $versteuerung rc=$rc anteil=$anteil gutschrift=$gutschrift klein=$klein: nur eine Entnahme wie 100 % Privatanteil am Beleg",
+    async (f) => {
+      const privatanteil = await durchlauf(f, false);
+      const entnahme = await durchlauf(f, true);
+      expect(entnahme.diff, "Abgleich Journal ↔ Quelle").toEqual({ vat: [], euer: [] });
+      expect(entnahme.teilDiff, "Abgleich nach Teilzahlung").toEqual({ vat: [], euer: [] });
+      expect({ gebucht: entnahme.gebucht, teilweise: entnahme.teilweise, bezahlt: entnahme.bezahlt }).toEqual({
         gebucht: privatanteil.gebucht,
         teilweise: privatanteil.teilweise,
         bezahlt: privatanteil.bezahlt,

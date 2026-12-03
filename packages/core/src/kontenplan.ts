@@ -303,8 +303,9 @@ export function istPrivatentnahme(kategorie: string): boolean {
 
 /**
  * Kategorien, die ein Beleg tragen darf: Belegkategorie, Aufteilungszeile, KI-Auslesung, Vorgabe des Lieferanten,
- * Vorbelegung des Privatanteils. Die Privatentnahme fehlt: Ein Beleg nur mit Entnahme hat keinen Betriebsanteil und
- * keinen Vorsteuerabzug; sie entsteht erst beim Abspalten eines Privatanteils als eigene Zeile (#1975).
+ * Vorbelegung des Privatanteils. Die Privatentnahme fehlt: Sie ist keine Kategorie für Vorgaben, sondern eine Position,
+ * die der Belegeditor nur im Einzelunternehmen eigens anbietet (`entnahme` im Detail des Belegs) oder die beim Abspalten
+ * eines Privatanteils entsteht (#1975).
  *
  * Der Steckbrief kennt dafür keine Eigenschaft; die eine Ausnahme steht deshalb hier an dieser Stelle statt in jeder
  * Auswahl einzeln.
