@@ -1592,6 +1592,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .mit-kost .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
   .mit-kost .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--muted); }
   .mit-kost .position-row { --name-h: 20px; }
+  /* „davon privat“ bleibt einzeilig: Prozent rechts in der Spalte der Beschreibung, die Entnahme unter dem Betrag */
+  .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
 }
 @container (max-width: 640px) {
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff . . betrag satz weg"; column-gap: 0; row-gap: 8px; }
@@ -1605,6 +1607,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--muted); }
   /* Name 16 px und 4 px Abstand zum Feld */
   .position-row { --name-h: 20px; }
+  .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
 }
 /* Handy: je Feld eine Zeile, mit Namen wie zweizeilig; die Aktionen neben der Beschreibung, damit Betrag und Satz
    die ganze Breite haben (10.000,00 € bleibt mit 16 px Schrift lesbar). Ohne feste Breiten passt die Zeile auch bei 320 px
@@ -1620,7 +1623,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .position-row > *, .position-row > * + *, .mit-kost .position-row > * + * { margin-left: 0; }
   .position-kost.leer { display: none; }
   /* „davon privat“ in zwei Zeilen: Name und Kreuz, darunter Prozent und Entnahme; „wie oben“ entfällt */
-  .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text betrag betrag"; }
+  .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text betrag betrag"; }
   .position-anteil > .position-satz { display: none; }
   /* Feldname über Prozent und Entnahme wie an den übrigen Feldern; die Entnahme steht links unter ihrem Namen */
   .anteil-mitte { flex-direction: column; align-items: flex-start; }

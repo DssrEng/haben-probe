@@ -1613,6 +1613,12 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
         // Auch die Unterzeile „davon privat“ nennt ihre Felder
         const anteil = seite.locator(".position-anteil");
         if ((await anteil.count()) > 0) await expect(anteil.first().getByText("Prozent", { exact: true })).toBeVisible();
+      } else {
+        // Neben dem Beleg wird die Zeile mit Kostenstelle zweizeilig; „davon privat“ bleibt eine Zeile: Prozent und Entnahme auf einer Höhe
+        const anteil = seite.locator(".position-anteil").first();
+        const prozent = await anteil.locator(".prozent-feld").boundingBox();
+        const entnahme = await anteil.locator(".anteil-betrag output").boundingBox();
+        expect(prozent && entnahme && Math.abs(prozent.y + prozent.height / 2 - (entnahme.y + entnahme.height / 2)), `Unterzeile ${name}`).toBeLessThan(4);
       }
       // „Position hinzufügen“ fluchtet mit der Spalte Kategorie, nicht mit dem Griff
       expect(await knopfVersatz(seite), `Knopf ${name}`).toBe(0);
