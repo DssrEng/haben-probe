@@ -59,7 +59,7 @@ const gmbh = (year: number, rechtsform: "gmbh" | "ug", status: Kapitalgesellscha
   vermerke: [],
   restlaufzeiten: null,
   ebilanz: ebilanz(year),
-  hinterlegung: { frist: `${year + 1}-12-31`, fristAbgelaufen: false, maengel: [], vorjahr: false, hinterlegt: null },
+  hinterlegung: { frist: `${year + 1}-12-31`, fristAbgelaufen: false, maengel: [], vorjahr: false, hinterlegt: null, festgestelltAm: null },
   steuern: { angaben: null, gespeichert: false, angehobenVon: null, steuern: null, konten: {} } as unknown as Kapitalgesellschaft["steuern"],
   elster: { mode: "simuliert", certificate: null, herstellerIdConfigured: false },
 });

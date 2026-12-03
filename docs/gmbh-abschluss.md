@@ -134,7 +134,9 @@ Auf der Seite **Jahresabschluss** eines vergangenen Jahres erstellt Haben dafür
 - **Tag der Feststellung** durch die Gesellschafter (§ 46 Nr. 1 GmbHG), Pflicht nach § 328 Abs. 1a und 5 HGB; er muss nach dem Stichtag liegen und darf nicht in der Zukunft liegen.
 - Den Hinweis, dass die Gesellschaft eine Kleinstkapitalgesellschaft ist und keinen Anhang aufstellt.
 
-Die GuV gehört nicht zur Hinterlegung. Die Angaben unter der Bilanz und der Tag der Feststellung werden nicht gespeichert; das PDF entsteht beim Herunterladen (`/api/hinterlegung/<jahr>`).
+Bei einer GmbH übernimmt Haben den Tag der Feststellung aus der neuesten Beschlussvorlage, zu der ein unterschriebenes [Gesellschafterprotokoll](#gesellschafterprotokoll-einpersonen-gmbh) abgelegt ist. Der Tag wird auch für das PDF aus dieser Ablage gelesen und lässt sich im Hinterlegungsformular nicht ändern. Eine bloße Vorlage reicht dafür nicht; ohne unterschriebene Ablage gibst du den Tag weiterhin ein.
+
+Die GuV gehört nicht zur Hinterlegung. Die zusätzlichen Angaben unter der Bilanz und ein manuell eingegebener Tag der Feststellung werden nicht gespeichert; das PDF entsteht beim Herunterladen (`/api/hinterlegung/<jahr>`).
 
 **Einreichen:** Das PDF lädst du auf der [Publikations-Plattform](https://www.publikations-plattform.de) als Hinterlegungsauftrag an das Unternehmensregister hoch. Für Geschäftsjahre ab 2022 gelten dafür die [Allgemeinen Nutzungsbedingungen für das Unternehmensregister](https://www.publikations-plattform.de/order/D088.pdf), nicht mehr die AGB des Bundesanzeigers für die Hinterlegung (D089), die nur noch frühere Geschäftsjahre betreffen.
 

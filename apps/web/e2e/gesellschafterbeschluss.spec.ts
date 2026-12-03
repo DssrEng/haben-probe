@@ -34,6 +34,7 @@ test("Beschlussvorlage, unterschriebenes PDF und frühere Fassungen bleiben beim
   await schliessen.getByRole("button", { name: "2025 abschließen", exact: true }).click();
   await bereich.getByRole("button", { name: "Beschlussvorlage erstellen" }).click();
   const dialog = page.getByRole("dialog", { name: "Beschlussvorlage 2025" });
+  const beschlussDatum = await dialog.getByLabel("Beschlusstag", { exact: true }).inputValue();
   await dialog.getByLabel("Alleingesellschafter", { exact: true }).fill("Erika Muster");
   await dialog.getByRole("button", { name: "PDF erstellen", exact: true }).click();
   await expect(dialog.getByText("Bestätige die alleinige Beteiligung.")).toBeVisible();
@@ -48,6 +49,8 @@ test("Beschlussvorlage, unterschriebenes PDF und frühere Fassungen bleiben beim
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
   await dialog.getByRole("button", { name: "PDF erstellen", exact: true }).click();
   await expect(dialog).not.toBeVisible();
+  await expect(page.getByLabel("Tag der Feststellung", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Tag der Feststellung", { exact: true })).toBeEditable();
   const url = await bereich.getByRole("link", { name: "Vorlage als PDF öffnen" }).getAttribute("href");
   const response = await page.request.get(url!);
   expect(response.status()).toBe(200);
@@ -62,6 +65,12 @@ test("Beschlussvorlage, unterschriebenes PDF und frühere Fassungen bleiben beim
   await upload.getByRole("checkbox").check();
   await upload.getByRole("button", { name: "Protokoll ablegen", exact: true }).click();
   await expect(bereich.getByText("Unterschrieben abgelegt", { exact: true })).toBeVisible();
+  const feststellung = page.getByLabel("Tag der Feststellung", { exact: true });
+  await expect(feststellung).toHaveValue(beschlussDatum);
+  await expect(feststellung).not.toBeEditable();
+  const hinterlegung = await page.request.get("/api/hinterlegung/2025");
+  expect(hinterlegung.status()).toBe(200);
+  expect((await hinterlegung.body()).subarray(0, 5).toString()).toBe("%PDF-");
   await expect(bereich.getByRole("link", { name: dateiname, exact: true })).toBeVisible();
   await bereich.getByRole("button", { name: "Weitere Fassung ablegen" }).click();
   await scanSeite.setContent("<p>Lesbareres unterschriebenes Testexemplar – Nordlicht GmbH 2025</p>");
@@ -76,6 +85,7 @@ test("Beschlussvorlage, unterschriebenes PDF und frühere Fassungen bleiben beim
   await expect(upload).not.toBeVisible();
   await scanSeite.close();
   await page.reload();
+  await expect(feststellung).toHaveValue(beschlussDatum);
   await expect(bereich.getByRole("link", { name: /\.pdf$/ })).toHaveCount(2);
   expect(await (await page.request.get(url!)).body()).toEqual(original);
   for (const width of [375, 320]) {

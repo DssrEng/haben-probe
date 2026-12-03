@@ -59,6 +59,18 @@ export async function beschlussStand(year: number) {
   };
 }
 
+/** Datum der neuesten Vorlage mit unterschriebener Ablage; weitere Scans älterer Vorlagen ändern es nicht. */
+export async function beschlussFeststellung(year: number): Promise<string | null> {
+  const [vorlage] = await db
+    .select({ snapshot: schema.shareholderResolutions.snapshot })
+    .from(schema.shareholderResolutions)
+    .innerJoin(schema.shareholderResolutionFiles, eq(schema.shareholderResolutionFiles.resolutionId, schema.shareholderResolutions.id))
+    .where(eq(schema.shareholderResolutions.year, year))
+    .orderBy(desc(schema.shareholderResolutions.createdAt), desc(schema.shareholderResolutions.id))
+    .limit(1);
+  return vorlage?.snapshot.datum ?? null;
+}
+
 async function gepruefterAbschluss(year: number, heute: string, tx: Tx) {
   const abschluss = await jahresabschluss(year, heute, tx);
   if (!abschluss.kapitalgesellschaft || abschluss.rechtsform !== "gmbh")

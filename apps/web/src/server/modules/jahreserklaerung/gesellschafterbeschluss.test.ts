@@ -69,6 +69,54 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     await abschluss.closeYear("test-user", 2025, heute);
     return mod.erstelleBeschluss("test-user", eingabe, heute);
   }
+  it("übernimmt nur unterschrieben abgelegte Feststellungen in die Hinterlegung, auch nach erneutem Einlesen", async () => {
+    await setup();
+    const id = await erstellen();
+    const hinterlegung = await import("./hinterlegung.ts");
+    const restlaufzeiten = await import("./restlaufzeiten.ts");
+    await restlaufzeiten.saveRestlaufzeiten("test-user", 2025, { jahr: [{ account: "0730", ueber1Jahr: 0 }], vorjahr: [] });
+    const angaben = { haftungsverhaeltnisse: "", organkredite: "", festgestelltAm: "2026-06-26" };
+    expect((await hinterlegung.hinterlegungBilanzFuer(2025, angaben, heute)).feststellung).toBe(angaben.festgestelltAm);
+    const v = (await mod.beschlussStand(2025)).vorlagen[0]!;
+    await mod.beschlussUnterschrift(
+      "test-user",
+      { id, unterschrieben: true },
+      {
+        filename: "unterschrieben.pdf",
+        bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Unterschriebenes Testexemplar" }),
+      },
+      heute,
+    );
+    expect((await hinterlegung.hinterlegungBilanzFuer(2025, angaben, heute)).feststellung).toBe(eingabe.datum);
+    expect(await hinterlegung.hinterlegungStand(2025, heute)).toMatchObject({ festgestelltAm: eingabe.datum });
+    expect(await hinterlegung.hinterlegungStand(2024, heute)).toMatchObject({ festgestelltAm: null });
+    // Eine neu erzeugte, noch nicht unterschriebene Vorlage ändert die abgelegte Feststellung nicht.
+    const neuer = await mod.erstelleBeschluss("test-user", { ...eingabe, datum: "2026-07-01" }, "2026-07-01");
+    expect((await hinterlegung.hinterlegungBilanzFuer(2025, angaben, "2026-07-01")).feststellung).toBe(eingabe.datum);
+    expect(hinterlegung.hinterlegungAngabenSchema.safeParse({ haftungsverhaeltnisse: "", organkredite: "" }).success).toBe(true);
+    expect((await hinterlegung.hinterlegungBilanzFuer(2025, { haftungsverhaeltnisse: "", organkredite: "" }, heute)).feststellung).toBe(eingabe.datum);
+    const neu = (await mod.beschlussStand(2025)).vorlagen.find((vorlage) => vorlage.id === neuer)!;
+    await mod.beschlussUnterschrift(
+      "test-user",
+      { id: neuer, unterschrieben: true },
+      {
+        filename: "neuer-beschluss.pdf",
+        bytes: buildGesellschafterbeschlussPdf({ ...neu.snapshot, ort: "Neuer unterschriebener Beschluss" }),
+      },
+      "2026-07-01",
+    );
+    // Ein späterer, besser lesbarer Scan der alten Niederschrift setzt das Feststellungsdatum nicht zurück.
+    await mod.beschlussUnterschrift(
+      "test-user",
+      { id, unterschrieben: true, note: "Besser lesbarer Scan" },
+      {
+        filename: "alter-beschluss-neuer-scan.pdf",
+        bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Verbesserter alter Scan" }),
+      },
+      "2026-07-02",
+    );
+    expect((await hinterlegung.hinterlegungBilanzFuer(2025, angaben, "2026-07-02")).feststellung).toBe("2026-07-01");
+  });
   it.each([
     ["SKR03", "ist"],
     ["SKR04", "soll"],
