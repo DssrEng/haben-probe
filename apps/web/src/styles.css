@@ -1582,7 +1582,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 @container (max-width: 460px) {
   .position-row.head { display: none; }
   .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
-  .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  /* Der Abstand zum Feld kommt aus dem gap von .position-satz; ein eigener Rand setzte den Satz 4 px tiefer als den Betrag */
+  .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 3fr) minmax(0, 1fr) auto; grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag satz satz"; column-gap: 8px; }
   .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff kost kost kost" "griff betrag satz satz"; }
   /* auch mit Kostenstelle: Deren Regel für 760 px ist spezifischer und ließe sonst 48 px stehen */

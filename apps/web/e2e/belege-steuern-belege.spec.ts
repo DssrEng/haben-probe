@@ -1454,6 +1454,18 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
         expect(ueber, `Überlauf ${name}`).toEqual([]);
         expect(await seite.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `quer ${name}`).toBe(true);
         await expect(seite.locator(".position-row[data-position]").first().getByText("Kostenstelle", { exact: true })).toBeVisible();
+        // Betrag und Satz stehen nebeneinander auf einer Höhe, Feldnamen und Felder (bei 320 px untereinander)
+        const hoehen = await seite
+          .locator(".position-row[data-position]")
+          .first()
+          .evaluate((zeile) => {
+            const oben = (sel: string) => Math.round(zeile.querySelector(sel)!.getBoundingClientRect().top);
+            return {
+              namen: oben(".position-betrag .zellen-name") - oben(".position-satz label"),
+              felder: oben(".position-betrag input") - oben(".position-satz input"),
+            };
+          });
+        if (width !== 320) expect(hoehen, `Betrag und Satz ${name}`).toEqual({ namen: 0, felder: 0 });
       }
       // „Position hinzufügen“ fluchtet mit der Spalte Kategorie, nicht mit dem Griff
       expect(await knopfVersatz(seite), `Knopf ${name}`).toBe(0);
