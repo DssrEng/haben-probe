@@ -1488,6 +1488,7 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
   for (const modus of ["hell", "dunkel"] as const) {
     for (const [width, touch] of [
       [1440, false],
+      [1024, false],
       [390, true],
       [320, true],
     ] as const) {
@@ -1542,6 +1543,22 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
       const griff = await seite.getByRole("button", { name: "Position 1 verschieben", exact: true }).boundingBox();
       const kategorie = await seite.locator(".position-row[data-position] .position-kategorie input").first().boundingBox();
       expect(Math.round(kategorie!.x - (griff!.x + griff!.width)), `Griff ${name}`).toBeGreaterThanOrEqual(0);
+      // Der Griff steht mittig zum Feld Kategorie, auch wenn über den Feldern ihre Namen stehen
+      expect(Math.round(griff!.y + griff!.height / 2 - (kategorie!.y + kategorie!.height / 2)), `Griff mittig ${name}`).toBe(0);
+      // Bricht die Zeile um, steht über jedem Feld sein Name statt des Spaltenkopfs: Der stünde sonst über anderen Feldern
+      const erste = seite.locator(".position-row[data-position]").first();
+      const umbruch = await erste.evaluate((zeile) => {
+        const oben = (sel: string) => zeile.querySelector(sel)!.getBoundingClientRect().top;
+        return oben(".position-kost") > oben(".position-kategorie");
+      });
+      if (width === 1024) expect(umbruch, `zweizeilig ${name}`).toBe(true);
+      await expect(seite.locator(".position-row.head"), `Spaltenkopf ${name}`).toBeVisible({ visible: !umbruch });
+      for (const feld of ["Kategorie", "Beschreibung", "Kostenstelle", "Brutto"]) {
+        await expect(erste.getByText(feld, { exact: true }), `${feld} ${name}`).toBeVisible({ visible: umbruch });
+      }
+      // Der Satz trägt seinen Namen im Label, einzeilig nur verborgen (1 px)
+      const satzName = await erste.locator(".position-satz > label").boundingBox();
+      expect(satzName!.width > 1, `Satz ${name}`).toBe(umbruch);
       await context.close();
     }
   }

@@ -26,7 +26,7 @@ export function positionsNummern(positionen: readonly PositionState[]): Map<numb
 export const verschobenAnsage = (next: PositionState[], moved: PositionState) =>
   `Verschoben, jetzt Position ${positionsNummern(next).get(moved.key)} von ${next.filter((p) => !istAnteil(p)).length}`;
 
-/** Sichtbarer Feldname einer Zelle, nur in der schmalen Karte; der zugängliche Name steht am Feld selbst */
+/** Sichtbarer Feldname einer Zelle, sobald die Zeile umbricht; der zugängliche Name steht am Feld selbst */
 export const ZellenName = ({ children }: { children: ReactNode }) => (
   <span className="zellen-name" aria-hidden="true">
     {children}
