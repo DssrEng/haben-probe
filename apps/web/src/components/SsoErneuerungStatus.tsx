@@ -1,0 +1,66 @@
+import { useSyncExternalStore } from "react";
+import {
+  brichSsoErneuerungAb,
+  erneuereSsoVonHand,
+  oeffneSsoPopupErneut,
+  schliesseSsoErneuerungHinweis,
+  ssoErneuerungStand,
+  ssoErneuerungStandServer,
+  ssoErneuerungText,
+  subscribeSsoErneuerung,
+} from "../lib/sso-erneuerung.ts";
+
+/** Ein zentraler Zustand für alle Formulare; kein Seitenwechsel und kein Neuladen während der Anmeldung. */
+export function SsoErneuerungStatus() {
+  const status = useSyncExternalStore(subscribeSsoErneuerung, ssoErneuerungStand, ssoErneuerungStandServer);
+  if (status.art === "ruhig") return null;
+
+  if (status.art === "laeuft") {
+    return (
+      <div className="banner banner-info" role="status" data-testid="sso-erneuern-status">
+        <p>Die Anmeldung wird in einem separaten Fenster erneuert. Deine Eingaben bleiben auf dieser Seite erhalten.</p>
+        <div className="actions">
+          <button type="button" className="btn" onClick={brichSsoErneuerungAb}>
+            Abbrechen
+          </button>
+          <button type="button" className="btn" onClick={oeffneSsoPopupErneut}>
+            Anmeldefenster erneut öffnen
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (status.art === "manuell-erneuert") {
+    return (
+      <div className="banner banner-ok" role="status" data-testid="sso-erneuern-status">
+        <p>Anmeldung erneuert. Führe den Vorgang jetzt erneut aus.</p>
+        <div className="actions">
+          <button type="button" className="btn" onClick={schliesseSsoErneuerungHinweis}>
+            Hinweis schließen
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const feststehend = status.grund === "konto" || status.grund === "rolle";
+  return (
+    <div className="banner banner-danger" role="alert" data-testid="sso-erneuern-status">
+      <p>
+        {ssoErneuerungText(status.grund)} Der Vorgang wurde nicht ausgeführt. Deine Eingaben bleiben erhalten.
+        {feststehend ? " Bitte prüfe die Anmeldung, bevor du weiterarbeitest." : ""}
+      </p>
+      <div className="actions">
+        <button type="button" className="btn" onClick={schliesseSsoErneuerungHinweis}>
+          Hinweis schließen
+        </button>
+        {!feststehend && (
+          <button type="button" className="btn" onClick={() => void erneuereSsoVonHand()}>
+            Anmeldung erneuern
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
