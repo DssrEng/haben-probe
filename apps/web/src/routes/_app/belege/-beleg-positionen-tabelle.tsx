@@ -4,11 +4,10 @@ import { flushSync } from "react-dom";
 import { CategoryCombobox } from "../../../components/CategoryCombobox.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { ausWahl, gruppeMitKonten, kategorienMitKonten, wahlWert } from "../../../components/KategorieMitKonten.ts";
-import { kost1Auswahl, kostenstellenEintraege } from "../../../components/KostenstelleWahl.tsx";
+import { kost1Auswahl } from "../../../components/KostenstelleWahl.tsx";
 import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 import { PositionGriff } from "../../../components/PositionGriff.tsx";
 import { Segmented } from "../../../components/Segmented.tsx";
-import { Select } from "../../../components/Select.tsx";
 import { TaxRateField } from "../../../components/TaxRateField.tsx";
 import { taxRateDate } from "../../../lib/tax-rate-field.ts";
 import { SortableBlock, SortableList, useSortableList } from "../../../lib/use-sortable-list.tsx";
@@ -18,6 +17,7 @@ import { type Basis, istAnteil, neuePosition, type PositionState } from "./-bele
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import { KategorieHinweis } from "./-beleg-kategorie-hinweis.tsx";
+import { betragKopf, KostenstelleZelle, ohneKostenstelle, positionsNummern, verschobenAnsage, ZellenName } from "./-beleg-positionen-zellen.tsx";
 
 /*
  * Karte „Positionen“ (#1975): je Zeile Kategorie, Beschreibung, Betrag und Satz, darunter die Summen gegen den Beleg.
@@ -32,9 +32,10 @@ const BASEN: { value: Basis; label: string; name: string }[] = [
 export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) {
   const { fieldsDisabled, reverseCharge, basis, chooseBasis, category, readOnly } = f;
   return (
-    <fieldset className="card positionen-karte" disabled={fieldsDisabled}>
+    // Der Schalter steht im legend; der Name der Gruppe bleibt trotzdem „Positionen“ (aria-labelledby)
+    <fieldset className="card positionen-karte" disabled={fieldsDisabled} aria-labelledby="positionen-titel">
       <legend className="card-legend">
-        <span>Positionen</span>
+        <span id="positionen-titel">Positionen</span>
         {/* Bei § 13b und Erwerb zahlt man netto, dann gibt es nichts umzuschalten */}
         {!reverseCharge && !readOnly && (
           <span className="positionen-basis">
@@ -120,14 +121,11 @@ function entfernenUndFokus(f: DocumentFormState, weg: (p: PositionState) => bool
   knopf?.focus();
 }
 
-/** Einfuhrumsatzsteuer und Entnahme tragen keine Kostenstelle (wie DocumentSplits vor #1975) */
-const ohneKostenstelle = (category: string) => category === "einfuhrumsatzsteuer" || category === PRIVATENTNAHME;
-
 /** Ein Privatanteil gehört zum Block der Position davor */
 const anteilFolgt = (list: PositionState[], i: number) => istAnteil(list[i]!);
 
 function PositionsListe({ f, data }: { f: DocumentFormState; data: Detail }) {
-  const { positionen, setPositionen, setDirty, basis, reverseCharge } = f;
+  const { positionen, setPositionen, setDirty } = f;
   const list = useSortableList({
     items: positionen,
     keyOf: (p) => p.key,
@@ -136,7 +134,9 @@ function PositionsListe({ f, data }: { f: DocumentFormState; data: Detail }) {
       setDirty(true);
     },
     continuesBlock: anteilFolgt,
+    ansageNach: verschobenAnsage,
   });
+  const nummern = positionsNummern(positionen);
   // Verschieben erst ab zwei Positionen; ein Anteil zählt nicht mit
   const mitGriff = list.blocks.length > 1 && !f.readOnly;
   // Spalte Kostenstelle nur, wenn die Firma welche angelegt hat oder eine Position noch eine archivierte trägt (#313)
@@ -148,10 +148,7 @@ function PositionsListe({ f, data }: { f: DocumentFormState; data: Detail }) {
         <div className="position-kategorie">Kategorie</div>
         <div className="position-text">Beschreibung</div>
         {mitKost && <div className="position-kost">Kostenstelle</div>}
-        <div className="position-betrag num">
-          {reverseCharge || basis === "netto" ? "Netto" : "Brutto"}
-          {f.foreign ? `\u00a0${f.currencyCode}` : ""}
-        </div>
+        <div className="position-betrag num">{betragKopf(f)}</div>
         <div className="position-satz">Satz</div>
         <div className="position-aktionen" />
       </div>
@@ -159,8 +156,8 @@ function PositionsListe({ f, data }: { f: DocumentFormState; data: Detail }) {
         {list.blocks.map((block) => (
           <SortableBlock key={block.id} list={list} block={block}>
             {(griff) =>
-              positionen.slice(block.start, block.start + block.length).map((p, offset) => {
-                const nummer = block.start + offset + 1;
+              positionen.slice(block.start, block.start + block.length).map((p) => {
+                const nummer = nummern.get(p.key)!;
                 return istAnteil(p) ? (
                   <AnteilZeile key={p.key} f={f} p={p} nummer={nummer} />
                 ) : (
@@ -220,6 +217,7 @@ function PositionsZeile({
       <div className="position-row" data-position={p.key}>
         <div className="position-griff">{griff}</div>
         <div className="position-kategorie">
+          <ZellenName>Kategorie</ZellenName>
           <CategoryCombobox
             id={kategorie.id}
             label={`Kategorie Position ${nummer}`}
@@ -241,29 +239,41 @@ function PositionsZeile({
             }}
           />
         </div>
-        <input
-          className="zeilen-feld position-text"
-          name={`beschreibung-${p.key}`}
-          autoComplete="off"
-          aria-label={`Beschreibung Position ${nummer}`}
-          value={p.description}
-          maxLength={200}
-          placeholder="Beschreibung (optional)"
-          onChange={(e) => updatePosition(p.key, { description: e.target.value })}
-        />
+        <div className="position-text">
+          <ZellenName>Beschreibung</ZellenName>
+          <input
+            className="zeilen-feld"
+            name={`beschreibung-${p.key}`}
+            autoComplete="off"
+            aria-label={`Beschreibung Position ${nummer}`}
+            value={p.description}
+            maxLength={200}
+            placeholder="Beschreibung (optional)"
+            onChange={(e) => updatePosition(p.key, { description: e.target.value })}
+          />
+        </div>
         {mitKost && <KostenstelleZelle f={f} data={data} p={p} nummer={nummer} />}
-        <input
-          id={betrag.id}
-          className="zeilen-feld num position-betrag"
-          inputMode="decimal"
-          aria-label={betragName}
-          value={p.betrag}
-          placeholder="0,00"
-          onChange={(e) => updatePosition(p.key, { betrag: e.target.value })}
-          {...betrag.attribute}
-        />
+        <div className="position-betrag">
+          <ZellenName>{betragKopf(f)}</ZellenName>
+          <input
+            id={betrag.id}
+            className="zeilen-feld num"
+            inputMode="decimal"
+            autoComplete="off"
+            aria-label={betragName}
+            value={p.betrag}
+            placeholder="0,00"
+            onChange={(e) => updatePosition(p.key, { betrag: e.target.value })}
+            {...betrag.attribute}
+          />
+        </div>
         <TaxRateField
-          label={`Satz Position ${nummer}`}
+          // Sichtbar nur in der schmalen Karte, dort ohne Nummer; vorgelesen „Satz Position 2“
+          label={
+            <>
+              Satz<span className="visually-hidden"> Position {nummer}</span>
+            </>
+          }
           className="position-satz"
           value={p.taxRate}
           date={taxRateDate(f)}
@@ -291,6 +301,9 @@ function PositionsZeile({
           )}
         </div>
       </div>
+      {p.category === PRIVATENTNAHME && (
+        <p className="small muted position-hinweis">Privat: keine Betriebsausgabe, keine Vorsteuer. Gebucht wird brutto als Entnahme.</p>
+      )}
       {(kategorie.meldung || betrag.meldung) && (
         <div className="position-meldungen">
           {[kategorie, betrag].map(
@@ -307,21 +320,6 @@ function PositionsZeile({
   );
 }
 
-/** Spalte Kostenstelle (#313): eine Auswahl, sobald die Position eine Kategorie mit Aufwand hat, sonst eine leere Zelle */
-function KostenstelleZelle({ f, data, p, nummer }: { f: DocumentFormState; data: Detail; p: PositionState; nummer: number }) {
-  if (p.category === "" || ohneKostenstelle(p.category)) return <div className="position-kost" />;
-  return (
-    <Select
-      className="position-kost"
-      label={`Kostenstelle Position ${nummer}`}
-      value={p.kost1Id}
-      options={kostenstellenEintraege(data.kostenstellen, p.kost1Id)}
-      disabled={f.readOnly}
-      onChange={(kost1Id) => f.updatePosition(p.key, { kost1Id })}
-    />
-  );
-}
-
 /**
  * Privatanteil unter seiner Position (#1975): in diesem Schritt nur zu sehen und zu entfernen; eingeben lässt er sich
  * mit der Unterzeile „davon privat“ (PR 3, #2274)
@@ -331,10 +329,18 @@ function AnteilZeile({ f, p, nummer }: { f: DocumentFormState; p: PositionState;
   return (
     <div className="position-row position-anteil" data-position={p.key}>
       <div className="position-griff" />
-      <div className="position-kategorie">davon privat</div>
+      <div className="position-kategorie">
+        davon privat<span className="visually-hidden"> zu Position {nummer}</span>
+      </div>
       <div className="position-text small muted">{p.description}</div>
-      <div className="position-betrag num">{p.betrag}</div>
-      <div className="position-satz small muted">{formatTaxRate(p.taxRate)}</div>
+      <div className="position-betrag num">
+        <span className="visually-hidden">{betragKopf(f)} </span>
+        {p.betrag}
+      </div>
+      <div className="position-satz small muted">
+        <span className="visually-hidden">Satz </span>
+        {formatTaxRate(p.taxRate)}
+      </div>
       <div className="position-aktionen">
         {!readOnly && (
           <button

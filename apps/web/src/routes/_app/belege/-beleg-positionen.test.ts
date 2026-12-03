@@ -290,3 +290,18 @@ describe("Kategorie weg von der Privatentnahme (Review #2463)", () => {
     expect(buero.map((p) => [p.category, p.tax, p.net, p.betrag])).toEqual([["buero", null, 2_940, "34,99"]]);
   });
 });
+
+// Design-Prüfung #2463: Namen der Felder zählen nur Positionen; ein Privatanteil trägt die Nummer seiner Position
+describe("Nummern der Positionen", () => {
+  it("zählt Privatanteile nicht mit", async () => {
+    const { positionsNummern } = await import("./-beleg-positionen-zellen.tsx");
+    const [tarif, anteil, daten] = positionenAusDetail(
+      [gespeichert[0]!, { ...gespeichert[0]!, category: "privatentnahme", net: 1_960, tax: 372, parentId: 1 }, gespeichert[1]!],
+      [],
+      false,
+      "brutto",
+    );
+    const nummern = positionsNummern([tarif!, anteil!, daten!]);
+    expect([nummern.get(tarif!.key), nummern.get(anteil!.key), nummern.get(daten!.key)]).toEqual([1, 1, 2]);
+  });
+});

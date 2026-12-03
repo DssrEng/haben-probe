@@ -44,10 +44,14 @@ export function BelegSummen({ f, data }: { f: DocumentFormState; data: Detail })
           Gestrichelt und getönt: so ausgelesen, mit dem Beleg vergleichen.
         </p>
       )}
-      {/* Ein Live-Bereich, der stehen bleibt: Ein neu eingefügter würde oft nicht angesagt */}
-      <div className="summen-ergebnis" role="status">
+      <div className="summen-ergebnis">
         <RestBox f={f} />
       </div>
+      {/* Ein Live-Bereich, der stehen bleibt (ein neu eingefügter würde oft nicht angesagt), mit dem Zustand ohne Betrag:
+          So spricht er nur, wenn der Abgleich kippt, nicht bei jeder Ziffer (WCAG 4.1.3) */}
+      <span className="visually-hidden" role="status">
+        {abgleichZustand(f)}
+      </span>
       <AverageRateConfirmation f={f} issueText={data.issues.find((issue) => issue.feld === "averageTaxRateApplies")?.text} />
     </div>
   );
@@ -94,6 +98,7 @@ function SatzZeilen({ f, data, satz }: { f: DocumentFormState; data: Detail; sat
             <input
               className={istAusgelesen(f, data, satz.taxRate) ? "zeilen-feld num summen-feld ausgelesen" : "zeilen-feld num summen-feld"}
               inputMode="decimal"
+              autoComplete="off"
               aria-label={`Umsatzsteuer ${rate} laut Beleg`}
               value={steuerLautBeleg[satz.taxRate] ?? ""}
               placeholder={formatDecimal(satz.berechnet)}
@@ -136,6 +141,7 @@ function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
         <input
           className={istAusgelesen(f, data, "gesamt") ? "zeilen-feld num summen-feld ausgelesen" : "zeilen-feld num summen-feld"}
           inputMode="decimal"
+          autoComplete="off"
           aria-label={`Gesamt laut Beleg${foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
           value={gesamt}
           placeholder="–"
@@ -149,6 +155,17 @@ function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
       </td>
     </tr>
   );
+}
+
+/** Zustand des Abgleichs für den Live-Bereich, ohne Betrag; leer, solange nichts zu vergleichen ist */
+function abgleichZustand(f: DocumentFormState): string {
+  const { rest, gesamt, error, saetze } = f;
+  const fehler = error("gesamt");
+  if (fehler) return fehler;
+  if (!gesamt.trim()) return "Ohne Gesamt vom Beleg prüft Haben nichts nach.";
+  if (rest === null || saetze === null) return "";
+  if (rest === 0) return "Stimmt mit dem Beleg";
+  return rest > 0 ? "Noch nicht alles verteilt" : "Zu viel verteilt";
 }
 
 /** Ergebnis des Abgleichs: stimmt, Rest offen, zu viel verteilt oder kein Gesamt laut Beleg */

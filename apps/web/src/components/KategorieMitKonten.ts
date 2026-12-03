@@ -15,7 +15,7 @@ export function kategorienMitKonten(categories: readonly CategoryChoice[], accou
     c,
     ...accounts
       .filter((a) => a.parentCategory === c.value && (!a.archived || a.id === gewaehlt))
-      .map((a) => ({ value: `${KONTO}${a.id}`, label: `${a.name} (${a.account})${a.archived ? " (archiviert)" : ""}` })),
+      .map((a) => ({ value: `${KONTO}${a.id}`, label: `${a.name} (${a.account})${a.archived ? " (archiviert)" : ""}`, eingerueckt: true })),
   ]);
 }
 

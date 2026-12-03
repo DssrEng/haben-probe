@@ -1,6 +1,6 @@
 import { kategorieName, waehleEigenesKonto, waehleKategorie } from "./kategorie.ts";
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, expect, type Page, type Route, test } from "@playwright/test";
+import { type Browser, chromium, expect, type Page, type Route, test } from "@playwright/test";
 import postgres from "postgres";
 import { day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
@@ -1401,6 +1401,55 @@ test("Vorgabe „Ohne Vorsteuerabzug“: der Beleg folgt ihr und weicht gespeich
   await expect(firma.getByRole("status")).toContainText("Firmendaten gespeichert.");
 });
 
+/**
+ * Positionen mit Spalte Kostenstelle in beiden Themes (Design-Prüfung #2463): barrierefrei am Desktop und am Handy, am
+ * Handy mit Touch-Knöpfen und bei 320 px ohne Überlauf aus der Karte (WCAG 1.4.10), mit Feldnamen an jeder Zelle
+ */
+async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
+  for (const modus of ["hell", "dunkel"] as const) {
+    for (const [width, touch] of [
+      [1440, false],
+      [390, true],
+      [320, true],
+    ] as const) {
+      const context = await browser.newContext({
+        storageState: await page.context().storageState(),
+        viewport: { width, height: 900 },
+        hasTouch: touch,
+        isMobile: touch,
+      });
+      const seite = await context.newPage();
+      await seite.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
+      await seite.goto(url);
+      await seite.waitForLoadState("networkidle");
+      await expect(seite.locator(".positionen.mit-kost")).toBeVisible();
+      const name = `${modus}, ${width} px`;
+      if (width !== 320) {
+        const { violations } = await new AxeBuilder({ page: seite })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+          .analyze();
+        expect(
+          violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+          name,
+        ).toEqual([]);
+      }
+      if (touch) {
+        // Keine Zelle ragt rechts aus der Liste, die Seite scrollt nicht quer
+        const ueber = await seite.locator(".positionen").evaluate((liste) => {
+          const rand = liste.getBoundingClientRect().right + 1;
+          return [...liste.querySelectorAll(".position-row:not(.head) > *")]
+            .filter((z) => z.getBoundingClientRect().width > 0 && z.getBoundingClientRect().right > rand)
+            .map((z) => `${z.className}: ${Math.round(z.getBoundingClientRect().right)} > ${Math.round(rand)}`);
+        });
+        expect(ueber, `Überlauf ${name}`).toEqual([]);
+        expect(await seite.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `quer ${name}`).toBe(true);
+        await expect(seite.locator(".position-row[data-position]").first().getByText("Kostenstelle", { exact: true })).toBeVisible();
+      }
+      await context.close();
+    }
+  }
+}
+
 test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, gespeichert (#313, #1975)", async ({ browser }) => {
   const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
@@ -1431,7 +1480,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   // Die neue Position übernimmt die Kostenstelle der vorigen
   await positionHinzufuegen(page);
   await expect(kost(2)).toHaveText("210 Vertrieb E2E");
-  await pickOption(kost(2), "Ohne");
+  await pickOption(kost(2), "Ohne Kostenstelle");
   await nettoEintragen(page, "20,00", 2);
   const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Speichern" }).click();
@@ -1439,7 +1488,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(kost(1)).toHaveText("210 Vertrieb E2E");
-  await expect(kost(2)).toHaveText("Ohne");
+  await expect(kost(2)).toHaveText("Ohne Kostenstelle");
   // Ganz privat: Eine Position mit Kategorie Privatentnahme bleibt eine Position mit Kategorie, ohne Kostenstelle, auch
   // nach dem Neuladen (Entnahme ohne Verweis, docs/adr/positionen-parent-id.md)
   await waehleKategorie(kategorieFeld(page, 2), "privatentnahme");
@@ -1451,6 +1500,8 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await page.waitForLoadState("networkidle");
   await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("privatentnahme"));
   await expect(page.getByRole("button", { name: "Position 2 entfernen" })).toBeVisible();
+  await expect(page.getByText("Privat: keine Betriebsausgabe, keine Vorsteuer.")).toBeVisible();
+  await kostenstelleSpalteGeprueft(browser, page.url());
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(?:\/[0-9a-f-]{36})?$/);

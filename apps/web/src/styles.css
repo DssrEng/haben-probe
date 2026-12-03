@@ -1405,7 +1405,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Gesperrte Felder sehen gleich aus, gebucht, nur zum Lesen oder kurz beim Speichern (DESIGN.md › Felder). Nach den
    Grundregeln oben, die Schrift und Fläche fest setzen; ohne Deckkraft, damit der Wert lesbar bleibt (theme-kontrast.test.ts).
    Safari malt die Schrift gesperrter Felder mit -webkit-text-fill-color, Chromium dimmt Auswahllisten mit opacity */
-.field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .select-button:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .kz-row input:disabled { color: var(--muted); -webkit-text-fill-color: var(--muted); background-color: var(--ground); border-color: var(--line); opacity: 1; cursor: not-allowed; }
+.field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .select-button:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .zeilen-feld:disabled, .kz-row input:disabled { color: var(--muted); -webkit-text-fill-color: var(--muted); background-color: var(--ground); border-color: var(--line); opacity: 1; cursor: not-allowed; }
 /* -webkit-text-fill-color erbt auch der Platzhalter; er behält seine eigene Farbe, sonst sähe „Vorgabe“ aus wie ein Wert */
 :disabled::placeholder { -webkit-text-fill-color: currentColor; }
 
@@ -1511,6 +1511,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .split-row select, .split-row input { width: 100%; min-width: 0; }
 /* Eingabefeld in einer Zeile ohne `Field` (Positionen und Summen des Belegs): Rahmen, Höhe und Fokus wie ein Feld */
 .zeilen-feld { width: 100%; min-width: 0; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
+/* font: inherit oben setzt die Ziffern von .num zurück */
 .zeilen-feld.num { text-align: right; font-variant-numeric: tabular-nums; }
 .zeilen-feld[aria-invalid="true"] { border-color: var(--danger-ink); }
 /* Positionen eines Belegs (#1975): Griff, Kategorie, Beschreibung, Betrag, Satz, Mülleimer und ⋯; Spaltenkopf und aria-label
@@ -1525,7 +1526,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-text { grid-area: text; }
 .position-kost { grid-area: kost; min-width: 0; }
 /* Felder füllen ihre Zelle über das Strecken des Rasters, nicht über width: 100 %; sonst ragt ein Feld mit Abstand links (schmal) um diesen hinaus */
-.position-row > .zeilen-feld { width: auto; }
+/* Feldname je Zelle nur in der schmalen Karte (unter 460 px), dort fehlt der Kopf der Spalten */
+.zellen-name { display: none; }
 .position-betrag { grid-area: betrag; }
 .position-satz { grid-area: satz; gap: 4px; }
 .position-aktionen { grid-area: weg; display: flex; gap: 4px; justify-content: flex-end; }
@@ -1541,17 +1543,19 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .mit-kost > * > .position-row, .mit-kost > .position-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 104px 92px var(--aktionen-w); grid-template-areas: "kategorie text kost betrag satz weg"; }
 .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 120px 104px 92px var(--aktionen-w); grid-template-areas: "griff kategorie text kost betrag satz weg"; }
 .position-row.head { padding: 0 0 4px; font-size: 13px; color: var(--muted); }
-.position-row.head .num { text-align: right; }
+/* Der Kopf steht über dem Text im Feld, nicht über dessen Rand: „Brutto“ und „Satz“ lesen sich sonst wie ein Wort */
+.position-row.head .position-betrag { padding-right: 12px; }
+.position-row.head .position-satz { padding-left: 12px; }
 .positionen .sortable-block + .sortable-block { border-top: 1px solid var(--line-soft); padding-top: 4px; }
 /* Der Satz ohne eigenen Feldnamen: Merkmal „Eigener Satz“ bleibt, der Name steht im Spaltenkopf und verborgen im Label */
 .position-satz > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Die Liste der Kategorien braucht mehr Breite als die Spalte, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
 .position-kategorie .combobox-popup { min-width: 280px; }
 .position-anteil { align-items: center; min-height: var(--control-h); }
-.position-anteil > .position-kategorie { padding-left: 12px; border-left: 2px solid var(--line); }
+.position-anteil > .position-kategorie { padding-left: 24px; }
 .positionen .sortable-block > .field { margin: 4px 0 8px var(--position-einzug); max-width: 360px; }
-.position-meldungen { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px var(--position-einzug); }
-.positionen:not(.mit-griff) .position-meldungen, .positionen:not(.mit-griff) .sortable-block > .field { margin-left: 0; }
+.position-meldungen, .position-hinweis { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px var(--position-einzug); }
+.positionen:not(.mit-griff) .position-meldungen, .positionen:not(.mit-griff) .position-hinweis, .positionen:not(.mit-griff) .sortable-block > .field { margin-left: 0; }
 /* Mit Kostenstelle wird die Zeile früher zweizeilig: Die Kostenstelle steht unten links neben Betrag und Satz */
 @container (max-width: 760px) {
   .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff kost kost betrag satz weg"; column-gap: 0; row-gap: 8px; }
@@ -1565,11 +1569,19 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .position-row > .position-kategorie, .position-row > .position-betrag { margin-left: 0; }
   .mit-griff > * > .position-row, .mit-griff > .position-row { --griff: 48px; }
 }
+/* Handy: je Feld eine Zeile mit eigenem Namen statt des Kopfs; die Aktionen neben der Beschreibung, damit Betrag und Satz
+   die ganze Breite haben (10.000,00 € bleibt mit 16 px Schrift lesbar). Ohne feste Breiten passt die Zeile auch bei 320 px
+   und mit den 44 px der Touch-Knöpfe (WCAG 1.4.10) */
 @container (max-width: 460px) {
-  .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie kategorie weg" "griff text text text ." "griff . betrag satz ."; }
-  .position-row > .position-text { margin-left: 0; }
-  .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie kategorie weg" "griff text text text ." "griff kost kost kost ." "griff . betrag satz ."; }
-  .mit-kost .position-row > .position-text, .mit-kost .position-row > .position-betrag { margin-left: 0; }
+  .position-row.head { display: none; }
+  .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+  .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 3fr) minmax(0, 1fr) auto; grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag satz satz"; column-gap: 8px; }
+  .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff kost kost kost" "griff betrag satz satz"; }
+  .mit-griff > * > .position-row, .mit-griff > .position-row { --griff: 32px; }
+  .position-row > *, .position-row > * + *, .mit-kost .position-row > * + * { margin-left: 0; }
+  .position-kost.leer { display: none; }
+  .position-aktionen { align-self: end; }
 }
 /* Belegdaten (#1975): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die Umsatzsteuer;
    schmal (Beleg daneben, Handy) untereinander */
@@ -1599,7 +1611,8 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .summen-tabelle th, .summen-tabelle td { padding: 4px 0 4px 12px; font-weight: 400; text-align: left; vertical-align: middle; }
 .summen-tabelle thead th { font-size: 12px; color: var(--muted); padding-bottom: 8px; }
 .summen-tabelle th[scope="row"] { padding-left: 0; color: var(--muted); }
-.summen-tabelle .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Gegen text-align: left der Zellen oben; die Ziffern setzt .num */
+.summen-tabelle .num { text-align: right; white-space: nowrap; }
 .summen-tabelle .summen-feld { width: 112px; }
 .summen-tabelle .summen-feld.ausgelesen { background-color: var(--ausgelesen-soft); border-style: dashed; border-color: var(--ausgelesen-line); }
 .summen-tabelle .summen-feld.ausgelesen[aria-invalid="true"] { border-style: solid; }

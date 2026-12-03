@@ -30,7 +30,7 @@ export function Bezahlung({ f, data }: { f: DocumentFormState; data: Detail }) {
       </Field>
       {/* Nur an einer Gutschrift über die Bank: sie mindert ein schon bezahltes Entgelt, die Vorsteuer wartet auf den Ausgleich */}
       {gross !== null && gross < 0 && payment === "bank" && (
-        <div>
+        <div className="checkbox-hinted">
           <label className="checkbox">
             <input
               type="checkbox"
@@ -40,7 +40,7 @@ export function Bezahlung({ f, data }: { f: DocumentFormState; data: Detail }) {
             />
             Erstattet bereits Bezahltes (Guthaben aus einer Jahresabrechnung, Bonus)
           </label>
-          <span id="erstattet-hinweis" className="small muted">
+          <span id="erstattet-hinweis" className="field-hint">
             Dann mindert die Gutschrift die Vorsteuer erst, wenn das Geld zurückkommt oder verrechnet wird. Ohne Haken mindert sie die Vorsteuer im Belegmonat.
           </span>
           <details>

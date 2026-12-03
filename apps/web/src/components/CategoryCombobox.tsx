@@ -7,6 +7,8 @@ import { gruppeVon, kategorieRang } from "./KategorieGruppen.ts";
 export interface CategoryChoice {
   value: string;
   label: string;
+  /** Eingerückt unter dem Eintrag davor, etwa ein eigenes Konto unter seiner Kategorie (#270) */
+  eingerueckt?: boolean;
 }
 
 /**
@@ -62,7 +64,13 @@ export function CategoryCombobox({
       value={query ?? chosen?.label ?? ""}
       onInput={setQuery}
       search={() => searchOptions(sorted, query ?? "", (c) => kategorieSuchfelder(c.label, gruppe(c.value)))}
-      describe={(c) => ({ key: c.value, label: c.label, meta: gruppe(c.value), selected: c.value === value })}
+      describe={(c) => ({
+        key: c.value,
+        label: c.label,
+        meta: gruppe(c.value),
+        selected: c.value === value,
+        ...(c.eingerueckt ? { className: "combobox-option-einzug" } : {}),
+      })}
       onPick={(c) => {
         setQuery(null);
         // Dieselbe Kategorie noch einmal: nichts ändern, sonst setzte der Beleg Konto und Privatanteil zurück
