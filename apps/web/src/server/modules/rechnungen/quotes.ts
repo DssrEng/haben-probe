@@ -600,7 +600,7 @@ export async function setQuoteDecision(actor: string, id: string, decision: "ang
  *   bleibt offen für weitere Abschläge und die Schlussrechnung.
  * - `schluss`: Schlussrechnung mit allen Positionen; abgezogen werden die festgeschriebenen Abschläge dieses Angebots.
  *
- * Die REST-API (#2432) hängt `extraLines` nach den Positionen des Angebots an (etwa Seriennummern ohne Preis) und gibt dem
+ * Die REST-API (#2432) hängt `extraLines` nach den Positionen des Angebots an, `lineDetails` Text an einzelne (#2473), und gibt dem
  * Entwurf eine externe Referenz; der eindeutige Index invoices_external_ref verhindert ein Duplikat.
  */
 export async function quoteToInvoice(
