@@ -12,7 +12,7 @@ description: >-
 
 Die Oberfläche einer solchen Automation kannst du als [eigene Seite](eigene-seiten.md) ins Menü von Haben hängen.
 
-Rechnungsentwürfe aus der API prüfst du in Haben und schreibst sie dort fest. Erst beim Festschreiben bekommt die Rechnung ihre Nummer, ihr PDF und ihre Buchung. Bereits bezahlte Entwürfe einer beim Anlegen des Tokens gewählten Quelle kannst du auch mit dem Recht `rechnungen:festschreiben` [festschreiben und versenden](#festschreiben-und-versenden). Auftragsbestätigungen erhalten direkt eine Nummer und ein PDF, ohne eine Buchung auszulösen. Storno, Korrektur und ELSTER bleiben in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
+Die API **bucht nichts und schreibt keine Rechnung fest**, mit einer Ausnahme. Ein Entwurf aus der API ist ein Entwurf wie jeder andere: Du prüfst ihn in Haben und schreibst ihn dort mit einem Klick fest, denn erst mit dem Festschreiben bekommt die Rechnung ihre Nummer, ihr PDF und ihre Buchung. Die Ausnahme ist ein Token mit dem Recht `rechnungen:festschreiben`: Es schreibt bereits bezahlte Entwürfe der einen Quelle fest, die du beim Anlegen wählst, damit entsteht auch ihre Buchung, und versendet sie auf Wunsch per E-Mail ([Festschreiben und versenden](#festschreiben-und-versenden)). [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast.
 
 | Bereich | Was die API kann |
 | --- | --- |
@@ -351,9 +351,11 @@ Den Entwurf änderst du in Haben. Festgeschrieben und versendet wird er wie jede
 
 ## Auftragsbestätigungen
 
-`POST /auftragsbestaetigungen` legt eine festgeschriebene Auftragsbestätigung mit eigener Nummer und PDF an. Sende `externalSource` und `externalId` als eindeutige Kombination aus Shop und Bestellung. Für einen Auftrag ohne Angebot sende die ID eines vorhandenen Kunden als `contactId` und die Positionen als `lines`. Mengen stehen in Tausendsteln, Einzelpreise in Cent, Umsatzsteuersätze in Basispunkten. Mit `buyerOrderReference` kannst du die Bestellnummer zusätzlich auf das PDF setzen.
+`POST /auftragsbestaetigungen` legt eine festgeschriebene Auftragsbestätigung mit eigener Nummer und PDF an. Pflicht sind `externalSource` und `externalId` im Format der [externen Referenz](#externe-referenz-eine-rechnung-je-bestellung): die Plattform in Kleinbuchstaben, Ziffern, `.`, `-` und `_` (höchstens 40 Zeichen), die Bestellnummer bis 100 Zeichen. Für einen Auftrag ohne Angebot sende die ID eines vorhandenen Kunden als `contactId` und die Positionen als `lines`. Mengen stehen in Tausendsteln, Einzelpreise in Cent, Umsatzsteuersätze in Basispunkten. Rabatte gehen als `lines[].discount` und `discount`, je `{ "kind": "prozent", "value": 1000 }` (Basispunkte) oder `{ "kind": "betrag", "value": 5000 }` (Cent), gerechnet wie im [Editor](rechnungen.md#rabatte). Mit `buyerOrderReference` kannst du die Bestellnummer zusätzlich auf das PDF setzen.
 
-Wenn Haben die bestätigte Auswahl eines angenommenen Angebots übernehmen soll, sende `quoteId` statt `contactId` und `lines`. Das optionale `issueDate` ist ohne Angabe das heutige Datum.
+Wenn Haben die bestätigte Auswahl eines angenommenen Angebots übernehmen soll, sende `quoteId` statt `contactId` und `lines`; Lieferanschrift und Rabatte kommen dann aus dem Angebot. Das optionale `issueDate` ist ohne Angabe das heutige Datum.
+
+Ein unbekanntes Feld, etwa `deliveryAddress`, lehnt Haben mit `400` ab. Mit `422` antwortet es, wenn das Angebot nicht angenommen ist, `issueDate` vor dem Tag der Annahme liegt oder in den Firmendaten eine Angabe für den Beleg fehlt.
 
 Beim ersten Aufruf kommt `201 Created`, bei späteren und parallelen Aufrufen für dieselbe Referenz `200 OK` mit der vorhandenen, unveränderten Bestätigung. Beide Antworten liefern `Location`, die Bestätigungsnummer und `pdfUrl`.
 

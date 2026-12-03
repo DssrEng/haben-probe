@@ -1,11 +1,13 @@
 import { computeInvoice, documentDiscountProblem, formatEuro, lineAmount, lineDiscountProblem, outgoingTaxIssues, treatmentIssues, UNITS } from "@haben/core";
 import { buildNumberedConfirmationPdf, type NumberedConfirmationDocument } from "@haben/dokumente";
-import { and, count, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { formatDate } from "../../../lib/format.ts";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
+import { today as germanToday } from "../../today.ts";
 import {
   contactRoleProblem,
   loadCompany,
@@ -23,7 +25,7 @@ import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, lineLayoutOf, sellerFrom } from "./invoice-document.ts";
 import { acceptedQuote, confirmationQuoteDocument } from "./order-documents.ts";
 import { documentReferences } from "./order-references.ts";
-import { quoteDocumentFor, quoteDraftSchema } from "./quotes.ts";
+import { quoteDraftSchema } from "./quotes.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
 
 const issueDate = z.iso.date().refine((date) => {
@@ -94,7 +96,6 @@ async function directContent(tx: Tx, company: Company, standard: { kopf: string;
       foreignPlace: taxDetails?.foreignPlace,
       exemptionReason,
     }),
-    ...(taxTreatment === "steuerfrei" && !exemptionReason ? ["Befreiungsvorschrift fehlt"] : []),
   ];
   if (issues.length > 0) throw new OrderConfirmationError(issues.join(" · "));
   const priceMode = effectivePriceMode({ ...input, taxTreatment });
@@ -131,13 +132,17 @@ async function directContent(tx: Tx, company: Company, standard: { kopf: string;
   };
 }
 
-async function quoteContent(tx: Tx, company: Company, quoteId: string, selection?: number[]) {
+async function quoteContent(tx: Tx, company: Company, quoteId: string, issueDate: string, selection?: number[]) {
   const accepted = await acceptedQuote(quoteId, tx);
+  const decidedOn = germanToday(accepted.quote.decidedAt);
+  if (issueDate < decidedOn) {
+    throw new OrderConfirmationError(`Das Belegdatum liegt vor der Annahme des Angebots am ${formatDate(decidedOn)}. Wähle den Tag der Annahme oder später.`);
+  }
   if (selection && selection.join(",") !== accepted.choices.join(",")) {
     throw new OrderConfirmationError("Die Auswahl des Angebots hat sich geändert. Lade das Formular neu.");
   }
-  const { number, issueDate, validUntil: _validUntil, ...content } = await confirmationQuoteDocument(tx, accepted, company);
-  return { contactId: accepted.quote.contactId, content: { ...content, quoteReference: { number, issueDate } } satisfies ConfirmationContent };
+  const { number, issueDate: quoteDate, validUntil: _validUntil, ...content } = await confirmationQuoteDocument(tx, accepted, company);
+  return { contactId: accepted.quote.contactId, content: { ...content, quoteReference: { number, issueDate: quoteDate } } satisfies ConfirmationContent };
 }
 
 const table = schema.orderConfirmations;
@@ -179,7 +184,7 @@ export async function createOrderConfirmation(
     if (issues.length > 0) throw new OrderConfirmationError(`Firmendaten: ${issues.join(" · ")}.`);
     const { content, contactId } =
       "quoteId" in input
-        ? await quoteContent(tx, company, input.quoteId, "reference" in key ? undefined : key.selection)
+        ? await quoteContent(tx, company, input.quoteId, issueDate, "reference" in key ? undefined : key.selection)
         : { content: await directContent(tx, company, await standardTexte("auftragsbestaetigung", tx), input), contactId: input.contactId };
     if (content.lines.length === 0) throw new OrderConfirmationError("Keine Positionen bestätigt.");
     if (content.totals.gross < 0) throw new OrderConfirmationError("Die Auftragssumme darf nicht negativ sein.");
@@ -223,10 +228,30 @@ export async function getOrderConfirmation(id: string) {
   return row ?? null;
 }
 
+/** Festgeschriebene Auftragsbestätigungen zu einem Angebot; mehrere sind erlaubt (später für Teilmengen, #1572) */
+export async function orderConfirmationsForQuote(quoteId: string) {
+  return db
+    .select({ id: table.id, number: table.number, issueDate: table.issueDate })
+    .from(table)
+    .where(eq(table.quoteId, quoteId))
+    .orderBy(asc(table.numberYear), asc(table.numberCounter));
+}
+
+/** Was das Formular zum Angebot zeigt; Kunde und Positionen aus derselben Quelle wie das PDF (aktuelle Anschrift) */
 export async function confirmationQuotePreview(id: string) {
-  const { quote, lines, choices } = await acceptedQuote(id);
-  const doc = quoteDocumentFor(quote, lines, quote.seller, quote.buyer, quote.number, { choices, withPlan: quote.paymentPlanInConfirmation });
-  return { id, number: quote.number, customer: quote.buyer.name, gross: doc.totals.gross, lines: doc.lines, selection: choices };
+  const accepted = await acceptedQuote(id);
+  const { quote, choices } = accepted;
+  const doc = await confirmationQuoteDocument(db, accepted, await loadCompany());
+  return {
+    id,
+    number: quote.number,
+    customer: doc.buyer.name,
+    gross: doc.totals.gross,
+    lines: doc.lines,
+    selection: choices,
+    decidedOn: germanToday(quote.decidedAt),
+    existing: await orderConfirmationsForQuote(id),
+  };
 }
 
 export async function listOrderConfirmations(query: { limit: number; offset: number; reference?: ExternalReference; search?: string }) {

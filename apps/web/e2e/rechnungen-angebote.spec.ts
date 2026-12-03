@@ -108,6 +108,20 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await bestaetigen(page, "Festschreiben");
   await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
   await expect(page.getByText(/^AB-\d{4}-001$/)).toBeVisible();
+
+  // Am Angebot stehen die festgeschriebenen Bestätigungen; eine weitere ist erlaubt (später Teilmengen), der Dialog warnt
+  await page.goto(angebotUrl);
+  await page.waitForLoadState("networkidle");
+  const bestaetigungen = page.getByRole("region", { name: "Auftragsbestätigungen zu diesem Angebot" });
+  const pdf = await bestaetigungen.getByRole("link", { name: /^Auftragsbestätigung AB-\d{4}-001$/ }).getAttribute("href");
+  expect((await page.request.get(pdf!)).headers()["content-type"]).toBe("application/pdf");
+  await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    /Zu diesem Angebot gibt es schon die Auftragsbestätigung AB-\d{4}-001\. Festschreiben legt eine weitere an\./,
+  );
+  await bestaetigen(page, "Abbrechen");
+  await expect(page.getByRole("dialog")).toBeHidden();
 });
 
 test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => {

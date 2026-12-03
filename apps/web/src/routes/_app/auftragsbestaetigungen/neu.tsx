@@ -46,17 +46,11 @@ function newRequestId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function useConfirmation(data: NewConfirmation) {
-  const navigate = Route.useNavigate();
-  const finalize = useServerFn(finalizeOrderConfirmation);
-  const { busy, notice, run } = useAction();
-  const { direct, quote } = data;
-  // Nach dem Neuladen der Kundenauswahl bleibt der Schlüssel für einen erneuten Schreibversuch gleich.
-  const requestId = useRef<string | null>(null);
+/** Felder der direkten Bestätigung; beim Formular zum Angebot bleiben sie ungenutzt */
+function useDirectFields(direct: NewConfirmation["direct"]) {
   const [contactId, setContactId] = useState("");
   const [newName, setNewName] = useState<string | null>(null);
   const [newContact, setNewContact] = useState<ReturnType<typeof savedAsChoice> | null>(null);
-  const [issueDate, setIssueDate] = useState(data.issueDate);
   const [serviceFrom, setServiceFrom] = useState("");
   const [serviceTo, setServiceTo] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
@@ -64,57 +58,17 @@ function useConfirmation(data: NewConfirmation) {
   const [intro, setIntro] = useState(direct?.texts.kopf ?? "");
   const [note, setNote] = useState(direct?.texts.fuss ?? "");
   const [lines, setLines] = useState(() => [newLine(undefined)]);
-  const [confirming, setConfirming] = useState(false);
   const special = direct?.kleinunternehmer ?? false;
   const parsed = lines.map((line) => parseLine(line, special));
   const contacts = direct?.contacts ?? [];
   const allContacts = newContact && !contacts.some((contact) => contact.id === newContact.id) ? [...contacts, newContact] : contacts;
-  const check = useSubmitCheck<string>({
-    contact: direct && !contactId ? "Wähle einen Kunden." : null,
-    date: datumFehler(issueDate, MIN_ISSUE_DATE, MAX_ISSUE_DATE),
-    serviceTo: serviceFrom && serviceTo && serviceFrom > serviceTo ? "Das Ende liegt vor dem Beginn." : null,
-    ...(direct ? positionenFehler(lines) : {}),
-  });
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!busy && check.check()) setConfirming(true);
-  }
-
-  function save() {
-    const input = quote
-      ? { quoteId: quote.id, issueDate }
-      : {
-          contactId,
-          issueDate,
-          serviceFrom: serviceFrom || null,
-          serviceTo: serviceTo || null,
-          buyerOrderReference: orderNumber,
-          priceMode,
-          intro,
-          note,
-          lines: parsed.map(({ valid: _valid, ...line }) => line),
-        };
-    void run(async () => {
-      requestId.current ??= newRequestId();
-      const confirmation = await finalize({ data: { requestId: requestId.current, input, selection: quote?.selection } });
-      await navigate({ to: "/auftragsbestaetigungen", search: { suche: confirmation.number } });
-    });
-  }
-
   return {
-    busy,
-    notice,
-    direct,
-    quote,
     contactId,
     setContactId,
-    allContacts,
     newName,
     setNewName,
     setNewContact,
-    issueDate,
-    setIssueDate,
+    allContacts,
     serviceFrom,
     setServiceFrom,
     serviceTo,
@@ -131,12 +85,60 @@ function useConfirmation(data: NewConfirmation) {
     setLines,
     special,
     parsed,
-    check,
-    submit,
-    save,
-    confirming,
-    setConfirming,
   };
+}
+
+type DirectFields = ReturnType<typeof useDirectFields>;
+
+function directInput(fields: DirectFields, issueDate: string) {
+  return {
+    contactId: fields.contactId,
+    issueDate,
+    serviceFrom: fields.serviceFrom || null,
+    serviceTo: fields.serviceTo || null,
+    buyerOrderReference: fields.orderNumber,
+    priceMode: fields.priceMode,
+    intro: fields.intro,
+    note: fields.note,
+    lines: fields.parsed.map(({ valid: _valid, ...line }) => line),
+  };
+}
+
+function useConfirmation(data: NewConfirmation) {
+  const navigate = Route.useNavigate();
+  const finalize = useServerFn(finalizeOrderConfirmation);
+  const { busy, notice, run } = useAction();
+  const { direct, quote } = data;
+  // Nach dem Neuladen der Kundenauswahl bleibt der Schlüssel für einen erneuten Schreibversuch gleich.
+  const requestId = useRef<string | null>(null);
+  const fields = useDirectFields(direct);
+  const [issueDate, setIssueDate] = useState(data.issueDate);
+  const [confirming, setConfirming] = useState(false);
+  // Aus dem Angebot frühestens am Tag der Annahme, wie der Server prüft
+  const minDate = quote?.decidedOn ?? MIN_ISSUE_DATE;
+  const { contactId, serviceFrom, serviceTo, lines } = fields;
+  const check = useSubmitCheck<string>({
+    contact: direct && !contactId ? "Wähle einen Kunden." : null,
+    date: datumFehler(issueDate, minDate, MAX_ISSUE_DATE),
+    serviceTo: serviceFrom && serviceTo && serviceFrom > serviceTo ? "Das Ende liegt vor dem Beginn." : null,
+    ...(direct ? positionenFehler(lines) : {}),
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!busy && check.check()) setConfirming(true);
+  }
+
+  function save() {
+    const input = quote ? { quoteId: quote.id, issueDate } : directInput(fields, issueDate);
+    void run(async () => {
+      requestId.current ??= newRequestId();
+      const confirmation = await finalize({ data: { requestId: requestId.current, input, selection: quote?.selection } });
+      await navigate({ to: "/auftragsbestaetigungen", search: { suche: confirmation.number } });
+    });
+  }
+
+  return { ...fields, busy, notice, direct, quote, issueDate, setIssueDate, minDate, check, submit, save, confirming, setConfirming };
 }
 
 type ConfirmationFormState = ReturnType<typeof useConfirmation>;
@@ -188,6 +190,12 @@ function ConfirmationForm({ data }: { data: NewConfirmation }) {
           { label: "Brutto", value: formatEuro(total), strong: true },
         ]}
       >
+        {quote && quote.existing.length > 0 && (
+          <div className="banner banner-warn" role="status">
+            Zu diesem Angebot gibt es schon die Auftragsbestätigung{quote.existing.length > 1 ? "en" : ""}{" "}
+            {quote.existing.map((confirmation) => confirmation.number).join(", ")}. Festschreiben legt eine weitere an.
+          </div>
+        )}
         <p>Haben vergibt eine Bestätigungsnummer und speichert das PDF dauerhaft.</p>
       </ConfirmDialog>
       <NewContactDialog
@@ -237,7 +245,7 @@ function ConfirmationOrder({ form }: { form: ConfirmationFormState }) {
           <input
             {...control}
             type="date"
-            min={MIN_ISSUE_DATE}
+            min={form.minDate}
             max={MAX_ISSUE_DATE}
             value={form.issueDate}
             onChange={(e) => form.setIssueDate(e.target.value)}

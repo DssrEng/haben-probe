@@ -5,7 +5,7 @@ import { csv, type CsvValue, money } from "./csv.ts";
 import { safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 
-export async function* orderConfirmationFiles(year: number, problems: string[]): AsyncGenerator<ArchiveFile> {
+export async function* orderConfirmationFiles(year: number): AsyncGenerator<ArchiveFile> {
   const table = schema.orderConfirmations;
   const confirmations = await db
     .select({ id: table.id, number: table.number, issueDate: table.issueDate, document: table.document })
@@ -18,10 +18,12 @@ export async function* orderConfirmationFiles(year: number, problems: string[]):
   const rows: CsvValue[][] = [];
   const folder = "auftragsbestaetigungen";
   for (const { id, number, issueDate, document } of confirmations) {
+    // Je Zeile geladen wie bei Rechnungen und Angeboten, damit nicht alle PDFs eines Jahres zugleich im Speicher liegen;
+    // die Zeile gibt es, denn die Tabelle ist nur anhängbar, und pdf ist Pflicht
     const [file] = await db.select({ pdf: table.pdf }).from(table).where(eq(table.id, id));
-    const path = file ? uniquePath(paths, `${folder}/${safeName(number, 60)}.pdf`) : "";
-    if (file) yield { path, content: file.pdf, compress: false };
-    else problems.push(`Auftragsbestätigung ${number}: PDF fehlt.`);
+    const { pdf } = file!;
+    const path = uniquePath(paths, `${folder}/${safeName(number, 60)}.pdf`);
+    yield { path, content: pdf, compress: false };
     const { buyer, quoteReference, totals } = document;
     rows.push([
       number,
@@ -31,7 +33,7 @@ export async function* orderConfirmationFiles(year: number, problems: string[]):
       money(totals.net),
       money(totals.tax),
       money(totals.gross),
-      file ? createHash("sha256").update(file.pdf).digest("hex") : null,
+      createHash("sha256").update(pdf).digest("hex"),
       path.slice(folder.length + 1),
       id,
     ]);

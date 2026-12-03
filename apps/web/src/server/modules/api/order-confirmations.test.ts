@@ -38,6 +38,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     await sql?.end();
   });
 
+  /** Angenommen an einem festen Tag, damit das Belegdatum nicht vom Tag des Testlaufs abhängt */
+  async function annehmen(quoteId: string, am: string, choices?: number[]) {
+    await rechnungen.setQuoteDecision(actor, quoteId, "angenommen", choices);
+    await sql`update quotes set decided_at = ${am}::timestamptz where id = ${quoteId}`;
+  }
+
   function call(method: string, route = path, body?: unknown, token = writer) {
     return api.handleApiRequest(
       new Request(`http://localhost:3000/api/v1${route}`, {
@@ -67,6 +73,15 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     const external = { externalSource: "testshop", externalId: "TEST-001" };
     const input = { ...external, contactId, issueDate: "2026-10-08", lines };
     expect((await call("POST", path, { ...input, externalId: undefined })).status).toBe(400);
+    // Eine Lieferanschrift nimmt nur die Bestätigung aus einem Angebot, und die aus dem Angebot selbst
+    const lager = { name: "Belegtest Lager", strasse: "Prüfweg 3", plz: "00003", ort: "Testort", land: "DE" };
+    expect((await call("POST", path, { ...input, deliveryAddress: lager })).status).toBe(400);
+    expect((await call("POST", path, { ...external, quoteId: crypto.randomUUID(), deliveryAddress: lager })).status).toBe(400);
+    await sql`update company set email = '' where id = 1`;
+    const incomplete = await call("POST", path, input);
+    await sql`update company set email = 'firma@example.test' where id = 1`;
+    expect(incomplete.status).toBe(422);
+    expect((await incomplete.json()).error.message).toBe("Firmendaten: E-Mail-Adresse fehlt.");
     expect((await call("POST", path, input, reader)).status).toBe(403);
     expect((await call("GET", path, undefined, unrelated)).status).toBe(403);
     const results = await Promise.all([call("POST", path, input), call("POST", path, input)]);
@@ -119,12 +134,16 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     );
     const input = { quoteId: quote.id, issueDate: "2027-01-02", externalSource: "testshop", externalId: "TEST-002" };
     expect((await call("POST", path, input)).status).toBe(422);
-    await rechnungen.setQuoteDecision(actor, quote.id, "angenommen");
+    await annehmen(quote.id, "2027-01-03T09:00:00+01:00");
+    const early = await call("POST", path, input);
+    expect(early.status).toBe(422);
+    expect((await early.json()).error.message).toBe("Das Belegdatum liegt vor der Annahme des Angebots am 03.01.2027. Wähle den Tag der Annahme oder später.");
+    await annehmen(quote.id, "2027-01-02T09:00:00+01:00");
     const preview = await rechnungen.confirmationQuotePreview(quote.id);
     const created = await call("POST", path, input);
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject({ quoteId: quote.id, number: "AB-2027-001", net: 5000, gross: 5950 });
-    await rechnungen.setQuoteDecision(actor, quote.id, "angenommen", [2]);
+    await annehmen(quote.id, "2027-01-02T09:00:00+01:00", [2]);
     await expect(
       rechnungen.createOrderConfirmation(actor, { quoteId: quote.id }, "2027-01-02", {
         id: crypto.randomUUID(),
@@ -149,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
       groupedNumbering: true,
     });
     const quote = await rechnungen.finalizeQuote(actor, draft.id);
-    await rechnungen.setQuoteDecision(actor, quote.id, "angenommen");
+    await annehmen(quote.id, "2028-01-01T09:00:00+01:00");
     const { confirmation } = await rechnungen.createOrderConfirmation(actor, { quoteId: quote.id }, "2028-01-02", { id: crypto.randomUUID() });
     const [row] = await sql`select document from order_confirmations where id = ${confirmation.id}`;
     expect(row!.document).toMatchObject({ deliveryAddress: lager, groupedNumbering: true, quoteReference: { number: quote.number } });

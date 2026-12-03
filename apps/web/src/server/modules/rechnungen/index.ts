@@ -32,6 +32,7 @@ export {
   listOrderConfirmations,
   loadOrderConfirmationPdf,
   orderConfirmationInputSchema,
+  orderConfirmationsForQuote,
 } from "./order-confirmations.ts";
 export { footerPreview } from "./fuss-vorschau.ts";
 export { runDueBaseRate } from "./base-rate-job.ts";
