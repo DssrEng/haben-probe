@@ -1,4 +1,4 @@
-import { averageRateLabel, formatDecimal, formatEuro, formatTaxRate, isCustomRate, parseEuro, type BasisPoints, type Cents } from "@haben/core";
+import { averageRateLabel, distribute, formatDecimal, formatEuro, formatTaxRate, isCustomRate, parseEuro, type BasisPoints, type Cents } from "@haben/core";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
 import { VorsteuerAnteil, zeilenAnteil } from "../../../components/VorsteuerAnteil.tsx";
@@ -237,12 +237,15 @@ function RestBox({ f }: { f: DocumentFormState }) {
 
 /** Vorschau der Vorsteuer mit Anteil je Satz; die Vorsteuer unbestätigter eigener Sätze steht als „Noch nicht abziehbar“ */
 export function InputTaxPreview({ f }: { f: DocumentFormState }) {
-  const { vorsteuerBeleg, category, touch, setVorsteuerAnteil, vorsteuerAnteile, setVorsteuerAnteile, setDirty, parsed, foreign, euroRows } = f;
+  const { vorsteuerBeleg, category, touch, setVorsteuerAnteil, vorsteuerAnteile, setVorsteuerAnteile, setDirty, parsed, entnahmen } = f;
+  const betrieb = betrieblichJeSatz(f);
   return (
     <VorsteuerAnteil
       {...vorsteuerBeleg}
-      // Ein Privatanteil steht als Position, nicht als Prozent am Beleg (#1975)
-      privateShare={0}
+      // Ein Privatanteil steht als Position, nicht als Prozent am Beleg (#1975): Die Zeilen sind schon ohne Entnahmen; ein
+      // ungültiger Anteil lässt keine Vorschau zu (#1221)
+      privateShare={entnahmen === null ? null : 0}
+      ohneEntnahmen={entnahmen !== null && entnahmen.size > 0}
       asset={category === "anlage"}
       importVat={category === "einfuhrumsatzsteuer"}
       onChange={touch(setVorsteuerAnteil)}
@@ -261,11 +264,29 @@ export function InputTaxPreview({ f }: { f: DocumentFormState }) {
         key: p.taxRate,
         taxRate: p.taxRate,
         vorsteuerAnteil: vorsteuerAnteile[p.taxRate] ?? "",
-        net: foreign ? (euroRows?.[index]?.net ?? null) : p.net,
-        tax: foreign ? (euroRows?.[index]?.tax ?? null) : p.tax,
+        net: betrieb[index]?.net ?? null,
+        tax: betrieb[index]?.tax ?? null,
       }))}
     />
   );
+}
+
+/**
+ * Netto und Steuer je Satz ohne die Entnahmen, in Euro. Bei Fremdwährung teilt Haben die Euro-Beträge des Satzes nach dem
+ * Netto laut Beleg wie der Server (inEuro, allocateSplitTax); ohne Kurs gibt es keine Vorschau
+ */
+function betrieblichJeSatz(f: DocumentFormState): ({ net: Cents; tax: Cents } | null)[] {
+  const { parsed, foreign, euroRows, entnahmen } = f;
+  return parsed.map((p, index) => {
+    const privat = entnahmen?.get(p.taxRate) ?? { net: 0, tax: 0 };
+    if (!foreign) return { net: p.net - privat.net, tax: p.tax - privat.tax };
+    const euro = euroRows?.[index];
+    if (!euro) return null;
+    if (privat.net === 0 || p.net === 0) return { net: euro.net, tax: euro.tax };
+    const [, privatNetto] = distribute(euro.net, [p.net - privat.net, privat.net]);
+    const [, privatSteuer] = distribute(euro.tax, [euro.net - privatNetto!, privatNetto!]);
+    return { net: euro.net - privatNetto!, tax: euro.tax - privatSteuer! };
+  });
 }
 
 /** Gilt der Haken § 24 dem eigenen Satz, der jetzt im Beleg steht? */

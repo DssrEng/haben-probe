@@ -16,6 +16,7 @@ import {
   wechsleBasis,
   type PositionState,
 } from "./-beleg-positionen.ts";
+import { neuerAnteil } from "./-beleg-privatanteil.ts";
 
 // Beispiel aus dem Entwurf (#1975): Funknetz-Rechnung über 45,90 €, drei Positionen zu 19 %
 const gespeichert = [
@@ -32,7 +33,7 @@ describe("Positionen des Belegformulars (#1975)", () => {
       ["9,90", 832],
       ["1,01", 85],
     ]);
-    expect(positionenFuerSpeichern(p).map((x) => x.net)).toEqual([2_940, 832, 85]);
+    expect(positionenFuerSpeichern(p, "brutto").map((x) => x.net)).toEqual([2_940, 832, 85]);
   });
 
   it("rechnet aus dem Brutto das Netto; ein anderer Satz behält das Brutto", () => {
@@ -131,43 +132,48 @@ describe("Positionen des Belegformulars (#1975)", () => {
     expect(restZumBeleg(saetzeDerPositionen([...wechsleBasis(p, "netto"), festNetto], steuer, "netto"), "45,90", false)).toBe(0);
   });
 
-  it("speichert ohne leere Zeilen, mit Verweis des Anteils auf den Platz seiner Position", () => {
+  it("speichert ohne leere Zeilen; eine Position mit „davon privat“ geht als Rest und Entnahme mit Verweis", () => {
     const [tarif] = positionenAusDetail(gespeichert.slice(0, 1), [], false, "brutto");
-    const anteil: PositionState = { ...neuePosition([], 1900, "14,00"), category: "privatentnahme", parentKey: tarif!.key, tax: 224 };
+    const anteil = neuerAnteil(tarif!.key, 99, "40");
     const leer = neuePosition([tarif!], 1900);
-    const liste = positionenFuerSpeichern([leer, tarif!, anteil]);
-    expect(liste.map((x) => [x.category, x.parentId, x.tax])).toEqual([
-      ["telefon", null, null],
-      ["privatentnahme", 1, 224],
+    const liste = positionenFuerSpeichern([leer, tarif!, anteil], "brutto");
+    // 34,99 € zu 40 %: 14,00 € privat (11,76 € + 2,24 €), betrieblich bleiben 17,64 € netto (#2303)
+    expect(liste.map((x) => [x.category, x.net, x.tax, x.parentId])).toEqual([
+      ["telefon", 1_764, null, null],
+      ["privatentnahme", 1_176, 224, 1],
     ]);
   });
 
-  it("Fremdwährung: das Netto laut Beleg, ohne eigene Steuer des Anteils", () => {
+  it("Fremdwährung: das Netto laut Beleg, die Entnahme als Unterzeile mit Prozentsatz", () => {
     const p = positionenAusDetail(
       [
-        { category: "software", ownAccountId: null, description: "Lizenz", taxRate: 0, net: 9_000, tax: 0, originalNet: 10_000 },
+        { category: "software", ownAccountId: null, description: "Lizenz", taxRate: 0, net: 8_100, tax: 0, originalNet: 9_000 },
         { category: "privatentnahme", ownAccountId: null, description: "", taxRate: 0, net: 900, tax: 0, originalNet: 1_000, parentId: 1 },
       ],
       [],
       true,
       "netto",
     );
-    expect(p.map((x) => [x.betrag, x.net, x.tax, x.parentKey === p[0]!.key])).toEqual([
-      ["100,00", 10_000, null, false],
-      ["10,00", 1_000, null, true],
+    expect(p.map((x) => [x.betrag, x.net, x.prozent, x.fest, x.parentKey === p[0]!.key])).toEqual([
+      ["100,00", 10_000, "", null, false],
+      ["", 0, "10", { net: 1_000, tax: null }, true],
+    ]);
+    expect(positionenFuerSpeichern(p, "netto").map((x) => [x.category, x.net, x.parentId])).toEqual([
+      ["software", 9_000, null],
+      ["privatentnahme", 1_000, 1],
     ]);
   });
 
   it("gibt das eigene Konto je Position weiter, leer als null", () => {
     const [a, b] = positionenAusDetail(gespeichert.slice(0, 2), [], false, "netto");
-    expect(positionenFuerSpeichern([{ ...a!, ownAccountId: "konto-a" }, b!]).map((x) => x.ownAccountId)).toEqual(["konto-a", null]);
+    expect(positionenFuerSpeichern([{ ...a!, ownAccountId: "konto-a" }, b!], "netto").map((x) => x.ownAccountId)).toEqual(["konto-a", null]);
   });
 
   it("Kostenstellen je Position: geladen, an die neue Position weitergegeben und gespeichert (#313)", () => {
     const [a] = positionenAusDetail([{ ...gespeichert[0]!, kost1Id: "kst-1" }], [], false, "brutto");
     expect(a).toMatchObject({ kost1Id: "kst-1", kost2Id: "" });
     expect(neuePosition([a!], 1900)).toMatchObject({ kost1Id: "kst-1" });
-    expect(positionenFuerSpeichern([a!]).map((p) => [p.kost1Id, p.kost2Id])).toEqual([["kst-1", null]]);
+    expect(positionenFuerSpeichern([a!], "brutto").map((p) => [p.kost1Id, p.kost2Id])).toEqual([["kst-1", null]]);
   });
 
   describe("Neu geöffnet (Review #2463)", () => {
@@ -333,7 +339,7 @@ describe("Ganz privat aus Position mit Anteil nach dem Neuöffnen (TDD-Review #2
     ).toEqual([]);
     const ganz = aenderePositionen(geladen, geladen[0]!.key, { category: "privatentnahme" }, "brutto");
     const [satz] = saetzeDerPositionen(ganz, {}, "brutto")!;
-    const [p] = positionenFuerSpeichern(ganz);
+    const [p] = positionenFuerSpeichern(ganz, "brutto");
     // Gespeichert, wie der Server es aus `positions` und `amounts` macht: die Steuer des Satzes trägt die eine Position
     const gespeichertGanz = [
       { category: p!.category, ownAccountId: null, description: p!.description, taxRate: 1900, net: p!.net, tax: satz!.tax, originalNet: null },

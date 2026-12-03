@@ -1314,6 +1314,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .split-menu a[role="menuitem"] { box-sizing: border-box; text-decoration: none; }
 .split-menu [role="menuitem"] > svg { flex-shrink: 0; color: var(--muted); }
 .split-menu-text { display: flex; flex-direction: column; gap: 2px; }
+.split-menu [role="menuitem"]:disabled { color: var(--muted); cursor: default; }
+.split-menu [role="menuitem"]:disabled:hover { background: none; }
 .split-menu-trenner { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 /* Position: Art.-Nr. und Bezeichnung, darunter der Text, dann die Zahlen in festen Spalten unter der Kopfzeile.
    Die Spalte der Knöpfe hat eine feste Breite, damit Kopfzeile (ohne Knöpfe) und Positionen dieselben Spalten haben. */
@@ -1555,8 +1557,24 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-satz > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Die Liste der Kategorien braucht mehr Breite als die Spalte, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
 .position-kategorie .combobox-popup { min-width: 280px; }
+/* Unterzeile „davon privat“ (#1975): eingerückt unter ihrer Position, Prozentfeld (96 px) rechts in der Spalte der
+   Beschreibung, die Entnahme in der Spalte des Betrags, „wie oben“ beim Satz. Die Linie in --line zeigt die Zugehörigkeit,
+   keine Markierung */
 .position-anteil { align-items: center; min-height: var(--control-h); }
-.position-anteil > .position-kategorie { padding-left: 24px; }
+.position-anteil > .position-kategorie { padding-left: 24px; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.anteil-name > .small { white-space: nowrap; }
+.anteil-mitte { display: flex; justify-content: flex-end; min-width: 0; }
+.prozent-feld { position: relative; flex: 0 0 96px; }
+.prozent-feld > input { width: 100%; padding-right: 28px; }
+.prozent-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.anteil-betrag { padding: 0 12px; font-variant-numeric: tabular-nums; }
+/* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */
+.position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px var(--position-einzug); padding: 4px 0 4px 24px; }
+.positionen:not(.mit-griff) .position-vorschlag { margin-left: 0; }
+.position-vorschlag > svg { flex-shrink: 0; color: var(--muted); }
+.position-vorschlag-text { flex: 1 1 160px; }
+.position-vorschlag-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.position-vorschlag-knoepfe > .btn { white-space: nowrap; }
 .positionen .sortable-block > .field { margin: 4px 0 8px var(--position-einzug); max-width: 360px; }
 .position-meldungen, .position-hinweis { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px var(--position-einzug); }
 .positionen:not(.mit-griff) .position-meldungen, .positionen:not(.mit-griff) .position-hinweis, .positionen:not(.mit-griff) .sortable-block > .field { margin-left: 0; }
@@ -1601,6 +1619,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .positionen:not(.mit-griff) .position-row { margin-left: -8px; }
   .position-row > *, .position-row > * + *, .mit-kost .position-row > * + * { margin-left: 0; }
   .position-kost.leer { display: none; }
+  /* „davon privat“ in zwei Zeilen: Name und Kreuz, darunter Prozent und Entnahme; „wie oben“ entfällt */
+  .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text betrag betrag"; }
+  .position-anteil > .position-satz { display: none; }
 }
 /* Am Handy mit Touch ist der Griff 44 px breit (--control-h); seine Spalte wächst mit, sonst ragt er ins Feld Kategorie */
 @media (pointer: coarse) {

@@ -213,7 +213,7 @@ Haben prüft die Antwort und zeigt Auffälligkeiten als Hinweis am Beleg:
 - Beim eigenen Modell: Das PDF hatte mehr Seiten als ausgelesen wurden; mit `EXTRACTION_INPUT=text` auch Seiten ohne Text und ein gekürzter Text.
 - Die erkannten Zeilen ergeben je Steuersatz nicht die Summe des Belegs, oder eine Zeile nennt einen Steuersatz, den der Beleg gar nicht ausweist: Dann bleiben die Zeilen weg, es gilt die Summe je Steuersatz, und der Hinweis nennt den Grund.
 
-Die erkannten Zeilen werden zu den **Positionen** des Belegs: eine Position je Zeile mit ihrer Beschreibung, statt einer Position je Steuersatz. Der Privatanteil aus den Firmendaten (etwa Telefon 40 %) wird je Steuersatz von der Summe abgezogen und als eigene Position `privatentnahme` geführt, sodass die Positionen zusammen genau die Beträge des Belegs ergeben. Lässt der Beleg keine Zeilen erkennen, bleibt es bei einer Position je Steuersatz mit leerer Beschreibung. Im Formular steht jede Zeile unter **Positionen** mit ihrer Beschreibung.
+Die erkannten Zeilen werden zu den **Positionen** des Belegs: eine Position je Zeile mit ihrer Beschreibung, statt einer Position je Steuersatz. Der Privatanteil aus den Firmendaten (etwa Telefon 40 %) wird je Zeile vom Brutto abgespalten und steht im Formular als **davon privat** unter ihr, sodass die Positionen zusammen genau die Beträge des Belegs ergeben. Lässt der Beleg keine Zeilen erkennen, bleibt es bei einer Position je Steuersatz mit leerer Beschreibung. Im Formular steht jede Zeile unter **Positionen** mit ihrer Beschreibung.
 
 Die KI bucht nie selbst. Jeder ausgelesene Beleg bleibt im Status „Zu prüfen“, bis du ihn mit **Buchen** bestätigst. Mit **Mit KI neu auslesen** im Menü **⋯** kannst du die Auslesung wiederholen, solange der Beleg nicht gebucht ist; dabei werden die Felder und die Positionen überschrieben. Fehler (ungültiger Schlüssel, Auslastung, keine Verbindung, Zeitüberschreitung, unbekanntes Modell, Antwort im falschen Format, abgelehnte Auslesung, Anfrage über der Grenze) stehen am Beleg, der dann den Status „Prüfen“ trägt.
 
@@ -396,7 +396,7 @@ Ohne Vorsteuerabzug (etwa als Kleinunternehmer oder mit steuerfreien Umsätzen: 
 
 ## Privatanteil
 
-Den Privatanteil gibt es nur im Einzelunternehmen; bei einer GmbH oder UG fehlt das Feld (siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)). Wird etwas auch privat genutzt, etwa der Handy- oder Internetvertrag, trägst du unter den Beträgen den **Privatanteil in %** ein. Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine Entnahme:
+Den Privatanteil gibt es nur im Einzelunternehmen; bei einer GmbH oder UG fehlt er (siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)). Wird etwas auch privat genutzt, etwa der Handy- oder Internetvertrag, wählst du im Menü **⋯** der Position **Privatanteil abspalten**. Darunter steht dann die Zeile **davon privat** mit dem Prozentsatz, dem privaten Betrag und dem, was betrieblich bleibt; das Kreuz entfernt sie wieder. Jede Position hat höchstens einen Privatanteil, sein Satz ist der der Position. Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine Entnahme:
 
 ```
 4920 Telefon             32,00
@@ -406,7 +406,9 @@ Den Privatanteil gibt es nur im Einzelunternehmen; bei einer GmbH oder UG fehlt 
 
 [Ohne Vorsteuerabzug](#ohne-vorsteuerabzug) wird der betriebliche Teil samt Steuer Ausgabe, im Beispiel 38,08 €.
 
-Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Sie werden beim Wählen der Kategorie und beim Auslesen übernommen. Gespeichert wird der Privatanteil je Steuersatz als Position **Privatentnahme** mit dem privaten Teil von Netto und Steuer, ohne Prozentsatz ([Entscheidung](adr/belege-positionen.md)). Gerundet werden der Anteil am Brutto und der Anteil an der Steuer je kaufmännisch, das Netto der Entnahme ist der Rest ([Entscheidung](adr/privatanteil-rundung.md)). 40 % von 34,99 € mit 5,59 € Steuer sind 14,00 € Entnahme mit 2,24 € Steuer; abziehbar bleiben 3,35 €. Festgeschriebene Belege mit Privatanteil am Beleg rechnen weiter wie gebucht. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
+Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor („Telefon nutzt man oft auch privat, laut Firmendaten zu 40 %.“): **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag für diese Position aus. **Position hinzufügen** übernimmt Kategorie und Privatanteil der Position davor. Beim Auslesen gilt die Vorgabe gleich, für jede erkannte Zeile einzeln.
+
+Gespeichert wird der Privatanteil als Position **Privatentnahme** mit dem privaten Teil von Netto und Steuer und einem Verweis auf ihre Position, ohne Prozentsatz ([Entscheidung](adr/belege-positionen.md)); beim Öffnen rechnet Haben den Prozentsatz daraus zurück. Ergibt eine gespeicherte Entnahme keinen ganzen Prozentsatz, bleibt das Feld leer und ihr Betrag stehen, bis du einen Prozentsatz einträgst. Gerundet werden der Anteil am Brutto und der Anteil an der Steuer je kaufmännisch, das Netto der Entnahme ist der Rest ([Entscheidung](adr/privatanteil-rundung.md)). 40 % von 34,99 € mit 5,59 € Steuer sind 14,00 € Entnahme mit 2,24 € Steuer; abziehbar bleiben 3,35 €. Festgeschriebene Belege mit Privatanteil am Beleg rechnen weiter wie gebucht. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
 
 ## Belege aus dem Ausland
 

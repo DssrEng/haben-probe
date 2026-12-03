@@ -232,6 +232,80 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await page.waitForURL(/\/belege$/);
 });
 
+test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vor, „Position hinzufügen“ übernimmt sie (#2274)", async ({ browser }) => {
+  const vorgabe = async (anteil: string) => {
+    await go("/einstellungen");
+    const firma = page.getByRole("form", { name: "Firmendaten" });
+    // Der Abschnitt ist nach dem Laden zu (#1253)
+    await firma.getByRole("heading", { name: "Privatanteile", exact: true }).click();
+    await firma.getByLabel("Privatanteil Telefon in %").fill(anteil);
+    await firma.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  };
+  await vorgabe("20");
+  try {
+    await go("/belege");
+    await page
+      .locator("input[type=file][multiple]")
+      .setInputFiles([{ name: "privatanteil.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Funknetz Mobil GmbH") }]);
+    await expect(page.getByText("privatanteil.jpg: abgelegt.")).toBeVisible();
+    await page
+      .getByRole("link", { name: /privatanteil\.jpg/ })
+      .first()
+      .click();
+    await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+    await page.waitForLoadState("networkidle");
+    const karte = positionsKarte(page);
+    const kategorie = kategorieFeld(page);
+    const vorschlag = karte.getByRole("group", { name: /^Vorschlag Privatanteil/ });
+    const privat = karte.getByLabel("Privatanteil Position 1 in Prozent", { exact: true });
+    // Bürobedarf hat keine Vorgabe, Telefon eine: Haben schlägt sie vor, eingetragen ist sie damit noch nicht
+    await waehleKategorie(kategorie, "buero");
+    await expect(vorschlag).toHaveCount(0);
+    await waehleKategorie(kategorie, "telefon");
+    await expect(vorschlag).toContainText("Telefon nutzt man oft auch privat, laut Firmendaten zu 20 %.");
+    await expect(privat).toHaveCount(0);
+    // „Nur betrieblich“ blendet den Vorschlag für diese Position aus; dieselbe Kategorie noch einmal bringt ihn nicht zurück
+    await vorschlag.getByRole("button", { name: "Nur betrieblich", exact: true }).click();
+    await expect(vorschlag).toHaveCount(0);
+    await expect(bruttoFeld(page)).toBeFocused();
+    await waehleKategorie(kategorie, "telefon");
+    await expect(vorschlag).toHaveCount(0);
+    // Eine andere Kategorie und zurück schlägt wieder vor; angenommen steht „davon privat“ mit 20 % unter der Position
+    await waehleKategorie(kategorie, "buero");
+    await waehleKategorie(kategorie, "telefon");
+    await vorschlag.getByRole("button", { name: "Privatanteil 20 %", exact: true }).click();
+    await expect(privat).toHaveValue("20");
+    await expect(privat).toBeFocused();
+    await bruttoFeld(page).fill("34,99");
+    // 20 % von 34,99 € sind 7,00 € (6,998 kaufmännisch gerundet)
+    await expect(karte.getByLabel("Privatanteil Position 1 brutto", { exact: true })).toHaveText("7,00");
+    // Abspalten geht nur einmal: Im Menü ist der Punkt gesperrt und sagt warum
+    await karte.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: /^Privatanteil abspalten/ })).toBeDisabled();
+    await expect(page.getByRole("menuitem", { name: /^Privatanteil abspalten/ })).toContainText("Steht schon als Zeile darunter");
+    await page.keyboard.press("Escape");
+    // „Position hinzufügen“ übernimmt Kategorie und Privatanteil der vorigen Position (Wunsch aus #2275)
+    await positionHinzufuegen(page);
+    await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("telefon"));
+    await expect(karte.getByLabel("Privatanteil Position 2 in Prozent", { exact: true })).toHaveValue("20");
+    // Das Kreuz entfernt nur den Privatanteil; der Fokus geht auf das Menü der Position, dort lässt er sich wieder abspalten
+    await karte.getByRole("button", { name: "Privatanteil Position 1 entfernen", exact: true }).click();
+    await expect(privat).toHaveCount(0);
+    await expect(karte.getByRole("button", { name: "Mehr zu Position 1", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
+    await expect(privat).toHaveValue("20");
+    // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
+    await belegLoeschen(page);
+    await page.waitForURL(/\/belege$/);
+  } finally {
+    // Die folgenden Tests rechnen ohne Vorgabe
+    await vorgabe("");
+  }
+});
+
 test("Beleg prüfen: Ein geleertes Kategoriefeld gilt sofort als leer, auch wenn Enter vor dem Verlassen speichert", async ({ browser }) => {
   await go("/belege");
   await page
