@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SevdeskApiError, SevdeskClient } from "./client.ts";
+import { blaettern } from "./seiten.ts";
 
 /*
  * Blättern bei gleichem Sortierwert: sevDesk sortiert Listen wie GET /Voucher nach Datum und reicht bei gleichem Datum
@@ -156,5 +157,16 @@ describe("SevdeskClient: Seiten bei gleichem Sortierwert", () => {
       fetch: (async () => json({ objects: [{ id: "1" }, { id: "2" }], total: "abc" })) as typeof fetch,
     });
     expect(await ids(vollstaendig.vouchers())).toEqual(["1", "2"]);
+  });
+
+  it("bricht bei dauerhaft vollen Seiten nach maxPages ab", async () => {
+    let aufrufe = 0;
+    const seite = async ({ offset }: Record<string, string>) => {
+      aufrufe += 1;
+      const start = Number(offset);
+      return { objects: [{ id: String(start + 1) }, { id: String(start + 2) }], total: null };
+    };
+    await expect(ids(blaettern("/Voucher", seite, { pageSize: 2, maxPages: 2 }))).rejects.toThrow(/Zu viele Seiten bei \/Voucher/);
+    expect(aufrufe).toBe(2);
   });
 });
