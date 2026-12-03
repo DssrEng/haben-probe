@@ -88,37 +88,14 @@ export function PrivatVorschlag({ f, data, p }: { f: DocumentFormState; data: De
 }
 
 /**
- * Zeile eines Privatanteils. Mit Verweis die Unterzeile „davon privat“: Prozentfeld, Entnahme, betrieblicher Rest, „wie
- * oben“ beim Satz und das Kreuz zum Entfernen. Ohne Verweis (Altbestand, der sich keiner Position zuordnen ließ) steht der
- * gespeicherte Betrag da und lässt sich nur entfernen.
+ * Unterzeile „davon privat“ einer Position: Prozentfeld, Entnahme, betrieblicher Rest, „wie oben“ beim Satz und das Kreuz
+ * zum Entfernen. Eine Entnahme ohne Verweis ist eine gewöhnliche Position mit der Kategorie Privatentnahme.
  */
 export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState; p: PositionState; nummer: number; entfernen: () => void }) {
   const { readOnly, error, updatePosition, positionen } = f;
   const basis = f.reverseCharge ? "netto" : f.basis;
   const position = positionVon(positionen, p);
-  if (!position) {
-    return (
-      <div className="position-row position-anteil" data-position={p.key}>
-        <div className="position-griff" />
-        <div className="position-kategorie">Privatanteil</div>
-        <div className="position-text small muted">{p.description}</div>
-        <div className="position-betrag num">{p.betrag}</div>
-        <div className="position-satz small muted" />
-        <div className="position-aktionen">
-          {!readOnly && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon btn-danger"
-              aria-label={`Privatanteil nach Position ${nummer} entfernen`}
-              onClick={entfernen}
-            >
-              <Icon name="trash" size={16} />
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
+  if (!position) return null;
   const id = `position-privat-${p.key}`;
   const fehler = error(id);
   const privat = entnahme(position, p, basis);
