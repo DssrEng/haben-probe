@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /*
  * Rechnungsentwurf aus einem Angebot über die REST-API (#2432): derselbe Weg wie „Rechnung aus Angebot“ in Haben, dazu
@@ -204,5 +205,29 @@ describe.skipIf(!testDatabaseUrl)("REST-API POST /angebote/{id}/rechnung (Postgr
     expect((await response.json()).error.message).toContain("200 Positionen");
     expect((await rechnungen.getQuote(quote.id))!.quote).toMatchObject({ invoiceId: null });
     expect((await call(entwuerfe, `/angebote/${quote.id}/rechnung`, { lines: lines.slice(1) })).status).toBe(201);
+  });
+
+  it("lehnt die Rechnung über alles ab, wenn es schon festgeschriebene Abschläge gibt, wie die Oberfläche", async () => {
+    const quote = await finalQuote();
+    const created = await rechnungen.quoteToInvoice(actor, quote.id, "2026-10-05", "abschlag");
+    const { invoice, lines } = (await rechnungen.getInvoice(created.id))!;
+    await rechnungen.updateDraft(actor, invoice.id, {
+      contactId: invoice.contactId,
+      issueDate: invoice.issueDate,
+      serviceFrom: invoice.serviceFrom,
+      serviceTo: invoice.serviceTo,
+      paymentTermDays: invoice.paymentTermDays,
+      format: invoice.format,
+      note: invoice.note,
+      variant: "abschlag",
+      quoteId: invoice.quoteId,
+      lines: lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: "Psch." as const, unitPrice: 30_000, taxRate: 1900 as const })),
+    });
+    await rechnungen.finalizeInvoice(actor, invoice.id, kleinunternehmerStand);
+
+    const response = await call(entwuerfe, `/angebote/${quote.id}/rechnung`, {});
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.message).toContain("Schlussrechnung");
+    expect((await rechnungen.getQuote(quote.id))!.quote).toMatchObject({ invoiceId: null });
   });
 });
