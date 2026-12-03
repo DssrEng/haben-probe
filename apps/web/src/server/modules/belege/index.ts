@@ -78,6 +78,7 @@ export {
   einliefernAusgang,
   listOutgoing,
   markOutgoingAdopted,
+  outgoingBySha256,
   outgoingEntry,
   outgoingFile,
   type OutgoingRow,

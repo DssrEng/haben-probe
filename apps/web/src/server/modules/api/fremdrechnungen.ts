@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { documentFileProblem, einliefernAusgang, outgoingEntry, type OutgoingRow } from "../belege/index.ts";
+import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, type OutgoingRow } from "../belege/index.ts";
 import { foreignDeliveryCheck, foreignInvoiceAngabenSchema, getInvoice } from "../rechnungen/index.ts";
-import { loadFile, sniff } from "../../storage.ts";
+import { loadFile, sha256Of, sniff } from "../../storage.ts";
 import { fail, fileProblemFailure, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import type { ApiRoute } from "./routes.ts";
 import { requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
@@ -61,8 +61,10 @@ export const externalInvoiceSchema = z
 
 type Out = z.output<typeof externalInvoiceSchema>;
 
-/** Stand eines Eintrags: nach dem Übernehmen aus der Rechnung, sonst aus der Datei wie im Formular */
-async function entryOut(row: OutgoingRow, baseUrl: string, file?: Uint8Array): Promise<Out> {
+type Check = Awaited<ReturnType<typeof foreignDeliveryCheck>>;
+
+/** Stand eines Eintrags: nach dem Übernehmen aus der Rechnung, sonst aus der Datei wie im Formular (`check`: schon gelesen) */
+async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promise<Out> {
   const base = { id: row.id, status: row.status, filename: row.filename, herkunft: row.herkunft, createdAt: row.createdAt.toISOString() };
   const adopted = row.invoiceId ? await getInvoice(row.invoiceId) : null;
   if (adopted) {
@@ -76,8 +78,9 @@ async function entryOut(row: OutgoingRow, baseUrl: string, file?: Uint8Array): P
       url: `${baseUrl}/rechnungen/${adopted.invoice.id}`,
     };
   }
-  const bytes = file ?? new Uint8Array(await loadFile(row.sha256));
-  const { art, proposal } = await foreignDeliveryCheck({ bytes, filename: row.filename, mimeType: row.mimeType }, row.angaben ?? null);
+  const { art, proposal } =
+    check ??
+    (await foreignDeliveryCheck({ bytes: new Uint8Array(await loadFile(row.sha256)), filename: row.filename, mimeType: row.mimeType }, row.angaben ?? null));
   const cancels = proposal.cancels;
   return {
     ...base,
@@ -119,11 +122,15 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   const angaben = parseAngaben(input.data.angaben);
   if ("failure" in angaben) return angaben.failure;
 
+  // Dieselbe Datei noch einmal: der vorhandene Eintrag, wie er ist, gleich mit welchen Angaben
+  const vorhanden = await outgoingBySha256(sha256Of(file.bytes));
+  if (vorhanden) return ok(await entryOut(vorhanden, request.baseUrl), 200);
   const check = await foreignDeliveryCheck({ ...file, mimeType: "application/pdf" }, angaben.data);
   if (check.art === "storno" && angaben.data)
     return fail("unprocessable", "Ein Storno übernimmt Haben nur aus der E-Rechnung in der Datei; bitte ohne angaben einliefern.");
   const { row, duplicate } = await einliefernAusgang(request.actor, file, { tokenName: request.tokenName, angaben: angaben.data });
-  return ok(await entryOut(row, request.baseUrl, file.bytes), duplicate ? 200 : 201, duplicate ? {} : { Location: location(row.id) });
+  // Bei einem gleichzeitigen Duplikat gelten die Angaben des ersten Einlieferns, nicht die geprüften
+  return ok(await entryOut(row, request.baseUrl, duplicate ? undefined : check), duplicate ? 200 : 201, duplicate ? {} : { Location: location(row.id) });
 }
 
 async function getHandler(request: ApiRequest): Promise<ApiResult> {

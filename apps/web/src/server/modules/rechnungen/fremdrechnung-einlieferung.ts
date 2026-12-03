@@ -1,5 +1,4 @@
-import { readEInvoice } from "@haben/dokumente";
-import { foreignInvoiceProposal, type ForeignInvoiceProposal } from "./fremdrechnung.ts";
+import { proposalOfRead, readForeignFile, type ForeignInvoiceProposal } from "./fremdrechnung.ts";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
 
 /*
@@ -13,7 +12,7 @@ export async function foreignDeliveryCheck(
   file: { bytes: Uint8Array; filename: string; mimeType: string },
   angaben: Record<string, unknown> | null,
 ): Promise<{ art: ForeignDeliveryKind; proposal: ForeignInvoiceProposal }> {
-  const read = await readEInvoice(file).catch(() => null);
-  const art: ForeignDeliveryKind = !read ? "unbekannt" : isCancellation(read.invoice) ? "storno" : "rechnung";
-  return { art, proposal: await foreignInvoiceProposal(file, art === "storno" ? null : angaben) };
+  const read = await readForeignFile(file);
+  const art: ForeignDeliveryKind = !read || read === "unlesbar" ? "unbekannt" : isCancellation(read.invoice) ? "storno" : "rechnung";
+  return { art, proposal: await proposalOfRead(read, art === "storno" ? null : angaben) };
 }

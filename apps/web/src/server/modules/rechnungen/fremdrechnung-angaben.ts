@@ -48,13 +48,20 @@ const gilt = (feld: string, api: string, xml: string) =>
 type Taxes = ForeignInvoiceProposal["taxes"];
 const gleicheSteuer = (a: Taxes, b: Taxes) => a.length === b.length && a.every((x) => b.some((y) => y.rate === x.rate && y.net === x.net && y.tax === x.tax));
 
+const zeitraum = (von: string | null | undefined, bis: string | null | undefined) => `${von ? datum(von) : "–"} bis ${bis ? datum(bis) : "–"}`;
+
 /** Was an den Angaben von der E-Rechnung abweicht, als Hinweise; die E-Rechnung bleibt der Vorschlag */
-function abweichungen(xml: ForeignInvoiceProposal, angaben: ForeignInvoiceAngaben): string[] {
+function abweichungen(xml: ForeignInvoiceProposal, angaben: ForeignInvoiceAngaben, ohneFaelligkeit: boolean): string[] {
   const hinweise: string[] = [];
   if (angaben.number !== undefined && angaben.number !== xml.number) hinweise.push(gilt("Nummer", angaben.number, xml.number));
   if (angaben.issueDate !== undefined && angaben.issueDate !== xml.issueDate)
     hinweise.push(gilt("Rechnungsdatum", datum(angaben.issueDate), datum(xml.issueDate)));
-  if (angaben.dueDate !== undefined && angaben.dueDate !== xml.dueDate) hinweise.push(gilt("Fälligkeit", datum(angaben.dueDate), datum(xml.dueDate)));
+  if (!ohneFaelligkeit && angaben.dueDate !== undefined && angaben.dueDate !== xml.dueDate)
+    hinweise.push(gilt("Fälligkeit", datum(angaben.dueDate), datum(xml.dueDate)));
+  const mitZeitraum = xml.serviceFrom !== null || xml.serviceTo !== null;
+  const zeitraumAngaben = angaben.serviceFrom !== undefined || angaben.serviceTo !== undefined;
+  if (mitZeitraum && zeitraumAngaben && (angaben.serviceFrom !== xml.serviceFrom || angaben.serviceTo !== xml.serviceTo))
+    hinweise.push(gilt("Leistungszeitraum", zeitraum(angaben.serviceFrom, angaben.serviceTo), zeitraum(xml.serviceFrom, xml.serviceTo)));
   if (angaben.taxTreatment !== undefined && angaben.taxTreatment !== xml.taxTreatment)
     hinweise.push(gilt("Steuerbehandlung", `„${TAX_TREATMENTS[angaben.taxTreatment].label}“`, `„${TAX_TREATMENTS[xml.taxTreatment].label}“`));
   if (angaben.taxes !== undefined && !gleicheSteuer(angaben.taxes, xml.taxes))
@@ -64,15 +71,27 @@ function abweichungen(xml: ForeignInvoiceProposal, angaben: ForeignInvoiceAngabe
   return hinweise;
 }
 
-/** Der Vorschlag zum Übernehmen mit den Angaben aus der API: ohne E-Rechnung vorgefüllt, mit E-Rechnung nur Hinweise */
-export function mitAngaben(proposal: ForeignInvoiceProposal, angaben: ForeignInvoiceAngaben | null): ForeignInvoiceProposal {
+/**
+ * Der Vorschlag zum Übernehmen mit den Angaben aus der API: ohne E-Rechnung vorgefüllt, mit E-Rechnung gilt die Datei, und
+ * Abweichungen stehen als Hinweise da. Was die E-Rechnung nicht nennt, füllen die Angaben: die Fälligkeit (BT-9 ist nach
+ * EN 16931 optional; `ohneFaelligkeit`: Haben hat sie nur errechnet), den Leistungszeitraum (BT-72, BG-14), bei Soll
+ * entscheidend für den Monat der Steuer (§ 13 Abs. 1 Nr. 1 a UStG), und den Kunden, wenn keiner zur Datei passt.
+ */
+export function mitAngaben(
+  proposal: ForeignInvoiceProposal,
+  angaben: ForeignInvoiceAngaben | null,
+  { ohneFaelligkeit = false }: { ohneFaelligkeit?: boolean } = {},
+): ForeignInvoiceProposal {
   if (!angaben || proposal.cancels) return proposal;
   if (proposal.from !== null) {
+    const ohneZeitraum = proposal.serviceFrom === null && proposal.serviceTo === null;
     return {
       ...proposal,
-      // Den Kunden nennt eine E-Rechnung nur als Namen; passt er zu keinem Kontakt, hilft die Angabe aus dem Fremdsystem
+      dueDate: ohneFaelligkeit ? (angaben.dueDate ?? proposal.dueDate) : proposal.dueDate,
+      serviceFrom: ohneZeitraum ? (angaben.serviceFrom ?? null) : proposal.serviceFrom,
+      serviceTo: ohneZeitraum ? (angaben.serviceTo ?? null) : proposal.serviceTo,
       contactId: proposal.contactId ?? angaben.contactId ?? null,
-      warnings: [...proposal.warnings, ...abweichungen(proposal, angaben)],
+      warnings: [...proposal.warnings, ...abweichungen(proposal, angaben, ohneFaelligkeit)],
     };
   }
   return {

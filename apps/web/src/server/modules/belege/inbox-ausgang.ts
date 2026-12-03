@@ -25,8 +25,7 @@ async function ablegen(actor: string, file: { bytes: Uint8Array; filename: strin
   const type = sniff(file.bytes)!;
   if (type.kind !== "pdf") throw new DocumentError(`${file.filename}: Ausgangsrechnungen übernimmt Haben nur als PDF.`);
   const sha256 = sha256Of(file.bytes);
-  const vorhanden = async () => (await db.select().from(schema.inboxOutgoing).where(eq(schema.inboxOutgoing.sha256, sha256)))[0];
-  const known = await vorhanden();
+  const known = await outgoingBySha256(sha256);
   if (known) return { row: known, duplicate: true };
   await storeFile(file.bytes);
   const [inserted] = await withActor(actor, (tx) =>
@@ -45,7 +44,13 @@ async function ablegen(actor: string, file: { bytes: Uint8Array; filename: strin
       .returning(),
   );
   if (inserted) return { row: inserted, duplicate: false };
-  return { row: (await vorhanden())!, duplicate: true };
+  return { row: (await outgoingBySha256(sha256))!, duplicate: true };
+}
+
+/** Der Eintrag zu einer Datei, gleich in welchem Stand; je Datei gibt es höchstens einen */
+export async function outgoingBySha256(sha256: string): Promise<OutgoingRow | null> {
+  const [row] = await db.select().from(schema.inboxOutgoing).where(eq(schema.inboxOutgoing.sha256, sha256));
+  return row ?? null;
 }
 
 /** Legt einen Anhang aus dem Ordner für Ausgangsrechnungen des Postfachs als wartende Ausgangsrechnung ab */

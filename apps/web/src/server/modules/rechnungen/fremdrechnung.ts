@@ -251,11 +251,23 @@ export async function foreignInvoiceProposal(
   file: { bytes: Uint8Array; filename: string; mimeType: string },
   angaben: Record<string, unknown> | null = null,
 ): Promise<ForeignInvoiceProposal> {
-  const parsed = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
-  return mitAngaben(await proposalOfFile(file), parsed?.success ? parsed.data : null);
+  return proposalOfRead(await readForeignFile(file), angaben);
 }
 
-async function proposalOfFile(file: { bytes: Uint8Array; filename: string; mimeType: string }): Promise<ForeignInvoiceProposal> {
+/** Die E-Rechnung in der Datei: null ohne, „unlesbar“, wenn sie sich nicht lesen lässt */
+export type ForeignRead = Awaited<ReturnType<typeof readEInvoice>> | "unlesbar";
+
+export const readForeignFile = (file: { bytes: Uint8Array; filename: string; mimeType: string }): Promise<ForeignRead> =>
+  readEInvoice(file).catch(() => "unlesbar" as const);
+
+/** Wie foreignInvoiceProposal, mit der schon gelesenen E-Rechnung */
+export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null): Promise<ForeignInvoiceProposal> {
+  const parsed = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
+  const ohneFaelligkeit = read !== null && read !== "unlesbar" && !read.invoice.dueDate;
+  return mitAngaben(await proposalOfFile(read), parsed?.success ? parsed.data : null, { ohneFaelligkeit });
+}
+
+async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal> {
   const empty: ForeignInvoiceProposal = {
     from: null,
     number: "",
@@ -270,12 +282,7 @@ async function proposalOfFile(file: { bytes: Uint8Array; filename: string; mimeT
     warnings: [],
     cancels: null,
   };
-  let read: Awaited<ReturnType<typeof readEInvoice>> = null;
-  try {
-    read = await readEInvoice(file);
-  } catch {
-    return { ...empty, warnings: ["Die E-Rechnung in der Datei lässt sich nicht lesen; die Angaben bitte von Hand eintragen."] };
-  }
+  if (read === "unlesbar") return { ...empty, warnings: ["Die E-Rechnung in der Datei lässt sich nicht lesen; die Angaben bitte von Hand eintragen."] };
   if (!read) return { ...empty, warnings: ["Die Datei enthält keine E-Rechnung; die Angaben bitte von Hand eintragen."] };
   const { invoice, source } = read;
   const warnings: string[] = [];

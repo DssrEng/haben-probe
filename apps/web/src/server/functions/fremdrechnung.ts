@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { UserError } from "../errors.ts";
 import { authMiddleware } from "../middleware.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
@@ -55,9 +56,13 @@ function fileWithJson(data: unknown, feld: string): { file: File; parsed: unknow
 }
 
 /** Kommt die Datei aus dem Postfach, steht im Feld `postfach` der Eintrag, der danach als übernommen gilt */
+/** Der wartende Eintrag unter „Zu übernehmen“, aus dem die Datei kommt; ohne Eintrag null */
 function postfachOf(data: unknown): string | null {
   const postfach = (data as FormData).get("postfach");
-  return typeof postfach === "string" && postfach ? postfach : null;
+  if (postfach === null || postfach === "") return null;
+  const parsed = z.uuid().safeParse(postfach);
+  if (!parsed.success) throw new UserError("Unbekannter Eintrag unter „Zu übernehmen“.");
+  return parsed.data;
 }
 
 /** Der Eintrag im Postfach wird in derselben Transaktion erledigt, die bucht */
