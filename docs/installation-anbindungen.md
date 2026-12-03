@@ -209,7 +209,7 @@ Wie bei PayPal braucht der Abruf der Stripe-Umsätze keine Umgebungsvariable und
 ## Kontoabruf über Vivid
 
 1. Lege in Vivid Business unter **API › Add API token** einen Schlüssel mit den Rechten `accounts:read` und `transactions:read` an.
-2. Öffne in Haben **Geld › Verbindungen › Zahlungsdienstleister › Vivid Business**. Füge den Schlüssel ein, wähle bei Bedarf den Beginn des Abrufs und klicke **Verbinden**.
+2. Öffne in Haben **Geld › Verbindungen › Banken › Vivid Business**. Füge den Schlüssel ein, wähle bei Bedarf den Beginn des Abrufs und klicke **Verbinden**.
 
 Haben prüft den Schlüssel bei Vivid und speichert ihn verschlüsselt. Der Server benötigt HTTPS-Zugriff auf `api.prime.vivid.money`. Meldet Vivid einen abgelaufenen oder widerrufenen Schlüssel, steht der Fehler an der Verbindung. Einen neuen Schlüssel trägst du im selben Abschnitt ein. Abruf und Grenzen der API stehen unter [Abruf über Vivid](bank-vivid.md).
 
