@@ -153,7 +153,7 @@ export function positionenAusDetail(
 ): PositionState[] {
   const werte = nettoUndSteuer(positionen, saetze, fremd);
   const inBelegwaehrung = positionen.map((p, i) => ({ ...p, net: werte[i]!.net, tax: werte[i]!.tax }));
-  return zeilenAusGespeichert(inBelegwaehrung).flatMap(({ position: p, anteil }) => {
+  return zeilenAusGespeichert(inBelegwaehrung, fremd).flatMap(({ position: p, anteil }) => {
     const position: PositionState = {
       key: nextPositionKey(),
       category: (p.category ?? "") as ExpenseCategory | "",
@@ -190,13 +190,18 @@ export function abweichendeSteuer(
   ausBeleg: boolean,
 ): GespeicherterSatz[] {
   const werte = nettoUndSteuer(positionen, saetze, fremd);
+  // So, wie das Formular sie zeigt: eine Position samt „davon privat“ hat ihr ganzes Brutto (zeilenAusGespeichert)
+  const zeilen = zeilenAusGespeichert(
+    positionen.map((p, i) => ({ ...p, ...werte[i]! })),
+    fremd,
+  ).map((z) => z.position);
   return saetze.filter((a) => {
     if (ausBeleg) return true;
     const net = fremd ? (a.originalNet ?? 0) : a.net;
     const tax = fremd ? (a.originalTax ?? 0) : a.tax;
     if (tax === taxOf(net, a.taxRate)) return false;
-    const idx = positionen.flatMap((p, i) => (p.taxRate === a.taxRate ? [i] : []));
-    const ausBrutto = idx.length > 0 && idx.every((i) => nettoAus(werte[i]!.net + werte[i]!.tax, a.taxRate, "brutto") === werte[i]!.net);
+    const imSatz = zeilen.filter((p) => p.taxRate === a.taxRate);
+    const ausBrutto = imSatz.length > 0 && imSatz.every((p) => nettoAus(p.net + p.tax, a.taxRate, "brutto") === p.net);
     return !ausBrutto;
   });
 }

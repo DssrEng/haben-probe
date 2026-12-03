@@ -24,6 +24,16 @@ describe("privatanteilInProzent (#2274)", () => {
     expect(privatanteilInProzent({ net: 0, tax: 0 }, { net: 100, tax: 19 })).toBeNull();
   });
 
+  it("findet den Prozentsatz auch, wenn der Quotient am Brutto daneben liegt (58 + 11 Cent zu 40 %)", () => {
+    // 40 % nach B2: 0,28 € privat, davon 0,04 € Steuer; 0,28 / 0,69 sind gerundet 41 %
+    expect(privatanteilInProzent({ net: 58, tax: 11 }, { net: 24, tax: 4 })).toBe(40);
+  });
+
+  it("nurNetto: In Fremdwährung zählt das Netto, die Steuer verteilt Haben erst mit dem Kurs", () => {
+    expect(privatanteilInProzent({ net: 2_940, tax: 559 }, { net: 1_176, tax: 223 })).toBeNull();
+    expect(privatanteilInProzent({ net: 2_940, tax: 559 }, { net: 1_176, tax: 223 }, true)).toBe(40);
+  });
+
   it("rechnet eine Gutschrift gespiegelt zurück", () => {
     expect(privatanteilInProzent({ net: -2_940, tax: -559 }, { net: -1_176, tax: -224 })).toBe(40);
   });

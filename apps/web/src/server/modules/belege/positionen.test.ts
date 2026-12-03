@@ -593,6 +593,17 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
       expect(zurueck.anteile).toEqual([40, 40]);
     });
 
+    it("50 erkannte Zeilen mit Privatanteil ergeben 100 Positionen, die sich wieder speichern lassen (Review #2467)", async () => {
+      const { MAX_POSITIONEN, positionInputSchema } = await import("./splits.ts");
+      const zeilen = Array.from({ length: 50 }, (_, i) => ({ description: `Zeile ${i + 1}`, taxRate: 1900 as const, net: 1_000 }));
+      const ergebnis = positionenModul.positionenAusZeilen(zeilen, { ...altbeleg(40), category: "telefon" as const }, [
+        { taxRate: 1900 as const, net: 50_000, tax: 9_500 },
+      ]);
+      expect(ergebnis).toHaveLength(100);
+      const eingabe = ergebnis.map((p) => ({ ...p, parentId: p.parentId ?? null }));
+      expect(positionInputSchema.array().max(MAX_POSITIONEN).safeParse(eingabe).success).toBe(true);
+    });
+
     it("jede Entnahme gehört zu ihrer Zeile (parentId), auch bei mehreren Zeilen eines Satzes", () => {
       const ergebnis = positionenModul.positionenAusZeilen(
         [

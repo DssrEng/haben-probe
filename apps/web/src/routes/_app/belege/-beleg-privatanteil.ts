@@ -105,7 +105,16 @@ export function entnahmenJeSatz(
 ): Map<BasisPoints, NettoSteuer> | null {
   const summe = new Map<BasisPoints, NettoSteuer>();
   for (const anteil of positionen) {
-    if (anteil.parentKey === null) continue;
+    if (anteil.parentKey === null) {
+      // Eine Entnahme ohne Verweis (Altbestand) zählt mit ihren eigenen Beträgen
+      if (anteil.category !== PRIVATENTNAHME || !zaehlt(anteil)) continue;
+      const eigen = nettoSteuer(anteil, basis);
+      if (!eigen) return null;
+      const teil = { net: eigen.net, tax: anteil.tax ?? eigen.tax };
+      const bisher = summe.get(anteil.taxRate) ?? { net: 0, tax: 0 };
+      summe.set(anteil.taxRate, { net: bisher.net + teil.net, tax: bisher.tax + teil.tax });
+      continue;
+    }
     const position = positionVon(positionen, anteil);
     if (!position || !zaehlt(position)) continue;
     if (anteilFehler(position, anteil, basis)) return null;
@@ -130,11 +139,15 @@ type Formularzeile = { position: GespeichertePosition; anteil: { prozent: string
  * (R3); sonst bleiben sie eigene Zeilen. Ergebnis in der Reihenfolge der Formularzeilen: jede Unterzeile direkt unter
  * ihrer Position, auch wenn die Auslesung die Entnahmen ans Ende gesetzt hat.
  */
-export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]): Formularzeile[] {
+export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[], fremd = false): Formularzeile[] {
   const istEntnahme = (p: GespeichertePosition) => p.category === PRIVATENTNAHME;
   if (positionen.some((p) => istEntnahme(p) && !p.parentId)) {
     const r = privatanteileDerZeilen(positionen.map((p) => ({ ...p, category: (p.category ?? "") as ExpenseCategory })));
-    if (r.anteile.every((a) => a !== null)) {
+    // Nur wenn jede Entnahme eine Position bekommt: Hat ihr Satz keine, ginge sie sonst beim Speichern verloren
+    const summe = (liste: readonly NettoSteuer[]) => liste.reduce((s, x) => ({ net: s.net + x.net, tax: s.tax + x.tax }), { net: 0, tax: 0 });
+    const vorher = summe(positionen.filter(istEntnahme));
+    const verteilt = summe(r.privat);
+    if (r.anteile.every((a) => a !== null) && verteilt.net === vorher.net && verteilt.tax === vorher.tax) {
       const betrieb = positionen.filter((p) => !istEntnahme(p));
       return betrieb.map((p, i) => ({
         position: { ...p, net: r.zeilen[i]!.net, tax: r.zeilen[i]!.tax },
@@ -155,7 +168,8 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
     const e = anteilVonPlatz.has(i) ? positionen[anteilVonPlatz.get(i)!]! : undefined;
     if (!e) return [{ position: p, anteil: null }];
     const gesamt = { net: p.net + e.net, tax: p.tax + e.tax };
-    const prozent = privatanteilInProzent(gesamt, { net: e.net, tax: e.tax });
+    // In Fremdwährung verteilt Haben die Steuer des Satzes erst mit dem Kurs nach Netto; dort zählt nur das Netto
+    const prozent = privatanteilInProzent(gesamt, { net: e.net, tax: e.tax }, fremd);
     return [{ position: { ...p, ...gesamt }, anteil: { prozent: prozent ? String(prozent) : "", fest: { net: e.net, tax: e.tax } } }];
   });
 }
