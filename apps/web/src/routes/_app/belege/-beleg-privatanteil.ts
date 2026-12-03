@@ -87,7 +87,11 @@ export function anteilFehler(position: PositionState | undefined, anteil: Positi
   if (!position) return null;
   if (!privatanteilMoeglich(position.category)) return "Zu einer Anlage oder Einfuhrumsatzsteuer gibt es keinen Privatanteil. Entferne ihn.";
   if (anteil.fest) return null;
-  if (prozentWert(anteil.prozent) === null) return "Trag den Privatanteil als ganzen Prozentsatz von 1 bis 99 ein.";
+  if (prozentWert(anteil.prozent) === null) {
+    // 100 % ist keine Unterzeile: Die ganze Position ist dann eine Entnahme
+    if (anteil.prozent.replace("%", "").trim() === "100") return "Ganz privat? Entferne den Privatanteil und wähle als Kategorie Privatentnahme.";
+    return "Trag den Privatanteil als ganzen Prozentsatz von 1 bis 99 ein.";
+  }
   const gesamt = nettoSteuer(position, basis);
   // Ohne lesbaren Betrag meldet die Position selbst den Fehler
   if (gesamt === null || (gesamt.net === 0 && gesamt.tax === 0)) return null;
@@ -169,6 +173,11 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
     const e = anteilVonPlatz.has(i) ? positionen[anteilVonPlatz.get(i)!]! : undefined;
     if (!e) return [{ position: p, anteil: null }];
     const gesamt = { net: p.net + e.net, tax: p.tax + e.tax };
+    // 100 % privat (Auslesung und frühere Form ließen die Position mit 0,00 € stehen): eine Position Privatentnahme
+    if (p.net === 0 && p.tax === 0 && (p.originalNet ?? 0) === 0) {
+      const ganz = { ...p, ...gesamt, category: PRIVATENTNAHME, ownAccountId: null, kost1Id: null, kost2Id: null, originalNet: e.originalNet ?? p.originalNet };
+      return [{ position: ganz, anteil: null }];
+    }
     // In Fremdwährung verteilt Haben die Steuer des Satzes erst mit dem Kurs nach Netto; dort zählt nur das Netto
     const prozent = privatanteilInProzent(gesamt, { net: e.net, tax: e.tax }, fremd);
     return [{ position: { ...p, ...gesamt }, anteil: { prozent: prozent ? String(prozent) : "", fest: { net: e.net, tax: e.tax } } }];

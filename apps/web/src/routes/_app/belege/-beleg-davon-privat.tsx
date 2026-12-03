@@ -1,3 +1,4 @@
+import { ZellenName } from "./-beleg-positionen-zellen.tsx";
 import { formatDecimal, formatEuro, privatZulaessig, type Prozent } from "@haben/core";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
@@ -112,6 +113,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
           {restBetrag !== null && !fehler && <span className="small muted">betrieblich {mitWaehrung(f, restBetrag)}</span>}
         </div>
         <div className="position-text anteil-mitte">
+          <ZellenName>Prozent</ZellenName>
           <span className="prozent-feld">
             <input
               id={id}
@@ -129,9 +131,12 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
             <span aria-hidden="true">%</span>
           </span>
         </div>
-        <output className="position-betrag num anteil-betrag" aria-label={`Privatanteil Position ${nummer}${brutto ? " brutto" : " netto"}`}>
-          {privatBetrag !== null && !fehler ? formatDecimal(privatBetrag) : "–"}
-        </output>
+        <div className="position-betrag anteil-betrag">
+          <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
+          <output className="num" aria-label={`Privatanteil Position ${nummer}${brutto ? " brutto" : " netto"}`}>
+            {privatBetrag !== null && !fehler ? formatDecimal(privatBetrag) : "–"}
+          </output>
+        </div>
         <div className="position-satz small muted">wie oben</div>
         <div className="position-aktionen">
           {!readOnly && (

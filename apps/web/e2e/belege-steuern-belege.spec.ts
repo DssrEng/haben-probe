@@ -1610,6 +1610,9 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
             };
           });
         if (width !== 320) expect(hoehen, `Betrag und Satz ${name}`).toEqual({ namen: 0, felder: 0 });
+        // Auch die Unterzeile „davon privat“ nennt ihre Felder
+        const anteil = seite.locator(".position-anteil");
+        if ((await anteil.count()) > 0) await expect(anteil.first().getByText("Prozent", { exact: true })).toBeVisible();
       }
       // „Position hinzufügen“ fluchtet mit der Spalte Kategorie, nicht mit dem Griff
       expect(await knopfVersatz(seite), `Knopf ${name}`).toBe(0);
@@ -1714,6 +1717,10 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   // nach dem Neuladen (Entnahme ohne Verweis, docs/adr/positionen-parent-id.md)
   await waehleKategorie(kategorieFeld(page, 2), "privatentnahme");
   await expect(kost(2)).toHaveCount(0);
+  // Position 1 mit „davon privat“: Die Unterzeile muss am Handy ebenso in die Karte passen
+  await page.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
+  await page.getByLabel("Privatanteil Position 1 in Prozent", { exact: true }).fill("30");
   const privat = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Speichern" }).click();
   expect((await privat).ok()).toBe(true);

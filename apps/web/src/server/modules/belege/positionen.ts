@@ -46,13 +46,23 @@ export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAc
 type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId"> & Pick<Belegposition, "kost1Id" | "kost2Id">;
 type Satzbetrag = { taxRate: BasisPoints; net: Cents; tax: Cents; originalNet?: Cents | null };
 
+/**
+ * 100 % privat ist eine Privatentnahme: Positionen mit dieser Kategorie statt einer betrieblichen zu 0,00 € mit allem als
+ * Anteil darunter. Ohne eigenes Konto und Kostenstelle, die gibt es an einer Entnahme nicht.
+ */
+function ganzPrivatWieEntnahme<B extends Altbeleg & { privateShare: Prozent }>(beleg: B): B {
+  if (beleg.privateShare !== 100) return beleg;
+  return { ...beleg, category: PRIVATENTNAHME, ownAccountId: null, kost1Id: null, kost2Id: null, privateShare: 0 };
+}
+
 const absteigend = <T extends { taxRate: number }>(amounts: readonly T[]) => [...amounts].sort((a, b) => b.taxRate - a.taxRate);
 
 /**
  * Positionen aus der früheren Form: Kategorie und eigenes Konto am Beleg, ein Privatanteil wird eine Entnahme je Satz.
  * Bei Fremdwährung (`fremd`) teilt sie auch das Netto laut Beleg (originalNet der Beträge).
  */
-export function positionenAusBeleg(beleg: Altbeleg & { privateShare: Prozent; fremd: boolean }, amounts: readonly Satzbetrag[]): Belegposition[] {
+export function positionenAusBeleg(belegAlt: Altbeleg & { privateShare: Prozent; fremd: boolean }, amounts: readonly Satzbetrag[]): Belegposition[] {
+  const beleg = ganzPrivatWieEntnahme(belegAlt);
   const saetze = absteigend(amounts).map((a) => ({ ...a, originalNet: beleg.fremd ? (a.originalNet ?? 0) : null }));
   return positionenAusSaetzen(beleg.category as ExpenseCategory | null, beleg.privateShare, saetze).map((zeile, i) => ({
     ...zeile,
@@ -273,10 +283,11 @@ function euroNetto(zeilen: readonly { taxRate: BasisPoints; net: Cents }[], amou
  */
 export function positionenAusZeilen(
   zeilen: readonly { description: string; taxRate: BasisPoints; net: Cents }[],
-  beleg: Altbeleg & { privateShare: Prozent; fremd: boolean },
+  belegAlt: Altbeleg & { privateShare: Prozent; fremd: boolean },
   amounts: readonly Satzbetrag[],
 ): NeuePosition[] {
   if (zeilen.length === 0) return [];
+  const beleg = ganzPrivatWieEntnahme(belegAlt);
   const category = (beleg.category ?? "sonstiges") as ExpenseCategory;
   const netto = euroNetto(zeilen, amounts, beleg.fremd);
   const steuer = allocateSplitTax(

@@ -569,6 +569,33 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
       expect(verweisIssues(ergebnis)).toEqual([]);
     });
 
+    it("100 % Vorgabe: jede Zeile wird eine Position Privatentnahme, ohne betriebliche Zeile zu 0,00 €", () => {
+      const ergebnis = positionenModul.positionenAusZeilen(
+        [
+          { description: "Internet", taxRate: 1900 as const, net: 3360 },
+          { description: "Telefon", taxRate: 1900 as const, net: 853 },
+        ],
+        { ...altbeleg(100), category: "telefon" as const, kost1Id: "00000000-0000-4000-8000-000000000001" },
+        [{ taxRate: 1900 as const, net: 4213, tax: 800 }],
+      );
+      expect(ergebnis.map((p) => [p.category, p.description, p.net, p.tax, p.parentId, p.ownAccountId, p.kost1Id])).toEqual([
+        ["privatentnahme", "Internet", 3360, 638, undefined, null, undefined],
+        ["privatentnahme", "Telefon", 853, 162, undefined, null, undefined],
+      ]);
+      expect(verweisIssues(ergebnis)).toEqual([]);
+    });
+
+    it("100 % ohne Zeilen: eine Position Privatentnahme je Satz", () => {
+      const ergebnis = positionenModul.positionenAusBeleg({ ...altbeleg(100), category: "telefon" as const }, [
+        { taxRate: 1900 as const, net: 4213, tax: 800 },
+        { taxRate: 700 as const, net: 1000, tax: 70 },
+      ]);
+      expect(ergebnis.map((p) => [p.category, p.taxRate, p.net, p.tax, p.parentId ?? null])).toEqual([
+        ["privatentnahme", 1900, 4213, 800, null],
+        ["privatentnahme", 700, 1000, 70, null],
+      ]);
+    });
+
     it("rechnet den Prozentwert aus dem Auslesepfad je Zeile zurück (W1)", () => {
       // Vorher fasste positionenAusZeilen die Entnahme je Satz zusammen (1.685 €, ohne Verweis); die Rückrechnung verteilte
       // sie nach Netto (1.685 × 3.360 / 4.213 = 1.344,03 → 1.344 und 1.685 × 853 / 4.213 = 341,97 → 341), was nach B2

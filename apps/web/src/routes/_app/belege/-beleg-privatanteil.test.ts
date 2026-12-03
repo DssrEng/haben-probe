@@ -129,10 +129,40 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
     expect(prozentWert("40 %")).toBe(40);
     for (const falsch of ["", "0", "100", "150", "12,5", "-5", "x"]) expect(prozentWert(falsch)).toBeNull();
     expect(anteilFehler(position, neuerAnteil(position!.key, 1, "150"), "brutto")).toMatch(/ganzen Prozentsatz von 1 bis 99/);
+    // 100 % ist keine Unterzeile, sondern eine Privatentnahme als Position
+    expect(anteilFehler(position, neuerAnteil(position!.key, 1, "100"), "brutto")).toMatch(/Kategorie Privatentnahme/);
+    expect(anteilFehler(position, neuerAnteil(position!.key, 1, "100 %"), "brutto")).toMatch(/Kategorie Privatentnahme/);
     const cent = { ...neuePosition([], 1900), category: "telefon" as const, betrag: "0,01", net: 1 };
     expect(anteilFehler(cent, neuerAnteil(cent.key, 2, "40"), "brutto")).toMatch(/0 Cent/);
     expect(anteilFehler({ ...position!, category: "anlage" }, neuerAnteil(position!.key, 3, "40"), "brutto")).toMatch(/Anlage/);
     // Ein ungültiger Anteil lässt keine Vorschau der Vorsteuer zu (#1221)
     expect(entnahmenJeSatz([position!, neuerAnteil(position!.key, 4, "150")], "brutto", () => true)).toBeNull();
+  });
+});
+
+describe("100 % privat ist eine Privatentnahme (#1975)", () => {
+  it("ein offener Beleg mit 0,00 € betrieblich und 100 % darunter lädt als eine Position Privatentnahme", () => {
+    // So legten Auslesung und frühere Form 100 % an: die Position mit 0, damit die Kategorie bleibt, darunter alles privat
+    const gespeichert = [
+      { ...telefon, kost1Id: "k1", net: 0, tax: 0 },
+      { ...telefonEntnahme, net: 2_940, tax: 559 },
+    ];
+    const positionen = positionenAusDetail(gespeichert, [], false, "brutto");
+    expect(positionen).toHaveLength(1);
+    expect(positionen[0]).toMatchObject({
+      category: "privatentnahme",
+      ownAccountId: "",
+      kost1Id: "",
+      parentKey: null,
+      description: "Tarif Business M",
+      net: 2_940,
+      betrag: "34,99",
+    });
+    expect(saetzeDerPositionen(positionen, {}, "brutto")).toEqual([{ taxRate: 1900, net: 2_940, tax: 559, berechnet: 559 }]);
+  });
+
+  it("eine Position mit 0,00 € ohne Anteil bleibt, wie sie ist", () => {
+    const positionen = positionenAusDetail([{ ...telefon, net: 0, tax: 0 }], [], false, "brutto");
+    expect(positionen).toEqual([expect.objectContaining({ category: "telefon", net: 0 })]);
   });
 });
