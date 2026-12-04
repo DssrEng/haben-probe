@@ -231,3 +231,34 @@ describe("Hinweis auf die anteilige AfA (#1635)", () => {
     expect(afaAnteiligIn([spaeter], { von: "2026-01-01", bis: "2026-12-31" })).toBe(false);
   });
 });
+
+describe("Verteilung der regelmäßigen AfA (#1635)", () => {
+  const verteilung = (a: BwaAnlagenJahr, gebuchteAfa?: number) => [...new Set(anlagenPosten(a, gebuchteAfa).map((p) => p.verteilung ?? null))];
+
+  it("Monatsanteile anteilig; GWG, Computer und Software und das erste Elektro-Jahr voll im Anschaffungsmonat", () => {
+    expect(verteilung(anlage({}))).toEqual(["anteilig"]);
+    expect(verteilung(anlage({ method: "sammelposten", usefulLifeMonths: null, afa: 18_000, afaOhneHerabsetzung: 18_000 }))).toEqual(["anteilig"]);
+    expect(verteilung(anlage({ method: "digital", afa: 240_000, afaOhneHerabsetzung: 240_000 }))).toEqual(["voll"]);
+    expect(verteilung(anlage({ method: "gwg", usefulLifeMonths: null, afa: 70_000, afaOhneHerabsetzung: 70_000 }))).toEqual(["voll"]);
+    const elektro = anlage({ method: "elektro", acquisitionDate: "2026-09-15", usefulLifeMonths: null, afa: 3_000_000, afaOhneHerabsetzung: 3_000_000 });
+    expect(verteilung(elektro)).toEqual(["voll"]);
+    expect(verteilung({ ...elektro, jahr: 2027, afa: 400_000, afaOhneHerabsetzung: 400_000 })).toEqual(["anteilig"]);
+  });
+
+  it("die Abweichung am Buchungstag als solche, Sonder-AfA, Abgang und Privatnutzung ohne Verteilung", () => {
+    const iab = anlagenPosten(anlage({ afa: 60_000, afaOhneHerabsetzung: 100_000, sonderAfa: 40_000 }));
+    expect(iab.filter((p) => p.datum === "2026-12-31").map((p) => [p.zeilen, p.verteilung ?? null])).toEqual([
+      [{ afa: 10_000 }, "anteilig"],
+      [{ afa: -40_000 }, "abweichung"],
+      [{ sonderAfa: 40_000 }, null],
+    ]);
+    expect(verteilung(anlage({ gebucht: true }), 90_000)).toEqual(["anteilig", "abweichung"]);
+    const privat = anlage({ privatnutzung: [{ monat: 3, entnahme: 45_000, ust: 0 }], disposalDate: "2026-11-03", restbuchwert: 5_000 });
+    expect(anlagenPosten(privat).filter((p) => !("afa" in p.zeilen)).map((p) => p.verteilung ?? null)).toEqual([null, null]);
+  });
+
+  it("mitAnlagenverzeichnis gibt sie an der Anlage weiter", () => {
+    const [p] = mitAnlagenverzeichnis([], [anlage({ method: "digital", afa: 240_000, afaOhneHerabsetzung: 240_000 })], "SKR03");
+    expect(p?.quelle.anlage).toEqual({ id: "a1", name: "Drehbank", ausPlan: true, verteilung: "voll" });
+  });
+});
