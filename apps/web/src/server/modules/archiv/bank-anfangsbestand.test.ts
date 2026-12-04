@@ -285,6 +285,16 @@ describe.skipIf(!testDatabaseUrl)("Anfangsbestand der Bankkonten aus sevDesk (Po
     }
   });
 
+  it("übergeht einen Anfangsbestand von Hand (#2503): keine Entscheidung zu sevDesk, kein anderes Datum", async () => {
+    await sql`update company set kontenrahmen = 'SKR03', rechtsform = 'gmbh'`;
+    const vorher = { bestaende: await modul.anfangsbestaende(), vorschlag: await modul.eroeffnungAusSevdesk() };
+    // Von Hand gibt es ihn nur beim Konto eines Dienstleisters; die Abfragen hier schauen nur auf die Herkunft
+    await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by)
+      values (${konto601}, ${STICHTAG}, 777, 'set', 'eingabe', 'test-user'), (${konto605}, '2025-03-31', 888, 'set', 'eingabe', 'test-user')`;
+    expect(await modul.anfangsbestaende()).toEqual(vorher.bestaende);
+    expect(await modul.eroeffnungAusSevdesk()).toEqual(vorher.vorschlag);
+  });
+
   it("schlägt nichts vor, wenn zu dem Tag schon eine Eröffnung steht", async () => {
     await sql`update company set kontenrahmen = 'SKR03', rechtsform = 'gmbh'`;
     const { createManualEntry } = await import("../buchhaltung/index.ts");
