@@ -706,6 +706,22 @@ test("Tageskurs: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung
   }
 });
 
+test("Tageskurs: Der Fokus bleibt nach dem Umschalten mit der Tastatur am Haken (#2459)", async ({ page }) => {
+  await open(page, "/einstellungen?bereich=waehrung");
+  const kasten = page.getByRole("checkbox", { name: TAGESKURS, exact: true });
+  const vorher = await kasten.isChecked();
+  try {
+    await kasten.focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
+    // Ein deaktiviertes Kästchen verlöre den Fokus: Wer mit der Tastatur schaltet, bleibt an dieser Stelle
+    await expect(kasten).toBeFocused();
+    await expect(kasten).toBeChecked({ checked: !vorher });
+  } finally {
+    await tageskursSetzen(page, vorher);
+  }
+});
+
 test.describe("Kontrollkästchen mit Hinweis am Handy", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 

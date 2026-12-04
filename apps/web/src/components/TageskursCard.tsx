@@ -13,6 +13,8 @@ export function TageskursCard({ tageskurs }: { tageskurs: boolean }) {
   const [checked, setChecked] = useState(tageskurs);
 
   async function onToggle(next: boolean) {
+    // Kein `disabled` während des Speicherns: Ein deaktiviertes Kästchen verlöre den Tastaturfokus
+    if (busy) return;
     setChecked(next);
     const ok = await run(
       async () => {
@@ -30,7 +32,7 @@ export function TageskursCard({ tageskurs }: { tageskurs: boolean }) {
       <h2 id="tageskurs-heading">Tageskurs</h2>
       <div className="checkbox-hinted">
         <label className="checkbox">
-          <input type="checkbox" checked={checked} disabled={busy} onChange={(e) => void onToggle(e.target.checked)} aria-describedby="tageskurs-hint" />
+          <input type="checkbox" checked={checked} onChange={(e) => void onToggle(e.target.checked)} aria-describedby="tageskurs-hint" />
           <span>Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)</span>
         </label>
         <span id="tageskurs-hint" className="field-hint">

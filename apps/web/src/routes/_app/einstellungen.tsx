@@ -173,6 +173,19 @@ export const Route = createFileRoute("/_app/einstellungen")({
   component: SettingsPage,
 });
 
+/** Wohin die Zahlungsdienstleister gehören: Sie stehen nicht hier, sondern unter Geld › Verbindungen */
+function ZahlungsdienstleisterHinweis({ anbieter }: { anbieter: string[] }) {
+  return (
+    <section className="card" aria-labelledby="psp-heading">
+      <h2 id="psp-heading">Zahlungsdienstleister und Stores</h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        {anbieterAufzaehlung(anbieter)}, Etsy Payments und die Berichte von Google Play und App Store verbindest du unter{" "}
+        <Link to="/bank/verbindungen">Geld › Verbindungen</Link>.
+      </p>
+    </section>
+  );
+}
+
 /**
  * Der Abschnitt „Fremdwährung“ der Firmendaten (`#company-currency`) ist seit #2459 der Bereich Fremdwährung; ältere Links
  * und Lesezeichen führen dorthin. Im Browser, weil der Anker nie zum Server gelangt.
@@ -291,13 +304,7 @@ function SettingsPage() {
           {bereich === "bank" && (
             <>
               <KontoabrufKarten data={enableBanking} />
-              <section className="card" aria-labelledby="psp-heading">
-                <h2 id="psp-heading">Zahlungsdienstleister und Stores</h2>
-                <p className="small muted" style={{ margin: 0 }}>
-                  {anbieterAufzaehlung(zahlungsdienstleister.anbieter.map((a) => a.name))}, Etsy Payments und die Berichte von Google Play und App Store
-                  verbindest du unter <Link to="/bank/verbindungen">Geld › Verbindungen</Link>.
-                </p>
-              </section>
+              <ZahlungsdienstleisterHinweis anbieter={zahlungsdienstleister.anbieter.map((a) => a.name)} />
             </>
           )}
           {bereich === "zugaenge" && zugaenge.mode === "sso" && <SsoZugaengeCard accounts={zugaenge.ssoAccounts} providerName={oidc.name} />}
