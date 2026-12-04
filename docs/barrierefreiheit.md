@@ -61,11 +61,11 @@ Die Kürzel wirken nicht, solange der Fokus in einem Eingabefeld steht; nur `Str
 
 ## PDFs
 
-In Rechnungen, Angeboten, Mahnungen und den übrigen PDFs, die Haben selbst setzt, findet ein Screenreader den Titel als Überschrift, erkennt Tabellen und liest den Firmennamen als Alternativtext zum Logo. Briefpapier, Falzmarken und den großen Entwurfsstempel überspringt er. Bei Entwürfen von Rechnungen und Mahnungen nennt der Dokumenttitel den Entwurfsstatus. Bei einem [eigenen Layout](belegvorlagen.md) bestimmt die Vorlage die Dokumentstruktur und den Titel. Das Übermittlungsprotokoll von ELSTER erzeugt ERiC.
+In Rechnungen, Angeboten, Mahnungen und den übrigen PDFs, die Haben selbst setzt, findet ein Screenreader den Titel als Überschrift, erkennt Tabellen und liest den Firmennamen als Alternativtext zum Logo. Briefpapier, Falzmarken und den großen Entwurfsstempel überspringt er. Bei Entwürfen von Rechnungen und Mahnungen nennt der Dokumenttitel den Entwurfsstatus. Bei einem [eigenen Layout](belegvorlagen.md) bestimmt die Vorlage die Dokumentstruktur und den Titel (`set document(title: d.docTitle)`). Das Übermittlungsprotokoll von ELSTER erzeugt ERiC.
 
-Hat ein PDF einen Dokumenttitel, zeigen PDF-Programme ihn statt des Dateinamens im Fenster. Bei einem eigenen Layout setzt ihn die Vorlage mit `set document(title: …)`.
+Hat ein PDF aus Haben einen Dokumenttitel, bittet es das PDF-Programm, ihn statt des Dateinamens im Fenster zu zeigen.
 
-Mit [veraPDF](https://verapdf.org/) 1.30.4 und dem Profil PDF/UA-1 einmal geprüft (Dezember 2026, nicht in der CI): Die PDFs aus den Tests von `packages/dokumente`, jede Art und jedes eingebaute Layout, erfüllen die automatisch prüfbaren Regeln bis auf die Kennzeichnung als PDF/UA im XMP (Regel 5-1). Haben gibt die PDFs deshalb nicht als PDF/UA aus. Was nur ein Mensch beurteilen kann, etwa Lesereihenfolge und Sinn der Alternativtexte, ist nicht geprüft.
+Mit [veraPDF](https://verapdf.org/) 1.30.4 und dem Profil PDF/UA-1 einmal geprüft (Dezember 2026, nicht in der CI): Jede Art von PDF, die Haben setzt, in jedem eingebauten Layout, erfüllt die automatisch prüfbaren Regeln bis auf die Kennzeichnung als PDF/UA im XMP (Regel 5-1). Als PDF/UA kennzeichnet Haben sie nicht, weil eigene Layouts PDF/UA nicht sicher erfüllen. Was nur ein Mensch beurteilen kann, etwa Lesereihenfolge und Sinn der Alternativtexte, ist nicht geprüft.
 
 ## Wie das geprüft wird
 
