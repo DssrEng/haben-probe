@@ -1,4 +1,4 @@
-import { ACCOUNT_PURPOSES, PAYMENT_PROVIDERS, paymentProviderAccount } from "@haben/core";
+import { ACCOUNT_PURPOSES, PAYMENT_PROVIDERS, geldkonto } from "@haben/core";
 import { anbieterZugaenge } from "../../lib/kontenkarten-zugaenge.ts";
 import { type KontoEingabe, type KontoZugang, kontenkarten } from "../../lib/kontenkarten.ts";
 import {
@@ -76,14 +76,17 @@ export async function abrufUndKarten(accounts: readonly Konto[]) {
   };
 }
 
-/** Zwecke und Arten für „Name und Zweck“ und „Konto hinzufügen“, dazu das Sachkonto je Zahlungsdienstleister zur Anzeige */
-export async function kontenAngaben(accounts: readonly { id: string; ledgerIndex: number | null }[]) {
+/**
+ * Zwecke und Arten für „Name und Zweck“ und „Konto hinzufügen“, dazu das Sachkonto je Konto zur Anzeige und die schon
+ * vergebenen Bank-Sachkonten für die Auswahl (#1853)
+ */
+export async function kontenAngaben(accounts: readonly { id: string; ledgerIndex: number | null; bankLedgerIndex: number | null }[]) {
   const { kontenrahmen } = await loadCompany();
   return {
     purposes: Object.entries(ACCOUNT_PURPOSES).map(([value, label]) => ({ value, label })),
     providers: Object.entries(PAYMENT_PROVIDERS).map(([value, p]) => ({ value, label: p.label })),
-    ledgers: Object.fromEntries(
-      accounts.filter((a) => a.ledgerIndex !== null).map((a) => [a.id, paymentProviderAccount(kontenrahmen, a.ledgerIndex!)] as const),
-    ),
+    kontenrahmen,
+    ledgers: Object.fromEntries(accounts.map((a) => [a.id, geldkonto(kontenrahmen, a)] as const)),
+    vergebeneSachkonten: Object.fromEntries(accounts.filter((a) => a.bankLedgerIndex !== null).map((a) => [a.bankLedgerIndex!, a.id] as const)),
   };
 }
