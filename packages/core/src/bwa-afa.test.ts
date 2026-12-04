@@ -67,6 +67,10 @@ describe("Monatsanteile je Methode", () => {
     expect(afaMonate({ ...a, jahr: 2026 })).toEqual([2026 * 12, 2026 * 12 + 11]);
   });
 
+  it("digital mit Nutzungsdauer (etwa aus einem Import): trotzdem ganz im Anschaffungsmonat", () => {
+    expect(je(anlage({ method: "digital", usefulLifeMonths: 36, afa: 240_000, afaOhneHerabsetzung: 240_000 }))).toEqual([["2026-03-31", { afa: 240_000 }]]);
+  });
+
   it("digital und GWG: ganz im Anschaffungsmonat", () => {
     expect(je(anlage({ method: "digital", usefulLifeMonths: null, afa: 240_000, afaOhneHerabsetzung: 240_000 }))).toEqual([["2026-03-31", { afa: 240_000 }]]);
     expect(je(anlage({ method: "gwg", usefulLifeMonths: null, afa: 70_000, afaOhneHerabsetzung: 70_000 }))).toEqual([["2026-03-31", { gwg: 70_000 }]]);
@@ -215,6 +219,8 @@ describe("Hinweis auf die anteilige AfA (#1635)", () => {
     expect(afaAnteiligIn([anlage({})], maerz)).toBe(true);
     expect(afaAnteiligIn([anlage({})], { von: "2026-01-01", bis: "2026-02-28" })).toBe(false);
     expect(afaAnteiligIn([anlage({ afa: 0, afaOhneHerabsetzung: 0 })], maerz)).toBe(false);
+    // GWG im März: im Juni kein Anteil mehr
+    expect(afaAnteiligIn([anlage({ method: "gwg", usefulLifeMonths: null })], { von: "2026-06-01", bis: "2026-06-30" })).toBe(false);
     expect(afaAnteiligIn([], maerz)).toBe(false);
   });
 

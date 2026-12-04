@@ -61,6 +61,7 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
   let bwa: typeof import("./bwa.ts");
   let form01: typeof import("./bwa-form01.ts");
   let abschluss: typeof import("../jahresabschluss/abschluss.ts");
+  let iab: typeof import("../buchhaltung/iab.ts");
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -69,6 +70,7 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
     bwa = await import("./bwa.ts");
     form01 = await import("./bwa-form01.ts");
     abschluss = await import("../jahresabschluss/abschluss.ts");
+    iab = await import("../buchhaltung/iab.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -76,7 +78,7 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
   });
 
   async function reset(versteuerung: "ist" | "soll", kontenrahmen: "SKR03" | "SKR04", rechtsform: string) {
-    await leeren(sql)`truncate asset_depreciations, assets, allocations, bank_transactions, bank_imports, bank_accounts,
+    await leeren(sql)`truncate iab_zuordnungen, iab_abzuege, asset_depreciations, assets, allocations, bank_transactions, bank_imports, bank_accounts,
       journal_lines, journal_entries, document_amounts, documents, company cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, rechtsform)
       values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen}, 'BY', ${rechtsform})`;
@@ -178,6 +180,41 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
       if (!guv.kapitalgesellschaft) throw new Error("GmbH erwartet");
       expect([vorher, await jahr()]).toEqual([guv.report.jahresergebnis, guv.report.jahresergebnis]);
       expect(guv.report.jahresergebnis).toBeLessThan(0);
+      // Gebucht kommt der Restbuchwert aus dem Journal: keine Anlage mehr unter den Konten der Zeile
+      expect(await form01.bwaForm01Anlagen(bwaZeitraum("monat", 2026, 7), "neutralAufwand")).toEqual([]);
+      expect(await wert("neutralAufwand", "monat", 7)).toBe(85_000);
     }, 90_000);
   }
+
+  /** Maschine ab Januar, 12.000 € auf zehn Jahre (100 € im Monat), 1.000 € IAB herabgesetzt; im Einzelunternehmen dazu 2.000 € Sonder-AfA */
+  async function maschine(sonderAfa: boolean) {
+    const abzug = await iab.iabErfassen(actor, { jahr: 2025, betrag: 100_000, art: "altbestand" });
+    const m = await assets.createAsset(actor, {
+      ...kamera,
+      name: "Maschine",
+      acquisitionDate: "2026-01-01",
+      cost: 1_200_000,
+      usefulLifeMonths: 120,
+    } as AssetInput);
+    await iab.iabZuordnen(actor, m.id, { iabId: abzug.id, hinzurechnung: 100_000, herabsetzung: 100_000, nutzungBestaetigt: true });
+    if (sonderAfa) await assets.updateAsset(actor, m.id, { name: "Maschine", specialDepreciation: [{ year: 2026, amount: 200_000 }] });
+  }
+
+  it("IAB: je Monat der Plan ohne Herabsetzung, die Abweichung und die Sonder-AfA im Dezember; Jahr gleich EÜR (SKR04, Ist)", async () => {
+    await reset("ist", "SKR04", "einzelunternehmen");
+    await maschine(true);
+    for (const wann of ["vor dem Buchen", "nach dem Buchen"]) {
+      expect([await abschreibungen(1), await abschreibungen(11)], wann).toEqual([10_000, 10_000]);
+      expect(await abschreibungen(12), wann).toBe(10_000 - 10_000 + 200_000);
+      expect(await wert("abschreibungen", "jahr"), wann).toBe(110_000 + 200_000);
+      expect(await wert("gewinnEuer", "jahr"), wann).toBe((await reports.euerForYear(2026)).gewinn);
+      if (wann === "vor dem Buchen") await assets.bookDepreciation(actor, 2026, "2026-12-05");
+    }
+  }, 60_000);
+
+  it("GmbH rechnet handelsrechtlich: ohne IAB-Herabsetzung (SKR03, Ist)", async () => {
+    await reset("ist", "SKR03", "gmbh");
+    await maschine(false);
+    expect([await abschreibungen(1), await abschreibungen(12), await wert("abschreibungen", "jahr")]).toEqual([10_000, 10_000, 120_000]);
+  }, 60_000);
 });
