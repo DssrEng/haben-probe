@@ -1,5 +1,5 @@
 {
-  "id": "aaa97903-39d2-489c-b540-0037dcdf3ce4",
+  "id": "16f33a8f-303b-4456-b729-43a6f0238c83",
   "prevId": "96e97f27-0639-484f-9b7f-3ad9c7a2adb4",
   "version": "7",
   "dialect": "postgresql",
@@ -5123,6 +5123,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lieferanschriften": {
+          "name": "lieferanschriften",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "language": {
           "name": "language",
           "type": "text",
@@ -10240,19 +10247,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "herkunft": {
-          "name": "herkunft",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'email'"
-        },
-        "angaben": {
-          "name": "angaben",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
