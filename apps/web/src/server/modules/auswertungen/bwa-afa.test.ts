@@ -217,4 +217,44 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
     await maschine(false);
     expect([await abschreibungen(1), await abschreibungen(12), await wert("abschreibungen", "jahr")]).toEqual([10_000, 10_000, 120_000]);
   }, 60_000);
+
+  // Altkamera: linear ab November 2025, 50 € im Monat; Drucker: ab Januar 2026 20 € im Monat, am 20.05. verschrottet
+  const altkamera: Anlage = { ...kamera, name: "Altkamera", acquisitionDate: "2025-11-05" };
+  const drucker: Anlage = { ...kamera, name: "Drucker", acquisitionDate: "2026-01-15", cost: 120_000, usefulLifeMonths: 60, disposalDate: "2026-05-20" };
+
+  it("Vergleich und freier Zeitraum über den Jahreswechsel, Vorgänge je Monat im „Warum?“, Restbuchwert laut Plan (SKR03, Ist)", async () => {
+    await reset("ist", "SKR03", "einzelunternehmen");
+    for (const a of [altkamera, kamera, drucker]) await assets.createAsset(actor, a as AssetInput);
+    const frei = { von: "2025-11-01", bis: "2026-04-30" };
+    const abschreibungenFrei = async () => (await bwa.bwaBericht(frei, "keiner")).zeilen.find((z) => z.key === "abschreibungen")!.betrag;
+    const januar = async () => (await bericht("monat", 1)).zeilen.find((z) => z.key === "abschreibungen")!;
+
+    for (const wann of ["2025 nicht gebucht", "2025 gebucht"]) {
+      // Januar 2026 mit Altkamera und Drucker, verglichen mit Dezember 2025 (nur Altkamera)
+      expect([(await januar()).betrag, (await januar()).vergleich], wann).toEqual([7_000, 5_000]);
+      // November 2025 bis April 2026: Altkamera sechs, Kamera zwei, Drucker vier Monate
+      expect(await abschreibungenFrei(), wann).toBe(30_000 + 10_000 + 8_000);
+      if (wann === "2025 nicht gebucht") await assets.bookDepreciation(actor, 2025, "2025-12-05");
+    }
+
+    // „Warum?“ im zweiten Quartal: die Kamera mit drei Monatsanteilen statt einem, der Drucker mit zwei statt drei
+    const warum = await bwa.bwaWarum(bwaZeitraum("quartal", 2026, 2), "vorperiode", "abschreibungen");
+    expect(warum?.teile.map((t) => [t.name, t.differenz, t.anzahl, t.anzahlVergleich, t.jeVorgang])).toEqual([
+      ["Kamera", 10_000, 3, 1, 5_000],
+      ["Drucker", -2_000, 2, 3, 2_000],
+    ]);
+
+    // Der Restbuchwert des Druckers kommt vor dem Buchen aus dem Plan, nicht anteilig
+    const abgang = (await bwa.bwaZeileDetails(bwaZeitraum("monat", 2026, 5), "buchwertAnlagenabgang")).flatMap((g) => g.vorgaenge);
+    expect(abgang.map((v) => [v.datum, v.text, v.betrag])).toEqual([["2026-05-20", "Drucker · laut Anlagenverzeichnis", 110_000]]);
+  }, 90_000);
+
+  it("GmbH: im Drilldown je Konto eine Zeile mit allen Monatsanteilen, vor und nach dem Buchen (SKR04, Soll)", async () => {
+    await reset("soll", "SKR04", "gmbh");
+    await assets.createAsset(actor, kamera as AssetInput);
+    const konten = async () => (await form01.bwaForm01Konten(bwaZeitraum("quartal", 2026, 2), "abschreibungen")).map((k) => [k.konto, k.betrag]);
+    expect(await konten()).toEqual([["6220", 15_000]]);
+    await assets.bookDepreciation(actor, 2026, "2026-12-05");
+    expect(await konten()).toEqual([["6220", 15_000]]);
+  }, 60_000);
 });
