@@ -26,8 +26,10 @@ export async function geldkontoFest(tx: Pick<Tx, "execute">, accountId: string):
   return rows[0]?.fest === true;
 }
 
-/** Kein anderes Konto bucht schon auf dieses Bank-Sachkonto */
+/** Kein anderes Konto bucht schon auf dieses Bank-Sachkonto; sperrt die Tabelle gegen eine gleichzeitige Vergabe */
 async function sachkontoFrei(tx: Tx, bankLedgerIndex: number, kontenrahmen: Kontenrahmen, ausser?: string) {
+  // Ohne Sperre sähen zwei gleichzeitige Anlagen das Konto frei, und die zweite scheiterte an der Eindeutigkeit ohne Meldung
+  await tx.execute(sql`lock table bank_accounts in share row exclusive mode`);
   const [belegt] = await tx
     .select({ name: schema.bankAccounts.name })
     .from(schema.bankAccounts)
