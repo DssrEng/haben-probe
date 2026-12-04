@@ -70,8 +70,14 @@ export async function geldkontoAendern(
   const bankLedgerIndex = purpose === "privat" ? null : gewaehlt === undefined ? konto.bankLedgerIndex : gewaehlt;
   const bisher = { ledgerIndex: konto.ledgerIndex, bankLedgerIndex: konto.bankLedgerIndex };
   if (bankLedgerIndex === konto.bankLedgerIndex) return bisher;
-  if (await geldkontoFest(tx, konto.id))
+  if (await geldkontoFest(tx, konto.id)) {
+    // Ein privates Konto hat kein Sachkonto; die gebuchten Zeilen blieben sonst auf einem Konto ohne Bankkonto stehen
+    if (purpose === "privat" && konto.bankLedgerIndex !== null)
+      throw new BankError(
+        `Ein Konto mit eigenem Sachkonto wird nach der ersten Buchung nicht mehr privat: Seine Buchungen stehen auf ${bankSachkonto(kontenrahmen, konto.bankLedgerIndex)}.`,
+      );
     throw new BankError("Das Sachkonto lässt sich nur ändern, solange kein Umsatz des Kontos zugeordnet ist und es keinen Anfangsbestand hat.");
+  }
   if (bankLedgerIndex !== null) await sachkontoFrei(tx, bankLedgerIndex, kontenrahmen, konto.id);
   if (konto.purpose !== "zahlungsdienstleister") return { ledgerIndex: null, bankLedgerIndex };
   return bankLedgerIndex === null ? { ledgerIndex: await freierLedgerIndex(tx), bankLedgerIndex: null } : { ledgerIndex: null, bankLedgerIndex };
