@@ -1,5 +1,5 @@
 import { formatDecimal } from "@haben/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { betraegeDerEingabe, positionenDerEingabe } from "../../../server/modules/belege/beleg-eingabe.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
 import { aenderePositionen, positionenFuerSpeichern } from "./-beleg-positionen.ts";
@@ -8,6 +8,10 @@ import { neuerAnteil } from "./-beleg-privatanteil.ts";
 import { documentFieldErrors, documentFigures, documentInput } from "./-beleg-pruefung.ts";
 import { betrieblichJeSatz, privatanteilDerVorschau } from "./-beleg-summen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
+
+// beleg-eingabe.ts rechnet ohne Datenbank, holt aber über positionen.ts den Client; ohne DATABASE_URL (Testteil der CI)
+// schlüge schon der Import fehl
+vi.mock("../../../server/db/index.ts", () => ({ db: {}, schema: {} }));
 
 // Privatanteil „davon privat“ über Speichern und Neuöffnen (#1975, Befunde aus dem Review von #2467)
 
