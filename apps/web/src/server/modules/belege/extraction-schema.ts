@@ -37,12 +37,18 @@ export const extractionSchema = z.object({
         netto: z.string().describe("Nettobetrag zu diesem Steuersatz, Dezimalpunkt, z. B. 1234.50"),
         steuer: z.string().describe("Steuerbetrag zu diesem Steuersatz, Dezimalpunkt"),
         // #2485: Auf einer Rechnung stehen Leistungen und eine Gutschrift ohne Umsatzsteuer nebeneinander. Ein
-        // Vorzeichen für den ganzen Beleg träfe die Gutschrift mit; die Vorsteuer wäre dann falsch. Fehlt das Feld
-        // (ältere Antworten), entscheidet weiter istGutschrift für den ganzen Beleg.
-        vorzeichen: z.enum(["plus", "minus"]).optional().describe("minus, wenn diese Zeile den Betrag mindert (Gutschrift, Erstattung, Abzug), sonst plus"),
+        // Vorzeichen für den ganzen Beleg träfe die Gutschrift mit; die Vorsteuer wäre dann falsch. Das Feld trägt
+        // das Vorzeichen des gebuchten Betrags, nicht das gedruckte: Auf einer Gutschrift stehen die Beträge oft mit
+        // Plus, gebucht werden sie mit Minus. Fehlt das Feld (ältere Antworten), entscheidet istGutschrift.
+        vorzeichen: z
+          .enum(["plus", "minus"])
+          .optional()
+          .describe(
+            "minus, wenn diese Zeile den gebuchten Betrag mindert; auf einer Gutschrift sind alle Zeilen minus, auch wenn der Beleg sie positiv druckt",
+          ),
       }),
     )
-    .describe("Je Steuersatz eine Zeile, mit dem Vorzeichen, das auf dem Beleg steht"),
+    .describe("Je Steuersatz eine Zeile; das Vorzeichen sagt, ob die Zeile den gebuchten Betrag mindert"),
   brutto: z.string().nullable().describe("Gesamtbetrag, Dezimalpunkt"),
   // Belegzeilen, wie sie auf dem Papier stehen (#1975). Ohne sie gilt weiter die Summe je Steuersatz.
   positionen: z
@@ -238,11 +244,10 @@ export function toFields(extraction: Extraction): ExtractedFields {
   if (gross !== null && Math.abs(sum) !== Math.abs(gross)) {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
-  // Der gedruckte Gesamtbetrag und die Summe der Zeilen müssen dasselbe Vorzeichen tragen (#2485) — aber nur, wenn
-  // eine Zeile ein eigenes Vorzeichen mitbringt. Ohne das gilt der Belegkopf für alle Zeilen, und ein positiv
-  // gedruckter Gesamtbetrag auf einer Gutschrift ist dann richtig, kein Widerspruch.
-  const mitEigenemVorzeichen = extraction.betraege.some((row) => row.vorzeichen !== undefined);
-  if (mitEigenemVorzeichen && gross !== null && sum !== 0 && gross !== 0 && Math.sign(sum) !== Math.sign(gross)) {
+  // Die Summe der Beträge muss das Vorzeichen des Belegs tragen (#2485). Bei einer Gutschrift ist das Minus, auch
+  // wenn der Beleg den Gesamtbetrag positiv druckt; wer die Zeilen dann mit Plus liefert, kehrt die Buchung um und
+  // bekäme sonst still eine Vorsteuer mit falschem Vorzeichen.
+  if (sum !== 0 && Math.sign(sum) !== belegSign) {
     warnings.push("Vorzeichen der Beträge passt nicht zum Gesamtbetrag");
   }
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);

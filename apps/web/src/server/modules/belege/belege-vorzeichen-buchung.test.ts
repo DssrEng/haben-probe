@@ -1,14 +1,43 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
  * #2485 über die ganze Kette: Auslesung mit Vorzeichen je Betragszeile, Speichern, Buchen.
  *
  * Beispiel A aus dem Issue: Leistungen zu 19 % und daneben eine Gutschrift ohne Umsatzsteuer. Erwartet wird die
  * Vorsteuer, die die Rechnung ausweist (§ 15 Abs. 1 Satz 1 Nr. 1 UStG): 9,76 €, nicht −9,76 €. Der Aufwand mindert
- * sich um die Gutschrift.
+ * sich um die Gutschrift. Die Nutzlast kommt aus `toFields`, damit die Naht zwischen Auslesung und Speichern mitgeprüft
+ * wird und nicht nur die Buchung.
  */
+
+/** Beispiel A, wie ein Modell es nach der neuen Anweisung zurückgibt. */
+const beispielA: Extraction = {
+  lieferant: "Musterlieferant GmbH",
+  lieferantUstId: "",
+  lieferantIban: null,
+  lieferantIbanFundstelle: null,
+  empfaenger: null,
+  empfaengerUstId: null,
+  rechnungsnummer: "VZ-2485",
+  belegdatum: "2026-11-21",
+  leistungVon: null,
+  leistungBis: null,
+  faelligAm: null,
+  waehrung: "EUR",
+  istGutschrift: true,
+  betraege: [
+    { steuersatz: "19", netto: "51.39", steuer: "9.76", vorzeichen: "plus" },
+    { steuersatz: "0", netto: "240.00", steuer: "0.00", vorzeichen: "minus" },
+  ],
+  brutto: "-178.85",
+  positionen: null,
+  kategorie: "telefon",
+  reverseCharge: null,
+  hinweis: null,
+  keinBeleg: false,
+};
 
 describe.skipIf(!testDatabaseUrl)("Gutschrift ohne Steuer neben 19 % bucht die ausgewiesene Vorsteuer (Postgres, #2485)", () => {
   let documents: typeof import("./index.ts");
@@ -33,29 +62,26 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ohne Steuer neben 19 % bucht die a
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen}, 'einzelunternehmen')`;
   }
 
-  /** Legt Beispiel A an und bucht es; gibt die Beleg-ID zurück. */
+  /** Baut die Nutzlast aus der Auslesung, ohne die Beträge abzuschreiben: So prüft der Test die Naht toFields → Speichern. */
   async function belegBuchen() {
+    const felder = toFields(beispielA);
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 7, 42]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: "vorzeichen-2485.jpg" });
     await documents.updateDocument(actor, id, {
-      supplierName: "Musterlieferant GmbH",
-      supplierUstId: "",
-      invoiceNumber: "VZ-2485",
-      documentDate: "2026-11-21",
+      supplierName: felder.supplierName,
+      supplierUstId: felder.supplierUstId,
+      invoiceNumber: felder.invoiceNumber,
+      documentDate: felder.documentDate,
       dueDate: null,
-      category: "telefon",
+      category: felder.category,
       payment: "bank",
       note: "",
       privateShare: 0,
       reverseCharge: null,
-      currency: "EUR",
+      currency: felder.currency,
       exchangeRate: null,
-      // Netto 51,39 € + 9,76 € Steuer zu 19 %, daneben 240,00 € Gutschrift ohne Steuer
-      amounts: [
-        { taxRate: 1900, net: 5_139, tax: 976 },
-        { taxRate: 0, net: -24_000, tax: 0 },
-      ],
-      ...({ statedGross: -17_885 } as Record<string, unknown>),
+      amounts: felder.amounts,
+      ...({ statedGross: felder.statedGross, positionen: felder.positionen } as Record<string, unknown>),
     } as Parameters<typeof documents.updateDocument>[2]);
     await documents.bookDocument(actor, id);
     return id;
@@ -73,6 +99,8 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ohne Steuer neben 19 % bucht die a
     expect(await saldo("1576")).toBe(976);
     // Kreditor: Haben schuldet nichts mehr, sondern hat 178,85 € gut (Soll).
     expect(await saldo("1600")).toBe(17_885);
+    // 4920 ist das Telefonkonto; die Gutschrift mindert den Aufwand, das Konto steht deshalb im Haben.
+    expect(await saldo("4920")).toBe(-18_861);
     const figures = await vat.computeVatFigures({ year: 2026, month: 11 });
     expect(figures.kz66).toBe(976);
     // Keine Buchung mit negativer Vorsteuer, wie das Issue es verlangt.

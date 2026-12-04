@@ -207,7 +207,7 @@ Eine Seite gilt nur dann als lesbar, wenn ihr Text mehr ist als ein Stempel, ein
 Haben prüft die Antwort und zeigt Auffälligkeiten als Hinweis am Beleg:
 
 - Netto plus Steuer weicht vom Gesamtbetrag ab. Gebucht wird die Summe der Positionen; das Gesamt laut Beleg trägt das Vorzeichen, das die Beträge ergeben.
-- Die Beträge ergeben ein anderes Vorzeichen als der gedruckte Gesamtbetrag, obwohl eine Zeile ihr Vorzeichen selbst mitbringt (etwa eine Gutschrift ohne Steuer neben Leistungen zu 19 %): Dann stimmt die Auslesung nicht, und du siehst am Beleg nach.
+- Die Beträge laufen gegen die Richtung des Belegs, etwa eine Gutschrift, deren Beträge mit Plus ankommen: Dann stimmt die Auslesung nicht, und du siehst am Beleg nach.
 - Netto, Steuer oder Gesamtbetrag ist nicht lesbar, auch bei genau drei Nachkommastellen (siehe unten).
 - Ein Betrag oder der Gesamtbetrag wurde auf Cent gerundet (siehe unten).
 - Die Währung ist nicht Euro und der Kurs des Monats ist noch nicht veröffentlicht: Die Beträge stehen dann als Originalbeträge am Beleg, der Kurs fehlt noch.
