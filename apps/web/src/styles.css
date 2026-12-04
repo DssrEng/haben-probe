@@ -1101,14 +1101,12 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 /* Rahmen von ScrollBox (components/ScrollTable.tsx); die Tabelle darin scrollt nie selbst, siehe unten bei 720 px */
 .table-scroll { overflow-x: auto; max-width: 100%; }
 /* Rollt eine Tabelle seitlich, liegt an der Kante, hinter der es weitergeht, ein Schatten wie beim Blatt der Vorschau
-   (SheetScroll); --rand-start und --rand-ende setzt ScrollTable.tsx. Hintergrund mit „scroll“: Er bleibt am Rahmen stehen */
+   (SheetScroll); --rand-start und --rand-ende setzt ScrollTable.tsx. Ein innerer Schatten bleibt am Rahmen stehen und liegt
+   unter dem Inhalt. Kein Verlauf als Hintergrundbild: Davor kann axe den Kontrast eines Textes nicht bestimmen */
 .table-scroll, .report-table {
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--rand-schatten) calc(var(--rand-start, 0) * 100%), transparent), transparent),
-    linear-gradient(to left, color-mix(in srgb, var(--rand-schatten) calc(var(--rand-ende, 0) * 100%), transparent), transparent);
-  background-position: left top, right top;
-  background-size: 20px 100%;
-  background-repeat: no-repeat;
+  box-shadow:
+    inset 30px 0 20px -20px color-mix(in srgb, var(--rand-schatten) calc(var(--rand-start, 0) * 100%), transparent),
+    inset -30px 0 20px -20px color-mix(in srgb, var(--rand-schatten) calc(var(--rand-ende, 0) * 100%), transparent);
 }
 /* Die Tabelle in einer ScrollBox rollt mit: Sie erbt die Werte des Rahmens nicht, sonst stünde der Schatten doppelt */
 .table-scroll > * { --rand-start: 0; --rand-ende: 0; }
