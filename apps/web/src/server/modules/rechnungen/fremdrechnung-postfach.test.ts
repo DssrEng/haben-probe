@@ -110,6 +110,12 @@ describe.skipIf(!testDatabaseUrl)("Ausgangsrechnung aus dem Postfach übernehmen
         kleinunternehmerStand,
         (tx, id) => belege.markOutgoingAdopted(actor, rechnung.eintrag, id, tx),
       );
+      // Gegenrechnung: 14.629,90 € netto zu 19 % aus sampleDocument, USt 2.779,68 €, Forderung 17.409,58 € (§ 12 Abs. 1 UStG)
+      expect(await salden()).toEqual({
+        [a.forderungen]: 476_000 + 1_740_958,
+        [a.erloese[1900]]: -400_000 - 1_462_990,
+        [versteuerung === "ist" ? a.ustNichtFaellig[1900] : a.ust[1900]]: -76_000 - 277_968,
+      });
       const storno = await perApi(stornoPdf, "2026-035.pdf", null);
       expect(storno.proposal.cancels).toMatchObject({ invoiceId: rechnungId, problem: null });
       const { id: stornoId } = await stornoModul.adoptForeignCancellationFile(
