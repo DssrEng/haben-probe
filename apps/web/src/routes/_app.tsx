@@ -8,9 +8,10 @@ import { currentYear, isKapitalgesellschaft } from "@haben/core";
 import { CommandPalette } from "../components/CommandPalette.tsx";
 import { TastenkuerzelDialog } from "../components/TastenkuerzelDialog.tsx";
 import { Kuerzel } from "../components/Kuerzel.tsx";
-import { INPUT_SELECTOR, isDialogOpen } from "../components/ConfirmDialog.tsx";
+import { isDialogOpen } from "../components/ConfirmDialog.tsx";
 import { ariaKuerzel } from "../lib/tastatur.ts";
-import { PALETTE_ALT_KUERZEL, PALETTE_KUERZEL } from "../lib/tastenkuerzel.ts";
+import { PALETTE_ALT_KUERZEL, PALETTE_KUERZEL, SEITENLEISTE_GRUPPE } from "../lib/tastenkuerzel.ts";
+import { useTastenkuerzel } from "../lib/use-tastenkuerzel.ts";
 import { NAV_GROUPS, STEUERBERATUNG_NAV, navLinkSichtbar } from "../lib/navigation.ts";
 import { readNavCollapsed, saveNavCollapsed, subscribeNavCollapsed } from "../lib/nav-rail.ts";
 import { NavMarkSymbol } from "../components/NavMarkSymbol.tsx";
@@ -115,21 +116,16 @@ function useFirmaBrand() {
 
 /** Strg+B bzw. ⌘+B klappt am Desktop die Seitenleiste ein und aus; nicht in Feldern (dort ist es Fett) und nicht über Dialogen */
 function useEinklappKuerzel() {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "b") return;
-      if (isDialogOpen() || (event.target as HTMLElement).closest?.(INPUT_SELECTOR)) return;
-      if (!window.matchMedia("(min-width: 861px)").matches) return;
-      event.preventDefault();
+  useTastenkuerzel(SEITENLEISTE_GRUPPE, {
+    einklappen: () => {
+      if (!window.matchMedia("(min-width: 861px)").matches) return false;
       const collapsed = !readNavCollapsed();
       // Verschwindet die Fassung mit dem Fokus, geht er auf den Knopf der sichtbaren (WCAG 2.4.3)
       const fokusInFassung = document.activeElement?.closest(".nav-variante");
       saveNavCollapsed(collapsed);
       if (fokusInFassung) document.querySelector<HTMLElement>(`.nav-variante-${collapsed ? "rail" : "voll"} .nav-collapse-btn`)?.focus();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    },
+  });
 }
 
 /**
