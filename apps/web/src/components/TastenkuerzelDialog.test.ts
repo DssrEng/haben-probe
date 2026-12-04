@@ -28,7 +28,9 @@ const hinweis = (pfad: string) => {
 describe("Übersicht der Tastenkürzel: Hinweis zu Eingabefeldern (#2453)", () => {
   // Aus dem TDD-Review #2495: Ohne den Filter nennte der Hinweis Strg+Enter auf jeder Seite
   it("nennt Strg+Enter nur auf der Belegseite, sonst nur Strg+K", () => {
-    expect(hinweis("/bank")).toBe("Im Eingabefeld wirkt außer den Auszeichnungen nur Strg K .");
-    expect(hinweis("/belege/0b9f4a52-6f0e-4c1e-9a43-2d7f5c1e8a10")).toBe("Im Eingabefeld wirken außer den Auszeichnungen nur Strg K und Strg Enter .");
+    expect(hinweis("/bank")).toBe("Im Eingabefeld wirkt außer fett, kursiv und unterstrichen nur Strg K .");
+    expect(hinweis("/belege/0b9f4a52-6f0e-4c1e-9a43-2d7f5c1e8a10")).toBe(
+      "Im Eingabefeld wirken außer fett, kursiv und unterstrichen nur Strg K und Strg Enter .",
+    );
   });
 });

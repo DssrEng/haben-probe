@@ -24,7 +24,7 @@ export const FETT_KUERZEL: readonly Taste[] = ["mod", "B"];
 export const KURSIV_KUERZEL: readonly Taste[] = ["mod", "I"];
 export const UNTERSTRICHEN_KUERZEL: readonly Taste[] = ["mod", "U"];
 
-/** Kürzel, die neben den Auszeichnungen auch im Eingabefeld wirken; alle übrigen tippen dort wie sonst */
+/** Kürzel, die neben fett, kursiv und unterstrichen auch im Eingabefeld wirken; alle übrigen tippen dort wie sonst */
 export const IM_FELD: readonly (readonly Taste[])[] = [PALETTE_KUERZEL, BUCHEN_KUERZEL];
 
 export interface Tastenkuerzel {

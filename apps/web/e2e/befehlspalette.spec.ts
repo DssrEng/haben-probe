@@ -237,7 +237,7 @@ test("? öffnet die Tastenkürzel außerhalb von Eingabefeldern, Esc schließt, 
   await suche.focus();
   await page.keyboard.press("?");
   await expect(dialog).toBeVisible();
-  // Erst die Seite, dann das Allgemeine; die Tasten stehen als Kästchen da
+  // Erst die Seite, dann das Allgemeine und die Textfelder; die Tasten stehen als Kästchen da
   await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Bankabgleich", "Allgemein", "In Textfeldern mit F, K, U"]);
   await expect(dialog.getByRole("region", { name: "Bankabgleich" })).toContainText("nächster Umsatz");
   await expect(dialog.getByRole("region", { name: "Allgemein" }).locator("kbd").filter({ hasText: "?" })).toHaveCount(1);

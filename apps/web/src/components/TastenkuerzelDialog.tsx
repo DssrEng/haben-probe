@@ -14,7 +14,7 @@ export function zeigeTastenkuerzel() {
 
 /**
  * Übersicht der Tastenkürzel (#2453): `?` außerhalb von Eingabefeldern oder „Tastenkürzel anzeigen“ in der Suche öffnet
- * sie. Oben stehen die Kürzel der aktuellen Seite, darunter die allgemeinen, alle aus `lib/tastenkuerzel.ts`. Der modale
+ * sie. Oben stehen die Kürzel der aktuellen Seite, darunter die allgemeinen und die der Textfelder, alle aus `lib/tastenkuerzel.ts`. Der modale
  * Dialog hält den Fokus, `Esc` und „Schließen“ beenden ihn, der Browser gibt den Fokus dem Element zurück, das ihn vorher hatte.
  */
 export function TastenkuerzelDialog() {
@@ -47,7 +47,7 @@ export function TastenkuerzelDialog() {
           <KuerzelAbschnitt key={gruppe.titel} gruppe={gruppe} />
         ))}
         <p className="small muted">
-          Im Eingabefeld {imFeld.length > 1 ? "wirken" : "wirkt"} außer den Auszeichnungen nur{" "}
+          Im Eingabefeld {imFeld.length > 1 ? "wirken" : "wirkt"} außer fett, kursiv und unterstrichen nur{" "}
           {imFeld.map((tasten, index) => (
             <Fragment key={tasten.join("+")}>
               {index > 0 && " und "}
