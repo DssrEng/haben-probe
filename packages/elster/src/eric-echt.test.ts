@@ -461,6 +461,24 @@ const faelle: [string, () => string][] = [
         }),
     ],
     [
+      `USt-Erklärung ${year} § 13b unter 1 € mit Steuer (#2456)`,
+      () =>
+        buildUstErklaerungXml({
+          ...envelope(year),
+          versteuerung: "ist",
+          figures: { base19: 0, tax19: 0, base7: 0, tax7: 0, vorsteuer: 29, vorauszahlungen: 0, kz46: 0, kz47: 10, kz84: 0, kz85: 19, kz67: 29 },
+        }),
+    ],
+    [
+      `USt-Erklärung ${year} § 13b ohne Steuer (#2456)`,
+      () =>
+        buildUstErklaerungXml({
+          ...envelope(year),
+          versteuerung: "ist",
+          figures: { base19: 0, tax19: 0, base7: 0, tax7: 0, vorsteuer: 0, vorauszahlungen: 0, kz46: 12_300, kz47: 0, kz84: 5_000, kz85: 0 },
+        }),
+    ],
+    [
       // Forderungsausfall bei Soll (#1809): Kz 650 zusätzlich zu den geminderten Umsätzen; und Rechnung und Ausfall im selben Jahr
       `USt-Erklärung ${year} Forderungsausfall (Kz 650)`,
       () =>
