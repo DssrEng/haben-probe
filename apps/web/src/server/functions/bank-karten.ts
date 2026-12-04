@@ -10,8 +10,8 @@ import {
   listFintsConnections,
   openConflicts,
   RENEW_WARNING_DAYS,
+  sachkontoAuswahl,
 } from "../modules/bank/index.ts";
-import { loadCompany } from "../modules/stammdaten/index.ts";
 import { verbindungenUebersicht } from "../modules/zahlungsdienstleister/index.ts";
 
 /*
@@ -81,12 +81,11 @@ export async function abrufUndKarten(accounts: readonly Konto[]) {
  * vergebenen Bank-Sachkonten für die Auswahl (#1853)
  */
 export async function kontenAngaben(accounts: readonly { id: string; ledgerIndex: number | null; bankLedgerIndex: number | null }[]) {
-  const { kontenrahmen } = await loadCompany();
+  const auswahl = await sachkontoAuswahl();
   return {
     purposes: Object.entries(ACCOUNT_PURPOSES).map(([value, label]) => ({ value, label })),
     providers: Object.entries(PAYMENT_PROVIDERS).map(([value, p]) => ({ value, label: p.label })),
-    kontenrahmen,
-    ledgers: Object.fromEntries(accounts.map((a) => [a.id, geldkonto(kontenrahmen, a)] as const)),
-    vergebeneSachkonten: Object.fromEntries(accounts.filter((a) => a.bankLedgerIndex !== null).map((a) => [a.bankLedgerIndex!, a.id] as const)),
+    ...auswahl,
+    ledgers: Object.fromEntries(accounts.map((a) => [a.id, geldkonto(auswahl.kontenrahmen, a)] as const)),
   };
 }

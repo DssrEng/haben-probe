@@ -169,7 +169,15 @@ async function zuordnungen(year: number, q: Db | Tx): Promise<VorgangZeile[]> {
   const t = schema.bankTransactions;
   const ba = schema.bankAccounts;
   const rows = await q
-    .select({ entryId: e.id, date: e.date, kontenrahmen: e.kontenrahmen, amount: a.amount, ledgerIndex: ba.ledgerIndex, bankLedgerIndex: ba.bankLedgerIndex, name: t.counterpartyName })
+    .select({
+      entryId: e.id,
+      date: e.date,
+      kontenrahmen: e.kontenrahmen,
+      amount: a.amount,
+      ledgerIndex: ba.ledgerIndex,
+      bankLedgerIndex: ba.bankLedgerIndex,
+      name: t.counterpartyName,
+    })
     .from(e)
     .innerJoin(a, and(eq(e.sourceType, "allocation"), eq(a.id, e.sourceId)))
     .innerJoin(t, eq(t.id, a.transactionId))
