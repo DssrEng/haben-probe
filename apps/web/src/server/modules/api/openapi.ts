@@ -17,8 +17,8 @@ const REF = (id: string) => `#/components/schemas/${id}`;
 
 const DESCRIPTION = [
   "Allgemeine Schnittstelle von Haben für eigene Werkzeuge und Automationen. Sie liest und schreibt Kontakte,",
-  "Rechnungs- und Angebotsentwürfe und Katalogartikel und legt Auftragsbestätigungen ohne Buchung an.",
-  "Eingangsbelege landen in Haben als „Zu prüfen“. Ein Token mit rechnungen:festschreiben schreibt bereits bezahlte",
+  "Rechnungs- und Angebotsentwürfe und Katalogartikel und legt Auftragsbestätigungen an. Eingangsbelege landen in Haben",
+  "als „Zu prüfen“. Sie bucht nichts, mit einer Ausnahme: Ein Token mit rechnungen:festschreiben schreibt bereits bezahlte",
   "Entwürfe der einen Quelle fest, die in Haben beim Anlegen gewählt wurde (samt Buchung), und versendet sie auf Wunsch.",
   "Storno, Korrektur und ELSTER bleiben ein Klick in Haben.",
   "",
