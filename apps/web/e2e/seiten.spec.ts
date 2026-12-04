@@ -469,6 +469,56 @@ test("Spalten in /rechnungen, /belege, /dauerbelege bei 861 px ohne Überlappung
   }
 });
 
+/* #2465: Lange Rechnungsnummern in „Letzte Rechnungen“ auf der Übersicht. Die Nummern werden nur im Browser eingesetzt
+   (nichts gespeichert): eine mit 16 Zeichen ohne Trennstelle und eine mit 36 Zeichen (MAX_DOCUMENT_NUMBER_LENGTH) */
+test("Übersicht: Lange Rechnungsnummern in „Letzte Rechnungen“ überdecken den Kunden nicht (#2465)", async ({ page }) => {
+  // breit: Bis 1100 px steht die Karte allein in der Zeile (.grid-main); bei 1440 px kann „Letzte Voranmeldungen“ daneben stehen
+  for (const [viewport, breit] of [
+    [{ width: 1440, height: 900 }, false],
+    [{ width: 1100, height: 900 }, true],
+    [{ width: 861, height: 1100 }, true],
+    [{ width: 375, height: 812 }, false],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+    expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
+    const befund = await zeilen.evaluateAll((rows: HTMLElement[]) => {
+      rows[0]!.children[0]!.textContent = "RE_202612_000006";
+      rows[1]!.children[0]!.textContent = "RE2026120000000000000000000000000007";
+      const probleme: string[] = [];
+      for (const row of rows) {
+        const zellen = [...row.children] as HTMLElement[];
+        for (const z of zellen)
+          if (z.scrollWidth > z.clientWidth + 1 && getComputedStyle(z).overflowX === "visible")
+            probleme.push(`läuft über (${z.scrollWidth} > ${z.clientWidth}): ${z.textContent?.trim().slice(0, 40)}`);
+        const boxen = zellen.map((z) => z.getBoundingClientRect());
+        for (let i = 0; i < boxen.length; i++)
+          for (let j = i + 1; j < boxen.length; j++) {
+            const [a, b] = [boxen[i]!, boxen[j]!];
+            if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+              probleme.push(`${zellen[i]!.textContent?.trim().slice(0, 40)} überdeckt ${zellen[j]!.textContent?.trim().slice(0, 40)}`);
+          }
+      }
+      const zeilenDerNummer = (row: HTMLElement) => {
+        const range = document.createRange();
+        range.selectNodeContents(row.children[0]!);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      };
+      return {
+        probleme,
+        kurzeNummerZeilen: zeilenDerNummer(rows[0]!),
+        kundeLinks: new Set(rows.map((row) => Math.round(row.children[1]!.getBoundingClientRect().left))).size,
+      };
+    });
+    expect(befund.probleme, `${viewport.width} px: keine Zelle läuft über oder überdeckt eine andere`).toEqual([]);
+    // Die Spalte richtet sich nach der Nummer: Bei voller Breite passen 16 Zeichen in eine Zeile; der Kunde steht bündig
+    if (breit) expect(befund.kurzeNummerZeilen, `${viewport.width} px: RE_202612_000006 in einer Zeile`).toBe(1);
+    if (viewport.width > 720) expect(befund.kundeLinks, `${viewport.width} px: Kunde in allen Zeilen an derselben Stelle`).toBe(1);
+  }
+});
+
 test("Beleg am Handy: Blättern in einer Zeile, Position mittig, nichts ragt aus dem Bild", async ({ page }) => {
   const beleg = await firstLink(page, "/belege", /^\/belege\/[0-9a-f-]{36}$/);
   for (const width of [320, 375]) {
