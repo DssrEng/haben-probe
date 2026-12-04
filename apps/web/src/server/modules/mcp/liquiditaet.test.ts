@@ -178,6 +178,17 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
       ueberfaellig: false,
       privat: true,
     });
+    // Löhne aus früheren Zeiträumen haben keine Quelle: id null statt leerem Text
+    expect(
+      postenAusgabe({
+        datum: HEUTE,
+        betrag: 210_000,
+        richtung: "aus",
+        text: "Löhne aus früheren Zeiträumen",
+        quelle: { art: "lohn", id: "" },
+        sicherheit: "fest",
+      }).quelle,
+    ).toEqual({ art: "Lohn", id: null });
   });
 
   it("blättert die Posten mit limit und offset, ohne einen doppelt", async () => {
@@ -225,14 +236,33 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
     expect(ergebnis.mindestbestand).toEqual({ betrag: 8000, unterschritten: null });
     expect(ergebnis.hinweise).toEqual([expect.stringContaining("kein Konto im Startwert")]);
     expect(ergebnis.konten.map((k) => k.warnung)).toEqual(Array(3).fill(expect.stringContaining("Kein Kontostand bekannt")));
+    expect(ergebnis.konten.map((k) => [k.stand, k.datum])).toEqual(Array(3).fill([null, null]));
   });
 
-  it("nennt je Konto Stand und Tag, warnt bei altem Stand und gibt weder IBAN noch Steuernummer heraus", async () => {
+  it("gibt die Hinweise der Vorschau weiter, etwa ein Darlehen ohne Rate", async () => {
     await bestand();
+    const bank = await import("../bank/index.ts");
+    await bank.createLoan(ACTOR, {
+      name: "Leasingbank",
+      lender: "sonstige",
+      term: "ohne",
+      purpose: "betrieb",
+      openingBalance: 5000_00,
+      openingDate: "2026-10-31",
+    });
+    expect((await run()).hinweise).toEqual(["Für das Darlehen „Leasingbank“ ist noch keine Rate zugeordnet; sie fehlt in der Vorschau."]);
+  });
+
+  it("nennt je Konto Stand, Tag und offene Umsätze, warnt bei altem Stand und gibt weder IBAN noch Steuernummer heraus", async () => {
+    await bestand();
+    // Zwei Umsätze auf dem Giro ohne Zuordnung
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      select i.bank_account_id, i.id, '2026-11-18', -100 * g, 'Händler', 'Kauf ' || g, 'giro-' || g
+      from bank_imports i join bank_accounts a on a.id = i.bank_account_id, generate_series(1, 2) g where a.name = 'Giro'`;
     const ergebnis = await run();
     // Reihenfolge wie die Bankseite
     expect(ergebnis.konten).toEqual([
-      { name: "Giro", zweck: "geschaeft", imStartwert: true, stand: 10000, datum: "2026-11-19", offeneUmsaetze: 0 },
+      { name: "Giro", zweck: "geschaeft", imStartwert: true, stand: 10000, datum: "2026-11-19", offeneUmsaetze: 2 },
       { name: "Rücklage", zweck: "ruecklage", imStartwert: false, stand: 5000, datum: "2026-11-19", offeneUmsaetze: 0 },
       {
         name: "Steuerkonto",
