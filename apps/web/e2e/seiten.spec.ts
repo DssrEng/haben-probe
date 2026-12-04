@@ -519,26 +519,85 @@ test("Übersicht: Lange Rechnungsnummern in „Letzte Rechnungen“ überdecken 
   }
 });
 
-/* #2465: In den Listen mit fester Nummernspalte (Rechnungen, Angebote, Mahnwesen) bricht eine lange Nummer ohne Trennstelle
-   um, statt in die nächste Spalte zu laufen. Die Nummer wird nur im Browser eingesetzt */
-test("Rechnungsliste und Mahnwesen: Eine Nummer mit 36 Zeichen bricht in ihrer Spalte um (#2465)", async ({ page }) => {
+/* #2465: In der Rechnungsliste (feste Nummernspalte, wie Angebote) bricht eine lange Nummer ohne Trennstelle um, statt in die
+   nächste Spalte zu laufen. Die Nummer wird nur im Browser eingesetzt. Das Mahnwesen prüft app.spec.ts: Nach „ablauf“ ist
+   keine Rechnung mehr überfällig */
+test("Rechnungsliste: Eine Nummer mit 36 Zeichen bricht in ihrer Spalte um (#2465)", async ({ page }) => {
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 375, height: 812 },
   ]) {
     await page.setViewportSize(viewport);
-    for (const pfad of ["/rechnungen", "/rechnungen/mahnwesen"]) {
-      await page.goto(pfad);
-      await page.waitForLoadState("networkidle");
-      const nummer = page.locator(".table-row:not(.head) > .mono").first();
-      await expect(nummer, `${pfad}: eine Zeile mit Nummer`).toBeVisible();
-      const ueberlauf = await nummer.evaluate((zelle: HTMLElement) => {
-        (zelle.querySelector("a") ?? zelle).textContent = "RE2026120000000000000000000000000007";
-        return zelle.scrollWidth - zelle.clientWidth;
-      });
-      expect(ueberlauf, `${pfad} bei ${viewport.width} px: Die Nummer läuft nicht aus ihrer Spalte`).toBeLessThanOrEqual(1);
-    }
+    await page.goto("/rechnungen");
+    await page.waitForLoadState("networkidle");
+    const nummer = page.locator(".table-row:not(.head) > .mono").first();
+    await expect(nummer, "eine Zeile mit Nummer").toBeVisible();
+    const ueberlauf = await nummer.evaluate((zelle: HTMLElement) => {
+      zelle.textContent = "RE2026120000000000000000000000000007";
+      return zelle.scrollWidth - zelle.clientWidth;
+    });
+    expect(ueberlauf, `/rechnungen bei ${viewport.width} px: Die Nummer läuft nicht aus ihrer Spalte`).toBeLessThanOrEqual(1);
   }
+});
+
+/* #2465: Ab 1101 px steht „Letzte Rechnungen“ neben „Letzte Voranmeldungen“ (2fr von .grid-main, Seitenleiste offen) und ist
+   dort schmaler als am Handy. Eine Nummer mit 16 Zeichen darf nicht in einzelne Zeichen zerfallen */
+test("Übersicht: Neben „Letzte Voranmeldungen“ bleibt eine Rechnungsnummer lesbar (#2465)", async ({ page }) => {
+  for (const width of [1101, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("heading", { name: "Letzte Voranmeldungen", exact: true }), "Karte daneben (Regelbesteuerung)").toBeVisible();
+    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+    expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
+    const befund = await zeilen.evaluateAll((rows: HTMLElement[]) => {
+      rows[0]!.children[0]!.textContent = "RE_202612_000006";
+      rows[1]!.children[0]!.textContent = "RE2026120000000000000000000000000007";
+      const range = document.createRange();
+      range.selectNodeContents(rows[0]!.children[0]!);
+      return {
+        zeilen: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
+        breite: Math.round(rows[0]!.children[0]!.getBoundingClientRect().width),
+      };
+    });
+    expect(befund.zeilen, `${width} px: RE_202612_000006 in höchstens zwei Zeilen (Spalte ${befund.breite} px)`).toBeLessThanOrEqual(2);
+  }
+});
+
+/* #2465: Die Nummernspalte in „Letzte Rechnungen“ ist so breit wie die längste Nummer (der Kunde bekommt den Rest),
+   höchstens 40 % der Liste. Die Nummern werden nur im Browser eingesetzt */
+test("Übersicht: Die Spalte der Rechnungsnummer ist so breit wie die längste Nummer, höchstens 40 % (#2465)", async ({ page }) => {
+  const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+  const breiten = (nummern: string[]) =>
+    zeilen.evaluateAll((rows: HTMLElement[], nummern: string[]) => {
+      rows.forEach((row, i) => {
+        row.children[0]!.textContent = nummern[i % nummern.length]!;
+      });
+      const text = (zelle: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(zelle);
+        return Math.max(...[...range.getClientRects()].map((r) => r.width));
+      };
+      return {
+        spalte: rows[0]!.children[0]!.getBoundingClientRect().width,
+        laengste: Math.max(...rows.map((row) => text(row.children[0]!))),
+        liste: rows[0]!.parentElement!.getBoundingClientRect().width,
+      };
+    }, nummern);
+
+  // Volle Kartenbreite, nur kurze Nummern: Die Spalte ist so breit wie die Nummer, nicht breiter
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const kurz = await breiten(["RE-2026-0001", "RE-2026-0002"]);
+  expect(Math.abs(kurz.spalte - kurz.laengste), `Spalte ${kurz.spalte} px, längste Nummer ${kurz.laengste} px`).toBeLessThanOrEqual(2);
+
+  // Vierspaltig neben der Seitenleiste (Liste ab 420 px): Eine Nummer mit 36 Zeichen nimmt höchstens 40 % der Liste
+  await page.setViewportSize({ width: 861, height: 1100 });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const lang = await breiten(["RE2026120000000000000000000000000007"]);
+  expect(lang.spalte, `Spalte ${lang.spalte} px von ${lang.liste} px`).toBeLessThanOrEqual(lang.liste * 0.4 + 1);
 });
 
 test("Beleg am Handy: Blättern in einer Zeile, Position mittig, nichts ragt aus dem Bild", async ({ page }) => {
