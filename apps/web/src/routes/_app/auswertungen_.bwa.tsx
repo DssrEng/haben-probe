@@ -308,7 +308,7 @@ function ZeileDetails({ titel, jahr, gruppen, rolle, children }: { titel: string
           <tbody>
             {g.vorgaenge.map((v, i) => (
               <tr key={`${v.sourceId}-${i}`}>
-                <td>{formatDate(v.datum)}</td>
+                <td>{v.monate ? zeitraumText(v.monate, true) : formatDate(v.datum)}</td>
                 <td>
                   <BwaVorgangLink v={v} rolle={rolle} />
                 </td>

@@ -51,6 +51,7 @@ import { kontoAbdeckung, offeneVorgaenge } from "../vollstaendigkeit/index.ts";
 import { today } from "../../today.ts";
 import { euerAusJournal } from "./euer-journal.ts";
 import { bloecke, type EuerBeitraege } from "./euer-journal-buchungen.ts";
+import { afaJeAnlage, anlagenText } from "./bwa-afa-vorgaenge.ts";
 import { form01Werte } from "./bwa-form01.ts";
 
 /*
@@ -216,7 +217,9 @@ export interface BwaVorgang {
   /** Rechnungsnummer und Kunde bzw. Lieferant und Belegnummer, bei einer Anlage ihr Name; sonst leer */
   text: string;
   /** Aus dem Anlagenverzeichnis (#1635); `ausPlan` ohne eigene Buchung, etwa ein Monatsanteil der AfA */
-  anlage: { id: string; name: string; ausPlan: boolean } | null;
+  anlage: { id: string; name: string; ausPlan: boolean; verteilung?: AfaVerteilung } | null;
+  /** Mehrere Monatsanteile einer Anlage in einer Zeile (bwa-afa-vorgaenge.ts): vom Ersten des ersten Monats bis zum letzten Anteil */
+  monate?: Zeitraum;
 }
 
 export interface BwaGruppe {
@@ -236,15 +239,6 @@ export interface BwaGruppe {
 function gruppenKonto(kontenrahmen: Kontenrahmen, gruppe: BwaGruppe): string | null {
   const konten = new Set(gruppe.vorgaenge.flatMap((v) => (v.konto && heutigesKonto(kontenrahmen, v.konto, v.sourceType) === gruppe.konto ? [v.konto] : [])));
   return konten.size === 1 ? [...konten][0]! : gruppe.konto;
-}
-
-/** Was ein Betrag der regelmäßigen AfA ohne eigene Buchung im Drilldown heißt (#1635) */
-const VERTEILUNG: Record<AfaVerteilung, string> = { anteilig: "anteilig", voll: "voll im Anschaffungsmonat", abweichung: "Abweichung der Jahres-AfA" };
-
-/** Eine Anlage im Drilldown: ihr Name, ohne Buchung dazu, wie die AfA verteilt ist oder dass der Betrag laut Plan ist (#1635) */
-function anlagenText(anlage: NonNullable<Form43Anteil["quelle"]["anlage"]>): string {
-  if (!anlage.ausPlan) return anlage.name;
-  return `${anlage.name} · ${anlage.verteilung ? VERTEILUNG[anlage.verteilung] : "laut Anlagenverzeichnis"}`;
 }
 
 /** Was in einer Zeile der Form 43 im Zeitraum steht: je Zeile der EÜR die Buchungen, mit Rechnung bzw. Beleg */
@@ -281,7 +275,7 @@ export async function bwaZeileDetails(zeitraum: Zeitraum, zeile: Form43Zeile, q:
   }
   const ergebnis = [...gruppen.values()].sort((a, b) => Math.abs(b.betrag) - Math.abs(a.betrag));
   for (const g of ergebnis) {
-    g.vorgaenge.sort((a, b) => a.datum.localeCompare(b.datum) || a.betrag - b.betrag);
+    g.vorgaenge = afaJeAnlage(g.vorgaenge, zeitraum).sort((a, b) => a.datum.localeCompare(b.datum) || a.betrag - b.betrag);
     g.konto = gruppenKonto(rahmen.get(g)!, g);
   }
   return ergebnis;
