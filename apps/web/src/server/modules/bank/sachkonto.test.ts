@@ -94,6 +94,24 @@ describe.skipIf(!testDatabaseUrl)("Sachkonto je Bankkonto (Postgres, #1853)", ()
     expect(konto?.bank_ledger_index).toBeNull();
   });
 
+  it("ein Anfangsbestand aus einem Umzug macht das Sachkonto fest wie eine Buchung", async () => {
+    await sachkontoSetzen(u, 2);
+    await u.sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by)
+      values (${u.kontoId}, '2025-12-31', 10000, 'set', 'sevdesk', 'test')`;
+    const [konto] = await u.bank.listAccounts();
+    expect(konto?.geldkontoFest).toBe(true);
+    await expect(sachkontoSetzen(u, 3)).rejects.toThrow(/keinen Anfangsbestand hat/);
+  });
+
+  it("ein gebuchtes Konto mit eigenem Sachkonto wird nicht privat; die Meldung nennt den Zweck", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    await sachkontoSetzen(u, 1);
+    await u.bank.allocate(actor, { kind: "gebuehren", transactionId: await umsatz(u, -500), amount: -500 });
+    await expect(u.bank.updateAccount(actor, { id: u.kontoId, name: "Geschäftskonto", purpose: "privat" })).rejects.toThrow(
+      "Ein Konto mit eigenem Sachkonto wird nach der ersten Buchung nicht mehr privat: Seine Buchungen stehen auf 1201.",
+    );
+  });
+
   it("Zahlungsdienstleister: Bank-Sachkonto statt Verrechnungskonto, vor der ersten Buchung umstellbar", async () => {
     const paypal = await u.bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal", bankLedgerIndex: 4 });
     expect([paypal.ledgerIndex, paypal.bankLedgerIndex]).toEqual([null, 4]);
