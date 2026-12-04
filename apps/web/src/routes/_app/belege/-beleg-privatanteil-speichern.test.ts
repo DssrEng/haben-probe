@@ -136,4 +136,52 @@ describe("Vorsteuervorschau mit Privatanteil (#1975, #1221)", () => {
     expect(privatanteilDerVorschau({ entnahmen: new Map(), vorsteuerBeleg: { prozentAmBeleg: true }, privateShareAmBeleg: 25 } as never)).toBe(25);
     expect(privatanteilDerVorschau({ entnahmen: new Map(), vorsteuerBeleg: { prozentAmBeleg: false }, privateShareAmBeleg: 0 } as never)).toBe(0);
   });
+
+  it("Review #2467: ganz privater Beleg mit abweichender Steuer laut Beleg zeigt 0,00 € Vorsteuer statt ±0,01 €", () => {
+    const geladen = positionenAusDetail([gespeichert("privatentnahme", 1900, 10_000, 1_900)], [], false, "brutto");
+    // Neu eingegebene Privatentnahme (ohne eigene gespeicherte tax) mit Steuer laut Beleg 18,99 € oder 19,01 €
+    const neu = [{ ...geladen[0]!, tax: null }];
+    const weniger = documentFigures(felder(), { ...zeilen(neu), steuerLautBeleg: { 1900: "18,99" } }, data, false);
+    expect(betrieblichJeSatz(weniger)).toEqual([{ net: 0, tax: 0 }]);
+    const mehr = documentFigures(felder(), { ...zeilen(neu), steuerLautBeleg: { 1900: "19,01" } }, data, false);
+    expect(betrieblichJeSatz(mehr)).toEqual([{ net: 0, tax: 0 }]);
+  });
+
+  it("Review #2467: Entwurf mit 0,00-€-Position und „davon privat“ bleibt beim Speichern und Neuöffnen seine Kategorie", () => {
+    const [pos] = positionenAusDetail([{ ...gespeichert("telefon", 1900, 0, 0), description: "Handy" }], [], false, "brutto");
+    const entwurf = [pos!, neuerAnteil(pos!.key, 997, "40", 1900)];
+    const gespeichertZeilen = positionenFuerSpeichern(entwurf, "brutto");
+    // Keine leere 0/0-Privatentnahme erzeugen
+    expect(gespeichertZeilen).toHaveLength(1);
+    const geladen = positionenAusDetail(
+      gespeichertZeilen.map((p) => ({
+        category: p.category,
+        ownAccountId: p.ownAccountId,
+        kost1Id: p.kost1Id,
+        kost2Id: p.kost2Id,
+        description: p.description,
+        taxRate: p.taxRate,
+        net: p.net,
+        tax: p.tax ?? 0,
+        originalNet: null,
+        parentId: p.parentId,
+      })),
+      [],
+      false,
+      "brutto",
+    );
+    expect(geladen[0]!.category).toBe("telefon");
+    expect(geladen[0]!.description).toBe("Handy");
+    // Auch ein Altbestand mit 0/0-Entnahme mit Verweis wird nicht zu einer Privatentnahme
+    const altNull = positionenAusDetail(
+      [
+        { ...gespeichert("telefon", 1900, 0, 0), description: "Handy" },
+        { ...gespeichert("privatentnahme", 1900, 0, 0), parentId: 1 },
+      ],
+      [],
+      false,
+      "brutto",
+    );
+    expect(altNull[0]!.category).toBe("telefon");
+  });
 });
