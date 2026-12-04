@@ -674,53 +674,8 @@ test("Kontrollkästchen mit Hinweis: Der Name ist nur die Beschriftung, der Hinw
   }
 });
 
-/** Der Schalter steht seit #2459 unter Einstellungen › Fremdwährung, nicht mehr in den Firmendaten, und speichert sofort */
+/** Der Schalter steht seit #2459 unter Einstellungen › Fremdwährung; umgeschaltet wird er nur in basiszinssatz.spec.ts, hier wird er gelesen */
 const TAGESKURS = "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)";
-
-/** Stellt den Haken auf den Wert und wartet, bis der Server ihn gespeichert hat; für das Zurückschreiben nach dem Umschalten */
-async function tageskursSetzen(page: Page, wert: boolean) {
-  await open(page, "/einstellungen?bereich=waehrung");
-  const kasten = page.getByRole("checkbox", { name: TAGESKURS, exact: true });
-  if ((await kasten.isChecked()) === wert) return;
-  await kasten.setChecked(wert);
-  await expect(page.getByText(wert ? "Tageskurs eingeschaltet." : "Tageskurs ausgeschaltet.")).toBeVisible();
-}
-
-test("Tageskurs: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung, der Text schaltet um und speichert (#2459)", async ({ page }) => {
-  await open(page, "/einstellungen?bereich=waehrung");
-  const tageskurs = page.getByRole("checkbox", { name: TAGESKURS, exact: true });
-  await expect(tageskurs).toHaveCount(1);
-  await expect(tageskurs).toHaveAccessibleDescription(/^Ohne Gestattung rechnet Haben Fremdwährung/);
-  await expect(tageskurs).not.toHaveAccessibleDescription(new RegExp(TAGESKURS.slice(0, 12)));
-  const vorher = await tageskurs.isChecked();
-  try {
-    // Der Beschriftungstext schaltet um; Tageskurs ist nie gesperrt, der Haken wird gespeichert
-    await page.getByText(TAGESKURS, { exact: true }).click();
-    await expect(tageskurs).toBeChecked({ checked: !vorher });
-    await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
-    await open(page, "/einstellungen?bereich=waehrung");
-    await expect(page.getByRole("checkbox", { name: TAGESKURS, exact: true })).toBeChecked({ checked: !vorher });
-  } finally {
-    // Den Ausgangswert verlässlich zurückschreiben, auch wenn eine Prüfung oben scheitert
-    await tageskursSetzen(page, vorher);
-  }
-});
-
-test("Tageskurs: Der Fokus bleibt nach dem Umschalten mit der Tastatur am Haken (#2459)", async ({ page }) => {
-  await open(page, "/einstellungen?bereich=waehrung");
-  const kasten = page.getByRole("checkbox", { name: TAGESKURS, exact: true });
-  const vorher = await kasten.isChecked();
-  try {
-    await kasten.focus();
-    await page.keyboard.press("Space");
-    await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
-    // Ein deaktiviertes Kästchen verlöre den Fokus: Wer mit der Tastatur schaltet, bleibt an dieser Stelle
-    await expect(kasten).toBeFocused();
-    await expect(kasten).toBeChecked({ checked: !vorher });
-  } finally {
-    await tageskursSetzen(page, vorher);
-  }
-});
 
 test.describe("Kontrollkästchen mit Hinweis am Handy", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
@@ -833,23 +788,6 @@ test("Kontrollkästchen mit Hinweis am Desktop: Die Zeile ist nur so hoch wie de
     const zeile = page.locator("label.checkbox", { has: page.getByRole("checkbox", { name, exact: true }) });
     // 44px gelten nur auf Touchgeräten (pointer: coarse); am Desktop bliebe sonst eine Leerzeile zwischen Text und Hinweis
     expect((await zeile.boundingBox())?.height ?? 99, name).toBeLessThan(44);
-  }
-});
-
-test("Kontrollkästchen mit Hinweis: Ein Klick auf den Hinweis schaltet nicht um", async ({ page }) => {
-  await open(page, "/einstellungen?bereich=waehrung");
-  const kasten = page.getByRole("checkbox", { name: TAGESKURS, exact: true });
-  const vorher = await kasten.isChecked();
-  const block = page.locator(".checkbox-hinted", { has: kasten });
-  try {
-    await block.locator(".field-hint").click();
-    await expect(kasten).toBeChecked({ checked: vorher });
-    // Gegenprobe: derselbe Klick auf den Beschriftungstext schaltet um
-    await block.locator("label.checkbox > span").click();
-    await expect(kasten).toBeChecked({ checked: !vorher });
-  } finally {
-    // Der Haken wird gespeichert: den Ausgangswert zurückschreiben
-    await tageskursSetzen(page, vorher);
   }
 });
 

@@ -283,6 +283,82 @@ test("Der Tageskurs bleibt, wie er ist, wenn die Firmendaten gespeichert werden 
   }
 });
 
+/*
+ * Alle Tests, die den Haken des Tageskurses umschalten, stehen in dieser Datei: Die Firma hat nur eine Zeile, und diese Datei
+ * läuft in sich nacheinander (serial). Läge einer davon in einer anderen Gruppe, schriebe er dem Test oben dazwischen
+ * (Fund des Reviews zu #2459). Barrierefreiheit prüft den Haken in barrierefreiheit.spec.ts nur lesend.
+ */
+const TAGESKURS_NAME = "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)";
+
+async function oeffnen(p: Page, pfad: string) {
+  const response = await p.goto(pfad);
+  expect(response?.status(), `${pfad} lädt`).toBeLessThan(400);
+  await p.waitForLoadState("networkidle");
+  await expect(p.getByRole("heading", { level: 1 }).first()).toBeVisible();
+}
+
+/** Stellt den Haken auf den Wert und wartet, bis der Server ihn gespeichert hat; für das Zurückschreiben nach dem Umschalten */
+async function tageskursSetzen(page: Page, wert: boolean) {
+  await oeffnen(page, "/einstellungen?bereich=waehrung");
+  const kasten = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
+  if ((await kasten.isChecked()) === wert) return;
+  await kasten.setChecked(wert);
+  await expect(page.getByText(wert ? "Tageskurs eingeschaltet." : "Tageskurs ausgeschaltet.")).toBeVisible();
+}
+
+test("Tageskurs: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung, der Text schaltet um und speichert (#2459)", async ({ page }) => {
+  await oeffnen(page, "/einstellungen?bereich=waehrung");
+  const tageskurs = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
+  await expect(tageskurs).toHaveCount(1);
+  await expect(tageskurs).toHaveAccessibleDescription(/^Ohne Gestattung rechnet Haben Fremdwährung/);
+  await expect(tageskurs).not.toHaveAccessibleDescription(new RegExp(TAGESKURS_NAME.slice(0, 12)));
+  const vorher = await tageskurs.isChecked();
+  try {
+    // Der Beschriftungstext schaltet um; Tageskurs ist nie gesperrt, der Haken wird gespeichert
+    await page.getByText(TAGESKURS_NAME, { exact: true }).click();
+    await expect(tageskurs).toBeChecked({ checked: !vorher });
+    await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
+    await oeffnen(page, "/einstellungen?bereich=waehrung");
+    await expect(page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true })).toBeChecked({ checked: !vorher });
+  } finally {
+    // Den Ausgangswert verlässlich zurückschreiben, auch wenn eine Prüfung oben scheitert
+    await tageskursSetzen(page, vorher);
+  }
+});
+
+test("Tageskurs: Der Fokus bleibt nach dem Umschalten mit der Tastatur am Haken (#2459)", async ({ page }) => {
+  await oeffnen(page, "/einstellungen?bereich=waehrung");
+  const kasten = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
+  const vorher = await kasten.isChecked();
+  try {
+    await kasten.focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
+    // Ein deaktiviertes Kästchen verlöre den Fokus: Wer mit der Tastatur schaltet, bleibt an dieser Stelle
+    await expect(kasten).toBeFocused();
+    await expect(kasten).toBeChecked({ checked: !vorher });
+  } finally {
+    await tageskursSetzen(page, vorher);
+  }
+});
+
+test("Kontrollkästchen mit Hinweis: Ein Klick auf den Hinweis schaltet nicht um", async ({ page }) => {
+  await oeffnen(page, "/einstellungen?bereich=waehrung");
+  const kasten = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
+  const vorher = await kasten.isChecked();
+  const block = page.locator(".checkbox-hinted", { has: kasten });
+  try {
+    await block.locator(".field-hint").click();
+    await expect(kasten).toBeChecked({ checked: vorher });
+    // Gegenprobe: derselbe Klick auf den Beschriftungstext schaltet um
+    await block.locator("label.checkbox > span").click();
+    await expect(kasten).toBeChecked({ checked: !vorher });
+  } finally {
+    // Der Haken wird gespeichert: den Ausgangswert zurückschreiben
+    await tageskursSetzen(page, vorher);
+  }
+});
+
 test("Ein alter Link mit #company-currency führt in den Bereich Fremdwährung (#2459)", async ({ page }) => {
   await page.goto("/einstellungen?bereich=firma#company-currency");
   await expect(page).toHaveURL(/\/einstellungen\?bereich=waehrung$/);
