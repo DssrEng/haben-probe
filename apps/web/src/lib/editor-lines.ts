@@ -85,8 +85,8 @@ export function linesInLanguage<L extends { itemNumber: string; description: str
 
 /**
  * Einzelpreis einer gespeicherten Position im Feld. Leer bleibt er nur in der leeren Zeile, mit der ein neuer Entwurf
- * beginnt; eine Position mit Beschreibung zeigt auch 0,00 (#2430), sonst gälte sie nach dem Öffnen als unvollständig
- * und fiele beim Speichern weg (keepLayout). Für Rechnung, Angebot und wiederkehrende Rechnung
+ * beginnt; eine Position mit Beschreibung zeigt auch 0,00 (#2430). Sonst gälte sie nach dem Öffnen als unvollständig: In
+ * Rechnung und Angebot fiele sie beim Speichern weg (keepLayout), die wiederkehrende Rechnung ließe sich nicht speichern
  */
 export const preisEingabe = (line: { description: string; unitPrice: number }) =>
   line.unitPrice === 0 && line.description.trim() === "" ? "" : formatDecimal(line.unitPrice);

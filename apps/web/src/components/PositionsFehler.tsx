@@ -26,7 +26,7 @@ export const nullHinweisId = (key: number) => `pos-null-${key}`;
 export function NullHinweis({ lineKey }: { lineKey: number }) {
   return (
     <p id={nullHinweisId(lineKey)} className="line-note small muted">
-      Position zu 0,00 €. Fehlt der Preis, trag ihn ein.
+      Position zu 0,00 €: Sie wird so festgeschrieben. Fehlt der Preis, trag ihn ein.
     </p>
   );
 }

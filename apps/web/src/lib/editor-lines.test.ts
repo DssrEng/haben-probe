@@ -154,4 +154,11 @@ describe("Positionen zu 0,00 € (#2430)", () => {
     expect(nullPosition(geparst({ unitPrice: "" }))).toBe(false);
     expect(nullPosition(geparst({ unitPrice: "0,00", description: "" }))).toBe(false);
   });
+
+  it("nullPosition: ab einem halben Cent zählt die Position wie beim Festschreiben (lineAmount rundet kaufmännisch)", () => {
+    const geparst = (quantity: string, unitPrice: string) => parseLine(zeile({ description: "Anfahrt", quantity, unitPrice }));
+    expect(nullPosition(geparst("0,001", "4,99"))).toBe(true); // 0,499 Cent → 0
+    expect(nullPosition(geparst("0,001", "5,00"))).toBe(false); // 0,5 Cent → 1 Cent
+    expect(nullPosition(geparst("0,001", "-5,00"))).toBe(false); // −0,5 Cent → −1 Cent
+  });
 });

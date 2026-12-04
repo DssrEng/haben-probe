@@ -4,7 +4,8 @@ import type { InvoiceDocument } from "./types.ts";
 
 /**
  * Eine Position mit Preis zu 19 %, dazu eine kostenlose Lieferung zum selben Satz und eine kostenlose Einweisung zu 7 %:
- * Die Aufschlüsselung zu 7 % hat 0,00 € Bemessungsgrundlage (BR-S-08); EN 16931 erlaubt den Betrag 0 an der Position
+ * Die Aufschlüsselung zu 7 % hat 0,00 € Bemessungsgrundlage (BR-S-08). EN 16931 erlaubt den Betrag 0 an der Position: BR-27
+ * verlangt nur einen Einzelpreis (BT-146), der nicht negativ ist, für den Betrag (BT-131) gibt es keine Vorzeichenregel
  */
 const nullPositionen = [
   mixedRateLines[0]!,

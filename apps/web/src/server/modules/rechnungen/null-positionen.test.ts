@@ -72,13 +72,36 @@ describe.skipIf(!testDatabaseUrl)("Positionen zu 0,00 € (Postgres, #2430)", ()
     // Nummer, Beschreibung, Menge, Einzelpreis und Satz; den Betrag liest pdftotext je nach Spalte erst danach
     if (text !== null) expect(ohneNbsp(text)).toMatch(/2 Lieferung frei Haus 2 Stk\. 0,00 € 7 ?%/);
 
+    await buchungOhneNullzeile(entwurf.id);
+  }, 60_000);
+
+  /** Buchung des Belegs: ausgeglichen über 59,50 €, keine Zeile ohne Betrag */
+  async function buchungOhneNullzeile(sourceId: string) {
     const zeilen = await sql<{ debit: number; credit: number }[]>`
-      select l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id where e.source_id = ${entwurf.id}`;
+      select l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id where e.source_id = ${sourceId}`;
     expect(zeilen.length).toBeGreaterThan(0);
     expect(zeilen.every((z) => z.debit !== 0 || z.credit !== 0)).toBe(true);
     expect(zeilen.reduce((s, z) => s + z.debit - z.credit, 0)).toBe(0);
     expect(zeilen.reduce((s, z) => s + z.debit, 0)).toBe(5950);
-  }, 60_000);
+  }
+
+  it.each([
+    { kontenrahmen: "SKR03", versteuerung: "ist" },
+    { kontenrahmen: "SKR03", versteuerung: "soll" },
+    { kontenrahmen: "SKR04", versteuerung: "ist" },
+    { kontenrahmen: "SKR04", versteuerung: "soll" },
+  ])(
+    "Buchung mit $kontenrahmen und $versteuerung, auch des Stornos: ausgeglichen, ohne Nullzeile",
+    async ({ kontenrahmen, versteuerung }) => {
+      await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
+      const final = await invoices.finalizeInvoice(actor, (await rechnung([wartung, lieferung])).id, kleinunternehmerStand);
+      await buchungOhneNullzeile(final.id);
+      const storno = await invoices.cancelInvoice(actor, final.id, "2026-11-03");
+      expect(storno.xml).not.toMatch(/-0\.00/);
+      await buchungOhneNullzeile(storno.id);
+    },
+    60_000,
+  );
 
   it("Rechnung nur aus Positionen zu 0,00 €: gesperrt, weil der Gesamtbetrag nicht positiv ist", async () => {
     const entwurf = await rechnung([{ ...lieferung, taxRate: 1900 }]);

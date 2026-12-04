@@ -1067,7 +1067,7 @@ test("Position zu 0,00 €: bleibt nach dem Neuladen mit 0,00 stehen, mit Hinwei
   await page.getByLabel("Menge Position 2").fill("1");
   const preis = page.getByLabel(/Einzelpreis Position 2/);
   await preis.fill("0,00");
-  const hinweis = "Position zu 0,00 €. Fehlt der Preis, trag ihn ein.";
+  const hinweis = "Position zu 0,00 €: Sie wird so festgeschrieben. Fehlt der Preis, trag ihn ein.";
   await expect(preis).toHaveAccessibleDescription(hinweis);
   await expect(page.getByLabel(/Einzelpreis Position 1/)).not.toHaveAccessibleDescription(hinweis);
   await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
