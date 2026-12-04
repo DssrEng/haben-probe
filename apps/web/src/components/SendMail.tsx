@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { getMailDraft, sendDocumentMail } from "../server/functions/invoice-mail.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
@@ -15,7 +16,7 @@ function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
 
 /**
  * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
- * Vorlage und lassen sich vor dem Senden ändern.
+ * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
  */
 export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung" | "angebot"; id: string; onDone: (message: string) => void }) {
   const load = useServerFn(getMailDraft);
@@ -29,6 +30,9 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
   const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** gewählte Vorlage, "" die Vorgabe; wartet auf Bestätigung, wenn Betreff oder Text schon geändert sind */
+  const [templateId, setTemplateId] = useState("");
+  const [pendingTemplate, setPendingTemplate] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +60,20 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
     subject: subject.trim() === "" ? "Trag einen Betreff ein." : null,
     body: body.trim() === "" ? "Trag den Text der E-Mail ein." : null,
   });
+
+  const choices = draft?.templates ?? [];
+  const chosen = choices.find((c) => (c.id ?? "") === templateId) ?? choices[0];
+  function applyTemplate(id: string) {
+    const choice = choices.find((c) => (c.id ?? "") === id);
+    if (!choice) return;
+    setTemplateId(id);
+    setSubject(choice.subject);
+    setBody(choice.body);
+  }
+  function chooseTemplate(id: string) {
+    if (chosen && (subject !== chosen.subject || body !== chosen.body)) setPendingTemplate(id);
+    else applyTemplate(id);
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -114,6 +132,31 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
           Beim Kunden ist keine E-Mail-Adresse hinterlegt; im Kontakt eintragen, dann ist sie beim nächsten Mal vorbelegt.
         </p>
       )}
+      {choices.length > 1 && (
+        <Field label="Vorlage">
+          {(control) => (
+            <select {...control} value={templateId} onChange={(e) => chooseTemplate(e.target.value)}>
+              {choices.map((c) => (
+                <option key={c.id ?? ""} value={c.id ?? ""}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
+      <ConfirmDialog
+        open={pendingTemplate !== null}
+        title="Betreff und Text ersetzen?"
+        confirmLabel="Ersetzen"
+        onConfirm={() => {
+          if (pendingTemplate !== null) applyTemplate(pendingTemplate);
+          setPendingTemplate(null);
+        }}
+        onClose={() => setPendingTemplate(null)}
+      >
+        <p>Du hast Betreff oder Text geändert. Mit der anderen Vorlage gehen diese Änderungen verloren.</p>
+      </ConfirmDialog>
       <Field label="Betreff" error={fehler("subject")}>
         {(control) => <input {...control} value={subject} onChange={(e) => setSubject(e.target.value)} required />}
       </Field>
