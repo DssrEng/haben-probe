@@ -1518,6 +1518,17 @@ test("BWA der GmbH nach DATEV-Form 01: Forderungsverlust neutral, Zeile bis zum 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("6930");
   await expect(page.getByLabel("Zeitraum", { exact: true })).toHaveValue("frei");
   await expect(page.getByRole("table").filter({ hasText: "Forderungsausfall Kunde Ostwind" })).toBeVisible();
+
+  // Am Handy füllt die Tabelle der Anlagen (E-Transporter, oben übernommen) die Karte wie die Konten darüber: Die Beträge
+  // stehen untereinander (#1635)
+  await amHandy(page, async () => {
+    await go(`/auswertungen/bwa?jahr=${year}&zeitraum=jahr&vergleich=keiner&zeile=abschreibungen`);
+    const abschreibungen = page.getByRole("region", { name: `Abschreibungen · ${year}` });
+    const anlagen = abschreibungen.getByRole("table", { name: "Davon aus dem Anlagenverzeichnis" });
+    await expect(anlagen.getByRole("link", { name: "E-Transporter" })).toBeVisible();
+    const rechts = (tabelle: Locator) => tabelle.getByRole("columnheader", { name: "Betrag" }).evaluate((th) => Math.round(th.getBoundingClientRect().right));
+    expect(await rechts(anlagen)).toBe(await rechts(abschreibungen.getByRole("table", { name: "Konten" })));
+  });
 });
 
 test("Abgeschlossenes Jahr ohne Steuerrückstellung: Hebesatz und Verlustvorträge lassen sich nachtragen (#2119)", async () => {

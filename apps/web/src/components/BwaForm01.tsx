@@ -2,12 +2,13 @@ import { formatEuro, type Zeitraum } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { siehtSeite } from "../lib/rollen.ts";
 import type { BwaForm01Anlage, BwaForm01Konto } from "../server/modules/auswertungen/index.ts";
-import { ScrollTable } from "./ScrollTable.tsx";
+import { ScrollBox } from "./ScrollTable.tsx";
 
 /*
  * Teile der BWA für GmbH und UG (#1380): Kurzfristige Erfolgsrechnung nach dem Aufbau der DATEV-Form 01, periodengerecht.
  * Eine Zeile öffnet ihre Konten, je Konto führt ein Link auf das Kontenblatt für genau den Zeitraum der BWA. Stehen darin
- * Beträge aus dem Anlagenverzeichnis (AfA anteilig, #1635), folgen sie je Anlage mit Link.
+ * Beträge aus dem Anlagenverzeichnis (AfA anteilig, #1635), folgen sie je Anlage mit Link. Beide Tabellen stehen in einer
+ * ScrollBox: Darin füllen sie die Karte auch am Handy, die Beträge stehen untereinander.
  */
 
 export function Form01Hinweis() {
@@ -48,44 +49,46 @@ export function BwaKonten({
       {konten.length === 0 ? (
         <p className="muted">Keine Beträge im Zeitraum.</p>
       ) : (
-        <ScrollTable className="report-table">
-          <caption className="visually-hidden">Konten</caption>
-          <thead>
-            <tr>
-              <th scope="col">Konto</th>
-              <th scope="col">Bezeichnung</th>
-              <th scope="col" className="num">
-                Betrag
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {konten.map((k) => (
-              <tr key={k.konto}>
-                <td className="mono">
-                  <Link
-                    to="/konten/$konto"
-                    params={{ konto: k.konto }}
-                    search={{ jahr: Number(blatt.von.slice(0, 4)), von: blatt.von, bis: blatt.bis }}
-                    title={linkTitel}
-                  >
-                    {k.konto}
-                  </Link>
-                </td>
-                <td>{k.name}</td>
-                <td className="num">{formatEuro(k.betrag)}</td>
+        <ScrollBox label="Konten">
+          <table className="report-table">
+            <caption className="visually-hidden">Konten</caption>
+            <thead>
+              <tr>
+                <th scope="col">Konto</th>
+                <th scope="col">Bezeichnung</th>
+                <th scope="col" className="num">
+                  Betrag
+                </th>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row" colSpan={2}>
-                Summe
-              </th>
-              <td className="num">{formatEuro(konten.reduce((s, k) => s + k.betrag, 0))}</td>
-            </tr>
-          </tfoot>
-        </ScrollTable>
+            </thead>
+            <tbody>
+              {konten.map((k) => (
+                <tr key={k.konto}>
+                  <td className="mono">
+                    <Link
+                      to="/konten/$konto"
+                      params={{ konto: k.konto }}
+                      search={{ jahr: Number(blatt.von.slice(0, 4)), von: blatt.von, bis: blatt.bis }}
+                      title={linkTitel}
+                    >
+                      {k.konto}
+                    </Link>
+                  </td>
+                  <td>{k.name}</td>
+                  <td className="num">{formatEuro(k.betrag)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colSpan={2}>
+                  Summe
+                </th>
+                <td className="num">{formatEuro(konten.reduce((s, k) => s + k.betrag, 0))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </ScrollBox>
       )}
       {anlagen.length > 0 && <Anlagen anlagen={anlagen} rolle={rolle} />}
     </section>
@@ -95,32 +98,34 @@ export function BwaKonten({
 /** Die Anlagen in der Zeile: ihr Anteil im Zeitraum, der Name führt zur Anlage (ohne Recht auf die Seite nur der Name) */
 function Anlagen({ anlagen, rolle }: { anlagen: BwaForm01Anlage[]; rolle: string }) {
   return (
-    <ScrollTable className="report-table">
-      <caption>Davon aus dem Anlagenverzeichnis</caption>
-      <thead>
-        <tr>
-          <th scope="col">Anlage</th>
-          <th scope="col" className="num">
-            Betrag
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {anlagen.map((a) => (
-          <tr key={a.id}>
-            <td>
-              {siehtSeite(rolle, `/anlagen/${a.id}`) ? (
-                <Link to="/anlagen/$id" params={{ id: a.id }}>
-                  {a.name}
-                </Link>
-              ) : (
-                a.name
-              )}
-            </td>
-            <td className="num">{formatEuro(a.betrag)}</td>
+    <ScrollBox label="Davon aus dem Anlagenverzeichnis">
+      <table className="report-table">
+        <caption>Davon aus dem Anlagenverzeichnis</caption>
+        <thead>
+          <tr>
+            <th scope="col">Anlage</th>
+            <th scope="col" className="num">
+              Betrag
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </ScrollTable>
+        </thead>
+        <tbody>
+          {anlagen.map((a) => (
+            <tr key={a.id}>
+              <td>
+                {siehtSeite(rolle, `/anlagen/${a.id}`) ? (
+                  <Link to="/anlagen/$id" params={{ id: a.id }}>
+                    {a.name}
+                  </Link>
+                ) : (
+                  a.name
+                )}
+              </td>
+              <td className="num">{formatEuro(a.betrag)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollBox>
   );
 }
