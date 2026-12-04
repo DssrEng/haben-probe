@@ -70,7 +70,8 @@ describe.skipIf(!testDatabaseUrl)("Sachkonto je Bankkonto (Postgres, #1853)", ()
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
     await sachkontoSetzen(u, 3);
     // Auszug mit Salden: 100,00 € Anfang, 5,00 € Gebühr, 95,00 € Ende
-    const [imp] = await u.sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, opening_balance, closing_balance, added, skipped)
+    const [imp] =
+      await u.sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, opening_balance, closing_balance, added, skipped)
       values (${u.kontoId}, 'auszug.xml', ${"d".repeat(64)}, 'camt', '2026-10-01', '2026-10-31', 10000, 9500, 1, 0) returning id`;
     const [gebuehr] = await u.sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, dedup_hash)
       values (${u.kontoId}, ${imp!.id}, '2026-10-05', -500, 'gebuehr') returning id`;
@@ -84,9 +85,9 @@ describe.skipIf(!testDatabaseUrl)("Sachkonto je Bankkonto (Postgres, #1853)", ()
     await expect(u.bank.createAccount(actor, { name: "Zweitkonto", iban: "DE02120300000000202051", bankLedgerIndex: 5 })).rejects.toThrow(
       "Auf das Sachkonto 1205 bucht schon das Konto „Geschäftskonto“.",
     );
-    await expect(
-      u.bank.createAccount(actor, { name: "Privat", iban: "DE02120300000000202051", purpose: "privat", bankLedgerIndex: 6 }),
-    ).rejects.toThrow(/privates Konto/);
+    await expect(u.bank.createAccount(actor, { name: "Privat", iban: "DE02120300000000202051", purpose: "privat", bankLedgerIndex: 6 })).rejects.toThrow(
+      /privates Konto/,
+    );
     // Wird ein Konto vor der ersten Buchung privat, fällt sein Sachkonto weg
     await u.bank.updateAccount(actor, { id: u.kontoId, name: "Geschäftskonto", purpose: "privat" });
     const [konto] = await u.sql`select bank_ledger_index from bank_accounts where id = ${u.kontoId}`;

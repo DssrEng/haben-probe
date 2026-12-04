@@ -210,7 +210,15 @@ function BankPage() {
         </>
       )}
 
-      {nameKonto && <NameUndZweckDialog account={nameKonto} purposes={data.purposes} ledger={data.ledgers[nameKonto.id]} onClose={() => setNameFuer(null)} />}
+      {nameKonto && (
+        <NameUndZweckDialog
+          account={nameKonto}
+          purposes={data.purposes}
+          ledger={data.ledgers[nameKonto.id]}
+          sachkonten={data}
+          onClose={() => setNameFuer(null)}
+        />
+      )}
     </>
   );
 }

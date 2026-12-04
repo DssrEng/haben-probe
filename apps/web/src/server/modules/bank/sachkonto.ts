@@ -3,7 +3,8 @@
 import { BANK_SACHKONTO_MAX, bankSachkonto, type Kontenrahmen } from "@haben/core";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { BankError } from "./bank-error.ts";
 
 /**
@@ -74,4 +75,17 @@ export async function geldkontoAendern(
   if (bankLedgerIndex !== null) await sachkontoFrei(tx, bankLedgerIndex, kontenrahmen, konto.id);
   if (konto.purpose !== "zahlungsdienstleister") return { ledgerIndex: null, bankLedgerIndex };
   return bankLedgerIndex === null ? { ledgerIndex: await freierLedgerIndex(tx), bankLedgerIndex: null } : { ledgerIndex: null, bankLedgerIndex };
+}
+
+/**
+ * Für die Auswahl „Sachkonto“ (#1853): Kontenrahmen für die Nummern und die vergebenen Bank-Sachkonten je Abstand mit dem
+ * Konto, das darauf bucht, auch ausgeschlossene Konten (die Spalte ist über alle eindeutig)
+ */
+export async function sachkontoAuswahl(q: Db | Tx = db) {
+  const { kontenrahmen } = await loadCompany(q);
+  const rows = await q
+    .select({ id: schema.bankAccounts.id, index: schema.bankAccounts.bankLedgerIndex })
+    .from(schema.bankAccounts)
+    .where(isNotNull(schema.bankAccounts.bankLedgerIndex));
+  return { kontenrahmen, vergebeneSachkonten: Object.fromEntries(rows.map((r) => [r.index!, r.id] as const)) as Record<number, string> };
 }
