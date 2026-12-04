@@ -301,4 +301,21 @@ describe("Hinweise", () => {
     const r = lohnAbgabenPosten(basis({ heute: "2026-12-29", luecken: [{ jahr: 2026, monat: 12, grund: "unbekannt" }] }));
     expect(r.hinweise).toHaveLength(1);
   });
+
+  it("nennt die Lücke einer Geschäftsführerin ohne SV nicht allein über den Beitragstermin", () => {
+    // Lohn am 10. des Folgemonats: Zahltag 10.03. und Lohnsteuer im April nach dem Horizont, der Beitragstermin 24.02. davor
+    const r = lohnAbgabenPosten(
+      basis({
+        laeufe: [{ jahr: 2026, monat: 10, zahltag: "2026-11-10" }],
+        luecken: [{ jahr: 2027, monat: 2, grund: "teilmonat", einzugsstelle: null }],
+      }),
+    );
+    expect(r.hinweise).toEqual([]);
+  });
+
+  it("nennt die Lücke eines Minijobs nicht allein über die Frist der Lohnsteuer", () => {
+    // Heute 01.12.: Zahltag 30.11. und Beiträge (26.11.) vorbei; die Frist der Lohnsteuer (10.12.) betrifft die Pauschsteuer nicht
+    const r = lohnAbgabenPosten(basis({ heute: "2026-12-01", luecken: [{ jahr: 2026, monat: 11, grund: "teilmonat", einzugsstelle: MINIJOB_ZENTRALE }] }));
+    expect(r.hinweise).toEqual([]);
+  });
 });

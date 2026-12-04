@@ -231,6 +231,12 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohnsteuer und Beiträg
       // November aus den Stammdaten gerechnet, gleiches Gehalt: gleicher Betrag
       ["2027-01-11", p!.lst + p!.soli + p!.kist, "erwartet", "Lohnsteuer Dezember 2026", "2026-12"],
     ]);
+    // Geschäftsführerinnen ohne SV im Februar 2027: Erika tritt aus (Teilmonat), Eva tritt ein (ohne Jahreswerte 2027 und
+    // ohne frühere Abrechnung unbekannt). Zahltag und Lohnsteuer liegen nach dem Horizont, Beiträge haben sie keine
+    const [erika] = await sql<{ id: string }[]>`select id from employees where nachname = 'Muster'`;
+    await lohn.saveEmployee(ACTOR, erika!.id, { ...GGF, monatsgehalt: 15_000_00, austritt: "2027-02-15" });
+    await lohn.saveEmployee(ACTOR, null, { ...GGF, vorname: "Eva", nachname: "Neu", steuerId: MINIJOB.steuerId, eintritt: "2027-02-01" });
+    expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "13w")).hinweise.filter((h) => h.includes("Februar 2027"))).toEqual([]);
     // Max tritt im Februar 2027 aus: Zahltag (10.03.) und Lohnsteuer liegen nach dem Horizont, seine Beiträge (24.02.) davor
     await lohn.saveEmployee(ACTOR, null, { ...ANGESTELLT, austritt: "2027-02-15" });
     expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "13w")).hinweise).toContain(
