@@ -207,16 +207,14 @@ test("Ein Link mit #company-dunning öffnet die Firma mit aufgeklapptem Mahnwese
 
 const speichern = (page: Page) => page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" });
 
-test("Felder zugeklappter Abschnitte (Frist, Auto-Abruf, Tageskurs, Privatanteil) gehen beim Speichern mit (#1253)", async ({ page }) => {
-  const abschnitte = ["Mahnwesen", "Fremdwährung", "Privatanteile"];
+test("Felder zugeklappter Abschnitte (Frist, Auto-Abruf, Privatanteil) gehen beim Speichern mit (#1253)", async ({ page }) => {
+  const abschnitte = ["Mahnwesen", "Privatanteile"];
   const frist = page.getByLabel("Zahlungsfrist in Mahnungen (Tage)");
   const auto = page.getByRole("checkbox", { name: "Basiszinssatz automatisch abrufen" });
-  const kurs = page.getByRole("checkbox", { name: /^Tageskurs statt/ });
   const telefon = page.getByLabel("Privatanteil Telefon in %");
   const lesen = async () => ({
     frist: await frist.inputValue(),
     auto: await auto.isChecked(),
-    kurs: await kurs.isChecked(),
     telefon: await telefon.inputValue(),
   });
   const laden = async () => {
@@ -229,26 +227,74 @@ test("Felder zugeklappter Abschnitte (Frist, Auto-Abruf, Tageskurs, Privatanteil
   try {
     await frist.fill("17");
     await auto.setChecked(!alt.auto);
-    await kurs.setChecked(!alt.kurs);
     await telefon.fill("33");
     for (const titel of abschnitte) await (await aufklappen(page, titel)).locator("summary").click();
     await expect(frist).toBeHidden();
     await speichern(page).click();
     await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
     await laden();
-    expect(await lesen()).toEqual({ frist: "17", auto: !alt.auto, kurs: !alt.kurs, telefon: "33" });
+    expect(await lesen()).toEqual({ frist: "17", auto: !alt.auto, telefon: "33" });
   } finally {
     // Den Ausgangswert verlässlich zurückschreiben, auch wenn eine Prüfung oben scheitert
     await laden();
     await frist.fill(alt.frist);
     await auto.setChecked(alt.auto);
-    await kurs.setChecked(alt.kurs);
     await telefon.fill(alt.telefon);
     await speichern(page).click();
     await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
     await laden();
     expect(await lesen()).toEqual(alt);
   }
+});
+
+/*
+ * Der Tageskurs (§ 16 Abs. 6 UStG) steht seit #2459 unter Einstellungen › Fremdwährung und gehört nicht mehr zum Formular der
+ * Firmendaten: Deren Speichern darf ihn nicht ändern. Der Haken speichert sofort und wird danach zurückgesetzt.
+ */
+const TAGESKURS = { name: /^Tageskurs statt/ };
+
+test("Der Tageskurs bleibt, wie er ist, wenn die Firmendaten gespeichert werden (#2459)", async ({ page }) => {
+  const kasten = page.getByRole("checkbox", TAGESKURS);
+  const laden = async () => {
+    await page.goto("/einstellungen?bereich=waehrung");
+    await page.waitForLoadState("networkidle");
+  };
+  await laden();
+  const alt = await kasten.isChecked();
+  try {
+    // Eingeschaltet und wieder ausgeschaltet: Das Speichern der Firmendaten ändert keins von beiden
+    for (const wert of [!alt, alt]) {
+      await kasten.setChecked(wert);
+      await expect(page.getByText(wert ? "Tageskurs eingeschaltet." : "Tageskurs ausgeschaltet.")).toBeVisible();
+      await page.goto("/einstellungen?bereich=firma");
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByRole("checkbox", TAGESKURS)).toHaveCount(0);
+      await speichern(page).click();
+      await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+      await laden();
+      await expect(kasten).toBeChecked({ checked: wert });
+    }
+  } finally {
+    await laden();
+    if ((await kasten.isChecked()) !== alt) {
+      await kasten.setChecked(alt);
+      await expect(page.getByText(alt ? "Tageskurs eingeschaltet." : "Tageskurs ausgeschaltet.")).toBeVisible();
+    }
+  }
+});
+
+test("Ein alter Link mit #company-currency führt in den Bereich Fremdwährung (#2459)", async ({ page }) => {
+  await page.goto("/einstellungen?bereich=firma#company-currency");
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=waehrung$/);
+  await expect(page.getByRole("checkbox", TAGESKURS)).toBeVisible();
+  await expect(page.getByRole("form", { name: "Firmendaten" })).toHaveCount(0);
+  // Auch ohne ?bereich, wie ihn ein Lesezeichen auf den Abschnitt der Firma haben konnte
+  await page.goto("/einstellungen#company-currency");
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=waehrung$/);
+  // Die anderen Anker der Firmendaten bleiben, wie sie waren
+  await page.goto("/einstellungen?bereich=firma#company-dunning");
+  await expect(page.getByLabel("Basiszinssatz in %")).toBeVisible();
+  await expect(page).toHaveURL(/bereich=firma#company-dunning$/);
 });
 
 test("Der Link aus dem Mahnwesen öffnet per Navigation den Abschnitt (#1253)", async ({ page }) => {

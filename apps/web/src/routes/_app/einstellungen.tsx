@@ -1,5 +1,6 @@
 import { currentFilingPeriod, isKapitalgesellschaft } from "@haben/core";
-import { Link, redirect, createFileRoute } from "@tanstack/react-router";
+import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { BackupCard } from "../../components/BackupCard.tsx";
 import { BankverbindungenCard } from "../../components/BankverbindungenCard.tsx";
 import { BereicheCard } from "../../components/BereicheCard.tsx";
@@ -35,6 +36,7 @@ import { ExtractionCard } from "../../components/ExtractionCard.tsx";
 import { ExtractionKeyForm } from "../../components/ExtractionKeyForm.tsx";
 import { ExtractionLimitsCard } from "../../components/ExtractionLimitsCard.tsx";
 import { PasskeysCard } from "../../components/PasskeysCard.tsx";
+import { TageskursCard } from "../../components/TageskursCard.tsx";
 import { TwoFactorCard } from "../../components/TwoFactorCard.tsx";
 import { PasswordCard } from "../../components/PasswordCard.tsx";
 import { SsoZugaengeCard } from "../../components/SsoZugaengeCard.tsx";
@@ -171,7 +173,20 @@ export const Route = createFileRoute("/_app/einstellungen")({
   component: SettingsPage,
 });
 
+/**
+ * Der Abschnitt „Fremdwährung“ der Firmendaten (`#company-currency`) ist seit #2459 der Bereich Fremdwährung; ältere Links
+ * und Lesezeichen führen dorthin. Im Browser, weil der Anker nie zum Server gelangt.
+ */
+function useAlterFremdwaehrungsAnker() {
+  const hash = useLocation({ select: (location) => location.hash });
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (hash === "company-currency") void navigate({ to: "/einstellungen", search: { bereich: "waehrung" }, hash: undefined, replace: true });
+  }, [hash, navigate]);
+}
+
 function SettingsPage() {
+  useAlterFremdwaehrungsAnker();
   const { oidc, ausgeblendet } = Route.useRouteContext();
   const {
     company,
@@ -305,7 +320,12 @@ function SettingsPage() {
           )}
           {bereich === "konten" && <OwnAccountsCard overview={ownAccounts} />}
           {bereich === "seiten" && <EigeneSeitenCard pages={customPages} />}
-          {bereich === "waehrung" && <ExchangeRatesCard data={rates} />}
+          {bereich === "waehrung" && (
+            <>
+              <TageskursCard tageskurs={company.tageskurs} />
+              <ExchangeRatesCard data={rates} />
+            </>
+          )}
           {bereich === "export" && (
             <>
               <SettingsImportCard neueInstanz={neueInstanz} />

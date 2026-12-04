@@ -663,7 +663,6 @@ test("Kontrollkästchen mit Hinweis: Der Name ist nur die Beschriftung, der Hinw
   await firmaAufklappen(page);
   const faelle = [
     { name: "Kleinunternehmer nach § 19 UStG", hinweis: /^Rechnungen ohne Umsatzsteuer, keine Voranmeldung/ },
-    { name: "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)", hinweis: /^Ohne Gestattung rechnet Haben Fremdwährung/ },
     { name: "Basiszinssatz automatisch abrufen", hinweis: /^Haben fragt die Bundesbank nur nach dem 1\. Januar/ },
   ];
   for (const { name, hinweis } of faelle) {
@@ -673,12 +672,38 @@ test("Kontrollkästchen mit Hinweis: Der Name ist nur die Beschriftung, der Hinw
     // Der Name enthält den Hinweis nicht, die Beschreibung nicht den Namen: Nichts wird doppelt vorgelesen
     await expect(kasten, name).not.toHaveAccessibleDescription(new RegExp(name.slice(0, 12)));
   }
+});
 
-  // Der Beschriftungstext schaltet weiter um (Tageskurs ist nie gesperrt); nichts wird gespeichert
-  const tageskurs = page.getByRole("checkbox", { name: faelle[1]!.name, exact: true });
+/** Der Schalter steht seit #2459 unter Einstellungen › Fremdwährung, nicht mehr in den Firmendaten, und speichert sofort */
+const TAGESKURS = "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)";
+
+/** Stellt den Haken auf den Wert und wartet, bis der Server ihn gespeichert hat; für das Zurückschreiben nach dem Umschalten */
+async function tageskursSetzen(page: Page, wert: boolean) {
+  await open(page, "/einstellungen?bereich=waehrung");
+  const kasten = page.getByRole("checkbox", { name: TAGESKURS, exact: true });
+  if ((await kasten.isChecked()) === wert) return;
+  await kasten.setChecked(wert);
+  await expect(page.getByText(wert ? "Tageskurs eingeschaltet." : "Tageskurs ausgeschaltet.")).toBeVisible();
+}
+
+test("Tageskurs: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung, der Text schaltet um und speichert (#2459)", async ({ page }) => {
+  await open(page, "/einstellungen?bereich=waehrung");
+  const tageskurs = page.getByRole("checkbox", { name: TAGESKURS, exact: true });
+  await expect(tageskurs).toHaveCount(1);
+  await expect(tageskurs).toHaveAccessibleDescription(/^Ohne Gestattung rechnet Haben Fremdwährung/);
+  await expect(tageskurs).not.toHaveAccessibleDescription(new RegExp(TAGESKURS.slice(0, 12)));
   const vorher = await tageskurs.isChecked();
-  await page.getByText(faelle[1]!.name, { exact: true }).click();
-  await expect(tageskurs).toBeChecked({ checked: !vorher });
+  try {
+    // Der Beschriftungstext schaltet um; Tageskurs ist nie gesperrt, der Haken wird gespeichert
+    await page.getByText(TAGESKURS, { exact: true }).click();
+    await expect(tageskurs).toBeChecked({ checked: !vorher });
+    await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
+    await open(page, "/einstellungen?bereich=waehrung");
+    await expect(page.getByRole("checkbox", { name: TAGESKURS, exact: true })).toBeChecked({ checked: !vorher });
+  } finally {
+    // Den Ausgangswert verlässlich zurückschreiben, auch wenn eine Prüfung oben scheitert
+    await tageskursSetzen(page, vorher);
+  }
 });
 
 test.describe("Kontrollkästchen mit Hinweis am Handy", () => {
@@ -689,15 +714,14 @@ test.describe("Kontrollkästchen mit Hinweis am Handy", () => {
     // Am Handy zeigt /einstellungen nur die Liste der Bereiche
     await open(page, "/einstellungen?bereich=firma");
     await firmaAufklappen(page);
-    for (const name of [
-      "Kleinunternehmer nach § 19 UStG",
-      "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)",
-      "Basiszinssatz automatisch abrufen",
-    ]) {
+    for (const name of ["Kleinunternehmer nach § 19 UStG", "Basiszinssatz automatisch abrufen"]) {
       const zeile = page.locator("label.checkbox", { has: page.getByRole("checkbox", { name, exact: true }) });
       const box = await zeile.boundingBox();
       expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
     }
+    await open(page, "/einstellungen?bereich=waehrung");
+    const tageskurs = page.locator("label.checkbox", { has: page.getByRole("checkbox", { name: TAGESKURS, exact: true }) });
+    expect((await tageskurs.boundingBox())?.height ?? 0, TAGESKURS).toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -770,11 +794,9 @@ test.describe("Touch-Ziele und Dialoge am Handy", () => {
 test("Kontrollkästchen mit Hinweis: Der Hinweis fluchtet mit dem Text der Beschriftung", async ({ page }) => {
   await open(page, "/einstellungen");
   await firmaAufklappen(page);
-  for (const name of [
-    "Kleinunternehmer nach § 19 UStG",
-    "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)",
-    "Basiszinssatz automatisch abrufen",
-  ]) {
+  for (const name of ["Kleinunternehmer nach § 19 UStG", "Basiszinssatz automatisch abrufen", TAGESKURS]) {
+    // Der Tageskurs steht seit #2459 unter Fremdwährung
+    if (name === TAGESKURS) await open(page, "/einstellungen?bereich=waehrung");
     const block = page.locator(".checkbox-hinted", { has: page.getByRole("checkbox", { name, exact: true }) });
     // Linke Textkante: Beschriftung = Rand des span; Hinweis = Rand der Box plus ihr Innenabstand links
     const versatz = await block.evaluate((el) => {
@@ -789,11 +811,9 @@ test("Kontrollkästchen mit Hinweis: Der Hinweis fluchtet mit dem Text der Besch
 test("Kontrollkästchen mit Hinweis am Desktop: Die Zeile ist nur so hoch wie der Text", async ({ page }) => {
   await open(page, "/einstellungen");
   await firmaAufklappen(page);
-  for (const name of [
-    "Kleinunternehmer nach § 19 UStG",
-    "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)",
-    "Basiszinssatz automatisch abrufen",
-  ]) {
+  for (const name of ["Kleinunternehmer nach § 19 UStG", "Basiszinssatz automatisch abrufen", TAGESKURS]) {
+    // Der Tageskurs steht seit #2459 unter Fremdwährung
+    if (name === TAGESKURS) await open(page, "/einstellungen?bereich=waehrung");
     const zeile = page.locator("label.checkbox", { has: page.getByRole("checkbox", { name, exact: true }) });
     // 44px gelten nur auf Touchgeräten (pointer: coarse); am Desktop bliebe sonst eine Leerzeile zwischen Text und Hinweis
     expect((await zeile.boundingBox())?.height ?? 99, name).toBeLessThan(44);
@@ -801,17 +821,20 @@ test("Kontrollkästchen mit Hinweis am Desktop: Die Zeile ist nur so hoch wie de
 });
 
 test("Kontrollkästchen mit Hinweis: Ein Klick auf den Hinweis schaltet nicht um", async ({ page }) => {
-  await open(page, "/einstellungen");
-  await firmaAufklappen(page);
-  const name = "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gestattet)";
-  const kasten = page.getByRole("checkbox", { name, exact: true });
+  await open(page, "/einstellungen?bereich=waehrung");
+  const kasten = page.getByRole("checkbox", { name: TAGESKURS, exact: true });
   const vorher = await kasten.isChecked();
   const block = page.locator(".checkbox-hinted", { has: kasten });
-  await block.locator(".field-hint").click();
-  await expect(kasten).toBeChecked({ checked: vorher });
-  // Gegenprobe: derselbe Klick auf den Beschriftungstext schaltet um
-  await block.locator("label.checkbox > span").click();
-  await expect(kasten).toBeChecked({ checked: !vorher });
+  try {
+    await block.locator(".field-hint").click();
+    await expect(kasten).toBeChecked({ checked: vorher });
+    // Gegenprobe: derselbe Klick auf den Beschriftungstext schaltet um
+    await block.locator("label.checkbox > span").click();
+    await expect(kasten).toBeChecked({ checked: !vorher });
+  } finally {
+    // Der Haken wird gespeichert: den Ausgangswert zurückschreiben
+    await tageskursSetzen(page, vorher);
+  }
 });
 
 test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung, nicht bei der normalen Rechnung", async ({ page }) => {

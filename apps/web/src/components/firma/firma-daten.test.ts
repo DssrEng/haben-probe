@@ -47,7 +47,6 @@ function frueher({ form, company, rechtsform, skonto, fees, privatanteile }: Ein
     kleinunternehmer: form.get("kleinunternehmer") === "on",
     foundedOn: text("foundedOn") || null,
     ohneVorsteuerabzug: form.get("ohneVorsteuerabzug") === "on",
-    tageskurs: form.get("tageskurs") === "on",
     einkunftsart: text("einkunftsart") === "gewerbe" ? "gewerbe" : text("einkunftsart") === "selbstaendig" ? "selbstaendig" : null,
     taetigkeit: text("taetigkeit"),
     dunning: {
@@ -96,7 +95,6 @@ const felder = {
   registernummer: "HRB 2",
   geschaeftsfuehrer: "Max Muster",
   kleinunternehmer: "on",
-  tageskurs: "on",
   "dunning-autoBaseRate": "on",
 };
 
@@ -122,6 +120,10 @@ describe("Angaben der Firmendaten zum Speichern (#1253)", () => {
   ] as const)("%s: dasselbe wie vor der Teilung", (_, rechtsform, werte) => {
     const e = eingabe(rechtsform, werte);
     expect(firmaDaten(e)).toEqual(frueher(e));
+  });
+
+  it("schickt keinen Tageskurs: Er steht unter Einstellungen › Fremdwährung und bleibt beim Speichern, wie er war (#2459)", () => {
+    expect(firmaDaten(eingabe("einzelunternehmen", { ...felder, tageskurs: "on" }))).not.toHaveProperty("tageskurs");
   });
 
   it("behält im Einzelunternehmen die gespeicherten Angaben der Gesellschaft und nimmt dort keine Privatanteile weg", () => {
