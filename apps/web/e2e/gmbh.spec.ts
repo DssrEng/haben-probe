@@ -1545,7 +1545,9 @@ test("BWA der GmbH nach DATEV-Form 01: Forderungsverlust neutral, Zeile bis zum 
   // Tabelle „unvollständig“, und barrierefreiheit.spec.ts und kontrasteInThemes sähen in Tabellen keinen Verstoß mehr
   const kontrast = await new AxeBuilder({ page }).withRules(["color-contrast"]).include(".table-scroll").analyze();
   const ohneHintergrund = kontrast.incomplete.flatMap((r) =>
-    r.nodes.filter((n) => n.any.some((c) => ["bgImage", "bgGradient"].includes((c.data as { messageKey?: string } | null)?.messageKey ?? ""))).map((n) => n.target.join(" ")),
+    r.nodes
+      .filter((n) => n.any.some((c) => ["bgImage", "bgGradient"].includes((c.data as { messageKey?: string } | null)?.messageKey ?? "")))
+      .map((n) => n.target.join(" ")),
   );
   expect(ohneHintergrund).toEqual([]);
   expect(kontrast.passes.flatMap((r) => r.nodes).length).toBeGreaterThan(0);
