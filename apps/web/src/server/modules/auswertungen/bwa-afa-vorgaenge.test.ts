@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afaJeAnlage } from "./bwa-afa-vorgaenge.ts";
+import { afaJeAnlage, anlagenText } from "./bwa-afa-vorgaenge.ts";
 import type { BwaVorgang } from "./bwa.ts";
 
 /*
@@ -85,5 +85,14 @@ describe("afaJeAnlage", () => {
     const maerz = jahr.filter((v) => v.datum.startsWith("2025-03"));
     expect(afaJeAnlage(maerz, { von: "2025-03-01", bis: "2025-03-31" })).toEqual(maerz);
     expect(afaJeAnlage(maerz, { von: "2025-03-10", bis: "2025-03-31" })).toEqual(maerz);
+  });
+});
+
+describe("anlagenText", () => {
+  it("gebuchte AfA nur mit dem Namen, ohne Buchung mit Verteilung oder „laut Anlagenverzeichnis“", () => {
+    const kamera = { id: "a4", name: "Kamera" };
+    expect(anlagenText({ ...kamera, ausPlan: false })).toBe("Kamera");
+    expect(anlagenText({ ...kamera, ausPlan: true })).toBe("Kamera · laut Anlagenverzeichnis");
+    expect(anlagenText({ ...kamera, ausPlan: true, verteilung: "abweichung" })).toBe("Kamera · Abweichung der Jahres-AfA");
   });
 });
