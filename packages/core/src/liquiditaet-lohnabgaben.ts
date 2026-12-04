@@ -81,7 +81,8 @@ export function lohnAbgabenPosten(e: LohnAbgabenEingabe): { posten: Liquiditaets
   });
   const hinweise = lueckenHinweise(e, (l) => {
     const zahltag = zahltagIm(l.jahr, l.monat);
-    return [zahltag === null ? null : lstZeitraum(e, zahltag).frist, beitragstermine(l.jahr, l.monat).faelligkeit];
+    const lohnsteuer = zahltag !== null && l.einzugsstelle?.art !== "minijob-zentrale";
+    return [lohnsteuer ? lstZeitraum(e, zahltag).frist : null, l.einzugsstelle === null ? null : beitragstermine(l.jahr, l.monat).faelligkeit];
   });
   return { posten: [...lohnsteuer, ...sozialversicherung], hinweise };
 }

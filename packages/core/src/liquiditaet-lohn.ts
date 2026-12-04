@@ -66,6 +66,11 @@ export interface LohnLuecke {
   jahr: number;
   monat: number;
   grund: "teilmonat" | "unbekannt" | "sonderzahlung";
+  /**
+   * Einzugsstelle der Person (`null`: ohne SV, keine Beiträge; Minijob-Zentrale: Pauschsteuer statt Lohnsteuer), damit nur
+   * ihre Termine den Hinweis in den Horizont holen; ohne Angabe (Sonderzahlung) alle Termine
+   */
+  einzugsstelle?: Einzugsstelle | null;
 }
 
 const LUECKE: Record<LohnLuecke["grund"], (l: LohnLuecke) => string> = {
