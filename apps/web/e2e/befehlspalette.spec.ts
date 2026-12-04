@@ -279,6 +279,8 @@ for (const [modus, handy] of [
     await expect(dialog).toBeVisible();
     // Auf der Übersicht gibt es keine eigenen Kürzel
     await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Global"]);
+    // Am Handy gibt es keine Seitenleiste, also auch ihr Kürzel nicht
+    await expect(dialog.getByText("Seitenleiste ein- und ausklappen")).toHaveCount(handy ? 0 : 1);
     const breite = await dialog.evaluate((el) => ({
       rechts: el.getBoundingClientRect().right,
       fenster: window.innerWidth,

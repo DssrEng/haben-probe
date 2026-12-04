@@ -91,7 +91,7 @@ function useFirmaBrand() {
   // Den vollen Namen nur zeigen, wenn die Marke ihn kürzt (zwei Zeilen am Desktop); am Handy gibt es kein Aufklappen
   function firmaAufklappen() {
     const name = firmaRef.current;
-    if (name && window.matchMedia("(min-width: 861px)").matches && name.scrollHeight > name.clientHeight + 1) setFirmaVoll(name.textContent);
+    if (name && window.matchMedia(DESKTOP_MEDIA).matches && name.scrollHeight > name.clientHeight + 1) setFirmaVoll(name.textContent);
   }
   const firmaZuklappen = () => setFirmaVoll(null);
   // Der Zeiger schließt den Namen nicht, solange „Haben“ per Tastatur fokussiert ist (WCAG 1.4.13, „persistent“); nach einem Mausklick hat der Link Fokus ohne :focus-visible, dann schließt das Verlassen ihn
@@ -114,18 +114,38 @@ function useFirmaBrand() {
   return { firmaRef, firmaVoll, firmaAufklappen, firmaZuklappen, firmaZeigerWeg };
 }
 
-/** Strg+B bzw. ⌘+B klappt am Desktop die Seitenleiste ein und aus; nicht in Feldern (dort ist es Fett) und nicht über Dialogen */
+/** Ab dieser Breite steht die Seitenleiste neben der Seite (styles.css) */
+const DESKTOP_MEDIA = "(min-width: 861px)";
+
+const abonniereDesktop = (melde: () => void) => {
+  const media = window.matchMedia(DESKTOP_MEDIA);
+  media.addEventListener("change", melde);
+  return () => media.removeEventListener("change", melde);
+};
+
+/**
+ * Strg+B bzw. ⌘+B klappt am Desktop die Seitenleiste ein und aus; nicht in Feldern (dort ist es Fett) und nicht über Dialogen.
+ * Schmaler gibt es keine Seitenleiste: Dann ist das Kürzel abgemeldet und steht nicht in der Übersicht
+ */
 function useEinklappKuerzel() {
-  useTastenkuerzel(SEITENLEISTE_GRUPPE, {
-    einklappen: () => {
-      if (!window.matchMedia("(min-width: 861px)").matches) return false;
-      const collapsed = !readNavCollapsed();
-      // Verschwindet die Fassung mit dem Fokus, geht er auf den Knopf der sichtbaren (WCAG 2.4.3)
-      const fokusInFassung = document.activeElement?.closest(".nav-variante");
-      saveNavCollapsed(collapsed);
-      if (fokusInFassung) document.querySelector<HTMLElement>(`.nav-variante-${collapsed ? "rail" : "voll"} .nav-collapse-btn`)?.focus();
+  const desktop = useSyncExternalStore(
+    abonniereDesktop,
+    () => window.matchMedia(DESKTOP_MEDIA).matches,
+    () => false,
+  );
+  useTastenkuerzel(
+    SEITENLEISTE_GRUPPE,
+    {
+      einklappen: () => {
+        const collapsed = !readNavCollapsed();
+        // Verschwindet die Fassung mit dem Fokus, geht er auf den Knopf der sichtbaren (WCAG 2.4.3)
+        const fokusInFassung = document.activeElement?.closest(".nav-variante");
+        saveNavCollapsed(collapsed);
+        if (fokusInFassung) document.querySelector<HTMLElement>(`.nav-variante-${collapsed ? "rail" : "voll"} .nav-collapse-btn`)?.focus();
+      },
     },
-  });
+    { aktiv: desktop },
+  );
 }
 
 /**
@@ -138,7 +158,7 @@ function useRailState() {
 
   useEffect(() => {
     if (!collapsed) setOpenFlyout(null);
-    const mq = window.matchMedia("(min-width: 861px)");
+    const mq = window.matchMedia(DESKTOP_MEDIA);
     const zu = () => setOpenFlyout(null);
     mq.addEventListener("change", zu);
     return () => mq.removeEventListener("change", zu);

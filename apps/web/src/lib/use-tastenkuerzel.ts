@@ -5,9 +5,9 @@ import { type KuerzelGruppe, meldeKuerzelAn, treffer } from "./tastenkuerzel.ts"
 /** Was eine Taste auslöst. `false` heißt: hier nichts zu tun (kein nächster Umsatz), die Taste behält ihre übliche Wirkung. */
 export type KuerzelAktion = (event: KeyboardEvent) => unknown;
 
-/** Je Kürzel der Gruppe eine Aktion; Kürzel mit `selbst` wertet das Bauteil aus */
+/** Je Kürzel der Gruppe eine Aktion; Kürzel mit `nurAnzeigen` wertet das Bauteil aus */
 export type KuerzelAktionen<G extends KuerzelGruppe> = {
-  [Name in keyof G["kuerzel"] as G["kuerzel"][Name] extends { selbst: true } ? never : Name]: KuerzelAktion;
+  [Name in keyof G["kuerzel"] as G["kuerzel"][Name] extends { nurAnzeigen: true } ? never : Name]: KuerzelAktion;
 };
 
 interface Optionen {

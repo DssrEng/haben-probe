@@ -35,7 +35,7 @@ export interface Tastenkuerzel {
   /** Wirkt auch über einem offenen Dialog; die Aktion entscheidet dann selbst (die Suche schließt sich mit ihrem Kürzel) */
   imDialog?: true;
   /** Das Bauteil wertet die Taste selbst aus (onKeyDown am Feld); `useTastenkuerzel` meldet das Kürzel nur an */
-  selbst?: true;
+  nurAnzeigen?: true;
 }
 
 /**
@@ -91,9 +91,9 @@ export const TEXTFELD_GRUPPE = {
   titel: "In Textfeldern mit F, K, U",
   doku: "[Belegtexte]",
   kuerzel: {
-    fett: { tasten: [FETT_KUERZEL], text: "fett", imFeld: true, selbst: true },
-    kursiv: { tasten: [KURSIV_KUERZEL], text: "kursiv", imFeld: true, selbst: true },
-    unterstrichen: { tasten: [UNTERSTRICHEN_KUERZEL], text: "unterstrichen", imFeld: true, selbst: true },
+    fett: { tasten: [FETT_KUERZEL], text: "fett", imFeld: true, nurAnzeigen: true },
+    kursiv: { tasten: [KURSIV_KUERZEL], text: "kursiv", imFeld: true, nurAnzeigen: true },
+    unterstrichen: { tasten: [UNTERSTRICHEN_KUERZEL], text: "unterstrichen", imFeld: true, nurAnzeigen: true },
   },
 } as const satisfies KuerzelGruppe;
 
@@ -104,7 +104,7 @@ export const SUCHE_GRUPPE = {
 
 export const SEITENLEISTE_GRUPPE = {
   titel: GLOBAL,
-  kuerzel: { einklappen: { tasten: [EINKLAPP_KUERZEL], text: "Seitenleiste ein- und ausklappen (am Desktop)" } },
+  kuerzel: { einklappen: { tasten: [EINKLAPP_KUERZEL], text: "Seitenleiste ein- und ausklappen" } },
 } as const satisfies KuerzelGruppe;
 
 export const UEBERSICHT_GRUPPE = {
@@ -220,7 +220,7 @@ export interface Lage {
  */
 export function treffer(gruppe: KuerzelGruppe, event: Tastendruck, lage: Lage): string | null {
   for (const [name, kuerzel] of Object.entries(gruppe.kuerzel)) {
-    if (kuerzel.selbst || (lage.imDialog && !kuerzel.imDialog)) continue;
+    if (kuerzel.nurAnzeigen || (lage.imDialog && !kuerzel.imDialog)) continue;
     for (const tasten of kuerzel.tasten) {
       const mod = tasten.includes("mod");
       if ((lage.imFeld && !(mod && kuerzel.imFeld)) || ((lage.imMenue || lage.verbraucht) && !mod)) continue;
