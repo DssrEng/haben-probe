@@ -219,6 +219,17 @@ describe("Beiträge zur Sozialversicherung", () => {
     expect(kurz(r, "sozialversicherung").map((z) => z[0])).toEqual(["2027-03-25", "2027-05-26", "2027-10-27", "2027-12-28"]);
   });
 
+  it("rechnet den Saldo dem spätesten Termin zu, nicht dem spätesten Zahltag", () => {
+    // Der Oktober ist erst am 30.11. nachgezahlt, der November schon am 27.11.: Offen sind die Beiträge des Novembers
+    const r = lohnAbgabenPosten(
+      basis({
+        saldoSozialversicherung: 500_00,
+        anteile: [anteil(2026, 10, "gebucht", 0, 500_00, TK, "2026-11-30"), anteil(2026, 11, "gebucht", 0, 500_00, TK, "2026-11-27")],
+      }),
+    );
+    expect(kurz(r, "sozialversicherung")).toEqual([["2026-11-26", 500_00, "fest", "Sozialversicherung November 2026 an TK", "2026-11", false]]);
+  });
+
   it("zeigt bei überzahltem Saldo keinen gebuchten Monat und den Rest nur mit Bankdaten", () => {
     expect(kurz(lohnAbgabenPosten(basis({ saldoSozialversicherung: -50_00 })), "sozialversicherung").map((z) => z[0])).toEqual([
       "2026-12-28",

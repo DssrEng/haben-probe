@@ -102,7 +102,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohnsteuer und Beiträg
     expect(kurz(r.posten, "lohnsteuer")).toEqual([
       // Gegenprobe: Betrag und Frist wie in der Lohnsteuer-Anmeldung November
       [fristNovember, kz83, "fest", "Lohnsteuer November 2026", "2026-11"],
-      ["2027-01-11", expect.any(Number), "erwartet", "Lohnsteuer Dezember 2026", "2026-12"],
+      // Der Dezember aus den Stammdaten gerechnet, wie der November (gleiches Gehalt, gleiche Werte)
+      ["2027-01-11", lstJanuar, "erwartet", "Lohnsteuer Dezember 2026", "2026-12"],
       // Ohne Jahreswerte 2027 der November fortgeschrieben; Zahltag 29.01.2027
       ["2027-02-10", lstJanuar, "geschaetzt", "Lohnsteuer Januar 2027", "2027-01"],
     ]);
@@ -114,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohnsteuer und Beiträg
     expect(kurz(r.posten, "sozialversicherung")).toEqual([
       // Gegenprobe: Betrag und Fälligkeit wie im Beitragsnachweis; vorbei und gebucht, also überfällig in der Vorschau
       [november!.termine.faelligkeit, november!.summe, "fest", "Sozialversicherung November 2026 an Techniker Krankenkasse", "2026-11"],
-      ["2026-12-28", expect.any(Number), "erwartet", "Sozialversicherung Dezember 2026 an Techniker Krankenkasse", "2026-12"],
+      ["2026-12-28", november!.summe, "erwartet", "Sozialversicherung Dezember 2026 an Techniker Krankenkasse", "2026-12"],
       ["2027-01-27", november!.summe, "geschaetzt", "Sozialversicherung Januar 2027 an Techniker Krankenkasse", "2027-01"],
       ["2027-02-24", november!.summe, "geschaetzt", "Sozialversicherung Februar 2027 an Techniker Krankenkasse", "2027-02"],
     ]);
@@ -153,6 +154,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohnsteuer und Beiträg
     // Der Dezember ist gerechnet wie der November (gleiches Gehalt, gleiche Werte)
     expect(quartal![1]).toBe(anmeldung.kennzahlen!.kz83 + (await summe("lst", 11)));
     expect(anmeldung.kennzahlen!.kz83).toBe(await saldo("3730"));
+    // Im Januar gilt für die Lohnsteuer des Vorjahres dessen Turnus
+    expect(kurz((await laden("2027-01-05")).posten, "lohnsteuer")[0]).toEqual(quartal);
     expect(kurz((await laden()).posten, "lohnsteuer").map((z) => z[3])).not.toContain("Lohnsteuer aus früheren Zeiträumen");
 
     // Lohnsteuer aus der Zeit vor Haben auf 3730: mit Bankdaten heute als früher offen, das Quartal bleibt
