@@ -102,6 +102,49 @@ Mit freundlichen Grüßen
   },
 };
 
+/**
+ * Weitere Vorlage mit eigenem Namen (#2501), etwa je Leistung mit eigenen Hinweisen. Sie gilt für ihre Art und, wenn sie
+ * zur allgemeinen Vorlage gehört, auch für deren Arten (eine Vorlage zu „Rechnung“ auch für Abschlagsrechnungen). Leerer
+ * Betreff oder Text: der der Vorgabe (resolveMailTemplate).
+ */
+export interface MailNamedTemplate {
+  id: string;
+  name: string;
+  kind: MailTemplateKind;
+  language: MailLanguage;
+  subject: string;
+  body: string;
+}
+
+/** Vorlage zur Wahl im Versandformular; id null ist die Vorgabe */
+export interface MailTemplateChoice extends MailTemplate {
+  id: string | null;
+  name: string;
+}
+
+export const MAIL_DEFAULT_CHOICE_NAME = "Standard";
+
+/** Höchstzahl benannter Vorlagen; eine Liste für die Auswahl, kein Textarchiv */
+export const MAX_NAMED_MAIL_TEMPLATES = 50;
+
+/** Die Vorgabe und die benannten Vorlagen für Art und Sprache des Belegs, nach Name */
+export function mailTemplateChoices(
+  templates: MailTemplates | null | undefined,
+  named: readonly MailNamedTemplate[] | null | undefined,
+  kind: MailTemplateKind,
+  language: MailLanguage,
+): MailTemplateChoice[] {
+  const entry = MAIL_TEMPLATE_KINDS[kind];
+  const lang: MailLanguage = (entry.languages as readonly MailLanguage[]).includes(language) ? language : "de";
+  const standard = resolveMailTemplate(templates, kind, lang);
+  const kinds: MailTemplateKind[] = entry.general ? [kind, entry.general] : [kind];
+  const own = (named ?? [])
+    .filter((t) => t.language === lang && kinds.includes(t.kind))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"))
+    .map((t) => ({ id: t.id, name: t.name, subject: t.subject.trim() || standard.subject, body: t.body.trim() || standard.body }));
+  return [{ id: null, name: MAIL_DEFAULT_CHOICE_NAME, ...standard }, ...own];
+}
+
 /** Woher ein Feld kommt, für den Hinweis in den Einstellungen */
 export type MailTemplateSource = { kind: MailTemplateKind } | "standard";
 
