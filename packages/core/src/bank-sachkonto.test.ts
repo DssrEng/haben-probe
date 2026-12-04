@@ -73,6 +73,15 @@ describe("Bank-Sachkonten in den Regeln der Buchhaltung", () => {
   });
 
   it.each([
+    ["SKR03", "1201"],
+    ["SKR04", "1889"],
+  ] as const)("%s: Umbuchung auf %s im Einzelunternehmen nennt den Bank-Anfangsbestand wie bei der Bank", (kr, konto) => {
+    // Gegenkonto ohne Saldenvortrag (9000 löste den Hinweis schon allein aus): SKR03 1590 bzw. SKR04 1370 Durchlaufende Posten
+    const issues = manualPostingIssues([line(konto, 100, 0), line(kr === "SKR03" ? "1590" : "1370", 0, 100)], kr, "einzelunternehmen", "umbuchung");
+    expect(issues.join()).toContain("Im Einzelunternehmen braucht der Bank-Anfangsbestand keine Buchung");
+  });
+
+  it.each([
     ["SKR03", "1201", 5_000, "bs.ass.currAss.cashEquiv.bank"],
     ["SKR03", "1289", -5_000, "bs.eqLiab.liab.bank.other"],
     ["SKR04", "1801", 5_000, "bs.ass.currAss.cashEquiv.bank"],
