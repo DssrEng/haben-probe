@@ -20,7 +20,7 @@ interface Optionen {
 /**
  * Der eine Weg zu einem Tastenkürzel (DESIGN.md, Tastenkürzel): hängt die Aktionen an die Tasten der Gruppe aus
  * `lib/tastenkuerzel.ts` und meldet die Gruppe bei der Übersicht an, solange das Bauteil auf der Seite steht. So zeigt
- * die Übersicht genau das, was hier wirkt. Eingabefelder, offene Dialoge und Menüs prüft `treffer`.
+ * die Übersicht genau das, was hier wirkt. Eingabefelder, offene Dialoge, Menüs und schon verbrauchte Tasten prüft `treffer`.
  */
 export function useTastenkuerzel<G extends KuerzelGruppe>(gruppe: G, aktionen: KuerzelAktionen<G>, { aktiv = true, capture = false }: Optionen = {}): void {
   const aktuell = useRef<Record<string, KuerzelAktion | undefined>>(aktionen);
@@ -32,13 +32,12 @@ export function useTastenkuerzel<G extends KuerzelGruppe>(gruppe: G, aktionen: K
     if (!aktiv) return;
     const abmelden = meldeKuerzelAn(gruppe);
     function onKey(event: KeyboardEvent) {
-      // defaultPrevented: Ein Bauteil hat die Taste schon verbraucht, etwa Esc ein Menü geschlossen
-      if (event.defaultPrevented) return;
       const ziel = event.target instanceof Element ? event.target : null;
       const name = treffer(gruppe, event, {
         imFeld: !!ziel?.closest(INPUT_SELECTOR),
         imDialog: isDialogOpen(),
         imMenue: !!ziel?.closest('[role="menu"]'),
+        verbraucht: event.defaultPrevented,
       });
       if (name && aktuell.current[name]?.(event) !== false) event.preventDefault();
     }

@@ -161,7 +161,7 @@ function useEnterOrdnetZu(open: number, primaryButton: RefObject<HTMLButtonEleme
         primaryButton.current?.click();
       },
     },
-    { aktiv: open > 0 },
+    { aktiv: open !== 0 },
   );
 }
 

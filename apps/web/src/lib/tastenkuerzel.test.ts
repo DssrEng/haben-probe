@@ -39,7 +39,7 @@ const druck = (key: string, mehr: Partial<Parameters<typeof passtTaste>[0]> = {}
   shiftKey: false,
   ...mehr,
 });
-const FREI: Lage = { imFeld: false, imDialog: false, imMenue: false };
+const FREI: Lage = { imFeld: false, imDialog: false, imMenue: false, verbraucht: false };
 const titel = () => angemeldeteKuerzel.lesen().map((abschnitt) => abschnitt.titel);
 
 /** Alle Quelldateien der App ohne Tests */
@@ -150,6 +150,11 @@ describe("Tastenkürzel an einer Stelle (#2453)", () => {
     expect(treffer(BELEG_BUCHEN_GRUPPE, druck("Enter", { ctrlKey: true }), imFeld)).toBe("buchen");
     expect(treffer(BELEG_BUCHEN_GRUPPE, druck("Enter", { ctrlKey: true }), imMenue)).toBe("buchen");
     expect(treffer(BELEG_BUCHEN_GRUPPE, druck("Enter", { ctrlKey: true }), imDialog)).toBeNull();
+    // Hat Esc schon ein Menü geschlossen, führt es nicht zur Liste; Strg+Enter bucht auch, wenn eine offene Auswahl
+    // Enter übernommen hat (Codex und TDD-Review zum Umbau)
+    const verbraucht = { ...FREI, verbraucht: true };
+    expect(treffer(BELEG_WECHSEL_GRUPPE, druck("Escape"), verbraucht)).toBeNull();
+    expect(treffer(BELEG_BUCHEN_GRUPPE, druck("Enter", { ctrlKey: true }), { ...imFeld, verbraucht: true })).toBe("buchen");
     // Strg+B klappt im Feld nicht die Seitenleiste ein, dort ist es fett
     expect(treffer(SEITENLEISTE_GRUPPE, druck("b", { ctrlKey: true }), FREI)).toBe("einklappen");
     expect(treffer(SEITENLEISTE_GRUPPE, druck("b", { ctrlKey: true }), imFeld)).toBeNull();

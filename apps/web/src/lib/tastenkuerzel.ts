@@ -209,18 +209,21 @@ export interface Lage {
   imDialog: boolean;
   /** Fokus in einem offenen Menü: Pfeile, Buchstaben und Esc gehören ihm */
   imMenue: boolean;
+  /** Ein Bauteil hat die Taste schon verbraucht (`defaultPrevented`), etwa Esc ein Menü geschlossen */
+  verbraucht: boolean;
 }
 
 /**
  * Welches Kürzel der Gruppe ein Tastendruck auslöst, als Schlüssel in `kuerzel`, sonst `null`. Im Eingabefeld wirken nur
- * Varianten mit `mod` von Kürzeln mit `imFeld`, über einem Dialog nur Kürzel mit `imDialog`, im Menü nur Varianten mit `mod`.
+ * Varianten mit `mod` von Kürzeln mit `imFeld`, über einem Dialog nur Kürzel mit `imDialog`. Im Menü und nach einer
+ * verbrauchten Taste wirken nur Varianten mit `mod`: Strg+Enter bucht auch, wenn eine offene Auswahl Enter übernommen hat.
  */
 export function treffer(gruppe: KuerzelGruppe, event: Tastendruck, lage: Lage): string | null {
   for (const [name, kuerzel] of Object.entries(gruppe.kuerzel)) {
     if (kuerzel.selbst || (lage.imDialog && !kuerzel.imDialog)) continue;
     for (const tasten of kuerzel.tasten) {
       const mod = tasten.includes("mod");
-      if ((lage.imFeld && !(mod && kuerzel.imFeld)) || (lage.imMenue && !mod)) continue;
+      if ((lage.imFeld && !(mod && kuerzel.imFeld)) || ((lage.imMenue || lage.verbraucht) && !mod)) continue;
       if (passtTaste(event, tasten)) return name;
     }
   }
