@@ -206,7 +206,7 @@ function ust2aIgErw(f: UstErklaerungFigures, igErwerbSteuer: Cents): XmlNode | f
 /**
  * Bemessungsgrundlage und Steuer nach § 13b nur gemeinsam, das fehlende Feld mit 0, etwa bei Netto unter 1 € und Steuer ab
  * 1 Cent. Sonst lehnt ERiC ab: „… müssen die Bemessungsgrundlage ohne Umsatzsteuer und die Steuer gemeinsam angegeben
- * werden“ (#2456)
+ * werden“ (Regeln USt_30137 und USt_30147, #2456)
  */
 const paar13b = (basis: string, basisCents: Cents | undefined, steuer: string, steuerCents: Cents | undefined): XmlNode[] =>
   kz(basisCents) === 0 && kz(steuerCents) === 0
