@@ -1529,6 +1529,19 @@ test("BWA der GmbH nach DATEV-Form 01: Forderungsverlust neutral, Zeile bis zum 
     const rechts = (tabelle: Locator) => tabelle.getByRole("columnheader", { name: "Betrag" }).evaluate((th) => Math.round(th.getBoundingClientRect().right));
     expect(await rechts(anlagen)).toBe(await rechts(abschreibungen.getByRole("table", { name: "Konten" })));
   });
+
+  // Rollt die Tabelle in ihrer Karte, zeigt ein Schatten die Kante, hinter der es weitergeht (#1635, wie SheetScroll)
+  const vorher = page.viewportSize();
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await go(`/auswertungen/bwa?jahr=${year}&zeitraum=frei&von=${year - 1}-10-01&bis=${year}-03-31&vergleich=vorjahr`);
+  const rahmen = page.getByRole("region", { name: `BWA 01.10.${year - 1}–31.03.${year}` });
+  const rand = (seite: "start" | "ende") => rahmen.evaluate((el, s) => getComputedStyle(el).getPropertyValue(`--rand-${s}`).trim(), seite);
+  await expect.poll(() => rand("ende")).toBe("1");
+  expect(await rand("start")).toBe("0");
+  await rahmen.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  await expect.poll(() => rand("start")).toBe("1");
+  expect(await rand("ende")).toBe("0");
+  if (vorher) await page.setViewportSize(vorher);
 });
 
 test("Abgeschlossenes Jahr ohne Steuerrückstellung: Hebesatz und Verlustvorträge lassen sich nachtragen (#2119)", async () => {
