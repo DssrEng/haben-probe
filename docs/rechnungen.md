@@ -90,14 +90,19 @@ Viele Auftraggeber verlangen ihre Bestellnummer auf jeder Rechnung und weisen Re
 
 ### Lieferanschrift
 
-Geht die Ware nicht an die Rechnungsanschrift, sondern etwa an ein Lager, eine Filiale oder eine Baustelle, wählst du unter **Lieferanschrift** „Abweichend“ und trägst Empfänger, Straße, PLZ, Ort und Land ein, auf Wunsch einen Adresszusatz. Die Anschrift gilt nur für diesen Beleg; die Anschrift des Kunden bleibt die Rechnungsanschrift.
+Geht die Ware nicht an die Rechnungsanschrift, sondern etwa an ein Lager, eine Filiale oder eine Baustelle, wählst du unter **Lieferanschrift**:
+
+- **Gespeicherte Anschrift:** eine der [Lieferanschriften am Kontakt](kontakte.md#lieferanschriften). Hat der Kunde dort eine Vorgabe, steht sie beim Wählen des Kunden schon drin, auch über **Rechnung schreiben** auf der Kontaktseite und in Entwürfen aus [Zeiteinträgen](leistungen.md).
+- **Nur für diesen Beleg:** Empfänger, Straße, PLZ, Ort und Land, auf Wunsch einen Adresszusatz. Wechselst du von einer gespeicherten hierher, stehen deren Angaben zum Ändern da.
+
+Der Beleg speichert die Lieferanschrift als Kopie; die Anschrift des Kunden bleibt die Rechnungsanschrift. Ändert sich die gespeicherte am Kontakt, behält ein Entwurf seine Kopie und zeigt sie danach unter „Nur für diesen Beleg“.
 
 - Im PDF steht sie als „Lieferanschrift“ (englisch „Delivery address“) im Kopfblock bei den weiteren Angaben, in jedem Layout. [Eigene Layouts](belegvorlagen.md) bekommen sie zusätzlich als Feld `deliveryAddress`.
 - In der E-Rechnung steht der Empfänger als BT-70 und die Anschrift als BG-15 (UBL `cac:Delivery/cac:DeliveryParty` und `cac:DeliveryLocation`, CII `ram:ShipToTradeParty`), in ZUGFeRD und XRechnung.
 - Die Umsatzsteuer richtet sich weiter nach dem Kunden. Liegt die Lieferanschrift in einem anderen Land als der Kunde, zeigt der Editor nur einen Hinweis; prüfe dann, ob die gewählte Umsatzsteuer passt.
 - Storno, Rechnungskorrektur und die Rechnung aus einem Angebot übernehmen die Lieferanschrift, ebenso der [Lieferschein](angebote.md#auftragsbestätigung-und-lieferschein) zur Rechnung.
 - Nach dem Festschreiben ist sie Teil der Rechnung, gesperrt und versiegelt; ändert sich später der Kontakt, bleibt sie, wie sie war.
-- Gespeicherte Lieferanschriften am Kontakt und Lieferanschriften in wiederkehrenden Rechnungen gibt es noch nicht ([#913](https://github.com/Speicherstadt/haben/issues/913)).
+- Wiederkehrende Rechnungen tragen keine Lieferanschrift. Entwürfe aus der REST-API bekommen die Vorgabe des Kontakts nicht von selbst; du wählst sie danach im Editor.
 
 ### Positionen
 
@@ -108,7 +113,7 @@ Geht die Ware nicht an die Rechnungsanschrift, sondern etwa an ein Lager, eine F
 | Art.-Nr. | Optional, bis 50 Zeichen, z. B. `ET-1042`. Kommt beim Einfügen aus dem [Artikelkatalog](#artikelkatalog) mit und lässt sich in der Position ändern. Im PDF als Spalte „Art.-Nr.“ hinter der Position, nur wenn mindestens eine Position eine Nummer hat. Der Schalter **Artikelnummer** unter [Gestaltung](beleggestaltung.md#logo-und-blatt) blendet die Spalte aus, im XML bleibt die Nummer; bei einer Position ohne Preis steht sie in der Beschreibung ihrer [Pauschale](#überschriften-zwischensummen-und-paketpreise). Im XML als Artikelnummer des Verkäufers (BT-155: UBL `cac:SellersItemIdentification`, CII `ram:SellerAssignedID`), im ZUGFeRD (Profil EN 16931) ebenso. Storno, Rechnungskorrektur, Rechnung aus einem Angebot, Serienrechnung und Lieferschein übernehmen sie. Die Position merkt sich die Nummer, nicht den Artikel: Ändert sich die Nummer im Katalog, bleibt die Rechnung, wie sie ist. Angebote und wiederkehrende Rechnungen haben dasselbe Feld. |
 | Menge | Bis zu drei Nachkommastellen, z. B. `0,5` oder `152`. Muss größer als null sein. |
 | Einheit | `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](#eigene-einheiten) |
-| Einzelpreis | In Euro, z. B. `95,00`. Negative Preise sind möglich, für einen Nachlass aber besser der [Rabatt](#rabatte). |
+| Einzelpreis | In Euro, z. B. `95,00`. Auch `0,00` geht, etwa für eine kostenlose Lieferung: Die Position steht mit Menge im PDF und als eigene Position im XML (mit ausgeblendetem Preis in ihrer [Pauschale](#überschriften-zwischensummen-und-paketpreise)), und der Editor zeigt unter ihr den Hinweis „Position zu 0,00 €“, falls der Preis nur vergessen ist. Negative Preise sind möglich, für einen Nachlass aber besser der [Rabatt](#rabatte). |
 | Rabatt | Optional, als Prozent (`10 %`) oder Betrag (`50,00`), siehe [Rabatte](#rabatte). |
 | Steuersatz | 19 %, 7 % oder 0 % |
 | Kosten für § 35a EStG | Nur mit dem Haken **Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen**: **Material und Sonstiges** oder **Arbeit, Maschinen, Fahrt**, hinter der Bezeichnung. Siehe [Arbeits-, Maschinen- und Fahrtkosten](#arbeits--maschinen--und-fahrtkosten--35a-estg). |
@@ -340,11 +345,11 @@ Als Rat: ZUGFeRD passt für die meisten Kunden, XRechnung nur, wenn der Kunde si
 Der Editor listet alles auf, was noch fehlt. Geprüft werden:
 
 - Firmendaten: Name, Anschrift, E-Mail-Adresse, IBAN, Steuernummer oder USt-IdNr.
-- Kunde gewählt, mindestens eine Position, keine Position mit Betrag 0.
+- Kunde gewählt, mindestens eine Position.
 - Umsatzsteuer: Außer bei „Regulär“ müssen alle Positionen 0 % haben. Reverse Charge und die innergemeinschaftliche Lieferung brauchen deine USt-IdNr. und eine USt-IdNr. des Kunden aus einem anderen EU-Land. Haben prüft sie wie die [Vorprüfung der ZM](umsatzsteuer.md#vorprüfung-der-zm) und nach dem Aufbau in ihrem Land; nordirische Nummern (XI) gehen nur bei Lieferungen. Bei beiden prüft Haben außerdem das Land des Kunden. Storno und Korrektur übernehmen die Nummer der Rechnung ohne Prüfung des Aufbaus; bei Reverse Charge prüfen sie nur, ob eine Nummer da ist. Die Ausfuhrlieferung braucht deine USt-IdNr. und als Bestimmungsort eine Kundenanschrift im umsatzsteuerlichen Drittland. [Sondergebiete](umsatzsteuer-sondergebiete.md) geben einen Prüfhinweis. Bei Dienstleistungen kann ein ausdrücklich erfasster tatsächlicher Leistungsort vom Kundensitz abweichen. Monaco zählt zu Frankreich ([Umsatzsteuer](umsatzsteuer.md#zusammenfassende-meldung)). „Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht“ braucht die Befreiungsvorschrift.
 - Kleinunternehmer: Die gewählte Umsatzsteuer-Behandlung muss zum Firmenstatus passen, siehe [Umsatzsteuer auf der Rechnung](#umsatzsteuer-auf-der-rechnung).
 - Bei Kleinunternehmer-Rechnungen mit Rechnungsdatum bis Ende des laufenden Jahres fragt Haben vor dem Festschreiben nach, wenn die vollständige Zahlung im laufenden Jahr die Jahresgrenze überschreiten könnte oder der erfasste Vorjahresumsatz über 25.000 € liegt. Bei Abbruch bleibt der Entwurf gespeichert. Die automatische Festschreibung einer wiederkehrenden Rechnung braucht dann eine manuelle Bestätigung am Entwurf. Mehr zur Berechnung unter [Kleinunternehmer](einrichtung.md#kleinunternehmer).
-- Eine Rechnung muss einen positiven Gesamtbetrag haben, eine Rechnungskorrektur einen negativen, und wie weit Korrekturen die Rechnung mindern dürfen, steht unter [Storno und Rechnungskorrektur](#storno-und-rechnungskorrektur).
+- Eine Rechnung muss einen positiven Gesamtbetrag haben, eine Rechnungskorrektur einen negativen, und wie weit Korrekturen die Rechnung mindern dürfen, steht unter [Storno und Rechnungskorrektur](#storno-und-rechnungskorrektur). Eine Rechnung nur aus Positionen zu 0,00 € lässt sich deshalb nicht festschreiben.
 - GmbH und UG: Fehlen Pflichtangaben nach § 35a GmbHG (Registergericht, Registernummer, Geschäftsführer), zeigt der Editor einen Hinweis. Festschreiben geht trotzdem, siehe [Pflichtangaben einer GmbH oder UG](#pflichtangaben-einer-gmbh-oder-ug).
 - Pflichtangaben je Format:
 
@@ -615,8 +620,8 @@ Hervorgehoben ist der nächste Schritt:
 
 Bezahlte und ausgebuchte Rechnungen haben keinen.
 
-- **PDF herunterladen** liefert `Rechnung-<Nummer>.pdf`.
-- **XML herunterladen** liefert `Rechnung-<Nummer>-cii.xml` bzw. `-ubl.xml`. Bei ZUGFeRD ist das dasselbe XML, das im PDF steckt.
+- **PDF herunterladen** liefert `<Belegart>-<Nummer>.pdf`, die Belegart in der Sprache der Rechnung wie beim Entwurf, etwa `Rechnung-RE-2026-0034.pdf`, `Stornorechnung-…`, `Abschlagsrechnung-…` oder `Invoice-…`. Leerzeichen und Zeichen, die in Dateinamen nicht gehen, etwa `/` aus einer übernommenen Nummer, werden zu `-`.
+- **XML herunterladen** liefert `<Belegart>-<Nummer>-cii.xml` bzw. `-ubl.xml`. Bei ZUGFeRD ist das dasselbe XML, das im PDF steckt.
 - **Lieferschein** erzeugt einen Lieferschein mit den Positionen und Mengen der Rechnung, ohne Preise (siehe [Angebote](angebote.md#auftragsbestätigung-und-lieferschein)).
 - **Kopieren** legt für die nächste ähnliche Rechnung einen neuen Entwurf an, mit Kunde, Ansprechpartner (solange aktiv), Einleitung, Positionen (samt Text, Artikelnummer und Rabatt), Hinweis samt [Aufbewahrungshinweis](#aufbewahrungshinweis-bei-grundstücksleistungen), Bestell-, Auftrags- und Lieferscheinnummer, abweichende Lieferanschrift, Umsatzsteuer, Preismodus, Währung, Sprache, Format, Gesamtrabatt, Zahlungsziel, Skonto und Zahlungsart. Das Rechnungsdatum ist heute, Nummer, Leistungszeitraum und Kurs sind leer; aus „bereits bezahlt“ wird Überweisung. [Anhänge](#zusätzliche-anhänge) und der Bezug zu einem Angebot bleiben beim Original, das sich nicht ändert. Auch eine stornierte Rechnung lässt sich kopieren, ebenso ein Rechnungsentwurf: Im Editor steht **Kopieren** neben **Festschreiben**, am Handy unter **⋯**; Ungespeichertes wird vorher gespeichert. Stornorechnungen, Korrekturen sowie Abschlags- und Schlussrechnungen lassen sich nicht kopieren.
 
@@ -696,8 +701,8 @@ Bei GmbH und UG hängt Haben beim Senden die [Pflichtangaben](#pflichtangaben-ei
 
 | Format | Anhang |
 | --- | --- |
-| ZUGFeRD | `Rechnung-<Nummer>.pdf` mit eingebettetem XML |
-| XRechnung | `Rechnung-<Nummer>.pdf` zur Ansicht und `Rechnung-<Nummer>-cii.xml` bzw. `-ubl.xml` als E-Rechnung |
+| ZUGFeRD | `<Belegart>-<Nummer>.pdf` mit eingebettetem XML, benannt wie beim [Download](#festgeschriebene-rechnung) |
+| XRechnung | `<Belegart>-<Nummer>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii.xml` bzw. `-ubl.xml` als E-Rechnung |
 | Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>.pdf` |
 
 Ausgewählte zusätzliche Anhänge kommen bei Rechnungen nach PDF und XML dazu, mit ihrem Dateinamen.
@@ -805,7 +810,14 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 
 Die Rechnung steht danach festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem; beides bleibt unverändert, dein Nummernkreis bleibt unberührt. Eine eingebettete E-Rechnung wird mit abgelegt und muss zu deinen Angaben passen (Nummer, Datum, Netto und Steuer je Satz, Steuerkategorie zur Steuerbehandlung; für § 19 UStG gilt E oder O), sonst lehnt Haben ab. Gebucht wird wie beim Festschreiben einer eigenen Rechnung (siehe [Buchungen](#buchungen)). Bei Soll-Versteuerung zählt der Monat der Leistung: Trage deshalb **Leistung von** und **Leistung bis** ein, wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum. Zahlung, Bankabgleich, Mahnung und Storno laufen danach wie bei jeder anderen Rechnung.
 
-Kommen die Rechnungen per E-Mail, kann Haben die PDFs aus dem [Ordner für Ausgangsrechnungen](belege.md#belege-per-e-mail) deines Postfachs holen; du übernimmst sie auf derselben Seite unter **Aus dem Postfach**.
+Statt hochzuladen kann die Datei auch von selbst kommen; sie wartet dann auf derselben Seite unter **Zu übernehmen**, mit ihrer Quelle:
+
+| Weg | Quelle in der Liste |
+| --- | --- |
+| Per E-Mail: Haben holt die PDFs aus dem [Ordner für Ausgangsrechnungen](belege.md#belege-per-e-mail) deines Postfachs | Absender der Mail |
+| Über die [REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem): Das andere Programm liefert das PDF mit einem Token ein | „REST-API“ und der Name des Tokens |
+
+**Übernehmen** öffnet dasselbe Formular; gebucht wird erst nach deiner Bestätigung. Schickt das Programm über die REST-API zu einem PDF ohne E-Rechnung Nummer, Datum, Kunde und Beträge mit, stehen sie schon im Formular. Steckt eine E-Rechnung in der Datei, gilt sie; was sie nicht nennt (Fälligkeit, Leistungszeitraum, Kunde), kommt aus den Angaben, und was die Angaben anders nennen, steht als Hinweis über dem Formular. Dieselbe Datei kommt nur einmal in die Liste, auch wenn sie ein zweites Mal geschickt wird.
 
 Anders als bei [übernommenen Rechnungen](#übernommene-rechnungen) aus dem Umzug gibt es keinen Stichtag: Der Erlös steht in Haben, nicht in alten Büchern. Übernimm eine Rechnung deshalb nur, wenn sie in keinem anderen Programm mehr verbucht wird. Es gelten dieselben Prüfungen wie beim Festschreiben: vollständige Firmendaten, die Versteuerungsart des Jahres und bei Kleinunternehmern die Umsatzgrenze. Könnte sie überschritten werden oder lag der Vorjahresumsatz schon über der Grenze, fragt Haben nach und übernimmt die Rechnung erst nach deiner Bestätigung.
 
@@ -820,7 +832,7 @@ Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im
 
 ### Storno aus dem Fremdsystem
 
-Storniert das andere Programm eine hier übernommene Rechnung, lädst du das Storno auf demselben Weg hoch (**Ausgangsrechnung hochladen**). Es muss eine E-Rechnung im PDF sein, als Gutschrift oder mit negativem Betrag, die die Rechnung als vorausgegangene Rechnung nennt (BT-25). Haben erkennt das Storno, nennt die Rechnung mit Datum, Betrag und Kunde und übernimmt es mit **Storno übernehmen**: festgeschrieben, mit Nummer und PDF aus dem Fremdsystem, gebucht wie ein [Storno](#storno-und-rechnungskorrektur) in Haben zum Datum der Gutschrift. Die Rechnung gilt danach als storniert.
+Storniert das andere Programm eine hier übernommene Rechnung, lädst du das Storno auf demselben Weg hoch (**Ausgangsrechnung hochladen**), oder es kommt per E-Mail oder REST-API unter **Zu übernehmen** an. Es muss eine E-Rechnung im PDF sein, als Gutschrift oder mit negativem Betrag, die die Rechnung als vorausgegangene Rechnung nennt (BT-25). Haben erkennt das Storno, nennt die Rechnung mit Datum, Betrag und Kunde und übernimmt es mit **Storno übernehmen**: festgeschrieben, mit Nummer und PDF aus dem Fremdsystem, gebucht wie ein [Storno](#storno-und-rechnungskorrektur) in Haben zum Datum der Gutschrift. Die Rechnung gilt danach als storniert.
 
 Haben übernimmt nur das volle Storno: Netto und Steuer je Satz müssen die Rechnung genau aufheben. Abgelehnt wird auch, wenn die Rechnung schon storniert ist, eine festgeschriebene Korrektur hat, teilweise ausgebucht oder mit einer Korrektur verrechnet ist, oder wenn das Storno älter ist als die Rechnung. Ein Teilstorno und ein Storno ohne E-Rechnung bildet Haben noch nicht ab.
 
@@ -834,7 +846,7 @@ Gebucht werden diese Rechnungen nicht als Erlös, sondern gegen den Saldenvortra
 
 ## Prüfung gegen den KoSIT-Validator
 
-Die CI prüft bei jedem Push auf `main` und in jedem Pull Request die erzeugten E-Rechnungen mit dem offiziellen KoSIT-Validator und der XRechnung-Konfiguration; welche Versionen, steht in `.github/workflows/ci.yml` unter `KOSIT_VALIDATOR` und `KOSIT_XRECHNUNG` (Renovate hebt sie). Geprüft werden Beispielrechnungen in den drei Formaten, darunter einfache Rechnung zu 19 %, gemischte Steuersätze, Storno, Rechnungskorrektur, Leitweg-ID, einzelnes Leistungsdatum, Absender nur mit Steuernummer, eine Rechnung zum Nullsatz, je eine Rechnung mit Reverse Charge, ins Drittland, als innergemeinschaftliche Lieferung (mit Leistungszeitraum und mit Lieferdatum, dazu ein Storno), als Ausfuhrlieferung, steuerfrei nach § 4 UStG und als Kleinunternehmer sowie Rechnungen mit Bruttopreisen (gemischte Sätze, Storno, 9,80 € zu 19 %, Schlussrechnung, große Mengen), Rechnungen mit Skonto (zwei Stufen, mit Leitweg-ID), Abschlags- und Schlussrechnung, Rechnungen in Fremdwährung (USD, CHF), ein Absender als GmbH mit Registerangaben, Rechnungen mit Positions- und Gesamtrabatt Rechnungen mit Bestell-, Auftrags- und Lieferscheinnummer (mit Lieferdatum, ohne Bestellnummer und als Storno) und Rechnungen mit Artikelnummer (BT-155), auch als Storno, sowie Rechnungen mit der Lieferantennummer beim Kunden (BT-29), auch neben der Steuernummer. Die Prüfberichte liegen als Artefakt am CI-Lauf. Wie du die Prüfung lokal startest, steht in [entwicklung.md](entwicklung.md).
+Die CI prüft bei jedem Push auf `main` und in jedem Pull Request die erzeugten E-Rechnungen mit dem offiziellen KoSIT-Validator und der XRechnung-Konfiguration; welche Versionen, steht in `.github/workflows/ci.yml` unter `KOSIT_VALIDATOR` und `KOSIT_XRECHNUNG` (Renovate hebt sie). Geprüft werden Beispielrechnungen in den drei Formaten, darunter einfache Rechnung zu 19 %, gemischte Steuersätze, Storno, Rechnungskorrektur, Leitweg-ID, einzelnes Leistungsdatum, Absender nur mit Steuernummer, eine Rechnung zum Nullsatz, je eine Rechnung mit Reverse Charge, ins Drittland, als innergemeinschaftliche Lieferung (mit Leistungszeitraum und mit Lieferdatum, dazu ein Storno), als Ausfuhrlieferung, steuerfrei nach § 4 UStG und als Kleinunternehmer sowie Rechnungen mit Bruttopreisen (gemischte Sätze, Storno, 9,80 € zu 19 %, Schlussrechnung, große Mengen), Rechnungen mit Skonto (zwei Stufen, mit Leitweg-ID), Abschlags- und Schlussrechnung, Rechnungen in Fremdwährung (USD, CHF), ein Absender als GmbH mit Registerangaben, Rechnungen mit Positions- und Gesamtrabatt, Rechnungen mit Bestell-, Auftrags- und Lieferscheinnummer (mit Lieferdatum, ohne Bestellnummer und als Storno) und Rechnungen mit Artikelnummer (BT-155), auch als Storno, Rechnungen mit der Lieferantennummer beim Kunden (BT-29), auch neben der Steuernummer, sowie Rechnungen mit Positionen zu 0,00 € (netto, brutto mit Gesamtrabatt und als Storno). Die Prüfberichte liegen als Artefakt am CI-Lauf. Wie du die Prüfung lokal startest, steht in [entwicklung.md](entwicklung.md).
 
 ## Grenzen
 

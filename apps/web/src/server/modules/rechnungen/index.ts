@@ -119,6 +119,7 @@ export {
   updateQuoteDraft,
   type QuoteListStatus,
 } from "./quotes.ts";
+export { LineDetailError } from "./quote-line-details.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
 export {
@@ -161,4 +162,6 @@ export {
   type ForeignInvoiceProposal,
 } from "./fremdrechnung.ts";
 export { adoptForeignCancellationFile, foreignCancellationSchema, type ForeignCancellationInput } from "./fremdstorno.ts";
+export { foreignInvoiceAngabenSchema, type ForeignInvoiceAngaben } from "./fremdrechnung-angaben.ts";
+export { foreignDeliveryCheck, type ForeignDeliveryKind } from "./fremdrechnung-einlieferung.ts";
 export { nummernformateUebernehmen, standardanhaengeUebernehmen } from "./uebernahme.ts";
