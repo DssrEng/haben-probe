@@ -333,7 +333,7 @@ export function positionenFuerSpeichern(positionen: readonly PositionState[], ba
       key: p.key,
       von: null as number | null,
     };
-    if (!privat) return [position];
+    if (!privat || (privat.net === 0 && privat.tax === 0)) return [position];
     const teil = {
       category: PRIVATENTNAHME as ExpenseCategory,
       ownAccountId: null,

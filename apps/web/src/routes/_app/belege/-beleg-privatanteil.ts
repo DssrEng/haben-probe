@@ -2,7 +2,9 @@ import {
   bruttoAnteile,
   type Cents,
   formatEuro,
+  formatHundredths,
   parseEuro,
+  parseWholePercent,
   PRIVATENTNAHME,
   privatanteilInProzent,
   roundHalfAwayFromZero,
@@ -37,10 +39,8 @@ export const privatanteilMoeglich = (category: ExpenseCategory | "") => !OHNE_PR
 
 /** Prozentsatz aus dem Feld: ganze Zahl über 0 und unter 100, sonst null (privatanteilAbspalten kennt nur diese) */
 export function prozentWert(text: string): Prozent | null {
-  const t = text.trim().replace(/\s*%$/, "");
-  if (!/^\d{1,2}$/.test(t)) return null;
-  const wert = Number(t);
-  return wert > 0 && wert < 100 ? wert : null;
+  const wert = parseWholePercent(text);
+  return wert !== null && wert > 0 && wert < 100 ? wert : null;
 }
 
 /** Netto und Steuer einer Position, wie das Formular sie hat: brutto die Steuer als Brutto minus Netto, netto aus dem Satz */
@@ -96,9 +96,10 @@ export function privatBetragFehler(position: PositionState | undefined, anteil: 
   // Ohne lesbaren Betrag meldet die Position selbst den Fehler
   if (gesamt === null) return null;
   const summe = summeDerPosition(gesamt, basis);
-  const privat = summe === 0 ? null : entnahmeAusBetrag(gesamt, betrag, basis);
+  if (summe === 0) return "Trag zuerst den Betrag der Position darüber ein.";
+  const privat = entnahmeAusBetrag(gesamt, betrag, basis);
   const zulaessig = summe > 0 ? betrag > 0 && betrag < summe : betrag < 0 && betrag > summe;
-  if (!privat || !zulaessig || privat.net === 0 || gesamt.net === privat.net) {
+  if (!zulaessig || privat.net === 0 || gesamt.net === privat.net) {
     const grenze = summe > 0 ? `über 0 und unter ${formatEuro(summe)}` : `bei einer Gutschrift zwischen 0 und ${formatEuro(summe)}`;
     return `Der Privatanteil liegt ${grenze} ${basis}. Ganz privat? Wähle als Kategorie Privatentnahme.`;
   }
@@ -136,7 +137,7 @@ export function prozentAnzeige(position: PositionState, anteil: PositionState, b
   if (ganz !== null && ganz > 0) return { text: String(ganz), ganz: true };
   const summe = fremd ? gesamt.net : gesamt.net + gesamt.tax;
   const teil = fremd ? privat.net : privat.net + privat.tax;
-  return { text: summe === 0 ? "" : ((teil * 100) / summe).toFixed(2).replace(".", ","), ganz: false };
+  return { text: summe === 0 ? "" : formatHundredths(roundHalfAwayFromZero((teil * 10_000) / summe)), ganz: false };
 }
 
 /** Die Unterzeile einer Position, wenn sie eine hat */
@@ -249,7 +250,13 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
     const im = positionen.flatMap((p, i) => (p.taxRate === satz ? [i] : []));
     const frei = im.filter((i) => istEntnahme(positionen[i]!) && !zugeordnet.has(i));
     const betrieb = im.filter((i) => !istEntnahme(positionen[i]!));
-    if (frei.length !== 1 || betrieb.length === 0 || !betrieb.every((i) => ohneBetrag(positionen[i]!) && !anteilVonPlatz.has(i))) continue;
+    if (
+      frei.length !== 1 ||
+      ohneBetrag(positionen[frei[0]!]!) ||
+      betrieb.length === 0 ||
+      !betrieb.every((i) => ohneBetrag(positionen[i]!) && !anteilVonPlatz.has(i))
+    )
+      continue;
     for (const i of betrieb) weg.add(i);
     if (betrieb.length === 1 && !positionen[frei[0]!]!.description) beschreibung.set(frei[0]!, positionen[betrieb[0]!]!.description);
   }
@@ -257,10 +264,10 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
     if (zugeordnet.has(i) || weg.has(i)) return [];
     if (beschreibung.has(i)) return [{ position: { ...p, description: beschreibung.get(i)! }, anteil: null }];
     const e = anteilVonPlatz.has(i) ? positionen[anteilVonPlatz.get(i)!]! : undefined;
-    if (!e) return [{ position: p, anteil: null }];
+    if (!e || ohneBetrag(e)) return [{ position: p, anteil: null }];
     const gesamt = { net: p.net + e.net, tax: p.tax + e.tax };
     // 100 % privat (Auslesung und frühere Form ließen die Position mit 0,00 € stehen): eine Position Privatentnahme
-    if (p.net === 0 && p.tax === 0 && (p.originalNet ?? 0) === 0) {
+    if (ohneBetrag(p)) {
       const ganz = { ...p, ...gesamt, category: PRIVATENTNAHME, ownAccountId: null, kost1Id: null, kost2Id: null, originalNet: e.originalNet ?? p.originalNet };
       return [{ position: ganz, anteil: null }];
     }

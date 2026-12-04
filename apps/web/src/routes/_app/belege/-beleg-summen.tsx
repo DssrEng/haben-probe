@@ -300,7 +300,11 @@ export function betrieblichJeSatz(f: Pick<DocumentFormState, "parsed" | "foreign
   const { parsed, foreign, euroRows, entnahmen } = f;
   return parsed.map((p, index) => {
     const privat = entnahmen?.get(p.taxRate) ?? { net: 0, tax: 0 };
-    if (!foreign) return { net: p.net - privat.net, tax: p.tax - privat.tax };
+    if (!foreign) {
+      const net = p.net - privat.net;
+      // Ist das ganze Netto des Satzes Entnahme (ganz privat), trägt sie auch die volle Steuer laut Beleg (0 € Vorsteuer)
+      return { net, tax: net === 0 && privat.net !== 0 ? 0 : p.tax - privat.tax };
+    }
     const euro = euroRows?.[index];
     if (!euro) return null;
     if (privat.net === 0 || p.net === 0) return { net: euro.net, tax: euro.tax };
