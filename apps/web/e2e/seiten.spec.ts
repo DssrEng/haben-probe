@@ -519,6 +519,28 @@ test("Übersicht: Lange Rechnungsnummern in „Letzte Rechnungen“ überdecken 
   }
 });
 
+/* #2465: In den Listen mit fester Nummernspalte (Rechnungen, Angebote, Mahnwesen) bricht eine lange Nummer ohne Trennstelle
+   um, statt in die nächste Spalte zu laufen. Die Nummer wird nur im Browser eingesetzt */
+test("Rechnungsliste und Mahnwesen: Eine Nummer mit 36 Zeichen bricht in ihrer Spalte um (#2465)", async ({ page }) => {
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const pfad of ["/rechnungen", "/rechnungen/mahnwesen"]) {
+      await page.goto(pfad);
+      await page.waitForLoadState("networkidle");
+      const nummer = page.locator(".table-row:not(.head) > .mono").first();
+      await expect(nummer, `${pfad}: eine Zeile mit Nummer`).toBeVisible();
+      const ueberlauf = await nummer.evaluate((zelle: HTMLElement) => {
+        (zelle.querySelector("a") ?? zelle).textContent = "RE2026120000000000000000000000000007";
+        return zelle.scrollWidth - zelle.clientWidth;
+      });
+      expect(ueberlauf, `${pfad} bei ${viewport.width} px: Die Nummer läuft nicht aus ihrer Spalte`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test("Beleg am Handy: Blättern in einer Zeile, Position mittig, nichts ragt aus dem Bild", async ({ page }) => {
   const beleg = await firstLink(page, "/belege", /^\/belege\/[0-9a-f-]{36}$/);
   for (const width of [320, 375]) {
