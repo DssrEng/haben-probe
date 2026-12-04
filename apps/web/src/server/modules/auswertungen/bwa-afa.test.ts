@@ -37,7 +37,7 @@ const drehbank: Anlage = {
   disposalDate: "2026-07-15",
   disposalWithdrawal: { value: 80_000, inputVat: true },
 };
-// Notebook (digital, § 7 Abs. 1 EStG mit BMF 26.02.2021): voll im April
+// Notebook (digital, § 7 Abs. 1 EStG mit BMF 22.02.2022): voll im April
 const notebook: Anlage = { ...kamera, name: "Notebook", kind: "edv", method: "digital", acquisitionDate: "2026-04-02", cost: 150_000 };
 // Monitore als Sammelposten: ein Fünftel (180 €) auf Juni bis Dezember
 const monitore: Anlage = { ...kamera, name: "Monitore", method: "sammelposten", acquisitionDate: "2026-06-08", cost: 90_000, usefulLifeMonths: 60 };

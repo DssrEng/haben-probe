@@ -56,6 +56,7 @@ Mit einem Vergleich steht darüber „Warum?“: die Abweichung der Zeile nach K
 Grenzen:
 
 - Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum. Endet ein Konto mehr als 3 Monate vor dem Zeitraum, gilt es als stillgelegt und fehlt ebenfalls. Nennt ein Kontoauszug keinen Zeitraum, reicht das Konto bis zum letzten Umsatz; ein Konto mit wenigen Umsätzen kann die BWA dann melden, obwohl nichts fehlt. Ruft Haben Stripe oder PayPal über eine [Verbindung](bank-zahlungsdienstleister.md#verbindungen-über-die-api) ab, reicht das Konto bis zum Tag vor dem letzten Abruf, wenn der gelungen ist.
+- Ist im Jahr eine Anlage noch nicht gebucht, nimmt die EÜR alle Abschreibungen aus dem Anlagenverzeichnis und lässt AfA weg, die ohne Anlage gebucht oder importiert ist. Die BWA zählt diese AfA an ihrem Tag mit; „Gewinn laut EÜR“ weicht dann um ihren Betrag ab, bis das Jahr gebucht ist.
 - Im Einzelunternehmen stehen Zinserträge und andere steuerfreie Einnahmen bei den Erlösen, weil die EÜR sie in einer Zeile mit den steuerfreien Umsätzen führt.
 
 ## Abschreibungen
