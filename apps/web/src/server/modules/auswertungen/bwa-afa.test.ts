@@ -1,0 +1,183 @@
+import { bwaZeitraum, type ZeitraumArt } from "@haben/core";
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import type { AssetInput } from "../buchhaltung/assets.ts";
+
+/*
+ * AfA monatlich anteilig in der BWA (#1635): Die Anlagen stehen vor und nach dem Buchen gleich in den Monaten, über das Jahr
+ * ergibt die BWA den Gewinn der EÜR bzw. den Jahresüberschuss der GuV. Alle Daten sind erfunden.
+ */
+
+const actor = "test-user";
+
+/** Ohne Übernahme (openingDate null) wie eine Anschaffung aus einem gebuchten Beleg (belege/documents.ts) */
+type Anlage = Omit<AssetInput, "openingDate" | "openingBookValue"> & { openingDate: string | null; openingBookValue: number | null };
+
+// Kamera: linear 48 Monate ab März, 50 € im Monat, 2026 zehn Monate
+const kamera: Anlage = {
+  name: "Kamera",
+  kind: "sonstiges",
+  method: "linear",
+  acquisitionDate: "2026-03-10",
+  cost: 240_000,
+  usefulLifeMonths: 48,
+  openingDate: null,
+  openingBookValue: null,
+  disposalDate: null,
+  note: "",
+};
+// Drehbank: zum 01.01.2026 übernommen, 24 Restmonate zu 50 €, am 15.07. entnommen: sieben Monate AfA, Restbuchwert 850 €
+const drehbank: Anlage = {
+  ...kamera,
+  name: "Drehbank",
+  acquisitionDate: "2024-01-10",
+  openingDate: "2026-01-01",
+  openingBookValue: 120_000,
+  disposalDate: "2026-07-15",
+  disposalWithdrawal: { value: 80_000, inputVat: true },
+};
+// Notebook (digital, § 7 Abs. 1 EStG mit BMF 26.02.2021): voll im April
+const notebook: Anlage = { ...kamera, name: "Notebook", kind: "edv", method: "digital", acquisitionDate: "2026-04-02", cost: 150_000 };
+// Monitore als Sammelposten: ein Fünftel (180 €) auf Juni bis Dezember
+const monitore: Anlage = { ...kamera, name: "Monitore", method: "sammelposten", acquisitionDate: "2026-06-08", cost: 90_000, usefulLifeMonths: 60 };
+// Firmenwagen: zum 01.01.2026 übernommen, 500 € AfA im Monat; im Einzelunternehmen 1 % von 45.000 € Privatnutzung
+const firmenwagen: Anlage = {
+  ...kamera,
+  name: "Firmenwagen",
+  kind: "kfz",
+  acquisitionDate: "2025-02-01",
+  cost: 3_600_000,
+  usefulLifeMonths: 72,
+  openingDate: "2026-01-01",
+  openingBookValue: 3_050_000,
+};
+const privatnutzung = { listPrice: 4_500_000, drive: "verbrenner" as const, rate: 100 as const, vat: true };
+
+describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", () => {
+  let sql: postgres.Sql;
+  let assets: typeof import("../buchhaltung/assets.ts");
+  let reports: typeof import("./reports.ts");
+  let bwa: typeof import("./bwa.ts");
+  let form01: typeof import("./bwa-form01.ts");
+  let abschluss: typeof import("../jahresabschluss/abschluss.ts");
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    assets = await import("../buchhaltung/assets.ts");
+    reports = await import("./reports.ts");
+    bwa = await import("./bwa.ts");
+    form01 = await import("./bwa-form01.ts");
+    abschluss = await import("../jahresabschluss/abschluss.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function reset(versteuerung: "ist" | "soll", kontenrahmen: "SKR03" | "SKR04", rechtsform: string) {
+    await leeren(sql)`truncate asset_depreciations, assets, allocations, bank_transactions, bank_imports, bank_accounts,
+      journal_lines, journal_entries, document_amounts, documents, company cascade`;
+    await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, rechtsform)
+      values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen}, 'BY', ${rechtsform})`;
+  }
+
+  const bericht = (art: Exclude<ZeitraumArt, "frei">, monat?: number) => bwa.bwaBericht(bwaZeitraum(art, 2026, monat), "vorperiode");
+  const wert = async (key: string, art: Exclude<ZeitraumArt, "frei">, monat?: number) => (await bericht(art, monat)).zeilen.find((z) => z.key === key)!.betrag;
+  const abschreibungen = (monat: number) => wert("abschreibungen", "monat", monat);
+
+  for (const [kontenrahmen, versteuerung] of [
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const) {
+    it(`Einzelunternehmen: Monate, Abgang, Privatnutzung, Jahr gleich EÜR vor und nach dem Buchen (${kontenrahmen}, ${versteuerung})`, async () => {
+      await reset(versteuerung, kontenrahmen, "einzelunternehmen");
+      for (const a of [kamera, drehbank, notebook, monitore]) await assets.createAsset(actor, a as AssetInput);
+      await assets.createAsset(actor, { ...firmenwagen, privateUse: privatnutzung } as AssetInput);
+
+      const pruefen = async (wann: string) => {
+        // Januar: Firmenwagen und Drehbank; März mit Kamera; April mit Notebook; Juni mit dem ersten Siebtel der Monitore
+        expect([await abschreibungen(1), await abschreibungen(3), await abschreibungen(4)], wann).toEqual([55_000, 60_000, 210_000]);
+        expect(await abschreibungen(6), wann).toBe(60_000 + 2_571);
+        // August nach der Entnahme der Drehbank: ohne sie
+        expect(await abschreibungen(8), wann).toBe(55_000 + 2_571);
+        // Restbuchwert und Entnahme im Abgangsmonat, sonst nicht
+        expect([await wert("buchwertAnlagenabgang", "monat", 7), await wert("buchwertAnlagenabgang", "monat", 6)], wann).toEqual([85_000, 0]);
+        expect(await wert("sonstigeErloese", "monat", 7), wann).toBe(45_000 + 80_000);
+        // Privatnutzung je Monat
+        expect(await wert("sonstigeErloese", "monat", 3), wann).toBe(45_000);
+        // Über das Jahr: der Gewinn der EÜR
+        expect(await wert("gewinnEuer", "jahr"), wann).toBe((await reports.euerForYear(2026)).gewinn);
+        expect(await wert("abschreibungen", "jahr"), wann).toBe(12 * 50_000 + 35_000 + 50_000 + 150_000 + 18_000);
+      };
+      await pruefen("vor dem Buchen");
+      expect((await bericht("monat", 3)).afaAnteilig).toBe(true);
+
+      // Drilldown und „Warum?“: je Anlage, mit Link
+      const details = (await bwa.bwaZeileDetails(bwaZeitraum("monat", 2026, 3), "abschreibungen")).flatMap((g) => g.vorgaenge);
+      expect(details.map((v) => [v.text, v.anlage?.ausPlan, v.betrag]).sort()).toEqual([
+        ["Drehbank · anteilig", true, 5_000],
+        ["Firmenwagen · anteilig", true, 50_000],
+        ["Kamera · anteilig", true, 5_000],
+      ]);
+      const warum = await bwa.bwaWarum(bwaZeitraum("monat", 2026, 3), "vorperiode", "abschreibungen");
+      expect(warum?.teile.map((t) => [t.name, t.differenz, t.anlageId !== null])).toEqual([["Kamera", 5_000, true]]);
+      expect(warum?.mitAnlagen).toBe(true);
+
+      await assets.bookDepreciation(actor, 2026, "2026-12-05");
+      await pruefen("nach dem Buchen");
+      expect((await bericht("monat", 12)).afaAnteilig).toBe(true);
+    }, 90_000);
+  }
+
+  it("von Hand gebuchte AfA ohne Anlage bleibt am Buchungstag (SKR03, Ist)", async () => {
+    await reset("ist", "SKR03", "einzelunternehmen");
+    await assets.createAsset(actor, kamera as AssetInput);
+    // Im Formular gesperrt (Nebenbuch Anlagen), aber etwa aus einem Import der Vorbuchhaltung möglich
+    const { withActor } = await import("../../db/actor.ts");
+    const ledger = await import("../buchhaltung/ledger.ts");
+    await withActor(actor, async (tx) =>
+      ledger.post(tx, await ledger.openBooks(tx), {
+        date: "2026-05-20",
+        description: "AfA Altgerät",
+        sourceType: "manuell",
+        sourceId: crypto.randomUUID(),
+        lines: [
+          { account: "4830", debit: 12_300, credit: 0, taxCode: null },
+          { account: "1890", debit: 0, credit: 12_300, taxCode: null },
+        ],
+      }),
+    );
+    await assets.bookDepreciation(actor, 2026, "2026-12-05");
+    expect([await abschreibungen(5), await abschreibungen(6), await abschreibungen(12)]).toEqual([5_000 + 12_300, 5_000, 5_000]);
+    expect(await wert("gewinnEuer", "jahr")).toBe((await reports.euerForYear(2026)).gewinn);
+  }, 60_000);
+
+  for (const [kontenrahmen, versteuerung] of [
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+  ] as const) {
+    it(`GmbH: Form 01 anteilig, Jahr gleich Jahresüberschuss vor und nach dem Buchen (${kontenrahmen}, ${versteuerung})`, async () => {
+      await reset(versteuerung, kontenrahmen, "gmbh");
+      for (const a of [kamera, { ...drehbank, disposalWithdrawal: null }, notebook, monitore, firmenwagen]) await assets.createAsset(actor, a as AssetInput);
+      const jahr = async () => wert("vorlaeufigesErgebnis", "jahr");
+      const vorher = await jahr();
+      expect([await abschreibungen(1), await abschreibungen(3), await abschreibungen(4), await abschreibungen(8)]).toEqual([55_000, 60_000, 210_000, 57_571]);
+      // Abgang ohne Erlös: der Restbuchwert im Juli als neutraler Aufwand, im Juni nicht
+      expect([await wert("neutralAufwand", "monat", 7), await wert("neutralAufwand", "monat", 6)]).toEqual([85_000, 0]);
+      const anlagen = await form01.bwaForm01Anlagen(bwaZeitraum("monat", 2026, 3), "abschreibungen");
+      expect(anlagen.map((a) => [a.name, a.betrag])).toEqual([
+        ["Firmenwagen", 50_000],
+        ["Drehbank", 5_000],
+        ["Kamera", 5_000],
+      ]);
+
+      await assets.bookDepreciation(actor, 2026, "2026-12-05");
+      expect([await abschreibungen(1), await abschreibungen(3), await abschreibungen(12)]).toEqual([55_000, 60_000, 57_571]);
+      const guv = await abschluss.jahresabschluss(2026, "2027-06-30");
+      if (!guv.kapitalgesellschaft) throw new Error("GmbH erwartet");
+      expect([vorher, await jahr()]).toEqual([guv.report.jahresergebnis, guv.report.jahresergebnis]);
+      expect(guv.report.jahresergebnis).toBeLessThan(0);
+    }, 90_000);
+  }
+});

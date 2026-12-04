@@ -1,11 +1,13 @@
 import { formatEuro, type Zeitraum } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import type { BwaForm01Konto } from "../server/modules/auswertungen/index.ts";
+import { siehtSeite } from "../lib/rollen.ts";
+import type { BwaForm01Anlage, BwaForm01Konto } from "../server/modules/auswertungen/index.ts";
 import { ScrollTable } from "./ScrollTable.tsx";
 
 /*
  * Teile der BWA für GmbH und UG (#1380): Kurzfristige Erfolgsrechnung nach dem Aufbau der DATEV-Form 01, periodengerecht.
- * Eine Zeile öffnet ihre Konten, je Konto führt ein Link auf das Kontenblatt für genau den Zeitraum der BWA.
+ * Eine Zeile öffnet ihre Konten, je Konto führt ein Link auf das Kontenblatt für genau den Zeitraum der BWA. Stehen darin
+ * Beträge aus dem Anlagenverzeichnis (AfA anteilig, #1635), folgen sie je Anlage mit Link.
  */
 
 export function Form01Hinweis() {
@@ -25,7 +27,19 @@ function kontenblattZeitraum({ von, bis }: Zeitraum): Zeitraum {
   return von.slice(0, 4) === bis.slice(0, 4) ? { von, bis } : { von: `${bis.slice(0, 4)}-01-01`, bis };
 }
 
-export function BwaKonten({ titel, zeitraum, konten }: { titel: string; zeitraum: Zeitraum; konten: BwaForm01Konto[] }) {
+export function BwaKonten({
+  titel,
+  zeitraum,
+  konten,
+  anlagen,
+  rolle,
+}: {
+  titel: string;
+  zeitraum: Zeitraum;
+  konten: BwaForm01Konto[];
+  anlagen: BwaForm01Anlage[];
+  rolle: string;
+}) {
   const blatt = kontenblattZeitraum(zeitraum);
   const linkTitel = blatt.von === zeitraum.von ? "Kontenblatt im Zeitraum" : `Kontenblatt ab 1. Januar ${blatt.von.slice(0, 4)}`;
   return (
@@ -73,6 +87,40 @@ export function BwaKonten({ titel, zeitraum, konten }: { titel: string; zeitraum
           </tfoot>
         </ScrollTable>
       )}
+      {anlagen.length > 0 && <Anlagen anlagen={anlagen} rolle={rolle} />}
     </section>
+  );
+}
+
+/** Die Anlagen in der Zeile: ihr Anteil im Zeitraum, der Name führt zur Anlage (ohne Recht auf die Seite nur der Name) */
+function Anlagen({ anlagen, rolle }: { anlagen: BwaForm01Anlage[]; rolle: string }) {
+  return (
+    <ScrollTable className="report-table">
+      <caption>Davon anteilig aus dem Anlagenverzeichnis</caption>
+      <thead>
+        <tr>
+          <th scope="col">Anlage</th>
+          <th scope="col" className="num">
+            Betrag
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {anlagen.map((a) => (
+          <tr key={a.id}>
+            <td>
+              {siehtSeite(rolle, `/anlagen/${a.id}`) ? (
+                <Link to="/anlagen/$id" params={{ id: a.id }}>
+                  {a.name}
+                </Link>
+              ) : (
+                a.name
+              )}
+            </td>
+            <td className="num">{formatEuro(a.betrag)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </ScrollTable>
   );
 }
