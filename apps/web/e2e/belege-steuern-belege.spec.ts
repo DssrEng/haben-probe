@@ -1524,7 +1524,9 @@ test("Eigene Konten: anlegen, am Beleg und in der Aufteilung wählen, buchen, ar
   // Gebucht: die Buchung steht auf 4999, in der Belegliste neben der Aufteilung
   // Auf dem Beleg bleiben: Ein anderer Test lässt einen Beleg offen, zu dem Haben sonst weiterspringt
   await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
-  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  // Mit dem Kürzel statt dem Knopf, auch aus einem Eingabefeld (#2453)
+  await page.getByRole("group", { name: "Aufteilung auf Kategorien" }).getByLabel("Eigenes Konto").first().focus();
+  await page.keyboard.press("ControlOrMeta+Enter");
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   await go(`/konten/4999?jahr=${YEAR}`);

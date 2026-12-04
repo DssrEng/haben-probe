@@ -103,12 +103,16 @@ export function ZeilenMarkierung({ id, b, label }: { id: string; b: Bestaetigen;
 /** Leertaste markiert den Umsatz mit Fokus zum gemeinsamen Bestätigen */
 export function useLeertasteMarkiert(b: Bestaetigen) {
   const { markierbar, toggle } = b;
-  useTastenkuerzel(BANK_MARKIEREN_GRUPPE, {
-    markieren: (event) => {
-      const target = event.target as HTMLElement;
-      const id = target.id?.startsWith("tx-") ? target.id.slice(3) : "";
-      if (!markierbar.includes(id)) return false;
-      toggle(id);
+  useTastenkuerzel(
+    BANK_MARKIEREN_GRUPPE,
+    {
+      markieren: (event) => {
+        const target = event.target as HTMLElement;
+        const id = target.id?.startsWith("tx-") ? target.id.slice(3) : "";
+        if (!markierbar.includes(id)) return false;
+        toggle(id);
+      },
     },
-  });
+    { aktiv: markierbar.length > 0 },
+  );
 }

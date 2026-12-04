@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { angemeldeteKuerzel, BELEG_BUCHEN_GRUPPE, BELEG_WECHSEL_GRUPPE, SUCHE_GRUPPE } from "./tastenkuerzel.ts";
+import { angemeldeteKuerzel, BELEG_BUCHEN_GRUPPE, BELEG_WECHSEL_GRUPPE, SUCHE_GRUPPE, TEXTFELD_GRUPPE } from "./tastenkuerzel.ts";
 
 /*
  * Der Hook ohne Browser: React führt hier jeden Effekt sofort aus, `window` sammelt die Listener. Welche Taste in welcher
@@ -99,6 +99,14 @@ describe("useTastenkuerzel (#2453)", () => {
     expect(titel()).toEqual([]);
     druecke("Enter", { ctrlKey: true });
     expect(buchen).not.toHaveBeenCalled();
+  });
+
+  it("meldet eine Gruppe nur zur Anzeige an, ohne Hörer: Das Textfeld wertet seine Tasten selbst aus", () => {
+    useTastenkuerzel(TEXTFELD_GRUPPE, {});
+    expect(hoerer).toHaveLength(0);
+    expect(titel()).toEqual([TEXTFELD_GRUPPE.titel]);
+    for (const ende of react.aufraeumen.splice(0)) ende();
+    expect(titel()).toEqual([]);
   });
 
   it("hängt mit capture vor den Bauteilen der Seite an, und räumt beim Verlassen Listener und Anmeldung ab", () => {

@@ -41,6 +41,8 @@ export function useTastenkuerzel<G extends KuerzelGruppe>(gruppe: G, aktionen: K
       });
       if (name && aktuell.current[name]?.(event) !== false) event.preventDefault();
     }
+    // Eine Gruppe nur zur Anzeige (`nurAnzeigen`, je Textfeld einmal) braucht keinen Hörer
+    if (!Object.values(gruppe.kuerzel).some((kuerzel) => !kuerzel.nurAnzeigen)) return abmelden;
     window.addEventListener("keydown", beiTaste, capture);
     return () => {
       window.removeEventListener("keydown", beiTaste, capture);

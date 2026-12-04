@@ -150,19 +150,15 @@ function zuordnung(
   return id ? () => allocateFn({ data: { ...base, ...itemTarget(type, id, amount) } }) : undefined;
 }
 
-/** Enter ordnet zu, solange der Fokus nicht in einem Eingabefeld liegt; nur wo es „Zuordnen“ gibt (`knopfDa`) */
-function useEnterOrdnetZu(knopfDa: boolean, primaryButton: RefObject<HTMLButtonElement | null>) {
-  useTastenkuerzel(
-    BANK_ZUORDNEN_GRUPPE,
-    {
-      zuordnen: (event) => {
-        // Auf einem Knopf oder Link löst Enter ihn aus
-        if (!primaryButton.current || (event.target as HTMLElement).closest("button, a")) return false;
-        primaryButton.current.click();
-      },
+/** Enter ordnet zu, solange der Fokus nicht in einem Eingabefeld liegt. Aufgerufen, wo der Knopf steht (`Knoepfe`): ohne ihn kein Kürzel */
+export function useEnterOrdnetZu(primaryButton: RefObject<HTMLButtonElement | null>) {
+  useTastenkuerzel(BANK_ZUORDNEN_GRUPPE, {
+    zuordnen: (event) => {
+      // Auf einem Knopf oder Link löst Enter ihn aus
+      if (!primaryButton.current || (event.target as HTMLElement).closest("button, a")) return false;
+      primaryButton.current.click();
     },
-    { aktiv: knopfDa },
-  );
+  });
 }
 
 /** Zwei Zahlteile brauchen je ihren eigenen Bezug. Weder Betrag noch Auswahl aus dem Hauptknopf übernehmen. */
@@ -287,8 +283,6 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     : mode === "best" && best?.skonto && best.item.type === "invoice" && signedAmount === tx.open && !passendeKorrektur(best.item, tx)
       ? best.skonto
       : 0;
-  // Wie in `BankZuordnung`: ohne offenen Betrag, beim Aufteilen und am privat gekennzeichneten Umsatz fehlt der Knopf
-  useEnterOrdnetZu(tx.open !== 0 && mode !== "split" && !detail.privat, primaryButton);
   const rest = useRestBuchungen(wahl, detail, aufrufe, ausfuehren.run, reassignsId);
   // Zahlung mit der Gebühr ihrer Bewegung: ganze Zahlung auf eine Rechnung oder einen Beleg, die Gebühr gleich mit
   // Beim Treffer mit Korrektur bucht Zuordnen die Aufteilung; eine Gebühr der Bewegung käme dort nicht mit (#1398)
