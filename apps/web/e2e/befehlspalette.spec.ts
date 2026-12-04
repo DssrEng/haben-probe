@@ -247,6 +247,13 @@ test("? öffnet die Tastenkürzel außerhalb von Eingabefeldern, Esc schließt, 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(suche).toBeFocused();
+  // Nach dem Wechsel der Seite ohne Neuladen sind die Kürzel des Bankabgleichs abgemeldet
+  await page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link", { name: "Kontakte", exact: true }).click();
+  await expect(page).toHaveURL(/\/kontakte/);
+  await suche.focus();
+  await page.keyboard.press("?");
+  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Global"]);
+  await page.keyboard.press("Escape");
 });
 
 for (const [modus, handy] of [
