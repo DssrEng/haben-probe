@@ -153,7 +153,7 @@ Ohne eigene Wahl bucht Haben alle Bankkonten außer den privaten auf die Bank (S
 
 Zahlungen, Gebühren, Geldtransit und der Abgleich mit dem Kontoauszug laufen dann über dieses Sachkonto. Kontenblatt, Journal, DATEV-Export und E-Bilanz zeigen es; sein Name ist „Bank“. Wechselt ein Einzelunternehmen den Kontenrahmen, wird aus 1201 die 1801.
 
-Ändern lässt sich das Sachkonto nur, solange kein Umsatz des Kontos zugeordnet ist und es keinen bestätigten [Anfangsbestand](sevdesk-belege.md#anfangsbestand-der-bankkonten) aus einem Umzug hat. Danach ist das Feld gesperrt; Haben bucht nichts um. Ein privates Konto hat kein Sachkonto. Zahlungsdienstleister buchen auf ihr Verrechnungskonto oder ebenfalls auf ein Bank-Sachkonto ([Zahlungsdienstleister](bank-zahlungsdienstleister.md)).
+Ändern lässt sich das Sachkonto nur, solange kein Umsatz des Kontos zugeordnet ist und es keinen [Anfangsbestand](sevdesk-belege.md#anfangsbestand-der-bankkonten) aus einem Umzug hat, ob bestätigt oder festgelegt. Danach ist das Feld gesperrt; Haben bucht nichts um. Ein privates Konto hat kein Sachkonto, und ein gebuchtes Konto mit eigenem Sachkonto lässt sich nicht mehr auf den Zweck „Privatkonto“ stellen. Zahlungsdienstleister buchen auf ihr Verrechnungskonto oder ebenfalls auf ein Bank-Sachkonto ([Zahlungsdienstleister](bank-zahlungsdienstleister.md)).
 
 N26-Exporte enthalten keine eigene IBAN. Dafür legst du das Konto vorher mit **Konto verbinden › Konto ohne Abruf anlegen** an (Name und IBAN) und importierst die Datei in dieses Konto ([So gehst du vor](#so-gehst-du-vor)).
 

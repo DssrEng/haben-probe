@@ -1558,7 +1558,7 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
   await expect(dialog.getByLabel("Sachkonto")).toBeDisabled();
   await expect(dialog.getByLabel("Sachkonto").locator("option:checked")).toHaveText(`${sachkonto} Bank`);
-  await expect(dialog.getByText("Fest seit der ersten Buchung")).toBeVisible();
+  await expect(dialog.getByText(/^Fest, weil ein Umsatz des Kontos gebucht ist/)).toBeVisible();
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
