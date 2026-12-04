@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { privatanteileDerZeilen, verweisIssues } from "@haben/core";
+import { privatanteilInProzent, verweisIssues } from "@haben/core";
 
 /*
  * Belege aus Positionen (#1975, docs/adr/belege-positionen.md): Jeder Beleg speichert seine Kontierung als Positionen,
@@ -610,14 +610,18 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
         { ...altbeleg(40), category: "telefon" as const },
         [{ taxRate: 1900 as const, net: 4213, tax: 800 }],
       );
-      // positionenAusZeilen typisiert die Kategorie als string | null (der Beleg kann keine haben); die gespeicherten
-      // Positionen einer Aufteilung tragen immer eine
-      const zurueck = privatanteileDerZeilen(ergebnis as Parameters<typeof privatanteileDerZeilen>[0]);
-      expect(zurueck.zeilen.map((z) => [z.description, z.net, z.tax])).toEqual([
+      const betrieb = ergebnis.filter((p) => p.category !== "privatentnahme");
+      const entnahmen = ergebnis.filter((p) => p.category === "privatentnahme");
+      const gesamt = betrieb.map((b, i) => ({
+        description: b.description,
+        net: b.net + entnahmen[i]!.net,
+        tax: b.tax + entnahmen[i]!.tax,
+      }));
+      expect(gesamt.map((z) => [z.description, z.net, z.tax])).toEqual([
         ["Internet", 3360, 638],
         ["Telefon", 853, 162],
       ]);
-      expect(zurueck.anteile).toEqual([40, 40]);
+      expect(gesamt.map((z, i) => privatanteilInProzent(z, entnahmen[i]!))).toEqual([40, 40]);
     });
 
     it("50 erkannte Zeilen mit Privatanteil ergeben 100 Positionen, die sich wieder speichern lassen (Review #2467)", async () => {

@@ -173,7 +173,7 @@ export function privatteil(beleg: { privateShare: Prozent }, positionen: readonl
 const MAX_SPLIT_CENTS = 2_147_483_647;
 
 /** Ob Netto oder Steuer einer Position nicht in die int4-Spalten von document_splits passen */
-export function positionenZuGross(positionen: readonly { net: number; tax: number }[]): boolean {
+function positionenZuGross(positionen: readonly { net: number; tax: number }[]): boolean {
   return positionen.some((p) => Math.abs(p.net) > MAX_SPLIT_CENTS || Math.abs(p.tax) > MAX_SPLIT_CENTS);
 }
 
@@ -277,9 +277,9 @@ function euroNetto(zeilen: readonly { taxRate: BasisPoints; net: Cents }[], amou
  * verteilt. Ein Privatanteil aus den Firmendaten wird je Zeile vom Brutto gerechnet (bruttoAnteile, #2303): privat der
  * kaufmännisch gerundete Anteil am Brutto der Zeile, seine Steuer der gerundete Anteil an ihrer Steuer, betrieblich der
  * Rest; bei Fremdwährung auch das Netto laut Beleg. Jede Zeile bekommt ihre eigene Entnahmezeile mit Verweis (`parentId`),
- * damit „je Zeile sichtbar und änderbar“ auch für den Auslesepfad gilt: Die Gegenrichtung (privatanteileDerZeilen)
- * rechnet den Prozentsatz nur zurück, wenn die Entnahme zu ihrer Zeile gehört; eine je Satz zusammengefasste Entnahme
- * wäre nicht mehr eindeutig zu verteilen und bliebe ohne Prozentwert. Die Summe bleibt die des Belegs.
+ * damit „je Zeile sichtbar und änderbar“ auch für den Auslesepfad gilt: Beim Öffnen rechnet das Formular den Prozentsatz
+ * je Position über `privatanteilInProzent` zurück; eine Entnahme ohne Verweis bleibt eine eigenständige Position
+ * Privatentnahme. Die Summe bleibt die des Belegs.
  */
 export function positionenAusZeilen(
   zeilen: readonly { description: string; taxRate: BasisPoints; net: Cents }[],

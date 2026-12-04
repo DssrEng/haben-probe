@@ -2,6 +2,7 @@ import {
   CUSTOM_RATE_MAX,
   EXPENSE_CATEGORIES,
   EXPENSE_CATEGORY_KEYS,
+  MAX_BELEG_POSITIONEN,
   PRIVATENTNAHME,
   privatZulaessig,
   splitIssues,
@@ -28,7 +29,7 @@ import { einzigePosition, istEntnahme, type Belegposition } from "./positionen.t
  * Höchstzahl der Positionen eines Belegs samt Entnahmen: 50 Positionen, jede mit ihrem Privatanteil. Die Auslesung gibt
  * jeder erkannten Zeile ihre eigene Entnahme (positionenAusZeilen), ein solcher Beleg muss sich wieder speichern lassen
  */
-export const MAX_POSITIONEN = 100;
+export const MAX_POSITIONEN = MAX_BELEG_POSITIONEN * 2;
 
 export const splitInputSchema = z.object({
   category: z.enum(EXPENSE_CATEGORY_KEYS),
