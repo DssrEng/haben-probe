@@ -94,6 +94,20 @@ describe.skipIf(!testDatabaseUrl)("Sachkonto je Bankkonto (Postgres, #1853)", ()
     expect(konto?.bank_ledger_index).toBeNull();
   });
 
+  it("zwei Konten gleichzeitig auf dasselbe Sachkonto: eins bekommt es, das andere die Meldung", async () => {
+    for (let i = 0; i < 10; i++) {
+      await u.sql`delete from bank_accounts where id <> ${u.kontoId}`;
+      const ergebnisse = await Promise.allSettled(
+        ["DE02120300000000202051", "DE75512108001245126199"].map((iban, n) =>
+          u.bank.createAccount(actor, { name: `Konto ${n}`, iban, bankLedgerIndex: 8 }),
+        ),
+      );
+      expect(ergebnisse.filter((e) => e.status === "fulfilled"), `Durchlauf ${i}`).toHaveLength(1);
+      const fehler = ergebnisse.find((e) => e.status === "rejected") as PromiseRejectedResult;
+      expect(String(fehler.reason), `Durchlauf ${i}`).toMatch(/Auf das Sachkonto 1208 bucht schon das Konto „Konto [01]“\./);
+    }
+  });
+
   it("ein Anfangsbestand aus einem Umzug macht das Sachkonto fest wie eine Buchung", async () => {
     await sachkontoSetzen(u, 2);
     await u.sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by)
