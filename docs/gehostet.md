@@ -72,11 +72,6 @@ Zugangsdaten zu angebundenen Diensten liegen verschlüsselt in der Datenbank. Di
 **Was, wenn ihr aufhört?** Dann kündigen wir mindestens drei Monate vorher und erstatten im Voraus Gezahltes anteilig.
 Mit dem Backup betreibst du Haben selbst weiter; der Code bleibt offen.
 
-**Was, wenn Haben mal nicht erreichbar ist?** Planbare Wartung legen wir in die Nacht, und was länger als eine Stunde dauert,
-kündigen wir zwei Tage vorher per E-Mail an. Eine feste Verfügbarkeit sichern wir nicht zu. Auch ELSTER fällt mal aus.
-Deshalb gilt wie bei jeder Buchhaltung: Gib nicht erst am letzten Tag ab. Zur Not gibst du über
-[Mein ELSTER](elster-abgabe.md) ab.
-
 **Mehrere Firmen, Single Sign-on, eigene Domain oder Betreuung vor Ort?** Schreib an
 [info@teufel-it.de](mailto:info@teufel-it.de).
 
