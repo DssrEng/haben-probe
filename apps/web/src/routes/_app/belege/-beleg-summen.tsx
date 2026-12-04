@@ -233,14 +233,14 @@ function RestBox({ f }: { f: DocumentFormState }) {
               Boolean(f.reverseCharge),
             );
             flushSync(() => {
-              f.setPositionen((prev) => [...prev, neu]);
+              if (neu) f.setPositionen((prev) => [...prev, neu]);
               if (freigegeben !== null) f.steuerGehalten.current.delete(freigegeben);
               if (neuGehalten !== null) f.steuerGehalten.current.add(neuGehalten);
               if (freigegeben !== null || neuGehalten !== null) f.setSteuerLautBeleg(steuer);
             });
             f.setDirty(true);
             // Der Knopf verschwindet mit dem Rest; der Fokus geht in den Betrag der neuen Position (WCAG 2.4.3)
-            document.getElementById(`position-betrag-${neu.key}`)?.focus();
+            if (neu) document.getElementById(`position-betrag-${neu.key}`)?.focus();
           }}
         >
           Rest als Position
