@@ -238,7 +238,7 @@ test("? öffnet die Tastenkürzel außerhalb von Eingabefeldern, Esc schließt, 
   await page.keyboard.press("?");
   await expect(dialog).toBeVisible();
   // Erst die Seite, dann das Allgemeine; die Tasten stehen als Kästchen da
-  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Bankabgleich", "Allgemein"]);
+  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Bankabgleich", "Allgemein", "In Textfeldern mit F, K, U"]);
   await expect(dialog.getByRole("region", { name: "Bankabgleich" })).toContainText("nächster Umsatz");
   await expect(dialog.getByRole("region", { name: "Allgemein" }).locator("kbd").filter({ hasText: "?" })).toHaveCount(1);
   // Ein zweiter Dialog öffnet nicht darüber
@@ -271,7 +271,7 @@ for (const [modus, handy] of [
     const dialog = page.getByRole("dialog", { name: "Tastenkürzel" });
     await expect(dialog).toBeVisible();
     // Auf der Übersicht gibt es keine eigenen Kürzel
-    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Allgemein"]);
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Allgemein", "In Textfeldern mit F, K, U"]);
     const breite = await dialog.evaluate((el) => ({
       rechts: el.getBoundingClientRect().right,
       fenster: window.innerWidth,
@@ -285,3 +285,20 @@ for (const [modus, handy] of [
     await expect(suche).toBeFocused();
   });
 }
+
+test("Am Handy mit offenem Menü schließt Esc erst die Tastenkürzel, dann das Menü (#2453)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const menu = page.getByRole("button", { name: "Menü" });
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  // Ein Gerät mit Tastatur in einem schmalen Fenster: ? öffnet die Übersicht über dem Menü
+  await page.keyboard.press("?");
+  const dialog = page.getByRole("dialog", { name: "Tastenkürzel" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+});

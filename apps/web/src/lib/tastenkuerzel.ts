@@ -19,7 +19,12 @@ export const BUCHEN_KUERZEL: readonly Taste[] = ["mod", "Enter"];
  */
 export const UEBERSICHT_KUERZEL: readonly Taste[] = ["?"];
 
-/** Die einzigen Kürzel, die auch im Eingabefeld wirken; alle übrigen tippen dort wie sonst */
+/** Auszeichnung in Textfeldern mit den Knöpfen F, K, U (FormattedTextarea); dort ist Strg+B fett, nicht die Seitenleiste */
+export const FETT_KUERZEL: readonly Taste[] = ["mod", "B"];
+export const KURSIV_KUERZEL: readonly Taste[] = ["mod", "I"];
+export const UNTERSTRICHEN_KUERZEL: readonly Taste[] = ["mod", "U"];
+
+/** Kürzel, die neben den Auszeichnungen auch im Eingabefeld wirken; alle übrigen tippen dort wie sonst */
 export const IM_FELD: readonly (readonly Taste[])[] = [PALETTE_KUERZEL, BUCHEN_KUERZEL];
 
 export interface Tastenkuerzel {
@@ -33,10 +38,14 @@ export interface KuerzelGruppe {
   kuerzel: readonly Tastenkuerzel[];
 }
 
-/** Kürzel einer Seite: `seite` prüft den Pfad, `doku` ist die erste Spalte ihrer Zeile in docs/barrierefreiheit.md */
-export interface SeitenKuerzel extends KuerzelGruppe {
-  seite: (pfad: string) => boolean;
+/** Gruppe mit eigener Zeile in der Tabelle „Seite | Kürzel“ in docs/barrierefreiheit.md; `doku` ist ihre erste Spalte */
+export interface DokuGruppe extends KuerzelGruppe {
   doku: string;
+}
+
+/** Kürzel einer Seite: `seite` prüft den Pfad */
+export interface SeitenKuerzel extends DokuGruppe {
+  seite: (pfad: string) => boolean;
 }
 
 export const ALLGEMEINE_KUERZEL: KuerzelGruppe = {
@@ -67,15 +76,26 @@ export const SEITEN_KUERZEL: readonly SeitenKuerzel[] = [
     kuerzel: [
       { tasten: [["J"], ["→"]], text: "nächster Beleg" },
       { tasten: [["K"], ["←"]], text: "voriger Beleg" },
-      { tasten: [BUCHEN_KUERZEL], text: "Beleg buchen, auch aus einem Eingabefeld" },
+      { tasten: [BUCHEN_KUERZEL], text: "Beleg buchen" },
       { tasten: [["Esc"]], text: "zurück zur Liste" },
     ],
   },
 ];
 
-/** Was die Übersicht auf einer Seite zeigt: erst die Kürzel der Seite, dann die allgemeinen */
+/** Textfelder mit Auszeichnung gibt es auf vielen Seiten (Belegtexte, Artikel, Textbausteine, Fußzeile); sie stehen immer da */
+export const TEXTFELD_KUERZEL: DokuGruppe = {
+  titel: "In Textfeldern mit F, K, U",
+  doku: "[Belegtexte]",
+  kuerzel: [
+    { tasten: [FETT_KUERZEL], text: "fett" },
+    { tasten: [KURSIV_KUERZEL], text: "kursiv" },
+    { tasten: [UNTERSTRICHEN_KUERZEL], text: "unterstrichen" },
+  ],
+};
+
+/** Was die Übersicht auf einer Seite zeigt: erst die Kürzel der Seite, dann die allgemeinen, zuletzt die der Textfelder */
 export function kuerzelFuer(pfad: string): KuerzelGruppe[] {
-  return [...SEITEN_KUERZEL.filter((gruppe) => gruppe.seite(pfad)), ALLGEMEINE_KUERZEL];
+  return [...SEITEN_KUERZEL.filter((gruppe) => gruppe.seite(pfad)), ALLGEMEINE_KUERZEL, TEXTFELD_KUERZEL];
 }
 
 /** Ob ein Tastendruck die Übersicht öffnet: das Zeichen `?` ohne Strg, ⌘ oder Alt (AltGr meldet Strg+Alt), nicht im Feld */

@@ -80,7 +80,7 @@ export const BEFEHLE: readonly Befehl[] = [
   {
     key: "tastenkuerzel",
     label: "Tastenkürzel anzeigen",
-    meta: "Alle Kürzel auf einen Blick",
+    meta: "Kürzel dieser Seite und allgemeine",
     woerter: "tastenkuerzel tastatur kürzel kuerzel shortcut hilfe tasten",
   },
 ];

@@ -196,7 +196,9 @@ function useMobileMenuEscape(menuOpen: boolean, paletteOpen: boolean, onClose: (
     function onKey(event: KeyboardEvent) {
       // Ein aufgeklappter Bereich im Menü (Firma wechseln) schließt zuerst sich selbst; der Desktop-Umschalter und die
       // verborgene schmale Leiste blockieren Esc nicht
-      if (event.key !== "Escape" || document.querySelector('#hauptmenue .nav-variante-voll [aria-expanded="true"]:not(.nav-collapse-btn)')) return;
+      // Ein Dialog über dem Menü (Tastenkürzel) schließt zuerst sich selbst
+      if (event.key !== "Escape" || isDialogOpen() || document.querySelector('#hauptmenue .nav-variante-voll [aria-expanded="true"]:not(.nav-collapse-btn)'))
+        return;
       // Vor den Tasten der Seite (Esc in der Belegansicht geht sonst zurück zur Liste)
       event.preventDefault();
       onClose();

@@ -11,8 +11,6 @@ import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 // Buchen, Löschen und neu Auslesen eines Belegs: Abläufe und Tastenkürzel; die Knöpfe stehen im Seitenkopf (-beleg-head.tsx)
 
-/** Bucht wie ein Klick auf „Buchen“, auch aus einem Eingabefeld */
-
 /** Rückfragen und Abläufe zu Buchen, Löschen und neu Auslesen */
 export function useBelegAktionen(f: DocumentFormState, data: Detail) {
   const { readOnly, running, dirty, busy, run, pruefen, mitFeldfehlern, persist } = f;

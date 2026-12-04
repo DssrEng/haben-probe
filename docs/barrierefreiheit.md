@@ -43,14 +43,15 @@ Haben lässt sich vollständig mit der Tastatur bedienen und erfüllt nach den a
 - **Darstellung** unten in der Navigation: öffnet wie eine Auswahl eine Liste mit zwei Spalten, links Farbe, rechts Modus. `Pfeil links` und `Pfeil rechts` wechseln die Spalte, die Pfeile hoch und runter bewegen darin; was die Tastatur gerade trifft, zeigt Haben zur Probe. `Enter` und `Leertaste` übernehmen und lassen die Liste offen, `Tab` und `Alt`+`Pfeil hoch` übernehmen und schließen, `Esc` schließt sie und zeigt wieder die gespeicherte Wahl. Ein Buchstabe springt über beide Spalten, etwa `d` zu Dunkel. Am Handy (bis 640px) öffnet stattdessen ein Blatt mit Modus und Farbe als Optionsfelder: Die Pfeiltasten wählen in der Gruppe, `Tab` geht zur nächsten, **Fertig** oder `Esc` schließen.
 - **Diagramm unter Auswertungen:** Mit `Tab` springst du von Monat zu Monat und siehst die Werte. Dieselben Zahlen stehen unter **Als Tabelle anzeigen**.
 
-Tastenkürzel einzelner Seiten, wie sie auch die Übersicht mit `?` zeigt:
+Tastenkürzel einzelner Seiten und der Textfelder, wie sie auch die Übersicht mit `?` zeigt:
 
 | Seite | Kürzel |
 | --- | --- |
 | [Bankabgleich](bank.md#zuordnen) | `Enter` ordnet zu, `J` nächster, `K` voriger Umsatz, `Leertaste` markiert einen Umsatz mit bestätigbarem Vorschlag zum gemeinsamen Bestätigen |
 | [Beleg prüfen](belege.md#belege-nacheinander-prüfen) | `J`/`→` nächster, `K`/`←` voriger Beleg, `Strg+Enter` / `⌘+Enter` bucht, `Esc` zurück zur Liste |
+| [Belegtexte](rechnungen.md#fett-kursiv-unterstrichen-und-listen) und andere Textfelder mit den Knöpfen **F**, **K**, **U** | `Strg+B` / `⌘+B` fett, `Strg+I` / `⌘+I` kursiv, `Strg+U` / `⌘+U` unterstrichen |
 
-Die Kürzel wirken nicht, solange der Fokus in einem Eingabefeld steht; nur `Strg+Enter` bucht einen Beleg auch aus einem Eingabefeld. Haben zeigt die Kürzel so, wie sie auf deiner Tastatur stehen: am Mac, iPhone und iPad mit `⌘`, sonst mit `Strg`.
+Die Kürzel der Seiten wirken nicht, solange der Fokus in einem Eingabefeld steht; nur `Strg+Enter` bucht einen Beleg auch aus einem Eingabefeld. Haben zeigt die Kürzel so, wie sie auf deiner Tastatur stehen: am Mac, iPhone und iPad mit `⌘`, sonst mit `Strg`.
 
 ## Darstellung
 
