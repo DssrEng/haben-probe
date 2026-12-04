@@ -31,12 +31,12 @@ export function SachkontoFeld({
   const { kontenrahmen, vergebeneSachkonten } = daten;
   const frei = Array.from({ length: BANK_SACHKONTO_MAX }, (_, i) => i + 1).filter((i) => !vergebeneSachkonten[i] || vergebeneSachkonten[i] === kontoId);
   const standard = dienstleister
-    ? `Verrechnungskonto ${verrechnungskonto ?? (kontenrahmen === "SKR03" ? "1361 …" : "1461 …")}`
+    ? `Verrechnungskonto ${verrechnungskonto ?? (kontenrahmen === "SKR03" ? "(1361–1369)" : "(1461–1469)")}`
     : `${bankSachkonto(kontenrahmen, null)} Bank`;
   const hint = fest
     ? "Fest seit der ersten Buchung: Alle Buchungen des Kontos stehen auf diesem Sachkonto."
     : dienstleister
-      ? "Statt des Verrechnungskontos geht auch ein eigenes Bankkonto. Ob das Guthaben als Bankguthaben gilt, klärst du mit deiner Steuerberatung. Änderbar bis zur ersten Buchung."
+      ? "Statt des Verrechnungskontos geht auch ein Bank-Sachkonto. Ob das Guthaben als Bankguthaben gilt, klärst du mit deiner Steuerberatung. Änderbar bis zur ersten Buchung."
       : "Ein eigenes Sachkonto je Bankkonto, etwa wie bei deiner Steuerberatung. Änderbar bis zur ersten Buchung.";
   return (
     <Field label="Sachkonto" hint={hint}>
