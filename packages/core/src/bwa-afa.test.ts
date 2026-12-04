@@ -254,7 +254,11 @@ describe("Verteilung der regelmäßigen AfA (#1635)", () => {
     ]);
     expect(verteilung(anlage({ gebucht: true }), 90_000)).toEqual(["anteilig", "abweichung"]);
     const privat = anlage({ privatnutzung: [{ monat: 3, entnahme: 45_000, ust: 0 }], disposalDate: "2026-11-03", restbuchwert: 5_000 });
-    expect(anlagenPosten(privat).filter((p) => !("afa" in p.zeilen)).map((p) => p.verteilung ?? null)).toEqual([null, null]);
+    expect(
+      anlagenPosten(privat)
+        .filter((p) => !("afa" in p.zeilen))
+        .map((p) => p.verteilung ?? null),
+    ).toEqual([null, null]);
   });
 
   it("mitAnlagenverzeichnis gibt sie an der Anlage weiter", () => {

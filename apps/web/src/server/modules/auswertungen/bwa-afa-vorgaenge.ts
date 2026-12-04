@@ -28,7 +28,8 @@ function zusammen(teile: readonly (BwaVorgang & { anlage: Anlage })[]): BwaVorga
   const [erster] = teile;
   const letzter = teile.at(-1)!;
   const { anlage } = erster!;
-  const text = anlage.verteilung === "anteilig" ? `${anlage.name} · ${teile.length === 1 ? "1 Monat" : `${teile.length} Monate`} anteilig` : anlagenText(anlage);
+  const text =
+    anlage.verteilung === "anteilig" ? `${anlage.name} · ${teile.length === 1 ? "1 Monat" : `${teile.length} Monate`} anteilig` : anlagenText(anlage);
   return {
     ...erster!,
     betrag: teile.reduce((s, v) => s + v.betrag, 0),

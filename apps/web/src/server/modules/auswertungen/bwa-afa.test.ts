@@ -223,7 +223,10 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
       expect(await wert("gewinnEuer", "jahr"), wann).toBe((await reports.euerForYear(2026)).gewinn);
       // Im Dezember neben dem Monatsanteil die Abweichung der Jahres-AfA, nicht als zweiter Anteil
       const dezember = (await bwa.bwaZeileDetails(bwaZeitraum("monat", 2026, 12), "abschreibungen")).flatMap((g) => g.vorgaenge);
-      expect(dezember.filter((v) => v.anlage?.verteilung).map((v) => [v.text, v.betrag]), wann).toEqual([
+      expect(
+        dezember.filter((v) => v.anlage?.verteilung).map((v) => [v.text, v.betrag]),
+        wann,
+      ).toEqual([
         ["Maschine · Abweichung der Jahres-AfA", -10_000],
         ["Maschine · anteilig", 10_000],
       ]);
