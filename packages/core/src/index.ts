@@ -22,6 +22,7 @@ export * from "./positionsgruppen.ts";
 export * from "./reihenfolge.ts";
 export * from "./zahlungsplan.ts";
 export * from "./posting.ts";
+export * from "./bank-sachkonto.ts";
 export * from "./kontenaenderungen.ts";
 export * from "./document-split.ts";
 export * from "./kontakt-historie.ts";

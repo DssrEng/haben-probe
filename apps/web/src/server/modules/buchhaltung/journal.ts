@@ -2,6 +2,7 @@ import {
   ACCOUNT_NAMES,
   ACCOUNTS,
   ASSET_ACCOUNT_NAMES,
+  istBankSachkonto,
   EXPENSE_CATEGORIES,
   LOHN_KONTO_NAMEN,
   pauschaleKontoNamen,
