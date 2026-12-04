@@ -147,6 +147,31 @@ describe("Festgehaltene Steuer beim Umschalten brutto ↔ netto (#1975)", () => 
     const [erste] = zweiZuSieben();
     expect(beruehrteSaetze(erste, { category: "privatentnahme" })).toEqual([700]);
   });
+
+  it("Review #2463 Runde 2: Freigabe gehaltener Steuer ohne Rest erzeugt keine 0,00-€- oder negative Position", async () => {
+    const { restErgaenzen } = await import("./-beleg-steuer-gehalten.ts");
+    // Repro A: 2 × 59,50 € brutto zu 7 % → 111,22 € netto, gehaltene Steuer 7,78 €, gerechnet 7,79 €; Gesamt 119,01 € (Rest +1 ct)
+    const p1 = aenderePosition({ ...neuePosition([], 700), category: "buero" }, { betrag: "59,50" }, "brutto");
+    const p2 = aenderePosition(neuePosition([p1], 700), { betrag: "59,50" }, "brutto");
+    const fallA = basisWechseln([p1, p2], {}, "brutto", "netto");
+    expect(fallA.halten).toEqual({ 700: "7,78" });
+    const ergebnisA = restErgaenzen(fallA.positionen, fallA.halten, new Set([700]), "119,01", 1, "netto", false);
+    expect(ergebnisA.neu).toBeNull();
+    expect(ergebnisA.freigegeben).toBe(700);
+    expect(ergebnisA.neuGehalten).toBeNull();
+    expect(saetzeDerPositionen(fallA.positionen, ergebnisA.steuer, "netto")).toEqual([{ taxRate: 700, net: 11_122, tax: 779, berechnet: 779 }]);
+
+    // Repro B: 5 × 1,02 € brutto zu 19 % → 4,30 € netto, gehaltene Steuer 0,80 €, gerechnet 0,82 €; Gesamt 5,11 € (Rest +1 ct)
+    const fuenf = Array.from({ length: 5 }, (_, i) =>
+      aenderePosition({ ...neuePosition([], 1900), key: i + 1, category: "buero" }, { betrag: "1,02" }, "brutto"),
+    );
+    const fallB = basisWechseln(fuenf, {}, "brutto", "netto");
+    expect(fallB.halten).toEqual({ 1900: "0,80" });
+    const ergebnisB = restErgaenzen(fallB.positionen, fallB.halten, new Set([1900]), "5,11", 1, "netto", false);
+    expect(ergebnisB.neu).toBeNull();
+    expect(ergebnisB.neuGehalten).toBe(1900);
+    expect(saetzeDerPositionen(fallB.positionen, ergebnisB.steuer, "netto")).toEqual([{ taxRate: 1900, net: 430, tax: 81, berechnet: 82 }]);
+  });
 });
 
 describe("Leere Zeile beim Umschalten (#1975)", () => {
