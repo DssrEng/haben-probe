@@ -39,9 +39,9 @@ export function bankSachkonten(kontenrahmen: Kontenrahmen): string[] {
 
 /**
  * Das Geldkonto, auf das ein Konto aus „Bank“ bucht: das Verrechnungskonto eines Zahlungsdienstleisters (ledgerIndex),
- * sonst sein Bank-Sachkonto (sachkontoIndex, ohne die Bank). Höchstens eins von beiden ist gesetzt (CHECK in der Datenbank).
+ * sonst sein Bank-Sachkonto (bankLedgerIndex, ohne die Bank). Höchstens eins von beiden ist gesetzt (CHECK in der Datenbank).
  */
-export function geldkonto(kontenrahmen: Kontenrahmen, konto: { ledgerIndex: number | null; sachkontoIndex: number | null }): string {
+export function geldkonto(kontenrahmen: Kontenrahmen, konto: { ledgerIndex: number | null; bankLedgerIndex: number | null }): string {
   if (konto.ledgerIndex !== null) return paymentProviderAccount(kontenrahmen, konto.ledgerIndex);
-  return bankSachkonto(kontenrahmen, konto.sachkontoIndex);
+  return bankSachkonto(kontenrahmen, konto.bankLedgerIndex);
 }
