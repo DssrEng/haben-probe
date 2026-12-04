@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import type { EmployeeInput } from "../lohn/employees.ts";
 import { ACTOR, firma } from "../liquiditaet/test-liquiditaet.ts";
 
 /*
@@ -207,6 +208,18 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
     expect(seiten[2]!.zeitraeume).toEqual(alle.zeitraeume);
   });
 
+  it("blättert an den Grenzen: angebrochene letzte Seite, offset am und hinter dem Ende, limit außerhalb 1 bis 200", async () => {
+    await bestand();
+    const alle = await run();
+    expect((await run({ limit: 4, offset: 4 })).posten).toEqual(alle.posten.slice(4));
+    for (const offset of [6, 100]) {
+      const leer = await run({ offset });
+      expect([leer.total, leer.offset, leer.posten]).toEqual([6, offset, []]);
+      expect(leer.zusammenfassung).toEqual(alle.zusammenfassung);
+    }
+    for (const falsch of [{ limit: 0 }, { limit: 201 }, { offset: -1 }, { limit: 1.5 }]) expect(() => run(falsch)).toThrow();
+  });
+
   it("warnt vor dem Mindestbestand im gewählten Horizont wie die Seite, ohne ihn gar nicht", async () => {
     await bestand();
     expect((await run()).mindestbestand).toBeNull();
@@ -277,6 +290,74 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
     expect(ergebnis.hinweise).toEqual([]);
     const text = JSON.stringify(ergebnis);
     for (const kennung of [...IBANS, "DE89370400440532013000", "198/113/10010", "DE123456789"]) expect(text).not.toContain(kennung);
+  });
+
+  it("nennt den Lohn als Summe je Zahltag, ohne Namen, IBAN, Steuer-ID oder Versicherungsnummer der Beschäftigten", async () => {
+    await bestand();
+    const lohn = await import("../lohn/index.ts");
+    const leerenLohn = () => leeren(sql)`truncate payslip_cancellations, payslips, payroll_runs, employees, year_closings cascade`;
+    await leerenLohn();
+    try {
+      const person = {
+        vorname: "Erika",
+        nachname: "Muster",
+        strasse: "Lindenweg 1",
+        plz: "93047",
+        ort: "Regensburg",
+        geburtsdatum: "1980-04-12",
+        steuerId: "47291830467",
+        steuerklasse: 1,
+        konfession: null,
+        art: "beschaeftigt",
+        monatsgehalt: 4000_00,
+        krankenversicherung: "gesetzlich",
+        zusatzbeitrag: 310,
+        krankenkasse: "Techniker Krankenkasse",
+        krankenkasseBetriebsnummer: "15027365",
+        kinderlosenzuschlag: false,
+        u1Satz: 160,
+        u2Satz: 44,
+        personengruppe: "101",
+        beitragsgruppen: "1111",
+        taetigkeitsschluessel: "431143111",
+        svNummer: "12120480m123",
+        statusfeststellung: "",
+        eintritt: "2024-01-01",
+        iban: "DE75 5121 0800 1245 1261 99",
+      } satisfies EmployeeInput;
+      await lohn.saveEmployee(ACTOR, null, person);
+      await lohn.saveEmployee(ACTOR, null, { ...person, vorname: "Max", nachname: "Beispiel", steuerId: "57549285017", svNummer: "65170839j003" });
+      await stammdaten.setLiquiditaetLohn(ACTOR, true);
+      await lohn.abrechnen(ACTOR, { year: 2026, month: 11, zahltag: "2026-11-30" });
+      for (const p of await sql<{ id: string }[]>`select id from payslips where locked_at is null`) {
+        await lohn.festschreiben(ACTOR, { id: p.id, gegengeprueft: true }, HEUTE);
+      }
+      const [summe] = await sql<{ s: number }[]>`select sum(auszahlung)::int as s from payslips where month = 11`;
+
+      const ergebnis = await run({ limit: 200 });
+      const loehne = ergebnis.posten.filter((p) => p.quelle.art === "Lohn");
+      // Beide November-Löhne in einem Posten am Zahltag, die Folgemonate fortgeschrieben
+      expect(loehne[0]).toMatchObject({ datum: "2026-11-30", betrag: summe!.s / 100, text: "Löhne November 2026", richtung: "ausgang" });
+      expect(loehne.length).toBeGreaterThan(1);
+      const text = JSON.stringify(ergebnis);
+      for (const kennung of [
+        "Erika",
+        "Muster",
+        "Max",
+        "Beispiel",
+        "47291830467",
+        "57549285017",
+        "12120480m123",
+        "65170839j003",
+        "DE75",
+        "5121 0800",
+        "51210800",
+      ]) {
+        expect(text).not.toContain(kennung);
+      }
+    } finally {
+      await leerenLohn();
+    }
   });
 
   it("steht mit dem Recht haben:lesen in der Werkzeugliste, ohne es nicht", async () => {
