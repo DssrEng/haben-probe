@@ -127,6 +127,26 @@ export const MAIL_DEFAULT_CHOICE_NAME = "Standard";
 /** Höchstzahl benannter Vorlagen; eine Liste für die Auswahl, kein Textarchiv */
 export const MAX_NAMED_MAIL_TEMPLATES = 50;
 
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
+
+/**
+ * Fehler am Namen einer benannten Vorlage, null wenn er passt. Je Gruppe (Rechnungen, Angebote, Mahnungen) und Sprache gibt
+ * es jeden Namen einmal, denn beim Versand einer Abschlagsrechnung stehen auch die Vorlagen zu „Rechnung“ zur Wahl; und
+ * keine heißt wie die Vorgabe.
+ */
+export function namedMailTemplateProblem(template: MailNamedTemplate, all: readonly MailNamedTemplate[]): string | null {
+  const name = template.name.trim();
+  if (!name) return "Gib der Vorlage einen Namen.";
+  if (name.length > 60) return "Name der Vorlage: höchstens 60 Zeichen.";
+  if (sameName(name, MAIL_DEFAULT_CHOICE_NAME)) return `„${MAIL_DEFAULT_CHOICE_NAME}“ heißt schon die Vorgabe; wähle einen anderen Namen.`;
+  const group = MAIL_TEMPLATE_KINDS[template.kind].group;
+  const taken = all.some(
+    (other) =>
+      other.id !== template.id && other.language === template.language && MAIL_TEMPLATE_KINDS[other.kind].group === group && sameName(other.name, name),
+  );
+  return taken ? `Eine Vorlage „${name}“ gibt es für diese Belege schon.` : null;
+}
+
 /** Die Vorgabe und die benannten Vorlagen für Art und Sprache des Belegs, nach Name */
 export function mailTemplateChoices(
   templates: MailTemplates | null | undefined,

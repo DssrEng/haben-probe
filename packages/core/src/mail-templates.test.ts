@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MAIL_TEMPLATES, invoiceTemplateKind, mailTemplateChoices, mailTemplateFallback, resolveMailTemplate } from "./mail-templates.ts";
+import {
+  DEFAULT_MAIL_TEMPLATES,
+  invoiceTemplateKind,
+  mailTemplateChoices,
+  mailTemplateFallback,
+  namedMailTemplateProblem,
+  resolveMailTemplate,
+} from "./mail-templates.ts";
 
 describe("resolveMailTemplate", () => {
   it("eigene Vorlage der Art, sonst die allgemeine derselben Sprache, sonst der Standardtext; Betreff und Text einzeln", () => {
@@ -69,5 +76,24 @@ describe("mailTemplateChoices (#2501)", () => {
   it("Mahnungen gibt es nur auf Deutsch, auch für benannte Vorlagen", () => {
     const mahnung = [{ id: "m", name: "Freundlich", kind: "mahnung" as const, language: "de" as const, subject: "", body: "Kurz erinnert" }];
     expect(mailTemplateChoices({}, mahnung, "mahnung-1", "en").map((c) => c.id)).toEqual([null, "m"]);
+  });
+});
+
+describe("namedMailTemplateProblem (#2501)", () => {
+  const t = (id: string, name: string, kind: "rechnung" | "abschlag" | "angebot" = "rechnung", language: "de" | "en" = "de") => ({
+    id,
+    name,
+    kind,
+    language,
+    subject: "",
+    body: "",
+  });
+  it("verlangt einen Namen, nicht „Standard“, und je Gruppe und Sprache jeden Namen einmal", () => {
+    expect(namedMailTemplateProblem(t("a", " "), [])).toMatch(/Namen/);
+    expect(namedMailTemplateProblem(t("a", "standard"), [])).toMatch(/Standard/);
+    expect(namedMailTemplateProblem(t("a", "Wartung", "abschlag"), [t("b", "wartung")])).toMatch(/schon/);
+    expect(namedMailTemplateProblem(t("a", "Wartung", "angebot"), [t("b", "Wartung")])).toBeNull();
+    expect(namedMailTemplateProblem(t("a", "Wartung", "rechnung", "en"), [t("b", "Wartung")])).toBeNull();
+    expect(namedMailTemplateProblem(t("a", "Wartung"), [t("a", "Wartung")])).toBeNull();
   });
 });

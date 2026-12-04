@@ -3,6 +3,7 @@ import {
   MAIL_TEMPLATE_KEYS,
   MAIL_TEMPLATE_KINDS,
   MAX_NAMED_MAIL_TEMPLATES,
+  namedMailTemplateProblem,
   type MailLanguage,
   type MailNamedTemplate,
   type MailTemplateKind,
@@ -57,17 +58,13 @@ const namedTemplateSchema = z
     path: ["language"],
   });
 
-/** Benannte Vorlagen (#2501): je Art und Sprache jeder Name einmal, gleich welche Schreibweise */
+/** Benannte Vorlagen (#2501); Namen wie in der Karte geprüft (namedMailTemplateProblem in @haben/core) */
 const namedTemplatesSchema = z
   .array(namedTemplateSchema)
   .max(MAX_NAMED_MAIL_TEMPLATES, `Höchstens ${MAX_NAMED_MAIL_TEMPLATES} benannte Vorlagen`)
   .superRefine((list, ctx) => {
-    const seen = new Set<string>();
-    for (const t of list) {
-      const key = `${t.kind}:${t.language}:${t.name.toLocaleLowerCase("de")}`;
-      if (seen.has(key)) ctx.addIssue({ code: "custom", message: `Eine Vorlage „${t.name}“ gibt es für diese Art und Sprache schon` });
-      seen.add(key);
-    }
+    const problem = list.map((t) => namedMailTemplateProblem(t, list)).find(Boolean);
+    if (problem) ctx.addIssue({ code: "custom", message: problem });
     if (new Set(list.map((t) => t.id)).size !== list.length) ctx.addIssue({ code: "custom", message: "Doppelte Kennung einer Vorlage" });
   })
   .transform((list): MailNamedTemplate[] => list);
