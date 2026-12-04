@@ -237,10 +237,10 @@ test("? öffnet die Tastenkürzel außerhalb von Eingabefeldern, Esc schließt, 
   await suche.focus();
   await page.keyboard.press("?");
   await expect(dialog).toBeVisible();
-  // Erst die Seite, dann das Allgemeine und die Textfelder; die Tasten stehen als Kästchen da
-  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Bankabgleich", "Allgemein", "In Textfeldern mit F, K, U"]);
+  // Erst die Seite, dann das Globale; die Tasten stehen als Kästchen da. Ein Textfeld mit F, K, U hat die Bank nicht
+  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Bankabgleich", "Global"]);
   await expect(dialog.getByRole("region", { name: "Bankabgleich" })).toContainText("nächster Umsatz");
-  await expect(dialog.getByRole("region", { name: "Allgemein" }).locator("kbd").filter({ hasText: "?" })).toHaveCount(1);
+  await expect(dialog.getByRole("region", { name: "Global" }).locator("kbd").filter({ hasText: "?" })).toHaveCount(1);
   // Ein zweiter Dialog öffnet nicht darüber
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog", { name: "Befehlspalette" })).toBeHidden();
@@ -271,7 +271,7 @@ for (const [modus, handy] of [
     const dialog = page.getByRole("dialog", { name: "Tastenkürzel" });
     await expect(dialog).toBeVisible();
     // Auf der Übersicht gibt es keine eigenen Kürzel
-    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Allgemein", "In Textfeldern mit F, K, U"]);
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Global"]);
     const breite = await dialog.evaluate((el) => ({
       rechts: el.getBoundingClientRect().right,
       fenster: window.innerWidth,
