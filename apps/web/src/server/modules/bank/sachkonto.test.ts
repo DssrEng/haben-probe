@@ -152,6 +152,20 @@ describe.skipIf(!testDatabaseUrl)("Sachkonto je Bankkonto (Postgres, #1853)", ()
     expect(zeilen.some((z) => z.account === "1361")).toBe(false);
   });
 
+  it("Zahlungsdienstleister mit Verrechnungskonto: nach der ersten Buchung lehnt auch die Datenbank ein anderes ab", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const paypal = await u.bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+    expect(paypal.ledgerIndex).toBe(1);
+    const [imp] = await u.sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${paypal.id}, 'paypal.csv', ${"e".repeat(64)}, 'paypal', 1, 0) returning id`;
+    const [gebuehr] = await u.sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, dedup_hash)
+      values (${paypal.id}, ${imp!.id}, '2026-10-01', -35, 'PayPal', 'paypal-gebuehr-fest') returning id`;
+    await u.bank.allocate(actor, { kind: "gebuehren", transactionId: gebuehr!.id, amount: -35 });
+    expect((await buchungen(u)).find((z) => z.credit === 35)?.account).toBe("1361");
+    // An der Anwendung vorbei: Die Gebühr steht auf 1361, das Verrechnungskonto bleibt (Trigger bank_accounts_geldkonto_fest)
+    await expect(u.sql`update bank_accounts set ledger_index = 2 where id = ${paypal.id}`).rejects.toThrow(/das Sachkonto ist fest/);
+  });
+
   it("Änderung des Sachkontos und gleichzeitige Zuordnung: nie gebucht auf dem alten und danach geändert", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
     // Die alte Sperre (ein Schritt) buchte in etwa jedem dritten Lauf von sechs Durchläufen auf das alte Sachkonto
