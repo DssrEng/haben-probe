@@ -100,7 +100,7 @@ describe("Position zu 0,00 € in der Vorlage (#2430)", () => {
   it("zeigt unter der Position den Hinweis, der Einzelpreis verweist darauf, ohne Fehler", () => {
     const { l, html } = zeile(0);
     const id = `pos-null-${l.key}`;
-    expect(html).toContain(`<p id="${id}" class="line-note small muted">Position zu 0,00 €: Sie wird so festgeschrieben. Fehlt der Preis, trag ihn ein.</p>`);
+    expect(html).toContain(`<p id="${id}" class="line-note small muted">Position zu 0,00 €: So steht sie auf dem Beleg. Fehlt der Preis, trag ihn ein.</p>`);
     expect(eingabe(html, "Einzelpreis Position 1 in Euro")).toContain(`aria-describedby="${id}"`);
     expect(eingabe(html, "Einzelpreis Position 1 in Euro")).not.toContain("aria-invalid");
   });
