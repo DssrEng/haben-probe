@@ -7,8 +7,8 @@ import { Field } from "./Field.tsx";
 
 /*
  * Die Fragen zur Einrichtung (#266), je Schritt eine Komponente; Schritt 1 endet mit der Frage nach dem Umzug. Jede Frage hat
- * „weiß ich nicht“; das lässt die Firmendaten, wie sie sind. Was gerade gesperrt ist (Buchungen im Jahr, Rechtsform fest), steht
- * als Hinweis an der Frage.
+ * „weiß ich nicht“ (die Umzugsfrage „Später entscheiden“); das lässt die Firmendaten, wie sie sind. Was gerade gesperrt ist
+ * (Buchungen im Jahr, Rechtsform fest), steht als Hinweis an der Frage.
  */
 
 type Option<T> = { value: T; label: string; disabled?: boolean };
