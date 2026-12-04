@@ -40,6 +40,7 @@ import {
   kontenNurBis,
   mitAnlagenverzeichnis,
   unvollstaendig,
+  type AfaVerteilung,
   type BwaAnlagenJahr,
 } from "@haben/core";
 import { inArray, sql } from "drizzle-orm";
@@ -237,10 +238,13 @@ function gruppenKonto(kontenrahmen: Kontenrahmen, gruppe: BwaGruppe): string | n
   return konten.size === 1 ? [...konten][0]! : gruppe.konto;
 }
 
-/** Eine Anlage im Drilldown: ihr Name, ohne Buchung dazu, ob es ein Anteil der AfA ist oder ein Betrag laut Plan (#1635) */
-function anlagenText(anlage: NonNullable<Form43Anteil["quelle"]["anlage"]>, euerZeile: Form43Anteil["euerZeile"]): string {
+/** Was ein Betrag der regelmäßigen AfA ohne eigene Buchung im Drilldown heißt (#1635) */
+const VERTEILUNG: Record<AfaVerteilung, string> = { anteilig: "anteilig", voll: "voll im Anschaffungsmonat", abweichung: "Abweichung der Jahres-AfA" };
+
+/** Eine Anlage im Drilldown: ihr Name, ohne Buchung dazu, wie die AfA verteilt ist oder dass der Betrag laut Plan ist (#1635) */
+function anlagenText(anlage: NonNullable<Form43Anteil["quelle"]["anlage"]>): string {
   if (!anlage.ausPlan) return anlage.name;
-  return `${anlage.name} · ${euerZeile === "afa" || euerZeile === "gwg" || euerZeile === "sammelposten" ? "anteilig" : "laut Anlagenverzeichnis"}`;
+  return `${anlage.name} · ${anlage.verteilung ? VERTEILUNG[anlage.verteilung] : "laut Anlagenverzeichnis"}`;
 }
 
 /** Was in einer Zeile der Form 43 im Zeitraum steht: je Zeile der EÜR die Buchungen, mit Rechnung bzw. Beleg */
@@ -269,7 +273,7 @@ export async function bwaZeileDetails(zeitraum: Zeitraum, zeile: Form43Zeile, q:
       sourceId,
       rechnungId,
       belegId,
-      text: angabeZu(angaben, a.quelle)?.text ?? (anlage ? anlagenText(anlage, a.euerZeile) : ""),
+      text: angabeZu(angaben, a.quelle)?.text ?? (anlage ? anlagenText(anlage) : ""),
       anlage,
     });
     gruppen.set(a.euerZeile, gruppe);

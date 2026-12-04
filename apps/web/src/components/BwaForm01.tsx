@@ -96,7 +96,7 @@ export function BwaKonten({
 function Anlagen({ anlagen, rolle }: { anlagen: BwaForm01Anlage[]; rolle: string }) {
   return (
     <ScrollTable className="report-table">
-      <caption>Davon anteilig aus dem Anlagenverzeichnis</caption>
+      <caption>Davon aus dem Anlagenverzeichnis</caption>
       <thead>
         <tr>
           <th scope="col">Anlage</th>

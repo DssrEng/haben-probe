@@ -61,10 +61,17 @@ export type BwaAnlagenZeile = "afa" | "sonderAfa" | "gwg" | "sammelposten" | "re
 /** Zeilen der regelmäßigen AfA: Sie verteilt die BWA auf die Monate */
 const REGELMAESSIG: readonly BwaAnlagenZeile[] = ["afa", "gwg", "sammelposten"];
 
-/** Ein Betrag aus dem Anlagenverzeichnis mit Datum */
+/**
+ * Wie ein Betrag der regelmäßigen AfA im Monat steht: als Monatsanteil, ganz im Monat der Anschaffung (GWG, Computer und
+ * Software, Elektro-AfA im ersten Jahr) oder als Abweichung der Jahres-AfA zur Verteilung am Tag der Buchung
+ */
+export type AfaVerteilung = "anteilig" | "voll" | "abweichung";
+
+/** Ein Betrag aus dem Anlagenverzeichnis mit Datum; `verteilung` nur bei der regelmäßigen AfA */
 export interface BwaAnlagenPosten {
   datum: string;
   zeilen: Partial<Record<BwaAnlagenZeile, Cents>>;
+  verteilung?: AfaVerteilung;
 }
 
 /** Zeile der EÜR, in der die regelmäßige AfA einer Methode steht */
@@ -77,6 +84,11 @@ export function afaBuchungstag(a: Pick<BwaAnlagenJahr, "jahr" | "disposalDate">)
   return jahrVon(a.disposalDate) === a.jahr ? a.disposalDate! : `${a.jahr}-12-31`;
 }
 
+/** Die regelmäßige AfA des Jahres fällt ganz in den Monat der Anschaffung: GWG, Computer und Software, Elektro-AfA im ersten Jahr */
+export function vollImAnschaffungsmonat(a: Pick<BwaAnlagenJahr, "method" | "acquisitionDate" | "jahr">): boolean {
+  return a.method === "gwg" || a.method === "digital" || (a.method === "elektro" && a.jahr === jahrVon(a.acquisitionDate));
+}
+
 /** Erster und letzter Monat (Index wie monthIndex) im Jahr, auf den die regelmäßige AfA fällt; leer (bis < von) vor dem Beginn */
 export function afaMonate(
   a: Pick<BwaAnlagenJahr, "method" | "acquisitionDate" | "openingDate" | "disposalDate" | "usefulLifeMonths" | "jahr">,
@@ -85,9 +97,8 @@ export function afaMonate(
   const von = Math.max(a.jahr * 12, start);
   const dezember = a.jahr * 12 + 11;
   const abgang = a.disposalDate ? monthIndex(a.disposalDate) : Infinity;
-  const anschaffungsjahr = a.jahr === jahrVon(a.acquisitionDate);
   let bis: number;
-  if (a.method === "gwg" || a.method === "digital" || (a.method === "elektro" && anschaffungsjahr)) bis = von;
+  if (vollImAnschaffungsmonat(a)) bis = von;
   else if (a.method === "sammelposten") bis = dezember;
   else if (a.method === "elektro") bis = Math.min(dezember, abgang);
   else bis = Math.min(dezember, abgang, Math.max(start, monthIndex(a.acquisitionDate) + (a.usefulLifeMonths ?? 1) - 1));
@@ -114,16 +125,17 @@ function monatsDatum(monat: number, disposalDate: string | null): string {
  */
 export function anlagenPosten(a: BwaAnlagenJahr, gebuchteAfa: Cents = 0): BwaAnlagenPosten[] {
   const posten: BwaAnlagenPosten[] = [];
-  const add = (datum: string, zeile: BwaAnlagenZeile, betrag: Cents) => {
-    if (betrag !== 0) posten.push({ datum, zeilen: { [zeile]: betrag } });
+  const add = (datum: string, zeile: BwaAnlagenZeile, betrag: Cents, verteilung?: AfaVerteilung) => {
+    if (betrag !== 0) posten.push({ datum, zeilen: { [zeile]: betrag }, ...(verteilung ? { verteilung } : {}) });
   };
   const zeile = afaZeile(a.method);
   const jahresAfa = a.gebucht ? gebuchteAfa : a.afa;
   const [von, bis] = afaMonate(a);
   const anteile = gleichmaessig(a.afaOhneHerabsetzung, bis - von + 1);
-  for (const [i, betrag] of anteile.entries()) add(monatsDatum(von + i, a.disposalDate), zeile, betrag);
+  const verteilung = vollImAnschaffungsmonat(a) ? "voll" : "anteilig";
+  for (const [i, betrag] of anteile.entries()) add(monatsDatum(von + i, a.disposalDate), zeile, betrag, verteilung);
   const buchungstag = afaBuchungstag(a);
-  add(buchungstag, zeile, jahresAfa - anteile.reduce((s, b) => s + b, 0));
+  add(buchungstag, zeile, jahresAfa - anteile.reduce((s, b) => s + b, 0), "abweichung");
   if (a.gebucht) return posten;
   add(buchungstag, "sonderAfa", a.sonderAfa);
   // Außerhalb des Abgangsjahres sind Restbuchwert und Entnahme 0 bzw. null
@@ -165,7 +177,7 @@ export function mitAnlagenverzeichnis(posten: readonly BwaEuerPosten[], anlagen:
     ergebnis.push({ ...p, zeilen, quelle: { ...p.quelle, anlage } });
   }
   for (const a of anlagen)
-    for (const { datum, zeilen } of anlagenPosten(a, gebucht.get(`${a.id}|${a.jahr}`)))
+    for (const { datum, zeilen, verteilung } of anlagenPosten(a, gebucht.get(`${a.id}|${a.jahr}`)))
       ergebnis.push({
         datum,
         kontenrahmen,
@@ -180,7 +192,7 @@ export function mitAnlagenverzeichnis(posten: readonly BwaEuerPosten[], anlagen:
           belegId: null,
           konto: null,
           buchungsdatum: datum,
-          anlage: { id: a.id, name: a.name, ausPlan: true },
+          anlage: { id: a.id, name: a.name, ausPlan: true, ...(verteilung ? { verteilung } : {}) },
         },
       });
   return ergebnis;

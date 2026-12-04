@@ -122,6 +122,9 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
         ["Firmenwagen · anteilig", true, 50_000],
         ["Kamera · anteilig", true, 5_000],
       ]);
+      // Das Notebook fällt ganz in den April: kein Monatsanteil
+      const april = (await bwa.bwaZeileDetails(bwaZeitraum("monat", 2026, 4), "abschreibungen")).flatMap((g) => g.vorgaenge);
+      expect(april.find((v) => v.anlage?.name === "Notebook")?.text).toBe("Notebook · voll im Anschaffungsmonat");
       const warum = await bwa.bwaWarum(bwaZeitraum("monat", 2026, 3), "vorperiode", "abschreibungen");
       expect(warum?.teile.map((t) => [t.name, t.differenz, t.anlageId !== null])).toEqual([["Kamera", 5_000, true]]);
       expect(warum?.mitAnlagen).toBe(true);
@@ -208,6 +211,12 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
       expect(await abschreibungen(12), wann).toBe(10_000 - 10_000 + 200_000);
       expect(await wert("abschreibungen", "jahr"), wann).toBe(110_000 + 200_000);
       expect(await wert("gewinnEuer", "jahr"), wann).toBe((await reports.euerForYear(2026)).gewinn);
+      // Im Dezember neben dem Monatsanteil die Abweichung der Jahres-AfA, nicht als zweiter Anteil
+      const dezember = (await bwa.bwaZeileDetails(bwaZeitraum("monat", 2026, 12), "abschreibungen")).flatMap((g) => g.vorgaenge);
+      expect(dezember.filter((v) => v.anlage?.verteilung).map((v) => [v.text, v.betrag]), wann).toEqual([
+        ["Maschine · Abweichung der Jahres-AfA", -10_000],
+        ["Maschine · anteilig", 10_000],
+      ]);
       if (wann === "vor dem Buchen") await assets.bookDepreciation(actor, 2026, "2026-12-05");
     }
   }, 60_000);
