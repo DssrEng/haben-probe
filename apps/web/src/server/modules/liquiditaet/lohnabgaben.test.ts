@@ -98,17 +98,17 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohnsteuer und Beiträg
     const r = await laden();
     const kz83 = (await lohn.lstaOverview({ year: 2026, zeitraum: 11 }, HEUTE)).kennzahlen!.kz83;
     const fristNovember = (await lohn.lstaOverview({ year: 2026, zeitraum: 11 }, HEUTE)).frist;
-    const lstJanuar = await summe("lst", 11);
+    const lstNovember = await summe("lst", 11);
     expect(kurz(r.posten, "lohnsteuer")).toEqual([
       // Gegenprobe: Betrag und Frist wie in der Lohnsteuer-Anmeldung November
       [fristNovember, kz83, "fest", "Lohnsteuer November 2026", "2026-11"],
       // Der Dezember aus den Stammdaten gerechnet, wie der November (gleiches Gehalt, gleiche Werte)
-      ["2027-01-11", lstJanuar, "erwartet", "Lohnsteuer Dezember 2026", "2026-12"],
+      ["2027-01-11", lstNovember, "erwartet", "Lohnsteuer Dezember 2026", "2026-12"],
       // Ohne Jahreswerte 2027 der November fortgeschrieben; Zahltag 29.01.2027
-      ["2027-02-10", lstJanuar, "geschaetzt", "Lohnsteuer Januar 2027", "2027-01"],
+      ["2027-02-10", lstNovember, "geschaetzt", "Lohnsteuer Januar 2027", "2027-01"],
     ]);
     expect(fristNovember).toBe("2026-12-10");
-    expect(kz83).toBe(lstJanuar);
+    expect(kz83).toBe(lstNovember);
 
     const [november] = await nachweis(11);
     expect(november!.einzugsstelle.name).toBe("Techniker Krankenkasse");
