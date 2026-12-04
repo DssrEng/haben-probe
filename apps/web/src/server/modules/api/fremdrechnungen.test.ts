@@ -255,6 +255,18 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     expect(wieder).toMatchObject({ status: 200, json: { id: b, status: "verworfen" } });
     expect((await send(t, "GET", "/rechnungen/extern/00000000-0000-4000-8000-000000000000")).status).toBe(404);
   }, 30_000);
+
+  it("E-Rechnung ohne Fälligkeit (BT-9): die Fälligkeit aus den Angaben gilt ohne Hinweis, mit BT-9 die der Datei mit Hinweis", async () => {
+    // Im Shop schon bezahlt (PayPal): die E-Rechnung nennt dann keine Fälligkeit (BT-9), nur den Zahlungsweg
+    const ohneBt9 = new Uint8Array((await buildEInvoice({ ...sampleDocument(), paidPayment: { paidVia: "PayPal", paidOn: "2026-10-01" } })).pdf);
+    const datei = { filename: "2026-034.pdf", mimeType: "application/pdf" };
+    const ohne = await rechnungen.foreignInvoiceProposal({ ...datei, bytes: ohneBt9 }, { dueDate: "2026-10-30" });
+    expect(ohne).toMatchObject({ from: "zugferd", dueDate: "2026-10-30", warnings: [] });
+    const mit = await rechnungen.foreignInvoiceProposal({ ...datei, bytes: rechnungPdf }, { dueDate: "2026-10-30" });
+    expect(mit.dueDate).toBe("2026-10-16");
+    expect(mit.warnings).toEqual([expect.stringMatching(/Fälligkeit 30\.10\.2026, die E-Rechnung 16\.10\.2026/)]);
+  });
+
   it("doppelter Steuersatz in angaben ergibt 400, wie die Doku sagt (jeden Satz einmal)", async () => {
     const t = await token(["rechnungen:extern"]);
     const doppelt = await einliefern(t, pdf("r1"), {
