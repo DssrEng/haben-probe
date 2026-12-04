@@ -23,13 +23,13 @@ export function anlagenText(anlage: Anlage): string {
 const zusammenfassbar = (v: BwaVorgang): v is BwaVorgang & { anlage: Anlage } =>
   !!v.anlage?.ausPlan && (v.anlage.verteilung === "anteilig" || v.anlage.verteilung === "voll");
 
-/** Die Anteile einer Anlage in einer Zeile: Datum des ersten, Summe, „11 Monate anteilig“ und, bei mehr als einem, die Monate */
+/** Die Anteile einer Anlage in einer Zeile: Datum des ersten, Summe, „11 Monate anteilig“ (Zahl und Monate ungetrennt) und, bei mehr als einem, die Monate */
 function zusammen(teile: readonly (BwaVorgang & { anlage: Anlage })[]): BwaVorgang {
   const [erster] = teile;
   const letzter = teile.at(-1)!;
   const { anlage } = erster!;
   const text =
-    anlage.verteilung === "anteilig" ? `${anlage.name} · ${teile.length === 1 ? "1 Monat" : `${teile.length} Monate`} anteilig` : anlagenText(anlage);
+    anlage.verteilung === "anteilig" ? `${anlage.name} · ${teile.length === 1 ? "1\u00a0Monat" : `${teile.length}\u00a0Monate`} anteilig` : anlagenText(anlage);
   return {
     ...erster!,
     betrag: teile.reduce((s, v) => s + v.betrag, 0),

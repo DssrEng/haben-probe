@@ -41,9 +41,12 @@ describe("afaJeAnlage", () => {
   it("über das Jahr je Anlage eine Zeile mit Summe und Zahl der Monate; die Summe bleibt", () => {
     const zeilen = afaJeAnlage(jahr, { von: "2025-01-01", bis: "2025-12-31" });
     expect(summe(zeilen)).toBe(summe(jahr));
-    const wagen = zeilen.find((v) => v.text === "Firmenwagen · 11 Monate anteilig");
+    const wagen = zeilen.find((v) => v.text === "Firmenwagen · 11\u00a0Monate anteilig");
     expect(wagen).toMatchObject({ datum: "2025-02-28", betrag: 550_000, monate: { von: "2025-02-01", bis: "2025-12-31" }, anlage: firmenwagen });
-    expect(zeilen.find((v) => v.text === "Drucker · 2 Monate anteilig")).toMatchObject({ betrag: 3_000, monate: { von: "2025-04-01", bis: "2025-05-20" } });
+    expect(zeilen.find((v) => v.text === "Drucker · 2\u00a0Monate anteilig")).toMatchObject({
+      betrag: 3_000,
+      monate: { von: "2025-04-01", bis: "2025-05-20" },
+    });
     // Voll im Anschaffungsmonat: ein Anteil, mit seinem Tag
     const macbook = zeilen.find((v) => v.anlage?.name === "MacBook");
     expect([macbook?.text, macbook?.datum, macbook?.monate]).toEqual(["MacBook · voll im Anschaffungsmonat", "2025-03-31", undefined]);
@@ -59,7 +62,7 @@ describe("afaJeAnlage", () => {
 
   it("ein Anteil in einem Zeitraum über mehrere Monate heißt „1 Monat anteilig“", () => {
     const [zeile] = afaJeAnlage([jahr[0]!], { von: "2025-01-01", bis: "2025-03-31" });
-    expect([zeile?.text, zeile?.monate]).toEqual(["Firmenwagen · 1 Monat anteilig", undefined]);
+    expect([zeile?.text, zeile?.monate]).toEqual(["Firmenwagen · 1\u00a0Monat anteilig", undefined]);
   });
 
   it("Elektro-AfA über den Jahreswechsel: voll im Anschaffungsmonat und die Anteile des Folgejahrs getrennt", () => {
@@ -74,7 +77,7 @@ describe("afaJeAnlage", () => {
     );
     expect(zeilen.map((v) => [v.text, v.betrag])).toEqual([
       ["E-Transporter · voll im Anschaffungsmonat", 3_000_000],
-      ["E-Transporter · 2 Monate anteilig", 66_666],
+      ["E-Transporter · 2\u00a0Monate anteilig", 66_666],
     ]);
   });
 

@@ -277,6 +277,9 @@ function FreierZeitraum({ zeitraum, onChange }: { zeitraum: Zeitraum; onChange: 
   );
 }
 
+/** Die Monate einer Anlage im Drilldown (#1635), „Feb–Dez 2025“: am Handy umbrechen nur vor dem Jahr, nicht am Strich */
+const monateText = (monate: Zeitraum) => zeitraumText(monate, true).replace("–", "–\u2060");
+
 function ZeileDetails({ titel, jahr, gruppen, rolle, children }: { titel: string; jahr: number; gruppen: BwaGruppe[]; rolle: string; children?: ReactNode }) {
   return (
     <section className="card bwa-details" id="details" aria-labelledby="details-titel">
@@ -308,7 +311,7 @@ function ZeileDetails({ titel, jahr, gruppen, rolle, children }: { titel: string
           <tbody>
             {g.vorgaenge.map((v, i) => (
               <tr key={`${v.sourceId}-${i}`}>
-                <td>{v.monate ? zeitraumText(v.monate, true) : formatDate(v.datum)}</td>
+                <td>{v.monate ? monateText(v.monate) : formatDate(v.datum)}</td>
                 <td>
                   <BwaVorgangLink v={v} rolle={rolle} />
                 </td>

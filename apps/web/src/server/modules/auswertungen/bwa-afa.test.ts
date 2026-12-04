@@ -128,10 +128,10 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
       // Über das Jahr je Anlage eine Zeile; zusammen die Abschreibungen des Jahres
       const imJahr = (await bwa.bwaZeileDetails(bwaZeitraum("jahr", 2026), "abschreibungen")).flatMap((g) => g.vorgaenge);
       expect(imJahr.map((v) => [v.text, v.betrag]).sort()).toEqual([
-        ["Drehbank · 7 Monate anteilig", 35_000],
-        ["Firmenwagen · 12 Monate anteilig", 600_000],
-        ["Kamera · 10 Monate anteilig", 50_000],
-        ["Monitore · 7 Monate anteilig", 18_000],
+        ["Drehbank · 7\u00a0Monate anteilig", 35_000],
+        ["Firmenwagen · 12\u00a0Monate anteilig", 600_000],
+        ["Kamera · 10\u00a0Monate anteilig", 50_000],
+        ["Monitore · 7\u00a0Monate anteilig", 18_000],
         ["Notebook · voll im Anschaffungsmonat", 150_000],
       ]);
       expect(imJahr.reduce((s, v) => s + v.betrag, 0)).toBe(await wert("abschreibungen", "jahr"));
