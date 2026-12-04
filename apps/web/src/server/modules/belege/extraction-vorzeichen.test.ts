@@ -102,6 +102,24 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     expect(fields.statedGross).toBe(5995);
   });
 
+  it("warnt nicht, wenn eine reine Gutschrift positiv gedruckt ist und keine Zeile ein eigenes Vorzeichen trägt", () => {
+    // Das Repo behandelt diesen Fall als richtig: istGutschrift dreht die Beträge, der gedruckte Gesamtbetrag
+    // steht trotzdem mit Plus da. Die Prüfung darf nur greifen, wenn eine Zeile selbst ein Vorzeichen mitbringt.
+    const reineGutschrift: Extraction = {
+      ...beispielB,
+      istGutschrift: true,
+      brutto: "59.95",
+      betraege: [
+        { steuersatz: "19", netto: "33.57", steuer: "6.38" },
+        { steuersatz: "0", netto: "20.00", steuer: "0.00" },
+      ],
+      positionen: null,
+    };
+    const fields = toFields(reineGutschrift);
+    expect(fields.warnings).not.toContain("Vorzeichen der Beträge passt nicht zum Gesamtbetrag");
+    expect(fields.statedGross).toBe(-5995);
+  });
+
   it("warnt, wenn die Beträge ein anderes Vorzeichen ergeben als der Gesamtbetrag", () => {
     const verdreht: Extraction = {
       ...beispielA,

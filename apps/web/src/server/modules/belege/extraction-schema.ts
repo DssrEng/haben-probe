@@ -238,9 +238,11 @@ export function toFields(extraction: Extraction): ExtractedFields {
   if (gross !== null && Math.abs(sum) !== Math.abs(gross)) {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
-  // Der gedruckte Gesamtbetrag und die Summe der Zeilen müssen dasselbe Vorzeichen tragen (#2485). Ohne diese Prüfung
-  // fiele ein verdrehtes Vorzeichen nur daran auf, dass die Vorsteuer in die falsche Richtung läuft.
-  if (gross !== null && sum !== 0 && gross !== 0 && Math.sign(sum) !== Math.sign(gross)) {
+  // Der gedruckte Gesamtbetrag und die Summe der Zeilen müssen dasselbe Vorzeichen tragen (#2485) — aber nur, wenn
+  // eine Zeile ein eigenes Vorzeichen mitbringt. Ohne das gilt der Belegkopf für alle Zeilen, und ein positiv
+  // gedruckter Gesamtbetrag auf einer Gutschrift ist dann richtig, kein Widerspruch.
+  const mitEigenemVorzeichen = extraction.betraege.some((row) => row.vorzeichen !== undefined);
+  if (mitEigenemVorzeichen && gross !== null && sum !== 0 && gross !== 0 && Math.sign(sum) !== Math.sign(gross)) {
     warnings.push("Vorzeichen der Beträge passt nicht zum Gesamtbetrag");
   }
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
@@ -300,8 +302,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
     reverseCharge,
     amounts,
     ...(zeilenBrauchbar ? { positionen: zeilen } : {}),
-    // Mit dem Vorzeichen, das die Beträge ergeben (#2485); ohne Beträge das des Belegkopfs
-    statedGross: gross === null ? null : Math.abs(gross) * (sum === 0 ? belegSign : Math.sign(sum)),
+    // Mit dem Vorzeichen, das die Beträge ergeben (#2485); ohne Beträge das des Belegkopfs. `mitVorzeichen`, damit
+    // ein Gesamtbetrag von 0 nicht als −0 herauskommt.
+    statedGross: gross === null ? null : mitVorzeichen(gross, sum === 0 ? belegSign : Math.sign(sum)),
     keinBeleg: extraction.keinBeleg ?? false,
     // Kein Beleg (#2353): nur der Grund. Hinweise zu Beträgen, Währung und Zeilen beträfen Werte, die bei einer Beilage
     // nicht gespeichert werden (ohneBelegdaten); die Felder bleiben trotzdem, wie die KI sie las, denn die Erkennung eigener
