@@ -6,6 +6,7 @@ import { getMailDraft, sendDocumentMail } from "../server/functions/invoice-mail
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
+import { Select } from "./Select.tsx";
 
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
 
@@ -30,9 +31,6 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
   const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** gewählte Vorlage, "" die Vorgabe; wartet auf Bestätigung, wenn Betreff oder Text schon geändert sind */
-  const [templateId, setTemplateId] = useState("");
-  const [pendingTemplate, setPendingTemplate] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -60,20 +58,6 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
     subject: subject.trim() === "" ? "Trag einen Betreff ein." : null,
     body: body.trim() === "" ? "Trag den Text der E-Mail ein." : null,
   });
-
-  const choices = draft?.templates ?? [];
-  const chosen = choices.find((c) => (c.id ?? "") === templateId) ?? choices[0];
-  function applyTemplate(id: string) {
-    const choice = choices.find((c) => (c.id ?? "") === id);
-    if (!choice) return;
-    setTemplateId(id);
-    setSubject(choice.subject);
-    setBody(choice.body);
-  }
-  function chooseTemplate(id: string) {
-    if (chosen && (subject !== chosen.subject || body !== chosen.body)) setPendingTemplate(id);
-    else applyTemplate(id);
-  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -132,31 +116,7 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
           Beim Kunden ist keine E-Mail-Adresse hinterlegt; im Kontakt eintragen, dann ist sie beim nächsten Mal vorbelegt.
         </p>
       )}
-      {choices.length > 1 && (
-        <Field label="Vorlage">
-          {(control) => (
-            <select {...control} value={templateId} onChange={(e) => chooseTemplate(e.target.value)}>
-              {choices.map((c) => (
-                <option key={c.id ?? ""} value={c.id ?? ""}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-      )}
-      <ConfirmDialog
-        open={pendingTemplate !== null}
-        title="Betreff und Text ersetzen?"
-        confirmLabel="Ersetzen"
-        onConfirm={() => {
-          if (pendingTemplate !== null) applyTemplate(pendingTemplate);
-          setPendingTemplate(null);
-        }}
-        onClose={() => setPendingTemplate(null)}
-      >
-        <p>Du hast Betreff oder Text geändert. Mit der anderen Vorlage gehen diese Änderungen verloren.</p>
-      </ConfirmDialog>
+      <TemplateChoice choices={draft.templates} subject={subject} body={body} setSubject={setSubject} setBody={setBody} />
       <Field label="Betreff" error={fehler("subject")}>
         {(control) => <input {...control} value={subject} onChange={(e) => setSubject(e.target.value)} required />}
       </Field>
@@ -204,5 +164,60 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
         </button>
       </div>
     </form>
+  );
+}
+
+type Choice = Draft["templates"][number];
+const STANDARD = "standard";
+
+/**
+ * Auswahl der Vorlage (#2501), nur bei mehr als einer für Art und Sprache. Ein Wechsel setzt Betreff und Text neu; sind sie
+ * schon geändert, fragt sie vorher, denn die Änderungen gingen verloren.
+ */
+function TemplateChoice({
+  choices,
+  subject,
+  body,
+  setSubject,
+  setBody,
+}: {
+  choices: Choice[];
+  subject: string;
+  body: string;
+  setSubject: (text: string) => void;
+  setBody: (text: string) => void;
+}) {
+  const [chosenId, setChosenId] = useState(STANDARD);
+  const [pending, setPending] = useState<string | null>(null);
+  if (choices.length < 2) return null;
+  const find = (id: string) => choices.find((c) => (c.id ?? STANDARD) === id);
+  const apply = (id: string) => {
+    const choice = find(id);
+    if (!choice) return;
+    setChosenId(id);
+    setSubject(choice.subject);
+    setBody(choice.body);
+  };
+  const chosen = find(chosenId);
+  const choose = (id: string) => (chosen && (subject !== chosen.subject || body !== chosen.body) ? setPending(id) : apply(id));
+  return (
+    <>
+      <Field label="Vorlage">
+        {(control) => <Select {...control} value={chosenId} options={choices.map((c) => ({ value: c.id ?? STANDARD, label: c.name }))} onChange={choose} />}
+      </Field>
+      <ConfirmDialog
+        open={pending !== null}
+        title="Betreff und Text ersetzen?"
+        confirmLabel="Ersetzen"
+        danger
+        onConfirm={() => {
+          if (pending !== null) apply(pending);
+          setPending(null);
+        }}
+        onClose={() => setPending(null)}
+      >
+        <p>Du hast Betreff oder Text geändert. Mit der anderen Vorlage gehen diese Änderungen verloren.</p>
+      </ConfirmDialog>
+    </>
   );
 }

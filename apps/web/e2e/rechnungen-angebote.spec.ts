@@ -5,6 +5,7 @@ import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { statusBleibtSichtbar } from "./kopfzeile.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, gehe, kundeWaehlen, ohneAxeVerstoesse, rechnungFestschreiben, ueberSchnellsuche } from "./einrichtung.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { optionList, pickOption } from "./pick-option.ts";
 import { sondergebietePruefen, sondergebietsLeistungsortPruefen } from "./sondergebiete.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 
@@ -504,22 +505,39 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   const vorlagen = page.getByRole("form", { name: "E-Mail-Vorlagen" });
   const sprache = vorlagen.getByRole("group", { name: "Sprache der Vorlage" });
   await expect(sprache.getByRole("radio", { name: "Deutsch" })).toBeChecked();
-  await expect(vorlagen.getByLabel("Vorlage für").locator("option", { hasText: "Mahnung" })).not.toHaveCount(0);
+  const art = vorlagen.getByRole("combobox", { name: "Vorlage für" });
+  await art.click();
+  await expect((await optionList(art)).getByRole("option", { name: /Mahnung/ })).not.toHaveCount(0);
+  await page.keyboard.press("Escape");
   await sprache.getByRole("radio", { name: "Englisch" }).check();
-  await expect(vorlagen.getByLabel("Vorlage für").locator("option", { hasText: "Mahnung" })).toHaveCount(0);
+  await art.click();
+  await expect((await optionList(art)).getByRole("option", { name: /Mahnung/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   // Eine weitere Vorlage je Leistung, mit eigenem Hinweis; der leere Betreff nimmt den der Vorgabe
   await sprache.getByRole("radio", { name: "Deutsch" }).check();
-  await vorlagen.getByRole("button", { name: "Weitere Vorlage" }).click();
+  await vorlagen.getByRole("button", { name: "+ Vorlage hinzufügen" }).click();
+  // Der Vorschlag ist markiert, Tippen ersetzt ihn
+  await expect(vorlagen.getByLabel("Name")).toBeFocused();
+  await expect(vorlagen.getByLabel("Name")).toHaveValue("Vorlage 1");
+  // „Standard“ heißt schon die Vorgabe: der Fehler steht am Feld
+  await vorlagen.getByLabel("Name").fill("Standard");
+  await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
+  await expect(vorlagen.getByLabel("Name")).toHaveAccessibleDescription(/heißt schon die Vorgabe/);
   await vorlagen.getByLabel("Name").fill("Wartung");
   await vorlagen.getByLabel("Text").fill("Guten Tag,\n\nanbei {art} {nummer}. Die nächste Wartung ist im Januar.\n\n{firma}");
-  await vorlagen.getByRole("button", { name: "Speichern" }).click();
+  await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
   await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
+  // Mit gewählter weiterer Vorlage: keine axe-Verstöße
+  expect(await axeVerstoesse(page)).toEqual([]);
   // Das Speichern des Zugangs lässt die Vorlagen stehen
   await zugang.getByRole("button", { name: "Speichern" }).click();
   await expect(zugang.getByRole("status")).toHaveText("E-Mail-Zugang gespeichert.");
   await page.reload();
   await page.waitForLoadState("networkidle");
-  await expect(vorlagen.getByLabel("Vorlage", { exact: true }).locator("option")).toHaveText(["Standard", "Wartung"]);
+  const gespeichert = vorlagen.getByRole("combobox", { name: "Vorlage", exact: true });
+  await gespeichert.click();
+  await expect((await optionList(gespeichert)).getByRole("option")).toHaveText(["Standard", "Wartung"]);
+  await page.keyboard.press("Escape");
 
   const rechnung = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
   await go(rechnung!);
@@ -529,15 +547,19 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Rechnung \d{4}-\d{3} von Mustermann IT/);
   await expect(formular.getByText(/Anhang: Rechnung-\d{4}-\d{3}\.pdf/)).toBeVisible();
   // Auswahl der Vorlage: setzt den Text mit eingesetzten Platzhaltern; nach eigenen Änderungen fragt Haben vorher
-  const vorlage = formular.getByLabel("Vorlage", { exact: true });
-  await expect(vorlage).toHaveValue("");
-  await vorlage.selectOption({ label: "Wartung" });
+  const vorlage = formular.getByRole("combobox", { name: "Vorlage", exact: true });
+  await expect(vorlage).toHaveText("Standard");
+  await pickOption(vorlage, "Wartung");
   await expect(formular.getByLabel("Text", { exact: true })).toHaveValue(/anbei Rechnung \d{4}-\d{3}\. Die nächste Wartung ist im Januar\./);
   await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Rechnung \d{4}-\d{3} von Mustermann IT/);
   await formular.getByLabel("Betreff", { exact: true }).fill("Wartung Januar");
-  await vorlage.selectOption({ label: "Standard" });
-  await page.getByRole("dialog", { name: "Betreff und Text ersetzen?" }).getByRole("button", { name: "Abbrechen" }).click();
+  await vorlage.click();
+  await (await optionList(vorlage)).getByRole("option", { name: "Standard", exact: true }).click();
+  const ersetzen = page.getByRole("dialog", { name: "Betreff und Text ersetzen?" });
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await ersetzen.getByRole("button", { name: "Abbrechen" }).click();
   await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue("Wartung Januar");
+  await expect(vorlage).toHaveText("Wartung");
   await formular.getByLabel("An", { exact: true }).fill("buchhaltung@nordwerk.example");
   await formular.getByRole("button", { name: "Jetzt senden" }).click();
   await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");

@@ -5,6 +5,7 @@ import {
   MAX_NAMED_MAIL_TEMPLATES,
   mailTemplateFallback,
   mailTemplateKey,
+  namedMailTemplateProblem,
   resolveMailTemplate,
   type MailLanguage,
   type MailNamedTemplate,
@@ -13,14 +14,29 @@ import {
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { useAction } from "../lib/use-action.ts";
+import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { saveMailTemplatesFn, type getMailSettings } from "../server/functions/mail.ts";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Optionsfelder } from "./Optionsfelder.tsx";
+import { Select } from "./Select.tsx";
 
 type Data = Awaited<ReturnType<typeof getMailSettings>>;
+
+/** Wert der Vorgabe in der Auswahl „Vorlage“; die benannten haben ihre Kennung */
+const STANDARD = "standard";
+
+/** Erster freier Vorschlag „Vorlage 1“, „Vorlage 2“ … für Art und Sprache */
+function freeName(named: readonly MailNamedTemplate[], draft: Omit<MailNamedTemplate, "name">): string {
+  for (let n = 1; ; n++) {
+    const name = `Vorlage ${n}`;
+    if (!namedMailTemplateProblem({ ...draft, name }, named)) return name;
+  }
+}
 
 /**
  * Vorlagen für Rechnungen, Angebote und Mahnungen in eigener Karte (#2501): je Art und Sprache die Vorgabe und weitere
@@ -28,15 +44,32 @@ type Data = Awaited<ReturnType<typeof getMailSettings>>;
  * sich, ohne den Zugang.
  */
 export function MailTemplatesCard({ data }: { data: Data }) {
+  const s = data.settings;
+  return (
+    <section className="card" aria-labelledby="mail-templates-heading">
+      <h2 id="mail-templates-heading">E-Mail-Vorlagen</h2>
+      {s ? (
+        <TemplatesForm stored={s} />
+      ) : (
+        <p className="small muted" style={{ margin: 0 }}>
+          Richte zuerst den E-Mail-Versand ein; dann lassen sich hier Betreff und Text der E-Mails zu Rechnungen, Angeboten und Mahnungen festlegen.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function TemplatesForm({ stored }: { stored: NonNullable<Data["settings"]> }) {
   const router = useRouter();
   const save = useServerFn(saveMailTemplatesFn);
-  const s = data.settings;
-  const [templates, setTemplates] = useState<MailTemplates>(s?.templates ?? {});
-  const [named, setNamed] = useState<MailNamedTemplate[]>(s?.namedTemplates ?? []);
+  const [templates, setTemplates] = useState<MailTemplates>(stored.templates ?? {});
+  const [named, setNamed] = useState<MailNamedTemplate[]>(stored.namedTemplates ?? []);
   const [language, setLanguage] = useState<MailLanguage>("de");
   const [kind, setKind] = useState<MailTemplateKind>("rechnung");
   /** gewählte Vorlage: null die Vorgabe, sonst die Kennung einer benannten */
   const [selected, setSelected] = useState<string | null>(null);
+  const choice = useRef<HTMLDivElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const action = useAction();
 
   const kinds = (Object.keys(MAIL_TEMPLATE_KINDS) as MailTemplateKind[]).filter((k) =>
@@ -45,9 +78,20 @@ export function MailTemplatesCard({ data }: { data: Data }) {
   const current = kinds.includes(kind) ? kind : "rechnung";
   const ownNamed = named.filter((t) => t.kind === current && t.language === language).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const active = ownNamed.find((t) => t.id === selected) ?? null;
+  // Die erste Vorlage mit falschem Namen; beim Speichern schaltet die Karte zu ihr um, damit der Fehler am Feld steht
+  const invalid = named.find((t) => namedMailTemplateProblem(t, named));
+  const { form, error, check } = useSubmitCheck({ name: invalid ? namedMailTemplateProblem(invalid, named) : null });
+
+  const show = (t: { language: MailLanguage; kind: MailTemplateKind; id: string | null }) => {
+    setLanguage(t.language);
+    setKind(t.kind);
+    setSelected(t.id);
+  };
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (invalid && invalid.id !== active?.id) flushSync(() => show(invalid));
+    if (!check()) return;
     void action.run(async () => {
       await save({ data: { templates, namedTemplates: named } });
       action.setNotice({ tone: "ok", text: "Vorlagen gespeichert." });
@@ -56,102 +100,156 @@ export function MailTemplatesCard({ data }: { data: Data }) {
   }
 
   function addNamed() {
-    const id = crypto.randomUUID();
-    setNamed((list) => [...list, { id, name: `Vorlage ${ownNamed.length + 1}`, kind: current, language, subject: "", body: "" }]);
-    setSelected(id);
+    const draft = { id: crypto.randomUUID(), kind: current, language, subject: "", body: "" };
+    flushSync(() => {
+      setNamed((list) => [...list, { ...draft, name: freeName(list, draft) }]);
+      setSelected(draft.id);
+    });
+    nameInput.current?.select();
+  }
+
+  function removeActive() {
+    flushSync(() => {
+      setNamed((list) => list.filter((t) => t.id !== active?.id));
+      setSelected(null);
+    });
+    choice.current?.querySelector<HTMLElement>("[role=combobox]")?.focus();
   }
 
   const setActive = (patch: Partial<MailNamedTemplate>) => setNamed((list) => list.map((t) => (t.id === active?.id ? { ...t, ...patch } : t)));
 
   return (
-    <form className="card" onSubmit={onSubmit} aria-labelledby="mail-templates-heading">
-      <h2 id="mail-templates-heading">E-Mail-Vorlagen</h2>
-      {!s ? (
-        <p className="small muted" style={{ margin: 0 }}>
-          Richte zuerst den E-Mail-Versand ein; dann lassen sich hier Betreff und Text der E-Mails zu Rechnungen, Angeboten und Mahnungen festlegen.
-        </p>
-      ) : (
-        <>
-          <p className="small muted" style={{ margin: 0 }}>
-            Je Art und Sprache; es gilt die Sprache des Belegs. Die Vorlage „{MAIL_DEFAULT_CHOICE_NAME}“ ist der Vorschlag beim Versand; leer gilt die
-            allgemeine Vorlage (etwa Rechnung für eine Abschlagsrechnung), sonst der Standardtext. Weitere Vorlagen mit eigenem Namen, etwa je Leistung, wählst
-            du beim Versand aus; eine zu „Rechnung (allgemein)“ gilt auch für die übrigen Rechnungen. Platzhalter: {"{art}"} (Rechnung, Abschlagsrechnung,
-            Stornorechnung …), {"{nummer}"}, {"{datum}"}, {"{betrag}"}, {"{faellig}"}, {"{zahlbar}"} („, zahlbar bis zum …“, nur bei Rechnungen), {"{kunde}"},{" "}
-            {"{firma}"}; bei Angeboten {"{gueltig}"}; bei Mahnungen {"{stufe}"} und {"{frist}"}, {"{betrag}"} ist dort der offene Gesamtbetrag. Mahnungen gibt
-            es nur auf Deutsch.
-          </p>
-          <Optionsfelder
-            label="Sprache der Vorlage"
-            options={(Object.keys(MAIL_LANGUAGES) as MailLanguage[]).map((l) => ({ value: l, label: MAIL_LANGUAGES[l] }))}
-            value={language}
-            onChange={(l) => {
-              setLanguage(l);
-              setSelected(null);
-            }}
-          />
-          <div className="form-row cols-2">
-            <Field label="Vorlage für">
-              {(control) => (
-                <select
-                  {...control}
-                  value={current}
-                  onChange={(e) => {
-                    setKind(e.target.value as MailTemplateKind);
-                    setSelected(null);
-                  }}
-                >
-                  {kinds.map((k) => (
-                    <option key={k} value={k}>
-                      {MAIL_TEMPLATE_KINDS[k].label}
-                      {named.some((t) => t.kind === k && t.language === language) ? " · mehrere Vorlagen" : ""}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <Field label="Vorlage">
-              {(control) => (
-                <select {...control} value={active?.id ?? ""} onChange={(e) => setSelected(e.target.value || null)}>
-                  <option value="">{MAIL_DEFAULT_CHOICE_NAME}</option>
-                  {ownNamed.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name || "Ohne Namen"}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          </div>
-          {active ? (
-            <NamedFields template={active} standard={resolveMailTemplate(templates, current, language)} onChange={setActive} />
-          ) : (
-            <DefaultFields templates={templates} kind={current} language={language} onChange={setTemplates} />
+    <form ref={form} className="stack" style={{ gap: 12 }} onSubmit={onSubmit} noValidate aria-label="E-Mail-Vorlagen">
+      <TemplatesIntro />
+      <Optionsfelder
+        label="Sprache der Vorlage"
+        options={(Object.keys(MAIL_LANGUAGES) as MailLanguage[]).map((l) => ({ value: l, label: MAIL_LANGUAGES[l] }))}
+        value={language}
+        onChange={(l) => show({ language: l, kind: current, id: null })}
+      />
+      <div className="form-row cols-2" ref={choice}>
+        <Field label="Vorlage für">
+          {(control) => (
+            <Select
+              {...control}
+              value={current}
+              options={kinds.map((k) => {
+                const count = named.filter((t) => t.kind === k && t.language === language).length;
+                const own = Boolean(templates[mailTemplateKey(k, language)]?.subject || templates[mailTemplateKey(k, language)]?.body);
+                const description = [own ? "eigener Standard" : "", count ? `${count} weitere ${count === 1 ? "Vorlage" : "Vorlagen"}` : ""]
+                  .filter(Boolean)
+                  .join(" · ");
+                return { value: k, label: MAIL_TEMPLATE_KINDS[k].label, ...(description ? { description } : {}) };
+              })}
+              onChange={(k) => show({ language, kind: k as MailTemplateKind, id: null })}
+            />
           )}
-          <div className="actions" style={{ flexWrap: "wrap" }}>
-            {active && (
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={action.busy}
-                onClick={() => {
-                  setNamed((list) => list.filter((t) => t.id !== active.id));
-                  setSelected(null);
-                }}
-              >
-                Vorlage entfernen
-              </button>
-            )}
-            <button type="button" className="btn" disabled={action.busy || named.length >= MAX_NAMED_MAIL_TEMPLATES} onClick={addNamed}>
-              Weitere Vorlage
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={action.busy}>
-              Speichern
-            </button>
-          </div>
-          <NoticeBanner notice={action.notice} />
-        </>
+        </Field>
+        <Field label="Vorlage">
+          {(control) => (
+            <Select
+              {...control}
+              value={active?.id ?? STANDARD}
+              options={[{ value: STANDARD, label: MAIL_DEFAULT_CHOICE_NAME }, ...ownNamed.map((t) => ({ value: t.id, label: t.name.trim() || "Ohne Namen" }))]}
+              onChange={(id) => setSelected(id === STANDARD ? null : id)}
+            />
+          )}
+        </Field>
+      </div>
+      {active ? (
+        <NamedFields
+          template={active}
+          standard={resolveMailTemplate(templates, current, language)}
+          onChange={setActive}
+          error={error("name")}
+          nameInput={nameInput}
+        />
+      ) : (
+        <DefaultFields templates={templates} kind={current} language={language} onChange={setTemplates} />
       )}
+      <TemplateActions
+        activeName={active ? active.name.trim() || "Ohne Namen" : null}
+        count={named.length}
+        busy={action.busy}
+        onAdd={addNamed}
+        onRemove={removeActive}
+      />
+      <NoticeBanner notice={action.notice} />
     </form>
+  );
+}
+
+/** Knopfzeile; „Vorlage entfernen“ fragt vorher, denn mit dem Speichern ist die Vorlage weg (DESIGN.md, Reihenfolge der Knöpfe) */
+function TemplateActions({
+  activeName,
+  count,
+  busy,
+  onAdd,
+  onRemove,
+}: {
+  activeName: string | null;
+  count: number;
+  busy: boolean;
+  onAdd: () => void;
+  onRemove: () => void;
+}) {
+  const [removing, setRemoving] = useState(false);
+  return (
+    <>
+      {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
+      {count >= MAX_NAMED_MAIL_TEMPLATES && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Höchstens {MAX_NAMED_MAIL_TEMPLATES} weitere Vorlagen.
+        </p>
+      )}
+      <div className="actions" style={{ flexWrap: "wrap" }}>
+        {activeName !== null && (
+          <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setRemoving(true)}>
+            Vorlage entfernen
+          </button>
+        )}
+        {count < MAX_NAMED_MAIL_TEMPLATES && (
+          <button type="button" className="btn btn-dashed" disabled={busy} onClick={onAdd}>
+            + Vorlage hinzufügen
+          </button>
+        )}
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          Vorlagen speichern
+        </button>
+      </div>
+      <ConfirmDialog
+        open={removing && activeName !== null}
+        title={`Vorlage „${activeName}“ entfernen?`}
+        confirmLabel="Entfernen"
+        danger
+        onConfirm={onRemove}
+        onClose={() => setRemoving(false)}
+      >
+        <p>Mit „Vorlagen speichern“ ist sie weg und steht beim Versand nicht mehr zur Wahl.</p>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+/** Ein Satz zum Zweck; Rückfall und Platzhalter zum Aufklappen */
+function TemplatesIntro() {
+  return (
+    <>
+      <p className="small muted" style={{ margin: 0 }}>
+        Betreff und Text der E-Mails je Art und Sprache des Belegs. „{MAIL_DEFAULT_CHOICE_NAME}“ ist der Vorschlag beim Versand; weitere Vorlagen, etwa je
+        Leistung, wählst du beim Versand aus.
+      </p>
+      <details className="small muted">
+        <summary style={{ cursor: "pointer" }}>Rückfall und Platzhalter</summary>
+        <p style={{ margin: "8px 0 0" }}>
+          Leer gilt die allgemeine Vorlage (etwa Rechnung für eine Abschlagsrechnung), sonst der Standardtext. Eine weitere Vorlage zu „Rechnung (allgemein)“
+          gilt auch für die übrigen Rechnungen; ihr leerer Betreff oder Text nimmt den von „{MAIL_DEFAULT_CHOICE_NAME}“ für die Art des Belegs. Platzhalter:{" "}
+          {"{art}"} (Rechnung, Abschlagsrechnung, Stornorechnung …), {"{nummer}"}, {"{datum}"}, {"{betrag}"}, {"{faellig}"}, {"{zahlbar}"} („, zahlbar bis zum
+          …“, nur bei Rechnungen), {"{kunde}"}, {"{firma}"}; bei Angeboten {"{gueltig}"}; bei Mahnungen {"{stufe}"} und {"{frist}"}, {"{betrag}"} ist dort der
+          offene Gesamtbetrag. Mahnungen gibt es nur auf Deutsch.
+        </p>
+      </details>
+    </>
   );
 }
 
@@ -192,15 +290,19 @@ function NamedFields({
   template,
   standard,
   onChange,
+  error,
+  nameInput,
 }: {
   template: MailNamedTemplate;
   standard: { subject: string; body: string };
   onChange: (patch: Partial<MailNamedTemplate>) => void;
+  error: string | undefined;
+  nameInput: React.RefObject<HTMLInputElement | null>;
 }) {
   return (
     <>
-      <Field label="Name" hint="Erscheint beim Versand in der Auswahl, etwa „Wartung“ oder „Webdesign“">
-        {(control) => <input {...control} value={template.name} onChange={(e) => onChange({ name: e.target.value })} maxLength={60} required />}
+      <Field label="Name" hint="Erscheint beim Versand in der Auswahl, etwa „Wartung“ oder „Webdesign“" error={error}>
+        {(control) => <input {...control} ref={nameInput} value={template.name} onChange={(e) => onChange({ name: e.target.value })} maxLength={60} />}
       </Field>
       <Field label="Betreff" hint={`Leer: Betreff der Vorlage „${MAIL_DEFAULT_CHOICE_NAME}“`}>
         {(control) => <input {...control} value={template.subject} onChange={(e) => onChange({ subject: e.target.value })} placeholder={standard.subject} />}
