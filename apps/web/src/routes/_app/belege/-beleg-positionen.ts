@@ -235,16 +235,17 @@ export function aenderePositionen(
   return positionen.map((p) => {
     if (p.key === key) return aenderePosition(p, patch, basis);
     if (satz === null || p.parentKey !== key || p.net === null) return p;
-    return { ...p, taxRate: satz, betrag: betragText(p.net, satz, basis), tax: null };
+    return { ...aenderePosition(p, { taxRate: satz }, basis), tax: null };
   });
 }
 
-/** Die Sätze, deren Beträge eine Änderung der Position berührt (Betrag oder Satz) */
+/** Die Sätze, deren Beträge eine Änderung der Position berührt (Betrag, Satz oder Verschmelzen zu Privatentnahme) */
 export function beruehrteSaetze(p: PositionState | undefined, patch: Partial<Omit<PositionState, "key">>): BasisPoints[] {
   if (!p) return [];
   const saetze: BasisPoints[] = [];
   if (patch.betrag !== undefined && patch.betrag !== p.betrag) saetze.push(p.taxRate);
   if (patch.taxRate !== undefined && patch.taxRate !== p.taxRate) saetze.push(p.taxRate, patch.taxRate);
+  if (patch.category === PRIVATENTNAHME && p.category !== PRIVATENTNAHME) saetze.push(p.taxRate);
   return saetze;
 }
 

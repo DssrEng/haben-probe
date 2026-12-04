@@ -1,4 +1,4 @@
-import { formatTaxRate, isCustomRate, PRIVATENTNAHME } from "@haben/core";
+import { formatTaxRate, isCustomRate, MAX_BELEG_POSITIONEN, PRIVATENTNAHME } from "@haben/core";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { CategoryCombobox } from "../../../components/CategoryCombobox.tsx";
@@ -31,6 +31,7 @@ const BASEN: { value: Basis; label: string; name: string }[] = [
 
 export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) {
   const { fieldsDisabled, reverseCharge, basis, chooseBasis, category, readOnly } = f;
+  const anzahlPositionen = f.positionen.filter((p) => !istAnteil(p)).length;
   return (
     // Der Schalter steht im legend; der Name der Gruppe bleibt trotzdem „Positionen“ (aria-labelledby)
     <fieldset className="card positionen-karte" disabled={fieldsDisabled} aria-labelledby="positionen-titel">
@@ -56,15 +57,22 @@ export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) 
       <PositionsListe f={f} data={data}>
         {!readOnly && (
           <div className="positionen-hinzufuegen">
-            <button
-              type="button"
-              className="btn btn-dashed positionen-neu"
-              onClick={() => positionHinzufuegen(f)}
-              aria-describedby={nurEineKategorie(f) ? "nur-eine-kategorie" : undefined}
-            >
-              <Icon name="plus" size={16} />
-              Position hinzufügen
-            </button>
+            {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
+            {anzahlPositionen < MAX_BELEG_POSITIONEN ? (
+              <button
+                type="button"
+                className="btn btn-dashed positionen-neu"
+                onClick={() => positionHinzufuegen(f)}
+                aria-describedby={nurEineKategorie(f) ? "nur-eine-kategorie" : undefined}
+              >
+                <Icon name="plus" size={16} />
+                Position hinzufügen
+              </button>
+            ) : (
+              <p id="positionen-grenze" className="small muted" style={{ margin: 0 }}>
+                Höchstens {MAX_BELEG_POSITIONEN} Positionen.
+              </p>
+            )}
             <span className="small muted">
               {nurEineKategorie(f) && (
                 <span id="nur-eine-kategorie">Mit {nurEineKategorie(f)} bucht Haben alle Positionen auf eine Kategorie; mehrere gehen noch nicht. </span>
@@ -298,7 +306,16 @@ function PositionsZeile({
               label={`Mehr zu Position ${nummer}`}
               ghost
               schwebend
-              items={[{ key: "darunter", label: "Position darunter einfügen", icon: "plus", onSelect: () => positionDarunter(f, p.key) }]}
+              items={[
+                {
+                  key: "darunter",
+                  label: "Position darunter einfügen",
+                  icon: "plus",
+                  disabled: betrieblich >= MAX_BELEG_POSITIONEN,
+                  beschreibung: betrieblich >= MAX_BELEG_POSITIONEN ? "positionen-grenze" : undefined,
+                  onSelect: () => positionDarunter(f, p.key),
+                },
+              ]}
             />
           )}
         </div>

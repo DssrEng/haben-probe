@@ -1,6 +1,15 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { aenderePosition, beruehrteSaetze, neuePosition, positionenFuerSpeichern, type PositionState, saetzeDerPositionen, type SteuerLautBeleg, wechsleBasis } from "./-beleg-positionen.ts";
+import {
+  aenderePosition,
+  beruehrteSaetze,
+  neuePosition,
+  positionenFuerSpeichern,
+  type PositionState,
+  saetzeDerPositionen,
+  type SteuerLautBeleg,
+  wechsleBasis,
+} from "./-beleg-positionen.ts";
 import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
 import { BelegSummen } from "./-beleg-summen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -115,6 +124,23 @@ describe("Festgehaltene Steuer beim Umschalten brutto ↔ netto (#1975)", () => 
     expect(danach!.net + danach!.tax).toBe(22_600);
     expect(danach!.tax).toBeGreaterThanOrEqual(1_478);
     expect(danach!.tax).toBeLessThanOrEqual(1_479);
+  });
+
+  it("Review #2463: eine von Hand eingetragene Steuer laut Beleg bleibt bei „Rest als Position“ fest", async () => {
+    const { restErgaenzen } = await import("./-beleg-steuer-gehalten.ts");
+    const [erste] = zweiZuSieben();
+    const netto = wechsleBasis([erste!], "netto");
+    // 7,79 € von Hand eingetragen (nicht in steuerGehalten): Rest 107,00 € geht ganz ins Netto, Steuer bleibt 7,79 €
+    const ergebnis = restErgaenzen(netto, { 700: "7,79" }, new Set(), "226,00", 10_700, "netto", false);
+    expect(ergebnis.freigegeben).toBeNull();
+    expect(ergebnis.neu.net).toBe(10_700);
+    expect(ergebnis.steuer).toEqual({ 700: "7,79" });
+    // Automatisch gehalten und Rest 108,00 € (Gesamt 227,00 €) geht netto glatt auf: 7,79 € wird ganz freigegeben
+    const glatt = restErgaenzen(netto, { 700: "7,79" }, new Set([700]), "227,00", 10_800, "netto", false);
+    expect(glatt.freigegeben).toBe(700);
+    expect(glatt.neuGehalten).toBeNull();
+    expect(glatt.steuer).toEqual({});
+    expect(saetzeDerPositionen([...netto, glatt.neu], glatt.steuer, "netto")).toEqual([{ taxRate: 700, net: 21_215, tax: 1_485, berechnet: 1_485 }]);
   });
 
   it("Review #2463: Wechsel auf Privatentnahme gibt eine festgehaltene Steuer des Satzes frei", () => {

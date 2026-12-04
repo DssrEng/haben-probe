@@ -386,15 +386,7 @@ describe("Ansage nach dem Verschieben (TDD-Review #2463)", () => {
 
   it("Review #2463: bei 50 Positionen fehlt „Position hinzufügen“ und „Rest als Position“, stattdessen steht die Grenze (DESIGN.md)", async () => {
     const { vi } = await import("vitest");
-    vi.doMock("../../../lib/use-sortable-list.tsx", () => ({
-      useSortableList: ({ items }: { items: { key: number }[] }) => ({
-        blocks: items.map((item, i) => ({ id: String(item.key), start: i, length: 1 })),
-        move: () => {},
-        announcement: "",
-      }),
-      SortableList: ({ children }: { children: unknown }) => children,
-      SortableBlock: ({ children }: { children: (griff: unknown) => unknown }) => children({ ref: () => {} }),
-    }));
+    vi.doMock("../../../lib/use-sortable-list.tsx", () => sortableListMock);
     const { createElement } = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { Positionen } = await import("./-beleg-positionen-tabelle.tsx");
@@ -456,3 +448,21 @@ describe("Ansage nach dem Verschieben (TDD-Review #2463)", () => {
     expect(darunter).not.toContain("Höchstens 50 Positionen.");
   });
 });
+
+function MockSortableList({ children }: { children: unknown }) {
+  return children;
+}
+
+function MockSortableBlock({ children }: { children: (griff: unknown) => unknown }) {
+  return children({ ref: () => {} });
+}
+
+const sortableListMock = {
+  useSortableList: ({ items }: { items: { key: number }[] }) => ({
+    blocks: items.map((item, i) => ({ id: String(item.key), start: i, length: 1 })),
+    move: () => {},
+    announcement: "",
+  }),
+  SortableList: MockSortableList,
+  SortableBlock: MockSortableBlock,
+};
