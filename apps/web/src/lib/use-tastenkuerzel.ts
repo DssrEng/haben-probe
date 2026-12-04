@@ -31,7 +31,7 @@ export function useTastenkuerzel<G extends KuerzelGruppe>(gruppe: G, aktionen: K
   useEffect(() => {
     if (!aktiv) return;
     const abmelden = meldeKuerzelAn(gruppe);
-    function onKey(event: KeyboardEvent) {
+    function beiTaste(event: KeyboardEvent) {
       const ziel = event.target instanceof Element ? event.target : null;
       const name = treffer(gruppe, event, {
         imFeld: !!ziel?.closest(INPUT_SELECTOR),
@@ -41,9 +41,9 @@ export function useTastenkuerzel<G extends KuerzelGruppe>(gruppe: G, aktionen: K
       });
       if (name && aktuell.current[name]?.(event) !== false) event.preventDefault();
     }
-    window.addEventListener("keydown", onKey, capture);
+    window.addEventListener("keydown", beiTaste, capture);
     return () => {
-      window.removeEventListener("keydown", onKey, capture);
+      window.removeEventListener("keydown", beiTaste, capture);
       abmelden();
     };
   }, [gruppe, aktiv, capture]);

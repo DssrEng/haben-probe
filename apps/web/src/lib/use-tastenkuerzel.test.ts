@@ -16,19 +16,19 @@ vi.mock("react", () => ({
 }));
 vi.mock("../components/ConfirmDialog.tsx", () => ({ INPUT_SELECTOR: "input", isDialogOpen: () => seite.dialog }));
 
-class FakeElement {
+class Attrappe {
   constructor(private readonly passt: string[] = []) {}
   closest(selector: string) {
     return this.passt.some((teil) => selector.includes(teil)) ? this : null;
   }
 }
-const listener: { fn: (event: KeyboardEvent) => void; capture: boolean }[] = [];
-vi.stubGlobal("Element", FakeElement);
+const hoerer: { fn: (event: KeyboardEvent) => void; capture: boolean }[] = [];
+vi.stubGlobal("Element", Attrappe);
 vi.stubGlobal("window", {
-  addEventListener: (_art: string, fn: (event: KeyboardEvent) => void, capture: boolean) => listener.push({ fn, capture }),
+  addEventListener: (_art: string, fn: (event: KeyboardEvent) => void, capture: boolean) => hoerer.push({ fn, capture }),
   removeEventListener: (_art: string, fn: (event: KeyboardEvent) => void) => {
-    listener.splice(
-      listener.findIndex((eintrag) => eintrag.fn === fn),
+    hoerer.splice(
+      hoerer.findIndex((eintrag) => eintrag.fn === fn),
       1,
     );
   },
@@ -36,21 +36,21 @@ vi.stubGlobal("window", {
 
 const { useTastenkuerzel } = await import("./use-tastenkuerzel.ts");
 
-function druecke(key: string, mehr: { ctrlKey?: boolean; target?: FakeElement; defaultPrevented?: boolean } = {}) {
+function druecke(key: string, mehr: { ctrlKey?: boolean; target?: Attrappe; defaultPrevented?: boolean } = {}) {
   const event = {
     key,
     ctrlKey: false,
     metaKey: false,
     altKey: false,
     shiftKey: false,
-    target: new FakeElement(),
+    target: new Attrappe(),
     defaultPrevented: false,
     ...mehr,
     preventDefault() {
       event.defaultPrevented = true;
     },
   };
-  for (const { fn } of [...listener]) fn(event as unknown as KeyboardEvent);
+  for (const { fn } of [...hoerer]) fn(event as unknown as KeyboardEvent);
   return event;
 }
 const titel = () => angemeldeteKuerzel.lesen().map((abschnitt) => abschnitt.titel);
@@ -72,7 +72,7 @@ describe("useTastenkuerzel (#2453)", () => {
     // Keine Taste der Gruppe: nichts geschieht
     expect(druecke("x").defaultPrevented).toBe(false);
     // Im Eingabefeld tippt J
-    druecke("j", { target: new FakeElement(["input"]) });
+    druecke("j", { target: new Attrappe(["input"]) });
     expect(naechster).toHaveBeenCalledTimes(1);
   });
 
@@ -84,8 +84,8 @@ describe("useTastenkuerzel (#2453)", () => {
   it("bucht mit Strg+Enter aus dem Feld, auch wenn eine offene Auswahl Enter übernommen hat, nicht über einem Dialog", () => {
     const buchen = vi.fn();
     useTastenkuerzel(BELEG_BUCHEN_GRUPPE, { buchen });
-    druecke("Enter", { ctrlKey: true, target: new FakeElement(["input"]) });
-    druecke("Enter", { ctrlKey: true, target: new FakeElement(["input"]), defaultPrevented: true });
+    druecke("Enter", { ctrlKey: true, target: new Attrappe(["input"]) });
+    druecke("Enter", { ctrlKey: true, target: new Attrappe(["input"]), defaultPrevented: true });
     expect(buchen).toHaveBeenCalledTimes(2);
     seite.dialog = true;
     druecke("Enter", { ctrlKey: true });
@@ -95,7 +95,7 @@ describe("useTastenkuerzel (#2453)", () => {
   it("hängt nichts an und meldet nichts an, solange aktiv false ist (gesperrter Beleg)", () => {
     const buchen = vi.fn();
     useTastenkuerzel(BELEG_BUCHEN_GRUPPE, { buchen }, { aktiv: false });
-    expect(listener).toHaveLength(0);
+    expect(hoerer).toHaveLength(0);
     expect(titel()).toEqual([]);
     druecke("Enter", { ctrlKey: true });
     expect(buchen).not.toHaveBeenCalled();
@@ -103,10 +103,10 @@ describe("useTastenkuerzel (#2453)", () => {
 
   it("hängt mit capture vor den Bauteilen der Seite an, und räumt beim Verlassen Listener und Anmeldung ab", () => {
     useTastenkuerzel(SUCHE_GRUPPE, { oeffnen: vi.fn() }, { capture: true });
-    expect(listener.map((eintrag) => eintrag.capture)).toEqual([true]);
+    expect(hoerer.map((eintrag) => eintrag.capture)).toEqual([true]);
     expect(titel()).toEqual(["Global"]);
     for (const ende of react.aufraeumen.splice(0)) ende();
-    expect(listener).toHaveLength(0);
+    expect(hoerer).toHaveLength(0);
     expect(titel()).toEqual([]);
   });
 });

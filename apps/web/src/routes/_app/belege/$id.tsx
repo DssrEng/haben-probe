@@ -150,10 +150,10 @@ function useBelegWechsel(navigation: { previousId: string | null; nextId: string
   // J/K bzw. Pfeiltasten springen zum nächsten bzw. vorigen Beleg, wie im Bankabgleich
   // Hat Esc schon ein Menü geschlossen (`⋯` im Kopf, Vorschau), führt es nicht zur Liste, und im offenen Menü wechselt
   // Pfeil links/rechts nicht den Beleg: beides prüft useTastenkuerzel
-  const zu = (id: string | null) => (id ? go(id) : false);
+  const goTo = (id: string | null) => (id ? go(id) : false);
   useTastenkuerzel(BELEG_WECHSEL_GRUPPE, {
-    naechster: () => zu(navigation.nextId),
-    voriger: () => zu(navigation.previousId),
+    naechster: () => goTo(navigation.nextId),
+    voriger: () => goTo(navigation.previousId),
     liste: () => go("liste"),
   });
 

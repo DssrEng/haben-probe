@@ -85,13 +85,13 @@ export const Route = createFileRoute("/_app/bank")({
 /** J/K springen zum nächsten bzw. vorigen Umsatz */
 function useUmsatzTasten(transactions: Data["transactions"], index: number) {
   const navigate = useNavigate({ from: "/bank" });
-  const springe = (step: number) => {
+  const jump = (step: number) => {
     const next = transactions[index + step];
     if (!next) return false;
     void navigate({ search: (prev) => ({ ...prev, umsatz: next.id }), replace: true });
     document.getElementById(`tx-${next.id}`)?.focus();
   };
-  useTastenkuerzel(BANK_WECHSEL_GRUPPE, { naechster: () => springe(1), voriger: () => springe(-1) });
+  useTastenkuerzel(BANK_WECHSEL_GRUPPE, { naechster: () => jump(1), voriger: () => jump(-1) });
 }
 
 function BankPage() {
