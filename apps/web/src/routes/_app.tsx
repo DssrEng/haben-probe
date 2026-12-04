@@ -5,10 +5,12 @@ import { NavTip, NavVarianten, symbolWechseln } from "../components/NavMenu.tsx"
 import type { FlyoutWeg } from "../components/NavFlyout.tsx";
 import { getAuthState } from "../server/functions/setup.ts";
 import { currentYear, isKapitalgesellschaft } from "@haben/core";
-import { CommandPalette, PALETTE_ALT_KUERZEL, PALETTE_KUERZEL } from "../components/CommandPalette.tsx";
+import { CommandPalette } from "../components/CommandPalette.tsx";
+import { TastenkuerzelDialog } from "../components/TastenkuerzelDialog.tsx";
 import { Kuerzel } from "../components/Kuerzel.tsx";
 import { INPUT_SELECTOR, isDialogOpen } from "../components/ConfirmDialog.tsx";
 import { ariaKuerzel } from "../lib/tastatur.ts";
+import { PALETTE_ALT_KUERZEL, PALETTE_KUERZEL } from "../lib/tastenkuerzel.ts";
 import { NAV_GROUPS, STEUERBERATUNG_NAV, navLinkSichtbar } from "../lib/navigation.ts";
 import { readNavCollapsed, saveNavCollapsed, subscribeNavCollapsed } from "../lib/nav-rail.ts";
 import { NavMarkSymbol } from "../components/NavMarkSymbol.tsx";
@@ -323,6 +325,7 @@ function AppLayout() {
         ausgeblendet={ausgeblendet}
         eigeneSeiten={eigeneSeiten}
       />
+      <TastenkuerzelDialog />
     </div>
   );
 }
