@@ -201,6 +201,11 @@ export interface BwaQuelle {
    * ein anderes Jahr zählt (USt-Vorauszahlung bis 10. Januar, euer-jahreswechsel.ts)
    */
   buchungsdatum: string;
+  /**
+   * Die Anlage, wenn der Betrag aus dem Anlagenverzeichnis kommt (#1635); `ausPlan`, wenn ihn die BWA verteilt bzw. aus dem
+   * Plan nimmt und es keine Buchung dazu gibt (bwa-afa.ts)
+   */
+  anlage?: { id: string; name: string; ausPlan: boolean };
 }
 
 /**
