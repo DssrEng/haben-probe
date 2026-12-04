@@ -132,6 +132,31 @@ describe("withDisplayDocTitle", () => {
     expect((await lesbar(compileWith(createCompiler(ordner), pfad, {}, "2026-10-02", "Probe"))).fenstertitel).toBe(false);
   });
 
+  it("Objekte hinter dem Katalog rücken in der Querverweistabelle mit nach", async () => {
+    // Typst schreibt den Katalog heute zuletzt; steht er früher, müssen die Einträge dahinter wachsen
+    const objekte = [
+      "<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /Direction /L2R >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+      "<< /Title (Rechnung 2026-034) /Creator (Typst 0.14.2) >>",
+    ];
+    let quelle = "%PDF-1.7\n";
+    const offsets = objekte.map((inhalt, i) => {
+      const offset = quelle.length;
+      quelle += `${i + 1} 0 obj\n${inhalt}\nendobj\n`;
+      return offset;
+    });
+    const xref = quelle.length;
+    quelle += `xref\n0 ${objekte.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+    quelle += `trailer\n<< /Size ${objekte.length + 1} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF`;
+
+    const text = latin1(withDisplayDocTitle(new TextEncoder().encode(quelle)));
+    const neu = Number(/startxref\s+(\d+)\s+%%EOF\s*$/.exec(text)?.[1]);
+    const eintraege = [...text.slice(neu).matchAll(/^(\d{10}) \d{5} n/gm)].map(([, offset]) => Number(offset));
+    expect(eintraege.map((offset, i) => text.startsWith(`${i + 1} 0 obj`, offset))).toEqual([true, true, true, true]);
+    expect((await lesbar(new TextEncoder().encode(text))).fenstertitel).toBe(true);
+  });
+
   it("bricht ab, wenn das PDF nicht aussieht wie aus Typst", () => {
     expect(() => withDisplayDocTitle(new TextEncoder().encode("%PDF-1.7\n%%EOF"))).toThrow(/Fenstertitel im PDF aus Typst nicht gesetzt/);
   });
