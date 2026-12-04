@@ -2,15 +2,11 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Ref, useEffect, useImperativeHandle, useState } from "react";
 import { isDialogOpen } from "../../../components/ConfirmDialog.tsx";
-import type { Taste } from "../../../lib/tastatur.ts";
 import { bookDocumentFn, deleteDocumentFn, reextractDocument } from "../../../server/functions/documents.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 // Buchen, Löschen und neu Auslesen eines Belegs: Abläufe und Tastenkürzel; die Knöpfe stehen im Seitenkopf (-beleg-head.tsx)
-
-/** Bucht wie ein Klick auf „Buchen“, auch aus einem Eingabefeld */
-export const BUCHEN_KUERZEL: readonly Taste[] = ["mod", "Enter"];
 
 /** Rückfragen und Abläufe zu Buchen, Löschen und neu Auslesen */
 export function useBelegAktionen(f: DocumentFormState, data: Detail) {
