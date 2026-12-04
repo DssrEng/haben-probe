@@ -1,5 +1,16 @@
-import { formatDecimal, type BasisPoints } from "@haben/core";
-import { type Basis, gefuellt, type PositionState, saetzeDerPositionen, type SteuerLautBeleg, wechsleBasis } from "./-beleg-positionen.ts";
+import { formatDecimal, type BasisPoints, type Cents } from "@haben/core";
+import {
+  type Basis,
+  gefuellt,
+  neuePosition,
+  type PositionState,
+  restPosition,
+  restSteuerAusgleich,
+  restZumBeleg,
+  saetzeDerPositionen,
+  type SteuerLautBeleg,
+  wechsleBasis,
+} from "./-beleg-positionen.ts";
 
 /*
  * Steuer laut Beleg, die Haben selbst festhält (#1975): Beim Umschalten brutto ↔ netto bliebe die Steuer je Satz nicht immer
@@ -29,3 +40,37 @@ export function ohneSaetze(steuerLautBeleg: SteuerLautBeleg, saetze: readonly Ba
 
 /** Die Sätze, deren Summe sich ändert, wenn die Positionen wegfallen; eine leere Zeile zählt nicht und ändert nichts */
 export const saetzeDerEntfernten = (entfernt: readonly PositionState[]): BasisPoints[] => gefuellt(entfernt).map((p) => p.taxRate);
+
+/**
+ * Ergänzt die Position für den Rest zum Gesamt laut Beleg: Eine automatisch festgehaltene Steuer desselben Satzes wird
+ * vorab freigegeben, damit sie nicht als feste Rechnungssteuer den ganzen Rest ins Netto schiebt; eine von Hand eingetragene
+ * Steuer laut Beleg bleibt. Geht der Rest netto nicht auf den Cent auf, hält Haben die neue Steuer des Satzes fest.
+ */
+export function restErgaenzen(
+  positionen: readonly PositionState[],
+  steuerLautBeleg: SteuerLautBeleg,
+  gehalten: ReadonlySet<BasisPoints>,
+  gesamt: string,
+  rest: Cents,
+  basis: Basis,
+  reverseCharge: boolean,
+): { neu: PositionState; steuer: SteuerLautBeleg; freigegeben: BasisPoints | null; neuGehalten: BasisPoints | null } {
+  const zielSatz = neuePosition(positionen, 1900).taxRate;
+  const freigegeben = gehalten.has(zielSatz) ? zielSatz : null;
+  const basisSteuer = freigegeben !== null ? ohneSaetze(steuerLautBeleg, [freigegeben]) : steuerLautBeleg;
+  const fest = (taxRate: BasisPoints) => reverseCharge || Boolean(basisSteuer[taxRate]?.trim());
+  const effektiverRest = freigegeben !== null ? (restZumBeleg(saetzeDerPositionen(positionen, basisSteuer, basis), gesamt, reverseCharge) ?? rest) : rest;
+  const neu = restPosition(positionen, 1900, effektiverRest, basis, fest);
+  // Geht der Rest netto nicht auf den Cent auf, hält Haben die Steuer des Satzes so fest, dass er aufgeht
+  const ausgleich = fest(neu.taxRate) ? 0 : restSteuerAusgleich(positionen, neu, effektiverRest, basisSteuer, basis);
+  const satz = saetzeDerPositionen([...positionen, neu], basisSteuer, basis)?.find((s) => s.taxRate === neu.taxRate);
+  if (ausgleich !== 0 && satz) {
+    return {
+      neu,
+      steuer: { ...basisSteuer, [neu.taxRate]: formatDecimal(satz.tax + ausgleich) },
+      freigegeben,
+      neuGehalten: neu.taxRate,
+    };
+  }
+  return { neu, steuer: basisSteuer, freigegeben, neuGehalten: null };
+}

@@ -1,9 +1,21 @@
-import { averageRateLabel, distribute, formatDecimal, formatEuro, formatTaxRate, isCustomRate, parseEuro, type BasisPoints, type Cents } from "@haben/core";
+import {
+  averageRateLabel,
+  distribute,
+  formatDecimal,
+  formatEuro,
+  formatTaxRate,
+  isCustomRate,
+  MAX_BELEG_POSITIONEN,
+  parseEuro,
+  type BasisPoints,
+  type Cents,
+} from "@haben/core";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
 import { VorsteuerAnteil, zeilenAnteil } from "../../../components/VorsteuerAnteil.tsx";
 import { averageRateConfirmed, pendingRates, taxRateDate, taxRateFieldError } from "../../../lib/tax-rate-field.ts";
-import { gesamtLautBeleg, restFehlt, restPosition, restSteuerAusgleich, saetzeDerPositionen } from "./-beleg-positionen.ts";
+import { gesamtLautBeleg, istAnteil, restFehlt } from "./-beleg-positionen.ts";
+import { restErgaenzen } from "./-beleg-steuer-gehalten.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -205,23 +217,26 @@ function RestBox({ f }: { f: DocumentFormState }) {
         <br />
         {error("rest") ? "Erst wenn die Positionen das Gesamt ergeben, bucht Haben." : "Beim Buchen hält Haben hier an."}
       </span>
-      {fehlt && !readOnly && (
+      {fehlt && !readOnly && f.positionen.filter((p) => !istAnteil(p)).length < MAX_BELEG_POSITIONEN && (
         <button
           type="button"
           className="btn btn-sm"
           onClick={() => {
-            const fest = (taxRate: number) => Boolean(f.reverseCharge) || Boolean(f.steuerLautBeleg[taxRate]?.trim());
             const basis = f.reverseCharge ? "netto" : f.basis;
-            const neu = restPosition(f.positionen, 1900, rest, basis, fest);
-            // Geht der Rest netto nicht auf den Cent auf, hält Haben die Steuer des Satzes so fest, dass er aufgeht
-            const ausgleich = fest(neu.taxRate) ? 0 : restSteuerAusgleich(f.positionen, neu, rest, f.steuerLautBeleg, basis);
-            const satz = saetzeDerPositionen([...f.positionen, neu], f.steuerLautBeleg, basis)?.find((s) => s.taxRate === neu.taxRate);
+            const { neu, steuer, freigegeben, neuGehalten } = restErgaenzen(
+              f.positionen,
+              f.steuerLautBeleg,
+              f.steuerGehalten.current,
+              gesamt,
+              rest,
+              basis,
+              Boolean(f.reverseCharge),
+            );
             flushSync(() => {
               f.setPositionen((prev) => [...prev, neu]);
-              if (ausgleich !== 0 && satz) {
-                f.steuerGehalten.current.add(neu.taxRate);
-                f.setSteuerLautBeleg((prev) => ({ ...prev, [neu.taxRate]: formatDecimal(satz.tax + ausgleich) }));
-              }
+              if (freigegeben !== null) f.steuerGehalten.current.delete(freigegeben);
+              if (neuGehalten !== null) f.steuerGehalten.current.add(neuGehalten);
+              if (freigegeben !== null || neuGehalten !== null) f.setSteuerLautBeleg(steuer);
             });
             f.setDirty(true);
             // Der Knopf verschwindet mit dem Rest; der Fokus geht in den Betrag der neuen Position (WCAG 2.4.3)

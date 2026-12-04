@@ -18,6 +18,7 @@ import {
   inBasisPoints,
   inCents,
   inProzent,
+  MAX_BELEG_POSITIONEN,
   teilleistungenProblem,
 } from "@haben/core";
 import { readEInvoice } from "@haben/dokumente";
@@ -184,7 +185,7 @@ const documentFields = z.object({
     .max(4)
     .refine((rows) => new Set(rows.map((r) => r.taxRate)).size === rows.length, "Jeder Steuersatz nur einmal"),
   /** Aufteilung auf mehrere Kategorien im bisherigen Formular (#271); leer = die Kategorie oben gilt für den ganzen Beleg */
-  splits: z.array(splitInputSchema).max(50).default([]),
+  splits: z.array(splitInputSchema).max(MAX_BELEG_POSITIONEN).default([]),
   /**
    * Positionen des Belegs (#1975): Kategorie, Beschreibung, Netto in Belegwährung, Satz und eigenes Konto. Die Beträge je
    * Satz folgen daraus; `amounts` nennt dann nur noch je Satz die Steuer laut Rechnung (falls abweichend), den
