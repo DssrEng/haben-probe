@@ -352,6 +352,7 @@ Grenzen:
 - Ausgangsrechnungen, Kassenbuch, Direktbuchung und Dauerbelege bleiben bei 19, 7 und 0 %.
 - Vor dem 1. Juli 2020 bietet Haben 19 %, 7 % und 0 % an, auch für Jahre mit anderen Sätzen. Ausgangsrechnungen, Dauerbelege und Importe richten sich noch nicht nach dem Tag der Leistung ([#2171](https://github.com/Speicherstadt/haben/issues/2171)).
 
+<a id="auf-mehrere-kategorien-aufteilen"></a>
 ## Mehrere Kategorien auf einem Beleg
 
 Stehen auf einer Rechnung Dinge, die auf verschiedene Konten gehören, etwa Handelsware, Softwarelizenzen und Bürobedarf, bekommt jeder Teil eine Position mit seiner Kategorie. Der Beleg bleibt einer, mit einer Datei, einem offenen Posten und einer Zahlung. Bis zu 50 Positionen; mehrere mit derselben Kategorie und demselben Satz sind erlaubt. Ein [eigenes Konto](buchhaltung.md#eigene-konten) wählst du in der Auswahl der Kategorie.
