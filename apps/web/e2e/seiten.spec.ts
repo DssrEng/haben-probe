@@ -540,8 +540,8 @@ test("Rechnungsliste: Eine Nummer mit 36 Zeichen bricht in ihrer Spalte um (#246
   }
 });
 
-/* #2465: Ab 1101 px steht „Letzte Rechnungen“ neben „Letzte Voranmeldungen“ (2fr von .grid-main, Seitenleiste offen) und ist
-   dort schmaler als am Handy. Eine Nummer mit 16 Zeichen darf nicht in einzelne Zeichen zerfallen */
+/* #2465: Ab 1101 px steht „Letzte Rechnungen“ neben „Letzte Voranmeldungen“ (2fr von .grid-main, Seitenleiste offen); bei
+   1101 px ist die Liste schmaler als am Handy (267 gegen 301 px). Eine Nummer mit 16 Zeichen darf nicht in einzelne Zeichen zerfallen */
 test("Übersicht: Neben „Letzte Voranmeldungen“ bleibt eine Rechnungsnummer lesbar (#2465)", async ({ page }) => {
   for (const width of [1101, 1200, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -561,6 +561,53 @@ test("Übersicht: Neben „Letzte Voranmeldungen“ bleibt eine Rechnungsnummer 
       };
     });
     expect(befund.zeilen, `${width} px: RE_202612_000006 in höchstens zwei Zeilen (Spalte ${befund.breite} px)`).toBeLessThanOrEqual(2);
+  }
+});
+
+/* #2465: In der zweizeiligen Ansicht (Handy, neben „Letzte Voranmeldungen“) steht der Status rechts unter dem Betrag. Eine lange
+   Auskunft endet dort mit „…“, statt Nummer und Kunde zusammenzudrücken. Nummer, Wort und Auskunft (wie in InvoiceStatus) werden
+   nur im Browser gesetzt */
+test("Übersicht: Eine lange Auskunft im Status drückt Nummer und Kunde nicht zusammen (#2465)", async ({ page }) => {
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1101, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+    expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
+    const probleme = await zeilen.evaluateAll((rows: HTMLElement[]) => {
+      const faelle = [
+        ["status status-neutral", "Ausgebucht", "als Forderungsausfall"],
+        ["status status-warn status-urgent", "Überfällig", "seit 40 Tagen, 1.234,56 € offen"],
+      ] as const;
+      return faelle.flatMap(([klasse, wort, auskunft], i) => {
+        const row = rows[i]!;
+        row.children[0]!.textContent = "RE_202612_000006";
+        const status = row.querySelector<HTMLElement>(".status")!;
+        status.className = klasse;
+        status.querySelector(".status-text")!.textContent = wort;
+        let detail = status.querySelector(".status-detail");
+        if (!detail) {
+          detail = document.createElement("span");
+          detail.className = "status-detail";
+          status.append(detail);
+        }
+        detail.textContent = auskunft;
+        const range = document.createRange();
+        range.selectNodeContents(row.children[0]!);
+        const zeilenDerNummer = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        const kunde = row.children[1]!.getBoundingClientRect();
+        const box = status.getBoundingClientRect();
+        const out: string[] = [];
+        if (zeilenDerNummer > 2) out.push(`${wort}: RE_202612_000006 in ${zeilenDerNummer} Zeilen`);
+        if (kunde.width < 79) out.push(`${wort}: Kunde nur ${Math.round(kunde.width)} px breit`);
+        if (box.left < kunde.right - 1 && box.top < kunde.bottom - 1 && kunde.top < box.bottom - 1) out.push(`${wort}: Status überdeckt den Kunden`);
+        return out;
+      });
+    });
+    expect(probleme, `${viewport.width} px: Nummer in höchstens zwei Zeilen, Kunde mindestens 5rem, nichts überdeckt`).toEqual([]);
   }
 });
 
