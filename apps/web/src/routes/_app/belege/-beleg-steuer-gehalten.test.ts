@@ -1,12 +1,32 @@
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { aenderePosition, neuePosition, positionenFuerSpeichern, saetzeDerPositionen, wechsleBasis } from "./-beleg-positionen.ts";
+import { aenderePosition, beruehrteSaetze, neuePosition, positionenFuerSpeichern, type PositionState, saetzeDerPositionen, type SteuerLautBeleg, wechsleBasis } from "./-beleg-positionen.ts";
 import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
+import { BelegSummen } from "./-beleg-summen.tsx";
+import type { Detail } from "./-beleg-vorschau.tsx";
+import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 /** Zwei Positionen zu 7 %, brutto eingegeben: 119,00 € und 107,00 € */
 function zweiZuSieben() {
   const erste = aenderePosition({ ...neuePosition([], 700), category: "buero" }, { betrag: "119,00" }, "brutto");
   const zweite = aenderePosition(neuePosition([erste], 700), { betrag: "107,00" }, "brutto");
   return [erste, zweite];
+}
+
+/** Sucht im React-Baum (inkl. Funktionskomponenten ohne Hooks) einen Knopf mit diesem Text */
+function findeKnopf(node: ReactNode, label: string): ReactElement<{ onClick?: () => void }> | null {
+  if (!node || typeof node !== "object") return null;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const hit = findeKnopf(child, label);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(node)) return null;
+  if (typeof node.type === "function") return findeKnopf((node.type as (props: unknown) => ReactNode)(node.props), label);
+  if (node.type === "button" && node.props.children === label) return node;
+  return findeKnopf(node.props.children, label);
 }
 
 describe("Festgehaltene Steuer beim Umschalten brutto ↔ netto (#1975)", () => {
@@ -37,6 +57,69 @@ describe("Festgehaltene Steuer beim Umschalten brutto ↔ netto (#1975)", () => 
 
   it("ohneSaetze lässt die anderen Sätze stehen", () => {
     expect(ohneSaetze({ 700: "1,00", 1900: "2,00" }, [700])).toEqual({ 1900: "2,00" });
+  });
+
+  it("Review #2463: „Rest als Position“ gibt eine automatisch festgehaltene Steuer frei statt den ganzen Rest als Netto zu buchen", () => {
+    const [erste] = zweiZuSieben();
+    const { positionen: start, halten } = basisWechseln([erste!], {}, "brutto", "netto");
+    // 119,00 € brutto zu 7 % → 111,21 € netto, Haben hält 7,79 € fest
+    expect(halten).toEqual({ 700: "7,79" });
+    let positionen: PositionState[] = start;
+    let steuerLautBeleg: SteuerLautBeleg = { ...halten };
+    const steuerGehalten = { current: new Set([700]) };
+    const saetze = saetzeDerPositionen(positionen, steuerLautBeleg, "netto")!;
+    const f = {
+      positionen,
+      setPositionen: (up: PositionState[] | ((prev: PositionState[]) => PositionState[])) => {
+        positionen = typeof up === "function" ? up(positionen) : up;
+      },
+      steuerLautBeleg,
+      setSteuerLautBeleg: (up: SteuerLautBeleg | ((prev: SteuerLautBeleg) => SteuerLautBeleg)) => {
+        steuerLautBeleg = typeof up === "function" ? up(steuerLautBeleg) : up;
+      },
+      steuerGehalten,
+      basis: "netto",
+      reverseCharge: null,
+      gesamt: "226,00",
+      setGesamt: () => {},
+      rest: 10_700,
+      saetze,
+      gross: 11_900,
+      euroGross: 11_900,
+      foreign: false,
+      currencyCode: "EUR",
+      readOnly: false,
+      locked: false,
+      setDirty: () => {},
+      error: () => undefined,
+      documentDate: "2026-09-15",
+      serviceFrom: "",
+      serviceTo: "",
+      averageTaxRateApplies: false,
+      setAverageTaxRateApplies: () => {},
+      touch: () => () => {},
+      parsed: saetze,
+    } as unknown as DocumentFormState;
+    const data = { lautBeleg: null, issues: [] } as unknown as Detail;
+    const knopf = findeKnopf(BelegSummen({ f, data }), "Rest als Position");
+    expect(knopf).not.toBeNull();
+    const vorherDoc = globalThis.document;
+    globalThis.document = { getElementById: () => null } as unknown as Document;
+    try {
+      knopf!.props.onClick!();
+    } finally {
+      globalThis.document = vorherDoc;
+    }
+    const [danach] = saetzeDerPositionen(positionen, steuerLautBeleg, "netto")!;
+    // 226,00 € brutto zu 7 % sind 211,21 € netto + 14,79 € Steuer (oder 211,22 + 14,78), nicht 218,21 € netto + 7,79 € Steuer
+    expect(danach!.net + danach!.tax).toBe(22_600);
+    expect(danach!.tax).toBeGreaterThanOrEqual(1_478);
+    expect(danach!.tax).toBeLessThanOrEqual(1_479);
+  });
+
+  it("Review #2463: Wechsel auf Privatentnahme gibt eine festgehaltene Steuer des Satzes frei", () => {
+    const [erste] = zweiZuSieben();
+    expect(beruehrteSaetze(erste, { category: "privatentnahme" })).toEqual([700]);
   });
 });
 

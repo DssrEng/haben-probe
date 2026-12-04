@@ -367,4 +367,92 @@ describe("Ansage nach dem Verschieben (TDD-Review #2463)", () => {
     const neu = restPosition([], 1900, -5_950, "brutto", () => false);
     expect([neu.betrag, neu.net]).toEqual(["-59,50", -5_000]);
   });
+
+  it("Review #2463: Satzwechsel im Brutto-Modus behält das Brutto der Unterzeile wie an der Position", () => {
+    const geladen = positionenAusDetail(
+      [
+        { category: "telefon", ownAccountId: null, description: "Handy", taxRate: 1900, net: 8_403, tax: 1_597, originalNet: null },
+        { category: "privatentnahme", ownAccountId: null, description: "privat", taxRate: 1900, net: 1_681, tax: 319, originalNet: null, parentId: 1 },
+      ],
+      [],
+      false,
+      "brutto",
+    );
+    const geaendert = aenderePositionen(geladen, geladen[0]!.key, { taxRate: 700 }, "brutto");
+    // Brutto 100,00 € und 20,00 € bleiben beim Wechsel auf 7 % stehen (Summe weiter 120,00 €)
+    expect(geaendert.map((p) => p.betrag)).toEqual(["100,00", "20,00"]);
+    expect(geaendert[1]!.net).toBe(1_869);
+  });
+
+  it("Review #2463: bei 50 Positionen fehlt „Position hinzufügen“ und „Rest als Position“, stattdessen steht die Grenze (DESIGN.md)", async () => {
+    const { vi } = await import("vitest");
+    vi.doMock("../../../lib/use-sortable-list.tsx", () => ({
+      useSortableList: ({ items }: { items: { key: number }[] }) => ({
+        blocks: items.map((item, i) => ({ id: String(item.key), start: i, length: 1 })),
+        move: () => {},
+        announcement: "",
+      }),
+      SortableList: ({ children }: { children: unknown }) => children,
+      SortableBlock: ({ children }: { children: (griff: unknown) => unknown }) => children({ ref: () => {} }),
+    }));
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { Positionen } = await import("./-beleg-positionen-tabelle.tsx");
+    const render = (anzahl: number) => {
+      const positionen = Array.from({ length: anzahl }, () => aenderePosition({ ...neuePosition([], 1900), category: "buero" }, { betrag: "1,19" }, "brutto"));
+      const saetze = saetzeDerPositionen(positionen, {}, "brutto")!;
+      const f = {
+        fieldsDisabled: false,
+        reverseCharge: null,
+        basis: "brutto",
+        chooseBasis: () => {},
+        category: "buero",
+        readOnly: false,
+        locked: false,
+        positionen,
+        setPositionen: () => {},
+        setDirty: () => {},
+        updatePosition: () => {},
+        removePositionen: () => {},
+        steuerLautBeleg: {},
+        setSteuerLautBeleg: () => {},
+        steuerGehalten: { current: new Set<number>() },
+        gesamt: "100,00",
+        setGesamt: () => {},
+        rest: 10_000 - anzahl * 119,
+        saetze,
+        gross: anzahl * 119,
+        euroGross: anzahl * 119,
+        foreign: false,
+        currencyCode: "EUR",
+        error: () => undefined,
+        documentDate: "2026-09-15",
+        serviceFrom: "",
+        serviceTo: "",
+        averageTaxRateApplies: false,
+        setAverageTaxRateApplies: () => {},
+        touch: () => () => {},
+        parsed: saetze,
+      } as unknown as Parameters<typeof Positionen>[0]["f"];
+      const data = {
+        categories: [{ value: "buero", label: "Bürobedarf (4930)" }],
+        entnahme: null,
+        ownAccounts: [],
+        kostenstellen: [],
+        lautBeleg: null,
+        issues: [],
+        cancellation: null,
+        cancellationIssues: [],
+      } as unknown as Parameters<typeof Positionen>[0]["data"];
+      return renderToStaticMarkup(createElement(Positionen, { f, data }));
+    };
+    const voll = render(50);
+    expect(voll).not.toContain("Position hinzufügen");
+    expect(voll).not.toContain("Rest als Position");
+    expect(voll).toContain("Höchstens 50 Positionen.");
+    const darunter = render(49);
+    expect(darunter).toContain("Position hinzufügen");
+    expect(darunter).toContain("Rest als Position");
+    expect(darunter).not.toContain("Höchstens 50 Positionen.");
+  });
 });
