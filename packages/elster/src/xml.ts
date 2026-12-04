@@ -213,21 +213,27 @@ export function ustvaNutzdaten(input: UstvaNutzdatenInput): string[] {
 
   // Kennzahlen in aufsteigender Reihenfolge, wie im Schema
   const kennzahlen: string[] = [];
+  // Steuerbeträge in der Voranmeldung mit Punkt ("17.35"), anders als in den Jahreserklärungen
+  const steuerbetrag = (cents: Cents) => elsterDecimal(cents).replace(",", ".");
   const base = (kz: string, cents: Cents | undefined) => {
     if (cents !== undefined && Math.trunc(cents / 100) !== 0) kennzahlen.push(element(`Kz${kz}`, wholeEuros(cents)));
   };
-  if (input.berichtigt) kennzahlen.push(element("Kz10", "1"));
-  // Steuerbeträge in der Voranmeldung mit Punkt ("17.35"), anders als in den Jahreserklärungen
   const tax = (kz: string, cents: Cents | undefined) => {
-    if (cents !== undefined && cents !== 0) kennzahlen.push(element(`Kz${kz}`, elsterDecimal(cents).replace(",", ".")));
+    if (cents !== undefined && cents !== 0) kennzahlen.push(element(`Kz${kz}`, steuerbetrag(cents)));
   };
+  // § 13b: Bemessungsgrundlage und Steuer nur gemeinsam, das fehlende Feld mit 0, etwa bei Netto unter 1 € und Steuer ab
+  // 1 Cent. Sonst lehnt ERiC ab: „Die Felder … Kz46 … und … Kz47 … sind gemeinsam einzugeben“, ebenso Kz 84 und 85 (#2456)
+  const paar = (kzBase: string, baseCents: Cents | undefined, kzTax: string, taxCents: Cents | undefined) => {
+    if (Math.trunc((baseCents ?? 0) / 100) === 0 && !taxCents) return;
+    kennzahlen.push(element(`Kz${kzBase}`, wholeEuros(baseCents ?? 0)), element(`Kz${kzTax}`, steuerbetrag(taxCents ?? 0)));
+  };
+  if (input.berichtigt) kennzahlen.push(element("Kz10", "1"));
   base("21", figures.kz21);
   tax("39", figures.kz39);
   base("41", figures.kz41);
   base("43", figures.kz43);
   base("45", figures.kz45);
-  base("46", figures.kz46);
-  tax("47", figures.kz47);
+  paar("46", figures.kz46, "47", figures.kz47);
   base("48", figures.kz48);
   base("50", figures.kz50);
   base("60", figures.kz60);
@@ -236,9 +242,8 @@ export function ustvaNutzdaten(input: UstvaNutzdatenInput): string[] {
   tax("66", figures.kz66);
   tax("67", figures.kz67);
   base("81", figures.kz81);
-  kennzahlen.push(element("Kz83", elsterDecimal(figures.kz83).replace(",", ".")));
-  base("84", figures.kz84);
-  tax("85", figures.kz85);
+  kennzahlen.push(element("Kz83", steuerbetrag(figures.kz83)));
+  paar("84", figures.kz84, "85", figures.kz85);
   base("86", figures.kz86);
   base("89", figures.kz89);
   base("93", figures.kz93);
