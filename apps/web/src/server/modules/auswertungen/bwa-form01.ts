@@ -77,7 +77,8 @@ interface AnlagenSaldo extends KontoSaldo {
 
 /**
  * Die Beträge der Anlagen auf ihren Konten: die regelmäßige AfA anteilig, gebucht wie im Journal, sonst laut Plan, dazu ohne
- * Buchung der Restbuchwert am Abgangstag. Privatnutzung und Entnahme gibt es nur im Einzelunternehmen (Form 43).
+ * Buchung der Restbuchwert am Abgangstag. Sonder-AfA, Privatnutzung und Entnahme gibt es nur im Einzelunternehmen (Form 43):
+ * GmbH und UG rechnen handelsrechtlich (assets-bwa.ts).
  */
 async function anlagenSalden(anlagen: readonly BwaAnlagenJahr[], q: Db | Tx): Promise<AnlagenSaldo[]> {
   const kontenrahmen = (await loadCompany(q)).kontenrahmen;
@@ -102,9 +103,7 @@ async function anlagenSalden(anlagen: readonly BwaAnlagenJahr[], q: Db | Tx): Pr
             ? depreciationAccount(a.kind, a.method, kontenrahmen)
             : zeile === "restbuchwert"
               ? restbuchwertKonto(kontenrahmen, null, saldo)
-              : zeile === "sonderAfa"
-                ? ASSET_ACCOUNTS[kontenrahmen][a.kind === "kfz" ? "sonderAfaKfz" : "sonderAfa"]
-                : null;
+              : null;
         return konto ? [{ kontenrahmen, konto, account: konto, saldo, datum, anlage: { id: a.id, name: a.name } }] : [];
       }),
     ),

@@ -73,11 +73,7 @@ function art({ betrag, vergleich, anzahl, anzahlVergleich }: Pick<WarumTeil, "be
 export function zerlegeAbweichung(posten: readonly WarumPosten[], zeitraum: Zeitraum, vergleich: Zeitraum, { hoechstens = Infinity } = {}): Warum {
   const zaehlen = posten.filter((p) => imZeitraum(zeitraum, p.datum) || imZeitraum(vergleich, p.datum));
   const gruppen = lieferantGruppen(
-    zaehlen.map(({ kontakt }) =>
-      kontakt.anlageId
-        ? { kontaktId: null, ustIds: [], namen: [] }
-        : { kontaktId: kontakt.id, ustIds: kontakt.ustIds ?? [], namen: [kontakt.name, ...(kontakt.namen ?? [])] },
-    ),
+    zaehlen.map(({ kontakt }) => ({ kontaktId: kontakt.id, ustIds: kontakt.ustIds ?? [], namen: [kontakt.name, ...(kontakt.namen ?? [])] })),
   );
   const je = new Map<string, Omit<WarumTeil, "art" | "differenz" | "jeVorgang" | "jeVorgangVergleich"> & { datum: string }>();
   zaehlen.forEach((p, i) => {

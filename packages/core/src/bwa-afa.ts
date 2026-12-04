@@ -91,7 +91,7 @@ export function afaMonate(
   else if (a.method === "sammelposten") bis = dezember;
   else if (a.method === "elektro") bis = Math.min(dezember, abgang);
   else bis = Math.min(dezember, abgang, Math.max(start, monthIndex(a.acquisitionDate) + (a.usefulLifeMonths ?? 1) - 1));
-  return von > dezember ? [von, von - 1] : [von, Math.max(von, bis)];
+  return von > dezember ? [von, von - 1] : [von, bis];
 }
 
 /** Verteilt einen Betrag gleichmäßig auf n Teile, gerundet auf die Summe: Zusammen ergeben sie genau den Betrag */
@@ -126,7 +126,8 @@ export function anlagenPosten(a: BwaAnlagenJahr, gebuchteAfa: Cents = 0): BwaAnl
   add(buchungstag, zeile, jahresAfa - anteile.reduce((s, b) => s + b, 0));
   if (a.gebucht) return posten;
   add(buchungstag, "sonderAfa", a.sonderAfa);
-  if (a.disposalDate && jahrVon(a.disposalDate) === a.jahr) {
+  // Außerhalb des Abgangsjahres sind Restbuchwert und Entnahme 0 bzw. null
+  if (a.disposalDate) {
     add(a.disposalDate, "restbuchwert", a.restbuchwert);
     add(a.disposalDate, "anlagenabgang", a.entnahme?.wert ?? 0);
     add(a.disposalDate, "ustEntnahmen", a.entnahme?.ust ?? 0);
@@ -189,7 +190,7 @@ export function mitAnlagenverzeichnis(posten: readonly BwaEuerPosten[], anlagen:
 export function afaAnteiligIn(anlagen: readonly BwaAnlagenJahr[], zeitraum: Zeitraum): boolean {
   return anlagen.some((a) => {
     const [von, bis] = afaMonate(a);
-    if (bis < von || a.afaOhneHerabsetzung === 0) return false;
+    if (a.afaOhneHerabsetzung === 0) return false;
     return `${monatsDatum(von, null).slice(0, 8)}01` <= zeitraum.bis && monatsDatum(bis, null) >= zeitraum.von;
   });
 }

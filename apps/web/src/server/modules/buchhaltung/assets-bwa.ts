@@ -28,7 +28,6 @@ export async function anlagenFuerBwa(jahre: readonly number[], q: Db | Tx = db):
       const privat = privateUseForYear(asset, jahr, kleinunternehmer);
       const entnahme = withdrawalForYear(asset, jahr, kleinunternehmer);
       const istGebucht = gebucht.get(asset.id)?.includes(jahr) ?? false;
-      if (!row && !ohne && !privat?.months.length && !entnahme && !istGebucht) continue;
       ergebnis.push({
         id: asset.id,
         name: asset.name,
