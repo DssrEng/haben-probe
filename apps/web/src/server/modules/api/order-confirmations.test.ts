@@ -154,6 +154,21 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     expect(await number.json()).toMatchObject({ number: "AB-2027-002", gross: 11900 });
   });
 
+  it("rechnet Positions- und Gesamtrabatt aus der Anfrage ein", async () => {
+    const input = {
+      externalSource: "testshop",
+      externalId: "TEST-004",
+      contactId,
+      issueDate: "2029-01-01",
+      lines: [{ ...lines[0]!, discount: { kind: "prozent", value: 1000 } }],
+      discount: { kind: "betrag", value: 500 },
+    };
+    const created = await call("POST", path, input);
+    expect(created.status).toBe(201);
+    // 50,00 € minus 10 % minus 5,00 € = 40,00 € netto, 19 % USt
+    expect(await created.json()).toMatchObject({ net: 4000, gross: 4760 });
+  });
+
   it("übernimmt Lieferanschrift (#913) und gegliederte Nummern (#2259) des Angebots", async () => {
     const lager = { name: "Belegtest Lager", strasse: "Prüfweg 3", plz: "00003", ort: "Testort", land: "DE" };
     const draft = await rechnungen.createQuoteDraft(actor, {

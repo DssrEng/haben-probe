@@ -8,6 +8,7 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigungen festschreiben (Postgre
   const line = { description: "Bausatz Alpha", quantity: 2000, unit: "Stk." as const, unitPrice: 2500, taxRate: 1900 as const };
   let sql: postgres.Sql;
   let contactId: string;
+  let supplierId: string;
   let rechnungen: typeof import("./index.ts");
 
   beforeAll(async () => {
@@ -20,6 +21,16 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigungen festschreiben (Postgre
       values (1, 'Belegtest Alpha', 'Prüfweg 1', '00001', 'Testort', 'firma@example.test', '123/456/78901', 'BY',
               'DE36000000000000000000', 'TESTDE00XXX', 'Testbank')`;
     contactId = (await createContact(actor, { ...CONTACT_DEFAULTS, name: "Belegtest Beta", strasse: "Prüfweg 2", plz: "00002", ort: "Testort" })).id;
+    const supplier = {
+      ...CONTACT_DEFAULTS,
+      isCustomer: false,
+      isSupplier: true,
+      name: "Belegtest Lieferant",
+      strasse: "Prüfweg 4",
+      plz: "00004",
+      ort: "Testort",
+    };
+    supplierId = (await createContact(actor, supplier)).id;
   }, 30_000);
 
   afterAll(async () => {
@@ -118,6 +129,73 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigungen festschreiben (Postgre
     await expect(festschreiben(direct("2035-01-01", { lines: [{ ...line, unitPrice: -2500 }] }))).rejects.toThrow("Die Auftragssumme darf nicht negativ sein.");
     await expect(festschreiben(direct("2035-01-01", { lines: [{ ...line, unit: "Fass" }] }))).rejects.toThrow(/^Unbekannte Einheit „Fass“/);
     expect((await festschreiben(direct("2035-01-01"))).confirmation.number).toBe("AB-2035-001");
+  });
+
+  it("rechnet Positions- und Gesamtrabatt der direkten Bestätigung ein und speichert beide im Beleg", async () => {
+    const { confirmation } = await festschreiben(
+      direct("2037-01-01", { lines: [{ ...line, discount: { kind: "prozent", value: 1000 } }], discount: { kind: "betrag", value: 500 } }),
+    );
+    // 2 × 25,00 € = 50,00 €, minus 10 % = 45,00 €, minus 5,00 € = 40,00 € netto, 19 % USt 7,60 €
+    expect({ net: confirmation.net, gross: confirmation.gross }).toEqual({ net: 4000, gross: 4760 });
+    const [row] = await sql`select document from order_confirmations where id = ${confirmation.id}`;
+    expect(row!.document.lines[0].discount).toEqual({ kind: "prozent", value: 1000 });
+    expect(row!.document.discount).toEqual({ kind: "betrag", value: 500 });
+  });
+
+  it("weist einen Rabatt über der Position oder der Summe ab, auch wenn die Summe positiv bleibt", async () => {
+    const zweite = { ...line, description: "Bausatz Beta" };
+    await expect(festschreiben(direct("2037-02-01", { lines: [{ ...line, discount: { kind: "betrag", value: 5001 } }, zweite] }))).rejects.toThrow(
+      "Position 1: Der Rabatt ist höher als die Position.",
+    );
+    await expect(festschreiben(direct("2037-02-01", { discount: { kind: "betrag", value: 5001 } }))).rejects.toThrow(
+      "Der Gesamtrabatt ist höher als die Summe der Positionen.",
+    );
+  });
+
+  it("weist einen Leistungszeitraum ab, der vor seinem Beginn endet", async () => {
+    await expect(festschreiben(direct("2037-03-01", { serviceFrom: "2037-03-10", serviceTo: "2037-03-09" }))).rejects.toThrow(
+      "Der Leistungszeitraum endet vor seinem Beginn.",
+    );
+  });
+
+  it("weist Zeilenbeträge über 20 Mio. EUR ab", async () => {
+    // 1 × 20.000.000,01 €; die Grenze zählt die Beträge ohne Vorzeichen
+    await expect(festschreiben(direct("2037-04-01", { lines: [{ ...line, quantity: 1000, unitPrice: 2_000_000_001 }] }))).rejects.toThrow(
+      /^Die Zeilenbeträge dürfen zusammen höchstens 20\.000\.000,00/,
+    );
+  });
+
+  it("bestätigt nur Kunden, keine reinen Lieferanten", async () => {
+    await expect(festschreiben({ ...direct("2037-05-01"), contactId: supplierId })).rejects.toThrow("„Belegtest Lieferant“ ist kein Kunde.");
+  });
+
+  it("nimmt ohne Angabe die Kleinunternehmerregelung der Firma", async () => {
+    await sql`update company set kleinunternehmer = true where id = 1`;
+    try {
+      const { confirmation } = await festschreiben(direct("2037-06-01", { lines: [{ ...line, taxRate: 0 }] }));
+      const [row] = await sql`select document ->> 'taxTreatment' as treatment from order_confirmations where id = ${confirmation.id}`;
+      expect(row!.treatment).toBe("kleinunternehmer");
+      expect(confirmation.gross).toBe(confirmation.net);
+    } finally {
+      await sql`update company set kleinunternehmer = false where id = 1`;
+    }
+  });
+
+  it("findet in der Liste nach Nummer, Kunde und Bestellnummer", async () => {
+    const { createContact } = await import("../stammdaten/index.ts");
+    const { CONTACT_DEFAULTS } = await import("../api/schemas.ts");
+    const delta = (await createContact(actor, { ...CONTACT_DEFAULTS, name: "Belegtest Delta", strasse: "Prüfweg 5", plz: "00005", ort: "Testort" })).id;
+    const byNumber = (await festschreiben(direct("2041-01-01"))).confirmation;
+    const byCustomer = (await festschreiben({ ...direct("2041-01-02"), contactId: delta })).confirmation;
+    const reference = { externalSource: "testshop", externalId: "SHOP-4711" };
+    const byOrder = (
+      await rechnungen.createOrderConfirmation(actor, rechnungen.orderConfirmationInputSchema.parse(direct("2041-01-03")), "2041-01-03", { reference })
+    ).confirmation;
+    const ids = async (search: string) => (await rechnungen.listOrderConfirmations({ limit: 50, offset: 0, search })).data.map((row) => row.id);
+    expect(await ids("ab-2041-001")).toEqual([byNumber.id]);
+    expect(await ids("belegtest delta")).toEqual([byCustomer.id]);
+    expect(await ids("shop-4711")).toEqual([byOrder.id]);
+    expect(await ids("gibt-es-nicht")).toEqual([]);
   });
 
   it("nennt das PDF einer englischen Bestätigung auf Englisch", async () => {
