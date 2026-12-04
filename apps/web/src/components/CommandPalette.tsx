@@ -91,7 +91,7 @@ function useShortcutKey(open: boolean, openerRef: RefObject<HTMLElement | null>,
   }, [open, openerRef, onOpen, onClose]);
 }
 
-function navigatePaletteItem(router: ReturnType<typeof useRouter>, item: Exclude<PaletteItem, { kind: "befehl" }>) {
+function navigatePaletteItem(router: ReturnType<typeof useRouter>, item: Exclude<PaletteItem, { kind: "command" }>) {
   if (item.kind === "page") {
     if (item.page.externalUrl) window.open(item.page.externalUrl, "_blank", "noopener,noreferrer");
     else if (item.page.settingsArea) void router.navigate({ to: "/einstellungen", search: { bereich: item.page.settingsArea } });
@@ -116,7 +116,7 @@ function selectPaletteItem(
   closePalette: (restoreFocus: boolean) => void,
   onNavigate: (() => void) | undefined,
 ) {
-  if (item.kind === "befehl") {
+  if (item.kind === "command") {
     closePalette(true);
     zeigeTastenkuerzel();
     return;

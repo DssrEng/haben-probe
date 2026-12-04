@@ -59,8 +59,8 @@ export type PaletteItem =
     }
   | {
       id: string;
-      kind: "befehl";
-      befehl: Befehl["key"];
+      kind: "command";
+      command: Befehl["key"];
       title: string;
       meta: string;
       icon: IconName;
@@ -115,7 +115,7 @@ export function buildActionSection(aktionen: readonly Aktion[], query: string): 
               to: eintrag.to,
               search: eintrag.search,
             }
-          : { id: `befehl-${eintrag.key}`, kind: "befehl", befehl: eintrag.key, title: eintrag.label, meta: eintrag.meta, icon: "info" },
+          : { id: `befehl-${eintrag.key}`, kind: "command", command: eintrag.key, title: eintrag.label, meta: eintrag.meta, icon: "info" },
     ),
   };
 }

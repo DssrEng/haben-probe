@@ -91,7 +91,7 @@ export function PaletteListbox({ baseId, listboxId, sections, loading, query, sa
                       {item.meta && <span className="cmd-option-meta">{highlightMatch(item.meta, query)}</span>}
                     </span>
                     {item.kind !== "page" &&
-                      item.kind !== "befehl" &&
+                      item.kind !== "command" &&
                       (item.amount !== undefined || ("document" in item && item.document) || ("status" in item && item.status)) && (
                         <div className="cmd-option-facts">
                           {item.amount !== undefined && <span className="amount">{highlightMatch(item.amount, query)}</span>}
@@ -127,7 +127,7 @@ function highlightMatch(text: string, query: string) {
   );
 }
 
-function PaletteItemStatus({ item }: { item: Exclude<PaletteItem, { kind: "page" | "befehl" }> }) {
+function PaletteItemStatus({ item }: { item: Exclude<PaletteItem, { kind: "page" | "command" }> }) {
   if ("invoice" in item && item.invoice) return <InvoiceStatus invoice={item.invoice} />;
   if ("quote" in item && item.quote) return <QuoteStatus quote={item.quote} />;
   if ("document" in item && item.document) return <DocumentStatus {...item.document} />;

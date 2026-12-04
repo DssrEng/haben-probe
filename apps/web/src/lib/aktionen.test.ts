@@ -94,8 +94,8 @@ describe("Aktionen der Schnellsuche (#1052)", () => {
     }
     expect(buildActionSection(steuerberatung, "tast")?.items[0]).toEqual({
       id: "befehl-tastenkuerzel",
-      kind: "befehl",
-      befehl: "tastenkuerzel",
+      kind: "command",
+      command: "tastenkuerzel",
       title: "Tastenkürzel anzeigen",
       meta: "Kürzel dieser Seite und allgemeine",
       icon: "info",
