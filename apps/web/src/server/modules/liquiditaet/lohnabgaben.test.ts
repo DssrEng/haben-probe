@@ -213,6 +213,31 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohnsteuer und Beiträg
     expect(await saldo("1741")).toBe(kz83);
   });
 
+  it("GmbH, SKR04: Lohnsteuer mit Soli und Kirchensteuer, aus der Abrechnung und gerechnet; Hinweis nur über den Beitragstermin", async () => {
+    await neu("gmbh", "SKR04", "soll");
+    await stammdaten.setLiquiditaetLohn(ACTOR, true);
+    // Hohes Gehalt mit Kirchensteuer, damit Soli und Kirchensteuer nicht 0 sind; Lohn am 10. des Folgemonats
+    await lohn.saveEmployee(ACTOR, null, { ...GGF, monatsgehalt: 15_000_00 });
+    await lohn.saveLstaTurnus(ACTOR, { year: 2026, turnus: "monatlich" });
+    await monat(10, "2026-11-10");
+    const [p] = await sql<{ lst: number; soli: number; kist: number }[]>`select lohnsteuer::int as lst, soli::int as soli,
+        kirchensteuer::int as kist from payslips where month = 10`;
+    expect(p!.soli).toBeGreaterThan(0);
+    expect(p!.kist).toBeGreaterThan(0);
+    const r = await laden();
+    expect(kurz(r.posten, "lohnsteuer").slice(0, 2)).toEqual([
+      // Oktober gezahlt am 10.11.: Lohnsteuer November, gebucht
+      ["2026-12-10", p!.lst + p!.soli + p!.kist, "fest", "Lohnsteuer November 2026", "2026-11"],
+      // November aus den Stammdaten gerechnet, gleiches Gehalt: gleicher Betrag
+      ["2027-01-11", p!.lst + p!.soli + p!.kist, "erwartet", "Lohnsteuer Dezember 2026", "2026-12"],
+    ]);
+    // Max tritt im Februar 2027 aus: Zahltag (10.03.) und Lohnsteuer liegen nach dem Horizont, seine Beiträge (24.02.) davor
+    await lohn.saveEmployee(ACTOR, null, { ...ANGESTELLT, austritt: "2027-02-15" });
+    expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "13w")).hinweise).toContain(
+      "Eintritt oder Austritt im Februar 2027: Lohn, Lohnsteuer und Beiträge dieses Teilmonats kennt die Vorschau erst mit der Abrechnung.",
+    );
+  });
+
   it("Einzelunternehmen, SKR03: Lohnsteuer und Beiträge folgen dem Schalter; ein Austritt im Monat nennt der Hinweis einmal", async () => {
     await neu("einzelunternehmen", "SKR03", "ist");
     await lohn.saveEmployee(ACTOR, null, { ...ANGESTELLT, austritt: "2026-12-15" });

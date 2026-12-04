@@ -164,6 +164,20 @@ describe("Lohnsteuer", () => {
     expect(lohnAbgabenPosten(entwurf).posten).toEqual([]);
   });
 
+  it("nimmt den Zahltag der Abrechnung, nicht den des Laufs, und ohne Turnus des Jahres monatlich", () => {
+    // Der Dezember ist erst am 04.01.2027 gezahlt, der Lauf nannte den 30.12.: Die Anmeldung zählt nach der Abrechnung
+    const r = lohnAbgabenPosten(
+      basis({
+        heute: "2026-12-15",
+        saldoLohnsteuer: 400_00,
+        lstTurnus: {},
+        laeufe: [{ jahr: 2026, monat: 12, zahltag: "2026-12-30" }],
+        anteile: [anteil(2026, 12, "gebucht", 400_00, 0, null, "2027-01-04")],
+      }),
+    );
+    expect(kurz(r, "lohnsteuer")).toEqual([["2027-02-10", 400_00, "fest", "Lohnsteuer Januar 2027", "2027-01", false]]);
+  });
+
   it("kennt ohne Lauf keinen Zahltag und damit keine Lohnsteuer, die Beiträge schon", () => {
     const r = lohnAbgabenPosten(basis({ laeufe: [], saldoLohnsteuer: 0, saldoSozialversicherung: 0 }));
     expect(kurz(r, "lohnsteuer")).toEqual([]);
@@ -203,6 +217,23 @@ describe("Beiträge zur Sozialversicherung", () => {
       [300_00, "Sozialversicherung Dezember 2026 an BKK Muster"],
       [200_00, "Sozialversicherung Dezember 2026 an IKK Beispiel"],
       [1700_00, "Sozialversicherung Dezember 2026 an TK"],
+    ]);
+  });
+
+  it("fasst nach der Betriebsnummer zusammen, auch bei anders geschriebenem Namen; ohne Namen „die Krankenkasse“", () => {
+    const r = lohnAbgabenPosten(
+      basis({
+        saldoSozialversicherung: 0,
+        anteile: [
+          anteil(2026, 12, "gerechnet", 0, 1000_00, TK),
+          anteil(2026, 12, "gerechnet", 0, 500_00, { ...TK, name: "Techniker Krankenkasse" }),
+          anteil(2026, 12, "gerechnet", 0, 200_00, { art: "krankenkasse", name: "", betriebsnummer: "" }),
+        ],
+      }),
+    );
+    expect(kurz(r, "sozialversicherung").map((z) => [z[1], z[3]])).toEqual([
+      [200_00, "Sozialversicherung Dezember 2026 an die Krankenkasse"],
+      [1500_00, "Sozialversicherung Dezember 2026 an TK"],
     ]);
   });
 
