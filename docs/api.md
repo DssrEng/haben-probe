@@ -1,14 +1,14 @@
 ---
 title: "REST-API für Kontakte, Artikel, Rechnungsentwürfe, Angebote und Bankumsätze"
 description: >-
-  Kontakte, Artikel, Rechnungs- und Angebotsentwürfe aus eigenen Werkzeugen über die REST-API in Haben pflegen
-  und Bankumsätze liefern.
+  Kontakte, Artikel, Rechnungs- und Angebotsentwürfe aus eigenen Werkzeugen über die REST-API in Haben pflegen,
+  Auftragsbestätigungen festschreiben und Bankumsätze liefern.
   Mit OpenAPI-Beschreibung.
 ---
 
 # REST-API
 
-Über die REST-API legen eigene Werkzeuge und Automationen Kontakte, Rechnungs- und Angebotsentwürfe in Haben an, etwa eine Automation, die Bestellungen aus Etsy oder eBay holt. Haben bekommt dafür keine eigene Bestellverwaltung: Die Bestellung bleibt auf der Plattform, Haben schreibt die Rechnung dazu. Schreibt ein anderes Programm die Rechnung selbst, liefert es sie [zum Übernehmen](#ausgangsrechnungen-aus-einem-fremdsystem) ein. Ebenso liefern eigene Werkzeuge, Dokumentenarchive und Skripte Eingangsbelege an Haben, die dort unter **Belege** als „Zu prüfen“ landen.
+Über die REST-API legen eigene Werkzeuge und Automationen Kontakte, Rechnungs- und Angebotsentwürfe und festgeschriebene Auftragsbestätigungen in Haben an, etwa eine Automation, die Bestellungen aus Etsy oder eBay holt. Haben bekommt dafür keine eigene Bestellverwaltung: Die Bestellung bleibt auf der Plattform, Haben schreibt die Rechnung dazu. Schreibt ein anderes Programm die Rechnung selbst, liefert es sie [zum Übernehmen](#ausgangsrechnungen-aus-einem-fremdsystem) ein. Ebenso liefern eigene Werkzeuge, Dokumentenarchive und Skripte Eingangsbelege an Haben, die dort unter **Belege** als „Zu prüfen“ landen.
 
 Die Oberfläche einer solchen Automation kannst du als [eigene Seite](eigene-seiten.md) ins Menü von Haben hängen.
 

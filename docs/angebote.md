@@ -149,7 +149,13 @@ Bei größeren Aufträgen rechnest du das Angebot in Teilen ab (siehe [Abschlags
 
 ## Auftragsbestätigung und Lieferschein
 
-Eine **festgeschriebene Auftragsbestätigung** legst du unter **Verkauf › Auftragsbestätigungen** direkt an oder bei einem angenommenen Angebot mit **Bestätigung festschreiben** unter **Antwort des Kunden**. Haben vergibt eine eigene Nummer je Belegjahr, etwa `AB-2026-001`, und speichert das PDF; danach ändert sich die Bestätigung nicht mehr. Es entsteht keine Rechnung, keine Buchung und keine E-Mail. Aus dem Angebot übernimmt sie die bestätigte Auswahl mit Preisen und Rabatten, auf Wunsch den Zahlungsplan und die Lieferanschrift; eine Lieferanschrift hat nur die Bestätigung aus einem Angebot. Ihr Belegdatum liegt frühestens am Tag der Annahme. Zu einem Angebot kann es mehrere Bestätigungen geben: Am Angebot stehen sie unter **Auftragsbestätigungen zu diesem Angebot**, und vor einer weiteren nennt der Dialog die vorhandenen. Ein Shop legt Bestätigungen über die [REST-API](api.md#auftragsbestätigungen) an.
+Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer und ein gespeichertes PDF. Es entsteht keine Rechnung, keine Buchung und keine E-Mail.
+
+- **Direkt:** unter **Verkauf › Auftragsbestätigungen** mit Kunde, Belegdatum und Positionen.
+- **Aus einem Angebot:** bei einem angenommenen Angebot mit **Bestätigung festschreiben** unter **Antwort des Kunden**. Sie übernimmt die bestätigte Auswahl mit Preisen und Rabatten und die Lieferanschrift, auf Wunsch auch den Zahlungsplan; ihr Belegdatum liegt frühestens am Tag der Annahme. Zu einem Angebot kann es mehrere geben: Am Angebot stehen sie unter **Auftragsbestätigungen zu diesem Angebot**, und vor einer weiteren nennt der Dialog die vorhandenen.
+- **Über die [REST-API](api.md#auftragsbestätigungen):** direkt oder aus einem Angebot.
+
+Die Nummer hat die feste Form `AB-JJJJ-NNN`, etwa `AB-2026-001`: Das Jahr ist das Kalenderjahr des Belegdatums, der Zähler beginnt in jedem Jahr bei 001. Anders als bei Angeboten lassen sich Format und Zähler nicht einstellen.
 
 Davon getrennt stehen bei einem angenommenen Angebot unter **Antwort des Kunden** zwei PDFs auf Abruf, ohne eigene Nummer:
 
