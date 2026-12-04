@@ -2,8 +2,10 @@ import { formatDecimal, type BasisPoints, type Cents } from "@haben/core";
 import {
   type Basis,
   gefuellt,
+  gesamtLautBeleg,
   neuePosition,
   type PositionState,
+  restFehlt,
   restPosition,
   restSteuerAusgleich,
   restZumBeleg,
@@ -54,12 +56,23 @@ export function restErgaenzen(
   rest: Cents,
   basis: Basis,
   reverseCharge: boolean,
-): { neu: PositionState; steuer: SteuerLautBeleg; freigegeben: BasisPoints | null; neuGehalten: BasisPoints | null } {
+): { neu: PositionState | null; steuer: SteuerLautBeleg; freigegeben: BasisPoints | null; neuGehalten: BasisPoints | null } {
   const zielSatz = neuePosition(positionen, 1900).taxRate;
   const freigegeben = gehalten.has(zielSatz) ? zielSatz : null;
   const basisSteuer = freigegeben !== null ? ohneSaetze(steuerLautBeleg, [freigegeben]) : steuerLautBeleg;
   const fest = (taxRate: BasisPoints) => reverseCharge || Boolean(basisSteuer[taxRate]?.trim());
   const effektiverRest = freigegeben !== null ? (restZumBeleg(saetzeDerPositionen(positionen, basisSteuer, basis), gesamt, reverseCharge) ?? rest) : rest;
+  if (freigegeben !== null) {
+    // Deckt das Freigeben der gehaltenen Steuer den Rest schon ganz ab, entfällt eine 0,00-€-Position
+    if (effektiverRest === 0) return { neu: null, steuer: basisSteuer, freigegeben, neuGehalten: null };
+    // Überschießt das Freigeben (Vorzeichen kippt), reicht das Nachstellen der gehaltenen Steuer statt einer Gegenposition
+    if (!restFehlt(effektiverRest, gesamtLautBeleg(gesamt) ?? 0)) {
+      const vorher = saetzeDerPositionen(positionen, steuerLautBeleg, basis)?.find((s) => s.taxRate === freigegeben);
+      if (vorher) {
+        return { neu: null, steuer: { ...steuerLautBeleg, [freigegeben]: formatDecimal(vorher.tax + rest) }, freigegeben: null, neuGehalten: freigegeben };
+      }
+    }
+  }
   const neu = restPosition(positionen, 1900, effektiverRest, basis, fest);
   // Geht der Rest netto nicht auf den Cent auf, hält Haben die Steuer des Satzes so fest, dass er aufgeht
   const ausgleich = fest(neu.taxRate) ? 0 : restSteuerAusgleich(positionen, neu, effektiverRest, basisSteuer, basis);

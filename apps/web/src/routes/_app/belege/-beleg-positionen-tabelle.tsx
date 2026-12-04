@@ -111,6 +111,18 @@ function positionDarunter(f: DocumentFormState, key: number) {
   document.querySelector<HTMLInputElement>(`[data-position="${neu.key}"] .position-kategorie input`)?.focus();
 }
 
+/** Menüpunkt „Position darunter einfügen“, gesperrt ab MAX_BELEG_POSITIONEN mit Verweis auf den Hinweis */
+function darunterPunkt(f: DocumentFormState, key: number, anzahl: number) {
+  return {
+    key: "darunter",
+    label: "Position darunter einfügen",
+    icon: "plus" as const,
+    disabled: anzahl >= MAX_BELEG_POSITIONEN,
+    beschreibung: anzahl >= MAX_BELEG_POSITIONEN ? "positionen-grenze" : undefined,
+    onSelect: () => positionDarunter(f, key),
+  };
+}
+
 /**
  * Nach dem Entfernen bleibt der Fokus in der Liste (WCAG 2.4.3): am Mülleimer der nächsten Position, sonst der vorigen;
  * steht nur noch eine da, in ihrer Kategorie; sonst an „Position hinzufügen“
@@ -301,23 +313,7 @@ function PositionsZeile({
           ) : (
             <span className="btn-icon" aria-hidden="true" />
           )}
-          {!readOnly && (
-            <MoreActionsMenu
-              label={`Mehr zu Position ${nummer}`}
-              ghost
-              schwebend
-              items={[
-                {
-                  key: "darunter",
-                  label: "Position darunter einfügen",
-                  icon: "plus",
-                  disabled: betrieblich >= MAX_BELEG_POSITIONEN,
-                  beschreibung: betrieblich >= MAX_BELEG_POSITIONEN ? "positionen-grenze" : undefined,
-                  onSelect: () => positionDarunter(f, p.key),
-                },
-              ]}
-            />
-          )}
+          {!readOnly && <MoreActionsMenu label={`Mehr zu Position ${nummer}`} ghost schwebend items={[darunterPunkt(f, p.key, betrieblich)]} />}
         </div>
       </div>
       {p.category === PRIVATENTNAHME && (

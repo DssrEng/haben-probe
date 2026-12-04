@@ -133,14 +133,14 @@ describe("Festgehaltene Steuer beim Umschalten brutto ↔ netto (#1975)", () => 
     // 7,79 € von Hand eingetragen (nicht in steuerGehalten): Rest 107,00 € geht ganz ins Netto, Steuer bleibt 7,79 €
     const ergebnis = restErgaenzen(netto, { 700: "7,79" }, new Set(), "226,00", 10_700, "netto", false);
     expect(ergebnis.freigegeben).toBeNull();
-    expect(ergebnis.neu.net).toBe(10_700);
+    expect(ergebnis.neu!.net).toBe(10_700);
     expect(ergebnis.steuer).toEqual({ 700: "7,79" });
     // Automatisch gehalten und Rest 108,00 € (Gesamt 227,00 €) geht netto glatt auf: 7,79 € wird ganz freigegeben
     const glatt = restErgaenzen(netto, { 700: "7,79" }, new Set([700]), "227,00", 10_800, "netto", false);
     expect(glatt.freigegeben).toBe(700);
     expect(glatt.neuGehalten).toBeNull();
     expect(glatt.steuer).toEqual({});
-    expect(saetzeDerPositionen([...netto, glatt.neu], glatt.steuer, "netto")).toEqual([{ taxRate: 700, net: 21_215, tax: 1_485, berechnet: 1_485 }]);
+    expect(saetzeDerPositionen([...netto, glatt.neu!], glatt.steuer, "netto")).toEqual([{ taxRate: 700, net: 21_215, tax: 1_485, berechnet: 1_485 }]);
   });
 
   it("Review #2463: Wechsel auf Privatentnahme gibt eine festgehaltene Steuer des Satzes frei", () => {
