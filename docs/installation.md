@@ -7,7 +7,7 @@ description: >-
 
 # Installation
 
-Was du nach der Installation in der Oberfläche einrichtest, steht in [Erste Schritte](einrichtung.md). Keinen eigenen Server oder keine eigene IT? Haben gibt es [gehostet zum Buchen](gehostet.md#haben-gehostet) oder über einen IT-Dienstleister aus dem [Partnerprogramm](gehostet.md#partnerprogramm).
+Was du nach der Installation in der Oberfläche einrichtest, steht in [Erste Schritte](einrichtung.md). Keinen eigenen Server oder keine eigene IT? Die Maintainer betreiben Haben als [Haben Cloud](gehostet.md), oder ein IT-Dienstleister aus dem [Partnerprogramm](gehostet.md#partnerprogramm) richtet es dir ein.
 
 ## Überblick
 

@@ -21,7 +21,7 @@ hide:
 <p class="showcase-claim">Rechnungen, Belege und Steuern auf deinem eigenen Server, von der E-Rechnung bis
 zur Voranmeldung an ELSTER. Ohne Abo, für alle, die lieber arbeiten als buchen.</p>
 
-[Installieren](installation.md){ .md-button .md-button--primary } [Ohne eigenen Server](gehostet.md#haben-gehostet){ .md-button }
+[Installieren](installation.md){ .md-button .md-button--primary } [Ohne eigenen Server](gehostet.md){ .md-button }
 
 <p class="showcase-hinweis" markdown><strong>Beta:</strong> vor jedem Update ein Backup. [Alle Funktionen im Detail](ueberblick.md)</p>
 
@@ -256,7 +256,10 @@ programmieren. Gebaut wird mit Agenten, gemergt von einem Menschen: [Agentic Eng
 
 <div class="showcase-center" markdown>
 
-## Was du brauchst
+## Selbst betreiben oder betreiben lassen
+
+<p class="showcase-claim">Die Software ist dieselbe, mit allen Funktionen. Der Unterschied ist, wer sich um Server,
+Updates und Backups kümmert.</p>
 
 </div>
 
@@ -280,10 +283,10 @@ Wer nicht selbst installieren will, gibt Claude Code oder einem anderen Agenten 
 und die [Installationsanleitung](installation.md).
 </div>
 <div markdown>
-**☁️ Oder gehostet**
+**☁️ Oder Haben Cloud**
 
-Kein eigener Server: Wir betreiben deine Instanz, mit Updates, Backups und ELSTER.
-[Haben gehostet](gehostet.md#haben-gehostet)
+Das Hosting der Maintainer: deine Instanz auf Servern in Deutschland, mit Updates, Backups und ELSTER und FinTS ab
+dem ersten Tag. [haben.cloud](https://haben.cloud/)
 </div>
 </div>
 
