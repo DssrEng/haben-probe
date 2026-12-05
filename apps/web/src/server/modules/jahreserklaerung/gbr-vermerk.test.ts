@@ -121,6 +121,11 @@ describe.skipIf(!testDatabaseUrl)("GbR: Feststellung mit dem Vermerk der Anlage 
     ]);
     expect(feststellung.abgegeben).toEqual({ filedOn: "2026-01-10" });
     expect(feststellung.abweichungen).toEqual([]);
+    // Ein umbenannter Gesellschafter mit Anteil steht dagegen als Abweichung da
+    await stammdaten.saveGbrPartner(actor, { number: 2, name: "Testperson B, geb. Muster", umbenennen: true });
+    expect((await jahreserklaerung.gbrFeststellung(2025, 11_900)).abweichungen).toEqual([
+      "2 · Testperson B, geb. Muster: Name Testperson B, geb. Muster statt Testperson B",
+    ]);
   });
 
   it("nimmt einen geänderten Schlüssel nach dem Vermerk an, nennt die Abweichung und archiviert den abgegebenen Stand", async () => {
