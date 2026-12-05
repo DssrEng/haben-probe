@@ -102,6 +102,46 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toBe("application/pdf");
   }
+
+  await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
+  await expect(page.getByText(/^Aus Angebot AN-/)).toBeVisible();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
+  await expect(page.getByText(/^AB-\d{4}-001$/)).toBeVisible();
+
+  // Am Angebot stehen die festgeschriebenen Bestätigungen; eine weitere ist erlaubt (später Teilmengen), der Dialog warnt
+  await page.goto(angebotUrl);
+  await page.waitForLoadState("networkidle");
+  const bestaetigungen = page.getByRole("region", { name: "Auftragsbestätigungen zu diesem Angebot" });
+  const pdf = await bestaetigungen.getByRole("link", { name: /^Auftragsbestätigung AB-\d{4}-001$/ }).getAttribute("href");
+  expect((await page.request.get(pdf!)).headers()["content-type"]).toBe("application/pdf");
+  await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    /Zu diesem Angebot gibt es schon die Auftragsbestätigung AB-\d{4}-001\. Festschreiben legt eine weitere an\./,
+  );
+  await bestaetigen(page, "Abbrechen");
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => {
+  await go("/auftragsbestaetigungen");
+  for (const counter of [2, 3]) {
+    await page.getByRole("link", { name: "Neue Auftragsbestätigung" }).click();
+    await kundeWaehlen(page);
+    await page.getByLabel("Bestellnummer (optional)").fill(`TEST-AUFTRAG-${counter}`);
+    await page.getByLabel("Beschreibung Position 1").fill("Bausatz Beta");
+    await page.getByLabel(/Einzelpreis Position 1/).fill("25");
+    await page.getByRole("button", { name: "Festschreiben" }).click();
+    await bestaetigen(page, "Festschreiben");
+    await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
+    const row = page.getByRole("row").filter({ hasText: new RegExp(`AB-\\d{4}-00${counter}`) });
+    const file = row.getByRole("link", { name: /PDF herunterladen/ });
+    const response = await page.request.get((await file.getAttribute("href"))!);
+    expect(response.ok()).toBe(true);
+    expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  }
 });
 
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {
@@ -844,7 +884,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await expect(page.getByText("Hier stehen deine Zeiteinträge je Kunde.")).toBeVisible();
 });
 
-test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis als Anhang (#417, #1933)", async () => {
+test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis im Entwurf ansehen und als Anhang (#417, #1933, #2397)", async () => {
   await go("/leistungen");
   const eintraege: [string, string, string, boolean][] = [
     ["1:30", "Konzept Datenmodell", "Relaunch Shop", false],
@@ -911,6 +951,13 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(nachweis).not.toContainText("Entwicklung Warenkorb");
   await expect(nachweis).not.toContainText("Rufbereitschaft");
   await expect(nachweis).not.toContainText("Interne Abstimmung");
+  // Den Stundennachweis gibt es schon im Entwurf zum Ansehen, in einem eigenen Tab, ohne Nummer (#2397); Inhalt und
+  // Entwurfsvermerk prüfen stundennachweis.test.ts hier und in packages/dokumente
+  const ansehen = nachweis.getByRole("link", { name: "Stundennachweis ansehen" });
+  await expect(ansehen).toHaveAttribute("target", "_blank");
+  const entwurfsNachweis = await page.request.get((await ansehen.getAttribute("href"))!);
+  expect(entwurfsNachweis.headers()["content-type"]).toBe("application/pdf");
+  expect(entwurfsNachweis.headers()["content-disposition"]).toMatch(/^inline; filename\*=UTF-8''Stundennachweis-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   // Die Position nennt den Stundennachweis schon im Entwurf als Anlage (#2398)
   await expect(page.getByLabel("Beschreibung Position 1", { exact: true })).toHaveValue("Leistungen");
   await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue(
@@ -948,6 +995,9 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   const anhaenge = page.getByRole("region", { name: "Anhänge" });
   await expect(anhaenge.getByRole("link", { name: datei, exact: true })).toBeVisible();
   await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
+  // Festgeschrieben ist der Nachweis ein Anhang; die Aktion des Entwurfs fällt weg
+  await expect(page.getByRole("region", { name: "Enthaltene Leistungen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Stundennachweis ansehen" })).toHaveCount(0);
   const pdf = await page.request.get((await anhaenge.getByRole("link", { name: `${datei} herunterladen` }).getAttribute("href"))!);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await go("/leistungen");

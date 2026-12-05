@@ -1,5 +1,5 @@
 {
-  "id": "04ed67ce-8437-4235-af99-6b99b2ac14e2",
+  "id": "ddef3179-a7b5-4778-bf83-b92ac2a5c6c8",
   "prevId": "ec9cf672-a032-4229-bcc8-ab93f47a6a38",
   "version": "7",
   "dialect": "postgresql",
@@ -15531,13 +15531,6 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
-        "named_templates": {
-          "name": "named_templates",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "pruefwert_mail": {
           "name": "pruefwert_mail",
           "type": "boolean",
@@ -17426,6 +17419,62 @@
           "value": "\"psp_connections\".\"rhythmus\" in ('stuendlich', 'taeglich', 'woechentlich')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.psp_oauth": {
+      "name": "psp_oauth",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phase": {
+          "name": "phase",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.quote_attachments": {
