@@ -20,7 +20,7 @@ describe("GbR", () => {
     expect(gewinnanteile(gewinn, [1_000_000, 1_000_000]).reduce((sum, anteil) => sum + anteil, 0)).toBe(gewinn);
   });
 
-  it("zählt alle Privatkonten des Kontenrahmens, Einlagen ab 1890 bzw. 2180", () => {
+  it("zählt alle Privatkonten des Kontenrahmens, Einlagen 1890–1899 bzw. 2180–2199", () => {
     const seiten = (kontenrahmen: "SKR03" | "SKR04", konten: string[]) => konten.map((konto) => privatSeite(kontenrahmen, konto));
     expect(seiten("SKR03", ["1800", "1810", "1889", "1890", "1899", "1799", "1900", "18100"])).toEqual([
       "entnahme",
@@ -32,12 +32,15 @@ describe("GbR", () => {
       null,
       null,
     ]);
-    expect(seiten("SKR04", ["2100", "2150", "2179", "2180", "2199", "2099", "2200"])).toEqual([
+    // DATEV SKR04: Sonderausgaben, Spenden, außergewöhnliche Belastungen und Grundstück stehen hinter den Einlagen (2200–2399)
+    expect(seiten("SKR04", ["2100", "2150", "2179", "2180", "2199", "2200", "2399", "2099", "2400"])).toEqual([
       "entnahme",
       "entnahme",
       "entnahme",
       "einlage",
       "einlage",
+      "entnahme",
+      "entnahme",
       null,
       null,
     ]);
