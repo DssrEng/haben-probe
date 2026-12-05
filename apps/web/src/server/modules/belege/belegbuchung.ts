@@ -9,13 +9,14 @@ import {
   type Rechtsform,
   buchungstagBeleg,
   steuerWartetAufAusfuehrung,
+  istReverseChargeIn,
 } from "@haben/core";
 import { splitEntry } from "@haben/import";
 import type { schema, Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { post } from "../buchhaltung/index.ts";
 import { loadCostCenterCodes } from "../kostenstellen/index.ts";
-import { belegKategorie, einzigePosition, istEntnahme, privatteil, sperreKostenstellen, type Belegposition } from "./positionen.ts";
+import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, sperreKostenstellen, type Belegposition } from "./positionen.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 
 /*
@@ -119,7 +120,8 @@ export function leistungNochNichtAusgefuehrt(doc: Document, positionen: readonly
 /**
  * Die Zeilen der Belegbuchung aus den Positionen (#1975); `vorsteuerAbzug` wie am Beleg festgehalten (Kleinunternehmer
  * ziehen keine Vorsteuer ab). Eine betriebliche Kontierung neben Entnahmen bucht wie ein Beleg mit einer Kategorie
- * (documentPosting), auch für Anlagen, Einfuhrumsatzsteuer und Erwerb; mehrere wie eine Aufteilung (documentSplitPosting).
+ * (documentPosting), auch für Anlagen, Einfuhrumsatzsteuer und Erwerb, ebenso nur Entnahmen (ganzPrivat); mehrere wie eine
+ * Aufteilung (documentSplitPosting).
  */
 export function belegZeilen(
   doc: Document,
@@ -138,7 +140,7 @@ export function belegZeilen(
     return JSON.stringify([p.category, p.ownAccountId, kost1, kost2]);
   });
   const spaeter = leistungNochNichtAusgefuehrt(doc, positionen);
-  if (!eineMitKostenstellen) {
+  if (!eineMitKostenstellen && !ganzPrivat(positionen)) {
     // Bei gleichem Sachkonto lösen unterschiedliche Kostenstellen erstmals die vorhandene Aufteilung aus.
     if (eine) {
       const [issue] = splitBookingIssues(doc, amounts, positionen, books.rechtsform);
@@ -151,8 +153,8 @@ export function belegZeilen(
       books.rechtsform,
       doc.payment,
       vorsteuerAbzug,
-      // ig_erwerb lehnt splitBookingIssues mit Aufteilung ab; § 13b (#508) bucht je Zeile mit RC13bEU bzw. RC13bDrittland
-      doc.reverseCharge === "eu" || doc.reverseCharge === "drittland" ? doc.reverseCharge : null,
+      // ig_erwerb lehnt splitBookingIssues mit Aufteilung ab; § 13b (#508) bucht je Zeile mit RC13bEU, RC13bDrittland bzw. RC13bInland
+      istReverseChargeIn(doc.reverseCharge) ? doc.reverseCharge : null,
       // Gutschrift, die bereits Bezahltes erstattet: Vorsteuerminderung erst mit dem Ausgleich (#786)
       doc.erstattetBezahltes,
       // Leistung beim Buchen noch nicht ausgeführt: Vorsteuer, bei § 13b auch die Steuer, auf die Parkkonten bis zur
@@ -162,11 +164,12 @@ export function belegZeilen(
     );
   }
   // Anlage: auf das Anlagekonto statt in den Aufwand; ohne Vorsteuerabzug gehört die Steuer zu den Anschaffungskosten
-  const asset = eineMitKostenstellen.category === "anlage" ? doc.asset : null;
-  const eigenesKonto = eineMitKostenstellen.ownAccountId ? eigene.get(eineMitKostenstellen.ownAccountId) : undefined;
+  const asset = eineMitKostenstellen?.category === "anlage" ? doc.asset : null;
+  const eigenesKonto = eineMitKostenstellen?.ownAccountId ? eigene.get(eineMitKostenstellen.ownAccountId) : undefined;
   return documentPosting(
     totals,
-    eineMitKostenstellen.category as ExpenseCategory,
+    // Ganz privat bucht nichts in den Aufwand; „sonstiges“ nur, weil documentPosting eine Kategorie braucht
+    (eineMitKostenstellen?.category ?? "sonstiges") as ExpenseCategory,
     books.kontenrahmen,
     books.rechtsform,
     doc.payment,
@@ -176,6 +179,6 @@ export function belegZeilen(
     doc.reverseCharge,
     doc.erstattetBezahltes,
     spaeter,
-    kostenstellen.get(eineMitKostenstellen),
+    eineMitKostenstellen ? kostenstellen.get(eineMitKostenstellen) : undefined,
   );
 }
