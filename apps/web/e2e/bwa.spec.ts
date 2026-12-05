@@ -1,6 +1,7 @@
 import { FORM43 } from "@haben/core";
 import { expect, test } from "@playwright/test";
 import { SESSION, YEAR } from "./daten.ts";
+import { readFile } from "node:fs/promises";
 
 /*
  * BWA (#1380) mit den Daten aus app.spec.ts: von den Auswertungen aus öffnen, Zeitraum und Vergleich umschalten, eine Zeile
@@ -188,4 +189,38 @@ test("BWA: Die Pfeile blättern um den gewählten Zeitraum, der Vergleich bleibt
   await expect(page.getByRole("form", { name: "Freier Zeitraum" })).toBeVisible();
   await expect(wahl.getByRole("link")).toHaveCount(0);
   await expect(wahl.getByLabel("Jahr", { exact: true })).toBeDisabled();
+});
+
+test("BWA: Export als CSV und PDF auf A4 oder A3, genau die gezeigte Auswahl ohne aufgeklappte Zeile (#1635)", async ({ page }) => {
+  await page.goto(`/auswertungen/bwa?jahr=${YEAR}&zeitraum=q1&vergleich=vorperiode&leer=1&zeile=erloese`);
+  const kopf = page.locator(".page-head");
+  const csv = kopf.getByRole("link", { name: "CSV" });
+  await expect(csv).toHaveAttribute("href", `/api/auswertungen/bwa/csv?jahr=${YEAR}&zeitraum=q1&vergleich=vorperiode&leer=1`);
+  const download = page.waitForEvent("download");
+  await csv.click();
+  const datei = await download;
+  expect(datei.suggestedFilename()).toBe(`BWA-${YEAR}-Q1.csv`);
+  const text = await readFile((await datei.path())!, "utf8");
+  expect(text).toContain(`Zeitraum;1. Quartal ${YEAR} (01.01.${YEAR}–31.03.${YEAR})`);
+  expect(text).toContain(`Vergleich;Vorperiode: 4. Quartal ${YEAR - 1}`);
+  // „Leere Zeilen anzeigen“: jede Zeile der Form
+  for (const d of FORM43) expect(text).toContain(`\r\n${d.label.startsWith("+") ? `'${d.label}` : d.label};`);
+  expect(text).toContain("\r\nTeil;Konto;Bezeichnung;");
+
+  // „PDF“ ist ein Menüknopf mit A4 und A3 (DESIGN.md, Menüknopf)
+  const pdf = kopf.getByRole("button", { name: "PDF" });
+  await pdf.click();
+  await expect(page.getByRole("menuitem", { name: "A4 quer" })).toHaveAttribute(
+    "href",
+    `/api/auswertungen/bwa/pdf?jahr=${YEAR}&zeitraum=q1&vergleich=vorperiode&leer=1`,
+  );
+  const a3 = page.getByRole("menuitem", { name: "A3 quer" });
+  await expect(a3).toHaveAttribute("href", /&papier=a3$/);
+  const pdfDownload = page.waitForEvent("download");
+  await a3.click();
+  const pdfDatei = await pdfDownload;
+  expect(pdfDatei.suggestedFilename()).toBe(`BWA-${YEAR}-Q1.pdf`);
+  expect((await readFile((await pdfDatei.path())!)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  // Das Menü schließt nach der Wahl
+  await expect(pdf).toHaveAttribute("aria-expanded", "false");
 });

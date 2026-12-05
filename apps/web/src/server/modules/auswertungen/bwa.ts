@@ -130,7 +130,7 @@ async function euerPosten(jahre: readonly number[], q: Db | Tx): Promise<BwaEuer
 const jahreAus = (zeitraeume: readonly (Zeitraum | null)[]) => [...new Set(zeitraeume.flatMap((z) => (z ? jahreVon(z) : [])))].sort();
 
 /** Die Anteile an den Zeilen der Form 43 in allen Jahren, die einer der Zeiträume berührt, die AfA anteilig */
-async function anteile(zeitraeume: readonly (Zeitraum | null)[], q: Db | Tx, anlagen?: BwaAnlagenJahr[]): Promise<Form43Anteil[]> {
+export async function anteile(zeitraeume: readonly (Zeitraum | null)[], q: Db | Tx, anlagen?: BwaAnlagenJahr[]): Promise<Form43Anteil[]> {
   const jahre = jahreAus(zeitraeume);
   const { kontenrahmen } = await loadCompany(q);
   const posten = mitAnlagenverzeichnis(await euerPosten(jahre, q), anlagen ?? (await anlagenFuerBwa(jahre, q)), kontenrahmen);

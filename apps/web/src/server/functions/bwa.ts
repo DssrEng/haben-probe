@@ -9,7 +9,7 @@ import { readMiddleware } from "../middleware.ts";
 const HOECHSTENS_JAHRE = 3;
 
 const datum = z.iso.date().refine((d) => Number(d.slice(0, 4)) >= ERSTES_JAHR && Number(d.slice(0, 4)) <= LETZTES_JAHR, "Jahr außerhalb des Bereichs");
-const zeitraumSchema = z
+export const zeitraumSchema = z
   .object({ von: datum, bis: datum })
   .refine((z) => z.von <= z.bis, "Der Zeitraum endet vor seinem Beginn")
   .refine((z) => Number(z.bis.slice(0, 4)) - Number(z.von.slice(0, 4)) < HOECHSTENS_JAHRE, `Höchstens ${HOECHSTENS_JAHRE} Kalenderjahre`);
