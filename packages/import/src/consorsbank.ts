@@ -12,7 +12,7 @@ import type { ParsedStatement } from "./types.ts";
  * angelegt und gewählt (wie bei N26 und C24).
  *
  * Bekannt sind zwei Spaltenvarianten:
- *  - zwölf Spalten mit Abschnittszeilen („Allgemeine Informationen“, „Kontostand“, „Kontoumsätze“) und zusätzlich
+ *  - zwölf Spalten mit Abschnittszeilen („Allgemeine Informationen“, „Kontoumsätze“, „Kontostand“) und zusätzlich
  *    „Kategorie“, „Stichwörter“ und „Umsatz geteilt“ (Export „Umsatzübersicht“ aus dem Online-Banking);
  *  - neun Spalten ohne Abschnittszeilen und ohne die drei Zusatzspalten (Formatquelle:
  *    https://github.com/Ralphovi/ofxstatement-consorsbank).
