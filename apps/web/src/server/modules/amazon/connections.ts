@@ -8,7 +8,7 @@ import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { today } from "../../today.ts";
 import { berlinHour } from "../mail/index.ts";
-import { AMAZON_INTERVALLE, type AmazonIntervall, type AmazonZeitplan, type LetztePruefung, naechstePruefung } from "./zeitplan-regeln.ts";
+import { AMAZON_INTERVALLE, AMAZON_PRUEF_STUNDE, type AmazonIntervall, type AmazonZeitplan, type LetztePruefung, naechstePruefung } from "./zeitplan-regeln.ts";
 
 /*
  * Zugang zur Selling Partner API von Amazon (Geld › Verbindungen, #1947).
@@ -98,8 +98,8 @@ export async function deleteAmazonSpConnection(actor: string): Promise<void> {
   await withActor(actor, (tx) => tx.delete(schema.amazonSpConnections).where(eq(schema.amazonSpConnections.id, "amazon")));
 }
 
-/** Aktive Amazon-Konten, in die der Abruf schreiben kann */
-const aktiveAmazonKonten = and(
+/** Bedingung für aktive Amazon-Konten, in die der Abruf schreiben kann */
+export const amazonKontoBedingung = and(
   eq(schema.bankAccounts.purpose, "zahlungsdienstleister"),
   eq(schema.bankAccounts.provider, "amazon"),
   isNull(schema.bankAccounts.excludedAt),
@@ -107,7 +107,7 @@ const aktiveAmazonKonten = and(
 
 /** Gibt es ein aktives Amazon-Konto, in das der automatische Abruf schreiben kann? */
 export async function hatAmazonKonten(): Promise<boolean> {
-  const [konto] = await db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(aktiveAmazonKonten).limit(1);
+  const [konto] = await db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(amazonKontoBedingung).limit(1);
   return konto !== undefined;
 }
 
@@ -152,10 +152,10 @@ export async function updateAmazonZeitplan(actor: string, values: { lastCheckAt:
 
 /** Für die Seite Verbindungen: Stand ohne Geheimnisse, Zeitplan und die Zahl der Amazon-Konten, in die der Abruf schreiben kann */
 export async function amazonSpSummary() {
-  const [row, konten] = await Promise.all([loadRow(), db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(aktiveAmazonKonten)]);
+  const [row, konten] = await Promise.all([loadRow(), db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(amazonKontoBedingung)]);
   const jetzt = new Date();
   const intervall = (row?.pruefIntervall ?? "taeglich") as AmazonIntervall;
-  const stunde = row?.pruefStunde ?? 6;
+  const stunde = row?.pruefStunde ?? AMAZON_PRUEF_STUNDE;
   const letzte: LetztePruefung = {
     zeit: row?.lastCheckAt ?? null,
     fehlgeschlagen: (row?.lastError ?? null) !== null,

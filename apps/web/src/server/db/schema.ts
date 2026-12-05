@@ -2936,7 +2936,7 @@ export const amazonSpConnections = pgTable(
     lastCheckAt: timestamp("last_check_at", { withTimezone: true }),
     /** Letzter Fehler; null nach einem sauberen Lauf */
     lastError: text("last_error"),
-    /** Der letzte Lauf endete vorzeitig (Zeitlimit, Abbruch); der nächste stündliche Lauf macht weiter */
+    /** Der letzte Lauf endete am Zeitlimit; der nächste stündliche Lauf macht weiter */
     unvollstaendig: boolean("unvollstaendig").notNull().default(false),
     /** Letzte Änderung des Zeitplans; `updatedAt` meint den Zugang */
     zeitplanUpdatedAt: timestamp("zeitplan_updated_at", { withTimezone: true }).notNull().defaultNow(),

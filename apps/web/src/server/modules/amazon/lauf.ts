@@ -48,7 +48,9 @@ async function schreibeZeitplan(actor: string, gestartet: string, ergebnis: Amaz
     await updateAmazonZeitplan(actor, {
       lastCheckAt: new Date(gestartet),
       lastError: meldung ? meldung.slice(0, 500) : null,
-      unvollstaendig: ergebnis ? ergebnis.abbruch !== null || ergebnis.nichtGeprueft > 0 : false,
+      // Nur das Zeitlimit wird beim nächsten stündlichen Lauf fortgesetzt. Ein Abbruch von Hand soll nicht von selbst
+      // weiterlaufen, und ein Zugangsfehler wird nach etwa einem Tag erneut versucht.
+      unvollstaendig: ergebnis?.abbruch === "zeitlimit",
     });
   } catch (error) {
     console.error("Amazon-Zeitplan konnte nicht geschrieben werden", error);

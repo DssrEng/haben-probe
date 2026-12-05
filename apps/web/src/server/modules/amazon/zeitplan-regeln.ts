@@ -2,11 +2,12 @@ import { germanDay } from "@haben/core";
 
 /*
  * Regeln des automatischen Amazon-Abrufs (#2562): Amazon erzeugt Settlement Reports selbst und die SP-API kann sie
- * weder anfordern noch terminieren. Haben prüft deshalb nur regelmäßig, ob fertige Reports bereitliegen. Das Intervall
- * und die Uhrzeit sagen, wann geprüft wird, nicht wann Amazon liefert. Nach einem Fehler versucht es der nächste Lauf
- * nach etwa einem Tag erneut; ein vorzeitig beendeter Lauf (Zeitlimit, Abbruch) macht beim nächsten stündlichen Lauf
- * weiter. Die Regeln bleiben ohne Datenbank und ohne Uhr des Servers testbar: `heute` und `jetztStunde` kommen in
- * deutscher Zeit von außen.
+ * weder anfordern noch terminieren (https://developer-docs.amazon.com/sp-api/docs/report-type-values-settlement).
+ * Reports bleiben 90 Tage und die Liste erlaubt 0,0222 Anfragen/s (https://developer-docs.amazon.com/sp-api/reference/getreports).
+ * Haben prüft deshalb nur regelmäßig, ob fertige Reports bereitliegen. Das Intervall und die Uhrzeit sagen, wann geprüft
+ * wird, nicht wann Amazon liefert. Nach einem Fehler versucht es der nächste Lauf nach etwa einem Tag erneut; ein Lauf
+ * am Zeitlimit macht beim nächsten stündlichen Lauf weiter. Die Regeln bleiben ohne Datenbank und ohne Uhr des Servers
+ * testbar: `heute` und `jetztStunde` kommen in deutscher Zeit von außen.
  */
 
 export const AMAZON_INTERVALLE = ["taeglich", "woechentlich", "vierzehntaegig"] as const;

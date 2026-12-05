@@ -89,7 +89,8 @@ describe("AmazonSpApiCard: automatischer Abruf (#2562)", () => {
     const html = render("abschnitt");
     expect(html).toContain("Zeitplan aktiv");
     expect(html).toContain("Zeitplan speichern");
-    expect(html).toContain("Alle 14 Tage");
+    expect(html).toContain("Intervall");
+    expect(html).toContain("Täglich");
     expect(html).toContain("06:00");
   });
 

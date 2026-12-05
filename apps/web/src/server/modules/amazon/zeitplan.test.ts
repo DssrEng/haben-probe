@@ -121,6 +121,20 @@ describe.skipIf(!testDatabaseUrl)("Amazon-Zeitplan (Postgres)", () => {
     expect(await stand()).toMatchObject({ unvollstaendig: false });
   });
 
+  it("versucht es bei einem Zugangsfehler beim Download erst nach einem Tag erneut", async () => {
+    api.stand.reports = [report("R-Z4", "S-Z4", "302-74")];
+    api.stand.haengt = "download";
+    api.stand.anfrageZeitMs = 1;
+    const e = await amazon.runDueAmazonAbruf(jetzt);
+    expect(e).toMatchObject({ geprueft: true, abbruch: null, nichtGeprueft: 1 });
+    expect(e.fehler).toHaveLength(1);
+    const nachFehler = await stand();
+    expect(nachFehler).toMatchObject({ unvollstaendig: false });
+    expect(nachFehler?.last_error).not.toBeNull();
+    const eineStunde = new Date(new Date(nachFehler!.last_check_at!).getTime() + 60 * 60 * 1000);
+    expect(await amazon.runDueAmazonAbruf(eineStunde)).toMatchObject({ geprueft: false });
+  });
+
   it("ein Abruf von Hand zählt als Prüfung für den nächsten Termin", async () => {
     api.stand.reports = [report("R-Z2", "S-Z2", "302-72")];
     amazon.amazonLaufStarten(actor);

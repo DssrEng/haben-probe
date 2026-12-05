@@ -8,6 +8,7 @@ import { useAction } from "../lib/use-action.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { Select } from "./Select.tsx";
 import { type getAmazonSpSettings, removeAmazonSpConnectionFn, saveAmazonSpConnectionFn, saveAmazonZeitplanFn } from "../server/functions/amazon.ts";
 
 type Data = Awaited<ReturnType<typeof getAmazonSpSettings>>;
@@ -130,28 +131,19 @@ export function AmazonSpApiCard({
               Zeitplan aktiv
             </label>
             <Field label="Intervall" hint="Amazon erzeugt die Abrechnungen selbst; Haben sieht nur nach, ob fertige Reports bereitliegen.">
-              {(control) => (
-                <select {...control} value={intervall} onChange={(event) => setIntervall(event.target.value as Data["pruefIntervall"])}>
-                  {INTERVALLE.map((r) => (
-                    <option key={r.value} value={r.value}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-              )}
+              {(control) => <Select {...control} value={intervall} options={INTERVALLE} onChange={(wert) => setIntervall(wert as Data["pruefIntervall"])} />}
             </Field>
             <Field
               label="Uhrzeit (deutsche Zeit)"
               hint="Volle Stunden. Der stündliche Hintergrundlauf prüft beim ersten Lauf ab dieser Stunde; die Minute hängt vom Serverstart ab."
             >
               {(control) => (
-                <select {...control} value={String(stunde)} onChange={(event) => setStunde(Number(event.target.value))}>
-                  {STUNDEN.map((wert, wertStunde) => (
-                    <option key={wert} value={wertStunde}>
-                      {wert}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  {...control}
+                  value={String(stunde)}
+                  options={STUNDEN.map((wert, wertStunde) => ({ value: String(wertStunde), label: wert }))}
+                  onChange={(wert) => setStunde(Number(wert))}
+                />
               )}
             </Field>
             <div className="actions">
