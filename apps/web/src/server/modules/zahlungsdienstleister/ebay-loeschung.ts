@@ -39,7 +39,7 @@ export async function ebayLoeschmeldungen() {
   const [gesamt] = await db.select({ n: count() }).from(schema.ebayDeletionNotifications);
   const rows = await db.select().from(schema.ebayDeletionNotifications).orderBy(desc(schema.ebayDeletionNotifications.receivedAt)).limit(100);
   return {
-    eingerichtet: Boolean(e.EBAY_DELETION_URL && e.EBAY_DELETION_TOKEN && e.EBAY_DELETION_CONNECTION_ID),
+    eingerichtet: Boolean(!e.EBAY_DELETION_SETUP && e.EBAY_DELETION_URL && e.EBAY_DELETION_TOKEN && e.EBAY_DELETION_CONNECTION_ID),
     anzahl: gesamt!.n,
     meldungen: rows.map((r) => ({
       id: r.id,
@@ -62,7 +62,7 @@ export async function empfangeEbayLoeschung(request: Request, key = schluessel) 
     if (!challenge || challenge.length > 1024) return antwort("Ungültige Challenge.", 400);
     return Response.json({ challengeResponse: challengeAntwort(challenge, e.EBAY_DELETION_TOKEN, e.EBAY_DELETION_URL) }, { headers });
   }
-  if (!e.EBAY_DELETION_CONNECTION_ID) return antwort(null, 404);
+  if (e.EBAY_DELETION_SETUP || !e.EBAY_DELETION_CONNECTION_ID) return antwort(null, 404);
   if (request.method !== "POST") return antwort(null, 405);
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return antwort(null, 415);
   const signature = request.headers.get("x-ebay-signature") ?? "";
