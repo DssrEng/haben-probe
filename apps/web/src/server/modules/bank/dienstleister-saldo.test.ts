@@ -94,3 +94,27 @@ it.skipIf(!testDatabaseUrl)(
   },
   30_000,
 );
+
+it.skipIf(!testDatabaseUrl)(
+  "speichert einen geänderten Stichtag auch bei gleichem Betrag",
+  async () => {
+    const sql = await setupTestDb();
+    try {
+      const bank = await import("./index.ts");
+      const actor = "test-user";
+      const konto = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+      await bank.importStatement(actor, { bytes: paypalCsv, filename: "paypal.csv" }, konto.id);
+      const festlegen = (stichtag: string) => bank.updateAccount(actor, { id: konto.id, name: "PayPal", anfangsbestand: { stichtag, betrag: 12_000 } });
+      await festlegen("2026-09-30");
+      // Nur der Stichtag ändert sich: Die Zahlung vom 01.10. steckt jetzt im Anfangsbestand und zählt nicht mehr dazu
+      await festlegen("2026-10-01");
+      const paypal = (await bank.listAccounts()).find(({ id }) => id === konto.id)!;
+      expect(paypal.providerOpening).toEqual({ betrag: 12_000, stichtag: "2026-10-01" });
+      expect(paypal.providerBalance).toBe(12_000 + 2_000 - 4_200 - 4_200);
+      expect(await sql`select cutoff::text from bank_opening_balances order by created_at`).toEqual([{ cutoff: "2026-09-30" }, { cutoff: "2026-10-01" }]);
+    } finally {
+      await sql.end();
+    }
+  },
+  30_000,
+);
