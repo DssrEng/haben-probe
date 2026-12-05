@@ -212,6 +212,18 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     }, 60_000);
   }
 
+  it("Einzelunternehmen: eine aufgehobene Zahlung an das Finanzamt hebt sich auch je Konto auf (SKR04, ist)", async () => {
+    await reset("ist", "SKR04", "einzelunternehmen");
+    await bank.importStatement(actor, { bytes: dkbCsv([umsatz("12.03.26", "Finanzamt USt", "-500,00")]), filename: "maerz.csv" }, null);
+    const [tx] = await sql<{ id: string }[]>`select id from bank_transactions`;
+    await bank.allocate(actor, { kind: "ustVorauszahlung", transactionId: tx!.id, amount: -50_000 });
+    const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where reverses_id is null`;
+    await bank.reverseAllocation(actor, zuordnung!.id, "2026-03-20");
+    const e = await bwaExport.bwaExport({ zeitraum: maerz, vergleich: "keiner", leer: false }, "2026-04-03");
+    expect(e.zeilen.find((z) => z.key === "ustZahlung")?.betrag ?? 0).toBe(0);
+    expect(zeileVon(e, "ustZahlung")).toBeUndefined();
+  }, 60_000);
+
   for (const [kontenrahmen, versteuerung] of [
     ["SKR03", "soll"],
     ["SKR04", "ist"],
