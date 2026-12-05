@@ -1184,27 +1184,6 @@
       "function": "public.haben_reject_truncate()"
     },
     {
-      "table": "public.ebay_deletion_notifications",
-      "name": "ebay_deletion_notifications_append_only",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER ebay_deletion_notifications_append_only BEFORE DELETE OR UPDATE ON public.ebay_deletion_notifications FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
-      "function": "public.haben_append_only()"
-    },
-    {
-      "table": "public.ebay_deletion_notifications",
-      "name": "ebay_deletion_notifications_audit",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER ebay_deletion_notifications_audit AFTER INSERT OR DELETE OR UPDATE ON public.ebay_deletion_notifications FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
-      "function": "public.haben_audit()"
-    },
-    {
-      "table": "public.ebay_deletion_notifications",
-      "name": "ebay_deletion_notifications_no_truncate",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER ebay_deletion_notifications_no_truncate BEFORE TRUNCATE ON public.ebay_deletion_notifications FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
-      "function": "public.haben_reject_truncate()"
-    },
-    {
       "table": "public.einrichtung",
       "name": "einrichtung_audit",
       "enabled": "O",

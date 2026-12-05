@@ -56,12 +56,13 @@ export async function empfangeEbayLoeschung(request: Request, key = schluessel) 
   const e = env();
   const headers = { "cache-control": "no-store" };
   const antwort = (text: string | null, status: number) => new Response(text, { status, headers });
-  if (!e.EBAY_DELETION_URL || !e.EBAY_DELETION_TOKEN || !e.EBAY_DELETION_CONNECTION_ID) return antwort(null, 404);
+  if (!e.EBAY_DELETION_URL || !e.EBAY_DELETION_TOKEN || (!e.EBAY_DELETION_CONNECTION_ID && !e.EBAY_DELETION_SETUP)) return antwort(null, 404);
   if (request.method === "GET") {
     const challenge = new URL(request.url).searchParams.get("challenge_code");
     if (!challenge || challenge.length > 1024) return antwort("Ungültige Challenge.", 400);
     return Response.json({ challengeResponse: challengeAntwort(challenge, e.EBAY_DELETION_TOKEN, e.EBAY_DELETION_URL) }, { headers });
   }
+  if (!e.EBAY_DELETION_CONNECTION_ID) return antwort(null, 404);
   if (request.method !== "POST") return antwort(null, 405);
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return antwort(null, 415);
   const signature = request.headers.get("x-ebay-signature") ?? "";

@@ -175,6 +175,11 @@ const envSchema = z
       .regex(/^[A-Za-z0-9_-]{32,80}$/)
       .optional(),
     EBAY_DELETION_CONNECTION_ID: z.uuid().optional(),
+    /** Nur für den Erstaufbau: Challenge beantworten, noch keine Meldungen annehmen. */
+    EBAY_DELETION_SETUP: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     /** Stripe-API: nur im E2E-Durchlauf „stripe-abruf“ auf die nachgebaute API gesetzt, sonst gilt https://api.stripe.com */
     STRIPE_API_URL: z.string().url().optional(),
     /** Selling Partner API von Amazon (#1947): nur im E2E-Durchlauf „amazon-abruf“ auf die nachgebaute API gesetzt, sonst https://sellingpartnerapi-eu.amazon.com */

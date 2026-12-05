@@ -63,9 +63,9 @@ export async function pruefeEbayLoeschung(page: Page, request: APIRequestContext
         await page.goto(path);
         await expect(page.getByText("auf Prüfung. Es wurden noch keine Daten gelöscht.", { exact: false })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath(`${ansicht}-${modus}-${groesse}-nachher.png`), fullPage: true });
+        const ergebnis = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        expect(ergebnis.violations).toEqual([]);
       }
-      const ergebnis = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-      expect(ergebnis.violations).toEqual([]);
     }
   }
 }

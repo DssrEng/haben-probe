@@ -101,4 +101,24 @@ describe.skipIf(!testDatabaseUrl)("eBay-Löschmeldungen (Postgres)", () => {
     expect(response.headers.get("retry-after")).toBe("60");
     expect(await response.text()).toBe("");
   });
+  it("erlaubt den expliziten Erstaufbau ohne fertige OAuth-Verbindung ausschließlich für die Challenge", async () => {
+    const e = (await import("../../env.ts")).env();
+    const setup = e as typeof e & { EBAY_DELETION_SETUP?: boolean };
+    const id = e.EBAY_DELETION_CONNECTION_ID;
+    const bisher = setup.EBAY_DELETION_SETUP;
+    const challenge = () => new Request("https://meldungen.example/api/eingang/ebay-kontoloeschung?challenge_code=start");
+    try {
+      e.EBAY_DELETION_CONNECTION_ID = undefined;
+      setup.EBAY_DELETION_SETUP = false;
+      expect((await modul.empfangeEbayLoeschung(challenge(), key)).status).toBe(404);
+      setup.EBAY_DELETION_SETUP = true;
+      expect((await modul.empfangeEbayLoeschung(challenge(), key)).status).toBe(200);
+      expect((await modul.empfangeEbayLoeschung(post(), key)).status).toBe(404);
+      expect((await modul.ebayLoeschmeldungen()).eingerichtet).toBe(false);
+      expect((await modul.ebayLoeschmeldungen()).anzahl).toBe(1);
+    } finally {
+      e.EBAY_DELETION_CONNECTION_ID = id;
+      setup.EBAY_DELETION_SETUP = bisher;
+    }
+  });
 });

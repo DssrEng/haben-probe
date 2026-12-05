@@ -10,10 +10,11 @@ eBay verlangt für den [Finanzabruf](bank-zahlungsdienstleister.md#ebay-umsätze
 ## Einrichten
 
 1. Einen eigenen öffentlichen Hostnamen mit gültigem Zertifikat auf den Reverse Proxy zeigen lassen. Eine `.local`-Adresse genügt nicht. Nur `/api/eingang/` an Haben weiterleiten; [Caddy- und nginx-Vorlagen](installation-anbindungen.md#eingehende-ebay-webhooks) begrenzen den Zugang.
-2. `EBAY_DELETION_URL` auf die vollständige externe Adresse mit `/api/eingang/ebay-kontoloeschung` setzen. `EBAY_DELETION_TOKEN` ist ein eigener zufälliger Prüf-Token mit 32–80 Buchstaben, Ziffern, `_` oder `-`. `EBAY_DELETION_CONNECTION_ID` nennt eine bestehende eBay-Verbindung derselben Entwickler-App und Umgebung.
-3. Haben neu starten und URL, Prüf-Token und Kontaktadresse im eBay Developer Portal unter **Alerts and Notifications** eintragen. Das Portal prüft die Challenge; danach eine Testmeldung senden.
+2. `EBAY_DELETION_URL` auf die vollständige externe Adresse mit `/api/eingang/ebay-kontoloeschung` setzen. `EBAY_DELETION_TOKEN` ist ein eigener zufälliger Prüf-Token mit 32–80 Buchstaben, Ziffern, `_` oder `-`. Für eine neue Production-App zunächst zusätzlich `EBAY_DELETION_SETUP=true` setzen: Damit ist nur die Challenge erreichbar, POST-Meldungen erhalten weiterhin 404. So lässt sich das Keyset aktivieren, bevor eine OAuth-Verbindung besteht.
+3. Haben neu starten und URL, Prüf-Token und Kontaktadresse im eBay Developer Portal unter **Alerts and Notifications** eintragen. Das Portal prüft die Challenge und aktiviert dadurch das Production-Keyset. Danach den [eBay-Zugang verbinden](bank-zahlungsdienstleister.md#ebay-umsätze-über-die-api).
+4. `EBAY_DELETION_CONNECTION_ID` auf die UUID dieser Verbindung derselben Entwickler-App und Umgebung setzen, `EBAY_DELETION_SETUP` entfernen und Haben neu starten. Anschließend eine Testmeldung im Developer Portal senden.
 
-Ohne alle drei Angaben bleibt der Empfang aus (404). Private Oberfläche, Anmeldung, REST-API und OAuth-Rückleitung werden auf diesem öffentlichen Hostnamen nicht weitergeleitet.
+Im Normalbetrieb bleibt der Empfang ohne alle drei Angaben aus (404). Der ausdrücklich aktivierte Einrichtungsmodus beantwortet ausschließlich die Challenge und speichert nichts. Private Oberfläche, Anmeldung, REST-API und OAuth-Rückleitung werden auf diesem öffentlichen Hostnamen nicht weitergeleitet.
 
 ## Verarbeitung
 
