@@ -94,6 +94,29 @@ describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", ()
     }, 60_000);
   }
 
+  for (const [kontenrahmen, versteuerung, privatsteuern, einlage, einlageUnterkonto] of [
+    ["SKR03", "ist", "1810", "1890", "1895"],
+    ["SKR04", "soll", "2150", "2180", "2185"],
+  ] as const) {
+    it(`zählt jedes Privatkonto, nicht nur die Sammelkonten (${kontenrahmen}, ${versteuerung})`, async () => {
+      await firma(kontenrahmen, versteuerung);
+      await buchhaltung.createManualEntry(
+        actor,
+        {
+          date: "2025-05-10",
+          description: "Privatsteuern gegen Einlage",
+          lines: [
+            { account: privatsteuern, debit: 700, credit: 0 },
+            { account: einlage, debit: 0, credit: 500 },
+            { account: einlageUnterkonto, debit: 0, credit: 200 },
+          ],
+        },
+        "2026-01-15",
+      );
+      expect(await jahreserklaerung.gbrReport(2025, 0)).toMatchObject({ ohneZuordnung: { einlagen: 700, entnahmen: 700 } });
+    });
+  }
+
   it("lehnt Pauschalen und den Vermerk der Einkommensteuererklärung ab und bucht nichts", async () => {
     await firma("SKR04", "soll");
     await expect(buchhaltung.createPauschale(actor, { art: "homeoffice", month: "2025-09", tage: 5 }, "2026-01-15")).rejects.toThrow(

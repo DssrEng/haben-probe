@@ -1,33 +1,26 @@
-import { ACCOUNTS, gewinnanteile, type Cents, type Kontenrahmen } from "@haben/core";
-import { and, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
+import { gewinnanteile, privatSeite, type Cents } from "@haben/core";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 
-/** Die unzugeordneten Zeilen können etwa aus dem Import oder von privat bezahlten Belegen stammen. */
+/**
+ * Einlagen und Entnahmen je Gesellschafter auf allen Privatkonten (privatSeite). Ohne Beteiligtennummer (null) stehen etwa
+ * Buchungen aus dem Import, manuelle Buchungen und privat bezahlte Belege.
+ */
 async function privateBewegungen(year: number) {
   const e = schema.journalEntries;
   const l = schema.journalLines;
-  const kontenrahmen: Kontenrahmen[] = ["SKR03", "SKR04"];
   const reihen = await db
     .select({ number: e.gbrPartnerNumber, kontenrahmen: e.kontenrahmen, konto: l.account, saldo: sql<string>`sum(${l.debit} - ${l.credit})` })
     .from(e)
     .innerJoin(l, eq(e.id, l.entryId))
-    .where(
-      and(
-        gte(e.date, `${year}-01-01`),
-        lt(e.date, `${year + 1}-01-01`),
-        or(
-          ...kontenrahmen.map((kr) => {
-            const { privateinlagen, privatentnahmen } = ACCOUNTS[kr];
-            return and(eq(e.kontenrahmen, kr), inArray(l.account, [privateinlagen, privatentnahmen]));
-          }),
-        ),
-      ),
-    )
+    .where(and(gte(e.date, `${year}-01-01`), lt(e.date, `${year + 1}-01-01`)))
     .groupBy(e.gbrPartnerNumber, e.kontenrahmen, l.account);
   const bewegungen = new Map<number | null, { einlagen: Cents; entnahmen: Cents }>();
   for (const reihe of reihen) {
+    const seite = privatSeite(reihe.kontenrahmen, reihe.konto);
+    if (!seite) continue;
     const summe = bewegungen.get(reihe.number) ?? { einlagen: 0, entnahmen: 0 };
-    if (reihe.konto === ACCOUNTS[reihe.kontenrahmen].privateinlagen) summe.einlagen -= Number(reihe.saldo);
+    if (seite === "einlage") summe.einlagen -= Number(reihe.saldo);
     else summe.entnahmen += Number(reihe.saldo);
     bewegungen.set(reihe.number, summe);
   }
