@@ -2,7 +2,7 @@ import type { AfaVerteilung } from "./bwa-afa.ts";
 import { kostenartOf, type Kostenart } from "./bwa-kostenart.ts";
 import { imZeitraum, type Zeitraum } from "./bwa-zeitraum.ts";
 import { EUER_LABELS, type EuerLineKey } from "./euer.ts";
-import { euerZuordnung } from "./journal-euer.ts";
+import { euerZuordnung, type EuerKontoBetrag } from "./journal-euer.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import { roundHalfAwayFromZero } from "./money.ts";
 import { PAUSCHALE_KONTEN, PAUSCHALE_LABEL, type PauschaleArt } from "./pauschalen.ts";
@@ -231,6 +231,8 @@ export interface BwaEuerPosten {
   bewirtungNichtAbziehbar: Cents;
   gewerbesteuerNichtAbziehbar: Cents;
   quelle: BwaQuelle;
+  /** Woher die Beträge in `zeilen` kommen, je Konto der Buchungszeilen (#1635, EuerAusJournal.konten) */
+  konten?: readonly EuerKontoBetrag[];
 }
 
 /** Ein Betrag einer Zeile der Form 43: aus welcher Zeile der EÜR und welcher Buchung */
@@ -242,13 +244,17 @@ export interface Form43Anteil {
   datum: string;
   kontenrahmen: Kontenrahmen;
   quelle: BwaQuelle;
+  /** Die Konten, aus denen der Betrag kommt, soweit bekannt (#1635); der Rest hat kein Konto */
+  konten?: readonly EuerKontoBetrag[];
 }
 
 /** Die Anteile eines Postens an den Zeilen der Form 43 */
 export function form43Anteile(p: BwaEuerPosten): Form43Anteil[] {
   const anteile: Form43Anteil[] = [];
   const add = (zeile: Form43Zeile, euerZeile: Form43Anteil["euerZeile"], betrag: Cents) => {
-    if (betrag !== 0) anteile.push({ zeile, euerZeile, betrag, datum: p.datum, kontenrahmen: p.kontenrahmen, quelle: p.quelle });
+    if (betrag === 0) return;
+    const konten = p.konten?.filter((k) => k.zeile === euerZeile);
+    anteile.push({ zeile, euerZeile, betrag, datum: p.datum, kontenrahmen: p.kontenrahmen, quelle: p.quelle, ...(konten?.length ? { konten } : {}) });
   };
   for (const [key, betrag] of Object.entries(p.zeilen) as [EuerLineKey, Cents][]) add(form43Zeile(p.kontenrahmen, key), key, betrag);
   // Nicht abziehbar: bei der Kostenart, zu der die Ausgabe gehört, und gleich hoch in der Überleitung

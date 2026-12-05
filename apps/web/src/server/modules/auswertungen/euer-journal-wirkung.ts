@@ -89,6 +89,8 @@ export interface EuerLauf {
   anlagenverkaeufe: Set<string>;
   zaehler: { ungeklaerteImporte: number };
   ursprung: Map<string, Ursprung>;
+  /** Für die BWA (#1635): die Wirkungen mit ihren Konten (EuerAusJournal.konten) */
+  mitKonten?: boolean;
 }
 
 const alsZeilen = (zeilen: Zeile[], anteil: number[]): Zeile[] =>
@@ -101,6 +103,7 @@ export function dazu(nach: EuerAusJournal, von: EuerAusJournal, vorzeichen: 1 | 
   if (von.anlagenverkauf) nach.anlagenverkauf = (nach.anlagenverkauf ?? 0) + vorzeichen * von.anlagenverkauf;
   nach.bewirtungNichtAbziehbar += vorzeichen * von.bewirtungNichtAbziehbar;
   nach.gewerbesteuerNichtAbziehbar += vorzeichen * von.gewerbesteuerNichtAbziehbar;
+  if (nach.konten && von.konten) for (const k of von.konten) nach.konten.push({ ...k, betrag: vorzeichen * k.betrag });
 }
 
 /**
@@ -138,7 +141,7 @@ async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string,
 
 /** Was eine Verrechnung zweier Belege bewirkt: wie eine Zahlung von `-betrag` auf den Beleg, ohne eigene Buchung */
 export async function wirkungVerrechnung(l: EuerLauf, v: Verrechnung, belegKontenrahmen: Kontenrahmen): Promise<EuerAusJournal> {
-  const summe = leereEuerAusJournal();
+  const summe = leereEuerAusJournal(l.mitKonten);
   const u = await ursprungVon(l, "document", v.dokumentId, belegKontenrahmen);
   if (u.gesamt === 0) return summe;
   // betrag trägt das Vorzeichen des offenen Postens wie eine Buchung, ausgeglichen ist das Umgekehrte
@@ -150,7 +153,7 @@ export async function wirkungVerrechnung(l: EuerLauf, v: Verrechnung, belegKonte
 
 /** Was eine Buchung in der EÜR bewirkt */
 export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> {
-  const summe = leereEuerAusJournal();
+  const summe = leereEuerAusJournal(l.mitKonten);
   // Freigabe zum Leistungsdatum (#693): nur eine Umbuchung vom Zwischenkonto auf die Vorsteuer, kein Abfluss
   if (b.sourceType === "freigabe") return summe;
   const kr = b.kontenrahmen;
@@ -184,7 +187,7 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
           )
         : eigene,
       herkunft,
-      undefined,
+      leereEuerAusJournal(l.mitKonten),
       kleinunternehmer,
     ),
     umkehr ? -1 : 1,

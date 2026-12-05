@@ -111,6 +111,7 @@ async function euerPosten(jahre: readonly number[], q: Db | Tx): Promise<BwaEuer
       zeilen: beitrag.zeilen,
       bewirtungNichtAbziehbar: beitrag.bewirtungNichtAbziehbar,
       gewerbesteuerNichtAbziehbar: beitrag.gewerbesteuerNichtAbziehbar,
+      ...(beitrag.konten?.length ? { konten: beitrag.konten } : {}),
       quelle: {
         buchungId: b.id,
         sourceType: b.sourceType,

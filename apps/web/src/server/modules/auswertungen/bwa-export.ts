@@ -1,13 +1,15 @@
-import { bwaDateiname, bwaToCsv, form43Nachweis, unvollstaendigText, type BwaExport, type Vergleich, type Zeitraum } from "@haben/core";
+import { bwaDateiname, bwaToCsv, form43Nachweis, unvollstaendigText, type BwaExport, type BwaNachweisZeile, type Vergleich, type Zeitraum } from "@haben/core";
 import { buildBwaPdf, type BwaPapier } from "@haben/dokumente";
 import { db, type Db, type Tx } from "../../db/index.ts";
+import { accountName } from "../buchhaltung/index.ts";
+import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { loadCompany, versteuerungForYear } from "../stammdaten/index.ts";
 import { anteile, bwaBericht } from "./bwa.ts";
 import { bwaForm01Nachweis } from "./bwa-form01.ts";
 
 /*
  * Export der BWA (#1635) als CSV oder PDF: dieselbe Auswertung wie die Seite (bwaBericht) mit Kopf und Kontennachweis für den
- * gewählten Zeitraum. Form 43 bildet den Nachweis aus den Anteilen, Form 01 aus den Salden der Konten.
+ * gewählten Zeitraum. Form 43 bildet den Nachweis aus den Anteilen mit den Konten ihrer Buchungszeilen, Form 01 aus den Salden.
  */
 
 export interface BwaAuswahl {
@@ -21,7 +23,7 @@ export interface BwaAuswahl {
 export async function bwaExport({ zeitraum, vergleich, leer }: BwaAuswahl, heute: string, q: Db | Tx = db): Promise<BwaExport> {
   const bericht = await bwaBericht(zeitraum, vergleich, q, heute);
   const company = await loadCompany(q);
-  const nachweis = bericht.kapitalgesellschaft ? await bwaForm01Nachweis(zeitraum, q) : form43Nachweis(await anteile([zeitraum], q), zeitraum);
+  const nachweis = bericht.kapitalgesellschaft ? await bwaForm01Nachweis(zeitraum, q) : await form43Konten(zeitraum, q);
   return {
     form: bericht.kapitalgesellschaft ? "form01" : "form43",
     firma: company.name,
@@ -41,6 +43,12 @@ export async function bwaExport({ zeitraum, vergleich, leer }: BwaAuswahl, heute
     afaAnteilig: bericht.afaAnteilig,
     nachweis,
   };
+}
+
+/** Nachweis der Form 43 mit den Namen der Konten, auch der eigenen */
+async function form43Konten(zeitraum: Zeitraum, q: Db | Tx): Promise<BwaNachweisZeile[]> {
+  await refreshOwnAccountNames(q);
+  return form43Nachweis(await anteile([zeitraum], q), zeitraum, accountName);
 }
 
 export type BwaDatei = { format: "csv"; csv: string; filename: string } | { format: "pdf"; pdf: Uint8Array; filename: string };

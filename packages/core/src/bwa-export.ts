@@ -126,7 +126,7 @@ const leer = "";
 /**
  * Die BWA als eine CSV-Datei (wie euerToCsv: Semikolon, Dezimalkomma ohne Tausenderpunkt, UTF-8 mit BOM): oben der Kopf
  * und die Hinweise, dann die Tabelle der Seite, die Kennzahlen und der Kontennachweis, je Teil mit eigener Kopfzeile und
- * durch eine Leerzeile getrennt; im Kontennachweis nennt die Spalte „Teil“ die Zeile der BWA. Prozente in Hundertsteln wie Beträge („12,50“ für 12,5 %), ohne Wert leer.
+ * durch eine Leerzeile getrennt; im Kontennachweis nennt die Spalte „Zeile“ die Zeile der BWA. Prozente in Hundertsteln wie Beträge („12,50“ für 12,5 %), ohne Wert leer.
  */
 export function bwaToCsv(e: BwaExport): string {
   const rows: (string | Cents | BasisPoints)[][] = [[`BWA ${bwaZeitraumText(e.zeitraum)}`, BWA_TITEL[e.form]]];
@@ -163,7 +163,7 @@ export function bwaToCsv(e: BwaExport): string {
     rows.push([k.label, wert(k.wert), ...(s.vergleich ? [wert(vgl?.wert)] : []), k.erklaerung]);
   }
 
-  rows.push([], ["Teil", "Konto", "Bezeichnung", `${s.zeitraum} (EUR)`, "Vermerk"]);
+  rows.push([], ["Zeile", "Konto", "Bezeichnung", `${s.zeitraum} (EUR)`, "Vermerk"]);
   for (const z of e.nachweis) {
     for (const p of z.posten) rows.push([z.label, p.konto ?? leer, p.bezeichnung, p.betrag, p.vermerk ?? leer]);
     for (const p of z.davon) rows.push([z.label, leer, `davon ${p.bezeichnung}`, p.betrag, p.vermerk ?? leer]);

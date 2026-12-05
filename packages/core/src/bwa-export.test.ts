@@ -131,7 +131,7 @@ describe("Kopf und Spalten", () => {
 describe("BWA als CSV", () => {
   const zeilen = (csv: string) => csv.replace(/^﻿/, "").split("\r\n");
 
-  it("Kopf, Hinweise, Tabelle mit Vergleich, Kennzahlen und Kontennachweis mit Spalte „Teil“", () => {
+  it("Kopf, Hinweise, Tabelle mit Vergleich, Kennzahlen und Kontennachweis mit Spalte „Zeile“", () => {
     expect(zeilen(bwaToCsv(beispiel))).toEqual([
       "BWA März 2026;Einnahmen-Ausgaben-BWA",
       'Firma;"Muster; Design"',
@@ -157,7 +157,7 @@ describe("BWA als CSV", () => {
       "Kennzahl;Mär 2026 (%);Mär 2025 (%);Berechnung",
       "Kostenquote;39,88;;Summe der Kosten in % der Erlöse",
       "",
-      "Teil;Konto;Bezeichnung;Mär 2026 (EUR);Vermerk",
+      "Zeile;Konto;Bezeichnung;Mär 2026 (EUR);Vermerk",
       "Raumkosten;4210;Miete;400,00;",
       "Abschreibungen;4830;Abschreibungen auf Sachanlagen;92,30;",
       "Abschreibungen;;davon Kamera;50,00;anteilig",

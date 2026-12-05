@@ -156,10 +156,24 @@ export interface EuerAusJournal {
   bewirtungNichtAbziehbar: Cents;
   /** Gewerbesteuer und nicht abziehbare Nebenleistungen, wie EuerResult.gewerbesteuerNichtAbziehbar */
   gewerbesteuerNichtAbziehbar: Cents;
+  /**
+   * Nur wenn angefordert (leereEuerAusJournal(true)): woher die Beträge in `zeilen` kommen, je Konto der Buchungszeile, für
+   * den Kontennachweis der BWA (#1635). Was ohne eine Zeile entsteht (privater Teil selbst geschuldeter Steuer, Nebenbuch),
+   * fehlt hier; die Summe je Zeile der EÜR ist deshalb höchstens so groß wie dort.
+   */
+  konten?: EuerKontoBetrag[];
 }
 
-export function leereEuerAusJournal(): EuerAusJournal {
-  return { zeilen: {}, bewirtungNichtAbziehbar: 0, gewerbesteuerNichtAbziehbar: 0 };
+/** Ein Betrag einer Zeile der EÜR aus einem Konto */
+export interface EuerKontoBetrag {
+  zeile: EuerLineKey;
+  kontenrahmen: Kontenrahmen;
+  konto: string;
+  betrag: Cents;
+}
+
+export function leereEuerAusJournal(mitKonten = false): EuerAusJournal {
+  return { zeilen: {}, bewirtungNichtAbziehbar: 0, gewerbesteuerNichtAbziehbar: 0, ...(mitKonten ? { konten: [] } : {}) };
 }
 
 /**
@@ -173,8 +187,10 @@ export function euerAusZeilen(
   summe: EuerAusJournal = leereEuerAusJournal(),
   kleinunternehmer = false,
 ): EuerAusJournal {
-  const add = (key: EuerLineKey, betrag: Cents) => {
-    if (betrag !== 0) summe.zeilen[key] = (summe.zeilen[key] ?? 0) + betrag;
+  const add = (key: EuerLineKey, betrag: Cents, konto?: string) => {
+    if (betrag === 0) return;
+    summe.zeilen[key] = (summe.zeilen[key] ?? 0) + betrag;
+    if (konto !== undefined) summe.konten?.push({ zeile: key, kontenrahmen, konto, betrag });
   };
   const a = ACCOUNTS[kontenrahmen];
   // Ausbuchung: computeEuer zählt nur Zahlungen, Skonto und Forderungsausfall wirken nicht
@@ -192,17 +208,17 @@ export function euerAusZeilen(
     const soll = zeile.debit - zeile.credit;
     if (zuordnung === "ustZahlung") {
       // Soll: an das Finanzamt gezahlt; Haben: erstattet
-      if (soll > 0) add("gezahlteUst", soll);
-      else add("erstatteteUst", -soll);
+      if (soll > 0) add("gezahlteUst", soll, zeile.account);
+      else add("erstatteteUst", -soll, zeile.account);
     } else if (zuordnung === "nichtAbziehbar") {
       summe.gewerbesteuerNichtAbziehbar += soll;
     } else if (zuordnung === "ausgabe:bewirtung") {
       // 30 % sind nicht abziehbar (§ 4 Abs. 5 Nr. 2 EStG), gerundet wie computeEuer
       const abziehbar = roundHalfAwayFromZero((soll * 7) / 10);
-      add(zuordnung, abziehbar);
+      add(zuordnung, abziehbar, zeile.account);
       summe.bewirtungNichtAbziehbar += soll - abziehbar;
     } else {
-      add(zuordnung, EINNAHMEN.has(zuordnung) ? -soll : soll);
+      add(zuordnung, EINNAHMEN.has(zuordnung) ? -soll : soll, zeile.account);
       if (zuordnung === "anlagenabgang" && herkunft !== "asset" && soll !== 0) summe.anlagenverkauf = (summe.anlagenverkauf ?? 0) - soll;
     }
   }

@@ -1,14 +1,15 @@
 import type { AfaVerteilung } from "./bwa-afa.ts";
 import { FORM43, euerZeileLabel, euerZeilenKonto, type Form43Anteil } from "./bwa.ts";
 import { imZeitraum, type Zeitraum } from "./bwa-zeitraum.ts";
-import type { EuerLineKey } from "./euer.ts";
 import type { Cents } from "./money.ts";
+import type { Kontenrahmen } from "./posting.ts";
 
 /*
  * Kontennachweis der BWA (#1635) für den Export: je Zeile, was darin steht, nur für den gewählten Zeitraum. Form 43 rechnet
- * aus den Zeilen der EÜR; der Nachweis steht deshalb je Konto der Kategorie bzw. Pauschale und, wo eine Zeile der EÜR kein
- * eigenes Konto hat (Erlöse, Umsatzsteuer, Vorsteuer), je Zeile der EÜR. Die AfA aus dem Anlagenverzeichnis steht je Anlage
- * mit dem Vermerk, wie die BWA sie verteilt. Form 01 bildet der Server aus den Salden (bwa-form01.ts) im selben Format.
+ * aus den Zeilen der EÜR; der Nachweis steht je Konto der Buchungszeilen, aus denen die Beträge kommen (Erlöse, Umsatzsteuer,
+ * Vorsteuer und Kosten gleich), bei einer Zahlung anteilig aus den Zeilen der Rechnung bzw. des Belegs. Ohne Konto bleibt, was
+ * Haben ableitet: die AfA aus dem Anlagenverzeichnis je Anlage mit dem Vermerk, wie die BWA sie verteilt, und der nicht
+ * abziehbare Teil. Form 01 bildet der Server aus den Salden (bwa-form01.ts) im selben Format.
  */
 
 /** Was ein Betrag der AfA ohne eigene Buchung im Nachweis und im Drilldown heißt */
@@ -57,36 +58,51 @@ interface Sammlung {
   ausPlan: boolean;
 }
 
-/** Ein Anteil in die Sammlung seiner Zeile: je Anlage bzw. je Kontenrahmen und Zeile der EÜR */
-function sammeln(jeZeile: Map<string, Map<string, Sammlung>>, zeile: string, a: Form43Anteil): void {
+/** Name eines Kontos für den Nachweis; der Server kennt auch die eigenen Konten */
+export type KontoName = (kontenrahmen: Kontenrahmen, konto: string) => string;
+
+const neu = (posten: BwaNachweisPosten): Sammlung => ({ posten, verteilungen: new Set<AfaVerteilung>(), ausPlan: false });
+
+/** Betrag in die Gruppe `schluessel` einer Sammlung, die Gruppe bei Bedarf neu */
+function addieren(gruppen: Map<string, Sammlung>, schluessel: string, posten: () => BwaNachweisPosten, betrag: Cents): Sammlung {
+  const s = gruppen.get(schluessel) ?? neu(posten());
+  s.posten.betrag += betrag;
+  gruppen.set(schluessel, s);
+  return s;
+}
+
+/**
+ * Ein Anteil in die Sammlung seiner Zeile: je Anlage, sonst je Konto der Buchungszeilen. Was kein Konto mitbringt, steht beim
+ * Konto der Kategorie bzw. Pauschale oder, ohne eines, mit der Bezeichnung der Zeile der EÜR (etwa der nicht abziehbare Teil).
+ */
+function sammeln(jeZeile: Map<string, Map<string, Sammlung>>, zeile: string, a: Form43Anteil, kontoName: KontoName): void {
   const gruppen = jeZeile.get(zeile) ?? new Map<string, Sammlung>();
   jeZeile.set(zeile, gruppen);
+  const nachKonto = (kr: Kontenrahmen, konto: string, betrag: Cents) =>
+    addieren(gruppen, `konto|${kr}|${konto}`, () => ({ konto, bezeichnung: kontoName(kr, konto), betrag: 0 }), betrag);
   const { anlage } = a.quelle;
-  const schluessel = anlage ? `anlage|${anlage.id}` : `${a.kontenrahmen}|${a.euerZeile}`;
-  const s = gruppen.get(schluessel) ?? {
-    posten: anlage
-      ? { konto: null, bezeichnung: anlage.name, betrag: 0 }
-      : {
-          konto: euerZeilenKonto(a.kontenrahmen, a.euerZeile as EuerLineKey),
-          bezeichnung: euerZeileLabel(a.euerZeile),
-          betrag: 0,
-        },
-    verteilungen: new Set<AfaVerteilung>(),
-    ausPlan: false,
-  };
-  s.posten.betrag += a.betrag;
-  if (anlage?.verteilung) s.verteilungen.add(anlage.verteilung);
-  if (anlage?.ausPlan) s.ausPlan = true;
-  gruppen.set(schluessel, s);
+  if (anlage) {
+    const s = addieren(gruppen, `anlage|${anlage.id}`, () => ({ konto: null, bezeichnung: anlage.name, betrag: 0 }), a.betrag);
+    if (anlage.verteilung) s.verteilungen.add(anlage.verteilung);
+    if (anlage.ausPlan) s.ausPlan = true;
+    return;
+  }
+  // Der nicht abziehbare Teil bringt keine Konten mit (form43Anteile): Er ist abgeleitet
+  const konten = a.konten ?? [];
+  for (const k of konten) nachKonto(k.kontenrahmen, k.konto, k.betrag);
+  const rest = a.betrag - konten.reduce((s, k) => s + k.betrag, 0);
+  const konto = a.euerZeile === "nichtAbziehbar" ? null : euerZeilenKonto(a.kontenrahmen, a.euerZeile);
+  if (konto) nachKonto(a.kontenrahmen, konto, rest);
+  else addieren(gruppen, `${a.kontenrahmen}|${a.euerZeile}`, () => ({ konto: null, bezeichnung: euerZeileLabel(a.euerZeile), betrag: 0 }), rest);
 }
 
 /** Der Nachweis der Form 43 aus den Anteilen: je Zeile mit Beträgen die Konten bzw. Zeilen der EÜR und die Anlagen im Zeitraum */
-export function form43Nachweis(anteile: readonly Form43Anteil[], zeitraum: Zeitraum): BwaNachweisZeile[] {
+export function form43Nachweis(anteile: readonly Form43Anteil[], zeitraum: Zeitraum, kontoName: KontoName): BwaNachweisZeile[] {
   const jeZeile = new Map<string, Map<string, Sammlung>>();
   for (const a of anteile) {
     if (!imZeitraum(zeitraum, a.datum)) continue;
     // Der nicht abziehbare Teil steht bei seiner Kostenart und noch einmal in der Überleitung (form43)
-    for (const zeile of a.euerZeile === "nichtAbziehbar" ? [a.zeile, "nichtAbziehbar"] : [a.zeile]) sammeln(jeZeile, zeile, a);
+    for (const zeile of a.euerZeile === "nichtAbziehbar" ? [a.zeile, "nichtAbziehbar"] : [a.zeile]) sammeln(jeZeile, zeile, a, kontoName);
   }
   return FORM43.flatMap((d) => {
     const gruppen = [...(jeZeile.get(d.key)?.entries() ?? [])];

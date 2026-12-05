@@ -1,9 +1,10 @@
-import { bwaZeitraum, depreciationAccount, EXPENSE_CATEGORIES, form01Zeile, form43Zeile, type Kontenrahmen } from "@haben/core";
+import { ACCOUNTS, bwaZeitraum, depreciationAccount, EXPENSE_CATEGORIES, form01Zeile, form43Zeile, type Kontenrahmen } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LeseAnfrage } from "../../lese-route.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { AssetInput } from "../buchhaltung/assets.ts";
+import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 /*
  * Export der BWA (#1635) als CSV und PDF: Kopf aus den Firmendaten, Kontennachweis im Zeitraum, für Einzelunternehmen (Form 43)
@@ -15,6 +16,26 @@ vi.mock("../../rollen.ts", () => ({ pruefeZugriff: async () => ({ id: "stb", nam
 
 const actor = "test-user";
 const maerz = bwaZeitraum("monat", 2026, 3);
+
+function dkbCsv(rows: string[][]) {
+  const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
+  const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+  return new TextEncoder().encode(`${header + columns + rows.map((r) => r.map((c) => `"${c}"`).join(";")).join("\n")}\n`);
+}
+const umsatz = (date: string, purpose: string, amount: string) => [
+  date,
+  date,
+  "Gebucht",
+  "Nordwerk",
+  "Lindgrün",
+  purpose,
+  "Umsatz",
+  "DE02100100100006820101",
+  amount,
+  "",
+  "",
+  "",
+];
 
 /** Breite der ersten Seite in Punkt, aus der MediaBox im PDF (ohne pdf-lib, das nur @haben/dokumente kennt) */
 async function seitenbreite(antwort: Response) {
@@ -42,6 +63,9 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
   let assets: typeof import("../buchhaltung/assets.ts");
   let bwa: typeof import("./bwa.ts");
   let bwaExport: typeof import("./bwa-export.ts");
+  let bank: typeof import("../bank/index.ts");
+  let invoices: typeof import("../rechnungen/index.ts");
+  let contacts: typeof import("../stammdaten/contacts.ts");
   let docSeq = 0;
 
   beforeAll(async () => {
@@ -50,6 +74,9 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     assets = await import("../buchhaltung/assets.ts");
     bwa = await import("./bwa.ts");
     bwaExport = await import("./bwa-export.ts");
+    bank = await import("../bank/index.ts");
+    invoices = await import("../rechnungen/index.ts");
+    contacts = await import("../stammdaten/contacts.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -58,9 +85,11 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
 
   async function reset(versteuerung: "ist" | "soll", kontenrahmen: Kontenrahmen, rechtsform: string) {
     await leeren(sql)`truncate iab_zuordnungen, iab_abzuege, asset_depreciations, assets, allocations, bank_transactions, bank_imports, bank_accounts,
-      journal_lines, journal_entries, document_amounts, documents, company cascade`;
-    await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, rechtsform)
-      values (1, 'Lindgrün Gestaltung', ${versteuerung}, ${kontenrahmen}, 'BY', ${rechtsform})`;
+      journal_lines, journal_entries, document_amounts, documents, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts,
+      company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen, rechtsform)
+      values (1, 'Lindgrün Gestaltung', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
+              'DE123456789', 'BY', 'DE89370400440532013000', ${versteuerung}, ${kontenrahmen}, ${rechtsform})`;
   }
 
   /** Gebuchter Beleg, privat bezahlt: zählt am Belegdatum */
@@ -83,6 +112,46 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     await documents.bookDocument(actor, id);
   }
 
+  /** Rechnung mit 19 % und 7 % im Februar, im März zur Hälfte bezahlt, und die Umsatzsteuer-Vorauszahlung im März */
+  async function erloeseUndSteuer() {
+    const { id: contactId } = await contacts.createContact(actor, {
+      kundennummer: "",
+      name: "Nordwerk Software GmbH",
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "a@b.example",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const draft = await invoices.createDraft(actor, {
+      contactId,
+      issueDate: "2026-02-20",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: [
+        { description: "Beratung", quantity: 1000, unit: "Psch." as const, unitPrice: 100_000, taxRate: 1900 },
+        { description: "Fachbuch", quantity: 1000, unit: "Psch." as const, unitPrice: 20_000, taxRate: 700 },
+      ],
+    });
+    const r = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    await bank.importStatement(
+      actor,
+      { bytes: dkbCsv([umsatz("10.03.26", `RE ${r.number}`, "702,00"), umsatz("12.03.26", "Finanzamt USt", "-500,00")]), filename: "maerz.csv" },
+      null,
+    );
+    const txs = await sql<{ id: string; amount: number }[]>`select id, amount from bank_transactions`;
+    const id = (amount: number) => txs.find((t) => t.amount === amount)!.id;
+    await bank.allocate(actor, { kind: "invoice", transactionId: id(70_200), invoiceId: r.id, amount: 70_200 });
+    await bank.allocate(actor, { kind: "ustVorauszahlung", transactionId: id(-50_000), amount: -50_000 });
+  }
+
   async function datenAnlegen() {
     // Im Februar: kumuliert, aber nicht im Nachweis des März
     await beleg("2026-02-10", 3_000, "edv");
@@ -103,6 +172,7 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     it(`Einzelunternehmen: Kopf, Zeilen wie die Seite, Kontennachweis je Konto und Anlage (${kontenrahmen}, ${versteuerung})`, async () => {
       await reset(versteuerung, kontenrahmen, "einzelunternehmen");
       await datenAnlegen();
+      await erloeseUndSteuer();
       const e = await bwaExport.bwaExport({ zeitraum: maerz, vergleich: "vorjahr", leer: false }, "2026-04-03");
       expect([e.form, e.firma, e.kontenrahmen, e.versteuerung, e.stand]).toEqual(["form43", "Lindgrün Gestaltung", kontenrahmen, versteuerung, "2026-04-03"]);
       expect(e.zeilen).toEqual((await bwa.bwaBericht(maerz, "vorjahr", undefined, "2026-04-03")).zeilen);
@@ -113,6 +183,19 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
         { konto: EXPENSE_CATEGORIES.edv[kontenrahmen], bezeichnung: EXPENSE_CATEGORIES.edv.label, betrag: 25_000 },
       ]);
       expect(zeileVon(e, "abschreibungen").posten).toEqual([{ konto: null, bezeichnung: "Kamera", betrag: 5_000, vermerk: "anteilig" }]);
+      // Erlöse, Umsatzsteuer, Vorsteuer und die Zahlung an das Finanzamt je Konto der Buchungszeilen mit Name; die halbe
+      // Zahlung zählt netto zur Hälfte auf die Erlöskonten der Rechnung, die Steuer auf ihre Steuerkonten
+      const a = ACCOUNTS[kontenrahmen];
+      const konten = (key: string) => zeileVon(e, key).posten.map((p) => [p.konto, p.betrag]);
+      expect(konten("erloese")).toEqual([
+        [a.erloese[700], 10_000],
+        [a.erloese[1900], 50_000],
+      ]);
+      expect(konten("umsatzsteuer").map(([, betrag]) => betrag)).toEqual([700, 9_500]);
+      expect(konten("vorsteuer")).toEqual([[a.vorsteuer[1900], 4_750]]);
+      expect(konten("ustZahlung")).toEqual([[a.ustVorauszahlung, 50_000]]);
+      for (const key of ["erloese", "umsatzsteuer", "vorsteuer", "ustZahlung", edvZeile])
+        for (const p of zeileVon(e, key).posten) expect(p.konto && p.bezeichnung, `${key} ${p.konto}`).toBeTruthy();
       // Je Zeile ergibt der Nachweis den Betrag der Zeile; Zeilen ohne Beträge fehlen
       expect(e.nachweis.every((z) => z.posten.length > 0)).toBe(true);
       for (const z of e.nachweis)
