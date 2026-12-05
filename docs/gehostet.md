@@ -21,6 +21,13 @@ Entwicklung von Haben mit. Ab 10,75 € im Monat bei jährlicher Zahlung, netto;
 
 Erst ausprobieren? Eine Demo-Instanz gibt es [auf Anfrage](https://haben.cloud/kontakt/).
 
+**Wer kommt an deine Daten?** Zugang zu den Servern haben derzeit nur die zwei Maintainer von Haben. Sie greifen nur
+für Betrieb und Wartung, bei Störungen oder auf deine Bitte um Hilfe auf eine Instanz zu. Dein Passwort oder deinen
+Passkey kennen sie nicht.
+
+**Und wenn Haben Cloud aufhört?** Dann wird mit mindestens drei Monaten Vorlauf gekündigt, und im Voraus Gezahltes
+kommt anteilig zurück. Mit dem Backup betreibst du Haben selbst weiter, der Code bleibt offen.
+
 <a id="selbst-betreiben-oder-gehostet"></a>Die Software ist in beiden Fällen dieselbe, mit allen Funktionen. Der Unterschied ist,
 wer sich kümmert:
 
