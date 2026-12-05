@@ -21,7 +21,7 @@ Haben lässt sich vollständig mit der Tastatur bedienen und erfüllt nach den a
 | `Leertaste` | Knopf auslösen, Haken setzen, Abschnitt oder Gruppen-Flyout öffnen |
 | `Strg+K` / `⌘+K`, `/` | [Schnellsuche](suche.md) öffnen (`/` nur außerhalb von Eingabefeldern, am Handy auch über die Lupe neben **Menü**); darin `Pfeil hoch`/`runter`, `Home`/`End` und `Enter` zum Öffnen |
 | `Strg+B` / `⌘+B` | Seitenleiste am Desktop ein- und ausklappen (nicht in Eingabefeldern) |
-| `?` | Übersicht der Tastenkürzel öffnen: zuerst die der aktuellen Seite, dann die allgemeinen und die der Textfelder (nur außerhalb von Eingabefeldern; ohne Tastatur über **Tastenkürzel anzeigen** in der [Schnellsuche](suche.md#aktionen)) |
+| `?` | Übersicht der Tastenkürzel öffnen. Sie zeigt nur, was auf der aktuellen Seite wirkt: zuerst die Kürzel der Seite, zuletzt unter **Global** die, die überall gelten (nur außerhalb von Eingabefeldern; ohne Tastatur über **Tastenkürzel anzeigen** in der [Schnellsuche](suche.md#aktionen)) |
 | `Pfeil hoch`/`runter`, `Pfeil rechts`/`links` | In der eingeklappten Seitenleiste von Symbol zu Symbol, Marke und Schnellsuche eingeschlossen; `Pfeil rechts` öffnet das Flyout einer Gruppe, darin von Link zu Link, `Pfeil links` schließt es wieder |
 | `Esc` | Schließt ein Gruppen-Flyout der eingeklappten Seitenleiste, das Menü auf dem Handy, die Befehlspalette oder die Übersicht der Tastenkürzel und gibt den Fokus an den Auslöser zurück; blendet den Namen eines Symbols der eingeklappten Leiste aus |
 
@@ -63,9 +63,11 @@ Die Kürzel der Seiten wirken nicht, solange der Fokus in einem Eingabefeld steh
 
 ## PDFs
 
-In Rechnungen, Angeboten, Mahnungen und den übrigen PDFs, die Haben selbst setzt, findet ein Screenreader den Titel als Überschrift, erkennt Tabellen und liest den Firmennamen als Alternativtext zum Logo. Briefpapier, Falzmarken und den großen Entwurfsstempel überspringt er. Bei Entwürfen von Rechnungen und Mahnungen nennt der Dokumenttitel den Entwurfsstatus. Bei einem [eigenen Layout](belegvorlagen.md) bestimmt die Vorlage die Dokumentstruktur und den Titel. Das Übermittlungsprotokoll von ELSTER erzeugt ERiC.
+In Rechnungen, Angeboten, Mahnungen und den übrigen PDFs, die Haben selbst setzt, findet ein Screenreader den Titel als Überschrift, erkennt Tabellen und liest den Firmennamen als Alternativtext zum Logo. Briefpapier, Falzmarken und den großen Entwurfsstempel überspringt er. Bei Entwürfen von Rechnungen und Mahnungen nennt der Dokumenttitel den Entwurfsstatus. Bei einem [eigenen Layout](belegvorlagen.md) bestimmt die Vorlage die Dokumentstruktur und den Titel (`set document(title: d.docTitle)`). Das Übermittlungsprotokoll von ELSTER erzeugt ERiC.
 
-Bei ZUGFeRD-Rechnungen mit Dokumenttitel fordert Haben dessen Anzeige als Fenstertitel an. Bei anderen PDFs hängt die Anzeige vom PDF-Programm ab.
+Hat ein PDF aus Haben einen Dokumenttitel, bittet es das PDF-Programm, ihn statt des Dateinamens im Fenster zu zeigen.
+
+Mit [veraPDF](https://verapdf.org/) 1.30.4 und dem Profil PDF/UA-1 einmal geprüft (Dezember 2026, nicht in der CI): Jede Art von PDF, die Haben setzt, in jedem eingebauten Layout, erfüllt die automatisch prüfbaren Regeln bis auf die Kennzeichnung als PDF/UA im XMP (Regel 5-1). Als PDF/UA kennzeichnet Haben sie nicht, weil eigene Layouts PDF/UA nicht sicher erfüllen. Was nur ein Mensch beurteilen kann, etwa Lesereihenfolge und Sinn der Alternativtexte, ist nicht geprüft.
 
 ## Wie das geprüft wird
 
