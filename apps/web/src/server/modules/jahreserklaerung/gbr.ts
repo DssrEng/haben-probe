@@ -57,8 +57,8 @@ export type GbrReport = Awaited<ReturnType<typeof gbrReport>>;
 /*
  * Abgegebenes Jahr (#639): Die GbR schließt in Haben kein Jahr ab. Wie die gerechneten Zahlen der EÜR hält deshalb der
  * Vermerk der Anlage EÜR die Feststellung fest (annual_submissions.figures.feststellung, vermerk.ts). Spätere Änderungen
- * an Schlüssel oder Gesellschaftern sperrt nichts; die Seite nennt die Abweichung, das Jahresarchiv legt den abgegebenen
- * Stand ab.
+ * an Schlüssel, Gesellschaftern, Einlagen oder Entnahmen sperrt nichts; die Seite nennt die Abweichung, das Jahresarchiv
+ * legt den abgegebenen Stand ab.
  */
 
 /**
@@ -87,22 +87,49 @@ export async function abgegebeneFeststellung(year: number): Promise<{ filedOn: s
 const anteil = (row: GbrReport["rows"][number] | undefined, summe: number) => (row?.gewicht == null ? "–" : `${row.gewicht}/${summe}`);
 const euro = (cents: Cents | null | undefined) => (cents == null ? "–" : formatEuro(cents));
 
-/** Je Gesellschafter mit Anteil eine Zeile, wo Anteil, Gewinnanteil oder Name heute anders sind als abgegeben */
+type Bewegungen = { einlagen?: Cents; entnahmen?: Cents } | undefined;
+
+/**
+ * Geänderte Einlagen und Entnahmen. Ein Vermerk, dessen festgehaltene Feststellung diese Felder nicht trägt, hat dafür
+ * keinen Vergleichsstand (`vergleichbar` false); sonst stünde jede Bewegung des Jahres als neu da.
+ */
+function bewegungenAbweichung(a: Bewegungen, h: Bewegungen, vergleichbar: boolean): string[] {
+  if (!vergleichbar) return [];
+  return (["einlagen", "entnahmen"] as const).flatMap((art) => {
+    const vorher = a?.[art] ?? 0;
+    const jetzt = h?.[art] ?? 0;
+    return jetzt === vorher ? [] : [`${art === "einlagen" ? "Einlagen" : "Entnahmen"} ${euro(jetzt)} statt ${euro(vorher)}`];
+  });
+}
+
+/** Anteil, Gewinnanteil und Name eines Gesellschafters, der abgegeben oder heute einen Anteil hat */
+function anteilAbweichung(a: GbrReport["rows"][number] | undefined, h: GbrReport["rows"][number] | undefined, abgegeben: GbrReport, heute: GbrReport) {
+  if (a?.gewicht == null && h?.gewicht == null) return [];
+  const teile: string[] = [];
+  const gleicherAnteil = a?.gewicht != null && h?.gewicht != null && a.gewicht * heute.gewichtSumme === h.gewicht * abgegeben.gewichtSumme;
+  if (!gleicherAnteil) teile.push(`Anteil ${anteil(h, heute.gewichtSumme)} statt ${anteil(a, abgegeben.gewichtSumme)}`);
+  if (h?.gewinnanteil !== a?.gewinnanteil) teile.push(`Gewinnanteil ${euro(h?.gewinnanteil)} statt ${euro(a?.gewinnanteil)}`);
+  if (a && h && a.name !== h.name) teile.push(`Name ${h.name} statt ${a.name}`);
+  return teile;
+}
+
+/**
+ * Je Gesellschafter eine Zeile, wo Anteil, Gewinnanteil, Name, Einlagen oder Entnahmen heute anders sind als abgegeben,
+ * dazu die Bewegungen ohne Zuordnung. Eine nach dem Vermerk gebuchte Entnahme im abgegebenen Jahr steht so auf der Seite.
+ */
 export function feststellungAbweichungen(abgegeben: GbrReport, heute: GbrReport): string[] {
   const vorher = new Map(abgegeben.rows.map((row) => [row.number, row]));
   const jetzt = new Map(heute.rows.map((row) => [row.number, row]));
   const nummern = [...new Set([...vorher.keys(), ...jetzt.keys()])].sort((a, b) => a - b);
-  return nummern.flatMap((nummer) => {
+  const mitBewegungen = abgegeben.rows.every((row) => typeof row.einlagen === "number" && typeof row.entnahmen === "number");
+  const zeilen = nummern.flatMap((nummer) => {
     const a = vorher.get(nummer);
     const h = jetzt.get(nummer);
-    if (a?.gewicht == null && h?.gewicht == null) return [];
-    const teile: string[] = [];
-    const gleicherAnteil = a?.gewicht != null && h?.gewicht != null && a.gewicht * heute.gewichtSumme === h.gewicht * abgegeben.gewichtSumme;
-    if (!gleicherAnteil) teile.push(`Anteil ${anteil(h, heute.gewichtSumme)} statt ${anteil(a, abgegeben.gewichtSumme)}`);
-    if (h?.gewinnanteil !== a?.gewinnanteil) teile.push(`Gewinnanteil ${euro(h?.gewinnanteil)} statt ${euro(a?.gewinnanteil)}`);
-    if (a && h && a.name !== h.name) teile.push(`Name ${h.name} statt ${a.name}`);
+    const teile = [...anteilAbweichung(a, h, abgegeben, heute), ...bewegungenAbweichung(a, h, mitBewegungen)];
     return teile.length > 0 ? [`${nummer} · ${h?.name ?? a?.name}: ${teile.join(", ")}`] : [];
   });
+  const ohne = bewegungenAbweichung(abgegeben.ohneZuordnung, heute.ohneZuordnung, abgegeben.ohneZuordnung !== undefined);
+  return ohne.length > 0 ? [...zeilen, `Ohne Zuordnung: ${ohne.join(", ")}`] : zeilen;
 }
 
 /** Feststellung für die Seite: heutiger Stand, dazu Tag des Vermerks und Abweichungen vom abgegebenen Stand */
