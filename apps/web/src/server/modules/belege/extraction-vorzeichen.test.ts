@@ -142,6 +142,14 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     expect(toFields(verdreht).warnings).toContain("Die Beträge laufen gegen die Richtung des Belegs");
   });
 
+  it("gibt dem Gesamt laut Beleg das Vorzeichen der Beträge, nicht das des Kopfes", () => {
+    // Die Beschreibung sagt: Gebucht wird die Summe der Beträge, das Gesamt laut Beleg trägt deren Vorzeichen.
+    // Nimmt `statedGross` das Vorzeichen des Kopfes, fällt das in keinem anderen Fall auf, weil Kopf und Beträge
+    // sonst dasselbe Vorzeichen tragen. Der Wert wird gespeichert und beim Storno weitergegeben.
+    const verdreht: Extraction = { ...beispielA, istGutschrift: false, brutto: "178.85" };
+    expect(toFields(verdreht).statedGross).toBe(-17885);
+  });
+
   it("fällt auf, wenn eine Mischgutschrift alle Zeilen minus gibt", () => {
     // Der Fehler, den die Feldbeschreibung nahelegen könnte: Auf Beispiel A trägt die 19-%-Zeile fälschlich minus.
     // Dann mindert auch die Leistung den Aufwand, und die Vorsteuer wird negativ; die Summe passt nicht mehr zum
