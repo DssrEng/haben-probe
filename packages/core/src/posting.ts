@@ -1,5 +1,5 @@
 import type { BasisPoints, Cents } from "./money.ts";
-import type { InvoiceTotals, TaxRate } from "./invoice.ts";
+import { formatRate, type InvoiceTotals, type TaxRate } from "./invoice.ts";
 import { fixedRate, type TaxTreatment } from "./treatment.ts";
 import { anlagenverkaufKonto } from "./anlagenverkauf.ts";
 import { ACCOUNTS, type Kontenrahmen, type Versteuerung } from "./kontenplan.ts";
@@ -90,7 +90,7 @@ const TREATMENT_TAX_CODES = {
 export function revenueTaxCode(rate: BasisPoints, treatment: TaxTreatment = "regulaer"): TaxCode | null {
   const fixed = fixedRate(treatment); // fester Satz: Schlüssel der Behandlung, sonst der des Satzes
   if (fixed !== null) {
-    if (rate !== fixed) throw new RangeError(`${treatment}: Steuersatz muss ${fixed / 100} % sein`);
+    if (rate !== fixed) throw new RangeError(`${treatment}: Steuersatz muss ${formatRate(fixed)} sein`);
     return TREATMENT_TAX_CODES[treatment];
   }
   if (rate === 1900) return "USt19";

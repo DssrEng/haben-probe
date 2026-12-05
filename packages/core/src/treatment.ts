@@ -18,8 +18,8 @@ const WITHOUT_VAT = { showsVat: false, vatPayable: false, rates: ZERO_RATE } as 
  * - `showsVat`: Die Rechnung weist Umsatzsteuer aus (Steuerzeilen, Satz je Position). Nur dann gibt es Bruttopreise; ohne
  *   Steuerausweis sind netto und brutto gleich.
  * - `vatPayable`: Das Unternehmen schuldet die Steuer selbst als deutsche Zahllast (Kz 81/86). Ausweisen und schulden fallen
- *   auseinander, etwa bei Durchschnittssätzen nach § 24 UStG (ausgewiesen, keine Zahllast, #689) oder bei der
- *   Differenzbesteuerung nach § 25a UStG (geschuldet, nicht ausgewiesen, § 14a Abs. 6 UStG).
+ *   auseinander, etwa bei Durchschnittssätzen nach § 24 Abs. 1 Satz 1 Nr. 1 und 3 UStG (ausgewiesen, keine Zahllast, #689)
+ *   oder bei der Differenzbesteuerung nach § 25a UStG (geschuldet, nicht ausgewiesen, § 14a Abs. 6 UStG).
  * - `rates`: die Sätze, die eine Position haben darf.
  * - `category`: Steuerkategorie der E-Rechnung (UNTDID 5305); null = nach dem Satz der Position (S oder Z).
  * - `note`: Standardhinweis auf der Rechnung; null = kein Hinweis.
