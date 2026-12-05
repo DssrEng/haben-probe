@@ -76,31 +76,66 @@ describe("sevDesk-Vorlagen wiederkehrender Rechnungen", () => {
     expect(mapped.hints.join(" ")).toContain("unklar");
   });
 
-  it("bildet nachfällige Wochen mit dem Zeitraum bis zum Rechnungsdatum ab, wie sevDesk (#2516)", () => {
+  /** Rechnungen, die sevDesk aus ID_26 erzeugt hat: je Rechnungsdatum der Beginn des Zeitraums, Ende am Rechnungsdatum (nachfällig) */
+  const erzeugt = (...zeitraeume: [datum: string, von: string][]) =>
+    zeitraeume.map(
+      ([datum, von]) =>
+        ({
+          invoiceType: "RE",
+          origin: { id: "ID_26", objectName: "Invoice" },
+          invoiceDate: `${datum}T12:00:00+01:00`,
+          deliveryDate: `${von}T12:00:00+01:00`,
+          deliveryDateUntil: `${datum}T12:00:00+01:00`,
+        }) as SevInvoice,
+    );
+  const nachfaellig = (intervall: string, naechste: string, rechnungen: SevInvoice[]) => {
     const t = byId("ID_26");
-    const mapped = mapSevRecurringInvoice({ ...t.invoice, accountIntervall: "P0Y0M2W" }, t.positions, generated);
+    const mapped = mapSevRecurringInvoice(
+      { ...t.invoice, accountIntervall: intervall, accountNextInvoice: `${naechste}T12:00:00+01:00` },
+      t.positions,
+      rechnungen,
+    );
     if (!mapped.ok) throw new Error(mapped.reason);
     expect(mapped.billing).toBe("nachfaellig");
-    expect(mapped.template.servicePeriod).toBe("bis");
-    expect(mapped.hints.join(" ")).not.toMatch(/Nachfällig|Leistungszeitraum/);
+    return mapped;
+  };
+
+  it("bildet nachfällige Wochen mit dem Zeitraum bis zum Rechnungsdatum ab, wenn die erzeugten Rechnungen ihn haben (#2516)", () => {
+    const wieBis = nachfaellig("P0Y0M2W", "2026-12-20", erzeugt(["2026-11-22", "2026-11-09"], ["2026-12-06", "2026-11-23"]));
+    expect(wieBis.template.servicePeriod).toBe("bis");
+    expect(wieBis.hints.join(" ")).not.toMatch(/Nachfällig|Leistungszeitraum/);
+    // 15 statt 14 Tage: Der Beginn passt nicht, Haben setzt keinen Zeitraum und sagt es
+    const anders = nachfaellig("P0Y0M2W", "2026-12-20", erzeugt(["2026-11-22", "2026-11-08"], ["2026-12-06", "2026-11-23"]));
+    expect(anders.template.servicePeriod).toBe("keiner");
+    expect(anders.hints.join(" ")).toContain("Nachfällig in Wochen");
   });
 
-  it("bildet nachfällige Quartale mit Termin am Monatsende bis zum Rechnungsmonat ab, mitten im Monat nicht (#2516)", () => {
-    const t = byId("ID_26");
-    const quartal = (naechste: string) =>
-      mapSevRecurringInvoice({ ...t.invoice, accountIntervall: "P0Y3M", accountNextInvoice: naechste }, t.positions, generated);
-    const amEnde = quartal("2026-12-31T12:00:00+01:00");
-    if (!amEnde.ok) throw new Error(amEnde.reason);
-    expect(amEnde.template).toMatchObject({ recurrence: "P3M", nextDate: "2026-12-31", anchorDay: 31, servicePeriod: "bis" });
-    expect(amEnde.hints.join(" ")).not.toMatch(/Nachfällig|Leistungszeitraum/);
+  it("bildet nachfällige Quartale am Monatsende bis zum Rechnungsmonat ab, mit Termin am Monatsende (#2516)", () => {
+    const quartale = erzeugt(["2026-09-30", "2026-07-01"], ["2026-12-31", "2026-10-01"]);
+    const mapped = nachfaellig("P0Y3M", "2027-03-31", quartale);
+    expect(mapped.template).toMatchObject({ recurrence: "P3M", nextDate: "2027-03-31", anchorDay: 31, servicePeriod: "bis" });
+    expect(mapped.hints.join(" ")).not.toMatch(/Nachfällig|Leistungszeitraum/);
     // Ende Februar ist Monatsende: Der Termin bleibt danach am Monatsende
-    const februar = quartal("2027-02-28T12:00:00+01:00");
-    expect(februar.ok && februar.template).toMatchObject({ anchorDay: 31, servicePeriod: "bis" });
-    // sevDesk endet den Zeitraum am 15., Haben mit ganzen Monaten am Monatsende
-    const mitten = quartal("2026-12-15T12:00:00+01:00");
-    if (!mitten.ok) throw new Error(mitten.reason);
+    const februar = nachfaellig("P0Y3M", "2027-02-28", erzeugt(["2026-11-30", "2026-09-01"]));
+    expect(februar.template).toMatchObject({ anchorDay: 31, servicePeriod: "bis" });
+    // Der nächste Termin mitten im Monat passt nicht zu ganzen Monaten
+    const mitten = nachfaellig("P0Y3M", "2027-03-15", quartale);
     expect(mitten.template).toMatchObject({ anchorDay: 15, servicePeriod: "keiner" });
     expect(mitten.hints.join(" ")).toContain("Nachfällig über mehrere Monate");
+  });
+
+  it("nachfälliges Quartal am 30.: Termin 30.09. ist Monatsende, die erzeugten Rechnungen am 30.03. nicht (#2516)", () => {
+    const mapped = nachfaellig("P0Y3M", "2026-09-30", erzeugt(["2026-03-30", "2025-12-31"], ["2026-06-30", "2026-03-31"]));
+    // sevDesk rechnet am 30. ab (30.03., 30.06.); Haben darf die folgenden Termine nicht auf den 31.12. und 31.03. schieben
+    expect(mapped.template).toMatchObject({ anchorDay: 30, servicePeriod: "keiner" });
+    expect(mapped.hints.join(" ")).toContain("Nachfällig über mehrere Monate");
+  });
+
+  it("nimmt bei Monatsrechnungen einer Vorlage mit Quartalsintervall keinen Zeitraum an (#2516)", () => {
+    // Die Rechnungen von ID_26 decken je einen Monat: Zum Quartal passen sie nicht
+    const mapped = nachfaellig("P0Y3M", "2026-12-31", generated);
+    expect(mapped.template.servicePeriod).toBe("keiner");
+    expect(mapped.hints.join(" ")).toContain("Nachfällig über mehrere Monate");
   });
 
   it("bildet die nachfällige Monatsvorlage mit Termin am Monatsende ab", () => {
