@@ -239,4 +239,39 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
       expect(text).not.toContain("Ist der ganze Beleg eine Gutschrift");
     }
   });
+
+  it("warnt, wenn ein gedrucktes Minus auf vorzeichen: plus trifft", () => {
+    // Beides zusammen widerspricht sich: gebucht würde die Zeile positiv, weil das Feld gilt, und stünde damit gegen
+    // den Beleg. Der umgekehrte Fall (positiv gedruckt, Feld minus) ist auf einer Gutschrift normal und schweigt.
+    const widerspruch: Extraction = {
+      ...beispielB,
+      betraege: [{ steuersatz: "19", netto: "-33.57", steuer: "-6.38", vorzeichen: "plus" }],
+      brutto: "-39.95",
+    };
+    expect(toFields(widerspruch).warnings).toContain("Betrag zu 19 % steht mit Minus, trägt aber vorzeichen: plus");
+  });
+
+  it("warnt, wenn ein Steuersatz zweimal in den Beträgen steht", () => {
+    // Das Formular speichert je Satz eine Zeile; hier gewinnt still die letzte. Wer zwei Zeilen liefert, meint zwei.
+    const doppelt: Extraction = {
+      ...beispielA,
+      betraege: [
+        { steuersatz: "19", netto: "51.39", steuer: "9.76", vorzeichen: "plus" },
+        { steuersatz: "19", netto: "10.00", steuer: "1.90", vorzeichen: "plus" },
+      ],
+      brutto: "63.05",
+    };
+    expect(toFields(doppelt).warnings).toContain("Steuersatz 19 % steht zweimal in den Beträgen: bitte in einer Zeile zusammenfassen");
+  });
+
+  it("schweigt beim Rückfallhinweis, wenn nur eine Betragszeile ohne Vorzeichen kommt", () => {
+    // Bei einer Zeile ist der Rückfall unschädlich: Es gibt keine zweite Zeile, die kippen könnte.
+    const eineZeile: Extraction = {
+      ...beispielB,
+      betraege: [{ steuersatz: "19", netto: "33.57", steuer: "6.38" }],
+      brutto: "39.95",
+    };
+    const fields = toFields(eineZeile);
+    expect(fields.warnings.filter((w) => w.startsWith("Vorzeichen der Zeilen fehlt"))).toEqual([]);
+  });
 });

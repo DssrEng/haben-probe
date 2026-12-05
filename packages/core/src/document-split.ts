@@ -186,13 +186,12 @@ const percent = (rate: BasisPoints) => `${rate / 100} %`;
  */
 export function splitIssues(lines: AllocatedSplitLine[], amounts: DocumentRateAmount[]): string[] {
   const issues: string[] = [];
-  if (lines.length < 2) issues.push("Eine Aufteilung braucht mindestens zwei Zeilen; für eine Kategorie wähle sie direkt");
+  // Ein ganz privater Beleg besteht nur aus Entnahmen, auch aus einer einzigen: Er bucht brutto auf das Entnahmekonto ohne
+  // Vorsteuer, wie früher 100 % Privatanteil am Beleg, den der Belegeditor nicht mehr kennt (#1975)
+  const ganzPrivat = lines.length > 0 && lines.every((line) => line.category === PRIVATENTNAHME);
+  if (lines.length < 2 && !ganzPrivat) issues.push("Eine Aufteilung braucht mindestens zwei Zeilen; für eine Kategorie wähle sie direkt");
   if (lines.some((line) => line.category === "anlage")) issues.push("Anlagegüter lassen sich nicht aufteilen; erfasse sie als eigenen Beleg");
   if (lines.some((line) => line.net === 0)) issues.push("Jede Zeile der Aufteilung braucht einen Nettobetrag");
-  // Ein Beleg nur mit Entnahme hat keinen Betriebsanteil und keine abziehbare Vorsteuer (#1975); ein ganz privater Beleg
-  // bleibt beim Privatanteil am Beleg
-  if (lines.length > 0 && lines.every((line) => line.category === PRIVATENTNAHME))
-    issues.push("Eine Aufteilung aus lauter Privatentnahmen hat keinen Betriebsanteil; für einen ganz privaten Beleg gilt der Privatanteil am Beleg");
   return [...issues, ...satzIssues(lines, amounts)];
 }
 
@@ -268,7 +267,7 @@ export function privatanteilAbspalten(positionen: readonly AbspaltbarePosition[]
  * Zeile zu ihrem Aufwand. Gutschriften (negativ) drehen die Seiten. Privatanteil, innergemeinschaftlicher Erwerb und
  * Anlagegüter gibt es mit Aufteilung nicht (siehe bookingIssues); totals sind die Beträge des Belegs je Satz.
  *
- * § 13b (#508) wie in documentPosting: Der Aufwand jeder Zeile trägt RC13bEU bzw. RC13bDrittland, die selbst geschuldete
+ * § 13b (#508) wie in documentPosting: Der Aufwand jeder Zeile trägt RC13bEU, RC13bDrittland bzw. RC13bInland, die selbst geschuldete
  * Steuer steht je Satz einmal als Umsatzsteuer und, mit Vorsteuerabzug, im selben Betrag als Vorsteuer (VSt13b); gezahlt
  * wird nur netto (totals.gross = Netto). Ohne Vorsteuerabzug ist die Steuer Aufwand: je Zeile ihr Anteil aus
  * allocateSplitTax, so ergibt die Summe centgenau die Steuer des Belegs; er steht als eigene Zeile mit keineVSt neben dem

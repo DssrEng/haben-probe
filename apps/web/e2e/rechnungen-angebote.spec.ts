@@ -5,6 +5,7 @@ import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { statusBleibtSichtbar } from "./kopfzeile.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, gehe, kundeWaehlen, ohneAxeVerstoesse, rechnungFestschreiben, ueberSchnellsuche } from "./einrichtung.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { optionList, pickOption } from "./pick-option.ts";
 import { sondergebietePruefen, sondergebietsLeistungsortPruefen } from "./sondergebiete.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 
@@ -100,6 +101,46 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
     const response = await page.request.get((await page.getByRole("link", { name }).getAttribute("href"))!);
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toBe("application/pdf");
+  }
+
+  await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
+  await expect(page.getByText(/^Aus Angebot AN-/)).toBeVisible();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
+  await expect(page.getByText(/^AB-\d{4}-001$/)).toBeVisible();
+
+  // Am Angebot stehen die festgeschriebenen Bestätigungen; eine weitere ist erlaubt (später Teilmengen), der Dialog warnt
+  await page.goto(angebotUrl);
+  await page.waitForLoadState("networkidle");
+  const bestaetigungen = page.getByRole("region", { name: "Auftragsbestätigungen zu diesem Angebot" });
+  const pdf = await bestaetigungen.getByRole("link", { name: /^Auftragsbestätigung AB-\d{4}-001$/ }).getAttribute("href");
+  expect((await page.request.get(pdf!)).headers()["content-type"]).toBe("application/pdf");
+  await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    /Zu diesem Angebot gibt es schon die Auftragsbestätigung AB-\d{4}-001\. Festschreiben legt eine weitere an\./,
+  );
+  await bestaetigen(page, "Abbrechen");
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => {
+  await go("/auftragsbestaetigungen");
+  for (const counter of [2, 3]) {
+    await page.getByRole("link", { name: "Neue Auftragsbestätigung" }).click();
+    await kundeWaehlen(page);
+    await page.getByLabel("Bestellnummer (optional)").fill(`TEST-AUFTRAG-${counter}`);
+    await page.getByLabel("Beschreibung Position 1").fill("Bausatz Beta");
+    await page.getByLabel(/Einzelpreis Position 1/).fill("25");
+    await page.getByRole("button", { name: "Festschreiben" }).click();
+    await bestaetigen(page, "Festschreiben");
+    await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
+    const row = page.getByRole("row").filter({ hasText: new RegExp(`AB-\\d{4}-00${counter}`) });
+    const file = row.getByRole("link", { name: /PDF herunterladen/ });
+    const response = await page.request.get((await file.getAttribute("href"))!);
+    expect(response.ok()).toBe(true);
+    expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
   }
 });
 
@@ -470,7 +511,7 @@ test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn di
   expect(await reihenfolge()).toEqual(["Hosting", "Website", "Website günstig"]);
 });
 
-test("Rechnung per E-Mail: Zugang einrichten, Vorlage, Fehler im Protokoll", async () => {
+test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand (#2501), Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
   const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
   // Port 1 auf dem eigenen Rechner: kein Mailserver, der Versand scheitert sofort und sichtbar
@@ -500,13 +541,43 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlage, Fehler im Protokoll", asy
   await expect(zugang.getByLabel("Antworten an")).toHaveValue("buchhaltung@mustermann.example");
   await expect(zugang.getByLabel("Gesendete Mails ablegen in Ordner")).toHaveValue("Gesendet");
   await expect(tage.getByRole("checkbox", { name: "3 Tage vorher" })).toBeChecked();
-  // Die Sprache der Vorlage ist ein Optionsfeld; Mahnungen gibt es nur auf Deutsch, auf Englisch fehlen sie (#2112)
-  await zugang.getByText("Vorlagen für Rechnungen, Angebote und Mahnungen").click();
-  const sprache = zugang.getByRole("group", { name: "Sprache der Vorlage" });
+  // Die Vorlagen haben eine eigene Karte (#2501). Die Sprache ist ein Optionsfeld; Mahnungen gibt es nur auf Deutsch (#2112)
+  const vorlagen = page.getByRole("form", { name: "E-Mail-Vorlagen" });
+  const sprache = vorlagen.getByRole("group", { name: "Sprache der Vorlage" });
   await expect(sprache.getByRole("radio", { name: "Deutsch" })).toBeChecked();
-  await expect(zugang.getByLabel("Vorlage für").locator("option", { hasText: "Mahnung" })).not.toHaveCount(0);
+  const art = vorlagen.getByRole("combobox", { name: "Vorlage für" });
+  await art.click();
+  await expect((await optionList(art)).getByRole("option", { name: /Mahnung/ })).not.toHaveCount(0);
+  await page.keyboard.press("Escape");
   await sprache.getByRole("radio", { name: "Englisch" }).check();
-  await expect(zugang.getByLabel("Vorlage für").locator("option", { hasText: "Mahnung" })).toHaveCount(0);
+  await art.click();
+  await expect((await optionList(art)).getByRole("option", { name: /Mahnung/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // Eine weitere Vorlage je Leistung, mit eigenem Hinweis; der leere Betreff nimmt den der Vorgabe
+  await sprache.getByRole("radio", { name: "Deutsch" }).check();
+  await vorlagen.getByRole("button", { name: "+ Vorlage hinzufügen" }).click();
+  // Der Vorschlag ist markiert, Tippen ersetzt ihn
+  await expect(vorlagen.getByLabel("Name")).toBeFocused();
+  await expect(vorlagen.getByLabel("Name")).toHaveValue("Vorlage 1");
+  // „Standard“ heißt schon die Vorgabe: der Fehler steht am Feld
+  await vorlagen.getByLabel("Name").fill("Standard");
+  await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
+  await expect(vorlagen.getByLabel("Name")).toHaveAccessibleDescription(/heißt schon die Vorgabe/);
+  await vorlagen.getByLabel("Name").fill("Wartung");
+  await vorlagen.getByLabel("Text").fill("Guten Tag,\n\nanbei {art} {nummer}. Die nächste Wartung ist im Januar.\n\n{firma}");
+  await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
+  await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
+  // Mit gewählter weiterer Vorlage: keine axe-Verstöße
+  expect(await axeVerstoesse(page)).toEqual([]);
+  // Das Speichern des Zugangs lässt die Vorlagen stehen
+  await zugang.getByRole("button", { name: "Speichern" }).click();
+  await expect(zugang.getByRole("status")).toHaveText("E-Mail-Zugang gespeichert.");
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const gespeichert = vorlagen.getByRole("combobox", { name: "Vorlage", exact: true });
+  await gespeichert.click();
+  await expect((await optionList(gespeichert)).getByRole("option")).toHaveText(["Standard", "Wartung"]);
+  await page.keyboard.press("Escape");
 
   const rechnung = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
   await go(rechnung!);
@@ -515,6 +586,20 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlage, Fehler im Protokoll", asy
   const formular = bereich.getByRole("form", { name: "Rechnung per E-Mail senden" });
   await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Rechnung \d{4}-\d{3} von Mustermann IT/);
   await expect(formular.getByText(/Anhang: Rechnung-\d{4}-\d{3}\.pdf/)).toBeVisible();
+  // Auswahl der Vorlage: setzt den Text mit eingesetzten Platzhaltern; nach eigenen Änderungen fragt Haben vorher
+  const vorlage = formular.getByRole("combobox", { name: "Vorlage", exact: true });
+  await expect(vorlage).toHaveText("Standard");
+  await pickOption(vorlage, "Wartung");
+  await expect(formular.getByLabel("Text", { exact: true })).toHaveValue(/anbei Rechnung \d{4}-\d{3}\. Die nächste Wartung ist im Januar\./);
+  await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Rechnung \d{4}-\d{3} von Mustermann IT/);
+  await formular.getByLabel("Betreff", { exact: true }).fill("Wartung Januar");
+  await vorlage.click();
+  await (await optionList(vorlage)).getByRole("option", { name: "Standard", exact: true }).click();
+  const ersetzen = page.getByRole("dialog", { name: "Betreff und Text ersetzen?" });
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await ersetzen.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue("Wartung Januar");
+  await expect(vorlage).toHaveText("Wartung");
   await formular.getByLabel("An", { exact: true }).fill("buchhaltung@nordwerk.example");
   await formular.getByRole("button", { name: "Jetzt senden" }).click();
   await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
@@ -799,7 +884,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await expect(page.getByText("Hier stehen deine Zeiteinträge je Kunde.")).toBeVisible();
 });
 
-test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis als Anhang (#417, #1933)", async () => {
+test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis im Entwurf ansehen und als Anhang (#417, #1933, #2397)", async () => {
   await go("/leistungen");
   const eintraege: [string, string, string, boolean][] = [
     ["1:30", "Konzept Datenmodell", "Relaunch Shop", false],
@@ -866,6 +951,13 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(nachweis).not.toContainText("Entwicklung Warenkorb");
   await expect(nachweis).not.toContainText("Rufbereitschaft");
   await expect(nachweis).not.toContainText("Interne Abstimmung");
+  // Den Stundennachweis gibt es schon im Entwurf zum Ansehen, in einem eigenen Tab, ohne Nummer (#2397); Inhalt und
+  // Entwurfsvermerk prüfen stundennachweis.test.ts hier und in packages/dokumente
+  const ansehen = nachweis.getByRole("link", { name: "Stundennachweis ansehen" });
+  await expect(ansehen).toHaveAttribute("target", "_blank");
+  const entwurfsNachweis = await page.request.get((await ansehen.getAttribute("href"))!);
+  expect(entwurfsNachweis.headers()["content-type"]).toBe("application/pdf");
+  expect(entwurfsNachweis.headers()["content-disposition"]).toMatch(/^inline; filename\*=UTF-8''Stundennachweis-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   // Die Position nennt den Stundennachweis schon im Entwurf als Anlage (#2398)
   await expect(page.getByLabel("Beschreibung Position 1", { exact: true })).toHaveValue("Leistungen");
   await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue(
@@ -903,6 +995,9 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   const anhaenge = page.getByRole("region", { name: "Anhänge" });
   await expect(anhaenge.getByRole("link", { name: datei, exact: true })).toBeVisible();
   await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
+  // Festgeschrieben ist der Nachweis ein Anhang; die Aktion des Entwurfs fällt weg
+  await expect(page.getByRole("region", { name: "Enthaltene Leistungen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Stundennachweis ansehen" })).toHaveCount(0);
   const pdf = await page.request.get((await anhaenge.getByRole("link", { name: `${datei} herunterladen` }).getAttribute("href"))!);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await go("/leistungen");
