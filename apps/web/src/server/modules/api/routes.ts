@@ -29,10 +29,10 @@ export type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 /** Datei-Upload: Grenze des Bodys und was der Endpunkt annimmt; Router und OpenAPI-Beschreibung lesen dasselbe */
 export interface Multipart {
-  limit: number; /** Höchstens so viele Bytes */
-  fields: readonly string[]; /** Felder, in denen die Datei kommen darf (eine Datei je Anfrage) */
-  mediaTypes: readonly string[]; /** Medientypen der Datei für die OpenAPI-Beschreibung; Haben erkennt den Typ am Inhalt */
-  formats: string; /** Die Formate in Worten, etwa „PDF, Bild oder E-Rechnungs-XML“ */
+  limit: number /** Höchstens so viele Bytes */;
+  fields: readonly string[] /** Felder, in denen die Datei kommen darf (eine Datei je Anfrage) */;
+  mediaTypes: readonly string[] /** Medientypen der Datei für die OpenAPI-Beschreibung; Haben erkennt den Typ am Inhalt */;
+  formats: string /** Die Formate in Worten, etwa „PDF, Bild oder E-Rechnungs-XML“ */;
 }
 
 export interface ApiRoute {
