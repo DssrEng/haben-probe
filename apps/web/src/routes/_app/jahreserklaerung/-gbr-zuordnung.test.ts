@@ -1,7 +1,7 @@
 import { formatEuro } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
 import { formatDateTime } from "../../../lib/format.ts";
-import { bewegungText, protokollText } from "./-gbr-zuordnung.tsx";
+import { bewegungText, protokollText, zuordnungFehler } from "./-gbr-zuordnung.tsx";
 
 // Der Abschnitt holt Server-Funktionen; hier zählen nur die Sätze
 vi.mock("../../../server/functions/gbr.ts", () => ({ assignGbrPartnerFn: vi.fn() }));
@@ -18,6 +18,13 @@ describe("Zuordnung von Einlagen und Entnahmen", () => {
     expect(bewegungText({ einlagen: 0, entnahmen: 11_900 })).toBe(`Entnahme ${formatEuro(11_900)}`);
     expect(bewegungText({ einlagen: 5_000, entnahmen: 0 })).toBe(`Einlage ${formatEuro(5_000)}`);
     expect(bewegungText({ einlagen: 5_000, entnahmen: 2_380 })).toBe(`Einlage ${formatEuro(5_000)}, Entnahme ${formatEuro(2_380)}`);
+  });
+
+  it("meldet am Feld, wenn kein oder derselbe Gesellschafter gewählt ist", () => {
+    expect(zuordnungFehler(undefined, null)).toBe("Wähle den Gesellschafter der Einlage oder Entnahme.");
+    expect(zuordnungFehler(2, 2)).toBe("Die Buchung ist diesem Gesellschafter schon zugeordnet.");
+    expect(zuordnungFehler(1, 2)).toBeNull();
+    expect(zuordnungFehler(1, null)).toBeNull();
   });
 
   it("nennt im Protokoll Zeitpunkt, Person, nachher und vorher", () => {

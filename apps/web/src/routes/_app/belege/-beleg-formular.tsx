@@ -81,6 +81,8 @@ export function DocumentForm({
           <>
             <p>Privat bezahlt oder mit Privatanteil: Die Einlage bzw. Entnahme gehört dem Gesellschafter, den du hier wählst.</p>
             <GbrPartnerSelect {...aktionen.gesellschafter} />
+            {/* Der Grund der Sperre steht neben dem Knopf (DESIGN.md, Gesperrte Knöpfe) */}
+            {aktionen.buchenGesperrt && <p className="small muted">Gebucht wird, sobald du den Gesellschafter gewählt hast.</p>}
           </>
         )}
         {gleicheNummer.length > 0 && (

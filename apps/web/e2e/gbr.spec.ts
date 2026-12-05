@@ -104,6 +104,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   const belegDialog = page.getByRole("dialog", { name: "Beleg buchen?" });
   const belegBuchen = belegDialog.getByRole("button", { name: "Buchen", exact: true });
   await expect(belegBuchen).toBeDisabled();
+  await expect(belegDialog.getByText("Gebucht wird, sobald du den Gesellschafter gewählt hast.")).toBeVisible();
   await belegDialog.getByLabel("Gesellschafter").selectOption("2");
   await belegBuchen.click();
   await expect(belegDialog).toHaveCount(0);
@@ -148,13 +149,17 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toContainText("23,80");
   const zuordnung = page.getByRole("form", { name: /^Zuordnen: .*Entnahme aus dem Import/ });
   const zuordnen = zuordnung.getByRole("button", { name: "Zuordnen" });
-  await expect(zuordnen).toBeDisabled();
-  await zuordnung.getByLabel("Gesellschafter").selectOption("2");
+  // Ohne Wahl meldet das Feld den Fehler und bekommt den Fokus (DESIGN.md, Gesperrte Knöpfe)
+  await zuordnen.click();
+  const wahl = zuordnung.getByLabel("Gesellschafter");
+  await expect(wahl).toBeFocused();
+  await expect(wahl).toHaveAccessibleDescription(/Wähle den Gesellschafter der Einlage oder Entnahme\./);
+  await wahl.selectOption("2");
   await zuordnen.click();
   const abschnitt = page.locator("#zuordnung");
   await expect(abschnitt.getByText("Zugeordnet.")).toBeVisible();
   await expect(abschnitt.getByRole("list", { name: "Protokoll der Zuordnung" })).toContainText("Testperson B statt ohne Gesellschafter");
-  await expect(zuordnung.getByRole("button", { name: "Zuordnung ändern" })).toBeDisabled();
+  await expect(zuordnung.getByRole("button", { name: "Zuordnung ändern" })).toBeVisible();
   await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("23,80");
   await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).not.toContainText("23,80");
 });

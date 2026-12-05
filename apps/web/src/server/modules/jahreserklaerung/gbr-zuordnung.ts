@@ -15,14 +15,16 @@ import { gbrPartnerNumberSchema, loadCompany } from "../stammdaten/index.ts";
 
 export const gbrAssignmentSchema = z.object({ entryId: z.uuid("Buchung ungültig."), partnerNumber: gbrPartnerNumberSchema });
 
-/** Buchung, die man zuordnen darf: ohne Gesellschafter an der Buchung, kein Storno, nicht storniert, mit Privatkonto */
+/**
+ * Buchung, die man zuordnen darf: ohne Gesellschafter an der Buchung, kein Storno, mit Privatkonto. Auch eine stornierte:
+ * Steht ihr Storno im Folgejahr, fehlt sie sonst im Kapitalkonto ihres Jahres; der Storno folgt ihr.
+ */
 async function zuordenbareBuchung(tx: Tx, entryId: string) {
   const e = schema.journalEntries;
   const [entry] = await tx.select({ reversesId: e.reversesId, partner: e.gbrPartnerNumber, kontenrahmen: e.kontenrahmen }).from(e).where(eq(e.id, entryId));
   if (!entry) throw new UserError("Buchung nicht gefunden.");
   if (entry.reversesId) throw new UserError("Ein Storno folgt der Zuordnung der aufgehobenen Buchung.");
   if (entry.partner !== null) throw new UserError("Der Gesellschafter steht schon an der Buchung. Storniere sie und buche sie neu.");
-  if ((await tx.select({ id: e.id }).from(e).where(eq(e.reversesId, entryId)).limit(1)).length > 0) throw new UserError("Die Buchung ist storniert.");
   const lines = await tx.select({ account: schema.journalLines.account }).from(schema.journalLines).where(eq(schema.journalLines.entryId, entryId));
   if (!lines.some((line) => privatSeite(entry.kontenrahmen, line.account) !== null)) throw new UserError("Zuordnen lassen sich nur Einlagen und Entnahmen.");
 }
@@ -91,8 +93,9 @@ async function protokolle(entryIds: string[]) {
 }
 
 /**
- * Einlagen und Entnahmen des Jahres ohne Gesellschafter an der Buchung, mit heutiger Zuordnung und Protokoll. Storni und
- * stornierte Buchungen fehlen: Ein Storno folgt der aufgehobenen Buchung, zusammen ergeben sie null.
+ * Einlagen und Entnahmen des Jahres ohne Gesellschafter an der Buchung, mit heutiger Zuordnung und Protokoll. Storni fehlen,
+ * sie folgen der aufgehobenen Buchung; ebenso eine Buchung, die im selben Jahr storniert ist, denn zusammen ergeben beide
+ * dort null. Steht der Storno erst im Folgejahr, bleibt sie in der Liste ihres Jahres.
  */
 export async function gbrOhneZuordnung(year: number) {
   const privatkonten = await privatkontenDesJahres(year);
@@ -111,7 +114,12 @@ export async function gbrOhneZuordnung(year: number) {
         isNull(e.gbrPartnerNumber),
         isNull(e.reversesId),
         inArray(l.account, privatkonten),
-        notExists(db.select({ id: storno.id }).from(storno).where(eq(storno.reversesId, e.id))),
+        notExists(
+          db
+            .select({ id: storno.id })
+            .from(storno)
+            .where(and(eq(storno.reversesId, e.id), gte(storno.date, `${year}-01-01`), lt(storno.date, `${year + 1}-01-01`))),
+        ),
       ),
     )
     .orderBy(asc(e.date), asc(e.createdAt), asc(e.id));

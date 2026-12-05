@@ -117,9 +117,33 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
         { number: 2, einlagen: 0 },
       ]);
       expect(r.ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 0 });
-      // Aufgehobene Paare stehen nicht mehr in der Liste; eine aufgehobene Buchung ordnet man nicht mehr zu
+      // Im selben Jahr aufgehobene Paare stehen nicht mehr in der Liste
       expect(await jahreserklaerung.gbrOhneZuordnung(2025)).toEqual([]);
-      await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 2 })).rejects.toThrow("Die Buchung ist storniert.");
+    }, 60_000);
+
+    it(`Storno im Folgejahr: die Buchung bleibt in der Liste ihres Jahres, die Zuordnung gilt in beiden Jahren (${kontenrahmen})`, async () => {
+      await firma(kontenrahmen, versteuerung);
+      const id = await buchung(
+        [
+          { account: privat, debit: 11_900, credit: 0 },
+          { account: erloes, debit: 0, credit: 11_900, taxCode: "USt19" },
+        ],
+        undefined,
+        "2025-12-20",
+      );
+      // Nach der Abgabe für 2025 landet der Storno am Tag des Stornierens im Folgejahr (periodReported)
+      await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
+        values ('euer', 2025, 'send', true, 0, 'Testübermittlung', '{"unveraendert": true}'::jsonb, '<x/>', '<x/>', '<x/>')`;
+      const storno = await buchhaltung.reverseManualEntry(actor, id, undefined, "2026-01-10");
+      expect((await sql`select date::text as date from journal_entries where id = ${storno}`)[0]?.date).toBe("2026-01-10");
+      expect((await report(2025)).ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 11_900 });
+      expect(await jahreserklaerung.gbrOhneZuordnung(2025)).toMatchObject([{ entryId: id, entnahmen: 11_900 }]);
+      expect(await jahreserklaerung.gbrOhneZuordnung(2026)).toEqual([]);
+      await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 1 });
+      expect((await report(2025)).rows[0]).toMatchObject({ number: 1, entnahmen: 11_900 });
+      expect((await report(2026)).rows[0]).toMatchObject({ number: 1, entnahmen: -11_900 });
+      expect((await report(2025)).ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 0 });
+      expect((await report(2026)).ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 0 });
     }, 60_000);
 
     it(`Kapitalkonto übernimmt die Zuordnung (${kontenrahmen})`, async () => {

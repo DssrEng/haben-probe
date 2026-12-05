@@ -7,6 +7,7 @@ import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
+import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { assignGbrPartnerFn } from "../../../server/functions/gbr.ts";
 
 type Buchung = NonNullable<Data["gbrZuordnung"]>[number];
@@ -23,6 +24,12 @@ export function protokollText(eintrag: Buchung["protokoll"][number], partners: r
   const name = (number: number | null) => (number === null ? "ohne Gesellschafter" : (partners.find((p) => p.number === number)?.name ?? `Nr. ${number}`));
   const wer = eintrag.createdByName ?? eintrag.createdBy;
   return `${formatDateTime(eintrag.createdAt)}, ${wer}: ${name(eintrag.partnerNumber)} statt ${name(eintrag.previousPartnerNumber)}`;
+}
+
+/** Fehler am Auswahlfeld: nichts gewählt oder derselbe Gesellschafter wie bisher */
+export function zuordnungFehler(gewaehlt: number | undefined, bisher: number | null): string | null {
+  if (gewaehlt === undefined) return "Wähle den Gesellschafter der Einlage oder Entnahme.";
+  return gewaehlt === bisher ? "Die Buchung ist diesem Gesellschafter schon zugeordnet." : null;
 }
 
 /**
@@ -55,9 +62,11 @@ function ZuordnungZeile({ buchung, partners }: { buchung: Buchung; partners: rea
   const { run, notice, busy } = useAction();
   const [partner, setPartner] = useState<number | undefined>(buchung.partnerNumber ?? undefined);
   const titel = `${formatDate(buchung.date)} · ${buchung.description} · ${bewegungText(buchung)}`;
+  // Geprüft beim Absenden statt gesperrtem Knopf (DESIGN.md, Gesperrte Knöpfe)
+  const { form, error, check } = useSubmitCheck({ partner: zuordnungFehler(partner, buchung.partnerNumber) });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (partner === undefined) return;
+    if (!check() || partner === undefined) return;
     void run(async () => {
       await assign({ data: { entryId: buchung.entryId, partnerNumber: partner } });
       await router.invalidate({ sync: true });
@@ -73,10 +82,10 @@ function ZuordnungZeile({ buchung, partners }: { buchung: Buchung; partners: rea
           ))}
         </ul>
       )}
-      <form className="form-grid" aria-label={`Zuordnen: ${titel}`} onSubmit={submit} noValidate>
-        <GbrPartnerSelect partners={partners} value={partner} onChange={setPartner} />
+      <form ref={form} className="form-grid" aria-label={`Zuordnen: ${titel}`} onSubmit={submit} noValidate>
+        <GbrPartnerSelect partners={partners} value={partner} onChange={setPartner} error={error("partner")} />
         <div className="actions" style={{ alignSelf: "end" }}>
-          <button type="submit" className="btn" disabled={busy || partner === undefined || partner === buchung.partnerNumber}>
+          <button type="submit" className="btn" disabled={busy}>
             {buchung.partnerNumber === null ? "Zuordnen" : "Zuordnung ändern"}
           </button>
         </div>
