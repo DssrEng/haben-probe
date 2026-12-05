@@ -117,6 +117,22 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     expect(alt.warnings).not.toContain("Die Beträge laufen gegen die Richtung des Belegs");
   });
 
+  it("warnt, wenn eine Gutschrift mit mehreren Steuersätzen ohne Zeilenvorzeichen kommt", () => {
+    // Ohne Vorzeichen gilt der Belegkopf für alle Zeilen. Auf einer Gutschrift mit zwei Steuersätzen wird damit auch
+    // die Leistung minus, die Vorsteuer kommt mit falschem Vorzeichen heraus — der Fehler aus #2485. Die
+    // Richtungsprüfung schweigt, weil die Summe zum Kopf passt; deshalb ein eigener Hinweis.
+    const ohneFeld: Extraction = {
+      ...beispielA,
+      betraege: [
+        { steuersatz: "19", netto: "51.39", steuer: "9.76" },
+        { steuersatz: "0", netto: "240.00", steuer: "0.00" },
+      ],
+    };
+    const fields = toFields(ohneFeld);
+    expect(summe(fields, "tax")).toBe(-976);
+    expect(fields.warnings).toContain("Vorzeichen der Zeilen fehlt: alle Beträge wurden nach dem Beleg gerichtet");
+  });
+
   /*
    * Der Blocker aus Prüfrunde 2: Auf einer positiv gedruckten Gutschrift gibt es zwei Modellantworten, die sich in der
    * Buchung widersprechen, wenn das Feld „wie gedruckt" statt „wie gebucht" gelesen wird. Hier stehen alle drei
