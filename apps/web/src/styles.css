@@ -1452,7 +1452,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Angebotssumme unter den Positionen (#358): Name links, Betrag rechts, der Hinweis darunter */
 /* Rechts bündig mit den Beträgen der Positionen: Innenabstand der Fläche (12px), Spalte der Knöpfe, Abstand (8px) und
    Innenabstand des Betrags (9px); schmal ohne den des Betrags, am Handy ohne Knöpfe daneben und mit 8px Fläche */
-.angebotssumme { --line-actions-w: calc(3 * var(--control-h) + 16px); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: baseline; margin-bottom: 16px; padding: 12px calc(var(--line-actions-w) + 29px) 0 20px; border-top: 1px solid var(--line); }
+.angebotssumme { --line-actions-w: calc(3 * var(--control-h) + 16px); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: baseline; margin-bottom: 16px; padding: 12px calc(var(--line-actions-w) + 28px) 0 20px; border-top: 1px solid var(--line); }
 @container positionen-beleg (max-width: 740px) { .angebotssumme { padding-right: calc(var(--line-actions-w) + 20px); } }
 @container positionen-beleg (max-width: 520px) { .angebotssumme { padding-inline: 8px; } }
 .angebotssumme-name { font-weight: 600; }
