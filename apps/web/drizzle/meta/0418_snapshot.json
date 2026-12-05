@@ -1,6 +1,6 @@
 {
-  "id": "a7fc8749-3635-44fe-ad76-8d9c73cd9f5f",
-  "prevId": "d108ba43-dd9f-498b-a568-a5b68366b048",
+  "id": "5c23fa92-5e26-4363-b05c-994958ac0ac0",
+  "prevId": "ddef3179-a7b5-4778-bf83-b92ac2a5c6c8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -15898,180 +15898,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.order_confirmations": {
-      "name": "order_confirmations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "number": {
-          "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number_year": {
-          "name": "number_year",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number_counter": {
-          "name": "number_counter",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issue_date": {
-          "name": "issue_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quote_id": {
-          "name": "quote_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "external_source": {
-          "name": "external_source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "document": {
-          "name": "document",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pdf": {
-          "name": "pdf",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "order_confirmations_number_counter": {
-          "name": "order_confirmations_number_counter",
-          "columns": [
-            {
-              "expression": "number_year",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "number_counter",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "order_confirmations_external_ref": {
-          "name": "order_confirmations_external_ref",
-          "columns": [
-            {
-              "expression": "external_source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "order_confirmations_contact_id_contacts_id_fk": {
-          "name": "order_confirmations_contact_id_contacts_id_fk",
-          "tableFrom": "order_confirmations",
-          "columnsFrom": [
-            "contact_id"
-          ],
-          "tableTo": "contacts",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "order_confirmations_quote_id_quotes_id_fk": {
-          "name": "order_confirmations_quote_id_quotes_id_fk",
-          "tableFrom": "order_confirmations",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "tableTo": "quotes",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "order_confirmations_number_unique": {
-          "name": "order_confirmations_number_unique",
-          "columns": [
-            "number"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "order_confirmations_external_ref_pair": {
-          "name": "order_confirmations_external_ref_pair",
-          "value": "(\"order_confirmations\".\"external_source\" is null) = (\"order_confirmations\".\"external_id\" is null)"
-        },
-        "order_confirmations_number_year": {
-          "name": "order_confirmations_number_year",
-          "value": "\"order_confirmations\".\"number_year\" = extract(year from \"order_confirmations\".\"issue_date\") and \"order_confirmations\".\"number_counter\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.own_accounts": {
       "name": "own_accounts",
       "schema": "",
@@ -17593,6 +17419,62 @@
           "value": "\"psp_connections\".\"rhythmus\" in ('stuendlich', 'taeglich', 'woechentlich')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.psp_oauth": {
+      "name": "psp_oauth",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phase": {
+          "name": "phase",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.quote_attachments": {
