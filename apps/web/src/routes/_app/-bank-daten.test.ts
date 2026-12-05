@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { AUFLADUNG_OPTION } from "../../components/KategorieFelder.tsx";
 import {
   bankStand,
-  BUCHUNGSART_GRUPPE,
   DARLEHEN_OPTION,
   type Data,
   filterGesetzt,
@@ -333,9 +332,35 @@ describe("Buchungsarten in Gruppen (#2458)", () => {
     expect(werte).toContain("kapest");
   });
 
-  it("ordnet jede Buchungsart einer Gruppe zu, auch die freien", () => {
-    for (const art of [...Object.keys(DIRECT_BOOKINGS), "kategorie", "aufladung", "steuer", "darlehen"]) {
-      expect(GRUPPEN, art).toContain(BUCHUNGSART_GRUPPE[art as keyof typeof BUCHUNGSART_GRUPPE]);
+  const ERWARTET: Record<string, string> = {
+    kategorie: "Einnahme oder Ausgabe",
+    aufladung: "Einnahme oder Ausgabe",
+    mahnerloes: "Einnahme oder Ausgabe",
+    mahngebuehrGezahlt: "Einnahme oder Ausgabe",
+    verzugszinsGezahlt: "Einnahme oder Ausgabe",
+    steuer: "Steuern und Finanzamt",
+    ustVorauszahlung: "Steuern und Finanzamt",
+    sondervorauszahlung: "Steuern und Finanzamt",
+    kapest: "Steuern und Finanzamt",
+    lohn: "Personal",
+    lohnsteuer: "Personal",
+    sozialversicherung: "Personal",
+    privat: "Eigenes Geld",
+    spende: "Eigenes Geld",
+    geldtransit: "Eigenes Geld",
+    gebuehren: "Bank und Darlehen",
+    zinsertrag: "Bank und Darlehen",
+    darlehen: "Bank und Darlehen",
+  };
+
+  it.each(faelle)("legt jede angebotene Buchungsart in ihre feste Gruppe: $rechtsform, Konto $zweck", ({ rechtsform, zweck }) => {
+    for (const gruppe of gruppiereBuchungsarten(arten(rechtsform, zweck))) {
+      for (const art of gruppe.arten) expect(gruppe.label, art.value).toBe(ERWARTET[art.value]);
     }
+  });
+
+  it("bietet über die vier Fälle alle 18 Buchungsarten an, keine fehlt in der Tabelle", () => {
+    const angeboten = faelle.flatMap(({ rechtsform, zweck }) => arten(rechtsform, zweck).map((a) => a.value));
+    expect([...new Set(angeboten)].sort()).toEqual(Object.keys(ERWARTET).sort());
   });
 });
