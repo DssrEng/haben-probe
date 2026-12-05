@@ -2,6 +2,7 @@ import {
   ACCOUNTS,
   euerAusZeilen,
   isExternalSettlementPayment,
+  kontenAnteilig,
   leereEuerAusJournal,
   zahlungsAnteil,
   type EuerAusJournal,
@@ -145,10 +146,32 @@ export async function wirkungVerrechnung(l: EuerLauf, v: Verrechnung, belegKonte
   const u = await ursprungVon(l, "document", v.dokumentId, belegKontenrahmen);
   if (u.gesamt === 0) return summe;
   // betrag trägt das Vorzeichen des offenen Postens wie eine Buchung, ausgeglichen ist das Umgekehrte
-  if (u.beleg && (u.beleg.effects?.has(v.id) || v.betrag !== u.gesamt)) belegTeilzahlung(l.year, u.beleg, -v.betrag, summe, v.id);
-  else
-    euerAusZeilen(u.kontenrahmen, zahlungsAnteil(u.kontenrahmen, u.zeilen, u.gesamt, v.betrag), u.herkunft, summe, l.kuMonate[Number(v.date.slice(5, 7)) - 1]);
+  const kleinunternehmer = l.kuMonate[Number(v.date.slice(5, 7)) - 1];
+  if (u.beleg && (u.beleg.effects?.has(v.id) || v.betrag !== u.gesamt)) nebenbuchZahlung(u, u.beleg, l.year, -v.betrag, summe, v.id, kleinunternehmer);
+  else euerAusZeilen(u.kontenrahmen, zahlungsAnteil(u.kontenrahmen, u.zeilen, u.gesamt, v.betrag), u.herkunft, summe, kleinunternehmer);
   return summe;
+}
+
+/**
+ * Zahlung auf einen Beleg, gerundet über das Nebenbuch (belegTeilzahlung). Für die BWA (#1635) mit den Konten seiner
+ * Buchungszeilen anteilig, sonst fehlten Vorsteuer und Kosten im Kontennachweis ihr Konto.
+ */
+function nebenbuchZahlung(
+  u: Ursprung,
+  beleg: BelegNebenbuch,
+  year: number,
+  paid: number,
+  summe: EuerAusJournal,
+  eventId: string,
+  kleinunternehmer: boolean | undefined,
+): void {
+  if (!summe.konten) {
+    belegTeilzahlung(year, beleg, paid, summe, eventId);
+    return;
+  }
+  const teil = belegTeilzahlung(year, beleg, paid, leereEuerAusJournal(), eventId);
+  teil.konten = kontenAnteilig(u.kontenrahmen, u.zeilen, u.herkunft, teil.zeilen, kleinunternehmer);
+  dazu(summe, teil);
 }
 
 /** Was eine Buchung in der EÜR bewirkt */
@@ -206,7 +229,7 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   const anteil = u.anteile?.get(b.id);
   // Teilzahlung auf einen Beleg mit Privatanteil oder ohne Vorsteuerabzug: gerundet wie computeEuer
   if (!anteil && u.beleg && (u.beleg.effects?.has(b.sourceId) || -ausgeglichen !== u.gesamt)) {
-    belegTeilzahlung(l.year, u.beleg, ausgeglichen, summe, b.sourceId);
+    nebenbuchZahlung(u, u.beleg, l.year, ausgeglichen, summe, b.sourceId, kleinunternehmer);
     return summe;
   }
   // Beleg: jede Zahlung für sich (paidTaxShares)

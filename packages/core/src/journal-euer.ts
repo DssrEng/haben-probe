@@ -252,6 +252,32 @@ function mitRest(anteile: Cents[], betraege: Cents[], ziel: Cents): Cents[] {
 }
 
 /**
+ * Konten für Beträge der EÜR, die nicht Zeile für Zeile entstehen (Zahlung über das Nebenbuch, #1635): je Zeile der EÜR
+ * anteilig auf die Konten der Buchungszeilen, die bei voller Zahlung in diese Zeile gingen, der Rest auf das größte. Zeilen
+ * ohne solches Konto fehlen; der Kontennachweis zeigt sie dann ohne Konto.
+ */
+export function kontenAnteilig(
+  kontenrahmen: Kontenrahmen,
+  zeilen: readonly EuerJournalZeile[],
+  herkunft: EuerHerkunft,
+  betraege: EuerAusJournal["zeilen"],
+  kleinunternehmer = false,
+): EuerKontoBetrag[] {
+  const voll = euerAusZeilen(kontenrahmen, zeilen, herkunft, leereEuerAusJournal(true), kleinunternehmer).konten ?? [];
+  return (Object.entries(betraege) as [EuerLineKey, Cents][]).flatMap(([zeile, betrag]) => {
+    const konten = voll.filter((k) => k.zeile === zeile);
+    const gesamt = konten.reduce((s, k) => s + k.betrag, 0);
+    if (gesamt === 0) return [];
+    const anteile = mitRest(
+      konten.map((k) => roundHalfAwayFromZero((k.betrag * betrag) / gesamt)),
+      konten.map((k) => k.betrag),
+      betrag,
+    );
+    return konten.map((k, i) => ({ ...k, betrag: anteile[i]! }));
+  });
+}
+
+/**
  * Anteil (Soll − Haben) jeder Zeile, wenn `bezahlt` von `gesamt` ausgeglichen ist, gerundet wie paidTaxShares: erst die
  * Steuer, das Übrige ist Netto, der Rest auf die größte Zeile. Für den Anteil einer Zahlung gegen das schon Erfasste
  * (wie settlementTaxShares) zieht der Aufrufer die bisherigen Anteile ab.

@@ -4,7 +4,7 @@ import { DARLEHEN_ZWECKE, darlehenPosting, type Darlehen } from "./darlehen.ts";
 import { kategoriePosting } from "./direkt-kategorie.ts";
 import { computeEuer, type EuerDepreciation, type EuerPayment, type EuerResult, type EuerWithdrawals } from "./euer.ts";
 import type { InvoiceTotals } from "./invoice.ts";
-import { euerAusZeilen, euerZuordnung, leereEuerAusJournal, type EuerAusJournal, type EuerHerkunft } from "./journal-euer.ts";
+import { euerAusZeilen, euerZuordnung, kontenAnteilig, leereEuerAusJournal, type EuerAusJournal, type EuerHerkunft } from "./journal-euer.ts";
 import { PAUSCHALE_KONTEN, type PauschaleArt } from "./pauschalen.ts";
 import {
   ACCOUNTS,
@@ -357,5 +357,14 @@ describe.each(KONTENRAHMEN)("Konten der Beträge für den Kontennachweis der BWA
       { zeile: "gezahlteUst", kontenrahmen: kr, konto: a.ustVorauszahlung, betrag: 50_000 },
     ]);
     expect(euerAusZeilen(kr, zahlung)).not.toHaveProperty("konten");
+  });
+
+  it("Beträge aus dem Nebenbuch anteilig auf die Konten der Zeilen, zusammen genau der Betrag; ohne Konto nichts", () => {
+    const konten = kontenAnteilig(kr, rechnung, "sonst", { einnahmenSteuerpflichtig: 33_333, "ausgabe:edv": 500 });
+    // 100.000 : 20.000 → 27.777,5 und 5.555,5 gerundet 27.778 und 5.556, der Cent zu viel vom größten Konto
+    expect(konten.map((k) => [k.zeile, k.konto, k.betrag])).toEqual([
+      ["einnahmenSteuerpflichtig", a.erloese[1900], 27_777],
+      ["einnahmenSteuerpflichtig", a.erloese[700], 5_556],
+    ]);
   });
 });
