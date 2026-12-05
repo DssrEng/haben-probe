@@ -61,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /rechnungen/{id}/pdf und /angebo
   const get = (tokenValue: string, path: string) =>
     api.handleApiRequest(new Request(`http://localhost:3000/api/v1${path}`, { headers: { Authorization: `Bearer ${tokenValue}` } }));
 
-  async function invoiceDraft() {
+  async function invoiceDraft(language: "de" | "en" = "de", externalId = "A-1") {
     const input = rechnungen.draftSchema.parse({
       contactId,
       issueDate: "2026-09-01",
@@ -72,17 +72,18 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /rechnungen/{id}/pdf und /angebo
       paidVia: "Shop",
       paidOn: "2026-09-01",
       format: "zugferd",
+      language,
       note: "",
       taxTreatment: "regulaer",
       priceMode: "brutto",
       lines: [{ description: "Webhosting September", quantity: 1000, unit: "Monat", unitPrice: 1_190, taxRate: 1900 }],
     });
-    return (await rechnungen.createDraftForReference(actor, input, { externalSource: "shop", externalId: "A-1" })).invoice;
+    return (await rechnungen.createDraftForReference(actor, input, { externalSource: "shop", externalId })).invoice;
   }
 
   /** Festschreiben wie ein Shop: über die API mit dem Recht für die Quelle */
-  async function finalInvoice() {
-    const draft = await invoiceDraft();
+  async function finalInvoice(language: "de" | "en" = "de", externalId = "A-1") {
+    const draft = await invoiceDraft(language, externalId);
     const response = await api.handleApiRequest(
       new Request(`http://localhost:3000/api/v1/rechnungen/${draft.id}/festschreiben`, {
         method: "POST",
@@ -112,6 +113,9 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /rechnungen/{id}/pdf und /angebo
     expect(Buffer.from(bytes).equals(Buffer.from(stored!.pdf))).toBe(true);
     // Das Recht für Entwürfe schließt Lesen ein
     expect((await get(await token(["rechnungen:entwuerfe"]), `/rechnungen/${invoice.id}/pdf`)).status).toBe(200);
+    // Englische Rechnung nutzt invoiceFilename() wie der E-Mail-Anhang
+    const enInvoice = await finalInvoice("en", "A-2");
+    await expectPdf(await get(await token(["rechnungen:lesen"]), `/rechnungen/${enInvoice.id}/pdf`), `Invoice-${enInvoice.number}.pdf`);
   });
 
   it("Entwurf 409, unbekannte Rechnung 404, ohne Recht 403", async () => {

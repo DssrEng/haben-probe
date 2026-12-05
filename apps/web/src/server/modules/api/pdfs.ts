@@ -1,3 +1,4 @@
+import { invoiceFilename } from "@haben/dokumente";
 import { getInvoice, getQuote, loadQuotePdf } from "../rechnungen/index.ts";
 import { fail, fileResult, notFound, type ApiRequest, type ApiResult } from "./http.ts";
 import { INVOICE_NOT_FOUND } from "./invoices.ts";
@@ -18,7 +19,7 @@ async function invoicePdfHandler(request: ApiRequest): Promise<ApiResult> {
   const { invoice } = found;
   if (invoice.status === "draft") return fail("conflict", "Die Rechnung ist ein Entwurf; das PDF entsteht beim Festschreiben.");
   if (!invoice.pdf || !invoice.number) return notFound("Zu dieser Rechnung ist kein PDF gespeichert.");
-  return fileResult(new Uint8Array(invoice.pdf), PDF, `Rechnung-${invoice.number}.pdf`);
+  return fileResult(new Uint8Array(invoice.pdf), PDF, invoiceFilename({ ...invoice, number: invoice.number }, "pdf"));
 }
 
 async function quotePdfHandler(request: ApiRequest): Promise<ApiResult> {
@@ -39,7 +40,7 @@ export const INVOICE_PDF_ROUTES: ApiRoute[] = [
     summary: "PDF einer festgeschriebenen Rechnung",
     description:
       "Das PDF, das Haben beim Festschreiben gespeichert hat, bei ZUGFeRD mit eingebettetem XML; auch Storno und Korrektur. " +
-      "Als Download mit dem Dateinamen wie im Anhang der E-Mail (Rechnung-<Nummer>.pdf).",
+      "Als Download mit dem Dateinamen wie im Anhang der E-Mail (in der Sprache der Rechnung, etwa Rechnung-<Nummer>.pdf oder Invoice-<Nummer>.pdf).",
     responses: { 200: { schema: null, mediaType: PDF, description: "Das PDF" } },
     errors: { 409: "Die Rechnung ist ein Entwurf" },
     handler: invoicePdfHandler,

@@ -268,7 +268,7 @@ Der Aufruf lässt sich gefahrlos wiederholen: Eine festgeschriebene Rechnung bek
 curl -sf -o rechnung.pdf "$HABEN/rechnungen/5f3e…/pdf" -H "Authorization: Bearer $TOKEN"
 ```
 
-- **Antwort:** `200` mit `Content-Type: application/pdf`, als Download unter dem Namen wie im Anhang der E-Mail (`Rechnung-<Nummer>.pdf`, `Angebot-<Nummer>.pdf`).
+- **Antwort:** `200` mit `Content-Type: application/pdf`, als Download unter dem Namen wie im Anhang der E-Mail (in der Sprache der Rechnung, etwa `Rechnung-<Nummer>.pdf` oder `Invoice-<Nummer>.pdf`, bei Angeboten `Angebot-<Nummer>.pdf`).
 - **Entwurf:** `409`; das PDF entsteht erst beim Festschreiben. Die Vorschau eines Entwurfs gibt es nur in Haben.
 
 ## Anhänge an Rechnungsentwürfen
