@@ -4,7 +4,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { gbrPartnerNumberSchema, loadCompany } from "../stammdaten/index.ts";
+import { gbrPartnerDerBuchung, gbrPartnerNumberSchema, loadCompany } from "../stammdaten/index.ts";
 
 /*
  * Nachträgliche Zuordnung (#2540): Einlagen und Entnahmen ohne Gesellschafter an der Buchung (Import, automatisch gebuchte
@@ -137,6 +137,33 @@ export async function gbrOhneZuordnung(year: number) {
     const protokoll = verlauf.get(b.entryId) ?? [];
     return { ...b, partnerNumber: protokoll.at(-1)?.partnerNumber ?? null, protokoll };
   });
+}
+
+/**
+ * Jahre früherer Buchungen, deren Storno im Jahr ohne Gesellschafter auf einem Privatkonto steht (REVIEW-2540-zuordnung
+ * Punkt 1). Ein Storno folgt seiner Buchung; zugeordnet wird sie im Jahr, in dem sie steht, nicht dort, wo der Storno steht.
+ */
+export async function stornoJahreOhneZuordnung(year: number): Promise<number[]> {
+  const privatkonten = await privatkontenDesJahres(year);
+  if (privatkonten.length === 0) return [];
+  const e = schema.journalEntries;
+  const l = schema.journalLines;
+  const original = aliasedTable(e, "original");
+  const jahre = await db
+    .selectDistinct({ jahr: sql<number>`extract(year from ${original.date})::int` })
+    .from(e)
+    .innerJoin(original, eq(original.id, e.reversesId))
+    .innerJoin(l, eq(l.entryId, e.id))
+    .where(
+      and(
+        gte(e.date, `${year}-01-01`),
+        lt(e.date, `${year + 1}-01-01`),
+        lt(original.date, `${year}-01-01`),
+        sql`${gbrPartnerDerBuchung()} is null`,
+        inArray(l.account, privatkonten),
+      ),
+    );
+  return jahre.map((j) => Number(j.jahr)).sort((a, b) => a - b);
 }
 
 export type GbrOhneZuordnung = Awaited<ReturnType<typeof gbrOhneZuordnung>>;

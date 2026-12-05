@@ -21,7 +21,12 @@ export function ohneSchluesselHinweis(jahre: readonly number[]): string | null {
 /** Hinweis auf Einlagen und Entnahmen ohne Gesellschafter: Sie fehlen im Kapitalkonto und in jedem Vortrag */
 export function ohneZuordnungHinweis(jahre: Kapital["ohneZuordnung"]): string | null {
   if (jahre.length === 0) return null;
-  const liste = jahre.map((j) => `${j.year}: Einlagen ${formatEuro(j.einlagen)}, Entnahmen ${formatEuro(j.entnahmen)}`).join("; ");
+  const liste = jahre
+    .map((j) => {
+      const storno = j.stornoAus.length > 0 ? `, Storno einer Buchung aus ${j.stornoAus.join(", ")}, dort zuordnen` : "";
+      return `${j.year}: Einlagen ${formatEuro(j.einlagen)}, Entnahmen ${formatEuro(j.entnahmen)}${storno}`;
+    })
+    .join("; ");
   return `Einlagen und Entnahmen ohne Gesellschafter fehlen in den Kapitalkonten (${liste}). Ordne sie im jeweiligen Jahr unter „Einlagen und Entnahmen zuordnen“ einem Gesellschafter zu.`;
 }
 

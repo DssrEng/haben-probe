@@ -16,11 +16,17 @@ describe("Hinweise zum Kapitalkonto", () => {
   it("nennt Einlagen und Entnahmen ohne Gesellschafter je Jahr mit Betrag", () => {
     expect(ohneZuordnungHinweis([])).toBeNull();
     const hinweis = ohneZuordnungHinweis([
-      { year: 2024, einlagen: 11_900, entnahmen: 0 },
-      { year: 2025, einlagen: 0, entnahmen: 35_700 },
+      { year: 2024, einlagen: 11_900, entnahmen: 0, stornoAus: [] },
+      { year: 2025, einlagen: 0, entnahmen: 35_700, stornoAus: [] },
     ]);
     expect(hinweis).toContain(`2024: Einlagen ${formatEuro(11_900)}, Entnahmen ${formatEuro(0)}`);
     expect(hinweis).toContain(`2025: Einlagen ${formatEuro(0)}, Entnahmen ${formatEuro(35_700)}`);
     expect(hinweis).toContain("unter „Einlagen und Entnahmen zuordnen“");
+  });
+
+  // REVIEW-2540-zuordnung Punkt 1: Ein Storno im Folgejahr wird im Jahr der stornierten Buchung zugeordnet
+  it("nennt bei einem Storno ohne Zuordnung das Jahr, in dem man zuordnet", () => {
+    const hinweis = ohneZuordnungHinweis([{ year: 2026, einlagen: 0, entnahmen: -11_900, stornoAus: [2025] }]);
+    expect(hinweis).toContain(`2026: Einlagen ${formatEuro(0)}, Entnahmen ${formatEuro(-11_900)}, Storno einer Buchung aus 2025, dort zuordnen`);
   });
 });

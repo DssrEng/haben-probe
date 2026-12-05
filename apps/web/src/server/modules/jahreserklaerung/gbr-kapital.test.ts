@@ -186,13 +186,13 @@ describe.skipIf(!testDatabaseUrl)("GbR: Kapitalkonten je Gesellschafter (Postgre
     await documents.bookDocument(actor, await beleg("privat"));
     await entnahme("2100", "4400", 35_700);
     const k2025 = await jahreserklaerung.gbrKapitalkonten(2025);
-    expect(k2025.ohneZuordnung).toEqual([{ year: 2025, einlagen: 11_900, entnahmen: 35_700 }]);
+    expect(k2025.ohneZuordnung).toEqual([{ year: 2025, einlagen: 11_900, entnahmen: 35_700, stornoAus: [] }]);
     expect(k2025.konten.map((konto) => [konto.einlagen, konto.entnahmen])).toEqual([
       [0, 0],
       [0, 0],
     ]);
     // 2026 trägt den Stand von 2025 vor; die Lücke steckt darin und bleibt genannt
-    expect((await jahreserklaerung.gbrKapitalkonten(2026)).ohneZuordnung).toEqual([{ year: 2025, einlagen: 11_900, entnahmen: 35_700 }]);
+    expect((await jahreserklaerung.gbrKapitalkonten(2026)).ohneZuordnung).toEqual([{ year: 2025, einlagen: 11_900, entnahmen: 35_700, stornoAus: [] }]);
   }, 60_000);
 
   it("Anfangsstand: nur in der GbR, nur bekannte Gesellschafter, jeder einmal", async () => {

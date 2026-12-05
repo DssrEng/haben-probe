@@ -139,7 +139,13 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
       expect((await report(2025)).ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 11_900 });
       expect(await jahreserklaerung.gbrOhneZuordnung(2025)).toMatchObject([{ entryId: id, entnahmen: 11_900 }]);
       expect(await jahreserklaerung.gbrOhneZuordnung(2026)).toEqual([]);
+      // REVIEW-2540-zuordnung Punkt 1: Das Kapitalkonto 2026 nennt den Storno ohne Zuordnung mit dem Jahr, in dem man zuordnet
+      expect((await jahreserklaerung.gbrKapitalkonten(2026)).ohneZuordnung).toEqual([
+        { year: 2025, einlagen: 0, entnahmen: 11_900, stornoAus: [] },
+        { year: 2026, einlagen: 0, entnahmen: -11_900, stornoAus: [2025] },
+      ]);
       await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 1 });
+      expect((await jahreserklaerung.gbrKapitalkonten(2026)).ohneZuordnung).toEqual([]);
       expect((await report(2025)).rows[0]).toMatchObject({ number: 1, entnahmen: 11_900 });
       expect((await report(2026)).rows[0]).toMatchObject({ number: 1, entnahmen: -11_900 });
       expect((await report(2025)).ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 0 });
@@ -152,7 +158,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
         { account: aufwand, debit: 30_000, credit: 0 },
         { account: einlage, debit: 0, credit: 30_000 },
       ]);
-      expect((await jahreserklaerung.gbrKapitalkonten(2025, 0)).ohneZuordnung).toEqual([{ year: 2025, einlagen: 30_000, entnahmen: 0 }]);
+      expect((await jahreserklaerung.gbrKapitalkonten(2025, 0)).ohneZuordnung).toEqual([{ year: 2025, einlagen: 30_000, entnahmen: 0, stornoAus: [] }]);
       await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 2 });
       const kapital = await jahreserklaerung.gbrKapitalkonten(2025, 0);
       expect(kapital.ohneZuordnung).toEqual([]);
