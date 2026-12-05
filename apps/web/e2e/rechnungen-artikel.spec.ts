@@ -175,17 +175,17 @@ test("Positionstext: Artikel mit Bezeichnung und Text, die Vorschau zeigt beides
   await go("/rechnungen/neu");
   await artikelEinfuegen(page, "Website-Relaunch");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Website-Relaunch");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("Konzeption, Design und Umsetzung");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Konzeption, Design und Umsetzung");
   await expect(page.getByRole("button", { name: "Position 1 als Artikel speichern" })).toHaveCount(0);
 
   // Auswahl in der Bezeichnung: ebenso, dazu Preis und Einheit
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await artikelInPosition(page, 2, "Website-Relaunch");
   await expect(page.getByLabel(/Einzelpreis Position 2/)).toHaveValue("4.800,00");
-  await expect(page.getByLabel("Text zu Position 2 (optional)")).toHaveValue("Konzeption, Design und Umsetzung");
+  await expect(page.getByLabel("Beschreibung zu Position 2 (optional)")).toHaveValue("Konzeption, Design und Umsetzung");
 
   // Eigener Text: in der Vorschau unter der Bezeichnung, die Position ist dann nicht mehr die aus dem Katalog
-  await page.getByLabel("Text zu Position 2 (optional)").fill("Nachtrag laut Bestellung 4500123456\nAbnahme am 30.09.");
+  await page.getByLabel("Beschreibung zu Position 2 (optional)").fill("Nachtrag laut Bestellung 4500123456\nAbnahme am 30.09.");
   await expect(page.locator(".sheet").getByText("Nachtrag laut Bestellung 4500123456")).toBeVisible();
   await expect(page.getByRole("button", { name: "Position 2 als Artikel speichern" })).toBeVisible();
 });
@@ -196,19 +196,21 @@ test("Positionstext: über 500 Zeichen lässt sich die Position als Artikel spei
   await go("/rechnungen/neu");
   await page.getByLabel("Beschreibung Position 1").fill("Wartungsvertrag");
   await page.getByLabel(/Einzelpreis Position 1/).fill("90,00");
-  await page.getByLabel("Text zu Position 1 (optional)").fill(leistungsumfang);
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung zu Position 1 (optional)").fill(leistungsumfang);
   await page.getByRole("button", { name: "Position 1 als Artikel speichern" }).click();
   await expect(page.getByRole("status").filter({ hasText: "„Wartungsvertrag“ ist jetzt im Artikelkatalog." })).toBeVisible();
   await artikelEinfuegen(page, "Wartungsvertrag");
-  await expect(page.getByLabel("Text zu Position 2 (optional)")).toHaveValue(leistungsumfang);
+  await expect(page.getByLabel("Beschreibung zu Position 2 (optional)")).toHaveValue(leistungsumfang);
 });
 
 test("Positionstext: ein einzeiliger Artikel lässt bei der Auswahl den eigenen Text der Position stehen", async () => {
   await go("/rechnungen/neu");
-  await page.getByLabel("Text zu Position 1 (optional)").fill("laut Bestellung 4500123456");
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung zu Position 1 (optional)").fill("laut Bestellung 4500123456");
   await artikelInPosition(page, 1, "Beratung Softwarearchitektur");
   await expect(page.getByLabel(/Einzelpreis Position 1/)).toHaveValue("110,00");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("laut Bestellung 4500123456");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("laut Bestellung 4500123456");
 });
 
 test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englischen Texte, sonst die deutschen (#2150)", async () => {
@@ -227,13 +229,13 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   await go("/rechnungen/neu");
   await artikelEinfuegen(page, "Schulung");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Schulung");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("Ein Tag vor Ort");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Ein Tag vor Ort");
   // Sprache danach wechseln: die unveränderte Position wechselt mit, eine geänderte bleibt
   await artikelEinfuegen(page, "Schulung");
-  await page.getByLabel("Text zu Position 2 (optional)").fill("Zwei Tage vor Ort");
+  await page.getByLabel("Beschreibung zu Position 2 (optional)").fill("Zwei Tage vor Ort");
   await page.getByLabel("Sprache").selectOption("en");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("One day on site");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("One day on site");
   await expect(page.getByLabel("Beschreibung Position 2")).toHaveValue("Schulung");
   await page.getByLabel("Sprache").selectOption("de");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Schulung");
@@ -243,7 +245,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("One day on site");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("One day on site");
   // Steht so schon im Katalog
   await expect(page.getByRole("button", { name: "Position 1 als Artikel speichern" })).toHaveCount(0);
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
@@ -376,7 +378,8 @@ test("Textknöpfe: Auswahl per Knopf und Kürzel auszeichnen, Strg+Z nimmt es zu
   expect(verstoesse.violations).toEqual([]);
 
   // Per Tastatur: ein Tabstopp für die Leiste, darin die Pfeiltasten
-  const detail = page.getByLabel("Text zu Position 1 (optional)");
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  const detail = page.getByLabel("Beschreibung zu Position 1 (optional)");
   await detail.fill("Wartung");
   await detail.focus();
   await detail.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(0, 7));

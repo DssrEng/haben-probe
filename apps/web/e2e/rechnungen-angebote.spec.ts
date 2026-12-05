@@ -41,7 +41,8 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await expect(page.getByRole("heading", { name: /^Angebot AN-\d{4}-001$/, level: 1 })).toBeVisible();
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Workshop Softwarearchitektur");
-  await page.getByLabel("Text zu Position 1 (optional)").fill("Agenda nach Abstimmung\nzwei Tage vor Ort");
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung zu Position 1 (optional)").fill("Agenda nach Abstimmung\nzwei Tage vor Ort");
   await page.getByLabel("Menge Position 1").fill("16");
   await page.getByLabel(/Einzelpreis Position 1/).fill("110");
   // Bestellnummer des Kunden (BT-13) als eigenes Feld; geht in die Rechnung aus dem Angebot über (#389)
@@ -80,7 +81,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Workshop Softwarearchitektur");
   // Der Text zur Position geht aus dem Angebot in die Rechnung über
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("Agenda nach Abstimmung\nzwei Tage vor Ort");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Agenda nach Abstimmung\nzwei Tage vor Ort");
   await expect(page.getByLabel(/Hinweis auf der Rechnung/)).toHaveValue(/^Gemäß unserem Angebot AN-\d{4}-001 vom/);
   // Bestellnummer aus dem Angebot, als eigene Auftragsnummer (BT-14) dessen Nummer
   await expect(page.getByLabel("Bestellnummer (optional)")).toHaveValue("4500012345");
@@ -155,6 +156,7 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Website Relaunch");
   await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("10000");
+  await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("10 %");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await page.getByLabel("Beschreibung Position 1a", { exact: true }).fill("Website Relaunch mit Shop");
@@ -219,6 +221,7 @@ test("Rechnung mit Positions- und Gesamtrabatt in der Vorschau", async () => {
   await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("10");
   await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("100");
+  await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("50");
   await page.getByLabel("Gesamtrabatt (optional)").fill("10 %");
   const vorschau = page.getByLabel("Vorschau der Rechnung");
@@ -320,6 +323,80 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
     expect(await axeVerstoesse(page), `${viewport.width} px`).toEqual([]);
   }
   await page.setViewportSize(vorher);
+});
+
+test("Angebot: Beschreibung und Rabatt per Knopf, Einzelpreis netto/brutto im Kopf, Angebotssumme mit Hinweis (#358)", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page);
+  const titel = page.getByLabel("Beschreibung Position 1", { exact: true });
+  await expect(titel).toHaveAttribute("placeholder", "Position 1");
+  // Leere Beschreibung und leerer Rabatt stehen als Knopf da; der Knopf legt den Fokus in das neue Feld
+  const beschreibung = page.getByLabel("Beschreibung zu Position 1 (optional)");
+  await expect(beschreibung).toHaveCount(0);
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await expect(beschreibung).toBeFocused();
+  await expect(beschreibung).toHaveAttribute("placeholder", "Beschreibung zu Position 1");
+  await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" })).toHaveCount(0);
+  const rabatt = page.getByLabel("Rabatt Position 1, Prozent oder Betrag");
+  await expect(rabatt).toHaveCount(0);
+  await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
+  await expect(rabatt).toBeFocused();
+  await rabatt.fill("10 %");
+  await titel.fill("Beratung");
+  await page.getByLabel("Menge Position 1").fill("10");
+  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("100");
+
+  // Angebotssumme nach dem Rabatt; der Hinweis erst, wenn etwas nicht zählt
+  const summe = positionen().locator(".angebotssumme");
+  await expect(summe).toContainText("Angebotssumme (netto)900,00 €");
+  await expect(summe).not.toContainText("Ohne optionale");
+  await optionalePositionHinzufuegen();
+  await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Wartung");
+  await page.getByLabel("Einzelpreis Position 2 in Euro", { exact: true }).fill("500");
+  await expect(summe).toContainText("900,00 €");
+  await expect(summe).toContainText("Ohne optionale Positionen und Alternativen");
+  // Eine Position mit Beschreibung und Rabatt zeigt beide Felder, die neue nur die Knöpfe
+  await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" })).toHaveCount(0);
+
+  const kopf = positionen().locator(".line-row.head");
+  await expect(kopf).toContainText("Einzelpreis netto");
+  await page.getByLabel("Preise", { exact: true }).selectOption("brutto");
+  await expect(kopf).toContainText("Einzelpreis brutto");
+  await expect(summe).toContainText("Angebotssumme (brutto)900,00 €");
+  await page.getByLabel("Preise", { exact: true }).selectOption("netto");
+  expect(await axeVerstoesse(page)).toEqual([]);
+});
+
+test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschriftet in zwei Reihen (#358)", async () => {
+  const vorher = page.viewportSize();
+  const oben = async (label: string) => (await page.getByLabel(label, { exact: true }).boundingBox())!.y;
+  try {
+    // Breit, Vorschau als Überblendung: Bezeichnung und Zahlen in einer Reihe, der Kopf nennt die Position
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.evaluate(() => localStorage.setItem("haben-vorschau", "ueberblendung"));
+    await go("/angebote/neu");
+    const kopf = positionen().locator(".line-row.head");
+    await expect(kopf.getByText("Position", { exact: true })).toBeVisible();
+    expect(Math.abs((await oben("Menge Position 1")) - (await oben("Beschreibung Position 1")))).toBeLessThanOrEqual(2);
+
+    // Laptop mit angehefteter Vorschau: die Karte ist schmal, die Zahlen stehen beschriftet unter der Bezeichnung,
+    // nichts ragt über die Position hinaus (#355: USt zeigte dort nur „1…“)
+    await page.setViewportSize({ width: 1470, height: 900 });
+    await page.evaluate(() => localStorage.setItem("haben-vorschau", "angeheftet"));
+    await go("/angebote/neu");
+    await expect(kopf).toBeHidden();
+    const zeile = positionen().locator(".line-row.with-discount").first();
+    await expect(zeile.locator(".line-cell-label").getByText("Menge", { exact: true })).toBeVisible();
+    expect(await oben("Menge Position 1")).toBeGreaterThan(await oben("Beschreibung Position 1"));
+    const ust = page.getByLabel("Steuersatz Position 1");
+    expect(await ust.evaluate((feld) => feld.getBoundingClientRect().width)).toBeGreaterThanOrEqual(80);
+    expect(await zeile.evaluate((z) => z.scrollWidth <= z.clientWidth)).toBe(true);
+    expect(await axeVerstoesse(page)).toEqual([]);
+  } finally {
+    await page.evaluate(() => localStorage.removeItem("haben-vorschau"));
+    if (vorher) await page.setViewportSize(vorher);
+  }
 });
 
 test("Positionen verschieben: Menü am Griff und Ziehen, Alternative wandert mit, Reihenfolge bleibt beim Speichern (#358)", async () => {
@@ -960,7 +1037,7 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   expect(entwurfsNachweis.headers()["content-disposition"]).toMatch(/^inline; filename\*=UTF-8''Stundennachweis-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   // Die Position nennt den Stundennachweis schon im Entwurf als Anlage (#2398)
   await expect(page.getByLabel("Beschreibung Position 1", { exact: true })).toHaveValue("Leistungen");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue(
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue(
     "Projekt: Relaunch Shop\nEinzelaufstellung im Stundennachweis zu dieser Rechnung (Anlage)",
   );
 
