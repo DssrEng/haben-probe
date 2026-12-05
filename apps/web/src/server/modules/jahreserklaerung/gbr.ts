@@ -61,11 +61,16 @@ export type GbrReport = Awaited<ReturnType<typeof gbrReport>>;
  * Stand ab.
  */
 
-/** Im Vermerk der Anlage EÜR einer GbR: Schlüssel festschreiben, Feststellung mit dem Gewinn laut Protokoll für figures */
+/**
+ * Im Vermerk der Anlage EÜR einer GbR: Schlüssel festschreiben, Feststellung mit dem Gewinn laut Protokoll für figures.
+ * Mit weniger als zwei Gesellschaftern gibt es keinen Schlüssel und nichts, was als abgegeben gelten kann; die Seite und
+ * das Archiv zeigen dann wie bei Vermerken von vor #639 den heutigen Stand.
+ */
 export async function feststellungFestschreiben(tx: Tx, year: number, gewinn: Cents): Promise<{ feststellung?: GbrReport }> {
   if ((await loadCompany(tx)).rechtsform !== "gbr") return {};
   await gleicheTeileFestschreiben(tx, year);
-  return { feststellung: await gbrReport(year, gewinn, tx) };
+  const feststellung = await gbrReport(year, gewinn, tx);
+  return feststellung.gewichtSumme > 0 ? { feststellung } : {};
 }
 
 /** Die Feststellung, wie sie beim Vermerk der Anlage EÜR stand, oder null */
