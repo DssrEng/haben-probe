@@ -23,6 +23,7 @@ export const DIRECT_BOOKINGS = {
   // Bruttozins; einbehaltene Kapitalertragsteuer als eigener Teil einer Aufteilung (Steuerzahlung, steuerzahlung.ts)
   zinsertrag: "Zinserträge (Guthabenzinsen auf ein betriebliches Konto)",
   kapest: "Kapitalertragsteuer an das Finanzamt (Ausschüttung)",
+  kundenueberzahlung: "Kundenüberzahlung (sonstige Verbindlichkeiten)",
   // Zahlungen aus der Lohnabrechnung, gegen die Verbindlichkeiten ihrer Buchung (lohn-buchung.ts)
   lohn: "Lohn/Gehalt an Mitarbeiter",
   lohnsteuer: "Lohnsteuer an das Finanzamt",
@@ -65,6 +66,7 @@ export const DIRECT_BOOKING_TEXT = {
   verzugszinsGezahlt: "Verzugszinsen (gezahlt)",
   zinsertrag: "Zinserträge",
   kapest: "Kapitalertragsteuer",
+  kundenueberzahlung: "Kundenüberzahlung",
   lohn: "Lohn/Gehalt",
   lohnsteuer: "Lohnsteuer",
   sozialversicherung: "SV-Beiträge",
@@ -108,9 +110,25 @@ export function directPosting(kind: DirectBooking, amount: Cents, kontenrahmen: 
   }
   const counter = isLohnZahlung(kind)
     ? lohnZahlungKonto(kind, kontenrahmen)
-    : kind === "privat"
-      ? ownerAccount(kontenrahmen, rechtsform, amount < 0 ? "entnahme" : "einlage")
-      : accounts[GEGENKONTO[kind] ?? "nebenkostenGeldverkehr"];
+    : kind === "kapest"
+      ? accounts.kapestEinbehalt
+      : kind === "privat"
+        ? ownerAccount(kontenrahmen, rechtsform, amount < 0 ? "entnahme" : "einlage")
+        : kind === "spende"
+          ? accounts.spenden
+          : kind === "geldtransit"
+            ? accounts.geldtransit
+            : kind === "ustVorauszahlung"
+              ? accounts.ustVorauszahlung
+              : kind === "sondervorauszahlung"
+                ? accounts.sondervorauszahlung
+                : kind === "kundenueberzahlung"
+                  ? accounts.sonstigeVerbindlichkeiten
+                  : kind === "mahnerloes"
+                    ? accounts.mahnerloes
+                    : kind === "zinsertrag"
+                      ? accounts.zinsertraege
+                      : accounts.nebenkostenGeldverkehr;
   return [side(accounts.bank, amount, true, null), side(counter, amount, false, null)].filter((line) => line.debit !== 0 || line.credit !== 0);
 }
 

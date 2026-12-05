@@ -34,6 +34,20 @@ describe("Zuordnungs-Schemata: neue Arten an Lieferanten", () => {
       expect(bank.splitSchema.safeParse(split).success).toBe(true);
     });
   }
+  it("Kundenüberzahlung kann als Eingang und Rückzahlung direkt oder geteilt zugeordnet werden", () => {
+    for (const amount of [2000, -2000]) {
+      expect(bank.allocationSchema.safeParse({ kind: "kundenueberzahlung", transactionId, amount }).success).toBe(true);
+      expect(
+        bank.splitSchema.safeParse({
+          transactionId,
+          parts: [
+            { kind: "document", documentId, amount: -10000 },
+            { kind: "kundenueberzahlung", amount },
+          ],
+        }).success,
+      ).toBe(true);
+    }
+  });
   it("eine unbekannte Art bleibt ungültig", () => {
     expect(bank.allocationSchema.safeParse({ kind: "mahngebuehrErfunden", transactionId, amount: -1 }).success).toBe(false);
   });

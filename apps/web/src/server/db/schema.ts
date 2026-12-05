@@ -3480,6 +3480,7 @@ export const allocationKindEnum = pgEnum("allocation_kind", [
   // An Lieferanten gezahlte Mahngebühren und Verzugszinsen: Aufwand ohne Vorsteuer (#610)
   "mahngebuehrGezahlt",
   "verzugszinsGezahlt",
+  "kundenueberzahlung",
 ]);
 
 /**

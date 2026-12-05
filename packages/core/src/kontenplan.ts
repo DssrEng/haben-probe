@@ -61,6 +61,8 @@ export const ACCOUNTS = {
     ustIge: { 1900: "1774", 700: "1772" },
     vorsteuerIge: { 1900: "1574", 700: "1572" },
     verbindlichkeiten: "1600",
+    /** Kundenüberzahlungen: DATEV SKR03 1700 „Sonstige Verbindlichkeiten“ */
+    sonstigeVerbindlichkeiten: "1700",
     /** DATEV SKR03 2026, Art.-Nr. 11174, S. 10: Anzahlungen ohne AM-Funktion; Umsatzsteuer wird separat gebucht. */
     erhalteneAnzahlungen: "1710",
     /**
@@ -146,6 +148,8 @@ export const ACCOUNTS = {
     ustIge: { 1900: "3804", 700: "3802" },
     vorsteuerIge: { 1900: "1404", 700: "1402" },
     verbindlichkeiten: "3300",
+    /** Kundenüberzahlungen: DATEV SKR04 3500 „Sonstige Verbindlichkeiten“ */
+    sonstigeVerbindlichkeiten: "3500",
     /** DATEV SKR04 2026, Art.-Nr. 11175, S. 11: Anzahlungen ohne AM-Funktion; Umsatzsteuer wird separat gebucht. */
     erhalteneAnzahlungen: "3250",
     /** Verrechnungskonto wie SKR03 1590; DATEV-Kontenrahmen 2026, SKR04 1370 „Durchlaufende Posten“ */

@@ -479,6 +479,7 @@ Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen** („Bankumsa
 | Mahngebühren und Verzugszinsen (vom Kunden) | 2650 | 7100 |
 | Mahngebühren an Lieferanten (gezahlt), ohne Vorsteuer; siehe die Erläuterung unter „Auf eine Kategorie buchen“ | 4900 Sonstige betriebliche Aufwendungen | 6300 |
 | Verzugszinsen an Lieferanten (gezahlt) | 2110 Zinsaufwendungen für kurzfristige Verbindlichkeiten | 7310 |
+| Kundenüberzahlung (sonstige Verbindlichkeiten) | 1700 Sonstige Verbindlichkeiten | 3500 Sonstige Verbindlichkeiten |
 | Zinserträge (Guthabenzinsen auf ein betriebliches Konto) | 2650 Sonstige Zinsen und ähnliche Erträge | 7100 |
 | Steuerzahlung oder Erstattung (Finanzamt, Gemeinde), siehe [Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen) | je nach Steuerart und Teil | je nach Steuerart und Teil |
 | Einnahme oder Ausgabe (Kategorie, Steuersatz), siehe [Auf eine Kategorie buchen](#auf-eine-kategorie-buchen) | Konto der Kategorie oder das [eigene Aufwandskonto](buchhaltung.md#eigene-konten) | ebenso |
@@ -488,6 +489,12 @@ Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen** („Bankumsa
 | Lohn/Gehalt an Mitarbeiter | 1740 Verbindlichkeiten aus Lohn und Gehalt | 3720 |
 | Lohnsteuer an das Finanzamt | 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | 3730 |
 | SV-Beiträge an Krankenkasse oder Minijob-Zentrale | 1742 Verbindlichkeiten im Rahmen der sozialen Sicherheit | 3740 |
+
+Eine Überzahlung auf eine Rechnung ordnest du zuerst bis zur offenen Rechnungssumme der Rechnung zu. Den verbleibenden
+Eingang buchst du unter **Direkt buchen** als **Kundenüberzahlung**. Eine spätere Rückzahlung an den Kunden buchst du
+ebenfalls als **Kundenüberzahlung**; der Betrag wird dann gegen dasselbe Verbindlichkeitskonto gebucht. Eingang und
+Rückzahlung sind weder Erlös noch Aufwand und verändern die EÜR nicht. Die Zuordnung ersetzt keine Nebenbuchhaltung je
+Kunde: Halte den Bezug zur Rechnung und zum Kunden bei Bedarf im Buchungstext fest.
 
 Eine **Spende** vom Geschäftskonto ist im Einzelunternehmen keine Betriebsausgabe, sondern eine Entnahme; abziehbar ist sie privat als Sonderausgabe (§ 10b EStG). Haben bucht sie deshalb nicht auf „Privat“, sondern auf das eigene Privatkonto „Zuwendungen, Spenden“, wie es der DATEV-Kontenrahmen vorsieht. Gewinn und EÜR ändern sich dadurch nicht; in der Anlage EÜR zählt sie zu den Entnahmen. Die Summe des Jahres steht im Kontenblatt 1840 bzw. 2250, und du trägst sie mit der Zuwendungsbestätigung in der [Einkommensteuer](jahreserklaerung.md) unter Sonderausgaben ein. In GmbH und UG gibt es die Auswahl nicht: Dort ist eine Spende Aufwand mit eigenem Abzug (§ 9 Abs. 1 Nr. 2 KStG).
 
