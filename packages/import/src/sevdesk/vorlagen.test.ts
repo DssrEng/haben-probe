@@ -138,6 +138,22 @@ describe("sevDesk-Vorlagen wiederkehrender Rechnungen", () => {
     expect(mapped.hints.join(" ")).toContain("Nachfällig über mehrere Monate");
   });
 
+  it("vergleicht nur die Rechnungen der Vorlage, nicht alle aus GET /Invoice (#2516)", () => {
+    // GET /Invoice liefert alle Rechnungen: hier zusätzlich die von ID_20 (vorschüssig, Monat) und eine ohne Vorlage
+    const fremd = {
+      invoiceType: "RE",
+      origin: null,
+      invoiceDate: "2026-11-25T12:00:00+01:00",
+      deliveryDate: "2026-11-25T12:00:00+01:00",
+      deliveryDateUntil: null,
+    } as unknown as SevInvoice;
+    const alle = [...generated.filter((i) => String(i.origin?.id) !== "ID_26"), fremd];
+    const wochen = nachfaellig("P0Y0M2W", "2026-12-20", [...erzeugt(["2026-11-22", "2026-11-09"], ["2026-12-06", "2026-11-23"]), ...alle]);
+    expect(wochen.template.servicePeriod).toBe("bis");
+    const quartale = nachfaellig("P0Y3M", "2027-03-31", [...erzeugt(["2026-09-30", "2026-07-01"], ["2026-12-31", "2026-10-01"]), ...alle]);
+    expect(quartale.template).toMatchObject({ anchorDay: 31, servicePeriod: "bis" });
+  });
+
   it("bildet die nachfällige Monatsvorlage mit Termin am Monatsende ab", () => {
     const t = byId("ID_26");
     const raw = {
