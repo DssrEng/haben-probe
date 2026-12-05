@@ -18,7 +18,7 @@ import {
   belegMenue,
   warteAufHydrierung,
 } from "./einrichtung.ts";
-import { footerAction, pickOption } from "./pick-option.ts";
+import { footerAction, optionList, pickOption } from "./pick-option.ts";
 import { LAPTOP, sichtbar } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
@@ -1179,6 +1179,99 @@ test("Beleg mit mehreren Positionen: hinzufügen und entfernen, Summen gegen den
   await context.close();
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern; Buchung, EÜR, UStVA und DATEV prüfen die
   // Integrationstests in server/modules/belege/positionen.test.ts
+  await belegLoeschen(page);
+  await page.waitForURL(/\/belege$/);
+});
+
+test("Satz laut Beleg falsch ausgelesen: Netto vorbelegt, Satz ändern oder Zeile entfernen, „So wird gebucht“ (#1975)", async ({ browser }) => {
+  // Telefonrechnung aus dem Entwurf: die KI las 7 % mit 7,33 € Steuer, die Positionen haben 19 %
+  await go("/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "funknetz.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Funknetz Mobil GmbH") }]);
+  await expect(page.getByText("funknetz.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /funknetz\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop()!;
+  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql`update documents set extracted_by = 'ki', extraction = ${sql.json({ lautBeleg: { gesamt: 4_590, steuer: { 700: 733 }, zeilen: true } })} where id = ${id}`;
+  } finally {
+    await sql.end();
+  }
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const karte = positionsKarte(page);
+  // Die Auslesung las Zeilen: die Positionen stehen netto, wie die meisten Rechnungen sie ausweisen
+  await expect(karte.getByRole("button", { name: "Netto", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Funknetz Mobil GmbH");
+  await page.getByLabel("Belegdatum").fill(day(-5));
+  await waehleKategorie(kategorieFeld(page, 1), "telefon");
+  await nettoEintragen(page, "38,57");
+  await gesamtLautBeleg(page).fill("45,90");
+
+  // Der gelesene Satz steht als eigene Zeile mit seiner Steuer; solange sie einen Betrag trägt, hält Buchen an
+  const satz = karte.getByRole("combobox", { name: /^Steuersatz laut Beleg, Zeile 7\s%$/ });
+  await expect(satz).toHaveText(/^7\s%$/);
+  await expect(steuerLautBeleg(page, "7")).toHaveValue("7,33");
+  await expect(karte.getByText(/^7\s% hat keine Position$/)).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  await expect(steuerLautBeleg(page, "7")).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Beleg buchen?" })).toHaveCount(0);
+
+  // Satz auf 19 % geändert: Die Steuer zieht in die Zeile der Positionen, die Zeile ohne Position ist weg
+  // Nicht über pickOption: Die Zeile mit der Auswahl ist danach weg
+  await satz.click();
+  await (await optionList(satz)).getByRole("option", { name: /^19\s%$/ }).click();
+  await expect(steuerLautBeleg(page, "19")).toHaveValue("7,33");
+  await expect(steuerLautBeleg(page, "7")).toHaveCount(0);
+  await expect(karte.getByText(/hat keine Position/)).toHaveCount(0);
+  await expect(karte.locator("#beleg-rest")).toContainText("Stimmt mit dem Beleg");
+
+  // „Steuersatz vom Beleg“ legt eine leere Zeile an, der Fokus steht auf ihrer Auswahl; × nimmt sie wieder weg
+  const neu = karte.getByRole("button", { name: "Steuersatz vom Beleg" });
+  await neu.click();
+  const angelegt = karte.getByRole("combobox", { name: /^Steuersatz laut Beleg, Zeile 7\s%$/ });
+  await expect(angelegt).toBeFocused();
+  await expect(steuerLautBeleg(page, "7")).toHaveValue("");
+  await karte.getByRole("button", { name: /^Steuersatz 7\s% laut Beleg entfernen$/ }).click();
+  await expect(angelegt).toHaveCount(0);
+  await expect(neu).toBeFocused();
+
+  // „So wird gebucht“: die Zeilen aus dem Stand des Formulars, ohne zu speichern
+  const buchung = page.locator("details.so-wird-gebucht");
+  await buchung.locator("summary").click();
+  await expect(buchung.getByRole("row")).toHaveText([
+    /Konto\s*Bezeichnung\s*Soll\s*Haben/,
+    /^4920\s*Telefon\s*38,57\s€$/,
+    /^1576\s*Vorsteuer 19\s%\s*7,33\s€$/,
+    /^1600\s*Verbindlichkeiten aus Lieferungen und Leistungen\s*45,90\s€$/,
+    /^Summe\s*45,90\s€\s*45,90\s€$/,
+  ]);
+  await expect(buchung).toContainText(/SKR0[34], 3 Zeilen/);
+  // Eine Änderung rechnet neu
+  await nettoEintragen(page, "40,00");
+  await expect(buchung.getByRole("row").nth(1)).toHaveText(/^4920\s*Telefon\s*40,00\s€$/);
+  await nettoEintragen(page, "38,57");
+  await expect(buchung.getByRole("row").nth(1)).toHaveText(/^4920\s*Telefon\s*38,57\s€$/);
+  // Zugeklappt fragt die Vorschau nicht mehr: Die nächste Anfrage ist das Speichern
+  await buchung.locator("summary").click();
+  await expect(buchung).not.toHaveAttribute("open");
+
+  // Gespeichert und neu geladen: Der korrigierte Satz kommt nicht wieder, die Steuer steht bei 19 %
+  const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  expect((await gespeichert).ok()).toBe(true);
+  await expect(page.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(steuerLautBeleg(page, "19")).toHaveValue("7,33");
+  await expect(steuerLautBeleg(page, "7")).toHaveCount(0);
   await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });

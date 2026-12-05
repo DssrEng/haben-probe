@@ -1,3 +1,4 @@
+import type { ExpenseCategory } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -40,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
 
   type Eingabe = Parameters<typeof documents.updateDocument>[2];
 
-  const position = (category: string, net: number, extra: { tax?: number; parentId?: number; description?: string } = {}) => ({
+  const position = (category: ExpenseCategory, net: number, extra: { tax?: number; parentId?: number; description?: string } = {}) => ({
     category,
     taxRate: 1900,
     net,
@@ -101,7 +102,8 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
       if (!("zeilen" in ergebnis)) throw new Error(ergebnis.problem);
       await documents.bookDocument(actor, id);
       // Das Journal hält keine Reihenfolge der Zeilen fest
-      const sortiert = <Z extends { account: string; debit: number }>(zeilen: Z[]) => [...zeilen].sort((a, b) => a.account.localeCompare(b.account) || a.debit - b.debit);
+      const sortiert = <Z extends { account: string; debit: number }>(zeilen: Z[]) =>
+        [...zeilen].sort((a, b) => a.account.localeCompare(b.account) || a.debit - b.debit);
       expect(sortiert(ergebnis.zeilen.map(({ account, debit, credit }) => ({ account, debit, credit })))).toEqual(sortiert(await gebucht(id)));
       // Aufwand nur betrieblich, Vorsteuer ohne den privaten Teil, die Entnahme brutto
       const soll = (account: string) => ergebnis.zeilen.filter((z) => z.account === account).reduce((s, z) => s + z.debit, 0);
@@ -118,8 +120,12 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
     await reset("SKR03");
     const id = await beleg();
     const [vorher] = await sql<{ updated_at: Date }[]>`select updated_at from documents where id = ${id}`;
-    const ergebnis = await vorschau.buchungsvorschau(id, eingabe({ positions: [position("internet", 10_000)], amounts: [{ taxRate: 1900, net: 0, tax: 1_900 }] }));
+    const ergebnis = await vorschau.buchungsvorschau(
+      id,
+      eingabe({ positions: [position("internet", 10_000)], amounts: [{ taxRate: 1900, net: 0, tax: 1_900 }] }),
+    );
     expect(ergebnis).toEqual({
+      kontenrahmen: "SKR03",
       zeilen: [
         { account: "4925", name: expect.any(String), debit: 10_000, credit: 0 },
         { account: "1576", name: expect.any(String), debit: 1_900, credit: 0 },
@@ -136,7 +142,11 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
     const id = await beleg();
     const ergebnis = await vorschau.buchungsvorschau(
       id,
-      eingabe({ reverseCharge: "ig_erwerb", positions: [position("wareneinkauf", 10_000), position("buero", 5_000)], amounts: [{ taxRate: 1900, net: 0, tax: 0 }] }),
+      eingabe({
+        reverseCharge: "ig_erwerb",
+        positions: [position("wareneinkauf", 10_000), position("buero", 5_000)],
+        amounts: [{ taxRate: 1900, net: 0, tax: 0 }],
+      }),
     );
     expect(ergebnis).toEqual({ problem: expect.stringMatching(/Erwerb/) });
   });
@@ -144,7 +154,9 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
   it("ohne Belegdatum nennt sie, was zum Buchen fehlt", async () => {
     await reset("SKR03");
     const id = await beleg();
-    expect(await vorschau.buchungsvorschau(id, eingabe({ documentDate: null }))).toEqual({ problem: expect.stringMatching(/^Noch nicht bereit: .*Belegdatum/) });
+    expect(await vorschau.buchungsvorschau(id, eingabe({ documentDate: null }))).toEqual({
+      problem: expect.stringMatching(/^Noch nicht bereit: .*Belegdatum/),
+    });
   });
 
   it("ein im Formular verworfener Satz laut Beleg fällt beim Speichern aus der Auslesung, die übrigen bleiben", async () => {

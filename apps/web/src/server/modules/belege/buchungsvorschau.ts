@@ -1,4 +1,4 @@
-import { zeilenFuersJournal, type Cents } from "@haben/core";
+import { zeilenFuersJournal, type Cents, type Kontenrahmen } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { userMessage } from "../../errors.ts";
@@ -25,7 +25,7 @@ export interface VorschauZeile {
   credit: Cents;
 }
 
-export type Buchungsvorschau = { zeilen: VorschauZeile[] } | { problem: string };
+export type Buchungsvorschau = { kontenrahmen: Kontenrahmen; zeilen: VorschauZeile[] } | { problem: string };
 
 export async function buchungsvorschau(id: string, input: DocumentInput): Promise<Buchungsvorschau> {
   const parsed = documentInputSchema.safeParse(input);
@@ -63,10 +63,11 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
       const tag = await belegBuchungstagIn(tx, doc, firma);
       // Was das Buchen ablehnt, nennt die Vorschau als Grund; die Zeilen mit den Konten des Buchungsjahrs wie post()
       const satzzeilen = amounts.map((a) => ({ ...a, id: "", documentId: id, vorsteuerAnteil: a.vorsteuerAnteil ?? null }));
-      await pruefeBuchungsreife(tx, doc, satzzeilen, positionen, firma, wirksameVorsteuer(firma, doc, amounts).wirksameBetraege, tag);
+      await pruefeBuchungsreife(tx, doc, satzzeilen, positionen, firma, wirksameVorsteuer(firma, doc, satzzeilen).wirksameBetraege, tag);
       const { lines } = await belegbuchungPlanen(tx, doc, amounts, positionen, firma, tag);
       const imJahr = zeilenFuersJournal(firma.kontenrahmen, { jahr: Number(tag!.slice(0, 4)), herkunft: "document", ursprungsjahr: null, zeilen: lines });
       return {
+        kontenrahmen: firma.kontenrahmen,
         zeilen: imJahr
           .filter((l) => l.debit !== 0 || l.credit !== 0)
           .map((l) => ({ account: l.account, name: accountName(firma.kontenrahmen, l.account), debit: l.debit, credit: l.credit })),

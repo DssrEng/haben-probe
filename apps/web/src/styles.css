@@ -1784,6 +1784,47 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .summen-ergebnis > .banner > .btn { margin-left: auto; flex: none; }
 .summen-ergebnis > .field-error { margin: 0; }
 .positionen-karte { margin: 0; }
+/* Sätze laut Beleg ohne Position (#1975): der Satz als schmale Auswahl hinter „USt“, rechts neben dem Feld das × */
+.summen-satz { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.summen-satz-wahl { width: 96px; }
+.summen-feld-mit-aktion { display: inline-flex; align-items: center; gap: 4px; }
+.summen-tabelle .summen-ohne-position .summen-feld { width: 112px; }
+/* Die übrigen Felder rücken um das × (36px) und seinen Abstand ein, damit alle Beträge bündig stehen */
+.summen-tabelle:has(.summen-ohne-position) tr:not(.summen-ohne-position) .summen-feld { margin-right: 40px; }
+.summen-satz-neu > td { padding-left: 0; }
+/* Auf dem Handy passt die Zeile mit Auswahl und × nur knapper in die Breite (375 und 360 breit): ohne das Wort „USt“ vor der
+   Auswahl (ihr Name nennt den Steuersatz), mit schmaleren Feldern und dem × in 32px wie in den Positionen */
+@media (max-width: 640px) {
+  .summen-satz-wort { display: none; }
+  .summen-satz-wahl { width: 76px; }
+  .summen-satz-wahl .select-button { padding: 0 28px 0 8px; background-position: right 10px center; }
+  .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 8px; }
+  .summen-tabelle:has(.summen-ohne-position) th[scope="row"] { padding-left: 0; }
+  .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 88px; }
+  .summen-tabelle:has(.summen-ohne-position) tr:not(.summen-ohne-position) .summen-feld { margin-right: 36px; }
+  .summen-feld-mit-aktion > .btn-icon { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
+}
+/* „So wird gebucht“ (#1975): zugeklappt unter den Positionen, die Zeile zum Aufklappen wie bei .form-section-zu */
+.so-wird-gebucht { padding: 0; gap: 0; }
+.so-wird-gebucht > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: 48px; padding: 12px 20px; cursor: pointer; list-style: none; }
+.so-wird-gebucht > summary::-webkit-details-marker { display: none; }
+.so-wird-gebucht > summary::before { content: "›"; content: "›" / ""; display: inline-block; width: 12px; color: var(--muted); transition: transform var(--fade); }
+.so-wird-gebucht[open] > summary::before { transform: rotate(90deg); }
+.so-wird-gebucht > summary > h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.so-wird-gebucht-kurz { font-size: 13px; color: var(--muted); }
+.so-wird-gebucht-inhalt { display: flex; flex-direction: column; gap: 12px; padding: 0 20px 20px; }
+.so-wird-gebucht-inhalt > p { margin: 0; }
+.buchungszeilen { width: 100%; border-collapse: collapse; font-size: 14px; }
+.buchungszeilen th, .buchungszeilen td { padding: 8px 0 8px 16px; font-weight: 400; text-align: left; vertical-align: baseline; }
+.buchungszeilen :is(th, td):first-child { padding-left: 0; }
+.buchungszeilen thead th { padding-top: 0; font-size: 12px; color: var(--muted); }
+.buchungszeilen tbody > tr > * { border-top: 1px solid var(--line-soft); }
+.buchungszeilen tfoot > tr > * { border-top: 1px solid var(--line); font-weight: 600; }
+.buchungszeilen .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .so-wird-gebucht > summary { padding-left: 16px; padding-right: 16px; }
+  .so-wird-gebucht-inhalt { padding-left: 16px; padding-right: 16px; }
+}
 .positionen-karte > p { margin: 0; }
 .page-head .actions { align-items: center; }
 /* Kopf der Belegansicht: Titel links, rechts oben das Blättern, darunter die Aktionen. „Nächster“ steht so immer am
