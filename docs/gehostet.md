@@ -13,8 +13,12 @@ description: >-
 
 Haben ist Open Source und kostenlos [selbst zu betreiben](installation.md). Wer keinen Server pflegen will, bucht
 [Haben Cloud](https://haben.cloud/), das Hosting der Maintainer: eine eigene Instanz unter `dein-name.haben.cloud`
-auf Servern in Deutschland. Anbieter ist Teufel-IT
-([Impressum](https://haben.cloud/impressum/)), nicht das Projekt; das Hosting finanziert die Entwicklung von Haben mit.
+auf Servern in Deutschland, mit Updates, täglichen Backups, Hersteller-ID für ELSTER und Registrierung für FinTS.
+
+[Zu Haben Cloud](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
+
+Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)), nicht das Projekt; das Hosting finanziert die
+Entwicklung von Haben mit.
 
 <a id="selbst-betreiben-oder-gehostet"></a>Die Software ist in beiden Fällen dieselbe, mit allen Funktionen. Der Unterschied ist, wer sich kümmert:
 
