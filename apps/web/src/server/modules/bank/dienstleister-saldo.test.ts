@@ -118,3 +118,25 @@ it.skipIf(!testDatabaseUrl)(
   },
   30_000,
 );
+
+it.skipIf(!testDatabaseUrl)(
+  "nimmt Sachkonto und ersten Anfangsbestand in einem Speichern, danach ist das Sachkonto fest",
+  async () => {
+    const sql = await setupTestDb();
+    try {
+      const bank = await import("./index.ts");
+      const actor = "test-user";
+      const konto = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+      // Der Dialog schickt beides zugleich: Das Sachkonto (#1853) gilt noch, der Anfangsbestand macht es danach fest
+      await bank.updateAccount(actor, { id: konto.id, name: "PayPal", bankLedgerIndex: 7, anfangsbestand: { stichtag: "2026-09-30", betrag: 500 } });
+      expect(await sql`select ledger_index, bank_ledger_index from bank_accounts where id = ${konto.id}`).toEqual([
+        { ledger_index: null, bank_ledger_index: 7 },
+      ]);
+      expect((await bank.listAccounts()).find(({ id }) => id === konto.id)).toMatchObject({ providerBalance: 500, geldkontoFest: true });
+      await expect(bank.updateAccount(actor, { id: konto.id, name: "PayPal", bankLedgerIndex: 8 })).rejects.toThrow("Das Sachkonto lässt sich nur ändern");
+    } finally {
+      await sql.end();
+    }
+  },
+  30_000,
+);
