@@ -1,7 +1,7 @@
 import { formatEuro } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
 import { formatDateTime } from "../../../lib/format.ts";
-import { bewegungText, protokollText, zuordnungFehler } from "./-gbr-zuordnung.tsx";
+import { bewegungText, nachAbgabeHinweis, protokollText, zuordnungFehler } from "./-gbr-zuordnung.tsx";
 
 // Der Abschnitt holt Server-Funktionen; hier zählen nur die Sätze
 vi.mock("../../../server/functions/gbr.ts", () => ({ assignGbrPartnerFn: vi.fn() }));
@@ -25,6 +25,13 @@ describe("Zuordnung von Einlagen und Entnahmen", () => {
     expect(zuordnungFehler(2, 2)).toBe("Die Buchung ist diesem Gesellschafter schon zugeordnet.");
     expect(zuordnungFehler(1, 2)).toBeNull();
     expect(zuordnungFehler(1, null)).toBeNull();
+  });
+
+  // REVIEW-2540-zuordnung Punkt 2: vor dem Zuordnen in einem abgegebenen Jahr warnen, nicht sperren
+  it("warnt in einem vermerkten Jahr, dass die Zuordnung die abgegebene Feststellung ändert", () => {
+    expect(nachAbgabeHinweis(2025)).toBe(
+      "Die Anlage EÜR 2025 ist als abgegeben vermerkt. Eine Zuordnung ändert danach Feststellung, Kapitalkonten und Vortrag ins Folgejahr; die Feststellung nennt die Abweichung vom abgegebenen Stand.",
+    );
   });
 
   it("nennt im Protokoll Zeitpunkt, Person, nachher und vorher", () => {

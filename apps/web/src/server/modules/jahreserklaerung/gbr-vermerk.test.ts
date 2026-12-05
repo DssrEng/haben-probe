@@ -175,6 +175,23 @@ describe.skipIf(!testDatabaseUrl)("GbR: Feststellung mit dem Vermerk der Anlage 
     }, 60_000);
   }
 
+  // REVIEW-2540-zuordnung Punkt 2: Eine Zuordnung nach dem Vermerk sperrt nichts, die Seite nennt sie als Abweichung
+  it("nennt eine Zuordnung nach dem Vermerk als Abweichung und archiviert den abgegebenen Stand (SKR03, Ist)", async () => {
+    await gbrMitGewinn("SKR03", "ist");
+    await euerVermerken();
+    const [entnahme] = await jahreserklaerung.gbrOhneZuordnung(2025);
+    expect(entnahme).toMatchObject({ entnahmen: 11_900, partnerNumber: null });
+    expect((await jahreserklaerung.gbrFeststellung(2025, 11_900)).abweichungen).toEqual([]);
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: entnahme!.entryId, partnerNumber: 1 });
+    expect((await jahreserklaerung.gbrFeststellung(2025, 11_900)).abweichungen).toEqual([
+      "1 · Testperson A: Entnahmen 119,00\u00a0€ statt 0,00\u00a0€",
+      "Ohne Zuordnung: Entnahmen 0,00\u00a0€ statt 119,00\u00a0€",
+    ]);
+    // Das Archiv behält den abgegebenen Stand: die Entnahme ohne Zuordnung
+    expect((await abgelegt()).rows.find((r) => r.number === 1)).toMatchObject({ gewinnanteil: 5_950 });
+    expect(((await abgelegt()) as unknown as { ohneZuordnung: { entnahmen: number } }).ohneZuordnung.entnahmen).toBe(11_900);
+  }, 60_000);
+
   // Ohne Beteiligtennummer kommen Bewegungen etwa aus dem Import; die Kasse verlangt bei zwei Gesellschaftern eine Nummer
   it("nennt geänderte Einlagen und Entnahmen ohne Zuordnung", async () => {
     const { feststellungAbweichungen } = await import("./gbr.ts");

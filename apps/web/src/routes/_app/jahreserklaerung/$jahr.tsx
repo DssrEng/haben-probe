@@ -83,7 +83,15 @@ function AnnualPage() {
         <Reihenfolge data={data} />
         {data.gbr && <GbrSection key={data.year} report={data.gbr} vermerkt={data.euer.submitted !== null} />}
         {data.gbrKapital && <GbrKapitalSection key={data.year} kapital={data.gbrKapital} />}
-        {data.gbr && data.gbrZuordnung && <GbrZuordnungSection key={data.year} year={data.year} buchungen={data.gbrZuordnung} partners={data.gbr.rows} />}
+        {data.gbr && data.gbrZuordnung && (
+          <GbrZuordnungSection
+            key={data.year}
+            year={data.year}
+            buchungen={data.gbrZuordnung}
+            partners={data.gbr.rows}
+            vermerkt={data.euer.submitted !== null}
+          />
+        )}
         <UstSection data={data} />
         {!gesellschaft && <EuerSection data={data} />}
         {persoenlich && <EstSection data={{ ...data, est: persoenlich }} />}

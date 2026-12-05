@@ -36,7 +36,22 @@ export function zuordnungFehler(gewaehlt: number | undefined, bisher: number | n
  * Einlagen und Entnahmen ohne Gesellschafter an der Buchung (#2540), etwa aus dem Import oder von automatisch gebuchten
  * Dauerbelegen: Hier ordnet man sie zu. Die Buchung bleibt, wie sie ist; die Zuordnung steht mit Protokoll daneben.
  */
-export function GbrZuordnungSection({ year, buchungen, partners }: { year: number; buchungen: readonly Buchung[]; partners: readonly Partner[] }) {
+/** Warnung vor dem Zuordnen in einem Jahr mit Vermerk der Anlage EÜR: nicht gesperrt, aber die Feststellung weicht dann ab */
+export function nachAbgabeHinweis(year: number): string {
+  return `Die Anlage EÜR ${year} ist als abgegeben vermerkt. Eine Zuordnung ändert danach Feststellung, Kapitalkonten und Vortrag ins Folgejahr; die Feststellung nennt die Abweichung vom abgegebenen Stand.`;
+}
+
+export function GbrZuordnungSection({
+  year,
+  buchungen,
+  partners,
+  vermerkt,
+}: {
+  year: number;
+  buchungen: readonly Buchung[];
+  partners: readonly Partner[];
+  vermerkt: boolean;
+}) {
   if (buchungen.length === 0) return null;
   return (
     <section className="card jump-target" id="zuordnung" aria-labelledby="zuordnung-heading">
@@ -47,6 +62,11 @@ export function GbrZuordnungSection({ year, buchungen, partners }: { year: numbe
         Diese Buchungen tragen keinen Gesellschafter, etwa aus einem Import oder von automatisch gebuchten Dauerbelegen. Die Buchung bleibt unverändert; Haben
         hält die Zuordnung daneben fest, mit Datum und wer sie vorgenommen hat. Ein Storno folgt ihr.
       </p>
+      {vermerkt && (
+        <div className="banner banner-warn" role="note">
+          {nachAbgabeHinweis(year)}
+        </div>
+      )}
       <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {buchungen.map((b) => (
           <ZuordnungZeile key={b.entryId} buchung={b} partners={partners} />
