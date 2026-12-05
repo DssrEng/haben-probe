@@ -1,4 +1,5 @@
 import {
+  abziehbarerAnteil,
   assetAccount,
   documentPosting,
   documentSplitPosting,
@@ -14,10 +15,12 @@ import {
 import { splitEntry } from "@haben/import";
 import type { schema, Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { post } from "../buchhaltung/index.ts";
+import { datumGesperrt, type openBooks, post } from "../buchhaltung/index.ts";
+import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { loadCostCenterCodes } from "../kostenstellen/index.ts";
 import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, sperreKostenstellen, type Belegposition } from "./positionen.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
+import { ohneKreditor, zahlungGetrennt } from "./belegzahlung.ts";
 
 /*
  * Buchungszeilen eines Belegs: beim Buchen und beim Storno (Gegenbuchung im heutigen Format, wenn es auf jedem Konto
@@ -181,4 +184,45 @@ export function belegZeilen(
     spaeter,
     eineMitKostenstellen ? kostenstellen.get(eineMitKostenstellen) : undefined,
   );
+}
+
+type Firma = Awaited<ReturnType<typeof openBooks>>;
+
+/** Abziehbarer Anteil der Vorsteuer: Kleinunternehmer nie, sonst die Angabe am Beleg bzw. je Satz vor der Firmenvorgabe (#852) */
+export function wirksameVorsteuer<A extends Amount>(firma: Firma, doc: Pick<Document, "vorsteuerAnteil">, amounts: readonly A[]) {
+  const vorsteuerAnteil = abziehbarerAnteil(firma, doc.vorsteuerAnteil);
+  const wirksameBetraege = amounts.map((a) => ({ ...a, vorsteuerAnteil: abziehbarerAnteil(firma, a.vorsteuerAnteil ?? vorsteuerAnteil) }));
+  return { vorsteuerAnteil, wirksameBetraege };
+}
+
+/**
+ * Tag der Buchung: bei § 13b und Erwerb der Tag, an dem die Steuer entsteht (#2137, #2139), wenn sich an ihm buchen lässt,
+ * sonst das Belegdatum; ohne Kreditor bei DATEV-Personenkonten ebenso das Belegdatum (#2147). Ohne Belegdatum null.
+ */
+export async function belegBuchungstagIn(tx: Tx, doc: Document, firma: Firma): Promise<string | null> {
+  const wunschtag = doc.documentDate ? belegBuchungstag(doc) : null;
+  return wunschtag && wunschtag !== doc.documentDate && (ohneKreditor(doc, firma) || (await datumGesperrt(tx, firma, wunschtag)))
+    ? doc.documentDate
+    : wunschtag;
+}
+
+/**
+ * Die Zeilen, mit denen Haben den Beleg an `buchungstag` bucht, ohne zu schreiben: fürs Buchen und für die Vorschau „So
+ * wird gebucht“ (#1975). Bar oder privat bezahlt und früher gebucht (#2147) steht der Beleg gegen Verbindlichkeiten wie
+ * über die Bank bezahlt (`getrennt`); die Zahlung zum Belegdatum bucht der Aufrufer.
+ */
+export async function belegbuchungPlanen(
+  tx: Tx,
+  doc: Document,
+  amounts: readonly Amount[],
+  positionen: readonly Belegposition[],
+  firma: Firma,
+  buchungstag: string | null,
+) {
+  const { vorsteuerAnteil, wirksameBetraege } = wirksameVorsteuer(firma, doc, amounts);
+  const getrennt = buchungstag !== null && zahlungGetrennt(doc, buchungstag);
+  const wieBank = getrennt ? { ...doc, payment: "bank" as const } : doc;
+  const kostenstellen = await kostenstellenDerPositionen(tx, positionen);
+  const lines = belegZeilen(wieBank, wirksameBetraege, positionen, firma, vorsteuerAnteil, await loadOwnAccountNumbers(tx), kostenstellen);
+  return { lines, getrennt, wieBank, vorsteuerAnteil, wirksameBetraege };
 }
