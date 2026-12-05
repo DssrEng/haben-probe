@@ -16,6 +16,10 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(page.getByRole("heading", { name: "Anlage EÜR", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Einkommensteuererklärung/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Anlage EÜR übermitteln/ })).toHaveCount(0);
+  // Gleiche Teile kündigt die Seite erst ab zwei Gesellschaftern an; mit weniger schreibt der Vermerk sie nicht fest (#639)
+  const gleicheTeile = page.getByText(/Vermerk der Anlage EÜR gleiche Teile fest/);
+  await expect(page.getByText(/Erfasse mindestens zwei Gesellschafter/)).toBeVisible();
+  await expect(gleicheTeile).toHaveCount(0);
   await page.getByText("Gesellschafter erfassen oder Namen berichtigen", { exact: true }).click();
   const partner = page.getByRole("form", { name: "Gesellschafter speichern" });
   for (const [number, name] of [
@@ -31,6 +35,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   // die Meldung „gespeichert“ steht vom ersten Speichern noch da
   const schluesselFeld = (name: string) => page.getByLabel(`Verhältniszahl für 2 · ${name}`, { exact: true });
   await expect(schluesselFeld("Testperson B")).toHaveCount(1);
+  await expect(gleicheTeile).toBeVisible();
   // Eine vergebene Nummer fragt vor dem Umbenennen nach, auch mit Enter (#639)
   await partner.getByLabel("Beteiligtennummer").fill("2");
   await partner.getByLabel("Name").fill("Testperson C");
@@ -57,6 +62,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await page.getByLabel(/Verhältniszahl für 2/).fill("2");
   await page.getByRole("button", { name: "Verteilung speichern" }).click();
   await expect(page.getByRole("row", { name: /Testperson A.*1\/3/ })).toBeVisible();
+  await expect(gleicheTeile).toHaveCount(0);
 
   await gehe(page, "/kasse");
   const kasse = page.getByRole("form", { name: "Kassenbuchung eintragen" });

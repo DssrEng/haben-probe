@@ -79,7 +79,7 @@ function AnnualPage() {
 
       <div className="stack" style={{ gap: 24 }}>
         <Reihenfolge data={data} />
-        {data.gbr && <GbrSection key={data.year} report={data.gbr} />}
+        {data.gbr && <GbrSection key={data.year} report={data.gbr} vermerkt={data.euer.submitted !== null} />}
         <UstSection data={data} />
         {!gesellschaft && <EuerSection data={data} />}
         {persoenlich && <EstSection data={{ ...data, est: persoenlich }} />}

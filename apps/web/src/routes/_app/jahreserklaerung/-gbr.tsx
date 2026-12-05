@@ -14,7 +14,18 @@ import { getGbrReportCsv, saveGbrPartnerFn, saveGbrSharesFn } from "../../../ser
 
 type Report = NonNullable<Data["gbr"]>;
 
-export function GbrSection({ report }: { report: Report }) {
+/**
+ * Hinweis ohne Verteilungsschlüssel. Gleiche Teile schreibt nur ein noch ausstehender Vermerk der Anlage EÜR fest, und nur
+ * mit mindestens zwei Gesellschaftern (gleicheTeileFestschreiben, #639); sonst stünde hier etwas, das nicht passiert.
+ */
+export function schluesselHinweis(report: Report, vermerkt: boolean): string | null {
+  if (report.gewichtSumme > 0) return null;
+  const hinweis = "Erfasse mindestens zwei Gesellschafter und ihren Verteilungsschlüssel für dieses Jahr.";
+  return !vermerkt && report.rows.length >= 2 ? `${hinweis} Ohne eigenen Schlüssel schreibt der Vermerk der Anlage EÜR gleiche Teile fest.` : hinweis;
+}
+
+export function GbrSection({ report, vermerkt }: { report: Report; vermerkt: boolean }) {
+  const hinweis = schluesselHinweis(report, vermerkt);
   const downloaden = useServerFn(getGbrReportCsv);
   const { run, notice, busy } = useAction();
   return (
@@ -46,10 +57,9 @@ export function GbrSection({ report }: { report: Report }) {
         Ergebnis laut Anlage EÜR <strong className="num">{formatEuro(report.gewinn)}</strong>
       </p>
       {report.abgegeben && <Abgegeben filedOn={report.abgegeben.filedOn} abweichungen={report.abweichungen} />}
-      {report.gewichtSumme === 0 && (
+      {hinweis && (
         <p className="small muted" style={{ margin: 0 }}>
-          Erfasse mindestens zwei Gesellschafter und ihren Verteilungsschlüssel für dieses Jahr. Ohne eigenen Schlüssel schreibt der Vermerk der Anlage EÜR
-          gleiche Teile fest.
+          {hinweis}
         </p>
       )}
       <Anteile report={report} />
