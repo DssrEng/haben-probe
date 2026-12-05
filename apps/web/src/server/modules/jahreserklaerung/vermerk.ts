@@ -233,8 +233,9 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
     const gerechnet = mitBetrag(form) ? { gerechnet: await gerechneteZahlen(form, year) } : {};
 
     return withActor(actor, async (tx) => {
-      // GbR: Die Anlage EÜR gehört zur Feststellung; ihr Schlüssel wird festgeschrieben und sie liegt am Vermerk (#639)
-      const feststellung = form === "euer" && pruefung ? await feststellungFestschreiben(tx, year, pruefung.berechnet) : {};
+      // GbR: Die Anlage EÜR gehört zur Feststellung; ihr Schlüssel wird festgeschrieben und sie liegt am Vermerk (#639),
+      // mit dem Gewinn laut Protokoll: Mit bestätigter Abweichung wurde nicht der in Haben gerechnete festgestellt
+      const feststellung = form === "euer" && data.amount !== undefined ? await feststellungFestschreiben(tx, year, data.amount) : {};
       const [row] = await tx
         .insert(schema.annualSubmissions)
         .values({
