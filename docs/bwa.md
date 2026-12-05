@@ -61,12 +61,15 @@ Grenzen:
 
 ## Export
 
-**CSV** und **PDF** im Kopf laden genau die gezeigte Auswertung herunter: Zeitraum, Vergleich und „Leere Zeilen anzeigen“ wie auf der Seite, auch für die Steuerberatung. Oben stehen Firma, Gewinnermittlung, Kontenrahmen, Versteuerung, Zeitraum, Vergleich und Stand, die Hinweise der Seite und die Kennzahlen, darunter die Tabelle und der Kontennachweis für den Zeitraum:
+**CSV** im Kopf und **PDF › A4 quer** oder **PDF › A3 quer** (größer gesetzt) laden genau die gezeigte Auswertung herunter: Zeitraum, Vergleich und „Leere Zeilen anzeigen“ wie auf der Seite, auch für die Steuerberatung. In der Datei stehen:
 
-- Einzelunternehmen: je Zeile die Konten aus den Buchungen mit Nummer, Name und Betrag, für Erlöse (netto), Umsatzsteuer, Vorsteuer und Umsatzsteuer-Zahlungen wie für die Kosten; eine Zahlung zählt anteilig auf die Konten ihrer Rechnung bzw. ihres Belegs. Ohne Konto steht nur, was Haben ableitet: die Abschreibungen je Anlage mit dem Vermerk, wie die BWA sie verteilt („anteilig“, „voll im Anschaffungsmonat“), und der nicht abziehbare Teil der Bewirtung und der Gewerbesteuer.
-- GmbH und UG: je Zeile die Konten mit ihrem Saldo, darunter mit „davon“ die Anlagen, deren Abschreibungen darin stehen.
+- der Kopf mit Firma, Gewinnermittlung, Kontenrahmen, Versteuerung, Zeitraum, kumuliertem Zeitraum, Vergleich und Stand; die Zahlen sind vorläufig, was später gebucht wird, ändert sie,
+- die Hinweise der Seite, die Kennzahlen und die Tabelle,
+- der Kontennachweis für den Zeitraum, im PDF ab einer neuen Seite:
+    - Einzelunternehmen: je Zeile die Konten aus den Buchungen mit Nummer, Name und Betrag, für Erlöse (netto), Umsatzsteuer, Vorsteuer und Umsatzsteuer-Zahlungen wie für die Kosten; eine Zahlung zählt anteilig auf die Konten ihrer Rechnung bzw. ihres Belegs. Bewirtung und Gewerbesteuer stehen mit dem vollen Betrag wie im Kontenblatt und dem Vermerk „davon … nicht abziehbar“, unter „+ nicht abziehbare Ausgaben“ je Konto der nicht abziehbare Teil. Ohne Konto stehen die Abschreibungen je Anlage mit dem Vermerk, wie die BWA sie verteilt („anteilig“, „voll im Anschaffungsmonat“).
+    - GmbH und UG: je Zeile die Konten mit ihrem Saldo, darunter mit „davon“ die Anlagen, deren Abschreibungen darin stehen.
 
-Das PDF steht quer auf A4 oder, unter **PDF › A3 quer**, größer gesetzt auf A3; der Kontennachweis beginnt auf einer neuen Seite. Die CSV ist eine Datei mit Semikolon und Dezimalkomma wie die EÜR, im Kontennachweis nennt die Spalte „Zeile“ die Zeile der BWA; Prozente stehen als Zahl mit zwei Nachkommastellen. Die Datei heißt nach dem Zeitraum und dem Betrieb, wie er in den Firmendaten steht, etwa `BWA-2026-03-Muster-GmbH.pdf`, `BWA-2026-Q1-Muster-GmbH.csv`, `BWA-2026-Muster-GmbH.pdf` oder `BWA-2026-01-15-bis-2026-02-10-Muster-GmbH.csv`. Die Zahlen sind vorläufig: Was später gebucht wird, ändert sie.
+Die CSV hat Semikolon und Dezimalkomma wie die EÜR, Prozente stehen als Zahl mit zwei Nachkommastellen. Im Kontennachweis nennt die Spalte „Zeile“ die Zeile der BWA; „nicht abziehbare Ausgaben“ steht dort ohne „+“, damit ein Tabellenprogramm die Zeile nicht als Formel liest. Die Datei heißt nach dem Zeitraum und dem Betrieb, wie er in den Firmendaten steht, etwa `BWA-2026-03-Muster-GmbH.pdf`, `BWA-2026-Q1-Muster-GmbH.csv`, `BWA-2026-Muster-GmbH.pdf` oder `BWA-2026-01-15-bis-2026-02-10-Muster-GmbH.csv`.
 
 ## Abschreibungen
 
