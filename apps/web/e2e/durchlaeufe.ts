@@ -22,6 +22,8 @@ export const DURCHLAEUFE = {
   firmen: 14,
   passwort: 16,
   "fastbill-import": 17,
+  // Umzug aus MOCO: Formular der Verbindung und verbundener Stand, ohne die API von MOCO aufzurufen
+  "moco-import": 7,
   "wiso-import": 18,
   "sevdesk-export": 19,
   "sevdesk-anlagen": 21,
@@ -69,6 +71,10 @@ export const DURCHLAEUFE = {
   abschlusskontrollen: 54,
   // Steuersatz am Eingangsbeleg (#696), Abschnitt von belege-steuern
   "belege-steuern-steuersatz": 55,
+  "vivid-abruf": 56,
+  // 57 gehört der nachgebauten Vivid-API.
+  gesellschafterbeschluss: 58,
+  "ebay-abruf": 59,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -90,7 +96,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
 };
 
 /** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in drei Gruppen (MIT_DATEN) */
-export const HAUPTPROJEKTE = ["ablauf", "abzug", "mit-daten", "mit-daten-2", "mit-daten-3", "ohne-daten"] as const;
+export const HAUPTPROJEKTE = ["ablauf", "abzug", "mit-daten", "mit-daten-2", "mit-daten-3", "handy-webkit", "ohne-daten"] as const;
 export type Projekt = (typeof HAUPTPROJEKTE)[number] | Durchlauf;
 
 /** Die Projekte, die nach „ablauf“ mit dessen Daten aus dem Abzug laufen; jedes in einem eigenen Teil mit „ablauf“ und „abzug“ */
@@ -116,10 +122,34 @@ export const TEILE = {
   rechnungen: ["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote"],
   ablauf: ["ablauf", "abzug", "mit-daten", "fremdrechnung-kleinunternehmer", "fints-abruf", "etsy-abruf"],
   "ablauf-2": ["ablauf", "abzug", "mit-daten-2", "zahlung-gebuehr", "bank-dubletten", "bank-bestaetigen"],
-  "ablauf-3": ["ablauf", "abzug", "mit-daten-3", "paypal-abruf", "stripe-abruf", "ki-warteschlange", "amazon-abruf"],
-  gmbh: ["gmbh", "rueckfragen", "belegimport", "bb-import", "beleg-storno", "dauerfrist-euer", "verrechnung", "firmen", "passwort", "fastbill-import"],
+  "ablauf-3": [
+    "ablauf",
+    "abzug",
+    "mit-daten-3",
+    "handy-webkit",
+    "paypal-abruf",
+    "stripe-abruf",
+    "ki-warteschlange",
+    "amazon-abruf",
+    "vivid-abruf",
+    "ebay-abruf",
+  ],
+  gmbh: [
+    "gmbh",
+    "rueckfragen",
+    "belegimport",
+    "bb-import",
+    "beleg-storno",
+    "dauerfrist-euer",
+    "verrechnung",
+    "firmen",
+    "passwort",
+    "fastbill-import",
+    "moco-import",
+  ],
   importe: [
     "abschlusskontrollen",
+    "gesellschafterbeschluss",
     "wiso-import",
     "sevdesk-export",
     "sevdesk-anlagen",
@@ -163,6 +193,9 @@ export const EVATR_PORT = PORT + 34;
 
 /** Nachgebaute Transaction Search von PayPal in paypal-abruf.spec.ts (PAYPAL_API_URL) */
 export const PAYPAL_PORT = PORT + 39;
+
+/** Nachgebaute Vivid-API in vivid-abruf.spec.ts (VIVID_API_URL) */
+export const VIVID_PORT = PORT + 57;
 
 /** Nachgebauter OpenAI-kompatibler KI-Dienst in ki-warteschlange.spec.ts (EXTRACTION_BASE_URL) */
 export const KI_PORT = PORT + 51;
@@ -214,3 +247,6 @@ export const BETREIBER = {
 /** HABEN_FIRMEN für einen Server unter `eigene`: er selbst als „Studio Nord“ und die anderen */
 export const habenFirmen = (eigene: string, andere = ANDERE_FIRMEN) =>
   [{ name: "Studio Nord", url: eigene }, ...andere].map((firma) => `${firma.name}|${firma.url}`).join(";");
+
+/** Nachgebaute eBay-API, neben dem eigenen Browserdurchlauf. */
+export const EBAY_PORT = PORT + 60;

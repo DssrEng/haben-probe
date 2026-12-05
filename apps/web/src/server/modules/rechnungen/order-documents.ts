@@ -1,11 +1,12 @@
 import { UserError } from "../../errors.ts";
-import { buildConfirmationPdf, buildDeliveryNotePdf, type Buyer, type OrderReferences, type Seller } from "@haben/dokumente";
+import { buildConfirmationPdf, buildDeliveryNotePdf, type Buyer, type DeliveryAddress, type OrderReferences, type Seller } from "@haben/dokumente";
 import type { UnitLabel } from "@haben/core";
 import { asc, eq } from "drizzle-orm";
-import { db, schema } from "../../db/index.ts";
-import { loadCompany, loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { type Company, loadCompany, loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
 import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
 import { quoteChoices } from "./quote-choices.ts";
+import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, type ReferenceColumns } from "./order-references.ts";
 import { orderLines, quoteDocumentFor } from "./quotes.ts";
 import { today } from "../../today.ts";
@@ -19,38 +20,47 @@ import { angebotMitPlatzhaltern, mitVorlage } from "./beleg-platzhalter.ts";
 
 export class OrderDocumentError extends UserError {}
 
-async function acceptedQuote(id: string) {
-  const [quote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
+/** Mit tx, wie beim Festschreiben einer Auftragsbestätigung (#1572), gesperrt bis zum Ende der Transaktion */
+export async function acceptedQuote(id: string, tx?: Tx) {
+  const q = tx ?? db;
+  const query = q.select().from(schema.quotes).where(eq(schema.quotes.id, id));
+  // Die Auswahl der Kundschaft ändert sich zusammen mit der Entscheidung; beim Festschreiben beides gemeinsam lesen
+  const [quote] = await (tx ? query.for("share") : query);
   if (quote?.status !== "final" || !quote.number || !quote.seller || !quote.buyer) {
     throw new OrderDocumentError("Nur festgeschriebene Angebote haben Auftragsbestätigung und Lieferschein.");
   }
   if (quote.decision !== "angenommen" || !quote.decidedAt) throw new OrderDocumentError("Das Angebot ist nicht als angenommen markiert.");
-  const lines = await db.select().from(schema.quoteLines).where(eq(schema.quoteLines.quoteId, id)).orderBy(asc(schema.quoteLines.position));
-  const choices = await quoteChoices(id);
+  const lines = await q.select().from(schema.quoteLines).where(eq(schema.quoteLines.quoteId, id)).orderBy(asc(schema.quoteLines.position));
+  const choices = await quoteChoices(id, q);
   return { quote: { ...quote, number: quote.number, seller: quote.seller, buyer: quote.buyer, decidedAt: quote.decidedAt }, lines, choices };
 }
 
+type AcceptedQuote = Awaited<ReturnType<typeof acceptedQuote>>;
+
 /**
- * Auftragsbestätigung zum angenommenen Angebot, datiert auf die Annahme: nur die Positionen nach der Auswahl des Kunden,
- * auf Wunsch mit dem Zahlungsplan
+ * Inhalt der Auftragsbestätigung zum angenommenen Angebot, auf Abruf wie festgeschrieben (#1572): nur die Positionen nach
+ * der Auswahl des Kunden, auf Wunsch mit dem Zahlungsplan, Anschriften aus den aktuellen Stammdaten. Ohne Entwurf greift
+ * der Standardtext beim Erzeugen (#1494), aber nur, wo das Angebot keinen eigenen Text hat
  */
-export async function confirmationPdf(quoteId: string) {
-  const { quote, lines, choices } = await acceptedQuote(quoteId);
-  const buyer = await withCurrentBuyer(db, quote.buyer, quote.contactId);
-  // Ohne Entwurf greift der Standard beim Erzeugen (#1494), aber nur, wo das Angebot keinen eigenen Text hat
-  const standard = await standardTexte("auftragsbestaetigung");
+export async function confirmationQuoteDocument(q: Db | Tx, { quote, lines, choices }: AcceptedQuote, company: Company) {
+  const standard = await standardTexte("auftragsbestaetigung", q);
   const texte = mitVorlage(quote);
   const mitStandard = { intro: texte.intro || standard.kopf, note: texte.note || standard.fuss };
+  const buyer = await withCurrentBuyer(q, quote.buyer, quote.contactId);
+  return quoteDocumentFor({ ...quote, ...mitStandard }, lines, withCurrentSeller(quote.seller, company), buyer, quote.number, {
+    choices,
+    withPlan: quote.paymentPlanInConfirmation,
+  });
+}
+
+/** Auftragsbestätigung auf Abruf zum angenommenen Angebot, datiert auf die Annahme */
+export async function confirmationPdf(quoteId: string) {
+  const accepted = await acceptedQuote(quoteId);
+  const { quote } = accepted;
   const company = await loadCompany();
   // Platzhalter mit den Werten der Bestätigung (gewählte Positionen), nicht mit denen des Angebots (#1334); unter der Summe
   // steht der eigene Satz der Bestätigung (confirmationText), nicht der Schlusssatz des Angebots (#1211)
-  const doc = angebotMitPlatzhaltern(
-    quoteDocumentFor({ ...quote, ...mitStandard }, lines, withCurrentSeller(quote.seller, company), buyer, quote.number, {
-      choices,
-      withPlan: quote.paymentPlanInConfirmation,
-    }),
-    company,
-  );
+  const doc = angebotMitPlatzhaltern(await confirmationQuoteDocument(db, accepted, company), company);
   const pdf = await withCustomLayout("auftragsbestaetigung", await loadLetterhead(), (letterhead) =>
     buildConfirmationPdf({ ...doc, ...letterhead }, today(quote.decidedAt)),
   );
@@ -68,10 +78,14 @@ interface DeliverySource {
   buyer: Buyer;
   contactId: string | null;
   language: "de" | "en";
-  /** heading: Überschrift über der Position wie auf Rechnung und Angebot (#2084) */
-  lines: { description: string; detail: string; itemNumber: string; quantity: number; unit: string; heading: string }[];
+  /** Gegliederte Nummern (#2259) wie im Beleg, aus dem der Lieferschein kommt */
+  groupedNumbering: boolean;
+  /** heading und subtotalAfter: Gliederung wie auf Rechnung und Angebot (#2084); die Zwischensumme schließt eine Gruppe (#2259) */
+  lines: { description: string; detail: string; itemNumber: string; quantity: number; unit: string; heading: string; subtotalAfter: boolean }[];
   /** Bestellnummer des Kunden und eigene Auftragsnummer; die Lieferscheinnummer nennt der Lieferschein nicht noch einmal */
   references: OrderReferences;
+  /** Abweichende Lieferanschrift des Belegs (#913); null = die des Kunden */
+  deliveryAddress: DeliveryAddress | null;
 }
 
 async function deliverySource(source: "angebot" | "rechnung", id: string): Promise<DeliverySource> {
@@ -88,8 +102,10 @@ async function deliverySource(source: "angebot" | "rechnung", id: string): Promi
       buyer: quote.buyer,
       contactId: quote.contactId,
       language: quote.language,
+      groupedNumbering: quote.groupedNumbering,
       lines: orderLines(lines, choices),
       references: orderReferencesOf(quote),
+      deliveryAddress: quote.deliveryAddress,
     };
   }
   const [invoice] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, id));
@@ -107,9 +123,11 @@ async function deliverySource(source: "angebot" | "rechnung", id: string): Promi
     buyer: invoice.buyer,
     contactId: invoice.contactId,
     language: invoice.language,
+    groupedNumbering: invoice.groupedNumbering,
     // Abzüge einer Schlussrechnung sind keine Lieferung
     lines: lines.filter((l) => !l.deductionOf),
     references: orderReferencesOf(invoice),
+    deliveryAddress: invoice.deliveryAddress,
   };
 }
 
@@ -134,7 +152,9 @@ export async function deliveryNotePdf(source: "angebot" | "rechnung", id: string
       seller,
       buyer,
       language: base.language,
+      ...(base.groupedNumbering ? { groupedNumbering: true } : {}),
       references: base.references,
+      ...documentDeliveryAddress(base),
       ...(fuss ? { note: fuss } : {}),
       lines: base.lines.map((l, i) => ({
         position: i + 1,
@@ -142,6 +162,8 @@ export async function deliveryNotePdf(source: "angebot" | "rechnung", id: string
         ...(l.detail ? { detail: l.detail } : {}),
         ...(l.itemNumber ? { itemNumber: l.itemNumber } : {}),
         heading: l.heading,
+        // Ohne Preise steht keine Zwischensumme da, sie schließt aber die Gruppe der gegliederten Nummern
+        subtotalAfter: l.subtotalAfter,
         quantity: l.quantity,
         unit: l.unit as UnitLabel,
       })),

@@ -22,7 +22,7 @@ Es gibt zwei Arten mit eigenen Feldern: **Beleg** (Rechnung, Storno, Korrektur, 
 
 ## Schriften
 
-Nur diese Schriften sind eingebettet; andere fehlen auf dem Server, und PDF/A verlangt eingebettete Schriften. Die in der Gestaltung gewählte steht in `d.font`:
+Eingebaut sind diese Schriften; andere fehlen auf dem Server, außer eigenen (unten), und PDF/A verlangt eingebettete Schriften. Die in der Gestaltung gewählte steht in `d.font`:
 
 - „IBM Plex Sans“, dazu „IBM Plex Sans Medm“ (500) und „IBM Plex Sans SmBld“ (600), normal und kursiv
 - „IBM Plex Serif“, dazu „IBM Plex Serif Medm“ (500) und „IBM Plex Serif SmBld“ (600), normal und kursiv
@@ -35,9 +35,11 @@ Nur diese Schriften sind eingebettet; andere fehlen auf dem Server, und PDF/A ve
 - „Lora“, Gewichte 400, 500 und 600, normal und kursiv
 - „Nunito Sans“, Gewichte 400, 500 und 600, normal und kursiv
 
+Dazu kommen eigene Schriften, die jemand unter Einstellungen › Beleggestaltung › Layouts › Eigene Schriften hochgeladen hat (OTF oder TTF je Schnitt). Nenne sie mit dem Familiennamen, den Haben in der Liste der Schriften zeigt (so findet Typst sie), etwa `#set text(font: "Hausschrift")`. Fehlt eine Familie, setzt Typst eine Ersatzschrift, und Haben nennt sie nach dem Hochladen oder Ersetzen des Layouts und über der Vorschau. Für alle Fälle eine eingebaute dahinter: `font: ("Hausschrift", d.font.regular)`.
+
 ## Dateien und Pakete
 
-- Logo und Briefpapier liegen beim Setzen neben der Vorlage, ihre Dateinamen stehen in `d.logo` und `d.background` (fehlen ohne). Lies sie mit `image(d.logo)`, nie mit festem Namen.
+- Logo und Briefpapier liegen beim Setzen neben der Vorlage, ihre Dateinamen stehen in `d.logo` und `d.background` (fehlen ohne). Lies sie mit `image(d.logo, alt: d.author)`, nie mit festem Namen; der Alternativtext nennt die Firma für Screenreader.
 - Andere Dateien gibt es nicht, und Typst liest nichts außerhalb des Ordners der Vorlage.
 - Pakete (`#import "@preview/name:1.2.3"`) nur mit fester Version. Haben fragt beim Hochladen nach, lädt sie nach der Bestätigung einmal und setzt danach ohne Netz. Ohne Paket ist ein Layout einfacher zu prüfen; ein zur Laufzeit zusammengesetzter Paketname scheitert.
 - Ein Lauf darf höchstens 5 Sekunden dauern, sonst bricht Haben ihn ab.
@@ -69,7 +71,7 @@ Die Prüfung findet nur Offensichtliches. Für ein eigenes Layout übernimmt Hab
 
 #let ecke = (links: left, mitte: center, rechts: right).at(d.look.logoPosition)
 // „mitte“ meint die Mitte des Blatts: Bei 25 und 20 mm Rand liegt sie 2,5 mm links der Mitte des Satzspiegels
-#if d.at("logo", default: none) != none { place(top + ecke, dx: if ecke == center { -2.5mm } else { 0mm }, image(d.logo, height: d.look.logoHeight * 1mm)) }
+#if d.at("logo", default: none) != none { place(top + ecke, dx: if ecke == center { -2.5mm } else { 0mm }, image(d.logo, height: d.look.logoHeight * 1mm, alt: d.author)) }
 #text(7pt, d.senderLine) \
 #d.recipient.join("\n")
 
@@ -182,11 +184,15 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `labels.columns.vat` | `string` | ja |  | Kopf der Spalte Steuersatz |
 | `labels.columns.net` | `string` | ja |  | Kopf der Spalte Betrag |
 | `labels.page` | `string[]` | ja |  | Teile von „Seite x von y“, z. B. ["Seite", "von"] |
+| `labels.notInTotal` | `string` | nein |  | Angebot: Hinweis unter dem Betrag optionaler und alternativer Positionen, z. B. „nicht in der Angebotssumme“; fehlt sonst |
+| `deliveryAddress` | `null \| object` | nein |  | Lieferanschrift, wenn sie von der des Empfängers abweicht, sonst null oder fehlt; steht auch als Zeile in meta (Gruppe „referenz“) |
+| `deliveryAddress.label` | `string` | ja |  | Beschriftung, z. B. „Lieferanschrift“ |
+| `deliveryAddress.lines` | `string[]` | ja |  | Name und Anschrift, je Zeile ein Eintrag |
 | `itemNumbers` | `boolean` | ja |  | Spalte Artikelnummer zeigen |
 | `hideVatColumn` | `boolean` | nein |  | Spalte Steuersatz weglassen (ein einziger Satz, abgewählt); fehlt auf dem Lieferschein |
 | `lines` | `object[]` | ja | ja | Positionen |
-| `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; fehlt ohne |
-| `lines[].pos` | `string` | ja |  | Positionsnummer |
+| `lines[].heading` | `string` | nein |  | Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne |
+| `lines[].pos` | `string` | ja |  | Positionsnummer, gegliedert nummeriert z. B. „2.1“ |
 | `lines[].itemNumber` | `string` | ja |  | Artikelnummer; leer ohne |
 | `lines[].description` | `string` | ja | ja | Bezeichnung |
 | `lines[].detail` | `null \| string` | ja |  | Text zur Position ohne Auszeichnungszeichen; null ohne |
@@ -215,7 +221,9 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `lines[].rate` | `string` | ja | ja | Steuersatz, z. B. „19 %“; „–“ ohne Steuerausweis, leer auf dem Lieferschein |
 | `lines[].net` | `string` | ja | ja | Betrag der Zeile, bei Bruttopreisen brutto; leer auf dem Lieferschein und bei ausgeblendetem Preis |
 | `lines[].discount` | `null \| string` | nein |  | Rabatt der Position als Satz, z. B. „abzüglich 10 % Rabatt (95,00 €)“; null ohne und bei ausgeblendetem Preis |
-| `lines[].tag` | `string` | nein |  | Angebot: Kennzeichen über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“ |
+| `lines[].tag` | `string` | nein |  | Angebot: Kennzeichen über der Bezeichnung mit dem Hinweis, etwa „Optional, nicht in der Angebotssumme“ oder „Alternative zu Pos. 1, nicht in der Angebotssumme“ |
+| `lines[].kind` | `"optional" \| "alternative"` | nein |  | Angebot: Art der Position; fehlt bei einer regulären Position, die zur Summe zählt. Eine Alternative steht unter ihrer Hauptposition, `pos` trägt deren Nummer mit Buchstaben (1a) |
+| `lines[].kindLabel` | `string` | nein |  | Angebot: kurze Kennzeile über der Bezeichnung, etwa „Optional“ oder „Alternative zu Pos. 1“, für Layouts, die labels.notInTotal am Betrag zeigen; fehlt wie kind bei einer regulären Position |
 | `lines[].subtotal` | `object` | nein |  | Zwischensumme als eigene Zeile nach der Position: Summe der Beträge seit der vorigen, auch ausgeblendeter; fehlt ohne und auf dem Lieferschein |
 | `lines[].subtotal.label` | `string` | ja |  | Bezeichnung, links |
 | `lines[].subtotal.value` | `string` | ja |  | Wert, rechts |

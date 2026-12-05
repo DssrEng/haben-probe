@@ -1,26 +1,43 @@
 import { texts, type Language } from "./i18n.ts";
-import { recipientLines, senderLine } from "./anschrift.ts";
+import { deliveryAddressData, recipientLines, senderLine } from "./anschrift.ts";
 import { belegText, footerData, itemNumberColumn, renderQuotePdfData, showsCustomerNumber, showsGrossPrices, templateLabels } from "./pdf.ts";
-import { headingField } from "./positionen.ts";
-import { quoteDetails, quotePdfData, type QuoteDocument } from "./quote.ts";
+import { headingField, lineNumbers } from "./positionen.ts";
+import { pricedOrderPdfData, quoteDetails, type PricedOrderDocument, type QuoteDocument } from "./quote.ts";
 import { type MetaZeile, referenceMeta } from "./format.ts";
-import type { Buyer, InvoiceDocumentLine, Letterhead, OrderReferences, Seller } from "./types.ts";
+import type { Buyer, DeliveryAddress, InvoiceDocumentLine, Letterhead, OrderReferences, Seller } from "./types.ts";
 
 /**
  * Auftragsbestätigung und Lieferschein: Begleitdokumente ohne Buchung und ohne E-Rechnung,
  * gesetzt mit derselben Vorlage wie Rechnung und Angebot.
  */
 
-/** Auftragsbestätigung zum angenommenen Angebot: gleiche Positionen und Preise, Dank statt Gültigkeit */
+/** Auftragsbestätigung auf Abruf zum angenommenen Angebot: Angebotsbezug statt eigener Nummer, Dank statt Gültigkeit */
 export function confirmationPdfData(doc: QuoteDocument, date: string) {
+  return confirmationData(doc, date, { number: doc.number, issueDate: doc.issueDate }, false);
+}
+
+/** Festgeschriebene Auftragsbestätigung (#1572) mit eigener Nummer; der Angebotsbezug nur, wenn sie aus einem Angebot stammt */
+export interface NumberedConfirmationDocument extends PricedOrderDocument {
+  quoteReference?: { number: string; issueDate: string };
+}
+
+export function numberedConfirmationPdfData(doc: NumberedConfirmationDocument) {
+  return confirmationData(doc, doc.issueDate, doc.quoteReference, true);
+}
+
+function confirmationData(doc: PricedOrderDocument, date: string, quote: NumberedConfirmationDocument["quoteReference"], numbered: boolean) {
   const t = texts(doc.language);
-  const base = quotePdfData(doc);
+  const base = pricedOrderPdfData(doc);
   return {
     ...base,
     docTitle: `${t.confirmation} ${doc.number}`,
     title: t.confirmation,
-    // Angebotsnummer, -datum und Gültigkeit ersetzt der Bezug aufs Angebot
-    meta: [{ label: t.date_, value: t.date(date) }, { label: t.quoteRef, value: `${doc.number} (${t.date(doc.issueDate)})` }, ...quoteDetails(doc, t)],
+    meta: [
+      ...(numbered ? [{ label: t.confirmationNumber, value: doc.number }] : []),
+      { label: t.date_, value: t.date(date) },
+      ...(quote ? [{ label: t.quoteRef, value: `${quote.number} (${t.date(quote.issueDate)})` }] : []),
+      ...quoteDetails(doc, t),
+    ],
     totals: { ...base.totals, gross: { ...base.totals.gross, label: showsGrossPrices(doc) ? t.inclVat(t.orderTotal) : t.orderTotal } },
     payment: t.confirmationText,
   };
@@ -28,6 +45,10 @@ export function confirmationPdfData(doc: QuoteDocument, date: string) {
 
 export function buildConfirmationPdf(doc: QuoteDocument, date: string): Uint8Array {
   return renderQuotePdfData(confirmationPdfData(doc, date), date, doc);
+}
+
+export function buildNumberedConfirmationPdf(doc: NumberedConfirmationDocument): Uint8Array {
+  return renderQuotePdfData(numberedConfirmationPdfData(doc), doc.issueDate, doc);
 }
 
 export interface DeliveryNoteDocument extends Letterhead {
@@ -42,17 +63,22 @@ export interface DeliveryNoteDocument extends Letterhead {
   seller: Seller;
   buyer: Buyer;
   /** heading: Überschrift wie auf Rechnung und Angebot; Zwischensummen gibt es ohne Preise nicht (#2084) */
-  lines: Pick<InvoiceDocumentLine, "position" | "itemNumber" | "description" | "detail" | "quantity" | "unit" | "heading">[];
+  lines: Pick<InvoiceDocumentLine, "position" | "itemNumber" | "description" | "detail" | "quantity" | "unit" | "heading" | "subtotalAfter">[];
+  /** Nummern wie auf Angebot bzw. Rechnung (#2259); fehlt = durchgehend */
+  groupedNumbering?: boolean;
   note?: string;
   language?: Language;
   /** Bestellnummer des Kunden und eigene Auftragsnummer aus Rechnung bzw. Angebot */
   references?: OrderReferences;
+  /** Abweichende Lieferanschrift aus Rechnung bzw. Angebot (#913); fehlt = die des Käufers */
+  deliveryAddress?: DeliveryAddress;
 }
 
 /** Lieferschein: Positionen mit Menge, ohne Preise, mit Feld für die Empfangsbestätigung */
 export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
   const { seller, buyer } = doc;
   const t = texts(doc.language);
+  const numbers = lineNumbers(doc.lines, doc.groupedNumbering);
   const meta: MetaZeile[] = [
     { label: t.date_, value: t.date(doc.date) },
     // Wie auf Rechnung und Angebot: bei mehreren Tagen der Zeitraum, sonst der eine Tag
@@ -63,6 +89,8 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
   ];
   if (showsCustomerNumber(doc)) meta.push({ label: t.customerNumber, value: buyer.kundennummer! });
   meta.push(...referenceMeta(doc.references, t));
+  const delivery = deliveryAddressData(doc.deliveryAddress, t);
+  meta.push(...delivery.meta);
   return {
     docTitle: `${t.deliveryNote} ${doc.reference.number}`,
     author: seller.name,
@@ -71,12 +99,13 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
     reference: null,
     senderLine: senderLine(seller),
     recipient: recipientLines(buyer, t),
+    deliveryAddress: delivery.deliveryAddress,
     meta,
     noPrices: true,
     ...itemNumberColumn(doc.lines, doc.options),
-    lines: doc.lines.map((line) => ({
-      ...headingField(line),
-      pos: String(line.position),
+    lines: doc.lines.map((line, i) => ({
+      ...headingField(line, numbers[i]),
+      pos: numbers[i]!,
       itemNumber: line.itemNumber?.trim() ?? "",
       description: line.description,
       // Wie auf Rechnung und Angebot: der Text unter der Bezeichnung beschreibt, was geliefert wird

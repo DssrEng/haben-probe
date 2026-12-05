@@ -8,13 +8,14 @@ import { FilePicker } from "../FilePicker.tsx";
 import {
   cancelAccountableImport,
   getAccountableStatus,
-  getImportStatus,
   startAccountableImport,
   startLexofficeImport,
   startSevdeskImport,
   uploadAccountableExport,
 } from "../../server/functions/archive.ts";
 import { startFastbillImport } from "../../server/functions/fastbill.ts";
+import { startMocoImport } from "../../server/functions/moco.ts";
+import { getImportStatus } from "../../server/functions/umzug-status.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Icon } from "../Icon.tsx";
 import { SevdeskFileFacts } from "./Dateistand.tsx";
@@ -28,12 +29,24 @@ import { type ConnectedSource, type ImportRow, SOURCES } from "./migration-quell
 
 const PHASES = { kontakte: "Kontakte", liste: "Belegliste", belege: "Belege und Dateien", fertig: "Fertig" } as const;
 
-export function ImportCard({ source, connected, initial }: { source: ConnectedSource | "accountable"; connected: boolean; initial: ImportRow | null }) {
+export function ImportCard({
+  source,
+  connected,
+  initial,
+  onRunning,
+}: {
+  source: ConnectedSource | "accountable";
+  connected: boolean;
+  initial: ImportRow | null;
+  /** Meldet, ob gerade ein Abruf läuft, etwa damit die offenen Zeiten so lange warten */
+  onRunning?: (running: boolean) => void;
+}) {
   const router = useRouter();
   const config = SOURCES[source];
   const startLexoffice = useServerFn(startLexofficeImport);
   const startSevdesk = useServerFn(startSevdeskImport);
   const startFastbill = useServerFn(startFastbillImport);
+  const startMoco = useServerFn(startMocoImport);
   const uploadAccountable = useServerFn(uploadAccountableExport);
   const startAccountable = useServerFn(startAccountableImport);
   const cancelAccountable = useServerFn(cancelAccountableImport);
@@ -45,6 +58,7 @@ export function ImportCard({ source, connected, initial }: { source: ConnectedSo
   const running = run?.status === "laeuft";
   // Die Frage gehört zu genau diesem Lauf: Endet er, darf sie beim nächsten nicht von selbst wiederkommen
   const [cancellingRun, setCancellingRun] = useState<string | null>(null);
+  useEffect(() => onRunning?.(running), [onRunning, running]);
 
   /** Der laufende Abruf je Quelle; Accountable hat eine eigene Statusabfrage (jeder Upload ist ein eigener Lauf) */
   const poll = (id = run?.id) => (source === "accountable" ? pollAccountable({ data: id ? { id } : {} }) : pollStatus({ data: { source } }));
@@ -71,9 +85,11 @@ export function ImportCard({ source, connected, initial }: { source: ConnectedSo
           ? await startSevdesk()
           : source === "fastbill"
             ? await startFastbill()
-            : source === "accountable"
-              ? await startAccountable()
-              : await startLexoffice();
+            : source === "moco"
+              ? await startMoco()
+              : source === "accountable"
+                ? await startAccountable()
+                : await startLexoffice();
       setRun(await poll(started.id));
     });
 

@@ -194,6 +194,10 @@ Danach bietet **Konto verbinden › Bank hinzufügen** unter **Bank** den Weg **
 
 Was an Enable Banking geht: beim Verbinden die gewählte Bank und die Rückleitungsadresse, danach nur Abrufe von Umsätzen und Kontoständen der freigegebenen Konten. Die Anmeldung bei der Bank geschieht auf deren Seite; Haben sieht weder Zugangsdaten noch TAN. Zahlungen auslösen kann Haben nicht.
 
+## eBay-Abruf
+
+Der Server muss für Finances, Identity und Key Management `apiz.ebay.com` sowie für OAuth `api.ebay.com` auf Port 443 erreichen. In der Sandbox gelten `apiz.sandbox.ebay.com` und `api.sandbox.ebay.com`. Die Freigabe erfolgt im Browser über `auth.ebay.com` beziehungsweise `auth.sandbox.ebay.com`. Zugangsdaten trägst du in Haben ein. Die OAuth-Rückleitung verlangt eine angemeldete Inhaber-Sitzung. [Einrichtung](bank-zahlungsdienstleister.md#ebay-umsätze-über-die-api)
+
 ## PayPal-Abruf
 
 Der Abruf der PayPal-Umsätze braucht auf dem Server nichts Eigenes: keine Umgebungsvariable und kein Secret für PayPal. Die Zugangsdaten verschlüsselt Haben wie alle anderen mit dem vorhandenen Schlüssel der Installation; wechselst du ihn, musst du sie neu eintragen. Client-ID und Secret der PayPal-App trägst du in Haben ein (Bank › Konto verbinden › Zahlungsdienstleister hinzufügen, siehe [PayPal-Umsätze über die API](bank-zahlungsdienstleister.md#paypal-umsätze-über-die-api)); sie liegen verschlüsselt in der Datenbank. Der Server muss `api-m.paypal.com` (Sandbox: `api-m.sandbox.paypal.com`) auf Port 443 erreichen.
@@ -205,6 +209,13 @@ Der Abruf der Amazon-Abrechnungen braucht auf dem Server nichts Eigenes: keine U
 ## Stripe-Abruf
 
 Wie bei PayPal braucht der Abruf der Stripe-Umsätze keine Umgebungsvariable und kein Secret auf dem Server. Den API-Schlüssel trägst du in Haben ein (Bank › Konto verbinden › Zahlungsdienstleister hinzufügen, siehe [Stripe-Umsätze über die API](bank-zahlungsdienstleister.md#stripe-umsätze-über-die-api)); er liegt verschlüsselt in der Datenbank. Der Server muss `api.stripe.com` auf Port 443 erreichen.
+
+## Kontoabruf über Vivid
+
+1. Lege in Vivid Business unter **API › Add API token** einen Schlüssel mit den Rechten `accounts:read` und `transactions:read` an.
+2. Öffne in Haben **Geld › Verbindungen › Banken › Vivid Business**. Füge den Schlüssel ein, wähle bei Bedarf den Beginn des Abrufs und klicke **Verbinden**.
+
+Haben prüft den Schlüssel bei Vivid und speichert ihn verschlüsselt. Der Server benötigt HTTPS-Zugriff auf `api.prime.vivid.money`. Meldet Vivid einen abgelaufenen oder widerrufenen Schlüssel, steht der Fehler an der Verbindung. Einen neuen Schlüssel trägst du im selben Abschnitt ein. Abruf und Grenzen der API stehen unter [Abruf über Vivid](bank-vivid.md).
 
 ## Kontoabruf über FinTS
 

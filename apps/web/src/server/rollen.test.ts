@@ -30,10 +30,12 @@ const STEUERBERATUNG_LIEST = [
   "invoices.ts:getInvoiceTextHits",
   "invoices.ts:getInvoices",
   "journal.ts:getJournal",
+  "kostenstellen.ts:getCostCenters",
   "ledger.ts:getKontenblatt",
   "ledger.ts:getSaldenliste",
   "liquiditaet.ts:getLiquiditaet",
   "reports.ts:getReports",
+  "reports.ts:getKostenstellenBericht",
   "search.ts:searchCommandPalette",
   "search.ts:getRecentPaletteItems",
   "zugang.ts:getSteuerberatungStart",
@@ -56,6 +58,7 @@ const STEUERBERATUNG_LAEDT = [
   "mahnung/$id.ts",
   "rechnung/$id.$datei.ts",
   "rechnungsanhang/$id.ts",
+  "vorschaubild/$art.$id.ts",
 ];
 
 /** API-Routen ohne Sitzung: eigene Anmeldung (Better Auth), API-Token (MCP, REST), OAuth-Client (Registrierung, Token), geheimer Link (Kalender), eigenes Token (Metriken) oder öffentlicher Healthcheck */

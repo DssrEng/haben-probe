@@ -24,4 +24,13 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // „automatisch“ (firmaErgaenzen in stammdaten/uebernahme.ts).
 // 12: Englische Bezeichnung und Beschreibung der Artikel (#2150). Eine ältere Datei hat keine; die Artikel kommen ohne
 // an (articleInputSchema in stammdaten/articles.ts).
-export const SETTINGS_EXPORT_VERSION = 12;
+// 13: WEEE-Reg.-Nr. in den Firmendaten. Eine ältere Datei hat keine; die Firma behält ihre, in einer neuen Instanz also
+// keine (companySchema in stammdaten/company.ts).
+// 14: Herkunft aus dem Umzug aus MOCO am Kontakt (mocoId). Eine ältere Datei hat keine; ihre Kontakte bekommen keine
+// (kontaktZusatzSchema in stammdaten/uebernahme.ts).
+// 15: eigene Schriften für eigene Layouts (#1376). Eine ältere Datei hat keine.
+// 16: gespeicherte Lieferanschriften am Kontakt (#913). Eine ältere Datei hat keine; ihre Kontakte kommen ohne an
+// (contactSchema in stammdaten/contacts.ts, die Spalte hat die Vorgabe []).
+// 17: benannte E-Mail-Vorlagen (#2501). Eine ältere Datei hat keine; die Instanz behält ihre (mailCommonSchema in
+// mail/settings.ts, das Feld ist optional).
+export const SETTINGS_EXPORT_VERSION = 17;

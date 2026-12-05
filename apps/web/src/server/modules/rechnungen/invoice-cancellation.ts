@@ -136,8 +136,10 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
           format: target.format,
           note: "",
           propertyRetention: target.propertyRetention,
-          // Storno und Korrektur beziehen sich auf dieselbe Bestellung wie die Rechnung (#389)
+          groupedNumbering: target.groupedNumbering,
+          // Storno und Korrektur beziehen sich auf dieselbe Bestellung und Lieferung wie die Rechnung (#389, #913)
           ...referenceColumns(target),
+          deliveryAddress: target.deliveryAddress,
           taxTreatment: target.taxTreatment,
           exemptionReason: target.exemptionReason,
           taxDetails: target.taxDetails,
@@ -179,7 +181,9 @@ export async function createCorrection(actor: string, id: string, today: string)
         format: invoice.format,
         note: "",
         propertyRetention: invoice.propertyRetention,
+        groupedNumbering: invoice.groupedNumbering,
         ...referenceColumns(invoice),
+        deliveryAddress: invoice.deliveryAddress,
         taxTreatment: invoice.taxTreatment,
         exemptionReason: invoice.exemptionReason,
         taxDetails: invoice.taxDetails,

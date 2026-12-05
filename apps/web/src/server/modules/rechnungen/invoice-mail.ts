@@ -5,14 +5,13 @@ import {
   invoiceTemplateKind,
   joinEmails,
   MAX_EMAIL_RECIPIENTS,
-  resolveMailTemplate,
   skontoFristen,
   splitEmails,
   legalInfo,
   type DunningLevel,
   type MailTemplateKind,
 } from "@haben/core";
-import { legalLines, texts, type Language } from "@haben/dokumente";
+import { invoiceFilename, invoiceKindTitle, legalLines, texts, type Language } from "@haben/dokumente";
 import { and, desc, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
@@ -24,10 +23,11 @@ import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 import { invoiceTitle, withCurrentBuyer } from "./invoice-document.ts";
 import { escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts";
 import { fillTemplate } from "./beleg-platzhalter.ts";
+import { mailChoices } from "./mail-vorlagen.ts";
 
 /**
  * Rechnungen, Angebote und Mahnungen per E-Mail: Empfänger aus der Rechnung bzw. dem Kontakt, Betreff und Text aus
- * der Vorlage der Art in der Sprache des Belegs (resolveMailTemplate in @haben/core), PDF und bei XRechnung das XML im
+ * der Vorlage der Art in der Sprache des Belegs oder einer benannten zur Wahl (mailTemplateChoices in @haben/core), PDF und bei XRechnung das XML im
  * Anhang. Jeder Versand steht im Mail-Protokoll.
  */
 
@@ -103,7 +103,7 @@ async function loadInvoice(id: string) {
   const [invoice] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, id));
   if (!invoice) throw new MailError("Rechnung nicht gefunden.");
   if (invoice.status !== "final" || !invoice.number) throw new MailError("Nur festgeschriebene Rechnungen lassen sich versenden.");
-  return invoice;
+  return { ...invoice, number: invoice.number };
 }
 
 /**
@@ -138,7 +138,7 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
     const t = texts("en");
     const discounts = skonto.map((s) => ` or by ${t.date(s.until)} less ${t.percent(s.percent)} cash discount`).join("");
     return {
-      art: invoice.kind === "rechnung" && invoice.variant ? t.variants[invoice.variant] : t.titles[invoice.kind],
+      art: invoiceKindTitle(t, invoice),
       nummer: invoice.number ?? "",
       datum: t.date(invoice.issueDate),
       betrag,
@@ -168,13 +168,13 @@ function germanDiscounts(skonto: ReturnType<typeof skontoTerms>): string {
   return skonto.map((s) => ` oder bis zum ${germanDate(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
 }
 
-function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect) {
+/** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
+function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
   const attachments: { filename: string; content: Buffer | string; contentType: string }[] = [];
-  if (invoice.pdf) attachments.push({ filename: `Rechnung-${invoice.number}.pdf`, content: Buffer.from(invoice.pdf), contentType: "application/pdf" });
+  if (invoice.pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: Buffer.from(invoice.pdf), contentType: "application/pdf" });
   // ZUGFeRD trägt das XML im PDF; XRechnung braucht es als eigene Datei
   if (invoice.xml && invoice.format !== "zugferd") {
-    const suffix = invoice.format === "xrechnung-ubl" ? "ubl" : "cii";
-    attachments.push({ filename: `Rechnung-${invoice.number}-${suffix}.xml`, content: invoice.xml, contentType: "application/xml" });
+    attachments.push({ filename: invoiceFilename(invoice, "xml"), content: invoice.xml, contentType: "application/xml" });
   }
   return attachments;
 }
@@ -183,11 +183,12 @@ function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect) {
 export async function invoiceMailDraft(invoiceId: string) {
   const [invoice, company, settings] = await Promise.all([loadInvoice(invoiceId), loadCompany(), loadMailSettings()]);
   const values = invoiceValues(invoice, company.name, await displayGross(invoice));
-  const template = resolveMailTemplate(settings?.templates, invoiceTemplateKind(invoice), invoice.language);
+  const templates = mailChoices(settings, invoiceTemplateKind(invoice), invoice.language, values);
   return {
     to: await customerEmail(invoice),
-    subject: fillTemplate(template.subject, values),
-    body: fillTemplate(template.body, values),
+    subject: templates[0]!.subject,
+    body: templates[0]!.body,
+    templates,
     signature: legalSignature(company, invoice.language),
     attachments: invoiceAttachments(invoice).map((a) => a.filename),
     /** Zusätzliche Anhänge an der Rechnung zur Auswahl */
@@ -246,11 +247,12 @@ const dunningFilename = (dunning: typeof schema.dunnings.$inferSelect, number: s
 export async function dunningMailDraft(dunningId: string) {
   const [{ dunning, invoice }, company, settings] = await Promise.all([loadDunning(dunningId), loadCompany(), loadMailSettings()]);
   const values = dunningValues(dunning, invoice, company.name);
-  const template = resolveMailTemplate(settings?.templates, `mahnung-${dunning.level as DunningLevel}` satisfies MailTemplateKind, "de");
+  const templates = mailChoices(settings, `mahnung-${dunning.level as DunningLevel}` satisfies MailTemplateKind, "de", values);
   return {
     to: await customerEmail(invoice),
-    subject: fillTemplate(template.subject, values),
-    body: fillTemplate(template.body, values),
+    subject: templates[0]!.subject,
+    body: templates[0]!.body,
+    templates,
     signature: legalSignature(company),
     attachments: [dunningFilename(dunning, invoice.number!)],
     configured: Boolean(settings),
@@ -336,11 +338,12 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string) {
 export async function quoteMailDraft(quoteId: string) {
   const [quote, company, settings] = await Promise.all([loadQuote(quoteId), loadCompany(), loadMailSettings()]);
   const values = quoteValues(quote, company.name);
-  const template = resolveMailTemplate(settings?.templates, "angebot", quote.language);
+  const templates = mailChoices(settings, "angebot", quote.language, values);
   return {
     to: await customerEmail(quote),
-    subject: fillTemplate(template.subject, values),
-    body: fillTemplate(template.body, values),
+    subject: templates[0]!.subject,
+    body: templates[0]!.body,
+    templates,
     signature: legalSignature(company, quote.language),
     attachments: [`Angebot-${quote.number}.pdf`],
     /** Zusätzliche Anhänge am Angebot zur Auswahl */

@@ -3,7 +3,8 @@ import { join } from "node:path";
 import type { RenderJob } from "./render-protocol.ts";
 import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
 import { accountHolder, belegText, collectedByDirectDebit, formatIban, paidInvoicePayment, paymentSentence, referenceMeta } from "./format.ts";
-import { texts, TEXTS, type Texts } from "./i18n.ts";
+import { fileSafe } from "./dateiname.ts";
+import { invoiceKindTitle, texts, TEXTS, type Texts } from "./i18n.ts";
 import { columnAmount, discountText, sheetLines } from "./positionen.ts";
 import { layoutTemplate, templateInputs } from "./vorlage-eingaben.ts";
 
@@ -25,13 +26,14 @@ import {
   type LegalInfo,
 } from "@haben/core";
 import type { InvoiceDocument, InvoiceDocumentLine, Letterhead, Logo } from "./types.ts";
-import { addressLines, recipientLines, senderLine } from "./anschrift.ts";
+import { addressLines, deliveryAddressData, recipientLines, senderLine } from "./anschrift.ts";
 
 const TEMPLATE = join(PACKAGE_DIR, "templates", "rechnung.typ");
 const DUNNING_TEMPLATE = join(PACKAGE_DIR, "templates", "mahnung.typ");
 const STEUERBESCHEINIGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "steuerbescheinigung.typ");
 const HINTERLEGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "hinterlegung.typ");
 const USTID_BESTAETIGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "ustid-bestaetigung.typ");
+const STUNDENNACHWEIS_TEMPLATE = join(PACKAGE_DIR, "templates", "stundennachweis.typ");
 /** Spaltenköpfe und Seitenzahl für das Template; bei Bruttopreisen steht in der letzten Spalte der Bruttobetrag */
 export function templateLabels(t: Texts, gross = false) {
   return {
@@ -77,7 +79,21 @@ export function itemNumberColumn(lines: Pick<InvoiceDocumentLine, "itemNumber">[
  * Positionen, die in Zwischensummen zählen (im Angebot ohne optionale und alternative).
  */
 export function documentPdfData<L extends InvoiceDocumentLine>(
-  doc: Pick<InvoiceDocument, "seller" | "buyer" | "totals" | "taxTreatment" | "exemptionReason" | "intro" | "note" | "priceMode" | "discount" | "options"> & {
+  doc: Pick<
+    InvoiceDocument,
+    | "seller"
+    | "buyer"
+    | "deliveryAddress"
+    | "totals"
+    | "taxTreatment"
+    | "exemptionReason"
+    | "intro"
+    | "note"
+    | "priceMode"
+    | "discount"
+    | "options"
+    | "groupedNumbering"
+  > & {
     lines: L[];
   },
   t: Texts,
@@ -104,8 +120,9 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
     labels: templateLabels(t, gross),
     senderLine: senderLine(seller),
     recipient: recipientLines(buyer, t),
+    deliveryAddress: deliveryAddressData(doc.deliveryAddress, t).deliveryAddress,
     ...itemNumberColumn(doc.lines, doc.options),
-    lines: sheetLines(doc.lines, t, { gross, treatment, counts }),
+    lines: sheetLines(doc.lines, t, { gross, treatment, counts, grouped: doc.groupedNumbering }),
     totalRows: [...documentDiscountRows(doc, gross, t), ...(gross ? [] : [{ label: t.totalNet, value: t.money(doc.totals.net) }, ...taxRows])],
     included: gross ? { label: t.included, rows: includedRows } : null,
     grossLabel: (label: string) => (gross ? t.inclVat(label) : label),
@@ -121,7 +138,7 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
 export function pdfData(doc: InvoiceDocument) {
   const { seller, buyer } = doc;
   const t = texts(doc.language, doc.currency);
-  const title = doc.kind === "rechnung" && doc.variant ? t.variants[doc.variant] : t.titles[doc.kind];
+  const title = invoiceKindTitle(t, doc);
 
   const meta: ReturnType<typeof referenceMeta> = [
     { label: t.invoiceNumber, value: doc.number },
@@ -136,6 +153,7 @@ export function pdfData(doc: InvoiceDocument) {
   if (showsCustomerNumber(doc)) meta.push({ label: t.customerNumber, value: buyer.kundennummer! });
   if (buyer.unsereLieferantennummer) meta.push({ label: t.supplierNumber, value: buyer.unsereLieferantennummer });
   meta.push(...referenceMeta(doc.references, t));
+  meta.push(...deliveryAddressData(doc.deliveryAddress, t).meta);
   if (buyer.leitwegId) meta.push({ label: t.leitwegId, value: buyer.leitwegId, group: "referenz" });
   // Bei Reverse Charge ist die USt-IdNr. des Kunden Pflichtangabe (§ 14a Abs. 1 UStG)
   if (buyer.ustId) meta.push({ label: t.buyerVatId, value: buyer.ustId });
@@ -204,7 +222,7 @@ export function asDraft<T extends object>(data: T & { qr?: string | null }, t: P
 
 /** Dateiname eines Entwurfs, z. B. „Rechnung-Entwurf-2026-10-02.pdf“ oder „Invoice-Draft-2026-10-02.pdf“ */
 export function draftFilename(title: string, date: string, t: Pick<Texts, "draft">): string {
-  return `${title.replace(/\s+/g, "-")}-${t.draft.file}-${date}.pdf`;
+  return `${fileSafe(title)}-${t.draft.file}-${date}.pdf`;
 }
 
 /**
@@ -237,6 +255,11 @@ export function renderHinterlegungPdf(data: object, date: string): Uint8Array {
   return compilePdf(HINTERLEGUNG_TEMPLATE, data, date, "Bilanz-PDF", {});
 }
 
+/** Stundennachweis zu einer Rechnung als PDF/A-3b mit dem Logo des Briefkopfs; die Daten kommen aus timesheetPdfData (#417) */
+export function renderStundennachweisPdf(data: object, date: string, letterhead: Letterhead): Uint8Array {
+  return compilePdf(STUNDENNACHWEIS_TEMPLATE, data, date, "Stundennachweis", letterhead);
+}
+
 /** Antwort des BZSt zu einer USt-IdNr. als PDF/A-3b, ohne Logo; die Daten kommen aus ustidBestaetigungPdfData */
 export function renderUstidBestaetigungPdf(data: object, date: string): Uint8Array {
   return compilePdf(USTID_BESTAETIGUNG_TEMPLATE, data, date, "Bestätigung-PDF", {});
@@ -253,7 +276,7 @@ export function renderLohnPdf(
   return compilePdf(join(PACKAGE_DIR, "templates", template), data, date, label, letterhead);
 }
 
-/** Fußzeile wie auf der Rechnung: Kontakt, Bank, Steuernummern */
+/** Fußzeile wie auf der Rechnung: Kontakt, Bank, Steuernummern und WEEE-Reg.-Nr. */
 export function footerColumns(seller: InvoiceDocument["seller"], t: Texts = TEXTS.de): string[][] {
   const contact = [seller.name, ...addressLines(seller, t), seller.email];
   if (seller.telefon) contact.push(`${t.phone} ${seller.telefon}`);
@@ -265,6 +288,7 @@ export function footerColumns(seller: InvoiceDocument["seller"], t: Texts = TEXT
   const tax: string[] = [];
   if (seller.steuernummer) tax.push(`${t.taxNumber} ${seller.steuernummer}`);
   if (seller.ustId) tax.push(`${t.vatId} ${seller.ustId}`);
+  if (seller.weeeNummer) tax.push(`${t.weee} ${seller.weeeNummer}`);
   return [contact, bank, tax];
 }
 
@@ -305,7 +329,7 @@ export function footerData(seller: InvoiceDocument["seller"], t: Texts = TEXTS.d
   const legal = !letterhead.legalFieldOnly && legalInFooter(columns) ? null : legalLine(seller.legalInfo, t);
   const values = { ...footerValues(seller), iban: seller.iban ? formatIban(seller.iban) : "" };
   const footerRows = customFooterRows(columns, letterhead.legalFieldOnly ? { ...values, ...legalFooterValues(undefined) } : values, {
-    labels: { taxNumber: t.taxNumber, vatId: t.vatId },
+    labels: { taxNumber: t.taxNumber, vatId: t.vatId, weee: t.weee },
     needsVatId: needsSellerVatId(treatment),
     alignValues: options?.footerAlignValues ?? false,
   });

@@ -23,6 +23,17 @@ export {
   removeQuoteDefaultAttachment,
 } from "./quote-default-attachments.ts";
 export { fetchBaseRate } from "./base-rate.ts";
+export {
+  confirmationFromQuoteSchema,
+  confirmationQuotePreview,
+  createOrderConfirmation,
+  directConfirmationSchema,
+  getOrderConfirmation,
+  listOrderConfirmations,
+  loadOrderConfirmationPdf,
+  orderConfirmationInputSchema,
+  orderConfirmationsForQuote,
+} from "./order-confirmations.ts";
 export { footerPreview } from "./fuss-vorschau.ts";
 export { runDueBaseRate } from "./base-rate-job.ts";
 export {
@@ -96,7 +107,7 @@ export { contactNumbering, numbering, setNextNumber } from "./invoice-numbering.
 export { getInvoice, invoiceSummary, listInvoices, type Invoice, type InvoiceLine, type InvoiceListStatus } from "./invoices.ts";
 export { confirmationPdf, deliveryNotePdf, OrderDocumentError } from "./order-documents.ts";
 export { DocumentPreviewError, documentPreview, documentPreviewSchema, type DocumentPreview, type DocumentPreviewInput } from "./document-preview.ts";
-export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf } from "./draft-pdf.ts";
+export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf, timesheetDraftPdf } from "./draft-pdf.ts";
 export { QuoteChoiceError } from "./quote-choices.ts";
 export { quoteDraftInputOf } from "./quote-draft-input.ts";
 export { abschlagFromPlan, PlanError, quotePlanOverview, type PlanRowOverview } from "./quote-plan.ts";
@@ -119,6 +130,7 @@ export {
   updateQuoteDraft,
   type QuoteListStatus,
 } from "./quotes.ts";
+export { LineDetailError } from "./quote-line-details.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
 export {
@@ -131,6 +143,7 @@ export {
   type ImportedRecurring,
   patchPausedRecurring,
   RecurringConflict,
+  type RecurringInvoice,
   runDueRecurring,
   updateRecurring,
 } from "./recurring.ts";
@@ -160,4 +173,6 @@ export {
   type ForeignInvoiceProposal,
 } from "./fremdrechnung.ts";
 export { adoptForeignCancellationFile, foreignCancellationSchema, type ForeignCancellationInput } from "./fremdstorno.ts";
+export { foreignInvoiceAngabenSchema, type ForeignInvoiceAngaben } from "./fremdrechnung-angaben.ts";
+export { foreignDeliveryCheck, type ForeignDeliveryKind } from "./fremdrechnung-einlieferung.ts";
 export { nummernformateUebernehmen, standardanhaengeUebernehmen } from "./uebernahme.ts";

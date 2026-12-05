@@ -1,4 +1,5 @@
 import { keepLayout } from "@haben/core";
+import { deliveryAddressInput } from "./DeliveryAddressFields.tsx";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import type { FormEvent } from "react";
@@ -118,8 +119,8 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: () => P
 export function draftInput(editor: InvoiceEditorFigures): DraftInput {
   const { advanceType, alreadyPaid, bankverbindungId, contactId, contactPersonId, currencyCode, deducted, discount, exchangeRate, exchangeRateDate, foreign } =
     editor;
-  const { format, grossPrices, initial, intro, issueDate, kind, language, lastschrift, mandateId, note, paidOn, paidVia, parsed } = editor;
-  const { paymentMethod, propertyRetention, quote, quoteId, references, schluss, serviceFrom, serviceTo, skonto, special } = editor;
+  const { format, grossPrices, groupedNumbering, initial, intro, issueDate, kind, language, lastschrift, mandateId, note, paidOn, paidVia, parsed } = editor;
+  const { delivery, paymentMethod, propertyRetention, quote, quoteId, references, schluss, serviceFrom, serviceTo, skonto, special } = editor;
   const { taxDetails, taxNote, taxTreatment, term, termValid, variant } = editor;
   return {
     contactId: contactId || null,
@@ -135,7 +136,9 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
     intro,
     note,
     propertyRetention: !quote && propertyRetention,
+    groupedNumbering,
     ...references,
+    deliveryAddress: deliveryAddressInput(delivery),
     taxTreatment,
     taxDetails,
     exemptionReason: special ? taxNote : "",

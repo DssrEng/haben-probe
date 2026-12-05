@@ -16,12 +16,14 @@ import {
   habenFirmen,
   LAYOUT_PAKETE_PORT,
   PAYPAL_PORT,
+  EBAY_PORT,
   MIT_DATEN,
   type Projekt,
   portFuer,
   projekteFuerTeil,
   SEVDESK_PORT,
   STRIPE_PORT,
+  VIVID_PORT,
 } from "./e2e/durchlaeufe.ts";
 
 /**
@@ -103,9 +105,17 @@ function webServer(durchlauf?: Durchlauf) {
       // PayPal (#1512) nur im Durchlauf „paypal-abruf“ gegen die nachgebaute API; sonst die echten Hosts, die ohne
       // gespeicherten Zugang nie gefragt werden
       ...(durchlauf === "paypal-abruf" ? { PAYPAL_API_URL: `http://127.0.0.1:${PAYPAL_PORT}` } : {}),
+      ...(durchlauf === "ebay-abruf"
+        ? {
+            EBAY_API_URL: `http://127.0.0.1:${EBAY_PORT}`,
+            EBAY_TOKEN_URL: `http://127.0.0.1:${EBAY_PORT}/token`,
+            EBAY_AUTH_URL: `http://127.0.0.1:${EBAY_PORT}/authorize`,
+          }
+        : {}),
       // Stripe (#1280) nur im Durchlauf „stripe-abruf“ gegen die nachgebaute API; sonst die echte, die ohne gespeicherten
       // Schlüssel nie gefragt wird
       ...(durchlauf === "stripe-abruf" ? { STRIPE_API_URL: `http://127.0.0.1:${STRIPE_PORT}` } : {}),
+      ...(durchlauf === "vivid-abruf" ? { VIVID_API_URL: `http://127.0.0.1:${VIVID_PORT}` } : {}),
       // Amazon (#1947) nur im Durchlauf „amazon-abruf“ gegen die nachgebaute SP-API; sonst die echten Adressen, die ohne gespeicherten Zugang nie gefragt werden
       ...(durchlauf === "amazon-abruf"
         ? { AMAZON_SP_API_URL: `http://127.0.0.1:${AMAZON_PORT}`, AMAZON_LWA_TOKEN_URL: `http://127.0.0.1:${AMAZON_PORT}/auth/o2/token` }
@@ -159,9 +169,11 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[]; grepInv
   },
   "mit-daten-3": {
     testMatch: [
+      "auswahl-blatt.spec.ts",
       "auswahl-dialog.spec.ts",
       "barrierefreiheit.spec.ts",
       "befehlspalette.spec.ts",
+      "belegvorschau.spec.ts",
       "bwa.spec.ts",
       "dateiauswahl.spec.ts",
       "theme-picker.spec.ts",
@@ -210,6 +222,9 @@ export default defineConfig({
     // für drei CI-Teile (TEILE); barrierefreiheit.spec.ts ist allein länger als eine Gruppe und nach Titeln geteilt. Playwright
     // startet „abzug“ (und ohne E2E_ABZUG „ablauf“) auch mit, wenn nur eine dieser Dateien laufen soll
     ...MIT_DATEN.map((name) => ({ name, ...gruppen[name], dependencies: ["abzug"], use: chromium })),
+    // Das Blatt am Handy auch in WebKit, der Engine von Safari am iPhone (Tastatur über visualViewport, Fokus, Top Layer);
+    // mit den Daten aus dem Abzug wie „mit-daten“
+    { name: "handy-webkit", testMatch: "auswahl-blatt.spec.ts", grep: /Handy:/, dependencies: ["abzug"], use: { ...devices["iPhone 13"] } },
     // Durchläufe mit eigenem Server und eigener Datenbank, von Anfang an daneben: die GmbH, weil die Rechtsform ab der
     // ersten Buchung fest ist, die übrigen, damit app.spec.ts kurz bleibt
     ...durchlaeufe.map((durchlauf) => ({

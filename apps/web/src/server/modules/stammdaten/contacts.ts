@@ -21,9 +21,11 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
+import { lieferanschriftenSchema } from "./lieferanschriften.ts";
 import { contactSearchFilter } from "./contact-search.ts";
 import { takeCustomerNumber } from "./customer-numbers.ts";
 import { customerNumberLocked } from "./kundennummer-sperre.ts";
+import { assertLedgerAccountsFree } from "./reserved-ledger-accounts.ts";
 
 function personenkonto(rolle: PersonenkontoRolle) {
   return z.optional(
@@ -90,6 +92,8 @@ export const contactSchema = z.object({
     const problem = skonto ? skontoProblem(skonto, 120) : null;
     if (problem) ctx.addIssue({ code: "custom", message: problem });
   }),
+  /** Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe; fehlt = unverändert */
+  lieferanschriften: z.optional(lieferanschriftenSchema),
   /** Sprache von Rechnungen und Angeboten */
   language: z.enum(["de", "en"]).default("de"),
   /** Rollen; mindestens eine (cleanRoles). Fehlt = Kunde wie bisher */
@@ -322,6 +326,7 @@ export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben 
   // ein reiner Lieferant hat keine Kundennummer (#224)
   // Eine eigene Nummer geht immer über die Sperre der Firmenzeile, damit keine gleichzeitige Vergabe sie doppelt nimmt
   const kundennummer = values.kundennummer || (vergeben && values.isCustomer) ? await takeCustomerNumber(tx, values.kundennummer) : null;
+  await assertLedgerAccountsFree(tx, values, null, personenkontoError);
   const [created] = await samePersonenkonto(tx, () =>
     tx
       .insert(schema.contacts)
@@ -330,6 +335,8 @@ export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben 
   );
   return created!;
 }
+
+const personenkontoError = (message: string, rolle: PersonenkontoRolle) => new ContactError(message, { felder: [`${rolle}Nr`] });
 
 /**
  * Debitor und Kreditor sind eindeutig (Unique-Constraints in contacts). Statt des Fehlers der Datenbank nennt die Meldung
@@ -355,7 +362,13 @@ export async function updateContact(actor: string, id: string, input: ContactInp
   return withActor(actor, async (tx) => {
     const values = clean(input);
     const [current] = await tx
-      .select({ kundennummer: schema.contacts.kundennummer, plz: schema.contacts.plz, land: schema.contacts.land })
+      .select({
+        kundennummer: schema.contacts.kundennummer,
+        plz: schema.contacts.plz,
+        land: schema.contacts.land,
+        debitorNr: schema.contacts.debitorNr,
+        kreditorNr: schema.contacts.kreditorNr,
+      })
       .from(schema.contacts)
       .where(eq(schema.contacts.id, id));
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
@@ -366,6 +379,7 @@ export async function updateContact(actor: string, id: string, input: ContactInp
         `Die Kundennummer ${current.kundennummer} ist gesperrt, weil festgeschriebene Belege im Nummernkreis dieses Kunden sie in der Nummer tragen.`,
       );
     }
+    await assertLedgerAccountsFree(tx, values, current, personenkontoError);
     const [updated] = await samePersonenkonto(tx, () => tx.update(schema.contacts).set(values).where(eq(schema.contacts.id, id)).returning());
     if (!updated) throw new ContactError("Kontakt nicht gefunden.");
     return updated;

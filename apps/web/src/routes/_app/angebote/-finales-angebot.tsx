@@ -1,4 +1,4 @@
-import { formatEuro, TAX_TREATMENTS } from "@haben/core";
+import { finalAbschlaege as abschlaegeOf, formatEuro, TAX_TREATMENTS } from "@haben/core";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -15,13 +15,14 @@ import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { copyQuoteFn, decideQuote, type getQuoteDetail, invoiceFromQuote } from "../../../server/functions/quotes.ts";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { OutcomeStatus } from "../../../components/Status.tsx";
+import { OrderConfirmationsCard } from "./-auftragsbestaetigungen.tsx";
 
 export type Detail = Awaited<ReturnType<typeof getQuoteDetail>>;
 
 export function FinalQuote({ data }: { data: Detail }) {
   const { quote, invoice, billing } = data;
   /** Festgeschriebene, nicht stornierte Abschläge: erst dann ergibt eine Schlussrechnung Sinn */
-  const finalAbschlaege = billing.filter((b) => b.variant === "abschlag" && b.status === "final" && !b.cancelled);
+  const finalAbschlaege = abschlaegeOf(billing);
   const router = useRouter();
   const navigate = useNavigate();
   const decide = useServerFn(decideQuote);
@@ -103,6 +104,8 @@ export function FinalQuote({ data }: { data: Detail }) {
 
           {billing.length > 0 && <BillingCard billing={billing} gross={quote.gross} />}
 
+          {data.orderConfirmations.length > 0 && <OrderConfirmationsCard confirmations={data.orderConfirmations} />}
+
           <FactsCard quote={quote} />
 
           <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable={false} />
@@ -121,7 +124,7 @@ export function FinalQuote({ data }: { data: Detail }) {
 
 /** Rechnungen, die zu dem Angebot gehören, mit der Summe der Abschläge */
 function BillingCard({ billing, gross }: { billing: Detail["billing"]; gross: number }) {
-  const finalAbschlaege = billing.filter((b) => b.variant === "abschlag" && b.status === "final" && !b.cancelled);
+  const finalAbschlaege = abschlaegeOf(billing);
   return (
     <section className="card" aria-labelledby="billing-heading">
       <h2 id="billing-heading">Rechnungen zu diesem Angebot</h2>
@@ -368,6 +371,9 @@ function AnswerCard({
           <a className="btn btn-sm" href={`/api/dokument/lieferschein-angebot/${quote.id}`} target="_blank" rel="noreferrer">
             Lieferschein (PDF)
           </a>
+          <Link className="btn btn-sm" to="/auftragsbestaetigungen/neu" search={{ angebot: quote.id }}>
+            Bestätigung festschreiben
+          </Link>
         </div>
       )}
     </section>

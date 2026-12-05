@@ -57,7 +57,8 @@ function values(raw: RecurringInput) {
   };
 }
 
-export async function listRecurring() {
+/** Vorlagen mit dem Namen des Kunden; mit `id` nur diese */
+export async function listRecurring(id?: string) {
   return db
     .select({
       recurring: schema.recurringInvoices,
@@ -65,6 +66,7 @@ export async function listRecurring() {
     })
     .from(schema.recurringInvoices)
     .innerJoin(schema.contacts, eq(schema.contacts.id, schema.recurringInvoices.contactId))
+    .where(id ? eq(schema.recurringInvoices.id, id) : undefined)
     .orderBy(desc(schema.recurringInvoices.active), asc(schema.recurringInvoices.nextDate));
 }
 
@@ -229,6 +231,7 @@ export function invoiceForDate(
     intro: fillPlaceholders(recurring.intro, reference),
     note: fillPlaceholders(recurring.note, reference),
     propertyRetention: recurring.propertyRetention,
+    groupedNumbering: recurring.groupedNumbering,
     taxTreatment: recurring.taxTreatment,
     exemptionReason: recurring.exemptionReason,
     taxDetails: recurring.taxDetails,

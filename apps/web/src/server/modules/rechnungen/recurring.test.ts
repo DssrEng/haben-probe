@@ -80,6 +80,13 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     expect(rows.map((row) => row.property_retention)).toEqual([true, false]);
   });
 
+  it("übernimmt gegliederte Positionsnummern aus der Vorlage in die Rechnung (#2259)", async () => {
+    const created = await recurring.createRecurring(actor, template({ groupedNumbering: true, nextDate: "2026-09-30", endDate: "2026-09-30" }));
+    expect(created).toMatchObject({ groupedNumbering: true });
+    expect((await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).created).toBe(1);
+    expect((await sql`select grouped_numbering from invoices`).map((row) => row.grouped_numbering)).toEqual([true]);
+  });
+
   it("übernimmt den Text zur Position mit Platzhaltern in die Rechnung", async () => {
     const lines = [{ ...template().lines[0]!, detail: "Leistungszeitraum {zeitraum}\nlaut Wartungsvertrag" }];
     await recurring.createRecurring(actor, template({ lines, nextDate: "2026-09-30", endDate: "2026-09-30" }));
@@ -171,6 +178,16 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     expect(numbers.map((r) => r.number)).toEqual(["2026-001", "2026-002"]);
     const [after] = await sql`select active from recurring_invoices where id = ${created.id}`;
     expect(after?.active).toBe(false);
+  });
+
+  it("schreibt die Rechnung aus einer Vorlage mit einer Position zu 0,00 € fest, die Position bleibt (#2430)", async () => {
+    const lines = [...template().lines, { description: "Anfahrt", quantity: 1000, unit: "Psch." as const, unitPrice: 0, taxRate: 1900 as const }];
+    await recurring.createRecurring(actor, template({ mode: "festschreiben", nextDate: "2026-10-01", lines }));
+    expect(await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand)).toEqual({ created: 1, finalized: 1, mailed: 0, errors: [] });
+    const [row] = await sql`select status, net from invoices`;
+    expect(row).toMatchObject({ status: "final", net: 50_000 });
+    const zeilen = await sql`select description, quantity, unit_price from invoice_lines order by position`;
+    expect(zeilen.at(-1)).toMatchObject({ description: "Anfahrt", quantity: 1000, unit_price: 0 });
   });
 
   it("lässt den Entwurf stehen, wenn das Festschreiben scheitert", async () => {

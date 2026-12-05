@@ -19,6 +19,7 @@ export const FORMAT_NAMEN: Record<StatementFormat, string> = {
   camt053: "CAMT.053",
   enablebanking: "Bankabruf",
   fints: "FinTS-Abruf",
+  vivid: "Vivid-Abruf",
   "accountable-xlsx": "Accountable",
   "paypal-csv": "PayPal",
   "paypal-api": "PayPal (Abruf)",
@@ -26,6 +27,7 @@ export const FORMAT_NAMEN: Record<StatementFormat, string> = {
   "stripe-api": "Stripe (Abruf)",
   "shopify-payments-csv": "Shopify",
   "ebay-csv": "eBay",
+  "ebay-api": "eBay (Abruf)",
   "amazon-settlement": "Amazon",
   "etsy-csv": "Etsy",
   // Bewusst ein anderer Name als beim CSV-Import: Wer von der CSV auf den Abruf wechselt, wechselt die Quelle

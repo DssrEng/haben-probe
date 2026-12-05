@@ -3,7 +3,7 @@ import type { Cents } from "./money.ts";
 import { addDocumentEffects, documentEuer } from "./euer-beleg.ts";
 import { steuerEuerWirkung } from "./steuerzahlung.ts";
 import { darlehenEuerZeile } from "./darlehen.ts";
-import { kategorieAnteil, kategorieArt, type DirektKategorie } from "./direkt-kategorie.ts";
+import { istNichtSteuerbareDirekteinnahme, kategorieAnteil, kategorieArt, type DirektKategorie } from "./direkt-kategorie.ts";
 import { euerErgebnis, type EuerDepreciation, type EuerLineKey, type EuerPayment, type EuerResult, type EuerWithdrawals } from "./euer.ts";
 
 /* Die EÜR aus normalisierten Zahlungen (computeEuer); Typen, Ergebnis und CSV in euer.ts */
@@ -52,7 +52,7 @@ function netGroups(payments: EuerPayment[]): Netted[] {
  * Kleinunternehmer, sonst umsatzsteuerpflichtig
  */
 const direktEinnahmeZeile = (kategorie: DirektKategorie, steuersatz: number, steuerfrei: EuerLineKey): EuerLineKey =>
-  kategorie === "nichtSteuerbar" ? steuerfrei : steuersatz === 0 ? "einnahmenKleinunternehmer" : "einnahmenSteuerpflichtig";
+  istNichtSteuerbareDirekteinnahme(kategorie) ? steuerfrei : steuersatz === 0 ? "einnahmenKleinunternehmer" : "einnahmenSteuerpflichtig";
 
 /** Summen je Zeile, Einnahmen und Ausgaben je Monat und die nicht abziehbaren Beträge, die computeEuer sammelt */
 interface Sammlung {
@@ -204,6 +204,16 @@ export function computeEuer(
         break;
       case "gebuehren":
         s.add("ausgabe:geldverkehr", -p.sum);
+        s.monthlyOut[month]! -= p.sum;
+        break;
+      // Aufwand ohne Vorsteuer, kein Entgelt für eine Leistung; eine Erstattung (Eingang) mindert ihn. Gebühren: Sonstiger
+      // Aufwand, Verzugszinsen: übrige Schuldzinsen (§ 4 Abs. 4a EStG, Zeile 56 der Anleitung zur Anlage EÜR 2025)
+      case "mahngebuehrGezahlt":
+        s.add("ausgabe:sonstiges", -p.sum);
+        s.monthlyOut[month]! -= p.sum;
+        break;
+      case "verzugszinsGezahlt":
+        s.add("schuldzinsen", -p.sum);
         s.monthlyOut[month]! -= p.sum;
         break;
       case "pauschale":

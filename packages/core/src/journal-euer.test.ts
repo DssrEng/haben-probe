@@ -181,9 +181,22 @@ describe.each(KONTENRAHMEN)("EÜR-Zeilen aus dem Journal wie computeEuer (%s)", 
       if (kr === "SKR03") expect(euerZuordnung(kr, "4970")).toBe("ausgabe:geldverkehr");
     });
 
+    it("Konto für Karten-Cashback (#2374): nur mit Herkunft kartenCashback in Zeile 16/12; SKR03-4830 bleibt AfA", () => {
+      expect(euerZuordnung(kr, ACCOUNTS[kr].kartenCashback, "kartenCashback", false)).toBe("einnahmenSteuerfrei");
+      expect(euerZuordnung(kr, ACCOUNTS[kr].kartenCashback, "kartenCashback", true)).toBe("einnahmenKleinunternehmer");
+      expect(euerZuordnung(kr, ACCOUNTS[kr].kartenCashback, "sonst", false)).toBeNull();
+      expect(euerZuordnung(kr, ACCOUNTS[kr].kartenCashback, "sonst", true)).toBeNull();
+      if (kr === "SKR03") expect(euerZuordnung(kr, "4830")).toBe("afa");
+    });
+
     it.each([
       ["gebuehren", -1_234],
       ["mahnerloes", 500],
+      // An Lieferanten gezahlt (#610): Aufwand ohne Vorsteuer, eine Erstattung mindert ihn
+      ["mahngebuehrGezahlt", -300],
+      ["mahngebuehrGezahlt", 300],
+      ["verzugszinsGezahlt", -1_875],
+      ["verzugszinsGezahlt", 1_875],
       ["zinsertrag", 321],
       ["ustVorauszahlung", -123_456],
       ["ustVorauszahlung", 50_000],
@@ -291,5 +304,21 @@ describe.each(KONTENRAHMEN)("EÜR-Zeilen aus dem Journal wie computeEuer (%s)", 
     for (const account of [a.bank, a.kasse, a.forderungen, a.verbindlichkeiten, a.privatentnahmen, a.privateinlagen, a.ustRc, a.vorsteuerRc])
       expect(euerZuordnung(kr, account), account).toBeNull();
     for (const account of [...Object.values(a.ustIge), ...Object.values(a.vorsteuerIge)]) expect(euerZuordnung(kr, account), account).toBeNull();
+  });
+});
+
+// #1934: Die selbst geschuldete Steuer einer Bauleistung im Inland wirkt in der EÜR wie bei der Drittland-Leistung (SELBST_GESCHULDET);
+// ohne RC13bInland stünde sie bei einem Kleinunternehmer doppelt als Ausgabe
+describe.each(["SKR03", "SKR04"] as const)("EÜR: § 13b Bauleistung im Inland (%s)", (kr) => {
+  it.each([
+    [true, 0],
+    [false, 0],
+    [true, 40],
+    [false, 40],
+  ] as const)("wirkt wie die Drittland-Leistung (Vorsteuerabzug %s, privat %i %%)", (abzug, privat) => {
+    const t = { net: 50_000, tax: 9_500, gross: 50_000, taxes: [{ rate: 1900, base: 50_000, tax: 9_500 }] };
+    const bau = documentPosting(t, "fremdleistung", kr, "einzelunternehmen", "bank", abzug, undefined, privat, "bau");
+    const drittland = documentPosting(t, "fremdleistung", kr, "einzelunternehmen", "bank", abzug, undefined, privat, "drittland");
+    expect(euerAusZeilen(kr, bau)).toEqual(euerAusZeilen(kr, drittland));
   });
 });

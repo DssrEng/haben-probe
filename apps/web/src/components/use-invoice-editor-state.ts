@@ -7,6 +7,7 @@ import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
 import { type LineState, linesInLanguage, toLineState } from "../lib/editor-lines.ts";
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
 import type { ArticlePrefill } from "./ArticleForm.tsx";
+import { deliveryValues } from "./DeliveryAddressFields.tsx";
 import { orderReferenceValues } from "./OrderReferenceFields.tsx";
 import { toPlanRows } from "./PaymentPlanFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
@@ -29,7 +30,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   /** Rechnung oder Angebot, an dem Kunde und Steuer noch frei wählbar sind */
   const editable = kind === "rechnung" || quote;
 
-  const kopf = useKopfFelder(initial);
+  const kopf = useKopfFelder(initial, props.contacts);
   const steuer = useSteuerFelder(initial);
   const zahlung = useZahlungFelder(initial);
   const { setLines } = zahlung;
@@ -72,6 +73,13 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     setDirty(true);
   }
 
+  // Gegliederte Positionsnummern 1, 2.1, 2.2 (#2259), bei Rechnung und Angebot
+  const [groupedNumbering, setGroupedNumberingState] = useState(initial.groupedNumbering ?? false);
+  function setGroupedNumbering(on: boolean) {
+    setGroupedNumberingState(on);
+    setDirty(true);
+  }
+
   return {
     ...editorProps(props),
     ...kopf,
@@ -104,6 +112,8 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     updateLine,
     arbeitskostenAusweisen,
     setArbeitskostenAusweisen,
+    groupedNumbering,
+    setGroupedNumbering,
   };
 }
 
@@ -179,7 +189,7 @@ function editorProps({
 }
 
 /** Kunde, Daten, Format, Texte und Bezüge; dazu die Dialoge „Neuer Kunde“ und „Neuer Artikel“ */
-function useKopfFelder(initial: InvoiceEditorProps["initial"]) {
+function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: InvoiceEditorProps["contacts"]) {
   const [contactId, setContactId] = useState(initial.contactId ?? "");
   const [contactPersonId, setContactPersonId] = useState(initial.contactPersonId ?? "");
   /** Zahlungskonto (#1887); leer = Standard aus den Firmendaten */
@@ -196,6 +206,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"]) {
   const [format, setFormat] = useState(initial.format);
   const [intro, setIntro] = useState(initial.intro ?? "");
   const [references, setReferences] = useState(() => orderReferenceValues(initial));
+  // Gleicht die Kopie am Beleg einer gespeicherten des Kunden, steht „Gespeicherte“ (#913)
+  const [delivery, setDelivery] = useState(() => deliveryValues(initial.deliveryAddress, contacts.find((c) => c.id === initial.contactId)?.lieferanschriften));
   const [note, setNote] = useState(initial.note);
   const [propertyRetention, setPropertyRetention] = useState(initial.propertyRetention ?? false);
   return {
@@ -225,6 +237,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"]) {
     setIntro,
     references,
     setReferences,
+    delivery,
+    setDelivery,
     note,
     setNote,
     propertyRetention,
