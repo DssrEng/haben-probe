@@ -45,4 +45,13 @@ describe("GbR", () => {
       null,
     ]);
   });
+
+  // DATEV SKR04 2200 und 2230 Sonderausgaben, 2250 Zuwendungen, Spenden (ACCOUNTS.SKR04.spenden), 2280 außergewöhnliche
+  // Belastungen (legacy-kontoart.ts), 2300 Grundstücksaufwand, 2350 Grundstücksertrag; in SKR03 1820 bis 1870
+  it("zählt SKR04 2200 bis 2399 wie SKR03 1820 bis 1879 als Entnahme", () => {
+    const skr03 = ["1820", "1830", "1840", "1850", "1860", "1870"].map((konto) => privatSeite("SKR03", konto));
+    const skr04 = ["2200", "2230", "2250", "2280", "2300", "2350"].map((konto) => privatSeite("SKR04", konto));
+    expect(skr03).toEqual(Array(6).fill("entnahme"));
+    expect(skr04).toEqual(skr03);
+  });
 });

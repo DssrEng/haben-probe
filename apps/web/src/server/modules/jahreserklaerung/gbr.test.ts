@@ -1,8 +1,10 @@
+import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 const actor = "test-user";
+const text = (bytes: Uint8Array | undefined) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
 
 describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", () => {
   let sql: postgres.Sql;
@@ -117,6 +119,29 @@ describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", ()
     });
   }
 
+  // DATEV „Zuwendungen, Spenden“: SKR03 1840, SKR04 2250 (ACCOUNTS[kr].spenden); beide sind Privatkonten
+  for (const [kontenrahmen, versteuerung, spende, einlage] of [
+    ["SKR03", "ist", "1840", "1890"],
+    ["SKR04", "soll", "2250", "2180"],
+  ] as const) {
+    it(`zählt die Spende als Entnahme wie die Gegenbuchung als Einlage (${kontenrahmen} ${spende})`, async () => {
+      await firma(kontenrahmen, versteuerung);
+      await buchhaltung.createManualEntry(
+        actor,
+        {
+          date: "2025-05-10",
+          description: "Spende, privat bezahlt",
+          lines: [
+            { account: spende, debit: 5_000, credit: 0 },
+            { account: einlage, debit: 0, credit: 5_000 },
+          ],
+        },
+        "2026-01-15",
+      );
+      expect((await jahreserklaerung.gbrReport(2025, 0)).ohneZuordnung).toEqual({ einlagen: 5_000, entnahmen: 5_000 });
+    });
+  }
+
   it("lehnt Pauschalen und den Vermerk der Einkommensteuererklärung ab und bucht nichts", async () => {
     await firma("SKR04", "soll");
     await expect(buchhaltung.createPauschale(actor, { art: "homeoffice", month: "2025-09", tage: 5 }, "2026-01-15")).rejects.toThrow(
@@ -181,4 +206,48 @@ describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", ()
     expect(await jahreserklaerung.gbrReport(2025, 900)).toMatchObject({ gewichtSumme: 0, rows: [{ gewinnanteil: null }, { gewinnanteil: null }] });
     await expect(archiv.feststellungCsv(2025)).rejects.toThrow(/Verteilungsschlüssel/);
   });
+
+  it("nimmt einen ausgeschiedenen Gesellschafter beim erneuten Speichern aus dem Verteilungsschlüssel", async () => {
+    await firma("SKR03", "ist");
+    await stammdaten.saveGbrPartner(actor, { number: 3, name: "Testperson C" });
+    await stammdaten.saveGbrShares(actor, 2025, [
+      { partnerNumber: 1, weight: 1 },
+      { partnerNumber: 2, weight: 1 },
+    ]);
+    await stammdaten.saveGbrShares(actor, 2025, [
+      { partnerNumber: 1, weight: 3 },
+      { partnerNumber: 3, weight: 1 },
+    ]);
+    const report = await jahreserklaerung.gbrReport(2025, 40_000);
+    expect(report.gewichtSumme).toBe(4);
+    expect(report.rows.map((r) => [r.number, r.gewinnanteil])).toEqual([
+      [1, 30_000],
+      [2, null],
+      [3, 10_000],
+    ]);
+  });
+
+  it("legt die Feststellung und die Beteiligtennummer der Buchung ins Jahresarchiv", async () => {
+    await firma("SKR04", "soll");
+    await stammdaten.saveGbrShares(actor, 2025, [
+      { partnerNumber: 1, weight: 2 },
+      { partnerNumber: 2, weight: 1 },
+    ]);
+    await bank.createCashEntry(actor, { kind: "einlage", date: "2025-03-03", amount: 12_345, partnerNumber: 2 }, "2026-01-15");
+    expect(await archiv.exportYears(new Date("2026-01-15T10:00:00Z"))).toContain(2025);
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of archiv.exportYear(2025, new Date("2026-01-15T10:00:00Z"))) chunks.push(chunk);
+    const files = unzipSync(Buffer.concat(chunks));
+    const feststellung = text(files["steuer/feststellung.csv"]).split("\r\n").filter(Boolean);
+    expect(feststellung[0]).toContain("Beteiligtennummer");
+    expect(feststellung.find((z) => z.includes("Testperson B"))).toContain("123,45");
+    const journal = text(files["buchungen/journal.csv"]).split("\r\n").filter(Boolean);
+    const header = journal[0]!.split(";");
+    const spalte = header.findIndex((h) => h.includes("Beteiligtennummer"));
+    expect(spalte).toBeGreaterThan(-1);
+    expect(journal.slice(1).map((z) => z.split(";")[spalte])).toContain("2");
+    const kasse = text(files["kasse/kassenbuch.csv"]).split("\r\n").filter(Boolean);
+    expect(kasse[0]).toContain('"Beteiligtennummer";"Gesellschafter"');
+    expect(kasse.find((z) => z.includes("123,45"))).toMatch(/;2;"Testperson B"$/);
+  }, 60_000);
 });
