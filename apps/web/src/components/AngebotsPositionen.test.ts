@@ -15,13 +15,13 @@ describe("Angebotssumme", () => {
     const summe = text({ betrag: 101_200, brutto: false, ohne: false });
     expect(summe).toContain("Angebotssumme (netto)");
     expect(summe).toContain("1.012,00 €");
-    expect(summe).not.toContain("Ohne optionale");
+    expect(summe).not.toContain("zählen nicht mit");
   });
 
   it("nennt brutto, mit optionalen Positionen oder Alternativen den Hinweis", () => {
     const summe = text({ betrag: 90_000, brutto: true, ohne: true });
     expect(summe).toContain("Angebotssumme (brutto)");
     expect(summe).toContain("900,00 €");
-    expect(summe).toContain("Ohne optionale Positionen und Alternativen");
+    expect(summe).toContain("Optionale Positionen und Alternativen zählen nicht mit");
   });
 });

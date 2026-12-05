@@ -169,7 +169,7 @@ export function Angebotssumme({ betrag, brutto, ohne }: { betrag: number; brutto
     <div className="angebotssumme">
       <span className="angebotssumme-name">Angebotssumme ({brutto ? "brutto" : "netto"})</span>
       <strong className="num">{formatEuro(betrag)}</strong>
-      {ohne && <span className="angebotssumme-hinweis small muted">Ohne optionale Positionen und Alternativen</span>}
+      {ohne && <span className="angebotssumme-hinweis small muted">Optionale Positionen und Alternativen zählen nicht mit</span>}
     </div>
   );
 }

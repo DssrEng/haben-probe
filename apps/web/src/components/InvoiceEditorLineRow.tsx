@@ -40,8 +40,10 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
   const { editor, line, index, nummer, alone, griff } = props;
   const { editable, quote, updateLine } = editor;
   const { meldung, zelle } = zellenFehler(editor, line);
-  // Leere Beschreibung und leerer Rabatt stehen als Knopf da (#358); einmal geöffnet, bleibt das Feld, auch wieder geleert
+  // Leere Beschreibung und leerer Rabatt stehen als Knopf da (#358). Einmal gezeigt, bleibt das Feld, auch wieder geleert:
+  // Jede Eingabe hält es offen, sonst verschwände ein vorbelegtes Feld (Artikel, gespeicherter Entwurf) unter dem Fokus
   const [offen, setOffen] = useState<Offen>({ beschreibung: false, rabatt: false });
+  const oeffnen = (feld: keyof Offen) => setOffen((o) => (o[feld] ? o : { ...o, [feld]: true }));
   const zeigt: Offen = { beschreibung: line.detail !== "" || offen.beschreibung, rabatt: line.discount !== "" || offen.rabatt };
   return (
     <div className={quote && line.kind ? `line-row with-discount line-${line.kind}` : "line-row with-discount"} data-line-key={line.key}>
@@ -58,12 +60,15 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
             maxLength={LINE_DETAIL_MAX}
             // Nur nach „Beschreibung ergänzen“: Das Feld erscheint dann erst und bekäme sonst keinen Fokus
             autoFocus={offen.beschreibung && line.detail === ""}
-            onChange={(e) => updateLine(line.key, { detail: e.target.value })}
+            onChange={(e) => {
+              oeffnen("beschreibung");
+              updateLine(line.key, { detail: e.target.value });
+            }}
           />
         )}
-        {editable && <LineErgaenzen nummer={nummer} zeigt={zeigt} oeffnen={(feld) => setOffen({ ...offen, [feld]: true })} />}
+        {editable && <LineErgaenzen nummer={nummer} zeigt={zeigt} oeffnen={oeffnen} />}
       </div>
-      <LineZahlen {...props} zelle={zelle} rabatt={zeigt.rabatt} rabattFokus={offen.rabatt && line.discount === ""} />
+      <LineZahlen {...props} zelle={zelle} rabatt={zeigt.rabatt} rabattFokus={offen.rabatt && line.discount === ""} rabattOffen={() => oeffnen("rabatt")} />
       {line.hidePrice && <LineHiddenPrice quote={quote} alone={alone} />}
       {nullPosition(editor.parsed[index]!) && <NullHinweis lineKey={line.key} />}
       <PositionsMeldungen meldung={meldung} lineKey={line.key} />
@@ -110,8 +115,9 @@ function LineZahlen(props: {
   zelle: ReturnType<typeof zellenFehler>["zelle"];
   rabatt: boolean;
   rabattFokus: boolean;
+  rabattOffen: () => void;
 }) {
-  const { editor, line, index, nummer, zelle, rabatt, rabattFokus } = props;
+  const { editor, line, index, nummer, zelle, rabatt, rabattFokus, rabattOffen } = props;
   const { amountLabel, grossPrices, markTouched, parsed, quote, special, units, updateLine } = editor;
   const p = parsed[index]!;
   return (
@@ -139,7 +145,7 @@ function LineZahlen(props: {
         <input
           className="num"
           inputMode="decimal"
-          aria-label={`Einzelpreis Position ${nummer} in Euro`}
+          aria-label={`${einzelpreisKopf(grossPrices)} Position ${nummer} in Euro`}
           value={line.unitPrice}
           placeholder="0,00"
           onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })}
@@ -170,7 +176,10 @@ function LineZahlen(props: {
             autoFocus={rabattFokus}
             aria-label={`Rabatt Position ${nummer}, Prozent oder Betrag`}
             {...zelle("rabatt")}
-            onChange={(e) => updateLine(line.key, { discount: e.target.value })}
+            onChange={(e) => {
+              rabattOffen();
+              updateLine(line.key, { discount: e.target.value });
+            }}
             onBlur={() => markTouched(line.key)}
           />
         </LineCell>
