@@ -457,7 +457,7 @@ Gebucht wird ein gelernter Vorschlag wie jeder andere erst mit **Buchen** oder, 
 
 ### Direkt buchen
 
-Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen** („Bankumsatz einer Buchungsart zuordnen, ohne einen separaten Beleg anzulegen“; bis Version 0.6 hieß die Schaltfläche „Ohne Rechnung buchen“), wählst unter **Buchen als** die Art und klickst **Buchen**. Die Arten stehen in Gruppen: Einnahme oder Ausgabe, Steuern und Finanzamt, Personal, Eigenes Geld, Bank und Darlehen. Was dein Konto oder deine Rechtsform nicht anbietet, fehlt; eine Gruppe ohne Arten entfällt.
+Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen** („Bankumsatz einer Buchungsart zuordnen, ohne einen separaten Beleg anzulegen“; bis Version 0.6 hieß die Schaltfläche „Ohne Rechnung buchen“), wählst unter **Buchen als** die Art und klickst **Buchen**. Die Arten stehen in Gruppen: Einnahme oder Ausgabe, Steuern und Finanzamt, Personal, Eigenes Geld, Bank und Darlehen. Eine Gruppe ohne Arten entfällt, auf einem privaten Konto etwa „Eigenes Geld“.
 
 | Auswahl | Gegenkonto SKR03 | Gegenkonto SKR04 |
 | --- | --- | --- |
