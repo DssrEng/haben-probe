@@ -24,6 +24,7 @@ export const KIND_LABEL = {
   mahnerloes: "Mahngebühren und Zinsen",
   mahngebuehrGezahlt: "Mahngebühren an Lieferanten",
   verzugszinsGezahlt: "Verzugszinsen an Lieferanten",
+  kundenueberzahlung: "Kundenüberzahlung",
   kursdifferenz: "Kursdifferenz",
   kapest: "Kapitalertragsteuer",
   lohn: "Lohn/Gehalt",
