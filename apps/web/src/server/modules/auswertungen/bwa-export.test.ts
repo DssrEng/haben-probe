@@ -224,6 +224,37 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     expect(zeileVon(e, "ustZahlung")).toBeUndefined();
   }, 60_000);
 
+  it("Einzelunternehmen: Beleg mit Teilabzug der Vorsteuer, per Bank bezahlt: Vorsteuer und Kosten mit Konto aus dem Journal (SKR03, ist)", async () => {
+    await reset("ist", "SKR03", "einzelunternehmen");
+    docSeq++;
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, 8, 7]), filename: `t${docSeq}.jpg` });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Rechenzentrum Süd",
+      supplierUstId: "",
+      invoiceNumber: `T${docSeq}`,
+      documentDate: "2026-03-05",
+      dueDate: null,
+      category: "edv",
+      payment: "bank",
+      note: "",
+      vorsteuerAnteil: 5_000,
+      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      privateShare: 0,
+      reverseCharge: null,
+    });
+    await documents.bookDocument(actor, id);
+    await bank.importStatement(actor, { bytes: dkbCsv([umsatz("10.03.26", "Rechnung T", "-119,00")]), filename: "teilabzug.csv" }, null);
+    const [tx] = await sql<{ id: string }[]>`select id from bank_transactions`;
+    await bank.allocate(actor, { kind: "document", documentId: id, transactionId: tx!.id, amount: -11_900 });
+    const e = await bwaExport.bwaExport({ zeitraum: maerz, vergleich: "keiner", leer: false }, "2026-04-03");
+    const a = ACCOUNTS.SKR03;
+    const vorsteuer = await sql<{ account: string; betrag: number }[]>`select account, sum(debit - credit)::int as betrag from journal_lines
+      where account = ${a.vorsteuer[1900]} group by account`;
+    expect(vorsteuer[0]?.betrag).toBe(950);
+    expect(zeileVon(e, "vorsteuer").posten).toEqual([{ konto: a.vorsteuer[1900], bezeichnung: expect.any(String), betrag: 950 }]);
+    for (const p of zeileVon(e, form43Zeile("SKR03", "ausgabe:edv")).posten) expect(p.konto).not.toBeNull();
+  }, 60_000);
+
   for (const [kontenrahmen, versteuerung] of [
     ["SKR03", "soll"],
     ["SKR04", "ist"],
