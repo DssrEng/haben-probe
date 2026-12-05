@@ -11,6 +11,7 @@ import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
 import { underSendLock } from "../elster/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { AnnualError, annualOverview } from "./annual.ts";
+import { feststellungFestschreiben } from "./gbr.ts";
 import { gerechneteZahlen } from "./gerechnete-zahlen.ts";
 
 /*
@@ -232,6 +233,8 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
     const gerechnet = mitBetrag(form) ? { gerechnet: await gerechneteZahlen(form, year) } : {};
 
     return withActor(actor, async (tx) => {
+      // GbR: Die Anlage EÜR gehört zur Feststellung; ihr Schlüssel wird festgeschrieben und sie liegt am Vermerk (#639)
+      const feststellung = form === "euer" && pruefung ? await feststellungFestschreiben(tx, year, pruefung.berechnet) : {};
       const [row] = await tx
         .insert(schema.annualSubmissions)
         .values({
@@ -248,6 +251,7 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
             ...(pruefung && abweichung !== 0 ? { berechnet: pruefung.berechnet, abweichung, abweichungBestaetigt: true } : {}),
             ...zehnTage,
             ...gerechnet,
+            ...feststellung,
           },
           filedOn: data.filedOn,
           note: data.note,

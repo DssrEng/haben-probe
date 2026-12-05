@@ -63,6 +63,20 @@ export async function saveGbrShares(actor: string, year: number, input: z.input<
   });
 }
 
+/**
+ * Mit dem Vermerk der Anlage EÜR (#639): Ist für das Jahr kein Schlüssel gespeichert, gelten gleiche Teile
+ * (§ 709 Abs. 3 Satz 3 BGB) für alle erfassten Gesellschafter, und so wird er gespeichert. Ein später erfasster
+ * Gesellschafter ändert die Feststellung des Jahres dann nicht mehr. Unter derselben Sperre wie saveGbrShares.
+ */
+export async function gleicheTeileFestschreiben(tx: Tx, year: number): Promise<void> {
+  const s = schema.gbrShares;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.gbr_shares'), ${year})`);
+  if ((await tx.select({ n: s.partnerNumber }).from(s).where(eq(s.year, year)).limit(1)).length > 0) return;
+  const partner = await listGbrPartners(tx);
+  if (partner.length < 2) return;
+  await tx.insert(s).values(partner.map((p) => ({ year, partnerNumber: p.number, weight: 1 })));
+}
+
 /** Geldbewegungen in der GbR benötigen eine explizite Person, bei anderen Rechtsformen ist das Feld unzulässig. */
 export async function gbrPartnerForPosting(tx: Tx, isGbrMovement: boolean, number: number | undefined): Promise<number | null> {
   if (!isGbrMovement) {

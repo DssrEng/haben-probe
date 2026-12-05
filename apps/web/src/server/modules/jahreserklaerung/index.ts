@@ -34,4 +34,4 @@ export {
   beschlussUnterschrift,
   beschlussDatei,
 } from "./gesellschafterbeschluss.ts";
-export { gbrReport } from "./gbr.ts";
+export { abgegebeneFeststellung, gbrFeststellung, gbrReport, type GbrReport } from "./gbr.ts";

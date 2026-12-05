@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
-import { euerYear, gbrReport } from "../jahreserklaerung/index.ts";
+import { abgegebeneFeststellung, euerYear, gbrReport } from "../jahreserklaerung/index.ts";
 import { procedureMarkdown } from "../verfahrensdoku/index.ts";
 import { mitIndexXml } from "./beschreibung.ts";
 import { csv } from "./csv.ts";
@@ -98,9 +98,10 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
   yield* bookingFiles(year, company?.rechtsform === "gbr");
   const accounts = yield* bankFiles(year, invoiceNumbers, documentPaths);
   yield* vatFiles(year, problems);
-  // GbR: Gewinnanteile, Einlagen und Entnahmen je Gesellschafter für die Feststellung (#639)
+  // GbR: Gewinnanteile, Einlagen und Entnahmen je Gesellschafter für die Feststellung (#639), nach dem Vermerk der
+  // Anlage EÜR so, wie sie abgegeben wurde
   if (company?.rechtsform === "gbr") {
-    const report = await gbrReport(year, (await euerYear(year)).gewinn);
+    const report = (await abgegebeneFeststellung(year))?.feststellung ?? (await gbrReport(year, (await euerYear(year)).gewinn));
     if (report.gewichtSumme > 0) yield { path: "steuer/feststellung.csv", content: gbrReportCsv(report), compress: true };
   }
 

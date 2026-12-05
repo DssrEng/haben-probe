@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   AnnualError,
   annualOverview,
-  gbrReport,
+  gbrFeststellung,
   kapgErklaerungen,
   meinElsterWerte,
   submitAnnual,
@@ -66,7 +66,7 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
     return {
       ...overview,
       kapg,
-      gbr: gbr ? await gbrReport(year, overview.euer.gewinn) : null,
+      gbr: gbr ? await gbrFeststellung(year, overview.euer.gewinn) : null,
       euerRows: {
         einnahmen: euerRows(overview.euer.figures, EUER_EINNAHMEN),
         ausgaben: euerRows(overview.euer.figures, EUER_AUSGABEN),

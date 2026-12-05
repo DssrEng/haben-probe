@@ -7,6 +7,7 @@ import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { ScrollTable } from "../../../components/ScrollTable.tsx";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
 import { saveBase64File } from "../../../lib/download.ts";
+import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getGbrReportCsv, saveGbrPartnerFn, saveGbrSharesFn } from "../../../server/functions/gbr.ts";
 
@@ -15,8 +16,6 @@ type Report = NonNullable<Data["gbr"]>;
 export function GbrSection({ report }: { report: Report }) {
   const downloaden = useServerFn(getGbrReportCsv);
   const { run, notice, busy } = useAction();
-  const rows = report.rows.filter((row) => row.gewicht !== null || row.einlagen !== 0 || row.entnahmen !== 0);
-  const { einlagen, entnahmen } = report.ohneZuordnung;
   return (
     <section className="card jump-target" id="feststellung" aria-labelledby="feststellung-heading">
       <div className="actions" style={{ justifyContent: "space-between" }}>
@@ -45,59 +44,92 @@ export function GbrSection({ report }: { report: Report }) {
       <p style={{ margin: 0 }}>
         Ergebnis laut Anlage EÜR <strong className="num">{formatEuro(report.gewinn)}</strong>
       </p>
+      {report.abgegeben && <Abgegeben filedOn={report.abgegeben.filedOn} abweichungen={report.abweichungen} />}
       {report.gewichtSumme === 0 && (
         <p className="small muted" style={{ margin: 0 }}>
-          Erfasse mindestens zwei Gesellschafter und ihren Verteilungsschlüssel für dieses Jahr.
+          Erfasse mindestens zwei Gesellschafter und ihren Verteilungsschlüssel für dieses Jahr. Ohne eigenen Schlüssel schreibt der Vermerk der Anlage EÜR
+          gleiche Teile fest.
         </p>
       )}
-      {(rows.length > 0 || einlagen !== 0 || entnahmen !== 0) && (
-        <ScrollTable className="report-table">
-          <thead>
-            <tr>
-              <th scope="col">Nr.</th>
-              <th scope="col">Gesellschafter</th>
-              <th scope="col" className="num">
-                Anteil
-              </th>
-              <th scope="col" className="num">
-                Gewinnanteil
-              </th>
-              <th scope="col" className="num">
-                Einlagen
-              </th>
-              <th scope="col" className="num">
-                Entnahmen
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((p) => (
-              <tr key={p.number}>
-                <td>{p.number}</td>
-                <th scope="row">{p.name}</th>
-                <td className="num">{p.gewicht === null ? "–" : `${p.gewicht}/${report.gewichtSumme}`}</td>
-                <td className="num">{p.gewinnanteil === null ? "–" : formatEuro(p.gewinnanteil)}</td>
-                <td className="num">{formatEuro(p.einlagen)}</td>
-                <td className="num">{formatEuro(p.entnahmen)}</td>
-              </tr>
-            ))}
-            {(einlagen !== 0 || entnahmen !== 0) && (
-              <tr>
-                <td>–</td>
-                <th scope="row">Ohne Zuordnung</th>
-                <td>–</td>
-                <td>–</td>
-                <td className="num">{formatEuro(einlagen)}</td>
-                <td className="num">{formatEuro(entnahmen)}</td>
-              </tr>
-            )}
-          </tbody>
-        </ScrollTable>
-      )}
+      <Anteile report={report} />
       <NoticeBanner notice={notice} />
       <PartnerForm />
       {report.rows.length >= 2 && <SharesForm report={report} />}
     </section>
+  );
+}
+
+/** Anteile, Einlagen und Entnahmen je Gesellschafter mit Anteil oder Bewegung, dazu die Bewegungen ohne Gesellschafter */
+function Anteile({ report }: { report: Report }) {
+  const rows = report.rows.filter((row) => row.gewicht !== null || row.einlagen !== 0 || row.entnahmen !== 0);
+  const { einlagen, entnahmen } = report.ohneZuordnung;
+  if (rows.length === 0 && einlagen === 0 && entnahmen === 0) return null;
+  return (
+    <ScrollTable className="report-table">
+      <thead>
+        <tr>
+          <th scope="col">Nr.</th>
+          <th scope="col">Gesellschafter</th>
+          <th scope="col" className="num">
+            Anteil
+          </th>
+          <th scope="col" className="num">
+            Gewinnanteil
+          </th>
+          <th scope="col" className="num">
+            Einlagen
+          </th>
+          <th scope="col" className="num">
+            Entnahmen
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((p) => (
+          <tr key={p.number}>
+            <td>{p.number}</td>
+            <th scope="row">{p.name}</th>
+            <td className="num">{p.gewicht === null ? "–" : `${p.gewicht}/${report.gewichtSumme}`}</td>
+            <td className="num">{p.gewinnanteil === null ? "–" : formatEuro(p.gewinnanteil)}</td>
+            <td className="num">{formatEuro(p.einlagen)}</td>
+            <td className="num">{formatEuro(p.entnahmen)}</td>
+          </tr>
+        ))}
+        {(einlagen !== 0 || entnahmen !== 0) && (
+          <tr>
+            <td>–</td>
+            <th scope="row">Ohne Zuordnung</th>
+            <td className="num">–</td>
+            <td className="num">–</td>
+            <td className="num">{formatEuro(einlagen)}</td>
+            <td className="num">{formatEuro(entnahmen)}</td>
+          </tr>
+        )}
+      </tbody>
+    </ScrollTable>
+  );
+}
+
+/** Die Feststellung liegt am Vermerk der Anlage EÜR (#639); was seitdem anders ist, steht hier, gesperrt wird nichts */
+function Abgegeben({ filedOn, abweichungen }: { filedOn: string; abweichungen: string[] }) {
+  const vermerk = `Vermerk der Anlage EÜR vom ${formatDate(filedOn)}`;
+  if (abweichungen.length === 0)
+    return (
+      <p className="small muted" style={{ margin: 0 }}>
+        Festgehalten mit dem {vermerk}.
+      </p>
+    );
+  return (
+    <div className="banner banner-warn" role="status">
+      <div className="stack" style={{ gap: 4 }}>
+        <p style={{ margin: 0 }}>Seit dem {vermerk} anders als abgegeben. Stimmt der neue Stand, berichtige die Feststellungserklärung beim Finanzamt.</p>
+        <ul className="banner-list">
+          {abweichungen.map((zeile) => (
+            <li key={zeile}>{zeile}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
 
