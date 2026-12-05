@@ -27,6 +27,31 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
     await partner.getByRole("button", { name: "Gesellschafter speichern" }).click();
     await expect(partner.getByText("Gesellschafter gespeichert.")).toBeVisible();
   }
+  // Erst wenn die Seite beide Gesellschafter kennt (das Feld des Schlüssels trägt ihren Namen), ist Nummer 2 vergeben;
+  // die Meldung „gespeichert“ steht vom ersten Speichern noch da
+  const schluesselFeld = (name: string) => page.getByLabel(`Verhältniszahl für 2 · ${name}`, { exact: true });
+  await expect(schluesselFeld("Testperson B")).toHaveCount(1);
+  // Eine vergebene Nummer fragt vor dem Umbenennen nach, auch mit Enter (#639)
+  await partner.getByLabel("Beteiligtennummer").fill("2");
+  await partner.getByLabel("Name").fill("Testperson C");
+  await partner.getByLabel("Name").press("Enter");
+  const rueckfrage = page.getByRole("dialog", { name: "Gesellschafter 2 umbenennen?" });
+  await expect(rueckfrage).toContainText("Testperson B");
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(rueckfrage).toHaveCount(0);
+  await expect(partner.getByLabel("Name")).toHaveValue("Testperson C");
+  await expect(schluesselFeld("Testperson B")).toHaveCount(1);
+  for (const [bisher, neu] of [
+    ["Testperson B", "Testperson C"],
+    ["Testperson C", "Testperson B"],
+  ] as const) {
+    await partner.getByLabel("Beteiligtennummer").fill("2");
+    await partner.getByLabel("Name").fill(neu);
+    await partner.getByRole("button", { name: "Gesellschafter speichern" }).click();
+    await expect(rueckfrage).toContainText(bisher);
+    await rueckfrage.getByRole("button", { name: "Umbenennen" }).click();
+    await expect(schluesselFeld(neu)).toHaveCount(1);
+  }
   await page.getByText(`Verteilungsschlüssel ${year}`, { exact: true }).click();
   await page.getByLabel(/Verhältniszahl für 1/).fill("1");
   await page.getByLabel(/Verhältniszahl für 2/).fill("2");

@@ -194,6 +194,20 @@ describe.skipIf(!testDatabaseUrl)("GbR-Feststellung und Einlagen (Postgres)", ()
     expect(log).toEqual([{ actor, vorher: "1", nachher: "2" }]);
   });
 
+  // #639, Punkt 3 von enricofranke: Speichern auf eine vergebene Nummer ersetzt sonst still einen Gesellschafter
+  it("benennt einen Gesellschafter unter vergebener Nummer nur mit ausdrücklicher Bestätigung um", async () => {
+    await firma("SKR03", "ist");
+    const namen = () => sql`select id::int as nummer, name from gbr_partners order by id`;
+    await expect(stammdaten.saveGbrPartner(actor, { number: 2, name: "Neue Person" })).rejects.toThrow(/Nummer 2 gehört schon Testperson B/);
+    await stammdaten.saveGbrPartner(actor, { number: 2, name: "Testperson B" });
+    expect(await namen()).toEqual([
+      { nummer: 1, name: "Testperson A" },
+      { nummer: 2, name: "Testperson B" },
+    ]);
+    await stammdaten.saveGbrPartner(actor, { number: 2, name: "Testperson B, geb. Muster", umbenennen: true });
+    expect((await namen())[1]).toEqual({ nummer: 2, name: "Testperson B, geb. Muster" });
+  });
+
   it("lässt keine unbekannten Partner oder unvollständige Verteilung speichern", async () => {
     await firma("SKR03", "ist");
     await expect(stammdaten.saveGbrShares(actor, 2025, [{ partnerNumber: 1, weight: 1 }])).rejects.toThrow();

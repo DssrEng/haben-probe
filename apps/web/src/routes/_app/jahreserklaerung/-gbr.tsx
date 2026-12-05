@@ -1,7 +1,8 @@
 import { formatEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import type { FormEvent } from "react";
+import { type FormEvent, useState } from "react";
+import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { ScrollTable } from "../../../components/ScrollTable.tsx";
@@ -53,7 +54,7 @@ export function GbrSection({ report }: { report: Report }) {
       )}
       <Anteile report={report} />
       <NoticeBanner notice={notice} />
-      <PartnerForm />
+      <PartnerForm partner={report.rows} />
       {report.rows.length >= 2 && <SharesForm report={report} />}
     </section>
   );
@@ -133,27 +134,39 @@ function Abgegeben({ filedOn, abweichungen }: { filedOn: string; abweichungen: s
   );
 }
 
-function PartnerForm() {
+type Eingabe = { form: HTMLFormElement; number: number; name: string };
+
+function PartnerForm({ partner }: { partner: Report["rows"] }) {
   const router = useRouter();
   const save = useServerFn(saveGbrPartnerFn);
   const { run, notice, busy, setNotice } = useAction();
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const values = new FormData(form);
+  // Eine vergebene Nummer mit anderem Namen fragt erst nach, damit Enter keinen vorhandenen Gesellschafter ersetzt (#639)
+  const [rueckfrage, setRueckfrage] = useState<(Eingabe & { bisher: string }) | null>(null);
+  function speichern({ form, number, name }: Eingabe, umbenennen = false) {
     void run(async () => {
-      await save({ data: { number: Number(values.get("number")), name: String(values.get("name") ?? "") } });
+      await save({ data: { number, name, umbenennen } });
       form.reset();
       await router.invalidate();
       setNotice({ tone: "ok", text: "Gesellschafter gespeichert." });
     });
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const eingabe = { form: event.currentTarget, number: Number(values.get("number")), name: String(values.get("name") ?? "").trim() };
+    const bisher = partner.find((p) => p.number === eingabe.number)?.name;
+    if (bisher !== undefined && bisher !== eingabe.name) setRueckfrage({ ...eingabe, bisher });
+    else speichern(eingabe);
   }
   return (
     <details className="form-section">
       <summary>Gesellschafter erfassen oder Namen berichtigen</summary>
       <form className="stack" aria-label="Gesellschafter speichern" onSubmit={submit}>
         <div className="form-grid">
-          <Field label="Beteiligtennummer" hint="Nimm dieselbe Nummer wie in der Feststellungserklärung. Dieselbe Nummer berichtigt den Namen.">
+          <Field
+            label="Beteiligtennummer"
+            hint="Nimm dieselbe Nummer wie in der Feststellungserklärung. Unter einer vergebenen Nummer berichtigst du den Namen."
+          >
             {(control) => <input {...control} type="number" name="number" min={1} max={9999} required />}
           </Field>
           <Field label="Name">{(control) => <input {...control} name="name" maxLength={200} required />}</Field>
@@ -163,6 +176,26 @@ function PartnerForm() {
         </button>
         <NoticeBanner notice={notice} />
       </form>
+      <ConfirmDialog
+        open={rueckfrage !== null}
+        title={`Gesellschafter ${rueckfrage?.number} umbenennen?`}
+        confirmLabel="Umbenennen"
+        facts={
+          rueckfrage
+            ? [
+                { label: "Bisher", value: rueckfrage.bisher },
+                { label: "Neu", value: rueckfrage.name, strong: true },
+              ]
+            : []
+        }
+        onConfirm={() => rueckfrage && speichern(rueckfrage, true)}
+        onClose={() => setRueckfrage(null)}
+      >
+        <p>
+          Die Nummer {rueckfrage?.number} gehört schon {rueckfrage?.bisher}. Umbenennen ersetzt den Namen in allen Jahren. Für einen neuen Gesellschafter nimm
+          eine freie Nummer.
+        </p>
+      </ConfirmDialog>
     </details>
   );
 }

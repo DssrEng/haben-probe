@@ -6,7 +6,12 @@ import { UserError } from "../../errors.ts";
 import { loadCompany } from "./company.ts";
 
 export const gbrPartnerNumberSchema = z.number().int().min(1).max(9999);
-export const gbrPartnerSchema = z.object({ number: gbrPartnerNumberSchema, name: z.string().trim().min(1, "Name fehlt").max(200) });
+export const gbrPartnerSchema = z.object({
+  number: gbrPartnerNumberSchema,
+  name: z.string().trim().min(1, "Name fehlt").max(200),
+  /** Bestätigt, dass ein anderer Name unter einer vergebenen Nummer den bisherigen ersetzt (#639) */
+  umbenennen: z.boolean().optional(),
+});
 export const gbrSharesSchema = z
   .array(z.object({ partnerNumber: gbrPartnerNumberSchema, weight: z.number().int().min(0).max(1_000_000) }))
   .min(2, "Mindestens zwei Gesellschafter für das Jahr eintragen.")
@@ -23,12 +28,24 @@ async function assertGbr(tx: Tx): Promise<void> {
   if ((await loadCompany(tx)).rechtsform !== "gbr") throw new UserError("Gesellschafter für die Feststellung gibt es nur in der GbR.");
 }
 
+/**
+ * Legt einen Gesellschafter an. Unter einer vergebenen Nummer ersetzt ein anderer Name den bisherigen nur mit `umbenennen`,
+ * damit Speichern (auch mit Enter) nicht still einen vorhandenen Gesellschafter statt eines neuen überschreibt (#639).
+ */
 export async function saveGbrPartner(actor: string, input: z.input<typeof gbrPartnerSchema>): Promise<void> {
-  const { number, name } = gbrPartnerSchema.parse(input);
+  const { number, name, umbenennen } = gbrPartnerSchema.parse(input);
   const p = schema.gbrPartners;
   await withActor(actor, async (tx) => {
     await assertGbr(tx);
-    await tx.insert(p).values({ id: number, name }).onConflictDoUpdate({ target: p.id, set: { name } });
+    const neu = tx.insert(p).values({ id: number, name });
+    if (umbenennen) {
+      await neu.onConflictDoUpdate({ target: p.id, set: { name } });
+      return;
+    }
+    if ((await neu.onConflictDoNothing().returning({ id: p.id })).length > 0) return;
+    const [bisher] = await tx.select({ name: p.name }).from(p).where(eq(p.id, number));
+    if (bisher && bisher.name !== name)
+      throw new UserError(`Die Nummer ${number} gehört schon ${bisher.name}. Für einen neuen Gesellschafter nimm eine freie Nummer.`);
   });
 }
 
