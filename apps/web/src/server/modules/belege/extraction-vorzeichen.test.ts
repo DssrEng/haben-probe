@@ -133,6 +133,54 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     expect(fields.warnings).toContain("Vorzeichen der Zeilen fehlt: alle Beträge wurden nach dem Beleg gerichtet");
   });
 
+  it("meldet ein Zeilenvorzeichen, das nur an einem Teil der Beträge fehlt", () => {
+    // Schema-gültige Antwort: die Gutschriftzeile trägt minus, die Leistungszeile nicht. Für die Leistung gilt dann der
+    // Belegkopf, sie wird minus, und die Vorsteuer steht mit falschem Vorzeichen — derselbe Fehler wie in #2485, nur
+    // halb gefüllt. Der Hinweis darf dort nicht „alle Beträge“ behaupten.
+    const halb: Extraction = {
+      ...beispielA,
+      betraege: [
+        { steuersatz: "19", netto: "51.39", steuer: "9.76" },
+        { steuersatz: "0", netto: "240.00", steuer: "0.00", vorzeichen: "minus" },
+      ],
+    };
+    const fields = toFields(halb);
+    expect(fields.warnings).toContain("Vorzeichen der Zeilen fehlt bei 1 von 2 Beträgen: dort gilt das Vorzeichen des Belegs");
+    expect(fields.warnings.some((w) => w.includes("alle Beträge"))).toBe(false);
+    // Die Summenmeldung bleibt daneben stehen; der neue Hinweis nennt erst ihre Ursache.
+    expect(fields.warnings).toContain("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
+  });
+
+  it("bucht eine reine Gutschrift ohne Feld richtig und nennt den Rückfall", () => {
+    // Ohne Feld ist der Rückfall auf einer reinen Gutschrift richtig: alle Zeilen sind Gutschriften, alle minus. Der
+    // Hinweis steht trotzdem daneben, weil sich die reine von einer gemischten Gutschrift ohne das Feld nicht
+    // unterscheiden lässt; ob das Feld Pflicht werden soll, ist eine eigene Entscheidung.
+    const fields = toFields(reineGutschrift());
+    expect(summe(fields, "net")).toBe(-5357);
+    expect(summe(fields, "tax")).toBe(-638);
+    expect(fields.warnings).toEqual(["Vorzeichen der Zeilen fehlt: alle Beträge wurden nach dem Beleg gerichtet"]);
+  });
+
+  it("meldet einen negativ gedruckten Betrag ohne Zeilenvorzeichen", () => {
+    // `mitVorzeichen` nimmt Math.abs: Aus −100,00 € wird sonst still +100,00 €, und die Richtungsprüfung kann es nicht
+    // sehen, weil das Vorzeichen vorher normalisiert wurde.
+    const minusGedruckt: Extraction = {
+      ...grundlage,
+      betraege: [{ steuersatz: "19", netto: "-100.00", steuer: "-19.00" }],
+      brutto: "-119.00",
+    };
+    const fields = toFields(minusGedruckt);
+    expect(fields.amounts).toEqual([{ taxRate: 1900, net: 10000, tax: 1900 }]);
+    expect(fields.warnings).toContain("Betrag zu 19 % steht mit Minus, aber ohne vorzeichen: gebucht wird nach der Richtung des Belegs");
+  });
+
+  it("lässt die Belegzeilen eines gemischten Satzes saldiert, wie die Betragszeile", () => {
+    // Die Anweisung verlangt, eine Leistung und eine Gutschrift desselben Satzes in einer Betragszeile zu saldieren.
+    // Die Vorgabe für positionen („die Zeilen eines Steuersatzes ergeben zusammen den Nettobetrag“) wäre dann
+    // unerfüllbar, wenn dort die Papierzeilen stünden; sie nennt deshalb den saldierten Betrag.
+    expect(EXTRACTION_INSTRUCTIONS).toContain("trage sie hier als eine Zeile mit dem saldierten Betrag ein");
+  });
+
   /*
    * Der Blocker aus Prüfrunde 2: Auf einer positiv gedruckten Gutschrift gibt es zwei Modellantworten, die sich in der
    * Buchung widersprechen, wenn das Feld „wie gedruckt" statt „wie gebucht" gelesen wird. Hier stehen alle drei

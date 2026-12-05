@@ -136,7 +136,7 @@ Beträge gibst du mit zwei Nachkommastellen an, so wie sie auf dem Beleg stehen;
 Die IBAN des Rechnungsstellers nur, wenn sie als dessen Bankverbindung auf dem Beleg steht, nicht die des Empfängers oder aus einem Lastschrifttext; dazu den Textausschnitt, in dem sie steht.
 Weise die Beträge je Umsatzsteuersatz (19, 7 oder 0 %) aus. Wenn der Beleg nur einen Bruttobetrag und den Steuersatz nennt, rechne als Ausnahme Netto und Steuer daraus, auf zwei Nachkommastellen gerundet.
 Jede Betragszeile trägt ihr eigenes Vorzeichen: eine Gutschrift, eine Erstattung oder ein Abzug mindert den Betrag und bekommt vorzeichen: minus, alle anderen plus. Sind alle Zeilen des Belegs Gutschriften, sind alle Zeilen minus, auch wenn der Beleg sie positiv druckt; steht eine Gutschrift neben einer Leistung, trägt die Leistung plus und die Gutschrift minus. Das gilt je Steuersatz: stehen eine Leistung und eine Gutschrift mit demselben Steuersatz auf dem Beleg, führe sie in einer Zeile, zieh die Gutschrift vom Netto ab und lass die Zeile das Vorzeichen des Ergebnisses tragen. Steht auf einer Rechnung eine Gutschrift ohne Umsatzsteuer neben Leistungen mit Steuer, führe sie als eigene Zeile zu 0 % mit vorzeichen: minus; sie mindert den Aufwand, berührt die Vorsteuer aber nicht.
-Trage außerdem die Zeilen des Belegs in positionen ein, so wie sie dastehen: je Zeile eine kurze Beschreibung (Produkt- oder Leistungsname), den Steuersatz und den Nettobetrag dieser Zeile. Die Zeilen eines Steuersatzes müssen zusammen genau den Nettobetrag ergeben, den du für diesen Satz in betraege nennst; weicht es ab, prüfe die Zeilen noch einmal. Lässt der Beleg keine Zeilen erkennen (etwa nur eine Summe), setze positionen auf null und fülle nur betraege. Erfinde keine Zeilen, um eine Summe zu treffen.
+Trage außerdem die Zeilen des Belegs in positionen ein, so wie sie dastehen: je Zeile eine kurze Beschreibung (Produkt- oder Leistungsname), den Steuersatz und den Nettobetrag dieser Zeile. Die Zeilen eines Steuersatzes müssen zusammen genau den Nettobetrag ergeben, den du für diesen Satz in betraege nennst; weicht es ab, prüfe die Zeilen noch einmal. Stehen in einem Satz eine Leistung und eine Gutschrift, trage sie hier als eine Zeile mit dem saldierten Betrag ein. Lässt der Beleg keine Zeilen erkennen (etwa nur eine Summe), setze positionen auf null und fülle nur betraege. Erfinde keine Zeilen, um eine Summe zu treffen.
 Wähle die passende Ausgabenkategorie:
 ${CATEGORY_LIST}
 Steht ein Reverse-Charge-Hinweis auf dem Beleg (Steuerschuldnerschaft des Leistungsempfängers, Art. 196 MwStSystRL, „0 % USt. ausgewiesen“, „reverse charge“), dann setze reverseCharge: eu bei einem Rechnungssteller in der EU, drittland bei einem Dritten Land, ig_erwerb bei Ware aus der EU. Die Beträge bleiben wie auf dem Beleg, also mit 0 % USt.; Haben rechnet die Steuer aus dem Netto. Wähle für sonstige Leistungen in diesem Fall fremdleistung statt sonstiges.
@@ -214,6 +214,12 @@ export function toFields(extraction: Extraction): ExtractedFields {
     }
     // Fehlt das Vorzeichen (ältere Antworten), gilt der Belegkopf für alle Zeilen wie bisher
     const zeilenSign = row.vorzeichen === undefined ? belegSign : row.vorzeichen === "minus" ? -1 : 1;
+    // Ein gedrucktes Minus geht in `mitVorzeichen` verloren (Math.abs); die Richtungsprüfung könnte es dann nicht mehr
+    // sehen, weil das Vorzeichen vorher normalisiert wurde. Aus einer als Gutschrift gelesenen Zeile würde still eine
+    // Leistung. Deshalb hier melden, solange das gedruckte Vorzeichen noch da ist (#2485).
+    if (row.vorzeichen === undefined && (net.cents < 0 || tax.cents < 0)) {
+      warnings.push(`Betrag zu ${row.steuersatz} % steht mit Minus, aber ohne vorzeichen: gebucht wird nach der Richtung des Belegs`);
+    }
     return [
       {
         taxRate: (Number(row.steuersatz) * 100) as 1900 | 700 | 0,
@@ -255,12 +261,19 @@ export function toFields(extraction: Extraction): ExtractedFields {
   if (sum !== 0 && Math.sign(sum) !== belegSign) {
     warnings.push("Die Beträge laufen gegen die Richtung des Belegs");
   }
-  // Antwortet das Modell ohne Vorzeichen, gilt der Belegkopf für alle Zeilen. Auf einer Gutschrift mit mehreren
-  // Steuersätzen ist damit jede Zeile minus, auch eine Leistung, und die Vorsteuer kommt mit falschem Vorzeichen
+  // Antwortet das Modell ohne Vorzeichen, gilt der Belegkopf für die betroffenen Zeilen. Auf einer Gutschrift mit
+  // mehreren Steuersätzen wird damit auch eine Leistung minus, und die Vorsteuer kommt mit falschem Vorzeichen
   // heraus — genau der Fehler aus #2485. Die Richtungsprüfung oben schweigt dort, weil die Summe zum Kopf passt;
-  // deshalb dieser eigene Hinweis. Bei einer einzigen Betragszeile ist der Rückfall unschädlich.
-  if (belegSign === -1 && amounts.length > 1 && extraction.betraege.every((row) => row.vorzeichen === undefined)) {
-    warnings.push("Vorzeichen der Zeilen fehlt: alle Beträge wurden nach dem Beleg gerichtet");
+  // deshalb dieser eigene Hinweis. Er gilt auch, wenn das Feld nur an einem Teil der Zeilen fehlt: dann fällt die
+  // übrige Zeile auf den Belegkopf zurück, und der Hinweis nennt, wie viele es sind. Bei einer einzigen Betragszeile
+  // ist der Rückfall unschädlich.
+  const ohneVorzeichen = extraction.betraege.filter((row) => row.vorzeichen === undefined).length;
+  if (belegSign === -1 && amounts.length > 1 && ohneVorzeichen > 0) {
+    warnings.push(
+      ohneVorzeichen >= amounts.length
+        ? "Vorzeichen der Zeilen fehlt: alle Beträge wurden nach dem Beleg gerichtet"
+        : `Vorzeichen der Zeilen fehlt bei ${ohneVorzeichen} von ${amounts.length} Beträgen: dort gilt das Vorzeichen des Belegs`,
+    );
   }
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
