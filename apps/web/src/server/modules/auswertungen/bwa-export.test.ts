@@ -212,6 +212,18 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     }, 60_000);
   }
 
+  it("Einzelunternehmen: freier Zeitraum über den Jahreswechsel, die Versteuerung des Jahres, in dem er endet (SKR03, ist → soll)", async () => {
+    await reset("ist", "SKR03", "einzelunternehmen");
+    // 2025 mit Buchung unter Ist, danach auf Soll umgestellt: 2025 bleibt Ist, 2026 ist Soll
+    await beleg("2025-12-10", 3_000, "edv");
+    await sql`update company set versteuerung = 'soll' where id = 1`;
+    const zeitraum = { von: "2025-12-01", bis: "2026-01-31" };
+    const e = await bwaExport.bwaExport({ zeitraum, vergleich: "keiner", leer: false }, "2026-02-03");
+    expect(e.versteuerung).toBe("soll");
+    const vorher = await bwaExport.bwaExport({ zeitraum: { von: "2025-12-01", bis: "2025-12-31" }, vergleich: "keiner", leer: false }, "2026-02-03");
+    expect(vorher.versteuerung).toBe("ist");
+  }, 60_000);
+
   it("Einzelunternehmen: eine aufgehobene Zahlung an das Finanzamt hebt sich auch je Konto auf (SKR04, ist)", async () => {
     await reset("ist", "SKR04", "einzelunternehmen");
     await bank.importStatement(actor, { bytes: dkbCsv([umsatz("12.03.26", "Finanzamt USt", "-500,00")]), filename: "maerz.csv" }, null);

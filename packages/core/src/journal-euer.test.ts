@@ -359,13 +359,18 @@ describe.each(KONTENRAHMEN)("Konten der Beträge für den Kontennachweis der BWA
     expect(summe.konten!.every((k) => k.kontenrahmen === kr)).toBe(true);
   });
 
-  it("die Zahlung an das Finanzamt auf ihr Konto; ohne Anforderung keine Konten", () => {
+  it("Zahlung an das Finanzamt und Erstattung auf ihr Konto; ohne Anforderung keine Konten", () => {
     const zahlung = [
       { account: a.ustVorauszahlung, debit: 50_000, credit: 0, taxCode: null },
       { account: a.bank, debit: 0, credit: 50_000, taxCode: null },
     ];
-    expect(euerAusZeilen(kr, zahlung, "sonst", leereEuerAusJournal(true)).konten).toEqual([
+    const erstattung = [
+      { account: a.bank, debit: 12_000, credit: 0, taxCode: null },
+      { account: a.ustVorauszahlung, debit: 0, credit: 12_000, taxCode: null },
+    ];
+    expect(euerAusZeilen(kr, [...zahlung, ...erstattung], "sonst", leereEuerAusJournal(true)).konten).toEqual([
       { zeile: "gezahlteUst", kontenrahmen: kr, konto: a.ustVorauszahlung, betrag: 50_000 },
+      { zeile: "erstatteteUst", kontenrahmen: kr, konto: a.ustVorauszahlung, betrag: 12_000 },
     ]);
     expect(euerAusZeilen(kr, zahlung)).not.toHaveProperty("konten");
   });
