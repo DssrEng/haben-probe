@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { currentYear } from "./daten.ts";
+import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
+import { currentYear, day } from "./daten.ts";
 import { einrichten, gehe } from "./einrichtung.ts";
+import { waehleKategorie } from "./kategorie.ts";
 
 test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung ausweisen", async ({ page }) => {
   await einrichten(page);
@@ -72,10 +74,70 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(page.getByText(/Einlage über 50,00/)).toBeVisible();
 
   await gehe(page, `/jahreserklaerung/${year}`);
-  await expect(page.getByRole("row", { name: /Testperson B/ })).toContainText("50,00");
+  const feststellung = page.locator("#feststellung");
+  await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("50,00");
   const wait = page.waitForEvent("download");
   await page.getByRole("button", { name: "CSV herunterladen" }).click();
   const download = await wait;
   expect(download.suggestedFilename()).toBe(`Feststellung-${year}.csv`);
   expect(await readFile((await download.path())!, "utf8")).toContain(`${year};2;Testperson B;2;3;0,00;50,00;0,00`);
+
+  // Privat bezahlter Beleg (#2540): „Buchen“ erst mit Gesellschafter, die Einlage steht dann bei ihm
+  await gehe(page, "/belege");
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]);
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name: "gbr-privat.jpg", mimeType: "image/jpeg", buffer: jpeg }]);
+  await expect(page.getByText("gbr-privat.jpg: abgelegt.")).toBeVisible();
+  await gehe(
+    page,
+    (await page
+      .getByRole("link", { name: /gbr-privat\.jpg/ })
+      .first()
+      .getAttribute("href"))!,
+  );
+  await page.getByLabel("Lieferant", { exact: true }).fill("Bürobedarf Muster");
+  await page.getByLabel("Belegdatum").fill(day(-3));
+  await waehleKategorie(page.getByLabel("Kategorie"), "buero");
+  await nettoEintragen(page, "100,00");
+  await bezahlungWaehlen(page, "privat");
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  const belegDialog = page.getByRole("dialog", { name: "Beleg buchen?" });
+  const belegBuchen = belegDialog.getByRole("button", { name: "Buchen", exact: true });
+  await expect(belegBuchen).toBeDisabled();
+  await belegDialog.getByLabel("Gesellschafter").selectOption("2");
+  await belegBuchen.click();
+  await expect(belegDialog).toHaveCount(0);
+  await gehe(page, `/jahreserklaerung/${year}`);
+  await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("169,00");
+
+  // Manuelle Buchung auf ein Privatkonto fragt nach dem Gesellschafter (#2540); sie zählt bei ihm als Entnahme
+  await gehe(page, "/buchungen/neu");
+  const buchung = page.getByRole("form", { name: "Manuelle Buchung" });
+  await buchung.getByLabel("Buchungstext").fill("Entnahme Testperson A");
+  await buchung.getByLabel("Konto Zeile 1").fill("1800");
+  await buchung.getByLabel("Soll Zeile 1").fill("119,00");
+  await buchung.getByLabel("Steuerschlüssel Zeile 2").selectOption("USt19");
+  await buchung.getByLabel("Haben Zeile 2").fill("119,00");
+  await buchung.getByRole("button", { name: "Buchen" }).click();
+  const gesellschafter = buchung.getByLabel("Gesellschafter");
+  await expect(gesellschafter).toBeFocused();
+  await expect(gesellschafter).toHaveAccessibleDescription(/Wähle den Gesellschafter der Einlage oder Entnahme\./);
+  await gesellschafter.selectOption("1");
+  await buchung.getByRole("button", { name: "Buchen" }).click();
+  await expect(page).toHaveURL(/\/buchungen\?/);
+
+  await gehe(page, `/jahreserklaerung/${year}`);
+  await expect(feststellung.getByRole("row", { name: /Testperson A/ })).toContainText("119,00");
+  const kapital = page.locator("#kapitalkonten");
+  await expect(kapital.getByRole("heading", { name: `Kapital- und Privatkonten ${year}` })).toBeVisible();
+  const zeileA = kapital.getByRole("row", { name: /Testperson A/ });
+  await expect(zeileA).toContainText("119,00");
+  await kapital.getByText(`Anfangsstand am 1. Januar ${year} eintragen`).click();
+  const anfang = kapital.getByRole("form", { name: "Anfangsstand speichern" });
+  await anfang.getByLabel("1 · Testperson A").fill("zehn");
+  await anfang.getByRole("button", { name: "Anfangsstand speichern" }).click();
+  await expect(anfang.getByLabel("1 · Testperson A")).toHaveAccessibleDescription(/Betrag in Euro/);
+  await anfang.getByLabel("1 · Testperson A").fill("1.000,00");
+  await anfang.getByRole("button", { name: "Anfangsstand speichern" }).click();
+  await expect(anfang.getByText("Anfangsstand gespeichert.")).toBeVisible();
+  await expect(zeileA).toContainText("1.000,00");
 });
