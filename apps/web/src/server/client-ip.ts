@@ -3,8 +3,9 @@ import { env } from "./env.ts";
 
 /**
  * Loopback und private Netze: Caddy aus compose.yml und den Quadlets erreicht die App über ein Container-Netz, ein Ingress in
- * Kubernetes über das Pod-Netz. Wer die App selbst so ins Netz stellt, dass Clients sie aus diesen Netzen direkt erreichen,
- * setzt HABEN_TRUSTED_PROXIES auf die Adresse seines Proxys.
+ * Kubernetes über das Pod-Netz. Weil auch Clients aus diesen Netzen kommen (Heimnetz, VPN), gilt ohne eigene Angabe nur ein
+ * Proxy: der letzte Eintrag in X-Forwarded-For, den er geschrieben hat. Mit HABEN_TRUSTED_PROXIES gelten genau die genannten
+ * Proxys, auch mehrere hintereinander.
  */
 const STANDARD_PROXYS = ["127.0.0.0/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"];
 
@@ -27,7 +28,8 @@ export function gegenstelle(request: Request): string {
  * Proxy vorbei erreicht, kann so keine Adresse vorgeben und das Rate-Limit nicht mit jeder Anfrage neu beginnen.
  */
 export function clientIp(request: Request): string | null {
-  ermitteln ??= erzeugeClientIp({ vertrauteProxys: env().HABEN_TRUSTED_PROXIES ?? STANDARD_PROXYS });
+  const eigene = env().HABEN_TRUSTED_PROXIES;
+  ermitteln ??= eigene ? erzeugeClientIp({ vertrauteProxys: eigene }) : erzeugeClientIp({ vertrauteProxys: STANDARD_PROXYS, hoechstensProxys: 1 });
   return ermitteln(request.headers, gegenstelle(request));
 }
 

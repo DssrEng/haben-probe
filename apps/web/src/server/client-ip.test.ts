@@ -36,13 +36,20 @@ describe("Client-Adresse für Rate-Limits", () => {
     expect(modul.clientIp(vomNetz("172.18.0.3", { "x-forwarded-for": "1.1.1.1, 203.0.113.7" }))).toBe("203.0.113.7");
   });
 
-  it("vertraut mit HABEN_TRUSTED_PROXIES nur den genannten Proxys", async () => {
+  it("Angriff: Client im Heimnetz setzt einen Wert vor die Kette, der Proxy hängt an", () => {
+    // Nginx Proxy Manager mit $proxy_add_x_forwarded_for; ohne eigene Angabe zählt nur ein Proxy, auch wenn der Client privat ist
+    expect(modul.clientIp(vomNetz("172.18.0.5", { "x-forwarded-for": "9.9.9.9, 192.168.1.20" }))).toBe("192.168.1.20");
+  });
+
+  it("vertraut mit HABEN_TRUSTED_PROXIES nur den genannten Proxys, auch mehreren hintereinander", async () => {
     process.env.HABEN_TRUSTED_PROXIES = "192.0.2.10, 2001:db8:1::/48";
     vi.resetModules();
     const eigene = await import("./client-ip.ts");
     expect(eigene.clientIp(vomNetz("172.18.0.3", { "x-forwarded-for": "1.1.1.1" }))).toBe("172.18.0.3");
     expect(eigene.clientIp(vomNetz("192.0.2.10", { "x-forwarded-for": "203.0.113.7" }))).toBe("203.0.113.7");
     expect(eigene.clientIp(vomNetz("2001:db8:1::5", { "x-forwarded-for": "203.0.113.8" }))).toBe("203.0.113.8");
+    // CDN vor dem eigenen Proxy: beide genannt, also zwei Sprünge
+    expect(eigene.clientIp(vomNetz("192.0.2.10", { "x-forwarded-for": "203.0.113.9, 2001:db8:1::7" }))).toBe("203.0.113.9");
   });
 
   it("lehnt ungültige Angaben in HABEN_TRUSTED_PROXIES beim Start ab", async () => {
