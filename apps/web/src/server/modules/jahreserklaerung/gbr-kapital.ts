@@ -10,7 +10,7 @@ import { gbrReport } from "./gbr.ts";
 
 /*
  * Kapital- und Privatkonten je Gesellschafter (#2540). Gebucht wird auf die Privatkonten des Kontenrahmens, der Gesellschafter
- * steht an der Buchung (journal_entries.gbr_partner_number). Das Kapitalkonto ist in der EÜR eine Rechengröße, kein
+ * steht an der Buchung oder in ihrer nachträglichen Zuordnung (gbrPartnerDerBuchung). Das Kapitalkonto ist in der EÜR eine Rechengröße, kein
  * Bestandsvergleich (§ 4 Abs. 3 EStG): Anfangsstand + Gewinnanteil + Einlagen − Entnahmen = Endstand, der Anfangsstand des
  * Folgejahres. Es zeigt, wer mehr oder weniger entnommen hat, als ihm zusteht.
  */
