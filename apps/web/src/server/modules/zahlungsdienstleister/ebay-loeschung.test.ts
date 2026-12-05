@@ -108,6 +108,9 @@ describe.skipIf(!testDatabaseUrl)("eBay-Löschmeldungen (Postgres)", () => {
     const bisher = setup.EBAY_DELETION_SETUP;
     const challenge = () => new Request("https://meldungen.example/api/eingang/ebay-kontoloeschung?challenge_code=start");
     try {
+      setup.EBAY_DELETION_SETUP = true;
+      expect((await modul.empfangeEbayLoeschung(post(), key)).status).toBe(404);
+      expect((await modul.ebayLoeschmeldungen()).eingerichtet).toBe(false);
       e.EBAY_DELETION_CONNECTION_ID = undefined;
       setup.EBAY_DELETION_SETUP = false;
       expect((await modul.empfangeEbayLoeschung(challenge(), key)).status).toBe(404);
