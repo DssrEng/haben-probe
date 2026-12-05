@@ -36,7 +36,9 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate gbr_assignments, cash_entries, allocations, journal_lines, journal_entries, annual_submissions, gbr_capital_openings,
+    await leeren(
+      sql,
+    )`truncate gbr_assignments, cash_entries, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, annual_submissions, gbr_capital_openings,
       gbr_shares, gbr_partners, company cascade`;
   });
 
@@ -222,9 +224,9 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
       { account: "2180", debit: 0, credit: 1_000 },
     ]);
     await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 1 });
-    await expect(sql`update gbr_assignments set partner_number = 2`).rejects.toThrow();
-    await expect(sql`delete from gbr_assignments`).rejects.toThrow();
-    await expect(sql`truncate gbr_assignments`).rejects.toThrow();
+    await expect(sql`update gbr_assignments set partner_number = 2`).rejects.toThrow("gbr_assignments darf nur ergänzt werden");
+    await expect(sql`delete from gbr_assignments`).rejects.toThrow("gbr_assignments darf nur ergänzt werden");
+    await expect(sql`truncate gbr_assignments`).rejects.toThrow("gbr_assignments darf nicht geleert werden");
     const [audit] = await sql`select count(*)::int as n from audit_log l join gbr_assignments a on a.id::text = l.row_id
       where l.table_name = 'gbr_assignments' and l.action = 'INSERT' and a.journal_entry_id = ${id}`;
     expect(audit?.n).toBe(1);
@@ -248,15 +250,104 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
     ]);
   }, 60_000);
 
+  /** Altbestand von vor #639 nachstellen: die Buchung ohne Gesellschafter (an Triggern und Siegel vorbei) */
+  const ohneGesellschafter = (entryId: string) =>
+    sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update journal_entries set gbr_partner_number = null where id = ${entryId}`;
+    });
+
+  // REVIEW-2540-zuordnung Punkt 3: Vortrag nach einer Zuordnung, mit Gewinnanteil und Einlage und Entnahme gemischt
+  it("Endstand 2025 ist nach Zuordnungen der Anfangsstand 2026, mit Gewinnanteil, Einlage und Entnahme", async () => {
+    await firma("SKR03", "ist");
+    await stammdaten.saveGbrShares(actor, 2025, [
+      { partnerNumber: 1, weight: 1 },
+      { partnerNumber: 2, weight: 1 },
+    ]);
+    const entnahme = await buchung([
+      { account: "1800", debit: 11_900, credit: 0 },
+      { account: "8400", debit: 0, credit: 11_900, taxCode: "USt19" },
+    ]);
+    const einlage = await buchung([
+      { account: "4930", debit: 3_000, credit: 0 },
+      { account: "1890", debit: 0, credit: 3_000 },
+    ]);
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: entnahme, partnerNumber: 1 });
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: einlage, partnerNumber: 1 });
+    const k2025 = await jahreserklaerung.gbrKapitalkonten(2025);
+    const k2026 = await jahreserklaerung.gbrKapitalkonten(2026);
+    const a = k2025.konten.find((k) => k.number === 1)!;
+    expect(a.gewinnanteil).not.toBe(0);
+    expect(a).toMatchObject({ einlagen: 3_000, entnahmen: 11_900, ende: a.anfang + a.gewinnanteil + 3_000 - 11_900 });
+    for (const k of k2025.konten) expect(k2026.konten.find((n) => n.number === k.number)?.anfang).toBe(k.ende);
+    expect(k2025.ohneZuordnung).toEqual([]);
+  }, 60_000);
+
+  it("Bankzuordnung aus dem Altbestand zeigt den nachträglich zugeordneten Gesellschafter", async () => {
+    await firma("SKR03", "ist");
+    const [account] = await sql`insert into bank_accounts (name, iban) values ('Testkonto', 'DE02120300000000202051') returning id`;
+    const [batch] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${account!.id}, 'test.csv', 'test', 'swan', 1, 0) returning id`;
+    const [movement] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, dedup_hash)
+      values (${account!.id}, ${batch!.id}, '2025-04-15', -748, 'test') returning id`;
+    await bank.allocate(actor, { kind: "privat", transactionId: movement!.id as string, amount: -748, partnerNumber: 2 });
+    const [entry] = await sql`select id from journal_entries where source_type = 'allocation'`;
+    await ohneGesellschafter(entry!.id);
+    expect((await bank.transactionDetail(movement!.id))?.allocations[0]).toMatchObject({ gbrPartner: null });
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: entry!.id, partnerNumber: 1 });
+    expect((await bank.transactionDetail(movement!.id))?.allocations[0]).toMatchObject({ gbrPartner: "1 Testperson A" });
+  }, 60_000);
+
+  it("Zuordnung ändern nach dem Storno: der Storno folgt der neuen Zuordnung", async () => {
+    await firma("SKR04", "soll");
+    const id = await buchung(
+      [
+        { account: "2100", debit: 11_900, credit: 0 },
+        { account: "4400", debit: 0, credit: 11_900, taxCode: "USt19" },
+      ],
+      undefined,
+      "2025-12-20",
+    );
+    await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
+      values ('euer', 2025, 'send', true, 0, 'Testübermittlung', '{"unveraendert": true}'::jsonb, '<x/>', '<x/>', '<x/>')`;
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 1 });
+    await buchhaltung.reverseManualEntry(actor, id, undefined, "2026-01-10");
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 2 });
+    expect((await report(2025)).rows.map((r) => [r.number, r.entnahmen])).toEqual([
+      [1, 0],
+      [2, 11_900],
+    ]);
+    expect((await report(2026)).rows.map((r) => [r.number, r.entnahmen])).toEqual([
+      [1, 0],
+      [2, -11_900],
+    ]);
+    expect((await protokoll(id)).map((z) => [z.version, z.partner_number, z.previous_partner_number])).toEqual([
+      [1, 1, null],
+      [2, 2, 1],
+    ]);
+  }, 60_000);
+
+  it("Storno einer zugeordneten Bareinlage aus dem Altbestand gleicht beim Gesellschafter aus", async () => {
+    await firma("SKR03", "ist");
+    const kasse = await bank.createCashEntry(actor, { kind: "einlage", date: "2025-03-03", amount: 12_345, partnerNumber: 2 }, "2026-01-15");
+    const [zeile] = await sql`select journal_entry_id as id from cash_entries`;
+    await ohneGesellschafter(zeile!.id);
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: zeile!.id, partnerNumber: 1 });
+    expect((await report()).rows[0]).toMatchObject({ number: 1, einlagen: 12_345 });
+    await bank.reverseCashEntry(actor, kasse.id, "2025-03-10");
+    expect((await report()).rows.map((r) => [r.number, r.einlagen])).toEqual([
+      [1, 0],
+      [2, 0],
+    ]);
+    expect((await report()).ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 0 });
+    expect((await bank.cashBook(2025)).entries.map((e) => e.partnerNumber)).toEqual([1, 1]);
+  }, 60_000);
+
   it("Kassenbuch und Journal im Jahresarchiv zeigen die Zuordnung einer Bareinlage aus dem Altbestand", async () => {
     await firma("SKR03", "ist");
     await bank.createCashEntry(actor, { kind: "einlage", date: "2025-03-03", amount: 12_345, partnerNumber: 2 }, "2026-01-15");
-    // Altbestand von vor #639 nachstellen: dieselbe Buchung ohne Gesellschafter (an Triggern und Siegel vorbei)
     const [kasse] = await sql`select journal_entry_id as id from cash_entries`;
-    await sql.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await tx`update journal_entries set gbr_partner_number = null where id = ${kasse!.id}`;
-    });
+    await ohneGesellschafter(kasse!.id);
     expect((await bank.cashBook(2025)).entries[0]).toMatchObject({ partnerNumber: null });
     await jahreserklaerung.assignGbrPartner(actor, { entryId: kasse!.id, partnerNumber: 1 });
     expect((await bank.cashBook(2025)).entries[0]).toMatchObject({ partnerNumber: 1, partnerName: "Testperson A" });
