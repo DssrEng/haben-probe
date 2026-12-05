@@ -116,7 +116,11 @@ describe("neu", () => {
     await t.lauf("neu", "firma2", "firma2.example.de", "--fints-produkt-id", "ABC123def");
     expect(env("firma1").get("FINTS_PRODUKT_ID")).toBe("");
     expect(env("firma2").get("FINTS_PRODUKT_ID")).toBe("ABC123def");
-    for (const [name, nr] of [["firma3", "ABC-123"], ["firma4", "x".repeat(26)], ["firma5", ""]]) {
+    for (const [name, nr] of [
+      ["firma3", "ABC-123"],
+      ["firma4", "x".repeat(26)],
+      ["firma5", ""],
+    ] as const) {
       const r = await t.lauf("neu", name, `${name}.example.de`, "--fints-produkt-id", nr);
       expect(r.stderr).toContain("bis 25 Buchstaben und Ziffern");
       expect(existsSync(join(t.basis, name))).toBe(false);
