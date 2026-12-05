@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { euerZeileLabel, form43Anteile, type BwaEuerPosten, type BwaQuelle } from "./bwa.ts";
+import { anlagenVermerk, form43Nachweis, nachweisOrdnung } from "./bwa-nachweis.ts";
+import { EXPENSE_CATEGORIES } from "./posting.ts";
+
+/* Kontennachweis der Form 43 (#1635) aus den Anteilen, nur im Zeitraum. Alle Daten sind erfunden. */
+
+const quelle = (id: string, anlage?: BwaQuelle["anlage"]): BwaQuelle => ({
+  buchungId: id,
+  sourceType: anlage ? "asset" : "document",
+  sourceId: id,
+  rechnungId: null,
+  belegId: anlage ? null : id,
+  konto: "1200",
+  buchungsdatum: "2026-03-05",
+  ...(anlage ? { anlage } : {}),
+});
+
+const posten = (datum: string, zeilen: BwaEuerPosten["zeilen"], q: BwaQuelle, bewirtungNichtAbziehbar = 0): BwaEuerPosten => ({
+  datum,
+  kontenrahmen: "SKR03",
+  zeilen,
+  bewirtungNichtAbziehbar,
+  gewerbesteuerNichtAbziehbar: 0,
+  quelle: q,
+});
+
+const kamera = { id: "a1", name: "Kamera", ausPlan: true };
+const maerz = { von: "2026-03-01", bis: "2026-03-31" };
+
+const alle = [
+  // Zwei Belege derselben Kategorie stehen zusammen auf ihrem Konto, die Vorsteuer ohne eigenes Konto als Zeile der EÜR
+  posten("2026-03-05", { "ausgabe:edv": 20_000, vorsteuer: 3_800 }, quelle("b1")),
+  posten("2026-03-20", { "ausgabe:edv": 5_000, vorsteuer: 950 }, quelle("b2")),
+  // Außerhalb des Zeitraums: nicht im Nachweis
+  posten("2026-04-02", { "ausgabe:edv": 7_000 }, quelle("b3")),
+  // Bewirtung: 30 % nicht abziehbar, bei den Werbe- und Reisekosten ohne eigenes Konto und in der Überleitung
+  posten("2026-03-11", { "ausgabe:bewirtung": 7_000 }, quelle("b4"), 3_000),
+  // Kamera: Monatsanteil und Abweichung der Jahres-AfA im März, der Anteil im April zählt nicht
+  posten("2026-03-31", { afa: 5_000 }, quelle("", { ...kamera, verteilung: "anteilig" })),
+  posten("2026-03-31", { afa: 120 }, quelle("", { ...kamera, verteilung: "abweichung" })),
+  posten("2026-04-30", { afa: 5_000 }, quelle("", { ...kamera, verteilung: "anteilig" })),
+  // Gebuchte Sonder-AfA einer anderen Anlage ohne Verteilung
+  posten("2026-03-15", { sonderAfa: 40_000 }, quelle("s1", { id: "a2", name: "Drehbank", ausPlan: false })),
+  // Ein Betrag, der sich im Zeitraum aufhebt, fehlt
+  posten("2026-03-02", { "ausgabe:software": 1_000 }, quelle("b5")),
+  posten("2026-03-03", { "ausgabe:software": -1_000 }, quelle("b6")),
+].flatMap(form43Anteile);
+
+describe("Kontennachweis Form 43", () => {
+  const nachweis = form43Nachweis(alle, maerz);
+  const zeile = (key: string) => nachweis.find((z) => z.key === key);
+
+  it("je Zeile der BWA mit Beträgen, in der Reihenfolge der Form, ohne leere Zeilen", () => {
+    expect(nachweis.map((z) => z.key)).toEqual(["werbeReise", "instandhaltung", "abschreibungen", "vorsteuer", "nichtAbziehbar"]);
+    expect(zeile("instandhaltung")?.label).toBe("Instandhaltung und Werkzeuge");
+  });
+
+  it("Konten der Kategorien zusammengefasst, nur der Zeitraum; Zeilen der EÜR ohne Konto mit ihrer Bezeichnung", () => {
+    expect(zeile("instandhaltung")?.posten).toEqual([{ konto: EXPENSE_CATEGORIES.edv.SKR03, bezeichnung: EXPENSE_CATEGORIES.edv.label, betrag: 25_000 }]);
+    expect(zeile("vorsteuer")?.posten).toEqual([{ konto: null, bezeichnung: euerZeileLabel("vorsteuer"), betrag: 4_750 }]);
+  });
+
+  it("der nicht abziehbare Teil bei der Kostenart und in der Überleitung, dort ohne Konto", () => {
+    expect(zeile("werbeReise")?.posten.map((p) => [p.konto, p.betrag])).toEqual([
+      [EXPENSE_CATEGORIES.bewirtung.SKR03, 7_000],
+      [null, 3_000],
+    ]);
+    expect(zeile("nichtAbziehbar")?.posten).toEqual([{ konto: null, bezeichnung: expect.stringMatching(/^Nicht abziehbarer Teil/), betrag: 3_000 }]);
+  });
+
+  it("AfA je Anlage mit Vermerk, nach den Konten; ohne Verteilung „gebucht“", () => {
+    expect(zeile("abschreibungen")?.posten).toEqual([
+      { konto: null, bezeichnung: "Drehbank", betrag: 40_000, vermerk: "gebucht" },
+      { konto: null, bezeichnung: "Kamera", betrag: 5_120, vermerk: "anteilig, Abweichung der Jahres-AfA" },
+    ]);
+    expect(nachweis.every((z) => z.davon.length === 0)).toBe(true);
+  });
+
+  it("je Zeile ergibt der Nachweis den Betrag der Zeile", () => {
+    const summe = (key: string) => zeile(key)!.posten.reduce((s, p) => s + p.betrag, 0);
+    const imMaerz = alle.filter((a) => a.datum >= maerz.von && a.datum <= maerz.bis);
+    for (const z of nachweis)
+      expect(summe(z.key), z.key).toBe(
+        imMaerz.filter((a) => (z.key === "nichtAbziehbar" ? a.euerZeile === "nichtAbziehbar" : a.zeile === z.key)).reduce((s, a) => s + a.betrag, 0),
+      );
+  });
+});
+
+describe("Reihenfolge im Kontennachweis", () => {
+  it("Konten aufsteigend, dann Zeilen der EÜR ohne Konto, dann Anlagen, je nach Bezeichnung", () => {
+    const posten = [
+      { konto: null, bezeichnung: "Kamera", betrag: 1, vermerk: "anteilig" },
+      { konto: null, bezeichnung: "Gezahlte Vorsteuerbeträge", betrag: 1 },
+      { konto: "4964", bezeichnung: "Software", betrag: 1 },
+      { konto: null, bezeichnung: "Auto", betrag: 1, vermerk: "anteilig" },
+      { konto: "4920", bezeichnung: "Telefon", betrag: 1 },
+    ];
+    expect([...posten].sort(nachweisOrdnung).map((p) => p.bezeichnung)).toEqual(["Telefon", "Software", "Gezahlte Vorsteuerbeträge", "Auto", "Kamera"]);
+  });
+});
+
+describe("Vermerk einer Anlage", () => {
+  it("nennt die Verteilungen in fester Folge; ohne Verteilung aus dem Plan oder gebucht", () => {
+    expect(anlagenVermerk(new Set(["abweichung", "voll"]), true)).toBe("voll im Anschaffungsmonat, Abweichung der Jahres-AfA");
+    expect(anlagenVermerk(new Set(), true)).toBe("laut Anlagenverzeichnis");
+    expect(anlagenVermerk(new Set(), false)).toBe("gebucht");
+  });
+});
