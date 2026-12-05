@@ -93,7 +93,7 @@ Mit **Rest zurücknehmen** korrigierst du einen offenen Rest im ursprünglichen 
 
 Trage die Beträge je Wirtschaftsjahr in den Anlagendetails einer begünstigten Anlage mit linearer oder degressiver AfA ein. Das Anschaffungsjahr und die vier Folgejahre stehen zur Auswahl. Insgesamt sind höchstens 40 % der steuerlichen Anschaffungs- oder Herstellungskosten möglich. Eine Herabsetzung durch einen IAB mindert diese Bemessungsgrundlage. Für Anschaffungen vor 2024 gelten höchstens 20 % ([§ 52 Abs. 16 Satz 6 EStG](https://www.gesetze-im-internet.de/estg/__52.html), [BMF zum Wachstumschancengesetz](https://www.bundesfinanzministerium.de/Monatsberichte/Ausgabe/2024/04/Inhalte/Kapitel-3-Analysen/3-4-wachstumschancengesetz.html)). Die Voraussetzungen nach [§ 7g EStG](https://www.gesetze-im-internet.de/estg/__7g.html) bestätigst du beim Speichern eines positiven Betrags.
 
-Im Einzelunternehmen bucht Haben die Sonder-AfA separat und weist sie in EÜR und AVEÜR sowie im CSV-Anlagenverzeichnis aus. Bei GmbH und UG erfasst Haben die Sonder-AfA nur im steuerlichen Abschreibungsplan. Die Werte fließen in E-Bilanz, Körperschaft- und Gewerbesteuer ein. Für bereits gebuchte Jahre sind die Beträge gesperrt. Bei einem Abgang im Anschaffungs- oder Folgejahr lässt sich keine Sonder-AfA erfassen. Bei einer Übernahme zum 1. Januar erfasst du auch die bisher beanspruchten Jahresbeträge. Haben führt daraus den steuerlichen Plan fort. Im Einzelunternehmen muss der erfasste Übernahmebuchwert mit diesem Plan übereinstimmen. Bei GmbH und UG erfasst du den handelsrechtlichen Übernahmebuchwert.
+Im Einzelunternehmen und in der GbR bucht Haben die Sonder-AfA separat und weist sie in EÜR und AVEÜR sowie im CSV-Anlagenverzeichnis aus. Bei GmbH und UG erfasst Haben die Sonder-AfA nur im steuerlichen Abschreibungsplan. Die Werte fließen in E-Bilanz, Körperschaft- und Gewerbesteuer ein. Für bereits gebuchte Jahre sind die Beträge gesperrt. Bei einem Abgang im Anschaffungs- oder Folgejahr lässt sich keine Sonder-AfA erfassen. Bei einer Übernahme zum 1. Januar erfasst du auch die bisher beanspruchten Jahresbeträge. Haben führt daraus den steuerlichen Plan fort. Im Einzelunternehmen und in der GbR muss der erfasste Übernahmebuchwert mit diesem Plan übereinstimmen. Bei GmbH und UG erfasst du den handelsrechtlichen Übernahmebuchwert.
 
 Nach dem fünften Jahr verteilt Haben den Restwert linear über die Restnutzungsdauer ([§ 7a Abs. 9 EStG](https://www.gesetze-im-internet.de/estg/__7a.html)).
 
@@ -225,7 +225,7 @@ In der **EÜR** steht der Entnahmewert als „Veräußerung oder Entnahme von An
 
 ## Private Nutzung von Firmenwagen
 
-Fährt der Gesellschafter einen Wagen der GmbH oder UG privat, ist das Arbeitslohn (Sachbezug) in der Lohnabrechnung; dort fehlt das Feld.
+Fährt der Gesellschafter einen Wagen der GmbH oder UG privat, ist das Arbeitslohn (Sachbezug) in der Lohnabrechnung; in GmbH und UG fehlt das Feld deshalb.
 
 Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Listenpreismethode (§ 6 Abs. 1 Nr. 4 EStG). Auf der Seite der Anlage hakst du **Auch privat genutzt** an und trägst ein:
 
