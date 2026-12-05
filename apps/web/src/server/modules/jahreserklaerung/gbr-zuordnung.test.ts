@@ -1,0 +1,242 @@
+import { formatEuro } from "@haben/core";
+import { unzipSync } from "fflate";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+const actor = "test-user";
+
+/*
+ * Nachträgliche Zuordnung (#2540): Eine Einlage oder Entnahme ohne Gesellschafter an der Buchung (Import, Dauerbeleg,
+ * Altbestand) lässt sich einem Gesellschafter zuordnen. Die Zuordnung steht in gbr_assignments neben dem festgeschriebenen
+ * Journal, das unverändert bleibt; jede Zuordnung ist eine neue Zeile mit wer, wann, vorher und nachher. Ein Storno folgt
+ * der Zuordnung der aufgehobenen Buchung.
+ */
+describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesellschafter (Postgres)", () => {
+  let sql: postgres.Sql;
+  let stammdaten: typeof import("../stammdaten/index.ts");
+  let jahreserklaerung: typeof import("./index.ts");
+  let buchhaltung: typeof import("../buchhaltung/index.ts");
+  let gbr: typeof import("./gbr.ts");
+  let bank: typeof import("../bank/index.ts");
+  let archiv: typeof import("../archiv/index.ts");
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    stammdaten = await import("../stammdaten/index.ts");
+    jahreserklaerung = await import("./index.ts");
+    buchhaltung = await import("../buchhaltung/index.ts");
+    gbr = await import("./gbr.ts");
+    bank = await import("../bank/index.ts");
+    archiv = await import("../archiv/index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate gbr_assignments, cash_entries, allocations, journal_lines, journal_entries, annual_submissions, gbr_capital_openings,
+      gbr_shares, gbr_partners, company cascade`;
+  });
+
+  async function firma(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", rechtsform: "gbr" | "einzelunternehmen" = "gbr") {
+    await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland, rechtsform, kontenrahmen, versteuerung)
+      values (1, 'Testgesellschaft GbR', 'Musterstraße 1', '93047', 'Regensburg', '198/113/10010', 'BY', ${rechtsform}, ${kontenrahmen}, ${versteuerung})`;
+    if (rechtsform !== "gbr") return;
+    await stammdaten.saveGbrPartner(actor, { number: 1, name: "Testperson A" });
+    await stammdaten.saveGbrPartner(actor, { number: 2, name: "Testperson B" });
+  }
+
+  /** Buchung auf ein Privatkonto ohne Gesellschafter, wie aus dem Import oder von vor #2540 */
+  const buchung = (lines: { account: string; debit: number; credit: number; taxCode?: "USt19" }[], partnerNumber?: number, date = "2025-05-02") =>
+    buchhaltung.createManualEntry(actor, { date, description: "Privat", lines, partnerNumber }, "2026-01-15");
+
+  const report = (year = 2025) => jahreserklaerung.gbrReport(year, 0);
+
+  const protokoll = (entryId: string) =>
+    sql`select version, partner_number, previous_partner_number, created_by from gbr_assignments
+      where journal_entry_id = ${entryId} order by version`;
+
+  // Einlage: privat bezahlter Bürobedarf (Aufwand an Privateinlage); Bankkonten führt das Nebenbuch Bank, nicht die manuelle Buchung
+  for (const [kontenrahmen, versteuerung, privat, einlage, erloes, aufwand] of [
+    ["SKR03", "ist", "1800", "1890", "8400", "4930"],
+    ["SKR04", "soll", "2100", "2180", "4400", "6815"],
+  ] as const) {
+    it(`ordnet eine Entnahme ohne Gesellschafter zu, ohne das Journal zu ändern, mit Protokoll (${kontenrahmen}, ${versteuerung})`, async () => {
+      await firma(kontenrahmen, versteuerung);
+      const id = await buchung([
+        { account: privat, debit: 11_900, credit: 0 },
+        { account: erloes, debit: 0, credit: 11_900, taxCode: "USt19" },
+      ]);
+      const vorher = await sql`select e.*, s.digest from journal_entries e left join seals s on s.table_name = 'journal_entries' and s.row_id = e.id
+        where e.id = ${id}`;
+      expect((await report()).ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 11_900 });
+      expect(await jahreserklaerung.gbrOhneZuordnung(2025)).toMatchObject([
+        { entryId: id, date: "2025-05-02", einlagen: 0, entnahmen: 11_900, partnerNumber: null, protokoll: [] },
+      ]);
+
+      await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 2 });
+      expect((await report()).rows).toMatchObject([
+        { number: 1, entnahmen: 0 },
+        { number: 2, entnahmen: 11_900 },
+      ]);
+      expect((await report()).ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 0 });
+
+      await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 1 });
+      expect((await report()).rows).toMatchObject([
+        { number: 1, entnahmen: 11_900 },
+        { number: 2, entnahmen: 0 },
+      ]);
+      expect(await protokoll(id)).toEqual([
+        { version: 1, partner_number: 2, previous_partner_number: null, created_by: actor },
+        { version: 2, partner_number: 1, previous_partner_number: 2, created_by: actor },
+      ]);
+      const [liste] = await jahreserklaerung.gbrOhneZuordnung(2025);
+      expect(liste).toMatchObject({ entryId: id, partnerNumber: 1, protokoll: [{ partnerNumber: 2 }, { partnerNumber: 1, previousPartnerNumber: 2 }] });
+      expect(liste?.protokoll[0]?.createdAt).toBeInstanceOf(Date);
+
+      const nachher = await sql`select e.*, s.digest from journal_entries e left join seals s on s.table_name = 'journal_entries' and s.row_id = e.id
+        where e.id = ${id}`;
+      expect(nachher).toEqual(vorher);
+      expect(nachher[0]?.gbr_partner_number).toBeNull();
+    }, 60_000);
+
+    it(`Storno folgt der Zuordnung der aufgehobenen Buchung (${kontenrahmen}, ${versteuerung})`, async () => {
+      await firma(kontenrahmen, versteuerung);
+      const id = await buchung([
+        { account: aufwand, debit: 50_000, credit: 0 },
+        { account: einlage, debit: 0, credit: 50_000 },
+      ]);
+      await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 1 });
+      expect((await report()).rows[0]).toMatchObject({ number: 1, einlagen: 50_000 });
+      await buchhaltung.reverseManualEntry(actor, id, undefined, "2025-05-10");
+      const r = await report();
+      expect(r.rows).toMatchObject([
+        { number: 1, einlagen: 0 },
+        { number: 2, einlagen: 0 },
+      ]);
+      expect(r.ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 0 });
+      // Aufgehobene Paare stehen nicht mehr in der Liste; eine aufgehobene Buchung ordnet man nicht mehr zu
+      expect(await jahreserklaerung.gbrOhneZuordnung(2025)).toEqual([]);
+      await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 2 })).rejects.toThrow("Die Buchung ist storniert.");
+    }, 60_000);
+
+    it(`Kapitalkonto übernimmt die Zuordnung (${kontenrahmen})`, async () => {
+      await firma(kontenrahmen, versteuerung);
+      const id = await buchung([
+        { account: aufwand, debit: 30_000, credit: 0 },
+        { account: einlage, debit: 0, credit: 30_000 },
+      ]);
+      expect((await jahreserklaerung.gbrKapitalkonten(2025, 0)).ohneZuordnung).toEqual([{ year: 2025, einlagen: 30_000, entnahmen: 0 }]);
+      await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 2 });
+      const kapital = await jahreserklaerung.gbrKapitalkonten(2025, 0);
+      expect(kapital.ohneZuordnung).toEqual([]);
+      expect(kapital.konten[1]).toMatchObject({ number: 2, einlagen: 30_000, ende: 30_000 });
+    }, 60_000);
+  }
+
+  it("lehnt ab: Gesellschafter an der Buchung, Storno, ohne Privatkonto, unbekannter Gesellschafter, gleiche Zuordnung, fremde Buchung", async () => {
+    await firma("SKR03", "ist");
+    const privat = (partnerNumber?: number) =>
+      buchung(
+        [
+          { account: "4930", debit: 1_000, credit: 0 },
+          { account: "1890", debit: 0, credit: 1_000 },
+        ],
+        partnerNumber,
+      );
+    const mitGesellschafter = await privat(1);
+    await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: mitGesellschafter, partnerNumber: 2 })).rejects.toThrow(
+      "Der Gesellschafter steht schon an der Buchung. Storniere sie und buche sie neu.",
+    );
+    const ohne = await privat();
+    const storno = await buchhaltung.reverseManualEntry(actor, ohne, undefined, "2025-05-10");
+    await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: storno, partnerNumber: 2 })).rejects.toThrow(
+      "Ein Storno folgt der Zuordnung der aufgehobenen Buchung.",
+    );
+    const betrieblich = await buchung([
+      { account: "4930", debit: 1_000, credit: 0 },
+      { account: "8400", debit: 0, credit: 1_000, taxCode: "USt19" },
+    ]);
+    await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: betrieblich, partnerNumber: 1 })).rejects.toThrow(
+      "Zuordnen lassen sich nur Einlagen und Entnahmen.",
+    );
+    const offen = await privat();
+    await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: offen, partnerNumber: 7 })).rejects.toThrow("Gesellschafter nicht gefunden.");
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: offen, partnerNumber: 1 });
+    await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: offen, partnerNumber: 1 })).rejects.toThrow(
+      "Die Buchung ist diesem Gesellschafter schon zugeordnet.",
+    );
+    await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: "00000000-0000-4000-8000-000000000000", partnerNumber: 1 })).rejects.toThrow(
+      "Buchung nicht gefunden.",
+    );
+    await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: "keine-id", partnerNumber: 1 } as never)).rejects.toThrow("Buchung ungültig.");
+  }, 60_000);
+
+  it("außerhalb der GbR abgelehnt", async () => {
+    await firma("SKR03", "ist", "einzelunternehmen");
+    const id = await buchung([
+      { account: "4930", debit: 1_000, credit: 0 },
+      { account: "1890", debit: 0, credit: 1_000 },
+    ]);
+    await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 1 })).rejects.toThrow(
+      "Die Gesellschafterauswahl gilt für Einlagen und Entnahmen einer GbR.",
+    );
+  }, 60_000);
+
+  it("das Protokoll ist nur anhängbar: Ändern, Löschen und Leeren lehnt die Datenbank ab", async () => {
+    await firma("SKR04", "ist");
+    const id = await buchung([
+      { account: "6815", debit: 1_000, credit: 0 },
+      { account: "2180", debit: 0, credit: 1_000 },
+    ]);
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 1 });
+    await expect(sql`update gbr_assignments set partner_number = 2`).rejects.toThrow();
+    await expect(sql`delete from gbr_assignments`).rejects.toThrow();
+    await expect(sql`truncate gbr_assignments`).rejects.toThrow();
+    const [audit] = await sql`select count(*)::int as n from audit_log l join gbr_assignments a on a.id::text = l.row_id
+      where l.table_name = 'gbr_assignments' and l.action = 'INSERT' and a.journal_entry_id = ${id}`;
+    expect(audit?.n).toBe(1);
+  }, 60_000);
+
+  it("nach dem Vermerk: eine nachträgliche Zuordnung im abgegebenen Jahr steht als Abweichung da", async () => {
+    await firma("SKR03", "ist");
+    await stammdaten.saveGbrShares(actor, 2025, [
+      { partnerNumber: 1, weight: 1 },
+      { partnerNumber: 2, weight: 1 },
+    ]);
+    const id = await buchung([
+      { account: "1800", debit: 20_000, credit: 0 },
+      { account: "8400", debit: 0, credit: 20_000, taxCode: "USt19" },
+    ]);
+    const vorher = await report();
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: id, partnerNumber: 2 });
+    expect(gbr.feststellungAbweichungen(vorher, await report())).toEqual([
+      `2 · Testperson B: Entnahmen ${formatEuro(20_000)} statt ${formatEuro(0)}`,
+      `Ohne Zuordnung: Entnahmen ${formatEuro(0)} statt ${formatEuro(20_000)}`,
+    ]);
+  }, 60_000);
+
+  it("Kassenbuch und Journal im Jahresarchiv zeigen die Zuordnung einer Bareinlage aus dem Altbestand", async () => {
+    await firma("SKR03", "ist");
+    await bank.createCashEntry(actor, { kind: "einlage", date: "2025-03-03", amount: 12_345, partnerNumber: 2 }, "2026-01-15");
+    // Altbestand von vor #639 nachstellen: dieselbe Buchung ohne Gesellschafter (an Triggern und Siegel vorbei)
+    const [kasse] = await sql`select journal_entry_id as id from cash_entries`;
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update journal_entries set gbr_partner_number = null where id = ${kasse!.id}`;
+    });
+    expect((await bank.cashBook(2025)).entries[0]).toMatchObject({ partnerNumber: null });
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: kasse!.id, partnerNumber: 1 });
+    expect((await bank.cashBook(2025)).entries[0]).toMatchObject({ partnerNumber: 1, partnerName: "Testperson A" });
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of archiv.exportYear(2025, new Date("2026-01-15T10:00:00Z"))) chunks.push(chunk);
+    const journal = new TextDecoder()
+      .decode(unzipSync(Buffer.concat(chunks))["buchungen/journal.csv"])
+      .split("\r\n")
+      .filter(Boolean);
+    const spalte = journal[0]!.split(";").findIndex((h) => h.includes("Beteiligtennummer"));
+    expect(new Set(journal.slice(1).map((z) => z.split(";")[spalte]))).toEqual(new Set(["1"]));
+  }, 60_000);
+});

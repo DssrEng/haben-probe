@@ -21,6 +21,6 @@ describe("Hinweise zum Kapitalkonto", () => {
     ]);
     expect(hinweis).toContain(`2024: Einlagen ${formatEuro(11_900)}, Entnahmen ${formatEuro(0)}`);
     expect(hinweis).toContain(`2025: Einlagen ${formatEuro(0)}, Entnahmen ${formatEuro(35_700)}`);
-    expect(hinweis).toContain("Ohne Zuordnung");
+    expect(hinweis).toContain("unter „Einlagen und Entnahmen zuordnen“");
   });
 });

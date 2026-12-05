@@ -22,7 +22,7 @@ export function ohneSchluesselHinweis(jahre: readonly number[]): string | null {
 export function ohneZuordnungHinweis(jahre: Kapital["ohneZuordnung"]): string | null {
   if (jahre.length === 0) return null;
   const liste = jahre.map((j) => `${j.year}: Einlagen ${formatEuro(j.einlagen)}, Entnahmen ${formatEuro(j.entnahmen)}`).join("; ");
-  return `Einlagen und Entnahmen ohne Gesellschafter fehlen in den Kapitalkonten (${liste}). Sie stehen in der Feststellung unter „Ohne Zuordnung“; trag sie beim Anfangsstand des Folgejahres nach.`;
+  return `Einlagen und Entnahmen ohne Gesellschafter fehlen in den Kapitalkonten (${liste}). Ordne sie im jeweiligen Jahr unter „Einlagen und Entnahmen zuordnen“ einem Gesellschafter zu.`;
 }
 
 /** Kapital- und Privatkonten je Gesellschafter (#2540): Anfangsstand, Gewinnanteil, Einlagen, Entnahmen, Endstand */

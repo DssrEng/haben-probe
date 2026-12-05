@@ -1,5 +1,5 @@
 import { privatSeite, type Kontenrahmen, type Rechtsform } from "@haben/core";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, notInArray, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -97,6 +97,15 @@ export async function gleicheTeileFestschreiben(tx: Tx, year: number): Promise<v
   const partner = await listGbrPartners(tx);
   if (partner.length < 2) return;
   await tx.insert(s).values(partner.map((p) => ({ year, partnerNumber: p.number, weight: 1 })));
+}
+
+/**
+ * Gesellschafter einer Buchung (#2540): der an der Buchung, sonst die jüngste nachträgliche Zuordnung (gbr_assignments).
+ * Ein Storno folgt der Zuordnung der aufgehobenen Buchung (reverses_id). `buchung` ist die Tabelle oder ihr Alias im Aufrufer.
+ */
+export function gbrPartnerDerBuchung(buchung: SQL = sql`${schema.journalEntries}`): SQL<number | null> {
+  return sql<number | null>`coalesce(${buchung}.gbr_partner_number, (select z.partner_number from gbr_assignments z
+    where z.journal_entry_id = coalesce(${buchung}.reverses_id, ${buchung}.id) order by z.version desc limit 1))`;
 }
 
 /** Geldbewegungen in der GbR benötigen eine explizite Person, bei anderen Rechtsformen ist das Feld unzulässig. */

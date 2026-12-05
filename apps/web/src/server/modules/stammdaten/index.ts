@@ -231,6 +231,7 @@ export {
 } from "./uebernahme.ts";
 export { gestaltungUebernehmen } from "./uebernahme-gestaltung.ts";
 export {
+  gbrPartnerDerBuchung,
   gbrPartnerForPosting,
   gbrPartnerWahl,
   gbrPrivatZeilen,

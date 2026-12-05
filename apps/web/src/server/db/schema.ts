@@ -2501,6 +2501,33 @@ export const journalEntries = pgTable(
 );
 
 /**
+ * Nachträgliche Zuordnung einer Einlage oder Entnahme der GbR zu einem Gesellschafter (#2540), für Buchungen ohne
+ * Gesellschafter (Import, Dauerbeleg, Altbestand). Das festgeschriebene Journal bleibt unverändert; es gilt die Zeile mit
+ * der höchsten Version. Nur anhängen: jede Zuordnung ist eine neue Zeile mit wer, wann, vorher und nachher.
+ */
+export const gbrAssignments = pgTable(
+  "gbr_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    journalEntryId: uuid("journal_entry_id")
+      .notNull()
+      .references(() => journalEntries.id),
+    version: smallint("version").notNull(),
+    partnerNumber: integer("partner_number")
+      .notNull()
+      .references(() => gbrPartners.id),
+    previousPartnerNumber: integer("previous_partner_number").references(() => gbrPartners.id),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("gbr_assignments_entry_version").on(t.journalEntryId, t.version),
+    check("gbr_assignments_version", sql`${t.version} >= 1`),
+    check("gbr_assignments_changed", sql`${t.previousPartnerNumber} is distinct from ${t.partnerNumber}`),
+  ],
+);
+
+/**
  * Abgeschlossene Geschäftsjahre (GmbH, UG). Nur anhängen; ein Trigger lehnt danach jede Buchung mit Datum im Jahr ab und
  * hält beim Abschluss Zahl und Prüfwert der Buchungen fest (SHA-256 über ihren Inhalt, gerechnet wie ihre Siegel, drizzle/0098).
  */

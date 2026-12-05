@@ -1,21 +1,23 @@
 import { formatEuro, gewinnanteile, privatSeite, type Cents } from "@haben/core";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { gleicheTeileFestschreiben, loadCompany } from "../stammdaten/index.ts";
+import { gbrPartnerDerBuchung, gleicheTeileFestschreiben, loadCompany } from "../stammdaten/index.ts";
 
 /**
- * Einlagen und Entnahmen je Gesellschafter auf allen Privatkonten (privatSeite). Ohne Beteiligtennummer (null) stehen etwa
- * Buchungen aus dem Import, automatisch gebuchte Dauerbelege und Belege und manuelle Buchungen von vor #2540.
+ * Einlagen und Entnahmen je Gesellschafter auf allen Privatkonten (privatSeite), mit nachträglichen Zuordnungen
+ * (gbrPartnerDerBuchung). Ohne Beteiligtennummer (null) stehen etwa nicht zugeordnete Buchungen aus dem Import,
+ * automatisch gebuchte Dauerbelege und Belege und manuelle Buchungen von vor #2540.
  */
 async function privateBewegungen(year: number, q: Db | Tx) {
   const e = schema.journalEntries;
   const l = schema.journalLines;
+  const gesellschafter = gbrPartnerDerBuchung();
   const reihen = await q
-    .select({ number: e.gbrPartnerNumber, kontenrahmen: e.kontenrahmen, konto: l.account, saldo: sql<string>`sum(${l.debit} - ${l.credit})` })
+    .select({ number: gesellschafter, kontenrahmen: e.kontenrahmen, konto: l.account, saldo: sql<string>`sum(${l.debit} - ${l.credit})` })
     .from(e)
     .innerJoin(l, eq(e.id, l.entryId))
     .where(and(gte(e.date, `${year}-01-01`), lt(e.date, `${year + 1}-01-01`)))
-    .groupBy(e.gbrPartnerNumber, e.kontenrahmen, l.account);
+    .groupBy(gesellschafter, e.kontenrahmen, l.account);
   const bewegungen = new Map<number | null, { einlagen: Cents; entnahmen: Cents }>();
   for (const reihe of reihen) {
     const seite = privatSeite(reihe.kontenrahmen, reihe.konto);

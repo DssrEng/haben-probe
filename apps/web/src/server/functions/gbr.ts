@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
 import { feststellungCsv } from "../modules/archiv/index.ts";
-import { gbrCapitalOpeningsSchema, saveGbrCapitalOpenings } from "../modules/jahreserklaerung/index.ts";
+import { assignGbrPartner, gbrAssignmentSchema, gbrCapitalOpeningsSchema, saveGbrCapitalOpenings } from "../modules/jahreserklaerung/index.ts";
 import { gbrPartnerSchema, gbrSharesSchema, saveGbrPartner, saveGbrShares } from "../modules/stammdaten/index.ts";
 import { yearSchema } from "./schemas.ts";
 
@@ -20,6 +20,11 @@ export const saveGbrCapitalOpeningsFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ year: yearSchema, openings: gbrCapitalOpeningsSchema }))
   .handler(({ context, data }) => saveGbrCapitalOpenings(context.user.id, data.year, data.openings));
+
+export const assignGbrPartnerFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(gbrAssignmentSchema)
+  .handler(({ context, data }) => assignGbrPartner(context.user.id, data));
 
 export const getGbrReportCsv = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

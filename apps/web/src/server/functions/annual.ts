@@ -6,6 +6,7 @@ import {
   annualOverview,
   gbrFeststellung,
   gbrKapitalkonten,
+  gbrOhneZuordnung,
   kapgErklaerungen,
   meinElsterWerte,
   submitAnnual,
@@ -70,6 +71,8 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
       gbr: gbr ? await gbrFeststellung(year, overview.euer.gewinn) : null,
       // Kapital- und Privatkonten je Gesellschafter (#2540)
       gbrKapital: gbr ? await gbrKapitalkonten(year, overview.euer.gewinn) : null,
+      // Einlagen und Entnahmen ohne Gesellschafter an der Buchung, nachträglich zuzuordnen (#2540)
+      gbrZuordnung: gbr ? await gbrOhneZuordnung(year) : null,
       euerRows: {
         einnahmen: euerRows(overview.euer.figures, EUER_EINNAHMEN),
         ausgaben: euerRows(overview.euer.figures, EUER_AUSGABEN),

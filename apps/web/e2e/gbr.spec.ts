@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
-import { currentYear, day } from "./daten.ts";
+import { currentDay, currentYear, day } from "./daten.ts";
+import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten, gehe } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
 
@@ -140,4 +141,39 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await anfang.getByRole("button", { name: "Anfangsstand speichern" }).click();
   await expect(anfang.getByText("Anfangsstand gespeichert.")).toBeVisible();
   await expect(zeileA).toContainText("1.000,00");
+
+  // Nachträgliche Zuordnung (#2540): eine Entnahme ohne Gesellschafter, wie aus einem Import, ordnet man auf der Seite zu
+  await entnahmeOhneGesellschafter();
+  await gehe(page, `/jahreserklaerung/${year}`);
+  await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toContainText("23,80");
+  const zuordnung = page.getByRole("form", { name: /^Zuordnen: .*Entnahme aus dem Import/ });
+  const zuordnen = zuordnung.getByRole("button", { name: "Zuordnen" });
+  await expect(zuordnen).toBeDisabled();
+  await zuordnung.getByLabel("Gesellschafter").selectOption("2");
+  await zuordnen.click();
+  const abschnitt = page.locator("#zuordnung");
+  await expect(abschnitt.getByText("Zugeordnet.")).toBeVisible();
+  await expect(abschnitt.getByRole("list", { name: "Protokoll der Zuordnung" })).toContainText("Testperson B statt ohne Gesellschafter");
+  await expect(zuordnung.getByRole("button", { name: "Zuordnung ändern" })).toBeDisabled();
+  await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("23,80");
+  await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).not.toContainText("23,80");
 });
+
+/** Bucht wie ein Import eine Entnahme ohne Gesellschafter in die Datenbank des Durchlaufs (die Oberfläche verlangt ihn) */
+async function entnahmeOhneGesellschafter() {
+  const url = databaseUrlFuer("gbr");
+  if (!new URL(url).pathname.endsWith("_e2e")) throw new Error("Eigene E2E-Datenbank fehlt.");
+  Object.assign(process.env, {
+    DATABASE_URL: url,
+    BETTER_AUTH_SECRET: "e2e-geheimnis-mindestens-zweiunddreissig-zeichen",
+    BETTER_AUTH_URL: `http://localhost:${portFuer("gbr")}`,
+    HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+  });
+  const buchhaltung = await import("../src/server/modules/buchhaltung/index.ts");
+  const lines = [
+    { account: "1800", debit: 2_380, credit: 0 },
+    { account: "8400", debit: 0, credit: 2_380, taxCode: "USt19" as const },
+  ];
+  await buchhaltung.createManualEntry("e2e-gbr", { date: currentDay(), description: "Entnahme aus dem Import", lines }, currentDay());
+  await (await import("../src/server/db/index.ts")).closeDatabase();
+}
