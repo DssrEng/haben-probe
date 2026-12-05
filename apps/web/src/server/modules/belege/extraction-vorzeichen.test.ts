@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toFields, type Extraction } from "./extraction-schema.ts";
+import { EXTRACTION_INSTRUCTIONS, extractionSchema, toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
  * #2485: Vorzeichen je Betragszeile.
@@ -156,5 +156,15 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     const fields = toFields(alleMinus);
     expect(summe(fields, "tax")).toBe(-976);
     expect(fields.warnings).toContain("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
+  });
+
+  it("knüpft die Vorzeichenregel an die Zeilen, nicht an den Beleg", () => {
+    // `istGutschrift` ist auch bei einer Mischgutschrift wahr, also bei Beispiel A. Hinge die Regel am Beleg,
+    // verlangte sie dort „alle Zeilen minus" und schriebe genau die negative Vorsteuer vor, die #2485 behebt.
+    const beschreibung = extractionSchema.shape.betraege.element.shape.vorzeichen.description ?? "";
+    for (const text of [EXTRACTION_INSTRUCTIONS, beschreibung]) {
+      expect(text).toContain("alle Zeilen des Belegs Gutschriften");
+      expect(text).not.toContain("Ist der ganze Beleg eine Gutschrift");
+    }
   });
 });
