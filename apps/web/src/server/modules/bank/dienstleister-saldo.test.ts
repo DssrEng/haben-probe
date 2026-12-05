@@ -5,6 +5,11 @@ import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  * Saldo eines Zahlungsdienstleisters mit Anfangsbestand (#2503): Ohne ihn ist der Saldo die Summe der importierten
  * Umsätze seit dem ersten, mit ihm der Anfangsbestand am Ende des Stichtags plus die Umsätze danach. Bestätigte
  * Dubletten zählen nie. Beträge und Namen erfunden.
+ *
+ * Gegenrechnung mit den Umsätzen unten (in Cent, MEMO-3 ist die Dublette von ZAHLUNG-3):
+ * - ohne Anfangsbestand: 500 + 2.000 − 4.200 − 4.200 = −5.900; ohne die Dublette 500 + 2.000 − 4.200 = −1.700
+ * - 0 zum 30.09.: 0 + 500 + 2.000 − 4.200 = −1.700 (alle Umsätze liegen nach dem Stichtag)
+ * - 12.000 zum 01.10.: 12.000 + 2.000 − 4.200 = 9.800 (ZAHLUNG-1 vom 01.10. steckt schon im Stand)
  */
 
 const paypalCsv = new TextEncoder().encode(
@@ -34,17 +39,17 @@ it.skipIf(!testDatabaseUrl)(
       };
 
       // Ohne Anfangsbestand: Summe aller Umsätze, seit dem ersten
-      expect(await saldo()).toEqual({ saldo: -5_900, anfangsbestand: null, seit: "2026-10-01" });
+      expect(await saldo()).toEqual({ saldo: 500 + 2_000 - 4_200 - 4_200, anfangsbestand: null, seit: "2026-10-01" });
 
       // Die bestätigte Dublette zählt nicht, mit und ohne Anfangsbestand
       const [memo] = await sql<{ id: string }[]>`select id from bank_transactions where bank_reference = 'MEMO-3'`;
       const [zahlung] = await sql<{ id: string }[]>`select id from bank_transactions where bank_reference = 'ZAHLUNG-3'`;
       await markiereManuelleDublette(actor, { transactionId: memo!.id, originalId: zahlung!.id, requestId: crypto.randomUUID() });
-      expect(await saldo()).toEqual({ saldo: -1_700, anfangsbestand: null, seit: "2026-10-01" });
+      expect(await saldo()).toEqual({ saldo: 500 + 2_000 - 4_200, anfangsbestand: null, seit: "2026-10-01" });
 
       // Anfangsbestand 0 vor dem ersten Umsatz: wie ohne, nur steht nicht mehr „seit“ daneben
       await festlegen("2026-09-30", 0);
-      expect(await saldo()).toEqual({ saldo: -1_700, anfangsbestand: { betrag: 0, stichtag: "2026-09-30" }, seit: null });
+      expect(await saldo()).toEqual({ saldo: 0 + 500 + 2_000 - 4_200, anfangsbestand: { betrag: 0, stichtag: "2026-09-30" }, seit: null });
 
       // Der Stand gilt am Ende des Stichtags: Der Umsatz an dem Tag steckt schon darin
       await festlegen("2026-10-01", 12_000);
@@ -106,6 +111,8 @@ it.skipIf(!testDatabaseUrl)(
       await bank.importStatement(actor, { bytes: paypalCsv, filename: "paypal.csv" }, konto.id);
       const festlegen = (stichtag: string) => bank.updateAccount(actor, { id: konto.id, name: "PayPal", anfangsbestand: { stichtag, betrag: 12_000 } });
       await festlegen("2026-09-30");
+      // Ohne bestätigte Dublette zählen beide −42,00: 12.000 + 500 + 2.000 − 4.200 − 4.200 = 6.100
+      expect((await bank.listAccounts()).find(({ id }) => id === konto.id)!.providerBalance).toBe(12_000 + 500 + 2_000 - 4_200 - 4_200);
       // Nur der Stichtag ändert sich: Die Zahlung vom 01.10. steckt jetzt im Anfangsbestand und zählt nicht mehr dazu
       await festlegen("2026-10-01");
       const paypal = (await bank.listAccounts()).find(({ id }) => id === konto.id)!;

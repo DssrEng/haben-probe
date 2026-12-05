@@ -182,6 +182,7 @@ test("Anfangsbestand (#2503): ohne ihn steht „Summe seit“ am Saldo, mit ihm 
   );
   const karte = () => page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^PayPal/ });
   await gehe(page, "/bank");
+  // Gegenrechnung: Zahlung 100,00 − Gebühr 3,00 − Abbuchung 50,00 = 47,00; mit Anfangsbestand 120,00 + 47,00 = 167,00
   await expect(karte()).toContainText("47,00");
   await expect(karte()).toContainText(`Summe seit ${ersterUmsatz.slice(8, 10)}.${ersterUmsatz.slice(5, 7)}.`);
 
