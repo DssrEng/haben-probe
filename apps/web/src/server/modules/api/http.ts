@@ -9,13 +9,15 @@ import type { ErrorCode } from "./schemas.ts";
  * haben immer dieselbe Form { error: { code, message, issues? } } mit deutscher Meldung (errorSchema).
  */
 
-export interface ApiResult {
-  status: number;
-  body?: unknown;
-  headers?: Record<string, string>;
-  /** Datei statt JSON, etwa das PDF einer festgeschriebenen Rechnung; geht immer als Download */
-  file?: { bytes: Uint8Array; mimeType: string; filename: string };
-}
+export type ApiResult =
+  | Response
+  | {
+      status: number;
+      body?: unknown;
+      headers?: Record<string, string>;
+      /** Datei statt JSON, etwa das PDF einer festgeschriebenen Rechnung; geht immer als Download */
+      file?: { bytes: Uint8Array; mimeType: string; filename: string };
+    };
 
 export interface Issue {
   path: string;
@@ -96,6 +98,7 @@ export function validate<T extends z.ZodType>(schema: T, value: unknown): { data
 }
 
 export function toResponse(result: ApiResult): Response {
+  if (result instanceof Response) return result;
   if (result.file) return fileResponse(result.file.bytes, result.file, true);
   const headers = {
     "Cache-Control": "no-store",

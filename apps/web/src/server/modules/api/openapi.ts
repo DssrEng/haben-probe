@@ -17,9 +17,9 @@ const REF = (id: string) => `#/components/schemas/${id}`;
 
 const DESCRIPTION = [
   "Allgemeine Schnittstelle von Haben für eigene Werkzeuge und Automationen. Sie liest und schreibt Kontakte,",
-  "Rechnungs- und Angebotsentwürfe und Katalogartikel. Eingangsbelege landen in Haben als „Zu prüfen“. Sie bucht",
-  "nichts und schreibt nichts fest, mit einer Ausnahme: Ein Token mit rechnungen:festschreiben schreibt bereits bezahlte",
-  "Entwürfe der einen Quelle fest, die in Haben beim Anlegen gewählt wurde (samt Buchung), und versendet sie auf Wunsch;",
+  "Rechnungs- und Angebotsentwürfe und Katalogartikel und legt Auftragsbestätigungen an. Eingangsbelege landen in Haben",
+  "als „Zu prüfen“. Sie bucht nichts, mit einer Ausnahme: Ein Token mit rechnungen:festschreiben schreibt bereits bezahlte",
+  "Entwürfe der einen Quelle fest, die in Haben beim Anlegen gewählt wurde (samt Buchung), und versendet sie auf Wunsch.",
   "Storno, Korrektur und ELSTER bleiben ein Klick in Haben.",
   "",
   "Anmeldung mit einem API-Token aus Einstellungen › KI-Assistenten und API als `Authorization: Bearer hb_…`. Jeder",
@@ -137,6 +137,7 @@ function buildDocument() {
         description:
           "Alle Angebote lesen, festgeschriebene auch als PDF, Entwürfe anlegen, ändern und löschen; festgeschrieben, versendet und abgerechnet wird in Haben",
       },
+      { name: "Auftragsbestätigungen", description: "Festgeschriebene Auftragsbestätigungen anlegen, lesen und als PDF abrufen" },
       { name: "Belege", description: "Eingangsbelege hochladen und ihren Stand lesen; geprüft und gebucht wird in Haben" },
       { name: "Artikel", description: "Katalogartikel lesen, anlegen und ändern" },
       { name: "Leistungen", description: "Zeiteinträge je Kunde, auch aus Zeiterfassungsprogrammen wie Kimai; abgerechnet wird in Haben" },

@@ -25,7 +25,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-import type { Buyer, DeliveryAddress, Seller } from "@haben/dokumente";
+import type { Buyer, DeliveryAddress, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
 import type { LetterheadDesign, OutgoingTaxDetails } from "@haben/core";
 import {
@@ -1996,6 +1996,34 @@ export const quotes = pgTable(
   ],
 );
 
+/**
+ * Festgeschriebene Auftragsbestätigung (#1572): eigene Nummer je Belegjahr, das PDF und der Stand der Daten, aus dem es
+ * erzeugt wurde. Nur anhängbar; externe Referenz für Wiederholungen aus der REST-API.
+ */
+export const orderConfirmations = pgTable(
+  "order_confirmations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: text("number").notNull().unique(),
+    numberYear: smallint("number_year").notNull(),
+    numberCounter: integer("number_counter").notNull(),
+    issueDate: date("issue_date", { mode: "string" }).notNull(),
+    contactId: uuid("contact_id").references(() => contacts.id),
+    quoteId: uuid("quote_id").references(() => quotes.id),
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
+    document: jsonb("document").$type<NumberedConfirmationDocument>().notNull(),
+    pdf: bytea("pdf").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("order_confirmations_number_counter").on(t.numberYear, t.numberCounter),
+    uniqueIndex("order_confirmations_external_ref").on(t.externalSource, t.externalId),
+    check("order_confirmations_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
+    check("order_confirmations_number_year", sql`${t.numberYear} = extract(year from ${t.issueDate}) and ${t.numberCounter} > 0`),
+  ],
+);
+
 export const quoteLines = pgTable(
   "quote_lines",
   {
@@ -2617,7 +2645,7 @@ export const documents = pgTable(
      */
     averageTaxRateApplies: boolean("average_tax_rate_applies").notNull().default(false),
     /**
-     * § 13b (eu, drittland) oder innergemeinschaftlicher Erwerb (ig_erwerb, § 1a UStG): Die Steuer schuldest du selbst.
+     * § 13b (eu, drittland, bau) oder innergemeinschaftlicher Erwerb (ig_erwerb, § 1a UStG): Die Steuer schuldest du selbst.
      * Die Beträge tragen die selbst berechnete Steuer, gezahlt wird nur netto (gross = net).
      */
     reverseCharge: text("reverse_charge", { enum: SELF_ASSESSED_TAX_KEYS }),

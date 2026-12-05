@@ -9,6 +9,7 @@ import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvo
 import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
+import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
 import { INVOICE_PDF_ROUTES, QUOTE_PDF_ROUTES } from "./pdfs.ts";
 import { createServiceEntryHandler, deleteServiceEntryHandler, getServiceEntryHandler, listServiceEntriesHandler } from "./leistungen.ts";
 import { serviceEntryQuerySchema } from "./leistungen-schemas.ts";
@@ -28,14 +29,10 @@ export type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 /** Datei-Upload: Grenze des Bodys und was der Endpunkt annimmt; Router und OpenAPI-Beschreibung lesen dasselbe */
 export interface Multipart {
-  /** Höchstens so viele Bytes */
-  limit: number;
-  /** Felder, in denen die Datei kommen darf (eine Datei je Anfrage) */
-  fields: readonly string[];
-  /** Medientypen der Datei für die OpenAPI-Beschreibung; Haben erkennt den Typ am Inhalt */
-  mediaTypes: readonly string[];
-  /** Die Formate in Worten, etwa „PDF, Bild oder E-Rechnungs-XML“ */
-  formats: string;
+  limit: number; /** Höchstens so viele Bytes */
+  fields: readonly string[]; /** Felder, in denen die Datei kommen darf (eine Datei je Anfrage) */
+  mediaTypes: readonly string[]; /** Medientypen der Datei für die OpenAPI-Beschreibung; Haben erkennt den Typ am Inhalt */
+  formats: string; /** Die Formate in Worten, etwa „PDF, Bild oder E-Rechnungs-XML“ */
 }
 
 export interface ApiRoute {
@@ -45,7 +42,7 @@ export interface ApiRoute {
   scope: TokenScope;
   summary: string;
   description?: string;
-  tag: "Kontakte" | "Rechnungen" | "Angebote" | "Belege" | "Artikel" | "Leistungen" | "Bank";
+  tag: "Kontakte" | "Rechnungen" | "Angebote" | "Auftragsbestätigungen" | "Belege" | "Artikel" | "Leistungen" | "Bank";
   query?: z.ZodObject;
   /** Name in requestSchemas */
   requestBody?: string;
@@ -134,6 +131,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...EXTERNAL_INVOICE_ROUTES,
   ...INVOICE_ATTACHMENT_ROUTES,
   ...INVOICE_PDF_ROUTES,
+  ...ORDER_CONFIRMATION_ROUTES,
   {
     method: "GET",
     path: "/rechnungen/{id}",
