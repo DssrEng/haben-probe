@@ -113,7 +113,7 @@ function TemplatesForm({ stored }: { stored: NonNullable<Data["settings"]> }) {
       setNamed((list) => list.filter((t) => t.id !== active?.id));
       setSelected(null);
     });
-    choice.current?.querySelector<HTMLElement>("[role=combobox]")?.focus();
+    choice.current?.querySelectorAll<HTMLElement>("[role=combobox]")[1]?.focus();
   }
 
   const setActive = (patch: Partial<MailNamedTemplate>) => setNamed((list) => list.map((t) => (t.id === active?.id ? { ...t, ...patch } : t)));
@@ -127,41 +127,24 @@ function TemplatesForm({ stored }: { stored: NonNullable<Data["settings"]> }) {
         value={language}
         onChange={(l) => show({ language: l, kind: current, id: null })}
       />
-      <div className="form-row cols-2" ref={choice}>
-        <Field label="Vorlage für">
-          {(control) => (
-            <Select
-              {...control}
-              value={current}
-              options={kinds.map((k) => {
-                const count = named.filter((t) => t.kind === k && t.language === language).length;
-                const own = Boolean(templates[mailTemplateKey(k, language)]?.subject || templates[mailTemplateKey(k, language)]?.body);
-                const description = [own ? "eigener Standard" : "", count ? `${count} weitere ${count === 1 ? "Vorlage" : "Vorlagen"}` : ""]
-                  .filter(Boolean)
-                  .join(" · ");
-                return { value: k, label: MAIL_TEMPLATE_KINDS[k].label, ...(description ? { description } : {}) };
-              })}
-              onChange={(k) => show({ language, kind: k as MailTemplateKind, id: null })}
-            />
-          )}
-        </Field>
-        <Field label="Vorlage">
-          {(control) => (
-            <Select
-              {...control}
-              value={active?.id ?? STANDARD}
-              options={[{ value: STANDARD, label: MAIL_DEFAULT_CHOICE_NAME }, ...ownNamed.map((t) => ({ value: t.id, label: t.name.trim() || "Ohne Namen" }))]}
-              onChange={(id) => setSelected(id === STANDARD ? null : id)}
-            />
-          )}
-        </Field>
-      </div>
+      <TemplateSelectors
+        choice={choice}
+        kinds={kinds}
+        current={current}
+        language={language}
+        templates={templates}
+        named={named}
+        ownNamed={ownNamed}
+        activeId={active?.id ?? null}
+        onKind={(k) => show({ language, kind: k, id: null })}
+        onSelect={setSelected}
+      />
       {active ? (
         <NamedFields
           template={active}
           standard={resolveMailTemplate(templates, current, language)}
           onChange={setActive}
-          error={error("name")}
+          error={active.id === invalid?.id ? error("name") : undefined}
           nameInput={nameInput}
         />
       ) : (
@@ -176,6 +159,63 @@ function TemplatesForm({ stored }: { stored: NonNullable<Data["settings"]> }) {
       />
       <NoticeBanner notice={action.notice} />
     </form>
+  );
+}
+
+/** Auswahl von Belegart und Vorlage (Vorgabe oder benannte Vorlage) */
+function TemplateSelectors({
+  choice,
+  kinds,
+  current,
+  language,
+  templates,
+  named,
+  ownNamed,
+  activeId,
+  onKind,
+  onSelect,
+}: {
+  choice: React.RefObject<HTMLDivElement | null>;
+  kinds: MailTemplateKind[];
+  current: MailTemplateKind;
+  language: MailLanguage;
+  templates: MailTemplates;
+  named: readonly MailNamedTemplate[];
+  ownNamed: readonly MailNamedTemplate[];
+  activeId: string | null;
+  onKind: (kind: MailTemplateKind) => void;
+  onSelect: (id: string | null) => void;
+}) {
+  return (
+    <div className="form-row cols-2" ref={choice}>
+      <Field label="Vorlage für">
+        {(control) => (
+          <Select
+            {...control}
+            value={current}
+            options={kinds.map((k) => {
+              const count = named.filter((t) => t.kind === k && t.language === language).length;
+              const own = Boolean(templates[mailTemplateKey(k, language)]?.subject || templates[mailTemplateKey(k, language)]?.body);
+              const description = [own ? "eigener Standard" : "", count ? `${count} weitere ${count === 1 ? "Vorlage" : "Vorlagen"}` : ""]
+                .filter(Boolean)
+                .join(" · ");
+              return { value: k, label: MAIL_TEMPLATE_KINDS[k].label, ...(description ? { description } : {}) };
+            })}
+            onChange={(k) => onKind(k as MailTemplateKind)}
+          />
+        )}
+      </Field>
+      <Field label="Vorlage">
+        {(control) => (
+          <Select
+            {...control}
+            value={activeId ?? STANDARD}
+            options={[{ value: STANDARD, label: MAIL_DEFAULT_CHOICE_NAME }, ...ownNamed.map((t) => ({ value: t.id, label: t.name.trim() || "Ohne Namen" }))]}
+            onChange={(id) => onSelect(id === STANDARD ? null : id)}
+          />
+        )}
+      </Field>
+    </div>
   );
 }
 
