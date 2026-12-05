@@ -2,7 +2,7 @@
 title: "BWA: betriebswirtschaftliche Auswertung mit Vergleich"
 description: >-
   Einnahmen-Ausgaben-BWA nach DATEV-Form 43, Kurzfristige Erfolgsrechnung für GmbH und UG, Kennzahlen,
-  Vorjahres- und Periodenvergleich, Drilldown mit „Warum?“, Abschreibungen anteilig und Grenzen.
+  Vorjahres- und Periodenvergleich, Drilldown mit „Warum?“, anteilige AfA, Export als CSV und PDF.
 ---
 
 # BWA
@@ -58,6 +58,15 @@ Grenzen:
 - Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum. Endet ein Konto mehr als 3 Monate vor dem Zeitraum, gilt es als stillgelegt und fehlt ebenfalls. Nennt ein Kontoauszug keinen Zeitraum, reicht das Konto bis zum letzten Umsatz; ein Konto mit wenigen Umsätzen kann die BWA dann melden, obwohl nichts fehlt. Ruft Haben Stripe oder PayPal über eine [Verbindung](bank-zahlungsdienstleister.md#verbindungen-über-die-api) ab, reicht das Konto bis zum Tag vor dem letzten Abruf, wenn der gelungen ist.
 - Ist im Jahr eine Anlage noch nicht gebucht, nimmt die EÜR alle Abschreibungen aus dem Anlagenverzeichnis und lässt AfA weg, die ohne Anlage gebucht oder importiert ist. Die BWA zählt diese AfA an ihrem Tag mit; „Gewinn laut EÜR“ weicht dann um ihren Betrag ab, bis das Jahr gebucht ist.
 - Im Einzelunternehmen stehen Zinserträge und andere steuerfreie Einnahmen bei den Erlösen, weil die EÜR sie in einer Zeile mit den steuerfreien Umsätzen führt.
+
+## Export
+
+**CSV** und **PDF** im Kopf laden genau die gezeigte Auswertung herunter: Zeitraum, Vergleich und „Leere Zeilen anzeigen“ wie auf der Seite, auch für die Steuerberatung. Oben stehen Firma, Gewinnermittlung, Kontenrahmen, Versteuerung, Zeitraum, Vergleich und Stand, die Hinweise der Seite und die Kennzahlen, darunter die Tabelle und der Kontennachweis für den Zeitraum:
+
+- Einzelunternehmen: je Zeile die Konten der Kategorien und Pauschalen mit Betrag; Erlöse, Umsatzsteuer, Vorsteuer und die übrigen Zeilen der EÜR ohne eigenes Konto stehen mit ihrer Bezeichnung, die Abschreibungen je Anlage mit dem Vermerk, wie die BWA sie verteilt („anteilig“, „voll im Anschaffungsmonat“).
+- GmbH und UG: je Zeile die Konten mit ihrem Saldo, darunter mit „davon“ die Anlagen, deren Abschreibungen darin stehen.
+
+Das PDF steht quer auf A4 oder, unter **PDF › A3 quer**, größer gesetzt auf A3; der Kontennachweis beginnt auf einer neuen Seite. Die CSV ist eine Datei mit Semikolon und Dezimalkomma wie die EÜR; Prozente stehen als Zahl mit zwei Nachkommastellen. Die Datei heißt nach dem Zeitraum, etwa `BWA-2026-03.pdf`, `BWA-2026-Q1.csv`, `BWA-2026.pdf` oder `BWA-2026-01-15-bis-2026-02-10.csv`. Die Zahlen sind vorläufig: Was später gebucht wird, ändert sie.
 
 ## Abschreibungen
 
