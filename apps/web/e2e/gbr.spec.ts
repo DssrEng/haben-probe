@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import postgres from "postgres";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
 import { currentDay, currentYear, day } from "./daten.ts";
-import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
+import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { einrichten, gehe } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
 
@@ -161,24 +162,25 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(abschnitt.getByRole("list", { name: "Protokoll der Zuordnung" })).toContainText("Testperson B statt ohne Gesellschafter");
   await expect(zuordnung.getByRole("button", { name: "Zuordnung ändern" })).toBeVisible();
   await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("23,80");
-  await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).not.toContainText("23,80");
+  // Ohne offene Bewegung fällt die Zeile „Ohne Zuordnung“ weg
+  await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toHaveCount(0);
 });
 
-/** Bucht wie ein Import eine Entnahme ohne Gesellschafter in die Datenbank des Durchlaufs (die Oberfläche verlangt ihn) */
+/**
+ * Legt wie ein Import eine Entnahme ohne Gesellschafter an, direkt in der Datenbank des Durchlaufs (die Oberfläche verlangt
+ * den Gesellschafter); wie in gesellschafterbeschluss.spec.ts gesperrt und damit versiegelt
+ */
 async function entnahmeOhneGesellschafter() {
-  const url = databaseUrlFuer("gbr");
-  if (!new URL(url).pathname.endsWith("_e2e")) throw new Error("Eigene E2E-Datenbank fehlt.");
-  Object.assign(process.env, {
-    DATABASE_URL: url,
-    BETTER_AUTH_SECRET: "e2e-geheimnis-mindestens-zweiunddreissig-zeichen",
-    BETTER_AUTH_URL: `http://localhost:${portFuer("gbr")}`,
-    HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
-  });
-  const buchhaltung = await import("../src/server/modules/buchhaltung/index.ts");
-  const lines = [
-    { account: "1800", debit: 2_380, credit: 0 },
-    { account: "8400", debit: 0, credit: 2_380, taxCode: "USt19" as const },
-  ];
-  await buchhaltung.createManualEntry("e2e-gbr", { date: currentDay(), description: "Entnahme aus dem Import", lines }, currentDay());
-  await (await import("../src/server/db/index.ts")).closeDatabase();
+  const sql = postgres(databaseUrlFuer("gbr"), { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-gbr', true)`;
+      const [buchung] = await tx`insert into journal_entries(date, description, source_type, source_id, kontenrahmen)
+        values(${currentDay()}, 'Entnahme aus dem Import', 'import', gen_random_uuid(), 'SKR03') returning id`;
+      await tx`insert into journal_lines(entry_id, account, debit, credit) values (${buchung!.id}, '1800', 2380, 0), (${buchung!.id}, '8400', 0, 2380)`;
+      await tx`update journal_entries set locked_at = now() where id = ${buchung!.id}`;
+    });
+  } finally {
+    await sql.end();
+  }
 }
