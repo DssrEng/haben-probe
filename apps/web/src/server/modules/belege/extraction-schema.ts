@@ -193,15 +193,19 @@ export function decimalToCentsGerundet(value: string): { cents: Cents; gerundet:
   return { cents: match[1] ? -cents : cents, gerundet: true };
 }
 
-/** Wandelt die Modellantwort in Belegfelder um und prüft die Summen. */
-export function toFields(extraction: Extraction): ExtractedFields {
-  const warnings: string[] = [];
+/**
+ * Liest die Betragszeilen der Antwort: Beträge, Rundung und das Vorzeichen jeder Zeile (#2485). Fehlt `vorzeichen`
+ * (ältere Antworten), gilt das Vorzeichen des Belegkopfs; `ohneVorzeichen` zählt die gelesenen Zeilen ohne Feld, damit
+ * `toFields` den Rückfall melden kann.
+ */
+function betraegeLesen(
+  extraction: Extraction,
+  betrag: (cents: Cents) => string,
+  warnings: string[],
+): { amounts: ExtractedFields["amounts"]; ohneVorzeichen: number } {
   // Vorzeichen für den Belegkopf (Zahlungsrichtung, Gesamtbetrag); die Beträge tragen ihr eigenes (#2485)
   const belegSign = extraction.istGutschrift ? -1 : 1;
-  // „€“ oder „Euro“ statt des Codes ist trotzdem Euro
-  const code = extraction.waehrung.trim().toUpperCase();
-  const currency = code === "€" || code === "EURO" ? "EUR" : code.slice(0, 10);
-  const betrag = (cents: Cents) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)} ${currency}`);
+  let ohneVorzeichen = 0;
   const amounts = extraction.betraege.flatMap((row) => {
     const net = decimalToCentsGerundet(row.netto);
     const tax = decimalToCentsGerundet(row.steuer);
@@ -213,6 +217,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
       warnings.push(`Betrag zu ${row.steuersatz} % mit mehr als zwei Nachkommastellen: netto ${betrag(net.cents)}, Steuer ${betrag(tax.cents)}, gerundet`);
     }
     // Fehlt das Vorzeichen (ältere Antworten), gilt der Belegkopf für alle Zeilen wie bisher
+    if (row.vorzeichen === undefined) ohneVorzeichen += 1;
     const zeilenSign = row.vorzeichen === undefined ? belegSign : row.vorzeichen === "minus" ? -1 : 1;
     // Ein gedrucktes Minus geht in `mitVorzeichen` verloren (Math.abs); die Richtungsprüfung könnte es dann nicht mehr
     // sehen, weil das Vorzeichen vorher normalisiert wurde. Aus einer als Gutschrift gelesenen Zeile würde still eine
@@ -228,6 +233,19 @@ export function toFields(extraction: Extraction): ExtractedFields {
       },
     ];
   });
+  return { amounts, ohneVorzeichen };
+}
+
+/** Wandelt die Modellantwort in Belegfelder um und prüft die Summen. */
+export function toFields(extraction: Extraction): ExtractedFields {
+  const warnings: string[] = [];
+  // Vorzeichen für den Belegkopf (Zahlungsrichtung, Gesamtbetrag); die Beträge tragen ihr eigenes (#2485)
+  const belegSign = extraction.istGutschrift ? -1 : 1;
+  // „€“ oder „Euro“ statt des Codes ist trotzdem Euro
+  const code = extraction.waehrung.trim().toUpperCase();
+  const currency = code === "€" || code === "EURO" ? "EUR" : code.slice(0, 10);
+  const betrag = (cents: Cents) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)} ${currency}`);
+  const { amounts, ohneVorzeichen } = betraegeLesen(extraction, betrag, warnings);
   // Welches Vorzeichen eine Betragszeile trägt, gilt auch für ihre Belegzeilen (#1975): sonst passten die Zeilen
   // nicht mehr zur Summe, und die Gegenprobe unten würde eine richtige Auslesung verwerfen. Das gilt je Steuersatz,
   // nicht je Belegzeile: stehen in einem Satz eine Leistung und ein Abzug (Rabatt, Gutschrift), trägt der Saldo das
@@ -267,7 +285,6 @@ export function toFields(extraction: Extraction): ExtractedFields {
   // deshalb dieser eigene Hinweis. Er gilt auch, wenn das Feld nur an einem Teil der Zeilen fehlt: dann fällt die
   // übrige Zeile auf den Belegkopf zurück, und der Hinweis nennt, wie viele es sind. Bei einer einzigen Betragszeile
   // ist der Rückfall unschädlich.
-  const ohneVorzeichen = extraction.betraege.filter((row) => row.vorzeichen === undefined).length;
   if (belegSign === -1 && amounts.length > 1 && ohneVorzeichen > 0) {
     warnings.push(
       ohneVorzeichen >= amounts.length
