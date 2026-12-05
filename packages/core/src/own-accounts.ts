@@ -3,7 +3,7 @@ import { kostenartOf } from "./bwa-kostenart.ts";
 import { DARLEHEN_KONTEN } from "./darlehen.ts";
 import { EBILANZ_KONTEN, ebilanzPosition } from "./ebilanz.ts";
 import { bereichPosten } from "./hgb.ts";
-import { GEWST_HINZURECHNUNG_KONTEN, GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt, hinzurechnungText, KAPG_STEUER_KONTEN } from "./koerperschaft.ts";
+import { GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt, hinzurechnungText, KAPG_STEUER_KONTEN } from "./koerperschaft.ts";
 import { LOHN_KONTEN } from "./lohn-buchung.ts";
 import { KONTENAENDERUNGEN } from "./kontenaenderungen.ts";
 import { ledgerManagedAccounts, SACHENTNAHME_KONTEN } from "./manual.ts";
@@ -87,11 +87,11 @@ const reservedCache: Partial<Record<Kontenrahmen, ReadonlySet<string>>> = {};
 const festCache: Partial<Record<Kontenrahmen, ReadonlySet<string>>> = {};
 
 /**
- * Die Quellen der gesperrten Nummern, die nur eine Zuordnung tragen: Gewerbesteuer-Hinzurechnung samt Unterkonten (#1348) und
- * E-Bilanz-Position. Ein
- * Kontenname gehört nicht dazu: Haben zeigte ihn statt des Namens eines eigenen Kontos (accountName im Journal).
+ * Die Quellen der gesperrten Nummern, die nur eine Zuordnung tragen: Standardkonten der Gewerbesteuer-Hinzurechnung und
+ * E-Bilanz-Position. Ein Kontenname gehört nicht dazu: Haben zeigte ihn statt des Namens eines eigenen Kontos (accountName im
+ * Journal). Die Unterkonten der Hinzurechnung sperrt nur eine Elternkategorie aus einer anderen Gruppe (ownAccountNumberReserved).
  */
-const NUR_ZUORDNUNG: readonly unknown[] = [GEWST_HINZURECHNUNG_KONTEN, EBILANZ_KONTEN];
+const NUR_ZUORDNUNG: readonly unknown[] = [GEWST_HINZURECHNUNG_STANDARDKONTEN, EBILANZ_KONTEN];
 
 /**
  * Gesperrte Nummern, auf die Haben selbst bucht, früher gebucht hat (kontenaenderungen.ts), die einen Namen tragen oder die
@@ -140,10 +140,11 @@ export function reservedAccountNumbers(kontenrahmen: Kontenrahmen): ReadonlySet<
 
 /**
  * Ob die Nummer für ein eigenes Konto unter der Elternkategorie gesperrt ist: gesperrt (reservedAccountNumbers) und nicht wie
- * das Konto der Elternkategorie (wieKontoDerKategorie). Ohne Elternkategorie (null) zählt jede gesperrte Nummer.
+ * das Konto der Elternkategorie (wieKontoDerKategorie); ohne Elternkategorie (null) zählt jede gesperrte Nummer. Ein Unterkonto
+ * der Hinzurechnung ist gesperrt, wenn die Elternkategorie nicht zu seiner Gruppe zählt (#1348).
  */
 export function ownAccountNumberReserved(kontenrahmen: Kontenrahmen, account: string, parentCategory: ExpenseCategory | null): boolean {
-  if (!reservedAccountNumbers(kontenrahmen).has(account)) return false;
+  if (!reservedAccountNumbers(kontenrahmen).has(account)) return ownAccountHinzurechnungKonflikt(kontenrahmen, account, parentCategory) !== null;
   return parentCategory === null || !wieKontoDerKategorie(kontenrahmen, account, parentCategory);
 }
 

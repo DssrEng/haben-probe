@@ -3,7 +3,7 @@ import { kostenartOf } from "./bwa-kostenart.ts";
 import { ebilanzPosition } from "./ebilanz.ts";
 import { bereichPosten } from "./hgb.ts";
 import { euerZuordnung } from "./journal-euer.ts";
-import { GEWST_HINZURECHNUNG_KONTEN, hinzurechnungArt } from "./koerperschaft.ts";
+import { GEWST_HINZURECHNUNG_KONTEN, GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt } from "./koerperschaft.ts";
 import { ledgerManagedAccounts } from "./manual.ts";
 import {
   ownAccountNameProblem,
@@ -120,8 +120,8 @@ describe("Auflösung", () => {
 });
 
 describe.each(KR)("Systemkonten, ausdrücklich aufgezählt (%s, #270)", (kr) => {
-  it("sperrt die Konten der Gewerbesteuer-Hinzurechnung: ein eigenes Konto dort nähme ihnen die Hinzurechnung", () => {
-    const konten = Object.values(GEWST_HINZURECHNUNG_KONTEN[kr]).flat();
+  it("sperrt die Standardkonten der Gewerbesteuer-Hinzurechnung: ein eigenes Konto dort nähme ihnen die Hinzurechnung", () => {
+    const konten = Object.values(GEWST_HINZURECHNUNG_STANDARDKONTEN[kr]).flat();
     expect(konten.length).toBeGreaterThan(8);
     for (const nummer of konten) expect(reservedAccountNumbers(kr).has(nummer), nummer).toBe(true);
   });
@@ -265,6 +265,17 @@ describe("Unterkonten der Gewerbesteuer-Hinzurechnung (#1348)", () => {
     const aufgeloest = resolveOwnAccount(kr, nummer, new Map([[nummer, "kfzLeasing"]]));
     expect(hinzurechnungArt(kr, aufgeloest)).toBe(hinzurechnungArt(kr, nummer));
     expect(ebilanzPosition(kr, aufgeloest, 1)).toBe(ebilanzPosition(kr, nummer, 1));
+  });
+
+  // Tristan im Issue: nur ablehnen, wenn die Elternkategorie nicht zur selben Gruppe gehört; E-Bilanz und Kostenart prüft die
+  // Regel aus #2363 nur für die Standardkonten, die Haben kennt
+  it.each([
+    ["SKR03", "4216"],
+    ["SKR03", "4551"],
+    ["SKR04", "6551"],
+  ] as const)("%s: %s unter „Miete“ geht, dieselbe Gruppe der Hinzurechnung", (kr, nummer) => {
+    expect(anlegen(kr, nummer, "miete")).toBeNull();
+    expect(ownAccountNumberProblem({ kontenrahmen: kr, account: nummer, parentCategory: null })).toBeNull();
   });
 
   it.each([

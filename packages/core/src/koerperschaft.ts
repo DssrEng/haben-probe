@@ -94,7 +94,7 @@ export function steuerKonten(kontenrahmen: Kontenrahmen) {
  * Jeder Eintrag ist ein Bereich: das Standardkonto und die Unterkonten bis vor das nächste im Kontenrahmen gedruckte Konto
  * („Die Kennzeichnung ‚G‘ und ‚K‘ an Standardkonten umfasst … auch die nachfolgenden Konten bis zum nächsten standardmäßig
  * belegten Konto“, „Erläuterungen zur Kennzeichnung“), etwa 4570-4574 bis vor 4575 (#1348). Mit R reservierte Nummern sind
- * nicht belegt und beenden keinen Bereich (SKR03 2130-39 hinter 2129). SKR04 7399 bleibt allein: Danach beginnen die
+ * nicht belegt und beenden keinen Bereich (SKR03 2130-39 hinter 2129, der reservierte Bereich trägt selbst G K). SKR04 7399 bleibt allein: Danach beginnen die
  * sonstigen betrieblichen Erträge, das nächste Konto ist 7451.
  */
 export type HinzurechnungArt = "zinsen" | "renten" | "stilleGesellschafter" | "beweglich" | "elektro" | "unbeweglich" | "rechte";

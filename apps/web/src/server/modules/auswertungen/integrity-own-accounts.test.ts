@@ -55,9 +55,11 @@ describe.skipIf(!testDatabaseUrl)("Kontenkollisionen in der Integritätsprüfung
   });
 
   it("meldet ein vorhandenes Unterkonto der Hinzurechnung unter einer Kategorie außerhalb der Gruppe mit Kategorie und Gruppe (#1348)", async () => {
-    // Beim Anlegen war 4571 noch frei; nach dem Kontenrahmen gehört es zu 4570 „Mietleasing Kfz“. Unter „Kfz: Leasing“ passt es.
+    // Beim Anlegen war 4571 noch frei; nach dem Kontenrahmen gehört es zu 4570 „Mietleasing Kfz“. Unter „Kfz: Leasing“ passt es, ebenso
+    // 6551 (Garagenmiete) unter „Miete“, dieselbe Gruppe, auch wenn E-Bilanz-Position und Kostenart abweichen.
     await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
-      values ('SKR03', '4571', 'Leasing Transporter', 'kfzBetrieb', 'test-user'), ('SKR03', '4572', 'Leasing Pkw', 'kfzLeasing', 'test-user')`;
+      values ('SKR03', '4571', 'Leasing Transporter', 'kfzBetrieb', 'test-user'), ('SKR03', '4572', 'Leasing Pkw', 'kfzLeasing', 'test-user'),
+        ('SKR04', '6551', 'Garage Lager', 'miete', 'test-user')`;
     expect((await integrity.checkIntegrity()).accountCollisions).toEqual([
       {
         kontenrahmen: "SKR03",
