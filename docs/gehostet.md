@@ -7,16 +7,16 @@ description: >-
 
 # Haben Cloud oder Partner
 
-<a id="haben-gehostet"></a>
+<a id="haben-gehostet"></a><a id="was-dabei-ist"></a><a id="so-läuft-es-ab"></a><a id="häufige-fragen"></a>
 
 ## Haben Cloud
 
-Haben ist Open Source und kostenlos [selbst zu betreiben](installation.md). Wer keinen Server pflegen will, lässt
-Haben von den Maintainern betreiben: [Haben Cloud](https://haben.cloud/) ist ihr Hosting, eine eigene Instanz unter
-`dein-name.haben.cloud` auf Servern in Deutschland. Anbieter ist Teufel-IT, die Firma des Maintainers
-([Impressum](https://haben.cloud/impressum/)); das Hosting finanziert die Entwicklung von Haben mit.
+Haben ist Open Source und kostenlos [selbst zu betreiben](installation.md). Wer keinen Server pflegen will, bucht
+[Haben Cloud](https://haben.cloud/), das Hosting der Maintainer: eine eigene Instanz unter `dein-name.haben.cloud`
+auf Servern in Deutschland. Anbieter ist Teufel-IT
+([Impressum](https://haben.cloud/impressum/)), nicht das Projekt; das Hosting finanziert die Entwicklung von Haben mit.
 
-Die Software ist in beiden Fällen dieselbe, mit allen Funktionen. Der Unterschied ist, wer sich kümmert:
+<a id="selbst-betreiben-oder-gehostet"></a>Die Software ist in beiden Fällen dieselbe, mit allen Funktionen. Der Unterschied ist, wer sich kümmert:
 
 - **Selbst betrieben:** kostenlos auf deinem Server. Updates und Backups machst du, die
   [Hersteller-ID für ELSTER](einrichtung-elster.md#hersteller-id-wer-ist-hersteller) (Tage bis Wochen) und die
@@ -26,8 +26,8 @@ Die Software ist in beiden Fällen dieselbe, mit allen Funktionen. Der Unterschi
 
 Preis, Buchung, AGB und den Vertrag zur Auftragsverarbeitung findest du auf [haben.cloud](https://haben.cloud/#preis).
 
-Willst du später selbst betreiben, bekommst du das vollständige Backup mit dem Schlüssel der Instanz und
-[spielst es auf deinem Server ein](installation-backup.md#wiederherstellen). Festschreibungen, Änderungsprotokoll und
+<a id="kein-lock-in"></a>Willst du später selbst betreiben, bekommst du das vollständige Backup mit den Schlüsseln der
+Instanz und dem Passwort des Backups und [spielst es auf deinem Server ein](installation-backup.md#wiederherstellen). Festschreibungen, Änderungsprotokoll und
 Siegel kommen unverändert mit.
 
 ## Partnerprogramm
