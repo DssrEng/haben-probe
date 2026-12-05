@@ -226,3 +226,35 @@ test("BWA: Export als CSV und PDF auf A4 oder A3, genau die gezeigte Auswahl ohn
   // Das Menü schließt nach der Wahl
   await expect(pdf).toHaveAttribute("aria-expanded", "false");
 });
+
+for (const breite of [320, 390]) {
+  test(`BWA am Handy (${breite} px): Vergleich über die ganze Breite, CSV und PDF füllen die Zeile darunter (#1635)`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 800 });
+    await page.goto(`/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`);
+    const kopf = page.locator(".page-head .actions");
+    const vergleich = kopf.getByRole("combobox", { name: "Vergleich", exact: true });
+    await expect(vergleich).toHaveValue("vorjahr");
+    const [zeile, auswahl, csv, pdf] = await Promise.all(
+      [kopf, vergleich, kopf.getByRole("link", { name: "CSV" }), kopf.getByRole("button", { name: "PDF" })].map(async (l) => (await l.boundingBox())!),
+    );
+    expect(Math.round(auswahl.width), "Auswahl so breit wie die Zeile").toBe(Math.round(zeile.width));
+    // „Vorjahreszeitraum“ ganz zu lesen: die gewählte Option ist nicht breiter als die Auswahl ohne Pfeil und Innenabstand
+    const passt = await vergleich.evaluate((el: HTMLSelectElement) => {
+      const stil = getComputedStyle(el);
+      const mass = document.createElement("span");
+      mass.style.font = stil.font;
+      mass.style.whiteSpace = "pre";
+      mass.textContent = el.selectedOptions[0]!.text;
+      document.body.append(mass);
+      const text = mass.getBoundingClientRect().width;
+      mass.remove();
+      return text <= el.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+    });
+    expect(passt, "Vorjahreszeitraum nicht abgeschnitten").toBe(true);
+    // CSV und PDF in einer eigenen Zeile unter der Auswahl, zusammen so breit wie sie
+    expect(csv.y).toBeGreaterThanOrEqual(auswahl.y + auswahl.height);
+    expect(Math.round(pdf.y)).toBe(Math.round(csv.y));
+    expect(Math.round(csv.x)).toBe(Math.round(auswahl.x));
+    expect(Math.round(pdf.x + pdf.width)).toBe(Math.round(auswahl.x + auswahl.width));
+  });
+}
