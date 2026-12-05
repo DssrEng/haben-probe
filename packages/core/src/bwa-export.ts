@@ -107,10 +107,11 @@ export function bwaSpalten(e: BwaExport): { zeitraum: string; vergleich: string 
 export const bwaExportZeilen = (e: BwaExport): BwaExportZeile[] => sichtbareZeilen(e.zeilen, e.leer);
 
 /**
- * Dateiname nach dem Muster der Exporte, ohne Firma: „BWA-2026-03“, „BWA-2026-Q1“, „BWA-2026“, ein freier Zeitraum mit beiden
- * Tagen „BWA-2026-01-15-bis-2026-02-10“; der Vergleich steht nicht darin
+ * Dateiname nach dem Schema aus #2535, der Betrieb hinten: „BWA-2026-03-Muster-GmbH“, „BWA-2026-Q1-…“, „BWA-2026-…“, ein freier
+ * Zeitraum mit beiden Tagen „BWA-2026-01-15-bis-2026-02-10-…“; der Vergleich steht nicht darin. `firma` ist der Name aus den
+ * Firmendaten, schon dateisicher (fileSafe aus @haben/dokumente); leer fehlt er.
  */
-export function bwaDateiname(z: Zeitraum, endung: "csv" | "pdf"): string {
+export function bwaDateiname(z: Zeitraum, endung: "csv" | "pdf", firma: string): string {
   const [vj, vm, vt] = z.von.split("-").map(Number) as [number, number, number];
   const [bj, bm, bt] = z.bis.split("-").map(Number) as [number, number, number];
   const ganzeMonate = vt === 1 && bt === new Date(Date.UTC(bj, bm, 0)).getUTCDate() && vj === bj;
@@ -118,7 +119,7 @@ export function bwaDateiname(z: Zeitraum, endung: "csv" | "pdf"): string {
   if (ganzeMonate && vm === 1 && bm === 12) teil = String(vj);
   else if (ganzeMonate && vm === bm) teil = z.von.slice(0, 7);
   else if (ganzeMonate && (vm - 1) % 3 === 0 && bm === vm + 2) teil = `${vj}-Q${(vm + 2) / 3}`;
-  return `BWA-${teil}.${endung}`;
+  return `BWA-${teil}${firma ? `-${firma}` : ""}.${endung}`;
 }
 
 const leer = "";

@@ -199,7 +199,8 @@ test("BWA: Export als CSV und PDF auf A4 oder A3, genau die gezeigte Auswahl ohn
   const download = page.waitForEvent("download");
   await csv.click();
   const datei = await download;
-  expect(datei.suggestedFilename()).toBe(`BWA-${YEAR}-Q1.csv`);
+  // Der Betrieb hinten (#2535); wie der Name bereinigt wird, prüft bwa-export.test.ts
+  expect(datei.suggestedFilename()).toMatch(new RegExp(`^BWA-${YEAR}-Q1-.+\\.csv$`));
   const text = await readFile((await datei.path())!, "utf8");
   expect(text).toContain(`Zeitraum;1. Quartal ${YEAR} (01.01.${YEAR}–31.03.${YEAR})`);
   expect(text).toContain(`Vergleich;Vorperiode: 4. Quartal ${YEAR - 1}`);
@@ -220,7 +221,7 @@ test("BWA: Export als CSV und PDF auf A4 oder A3, genau die gezeigte Auswahl ohn
   const pdfDownload = page.waitForEvent("download");
   await a3.click();
   const pdfDatei = await pdfDownload;
-  expect(pdfDatei.suggestedFilename()).toBe(`BWA-${YEAR}-Q1.pdf`);
+  expect(pdfDatei.suggestedFilename()).toMatch(new RegExp(`^BWA-${YEAR}-Q1-.+\\.pdf$`));
   expect((await readFile((await pdfDatei.path())!)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
   // Das Menü schließt nach der Wahl
   await expect(pdf).toHaveAttribute("aria-expanded", "false");

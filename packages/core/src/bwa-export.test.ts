@@ -75,11 +75,13 @@ describe("Dateiname der BWA", () => {
     [{ von: "2024-02-01", bis: "2024-02-29" }, "BWA-2024-02.pdf"],
     [{ von: "2026-02-01", bis: "2026-02-27" }, "BWA-2026-02-01-bis-2026-02-27.pdf"],
   ])("%o → %s", (zeitraum, name) => {
-    expect(bwaDateiname(zeitraum, "pdf")).toBe(name);
+    expect(bwaDateiname(zeitraum, "pdf", "")).toBe(name);
   });
 
-  it("die Endung folgt dem Format", () => {
-    expect(bwaDateiname({ von: "2026-01-01", bis: "2026-03-31" }, "csv")).toBe("BWA-2026-Q1.csv");
+  it("die Endung folgt dem Format; der Betrieb steht hinten (#2535)", () => {
+    expect(bwaDateiname({ von: "2026-01-01", bis: "2026-03-31" }, "csv", "")).toBe("BWA-2026-Q1.csv");
+    expect(bwaDateiname({ von: "2026-03-01", bis: "2026-03-31" }, "pdf", "Muster-GmbH")).toBe("BWA-2026-03-Muster-GmbH.pdf");
+    expect(bwaDateiname({ von: "2026-01-15", bis: "2026-02-10" }, "csv", "Muster-GmbH")).toBe("BWA-2026-01-15-bis-2026-02-10-Muster-GmbH.csv");
   });
 });
 
