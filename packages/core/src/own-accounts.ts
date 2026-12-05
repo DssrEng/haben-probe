@@ -3,7 +3,7 @@ import { kostenartOf } from "./bwa-kostenart.ts";
 import { DARLEHEN_KONTEN } from "./darlehen.ts";
 import { EBILANZ_KONTEN, ebilanzPosition } from "./ebilanz.ts";
 import { bereichPosten } from "./hgb.ts";
-import { GEWST_HINZURECHNUNG_KONTEN, KAPG_STEUER_KONTEN } from "./koerperschaft.ts";
+import { GEWST_HINZURECHNUNG_KONTEN, GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt, hinzurechnungText, KAPG_STEUER_KONTEN } from "./koerperschaft.ts";
 import { LOHN_KONTEN } from "./lohn-buchung.ts";
 import { KONTENAENDERUNGEN } from "./kontenaenderungen.ts";
 import { ledgerManagedAccounts, SACHENTNAHME_KONTEN } from "./manual.ts";
@@ -60,7 +60,7 @@ const BEBUCHT = [
   STEUER_KONTEN,
   DARLEHEN_KONTEN,
   KAPG_STEUER_KONTEN,
-  GEWST_HINZURECHNUNG_KONTEN,
+  GEWST_HINZURECHNUNG_STANDARDKONTEN,
   SACHENTNAHME_KONTEN,
   VORTRAG_ACCOUNTS,
 ];
@@ -87,7 +87,8 @@ const reservedCache: Partial<Record<Kontenrahmen, ReadonlySet<string>>> = {};
 const festCache: Partial<Record<Kontenrahmen, ReadonlySet<string>>> = {};
 
 /**
- * Die Quellen der gesperrten Nummern, die nur eine Zuordnung tragen: Gewerbesteuer-Hinzurechnung und E-Bilanz-Position. Ein
+ * Die Quellen der gesperrten Nummern, die nur eine Zuordnung tragen: Gewerbesteuer-Hinzurechnung samt Unterkonten (#1348) und
+ * E-Bilanz-Position. Ein
  * Kontenname gehört nicht dazu: Haben zeigte ihn statt des Namens eines eigenen Kontos (accountName im Journal).
  */
 const NUR_ZUORDNUNG: readonly unknown[] = [GEWST_HINZURECHNUNG_KONTEN, EBILANZ_KONTEN];
@@ -99,16 +100,11 @@ const NUR_ZUORDNUNG: readonly unknown[] = [GEWST_HINZURECHNUNG_KONTEN, EBILANZ_K
 function festBelegteKonten(kontenrahmen: Kontenrahmen): ReadonlySet<string> {
   const cached = festCache[kontenrahmen];
   if (cached) return cached;
-  const bebucht = BEBUCHT.filter((quelle) => quelle !== GEWST_HINZURECHNUNG_KONTEN);
+  const bebucht = BEBUCHT.filter((quelle) => quelle !== GEWST_HINZURECHNUNG_STANDARDKONTEN);
   const into = nummernAus([...bebucht, KONTENAENDERUNGEN, ACCOUNT_NAMES, ASSET_ACCOUNT_NAMES, PRIVATE_USE_ACCOUNT_NAMES]);
   for (const nummer of ledgerManagedAccounts(kontenrahmen).keys()) if (/^\d{4}$/.test(nummer)) into[kontenrahmen].add(nummer);
   festCache[kontenrahmen] = into[kontenrahmen];
   return into[kontenrahmen];
-}
-
-/** Gruppe der Gewerbesteuer-Hinzurechnung, zu der ein Konto gehört; undefined außerhalb */
-function hinzurechnungArt(kontenrahmen: Kontenrahmen, account: string): string | undefined {
-  return Object.entries(GEWST_HINZURECHNUNG_KONTEN[kontenrahmen]).find(([, konten]) => konten.includes(account))?.[0];
 }
 
 /**
@@ -180,7 +176,11 @@ export function ownAccountNumberProblem({
 }): string | null {
   if (!/^\d{4}$/.test(account)) return "Die Kontonummer hat genau vier Ziffern.";
   if (!account.startsWith(CLASS_PREFIX[kontenrahmen])) return `Im ${kontenrahmen} liegen Aufwandskonten von ${CLASS_RANGE[kontenrahmen]}.`;
-  if (ownAccountNumberReserved(kontenrahmen, account, parentCategory)) return `Das Konto ${account} ist in Haben schon belegt.`;
+  if (ownAccountNumberReserved(kontenrahmen, account, parentCategory)) {
+    const konflikt = ownAccountHinzurechnungKonflikt(kontenrahmen, account, parentCategory);
+    if (!konflikt) return `Das Konto ${account} ist in Haben schon belegt.`;
+    return `Das Konto ${account} zählt im DATEV-Kontenrahmen zur Hinzurechnung bei der Gewerbesteuer (${konflikt.gruppe}), die Elternkategorie ${konflikt.kategorie} nicht dorthin. Wähle eine Elternkategorie aus derselben Gruppe oder eine andere Nummer.`;
+  }
   if (parentCategory === null) return null;
   if (!ownAccountParents(kontenrahmen).includes(parentCategory)) return "Diese Elternkategorie kann kein eigenes Konto haben.";
   // Die Steuerberatung bekommt im DATEV-Stapel die eigene Nummer und legt sie nach dem Kontenrahmen aus: Liegt sie in einem
@@ -191,6 +191,24 @@ export function ownAccountNumberProblem({
     return `Die Nummer muss im Bereich von ${EXPENSE_CATEGORIES[parentCategory][kontenrahmen]} (${EXPENSE_CATEGORIES[parentCategory].label}) liegen, sonst legt die Steuerberatung das Konto im DATEV-Export als andere Art Aufwand aus.`;
   }
   return null;
+}
+
+/**
+ * Ob eine Nummer aus der Gewerbesteuer-Hinzurechnung unter einer Elternkategorie liegt, die nicht zur selben Gruppe zählt: Die
+ * Steuerberatung rechnete das Konto nach dem Kontenrahmen hinzu, Haben nach der Kategorie nicht oder in einer anderen Gruppe
+ * (#1348). Liefert die Gruppe der Nummer und die Kategorie für die Meldung; null, wenn das nicht zutrifft oder die Nummer aus
+ * einem anderen Grund fest belegt ist.
+ */
+export function ownAccountHinzurechnungKonflikt(
+  kontenrahmen: Kontenrahmen,
+  account: string,
+  parentCategory: ExpenseCategory | null,
+): { gruppe: string; kategorie: string } | null {
+  if (parentCategory === null || !Object.hasOwn(EXPENSE_CATEGORIES, parentCategory) || festBelegteKonten(kontenrahmen).has(account)) return null;
+  const art = hinzurechnungArt(kontenrahmen, account);
+  const kategorie = EXPENSE_CATEGORIES[parentCategory];
+  if (art === undefined || art === hinzurechnungArt(kontenrahmen, kategorie[kontenrahmen])) return null;
+  return { gruppe: hinzurechnungText(kontenrahmen, art), kategorie: `${kategorie.label} (${kategorie[kontenrahmen]})` };
 }
 
 /** Der Name eines eigenen Kontos: nicht leer, höchstens OWN_ACCOUNT_NAME_MAX Zeichen */
