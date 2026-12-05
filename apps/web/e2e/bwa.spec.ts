@@ -204,7 +204,8 @@ test("BWA: Export als CSV und PDF auf A4 oder A3, genau die gezeigte Auswahl ohn
   expect(text).toContain(`Zeitraum;1. Quartal ${YEAR} (01.01.${YEAR}–31.03.${YEAR})`);
   expect(text).toContain(`Vergleich;Vorperiode: 4. Quartal ${YEAR - 1}`);
   // „Leere Zeilen anzeigen“: jede Zeile der Form
-  for (const d of FORM43) expect(text).toContain(`\r\n${d.label.startsWith("+") ? `'${d.label}` : d.label};`);
+  // Die Überleitung ohne „+ “, sonst setzte der Formelschutz ein Hochkomma davor
+  for (const d of FORM43) expect(text).toContain(`\r\n${d.label.replace(/^\+ /, "")};`);
   expect(text).toContain("\r\nZeile;Konto;Bezeichnung;");
 
   // „PDF“ ist ein Menüknopf mit A4 und A3 (DESIGN.md, Menüknopf)

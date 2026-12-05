@@ -182,6 +182,22 @@ describe("BWA als CSV", () => {
     expect(csv).toContain("Vergleich;Kein Vergleich");
   });
 
+  it("die Überleitung „+ nicht abziehbare Ausgaben“ ohne „+ “, damit der Formelschutz kein Hochkomma davorsetzt", () => {
+    const label = "+ nicht abziehbare Ausgaben (Bewirtung 30 %, Gewerbesteuer)";
+    const csv = zeilen(
+      bwaToCsv({
+        ...beispiel,
+        zeilen: [zeile("nichtAbziehbar", label, "zeile", 5_520, null)],
+        nachweis: [
+          { key: "nichtAbziehbar", label, posten: [{ konto: "4650", bezeichnung: "Bewirtung", betrag: 5_520, vermerk: "nicht abziehbar" }], davon: [] },
+        ],
+      }),
+    );
+    expect(csv).toContain("nicht abziehbare Ausgaben (Bewirtung 30 %, Gewerbesteuer);55,20;;0,00;0,00;;165,60;0,00");
+    expect(csv).toContain("nicht abziehbare Ausgaben (Bewirtung 30 %, Gewerbesteuer);4650;Bewirtung;55,20;nicht abziehbar");
+    expect(csv.filter((z) => z.startsWith("'") || z.startsWith("+"))).toEqual([]);
+  });
+
   it("Titel aus dem ausgeschriebenen Zeitraum wie auf der Seite", () => {
     expect(zeilen(bwaToCsv({ ...beispiel, form: "form01" }))[0]).toBe(`BWA ${bwaZeitraumText(beispiel.zeitraum)};Kurzfristige Erfolgsrechnung`);
   });

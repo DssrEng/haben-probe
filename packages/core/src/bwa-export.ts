@@ -123,6 +123,9 @@ export function bwaDateiname(z: Zeitraum, endung: "csv" | "pdf"): string {
 
 const leer = "";
 
+/** Bezeichnung einer Zeile ohne führendes „+ “ der Überleitung: sonst setzte der Formelschutz von toCsv ein Hochkomma davor */
+const csvLabel = (label: string) => label.replace(/^\+ /, "");
+
 /**
  * Die BWA als eine CSV-Datei (wie euerToCsv: Semikolon, Dezimalkomma ohne Tausenderpunkt, UTF-8 mit BOM): oben der Kopf
  * und die Hinweise, dann die Tabelle der Seite, die Kennzahlen und der Kontennachweis, je Teil mit eigener Kopfzeile und
@@ -149,7 +152,7 @@ export function bwaToCsv(e: BwaExport): string {
   );
   for (const z of bwaExportZeilen(e))
     rows.push([
-      z.label,
+      csvLabel(z.label),
       z.betrag,
       wert(z.anteil),
       ...(s.vergleich ? [z.vergleich ?? 0, z.abweichung?.betrag ?? 0, wert(z.abweichung?.prozent)] : []),
@@ -165,8 +168,9 @@ export function bwaToCsv(e: BwaExport): string {
 
   rows.push([], ["Zeile", "Konto", "Bezeichnung", `${s.zeitraum} (EUR)`, "Vermerk"]);
   for (const z of e.nachweis) {
-    for (const p of z.posten) rows.push([z.label, p.konto ?? leer, p.bezeichnung, p.betrag, p.vermerk ?? leer]);
-    for (const p of z.davon) rows.push([z.label, leer, `davon ${p.bezeichnung}`, p.betrag, p.vermerk ?? leer]);
+    const label = csvLabel(z.label);
+    for (const p of z.posten) rows.push([label, p.konto ?? leer, p.bezeichnung, p.betrag, p.vermerk ?? leer]);
+    for (const p of z.davon) rows.push([label, leer, `davon ${p.bezeichnung}`, p.betrag, p.vermerk ?? leer]);
   }
   return toCsv(rows);
 }
