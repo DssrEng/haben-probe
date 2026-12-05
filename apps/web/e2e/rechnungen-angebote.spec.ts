@@ -372,10 +372,11 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschri
   const vorher = page.viewportSize();
   const oben = async (label: string) => (await page.getByLabel(label, { exact: true }).boundingBox())!.y;
   try {
-    // Breit, Vorschau als Überblendung: Bezeichnung und Zahlen in einer Reihe, der Kopf nennt die Position
+    // Breit, Vorschau ausgeblendet: Bezeichnung und Zahlen in einer Reihe, der Kopf nennt die Position. Die Durchläufe
+    // heften die Vorschau beim Laden an (vorschauAnheften in daten.ts)
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.evaluate(() => localStorage.setItem("haben-vorschau", "ueberblendung"));
     await go("/angebote/neu");
+    await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
     const kopf = positionen().locator(".line-row.head");
     await expect(kopf.getByText("Position", { exact: true })).toBeVisible();
     expect(Math.abs((await oben("Menge Position 1")) - (await oben("Beschreibung Position 1")))).toBeLessThanOrEqual(2);
@@ -383,10 +384,9 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschri
     // Laptop mit angehefteter Vorschau: die Karte ist schmal, die Zahlen stehen beschriftet unter der Bezeichnung,
     // nichts ragt über die Position hinaus (#355: USt zeigte dort nur „1…“)
     await page.setViewportSize({ width: 1470, height: 900 });
-    await page.evaluate(() => localStorage.setItem("haben-vorschau", "angeheftet"));
     await go("/angebote/neu");
     await expect(kopf).toBeHidden();
-    const zeile = positionen().locator(".line-row.with-discount").first();
+    const zeile = positionen().locator(".line-row.with-discount:not(.head)").first();
     await expect(zeile.locator(".line-cell-label").getByText("Menge", { exact: true })).toBeVisible();
     expect(await oben("Menge Position 1")).toBeGreaterThan(await oben("Beschreibung Position 1"));
     const ust = page.getByLabel("Steuersatz Position 1");
@@ -394,7 +394,6 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschri
     expect(await zeile.evaluate((z) => z.scrollWidth <= z.clientWidth)).toBe(true);
     expect(await axeVerstoesse(page)).toEqual([]);
   } finally {
-    await page.evaluate(() => localStorage.removeItem("haben-vorschau"));
     if (vorher) await page.setViewportSize(vorher);
   }
 });

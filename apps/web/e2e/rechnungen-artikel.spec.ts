@@ -484,7 +484,10 @@ test("Entfernen fehlt an der einzigen Position und erscheint mit der zweiten, in
 
 test("Spaltenkopf steht über den Feldern der Positionen, auch mit Fläche um jede Position (#2343)", async () => {
   await go("/rechnungen/neu");
+  // Neben der angehefteten Vorschau ist die Karte zu schmal für den Kopf, die Felder tragen dort ihre Namen (#358)
+  await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
   const kopf = page.locator(".line-row.head");
+  await expect(kopf).toBeVisible();
   const links = async (locator: Locator) => (await locator.boundingBox())!.x;
   // Kopf und Position teilen dieselben Spalten: „Menge“ beginnt dort, wo das Feld Menge beginnt
   await expect
