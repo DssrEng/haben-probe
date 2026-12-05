@@ -38,13 +38,14 @@ export const extractionSchema = z.object({
         steuer: z.string().describe("Steuerbetrag zu diesem Steuersatz, Dezimalpunkt"),
         // #2485: Auf einer Rechnung stehen Leistungen und eine Gutschrift ohne Umsatzsteuer nebeneinander. Ein
         // Vorzeichen für den ganzen Beleg träfe die Gutschrift mit; die Vorsteuer wäre dann falsch. Das Feld trägt
-        // das Vorzeichen des gebuchten Betrags, nicht das gedruckte: Auf einer Gutschrift stehen die Beträge oft mit
-        // Plus, gebucht werden sie mit Minus. Fehlt das Feld (ältere Antworten), entscheidet istGutschrift.
+        // das Vorzeichen des gebuchten Betrags, nicht das gedruckte. Fehlt es (ältere Antworten), entscheidet
+        // istGutschrift. Auf einer reinen Gutschrift, also einem Beleg, dessen Zeilen alle Gutschriften sind, sind
+        // deshalb alle Zeilen minus; bei einer Mischgutschrift trägt jede Zeile ihr eigenes Vorzeichen.
         vorzeichen: z
           .enum(["plus", "minus"])
           .optional()
           .describe(
-            "minus, wenn diese Zeile den gebuchten Betrag mindert; auf einer Gutschrift sind alle Zeilen minus, auch wenn der Beleg sie positiv druckt",
+            "minus, wenn diese Zeile den gebuchten Betrag mindert (Gutschrift, Erstattung, Abzug), sonst plus; auf einer reinen Gutschrift sind alle Zeilen minus, auch wenn der Beleg sie positiv druckt",
           ),
       }),
     )
@@ -133,7 +134,7 @@ Gib nur zurück, was auf dem Beleg steht; rate keine Beträge oder Nummern. Fehl
 Beträge gibst du mit zwei Nachkommastellen an, so wie sie auf dem Beleg stehen; rechne sie nicht nach.
 Die IBAN des Rechnungsstellers nur, wenn sie als dessen Bankverbindung auf dem Beleg steht, nicht die des Empfängers oder aus einem Lastschrifttext; dazu den Textausschnitt, in dem sie steht.
 Weise die Beträge je Umsatzsteuersatz (19, 7 oder 0 %) aus. Wenn der Beleg nur einen Bruttobetrag und den Steuersatz nennt, rechne als Ausnahme Netto und Steuer daraus, auf zwei Nachkommastellen gerundet.
-Jede Betragszeile trägt ihr eigenes Vorzeichen: eine Gutschrift, eine Erstattung oder ein Abzug mindert den Betrag und bekommt vorzeichen: minus, alle anderen plus. Das gilt auch dann, wenn der Beleg insgesamt eine Gutschrift ist. Steht auf einer Rechnung eine Gutschrift ohne Umsatzsteuer neben Leistungen mit Steuer, führe sie als eigene Zeile zu 0 % mit vorzeichen: minus; sie mindert den Aufwand, berührt die Vorsteuer aber nicht.
+Jede Betragszeile trägt ihr eigenes Vorzeichen: eine Gutschrift, eine Erstattung oder ein Abzug mindert den Betrag und bekommt vorzeichen: minus, alle anderen plus. Ist der ganze Beleg eine Gutschrift, sind alle Zeilen minus, auch wenn der Beleg sie positiv druckt. Steht auf einer Rechnung eine Gutschrift ohne Umsatzsteuer neben Leistungen mit Steuer, führe sie als eigene Zeile zu 0 % mit vorzeichen: minus; sie mindert den Aufwand, berührt die Vorsteuer aber nicht.
 Trage außerdem die Zeilen des Belegs in positionen ein, so wie sie dastehen: je Zeile eine kurze Beschreibung (Produkt- oder Leistungsname), den Steuersatz und den Nettobetrag dieser Zeile. Die Zeilen eines Steuersatzes müssen zusammen genau den Nettobetrag ergeben, den du für diesen Satz in betraege nennst; weicht es ab, prüfe die Zeilen noch einmal. Lässt der Beleg keine Zeilen erkennen (etwa nur eine Summe), setze positionen auf null und fülle nur betraege. Erfinde keine Zeilen, um eine Summe zu treffen.
 Wähle die passende Ausgabenkategorie:
 ${CATEGORY_LIST}
@@ -244,11 +245,11 @@ export function toFields(extraction: Extraction): ExtractedFields {
   if (gross !== null && Math.abs(sum) !== Math.abs(gross)) {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   }
-  // Die Summe der Beträge muss das Vorzeichen des Belegs tragen (#2485). Bei einer Gutschrift ist das Minus, auch
+  // Die Summe der Beträge muss die Richtung des Belegs tragen (#2485). Bei einer Gutschrift ist das Minus, auch
   // wenn der Beleg den Gesamtbetrag positiv druckt; wer die Zeilen dann mit Plus liefert, kehrt die Buchung um und
   // bekäme sonst still eine Vorsteuer mit falschem Vorzeichen.
   if (sum !== 0 && Math.sign(sum) !== belegSign) {
-    warnings.push("Vorzeichen der Beträge passt nicht zum Gesamtbetrag");
+    warnings.push("Die Beträge laufen gegen die Richtung des Belegs");
   }
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";

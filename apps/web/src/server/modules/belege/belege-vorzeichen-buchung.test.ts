@@ -81,7 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ohne Steuer neben 19 % bucht die a
       currency: felder.currency,
       exchangeRate: null,
       amounts: felder.amounts,
-      ...({ statedGross: felder.statedGross, positionen: felder.positionen } as Record<string, unknown>),
+      ...({ statedGross: felder.statedGross } as Record<string, unknown>),
     } as Parameters<typeof documents.updateDocument>[2]);
     await documents.bookDocument(actor, id);
     return id;

@@ -89,7 +89,7 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     // Netto mindert der Aufwand: 51,39 € − 240,00 €.
     expect(summe(fields, "net")).toBe(-18861);
     expect(fields.statedGross).toBe(-17885);
-    expect(fields.warnings).not.toContain("Vorzeichen der Beträge passt nicht zum Gesamtbetrag");
+    expect(fields.warnings).not.toContain("Die Beträge laufen gegen die Richtung des Belegs");
   });
 
   it("nimmt beide Zeilen positiv, wenn der Beleg keine Gutschrift ist", () => {
@@ -114,6 +114,7 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     expect(summe(alt, "net")).toBe(-5357);
     expect(summe(alt, "tax")).toBe(-638);
     expect(alt.statedGross).toBe(-5995);
+    expect(alt.warnings).not.toContain("Die Beträge laufen gegen die Richtung des Belegs");
   });
 
   /*
@@ -126,18 +127,34 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     expect(summe(fields, "net")).toBe(-5357);
     expect(summe(fields, "tax")).toBe(-638);
     expect(fields.statedGross).toBe(-5995);
-    expect(fields.warnings).not.toContain("Vorzeichen der Beträge passt nicht zum Gesamtbetrag");
+    expect(fields.warnings).not.toContain("Die Beträge laufen gegen die Richtung des Belegs");
   });
 
   it("fängt eine positiv gedruckte Gutschrift, deren Zeilen fälschlich plus tragen", () => {
     const fields = toFields(reineGutschrift("plus"));
     // Ohne den Hinweis liefe hier eine Vorsteuer von +6,38 € durchs Journal, obwohl die Gutschrift −6,38 € ausweist.
-    expect(fields.warnings).toContain("Vorzeichen der Beträge passt nicht zum Gesamtbetrag");
+    expect(fields.warnings).toContain("Die Beträge laufen gegen die Richtung des Belegs");
   });
 
   it("warnt bei einer Rechnung, deren Beträge in die Gutschriftrichtung laufen", () => {
     // Keine Gutschrift laut Belegkopf, die Beträge ergeben aber ein Minus: Da stimmt die Auslesung nicht.
     const verdreht: Extraction = { ...beispielA, istGutschrift: false, brutto: "178.85" };
-    expect(toFields(verdreht).warnings).toContain("Vorzeichen der Beträge passt nicht zum Gesamtbetrag");
+    expect(toFields(verdreht).warnings).toContain("Die Beträge laufen gegen die Richtung des Belegs");
+  });
+
+  it("fällt auf, wenn eine Mischgutschrift alle Zeilen minus gibt", () => {
+    // Der Fehler, den die Feldbeschreibung nahelegen könnte: Auf Beispiel A trägt die 19-%-Zeile fälschlich minus.
+    // Dann mindert auch die Leistung den Aufwand, und die Vorsteuer wird negativ; die Summe passt nicht mehr zum
+    // gedruckten Gesamtbetrag.
+    const alleMinus: Extraction = {
+      ...beispielA,
+      betraege: [
+        { steuersatz: "19", netto: "51.39", steuer: "9.76", vorzeichen: "minus" },
+        { steuersatz: "0", netto: "240.00", steuer: "0.00", vorzeichen: "minus" },
+      ],
+    };
+    const fields = toFields(alleMinus);
+    expect(summe(fields, "tax")).toBe(-976);
+    expect(fields.warnings).toContain("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   });
 });
