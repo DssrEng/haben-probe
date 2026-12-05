@@ -30,7 +30,7 @@ Bei einer GmbH oder UG zeigt die Seite die Umsatzsteuererklärung, die [Körpers
 
 ## Feststellung für die GbR
 
-1. Öffne **Jahreserklärung › Feststellung** und erfasse die Gesellschafter mit Name und Beteiligtennummer. Nimm dieselbe Nummer wie in der Feststellungserklärung. Berichtige einen Namen unter derselben Nummer.
+1. Öffne **Jahreserklärung › Feststellung** und erfasse die Gesellschafter mit Name und Beteiligtennummer. Nimm dieselbe Nummer wie in der Feststellungserklärung. Berichtige einen Namen unter derselben Nummer; vorher fragt Haben, ob der bisherige Name ersetzt werden soll.
 2. Trage den nach [§ 709 Abs. 3 BGB](https://www.gesetze-im-internet.de/bgb/__709.html) maßgeblichen Schlüssel für das gewählte Jahr als ganze Verhältniszahlen für mindestens zwei Beteiligte ein. `1` und `2` ergeben zum Beispiel ein Drittel und zwei Drittel. Lass das Feld eines im Jahr unbeteiligten Gesellschafters leer. Haben verteilt den aus den Buchungen ermittelten EÜR-Gewinn oder -Verlust in ganzen Cent. Restcent gehen in der Reihenfolge der größten Reste an die Beteiligten. Bei Gleichstand entscheidet die Beteiligtennummer.
 3. Die **CSV** enthält Anteile und Geldbewegungen je Gesellschafter. Sie liegt bei gespeichertem Verteilungsschlüssel auch im Jahresarchiv unter `steuer/feststellung.csv`, nach dem Vermerk der Anlage EÜR so, wie sie abgegeben wurde. Übertrage die Grundlagen in die [Feststellungserklärung ESt 1 B](https://www.elster.de/eportal/formulare-leistungen/alleformulare/fein90). Die [Anlage EÜR der GbR](https://www.elster.de/eportal/formulare-leistungen/alleformulare/euer) füllst du mit den Jahreswerten in Mein ELSTER aus. Die Abgabe kannst du bei der Anlage EÜR in Haben [vermerken](#abgabe-außerhalb-von-haben-vermerken).
 
