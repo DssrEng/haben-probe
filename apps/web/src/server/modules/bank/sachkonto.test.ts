@@ -94,6 +94,12 @@ describe.skipIf(!testDatabaseUrl)("Sachkonto je Bankkonto (Postgres, #1853)", ()
     expect(konto?.bank_ledger_index).toBeNull();
   });
 
+  it("1289 bzw. 1889 ist reserviert (DATEV „R“): Server und Datenbank lehnen den Abstand 89 ab", async () => {
+    await expect(sachkontoSetzen(u, 89)).rejects.toThrow();
+    await expect(u.sql`update bank_accounts set bank_ledger_index = 89 where id = ${u.kontoId}`).rejects.toThrow(/bank_accounts_bank_ledger/);
+    await sachkontoSetzen(u, 88);
+  });
+
   it("zwei Konten gleichzeitig auf dasselbe Sachkonto: eins bekommt es, das andere die Meldung", async () => {
     for (let i = 0; i < 10; i++) {
       await u.sql`delete from bank_accounts where id <> ${u.kontoId}`;
