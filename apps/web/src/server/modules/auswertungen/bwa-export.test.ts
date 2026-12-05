@@ -255,6 +255,42 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     for (const p of zeileVon(e, form43Zeile("SKR03", "ausgabe:edv")).posten) expect(p.konto).not.toBeNull();
   }, 60_000);
 
+  it("Einzelunternehmen: Verrechnung zweier Belege, Vorsteuer und Kosten je Konto der Belegzeilen (SKR04, soll)", async () => {
+    await reset("soll", "SKR04", "einzelunternehmen");
+    const { settleDocuments } = await import("../bank/verrechnung.ts");
+    const perBank = async (date: string, net: number, taxRate: 1900 | 700, category: "edv" | "software") => {
+      docSeq++;
+      const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, 8, 6]), filename: `v${docSeq}.jpg` });
+      await documents.updateDocument(actor, id, {
+        supplierName: "Rechenzentrum Süd",
+        supplierUstId: "",
+        invoiceNumber: `V${docSeq}`,
+        documentDate: date,
+        dueDate: null,
+        category,
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate, net, tax: Math.round((net * taxRate) / 10_000) }],
+        privateShare: 0,
+        reverseCharge: null,
+      });
+      await documents.bookDocument(actor, id);
+      return id;
+    };
+    // Die Gutschrift mit 7 %: Die Vorsteuer hebt sich nicht auf, sie steht auf beiden Vorsteuerkonten
+    const rechnung = await perBank("2026-03-05", 10_000, 1900, "edv");
+    const gutschrift = await perBank("2026-03-06", -3_000, 700, "software");
+    await settleDocuments(actor, { documentId: rechnung, counterDocumentId: gutschrift, amount: 3_210, date: "2026-03-20", note: "verrechnet" });
+    const e = await bwaExport.bwaExport({ zeitraum: maerz, vergleich: "keiner", leer: false }, "2026-04-03");
+    const a = ACCOUNTS.SKR04;
+    expect(
+      zeileVon(e, "vorsteuer")
+        .posten.map((p) => p.konto)
+        .sort(),
+    ).toEqual([a.vorsteuer[700], a.vorsteuer[1900]].sort());
+    for (const z of e.nachweis) for (const p of z.posten) expect(p.konto, `${z.key} ${p.bezeichnung}`).not.toBeNull();
+  }, 60_000);
+
   for (const [kontenrahmen, versteuerung] of [
     ["SKR03", "soll"],
     ["SKR04", "ist"],
