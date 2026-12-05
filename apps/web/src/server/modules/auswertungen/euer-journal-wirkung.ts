@@ -170,7 +170,14 @@ function nebenbuchZahlung(
     return;
   }
   const teil = belegTeilzahlung(year, beleg, paid, leereEuerAusJournal(), eventId);
-  teil.konten = kontenAnteilig(u.kontenrahmen, u.zeilen, u.herkunft, teil.zeilen, kleinunternehmer);
+  const { bewirtungNichtAbziehbar, gewerbesteuerNichtAbziehbar } = teil;
+  teil.konten = kontenAnteilig(
+    u.kontenrahmen,
+    u.zeilen,
+    u.herkunft,
+    { ...teil.zeilen, bewirtungNichtAbziehbar, gewerbesteuerNichtAbziehbar },
+    kleinunternehmer,
+  );
   dazu(summe, teil);
 }
 

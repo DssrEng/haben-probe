@@ -255,6 +255,46 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     for (const p of zeileVon(e, form43Zeile("SKR03", "ausgabe:edv")).posten) expect(p.konto).not.toBeNull();
   }, 60_000);
 
+  it("Einzelunternehmen: Bewirtung beim Konto voll wie im Kontenblatt mit Vermerk, auch mit Privatanteil aus dem Nebenbuch (SKR03, ist)", async () => {
+    await reset("ist", "SKR03", "einzelunternehmen");
+    const bewirtung = async (net: number, payment: "privat" | "bank", privateShare: number) => {
+      docSeq++;
+      const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, 8, 5]), filename: `w${docSeq}.jpg` });
+      await documents.updateDocument(actor, id, {
+        supplierName: "Ratskeller",
+        supplierUstId: "",
+        invoiceNumber: `W${docSeq}`,
+        documentDate: "2026-03-05",
+        dueDate: null,
+        category: "bewirtung",
+        payment,
+        note: "",
+        amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
+        privateShare,
+        reverseCharge: null,
+      });
+      await documents.bookDocument(actor, id);
+      return id;
+    };
+    await bewirtung(20_000, "privat", 0);
+    const mitPrivatanteil = await bewirtung(10_000, "bank", 20);
+    await bank.importStatement(actor, { bytes: dkbCsv([umsatz("10.03.26", "Ratskeller", "-119,00")]), filename: "bewirtung.csv" }, null);
+    const [tx] = await sql<{ id: string }[]>`select id from bank_transactions`;
+    await bank.allocate(actor, { kind: "document", documentId: mitPrivatanteil, transactionId: tx!.id, amount: -11_900 });
+    const e = await bwaExport.bwaExport({ zeitraum: maerz, vergleich: "keiner", leer: false }, "2026-04-03");
+
+    const konto = EXPENSE_CATEGORIES.bewirtung.SKR03;
+    const betrag = (key: string) => e.zeilen.find((z) => z.key === key)!.betrag;
+    const nichtAbziehbar = betrag("nichtAbziehbar");
+    // 200 € und 80 € betrieblicher Teil von 100 €: 30 % sind 60 € und 24 € nicht abziehbar
+    expect(nichtAbziehbar).toBe(8_400);
+    expect(zeileVon(e, "werbeReise").posten).toEqual([
+      { konto, bezeichnung: expect.any(String), betrag: betrag("werbeReise"), vermerk: "davon 84,00\u00a0€ nicht abziehbar" },
+    ]);
+    expect(betrag("werbeReise")).toBe(28_000);
+    expect(zeileVon(e, "nichtAbziehbar").posten).toEqual([{ konto, bezeichnung: expect.any(String), betrag: nichtAbziehbar, vermerk: "nicht abziehbar" }]);
+  }, 60_000);
+
   it("Einzelunternehmen: Verrechnung zweier Belege, Vorsteuer und Kosten je Konto der Belegzeilen (SKR04, soll)", async () => {
     await reset("soll", "SKR04", "einzelunternehmen");
     const { settleDocuments } = await import("../bank/verrechnung.ts");

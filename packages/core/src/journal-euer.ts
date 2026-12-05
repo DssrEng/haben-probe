@@ -157,16 +157,19 @@ export interface EuerAusJournal {
   /** Gewerbesteuer und nicht abziehbare Nebenleistungen, wie EuerResult.gewerbesteuerNichtAbziehbar */
   gewerbesteuerNichtAbziehbar: Cents;
   /**
-   * Nur wenn angefordert (leereEuerAusJournal(true)): woher die Beträge in `zeilen` kommen, je Konto der Buchungszeile, für
-   * den Kontennachweis der BWA (#1635). Was ohne eine Zeile entsteht (privater Teil selbst geschuldeter Steuer, Nebenbuch),
-   * fehlt hier; die Summe je Zeile der EÜR ist deshalb höchstens so groß wie dort.
+   * Nur wenn angefordert (leereEuerAusJournal(true)): woher die Beträge in `zeilen` und die beiden nicht abziehbaren Teile
+   * kommen, je Konto der Buchungszeile, für den Kontennachweis der BWA (#1635). Was ohne eine Zeile entsteht (privater Teil
+   * selbst geschuldeter Steuer, Nebenbuch), fehlt hier; die Summe je Zeile der EÜR ist deshalb höchstens so groß wie dort.
    */
   konten?: EuerKontoBetrag[];
 }
 
+/** Wofür ein Konto einen Betrag liefert: eine Zeile der EÜR oder einer der nicht abziehbaren Teile */
+export type EuerKontoZeile = EuerLineKey | "bewirtungNichtAbziehbar" | "gewerbesteuerNichtAbziehbar";
+
 /** Ein Betrag einer Zeile der EÜR aus einem Konto */
 export interface EuerKontoBetrag {
-  zeile: EuerLineKey;
+  zeile: EuerKontoZeile;
   kontenrahmen: Kontenrahmen;
   konto: string;
   betrag: Cents;
@@ -187,10 +190,13 @@ export function euerAusZeilen(
   summe: EuerAusJournal = leereEuerAusJournal(),
   kleinunternehmer = false,
 ): EuerAusJournal {
-  const add = (key: EuerLineKey, betrag: Cents, konto?: string) => {
+  const konto = (zeile: EuerKontoZeile, account: string, betrag: Cents) => {
+    if (betrag !== 0) summe.konten?.push({ zeile, kontenrahmen, konto: account, betrag });
+  };
+  const add = (key: EuerLineKey, betrag: Cents, account?: string) => {
     if (betrag === 0) return;
     summe.zeilen[key] = (summe.zeilen[key] ?? 0) + betrag;
-    if (konto !== undefined) summe.konten?.push({ zeile: key, kontenrahmen, konto, betrag });
+    if (account !== undefined) konto(key, account, betrag);
   };
   const a = ACCOUNTS[kontenrahmen];
   // Ausbuchung: computeEuer zählt nur Zahlungen, Skonto und Forderungsausfall wirken nicht
@@ -212,11 +218,13 @@ export function euerAusZeilen(
       else add("erstatteteUst", -soll, zeile.account);
     } else if (zuordnung === "nichtAbziehbar") {
       summe.gewerbesteuerNichtAbziehbar += soll;
+      konto("gewerbesteuerNichtAbziehbar", zeile.account, soll);
     } else if (zuordnung === "ausgabe:bewirtung") {
       // 30 % sind nicht abziehbar (§ 4 Abs. 5 Nr. 2 EStG), gerundet wie computeEuer
       const abziehbar = roundHalfAwayFromZero((soll * 7) / 10);
       add(zuordnung, abziehbar, zeile.account);
       summe.bewirtungNichtAbziehbar += soll - abziehbar;
+      konto("bewirtungNichtAbziehbar", zeile.account, soll - abziehbar);
     } else {
       add(zuordnung, EINNAHMEN.has(zuordnung) ? -soll : soll, zeile.account);
       if (zuordnung === "anlagenabgang" && herkunft !== "asset" && soll !== 0) summe.anlagenverkauf = (summe.anlagenverkauf ?? 0) - soll;
@@ -253,18 +261,18 @@ function mitRest(anteile: Cents[], betraege: Cents[], ziel: Cents): Cents[] {
 
 /**
  * Konten für Beträge der EÜR, die nicht Zeile für Zeile entstehen (Zahlung über das Nebenbuch, #1635): je Zeile der EÜR
- * anteilig auf die Konten der Buchungszeilen, die bei voller Zahlung in diese Zeile gingen, der Rest auf das größte. Zeilen
+ * bzw. nicht abziehbarem Teil anteilig auf die Konten der Buchungszeilen, die bei voller Zahlung in diese Zeile gingen, der Rest auf das größte. Zeilen
  * ohne solches Konto fehlen; der Kontennachweis zeigt sie dann ohne Konto.
  */
 export function kontenAnteilig(
   kontenrahmen: Kontenrahmen,
   zeilen: readonly EuerJournalZeile[],
   herkunft: EuerHerkunft,
-  betraege: EuerAusJournal["zeilen"],
+  betraege: Partial<Record<EuerKontoZeile, Cents>>,
   kleinunternehmer = false,
 ): EuerKontoBetrag[] {
   const voll = euerAusZeilen(kontenrahmen, zeilen, herkunft, leereEuerAusJournal(true), kleinunternehmer).konten ?? [];
-  return (Object.entries(betraege) as [EuerLineKey, Cents][]).flatMap(([zeile, betrag]) => {
+  return (Object.entries(betraege) as [EuerKontoZeile, Cents][]).flatMap(([zeile, betrag]) => {
     const konten = voll.filter((k) => k.zeile === zeile);
     const gesamt = konten.reduce((s, k) => s + k.betrag, 0);
     if (gesamt === 0) return [];

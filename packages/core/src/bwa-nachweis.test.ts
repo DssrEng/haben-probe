@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { euerZeileLabel, form43Anteile, type BwaEuerPosten, type BwaQuelle } from "./bwa.ts";
 import { anlagenVermerk, form43Nachweis, nachweisOrdnung } from "./bwa-nachweis.ts";
-import type { EuerLineKey } from "./euer.ts";
+import type { EuerKontoZeile } from "./journal-euer.ts";
 import { EXPENSE_CATEGORIES } from "./posting.ts";
 
 /* Kontennachweis der Form 43 (#1635) aus den Anteilen, nur im Zeitraum. Alle Daten sind erfunden. */
@@ -22,18 +22,19 @@ const posten = (
   zeilen: BwaEuerPosten["zeilen"],
   q: BwaQuelle,
   bewirtungNichtAbziehbar = 0,
-  konten?: Record<string, [string, number][]>,
+  konten?: Partial<Record<EuerKontoZeile, [string, number][]>>,
+  gewerbesteuerNichtAbziehbar = 0,
 ): BwaEuerPosten => ({
   datum,
   kontenrahmen: "SKR03",
   zeilen,
   bewirtungNichtAbziehbar,
-  gewerbesteuerNichtAbziehbar: 0,
+  gewerbesteuerNichtAbziehbar,
   quelle: q,
   ...(konten
     ? {
         konten: Object.entries(konten).flatMap(([zeile, je]) =>
-          je.map(([konto, betrag]) => ({ zeile: zeile as EuerLineKey, kontenrahmen: "SKR03" as const, konto, betrag })),
+          (je ?? []).map(([konto, betrag]) => ({ zeile: zeile as EuerKontoZeile, kontenrahmen: "SKR03" as const, konto, betrag })),
         ),
       }
     : {}),
@@ -65,8 +66,15 @@ const alle = [
   posten("2026-03-10", { gezahlteUst: 98_000 }, quelle("u1"), 0, { gezahlteUst: [["1780", 98_000]] }),
   // Außerhalb des Zeitraums: nicht im Nachweis
   posten("2026-04-02", { "ausgabe:edv": 7_000 }, quelle("b3")),
-  // Bewirtung: 30 % nicht abziehbar, bei den Werbe- und Reisekosten ohne eigenes Konto und in der Überleitung
+  // Bewirtung: 30 % nicht abziehbar, bei den Werbe- und Reisekosten und in der Überleitung. Mit Konto aus der Buchungszeile
+  // steht das Konto mit dem vollen Betrag wie im Kontenblatt; ohne (etwa aus altem Nebenbuch) der Teil ohne Konto
+  posten("2026-03-11", { "ausgabe:bewirtung": 14_000 }, quelle("b7"), 6_000, {
+    "ausgabe:bewirtung": [["4654", 14_000]],
+    bewirtungNichtAbziehbar: [["4654", 6_000]],
+  }),
   posten("2026-03-11", { "ausgabe:bewirtung": 7_000 }, quelle("b4"), 3_000),
+  // Gewerbesteuer: ganz nicht abziehbar, bei den Steuern und in der Überleitung mit ihrem Konto
+  posten("2026-03-16", {}, quelle("g1"), 0, { gewerbesteuerNichtAbziehbar: [["4320", 50_000]] }, 50_000),
   // Kamera: Monatsanteil und Abweichung der Jahres-AfA im März, der Anteil im April zählt nicht
   posten("2026-03-31", { afa: 5_000 }, quelle("", { ...kamera, verteilung: "anteilig" })),
   posten("2026-03-31", { afa: 120 }, quelle("", { ...kamera, verteilung: "abweichung" })),
@@ -86,6 +94,7 @@ describe("Kontennachweis Form 43", () => {
     expect(nachweis.map((z) => z.key)).toEqual([
       "erloese",
       "umsatzsteuer",
+      "steuernVersicherungenBeitraege",
       "werbeReise",
       "instandhaltung",
       "abschreibungen",
@@ -118,12 +127,19 @@ describe("Kontennachweis Form 43", () => {
     expect(konten("ustZahlung")).toEqual([["1780", "Konto 1780", 98_000]]);
   });
 
-  it("der nicht abziehbare Teil bei der Kostenart und in der Überleitung, dort ohne Konto", () => {
-    expect(zeile("werbeReise")?.posten.map((p) => [p.konto, p.betrag])).toEqual([
-      [EXPENSE_CATEGORIES.bewirtung.SKR03, 7_000],
-      [null, 3_000],
+  it("Konto mit nicht abziehbarem Teil: bei der Kostenart voll wie im Kontenblatt mit Vermerk, in der Überleitung der Teil", () => {
+    expect(EXPENSE_CATEGORIES.bewirtung.SKR03).toBe("4650");
+    expect(zeile("werbeReise")?.posten.map((p) => [p.konto, p.betrag, p.vermerk])).toEqual([
+      ["4650", 7_000, undefined],
+      ["4654", 20_000, "davon 60,00\u00a0€ nicht abziehbar"],
+      [null, 3_000, undefined],
     ]);
-    expect(zeile("nichtAbziehbar")?.posten).toEqual([{ konto: null, bezeichnung: expect.stringMatching(/^Nicht abziehbarer Teil/), betrag: 3_000 }]);
+    expect(zeile("steuernVersicherungenBeitraege")?.posten).toEqual([{ konto: "4320", bezeichnung: "Konto 4320", betrag: 50_000, vermerk: "nicht abziehbar" }]);
+    expect(zeile("nichtAbziehbar")?.posten).toEqual([
+      { konto: "4320", bezeichnung: "Konto 4320", betrag: 50_000, vermerk: "nicht abziehbar" },
+      { konto: "4654", bezeichnung: "Konto 4654", betrag: 6_000, vermerk: "nicht abziehbar" },
+      { konto: null, bezeichnung: expect.stringMatching(/^Nicht abziehbarer Teil/), betrag: 3_000 },
+    ]);
   });
 
   it("AfA je Anlage mit Vermerk, nach den Konten; ohne Verteilung „gebucht“", () => {

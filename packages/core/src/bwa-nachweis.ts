@@ -1,15 +1,17 @@
 import type { AfaVerteilung } from "./bwa-afa.ts";
 import { FORM43, euerZeileLabel, euerZeilenKonto, type Form43Anteil } from "./bwa.ts";
 import { imZeitraum, type Zeitraum } from "./bwa-zeitraum.ts";
-import type { Cents } from "./money.ts";
+import { formatEuro, type Cents } from "./money.ts";
 import type { Kontenrahmen } from "./posting.ts";
 
 /*
  * Kontennachweis der BWA (#1635) für den Export: je Zeile, was darin steht, nur für den gewählten Zeitraum. Form 43 rechnet
  * aus den Zeilen der EÜR; der Nachweis steht je Konto der Buchungszeilen, aus denen die Beträge kommen (Erlöse, Umsatzsteuer,
- * Vorsteuer und Kosten gleich), bei einer Zahlung anteilig aus den Zeilen der Rechnung bzw. des Belegs. Ohne Konto bleibt, was
- * Haben ableitet: die AfA aus dem Anlagenverzeichnis je Anlage mit dem Vermerk, wie die BWA sie verteilt, und der nicht
- * abziehbare Teil. Form 01 bildet der Server aus den Salden (bwa-form01.ts) im selben Format.
+ * Vorsteuer und Kosten gleich), bei einer Zahlung anteilig aus den Zeilen der Rechnung bzw. des Belegs. Ein Konto mit nicht
+ * abziehbarem Teil (Bewirtung, Gewerbesteuer) steht bei der Kostenart mit dem vollen Betrag wie im Kontenblatt und dem Vermerk
+ * „davon … nicht abziehbar“, in der Überleitung mit dem nicht abziehbaren Teil. Ohne Konto bleibt die AfA aus dem
+ * Anlagenverzeichnis je Anlage mit dem Vermerk, wie die BWA sie verteilt. Form 01 bildet der Server aus den Salden
+ * (bwa-form01.ts) im selben Format.
  */
 
 /** Was ein Betrag der AfA ohne eigene Buchung im Nachweis und im Drilldown heißt */
@@ -24,7 +26,7 @@ export interface BwaNachweisPosten {
   konto: string | null;
   bezeichnung: string;
   betrag: Cents;
-  /** Nur aus dem Anlagenverzeichnis: wie die BWA den Betrag verteilt, etwa „anteilig“ */
+  /** Bei einer Anlage, wie die BWA den Betrag verteilt, etwa „anteilig“; bei einem Konto der nicht abziehbare Teil */
   vermerk?: string;
 }
 
@@ -56,12 +58,20 @@ interface Sammlung {
   posten: BwaNachweisPosten;
   verteilungen: Set<AfaVerteilung>;
   ausPlan: boolean;
+  /** Bei einem Konto: wie viel vom Betrag nicht abziehbar ist */
+  nichtAbziehbar: Cents;
 }
 
 /** Name eines Kontos für den Nachweis; der Server kennt auch die eigenen Konten */
 export type KontoName = (kontenrahmen: Kontenrahmen, konto: string) => string;
 
-const neu = (posten: BwaNachweisPosten): Sammlung => ({ posten, verteilungen: new Set<AfaVerteilung>(), ausPlan: false });
+const neu = (posten: BwaNachweisPosten): Sammlung => ({ posten, verteilungen: new Set<AfaVerteilung>(), ausPlan: false, nichtAbziehbar: 0 });
+
+/** „nicht abziehbar“ für ein Konto, das ganz nicht abziehbar ist (Gewerbesteuer, Überleitung), sonst „davon … nicht abziehbar“ */
+function nichtAbziehbarVermerk(betrag: Cents, nichtAbziehbar: Cents): string | undefined {
+  if (nichtAbziehbar === 0) return undefined;
+  return nichtAbziehbar === betrag ? "nicht abziehbar" : `davon ${formatEuro(nichtAbziehbar)} nicht abziehbar`;
+}
 
 /** Betrag in die Gruppe `schluessel` einer Sammlung, die Gruppe bei Bedarf neu */
 function addieren(gruppen: Map<string, Sammlung>, schluessel: string, posten: () => BwaNachweisPosten, betrag: Cents): Sammlung {
@@ -72,14 +82,18 @@ function addieren(gruppen: Map<string, Sammlung>, schluessel: string, posten: ()
 }
 
 /**
- * Ein Anteil in die Sammlung seiner Zeile: je Anlage, sonst je Konto der Buchungszeilen. Was kein Konto mitbringt, steht beim
- * Konto der Kategorie bzw. Pauschale oder, ohne eines, mit der Bezeichnung der Zeile der EÜR (etwa der nicht abziehbare Teil).
+ * Ein Anteil in die Sammlung seiner Zeile: je Anlage, sonst je Konto der Buchungszeilen, der nicht abziehbare Teil beim Konto
+ * vermerkt. Was kein Konto mitbringt, steht beim Konto der Kategorie bzw. Pauschale oder, ohne eines, mit der Bezeichnung der
+ * Zeile der EÜR (etwa der nicht abziehbare Teil aus dem Nebenbuch).
  */
 function sammeln(jeZeile: Map<string, Map<string, Sammlung>>, zeile: string, a: Form43Anteil, kontoName: KontoName): void {
   const gruppen = jeZeile.get(zeile) ?? new Map<string, Sammlung>();
   jeZeile.set(zeile, gruppen);
-  const nachKonto = (kr: Kontenrahmen, konto: string, betrag: Cents) =>
-    addieren(gruppen, `konto|${kr}|${konto}`, () => ({ konto, bezeichnung: kontoName(kr, konto), betrag: 0 }), betrag);
+  const nichtAbziehbar = a.euerZeile === "nichtAbziehbar";
+  const nachKonto = (kr: Kontenrahmen, konto: string, betrag: Cents) => {
+    const s = addieren(gruppen, `konto|${kr}|${konto}`, () => ({ konto, bezeichnung: kontoName(kr, konto), betrag: 0 }), betrag);
+    if (nichtAbziehbar) s.nichtAbziehbar += betrag;
+  };
   const { anlage } = a.quelle;
   if (anlage) {
     const s = addieren(gruppen, `anlage|${anlage.id}`, () => ({ konto: null, bezeichnung: anlage.name, betrag: 0 }), a.betrag);
@@ -87,7 +101,6 @@ function sammeln(jeZeile: Map<string, Map<string, Sammlung>>, zeile: string, a: 
     if (anlage.ausPlan) s.ausPlan = true;
     return;
   }
-  // Der nicht abziehbare Teil bringt keine Konten mit (form43Anteile): Er ist abgeleitet
   const konten = a.konten ?? [];
   for (const k of konten) nachKonto(k.kontenrahmen, k.konto, k.betrag);
   const rest = a.betrag - konten.reduce((s, k) => s + k.betrag, 0);
@@ -107,7 +120,11 @@ export function form43Nachweis(anteile: readonly Form43Anteil[], zeitraum: Zeitr
   return FORM43.flatMap((d) => {
     const gruppen = [...(jeZeile.get(d.key)?.entries() ?? [])];
     const posten = gruppen
-      .map(([schluessel, s]) => (schluessel.startsWith("anlage|") ? { ...s.posten, vermerk: anlagenVermerk(s.verteilungen, s.ausPlan) } : s.posten))
+      .map(([schluessel, s]) => {
+        if (schluessel.startsWith("anlage|")) return { ...s.posten, vermerk: anlagenVermerk(s.verteilungen, s.ausPlan) };
+        const vermerk = nichtAbziehbarVermerk(s.posten.betrag, s.nichtAbziehbar);
+        return vermerk ? { ...s.posten, vermerk } : s.posten;
+      })
       .filter((p) => p.betrag !== 0)
       .sort(nachweisOrdnung);
     return posten.length > 0 ? [{ key: d.key, label: d.label, posten, davon: [] }] : [];
