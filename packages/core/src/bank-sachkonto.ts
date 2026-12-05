@@ -2,15 +2,16 @@ import { ACCOUNTS, type Kontenrahmen } from "./kontenplan.ts";
 import { paymentProviderAccount } from "./posting.ts";
 
 /*
- * Eigenes Sachkonto je Bankkonto (#1853): neben der Bank 1200 (SKR03) bzw. 1800 (SKR04) die Konten 1201–1289 bzw.
- * 1801–1889. Gespeichert wird der Abstand zur Bank (1 bis 89), nicht die Nummer: Ein Einzelunternehmen kann den
+ * Eigenes Sachkonto je Bankkonto (#1853): neben der Bank 1200 (SKR03) bzw. 1800 (SKR04) die Konten 1201–1288 bzw.
+ * 1801–1888. Gespeichert wird der Abstand zur Bank (1 bis 88), nicht die Nummer: Ein Einzelunternehmen kann den
  * Kontenrahmen wechseln, und derselbe Abstand ergibt dann das passende Konto des anderen Rahmens, wie bei den
- * Verrechnungskonten der Zahlungsdienstleister. DATEV-Kontenrahmen SKR03/SKR04 2026 (Art. 11174/11175): Bank einschließlich
- * weiterer Bankkonten bis 1289 bzw. 1889, danach Finanzmittelanlagen (siehe auch external-settlements.ts, hgb.ts).
+ * Verrechnungskonten der Zahlungsdienstleister. DATEV-Kontenrahmen SKR03/SKR04 2026 (Art.-Nr. 11174/11175, S. 6): Bank 1200 bzw. 1800,
+ * Bank 1 bis Bank 5 auf 1210–1250 bzw. 1810–1850, die übrigen unbeschriftet im selben Bilanzposten; 1289 bzw. 1889 ist mit „R“ gekennzeichnet und erst
+ * bebuchbar, wenn ihm eine andere Funktion zugeteilt ist (Legende S. 36); danach Finanzmittelanlagen.
  */
 
-/** Größter Abstand zur Bank: SKR03 1289, SKR04 1889 */
-export const BANK_SACHKONTO_MAX = 89;
+/** Größter Abstand zur Bank: SKR03 1288, SKR04 1888 (1289 bzw. 1889 reserviert) */
+export const BANK_SACHKONTO_MAX = 88;
 
 /** Sachkonto eines Bankkontos: ohne Abstand die Bank (1200/1800), sonst 1200+n bzw. 1800+n */
 export function bankSachkonto(kontenrahmen: Kontenrahmen, index: number | null): string {

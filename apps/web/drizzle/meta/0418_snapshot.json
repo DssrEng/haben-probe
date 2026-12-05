@@ -1,6 +1,6 @@
 {
-  "id": "4f04fadb-20b8-4c93-827d-496c7b9262d2",
-  "prevId": "4a2269e7-8ef3-425b-86c9-004f21f4647f",
+  "id": "f7c5903c-0c55-4b66-8e6c-61a4dc724434",
+  "prevId": "57ef85da-cc68-4658-8e3b-436ab0f06efc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2505,7 +2505,7 @@
         },
         "bank_accounts_bank_ledger": {
           "name": "bank_accounts_bank_ledger",
-          "value": "\"bank_accounts\".\"bank_ledger_index\" is null or (\"bank_accounts\".\"bank_ledger_index\" between 1 and 89 and \"bank_accounts\".\"purpose\" <> 'privat')"
+          "value": "\"bank_accounts\".\"bank_ledger_index\" is null or (\"bank_accounts\".\"bank_ledger_index\" between 1 and 88 and \"bank_accounts\".\"purpose\" <> 'privat')"
         }
       },
       "isRLSEnabled": false

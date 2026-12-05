@@ -8,7 +8,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { BankError } from "./bank-error.ts";
 
 /**
- * Abstand des Bank-Sachkontos zur Bank, 1 bis 89 (SKR03 1201–1289, SKR04 1801–1889); null bucht ein Bankkonto auf die Bank
+ * Abstand des Bank-Sachkontos zur Bank, 1 bis 88 (SKR03 1201–1288, SKR04 1801–1888); null bucht ein Bankkonto auf die Bank
  * 1200 bzw. 1800 und einen Zahlungsdienstleister auf sein Verrechnungskonto (1361 … bzw. 1461 …)
  */
 export const bankLedgerIndexSchema = z.number().int().min(1).max(BANK_SACHKONTO_MAX).nullable();

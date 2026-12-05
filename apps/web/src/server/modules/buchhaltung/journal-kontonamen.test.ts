@@ -26,7 +26,7 @@ describe.skipIf(!testDatabaseUrl)("Kontonamen im Journal (Postgres)", () => {
   // Eigene Sachkonten der Bankkonten heißen wie die Bank (#1853); dahinter beginnen die Finanzmittelanlagen
   it.each([
     ["SKR03", "1201", "Bank"],
-    ["SKR04", "1889", "Bank"],
+    ["SKR04", "1888", "Bank"],
     ["SKR03", "1290", ""],
   ] as const)("%s %s heißt „%s“", (kontenrahmen, konto, name) => {
     expect(journal.accountName(kontenrahmen, konto)).toBe(name);

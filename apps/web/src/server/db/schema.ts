@@ -2834,7 +2834,7 @@ export const bankAccounts = pgTable(
     marketplace: text("marketplace"),
     ledgerIndex: smallint("ledger_index").unique(),
     /**
-     * Eigenes Bank-Sachkonto (#1853): Abstand zur Bank, 1 bis 89, also SKR03 1201–1289 bzw. SKR04 1801–1889; leer bucht auf
+     * Eigenes Bank-Sachkonto (#1853): Abstand zur Bank, 1 bis 88, also SKR03 1201–1288 bzw. SKR04 1801–1888; leer bucht auf
      * die Bank 1200 bzw. 1800. Ein Zahlungsdienstleister hat entweder dies oder das Verrechnungskonto (ledgerIndex). Fest,
      * sobald ein Umsatz des Kontos zugeordnet ist oder es einen Anfangsbestand hat (Trigger bank_accounts_geldkonto_fest).
      */
@@ -2855,7 +2855,7 @@ export const bankAccounts = pgTable(
       or (${t.purpose} <> 'zahlungsdienstleister' and ${t.provider} is null and ${t.ledgerIndex} is null and ${t.iban} is not null)`,
     ),
     // Ein privates Konto bucht auf die Privatkonten, nie auf ein Bank-Sachkonto
-    check("bank_accounts_bank_ledger", sql`${t.bankLedgerIndex} is null or (${t.bankLedgerIndex} between 1 and 89 and ${t.purpose} <> 'privat')`),
+    check("bank_accounts_bank_ledger", sql`${t.bankLedgerIndex} is null or (${t.bankLedgerIndex} between 1 and 88 and ${t.purpose} <> 'privat')`),
   ],
 );
 
