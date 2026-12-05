@@ -208,3 +208,11 @@ describe("Nicht steuerbarer Schadensersatz", () => {
     expect(treatmentIssues("nicht_steuerbar", { rates: [1900] })).toContain("Bei der gewählten Umsatzsteuer müssen alle Positionen 0 % haben");
   });
 });
+
+// #2557: Die Vorschau des Dauerbelegs (RecurringPreview) zeigt den Hinweis jetzt allein nach
+// treatmentNote; im Formular bleibt der Befreiungsgrund stehen, wenn man von „steuerfrei“ zurück auf „regulaer“ wechselt
+describe("treatmentNote", () => {
+  it("regulär kein Hinweis, auch wenn noch ein Befreiungsgrund übergeben wird", () => {
+    expect(treatmentNote("regulaer", "Steuerfrei nach § 4 Nr. 21 UStG")).toBeNull();
+  });
+});
