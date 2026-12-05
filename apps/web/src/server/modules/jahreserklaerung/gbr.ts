@@ -5,7 +5,7 @@ import { gleicheTeileFestschreiben, loadCompany } from "../stammdaten/index.ts";
 
 /**
  * Einlagen und Entnahmen je Gesellschafter auf allen Privatkonten (privatSeite). Ohne Beteiligtennummer (null) stehen etwa
- * Buchungen aus dem Import, manuelle Buchungen und privat bezahlte Belege.
+ * Buchungen aus dem Import, automatisch gebuchte Dauerbelege und Belege und manuelle Buchungen von vor #2540.
  */
 async function privateBewegungen(year: number, q: Db | Tx) {
   const e = schema.journalEntries;

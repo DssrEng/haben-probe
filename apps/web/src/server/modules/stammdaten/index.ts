@@ -232,6 +232,8 @@ export {
 export { gestaltungUebernehmen } from "./uebernahme-gestaltung.ts";
 export {
   gbrPartnerForPosting,
+  gbrPartnerWahl,
+  gbrPrivatZeilen,
   gbrPartnerNumberSchema,
   gbrPartnerSchema,
   gbrSharesSchema,

@@ -1,3 +1,4 @@
+import { privatSeite, type Kontenrahmen, type Rechtsform } from "@haben/core";
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -5,7 +6,11 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany } from "./company.ts";
 
-export const gbrPartnerNumberSchema = z.number().int().min(1).max(9999);
+export const gbrPartnerNumberSchema = z
+  .number("Beteiligtennummer fehlt.")
+  .int("Beteiligtennummer von 1 bis 9999.")
+  .min(1, "Beteiligtennummer von 1 bis 9999.")
+  .max(9999, "Beteiligtennummer von 1 bis 9999.");
 export const gbrPartnerSchema = z.object({
   number: gbrPartnerNumberSchema,
   name: z.string().trim().min(1, "Name fehlt").max(200),
@@ -104,4 +109,18 @@ export async function gbrPartnerForPosting(tx: Tx, isGbrMovement: boolean, numbe
   const [partner] = await tx.select({ number: schema.gbrPartners.id }).from(schema.gbrPartners).where(eq(schema.gbrPartners.id, number!));
   if (!partner) throw new UserError("Gesellschafter nicht gefunden.");
   return partner.number;
+}
+
+/** Ob eine Buchung der GbR ein Privatkonto berührt (privatSeite): Dann gehört sie zu Einlagen oder Entnahmen eines Gesellschafters */
+export function gbrPrivatZeilen(books: { rechtsform: Rechtsform; kontenrahmen: Kontenrahmen }, lines: readonly { account: string }[]): boolean {
+  return books.rechtsform === "gbr" && lines.some((line) => privatSeite(books.kontenrahmen, line.account) !== null);
+}
+
+/**
+ * Gesellschafter für einen privat bezahlten Beleg, einen Privatanteil oder eine manuelle Buchung (#2540). Anders als Bank
+ * und Kasse ist er auf dem Server freiwillig, weil der Lauf der Dauerbelege ohne bucht (dauerbelege-lauf.ts); die Buchung
+ * steht dann in der Feststellung unter „ohne Zuordnung“. Die Oberfläche verlangt ihn. Gewählt nur bei einer Buchung auf ein Privatkonto der GbR (gbrPrivatZeilen).
+ */
+export async function gbrPartnerWahl(tx: Tx, privat: boolean, number: number | undefined): Promise<number | null> {
+  return number === undefined ? null : gbrPartnerForPosting(tx, privat, number);
 }

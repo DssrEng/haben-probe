@@ -1,3 +1,4 @@
+import { istPrivatentnahme } from "@haben/core";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Ref, useImperativeHandle, useState } from "react";
@@ -20,6 +21,10 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
   const reextract = useServerFn(reextractDocument);
   const [confirming, setConfirming] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // GbR (#2540): Privat bezahlt oder mit Privatanteil gehört die Einlage bzw. Entnahme einem Gesellschafter
+  const gesellschafterNoetig =
+    data.gbrPartners !== null && (f.payment === "privat" || data.privatanteilAmBeleg || f.positionen.some((p) => istPrivatentnahme(p.category)));
+  const [partnerNumber, setPartnerNumber] = useState<number | undefined>(undefined);
   /**
    * Buchen; `weiter`: danach zum nächsten offenen Beleg („Buchen und weiter“ im Dialog, #1975), sonst auf dem Beleg
    * bleiben, etwa für den Bankabgleich
@@ -28,7 +33,7 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
     void run(async () => {
       await mitFeldfehlern(async () => {
         if (dirty) await persist();
-        await book({ data: doc.id });
+        await book({ data: { id: doc.id, gbrPartnerNumber: gesellschafterNoetig ? partnerNumber : undefined } });
       });
       // Weiter zum nächsten Beleg „Zu prüfen“; der gebuchte rückt in der Liste zu den gebuchten nach hinten
       if (weiter && navigation.nextOpenId) {
@@ -70,7 +75,26 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
       await router.invalidate({ sync: true });
     });
 
-  return { confirming, setConfirming, confirmingDelete, setConfirmingDelete, weiterMoeglich: navigation.nextOpenId !== null, bookNow, deleteNow, onReextract };
+  const gesellschafter = gesellschafterNoetig
+    ? {
+        partners: data.gbrPartners ?? [],
+        value: partnerNumber,
+        onChange: setPartnerNumber,
+      }
+    : null;
+  return {
+    confirming,
+    setConfirming,
+    confirmingDelete,
+    setConfirmingDelete,
+    weiterMoeglich: navigation.nextOpenId !== null,
+    gesellschafter,
+    // Ohne gewählten Gesellschafter bleibt „Buchen“ im Dialog gesperrt
+    buchenGesperrt: gesellschafterNoetig && partnerNumber === undefined,
+    bookNow,
+    deleteNow,
+    onReextract,
+  };
 }
 
 /**
