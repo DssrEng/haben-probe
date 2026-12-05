@@ -231,10 +231,15 @@ export function mapSevRecurringInvoice(raw: SevInvoice, positions: SevDocumentPo
     servicePeriod = "laufend";
     if (lastDayOfMonth(nextDate)) anchorDay = 31;
   } else if (billing === "nachfaellig" && recurrenceParts(recurrence).weeks !== null)
-    // sevDesk endet den Zeitraum am Rechnungsdatum, Haben mit „vorher“ am Vortag
-    hints.push("Nachfällig in Wochen kann Haben nicht genau abbilden: Leistungszeitraum ist „Keiner“. Bitte selbst setzen.");
-  else if (billing === "nachfaellig")
-    hints.push("Nachfällig über mehrere Monate kann Haben nicht abbilden: Leistungszeitraum ist „Keiner“. Bitte selbst setzen.");
+    // sevDesk endet den Zeitraum am Rechnungsdatum, wie „bis“ (#2516)
+    servicePeriod = "bis";
+  else if (billing === "nachfaellig" && lastDayOfMonth(nextDate)) {
+    // Ende des Zeitraums am Monatsende: ganze Monate bis einschließlich Rechnungsmonat, Termine bleiben am Monatsende
+    servicePeriod = "bis";
+    anchorDay = 31;
+  } else if (billing === "nachfaellig")
+    // sevDesk endet den Zeitraum mitten im Monat, Haben rechnet in ganzen Monaten
+    hints.push("Nachfällig über mehrere Monate mit Termin mitten im Monat kann Haben nicht abbilden: Leistungszeitraum ist „Keiner“. Bitte selbst setzen.");
   else
     hints.push("Ob sevDesk nachfällig oder vorschüssig abrechnet, ist ohne erzeugte Rechnung unklar. In sevDesk nachsehen und den Leistungszeitraum setzen.");
 

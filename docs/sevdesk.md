@@ -180,8 +180,9 @@ sevDesk liefert die Vorlagen nur mit dem Filter `invoiceType=WKR`; belegt ist da
 | --- | --- |
 | vorschüssig | Laufend |
 | nachfällig, monatlich | Laufend; liegt der nächste Termin am Monatsende, bleiben alle Termine am Monatsende |
-| nachfällig, mehrere Monate | Keiner, mit Hinweis: Haben hat keinen Zeitraum, der im Rechnungsmonat endet |
-| nachfällig, Wochen | Keiner, mit Hinweis: „Vergangen“ endet in Haben am Vortag, in sevDesk am Rechnungsdatum |
+| nachfällig, mehrere Monate, nächster Termin am Monatsende | Bis zum Rechnungsmonat; alle Termine bleiben am Monatsende |
+| nachfällig, mehrere Monate, nächster Termin mitten im Monat | Keiner, mit Hinweis: Der Zeitraum endet in sevDesk mitten im Monat, Haben rechnet in ganzen Monaten |
+| nachfällig, Wochen | Bis zum Rechnungsdatum, wie in sevDesk |
 | unklar (keine erzeugte Rechnung oder widersprüchlich) | Keiner, mit Hinweis |
 
 Ist es unklar, sieh in sevDesk an der Vorlage nach und setze den Leistungszeitraum selbst. Die Seite der Vorlage zeigt unter „Aus sevDesk übernommen“ den Status in sevDesk, das Ergebnis, die Platzhalter und die Hinweise. Prüfe vor dem Aktivieren „Nächste Rechnung am“: Liegt der Termin in der Vergangenheit, holt Haben die verpassten Termine nach.
