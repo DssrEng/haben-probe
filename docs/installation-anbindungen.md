@@ -265,7 +265,7 @@ eingang.example.org {
     @eingang path /api/eingang/*
     handle @eingang {
         reverse_proxy app:3000 {
-            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
         }
     }
     handle {
@@ -286,7 +286,7 @@ server {
     location ^~ /api/eingang/ {
         client_max_body_size 32k;
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_pass http://app:3000;
     }
     location / {
@@ -295,4 +295,4 @@ server {
 }
 ```
 
-Die Beispiele setzen einen direkt öffentlich erreichten Proxy voraus und überschreiben eingehende IP-Header. Bei einem weiteren Proxy davor dessen Vertrauensgrenze ausdrücklich konfigurieren. Den Haben-Port nicht zusätzlich direkt öffentlich veröffentlichen. Nach dem Einrichten müssen `/`, `/login` und `/api/v1/` auf dem Webhook-Host 404 liefern; Challenge und signierte Testmeldung gehen ausschließlich an `/api/eingang/ebay-kontoloeschung`.
+Die Beispiele setzen einen direkt öffentlich erreichten Proxy voraus und überschreiben `X-Forwarded-For` mit der Client-Adresse. Haben berücksichtigt den Header nur von vertrauten Proxys; bei einem Proxy außerhalb der Standardnetze oder mehreren Proxys `HABEN_TRUSTED_PROXIES` passend setzen ([Vertrauensgrenze und Proxy-Ketten](installation.md#eigener-reverse-proxy)). Den Haben-Port nicht zusätzlich direkt öffentlich veröffentlichen. Nach dem Einrichten müssen `/`, `/login` und `/api/v1/` auf dem Webhook-Host 404 liefern; Challenge und signierte Testmeldung gehen ausschließlich an `/api/eingang/ebay-kontoloeschung`.

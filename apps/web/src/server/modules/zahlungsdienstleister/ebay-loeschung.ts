@@ -1,11 +1,12 @@
 import { count, desc, eq } from "drizzle-orm";
-import { isIP } from "node:net";
+import { rateLimitSchluessel } from "@speicherstadt/auth-sicherheit/ip";
 import { ebayZugangSchema } from "@haben/import";
 import { db, schema } from "../../db/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { decrypt } from "../../crypto.ts";
 import { env } from "../../env.ts";
 import { readBodyLimited } from "../../body-limit.ts";
+import { clientIp } from "../../client-ip.ts";
 import { challengeAntwort, pruefeLoeschmeldung, type Loeschmeldung } from "./ebay-loeschung-protokoll.ts";
 import { loeschSchluesselClient } from "./ebay-loeschung-schluessel.ts";
 
@@ -70,9 +71,7 @@ export async function empfangeEbayLoeschung(request: Request, key = schluessel) 
   const bytes = await readBodyLimited(request, 32_768);
   if (!bytes) return antwort(null, 413);
   try {
-    // Der dokumentierte Proxy überschreibt X-Real-IP. Ohne gültigen Wert teilen Anfragen ein strengeres gemeinsames Limit.
-    const headerIp = request.headers.get("x-real-ip") ?? "";
-    const ip = isIP(headerIp) ? headerIp : "unbekannt";
+    const ip = rateLimitSchluessel(clientIp(request) ?? "") ?? "unbekannt";
     const meldung = await pruefeLoeschmeldung(new TextDecoder().decode(bytes), signature, (kid) => key(kid, ip));
     if (!meldung) return antwort(null, 412);
     await speichereLoeschmeldung(meldung);

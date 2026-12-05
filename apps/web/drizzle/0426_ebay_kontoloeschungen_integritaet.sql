@@ -1,4 +1,4 @@
--- Ergänzt die dokumentierten eBay-Ergebnisse im Audit-Abgleich unveränderlicher Tabellen.
+-- Ergänzt eBay-Ergebnisse im aktuellen Audit-Abgleich, einschließlich Auftragsbestätigungen.
 CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
 LANGUAGE sql IMMUTABLE AS $$
   SELECT ARRAY['amazon_settlement_reports', 'annual_submission_figures', 'annual_submissions', 'app_versions', 'archive_files', 'audit_hash_since',
@@ -9,7 +9,7 @@ LANGUAGE sql IMMUTABLE AS $$
     'invoice_settlements', 'journal_umstellung', 'kapest_submissions', 'legacy_dunning_files', 'legacy_dunnings', 'legacy_file_states',
     'legacy_order_documents', 'legacy_order_files', 'legacy_order_pdf_attempts', 'legacy_vat_report_files', 'legacy_vat_reports', 'legacy_voucher_payments',
     'legacy_bank_transactions', 'legacy_feed_entries',
-    'lexoffice_voucher_files', 'lexoffice_vouchers', 'local_owner_recoveries', 'lsta_submissions', 'lstb_submissions', 'mail_log',
+    'lexoffice_voucher_files', 'lexoffice_vouchers', 'local_owner_recoveries', 'lsta_submissions', 'lstb_submissions', 'mail_log', 'order_confirmations',
     'password_changes', 'postfach_documents', 'postfach_erledigt', 'postfach_requests', 'reserved_ledger_accounts', 'sepa_direct_debit_items', 'sepa_direct_debits',
     'sepa_mandate_files', 'sepa_mandate_revocations', 'sepa_mandates', 'shareholder_resolutions', 'shareholder_resolution_files', 'sepa_transfer_items', 'sepa_transfers', 'sevdesk_accounting_type_decisions',
     'sevdesk_accounting_types', 'sevdesk_list_snapshots', 'sevdesk_check_account_balances', 'sevdesk_tax_sets', 'sso_issuers', 'sso_takeovers', 'store_payouts', 'store_reports',

@@ -92,7 +92,7 @@ describe.skipIf(!testDatabaseUrl)("eBay-Löschmeldungen (Postgres)", () => {
       e.EBAY_DELETION_TOKEN = token;
     }
     const req = post();
-    req.headers.set("x-real-ip", "203.0.113.8");
+    req.headers.set("x-forwarded-for", "203.0.113.8");
     const response = await modul.empfangeEbayLoeschung(req, async (_kid, ip) => {
       expect(ip).toBe("203.0.113.8");
       throw new Error("eBay-Schlüsselabruf je IP begrenzt.");
@@ -100,6 +100,26 @@ describe.skipIf(!testDatabaseUrl)("eBay-Löschmeldungen (Postgres)", () => {
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("60");
     expect(await response.text()).toBe("");
+  });
+  it("verwendet die vertrauenswürdig ermittelte Client-IP und begrenzt IPv6 je /64 statt nach gefälschten Headern", async () => {
+    for (const [adresse, forwarded, erwartet] of [
+      ["203.0.113.8", "1.1.1.1", "203.0.113.8"],
+      ["172.18.0.3", "1.1.1.1, 198.51.100.9", "198.51.100.9"],
+      ["2001:db8:1:2::1234", "1.1.1.1", "2001:db8:1:2::/64"],
+      ["2001:db8:1:2::5678", "2.2.2.2", "2001:db8:1:2::/64"],
+      ["", "1.1.1.1", "unbekannt"],
+    ]) {
+      const request = Object.assign(post(), { runtime: { node: { req: { socket: { remoteAddress: adresse } } } } });
+      request.headers.set("x-forwarded-for", forwarded!);
+      request.headers.set("x-real-ip", "9.9.9.9");
+      let erkannt: string | undefined;
+      const response = await modul.empfangeEbayLoeschung(request, async (_kid, ip) => {
+        erkannt = ip;
+        throw new Error("eBay-Schlüsselabruf je IP begrenzt.");
+      });
+      expect(response.status).toBe(429);
+      expect(erkannt).toBe(erwartet);
+    }
   });
   it("erlaubt den expliziten Erstaufbau ohne fertige OAuth-Verbindung ausschließlich für die Challenge", async () => {
     const e = (await import("../../env.ts")).env();
