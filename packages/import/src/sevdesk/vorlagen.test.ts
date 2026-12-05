@@ -76,13 +76,31 @@ describe("sevDesk-Vorlagen wiederkehrender Rechnungen", () => {
     expect(mapped.hints.join(" ")).toContain("unklar");
   });
 
-  it("setzt bei nachfälligen Wochen keinen Leistungszeitraum und sagt es", () => {
+  it("bildet nachfällige Wochen mit dem Zeitraum bis zum Rechnungsdatum ab, wie sevDesk (#2516)", () => {
     const t = byId("ID_26");
     const mapped = mapSevRecurringInvoice({ ...t.invoice, accountIntervall: "P0Y0M2W" }, t.positions, generated);
     if (!mapped.ok) throw new Error(mapped.reason);
     expect(mapped.billing).toBe("nachfaellig");
-    expect(mapped.template.servicePeriod).toBe("keiner");
-    expect(mapped.hints.join(" ")).toContain("Nachfällig in Wochen");
+    expect(mapped.template.servicePeriod).toBe("bis");
+    expect(mapped.hints.join(" ")).not.toMatch(/Nachfällig|Leistungszeitraum/);
+  });
+
+  it("bildet nachfällige Quartale mit Termin am Monatsende bis zum Rechnungsmonat ab, mitten im Monat nicht (#2516)", () => {
+    const t = byId("ID_26");
+    const quartal = (naechste: string) =>
+      mapSevRecurringInvoice({ ...t.invoice, accountIntervall: "P0Y3M", accountNextInvoice: naechste }, t.positions, generated);
+    const amEnde = quartal("2026-12-31T12:00:00+01:00");
+    if (!amEnde.ok) throw new Error(amEnde.reason);
+    expect(amEnde.template).toMatchObject({ recurrence: "P3M", nextDate: "2026-12-31", anchorDay: 31, servicePeriod: "bis" });
+    expect(amEnde.hints.join(" ")).not.toMatch(/Nachfällig|Leistungszeitraum/);
+    // Ende Februar ist Monatsende: Der Termin bleibt danach am Monatsende
+    const februar = quartal("2027-02-28T12:00:00+01:00");
+    expect(februar.ok && februar.template).toMatchObject({ anchorDay: 31, servicePeriod: "bis" });
+    // sevDesk endet den Zeitraum am 15., Haben mit ganzen Monaten am Monatsende
+    const mitten = quartal("2026-12-15T12:00:00+01:00");
+    if (!mitten.ok) throw new Error(mitten.reason);
+    expect(mitten.template).toMatchObject({ anchorDay: 15, servicePeriod: "keiner" });
+    expect(mitten.hints.join(" ")).toContain("Nachfällig über mehrere Monate");
   });
 
   it("bildet die nachfällige Monatsvorlage mit Termin am Monatsende ab", () => {
