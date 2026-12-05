@@ -1591,7 +1591,7 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "telefon");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   await page.waitForLoadState("networkidle");
-  await expect(panel.getByText(/Direkt: [0-9]{4} · Telefon/)).toBeVisible();
+  await expect(panel.getByText(/Direkt: Telefon \([0-9]{4}\)/)).toBeVisible();
 
   // Gebucht auf das Sachkonto des Kontos, nicht auf die Bank
   await go(`/konten/${sachkonto}`);
