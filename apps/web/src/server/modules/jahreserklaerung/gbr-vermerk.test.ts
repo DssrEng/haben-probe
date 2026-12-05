@@ -142,4 +142,111 @@ describe.skipIf(!testDatabaseUrl)("GbR: Feststellung mit dem Vermerk der Anlage 
     expect(csv).toContain("2025;1;Testperson A;1;2;59,50;");
     expect(csv).not.toContain("89,25");
   }, 60_000);
+
+  const archivCsv = async () => {
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of archiv.exportYear(2025, new Date("2026-01-15T10:00:00Z"))) chunks.push(chunk);
+    const datei = unzipSync(Buffer.concat(chunks))["steuer/feststellung.csv"];
+    return datei ? text(datei) : null;
+  };
+
+  // Abgegeben ist der Gewinn laut Protokoll; mit bestätigter Abweichung ist es nicht der in Haben gerechnete (TDD-Review Runde 2)
+  it("legt bei bestätigter Abweichung die Feststellung mit dem Gewinn laut Protokoll ab (SKR04, Ist)", async () => {
+    await gbrMitGewinn("SKR04", "ist");
+    await jahreserklaerung.vermerkeJahresabgabe(
+      actor,
+      "euer",
+      2025,
+      {
+        filedOn: "2026-01-10",
+        transferTicket: "EUER12345678",
+        amount: 12_000,
+        abweichungBestaetigt: true,
+        note: "In Mein ELSTER für die GbR abgegeben.",
+      },
+      HEUTE,
+    );
+    expect(await abgelegt()).toMatchObject({
+      gewinn: 12_000,
+      rows: [
+        { number: 1, gewinnanteil: 6_000 },
+        { number: 2, gewinnanteil: 6_000 },
+      ],
+    });
+  });
+
+  // Mit weniger als zwei Gesellschaftern beim Vermerk gibt es keine Feststellung, die als abgegeben gelten kann (TDD-Review Runde 2)
+  it("archiviert die Feststellung, wenn beim Vermerk noch kein Schlüssel möglich war (SKR03, Soll)", async () => {
+    await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland, rechtsform, kontenrahmen, versteuerung)
+      values (1, 'Testgesellschaft GbR', 'Musterstraße 1', '93047', 'Regensburg', '198/113/10010', 'BY', 'gbr', 'SKR03', 'soll')`;
+    await stammdaten.saveGbrPartner(actor, { number: 1, name: "Testperson A" });
+    await buchhaltung.createManualEntry(
+      actor,
+      {
+        date: "2025-09-04",
+        description: "Testerlös für die GbR",
+        lines: [
+          { account: "1800", debit: 11_900, credit: 0 },
+          { account: "8400", debit: 0, credit: 11_900, taxCode: "USt19" },
+        ],
+      },
+      HEUTE,
+    );
+    await euerVermerken();
+    await stammdaten.saveGbrPartner(actor, { number: 2, name: "Testperson B" });
+    await stammdaten.saveGbrShares(actor, 2025, [
+      { partnerNumber: 1, weight: 1 },
+      { partnerNumber: 2, weight: 2 },
+    ]);
+    const feststellung = await jahreserklaerung.gbrFeststellung(2025, 11_900);
+    expect(feststellung.abgegeben).toBeNull();
+    expect(feststellung.abweichungen).toEqual([]);
+    expect(await archivCsv()).toContain("2025;2;Testperson B;2;3;79,33;");
+  }, 60_000);
+
+  // Die Sperre in gleicheTeileFestschreiben: ein laufendes Speichern des Schlüssels wird abgewartet, nicht überschrieben
+  it("wartet beim Vermerk auf ein laufendes Speichern des Schlüssels", async () => {
+    await gbrMitGewinn("SKR03", "ist");
+    let vermerk: Promise<unknown> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`select pg_advisory_xact_lock(hashtext('haben.gbr_shares'), 2025)`;
+      await tx`insert into gbr_shares (year, partner_number, weight) values (2025, 1, 1), (2025, 2, 2)`;
+      vermerk = euerVermerken();
+      vermerk.catch(() => {});
+      // Erst festschreiben, wenn der Vermerk in dieser Datenbank auf eine Sperre wartet
+      for (let versuch = 0; ; versuch++) {
+        const [wartend] = await tx`select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid
+          where not l.granted and a.datname = current_database()`;
+        if (wartend?.n > 0) break;
+        if (versuch === 200) throw new Error("Der Vermerk wartet nicht auf das Speichern des Schlüssels");
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    });
+    await vermerk;
+    expect(await schluessel()).toEqual([
+      { nummer: 1, gewicht: 1 },
+      { nummer: 2, gewicht: 2 },
+    ]);
+    expect((await abgelegt()).gewichtSumme).toBe(3);
+  });
+
+  // Vermerke von vor #639 tragen keine Feststellung
+  it("zeigt bei einem Vermerk ohne abgelegte Feststellung den heutigen Stand ohne Abweichung", async () => {
+    await gbrMitGewinn("SKR03", "soll");
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`insert into annual_submissions (form, year, kind, ok, code, message, transfer_ticket, filed_on, note, figures, request_xml, response_xml, server_response_xml)
+        values ('euer', 2025, 'vermerk', true, 0, 'Außerhalb von Haben abgegeben', 'EUER12345678', '2026-01-10', 'Vor dem Update vermerkt.', ${JSON.stringify({ amount: 11_900 })}::jsonb, '', '', '')`;
+    });
+    await stammdaten.saveGbrShares(actor, 2025, [
+      { partnerNumber: 1, weight: 1 },
+      { partnerNumber: 2, weight: 2 },
+    ]);
+    const feststellung = await jahreserklaerung.gbrFeststellung(2025, 11_900);
+    expect(feststellung.abgegeben).toBeNull();
+    expect(feststellung.abweichungen).toEqual([]);
+    expect(feststellung.rows.map((row) => row.gewinnanteil)).toEqual([3_967, 7_933]);
+    expect(await archivCsv()).toContain("2025;2;Testperson B;2;3;79,33;");
+  }, 60_000);
 });
