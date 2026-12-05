@@ -8,6 +8,7 @@ import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from 
 import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvoicesHandler, updateInvoiceHandler } from "./invoices.ts";
 import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
+import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
 import { INVOICE_PDF_ROUTES, QUOTE_PDF_ROUTES } from "./pdfs.ts";
 import { createServiceEntryHandler, deleteServiceEntryHandler, getServiceEntryHandler, listServiceEntriesHandler } from "./leistungen.ts";
 import { serviceEntryQuerySchema } from "./leistungen-schemas.ts";
@@ -130,6 +131,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...RECURRING_INVOICE_ROUTES,
   ...QUOTE_INVOICE_ROUTES,
   ...INVOICE_FINALIZE_ROUTES,
+  ...EXTERNAL_INVOICE_ROUTES,
   ...INVOICE_ATTACHMENT_ROUTES,
   ...INVOICE_PDF_ROUTES,
   {

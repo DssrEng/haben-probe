@@ -1053,6 +1053,12 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
   /** Die daraus übernommene Rechnung */
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Woher die Datei kam (#297): Abruf des Postfachs oder REST-API; bei der API steht in sender der Name des Tokens */
+  herkunft: text("herkunft", { enum: ["email", "api"] })
+    .notNull()
+    .default("email"),
+  /** Angaben, die das Fremdsystem über die API mitgeschickt hat; sie füllen das Formular vor, gebucht wird erst nach der Prüfung */
+  angaben: jsonb("angaben").$type<Record<string, unknown>>(),
 });
 
 /** Gesendete E-Mails; Fristen-Erinnerungen merken sich, welche Frist zu welcher Stufe schon erinnert wurde */
@@ -1263,6 +1269,11 @@ export const contacts = pgTable(
     defaultFormat: invoiceFormatEnum("default_format"),
     /** Skonto für Rechnungen an diesen Kunden; null = Vorgabe aus den Firmendaten, leer = kein Skonto */
     skonto: jsonb("skonto").$type<SkontoStufe[]>(),
+    /**
+     * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
+     * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
+     */
+    lieferanschriften: jsonb("lieferanschriften").$type<(DeliveryAddress & { vorgabe: boolean })[]>().notNull().default([]),
     /** Sprache von Rechnungen und Angeboten an diesen Kontakt */
     language: text("language", { enum: ["de", "en"] })
       .notNull()
@@ -5563,6 +5574,17 @@ export const etsyConnections = pgTable(
  * über die API ermittelt und Kennung der Quellenbindung. Eigenheiten des Anbieters (PayPal: Sandbox, Zeitzone) stehen in
  * `config`, geprüft vom Adapter. Wird eine Verbindung entfernt, verschwindet die Zeile mit dem Abrufstand.
  */
+/** Kurzlebige OAuth-Anmeldung, an den Inhaber gebunden. Zugang und Token liegen ausschließlich im Chiffrat. */
+export const pspOAuth = pgTable("psp_oauth", {
+  id: text("id").primaryKey(),
+  actor: text("actor").notNull(),
+  provider: text("provider").notNull(),
+  phase: text("phase").notNull(),
+  ciphertext: bytea("ciphertext").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const pspConnections = pgTable(
   "psp_connections",
   {

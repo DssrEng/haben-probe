@@ -21,8 +21,9 @@ Haben lässt sich vollständig mit der Tastatur bedienen und erfüllt nach den a
 | `Leertaste` | Knopf auslösen, Haken setzen, Abschnitt oder Gruppen-Flyout öffnen |
 | `Strg+K` / `⌘+K`, `/` | [Schnellsuche](suche.md) öffnen (`/` nur außerhalb von Eingabefeldern, am Handy auch über die Lupe neben **Menü**); darin `Pfeil hoch`/`runter`, `Home`/`End` und `Enter` zum Öffnen |
 | `Strg+B` / `⌘+B` | Seitenleiste am Desktop ein- und ausklappen (nicht in Eingabefeldern) |
+| `?` | Übersicht der Tastenkürzel öffnen. Sie zeigt nur, was auf der aktuellen Seite wirkt: zuerst die Kürzel der Seite, zuletzt unter **Global** die, die überall gelten (nur außerhalb von Eingabefeldern; ohne Tastatur über **Tastenkürzel anzeigen** in der [Schnellsuche](suche.md#aktionen)) |
 | `Pfeil hoch`/`runter`, `Pfeil rechts`/`links` | In der eingeklappten Seitenleiste von Symbol zu Symbol, Marke und Schnellsuche eingeschlossen; `Pfeil rechts` öffnet das Flyout einer Gruppe, darin von Link zu Link, `Pfeil links` schließt es wieder |
-| `Esc` | Schließt ein Gruppen-Flyout der eingeklappten Seitenleiste, das Menü auf dem Handy oder die Befehlspalette und gibt den Fokus an den Auslöser zurück; blendet den Namen eines Symbols der eingeklappten Leiste aus |
+| `Esc` | Schließt ein Gruppen-Flyout der eingeklappten Seitenleiste, das Menü auf dem Handy, die Befehlspalette oder die Übersicht der Tastenkürzel und gibt den Fokus an den Auslöser zurück; blendet den Namen eines Symbols der eingeklappten Leiste aus |
 
 - **Zum Inhalt springen:** Der erste `Tab` auf jeder Seite zeigt den Link **Zum Inhalt springen**. Mit `Enter` überspringst du die Navigation.
 - **Nach einem Seitenwechsel** steht der Fokus am Anfang des Inhalts, nicht mehr in der Navigation. Der nächste `Tab` führt zum ersten Element der neuen Seite. Filter und Suche ändern nur die Liste, der Fokus bleibt, wo er ist. Nach den Aktionen **Beleg hochladen** und **Umsätze importieren** der [Schnellsuche](suche.md#aktionen) steht er auf dem Knopf für die Dateiauswahl.
@@ -32,7 +33,7 @@ Haben lässt sich vollständig mit der Tastatur bedienen und erfüllt nach den a
 - **Dateien hochladen:** Statt Drag-and-drop öffnen **Dateien auswählen** und **Foto aufnehmen** den Dateidialog des Systems.
 - **Positionen verschieben** (Rechnung, Angebot, wiederkehrende Rechnung): `Enter` oder `Leertaste` am Griff vorn an der Position öffnet **Nach oben** und **Nach unten**; am Griff einer Überschrift verschiebt das ihre ganze Gruppe. Der Fokus bleibt am Griff, der Screenreader nennt die neue Stelle.
 - **Kunde, Lieferant und Artikel suchen** (Kunde im Rechnungs- und Angebotseditor, bei Serienrechnungen und Textbausteinen, Lieferant im Beleg und im Dauerbeleg, Artikel im Editor): Beim Tippen erscheint eine Trefferliste. `Pfeil runter` und `Pfeil hoch` bewegen den aktiven Treffer und laufen an den Enden um; unter dem letzten Treffer erreichen sie die Aktionen wie „Neuen Kunden anlegen“, die `Enter` auslöst. `Enter` übernimmt einen Treffer, `Esc` schließt die Liste, in einem Dialog nur die Liste; `Alt+Pfeil runter` öffnet sie, ohne einen Treffer zu wechseln. `Pos1`, `Ende` und `Bild auf`/`Bild ab` bleiben im Feld. Bei Kunden und Lieferanten übernimmt auch `Tab` den aktiven Treffer, nie eine Aktion. Den gewählten Kontakt bearbeitet der Stift im Feld, mit `Tab` erreichbar.
-- **Steuersatz am Beleg** (Beträge und Aufteilung): Tippen zeigt die passenden Sätze und den getippten als letzte Zeile. `Pfeil runter` und `Pfeil hoch` bewegen, `Enter` und `Tab` übernehmen die aktive Zeile, `Esc` stellt den vorigen Satz wieder her. Ein Klick daneben oder `Enter` bei geschlossener Liste übernimmt nur Eindeutiges, sonst springt das Feld auf den vorigen Satz zurück; abgeschickt wird das Getippte nie. Ein Satz über 25 % bleibt stehen, das Feld ist als ungültig markiert und nennt den Grund.
+- **Steuersatz am Beleg** (Positionen): Tippen zeigt die passenden Sätze und den getippten als letzte Zeile. `Pfeil runter` und `Pfeil hoch` bewegen, `Enter` und `Tab` übernehmen die aktive Zeile, `Esc` stellt den vorigen Satz wieder her. Ein Klick daneben oder `Enter` bei geschlossener Liste übernimmt nur Eindeutiges, sonst springt das Feld auf den vorigen Satz zurück; abgeschickt wird das Getippte nie. Ein Satz über 25 % bleibt stehen, das Feld ist als ungültig markiert und nennt den Grund.
 - **Auswahl** (zuerst die Umsatzsteuer im Rechnungs- und Angebotseditor und bei Serienrechnungen, dann die Schrift der Beleggestaltung):
     - Geschlossen: `Enter`, `Leertaste` oder die Pfeile öffnen die Liste beim gewählten Eintrag, `Pos1` und `Ende` beim ersten und letzten. Ein Buchstabe öffnet sie beim nächsten passenden Eintrag nach dem gewählten; mehrere Buchstaben schnell nacheinander suchen weiter, derselbe Buchstabe wiederholt geht zum nächsten.
     - Offen: Die Pfeile bewegen und laufen an den Enden um; `Pos1` und `Ende` springen zum ersten und letzten Eintrag, `Bild auf` und `Bild ab` um zehn ohne Umlauf. Ausgegraute Einträge lassen sich ansteuern, damit der Grund vorgelesen wird, aber nicht wählen.
@@ -42,14 +43,15 @@ Haben lässt sich vollständig mit der Tastatur bedienen und erfüllt nach den a
 - **Darstellung** unten in der Navigation: öffnet wie eine Auswahl eine Liste mit zwei Spalten, links Farbe, rechts Modus. `Pfeil links` und `Pfeil rechts` wechseln die Spalte, die Pfeile hoch und runter bewegen darin; was die Tastatur gerade trifft, zeigt Haben zur Probe. `Enter` und `Leertaste` übernehmen und lassen die Liste offen, `Tab` und `Alt`+`Pfeil hoch` übernehmen und schließen, `Esc` schließt sie und zeigt wieder die gespeicherte Wahl. Ein Buchstabe springt über beide Spalten, etwa `d` zu Dunkel. Am Handy (bis 640px) öffnet stattdessen ein Blatt mit Modus und Farbe als Optionsfelder: Die Pfeiltasten wählen in der Gruppe, `Tab` geht zur nächsten, **Fertig** oder `Esc` schließen.
 - **Diagramm unter Auswertungen:** Mit `Tab` springst du von Monat zu Monat und siehst die Werte. Dieselben Zahlen stehen unter **Als Tabelle anzeigen**.
 
-Tastenkürzel einzelner Seiten:
+Tastenkürzel einzelner Seiten und der Textfelder, wie sie auch die Übersicht mit `?` zeigt:
 
 | Seite | Kürzel |
 | --- | --- |
 | [Bankabgleich](bank.md#zuordnen) | `Enter` ordnet zu, `J` nächster, `K` voriger Umsatz, `Leertaste` markiert einen Umsatz mit bestätigbarem Vorschlag zum gemeinsamen Bestätigen |
 | [Beleg prüfen](belege.md#belege-nacheinander-prüfen) | `J`/`→` nächster, `K`/`←` voriger Beleg, `Strg+Enter` / `⌘+Enter` bucht, `Esc` zurück zur Liste |
+| [Belegtexte](rechnungen.md#fett-kursiv-unterstrichen-und-listen) und andere Textfelder mit den Knöpfen **F**, **K**, **U** | `Strg+B` / `⌘+B` fett, `Strg+I` / `⌘+I` kursiv, `Strg+U` / `⌘+U` unterstrichen |
 
-Die Kürzel wirken nicht, solange der Fokus in einem Eingabefeld steht; nur `Strg+Enter` bucht einen Beleg auch aus einem Eingabefeld. Haben zeigt die Kürzel so, wie sie auf deiner Tastatur stehen: am Mac, iPhone und iPad mit `⌘`, sonst mit `Strg`.
+Die Kürzel der Seiten wirken nicht, solange der Fokus in einem Eingabefeld steht; nur `Strg+Enter` bucht einen Beleg auch aus einem Eingabefeld. Haben zeigt die Kürzel so, wie sie auf deiner Tastatur stehen: am Mac, iPhone und iPad mit `⌘`, sonst mit `Strg`.
 
 ## Darstellung
 
@@ -58,6 +60,14 @@ Die Kürzel wirken nicht, solange der Fokus in einem Eingabefeld steht; nur `Str
 - **Tippflächen** sind mindestens 24 × 24 px groß, Knöpfe und Eingabefelder auf Touch-Geräten 44 px hoch. Felder haben dort 16 px Schrift, damit Safari auf dem iPhone die Seite beim Antippen nicht vergrößert; mit zwei Fingern vergrößern geht weiterhin.
 - **Weniger Bewegung:** Ist im System „Bewegung reduzieren“ eingestellt, verzichtet Haben auf Übergänge.
 - **Sprache:** Die Seiten sind als Deutsch ausgezeichnet (`lang="de"`), damit Vorlese- und Übersetzungsprogramme richtig betonen.
+
+## PDFs
+
+In Rechnungen, Angeboten, Mahnungen und den übrigen PDFs, die Haben selbst setzt, findet ein Screenreader den Titel als Überschrift, erkennt Tabellen und liest den Firmennamen als Alternativtext zum Logo. Briefpapier, Falzmarken und den großen Entwurfsstempel überspringt er. Bei Entwürfen von Rechnungen und Mahnungen nennt der Dokumenttitel den Entwurfsstatus. Bei einem [eigenen Layout](belegvorlagen.md) bestimmt die Vorlage die Dokumentstruktur und den Titel (`set document(title: d.docTitle)`). Das Übermittlungsprotokoll von ELSTER erzeugt ERiC.
+
+Hat ein PDF aus Haben einen Dokumenttitel, bittet es das PDF-Programm, ihn statt des Dateinamens im Fenster zu zeigen.
+
+Mit [veraPDF](https://verapdf.org/) 1.30.4 und dem Profil PDF/UA-1 einmal geprüft (Dezember 2026, nicht in der CI): Jede Art von PDF, die Haben setzt, in jedem eingebauten Layout, erfüllt die automatisch prüfbaren Regeln bis auf die Kennzeichnung als PDF/UA im XMP (Regel 5-1). Als PDF/UA kennzeichnet Haben sie nicht, weil eigene Layouts PDF/UA nicht sicher erfüllen. Was nur ein Mensch beurteilen kann, etwa Lesereihenfolge und Sinn der Alternativtexte, ist nicht geprüft.
 
 ## Wie das geprüft wird
 

@@ -46,7 +46,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   // Bestellnummer des Kunden (BT-13) als eigenes Feld; geht in die Rechnung aus dem Angebot über (#389)
   await page.getByLabel("Bestellnummer (optional)").fill("4500012345");
   // Abweichende Lieferanschrift (#913): steht in der Vorschau und geht in die Rechnung aus dem Angebot über
-  await page.getByLabel("Abweichend", { exact: true }).check();
+  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
   await page.getByLabel("Empfänger", { exact: true }).fill("Nordwerk Software GmbH, Lager Süd");
   await page.getByLabel("Straße und Hausnummer").fill("Lagerweg 7");
   await page.getByLabel("PLZ", { exact: true }).fill("80331");
@@ -84,7 +84,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   // Bestellnummer aus dem Angebot, als eigene Auftragsnummer (BT-14) dessen Nummer
   await expect(page.getByLabel("Bestellnummer (optional)")).toHaveValue("4500012345");
   await expect(page.getByLabel("Eigene Auftragsnummer (optional)")).toHaveValue(/^AN-\d{4}-001$/);
-  await expect(page.getByLabel("Abweichend", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Nur für diesen Beleg", { exact: true })).toBeChecked();
   await expect(page.getByLabel("Empfänger", { exact: true })).toHaveValue("Nordwerk Software GmbH, Lager Süd");
   // Den Entwurf wieder verwerfen; das Angebot lässt sich danach erneut abrechnen
   await page.getByRole("button", { name: "Entwurf löschen" }).click();
@@ -799,7 +799,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await expect(page.getByText("Hier stehen deine Zeiteinträge je Kunde.")).toBeVisible();
 });
 
-test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis als Anhang (#417, #1933)", async () => {
+test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur mit den gewählten Einträgen, nicht zweimal abrechenbar, Stundennachweis im Entwurf ansehen und als Anhang (#417, #1933, #2397)", async () => {
   await go("/leistungen");
   const eintraege: [string, string, string, boolean][] = [
     ["1:30", "Konzept Datenmodell", "Relaunch Shop", false],
@@ -866,6 +866,13 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(nachweis).not.toContainText("Entwicklung Warenkorb");
   await expect(nachweis).not.toContainText("Rufbereitschaft");
   await expect(nachweis).not.toContainText("Interne Abstimmung");
+  // Den Stundennachweis gibt es schon im Entwurf zum Ansehen, in einem eigenen Tab, ohne Nummer (#2397); Inhalt und
+  // Entwurfsvermerk prüfen stundennachweis.test.ts hier und in packages/dokumente
+  const ansehen = nachweis.getByRole("link", { name: "Stundennachweis ansehen" });
+  await expect(ansehen).toHaveAttribute("target", "_blank");
+  const entwurfsNachweis = await page.request.get((await ansehen.getAttribute("href"))!);
+  expect(entwurfsNachweis.headers()["content-type"]).toBe("application/pdf");
+  expect(entwurfsNachweis.headers()["content-disposition"]).toMatch(/^inline; filename\*=UTF-8''Stundennachweis-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   // Die Position nennt den Stundennachweis schon im Entwurf als Anlage (#2398)
   await expect(page.getByLabel("Beschreibung Position 1", { exact: true })).toHaveValue("Leistungen");
   await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue(
@@ -903,6 +910,9 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   const anhaenge = page.getByRole("region", { name: "Anhänge" });
   await expect(anhaenge.getByRole("link", { name: datei, exact: true })).toBeVisible();
   await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
+  // Festgeschrieben ist der Nachweis ein Anhang; die Aktion des Entwurfs fällt weg
+  await expect(page.getByRole("region", { name: "Enthaltene Leistungen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Stundennachweis ansehen" })).toHaveCount(0);
   const pdf = await page.request.get((await anhaenge.getByRole("link", { name: `${datei} herunterladen` }).getAttribute("href"))!);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await go("/leistungen");
@@ -1048,6 +1058,41 @@ test("Festschreiben direkt nach „Entwurf speichern“: erst nach dem Neuladen,
   await expect(dialog.getByRole("button", { name: "Festschreiben", exact: true })).toBeVisible();
   expect(neuGeladen).toBe(true);
   await page.unroute(ladeEntwurf);
+
+  // Nicht festschreiben: die Nummern der übrigen Tests bleiben, wie sie sind
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await page.getByRole("button", { name: "Entwurf löschen", exact: true }).click();
+  await bestaetigen(page, "Entwurf löschen");
+  await expect(page).toHaveURL(/\/rechnungen(?:\?.*)?$/);
+});
+
+test("Position zu 0,00 €: bleibt nach dem Neuladen mit 0,00 stehen, mit Hinweis, und sperrt das Festschreiben nicht (#2430)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await page.getByLabel("Beschreibung Position 1").fill("Wartung Feuerlöscher");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis Position 1/).fill("50,00");
+  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  await page.getByLabel("Beschreibung Position 2").fill("Anfahrt");
+  await page.getByLabel("Menge Position 2").fill("1");
+  const preis = page.getByLabel(/Einzelpreis Position 2/);
+  await preis.fill("0,00");
+  const hinweis = "Position zu 0,00 €: So steht sie auf dem Beleg. Fehlt der Preis, trag ihn ein.";
+  await expect(preis).toHaveAccessibleDescription(hinweis);
+  await expect(page.getByLabel(/Einzelpreis Position 1/)).not.toHaveAccessibleDescription(hinweis);
+  await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
+  await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+
+  // Neu geladen steht der gespeicherte Preis da; bisher war das Feld leer, die Position unvollständig
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByLabel("Beschreibung Position 2")).toHaveValue("Anfahrt");
+  await expect(preis).toHaveValue("0,00");
+  await expect(preis).not.toHaveAttribute("aria-invalid", "true");
+  await expect(preis).toHaveAccessibleDescription(hinweis);
+  await expect(page.locator(".banner", { hasText: "Vor dem Festschreiben" })).toHaveCount(0);
+  await page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Festschreiben", exact: true })).toBeVisible();
 
   // Nicht festschreiben: die Nummern der übrigen Tests bleiben, wie sie sind
   await dialog.getByRole("button", { name: "Abbrechen" }).click();

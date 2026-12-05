@@ -1,6 +1,7 @@
 export * from "./types.ts";
 export { EINHEITENCODES, LAENDERCODES } from "@firsttris/erechnung/codelisten";
-export { LANGUAGES, texts, type Language } from "./i18n.ts";
+export { invoiceKindTitle, LANGUAGES, texts, type Language } from "./i18n.ts";
+export { fileSafe, invoiceFilename, type InvoiceFileFacts } from "./dateiname.ts";
 export { embedsInPdf } from "./typst-compiler.ts";
 export {
   asDraft,
@@ -40,10 +41,10 @@ export { buildSteuerbescheinigungPdf, steuerbescheinigungPdfData, type Steuerbes
 export { buildLohnabrechnungPdf, lohnabrechnungPdfData, type LohnabrechnungDocument } from "./lohnabrechnung.ts";
 export { buildLohnkontoPdf, lohnkontoPdfData, type LohnkontoDocument } from "./lohnkonto.ts";
 export { buildLstbAusdruckPdf, lstbAusdruckPdfData, type LstbAusdruckDocument } from "./lohnsteuerbescheinigung.ts";
-export { buildDunningDraftPdf, buildDunningPdf, dunningPdfData, type DunningDocument } from "./dunning.ts";
+export { buildDunningDraftPdf, buildDunningPdf, dunningDraftPdfData, dunningPdfData, type DunningDocument } from "./dunning.ts";
 export { buildHinterlegungPdf, hinterlegungPdfData } from "./hinterlegung.ts";
 export { buildUstidBestaetigungPdf, ustidBestaetigungPdfData, type UstidBestaetigungDocument } from "./ustid-bestaetigung.ts";
-export { timesheetPdf, timesheetPdfData, type TimesheetDocument, type TimesheetEntry } from "./stundennachweis.ts";
+export { buildTimesheetDraftPdf, timesheetPdf, timesheetPdfData, type TimesheetDocument, type TimesheetEntry } from "./stundennachweis.ts";
 export { buildEInvoice } from "./xml.ts";
 export { validateForFormat } from "./validate.ts";
 export { extractFacturXXml } from "@firsttris/erechnung/zugferd";

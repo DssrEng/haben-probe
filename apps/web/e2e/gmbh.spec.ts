@@ -10,6 +10,7 @@ import { currentDay, currentYear, vorschauAnheften } from "./daten.ts";
 import { anzahlungsbilanzPruefen } from "./anzahlung-bilanz.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
 import { amHandy, perTastaturBisSpalte } from "./handy-tabelle.ts";
+import { aufNetto, nettoEintragen, nettoFeld } from "./beleg-positionen.ts";
 
 /**
  * Eine GmbH in eigener, leerer Datenbank (Projekt „gmbh“ in playwright.config.ts, eigener Server): einrichten mit
@@ -656,7 +657,7 @@ test("Beleg stornieren und neu erfassen: Gegenbuchung, Hinweis am Beleg, Entwurf
   await page.getByLabel("Belegdatum").fill(currentDay());
   await waehleKategorie(page.getByLabel("Kategorie"), "software");
   // Wie im Anlass (#237): der Bruttobetrag im Feld „Netto“
-  await page.getByLabel("Netto", { exact: true }).fill("119,00");
+  await nettoEintragen(page, "119,00");
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
@@ -676,9 +677,9 @@ test("Beleg stornieren und neu erfassen: Gegenbuchung, Hinweis am Beleg, Entwurf
   await page.waitForLoadState("networkidle");
   await expect(page.getByText("Neu erfasst aus einem")).toBeVisible();
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Codewerk Lizenzen GmbH");
-  await expect(page.getByLabel("Netto", { exact: true })).toHaveValue("119,00");
-  await page.getByLabel("Netto", { exact: true }).fill("100,00");
-  await page.getByLabel("Vorsteuer", { exact: true }).fill("19,00");
+  await aufNetto(page);
+  await expect(nettoFeld(page)).toHaveValue("119,00");
+  await nettoEintragen(page, "100,00");
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
@@ -1518,6 +1519,40 @@ test("BWA der GmbH nach DATEV-Form 01: Forderungsverlust neutral, Zeile bis zum 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("6930");
   await expect(page.getByLabel("Zeitraum", { exact: true })).toHaveValue("frei");
   await expect(page.getByRole("table").filter({ hasText: "Forderungsausfall Kunde Ostwind" })).toBeVisible();
+
+  // Am Handy füllt die Tabelle der Anlagen (E-Transporter, oben übernommen) die Karte wie die Konten darüber: Die Beträge
+  // stehen untereinander (#1635)
+  await amHandy(page, async () => {
+    await go(`/auswertungen/bwa?jahr=${year}&zeitraum=jahr&vergleich=keiner&zeile=abschreibungen`);
+    const abschreibungen = page.getByRole("region", { name: `Abschreibungen · ${year}` });
+    const anlagen = abschreibungen.getByRole("table", { name: "Davon aus dem Anlagenverzeichnis" });
+    await expect(anlagen.getByRole("link", { name: "E-Transporter" })).toBeVisible();
+    const rechts = (tabelle: Locator) => tabelle.getByRole("columnheader", { name: "Betrag" }).evaluate((th) => Math.round(th.getBoundingClientRect().right));
+    expect(await rechts(anlagen)).toBe(await rechts(abschreibungen.getByRole("table", { name: "Konten" })));
+  });
+
+  // Rollt die Tabelle in ihrer Karte, zeigt ein Schatten die Kante, hinter der es weitergeht (#1635, wie SheetScroll)
+  const vorher = page.viewportSize();
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await go(`/auswertungen/bwa?jahr=${year}&zeitraum=frei&von=${year - 1}-10-01&bis=${year}-03-31&vergleich=vorjahr`);
+  const rahmen = page.getByRole("region", { name: `BWA 01.10.${year - 1}–31.03.${year}` });
+  const rand = (seite: "start" | "ende") => rahmen.evaluate((el, s) => getComputedStyle(el).getPropertyValue(`--rand-${s}`).trim(), seite);
+  await expect.poll(() => rand("ende")).toBe("1");
+  expect(await rand("start")).toBe("0");
+  await rahmen.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  await expect.poll(() => rand("start")).toBe("1");
+  expect(await rand("ende")).toBe("0");
+  // Der Schatten nimmt axe den Kontrast nicht: Mit einem Hintergrundbild am Rahmen bliebe color-contrast für jeden Text der
+  // Tabelle „unvollständig“, und barrierefreiheit.spec.ts und kontrasteInThemes sähen in Tabellen keinen Verstoß mehr
+  const kontrast = await new AxeBuilder({ page }).withRules(["color-contrast"]).include(".table-scroll").analyze();
+  const ohneHintergrund = kontrast.incomplete.flatMap((r) =>
+    r.nodes
+      .filter((n) => n.any.some((c) => ["bgImage", "bgGradient"].includes((c.data as { messageKey?: string } | null)?.messageKey ?? "")))
+      .map((n) => n.target.join(" ")),
+  );
+  expect(ohneHintergrund).toEqual([]);
+  expect(kontrast.passes.flatMap((r) => r.nodes).length).toBeGreaterThan(0);
+  if (vorher) await page.setViewportSize(vorher);
 });
 
 test("Abgeschlossenes Jahr ohne Steuerrückstellung: Hebesatz und Verlustvorträge lassen sich nachtragen (#2119)", async () => {

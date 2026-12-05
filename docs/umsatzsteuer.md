@@ -308,7 +308,7 @@ Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänge
 | 84 / 85 | Andere Leistungen nach § 13b Abs. 2, hier Leistungen von Unternehmern aus dem Drittland: Netto in vollen Euro, Steuer centgenau |
 | 67 | Vorsteuer aus diesen Leistungen, bei Privatanteil nur der betriebliche Teil, bei anteiligem Abzug nur der abziehbare Teil; ohne Vorsteuerabzug 0 |
 
-Die Zeilen erscheinen nur, wenn es solche Belege gibt oder du die Werte von Hand überschreibst. Ein [auf mehrere Kategorien aufgeteilter Beleg](belege.md#auf-mehrere-kategorien-aufteilen) zählt mit seinen Beträgen je Satz, genau wie ohne Aufteilung. Ein Beleg mit geparkter Steuer steht darunter mit jeder Umbuchung im Zeitraum, ihrem Tag und ihrem Anteil, passend zum Journal.
+Die Zeilen erscheinen nur, wenn es solche Belege gibt oder du die Werte von Hand überschreibst. Ein [auf mehrere Kategorien aufgeteilter Beleg](belege.md#mehrere-kategorien-auf-einem-beleg) zählt mit seinen Beträgen je Satz, genau wie ohne Aufteilung. Ein Beleg mit geparkter Steuer steht darunter mit jeder Umbuchung im Zeitraum, ihrem Tag und ihrem Anteil, passend zum Journal.
 
 ### Innergemeinschaftlicher Erwerb
 
@@ -342,7 +342,7 @@ ELSTER erwartet die Bemessungsgrundlagen in vollen Euro. Haben schneidet die Cen
 | 50 | Minderung der Bemessungsgrundlage bei Forderungsausfall, in 81 und 86 enthalten | volle Euro, Cent abgeschnitten; nie negativ |
 | 89, 93 | Innergemeinschaftliche Erwerbe 19 % und 7 % | volle Euro, Cent abgeschnitten; Steuer = 19 % bzw. 7 % davon, auf Cent gerundet |
 | 66 | Vorsteuer aus Rechnungen anderer Unternehmer | centgenau |
-| 46, 84 | Leistungen nach § 13b | volle Euro, Cent abgeschnitten |
+| 46, 84 | Leistungen nach § 13b | volle Euro, Cent abgeschnitten; mit der Steuer in Kz 47 bzw. 85 nur gemeinsam gemeldet, das leere Feld als 0, etwa unter 1 €; ein Feld allein lehnt ERiC ab (Plausibilitätsregeln `UStVA_Kz46_47_Gemeinsam` und `UStVA_Kz84_85_Gemeinsam`) |
 | 47, 85, 67 | Steuer und Vorsteuer nach § 13b | centgenau |
 | 61, 62 | Vorsteuer aus innergemeinschaftlichem Erwerb, Einfuhrumsatzsteuer | centgenau |
 | 39 | Abzug der Sondervorauszahlung (nur letzte Voranmeldung des Jahres, siehe [Dauerfristverlängerung](#dauerfristverlängerung)) | centgenau |
