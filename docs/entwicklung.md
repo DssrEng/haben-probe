@@ -363,6 +363,18 @@ Nicht geprüft werden die Seiten von esteuer.de (unvollständige Zertifikatskett
 - **Geänderte Konten:** DATEV gibt SKR03 und SKR04 je Jahr heraus. Ändert sich ein Konto, das Haben bebucht, wird die Nummer nicht überschrieben: Die Änderung kommt als Zeile in `KONTENAENDERUNGEN` (`packages/core/src/kontenaenderungen.ts`), mit dem letzten Buchungsjahr des früheren Kontos, wenn DATEV das neue erst ab einem Jahr führt, und mit der Fundstelle bei DATEV. Kein Modul führt eine eigene Liste früherer Konten. Was daraus folgt, steht unter [Hauptbuch und Transaktionen](architektur.md#hauptbuch-und-transaktionen), der Hintergrund in der [Entscheidung: Kontenrahmen je Jahr und frühere Konten](adr/kontenrahmen-ausgaben.md).
 - **Neue Systemkonten:** Bei neuen Kategorien oder Kontenfunktionen prüfen, dass `reservedAccountNumbers` (`packages/core/src/own-accounts.ts`) die Nummern erfasst. Eine beim Anlegen freie Nummer kann bereits in `own_accounts` stehen, auch archiviert oder in einem früheren Kontenrahmen. „Kette prüfen“ meldet solche [Kontenkollisionen](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Bestehende Kontenzuordnungen und Buchungszeilen nicht automatisch umdeuten oder umschreiben; dafür braucht es einen gesondert abgestimmten Umgang mit dem Bestand.
 
+### Pakete aus bausteine
+
+Was auch andere Apps der Speicherstadt brauchen, liegt in [Speicherstadt/bausteine](https://github.com/Speicherstadt/bausteine), nicht in `packages/`: `@speicherstadt/erechnung` (Format der E-Rechnung, über `packages/dokumente`), `@speicherstadt/gobd-kern` (Dateispeicher, Prüfwert, Beschreibungsstandard, Sperren, Verfahrensdoku), `@speicherstadt/auth-sicherheit` (Client-Adresse, Einrichtungscode, API-Tokens), `@speicherstadt/auth-grundlage` (Mindestwerte für Better Auth) und `@speicherstadt/mail` (SMTP und IMAP mit TLS-Pflicht). Jeder Merge dort legt ein Release mit der Datei an; Haben bindet sie über deren URL ein, `bun.lock` hält den Hash fest:
+
+```bash
+bun add --cwd apps/web https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-vX.Y.Z/gobd-kern.tgz
+```
+
+`erechnung` mit `--cwd packages/dokumente`.
+
+Eine Änderung an einem dieser Pakete ist ein Pull Request an bausteine und danach einer an Haben mit der neuen Version. Eine neue Version von `@speicherstadt/gobd-kern` zählt wie eine Änderung an Siegeln: fachlich heikel und erst ein Release Candidate.
+
 ## Projektstruktur
 
 | Pfad | Inhalt |
@@ -420,16 +432,6 @@ Ein Tag `vX.Y.Z` veröffentlicht eine Version über `.github/workflows/release.y
 Den Tag legt Actions › *Bump version* (`bump.yml`) mit patch, minor oder major an: Er committet `Release vX.Y.Z` auf `main` und taggt, mit dem Deploy Key aus `BUMP_DEPLOY_KEY`, der auf der Bypass-Liste des Rulesets steht ([firsttris/workflows](https://github.com/firsttris/workflows#bump-version)). Wer selbst auf der Bypass-Liste steht, kann lokal `bun run release:patch` (oder `:minor`, `:major`) nehmen. Von Hand gestartet (Actions › Release › Run workflow) veröffentlicht der Workflow nur `:edge`, ohne Release.
 
 Secrets: `DOCKER_PAT` (Docker-Hub-Token mit Schreibrecht für `tristanteu/haben`); für GHCR reicht `GITHUB_TOKEN`, das Paket muss nach dem ersten Push einmal auf öffentlich gestellt werden.
-
-### Pakete aus bausteine
-
-Was auch andere Apps der Speicherstadt brauchen, liegt in [Speicherstadt/bausteine](https://github.com/Speicherstadt/bausteine), nicht in `packages/`: `@speicherstadt/erechnung` (Format der E-Rechnung, über `packages/dokumente`), `@speicherstadt/gobd-kern` (Dateispeicher, Prüfwert, Beschreibungsstandard, Sperren, Verfahrensdoku), `@speicherstadt/auth-sicherheit` (Client-Adresse, Einrichtungscode, API-Tokens), `@speicherstadt/auth-grundlage` (Mindestwerte für Better Auth) und `@speicherstadt/mail` (SMTP und IMAP mit TLS-Pflicht). Jeder Merge dort legt ein Release mit der Datei an; Haben bindet sie über deren URL ein, `bun.lock` hält den Hash fest:
-
-```bash
-bun add --cwd apps/web https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-vX.Y.Z/gobd-kern.tgz
-```
-
-Eine Änderung an einem dieser Pakete ist ein Pull Request an bausteine und danach einer an Haben mit der neuen Version. Eine neue Version von `@speicherstadt/gobd-kern` zählt wie eine Änderung an Siegeln: fachlich heikel und erst ein Release Candidate.
 
 ### Release Candidates
 
