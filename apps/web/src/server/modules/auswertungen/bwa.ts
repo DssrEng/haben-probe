@@ -131,7 +131,7 @@ async function euerPosten(jahre: readonly number[], q: Db | Tx): Promise<BwaEuer
 const jahreAus = (zeitraeume: readonly (Zeitraum | null)[]) => [...new Set(zeitraeume.flatMap((z) => (z ? jahreVon(z) : [])))].sort();
 
 /** Die Anteile an den Zeilen der Form 43 in allen Jahren, die einer der Zeiträume berührt, die AfA anteilig */
-export async function anteile(zeitraeume: readonly (Zeitraum | null)[], q: Db | Tx, anlagen?: BwaAnlagenJahr[]): Promise<Form43Anteil[]> {
+async function anteile(zeitraeume: readonly (Zeitraum | null)[], q: Db | Tx, anlagen?: BwaAnlagenJahr[]): Promise<Form43Anteil[]> {
   const jahre = jahreAus(zeitraeume);
   const { kontenrahmen } = await loadCompany(q);
   const posten = mitAnlagenverzeichnis(await euerPosten(jahre, q), anlagen ?? (await anlagenFuerBwa(jahre, q)), kontenrahmen);
@@ -174,24 +174,32 @@ function zeilenWerte(
 }
 
 export async function bwaBericht(zeitraum: Zeitraum, vergleich: Vergleich, q: Db | Tx = db, heute = today()): Promise<BwaBericht> {
+  return (await bwaBerichtMitAnteilen(zeitraum, vergleich, q, heute)).bericht;
+}
+
+/** Der Bericht und bei Form 43 die Anteile, aus denen er rechnet; der Export bildet daraus den Kontennachweis ohne zweiten Lauf */
+export async function bwaBerichtMitAnteilen(
+  zeitraum: Zeitraum,
+  vergleich: Vergleich,
+  q: Db | Tx = db,
+  heute = today(),
+): Promise<{ bericht: BwaBericht; anteile: Form43Anteil[] | null }> {
   const kapitalgesellschaft = isKapitalgesellschaft((await loadCompany(q)).rechtsform);
   const kum = kumuliert(zeitraum);
   const vgl = vergleichszeitraum(zeitraum, vergleich);
   const vglKum = vergleich === "vorjahr" ? kumuliert(vorjahreszeitraum(zeitraum)) : null;
   const zeitraeume = [zeitraum, kum, vgl, vglKum];
   const anlagen = await anlagenFuerBwa(jahreAus(zeitraeume), q);
-  let spalten: { zeilen: BwaZeileWerte[]; kennzahlen: BwaKennzahlen };
-  if (kapitalgesellschaft) spalten = zeilenWerte("form01", await form01Werte(zeitraeume, q, anlagen));
-  else {
-    const alle = await anteile(zeitraeume, q, anlagen);
-    spalten = zeilenWerte(
-      "form43",
-      zeitraeume.map((z) => (z ? form43(alle, z) : null)),
-    );
-  }
+  const alle = kapitalgesellschaft ? null : await anteile(zeitraeume, q, anlagen);
+  const spalten = alle
+    ? zeilenWerte(
+        "form43",
+        zeitraeume.map((z) => (z ? form43(alle, z) : null)),
+      )
+    : zeilenWerte("form01", await form01Werte(zeitraeume, q, anlagen));
   const offen = await offeneVorgaenge(zeitraum.von, addDays(zeitraum.bis, 1), q);
   const konten = kontenNurBis(await kontoAbdeckung(q), zeitraum, heute);
-  return {
+  const bericht = {
     kapitalgesellschaft,
     zeitraum,
     kumuliert: kum,
@@ -201,6 +209,7 @@ export async function bwaBericht(zeitraum: Zeitraum, vergleich: Vergleich, q: Db
     unvollstaendig: { stand: heute, hinweise: unvollstaendig(offen, konten, kapitalgesellschaft ? "form01" : "form43") },
     ...spalten,
   };
+  return { bericht, anteile: alle };
 }
 
 export interface BwaVorgang {

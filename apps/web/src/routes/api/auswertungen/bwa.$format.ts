@@ -3,7 +3,7 @@ import { z } from "zod";
 import { auswahl, bwaSucheAusAbfrage } from "../../../lib/bwa-auswahl.ts";
 import { lesend } from "../../../server/lese-route.ts";
 import { csvResponse, fileResponse } from "../../../server/file-response.ts";
-import { zeitraumSchema } from "../../../server/functions/bwa.ts";
+import { zeitraumSchema } from "../../../server/functions/schemas.ts";
 import { bwaDatei } from "../../../server/modules/auswertungen/index.ts";
 import { today } from "../../../server/today.ts";
 
