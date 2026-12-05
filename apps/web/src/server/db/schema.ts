@@ -2430,6 +2430,27 @@ export const gbrShares = pgTable(
   ],
 );
 
+/**
+ * Stand des Kapitalkontos eines Gesellschafters am 1. Januar (#2540), etwa beim Umstieg auf Haben. Spätere Jahre rechnen von
+ * hier weiter: Anfangsstand + Gewinnanteil + Einlagen − Entnahmen. Negativ, wenn mehr entnommen als eingelegt und verdient ist.
+ */
+export const gbrCapitalOpenings = pgTable(
+  "gbr_capital_openings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    year: smallint("year").notNull(),
+    partnerNumber: integer("partner_number")
+      .notNull()
+      .references(() => gbrPartners.id),
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+  },
+  (t) => [
+    uniqueIndex("gbr_capital_openings_year_partner").on(t.year, t.partnerNumber),
+    check("gbr_capital_openings_year", sql`${t.year} between 2000 and 2100`),
+    check("gbr_capital_openings_amount", sql`${t.amount} between -100000000000 and 100000000000`),
+  ],
+);
+
 /** Buchungen. Festgeschrieben ab Entstehung; Korrektur nur per Gegenbuchung. */
 export const journalEntries = pgTable(
   "journal_entries",

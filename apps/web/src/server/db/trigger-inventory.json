@@ -1457,6 +1457,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.gbr_capital_openings",
+      "name": "gbr_capital_openings_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_capital_openings_audit AFTER INSERT OR DELETE OR UPDATE ON public.gbr_capital_openings FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.gbr_capital_openings",
+      "name": "gbr_capital_openings_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_capital_openings_no_truncate BEFORE TRUNCATE ON public.gbr_capital_openings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.gbr_partners",
       "name": "gbr_partners_audit",
       "enabled": "O",

@@ -35,3 +35,4 @@ export {
   beschlussDatei,
 } from "./gesellschafterbeschluss.ts";
 export { abgegebeneFeststellung, gbrFeststellung, gbrReport, type GbrReport } from "./gbr.ts";
+export { gbrCapitalOpeningsSchema, gbrKapitalkonten, saveGbrCapitalOpenings, type GbrKapitalkonten, type Kapitalkonto } from "./gbr-kapital.ts";

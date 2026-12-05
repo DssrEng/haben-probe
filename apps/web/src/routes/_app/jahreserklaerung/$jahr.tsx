@@ -22,6 +22,7 @@ import { Row } from "../../../components/jahreserklaerung/Row.tsx";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
 import { SubmitPanel } from "./-jahr-senden.tsx";
 import { GbrSection } from "./-gbr.tsx";
+import { GbrKapitalSection } from "./-gbr-kapital.tsx";
 import { EuerSection, History, Issues, sperrgrund, UstSection } from "./-jahr-teile.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { jahrSchritt } from "../../../lib/jahre.ts";
@@ -80,6 +81,7 @@ function AnnualPage() {
       <div className="stack" style={{ gap: 24 }}>
         <Reihenfolge data={data} />
         {data.gbr && <GbrSection key={data.year} report={data.gbr} vermerkt={data.euer.submitted !== null} />}
+        {data.gbrKapital && <GbrKapitalSection key={data.year} kapital={data.gbrKapital} />}
         <UstSection data={data} />
         {!gesellschaft && <EuerSection data={data} />}
         {persoenlich && <EstSection data={{ ...data, est: persoenlich }} />}
