@@ -11,28 +11,27 @@ description: >-
 
 ## Haben Cloud
 
-Haben ist Open Source und kostenlos [selbst zu betreiben](installation.md). Wer keinen Server pflegen will, bucht
+Haben ist Open Source und kostenlos selbst zu betreiben. Wer keinen Server pflegen will, bucht
 [Haben Cloud](https://haben.cloud/), das Hosting der Maintainer: eine eigene Instanz unter `dein-name.haben.cloud`
 auf Servern in Deutschland, mit Updates, täglichen Backups, Hersteller-ID für ELSTER und Registrierung für FinTS.
-
-[Zu Haben Cloud](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
-
 Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)), nicht das Projekt; das Hosting finanziert die
 Entwicklung von Haben mit.
 
-<a id="selbst-betreiben-oder-gehostet"></a>Die Software ist in beiden Fällen dieselbe, mit allen Funktionen. Der Unterschied ist, wer sich kümmert:
+[Zu Haben Cloud](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
+
+<a id="selbst-betreiben-oder-gehostet"></a>Die Software ist in beiden Fällen dieselbe, mit allen Funktionen. Der Unterschied ist,
+wer sich kümmert:
 
 - **Selbst betrieben:** kostenlos auf deinem Server. Updates und Backups machst du, die
   [Hersteller-ID für ELSTER](einrichtung-elster.md#hersteller-id-wer-ist-hersteller) (Tage bis Wochen) und die
   Registrierung für [FinTS](bank-fints.md) beantragst du selbst.
-- **Haben Cloud:** Updates und tägliche Backups übernehmen die Maintainer, Hersteller-ID und FinTS-Registrierung
-  bringen sie mit.
+- **Haben Cloud:** all das übernehmen die Maintainer.
 
 Preis, Buchung, AGB und den Vertrag zur Auftragsverarbeitung findest du auf [haben.cloud](https://haben.cloud/#preis).
 
 <a id="kein-lock-in"></a>Willst du später selbst betreiben, bekommst du das vollständige Backup mit den Schlüsseln der
-Instanz und dem Passwort des Backups und [spielst es auf deinem Server ein](installation-backup.md#wiederherstellen). Festschreibungen, Änderungsprotokoll und
-Siegel kommen unverändert mit.
+Instanz und dem Passwort des Backups und [spielst es auf deinem Server ein](installation-backup.md#wiederherstellen).
+Festschreibungen, Änderungsprotokoll und Siegel kommen unverändert mit.
 
 ## Partnerprogramm
 
