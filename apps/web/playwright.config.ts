@@ -134,16 +134,14 @@ function webServer(durchlauf?: Durchlauf) {
   };
 }
 
-// Der Teil von barrierefreiheit.spec.ts in „mit-daten-2“, der Rest in „mit-daten-3“; die Titel samt Datei entscheiden
-const TITEL_2 = "(Farbkontraste|Theme-Fläche|Handy|Tastaturfokus)";
-const BARRIEREFREIHEIT_2 = new RegExp(`barrierefreiheit\\.spec\\.ts .*${TITEL_2}`);
-
 /** Dateien je Gruppe von „mit-daten“, nach der Dauer in der CI verteilt */
-const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[]; grepInvert?: RegExp }> = {
+const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
   "mit-daten": {
     testMatch: [
       "anmelden.spec.ts",
       "anmeldestatus.spec.ts",
+      "auswahl-blatt.spec.ts",
+      "auswahl-dialog.spec.ts",
       "datumsfelder.spec.ts",
       "einstellungen-export.spec.ts",
       "firmenname.spec.ts",
@@ -157,37 +155,27 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[]; grepInv
   },
   "mit-daten-2": {
     testMatch: [
-      "barrierefreiheit.spec.ts",
       "bank-sortierung.spec.ts",
       "bankverbindungen.spec.ts",
+      "barrierefreiheit.spec.ts",
       "basiszinssatz.spec.ts",
+      "befehlspalette.spec.ts",
+      "belegvorschau.spec.ts",
       "bestaetigung.spec.ts",
+      "bwa.spec.ts",
+      "dateiauswahl.spec.ts",
+      "handy-felder.spec.ts",
+      "knopfreihenfolge.spec.ts",
       "layouts.spec.ts",
       "liquiditaet.spec.ts",
       "listen-zeitraum.spec.ts",
-      "rechtsform.spec.ts",
-    ],
-    // Alle Tests der anderen Dateien bleiben, von barrierefreiheit.spec.ts nur BARRIEREFREIHEIT_2
-    grepInvert: new RegExp(`barrierefreiheit\\.spec\\.ts (?!.*${TITEL_2})`),
-  },
-  "mit-daten-3": {
-    testMatch: [
-      "auswahl-blatt.spec.ts",
-      "auswahl-dialog.spec.ts",
-      "barrierefreiheit.spec.ts",
-      "befehlspalette.spec.ts",
-      "belegvorschau.spec.ts",
-      "bwa.spec.ts",
-      "dateiauswahl.spec.ts",
-      "theme-picker.spec.ts",
-      "handy-felder.spec.ts",
-      "knopfreihenfolge.spec.ts",
       "nav-einfahrbar.spec.ts",
+      "rechtsform.spec.ts",
       "status-anordnung.spec.ts",
       "steuerberatung.spec.ts",
+      "theme-picker.spec.ts",
       "verfahrensdokumentation.spec.ts",
     ],
-    grepInvert: BARRIEREFREIHEIT_2,
   },
 };
 
@@ -221,12 +209,12 @@ export default defineConfig({
     ...(ausAbzug ? [] : [{ name: "ablauf", testMatch: "app.spec.ts", use: chromium }]),
     // Sichert den Stand nach „ablauf“ und spielt ihn ein (e2e/abzug.ts); mit E2E_ABZUG=1 nur den eines früheren Laufs
     { name: "abzug", testMatch: "abzug.setup.ts", dependencies: ausAbzug ? [] : ["ablauf"], use: chromium },
-    // Lesen nur, was „ablauf“ angelegt hat, mit dessen Sitzung (e2e/daten.ts), aus dem Abzug. Drei Gruppen ähnlicher Dauer
-    // für drei CI-Teile (TEILE); barrierefreiheit.spec.ts ist allein länger als eine Gruppe und nach Titeln geteilt. Playwright
-    // startet „abzug“ (und ohne E2E_ABZUG „ablauf“) auch mit, wenn nur eine dieser Dateien laufen soll
+    // Lesen nur, was „ablauf“ angelegt hat, mit dessen Sitzung (e2e/daten.ts), aus dem Abzug. Zwei Gruppen ähnlicher Dauer
+    // für zwei CI-Teile (TEILE); Playwright startet „abzug“ (und ohne E2E_ABZUG „ablauf“) auch mit, wenn nur eine dieser
+    // Dateien laufen soll
     ...MIT_DATEN.map((name) => ({ name, ...gruppen[name], dependencies: ["abzug"], use: chromium })),
     // Das Blatt am Handy auch in WebKit, der Engine von Safari am iPhone (Tastatur über visualViewport, Fokus, Top Layer);
-    // mit den Daten aus dem Abzug wie „mit-daten“
+    // läuft im Nacht- und Release-Workflow (ci-voll.yml) sowie im PR bei passenden Änderungen (e2e-webkit)
     { name: "handy-webkit", testMatch: "auswahl-blatt.spec.ts", grep: /Handy:/, dependencies: ["abzug"], use: { ...devices["iPhone 13"] } },
     // Durchläufe mit eigenem Server und eigener Datenbank, von Anfang an daneben: die GmbH, weil die Rechtsform ab der
     // ersten Buchung fest ist, die übrigen, damit app.spec.ts kurz bleibt

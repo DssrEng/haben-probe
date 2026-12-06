@@ -97,20 +97,20 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-angebote": "rechnungen",
 };
 
-/** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in drei Gruppen (MIT_DATEN) */
-export const HAUPTPROJEKTE = ["ablauf", "abzug", "mit-daten", "mit-daten-2", "mit-daten-3", "handy-webkit", "ohne-daten"] as const;
+/** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in zwei Gruppen (MIT_DATEN) */
+export const HAUPTPROJEKTE = ["ablauf", "abzug", "mit-daten", "mit-daten-2", "handy-webkit", "ohne-daten"] as const;
 export type Projekt = (typeof HAUPTPROJEKTE)[number] | Durchlauf;
 
 /** Die Projekte, die nach „ablauf“ mit dessen Daten aus dem Abzug laufen; jedes in einem eigenen Teil mit „ablauf“ und „abzug“ */
-export const MIT_DATEN = ["mit-daten", "mit-daten-2", "mit-daten-3"] as const satisfies readonly Projekt[];
+export const MIT_DATEN = ["mit-daten", "mit-daten-2"] as const satisfies readonly Projekt[];
 
 /**
- * Feste Verteilung der Projekte auf die Teile der CI (Matrix in .github/workflows/ci.yml, E2E_TEIL), nach Dauer statt
- * nach Datei wie `--shard`. belege-steuern und rechnungen mit ihren parallelen Abschnitten (ABZUG_AUS) haben je einen
- * Teil. Die Tests mit Daten (MIT_DATEN) lasten vier Worker voll aus und sind in drei Teile verteilt; jeder
- * dieser Teile spielt „ablauf“ selbst durch (e2e/abzug.ts sichert und spielt im selben Job ein), daneben laufen auf den
- * freien Workern die kurzen Durchläufe. Nur „ablauf“ und „abzug“ stehen in mehreren Teilen, jedes andere Projekt in genau
- * einem (e2e-teile.test.ts); ein neuer Durchlauf kommt in den kürzesten Teil.
+ * Feste Verteilung der Projekte auf die sechs Kern-Teile der CI (Matrix in .github/workflows/ci.yml, E2E_TEIL), nach
+ * Dauer statt nach Datei wie `--shard`. belege-steuern und rechnungen mit ihren parallelen Abschnitten (ABZUG_AUS)
+ * haben je einen Teil. Die Tests mit Daten (MIT_DATEN) sind auf zwei Teile verteilt; jeder spielt „ablauf“ selbst
+ * durch (e2e/abzug.ts sichert und spielt im selben Job ein), daneben laufen auf den freien Workern die kurzen
+ * Durchläufe. Nur „ablauf“ und „abzug“ stehen in mehreren Teilen, jedes andere Kernprojekt in genau einem
+ * (e2e-teile.test.ts); ein neuer Durchlauf kommt in den kürzesten Teil.
  */
 export const TEILE = {
   "belege-steuern": [
@@ -124,18 +124,6 @@ export const TEILE = {
   rechnungen: ["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote"],
   ablauf: ["ablauf", "abzug", "mit-daten", "fremdrechnung-kleinunternehmer", "fints-abruf", "etsy-abruf"],
   "ablauf-2": ["ablauf", "abzug", "mit-daten-2", "zahlung-gebuehr", "bank-dubletten", "bank-bestaetigen"],
-  "ablauf-3": [
-    "ablauf",
-    "abzug",
-    "mit-daten-3",
-    "handy-webkit",
-    "paypal-abruf",
-    "stripe-abruf",
-    "ki-warteschlange",
-    "amazon-abruf",
-    "vivid-abruf",
-    "ebay-abruf",
-  ],
   gmbh: [
     "gmbh",
     "rueckfragen",
@@ -163,17 +151,34 @@ export const TEILE = {
     "umstellung",
     "accountable-ohne-beleg",
     "fremdrechnung",
+    "paypal-abruf",
+    "stripe-abruf",
+    "ki-warteschlange",
+    "amazon-abruf",
+    "vivid-abruf",
+    "ebay-abruf",
     // Nutzt den Hauptserver, aber nicht dessen Daten: nie in einem Teil mit „abzug“, das die Hauptdatenbank ersetzt
     "ohne-daten",
   ],
 } as const satisfies Record<string, readonly Projekt[]>;
 export type Teil = keyof typeof TEILE;
 
+/**
+ * Zusätzliche E2E-Teile für den Nacht- und Release-Workflow (ci-voll.yml) sowie gezielte PR-Filter (e2e-webkit):
+ * starten nur den Hauptserver statt aller Durchläufe.
+ */
+export const NACHTLAUF_TEILE = {
+  "barrierefreiheit-voll": ["ablauf", "abzug", "mit-daten-2"],
+  "handy-webkit": ["ablauf", "abzug", "handy-webkit"],
+} as const satisfies Record<string, readonly Projekt[]>;
+export type NachtlaufTeil = keyof typeof NACHTLAUF_TEILE;
+
 /** Projekte des Teils aus E2E_TEIL; ohne Angabe alle (undefined), ein unbekannter Name bricht ab */
 export function projekteFuerTeil(teil = process.env.E2E_TEIL): readonly Projekt[] | undefined {
   if (!teil) return undefined;
-  if (!(teil in TEILE)) throw new Error(`E2E_TEIL „${teil}“ unbekannt, erlaubt: ${Object.keys(TEILE).join(", ")}`);
-  return TEILE[teil as Teil];
+  if (teil in TEILE) return TEILE[teil as Teil];
+  if (teil in NACHTLAUF_TEILE) return NACHTLAUF_TEILE[teil as NachtlaufTeil];
+  throw new Error(`E2E_TEIL „${teil}“ unbekannt, erlaubt: ${[...Object.keys(TEILE), ...Object.keys(NACHTLAUF_TEILE)].join(", ")}`);
 }
 
 /** Die nachgebaute Enable-Banking-API in belege-steuern-einstellungen.spec.ts; + 7 und + 8 belegen langsame-anfrage und beenden */

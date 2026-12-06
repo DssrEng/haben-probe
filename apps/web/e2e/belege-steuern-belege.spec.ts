@@ -16,6 +16,7 @@ import {
   ueberSchnellsuche,
   belegLoeschen,
   belegMenue,
+  warteAufHydrierung,
 } from "./einrichtung.ts";
 import { footerAction, pickOption } from "./pick-option.ts";
 import { LAPTOP, sichtbar } from "./kopfzeile.ts";
@@ -1580,184 +1581,198 @@ async function knopfVersatz(seite: Page): Promise<number> {
  * Handy mit Touch-Knöpfen und bei 320 px ohne Überlauf aus der Karte (WCAG 1.4.10), mit Feldnamen an jeder Zelle
  */
 async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
-  for (const modus of ["hell", "dunkel"] as const) {
-    for (const [width, touch] of [
-      [1440, false],
-      [1024, false],
-      [390, true],
-      [320, true],
-    ] as const) {
-      const context = await browser.newContext({
-        storageState: await page.context().storageState(),
-        viewport: { width, height: 900 },
-        hasTouch: touch,
-        isMobile: touch,
-      });
-      const seite = await context.newPage();
-      await seite.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
-      await seite.goto(url);
-      await seite.waitForLoadState("networkidle");
-      await expect(seite.locator(".positionen.mit-kost")).toBeVisible();
-      const name = `${modus}, ${width} px`;
-      if (width !== 320) {
-        const { violations } = await new AxeBuilder({ page: seite })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
-          .analyze();
-        expect(
-          violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-          name,
-        ).toEqual([]);
-      }
-      if (touch) {
-        // Keine Zelle ragt rechts aus der Liste, die Seite scrollt nicht quer
-        const ueber = await seite.locator(".positionen").evaluate((liste) => {
-          const rand = liste.getBoundingClientRect().right + 1;
-          return [...liste.querySelectorAll(".position-row:not(.head) > *")]
-            .filter((z) => z.getBoundingClientRect().width > 0 && z.getBoundingClientRect().right > rand)
-            .map((z) => `${z.className}: ${Math.round(z.getBoundingClientRect().right)} > ${Math.round(rand)}`);
-        });
-        expect(ueber, `Überlauf ${name}`).toEqual([]);
-        expect(await seite.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `quer ${name}`).toBe(true);
-        await expect(seite.locator(".position-row[data-position]").first().getByText("Kostenstelle", { exact: true })).toBeVisible();
-        // Betrag und Satz stehen nebeneinander auf einer Höhe, Feldnamen und Felder (bei 320 px untereinander)
-        const hoehen = await seite
-          .locator(".position-row[data-position]")
-          .first()
-          .evaluate((zeile) => {
-            const oben = (sel: string) => Math.round(zeile.querySelector(sel)!.getBoundingClientRect().top);
-            return {
-              namen: oben(".position-betrag .zellen-name") - oben(".position-satz label"),
-              felder: oben(".position-betrag input") - oben(".position-satz input"),
-            };
-          });
-        if (width !== 320) expect(hoehen, `Betrag und Satz ${name}`).toEqual({ namen: 0, felder: 0 });
-        // Auch die Unterzeile „davon privat“ nennt ihre Felder; das Kreuz steht mittig zu „davon privat“ daneben
-        const anteil = seite.locator(".position-anteil");
-        if ((await anteil.count()) > 0) {
-          await expect(anteil.first().getByText("Prozent", { exact: true })).toBeVisible();
-          const mitten = await anteil.first().evaluate((zeile) => {
-            const mitte = (sel: string) => {
-              const b = zeile.querySelector(sel)!.getBoundingClientRect();
-              return Math.round(b.top + b.height / 2);
-            };
-            return mitte(".position-aktionen button") - mitte(".anteil-name");
-          });
-          expect(mitten, `Kreuz der Unterzeile ${name}`).toBe(0);
+  const storageState = await page.context().storageState();
+  for (const [touch, widths] of [
+    [false, [1440, 1024]],
+    [true, [390, 320]],
+  ] as const) {
+    const context = await browser.newContext({
+      storageState,
+      viewport: { width: widths[0], height: 900 },
+      hasTouch: touch,
+      isMobile: touch,
+    });
+    const seite = await context.newPage();
+    try {
+      for (const modus of ["hell", "dunkel"] as const) {
+        await seite.setViewportSize({ width: widths[0], height: 900 });
+        if (modus === "hell") {
+          await seite.goto(url);
+        } else {
+          await seite.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+          await seite.reload();
         }
-      } else {
-        // Neben dem Beleg wird die Zeile mit Kostenstelle zweizeilig; „davon privat“ bleibt eine Zeile. Mit den Namen über den
-        // Feldern stehen „davon privat“, „wie oben“ und das Kreuz mittig zu den Feldern, nicht zu deren Namen
-        const anteil = seite.locator(".position-anteil").first();
-        const mitten = await anteil.evaluate((zeile) => {
-          const mitte = (sel: string) => {
-            const b = zeile.querySelector(sel)!.getBoundingClientRect();
-            return Math.round(b.top + b.height / 2);
-          };
-          const entnahme = mitte(".anteil-betrag input");
-          return {
-            prozent: mitte(".prozent-feld") - entnahme,
-            // Mitte des Texts „davon privat“ samt „betrieblich …“ darunter
-            name:
-              Math.round(
-                (zeile.querySelector(".anteil-name > :first-child")!.getBoundingClientRect().top +
-                  zeile.querySelector(".anteil-name > :last-child")!.getBoundingClientRect().bottom) /
-                  2,
-              ) - entnahme,
-            // „wie oben“ als Text, ohne den Abstand für die Namen über der Zelle
-            satz:
-              (() => {
-                const text = document.createRange();
-                text.selectNodeContents(zeile.querySelector(".position-satz")!);
-                const b = text.getBoundingClientRect();
+        await warteAufHydrierung(seite);
+        await expect(seite.locator(".positionen.mit-kost")).toBeVisible();
+        for (const width of widths) {
+          await seite.setViewportSize({ width, height: 900 });
+          const name = `${modus}, ${width} px`;
+          if (width !== 320) {
+            const { violations } = await new AxeBuilder({ page: seite })
+              .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+              .analyze();
+            expect(
+              violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+              name,
+            ).toEqual([]);
+          }
+          if (touch) {
+            // Keine Zelle ragt rechts aus der Liste, die Seite scrollt nicht quer
+            const ueber = await seite.locator(".positionen").evaluate((liste) => {
+              const rand = liste.getBoundingClientRect().right + 1;
+              return [...liste.querySelectorAll(".position-row:not(.head) > *")]
+                .filter((z) => z.getBoundingClientRect().width > 0 && z.getBoundingClientRect().right > rand)
+                .map((z) => `${z.className}: ${Math.round(z.getBoundingClientRect().right)} > ${Math.round(rand)}`);
+            });
+            expect(ueber, `Überlauf ${name}`).toEqual([]);
+            expect(await seite.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `quer ${name}`).toBe(true);
+            await expect(seite.locator(".position-row[data-position]").first().getByText("Kostenstelle", { exact: true })).toBeVisible();
+            // Betrag und Satz stehen nebeneinander auf einer Höhe, Feldnamen und Felder (bei 320 px untereinander)
+            const hoehen = await seite
+              .locator(".position-row[data-position]")
+              .first()
+              .evaluate((zeile) => {
+                const oben = (sel: string) => Math.round(zeile.querySelector(sel)!.getBoundingClientRect().top);
+                return {
+                  namen: oben(".position-betrag .zellen-name") - oben(".position-satz label"),
+                  felder: oben(".position-betrag input") - oben(".position-satz input"),
+                };
+              });
+            if (width !== 320) expect(hoehen, `Betrag und Satz ${name}`).toEqual({ namen: 0, felder: 0 });
+            // Auch die Unterzeile „davon privat“ nennt ihre Felder; das Kreuz steht mittig zu „davon privat“ daneben
+            const anteil = seite.locator(".position-anteil");
+            if ((await anteil.count()) > 0) {
+              await expect(anteil.first().getByText("Prozent", { exact: true })).toBeVisible();
+              const mitten = await anteil.first().evaluate((zeile) => {
+                const mitte = (sel: string) => {
+                  const b = zeile.querySelector(sel)!.getBoundingClientRect();
+                  return Math.round(b.top + b.height / 2);
+                };
+                return mitte(".position-aktionen button") - mitte(".anteil-name");
+              });
+              expect(mitten, `Kreuz der Unterzeile ${name}`).toBe(0);
+            }
+          } else {
+            // Neben dem Beleg wird die Zeile mit Kostenstelle zweizeilig; „davon privat“ bleibt eine Zeile. Mit den Namen über den
+            // Feldern stehen „davon privat“, „wie oben“ und das Kreuz mittig zu den Feldern, nicht zu deren Namen
+            const anteil = seite.locator(".position-anteil").first();
+            const mitten = await anteil.evaluate((zeile) => {
+              const mitte = (sel: string) => {
+                const b = zeile.querySelector(sel)!.getBoundingClientRect();
                 return Math.round(b.top + b.height / 2);
-              })() - entnahme,
-            kreuz: mitte(".position-aktionen button") - entnahme,
-            // Der Name „Prozent“ steht über dem Feld, nicht daneben
-            prozentName: (() => {
-              const n = zeile.querySelector(".anteil-mitte .zellen-name")!;
-              return (
-                getComputedStyle(n).display !== "none" &&
-                Math.round(n.getBoundingClientRect().bottom) <= Math.round(zeile.querySelector(".prozent-feld")!.getBoundingClientRect().top)
+              };
+              const entnahme = mitte(".anteil-betrag input");
+              return {
+                prozent: mitte(".prozent-feld") - entnahme,
+                // Mitte des Texts „davon privat“ samt „betrieblich …“ darunter
+                name:
+                  Math.round(
+                    (zeile.querySelector(".anteil-name > :first-child")!.getBoundingClientRect().top +
+                      zeile.querySelector(".anteil-name > :last-child")!.getBoundingClientRect().bottom) /
+                      2,
+                  ) - entnahme,
+                // „wie oben“ als Text, ohne den Abstand für die Namen über der Zelle
+                satz:
+                  (() => {
+                    const text = document.createRange();
+                    text.selectNodeContents(zeile.querySelector(".position-satz")!);
+                    const b = text.getBoundingClientRect();
+                    return Math.round(b.top + b.height / 2);
+                  })() - entnahme,
+                kreuz: mitte(".position-aktionen button") - entnahme,
+                // Der Name „Prozent“ steht über dem Feld, nicht daneben
+                prozentName: (() => {
+                  const n = zeile.querySelector(".anteil-mitte .zellen-name")!;
+                  return (
+                    getComputedStyle(n).display !== "none" &&
+                    Math.round(n.getBoundingClientRect().bottom) <= Math.round(zeile.querySelector(".prozent-feld")!.getBoundingClientRect().top)
+                  );
+                })(),
+              };
+            });
+            const mitNamen = await anteil.getByText("Prozent", { exact: true }).isVisible();
+            // Text sitzt je nach Schrift einen Pixel höher oder tiefer: 1 px gilt als mittig
+            const text = (abstand: number) => (Math.abs(abstand) <= 1 ? 0 : abstand);
+            expect({ ...mitten, name: text(mitten.name), satz: text(mitten.satz) }, `Unterzeile ${name}`).toEqual({
+              prozent: 0,
+              name: 0,
+              satz: 0,
+              kreuz: 0,
+              prozentName: mitNamen,
+            });
+          }
+          // „Position hinzufügen“ fluchtet mit der Spalte Kategorie, nicht mit dem Griff
+          expect(await knopfVersatz(seite), `Knopf ${name}`).toBe(0);
+          // Der Griff (am Handy 44 px) ragt nicht ins Feld Kategorie
+          const griff = await seite.getByRole("button", { name: "Position 1 verschieben", exact: true }).boundingBox();
+          const kategorie = await seite.locator(".position-row[data-position] .position-kategorie input").first().boundingBox();
+          expect(Math.round(kategorie!.x - (griff!.x + griff!.width)), `Griff ${name}`).toBeGreaterThanOrEqual(0);
+          // Die Linie zwischen zwei Positionen hält Abstand zur vorigen: mindestens 12 px unter deren Inhalt
+          const ueberLinie = await seite
+            .locator(".positionen .sortable-block + .sortable-block")
+            .first()
+            .evaluate((block) => {
+              const unten = Math.max(
+                ...[...block.previousElementSibling!.querySelectorAll("*")]
+                  .filter((e) => e.childElementCount === 0)
+                  .map((e) => e.getBoundingClientRect())
+                  .filter((r) => r.height > 1)
+                  .map((r) => r.bottom),
               );
-            })(),
-          };
-        });
-        const mitNamen = await anteil.getByText("Prozent", { exact: true }).isVisible();
-        // Text sitzt je nach Schrift einen Pixel höher oder tiefer: 1 px gilt als mittig
-        const text = (abstand: number) => (Math.abs(abstand) <= 1 ? 0 : abstand);
-        expect({ ...mitten, name: text(mitten.name), satz: text(mitten.satz) }, `Unterzeile ${name}`).toEqual({
-          prozent: 0,
-          name: 0,
-          satz: 0,
-          kreuz: 0,
-          prozentName: mitNamen,
-        });
-      }
-      // „Position hinzufügen“ fluchtet mit der Spalte Kategorie, nicht mit dem Griff
-      expect(await knopfVersatz(seite), `Knopf ${name}`).toBe(0);
-      // Der Griff (am Handy 44 px) ragt nicht ins Feld Kategorie
-      const griff = await seite.getByRole("button", { name: "Position 1 verschieben", exact: true }).boundingBox();
-      const kategorie = await seite.locator(".position-row[data-position] .position-kategorie input").first().boundingBox();
-      expect(Math.round(kategorie!.x - (griff!.x + griff!.width)), `Griff ${name}`).toBeGreaterThanOrEqual(0);
-      // Die Linie zwischen zwei Positionen hält Abstand zur vorigen: mindestens 12 px unter deren Inhalt
-      const ueberLinie = await seite
-        .locator(".positionen .sortable-block + .sortable-block")
-        .first()
-        .evaluate((block) => {
-          const unten = Math.max(
-            ...[...block.previousElementSibling!.querySelectorAll("*")]
-              .filter((e) => e.childElementCount === 0)
-              .map((e) => e.getBoundingClientRect())
-              .filter((r) => r.height > 1)
-              .map((r) => r.bottom),
-          );
-          return Math.round(block.getBoundingClientRect().top - unten);
-        });
-      expect(ueberLinie, `Linie ${name}`).toBeGreaterThanOrEqual(12);
-      // Der Griff steht mittig zum Feld Kategorie, auch wenn über den Feldern ihre Namen stehen
-      expect(Math.round(griff!.y + griff!.height / 2 - (kategorie!.y + kategorie!.height / 2)), `Griff mittig ${name}`).toBe(0);
-      // Bricht die Zeile um, steht über jedem Feld sein Name statt des Spaltenkopfs: Der stünde sonst über anderen Feldern
-      const erste = seite.locator(".position-row[data-position]").first();
-      const umbruch = await erste.evaluate((zeile) => {
-        const oben = (sel: string) => zeile.querySelector(sel)!.getBoundingClientRect().top;
-        return oben(".position-kost") > oben(".position-kategorie");
-      });
-      if (width === 1024) expect(umbruch, `zweizeilig ${name}`).toBe(true);
-      await expect(seite.locator(".position-row.head"), `Spaltenkopf ${name}`).toBeVisible({ visible: !umbruch });
-      for (const feld of ["Kategorie", "Beschreibung", "Kostenstelle", "Brutto"]) {
-        await expect(erste.getByText(feld, { exact: true }), `${feld} ${name}`).toBeVisible({ visible: umbruch });
-      }
-      // Der Satz trägt seinen Namen im Label, einzeilig nur verborgen (1 px)
-      const satzName = await erste.locator(".position-satz > label").boundingBox();
-      expect(satzName!.width > 1, `Satz ${name}`).toBe(umbruch);
-      // Der Mülleimer steht mittig zum Feld daneben, nicht zu dessen Namen; auch wenn unter dem Satz ein Hinweis steht
-      // (eigener Satz, Fehler), der die Zeile höher macht: hier nachgestellt
-      const mitte = (b: { y: number; height: number } | null) => b!.y + b!.height / 2;
-      const nachbar = umbruch && width <= 460 ? ".position-text input" : ".position-satz input";
-      const muell = erste.locator(".position-aktionen .btn-danger");
-      expect(Math.round(mitte(await muell.boundingBox()) - mitte(await erste.locator(nachbar).boundingBox())), `Mülleimer ${name}`).toBe(0);
-      await erste.locator(".position-satz").evaluate((satz) => {
-        const hinweis = document.createElement("span");
-        hinweis.className = "field-hint";
-        hinweis.textContent = "Eigener Satz: Haben prüft ihn vor dem Buchen. Hinweis über mehrere Zeilen, damit er die Zeile höher macht.";
-        satz.append(hinweis);
-      });
-      expect(Math.round(mitte(await muell.boundingBox()) - mitte(await erste.locator(nachbar).boundingBox())), `Mülleimer mit Hinweis ${name}`).toBe(0);
-      // Die Linie vorn verbindet „davon privat“ mit der Position: 8 px rechts vom Beginn der Kategorie, in jeder Breite
-      if ((await seite.locator(".position-anteil").count()) > 0) {
-        const abstand = await seite
-          .locator(".position-anteil")
-          .first()
-          .evaluate((zeile) => {
-            const name = zeile.querySelector(".anteil-name") as HTMLElement;
-            const kategorie = zeile.closest(".sortable-block")?.querySelector(".position-row:not(.position-anteil) > .position-kategorie") as HTMLElement;
-            return {
-              links: Math.round(name.getBoundingClientRect().left - kategorie.getBoundingClientRect().left),
-              linie: getComputedStyle(name).borderLeftWidth,
-            };
+              return Math.round(block.getBoundingClientRect().top - unten);
+            });
+          expect(ueberLinie, `Linie ${name}`).toBeGreaterThanOrEqual(12);
+          // Der Griff steht mittig zum Feld Kategorie, auch wenn über den Feldern ihre Namen stehen
+          expect(Math.round(griff!.y + griff!.height / 2 - (kategorie!.y + kategorie!.height / 2)), `Griff mittig ${name}`).toBe(0);
+          // Bricht die Zeile um, steht über jedem Feld sein Name statt des Spaltenkopfs: Der stünde sonst über anderen Feldern
+          const erste = seite.locator(".position-row[data-position]").first();
+          const umbruch = await erste.evaluate((zeile) => {
+            const oben = (sel: string) => zeile.querySelector(sel)!.getBoundingClientRect().top;
+            return oben(".position-kost") > oben(".position-kategorie");
           });
-        expect(abstand, `Linie ${name}`).toEqual({ links: 8, linie: "2px" });
+          if (width === 1024) expect(umbruch, `zweizeilig ${name}`).toBe(true);
+          await expect(seite.locator(".position-row.head"), `Spaltenkopf ${name}`).toBeVisible({ visible: !umbruch });
+          for (const feld of ["Kategorie", "Beschreibung", "Kostenstelle", "Brutto"]) {
+            await expect(erste.getByText(feld, { exact: true }), `${feld} ${name}`).toBeVisible({ visible: umbruch });
+          }
+          // Der Satz trägt seinen Namen im Label, einzeilig nur verborgen (1 px)
+          const satzName = await erste.locator(".position-satz > label").boundingBox();
+          expect(satzName!.width > 1, `Satz ${name}`).toBe(umbruch);
+          // Der Mülleimer steht mittig zum Feld daneben, nicht zu dessen Namen; auch wenn unter dem Satz ein Hinweis steht
+          // (eigener Satz, Fehler), der die Zeile höher macht: hier nachgestellt
+          const mitte = (b: { y: number; height: number } | null) => b!.y + b!.height / 2;
+          const nachbar = umbruch && width <= 460 ? ".position-text input" : ".position-satz input";
+          const muell = erste.locator(".position-aktionen .btn-danger");
+          expect(Math.round(mitte(await muell.boundingBox()) - mitte(await erste.locator(nachbar).boundingBox())), `Mülleimer ${name}`).toBe(0);
+          await erste.locator(".position-satz").evaluate((satz) => {
+            const hinweis = document.createElement("span");
+            hinweis.className = "field-hint";
+            hinweis.dataset.probe = "1";
+            hinweis.textContent = "Eigener Satz: Haben prüft ihn vor dem Buchen. Hinweis über mehrere Zeilen, damit er die Zeile höher macht.";
+            satz.append(hinweis);
+          });
+          expect(Math.round(mitte(await muell.boundingBox()) - mitte(await erste.locator(nachbar).boundingBox())), `Mülleimer mit Hinweis ${name}`).toBe(0);
+          await seite.locator('[data-probe="1"]').evaluateAll((els) => {
+            for (const el of els) el.remove();
+          });
+          // Die Linie vorn verbindet „davon privat“ mit der Position: 8 px rechts vom Beginn der Kategorie, in jeder Breite
+          if ((await seite.locator(".position-anteil").count()) > 0) {
+            const abstand = await seite
+              .locator(".position-anteil")
+              .first()
+              .evaluate((zeile) => {
+                const name = zeile.querySelector(".anteil-name") as HTMLElement;
+                const kategorie = zeile.closest(".sortable-block")?.querySelector(".position-row:not(.position-anteil) > .position-kategorie") as HTMLElement;
+                return {
+                  links: Math.round(name.getBoundingClientRect().left - kategorie.getBoundingClientRect().left),
+                  linie: getComputedStyle(name).borderLeftWidth,
+                };
+              });
+            expect(abstand, `Linie ${name}`).toEqual({ links: 8, linie: "2px" });
+          }
+        }
       }
+    } finally {
       await context.close();
     }
   }

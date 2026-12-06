@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ABZUG_AUS, AMAZON_PORT, DURCHLAEUFE, HAUPTPROJEKTE, MIT_DATEN, portFuer, projekteFuerTeil, TEILE } from "../../e2e/durchlaeufe.ts";
+import { ABZUG_AUS, AMAZON_PORT, DURCHLAEUFE, HAUPTPROJEKTE, MIT_DATEN, NACHTLAUF_TEILE, portFuer, projekteFuerTeil, TEILE } from "../../e2e/durchlaeufe.ts";
 
 // Feste Verteilung der Ende-zu-Ende-Tests auf die Teile der CI (#1742)
 describe("TEILE", () => {
@@ -11,12 +11,15 @@ describe("TEILE", () => {
     expect(new Set(ports).size).toBe(ports.length);
   });
 
-  it("ordnet jedes Projekt genau einem Teil zu, nur „ablauf“ und „abzug“ jedem Teil mit Daten", () => {
+  it("ordnet jedes Kernprojekt genau einem Teil zu, nur „ablauf“ und „abzug“ jedem Teil mit Daten, und „handy-webkit“ im Nachtlauf", () => {
     const alle = [...HAUPTPROJEKTE, ...Object.keys(DURCHLAEUFE)];
+    const kern = alle.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug" && projekt !== "handy-webkit");
     const einmal = zugeordnet.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug");
-    expect([...einmal].sort()).toEqual(alle.filter((projekt) => projekt !== "ablauf" && projekt !== "abzug").sort());
+    expect([...einmal].sort()).toEqual(kern.sort());
     expect(zugeordnet.filter((projekt) => projekt === "ablauf")).toHaveLength(MIT_DATEN.length);
     expect(zugeordnet.filter((projekt) => projekt === "abzug")).toHaveLength(MIT_DATEN.length);
+    expect(NACHTLAUF_TEILE["handy-webkit"]).toEqual(["ablauf", "abzug", "handy-webkit"]);
+    expect(NACHTLAUF_TEILE["barrierefreiheit-voll"]).toEqual(["ablauf", "abzug", "mit-daten-2"]);
   });
 
   it("legt jede Gruppe von „mit-daten“ in einen eigenen Teil mit „ablauf“ und „abzug“, von denen sie abhängt", () => {
@@ -42,17 +45,25 @@ describe("TEILE", () => {
     }
   });
 
-  it("deckt sich mit der Matrix in ci.yml", () => {
+  it("deckt sich mit der Matrix in ci.yml und den Jobs in ci-voll.yml", () => {
     const ci = readFileSync(new URL("../../../../.github/workflows/ci.yml", import.meta.url), "utf8");
     const job = ci.slice(ci.indexOf("\n  e2e-teil:"));
     const zeile = job.match(/^\s+teil: \[(.*)\]$/m)?.[1] ?? "";
     const matrix = zeile.split(",").map((teil) => teil.trim());
-    expect(matrix).toEqual([...Object.keys(TEILE), "sso"]);
+    expect(matrix).toEqual(Object.keys(TEILE));
+    expect(ci).toContain("\n  e2e-sso:");
+    expect(ci).toContain("\n  e2e-webkit:");
+
+    const voll = readFileSync(new URL("../../../../.github/workflows/ci-voll.yml", import.meta.url), "utf8");
+    for (const teil of Object.keys(NACHTLAUF_TEILE)) expect(voll, teil).toContain(`E2E_TEIL: ${teil}`);
+    expect(voll).toContain('E2E_VOLL: "1"');
   });
 
-  it("liest E2E_TEIL: ohne Angabe alle, unbekannt bricht ab", () => {
+  it("liest E2E_TEIL: ohne Angabe alle, Nachtlauf-Teile erlaubt, unbekannt bricht ab", () => {
     expect(projekteFuerTeil("")).toBeUndefined();
     expect(projekteFuerTeil("rechnungen")).toEqual(["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote"]);
+    expect(projekteFuerTeil("handy-webkit")).toEqual(["ablauf", "abzug", "handy-webkit"]);
+    expect(projekteFuerTeil("barrierefreiheit-voll")).toEqual(["ablauf", "abzug", "mit-daten-2"]);
     expect(() => projekteFuerTeil("gibt-es-nicht")).toThrow("unbekannt");
   });
 });
