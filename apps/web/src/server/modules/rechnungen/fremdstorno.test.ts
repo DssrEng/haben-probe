@@ -111,9 +111,9 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
   const datei = (bytes: Uint8Array, filename: string) => ({ bytes, filename, mimeType: "application/pdf" });
 
   /** Rechnung 2026-034 wie über „Ausgangsrechnung hochladen“ übernehmen */
-  async function rechnungUebernehmen(contactId: string) {
+  async function rechnungUebernehmen(contactId: string, referenzen: Record<string, string> = {}) {
     const proposal = await foreign.foreignInvoiceProposal(datei(rechnungPdf, "2026-034.pdf"));
-    return foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, datei(rechnungPdf, "2026-034.pdf"), kleinunternehmerStand);
+    return foreign.adoptForeignInvoiceFile(actor, { ...proposal, ...referenzen, contactId }, datei(rechnungPdf, "2026-034.pdf"), kleinunternehmerStand);
   }
 
   async function stornoUebernehmen() {
@@ -198,6 +198,19 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     const [rechnung] = await sql`select buyer from invoices where id = ${rechnungId}`;
     const [beleg] = await sql`select buyer from invoices where id = ${id}`;
     expect(beleg!.buyer).toEqual(rechnung!.buyer);
+  }, 60_000);
+
+  it("erbt Bestell- und Auftragsnummer der Rechnung wie das Storno in Haben, nicht ihren Verwendungszweck (#2554)", async () => {
+    // Die Erstattung beim Zahlungsdienstleister nennt die Bestellnummer; über sie findet der Abgleich das Storno (#389)
+    const contactId = await company("SKR03", "ist");
+    await rechnungUebernehmen(contactId, {
+      buyerOrderReference: "PO-77812",
+      sellerOrderReference: "AU-1042",
+      paymentReference: "Shop-Bestellung 2026-1042-AX",
+    });
+    const { id } = await stornoUebernehmen();
+    const [beleg] = await sql`select buyer_order_reference, seller_order_reference, payment_reference from invoices where id = ${id}`;
+    expect(beleg).toEqual({ buyer_order_reference: "PO-77812", seller_order_reference: "AU-1042", payment_reference: "" });
   }, 60_000);
 
   it("lehnt ab, wenn die Rechnung eine Korrektur hat, und ohne übernommene Rechnung gibt es keinen Vorschlag", async () => {
