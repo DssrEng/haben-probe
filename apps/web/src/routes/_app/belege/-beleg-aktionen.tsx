@@ -1,10 +1,10 @@
-import { istPrivatentnahme } from "@haben/core";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Ref, useImperativeHandle, useState } from "react";
 import { BELEG_BUCHEN_GRUPPE } from "../../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../../lib/use-tastenkuerzel.ts";
 import { bookDocumentFn, deleteDocumentFn, reextractDocument } from "../../../server/functions/documents.ts";
+import { belegVerlangtGesellschafter } from "./-beleg-gesellschafter.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -22,8 +22,13 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
   const [confirming, setConfirming] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // GbR (#2540): Privat bezahlt oder mit Privatanteil gehört die Einlage bzw. Entnahme einem Gesellschafter
-  const gesellschafterNoetig =
-    data.gbrPartners !== null && (f.payment === "privat" || data.privatanteilAmBeleg || f.positionen.some((p) => istPrivatentnahme(p.category)));
+  const gesellschafterNoetig = belegVerlangtGesellschafter({
+    gbr: data.gbrPartners !== null,
+    payment: f.payment,
+    privatanteilAmBeleg: data.privatanteilAmBeleg,
+    positionen: f.positionen,
+    basis: f.reverseCharge ? "netto" : f.basis,
+  });
   const [partnerNumber, setPartnerNumber] = useState<number | undefined>(undefined);
   /**
    * Buchen; `weiter`: danach zum nächsten offenen Beleg („Buchen und weiter“ im Dialog, #1975), sonst auf dem Beleg
