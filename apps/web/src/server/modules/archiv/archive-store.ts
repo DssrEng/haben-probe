@@ -130,9 +130,11 @@ export async function archiveProblems(q: Db | Tx, items: readonly ArchiveItem[])
     .where(inArray(schema.archiveFiles.sha256, hashes));
   const known = new Map(stored.map((r) => [r.sha256, r.filename]));
   const files = new Map<string, string>();
-  const rows = new Map<string, { filename: string; row: number }>();
+  // Je Buchung die erste Fundstelle; die Datei zählt nach ihrer Stelle im Upload, denn aus Ordnern einer ZIP können zwei
+  // verschiedene Stapel denselben Namen tragen
+  const rows = new Map<string, { file: number; filename: string; row: number }>();
   const problems: (string | null)[] = [];
-  for (const item of items) {
+  for (const [file, item] of items.entries()) {
     const archived = known.get(item.sha256);
     const twice = files.get(item.sha256);
     if (!twice) files.set(item.sha256, item.filename);
@@ -146,8 +148,8 @@ export async function archiveProblems(q: Db | Tx, items: readonly ArchiveItem[])
     for (const booking of item.bookings) {
       const key = bookingKey(booking);
       const first = rows.get(key);
-      if (!first) rows.set(key, { filename: item.filename, row: booking.row });
-      else if (first.filename !== item.filename && !problem) {
+      if (!first) rows.set(key, { file, filename: item.filename, row: booking.row });
+      else if (first.file !== file && !problem) {
         problem = `${item.filename}: Zeile ${booking.row} ist dieselbe Buchung wie Zeile ${first.row} in ${first.filename} (${formatDate(booking.date)}, ${formatEuro(booking.amount)}, „${booking.text}“). Ist derselbe Zeitraum zweimal exportiert?`;
       }
     }
