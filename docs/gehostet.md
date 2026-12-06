@@ -1,63 +1,67 @@
 ---
-title: "Gehostet oder mit Partner"
+title: "Ohne eigenen Server"
 description: >-
-  Haben ohne eigenen Server: gehostet von den Maintainern als Haben Cloud. IT-Dienstleister und Hoster richten Haben
-  über das Partnerprogramm für ihre Kunden ein.
+  Haben ohne eigenen Server: als Haben Cloud von den Maintainern gehostet oder über einen IT-Dienstleister aus dem
+  Partnerprogramm. Was in der Doku dann für dich gilt und wie du auf den eigenen Server wechselst.
 ---
 
-# Gehostet oder mit Partner
+# Ohne eigenen Server
 
-## Haben gehostet
+Haben ist Open Source und kostenlos selbst zu betreiben. Ohne eigenen Server buchst du das Hosting der Maintainer oder
+lässt dir Haben von einem IT-Dienstleister einrichten. Die Software ist in jedem Fall dieselbe, mit allen Funktionen.
 
-Haben ist Open Source und kostenlos selbst zu betreiben. Wer keinen Server pflegen will, bucht das Hosting der
-Maintainer: [Haben Cloud](https://haben.cloud/). Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)),
-nicht das Projekt. Das Hosting finanziert die Entwicklung von Haben mit. Derzeit ab 10,75 € im Monat bei jährlicher
-Zahlung, netto.
+<a id="haben-gehostet"></a>
 
-[Zum Hosting](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
+## Haben Cloud
 
-Erst ausprobieren? Eine Demo-Instanz gibt es [auf Anfrage](https://haben.cloud/kontakt/).
+[Haben Cloud](https://haben.cloud/) ist das Hosting der Maintainer: deine eigene Instanz, Updates und tägliche
+Backups übernehmen sie. Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)), nicht das Projekt. Das
+Hosting finanziert die Entwicklung von Haben mit.
 
-### Was dabei ist
+<a id="so-läuft-es-ab"></a><a id="häufige-fragen"></a>Was dabei ist, Preis, Buchung, Kündigung, AGB und den Vertrag
+zur Auftragsverarbeitung findest du auf haben.cloud, dort auch eine Demo-Instanz auf Anfrage.
 
-- **Eigene Instanz** unter `dein-name.haben.cloud` mit eigener Datenbank, auf Servern in Deutschland. Die
-  verschlüsselten Backups liegen zusätzlich in der EU.
-- **Updates und tägliche Backups** übernehmen die Maintainer.
-- **ELSTER mit der [Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller) des Hostings:** Du
-  beantragst keine eigene und lädst nur dein ELSTER-Zertifikat hoch.
-- **[FinTS](bank-fints.md) mit der Registrierung des Hostings:** Du verbindest dein Konto mit PIN und TAN.
-- **Hilfe direkt von den Maintainern** bei Störungen, Zugang, Updates und Backups. Steuerberatung ist das nicht.
-- **Alle Funktionen in einem Tarif**, von der ersten Rechnung bis zur E-Bilanz.
+[Zu Haben Cloud](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
 
-<a id="selbst-betreiben-oder-gehostet"></a>Die Software ist in beiden Fällen dieselbe. Wer selbst betreibt, macht
-Updates und Backups selbst und beantragt die Hersteller-ID für ELSTER und die Registrierung für FinTS, das dauert Tage
-bis Wochen.
+<a id="was-dabei-ist"></a><a id="selbst-betreiben-oder-gehostet"></a>
 
-<a id="so-läuft-es-ab"></a><a id="häufige-fragen"></a>Preis, [Ablauf der Buchung](https://haben.cloud/#ablauf), AGB,
-den Vertrag zur Auftragsverarbeitung und [Antworten auf häufige Fragen](https://haben.cloud/#fragen) findest du auf
-[haben.cloud](https://haben.cloud/#preis).
+### Was in dieser Doku für dich gilt
 
-## Kein Lock-in
+- **Betrieb entfällt:** [Installation](installation.md), [Backup und Updates](installation-backup.md) und die
+  Umgebungsvariablen aus den [Anbindungen](installation-anbindungen.md) übernimmt das Hosting.
+- **ELSTER:** Du lädst nur deine Zertifikatsdatei hoch. Die
+  [Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller) bringt das Hosting mit.
+- **Bank:** [FinTS](bank-fints.md) läuft mit der Registrierung des Hostings, du verbindest dein Konto mit PIN und TAN.
+- **KI-Auslesung:** Deinen Anthropic-Schlüssel trägst du in den
+  [Einstellungen](einrichtung.md#ki-auslesung-von-belegen) ein.
+- **Alles andere**, von den [ersten Schritten](einrichtung.md) bis zur E-Bilanz, gilt wie beschrieben.
 
-Du kündigst jederzeit zum Ende des bezahlten Zeitraums, im
-[Kundenportal](https://billing.stripe.com/p/login/bJe3cu9oU8lW3Q3ghc7wA00), wo du auch Zahlungsart und Rechnungen
-findest, oder per E-Mail. Das [Jahresarchiv](auswertungen.md#jahresexport) und den
-[DATEV-Export](auswertungen.md#datev-export-für-die-steuerberatung) lädst du jederzeit selbst herunter. Willst du
-selbst betreiben, bekommst du ohne Aufpreis das vollständige Backup mit den Schlüsseln der Instanz und dem Passwort
-des Backups und [spielst es auf deinem Server ein](installation-backup.md#wiederherstellen). Festschreibungen,
-Änderungsprotokoll und Siegel kommen unverändert mit.
+<a id="partnerprogramm"></a>
 
-Nach dem Vertragsende kannst du dich in der Regel noch 30 Tage anmelden, dann werden Instanz und Backups gelöscht.
-Die Aufbewahrungspflicht für deine Unterlagen bleibt bei dir. Lade vorher das Backup oder die Jahresarchive herunter.
+## Mit einem IT-Partner
 
-## Partnerprogramm
+IT-Dienstleister und Hoster richten Haben für ihre Kunden ein und betreuen es, auf eigenen Servern oder bei Haben
+Cloud. Sie werden Partner über das [Partnerprogramm der Speicherstadt](https://speicherstadt.org/partner/); was sie
+beim Hosting bekommen, steht auf [haben.cloud](https://haben.cloud/#partner). Für Steuerberatungen und ihre
+Mandanten gibt es dort [eigene Konditionen](https://haben.cloud/#steuerberatung).
 
-IT-Dienstleister und Hoster, die Haben für ihre Kunden einrichten und betreuen, werden Partner über das
-[Partnerprogramm](https://speicherstadt.org/partner/): 30 % Rabatt auf gehostete Instanzen, den Preis für ihre Kunden
-legen sie selbst fest. Zum Ausprobieren gibt es eine kostenlose Demo-Instanz. Wer jetzt Partner wird, zahlt im ersten
-Jahr keine Partnergebühr. Was Partner beim Hosting bekommen, steht auf [Haben Cloud](https://haben.cloud/#partner).
+<a id="kein-lock-in"></a>
 
-Für Steuerberatungen und ihre Mandanten gibt es dort [eigene Konditionen](https://haben.cloud/#steuerberatung).
+## Wechseln
+
+Deine Daten binden dich nicht an das Hosting. Das [Jahresarchiv](auswertungen.md#jahresexport) und den
+[DATEV-Export](auswertungen.md#datev-export-für-die-steuerberatung) lädst du jederzeit selbst herunter. Für den
+eigenen Server bekommst du das vollständige Backup mit den Schlüsseln der Instanz und dem Passwort des Backups:
+
+1. Haben installieren und das Backup mit diesen Schlüsseln
+   [wiederherstellen](installation-backup.md#wiederherstellen), wie dort für ein frisches System beschrieben.
+2. „[Kette prüfen](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)“: Festschreibungen,
+   Änderungsprotokoll und Siegel kommen unverändert mit, die Prüfung zeigt, dass beim Umzug nichts verändert wurde.
+3. Für ELSTER die eigene [Hersteller-ID](einrichtung-elster.md#hersteller-id-beantragen) beantragen und bis dahin
+   über [Mein ELSTER](elster-abgabe.md) abgeben, für FinTS die eigene
+   [Registrierung](installation-anbindungen.md#kontoabruf-über-fints) eintragen.
+
+Die Aufbewahrungspflicht für deine Unterlagen bleibt bei dir, auch nach dem Ende des Vertrags.
 
 ## Fragen
 
