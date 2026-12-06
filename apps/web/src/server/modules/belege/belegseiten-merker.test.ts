@@ -1,5 +1,7 @@
+import { fileURLToPath } from "node:url";
 import { createPdfReader, type PdfReader } from "@speicherstadt/pdf";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { serverEnvironment } from "../../../../e2e/server-env.ts";
 import { belegseiten } from "./belegseiten-merker.ts";
 import { textPdf } from "./test-text-pdf.ts";
 
@@ -144,5 +146,18 @@ describe("Seiten eines PDF-Belegs mit dem Prozess des Bausteins (#2155)", () => 
   it("meldet ein beschädigtes PDF als unlesbar", async () => {
     const seiten = belegseiten(leser);
     expect(await seiten.angaben("kaputt", async () => new TextEncoder().encode("%PDF-1.4\nkaputt"))).toEqual({ ok: false, grund: "unlesbar" });
+  }, 30_000);
+
+  it("läuft im gebauten Server der Ende-zu-Ende-Tests: Dessen Umgebung nennt den Einstieg des Prozesses", async () => {
+    // Im Bundle liegt keine worker.ts des Bausteins neben dem Server; im Image setzt das Containerfile PDF_WORKER_PATH
+    const einstieg = fileURLToPath(new URL("./pdf-worker.ts", import.meta.url));
+    expect(serverEnvironment({}).PDF_WORKER_PATH).toBe(einstieg);
+    // Gestartet wie von belegseiten.ts mit PDF_WORKER_PATH
+    const gebaut = createPdfReader({ workerCommand: [process.execPath, einstieg] });
+    try {
+      expect(await gebaut.info({ key: "e2e", load: () => textPdf(["Seite"]) })).toMatchObject({ pages: 1 });
+    } finally {
+      gebaut.close();
+    }
   }, 30_000);
 });
