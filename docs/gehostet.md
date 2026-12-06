@@ -1,7 +1,7 @@
 ---
 title: "Ohne eigenen Server"
 description: >-
-  Haben ohne eigenen Server: als Haben Cloud von den Maintainern gehostet oder über einen IT-Dienstleister aus dem
+  Haben ohne eigenen Server: von den Maintainern gehostet oder über einen IT-Dienstleister aus dem
   Partnerprogramm. Was in der Doku dann für dich gilt und wie du auf den eigenen Server wechselst.
 ---
 
@@ -10,18 +10,18 @@ description: >-
 Haben ist Open Source und kostenlos selbst zu betreiben. Ohne eigenen Server buchst du das Hosting der Maintainer oder
 lässt dir Haben von einem IT-Dienstleister einrichten. Die Software ist in jedem Fall dieselbe, mit allen Funktionen.
 
-<a id="haben-gehostet"></a>
+<a id="haben-gehostet"></a><a id="haben-cloud"></a>
 
-## Haben Cloud
+## Hosting der Maintainer
 
-[Haben Cloud](https://haben.cloud/) ist das Hosting der Maintainer: deine eigene Instanz, Updates und tägliche
+Die Maintainer hosten Haben als [Haben Cloud](https://haben.cloud/): deine eigene Instanz, Updates und tägliche
 Backups übernehmen sie. Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)), nicht das Projekt. Das
 Hosting finanziert die Entwicklung von Haben mit.
 
 <a id="so-läuft-es-ab"></a><a id="häufige-fragen"></a>Was dabei ist, Preis, Buchung, Kündigung, AGB und den Vertrag
 zur Auftragsverarbeitung findest du auf haben.cloud, dort auch eine Demo-Instanz auf Anfrage.
 
-[Zu Haben Cloud](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
+[Zum Hosting](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
 
 <a id="was-dabei-ist"></a><a id="selbst-betreiben-oder-gehostet"></a>
 
@@ -40,8 +40,8 @@ zur Auftragsverarbeitung findest du auf haben.cloud, dort auch eine Demo-Instanz
 
 ## Mit einem IT-Partner
 
-IT-Dienstleister und Hoster richten Haben für ihre Kunden ein und betreuen es, auf eigenen Servern oder bei Haben
-Cloud. Sie werden Partner über das [Partnerprogramm der Speicherstadt](https://speicherstadt.org/partner/); was sie
+IT-Dienstleister und Hoster richten Haben für ihre Kunden ein und betreuen es, auf eigenen Servern oder beim
+Hosting der Maintainer. Sie werden Partner über das [Partnerprogramm der Speicherstadt](https://speicherstadt.org/partner/); was sie
 beim Hosting bekommen, steht auf [haben.cloud](https://haben.cloud/#partner). Für Steuerberatungen und ihre
 Mandanten gibt es dort [eigene Konditionen](https://haben.cloud/#steuerberatung).
 
