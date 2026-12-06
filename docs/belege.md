@@ -209,6 +209,8 @@ Haben prüft die Antwort und zeigt Auffälligkeiten als Hinweis am Beleg:
 - Die Beträge laufen gegen die Richtung des Belegs, etwa eine Gutschrift, deren Beträge mit Plus ankommen: Dann stimmt die Auslesung nicht, und du siehst am Beleg nach.
 - Eine Gutschrift mit mehreren Steuersätzen kommt ohne `vorzeichen` je Zeile, ganz oder nur bei einem Teil der Zeilen: Dann gilt für die betroffenen Zeilen das Vorzeichen des Belegs. Auf einer gemischten Gutschrift wird damit auch eine Leistung minus, und die Vorsteuer stünde mit falschem Vorzeichen; deshalb der Hinweis.
 - Ein Betrag steht mit Minus auf dem Beleg, aber ohne `vorzeichen`: Gebucht wird nach der Richtung des Belegs, das gedruckte Minus fällt dabei weg. Sieh am Beleg nach, ob die Zeile eine Gutschrift ist.
+- Ein Betrag steht mit Minus auf dem Beleg und trägt trotzdem `vorzeichen: plus`: Gebucht wird nach dem Feld, also positiv gegen den Beleg. Sieh am Beleg nach und berichtige das Vorzeichen.
+- Ein Steuersatz steht zweimal in den Beträgen: Das Formular speichert je Satz eine Zeile, die zweite ginge verloren. Fasse beide zusammen, mit dem Netto als Summe und dem Vorzeichen des Ergebnisses; so saldierst du Leistung und Gutschrift desselben Satzes.
 - Netto, Steuer oder Gesamtbetrag ist nicht lesbar, auch bei genau drei Nachkommastellen (siehe unten).
 - Ein Betrag oder der Gesamtbetrag wurde auf Cent gerundet (siehe unten).
 - Die Währung ist nicht Euro und der Kurs des Monats ist noch nicht veröffentlicht: Die Beträge stehen dann als Originalbeträge am Beleg, der Kurs fehlt noch.

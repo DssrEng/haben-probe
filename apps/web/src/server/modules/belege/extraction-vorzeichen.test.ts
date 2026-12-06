@@ -264,14 +264,19 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     expect(toFields(doppelt).warnings).toContain("Steuersatz 19 % steht zweimal in den Beträgen: bitte in einer Zeile zusammenfassen");
   });
 
-  it("schweigt beim Rückfallhinweis, wenn nur eine Betragszeile ohne Vorzeichen kommt", () => {
-    // Bei einer Zeile ist der Rückfall unschädlich: Es gibt keine zweite Zeile, die kippen könnte.
+  it("schweigt beim Rückfallhinweis, wenn eine Gutschrift nur eine Betragszeile ohne Vorzeichen hat", () => {
+    // Eigener Fall mit `istGutschrift: true`: Nur dann ist `belegSign === -1`, und nur dann hängt der Hinweis an der
+    // Schwelle `amounts.length > 1`. Bei einer einzigen Zeile ist der Rückfall unschädlich, weil keine zweite Zeile
+    // kippen kann. Ohne die Schwelle im Code meldet `toFields` hier „alle Beträge“ — der Fall wäre dann rot.
     const eineZeile: Extraction = {
-      ...beispielB,
+      ...grundlage,
+      istGutschrift: true,
       betraege: [{ steuersatz: "19", netto: "33.57", steuer: "6.38" }],
       brutto: "39.95",
     };
     const fields = toFields(eineZeile);
+    // Der Rückfall greift: die einzige Zeile folgt dem Belegkopf und wird minus.
+    expect(fields.amounts).toEqual([{ taxRate: 1900, net: -3357, tax: -638 }]);
     expect(fields.warnings.filter((w) => w.startsWith("Vorzeichen der Zeilen fehlt"))).toEqual([]);
   });
 });
