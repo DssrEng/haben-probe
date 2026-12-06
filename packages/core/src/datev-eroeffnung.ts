@@ -28,7 +28,7 @@ export const DATEV_OPENING_MAX_LINES = 500;
  * (Kreditoren) vor, die Sachkonten über 9000; ausgeglichen ist der Vortrag, wenn die drei zusammen null ergeben, nicht
  * jedes für sich (DATEV-Kontenrahmen SKR03/SKR04, Kontenklasse 9 „Vortragskonten“).
  */
-const isSaldenvortrag = (account: string) => /^900\d$/.test(account);
+export const isSaldenvortrag = (account: string) => /^900\d$/.test(account);
 
 const isCents = (value: number) => Number.isInteger(value) && value >= 0 && value <= 100_000_000_00;
 

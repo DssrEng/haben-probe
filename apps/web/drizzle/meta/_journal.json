@@ -3074,6 +3074,13 @@
       "when": 1796641330972,
       "tag": "0438_gbr_kapitalkonten_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 439,
+      "version": "7",
+      "when": 1796652922607,
+      "tag": "0439_belegnummer_fuehrende_nullen",
+      "breakpoints": true
     }
   ]
 }
