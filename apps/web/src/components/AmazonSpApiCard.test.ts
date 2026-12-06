@@ -85,6 +85,14 @@ describe("AmazonSpApiCard: automatischer Abruf (#2562)", () => {
     expect(html).not.toContain("Der nächste Versuch erfolgt automatisch nach etwa einem Tag.");
   });
 
+  it("Fehler nach einem Zeitlimit: der nächste stündliche Lauf macht weiter, nicht erst nach einem Tag", () => {
+    // Ein Report scheiterte, danach das Zeitlimit: last_error und unvollstaendig stehen zusammen (#2562)
+    const html = render("abschnitt", mit({ lastError: "Report R-1-2: Die Datei ist keine Amazon-Abrechnung", unvollstaendig: true, naechstePruefung: null }));
+    expect(html).toContain("Letzter Abruf fehlgeschlagen: Report R-1-2: Die Datei ist keine Amazon-Abrechnung");
+    expect(html).toContain("Der Abruf wird beim nächsten Lauf fortgesetzt.");
+    expect(html).not.toContain("nach etwa einem Tag");
+  });
+
   it("bietet Intervall, volle Stunde und die Pause an", () => {
     const html = render("abschnitt");
     expect(html).toContain("Zeitplan aktiv");
