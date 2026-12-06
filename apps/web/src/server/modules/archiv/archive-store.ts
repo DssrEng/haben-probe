@@ -113,8 +113,8 @@ export function prepareArchiveFile(
 }
 
 /**
- * Storno per Generalumkehr: dieselben Felder wie die stornierte Buchung, aber „1“ in „Generalumkehr (GU)“ (DATEV-Format,
- * Buchungsstapel; sevDesk schreibt „Generalumkehr“). Das ist die Gegenbuchung, nicht dieselbe Buchung.
+ * Storno per Generalumkehr: „1“ in „Generalumkehr (GU)“ (DATEV-Format, Buchungsstapel; sevDesk schreibt
+ * „Generalumkehr“). Das ist die Gegenbuchung, nicht dieselbe Buchung.
  */
 const generalReversal = (b: DatevBooking) => Object.entries(b.raw).some(([title, value]) => title.startsWith("Generalumkehr") && value.trim() === "1");
 
@@ -140,20 +140,22 @@ const sameFields = (b: DatevBooking) =>
     b.euTaxRate ?? "",
   ].join("\u0000");
 
-/** Der Storno per Generalumkehr trägt die Felder der stornierten Buchung, ist aber nicht dieselbe */
+/** Ein Storno per Generalumkehr ist nie dieselbe Buchung wie eine ohne, auch wenn die Felder gleich sind */
 const bookingKey = (b: DatevBooking) => (generalReversal(b) ? `${sameFields(b)}\u0000GU` : sameFields(b));
 
 /**
- * Je stornierte Buchung, wie oft der Upload sie per Generalumkehr storniert. Jeder Storno erklärt ein weiteres Vorkommen
- * der Buchung in einem anderen Stapel: Dann war der Beleg doppelt gebucht. Ein zweimal exportierter Zeitraum brächte
- * auch den Storno zweimal und fällt daran auf.
+ * Je stornierte Buchung, wie oft der Upload sie per Generalumkehr storniert. Der Storno steht in der Datei mit den
+ * Feldern der stornierten Buchung und getauschtem Soll/Haben: So exportiert die Kanzlei aus DATEV, und so summiert
+ * datevSalden ihn gegen das Original. Jeder Storno erklärt ein weiteres Vorkommen der Buchung in einem anderen Stapel:
+ * Dann war der Beleg doppelt gebucht. Ein zweimal exportierter Zeitraum brächte auch den Storno zweimal und fällt daran
+ * auf.
  */
 function reversalsIn(items: readonly ArchiveItem[]): Map<string, number> {
   const reversals = new Map<string, number>();
   for (const item of items) {
     for (const booking of item.bookings) {
       if (!generalReversal(booking)) continue;
-      const key = sameFields(booking);
+      const key = sameFields({ ...booking, side: booking.side === "S" ? "H" : "S" });
       reversals.set(key, (reversals.get(key) ?? 0) + 1);
     }
   }
