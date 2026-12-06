@@ -84,4 +84,11 @@ describe("Verwendungszweck der Rechnung (BT-83)", () => {
     const [best] = suggestMatches(umsatz, [rechnung({ paymentReference: undefined })]);
     expect(best?.reasons).toEqual(["Betrag stimmt exakt"]);
   });
+
+  it("zählt nicht, wenn er nur der Anfang eines längeren Verwendungszwecks ist (Bestellung 4711 in Bestellung 47110)", () => {
+    // Fortlaufende Shop-Bestellungen: Der Kunde der Bestellung 47110 zahlt denselben Preis wie der der Bestellung 4711.
+    // Wie bei Rechnungs- und Bestellnummern darf direkt danach keine Ziffer stehen (purposeContainsNumber).
+    const [best] = suggestMatches({ ...umsatz, purpose: "Bestellung 47110" }, [rechnung({ paymentReference: "Bestellung 4711" })]);
+    expect(best?.reasons ?? []).not.toContain("Verwendungszweck der Rechnung");
+  });
 });
