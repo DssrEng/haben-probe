@@ -82,9 +82,9 @@ function abweichungen(xml: ForeignInvoiceProposal, angaben: ForeignInvoiceAngabe
 /**
  * Der Vorschlag zum Übernehmen mit den Angaben aus der API: ohne E-Rechnung vorgefüllt, mit E-Rechnung gilt die Datei, und
  * Abweichungen stehen als Hinweise da. Was die E-Rechnung nicht nennt, füllen die Angaben: Bestell-, Auftragsnummer und
- * Verwendungszweck (#2554), die Fälligkeit (BT-9 ist nach
- * EN 16931 optional; `ohneFaelligkeit`: Haben hat sie nur errechnet), den Leistungszeitraum (BT-72, BG-14), bei Soll
- * entscheidend für den Monat der Steuer (§ 13 Abs. 1 Nr. 1 a UStG), und den Kunden, wenn keiner zur Datei passt.
+ * Verwendungszweck (#2554), die Fälligkeit (BT-9 ist nach EN 16931 optional; `ohneFaelligkeit`: Haben hat sie nur
+ * errechnet), den Leistungszeitraum (BT-72, BG-14), bei Soll entscheidend für den Monat der Steuer (§ 13 Abs. 1 Nr. 1 a
+ * UStG), und den Kunden, wenn keiner zur Datei passt.
  */
 export function mitAngaben(
   proposal: ForeignInvoiceProposal,
