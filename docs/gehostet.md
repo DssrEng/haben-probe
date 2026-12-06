@@ -7,37 +7,35 @@ description: >-
 
 # Gehostet oder mit Partner
 
-<a id="was-dabei-ist"></a>
-
 ## Haben gehostet
 
-Haben ist Open Source und kostenlos selbst zu betreiben. Wer keinen Server pflegen will, bucht beim Hosting der
-Maintainer eine eigene Instanz unter `dein-name.haben.cloud` auf Servern in Deutschland, mit Updates, täglichen Backups,
-Hersteller-ID für ELSTER und Registrierung für FinTS. Das Hosting heißt [Haben Cloud](https://haben.cloud/) und steht
-auf haben.cloud. Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)), nicht das Projekt. Das Hosting
-finanziert die Entwicklung von Haben mit. Derzeit ab 10,75 € im Monat bei jährlicher Zahlung, netto.
+Haben ist Open Source und kostenlos selbst zu betreiben. Wer keinen Server pflegen will, bucht das Hosting der
+Maintainer: [Haben Cloud](https://haben.cloud/). Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)),
+nicht das Projekt. Das Hosting finanziert die Entwicklung von Haben mit. Derzeit ab 10,75 € im Monat bei jährlicher
+Zahlung, netto.
 
 [Zum Hosting](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
 
 Erst ausprobieren? Eine Demo-Instanz gibt es [auf Anfrage](https://haben.cloud/kontakt/).
 
-<a id="häufige-fragen"></a>**Wer kommt an deine Daten?** Zugang zu den Servern haben derzeit nur die zwei Maintainer von
-Haben. Sie greifen nur für Betrieb und Wartung, bei Störungen oder auf deine Bitte um Hilfe auf eine Instanz zu. Dein
-Passwort oder deinen Passkey kennen sie nicht.
+### Was dabei ist
 
-**Und wenn das Hosting aufhört?** Dann wird mit mindestens drei Monaten Vorlauf gekündigt, und im Voraus Gezahltes
-kommt anteilig zurück. Mit dem Backup betreibst du Haben selbst weiter, der Code bleibt offen.
+- **Eigene Instanz** unter `dein-name.haben.cloud` mit eigener Datenbank, auf Servern in Deutschland. Die
+  verschlüsselten Backups liegen zusätzlich in der EU.
+- **Updates und tägliche Backups** übernehmen die Maintainer.
+- **ELSTER mit der [Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller) des Hostings:** Du
+  beantragst keine eigene und lädst nur dein ELSTER-Zertifikat hoch.
+- **[FinTS](bank-fints.md) mit der Registrierung des Hostings:** Du verbindest dein Konto mit PIN und TAN.
+- **Hilfe direkt von den Maintainern** bei Störungen, Zugang, Updates und Backups. Steuerberatung ist das nicht.
+- **Alle Funktionen in einem Tarif**, von der ersten Rechnung bis zur E-Bilanz.
 
-<a id="selbst-betreiben-oder-gehostet"></a>Die Software ist in beiden Fällen dieselbe, mit allen Funktionen. Der Unterschied ist,
-wer sich kümmert:
+<a id="selbst-betreiben-oder-gehostet"></a>Die Software ist in beiden Fällen dieselbe. Wer selbst betreibt, macht
+Updates und Backups selbst und beantragt die Hersteller-ID für ELSTER und die Registrierung für FinTS, das dauert Tage
+bis Wochen.
 
-- **Selbst betrieben:** kostenlos auf deinem Server. Updates und Backups machst du, die
-  [Hersteller-ID für ELSTER](einrichtung-elster.md#hersteller-id-wer-ist-hersteller) (Tage bis Wochen) und die
-  Registrierung für [FinTS](bank-fints.md) beantragst du selbst.
-- **Gehostet:** all das übernehmen die Maintainer.
-
-<a id="so-läuft-es-ab"></a>Preis, Buchung mit dem [Ablauf](https://haben.cloud/#ablauf), AGB und den Vertrag zur
-Auftragsverarbeitung findest du auf [haben.cloud](https://haben.cloud/#preis).
+<a id="so-läuft-es-ab"></a><a id="häufige-fragen"></a>Preis, [Ablauf der Buchung](https://haben.cloud/#ablauf), AGB,
+den Vertrag zur Auftragsverarbeitung und [Antworten auf häufige Fragen](https://haben.cloud/#fragen) findest du auf
+[haben.cloud](https://haben.cloud/#preis).
 
 ## Kein Lock-in
 
