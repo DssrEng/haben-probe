@@ -63,4 +63,26 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
       expect(await buchungen()).toBe(3);
     },
   );
+
+  it.each(Object.entries(KONTEN))(
+    "%s: hält einen doppelt gebuchten und per Generalumkehr stornierten Beleg nicht für einen zweimal exportierten Zeitraum",
+    async (_, k) => {
+      // Januar: die Eingangsrechnung. März: dieselbe Rechnung noch einmal gebucht (aus dem Vorsystem erneut übertragen),
+      // dazu ihr Storno per Generalumkehr und eine Buchung des März
+      const rechnung = zeile("119,00", k.buero, k.verbindlichkeit, "9", "2801", "ER-1", "Bürobedarf");
+      const januar = { filename: "DTVF_Buchungsstapel_SV_2025_01.csv", bytes: stapel(k.skr, "20250101", "20250131", [mit(rechnung, "", "0")]) };
+      const maerz = {
+        filename: "DTVF_Buchungsstapel_SV_2025_03.csv",
+        bytes: stapel(k.skr, "20250301", "20250331", [
+          mit(rechnung, "", "0"),
+          mit(rechnung, "", "1"),
+          mit(zeile("59,50", k.buero, k.verbindlichkeit, "9", "1003", "ER-2", "Porto"), "", "0"),
+        ]),
+      };
+      const ergebnis = await uploads.archiveUploads(actor, [januar, maerz], optionen);
+      expect(ergebnis.filter((r) => r.error)).toEqual([]);
+      expect(await dateien()).toEqual([januar.filename, maerz.filename]);
+      expect(await buchungen()).toBe(4);
+    },
+  );
 });
