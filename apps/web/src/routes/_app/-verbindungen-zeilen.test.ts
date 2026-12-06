@@ -7,7 +7,14 @@ vi.mock("@tanstack/react-start", () => {
   return { createServerFn: kette, createMiddleware: kette, useServerFn: () => async () => ({}) };
 });
 
-Object.assign(process.env, { BETTER_AUTH_SECRET: "x".repeat(32), HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64") });
+// Über die Server-Funktionen liest der Import die Umgebung; im Testteil der CI ohne Datenbank fehlt sie (wie crypto.review.test.ts)
+const platzhalter = {
+  DATABASE_URL: "postgres://unused@localhost/unused",
+  BETTER_AUTH_SECRET: "x".repeat(32),
+  BETTER_AUTH_URL: "http://localhost:3000",
+  HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+};
+for (const [name, wert] of Object.entries(platzhalter)) process.env[name] ??= wert;
 const { zeilenDerGruppe } = await import("./-verbindungen-zeilen.tsx");
 type Seite = Parameters<typeof zeilenDerGruppe>[0];
 
