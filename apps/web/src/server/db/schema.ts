@@ -74,6 +74,7 @@ import {
   type Prozent,
   PAYMENT_PROVIDER_KEYS,
   RECURRENCE_KEYS,
+  SERVICE_PERIOD_KEYS,
 } from "@haben/core";
 import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
 import { freitexte, positionsText, textebeneVektor } from "./volltext.ts";
@@ -269,7 +270,7 @@ export const company = pgTable(
   },
   (t) => [
     check("company_single_row", sql`${t.id} = 1`),
-    check("company_rechtsform", sql`${t.rechtsform} in ('einzelunternehmen', 'gmbh', 'ug')`),
+    check("company_rechtsform", sql`${t.rechtsform} in ('einzelunternehmen', 'gbr', 'gmbh', 'ug')`),
     check("company_nav_color", sql`${t.navColor} ~ '^#[0-9A-F]{6}$'`),
     // Abweichende Postanschrift (#923) ganz oder gar nicht, auch an Zod vorbei (Instanzwechsel, künftige Schreibwege)
     check(
@@ -2401,6 +2402,34 @@ export const quoteNumberCounters = pgTable(
   (t) => [unique().on(t.year, t.contactId).nullsNotDistinct()],
 );
 
+/** Gesellschafter einer GbR (#639); die Beteiligtennummer (wie in der Feststellungserklärung) ist der Schlüssel und bleibt über die Jahre gleich */
+export const gbrPartners = pgTable(
+  "gbr_partners",
+  {
+    id: integer("id").primaryKey(),
+    name: text("name").notNull(),
+  },
+  (t) => [check("gbr_partners_number", sql`${t.id} between 1 and 9999`), check("gbr_partners_name", sql`char_length(trim(${t.name})) between 1 and 200`)],
+);
+
+/** Vertraglicher Schlüssel für Gewinn und Verlust eines Jahres (§ 709 Abs. 3 BGB), als Verhältnis ganzer Zahlen */
+export const gbrShares = pgTable(
+  "gbr_shares",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    year: smallint("year").notNull(),
+    partnerNumber: integer("partner_number")
+      .notNull()
+      .references(() => gbrPartners.id),
+    weight: integer("weight").notNull(),
+  },
+  (t) => [
+    uniqueIndex("gbr_shares_year_partner").on(t.year, t.partnerNumber),
+    check("gbr_shares_year", sql`${t.year} between 2000 and 2100`),
+    check("gbr_shares_weight", sql`${t.weight} between 0 and 1000000`),
+  ],
+);
+
 /** Buchungen. Festgeschrieben ab Entstehung; Korrektur nur per Gegenbuchung. */
 export const journalEntries = pgTable(
   "journal_entries",
@@ -2435,6 +2464,8 @@ export const journalEntries = pgTable(
     sourceId: uuid("source_id").notNull(),
     kontenrahmen: kontenrahmenEnum("kontenrahmen").notNull(),
     reversesId: uuid("reverses_id"),
+    /** GbR: Gesellschafter einer Einlage oder Entnahme (#639); eine Gegenbuchung übernimmt ihn von der Ursprungsbuchung */
+    gbrPartnerNumber: integer("gbr_partner_number").references(() => gbrPartners.id),
     lockedAt: timestamp("locked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -2990,9 +3021,28 @@ export const amazonSpConnections = pgTable(
     keyHint: text("key_hint").notNull().default(""),
     /** Client-ID, Client-Secret und Refresh-Token als JSON: AES-256-GCM */
     ciphertext: bytea("ciphertext").notNull(),
+    /** Intervall des Zeitplans: taeglich, woechentlich oder vierzehntaegig */
+    pruefIntervall: text("pruef_intervall").notNull().default("taeglich"),
+    /** Volle Stunde in deutscher Zeit, ab der geprüft wird (0–23) */
+    pruefStunde: integer("pruef_stunde").notNull().default(6),
+    /** Zeitplan aktiv; die Vorgabe ist aus, bis jemand ihn einschaltet */
+    aktiv: boolean("aktiv").notNull().default(false),
+    /** Letzte Prüfung, auch eine ohne neue Abrechnung; null: noch nie */
+    lastCheckAt: timestamp("last_check_at", { withTimezone: true }),
+    /** Letzter Fehler; null nach einem sauberen Lauf */
+    lastError: text("last_error"),
+    /** Der letzte Lauf endete am Zeitlimit; der nächste stündliche Lauf macht weiter */
+    unvollstaendig: boolean("unvollstaendig").notNull().default(false),
+    /** Letzte Änderung des Zeitplans; `updatedAt` meint den Zugang */
+    zeitplanUpdatedAt: timestamp("zeitplan_updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Letzte Änderung des Zugangs */
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check("amazon_sp_connections_id", sql`${t.id} = 'amazon'`)],
+  (t) => [
+    check("amazon_sp_connections_id", sql`${t.id} = 'amazon'`),
+    check("amazon_sp_connections_intervall", sql`${t.pruefIntervall} in ('taeglich', 'woechentlich', 'vierzehntaegig')`),
+    check("amazon_sp_connections_stunde", sql`${t.pruefStunde} between 0 and 23`),
+  ],
 );
 
 /** Ergebnis eines Settlement Reports im Protokoll; abgeschlossen sind nur uebernommen und fremdwaehrung */
@@ -4617,7 +4667,8 @@ export const bankOpeningBalances = pgTable(
     kind: text("kind", { enum: ["confirmed", "set"] }).notNull(),
     /** Stand aus der bisherigen Buchhaltung, als die Person entschied */
     suggested: integer("suggested").$type<Cents>(),
-    source: text("source", { enum: LEGACY_SOURCES }).notNull(),
+    /** Herkunft: das Fremdsystem des Umzugs oder „eingabe“ von Hand am Konto eines Zahlungsdienstleisters (#2503) */
+    source: text("source", { enum: [...LEGACY_SOURCES, "eingabe"] }).notNull(),
     note: text("note"),
     /** Wer entschieden hat (Benutzer-ID wie im Audit-Log) */
     decidedBy: text("decided_by").notNull(),
@@ -4970,9 +5021,7 @@ export const recurringInvoices = pgTable(
     anchorDay: smallint("anchor_day").notNull(),
     nextDate: date("next_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }),
-    servicePeriod: text("service_period", { enum: ["laufend", "vorher", "keiner"] })
-      .notNull()
-      .default("laufend"),
+    servicePeriod: text("service_period", { enum: SERVICE_PERIOD_KEYS }).notNull().default("laufend"),
     /** entwurf = nur anlegen, festschreiben = Nummer ziehen und buchen */
     mode: text("mode", { enum: ["entwurf", "festschreiben"] })
       .notNull()
@@ -5671,14 +5720,15 @@ export const etsyConnections = pgTable(
   ],
 );
 
-/**
- * Zugänge zu Zahlungsdienstleistern über ihre API (Einstellungen › Bank, #1729), eine Zeile je Verbindung. Gemeinsam für
- * alle Anbieter mit Adapter (modules/zahlungsdienstleister/anbieter.ts); welcher es ist, sagt `provider`. Mehrere Verbindungen
- * beim selben Anbieter gehen, jede schreibt in ihr eigenes Konto. Der Zugang (Schlüssel, Client-ID und Secret, Tokens) liegt
- * als JSON-Objekt AES-256-GCM-verschlüsselt in ciphertext; `account_id` ist die Kennung des Kontos beim Anbieter, beim Speichern
- * über die API ermittelt und Kennung der Quellenbindung. Eigenheiten des Anbieters (PayPal: Sandbox, Zeitzone) stehen in
- * `config`, geprüft vom Adapter. Wird eine Verbindung entfernt, verschwindet die Zeile mit dem Abrufstand.
- */
+/** Verifizierte Meldungen mit Ergebnis für den Finanzabruf; keine Käuferkennungen oder Rohinhalte. */
+export const ebayDeletionNotifications = pgTable("ebay_deletion_notifications", {
+  id: text("id").primaryKey(),
+  eventAt: timestamp("event_at", { withTimezone: true }).notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
+  result: text("result", { enum: ["keine_kaeuferdaten_finanzaufbewahrung"] }).notNull(),
+});
+
 /** Kurzlebige OAuth-Anmeldung, an den Inhaber gebunden. Zugang und Token liegen ausschließlich im Chiffrat. */
 export const pspOAuth = pgTable("psp_oauth", {
   id: text("id").primaryKey(),
@@ -5690,6 +5740,14 @@ export const pspOAuth = pgTable("psp_oauth", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Zugänge zu Zahlungsdienstleistern über ihre API (Einstellungen › Bank, #1729), eine Zeile je Verbindung. Gemeinsam für
+ * alle Anbieter mit Adapter (modules/zahlungsdienstleister/anbieter.ts); welcher es ist, sagt `provider`. Mehrere Verbindungen
+ * beim selben Anbieter gehen, jede schreibt in ihr eigenes Konto. Der Zugang (Schlüssel, Client-ID und Secret, Tokens) liegt
+ * als JSON-Objekt AES-256-GCM-verschlüsselt in ciphertext; `account_id` ist die Kennung des Kontos beim Anbieter, beim Speichern
+ * über die API ermittelt und Kennung der Quellenbindung. Eigenheiten des Anbieters (PayPal: Sandbox, Zeitzone) stehen in
+ * `config`, geprüft vom Adapter. Wird eine Verbindung entfernt, verschwindet die Zeile mit dem Abrufstand.
+ */
 export const pspConnections = pgTable(
   "psp_connections",
   {

@@ -198,13 +198,17 @@ Was an Enable Banking geht: beim Verbinden die gewählte Bank und die Rückleitu
 
 Der Server muss für Finances, Identity und Key Management `apiz.ebay.com` sowie für OAuth `api.ebay.com` auf Port 443 erreichen. In der Sandbox gelten `apiz.sandbox.ebay.com` und `api.sandbox.ebay.com`. Die Freigabe erfolgt im Browser über `auth.ebay.com` beziehungsweise `auth.sandbox.ebay.com`. Zugangsdaten trägst du in Haben ein. Die OAuth-Rückleitung verlangt eine angemeldete Inhaber-Sitzung. [Einrichtung](bank-zahlungsdienstleister.md#ebay-umsätze-über-die-api)
 
+### eBay-Kontolöschungen empfangen
+
+[Konfiguration und Verarbeitung](bank-ebay-kontoloeschungen.md), [Proxy-Vorlagen](#eingehende-ebay-webhooks).
+
 ## PayPal-Abruf
 
 Der Abruf der PayPal-Umsätze braucht auf dem Server nichts Eigenes: keine Umgebungsvariable und kein Secret für PayPal. Die Zugangsdaten verschlüsselt Haben wie alle anderen mit dem vorhandenen Schlüssel der Installation; wechselst du ihn, musst du sie neu eintragen. Client-ID und Secret der PayPal-App trägst du in Haben ein (Bank › Konto verbinden › Zahlungsdienstleister hinzufügen, siehe [PayPal-Umsätze über die API](bank-zahlungsdienstleister.md#paypal-umsätze-über-die-api)); sie liegen verschlüsselt in der Datenbank. Der Server muss `api-m.paypal.com` (Sandbox: `api-m.sandbox.paypal.com`) auf Port 443 erreichen.
 
 ## Amazon-Abruf
 
-Der Abruf der Amazon-Abrechnungen braucht auf dem Server nichts Eigenes: keine Umgebungsvariable und kein Secret. Client-ID, Client-Secret und Refresh-Token trägst du in Haben ein (Geld › Verbindungen › Amazon-Abrechnungen, siehe [Amazon-Abrechnungen über die SP-API](bank-zahlungsdienstleister.md#amazon-abrechnungen-über-die-sp-api)); sie liegen mit dem Schlüssel der Installation verschlüsselt in der Datenbank. Wechselst du den Schlüssel, musst du sie neu eintragen. Der Server muss `api.amazon.com`, `sellingpartnerapi-eu.amazon.com` und die Report-Dateien unter `*.s3.eu-west-1.amazonaws.com` bzw. `*.s3-eu-west-1.amazonaws.com` auf Port 443 erreichen.
+Der Abruf der Amazon-Abrechnungen braucht auf dem Server nichts Eigenes: keine Umgebungsvariable und kein Secret. Client-ID, Client-Secret und Refresh-Token trägst du in Haben ein (Geld › Verbindungen › Amazon-Abrechnungen, siehe [Amazon-Abrechnungen über die SP-API](bank-zahlungsdienstleister.md#amazon-abrechnungen-über-die-sp-api)); sie liegen mit dem Schlüssel der Installation verschlüsselt in der Datenbank. Wechselst du den Schlüssel, musst du sie neu eintragen. Der Server muss `api.amazon.com`, `sellingpartnerapi-eu.amazon.com` und die Report-Dateien unter `*.s3.eu-west-1.amazonaws.com` bzw. `*.s3-eu-west-1.amazonaws.com` auf Port 443 erreichen. Der automatische Abruf läuft im stündlichen Hintergrundjob von Haben; ein eigener Cron ist nicht nötig.
 
 ## Stripe-Abruf
 
@@ -237,6 +241,8 @@ FinTS-Zugang gibt es nur für Software, die bei der Deutschen Kreditwirtschaft (
     systemctl --user restart haben-app
     ```
 
+    Mit dem [Werkzeug für mehrere Instanzen](installation.md#mehrere-instanzen) setzt `neu --fints-produkt-id <Registrierungsnummer>` sie gleich beim Anlegen.
+
 3. Unter **Einstellungen › Bank** steht dann bei **Kontoabruf über FinTS** „Eingerichtet“ (die Nummer zeigt Haben nicht), unter **Bank** bietet **Konto verbinden › Bank hinzufügen** den Weg **FinTS (PIN/TAN)** an. Ablauf, TAN und Fehler stehen in [Abruf über FinTS](bank-fints.md).
 
 > [!NOTE]
@@ -249,3 +255,46 @@ Ohne `FINTS_PRODUKT_ID` bleibt FinTS aus; Enable Banking und der Dateiimport lau
 Beim Verbinden fragt Haben nach Bankleitzahl, FinTS-Adresse, Anmeldename und PIN. Die Adresse nennt die Bank, meist auf ihren Seiten zu HBCI oder FinTS oder in der Anleitung für Banking-Programme; sie beginnt mit `https://`. Eine Liste der Adressen bringt Haben nicht mit.
 
 Was an die Bank geht: Produktnummer und Version von Haben, Anmeldename und PIN und danach Abrufe von Umsätzen der Konten, über TLS direkt zur Bank. Die PIN speichert Haben verschlüsselt in der Datenbank wie das SMTP-Passwort, damit der tägliche Abruf ohne dich läuft; im Audit-Log steht sie nicht. Eine TAN speichert Haben nie. Zahlungen auslösen kann Haben über FinTS nicht.
+
+## Eingehende eBay-Webhooks
+
+Haben bleibt privat. Ein eigener öffentlicher Hostname leitet ausschließlich `/api/eingang/` zum Haben-Dienst; dort ist nur ein vollständig konfigurierter Empfänger aktiv. URL, Prüf-Token und Verarbeitung: [eBay-Kontolöschungen](bank-ebay-kontoloeschungen.md).
+
+Caddy (Dienstname `app` im gemeinsamen Docker-Netz):
+
+```caddy
+eingang.example.org {
+    @eingang path /api/eingang/*
+    handle @eingang {
+        reverse_proxy app:3000 {
+            header_up X-Forwarded-For {remote_host}
+        }
+    }
+    handle {
+        respond 404
+    }
+}
+```
+
+nginx (Zertifikat und Schlüssel durch eigene Pfade ersetzen):
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name eingang.example.org;
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+
+    location ^~ /api/eingang/ {
+        client_max_body_size 32k;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_pass http://app:3000;
+    }
+    location / {
+        return 404;
+    }
+}
+```
+
+Die Beispiele setzen einen direkt öffentlich erreichten Proxy voraus und überschreiben `X-Forwarded-For` mit der Client-Adresse. Haben berücksichtigt den Header nur von vertrauten Proxys; bei einem Proxy außerhalb der Standardnetze oder mehreren Proxys `HABEN_TRUSTED_PROXIES` passend setzen ([Vertrauensgrenze und Proxy-Ketten](installation.md#eigener-reverse-proxy)). Den Haben-Port nicht zusätzlich direkt öffentlich veröffentlichen. Nach dem Einrichten müssen `/`, `/login` und `/api/v1/` auf dem Webhook-Host 404 liefern; Challenge und signierte Testmeldung gehen ausschließlich an `/api/eingang/ebay-kontoloeschung`.
