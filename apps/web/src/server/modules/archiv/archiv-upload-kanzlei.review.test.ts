@@ -54,4 +54,24 @@ describe.skipIf(!testDatabaseUrl)("Review #2593: dieselbe Buchung in zwei Stapel
       error: `${name}: Zeile 3 ist dieselbe Buchung wie Zeile 3 in ${name} (15.01.2025, 1.190,00\u00a0€, „Beispiel GmbH“). Ist derselbe Zeitraum zweimal exportiert?`,
     });
   });
+
+  it("hält eine Generalumkehr (Storno) in einem späteren Stapel nicht für dieselbe Buchung", async () => {
+    // Januar: die Buchung. März: ihr Storno per Generalumkehr mit dem Datum des Originals und die richtige Buchung
+    const original = zeile("119,00", "4930", "1600", "9", "2801", "ER-1", "Bürobedarf");
+    const januar = { filename: "DTVF_Buchungsstapel_SV_2025_01.csv", bytes: stapel("20250101", "20250131", [original]) };
+    const maerz = {
+      filename: "DTVF_Buchungsstapel_SV_2025_03.csv",
+      bytes: stapel(
+        "20250301",
+        "20250331",
+        [`${original};1`, `${zeile("119,00", "4940", "1600", "9", "2801", "ER-1", "Bürobedarf")};0`],
+        "20260115100000000",
+        `${SPALTEN};Generalumkehr (GU)`,
+      ),
+    };
+    const ergebnis = await uploads.archiveUploads(actor, [januar, maerz], optionen);
+    expect(ergebnis.filter((r) => r.error)).toEqual([]);
+    expect((await dateien()).map((f) => f.filename)).toEqual([januar.filename, maerz.filename]);
+    expect(await buchungen()).toBe(3);
+  });
 });
