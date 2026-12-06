@@ -263,6 +263,28 @@ test("Störung beim Laden: „Erneut versuchen“ zeigt die Seiten, und die Bild
   await expect.poll(breite).toBeGreaterThan(vorher);
 });
 
+test("Störung auch beim zweiten Versuch: Der Fokus steht wieder auf „Erneut versuchen“, nicht auf der Seite", async ({ page }) => {
+  // Die ersten beiden Antworten mit den Seitenangaben scheitern, wie bei einem Prozess, der nicht startet
+  let gestoert = 0;
+  await page.route(/_serverFn/, async (route) => {
+    const antwort = await route.fetch();
+    if (gestoert >= 2 || !(await antwort.text()).includes("groessen")) return route.fulfill({ response: antwort });
+    gestoert += 1;
+    return route.fulfill({ status: 500, body: "" });
+  });
+  await oeffnen(page, RECHNUNG);
+  const erneut = page.getByRole("region", { name: "Beleg" }).getByRole("button", { name: "Erneut versuchen" });
+  await erneut.focus();
+  await page.keyboard.press("Enter");
+  // Während des Versuchs steht die Ansicht da und hat den Fokus; mit der zweiten Störung verschwindet sie unter ihm
+  await expect.poll(() => gestoert).toBe(2);
+  await expect(erneut).toBeFocused();
+  // Mit der Tastatur weiter: Der dritte Versuch gelingt, der Fokus steht in der Ansicht
+  await page.keyboard.press("Enter");
+  await geladen(seiten(page).getByRole("img", { name: "Seite 1" }));
+  await expect(seiten(page)).toBeFocused();
+});
+
 test("Bildbeleg: dasselbe Blatt mit Zoom und Drehen, ohne Seitenzahl", async ({ page }) => {
   const datei = await oeffnen(page, BON);
   const bild = seiten(page).getByRole("img", { name: `Beleg ${BON}` });
