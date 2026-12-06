@@ -30,15 +30,15 @@ Haben läuft als vier Container in einem eigenen Netz:
 | Einen Kubernetes-Cluster | Das Helm-Chart für [Kubernetes](kubernetes.md) |
 | Docker schon im Einsatz, oder nur zum Ausprobieren | [Docker Compose](#docker-compose) |
 
-Beide Wege sind für den Betrieb gedacht und gleich gehärtet. Auf einem eigenen Server empfehlen wir die Quadlets:
+Beide Wege sind für den Betrieb gedacht. Auf einem eigenen Server empfehlen wir die Quadlets:
 
 - **Rootless:** Podman läuft ohne Dienst mit root-Rechten, die Container gehören einem normalen Nutzer. Docker läuft als Dienst mit root-Rechten, und wer in der Gruppe `docker` ist, hat praktisch root. Rootless Docker gibt es auch, es ist aber eine eigene Installation; bei Podman ist es der Normalfall.
-- **systemd:** Haben ist ein gewöhnlicher Dienst, mit `systemctl --user status`, Logs in `journalctl`, Start beim Hochfahren und einem Timer für das Backup.
-- **Secrets statt Datei:** Zugangsdaten liegen als Podman Secrets vor, nicht im Klartext in einer `.env`.
-- **Firewall:** Docker mit root-Rechten öffnet veröffentlichte Ports an `ufw` und `firewalld` vorbei. Rootless Podman hält sich an die Firewall des Servers.
-- **Updates** über `podman auto-update`.
+- **systemd:** Haben ist ein gewöhnlicher Dienst, mit `systemctl --user status`, Logs in `journalctl`, Start beim Hochfahren (mit `loginctl enable-linger`, siehe [Voraussetzungen](#voraussetzungen)) und einem Timer für das Backup.
+- **Secrets statt Datei:** Zugangsdaten liegen als Podman Secrets getrennt von der Konfiguration, nicht in einer `.env`.
+- **Firewall:** Rootless Podman hält sich an die Firewall des Servers, Docker mit root-Rechten nicht (siehe [Docker Compose](#docker-compose)).
+- **Updates** über `podman auto-update`, auf Wunsch täglich per Timer (siehe [Updates](installation-backup.md#updates)).
 
-Compose ist der Weg, wo es kein Podman mit systemd gibt (NAS, Panels), und für mehrere Instanzen. Beide holen die Dateien per `curl`; das Repository musst du nicht klonen. Die `compose.yml` im Wurzelverzeichnis des Repositorys ist die [Entwicklungsumgebung](entwicklung.md#mit-docker-compose), nicht für den Betrieb.
+Compose und Quadlets holen die Dateien per `curl`; das Repository brauchst du nur für das Werkzeug für mehrere Instanzen. Die `compose.yml` im Wurzelverzeichnis des Repositorys ist die [Entwicklungsumgebung](entwicklung.md#mit-docker-compose), nicht für den Betrieb.
 
 Für den laufenden Betrieb gibt es eigene Seiten:
 
@@ -102,7 +102,7 @@ Hinter PgBouncer braucht Haben `pool_mode = session`, bei anderen Poolern den en
 ## Docker Compose
 
 > [!WARNING]
-> Docker mit root-Rechten trägt veröffentlichte Ports an Firewalls wie `ufw` vorbei ein: Sie sind von außen erreichbar, auch wenn die Firewall sie sperrt. `compose.yml` veröffentlicht nur Caddy auf 80 und 443; einen eigenen Port in `compose.override.yml` bindest du an `127.0.0.1`, etwa `127.0.0.1:3000:3000`.
+> Docker mit root-Rechten trägt veröffentlichte Ports an `ufw` vorbei ein ([Docker: Packet filtering and firewalls](https://docs.docker.com/engine/network/packet-filtering-firewalls/)): Sie sind von außen erreichbar, auch wenn die Firewall sie sperrt. `compose.yml` veröffentlicht nur Caddy auf 80 und 443; einen eigenen Port in `compose.override.yml` bindest du an `127.0.0.1`, etwa `127.0.0.1:3000:3000`.
 
 Die Downloadbefehle laden alle Vorlagen aus dem letzten veröffentlichten Release. Die Standardkonfiguration verwendet den Image-Tag `latest`. Während einer Veröffentlichung können die Images nacheinander verfügbar werden. Für eine feste Version `x.y.z` setzt du für die Vorlagen `TAG=vx.y.z`, bevor du `RAW` bildest. In `compose.override.yml` setzt du die Image-Tags von `app`, `db`, `backup` und `restore` ebenfalls auf `x.y.z`.
 
@@ -164,7 +164,7 @@ curl -fLO "https://raw.githubusercontent.com/Speicherstadt/haben/$TAG/deploy/com
 
 ## Podman Quadlets
 
-Die Quadlets betreiben Haben rootless unter systemd: Zugangsdaten als Podman Secrets, ein täglicher Backup-Timer mit restic und Updates über `podman auto-update`.
+Warum Quadlets auf einem eigenen Server: [Welcher Weg passt?](#welcher-weg-passt)
 
 ### Dateien ablegen
 
