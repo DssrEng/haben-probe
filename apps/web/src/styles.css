@@ -515,7 +515,7 @@ code { overflow-wrap: anywhere; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-h); padding: 0 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: var(--shadow-xs); transition: background-color var(--fade), border-color var(--fade), color var(--fade), box-shadow var(--fade); }
 /* Beim Überfahren färbt sich die Fläche, nicht nur der Rahmen */
-.btn:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) { color: var(--ink); background: var(--hover); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-fg); }
 /* Nebenaktionen in Werkzeugleisten (Blättern, Vorschau): ohne Rahmen, Fläche erst beim Überfahren */
@@ -718,8 +718,9 @@ html:has(.option-sheet[open]) body { padding-right: var(--page-scrollbar, 0px); 
 .btn-destructive:hover:not(:disabled) { background: color-mix(in srgb, var(--danger-ink) 85%, var(--ink)); border-color: color-mix(in srgb, var(--danger-ink) 85%, var(--ink)); color: var(--surface); }
 /* Klein: in Bannern, Tabellenzeilen und Trefferkarten */
 .btn-sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
-/* Gesperrt: Die Hover-Regeln oben gelten nur für :not(:disabled); Zeiger-Ereignisse bleiben, damit ein title den Grund nennen kann */
-.btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+/* Gesperrt: Die Hover-Regeln oben gelten nur für :not(:disabled); Zeiger-Ereignisse bleiben, damit ein title den Grund nennen kann.
+   aria-disabled statt disabled, wo der Knopf den Fokus behalten muss (Zoom der Seitenansicht) */
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 
 .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); }
 .field input { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
@@ -1957,9 +1958,13 @@ fieldset.card > legend + * { clear: both; }
 .seiten-werkzeuge { flex-shrink: 0; display: flex; align-items: center; gap: 4px; margin-left: auto; }
 /* Feste Breite: „100 %“ und „75 %“ verschieben die Knöpfe daneben nicht */
 .seiten-zoom { min-width: 56px; padding-inline: 4px; justify-content: center; font-variant-numeric: tabular-nums; }
+/* Bei 100 % gibt es nichts einzupassen; die Zahl bleibt die einzige Anzeige der Stufe und deshalb in voller Farbe */
+.seiten-zoom[aria-disabled="true"] { opacity: 1; cursor: default; }
 /* Bezug für offsetTop der Seiten (aktuelle Seite) und Rahmen des IntersectionObserver */
 .seiten-rollen { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px; }
 .seiten-rollen:focus-visible { outline-offset: -2px; }
+/* Im Dialog oder Blatt reicht die Ansicht das Rollen an ihrem Ende nicht weiter (DESIGN.md, Blätter am Handy) */
+:is(.preview-dialog-body, .dokument-fenster) > .seitenansicht .seiten-rollen { overscroll-behavior: contain; }
 /* Abstand wie zwischen den Blättern der Rechnungsvorschau (.sheet): Enger fiele der Schatten einer Seite auf die davor */
 .seiten-stapel { display: flex; flex-direction: column; gap: 28px; margin-inline: auto; }
 /* Papier bleibt in jedem Theme weiß; hell auch für die Systemfarbe der Markierung */
@@ -1972,10 +1977,13 @@ fieldset.card > legend + * { clear: both; }
 .seite-fliessend > .seite-blatt > img { height: auto; }
 .seite-hinweis { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 160px; margin: 0; padding: 16px; text-align: center; color: #5b6b63; font-size: 14px; }
 /* Die Wörter liegen unsichtbar über dem Seitenbild (Textebene aus @speicherstadt/pdf); markiert bleibt die Schrift des Bildes
-   lesbar. Systemfarbe statt --accent: Der Akzent mancher Farbe ist im dunklen Modus fast weiß, das Papier auch */
-.pdf-text-layer ::selection { color: transparent; background: color-mix(in srgb, SelectedItem 30%, transparent); }
+   lesbar. Ein festes Blau wie in pdf.js (web/text_layer_builder.css), weder --accent noch die Systemfarbe: Der Akzent mancher
+   Farbe ist im dunklen Modus fast weiß wie das Papier, und macOS liefert SelectedItem schon so blass, dass davon nichts bleibt */
+.pdf-text-layer ::selection { color: transparent; background: rgb(0 0 255 / 0.25); }
 .seiten-mehr { margin: 0; text-align: center; }
 .seiten-ersatz > p { margin: 0; }
+/* Die Spalte ist schon die Karte: Eine Meldung statt der Ansicht steht darin ohne eigenen Rahmen (DESIGN.md, Karten) */
+.preview-pane-file > .card { border: 0; border-radius: 0; box-shadow: none; }
 /* In der schmalen Spalte (300 px neben dem Formular) nur das Symbol und „1 / 2“; der Text bleibt der Name von Link und Stand */
 @container (max-width: 400px) {
   :is(.seiten-knopftext, .seiten-stand-lang) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

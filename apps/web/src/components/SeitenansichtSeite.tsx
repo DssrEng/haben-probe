@@ -1,6 +1,6 @@
 import { createTextLayer, type Word } from "@speicherstadt/pdf/text-layer";
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { BILDBREITEN, bildquellen, type Drehung, liegtQuer, type Seitengroesse, seitenverhaeltnis } from "../lib/belegseiten.ts";
+import { BILDBREITEN, bildquellen, type Drehung, geklicktesWort, liegtQuer, type Seitengroesse, seitenverhaeltnis } from "../lib/belegseiten.ts";
 import { getBelegSeitentext } from "../server/functions/belegseiten.ts";
 
 /** Klick auf ein Wort der Textebene: das Wort mit seiner Lage auf der Seite in Punkt, und die Seite (ab 1) */
@@ -15,19 +15,22 @@ export interface Seitenrahmen {
   breite: number | null;
 }
 
-/** Wird einmal wahr: sobald das Element bis auf eine Höhe des Rollbereichs herangekommen ist */
-function useNah(element: RefObject<HTMLElement | null>, rollen: RefObject<HTMLElement | null>): boolean {
-  const [nah, setNah] = useState(false);
+/** `nah`: Das Element ist bis auf eine Höhe des Rollbereichs herangekommen. `war`: Es war das schon einmal */
+function useNah(element: RefObject<HTMLElement | null>, rollen: RefObject<HTMLElement | null>): { nah: boolean; war: boolean } {
+  const [stand, setStand] = useState({ nah: false, war: false });
   useEffect(() => {
-    if (nah || !element.current) return;
-    const beobachter = new IntersectionObserver((eintraege) => eintraege.some((e) => e.isIntersecting) && setNah(true), {
-      root: rollen.current,
-      rootMargin: "100% 0px",
-    });
+    if (!element.current) return;
+    const beobachter = new IntersectionObserver(
+      (eintraege) => {
+        const nah = eintraege.at(-1)!.isIntersecting;
+        setStand((bisher) => (bisher.nah === nah ? bisher : { nah, war: bisher.war || nah }));
+      },
+      { root: rollen.current, rootMargin: "100% 0px" },
+    );
     beobachter.observe(element.current);
     return () => beobachter.disconnect();
-  }, [nah, element, rollen]);
-  return nah;
+  }, [element, rollen]);
+  return stand;
 }
 
 /**
@@ -89,9 +92,8 @@ function useTextebene(blatt: RefObject<HTMLDivElement | null>, belegId: string, 
         if (!gilt || !text || text.lines.length === 0 || !blatt.current) return;
         const schicht = createTextLayer(text);
         schicht.element.addEventListener("click", (ereignis) => {
-          const wort = schicht.wordAt(ereignis.target);
-          // Wer gerade markiert hat, wollte nicht klicken
-          if (wort && window.getSelection()?.isCollapsed !== false) rueckruf.current?.(wort, nr);
+          const wort = geklicktesWort(schicht.wordAt(ereignis.target), window.getSelection());
+          if (wort) rueckruf.current?.(wort, nr);
         });
         ebene = schicht.element;
         blatt.current.append(ebene);
@@ -122,22 +124,26 @@ export function PdfSeite({
 }) {
   const aussen = useRef<HTMLDivElement>(null);
   const blatt = useRef<HTMLDivElement>(null);
-  const nah = useNah(aussen, rahmen.rollen);
+  const { nah, war } = useNah(aussen, rahmen.rollen);
   const [fehler, setFehler] = useState(false);
-  useTextebene(blatt, belegId, nr, nah && !fehler, onWort);
+  useTextebene(blatt, belegId, nr, war && !fehler, onWort);
   // Quer ist das Blatt so breit wie die Fläche hoch; der Browser wählt danach die Bildbreite
-  const breite = (rahmen.breite ?? BILDBREITEN[0]) * (liegtQuer(rahmen.drehung) ? groesse.breite / groesse.hoehe : 1);
+  const breite = Math.max(1, Math.round((rahmen.breite ?? BILDBREITEN[0]) * (liegtQuer(rahmen.drehung) ? groesse.breite / groesse.hoehe : 1)));
+  // Zoom und Fenster folgt das Bild nur in der Nähe des Sichtbaren: Sonst lüde ein Zoomschritt jede schon gezeigte Seite
+  // eines langen PDF neu, und die sichtbaren warteten dahinter
+  const [bildbreite, setBildbreite] = useState(breite);
+  if (nah && bildbreite !== breite) setBildbreite(breite);
   return (
     // Der Hinweis steht aufrecht, auch wenn die Ansicht gedreht ist
     <Blatt nr={nr} groesse={groesse} drehung={fehler ? 0 : rahmen.drehung} aussen={aussen} blatt={blatt}>
       {fehler ? (
         <p className="seite-hinweis">Seite {nr} lässt sich nicht darstellen.</p>
       ) : (
-        nah && (
+        war && (
           <img
             src={`/api/belegseite/${belegId}/${nr}?breite=${BILDBREITEN[1]}`}
             srcSet={bildquellen(belegId, nr)}
-            sizes={`${Math.max(1, Math.round(breite))}px`}
+            sizes={`${bildbreite}px`}
             alt={`Seite ${nr}`}
             decoding="async"
             draggable={false}

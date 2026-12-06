@@ -1,5 +1,15 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { aktuelleSeite, type Drehung, SEITEN_MELDUNG, type SeitenAngaben, seitenStand, weiterGedreht, zoomStufe, zoomText } from "../lib/belegseiten.ts";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  aktuelleSeite,
+  type Drehung,
+  SEITEN_MELDUNG,
+  type SeitenAngaben,
+  type SeitenGrund,
+  seitenStand,
+  weiterGedreht,
+  zoomStufe,
+  zoomText,
+} from "../lib/belegseiten.ts";
 import { getBelegSeiten } from "../server/functions/belegseiten.ts";
 import { Icon } from "./Icon.tsx";
 import { BildSeite, PdfSeite, type Seitenrahmen, type WortKlick } from "./SeitenansichtSeite.tsx";
@@ -29,47 +39,62 @@ function useSeitenAngaben(quelle: Seitenquelle, versuch: number): SeitenAngaben 
   return stand?.schluessel === schluessel ? stand.angaben : null;
 }
 
-/** Breite des Rollbereichs ohne seinen Innenabstand, in CSS-Pixeln; null vor der ersten Messung */
-function useInnenbreite(rollen: RefObject<HTMLElement | null>): number | null {
-  const [breite, setBreite] = useState<number | null>(null);
+/**
+ * Der Rollbereich und seine Breite ohne Innenabstand, in CSS-Pixeln (null vor der ersten Messung). Gemessen wird das
+ * Element, das gerade im Dokument steht: Nach der Karte „Erneut versuchen“ ist es ein neues.
+ */
+function useRollbereich(): { rollen: RefObject<HTMLDivElement | null>; setzen: (element: HTMLDivElement | null) => void; innenbreite: number | null } {
+  const rollen = useRef<HTMLDivElement | null>(null);
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const [innenbreite, setInnenbreite] = useState<number | null>(null);
+  const setzen = useCallback((neu: HTMLDivElement | null) => {
+    rollen.current = neu;
+    setElement(neu);
+  }, []);
   useEffect(() => {
-    const element = rollen.current;
     if (!element) return;
     const messen = () => {
+      // Ausgehängt hat das Element keinen Stil mehr: Die Breite wäre keine Zahl, und der Browser lüde jedes Bild in voller Fensterbreite
+      if (!element.isConnected) return;
       const stil = getComputedStyle(element);
-      setBreite(element.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight));
+      setInnenbreite(element.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight));
     };
     const beobachter = new ResizeObserver(messen);
     beobachter.observe(element);
     return () => beobachter.disconnect();
-  }, [rollen]);
-  return breite;
+  }, [element]);
+  return { rollen, setzen, innenbreite };
 }
 
 /**
  * Zoom und Drehung der Ansicht. Beim Wechsel bleibt die Mitte des Sichtbaren stehen: Die Stelle wird vorher als Anteil
- * des Inhalts gemerkt und danach wieder angefahren.
+ * des Inhalts gemerkt und danach wieder angefahren. Steht die Ansicht am Anfang, bleibt sie dort: Wer von da vergrößert,
+ * will den Kopf des Belegs lesen.
  */
 function useAnsicht(rollen: RefObject<HTMLElement | null>) {
   const [zoom, setZoom] = useState(1);
   const [drehung, setDrehung] = useState<Drehung>(0);
-  const stelle = useRef<{ x: number; y: number } | null>(null);
+  const stelle = useRef<{ x: number; y: number | null } | null>(null);
   const merken = () => {
     const el = rollen.current;
-    if (el) stelle.current = { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight };
+    if (!el) return;
+    const y = el.scrollTop === 0 ? null : (el.scrollTop + el.clientHeight / 2) / el.scrollHeight;
+    stelle.current = { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y };
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: läuft nach jedem Wechsel von Zoom oder Drehung, gelesen werden sie nicht
   useLayoutEffect(() => {
     const el = rollen.current;
     if (!el || !stelle.current) return;
     el.scrollLeft = stelle.current.x * el.scrollWidth - el.clientWidth / 2;
-    el.scrollTop = stelle.current.y * el.scrollHeight - el.clientHeight / 2;
+    if (stelle.current.y !== null) el.scrollTop = stelle.current.y * el.scrollHeight - el.clientHeight / 2;
     stelle.current = null;
   }, [zoom, drehung]);
   return {
     zoom,
     drehung,
+    /** Auf die Stufe, die schon gilt, geschieht nichts: So bleibt der Knopf am Ende der Stufen ohne Wirkung */
     zoomen: (auf: number) => {
+      if (auf === zoom) return;
       merken();
       setZoom(auf);
     },
@@ -82,7 +107,9 @@ function useAnsicht(rollen: RefObject<HTMLElement | null>) {
 
 /**
  * `stand`: aktuelle Seite und Seitenzahl eines PDF; ein Bild hat keine. Die Knöpfe heißen „Heranzoomen“ und
- * „Herauszoomen“: „Vergrößern“ heißt über dem Beleg schon der Knopf, der ihn im Blatt öffnet.
+ * „Herauszoomen“: „Vergrößern“ heißt über dem Beleg schon der Knopf, der ihn im Blatt öffnet. Am Ende der Stufen sind
+ * sie `aria-disabled`, nicht `disabled`: Einem gesperrten Knopf nimmt der Browser den Fokus, und wer mit der Tastatur
+ * bis ans Ende zoomt, stünde danach auf der Seite, wo Esc und die Pfeile den Beleg verlassen.
  */
 function Leiste({ stand, ansicht, oeffnen }: { stand: { aktuell: number; seiten: number } | null; ansicht: ReturnType<typeof useAnsicht>; oeffnen: string }) {
   const { zoom } = ansicht;
@@ -104,7 +131,7 @@ function Leiste({ stand, ansicht, oeffnen }: { stand: { aktuell: number; seiten:
           type="button"
           className="btn btn-sm btn-ghost btn-icon"
           aria-label="Herauszoomen"
-          disabled={kleiner === zoom}
+          aria-disabled={kleiner === zoom}
           onClick={() => ansicht.zoomen(kleiner)}
         >
           <Icon name="minus" size={16} />
@@ -114,7 +141,7 @@ function Leiste({ stand, ansicht, oeffnen }: { stand: { aktuell: number; seiten:
           className="btn btn-sm btn-ghost seiten-zoom"
           aria-label={`${zoomText(zoom)}, auf Breite einpassen`}
           title="Auf Breite einpassen"
-          disabled={zoom === 1}
+          aria-disabled={zoom === 1}
           onClick={() => ansicht.zoomen(1)}
         >
           {zoomText(zoom)}
@@ -123,7 +150,7 @@ function Leiste({ stand, ansicht, oeffnen }: { stand: { aktuell: number; seiten:
           type="button"
           className="btn btn-sm btn-ghost btn-icon"
           aria-label="Heranzoomen"
-          disabled={groesser === zoom}
+          aria-disabled={groesser === zoom}
           onClick={() => ansicht.zoomen(groesser)}
         >
           <Icon name="plus" size={16} />
@@ -146,12 +173,45 @@ function Leiste({ stand, ansicht, oeffnen }: { stand: { aktuell: number; seiten:
   );
 }
 
+/** Statt der Ansicht, wenn sich das PDF nicht lesen lässt: der Grund und der Weg zur Datei, bei einer Störung ein neuer Versuch */
+function Ersatz({
+  grund,
+  oeffnen,
+  erneut,
+  onErneut,
+}: {
+  grund: SeitenGrund;
+  oeffnen: string;
+  erneut: RefObject<HTMLButtonElement | null>;
+  onErneut: () => void;
+}) {
+  return (
+    <section className="card seiten-ersatz">
+      <p className="muted" role="status">
+        {SEITEN_MELDUNG[grund]}
+      </p>
+      <div className="actions">
+        {grund === "stoerung" && (
+          <button ref={erneut} type="button" className="btn" onClick={onErneut}>
+            Erneut versuchen
+          </button>
+        )}
+        <a className="btn" href={oeffnen} target="_blank" rel="noreferrer">
+          <Icon name="external" size={16} />
+          Datei öffnen
+        </a>
+      </div>
+    </section>
+  );
+}
+
 /**
  * Vorschau eines Belegs im Stil von Haben statt der PDF-Anzeige des Browsers (#2155): die Seiten als Blätter, darüber
  * eine Leiste mit Seite, Zoom, Drehen und „Öffnen“ (das Original im eigenen Tab). Die Seiten eines PDF kommen als Bild
  * vom Server, darüber liegt unsichtbar ihr Text: Er lässt sich markieren und kopieren, und `onWort` meldet ein
  * angeklicktes Wort mit seiner Lage. Ein Bildbeleg sieht genauso aus, ohne Text. Drehen und Zoom ändern nur die Ansicht.
- * Eine eigene Landmarke ist sie nicht: Sie steht im Bereich „Beleg“ oder in einem Dialog, die ihren Namen schon tragen.
+ * Um Leiste und Seiten liegt kein eigener Bereich: Die Ansicht steht im Bereich „Beleg“ oder in einem Dialog. Nur der
+ * rollende Teil ist einer mit Namen, weil er den Fokus annimmt (DESIGN.md, „Seitenansicht des Belegs“).
  */
 export function Seitenansicht({
   quelle,
@@ -163,32 +223,24 @@ export function Seitenansicht({
   oeffnen: string;
   onWort?: WortKlick;
 }) {
-  const rollen = useRef<HTMLDivElement>(null);
+  const { rollen, setzen, innenbreite } = useRollbereich();
   const [versuch, setVersuch] = useState(0);
   const angaben = useSeitenAngaben(quelle, versuch);
   const ansicht = useAnsicht(rollen);
-  const innenbreite = useInnenbreite(rollen);
   const [aktuell, setAktuell] = useState(1);
   const rahmen: Seitenrahmen = { rollen, drehung: ansicht.drehung, breite: innenbreite === null ? null : innenbreite * ansicht.zoom };
+  const gescheitert = quelle.art === "pdf" && angaben && !angaben.ok ? angaben.grund : null;
+  // „Erneut versuchen“ verschwindet unter dem Fokus: Er geht auf das, was an seiner Stelle steht, die Ansicht oder nach
+  // einer zweiten Störung wieder der Knopf. Sonst stünde er auf der Seite, wo Esc und die Pfeile den Beleg verlassen
+  const erneut = useRef<HTMLButtonElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: läuft, wenn nach einem Versuch Ansicht und Karte wechseln; gelesen wird `gescheitert` nicht
+  useEffect(() => {
+    // Nur ein verlorener Fokus: Wer inzwischen im Formular steht, bleibt dort
+    const verloren = !document.activeElement?.isConnected || document.activeElement === document.body;
+    if (versuch > 0 && verloren) (rollen.current ?? erneut.current)?.focus();
+  }, [versuch, gescheitert, rollen]);
 
-  if (quelle.art === "pdf" && angaben && !angaben.ok) {
-    return (
-      <section className="card seiten-ersatz">
-        <p className="muted">{SEITEN_MELDUNG[angaben.grund]}</p>
-        <div className="actions">
-          {angaben.grund === "stoerung" && (
-            <button type="button" className="btn" onClick={() => setVersuch((n) => n + 1)}>
-              Erneut versuchen
-            </button>
-          )}
-          <a className="btn" href={oeffnen} target="_blank" rel="noreferrer">
-            <Icon name="external" size={16} />
-            Datei öffnen
-          </a>
-        </div>
-      </section>
-    );
-  }
+  if (gescheitert) return <Ersatz grund={gescheitert} oeffnen={oeffnen} erneut={erneut} onErneut={() => setVersuch((n) => n + 1)} />;
 
   const seiten = quelle.art === "pdf" && angaben?.ok ? angaben : null;
   const aktuelleMessen = () => {
@@ -200,8 +252,16 @@ export function Seitenansicht({
   return (
     <div className="seitenansicht">
       <Leiste stand={seiten ? { aktuell: Math.min(aktuell, seiten.groessen.length), seiten: seiten.seiten } : null} ansicht={ansicht} oeffnen={oeffnen} />
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Der Bereich rollt und nimmt dafür den Fokus an (WCAG 2.1.1), wie SheetScroll */}
-      <div ref={rollen} className="seiten-rollen" tabIndex={0} role="region" aria-label="Seitenansicht" onScroll={aktuelleMessen}>
+      <div
+        ref={setzen}
+        className="seiten-rollen"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: Der Bereich rollt und nimmt dafür den Fokus an (WCAG 2.1.1), wie SheetScroll
+        tabIndex={0}
+        role="region"
+        aria-label="Seitenansicht"
+        aria-busy={quelle.art === "pdf" && !seiten}
+        onScroll={aktuelleMessen}
+      >
         <div className="seiten-stapel" style={{ width: `${ansicht.zoom * 100}%` }}>
           {quelle.art === "bild" && <BildSeite src={quelle.src} alt={quelle.alt} rahmen={rahmen} />}
           {quelle.art === "pdf" && !seiten && (

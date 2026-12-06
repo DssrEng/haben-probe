@@ -70,3 +70,6 @@ export function aktuelleSeite(oben: readonly number[], rollen: number, hoehe: nu
 
 /** „Seite 2 von 12“; ein Bild hat keine Seiten */
 export const seitenStand = (aktuell: number, seiten: number): string => `Seite ${aktuell} von ${seiten}`;
+
+/** Das Wort, das ein Klick in die Textebene meint: keines, wenn dabei Text markiert wurde. Wer markiert, wollte nicht klicken */
+export const geklicktesWort = <W>(wort: W | null, auswahl: { isCollapsed: boolean } | null): W | null => (auswahl?.isCollapsed === false ? null : wort);
