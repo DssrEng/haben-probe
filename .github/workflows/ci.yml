@@ -84,7 +84,7 @@ jobs:
             echo "bild=$bild" >> "$GITHUB_OUTPUT"
             if grep -Eq "^apps/firmenportal/|^apps/web/src/routes/(sso|login|setup|oauth|einladung)(/|\.)|^apps/web/src/routes/api/(auth|kennzeichen)(/|\.)|^apps/web/src/routes/_app\.tsx$|^apps/web/src/routes/_app/einstellungen\.tsx$|^apps/web/src/server/(auth|oidc|sso|anmeldung|rollen|env\.ts$|middleware\.ts$)|^apps/web/src/server/functions/(setup|zugang)\.ts$|^apps/web/src/server/db/(auth-schema|local-owner|sso-)|^apps/web/src/components/(Sso|FirmaWechsler)|^apps/web/src/lib/sso-|^apps/web/src/start\.ts$|^apps/web/e2e/(sso-|oidc-|durchlaeufe\.ts$)|^apps/web/playwright\.sso-only\.config\.ts$|^packages/core/src/firmen\.ts$|$always" <<< "$changed"; then sso=true; else sso=false; fi
             echo "sso=$sso" >> "$GITHUB_OUTPUT"
-            if grep -Eq "^apps/web/src/components/(OptionSheet|OptionList|SheetGrip|Combobox|Select)|^apps/web/src/lib/(use-swipe-to-close|sheet-inset|use-top-layer)|^apps/web/src/styles\.css$|^apps/web/e2e/(auswahl-blatt\.spec\.ts|durchlaeufe\.ts)$|^apps/web/playwright\.config\.ts$|$always" <<< "$changed"; then webkit=true; else webkit=false; fi
+            if grep -Eq "^apps/web/src/components/(OptionSheet|OptionList|SheetGrip|Combobox|Select)|^apps/web/src/lib/(use-swipe-to-close|sheet-inset|use-top-layer)|^apps/web/src/styles\.css$|^apps/web/e2e/(auswahl-blatt\.spec\.ts|durchlaeufe\.ts|abzug(\.setup)?\.ts)$|^apps/web/playwright\.config\.ts$|$always" <<< "$changed"; then webkit=true; else webkit=false; fi
             echo "webkit=$webkit" >> "$GITHUB_OUTPUT"
           fi
         # Als Umgebung statt ${{ }} im Skript, damit scripts/ci/doku-filter.test.ts den Block unverändert ausführen kann
@@ -225,9 +225,96 @@ jobs:
             echo "::notice::$image fehlt, E2E ohne CI-Image"
           fi
 
-  # Sechs feste Kern-Teile parallel: welche Projekte in welchem Teil laufen, steht in apps/web/e2e/durchlaeufe.ts
-  # (TEILE); jeder Teil startet nur seine Server. Gebaut wird in jedem Teil, das läuft parallel und braucht kein
-  # Artefakt dazwischen. SSO (e2e-sso) und WebKit (e2e-webkit) laufen als eigene Jobs mit Pfadfilter im PR.
+  # Einmaliger Vorlauf: baut die App, spielt app.spec.ts einmal durch, sichert den Abzug samt Build-Artefakt und
+  # nutzt die drei übrigen Worker parallel für kurze unabhängige Durchläufe (e2e/durchlaeufe.ts, TEILE.vorlauf).
+  e2e-vorlauf:
+    needs: [changes, ci-image]
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    container: ${{ needs.ci-image.outputs.image }}
+    env:
+      DB_HOST: ${{ needs.ci-image.outputs.image != '' && 'postgres' || 'localhost' }}
+      CI_IMAGE: ${{ needs.ci-image.outputs.image }}
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: haben
+          POSTGRES_PASSWORD: haben
+          POSTGRES_DB: haben_e2e
+          POSTGRES_INITDB_ARGS: "--set=max_connections=400"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U haben -d haben_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - if: env.CI_IMAGE == ''
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - if: env.CI_IMAGE == ''
+        run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-wiederholen >/dev/null
+      - id: playwright
+        if: env.CI_IMAGE == ''
+        working-directory: apps/web
+        run: echo "version=$(bun --bun playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        if: env.CI_IMAGE == ''
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium
+      - if: env.CI_IMAGE == '' && steps.browsers.outputs.cache-hit != 'true'
+        working-directory: apps/web
+        run: bun --bun playwright install --with-deps chromium
+      - if: env.CI_IMAGE == '' && steps.browsers.outputs.cache-hit == 'true'
+        working-directory: apps/web
+        run: bun --bun playwright install-deps chromium
+      - name: PostgreSQL ohne fsync
+        env:
+          PGPASSWORD: haben
+        run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+      - if: env.CI_IMAGE == ''
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
+      - run: bun run build
+      - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Ende-zu-Ende-Tests, Teil vorlauf
+        run: bun run e2e
+        env:
+          E2E_TEIL: vorlauf
+          E2E_ABZUG_EXPORT: "1"
+          E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
+          E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
+          E2E_SERVER_COMMAND: bun .output/server/index.mjs
+      - name: Dauer des Teils
+        if: always() && env.E2E_START != ''
+        run: |
+          dauer=$(( $(date +%s) - E2E_START ))
+          echo "E2E-Teil vorlauf: $((dauer / 60)):$(printf %02d $((dauer % 60))) min" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$dauer" -gt 270 ]; then echo "::warning::E2E-Teil vorlauf brauchte ${dauer} s, Budget 300 s"; fi
+      # Build (.output) und Abzug (.e2e-abzug/ablauf) für e2e-mit-daten und e2e-webkit: spart zweiten Build und app.spec.ts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-abzug
+          path: |
+            apps/web/.output
+            apps/web/.e2e-abzug/ablauf
+          include-hidden-files: true
+          retention-days: 1
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-bericht-teil-vorlauf
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: ignore
+
+  # Vier unabhängige E2E-Teile parallel zum Vorlauf: belege-steuern, rechnungen, gmbh und importe (e2e/durchlaeufe.ts)
   e2e-teil:
     needs: [changes, ci-image]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
@@ -241,7 +328,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [belege-steuern, rechnungen, ablauf, ablauf-2, gmbh, importe]
+        teil: [belege-steuern, rechnungen, gmbh, importe]
     services:
       postgres:
         image: postgres:19
@@ -306,6 +393,91 @@ jobs:
           # Der gebaute Server statt des Entwicklungsservers
           E2E_SERVER_COMMAND: bun .output/server/index.mjs
       # Budget je Teil 5 Minuten (docs/entwicklung.md, Tests): ab 4:30 eine Warnung, kein Fehlschlag
+      - name: Dauer des Teils
+        if: always() && env.E2E_START != ''
+        run: |
+          dauer=$(( $(date +%s) - E2E_START ))
+          echo "E2E-Teil ${{ matrix.teil }}: $((dauer / 60)):$(printf %02d $((dauer % 60))) min" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$dauer" -gt 270 ]; then echo "::warning::E2E-Teil ${{ matrix.teil }} brauchte ${dauer} s, Budget 300 s"; fi
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-bericht-teil-${{ matrix.teil }}
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: ignore
+
+  # Drei balancierte mit-daten-Teile nach e2e-vorlauf: nutzen Build (.output) und Abzug (E2E_ABZUG=1) ohne neuen Build und ohne app.spec.ts
+  e2e-mit-daten:
+    needs: [changes, ci-image, e2e-vorlauf]
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    container: ${{ needs.ci-image.outputs.image }}
+    env:
+      DB_HOST: ${{ needs.ci-image.outputs.image != '' && 'postgres' || 'localhost' }}
+      CI_IMAGE: ${{ needs.ci-image.outputs.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [mit-daten, mit-daten-2, mit-daten-3]
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: haben
+          POSTGRES_PASSWORD: haben
+          POSTGRES_DB: haben_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U haben -d haben_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - if: env.CI_IMAGE == ''
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - if: env.CI_IMAGE == ''
+        run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-wiederholen >/dev/null
+      - id: playwright
+        if: env.CI_IMAGE == ''
+        working-directory: apps/web
+        run: echo "version=$(bun --bun playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        if: env.CI_IMAGE == ''
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium
+      - if: env.CI_IMAGE == '' && steps.browsers.outputs.cache-hit != 'true'
+        working-directory: apps/web
+        run: bun --bun playwright install --with-deps chromium
+      - if: env.CI_IMAGE == '' && steps.browsers.outputs.cache-hit == 'true'
+        working-directory: apps/web
+        run: bun --bun playwright install-deps chromium
+      - name: PostgreSQL ohne fsync
+        env:
+          PGPASSWORD: haben
+        run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+      - if: env.CI_IMAGE == ''
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
+      - uses: actions/download-artifact@v8
+        with:
+          name: e2e-abzug
+          path: apps/web
+      - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Ende-zu-Ende-Tests, Teil ${{ matrix.teil }}
+        run: bun run e2e
+        env:
+          E2E_TEIL: ${{ matrix.teil }}
+          E2E_ABZUG: "1"
+          E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
+          E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
+          E2E_SERVER_COMMAND: bun .output/server/index.mjs
       - name: Dauer des Teils
         if: always() && env.E2E_START != ''
         run: |
@@ -397,9 +569,9 @@ jobs:
           if-no-files-found: ignore
 
   # Auswahlblatt am iPhone (WebKit): im Pull Request nur bei Änderungen an OptionSheet, styles.css oder der Spec;
-  # nachts und vor jedem Release läuft es zusätzlich in ci-voll.yml
+  # nutzt Build und Abzug aus e2e-vorlauf (E2E_ABZUG=1). Nachts und vor jedem Release läuft es zusätzlich in ci-voll.yml
   e2e-webkit:
-    needs: [changes, ci-image]
+    needs: [changes, ci-image, e2e-vorlauf]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && needs.changes.outputs.webkit != 'false' }}
     runs-on: ubuntu-latest
     container: ${{ needs.ci-image.outputs.image }}
@@ -450,12 +622,16 @@ jobs:
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - if: env.CI_IMAGE == ''
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
-      - run: bun run build
+      - uses: actions/download-artifact@v8
+        with:
+          name: e2e-abzug
+          path: apps/web
       - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
       - name: Ende-zu-Ende-Tests, Teil handy-webkit
         run: bun run e2e
         env:
           E2E_TEIL: handy-webkit
+          E2E_ABZUG: "1"
           E2E_DATABASE_URL: postgres://haben:haben@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
           E2E_SERVER_COMMAND: bun .output/server/index.mjs
@@ -477,10 +653,12 @@ jobs:
   # Ein Ergebnis für die Regeln auf main (geforderter Check „e2e“), egal in wie viele Teile die Tests zerfallen
   e2e:
     if: ${{ always() && (github.event_name != 'push' || !cancelled()) && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
-    needs: [changes, e2e-teil, e2e-sso, e2e-webkit]
+    needs: [changes, e2e-vorlauf, e2e-teil, e2e-mit-daten, e2e-sso, e2e-webkit]
     runs-on: ubuntu-latest
     steps:
+      - run: test "${{ needs.e2e-vorlauf.result }}" = success
       - run: test "${{ needs.e2e-teil.result }}" = success
+      - run: test "${{ needs.e2e-mit-daten.result }}" = success
       - run: test "${{ needs.e2e-sso.result }}" = success -o "${{ needs.e2e-sso.result }}" = skipped
       - run: test "${{ needs.e2e-webkit.result }}" = success -o "${{ needs.e2e-webkit.result }}" = skipped
 

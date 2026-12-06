@@ -95,54 +95,54 @@ async function routes(page: Page): Promise<[string, string | null][]> {
   ];
 }
 
-/** Zwei Hälften je Gerät, damit sich die Seiten auf die Worker verteilen */
-const HALVES = [0, 1] as const;
+/** Vier Teile, damit sich alle Seiten gleichmäßig auf die 4 Worker verteilen; jede Route wird einmal geladen (Desktop → Handy) */
+const TEILE_COUNT = 4;
+const DESKTOP = { width: 1440, height: 900 };
+const MOBIL = { width: 390, height: 844 };
 
-for (const [device, viewport] of [
-  ["desktop", { width: 1440, height: 900 }],
-  ["mobil", { width: 390, height: 844 }],
-] as const) {
-  for (const half of HALVES) {
-    test(`Alle Seiten laden (${device}, Teil ${half + 1})`, async ({ page }) => {
-      await page.setViewportSize(viewport);
-      await fakeEigeneSeite(page);
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      const all = await routes(page);
-      const middle = Math.ceil(all.length / 2);
-      for (const [index, [, path]] of all.entries()) {
-        if (!path || index < middle !== (half === 0)) continue;
-        const response = await page.goto(path);
-        expect(response?.status(), `${path} lädt`).toBeLessThan(400);
-        // Erst nach der Hydrierung läuft der Client-Code; sonst entgingen späte Fehler im Browser (pageerror)
-        await warteAufHydrierung(page);
-        await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift`).toBeVisible();
-        // Kein waagrechtes Scrollen der ganzen Seite und keine abgeschnittenen Kopf-Aktionen auf dem Handy (#1790)
-        if (device === "mobil") {
-          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-          expect.soft(overflow, `${path} ist nicht breiter als das Handy`).toBeLessThanOrEqual(1);
-          const kopfUeberlauf = await page.evaluate(() => {
-            const act = document.querySelector(".page-head .actions");
-            if (!act || getComputedStyle(act).display === "none") return 0;
-            return act.scrollWidth - act.clientWidth;
-          });
-          expect.soft(kopfUeberlauf, `${path}: Aktionen im Seitenkopf ragen nicht aus dem Bild`).toBeLessThanOrEqual(1);
-        }
-      }
-      if (device === "mobil" && half === 1) {
-        // Menü auf dem Handy: aufklappen, Seite wählen, schließt wieder
-        await page.goto("/");
-        await warteAufHydrierung(page);
-        await page.getByRole("button", { name: "Menü" }).click();
-        await expect(page.getByRole("link", { name: "Konten" })).toBeVisible();
-        await expect(page.getByRole("link", { name: "Dokumentation" })).toHaveAttribute("href", "https://haben.app/");
-        await page.getByRole("link", { name: "Konten" }).click();
-        await page.waitForURL(/\/konten/);
-        await expect(page.getByRole("link", { name: "Einstellungen" })).toBeHidden();
-      }
-      expect(errors, `Fehler im Browser (${device})`).toEqual([]);
-    });
-  }
+for (let teil = 0; teil < TEILE_COUNT; teil++) {
+  test(`Alle Seiten laden (Desktop und Handy, Teil ${teil + 1})`, async ({ page }) => {
+    await fakeEigeneSeite(page);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const all = await routes(page);
+    const slice = Math.ceil(all.length / TEILE_COUNT);
+    const start = teil * slice;
+    const ende = start + slice;
+    for (const [index, [, path]] of all.entries()) {
+      if (!path || index < start || index >= ende) continue;
+      await page.setViewportSize(DESKTOP);
+      const response = await page.goto(path);
+      expect(response?.status(), `${path} lädt`).toBeLessThan(400);
+      // Erst nach der Hydrierung läuft der Client-Code; sonst entgingen späte Fehler im Browser (pageerror)
+      await warteAufHydrierung(page);
+      await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift (Desktop)`).toBeVisible();
+      // Kein waagrechtes Scrollen der ganzen Seite und keine abgeschnittenen Kopf-Aktionen auf dem Handy (#1790)
+      await page.setViewportSize(MOBIL);
+      await expect(page.getByRole("heading", { level: 1 }).first(), `${path} hat eine Überschrift (Handy)`).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect.soft(overflow, `${path} ist nicht breiter als das Handy`).toBeLessThanOrEqual(1);
+      const kopfUeberlauf = await page.evaluate(() => {
+        const act = document.querySelector(".page-head .actions");
+        if (!act || getComputedStyle(act).display === "none") return 0;
+        return act.scrollWidth - act.clientWidth;
+      });
+      expect.soft(kopfUeberlauf, `${path}: Aktionen im Seitenkopf ragen nicht aus dem Bild`).toBeLessThanOrEqual(1);
+    }
+    if (teil === TEILE_COUNT - 1) {
+      // Menü auf dem Handy: aufklappen, Seite wählen, schließt wieder
+      await page.setViewportSize(MOBIL);
+      await page.goto("/");
+      await warteAufHydrierung(page);
+      await page.getByRole("button", { name: "Menü" }).click();
+      await expect(page.getByRole("link", { name: "Konten" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Dokumentation" })).toHaveAttribute("href", "https://haben.app/");
+      await page.getByRole("link", { name: "Konten" }).click();
+      await page.waitForURL(/\/konten/);
+      await expect(page.getByRole("link", { name: "Einstellungen" })).toBeHidden();
+    }
+    expect(errors, `Fehler im Browser (Teil ${teil + 1})`).toEqual([]);
+  });
 }
 
 /** Gültige UUID, zu der es nichts gibt */

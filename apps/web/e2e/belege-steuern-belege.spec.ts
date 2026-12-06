@@ -80,7 +80,7 @@ test("Beleg prüfen: Ein Fehler beim Speichern rollt unter den stehenden Kopf in
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   await page.getByLabel("Lieferant", { exact: true }).fill("Funknetz Mobil GmbH");
   await page.getByLabel("Rechnungsnummer").fill("MF-0816");
   await page.getByLabel("Belegdatum").fill(day(-9));
@@ -116,7 +116,7 @@ test("Beleg wechseln: J/K, Pfeiltasten und Wischen springen zum Nachbarn, ungesp
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const datei = page.locator(".page-head .eyebrow");
   const position = page.getByRole("group", { name: "Zwischen Belegen wechseln" }).locator(".small");
   const ueberschrift = page.locator(".page-head h1");
@@ -189,7 +189,7 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const kategorie = page.getByLabel("Kategorie");
   // Ein Klick zeigt die ganze Liste, Tippen grenzt sie ein; „burobedarf“ findet auch „Bürobedarf“
   await kategorie.click();
@@ -256,7 +256,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
       .first()
       .click();
     await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-    await page.waitForLoadState("networkidle");
+    await page.locator("#beleg-form").waitFor();
     const karte = positionsKarte(page);
     const kategorie = kategorieFeld(page);
     const vorschlag = karte.getByRole("group", { name: /^Vorschlag Privatanteil/ });
@@ -316,7 +316,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await page.getByRole("button", { name: "Speichern" }).click();
     expect((await gespeichert).ok()).toBe(true);
     await page.reload();
-    await page.waitForLoadState("networkidle");
+    await warteAufHydrierung(page);
     await expect(privatBetrag).toHaveValue("15,00");
     await expect(privat).toHaveValue("42,87");
     // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
@@ -339,7 +339,7 @@ test("Beleg prüfen: Ein geleertes Kategoriefeld gilt sofort als leer, auch wenn
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const kategorie = page.getByLabel("Kategorie");
   const speichern = page.getByRole("button", { name: "Speichern", exact: true });
   await waehleKategorie(kategorie, "telefon");
@@ -349,7 +349,7 @@ test("Beleg prüfen: Ein geleertes Kategoriefeld gilt sofort als leer, auch wenn
   await kategorie.press("Enter");
   await expect(speichern).toBeDisabled();
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   // Gespeichert ist, was im Feld stand: keine Kategorie, nicht die alte
   await expect(page.getByLabel("Kategorie")).toHaveValue("");
   await belegLoeschen(page);
@@ -367,7 +367,7 @@ test("Beleg prüfen: Nach dem Leeren mit den Pfeilen dieselbe Kategorie markiert
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const kategorie = page.getByLabel("Kategorie");
   await waehleKategorie(kategorie, "telefon");
   await kategorie.fill("");
@@ -585,7 +585,7 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const steuer13b = () => summenWert(page, /von dir geschuldet/);
   // USt-IdNr. liegt in „Weitere Angaben“, die Überschrift zeigt sie auch zugeklappt
   await weitereAngabenOeffnen(page);
@@ -628,7 +628,7 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
     await sql.end();
   }
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(steuer13b()).toHaveText(/^14,00\s€$/);
   // Die Korrektur ist ungespeichert, damit auch „Buchen“ sie zuerst persistiert.
   await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeEnabled();
@@ -637,7 +637,7 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   expect((await korrigiert).ok()).toBe(true);
   await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeDisabled();
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(steuer13b()).toHaveText(/^14,00\s€$/);
   // Auch gespeicherte Positionen müssen bei einer Änderung weiter automatisch rechnen.
   await nettoEintragen(page, "300");
@@ -671,7 +671,7 @@ test("Beleg mit Bruttobetrag: Netto und Steuer vorgerechnet, Satzwechsel behält
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   await bruttoFeld(page).fill("119,00");
   await expect(summenWert(page, /^Netto 19/)).toHaveText(/^100,00\s€$/);
   await expect(summenWert(page, /^USt 19/)).toHaveText(/^19,00\s€$/);
@@ -707,7 +707,7 @@ test("Review #2463: Entfernen gibt die festgehaltene Steuer frei, leere Zeile, G
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const karte = positionsKarte(page);
   const rest = karte.locator("#beleg-rest");
   // Zwei Positionen zu 7 %, brutto 119,00 € und 107,00 €, dahinter eine leere: 14,79 € Steuer (226,00 − 211,21)
@@ -735,7 +735,7 @@ test("Review #2463: Entfernen gibt die festgehaltene Steuer frei, leere Zeile, G
   expect((await gespeichert).ok()).toBe(true);
   await expect(page.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(karte.getByRole("button", { name: /^Position \d+ entfernen$/ })).toHaveCount(0);
   await expect(summenWert(page, /^USt 7/)).toHaveText(/^7,00\s€$/);
 
@@ -775,7 +775,7 @@ test("Beleg gespeichert und neu geöffnet: Steuer folgt Netto und Satz, ein Brut
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const speichernUndNeuLaden = async () => {
     const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
     await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
@@ -783,7 +783,7 @@ test("Beleg gespeichert und neu geöffnet: Steuer folgt Netto und Satz, ein Brut
     expect(antwort.ok()).toBe(true);
     expect(await antwort.finished()).toBeNull();
     await page.reload();
-    await page.waitForLoadState("networkidle");
+    await warteAufHydrierung(page);
   };
   const steuer = (satz: string) => summenWert(page, new RegExp(`^USt ${satz}\\s%`));
   // Aus dem Netto gespeichert: nach dem Öffnen folgt die Steuer einem neuen Netto und einem anderen Satz
@@ -820,8 +820,7 @@ test("Beleg am Laptop: Beträge und Summen der Positionen sind neben der Vorscha
   // 1280 px: Formular und Vorschau stehen ab 1201 px nebeneinander, die Zeile hat mit Brutto drei Betragsfelder
   const context = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 1280, height: 800 } });
   const laptop = await context.newPage();
-  await laptop.goto("/belege");
-  await laptop.waitForLoadState("networkidle");
+  await gehe(laptop, "/belege");
   await laptop
     .locator("input[type=file][multiple]")
     .setInputFiles([{ name: "laptop-betraege.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürohaus Nord GmbH") }]);
@@ -952,8 +951,7 @@ test("Klassische Scrollleiste: Beleg prüfen heftet den Beleg an, sobald Formula
   /** Spalten neben dem Beleg: 1 ohne angehefteten Beleg, 2 angeheftet. Die genaue Grenze prüft vorschau.test.ts; die
    *  Scrollleiste nimmt dem Formular Platz und schiebt sie um ihre Breite */
   const spalten = () => seite.locator(".preview-layout-file").evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length);
-  await seite.goto("/belege");
-  await seite.waitForLoadState("networkidle");
+  await gehe(seite, "/belege");
   await seite
     .locator("input[type=file][multiple]")
     .setInputFiles([{ name: "scrollleiste.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürohaus Nord GmbH") }]);
@@ -1109,7 +1107,7 @@ test("Beleg mit mehreren Positionen: hinzufügen und entfernen, Summen gegen den
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   await page.getByLabel("Lieferant", { exact: true }).fill("Bürohaus Nord GmbH");
   await page.getByLabel("Belegdatum").fill(day(-5));
   const karte = positionsKarte(page);
@@ -1154,7 +1152,7 @@ test("Beleg mit mehreren Positionen: hinzufügen und entfernen, Summen gegen den
   expect((await gespeichert).ok()).toBe(true);
   await expect(page.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(entfernen).toHaveCount(3);
   await expect(bruttoFeld(page, 3)).toHaveValue("23,80");
   await expect(kategorieFeld(page, 3)).toHaveValue(kategorieName("buero"));
@@ -1197,7 +1195,7 @@ test("Beleg mit § 13b und zwei Kategorien: Steuer aus dem Netto, Erwerb nur mit
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   await page.getByLabel("Lieferant", { exact: true }).fill("Beispiel Payments Ltd.");
   await page.getByLabel("Belegdatum").fill(day(-5));
   await waehleKategorie(kategorieFeld(page, 1), "geldverkehr");
@@ -1223,7 +1221,7 @@ test("Beleg mit § 13b und zwei Kategorien: Steuer aus dem Netto, Erwerb nur mit
   expect((await gespeichert).ok()).toBe(true);
   await expect(page.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("werbung"));
   await expect(page.getByText(/Vor dem Buchen/)).toHaveCount(0);
   await expect(page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true })).toBeEnabled();
@@ -1240,8 +1238,7 @@ test("Beleg am Handy: Beträge sind auch mit 16 px Schrift ganz zu lesen", async
     isMobile: true,
   });
   const handy = await context.newPage();
-  await handy.goto("/belege");
-  await handy.waitForLoadState("networkidle");
+  await gehe(handy, "/belege");
   await handy
     .locator("input[type=file][multiple]")
     .setInputFiles([{ name: "handy-betraege.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürohaus Nord GmbH") }]);
@@ -1287,8 +1284,7 @@ test("Beleg am Tablet quer: Kontrollkästchen bleiben 44px hoch, mit Maus 28px",
   const maus = await browser.newContext({ storageState, viewport });
   const seite = await tablet.newPage();
   try {
-    await seite.goto("/belege");
-    await seite.waitForLoadState("networkidle");
+    await gehe(seite, "/belege");
     await seite
       .locator("input[type=file][multiple]")
       .setInputFiles([{ name: "tablet-kaestchen.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Bürohaus Nord GmbH") }]);
@@ -1361,7 +1357,7 @@ test("Lieferant im Kontaktverzeichnis und im Beleg auswählen", async ({ browser
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   await lieferantWaehlen(page, "Hetzner Online GmbH · DE812871812");
   // Ein Feld für Name und Kontakt (#1253): keine zweite Suche „Aus den Kontakten“, die gewählte Verknüpfung steht als Hinweis am Feld
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Hetzner Online GmbH");
@@ -1419,7 +1415,7 @@ test("Beleg prüfen: Lieferant im Dialog anlegen speichert den Beleg nicht mit (
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const id = page.url().split("/").pop()!;
   // Vollständig und gespeichert, danach eine Änderung: Ein Absenden des Belegs würde wirklich speichern
   await page.getByLabel("Lieferant", { exact: true }).fill("Kopierwerk Nord GmbH");
@@ -1545,7 +1541,7 @@ test("Vorgabe „Ohne Vorsteuerabzug“: der Beleg folgt ihr und weicht gespeich
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const anteil = page.getByLabel("Abziehbare Vorsteuer in %", { exact: true });
   await expect(anteil).toHaveValue("");
   await expect(page.getByText(/Leer = Firmenvorgabe \(0 %\)/)).toBeVisible();
@@ -1556,7 +1552,7 @@ test("Vorgabe „Ohne Vorsteuerabzug“: der Beleg folgt ihr und weicht gespeich
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   expect((await gespeichert).ok()).toBe(true);
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(anteil).toHaveValue("100");
 
   // Aufräumen: Beleg löschen und Vorgabe zurücknehmen, damit spätere Tests regulär rechnen
@@ -1798,7 +1794,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   // Spalte „Kostenstelle“ in der Zeile; ohne Kategorie keine Wahl
   const kost = (n: number) => page.getByRole("combobox", { name: `Kostenstelle Position ${n}`, exact: true });
   await expect(kost(1)).toHaveCount(0);
@@ -1819,7 +1815,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await page.getByRole("button", { name: "Speichern" }).click();
   expect((await gespeichert).ok()).toBe(true);
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(kost(1)).toHaveText("210 Vertrieb E2E");
   await expect(kost(2)).toHaveText("Ohne Kostenstelle");
   // Ganz privat: Eine Position mit Kategorie Privatentnahme bleibt eine Position mit Kategorie, ohne Kostenstelle, auch
@@ -1834,7 +1830,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await page.getByRole("button", { name: "Speichern" }).click();
   expect((await privat).ok()).toBe(true);
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("privatentnahme"));
   await expect(page.getByRole("button", { name: "Position 2 entfernen" })).toBeVisible();
   await expect(page.getByText("Privat: keine Betriebsausgabe, keine Vorsteuer.")).toBeVisible();
@@ -1858,7 +1854,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await expect(page.locator(".position-anteil")).toHaveCount(1);
   expect(await knopfVersatz(page)).toBe(0);
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await kostenstelleSpalteGeprueft(browser, page.url());
   // Nicht buchen: die folgenden Tests zählen die Belege und Auswertungen
   await belegLoeschen(page);
@@ -1876,7 +1872,7 @@ test("Review #2463: „Position hinzufügen“ ohne Griff am Handy bündig mit d
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const versaetze: string[] = [];
   for (const width of [390, 320]) {
     const context = await browser.newContext({
@@ -1938,7 +1934,7 @@ test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", 
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   await page.getByLabel("Lieferant", { exact: true }).fill("Codewerk GmbH");
   await page.getByLabel("Belegdatum").fill(day(-3));
   // Das Konto steht in der Auswahl der Kategorie unter seiner Elternkategorie und bringt sie mit
@@ -1963,7 +1959,7 @@ test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", 
   await page.getByRole("button", { name: "Speichern" }).click();
   expect((await gespeichert).ok()).toBe(true);
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(kategorieFeld(page, 1)).toHaveValue(konto);
   await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("buero"));
 
@@ -2081,7 +2077,7 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
   await page.reload();
   await belegdatum.waitFor({ state: "visible", timeout: 30_000 });
   // Erst nach dem Laden aufklappen: Ein Klick vor der Hydrierung klappt auf, und React klappt wieder zu
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(page.locator("details.weitere-angaben > summary")).toContainText("je Monat");
   await weitereAngabenOeffnen(page);
   await expect(haekchen).toBeChecked();
@@ -2105,7 +2101,7 @@ test("Beleg prüfen: Seltenes ist eingeklappt, zeigt Gesetztes in der Überschri
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const bereich = page.locator("details.weitere-angaben");
   const ueberschrift = bereich.locator(":scope > summary");
 
@@ -2169,7 +2165,7 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const kategorie = page.getByLabel("Kategorie");
   await kategorie.click();
   // Alle Kategorien eines Belegs, in Gruppen geordnet; jeder Eintrag nennt seine Gruppe. Miete und Leasing von Geräten
@@ -2215,7 +2211,7 @@ test("Beleg prüfen: Der Hinweis „Vor dem Buchen“ bleibt bei Änderungen ste
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const hinweis = page.locator("#beleg-form .banner").filter({ hasText: "Vor dem Buchen:" });
   await expect(hinweis).toContainText("Lieferant fehlt");
   await expect(hinweis).not.toContainText("Stand der letzten Speicherung");
@@ -2247,7 +2243,7 @@ test("Beleg prüfen: Ein Leistungsende vor dem Beginn klappt „Weitere Angaben�
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const bereich = page.locator("details.weitere-angaben");
   // Der Leistungszeitraum endet vor seinem Beginn, der Bereich ist zugeklappt: Speichern klappt ihn auf, wo der Fehler steht
   await weitereAngabenOeffnen(page);
@@ -2278,7 +2274,7 @@ test("Beleg prüfen: Erwerb mit einer zu kurzen USt-IdNr. aus der EU legt das Fe
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const bereich = page.locator("details.weitere-angaben");
   // „FR1234“ hat zu wenig Zeichen nach dem Länderkennzeichen (5 bis 12, packages/core/src/zm.ts): der Server lehnt sie ab
   await weitereAngabenOeffnen(page);
@@ -2306,7 +2302,7 @@ test("Beleg prüfen: Ein Fehler des Servers zu einem Feld in „Weitere Angaben�
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const bereich = page.locator("details.weitere-angaben");
   const ustId = page.getByLabel(/^USt-IdNr\. des Lieferanten/);
   // Gespeicherter Erwerb, dem nur eine gültige USt-IdNr. fehlt: „FR1234“ hat nach dem Länderkennzeichen zu wenig Zeichen
@@ -2368,7 +2364,7 @@ test("Beleg prüfen: Zuklappen und Wahl im selben Bild lassen „Weitere Angaben
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const bereich = page.locator("details.weitere-angaben");
   await weitereAngabenOeffnen(page);
   await page.getByLabel(/^USt-IdNr\. des Lieferanten/).fill("FR1234");
@@ -2416,7 +2412,7 @@ test("Beleg prüfen: Eingaben direkt nach dem Speichern bleiben erhalten (#1824)
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await page.locator("#beleg-form").waitFor();
   const nummer = page.getByLabel("Rechnungsnummer");
   await page.getByLabel("Lieferant", { exact: true }).fill("Papierhaus Sperre GmbH");
   await nummer.fill("PS-0001");

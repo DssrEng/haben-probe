@@ -134,44 +134,48 @@ function webServer(durchlauf?: Durchlauf) {
   };
 }
 
-/** Dateien je Gruppe von „mit-daten“, nach der Dauer in der CI verteilt */
+/** Dateien je Gruppe von „mit-daten“, nach den gemessenen CI-Zeiten auf drei ausgeglichene Gruppen verteilt */
 const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
   "mit-daten": {
     testMatch: [
-      "anmelden.spec.ts",
       "anmeldestatus.spec.ts",
-      "auswahl-blatt.spec.ts",
       "auswahl-dialog.spec.ts",
-      "datumsfelder.spec.ts",
+      "bankverbindungen.spec.ts",
+      "barrierefreiheit.spec.ts",
+      "bestaetigung.spec.ts",
+      "dateiauswahl.spec.ts",
       "einstellungen-export.spec.ts",
-      "firmenname.spec.ts",
-      "gestaltung.spec.ts",
-      "kopfzeile.spec.ts",
-      "seiten.spec.ts",
-      "seitenwechsel.spec.ts",
-      "vorschau.spec.ts",
+      "handy-felder.spec.ts",
+      "listen-zeitraum.spec.ts",
       "zz-doku-screenshots.spec.ts",
     ],
   },
   "mit-daten-2": {
     testMatch: [
-      "bank-sortierung.spec.ts",
-      "bankverbindungen.spec.ts",
-      "barrierefreiheit.spec.ts",
-      "basiszinssatz.spec.ts",
+      "anmelden.spec.ts",
       "befehlspalette.spec.ts",
       "belegvorschau.spec.ts",
-      "bestaetigung.spec.ts",
       "bwa.spec.ts",
-      "dateiauswahl.spec.ts",
-      "handy-felder.spec.ts",
-      "knopfreihenfolge.spec.ts",
-      "layouts.spec.ts",
+      "datumsfelder.spec.ts",
+      "firmenname.spec.ts",
+      "gestaltung.spec.ts",
+      "kopfzeile.spec.ts",
       "liquiditaet.spec.ts",
-      "listen-zeitraum.spec.ts",
-      "nav-einfahrbar.spec.ts",
       "rechtsform.spec.ts",
       "status-anordnung.spec.ts",
+      "vorschau.spec.ts",
+    ],
+  },
+  "mit-daten-3": {
+    testMatch: [
+      "auswahl-blatt.spec.ts",
+      "bank-sortierung.spec.ts",
+      "basiszinssatz.spec.ts",
+      "knopfreihenfolge.spec.ts",
+      "layouts.spec.ts",
+      "nav-einfahrbar.spec.ts",
+      "seiten.spec.ts",
+      "seitenwechsel.spec.ts",
       "steuerberatung.spec.ts",
       "theme-picker.spec.ts",
       "verfahrensdokumentation.spec.ts",
@@ -209,8 +213,8 @@ export default defineConfig({
     ...(ausAbzug ? [] : [{ name: "ablauf", testMatch: "app.spec.ts", use: chromium }]),
     // Sichert den Stand nach „ablauf“ und spielt ihn ein (e2e/abzug.ts); mit E2E_ABZUG=1 nur den eines früheren Laufs
     { name: "abzug", testMatch: "abzug.setup.ts", dependencies: ausAbzug ? [] : ["ablauf"], use: chromium },
-    // Lesen nur, was „ablauf“ angelegt hat, mit dessen Sitzung (e2e/daten.ts), aus dem Abzug. Zwei Gruppen ähnlicher Dauer
-    // für zwei CI-Teile (TEILE); Playwright startet „abzug“ (und ohne E2E_ABZUG „ablauf“) auch mit, wenn nur eine dieser
+    // Lesen nur, was „ablauf“ angelegt hat, mit dessen Sitzung (e2e/daten.ts), aus dem Abzug. Drei Gruppen ähnlicher Dauer
+    // für drei CI-Teile (TEILE); Playwright startet „abzug“ (und ohne E2E_ABZUG „ablauf“) auch mit, wenn nur eine dieser
     // Dateien laufen soll
     ...MIT_DATEN.map((name) => ({ name, ...gruppen[name], dependencies: ["abzug"], use: chromium })),
     // Das Blatt am Handy auch in WebKit, der Engine von Safari am iPhone (Tastatur über visualViewport, Fokus, Top Layer);
