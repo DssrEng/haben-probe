@@ -422,6 +422,8 @@ Ein neuer Eintrag erscheint automatisch in der Auswahl am Beleg, in der Anweisun
 
 ## Veröffentlichen
 
+Warum alles auf `main` bleibt und wann es welche Version gibt, steht unter [Releases](releases.md).
+
 Ein Tag `vX.Y.Z` veröffentlicht eine Version über `.github/workflows/release.yml`:
 
 1. Der Tag muss zu `version` in der `package.json` im Wurzelverzeichnis passen.
@@ -442,6 +444,17 @@ Größere Änderungen, etwa Migrationen oder Änderungen an Festschreibung, Audi
 3. Läuft stabil: *Bump version* → `patch` → `v0.2.0`, jetzt auch `:latest`.
 
 Zwischen RC und fertiger Version nur Fixes mergen, sonst geht Ungetestetes mit raus. RCs nur mit Backup testen: Eine Migration aus einem RC ist danach schon auf den Testinstanzen angewendet und wird nicht mehr geändert. Ausgelöst wird ein Release nur auf Freigabe des Maintainers; die Schritte stehen im Skill [`release`](https://github.com/Speicherstadt/haben/blob/main/.agents/skills/release/SKILL.md).
+
+### Fix für die fertige Version
+
+Sind seit der fertigen Version schon neue Funktionen auf `main`, kommt ein Fix über einen kurzen Branch:
+
+1. Fix per Pull Request auf `main` mergen.
+2. `git branch release/0.17 v0.17.0` und pushen, falls es ihn noch nicht gibt.
+3. Den Fix mit `git cherry-pick -x <commit>` übernehmen, als Pull Request gegen `release/0.17`.
+4. *Bump version* → `patch` mit „Use workflow from“ `release/0.17`: taggt `v0.17.1` auf dem Branch, `release.yml` veröffentlicht wie sonst.
+
+Auf `release/*` keine Migration und nur Fixes für die neueste fertige Version: Jeder Tag ohne `-rc` setzt `:latest`, ein `v0.17.1` nach `v0.18.0` stellte es zurück. Das Ruleset für `release/*` verlangt wie auf `main` Pull Request und Status-Checks, der Deploy Key aus `BUMP_DEPLOY_KEY` steht auf seiner Bypass-Liste.
 
 ## Mitwirken
 
