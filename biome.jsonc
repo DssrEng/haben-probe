@@ -10,8 +10,8 @@
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 160,
-    // CSS und Markdown bleiben wie geschrieben (kompakte Regeln, Tabellen der Doku); drizzle/meta erzeugt drizzle-kit
-    "includes": ["**/*.{js,mjs,cjs,ts,tsx,json,jsonc}", "!apps/web/drizzle/meta/**"]
+    // CSS und Markdown bleiben wie geschrieben (kompakte Regeln, Tabellen der Doku); drizzle/meta erzeugt drizzle-kit, .werkbank.json der Sync der Werkbank
+    "includes": ["**/*.{js,mjs,cjs,ts,tsx,json,jsonc}", "!apps/web/drizzle/meta/**", "!.agents/skills/.werkbank.json"]
   },
   "javascript": {
     "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all", "arrowParentheses": "always" }
