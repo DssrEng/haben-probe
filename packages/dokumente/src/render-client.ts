@@ -65,9 +65,9 @@ export interface RenderClient {
 
 /**
  * Startet den Worker über sh ohne Core-Dump: Der eines abgestürzten Bun-Prozesses ist mehrere GB groß (wie beim
- * ERiC-Worker). Start in „/“, wo nur root schreibt: Bun lädt aus dem Startverzeichnis `bunfig.toml` (deren `preload` ist
- * Code) und `.env` (Bun-Doku, „bunfig.toml“ und „Environment variables“), und ins Temp-Verzeichnis kann jeder Nutzer
- * des Rechners Dateien legen.
+ * ERiC-Worker). Start in „/“, wo nur root schreibt: Bun lädt von selbst `bunfig.toml` (deren `preload` ist Code) und
+ * `.env` (Bun-Doku, „bunfig.toml“ und „Environment variables“), beides aus dem Startverzeichnis (das zeigt der Test
+ * mit den untergeschobenen Dateien), und ins Temp-Verzeichnis kann jeder Nutzer des Rechners Dateien legen.
  */
 function spawnWorker(workerPath: string, cacheDir?: string): ChildProcess {
   return spawn("/bin/sh", ["-c", 'ulimit -c 0 && exec "$@"', "sh", process.execPath, workerPath], {
