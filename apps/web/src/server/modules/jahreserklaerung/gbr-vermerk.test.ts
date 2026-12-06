@@ -175,7 +175,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: Feststellung mit dem Vermerk der Anlage 
     }, 60_000);
   }
 
-  // REVIEW-2540-zuordnung Punkt 2: Eine Zuordnung nach dem Vermerk sperrt nichts, die Seite nennt sie als Abweichung
+  // Eine Zuordnung nach dem Vermerk sperrt nichts, die Seite nennt sie als Abweichung
   it("nennt eine Zuordnung nach dem Vermerk als Abweichung und archiviert den abgegebenen Stand (SKR03, Ist)", async () => {
     await gbrMitGewinn("SKR03", "ist");
     await euerVermerken();

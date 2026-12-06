@@ -24,7 +24,7 @@ describe("Hinweise zum Kapitalkonto", () => {
     expect(hinweis).toContain("unter „Einlagen und Entnahmen zuordnen“");
   });
 
-  // REVIEW-2540-zuordnung Punkt 1: Ein Storno im Folgejahr wird im Jahr der stornierten Buchung zugeordnet
+  // Ein Storno im Folgejahr wird im Jahr der stornierten Buchung zugeordnet
   it("nennt bei einem Storno ohne Zuordnung das Jahr, in dem man zuordnet", () => {
     const hinweis = ohneZuordnungHinweis([{ year: 2026, einlagen: 0, entnahmen: -11_900, stornoAus: [2025] }]);
     expect(hinweis).toContain(`2026: Einlagen ${formatEuro(0)}, Entnahmen ${formatEuro(-11_900)}, Storno einer Buchung aus 2025, dort zuordnen`);

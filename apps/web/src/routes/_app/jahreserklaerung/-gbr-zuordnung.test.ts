@@ -1,10 +1,17 @@
 import { formatEuro } from "@haben/core";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { formatDateTime } from "../../../lib/format.ts";
-import { bewegungText, nachAbgabeHinweis, protokollText, zuordnungFehler } from "./-gbr-zuordnung.tsx";
+import { bewegungText, GbrZuordnungSection, nachAbgabeHinweis, protokollText, zuordnungFehler } from "./-gbr-zuordnung.tsx";
 
-// Der Abschnitt holt Server-Funktionen; hier zählen nur die Sätze
+// Der Abschnitt holt Server-Funktionen; hier zählen die Sätze und was der Abschnitt davon zeigt
 vi.mock("../../../server/functions/gbr.ts", () => ({ assignGbrPartnerFn: vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => ({}) }));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to }: { children: ReactNode; to: string }) => createElement("a", { href: to }, children),
+  useRouter: () => ({ invalidate: async () => {} }),
+}));
 
 /* Nachträgliche Zuordnung (#2540): Betrag der Buchung und Protokoll mit wer, wann, vorher und nachher */
 
@@ -27,11 +34,27 @@ describe("Zuordnung von Einlagen und Entnahmen", () => {
     expect(zuordnungFehler(1, null)).toBeNull();
   });
 
-  // REVIEW-2540-zuordnung Punkt 2: vor dem Zuordnen in einem abgegebenen Jahr warnen, nicht sperren
+  // Vor dem Zuordnen in einem abgegebenen Jahr warnen, nicht sperren
   it("warnt in einem vermerkten Jahr, dass die Zuordnung die abgegebene Feststellung ändert", () => {
     expect(nachAbgabeHinweis(2025)).toBe(
       "Die Anlage EÜR 2025 ist als abgegeben vermerkt. Eine Zuordnung ändert danach Feststellung, Kapitalkonten und Vortrag ins Folgejahr; die Feststellung nennt die Abweichung vom abgegebenen Stand.",
     );
+  });
+
+  it("zeigt die Warnung im Abschnitt nur in einem vermerkten Jahr", () => {
+    const buchung = {
+      entryId: "b1",
+      date: "2025-03-01",
+      description: "Entnahme aus dem Import",
+      einlagen: 0,
+      entnahmen: 2_380,
+      partnerNumber: null,
+      protokoll: [],
+    };
+    const abschnitt = (vermerkt: boolean) => renderToStaticMarkup(createElement(GbrZuordnungSection, { year: 2025, buchungen: [buchung], partners, vermerkt }));
+    expect(abschnitt(true)).toContain(nachAbgabeHinweis(2025));
+    expect(abschnitt(false)).toContain("Einlagen und Entnahmen zuordnen 2025");
+    expect(abschnitt(false)).not.toContain("als abgegeben vermerkt");
   });
 
   it("nennt im Protokoll Zeitpunkt, Person, nachher und vorher", () => {

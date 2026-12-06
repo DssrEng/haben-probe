@@ -32,15 +32,15 @@ export function zuordnungFehler(gewaehlt: number | undefined, bisher: number | n
   return gewaehlt === bisher ? "Die Buchung ist diesem Gesellschafter schon zugeordnet." : null;
 }
 
-/**
- * Einlagen und Entnahmen ohne Gesellschafter an der Buchung (#2540), etwa aus dem Import oder von automatisch gebuchten
- * Dauerbelegen: Hier ordnet man sie zu. Die Buchung bleibt, wie sie ist; die Zuordnung steht mit Protokoll daneben.
- */
 /** Warnung vor dem Zuordnen in einem Jahr mit Vermerk der Anlage EÜR: nicht gesperrt, aber die Feststellung weicht dann ab */
 export function nachAbgabeHinweis(year: number): string {
   return `Die Anlage EÜR ${year} ist als abgegeben vermerkt. Eine Zuordnung ändert danach Feststellung, Kapitalkonten und Vortrag ins Folgejahr; die Feststellung nennt die Abweichung vom abgegebenen Stand.`;
 }
 
+/**
+ * Einlagen und Entnahmen ohne Gesellschafter an der Buchung (#2540), etwa aus dem Import oder von automatisch gebuchten
+ * Dauerbelegen: Hier ordnet man sie zu. Die Buchung bleibt, wie sie ist; die Zuordnung steht mit Protokoll daneben.
+ */
 export function GbrZuordnungSection({
   year,
   buchungen,

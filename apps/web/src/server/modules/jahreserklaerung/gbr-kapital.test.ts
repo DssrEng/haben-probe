@@ -179,6 +179,53 @@ describe.skipIf(!testDatabaseUrl)("GbR: Kapitalkonten je Gesellschafter (Postgre
     expect((await jahreserklaerung.gbrReport(2024, g2024)).rows.map((r) => r.gewinnanteil)).toEqual([51, 50]);
     expect(k2025.ohneSchluessel).toEqual([]);
     expect(k2025.ohneZuordnung).toEqual([]);
+    // Ein übergebener Gewinn gilt nur für das angefragte Jahr: Der Vortrag aus 2024 rechnet weiter mit der EÜR von 2024
+    expect((await jahreserklaerung.gbrKapitalkonten(2025, 0)).konten.map((k) => [k.number, k.anfang, k.gewinnanteil])).toEqual([
+      [1, 50_000, 0],
+      [2, 50, 0],
+    ]);
+  }, 60_000);
+
+  it("Kapitalkonten mit drei Gesellschaftern: der Restcent des Gewinns steht beim ersten, der Vortrag übernimmt jeden Endstand", async () => {
+    await firma("SKR03", "ist");
+    await stammdaten.saveGbrPartner(actor, { number: 3, name: "Testperson C" });
+    await stammdaten.saveGbrShares(actor, 2025, [
+      { partnerNumber: 1, weight: 1 },
+      { partnerNumber: 2, weight: 1 },
+      { partnerNumber: 3, weight: 1 },
+    ]);
+    // Gewinn 1,00 € auf drei gleiche Teile: 0,34 €, 0,33 € und 0,33 €
+    await entnahme("1800", "8400", 100, 1);
+    expect((await jahreserklaerung.euerYear(2025)).gewinn).toBe(100);
+    const k2025 = await jahreserklaerung.gbrKapitalkonten(2025);
+    expect(k2025.konten.map((k) => [k.number, k.anfang, k.gewinnanteil, k.entnahmen, k.ende])).toEqual([
+      [1, 0, 34, 100, -66],
+      [2, 0, 33, 0, 33],
+      [3, 0, 33, 0, 33],
+    ]);
+    expect((await jahreserklaerung.gbrKapitalkonten(2026)).konten.map((k) => [k.number, k.anfang])).toEqual([
+      [1, -66],
+      [2, 33],
+      [3, 33],
+    ]);
+  }, 60_000);
+
+  it("Anfangsstand: Speichern, Ändern und Löschen stehen im Änderungsprotokoll, unverändert Speichern nicht; Leeren lehnt die Datenbank ab", async () => {
+    await firma("SKR03", "ist");
+    const protokoll = async () =>
+      Object.fromEntries(
+        (await sql`select action, count(*)::int as n from audit_log where table_name = 'gbr_capital_openings' group by action`).map((z) => [z.action, z.n]),
+      ) as Record<string, number | undefined>;
+    const vorher = await protokoll();
+    const seitdem = async (action: string) => ((await protokoll())[action] ?? 0) - (vorher[action] ?? 0);
+    const speichern = (amount: number | null) => jahreserklaerung.saveGbrCapitalOpenings(actor, 2025, [{ partnerNumber: 1, amount }]);
+    await speichern(500);
+    await speichern(700);
+    await speichern(700);
+    expect([await seitdem("INSERT"), await seitdem("UPDATE"), await seitdem("DELETE")]).toEqual([1, 1, 0]);
+    await speichern(null);
+    expect([await seitdem("INSERT"), await seitdem("UPDATE"), await seitdem("DELETE")]).toEqual([1, 1, 1]);
+    await expect(sql`truncate gbr_capital_openings`).rejects.toThrow("gbr_capital_openings darf nicht geleert werden");
   }, 60_000);
 
   it("Kapitalkonten: Einlagen und Entnahmen ohne Gesellschafter fehlen dort und werden je Jahr genannt, auch im Vortrag", async () => {
