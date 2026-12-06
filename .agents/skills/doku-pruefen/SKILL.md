@@ -50,6 +50,7 @@ Nicht streichen: Fakten, Zahlen, Konten, Paragraphen, Links, Befehle, Front Matt
 ## 5. Erzeugtes und Sonderfälle
 
 - Den erzeugten Teil von `docs/belegvorlagen.md` und den Skill `belegvorlage` schreibt `bun scripts/feldvertrag/schreiben.ts`; von Hand geändert ist ein Befund.
+- Skills aus der Werkbank (`.agents/skills/.werkbank.json`) werden dort geändert, nicht in Haben; Ausnahme ist eine eigene `projekt.md` neben `SKILL.md`, die beim Sync erhalten bleibt. Ein Befund, wenn der PR gesyncte Dateien ändert.
 - `docs/adr/` hält Entscheidungen fest: nicht kürzen oder umschreiben; eine neue Entscheidung ist ein neues ADR.
 - Neue Seite in `docs/`: `title:`, `description:` und Eintrag in `mkdocs.yml` (`docs/entwicklung.md`, Befehle, „Seiten der Doku“).
 - Links im README zeigen auf <https://haben.app/>, nicht auf `docs/*.md`.
