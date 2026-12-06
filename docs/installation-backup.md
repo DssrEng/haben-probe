@@ -198,6 +198,18 @@ Liegt das Repository per SFTP auf einem anderen System, gehört `-v ~/.ssh:/root
 
 Auf einem frischen System richtest du Haben zuerst wie oben ein, mit denselben Werten für `HABEN_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`, das Passwort des Backups und `RESTIC_REPOSITORY`. Dann startest du nur die Datenbank (`docker compose up -d db` bzw. `systemctl --user start haben-db`) und legst die App-Rolle aus [Getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) an. Erst danach den Dump wiederherstellen und die App starten. [`pg_dump`](https://www.postgresql.org/docs/18/app-pgdump.html) sichert die Zugriffsrechte, aber keine Rollendefinitionen oder Rollenpasswörter: Die im Dump genannte Rolle muss vor dem Einspielen existieren. Ihre Zugangsdaten deshalb ebenfalls im Passwortmanager aufbewahren; beim neuen Ziel können sie neu gewählt werden, wenn `DATABASE_URL` dazu passt. Beim Start werden die Rechte erneut gesetzt, auch die Datenbankrechte, die der Dump ohne `--create` nicht enthält. Lief die App schon, stoppst du sie vorher; `restore.sh` ersetzt die leere Datenbank genauso. Probiere die Wiederherstellung einmal aus, bevor du dich auf das Backup verlässt.
 
+### Auf einen anderen Server umziehen
+
+Ein Umzug ist ein Backup auf dem alten und ein Wiederherstellen auf dem neuen System. Das gilt für den Wechsel des Servers ebenso wie für den Wechsel vom [Hosting der Maintainer](gehostet.md#wechseln) auf den eigenen Server.
+
+1. **Anmeldung mit Passwort zulassen.** Ändert sich die Adresse und ist **Nur mit Passkey anmelden** eingeschaltet, schalte es auf dem alten System unter **Einstellungen › Sicherheit** aus. Passkeys sind an die Adresse gebunden und gehen an der neuen nicht mehr ([Passkeys und Domain](installation.md#passkeys-und-domain)).
+2. **Prüfwert notieren.** Unter **Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen** steht der aktuelle Prüfwert. Danach nichts mehr ändern und ein letztes Backup machen.
+3. **Wiederherstellen.** Auf dem neuen System Haben einrichten und das Backup einspielen, wie unter [Wiederherstellen](#wiederherstellen) für ein frisches System beschrieben, mit denselben Schlüsseln.
+4. **Anmelden und Passkeys neu anlegen.** Mit E-Mail und Passwort anmelden, neue Passkeys anlegen und die alten entfernen.
+5. **Prüfen.** „Kette prüfen“ zeigt, dass Festschreibungen, Änderungsprotokoll und Siegel zusammenpassen. Füge dann den notierten Prüfwert ein und vergleiche ihn. Stimmt er, ist das Backup der letzte Stand und nicht ein älterer ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)).
+
+Das alte System schaltest du erst ab, wenn die Prüfung stimmt.
+
 ### Update zurücknehmen
 
 1. Vor dem Update ein Backup machen (`docker compose exec backup backup.sh` bzw. `systemctl --user start haben-backup`), wie unter [Updates](#updates).

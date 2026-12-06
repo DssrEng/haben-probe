@@ -27,12 +27,13 @@ zur Auftragsverarbeitung findest du auf haben.cloud, dort auch eine Demo-Instanz
 
 ### Was in dieser Doku für dich gilt
 
-- **Betrieb entfällt:** [Installation](installation.md), [Backup und Updates](installation-backup.md) und die
-  Umgebungsvariablen aus den [Anbindungen](installation-anbindungen.md) übernimmt das Hosting.
-- **ELSTER:** Du lädst nur deine Zertifikatsdatei hoch. Die
-  [Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller) bringt das Hosting mit.
-- **Bank:** [FinTS](bank-fints.md) läuft mit der Registrierung des Hostings, du verbindest dein Konto mit PIN und TAN.
-- **KI-Auslesung:** Deinen Anthropic-Schlüssel trägst du in den
+- **Betrieb entfällt:** [Installation](installation.md) sowie [Backup und Updates](installation-backup.md) übernimmt
+  das Hosting. Die [Anbindungen](installation-anbindungen.md) für ELSTER und FinTS sind eingerichtet.
+- **ELSTER:** Du bestätigst die Datenschutzhinweise der Finanzverwaltung und lädst deine Zertifikatsdatei hoch. Eine
+  eigene [Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller) brauchst du nicht.
+- **Bank:** [FinTS](bank-fints.md) ist eingerichtet, du verbindest dein Konto mit PIN und TAN. Der Abruf über
+  Enable Banking ist nicht eingerichtet.
+- **KI-Auslesung:** Optional, mit Claude. Deinen Anthropic-Schlüssel trägst du in den
   [Einstellungen](einrichtung.md#ki-auslesung-von-belegen) ein.
 - **Alles andere**, von den [ersten Schritten](einrichtung.md) bis zur E-Bilanz, gilt wie beschrieben.
 
@@ -52,13 +53,13 @@ Hosting der Maintainer. Sie werden Partner über das
 
 Deine Daten binden dich nicht an das Hosting. Das [Jahresarchiv](auswertungen.md#jahresexport) und den
 [DATEV-Export](auswertungen.md#datev-export-für-die-steuerberatung) lädst du jederzeit selbst herunter. Für den
-eigenen Server bekommst du das vollständige Backup mit den Schlüsseln der Instanz und dem Passwort des Backups:
+eigenen Server bekommst du das vollständige Backup mit den Schlüsseln der Instanz und dem Passwort des Backups.
+Festschreibungen, Änderungsprotokoll und Siegel kommen unverändert mit.
 
-1. Haben installieren und das Backup mit diesen Schlüsseln
-   [wiederherstellen](installation-backup.md#wiederherstellen), wie dort für ein frisches System beschrieben.
-2. „[Kette prüfen](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)“: Festschreibungen,
-   Änderungsprotokoll und Siegel kommen unverändert mit, die Prüfung zeigt, dass beim Umzug nichts verändert wurde.
-3. Für ELSTER die eigene [Hersteller-ID](einrichtung-elster.md#hersteller-id-beantragen) beantragen und bis dahin
+1. Umziehen, wie unter [Auf einen anderen Server umziehen](installation-backup.md#auf-einen-anderen-server-umziehen)
+   beschrieben. Die Schritte auf dem alten System machst du in deiner gehosteten Instanz, bevor du das Backup
+   anforderst.
+2. Für ELSTER die eigene [Hersteller-ID](einrichtung-elster.md#hersteller-id-beantragen) beantragen und bis dahin
    über [Mein ELSTER](elster-abgabe.md) abgeben, für FinTS die eigene
    [Registrierung](installation-anbindungen.md#kontoabruf-über-fints) eintragen.
 
