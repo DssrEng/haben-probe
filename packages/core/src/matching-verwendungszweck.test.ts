@@ -91,4 +91,12 @@ describe("Verwendungszweck der Rechnung (BT-83)", () => {
     const [best] = suggestMatches({ ...umsatz, purpose: "Bestellung 47110" }, [rechnung({ paymentReference: "Bestellung 4711" })]);
     expect(best?.reasons ?? []).not.toContain("Verwendungszweck der Rechnung");
   });
+
+  it("zählt nicht, wenn er nur die Rechnungsnummer wiederholt, auch wenn sie nur in der Referenz der Bank steht", () => {
+    // Die Rechnungsnummer selbst sucht der Abgleich nur im Verwendungszweck; über BT-83 darf sie nicht in die Referenz rutschen
+    const [best] = suggestMatches({ ...umsatz, amount: 2_000, purpose: "Zahlung", bankReference: "SHOP10420" }, [
+      rechnung({ number: "SHOP-10420", paymentReference: "SHOP 10420" }),
+    ]);
+    expect(best?.reasons ?? []).not.toContain("Verwendungszweck der Rechnung");
+  });
 });
