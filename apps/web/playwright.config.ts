@@ -11,6 +11,7 @@ import {
   ETSY_PORT,
   EVATR_PORT,
   FINTS_PRODUKT_E2E,
+  HAUPTPROJEKTE,
   KI_PORT,
   BETREIBER,
   habenFirmen,
@@ -40,7 +41,10 @@ const imTeil = projekteFuerTeil();
 const gewaehlt = (projekt: Projekt) => !imTeil || imTeil.includes(projekt);
 // Mit E2E_ABZUG=1 beginnen die Gruppen von „mit-daten“ (MIT_DATEN) mit dem Abzug eines früheren Laufs, ohne „ablauf“ (e2e/abzug.ts)
 const ausAbzug = Boolean(process.env.E2E_ABZUG);
-const hauptserver = gewaehlt("ablauf") || gewaehlt("ohne-daten");
+if (gewaehlt("abzug") && !gewaehlt("ablauf") && !ausAbzug) {
+  throw new Error(`E2E_TEIL=${process.env.E2E_TEIL} braucht E2E_ABZUG=1 (Abzug aus e2e-vorlauf oder lokalem Lauf ohne E2E_ABZUG).`);
+}
+const hauptserver = HAUPTPROJEKTE.some(gewaehlt);
 
 const chromium = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
 

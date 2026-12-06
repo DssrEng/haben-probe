@@ -179,14 +179,19 @@ export async function abzugEinspielen(quelle?: Durchlauf, ziel: Durchlauf | unde
     const [vorhanden] = await admin`select 1 from pg_database where datname = ${vorlage}`;
     if (!vorhanden && existsSync(`${von}daten.json`)) {
       await admin.unsafe(`create database ${bezeichner(vorlage)}`);
-      const vorlageUrl = Object.assign(new URL(url), { pathname: `/${vorlage}` }).toString();
-      const mig = spawnSync("bun", ["run", "db:migrate"], {
-        cwd: fileURLToPath(new URL("..", import.meta.url)),
-        env: { ...process.env, DATABASE_URL: vorlageUrl, MIGRATION_DATABASE_URL: "" },
-        encoding: "utf8",
-      });
-      if (mig.status !== 0) throw new Error(`Migration der Vorlage fehlgeschlagen:\n${mig.stdout}${mig.stderr}`);
-      await abzugDatenImportieren(vorlageUrl, `${von}daten.json`);
+      try {
+        const vorlageUrl = Object.assign(new URL(url), { pathname: `/${vorlage}` }).toString();
+        const mig = spawnSync("bun", ["run", "db:migrate"], {
+          cwd: fileURLToPath(new URL("..", import.meta.url)),
+          env: { ...process.env, DATABASE_URL: vorlageUrl, MIGRATION_DATABASE_URL: "" },
+          encoding: "utf8",
+        });
+        if (mig.status !== 0) throw new Error(`Migration der Vorlage fehlgeschlagen:\n${mig.stdout}${mig.stderr}`);
+        await abzugDatenImportieren(vorlageUrl, `${von}daten.json`);
+      } catch (fehler) {
+        await admin.unsafe(`drop database if exists ${bezeichner(vorlage)} with (force)`);
+        throw fehler;
+      }
     }
     await kopieren(admin, vorlage, name);
   } finally {

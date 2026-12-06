@@ -411,7 +411,7 @@ jobs:
   # Drei balancierte mit-daten-Teile nach e2e-vorlauf: nutzen Build (.output) und Abzug (E2E_ABZUG=1) ohne neuen Build und ohne app.spec.ts
   e2e-mit-daten:
     needs: [changes, ci-image, e2e-vorlauf]
-    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && needs.e2e-vorlauf.result == 'success' }}
     runs-on: ubuntu-latest
     container: ${{ needs.ci-image.outputs.image }}
     env:
@@ -572,7 +572,7 @@ jobs:
   # nutzt Build und Abzug aus e2e-vorlauf (E2E_ABZUG=1). Nachts und vor jedem Release läuft es zusätzlich in ci-voll.yml
   e2e-webkit:
     needs: [changes, ci-image, e2e-vorlauf]
-    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && needs.changes.outputs.webkit != 'false' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && needs.changes.outputs.webkit != 'false' && needs.e2e-vorlauf.result == 'success' }}
     runs-on: ubuntu-latest
     container: ${{ needs.ci-image.outputs.image }}
     env:

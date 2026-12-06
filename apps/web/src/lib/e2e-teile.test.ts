@@ -83,6 +83,9 @@ describe("TEILE", () => {
     const gruppenStart = config.indexOf(`"${zielGruppe}":`);
     const gruppenEnde = config.indexOf("],", gruppenStart);
     expect(config.slice(gruppenStart, gruppenEnde)).toContain('"barrierefreiheit.spec.ts"');
+    // mit-daten-Teile ohne „ablauf“ brauchen trotzdem den Hauptserver (reset-db + Server) und E2E_ABZUG=1
+    expect(config).toContain("HAUPTPROJEKTE.some(gewaehlt)");
+    expect(config).toContain('gewaehlt("abzug") && !gewaehlt("ablauf") && !ausAbzug');
   });
 
   it("liest E2E_TEIL: ohne Angabe alle, Nachtlauf-Teile erlaubt, unbekannt bricht ab", () => {
