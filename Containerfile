@@ -42,8 +42,11 @@ ENV NODE_ENV=production \
     DOCUMENTS_DIR=/var/lib/haben/belege \
     ERIC_LOG_DIR=/var/lib/haben/eric-log \
     ERIC_DIR=/var/lib/haben/eric \
-    XDG_CACHE_HOME=/tmp/.cache
-# XDG_CACHE_HOME: Fontconfig (pdftoppm) braucht einen beschreibbaren Cache, auch bei schreibgeschütztem Dateisystem
+    XDG_CACHE_HOME=/tmp/.cache \
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+# XDG_CACHE_HOME: Fontconfig (pdftoppm) braucht einen beschreibbaren Cache, auch bei schreibgeschütztem Dateisystem.
+# BUN_RUNTIME_TRANSPILER_CACHE_PATH=0: Bun legte übersetzten Code sonst unter XDG_CACHE_HOME ab und lüde ihn beim
+# nächsten Start von dort (Bun-Doku, „Environment variables“); ins Temp-Verzeichnis schreibt jeder, der es einhängt
 WORKDIR /app
 COPY --from=build /laufzeit ./
 COPY deploy/entrypoint.sh /usr/local/bin/haben-entrypoint
