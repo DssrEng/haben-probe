@@ -39,9 +39,18 @@ wer sich kümmert:
 
 Preis, Buchung, AGB und den Vertrag zur Auftragsverarbeitung findest du auf [haben.cloud](https://haben.cloud/#preis).
 
-<a id="kein-lock-in"></a>Willst du später selbst betreiben, bekommst du das vollständige Backup mit den Schlüsseln der
-Instanz und dem Passwort des Backups und [spielst es auf deinem Server ein](installation-backup.md#wiederherstellen).
-Festschreibungen, Änderungsprotokoll und Siegel kommen unverändert mit.
+## Kein Lock-in
+
+Du kündigst jederzeit zum Ende des bezahlten Zeitraums, im
+[Kundenportal](https://billing.stripe.com/p/login/bJe3cu9oU8lW3Q3ghc7wA00), wo du auch Zahlungsart und Rechnungen
+findest, oder per E-Mail. Das [Jahresarchiv](auswertungen.md#jahresexport) und den
+[DATEV-Export](auswertungen.md#datev-export-für-die-steuerberatung) lädst du jederzeit selbst herunter. Willst du
+selbst betreiben, bekommst du ohne Aufpreis das vollständige Backup mit den Schlüsseln der Instanz und dem Passwort
+des Backups und [spielst es auf deinem Server ein](installation-backup.md#wiederherstellen). Festschreibungen,
+Änderungsprotokoll und Siegel kommen unverändert mit.
+
+Nach dem Vertragsende kannst du dich in der Regel noch 30 Tage anmelden, dann werden Instanz und Backups gelöscht.
+Die Aufbewahrungspflicht für deine Unterlagen bleibt bei dir. Lade vorher das Backup oder die Jahresarchive herunter.
 
 ## Partnerprogramm
 
