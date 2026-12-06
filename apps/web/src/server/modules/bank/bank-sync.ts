@@ -10,6 +10,7 @@ import { recordRefusedBatch } from "./import-konflikt.ts";
 import { fremdwaehrung, neuAngelegt, nichtMehrAbgerufen } from "./konto-uebernahme.ts";
 import { freigegebeneKonten, type Gespeichert, kontenSpeichern, kontenZurWahl, offeneWahlErsetzen } from "./eb-kontenwahl.ts";
 import { kontokennung } from "./kontokennung.ts";
+import { ABGELAUFEN, abgelaufen, abrufstandSchreiben } from "./eb-abrufstand.ts";
 import { lastOtherBooking } from "./andere-importe.ts";
 import { abrufNachVertrag } from "./vertrag-abruf.ts";
 import { decrypt, encrypt } from "../../crypto.ts";
@@ -305,18 +306,24 @@ export async function completeConnection(
  * der Bank, aus den Konten, die sie beim Verbinden freigegeben hat. Danach ruft Haben gleich ab.
  */
 export async function chooseConnectionAccounts(actor: string, id: string, uids: string[]): Promise<{ ok: boolean; message: string }> {
-  const { connection, gespeichert } = await withActor(actor, async (tx) => {
+  const ergebnis = await withActor(actor, async (tx) => {
     const [connection] = await tx.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id));
     if (!connection) throw new BankError("Verbindung nicht gefunden.");
     if (connection.status !== "wahl" && connection.status !== "aktiv") throw new BankError("Die Zustimmung gilt nicht mehr. Bitte neu anmelden.");
+    // Sonst nähme eine abgelaufene Zustimmung FinTS und anderen Zustimmungen die Konten ab und könnte sie selbst nicht abrufen
+    if (abgelaufen(connection.validUntil)) {
+      await tx.update(schema.bankConnections).set({ status: "abgelaufen", lastError: ABGELAUFEN }).where(eq(schema.bankConnections.id, id));
+      return null;
+    }
     if (connection.releasedAccounts.length === 0)
       throw new BankError("Welche Konten diese Zustimmung freigibt, weiß Haben erst nach „Neu anmelden“ bei der Bank.");
     const gesperrt = (await kontenZurWahl(tx, connection)).find((k) => k.gesperrt && uids.includes(k.uid));
     if (gesperrt) throw new BankError(gesperrt.gesperrt!);
     return { connection, gespeichert: await kontenSpeichern(tx, connection, uids) };
   });
-  await zustimmungenBeenden(gespeichert.beenden);
-  return verbunden(actor, connection, gespeichert, []);
+  if (!ergebnis) throw new BankError(ABGELAUFEN);
+  await zustimmungenBeenden(ergebnis.gespeichert.beenden);
+  return verbunden(actor, ergebnis.connection, ergebnis.gespeichert, []);
 }
 
 /** Erster Abruf nach der Wahl, mit den Hinweisen zu den Konten */
@@ -395,25 +402,23 @@ export async function syncConnection(actor: string, connectionId: string, today 
   if (!connection) throw new BankError("Verbindung nicht gefunden.");
   if (connection.status !== "aktiv" || !connection.ciphertext) throw new BankError("Die Verbindung ist nicht aktiv. Bitte die Zustimmung erneuern.");
 
-  const update = (values: Partial<typeof schema.bankConnections.$inferInsert>) =>
-    withActor(actor, (tx) => tx.update(schema.bankConnections).set(values).where(eq(schema.bankConnections.id, connectionId)));
-
-  if (connection.validUntil && connection.validUntil.getTime() <= Date.now()) {
-    const message = "Die Zustimmung ist abgelaufen. Bitte bei der Bank erneuern.";
-    await update({ status: "abgelaufen", lastError: message });
-    return { added: 0, accounts: [], error: message };
+  if (abgelaufen(connection.validUntil)) {
+    await withActor(actor, (tx) =>
+      tx.update(schema.bankConnections).set({ status: "abgelaufen", lastError: ABGELAUFEN }).where(eq(schema.bankConnections.id, connectionId)),
+    );
+    return { added: 0, accounts: [], error: ABGELAUFEN };
   }
 
   const api = await client();
   const result: SyncResult = { added: 0, accounts: [], error: null };
-  const accounts = [...connection.accounts];
+  const stand = new Map<string, Partial<BankConnectionAccount>>();
   // Ausgeschlossene Konten (#462) gehören nicht zu dieser Firma: kein Abruf, die Verbindung läuft für die anderen weiter
   const excluded = new Set(
     (await db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(isNotNull(schema.bankAccounts.excludedAt))).map((r) => r.id),
   );
   const konflikte: string[] = [];
   try {
-    for (const [i, account] of accounts.entries()) {
+    for (const account of connection.accounts) {
       if (excluded.has(account.bankAccountId)) continue;
       const { from, fallback } = await syncStart(account, today);
       let dateFrom = from;
@@ -456,7 +461,7 @@ export async function syncConnection(actor: string, connectionId: string, today 
         const stored = await withActor(actor, (tx) => storeStatement(tx, statement, source, account.bankAccountId));
         result.accounts.push({ ...stored, iban: account.iban, vertragHinweise: [OHNE_KONTOKENNUNG] });
         result.added += stored.added;
-        accounts[i] = { ...account, identificationHash: null, syncedTo: today };
+        stand.set(account.uid, { identificationHash: null, syncedTo: today });
         continue;
       }
       const { input, hinweise } = abrufNachVertrag({
@@ -478,21 +483,21 @@ export async function syncConnection(actor: string, connectionId: string, today 
         // Das nächste Fenster beginnt wie bisher sieben Tage vor heute. Der Stand der Quelle (import_batches) hält nur fest, was
         // vollständig ist: Steuerte er das Fenster, wüchse es mit jedem stornierten oder nie gebuchten Umsatz über die Tage hinaus,
         // die eine Bank ohne frische Anmeldung herausgibt
-        accounts[i] = { ...account, identificationHash, syncedTo: today };
+        stand.set(account.uid, { identificationHash, syncedTo: today });
       } catch (error) {
         // Ein Konflikt hält nur dieses Konto an; gespeichert ist von diesem Abruf nichts außer der Meldung im Importprotokoll
         if (!(error instanceof BankError)) throw error;
         await withActor(actor, (tx) => recordRefusedBatch(tx, account.bankAccountId, input, error));
         konflikte.push(`${account.name}: ${error.message}`);
-        accounts[i] = { ...account, identificationHash };
+        stand.set(account.uid, { identificationHash });
       }
     }
-    await update({ accounts, lastSyncAt: new Date(), lastError: konflikte.length > 0 ? konflikte.join(" ") : null });
+    await abrufstandSchreiben(actor, connectionId, stand, { lastSyncAt: new Date(), lastError: konflikte.length > 0 ? konflikte.join(" ") : null });
     if (konflikte.length > 0) result.error = konflikte.join(" ");
   } catch (error) {
     const message = `Abruf fehlgeschlagen: ${apiMessage(error)}`;
     const expired = error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403);
-    await update({ accounts, lastError: message, ...(expired ? { status: "abgelaufen" as const } : {}) });
+    await abrufstandSchreiben(actor, connectionId, stand, { lastError: message, ...(expired ? { status: "abgelaufen" as const } : {}) });
     result.error = expired ? `${message}. Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.` : message;
   }
   return result;
@@ -550,8 +555,10 @@ export async function listConnections() {
     .filter((r) => r.status !== "wartet")
     .map(({ releasedAccounts, ...r }) => ({
       ...r,
+      // Eine offene Wahl ruft nie ab, ihr Ablauf steht deshalb nicht in der Zeile (#2168)
+      status: r.status === "wahl" && abgelaufen(r.validUntil) ? ("abgelaufen" as const) : r.status,
       /** „Konten wählen“ ohne neue Anmeldung: Haben kennt mehr als ein freigegebenes Konto (#2168) */
-      kontenwahl: (r.status === "wahl" || r.status === "aktiv") && releasedAccounts.length > 1,
+      kontenwahl: (r.status === "wahl" || r.status === "aktiv") && !abgelaufen(r.validUntil) && releasedAccounts.length > 1,
       accounts: r.accounts.map((a) => ({ ...a, name: names.get(a.bankAccountId) ?? a.name, excluded: excluded.has(a.bankAccountId) })),
       validUntil: r.validUntil?.toISOString() ?? null,
       lastSyncAt: r.lastSyncAt?.toISOString() ?? null,

@@ -435,10 +435,14 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
     // Wahl abgebrochen; Monate später ist die Zustimmung abgelaufen, die Zeile steht noch auf „Wahl offen“
     const r = await verbinden([giro, tagesgeld]);
     await sql`update bank_connections set valid_until = now() - interval '1 day' where id = ${r.connectionId}`;
+    // Unter Verbindungen steht sie als abgelaufen, ohne „Konten wählen“
+    expect((await sync.listConnections()).find((c) => c.id === r.connectionId)).toMatchObject({ status: "abgelaufen", kontenwahl: false });
     const ergebnis = await sync
       .chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(tagesgeld)])
       .catch((e: Error) => ({ ok: false, message: e.message }));
-    expect(ergebnis.ok).toBe(false);
+    expect(ergebnis).toEqual({ ok: false, message: "Die Zustimmung ist abgelaufen. Bitte bei der Bank erneuern." });
+    const [gespeichert] = await sql`select status from bank_connections where id = ${r.connectionId}`;
+    expect(gespeichert?.status).toBe("abgelaufen");
     const [f] = await sql`select accounts from fints_connections where id = ${fints!.id}`;
     expect(f?.accounts.map((a: { iban: string }) => a.iban)).toEqual([TAGESGELD]);
   });
