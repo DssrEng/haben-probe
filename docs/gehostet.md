@@ -44,12 +44,12 @@ Festschreibungen, Änderungsprotokoll und Siegel kommen unverändert mit.
 
 ## Partnerprogramm
 
-IT-Dienstleister und Hoster, die Haben für ihre Kunden einrichten und betreuen, werden Partner. Was Partner bei
-[Haben Cloud](https://haben.cloud/#partner) bekommen, steht dort; das Programm für alle Apps der
-Speicherstadt unter [speicherstadt.org/partner](https://speicherstadt.org/partner/).
+IT-Dienstleister und Hoster, die Haben für ihre Kunden einrichten und betreuen, werden Partner über das
+[Partnerprogramm](https://speicherstadt.org/partner/): 30 % Rabatt auf gehostete Instanzen, den Preis für ihre Kunden
+legen sie selbst fest. Zum Ausprobieren gibt es eine kostenlose Demo-Instanz; wer jetzt Partner wird, zahlt im ersten
+Jahr keine Partnergebühr. Was Partner beim Hosting bekommen, steht auf [Haben Cloud](https://haben.cloud/#partner).
 
-Für Steuerberatungen und ihre Mandanten gibt es auf haben.cloud
-[eigene Konditionen](https://haben.cloud/#steuerberatung).
+Für Steuerberatungen und ihre Mandanten gibt es dort [eigene Konditionen](https://haben.cloud/#steuerberatung).
 
 ## Fragen
 
