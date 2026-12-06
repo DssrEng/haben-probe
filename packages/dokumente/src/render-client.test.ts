@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -152,6 +152,18 @@ describe("Umgebung des Render-Prozesses", () => {
     expect(home).toMatch(/^\//);
     expect([XDG_CACHE_HOME, XDG_DATA_HOME]).toEqual([home, home]);
     expect(() => mkdirSync(home, { recursive: true })).toThrow();
+  });
+
+  it("Angriff: Im Paket-Cache eines Layouts legt Bun keinen übersetzten Code ab, den es beim nächsten Start von dort laden würde", async () => {
+    const cacheDir = mkdtempSync(join(tmpdir(), "haben-render-cache-"));
+    const mitCache = createRenderClient({ cacheDir });
+    try {
+      await expect(mitCache.render(vorlage("cache.typ", "Hallo"))).resolves.toMatchObject({ pages: 1 });
+      expect(readdirSync(cacheDir)).toEqual([]);
+    } finally {
+      mitCache.close();
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
   });
 });
 
