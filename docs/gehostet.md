@@ -12,10 +12,11 @@ description: >-
 ## Haben gehostet
 
 Haben ist Open Source und kostenlos selbst zu betreiben. Wer keinen Server pflegen will, bucht beim Hosting der
-Maintainer eine eigene Instanz unter `dein-name.haben.cloud` auf Servern in Deutschland, mit Updates, täglichen
-Backups, Hersteller-ID für ELSTER und Registrierung für FinTS. Das Hosting heißt [Haben Cloud](https://haben.cloud/)
-und steht auf haben.cloud. Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)), nicht das Projekt; das Hosting finanziert die
-Entwicklung von Haben mit. Ab 10,75 € im Monat bei jährlicher Zahlung, netto; Einzelheiten auf haben.cloud.
+Maintainer eine eigene Instanz unter `dein-name.haben.cloud` auf Servern in Deutschland, mit Updates, täglichen Backups,
+Hersteller-ID für ELSTER und Registrierung für FinTS. Das Hosting heißt [Haben Cloud](https://haben.cloud/) und steht
+auf haben.cloud. Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)), nicht das Projekt. Das Hosting
+finanziert die Entwicklung von Haben mit. Ab 10,75 € im Monat bei jährlicher Zahlung, netto. Einzelheiten stehen auf
+haben.cloud.
 
 [Zum Hosting](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
 
@@ -46,7 +47,7 @@ Festschreibungen, Änderungsprotokoll und Siegel kommen unverändert mit.
 
 IT-Dienstleister und Hoster, die Haben für ihre Kunden einrichten und betreuen, werden Partner über das
 [Partnerprogramm](https://speicherstadt.org/partner/): 30 % Rabatt auf gehostete Instanzen, den Preis für ihre Kunden
-legen sie selbst fest. Zum Ausprobieren gibt es eine kostenlose Demo-Instanz; wer jetzt Partner wird, zahlt im ersten
+legen sie selbst fest. Zum Ausprobieren gibt es eine kostenlose Demo-Instanz. Wer jetzt Partner wird, zahlt im ersten
 Jahr keine Partnergebühr. Was Partner beim Hosting bekommen, steht auf [Haben Cloud](https://haben.cloud/#partner).
 
 Für Steuerberatungen und ihre Mandanten gibt es dort [eigene Konditionen](https://haben.cloud/#steuerberatung).
