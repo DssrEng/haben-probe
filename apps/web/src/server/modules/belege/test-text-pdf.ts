@@ -43,8 +43,8 @@ export function textPdf(pages: string[]): Uint8Array {
 /**
  * Eine Seite, die nur aus einem Bild besteht, wie ein Scan in Farbe: Jedes Pixel weicht vom nächsten ab wie beim
  * Rauschen eines Sensors, aus einer festen Saat, damit die Datei jedes Mal dieselbe ist. Ein Streifen, so breit wie das
- * kleinste Seitenbild (600 Pixel): Müsste der Leser das Bild vergrößern, wiederholten sich die Pixel, und das JPEG wäre
- * nicht mehr deutlich kleiner als das PNG.
+ * kleinste Seitenbild (600 Pixel): Dort kommt er ohne Vergrößerung an. Stark vergrößert (ab 1600 Pixeln) wiederholen
+ * sich die Pixel, das JPEG ist dann nicht mehr deutlich kleiner, und der Baustein liefert ein PNG.
  */
 export function scanPdf(): Uint8Array {
   const [breite, hoehe] = [600, 86];
