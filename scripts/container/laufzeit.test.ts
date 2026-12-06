@@ -37,17 +37,23 @@ describe("Skripte im Laufzeit-Image (laufzeit.ts)", () => {
   });
 });
 
-/** Was die Laufzeit-Stufe des Containerfile mit ENV setzt, ohne die Werte aus Build-Argumenten */
+/** Was die Laufzeit-Stufe des Containerfile mit ENV setzt; ein Wert aus einem Build-Argument steht unaufgelöst darin */
 function umgebungDesImages(): Record<string, string> {
   const stufen = lesen("Containerfile").split(/^FROM .*$/m);
   // Eine Anweisung über mehrere Zeilen zu einer Zeile machen
   const zeilen = (stufen.at(-1) ?? "").replace(/\\\n/g, " ").split("\n");
   const anweisungen = zeilen.filter((zeile) => zeile.startsWith("ENV "));
   const paare = anweisungen.flatMap((zeile) => [...zeile.matchAll(/(\w+)=(\S+)/g)].map(([, name = "", wert = ""]): [string, string] => [name, wert]));
-  return Object.fromEntries(paare.filter(([, wert]) => !wert.includes("$")));
+  return Object.fromEntries(paare);
 }
 
 describe("Umgebung des Laufzeit-Images (Containerfile)", () => {
+  it("Angriff: Buns Zwischenspeicher für übersetzten Code ist abgeschaltet, nicht an einen anderen Ort verlegt", () => {
+    // Mit einem Pfad als Wert legte Bun den Code dort ab; nur „0“ oder ein leerer Wert schalten ab (Bun-Doku,
+    // „Environment variables“). Eine spätere ENV-Zeile mit einem Build-Argument fiele hier ebenfalls auf
+    expect(umgebungDesImages().BUN_RUNTIME_TRANSPILER_CACHE_PATH).toBe("0");
+  });
+
   it("Angriff: Bun legt unter XDG_CACHE_HOME keinen übersetzten Code ab, den es beim nächsten Start von dort laden würde", () => {
     const umgebung = umgebungDesImages();
     // Im Image liegt der Ordner im Temp-Verzeichnis, weil sonst nichts beschreibbar ist; dort schreibt jeder, der es einhängt
