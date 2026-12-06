@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gewichtFuer, parseTeilAngabe, verteileDateien } from "./test-teil.ts";
+import { brauchtIsolation, gewichtFuer, parseTeilAngabe, verteileDateien } from "./test-teil.ts";
 
 describe("Vitest-Teile nach Gewicht (scripts/ci/test-teil.ts)", () => {
   it("ordnet jede Datei genau einem Teil zu und balanciert schwere Dateien aus", () => {
@@ -31,6 +31,14 @@ describe("Vitest-Teile nach Gewicht (scripts/ci/test-teil.ts)", () => {
     expect(gewichtFuer(dbPdf)).toBeGreaterThanOrEqual(gewichtFuer(db) * 2);
     expect(gewichtFuer(dbMatrix)).toBeGreaterThan(gewichtFuer(db));
     expect(gewichtFuer(unit, "packages/dokumente/src/layout-schema.test.ts")).toBeGreaterThan(gewichtFuer(unit) * 5);
+  });
+
+  it("erkennt Testdateien mit Mocks, Env-Änderungen oder eigener Umgebung für isolierte Ausführung", () => {
+    expect(brauchtIsolation("const sql = await setupTestDb();")).toBe(false);
+    expect(brauchtIsolation("vi.mock('./x.ts', () => ({}));")).toBe(true);
+    expect(brauchtIsolation("process.env.FOO = 'bar';")).toBe(true);
+    expect(brauchtIsolation(`// ${"@vitest-"}environment jsdom`)).toBe(true);
+    expect(brauchtIsolation("await setupTestDb({ freshDb: true });")).toBe(true);
   });
 
   it("parst gültige Teilangaben und lehnt ungültige ab", () => {

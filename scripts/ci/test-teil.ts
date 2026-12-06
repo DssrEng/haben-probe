@@ -16,6 +16,13 @@ const DB_TEST = /\b(?:setupTestDb|testDatabaseUrl)\b/;
 const ECHTE_PDF = /echtePdf\s*:\s*true/;
 const TEST_AUFRUF = /\b(?:it|test)\s*(?:\.\s*(?:each|concurrent|skipIf)\s*)?\(/g;
 const EACH_MATRIX = /\b(?:it|test|describe)\s*\.\s*each\s*\(/g;
+const ISOLATION_NOETIG =
+  /\bvi\.(?:mock|doMock|stubEnv|stubGlobal|useFakeTimers|resetModules|spyOn)\b|\bprocess\.env\b|\bcloseDatabase\b|\bfreshDb\b|\bglobalThis\b|\bglobal\.fetch\b|\b(?:redirectTempDirs|removeAbandonedRunDirs|createRunDir|bank-sync)\b|@vitest-environment/;
+
+/** Prüft, ob eine Testdatei Modul-Mocks, Env-/Global-Änderungen oder eigene Umgebungen nutzt und daher isoliert laufen muss */
+export function brauchtIsolation(inhalt: string): boolean {
+  return ISOLATION_NOETIG.test(inhalt);
+}
 
 /** Schätzt das Laufzeitgewicht einer Testdatei anhand von DB-Nutzung, Testzahl, Matrizen, Umfang und echtem Typst-Rendering */
 export function gewichtFuer(inhalt: string, pfad = ""): number {
@@ -24,7 +31,8 @@ export function gewichtFuer(inhalt: string, pfad = ""): number {
   if (DB_TEST.test(inhalt)) {
     const matrizen = inhalt.match(EACH_MATRIX)?.length ?? 0;
     const faktor = ECHTE_PDF.test(inhalt) || pfad.endsWith("layouts.test.ts") ? 2 : 1;
-    return Math.max(15, Math.round((10 + tests * 2 + matrizen * 20 + Math.floor(zeilen / 15)) * faktor));
+    const isoliertBonus = brauchtIsolation(inhalt) ? 5 : 0;
+    return Math.max(15, Math.round((10 + tests * 2 + matrizen * 20 + Math.floor(zeilen / 15) + isoliertBonus) * faktor));
   }
   if (pfad.includes("packages/dokumente/") && pfad.includes("layout")) return Math.max(10, tests * 3);
   return Math.max(1, Math.floor(tests / 10));
@@ -55,6 +63,12 @@ export function parseTeilAngabe(angabe: string): { teil: number; gesamt: number 
   return { teil, gesamt };
 }
 
+function starteVitest(optionen: readonly string[], dateien: readonly string[]): number {
+  if (dateien.length === 0) return 0;
+  const res = spawnSync("bun", ["--bun", "vitest", "run", ...optionen, ...dateien], { stdio: "inherit" });
+  return res.status ?? 1;
+}
+
 if (import.meta.main) {
   const [angabe, ...rest] = process.argv.slice(2);
   if (!angabe) {
@@ -66,9 +80,15 @@ if (import.meta.main) {
     .split("\n")
     .map((zeile) => zeile.trim())
     .filter((zeile) => zeile.endsWith(".test.ts"));
-  const dateien = liste.map((pfad) => ({ pfad, gewicht: gewichtFuer(readFileSync(pfad, "utf8"), pfad) }));
+  const inhalte = new Map(liste.map((pfad) => [pfad, readFileSync(pfad, "utf8")]));
+  const dateien = liste.map((pfad) => ({ pfad, gewicht: gewichtFuer(inhalte.get(pfad)!, pfad) }));
   const gewaehlt = verteileDateien(dateien, gesamt)[teil - 1] ?? [];
-  console.log(`Vitest-Teil ${teil}/${gesamt}: ${gewaehlt.length} von ${dateien.length} Dateien`);
-  const res = spawnSync("bun", ["--bun", "vitest", "run", ...rest, ...gewaehlt], { stdio: "inherit" });
-  process.exit(res.status ?? 1);
+  const ohneIsolation = gewaehlt.filter((pfad) => !brauchtIsolation(inhalte.get(pfad)!));
+  const mitIsolation = gewaehlt.filter((pfad) => brauchtIsolation(inhalte.get(pfad)!));
+  console.log(
+    `Vitest-Teil ${teil}/${gesamt}: ${gewaehlt.length} von ${dateien.length} Dateien (${ohneIsolation.length} geteilt, ${mitIsolation.length} isoliert)`,
+  );
+  const s1 = starteVitest(["--no-isolate", ...rest], ohneIsolation);
+  const s2 = starteVitest(rest, mitIsolation);
+  process.exit(s1 || s2);
 }
