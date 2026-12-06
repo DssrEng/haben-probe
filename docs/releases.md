@@ -14,7 +14,6 @@ Haben wird auf einem einzigen Branch entwickelt, `main`. Eine Version ist ein Ta
 
 Feste Termine haben wir nicht. Wir veröffentlichen, wenn wir es für einen guten Zeitpunkt halten: wenn
 genug Neues zusammengekommen ist, eine Funktion fertig ist, auf die jemand wartet, oder ein Fix raus muss.
-Freigeben tut es der Maintainer.
 
 ## Welche Version installieren?
 
