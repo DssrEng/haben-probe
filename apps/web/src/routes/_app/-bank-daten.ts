@@ -207,9 +207,12 @@ export function umsatzZaehler(
   );
 }
 
-/** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche, kein Zeitraum)? Dann bietet die leere Liste „Filter zurücksetzen“ */
-export function filterGesetzt(filter: string | undefined, suche: string | undefined, zeitraum: ListenZeitraum = {}): boolean {
-  return (filter ?? "offen") !== "offen" || Boolean(suche) || zeitraumGesetzt(zeitraum);
+/** Weitere Filter der Adresse neben dem Zeitraum (#2589): nur Zugänge oder Abgänge, nur Duplikatsverdacht */
+export type WeitereFilter = ListenZeitraum & { bewegung?: string | undefined; dublette?: boolean | undefined };
+
+/** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche, kein Zeitraum, keine Richtung, kein Duplikatsverdacht)? Dann bietet die leere Liste „Filter zurücksetzen“ */
+export function filterGesetzt(filter: string | undefined, suche: string | undefined, weitere: WeitereFilter = {}): boolean {
+  return (filter ?? "offen") !== "offen" || Boolean(suche) || zeitraumGesetzt(weitere) || weitere.bewegung !== undefined || weitere.dublette === true;
 }
 
 /** Zahl der offenen über der Liste (#1253), nicht im Filter „Offen“: Dort steht sie schon im Chip und im Zähler der Filterleiste */

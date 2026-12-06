@@ -73,7 +73,19 @@ export function LeereListe({ data }: { data: Data }) {
         {hatUmsaetze && filterGesetzt(search.filter, search.suche, search) && (
           <>
             {" "}
-            <Link to="/bank" search={{ ...search, filter: undefined, suche: undefined, von: undefined, bis: undefined, umsatz: undefined }}>
+            <Link
+              to="/bank"
+              search={{
+                ...search,
+                filter: undefined,
+                suche: undefined,
+                von: undefined,
+                bis: undefined,
+                bewegung: undefined,
+                dublette: undefined,
+                umsatz: undefined,
+              }}
+            >
               Filter zurücksetzen
             </Link>
           </>
