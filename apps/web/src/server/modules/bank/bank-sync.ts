@@ -1,14 +1,14 @@
 import { createPrivateKey, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { EnableBankingApiError, EnableBankingClient, enableBankingStatement, type Aspsp, type EnableBankingClientOptions } from "@haben/import";
-import { and, desc, eq, gt, inArray, isNotNull, max, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
-import { accountForIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
 import { storeStatement, type ImportResult } from "./statement-import.ts";
 import { storeBatch } from "./import-batch.ts";
 import { recordRefusedBatch } from "./import-konflikt.ts";
-import { fremdwaehrung, kontenUebernehmen, neuAngelegt } from "./konto-uebernahme.ts";
+import { fremdwaehrung, neuAngelegt, nichtMehrAbgerufen } from "./konto-uebernahme.ts";
+import { freigegebeneKonten, type Gespeichert, kontenSpeichern, kontenZurWahl, offeneWahlErsetzen } from "./eb-kontenwahl.ts";
 import { kontokennung } from "./kontokennung.ts";
 import { lastOtherBooking } from "./andere-importe.ts";
 import { abrufNachVertrag } from "./vertrag-abruf.ts";
@@ -221,14 +221,14 @@ export async function startConnection(
 }
 
 /**
- * Rückleitung der Bank: Sitzung anlegen, Konten über die IBAN zuordnen (fehlende werden angelegt)
- * und gleich den ersten Abruf starten. Eine neue Zustimmung für ein schon verbundenes Konto löst die
- * alte ab und übernimmt deren Abrufstand.
+ * Rückleitung der Bank: Sitzung anlegen und die freigegebenen Konten merken. Mit mehr als einem wählbaren Konto wartet
+ * die Zustimmung auf die Wahl (Status „wahl“, #2168), sonst übernimmt Haben das eine Konto und ruft gleich ab. Eine neue
+ * Zustimmung für ein schon verbundenes Konto löst die alte ab und übernimmt deren Abrufstand.
  */
 export async function completeConnection(
   actor: string,
   input: { state: string; code?: string; error?: string; errorDescription?: string },
-): Promise<{ connectionId: string; ok: boolean; message: string }> {
+): Promise<{ connectionId: string; ok: boolean; wahl: boolean; message: string }> {
   // state atomar verbrauchen: ein zweiter Aufruf mit demselben Wert findet nichts mehr
   const [connection] = await withActor(actor, (tx) =>
     tx
@@ -244,101 +244,91 @@ export async function completeConnection(
       .returning(),
   );
   if (!connection) throw new BankError("Unbekannte, abgelaufene oder schon verwendete Freigabe. Bitte erneut verbinden.");
-
-  if (!input.code) {
-    const message = input.errorDescription || input.error || "Die Bank hat die Freigabe nicht erteilt.";
+  const fehlgeschlagen = async (message: string) => {
     await withActor(actor, (tx) =>
       tx.update(schema.bankConnections).set({ status: "fehler", lastError: message }).where(eq(schema.bankConnections.id, connection.id)),
     );
-    return { connectionId: connection.id, ok: false, message };
-  }
+    return { connectionId: connection.id, ok: false, wahl: false, message };
+  };
+
+  if (!input.code) return fehlgeschlagen(input.errorDescription || input.error || "Die Bank hat die Freigabe nicht erteilt.");
 
   let session;
   try {
     session = await (await client()).createSession(input.code);
   } catch (error) {
-    const message = `Die Bank hat die Freigabe nicht bestätigt: ${apiMessage(error)}`;
-    await withActor(actor, (tx) =>
-      tx.update(schema.bankConnections).set({ status: "fehler", lastError: message }).where(eq(schema.bankConnections.id, connection.id)),
-    );
-    return { connectionId: connection.id, ok: false, message };
+    return fehlgeschlagen(`Die Bank hat die Freigabe nicht bestätigt: ${apiMessage(error)}`);
   }
 
-  // Haben bucht nur in Euro: Fremdwährungskonten nicht abrufen. Manche Banken (z. B. Finom) führen ein USD-Unterkonto
-  // unter derselben IBAN wie ein Euro-Konto; über die IBAN landete es sonst im selben Konto.
-  const euro = (a: (typeof session.accounts)[number]) => !a.currency || a.currency.toUpperCase() === "EUR";
-  const withIban = session.accounts.filter((a) => a.account_id?.iban && euro(a));
-  const foreign = session.accounts.filter((a) => a.account_id?.iban && !euro(a)).map((a) => a.currency!.toUpperCase());
-  const skipped = session.accounts.length - withIban.length - foreign.length;
-  let beenden: string[] = [];
-  const created: string[] = [];
-  const foreignNote = fremdwaehrung(foreign) ?? "";
-  const noAccount = foreignNote ? `Die Bank hat kein Euro-Konto freigegeben. ${foreignNote}` : "Die Bank hat kein Konto mit IBAN freigegeben.";
-
-  await withActor(actor, async (tx) => {
-    // Auch abgelaufene Zustimmungen ablösen, sonst stünde das Konto doppelt in der Liste
-    const others = await tx
-      .select()
-      .from(schema.bankConnections)
-      .where(and(inArray(schema.bankConnections.status, ["aktiv", "abgelaufen", "fehler"]), ne(schema.bankConnections.id, connection.id)));
-    const accounts: BankConnectionAccount[] = [];
-    for (const account of withIban) {
-      const iban = account.account_id!.iban!.replace(/\s/g, "").toUpperCase();
-      const [known] = await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.iban, iban));
-      // Bankname vorweg und die letzten vier IBAN-Ziffern dahinter: zwei Konten derselben Bank bleiben unterscheidbar
-      const name = `${connection.aspspName}${account.name ? ` ${account.name}` : ""} …${iban.slice(-4)}`.slice(0, 100);
-      const bankAccount = await accountForIban(tx, iban, name);
-      if (!known) created.push(bankAccount.name);
-      const previous = others.flatMap((o) => o.accounts).find((a) => a.bankAccountId === bankAccount.id);
-      accounts.push({
-        uid: account.uid,
-        iban,
-        // Nennt die neue Sitzung keinen Hash, gilt der bisherige: sonst fiele ein gebundenes Konto auf den Weg ohne Vertrag
-        ...((account.identification_hash || previous?.identificationHash) !== undefined
-          ? { identificationHash: account.identification_hash || previous!.identificationHash }
-          : {}),
-        name: bankAccount.name,
-        bankAccountId: bankAccount.id,
-        syncedTo: previous?.syncedTo ?? null,
-        ...accountFetchFrom(previous, connection.fetchFrom),
-      });
-    }
-    // Ein Konto, ein Abruf: Dieselben Konten fallen aus jeder anderen Zustimmung und jeder FinTS-Verbindung
-    beenden = await kontenUebernehmen(tx, new Set(accounts.map((a) => a.bankAccountId)), connection.id);
-    await tx
-      .update(schema.bankConnections)
-      .set({
-        status: accounts.length > 0 ? "aktiv" : "fehler",
-        ciphertext: encrypt(Buffer.from(session.session_id, "utf8")),
-        validUntil: session.access?.valid_until ? new Date(session.access.valid_until) : connection.validUntil,
-        accounts,
-        lastError: accounts.length > 0 ? null : noAccount,
-      })
-      .where(eq(schema.bankConnections.id, connection.id));
-  });
-
-  await zustimmungenBeenden(beenden);
-
-  if (withIban.length === 0) return { connectionId: connection.id, ok: false, message: noAccount };
-  const sync = await syncConnection(actor, connection.id);
-  const note = [neuAngelegt(created), skipped > 0 ? `${skipped} Konten ohne IBAN (z. B. Kreditkarten) werden nicht abgerufen.` : null, foreignNote || null]
-    .map((n) => (n ? ` ${n}` : ""))
-    .join("");
-  return {
-    connectionId: connection.id,
-    ok: sync.error === null,
-    message: (sync.error ?? `${connection.aspspName} verbunden, ${sync.added} neue Umsätze.`) + note,
+  const { konten, fremd, ohneIban } = freigegebeneKonten(session.accounts);
+  const foreignNote = fremdwaehrung(fremd);
+  const hinweise = [ohneIban > 0 ? `${ohneIban} Konten ohne IBAN (z. B. Kreditkarten) werden nicht abgerufen.` : null, foreignNote];
+  const sitzung = {
+    ciphertext: encrypt(Buffer.from(session.session_id, "utf8")),
+    validUntil: session.access?.valid_until ? new Date(session.access.valid_until) : connection.validUntil,
   };
+  if (konten.length === 0) {
+    const message = foreignNote ? `Die Bank hat kein Euro-Konto freigegeben. ${foreignNote}` : "Die Bank hat kein Konto mit IBAN freigegeben.";
+    await withActor(actor, (tx) =>
+      tx
+        .update(schema.bankConnections)
+        .set({ ...sitzung, status: "fehler", lastError: message })
+        .where(eq(schema.bankConnections.id, connection.id)),
+    );
+    return { connectionId: connection.id, ok: false, wahl: false, message };
+  }
+
+  const wahl = await kontenZurWahl(db, { ...connection, status: "wahl", releasedAccounts: konten });
+  const waehlbar = wahl.filter((k) => !k.gesperrt);
+  // Kein wählbares Konto: Die Zustimmung bringt nichts, auch bei Enable Banking nicht stehen lassen
+  if (waehlbar.length === 0) {
+    await zustimmungenBeenden([session.session_id]);
+    throw new BankError(wahl[0]!.gesperrt!);
+  }
+  const ergebnis = await withActor(actor, async (tx) => {
+    const ersetzt = await offeneWahlErsetzen(tx, connection);
+    const [zeile] = await tx
+      .update(schema.bankConnections)
+      .set({ ...sitzung, status: "wahl", releasedAccounts: konten, lastError: null })
+      .where(eq(schema.bankConnections.id, connection.id))
+      .returning();
+    return { ersetzt, gespeichert: waehlbar.length === 1 ? await kontenSpeichern(tx, zeile!, [waehlbar[0]!.uid]) : null };
+  });
+  await zustimmungenBeenden([...ergebnis.ersetzt, ...(ergebnis.gespeichert?.beenden ?? [])]);
+  if (!ergebnis.gespeichert) return { connectionId: connection.id, ok: true, wahl: true, message: hinweise.filter(Boolean).join(" ") };
+  const gesperrt = wahl.flatMap((k) => (k.gesperrt ? [k.gesperrt] : []));
+  return verbunden(actor, connection, ergebnis.gespeichert, [...hinweise, ...gesperrt]);
 }
 
 /**
- * „Umsätze abrufen ab“ eines Kontos nach dem Verbinden: Ein schon abgerufenes Konto behält seinen bisherigen Tag, sonst
- * ginge der Folgeabruf nach dem Erneuern der Zustimmung wieder davor zurück (siehe followUpStart). Der neu gewählte Tag
- * gilt für alle anderen Konten, auch für ein bei FinTS abgewähltes und wieder angehaktes.
+ * „Konten wählen“ (#2168): nach der Rückleitung der Bank oder später an einer aktiven Zustimmung, ohne neue Anmeldung bei
+ * der Bank, aus den Konten, die sie beim Verbinden freigegeben hat. Danach ruft Haben gleich ab.
  */
-export function accountFetchFrom(previous: BankConnectionAccount | undefined, chosen: string | null): { fetchFrom?: string } {
-  if (previous?.syncedTo) return previous.fetchFrom ? { fetchFrom: previous.fetchFrom } : {};
-  return chosen ? { fetchFrom: chosen } : {};
+export async function chooseConnectionAccounts(actor: string, id: string, uids: string[]): Promise<{ ok: boolean; message: string }> {
+  const { connection, gespeichert } = await withActor(actor, async (tx) => {
+    const [connection] = await tx.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id));
+    if (!connection) throw new BankError("Verbindung nicht gefunden.");
+    if (connection.status !== "wahl" && connection.status !== "aktiv") throw new BankError("Die Zustimmung gilt nicht mehr. Bitte neu anmelden.");
+    if (connection.releasedAccounts.length === 0)
+      throw new BankError("Welche Konten diese Zustimmung freigibt, weiß Haben erst nach „Neu anmelden“ bei der Bank.");
+    const gesperrt = (await kontenZurWahl(tx, connection)).find((k) => k.gesperrt && uids.includes(k.uid));
+    if (gesperrt) throw new BankError(gesperrt.gesperrt!);
+    return { connection, gespeichert: await kontenSpeichern(tx, connection, uids) };
+  });
+  await zustimmungenBeenden(gespeichert.beenden);
+  return verbunden(actor, connection, gespeichert, []);
+}
+
+/** Erster Abruf nach der Wahl, mit den Hinweisen zu den Konten */
+async function verbunden(actor: string, connection: { id: string; aspspName: string }, gespeichert: Gespeichert, hinweise: (string | null)[]) {
+  const sync = await syncConnection(actor, connection.id);
+  const note = [neuAngelegt(gespeichert.neu), nichtMehrAbgerufen(gespeichert.nichtMehr), ...hinweise].map((n) => (n ? ` ${n}` : "")).join("");
+  return {
+    connectionId: connection.id,
+    ok: sync.error === null,
+    wahl: false,
+    message: (sync.error ?? `${connection.aspspName} verbunden, ${sync.added} neue Umsätze.`) + note,
+  };
 }
 
 /**
@@ -543,6 +533,7 @@ export async function listConnections() {
       status: schema.bankConnections.status,
       validUntil: schema.bankConnections.validUntil,
       accounts: schema.bankConnections.accounts,
+      releasedAccounts: schema.bankConnections.releasedAccounts,
       lastSyncAt: schema.bankConnections.lastSyncAt,
       lastError: schema.bankConnections.lastError,
       createdAt: schema.bankConnections.createdAt,
@@ -557,8 +548,10 @@ export async function listConnections() {
   const excluded = new Set(known.filter((a) => a.excludedAt).map((a) => a.id));
   return rows
     .filter((r) => r.status !== "wartet")
-    .map((r) => ({
+    .map(({ releasedAccounts, ...r }) => ({
       ...r,
+      /** „Konten wählen“ ohne neue Anmeldung: Haben kennt mehr als ein freigegebenes Konto (#2168) */
+      kontenwahl: (r.status === "wahl" || r.status === "aktiv") && releasedAccounts.length > 1,
       accounts: r.accounts.map((a) => ({ ...a, name: names.get(a.bankAccountId) ?? a.name, excluded: excluded.has(a.bankAccountId) })),
       validUntil: r.validUntil?.toISOString() ?? null,
       lastSyncAt: r.lastSyncAt?.toISOString() ?? null,

@@ -7,13 +7,20 @@ import type { Kontokarte } from "./kontenkarten.ts";
 
 type Karte = Pick<Kontokarte, "name" | "status" | "zugang" | "fehler">;
 
-/** Was der Knopf zum Status tut: Konflikt klären, Zustimmung erneuern, Zugang ändern, abrufen oder eine Datei importieren */
-export type Loesung = { art: "klaeren" | "erneuern" | "zugang" | "abrufen" | "datei"; label: string };
+/**
+ * Was der Knopf zum Status tut: Konflikt klären, Zustimmung erneuern, Zugang ändern, abrufen, eine Datei importieren oder
+ * die Konten einer Zustimmung wählen (#2168)
+ */
+export type Loesung = { art: "klaeren" | "erneuern" | "zugang" | "abrufen" | "datei" | "waehlen"; label: string };
 
 const ERNEUERN: Loesung = { art: "erneuern", label: "Neu anmelden" };
 const ZUGANG: Loesung = { art: "zugang", label: "Zugang ändern" };
 const ABRUFEN: Loesung = { art: "abrufen", label: "Jetzt abrufen" };
 const DATEI: Loesung = { art: "datei", label: "Datei importieren" };
+const WAEHLEN: Loesung = { art: "waehlen", label: "Konten wählen" };
+
+/** Status einer Zustimmung bei Enable Banking, deren Konten noch nicht gewählt sind (#2168) */
+export const WAHL_OFFEN = "Wahl offen";
 
 /**
  * Knopf zum Status, null ohne Status. Bei Enable Banking erneuert eine neue Anmeldung bei der Bank die Zustimmung; bei
@@ -28,6 +35,8 @@ export function loesungFuer(karte: Pick<Karte, "status" | "zugang">): Loesung | 
       return { art: "klaeren", label: "Klären" };
     case "Freigabe nötig":
       return ABRUFEN;
+    case WAHL_OFFEN:
+      return WAEHLEN;
     case "Veraltet":
       return zugang ? ABRUFEN : DATEI;
     default:
@@ -53,6 +62,8 @@ export function hinweisText(karte: Karte): string {
       return `${wer} läuft ${status.detail ?? "bald"} ab. Danach ruft Haben nichts mehr ab.`;
     case "Freigabe nötig":
       return "Die Bank wartet auf eine Freigabe, etwa eine TAN.";
+    case WAHL_OFFEN:
+      return "Die Bank hat die Konten freigegeben. Haben ruft ab, sobald du gewählt hast, welche es übernimmt.";
     case "Konflikt":
       return `Der Abruf liefert ${status.detail ?? "Umsätze"} anders als beim ersten Mal. Bis du entscheidest, übernimmt Haben davon nichts.`;
     case "Veraltet":

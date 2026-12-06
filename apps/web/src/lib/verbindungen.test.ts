@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KartenStatus } from "./kontenkarten.ts";
-import { hinweisText, ibanKurz, loesungFuer, nachDringlichkeit, sammelHinweis } from "./verbindungen.ts";
+import { hinweisText, ibanKurz, loesungFuer, nachDringlichkeit, sammelHinweis, WAHL_OFFEN } from "./verbindungen.ts";
 
 /* Knopf und Hinweis zum Status eines Kontos (#1951): Bankseite und Seite Verbindungen bieten dasselbe an */
 
@@ -30,6 +30,10 @@ describe("loesungFuer", () => {
   it("veraltet: mit Verbindung abrufen, ohne eine Datei importieren", () => {
     expect(loesungFuer({ status: status("Veraltet"), zugang: fints })?.art).toBe("abrufen");
     expect(loesungFuer({ status: status("Veraltet"), zugang: null })).toEqual({ art: "datei", label: "Datei importieren" });
+  });
+
+  it("offene Wahl nach der Rückleitung der Bank: Konten wählen (#2168)", () => {
+    expect(loesungFuer({ status: status(WAHL_OFFEN), zugang: bank })).toEqual({ art: "waehlen", label: "Konten wählen" });
   });
 });
 
@@ -64,6 +68,12 @@ describe("hinweisText", () => {
     );
     expect(hinweisText({ ...karte, zugang: null, status: status("Veraltet", { detail: "13.11." }) })).toBe(
       "Der letzte Stand ist vom 13.11. Importiere eine neuere Datei oder verbinde das Konto.",
+    );
+  });
+
+  it("offene Wahl: Haben ruft erst nach der Wahl ab", () => {
+    expect(hinweisText({ ...karte, zugang: bank, status: status(WAHL_OFFEN) })).toBe(
+      "Die Bank hat die Konten freigegeben. Haben ruft ab, sobald du gewählt hast, welche es übernimmt.",
     );
   });
 });
