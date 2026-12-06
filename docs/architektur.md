@@ -21,7 +21,7 @@ flowchart LR
     Api["routes/api/<br/>Downloads, Export, Auth"]
     Functions --> Services["server/modules/<br/>Dienste je Fachbereich"]
     Api --> Services
-    Services --> Packages["packages/<br/>core · dokumente · import · elster<br/>dazu aus bausteine: erechnung, gobd-kern, …"]
+    Services --> Packages["packages/<br/>core · dokumente · import · elster<br/>dazu aus bausteine: einvoice, gobd-kern, …"]
   end
 
   Services --> Postgres[("PostgreSQL<br/>Daten, Trigger, Audit-Log")]

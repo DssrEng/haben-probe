@@ -371,7 +371,7 @@ Was auch andere Apps der Speicherstadt brauchen, liegt in [Speicherstadt/baustei
 bun add --cwd apps/web https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-vX.Y.Z/gobd-kern.tgz
 ```
 
-`erechnung` mit `--cwd packages/dokumente`.
+`einvoice` mit `--cwd packages/dokumente`.
 
 Eine Änderung an einem dieser Pakete ist ein Pull Request an bausteine und danach einer an Haben mit der neuen Version. Eine neue Version von `@speicherstadt/gobd-kern` zählt wie eine Änderung an Siegeln: fachlich heikel und erst ein Release Candidate.
 
