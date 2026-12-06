@@ -96,18 +96,7 @@ export function RecurringForm({
   const amountLabel = grossPrices ? "Brutto" : "Netto";
   const parsed = lines.map((line) => parseLine(line, special));
   const taxNote = v.taxTreatment === "steuerfrei" ? (section4Note(v.taxDetails?.exemption) ?? v.exemptionReason) : v.exemptionReason;
-  const recurrence = formRecurrence(v);
-  const validDate = isRecurringCalendarDate(v.nextDate);
-  const schedule = recurrence && validDate ? invoiceRecurrenceSchedule(v.nextDate, recurrence, v.servicePeriod) : null;
-  const fehler: Record<string, string | null> = {
-    ...recurringErrors(v, lines, outgoingTaxIssues(v.taxTreatment, v.taxDetails, kleinunternehmer), taxNote),
-    recurrence:
-      recurrence === null
-        ? "Trag eine positive ganze Anzahl ein, die in den Kalender passt."
-        : validDate && !schedule?.nextDate
-          ? `${RECURRING_CALENDAR_ERROR} Wähle ein anderes Intervall oder Datum.`
-          : null,
-  };
+  const { recurrence, schedule, fehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
   const valid = parsed.length > 0 && parsed.every((l) => l.valid) && Object.values(fehler).every((e) => e === null);
   const { form, error, check } = useSubmitCheck(fehler);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
@@ -252,4 +241,21 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
     tax: taxIssues[0] ?? null,
     exemption: v.taxTreatment === "steuerfrei" && !taxNote.trim() ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG." : null,
   };
+}
+
+/** Intervall, Terminvorschau und zugehörige Feldfehler der Vorlage */
+function recurringScheduleState(v: FormState, lines: LineState[], kleinunternehmer: boolean, taxNote: string) {
+  const recurrence = formRecurrence(v);
+  const validDate = isRecurringCalendarDate(v.nextDate);
+  const schedule = recurrence && validDate ? invoiceRecurrenceSchedule(v.nextDate, recurrence, v.servicePeriod) : null;
+  const fehler: Record<string, string | null> = {
+    ...recurringErrors(v, lines, outgoingTaxIssues(v.taxTreatment, v.taxDetails, kleinunternehmer), taxNote),
+    recurrence:
+      recurrence === null
+        ? "Trag eine positive ganze Anzahl ein, die in den Kalender passt."
+        : validDate && !schedule?.nextDate
+          ? `${RECURRING_CALENDAR_ERROR} Wähle ein anderes Intervall oder Datum.`
+          : null,
+  };
+  return { recurrence, schedule, fehler };
 }
