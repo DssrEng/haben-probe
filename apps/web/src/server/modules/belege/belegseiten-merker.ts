@@ -1,4 +1,4 @@
-import { type PageText, PdfError, type PdfReader } from "@speicherstadt/pdf";
+import { type ImageType, type PageText, PdfError, type PdfReader } from "@speicherstadt/pdf";
 import { bildbreite, type SeitenAngaben, type SeitenGrund } from "../../../lib/belegseiten.ts";
 
 /*
@@ -18,6 +18,12 @@ const ZEITGRENZE_GEMERKT_MS = 10 * 60_000;
 
 export type Seitentext = PageText;
 
+/** Das Bild einer Seite: ein PNG, bei einer Seite, die selbst ein Bild ist (Scan in Farbe oder Grau, Foto), ein JPEG */
+export interface Seitenbild {
+  bytes: Uint8Array;
+  typ: ImageType;
+}
+
 type Leser = Pick<PdfReader, "info" | "pageImage" | "pageText">;
 type Laden = () => Promise<Uint8Array>;
 
@@ -30,7 +36,10 @@ const GRUENDE: Partial<Record<PdfError["code"], SeitenGrund>> = {
   memory: "aufwand",
 };
 
-/** Die Meldung eines PdfError nennt nie Inhalt der Datei; alles andere (Datei fehlt im Speicher) gilt als Störung */
+/**
+ * Die Meldung eines PdfError nennt nie Inhalt der Datei; alles andere gilt als Störung: die Datei fehlt im Speicher, der
+ * Prozess brach ab, oder beim Leser warten schon zu viele Aufträge (`busy`)
+ */
 const grundVon = (fehler: unknown): SeitenGrund => (fehler instanceof PdfError ? (GRUENDE[fehler.code] ?? "stoerung") : "stoerung");
 
 /** Bis wann ein Fehlschlag gemerkt bleibt: einer an der Zeitgrenze eine Weile, was an der Datei liegt, ohne Ende */
@@ -91,8 +100,8 @@ function merker<T>(grenze: number, gewicht: (wert: T) => number = () => 1) {
 
 export interface Belegseiten {
   angaben: (sha256: string, laden: Laden) => Promise<SeitenAngaben>;
-  /** PNG der Seite in einer der BILDBREITEN; null, wenn sich die Seite nicht darstellen lässt */
-  bild: (sha256: string, laden: Laden, seite: number, breite: number) => Promise<Uint8Array | null>;
+  /** Bild der Seite in einer der BILDBREITEN; null, wenn sich die Seite nicht darstellen lässt */
+  bild: (sha256: string, laden: Laden, seite: number, breite: number) => Promise<Seitenbild | null>;
   /** Null, wenn sich die Seite nicht lesen lässt; eine Seite ohne Text (Scan) hat keine Zeilen */
   text: (sha256: string, laden: Laden, seite: number) => Promise<Seitentext | null>;
 }
@@ -100,7 +109,7 @@ export interface Belegseiten {
 export function belegseiten(leser: Leser): Belegseiten {
   const angaben = merker<SeitenAngaben>(ANGABEN_HOECHSTENS);
   // Auch was sich nicht darstellen ließ (null): Ein PDF, das an einer Grenze scheitert, scheitert wieder daran
-  const bilder = merker<Uint8Array | null>(BILDER_BYTES, (bild) => bild?.byteLength ?? FEHLSCHLAG_BYTES);
+  const bilder = merker<Seitenbild | null>(BILDER_BYTES, (bild) => bild?.bytes.byteLength ?? FEHLSCHLAG_BYTES);
   const texte = merker<Seitentext | null>(TEXTE_HOECHSTENS);
   /** Was gerade läuft; eine zweite Anfrage nach demselben wartet mit, statt den Prozess noch einmal zu beschäftigen */
   const unterwegs = new Map<string, Promise<unknown>>();
@@ -149,11 +158,10 @@ export function belegseiten(leser: Leser): Belegseiten {
       });
     },
     bild: (sha256, laden, nr, breite) =>
-      seite(
-        bilder,
-        `bild:${sha256}:${nr}:${bildbreite(breite)}`,
-        async () => (await leser.pageImage({ key: sha256, load: laden }, nr, bildbreite(breite))).png,
-      ),
+      seite(bilder, `bild:${sha256}:${nr}:${bildbreite(breite)}`, async () => {
+        const { bytes, type } = await leser.pageImage({ key: sha256, load: laden }, nr, bildbreite(breite));
+        return { bytes, typ: type };
+      }),
     text: (sha256, laden, nr) => seite(texte, `text:${sha256}:${nr}`, () => leser.pageText({ key: sha256, load: laden }, nr)),
   };
 }

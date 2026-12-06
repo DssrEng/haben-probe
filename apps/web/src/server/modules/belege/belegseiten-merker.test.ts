@@ -4,13 +4,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { serverEnvironment } from "../../../../e2e/server-env.ts";
 import { captureLog } from "../../log.ts";
 import { belegseiten } from "./belegseiten-merker.ts";
-import { textPdf } from "./test-text-pdf.ts";
+import { scanPdf, textPdf } from "./test-text-pdf.ts";
 
 /* Seiten eines PDF-Belegs für die Vorschau (#2155). Alle Daten sind erfunden. */
 
 type Leser = Parameters<typeof belegseiten>[0];
 const laden = async () => new Uint8Array([1]);
 const PNG = [0x89, 0x50, 0x4e, 0x47];
+const JPEG = [0xff, 0xd8, 0xff];
 
 /** Ein PdfError, wie ihn der Baustein wirft, ohne dessen Prozess */
 async function pdfFehler(code: string): Promise<never> {
@@ -30,7 +31,7 @@ function zaehlend(scheitern: Record<string, string | undefined> = {}) {
     async pageImage({ key }, page, width) {
       aufrufe.push(`bild:${key}:${page}:${width}`);
       if (scheitern[key]) return pdfFehler(scheitern[key]);
-      return { png: new Uint8Array([...PNG, page]), width, height: width };
+      return { bytes: new Uint8Array([...PNG, page]), type: "image/png", width, height: width };
     },
     async pageText({ key }, page) {
       aufrufe.push(`text:${key}:${page}`);
@@ -54,7 +55,7 @@ describe("Seiten eines PDF-Belegs: was der Leser schon gelesen hat, bleibt (#215
   it("rechnet ein Bild nur in den angebotenen Breiten und je Breite einmal", async () => {
     const { aufrufe, seiten } = zaehlend();
     const bild = await seiten.bild("a", laden, 2, 700);
-    expect([...(bild ?? [])]).toEqual([...PNG, 2]);
+    expect(bild).toEqual({ bytes: new Uint8Array([...PNG, 2]), typ: "image/png" });
     await seiten.bild("a", laden, 2, 1000);
     await seiten.bild("a", laden, 2, 1001);
     expect(aufrufe).toEqual(["bild:a:2:1000", "bild:a:2:1600"]);
@@ -81,7 +82,7 @@ describe("Seiten eines PDF-Belegs: was der Leser schon gelesen hat, bleibt (#215
       pageText: () => Promise.reject(new Error("unbenutzt")),
       async pageImage(_quelle, page, width) {
         gerechnet.push(page);
-        return { png: new Uint8Array(24 * 1024 * 1024), width, height: width };
+        return { bytes: new Uint8Array(24 * 1024 * 1024), type: "image/png", width, height: width };
       },
     });
     await seiten.bild("a", laden, 1, 600);
@@ -216,6 +217,21 @@ describe("Seiten eines PDF-Belegs: was sich nicht zeigen lässt (#2155)", () => 
     expect(aufrufe).toEqual(["info:a", "bild:a:1:600", "info:a", "bild:a:1:600"]);
   });
 
+  it("nimmt einen Leser, bei dem schon zu viele Aufträge warten, als Störung: Der nächste Versuch kann gelingen", async () => {
+    const zeilen = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { aufrufe, seiten, scheitern } = zaehlend({ voll: "busy" });
+    expect(await seiten.angaben("voll", laden)).toEqual({ ok: false, grund: "stoerung" });
+    expect(await seiten.bild("voll", laden, 1, 600)).toBeNull();
+    expect(zeilen.mock.calls.map(([, felder]) => [(felder as { seite: string }).seite, (felder as { code: string }).code])).toEqual([
+      ["angaben:voll", "busy"],
+      ["bild:voll:1:600", "busy"],
+    ]);
+    scheitern["voll"] = undefined;
+    expect(await seiten.angaben("voll", laden)).toMatchObject({ ok: true });
+    expect(await seiten.bild("voll", laden, 1, 600)).not.toBeNull();
+    expect(aufrufe).toEqual(["info:voll", "bild:voll:1:600", "info:voll", "bild:voll:1:600"]);
+  });
+
   it("nimmt eine Datei, die im Speicher fehlt, als Störung und nicht als kaputtes PDF", async () => {
     const seiten = belegseiten({
       info: async ({ load }) => {
@@ -248,11 +264,18 @@ describe("Seiten eines PDF-Belegs mit dem Prozess des Bausteins (#2155)", () => 
     const pdf = async () => textPdf(["Rechnung 4711\nSumme 119,00 EUR", "Seite zwei"]);
     expect(await seiten.angaben("echt", pdf)).toEqual({ ok: true, seiten: 2, groessen: Array(2).fill({ breite: 595, hoehe: 842 }) });
     const bild = await seiten.bild("echt", pdf, 1, 600);
-    expect([...(bild ?? []).slice(0, 4)]).toEqual(PNG);
+    expect(bild?.typ).toBe("image/png");
+    expect([...(bild?.bytes ?? []).slice(0, 4)]).toEqual(PNG);
     const text = await seiten.text("echt", pdf, 1);
     expect(text?.lines.map((zeile) => zeile.words.map((wort) => wort.text).join(" "))).toEqual(["Rechnung 4711", "Summe 119,00 EUR"]);
     // Die Seite, die es nicht gibt, lässt sich nicht darstellen
     expect(await seiten.bild("echt", pdf, 3, 600)).toBeNull();
+  }, 30_000);
+
+  it("gibt einen Scan in Farbe als JPEG weiter: Als PNG wäre er ein Mehrfaches so groß", async () => {
+    const bild = await belegseiten(leser).bild("scan", async () => scanPdf(), 1, 600);
+    expect(bild?.typ).toBe("image/jpeg");
+    expect([...(bild?.bytes ?? []).slice(0, 3)]).toEqual(JPEG);
   }, 30_000);
 
   it("meldet ein beschädigtes PDF als unlesbar", async () => {

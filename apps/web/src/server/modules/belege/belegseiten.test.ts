@@ -4,7 +4,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LeseAnfrage } from "../../lese-route.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { textPdf } from "./test-text-pdf.ts";
+import { scanPdf, textPdf } from "./test-text-pdf.ts";
 
 vi.mock("../../rollen.ts", () => ({ pruefeZugriff: async () => ({ role: "inhaber" }) }));
 
@@ -70,7 +70,7 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
       filename: "quittung.jpg",
     });
     expect(await belege.belegSeitenAngaben(pdf.id)).toMatchObject({ ok: true, seiten: 1 });
-    expect([...((await belege.belegSeitenbild(pdf.id, 1, 600)) ?? []).slice(0, 4)]).toEqual(PNG);
+    expect([...((await belege.belegSeitenbild(pdf.id, 1, 600))?.bytes ?? []).slice(0, 4)]).toEqual(PNG);
     expect((await belege.belegSeitentext(pdf.id, 1))?.lines.at(-1)?.words.map((wort) => wort.text)).toEqual(["Rechnung", "NL-900123"]);
 
     const unbekannt = "00000000-0000-4000-8000-000000000000";
@@ -81,10 +81,11 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     }
   }, 30_000);
 
-  it("liefert eine Seite über /api/belegseite als PNG, das der Browser nicht speichert; was es nicht gibt, ist nicht gefunden", async () => {
+  it("liefert eine Seite über /api/belegseite als Bild, das der Browser nicht speichert; was es nicht gibt, ist nicht gefunden", async () => {
     const { Route } = await import("../../../routes/api/belegseite/$id.$nr.ts");
     const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "nr">) => Promise<Response> } };
     const pdf = await documents.uploadDocument(actor, { bytes: textPdf(["Seite eins", "Seite zwei"]), filename: "zwei-seiten.pdf" });
+    const scan = await documents.uploadDocument(actor, { bytes: scanPdf(), filename: "scan.pdf" });
     const abruf = (nr: string, breite?: string, id = pdf.id) =>
       handlers.GET({
         request: new Request(`http://localhost/api/belegseite/${id}/${nr}${breite === undefined ? "" : `?breite=${breite}`}`),
@@ -102,6 +103,10 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     expect([...new Uint8Array(await seite.arrayBuffer()).slice(0, 4)]).toEqual(PNG);
     // Ohne Angabe die kleinste Breite
     expect((await abruf("1")).status).toBe(200);
+    // Ein Scan kommt als JPEG und sagt das auch: Der Browser rät den Typ nicht (nosniff)
+    const gescannt = await abruf("1", "600", scan.id);
+    expect(gescannt.headers.get("content-type")).toBe("image/jpeg");
+    expect([...new Uint8Array(await gescannt.arrayBuffer()).slice(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
 
     const gibtEsNicht = [
       ["3", "600"],

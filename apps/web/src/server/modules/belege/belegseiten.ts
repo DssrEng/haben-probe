@@ -4,7 +4,7 @@ import { SEITEN_HOECHSTENS, type SeitenAngaben } from "../../../lib/belegseiten.
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { loadFile } from "../../storage.ts";
-import { type Belegseiten, belegseiten, type Seitentext } from "./belegseiten-merker.ts";
+import { type Belegseiten, belegseiten, type Seitenbild, type Seitentext } from "./belegseiten-merker.ts";
 
 export type { Seitentext } from "./belegseiten-merker.ts";
 
@@ -62,7 +62,7 @@ export async function belegSeitenAngaben(id: string): Promise<SeitenAngaben | nu
   return sha256 ? seiten().angaben(sha256, () => loadFile(sha256)) : null;
 }
 
-export async function belegSeitenbild(id: string, seite: number, breite: number): Promise<Uint8Array | null> {
+export async function belegSeitenbild(id: string, seite: number, breite: number): Promise<Seitenbild | null> {
   const sha256 = await pdfBeleg(id);
   return sha256 ? seiten().bild(sha256, () => loadFile(sha256), seite, breite) : null;
 }

@@ -25,9 +25,9 @@ export const Route = createFileRoute("/api/belegseite/$id/$nr")({
         if (!angaben.success) return nichtGefunden();
         const bild = await belegSeitenbild(angaben.data.id, angaben.data.nr, angaben.data.breite);
         if (!bild) return nichtGefunden();
-        return new Response(new Uint8Array(bild), {
+        return new Response(new Uint8Array(bild.bytes), {
           headers: {
-            "Content-Type": "image/png",
+            "Content-Type": bild.typ,
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "sandbox; default-src 'none'",
