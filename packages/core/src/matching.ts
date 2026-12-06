@@ -198,6 +198,14 @@ function eindeutigeVerwendungszwecke(items: readonly OpenItem[]): Set<string> {
   return new Set([...anzahl].filter(([, n]) => n === 1).map(([zweck]) => zweck));
 }
 
+/**
+ * Verwendungszweck der Rechnung im Umsatz: wie die Rechnungsnummer ohne angrenzende Ziffer (Bestellung 4711 steckt sonst in
+ * Bestellung 47110), im Verwendungszweck, in der Referenz der Bank oder der End-to-End-ID.
+ */
+function umsatzNenntVerwendungszweck(tx: Pick<MatchTransaction, "purpose" | "bankReference" | "endToEndId">, zweck: string): boolean {
+  return [tx.purpose, tx.bankReference, tx.endToEndId].some((value) => value && purposeContainsNumber(value, zweck));
+}
+
 /** Punkte für den Betrag: exakt, „Rechnung minus Korrektur“ (auch mit Skonto), Skonto, Kursdifferenz oder Teilbetrag */
 function betragsPunkte(tx: MatchTransaction, item: OpenItem) {
   const reasons: string[] = [];
@@ -262,7 +270,7 @@ export function suggestMatches(tx: MatchTransaction, items: OpenItem[], limit = 
       // „abzgl. Korrektur 2026-004“: Die Nummer der Korrektur zeigt so sicher auf die Rechnung wie ihre eigene
       score += 40;
       reasons.push("Nummer der Korrektur im Verwendungszweck");
-    } else if (item.paymentReference && verwendungszwecke.has(compact(item.paymentReference)) && transactionHasReference(tx, item.paymentReference)) {
+    } else if (item.paymentReference && verwendungszwecke.has(compact(item.paymentReference)) && umsatzNenntVerwendungszweck(tx, item.paymentReference)) {
       // Zählt wie die Rechnungsnummer, auch bei Teilbeträgen, aber nicht zusätzlich zu ihr
       score += 40;
       reasons.push("Verwendungszweck der Rechnung");
