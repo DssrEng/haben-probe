@@ -4,8 +4,9 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Review zu #2593, Runde 2: Storno per Generalumkehr in den Stapeln eines Uploads. Eine festgeschriebene Buchung ändert
- * die Kanzlei nicht, sie storniert sie per Generalumkehr (dieselben Felder, „1“ in „Generalumkehr (GU)“; DATEV-Format,
- * Buchungsstapel) und bucht, wenn nötig, neu. Beträge, Nummern und Namen erfunden.
+ * die Kanzlei nicht, sie storniert sie per Generalumkehr und bucht, wenn nötig, neu. Im Export aus DATEV trägt der Storno
+ * die Felder der stornierten Buchung mit getauschtem Soll/Haben und „1“ in „Generalumkehr (GU)“ (DATEV-Format,
+ * Buchungsstapel). Beträge, Nummern und Namen erfunden.
  */
 
 const SPALTEN =
@@ -16,6 +17,8 @@ const zeile = (betrag: string, konto: string, gegen: string, bu: string, ttmm: s
   `${betrag};"S";"EUR";;;;${konto};${gegen};"${bu}";${ttmm};"${beleg}";"";;"${text}"`;
 /** Zeile mit USt-IdNr. und Generalumkehr */
 const mit = (z: string, ustId: string, gu: "0" | "1") => `${z};"${ustId}";"${gu}"`;
+/** Storno per Generalumkehr zu einer Zeile, wie DATEV ihn exportiert: Soll/Haben getauscht */
+const storno = (z: string) => mit(z.replace(';"S";', ';"H";'), "", "1");
 const stapel = (skr: "03" | "04", von: string, bis: string, zeilen: string[], erzeugt = "20260115100000000") =>
   new TextEncoder().encode([kopf(skr, von, bis, erzeugt), SPALTEN, ...zeilen].join("\r\n"));
 
@@ -55,7 +58,7 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
       const januar = { filename: "DTVF_Buchungsstapel_SV_2025_01.csv", bytes: stapel(k.skr, "20250101", "20250131", [mit(beratung, "", "0")]) };
       const maerz = {
         filename: "DTVF_Buchungsstapel_SV_2025_03.csv",
-        bytes: stapel(k.skr, "20250301", "20250331", [mit(beratung, "", "1"), mit(beratung, "FR12345678901", "0")]),
+        bytes: stapel(k.skr, "20250301", "20250331", [storno(beratung), mit(beratung, "FR12345678901", "0")]),
       };
       const ergebnis = await uploads.archiveUploads(actor, [januar, maerz], optionen);
       expect(ergebnis.filter((r) => r.error)).toEqual([]);
@@ -75,7 +78,7 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
         filename: "DTVF_Buchungsstapel_SV_2025_03.csv",
         bytes: stapel(k.skr, "20250301", "20250331", [
           mit(rechnung, "", "0"),
-          mit(rechnung, "", "1"),
+          storno(rechnung),
           mit(zeile("59,50", k.buero, k.verbindlichkeit, "9", "1003", "ER-2", "Porto"), "", "0"),
         ]),
       };
@@ -88,7 +91,7 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
 
   it.each(Object.entries(KONTEN))("%s: erkennt einen zweimal exportierten März weiter, auch wenn er einen Storno enthält", async (_, k) => {
     const rechnung = zeile("119,00", k.buero, k.verbindlichkeit, "9", "2801", "ER-1", "Bürobedarf");
-    const zeilen = [mit(rechnung, "", "0"), mit(rechnung, "", "1"), mit(zeile("59,50", k.buero, k.verbindlichkeit, "9", "1003", "ER-2", "Porto"), "", "0")];
+    const zeilen = [mit(rechnung, "", "0"), storno(rechnung), mit(zeile("59,50", k.buero, k.verbindlichkeit, "9", "1003", "ER-2", "Porto"), "", "0")];
     const januar = { filename: "DTVF_Buchungsstapel_SV_2025_01.csv", bytes: stapel(k.skr, "20250101", "20250131", [mit(rechnung, "", "0")]) };
     const maerz = { filename: "DTVF_Buchungsstapel_SV_2025_03.csv", bytes: stapel(k.skr, "20250301", "20250331", zeilen) };
     // Derselbe März noch einmal exportiert, nur der Zeitstempel im Kopf ist anders
