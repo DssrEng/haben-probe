@@ -26,29 +26,68 @@ const stapel = (herkunft: string, von: string, bis: string, zeilen: string[], er
 const jahr = (erzeugt?: string) => [
   {
     filename: "DTVF_Buchungsstapel_EB_2025.csv",
-    bytes: stapel("RE", "20250101", "20250101", [zeile("5000,00", "1200", "9000", "", "0101", "", "Eröffnung Bank"), zeile("5000,00", "9000", "0800", "", "0101", "", "Eröffnung Stammkapital")], erzeugt),
+    bytes: stapel(
+      "RE",
+      "20250101",
+      "20250101",
+      [zeile("5000,00", "1200", "9000", "", "0101", "", "Eröffnung Bank"), zeile("5000,00", "9000", "0800", "", "0101", "", "Eröffnung Stammkapital")],
+      erzeugt,
+    ),
   },
   {
     filename: "DTVF_Buchungsstapel_SV_2025_01.csv",
-    bytes: stapel("SV", "20250101", "20250131", [zeile("1190,00", "1400", "8400", "", "1501", "RE-1", "Beispiel GmbH"), zeile("119,00", "4930", "1600", "9", "2801", "ER-1", "Bürobedarf")], erzeugt),
+    bytes: stapel(
+      "SV",
+      "20250101",
+      "20250131",
+      [zeile("1190,00", "1400", "8400", "", "1501", "RE-1", "Beispiel GmbH"), zeile("119,00", "4930", "1600", "9", "2801", "ER-1", "Bürobedarf")],
+      erzeugt,
+    ),
   },
-  { filename: "DTVF_Buchungsstapel_LO_2025_01.csv", bytes: stapel("LO", "20250131", "20250131", [zeile("2000,00", "4120", "1200", "", "3101", "", "Lohn 01/2025")], erzeugt) },
+  {
+    filename: "DTVF_Buchungsstapel_LO_2025_01.csv",
+    bytes: stapel("LO", "20250131", "20250131", [zeile("2000,00", "4120", "1200", "", "3101", "", "Lohn 01/2025")], erzeugt),
+  },
   {
     filename: "DTVF_Buchungsstapel_SV_2025_02.csv",
     // Nachgebucht: ein Beleg vom 20.01. im Februar-Stapel
-    bytes: stapel("SV", "20250201", "20250228", [zeile("238,00", "1400", "8400", "", "1002", "RE-2", "Beispiel GmbH"), zeile("59,50", "4930", "1600", "9", "2001", "ER-2", "Porto")], erzeugt),
+    bytes: stapel(
+      "SV",
+      "20250201",
+      "20250228",
+      [zeile("238,00", "1400", "8400", "", "1002", "RE-2", "Beispiel GmbH"), zeile("59,50", "4930", "1600", "9", "2001", "ER-2", "Porto")],
+      erzeugt,
+    ),
   },
-  { filename: "DTVF_Buchungsstapel_LO_2025_02.csv", bytes: stapel("LO", "20250228", "20250228", [zeile("2000,00", "4120", "1200", "", "2802", "", "Lohn 02/2025")], erzeugt) },
+  {
+    filename: "DTVF_Buchungsstapel_LO_2025_02.csv",
+    bytes: stapel("LO", "20250228", "20250228", [zeile("2000,00", "4120", "1200", "", "2802", "", "Lohn 02/2025")], erzeugt),
+  },
   {
     filename: "DTVF_Buchungsstapel_SV_2025_03.csv",
     // Nachgebucht bis Anfang Januar: Der Stapel überdeckt fast das ganze Jahr
-    bytes: stapel("SV", "20250301", "20250331", [zeile("476,00", "1400", "8400", "", "0503", "RE-3", "Beispiel GmbH"), zeile("23,80", "4930", "1600", "9", "0301", "ER-3", "Bürobedarf")], erzeugt),
+    bytes: stapel(
+      "SV",
+      "20250301",
+      "20250331",
+      [zeile("476,00", "1400", "8400", "", "0503", "RE-3", "Beispiel GmbH"), zeile("23,80", "4930", "1600", "9", "0301", "ER-3", "Bürobedarf")],
+      erzeugt,
+    ),
   },
   {
     filename: "DTVF_Buchungsstapel_RE_Abschluss_2025.csv",
-    bytes: stapel("RE", "20250101", "20251231", [zeile("300,00", "4957", "0977", "", "3101", "", "Rückstellung Abschluss"), zeile("150,00", "0980", "4360", "", "3103", "", "Abgrenzung Versicherung")], erzeugt),
+    bytes: stapel(
+      "RE",
+      "20250101",
+      "20251231",
+      [zeile("300,00", "4957", "0977", "", "3101", "", "Rückstellung Abschluss"), zeile("150,00", "0980", "4360", "", "3103", "", "Abgrenzung Versicherung")],
+      erzeugt,
+    ),
   },
-  { filename: "DTVF_Buchungsstapel_AN_2025.csv", bytes: stapel("AN", "20250101", "20251231", [zeile("400,00", "4830", "0320", "", "3103", "", "AfA Pkw")], erzeugt) },
+  {
+    filename: "DTVF_Buchungsstapel_AN_2025.csv",
+    bytes: stapel("AN", "20250101", "20251231", [zeile("400,00", "4830", "0320", "", "3103", "", "AfA Pkw")], erzeugt),
+  },
 ];
 const BUCHUNGEN = 13;
 
@@ -88,15 +127,24 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
     expect(ergebnis.map((r) => [r.filename, r.bookings])).toEqual(
       [...satz].reverse().map((d) => [d.filename, d.filename.includes("EB") || d.filename.includes("SV") || d.filename.includes("RE_") ? 2 : 1]),
     );
-    expect((await dateien()).map((f) => [f.kind, f.year, f.filename])).toEqual(satz.map((d) => ["datev", 2025, d.filename]).sort((a, b) => String(a[2]).localeCompare(String(b[2]))));
+    expect((await dateien()).map((f) => [f.kind, f.year, f.filename])).toEqual(
+      satz.map((d) => ["datev", 2025, d.filename]).sort((a, b) => String(a[2]).localeCompare(String(b[2]))),
+    );
     expect(await buchungen()).toBe(BUCHUNGEN);
   });
 
   it("packt die ZIP der Kanzlei aus, auch mit Ordner, und legt jeden Stapel einzeln ab", async () => {
     const ordner = Object.fromEntries(jahr().map((d) => [d.filename, d.bytes]));
-    const zip = zipSync({ "Beispiel GmbH Fibu 2025": ordner, "__MACOSX/Beispiel GmbH Fibu 2025/._DTVF_Buchungsstapel_EB_2025.csv": new Uint8Array([0, 5, 22, 7]) });
+    const zip = zipSync({
+      "Beispiel GmbH Fibu 2025": ordner,
+      "__MACOSX/Beispiel GmbH Fibu 2025/._DTVF_Buchungsstapel_EB_2025.csv": new Uint8Array([0, 5, 22, 7]),
+    });
     // Art und Jahr aus dem Formular gelten für die Stapel darin nicht
-    const ergebnis = await uploads.archiveUploads(actor, [{ filename: "Beispiel GmbH Fibu 2025.zip", bytes: zip }], { kind: "sonstiges", year: 2024, note: "" });
+    const ergebnis = await uploads.archiveUploads(actor, [{ filename: "Beispiel GmbH Fibu 2025.zip", bytes: zip }], {
+      kind: "sonstiges",
+      year: 2024,
+      note: "",
+    });
     expect(ergebnis.filter((r) => r.error)).toEqual([]);
     expect(ergebnis).toHaveLength(8);
     const abgelegt = await dateien();
@@ -134,7 +182,10 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
     const nochmal = await uploads.archiveUploads(actor, jahr("20260301090000000"), optionen);
     expect(nochmal.filter((r) => r.error)).toHaveLength(9);
     expect(nochmal.find((r) => r.filename === "DTVF_Buchungsstapel_LO_2025_02.csv")?.error).toMatch(/überschneidet sich mit/);
-    expect(nochmal.at(-1)).toEqual({ filename: "", error: "Keine Datei übernommen: Haben übernimmt einen Upload nur ganz, und 8 von 8 Dateien wurden abgelehnt." });
+    expect(nochmal.at(-1)).toEqual({
+      filename: "",
+      error: "Keine Datei übernommen: Haben übernimmt einen Upload nur ganz, und 8 von 8 Dateien wurden abgelehnt.",
+    });
     expect(await dateien()).toHaveLength(8);
     expect(await buchungen()).toBe(BUCHUNGEN);
   });
@@ -153,7 +204,9 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
   });
 
   it("übernimmt keine Datei, wenn eine abgelehnt wird", async () => {
-    const kaputt = new TextEncoder().encode([kopf("SV", "20250401", "20250430"), SPALTEN, `-10,00;"S";"EUR";;;;1400;8400;"";0504;"RE-4";"";;"Negativ"`].join("\r\n"));
+    const kaputt = new TextEncoder().encode(
+      [kopf("SV", "20250401", "20250430"), SPALTEN, `-10,00;"S";"EUR";;;;1400;8400;"";0504;"RE-4";"";;"Negativ"`].join("\r\n"),
+    );
     const satz = [...jahr(), { filename: "DTVF_Buchungsstapel_SV_2025_04.csv", bytes: kaputt }];
     const ergebnis = await uploads.archiveUploads(actor, satz, optionen);
     expect(ergebnis.map((r) => r.filename)).toEqual(["DTVF_Buchungsstapel_SV_2025_04.csv", ""]);
