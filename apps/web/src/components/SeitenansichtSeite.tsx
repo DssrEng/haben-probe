@@ -1,6 +1,6 @@
 import { createTextLayer, type Word } from "@speicherstadt/pdf/text-layer";
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { BILDBREITEN, bildquellen, type Drehung, geklicktesWort, liegtQuer, type Seitengroesse, seitenverhaeltnis } from "../lib/belegseiten.ts";
+import { anzeigebreite, BILDBREITEN, bildquellen, type Drehung, geklicktesWort, liegtQuer, type Seitengroesse, seitenverhaeltnis } from "../lib/belegseiten.ts";
 import { getBelegSeitentext } from "../server/functions/belegseiten.ts";
 
 /** Klick auf ein Wort der Textebene: das Wort mit seiner Lage auf der Seite in Punkt, und die Seite (ab 1) */
@@ -127,8 +127,8 @@ export function PdfSeite({
   const { nah, war } = useNah(aussen, rahmen.rollen);
   const [fehler, setFehler] = useState(false);
   useTextebene(blatt, belegId, nr, war && !fehler, onWort);
-  // Quer ist das Blatt so breit wie die Fläche hoch; der Browser wählt danach die Bildbreite
-  const breite = Math.max(1, Math.round((rahmen.breite ?? BILDBREITEN[0]) * (liegtQuer(rahmen.drehung) ? groesse.breite / groesse.hoehe : 1)));
+  // Der Browser wählt danach die Bildbreite
+  const breite = anzeigebreite(rahmen.breite ?? BILDBREITEN[0], groesse, rahmen.drehung);
   // Zoom und Fenster folgt das Bild nur in der Nähe des Sichtbaren: Sonst lüde ein Zoomschritt jede schon gezeigte Seite
   // eines langen PDF neu, und die sichtbaren warteten dahinter
   const [bildbreite, setBildbreite] = useState(breite);

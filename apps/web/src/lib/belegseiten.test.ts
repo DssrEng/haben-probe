@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   aktuelleSeite,
+  anzeigebreite,
   bildbreite,
   bildquellen,
   geklicktesWort,
@@ -52,6 +53,18 @@ describe("Zoom und Drehen der Belegvorschau (#2155)", () => {
     expect(seitenverhaeltnis(a4, 0)).toBeCloseTo(595 / 842, 10);
     expect(seitenverhaeltnis(a4, 180)).toBeCloseTo(595 / 842, 10);
     expect(seitenverhaeltnis(a4, 90)).toBeCloseTo(842 / 595, 10);
+  });
+
+  it("zeigt das Bild einer quer liegenden Seite so breit, wie ihre Fläche hoch ist", () => {
+    const a4 = { breite: 595, hoehe: 842 };
+    expect([0, 90, 180, 270].map((d) => anzeigebreite(842, a4, d as 0))).toEqual([842, 595, 842, 595]);
+    expect(anzeigebreite(0.2, a4, 0)).toBe(1);
+  });
+
+  it("bleibt bei einer Seite ohne Fläche bei der Breite der aufrechten: Keine Zahl vergliche React nie als gleich", () => {
+    // Bei `/UserUnit 0` meldet der Leser 0 × 0, und 0 / 0 ist keine Zahl
+    expect([0, 90, 180, 270].map((d) => anzeigebreite(600, { breite: 0, hoehe: 0 }, d as 0))).toEqual([600, 600, 600, 600]);
+    expect(anzeigebreite(600, { breite: 595, hoehe: 0 }, 90)).toBe(600);
   });
 });
 
