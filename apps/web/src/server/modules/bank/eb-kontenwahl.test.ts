@@ -441,8 +441,6 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       .chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(tagesgeld)])
       .catch((e: Error) => ({ ok: false, message: e.message }));
     expect(ergebnis).toEqual({ ok: false, message: "Die Zustimmung ist abgelaufen. Bitte bei der Bank erneuern." });
-    const [gespeichert] = await sql`select status from bank_connections where id = ${r.connectionId}`;
-    expect(gespeichert?.status).toBe("abgelaufen");
     const [f] = await sql`select accounts from fints_connections where id = ${fints!.id}`;
     expect(f?.accounts.map((a: { iban: string }) => a.iban)).toEqual([TAGESGELD]);
   });
@@ -476,5 +474,37 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       sync.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: api.fetchFn }));
     }
     expect((await zustimmung(r.connectionId)).accounts.map((a) => a.iban)).toEqual([GIRO]);
+  });
+
+  it("eine abgelaufene offene Wahl, an der jemand noch gewählt hat, ersetzt das neue Verbinden derselben Bank", async () => {
+    const alt = await verbinden([giro, tagesgeld]);
+    await sql`update bank_connections set valid_until = now() - interval '1 day' where id = ${alt.connectionId}`;
+    // Offener Tab: „Übernehmen“ nach dem Ablauf
+    await expect(sync.chooseConnectionAccounts(ACTOR, alt.connectionId, [uid(giro)])).rejects.toThrow("abgelaufen");
+    // „Neu anmelden“ an der Zeile: dieselbe Bank, dieselbe Art
+    const neu = await verbinden([giro, tagesgeld]);
+    await sync.chooseConnectionAccounts(ACTOR, neu.connectionId, [uid(giro)]);
+    expect((await sync.listConnections()).map((c) => c.id)).toEqual([neu.connectionId]);
+  });
+
+  it("behält nach einem abgebrochenen Abruf den Abrufstand der Konten, die vorher durchgingen", async () => {
+    const { EnableBankingClient } = await import("@haben/import");
+    const r = await verbinden([giro, tagesgeld]);
+    await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(tagesgeld)]);
+    const vorgestern = tag(today(), -2);
+    await sql`update bank_connections set accounts = (select jsonb_agg(a || jsonb_build_object('syncedTo', ${vorgestern}::text) order by i) from jsonb_array_elements(accounts) with ordinality as e(a, i)) where id = ${r.connectionId}`;
+    // Das Girokonto geht durch, beim Tagesgeld ist die Bank gestört: Der Abruf endet im catch
+    const gestoert = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes(`/accounts/${uid(tagesgeld)}/transactions`) ? json({ message: "kaputt" }, 500) : api.fetchFn(input, init)) as typeof fetch;
+    sync.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: gestoert }));
+    try {
+      expect((await sync.syncConnection(ACTOR, r.connectionId)).error).toContain("Abruf fehlgeschlagen");
+    } finally {
+      sync.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: api.fetchFn }));
+    }
+    expect((await zustimmung(r.connectionId)).accounts.map((a) => [a.iban, a.syncedTo])).toEqual([
+      [GIRO, today()],
+      [TAGESGELD, vorgestern],
+    ]);
   });
 });

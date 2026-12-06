@@ -306,24 +306,21 @@ export async function completeConnection(
  * der Bank, aus den Konten, die sie beim Verbinden freigegeben hat. Danach ruft Haben gleich ab.
  */
 export async function chooseConnectionAccounts(actor: string, id: string, uids: string[]): Promise<{ ok: boolean; message: string }> {
-  const ergebnis = await withActor(actor, async (tx) => {
+  const { connection, gespeichert } = await withActor(actor, async (tx) => {
     const [connection] = await tx.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id));
     if (!connection) throw new BankError("Verbindung nicht gefunden.");
     if (connection.status !== "wahl" && connection.status !== "aktiv") throw new BankError("Die Zustimmung gilt nicht mehr. Bitte neu anmelden.");
-    // Sonst nähme eine abgelaufene Zustimmung FinTS und anderen Zustimmungen die Konten ab und könnte sie selbst nicht abrufen
-    if (abgelaufen(connection.validUntil)) {
-      await tx.update(schema.bankConnections).set({ status: "abgelaufen", lastError: ABGELAUFEN }).where(eq(schema.bankConnections.id, id));
-      return null;
-    }
+    // Sonst nähme eine abgelaufene Zustimmung FinTS und anderen Zustimmungen die Konten ab und könnte sie selbst nicht abrufen.
+    // Der Status bleibt: Eine offene Wahl ersetzt dann das neue Verbinden derselben Bank, eine aktive markiert der nächste Abruf
+    if (abgelaufen(connection.validUntil)) throw new BankError(ABGELAUFEN);
     if (connection.releasedAccounts.length === 0)
       throw new BankError("Welche Konten diese Zustimmung freigibt, weiß Haben erst nach „Neu anmelden“ bei der Bank.");
     const gesperrt = (await kontenZurWahl(tx, connection)).find((k) => k.gesperrt && uids.includes(k.uid));
     if (gesperrt) throw new BankError(gesperrt.gesperrt!);
     return { connection, gespeichert: await kontenSpeichern(tx, connection, uids) };
   });
-  if (!ergebnis) throw new BankError(ABGELAUFEN);
-  await zustimmungenBeenden(ergebnis.gespeichert.beenden);
-  return verbunden(actor, ergebnis.connection, ergebnis.gespeichert, []);
+  await zustimmungenBeenden(gespeichert.beenden);
+  return verbunden(actor, connection, gespeichert, []);
 }
 
 /** Erster Abruf nach der Wahl, mit den Hinweisen zu den Konten */
