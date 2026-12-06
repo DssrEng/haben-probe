@@ -92,6 +92,16 @@ describe("Verwendungszweck der Rechnung (BT-83)", () => {
     expect(best?.reasons ?? []).not.toContain("Verwendungszweck der Rechnung");
   });
 
+  it("zählt nicht, wenn danach ein Buchstabe folgt (Best 1042-A in Best 1042-AX)", () => {
+    // Shop-Referenzen enden oft auf Buchstaben; wie bei Bestellnummern gehört ein angrenzender Buchstabe dazu
+    const ergebnis = suggestMatches({ ...umsatz, purpose: "Kd 4711 Best 1042-AX" }, [
+      rechnung({ id: "alt", number: "SHOP-1", date: "2026-11-01", paymentReference: "Kd 4711 Best 1042-A" }),
+      rechnung({ id: "richtig", number: "SHOP-2", date: "2026-11-20", paymentReference: "Kd 4711 Best 1042-AX" }),
+    ]);
+    expect(ergebnis[0]?.item.id).toBe("richtig");
+    expect(ergebnis.find((s) => s.item.id === "alt")?.reasons ?? []).not.toContain("Verwendungszweck der Rechnung");
+  });
+
   it("zählt nicht, wenn er nur die Rechnungsnummer wiederholt, auch wenn sie nur in der Referenz der Bank steht", () => {
     // Die Rechnungsnummer selbst sucht der Abgleich nur im Verwendungszweck; über BT-83 darf sie nicht in die Referenz rutschen
     const [best] = suggestMatches({ ...umsatz, amount: 2_000, purpose: "Zahlung", bankReference: "SHOP10420" }, [
