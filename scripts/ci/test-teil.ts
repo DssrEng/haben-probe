@@ -13,10 +13,19 @@ export interface GewichteteDatei {
 }
 
 const DB_TEST = /\b(?:setupTestDb|testDatabaseUrl)\b/;
+const ECHTE_PDF = /echtePdf\s*:\s*true/;
+const TEST_AUFRUF = /\b(?:it|test)\s*(?:\.\s*(?:each|concurrent|skipIf)\s*)?\(/g;
 
-/** Schätzt das Laufzeitgewicht einer Testdatei ohne historische Cache-Daten: DB-Tests wiegen rund zehnmal so viel wie Unit-Tests */
-export function gewichtFuer(inhalt: string): number {
-  return DB_TEST.test(inhalt) ? inhalt.length * 10 + 4_000 : inhalt.length;
+/** Schätzt das Laufzeitgewicht einer Testdatei anhand von DB-Nutzung, Testzahl, Umfang und echtem Typst-Rendering */
+export function gewichtFuer(inhalt: string, pfad = ""): number {
+  const tests = inhalt.match(TEST_AUFRUF)?.length ?? 0;
+  const zeilen = inhalt.split("\n").length;
+  if (DB_TEST.test(inhalt)) {
+    const faktor = ECHTE_PDF.test(inhalt) || pfad.endsWith("layouts.test.ts") ? 3 : 1;
+    return Math.max(15, Math.round((5 + tests * 3 + Math.floor(zeilen / 40)) * faktor));
+  }
+  if (pfad.includes("packages/dokumente/") && pfad.includes("layout")) return Math.max(10, tests * 3);
+  return Math.max(1, Math.floor(tests / 10));
 }
 
 /** Verteilt Dateien deterministisch per Greedy-LPT (schwerste zuerst in den jeweils leichtesten Teil) auf `gesamt` Teile */
@@ -55,7 +64,7 @@ if (import.meta.main) {
     .split("\n")
     .map((zeile) => zeile.trim())
     .filter((zeile) => zeile.endsWith(".test.ts"));
-  const dateien = liste.map((pfad) => ({ pfad, gewicht: gewichtFuer(readFileSync(pfad, "utf8")) }));
+  const dateien = liste.map((pfad) => ({ pfad, gewicht: gewichtFuer(readFileSync(pfad, "utf8"), pfad) }));
   const gewaehlt = verteileDateien(dateien, gesamt)[teil - 1] ?? [];
   console.log(`Vitest-Teil ${teil}/${gesamt}: ${gewaehlt.length} von ${dateien.length} Dateien`);
   const res = spawnSync("bun", ["--bun", "vitest", "run", ...rest, ...gewaehlt], { stdio: "inherit" });
