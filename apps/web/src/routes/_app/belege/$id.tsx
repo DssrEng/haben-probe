@@ -85,14 +85,7 @@ function DocumentPage() {
         <p>Der Beleg hat ungespeicherte Änderungen. Beim Wechsel gehen sie verloren.</p>
       </ConfirmDialog>
       <BelegMeldungen data={data} inhaber={inhaber} geprueft={Boolean(geprueft)} />
-      <PreviewLayout
-        preview={preview}
-        file
-        label="Beleg"
-        caption={doc.filename}
-        openHref={doc.mimeType === "application/pdf" ? `/api/beleg/${doc.id}` : undefined}
-        sheet={<BelegVorschau beleg={doc} />}
-      >
+      <PreviewLayout preview={preview} file label="Beleg" caption={doc.filename} sheet={<BelegVorschau beleg={doc} />}>
         <div className="stack">
           {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}
           {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} />}

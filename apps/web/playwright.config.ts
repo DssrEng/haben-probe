@@ -183,6 +183,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[]; grepInv
       "handy-felder.spec.ts",
       "knopfreihenfolge.spec.ts",
       "nav-einfahrbar.spec.ts",
+      "seitenansicht.spec.ts",
       "status-anordnung.spec.ts",
       "steuerberatung.spec.ts",
       "verfahrensdokumentation.spec.ts",

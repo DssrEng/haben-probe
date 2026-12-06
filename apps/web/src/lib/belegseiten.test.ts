@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import {
+  aktuelleSeite,
+  BILDBREITEN,
+  bildbreite,
+  bildquellen,
+  liegtQuer,
+  seitenStand,
+  seitenverhaeltnis,
+  weiterGedreht,
+  ZOOMSTUFEN,
+  zoomStufe,
+  zoomText,
+} from "./belegseiten.ts";
+
+describe("Seitenbilder der Belegvorschau (#2155)", () => {
+  it("nimmt die nächste angebotene Breite, höchstens die größte: Andere Breiten rechnet der Server nicht", () => {
+    expect([1, 600, 601, 1000, 1700, 2400, 99_999].map(bildbreite)).toEqual([600, 600, 1000, 1000, 2400, 2400, 2400]);
+  });
+
+  it("bietet dem Browser jede Breite mit ihrer Angabe an", () => {
+    expect(bildquellen("b1", 3)).toBe(BILDBREITEN.map((breite) => `/api/belegseite/b1/3?breite=${breite} ${breite}w`).join(", "));
+  });
+});
+
+describe("Zoom und Drehen der Belegvorschau (#2155)", () => {
+  it("geht eine Stufe größer oder kleiner und bleibt an den Enden stehen", () => {
+    expect(zoomStufe(1, 1)).toBe(1.25);
+    expect(zoomStufe(1, -1)).toBe(0.75);
+    expect(zoomStufe(ZOOMSTUFEN[0], -1)).toBe(ZOOMSTUFEN[0]);
+    expect(zoomStufe(ZOOMSTUFEN.at(-1)!, 1)).toBe(ZOOMSTUFEN.at(-1));
+  });
+
+  it("findet von einem Wert zwischen den Stufen zur nächsten", () => {
+    expect(zoomStufe(1.1, 1)).toBe(1.25);
+    expect(zoomStufe(1.1, -1)).toBe(1);
+  });
+
+  it("schreibt den Zoom in Prozent", () => {
+    expect([0.5, 1, 1.25].map(zoomText)).toEqual(["50 %", "100 %", "125 %"]);
+  });
+
+  it("dreht im Uhrzeigersinn um je ein Viertel und kommt nach vier Schritten wieder an", () => {
+    expect([0, 90, 180, 270].map((d) => weiterGedreht(d as 0))).toEqual([90, 180, 270, 0]);
+  });
+
+  it("gibt der gedrehten Seite das umgekehrte Seitenverhältnis", () => {
+    const a4 = { breite: 595, hoehe: 842 };
+    expect([0, 90, 180, 270].map((d) => liegtQuer(d as 0))).toEqual([false, true, false, true]);
+    expect(seitenverhaeltnis(a4, 0)).toBeCloseTo(595 / 842, 10);
+    expect(seitenverhaeltnis(a4, 180)).toBeCloseTo(595 / 842, 10);
+    expect(seitenverhaeltnis(a4, 90)).toBeCloseTo(842 / 595, 10);
+  });
+});
+
+describe("Aktuelle Seite der Belegvorschau (#2155)", () => {
+  // Drei Seiten von je 800 px mit 16 px Abstand in einem Bereich von 600 px Höhe
+  const oben = [16, 832, 1648];
+
+  it("zählt die Seite, deren Oberkante zuletzt über die Mitte des Bereichs gerollt ist", () => {
+    expect(aktuelleSeite(oben, 0, 600)).toBe(1);
+    expect(aktuelleSeite(oben, 531, 600)).toBe(1);
+    expect(aktuelleSeite(oben, 532, 600)).toBe(2);
+    expect(aktuelleSeite(oben, 1848, 600)).toBe(3);
+  });
+
+  it("bleibt bei Seite 1, solange keine Seite gemessen ist oder die erste unter der Mitte beginnt", () => {
+    expect(aktuelleSeite([], 0, 600)).toBe(1);
+    expect(aktuelleSeite([400], 0, 600)).toBe(1);
+  });
+
+  it("nennt Seite und Seitenzahl", () => {
+    expect(seitenStand(2, 12)).toBe("Seite 2 von 12");
+  });
+});

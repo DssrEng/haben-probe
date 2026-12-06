@@ -1,0 +1,187 @@
+import { createTextLayer, type Word } from "@speicherstadt/pdf/text-layer";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { BILDBREITEN, bildquellen, type Drehung, liegtQuer, type Seitengroesse, seitenverhaeltnis } from "../lib/belegseiten.ts";
+import { getBelegSeitentext } from "../server/functions/belegseiten.ts";
+
+/** Klick auf ein Wort der Textebene: das Wort mit seiner Lage auf der Seite in Punkt, und die Seite (ab 1) */
+export type WortKlick = (wort: Word, seite: number) => void;
+
+/** Was jede Seite von der Ansicht braucht */
+export interface Seitenrahmen {
+  /** Der Rollbereich: Seiten laden erst, wenn sie in seine Nähe kommen */
+  rollen: RefObject<HTMLElement | null>;
+  drehung: Drehung;
+  /** Breite einer aufrechten Seite in CSS-Pixeln beim jetzigen Zoom, sobald gemessen */
+  breite: number | null;
+}
+
+/** Wird einmal wahr: sobald das Element bis auf eine Höhe des Rollbereichs herangekommen ist */
+function useNah(element: RefObject<HTMLElement | null>, rollen: RefObject<HTMLElement | null>): boolean {
+  const [nah, setNah] = useState(false);
+  useEffect(() => {
+    if (nah || !element.current) return;
+    const beobachter = new IntersectionObserver((eintraege) => eintraege.some((e) => e.isIntersecting) && setNah(true), {
+      root: rollen.current,
+      rootMargin: "100% 0px",
+    });
+    beobachter.observe(element.current);
+    return () => beobachter.disconnect();
+  }, [nah, element, rollen]);
+  return nah;
+}
+
+/**
+ * Das Blatt in seiner Fläche: Gedreht wird nur die Ansicht (CSS), die Fläche außen hat dann das umgekehrte Verhältnis.
+ * Bild und Textebene liegen im Blatt und drehen mit. Ohne bekannte Größe (Bild vor dem Laden) fließt das Blatt mit
+ * seinem Inhalt.
+ */
+function Blatt({
+  nr,
+  groesse,
+  drehung,
+  aussen,
+  blatt,
+  children,
+}: {
+  nr: number;
+  groesse: Seitengroesse | null;
+  drehung: Drehung;
+  aussen: RefObject<HTMLDivElement | null>;
+  blatt?: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
+  if (!groesse) {
+    return (
+      <div ref={aussen} className="seite seite-fliessend" data-seite={nr}>
+        <div ref={blatt} className="seite-blatt">
+          {children}
+        </div>
+      </div>
+    );
+  }
+  const aufrecht = groesse.breite / groesse.hoehe;
+  const innen: CSSProperties = {
+    aspectRatio: aufrecht,
+    // Quer ist das Blatt so breit wie die Fläche hoch
+    width: liegtQuer(drehung) ? `${aufrecht * 100}%` : "100%",
+    transform: `translate(-50%, -50%) rotate(${drehung}deg)`,
+  };
+  return (
+    <div ref={aussen} className="seite" data-seite={nr} style={{ aspectRatio: seitenverhaeltnis(groesse, drehung) }}>
+      <div ref={blatt} className="seite-blatt" style={innen}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Wörter über dem Seitenbild: markieren, kopieren, anklicken. Eine Seite ohne Text (Scan) bekommt keine Ebene */
+function useTextebene(blatt: RefObject<HTMLDivElement | null>, belegId: string, nr: number, laden: boolean, onWort: WortKlick | undefined) {
+  // Ein neuer Rückruf baut die Ebene nicht neu
+  const rueckruf = useRef(onWort);
+  rueckruf.current = onWort;
+  useEffect(() => {
+    if (!laden) return;
+    let gilt = true;
+    let ebene: HTMLElement | undefined;
+    getBelegSeitentext({ data: { id: belegId, seite: nr } }).then(
+      (text) => {
+        if (!gilt || !text || text.lines.length === 0 || !blatt.current) return;
+        const schicht = createTextLayer(text);
+        schicht.element.addEventListener("click", (ereignis) => {
+          const wort = schicht.wordAt(ereignis.target);
+          // Wer gerade markiert hat, wollte nicht klicken
+          if (wort && window.getSelection()?.isCollapsed !== false) rueckruf.current?.(wort, nr);
+        });
+        ebene = schicht.element;
+        blatt.current.append(ebene);
+      },
+      // Ohne Textebene bleibt das Bild; markieren geht dann nicht
+      () => {},
+    );
+    return () => {
+      gilt = false;
+      ebene?.remove();
+    };
+  }, [blatt, belegId, nr, laden]);
+}
+
+/** Eine Seite eines PDF-Belegs: Bild in der Breite, die Anzeige und Zoom brauchen, darüber die Textebene */
+export function PdfSeite({
+  belegId,
+  nr,
+  groesse,
+  rahmen,
+  onWort,
+}: {
+  belegId: string;
+  nr: number;
+  groesse: Seitengroesse;
+  rahmen: Seitenrahmen;
+  onWort?: WortKlick;
+}) {
+  const aussen = useRef<HTMLDivElement>(null);
+  const blatt = useRef<HTMLDivElement>(null);
+  const nah = useNah(aussen, rahmen.rollen);
+  const [fehler, setFehler] = useState(false);
+  useTextebene(blatt, belegId, nr, nah && !fehler, onWort);
+  // Quer ist das Blatt so breit wie die Fläche hoch; der Browser wählt danach die Bildbreite
+  const breite = (rahmen.breite ?? BILDBREITEN[0]) * (liegtQuer(rahmen.drehung) ? groesse.breite / groesse.hoehe : 1);
+  return (
+    // Der Hinweis steht aufrecht, auch wenn die Ansicht gedreht ist
+    <Blatt nr={nr} groesse={groesse} drehung={fehler ? 0 : rahmen.drehung} aussen={aussen} blatt={blatt}>
+      {fehler ? (
+        <p className="seite-hinweis">Seite {nr} lässt sich nicht darstellen.</p>
+      ) : (
+        nah && (
+          <img
+            src={`/api/belegseite/${belegId}/${nr}?breite=${BILDBREITEN[1]}`}
+            srcSet={bildquellen(belegId, nr)}
+            sizes={`${Math.max(1, Math.round(breite))}px`}
+            alt={`Seite ${nr}`}
+            decoding="async"
+            draggable={false}
+            onError={() => setFehler(true)}
+          />
+        )
+      )}
+    </Blatt>
+  );
+}
+
+/** Null bei einem Bild ohne eigene Größe (manches SVG): Es bleibt in voller Breite stehen */
+const bildgroesse = (bild: HTMLImageElement): Seitengroesse | null =>
+  bild.naturalWidth > 0 && bild.naturalHeight > 0 ? { breite: bild.naturalWidth, hoehe: bild.naturalHeight } : null;
+
+/** Ein Bildbeleg als ein Blatt. Seine Größe kennt erst der Browser; bis dahin steht das Bild ungedreht in voller Breite */
+export function BildSeite({ src, alt, rahmen }: { src: string; alt: string; rahmen: Seitenrahmen }) {
+  const aussen = useRef<HTMLDivElement>(null);
+  const bild = useRef<HTMLImageElement>(null);
+  const [groesse, setGroesse] = useState<Seitengroesse | null>(null);
+  const [fehler, setFehler] = useState(false);
+  // Geladen oder gescheitert sein kann das Bild schon vor dem Hydrieren; dann kommt kein Ereignis mehr
+  useEffect(() => {
+    const element = bild.current;
+    if (!element?.complete) return;
+    if (element.naturalWidth > 0) setGroesse(bildgroesse(element));
+    else element.decode().catch(() => setFehler(true));
+  }, []);
+  return (
+    // Der Hinweis steht aufrecht, auch wenn die Ansicht gedreht ist
+    <Blatt nr={1} groesse={fehler ? null : groesse} drehung={rahmen.drehung} aussen={aussen}>
+      {fehler ? (
+        <p className="seite-hinweis">Das Bild lässt sich nicht darstellen.</p>
+      ) : (
+        <img
+          ref={bild}
+          src={src}
+          alt={alt}
+          decoding="async"
+          draggable={false}
+          onLoad={(e) => setGroesse(bildgroesse(e.currentTarget))}
+          onError={() => setFehler(true)}
+        />
+      )}
+    </Blatt>
+  );
+}
