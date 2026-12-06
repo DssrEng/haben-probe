@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
-import { currentDay, currentYear, day } from "./daten.ts";
+import { currentDay, currentYear } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { einrichten, gehe } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
@@ -97,7 +97,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
       .getAttribute("href"))!,
   );
   await page.getByLabel("Lieferant", { exact: true }).fill("Bürobedarf Muster");
-  await page.getByLabel("Belegdatum").fill(day(-3));
+  await page.getByLabel("Belegdatum").fill(currentDay());
   await waehleKategorie(page.getByLabel("Kategorie"), "buero");
   await nettoEintragen(page, "100,00");
   await bezahlungWaehlen(page, "privat");
