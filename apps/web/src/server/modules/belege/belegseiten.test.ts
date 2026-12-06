@@ -2,8 +2,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { LeseAnfrage } from "../../lese-route.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { textPdf } from "./test-text-pdf.ts";
+
+vi.mock("../../rollen.ts", () => ({ pruefeZugriff: async () => ({ role: "inhaber" }) }));
 
 /* Seiten eines Belegs aus der Ablage für die Vorschau (#2155). Alle Daten sind erfunden. */
 
@@ -76,6 +79,40 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
       expect(await belege.belegSeitenbild(id, 1, 600)).toBeNull();
       expect(await belege.belegSeitentext(id, 1)).toBeNull();
     }
+  }, 30_000);
+
+  it("liefert eine Seite über /api/belegseite als PNG, das der Browser nicht speichert; was es nicht gibt, ist nicht gefunden", async () => {
+    const { Route } = await import("../../../routes/api/belegseite/$id.$nr.ts");
+    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "nr">) => Promise<Response> } };
+    const pdf = await documents.uploadDocument(actor, { bytes: textPdf(["Seite eins", "Seite zwei"]), filename: "zwei-seiten.pdf" });
+    const abruf = (nr: string, breite?: string, id = pdf.id) =>
+      handlers.GET({
+        request: new Request(`http://localhost/api/belegseite/${id}/${nr}${breite === undefined ? "" : `?breite=${breite}`}`),
+        params: { id, nr },
+      });
+
+    const seite = await abruf("2", "1000");
+    expect(seite.status).toBe(200);
+    expect(Object.fromEntries(seite.headers)).toMatchObject({
+      "content-type": "image/png",
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "sandbox; default-src 'none'",
+    });
+    expect([...new Uint8Array(await seite.arrayBuffer()).slice(0, 4)]).toEqual(PNG);
+    // Ohne Angabe die kleinste Breite
+    expect((await abruf("1")).status).toBe(200);
+
+    const gibtEsNicht = [
+      ["3", "600"],
+      ["0", "600"],
+      ["1,5", "600"],
+      ["1", "2401"],
+      ["1", "0"],
+      ["1", "breit"],
+    ] as const;
+    for (const [nr, breite] of gibtEsNicht) expect((await abruf(nr, breite)).status, `Seite ${nr}, Breite ${breite}`).toBe(404);
+    expect((await abruf("1", "600", "keine-uuid")).status).toBe(404);
   }, 30_000);
 
   it("beendet beim Herunterfahren den Prozess, der PDFs liest: Nach einer Vorschau hielte er den Server sonst am Leben", async () => {
