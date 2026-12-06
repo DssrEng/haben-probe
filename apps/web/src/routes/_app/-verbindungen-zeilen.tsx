@@ -9,7 +9,7 @@ import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActio
 import { Status } from "../../components/Status.tsx";
 import { RHYTHMUS_LABELS } from "../../components/ZahlungsdienstleisterFormular.tsx";
 import { type KartenStatus, type Kontokarte, saldoSeitText } from "../../lib/kontenkarten.ts";
-import { ibanKurz, nachDringlichkeit, WAHL_OFFEN } from "../../lib/verbindungen.ts";
+import { ibanKurz, nachDringlichkeit, statusOhneKonto, WAHL_OFFEN } from "../../lib/verbindungen.ts";
 import { type KontoAbruf, LoesungKnopf, type Zugang } from "./-bank-abruf.tsx";
 import type { Data } from "./-bank-daten.ts";
 
@@ -99,7 +99,6 @@ export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeil
     fehler ? { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null } : null;
   if (gruppe === "banken") {
     // Wartet die Zustimmung auf die Wahl der Konten (#2168), steht sie hier, bis die Person gewählt hat
-    const wahlOffen: KartenStatus = { text: WAHL_OFFEN, tone: "warn", emphasis: "notice", detail: null };
     for (const c of data.sync.connections.filter((c) => ohne(c.accounts.map((a) => a.bankAccountId))))
       zeilen.push({
         key: c.id,
@@ -110,7 +109,7 @@ export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeil
         saldo: null,
         saldoSeit: null,
         offen: 0,
-        status: c.status === "wahl" ? wahlOffen : c.status === "fehler" ? fehlgeschlagen(c.lastError ?? "Fehler") : null,
+        status: statusOhneKonto(c.status),
         zugang: { art: "enablebanking", verbindungId: c.id },
         fehler: c.status === "fehler" ? c.lastError : null,
       });

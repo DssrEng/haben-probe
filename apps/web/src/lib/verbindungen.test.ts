@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KartenStatus } from "./kontenkarten.ts";
-import { hinweisText, ibanKurz, loesungFuer, nachDringlichkeit, sammelHinweis, WAHL_OFFEN } from "./verbindungen.ts";
+import { hinweisText, ibanKurz, loesungFuer, nachDringlichkeit, sammelHinweis, statusOhneKonto, WAHL_OFFEN } from "./verbindungen.ts";
 
 /* Knopf und Hinweis zum Status eines Kontos (#1951): Bankseite und Seite Verbindungen bieten dasselbe an */
 
@@ -102,5 +102,16 @@ describe("ibanKurz", () => {
   it("Land und Prüfziffer, dann die letzten vier Ziffern", () => {
     expect(ibanKurz("DE12 5001 0517 0648 4898 90")).toBe("DE12 …9890");
     expect(ibanKurz(null)).toBeNull();
+  });
+});
+
+describe("statusOhneKonto", () => {
+  it("Zustimmung ohne Konto in Haben: offene Wahl, abgelaufen oder fehlgeschlagen, sonst kein Status", () => {
+    expect(statusOhneKonto("wahl")).toEqual(status(WAHL_OFFEN));
+    // Auch eine offene Wahl nach Ablauf (#2168): nicht „Aktiv“, sondern mit dem Knopf „Neu anmelden“
+    expect(statusOhneKonto("abgelaufen")).toEqual(status("Abgelaufen", { emphasis: "urgent" }));
+    expect(loesungFuer({ status: statusOhneKonto("abgelaufen"), zugang: bank })?.label).toBe("Neu anmelden");
+    expect(statusOhneKonto("fehler")).toEqual(status("Fehlgeschlagen", { tone: "danger", emphasis: "urgent" }));
+    expect(statusOhneKonto("aktiv")).toBeNull();
   });
 });

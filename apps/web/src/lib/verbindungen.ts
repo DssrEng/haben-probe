@@ -1,4 +1,4 @@
-import type { Kontokarte } from "./kontenkarten.ts";
+import type { KartenStatus, Kontokarte } from "./kontenkarten.ts";
 
 /*
  * Was zu einem Status eines Kontos zu tun ist (#1951): ein Knopf, der ihn löst, und der Satz im Hinweis unter der
@@ -21,6 +21,17 @@ const WAEHLEN: Loesung = { art: "waehlen", label: "Konten wählen" };
 
 /** Status einer Zustimmung bei Enable Banking, deren Konten noch nicht gewählt sind (#2168) */
 export const WAHL_OFFEN = "Wahl offen";
+
+/**
+ * Status der Zeile einer Zustimmung bei Enable Banking ohne Konto in Haben, wie bei den Karten; null zeigt „Aktiv“. Abgelaufen
+ * ist auch eine offene Wahl nach dem Ablauf der Zustimmung (#2168)
+ */
+export function statusOhneKonto(status: string): KartenStatus | null {
+  if (status === "wahl") return { text: WAHL_OFFEN, tone: "warn", emphasis: "notice", detail: null };
+  if (status === "abgelaufen") return { text: "Abgelaufen", tone: "warn", emphasis: "urgent", detail: null };
+  if (status === "fehler") return { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null };
+  return null;
+}
 
 /**
  * Knopf zum Status, null ohne Status. Bei Enable Banking erneuert eine neue Anmeldung bei der Bank die Zustimmung; bei
