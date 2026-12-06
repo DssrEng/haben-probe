@@ -45,7 +45,7 @@ describe("TEILE", () => {
     }
   });
 
-  it("deckt sich mit der Matrix in ci.yml und den Jobs in ci-voll.yml", () => {
+  it("deckt sich mit der Matrix in ci.yml, den Jobs in ci-voll.yml und playwright.config.ts", () => {
     const ci = readFileSync(new URL("../../../../.github/workflows/ci.yml", import.meta.url), "utf8");
     const job = ci.slice(ci.indexOf("\n  e2e-teil:"));
     const zeile = job.match(/^\s+teil: \[(.*)\]$/m)?.[1] ?? "";
@@ -57,6 +57,24 @@ describe("TEILE", () => {
     const voll = readFileSync(new URL("../../../../.github/workflows/ci-voll.yml", import.meta.url), "utf8");
     for (const teil of Object.keys(NACHTLAUF_TEILE)) expect(voll, teil).toContain(`E2E_TEIL: ${teil}`);
     expect(voll).toContain('E2E_VOLL: "1"');
+
+    // Jedes statische E2E_TEIL in ci.yml und ci-voll.yml muss in TEILE oder NACHTLAUF_TEILE stehen (inkl. e2e-webkit)
+    const erlaubt = new Set([...Object.keys(TEILE), ...Object.keys(NACHTLAUF_TEILE)]);
+    for (const [datei, text] of [
+      ["ci.yml", ci],
+      ["ci-voll.yml", voll],
+    ] as const) {
+      for (const [, wert] of text.matchAll(/^\s+E2E_TEIL:\s*([a-z0-9-]+)\s*$/gm)) {
+        expect(erlaubt.has(wert!), `${datei}: unbekanntes E2E_TEIL ${wert}`).toBe(true);
+      }
+    }
+
+    // barrierefreiheit-voll führt barrierefreiheit.spec.ts nur aus, wenn die Spec im dort gelisteten mit-daten-Projekt liegt
+    const config = readFileSync(new URL("../../playwright.config.ts", import.meta.url), "utf8");
+    const zielGruppe = NACHTLAUF_TEILE["barrierefreiheit-voll"].find((p) => (MIT_DATEN as readonly string[]).includes(p));
+    expect(zielGruppe).toBeDefined();
+    const gruppenBlock = config.slice(config.indexOf(`"${zielGruppe}":`), config.indexOf("};", config.indexOf(`"${zielGruppe}":`)));
+    expect(gruppenBlock).toContain('"barrierefreiheit.spec.ts"');
   });
 
   it("liest E2E_TEIL: ohne Angabe alle, Nachtlauf-Teile erlaubt, unbekannt bricht ab", () => {

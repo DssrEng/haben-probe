@@ -82,9 +82,9 @@ jobs:
           if [ "${EREIGNIS:-}" != push ]; then
             if grep -Eq "Containerfile$|(^|/)compose[^/]*\.ya?ml$|^deploy/|^scripts/container/|$always" <<< "$changed"; then bild=true; else bild=false; fi
             echo "bild=$bild" >> "$GITHUB_OUTPUT"
-            if grep -Eq "^apps/firmenportal/|^apps/web/src/routes/(sso|login|setup|oauth)(/|\.)|^apps/web/src/routes/_app\.tsx$|^apps/web/src/routes/_app/einstellungen\.tsx$|^apps/web/src/routes/_app/-einstellungen-sicherheit|^apps/web/src/server/(auth|oidc|sso|anmeldung|rollen)|^apps/web/src/server/db/(auth-schema|local-owner|sso-)|^apps/web/src/start\.ts$|^apps/web/e2e/(sso-|oidc-)|^apps/web/playwright\.sso-only\.config\.ts$|^packages/core/src/firmen\.ts$|$always" <<< "$changed"; then sso=true; else sso=false; fi
+            if grep -Eq "^apps/firmenportal/|^apps/web/src/routes/(sso|login|setup|oauth|einladung)(/|\.)|^apps/web/src/routes/api/(auth|kennzeichen)(/|\.)|^apps/web/src/routes/_app\.tsx$|^apps/web/src/routes/_app/einstellungen\.tsx$|^apps/web/src/server/(auth|oidc|sso|anmeldung|rollen|env\.ts$|middleware\.ts$)|^apps/web/src/server/functions/(setup|zugang)\.ts$|^apps/web/src/server/db/(auth-schema|local-owner|sso-)|^apps/web/src/components/(Sso|FirmaWechsler)|^apps/web/src/lib/sso-|^apps/web/src/start\.ts$|^apps/web/e2e/(sso-|oidc-|durchlaeufe\.ts$)|^apps/web/playwright\.sso-only\.config\.ts$|^packages/core/src/firmen\.ts$|$always" <<< "$changed"; then sso=true; else sso=false; fi
             echo "sso=$sso" >> "$GITHUB_OUTPUT"
-            if grep -Eq "^apps/web/src/components/OptionSheet|^apps/web/src/lib/use-swipe-to-close|^apps/web/src/styles\.css$|^apps/web/e2e/auswahl-blatt\.spec\.ts$|^apps/web/playwright\.config\.ts$|$always" <<< "$changed"; then webkit=true; else webkit=false; fi
+            if grep -Eq "^apps/web/src/components/(OptionSheet|OptionList|SheetGrip|Combobox|Select)|^apps/web/src/lib/(use-swipe-to-close|sheet-inset|use-top-layer)|^apps/web/src/styles\.css$|^apps/web/e2e/(auswahl-blatt\.spec\.ts|durchlaeufe\.ts)$|^apps/web/playwright\.config\.ts$|$always" <<< "$changed"; then webkit=true; else webkit=false; fi
             echo "webkit=$webkit" >> "$GITHUB_OUTPUT"
           fi
         # Als Umgebung statt ${{ }} im Skript, damit scripts/ci/doku-filter.test.ts den Block unverändert ausführen kann
@@ -400,7 +400,7 @@ jobs:
   # nachts und vor jedem Release läuft es zusätzlich in ci-voll.yml
   e2e-webkit:
     needs: [changes, ci-image]
-    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && needs.changes.outputs.webkit == 'true' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && needs.changes.outputs.webkit != 'false' }}
     runs-on: ubuntu-latest
     container: ${{ needs.ci-image.outputs.image }}
     env:
