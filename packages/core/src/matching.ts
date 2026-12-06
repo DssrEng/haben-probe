@@ -199,11 +199,12 @@ function eindeutigeVerwendungszwecke(items: readonly OpenItem[]): Set<string> {
 }
 
 /**
- * Verwendungszweck der Rechnung im Umsatz: wie die Rechnungsnummer ohne angrenzende Ziffer (Bestellung 4711 steckt sonst in
- * Bestellung 47110), im Verwendungszweck, in der Referenz der Bank oder der End-to-End-ID.
+ * Verwendungszweck der Rechnung im Umsatz: wie die Bestellnummer ohne angrenzende Ziffer oder Buchstaben (Bestellung 4711
+ * steckt sonst in Bestellung 47110, Best 1042-A in Best 1042-AX), im Verwendungszweck, in der Referenz der Bank oder der
+ * End-to-End-ID.
  */
 function umsatzNenntVerwendungszweck(tx: Pick<MatchTransaction, "purpose" | "bankReference" | "endToEndId">, zweck: string): boolean {
-  return [tx.purpose, tx.bankReference, tx.endToEndId].some((value) => value && purposeContainsNumber(value, zweck));
+  return [tx.purpose, tx.bankReference, tx.endToEndId].some((value) => value && purposeContainsNumber(value, zweck, "alphanumeric"));
 }
 
 /** Punkte für den Betrag: exakt, „Rechnung minus Korrektur“ (auch mit Skonto), Skonto, Kursdifferenz oder Teilbetrag */
