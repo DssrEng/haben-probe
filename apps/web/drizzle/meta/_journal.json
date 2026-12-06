@@ -3036,15 +3036,22 @@
     {
       "idx": 433,
       "version": "7",
-      "when": 1796552902394,
-      "tag": "0433_gbr_kapitalkonten",
+      "when": 1796552268811,
+      "tag": "0433_freie_rechnungsintervalle",
       "breakpoints": true
     },
     {
       "idx": 434,
       "version": "7",
-      "when": 1796552915670,
-      "tag": "0434_gbr_kapitalkonten_trigger",
+      "when": 1796592631751,
+      "tag": "0434_gbr_kapitalkonten",
+      "breakpoints": true
+    },
+    {
+      "idx": 435,
+      "version": "7",
+      "when": 1796592639666,
+      "tag": "0435_gbr_kapitalkonten_trigger",
       "breakpoints": true
     }
   ]
