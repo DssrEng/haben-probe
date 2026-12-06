@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildBwaPdf, bwaPdfData } from "./bwa.ts";
 import { lesbar } from "./test-pdf.ts";
 
-/* BWA als PDF (#1635): quer auf A4 oder A3, Tabelle wie die Seite, Kontennachweis ab neuer Seite. Alle Daten sind erfunden. */
+/* BWA als PDF (#1635): quer auf A4, Tabelle wie die Seite, Kontennachweis ab neuer Seite, Hinweise am Ende. Alle Daten sind erfunden. */
 
 const beispiel: BwaExport = {
   form: "form01",
@@ -71,7 +71,7 @@ const beispiel: BwaExport = {
 
 describe("BWA als PDF", () => {
   it("Tabelle wie auf der Seite: leere Zeilen fehlen, Beträge in Euro, Anteil und Abweichung in Prozent", () => {
-    const data = bwaPdfData(beispiel, "a4");
+    const data = bwaPdfData(beispiel);
     expect(data.spalten).toEqual(["Position", "Mär 2026", "Anteil", "Mär 2025", "Abweichung", "in %", "Kumuliert Q1/2026", "Kumuliert Q1/2025"]);
     expect(data.zeilen).toEqual([
       { art: "zeile", zellen: ["Umsatzerlöse", "12.000,00", "100,0 %", "10.000,00", "2.000,00", "+20,0 %", "30.000,00", "25.000,00"] },
@@ -85,7 +85,7 @@ describe("BWA als PDF", () => {
   });
 
   it("Kontennachweis: Konten mit Summe der Zeile, darunter die Anlagen mit „davon“ und Vermerk", () => {
-    const { nachweis, nachweisTitel } = bwaPdfData(beispiel, "a4");
+    const { nachweis, nachweisTitel } = bwaPdfData(beispiel);
     expect(nachweisTitel).toBe("Kontennachweis März 2026");
     expect(nachweis).toEqual([
       {
@@ -97,35 +97,31 @@ describe("BWA als PDF", () => {
         ],
       },
     ]);
-    expect(bwaPdfData({ ...beispiel, nachweis: [] }, "a4").nachweisLeer).toBe("Keine Beträge im Zeitraum.");
+    expect(bwaPdfData({ ...beispiel, nachweis: [] }).nachweisLeer).toBe("Keine Beträge im Zeitraum.");
   });
 
   it("ohne Vergleich ohne dessen Spalten und ohne Wert unter den Kennzahlen", () => {
-    const data = bwaPdfData(
-      { ...beispiel, vergleichArt: "keiner", vergleich: null, vergleichKumuliert: null, kennzahlen: { ...beispiel.kennzahlen, vergleich: null } },
-      "a4",
-    );
+    const data = bwaPdfData({
+      ...beispiel,
+      vergleichArt: "keiner",
+      vergleich: null,
+      vergleichKumuliert: null,
+      kennzahlen: { ...beispiel.kennzahlen, vergleich: null },
+    });
     expect(data.spalten).toEqual(["Position", "Mär 2026", "Anteil", "Kumuliert Q1/2026"]);
     expect(data.zeilen[0]?.zellen).toHaveLength(4);
     expect(data.kennzahlen[0]?.vergleich).toBeNull();
   });
 
-  it.each([
-    ["a4", 842, 595],
-    ["a3", 1191, 842],
-  ] as const)("quer auf %s, der Kontennachweis ab einer neuen Seite", async (papier, breite, hoehe) => {
-    const pdf = await PDFDocument.load(buildBwaPdf(beispiel, papier));
+  it("quer auf A4, der Kontennachweis ab einer neuen Seite", async () => {
+    const pdf = await PDFDocument.load(buildBwaPdf(beispiel));
     const groesse = pdf.getPage(0).getSize();
-    expect([Math.round(groesse.width), Math.round(groesse.height)]).toEqual([breite, hoehe]);
+    expect([Math.round(groesse.width), Math.round(groesse.height)]).toEqual([842, 595]);
     expect(pdf.getPageCount()).toBe(2);
   });
 
-  it("A3 setzt die Schrift größer", () => {
-    expect([bwaPdfData(beispiel, "a4").schrift, bwaPdfData(beispiel, "a3").schrift]).toEqual([8, 11]);
-  });
-
   it("Titel und Untertitel aus einer Zeile zusammen als Überschrift H1, der Titel mit Firma im Fenster (#2399, #2497)", async () => {
-    const { title, untertitel, docTitle } = bwaPdfData(beispiel, "a4");
+    const { title, untertitel, docTitle } = bwaPdfData(beispiel);
     expect(docTitle).toBe("BWA März 2026 Nordlicht Software GmbH");
     const { h1, fenstertitel } = await lesbar(buildBwaPdf(beispiel));
     expect(fenstertitel).toBe(true);

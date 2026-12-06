@@ -61,13 +61,14 @@ Grenzen:
 
 ## Export
 
-**CSV** im Kopf und **PDF › A4 quer** oder **PDF › A3 quer** (größer gesetzt) laden genau die gezeigte Auswertung herunter: Zeitraum, Vergleich und „Leere Zeilen anzeigen“ wie auf der Seite, auch für die Steuerberatung. In der Datei stehen:
+**CSV** und **PDF** (A4 quer) im Kopf laden genau die gezeigte Auswertung herunter: Zeitraum, Vergleich und „Leere Zeilen anzeigen“ wie auf der Seite, auch für die Steuerberatung. In der Datei stehen:
 
 - der Kopf mit Firma, Gewinnermittlung, Kontenrahmen, Versteuerung, Zeitraum, kumuliertem Zeitraum, Vergleich und Stand; die Zahlen sind vorläufig, was später gebucht wird, ändert sie,
-- die Hinweise der Seite, die Kennzahlen und die Tabelle,
+- die Kennzahlen und die Tabelle,
 - der Kontennachweis für den Zeitraum, im PDF ab einer neuen Seite:
     - Einzelunternehmen: je Zeile die Konten aus den Buchungen mit Nummer, Name und Betrag, für Erlöse (netto), Umsatzsteuer, Vorsteuer und Umsatzsteuer-Zahlungen wie für die Kosten; eine Zahlung zählt anteilig auf die Konten ihrer Rechnung bzw. ihres Belegs. Bewirtung und Gewerbesteuer stehen mit dem vollen Betrag wie im Kontenblatt und dem Vermerk „davon … nicht abziehbar“ bzw. „nicht abziehbar“, unter „+ nicht abziehbare Ausgaben“ je Konto der nicht abziehbare Teil. Ohne Konto stehen die Abschreibungen je Anlage mit dem Vermerk, wie die BWA sie verteilt („anteilig“, „voll im Anschaffungsmonat“).
     - GmbH und UG: je Zeile die Konten mit ihrem Saldo, darunter mit „davon“ die Anlagen, deren Abschreibungen darin stehen.
+- am Ende die Hinweise (Erläuterung, Anteil-Bezug, Unvollständiges und anteilige AfA).
 
 Die CSV hat Semikolon und Dezimalkomma wie die EÜR, Prozente stehen als Zahl mit zwei Nachkommastellen; „nicht abziehbare Ausgaben“ steht ohne „+“, damit ein Tabellenprogramm die Zeile nicht als Formel liest. Im Kontennachweis nennt die Spalte „Zeile“ die Zeile der BWA. Die Datei heißt nach dem Zeitraum und dem Betrieb, wie er in den Firmendaten steht, etwa `BWA-2026-03-Muster-GmbH.pdf`, `BWA-2026-Q1-Muster-GmbH.csv`, `BWA-2026-Muster-GmbH.pdf` oder `BWA-2026-01-15-bis-2026-02-10-Muster-GmbH.csv`.
 

@@ -17,12 +17,10 @@ import { formatDate } from "./format.ts";
 import { renderLohnPdf } from "./pdf.ts";
 
 /*
- * BWA als PDF/A-3b (#1635), quer auf A4 oder A3: Kopf mit den Angaben aus bwaKopf, Hinweise, Kennzahlen, die Tabelle wie
- * auf der Seite und ab einer neuen Seite der Kontennachweis. Inhalt und Texte kommen aus @haben/core (bwa-export.ts); hier
- * wird nur formatiert, templates/bwa.typ setzt.
+ * BWA als PDF/A-3b (#1635), quer auf A4: Kopf mit den Angaben aus bwaKopf, Kennzahlen, die Tabelle wie auf der Seite, ab einer
+ * neuen Seite der Kontennachweis und am Ende die Hinweise. Inhalt und Texte kommen aus @haben/core (bwa-export.ts); hier wird
+ * nur formatiert, templates/bwa.typ setzt.
  */
-
-export type BwaPapier = "a4" | "a3";
 
 const betrag = (cents: number) => formatDecimal(cents);
 
@@ -34,7 +32,7 @@ const nachweisZeile = (p: BwaNachweisPosten, davon = false) => [
 ];
 
 /** Druckfertige Texte für templates/bwa.typ */
-export function bwaPdfData(e: BwaExport, papier: BwaPapier) {
+export function bwaPdfData(e: BwaExport) {
   const s = bwaSpalten(e);
   const titel = `BWA ${bwaZeitraumText(e.zeitraum)}`;
   return {
@@ -42,9 +40,6 @@ export function bwaPdfData(e: BwaExport, papier: BwaPapier) {
     author: e.firma,
     title: titel,
     untertitel: BWA_TITEL[e.form],
-    papier,
-    // A3 ist für den Aushang oder zum Lesen ohne Brille: dieselbe Seite, größer gesetzt
-    schrift: papier === "a3" ? 11 : 8,
     kopf: bwaKopf(e),
     erklaerung: [BWA_ERKLAERUNG[e.form], `Anteil: ${BWA_ANTEIL[e.form]}. Beträge in Euro.`],
     hinweise: bwaHinweise(e),
@@ -88,6 +83,6 @@ export function bwaPdfData(e: BwaExport, papier: BwaPapier) {
   };
 }
 
-export function buildBwaPdf(e: BwaExport, papier: BwaPapier = "a4"): Uint8Array {
-  return renderLohnPdf("bwa.typ", bwaPdfData(e, papier), e.stand, "BWA", {});
+export function buildBwaPdf(e: BwaExport): Uint8Array {
+  return renderLohnPdf("bwa.typ", bwaPdfData(e), e.stand, "BWA", {});
 }

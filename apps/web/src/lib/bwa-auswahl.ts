@@ -42,16 +42,15 @@ export function auswahl(s: BwaSuche): BwaWahl {
 
 /**
  * Adresse des Exports für genau die gezeigte Auswahl, ohne aufgeklappte Zeile; Jahr und Zeitraum stehen immer darin, damit die
- * Datei auch nach Mitternacht am Monatsende den gezeigten Monat enthält. `papier` nur beim PDF in A3.
+ * Datei auch nach Mitternacht am Monatsende den gezeigten Monat enthält.
  */
-export function bwaExportAdresse(format: "csv" | "pdf", { jahr, art, zeitraum, vergleich }: BwaWahl, leer: boolean, papier?: "a3"): string {
+export function bwaExportAdresse(format: "csv" | "pdf", { jahr, art, zeitraum, vergleich }: BwaWahl, leer: boolean): string {
   const params = new URLSearchParams({ jahr: String(jahr), zeitraum: art, vergleich });
   if (art === "frei") {
     params.set("von", zeitraum.von);
     params.set("bis", zeitraum.bis);
   }
   if (leer) params.set("leer", "1");
-  if (papier) params.set("papier", papier);
   return `/api/auswertungen/bwa/${format}?${params}`;
 }
 
@@ -60,7 +59,7 @@ export function bwaExportAdresse(format: "csv" | "pdf", { jahr, art, zeitraum, v
  * anders als in der Adresse der Seite, die der Router schon umwandelt.
  */
 export function bwaSucheAusAbfrage(abfrage: URLSearchParams): BwaSuche | null {
-  const roh: Record<string, unknown> = Object.fromEntries([...abfrage].filter(([key]) => key !== "papier" && key !== "zeile"));
+  const roh: Record<string, unknown> = Object.fromEntries([...abfrage].filter(([key]) => key !== "zeile"));
   for (const key of ["jahr", "leer"]) if (typeof roh[key] === "string" && /^\d+$/.test(roh[key])) roh[key] = Number(roh[key]);
   const s = bwaSuche.safeParse(roh);
   return s.success ? s.data : null;

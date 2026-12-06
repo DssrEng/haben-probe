@@ -90,7 +90,7 @@ export function bwaKopf(e: BwaExport): { label: string; wert: string }[] {
   ];
 }
 
-/** Hinweise unter dem Kopf: Unvollständiges im Zeitraum, dann die anteilige AfA */
+/** Hinweise am Ende: Unvollständiges im Zeitraum, dann die anteilige AfA */
 export const bwaHinweise = (e: BwaExport): string[] => [...e.unvollstaendig, ...(e.afaAnteilig ? [BWA_AFA_ANTEILIG] : [])];
 
 /** Die Spalten wie auf der Seite: Zeitraum mit Anteil, Vergleich mit Abweichung, kumuliert (beim Vorjahr auch dort) */
@@ -128,15 +128,13 @@ const leer = "";
 const csvLabel = (label: string) => label.replace(/^\+ /, "");
 
 /**
- * Die BWA als eine CSV-Datei (wie euerToCsv: Semikolon, Dezimalkomma ohne Tausenderpunkt, UTF-8 mit BOM): oben der Kopf
- * und die Hinweise, dann die Tabelle der Seite, die Kennzahlen und der Kontennachweis, je Teil mit eigener Kopfzeile und
+ * Die BWA als eine CSV-Datei (wie euerToCsv: Semikolon, Dezimalkomma ohne Tausenderpunkt, UTF-8 mit BOM): oben der Kopf,
+ * dann die Tabelle der Seite, die Kennzahlen, der Kontennachweis und am Ende die Hinweise, je Teil mit eigener Kopfzeile und
  * durch eine Leerzeile getrennt; im Kontennachweis nennt die Spalte „Zeile“ die Zeile der BWA. Prozente in Hundertsteln wie Beträge („12,50“ für 12,5 %), ohne Wert leer.
  */
 export function bwaToCsv(e: BwaExport): string {
   const rows: (string | Cents | BasisPoints)[][] = [[`BWA ${bwaZeitraumText(e.zeitraum)}`, BWA_TITEL[e.form]]];
   for (const k of bwaKopf(e)) rows.push([k.label, k.wert]);
-  rows.push(["Erläuterung", BWA_ERKLAERUNG[e.form]], ["Anteil", `${BWA_ANTEIL[e.form]}.`]);
-  for (const h of bwaHinweise(e)) rows.push(["Hinweis", h]);
 
   const s = bwaSpalten(e);
   const wert = (v: number | null | undefined) => v ?? leer;
@@ -173,5 +171,7 @@ export function bwaToCsv(e: BwaExport): string {
     for (const p of z.posten) rows.push([label, p.konto ?? leer, p.bezeichnung, p.betrag, p.vermerk ?? leer]);
     for (const p of z.davon) rows.push([label, leer, `davon ${p.bezeichnung}`, p.betrag, p.vermerk ?? leer]);
   }
+
+  rows.push([], ["Hinweise"], ["Erläuterung", BWA_ERKLAERUNG[e.form]], ["Anteil", `${BWA_ANTEIL[e.form]}.`], ...bwaHinweise(e).map((h) => ["Hinweis", h]));
   return toCsv(rows);
 }

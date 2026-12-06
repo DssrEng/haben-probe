@@ -133,7 +133,7 @@ describe("Kopf und Spalten", () => {
 describe("BWA als CSV", () => {
   const zeilen = (csv: string) => csv.replace(/^﻿/, "").split("\r\n");
 
-  it("Kopf, Hinweise, Tabelle mit Vergleich, Kennzahlen und Kontennachweis mit Spalte „Zeile“", () => {
+  it("Kopf, Tabelle mit Vergleich, Kennzahlen, Kontennachweis mit Spalte „Zeile“ und Hinweise am Ende", () => {
     expect(zeilen(bwaToCsv(beispiel))).toEqual([
       "BWA März 2026;Einnahmen-Ausgaben-BWA",
       'Firma;"Muster; Design"',
@@ -144,10 +144,6 @@ describe("BWA als CSV", () => {
       "Kumuliert;1. Quartal 2026 (01.01.2026–31.03.2026)",
       "Vergleich;Vorjahreszeitraum: März 2025 (01.03.2025–31.03.2025)",
       "Stand;03.04.2026, vorläufig: spätere Buchungen ändern die Zahlen",
-      expect.stringMatching(/^Erläuterung;Eigene Auswertung von Haben nach dem Aufbau der DATEV-Form 43/),
-      "Anteil;Erlöse in % der Summe der Erlöse, Kosten in % der Summe der Kosten.",
-      "Hinweis;1 Beleg im Zeitraum oder ohne Datum noch nicht gebucht; fehlt in den Kosten.".replace(/^Hinweis;(.*)$/, 'Hinweis;"$1"'),
-      `Hinweis;"${BWA_AFA_ANTEILIG}"`,
       "",
       "Position;Mär 2026 (EUR);Anteil (%);Mär 2025 (EUR);Abweichung (EUR);Abweichung (%);Kumuliert Q1/2026 (EUR);Kumuliert Q1/2025 (EUR)",
       "Erlöse aus betrieblicher Tätigkeit;1234,56;100,00;1000,00;234,56;23,46;3703,68;2000,00",
@@ -163,6 +159,12 @@ describe("BWA als CSV", () => {
       "Raumkosten;4210;Miete;400,00;",
       "Abschreibungen;4830;Abschreibungen auf Sachanlagen;92,30;",
       "Abschreibungen;;davon Kamera;50,00;anteilig",
+      "",
+      "Hinweise",
+      expect.stringMatching(/^Erläuterung;Eigene Auswertung von Haben nach dem Aufbau der DATEV-Form 43/),
+      "Anteil;Erlöse in % der Summe der Erlöse, Kosten in % der Summe der Kosten.",
+      "Hinweis;1 Beleg im Zeitraum oder ohne Datum noch nicht gebucht; fehlt in den Kosten.".replace(/^Hinweis;(.*)$/, 'Hinweis;"$1"'),
+      `Hinweis;"${BWA_AFA_ANTEILIG}"`,
       "",
     ]);
   });

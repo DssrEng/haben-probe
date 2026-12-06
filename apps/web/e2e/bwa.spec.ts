@@ -191,7 +191,7 @@ test("BWA: Die Pfeile blättern um den gewählten Zeitraum, der Vergleich bleibt
   await expect(wahl.getByLabel("Jahr", { exact: true })).toBeDisabled();
 });
 
-test("BWA: Export als CSV und PDF auf A4 oder A3, genau die gezeigte Auswahl ohne aufgeklappte Zeile (#1635)", async ({ page }) => {
+test("BWA: Export als CSV und PDF, genau die gezeigte Auswahl ohne aufgeklappte Zeile (#1635)", async ({ page }) => {
   await page.goto(`/auswertungen/bwa?jahr=${YEAR}&zeitraum=q1&vergleich=vorperiode&leer=1&zeile=erloese`);
   const kopf = page.locator(".page-head");
   const csv = kopf.getByRole("link", { name: "CSV" });
@@ -209,22 +209,13 @@ test("BWA: Export als CSV und PDF auf A4 oder A3, genau die gezeigte Auswahl ohn
   for (const d of FORM43) expect(text).toContain(`\r\n${d.label.replace(/^\+ /, "")};`);
   expect(text).toContain("\r\nZeile;Konto;Bezeichnung;");
 
-  // „PDF“ ist ein Menüknopf mit A4 und A3 (DESIGN.md, Menüknopf)
-  const pdf = kopf.getByRole("button", { name: "PDF" });
-  await pdf.click();
-  await expect(page.getByRole("menuitem", { name: "A4 quer" })).toHaveAttribute(
-    "href",
-    `/api/auswertungen/bwa/pdf?jahr=${YEAR}&zeitraum=q1&vergleich=vorperiode&leer=1`,
-  );
-  const a3 = page.getByRole("menuitem", { name: "A3 quer" });
-  await expect(a3).toHaveAttribute("href", /&papier=a3$/);
+  const pdf = kopf.getByRole("link", { name: "PDF" });
+  await expect(pdf).toHaveAttribute("href", `/api/auswertungen/bwa/pdf?jahr=${YEAR}&zeitraum=q1&vergleich=vorperiode&leer=1`);
   const pdfDownload = page.waitForEvent("download");
-  await a3.click();
+  await pdf.click();
   const pdfDatei = await pdfDownload;
   expect(pdfDatei.suggestedFilename()).toMatch(new RegExp(`^BWA-${YEAR}-Q1-.+\\.pdf$`));
   expect((await readFile((await pdfDatei.path())!)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
-  // Das Menü schließt nach der Wahl
-  await expect(pdf).toHaveAttribute("aria-expanded", "false");
 });
 
 for (const breite of [320, 390]) {
@@ -235,7 +226,7 @@ for (const breite of [320, 390]) {
     const vergleich = kopf.getByRole("combobox", { name: "Vergleich", exact: true });
     await expect(vergleich).toHaveValue("vorjahr");
     const [zeile, auswahl, csv, pdf] = await Promise.all(
-      [kopf, vergleich, kopf.getByRole("link", { name: "CSV" }), kopf.getByRole("button", { name: "PDF" })].map(async (l) => (await l.boundingBox())!),
+      [kopf, vergleich, kopf.getByRole("link", { name: "CSV" }), kopf.getByRole("link", { name: "PDF" })].map(async (l) => (await l.boundingBox())!),
     );
     expect(Math.round(auswahl.width), "Auswahl so breit wie die Zeile").toBe(Math.round(zeile.width));
     // „Vorjahreszeitraum“ ganz zu lesen: die gewählte Option ist nicht breiter als die Auswahl ohne Pfeil und Innenabstand

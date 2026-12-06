@@ -9,7 +9,7 @@ import {
   type Vergleich,
   type Zeitraum,
 } from "@haben/core";
-import { buildBwaPdf, fileSafe, type BwaPapier } from "@haben/dokumente";
+import { buildBwaPdf, fileSafe } from "@haben/dokumente";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { accountName } from "../buchhaltung/index.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
@@ -63,10 +63,10 @@ async function form43Konten(anteile: readonly Form43Anteil[], zeitraum: Zeitraum
 
 export type BwaDatei = { format: "csv"; csv: string; filename: string } | { format: "pdf"; pdf: Uint8Array; filename: string };
 
-export async function bwaDatei(auswahl: BwaAuswahl, format: "csv" | "pdf", papier: BwaPapier, heute: string, q: Db | Tx = db): Promise<BwaDatei> {
+export async function bwaDatei(auswahl: BwaAuswahl, format: "csv" | "pdf", heute: string, q: Db | Tx = db): Promise<BwaDatei> {
   const e = await bwaExport(auswahl, heute, q);
   // Der Betrieb wie auf dem Beleg, mit Rechtsform, Umlaute bleiben (#2535)
   const filename = bwaDateiname(auswahl.zeitraum, format, fileSafe(e.firma.trim()));
   if (format === "csv") return { format, csv: bwaToCsv(e), filename };
-  return { format, pdf: buildBwaPdf(e, papier), filename };
+  return { format, pdf: buildBwaPdf(e), filename };
 }

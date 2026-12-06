@@ -1,5 +1,5 @@
-// BWA (#1635) quer auf A4 oder A3: Kopf, Hinweise, Kennzahlen, die Tabelle der Seite, ab einer neuen Seite der
-// Kontennachweis. Alle Texte und Beträge kommen fertig formatiert als JSON über sys.inputs.data, hier wird nichts berechnet.
+// BWA (#1635) quer auf A4: Kopf, Kennzahlen, die Tabelle der Seite, ab einer neuen Seite der Kontennachweis und am Ende die
+// Hinweise. Alle Texte und Beträge kommen fertig formatiert als JSON über sys.inputs.data, hier wird nichts berechnet.
 
 #let d = json(bytes(sys.inputs.data))
 #import "barrierefreiheit.typ": titel-h1
@@ -11,10 +11,10 @@
 #let semibold(body) = text(font: "IBM Plex Sans SmBld", body)
 
 #set document(title: d.docTitle, author: d.author)
-#set text(font: "IBM Plex Sans", size: d.schrift * 1pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
+#set text(font: "IBM Plex Sans", size: 8pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
 #set par(leading: 0.5em, spacing: 0.8em)
 #set page(
-  paper: d.papier,
+  paper: "a4",
   flipped: true,
   margin: (top: 15mm, bottom: 15mm, left: 15mm, right: 15mm),
   footer: context {
@@ -27,7 +27,7 @@
   },
 )
 
-// Überschriften der Stufe 2 und 3 (Kontennachweis, je Zeile) im Schnitt der Vorlage statt der Größen von Typst
+// Überschriften der Stufe 2 und 3 (Kontennachweis, Hinweise, je Zeile) im Schnitt der Vorlage statt der Größen von Typst
 #show heading.where(level: 2): it => block(above: 1.2em, below: 0.8em, semibold(text(size: 1.5em, it.body)))
 #show heading.where(level: 3): it => block(above: 1.4em, below: 0.6em, semibold(it.body))
 
@@ -44,12 +44,6 @@
   ..d.kopf.map(k => (text(fill: muted, k.label), k.wert)).flatten(),
   ..if calc.odd(d.kopf.len()) { ([], []) } else { () },
 )
-
-#v(1mm)
-#for e in d.erklaerung { block(text(fill: muted, e)) }
-#for h in d.hinweise {
-  block(fill: rgb(d.palette.rule).lighten(70%), inset: (x: 0.7em, y: 0.5em), radius: 1mm, width: 100%, above: 0.5em, below: 0.5em, h)
-}
 
 #v(2mm)
 #grid(
@@ -89,3 +83,9 @@
     ..z.posten.flatten(),
   )
 ]
+
+#heading(level: 2, outlined: false, "Hinweise")
+#for e in d.erklaerung { block(text(fill: muted, e)) }
+#for h in d.hinweise {
+  block(fill: rgb(d.palette.rule).lighten(70%), inset: (x: 0.7em, y: 0.5em), radius: 1mm, width: 100%, above: 0.5em, below: 0.5em, h)
+}

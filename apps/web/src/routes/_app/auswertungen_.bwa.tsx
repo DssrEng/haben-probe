@@ -19,7 +19,6 @@ import { BwaUnvollstaendig } from "../../components/BwaUnvollstaendig.tsx";
 import { BwaWarum } from "../../components/BwaWarum.tsx";
 import { Field } from "../../components/Field.tsx";
 import { Icon } from "../../components/Icon.tsx";
-import { MoreActionsMenu } from "../../components/MoreActionsMenu.tsx";
 import { ZEITRAEUME } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { formatDate } from "../../lib/format.ts";
@@ -235,23 +234,16 @@ function ZeitraumImKopf({
   );
 }
 
-/**
- * Export (#1635): genau die gezeigte Ansicht als CSV oder PDF, ohne Dialog. Das PDF quer auf A4 oder A3, deshalb ein
- * Menüknopf (DESIGN.md, Menüknopf); beide sind Links, der Server schickt die Datei als Download
- */
+/** Export (#1635): genau die gezeigte Ansicht als CSV oder PDF (A4 quer), ohne Dialog; beide sind Links zum Download */
 function Export({ wahl, leer }: { wahl: BwaWahl; leer: boolean }) {
   return (
     <>
       <a className="btn" href={bwaExportAdresse("csv", wahl, leer)} download>
         CSV
       </a>
-      <MoreActionsMenu
-        text="PDF"
-        items={[
-          { key: "a4", label: "A4 quer", href: bwaExportAdresse("pdf", wahl, leer) },
-          { key: "a3", label: "A3 quer", href: bwaExportAdresse("pdf", wahl, leer, "a3") },
-        ]}
-      />
+      <a className="btn" href={bwaExportAdresse("pdf", wahl, leer)} download>
+        PDF
+      </a>
     </>
   );
 }

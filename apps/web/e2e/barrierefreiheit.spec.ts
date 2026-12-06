@@ -353,24 +353,15 @@ test.describe("Handy", () => {
     await expect(menu).toBeFocused();
   });
 
-  test("BWA: Export im Kopf, das Menü „PDF“ offen ohne Verstöße, Escape gibt den Fokus zurück (#1635)", async ({ page }) => {
+  test("BWA: Export im Kopf, CSV und PDF brechen bei 320 px um (#1635)", async ({ page }) => {
     await withTheme(page, "wald");
     await open(page, "/auswertungen/bwa?zeitraum=jahr");
     const kopf = page.locator(".page-head");
-    const pdf = kopf.getByRole("button", { name: "PDF" });
     // Die Knöpfe brechen im Kopf um, statt rechts abgeschnitten zu stehen (DESIGN.md, Seitenkopf)
-    for (const knopf of [kopf.getByRole("link", { name: "CSV" }), pdf]) {
+    for (const knopf of [kopf.getByRole("link", { name: "CSV" }), kopf.getByRole("link", { name: "PDF" })]) {
       const box = (await knopf.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(320);
     }
-    await pdf.focus();
-    await page.keyboard.press("Enter");
-    await expect(pdf).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("menuitem", { name: "A4 quer" })).toBeFocused();
-    expect(await axe(page), "Handy, BWA, Menü PDF offen").toEqual([]);
-    await page.keyboard.press("Escape");
-    await expect(pdf).toHaveAttribute("aria-expanded", "false");
-    await expect(pdf).toBeFocused();
   });
 
   test("Archiv: Der gewählte Reiter steht im Bild, auch per Link geöffnet", async ({ page }) => {

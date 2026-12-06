@@ -204,7 +204,7 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
           z.key,
         ).toBe(e.zeilen.find((w) => w.key === z.key)!.betrag);
 
-      const csv = await bwaExport.bwaDatei({ zeitraum: maerz, vergleich: "vorjahr", leer: false }, "csv", "a4", "2026-04-03");
+      const csv = await bwaExport.bwaDatei({ zeitraum: maerz, vergleich: "vorjahr", leer: false }, "csv", "2026-04-03");
       expect(csv.filename).toBe("BWA-2026-03-Lindgrün-Gestaltung.csv");
       expect(csv.format === "csv" && csv.csv).toContain(
         `${zeileVon(e, edvZeile).label};${EXPENSE_CATEGORIES.edv[kontenrahmen]};${EXPENSE_CATEGORIES.edv.label};250,00;`,
@@ -375,16 +375,16 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
       return handlers.GET({ request: new Request(`http://localhost/api/auswertungen/bwa/${format}?${abfrage}`), params: { format } });
     };
 
-    it("GmbH: PDF quer auf A3 als Download, nur lesend; die Auswahl wie auf der Seite", async () => {
+    it("GmbH: PDF quer auf A4 als Download, nur lesend; die Auswahl wie auf der Seite", async () => {
       await reset("soll", "SKR04", "gmbh");
       await datenAnlegen();
-      const antwort = await abrufen("pdf", "jahr=2026&zeitraum=q1&vergleich=vorperiode&papier=a3");
+      const antwort = await abrufen("pdf", "jahr=2026&zeitraum=q1&vergleich=vorperiode");
       expect(antwort.status).toBe(200);
       expect(antwort.headers.get("Content-Disposition")).toBe("attachment; filename*=UTF-8''BWA-2026-Q1-Lindgr%C3%BCn-Gestaltung.pdf");
-      expect(await seitenbreite(antwort)).toBe(1191);
+      expect(await seitenbreite(antwort)).toBe(842);
     }, 60_000);
 
-    it("Einzelunternehmen: CSV eines freien Zeitraums mit leeren Zeilen; A4 ohne Angabe", async () => {
+    it("Einzelunternehmen: CSV eines freien Zeitraums mit leeren Zeilen", async () => {
       await reset("ist", "SKR03", "einzelunternehmen");
       await datenAnlegen();
       // Der Name aus den Firmendaten mit Rechtsform, Leerraum und Zeichen, die Dateisysteme nicht erlauben, als „-“, Umlaute bleiben
@@ -397,13 +397,10 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
       expect(text).toContain("Zeitraum;04.03.2026–25.03.2026");
       // „leer=1“: auch Zeilen ohne Beträge
       expect(text).toContain("Material- und Wareneinkauf;0,00;");
-      const pdf = await abrufen("pdf", "jahr=2026&zeitraum=m3");
-      expect(await seitenbreite(pdf)).toBe(842);
     }, 60_000);
 
     it.each([
       ["xlsx", "jahr=2026&zeitraum=m3", 404],
-      ["pdf", "jahr=2026&zeitraum=m3&papier=a5", 404],
       ["csv", "jahr=2026&zeitraum=woche", 404],
       ["csv", "jahr=2026&zeitraum=frei&von=2026-03-10&bis=2026-03-01", 400],
       ["csv", "jahr=2026&zeitraum=frei&von=2020-01-01&bis=2026-03-01", 400],
