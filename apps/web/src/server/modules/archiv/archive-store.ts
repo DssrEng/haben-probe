@@ -118,9 +118,28 @@ export function prepareArchiveFile(
  */
 const generalReversal = (b: DatevBooking) => Object.entries(b.raw).some(([title, value]) => title.startsWith("Generalumkehr") && value.trim() === "1");
 
-/** Felder, in denen zwei Buchungen übereinstimmen müssen, um dieselbe zu sein */
+/**
+ * Felder, in denen zwei Buchungen übereinstimmen müssen, um dieselbe zu sein. Auch Kostenstellen und EU-Angaben: Eine
+ * festgeschriebene Buchung, in der nur sie falsch sind, storniert die Kanzlei per Generalumkehr und bucht sie neu.
+ */
 const bookingKey = (b: DatevBooking) =>
-  [b.date, b.amount, b.side, b.account, b.contraAccount, b.buKey, b.voucherField1, b.text, generalReversal(b) ? "GU" : ""].join("\u0000");
+  [
+    b.date,
+    b.amount,
+    b.side,
+    b.currency,
+    b.account,
+    b.contraAccount,
+    b.buKey,
+    b.voucherField1,
+    b.voucherField2,
+    b.text,
+    b.costCenter1,
+    b.costCenter2,
+    b.euVatId,
+    b.euTaxRate ?? "",
+    generalReversal(b) ? "GU" : "",
+  ].join("\u0000");
 
 /**
  * Was gegen das Ablegen spricht, je Datei in derselben Reihenfolge; null heißt ablegbar. Gegen das Archiv: dieselbe
