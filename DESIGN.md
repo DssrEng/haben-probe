@@ -447,7 +447,7 @@ Ein Beleg als PDF oder Bild steht in der `Seitenansicht`, nicht in der PDF-Anzei
 - **Zoom und Drehen:** feste Stufen von 50 bis 400 % (`ZOOMSTUFEN`), 100 % ist die Breite der Ansicht; gedreht wird in Vierteln und nur die Ansicht. Bei beidem bleibt die Mitte des Sichtbaren stehen.
 - **Text:** Über dem Seitenbild liegt unsichtbar der Text des PDF zum Markieren und Kopieren. Markiertes zeigt die Systemfarbe `SelectedItem` zu 30 %, nicht `--accent`: Die Akzente mancher dunkler Themes sind auf weißem Papier kaum zu sehen.
 - **Laden:** Eine Seite lädt, wenn sie in die Nähe des Sichtbaren kommt; bis dahin steht ihr leeres Blatt in der richtigen Größe, nichts springt. Zeigt die Vorschau nicht alle Seiten, nennt eine Zeile unter der letzten die Zahl, mit „Ganze Datei öffnen“.
-- **Fehler:** Lässt sich die Datei nicht lesen, steht statt der Ansicht eine Karte mit einem Satz zum Grund und **Datei öffnen**, nur bei einer Störung dazu **Erneut versuchen**. Scheitert eine einzelne Seite, steht das auf ihrem Blatt.
+- **Fehler:** Lässt sich die Datei nicht lesen, steht statt der Ansicht eine Karte mit dem Grund und **Datei öffnen**, nur bei einer Störung dazu **Erneut versuchen**. Scheitert eine einzelne Seite, steht das auf ihrem Blatt.
 - **Namen:** Die Ansicht ist keine eigene Landmarke, sie steht im Bereich „Beleg“ oder im Dialog. Der Rollbereich nimmt den Fokus an (WCAG 2.1.1) und heißt „Seitenansicht“, die Leiste ist die Gruppe „Ansicht“.
 
 ## Barrierefreiheit
