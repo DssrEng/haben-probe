@@ -234,4 +234,25 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     ).rejects.toThrow(/hat eine Korrektur/);
     expect(await sql`select 1 from invoices where kind = 'storno'`).toHaveLength(0);
   }, 60_000);
+  it("Abgleich ordnet die Erstattung beim Dienstleister über die Bestellnummer dem Storno zu (Review #2596)", async () => {
+    const contactId = await company("SKR04", "soll");
+    const bank = await import("../bank/index.ts");
+    const rechnung = await rechnungUebernehmen(contactId, { buyerOrderReference: "PO-77812", sellerOrderReference: "AU-1042" });
+    const head = '"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Kontostand vom 20.10.2026:";"0,00 €"\n""\n';
+    const columns =
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n';
+    const rows = [
+      ["05.10.26", "Auszahlung Verkauf", "17.409,58"],
+      ["20.10.26", "Refund for Order PO-77812", "-17.409,58"],
+    ].map(([date, purpose, amount]) => [date, date, "Gebucht", "Shop Payments", "Erika Mustermann", purpose, "Umsatz", "", amount, "", "", ""]);
+    const csv = `\uFEFF${head}${columns}${rows.map((row) => row.map((v) => `"${v}"`).join(";")).join("\n")}\n`;
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "a.csv" }, null);
+    const [payment] = await sql`select id from bank_transactions where amount = 1740958`;
+    await bank.allocate(actor, { kind: "invoice", transactionId: payment!.id, invoiceId: rechnung.id, amount: 1_740_958 });
+    const { id } = await stornoUebernehmen();
+    const [refund] = await sql`select id from bank_transactions where amount = -1740958`;
+    const detail = await bank.transactionDetail(refund!.id);
+    expect(detail?.suggestions[0]?.item.id).toBe(id);
+    expect(detail?.suggestions[0]?.reasons).toContain("Bestellnummer im Verwendungszweck (PO-77812)");
+  }, 60_000);
 });
