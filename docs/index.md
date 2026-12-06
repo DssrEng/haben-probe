@@ -21,7 +21,7 @@ hide:
 <p class="showcase-claim">Rechnungen, Belege und Steuern auf deinem eigenen Server, von der E-Rechnung bis
 zur Voranmeldung an ELSTER. Ohne Abo, für alle, die lieber arbeiten als buchen.</p>
 
-[Installieren](installation.md){ .md-button .md-button--primary } [Ohne eigenen Server](gehostet.md#haben-gehostet){ .md-button }
+[Installieren](installation.md){ .md-button .md-button--primary } [Ohne eigenen Server](https://haben.cloud/){ .md-button }
 
 <p class="showcase-hinweis" markdown><strong>Beta:</strong> vor jedem Update ein Backup. [Alle Funktionen im Detail](ueberblick.md)</p>
 
@@ -285,10 +285,10 @@ Wer nicht selbst installieren will, gibt Claude Code oder einem anderen Agenten 
 und die [Installationsanleitung](installation.md).
 </div>
 <div markdown>
-**☁️ Oder Haben Cloud**
+**☁️ Oder gehostet**
 
-Das Hosting der Maintainer: deine Instanz auf Servern in Deutschland, mit Updates, Backups, Hersteller-ID für ELSTER
-und Registrierung für FinTS. [haben.cloud](https://haben.cloud/)
+Das Hosting der Maintainer heißt [Haben Cloud](https://haben.cloud/): deine Instanz auf Servern in Deutschland, mit
+Updates, Backups, Hersteller-ID für ELSTER und Registrierung für FinTS. [Haben gehostet](gehostet.md)
 </div>
 </div>
 
