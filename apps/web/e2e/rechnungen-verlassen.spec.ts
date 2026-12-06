@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { bestaetigen, durchlaufSeite, gehe, kundeWaehlen, landWaehlen, ueberSchnellsuche, weitereAngabenOeffnen } from "./einrichtung.ts";
+import { bestaetigen, durchlaufSeite, gehe, kundeWaehlen, landWaehlen, neuenKontaktOeffnen, ueberSchnellsuche, weitereAngabenOeffnen } from "./einrichtung.ts";
 import type { Durchlauf } from "./durchlaeufe.ts";
 import { abzugEinspielen } from "./abzug.ts";
 
@@ -202,14 +202,15 @@ test("Kontaktformular: Land und Skontostufen zählen als Änderung, Anlegen und 
   await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
 });
 
+// Der Browser fragt, wenn die Seite beforeunload abbricht; Chromium zeigt den Dialog in einem Test nicht verlässlich, das Abbrechen schon
+const haeltAuf = () =>
+  page.evaluate(() => {
+    const ereignis = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ereignis);
+    return ereignis.defaultPrevented;
+  });
+
 test("Tab schließen oder neu laden: die Seite hält es nur mit Eingaben auf", async () => {
-  // Der Browser fragt, wenn die Seite beforeunload abbricht; Chromium zeigt den Dialog in einem Test nicht verlässlich, das Abbrechen schon
-  const haeltAuf = () =>
-    page.evaluate(() => {
-      const ereignis = new Event("beforeunload", { cancelable: true });
-      window.dispatchEvent(ereignis);
-      return ereignis.defaultPrevented;
-    });
   await go("/kontakte/neu");
   expect(await haeltAuf()).toBe(false);
   // Was vor der Hydration getippt wird, sieht React nicht: so lange wiederholen, bis die Eingabe zählt
@@ -218,6 +219,16 @@ test("Tab schließen oder neu laden: die Seite hält es nur mit Eingaben auf", a
     await page.getByLabel("Name oder Firma").fill(`Tab schließen GmbH ${++eingabe}`);
     expect(await haeltAuf()).toBe(true);
   }).toPass();
+});
+
+test("Kontakt im Dialog des Editors: das Formular darin hält die Seite nicht zusätzlich auf", async () => {
+  // Ein zweiter Blocker aus dem Dialogformular würde beim Seitenwechsel ein zweites Mal fragen und den Tab aufhalten
+  await go("/rechnungen/neu");
+  await page.waitForLoadState("networkidle");
+  await neuenKontaktOeffnen(page);
+  await page.getByRole("dialog").getByLabel("Name oder Firma").fill("Dialog Verlassen GmbH");
+  await expect(page.getByRole("dialog").getByLabel("Name oder Firma")).toHaveValue("Dialog Verlassen GmbH");
+  expect(await haeltAuf()).toBe(false);
 });
 
 test("Keine Fehler im Browser", async () => {

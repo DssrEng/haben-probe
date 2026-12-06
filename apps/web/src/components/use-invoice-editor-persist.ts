@@ -27,7 +27,7 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
     return result.id;
   }
 
-  // ignoreBlocker: Nach dem Speichern, Festschreiben, Kopieren und Löschen fragt VerlassenNachfragen nicht (#2550); `geaendert` ist hier noch der alte Stand
+  // ignoreBlocker: Nach dem Speichern, Festschreiben, Kopieren und Löschen fragt VerlassenNachfragen nicht (#2550); `geaendert` kann hier noch der alte Stand sein, React rendert erst nach dem Aufruf
   const openSaved = (savedId: string) =>
     quote
       ? navigate({ to: "/angebote/$id", params: { id: savedId }, ignoreBlocker: true })

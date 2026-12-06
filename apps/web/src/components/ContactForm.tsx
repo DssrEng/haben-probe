@@ -251,7 +251,7 @@ function useKontaktSpeichern({
             to: "/kontakte/$id",
             params: { id: result.id },
             search: evatrPruefbar(eingaben.ustId) ? { bestaetigen: true } : {},
-            // Gespeichert, `geaendert` ist hier noch der alte Stand (VerlassenNachfragen)
+            // Gespeichert, `geaendert` kann hier noch der alte Stand sein (VerlassenNachfragen)
             ignoreBlocker: true,
           });
         }
