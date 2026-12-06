@@ -1,13 +1,13 @@
 ---
 title: "Gehostet oder mit Partner"
 description: >-
-  Haben ohne eigenen Server: gehostet von den Maintainern als Haben Cloud auf haben.cloud. IT-Dienstleister und
-  Hoster richten Haben über das Partnerprogramm für ihre Kunden ein.
+  Haben ohne eigenen Server: gehostet von den Maintainern als Haben Cloud. IT-Dienstleister und Hoster richten Haben
+  über das Partnerprogramm für ihre Kunden ein.
 ---
 
 # Gehostet oder mit Partner
 
-<a id="was-dabei-ist"></a><a id="so-läuft-es-ab"></a><a id="häufige-fragen"></a>
+<a id="was-dabei-ist"></a>
 
 ## Haben gehostet
 
@@ -15,16 +15,15 @@ Haben ist Open Source und kostenlos selbst zu betreiben. Wer keinen Server pfleg
 Maintainer eine eigene Instanz unter `dein-name.haben.cloud` auf Servern in Deutschland, mit Updates, täglichen Backups,
 Hersteller-ID für ELSTER und Registrierung für FinTS. Das Hosting heißt [Haben Cloud](https://haben.cloud/) und steht
 auf haben.cloud. Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)), nicht das Projekt. Das Hosting
-finanziert die Entwicklung von Haben mit. Ab 10,75 € im Monat bei jährlicher Zahlung, netto. Einzelheiten stehen auf
-haben.cloud.
+finanziert die Entwicklung von Haben mit. Derzeit ab 10,75 € im Monat bei jährlicher Zahlung, netto.
 
 [Zum Hosting](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
 
 Erst ausprobieren? Eine Demo-Instanz gibt es [auf Anfrage](https://haben.cloud/kontakt/).
 
-**Wer kommt an deine Daten?** Zugang zu den Servern haben derzeit nur die zwei Maintainer von Haben. Sie greifen nur
-für Betrieb und Wartung, bei Störungen oder auf deine Bitte um Hilfe auf eine Instanz zu. Dein Passwort oder deinen
-Passkey kennen sie nicht.
+<a id="häufige-fragen"></a>**Wer kommt an deine Daten?** Zugang zu den Servern haben derzeit nur die zwei Maintainer von
+Haben. Sie greifen nur für Betrieb und Wartung, bei Störungen oder auf deine Bitte um Hilfe auf eine Instanz zu. Dein
+Passwort oder deinen Passkey kennen sie nicht.
 
 **Und wenn das Hosting aufhört?** Dann wird mit mindestens drei Monaten Vorlauf gekündigt, und im Voraus Gezahltes
 kommt anteilig zurück. Mit dem Backup betreibst du Haben selbst weiter, der Code bleibt offen.
@@ -37,7 +36,8 @@ wer sich kümmert:
   Registrierung für [FinTS](bank-fints.md) beantragst du selbst.
 - **Gehostet:** all das übernehmen die Maintainer.
 
-Preis, Buchung, AGB und den Vertrag zur Auftragsverarbeitung findest du auf [haben.cloud](https://haben.cloud/#preis).
+<a id="so-läuft-es-ab"></a>Preis, Buchung mit dem [Ablauf](https://haben.cloud/#ablauf), AGB und den Vertrag zur
+Auftragsverarbeitung findest du auf [haben.cloud](https://haben.cloud/#preis).
 
 ## Kein Lock-in
 

@@ -88,10 +88,11 @@ jobs:
       # Adressen mit Schrägstrich: haben.app/api/ führt auf api.html, statt 404 (scripts/doku-kurzlinks)
       - run: python scripts/doku-kurzlinks/haben_doku_kurzlinks.py site
       - run: grep -q 'url=../api.html' site/api/index.html
-      # Startseite als https://haben.app/, nicht index.html: Canonical, og:url, Sitemap (scripts/doku-startseite)
+      # Startseite als https://haben.app/, nicht index.html: Canonical, og:url, Sitemap ohne Seiten mit noindex (scripts/doku-startseite)
       - run: python scripts/doku-startseite/haben_doku_startseite.py site "$DOKU_URL"
       - run: grep -qF "<link rel=\"canonical\" href=\"$DOKU_URL\">" site/index.html
       - run: "! grep -qF \"${DOKU_URL}index.html\" site/index.html site/sitemap.xml"
+      - run: "! grep -qE '/(gehostet-agb|gehostet-avv)\\.html<' site/sitemap.xml"
       # Ohne git-Historie fehlt das Datum, ohne dass der Build scheitert; hier fällt es auf
       - run: grep -q 'class="aenderungsdatum"' site/index.html
       # Das Datum gehört nicht in den Suchindex, sonst findet die Suche nach „Update“ jede Seite
