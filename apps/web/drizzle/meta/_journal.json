@@ -3032,6 +3032,20 @@
       "when": 1796551393944,
       "tag": "0432_lieferscheine_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 433,
+      "version": "7",
+      "when": 1796552902394,
+      "tag": "0433_gbr_kapitalkonten",
+      "breakpoints": true
+    },
+    {
+      "idx": 434,
+      "version": "7",
+      "when": 1796552915670,
+      "tag": "0434_gbr_kapitalkonten_trigger",
+      "breakpoints": true
     }
   ]
 }
