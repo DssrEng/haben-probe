@@ -57,10 +57,11 @@ eigenen Server bekommst du das vollständige Backup mit den Schlüsseln der Inst
 Festschreibungen, Änderungsprotokoll und Siegel kommen unverändert mit.
 
 1. Umziehen, wie unter [Auf einen anderen Server umziehen](installation-backup.md#auf-einen-anderen-server-umziehen)
-   beschrieben. Die Schritte auf dem alten System machst du in deiner gehosteten Instanz, bevor du das Backup
-   anforderst.
-2. Für ELSTER die eigene [Hersteller-ID](einrichtung-elster.md#hersteller-id-beantragen) beantragen und bis dahin
-   über [Mein ELSTER](elster-abgabe.md) abgeben, für FinTS die eigene
+   beschrieben. Die Anmeldung mit Passwort lässt du in deiner gehosteten Instanz zu und notierst dort den Prüfwert.
+   Dann forderst du das Backup an. Das Hosting hält deine Instanz an und macht das letzte Backup.
+2. Für ELSTER [ERiC laden](einrichtung-elster.md#schritte) und die eigene
+   [Hersteller-ID](einrichtung-elster.md#hersteller-id-beantragen) beantragen, bis dahin über
+   [Mein ELSTER](elster-abgabe.md) abgeben. Für FinTS die eigene
    [Registrierung](installation-anbindungen.md#kontoabruf-über-fints) eintragen.
 
 Die Aufbewahrungspflicht für deine Unterlagen bleibt bei dir, auch nach dem Ende des Vertrags.
