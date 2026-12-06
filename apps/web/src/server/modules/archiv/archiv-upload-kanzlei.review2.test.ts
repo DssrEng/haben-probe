@@ -85,4 +85,20 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
       expect(await buchungen()).toBe(4);
     },
   );
+
+  it.each(Object.entries(KONTEN))("%s: erkennt einen zweimal exportierten März weiter, auch wenn er einen Storno enthält", async (_, k) => {
+    const rechnung = zeile("119,00", k.buero, k.verbindlichkeit, "9", "2801", "ER-1", "Bürobedarf");
+    const zeilen = [mit(rechnung, "", "0"), mit(rechnung, "", "1"), mit(zeile("59,50", k.buero, k.verbindlichkeit, "9", "1003", "ER-2", "Porto"), "", "0")];
+    const januar = { filename: "DTVF_Buchungsstapel_SV_2025_01.csv", bytes: stapel(k.skr, "20250101", "20250131", [mit(rechnung, "", "0")]) };
+    const maerz = { filename: "DTVF_Buchungsstapel_SV_2025_03.csv", bytes: stapel(k.skr, "20250301", "20250331", zeilen) };
+    // Derselbe März noch einmal exportiert, nur der Zeitstempel im Kopf ist anders
+    const nochmal = { filename: "DTVF_Buchungsstapel_SV_2025_03 (1).csv", bytes: stapel(k.skr, "20250301", "20250331", zeilen, "20260301090000000") };
+    const ergebnis = await uploads.archiveUploads(actor, [januar, maerz, nochmal], optionen);
+    expect(ergebnis[0]).toEqual({
+      filename: nochmal.filename,
+      error: `${nochmal.filename}: Zeile 4 ist dieselbe Buchung wie Zeile 4 in ${maerz.filename} (28.01.2025, 119,00\u00a0€, „Bürobedarf“). Ist derselbe Zeitraum zweimal exportiert?`,
+    });
+    expect(await dateien()).toEqual([]);
+    expect(await buchungen()).toBe(0);
+  });
 });

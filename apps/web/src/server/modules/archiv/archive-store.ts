@@ -122,7 +122,7 @@ const generalReversal = (b: DatevBooking) => Object.entries(b.raw).some(([title,
  * Felder, in denen zwei Buchungen übereinstimmen müssen, um dieselbe zu sein. Auch Kostenstellen und EU-Angaben: Eine
  * festgeschriebene Buchung, in der nur sie falsch sind, storniert die Kanzlei per Generalumkehr und bucht sie neu.
  */
-const bookingKey = (b: DatevBooking) =>
+const sameFields = (b: DatevBooking) =>
   [
     b.date,
     b.amount,
@@ -138,13 +138,33 @@ const bookingKey = (b: DatevBooking) =>
     b.costCenter2,
     b.euVatId,
     b.euTaxRate ?? "",
-    generalReversal(b) ? "GU" : "",
   ].join("\u0000");
+
+/** Der Storno per Generalumkehr trägt die Felder der stornierten Buchung, ist aber nicht dieselbe */
+const bookingKey = (b: DatevBooking) => (generalReversal(b) ? `${sameFields(b)}\u0000GU` : sameFields(b));
+
+/**
+ * Je stornierte Buchung, wie oft der Upload sie per Generalumkehr storniert. Jeder Storno erklärt ein weiteres Vorkommen
+ * der Buchung in einem anderen Stapel: Dann war der Beleg doppelt gebucht. Ein zweimal exportierter Zeitraum brächte
+ * auch den Storno zweimal und fällt daran auf.
+ */
+function reversalsIn(items: readonly ArchiveItem[]): Map<string, number> {
+  const reversals = new Map<string, number>();
+  for (const item of items) {
+    for (const booking of item.bookings) {
+      if (!generalReversal(booking)) continue;
+      const key = sameFields(booking);
+      reversals.set(key, (reversals.get(key) ?? 0) + 1);
+    }
+  }
+  return reversals;
+}
 
 /**
  * Was gegen das Ablegen spricht, je Datei in derselben Reihenfolge; null heißt ablegbar. Gegen das Archiv: dieselbe
  * Datei und, beim Buchungsstapel, ein überschneidender Zeitraum. Innerhalb des Uploads: dieselbe Datei zweimal und
- * dieselbe Buchung in zwei Stapeln, etwa ein Monat, der zweimal exportiert wurde. Überschneiden dürfen sich die Stapel
+ * dieselbe Buchung in zwei Stapeln, etwa ein Monat, der zweimal exportiert wurde, außer ein Storno per Generalumkehr im
+ * Upload erklärt sie (reversalsIn). Überschneiden dürfen sich die Stapel
  * eines Uploads: Die Kanzlei liefert ein Jahr als viele Stapel mit nachgebuchten Belegen früherer Monate.
  */
 export async function archiveProblems(q: Db | Tx, items: readonly ArchiveItem[]): Promise<(string | null)[]> {
@@ -159,6 +179,7 @@ export async function archiveProblems(q: Db | Tx, items: readonly ArchiveItem[])
   // Je Buchung die erste Fundstelle; die Datei zählt nach ihrer Stelle im Upload, denn aus Ordnern einer ZIP können zwei
   // verschiedene Stapel denselben Namen tragen
   const rows = new Map<string, { file: number; filename: string; row: number }>();
+  const reversals = reversalsIn(items);
   const problems: (string | null)[] = [];
   for (const [file, item] of items.entries()) {
     const archived = known.get(item.sha256);
@@ -176,7 +197,10 @@ export async function archiveProblems(q: Db | Tx, items: readonly ArchiveItem[])
       const first = rows.get(key);
       if (!first) rows.set(key, { file, filename: item.filename, row: booking.row });
       else if (first.file !== file && !problem) {
-        problem = `${item.filename}: Zeile ${booking.row} ist dieselbe Buchung wie Zeile ${first.row} in ${first.filename} (${formatDate(booking.date)}, ${formatEuro(booking.amount)}, „${booking.text}“). Ist derselbe Zeitraum zweimal exportiert?`;
+        const open = reversals.get(key) ?? 0;
+        if (open > 0) reversals.set(key, open - 1);
+        else
+          problem = `${item.filename}: Zeile ${booking.row} ist dieselbe Buchung wie Zeile ${first.row} in ${first.filename} (${formatDate(booking.date)}, ${formatEuro(booking.amount)}, „${booking.text}“). Ist derselbe Zeitraum zweimal exportiert?`;
       }
     }
     problems.push(problem);
