@@ -1,11 +1,46 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { textPdf } from "./test-text-pdf.ts";
 
 /* Seiten eines Belegs aus der Ablage für die Vorschau (#2155). Alle Daten sind erfunden. */
 
 const PNG = [0x89, 0x50, 0x4e, 0x47];
+
+interface Prozess {
+  pid: number;
+  eltern: number;
+  befehl: string;
+}
+
+/** Aus /proc/<pid>: hinter dem Namen in Klammern stehen Zustand und Elternprozess (proc_pid_stat(5)) */
+function ausProc(pid: string): Prozess | null {
+  try {
+    const nachName = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ").at(-1) ?? "";
+    // Ein beendeter Prozess hat keine Befehlszeile mehr
+    return { pid: Number(pid), eltern: Number(nachName.split(" ")[1]), befehl: readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ") };
+  } catch {
+    // Zwischen Auflisten und Lesen beendet
+    return null;
+  }
+}
+
+function ausPs(zeile: string): Prozess | null {
+  const [, pid, eltern, befehl] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(zeile) ?? [];
+  return befehl === undefined ? null : { pid: Number(pid), eltern: Number(eltern), befehl };
+}
+
+/** Kindprozesse dieses Testprozesses, die für die Vorschau PDFs lesen. ps fehlt im Dev-Container, /proc auf dem Mac */
+function pdfProzesse(): number[] {
+  const alle = existsSync("/proc/self/stat")
+    ? readdirSync("/proc")
+        .filter((name) => /^\d+$/.test(name))
+        .map(ausProc)
+    : execFileSync("ps", ["-A", "-o", "pid=,ppid=,command="], { encoding: "utf8" }).split("\n").map(ausPs);
+  return alle.filter((prozess) => prozess?.eltern === process.pid && /pdf.*worker/.test(prozess.befehl)).map((prozess) => prozess?.pid ?? 0);
+}
 
 describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres, #2155)", () => {
   let documents: typeof import("./documents.ts");
@@ -41,5 +76,20 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
       expect(await belege.belegSeitenbild(id, 1, 600)).toBeNull();
       expect(await belege.belegSeitentext(id, 1)).toBeNull();
     }
+  }, 30_000);
+
+  it("beendet beim Herunterfahren den Prozess, der PDFs liest: Nach einer Vorschau hielte er den Server sonst am Leben", async () => {
+    const pdf = await documents.uploadDocument(actor, { bytes: textPdf(["Herunterfahren 4711"]), filename: "herunterfahren.pdf" });
+    expect(await belege.belegSeitenAngaben(pdf.id)).toMatchObject({ ok: true, seiten: 1 });
+    expect(pdfProzesse()).toHaveLength(1);
+
+    // Im Build bringt das Bundle der Nitro-Plugins eine eigene Kopie der Module mit (wie bei db/index.ts)
+    vi.resetModules();
+    const { default: plugin } = await import("../../plugins/belegseiten.ts");
+    const beimSchliessen: (() => unknown)[] = [];
+    plugin({ hooks: { hook: (name: string, hook: () => unknown) => name === "close" && beimSchliessen.push(hook) } } as never);
+    for (const hook of beimSchliessen) await hook();
+
+    await expect.poll(pdfProzesse, { timeout: 5000 }).toEqual([]);
   }, 30_000);
 });
