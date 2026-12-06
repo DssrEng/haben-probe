@@ -25,7 +25,7 @@ prozessweit[LESER] = leser;
 
 let geteilt: Belegseiten | undefined;
 
-/** Ein Leser für den ganzen Server. Im Image steht der gebündelte Einstieg des Prozesses in PDF_WORKER_PATH, sonst startet der Baustein seinen eigenen */
+/** Ein Leser für den ganzen Server. Der gebaute Server nennt den Einstieg des Prozesses in PDF_WORKER_PATH (pdf-worker.ts), im Entwicklungsserver startet der Baustein seinen eigenen */
 function seiten(): Belegseiten {
   if (geteilt) return geteilt;
   const einstieg = env().PDF_WORKER_PATH;
@@ -40,8 +40,8 @@ function seiten(): Belegseiten {
 }
 
 /**
- * Beendet den Prozess, der PDFs liest, damit der Server sich beenden kann: Nach einer Vorschau wartet er sonst noch
- * 60 s auf die nächste Seite.
+ * Beendet den Prozess, der PDFs liest, und lehnt ab, was noch wartet, damit der Server sich beenden kann: Jeder
+ * laufende und wartende Auftrag hielte ihn sonst am Leben, bis zur Zeitgrenze des Lesers je Auftrag.
  */
 export function schliesseBelegseiten(): void {
   for (const offen of leser) offen.close();

@@ -9,8 +9,12 @@ import { bildbreite, type SeitenAngaben, type SeitenGrund } from "../../../lib/b
  */
 
 const BILDER_BYTES = 64 * 1024 * 1024;
+/** So viel wiegt ein gemerkter Fehlschlag unter den Bildern: Sonst wöge er nichts und fiele nie heraus */
+const FEHLSCHLAG_BYTES = 1024;
 const TEXTE_HOECHSTENS = 300;
 const ANGABEN_HOECHSTENS = 500;
+/** So lange gilt, dass eine Seite die Zeitgrenze reißt. Danach ein neuer Versuch: Der Rechner kann nur beschäftigt gewesen sein */
+const ZEITGRENZE_GEMERKT_MS = 10 * 60_000;
 
 export type Seitentext = PageText;
 
@@ -29,30 +33,55 @@ const GRUENDE: Partial<Record<PdfError["code"], SeitenGrund>> = {
 /** Die Meldung eines PdfError nennt nie Inhalt der Datei; alles andere (Datei fehlt im Speicher) gilt als Störung */
 const grundVon = (fehler: unknown): SeitenGrund => (fehler instanceof PdfError ? (GRUENDE[fehler.code] ?? "stoerung") : "stoerung");
 
-/** Zuletzt Benutztes bleibt, bis `grenze` überschritten ist (Anzahl oder Summe von `gewicht`); das Älteste fällt weg */
+/** Bis wann ein Fehlschlag gemerkt bleibt: einer an der Zeitgrenze eine Weile, was an der Datei liegt, ohne Ende */
+const gemerktBis = (fehler: unknown): number =>
+  fehler instanceof PdfError && fehler.code === "timeout" ? Date.now() + ZEITGRENZE_GEMERKT_MS : Number.POSITIVE_INFINITY;
+
+/**
+ * Eine Störung steht im Log, sonst erfährt sie niemand: Der Browser zeigt nur „Erneut versuchen“. Genannt werden, was
+ * gelesen werden sollte (Art, Prüfsumme der Datei, Seite), und der Fehler (beim Baustein ein fester Text mit Code), nie
+ * etwas aus der Datei. Dass der Leser beim Herunterfahren geschlossen wurde, ist keine.
+ */
+function meldeStoerung(fehler: unknown, felder: Record<string, unknown>): void {
+  if (grundVon(fehler) !== "stoerung" || (fehler instanceof PdfError && fehler.code === "closed")) return;
+  console.warn("Belegvorschau: PDF nicht gelesen", { ...felder, error: fehler });
+}
+
+/**
+ * Zuletzt Benutztes bleibt, bis `grenze` überschritten ist (Anzahl oder Summe von `gewicht`); das Älteste fällt weg.
+ * Ein Eintrag mit Frist (`bis`, Millisekunden wie Date.now()) fällt danach von selbst weg.
+ */
 function merker<T>(grenze: number, gewicht: (wert: T) => number = () => 1) {
-  const eintraege = new Map<string, T>();
+  const eintraege = new Map<string, { wert: T; bis: number }>();
   let summe = 0;
+  const entfernen = (schluessel: string, eintrag: { wert: T }) => {
+    eintraege.delete(schluessel);
+    summe -= gewicht(eintrag.wert);
+  };
+  const gueltig = (schluessel: string) => {
+    const eintrag = eintraege.get(schluessel);
+    if (!eintrag || eintrag.bis > Date.now()) return eintrag;
+    entfernen(schluessel, eintrag);
+    return undefined;
+  };
   return {
-    hat: (schluessel: string) => eintraege.has(schluessel),
+    hat: (schluessel: string) => gueltig(schluessel) !== undefined,
     lesen(schluessel: string): T | undefined {
-      const wert = eintraege.get(schluessel);
-      if (wert !== undefined) {
+      const eintrag = gueltig(schluessel);
+      if (eintrag) {
         eintraege.delete(schluessel);
-        eintraege.set(schluessel, wert);
+        eintraege.set(schluessel, eintrag);
       }
-      return wert;
+      return eintrag?.wert;
     },
-    merken(schluessel: string, wert: T) {
+    merken(schluessel: string, wert: T, bis = Number.POSITIVE_INFINITY) {
       const alt = eintraege.get(schluessel);
-      if (alt !== undefined) summe -= gewicht(alt);
-      eintraege.delete(schluessel);
-      eintraege.set(schluessel, wert);
+      if (alt) entfernen(schluessel, alt);
+      eintraege.set(schluessel, { wert, bis });
       summe += gewicht(wert);
       for (const [aeltester, eintrag] of eintraege) {
         if (summe <= grenze || aeltester === schluessel) break;
-        eintraege.delete(aeltester);
-        summe -= gewicht(eintrag);
+        entfernen(aeltester, eintrag);
       }
     },
   };
@@ -69,7 +98,7 @@ export interface Belegseiten {
 export function belegseiten(leser: Leser): Belegseiten {
   const angaben = merker<SeitenAngaben>(ANGABEN_HOECHSTENS);
   // Auch was sich nicht darstellen ließ (null): Ein PDF, das an einer Grenze scheitert, scheitert wieder daran
-  const bilder = merker<Uint8Array | null>(BILDER_BYTES, (bild) => bild?.byteLength ?? 0);
+  const bilder = merker<Uint8Array | null>(BILDER_BYTES, (bild) => bild?.byteLength ?? FEHLSCHLAG_BYTES);
   const texte = merker<Seitentext | null>(TEXTE_HOECHSTENS);
   /** Was gerade läuft; eine zweite Anfrage nach demselben wartet mit, statt den Prozess noch einmal zu beschäftigen */
   const unterwegs = new Map<string, Promise<unknown>>();
@@ -91,7 +120,9 @@ export function belegseiten(leser: Leser): Belegseiten {
         gemerkt.merken(schluessel, wert);
         return wert;
       } catch (fehler) {
-        if (grundVon(fehler) !== "stoerung") gemerkt.merken(schluessel, null);
+        if (grundVon(fehler) !== "stoerung") gemerkt.merken(schluessel, null, gemerktBis(fehler));
+        // Der Schlüssel nennt Art, Prüfsumme und Seite
+        meldeStoerung(fehler, { seite: schluessel });
         return null;
       }
     });
@@ -109,7 +140,8 @@ export function belegseiten(leser: Leser): Belegseiten {
           return ergebnis;
         } catch (fehler) {
           const ergebnis: SeitenAngaben = { ok: false, grund: grundVon(fehler) };
-          if (ergebnis.grund !== "stoerung") angaben.merken(sha256, ergebnis);
+          if (ergebnis.grund !== "stoerung") angaben.merken(sha256, ergebnis, gemerktBis(fehler));
+          meldeStoerung(fehler, { seite: `angaben:${sha256}` });
           return ergebnis;
         }
       });
