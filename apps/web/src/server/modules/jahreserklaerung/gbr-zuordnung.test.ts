@@ -18,6 +18,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
   let jahreserklaerung: typeof import("./index.ts");
   let buchhaltung: typeof import("../buchhaltung/index.ts");
   let gbr: typeof import("./gbr.ts");
+  let zuordnung: typeof import("./gbr-zuordnung.ts");
   let bank: typeof import("../bank/index.ts");
   let archiv: typeof import("../archiv/index.ts");
 
@@ -27,6 +28,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
     jahreserklaerung = await import("./index.ts");
     buchhaltung = await import("../buchhaltung/index.ts");
     gbr = await import("./gbr.ts");
+    zuordnung = await import("./gbr-zuordnung.ts");
     bank = await import("../bank/index.ts");
     archiv = await import("../archiv/index.ts");
   }, 30_000);
@@ -141,7 +143,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
       expect((await report(2025)).ohneZuordnung).toEqual({ einlagen: 0, entnahmen: 11_900 });
       expect(await jahreserklaerung.gbrOhneZuordnung(2025)).toMatchObject([{ entryId: id, entnahmen: 11_900 }]);
       expect(await jahreserklaerung.gbrOhneZuordnung(2026)).toEqual([]);
-      // REVIEW-2540-zuordnung Punkt 1: Das Kapitalkonto 2026 nennt den Storno ohne Zuordnung mit dem Jahr, in dem man zuordnet
+      // Das Kapitalkonto 2026 nennt den Storno ohne Zuordnung mit dem Jahr, in dem man zuordnet
       expect((await jahreserklaerung.gbrKapitalkonten(2026)).ohneZuordnung).toEqual([
         { year: 2025, einlagen: 0, entnahmen: 11_900, stornoAus: [] },
         { year: 2026, einlagen: 0, entnahmen: -11_900, stornoAus: [2025] },
@@ -204,6 +206,52 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
       "Buchung nicht gefunden.",
     );
     await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: "keine-id", partnerNumber: 1 } as never)).rejects.toThrow("Buchung ungültig.");
+    for (const partnerNumber of [0, 1.5, 10_000]) {
+      await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: offen, partnerNumber })).rejects.toThrow("Beteiligtennummer von 1 bis 9999.");
+    }
+    // Keine Ablehnung hinterlässt eine Zeile: Im Protokoll steht nur die eine gelungene Zuordnung
+    expect(await sql`select journal_entry_id, version, partner_number from gbr_assignments`).toEqual([
+      { journal_entry_id: offen, version: 1, partner_number: 1 },
+    ]);
+  }, 60_000);
+
+  it("die Liste nennt nur Buchungen ohne Gesellschafter an der Buchung", async () => {
+    await firma("SKR03", "ist");
+    const entnahme = (partnerNumber?: number) =>
+      buchung(
+        [
+          { account: "1800", debit: 5_000, credit: 0 },
+          { account: "8400", debit: 0, credit: 5_000, taxCode: "USt19" },
+        ],
+        partnerNumber,
+      );
+    await entnahme(1);
+    const ohne = await entnahme();
+    expect((await jahreserklaerung.gbrOhneZuordnung(2025)).map((b) => b.entryId)).toEqual([ohne]);
+  }, 60_000);
+
+  it("Storno aus dem Vorjahr zählt nur auf einem Privatkonto seines Kontenrahmens", async () => {
+    await firma("SKR03", "ist");
+    // 2026 mit einer Entnahme auf 1800 (SKR03); daneben der Storno einer SKR04-Buchung von 2025, dort ist 1800 die Bank
+    await buchung(
+      [
+        { account: "1800", debit: 5_000, credit: 0 },
+        { account: "8400", debit: 0, credit: 5_000, taxCode: "USt19" },
+      ],
+      undefined,
+      "2026-01-10",
+    );
+    // Altbestand aus der Zeit vor einem Wechsel des Kontenrahmens nachstellen (an den Triggern vorbei, wie ohneGesellschafter)
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const [alt] = await tx`insert into journal_entries(date, description, source_type, source_id, kontenrahmen)
+        values('2025-11-03', 'Erlös auf der Bank', 'import', gen_random_uuid(), 'SKR04') returning id`;
+      await tx`insert into journal_lines(entry_id, account, debit, credit) values (${alt!.id}, '1800', 2380, 0), (${alt!.id}, '4400', 0, 2380)`;
+      const [storno] = await tx`insert into journal_entries(date, description, source_type, source_id, kontenrahmen, reverses_id)
+        values('2026-01-05', 'Storno: Erlös auf der Bank', 'import', gen_random_uuid(), 'SKR04', ${alt!.id}) returning id`;
+      await tx`insert into journal_lines(entry_id, account, debit, credit) values (${storno!.id}, '1800', 0, 2380), (${storno!.id}, '4400', 2380, 0)`;
+    });
+    expect(await zuordnung.stornoJahreOhneZuordnung(2026)).toEqual([]);
   }, 60_000);
 
   it("außerhalb der GbR abgelehnt", async () => {
@@ -257,7 +305,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
       await tx`update journal_entries set gbr_partner_number = null where id = ${entryId}`;
     });
 
-  // REVIEW-2540-zuordnung Punkt 3: Vortrag nach einer Zuordnung, mit Gewinnanteil und Einlage und Entnahme gemischt
+  // Vortrag nach einer Zuordnung, mit Gewinnanteil und Einlage und Entnahme gemischt
   it("Endstand 2025 ist nach Zuordnungen der Anfangsstand 2026, mit Gewinnanteil, Einlage und Entnahme", async () => {
     await firma("SKR03", "ist");
     await stammdaten.saveGbrShares(actor, 2025, [
@@ -276,10 +324,15 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
     await jahreserklaerung.assignGbrPartner(actor, { entryId: einlage, partnerNumber: 1 });
     const k2025 = await jahreserklaerung.gbrKapitalkonten(2025);
     const k2026 = await jahreserklaerung.gbrKapitalkonten(2026);
-    const a = k2025.konten.find((k) => k.number === 1)!;
-    expect(a.gewinnanteil).not.toBe(0);
-    expect(a).toMatchObject({ einlagen: 3_000, entnahmen: 11_900, ende: a.anfang + a.gewinnanteil + 3_000 - 11_900 });
-    for (const k of k2025.konten) expect(k2026.konten.find((n) => n.number === k.number)?.anfang).toBe(k.ende);
+    // Ist: Einnahme 119,00 € (mit Umsatzsteuer) − Aufwand 30,00 € = Gewinn 89,00 €, je Gesellschafter 44,50 €
+    expect(k2025.konten.map((k) => [k.number, k.anfang, k.gewinnanteil, k.einlagen, k.entnahmen, k.ende])).toEqual([
+      [1, 0, 4_450, 3_000, 11_900, -4_450],
+      [2, 0, 4_450, 0, 0, 4_450],
+    ]);
+    expect(k2026.konten.map((k) => [k.number, k.anfang])).toEqual([
+      [1, -4_450],
+      [2, 4_450],
+    ]);
     expect(k2025.ohneZuordnung).toEqual([]);
   }, 60_000);
 

@@ -140,8 +140,8 @@ export async function gbrOhneZuordnung(year: number) {
 }
 
 /**
- * Jahre früherer Buchungen, deren Storno im Jahr ohne Gesellschafter auf einem Privatkonto steht (REVIEW-2540-zuordnung
- * Punkt 1). Ein Storno folgt seiner Buchung; zugeordnet wird sie im Jahr, in dem sie steht, nicht dort, wo der Storno steht.
+ * Jahre früherer Buchungen, deren Storno im Jahr ohne Gesellschafter auf einem Privatkonto steht. Ein Storno
+ * folgt seiner Buchung; zugeordnet wird sie im Jahr, in dem sie steht, nicht dort, wo der Storno steht.
  */
 export async function stornoJahreOhneZuordnung(year: number): Promise<number[]> {
   const privatkonten = await privatkontenDesJahres(year);
@@ -149,8 +149,9 @@ export async function stornoJahreOhneZuordnung(year: number): Promise<number[]> 
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const original = aliasedTable(e, "original");
-  const jahre = await db
-    .selectDistinct({ jahr: sql<number>`extract(year from ${original.date})::int` })
+  // Dieselbe Nummer ist im anderen Kontenrahmen kein Privatkonto (1800: SKR03 Privatentnahme, SKR04 Bank), darum je Zeile prüfen
+  const zeilen = await db
+    .selectDistinct({ jahr: sql<number>`extract(year from ${original.date})::int`, kontenrahmen: e.kontenrahmen, account: l.account })
     .from(e)
     .innerJoin(original, eq(original.id, e.reversesId))
     .innerJoin(l, eq(l.entryId, e.id))
@@ -163,7 +164,8 @@ export async function stornoJahreOhneZuordnung(year: number): Promise<number[]> 
         inArray(l.account, privatkonten),
       ),
     );
-  return jahre.map((j) => Number(j.jahr)).sort((a, b) => a - b);
+  const jahre = new Set(zeilen.filter((z) => privatSeite(z.kontenrahmen, z.account) !== null).map((z) => Number(z.jahr)));
+  return [...jahre].sort((a, b) => a - b);
 }
 
 export type GbrOhneZuordnung = Awaited<ReturnType<typeof gbrOhneZuordnung>>;
