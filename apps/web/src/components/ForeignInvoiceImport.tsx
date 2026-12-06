@@ -205,20 +205,7 @@ function ForeignInvoiceForm({
   return (
     <>
       <form onSubmit={(e) => void submit(e)} aria-label="Angaben zur Rechnung" style={{ display: "flex", flexDirection: "column" }}>
-        {(p.warnings.length > 0 || error) && (
-          <div className="form-section">
-            {p.warnings.map((w) => (
-              <div key={w} className="banner banner-warn" role="status">
-                {w}
-              </div>
-            ))}
-            {error && (
-              <div className="banner banner-danger" role="alert">
-                {error}
-              </div>
-            )}
-          </div>
-        )}
+        <FormMessages warnings={p.warnings} error={error} />
         <BasicsSection value={basics} onChange={setBasics} />
         <CustomerSection
           proposal={p}
@@ -277,6 +264,25 @@ function ForeignInvoiceForm({
         </UmsatzgrenzeDialog>
       )}
     </>
+  );
+}
+
+/** Hinweise aus dem Lesen der Datei und der Fehler beim Übernehmen über dem Formular */
+function FormMessages({ warnings, error }: { warnings: readonly string[]; error: string | null }) {
+  if (warnings.length === 0 && !error) return null;
+  return (
+    <div className="form-section">
+      {warnings.map((w) => (
+        <div key={w} className="banner banner-warn" role="status">
+          {w}
+        </div>
+      ))}
+      {error && (
+        <div className="banner banner-danger" role="alert">
+          {error}
+        </div>
+      )}
+    </div>
   );
 }
 
