@@ -56,7 +56,9 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, documents, exchange_rates, contact_versions, contacts, company cascade`;
+    await leeren(
+      sql,
+    )`truncate journal_lines, journal_entries, document_supplier_assignments, document_amounts, documents, exchange_rates, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, kontenrahmen) values (1, 'Testfirma', 'SKR03')`;
   });
 
@@ -98,6 +100,53 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
     await documents.updateDocument(actor, id, { ...input, supplierContactId: null });
     expect((await documents.getDocument(id))!.document.supplierContactId).toBeNull();
   });
+
+  it("ordnet einen gebuchten Beleg append-only zu und nutzt danach die Kontakt-IBAN", async () => {
+    const stammdaten = await import("../stammdaten/index.ts");
+    const { supplierAssignmentSuggestions } = await import("../stammdaten/lieferant-zuordnung.ts");
+    const { supplierDocuments } = await import("./lieferant-belege.ts");
+    const { documentPayees } = await import("../bank/document-payees.ts");
+    const contact = await stammdaten.createContact(actor, {
+      kundennummer: "",
+      name: "Lieferant nachtraeglich",
+      strasse: "",
+      plz: "",
+      ort: "",
+      land: "DE",
+      email: "",
+      ustId: "",
+      iban: "DE89370400440532013000",
+      leitwegId: "",
+      defaultFormat: null,
+      isCustomer: false,
+      isSupplier: true,
+    });
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, 92]), filename: "nachtraeglich.jpg" });
+    await documents.updateDocument(actor, id, {
+      supplierName: contact.name,
+      supplierUstId: "",
+      supplierContactId: null,
+      invoiceNumber: "N-1",
+      documentDate: "2026-09-15",
+      dueDate: "2026-10-15",
+      category: "software",
+      payment: "bank",
+      note: "",
+      amounts: [{ taxRate: 1900, net: 1_000, tax: 190 }],
+    });
+    await documents.bookDocument(actor, id);
+    const original = (await documents.getDocument(id))!.document;
+    expect(original.supplierContactId).toBeNull();
+    expect((await supplierAssignmentSuggestions(contact.id)).map((row) => row.id)).toEqual([id]);
+
+    const added = await stammdaten.appendSupplierAssignments(actor, contact.id, [id]);
+    expect(added).toBe(1);
+    expect((await documents.getDocument(id))!.document.supplierContactId).toBeNull();
+    expect((await supplierDocuments(contact.id)).map((row) => row.id)).toContain(id);
+    expect((await documentPayees([id])).get(id)?.contactIban).toBe("DE89370400440532013000");
+    await expect(sql.unsafe(`update document_supplier_assignments set supplier_contact_id = null where document_id = '${id}'`)).rejects.toThrow(/darf nur/);
+    await expect(sql.unsafe(`delete from document_supplier_assignments where document_id = '${id}'`)).rejects.toThrow(/darf nur/);
+  }, 30_000);
 
   it("speichert den Leistungszeitraum von Hand und lehnt ein Ende vor dem Beginn ab, wie bei Rechnungen (#693)", async () => {
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, 97]), filename: "leistungszeitraum.jpg" });

@@ -30,6 +30,7 @@ export async function supplierDocuments(contactId: string) {
         eq(schema.documents.status, "gebucht"),
         or(
           eq(schema.documents.supplierContactId, contactId),
+          sql`exists (select 1 from document_supplier_assignments a where a.document_id = ${schema.documents.id} and a.supplier_contact_id = ${contactId})`,
           and(
             isNull(schema.documents.supplierContactId),
             sql`${schema.documents.lexofficeVoucherId} in (select v.id from lexoffice_vouchers v where v.contact_id = ${contactId})`,

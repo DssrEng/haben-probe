@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod/mini";
 import { ContactForm } from "../../../components/ContactForm.tsx";
 import { ContactHistory } from "../../../components/ContactHistory.tsx";
+import { SupplierAssignmentCard } from "../../../components/SupplierAssignmentCard.tsx";
 import { ContactPersonsCard } from "../../../components/ContactPersonsCard.tsx";
 import { LieferanschriftenCard } from "../../../components/LieferanschriftenCard.tsx";
 import { MandateCard } from "../../../components/MandateCard.tsx";
@@ -130,6 +131,7 @@ function ContactPage() {
         />
         <ContactCards nachSpeichern={pruefen} onNachSpeichernErledigt={() => setPruefen(false)} />
       </div>
+      {contact.isSupplier && <SupplierAssignmentCard contactId={contact.id} />}
       <ContactHistory contactId={contact.id} isCustomer={contact.isCustomer} isSupplier={contact.isSupplier} history={history} />
     </>
   );

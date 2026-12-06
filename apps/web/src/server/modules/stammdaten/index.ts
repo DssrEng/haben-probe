@@ -240,3 +240,5 @@ export {
   saveGbrPartner,
   saveGbrShares,
 } from "./gbr.ts";
+
+export { appendSupplierAssignments, supplierAssignmentSuggestions, type SupplierAssignmentSuggestion } from "./lieferant-zuordnung.ts";

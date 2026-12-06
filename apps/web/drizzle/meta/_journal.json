@@ -3039,6 +3039,20 @@
       "when": 1796552268811,
       "tag": "0433_freie_rechnungsintervalle",
       "breakpoints": true
+    },
+    {
+      "idx": 434,
+      "version": "7",
+      "when": 1796574719874,
+      "tag": "0434_bizarre_dark_phoenix",
+      "breakpoints": true
+    },
+    {
+      "idx": 435,
+      "version": "7",
+      "when": 1796574720000,
+      "tag": "0435_document_supplier_assignments_trigger",
+      "breakpoints": true
     }
   ]
 }

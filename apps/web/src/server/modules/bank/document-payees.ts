@@ -36,7 +36,10 @@ export async function documentPayees(ids: string[], q: Db | Tx = db): Promise<Ma
       >`case when ${schema.documents.extractedBy} in ('zugferd', 'xrechnung') then ${schema.documents.extraction} ->> 'paymentTerms' end`,
     })
     .from(schema.documents)
-    .leftJoin(schema.contacts, eq(schema.contacts.id, schema.documents.supplierContactId))
+    .leftJoin(
+      schema.contacts,
+      sql`${schema.contacts.id} = coalesce(${schema.documents.supplierContactId}, (select a.supplier_contact_id from document_supplier_assignments a where a.document_id = ${schema.documents.id} order by a.created_at desc, a.id desc limit 1))`,
+    )
     .where(inArray(schema.documents.id, ids));
   const items = await q
     .select({ documentId: schema.sepaTransferItems.documentId, endToEndId: schema.sepaTransferItems.endToEndId, iban: schema.sepaTransferItems.creditorIban })

@@ -5868,3 +5868,22 @@ export const archiveDeliveries = pgTable(
   },
   (t) => [uniqueIndex("archive_deliveries_invoice_url").on(t.invoiceId, t.url)],
 );
+
+/**
+ * Nachtraegliche Zuordnung eines gebuchten Eingangsbelegs zu einem Lieferanten (#2082). Die Zeilen haengen neben dem
+ * versiegelten Beleg; die juengste Zuordnung gilt, auch wenn sie den Kontakt ausdruecklich auf null setzt.
+ */
+export const documentSupplierAssignments = pgTable(
+  "document_supplier_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id),
+    supplierContactId: uuid("supplier_contact_id").references(() => contacts.id),
+    /** Benutzer-ID wie im Audit-Log */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("document_supplier_assignments_document").on(t.documentId, t.createdAt, t.id)],
+);

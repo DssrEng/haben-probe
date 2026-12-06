@@ -13,6 +13,7 @@ import {
   setLieferanschriften,
   updateContact,
 } from "../modules/stammdaten/index.ts";
+import { appendSupplierAssignments, supplierAssignmentSuggestions } from "../modules/stammdaten/lieferant-zuordnung.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 import { detailId, yearSchema } from "./schemas.ts";
@@ -67,3 +68,15 @@ export const saveLieferanschriften = createServerFn({ method: "POST" })
     await setLieferanschriften(context.user.id, data.id, data.lieferanschriften);
     return { ok: true };
   });
+
+/** Gebuchte Belege, die anhand von Name oder USt-ID zum Lieferanten passen. */
+export const getSupplierAssignmentSuggestions = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ contactId: z.uuid() }))
+  .handler(({ data }) => supplierAssignmentSuggestions(data.contactId));
+
+/** Gewaehlte Belege bleiben unveraendert; die Zuordnung wird nur angehaengt. */
+export const assignSupplierToDocuments = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ contactId: z.uuid(), documentIds: z.array(z.uuid()).max(500) }))
+  .handler(({ data, context }) => appendSupplierAssignments(context.user.id, data.contactId, data.documentIds));
