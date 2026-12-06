@@ -112,8 +112,15 @@ export function prepareArchiveFile(
   return { bytes: file.bytes, filename: file.filename, kind, year, note: file.note ?? "", sha256: sha256Of(file.bytes), meta, bookings, warnings };
 }
 
+/**
+ * Storno per Generalumkehr: dieselben Felder wie die stornierte Buchung, aber „1“ in „Generalumkehr (GU)“ (DATEV-Format,
+ * Buchungsstapel; sevDesk schreibt „Generalumkehr“). Das ist die Gegenbuchung, nicht dieselbe Buchung.
+ */
+const generalReversal = (b: DatevBooking) => Object.entries(b.raw).some(([title, value]) => title.startsWith("Generalumkehr") && value.trim() === "1");
+
 /** Felder, in denen zwei Buchungen übereinstimmen müssen, um dieselbe zu sein */
-const bookingKey = (b: DatevBooking) => [b.date, b.amount, b.side, b.account, b.contraAccount, b.buKey, b.voucherField1, b.text].join("\u0000");
+const bookingKey = (b: DatevBooking) =>
+  [b.date, b.amount, b.side, b.account, b.contraAccount, b.buKey, b.voucherField1, b.text, generalReversal(b) ? "GU" : ""].join("\u0000");
 
 /**
  * Was gegen das Ablegen spricht, je Datei in derselben Reihenfolge; null heißt ablegbar. Gegen das Archiv: dieselbe
