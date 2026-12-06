@@ -40,11 +40,13 @@ const gemerktBis = (fehler: unknown): number =>
 /**
  * Eine Störung steht im Log, sonst erfährt sie niemand: Der Browser zeigt nur „Erneut versuchen“. Genannt werden, was
  * gelesen werden sollte (Art, Prüfsumme der Datei, Seite), und der Fehler (beim Baustein ein fester Text mit Code), nie
- * etwas aus der Datei. Dass der Leser beim Herunterfahren geschlossen wurde, ist keine.
+ * etwas aus der Datei. Der Code steht als eigenes Feld da: Von einem Fehler gibt der Logger nur Name, Meldung und Stack
+ * aus (log.ts). Dass der Leser beim Herunterfahren geschlossen wurde, ist keine Störung.
  */
 function meldeStoerung(fehler: unknown, felder: Record<string, unknown>): void {
   if (grundVon(fehler) !== "stoerung" || (fehler instanceof PdfError && fehler.code === "closed")) return;
-  console.warn("Belegvorschau: PDF nicht gelesen", { ...felder, error: fehler });
+  const code = fehler instanceof PdfError ? { code: fehler.code } : {};
+  console.warn("Belegvorschau: PDF nicht gelesen", { ...felder, ...code, error: fehler });
 }
 
 /**
