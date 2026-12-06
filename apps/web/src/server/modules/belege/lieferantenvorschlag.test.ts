@@ -113,7 +113,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferantenvorschlag und IBAN als Vorschlag (
       iban: "DE02120300000000202051",
       seller: { name: "Altlieferant GmbH", ustId: " de123456789 ", strasse: "Alte Str. 1", plz: "20457", ort: "Hamburg", land: "de", email: "alt@example.de" },
     };
-    await sql`update documents set extraction = ${sql.json(legacy)} where id = ${id}`;
+    await sql`update documents set extraction = ${JSON.stringify(legacy)}::jsonb where id = ${id}`;
     expect(await suggestion.supplierSuggestion(id)).toEqual({
       contact: {
         name: "Altlieferant GmbH",
