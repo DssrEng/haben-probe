@@ -42,22 +42,24 @@ export function textPdf(pages: string[]): Uint8Array {
 
 /**
  * Eine Seite, die nur aus einem Bild besteht, wie ein Scan in Farbe: Jedes Pixel weicht vom nächsten ab wie beim
- * Rauschen eines Sensors, aus einer festen Saat, damit die Datei jedes Mal dieselbe ist.
+ * Rauschen eines Sensors, aus einer festen Saat, damit die Datei jedes Mal dieselbe ist. Ein Streifen, so breit wie das
+ * kleinste Seitenbild (600 Pixel): Müsste der Leser das Bild vergrößern, wiederholten sich die Pixel, und das JPEG wäre
+ * nicht mehr deutlich kleiner als das PNG.
  */
 export function scanPdf(): Uint8Array {
-  const [breite, hoehe] = [240, 340];
+  const [breite, hoehe] = [600, 86];
   let saat = 4711;
   const rauschen = (): number => {
     saat = (saat * 1664525 + 1013904223) >>> 0;
     return 215 + ((saat >>> 24) % 32);
   };
   const daten = Array.from({ length: hoehe }, () => String.fromCharCode(...Array.from({ length: breite * 3 }, rauschen))).join("");
-  const inhalt = "q 595 0 0 842 0 0 cm /Im Do Q";
+  const inhalt = "q 595 0 0 85 0 0 cm /Im Do Q";
   return datei(
     [
       "<< /Type /Catalog /Pages 2 0 R >>",
       "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im 5 0 R >> >> /Contents 4 0 R >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 85] /Resources << /XObject << /Im 5 0 R >> >> /Contents 4 0 R >>",
       `<< /Length ${inhalt.length} >>\nstream\n${inhalt}\nendstream`,
       `<< /Type /XObject /Subtype /Image /Width ${breite} /Height ${hoehe} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${daten.length} >>\nstream\n${daten}\nendstream`,
     ],
