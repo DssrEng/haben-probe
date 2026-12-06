@@ -19,6 +19,7 @@ import {
   zeroRateLines,
 } from "./samples.ts";
 import type { InvoiceDocument } from "./types.ts";
+import { UNTERLAGEN } from "./beispielrechnungen-unterlagen.ts";
 
 const sampleDirectDebit = {
   mandateReference: "KD-1042-01",
@@ -31,25 +32,9 @@ const bauBuyer = { ...sampleBuyer, name: "Beispielbau GmbH", ustId: "DE123456788
 const cO = { ...sampleSeller, adresszusatz: "c/o Musterbüro#12" };
 const orderReferences = { buyerOrder: "4500012345", sellerOrder: "AN-2026-007", despatchAdvice: "LS-0815" };
 
-/** Kleinstes PDF als Inhalt einer rechnungsbegründenden Unterlage; geprüft wird im XML nur die Einbettung */
-const UNTERLAGE_PDF = new TextEncoder().encode("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
-
-/** Zwei Anhänge als rechnungsbegründende Unterlagen (BG-24, #1279): Stundennachweis und ein Anhang von Hand */
-const unterlagen: InvoiceDocument["supportingDocuments"] = [
-  { id: "Anlage 1", description: "Stundennachweis", filename: "Stundennachweis 2026-034.pdf", mimeCode: "application/pdf", content: UNTERLAGE_PDF },
-  { id: "Anlage 2", description: "Abnahmeprotokoll", filename: "Abnahmeprotokoll.pdf", mimeCode: "application/pdf", content: UNTERLAGE_PDF },
-];
-
 /** Name → Rechnung; der Name endet auf das Format (zugferd, xr-cii, xr-ubl oder das Format selbst) */
 export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
-  // Anhänge in der E-Rechnung (#1279): angenommen; ab zwei Unterlagen bei ZUGFeRD mit den Warnungen CII-SR-475/476,
-  // bei XRechnung CII nur als Information (CEN-Regel 1.3.16 zählt über alle Unterlagen, eInvoicing-EN16931#508)
-  ...Object.fromEntries(
-    (["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const).map((format) => [
-      `unterlagen-${format}`,
-      { ...sampleDocument({ format }), supportingDocuments: unterlagen },
-    ]),
-  ),
+  ...UNTERLAGEN,
   "rechnung-19-zugferd": sampleDocument({ note: "Vielen Dank für die gute Zusammenarbeit." }),
   "rechnung-19-xr-cii": sampleDocument({ format: "xrechnung-cii" }),
   "rechnung-19-xr-ubl": sampleDocument({ format: "xrechnung-ubl" }),
@@ -385,23 +370,17 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
  */
 function schlussrechnung(format: InvoiceDocument["format"], priceMode: "netto" | "brutto" = "netto", discount?: Discount): InvoiceDocument {
   const gross = priceMode === "brutto";
+  const abzug = (description: string, unitPrice: number, taxRate: 1900 | 700) => ({
+    description,
+    quantity: 1000,
+    unit: "Psch." as const,
+    unitPrice,
+    taxRate,
+    deductionOf: "abschlag-2026-030",
+  });
   const deductions = [
-    {
-      description: "Abzüglich Abschlagsrechnung 2026-030 vom 15.09.2026 (netto 1.000,00 €, USt 190,00 €)",
-      quantity: 1000,
-      unit: "Psch." as const,
-      unitPrice: gross ? -119000 : -100000,
-      taxRate: 1900 as const,
-      deductionOf: "abschlag-2026-030",
-    },
-    {
-      description: "Abzüglich Abschlagsrechnung 2026-030 vom 15.09.2026 (netto 50,00 €, USt 3,50 €)",
-      quantity: 1000,
-      unit: "Psch." as const,
-      unitPrice: gross ? -5350 : -5000,
-      taxRate: 700 as const,
-      deductionOf: "abschlag-2026-030",
-    },
+    abzug("Abzüglich Abschlagsrechnung 2026-030 vom 15.09.2026 (netto 1.000,00 €, USt 190,00 €)", gross ? -119000 : -100000, 1900),
+    abzug("Abzüglich Abschlagsrechnung 2026-030 vom 15.09.2026 (netto 50,00 €, USt 3,50 €)", gross ? -5350 : -5000, 700),
   ];
   return {
     ...sampleDocument({
