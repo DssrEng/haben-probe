@@ -45,8 +45,9 @@ ENV NODE_ENV=production \
     XDG_CACHE_HOME=/tmp/.cache \
     BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 # XDG_CACHE_HOME: Fontconfig (pdftoppm) braucht einen beschreibbaren Cache, auch bei schreibgeschütztem Dateisystem.
-# BUN_RUNTIME_TRANSPILER_CACHE_PATH=0: Bun legte übersetzten Code sonst unter XDG_CACHE_HOME ab und lüde ihn beim
-# nächsten Start von dort (Bun-Doku, „Environment variables“); ins Temp-Verzeichnis schreibt jeder, der es einhängt
+# BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 schaltet Buns Zwischenspeicher für übersetzten Code ab (Bun-Doku, „Environment
+# variables“). Sonst läge er unter XDG_CACHE_HOME (das zeigt laufzeit.test.ts), und Bun lüde ihn beim nächsten Start
+# von dort; ins Temp-Verzeichnis schreibt jeder, der es einhängt
 WORKDIR /app
 COPY --from=build /laufzeit ./
 COPY deploy/entrypoint.sh /usr/local/bin/haben-entrypoint
