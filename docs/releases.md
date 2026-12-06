@@ -8,7 +8,8 @@ description: >-
 # Releases
 
 Haben wird auf einem einzigen Branch entwickelt, `main`. Eine Version ist ein Tag auf einem Stand von
-`main`, kein eigener Branch. Ein Release gibt es, wenn der Maintainer sagt „jetzt“, nicht nach Kalender.
+`main`, kein eigener Branch. Feste Termine gibt es nicht: Eine Version kommt, wenn genug Neues
+zusammengekommen ist oder ein Fix raus muss, und der Maintainer sie freigibt.
 
 ## Welche Version installieren?
 
