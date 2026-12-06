@@ -1,5 +1,5 @@
 {
-  "id": "d9be935e-b5e1-46e8-9110-1e11a6f2634f",
+  "id": "12e1135e-46ef-4769-b297-b24383a1068c",
   "prevId": "32535dd3-b207-4a69-8841-73bd244d9b9e",
   "version": "7",
   "dialect": "postgresql",
@@ -4715,7 +4715,7 @@
         },
         "company_rechtsform": {
           "name": "company_rechtsform",
-          "value": "\"company\".\"rechtsform\" in ('einzelunternehmen', 'gbr', 'gmbh', 'ug')"
+          "value": "\"company\".\"rechtsform\" in ('einzelunternehmen', 'gmbh', 'ug')"
         },
         "company_nav_color": {
           "name": "company_nav_color",
@@ -7539,6 +7539,51 @@
       },
       "isRLSEnabled": false
     },
+    "public.ebay_deletion_notifications": {
+      "name": "ebay_deletion_notifications",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "event_at": {
+          "name": "event_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.einrichtung": {
       "name": "einrichtung",
       "schema": "",
@@ -9180,123 +9225,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.gbr_partners": {
-      "name": "gbr_partners",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "gbr_partners_number": {
-          "name": "gbr_partners_number",
-          "value": "\"gbr_partners\".\"id\" between 1 and 9999"
-        },
-        "gbr_partners_name": {
-          "name": "gbr_partners_name",
-          "value": "char_length(trim(\"gbr_partners\".\"name\")) between 1 and 200"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.gbr_shares": {
-      "name": "gbr_shares",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "partner_number": {
-          "name": "partner_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "weight": {
-          "name": "weight",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "gbr_shares_year_partner": {
-          "name": "gbr_shares_year_partner",
-          "columns": [
-            {
-              "expression": "year",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "partner_number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "gbr_shares_partner_number_gbr_partners_id_fk": {
-          "name": "gbr_shares_partner_number_gbr_partners_id_fk",
-          "tableFrom": "gbr_shares",
-          "tableTo": "gbr_partners",
-          "columnsFrom": [
-            "partner_number"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "gbr_shares_year": {
-          "name": "gbr_shares_year",
-          "value": "\"gbr_shares\".\"year\" between 2000 and 2100"
-        },
-        "gbr_shares_weight": {
-          "name": "gbr_shares_weight",
-          "value": "\"gbr_shares\".\"weight\" between 0 and 1000000"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.iab_abzuege": {
@@ -12291,12 +12219,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "gbr_partner_number": {
-          "name": "gbr_partner_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "locked_at": {
           "name": "locked_at",
           "type": "timestamp with time zone",
@@ -12381,19 +12303,6 @@
         }
       },
       "foreignKeys": {
-        "journal_entries_gbr_partner_number_gbr_partners_id_fk": {
-          "name": "journal_entries_gbr_partner_number_gbr_partners_id_fk",
-          "tableFrom": "journal_entries",
-          "tableTo": "gbr_partners",
-          "columnsFrom": [
-            "gbr_partner_number"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "journal_entries_reverses_fk": {
           "name": "journal_entries_reverses_fk",
           "tableFrom": "journal_entries",
