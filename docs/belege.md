@@ -539,7 +539,7 @@ Nach einem Import liegen oft viele Belege auf „Zu prüfen“. Damit du sie ohn
 | `Strg+Enter` (Mac: `⌘+Enter`) | Wie ein Klick auf **Buchen**, auch aus einem Eingabefeld. Gebucht wird wie mit der Maus erst im Dialog. |
 | `Esc` | Bricht die Rückfrage zum Buchen oder Löschen ab, sonst zurück zur Liste (nicht in Eingabefeldern) |
 
-Auf dem Handy wischst du nach links zum nächsten und nach rechts zum vorigen Beleg. Ist der Beleg in der Vorschau vergrößert und steht der Fokus in ihm (ein Klick oder Tipp auf die Seite genügt), rollen `←` und `→` ihn, und Wischen auf der Seite schiebt ihn; `J` und `K` wechseln weiter. Von der Leiste der Vorschau aus wechseln `←` und `→` den Beleg wie sonst.
+Auf dem Handy wischst du nach links zum nächsten und nach rechts zum vorigen Beleg. Ist der Beleg in der Vorschau herangezoomt, verschiebt ihn das Wischen auf der Seite. `←` und `→` rollen ihn, wenn der Fokus in ihm steht (ein Klick oder Tipp auf die Seite genügt); von der Leiste der Vorschau aus wechseln sie den Beleg. `J` und `K` wechseln weiter.
 
 Im [Bankabgleich](bank.md#zuordnen) geht es genauso: Nach dem vollständigen Zuordnen springt die Auswahl zum nächsten offenen Umsatz.
 
