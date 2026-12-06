@@ -17,7 +17,7 @@ Backups, Hersteller-ID für ELSTER und Registrierung für FinTS. Das Hosting hei
 und steht auf haben.cloud. Anbieter ist Teufel-IT ([Impressum](https://haben.cloud/impressum/)), nicht das Projekt; das Hosting finanziert die
 Entwicklung von Haben mit. Ab 10,75 € im Monat bei jährlicher Zahlung, netto; Einzelheiten auf haben.cloud.
 
-[Zu Haben Cloud](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
+[Zum Hosting](https://haben.cloud/){ .md-button .md-button--primary } [Selbst betreiben](installation.md){ .md-button }
 
 Erst ausprobieren? Eine Demo-Instanz gibt es [auf Anfrage](https://haben.cloud/kontakt/).
 
