@@ -1,4 +1,4 @@
-import { computeInvoiceTotals, formatEuro, recurrenceLabel } from "@haben/core";
+import { computeInvoiceTotals, formatEuro, recurrenceLabel, TAX_TREATMENTS } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { InvoiceTabs } from "../../../../components/InvoiceTabs.tsx";
 import { useServerFn } from "@tanstack/react-start";
@@ -90,7 +90,7 @@ function RecurringPage() {
                   {formatEuro(
                     computeInvoiceTotals(
                       recurring.lines.map((l) => ({ ...l, taxRate: l.taxRate as 1900 | 700 | 0 })),
-                      recurring.taxTreatment === "regulaer" ? recurring.priceMode : "netto",
+                      TAX_TREATMENTS[recurring.taxTreatment].showsVat ? recurring.priceMode : "netto",
                     ).net,
                   )}
                 </div>

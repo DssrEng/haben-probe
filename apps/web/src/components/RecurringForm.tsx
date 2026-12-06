@@ -12,6 +12,8 @@ import {
   RECURRING_DUE_DATE_ERROR,
   type ServicePeriodMode,
   section4Note,
+  fixedRate,
+  TAX_TREATMENTS,
   type TaxTreatment,
   lineAmount,
 } from "@haben/core";
@@ -90,11 +92,13 @@ export function RecurringForm({
   const [newContactName, setNewContactName] = useState<string | null>(null);
   const [lines, setLines] = useState<LineState[]>(() => initial.lines.map(lineState));
 
-  const special = v.taxTreatment !== "regulaer";
+  const treatment = TAX_TREATMENTS[v.taxTreatment];
+  /** Nur 0 % je Position, ohne Auswahl */
+  const zeroRateOnly = fixedRate(v.taxTreatment) === 0;
   /** Bruttopreise nur mit Steuerausweis */
-  const grossPrices = !special && v.priceMode === "brutto";
+  const grossPrices = treatment.showsVat && v.priceMode === "brutto";
   const amountLabel = grossPrices ? "Brutto" : "Netto";
-  const parsed = lines.map((line) => parseLine(line, special));
+  const parsed = lines.map((line) => parseLine(line, zeroRateOnly));
   const taxNote = v.taxTreatment === "steuerfrei" ? (section4Note(v.taxDetails?.exemption) ?? v.exemptionReason) : v.exemptionReason;
   const { recurrence, schedule, fehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
   const valid = parsed.length > 0 && parsed.every((l) => l.valid) && Object.values(fehler).every((e) => e === null);
@@ -115,7 +119,7 @@ export function RecurringForm({
       recurrence,
       name: v.name.trim(),
       paymentTermDays: Number(v.paymentTermDays),
-      exemptionReason: special ? taxNote : "",
+      exemptionReason: treatment.note === null ? "" : taxNote,
       priceMode: grossPrices ? "brutto" : "netto",
       lines: parsed.map(({ valid: _valid, ...line }) => line),
       endDate: v.endDate || null,
@@ -148,7 +152,7 @@ export function RecurringForm({
             lines={lines}
             setLines={setLines}
             parsed={parsed}
-            special={special}
+            special={zeroRateOnly}
             amountLabel={amountLabel}
             units={units}
             error={error}
@@ -171,7 +175,6 @@ export function RecurringForm({
               amountLabel={amountLabel}
               sum={sum}
               parsed={parsed}
-              special={special}
               taxTreatment={v.taxTreatment}
               taxNote={taxNote}
             />

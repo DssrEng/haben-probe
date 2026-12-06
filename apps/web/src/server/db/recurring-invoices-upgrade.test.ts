@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../test-db.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
-const TARGET = "0427_freie_rechnungsintervalle";
+const TARGET = "0433_freie_rechnungsintervalle";
 
 function migrationsBefore(dir: string) {
   const journal = JSON.parse(readFileSync(join(MIGRATIONS, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };

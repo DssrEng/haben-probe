@@ -27,6 +27,7 @@ const DATUM: SpaltenTyp = { art: "datum" };
 const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
   { pfad: /^rechnungen\/rechnungen\.csv$/, zahlen: ["Netto", "USt", "Brutto"], daten: ["Datum", "Fällig", "Leistung von", "Leistung bis"] },
   { pfad: /^auftragsbestaetigungen\/auftragsbestaetigungen\.csv$/, zahlen: ["Netto", "USt", "Brutto"], daten: ["Datum"] },
+  { pfad: /^lieferscheine\/lieferscheine\.csv$/, zahlen: [], daten: ["Datum", "Lieferdatum"] },
   {
     pfad: /^belege\/belege\.csv$/,
     zahlen: ["Netto 19 %", "Vorsteuer 19 %", "Netto 7 %", "Vorsteuer 7 %", "Netto 0 %", "Netto", "Vorsteuer", "Brutto"],
@@ -41,6 +42,7 @@ const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
     zahlen: ["Betrag bisher", "Betrag geliefert"],
     daten: ["Buchungstag bisher", "Buchungstag geliefert"],
   },
+  { pfad: /^steuer\/feststellung\.csv$/, zahlen: ["Gewinnanteil EUR", "Einlagen EUR", "Entnahmen EUR"], daten: [] },
   // Kassenbuch (cashBookCsv): Einnahme und Ausgabe sind je Zeile eine von beiden, die andere bleibt leer; der Anfangsbestand hat nur den Bestand
   { pfad: /^kasse\/kassenbuch\.csv$/, zahlen: ["Einnahme", "Ausgabe", "Bestand"], daten: ["Datum"] },
 ];

@@ -41,6 +41,9 @@ angebote/                Nur wenn vorhanden: festgeschriebene Angebote des Jahre
 auftragsbestaetigungen/  Nur wenn vorhanden: festgeschriebene Auftragsbestätigungen als
                          gespeichertes PDF; auftragsbestaetigungen.csv mit Beträgen,
                          der Angebotsnummer, sofern vorhanden, und SHA-256.
+lieferscheine/           Nur wenn vorhanden: festgeschriebene Lieferscheine als
+                         gespeichertes PDF; lieferscheine.csv mit Datum, Lieferdatum,
+                         Kunde, Auftragsbestätigung und SHA-256.
 belege/                  Eingangsrechnungen und Quittungen als Originaldatei,
                          Name: Datum_Lieferant_Kurz-ID; belege.csv mit Beträgen je
                          Steuersatz, Status, Storno (Datum und Grund), SHA-256 und
@@ -92,6 +95,9 @@ umsatzsteuer/<JJJJ-MM>/  Voranmeldung mit den gespeicherten Kennzahlen (anmeldun
                          ERiC-Protokoll (PDF) und gesendetem bzw. empfangenem XML;
                          bei einer Abgabe außerhalb von Haben der Vermerk mit dem
                          Übermittlungsprotokoll aus Mein ELSTER (PDF).
+steuer/feststellung.csv  Bei einer GbR mit gespeichertem Verteilungsschlüssel: Gewinnanteile,
+                         Einlagen und Entnahmen des Jahres je Gesellschafter, nach dem
+                         Vermerk der Anlage EÜR so, wie sie abgegeben wurden.
 stammdaten/              Kontakte (aktueller Stand und alle Versionen), Bankkonten und
                          Firmendaten. Das ELSTER-Zertifikat ist absichtlich nicht enthalten.
                          Nur wenn vorhanden: Bestätigungen von USt-IdNrn. beim BZSt im

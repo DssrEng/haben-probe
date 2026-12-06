@@ -49,7 +49,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md), den schnellen
 | [Pauschalen](pauschalen.md) | Homeoffice-Tagespauschale, Fahrten mit dem Privatfahrzeug, Verpflegungsmehraufwand, Wege zur Betriebsstätte (Entfernungspauschale); Buchung und Storno |
 | [Kassenbuch](kasse.md) | Barkasse: Einlage, Entnahme, Geldtransit, bar bezahlte Belege und Rechnungen; nie negativer Bestand, Storno |
 | [Anlagen und AfA](anlagen.md) | Anlagenverzeichnis, lineare und degressive AfA, Anschaffung per Beleg, Übernahme aus Lexoffice und sevDesk, AfA buchen, Abgang |
-| [Bankimport und Abgleich](bank.md) | Automatischer Abruf per PSD2 (Enable Banking) oder FinTS, DKB, Commerzbank, BW-Bank, Deutsche Bank, Norisbank, Postbank, ING, C24, N26, Swan, CAMT.053, Dubletten, Saldenprüfung, Vorschläge, Teilzahlungen, Buchungen ohne Beleg |
+| [Bankimport und Abgleich](bank.md) | Automatischer Abruf per PSD2 (Enable Banking) oder FinTS, DKB, Commerzbank, BW-Bank, Deutsche Bank, Norisbank, Postbank, ING, C24, Consorsbank, N26, Swan, CAMT.053, Dubletten, Saldenprüfung, Vorschläge, Teilzahlungen, Buchungen ohne Beleg |
 | [Andere Banken](bank-spaltenzuordnung.md) | CSV einer Bank ohne eigenes Format: Spalten einmal zuordnen, gespeichert je Konto |
 | [Abruf über FinTS](bank-fints.md) | Bankkonten direkt bei der Bank abrufen, mit PIN, TAN-Verfahren und pushTAN, ohne Enable Banking |
 | [Zahlungsdienstleister](bank-zahlungsdienstleister.md) | PayPal, Stripe, Shopify Payments, eBay, Etsy, Amazon, SumUp, Google Play und App Store mit Gebühren und Auszahlungen |
@@ -63,7 +63,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md), den schnellen
 | [Umsatzsteuerliche Sondergebiete](umsatzsteuer-sondergebiete.md) | Anschriftenhinweise, tatsächlicher Leistungsort und Grenzen der PLZ-Erkennung |
 | [Jahreserklärungen](jahreserklaerung.md) | Umsatzsteuererklärung, Anlage EÜR mit AVEÜR und Einkommensteuererklärung, für GmbH und UG Körperschaft- und Gewerbesteuererklärung, Prüfen, Test- und Echtübermittlung, Belege von ELSTER |
 | [Auswertungen und Jahresexport](auswertungen.md) | EÜR, offene Posten, Monatsverlauf, CSV, Archiv-ZIP mit Prüfsummen, Aufbewahrung |
-| [BWA](bwa.md) | Einnahmen-Ausgaben-BWA und Kurzfristige Erfolgsrechnung für GmbH und UG, Kennzahlen, Vorjahres- und Periodenvergleich, Drilldown mit „Warum?“ |
+| [BWA](bwa.md) | Einnahmen-Ausgaben-BWA und Kurzfristige Erfolgsrechnung für GmbH und UG, Kennzahlen, Vorjahres- und Periodenvergleich, Drilldown mit „Warum?“, Export als CSV und PDF mit Kontennachweis |
 | [Liquiditätsvorschau](liquiditaet.md) | Kontostand der nächsten Wochen und Monate aus offenen Posten, Dauerbelegen, wiederkehrenden Rechnungen, Steuern, Darlehensraten und Löhnen, Tiefpunkt |
 | [Fristen](fristen.md) | Voranmeldungen, Abgabefristen, Vorauszahlungen, Einspruchsfristen; Kalender-Abo und Erinnerungen per E-Mail |
 | [Finanzamt](finanzamt.md) | Bescheide aus dem ELSTER-Postfach, Einspruchsfrist, Nachrichten über ELSTER, Herabsetzung der Vorauszahlungen, Bankverbindung |
