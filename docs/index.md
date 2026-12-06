@@ -21,7 +21,7 @@ hide:
 <p class="showcase-claim">Rechnungen, Belege und Steuern auf deinem eigenen Server, von der E-Rechnung bis
 zur Voranmeldung an ELSTER. Ohne Abo, für alle, die lieber arbeiten als buchen.</p>
 
-[Installieren](installation.md){ .md-button .md-button--primary } [Ohne eigenen Server](gehostet.md){ .md-button }
+[Installieren](installation.md){ .md-button .md-button--primary } [Ohne eigenen Server](https://haben.cloud/){ .md-button }
 
 <p class="showcase-hinweis" markdown><strong>Beta:</strong> vor jedem Update ein Backup. [Alle Funktionen im Detail](ueberblick.md)</p>
 
