@@ -154,7 +154,7 @@ Seiten der Doku:
 
 ## Tests
 
-Die Tests laufen mit Vitest (`vitest.config.ts`), jede Datei in einem eigenen Worker, in der CI in vier Teilen (`bun run test --shard=<n>/4`). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
+Die Tests laufen mit Vitest (`vitest.config.ts`), jede Datei in einem eigenen Worker, in der CI nach Gewicht in drei Teilen (`bun scripts/ci/test-teil.ts <n>/3`, Budget 4 Minuten je Teil). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
 
 ```sh
 bun run test
@@ -165,7 +165,7 @@ TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun --bun vit
 
 `related` folgt den Imports: Eine Änderung in `apps/web` wählt meist eine Handvoll Dateien, eine in `packages/core` über dessen `index.ts` drei Viertel der Suite.
 
-Die Integrationstests in `apps/web/src/server` brauchen `TEST_DATABASE_URL`, sonst werden sie übersprungen. Jeder Worker bekommt eine eigene Datenbank neben der genannten, geklont aus einer einmal migrierten Vorlage (`apps/web/src/server/test-db.ts`); der Benutzer braucht `CREATEDB` und, damit die Tests gesperrte Tabellen leeren können, Superuser-Rechte. Der aus `compose.yml` hat beides.
+Die Integrationstests in `apps/web/src/server` brauchen `TEST_DATABASE_URL`, sonst werden sie übersprungen. Jeder Worker klont seine Datenbank neben der genannten einmal aus der migrierten Vorlage und leert sie zwischen Testdateien per `TRUNCATE` samt Startzeilen; ändert ein Test Schema, Trigger, Funktionen oder Rollen, klont der nächste Aufruf selbsttätig neu (`apps/web/src/server/test-db.ts`). Um beim Festschreiben von Rechnungen und Angeboten nicht jedes Mal Typst samt Schriften zu starten, setzt `setupTestDb()` ein minimales Platzhalter-PDF (XML und Einbettung laufen weiter echt); Tests, die den gesetzten PDF-Text prüfen, rufen `setupTestDb({ echtePdf: true })` auf. Der Benutzer braucht `CREATEDB` und, damit die Tests gesperrte Tabellen leeren können, Superuser-Rechte. Der aus `compose.yml` hat beides.
 
 > [!IMPORTANT]
 > `TEST_DATABASE_URL` niemals auf einen Server mit echten Daten zeigen lassen. Die Tests löschen und überschreiben die Datenbanken `<name>_vorlage` und `<name>_<Nummer>` daneben.

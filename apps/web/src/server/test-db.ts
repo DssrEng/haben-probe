@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,8 +9,28 @@ import postgres from "postgres";
  * Integrationstests laufen nur mit TEST_DATABASE_URL. Die Datenbank dort dient nur als Einstieg: Daneben legen die
  * Tests <name>_vorlage (einmal je Lauf migriert, `setup` als globalSetup) und je Vitest-Worker <name>_<Nummer> an,
  * damit die Testdateien parallel laufen. Alle werden dabei gelöscht und neu angelegt.
+ *
+ * Zwischen Testdateien auf demselben Worker leert `setupTestDb` die Worker-Datenbank per TRUNCATE und stellt die
+ * wenigen Startzeilen der Migrationen wieder her, statt 700+ Mal DROP/CREATE DATABASE samt globalem Checkpoint
+ * auszulösen. Weicht der Schema-Fingerabdruck (Tabellen, Spalten, Trigger, Funktionen, Policies, Indizes, Rollen,
+ * Migrationen) von der Vorlage ab oder fordert ein Test `{ freshDb: true }` an, wird die Datenbank frisch geklont.
  */
 const baseUrl = process.env.TEST_DATABASE_URL;
+const VORLAGE_DATEI = "vorlage.json";
+
+export interface SetupTestDbOptions {
+  /** Datenbank trotz passendem Schema-Fingerabdruck frisch aus der Vorlage klonen */
+  freshDb?: boolean;
+  /** Echte Typst-PDFs statt Platzhalter-PDF rendern (für Tests, die PDF-Inhalt, Schriften oder Bilder prüfen) */
+  echtePdf?: boolean;
+}
+
+interface VorlageStand {
+  fingerprint: string;
+  tables: string[];
+  seeds: { table: string; rowsJson: string }[];
+  sequences: { name: string; lastValue: string }[];
+}
 
 /** Dieselbe Verbindung mit einer anderen Datenbank */
 function withDatabase(url: string, database: string): string {
@@ -110,17 +130,114 @@ async function recreateDatabase(url: string, database: string, template?: string
   }
 }
 
-/** Setzt die Umgebung und legt die Datenbank des Workers frisch aus der Vorlage an. */
-export async function setupTestDb(): Promise<postgres.Sql> {
+/** Deterministischer SHA-256 über Schema, Trigger, Funktionen, Policies, Indizes, Rollen und Migrationen */
+async function schemaFingerprint(sql: postgres.Sql): Promise<string> {
+  const [row] = await sql<{ snap: unknown }[]>`
+    select jsonb_build_object(
+      'classes', coalesce((select jsonb_agg(jsonb_build_array(relname, relkind, relrowsecurity, relforcerowsecurity, coalesce(relacl::text, '')) order by relname)
+        from pg_class where relnamespace = 'public'::regnamespace), '[]'::jsonb),
+      'cols', coalesce((select jsonb_agg(jsonb_build_array(c.relname, a.attname, a.atttypid::regtype::text, a.attnotnull, a.attnum) order by c.relname, a.attnum)
+        from pg_attribute a join pg_class c on c.oid = a.attrelid
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped), '[]'::jsonb),
+      'triggers', coalesce((select jsonb_agg(jsonb_build_array(c.relname, t.tgname, t.tgenabled, pg_get_triggerdef(t.oid)) order by c.relname, t.tgname)
+        from pg_trigger t join pg_class c on c.oid = t.tgrelid
+        where c.relnamespace = 'public'::regnamespace and not t.tgisinternal), '[]'::jsonb),
+      'procs', coalesce((select jsonb_agg(jsonb_build_array(p.proname, pg_get_function_identity_arguments(p.oid), p.prosrc) order by p.proname, pg_get_function_identity_arguments(p.oid))
+        from pg_proc p where p.pronamespace = 'public'::regnamespace), '[]'::jsonb),
+      'policies', coalesce((select jsonb_agg(jsonb_build_array(tablename, policyname, cmd, roles, qual, with_check) order by tablename, policyname)
+        from pg_policies where schemaname = 'public'), '[]'::jsonb),
+      'indexes', coalesce((select jsonb_agg(jsonb_build_array(tablename, indexname, indexdef) order by tablename, indexname)
+        from pg_indexes where schemaname = 'public'), '[]'::jsonb),
+      'roles', coalesce((select jsonb_agg(jsonb_build_array(rolname, rolsuper, rolcreatedb, rolcreaterole, rolcanlogin) order by rolname)
+        from pg_roles where rolname like 'haben%'), '[]'::jsonb),
+      'dbacl', coalesce((select datacl::text from pg_database where datname = current_database()), ''),
+      'migrations', coalesce((select jsonb_agg(jsonb_build_array(id, hash) order by id)
+        from drizzle.__drizzle_migrations), '[]'::jsonb)
+    ) as snap`;
+  return createHash("sha256").update(JSON.stringify(row!.snap)).digest("hex");
+}
+
+/** Liest Tabellen, Schema-Fingerabdruck und Startzeilen aus der migrierten Vorlage */
+async function captureVorlage(url: string): Promise<VorlageStand> {
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const fingerprint = await schemaFingerprint(sql);
+    const tableRows = await sql<{ tablename: string }[]>`select tablename from pg_tables where schemaname = 'public' order by tablename`;
+    const tables = tableRows.map((r) => r.tablename);
+    const seeds: { table: string; rowsJson: string }[] = [];
+    for (const table of tables) {
+      const [res] = await sql.unsafe<{ rows_json: string | null }[]>(`select jsonb_agg(to_jsonb(t))::text as rows_json from public."${table}" t`);
+      if (res?.rows_json) seeds.push({ table, rowsJson: res.rows_json });
+    }
+    const seqRows = await sql<{ sequencename: string; last_value: string }[]>`
+      select sequencename, last_value::text as last_value from pg_sequences where schemaname = 'public' and last_value is not null order by sequencename`;
+    const sequences = seqRows.map((r) => ({ name: r.sequencename, lastValue: r.last_value }));
+    return { fingerprint, tables, seeds, sequences };
+  } finally {
+    await sql.end();
+  }
+}
+
+function readVorlageStand(): VorlageStand | null {
+  const path = join(tmpdir(), VORLAGE_DATEI);
+  if (!existsSync(path)) return null;
+  return JSON.parse(readFileSync(path, "utf8")) as VorlageStand;
+}
+
+/**
+ * Leert die bestehende Worker-Datenbank per TRUNCATE und stellt die Startzeilen der Vorlage wieder her.
+ * Gibt `null` zurück, wenn die Datenbank noch nicht existiert oder ihr Schema verändert wurde (dann klont `setupTestDb`).
+ */
+async function tryFastReset(adminUrl: string, workerUrl: string, workerDb: string, vorlage: VorlageStand): Promise<postgres.Sql | null> {
+  const admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
+  try {
+    const [exists] = await admin`select 1 from pg_database where datname = ${workerDb}`;
+    if (!exists) return null;
+    await admin`select pg_terminate_backend(pid) from pg_stat_activity where datname = ${workerDb} and pid <> pg_backend_pid()`;
+  } finally {
+    await admin.end();
+  }
+  const sql = postgres(workerUrl, { max: 1, onnotice: () => {} });
+  try {
+    if ((await schemaFingerprint(sql)) !== vorlage.fingerprint) {
+      await sql.end();
+      return null;
+    }
+    const quoted = vorlage.tables.map((t) => `public."${t}"`).join(", ");
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      if (quoted) await tx.unsafe(`truncate ${quoted} restart identity cascade`);
+      for (const { table, rowsJson } of vorlage.seeds) {
+        await tx.unsafe(`insert into public."${table}" select * from jsonb_populate_recordset(null::public."${table}", ($1::text)::jsonb)`, [rowsJson]);
+      }
+      for (const { name, lastValue } of vorlage.sequences) {
+        await tx`select setval(${`public."${name}"`}, ${lastValue}::bigint, true)`;
+      }
+    });
+    return sql;
+  } catch {
+    await sql.end().catch(() => {});
+    return null;
+  }
+}
+
+/** Setzt die Umgebung und bringt die Datenbank des Workers auf den Stand der Vorlage. */
+export async function setupTestDb(options: SetupTestDbOptions = {}): Promise<postgres.Sql> {
   Object.assign(process.env, {
     DATABASE_URL: testDatabaseUrl,
     BETTER_AUTH_SECRET: "x".repeat(32),
     BETTER_AUTH_URL: "http://localhost:3000",
     HABEN_ENCRYPTION_KEY: process.env.HABEN_ENCRYPTION_KEY ?? randomBytes(32).toString("base64"),
     DOCUMENTS_DIR: workerDocumentsDir(),
+    HABEN_TEST_STUB_PDF: options.echtePdf ? "" : "1",
   });
-  await recreateDatabase(baseUrl!, databaseName(testDatabaseUrl!), templateName(baseUrl!));
-  const sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+  const workerDb = databaseName(testDatabaseUrl!);
+  const vorlage = options.freshDb ? null : readVorlageStand();
+  let sql = vorlage ? await tryFastReset(baseUrl!, testDatabaseUrl!, workerDb, vorlage) : null;
+  if (!sql) {
+    await recreateDatabase(baseUrl!, workerDb, templateName(baseUrl!));
+    sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+  }
   // Drizzle stellt den Client beim Einbinden um (Datum und Zeit als Text, JSON unverändert schreiben);
   // die Tests sind darauf geschrieben, wie für den Client der App
   const { drizzle } = await import("drizzle-orm/postgres-js");
@@ -188,8 +305,8 @@ export async function auditNachtragen(tx: postgres.TransactionSql): Promise<void
 
 /**
  * globalSetup von Vitest: legt den Temp-Ordner des Laufs an und lenkt TMPDIR, TMP und TEMP dorthin (die Worker erben das),
- * dann migriert es mit TEST_DATABASE_URL einmal je Lauf die Vorlage. Die zurückgegebene Funktion löscht den Temp-Ordner
- * am Ende des Laufs.
+ * dann migriert es mit TEST_DATABASE_URL einmal je Lauf die Vorlage und speichert ihren Zustand für schnelles Leeren.
+ * Die zurückgegebene Funktion löscht den Temp-Ordner am Ende des Laufs.
  */
 export async function setup(): Promise<() => void> {
   const { root, remove } = createRunDir();
@@ -203,7 +320,10 @@ export async function setup(): Promise<() => void> {
   try {
     const template = templateName(baseUrl);
     await recreateDatabase(baseUrl, template);
-    await migrateTestDb(withDatabase(baseUrl, template));
+    const vorlageUrl = withDatabase(baseUrl, template);
+    await migrateTestDb(vorlageUrl);
+    const stand = await captureVorlage(vorlageUrl);
+    writeFileSync(join(root, VORLAGE_DATEI), JSON.stringify(stand));
   } catch (error) {
     teardown();
     throw error;
