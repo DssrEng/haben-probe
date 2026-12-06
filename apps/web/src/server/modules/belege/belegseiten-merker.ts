@@ -18,7 +18,7 @@ const ZEITGRENZE_GEMERKT_MS = 10 * 60_000;
 
 export type Seitentext = PageText;
 
-/** Das Bild einer Seite: ein PNG, bei einer Seite, die selbst ein Bild ist (Scan in Farbe oder Grau, Foto), ein JPEG */
+/** Das Bild einer Seite: ein PNG oder, wo ein JPEG deutlich kleiner ist (Scan, Foto, Seite mit Foto), ein JPEG */
 export interface Seitenbild {
   bytes: Uint8Array;
   typ: ImageType;
