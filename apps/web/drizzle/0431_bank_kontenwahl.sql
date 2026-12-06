@@ -1,1 +1,0 @@
-ALTER TABLE "bank_connections" ADD COLUMN "released_accounts" jsonb DEFAULT '[]'::jsonb NOT NULL;

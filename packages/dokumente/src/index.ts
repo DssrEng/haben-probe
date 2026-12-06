@@ -38,6 +38,7 @@ export { eingebauteLayoutDateien, eingebautesLayoutAlsDatei, startvorlage, vorla
 export { buildQuoteDraftPdf, buildQuotePdf, quotePdfData, type QuoteDocument, type QuoteDocumentLine } from "./quote.ts";
 export {
   buildConfirmationPdf,
+  buildDeliveryNoteDraftPdf,
   buildDeliveryNotePdf,
   buildNumberedConfirmationPdf,
   confirmationPdfData,
@@ -48,6 +49,7 @@ export {
 export { buildSteuerbescheinigungPdf, steuerbescheinigungPdfData, type SteuerbescheinigungDocument } from "./steuerbescheinigung.ts";
 export { buildLohnabrechnungPdf, lohnabrechnungPdfData, type LohnabrechnungDocument } from "./lohnabrechnung.ts";
 export { buildLohnkontoPdf, lohnkontoPdfData, type LohnkontoDocument } from "./lohnkonto.ts";
+export { buildBwaPdf, bwaPdfData } from "./bwa.ts";
 export { buildLstbAusdruckPdf, lstbAusdruckPdfData, type LstbAusdruckDocument } from "./lohnsteuerbescheinigung.ts";
 export { buildDunningDraftPdf, buildDunningPdf, dunningDraftPdfData, dunningPdfData, type DunningDocument } from "./dunning.ts";
 export { buildHinterlegungPdf, hinterlegungPdfData } from "./hinterlegung.ts";

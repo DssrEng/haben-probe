@@ -1,5 +1,5 @@
 {
-  "id": "d5b1581c-9a66-4e59-8368-9ab0ed269146",
+  "id": "46f0864c-3d6f-41c2-b089-4aa99dbc94f7",
   "prevId": "23ff2090-6c73-4ff4-98ba-ba4031e5134c",
   "version": "7",
   "dialect": "postgresql",
@@ -2632,13 +2632,6 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
-        "released_accounts": {
-          "name": "released_accounts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "last_sync_at": {
           "name": "last_sync_at",
           "type": "timestamp with time zone",
@@ -4548,6 +4541,13 @@
           "notNull": true,
           "default": "'AN-{JJJJ}-{NNN}'"
         },
+        "delivery_note_number_format": {
+          "name": "delivery_note_number_format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'LS-{JJJJ}-{NNN}'"
+        },
         "invoice_counter_running": {
           "name": "invoice_counter_running",
           "type": "boolean",
@@ -6035,6 +6035,283 @@
         "datev_personenkonten_rolle": {
           "name": "datev_personenkonten_rolle",
           "value": "\"datev_personenkonten\".\"rolle\" in ('debitor', 'kreditor')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.delivery_note_drafts": {
+      "name": "delivery_note_drafts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "order_confirmation_id": {
+          "name": "order_confirmation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issue_date": {
+          "name": "issue_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivery_date": {
+          "name": "delivery_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "lines": {
+          "name": "lines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "delivery_note_drafts_order_confirmation": {
+          "name": "delivery_note_drafts_order_confirmation",
+          "columns": [
+            {
+              "expression": "order_confirmation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "delivery_note_drafts_order_confirmation_id_order_confirmations_id_fk": {
+          "name": "delivery_note_drafts_order_confirmation_id_order_confirmations_id_fk",
+          "tableFrom": "delivery_note_drafts",
+          "tableTo": "order_confirmations",
+          "columnsFrom": [
+            "order_confirmation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.delivery_notes": {
+      "name": "delivery_notes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number_year": {
+          "name": "number_year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number_counter": {
+          "name": "number_counter",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issue_date": {
+          "name": "issue_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "order_confirmation_id": {
+          "name": "order_confirmation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document": {
+          "name": "document",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pdf": {
+          "name": "pdf",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "delivery_notes_number_counter": {
+          "name": "delivery_notes_number_counter",
+          "columns": [
+            {
+              "expression": "number_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number_counter",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "delivery_notes_order_confirmation": {
+          "name": "delivery_notes_order_confirmation",
+          "columns": [
+            {
+              "expression": "order_confirmation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "delivery_notes_number_trgm_idx": {
+          "name": "delivery_notes_number_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"number\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "delivery_notes_customer_trgm_idx": {
+          "name": "delivery_notes_customer_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"document\" #>> '{buyer,name}') gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "delivery_notes_contact_id_contacts_id_fk": {
+          "name": "delivery_notes_contact_id_contacts_id_fk",
+          "tableFrom": "delivery_notes",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "contact_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "delivery_notes_order_confirmation_id_order_confirmations_id_fk": {
+          "name": "delivery_notes_order_confirmation_id_order_confirmations_id_fk",
+          "tableFrom": "delivery_notes",
+          "tableTo": "order_confirmations",
+          "columnsFrom": [
+            "order_confirmation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "delivery_notes_number_unique": {
+          "name": "delivery_notes_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "number"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "delivery_notes_number_year": {
+          "name": "delivery_notes_number_year",
+          "value": "\"delivery_notes\".\"number_year\" = extract(year from \"delivery_notes\".\"issue_date\") and \"delivery_notes\".\"number_counter\" > 0"
         }
       },
       "isRLSEnabled": false

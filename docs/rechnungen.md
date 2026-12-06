@@ -66,7 +66,7 @@ Haben merkt sich die Wahl in diesem Browser, für Rechnungen, Angebote und Mahnu
 - Hast du seit dem letzten Speichern etwas geändert, heißt der Knopf **Speichern und als PDF**: Er speichert zuerst, damit das PDF zeigt, was im Formular steht. Jeder weitere Download zeigt den neuen Stand.
 - Der Download vergibt keine Nummer, bucht nichts, versendet nichts und bettet kein XML ein. Das endgültige PDF beim Festschreiben hat keinen Vermerk.
 
-Das Entwurfs-PDF lädt nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht Entwürfe nicht und bekommt das PDF von dir. Lieferscheine entstehen aus festgeschriebenen Angeboten oder Rechnungen. [Auftragsbestätigungen](angebote.md#auftragsbestätigung-und-lieferschein) kannst du direkt anlegen oder aus einem angenommenen Angebot erstellen.
+Das Entwurfs-PDF lädt nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht Entwürfe nicht und bekommt das PDF von dir. Lieferscheine entstehen zu festgeschriebenen [Auftragsbestätigungen](angebote.md#lieferscheine) oder Rechnungen. [Auftragsbestätigungen](angebote.md#auftragsbestätigung-und-lieferschein) kannst du direkt anlegen oder aus einem angenommenen Angebot erstellen.
 
 ### Bestellnummer, Auftrag und Lieferschein
 
@@ -84,7 +84,7 @@ Viele Auftraggeber verlangen ihre Bestellnummer auf jeder Rechnung und weisen Re
 - UBL verlangt in `cac:OrderReference` immer eine Bestellnummer. Gibt es nur die Auftragsnummer, steht dort `NA`, wie PEPPOL es vorsieht; im CII entfällt die Bestellnummer dann.
 - ZUGFeRD (Profil EN 16931) erlaubt alle drei Felder, ebenso XRechnung in CII und UBL.
 - Storno und Rechnungskorrektur übernehmen die Nummern der ursprünglichen Rechnung. Eine Rechnung aus einem Angebot übernimmt Bestell- und Lieferscheinnummer des Angebots; als eigene Auftragsnummer die des Angebots oder, wenn dort keine steht, die Angebotsnummer. Das gilt auch für Abschlags- und Schlussrechnungen zum Angebot.
-- Der [Lieferschein](angebote.md#auftragsbestätigung-und-lieferschein) zur Rechnung zeigt Bestell- und Auftragsnummer.
+- Der [Lieferschein](angebote.md#lieferscheine) zur Rechnung zeigt Bestell- und Auftragsnummer.
 - Nach dem Festschreiben sind die Nummern Teil der Rechnung, gesperrt und versiegelt.
 - Eine Vorgabe der Bestellnummer am Kontakt und Felder in wiederkehrenden Rechnungen gibt es noch nicht; ebenso keine Vertrags- (BT-12) und Projektnummer (BT-11).
 
@@ -100,7 +100,7 @@ Der Beleg speichert die Lieferanschrift als Kopie; die Anschrift des Kunden blei
 - Im PDF steht sie als „Lieferanschrift“ (englisch „Delivery address“) im Kopfblock bei den weiteren Angaben, in jedem Layout. [Eigene Layouts](belegvorlagen.md) bekommen sie zusätzlich als Feld `deliveryAddress`.
 - In der E-Rechnung steht der Empfänger als BT-70 und die Anschrift als BG-15 (UBL `cac:Delivery/cac:DeliveryParty` und `cac:DeliveryLocation`, CII `ram:ShipToTradeParty`), in ZUGFeRD und XRechnung.
 - Die Umsatzsteuer richtet sich weiter nach dem Kunden. Liegt die Lieferanschrift in einem anderen Land als der Kunde, zeigt der Editor nur einen Hinweis; prüfe dann, ob die gewählte Umsatzsteuer passt.
-- Storno, Rechnungskorrektur und die Rechnung aus einem Angebot übernehmen die Lieferanschrift, ebenso der [Lieferschein](angebote.md#auftragsbestätigung-und-lieferschein) zur Rechnung.
+- Storno, Rechnungskorrektur und die Rechnung aus einem Angebot übernehmen die Lieferanschrift, ebenso der [Lieferschein](angebote.md#lieferscheine) zur Rechnung.
 - Nach dem Festschreiben ist sie Teil der Rechnung, gesperrt und versiegelt; ändert sich später der Kontakt, bleibt sie, wie sie war.
 - Wiederkehrende Rechnungen tragen keine Lieferanschrift. Entwürfe aus der REST-API bekommen die Vorgabe des Kontakts nicht von selbst; du wählst sie danach im Editor.
 
@@ -244,12 +244,12 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 | Rechnung, Angebot | Einleitung des neuen Entwurfs | Hinweis des neuen Entwurfs |
 | Mahnung, je Stufe (Zahlungserinnerung, 1. Mahnung, letzte Mahnung) | Einleitung der Stufe | Schluss der Stufe |
 | Auftragsbestätigung | direkt angelegt: Einleitung im Formular, über die REST-API ohne `intro`; aus einem Angebot beim Erzeugen, wenn das Angebot keine Einleitung hat | direkt angelegt: Hinweis im Formular, über die REST-API ohne `note`; aus einem Angebot beim Erzeugen, wenn das Angebot keinen Hinweis hat |
-| Lieferschein | – | Hinweis, beim Erzeugen |
+| Lieferschein | – | Hinweis, beim Erzeugen bzw. beim Anlegen des Entwurfs |
 
 - Bei der Mahnung wählst du die Stufe, etwa **Mahnungen: Letzte Mahnung**; eine Stufe ohne Standard behält ihre Vorlage (siehe [Mahnwesen](rechnungen-zahlung.md#mahnwesen)). Ein Standard „Mahnungen“ aus einer älteren Version galt für jede Stufe: Beim Update bleibt er Standard der 1. Mahnung, Zahlungserinnerung und letzte Mahnung bekommen je eine Kopie mit dem Namen der Stufe in Klammern. Dasselbe gilt beim Übernehmen einer älteren Exportdatei; die Rückmeldung zählt dann die Bausteine der Datei, nicht die Kopien.
 - Je Belegart und Art gibt es höchstens einen Standard. Machst du einen weiteren zum Standard, löst er den bisherigen ab, bei der Mahnung den derselben Stufe. Ein archivierter oder gelöschter Baustein ist kein Standard mehr, ein archivierter auch nicht nach dem Wiederherstellen.
 - Ein Standard gilt für alle Kunden; ein Baustein für einen bestimmten Kunden kann kein Standard sein. Der Lieferschein hat nur einen Hinweis, dort geht nur ein Fußtext.
-- Lieferschein und Auftragsbestätigung aus einem Angebot haben keinen Entwurf: Der Standard greift jedes Mal, wenn du sie erzeugst, auch für ein schon angenommenes Angebot; einen eigenen Text des Angebots ersetzt er nicht. Ohne Standard bleibt es bei den Texten des Angebots bzw. ohne Hinweis. Bei einer direkt angelegten Auftragsbestätigung füllt der Standard Einleitung und Hinweis im Formular vor; dort änderst du sie vor dem Festschreiben. Über die REST-API nimmt die Bestätigung den Standard, wenn `intro` bzw. `note` fehlen.
+- Die Auftragsbestätigung auf Abruf und der Lieferschein zur Rechnung haben keinen Entwurf: Der Standard greift jedes Mal, wenn du sie erzeugst, auch für ein schon angenommenes Angebot; einen eigenen Text des Angebots ersetzt er nicht. Ohne Standard bleibt es bei den Texten des Angebots bzw. ohne Hinweis. Bei einer direkt angelegten Auftragsbestätigung füllt der Standard Einleitung und Hinweis im Formular vor; dort änderst du sie vor dem Festschreiben. Über die REST-API nimmt die Bestätigung den Standard, wenn `intro` bzw. `note` fehlen. Ein [Lieferschein zur Auftragsbestätigung](angebote.md#lieferscheine) übernimmt den Standard beim Anlegen des Entwurfs.
 - [Platzhalter](#platzhalter-in-einleitung-und-hinweis) bleiben im Entwurf stehen und werden in Rechnung und Angebot bei Vorschau und Festschreiben eingesetzt, in der Auftragsbestätigung beim Erzeugen; eine festgeschriebene Auftragsbestätigung setzt ihre eigene Nummer und ihr Datum ein. In Mahnung und Lieferschein setzt Haben keine Platzhalter ein.
 - Die frühere **Standard-Einleitung** aus den Firmendaten hat Haben beim Update in je einen Kopftext-Baustein mit Standard für Rechnungen bzw. Angebote übernommen, ebenso beim Übernehmen der Einstellungen aus einer älteren Exportdatei.
 
@@ -413,7 +413,7 @@ Die WEEE-Reg.-Nr. aus den Firmendaten gehört nicht zu den Pflichtangaben nach �
 
 **Hinweis, keine Sperre:** Fehlt etwas, zeigen Firmendaten und Editor einen Hinweis, das Festschreiben bleibt möglich; der Fuß nennt dann nur, was eingetragen ist. Die Rechnung bleibt umsatzsteuerlich gültig, denn § 14 Abs. 4 UStG verlangt die Angaben nicht; fehlende Angaben kann das Registergericht mit Zwangsgeld durchsetzen ([§ 79 Abs. 1 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__79.html)). Eine Gesellschaft in Gründung hat vor der Eintragung noch keine Registernummer, schreibt aber schon Rechnungen, und Storno und Korrektur müssen immer möglich sein.
 
-**Festgeschriebene Rechnungen bleiben, wie sie sind:** Absender und Kunde sind mit der Rechnung gespeichert, PDF und XML sind gesperrt; ebenso bei einer [festgeschriebenen Auftragsbestätigung](angebote.md#auftragsbestätigung-und-lieferschein). Mahnung, Lieferschein und die Auftragsbestätigung auf Abruf am Angebot entstehen dagegen neu und tragen Namen, Anschrift, Pflichtangaben und WEEE-Reg.-Nr. aus den aktuellen Firmendaten, die Anschrift aus der aktuellen [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift), wenn eine eingetragen ist, und Namen und Anschrift des Kunden aus dem aktuellen Kontakt, auch zu einer älteren Rechnung. Bankverbindung, Steuernummer und Kundennummer bleiben wie auf der Rechnung.
+**Festgeschriebene Rechnungen bleiben, wie sie sind:** Absender und Kunde sind mit der Rechnung gespeichert, PDF und XML sind gesperrt; ebenso bei einer [festgeschriebenen Auftragsbestätigung](angebote.md#auftragsbestätigung-und-lieferschein) und einem [festgeschriebenen Lieferschein](angebote.md#lieferscheine). Mahnung, Lieferschein zur Rechnung und die Auftragsbestätigung auf Abruf am Angebot entstehen dagegen neu und tragen Namen, Anschrift, Pflichtangaben und WEEE-Reg.-Nr. aus den aktuellen Firmendaten, die Anschrift aus der aktuellen [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift), wenn eine eingetragen ist, und Namen und Anschrift des Kunden aus dem aktuellen Kontakt, auch zu einer älteren Rechnung. Bankverbindung, Steuernummer und Kundennummer bleiben wie auf der Rechnung.
 
 ## Buchungen
 
@@ -558,14 +558,16 @@ Für Wochen- und Monatspauschalen, Wartungsverträge oder Hosting legst du unter
 | Feld | Bedeutung |
 |---|---|
 | Bezeichnung | Name der Vorlage für die Liste, Pflicht |
-| Intervall | wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich oder jährlich |
-| Nächste Rechnung am | Rechnungsdatum des nächsten Termins. Bei Monaten liegen die folgenden Termine am selben Tag im Monat; der 31. wird in kürzeren Monaten zum Monatsende und springt danach zurück. Bei Wochen liegen sie 7, 14 bzw. 28 Tage später, am selben Wochentag. |
+| Intervall | wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich oder **Alle X Monate** und **Alle X Jahre**. Für freie Intervalle trägst du eine positive ganze Zahl ein, etwa 4 Monate oder 3 Jahre. |
+| Nächste Rechnung am | Rechnungsdatum des nächsten Termins. Bei Monats- und Jahresintervallen bleibt der Tag des Ausgangstermins der Bezugspunkt. Fehlt er im Zielmonat, gilt dessen Monatsende. Bei Wochen liegen sie 7, 14 bzw. 28 Tage später, am selben Wochentag. |
 | Endet nach dem | optional. Danach wird die Vorlage inaktiv. |
 | Leistungszeitraum | **Laufend:** die Monate ab dem Rechnungsmonat (Vorauszahlung), bei Wochen die 7, 14 bzw. 28 Tage ab dem Rechnungsdatum. **Vergangen:** die Monate davor (Abrechnung), bei Wochen ebenso viele Tage bis zum Vortag. **Bis zum Rechnungsmonat:** die Monate bis einschließlich Rechnungsmonat (Abrechnung zum Ende des Zeitraums, etwa vierteljährlich am 31.12. für 01.10. bis 31.12.); bei Wochen heißt es **Bis zum Rechnungsdatum**: ebenso viele Tage bis einschließlich Rechnungsdatum. **Keiner:** ohne Leistungszeitraum, dann gilt das Rechnungsdatum. |
 | Was am Termin passiert | **Entwurf anlegen:** du prüfst und schreibst selbst fest. **Direkt festschreiben:** Nummer, PDF, XML und Buchung wie beim Festschreiben von Hand; auf Wunsch **und per E-Mail an den Kunden schicken** (Vorlage und Adresse wie beim [Versand von Hand](#per-e-mail-versenden)). |
 | Aktiv | Ohne Häkchen erzeugt die Vorlage keine Rechnungen. |
 | Kunde, Einleitung, Positionen mit Text zur Position, Zahlungsziel, Format, Umsatzsteuer, Preise (netto oder brutto), Hinweis, Aufbewahrungshinweis, Anteil der Arbeits-, Maschinen- und Fahrtkosten | wie im Rechnungseditor |
 | Zahlungsart | Überweisung oder SEPA-Lastschrift; bei Lastschrift wählt jeder Lauf das Mandat selbst, siehe [Lastschrift](rechnungen-zahlung.md#lastschrift) |
+
+Bei einem Viermonatsintervall mit Rechnungsdatum 31.05. reicht **Laufend** vom 01.05. bis 31.08. und **Vergangen** vom 01.01. bis 30.04. Ein Jahresintervall zählt pro Jahr zwölf Monate.
 
 In Einleitung, Überschriften, Beschreibungen, Texten zur Position und Hinweis ersetzt Haben Platzhalter:
 
@@ -579,6 +581,8 @@ In Einleitung, Überschriften, Beschreibungen, Texten zur Position und Hinweis e
 Bezug ist der Leistungszeitraum, ohne Leistungszeitraum das Rechnungsdatum. „Wartung {monat} {jahr}“ wird so zu „Wartung November 2026“. Die Vorschau unter dem Formular zeigt die nächste Rechnung.
 
 **Wann die Rechnungen entstehen:** Der Server prüft kurz nach dem Start und danach stündlich, welche Termine fällig sind. War Haben aus, werden verpasste Termine mit ihrem eigenen Datum nachgeholt. Je Termin entsteht höchstens eine Rechnung, auch bei mehreren gleichzeitigen Läufen. Mit **… fällige jetzt anlegen** in der Liste startest du den Lauf sofort.
+
+Liegt ein berechnetes Datum außerhalb der Kalenderjahre 0001 bis 9999, hält Haben die Vorlage an und zeigt den Grund an.
 
 Scheitert das Festschreiben, etwa weil in den Firmendaten die IBAN fehlt, bleibt die Rechnung als Entwurf stehen. Scheitert nur der E-Mail-Versand (kein E-Mail-Zugang, keine Adresse beim Kunden, Server nicht erreichbar), ist die Rechnung festgeschrieben und du schickst sie auf ihrer Seite von Hand. Die Vorlage zeigt den Fehler, bis du sie das nächste Mal speicherst.
 
@@ -622,7 +626,7 @@ Bezahlte und ausgebuchte Rechnungen haben keinen.
 
 - **PDF herunterladen** liefert `<Belegart>-<Nummer>.pdf`, die Belegart in der Sprache der Rechnung wie beim Entwurf, etwa `Rechnung-RE-2026-0034.pdf`, `Stornorechnung-…`, `Abschlagsrechnung-…` oder `Invoice-…`. Leerzeichen und Zeichen, die in Dateinamen nicht gehen, etwa `/` aus einer übernommenen Nummer, werden zu `-`.
 - **XML herunterladen** liefert `<Belegart>-<Nummer>-cii.xml` bzw. `-ubl.xml`. Bei ZUGFeRD ist das dasselbe XML, das im PDF steckt.
-- **Lieferschein** erzeugt einen Lieferschein mit den Positionen und Mengen der Rechnung, ohne Preise (siehe [Angebote](angebote.md#auftragsbestätigung-und-lieferschein)).
+- **Lieferschein** erzeugt einen Lieferschein mit den Positionen und Mengen der Rechnung, ohne Preise (siehe [Angebote](angebote.md#lieferscheine)).
 - **Kopieren** legt für die nächste ähnliche Rechnung einen neuen Entwurf an, mit Kunde, Ansprechpartner (solange aktiv), Einleitung, Positionen (samt Text, Artikelnummer und Rabatt), Hinweis samt [Aufbewahrungshinweis](#aufbewahrungshinweis-bei-grundstücksleistungen), Bestell-, Auftrags- und Lieferscheinnummer, abweichende Lieferanschrift, Umsatzsteuer, Preismodus, Währung, Sprache, Format, Gesamtrabatt, Zahlungsziel, Skonto und Zahlungsart. Das Rechnungsdatum ist heute, Nummer, Leistungszeitraum und Kurs sind leer; aus „bereits bezahlt“ wird Überweisung. [Anhänge](#zusätzliche-anhänge) und der Bezug zu einem Angebot bleiben beim Original, das sich nicht ändert. Auch eine stornierte Rechnung lässt sich kopieren, ebenso ein Rechnungsentwurf: Im Editor steht **Kopieren** neben **Festschreiben**, am Handy unter **⋯**; Ungespeichertes wird vorher gespeichert. Stornorechnungen, Korrekturen sowie Abschlags- und Schlussrechnungen lassen sich nicht kopieren.
 
 Beide Dateien werden aus der Datenbank ausgeliefert, so wie sie beim Festschreiben entstanden sind. Sie werden nie neu erzeugt.

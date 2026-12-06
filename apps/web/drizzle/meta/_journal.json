@@ -3022,8 +3022,22 @@
     {
       "idx": 431,
       "version": "7",
-      "when": 1796551652895,
-      "tag": "0431_bank_kontenwahl",
+      "when": 1796551377740,
+      "tag": "0431_lieferscheine",
+      "breakpoints": true
+    },
+    {
+      "idx": 432,
+      "version": "7",
+      "when": 1796551393944,
+      "tag": "0432_lieferscheine_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 433,
+      "version": "7",
+      "when": 1796552268811,
+      "tag": "0433_freie_rechnungsintervalle",
       "breakpoints": true
     }
   ]
