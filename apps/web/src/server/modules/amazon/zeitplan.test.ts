@@ -1,8 +1,10 @@
 import type postgres from "postgres";
+import { germanDay } from "@haben/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { amazonReport } from "../bank/test-amazon-report.ts";
 import { amazonApi } from "./test-amazon-api.ts";
+import { addTage } from "./zeitplan-regeln.ts";
 
 /*
  * Automatischer Amazon-Abruf (#2562) mit Postgres: Fälligkeit, Pause, Stand, Fehlerwiederholung und das vorzeitige
@@ -143,6 +145,44 @@ describe.skipIf(!testDatabaseUrl)("Amazon-Zeitplan (Postgres)", () => {
     expect(nachLauf?.last_check_at).not.toBeNull();
     expect(nachLauf?.last_error).toBeNull();
     expect(await amazon.runDueAmazonAbruf(new Date(new Date(nachLauf!.last_check_at!).getTime() + 60_000))).toMatchObject({ geprueft: false });
+  });
+
+  it("prüft nicht, wenn kein aktives Amazon-Konto existiert", async () => {
+    // Ohne Konto lädt der Lauf die Reports nur, um „kein Konto“ zu melden; der nächste Lauf holt sie nach dem Anlegen.
+    // Ausschließen ist für Zahlungsdienstleister gesperrt (Trigger); der Zustand entsteht nur mit Bestandsdaten.
+    const ausschliessen = (wert: Date | null) =>
+      sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update bank_accounts set excluded_at = ${wert?.toISOString() ?? null} where provider = 'amazon'`;
+      });
+    await ausschliessen(new Date());
+    try {
+      api.stand.reports = [report("R-Z5", "S-Z5", "302-75")];
+      expect(await amazon.runDueAmazonAbruf(jetzt)).toMatchObject({ geprueft: false });
+      expect(api.stand.downloads).toEqual([]);
+      expect((await stand())?.last_check_at).toBeNull();
+    } finally {
+      await ausschliessen(null);
+    }
+  });
+
+  it("lässt die Meldung „Keine neuen Abrechnungen“ beim Lauf des Zeitplans weg, von Hand bleibt sie", async () => {
+    expect(await amazon.runDueAmazonAbruf(jetzt)).toMatchObject({ geprueft: true, uebernommen: 0 });
+    expect(amazon.amazonLaufStand()?.meldungen).toEqual([]);
+
+    amazon.amazonLaufStarten(actor);
+    await amazon.amazonLaufBeendet();
+    expect(amazon.amazonLaufStand()?.meldungen).toEqual([{ tone: "ok", text: "Keine neuen Abrechnungen bei Amazon." }]);
+  });
+
+  it("nennt den nächsten Termin aus dem gespeicherten Zeitplan", async () => {
+    const gestern = addTage(germanDay(new Date()), -1);
+    await sql`update amazon_sp_connections
+      set pruef_intervall = 'woechentlich', pruef_stunde = 7, last_check_at = ${`${gestern}T12:00:00+01:00`},
+          last_error = null, unvollstaendig = false`;
+    expect(await amazon.amazonSpSummary()).toMatchObject({
+      naechstePruefung: { tag: addTage(germanDay(new Date()), 6), stunde: 7 },
+    });
   });
 
   it("prüft ohne Zugang nicht", async () => {
