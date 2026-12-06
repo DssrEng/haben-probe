@@ -10,7 +10,7 @@ description: >-
 Haben ist Open Source und kostenlos selbst zu betreiben. Ohne eigenen Server buchst du das Hosting der Maintainer oder
 lässt dir Haben von einem IT-Dienstleister einrichten. Die Software ist in jedem Fall dieselbe, mit allen Funktionen.
 
-<a id="haben-gehostet"></a><a id="haben-cloud"></a>
+<a id="haben-gehostet"></a>
 
 ## Hosting der Maintainer
 
