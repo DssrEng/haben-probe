@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { createPdfReader, type PdfReader } from "@speicherstadt/pdf";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { serverEnvironment } from "../../../../e2e/server-env.ts";
 import { belegseiten } from "./belegseiten-merker.ts";
 import { textPdf } from "./test-text-pdf.ts";
@@ -112,6 +112,11 @@ describe("Seiten eines PDF-Belegs: was der Leser schon gelesen hat, bleibt (#215
 });
 
 describe("Seiten eines PDF-Belegs: was sich nicht zeigen lässt (#2155)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   it("nennt den Grund statt der Meldung des Lesers", async () => {
     const { seiten } = zaehlend({ kaputt: "unreadable", geheim: "password", riesig: "too-large", langsam: "timeout", gierig: "memory" });
     const grund = async (sha: string) => {
@@ -137,7 +142,55 @@ describe("Seiten eines PDF-Belegs: was sich nicht zeigen lässt (#2155)", () => 
     expect(aufrufe).toEqual(["info:langsam", "bild:langsam:1:600", "text:langsam:1"]);
   });
 
+  it("versucht ein PDF, das die Zeitgrenze riss, nach zehn Minuten wieder: Der Rechner kann nur beschäftigt gewesen sein", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-06T10:00:00Z") });
+    const { aufrufe, seiten } = zaehlend({ langsam: "timeout", gierig: "memory" });
+    for (const sha of ["langsam", "gierig"]) {
+      await seiten.angaben(sha, laden);
+      await seiten.bild(sha, laden, 1, 600);
+    }
+    vi.setSystemTime(new Date("2026-12-06T10:09:59Z"));
+    await seiten.angaben("langsam", laden);
+    await seiten.bild("langsam", laden, 1, 600);
+    expect(aufrufe).toEqual(["info:langsam", "bild:langsam:1:600", "info:gierig", "bild:gierig:1:600"]);
+    vi.setSystemTime(new Date("2026-12-06T10:10:01Z"));
+    aufrufe.length = 0;
+    expect(await seiten.angaben("langsam", laden)).toEqual({ ok: false, grund: "aufwand" });
+    expect(await seiten.bild("langsam", laden, 1, 600)).toBeNull();
+    // Was am Speicher scheiterte, liegt an der Datei und bleibt gemerkt
+    await seiten.angaben("gierig", laden);
+    await seiten.bild("gierig", laden, 1, 600);
+    expect(aufrufe).toEqual(["info:langsam", "bild:langsam:1:600"]);
+  });
+
+  it("merkt sich Fehlschläge nicht ohne Ende: Auch sie fallen aus dem Merker der Bilder", async () => {
+    const { aufrufe, seiten } = zaehlend({ kaputt: "unreadable" });
+    // Jeder wiegt 1 KiB von 64 MiB
+    for (let nr = 1; nr <= 64 * 1024 + 1; nr++) await seiten.bild("kaputt", laden, nr, 600);
+    aufrufe.length = 0;
+    await seiten.bild("kaputt", laden, 2, 600);
+    expect(aufrufe).toEqual([]);
+    await seiten.bild("kaputt", laden, 1, 600);
+    expect(aufrufe).toEqual(["bild:kaputt:1:600"]);
+  });
+
+  it("schreibt eine Störung ins Log, mit Prüfsumme, Seite und Code, und sonst nichts: Was an der Datei liegt, sieht der Nutzer selbst", async () => {
+    const zeilen = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { seiten } = zaehlend({ abbruch: "crashed", kaputt: "unreadable", langsam: "timeout", ende: "closed" });
+    for (const sha of ["abbruch", "kaputt", "langsam", "ende"]) {
+      await seiten.angaben(sha, laden);
+      await seiten.bild(sha, laden, 2, 600);
+    }
+    expect(
+      zeilen.mock.calls.map(([meldung, felder]) => [meldung, (felder as { seite: string }).seite, (felder as { error: { code: string } }).error.code]),
+    ).toEqual([
+      ["Belegvorschau: PDF nicht gelesen", "angaben:abbruch", "crashed"],
+      ["Belegvorschau: PDF nicht gelesen", "bild:abbruch:2:600", "crashed"],
+    ]);
+  });
+
   it("versucht es nach einer Störung neu: Ein abgebrochener Prozess sagt nichts über die Datei", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const { aufrufe, seiten, scheitern } = zaehlend({ a: "crashed" });
     expect(await seiten.angaben("a", laden)).toEqual({ ok: false, grund: "stoerung" });
     expect(await seiten.bild("a", laden, 1, 600)).toBeNull();
@@ -156,8 +209,14 @@ describe("Seiten eines PDF-Belegs: was sich nicht zeigen lässt (#2155)", () => 
       pageImage: () => Promise.reject(new Error("unbenutzt")),
       pageText: () => Promise.reject(new Error("unbenutzt")),
     });
+    const zeilen = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fehlt = () => Promise.reject(new Error("ENOENT: /var/lib/haben/belege/ab/cd"));
     expect(await seiten.angaben("a", fehlt)).toEqual({ ok: false, grund: "stoerung" });
+    // Im Log steht, was fehlt
+    expect(zeilen).toHaveBeenCalledWith("Belegvorschau: PDF nicht gelesen", {
+      seite: "angaben:a",
+      error: expect.objectContaining({ message: "ENOENT: /var/lib/haben/belege/ab/cd" }),
+    });
   });
 });
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   aktuelleSeite,
-  BILDBREITEN,
   bildbreite,
   bildquellen,
+  geklicktesWort,
   liegtQuer,
   seitenStand,
   seitenverhaeltnis,
@@ -19,7 +19,9 @@ describe("Seitenbilder der Belegvorschau (#2155)", () => {
   });
 
   it("bietet dem Browser jede Breite mit ihrer Angabe an", () => {
-    expect(bildquellen("b1", 3)).toBe(BILDBREITEN.map((breite) => `/api/belegseite/b1/3?breite=${breite} ${breite}w`).join(", "));
+    expect(bildquellen("b1", 3)).toBe(
+      "/api/belegseite/b1/3?breite=600 600w, /api/belegseite/b1/3?breite=1000 1000w, /api/belegseite/b1/3?breite=1600 1600w, /api/belegseite/b1/3?breite=2400 2400w",
+    );
   });
 });
 
@@ -50,6 +52,23 @@ describe("Zoom und Drehen der Belegvorschau (#2155)", () => {
     expect(seitenverhaeltnis(a4, 0)).toBeCloseTo(595 / 842, 10);
     expect(seitenverhaeltnis(a4, 180)).toBeCloseTo(595 / 842, 10);
     expect(seitenverhaeltnis(a4, 90)).toBeCloseTo(842 / 595, 10);
+  });
+});
+
+describe("Klick auf ein Wort der Belegvorschau (#2155)", () => {
+  const wort = { text: "119,00" };
+
+  it("meint das Wort, wenn nichts markiert ist oder der Browser keine Auswahl kennt", () => {
+    expect(geklicktesWort(wort, { isCollapsed: true })).toBe(wort);
+    expect(geklicktesWort(wort, null)).toBe(wort);
+  });
+
+  it("meint kein Wort, wenn dabei Text markiert wurde: Wer markiert, wollte nicht klicken", () => {
+    expect(geklicktesWort(wort, { isCollapsed: false })).toBeNull();
+  });
+
+  it("meint kein Wort neben den Wörtern", () => {
+    expect(geklicktesWort(null, { isCollapsed: true })).toBeNull();
   });
 });
 

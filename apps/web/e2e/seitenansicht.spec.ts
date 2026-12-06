@@ -3,6 +3,7 @@ import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse, belegLoeschen } from "./einrichtung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
+import { bilder } from "./warten.ts";
 
 /** Vorschau eines Belegs in Haben statt in der PDF-Anzeige des Browsers (#2155). Alle Daten sind erfunden. */
 
@@ -62,6 +63,9 @@ const leiste = (von: Page | Locator) => von.getByRole("group", { name: "Ansicht"
 const seiten = (page: Page) => page.getByRole("region", { name: "Seitenansicht" });
 const geladen = (bild: Locator) => expect.poll(() => bild.evaluate((b: HTMLImageElement) => b.complete && b.naturalWidth)).toBeGreaterThan(0);
 const groesse = async (element: Locator) => (await element.boundingBox())!;
+/** Ob das Element den Fokus noch hat, nachdem der Browser neu gezeichnet hat: Erst dann nimmt er ihn einem gesperrten Knopf */
+const hatFokus = (element: Locator) =>
+  element.evaluate((el) => new Promise<boolean>((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => fertig(document.activeElement === el)))));
 
 /** Zieht mit der Maus von der linken Kante des ersten bis zur rechten Kante des zweiten Wortes */
 async function markieren(page: Page, von: Locator, bis: Locator): Promise<string> {
@@ -120,12 +124,25 @@ test("PDF-Beleg: Zoom und Drehen ändern nur die Ansicht, die Leiste nennt die S
     .getByRole("button", { name: /auf Breite einpassen/ })
     .click();
   expect((await groesse(blatt)).width).toBeCloseTo(breite, 0);
-  for (let i = 0; i < 2; i++) await leiste(page).getByRole("button", { name: "Herauszoomen" }).click();
+  // Mit der Tastatur bis ans Ende der Stufen: Der Knopf sperrt sich und behält den Fokus, sonst gälten die Kürzel der Seite
+  const heraus = leiste(page).getByRole("button", { name: "Herauszoomen" });
+  await heraus.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
   await expect(leiste(page).getByRole("button", { name: /^50 %/ })).toBeVisible();
-  await expect(leiste(page).getByRole("button", { name: "Herauszoomen" })).toBeDisabled();
-  await leiste(page)
-    .getByRole("button", { name: /auf Breite einpassen/ })
-    .click();
+  await expect(heraus).toBeDisabled();
+  expect(await hatFokus(heraus)).toBe(true);
+  const einpassen = leiste(page).getByRole("button", { name: /auf Breite einpassen/ });
+  await einpassen.focus();
+  await page.keyboard.press("Enter");
+  await expect(einpassen).toHaveAccessibleName(/^100 %/);
+  await expect(einpassen).toBeDisabled();
+  expect(await hatFokus(einpassen)).toBe(true);
+  expect((await groesse(blatt)).width).toBeCloseTo(breite, 0);
+  // Vom Anfang aus vergrößert bleibt der Kopf des Belegs stehen
+  for (let i = 0; i < 3; i++) await leiste(page).getByRole("button", { name: "Heranzoomen" }).click();
+  await expect(leiste(page).getByRole("button", { name: /^200 %/ })).toBeVisible();
+  expect(await seiten(page).evaluate((bereich) => bereich.scrollTop)).toBe(0);
+  await einpassen.click();
 
   // Hochkant wird quer, nach vier Vierteln steht die Seite wieder wie zuvor
   const hochkant = await groesse(blatt);
@@ -143,6 +160,45 @@ test("PDF-Beleg: Zoom und Drehen ändern nur die Ansicht, die Leiste nennt die S
   await expect(leiste(page)).toContainText("Seite 2 von 2");
 });
 
+test("Vergrößerter Beleg: Pfeiltaste und Wischen rollen ihn, statt den Beleg zu wechseln", async ({ page }) => {
+  await oeffnen(page, RECHNUNG);
+  const beleg = page.url();
+  await geladen(seiten(page).getByRole("img", { name: "Seite 1" }));
+  // In die Richtung, in der es einen Beleg gibt: Dorthin wechselten Taste und Wischen sonst
+  const weiter = await page.getByRole("button", { name: /Nächster/ }).isEnabled();
+  const taste = weiter ? "ArrowRight" : "ArrowLeft";
+  const wischen = (dx: number) =>
+    seiten(page)
+      .locator(".seite")
+      .first()
+      .evaluate((el, dx) => {
+        const punkt = (x: number) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 200 });
+        el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [punkt(300)] }));
+        el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, changedTouches: [punkt(300 + dx)] }));
+      }, dx);
+
+  for (let i = 0; i < 3; i++) await leiste(page).getByRole("button", { name: "Heranzoomen" }).click();
+  await expect(leiste(page).getByRole("button", { name: /^200 %/ })).toBeVisible();
+  const links = () => seiten(page).evaluate((bereich) => bereich.scrollLeft);
+  const vorher = await links();
+  await seiten(page).focus();
+  await page.keyboard.press(taste);
+  await expect.poll(links).not.toBe(vorher);
+  await wischen(weiter ? -150 : 150);
+  // Der Wechsel käme mit dem Wischen; danach steht derselbe Beleg mit seinem Zoom da
+  await bilder(page);
+  expect(page.url()).toBe(beleg);
+  await expect(leiste(page).getByRole("button", { name: /^200 %/ })).toBeVisible();
+
+  // Auf Breite eingepasst rollt nichts quer: Die Pfeiltaste wechselt wie überall auf der Seite den Beleg
+  await leiste(page)
+    .getByRole("button", { name: /auf Breite einpassen/ })
+    .click();
+  await seiten(page).focus();
+  await page.keyboard.press(taste);
+  await page.waitForURL((url) => url.href !== beleg);
+});
+
 test("PDF-Beleg mit vielen Seiten: höchstens 50 in der Vorschau, geladen wird, was in die Nähe kommt", async ({ page }) => {
   const datei = await oeffnen(page, LANG);
   await expect(leiste(page)).toContainText("Seite 1 von 51");
@@ -155,6 +211,17 @@ test("PDF-Beleg mit vielen Seiten: höchstens 50 in der Vorschau, geladen wird, 
   await seiten(page).evaluate((bereich) => bereich.scrollTo(0, bereich.scrollHeight));
   await geladen(seiten(page).getByRole("img", { name: "Seite 50" }));
   await expect(leiste(page)).toContainText("Seite 50 von 51");
+
+  // Ein Zoomschritt lädt nur neu, was in der Nähe liegt: Seite 1 ist weit weg und behält ihre Bildbreite
+  const bildbreite = (nr: number) =>
+    seiten(page)
+      .getByRole("img", { name: `Seite ${nr}`, exact: true })
+      .getAttribute("sizes");
+  const fern = await bildbreite(1);
+  const nah = await bildbreite(50);
+  await leiste(page).getByRole("button", { name: "Heranzoomen" }).click();
+  await expect.poll(() => bildbreite(50)).not.toBe(nah);
+  expect(await bildbreite(1)).toBe(fern);
 });
 
 test("Beschädigtes PDF: Meldung am Beleg statt eines leeren Rahmens", async ({ page }) => {
@@ -164,7 +231,36 @@ test("Beschädigtes PDF: Meldung am Beleg statt eines leeren Rahmens", async ({ 
   await expect(beleg.getByRole("link", { name: "Datei öffnen" })).toHaveAttribute("href", datei);
   await expect(page.locator("iframe")).toHaveCount(0);
   await expect(leiste(page)).toHaveCount(0);
+  // Die Spalte ist schon die Karte: Die Meldung steht darin ohne eigenen Rahmen (DESIGN.md, Karten)
+  const karte = beleg.locator(".seiten-ersatz");
+  expect(await karte.evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).boxShadow])).toEqual(["0px", "none"]);
   expect(await axeVerstoesse(page)).toEqual([]);
+});
+
+test("Störung beim Laden: „Erneut versuchen“ zeigt die Seiten, und die Bildbreite folgt danach weiter dem Fenster", async ({ page }) => {
+  // Die erste Antwort mit den Seitenangaben scheitert, wie bei einem abgebrochenen Prozess
+  let gestoert = false;
+  await page.route(/_serverFn/, async (route) => {
+    const antwort = await route.fetch();
+    if (gestoert || !(await antwort.text()).includes("groessen")) return route.fulfill({ response: antwort });
+    gestoert = true;
+    return route.fulfill({ status: 500, body: "" });
+  });
+  const datei = await oeffnen(page, RECHNUNG);
+  const beleg = page.getByRole("region", { name: "Beleg" });
+  await expect(beleg).toContainText("Die Vorschau ließ sich nicht erzeugen.");
+  await expect(beleg.getByRole("link", { name: "Datei öffnen" })).toHaveAttribute("href", datei);
+  await beleg.getByRole("button", { name: "Erneut versuchen" }).click();
+  const bild = seiten(page).getByRole("img", { name: "Seite 1" });
+  await geladen(bild);
+  // Der Knopf ist weg; der Fokus steht in der Ansicht und nicht auf der Seite, wo Esc zur Liste führte
+  await expect(seiten(page)).toBeFocused();
+  // Nach der Karte steht ein neuer Rollbereich im Dokument; gemessen wird er, nicht der alte
+  const breite = async () => Number.parseInt((await bild.getAttribute("sizes")) ?? "", 10);
+  const vorher = await breite();
+  expect(vorher).toBeGreaterThan(0);
+  await page.setViewportSize({ width: LAPTOP.width + 300, height: LAPTOP.height });
+  await expect.poll(breite).toBeGreaterThan(vorher);
 });
 
 test("Bildbeleg: dasselbe Blatt mit Zoom und Drehen, ohne Seitenzahl", async ({ page }) => {

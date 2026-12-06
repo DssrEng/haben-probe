@@ -115,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     expect((await abruf("1", "600", "keine-uuid")).status).toBe(404);
   }, 30_000);
 
-  it("beendet beim Herunterfahren den Prozess, der PDFs liest: Nach einer Vorschau hielte er den Server sonst am Leben", async () => {
+  it("beendet beim Herunterfahren den Prozess, der PDFs liest: Laufende und wartende Seiten hielten den Server sonst am Leben", async () => {
     const pdf = await documents.uploadDocument(actor, { bytes: textPdf(["Herunterfahren 4711"]), filename: "herunterfahren.pdf" });
     expect(await belege.belegSeitenAngaben(pdf.id)).toMatchObject({ ok: true, seiten: 1 });
     expect(pdfProzesse()).toHaveLength(1);
