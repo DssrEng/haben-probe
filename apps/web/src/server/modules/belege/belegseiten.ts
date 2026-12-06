@@ -1,4 +1,4 @@
-import { createPdfReader } from "@speicherstadt/pdf";
+import { createPdfReader, type PdfReader } from "@speicherstadt/pdf";
 import { eq } from "drizzle-orm";
 import { SEITEN_HOECHSTENS, type SeitenAngaben } from "../../../lib/belegseiten.ts";
 import { db, schema } from "../../db/index.ts";
@@ -13,15 +13,38 @@ export type { Seitentext } from "./belegseiten-merker.ts";
 /** Mehr Wörter hat keine Belegseite; darüber fehlt der Rest in der Textebene */
 const WOERTER_HOECHSTENS = 5000;
 
+/**
+ * Prozessweit statt je Modul: Im Build bringen Nitro-Plugins und SSR-Bundle je eine eigene Kopie dieser Datei mit (wie
+ * db/index.ts). schliesseBelegseiten() muss den Leser aus jeder Kopie erreichen.
+ */
+const LESER = Symbol.for("haben.pdfLeser");
+const prozessweit = globalThis as { [LESER]?: Set<PdfReader> };
+
+const leser = prozessweit[LESER] ?? new Set();
+prozessweit[LESER] = leser;
+
 let geteilt: Belegseiten | undefined;
 
 /** Ein Leser für den ganzen Server. Im Image steht der gebündelte Einstieg des Prozesses in PDF_WORKER_PATH, sonst startet der Baustein seinen eigenen */
 function seiten(): Belegseiten {
+  if (geteilt) return geteilt;
   const einstieg = env().PDF_WORKER_PATH;
-  geteilt ??= belegseiten(
-    createPdfReader({ maxPages: SEITEN_HOECHSTENS, maxWords: WOERTER_HOECHSTENS, ...(einstieg ? { workerCommand: [process.execPath, einstieg] } : {}) }),
-  );
+  const pdfLeser = createPdfReader({
+    maxPages: SEITEN_HOECHSTENS,
+    maxWords: WOERTER_HOECHSTENS,
+    ...(einstieg ? { workerCommand: [process.execPath, einstieg] } : {}),
+  });
+  leser.add(pdfLeser);
+  geteilt = belegseiten(pdfLeser);
   return geteilt;
+}
+
+/**
+ * Beendet den Prozess, der PDFs liest, damit der Server sich beenden kann: Nach einer Vorschau wartet er sonst noch
+ * 60 s auf die nächste Seite.
+ */
+export function schliesseBelegseiten(): void {
+  for (const offen of leser) offen.close();
 }
 
 /** Prüfsumme des Belegs, wenn er ein PDF ist; die Rechte prüft, wer hier aufruft */
