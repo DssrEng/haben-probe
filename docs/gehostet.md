@@ -2,7 +2,7 @@
 title: "Haben Cloud oder Partner"
 description: >-
   Haben ohne eigenen Server: Haben Cloud ist das Hosting der Maintainer auf haben.cloud. IT-Dienstleister und
-  Steuerberatungen richten Haben über das Partnerprogramm für ihre Kunden ein.
+  Hoster richten Haben über das Partnerprogramm für ihre Kunden ein.
 ---
 
 # Haben Cloud oder Partner
@@ -44,9 +44,12 @@ Festschreibungen, Änderungsprotokoll und Siegel kommen unverändert mit.
 
 ## Partnerprogramm
 
-IT-Dienstleister, Hoster und Steuerberatungen, die Haben für ihre Kunden einrichten und betreuen, werden Partner. Was
-Partner bei Haben Cloud bekommen, steht auf [haben.cloud](https://haben.cloud/#partner), das Programm für alle Apps der
+IT-Dienstleister und Hoster, die Haben für ihre Kunden einrichten und betreuen, werden Partner. Was Partner bei
+Haben Cloud bekommen, steht auf [haben.cloud](https://haben.cloud/#partner), das Programm für alle Apps der
 Speicherstadt unter [speicherstadt.org/partner](https://speicherstadt.org/partner/).
+
+Für Steuerberatungen und ihre Mandanten gibt es auf haben.cloud
+[eigene Konditionen](https://haben.cloud/#steuerberatung).
 
 ## Fragen
 
