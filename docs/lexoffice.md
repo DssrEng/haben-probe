@@ -277,11 +277,11 @@ Außerdem lehnt Haben die Übernahme ab, wenn die Rechnungsnummer in Haben schon
 
 ## Schritt 4: Exporte ablegen
 
-Was die API nicht liefert, lädst du als Datei hoch. Wähle die Art, das Geschäftsjahr (beim DATEV-Stapel optional) und eine oder mehrere Dateien (bis zu 50 auf einmal, je höchstens 100 MB):
+Was die API nicht liefert, lädst du als Datei hoch. Wähle die Art, das Geschäftsjahr (beim DATEV-Stapel optional) und eine oder mehrere Dateien (bis zu 50 auf einmal, je höchstens 100 MB). Einen Upload übernimmt Haben ganz oder gar nicht: Lehnt es eine Datei ab, legt es auch die übrigen nicht ab und nennt den Grund; dann lädst du den Upload ohne diese Datei noch einmal hoch. Ausnahme ist die ZIP aus dem [Skript für FastBill](fastbill.md#buchungsstapel-per-skript), deren Stapel Haben je Jahr ablegt.
 
 | Art | Woher | Was Haben damit macht |
 | --- | --- | --- |
-| DATEV-Buchungsstapel | Lexware Office, DATEV-Export, je Geschäftsjahr die CSV mit den Buchungen | Ablegen und zeilenweise einlesen |
+| DATEV-Buchungsstapel | Lexware Office, DATEV-Export, je Geschäftsjahr die CSV mit den Buchungen; von der Steuerberatung alle Stapel eines Jahres, auch als ZIP | Ablegen und zeilenweise einlesen |
 | IDEA-Export | Lexware Office, Export für die Betriebsprüfung | Ablegen |
 | ELSTER-Protokoll | Übertragungsprotokolle der Voranmeldungen | Ablegen |
 | Kontoauszug | Bank, als PDF | Ablegen |
@@ -301,7 +301,9 @@ Haben erkennt einen Buchungsstapel am Inhalt, auch wenn du eine andere Art gewä
 - **Belegdatum:** DATEV schreibt meist nur Tag und Monat (`TTMM`). Das Jahr ergibt sich aus dem Wirtschaftsjahresbeginn in der Kopfzeile; Monate vor dem Beginnmonat gehören ins Folgejahr. Liegt das Datum außerhalb des Zeitraums aus der Kopfzeile, nimmt Haben das andere Kalenderjahr des Zeitraums, sonst gibt es eine Warnung. `TTMMJJJJ` wird direkt gelesen.
 - **Geschäftsjahr:** Lässt du das Feld leer, nimmt Haben das Jahr des Wirtschaftsjahresbeginns.
 - **Fehler:** Negative Umsätze, ein Soll/Haben-Kennzeichen außer S oder H, fehlende Konten oder ein unmögliches Datum führen zur Ablehnung der ganzen Datei mit Zeilennummer. Hinweise wie „Umsatz ist 0,00“ werden angezeigt, die Datei wird trotzdem übernommen.
-- **Überschneidung:** Ein Zeitraum darf nur einmal übernommen werden. Liegt eine schon eingelesene Buchung zwischen dem ersten und dem letzten Datum des neuen Stapels, lehnt Haben die Datei ab und nennt die vorhandene.
+- **Überschneidung:** Ein Zeitraum darf nur einmal übernommen werden. Liegt eine schon eingelesene Buchung zwischen dem ersten und dem letzten Datum des neuen Stapels, lehnt Haben die Datei ab und nennt die vorhandene. Das verhindert, dass dasselbe Jahr aus zwei Quellen doppelt im Archiv liegt, etwa als eigener Export und als Stapel der Steuerberatung; herausnehmen lässt sich ein Stapel nicht mehr.
+- **Ein Jahr aus der Kanzlei:** DATEV liefert ein Jahr als viele Stapel: je Monat einen aus dem Vorsystem und einen für den Lohn, dazu Eröffnung, Abschlussbuchungen und Anlagen. Die Monatsstapel tragen nachgebuchte Belege früherer Monate, die Abschlussbuchungen verteilen sich über das Jahr; die Zeiträume überschneiden sich also. Lade deshalb alle Stapel eines Jahres in einem Upload hoch: Untereinander dürfen sich die Stapel eines Uploads überschneiden, gegen das Archiv gilt die Regel oben. Steht dieselbe Buchung (Datum, Betrag, Soll/Haben, Konto, Gegenkonto, BU-Schlüssel, Belegfeld 1 und Buchungstext gleich) in zwei Stapeln desselben Uploads, lehnt Haben ab: Dann ist ein Zeitraum zweimal exportiert.
+- **ZIP aus DATEV:** Eine ZIP, in der nur DATEV-Exporte liegen, auch in einem Ordner, packt Haben aus und legt jeden Buchungsstapel ab, als wäre er einzeln hochgeladen, mit dem Jahr aus seiner Kopfzeile; Art und Geschäftsjahr aus dem Formular gelten für die Stapel nicht. Ein anderer DATEV-Export darin, etwa Debitoren/Kreditoren, liegt als Sonstiges im Geschäftsjahr aus dem Formular oder, ohne Angabe, im Jahr der Stapel. Die ZIP selbst legt Haben nicht ab, die Stapel darin sind die Originale. Eine ZIP mit anderen Dateien oder mit dem Ordner „abweichende Wirtschaftsjahre“ aus sevDesk liegt wie bisher unverändert im Archiv.
 
 Ein [KI-Assistent](ki-assistenten.md#voranmeldungen-aus-lexware-office-vergleichen) liest die Salden je Konto und Monat und die einzelnen Buchungen über die Werkzeuge `lexoffice_konten` und `lexoffice_buchungen`.
 
