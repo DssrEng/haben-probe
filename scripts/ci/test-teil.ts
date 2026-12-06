@@ -15,14 +15,16 @@ export interface GewichteteDatei {
 const DB_TEST = /\b(?:setupTestDb|testDatabaseUrl)\b/;
 const ECHTE_PDF = /echtePdf\s*:\s*true/;
 const TEST_AUFRUF = /\b(?:it|test)\s*(?:\.\s*(?:each|concurrent|skipIf)\s*)?\(/g;
+const EACH_MATRIX = /\b(?:it|test|describe)\s*\.\s*each\s*\(/g;
 
-/** Schätzt das Laufzeitgewicht einer Testdatei anhand von DB-Nutzung, Testzahl, Umfang und echtem Typst-Rendering */
+/** Schätzt das Laufzeitgewicht einer Testdatei anhand von DB-Nutzung, Testzahl, Matrizen, Umfang und echtem Typst-Rendering */
 export function gewichtFuer(inhalt: string, pfad = ""): number {
   const tests = inhalt.match(TEST_AUFRUF)?.length ?? 0;
   const zeilen = inhalt.split("\n").length;
   if (DB_TEST.test(inhalt)) {
-    const faktor = ECHTE_PDF.test(inhalt) || pfad.endsWith("layouts.test.ts") ? 3 : 1;
-    return Math.max(15, Math.round((5 + tests * 3 + Math.floor(zeilen / 40)) * faktor));
+    const matrizen = inhalt.match(EACH_MATRIX)?.length ?? 0;
+    const faktor = ECHTE_PDF.test(inhalt) || pfad.endsWith("layouts.test.ts") ? 2 : 1;
+    return Math.max(15, Math.round((10 + tests * 2 + matrizen * 20 + Math.floor(zeilen / 15)) * faktor));
   }
   if (pfad.includes("packages/dokumente/") && pfad.includes("layout")) return Math.max(10, tests * 3);
   return Math.max(1, Math.floor(tests / 10));

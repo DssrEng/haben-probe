@@ -154,7 +154,7 @@ Seiten der Doku:
 
 ## Tests
 
-Die Tests laufen mit Vitest (`vitest.config.ts`), jede Datei in einem eigenen Worker, in der CI nach Gewicht in vier Teilen (`bun scripts/ci/test-teil.ts <n>/4`, Budget 4 Minuten je Teil). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
+Die Tests laufen mit Vitest (`vitest.config.ts`), jede Datei in einem eigenen Worker, in der CI nach Gewicht in fünf Teilen (`bun scripts/ci/test-teil.ts <n>/5`, Budget 4 Minuten je Teil). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
 
 ```sh
 bun run test

@@ -22,10 +22,15 @@ describe("Vitest-Teile nach Gewicht (scripts/ci/test-teil.ts)", () => {
     expect(teile.map((t) => t.reduce((sum, p) => sum + gewichte[p]!, 0))).toEqual([110, 105, 100]);
   });
 
-  it("bewertet DB-Tests mit setupTestDb oder testDatabaseUrl deutlich höher als reine Unit-Tests", () => {
+  it("bewertet DB-Tests, echtePdf, Matrizen und Typst-Layout-Tests deutlich höher als reine Unit-Tests", () => {
     const unit = "import { it, expect } from 'vitest'; it('ok', () => expect(1).toBe(1));";
-    const db = `${unit}\nimport { setupTestDb } from './test-db.ts';`;
+    const db = `${"it('fall', () => {});\n".repeat(4)}import { setupTestDb } from './test-db.ts';`;
+    const dbPdf = `${db}\nsetupTestDb({ echtePdf: true });`;
+    const dbMatrix = `${db}\nit.each([1, 2])('fall %s', () => {});`;
     expect(gewichtFuer(db)).toBeGreaterThan(gewichtFuer(unit) * 10);
+    expect(gewichtFuer(dbPdf)).toBeGreaterThanOrEqual(gewichtFuer(db) * 2);
+    expect(gewichtFuer(dbMatrix)).toBeGreaterThan(gewichtFuer(db));
+    expect(gewichtFuer(unit, "packages/dokumente/src/layout-schema.test.ts")).toBeGreaterThan(gewichtFuer(unit) * 5);
   });
 
   it("parst gültige Teilangaben und lehnt ungültige ab", () => {

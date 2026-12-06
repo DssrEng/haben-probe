@@ -93,12 +93,27 @@ describe.skipIf(!testDatabaseUrl)("Worker-Datenbank wiederverwenden (Postgres)",
       const [seqReset] = await second<{ v: string }[]>`select nextval('public.documents_extraction_queue_seq')::text as v`;
       expect(seqReset!.v).toBe("1");
 
-      // leeren() mit CASCADE löscht Kind-Tabellen (contact_versions, per Trigger angelegt) per DELETE mit
+      // leeren() mit CASCADE löscht Kind-Tabellen (contact_versions, per Trigger angelegt) per DELETE ohne neues Relfilenode
+      const relfilenodeOf = async (t: string) =>
+        (await second<{ n: string }[]>`select relfilenode::text as n from pg_class where oid = ${`public.${t}`}::regclass`)[0]!.n;
+      const contactsNode = await relfilenodeOf("contacts");
       await second`insert into contacts (id, name, strasse, plz, ort, land) values ('00000000-0000-4000-8000-000000000001', 'Kunde', 'Str 1', '10115', 'Berlin', 'DE')`;
       expect(await second`select contact_id from contact_versions`).toHaveLength(1);
+      // Ohne CASCADE muss Postgres RESTRICT melden (Rückfall auf echtes TRUNCATE)
+      await expect(leeren(second)`truncate contacts`).rejects.toThrow(/foreign key/i);
       await leeren(second)`truncate contacts cascade`;
       expect(await second`select id from contacts`).toEqual([]);
       expect(await second`select contact_id from contact_versions`).toEqual([]);
+      expect(await relfilenodeOf("contacts")).toBe(contactsNode);
+
+      // RESTART IDENTITY im schnellen DELETE-Pfad setzt die zugehörige Sequenz ohne neues Relfilenode zurück
+      const versionsNode = await relfilenodeOf("app_versions");
+      const [v1] = await second<{ id: string }[]>`insert into app_versions (version, postgres_version) values ('1.0', '19') returning id::text as id`;
+      expect(v1!.id).toBe("1");
+      await leeren(second)`truncate app_versions restart identity`;
+      expect(await relfilenodeOf("app_versions")).toBe(versionsNode);
+      const [v2] = await second<{ id: string }[]>`insert into app_versions (version, postgres_version) values ('1.0', '19') returning id::text as id`;
+      expect(v2!.id).toBe("1");
     } finally {
       await second.end();
     }

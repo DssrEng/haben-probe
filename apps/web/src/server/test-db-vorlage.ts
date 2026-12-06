@@ -31,7 +31,7 @@ export async function schemaFingerprint(sql: postgres.Sql): Promise<string> {
       'triggers', coalesce((select jsonb_agg(jsonb_build_array(c.relname, t.tgname, t.tgenabled, pg_get_triggerdef(t.oid)) order by c.relname, t.tgname)
         from pg_trigger t join pg_class c on c.oid = t.tgrelid
         where c.relnamespace = 'public'::regnamespace and not t.tgisinternal), '[]'::jsonb),
-      'procs', coalesce((select jsonb_agg(jsonb_build_array(p.proname, pg_get_function_identity_arguments(p.oid), p.prosrc) order by p.proname, pg_get_function_identity_arguments(p.oid))
+      'procs', coalesce((select jsonb_agg(jsonb_build_array(p.proname, pg_get_function_identity_arguments(p.oid), case when p.prokind = 'a' then p.prosrc else pg_get_functiondef(p.oid) end) order by p.proname, pg_get_function_identity_arguments(p.oid))
         from pg_proc p where p.pronamespace = 'public'::regnamespace), '[]'::jsonb),
       'policies', coalesce((select jsonb_agg(jsonb_build_array(tablename, policyname, cmd, roles, qual, with_check) order by tablename, policyname)
         from pg_policies where schemaname = 'public'), '[]'::jsonb),
@@ -112,43 +112,46 @@ export function readVorlageStand(): VorlageStand | null {
 }
 
 /**
- * Leert die bestehende Worker-Datenbank per DELETE (nur nicht-leere Tabellen, keine neuen Relfilenodes wie bei TRUNCATE),
- * stellt die Startzeilen der Vorlage wieder her und setzt alle Sequenzen zurück. Gibt `null` zurück, wenn die Datenbank
- * noch nicht existiert oder ihr Schema verändert wurde (dann klont `setupTestDb`).
+ * Leert die bestehende Worker-Datenbank (kleine nicht-leere Tabellen per DELETE ohne neue Relfilenodes, große Tabellen
+ * ab 64 KiB per TRUNCATE gegen tote Tupel), stellt Startzeilen und alle Sequenzen in einem Rutsch wieder her.
+ * Gibt `null` zurück, wenn die Datenbank noch nicht existiert oder ihr Schema verändert wurde (dann klont `setupTestDb`).
  */
-export async function tryFastReset(adminUrl: string, workerUrl: string, workerDb: string, vorlage: VorlageStand): Promise<postgres.Sql | null> {
-  const admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
-  try {
-    const [exists] = await admin`select 1 from pg_database where datname = ${workerDb}`;
-    if (!exists) return null;
-    await admin`select pg_terminate_backend(pid) from pg_stat_activity where datname = ${workerDb} and pid <> pg_backend_pid()`;
-  } finally {
-    await admin.end();
-  }
+export async function tryFastReset(workerUrl: string, vorlage: VorlageStand): Promise<postgres.Sql | null> {
   const sql = postgres(workerUrl, { max: 1, onnotice: () => {} });
   try {
+    await sql`select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()`;
     if ((await schemaFingerprint(sql)) !== vorlage.fingerprint) {
       await sql.end();
       return null;
     }
     const tableList = vorlage.tables.map((t) => `'${t.replace(/'/g, "''")}'`).join(",");
+    const seqNames = vorlage.sequences.map((s) => `public."${s.name}"`);
+    const seqValues = vorlage.sequences.map((s) => s.value);
+    const seqCalled = vorlage.sequences.map((s) => s.isCalled);
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       if (tableList) {
         await tx.unsafe(`DO $$
-          DECLARE tbl text; hat boolean;
+          DECLARE tbl text; hat boolean; gross text[] := '{}';
           BEGIN
             FOREACH tbl IN ARRAY ARRAY[${tableList}] LOOP
-              EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I)', tbl) INTO hat;
-              IF hat THEN EXECUTE format('DELETE FROM public.%I', tbl); END IF;
+              IF pg_relation_size(format('public.%I', tbl)) > 65536 THEN
+                gross := array_append(gross, format('public.%I', tbl));
+              ELSE
+                EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I)', tbl) INTO hat;
+                IF hat THEN EXECUTE format('DELETE FROM public.%I', tbl); END IF;
+              END IF;
             END LOOP;
+            IF array_length(gross, 1) > 0 THEN
+              EXECUTE 'TRUNCATE TABLE ' || array_to_string(gross, ', ') || ' CASCADE';
+            END IF;
           END $$`);
       }
       for (const { table, rowsJson } of vorlage.seeds) {
         await tx.unsafe(`insert into public."${table}" select * from jsonb_populate_recordset(null::public."${table}", ($1::text)::jsonb)`, [rowsJson]);
       }
-      for (const { name, value, isCalled } of vorlage.sequences) {
-        await tx`select setval(${`public."${name}"`}, ${value}::bigint, ${isCalled})`;
+      if (seqNames.length > 0) {
+        await tx`select setval(n::regclass, v, c) from unnest(${seqNames}::text[], ${seqValues}::bigint[], ${seqCalled}::boolean[]) as t(n, v, c)`;
       }
     });
     return sql;
@@ -165,13 +168,15 @@ export function parseFastLeeren(raw: string, vorlage: VorlageStand): { tables: s
   const known = new Set(vorlage.tables);
   const cascade = m[3]?.toLowerCase() === "cascade";
   const restartIdentity = m[2]?.toLowerCase() === "restart";
-  const seeds = m[1]!.split(",").map((part) =>
-    part
-      .trim()
-      .replace(/^public\./i, "")
-      .replace(/^"|"$/g, ""),
-  );
-  if (seeds.length === 0 || seeds.some((t) => !known.has(t))) return null;
+  const seeds: string[] = [];
+  for (const part of m[1]!.split(",")) {
+    const cleaned = part.trim().replace(/^public\./i, "");
+    const quoted = /^"([^"]+)"$/.exec(cleaned);
+    const name = quoted ? quoted[1]! : cleaned;
+    if (name.includes('"') || !known.has(name)) return null;
+    seeds.push(name);
+  }
+  if (seeds.length === 0) return null;
   // Ohne CASCADE nur schnell löschen, wenn keine Kind-Tabelle per FK verweist (sonst muss Postgres RESTRICT prüfen)
   if (!cascade && seeds.some((t) => (vorlage.fkChildren[t]?.length ?? 0) > 0)) return null;
   const result = new Set(seeds);

@@ -134,11 +134,10 @@ export async function setupTestDb(options: SetupTestDbOptions = {}): Promise<pos
     DOCUMENTS_DIR: workerDocumentsDir(),
     HABEN_TEST_STUB_PDF: options.echtePdf ? "" : "1",
   });
-  const workerDb = databaseName(testDatabaseUrl!);
   const vorlage = options.freshDb ? null : readVorlageStand();
-  let sql = vorlage ? await tryFastReset(baseUrl!, testDatabaseUrl!, workerDb, vorlage) : null;
+  let sql = vorlage ? await tryFastReset(testDatabaseUrl!, vorlage) : null;
   if (!sql) {
-    await recreateDatabase(baseUrl!, workerDb, templateName(baseUrl!));
+    await recreateDatabase(baseUrl!, databaseName(testDatabaseUrl!), templateName(baseUrl!));
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
   }
   // Drizzle stellt den Client beim Einbinden um (Datum und Zeit als Text, JSON unverändert schreiben);
