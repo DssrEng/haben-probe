@@ -10,7 +10,8 @@ const WORKER_PATH = join(PACKAGE_DIR, "src", "render-worker.ts");
 const DEAD_PROXY = "http://127.0.0.1:9";
 /**
  * Home ohne Paket-Cache: Unter /dev/null kann niemand etwas anlegen, auch root nicht. Einen Ordner im Temp-Verzeichnis
- * könnte jeder Nutzer des Rechners anlegen, und Typst fände darin dessen Pakete und Schriften.
+ * könnte jeder Nutzer des Rechners anlegen, und Typst fände darin dessen Pakete (README von typst/packages: cache-dir,
+ * data-dir) und Schriften.
  */
 const NO_HOME = "/dev/null/haben-render-ohne-home";
 
@@ -27,6 +28,9 @@ export function renderWorkerEnv(cacheDir?: string): Record<string, string> {
     HOME: home,
     XDG_CACHE_HOME: home,
     XDG_DATA_HOME: home,
+    // Bun legte übersetzten Code sonst unter XDG_CACHE_HOME ab, also im Paket-Cache des Layouts, und lüde ihn beim
+    // nächsten Start von dort (Bun-Doku, „Environment variables“: „0“ schaltet den Zwischenspeicher ab)
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
     ...Object.fromEntries(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"].map((name) => [name, DEAD_PROXY])),
   };
 }
@@ -62,7 +66,8 @@ export interface RenderClient {
 /**
  * Startet den Worker über sh ohne Core-Dump: Der eines abgestürzten Bun-Prozesses ist mehrere GB groß (wie beim
  * ERiC-Worker). Start in „/“, wo nur root schreibt: Bun lädt aus dem Startverzeichnis `bunfig.toml` (deren `preload` ist
- * Code) und `.env`, und ins Temp-Verzeichnis kann jeder Nutzer des Rechners Dateien legen.
+ * Code) und `.env` (Bun-Doku, „bunfig.toml“ und „Environment variables“), und ins Temp-Verzeichnis kann jeder Nutzer
+ * des Rechners Dateien legen.
  */
 function spawnWorker(workerPath: string, cacheDir?: string): ChildProcess {
   return spawn("/bin/sh", ["-c", 'ulimit -c 0 && exec "$@"', "sh", process.execPath, workerPath], {
