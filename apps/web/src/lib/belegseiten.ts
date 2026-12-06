@@ -58,9 +58,13 @@ export const liegtQuer = (drehung: Drehung): boolean => drehung === 90 || drehun
 export const seitenverhaeltnis = (groesse: Seitengroesse, drehung: Drehung): number =>
   liegtQuer(drehung) ? groesse.hoehe / groesse.breite : groesse.breite / groesse.hoehe;
 
-/** Breite in Pixeln, in der das Bild einer Seite dasteht, wenn eine aufrechte Seite `aufrecht` breit ist: quer so breit wie die Fläche hoch */
+/**
+ * Breite in Pixeln, in der das Bild einer Seite dasteht, wenn eine aufrechte Seite `aufrecht` breit ist: quer so breit
+ * wie die Fläche hoch. Eine Seite ohne Höhe (ein PDF darf das behaupten, etwa mit `/UserUnit 0`) bleibt bei `aufrecht`:
+ * Geteilt durch null käme keine Zahl heraus.
+ */
 export const anzeigebreite = (aufrecht: number, groesse: Seitengroesse, drehung: Drehung): number =>
-  Math.max(1, Math.round(aufrecht * (liegtQuer(drehung) ? groesse.breite / groesse.hoehe : 1)));
+  Math.max(1, Math.round(aufrecht * (liegtQuer(drehung) && groesse.hoehe > 0 ? groesse.breite / groesse.hoehe : 1)));
 
 /**
  * Die Seite, die als aktuelle gilt: die letzte, deren Oberkante über der Mitte des sichtbaren Bereichs liegt. `oben`
