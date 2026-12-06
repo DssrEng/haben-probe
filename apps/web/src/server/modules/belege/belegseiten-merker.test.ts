@@ -72,6 +72,43 @@ describe("Seiten eines PDF-Belegs: was der Leser schon gelesen hat, bleibt (#215
     await Promise.all([seiten.angaben("a", laden), seiten.angaben("a", laden), seiten.bild("a", laden, 1, 600), seiten.bild("a", laden, 1, 600)]);
     expect(aufrufe.sort()).toEqual(["bild:a:1:600", "info:a"]);
   });
+
+  it("hält Seitenbilder bis 64 MiB: Darüber fällt das am längsten nicht gezeigte weg", async () => {
+    const gerechnet: number[] = [];
+    const seiten = belegseiten({
+      info: () => Promise.reject(new Error("unbenutzt")),
+      pageText: () => Promise.reject(new Error("unbenutzt")),
+      async pageImage(_quelle, page, width) {
+        gerechnet.push(page);
+        return { png: new Uint8Array(24 * 1024 * 1024), width, height: width };
+      },
+    });
+    await seiten.bild("a", laden, 1, 600);
+    await seiten.bild("a", laden, 2, 600);
+    // Seite 1 noch einmal gezeigt: Jetzt ist Seite 2 die älteste
+    await seiten.bild("a", laden, 1, 600);
+    // Das dritte Bild sprengt die Grenze (72 MiB)
+    await seiten.bild("a", laden, 3, 600);
+    await seiten.bild("a", laden, 1, 600);
+    await seiten.bild("a", laden, 3, 600);
+    expect(gerechnet).toEqual([1, 2, 3]);
+    await seiten.bild("a", laden, 2, 600);
+    expect(gerechnet).toEqual([1, 2, 3, 2]);
+  });
+
+  it("hält die Wörter von 300 Seiten: Die 301. verdrängt die am längsten nicht gelesene", async () => {
+    const { aufrufe, seiten } = zaehlend();
+    for (let nr = 1; nr <= 300; nr++) await seiten.text("a", laden, nr);
+    // Seite 1 noch einmal gelesen: Jetzt ist Seite 2 die älteste
+    await seiten.text("a", laden, 1);
+    await seiten.text("a", laden, 301);
+    aufrufe.length = 0;
+    await seiten.text("a", laden, 1);
+    await seiten.text("a", laden, 300);
+    expect(aufrufe).toEqual([]);
+    await seiten.text("a", laden, 2);
+    expect(aufrufe).toEqual(["text:a:2"]);
+  });
 });
 
 describe("Seiten eines PDF-Belegs: was sich nicht zeigen lässt (#2155)", () => {
