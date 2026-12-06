@@ -101,6 +101,27 @@ describe("Rückfallhinweis auf einer Rechnung (#2485)", () => {
     ]);
   });
 
+  it("warnt, wenn die Zeilensumme nicht zum gedruckten Gesamtbetrag passt", () => {
+    // Derselbe Fehler wie oben, aber mit lesbarem Kopf: 200,00 € Gesamt, die Zeilen ergeben 288,00 €. Dass ein
+    // Gesamtbetrag lesbar ist, sagt nichts über die Vorzeichen; erst die Gegenprobe zeigt, dass eine Zeile gegen den
+    // Beleg läuft — und genau das kann der fehlende Eintrag `vorzeichen` verursacht haben.
+    const fields = toFields({
+      ...rechnungMitGutschriftzeile,
+      betraege: [
+        { steuersatz: "0", netto: "50.00", steuer: "0.00" },
+        { steuersatz: "19", netto: "200.00", steuer: "38.00" },
+      ],
+      brutto: "200.00",
+      positionen: null,
+    });
+    expect(rueckfall(fields)).toEqual([
+      "Vorzeichen der Zeilen fehlt: alle Beträge folgen der Richtung des Belegs. Steht eine Gutschriftzeile auf einer Rechnung, kann die Vorsteuer kippen — bitte am Beleg prüfen",
+    ]);
+    // Der Hinweis zur abweichenden Summe steht daneben; beide sind gewollt, weil die Abweichung von einem fehlenden
+    // Vorzeichen kommen kann.
+    expect(fields.warnings).toContain("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
+  });
+
   it("lässt den Hinweis auf einer Gutschrift unverändert", () => {
     // Die bestehende Meldung für die Gutschrift bleibt Wort für Wort; sie hängt weiter an `istGutschrift`.
     const fields = toFields({

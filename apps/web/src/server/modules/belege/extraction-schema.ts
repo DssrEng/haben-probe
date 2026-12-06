@@ -247,12 +247,13 @@ function betraegeLesen(
 /**
  * Meldet den Rückfall auf den Belegkopf (#2485): Zeilen ohne `vorzeichen` folgen der Richtung des Belegs, und die
  * Vorsteuer kann kippen — auf einer Gutschrift wird eine Leistung minus, auf einer als Rechnung gelesenen Rechnung
- * trägt eine Gutschriftzeile Plus. Ohne Gesamtbetrag fehlt dort die Gegenprobe; liegt er vor und ergibt die Summe ihn,
- * trägt jede Zeile ihr Vorzeichen richtig, und der Hinweis bleibt aus (sonst wäre die reine Rechnung der Fehlalarm).
+ * trägt eine Gutschriftzeile Plus. Ohne Gesamtbetrag fehlt dort die Gegenprobe und der Hinweis steht; liegt er vor, dann
+ * entscheidet die Zeilensumme: ergibt sie ihn, trägt jede Zeile ihr Vorzeichen richtig, und der Hinweis bleibt aus
+ * (sonst wäre die reine Rechnung der Fehlalarm). Passt sie nicht, kommt er neben dem Hinweis zur abweichenden Summe.
  * Das Feld darf nur an einem Teil der Zeilen fehlen; der Hinweis nennt dann die Zahl. Eine einzige Betragszeile ist
  * unschädlich.
  */
-function rueckfallHinweis(belegSign: 1 | -1, gross: Cents | null, anzahl: number, ohneVorzeichen: number): string | null {
+function rueckfallHinweis(belegSign: 1 | -1, gross: Cents | null, sum: Cents, anzahl: number, ohneVorzeichen: number): string | null {
   if (anzahl < 2 || ohneVorzeichen === 0) return null;
   const alle = ohneVorzeichen >= anzahl;
   if (belegSign === -1) {
@@ -260,7 +261,8 @@ function rueckfallHinweis(belegSign: 1 | -1, gross: Cents | null, anzahl: number
       ? "Vorzeichen der Zeilen fehlt: alle Beträge wurden nach dem Beleg gerichtet"
       : `Vorzeichen der Zeilen fehlt bei ${ohneVorzeichen} von ${anzahl} Beträgen: dort gilt das Vorzeichen des Belegs`;
   }
-  if (gross !== null) return null;
+  // Dieselbe Toleranz wie die Summenprüfung oben (Math.abs): Betrag und Vorzeichen des Kopfes zählen nicht mit
+  if (gross !== null && Math.abs(sum) === Math.abs(gross)) return null;
   const betroffen = alle ? "alle Beträge" : `${ohneVorzeichen} von ${anzahl} Beträgen`;
   return `Vorzeichen der Zeilen fehlt: ${betroffen} folgen der Richtung des Belegs. Steht eine Gutschriftzeile auf einer Rechnung, kann die Vorsteuer kippen — bitte am Beleg prüfen`;
 }
@@ -319,7 +321,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings.push("Die Beträge laufen gegen die Richtung des Belegs");
   }
   // Antwortet das Modell ohne Vorzeichen, gilt der Belegkopf für die betroffenen Zeilen (Regeln in `rueckfallHinweis`)
-  const rueckfall = rueckfallHinweis(belegSign, gross, amounts.length, ohneVorzeichen);
+  const rueckfall = rueckfallHinweis(belegSign, gross, sum, amounts.length, ohneVorzeichen);
   if (rueckfall) warnings.push(rueckfall);
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";

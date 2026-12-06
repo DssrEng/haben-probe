@@ -207,12 +207,12 @@ Haben prüft die Antwort und zeigt Auffälligkeiten als Hinweis am Beleg:
 
 - Netto plus Steuer weicht vom Gesamtbetrag ab. Gebucht wird die Summe der Positionen; das Gesamt laut Beleg trägt das Vorzeichen, das die Beträge ergeben.
 - Die Beträge laufen gegen die Richtung des Belegs, etwa eine Gutschrift, deren Beträge mit Plus ankommen: Dann stimmt die Auslesung nicht, und du siehst am Beleg nach.
-- Kommt ein Beleg mit mehreren Betragszeilen ohne `vorzeichen` je Zeile, ganz oder nur bei einem Teil der Zeilen, gilt für die betroffenen Zeilen das Vorzeichen des Belegs. Auf einer Gutschrift wird damit auch eine Leistung minus, auf einer als Rechnung gelesenen Rechnung trägt umgekehrt eine Gutschriftzeile Plus; die Vorsteuer stünde so mit falschem Vorzeichen. Bei einer Gutschrift steht der Hinweis immer, bei einer Rechnung nur, wenn kein Gesamtbetrag zum Gegenrechnen da ist; passt die Summe zum gedruckten Gesamt, schweigt er. Sieh am Beleg nach und trage das Vorzeichen ein.
+- Kommt ein Beleg mit mehreren Betragszeilen ohne `vorzeichen` je Zeile, ganz oder nur bei einem Teil der Zeilen, gilt für die betroffenen Zeilen das Vorzeichen des Belegs. Auf einer Gutschrift wird damit auch eine Leistung minus, auf einer als Rechnung gelesenen Rechnung trägt umgekehrt eine Gutschriftzeile Plus; die Vorsteuer stünde so mit falschem Vorzeichen. Bei einer Gutschrift steht der Hinweis immer, bei einer Rechnung, wenn kein Gesamtbetrag zum Gegenrechnen da ist oder die Zeilensumme nicht zum gedruckten Gesamt passt; passt sie, schweigt er. Sieh am Beleg nach und trage das Vorzeichen ein.
 - Ein Betrag steht mit Minus auf dem Beleg, aber ohne `vorzeichen`: Gebucht wird nach der Richtung des Belegs, das gedruckte Minus fällt dabei weg. Sieh am Beleg nach, ob die Zeile eine Gutschrift ist.
 - Ein Betrag steht mit Minus auf dem Beleg und trägt trotzdem `vorzeichen: plus`: Gebucht wird nach dem Feld, also positiv gegen den Beleg. Sieh am Beleg nach und berichtige das Vorzeichen.
-- Ein Steuersatz steht zweimal in den Beträgen: Das Formular speichert je Satz eine Zeile, die zweite ginge verloren. Fasse beide zusammen, mit dem Netto als Summe und dem Vorzeichen des Ergebnisses; so saldierst du Leistung und Gutschrift desselben Satzes.
-- Netto, Steuer oder Gesamtbetrag ist nicht lesbar, auch bei genau drei Nachkommastellen (siehe unten).
-- Ein Betrag oder der Gesamtbetrag wurde auf Cent gerundet (siehe unten).
+- Ein Steuersatz steht zweimal in den Beträgen: Haben addiert beide Zeilen je Satz, Netto und Steuer; verloren geht nur deren eigenes Vorzeichen. Fasse sie mit Netto und Steuer als Summe zusammen, mit dem Vorzeichen des Ergebnisses; so saldierst du Leistung und Gutschrift desselben Satzes.
+- Ein Betrag je Steuersatz, der Gesamtbetrag oder eine einzelne Belegzeile („Belegzeile nicht lesbar: …“) ist nicht lesbar, auch bei genau drei Nachkommastellen (siehe unten).
+- Ein Betrag, der Gesamtbetrag oder eine Belegzeile wurde auf Cent gerundet („Belegzeile … mit mehr als zwei Nachkommastellen“), siehe unten.
 - Die Währung ist nicht Euro und der Kurs des Monats ist noch nicht veröffentlicht: Die Beträge stehen dann als Originalbeträge am Beleg, der Kurs fehlt noch.
 - Der Hinweis der KI zu unklaren Stellen.
 - Beim eigenen Modell: Das PDF hatte mehr Seiten als ausgelesen wurden; mit `EXTRACTION_INPUT=text` auch Seiten ohne Text und ein gekürzter Text.
@@ -374,7 +374,7 @@ Beispiel, alles zu 19 %: 100,00 € Handelsware, 50,00 € Software und 20,00 �
 | 1576 (1406) Vorsteuer 19 % | 32,30 | |
 | 1600 (3300) Verbindlichkeiten | | 202,30 |
 
-**Was maßgeblich ist.** Die Beträge je Steuersatz folgen aus den Positionen: das Netto summiert, die Steuer wie unter [Beträge](#beträge). Die Voranmeldung zählt sie wie bei einer Kategorie. Stehen in einem Satz eine Leistung und eine Gutschrift, trägt die Position den Saldo: Die Gutschrift mindert das Netto ihres Satzes, und die Betragszeile dieses Satzes führt dasselbe Vorzeichen.
+**Was maßgeblich ist.** Die Beträge je Steuersatz folgen aus den Positionen: das Netto summiert, die Steuer wie unter [Beträge](#beträge). Die Voranmeldung zählt sie wie bei einer Kategorie. Stehen in einem Satz eine Leistung und eine Gutschrift, trägt eine Zeile den Saldo: Die Gutschrift mindert das Netto ihres Satzes, und die Betragszeile dieses Satzes führt dasselbe Vorzeichen.
 
 **Rundung.** Haben rechnet die Vorsteuer nicht je Zeile neu aus, sondern verteilt die Vorsteuer des Satzes anteilig nach Netto auf seine Zeilen und rundet kaufmännisch. Den Rundungsrest bekommt die betragsmäßig größte Zeile des Satzes (bei gleich großen die erste), wie beim Netto einer Bruttorechnung und beim Steueranteil einer Teilzahlung. So ergeben die Zeilen je Satz auf den Cent Netto und Vorsteuer des Belegs. Beispiel: 3 × 33,33 € zu 19 % mit 19,00 € Vorsteuer auf der Rechnung ergeben 6,34 €, 6,33 € und 6,33 €. Die Anteile werden beim Speichern berechnet, mit den Zeilen gespeichert und beim Buchen mit dem Beleg festgeschrieben.
 
