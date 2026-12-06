@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { createPdfReader, type PdfReader } from "@speicherstadt/pdf";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { serverEnvironment } from "../../../../e2e/server-env.ts";
+import { captureLog } from "../../log.ts";
 import { belegseiten } from "./belegseiten-merker.ts";
 import { textPdf } from "./test-text-pdf.ts";
 
@@ -186,6 +187,21 @@ describe("Seiten eines PDF-Belegs: was sich nicht zeigen lässt (#2155)", () => 
     ).toEqual([
       ["Belegvorschau: PDF nicht gelesen", "angaben:abbruch", "crashed"],
       ["Belegvorschau: PDF nicht gelesen", "bild:abbruch:2:600", "crashed"],
+    ]);
+  });
+
+  it("nennt den Code der Störung in der Zeile des Logs: Von einem Fehler gibt der Logger nur Name, Meldung und Stack aus", async () => {
+    const { seiten } = zaehlend({ abbruch: "crashed" });
+    const { lines, restore } = captureLog();
+    try {
+      await seiten.angaben("abbruch", laden);
+      await seiten.bild("abbruch", laden, 2, 600);
+    } finally {
+      restore();
+    }
+    expect(lines.map(({ level, msg, seite, code }) => ({ level, msg, seite, code }))).toEqual([
+      { level: "warn", msg: "Belegvorschau: PDF nicht gelesen", seite: "angaben:abbruch", code: "crashed" },
+      { level: "warn", msg: "Belegvorschau: PDF nicht gelesen", seite: "bild:abbruch:2:600", code: "crashed" },
     ]);
   });
 
