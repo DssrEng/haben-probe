@@ -367,4 +367,110 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
     expect(wahl.kontoname("Testbank", { uid: "a", iban: GIRO, label: "" })).toBe("Testbank …9890");
     expect(wahl.kontoname("Testbank", { uid: "a", iban: GIRO, label: "x".repeat(200) })).toHaveLength(100);
   });
+
+  it("nimmt ein abgewähltes Konto nur Zustimmungen derselben Bank und Art ab, nicht dem privaten Zugang bei derselben Bank", async () => {
+    const { encrypt } = await import("../../crypto.ts");
+    const konto = await kontoAnlegen(TAGESGELD, "Tagesgeld privat");
+    // Privater Zugang bei derselben Bank ruft das Tagesgeld ab; die neue Zustimmung ist geschäftlich, also eine andere „Bank“
+    const [privatZugang] = await actor.withActor(ACTOR, (tx) =>
+      tx
+        .insert(db.schema.bankConnections)
+        .values({
+          aspspName: "Testbank",
+          aspspCountry: "DE",
+          psuType: "personal",
+          status: "aktiv",
+          ciphertext: encrypt(Buffer.from("sess-privat", "utf8")),
+          validUntil: new Date("2099-12-31T00:00:00Z"),
+          accounts: [{ uid: "tagesgeld-privat", iban: TAGESGELD, name: "Tagesgeld privat", bankAccountId: konto.id, syncedTo: null }],
+        })
+        .returning(),
+    );
+    const vorher = api.calls.length;
+    const r = await verbinden([giro, tagesgeld]);
+    expect(r.wahl).toBe(true);
+    const fertig = await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro)]);
+    expect(fertig.message).not.toContain("Nicht mehr abgerufen");
+    expect((await sync.listConnections()).find((c) => c.id === privatZugang!.id)?.accounts.map((a) => a.iban)).toEqual([TAGESGELD]);
+    expect(beendet(vorher)).toEqual([]);
+  });
+
+  it("beendet die Sitzung bei Enable Banking, wenn kein freigegebenes Konto wählbar ist", async () => {
+    const konto = await kontoAnlegen(GIRO, "Shop-Konto");
+    const { addExternalSource } = await import("./externe-quellen.ts");
+    await addExternalSource(ACTOR, { accountId: konto.id, provider: "haben-ebay", externalAccountId: "shop-1" });
+    const vorher = api.calls.length;
+    await expect(verbinden([giro, karte])).rejects.toThrow("haben-ebay");
+    expect(beendet(vorher)).toEqual([`sess-${api.state.sessions}`]);
+    expect(abgefragt(vorher)).toEqual([]);
+  });
+
+  it("beendet ohne Wahl die Sitzung einer bisherigen Zustimmung, deren einziges Konto die neue übernimmt", async () => {
+    const alt = await verbinden([giro]);
+    expect(alt.wahl).toBe(false);
+    const altSitzung = `sess-${api.state.sessions}`;
+    const vorher = api.calls.length;
+    const neu = await verbinden([giro, karte]);
+    expect(neu).toMatchObject({ ok: true, wahl: false });
+    expect((await sync.listConnections()).map((c) => c.id)).toEqual([neu.connectionId]);
+    expect(beendet(vorher)).toEqual([altSitzung]);
+  });
+
+  it("übernimmt aus einer abgelaufenen offenen Wahl nichts und lässt FinTS das Konto", async () => {
+    const { encrypt } = await import("../../crypto.ts");
+    const konto = await kontoAnlegen(TAGESGELD, "Tagesgeld");
+    const [fints] = await actor.withActor(ACTOR, (tx) =>
+      tx
+        .insert(db.schema.fintsConnections)
+        .values({
+          bankName: "Testbank",
+          bankCode: "12030000",
+          url: "https://fints.example",
+          login: "max",
+          ciphertext: encrypt(Buffer.from("{}")),
+          accounts: [{ uid: TAGESGELD, iban: TAGESGELD, name: "Tagesgeld", bankAccountId: konto.id, syncedTo: null }],
+        })
+        .returning(),
+    );
+    // Wahl abgebrochen; Monate später ist die Zustimmung abgelaufen, die Zeile steht noch auf „Wahl offen“
+    const r = await verbinden([giro, tagesgeld]);
+    await sql`update bank_connections set valid_until = now() - interval '1 day' where id = ${r.connectionId}`;
+    const ergebnis = await sync
+      .chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(tagesgeld)])
+      .catch((e: Error) => ({ ok: false, message: e.message }));
+    expect(ergebnis.ok).toBe(false);
+    const [f] = await sql`select accounts from fints_connections where id = ${fints!.id}`;
+    expect(f?.accounts.map((a: { iban: string }) => a.iban)).toEqual([TAGESGELD]);
+  });
+
+  it("eine Wahl während eines laufenden Abrufs derselben Zustimmung geht nicht verloren", async () => {
+    const { EnableBankingClient } = await import("@haben/import");
+    const r = await verbinden([giro, tagesgeld]);
+    await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(tagesgeld)]);
+    let angekommen!: () => void;
+    const amAbruf = new Promise<void>((resolve) => (angekommen = resolve));
+    let freigeben!: () => void;
+    const frei = new Promise<void>((resolve) => (freigeben = resolve));
+    let bremsen = true;
+    const gebremst = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (bremsen && String(input).includes("/transactions")) {
+        bremsen = false;
+        angekommen();
+        await frei;
+      }
+      return api.fetchFn(input, init);
+    }) as typeof fetch;
+    sync.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: gebremst }));
+    try {
+      // Der Abruf im Hintergrund läuft schon, als die Person das Tagesgeld abwählt
+      const laufend = sync.syncConnection(ACTOR, r.connectionId);
+      await amAbruf;
+      await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro)]);
+      freigeben();
+      await laufend;
+    } finally {
+      sync.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: api.fetchFn }));
+    }
+    expect((await zustimmung(r.connectionId)).accounts.map((a) => a.iban)).toEqual([GIRO]);
+  });
 });
