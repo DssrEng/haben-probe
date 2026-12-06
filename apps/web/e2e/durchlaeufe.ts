@@ -69,6 +69,8 @@ export const DURCHLAEUFE = {
   abschlusskontrollen: 54,
   // Steuersatz am Eingangsbeleg (#696), Abschnitt von belege-steuern
   "belege-steuern-steuersatz": 55,
+  // Rückfrage beim Verlassen von Editor und Kontaktformular (#2550), Abschnitt von rechnungen
+  "rechnungen-verlassen": 56,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -87,6 +89,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-artikel": "rechnungen",
   "rechnungen-kasse": "rechnungen",
   "rechnungen-angebote": "rechnungen",
+  "rechnungen-verlassen": "rechnungen",
 };
 
 /** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in drei Gruppen (MIT_DATEN) */
@@ -113,7 +116,7 @@ export const TEILE = {
     "belege-steuern-einstellungen",
     "belege-steuern-steuersatz",
   ],
-  rechnungen: ["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote"],
+  rechnungen: ["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote", "rechnungen-verlassen"],
   ablauf: ["ablauf", "abzug", "mit-daten", "fremdrechnung-kleinunternehmer", "fints-abruf", "etsy-abruf"],
   "ablauf-2": ["ablauf", "abzug", "mit-daten-2", "zahlung-gebuehr", "bank-dubletten", "bank-bestaetigen"],
   "ablauf-3": ["ablauf", "abzug", "mit-daten-3", "paypal-abruf", "stripe-abruf", "ki-warteschlange", "amazon-abruf"],

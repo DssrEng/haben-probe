@@ -41,6 +41,10 @@ Die [Vorschau](#vorschau) zeigt die Rechnung, während du tippst. Die Überschri
 
 Einen Entwurf, den du nicht mehr brauchst, entfernst du mit **Entwurf löschen**. Das geht nur, solange er nicht festgeschrieben ist.
 
+### Ungespeicherte Änderungen
+
+Verlässt du den Editor oder ein Formular wie den [Kontakt](kontakte.md) mit Änderungen, die noch nicht gespeichert sind, fragt Haben in einem Dialog nach, ob sie wegsollen: über die Navigation, mit „Zurück“ im Browser und über die Schnellsuche. **Ohne Speichern verlassen** verwirft sie, **Abbrechen** lässt dich mit allen Eingaben auf der Seite. Beim Schließen oder Neuladen des Tabs fragt der Browser. Ein neuer Entwurf, in den du noch nichts eingetragen hast, fragt nicht; nach dem Speichern auch nicht.
+
 ### Vorschau
 
 **Vorschau** im Kopf des Editors zeigt die Rechnung so, wie sie gerade im Formular steht: Sie fährt von rechts über das Formular herein, am Handy von unten. **Schließen**, Esc oder ein Klick daneben bringt dich an dieselbe Stelle im Formular zurück; Eingaben und Scrollposition bleiben.

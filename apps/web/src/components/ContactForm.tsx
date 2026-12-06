@@ -14,6 +14,7 @@ import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { ContactAddressFields } from "./ContactAddressFields.tsx";
 import type { BankverbindungOption } from "./BankverbindungField.tsx";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
+import { VerlassenNachfragen } from "./VerlassenNachfragen.tsx";
 
 const EMPTY: ContactInput = {
   kundennummer: "",
@@ -82,17 +83,37 @@ export function ContactForm({
   const [ustId, setUstId] = useState(contact?.ustId ?? prefill?.ustId ?? "");
   // Skonto: null = Vorgabe aus den Einstellungen; eigene Stufen, leer = ohne Skonto
   const [ownSkonto, setOwnSkonto] = useState(contact?.skonto != null);
-  const [skontoRows, setSkontoRows] = useState(() => toSkontoRows(contact?.skonto ?? []));
+  const [skontoRows, setSkontoRowsState] = useState(() => toSkontoRows(contact?.skonto ?? []));
+  // Seit dem Öffnen geändert (#2550): die Felder ohne React-State über onInput am Formular (anders als onChange sieht es jede Eingabe, auch Auswahl und Häkchen), Land und Skonto-Zeilen über ihre Setter
+  const [geaendert, setGeaendert] = useState(false);
+  const setSkontoRows = (rows: SkontoRow[]) => {
+    setSkontoRowsState(rows);
+    setGeaendert(true);
+  };
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
   // PLZ und Land hier, weil die Prüfung beim Speichern beide braucht (#914)
   const [plz, setPlz] = useState(initial.plz);
-  const [land, setLand] = useState(initial.land);
+  const [land, setLandState] = useState(initial.land);
+  const setLand = (code: string) => {
+    setLandState(code);
+    setGeaendert(true);
+  };
   const pruefung = useSubmitCheck({ plz: plzFehler(contact, land, plz) });
-  const { busy, notice, form, onSubmit } = useKontaktSpeichern({ contact, onSaved, onUpdated, ownSkonto, skontoRows, setWeitereOffen, check: pruefung.check });
+  const { busy, notice, form, onSubmit } = useKontaktSpeichern({
+    contact,
+    onSaved,
+    onUpdated,
+    ownSkonto,
+    skontoRows,
+    setWeitereOffen,
+    setGeaendert,
+    check: pruefung.check,
+  });
 
   return (
     <form
+      onInput={() => setGeaendert(true)}
       ref={(element) => {
         form.current = element;
         pruefung.form(element);
@@ -101,6 +122,8 @@ export function ContactForm({
       onSubmit={onSubmit}
       aria-label="Kontakt"
     >
+      {/* Im Dialog eines anderen Formulars bleibt die Seite stehen, dort gibt es nichts zu verlassen */}
+      <VerlassenNachfragen geaendert={geaendert} aus={Boolean(onSaved)} />
       {/* Gesperrt, solange gespeichert wird: Danach baut die Seite das Formular mit der neuen Version im `key` neu auf, und
           was man bis dahin tippt, ginge verloren (#1824) */}
       <fieldset className="fieldset-plain" disabled={busy}>
@@ -170,6 +193,7 @@ function useKontaktSpeichern({
   ownSkonto,
   skontoRows,
   setWeitereOffen,
+  setGeaendert,
   check,
 }: {
   contact: Contact | null;
@@ -178,6 +202,7 @@ function useKontaktSpeichern({
   ownSkonto: boolean;
   skontoRows: SkontoRow[];
   setWeitereOffen: (offen: boolean) => void;
+  setGeaendert: (geaendert: boolean) => void;
   /** Prüfung am Feld (useSubmitCheck); false heißt: nicht speichern, der Fokus steht im ersten Feld mit Fehler */
   check: () => boolean;
 }) {
@@ -215,13 +240,20 @@ function useKontaktSpeichern({
     void run(async () => {
       try {
         const result = await save({ data: { id: contact?.id ?? null, contact: eingaben } });
+        setGeaendert(false);
         if (onSaved) {
           onSaved({ ...eingaben, id: result.id });
         } else if (contact) {
           onUpdated?.();
           await router.invalidate({ sync: true });
         } else {
-          await navigate({ to: "/kontakte/$id", params: { id: result.id }, search: evatrPruefbar(eingaben.ustId) ? { bestaetigen: true } : {} });
+          await navigate({
+            to: "/kontakte/$id",
+            params: { id: result.id },
+            search: evatrPruefbar(eingaben.ustId) ? { bestaetigen: true } : {},
+            // Gespeichert, `geaendert` ist hier noch der alte Stand (VerlassenNachfragen)
+            ignoreBlocker: true,
+          });
         }
       } catch (error) {
         feldZeigen(error);
