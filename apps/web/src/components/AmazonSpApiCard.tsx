@@ -28,12 +28,13 @@ function zeitplanZeilen(data: Data): string[] {
   const zeilen = [data.lastCheckAt ? `Letzter Abruf: ${formatDateTime(data.lastCheckAt)}.` : "Noch kein Abruf."];
   if (data.lastError) {
     zeilen.push(`Letzter Abruf fehlgeschlagen: ${data.lastError}`);
-    // Ein Zeitlimit setzt unvollstaendig; der nächste stündliche Lauf macht weiter, auch nach einem Fehler dabei
-    if (data.unvollstaendig) zeilen.push("Der Abruf wird beim nächsten Lauf fortgesetzt.");
-    else
-      zeilen.push(
-        data.aktiv ? "Der nächste Versuch erfolgt automatisch nach etwa einem Tag." : "Solange der Zeitplan aus ist, versucht es Haben nicht von selbst.",
-      );
+    // Ein Zeitlimit setzt unvollstaendig; bei aktivem Zeitplan macht der nächste stündliche Lauf weiter, auch nach einem Fehler dabei
+    if (data.unvollstaendig && data.aktiv) zeilen.push("Der Abruf wird beim nächsten Lauf fortgesetzt.");
+    else if (data.aktiv) zeilen.push("Der nächste Versuch erfolgt automatisch nach etwa einem Tag.");
+    else {
+      zeilen.push("Solange der Zeitplan aus ist, versucht es Haben nicht von selbst.");
+      if (data.unvollstaendig) zeilen.push("Ein unterbrochener Abruf wird nach dem Fortsetzen weitergeführt.");
+    }
   } else if (!data.aktiv) {
     zeilen.push("Solange der Zeitplan aus ist, ruft Haben nicht von selbst ab.");
     if (data.unvollstaendig) zeilen.push("Ein unterbrochener Abruf wird nach dem Fortsetzen weitergeführt.");
