@@ -259,7 +259,7 @@ FinTS-Zugang gibt es nur für Software, die bei der Deutschen Kreditwirtschaft (
 3. Freigeben: die TAN eintragen oder in der App der Bank freigeben und **Freigegeben, weiter** klicken. Eine offene Freigabe wartet zehn Minuten.
 4. Die Konten anhaken, die Haben übernehmen soll, etwa nicht das private Girokonto unter demselben Zugang. Kreditkarten, Depots und Konten in Fremdwährung stehen nicht zur Wahl.
 
-Haben legt die Konten an, holt die ersten Umsätze und ruft danach einmal täglich ab. Unter **Geld › Verbindungen** stehen an jedem Konto **Jetzt abrufen** und unter **⋯** **Zugang ändern** (neue PIN, andere Konten) und **Trennen**. Trennen löscht PIN und Bankdaten, die Umsätze bleiben. Ein Konto ruft Haben nur über einen Weg ab: Kam es bisher über Enable Banking oder Vivid, holt es ab jetzt FinTS.
+Haben ordnet die Konten über die IBAN zu, legt fehlende an, holt die ersten Umsätze und ruft danach einmal täglich ab. Unter **Geld › Verbindungen** stehen an jedem Konto **Jetzt abrufen** und unter **⋯** **Zugang ändern** (neue PIN, andere Konten; ein abgewähltes behält seine Umsätze) und **Trennen**. Trennen löscht PIN und Bankdaten, die Umsätze bleiben. Ein Konto ruft Haben nur über einen Weg ab: Kam es bisher über Enable Banking oder Vivid, holt es ab jetzt FinTS.
 
 Was an die Bank geht: Produktnummer und Version von Haben, Anmeldename und PIN und danach Abrufe von Umsätzen der Konten, über TLS direkt zur Bank. Die PIN speichert Haben verschlüsselt in der Datenbank wie das SMTP-Passwort, damit der tägliche Abruf ohne dich läuft; im Audit-Log steht sie nicht. Eine TAN speichert Haben nie. Zahlungen auslösen kann Haben über FinTS nicht.
 
