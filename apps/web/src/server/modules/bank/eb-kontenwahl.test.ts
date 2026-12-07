@@ -518,4 +518,16 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
     const fertig = await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro)]);
     expect(fertig.message).not.toContain("Nicht mehr abgerufen");
   });
+
+  it("lädt keine Kontenwahl für abgelaufene, beendete oder ältere Zustimmungen ohne freigegebene Konten", async () => {
+    const r = await verbinden([giro, tagesgeld]);
+    await sql`update bank_connections set valid_until = now() - interval '1 day' where id = ${r.connectionId}`;
+    await expect(wahl.kontenwahlLaden(r.connectionId)).rejects.toThrow("Die Zustimmung ist abgelaufen. Bitte bei der Bank erneuern.");
+
+    await sql`update bank_connections set valid_until = '2099-12-31T00:00:00Z', status = 'abgelaufen' where id = ${r.connectionId}`;
+    await expect(wahl.kontenwahlLaden(r.connectionId)).rejects.toThrow("Die Zustimmung gilt nicht mehr. Bitte neu anmelden.");
+
+    await sql`update bank_connections set status = 'aktiv', released_accounts = '[]'::jsonb where id = ${r.connectionId}`;
+    await expect(wahl.kontenwahlLaden(r.connectionId)).rejects.toThrow("erst nach „Neu anmelden“");
+  });
 });
