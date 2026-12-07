@@ -54,6 +54,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md), den schnellen
 | [Abruf über FinTS](bank-fints.md) | Bankkonten direkt bei der Bank abrufen, mit PIN, TAN-Verfahren und pushTAN, ohne Enable Banking |
 | [Zahlungsdienstleister](bank-zahlungsdienstleister.md) | PayPal, Stripe, Shopify Payments, eBay, Etsy, Amazon, SumUp, Google Play und App Store mit Gebühren und Auszahlungen |
 | [Steuerzahlungen und Darlehen](bank-steuern-darlehen.md) | Zahlungen an Finanzamt und Gemeinde, Erstattungen, Darlehen mit Tilgung und Zinsen |
+| [Umsätze von Hand](bank-von-hand.md) | Umsätze vom Kontoauszug selbst eintragen, wenn es weder Abruf noch Datei gibt: Fundstelle, Storno, Quellenwechsel |
 
 ## Steuern und Auswertungen
 
