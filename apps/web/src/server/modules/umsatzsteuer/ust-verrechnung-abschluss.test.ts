@@ -108,11 +108,15 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
       expect(await abweichungenDezember()).toEqual([]);
     }, 30_000);
 
-  it("SKR04/soll, Einzelunternehmen: Der Gewinn nach der DATEV-Formel stimmt auch mit der Umbuchung", async () => {
+  it("SKR04/soll, Einzelunternehmen: EÜR und Gewinn nach der DATEV-Formel bleiben mit der Umbuchung", async () => {
     await reset("SKR04", "soll", "einzelunternehmen");
     await jahr("SKR04");
+    const vorher = await reports.euerForYear(2026);
+    expect({ einnahmen: vorher.totalEinnahmen, ausgaben: vorher.totalAusgaben }).toEqual({ einnahmen: 119_000, ausgaben: 52_600 });
     await abschluss("SKR04");
 
+    const nachher = await reports.euerForYear(2026);
+    expect({ einnahmen: nachher.totalEinnahmen, ausgaben: nachher.totalAusgaben }).toEqual({ einnahmen: 119_000, ausgaben: 52_600 });
     const { zeilen } = await abgleich.euerAbgleich(2026);
     // Einnahmen 1.000 € und 190 € Umsatzsteuer, Ausgaben 400 €, 76 € Vorsteuer und 50 € Vorauszahlung
     expect(zeilen.find((z) => z.posten === "EÜR: Gewinn nach der DATEV-Formel")).toMatchObject({ journal: 66_400, quelle: 66_400 });

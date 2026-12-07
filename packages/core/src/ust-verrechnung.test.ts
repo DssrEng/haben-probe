@@ -140,3 +140,40 @@ describe.each(KONTENRAHMEN)("Abgleich mit der Umbuchung im Abschluss (%s)", (kr)
     expect(formelGewinn(kr, erstattung)).toBe(1_500);
   });
 });
+
+/**
+ * Weitere Steuerkonten im DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175), unabhängig von ACCOUNTS
+ * nachgeschlagen: Umsatzsteuer 7 %, Erwerbsteuer und Vorsteuer aus dem Erwerb 19 %, Einfuhrumsatzsteuer (Review #2647)
+ */
+const WEITERE = {
+  SKR03: { erloese7: "8300", ust7: "1771", wareneingang: "3200", ustIge19: "1774", vorsteuerIge19: "1574", eust: "1588" },
+  SKR04: { erloese7: "4300", ust7: "3801", wareneingang: "5200", ustIge19: "3804", vorsteuerIge19: "1404", eust: "1433" },
+} as const;
+
+describe.each(KONTENRAHMEN)("Umbuchung weiterer Steuerkonten auf das laufende Jahr (%s)", (kr) => {
+  const a = ACCOUNTS[kr];
+  const w = WEITERE[kr];
+  const laufend = LAUFEND[kr];
+  // Verkauf zu 7 % und Erwerb von Waren aus der EU zu 19 %, beides über die Bank
+  const weiteresJahr: JournalZeile[][] = [
+    [zeile(a.bank, 107_000, 0), zeile(w.erloese7, 0, 100_000, "USt7"), zeile(w.ust7, 0, 7_000, "USt7")],
+    [
+      zeile(w.wareneingang, 200_000, 0, "IGE19"),
+      zeile(w.vorsteuerIge19, 38_000, 0, "VStIGE"),
+      zeile(w.ustIge19, 0, 38_000, "IGE19"),
+      zeile(a.bank, 0, 200_000),
+    ],
+  ];
+  const weitereUmbuchung = [satz(w.ust7, laufend, 7_000), satz(w.ustIge19, laufend, 38_000), satz(laufend, w.vorsteuerIge19, 38_000)];
+
+  for (const versteuerung of ["soll", "ist"] as const)
+    it(`${versteuerung}: die Umbuchung von 7 %, Erwerbsteuer und Erwerbsvorsteuer ändert keine Kennzahl`, () => {
+      const erwartet = { kz86: 100_000, tax86: 7_000, kz89: 200_000, tax89: 38_000, kz61: 38_000 };
+      expect(ohneNull(kennzahlenAusJournal(kr, versteuerung, weiteresJahr))).toEqual(erwartet);
+      expect(ohneNull(kennzahlenAusJournal(kr, versteuerung, [...weiteresJahr, ...weitereUmbuchung]))).toEqual(erwartet);
+    });
+
+  it("die Umbuchung der Einfuhrumsatzsteuer auf das laufende Jahr ist eine Verrechnung", () => {
+    expect(istUstVerrechnung(kr, satz(laufend, w.eust, 5_000))).toBe(true);
+  });
+});
