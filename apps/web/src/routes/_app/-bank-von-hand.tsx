@@ -144,7 +144,7 @@ export function VonHandAngaben({ detail }: { detail: Detail }) {
     <div className="stack" style={{ gap: 8 }}>
       <div className="section-label">Herkunft</div>
       <div className="history-row">
-        <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
           <span>
             {herkunft} am {formatDateTime(angaben.createdAt)}
           </span>

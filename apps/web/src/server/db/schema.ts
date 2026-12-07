@@ -3780,7 +3780,7 @@ export const bankManualEntries = pgTable(
 );
 
 /**
- * Fundstelle eines Umsatzes von Hand auf dem Kontoauszug (GoBD, BMF 28.11.2019, Rz. 72 ff.), etwa „Auszug 3/2027, Blatt 2,
+ * Fundstelle eines Umsatzes von Hand auf dem Kontoauszug (GoBD: Belegfunktion), etwa „Auszug 3/2027, Blatt 2,
  * Position 5“. Nur anhängen: Jeder Nachtrag ist eine Zeile, es gilt die letzte; eine leere nimmt die Fundstelle zurück.
  */
 export const bankManualEntryReferences = pgTable(

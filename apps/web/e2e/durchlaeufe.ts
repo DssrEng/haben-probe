@@ -77,6 +77,8 @@ export const DURCHLAEUFE = {
   // 57 gehört der nachgebauten Vivid-API.
   gesellschafterbeschluss: 58,
   "ebay-abruf": 59,
+  // Umsätze von Hand (#1867): eintragen, Fundstelle nachtragen, stornieren; 60 gehört der nachgebauten eBay-API
+  "bank-von-hand": 61,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -122,6 +124,7 @@ export const TEILE = {
     "zahlung-gebuehr",
     "bank-dubletten",
     "bank-bestaetigen",
+    "bank-von-hand",
     "amazon-abruf",
     "stripe-abruf",
     "paypal-abruf",

@@ -14,7 +14,7 @@ import { BankError } from "./bank-error.ts";
  * Umsätze von Hand (#1867): Wer sein Konto nicht mit Haben verbindet und keine Datei importiert, trägt Ein- und Ausgänge
  * selbst ein. Ein solcher Umsatz ist ein Bankumsatz wie jeder andere (Vorschläge, Zuordnung, Teilzahlung), mit einem eigenen
  * Import im Format „hand“. Er bleibt unverändert; einen Fehler hebt ein Storno auf: eine Gegenzeile am selben Tag, mit dem
- * Original verrechnet (#457). Die Fundstelle auf dem Kontoauszug (GoBD, BMF 28.11.2019, Rz. 72 ff.) lässt sich nachtragen:
+ * Original verrechnet (#457). Die Fundstelle auf dem Kontoauszug (GoBD: Belegfunktion) lässt sich nachtragen:
  * Jeder Nachtrag ist eine eigene Zeile, es gilt die letzte.
  */
 
