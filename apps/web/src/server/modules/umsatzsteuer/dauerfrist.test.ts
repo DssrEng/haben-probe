@@ -222,6 +222,17 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
     }, 30_000);
   }
 
+  // Review #2648: Im ersten Jahr der Verlängerung ist die Sondervorauszahlung mit dem Antrag anzumelden und zu entrichten,
+  // also bis zum gesetzlichen Termin der ersten Voranmeldung, für die die Verlängerung gelten soll (§ 48 Abs. 1 Satz 1,
+  // 4 und 5 UStDV). Bei Beginn der Tätigkeit im Juni ist das die für Juni, fällig am 10.07.2026 (ein Freitag); eine
+  // Voranmeldung für Januar gibt es nicht, und auch die Fristen zählen Zeiträume erst ab dem ersten Buchungsmonat (#2103).
+  it("Beginn im Juni, monatlich: Termin der Sondervorauszahlung zur Voranmeldung für Juni, nicht zum 10. Februar (Review #2648)", async () => {
+    await startAt("2026-06-01");
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), "BY");
+    expect(overview.frequency).toBe("monatlich");
+    expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
+  }, 30_000);
+
   it("befreit: kein Antrag", async () => {
     await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "keine" });
     await expect(
