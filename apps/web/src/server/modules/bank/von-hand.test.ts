@@ -127,6 +127,25 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand (Postgres, #1867)", () => {
     await expect(bank.reverseNeutralization(actor, verrechnung.id)).rejects.toThrow(/Storno lässt sich nicht aufheben/);
   });
 
+  it("kennzeichnet Umsätze von Hand in der Umsatzliste, importierte nicht", async () => {
+    await bank.importStatement(actor, dkbCsv([["02.03.26", "Kundin Meyer", "Rechnung 2026-003", "2380,00"]]), kontoId);
+    await bank.umsatzEintragen(actor, eintrag());
+    const liste = await bank.listTransactions(kontoId, "alle", "");
+    expect(liste.map((t) => [t.counterpartyName, t.vonHand])).toEqual(
+      expect.arrayContaining([
+        ["Kundin Meyer", false],
+        ["Werkzeugkiste GmbH", true],
+      ]),
+    );
+  });
+
+  it("storniert einen Eintrag auch, nachdem das Konto eine andere Quelle bekommen hat", async () => {
+    const { transactionId } = await bank.umsatzEintragen(actor, eintrag());
+    await bank.addExternalSource(actor, { accountId: kontoId, provider: "haben-test", externalAccountId: "giro-1" });
+    await expect(bank.umsatzStornieren(actor, transactionId)).resolves.toBeDefined();
+    expect(await bank.vonHand(transactionId)).toMatchObject({ storniert: true });
+  });
+
   it("storniert einen zugeordneten Umsatz erst nach dem Aufheben der Zuordnung", async () => {
     const { transactionId } = await bank.umsatzEintragen(actor, eintrag({ amount: -9_90, counterpartyName: "Sparkasse", purpose: "Kontoführung" }));
     await bank.allocate(actor, { kind: "gebuehren", transactionId, amount: -9_90 });

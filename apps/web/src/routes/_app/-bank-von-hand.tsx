@@ -9,6 +9,7 @@ import { errorMessage, formatDate, formatDateTime } from "../../lib/format.ts";
 import { fundstelleSetzenFn, umsatzEintragenFn, umsatzStornierenFn } from "../../server/functions/bank-von-hand.ts";
 import { today } from "../../server/today.ts";
 import type { Detail } from "./-bank-daten.ts";
+import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
 
 /*
  * Umsätze von Hand (#1867): der Dialog „Umsatz eintragen“ für ein Bankkonto ohne Abruf und ohne externe Quelle, und am
@@ -16,7 +17,16 @@ import type { Detail } from "./-bank-daten.ts";
  */
 
 /** Dialog „Umsatz eintragen“; nach dem Eintragen ist der neue Umsatz gewählt */
-export function UmsatzEintragenDialog({ konto, onClose }: { konto: { id: string; name: string }; onClose: () => void }) {
+/** „Umsatz eintragen“ an Konten ohne Abruf und ohne externe Quelle (#1867): Aktion für Kontokarte und Menü, dazu der Dialog */
+export function useVonHand(konten: readonly { id: string; name: string }[], vonHandKonten: readonly string[]) {
+  const [eintragenFuer, setEintragenFuer] = useState<string | null>(null);
+  const konto = konten.find((a) => a.id === eintragenFuer);
+  const vonHand: VonHandAktion = { konten: new Set(vonHandKonten), eintragen: setEintragenFuer };
+  const eintragenDialog = konto ? <UmsatzEintragenDialog konto={konto} onClose={() => setEintragenFuer(null)} /> : null;
+  return { vonHand, eintragenDialog };
+}
+
+function UmsatzEintragenDialog({ konto, onClose }: { konto: { id: string; name: string }; onClose: () => void }) {
   const router = useRouter();
   const navigate = useNavigate({ from: "/bank" });
   const eintragen = useServerFn(umsatzEintragenFn);
@@ -109,6 +119,41 @@ export const istStorno = (detail: Detail) => Boolean(detail.vonHand && (detail.v
 
 const betragText = (cents: number) => `${cents < 0 ? "−" : "+"}${formatEuro(Math.abs(cents))}`;
 
+/** Neue Fundstelle; Speichern hängt eine Zeile an, die frühere bleibt im Verlauf */
+function FundstelleFormular({
+  fundstelle,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  fundstelle: string;
+  busy: boolean;
+  onSave: (reference: string) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <form
+      aria-label="Fundstelle ändern"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(String(new FormData(e.currentTarget).get("fundstelle")));
+      }}
+    >
+      <Field label="Fundstelle auf dem Kontoauszug">
+        {(control) => <input {...control} name="fundstelle" defaultValue={fundstelle} maxLength={200} autoFocus />}
+      </Field>
+      <div className="actions">
+        <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+          Abbrechen
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          Fundstelle speichern
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /**
  * Herkunft „von Hand“ am gewählten Umsatz: Fundstelle mit Ändern (eine neue Zeile, die frühere bleibt im Verlauf) und, solange nicht
  * storniert, Stornieren
@@ -166,26 +211,12 @@ export function VonHandAngaben({ detail }: { detail: Detail }) {
         )}
       </div>
       {aendern && (
-        <form
-          aria-label="Fundstelle ändern"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const reference = String(new FormData(e.currentTarget).get("fundstelle"));
-            void ausfuehren(() => fundstelleSetzen({ data: { transactionId: tx.id, reference } }));
-          }}
-        >
-          <Field label="Fundstelle auf dem Kontoauszug">
-            {(control) => <input {...control} name="fundstelle" defaultValue={angaben.reference} maxLength={200} autoFocus />}
-          </Field>
-          <div className="actions">
-            <button type="button" className="btn" onClick={() => setAendern(false)} disabled={busy}>
-              Abbrechen
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              Fundstelle speichern
-            </button>
-          </div>
-        </form>
+        <FundstelleFormular
+          fundstelle={angaben.reference}
+          busy={busy}
+          onSave={(reference) => void ausfuehren(() => fundstelleSetzen({ data: { transactionId: tx.id, reference } }))}
+          onCancel={() => setAendern(false)}
+        />
       )}
       {fehler && (
         <p className="error" role="alert" style={{ margin: 0 }}>

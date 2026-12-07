@@ -1,4 +1,4 @@
--- Umsätze von Hand (#1867). Ein Eintrag und jede Fundstelle werden nur angehängt (GoBD, BMF 28.11.2019, Rz. 58 ff.);
+-- Umsätze von Hand (#1867). Ein Eintrag und jede Fundstelle werden nur angehängt (GoBD, BMF-Schreiben vom 28.11.2019, Rz. 108);
 -- eine neue Fundstelle ist eine neue Zeile, es gilt die letzte. Der Trigger prüft ein zweites Mal, was der Server vorher
 -- prüft: Der Umsatz kommt aus einem Import „hand“ auf einem Bankkonto, eine Gegenzeile hebt genau ihren Eintrag auf.
 SELECT set_config('haben.actor', 'system:migration', true);

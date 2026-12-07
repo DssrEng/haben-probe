@@ -252,10 +252,10 @@ export function Kartenleiste(props: Props) {
   );
 }
 
-/** Punkte im Menü `⋯` einer Karte (#1951): Abruf oder Datei, Name und Zweck, die Verbindung, zuletzt alle Verbindungen */
 /** Konten, an denen sich Umsätze von Hand eintragen lassen, und das Öffnen des Dialogs (#1867) */
 export type VonHandAktion = { konten: Set<string>; eintragen: (id: string) => void };
 
+/** Punkte im Menü `⋯` einer Karte (#1951): Abruf oder Datei, Name und Zweck, die Verbindung, zuletzt alle Verbindungen */
 export function kartenAktionen(
   karte: Kontokarte | "alle",
   {

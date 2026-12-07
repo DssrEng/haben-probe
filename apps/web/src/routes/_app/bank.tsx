@@ -26,7 +26,7 @@ import { neuParam, useNeuAusAdresse } from "../../lib/use-neu-aus-adresse.ts";
 import bankStyles from "../../styles/bank.css?url";
 import { type KontoAbruf, KontoHinweis, useKontoAbruf } from "./-bank-abruf.tsx";
 import { Kartenleiste, kartenAktionen, type VonHandAktion } from "./-bank-kartenleiste.tsx";
-import { UmsatzEintragenDialog } from "./-bank-von-hand.tsx";
+import { useVonHand } from "./-bank-von-hand.tsx";
 
 const searchSchema = z.object({
   /** Ein Konto oder „alle“ (#617) */
@@ -122,10 +122,7 @@ function BankPage() {
   const amazonKonten = new Set(data.accounts.filter((a) => a.provider === "amazon").map((a) => a.id));
   const [nameFuer, setNameFuer] = useState<string | null>(null);
   const nameKonto = data.accounts.find((a) => a.id === nameFuer);
-  // „Umsatz eintragen“ an Konten ohne Abruf und ohne externe Quelle (#1867)
-  const [eintragenFuer, setEintragenFuer] = useState<string | null>(null);
-  const eintragKonto = data.accounts.find((a) => a.id === eintragenFuer);
-  const vonHand = { konten: new Set(data.vonHandKonten), eintragen: setEintragenFuer };
+  const { vonHand, eintragenDialog } = useVonHand(data.accounts, data.vonHandKonten);
   const zuVerbindungen = () => void navigate({ to: "/bank/verbindungen" });
   const hatVerbindungen = data.karten.karten.some((k) => k.zugang);
   const aktionen = (k: Kontokarte | "alle") =>
@@ -218,7 +215,7 @@ function BankPage() {
           onClose={() => setNameFuer(null)}
         />
       )}
-      {eintragKonto && <UmsatzEintragenDialog konto={eintragKonto} onClose={() => setEintragenFuer(null)} />}
+      {eintragenDialog}
     </>
   );
 }
@@ -276,7 +273,7 @@ function UmsatzListe({
                   {tx.counterpartyName || "–"}
                 </span>
                 <span className="small muted ellipsis">
-                  {data.allAccounts ? [accountName.get(tx.bankAccountId), tx.purpose].filter(Boolean).join(" · ") : tx.purpose}
+                  {[data.allAccounts && accountName.get(tx.bankAccountId), tx.vonHand && "von Hand", tx.purpose].filter(Boolean).join(" · ")}
                 </span>
                 {tx.bestaetigung && (
                   <span className="small" style={{ color: "var(--accent-ink)" }}>

@@ -66,7 +66,9 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
   await expect(zuordnung).toContainText("Büromarkt Nord");
   await expect(zuordnung).toContainText("Von Hand eingetragen am");
   await expect(zuordnung).toContainText("Fundstelle: noch nicht eingetragen");
-  await expect(umsaetze.locator(".tx-row", { hasText: "Büromarkt Nord" })).toContainText("−49,90 €");
+  const zeile = umsaetze.locator(".tx-row", { hasText: "Büromarkt Nord" });
+  await expect(zeile).toContainText("−49,90 €");
+  await expect(zeile).toContainText("von Hand · Druckerpapier");
 
   await zuordnung.getByRole("button", { name: "Fundstelle ändern" }).click();
   await zuordnung.getByLabel("Fundstelle auf dem Kontoauszug").fill("Auszug 10/2026, Position 3");

@@ -1,5 +1,5 @@
 import { compactIban, inCents, isValidIban } from "@haben/core";
-import { and, desc, eq, max, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
@@ -60,11 +60,12 @@ async function kontoFuerEintrag(tx: Tx, accountId: string) {
       `Das Konto ${konto.name} bekommt seine Umsätze schon aus einem Abruf oder einer Schnittstelle; ein Konto bekommt Umsätze nur aus einer Quelle.`,
     );
   }
+  // Ein Import deckt seinen Zeitraum ab, auch nach seinem letzten Umsatz (der Auszug belegt: bis dahin nichts weiter)
   const [importiert] = await tx
-    .select({ tag: max(schema.bankTransactions.bookingDate) })
-    .from(schema.bankTransactions)
-    .innerJoin(schema.bankImports, eq(schema.bankImports.id, schema.bankTransactions.importId))
-    .where(and(eq(schema.bankTransactions.bankAccountId, konto.id), ne(schema.bankImports.format, FORMAT_VON_HAND)));
+    .select({ tag: sql<string | null>`greatest(max(${schema.bankImports.periodTo}), max(${schema.bankTransactions.bookingDate}))::text` })
+    .from(schema.bankImports)
+    .leftJoin(schema.bankTransactions, eq(schema.bankTransactions.importId, schema.bankImports.id))
+    .where(and(eq(schema.bankImports.bankAccountId, konto.id), ne(schema.bankImports.format, FORMAT_VON_HAND)));
   return { konto, letzterImportierter: importiert?.tag ?? null };
 }
 
@@ -152,7 +153,8 @@ export async function umsatzStornieren(actor: string, transactionId: string): Pr
     if (neutralized) throw new BankError("Der Umsatz ist verrechnet. Erst die Verrechnung aufheben.");
     if (open !== transaction.amount) throw new BankError("Der Umsatz ist ganz oder teilweise zugeordnet. Erst die Zuordnung aufheben.");
     if (privat) throw new BankError("Der Umsatz ist als privat gekennzeichnet. Erst die Kennzeichnung aufheben.");
-    await kontoFuerEintrag(tx, transaction.bankAccountId);
+    // Nur sperren: Ein Storno berichtigt einen alten Eintrag, auch wenn das Konto inzwischen eine andere Quelle hat
+    await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.id, transaction.bankAccountId)).for("update");
     const id = crypto.randomUUID();
     const gegenzeile = await umsatzAnlegen(tx, id, transaction.bankAccountId, {
       bookingDate: transaction.bookingDate,

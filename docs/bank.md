@@ -211,7 +211,7 @@ Rechts am Umsatz steht unter **Herkunft**, wann du ihn eingetragen hast, und sei
 
 **Stornieren:** Einen falsch eingetragenen Umsatz änderst du nicht. **Stornieren** legt nach der Rückfrage eine Gegenzeile am selben Tag mit umgekehrtem Betrag an und [verrechnet](#gegenläufige-umsätze-verrechnen) beide; gebucht wird nichts, beide bleiben sichtbar. Das Storno lässt sich nicht aufheben. Ist der Umsatz zugeordnet, verrechnet oder als privat gekennzeichnet, hebst du das erst auf. Danach trägst du ihn richtig neu ein.
 
-**Quellenwechsel:** Ein Konto bekommt seine Umsätze aus einer Quelle. Von Hand trägst du nur Umsätze nach dem letzten importierten Tag ein. Importierst du später eine Datei, übernimmt Haben nur Buchungen nach dem letzten Tag, den du von Hand eingetragen hast, und nennt die ausgelassenen in der Meldung. Verbindest du das Konto für den Abruf, beginnt er von selbst nach dem letzten Umsatz.
+**Quellenwechsel:** Ein Konto bekommt seine Umsätze aus einer Quelle. Von Hand trägst du nur Umsätze nach dem letzten importierten Tag ein; ein Auszug deckt dabei seinen ganzen Zeitraum ab, auch nach seinem letzten Umsatz. Importierst du später eine Datei, übernimmt Haben nur Buchungen nach dem letzten Tag, den du von Hand eingetragen hast, und nennt die ausgelassenen in der Meldung. Verbindest du das Konto für den Abruf, beginnt er von selbst nach dem letzten Umsatz.
 
 ## Was beim Import passiert
 
