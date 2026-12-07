@@ -148,4 +148,15 @@ describe.skipIf(!testDatabaseUrl)("Anhänge in die E-Rechnung (Postgres, #1279)"
     const korrektur = await invoices.createCorrection(actor, id, "2026-09-10");
     expect(korrektur.attachmentsInEInvoice).toBe(true);
   });
+
+  it("Kopie, Storno und Ersatzrechnung übernehmen den Schalter nicht (docs/rechnungen.md)", async () => {
+    const { id } = await draft("zugferd", true);
+    await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+    const kopie = await invoices.copyInvoice(actor, id, "2026-09-10");
+    expect(kopie.attachmentsInEInvoice).toBe(false);
+    const storno = await invoices.cancelInvoice(actor, id, "2026-09-10");
+    expect(storno.attachmentsInEInvoice).toBe(false);
+    const ersatz = await invoices.copyInvoice(actor, id, "2026-09-10", { replacement: true });
+    expect(ersatz.attachmentsInEInvoice).toBe(false);
+  });
 });
