@@ -44,7 +44,8 @@ export const extractionSchema = z.object({
         // sonst trägt jede Zeile ihr eigenes Vorzeichen.
         vorzeichen: z
           .enum(["plus", "minus"])
-          .optional()
+          .nullable()
+          .default(null)
           .describe(
             "minus, wenn diese Zeile den gebuchten Betrag mindert (Gutschrift, Erstattung, Abzug), sonst plus; sind alle Zeilen des Belegs Gutschriften, sind alle Zeilen minus, auch wenn der Beleg sie positiv druckt; je Steuersatz eine Zeile, eine Gutschrift zum selben Satz wird vom Netto abgezogen",
           ),
@@ -218,13 +219,13 @@ function betraegeLesen(
     if (net.gerundet || tax.gerundet) {
       warnings.push(`Betrag zu ${row.steuersatz} % mit mehr als zwei Nachkommastellen: netto ${betrag(net.cents)}, Steuer ${betrag(tax.cents)}, gerundet`);
     }
-    // Fehlt das Vorzeichen (ältere Antworten), gilt der Belegkopf für alle Zeilen wie bisher
-    if (row.vorzeichen === undefined) ohneVorzeichen += 1;
-    const zeilenSign = row.vorzeichen === undefined ? belegSign : row.vorzeichen === "minus" ? -1 : 1;
+    // Fehlt das Vorzeichen (ältere Antworten oder null), gilt der Belegkopf für alle Zeilen wie bisher
+    if (row.vorzeichen == null) ohneVorzeichen += 1;
+    const zeilenSign = row.vorzeichen == null ? belegSign : row.vorzeichen === "minus" ? -1 : 1;
     // Ein gedrucktes Minus geht in `mitVorzeichen` verloren (Math.abs); die Richtungsprüfung könnte es dann nicht mehr
     // sehen, weil das Vorzeichen vorher normalisiert wurde. Aus einer als Gutschrift gelesenen Zeile würde still eine
     // Leistung. Deshalb hier melden, solange das gedruckte Vorzeichen noch da ist (#2485).
-    if (row.vorzeichen === undefined && (net.cents < 0 || tax.cents < 0)) {
+    if (row.vorzeichen == null && (net.cents < 0 || tax.cents < 0)) {
       warnings.push(`Betrag zu ${row.steuersatz} % steht mit Minus, aber ohne vorzeichen: gebucht wird nach der Richtung des Belegs`);
     }
     // Ein gedrucktes Minus neben `vorzeichen: plus` widerspricht sich. Gebucht würde es positiv, weil das Feld gilt —
