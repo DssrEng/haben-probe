@@ -206,7 +206,7 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 | | Einzelunternehmen | GbR (mit EÜR) | GmbH, UG (haftungsbeschränkt) |
 | --- | --- | --- | --- |
 | Geld vom und an den Inhaber | Privateinlage und Privatentnahme | Privateinlage und Privatentnahme mit dem Gesellschafter | Gesellschafter-Verrechnungskonto: SKR03 0730, SKR04 3510 „Verbindlichkeiten gegenüber Gesellschaftern“, für beide Richtungen |
-| Beleg aus eigenem Geld bezahlt | „Privat bezahlt (Privateinlage)“ | „Privat bezahlt (Privateinlage)“, ohne Gesellschafter | „Vom Gesellschafter ausgelegt (Verrechnungskonto)“ |
+| Beleg aus eigenem Geld bezahlt | „Privat bezahlt (Privateinlage)“ | „Privat bezahlt (Privateinlage)“, mit Gesellschafter | „Vom Gesellschafter ausgelegt (Verrechnungskonto)“ |
 | Bank ohne Rechnung oder Beleg | „Privat (Entnahme oder Einlage)“ | „Privat (Entnahme oder Einlage)“ mit Gesellschafter | „Gesellschafter (Verrechnungskonto)“ |
 | Kasse | „Einlage“ und „Entnahme“ | „Einlage“ und „Entnahme“ mit Gesellschafter | „Vom Gesellschafter“ und „An den Gesellschafter“ |
 | Privatanteile, Kfz-Privatnutzung | ja | ja | nein |
@@ -521,7 +521,7 @@ Der Beleg geht dann an OpenRouter und an den Anbieter des Modells. Wie lange sie
 
 ## Bankkonten
 
-Bankkonten musst du meist nicht von Hand anlegen. Mit dem automatischen Abruf über Enable Banking oder FinTS legt Haben beim Verbinden die freigegebenen Konten an, bei FinTS die gewählten (Einrichtung in [Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking) und [Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints), Ablauf in [Bank](bank.md#automatischer-abruf)). Beim ersten Import eines DKB-CSV oder CAMT.053-Auszugs legt Haben das Konto über die IBAN aus der Datei an. N26-CSV-Dateien enthalten keine eigene IBAN. Dafür legst du das Konto vorher an:
+Bankkonten musst du meist nicht von Hand anlegen. Mit dem automatischen Abruf über Enable Banking oder FinTS legt Haben beim Verbinden die Konten an, die du dabei wählst (Einrichtung in [Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking) und [Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints), Ablauf in [Bank](bank.md#automatischer-abruf)). Beim ersten Import eines DKB-CSV oder CAMT.053-Auszugs legt Haben das Konto über die IBAN aus der Datei an. N26-CSV-Dateien enthalten keine eigene IBAN. Dafür legst du das Konto vorher an:
 
 1. Auf der Seite **Bank** **Konto verbinden › Konto ohne Abruf anlegen** wählen.
 2. Name (z. B. „N26 Business“) und IBAN eintragen und „Konto anlegen“.

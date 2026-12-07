@@ -1513,6 +1513,41 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.gbr_assignments",
+      "name": "gbr_assignments_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_assignments_append_only BEFORE DELETE OR UPDATE ON public.gbr_assignments FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.gbr_assignments",
+      "name": "gbr_assignments_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_assignments_audit AFTER INSERT ON public.gbr_assignments FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.gbr_assignments",
+      "name": "gbr_assignments_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_assignments_no_truncate BEFORE TRUNCATE ON public.gbr_assignments FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.gbr_capital_openings",
+      "name": "gbr_capital_openings_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_capital_openings_audit AFTER INSERT OR DELETE OR UPDATE ON public.gbr_capital_openings FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.gbr_capital_openings",
+      "name": "gbr_capital_openings_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_capital_openings_no_truncate BEFORE TRUNCATE ON public.gbr_capital_openings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.gbr_partners",
       "name": "gbr_partners_audit",
       "enabled": "O",
@@ -4086,8 +4121,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "95b9e66858bd6581efa413fc1feb10fdcd840db419889d55dde57c6b608b989e",
-      "definitionHash": "fa3591d450044d6528800f72945fefd820306dd7ef580b3e6bb8d0f336fa7aaf"
+      "sourceHash": "bcea6740d41f47a30ea0d1ddac305bebf268be9c877ad18b9585e7d4a515eb90",
+      "definitionHash": "84918f655e3d9fc63a10291b61b929691eb33c43dc884e855f2c3b51ba9ec46a"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4770,6 +4805,7 @@
     { "table": "public.invoice_lines", "column": "id", "expression": "gen_random_uuid()" },
     { "table": "public.invoice_lines", "column": "item_number", "expression": "''::text" },
     { "table": "public.invoice_lines", "column": "subtotal_after", "expression": "false" },
+    { "table": "public.invoices", "column": "attachments_in_einvoice", "expression": "false" },
     { "table": "public.invoices", "column": "buyer_order_reference", "expression": "''::text" },
     { "table": "public.invoices", "column": "created_at", "expression": "now()" },
     { "table": "public.invoices", "column": "currency", "expression": "'EUR'::text" },

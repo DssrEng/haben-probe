@@ -3050,15 +3050,43 @@
     {
       "idx": 435,
       "version": "7",
-      "when": 1796633688273,
-      "tag": "0435_bank_von_hand",
+      "when": 1796634523890,
+      "tag": "0435_anhaenge_e_rechnung",
       "breakpoints": true
     },
     {
       "idx": 436,
       "version": "7",
-      "when": 1796633698464,
-      "tag": "0436_bank_von_hand_trigger",
+      "when": 1796637829678,
+      "tag": "0436_bank_kontenwahl",
+      "breakpoints": true
+    },
+    {
+      "idx": 437,
+      "version": "7",
+      "when": 1796641319626,
+      "tag": "0437_gbr_kapitalkonten",
+      "breakpoints": true
+    },
+    {
+      "idx": 438,
+      "version": "7",
+      "when": 1796641330972,
+      "tag": "0438_gbr_kapitalkonten_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 439,
+      "version": "7",
+      "when": 1796647928021,
+      "tag": "0439_bank_von_hand",
+      "breakpoints": true
+    },
+    {
+      "idx": 440,
+      "version": "7",
+      "when": 1796647935923,
+      "tag": "0440_bank_von_hand_trigger",
       "breakpoints": true
     }
   ]
