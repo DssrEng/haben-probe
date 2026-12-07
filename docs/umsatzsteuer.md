@@ -179,6 +179,8 @@ Ein Storno oder eine Gutschrift in einem späteren Quartal ist keine Berichtigun
 
 Haben rechnet die Kennzahlen wie DATEV aus Konto und Steuerschlüssel der Buchungen im Zeitraum ([Steuerschlüssel und Kennzahlen](buchhaltung.md#steuerschlüssel-und-kennzahlen)), nicht aus einer eigenen Eingabe. Die Abschnitte unten sagen, welcher Vorgang in welchem Zeitraum zählt. Ob das Journal in sich und zu den gespeicherten Daten passt, prüft der [Abgleich](buchhaltung.md#abgleich-im-journal). Gesendete Voranmeldungen ändern sich durch Updates nicht.
 
+**Umbuchung der Steuerkonten im Abschluss.** Eine Buchung zählt in keiner Kennzahl, wenn alle ihre Zeilen auf Steuerkonten oder auf den Konten stehen, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird, und mindestens eine auf einem solchen Verrechnungskonto: Vorauszahlungen, Sondervorauszahlung, „Umsatzsteuer laufendes Jahr“, Vorjahr und frühere Jahre (SKR03 1780, 1781, 1789, 1790, 1791; SKR04 3820, 3830, 3840, 3841, 3845). So schließt eine Kanzlei das Jahr: Sie bucht zum 31.12. die Salden von Umsatzsteuer, Vorsteuer und Vorauszahlungen auf 1789 bzw. 3840. Kommt ihr Journal über den [JSON-Eingang](belegimport.md) nach Haben, ändert diese Umbuchung die Voranmeldung für Dezember und die Erklärung nicht. Umbuchungen nur zwischen Steuerkonten, wie Haben sie selbst bucht (§ 13b, Vorsteuer vom Zwischenkonto, Umsatzsteuer bei Ist), und Buchungen gegen die Bank zählen.
+
 ### Umsatzsteuer (Kz 81 und 86)
 
 | Versteuerung | Maßgeblich | Quelle |

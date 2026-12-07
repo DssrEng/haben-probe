@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { kennzahlenAusJournal, type JournalKennzahlen, type JournalZeile } from "./journal-kennzahlen.ts";
+import { ACCOUNTS, EXPENSE_CATEGORIES, settlementTaxShares, vorsteuerAusgleichPosting, type Kontenrahmen } from "./posting.ts";
+import { steuer13bUmbuchung } from "./steuer13b-anteile.ts";
+import { STEUER_KONTEN } from "./steuerzahlung.ts";
+import { istUstVerrechnung, ustVerrechnungskonten } from "./ust-verrechnung.ts";
+
+/*
+ * Umbuchung der Steuersalden im Abschluss (#2647): Eine Kanzlei verrechnet zum 31.12. Umsatzsteuer, Vorsteuer und
+ * Vorauszahlungen auf „Umsatzsteuer laufendes Jahr“. Die Buchung meldet nichts; alle Beträge sind erfunden.
+ */
+
+const KONTENRAHMEN: Kontenrahmen[] = ["SKR03", "SKR04"];
+/** „Umsatzsteuer laufendes Jahr“ im DATEV-Kontenrahmen 2026 */
+const LAUFEND = { SKR03: "1789", SKR04: "3840" } as const;
+
+const zeile = (account: string, debit: number, credit: number, taxCode: string | null = null): JournalZeile => ({ account, debit, credit, taxCode });
+/** Eine Buchung „soll an haben“ wie ein DATEV-Buchungssatz, ohne Steuerschlüssel */
+const satz = (soll: string, haben: string, betrag: number): JournalZeile[] => [zeile(soll, betrag, 0), zeile(haben, 0, betrag)];
+
+/** Nur die Kennzahlen, die nicht null sind */
+const ohneNull = (k: JournalKennzahlen) => Object.fromEntries(Object.entries(k).filter(([, v]) => v !== 0));
+
+/** Ein erfundenes Jahr: Verkauf 19 %, Einkauf 19 % und 7 %, Leistung nach § 13b, Vorauszahlungen und Sondervorauszahlung */
+function jahr(kr: Kontenrahmen): JournalZeile[][] {
+  const a = ACCOUNTS[kr];
+  const aufwand = EXPENSE_CATEGORIES.software[kr];
+  return [
+    [zeile(a.bank, 1_190_000, 0), zeile(a.erloese[1900], 0, 1_000_000, "USt19"), zeile(a.ust[1900], 0, 190_000, "USt19")],
+    [zeile(aufwand, 550_000, 0), zeile(a.vorsteuer[1900], 95_000, 0, "VSt19"), zeile(a.vorsteuer[700], 3_500, 0, "VSt7"), zeile(a.bank, 0, 648_500)],
+    [zeile(aufwand, 100_000, 0, "RC13bEU"), zeile(a.bank, 0, 100_000), zeile(a.vorsteuerRc, 19_000, 0, "VSt13b"), zeile(a.ustRc, 0, 19_000, "RC13bEU")],
+    satz(a.ustVorauszahlung, a.bank, 80_000),
+    satz(a.sondervorauszahlung, a.bank, 10_000),
+  ];
+}
+
+/** Die Umbuchung der Kanzlei zum 31.12.: jedes Steuerkonto und jede Vorauszahlung auf „Umsatzsteuer laufendes Jahr“ */
+function umbuchung(kr: Kontenrahmen): JournalZeile[][] {
+  const a = ACCOUNTS[kr];
+  const laufend = LAUFEND[kr];
+  return [
+    satz(a.ust[1900], laufend, 190_000),
+    satz(laufend, a.vorsteuer[1900], 95_000),
+    satz(laufend, a.vorsteuer[700], 3_500),
+    satz(a.ustRc, laufend, 19_000),
+    satz(laufend, a.vorsteuerRc, 19_000),
+    satz(laufend, a.ustVorauszahlung, 80_000),
+    satz(laufend, a.sondervorauszahlung, 10_000),
+  ];
+}
+
+describe.each(KONTENRAHMEN)("Verrechnungskonten der Umsatzsteuer (%s)", (kr) => {
+  const a = ACCOUNTS[kr];
+  const laufend = LAUFEND[kr];
+
+  it("Vorauszahlungen, Sondervorauszahlung, laufendes Jahr, Vorjahr und frühere Jahre", () => {
+    const steuer = STEUER_KONTEN[kr];
+    expect(ustVerrechnungskonten(kr)).toEqual([a.ustVorauszahlung, a.sondervorauszahlung, laufend, steuer.ustVorjahr, steuer.ustFruehereJahre]);
+    expect(ustVerrechnungskonten(kr)).toEqual(kr === "SKR03" ? ["1780", "1781", "1789", "1790", "1791"] : ["3820", "3830", "3840", "3841", "3845"]);
+  });
+
+  it("Umbuchung von Steuerkonten und Vorauszahlungen auf das laufende Jahr, einzeln und als Sammelbuchung", () => {
+    for (const buchung of umbuchung(kr)) expect(istUstVerrechnung(kr, buchung)).toBe(true);
+    expect(istUstVerrechnung(kr, umbuchung(kr).flat())).toBe(true);
+    // Im Folgejahr auf das Vorjahr
+    expect(istUstVerrechnung(kr, satz(laufend, STEUER_KONTEN[kr].ustVorjahr, 1_000))).toBe(true);
+  });
+
+  it("Zahlungen und Korrekturen gegen die Bank sind keine Verrechnung", () => {
+    expect(istUstVerrechnung(kr, satz(a.ustVorauszahlung, a.bank, 80_000))).toBe(false);
+    expect(istUstVerrechnung(kr, satz(laufend, a.bank, 1_000))).toBe(false);
+    expect(istUstVerrechnung(kr, satz(a.ust[1900], a.bank, 1_900))).toBe(false);
+  });
+
+  it("Umbuchungen allein zwischen Steuerkonten berühren kein Verrechnungskonto", () => {
+    expect(istUstVerrechnung(kr, satz(a.ustNichtFaellig[1900], a.ust[1900], 1_900))).toBe(false);
+    expect(istUstVerrechnung(kr, satz(a.vorsteuer[1900], a.vorsteuerNochNichtAbziehbar, 1_900))).toBe(false);
+    expect(istUstVerrechnung(kr, satz(a.ustRcNochNichtEntstanden, a.ustRc, 1_900))).toBe(false);
+  });
+});
+
+describe.each(KONTENRAHMEN)("Kennzahlen mit der Umbuchung im Abschluss (%s)", (kr) => {
+  const a = ACCOUNTS[kr];
+
+  for (const versteuerung of ["soll", "ist"] as const) {
+    it(`${versteuerung}: die Umbuchung auf das laufende Jahr ändert keine Kennzahl`, () => {
+      const ohne = kennzahlenAusJournal(kr, versteuerung, jahr(kr));
+      expect(ohneNull(ohne)).toEqual({ kz81: 1_000_000, tax81: 190_000, kz66: 98_500, kz46: 100_000, kz47: 19_000, kz67: 19_000 });
+      expect(kennzahlenAusJournal(kr, versteuerung, [...jahr(kr), ...umbuchung(kr)])).toEqual(ohne);
+      expect(kennzahlenAusJournal(kr, versteuerung, [...jahr(kr), umbuchung(kr).flat()])).toEqual(ohne);
+    });
+  }
+
+  it("Buchung mit Bemessungsgrundlage auf der Umsatzsteuer zählt wie bisher", () => {
+    const buchung = [zeile(a.bank, 11_900, 0), { ...zeile(a.ust[1900], 0, 1_900), basis: 10_000 }, { ...zeile(a.erloese[1900], 0, 10_000), basis: 10_000 }];
+    expect(ohneNull(kennzahlenAusJournal(kr, "soll", [buchung]))).toEqual({ kz81: 10_000, tax81: 1_900 });
+  });
+
+  it("Korrektur „Umsatzsteuer an Bank“ zählt wie bisher", () => {
+    expect(ohneNull(kennzahlenAusJournal(kr, "soll", [satz(a.ust[1900], a.bank, 1_900)]))).toEqual({ tax81: -1_900 });
+  });
+
+  it("Haben-eigene Umbuchungen (#2181, #786) zählen wie bisher", () => {
+    const umbuchung13b = steuer13bUmbuchung({ base: 100_000, tax: 19_000, abziehbar: 19_000 }, kr);
+    expect(ohneNull(kennzahlenAusJournal(kr, "soll", [umbuchung13b]))).toEqual({ kz46: 100_000, kz47: 19_000, kz67: 19_000 });
+    const gutschrift = { net: -10_000, tax: -1_900, gross: -11_900, taxes: [{ rate: 1900 as const, base: -10_000, tax: -1_900 }] };
+    const ausgleich = vorsteuerAusgleichPosting(settlementTaxShares(gutschrift, 0, [], 11_900), kr);
+    expect(ohneNull(kennzahlenAusJournal(kr, "soll", [ausgleich]))).toEqual({ kz66: -1_900 });
+  });
+});
