@@ -16,6 +16,10 @@ Der Kontoauszug bleibt der Beleg: Bewahre ihn auf, einen elektronischen im Forma
 
 Rechts am Umsatz steht unter **Herkunft**, wann du ihn eingetragen hast, und seine Fundstelle. **Fundstelle ändern** legt eine neue Fundstelle an; es gilt die letzte, die früheren bleiben im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll).
 
+## Von Rechnung oder Beleg aus
+
+Auf einer offenen Rechnung in Euro und an einem gebuchten Beleg „Über das Geschäftskonto“ führt **Zahlung von Hand eintragen** unter **Zahlungen** direkt in den Dialog. Richtung, Betrag (der offene), Gegenpartei, IBAN und Verwendungszweck sind vorbelegt, der Buchungstag mit heute. Gibt es mehrere Konten ohne Abruf, wählst du das Konto. **Eintragen und zuordnen** legt den Umsatz an und ordnet ihn gleich zu; scheitert die Zuordnung, wird auch nichts eingetragen. Ein Teilbetrag lässt den Rest offen. Skonto, Aufteilen und Erstattungen ordnest du wie gewohnt im [Bankabgleich](bank.md) zu. Der Knopf fehlt, solange es kein Konto für Umsätze von Hand gibt.
+
 ## Stornieren
 
 Einen falsch eingetragenen Umsatz änderst du nicht. **Stornieren** legt nach der Rückfrage eine Gegenzeile am selben Tag mit umgekehrtem Betrag an und [verrechnet](bank.md#gegenläufige-umsätze-verrechnen) beide; gebucht wird nichts, beide bleiben sichtbar. Das Storno lässt sich nicht aufheben. Ist der Umsatz zugeordnet, verrechnet oder als privat gekennzeichnet, hebst du das erst auf. Danach trägst du ihn richtig neu ein.
