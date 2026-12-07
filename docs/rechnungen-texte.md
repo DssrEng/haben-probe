@@ -71,7 +71,7 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 | --- | --- | --- |
 | Rechnung, Angebot | Einleitung des neuen Entwurfs | Hinweis des neuen Entwurfs |
 | Mahnung, je Stufe (Zahlungserinnerung, 1. Mahnung, letzte Mahnung) | Einleitung der Stufe | Schluss der Stufe |
-| Auftragsbestätigung | Einleitung, wenn das Angebot keine hat | Hinweis, wenn das Angebot keinen hat |
+| Auftragsbestätigung | Einleitung im Formular; aus einem Angebot, wenn es keine hat | Hinweis im Formular; aus einem Angebot, wenn es keinen hat |
 | Lieferschein | – | Hinweis |
 
 - Je Belegart und Art gibt es einen Standard, bei der Mahnung je Stufe. Ein neuer Standard löst den bisherigen ab; ein archivierter Baustein ist keiner mehr.
