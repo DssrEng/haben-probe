@@ -3786,7 +3786,8 @@ export const bankManualEntries = pgTable(
 
 /**
  * Fundstelle eines Umsatzes von Hand auf dem Kontoauszug, etwa „Auszug 3/2027, Blatt 2, Position 5“: ordnet Beleg und
- * Umsatz einander zu; die Nummer des Auszugs allein reicht nicht (GoBD, BMF-Schreiben vom 28.11.2019, Rz. 71 bis 74).
+ * Umsatz einander zu; bei vielen Umsätzen reicht die Nummer des Auszugs allein in der Regel nicht (GoBD,
+ * BMF-Schreiben vom 28.11.2019, Rz. 71 bis 74).
  * Nur anhängen: Jeder Nachtrag ist eine Zeile, es gilt die letzte; eine leere nimmt die Fundstelle zurück.
  */
 export const bankManualEntryReferences = pgTable(
