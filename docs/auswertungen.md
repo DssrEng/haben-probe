@@ -28,7 +28,7 @@ Rechts im Kopf wählst du das Jahr. Über den Kennzahlen steht in einem Satz das
 
 Haben rechnet die EÜR nach § 4 Abs. 3 EStG: Es zählt, wann Geld fließt, nicht wann eine Rechnung geschrieben oder ein Beleg gebucht wurde. Gerechnet wird wie bei DATEV aus den Buchungen im Journal; eine Rechnung bzw. ein Beleg auf Ziel zählt mit jeder Zahlung anteilig ([Abgleich im Journal](buchhaltung.md#abgleich-im-journal)).
 
-**Konten ohne eigene Zeile.** Eine Kanzlei bucht auch auf Erfolgskonten, die Haben selbst nicht bebucht, etwa SKR03 4127 „Geschäftsführergehälter“. Übernimmt der [Datenimport](belegimport.md#zahlungen-journal-und-eür) solche Buchungen bei GmbH und UG, zählt die Übersicht sie nach der Kontoart als „Sonstige Einnahmen“ bzw. „Sonstige Ausgaben“. Körperschaftsteuer und Solidaritätszuschlag zählen dort nicht, wie wenn Haben sie bucht. Im Einzelunternehmen und in der GbR lehnt der Import sie ab, denn die Anlage EÜR braucht eine Zeile. Was vorher übernommen wurde, nennt der Abgleich.
+**Konten ohne eigene Zeile.** Eine Kanzlei bucht auch auf Erfolgskonten, die Haben selbst nicht bebucht, etwa SKR03 4127 „Geschäftsführergehälter“. Übernimmt der [Datenimport](belegimport.md#zahlungen-journal-und-eür) solche Buchungen bei GmbH und UG, zählt die Übersicht sie nach der Kontoart bei den Einnahmen bzw. Ausgaben. Körperschaftsteuer, Kapitalertragsteuer und Solidaritätszuschlag zählen dort nicht, die Gewerbesteuer nur nachrichtlich, wie wenn Haben sie bucht. Im Einzelunternehmen und in der GbR lehnt der Import sie ab, denn die Anlage EÜR braucht eine Zeile. Was vorher übernommen wurde, nennt der Abgleich.
 
 ### Was zählt
 
@@ -143,6 +143,7 @@ Die Auswertung ist eine Vorschau und ersetzt nicht die Anlage EÜR. Bekannte Lü
 
 - Die Auswertung nennt keine Zeilennummern der Anlage EÜR; die ordnet Haben unter [Jahreserklärungen](jahreserklaerung.md#anlage-eür) zu.
 - Bei Regelbesteuerten landen Umsätze zu 0 %, Reverse Charge, Drittland und steuerfreie Umsätze gemeinsam unter „Umsatzsteuerfreie und nicht steuerbare Betriebseinnahmen“.
+- Bei GmbH und UG zählt eine übernommene Buchung ohne Forderung oder Verbindlichkeit mit ihrem Datum, auch eine Abschlussbuchung ohne Zahlung wie eine Rückstellung.
 - Private Kfz-Nutzung rechnet Haben nur nach der 1-%-Regel ([Anlagen](anlagen.md)), ein Fahrtenbuch fehlt. Das häusliche Arbeitszimmer als Mittelpunkt kennt Haben nicht, die Homeoffice-Pauschale schon ([Pauschalen](pauschalen.md)).
 
 > [!NOTE]
