@@ -18,7 +18,11 @@ Rechts am Umsatz steht unter **Herkunft**, wann du ihn eingetragen hast, und sei
 
 ## Von Rechnung oder Beleg aus
 
-Auf einer offenen Rechnung und an einem offenen, gebuchten Beleg „Über das Geschäftskonto“, beide in Euro, führt **Zahlung von Hand eintragen** unter **Zahlungen** in den Dialog. Die Richtung steht fest (Eingang bei der Rechnung, Ausgang beim Beleg); Betrag (der offene), Gegenpartei, IBAN und Verwendungszweck sind vorbelegt, der Buchungstag mit heute. Gibt es mehrere Konten für Umsätze von Hand, wählst du das Konto. **Eintragen und zuordnen** legt den Umsatz an und ordnet ihn gleich zu; scheitert die Zuordnung, wird auch nichts eingetragen. Ein Teilbetrag lässt den Rest offen. Skonto, Aufteilen und Erstattungen ordnest du im [Bankabgleich](bank.md) zu. Der Knopf fehlt, solange es kein Konto für Umsätze von Hand gibt.
+Auf einer offenen Rechnung und an einem offenen, gebuchten Beleg „Über das Geschäftskonto“, beide in Euro, führt **Zahlung von Hand eintragen** unter **Zahlungen** in den Dialog:
+
+- Die Richtung steht fest (Eingang bei der Rechnung, Ausgang beim Beleg). Betrag (der offene), Gegenpartei, IBAN und Verwendungszweck sind vorbelegt, der Buchungstag mit heute. Gibt es mehrere Konten für Umsätze von Hand, wählst du das Konto.
+- **Eintragen und zuordnen** legt den Umsatz an und ordnet ihn gleich zu; scheitert die Zuordnung, wird auch nichts eingetragen. Ein Teilbetrag lässt den Rest offen.
+- Skonto, Aufteilen und Erstattungen ordnest du im [Bankabgleich](bank.md) zu. Der Knopf fehlt, solange es kein Konto für Umsätze von Hand gibt.
 
 ## Stornieren
 
