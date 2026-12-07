@@ -1,8 +1,10 @@
+import { compactIban } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { Field } from "../../components/Field.tsx";
+import { IbanInput } from "../../components/IbanInput.tsx";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import type { ImportMessage } from "../../components/BankImportMeldungen.tsx";
 import { errorMessage } from "../../lib/format.ts";
@@ -34,6 +36,7 @@ export function NeuesKontoForm({
   const addAccount = useServerFn(addBankAccount);
   const [busy, setBusy] = useState(false);
   const [bankLedgerIndex, setBankLedgerIndex] = useState<number | null>(null);
+  const [iban, setIban] = useState("");
 
   async function anlegen(name: string, iban: string) {
     setBusy(true);
@@ -53,7 +56,7 @@ export function NeuesKontoForm({
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    void anlegen(String(form.get("name")), String(form.get("iban")));
+    void anlegen(String(form.get("name")), compactIban(iban));
   }
 
   return (
@@ -67,7 +70,11 @@ export function NeuesKontoForm({
           </p>
         )}
         <Field label="Name">{(control) => <input {...control} name="name" required placeholder="N26 Business" />}</Field>
-        <Field label="IBAN">{(control) => <input {...control} name="iban" required className="mono" spellCheck={false} autoCapitalize="off" />}</Field>
+        <Field label="IBAN">
+          {(control) => (
+            <IbanInput {...control} name="iban" required value={iban} onChange={setIban} className="mono" spellCheck={false} autoCapitalize="off" />
+          )}
+        </Field>
         <SachkontoFeld daten={sachkonten} wert={bankLedgerIndex} onChange={setBankLedgerIndex} />
         <p className="small muted" style={{ margin: 0 }}>
           PayPal, Stripe, Amazon und andere Zahlungsdienstleister:{" "}
