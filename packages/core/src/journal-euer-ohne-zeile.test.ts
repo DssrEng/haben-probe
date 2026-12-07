@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { form43Zeile } from "./bwa.ts";
+import { euerErgebnis } from "./euer.ts";
+import { euerAusZeilen, istEuerEinnahme, kontenOhneEuerZeile, leereEuerAusJournal, ohneEuerZeile, sonstigeNachKontoart } from "./journal-euer.ts";
+import type { JournalZeile } from "./journal-kennzahlen.ts";
+import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen } from "./posting.ts";
+import { STEUER_KONTEN } from "./steuerzahlung.ts";
+
+/*
+ * Erfolgskonten ohne eigene Zeile der EÜR (#2650): Eine Kanzlei bucht im DATEV-Stapel auf Konten, die Haben selbst nie
+ * bebucht. Bei GmbH und UG zählt die Übersicht nach Zahlung sie nach der Kontoart als sonstige Einnahmen bzw. Ausgaben; im
+ * Einzelunternehmen und in der GbR lehnt der Import sie ab (ohneEuerZeile). Alle Beträge sind erfunden.
+ */
+
+const KONTENRAHMEN: Kontenrahmen[] = ["SKR03", "SKR04"];
+/**
+ * Konten ohne Zeile der EÜR im DATEV-Kontenrahmen 2026: SKR03 4127 „Geschäftsführergehälter“, 8600 „Sonstige Erlöse
+ * betrieblich und regelmäßig“; SKR04 6827 „Abschluss- und Prüfungskosten“, 4830 „Sonstige betriebliche Erträge“
+ */
+const OHNE = { SKR03: { aufwand: "4127", ertrag: "8600" }, SKR04: { aufwand: "6827", ertrag: "4830" } } as const;
+
+const zeile = (account: string, debit: number, credit: number): JournalZeile => ({ account, debit, credit, taxCode: null });
+/** „soll an haben“ wie ein DATEV-Buchungssatz */
+const satz = (soll: string, haben: string, betrag: number): JournalZeile[] => [zeile(soll, betrag, 0), zeile(haben, 0, betrag)];
+/** Wirkung einer Buchung in der Übersicht nach Zahlung einer GmbH bzw. eines Einzelunternehmens */
+const gmbh = (kr: Kontenrahmen, zeilen: JournalZeile[]) => euerAusZeilen(kr, zeilen, "sonst", leereEuerAusJournal(), false, true).zeilen;
+const einzel = (kr: Kontenrahmen, zeilen: JournalZeile[]) => euerAusZeilen(kr, zeilen, "sonst", leereEuerAusJournal(), false).zeilen;
+
+describe.each(KONTENRAHMEN)("GmbH und UG: Erfolgskonten ohne Zeile nach Kontoart (%s)", (kr) => {
+  const a = ACCOUNTS[kr];
+  const { aufwand, ertrag } = OHNE[kr];
+
+  it("Aufwand ohne Zeile zählt als sonstige Ausgabe, im Einzelunternehmen wie bisher nicht", () => {
+    expect(gmbh(kr, satz(aufwand, a.bank, 100_000))).toEqual({ sonstigeAusgaben: 100_000 });
+    expect(einzel(kr, satz(aufwand, a.bank, 100_000))).toEqual({});
+  });
+
+  it("Ertrag ohne Zeile zählt als sonstige Einnahme", () => {
+    expect(gmbh(kr, satz(a.bank, ertrag, 50_000))).toEqual({ sonstigeEinnahmen: 50_000 });
+    expect(istEuerEinnahme("sonstigeEinnahmen")).toBe(true);
+    expect(istEuerEinnahme("sonstigeAusgaben")).toBe(false);
+  });
+
+  it("Erstattung auf einem Aufwandskonto mindert die Ausgaben", () => {
+    expect(gmbh(kr, satz(a.bank, aufwand, 10_000))).toEqual({ sonstigeAusgaben: -10_000 });
+  });
+
+  it("Konten mit eigener Zeile zählen wie bisher", () => {
+    const software = EXPENSE_CATEGORIES.software[kr];
+    expect(gmbh(kr, satz(software, a.bank, 20_000))).toEqual({ "ausgabe:software": 20_000 });
+    expect(gmbh(kr, satz(a.bank, a.erloese[0], 30_000))).toEqual(einzel(kr, satz(a.bank, a.erloese[0], 30_000)));
+  });
+
+  it("Körperschaftsteuer und Solidaritätszuschlag zählen nicht, wie wenn Haben sie bucht", () => {
+    const steuer = STEUER_KONTEN[kr];
+    expect(sonstigeNachKontoart(kr, steuer.kst, 30_000)).toBeNull();
+    expect(gmbh(kr, satz(steuer.kst, a.bank, 30_000))).toEqual({});
+    expect(gmbh(kr, satz(steuer.soli, a.bank, 1_650))).toEqual({});
+  });
+
+  it("Bestandskonten und Ausbuchungen wirken nicht", () => {
+    expect(gmbh(kr, satz(a.verbindlichkeiten, a.bank, 5_000))).toEqual({});
+    // Skonto auf eine Forderung: in der Übersicht zählt nur die Zahlung
+    expect(gmbh(kr, [zeile(a.bank, 9_700, 0), zeile(a.skontiGewaehrt, 300, 0), zeile(a.forderungen, 0, 10_000)])).toEqual({});
+  });
+
+  it("nennt für den Kontennachweis der BWA das Konto", () => {
+    const summe = euerAusZeilen(kr, satz(aufwand, a.bank, 100_000), "sonst", leereEuerAusJournal(true), false, true);
+    expect(summe.konten).toEqual([{ zeile: "sonstigeAusgaben", kontenrahmen: kr, konto: aufwand, betrag: 100_000 }]);
+    expect(form43Zeile(kr, "sonstigeAusgaben")).toBe("verschiedeneKosten");
+    expect(form43Zeile(kr, "sonstigeEinnahmen")).toBe("sonstigeErloese");
+  });
+});
+
+describe("GmbH und UG: gemischte Kontenklasse nach der Seite der Zeile (SKR03)", () => {
+  it("2700 „Sonstige Erträge“ im Haben ist eine Einnahme", () => {
+    expect(gmbh("SKR03", satz(ACCOUNTS.SKR03.bank, "2700", 5_000))).toEqual({ sonstigeEinnahmen: 5_000 });
+  });
+});
+
+describe.each(KONTENRAHMEN)("Erfolgskonten ohne Zeile der EÜR (%s)", (kr) => {
+  const a = ACCOUNTS[kr];
+  const { aufwand, ertrag } = OHNE[kr];
+
+  it("erkennt Aufwand und Ertrag ohne Zeile, nicht Konten mit Zeile und Bestandskonten", () => {
+    expect(ohneEuerZeile(kr, aufwand)).toBe(true);
+    expect(ohneEuerZeile(kr, ertrag)).toBe(true);
+    expect(ohneEuerZeile(kr, STEUER_KONTEN[kr].kst)).toBe(true);
+    expect(ohneEuerZeile(kr, EXPENSE_CATEGORIES.software[kr])).toBe(false);
+    expect(ohneEuerZeile(kr, a.erloese[1900])).toBe(false);
+    expect(ohneEuerZeile(kr, a.bank)).toBe(false);
+  });
+
+  it("ein eigenes Konto hat die Zeile seiner Elternkategorie", () => {
+    const eigenes = kr === "SKR03" ? "4999" : "6999";
+    expect(ohneEuerZeile(kr, eigenes)).toBe(true);
+    expect(ohneEuerZeile(kr, eigenes, new Map([[eigenes, "software"]]))).toBe(false);
+  });
+
+  it("je Buchung die Konten ohne Zeile, ohne eine Ausbuchung", () => {
+    expect(kontenOhneEuerZeile(kr, [zeile(aufwand, 100_000, 0), zeile(a.bank, 0, 50_000), zeile(ertrag, 0, 50_000)])).toEqual([aufwand, ertrag]);
+    expect(kontenOhneEuerZeile(kr, [...satz(aufwand, a.bank, 1_000), ...satz(aufwand, a.bank, 2_000)])).toEqual([aufwand]);
+    expect(kontenOhneEuerZeile(kr, [zeile(a.bank, 9_700, 0), zeile(a.skontiGewaehrt, 300, 0), zeile(a.forderungen, 0, 10_000)])).toEqual([]);
+    expect(kontenOhneEuerZeile(kr, satz(EXPENSE_CATEGORIES.software[kr], a.bank, 1_000))).toEqual([]);
+  });
+});
+
+describe("Übersicht mit sonstigen Einnahmen und Ausgaben", () => {
+  it("zeigt die Zeilen nur mit Betrag und zählt sie in die Summen", () => {
+    const monate = { einnahmen: Array<number>(12).fill(0), ausgaben: Array<number>(12).fill(0) };
+    const ohne = euerErgebnis(2026, new Map(), monate, 0, 0);
+    expect([...ohne.einnahmen, ...ohne.ausgaben].map((l) => l.key)).not.toContain("sonstigeAusgaben");
+    const mit = euerErgebnis(
+      2026,
+      new Map([
+        ["sonstigeEinnahmen", 5_000],
+        ["sonstigeAusgaben", 100_000],
+      ]),
+      monate,
+      0,
+      0,
+    );
+    expect(mit.einnahmen.find((l) => l.key === "sonstigeEinnahmen")).toMatchObject({ label: "Sonstige Einnahmen", amount: 5_000 });
+    expect(mit.ausgaben.find((l) => l.key === "sonstigeAusgaben")).toMatchObject({ label: "Sonstige Ausgaben", amount: 100_000 });
+    expect({ einnahmen: mit.totalEinnahmen, ausgaben: mit.totalAusgaben, gewinn: mit.gewinn }).toEqual({
+      einnahmen: 5_000,
+      ausgaben: 100_000,
+      gewinn: -95_000,
+    });
+  });
+});

@@ -142,6 +142,9 @@ const FESTE_ZEILEN: Partial<Record<EuerLineKey, Form43Zeile>> = {
   privateKfz: "sonstigeErloese",
   sachentnahmen: "sonstigeErloese",
   kursgewinne: "sonstigeErloese",
+  // GmbH und UG: Erfolgskonten ohne eigene Zeile (#2650)
+  sonstigeEinnahmen: "sonstigeErloese",
+  sonstigeAusgaben: "verschiedeneKosten",
   vereinnahmteUst: "umsatzsteuer",
   ustEntnahmen: "umsatzsteuer",
   erstatteteUst: "ustErstattung",
