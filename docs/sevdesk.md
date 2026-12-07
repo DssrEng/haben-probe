@@ -29,7 +29,9 @@ Haben übernimmt deinen Bestand aus sevDesk über die REST-API oder, ohne API, a
 3. Die Stammdaten aus der ZIP (`EXTF_GP_Stamm_….csv`) mit Debitor und Kreditor über den [CSV-Import der Kontakte](csv-import.md#kontakte-aus-datev) übernehmen.
 4. Den GoBD-Export, die ELSTER-Protokolle und die Kontoauszüge [ablegen](umzug.md#schritt-4-exporte-ablegen); offene Posten trägst du von Hand ein.
 
-Haben legt die ZIP als **Sonstiges** ab, den Buchungsstapel daraus als **DATEV-Buchungsstapel** und je Beleg einen Beleg mit Belegbild (Quelle „sevDesk-Export“). Einnahme oder Ausgabe richtet sich nach der Buchung; Zweifelsfälle nennt der Hinweis „Richtung prüfen“. Einen Beleg in Fremdwährung ohne Euro-Betrag legt Haben nicht an und nennt ihn. Ein zweiter Upload legt nichts doppelt an; in Jahren mit Belegen aus der API ergänzt der Export nur fehlende Belegbilder, wenn Nummer, Datum und Richtung genau einen Beleg ergeben. Einnahmen, Ausgaben und Umsatzsteuer eines Jahres aus dem Export rechnet der Abgleich aus dem Buchungsstapel nach Kontenbereich, nicht aus diesen Belegen ([Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr)); ein Darlehen zählt dort weder als Einnahme noch als Ausgabe.
+Haben legt die ZIP als **Sonstiges** ab, den Buchungsstapel daraus als **DATEV-Buchungsstapel** und je Beleg einen Beleg mit Belegbild (Quelle „sevDesk-Export“). Einnahme oder Ausgabe richtet sich nach der Buchung; Zweifelsfälle nennt der Hinweis „Richtung prüfen“. Einen Beleg in Fremdwährung ohne Euro-Betrag legt Haben nicht an und nennt ihn.
+
+Ein zweiter Upload legt nichts doppelt an; in Jahren mit Belegen aus der API ergänzt der Export nur fehlende Belegbilder, wenn Nummer, Datum und Richtung genau einen Beleg ergeben. Einnahmen, Ausgaben und Umsatzsteuer eines Jahres aus dem Export rechnet der Abgleich aus dem Buchungsstapel nach Kontenbereich, nicht aus diesen Belegen ([Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr)); ein Darlehen zählt dort weder als Einnahme noch als Ausgabe.
 
 Statt „Belege und Rechnungen per API abgerufen“ zeigt der Abgleich „Belege aus dem sevDesk-Export übernommen“ mit drei Zahlen:
 
