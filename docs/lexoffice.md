@@ -56,7 +56,7 @@ Ein Skript läuft in deinem angemeldeten Lexware Office, liest Kontakte, Rechnun
 
 Schritt 2 nennt unter „Die Sicherung lässt … aus“, wie viele Entwürfe, Angebote, Auftragsbestätigungen, Lieferscheine und sonstige Vorgänge das Skript ausgelassen hat. Belege, die es nicht laden konnte, stehen unter den offenen Punkten beim Abruf. Lässt du das Skript später noch einmal laufen und lädst die neue Sicherung hoch, überspringt Haben, was schon da ist, und holt fehlende Belege und Dateien nach.
 
-Die Adressen der Web-Oberfläche sind nicht dokumentiert. Sie nennen je Position nur Betrag und Steuersatz; Haben rechnet die Steuer daraus, bei mehreren Positionen kann sie im Cent von Lexware Office abweichen, maßgeblich bleibt der Bruttobetrag des Belegs. Ändert Lexware die Web-Oberfläche, kann das Skript scheitern oder Felder nicht mehr finden. Prüfe den Abgleich je Jahr deshalb besonders gründlich.
+<a id="was-die-web-oberfläche-anders-liefert"></a>Die Adressen der Web-Oberfläche sind nicht dokumentiert. Sie nennen je Position nur Betrag und Steuersatz; Haben rechnet die Steuer daraus, bei mehreren Positionen kann sie im Cent von Lexware Office abweichen, maßgeblich bleibt der Bruttobetrag des Belegs. Ändert Lexware die Web-Oberfläche, kann das Skript scheitern oder Felder nicht mehr finden. Prüfe den Abgleich je Jahr deshalb besonders gründlich.
 
 ### Buchungen ohne Beleg
 
@@ -82,7 +82,7 @@ Die Prüfungen „Belege und Rechnungen per API abgerufen“ und „Jeder Beleg 
 
 ## Schritt 1 und 2 über die Public API
 
-<a id="schritt-1-verbindung-zu-lexware-office"></a><a id="schritt-2-kontakte-rechnungen-und-belege-abrufen"></a><a id="kontakte-verknüpfen"></a>
+<a id="schritt-1-verbindung-zu-lexware-office"></a><a id="schritt-2-kontakte-rechnungen-und-belege-abrufen"></a><a id="kontakte-verknüpfen"></a><a id="rate-limit-abbruch-und-fortsetzen"></a>
 
 Füge den API-Schlüssel ein und klicke **Prüfen und speichern**; klappt das, steht der Firmenname aus Lexware Office da. Nach dem Umzug löschst du ihn mit **Schlüssel entfernen** und widerrufst ihn in Lexware Office. **Alles abrufen** holt dann:
 
@@ -102,7 +102,7 @@ Bei Schlussrechnungen rechnet Haben die verrechneten Abschläge je Steuersatz he
 
 ## Schritt 3 bis 5
 
-<a id="schritt-3-offene-posten-übernehmen"></a><a id="stichtag"></a><a id="wie-gebucht-wird"></a><a id="was-nicht-übernommen-wird"></a><a id="schritt-4-exporte-ablegen"></a><a id="datev-buchungsstapel"></a><a id="abschluss-aus-dem-datev-stapel-gmbh-und-ug"></a><a id="eröffnung-aus-dem-datev-stapel-gmbh-und-ug"></a><a id="schritt-5-abgleich-je-jahr"></a><a id="rechnungsnummern-weiterzählen"></a><a id="unveränderlich-archiviert"></a><a id="umzug-einer-gmbh-oder-ug"></a><a id="darf-ich-das"></a><a id="vor-der-kündigung"></a>Offene Posten, Exporte und Abgleich je Jahr stehen unter [Umzug nach Haben](umzug.md): [Stichtag](umzug.md#stichtag), [offene Posten](umzug.md#schritt-3-offene-posten-übernehmen), [DATEV-Buchungsstapel](umzug.md#datev-buchungsstapel), [Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr), [Eröffnung aus dem DATEV-Stapel (GmbH und UG)](umzug.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug) und [Vor der Kündigung](umzug.md#vor-der-kündigung). Bei Lexware Office kommt dazu:
+<a id="schritt-3-offene-posten-übernehmen"></a><a id="stichtag"></a><a id="wie-gebucht-wird"></a><a id="was-nicht-übernommen-wird"></a><a id="schritt-4-exporte-ablegen"></a><a id="datev-buchungsstapel"></a><a id="abschluss-aus-dem-datev-stapel-gmbh-und-ug"></a><a id="eröffnung-aus-dem-datev-stapel-gmbh-und-ug"></a><a id="schritt-5-abgleich-je-jahr"></a><a id="rechnungsnummern-weiterzählen"></a><a id="unveränderlich-archiviert"></a><a id="umzug-einer-gmbh-oder-ug"></a><a id="darf-ich-das"></a><a id="worum-es-geht"></a><a id="wann-umziehen-am-besten-zum-jahreswechsel"></a><a id="umsatzsteuer-je-monat"></a><a id="andere-api-adresse"></a>Offene Posten, Exporte und Abgleich je Jahr stehen unter [Umzug nach Haben](umzug.md): [Stichtag](umzug.md#stichtag), [offene Posten](umzug.md#schritt-3-offene-posten-übernehmen), [DATEV-Buchungsstapel](umzug.md#datev-buchungsstapel), [Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr), [Eröffnung aus dem DATEV-Stapel (GmbH und UG)](umzug.md#eröffnung-aus-dem-datev-stapel-gmbh-und-ug) und [Vor der Kündigung](umzug.md#vor-der-kündigung). Bei Lexware Office kommt dazu:
 
 - **Zahllast der Voranmeldung:** Lexware Office führt sie als Ausgabebeleg des Finanzamts mit einer Nummer wie „UStVA-2026-10“. Haben erkennt sie daran oder am Finanzamt als Kontakt mit Umsatzsteuer in Kategorie oder Nummer und übernimmt sie nicht als Beleg ([Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen)).
 - **Kategorie** eines übernommenen Ausgabebelegs leitet Haben grob aus den Kategorienamen ab.
@@ -125,7 +125,7 @@ Neutral ist ein Beleg nur, wenn jede seiner Kategorien es ist. Haben ordnet beim
 
 ### Steuerarten im Abgleich
 
-Die Steuerart einer Rechnung kommt aus Lexware Office, auch für schon abgerufene Belege:
+<a id="grenzen"></a>Die Steuerart einer Rechnung kommt aus Lexware Office, auch für schon abgerufene Belege:
 
 | Steuerart in Lexware Office | Kennzahl |
 | --- | --- |
