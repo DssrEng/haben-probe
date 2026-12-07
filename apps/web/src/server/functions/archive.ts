@@ -57,6 +57,7 @@ import { latestMocoImport, mocoConnectionStatus } from "../modules/archiv/index.
 import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
 import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
+import { buchungenZumArchivbeleg } from "../modules/buchhaltung/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { UserError } from "../errors.ts";
 import { detailId, yearSchema } from "./schemas.ts";
@@ -326,7 +327,8 @@ export const getLegacyVoucher = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const detail = await legacyVoucherDetail(data.id);
     if (!detail) throw notFound();
-    return detail;
+    // Übernommene Buchungen, die auf den Beleg verweisen (#2651)
+    return { ...detail, buchungen: await buchungenZumArchivbeleg(data.id) };
   });
 
 export const decideLegacyAccountingType = createServerFn({ method: "POST" })

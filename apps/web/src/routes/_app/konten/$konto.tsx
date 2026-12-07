@@ -43,6 +43,7 @@ function SourceLink({
   invoiceId,
   documentId,
   transactionId,
+  voucherId,
   rolle,
 }: {
   type: string;
@@ -51,10 +52,11 @@ function SourceLink({
   invoiceId: string | null;
   documentId: string | null;
   transactionId: string | null;
+  voucherId: string | null;
   rolle: string;
 }) {
   const label = reversal ? "Gegenbuchung" : (JOURNAL_SOURCE[type as keyof typeof JOURNAL_SOURCE] ?? type);
-  const vorgang = vorgangZurHerkunft({ sourceType: type, sourceId: id, invoiceId, documentId, transactionId });
+  const vorgang = vorgangZurHerkunft({ sourceType: type, sourceId: id, invoiceId, documentId, transactionId, voucherId });
   if (vorgang)
     return (
       <VorgangLink vorgang={vorgang} rolle={rolle}>
@@ -247,6 +249,7 @@ function KontenblattPage() {
                           invoiceId={z.invoiceId}
                           documentId={z.documentId}
                           transactionId={z.transactionId}
+                          voucherId={z.voucherId}
                           rolle={rolle}
                         />
                       </td>

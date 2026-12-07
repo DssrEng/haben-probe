@@ -15,7 +15,7 @@ import { gehe } from "./warten.ts";
 test.describe.configure({ mode: "serial" });
 let page: Page;
 let closeDatabase: () => Promise<void>;
-let ids: { invoice: string; quote: string };
+let ids: { invoice: string; quote: string; beleg: string };
 const importedInvoices: { id: string; label: string }[] = [];
 const pdf = new TextEncoder().encode("%PDF-1.4\n1 0 obj <</Type/Catalog>> endobj\n%%EOF");
 const pdfSha256 = createHash("sha256").update(pdf).digest("hex");
@@ -71,7 +71,51 @@ test.beforeAll(async ({ browser }) => {
     },
     async () => pdf,
   );
-  ids = { invoice: result.items.find((r) => r.externalId === "r-1")!.id, quote: result.items.find((r) => r.externalId === "a-1")!.id };
+  // Buchung mit Verweis auf ihren Beleg (#2651), privat bezahlt, damit Bank, Kasse und offene Posten unberührt bleiben
+  const kanzlei = await runExternalImport(
+    "e2e-import",
+    {
+      version: 2,
+      source: "Beispiel-Kanzlei",
+      kontenrahmen: "SKR03",
+      entries: [
+        {
+          kind: "journal",
+          externalId: "stapel-1",
+          beleg: "beleg-17",
+          date: "2026-02-03",
+          description: "Bürobedarf ER-2026-017",
+          lines: [
+            { account: "4930", debit: 11900, credit: 0 },
+            { account: "1890", debit: 0, credit: 11900 },
+          ],
+        },
+        {
+          ...common,
+          kind: "invoice",
+          externalId: "beleg-17",
+          number: "ER-2026-017",
+          date: "2026-02-03",
+          contactName: "Papierhandel Muster",
+          type: "purchaseinvoice",
+          direction: "ausgabe",
+          dueDate: null,
+          net: 11900,
+          gross: 11900,
+          status: "paid",
+          taxes: [{ rate: 0, net: 11900, tax: 0 }],
+          taxType: "vatfree",
+          payment: { openAmount: 0, paidDate: null, items: [] },
+        },
+      ],
+    },
+    async () => pdf,
+  );
+  ids = {
+    invoice: result.items.find((r) => r.externalId === "r-1")!.id,
+    quote: result.items.find((r) => r.externalId === "a-1")!.id,
+    beleg: kanzlei.items.find((r) => r.externalId === "beleg-17")!.id,
+  };
   await runExternalImport(
     "e2e-import",
     {
@@ -276,6 +320,31 @@ test("Journal und Kasse bleiben sichtbar, ohne zweite Buchung oder frei erfunden
   const source = page.getByText("Import", { exact: true });
   await expect(source).toBeVisible();
   await expect(source).not.toHaveAttribute("href", "/bank");
+});
+
+test("Übernommene Buchung führt in Journal und Kontenblatt zu ihrem Beleg im Archiv, der Beleg zurück (#2651)", async () => {
+  const viewport = page.viewportSize()!;
+  try {
+    for (const groesse of [viewport, { width: 375, height: 812 }]) {
+      await page.setViewportSize(groesse);
+      await gehe(page, "/buchungen?jahr=2026&monat=2");
+      await page.getByRole("row").filter({ hasText: "Bürobedarf ER-2026-017" }).getByRole("link", { name: "Import", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/archiv/beleg/${ids.beleg}$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("ER-2026-017");
+    }
+  } finally {
+    await page.setViewportSize(viewport);
+  }
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.locator("dt").filter({ hasText: /^Im Journal$/ })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include("main").exclude(".doc-preview").analyze()).violations).toEqual([]);
+  await angaben.getByRole("link", { name: "Buchung vom 03.02.2026" }).click();
+  await expect(page).toHaveURL(/\/buchungen\?jahr=2026&monat=2#buchung-/);
+  await expect(page.getByRole("row").filter({ hasText: "Bürobedarf ER-2026-017" })).toBeVisible();
+
+  await gehe(page, "/konten/4930?jahr=2026&zeitraum=m2");
+  await page.getByRole("row").filter({ hasText: "Bürobedarf ER-2026-017" }).getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/archiv/beleg/${ids.beleg}$`));
 });
 
 test("Gemeinsame Ansichten sind auf Desktop und Handy in beiden Themes bedienbar", async () => {
