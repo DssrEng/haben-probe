@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { anbieterWahl, bankWege } from "./-bank-verbinden.tsx";
+import { anbieterSuchfelder, anbieterWahl, bankWege } from "./-bank-verbinden.tsx";
+import { searchOptions } from "../../lib/combobox.ts";
 
 // Die Server-Funktionen brauchen die Umgebung der App; geprüft werden hier nur die Wege und ihre Gründe
 vi.mock("../../server/functions/fints.ts", () => ({ cancelFints: {}, connectFints: {}, continueFints: {}, disconnectFints: {}, syncFints: {} }));
@@ -70,5 +71,11 @@ describe("„Zahlungsdienstleister hinzufügen“ (#1951, #2008)", () => {
     expect(zu("etsy")?.hint).toBe("Abruf über Etsy unter Verbindungen oder Monatsabrechnung (CSV) als Datei · noch kein Konto");
     expect(zu("googleplay")?.hint).toBe("Konto, dann Finanzberichte über die Verbindung unter Verbindungen · noch kein Konto");
     expect(zu("sumup")?.hint).toBe("nur Konto, Umsätze per Hand · noch kein Konto");
+  });
+
+  it("die Suche findet den Weg und bestehende Konten im Hinweis, nicht nur den Namen", () => {
+    expect(searchOptions(wahl, "Saldenverlauf", anbieterSuchfelder).hits.map((w) => w.wert)).toEqual(["stripe"]);
+    expect(searchOptions(wahl, "Settlement Report", anbieterSuchfelder).hits.map((w) => w.wert)).toEqual(["amazon"]);
+    expect(searchOptions(wahl, "Shop DE", anbieterSuchfelder).hits.map((w) => w.wert)).toEqual(["stripe"]);
   });
 });

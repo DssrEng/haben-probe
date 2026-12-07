@@ -71,6 +71,9 @@ export function bankWege(data: Pick<Data, "sync" | "fints">, fintsZustand: Pick<
  */
 export type AnbieterEintrag = { wert: string; label: string; hint: string };
 
+/** Die Suchfelder der Anbieterwahl: Name und Hinweis, damit auch der Weg oder ein bestehendes Konto findet. */
+export const anbieterSuchfelder = (w: AnbieterEintrag) => [w.label, w.hint];
+
 /** Alle Zahlungsdienstleister (#2008), die mit Abruf über die API zuerst */
 export function anbieterWahl(daten: Pick<Data["zahlungsdienstleister"], "anbieter" | "verbindungen" | "alleKonten">): AnbieterEintrag[] {
   const mitAdapter = (p: string) => daten.anbieter.some((a) => a.provider === p);
@@ -186,7 +189,7 @@ function AnbieterDialog({ wahlen, onWeiter, onClose }: { wahlen: AnbieterEintrag
               {...control}
               value={suche}
               onInput={setSuche}
-              search={() => searchOptions(wahlen, suche, (w) => [w.label, w.hint])}
+              search={() => searchOptions(wahlen, suche, anbieterSuchfelder)}
               describe={(w) => ({ key: w.wert, label: w.label, description: w.hint })}
               onPick={(w) => {
                 onClose();
