@@ -114,6 +114,39 @@ describe("E-Bilanz: Summen nach den Rechenregeln der Taxonomie 6.9", () => {
     expect(zumErgebnis[0]).toContain('notPossible contextRef="D-AKTJAHR">true<');
   });
 
+  // Gegenstück zu #2523 für die CI, die ohne ERiC läuft: Mit Buchungen in der GuV bleibt der Jahresüberschuss die Summe der
+  // GuV, auch 0, wenn sich Erträge und Aufwendungen aufheben; dann belegen ihn seine Unterpositionen, kein Eintrag ohne Konto
+  it.each(["6.9", "6.10"] as const)("lässt den Jahresüberschuss einer GuV mit Buchungen, wie die GuV ihn ergibt (%s)", (taxonomie) => {
+    const erloese = "is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.generalRateVAT";
+    const sonstige = "is.netIncome.regular.operatingTC.otherCost.miscellaneous";
+    const mitGuV = (erloes: number, aufwand: number) => ({
+      ...gmbh,
+      year: taxonomie === "6.9" ? 2025 : 2027,
+      taxonomie,
+      werte: {
+        "bs.ass.currAss.cashEquiv.bank": 100_000 + erloes - aufwand,
+        "bs.eqLiab.equity.subscribed.corp": 100_000,
+        "bs.eqLiab.equity.netIncome": erloes - aufwand,
+        [erloese]: erloes,
+        [sonstige]: aufwand,
+      },
+      konten: [
+        { account: "1200", name: "Bank", position: "bs.ass.currAss.cashEquiv.bank", betrag: 100_000 + erloes - aufwand },
+        { account: "0800", name: "Gezeichnetes Kapital", position: "bs.eqLiab.equity.subscribed.corp", betrag: 100_000 },
+        { account: "8400", name: "Erlöse 19 % USt", position: erloese, betrag: erloes },
+        { account: "4900", name: "Sonstige betriebliche Aufwendungen", position: sonstige, betrag: aufwand },
+      ],
+      bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 100_000 },
+      anlagen: [],
+    });
+    const jahresueberschuss = (betrag: string) =>
+      `<de-gaap-ci:is.netIncome contextRef="D-AKTJAHR" unitRef="EUR" decimals="2">${betrag}</de-gaap-ci:is.netIncome>`;
+    expect(buildEbilanzXml(mitGuV(1_000_000, 690_000))).toContain(jahresueberschuss("3100.00"));
+    const aufgehoben = buildEbilanzXml(mitGuV(500_000, 500_000));
+    expect(aufgehoben).toContain(jahresueberschuss("0.00"));
+    expect(aufgehoben).not.toContain(">de-gaap-ci:is.netIncome<");
+  });
+
   it("lehnt einen Anlagenspiegel ab, dessen Buchwert nicht zur Bilanz passt", () => {
     expect(() =>
       buildEbilanzXml({
