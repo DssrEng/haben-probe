@@ -139,11 +139,7 @@ function BankPage() {
   const amazonKonten = new Set(data.accounts.filter((a) => a.provider === "amazon").map((a) => a.id));
   const [nameFuer, setNameFuer] = useState<string | null>(null);
   const nameKonto = data.accounts.find((a) => a.id === nameFuer);
-  const { vonHand, eintragenDialog } = useVonHand(data.accounts, data.vonHandKonten, {
-    vorlage: data.vonHandVorlage,
-    kontoId: data.accountId,
-    vorlageSchliessen: () => void navigate({ search: (prev) => ({ ...prev, rechnung: undefined, beleg: undefined }), replace: true }),
-  });
+  const { vonHand, eintragenDialog } = useVonHand(data);
   const zuVerbindungen = () => void navigate({ to: "/bank/verbindungen" });
   const hatVerbindungen = data.karten.karten.some((k) => k.zugang);
   const aktionen = (k: Kontokarte | "alle") =>

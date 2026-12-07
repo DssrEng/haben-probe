@@ -20,25 +20,23 @@ import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
 
 /**
  * „Umsatz eintragen“ an Konten ohne Abruf und ohne externe Quelle (#1867): Aktion für Kontokarte und Menü, dazu der Dialog.
- * Mit `vorlage` (von Rechnung oder Beleg aus, „Zahlung von Hand eintragen“) ist der Dialog gleich offen und vorbelegt;
- * `vorlageSchliessen` nimmt sie wieder aus der Adresse.
+ * Mit Vorlage (von Rechnung oder Beleg aus, „Zahlung von Hand eintragen“, `?rechnung=` bzw. `?beleg=`) ist der Dialog gleich
+ * offen und vorbelegt; Schließen nimmt die Vorlage wieder aus der Adresse.
  */
-export function useVonHand(
-  konten: readonly { id: string; name: string }[],
-  vonHandKonten: readonly string[],
-  { vorlage, kontoId, vorlageSchliessen }: { vorlage: Vorlage | null; kontoId: string | null; vorlageSchliessen: () => void },
-) {
+export function useVonHand(data: Pick<Data, "accounts" | "vonHandKonten" | "vonHandVorlage" | "accountId">) {
+  const navigate = useNavigate({ from: "/bank" });
   const [eintragenFuer, setEintragenFuer] = useState<string | null>(null);
-  const konto = konten.find((a) => a.id === eintragenFuer);
-  const vonHand: VonHandAktion = { konten: new Set(vonHandKonten), eintragen: setEintragenFuer };
-  const zahlungKonten = konten.filter((a) => vonHandKonten.includes(a.id));
+  const konto = data.accounts.find((a) => a.id === eintragenFuer);
+  const vonHand: VonHandAktion = { konten: new Set(data.vonHandKonten), eintragen: setEintragenFuer };
+  const zahlungKonten = data.accounts.filter((a) => data.vonHandKonten.includes(a.id));
+  const vorlage = data.vonHandVorlage;
   const eintragenDialog =
     vorlage && zahlungKonten.length > 0 ? (
       <UmsatzEintragenDialog
         konten={zahlungKonten}
-        kontoId={zahlungKonten.some((a) => a.id === kontoId) ? kontoId! : zahlungKonten[0]!.id}
+        kontoId={zahlungKonten.some((a) => a.id === data.accountId) ? data.accountId! : zahlungKonten[0]!.id}
         vorlage={vorlage}
-        onClose={vorlageSchliessen}
+        onClose={() => void navigate({ search: (prev) => ({ ...prev, rechnung: undefined, beleg: undefined }), replace: true })}
       />
     ) : konto ? (
       <UmsatzEintragenDialog konten={[konto]} kontoId={konto.id} vorlage={null} onClose={() => setEintragenFuer(null)} />
