@@ -18,6 +18,8 @@ const K = {
     leistungAusland19: "3125",
     aufwand: "4930",
     rap: "0980",
+    anlage: "0420",
+    gemischt: "2300",
     vorsteuer19: "1576",
     ust19: "1776",
     vorsteuerRc: "1577",
@@ -34,6 +36,8 @@ const K = {
     leistungAusland19: "5925",
     aufwand: "6815",
     rap: "1900",
+    anlage: "0650",
+    gemischt: "7300",
     vorsteuer19: "1406",
     ust19: "3806",
     vorsteuerRc: "1407",
@@ -106,9 +110,25 @@ describe.each(["SKR03", "SKR04"] as const)("Steuer wie DATEV (%s)", (kontenrahme
     expect(datevSteuerHinweise(stapel, kontenrahmen)[0]).toContain("2 Buchungen");
   });
 
-  it("Steuerschlüssel zwischen zwei Bestandskonten: keine Steuer und ein Hinweis, weil die Seite offen ist", () => {
+  it("Steuerschlüssel auf einem Erfolgskonto der Klasse mit gemischtem Inhalt (SKR03 2, SKR04 7): netto und Vorsteuer", () => {
+    // Die Klasse zählt in @haben/core (kontoart) zu Erlös und Aufwand, nicht zu den Beständen
+    const stapel = [b(1_190, "S", k.gemischt, k.rap, "9")];
+    expect(salden(datevSalden(stapel, kontenrahmen))).toEqual({ [k.gemischt]: 1_000, [k.vorsteuer19]: 190, [k.rap]: -1_190 });
+    expect(datevSteuerHinweise(stapel, kontenrahmen)).toEqual([]);
+  });
+
+  it("Steuerschlüssel gegenüber einem Konto mit KU (SKR03 1780, SKR04 3820): die Steuer auf der anderen Seite", () => {
     const stapel = [b(1_190, "S", k.rap, k.vorauszahlung, "9")];
-    expect(salden(datevSalden(stapel, kontenrahmen))).toEqual({ [k.rap]: 1_190, [k.vorauszahlung]: -1_190 });
+    expect(salden(datevSalden(stapel, kontenrahmen))).toEqual({ [k.rap]: 1_000, [k.vorsteuer19]: 190, [k.vorauszahlung]: -1_190 });
+    expect(datevSteuerHinweise(stapel, kontenrahmen)).toEqual([]);
+  });
+
+  it.each([
+    ["beide ohne KU und keines ein Erfolgskonto", "anlage", "rap"],
+    ["beide mit KU", "bank", "verbindlichkeiten"],
+  ] as const)("Steuerschlüssel zwischen zwei Konten, %s: keine Steuer und ein Hinweis, weil die Seite offen ist", (_fall, soll, haben) => {
+    const stapel = [b(1_190, "S", k[soll], k[haben], "9")];
+    expect(salden(datevSalden(stapel, kontenrahmen))).toEqual({ [k[soll]]: 1_190, [k[haben]]: -1_190 });
     expect(datevSteuerHinweise(stapel, kontenrahmen)).toEqual([expect.stringContaining("Steuerschlüssel 9")]);
   });
 
