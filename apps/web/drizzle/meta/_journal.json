@@ -3039,6 +3039,20 @@
       "when": 1796552268811,
       "tag": "0433_freie_rechnungsintervalle",
       "breakpoints": true
+    },
+    {
+      "idx": 434,
+      "version": "7",
+      "when": 1796624193183,
+      "tag": "0434_ek",
+      "breakpoints": true
+    },
+    {
+      "idx": 435,
+      "version": "7",
+      "when": 1796624197928,
+      "tag": "0435_ek_rechtsform_trigger",
+      "breakpoints": true
     }
   ]
 }

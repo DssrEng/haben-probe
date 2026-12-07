@@ -77,6 +77,8 @@ export const DURCHLAEUFE = {
   // 57 gehört der nachgebauten Vivid-API.
   gesellschafterbeschluss: 58,
   "ebay-abruf": 59,
+  // 60 gehört der eBay-API; e.K. beginnt mit eigenen Büchern für den Statuswechsel bei vorhandener Buchung.
+  ek: 61,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -153,6 +155,7 @@ export const TEILE = {
     "fastbill-import",
     "moco-import",
     "gbr",
+    "ek",
   ],
   importe: [
     "abschlusskontrollen",
