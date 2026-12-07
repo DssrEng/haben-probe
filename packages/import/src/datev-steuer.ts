@@ -1,6 +1,6 @@
-import { ACCOUNTS, type Cents } from "@haben/core";
-import { datevAutomatik, type DatevSteuersatz } from "./datev-automatikkonten.ts";
-import { datevAccountKind, datevSachkonto, isPersonenkonto, type Kontenrahmen } from "./datev-konten.ts";
+import { ACCOUNTS, type Cents, kontoart } from "@haben/core";
+import { datevAutomatik, datevOhneSteuer, type DatevSteuersatz } from "./datev-automatikkonten.ts";
+import { datevSachkonto, isPersonenkonto, type Kontenrahmen } from "./datev-konten.ts";
 import { datevSteuerschluessel } from "./datev-steuerschluessel.ts";
 import type { DatevBooking } from "./datev.ts";
 
@@ -37,36 +37,24 @@ type Hinweis = { art: "schluessel" | "seite"; schluessel: string } | { art: "kon
  */
 function steuerkonten(kontenrahmen: Kontenrahmen, { art, rate }: DatevSteuersatz): { vorsteuer?: string; ust?: string } {
   const a = ACCOUNTS[kontenrahmen];
-  const key = rate === 19 ? 1900 : 700;
-  if (art === "ust") return { ust: a.ust[key] };
-  if (art === "vorsteuer") return { vorsteuer: a.vorsteuer[key] };
-  if (art === "ige") return { vorsteuer: a.vorsteuerIge[key], ust: a.ustIge[key] };
-  if (rate === 19) return { vorsteuer: a.vorsteuerRc, ust: a.ustRc };
+  if (art === "ust") return { ust: a.ust[rate] };
+  if (art === "vorsteuer") return { vorsteuer: a.vorsteuer[rate] };
+  if (art === "ige") return { vorsteuer: a.vorsteuerIge[rate], ust: a.ustIge[rate] };
+  if (rate === 1900) return { vorsteuer: a.vorsteuerRc, ust: a.ustRc };
   return kontenrahmen === "SKR03" ? { vorsteuer: "1578", ust: "1785" } : { vorsteuer: "1408", ust: "3835" };
 }
 
 /**
- * Geld- oder Personenkonto: Ein Steuerschlüssel gilt dem Konto auf der anderen Seite. Geldkonten nach DATEV SKR03/SKR04
- * 2026 (Art. 11174/11175): Kasse, Postbank und Bank einschließlich weiterer Geldkonten, wie in isExternalSettlementPayment
- * (@haben/core); dazu die Sammelkonten für Forderungen und Verbindlichkeiten.
- */
-function gegenkonto(kontenrahmen: Kontenrahmen, zeile: DatevZeile): boolean {
-  const n = Number(zeile.account);
-  const first = kontenrahmen === "SKR03" ? 1000 : 1600;
-  const { forderungen, verbindlichkeiten } = ACCOUNTS[kontenrahmen];
-  return zeile.person !== undefined || (n >= first && n < first + 290) || zeile.account === forderungen || zeile.account === verbindlichkeiten;
-}
-
-/**
- * Seite, auf der ein Steuerschlüssel die Steuer abteilt: gegenüber einem Geld- oder Personenkonto, sonst das Erlös- oder
- * Aufwandskonto. Wo beides nicht eindeutig ist (zwei Bestandskonten, zwei Erfolgskonten), null: Das DATEV-Format legt die
- * Seite nicht fest, und Haben rät nicht.
+ * Seite, auf der ein Steuerschlüssel die Steuer abteilt: die, auf der DATEV Umsatzsteuer errechnen kann, nicht ein Konto
+ * mit KU (datevOhneSteuer, etwa Geld-, Sammel- und Steuerkonten) und kein Personenkonto. Können es beide Seiten, das
+ * Erfolgskonto (kontoart in @haben/core, mit den Klassen gemischten Inhalts SKR03 2 und SKR04 7). Bleibt es offen, null:
+ * Das DATEV-Format legt die Seite nicht fest, und Haben rät nicht.
  */
 function zielseite(kontenrahmen: Kontenrahmen, soll: DatevZeile, haben: DatevZeile): DatevZeile | null {
-  const gegen = [soll, haben].map((z) => gegenkonto(kontenrahmen, z));
-  if (gegen[0] !== gegen[1]) return gegen[0] ? haben : soll;
-  if (gegen[0]) return null;
-  const erfolg = [soll, haben].map((z) => ["erloese", "aufwand"].includes(datevAccountKind(kontenrahmen, z.account, 4) ?? ""));
+  const ohne = [soll, haben].map((z) => z.person !== undefined || datevOhneSteuer(kontenrahmen, z.account));
+  if (ohne[0] !== ohne[1]) return ohne[0] ? haben : soll;
+  if (ohne[0]) return null;
+  const erfolg = [soll, haben].map((z) => kontoart(kontenrahmen, z.account) !== "bestand");
   if (erfolg[0] !== erfolg[1]) return erfolg[0] ? soll : haben;
   return null;
 }
@@ -82,11 +70,11 @@ function abteilen(kontenrahmen: Kontenrahmen, zeile: DatevZeile, satz: DatevSteu
   const betrag = Math.abs(zeile.saldo);
   const konten = steuerkonten(kontenrahmen, satz);
   if (satz.art === "ust" || satz.art === "vorsteuer") {
-    const tax = Math.round((betrag * satz.rate) / (100 + satz.rate));
+    const tax = Math.round((betrag * satz.rate) / (10_000 + satz.rate));
     zeile.saldo = sign * (betrag - tax);
     return [{ account: konten[satz.art]!, saldo: sign * tax, steuer: satz.art }];
   }
-  const tax = Math.round((betrag * satz.rate) / 100);
+  const tax = Math.round((betrag * satz.rate) / 10_000);
   return [
     { account: konten.vorsteuer!, saldo: sign * tax, steuer: "vorsteuer", selbstgeschuldet: true },
     { account: konten.ust!, saldo: -sign * tax, steuer: "ust", selbstgeschuldet: true },
@@ -127,7 +115,7 @@ function hinweisText(hinweis: Hinweis, n: number): string {
     return `Konto ${hinweis.konto} in ${buchungen(n)}: Die Steuerautomatik des Kontos (ohne Vorsteuerabzug, § 13a, Dreiecksgeschäft, Neufahrzeug oder ein Satz außer 7 und 19 %) rechnet Haben nicht nach; ${brutto}`;
   }
   if (hinweis.art === "schluessel") return `Steuerschlüssel ${hinweis.schluessel} in ${buchungen(n)}: Haben kennt ihn nicht; ${brutto}`;
-  return `Steuerschlüssel ${hinweis.schluessel} in ${buchungen(n)} ohne Geld-, Personen- oder Erfolgskonto auf genau einer Seite: Haben erkennt nicht, welchem Konto die Steuer gilt; ${brutto}`;
+  return `Steuerschlüssel ${hinweis.schluessel} in ${buchungen(n)}: Haben erkennt nicht, welchem Konto die Steuer gilt (beide oder keines mit „Keine Errechnung der Umsatzsteuer“ im Kontenrahmen, kein Erfolgskonto auf genau einer Seite); ${brutto}`;
 }
 
 /** Was Haben an der Steuer eines Stapels nicht nachrechnen kann, je Ursache einmal mit der Zahl der Buchungen */

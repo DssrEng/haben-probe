@@ -5,7 +5,7 @@ import type { Kontenrahmen } from "./datev-konten.ts";
  * Quelle: DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026 (Art.-Nr. 11174 und 11175), Spalte „Zusatzfunktionen“
  * und die Bezeichnung des Kontos mit Satz und Art.
  *
- * Je Eintrag Konto oder Bereich, dann die Art und der Satz in Prozent:
+ * Je Eintrag Konto oder Bereich, dann die Art und der Satz in Prozent (`rate` in Basispunkten):
  * - U: Umsatzsteuer, V: Vorsteuer; der Betrag ist brutto gebucht.
  * - B: § 13b UStG, E: innergemeinschaftlicher Erwerb; „x % Vorsteuer und x % Umsatzsteuer“, der Betrag ist netto, beide
  *   Steuern kommen dazu.
@@ -43,13 +43,47 @@ const KONTEN: Record<Kontenrahmen, string> = {
     6281 U7 6286 U19 6885 U19 6931 U7 6933 U7 6936 U19 6938 U19`,
 };
 
+/*
+ * Kontenbereiche mit der Zusatzfunktion KU „Keine Errechnung der Umsatzsteuer möglich“, die der Kontenrahmen über den
+ * Kontenklassen nennt (DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, Art.-Nr. 11174 und 11175, „Erläuterungen
+ * zu den Kontenfunktionen“). Auf diesen Konten rechnet DATEV keine Steuer, ein Steuerschlüssel gilt der anderen Seite.
+ */
+const KU: Record<Kontenrahmen, string> = {
+  SKR03: `
+    0600-0800 0809 0819-0963 0968-0969 0987-0989 0996-0999 1000-1371 1373-1509 1513-1516 1519-1709 1713-1716 1725-1868
+    1870-1878 1880-1999 2310-2319 2481 2660-2669 2727-2729 2737-2741 2841 2865 2867 3029 3107 3109 3349 3950-3999 4510-4519
+    7000-7999 8192-8193 8604 8614 8905-8906 8918-8919 8924 8929 8939 8949-8999 9000-9998`,
+  SKR04: `
+    0050-0089 1000-1179 1200-1486 1488-1899 2000-2308 2310-2318 2320-2328 2330-2338 2340-2348 2350-2358 2360-2368 2370-2378
+    2380-2388 2390-2398 2400-2900 2908-2999 3000-3069 3079-3084 3100-3249 3300-3899 4137-4138 4605 4619 4637-4639 4659 4679
+    4689-4699 4800-4829 4838 4840 4843 4846-4847 4855-4859 4927-4929 4935-4939 4949 5349 5860-5899 5907-5909 6895-6899
+    7685-7689 7705 7725 7751 7781 9000-9998`,
+};
+
+const bereiche = (text: string): [number, number][] =>
+  text
+    .trim()
+    .split(/\s+/)
+    .map((teil) => {
+      const [von, bis = von] = teil.split("-");
+      return [Number(von), Number(bis)];
+    });
+
+const OHNE_STEUER: Record<Kontenrahmen, [number, number][]> = { SKR03: bereiche(KU.SKR03), SKR04: bereiche(KU.SKR04) };
+
+/** Vierstelliges Sachkonto mit KU: DATEV kann auf ihm keine Umsatzsteuer errechnen */
+export function datevOhneSteuer(kontenrahmen: Kontenrahmen, konto: string): boolean {
+  const n = Number(konto);
+  return OHNE_STEUER[kontenrahmen].some(([von, bis]) => n >= von && n <= bis);
+}
+
 /** Wie DATEV die Steuer einer Zeile rechnet: Umsatz- oder Vorsteuer aus dem Bruttobetrag, § 13b oder innergemeinschaftlicher Erwerb dazu */
 export type DatevSteuerArt = "ust" | "vorsteuer" | "13b" | "ige";
 
 export interface DatevSteuersatz {
   art: DatevSteuerArt;
-  /** Prozent */
-  rate: 7 | 19;
+  /** Basispunkte */
+  rate: 700 | 1900;
 }
 
 const ART: Record<string, DatevSteuerArt> = { U: "ust", V: "vorsteuer", B: "13b", E: "ige" };
@@ -60,7 +94,7 @@ function lesen(text: string): Map<string, DatevSteuersatz | "unbekannt"> {
   for (let i = 0; i < teile.length; i += 2) {
     const [von, bis = von] = teile[i]!.split("-");
     const code = teile[i + 1]!;
-    const wert: DatevSteuersatz | "unbekannt" = code === "X" ? "unbekannt" : { art: ART[code[0]!]!, rate: Number(code.slice(1)) as 7 | 19 };
+    const wert: DatevSteuersatz | "unbekannt" = code === "X" ? "unbekannt" : { art: ART[code[0]!]!, rate: (Number(code.slice(1)) * 100) as 700 | 1900 };
     for (let konto = Number(von); konto <= Number(bis); konto++) konten.set(String(konto).padStart(4, "0"), wert);
   }
   return konten;

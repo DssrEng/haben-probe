@@ -12,15 +12,15 @@ import type { DatevSteuersatz } from "./datev-automatikkonten.ts";
  * Haben nicht: Der Betrag bleibt brutto und der Abschluss nennt den Schlüssel.
  */
 const STEUER: [DatevSteuersatz, string][] = [
-  [{ art: "ust", rate: 19 }, "3 13 101 111 121 131 141 221 226"],
-  [{ art: "ust", rate: 7 }, "2 12 102 112 122 132 142 222 227"],
-  [{ art: "vorsteuer", rate: 19 }, "9 401"],
-  [{ art: "vorsteuer", rate: 7 }, "8 402"],
+  [{ art: "ust", rate: 1900 }, "3 13 101 111 121 131 141 221 226"],
+  [{ art: "ust", rate: 700 }, "2 12 102 112 122 132 142 222 227"],
+  [{ art: "vorsteuer", rate: 1900 }, "9 401"],
+  [{ art: "vorsteuer", rate: 700 }, "8 402"],
   // § 13b Leistungsempfänger: 94 und 91 für alle Tatbestände, 501 bis 572 je Tatbestand (x01, x06, x11 … 19 %; x02, x07 … 7 %)
-  [{ art: "13b", rate: 19 }, "94 501 506 511 516 521 526 531 536 541 546 551 556 561 566 571"],
-  [{ art: "13b", rate: 7 }, "91 502 507 512 517 522 527 532 537 542 547 552 557 562 567 572"],
-  [{ art: "ige", rate: 19 }, "19 701"],
-  [{ art: "ige", rate: 7 }, "18 702"],
+  [{ art: "13b", rate: 1900 }, "94 501 506 511 516 521 526 531 536 541 546 551 556 561 566 571"],
+  [{ art: "13b", rate: 700 }, "91 502 507 512 517 522 527 532 537 542 547 552 557 562 567 572"],
+  [{ art: "ige", rate: 1900 }, "19 701"],
+  [{ art: "ige", rate: 700 }, "18 702"],
 ];
 
 const SCHLUESSEL = new Map(STEUER.flatMap(([satz, liste]) => liste.split(" ").map((s) => [s, satz] as const)));
