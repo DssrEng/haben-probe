@@ -120,5 +120,16 @@ describe.skipIf(!testDatabaseUrl)("Amazon-Abrechnung in GBP (Postgres)", () => {
       };
       for (const [name, folge] of Object.entries(folgen)) expect(Math.abs((await importiere(name, folge)) - erwartet), name).toBeLessThanOrEqual(12);
     });
+
+    it("geht bei positivem Saldo nach einem Vortrag bis auf die Rundung auf null", async () => {
+      // Konto beginnt mit Vortrag −10 GBP (Amazon trägt ihn vor), die nächste Abrechnung endet mit +5 GBP: ausgezahlt wird
+      const folge = [abrechnung(["2026-10-04", "2026-10-18", -10, -10], 90), abrechnung(["2026-10-18", "2026-11-01", 5, -10], 91)];
+      const id = (await bank.createProviderAccount(actor, { name: "UK positiv nach Vortrag", provider: "amazon", marketplace: "Amazon.co.uk" })).id;
+      for (const [i, bytes] of folge.entries()) await bank.importStatement(actor, { bytes, filename: `p${i}.txt` }, id);
+      const [r] =
+        await sql`select coalesce(sum(amount), 0)::int as summe, count(*) filter (where type = 'Vortrag')::int as vortrag from bank_transactions where bank_account_id = ${id}`;
+      expect(r!.vortrag).toBe(1);
+      expect(Math.abs(r!.summe)).toBeLessThanOrEqual(2);
+    });
   });
 });

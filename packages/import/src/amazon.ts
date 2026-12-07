@@ -14,7 +14,10 @@ import type { ParsedStatement } from "./types.ts";
  * Datenzeile ist die Zusammenfassung (settlement-id, Zeitraum, deposit-date, total-amount, currency); darunter steht jede
  * Position mit ihrem Betrag (amount), unterschieden in transaction-type, amount-type und amount-description. Der Aufbau
  * stammt aus echten Reports (deutsche Formate: Komma-Beträge, TT.MM.JJJJ; englische: Punkt-Beträge, ISO-/US-Daten),
- * deshalb liest der Parser beides.
+ * deshalb liest der Parser beides. Quelle für Format und Währung: Settlement Reports der SP-API
+ * (https://developer-docs.amazon.com/sp-api/docs/report-type-values-settlement). Was `Payable to Amazon` und `Successful Charge`
+ * bedeuten, beschreiben A2X und Taxomate (keine Amazon-Doku); am echten Report bestätigt ist `Payable to Amazon` (jede Abrechnung trägt
+ * den Gesamtsaldo der vorherigen vor), `Successful Charge` nur nach dieser Beschreibung.
  *
  * Haben fasst die Positionen einer Bestellung wie bei den übrigen Zahlungsdienstleistern zu zwei Umsätzen zusammen: dem
  * Erlös brutto (ItemPrice und Promotion, also Principal + Tax − Rabatt) und der einbehaltenen Gebühr (ItemFees). So lässt
@@ -345,7 +348,7 @@ export function parseAmazonSettlement(rows: string[][], headerRow: number, optio
     const rate = options.rateFor?.(head.currency, month) ?? null;
     if (!rate) throw new KursFehltError(head.currency, month);
     transactions = inEuro(list, head.currency, rate, month);
-    // Positiver Saldo: ausgezahlt wird, was die umgerechneten Positionen ergeben, das Konto geht auf null. Negativer: Amazon trägt ihn vor
+    // Positiver Saldo: ausgezahlt wird, was die umgerechneten Positionen ergeben, im leeren Konto geht es auf null, mit einem früheren Vortrag bleibt die Kursdifferenz der Monatskurse. Negativer: Amazon trägt ihn vor
     if (head.payoutTotal !== null && head.payoutTotal > 0 && head.payoutDate) {
       transactions.push({
         bookingDate: head.payoutDate,

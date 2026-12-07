@@ -30,7 +30,7 @@ export const PAYMENT_PROVIDERS = {
 } as const;
 
 /**
- * Die EUR-Marktplätze von Amazon (die `marketplace-name`-Werte des Settlement Reports). Ein Amazon-Konto gehört zu genau
+ * Die Marktplätze von Amazon (die `marketplace-name`-Werte des Settlement Reports), in Euro und, ab #2565, in GBP, PLN und SEK. Ein Amazon-Konto gehört zu genau
  * einem Marktplatz; die Abrechnung eines anderen wird beim Import abgelehnt, damit kein Report ins falsche Verrechnungskonto läuft.
  */
 export const AMAZON_MARKETPLACES: readonly string[] = [
