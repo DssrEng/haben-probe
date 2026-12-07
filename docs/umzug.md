@@ -7,7 +7,7 @@ description: >-
 
 # Umzug nach Haben
 
-Haben übernimmt deinen Bestand aus der bisherigen Buchhaltung, damit du das Abo kündigen kannst; der Abgleich je Jahr zeigt vorher, ob alles da ist. Der Umzug läuft unter **Archiv › Umzug**: Wähle unter **Bisherige Buchhaltung** dein Programm. Diese Seite beschreibt, was für alle gilt; was je Programm anders ist, steht auf seiner Seite.
+Haben übernimmt deinen Bestand aus der bisherigen Buchhaltung, damit du das Abo kündigen kannst; der Abgleich je Jahr zeigt vorher, ob alles da ist. Der Umzug läuft unter **Archiv › Umzug**: Wähle unter **Bisherige Buchhaltung** dein Programm.
 
 | Bisherige Buchhaltung | Weg | Seite |
 | --- | --- | --- |
@@ -228,9 +228,10 @@ Fehlt einem Beleg eine Datei, hält Haben fest, warum. Belegansicht, Abgleich un
 | --- | --- | --- |
 | Abruf fehlgeschlagen | Das alte Programm nennt eine Datei, gibt sie aber nicht heraus | **Erneut abrufen** |
 | Anhang fehlt | Das PDF ist da, das XML der E-Rechnung kam mit Fehler | **Erneut abrufen** |
-| Ohne Datei, zu prüfen | Der Beleg nennt keine Datei | Im alten Programm nachsehen; gibt es wirklich keine, in der Belegansicht bestätigen |
+| Ohne Datei | Der Beleg kam ohne Datei | Datei im alten Programm anhängen und **Erneut abrufen**, bei einem Export neu hochladen; bestätigen lässt sich das nicht |
+| Ohne Datei, zu prüfen | sevDesk nennt am Beleg keine Datei | In sevDesk nachsehen; gibt es wirklich keine, in der Belegansicht bestätigen |
 | Ohne Datei, bestätigt | Du hast es bestätigt | Nichts; zählt im Abgleich getrennt |
-| Ohne Beleg | Die Buchung hat keinen Einzelbeleg (Accountable, Buchungen ohne Beleg aus der Lexoffice-Sicherung, WISO) | Auf Wunsch mit **Buchung ohne Beleg bestätigen** festhalten |
+| Ohne Beleg | Die Buchung hat keinen Einzelbeleg (Accountable, Buchungen ohne Beleg aus der Lexoffice-Sicherung, WISO) | Bei einer Ausgabe aus Accountable oder der Lexoffice-Sicherung auf Wunsch mit **Buchung ohne Beleg bestätigen** festhalten; sonst bleibt es ein Merkmal der Buchung |
 
 Die Bestätigung speichert Name, Uhrzeit und Notiz und lässt sich mit Grund zurücknehmen; jeder Stand bleibt im Verlauf. Eine Rechnung oder Gutschrift lässt sich nicht als „ohne Datei“ bestätigen. Die Bestätigung ändert nichts an der Steuer: Für den Vorsteuerabzug braucht es die Rechnung ([§ 15 Abs. 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)).
 
