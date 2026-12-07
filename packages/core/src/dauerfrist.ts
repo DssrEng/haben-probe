@@ -24,8 +24,10 @@ export function dauerfristFrequency(settings: readonly VatFrequencySetting[], ye
 
 /**
  * Termin der Sondervorauszahlung: der gesetzliche Termin der Voranmeldung für den ersten monatlichen Zeitraum des Jahres,
- * ohne die Verlängerung (§ 48 Abs. 1 Satz 1 und Abs. 2 UStDV); ganz monatlich der 10. Februar, bei „ab April monatlich“
- * der 10. Mai, verschoben auf den nächsten Werktag (§ 108 Abs. 3 AO). null ohne monatlichen Zeitraum.
+ * ohne die Verlängerung, verschoben auf den nächsten Werktag (§ 108 Abs. 3 AO); null ohne monatlichen Zeitraum.
+ * Ganz monatlich ist das der 10. Februar (§ 48 Abs. 2 UStDV, Abschnitt 18.4 Abs. 3 UStAE). Einen Wechsel auf monatlich
+ * im Jahr regeln beide nicht ausdrücklich: Haben nimmt dann die erste Voranmeldung, für die die Verlängerung mit
+ * Sondervorauszahlung gilt (§ 48 Abs. 1 Satz 1 UStDV), bei „vierteljährlich, ab April: monatlich“ den 10. Mai (#2648).
  */
 export function sondervorauszahlungTermin(
   settings: readonly VatFrequencySetting[],

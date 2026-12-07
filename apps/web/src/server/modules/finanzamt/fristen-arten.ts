@@ -84,9 +84,8 @@ export function ustvaFristen(c: Kontext, sentReturns: { year: number; month: num
 /** Sondervorauszahlungen bei Dauerfristverlängerung */
 export function sondervorauszahlungFristen(c: Kontext, frequencies: Frequencies, dauerfrist: Dauerfrist): Frist[] {
   const fristen: Frist[] = [];
-  // Sondervorauszahlung: Bei monatlicher Abgabe mit Dauerfristverlängerung jedes Jahr neu, bis zum gesetzlichen Termin der
-  // ersten monatlichen Voranmeldung, meist dem 10. Februar, bei „ab April monatlich“ dem 10. Mai (§ 48 Abs. 1 Satz 1 und
-  // Abs. 2 UStDV, #2648). Erledigt, sobald sie für das Jahr eingetragen ist.
+  // Sondervorauszahlung: Bei monatlicher Abgabe mit Dauerfristverlängerung jedes Jahr neu, zum Termin aus
+  // `sondervorauszahlungTermin` (§ 48 UStDV, #2648). Erledigt, sobald sie für das Jahr eingetragen ist.
   for (let year = Number(c.start.slice(0, 4)) + 1; year <= Number(c.bis.slice(0, 4)); year++) {
     const termin = sondervorauszahlungTermin(frequencies, year, c.bundesland);
     if (!termin || !dauerfristActive(dauerfrist, year)) continue;
