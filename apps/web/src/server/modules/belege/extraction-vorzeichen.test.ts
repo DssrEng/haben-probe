@@ -286,7 +286,7 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     // OpenAI Structured Outputs (`strict: true`, extraction-openai.ts:142) verlangt, dass jeder Schlüssel aus
     // `properties` auch in `required` steht; sonst lehnt der Dienst `response_format` mit HTTP 400 ab und fällt
     // auf unstrukturierte Ausgaben zurück. Alle übrigen nachgetragenen Felder nutzen deshalb `.nullable().default(null)`.
-    const openai = z.toJSONSchema(extractionSchema) as {
+    const openai = z.toJSONSchema(extractionSchema) as unknown as {
       properties: { betraege: { items: { properties: Record<string, unknown>; required?: string[] } } };
     };
     const openaiZeile = openai.properties.betraege.items;
