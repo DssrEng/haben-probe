@@ -262,7 +262,7 @@ Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänge
 - Je Teilleistung entsteht die Steuer mit Ablauf des Monats, in dem sie endet, auch wenn die Rechnung später kommt; vorher Gezahltes zählt mit (§ 13b Abs. 4 mit § 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG, UStAE 13.4). Eine einmalige Leistung in Raten ist keine Teilleistung.
 - Die Monate zählen ab **Leistung von**; **Leistung bis** muss einen ganzen Monat abschließen. Netto und Steuer verteilt Haben gleichmäßig, den Restcent auf die letzte.
 - Beispiel: Abo Januar bis März, 300,00 € netto, Rechnung vom 05.04.: Januar, Februar und März je 100,00 € in Kz 46 und 19,00 € in Kz 47 und 67.
-- Fremdwährung geht nicht: Erfasse dann jede Teilleistung als eigenen Beleg (§ 16 Abs. 6 UStG, [Grenzen](belege.md#grenzen)).
+- Fremdwährung geht nicht: Erfasse dann jede Teilleistung als eigenen Beleg (§ 16 Abs. 6 UStG, [Grenzen](belege-ausland.md#grenzen)).
 
 Eine Gutschrift berichtigt im Monat ihres Datums (§ 17 Abs. 1 UStG). Lässt sich am Tag der Entstehung nicht buchen (etwa abgeschlossenes Jahr), bucht Haben zum Belegdatum. Ist der Monat schon gemeldet, zeigt der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) die Voranmeldung als abweichend; dann ist eine [berichtigte Anmeldung](#berichtigte-anmeldung) fällig.
 
