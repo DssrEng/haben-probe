@@ -1,4 +1,4 @@
-import { compactIban } from "@haben/core";
+import { compactIban, ibanProblem } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -8,6 +8,7 @@ import { IbanInput } from "../../components/IbanInput.tsx";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import type { ImportMessage } from "../../components/BankImportMeldungen.tsx";
 import { errorMessage } from "../../lib/format.ts";
+import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { addBankAccount } from "../../server/functions/bank.ts";
 import { SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
 
@@ -37,6 +38,9 @@ export function NeuesKontoForm({
   const [busy, setBusy] = useState(false);
   const [bankLedgerIndex, setBankLedgerIndex] = useState<number | null>(null);
   const [iban, setIban] = useState("");
+  // Wie im Kontakt- und Firmenformular geprüft, nicht erst vom Server zurückgewiesen: Der Dialog bleibt offen, und
+  // eine Meldung hinter ihm sähe niemand (DESIGN.md, Gesperrte Knöpfe: Ein Druck prüft die Angaben)
+  const pruefung = useSubmitCheck({ iban: ibanProblem(iban) });
 
   async function anlegen(name: string, iban: string) {
     setBusy(true);
@@ -55,6 +59,7 @@ export function NeuesKontoForm({
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!pruefung.check()) return;
     const form = new FormData(event.currentTarget);
     void anlegen(String(form.get("name")), compactIban(iban));
   }
@@ -62,7 +67,7 @@ export function NeuesKontoForm({
   return (
     // Als Dialog, damit das Formular den Seitenkopf nicht aufschiebt (DESIGN.md, Dialoge)
     <FormDialog open title={datei ? "Konto für Kontoauszüge anlegen" : "Konto ohne Abruf anlegen"} onClose={onClose}>
-      <form onSubmit={onSubmit} aria-label="Konto hinzufügen">
+      <form onSubmit={onSubmit} ref={pruefung.form} aria-label="Konto hinzufügen">
         {datei && (
           <p className="small muted" style={{ marginBottom: 0 }}>
             Danach importierst du die Kontoauszüge mit „Datei importieren“. DKB-Dateien und CAMT nennen die IBAN; dafür legt der Import das Konto auch selbst
@@ -70,7 +75,7 @@ export function NeuesKontoForm({
           </p>
         )}
         <Field label="Name">{(control) => <input {...control} name="name" required placeholder="N26 Business" />}</Field>
-        <Field label="IBAN">
+        <Field label="IBAN" error={pruefung.error("iban")}>
           {(control) => (
             <IbanInput {...control} name="iban" required value={iban} onChange={setIban} className="mono" spellCheck={false} autoCapitalize="off" />
           )}
