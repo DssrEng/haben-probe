@@ -55,7 +55,7 @@ export type JournalSource = keyof typeof JOURNAL_SOURCE;
 
 /**
  * Detailseite des Vorgangs hinter einer Buchung; bei einer Bankzuordnung ihr Umsatz im Bankabgleich (#1855), bei einer
- * übernommenen Buchung ihr Beleg im Archiv (#2651)
+ * übernommenen Buchung mit Verweis ihr Beleg im Archiv (#2651)
  */
 export type Vorgang = { to: "/rechnungen/$id" | "/belege/$id" | "/anlagen/$id" | "/archiv/beleg/$id"; id: string } | { to: "/bank"; umsatz: string };
 

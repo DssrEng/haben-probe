@@ -20,6 +20,14 @@ const importedInvoices: { id: string; label: string }[] = [];
 const pdf = new TextEncoder().encode("%PDF-1.4\n1 0 obj <</Type/Catalog>> endobj\n%%EOF");
 const pdfSha256 = createHash("sha256").update(pdf).digest("hex");
 
+/** Hell oder dunkel wie über den Umschalter; null stellt den gespeicherten Modus wieder her, wenn es keinen gab */
+const modusSetzen = (modus: string | null) =>
+  page.evaluate((value) => {
+    if (value === null) localStorage.removeItem("haben-modus");
+    else localStorage.setItem("haben-modus", value);
+    document.documentElement.dataset.mode = value === "dunkel" ? "dark" : "light";
+  }, modus);
+
 test.beforeAll(async ({ browser }) => {
   page = await (await browser.newContext()).newPage();
   await einrichten(page, true);
@@ -151,10 +159,7 @@ test("Kleinunternehmer-Ersteinrichtung: Übersicht ohne reguläre UStVA-Aufforde
       await page.setViewportSize(size);
       for (const modus of ["hell", "dunkel"]) {
         await gehe(page, "/");
-        await page.evaluate((value) => {
-          localStorage.setItem("haben-modus", value);
-          document.documentElement.dataset.mode = value === "dunkel" ? "dark" : "light";
-        }, modus);
+        await modusSetzen(modus);
         await expect(page.getByRole("heading", { name: UEBERSICHT_TITEL, level: 1 })).toBeVisible();
         await expect(page.getByRole("link", { name: /^Voranmeldung / })).toHaveCount(0);
         await expect(page.getByText(/^Voranmeldung .* senden$/)).toHaveCount(0);
@@ -176,11 +181,7 @@ test("Kleinunternehmer-Ersteinrichtung: Übersicht ohne reguläre UStVA-Aufforde
     }
   } finally {
     await page.setViewportSize(viewport);
-    await page.evaluate((value) => {
-      if (value === null) localStorage.removeItem("haben-modus");
-      else localStorage.setItem("haben-modus", value);
-      document.documentElement.dataset.mode = value === "dunkel" ? "dark" : "light";
-    }, originalMode);
+    await modusSetzen(originalMode);
   }
 });
 
@@ -337,7 +338,16 @@ test("Übernommene Buchung führt in Journal und Kontenblatt zu ihrem Beleg im A
   }
   const angaben = page.getByRole("region", { name: "Angaben" });
   await expect(angaben.locator("dt").filter({ hasText: /^Im Journal$/ })).toBeVisible();
-  expect((await new AxeBuilder({ page }).include("main").exclude(".doc-preview").analyze()).violations).toEqual([]);
+  // Lesbar in beiden Modi wie an Rechnung und Beleg (DESIGN.md)
+  const originalMode = await page.evaluate(() => localStorage.getItem("haben-modus"));
+  try {
+    for (const modus of ["hell", "dunkel"]) {
+      await modusSetzen(modus);
+      expect((await new AxeBuilder({ page }).include("main").exclude(".doc-preview").analyze()).violations).toEqual([]);
+    }
+  } finally {
+    await modusSetzen(originalMode);
+  }
   await angaben.getByRole("link", { name: "Buchung vom 03.02.2026" }).click();
   await expect(page).toHaveURL(/\/buchungen\?jahr=2026&monat=2#buchung-/);
   await expect(page.getByRole("row").filter({ hasText: "Bürobedarf ER-2026-017" })).toBeVisible();

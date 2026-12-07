@@ -122,6 +122,12 @@ describe.skipIf(!testDatabaseUrl)("Belegimport: Buchung verweist auf ihren Beleg
     expect(await sql`select * from lexoffice_vouchers`).toHaveLength(0);
   });
 
+  it("ein Verweis auf eine frühere Buchung derselben Quelle ist kein Beleg", async () => {
+    await run([buchung("j-1", undefined, "2026-02-03", "Frühere Buchung ohne Beleg")]);
+    await expect(run([buchung("j-2", "j-1", "2026-02-04", "Verweis auf eine Buchung")])).rejects.toThrow("Buchung j-2: Beleg j-1 fehlt in dieser Quelle.");
+    expect(await sql`select external_id from external_imports order by external_id`).toEqual([{ external_id: "j-1" }]);
+  });
+
   it("Einträge ohne Verweis behalten den Payload-Hash früherer Versionen und kommen erneut als Dubletten", async () => {
     const ohne = {
       kind: "journal" as const,
