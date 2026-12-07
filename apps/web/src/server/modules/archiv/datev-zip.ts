@@ -1,5 +1,5 @@
 import { isDatevFile, otherDatevExportName } from "@haben/import";
-import { EntpackGrenzeError, unzipBegrenzt } from "@haben/import/entpack-grenze";
+import { type EntpackBudget, EntpackGrenzeError, unzipBegrenzt } from "@haben/import/entpack-grenze";
 import { ArchiveError } from "./archive-store.ts";
 
 /*
@@ -19,11 +19,11 @@ const isMacJunk = (name: string) => name.startsWith("__MACOSX/") || /(^|\/)\._/.
  * Die DATEV-Exporte in der ZIP, mit dem Dateinamen ohne Ordner, Buchungsstapel zuerst; null, wenn die Datei keine
  * solche ZIP ist. Zu groß entpackt: ArchiveError.
  */
-export function datevZipEntries(bytes: Uint8Array): { filename: string; bytes: Uint8Array; stack: boolean }[] | null {
+export function datevZipEntries(bytes: Uint8Array, budget?: EntpackBudget): { filename: string; bytes: Uint8Array; stack: boolean }[] | null {
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) return null;
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipBegrenzt(bytes);
+    entries = unzipBegrenzt(bytes, budget);
   } catch (error) {
     if (error instanceof EntpackGrenzeError) throw new ArchiveError(error.message);
     return null;

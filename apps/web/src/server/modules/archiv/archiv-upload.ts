@@ -1,3 +1,4 @@
+import { entpackBudget } from "@haben/import/entpack-grenze";
 import {
   addArchiveFiles,
   ArchiveError,
@@ -46,15 +47,17 @@ function readDatevZip(zipName: string, entries: NonNullable<ReturnType<typeof da
  * nicht. Die ZIP aus dem DATEV-Skript für FastBill (#2027) geht ihren eigenen Weg: Ihre Stapel legt Haben je Jahr ab.
  */
 export async function archiveUploads(actor: string, files: { bytes: Uint8Array; filename: string }[], options: UploadOptions): Promise<ArchiveUploadResult[]> {
+  // Alle ZIPs eines Uploads teilen sich ein Entpack-Budget (packages/import/src/entpack-grenze.ts)
+  const budget = entpackBudget(files.reduce((sum, file) => sum + file.bytes.length, 0));
   const fastbill: ArchiveUploadResult[] = [];
   const reads: Read[] = [];
   for (const file of files) {
     try {
       if (isFastbillDatevZip(file.bytes)) {
-        fastbill.push(...fastbillDatevResults(file.filename, await uploadFastbillDatev(actor, file.bytes)));
+        fastbill.push(...fastbillDatevResults(file.filename, await uploadFastbillDatev(actor, file.bytes, budget)));
         continue;
       }
-      const zip = datevZipEntries(file.bytes);
+      const zip = datevZipEntries(file.bytes, budget);
       reads.push(...(zip ? readDatevZip(file.filename, zip, options) : [read({ ...file, ...options })]));
     } catch (error) {
       if (!(error instanceof ArchiveError)) throw error;
