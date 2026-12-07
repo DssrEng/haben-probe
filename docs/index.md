@@ -287,7 +287,7 @@ und die [Installationsanleitung](installation.md).
 <div markdown>
 **☁️ Oder gehostet**
 
-Bei [Haben Cloud](https://haben.cloud/): deine Instanz auf Servern in Deutschland, mit
+[Haben Cloud](https://haben.cloud/): deine Instanz auf Servern in Deutschland, mit
 Updates, Backups und Hersteller-ID für ELSTER. [Ohne eigenen Server](gehostet.md)
 </div>
 </div>
