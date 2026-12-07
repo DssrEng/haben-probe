@@ -94,9 +94,11 @@ describe("TEILE", () => {
     // Der Workflow hat keinen Abzug aus einem Vorlauf, und ein unbekannter Teil bricht ab, bevor ein Test läuft.
     // Der Teil steht im Befehl und im Kommentar darüber
     const screenshots = readFileSync(new URL("../../../../.github/workflows/screenshots.yml", import.meta.url), "utf8");
-    const teile = [...screenshots.matchAll(/\bE2E_TEIL=([a-z0-9-]+)/g)].map(([, teil]) => teil);
-    expect(teile.length).toBeGreaterThan(0);
-    for (const teil of teile) {
+    const teileIn = (text: string) => [...text.matchAll(/\bE2E_TEIL=["']?([a-z0-9-]+)/g)].map(([, teil]) => teil);
+    // Die Server wählt nur der Befehl: Ohne die Kommentarzeilen muss ein Teil übrig bleiben, sonst hielte der Kommentar
+    // allein den Test grün. Ohne E2E_TEIL starten alle Durchläufe („too many clients already“, #1968)
+    expect(teileIn(screenshots.replace(/^\s*#.*$/gm, "")).length).toBeGreaterThan(0);
+    for (const teil of teileIn(screenshots)) {
       const projekte: readonly string[] = projekteFuerTeil(teil) ?? [];
       expect(projekte, teil).toContain("ablauf");
       expect(dateienMitDaten(projekte), teil).toContain('"zz-doku-screenshots.spec.ts"');
