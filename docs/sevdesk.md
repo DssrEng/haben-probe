@@ -15,7 +15,7 @@ Haben übernimmt deinen Bestand aus sevDesk über die REST-API oder, ohne API, a
 ## Voraussetzungen
 
 - Einen **API-Token** von sevDesk: unter **Erweiterungen › Integrationen** im Bereich „API-Token für Integrationen“ (je nach Tarif unter **Erweiterungen › API**) **Einblenden** und mit deinem Passwort bestätigen ([sevDesk-Hilfe](https://hilfe.sevdesk.de/de/articles/9374740-wo-finde-ich-meinen-api-token-in-sevdesk)). Die REST-API gehört laut sevDesk erst ab dem Tarif **Buchhaltung Pro** dazu ([Preisseite](https://sevdesk.de/preise/), [sevDesk-Hilfe zur API](https://hilfe.sevdesk.de/de/articles/9374668-sevdesk-api), Stand November 2026).
-- Der Server braucht Zugriff auf `https://my.sevdesk.de`, für den DATEV-Export über die API auch auf den Dateispeicher von sevDesk bei AWS S3.
+- Der Server braucht Zugriff auf `https://my.sevdesk.de`, für den DATEV-Export über die API auch auf den Dateispeicher von sevDesk bei AWS S3 (`*.s3.amazonaws.com` bzw. `*.s3.<region>.amazonaws.com`).
 
 > [!IMPORTANT]
 > Mit dem API-Token lassen sich die Daten deines sevDesk-Kontos lesen und ändern. Entferne ihn nach dem Umzug mit **Token entfernen**; das löscht ihn nur in Haben, nicht in sevDesk.
@@ -29,7 +29,7 @@ Haben übernimmt deinen Bestand aus sevDesk über die REST-API oder, ohne API, a
 3. Die Stammdaten aus der ZIP (`EXTF_GP_Stamm_….csv`) mit Debitor und Kreditor über den [CSV-Import der Kontakte](csv-import.md#kontakte-aus-datev) übernehmen.
 4. Den GoBD-Export, die ELSTER-Protokolle und die Kontoauszüge [ablegen](umzug.md#schritt-4-exporte-ablegen); offene Posten trägst du von Hand ein.
 
-Haben legt die ZIP als **Sonstiges** ab, den Buchungsstapel daraus als **DATEV-Buchungsstapel** und je Beleg einen Beleg mit Belegbild (Quelle „sevDesk-Export“). Einnahme oder Ausgabe richtet sich nach der Buchung; Zweifelsfälle nennt der Hinweis „Richtung prüfen“. Einen Beleg in Fremdwährung ohne Euro-Betrag legt Haben nicht an und nennt ihn. Ein zweiter Upload legt nichts doppelt an; in Jahren mit Belegen aus der API ergänzt der Export nur fehlende Belegbilder, wenn Nummer, Datum und Richtung genau einen Beleg ergeben.
+Haben legt die ZIP als **Sonstiges** ab, den Buchungsstapel daraus als **DATEV-Buchungsstapel** und je Beleg einen Beleg mit Belegbild (Quelle „sevDesk-Export“). Einnahme oder Ausgabe richtet sich nach der Buchung; Zweifelsfälle nennt der Hinweis „Richtung prüfen“. Einen Beleg in Fremdwährung ohne Euro-Betrag legt Haben nicht an und nennt ihn. Ein zweiter Upload legt nichts doppelt an; in Jahren mit Belegen aus der API ergänzt der Export nur fehlende Belegbilder, wenn Nummer, Datum und Richtung genau einen Beleg ergeben. Einnahmen, Ausgaben und Umsatzsteuer eines Jahres aus dem Export rechnet der Abgleich aus dem Buchungsstapel nach Kontenbereich, nicht aus diesen Belegen ([Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr)); ein Darlehen zählt dort weder als Einnahme noch als Ausgabe.
 
 Statt „Belege und Rechnungen per API abgerufen“ zeigt der Abgleich „Belege aus dem sevDesk-Export übernommen“ mit drei Zahlen:
 
@@ -91,7 +91,7 @@ Lieferanten kommen als Lieferanten, Kunden als Kunden. Partner, Interessenten un
 | Konto einer Ausgabenkategorie, etwa SKR03 4930 / SKR04 6815 | diese Kategorie, hier Bürobedarf; Konten ohne eigene Kategorie, etwa Zinsen, als „Sonstiger Aufwand“ mit dem Namen des Kontos |
 | Privat, Geldtransit, Darlehen, Umsatzsteuer, bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen; Anlagekonten | Name des Kontos; [weder Einnahme noch Ausgabe](#weder-einnahme-noch-ausgabe) bzw. Anlage ([Schritt 4](#schritt-4-anlagen-übernehmen)) |
 | Erlöskonto | Erlöse |
-| anderes Konto, Konto ohne Nummer | „Sonstiges“, in der Belegansicht mit dem Konto; ändere übernommene Belege bei Bedarf in Haben |
+| anderes Konto, Konto ohne Nummer | „Sonstiges“, in der Belegansicht mit dem Konto; ändere übernommene Belege bei Bedarf in Haben. Im Abgleich zählen sie als Einnahme bzw. Ausgabe: Privates, Darlehen und Umsatzsteuer an das Finanzamt darunter ziehst du selbst ab |
 
 Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag.
 
@@ -116,7 +116,7 @@ sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Ums
 | eigene Steuerart | Kennzahlen der Steuerart |
 | alles andere | Andere Sätze |
 
-„Nicht im Inland steuerbare Leistung“ kann in sevDesk auch eine Ausfuhrlieferung sein, die in Kz 43 gehört: Vergleiche solche Rechnungen mit der übermittelten Voranmeldung.
+„Nicht im Inland steuerbare Leistung“ kann in sevDesk auch eine Ausfuhrlieferung sein, die in Kz 43 gehört: Vergleiche solche Rechnungen mit der übermittelten Voranmeldung. Im [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt Reverse Charge nach § 13b als Inlandsumsatz; „Nicht im Inland steuerbare Leistung“, § 18b und One Stop Shop bleiben ungeklärt, weil der Leistungsort im Ausland nicht bestätigt ist.
 
 **Ausgaben:** Vorsteuer Kz 66 wie im Beleg. Reverse Charge nach § 13b Abs. 2 UStG mit Vorsteuerabzug zählt in Kz 84, 85 und 67 (auch Umsätze nach § 13b Abs. 2 Nr. 3, die eigentlich in Kz 73/74 gehören), Reverse Charge nach § 13b Abs. 1 für EU-Umsätze in Kz 46, 47 und 67. Innergemeinschaftliche Erwerbe und Reverse Charge ohne Vorsteuerabzug haben noch keine eigenen Kennzahlen.
 
@@ -151,7 +151,7 @@ Zu jedem Bankkonto in Haben, das zu einem Zahlungskonto in sevDesk passt (gleich
 
 Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) kommen nur ins Archiv und in den Jahresexport (`sevdesk/kontaktfelder.csv`, `sevdesk/verlauf.csv`, Spalte „Tags“ in `belege.csv`), ohne Wirkung auf Buchung und Steuer.
 
-<a id="dateistand"></a>Fehlt einem Beleg die Datei, gilt der [Dateistand](umzug.md#dateistand); als „ohne Datei“ bestätigst du nur, was du in sevDesk geprüft hast.
+<a id="dateistand"></a>Fehlt einem Beleg die Datei, gilt der [Dateistand](umzug.md#dateistand); als „ohne Datei“ bestätigst du nur, was du in sevDesk geprüft hast. Die API nennt je Beleg nur eine Datei; weitere Anhänge eines Belegs in sevDesk sieht Haben nicht, sichere sie bei Bedarf selbst.
 
 ## Vorlagen und Aufträge
 
