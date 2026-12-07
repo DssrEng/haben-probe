@@ -6,7 +6,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 /*
  * Ein von Hand eingetragener Umsatz (#1867) bezahlt Rechnung und Beleg wie ein importierter: Zuordnung, Buchung gegen das
  * Bankkonto und bei Ist-Versteuerung die Umsatzsteuer im Monat der Zahlung (§ 13 Abs. 1 Nr. 1 Buchst. b UStG), bei Soll im
- * Monat der Leistung. SKR03 und SKR04, Ist und Soll.
+ * Monat der Leistung; in der EÜR am Tag der Zahlung. SKR03 und SKR04, Ist und Soll.
  */
 
 const FAELLE = [
@@ -22,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand zuordnen (Postgres, #1867)"
   let contacts: typeof import("../stammdaten/contacts.ts");
   let documents: typeof import("../belege/documents.ts");
   let vat: typeof import("../umsatzsteuer/vat-figures.ts");
+  let reports: typeof import("../auswertungen/reports.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
 
@@ -32,6 +33,7 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand zuordnen (Postgres, #1867)"
     contacts = await import("../stammdaten/contacts.ts");
     documents = await import("../belege/documents.ts");
     vat = await import("../umsatzsteuer/vat-figures.ts");
+    reports = await import("../auswertungen/reports.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -131,6 +133,9 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand zuordnen (Postgres, #1867)"
     const oktober = await vat.computeVatFigures({ year: 2026, month: 10 });
     expect([september.tax81, oktober.tax81]).toEqual(versteuerung === "ist" ? [0, 3_800] : [3_800, 0]);
     expect(september.kz66 + oktober.kz66).toBe(1_900);
+    // EÜR nach Zu- und Abfluss (§ 11 EStG), auch bei Soll: am Tag von Hand, nicht am Datum von Rechnung oder Beleg
+    const { monthly } = await reports.euerForYear(2026);
+    expect([monthly.einnahmen[8], monthly.einnahmen[9], monthly.ausgaben[8], monthly.ausgaben[9]]).toEqual([0, 20_000, 0, 10_000]);
     expect((await bank.listAccounts()).find((k) => k.id === konto.id)).toMatchObject({ openCount: 0 });
   });
 });
