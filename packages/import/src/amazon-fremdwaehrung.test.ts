@@ -49,13 +49,29 @@ describe("Amazon-Abrechnung in GBP (Amazon.co.uk, negativer Saldo mit Vortrag)",
 
 describe("Amazon-Abrechnung mit positivem Saldo in PLN und SEK", () => {
   it("bucht in PLN die Auszahlung in Euro, sodass das Konto auf null geht", () => {
-    const s = parseStatement(fixture("amazon-settlement-pl.txt"), "pl.txt", { rateFor: kurse({ "PLN 2026-11": "4.2210" }) });
+    const s = parseStatement(fixture("amazon-settlement-pl-vortrag.txt"), "pl.txt", { rateFor: kurse({ "PLN 2026-11": "4.2210" }) });
     const auszahlung = s.transactions.filter((t) => t.type === "Auszahlung");
     expect(auszahlung).toHaveLength(1);
     expect(auszahlung[0]!.bookingDate).toBe("2026-11-17");
     expect(auszahlung[0]!.amount).toBeLessThan(0);
     expect(sum(s)).toBe(0);
     expect(s.transactions.filter((t) => t.type === "Vortrag")).toHaveLength(1);
+  });
+
+  it("liest echte Reports aus Polen (anonymisiert): Kurs des Monats der Mitte, Auszahlung gleicht das Konto aus", () => {
+    // 29.10. bis 24.12.2025: Beginn im Oktober, die Mitte (26.11.) im November
+    const lang = parseStatement(fixture("amazon-settlement-pl.txt"), "pl.txt", { rateFor: kurse({ "PLN 2025-11": "4.2500" }) });
+    expect(lang.marketplace).toBe("Amazon.pl");
+    expect(lang.warnings).toEqual([]);
+    expect(lang.transactions.map((t) => t.type)).toEqual(["Verkauf", "Gebühr", "Auszahlung"]);
+    expect(lang.transactions[0]!.purpose).toContain("(11/2025)");
+    expect(sum(lang)).toBe(0);
+    expect(() => parseStatement(fixture("amazon-settlement-pl.txt"), "pl.txt", { rateFor: kurse({ "PLN 2025-10": "4.2500" }) })).toThrow(
+      /PLN fehlt .* 11\/2025/,
+    );
+    const kurz = parseStatement(fixture("amazon-settlement-pl-kurz.txt"), "pl.txt", { rateFor: kurse({ "PLN 2025-09": "4.2500" }) });
+    expect(kurz.transactions.filter((t) => t.type === "Verkauf")).toHaveLength(2);
+    expect(sum(kurz)).toBe(0);
   });
 
   it("liest SEK mit einer Kartenzahlung als eigener Bezeichnung", () => {

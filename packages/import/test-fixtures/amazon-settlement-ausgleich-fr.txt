@@ -7,5 +7,5 @@ settlement-id	settlement-start-date	settlement-end-date	deposit-date	total-amoun
 10000000022						Order	999-0000001-0000001	999-0000001-0000001		SHIP0005	Amazon.fr	ItemFees	DigitalServicesFee	-0,20	AFN	27.09.2026	27.09.2026 20:07:09 UTC	70000000000001			BEISPIEL-SKU-1	1	
 10000000022						other-transaction						other-transaction	Previous Reserve Amount Balance	25,30		20.09.2026	20.09.2026 21:09:43 UTC						
 10000000022						other-transaction						other-transaction	Current Reserve Amount	-3,72		04.10.2026	04.10.2026 21:09:42 UTC						
-10000000022						Debt Adjustment	6016910622-202609222108					Debt Adjustment	Cross-Account Debt Adjustment for DE	-21,36		22.09.2026	22.09.2026 21:08:07 UTC						
-10000000022						Debt Adjustment	20011685006-202609202119					Debt Adjustment	Cross-Account Debt Adjustment for IT	-0,07		20.09.2026	20.09.2026 21:19:55 UTC						
+10000000022						Debt Adjustment	9000000001-202609220000					Debt Adjustment	Cross-Account Debt Adjustment for DE	-21,36		22.09.2026	22.09.2026 21:08:07 UTC						
+10000000022						Debt Adjustment	9000000002-202609200000					Debt Adjustment	Cross-Account Debt Adjustment for IT	-0,07		20.09.2026	20.09.2026 21:19:55 UTC						
