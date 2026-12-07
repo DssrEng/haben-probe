@@ -142,7 +142,8 @@ const envSchema = z
     VIVID_API_URL: z.union([z.literal(""), z.string().url()]).optional(),
     /**
      * Kontoabruf über FinTS (#654): eigene Registrierungsnummer des Produkts bei der Deutschen Kreditwirtschaft
-     * (HKVVB Produktbezeichnung, an..25). Haben bringt keine mit; ohne sie bleibt FinTS aus.
+     * (HKVVB Produktbezeichnung, an..25). Geht der Nummer vor, die das offizielle Image mitbringt (#2423,
+     * modules/bank/fints-produkt.ts); ohne beide bleibt FinTS aus.
      */
     FINTS_PRODUKT_ID: z
       .string()

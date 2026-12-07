@@ -69,7 +69,7 @@ jobs:
     needs: [tested, checks, checks-voll, erweiterung]
     # Die Prüfungen liefen durch oder waren nicht nötig; ohne Tag (Start von Hand, :edge) fehlt die Erweiterung
     if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' && needs.erweiterung.result != 'failure' }}
-    uses: firsttris/workflows/.github/workflows/docker-release.yml@83964dcf916e4241fabb68488676ef4dcd610c3b # main
+    uses: firsttris/workflows/.github/workflows/docker-release.yml@abd6ffa4a563a69fdc0f206944a08260029a91d3 # main
     with:
       image: tristanteu/haben
       # haben status nennt den Commit des Images (#887), auch bei :edge und :next
@@ -82,6 +82,9 @@ jobs:
       release-artifact: extension
     secrets:
       DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
+      # Registrierungsnummer für FinTS (#2423) als Build-Secret, nicht als build-args: Die bleiben im Image sichtbar.
+      # Auch :edge und :next bekommen sie, sie sind unverändert aus diesem Repository gebaut
+      BUILD_SECRETS: fints_produkt_id=${{ secrets.FINTS_PRODUKT_ID }}
     permissions:
       contents: write
       packages: write
