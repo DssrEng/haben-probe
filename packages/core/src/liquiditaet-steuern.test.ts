@@ -188,6 +188,13 @@ describe("Sondervorauszahlung", () => {
     expect(sondervorauszahlungsPosten({ ...basis, dauerfrist: [...DAUERFRIST, { year: 2027, active: false, sondervorauszahlung: null }] })).toEqual([]);
   });
 
+  it("Beginn im November: zum Termin der Voranmeldung für November, nicht zum 10. Februar davor (#2648)", () => {
+    expect(sondervorauszahlungsPosten({ ...basis, dauerfrist: DAUERFRIST, beginn: { year: 2026, month: 11 } })).toMatchObject([
+      { datum: "2026-12-10", betrag: 110_000, sicherheit: "fest", text: "Sondervorauszahlung 2026" },
+      { datum: "2027-02-10", betrag: 110_000, sicherheit: "geschaetzt", text: "Sondervorauszahlung 2027" },
+    ]);
+  });
+
   it("vierteljährlich, ab April monatlich: am Termin der Voranmeldung für April (#2648)", () => {
     const abApril: VatFrequencySetting[] = [...QUARTAL, { year: 2027, fromMonth: 4, frequency: "monatlich" }];
     expect(sondervorauszahlungsPosten({ ...basis, bis: "2027-06-30", dauerfrist: DAUERFRIST, frequencies: abApril })).toMatchObject([

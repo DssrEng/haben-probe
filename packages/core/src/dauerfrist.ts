@@ -28,13 +28,19 @@ export function dauerfristFrequency(settings: readonly VatFrequencySetting[], ye
  * Ganz monatlich ist das der 10. Februar (§ 48 Abs. 2 UStDV, Abschnitt 18.4 Abs. 3 UStAE). Einen Wechsel auf monatlich
  * im Jahr regeln beide nicht ausdrücklich: Haben nimmt dann die erste Voranmeldung, für die die Verlängerung mit
  * Sondervorauszahlung gilt (§ 48 Abs. 1 Satz 1 UStDV), bei „vierteljährlich, ab April: monatlich“ den 10. Mai (#2648).
+ * Im Jahr des Beginns der Tätigkeit (`beginn`, Monat des Gründungsdatums) zählt erst der Zeitraum ab dem Beginn, denn
+ * vorher gibt es keine Voranmeldung: bei Beginn im Juni die für Juni (§ 48 Abs. 1 Satz 1, 4 und 5 UStDV). Nicht die
+ * erste Buchung: Wer im Lauf des Jahres zu Haben wechselt, bekäme sonst einen zu späten Termin. Ohne Gründungsdatum
+ * und in anderen Jahren gilt das ganze Jahr.
  */
 export function sondervorauszahlungTermin(
   settings: readonly VatFrequencySetting[],
   year: number,
   bundesland: Bundesland | null,
+  beginn: VatPeriod | null = null,
 ): { zeitraum: VatPeriod; datum: string } | null {
-  const zeitraum = filingPeriodsOfYear(settings, year).find((period) => !isQuarter(period));
+  const ab = beginn?.year === year ? beginn.month : 1;
+  const zeitraum = filingPeriodsOfYear(settings, year).find((period) => !isQuarter(period) && period.month >= ab);
   return zeitraum ? { zeitraum, datum: dueDate(zeitraum, bundesland) } : null;
 }
 

@@ -3,6 +3,7 @@ import {
   dauerfristActive,
   dauerfristFrequency,
   filingPeriodsOfYear,
+  parsePeriodKey,
   sondervorauszahlung,
   sondervorauszahlungFor,
   sondervorauszahlungTermin,
@@ -158,7 +159,7 @@ export interface DauerfristOverview {
   year: number;
   /** Abgabeart des Jahres (`dauerfristFrequency`): monatlich mit Sondervorauszahlung, vierteljährlich ohne, befreit gar nicht */
   frequency: VatFrequency;
-  /** Termin der Sondervorauszahlung, zur ersten monatlichen Voranmeldung; null ohne monatlichen Zeitraum */
+  /** Termin der Sondervorauszahlung, zur ersten monatlichen Voranmeldung ab dem Gründungsdatum; null ohne monatlichen Zeitraum */
   termin: ReturnType<typeof sondervorauszahlungTermin>;
   active: boolean;
   /** Eigener Eintrag für das Jahr (Antrag gesendet oder von Hand) */
@@ -169,12 +170,17 @@ export interface DauerfristOverview {
   submissions: Awaited<ReturnType<typeof dauerfristSubmissions>>;
 }
 
-export async function dauerfristOverview(year: number, frequencies: VatFrequencySetting[], bundesland: Bundesland | null): Promise<DauerfristOverview> {
+/** `firma`: Bundesland für den Werktag und Gründungsdatum für den Termin der Sondervorauszahlung */
+export async function dauerfristOverview(
+  year: number,
+  frequencies: VatFrequencySetting[],
+  firma: { bundesland: Bundesland | null; foundedOn: string | null },
+): Promise<DauerfristOverview> {
   const [settings, submissions, vorschlag] = await Promise.all([loadDauerfrist(), dauerfristSubmissions(year), sondervorauszahlungVorschlag(year)]);
   return {
     year,
     frequency: dauerfristFrequency(frequencies, year),
-    termin: sondervorauszahlungTermin(frequencies, year, bundesland),
+    termin: sondervorauszahlungTermin(frequencies, year, firma.bundesland, firma.foundedOn ? parsePeriodKey(firma.foundedOn.slice(0, 7)) : null),
     active: dauerfristActive(settings, year),
     own: settings.find((s) => s.year === year) ?? null,
     sent: submissions.some((s) => s.kind === "send" && s.ok),

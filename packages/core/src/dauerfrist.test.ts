@@ -54,6 +54,18 @@ describe("Termin der Sondervorauszahlung (#2648)", () => {
     expect(sondervorauszahlungTermin(jahr(2025, [1, "vierteljaehrlich"]), 2025, null)).toBeNull();
     expect(sondervorauszahlungTermin(jahr(2025, [1, "keine"]), 2025, null)).toBeNull();
   });
+  // § 48 Abs. 1 Satz 1, 4 und 5 UStDV: Im ersten Jahr mit dem Antrag, zum Termin der ersten Voranmeldung, für die die
+  // Verlängerung gelten soll; davor gibt es keine (Fristen ab dem ersten Buchungsmonat, #2103)
+  it("im Jahr des Beginns: erst der monatliche Zeitraum ab dem Beginn; der 10.07.2026 ist ein Freitag", () => {
+    const monatlich = jahr(2026, [1, "monatlich"]);
+    expect(sondervorauszahlungTermin(monatlich, 2026, "BY", { year: 2026, month: 6 })).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
+    expect(sondervorauszahlungTermin(jahr(2026, [1, "monatlich"], [7, "vierteljaehrlich"]), 2026, null, { year: 2026, month: 9 })).toBeNull();
+  });
+  it("andere Jahre als das des Beginns: das ganze Jahr, auch vor der ersten Buchung", () => {
+    const monatlich = [...jahr(2025, [1, "monatlich"]), ...jahr(2027, [1, "monatlich"])];
+    expect(sondervorauszahlungTermin(monatlich, 2027, null, { year: 2026, month: 6 })?.datum).toBe("2027-02-10");
+    expect(sondervorauszahlungTermin(monatlich, 2025, null, { year: 2026, month: 6 })?.datum).toBe("2025-02-10");
+  });
 });
 
 describe("sondervorauszahlung (§ 47 UStDV)", () => {

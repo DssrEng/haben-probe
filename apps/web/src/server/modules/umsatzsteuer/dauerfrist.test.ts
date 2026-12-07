@@ -198,7 +198,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
       await zeitraum.saveFrequency(actor, { year: 2025, fromMonth: 1, frequency: "vierteljaehrlich" });
       await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 4, frequency: "monatlich" });
 
-      const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), "BY");
+      const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: null });
       // Der 10.05.2026 ist ein Sonntag
       expect(overview).toMatchObject({ frequency: "monatlich", termin: { zeitraum: { year: 2026, month: 4 }, datum: "2026-05-11" } });
       const offen = (await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026");
@@ -225,12 +225,19 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
   // Review #2648: Im ersten Jahr der Verlängerung ist die Sondervorauszahlung mit dem Antrag anzumelden und zu entrichten,
   // also bis zum gesetzlichen Termin der ersten Voranmeldung, für die die Verlängerung gelten soll (§ 48 Abs. 1 Satz 1,
   // 4 und 5 UStDV). Bei Beginn der Tätigkeit im Juni ist das die für Juni, fällig am 10.07.2026 (ein Freitag); eine
-  // Voranmeldung für Januar gibt es nicht, und auch die Fristen zählen Zeiträume erst ab dem ersten Buchungsmonat (#2103).
+  // Voranmeldung für Januar gibt es nicht. Den Beginn nennt das Gründungsdatum der Firmendaten.
   it("Beginn im Juni, monatlich: Termin der Sondervorauszahlung zur Voranmeldung für Juni, nicht zum 10. Februar (Review #2648)", async () => {
     await startAt("2026-06-01");
-    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), "BY");
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-06-01" });
     expect(overview.frequency).toBe("monatlich");
     expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
+  }, 30_000);
+
+  // Wer im Lauf des Jahres zu Haben wechselt, bucht erst ab dann; die Sondervorauszahlung war trotzdem im Februar fällig
+  it("erste Buchung im Juni ohne Gründungsdatum im Jahr: Termin bleibt der 10. Februar (#2648)", async () => {
+    await startAt("2026-06-01");
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2019-03-15" });
+    expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 1 }, datum: "2026-02-10" });
   }, 30_000);
 
   it("befreit: kein Antrag", async () => {

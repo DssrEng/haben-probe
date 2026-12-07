@@ -167,10 +167,12 @@ export function sondervorauszahlungsPosten(input: {
   bundesland: Bundesland | null;
   /** Tag des ersten Bankumsatzes der Konten im Bestand; null ohne Umsätze */
   bankdatenAb: string | null;
+  /** Monat des Gründungsdatums für `sondervorauszahlungTermin`; null ohne */
+  beginn?: VatPeriod | null;
 }): LiquiditaetsPosten[] {
   const posten: LiquiditaetsPosten[] = [];
   for (let year = Number(input.heute.slice(0, 4)); year <= Number(input.bis.slice(0, 4)); year++) {
-    const termin = sondervorauszahlungTermin(input.frequencies, year, input.bundesland)?.datum;
+    const termin = sondervorauszahlungTermin(input.frequencies, year, input.bundesland, input.beginn)?.datum;
     if (!termin || termin > input.bis || input.gezahlt.has(year) || !dauerfristActive(input.dauerfrist, year)) continue;
     const eigene = input.dauerfrist.find((s) => s.year === year && s.sondervorauszahlung !== null);
     if (termin < input.heute && !(eigene && nachBankdatenBeginn(termin, input.bankdatenAb))) continue;
