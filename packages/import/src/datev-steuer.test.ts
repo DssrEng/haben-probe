@@ -11,6 +11,7 @@ const b = (amount: number, side: "S" | "H", account: string, contraAccount: stri
 const K = {
   SKR03: {
     bank: "1200",
+    debitor: "10001",
     kreditor: "70001",
     verbindlichkeiten: "1600",
     fremdleistung19: "3106",
@@ -19,6 +20,7 @@ const K = {
     aufwand: "4930",
     rap: "0980",
     anlage: "0420",
+    warenBestand: "3980",
     gemischt: "2300",
     vorsteuer19: "1576",
     ust19: "1776",
@@ -29,6 +31,7 @@ const K = {
   },
   SKR04: {
     bank: "1800",
+    debitor: "10001",
     kreditor: "70001",
     verbindlichkeiten: "3300",
     fremdleistung19: "5906",
@@ -37,6 +40,7 @@ const K = {
     aufwand: "6815",
     rap: "1900",
     anlage: "0650",
+    warenBestand: "1140",
     gemischt: "7300",
     vorsteuer19: "1406",
     ust19: "3806",
@@ -121,6 +125,18 @@ describe.each(["SKR03", "SKR04"] as const)("Steuer wie DATEV (%s)", (kontenrahme
     const stapel = [b(1_190, "S", k.rap, k.vorauszahlung, "9")];
     expect(salden(datevSalden(stapel, kontenrahmen))).toEqual({ [k.rap]: 1_000, [k.vorsteuer19]: 190, [k.vorauszahlung]: -1_190 });
     expect(datevSteuerHinweise(stapel, kontenrahmen)).toEqual([]);
+  });
+
+  it("Steuerschlüssel auf einem Sachkonto mit KU gegenüber einem Personenkonto (Waren-Bestand SKR03 3980, SKR04 1140): die Steuer auf dem Sachkonto", () => {
+    // Ein Personenkonto trägt nie Steuer; so kommt etwa der Wareneinkauf auf Bestand aus BuchhaltungsButler
+    const stapel = [b(11_900, "H", k.kreditor, k.warenBestand, "9")];
+    expect(salden(datevSalden(stapel, kontenrahmen))).toEqual({ [k.warenBestand]: 10_000, [k.vorsteuer19]: 1_900, [k.verbindlichkeiten]: -11_900 });
+    expect(datevSteuerHinweise(stapel, kontenrahmen)).toEqual([]);
+  });
+
+  it("Steuerschlüssel zwischen zwei Personenkonten: keine Steuer und ein Hinweis", () => {
+    const stapel = [b(1_190, "S", k.debitor, k.kreditor, "9")];
+    expect(datevSteuerHinweise(stapel, kontenrahmen)).toEqual([expect.stringContaining("Steuerschlüssel 9")]);
   });
 
   it.each([

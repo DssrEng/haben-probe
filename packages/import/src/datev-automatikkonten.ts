@@ -46,7 +46,8 @@ const KONTEN: Record<Kontenrahmen, string> = {
 /*
  * Kontenbereiche mit der Zusatzfunktion KU „Keine Errechnung der Umsatzsteuer möglich“, die der Kontenrahmen über den
  * Kontenklassen nennt (DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, Art.-Nr. 11174 und 11175, „Erläuterungen
- * zu den Kontenfunktionen“). Auf diesen Konten rechnet DATEV keine Steuer, ein Steuerschlüssel gilt der anderen Seite.
+ * zu den Kontenfunktionen“). Auf diesen Konten rechnet DATEV keine Steuer, ein Steuerschlüssel gilt der anderen Seite,
+ * außer diese ist ein Personenkonto (zielseite in datev-steuer.ts).
  */
 const KU: Record<Kontenrahmen, string> = {
   SKR03: `

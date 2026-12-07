@@ -45,17 +45,24 @@ function steuerkonten(kontenrahmen: Kontenrahmen, { art, rate }: DatevSteuersatz
 }
 
 /**
- * Seite, auf der ein Steuerschlüssel die Steuer abteilt: die, auf der DATEV Umsatzsteuer errechnen kann, nicht ein Konto
- * mit KU (datevOhneSteuer, etwa Geld-, Sammel- und Steuerkonten) und kein Personenkonto. Können es beide Seiten, das
- * Erfolgskonto (kontoart in @haben/core, mit den Klassen gemischten Inhalts SKR03 2 und SKR04 7). Bleibt es offen, null:
- * Das DATEV-Format legt die Seite nicht fest, und Haben rät nicht.
+ * Seite, auf der ein Steuerschlüssel die Steuer abteilt, Stufe um Stufe, bis genau eine Seite passt:
+ * 1. das Sachkonto gegenüber einem Personenkonto, auch eines mit KU (etwa der Wareneinkauf auf Bestand aus BuchhaltungsButler);
+ * 2. das Konto, auf dem DATEV Umsatzsteuer errechnen kann, nicht eines mit KU (datevOhneSteuer, etwa Geld-, Sammel- und
+ *    Steuerkonten);
+ * 3. das Erfolgskonto (kontoart in @haben/core, mit den Klassen gemischten Inhalts SKR03 2 und SKR04 7).
+ * Passt auf einer Stufe keine Seite oder auf der letzten beide, null: Das DATEV-Format legt die Seite nicht fest, und Haben rät nicht.
  */
 function zielseite(kontenrahmen: Kontenrahmen, soll: DatevZeile, haben: DatevZeile): DatevZeile | null {
-  const ohne = [soll, haben].map((z) => z.person !== undefined || datevOhneSteuer(kontenrahmen, z.account));
-  if (ohne[0] !== ohne[1]) return ohne[0] ? haben : soll;
-  if (ohne[0]) return null;
-  const erfolg = [soll, haben].map((z) => kontoart(kontenrahmen, z.account) !== "bestand");
-  if (erfolg[0] !== erfolg[1]) return erfolg[0] ? soll : haben;
+  const stufen: ((z: DatevZeile) => boolean)[] = [
+    (z) => z.person === undefined,
+    (z) => !datevOhneSteuer(kontenrahmen, z.account),
+    (z) => kontoart(kontenrahmen, z.account) !== "bestand",
+  ];
+  for (const passt of stufen) {
+    const [s, h] = [passt(soll), passt(haben)];
+    if (s !== h) return s ? soll : haben;
+    if (!s) return null;
+  }
   return null;
 }
 
@@ -115,7 +122,7 @@ function hinweisText(hinweis: Hinweis, n: number): string {
     return `Konto ${hinweis.konto} in ${buchungen(n)}: Die Steuerautomatik des Kontos (ohne Vorsteuerabzug, § 13a, Dreiecksgeschäft, Neufahrzeug oder ein Satz außer 7 und 19 %) rechnet Haben nicht nach; ${brutto}`;
   }
   if (hinweis.art === "schluessel") return `Steuerschlüssel ${hinweis.schluessel} in ${buchungen(n)}: Haben kennt ihn nicht; ${brutto}`;
-  return `Steuerschlüssel ${hinweis.schluessel} in ${buchungen(n)}: Haben erkennt nicht, welchem Konto die Steuer gilt (beide oder keines mit „Keine Errechnung der Umsatzsteuer“ im Kontenrahmen, kein Erfolgskonto auf genau einer Seite); ${brutto}`;
+  return `Steuerschlüssel ${hinweis.schluessel} in ${buchungen(n)}: Haben erkennt nicht, welchem Konto die Steuer gilt (zwei Personenkonten, zwei Konten mit „Keine Errechnung der Umsatzsteuer“ im Kontenrahmen oder zwei ohne, von denen nicht genau eines ein Erfolgskonto ist); ${brutto}`;
 }
 
 /** Was Haben an der Steuer eines Stapels nicht nachrechnen kann, je Ursache einmal mit der Zahl der Buchungen */
