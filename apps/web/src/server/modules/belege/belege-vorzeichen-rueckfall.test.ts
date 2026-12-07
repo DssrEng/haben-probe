@@ -122,6 +122,24 @@ describe("Rückfallhinweis auf einer Rechnung (#2485)", () => {
     expect(fields.warnings).toContain("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
   });
 
+  it("warnt auch bei negativ gedrucktem Gesamtbetrag, wenn die Richtung des Belegs positiv gelesen wurde", () => {
+    // Eine Gutschrift über −288,00 €, bei der das Modell `istGutschrift: false` liefert und `vorzeichen` auslässt:
+    // Die Zeilen werden alle positiv (+288,00 €), der Betrag passt nur im Absolutwert zum gedruckten −288,00 €.
+    // Ohne Vorzeichenvergleich in `rueckfallHinweis` bliebe `warnings` komplett leer, und 38,00 € Vorsteuer kippten still.
+    const fields = toFields({
+      ...rechnungMitGutschriftzeile,
+      betraege: [
+        { steuersatz: "0", netto: "50.00", steuer: "0.00" },
+        { steuersatz: "19", netto: "200.00", steuer: "38.00" },
+      ],
+      brutto: "-288.00",
+      positionen: null,
+    });
+    expect(rueckfall(fields)).toEqual([
+      "Vorzeichen der Zeilen fehlt: alle Beträge folgen der Richtung des Belegs. Steht eine Gutschriftzeile auf einer Rechnung, kann die Vorsteuer kippen — bitte am Beleg prüfen",
+    ]);
+  });
+
   it("lässt den Hinweis auf einer Gutschrift unverändert", () => {
     // Die bestehende Meldung für die Gutschrift bleibt Wort für Wort; sie hängt weiter an `istGutschrift`.
     const fields = toFields({
