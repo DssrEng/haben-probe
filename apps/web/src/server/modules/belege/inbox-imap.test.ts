@@ -132,6 +132,11 @@ describe("mayCarryReceipt: kann die Mail laut BODYSTRUCTURE einen Beleg enthalte
     ["PDF als Anhang", mixed(alternative, { type: "application/pdf", disposition: "attachment" }), true],
     ["PDF ohne Content-Disposition", mixed(text, { type: "application/pdf" }), true],
     ["PDF inline", mixed(text, { type: "application/pdf", disposition: "inline" }), true],
+    [
+      "PDF mit Content-ID in multipart/mixed",
+      mixed(alternative, { type: "application/pdf", disposition: "attachment", id: "<rechnung@lieferant.example>" }),
+      true,
+    ],
     ["PDF in multipart/related, ohne Content-ID", { type: "multipart/related", childNodes: [html, { type: "application/pdf" }] }, true],
     ["Foto als Anhang", mixed(text, { type: "image/jpeg", disposition: "attachment" }), true],
     ["Foto ohne Content-Disposition", mixed(text, { type: "image/jpeg", parameters: { name: "beleg.jpg" } }), true],
@@ -204,6 +209,21 @@ describe("envelopes: Absender und Struktur blockweise", () => {
     ];
     expect(await read([1, 2])).toEqual([
       { uid: 1, sender: "info@shop.example", receiptAttachment: true },
+      { uid: 2, sender: "info@shop.example", receiptAttachment: false },
+    ]);
+  });
+
+  it("führt die Zeilen einer Mail zusammen: die Struktur aus der zweiten Zeile zählt", async () => {
+    // Mail 1 kommt in zwei Zeilen: Umschlag, dann Struktur ohne möglichen Beleg
+    state.head = (uid) => ({
+      envelope: { from: [{ address: "info@shop.example" }] },
+      ...(uid === 1 ? {} : { bodyStructure: { type: "text/plain" } }),
+    });
+    state.extra = [
+      { uid: 1, bodyStructure: { type: "multipart/mixed", childNodes: [{ type: "text/plain" }, { type: "application/zip", disposition: "attachment" }] } },
+    ];
+    expect(await read([1, 2])).toEqual([
+      { uid: 1, sender: "info@shop.example", receiptAttachment: false },
       { uid: 2, sender: "info@shop.example", receiptAttachment: false },
     ]);
   });

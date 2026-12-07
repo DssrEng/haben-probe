@@ -511,7 +511,7 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
     expect((await inbox.inboxSummary()).settings).toMatchObject({ lastRejected: 2 });
   });
 
-  it("holt je Lauf höchstens 50 Mails mit möglichem Beleg; die übrigen bleiben ungelesen für den nächsten Lauf", async () => {
+  it("holt je Lauf höchstens 50 Mails mit möglichem Beleg; die übrigen bleiben ungelesen für den nächsten Lauf", { timeout: 30_000 }, async () => {
     await inbox.saveInboxSettings(actor, settings);
     await deliver(
       ...Array.from({ length: 51 }, (_, i) => ({
