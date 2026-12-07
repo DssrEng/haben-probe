@@ -3043,15 +3043,22 @@
     {
       "idx": 434,
       "version": "7",
-      "when": 1796626385906,
-      "tag": "0434_bank_von_hand",
+      "when": 1796580553408,
+      "tag": "0434_fremdrechnung_verwendungszweck",
       "breakpoints": true
     },
     {
       "idx": 435,
       "version": "7",
-      "when": 1796626403889,
-      "tag": "0435_bank_von_hand_trigger",
+      "when": 1796633688273,
+      "tag": "0435_bank_von_hand",
+      "breakpoints": true
+    },
+    {
+      "idx": 436,
+      "version": "7",
+      "when": 1796633698464,
+      "tag": "0436_bank_von_hand_trigger",
       "breakpoints": true
     }
   ]
