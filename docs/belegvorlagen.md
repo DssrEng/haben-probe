@@ -11,7 +11,7 @@ Haben setzt Belege mit Typst aus einer Vorlage. Neben den eingebauten Layouts ka
 
 ## Mit einem KI-Agenten
 
-Die Anleitung für Agenten gibt es als Skill, der ohne das Repository von Haben auskommt: alle Felder, Schriften, Pflichtangaben und Prüfungen stehen darin. Haben bietet ihn unter **Einstellungen › Beleggestaltung › Layouts** als „Anleitung für KI-Agenten“ zum Herunterladen an, dazu jedes [eingebaute Layout](beleggestaltung.md#layouts) als Grundlage, Beispieldaten und den Feldvertrag als JSON Schema. Im Repository liegt er unter `.claude/skills/belegvorlage/SKILL.md`.
+Die Anleitung für Agenten gibt es als Skill, der ohne das Repository von Haben auskommt: alle Felder, Schriften, Pflichtangaben und Prüfungen stehen darin. Haben bietet ihn unter **Einstellungen › Beleggestaltung › Layouts** als „Anleitung für KI-Agenten“ zum Herunterladen an, dazu jedes [eingebaute Layout](beleggestaltung.md#layouts) als Grundlage, Beispieldaten und den Feldvertrag als JSON Schema. Im Repository liegt er unter `.agents/skills/belegvorlage/SKILL.md`.
 
 ## Hochladen und zuordnen
 
@@ -61,7 +61,7 @@ Die Schriften gehen mit [Einstellungen exportieren](einrichtung-echtbetrieb.md) 
 
 ## Sicherheit
 
-Ein Layout ist Code, den Haben auf dem Server ausführt; hochladen kann nur, wer Inhaber ist. Gesetzt wird in einem eigenen Prozess: ohne die Umgebung der App (keine Datenbank, keine Schlüssel), ohne Netz, mit einem eigenen, sonst leeren Ordner als Projektwurzel und nach 5 Sekunden hart beendet. Typst liest keine Datei außerhalb dieses Ordners. Bei jedem Update des Typst-Compilers prüft `render-client.test.ts` diese Grenzen erneut.
+Ein Layout ist Code, den Haben auf dem Server ausführt; hochladen kann nur, wer Inhaber ist. Gesetzt wird in einem eigenen Prozess: ohne die Umgebung der App (keine Datenbank, keine Schlüssel), ohne Netz, mit einem eigenen, sonst leeren Ordner als Projektwurzel und nach 5 Sekunden hart beendet. Typst liest keine Datei außerhalb dieses Ordners. Der Prozess startet in `/`, sein Home ist der Ordner mit den Paketen des Layouts oder fehlt: Was ein anderer Nutzer des Rechners ins Temp-Verzeichnis legt (Code, Pakete, Schriften), erreicht ihn nicht. Übersetzten Code speichert er nicht zwischen, in diesem Ordner liegen nur die Pakete. Bei jedem Update von Bun oder des Typst-Compilers prüft `render-client.test.ts` diese Grenzen erneut.
 
 ## Abwärtskompatibilität
 
