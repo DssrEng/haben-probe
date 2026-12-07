@@ -93,6 +93,27 @@ describe("E-Bilanz: Summen nach den Rechenregeln der Taxonomie 6.9", () => {
     expect(xml).toContain('<de-gcd:genInfo.company.id.shareholder.name contextRef="D-AKTJAHR" xsi:nil="true"/>');
   });
 
+  // Leer (xsi:nil) lehnt ERiC die angekündigte GuV ab: „Zum angekündigten Berichtsbestandteil '…GuV' liegen keine
+  // werthaltigen Angaben vor“; mit 0 nimmt es sie an (ERiC 45.2.6.0, eric-ebilanz.test.ts, #2523)
+  it("schreibt den Jahresüberschuss eines Jahres ohne Buchung in der GuV mit 0, ab 6.10 mit Eintrag ohne Konto (#2523)", () => {
+    const ohneGuV = { ...gmbh, bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 100_000 }, anlagen: [] };
+    const jahresueberschuss = '<de-gaap-ci:is.netIncome contextRef="D-AKTJAHR" unitRef="EUR" decimals="2">0.00</de-gaap-ci:is.netIncome>';
+    expect(buildEbilanzXml(ohneGuV)).toContain(jahresueberschuss);
+
+    const konten = [
+      { account: "1200", name: "Bank", position: "bs.ass.currAss.cashEquiv.bank", betrag: 100_000 },
+      { account: "0800", name: "Gezeichnetes Kapital", position: "bs.eqLiab.equity.subscribed.corp", betrag: 100_000 },
+    ];
+    const xml = buildEbilanzXml({ ...ohneGuV, year: 2027, taxonomie: "6.10", konten });
+    expect(xml).toContain(jahresueberschuss);
+    const nachweis = xml.match(/<de-gaap-ci:detailedInformation\.accountBalances>.*?<\/de-gaap-ci:detailedInformation\.accountBalances>/g) ?? [];
+    const zumErgebnis = nachweis.filter((e) => e.includes(">de-gaap-ci:is.netIncome<"));
+    expect(zumErgebnis).toHaveLength(1);
+    expect(zumErgebnis[0]).toContain('accountNumber xsi:nil="true"');
+    expect(zumErgebnis[0]).toContain('unitRef="EUR" decimals="2">0.00<');
+    expect(zumErgebnis[0]).toContain('notPossible contextRef="D-AKTJAHR">true<');
+  });
+
   it("lehnt einen Anlagenspiegel ab, dessen Buchwert nicht zur Bilanz passt", () => {
     expect(() =>
       buildEbilanzXml({
