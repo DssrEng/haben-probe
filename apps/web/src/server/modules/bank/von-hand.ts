@@ -1,0 +1,199 @@
+import { compactIban, inCents, isValidIban } from "@haben/core";
+import { and, eq, max, ne } from "drizzle-orm";
+import { z } from "zod";
+import { formatDate } from "../../../lib/format.ts";
+import { withActor } from "../../db/actor.ts";
+import { bankNeutralizedSql, bankOpenAmountSql, bankPrivateMarkedSql } from "../../db/bank-open.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
+import { sha256Of } from "../../storage.ts";
+import { today } from "../../today.ts";
+import { gebundeneKonten } from "./abruf-bindung.ts";
+import { BankError } from "./bank-error.ts";
+
+/*
+ * Umsätze von Hand (#1867): Wer sein Konto nicht mit Haben verbindet und keine Datei importiert, trägt Ein- und Ausgänge
+ * selbst ein. Ein solcher Umsatz ist ein Bankumsatz wie jeder andere (Vorschläge, Zuordnung, Teilzahlung), mit einem eigenen
+ * Import im Format „hand“. Er bleibt unverändert; einen Fehler hebt ein Storno auf: eine Gegenzeile am selben Tag, mit dem
+ * Original verrechnet (#457). Die Fundstelle auf dem Kontoauszug lässt sich nachtragen (GoBD, BMF 28.11.2019, Rz. 72 ff.).
+ */
+
+export const FORMAT_VON_HAND = "hand";
+
+const STORNO_NOTIZ = "Storno eines von Hand eingetragenen Umsatzes";
+
+const referenceSchema = z.string().trim().max(200, "Die Fundstelle hat höchstens 200 Zeichen.");
+
+export const umsatzEintragenSchema = z.object({
+  /** Vergibt die Oberfläche je geöffnetem Dialog: derselbe Klick zweimal legt nichts doppelt an */
+  id: z.uuid(),
+  bankAccountId: z.uuid(),
+  bookingDate: z.iso.date(),
+  /** Eingang positiv, Ausgang negativ */
+  amount: inCents(
+    z
+      .number()
+      .int()
+      .min(-100_000_000)
+      .max(100_000_000)
+      .refine((cent) => cent !== 0, "Betrag fehlt"),
+  ),
+  counterpartyName: z.string().trim().min(1, "Gegenpartei fehlt").max(200),
+  purpose: z.string().trim().max(500).default(""),
+  counterpartyIban: z
+    .string()
+    .transform(compactIban)
+    .refine((iban) => iban === "" || isValidIban(iban), "IBAN ist ungültig (Prüfziffer oder Länge)")
+    .optional(),
+  reference: referenceSchema.default(""),
+});
+
+export type UmsatzEintragenInput = z.input<typeof umsatzEintragenSchema>;
+
+/** Konto sperren und prüfen, dass es Umsätze von Hand bekommen darf; liefert den letzten Tag aus einer anderen Quelle */
+async function kontoFuerEintrag(tx: Tx, accountId: string) {
+  const [konto] = await tx.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.id, accountId)).for("update");
+  if (!konto || konto.excludedAt) throw new BankError("Das Konto ist ausgeschlossen oder nicht mehr vorhanden.");
+  if (konto.purpose === "zahlungsdienstleister") throw new BankError("Umsätze von Hand gehen nur auf einem Bankkonto, nicht bei einem Zahlungsdienstleister.");
+  if ((await gebundeneKonten(tx)).includes(konto.id)) {
+    throw new BankError(
+      `Das Konto ${konto.name} bekommt seine Umsätze schon aus einem Abruf oder einer Schnittstelle; ein Konto bekommt Umsätze nur aus einer Quelle.`,
+    );
+  }
+  const [importiert] = await tx
+    .select({ tag: max(schema.bankTransactions.bookingDate) })
+    .from(schema.bankTransactions)
+    .innerJoin(schema.bankImports, eq(schema.bankImports.id, schema.bankTransactions.importId))
+    .where(and(eq(schema.bankTransactions.bankAccountId, konto.id), ne(schema.bankImports.format, FORMAT_VON_HAND)));
+  return { konto, letzterImportierter: importiert?.tag ?? null };
+}
+
+/** Import und Umsatz anlegen; der Hash nennt den Eintrag, damit zwei gleiche echte Zahlungen am selben Tag beide stehen */
+async function umsatzAnlegen(
+  tx: Tx,
+  entryId: string,
+  accountId: string,
+  umsatz: { bookingDate: string; amount: number; counterpartyName: string; purpose: string; counterpartyIban: string | null },
+) {
+  const [importRow] = await tx
+    .insert(schema.bankImports)
+    .values({
+      bankAccountId: accountId,
+      filename: "Von Hand",
+      sha256: sha256Of(new TextEncoder().encode(JSON.stringify({ entryId, accountId, ...umsatz }))),
+      format: FORMAT_VON_HAND,
+      periodFrom: umsatz.bookingDate,
+      periodTo: umsatz.bookingDate,
+      added: 1,
+      skipped: 0,
+    })
+    .returning({ id: schema.bankImports.id });
+  const [transaction] = await tx
+    .insert(schema.bankTransactions)
+    .values({ bankAccountId: accountId, importId: importRow!.id, ...umsatz, currency: "EUR", dedupHash: `hand:${entryId}` })
+    .returning({ id: schema.bankTransactions.id });
+  return transaction!.id;
+}
+
+/** Trägt einen Umsatz ein; derselbe Eintrag (`id`) ein zweites Mal liefert den schon angelegten */
+export async function umsatzEintragen(actor: string, input: UmsatzEintragenInput): Promise<{ transactionId: string }> {
+  const data = umsatzEintragenSchema.parse(input);
+  return withActor(actor, async (tx) => {
+    const { konto, letzterImportierter } = await kontoFuerEintrag(tx, data.bankAccountId);
+    const [schonDa] = await tx.select().from(schema.bankManualEntries).where(eq(schema.bankManualEntries.id, data.id));
+    if (schonDa) return { transactionId: schonDa.transactionId };
+    if (data.bookingDate > today()) throw new BankError("Das Datum liegt in der Zukunft; trag den Umsatz ein, wenn er gebucht ist.");
+    if (letzterImportierter && data.bookingDate <= letzterImportierter) {
+      throw new BankError(
+        `Für ${konto.name} sind Umsätze bis ${formatDate(letzterImportierter)} importiert. Von Hand trägst du erst Umsätze ab dem Tag danach ein; ein Konto bekommt Umsätze nur aus einer Quelle.`,
+      );
+    }
+    const transactionId = await umsatzAnlegen(tx, data.id, konto.id, {
+      bookingDate: data.bookingDate,
+      amount: data.amount,
+      counterpartyName: data.counterpartyName,
+      purpose: data.purpose,
+      counterpartyIban: data.counterpartyIban || null,
+    });
+    await tx.insert(schema.bankManualEntries).values({ id: data.id, transactionId, reference: data.reference, createdBy: actor });
+    return { transactionId };
+  });
+}
+
+/** Der Eintrag zu einem Umsatz, gesperrt, mit dem, was ein Storno wissen muss */
+async function eintragZumUmsatz(tx: Tx, transactionId: string) {
+  const [row] = await tx
+    .select({
+      entry: schema.bankManualEntries,
+      transaction: schema.bankTransactions,
+      open: bankOpenAmountSql.mapWith(Number),
+      neutralized: bankNeutralizedSql.mapWith(Boolean),
+      privat: bankPrivateMarkedSql.mapWith(Boolean),
+    })
+    .from(schema.bankManualEntries)
+    .innerJoin(schema.bankTransactions, eq(schema.bankTransactions.id, schema.bankManualEntries.transactionId))
+    .where(eq(schema.bankManualEntries.transactionId, transactionId))
+    .for("update");
+  if (!row) throw new BankError("Nur von Hand eingetragene Umsätze lassen sich hier stornieren.");
+  return row;
+}
+
+/**
+ * Storniert einen von Hand eingetragenen Umsatz: Gegenzeile mit umgekehrtem Betrag am selben Buchungstag, damit der Saldo
+ * an keinem Tag springt, und mit dem Original verrechnet. Beide gelten danach als erledigt, ohne Buchung.
+ */
+export async function umsatzStornieren(actor: string, transactionId: string): Promise<{ transactionId: string }> {
+  return withActor(actor, async (tx) => {
+    const { entry, transaction, open, neutralized, privat } = await eintragZumUmsatz(tx, transactionId);
+    if (entry.reversesId) throw new BankError("Das ist schon die Gegenzeile eines Stornos.");
+    const [storno] = await tx.select().from(schema.bankManualEntries).where(eq(schema.bankManualEntries.reversesId, entry.id));
+    if (storno) throw new BankError("Der Umsatz ist schon storniert.");
+    if (neutralized) throw new BankError("Der Umsatz ist verrechnet. Erst die Verrechnung aufheben.");
+    if (open !== transaction.amount) throw new BankError("Der Umsatz ist ganz oder teilweise zugeordnet. Erst die Zuordnung aufheben.");
+    if (privat) throw new BankError("Der Umsatz ist als privat gekennzeichnet. Erst die Kennzeichnung aufheben.");
+    await kontoFuerEintrag(tx, transaction.bankAccountId);
+    const id = crypto.randomUUID();
+    const gegenzeile = await umsatzAnlegen(tx, id, transaction.bankAccountId, {
+      bookingDate: transaction.bookingDate,
+      amount: -transaction.amount,
+      counterpartyName: transaction.counterpartyName,
+      purpose: `Storno: ${transaction.purpose}`.slice(0, 500),
+      counterpartyIban: transaction.counterpartyIban,
+    });
+    await tx.insert(schema.bankManualEntries).values({ id, transactionId: gegenzeile, reversesId: entry.id, reference: entry.reference, createdBy: actor });
+    await tx.insert(schema.bankNeutralizations).values({ transactionId, counterTransactionId: gegenzeile, note: STORNO_NOTIZ, createdBy: actor });
+    return { transactionId: gegenzeile };
+  });
+}
+
+export const fundstelleSchema = z.object({ transactionId: z.uuid(), reference: referenceSchema });
+
+/** Trägt die Fundstelle auf dem Kontoauszug nach oder ändert sie; der Umsatz bleibt, wie er ist */
+export async function fundstelleSetzen(actor: string, input: z.input<typeof fundstelleSchema>): Promise<void> {
+  const data = fundstelleSchema.parse(input);
+  await withActor(actor, async (tx) => {
+    const [row] = await tx
+      .update(schema.bankManualEntries)
+      .set({ reference: data.reference })
+      .where(eq(schema.bankManualEntries.transactionId, data.transactionId))
+      .returning({ id: schema.bankManualEntries.id });
+    if (!row) throw new BankError("Eine Fundstelle gibt es nur an einem von Hand eingetragenen Umsatz.");
+  });
+}
+
+export type VonHand = { reference: string; createdBy: string; createdAt: Date; storniert: boolean; stornoVon: string | null };
+
+/** Angaben zu einem Umsatz von Hand für die Umsatzdetails; null bei jedem anderen Umsatz */
+export async function vonHand(transactionId: string): Promise<VonHand | null> {
+  const e = schema.bankManualEntries;
+  const [entry] = await db.select().from(e).where(eq(e.transactionId, transactionId));
+  if (!entry) return null;
+  const [storno] = await db.select({ id: e.id }).from(e).where(eq(e.reversesId, entry.id));
+  const [original] = entry.reversesId ? await db.select({ transactionId: e.transactionId }).from(e).where(eq(e.id, entry.reversesId)) : [];
+  return {
+    reference: entry.reference,
+    createdBy: entry.createdBy,
+    createdAt: entry.createdAt,
+    storniert: Boolean(storno),
+    stornoVon: original?.transactionId ?? null,
+  };
+}

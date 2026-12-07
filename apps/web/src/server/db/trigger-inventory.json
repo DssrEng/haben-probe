@@ -540,6 +540,34 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.bank_manual_entries",
+      "name": "bank_manual_entries_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entries_audit AFTER INSERT OR UPDATE ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_manual_entries",
+      "name": "bank_manual_entries_check",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entries_check BEFORE INSERT ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_check_new_bank_manual_entry()",
+      "function": "public.haben_check_new_bank_manual_entry()"
+    },
+    {
+      "table": "public.bank_manual_entries",
+      "name": "bank_manual_entries_locked",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entries_locked BEFORE DELETE OR UPDATE ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_manual_entry_change()",
+      "function": "public.haben_check_bank_manual_entry_change()"
+    },
+    {
+      "table": "public.bank_manual_entries",
+      "name": "bank_manual_entries_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entries_no_truncate BEFORE TRUNCATE ON public.bank_manual_entries FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.bank_neutralizations",
       "name": "bank_neutralizations_append_only",
       "enabled": "O",
@@ -580,6 +608,13 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER bank_neutralizations_not_duplicate BEFORE INSERT ON public.bank_neutralizations FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_operation_not_duplicate()",
       "function": "public.haben_check_bank_operation_not_duplicate()"
+    },
+    {
+      "table": "public.bank_neutralizations",
+      "name": "bank_neutralizations_storno",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_neutralizations_storno BEFORE INSERT ON public.bank_neutralizations FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_storno_neutralization()",
+      "function": "public.haben_check_bank_storno_neutralization()"
     },
     {
       "table": "public.bank_opening_balances",
@@ -4154,6 +4189,14 @@
       "definitionHash": "67abbb844cc5a097436103fdb4eb89f8359b4da28d237c9ab08e86fdaba88e84"
     },
     {
+      "name": "public.haben_check_bank_manual_entry_change()",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "4d48355789352b1b094d0f48c7fb33ba70ffa734e136c41571ba424fff377c20",
+      "definitionHash": "53ed3c350c268b41d6bbdb505c9acaa66638ec37976cde4d385bc5130b29d802"
+    },
+    {
       "name": "public.haben_check_bank_neutralization()",
       "config": [],
       "language": "plpgsql",
@@ -4168,6 +4211,14 @@
       "securityDefiner": false,
       "sourceHash": "8a4e468b95373f420e0c1ba88ad5b21257b996844e62aa74da4ec4f7fc586c3a",
       "definitionHash": "dd814ab105ac2990b72f7192e56aacc9bb438f8c460496cf96c269b0da9fee6a"
+    },
+    {
+      "name": "public.haben_check_bank_storno_neutralization()",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "7aa3f940397eea8d20c87bfb716f412247930b779d2903439b1c2b0e06ea4e35",
+      "definitionHash": "c8cab3e5aca7dc50606e373d5cf4a9b3f19200fb792ecb81d74395c4c6b9f6a4"
     },
     {
       "name": "public.haben_check_company_delete()",
@@ -4248,6 +4299,14 @@
       "securityDefiner": false,
       "sourceHash": "862d64e11e8f9b9457546be44d90fdd0571156049433740ac2c5ac59d1fc28d6",
       "definitionHash": "7561a6448cc2ad8776818e186f540f904279ff77fa5f99f12e0b5a9ad544ec94"
+    },
+    {
+      "name": "public.haben_check_new_bank_manual_entry()",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "0ab908262ab3135038aca9e4b23d7e6eb9d45ed373835771f9acf6c2f70f6d22",
+      "definitionHash": "9769ff948a9587087d0487d8a27d89f37538f9560d47e12d2787ea8b48f30651"
     },
     {
       "name": "public.haben_check_password_reset_link()",

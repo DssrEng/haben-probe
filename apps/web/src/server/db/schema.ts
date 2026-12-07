@@ -3754,6 +3754,35 @@ export const bankNeutralizations = pgTable(
 );
 
 /**
+ * Umsätze von Hand (#1867): eine Zeile je eingetragenem Umsatz und je Gegenzeile eines Stornos. Der Umsatz selbst steht wie
+ * jeder andere in bank_transactions, mit einem eigenen Import im Format „hand“. Nachtragen lässt sich nur die Fundstelle auf
+ * dem Kontoauszug (GoBD Rz. 72 ff.); alles andere sperrt der Trigger in drizzle/, das Audit-Log hält jede Änderung fest.
+ */
+export const bankManualEntries = pgTable(
+  "bank_manual_entries",
+  {
+    /** Vergibt die Oberfläche: Ein zweiter Klick auf „Eintragen“ findet den schon angelegten Umsatz */
+    id: uuid("id").primaryKey().defaultRandom(),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => bankTransactions.id),
+    /** Nur die Gegenzeile eines Stornos: der stornierte Eintrag */
+    reversesId: uuid("reverses_id"),
+    /** Fundstelle auf dem Kontoauszug, etwa „Auszug 3/2027, Blatt 2, Position 5“ */
+    reference: text("reference").notNull().default(""),
+    /** Wer eingetragen hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("bank_manual_entries_transaction").on(t.transactionId),
+    uniqueIndex("bank_manual_entries_reverses").on(t.reversesId),
+    foreignKey({ name: "bank_manual_entries_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
+    check("bank_manual_entries_reference", sql`length(${t.reference}) <= 200`),
+  ],
+);
+
+/**
  * Ausbuchung des Rests einer Rechnung oder eines Belegs (§ 17 UStG): gewährtes Skonto, Forderungsausfall,
  * erhaltenes Skonto. Zählt wie eine Zahlung zum Erledigten (Vorzeichen wie eine Zahlung: Rechnung positiv,
  * Beleg negativ), bewegt aber kein Geld. Nur anhängen; aufgehoben wird per Gegenzeile (reversesId).
