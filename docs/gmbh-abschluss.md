@@ -92,7 +92,7 @@ Hat die Bilanz eine Vorjahresspalte, steht der Vorjahresstichtag darunter; was d
 - Die AfA aller Anlagen und jeder Beleg mit Datum im Jahr sind gebucht.
 - Ab dem ersten festgeschriebenen Abrechnungsmonat einer Person liegt für jeden Monat, den **Monat abrechnen** rechnen kann, eine gültige, festgeschriebene Lohnabrechnung vor. Vorhandene Entwürfe sperren immer, auch vor diesem Beginn; ein Storno ohne festgeschriebenen Ersatz sperrt, solange **Monat abrechnen** den Monat rechnen kann, sonst steht es als Hinweis da (etwa nach einem nachgetragenen Austritt).
 - Alle nicht stornierten, festgeschriebenen Lohnabrechnungen des Jahres sind gebucht; ältere Haben-Abrechnungen ohne Buchung lassen sich [nachbuchen](lohn.md#buchung).
-- Die Vortragskonten sind ausgeglichen, jedes Konto mit Saldo ist der Bilanz oder GuV zugeordnet und Aktiva und Passiva stimmen überein.
+- Die Vortragskonten sind ausgeglichen, die Saldenvortragskonten 9000 bis 9009 zusammen; jedes Konto mit Saldo ist der Bilanz oder GuV zugeordnet und Aktiva und Passiva stimmen überein.
 
 Teilmonate, nicht unterstützte Fälle, fehlende Jahreswerte, Monate vor der ersten Haben-Festschreibung und Monate mit dem Vermerk [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) (extern abgerechnet oder ruhend) stehen unter **Offene Punkte** als Hinweis; sie sperren nicht. Monate vor diesem Beginn gelten als extern. Haben bestätigt damit weder eine externe Abrechnung noch deren Buchung. Die Übernahme externer Lohnbuchungen ist [separat geplant](https://github.com/Speicherstadt/haben/issues/2159); Haben meldet nur selbst abgerechneten Lohn.
 
