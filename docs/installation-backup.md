@@ -161,7 +161,7 @@ Auf ein erfolgreiches Backup folgt alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `
 
 `RESTORE_CHECK_SUBSET` (Standard `5%`) und `RESTORE_CHECK_FILES` (Standard 20) wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht an den Dienst `backup` durch.
 
-Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der Datenbank. Von Hand: `docker compose exec backup restore-check.sh` bzw. mit den Quadlets `podman run` wie unten unter Wiederherstellen, mit `restore-check.sh` statt `restore.sh latest` und `/belege` nur lesend. Eine App, die älter ist als das Backup-Image, hat die Tabelle für das Ergebnis noch nicht; dann steht es nur im Protokoll, und der Test-Restore läuft sonntags.
+Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der Datenbank. Von Hand: `docker compose exec backup restore-check.sh` bzw. mit den Quadlets `podman run` wie unten unter Wiederherstellen, mit `restore-check.sh` statt `restore.sh latest` und `/belege` nur lesend. Eine App, die älter ist als das Backup-Image, hat die Tabelle für das Ergebnis noch nicht; dann steht es nur im Protokoll.
 
 ### Wiederherstellen
 
@@ -200,7 +200,7 @@ Auf einem frischen System richtest du Haben zuerst wie oben ein, mit denselben W
 
 ### Auf einen anderen Server umziehen
 
-Ein Umzug ist ein Backup auf dem alten und ein Wiederherstellen auf dem neuen System. Das gilt für den Wechsel des Servers ebenso wie für den Wechsel vom [Hosting der Maintainer](gehostet.md#wechseln) auf den eigenen Server.
+Ein Umzug ist ein Backup auf dem alten und ein Wiederherstellen auf dem neuen System.
 
 1. **Anmeldung mit Passwort zulassen.** Nur wenn sich die Adresse ändert: Ist **Nur mit Passkey anmelden** eingeschaltet, lass auf dem alten System unter **Einstellungen › Sicherheit › Passkeys** mit **Passwort wieder zulassen** die Anmeldung mit Passwort wieder zu. Das gilt je Zugang, auch für die Steuerberatung. Passkeys sind an die Adresse gebunden und gehen an der neuen nicht mehr ([Passkeys und Domain](installation.md#passkeys-und-domain)).
 2. **Prüfwert notieren, App stoppen, letztes Backup.** Unter **Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen** steht der aktuelle Prüfwert. Notiere ihn ganz, mit Nummer. Stoppe danach die App (`docker compose stop app` bzw. `systemctl --user stop haben-app`) und mach ein letztes Backup. Solange die App läuft, holt sie weiter Bankumsätze und Post von ELSTER ab und schreibt wiederkehrende Rechnungen. Das fehlte sonst im Backup.

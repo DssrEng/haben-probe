@@ -174,7 +174,7 @@ Neue Tests des sevDesk-Umzugs nehmen `sevdeskFakeFetch` (`apps/web/src/server/mo
 
 Tests der Skripte aus `apps/web/public`, die in der Konsole eines anderen Programms laufen (`lexware-sicherung.js`, `fastbill-belege.js`, `fastbill-datev.js`), nehmen `fakeBrowser` und `runInConsole` (`apps/web/src/server/modules/archiv/test-browser-skript.ts`): Downloads und Blob-Adressen nachgebaut, Pausen ohne echtes Warten.
 
-Vitest setzt für jeden Lauf `TMPDIR` auf einen eigenen Ordner `haben-test-<PID>-…` und löscht ihn am Ende; was Tests mit `tmpdir()` anlegen, verschwindet mit. Den Ordner eines abgebrochenen Laufs löscht ein späterer Lauf bei seinem Start, wenn der Prozess des abgebrochenen nicht mehr läuft.
+Vitest setzt für jeden Lauf `TMPDIR` auf einen eigenen Ordner `haben-test-<PID>-…` und löscht ihn am Ende; was Tests mit `tmpdir()` anlegen, verschwindet mit. Alle Worker des Laufs teilen sich diesen Ordner: Ein Test, der prüft, dass Code seine Temp-Ordner aufräumt, setzt `TMPDIR` auf einen eigenen Ordner (`vi.stubEnv("TMPDIR", …)`, wie in `packages/elster/src/process-client.test.ts`) und prüft, dass der danach leer ist. Den Ordner eines abgebrochenen Laufs löscht ein späterer Lauf bei seinem Start, wenn der Prozess des abgebrochenen nicht mehr läuft. Die CI legt ihn mit `TMPDIR=/dev/shm` in den Arbeitsspeicher: Die Dateiablage ruft für jede neue Belegdatei `fsync` auf, und auf der Platte wartete das unter der Last der parallelen Worker sekundenlang. Wackeln Tests mit Belegdateien lokal, hilft unter Linux dasselbe; die ganze Suite belegt dort mit 4 Workern bis rund 4 GB Arbeitsspeicher.
 
 Ältere Versionen ließen ihre Temp-Ordner direkt in `$TMPDIR` liegen. Einmalig löschen, wenn gerade kein Testlauf läuft, auch keiner in einem anderen Worktree:
 
@@ -391,7 +391,7 @@ Eine Änderung an einem dieser Pakete ist ein Pull Request an bausteine und dana
 | `packages/dokumente` | Habens Daten → druckfertige Dokumente: Rechnungs-PDF mit Typst und Layouts, Angebot, Auftragsbestätigung, Mahnung, Lohn- und Steuerdokumente; Übersetzung ins EN-16931-Modell |
 | `apps/elster-helfer` | Browser-Erweiterung „Haben für Mein ELSTER“ (TypeScript, Vite) |
 | `apps/firmenportal` | Firmenportal über den Instanzen (#504): Anmeldung per SSO, Links auf die Firmen der Person, ohne Datenbank (Bun, HTML auf dem Server); `deploy/firmenportal`: Compose-Vorlage |
-| `deploy` | Compose, Quadlets, Caddyfile, Startskript, Befehl `haben` im Image (`haben.sh`); `deploy/backup`: Backup-Image (backup.sh, restore.sh); `deploy/instanzen`: Werkzeug für mehrere Instanzen (TypeScript, läuft mit Bun ohne `bun install`, nur `node:`-Module und Bun) |
+| `deploy` | Compose, Quadlets, Caddyfile, Startskript, Befehl `haben` im Image (`haben.sh`); `deploy/backup`: Backup-Image auf dem gemeinsamen Image aus Bausteine, mit Habens Skripten `ablegen`, `einspielen`, `pruefen` und `melden`; `deploy/instanzen`: Werkzeug für mehrere Instanzen (TypeScript, läuft mit Bun ohne `bun install`, nur `node:`-Module und Bun) |
 | `docs`, `mkdocs.yml` | Diese Dokumentation; auf `main` baut `.github/workflows/docs.yml` sie nach `DOKU_URL`, ohne die Variable nach https://haben.app/ |
 
 ## Neues Bankformat
