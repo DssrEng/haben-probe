@@ -180,6 +180,8 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von Hand an Rechnung und Beleg (Postg
     const nochmal = await bank.umsatzEintragen(actor, eintrag);
     expect(nochmal).toEqual(erst);
     expect(await offen(invoice.id)).toBe(13_800);
+    // Ist: Umsatzsteuer nur auf den gezahlten Teil, im Monat der Zahlung (100,00 € × 19/119 = 15,97 €)
+    expect((await vat.computeVatFigures({ year: 2026, month: 10 })).tax81).toBe(1_597);
     expect(await anzahl()).toEqual({ umsaetze: 1, eintraege: 1, zuordnungen: 1 });
     expect((await bank.vonHandVorlage({ kind: "invoice", invoiceId: invoice.id }))?.amount).toBe(13_800);
   });
@@ -236,7 +238,8 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von Hand an Rechnung und Beleg (Postg
     const september = await vat.computeVatFigures({ year: 2026, month: 9 });
     const oktober = await vat.computeVatFigures({ year: 2026, month: 10 });
     expect([september.tax81, oktober.tax81]).toEqual(versteuerung === "ist" ? [0, 3_800] : [3_800, 0]);
-    expect(september.kz66 + oktober.kz66).toBe(1_900);
+    // Vorsteuer im Monat des Belegs, auch bei Ist (§ 15 Abs. 1 Satz 1 Nr. 1 UStG), nicht am Tag der Zahlung
+    expect([september.kz66, oktober.kz66]).toEqual([1_900, 0]);
     // EÜR nach Zu- und Abfluss (§ 11 EStG): am eingetragenen Tag
     const { monthly } = await reports.euerForYear(2026);
     expect([monthly.einnahmen[8], monthly.einnahmen[9], monthly.ausgaben[8], monthly.ausgaben[9]]).toEqual([0, 20_000, 0, 10_000]);
