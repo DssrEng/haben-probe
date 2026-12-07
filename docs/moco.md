@@ -9,7 +9,7 @@ description: >-
 
 Haben übernimmt deine Rechnungen, Angebote und Kontakte aus MOCO, damit du für Rechnungen nur noch Haben nutzt und MOCO kündigen oder nur noch für Projekte und Zeiten behalten kannst. Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei MOCO anders ist. Unter **Archiv › Umzug** wählst du unter **Bisherige Buchhaltung** „MOCO“.
 
-MOCO schreibt Rechnungen, führt aber keine Buchhaltung: Buchungen und Bankumsätze liefert die API nicht, Eingangsrechnungen übernimmt Haben noch nicht ([Schritt 3 bis 5](#schritt-3-bis-5)). Projekte, nicht abrechenbare Zeiten, Leads und Deals, Planung und Spesen kommen nicht mit.
+MOCO schreibt Rechnungen, führt aber keine Buchhaltung: Buchungen und Bankumsätze liefert die API nicht, Eingangsrechnungen übernimmt Haben noch nicht ([Schritt 3 bis 5](#schritt-3-bis-5)). <a id="was-nicht-übernommen-wird"></a>Projekte, nicht abrechenbare Zeiten, Leads und Deals, Planung und Spesen kommen nicht mit.
 
 > [!WARNING]
 > Der Abruf ist gegen die [API-Dokumentation von MOCO](https://everii-group.github.io/mocoapp-api-docs/) gebaut, mit nachgestellten Antworten getestet und einmal gegen ein echtes Konto gelaufen (Dezember 2026). Kündige erst, wenn der Abgleich für jedes Jahr aufgeht.
@@ -25,7 +25,7 @@ MOCO schreibt Rechnungen, führt aber keine Buchhaltung: Buchungen und Bankumsä
 
 ## Schritt 1 und 2
 
-Trag Subdomain und API-Schlüssel ein und klicke **Prüfen und speichern**. **Alles abrufen** holt dann:
+<a id="schritt-1-verbindung-zu-moco"></a><a id="schritt-2-kontakte-rechnungen-und-angebote-abrufen"></a><a id="andere-api-adresse"></a>Trag Subdomain und API-Schlüssel ein und klicke **Prüfen und speichern**. **Alles abrufen** holt dann:
 
 1. **Firmen** als Kontakte: Kunden mit Kundennummer, Lieferanten als Lieferant, dazu Land, E-Mail, Telefon und USt-IdNr.; archivierte kommen archiviert an, deine eigene Firma bleibt draußen. Die **Ansprechpartner** einer Firma kommen mit Name, E-Mail, Telefon und Position als Funktion.
 2. **Rechnungen** ohne Entwürfe, je mit PDF und Zahlungen. Eine Rechnung, deren PDF nicht kommt, bleibt draußen und steht in der Liste der fehlgeschlagenen Belege.
@@ -33,7 +33,7 @@ Trag Subdomain und API-Schlüssel ein und klicke **Prüfen und speichern**. **Al
 
 Bei einigen hundert Rechnungen dauert der erste Abruf eine Viertelstunde.
 
-**Adresse:** MOCO führt die Rechnungsadresse als einen Text, den Haben in Straße, PLZ, Ort und Adresszusatz zerlegt. Steht in der letzten Zeile keine PLZ, etwa weil dort ein anderes Land steht, landet die ganze Adresse im Adresszusatz; prüfe solche Kontakte vor der ersten Rechnung.
+<a id="adresse"></a>**Adresse:** MOCO führt die Rechnungsadresse als einen Text, den Haben in Straße, PLZ, Ort und Adresszusatz zerlegt. Steht in der letzten Zeile keine PLZ, etwa weil dort ein anderes Land steht, landet die ganze Adresse im Adresszusatz; prüfe solche Kontakte vor der ersten Rechnung.
 
 ### Wie MOCO-Rechnungen abgebildet werden
 
@@ -47,7 +47,7 @@ Bei einigen hundert Rechnungen dauert der erste Abruf eine Viertelstunde.
 
 Den Tag des Ausbuchens nennt MOCO nicht. Wurde eine ausgebuchte Rechnung erst nach dem Stichtag zuletzt geändert, war sie vielleicht am Stichtag noch offen: Sie steht dann bei den offenen Posten als „Stand am Stichtag unklar“, und du prüfst in MOCO, wann sie ausgebucht wurde.
 
-**Überzahlte Rechnung:** Tragen die Zahlungen mehr als den Rechnungsbetrag, etwa nach einer doppelten Überweisung, zeigt der Abgleich „Keine überzahlte Rechnung zu prüfen“. Kläre, ob das Geld erstattet oder verrechnet wurde.
+<a id="zahlungen"></a>**Überzahlte Rechnung:** Tragen die Zahlungen mehr als den Rechnungsbetrag, etwa nach einer doppelten Überweisung, zeigt der Abgleich „Keine überzahlte Rechnung zu prüfen“. Kläre, ob das Geld erstattet oder verrechnet wurde.
 
 ### Steuerarten im Abgleich
 

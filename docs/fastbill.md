@@ -23,14 +23,14 @@ Haben übernimmt deinen Bestand aus FastBill über die API. Den Ablauf, der für
 
 ## Schritt 1 und 2
 
-Trag Login-E-Mail, Tarif und API-Schlüssel ein und klicke **Prüfen und speichern**. Stimmt der Tarif nicht, wartet der Abruf zu kurz oder unnötig lange. **Alles abrufen** holt dann:
+<a id="schritt-1-verbindung-zu-fastbill"></a><a id="schritt-2-kontakte-rechnungen-und-belege-abrufen"></a><a id="andere-api-adresse"></a>Trag Login-E-Mail, Tarif und API-Schlüssel ein und klicke **Prüfen und speichern**. Stimmt der Tarif nicht, wartet der Abruf zu kurz oder unnötig lange. **Alles abrufen** holt dann:
 
 1. **Kunden** als Kontakte mit der Rolle Kunde, siehe [Kunden](#kunden). Lieferanten führt FastBill nicht als Kontakte; sie stehen in den Ausgaben nur als Name.
 2. **Rechnungen, Gutschriften und stornierte Rechnungen**, dazu die **Ausgaben** und die **Einnahmen**, die du in FastBill unter „Einnahmen“ erfasst hast, etwa die Gutschrift einer Plattform. Gibt der Tarif die Einnahmen nicht frei, läuft der Abruf mit den übrigen weiter und nennt den Fehler.
 3. **Dateien:** je Rechnung und Gutschrift das PDF, je Ausgabe und Einnahme den hochgeladenen Beleg. Manche gibt FastBill nur im Browser heraus, siehe [unten](#belege-die-fastbill-nur-im-browser-herausgibt).
 4. **[Wiederkehrende Rechnungen](#wiederkehrende-rechnungen)** und **[Angebote](#angebote)**.
 
-**Stundengrenze:** Ist die Grenze deines Tarifs erreicht, wartet der Abruf und zeigt, bis wann. Unter „Verbindung zu FastBill“ steht, wie viele Anfragen in der letzten Stunde frei sind. Andere Programme mit demselben Schlüssel zählen bei FastBill mit, in Haben aber nicht. Artikel und offene Zeiten zählen auf dieselbe Grenze.
+<a id="dauer-und-stundengrenze"></a>**Stundengrenze:** Ist die Grenze deines Tarifs erreicht, wartet der Abruf und zeigt, bis wann. Unter „Verbindung zu FastBill“ steht, wie viele Anfragen in der letzten Stunde frei sind. Andere Programme mit demselben Schlüssel zählen bei FastBill mit, in Haben aber nicht. Artikel und offene Zeiten zählen auf dieselbe Grenze.
 
 ### Kunden
 
@@ -66,7 +66,7 @@ Solange Einträge warten, zeigt der Abgleich den offenen Punkt „Kein Beleg aus
 
 Eine Gutschrift gilt nur als Storno, wenn sie eine stornierte Rechnung voll aufhebt. Ist eine Rechnung storniert, aber hebt keine Gutschrift sie voll auf, übernimmt Haben sie mit vollem Betrag als „teilstorniert“, und der Abgleich zeigt „Keine Rechnung mit Teilstorno zu prüfen“: Gleiche sie mit FastBill ab.
 
-**Zahlungen:** Die Einzelzahlungen einer Rechnung kommen mit. Ausgaben nennen nur ein Zahlungsdatum und gelten an diesem Tag als voll bezahlt. Wie Zahlungen im Abgleich zählen, steht unter [Umsatzsteuer je Monat](umzug.md#umsatzsteuer-je-monat).
+<a id="zahlungen"></a>**Zahlungen:** Die Einzelzahlungen einer Rechnung kommen mit. Ausgaben nennen nur ein Zahlungsdatum und gelten an diesem Tag als voll bezahlt. Wie Zahlungen im Abgleich zählen, steht unter [Umsatzsteuer je Monat](umzug.md#umsatzsteuer-je-monat).
 
 ### Steuerarten im Abgleich
 
@@ -112,7 +112,7 @@ Der Ablauf steht unter [Offene Zeiten](umzug.md#offene-zeiten-fastbill-und-moco)
 - Zeiten zu Projekten in anderer Währung oder zu einem Kunden, der in Haben fehlt, archiviert oder kein Kunde ist,
 - Laufzeit, Kostenstelle, Projektnummer und Steuersatz des Projekts; Projekte gibt es in Haben nicht.
 
-Die Projektverwaltung und die Dokumentenablage von FastBill übernimmt Haben nicht.
+<a id="grenzen-des-aktuellen-imports"></a>Die Projektverwaltung und die Dokumentenablage von FastBill übernimmt Haben nicht.
 
 ## Schritt 3 bis 5
 

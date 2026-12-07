@@ -27,12 +27,12 @@ Die Datei heißt `Accountable_<Vorname>_<Nachname>_skr03_<Datum>_<Zufall>.zip`; 
 
 ## Schritt 2: Export hochladen und übernehmen
 
-Wähle eine oder mehrere Exportdateien und klicke **Hochladen und übernehmen**. Der Fortschritt zeigt gefundene Belege, übernommene und angekommene Dateien; fehlende Belege und private Zeilen stehen als Hinweis am Lauf. Ein Jahr wird nur einmal übernommen: Liegt dafür schon ein Buchungsstapel im Archiv, bricht der Lauf ab. Dieselbe ZIP noch einmal übernimmt nur, was fehlt.
+<a id="was-in-der-datei-steckt"></a><a id="was-übernommen-wird"></a><a id="belegverknüpfung-außerhalb-des-imports"></a>Wähle eine oder mehrere Exportdateien und klicke **Hochladen und übernehmen**. Der Fortschritt zeigt gefundene Belege, übernommene und angekommene Dateien; fehlende Belege und private Zeilen stehen als Hinweis am Lauf. Ein Jahr wird nur einmal übernommen: Liegt dafür schon ein Buchungsstapel im Archiv, bricht der Lauf ab. Dieselbe ZIP noch einmal übernimmt nur, was fehlt.
 
 - **Belege:** Aus jeder Ausgabe im Stapel wird ein Archivbeleg mit Datum, Brutto, Steuer, Lieferant (aus dem Buchungstext) und Datei. Ohne BU-Schlüssel gilt der Betrag als steuerfrei gebucht.
 - **Keine Belege in Haben:** Accountable bucht zahlungsbasiert; die Belege sind dort bezahlt und die Vorsteuer angemeldet. Was am Stichtag noch offen war, übernimmst du in [Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen).
 - **Private Zeilen** (SKR03 1800 bis 1899 und 1360, SKR04 2100 bis 2199 und 1460) zählt der Import, legt dafür aber nichts an; dazu gehören auch Privatanteile, etwa am Arbeitszimmer.
-- **Belegnummern:** Accountable vergibt für Ausgaben keine; im Archiv stehen sie unter `TTMMJJJJ_Cent`, etwa `04112026_3841` für 38,41 €. Vergleiche deshalb Summen je Jahr und Umsatzsteuer je Monat statt Einzelposten.
+- <a id="belegnummern-sind-synthetisch"></a>**Belegnummern:** Accountable vergibt für Ausgaben keine; im Archiv stehen sie unter `TTMMJJJJ_Cent`, etwa `04112026_3841` für 38,41 €. Vergleiche deshalb Summen je Jahr und Umsatzsteuer je Monat statt Einzelposten.
 - **Buchung ohne Beleg:** Eine Buchung ohne Einzelbeleg steht als „Ohne Beleg“ im Archiv und lässt sich in der Belegansicht bestätigen ([Dateistand](umzug.md#dateistand)). Hat sie einen Beleg, dessen Datei im Export fehlt, oder meldet `Daten.xlsx` „Dokument Vorhanden“, geht das nicht: Dann gibt es einen Beleg, er hängt an einer anderen Zeile.
 
 ### Kategorie und Zahlungsstatus
@@ -60,7 +60,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 > Belege mit Code 4288 stehen in der Anlage EÜR unter „Miete/Pacht für Geschäftsräume und betrieblich genutzte Grundstücke“. Abziehbar ist das Arbeitszimmer nur als Mittelpunkt deiner Arbeit ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)), sonst gilt die [Tagespauschale](pauschalen.md#homeoffice-tagespauschale); Haben prüft das nicht. Prüfe diese Belege und den Abzug in der EÜR.
 
 > [!WARNING]
-> **Rechnungen mit mehreren Buchungscodes:** Verteilt Accountable eine Rechnung auf mehrere Konten, kommt sie als mehrere Zeilen ohne gemeinsame Nummer; Haben fasst sie nicht zusammen. Prüfe Zeilen mit gleichem Lieferanten und Datum, sonst fehlen Teile in Aufwand und Vorsteuer. Wer einen eigenen Exportadapter nutzt, kann sie dort zusammenfassen und über den [Belegimport](belegimport.md) übernehmen.
+> <a id="rechnungen-mit-mehreren-buchungscodes"></a>**Rechnungen mit mehreren Buchungscodes:** Verteilt Accountable eine Rechnung auf mehrere Konten, kommt sie als mehrere Zeilen ohne gemeinsame Nummer; Haben fasst sie nicht zusammen. Prüfe Zeilen mit gleichem Lieferanten und Datum, sonst fehlen Teile in Aufwand und Vorsteuer. Wer einen eigenen Exportadapter nutzt, kann sie dort zusammenfassen und über den [Belegimport](belegimport.md) übernehmen.
 
 ## Was nicht übernommen wird
 
@@ -70,7 +70,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 | Steuererklärungen | Accountable bzw. das Finanzamt, als PDF ablegen |
 | Ausgangsrechnungen: Der Stapel enthält keine Positionen, der Import zählt und meldet sie nur | in Haben neu schreiben oder über die Eröffnungsbuchung führen |
 | Kontakte | [CSV-Import](csv-import.md#kontakte) oder von Hand |
-| Bankumsätze | Kontoauszüge oder Abruf ([Bank](bank.md)); Wechselst du die Quelle eines Kontos, achte auf [Dubletten](bank.md#dubletten) |
+| <a id="bankumsätze-kommen-aus-den-kontoauszügen"></a>Bankumsätze | Kontoauszüge oder Abruf ([Bank](bank.md)); Wechselst du die Quelle eines Kontos, achte auf [Dubletten](bank.md#dubletten) |
 | Übermittelte Voranmeldungen | Protokolle ablegen |
 | Anlagenverzeichnis (`Abschreibungstabelle.xlsx` wird nur archiviert) | [Anlagen übernehmen](anlagen.md) |
 
