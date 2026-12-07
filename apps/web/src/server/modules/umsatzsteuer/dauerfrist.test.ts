@@ -54,13 +54,14 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
     };
   };
 
-  /** Erste Buchung: Beginn der Tätigkeit */
-  async function startAt(date: string) {
+  /** Erste Buchung: Beginn der Tätigkeit, eine Einlage auf die Bank */
+  async function startAt(date: string, kontenrahmen: "SKR03" | "SKR04" = "SKR03") {
+    const [bank, einlage] = kontenrahmen === "SKR03" ? ["1200", "1890"] : ["1800", "2180"];
     // Festgeschrieben in derselben Transaktion, wie über das Hauptbuch
     await sql.begin(async (tx) => {
       const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
-        values (${date}, 'Start', 'manuell', gen_random_uuid(), 'SKR03') returning id`;
-      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, '1200', 100, 0), (${e!.id}, '1890', 0, 100)`;
+        values (${date}, 'Start', 'manuell', gen_random_uuid(), ${kontenrahmen}) returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, ${bank}, 100, 0), (${e!.id}, ${einlage}, 0, 100)`;
       await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
     });
   }
@@ -182,6 +183,44 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
     // Kein Abzug in Kz 39
     expect((await vat.computedValues({ year: 2026, month: 44 })).kz39).toBe(0);
   }, 30_000);
+
+  // § 47 Abs. 1 UStDV: Sondervorauszahlung, sobald im Jahr monatlich abzugeben ist; Termin nach § 48 Abs. 1 Satz 1 UStDV
+  // der des ersten monatlichen Zeitraums, angerechnet im letzten Zeitraum des Jahres (§ 48 Abs. 4 UStDV)
+  for (const [kontenrahmen, versteuerung] of [
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const) {
+    it(`vierteljährlich, ab April monatlich: Sondervorauszahlung anmelden, Frist zum April, Kz 39 im Dezember (${kontenrahmen}, ${versteuerung}, #2648)`, async () => {
+      await setCompany(kontenrahmen, versteuerung);
+      await startAt("2025-01-02", kontenrahmen);
+      // Verlängerung seit 2025 bei vierteljährlicher Abgabe; 2026 legt das Finanzamt ab April die monatliche fest
+      await dauerfrist.saveDauerfrist(actor, { year: 2025, active: true, sondervorauszahlung: null });
+      await zeitraum.saveFrequency(actor, { year: 2025, fromMonth: 1, frequency: "vierteljaehrlich" });
+      await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 4, frequency: "monatlich" });
+
+      const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), "BY");
+      // Der 10.05.2026 ist ein Sonntag
+      expect(overview).toMatchObject({ frequency: "monatlich", termin: { zeitraum: { year: 2026, month: 4 }, datum: "2026-05-11" } });
+      const offen = (await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026");
+      expect(offen).toMatchObject({ datum: "2026-05-11", status: "offen", link: "/umsatzsteuer/2026-04" });
+      expect(offen?.detail).toContain("April 2026");
+
+      const sent = await dauerfrist.submitDauerfrist(actor, liveClient(), {
+        kind: "send",
+        year: 2026,
+        sondervorauszahlung: 120_000,
+        berichtigt: false,
+        pin: "1234",
+        herstellerId: "12345",
+      });
+      expect(sent.ok, sent.message).toBe(true);
+      expect((await dauerfrist.loadDauerfrist()).find((s) => s.year === 2026)).toEqual({ year: 2026, active: true, sondervorauszahlung: 120_000 });
+      expect((await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026")?.status).toBe("erledigt");
+
+      expect((await vat.computedValues({ year: 2026, month: 11 })).kz39).toBe(0);
+      expect(await vat.saveDraft(actor, { year: 2026, month: 12 }, { mode: "berechnet" })).toMatchObject({ kz39: 120_000, kz83: -120_000 });
+    }, 30_000);
+  }
 
   it("befreit: kein Antrag", async () => {
     await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "keine" });

@@ -1,5 +1,60 @@
 import { describe, expect, it } from "vitest";
-import { dauerfristActive, sondervorauszahlung, sondervorauszahlungFor, type DauerfristSetting } from "./dauerfrist.ts";
+import {
+  dauerfristActive,
+  dauerfristFrequency,
+  sondervorauszahlung,
+  sondervorauszahlungFor,
+  sondervorauszahlungTermin,
+  type DauerfristSetting,
+} from "./dauerfrist.ts";
+import type { VatFrequency } from "./voranmeldungszeitraum.ts";
+
+/** Einstellungen eines Jahres aus „ab Monat: Abgabe“ */
+const jahr = (year: number, ...ab: [number, VatFrequency][]) => ab.map(([fromMonth, frequency]) => ({ year, fromMonth, frequency }));
+
+describe("Abgabeart des Jahres für die Dauerfristverlängerung (#2648)", () => {
+  // § 47 Abs. 1 UStDV: Wer die Voranmeldungen monatlich zu übermitteln hat, bekommt die Verlängerung nur mit
+  // Sondervorauszahlung auf die Steuer des Kalenderjahres; ein ganzes Jahr monatlich verlangt die Vorschrift nicht.
+  it("monatlich, sobald ein Zeitraum des Jahres monatlich ist", () => {
+    expect(dauerfristFrequency(jahr(2025, [1, "monatlich"]), 2025)).toBe("monatlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "vierteljaehrlich"], [4, "monatlich"]), 2025)).toBe("monatlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "monatlich"], [7, "vierteljaehrlich"]), 2025)).toBe("monatlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "keine"], [10, "monatlich"]), 2025)).toBe("monatlich");
+  });
+  it("nur Quartale: vierteljährlich, ohne Sondervorauszahlung", () => {
+    expect(dauerfristFrequency(jahr(2025, [1, "vierteljaehrlich"]), 2025)).toBe("vierteljaehrlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "keine"], [7, "vierteljaehrlich"]), 2025)).toBe("vierteljaehrlich");
+    // Ab April 2025 monatlich, ab 2026 wieder vierteljährlich: 2026 ohne Sondervorauszahlung
+    expect(dauerfristFrequency([...jahr(2025, [1, "vierteljaehrlich"], [4, "monatlich"]), ...jahr(2026, [1, "vierteljaehrlich"])], 2026)).toBe(
+      "vierteljaehrlich",
+    );
+  });
+  it("befreit das ganze Jahr: keine", () => {
+    expect(dauerfristFrequency(jahr(2025, [1, "keine"]), 2025)).toBe("keine");
+  });
+  it("ohne Einstellung monatlich, wie überall in Haben", () => {
+    expect(dauerfristFrequency([], 2025)).toBe("monatlich");
+  });
+});
+
+describe("Termin der Sondervorauszahlung (#2648)", () => {
+  // § 48 Abs. 1 Satz 1 und Abs. 2 UStDV: zum gesetzlichen Termin der ersten Voranmeldung, für die die Verlängerung
+  // mit Sondervorauszahlung gilt, also des ersten monatlichen Zeitraums, ohne die Verlängerung
+  it("ganz monatlich: der 10. Februar, Termin der Voranmeldung für Januar", () => {
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "monatlich"]), 2025, null)).toEqual({ zeitraum: { year: 2025, month: 1 }, datum: "2025-02-10" });
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "monatlich"], [7, "vierteljaehrlich"]), 2025, null)?.datum).toBe("2025-02-10");
+  });
+  it("vierteljährlich, ab April monatlich: Termin der Voranmeldung für April; der 10.05.2025 ist ein Samstag", () => {
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "vierteljaehrlich"], [4, "monatlich"]), 2025, "BY")).toEqual({
+      zeitraum: { year: 2025, month: 4 },
+      datum: "2025-05-12",
+    });
+  });
+  it("ohne monatlichen Zeitraum keiner", () => {
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "vierteljaehrlich"]), 2025, null)).toBeNull();
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "keine"]), 2025, null)).toBeNull();
+  });
+});
 
 describe("sondervorauszahlung (§ 47 UStDV)", () => {
   it("ein Elftel der Vorauszahlungen des Vorjahres, zuzüglich der angerechneten Sondervorauszahlung", () => {

@@ -1,10 +1,40 @@
 import type { Cents } from "./money.ts";
+import { dueDate, isQuarter, type VatPeriod } from "./period.ts";
+import type { Bundesland } from "./steuernummer.ts";
+import { filingPeriodsOfYear, type VatFrequency, type VatFrequencySetting } from "./voranmeldungszeitraum.ts";
 
 /*
  * Dauerfristverlängerung (§ 46–48 UStDV): Voranmeldung und Vorauszahlung einen Monat später. Wer monatlich abgibt,
  * meldet dafür jedes Jahr eine Sondervorauszahlung an und zahlt sie; angerechnet wird sie in der letzten Voranmeldung des
  * Jahres (Kz 39). Wer vierteljährlich abgibt, beantragt die Verlängerung ohne Sondervorauszahlung.
  */
+
+/**
+ * Abgabeart des Jahres für die Dauerfristverlängerung: monatlich, sobald einer seiner Zeiträume monatlich ist, auch bei
+ * einem Wechsel im Jahr (#2648). Wer monatlich abzugeben hat, bekommt die Verlängerung nur mit einer Sondervorauszahlung
+ * auf die Steuer des Kalenderjahres (§ 47 Abs. 1 UStDV), ein ganzes Jahr verlangt die Vorschrift nicht; angerechnet wird
+ * sie im letzten Zeitraum mit Verlängerung, auch einem Quartal (§ 48 Abs. 4 UStDV). Sonst vierteljährlich, wenn ein
+ * Zeitraum vierteljährlich ist, und ganz befreit keine.
+ */
+export function dauerfristFrequency(settings: readonly VatFrequencySetting[], year: number): VatFrequency {
+  const periods = filingPeriodsOfYear(settings, year);
+  if (periods.some((period) => !isQuarter(period))) return "monatlich";
+  return periods.length > 0 ? "vierteljaehrlich" : "keine";
+}
+
+/**
+ * Termin der Sondervorauszahlung: der gesetzliche Termin der Voranmeldung für den ersten monatlichen Zeitraum des Jahres,
+ * ohne die Verlängerung (§ 48 Abs. 1 Satz 1 und Abs. 2 UStDV); ganz monatlich der 10. Februar, bei „ab April monatlich“
+ * der 10. Mai, verschoben auf den nächsten Werktag (§ 108 Abs. 3 AO). null ohne monatlichen Zeitraum.
+ */
+export function sondervorauszahlungTermin(
+  settings: readonly VatFrequencySetting[],
+  year: number,
+  bundesland: Bundesland | null,
+): { zeitraum: VatPeriod; datum: string } | null {
+  const zeitraum = filingPeriodsOfYear(settings, year).find((period) => !isQuarter(period));
+  return zeitraum ? { zeitraum, datum: dueDate(zeitraum, bundesland) } : null;
+}
 
 /** Stand je Jahr: besteht die Verlängerung, und welche Sondervorauszahlung ist für das Jahr angemeldet? */
 export interface DauerfristSetting {
