@@ -94,7 +94,7 @@ Der Entwurf geht über den Auszahlungsanspruch des Monats, zu 0 % mit Reverse Ch
 
 ## Verbindungen über die API
 
-PayPal, Stripe und eBay ruft Haben über deren Schnittstelle ab. Verbunden wird auf der Seite **Bank** mit **Konto verbinden › Zahlungsdienstleister hinzufügen**: Die Wahl des Anbieters führt direkt zur Einrichtung, die zuerst nach dem Weg fragt. **Über die API** führt durch die Schritte:
+PayPal, Stripe und eBay ruft Haben über deren Schnittstelle ab. Verbunden wird auf der Seite **Bank** mit **Konto verbinden › Zahlungsdienstleister hinzufügen**; **Über die API** führt durch die Schritte:
 
 1. **Zugang:** eintragen, was der Anbieter braucht (steht in seinem Abschnitt unten), und **Zugang prüfen**. Haben zeigt die Kennung des Kontos beim Anbieter; ist es schon verbunden, nennt Haben die Verbindung und geht nicht weiter.
 2. **Name und Zeitraum:** einen **Namen** vergeben, etwa „Shop DE“, dazu **Konto in Haben**, **Abruf ab** und **Automatischer Abruf** (stündlich, täglich oder wöchentlich). **Speichern und abrufen** legt die Verbindung an.

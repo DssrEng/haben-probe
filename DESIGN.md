@@ -302,7 +302,7 @@ Rot (`danger`) sind Löschen, Stornieren, Entfernen, Widerrufen, Trennen, endgü
 
 Fragt ein Dialog, welcher Weg (Bankseite: „Wie verbinden?“), stehen die Möglichkeiten als Optionsfelder in einer `choice-group`, je mit einem Satz, wann sie passt, als `field-hint`, und „Weiter“ als Hauptaktion. Vorgewählt ist die erste, die geht. Was auf der Installation nicht eingerichtet ist oder gerade nicht geht, steht ausgegraut da, nicht versteckt, damit klar bleibt, was es gibt; der Grund steht darunter und hängt per `aria-describedby` am Optionsfeld. Für den Grund gilt dasselbe wie bei gesperrten Knöpfen: fehlt etwas außerhalb, verlinkt er dorthin (Einstellungen › Bank, Anleitung); wartet ein anderer Vorgang, nennt er ihn ohne Link.
 
-Ist die Wahl eine Liste, die lang ist oder wächst (Bankseite: „Zahlungsdienstleister hinzufügen“), ist der Dialog eine `Combobox` (siehe Felder), in der sich suchen lässt: Unter jedem Treffer steht der Satz mit seinem Weg und den bestehenden Konten als Beschreibung, nicht als Teil des Namens. Die Wahl übernimmt und führt direkt weiter; ein „Weiter“ dahinter hätte nichts mehr zu bestätigen.
+Ist die Wahl eine Liste, die lang ist oder wächst (Bankseite: „Zahlungsdienstleister hinzufügen“), ist der Dialog eine `Combobox` (siehe Felder), in der sich suchen lässt: Unter jedem Treffer steht der Satz mit seinem Weg und den bestehenden Konten bzw. Verbindungen als Beschreibung, nicht als Teil des Namens. Die Wahl übernimmt und führt direkt weiter; ein „Weiter“ dahinter hätte nichts mehr zu bestätigen.
 
 ### Einrichtung in Schritten
 
