@@ -94,8 +94,7 @@ export function wahlPruefen(z: Pick<Zustimmung, "status" | "validUntil" | "relea
   // Sonst nähme eine abgelaufene Zustimmung FinTS und anderen Zustimmungen die Konten ab und könnte sie selbst nicht abrufen.
   // Der Status bleibt: Eine offene Wahl ersetzt dann das neue Verbinden derselben Bank, eine aktive markiert der nächste Abruf
   if (abgelaufen(z.validUntil)) throw new BankError(ABGELAUFEN);
-  if (z.releasedAccounts.length === 0)
-    throw new BankError("Welche Konten diese Zustimmung freigibt, weiß Haben erst nach „Neu anmelden“ bei der Bank.");
+  if (z.releasedAccounts.length === 0) throw new BankError("Welche Konten diese Zustimmung freigibt, weiß Haben erst nach „Neu anmelden“ bei der Bank.");
 }
 
 /** Für „Konten wählen“: Bank und die freigegebenen Konten einer Zustimmung */
