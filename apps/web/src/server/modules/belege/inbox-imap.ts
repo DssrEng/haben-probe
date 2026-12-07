@@ -110,13 +110,27 @@ const toHead = (message: FetchMessageObject): MailHead => ({
 });
 
 /**
+ * Je angefragter Mail eine Zeile. Ein Server darf während des FETCH ungefragte Zeilen schicken, etwa wenn eine Mail anderswo
+ * gelesen wird, und die Antwort zu einer Mail auf mehrere Zeilen verteilen (RFC 9051, 7.4.2); `fetchAll` reicht alle durch,
+ * nur `fetchOne` filtert sie (imapflow #426). Wie dort zählt jede Zeile einer angefragten Mail.
+ */
+function requestedRows(rows: FetchMessageObject[], uids: number[]): FetchMessageObject[] {
+  const requested = new Set(uids);
+  const merged = new Map<number, FetchMessageObject>();
+  for (const row of rows) {
+    if (requested.has(row.uid)) merged.set(row.uid, { ...merged.get(row.uid), ...row });
+  }
+  return [...merged.values()];
+}
+
+/**
  * Umschlag und Struktur eines Blocks in einem FETCH. Scheitert er, etwa weil der Server die Struktur einer kaputten Mail nicht
  * liefert, fragt der Abruf jede Mail einzeln; eine Mail ohne lesbare Struktur gilt wie bisher nur nach ihrem Umschlag, damit sie
  * nicht jeden weiteren Abruf aufhält.
  */
 async function envelopeBatch(client: ImapFlow, uids: number[]): Promise<MailHead[]> {
   try {
-    return (await client.fetchAll(uids, { envelope: true, bodyStructure: true }, { uid: true })).map(toHead);
+    return requestedRows(await client.fetchAll(uids, { envelope: true, bodyStructure: true }, { uid: true }), uids).map(toHead);
   } catch (error) {
     console.warn("Postfach für Belege: Struktur im Block nicht lesbar, jede Mail einzeln", error);
   }
