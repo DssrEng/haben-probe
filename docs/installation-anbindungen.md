@@ -225,6 +225,11 @@ Haben prüft den Schlüssel bei Vivid und speichert ihn verschlüsselt. Der Serv
 
 Optional. Über FinTS (früher HBCI) holt Haben die Umsätze direkt bei der Bank, ohne Enable Banking und ohne Vertrag mit einem Dienst dazwischen. Die meisten Sparkassen, Volks- und Raiffeisenbanken und viele Direktbanken bieten FinTS mit PIN/TAN an, Neobanken meist nicht; dort bleiben Enable Banking oder der Dateiimport. Beide Wege gehen nebeneinander, ein Konto ruft Haben aber nur über einen ab.
 
+> [!WARNING]
+> **Haben für andere betreiben, etwa als Hoster oder IT-Dienstleister: FinTS abschalten.** Deine Kunden geben dabei PIN und TAN auf deinem Server ein, und Haben ruft damit ihre Konten ab. Das ist ein Kontoinformationsdienst, für den du bei der BaFin registriert sein musst ([§ 34 ZAG](https://www.gesetze-im-internet.de/zag_2018/__34.html)); ohne Registrierung ist er strafbar ([§ 63 ZAG](https://www.gesetze-im-internet.de/zag_2018/__63.html)). Ausgenommen ist nur Software, die auf Rechnern des Kontoinhabers selbst läuft ([Merkblatt ZAG der BaFin, B.VII](https://www.bafin.de/SharedDocs/Veroeffentlichungen/DE/Merkblatt/mb_111222_zag.html)). Wer Haben für die eigene Firma betreibt, auch auf einem gemieteten Server, ist nicht betroffen.
+>
+> Zum Abschalten `FINTS_PRODUKT_ID` leer lassen und die Nummer im Image ausblenden, in Compose unter `volumes` mit `- /dev/null:/app/fints-produkt-id:ro`. Enable Banking mit eigenem Vertrag des Kunden und der Dateiimport bleiben: Dort kommen PIN und TAN nicht auf deinen Server.
+
 ### Registrierungsnummer
 
 FinTS-Zugang gibt es nur für Software, die bei der Deutschen Kreditwirtschaft (DK) registriert ist. Das offizielle Image von Docker Hub und GHCR bringt die Registrierungsnummer des Projekts mit, du trägst nichts ein. Images bis Version 0.17.0 haben sie noch nicht; dort bleibt FinTS bis zum Update aus. **Beantrage dafür keine eigene Registrierung:** Die DK registriert das Produkt, nicht die Installation, und will von Betreibern eines unveränderten Haben keine Anträge ([Klarstellung der DK in #2423](https://github.com/Speicherstadt/haben/issues/2423)).
