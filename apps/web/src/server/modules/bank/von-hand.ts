@@ -153,8 +153,13 @@ export async function umsatzStornieren(actor: string, transactionId: string): Pr
     if (neutralized) throw new BankError("Der Umsatz ist verrechnet. Erst die Verrechnung aufheben.");
     if (open !== transaction.amount) throw new BankError("Der Umsatz ist ganz oder teilweise zugeordnet. Erst die Zuordnung aufheben.");
     if (privat) throw new BankError("Der Umsatz ist als privat gekennzeichnet. Erst die Kennzeichnung aufheben.");
-    // Nur sperren: Ein Storno berichtigt einen alten Eintrag, auch wenn das Konto inzwischen eine andere Quelle hat
-    await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.id, transaction.bankAccountId)).for("update");
+    // Ohne Prüfung der Quelle: Ein Storno berichtigt einen alten Eintrag, auch wenn das Konto inzwischen eine andere Quelle hat
+    const [konto] = await tx
+      .select({ excludedAt: schema.bankAccounts.excludedAt })
+      .from(schema.bankAccounts)
+      .where(eq(schema.bankAccounts.id, transaction.bankAccountId))
+      .for("update");
+    if (!konto || konto.excludedAt) throw new BankError("Das Konto ist ausgeschlossen oder nicht mehr vorhanden.");
     const id = crypto.randomUUID();
     const gegenzeile = await umsatzAnlegen(tx, id, transaction.bankAccountId, {
       bookingDate: transaction.bookingDate,

@@ -93,6 +93,14 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand, Grenzen (Postgres, #1867)"
     expect(await sql`select id from bank_transactions`).toHaveLength(0);
   });
 
+  it("lehnt das Storno auf einem ausgeschlossenen Konto mit einer Meldung für die Person ab", async () => {
+    const { transactionId } = await bank.umsatzEintragen(actor, eintrag());
+    // Ein Umsatz von Hand ohne Zuordnung hindert das Ausschließen nicht
+    await bank.excludeAccount(actor, kontoId);
+    await expect(bank.umsatzStornieren(actor, transactionId)).rejects.toThrow(/ausgeschlossen/);
+    expect(await sql`select id from bank_manual_entries where reverses_id is not null`).toHaveLength(0);
+  });
+
   it("storniert einen als privat gekennzeichneten Umsatz erst nach dem Aufheben der Kennzeichnung", async () => {
     await bank.updateAccount(actor, { id: kontoId, name: "Privatkonto", purpose: "privat" });
     const { transactionId } = await bank.umsatzEintragen(actor, eintrag({ amount: -1_032_00, counterpartyName: "Finanzamt Bremen" }));
