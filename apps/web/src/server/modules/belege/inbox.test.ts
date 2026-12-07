@@ -511,6 +511,20 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
     expect((await inbox.inboxSummary()).settings).toMatchObject({ lastRejected: 2 });
   });
 
+  it("holt je Lauf höchstens 50 Mails mit möglichem Beleg; die übrigen bleiben ungelesen für den nächsten Lauf", async () => {
+    await inbox.saveInboxSettings(actor, settings);
+    await deliver(
+      ...Array.from({ length: 51 }, (_, i) => ({
+        subject: `RE-${i}`,
+        messageId: `<re${i}@funknetz.example>`,
+        attachments: [{ filename: `re${i}.pdf`, content: pdf(`re${i}`) }],
+      })),
+    );
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ messages: 50, documents: 50 });
+    expect([...box.values()].filter((m) => !m.seen)).toHaveLength(1);
+    expect(await inbox.fetchInbox(actor)).toMatchObject({ messages: 1, documents: 1 });
+  });
+
   it("zählt Mails nicht freigegebener Absender nicht gegen die Obergrenze je Abruf", async () => {
     await inbox.saveInboxSettings(actor, { ...settings, allowedSenders: ["funknetz.example"] });
     const fremd = Array.from({ length: 60 }, (_, i) => ({ from: "x@fremd.example", subject: `Fremd ${i}`, messageId: `<f${i}@fremd.example>`, text: "Hallo" }));

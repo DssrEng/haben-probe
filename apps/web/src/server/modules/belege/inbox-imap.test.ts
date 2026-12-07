@@ -9,6 +9,8 @@ const state = {
   gone: new Set<number>(),
   /** Mails, deren Struktur der Server nicht liefert (FETCH mit BODYSTRUCTURE scheitert) */
   broken: new Set<number>(),
+  /** Weitere FETCH-Zeilen in der Antwort: ungefragte (RFC 9051, 7.4) oder der Rest einer auf mehrere Zeilen verteilten Antwort */
+  extra: [] as object[],
   head: (_uid: number): object => ({}),
 };
 
@@ -28,7 +30,7 @@ vi.mock("imapflow", () => ({
     async fetchAll(uids: number[], query: Record<string, boolean>, options: { uid?: boolean }) {
       state.calls.push(`fetchAll ${uids[0]}-${uids.at(-1)} ${Object.keys(query).join(",")}${options.uid ? " uid" : ""}`);
       if (query.bodyStructure && uids.some((uid) => state.broken.has(uid))) throw new Error("Command failed: NO [SERVERBUG]");
-      return uids.filter((uid) => !state.gone.has(uid)).map((uid) => ({ uid, ...state.head(uid) }));
+      return [...uids.filter((uid) => !state.gone.has(uid)).map((uid) => ({ uid, ...state.head(uid) })), ...state.extra];
     }
     async fetchOne(uid: string, query: Record<string, boolean>) {
       state.calls.push(`fetchOne ${uid} ${Object.keys(query).join(",")}`);
@@ -132,6 +134,12 @@ describe("mayCarryReceipt: kann die Mail laut BODYSTRUCTURE einen Beleg enthalte
     ["PDF inline", mixed(text, { type: "application/pdf", disposition: "inline" }), true],
     ["PDF in multipart/related, ohne Content-ID", { type: "multipart/related", childNodes: [html, { type: "application/pdf" }] }, true],
     ["Foto als Anhang", mixed(text, { type: "image/jpeg", disposition: "attachment" }), true],
+    ["Foto ohne Content-Disposition", mixed(text, { type: "image/jpeg", parameters: { name: "beleg.jpg" } }), true],
+    [
+      "Bild mit Content-ID in multipart/related, ohne Disposition",
+      { type: "multipart/related", childNodes: [html, { type: "image/gif", id: "<bild@absender.example>" }] },
+      false,
+    ],
     ["HEIC vom Handy", mixed(text, { type: "image/heic", disposition: "attachment" }), true],
     ["E-Rechnung als XML", mixed(text, { type: "application/xml", disposition: "attachment" }), true],
     ["Typ unbekannt (octet-stream)", mixed(text, { type: "application/octet-stream", parameters: { name: "Rechnung" } }), true],
@@ -157,6 +165,7 @@ describe("envelopes: Absender und Struktur blockweise", () => {
     state.calls = [];
     state.gone = new Set();
     state.broken = new Set();
+    state.extra = [];
   });
 
   const read = async (uids: number[]) => {
@@ -178,6 +187,24 @@ describe("envelopes: Absender und Struktur blockweise", () => {
       "fetchAll 1-200 envelope,bodyStructure uid",
       "fetchAll 201-400 envelope,bodyStructure uid",
       "fetchAll 401-450 envelope,bodyStructure uid",
+    ]);
+  });
+
+  it("nimmt nur angefragte Mails, je eine, auch wenn der Server ungefragte oder verteilte FETCH-Zeilen schickt", async () => {
+    const seen = { flags: new Set(["\\Seen"]) };
+    // Mail 1 kommt in zwei Zeilen: Umschlag, dann Struktur
+    state.head = (uid) => ({
+      envelope: { from: [{ address: "info@shop.example" }] },
+      ...(uid === 1 ? {} : { bodyStructure: { type: "text/plain" } }),
+    });
+    state.extra = [
+      { uid: 1, bodyStructure: { type: "multipart/mixed", childNodes: [{ type: "text/plain" }, { type: "application/pdf" }] } },
+      { uid: 1, ...seen },
+      { uid: 8000, ...seen },
+    ];
+    expect(await read([1, 2])).toEqual([
+      { uid: 1, sender: "info@shop.example", receiptAttachment: true },
+      { uid: 2, sender: "info@shop.example", receiptAttachment: false },
     ]);
   });
 
