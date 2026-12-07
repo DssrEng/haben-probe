@@ -17,9 +17,10 @@ genug Neues zusammengekommen ist, eine Funktion fertig ist, auf die jemand warte
 
 ## Welche Version installieren?
 
-Mit echten Daten die fertige Version (`:latest` oder `:0.17` für nur Fixes), zum Testen mit Backup den Release
+Mit echten Daten die fertige Version (`:latest` oder `:x.y` für nur Fixes), zum Testen mit Backup den Release
 Candidate (`:next`). Alle Image-Tags stehen unter [Image](installation.md#image), wie du sicher aktualisierst und
 zurückgehst unter [Updates](installation-backup.md#updates) und [Update zurücknehmen](installation-backup.md#update-zurücknehmen).
+Wer zurückgeht, spielt das Backup von vor dem Update ein: Was seitdem gebucht wurde, fehlt danach und wird neu erfasst.
 
 ## Das Prinzip
 
