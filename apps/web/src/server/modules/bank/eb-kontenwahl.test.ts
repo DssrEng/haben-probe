@@ -507,4 +507,15 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       [TAGESGELD, vorgestern],
     ]);
   });
+
+  it("nennt ein bereits ausgeschlossenes Konto nicht unter „Nicht mehr abgerufen“", async () => {
+    const r = await verbinden([giro, tagesgeld]);
+    await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(tagesgeld)]);
+    const { excludeAccount } = await import("./konto-ausschliessen.ts");
+    const tg = (await zustimmung(r.connectionId)).accounts.find((a) => a.iban === TAGESGELD)!;
+    await excludeAccount(ACTOR, tg.bankAccountId);
+
+    const fertig = await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro)]);
+    expect(fertig.message).not.toContain("Nicht mehr abgerufen");
+  });
 });
