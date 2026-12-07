@@ -530,4 +530,46 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
     await sql`update bank_connections set status = 'aktiv', released_accounts = '[]'::jsonb where id = ${r.connectionId}`;
     await expect(wahl.kontenwahlLaden(r.connectionId)).rejects.toThrow("erst nach „Neu anmelden“");
   });
+
+  it("nimmt FinTS bei gleichzeitigem Trennen oder Ersetzen der offenen Wahl keine Konten ab", async () => {
+    const { encrypt } = await import("../../crypto.ts");
+    const konto = await kontoAnlegen(TAGESGELD, "Tagesgeld");
+    const [fints] = await actor.withActor(ACTOR, (tx) =>
+      tx
+        .insert(db.schema.fintsConnections)
+        .values({
+          bankName: "Testbank",
+          bankCode: "12030000",
+          url: "https://fints.example",
+          login: "max",
+          ciphertext: encrypt(Buffer.from("{}")),
+          accounts: [{ uid: TAGESGELD, iban: TAGESGELD, name: "Tagesgeld", bankAccountId: konto.id, syncedTo: null }],
+        })
+        .returning(),
+    );
+    const r = await verbinden([giro, tagesgeld]);
+    // Eine andere Transaktion (etwa Trennen oder ein neuer Versuch derselben Bank) sperrt und löscht die offene Wahl
+    const conn = await sql.reserve();
+    try {
+      await conn`begin`;
+      await conn`select id from bank_connections where id = ${r.connectionId} for update`;
+      const lauf = sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(tagesgeld)]).catch((e: Error) => e);
+      // Warten, bis chooseConnectionAccounts auf die gesperrte Zeile wartet (ohne FOR UPDATE erst beim UPDATE → Deadlock mit audit_log)
+      for (let i = 0; i < 100; i++) {
+        const [{ n } = { n: 0 }] = await conn<{ n: number }[]>`select count(*)::int as n from pg_locks where not granted`;
+        if (n > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      await conn`delete from bank_connections where id = ${r.connectionId}`;
+      await conn`commit`;
+      const err = await lauf;
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toBe("Verbindung nicht gefunden.");
+    } finally {
+      await conn`rollback`.catch(() => undefined);
+      conn.release();
+    }
+    const [f] = await sql`select accounts from fints_connections where id = ${fints!.id}`;
+    expect(f?.accounts.map((a: { iban: string }) => a.iban)).toEqual([TAGESGELD]);
+  });
 });
