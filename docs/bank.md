@@ -202,7 +202,7 @@ Gelöscht wird nichts. Die Umsätze bleiben in der Datenbank, und der Schritt st
 Ohne Abruf und ohne Datei, etwa bei einer Bank, die keinen brauchbaren Export bietet, trägst du die Umsätze vom Kontoauszug selbst ein: **Umsatz eintragen** über der Liste eines Bankkontos ohne Abruf und ohne [externe Quelle](#externe-quelle) oder **⋯ › Umsatz eintragen …** auf seiner Karte. Bei Zahlungsdienstleistern geht das nicht.
 
 1. **Richtung** (Ausgang oder Eingang), **Buchungstag**, **Betrag** ohne Vorzeichen und **Gegenpartei** angeben, dazu den **Verwendungszweck** und, wenn bekannt, die IBAN der Gegenpartei.
-2. Unter **Fundstelle auf dem Kontoauszug** steht, wo der Umsatz auf dem Auszug steht, etwa „Auszug 3/2027, Blatt 2, Position 5“. Sie lässt sich nachtragen.
+2. Die **Fundstelle auf dem Kontoauszug** sagt, wo der Umsatz auf dem Auszug steht, etwa „Auszug 3/2027, Blatt 2, Position 5“; sie lässt sich nachtragen. Nenn Blatt und Position: Die Nummer des Auszugs allein reicht nicht, um Beleg und Umsatz zuzuordnen (GoBD, Rz. 73 f.).
 3. **Eintragen** klicken. Der neue Umsatz ist gewählt und lässt sich wie jeder andere zuordnen, aufteilen oder direkt buchen; Vorschläge gibt es wie beim Import.
 
 Der Kontoauszug bleibt der Beleg: Bewahre ihn auf, einen elektronischen im Format, in dem die Bank ihn geschickt hat (GoBD, [BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 131).
