@@ -79,7 +79,7 @@ export async function amazonReportAbgeschlossen(tx: Tx, reportId: string): Promi
 }
 
 export interface OffenerAmazonVersuch {
-  ergebnis: "kein_konto" | "mehrdeutig" | "fehler";
+  ergebnis: "kein_konto" | "mehrdeutig" | "fehler" | "kein_kurs";
   marketplace: string | null;
   settlementId: string | null;
 }

@@ -1,0 +1,2 @@
+ALTER TABLE "amazon_settlement_reports" DROP CONSTRAINT "amazon_settlement_reports_ergebnis";--> statement-breakpoint
+ALTER TABLE "amazon_settlement_reports" ADD CONSTRAINT "amazon_settlement_reports_ergebnis" CHECK ("amazon_settlement_reports"."ergebnis" in ('uebernommen', 'fremdwaehrung', 'kein_konto', 'mehrdeutig', 'fehler', 'kein_kurs'));

@@ -241,6 +241,7 @@ export async function ownAccounts(): Promise<OwnAccount[]> {
       iban: schema.bankAccounts.iban,
       purpose: schema.bankAccounts.purpose,
       provider: schema.bankAccounts.provider,
+      marketplace: schema.bankAccounts.marketplace,
     })
     .from(schema.bankAccounts)
     .where(isNull(schema.bankAccounts.excludedAt));
