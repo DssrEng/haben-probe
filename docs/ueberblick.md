@@ -64,7 +64,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md), den schnellen
 | [Umsatzsteuer-Voranmeldung](umsatzsteuer.md) | Kennzahlen aus den Buchungen, Vorprüfung, Prüfen, Test- und Echtübermittlung, XML-Import in Mein ELSTER, Berichtigung, Zahlung an das Finanzamt, Dauerfristverlängerung, Zusammenfassende Meldung |
 | [Umsatzsteuerliche Sondergebiete](umsatzsteuer-sondergebiete.md) | Anschriftenhinweise, tatsächlicher Leistungsort und Grenzen der PLZ-Erkennung |
 | [Jahreserklärungen](jahreserklaerung.md) | Umsatzsteuererklärung, Anlage EÜR mit AVEÜR und Einkommensteuererklärung, für GmbH und UG Körperschaft- und Gewerbesteuererklärung, Prüfen, Test- und Echtübermittlung, Belege von ELSTER |
-| [Kapitalkonten der GbR](gbr-kapitalkonten.md) | Einlagen und Entnahmen je Gesellschafter, nachträglich zuordnen, Kapitalkonto mit Anfangsstand, Gewinnanteil und Endstand |
+| [GbR: Feststellung und Kapitalkonten](gbr-kapitalkonten.md) | Feststellung mit Verteilungsschlüssel, Zinsen auf ein Konto der GbR, Einlagen und Entnahmen je Gesellschafter, nachträglich zuordnen, Kapitalkonto mit Anfangsstand, Gewinnanteil und Endstand |
 | [Auswertungen](auswertungen.md) | EÜR, Gesamtumsatz nach § 19 UStG, offene Posten, Monatsverlauf, EÜR als CSV |
 | [DATEV-Export und Jahresarchiv](exporte.md) | DATEV-Buchungsstapel mit Personenkonten, Archiv-ZIP mit Prüfsummen und index.xml, Aufbewahrung |
 | [BWA](bwa.md) | Einnahmen-Ausgaben-BWA und Kurzfristige Erfolgsrechnung für GmbH und UG, Kennzahlen, Vorjahres- und Periodenvergleich, Drilldown mit „Warum?“, Export als CSV und PDF mit Kontennachweis |
