@@ -55,7 +55,7 @@ Storno und Rechnungskorrektur mindern die Umsatzsteuer auf schon vereinnahmtes E
 
 - Zurückgehalten wird nur die Überzahlung, also was mehr bezahlt ist als das geminderte Entgelt. Den unbezahlten Teil mindert die Korrektur bei Soll in ihrem eigenen Monat.
 - Ordne die Rückzahlung im Bankabgleich dem Storno oder der Korrektur zu; bei Raten zählt jede im Monat ihrer Zahlung. Eine [Verrechnung](#verrechnen-ohne-zahlung) ist keine Rückzahlung.
-- Bei Soll steht die zurückgehaltene Steuer bis zur Rückzahlung auf „Umsatzsteuer nicht fällig“.
+- Bei Soll bucht Haben die Minderung auf die Überzahlung am Tag der Korrektur auf „Umsatzsteuer nicht fällig“ und erst mit der Rückzahlung auf „Umsatzsteuer“.
 
 Beispiel (Soll): Rechnung 1.190 €, bezahlt 1.100 €, im Juni Korrektur über 119 €. Im Juni mindern sich 75,63 € netto und 14,37 € Steuer; die 29 € Überzahlung bleiben besteuert, bis du sie im Juli zurückzahlst (24,37 € und 4,63 €).
 
