@@ -45,7 +45,7 @@ export function Fortschritt({ data, sichtbar, selectedId }: { data: Data; sichtb
     );
   }
   const naechster = nextOpenAfter(sichtbar, selectedId);
-  const ziel = naechstenOffenenZiel(naechster, search.filter, search.suche);
+  const ziel = naechstenOffenenZiel(naechster, search.filter, search.suche, search);
   const text = fortschrittText(search.filter, offen);
   if (!text && !ziel) return null;
   return (
