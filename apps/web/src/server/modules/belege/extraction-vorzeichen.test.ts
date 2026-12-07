@@ -1,4 +1,6 @@
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { EXTRACTION_INSTRUCTIONS, extractionSchema, toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
@@ -278,5 +280,33 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     // Der Rückfall greift: die einzige Zeile folgt dem Belegkopf und wird minus.
     expect(fields.amounts).toEqual([{ taxRate: 1900, net: -3357, tax: -638 }]);
     expect(fields.warnings.filter((w) => w.startsWith("Vorzeichen der Zeilen fehlt"))).toEqual([]);
+  });
+
+  it("führt vorzeichen im JSON-Schema für OpenAI strict: true und Anthropic als Pflichtfeld, ohne ältere Antworten abzuweisen", () => {
+    // OpenAI Structured Outputs (`strict: true`, extraction-openai.ts:142) verlangt, dass jeder Schlüssel aus
+    // `properties` auch in `required` steht; sonst lehnt der Dienst `response_format` mit HTTP 400 ab und fällt
+    // auf unstrukturierte Ausgaben zurück. Alle übrigen nachgetragenen Felder nutzen deshalb `.nullable().default(null)`.
+    const openai = z.toJSONSchema(extractionSchema) as {
+      properties: { betraege: { items: { properties: Record<string, unknown>; required?: string[] } } };
+    };
+    const openaiZeile = openai.properties.betraege.items;
+    expect(openaiZeile.required).toEqual(expect.arrayContaining(Object.keys(openaiZeile.properties)));
+    expect(openaiZeile.required).toContain("vorzeichen");
+
+    const anthropic = betaZodOutputFormat(extractionSchema).schema as {
+      properties: { betraege: { items: { $ref?: string; properties?: Record<string, unknown>; required?: string[] } } };
+      $defs?: Record<string, { properties?: Record<string, unknown>; required?: string[] }>;
+    };
+    const refName = anthropic.properties.betraege.items.$ref?.replace(/^#\/\$defs\//, "");
+    const anthropicZeile = refName ? anthropic.$defs?.[refName] : anthropic.properties.betraege.items;
+    expect(anthropicZeile?.required).toContain("vorzeichen");
+
+    // Ältere Antworten ohne `vorzeichen` bleiben trotzdem gültig und greifen über `null` auf den Rückfall zu.
+    const ohneFeld = extractionSchema.parse(reineGutschrift());
+    expect(ohneFeld.betraege.every((z) => z.vorzeichen === null)).toBe(true);
+    const fields = toFields(ohneFeld);
+    expect(summe(fields, "net")).toBe(-5357);
+    expect(summe(fields, "tax")).toBe(-638);
+    expect(fields.warnings).toEqual(["Vorzeichen der Zeilen fehlt: alle Beträge wurden nach dem Beleg gerichtet"]);
   });
 });
