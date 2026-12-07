@@ -49,7 +49,6 @@ describe("„Zahlungsdienstleister hinzufügen“ (#1951, #2008)", () => {
       wert: "stripe",
       label: "Stripe",
       hint: "Abruf mit API-Schlüssel oder Saldenverlauf (CSV) als Datei · verbunden: „Shop DE“",
-      gesperrt: null,
     });
   });
 
@@ -65,8 +64,7 @@ describe("„Zahlungsdienstleister hinzufügen“ (#1951, #2008)", () => {
     expect(mitDatei?.hint).toBe("Abruf mit API-Schlüssel oder Saldenverlauf (CSV) als Datei · verbunden: „Shop DE“ · Konto: „Stripe CSV“");
   });
 
-  it("jeder Anbieter ist wählbar, auch „Anderer Zahlungsdienstleister“, mit seinem Weg und Konten ohne Verbindung", () => {
-    expect(wahl.every((w) => w.gesperrt === null)).toBe(true);
+  it("jeder Anbieter steht in der Combobox, auch „Anderer Zahlungsdienstleister“, mit seinem Weg und Konten ohne Verbindung", () => {
     expect(wahl.at(-1)?.wert).toBe("sonstige");
     expect(zu("amazon")?.hint).toBe("Settlement Report (Flatfile V2) als Datei oder Abruf über die SP-API · Konto: „Amazon.de“");
     expect(zu("etsy")?.hint).toBe("Abruf über Etsy unter Verbindungen oder Monatsabrechnung (CSV) als Datei · noch kein Konto");
