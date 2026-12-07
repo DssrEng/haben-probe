@@ -262,8 +262,9 @@ function rueckfallHinweis(belegSign: 1 | -1, gross: Cents | null, sum: Cents, an
       ? "Vorzeichen der Zeilen fehlt: alle Beträge wurden nach dem Beleg gerichtet"
       : `Vorzeichen der Zeilen fehlt bei ${ohneVorzeichen} von ${anzahl} Beträgen: dort gilt das Vorzeichen des Belegs`;
   }
-  // Dieselbe Toleranz wie die Summenprüfung oben (Math.abs): Betrag und Vorzeichen des Kopfes zählen nicht mit
-  if (gross !== null && Math.abs(sum) === Math.abs(gross)) return null;
+  // Auf einer Rechnung zählt das Vorzeichen mit: Ein negativ gedruckter Gesamtbetrag (−288,00 €) passt nicht zu
+  // positiven Zeilen (+288,00 €), sonst kippte eine als Rechnung gelesene Gutschrift ohne Hinweis.
+  if (gross !== null && sum === gross) return null;
   const betroffen = alle ? "alle Beträge" : `${ohneVorzeichen} von ${anzahl} Beträgen`;
   return `Vorzeichen der Zeilen fehlt: ${betroffen} folgen der Richtung des Belegs. Steht eine Gutschriftzeile auf einer Rechnung, kann die Vorsteuer kippen — bitte am Beleg prüfen`;
 }
