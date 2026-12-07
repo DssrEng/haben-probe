@@ -123,6 +123,8 @@ Am Kontakt steht `lieferanschriften`: die gespeicherten [Lieferanschriften](kont
 
 `propertyRetention: true` ergänzt den festen [Aufbewahrungshinweis für private Grundstücksleistungen](rechnungen.md#aufbewahrungshinweis-bei-grundstücksleistungen) im PDF und in BT-22 der E-Rechnung. Beim Anlegen ist die Vorgabe `false`; ein `PATCH` ohne Feld behält die Auswahl, `false` schaltet sie aus. Die Antwort liefert den gespeicherten Wahrheitswert. Festgeschriebene Rechnungen bleiben unveränderlich.
 
+`attachmentsInEInvoice: true` legt beim Festschreiben die [Anhänge](#anhänge-an-rechnungsentwürfen) samt Stundennachweis als rechnungsbegründende Unterlagen ins XML ([Anhänge in der E-Rechnung](rechnungen.md#anhänge-in-der-e-rechnung)). Vorgabe `false`, ein `PATCH` ohne Feld behält die Auswahl. Wird das XML größer als 10 MB, antwortet das Festschreiben mit `422` und der Meldung.
+
 ## Umsatzsteuer und Gesamtumsatz
 
 `taxTreatment` bestimmt die [Umsatzsteuer-Behandlung](rechnungen.md#umsatzsteuer-auf-der-rechnung). `taxDetails` hält die ausdrücklich geprüfte Zuordnung für den ganzen Beleg fest. Beispiel für Unterricht nach § 4 Nr. 21 UStG:
@@ -276,7 +278,7 @@ curl -sf -o rechnung.pdf "$HABEN/rechnungen/5f3e…/pdf" -H "Authorization: Bear
 
 ## Anhänge an Rechnungsentwürfen
 
-Ein Werkzeug, das Entwürfe anlegt, kann ihnen PDF-Dateien mitgeben, etwa einen Leistungsnachweis oder einen unterschriebenen Prüfbericht. Es sind dieselben [zusätzlichen Anhänge](rechnungen.md#zusätzliche-anhänge) wie im Editor: Sie stehen dort unter **Anhänge**, und beim Versand per E-Mail wählst du in Haben, welche mitgehen. `POST /rechnungen/{id}/festschreiben` mit `senden` schickt die Rechnung ohne sie.
+Ein Werkzeug, das Entwürfe anlegt, kann ihnen PDF-Dateien mitgeben, etwa einen Leistungsnachweis oder einen unterschriebenen Prüfbericht. Es sind dieselben [zusätzlichen Anhänge](rechnungen.md#zusätzliche-anhänge) wie im Editor: Sie stehen dort unter **Anhänge**, und beim Versand per E-Mail wählst du in Haben, welche mitgehen. `POST /rechnungen/{id}/festschreiben` mit `senden` schickt die Rechnung ohne sie als eigene Dateien; mit `attachmentsInEInvoice` stecken sie im XML ([Anhänge in der E-Rechnung](rechnungen.md#anhänge-in-der-e-rechnung)).
 
 ```sh
 curl -s -X POST "$HABEN/rechnungen/5f3e…/anhaenge" -H "Authorization: Bearer $TOKEN" -F "datei=@Pruefbericht-2026-09.pdf"
@@ -297,10 +299,11 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 ```
 
 - **Datei:** ein PDF je Anfrage im Feld `datei` oder `file`, höchstens 20 MB; ein anderes Format ergibt `415`. Steckt eine E-Rechnung (ZUGFeRD) darin, liest Haben die Angaben daraus.
-- **Angaben** (optional, JSON im Feld `angaben`) füllen das Formular für ein PDF ohne E-Rechnung vor: `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment` und `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal. Unbekannte Felder oder ungültige Werte ergeben `400`, ein unbekannter Kunde `422` wie bei Entwürfen. Bei einer E-Rechnung gilt die Datei; was sie nicht nennt (Fälligkeit, Leistungszeitraum, ein Kunde, der zu einem Kontakt passt), kommt aus den Angaben. Was die Angaben anders nennen, steht in `hinweise`.
+- **Angaben** (optional, JSON im Feld `angaben`) füllen das Formular für ein PDF ohne E-Rechnung vor: `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment`, `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal, und für den Bankabgleich `buyerOrderReference` (Bestellnummer, BT-13) und `sellerOrderReference` (Auftragsnummer, BT-14) mit höchstens 100 Zeichen und `paymentReference` (Verwendungszweck, BT-83) mit höchstens 140. Unbekannte Felder oder ungültige Werte ergeben `400`, ein unbekannter Kunde `422` wie bei Entwürfen. Bei einer E-Rechnung gilt die Datei; was sie nicht nennt (Fälligkeit, Leistungszeitraum, ein Kunde, der zu einem Kontakt passt, Bestell- und Auftragsnummer, Verwendungszweck), kommt aus den Angaben. Was die Angaben anders nennen, steht in `hinweise`.
 - **Storno:** Ein Storno einer übernommenen Rechnung kommt auf demselben Weg, als E-Rechnung mit Bezug auf die Rechnung (BT-25) und ohne `angaben` (sonst `422`). `art` ist dann `storno`, `storniert` nennt die Rechnung, sobald Haben sie kennt.
 - **Antwort:** `201` mit `id`, `status` (`offen`), `art` (`rechnung`, `storno` oder ohne E-Rechnung `unbekannt`), `hinweise` und `url`. Dieselbe Datei ein zweites Mal ergibt `200` mit dem vorhandenen Eintrag, auch wenn er schon übernommen oder verworfen ist.
 - **Stand:** `GET /rechnungen/extern/{id}` sagt, ob die Datei noch wartet (`offen`), übernommen ist (`uebernommen`, mit `invoiceId`; die Rechnung selbst liest `GET /rechnungen/{id}` mit `rechnungen:lesen`) oder verworfen (`verworfen`).
+- **Verwendungszweck:** `GET /rechnungen` und `GET /rechnungen/{id}` nennen ihn als `paymentReference`. Bei eigenen Rechnungen ist er leer, und `POST /rechnungen` nimmt ihn nicht an: Deren E-Rechnung nennt als Verwendungszweck die Rechnungsnummer.
 
 ## Wiederkehrende Rechnungen
 
