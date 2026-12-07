@@ -232,7 +232,7 @@ Optional. Über FinTS (früher HBCI) holt Haben die Umsätze direkt bei der Bank
 >
 > Für andere ist es ein Dienst: Deine Kunden geben PIN und TAN auf deinem Server ein, und du rufst damit ihre Konten ab. Genau daran knüpft die BaFin an. Du erbringst dann einen Kontoinformationsdienst und musst bei der BaFin registriert sein ([§ 34 ZAG](https://www.gesetze-im-internet.de/zag_2018/__34.html)); ohne Registrierung ist das strafbar, auch fahrlässig ([§ 63 Abs. 1 Nr. 4, Abs. 3 ZAG](https://www.gesetze-im-internet.de/zag_2018/__63.html)). Auch eine eigene Instanz je Kunde hilft nach unserer Einschätzung nicht, solange du Server und Schlüssel hast. Richtest du Haben dagegen nur auf einem Server ein, den dein Kunde selbst betreibt, ruft er seine Konten selbst ab, und FinTS darf an bleiben.
 >
-> Zum Abschalten `FINTS_PRODUKT_ID` leer lassen und die Nummer im Image ausblenden: in `compose.override.yml` beim Dienst `app` unter `volumes` `- /dev/null:/app/fints-produkt-id:ro`, bei Quadlets in `haben-app.container` `Volume=/dev/null:/app/fints-produkt-id:ro`. Enable Banking mit eigenem Vertrag des Kunden und der Dateiimport bleiben: Dort kommen PIN und TAN nicht auf deinen Server.
+> Instanzen, die du mit [`haben-instanzen`](installation.md#mehrere-instanzen) anlegst, haben FinTS von Anfang an aus. Sonst zum Abschalten `FINTS_PRODUKT_ID` leer lassen und die Nummer im Image ausblenden: in `compose.override.yml` beim Dienst `app` unter `volumes` `- /dev/null:/app/fints-produkt-id:ro`, bei Quadlets in `haben-app.container` `Volume=/dev/null:/app/fints-produkt-id:ro`. Enable Banking mit eigenem Vertrag des Kunden und der Dateiimport bleiben: Dort kommen PIN und TAN nicht auf deinen Server.
 
 ### Registrierungsnummer
 

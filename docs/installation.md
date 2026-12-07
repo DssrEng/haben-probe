@@ -480,7 +480,7 @@ Danach liegt unter `~/haben` (anders mit `--basis` oder `HABEN_INSTANZEN`):
     sites/firma1.caddy     # eine Datei je Domain
   firma1/
     compose.yml            # unverändert aus deploy/
-    compose.override.yml   # eigener Caddy aus, App im Netz haben-proxy-firma1 als haben-firma1
+    compose.override.yml   # eigener Caddy aus, App im Netz haben-proxy-firma1 als haben-firma1, ohne FinTS
     .env                   # eigene Schlüssel, Rechte 600
   firma2/
     …
@@ -613,7 +613,7 @@ Optionen für `neu`:
 | --- | --- |
 | `--firmenname NAME` | Eintrag dieser Instanz in der Liste von `firmen`, als `HABEN_FIRMENNAME` in der `.env` (Vorgabe: der Name der Instanz); 1 bis 60 Zeichen ohne `\|`, `;` und `'`, nicht mit `\` am Ende. `neu` schreibt die Liste nicht selbst, sonst startete jede neue Firma alle laufenden Apps neu; es nennt am Ende den Befehl `firmen` |
 | `--hersteller-id ID` | setzt `ELSTER_HERSTELLER_ID` (fünf Ziffern). Ohne die Option bleibt sie leer; das Werkzeug trägt nie von sich aus eine ID ein |
-| `--fints-produkt-id NR` | setzt `FINTS_PRODUKT_ID`, eine [eigene Registrierungsnummer für FinTS](installation-anbindungen.md#eigene-nummer) (bis 25 Buchstaben und Ziffern) statt der Nummer im Image. Ohne die Option bleibt sie leer |
+| `--fints-produkt-id NR` | setzt `FINTS_PRODUKT_ID`, eine [eigene Registrierungsnummer für FinTS](installation-anbindungen.md#eigene-nummer) (bis 25 Buchstaben und Ziffern). Ohne die Option bleibt sie leer, und `compose.override.yml` blendet die Nummer im Image mit `/dev/null` aus: FinTS bleibt aus, weil der Abruf für Kunden eine [Registrierung bei der BaFin](installation-anbindungen.md#kontoabruf-über-fints) braucht. Instanzen, die vor dieser Version angelegt wurden, bekommen die Zeile `- /dev/null:/app/fints-produkt-id:ro` unter `volumes` beim Dienst `app` von Hand |
 | `--betreiber-name NAME` | setzt `HABEN_BETREIBER_NAME` (1 bis 80 Zeichen ohne `'`): „Betrieben von NAME“ in Navigation und Anmeldeseite, siehe [Für andere betreiben](#für-andere-betreiben) |
 | `--betreiber-support-url URL`, `--betreiber-impressum-url URL`, `--betreiber-datenschutz-url URL` | setzen `HABEN_BETREIBER_SUPPORT_URL`, `HABEN_BETREIBER_IMPRESSUM_URL` und `HABEN_BETREIBER_DATENSCHUTZ_URL`: Links neben dem Namen. Nur `https://`-Adressen ohne Zugangsdaten und Leerzeichen, jede Option für sich; das Werkzeug lehnt andere ab, bevor es etwas anlegt |
 | `--eric-home PFAD` | bindet ein von Hand entpacktes ERiC lesend ein und setzt `ERIC_HOME`, siehe [Weitere Punkte](#weitere-punkte) |
