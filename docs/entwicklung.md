@@ -3,6 +3,9 @@ title: "Entwicklung: an Haben mitarbeiten"
 description: >-
   Lokale Entwicklungsumgebung mit Bun und PostgreSQL, Befehle, Tests, Migrationen und Konventionen
   für alle, die an Haben mitarbeiten wollen.
+# Für Entwickler: nicht in der Suche der Website (entwicklung.md, „Navigation und Suche“)
+search:
+  exclude: true
 ---
 
 # Entwicklung
@@ -157,7 +160,8 @@ Seiten der Doku:
 
 - **Versionen:** Eine Versionsnummer steht nur da, wenn die Version veröffentlicht ist und Betreiber sie zum Handeln brauchen, etwa „Images bis 0.17.0 haben die Nummer noch nicht“; wer sie beim Schreiben schätzt, irrt leicht. Sonst nennt die Seite, was gilt, etwa das Jahr, ab dem etwas zählt.
 - **Skills:** Die Beschreibung im Front Matter sagt nur, wann ein Agent den Skill lädt; sie steht in jeder Session im Kontext. Der Hauptteil trägt den Ablauf, den jeder Aufruf braucht; Vorlagen, lange Befehlslisten und was nur eine Rolle braucht, liegen unter `references/` im Ordner des Skills, und der Hauptteil sagt, wann sie zu lesen sind. Was ein Skript entscheiden kann, entscheidet ein Skript, nicht ein Absatz im Skill.
-- **Unterseiten statt langer Seiten:** Eine Seite bleibt unter etwa 8.000 Wörtern. Was nur ein Teil der Leser braucht (ein Anbieter, eine Rechtsform, ein Sonderfall, eine Nachschlagetabelle), steht auf einer eigenen Seite mit flachem Namen wie `bank-zahlungsdienstleister.md`, nicht in einem Unterordner: Kurzlinks wie `haben.app/bank/` legt `scripts/doku-kurzlinks` nur für Seiten direkt unter `docs/` an, und ein Ordner `bank/` nähme `bank.md` den Kurzlink. Die Anker bleiben gleich; an der alten Stelle steht ein kurzer Abschnitt mit den alten Ankern als `<a id>` und einem Verweis, damit Links aus ausgelieferten Versionen und von außen weiter treffen. Navigation in `mkdocs.yml` und `ueberblick.md` ändern sich zusammen.
+- **Unterseiten statt langer Seiten:** Eine Seite bleibt unter etwa 8.000 Wörtern. Was nur ein Teil der Leser braucht (ein Anbieter, eine Rechtsform, ein Sonderfall, eine Nachschlagetabelle), steht auf einer eigenen Seite mit flachem Namen wie `bank-zahlungsdienstleister.md`, nicht in einem Unterordner: Kurzlinks wie `haben.app/bank/` legt `scripts/doku-kurzlinks` nur für Seiten direkt unter `docs/` an, und ein Ordner `bank/` nähme `bank.md` den Kurzlink. Die Anker bleiben gleich; an der alten Stelle steht ein kurzer Abschnitt mit den alten Ankern als `<a id>` und einem Verweis, damit Links aus ausgelieferten Versionen und von außen weiter treffen.
+- **Navigation und Suche:** Eine neue Seite steht in der Navigation in `mkdocs.yml`; `ueberblick.md` nennt je Bereich nur die Einstiege. Seiten für Entwickler (Bereich „Entwicklung“) tragen `search: exclude: true`, damit die Suche Nutzer nicht dorthin führt.
 - Was der Build sonst ergänzt (Änderungsdatum, Weiterleitungen, kanonische Startseite), machen die Skripte `scripts/doku-*`; Tests mit `python -m unittest discover -s scripts/<ordner>`.
 
 ## Tests
@@ -206,6 +210,18 @@ Einige Tests brauchen Werkzeuge oder Daten, die nicht überall da sind. Fehlen s
 | `ERIC_DOKU` (Dokumentation von ERiC mit den Schemas der Lohnsteuerbescheinigung) | Schema-Test in `packages/elster/src/lstb.test.ts` übersprungen | nein | nein |
 | Java, wenn `ERIC_DOKU` gesetzt ist | derselbe Schema-Test schlägt fehl; sonst brauchen nur `kosit` und `zugferd` Java (eigene Befehle, keine Tests) | nein | `kosit` und `zugferd` als eigene Jobs |
 | Beispielantworten aus erica unter `/var/tmp/erica/tests/worker/samples/` | je ein Test in `vast.test.ts` und `berechtigung.test.ts` übersprungen | nein | nein |
+
+### Umgebungsvariablen für Tests und Image
+
+Für Betreiber nicht gedacht, deshalb nicht in [Konfiguration](installation-konfiguration.md):
+
+| Variable | Wofür |
+| --- | --- |
+| `ENABLE_BANKING_API_URL`, `STRIPE_API_URL`, `PAYPAL_API_URL` (Live und Sandbox), `AMAZON_SP_API_URL`, `AMAZON_LWA_TOKEN_URL`, `ETSY_API_URL`, `ETSY_TOKEN_URL`, `ETSY_AUTH_URL`, `EBAY_API_URL`, `EBAY_TOKEN_URL`, `EBAY_AUTH_URL`, `GOOGLE_PLAY_TOKEN_URL`, `GOOGLE_PLAY_STORAGE_URL`, `APP_STORE_CONNECT_URL`, `EVATR_API_URL`, `FASTBILL_API_URL`, `MOCO_API_URL`, `ERIC_DOWNLOAD_URL` | andere Adresse des Anbieters, etwa ein Nachbau auf `localhost` in Tests; ohne Angabe die echte |
+| `PDF_WORKER_PATH` | Prozess für die Vorschau von PDF-Belegen; im Image gesetzt, nötig für jeden gebauten Server (`bun run --cwd apps/web start`), nicht für den Entwicklungsserver |
+| `ERIC_WORKER_PATH`, `HABEN_EINVOICE_DIR` | Pfad zum ERiC-Worker bzw. zu `packages/dokumente` (Typst-Vorlage, Schriften); im Image gesetzt |
+| `PORT` | Port des App-Servers, im Image `3000` |
+| `HABEN_COMMIT` | Commit des Images aus dem gleichnamigen Build-Argument, `haben status` zeigt ihn |
 
 ### Tests mit echtem ERiC
 
@@ -367,7 +383,16 @@ Nicht geprüft werden die Seiten von esteuer.de (unvollständige Zertifikatskett
 - **ERiC nie im App-Prozess:** Jeder Aufruf geht über einen kurzlebigen Kindprozess (`packages/elster/src/worker.ts`).
 - **Quellen statt Gedächtnis:** Details richten sich nach der Quelle, und wo sie ein Detail entscheidet, steht sie im Kommentar und in der Commit-Nachricht. E-Rechnung: EN 16931 und XRechnung (Business Terms wie BT-22), geprüft vom KoSIT-Validator mit `itplr-kosit/validator-configuration-xrechnung` (Versionen in `.github/workflows/ci.yml`). ELSTER: die [Entwicklerdokumentation von ERiC](https://www.elster.de/elsterweb/entwickler/infoseite/eric). DATEV: die Formatbeschreibung für EXTF/Buchungsstapel; Exporte von Lexware Office weichen davon ab ([Lexoffice](lexoffice.md)). Kontenrahmen: SKR03 und SKR04 von DATEV in dem Stand, den `HABEN_KONTENRAHMEN_STAND` in `scripts/jahreswerte/datev.ts` nennt (Kontonummer, Bezeichnung, Funktion); DATEV entscheidet nur über Format und Kontenrahmen. Widerspricht eine Kontenfunktion dem Gesetz, einer ELSTER-Kennzahl oder der Taxonomie der E-Bilanz, gilt die Norm. [Enable Banking](https://enablebanking.com/docs/api/reference/), [Lexware Office](https://developers.lexware.io/docs/), [Selling Partner API von Amazon](https://developer-docs.amazon.com/sp-api/) (Reports API, Settlement Reports). FinTS: die [Spezifikation FinTS 3.0](https://www.fints.org/de/spezifikation) der Deutschen Kreditwirtschaft (Formals, PIN/TAN, Messages).
 - **Umzüge: Unsicheres gibt eine Person frei.** Was aus der Quelle nicht eindeutig folgt, bleibt sichtbar offen („unklar“, „zu prüfen“), bis eine Person entscheidet; die Entscheidung wird mit Name und Zeit protokolliert, etwa die Kontoart einer Gutschrift von Hand ([#888](https://github.com/Speicherstadt/haben/issues/888)) oder „ohne Datei“ bestätigt ([#345](https://github.com/Speicherstadt/haben/issues/345)). Haben trägt keine Bestätigung ein, die niemand gegeben hat, und ändert sich die Quelle danach, gilt sie nicht automatisch weiter. Was eindeutig und belegt aus der Quelle folgt, übernimmt Haben ohne Rückfrage.
-- **Browser-Skripte für den Umzug** (`apps/web/public/lexware-sicherung.js`, `fastbill-belege.js`, `fastbill-datev.js`): Sie holen nur die eigenen Daten der Person, wo die dokumentierte Schnittstelle sie nicht hergibt, und sind nach unserer Einschätzung zulässig ([Darf ich das?](lexoffice.md#darf-ich-das)). Sie laufen nur im angemeldeten Browser der Person, rufen nur die Adressen auf, die die Web-Oberfläche selbst aufruft, ändern beim Anbieter nichts (ein Formular schicken sie nur ab, wenn es wie ein Export nur eine Datei liefert; eine Suche per POST, die nur liest, zählt nicht dazu), machen Pausen und schicken nichts an Haben oder Dritte; das Ergebnis ist ein Download. Sie enthalten keinen Code des Anbieters und umgehen keinen Schutz: keine Captchas, keine Umgehung von Rate-Limits, keine Sitzungs- oder CSRF-Token auf den Server, auch nicht in einer Datei des Downloads. Gibt es eine dokumentierte Schnittstelle, ist sie der erste Weg. Jeder Kasten, der ein solches Skript in die Konsole einfügen lässt, trägt die Warnung vor fremdem Code (`KonsolenWarnung` in `apps/web/src/components/archiv/`) und steht in deren Test `KonsolenWarnung.test.ts`. Marken der Anbieter nur als Name, keine Logos.
+- **Browser-Skripte für den Umzug** (`apps/web/public/lexware-sicherung.js`, `fastbill-belege.js`, `fastbill-datev.js`): Sie holen nur die eigenen Daten der Person, wo die dokumentierte Schnittstelle sie nicht hergibt, und sind nach unserer Einschätzung zulässig ([Darf ich das?](umzug.md#darf-ich-das)). Gibt es eine dokumentierte Schnittstelle, ist sie der erste Weg. Ein solches Skript:
+
+    - läuft nur im angemeldeten Browser der Person und ruft nur die Adressen auf, die die Web-Oberfläche selbst aufruft;
+    - ändert beim Anbieter nichts: ein Formular schickt es nur ab, wenn es wie ein Export nur eine Datei liefert (eine Suche per POST, die nur liest, zählt nicht dazu);
+    - macht Pausen und schickt nichts an Haben oder Dritte; das Ergebnis ist ein Download;
+    - enthält keinen Code des Anbieters und umgeht keinen Schutz: keine Captchas, keine Umgehung von Rate-Limits, keine Sitzungs- oder CSRF-Token auf den Server, auch nicht in einer Datei des Downloads;
+    - nennt Marken der Anbieter nur als Namen, ohne Logos.
+
+    Jeder Kasten, der ein solches Skript in die Konsole einfügen lässt, trägt die Warnung vor fremdem Code (`KonsolenWarnung` in `apps/web/src/components/archiv/`) und steht in deren Test `KonsolenWarnung.test.ts`.
+
 - **Geänderte Konten:** DATEV gibt SKR03 und SKR04 je Jahr heraus. Ändert sich ein Konto, das Haben bebucht, wird die Nummer nicht überschrieben: Die Änderung kommt als Zeile in `KONTENAENDERUNGEN` (`packages/core/src/kontenaenderungen.ts`), mit dem letzten Buchungsjahr des früheren Kontos, wenn DATEV das neue erst ab einem Jahr führt, und mit der Fundstelle bei DATEV. Kein Modul führt eine eigene Liste früherer Konten. Was daraus folgt, steht unter [Hauptbuch und Transaktionen](architektur.md#hauptbuch-und-transaktionen), der Hintergrund in der [Entscheidung: Kontenrahmen je Jahr und frühere Konten](adr/kontenrahmen-ausgaben.md).
 - **Neue Systemkonten:** Bei neuen Kategorien oder Kontenfunktionen prüfen, dass `reservedAccountNumbers` (`packages/core/src/own-accounts.ts`) die Nummern erfasst. Eine beim Anlegen freie Nummer kann bereits in `own_accounts` stehen, auch archiviert oder in einem früheren Kontenrahmen. „Kette prüfen“ meldet solche [Kontenkollisionen](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Bestehende Kontenzuordnungen und Buchungszeilen nicht automatisch umdeuten oder umschreiben; dafür braucht es einen gesondert abgestimmten Umgang mit dem Bestand.
 
@@ -385,20 +410,12 @@ Eine Änderung an einem dieser Pakete ist ein Pull Request an bausteine und dana
 
 ## Projektstruktur
 
+Pakete, Apps und Module im Server mit ihren Grenzen stehen unter [Architektur: Module](architektur.md#module). Daneben:
+
 | Pfad | Inhalt |
 | --- | --- |
-| `apps/web/src/routes` | Seiten (TanStack Router) und API-Routen unter `api/` |
-| `apps/web/src/server` | `modules/` mit der Serverlogik je Fachbereich (öffentlich über `index.ts`), `db/` mit Schema und Migrationsskript, `functions/` mit den Server-Funktionen, daneben gemeinsame Infrastruktur |
 | `scripts/modulgrenzen/` | Prüfung der Modulgrenzen, läuft mit `bun run lint` |
 | `scripts/jahreswerte/` | Prüfung der amtlichen Jahreswerte, Normen und ERiC-Version für den Workflow „Jahreswerte prüfen“ |
-| `apps/web/src/components`, `lib` | React-Komponenten, Auth-Client, Formatierung |
-| `apps/web/drizzle` | SQL-Migrationen |
-| `packages/core` | Beträge, Zeiträume, Steuernummer, UStVA, Buchungssätze, EÜR, Zuordnungsvorschläge |
-| `packages/elster` | ERiC-Anbindung, XML für Voranmeldung und Jahreserklärungen, Worker |
-| `packages/import` | Kontoauszugs-Parser, Exporte von Zahlungsdienstleistern, Deduplizierung, DATEV, Lexoffice- und sevDesk-Client, BuchhaltungsButler-Exporte (`buchhaltungsbutler/`), Accountable-Export (`accountable/`), WISO-Buchungs-CSV und Listen aus WISO-PDFs, Anlagenverzeichnis und Kontaktliste (`wiso/`), Finanzberichte von Google Play und App Store Connect (`stores/`), Settlement Reports über die SP-API von Amazon (`amazon-sp/`), Kontoabruf über Enable Banking und FinTS (`fints/`), CSV-Import von Kontakten, Artikeln und Anlagen (`csv-import/`), Spaltenzuordnung für Kontoauszüge unbekannter Banken (`bank-zuordnung/`) |
-| `packages/dokumente` | Habens Daten → druckfertige Dokumente: Rechnungs-PDF mit Typst und Layouts, Angebot, Auftragsbestätigung, Mahnung, Lohn- und Steuerdokumente; Übersetzung ins EN-16931-Modell |
-| `apps/elster-helfer` | Browser-Erweiterung „Haben für Mein ELSTER“ (TypeScript, Vite) |
-| `apps/firmenportal` | Firmenportal über den Instanzen (#504): Anmeldung per SSO, Links auf die Firmen der Person, ohne Datenbank (Bun, HTML auf dem Server); `deploy/firmenportal`: Compose-Vorlage |
 | `deploy` | Compose, Quadlets, Caddyfile, Startskript, Befehl `haben` im Image (`haben.sh`); `deploy/backup`: Backup-Image auf dem gemeinsamen Image aus Bausteine, mit Habens Skripten `ablegen`, `einspielen`, `pruefen` und `melden`; `deploy/instanzen`: Werkzeug für mehrere Instanzen (TypeScript, läuft mit Bun ohne `bun install`, nur `node:`-Module und Bun) |
 | `docs`, `mkdocs.yml` | Diese Dokumentation; auf `main` baut `.github/workflows/docs.yml` sie nach `DOKU_URL`, ohne die Variable nach https://haben.app/ |
 
