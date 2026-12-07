@@ -2,6 +2,9 @@
 title: "Anmeldung in Haben: Rollen, Passkeys und SSO-Modus"
 description: >-
   Wie sich Inhaber und Steuerberatung bei Haben anmelden, mit Passwort, Passkey oder im SSO-Modus über OpenID Connect, und wie der Server Rollen prüft.
+# Für Entwickler: nicht in der Suche der Website (entwicklung.md, „Unterseiten statt langer Seiten“)
+search:
+  exclude: true
 ---
 
 # Anmeldung und SSO-Modus
