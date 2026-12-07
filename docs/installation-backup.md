@@ -238,7 +238,7 @@ podman pull docker.io/tristanteu/haben-backup:latest
 
 ### PostgreSQL-Update
 
-Die Datenbank läuft im Image `tristanteu/haben-db` (aus `deploy/db`): das offizielle `postgres:19` plus die Programme der älteren Versionen ab 16. Findet der Container beim Start im Volume noch einen Datenbestand einer älteren Version, hebt er ihn mit `pg_upgrade` an und startet danach normal. Ein Update auf ein neues Postgres ist damit ein normales Update wie oben, mit Backup vorher. Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:16` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher. Das Upgrade dauert bei einer Buchhaltung meist unter einer Minute; im Log steht es so:
+Die Datenbank läuft im Image `tristanteu/haben-db` (aus `deploy/db`): das offizielle `postgres:19` plus die Programme der älteren Versionen ab 16. Findet der Container beim Start im Volume noch einen Datenbestand einer älteren Version, hebt er ihn mit `pg_upgrade` an und startet danach normal. Ein Update auf ein neues Postgres ist damit ein normales Update wie oben, mit Backup vorher. Das Upgrade dauert bei einer Buchhaltung meist unter einer Minute; im Log steht es so:
 
 ```text
 haben-db: Aktualisiere die Datenbank von PostgreSQL 16 (/var/lib/postgresql/data) auf 19 (/var/lib/postgresql/data/19/docker) …
@@ -254,9 +254,13 @@ podman exec haben-db rm -rf /var/lib/postgresql/data/16     # Quadlets
 
 Schlägt das Upgrade fehl, bricht der Container mit der Meldung von `pg_upgrade` ab und lässt alles, wie es war: Mit dem bisherigen Image (`image: postgres:16` beim Dienst `db` in `compose.override.yml`, `Image=docker.io/library/postgres:16` im Quadlet) startet die alte Datenbank wieder.
 
+Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:16` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher.
+
 ### Update auf das Journal
 
-Wer vor Version 0.7.0 gebucht hat, bei dem prüft Haben beim ersten Start nach dem Update einmal, ob die gesendeten Voranmeldungen, Zusammenfassenden Meldungen und Jahreserklärungen mit dem Journal übereinstimmen (wie der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal)). Belege mit § 13b oder innergemeinschaftlichem Erwerb und Zahlungen auf Ausgangsrechnungen bei Ist, die vor dem Update gebucht wurden, liest Haben dabei mit der Bemessungsgrundlage, die eine heutige Buchung trüge; die gebuchten Zeilen bleiben unverändert, und eine Zahlung, die davon abweicht, meldet die Prüfung. Stimmt alles, ändert sich nichts. **Bei einer Abweichung startet Haben nicht**; im Log stehen Jahr, Zeitraum und Befund mit beiden Beträgen, die Daten bleiben unverändert. Dann gibt es zwei Wege:
+Wer vor Version 0.7.0 gebucht hat, bei dem prüft Haben beim ersten Start nach dem Update einmal, ob die gesendeten Voranmeldungen, Zusammenfassenden Meldungen und Jahreserklärungen mit dem Journal übereinstimmen (wie der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal)). Belege mit § 13b oder innergemeinschaftlichem Erwerb und Zahlungen auf Ausgangsrechnungen bei Ist, die vor dem Update gebucht wurden, liest Haben dabei mit der Bemessungsgrundlage, die eine heutige Buchung trüge; die gebuchten Zeilen bleiben unverändert, und eine Zahlung, die davon abweicht, meldet die Prüfung.
+
+Stimmt alles, ändert sich nichts. **Bei einer Abweichung startet Haben nicht**; im Log stehen Jahr, Zeitraum und Befund mit beiden Beträgen, die Daten bleiben unverändert. Dann gibt es zwei Wege:
 
 - **Auf der bisherigen Version bleiben**, bis das Jahr erklärt ist: das Image auf die letzte Version vor dem Update festsetzen (`tristanteu/haben:x.y.z`; die Version nennt die Release-Notiz). Eine Berichtigung eines solchen Jahres geht nur mit dieser Version.
 - **Die Abweichung übernehmen:** `HABEN_ABWEICHUNG_UEBERNEHMEN=2026` setzen (mehrere Jahre mit Komma) und neu starten. Gesendete Meldungen bleiben, wie sie sind; alles Offene rechnet aus dem Journal, und eine [berichtigte Voranmeldung](umsatzsteuer.md#berichtigte-anmeldung) in diesem Jahr beginnt mit den gesendeten Werten. Die Befunde stehen im Änderungsprotokoll.
