@@ -87,9 +87,9 @@ git clone https://github.com/Speicherstadt/haben.git && cd haben
 podman build -t haben -f Containerfile --build-arg HABEN_COMMIT="$(git rev-parse HEAD)" .   # oder docker build
 ```
 
-Ein eigener Build hat keine Registrierungsnummer für FinTS; die [eigene](installation-anbindungen.md#eigene-nummer) trägst du als `FINTS_PRODUKT_ID` ein.
-
 `HABEN_COMMIT` nennt den Commit, aus dem das Image gebaut ist. `haben status` zeigt ihn als kurze Kennung hinter der Version, so lassen sich Images mit derselben Versionsnummer unterscheiden, etwa ein eigener Build und das letzte Release; im Image steht er außerdem im Label `org.opencontainers.image.revision`. Ohne das Build-Argument bleibt beides leer; die Images von Docker Hub und GHCR (Release, `next` und `edge`) bringen ihn mit.
+
+Ein eigener Build hat keine Registrierungsnummer für FinTS; die [eigene](installation-anbindungen.md#eigene-nummer) trägst du als `FINTS_PRODUKT_ID` ein.
 
 Das `Containerfile` baut die App in zwei Stufen: gebaut wird auf `oven/bun` (Debian, slim), die Laufzeit-Stufe ist [Wolfi](https://github.com/wolfi-dev) (`cgr.dev/chainguard/wolfi-base`) mit dem Bun aus der Build-Stufe. Wolfi nutzt glibc wie Debian, was ERiC voraussetzt, liefert aber aktuelle Versionen der Systempakete, vor allem von poppler, das jedes hochgeladene PDF liest. Node ist nicht im Image, ebenso keine Build-Werkzeuge wie Vite oder esbuild: Server und Skripte sind samt ihren Bibliotheken gebündelt, `node_modules` enthält nur, was sich nicht bündeln lässt: die nativen Bindungen von Typst und koffi und MuPDF als WebAssembly für die Belegvorschau (`scripts/container/laufzeit.ts`). Der Digest von `wolfi-base` ist im `Containerfile` festgehalten, damit ein Build nachvollziehbar bleibt; Renovate hebt ihn jede Woche an. Die Pakete kommen aus dem freien Wolfi-Repository `packages.wolfi.dev`; wer selbst baut, braucht von dort und von `cgr.dev` Zugriff.
 

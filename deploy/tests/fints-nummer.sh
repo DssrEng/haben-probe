@@ -31,3 +31,9 @@ if FINTS_TEST='keine nummer' bauen falsch --secret id=fints_produkt_id,env=FINTS
   echo 'Ein Wert, der keine Registrierungsnummer sein kann, hat den Build nicht abgebrochen.' >&2
   exit 1
 fi
+
+# Zwei Zeilen ergäben zusammengeklebt eine falsche Nummer
+if FINTS_TEST=$'HABENTEST01\nHABENTEST02' bauen zeilen --secret id=fints_produkt_id,env=FINTS_TEST 2> /dev/null; then
+  echo 'Ein Secret mit zwei Zeilen hat den Build nicht abgebrochen.' >&2
+  exit 1
+fi

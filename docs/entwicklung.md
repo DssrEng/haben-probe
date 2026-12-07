@@ -436,7 +436,7 @@ Den Tag legt Actions › *Bump version* (`bump.yml`) mit patch, minor oder major
 Secrets:
 
 - `DOCKER_PAT`: Docker-Hub-Token mit Schreibrecht für `tristanteu/haben`. Für GHCR reicht `GITHUB_TOKEN`, das Paket muss nach dem ersten Push einmal auf öffentlich gestellt werden.
-- `FINTS_PRODUKT_ID`: die Registrierungsnummer des Projekts für FinTS, die `release.yml` als Build-Secret ins Image gibt (`:edge` und `:next` eingeschlossen). Eine neue Nummer kommt erst mit dem nächsten Commit ins Image, nicht mit einem zweiten Lauf desselben. Ohne das Secret, etwa im Fork, entsteht ein Image ohne Nummer.
+- `FINTS_PRODUKT_ID`: die Registrierungsnummer des Projekts für FinTS, die `release.yml` als Build-Secret ins Image gibt (`:edge` und `:next` eingeschlossen). Eine neue Nummer kommt erst mit dem nächsten Commit ins Image, nicht mit einem zweiten Lauf desselben. Fehlt das Secret in `Speicherstadt/haben` oder kann es keine Nummer sein, bricht der Job `fints-nummer` das Release ab, bevor das Image der App gebaut wird; ein Fork baut ohne Nummer.
 
 ### Release Candidates
 

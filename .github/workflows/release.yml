@@ -65,7 +65,8 @@ jobs:
 
   # Registrierungsnummer für FinTS (#2423): Ohne das Secret entstünde ein Image ohne Nummer, und der Lauf wäre trotzdem
   # grün (build-push-action warnt nur). Ein zweiter Lauf desselben Commits holte die Schicht ohne Nummer aus dem
-  # Build-Cache. Deshalb bricht das Release hier ab, bevor etwas gebaut ist. Ein Fork baut ohne Nummer weiter.
+  # Build-Cache. Deshalb bricht das Release der App hier ab, bevor ihr Image gebaut ist (die Images für Backup,
+  # Datenbank und Firmenportal hängen nicht daran). Ein Fork baut ohne Nummer weiter.
   fints-nummer:
     if: github.repository == 'Speicherstadt/haben'
     runs-on: ubuntu-latest
@@ -74,7 +75,8 @@ jobs:
         env:
           FINTS_PRODUKT_ID: ${{ secrets.FINTS_PRODUKT_ID }}
         run: |
-          if ! grep -Eqx '[0-9A-Za-z]{1,25}' <<< "$FINTS_PRODUKT_ID"; then
+          # Der ganze Wert, nicht je Zeile: Von einem mehrzeiligen Secret nähme der Build nur die erste Zeile oder keine
+          if [[ ! "${FINTS_PRODUKT_ID%$'\n'}" =~ ^[0-9A-Za-z]{1,25}$ ]]; then
             echo "::error::Das Secret FINTS_PRODUKT_ID fehlt oder ist keine Registrierungsnummer (bis 25 Buchstaben und Ziffern)."
             exit 1
           fi
@@ -85,7 +87,7 @@ jobs:
     needs: [tested, checks, checks-voll, erweiterung, fints-nummer]
     # Die Prüfungen liefen durch oder waren nicht nötig; ohne Tag (Start von Hand, :edge) fehlt die Erweiterung, im
     # Fork die Prüfung der FinTS-Nummer
-    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' && needs.erweiterung.result != 'failure' && needs.fints-nummer.result != 'failure' }}
+    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' && needs.erweiterung.result != 'failure' && (needs.fints-nummer.result == 'success' || needs.fints-nummer.result == 'skipped') }}
     uses: firsttris/workflows/.github/workflows/docker-release.yml@abd6ffa4a563a69fdc0f206944a08260029a91d3 # main
     with:
       image: tristanteu/haben

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { FintsProdukt } from "@haben/import";
 import pkg from "../../../../../../package.json" with { type: "json" };
 import { BankError } from "./bank-error.ts";
-import { env } from "../../env.ts";
+import { env, FINTS_PRODUKT_FORM } from "../../env.ts";
 
 /*
  * Produktregistrierung für FinTS (#654, #2423). Die Deutsche Kreditwirtschaft vergibt die Nummer je Produkt und
@@ -15,14 +15,11 @@ import { env } from "../../env.ts";
 /** Wohin das Containerfile die Nummer des offiziellen Builds schreibt */
 export const FINTS_PRODUKT_DATEI = "/app/fints-produkt-id";
 
-/** Wie FINTS_PRODUKT_ID in env.ts: HKVVB Produktbezeichnung an..25 */
-const NUMMER = /^[0-9A-Za-z]{1,25}$/;
-
 /** Die Nummer aus dem Image; null ohne Datei (eigener Build, Entwicklung) oder mit einem Inhalt, der keine Nummer ist */
 function eingebauteNummer(datei: string): string | null {
   try {
     const nummer = readFileSync(datei, "utf8").trim();
-    return NUMMER.test(nummer) ? nummer : null;
+    return FINTS_PRODUKT_FORM.test(nummer) ? nummer : null;
   } catch {
     return null;
   }
@@ -38,12 +35,12 @@ export function fintsProdukt(datei = FINTS_PRODUKT_DATEI): FintsProdukt | null {
   return id ? { id, version: fintsProduktVersion(pkg.version) } : null;
 }
 
-export function fintsConfigured(): boolean {
-  return fintsProdukt() !== null;
+export function fintsConfigured(datei = FINTS_PRODUKT_DATEI): boolean {
+  return fintsProdukt(datei) !== null;
 }
 
-export function fintsProduktOderFehler(): FintsProdukt {
-  const produkt = fintsProdukt();
+export function fintsProduktOderFehler(datei = FINTS_PRODUKT_DATEI): FintsProdukt {
+  const produkt = fintsProdukt(datei);
   if (!produkt)
     throw new BankError(
       "FinTS ist nicht eingerichtet: Dieser Build bringt keine Registrierungsnummer mit. Der Betreiber nimmt das offizielle Image oder trägt eine eigene in FINTS_PRODUKT_ID ein.",

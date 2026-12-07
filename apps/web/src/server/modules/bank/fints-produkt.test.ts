@@ -33,9 +33,11 @@ describe("FinTS-Produktnummer", () => {
 
   it("lässt FinTS ohne Nummer aus (Build ohne das Secret) und sagt, was der Betreiber tut", async () => {
     const produkt = await load();
-    expect(produkt.fintsConfigured()).toBe(false);
-    expect(produkt.fintsProdukt(join(ordner, "fehlt"))).toBeNull();
-    expect(() => produkt.fintsProduktOderFehler()).toThrow(
+    // Mit Pfad: Im Dev-Container liegt das Repository unter /app, eine dort angelegte Datei gälte sonst als eingebaut
+    const fehlt = join(ordner, "fehlt");
+    expect(produkt.fintsConfigured(fehlt)).toBe(false);
+    expect(produkt.fintsProdukt(fehlt)).toBeNull();
+    expect(() => produkt.fintsProduktOderFehler(fehlt)).toThrow(
       "FinTS ist nicht eingerichtet: Dieser Build bringt keine Registrierungsnummer mit. Der Betreiber nimmt das offizielle Image oder trägt eine eigene in FINTS_PRODUKT_ID ein.",
     );
   });
