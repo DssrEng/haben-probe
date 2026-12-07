@@ -3043,15 +3043,50 @@
     {
       "idx": 434,
       "version": "7",
-      "when": 1796624193183,
-      "tag": "0434_ek",
+      "when": 1796580553408,
+      "tag": "0434_fremdrechnung_verwendungszweck",
       "breakpoints": true
     },
     {
       "idx": 435,
       "version": "7",
-      "when": 1796624197928,
-      "tag": "0435_ek_rechtsform_trigger",
+      "when": 1796634523890,
+      "tag": "0435_anhaenge_e_rechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 436,
+      "version": "7",
+      "when": 1796637829678,
+      "tag": "0436_bank_kontenwahl",
+      "breakpoints": true
+    },
+    {
+      "idx": 437,
+      "version": "7",
+      "when": 1796641319626,
+      "tag": "0437_gbr_kapitalkonten",
+      "breakpoints": true
+    },
+    {
+      "idx": 438,
+      "version": "7",
+      "when": 1796641330972,
+      "tag": "0438_gbr_kapitalkonten_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 439,
+      "version": "7",
+      "when": 1796651367733,
+      "tag": "0439_ek",
+      "breakpoints": true
+    },
+    {
+      "idx": 440,
+      "version": "7",
+      "when": 1796651372594,
+      "tag": "0440_ek_rechtsform_trigger",
       "breakpoints": true
     }
   ]

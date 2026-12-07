@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import postgres from "postgres";
+import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { currentDay, day, firstLink, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { statusBleibtSichtbar } from "./kopfzeile.ts";
@@ -835,6 +836,34 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(new RegExp(`Anhang: Rechnung-${number}\\.pdf(?!, )`));
 });
 
+test("Anhänge in die E-Rechnung: im Entwurf einschalten, beim Festschreiben stehen sie im XML (#1279)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page, "Alpenblick Media AG · München");
+  await page.getByLabel("Beschreibung Position 1").fill("Prüfung der Anlage");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("500");
+  const schalter = page.getByRole("checkbox", { name: "Anhänge in die E-Rechnung" });
+  await expect(schalter).not.toBeChecked();
+  await expect(schalter).toHaveAccessibleDescription(/höchstens 10 MB/);
+  await schalter.check();
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("checkbox", { name: "Anhänge in die E-Rechnung" })).toBeChecked();
+
+  await page
+    .getByLabel("PDF-Anhänge auswählen")
+    .setInputFiles([{ name: "pruefbericht.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Prüfbericht") }]);
+  await expect(page.getByRole("region", { name: "Anhänge" }).getByText("pruefbericht.pdf: angehängt.")).toBeVisible();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+  const id = new URL(page.url()).pathname.split("/").at(-1);
+  const xml = (await (await page.request.get(`/api/rechnung/${id}/xml`)).body()).toString();
+  expect(xml).toContain("<ram:TypeCode>916</ram:TypeCode>");
+  expect(xml).toContain(`filename="pruefbericht.pdf">${attachmentPdf("Prüfbericht").toString("base64")}<`);
+});
+
 test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand auswählen, beim Kopieren übernehmen (#415)", async () => {
   await go("/angebote/neu");
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
@@ -1077,13 +1106,13 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await filter.getByLabel("Tätigkeit").fill("");
   await expect(liste).toContainText("Rufbereitschaft");
 
-  // Abrechnen verlangt den Kunden im Filter; der Stand ist dann fest „offen“
+  // Abrechnen ohne Kunden zeigt je Kunde die offene, abrechenbare Zeit (#2552); der Stand ist fest „offen“
   await page.getByRole("button", { name: "Abrechnen", exact: true }).click();
   const abrechnen = page.getByRole("form", { name: "Leistungen abrechnen" });
-  await expect(abrechnen).toContainText("Wähle in der Liste unten den Kunden");
+  await expect(abrechnen.locator(".table-row").filter({ hasText: "Rheinpixel GmbH" })).toContainText(/3 Einträge.*4:30 Std\..*427,50/);
   await expect(filter.getByLabel("Stand")).toHaveValue("offen");
   await expect(filter.getByLabel("Stand")).toBeDisabled();
-  await expect(abrechnen.getByRole("button", { name: "Rechnungsentwurf anlegen" })).toBeDisabled();
+  // Einzelne Einträge wählt man mit dem Kunden im Filter
   await filter.getByLabel("Kunde").selectOption({ label: "Rheinpixel GmbH" });
   // Die offenen, abrechenbaren Einträge sind gewählt, der interne fehlt: 4,5 Std. zu 95,00 € = 427,50 €
   await expect(liste.getByRole("checkbox", { name: /Eintrag vom .* abrechnen/ })).toHaveCount(3);
@@ -1163,6 +1192,49 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(noch).toContainText("keine offenen, abrechenbaren Einträge");
   await expect(liste.getByRole("checkbox")).toHaveCount(0);
   await expect(noch.getByRole("button", { name: "Rechnungsentwurf anlegen" })).toBeDisabled();
+});
+
+test("Mehrere Kunden in einem Durchgang abrechnen: je Kunde ein Entwurf, ohne Satz mit Grund im Ergebnis (#2552)", async () => {
+  await go("/leistungen");
+  for (const [kunde, satz] of [
+    ["Rheinpixel GmbH", "95"],
+    ["Alpenblick Media AG", "120"],
+    ["Nordwerk Software GmbH", ""],
+  ] as const) {
+    await page.locator(".page-head").getByRole("button", { name: "Neuer Eintrag" }).click();
+    const neu = page.getByRole("form", { name: "Neuer Eintrag" });
+    await neu.getByLabel("Kunde").selectOption({ label: kunde });
+    await neu.getByLabel("Dauer", { exact: true }).fill("2:00");
+    if (satz) await neu.getByLabel(/Stundensatz/).fill(satz);
+    await neu.getByLabel(/Tätigkeit/).fill("Monatsbetreuung");
+    await neu.getByRole("button", { name: "Anlegen" }).click();
+    await expect(page.getByText("Eintrag angelegt.")).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Abrechnen", exact: true }).click();
+  const abrechnen = page.getByRole("form", { name: "Leistungen abrechnen" });
+  const zeile = (kunde: string) => abrechnen.locator(".table-row").filter({ hasText: kunde });
+  await expect(zeile("Alpenblick Media AG")).toContainText(/1 Eintrag.*2:00 Std\..*240,00/);
+  await expect(zeile("Nordwerk Software GmbH")).toContainText("fehlt der Stundensatz");
+  await abrechnen.getByRole("button", { name: "Entwürfe anlegen" }).click();
+
+  const ergebnis = abrechnen.getByRole("region", { name: "Ergebnis" });
+  await expect(ergebnis).toContainText("2 von 3 Entwürfen angelegt");
+  await expect(ergebnis.getByRole("link", { name: "Rechnungsentwurf öffnen" })).toHaveCount(2);
+  await expect(ergebnis.getByRole("listitem").filter({ hasText: "Nordwerk Software GmbH" })).toContainText("fehlt der Stundensatz");
+  // Abgerechnete Kunden verschwinden aus der Übersicht, der ohne Satz bleibt
+  await expect(zeile("Rheinpixel GmbH")).toHaveCount(0);
+  await expect(zeile("Nordwerk Software GmbH")).toBeVisible();
+  // Der Test „Kontaktseite“ weiter unten erwartet Nordwerk ohne offene Einträge
+  await page
+    .getByRole("region", { name: "Leistungsliste" })
+    .locator(".table-row")
+    .filter({ hasText: "Nordwerk Software GmbH" })
+    .getByRole("button", { name: /löschen/ })
+    .click();
+  await page.getByRole("dialog", { name: "Eintrag löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByText("Eintrag gelöscht.")).toBeVisible();
+  await ergebnis.getByRole("listitem").filter({ hasText: "Alpenblick Media AG" }).getByRole("link").click();
+  await expect(page.getByRole("region", { name: "Enthaltene Leistungen" })).toContainText("Monatsbetreuung");
 });
 
 test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufheben stellt ihn her", async () => {
@@ -1824,11 +1896,11 @@ test("Sondergebiete: tatsächlichen Leistungsort in Rechnung, Angebot und Serie 
 });
 
 test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahmens, „PDF öffnen“ auch am Desktop (#2113)", async ({ browser }) => {
-  // Rechnung und Angebot hat dieser Abschnitt schon festgeschrieben; dazu ein Beleg als PDF
+  // Rechnung und Angebot hat dieser Abschnitt schon festgeschrieben; dazu ein Beleg als PDF, der in der Seitenansicht steht (#2155)
   await go("/belege");
   await page
     .locator("input[type=file][multiple]")
-    .setInputFiles([{ name: "vorschau-beleg.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Vorschau") }]);
+    .setInputFiles([{ name: "vorschau-beleg.pdf", mimeType: "application/pdf", buffer: Buffer.from(textPdf(["Vorschau"])) }]);
   await expect(page.getByText("vorschau-beleg.pdf: abgelegt.")).toBeVisible();
   const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const seiten: [string, string][] = [];
@@ -1856,29 +1928,29 @@ test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahm
     });
     for (const [url, pdf] of seiten) {
       await gehe(seite, url);
-      const vorschau = seite.getByRole("region", { name: "PDF" });
-      // Neben dem Beleg steht der Link als „Neuer Tab“ im Kopf der Spalte statt unter dem Rahmen (#1975)
-      const neben = url.startsWith("/belege/") && anzeige;
-      const oeffnen = neben
-        ? seite.getByRole("region", { name: "Beleg" }).getByRole("link", { name: "Neuer Tab" })
-        : vorschau.getByRole("link", { name: "PDF öffnen" });
+      const beleg = url.startsWith("/belege/");
+      // Der Beleg zeigt seine Seiten selbst, mit und ohne PDF-Anzeige des Browsers gleich; „Öffnen“ steht in seiner Leiste
+      const vorschau = beleg ? seite.getByRole("region", { name: "Beleg" }) : seite.getByRole("region", { name: "PDF" });
+      const oeffnen = beleg ? vorschau.getByRole("link", { name: "Öffnen" }) : vorschau.getByRole("link", { name: "PDF öffnen" });
       await expect(oeffnen, url).toBeVisible();
       await expect(oeffnen).toHaveAttribute("href", pdf);
       await expect(oeffnen).toHaveAttribute("target", "_blank");
-      if (neben) await expect(vorschau.getByRole("link", { name: "PDF öffnen" })).toBeHidden();
       // Herunterladen steht in beiden Fällen nur im Seitenkopf, bei Rechnung und Angebot als „PDF herunterladen“, beim Beleg als „Original herunterladen“
       await expect(vorschau.getByRole("link", { name: /herunterladen/ })).toHaveCount(0);
       // Beim Beleg im Menü `⋯` des Kopfs (#1975)
-      if (url.startsWith("/belege/")) await seite.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).click();
+      if (beleg) await seite.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).click();
       await expect(seite.locator(".page-head").locator(`a[href="${pdf}?download"]`)).toBeVisible();
-      if (url.startsWith("/belege/")) await seite.keyboard.press("Escape");
-      if (anzeige) {
+      if (beleg) await seite.keyboard.press("Escape");
+      if (beleg) {
+        await expect(seite.locator("iframe")).toHaveCount(0);
+        await expect(vorschau.getByRole("img", { name: "Seite 1" })).toBeVisible();
+      } else if (anzeige) {
         await expect(vorschau.locator("iframe")).toHaveAttribute("src", `${pdf}#view=Fit`);
       } else {
         await expect(vorschau.locator("iframe")).toHaveCount(0);
         await expect(vorschau).toContainText("Dein Browser zeigt das PDF hier nicht an.");
       }
-      if (url.startsWith("/belege/") && anzeige) {
+      if (beleg && anzeige) {
         // Die Leertaste lädt den Link im Menü wie Enter, das Menü schließt (#1975)
         await seite.locator(".page-head").getByRole("button", { name: "Weitere Aktionen" }).press("Enter");
         await expect(seite.getByRole("menuitem", { name: "Original herunterladen" })).toBeFocused();
@@ -1886,9 +1958,10 @@ test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahm
         await seite.keyboard.press(" ");
         await download;
         await expect(seite.getByRole("menu")).toHaveCount(0);
-        // Am Handy öffnet „Beleg“ ein PDF gleich im eigenen Tab; im Blatt stünde nur „PDF öffnen“
+        // Am Handy öffnet „Beleg“ das Blatt von unten, auch bei einem PDF (#2155): ein Knopf, kein Link in einen eigenen Tab
         await seite.setViewportSize({ width: 375, height: 812 });
-        await expect(seite.locator(".action-bar").getByRole("link", { name: "Beleg" })).toHaveAttribute("href", pdf);
+        await expect(seite.locator(".action-bar").getByRole("button", { name: "Beleg" })).toBeVisible();
+        await expect(seite.locator(".action-bar").getByRole("link", { name: "Beleg" })).toHaveCount(0);
         await seite.setViewportSize({ width: 1280, height: 900 });
       }
     }

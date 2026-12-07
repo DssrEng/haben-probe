@@ -40,9 +40,14 @@ const searchSchema = z.object({
   /** Zeitraum nach Buchungsdatum (#2330) */
   von: z.optional(isoDatum),
   bis: z.optional(isoDatum),
+  /** Nur Zugänge oder nur Abgänge, nur Umsätze mit Duplikatsverdacht (#2589) */
+  bewegung: z.optional(z.enum(["zugang", "abgang"])),
+  dublette: z.optional(z.literal(true)),
   /** Ergebnis der Rückleitung von der Bank */
   abruf: z.optional(z.enum(["ok", "fehler"])),
   meldung: z.optional(z.string().check(z.maxLength(500))),
+  /** Nach der Rückleitung: Zustimmung, deren Konten noch zu wählen sind (#2168) */
+  wahl: z.optional(z.uuid()),
   /** „Umsätze importieren“ aus der Schnellsuche (#1052): Fokus auf „Datei importieren“ */
   neu: neuParam,
 });
@@ -58,6 +63,8 @@ export const Route = createFileRoute("/_app/bank")({
     dir: search.dir,
     von: search.von,
     bis: search.bis,
+    bewegung: search.bewegung,
+    dublette: search.dublette,
   }),
   loader: async ({ deps }) => {
     const [overview, amazonAbruf] = await Promise.all([
@@ -71,6 +78,8 @@ export const Route = createFileRoute("/_app/bank")({
           dir: deps.dir ?? "ab",
           von: deps.von,
           bis: deps.bis,
+          bewegung: deps.bewegung,
+          dublette: deps.dublette,
         },
       }),
       // „Amazon Datenabruf“ nur mit eingerichtetem Zugang (#1947)
@@ -110,6 +119,7 @@ function BankPage() {
     connecting,
     setConnecting,
     result: search.abruf ? { ok: search.abruf === "ok", message: search.meldung ?? "" } : null,
+    wahl: search.wahl ? { id: search.wahl, hinweis: search.meldung ?? null } : null,
     von: "/bank",
   });
   // Die Meldungen des Amazon-Abrufs stehen bei denen des Dateiimports; schließen schließt sie auch auf dem Server (#2209)

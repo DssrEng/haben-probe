@@ -46,7 +46,7 @@ Das Token braucht das Recht `leistungen:schreiben` (anlegen und löschen) oder `
 
 Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) macht **Abrechnen** aus den offenen Einträgen eines Kunden einen Rechnungsentwurf:
 
-1. Wähle **Abrechnen**, dann im Filter der Liste den Kunden und, wenn du willst, Zeitraum, Projekt oder Tätigkeit. Der Stand steht dabei fest auf „Offen“. Die Liste zeigt dann genau die Einträge, die zur Wahl stehen, jeder mit einem Kästchen.
+1. Wähle **Abrechnen**, dann im Filter der Liste den Kunden (ohne Kunden: [mehrere auf einmal](#mehrere-kunden-auf-einmal)) und, wenn du willst, Zeitraum, Projekt oder Tätigkeit. Der Stand steht dabei fest auf „Offen“. Die Liste zeigt dann genau die Einträge, die zur Wahl stehen, jeder mit einem Kästchen.
 2. Alle sind angehakt. Nimm heraus, was nicht in diesen Entwurf soll; das Kästchen über der Liste wählt alle ab oder an. Ändert sich der Filter, sind wieder alle angehakt.
 3. Haben zeigt vorab, wie viele Einträge angehakt sind, wie viele Stunden und welche Summe netto herauskommt, und wie die Positionen aussehen.
 4. **Rechnungsentwurf anlegen** öffnet den Entwurf. Prüfe ihn wie jeden Entwurf, ergänze ihn und schreibe ihn fest. Die nicht angehakten Einträge bleiben offen.
@@ -56,11 +56,17 @@ Was in den Entwurf kommt:
 - Die angehakten Einträge des Kunden. Sie müssen **abrechenbar** und noch **offen** sein: Nicht abrechenbare Einträge und solche, die schon auf einer Rechnung stehen, bietet Haben nicht an. Wurde einer inzwischen anderweitig abgerechnet, legt Haben nichts an und bittet, die Liste neu zu laden.
 - Der einzige aktive [Ansprechpartner](kontakte.md#ansprechpartner) des Kunden, bei mehreren keiner, und seine [Lieferanschrift](kontakte.md#lieferanschriften) aus der Vorgabe.
 - Einleitung und Hinweis aus dem [Standard-Textbaustein für Rechnungen](rechnungen.md#standard-je-belegart), wenn es einen gibt.
-- **Eine Position je Stundensatz**, Bezeichnung „Leistungen“ (auf Englisch „Services“), Einheit Std., Menge die Summe der abrechenbaren Dauern. Die Menge rundet Haben einmal je Position auf Tausendstel Stunden (100 Minuten sind 1,667 Std.), nicht je Eintrag. Als Text unter der Position stehen die Projekte der Einträge und der Verweis „Einzelaufstellung im Stundennachweis zu dieser Rechnung (Anlage)“ (auf Englisch „Itemised in the timesheet attached to this invoice“). Den Text kannst du im Entwurf ändern. Bei einer E-Rechnung muss die [Leistungsbeschreibung im XML stehen](rechnungen.md#überschriften-zwischensummen-und-paketpreise); der Stundennachweis steckt nicht darin, auch nicht als eingebetteter [Anhang](rechnungen.md#zusätzliche-anhänge).
+- **Eine Position je Stundensatz**, Bezeichnung „Leistungen“ (auf Englisch „Services“), Einheit Std., Menge die Summe der abrechenbaren Dauern. Die Menge rundet Haben einmal je Position auf Tausendstel Stunden (100 Minuten sind 1,667 Std.), nicht je Eintrag. Als Text unter der Position stehen die Projekte der Einträge und der Verweis „Einzelaufstellung im Stundennachweis zu dieser Rechnung (Anlage)“ (auf Englisch „Itemised in the timesheet attached to this invoice“). Den Text kannst du im Entwurf ändern. Bei einer E-Rechnung muss die [Leistungsbeschreibung im XML stehen](rechnungen.md#überschriften-zwischensummen-und-paketpreise); der Stundennachweis steckt nur darin, wenn **Anhänge in die E-Rechnung** an ist ([Anhänge in der E-Rechnung](rechnungen.md#anhänge-in-der-e-rechnung)).
 - **Leistungszeitraum** vom ersten bis zum letzten Arbeitstag der Einträge, Rechnungsdatum heute, Steuersatz und Zahlungsziel wie bei einem neuen Entwurf. Format (bei einer Leitweg-ID XRechnung), Sprache und Skonto übernimmt Haben vom Kunden, wie im Rechnungseditor.
 - Fehlt bei einem Eintrag der Stundensatz, legt Haben nichts an: Trage ihn am Eintrag oder im Kontakt ein.
 
 In Haben zeigen der Entwurf und die festgeschriebene Rechnung unter **Enthaltene Leistungen**, aus welchen Einträgen sie entstanden ist.
+
+### Mehrere Kunden auf einmal
+
+Ohne Kunden im Filter zeigt **Abrechnen** je Kunde mit offenen, abrechenbaren Einträgen im Filter eine Zeile mit Anzahl, Stunden und Summe netto; fehlt bei einem Eintrag der Stundensatz, steht das darunter. Ein archivierter Kontakt oder einer, der kein Kunde mehr ist, steht mit seinen offenen Einträgen in der Liste, lässt sich aber nicht abrechnen. **Vormonat** setzt den Zeitraum auf den Vormonat.
+
+Alle Kunden sind angehakt. **Entwürfe anlegen** macht je angehaktem Kunden einen Entwurf aus seinen Einträgen im Filter, genau wie das Abrechnen dieses einen Kunden. Danach steht jeder Kunde mit einem Link auf seinen Entwurf da. Geht es bei einem nicht, etwa weil ein Stundensatz fehlt oder die Einträge inzwischen abgerechnet sind, steht er mit dem Grund dabei; die übrigen Entwürfe sind trotzdem angelegt. Festschreiben und Versenden bleibt je Entwurf ein eigener Schritt.
 
 ### Stundennachweis
 

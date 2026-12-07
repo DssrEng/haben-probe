@@ -1638,12 +1638,22 @@ export const invoices = pgTable(
     /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften; aus = durchgehend 1, 2, 3 */
     groupedNumbering: boolean("grouped_numbering").notNull().default(false),
     /**
+     * Anhänge in die E-Rechnung (#1279): Beim Festschreiben kommen die Anhänge samt Stundennachweis als rechnungsbegründende
+     * Unterlagen (BG-24) ins XML. Aus = das XML wie ohne Anhänge; ältere Rechnungen bleiben aus.
+     */
+    attachmentsInEInvoice: boolean("attachments_in_einvoice").notNull().default(false),
+    /**
      * Referenzen nach EN 16931 (#389), leer = keine: Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und
      * Lieferschein (BT-16). Im XML an ihrem eigenen Feld, im PDF im Kopfblock.
      */
     buyerOrderReference: text("buyer_order_reference").notNull().default(""),
     sellerOrderReference: text("seller_order_reference").notNull().default(""),
     despatchAdviceReference: text("despatch_advice_reference").notNull().default(""),
+    /**
+     * Verwendungszweck (BT-83) einer Rechnung aus einem Fremdsystem (#2554), leer = keiner. Der Bankabgleich nutzt ihn wie
+     * eine zweite Rechnungsnummer. Eigene Rechnungen lassen ihn leer; ihre E-Rechnung nennt dort die Rechnungsnummer.
+     */
+    paymentReference: text("payment_reference").notNull().default(""),
     /** Sprache des PDFs */
     language: text("language", { enum: ["de", "en"] })
       .notNull()
@@ -2431,6 +2441,27 @@ export const gbrShares = pgTable(
   ],
 );
 
+/**
+ * Stand des Kapitalkontos eines Gesellschafters am 1. Januar (#2540), etwa beim Umstieg auf Haben. Spätere Jahre rechnen von
+ * hier weiter: Anfangsstand + Gewinnanteil + Einlagen − Entnahmen. Negativ, wenn mehr entnommen als eingelegt und verdient ist.
+ */
+export const gbrCapitalOpenings = pgTable(
+  "gbr_capital_openings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    year: smallint("year").notNull(),
+    partnerNumber: integer("partner_number")
+      .notNull()
+      .references(() => gbrPartners.id),
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+  },
+  (t) => [
+    uniqueIndex("gbr_capital_openings_year_partner").on(t.year, t.partnerNumber),
+    check("gbr_capital_openings_year", sql`${t.year} between 2000 and 2100`),
+    check("gbr_capital_openings_amount", sql`${t.amount} between -100000000000 and 100000000000`),
+  ],
+);
+
 /** Buchungen. Festgeschrieben ab Entstehung; Korrektur nur per Gegenbuchung. */
 export const journalEntries = pgTable(
   "journal_entries",
@@ -2477,6 +2508,33 @@ export const journalEntries = pgTable(
     index("journal_entries_description_trgm_idx").using("gin", sql`haben_unaccent(${t.description}) gin_trgm_ops`),
     // Ob eine Buchung storniert ist, fragt die Schnellsuche je Treffer (#617)
     index("journal_entries_reverses_idx").on(t.reversesId).where(sql`${t.reversesId} is not null`),
+  ],
+);
+
+/**
+ * Nachträgliche Zuordnung einer Einlage oder Entnahme der GbR zu einem Gesellschafter (#2540), für Buchungen ohne
+ * Gesellschafter (Import, Dauerbeleg, Altbestand). Das festgeschriebene Journal bleibt unverändert; es gilt die Zeile mit
+ * der höchsten Version. Nur anhängen: jede Zuordnung ist eine neue Zeile mit wer, wann, vorher und nachher.
+ */
+export const gbrAssignments = pgTable(
+  "gbr_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    journalEntryId: uuid("journal_entry_id")
+      .notNull()
+      .references(() => journalEntries.id),
+    version: smallint("version").notNull(),
+    partnerNumber: integer("partner_number")
+      .notNull()
+      .references(() => gbrPartners.id),
+    previousPartnerNumber: integer("previous_partner_number").references(() => gbrPartners.id),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("gbr_assignments_entry_version").on(t.journalEntryId, t.version),
+    check("gbr_assignments_version", sql`${t.version} >= 1`),
+    check("gbr_assignments_changed", sql`${t.previousPartnerNumber} is distinct from ${t.partnerNumber}`),
   ],
 );
 
@@ -3100,15 +3158,28 @@ export type BankConnectionAccount = {
 };
 
 /**
+ * Ein Konto in Euro mit IBAN, das die Bank für eine Zustimmung bei Enable Banking freigegeben hat (#2168). Vollständig
+ * nennt sie die Konten nur beim Anlegen der Sitzung; Haben merkt sie sich für „Konten wählen“ ohne neue Anmeldung.
+ */
+export type BankConnectionReleasedAccount = {
+  uid: string;
+  iban: string;
+  identificationHash?: string | null;
+  /** Bezeichnung der Bank: Produkt, sonst Beschreibung, sonst Kontoname; leer, wenn sie keine nennt */
+  label: string;
+};
+
+/**
  * Zustimmungen für den automatischen Kontoabruf über Enable Banking. Die Sitzungskennung liegt
- * verschlüsselt in `ciphertext`; `state` verknüpft die Rückleitung der Bank mit dem Eintrag.
+ * verschlüsselt in `ciphertext`; `state` verknüpft die Rückleitung der Bank mit dem Eintrag. Status „wahl“: Die Bank
+ * hat die Konten freigegeben, die Person wählt noch, welche Haben übernimmt (#2168).
  */
 export const bankConnections = pgTable("bank_connections", {
   id: uuid("id").primaryKey().defaultRandom(),
   aspspName: text("aspsp_name").notNull(),
   aspspCountry: text("aspsp_country").notNull(),
   psuType: text("psu_type", { enum: ["personal", "business"] }).notNull(),
-  status: text("status", { enum: ["wartet", "aktiv", "abgelaufen", "widerrufen", "fehler"] })
+  status: text("status", { enum: ["wartet", "wahl", "aktiv", "abgelaufen", "widerrufen", "fehler"] })
     .notNull()
     .default("wartet"),
   state: text("state").unique(),
@@ -3117,6 +3188,8 @@ export const bankConnections = pgTable("bank_connections", {
   /** Beim Verbinden gewählt: erster Abruf neuer Konten ab diesem Tag; geht beim Abschluss an die Konten */
   fetchFrom: date("fetch_from", { mode: "string" }),
   accounts: jsonb("accounts").$type<BankConnectionAccount[]>().notNull().default([]),
+  /** Alle Konten, die die Zustimmung freigibt, gewählt oder nicht; leer bei Zustimmungen von vor #2168 */
+  releasedAccounts: jsonb("released_accounts").$type<BankConnectionReleasedAccount[]>().notNull().default([]),
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

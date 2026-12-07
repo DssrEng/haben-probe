@@ -14,16 +14,16 @@ COPY packages/import/package.json packages/import/
 RUN bun install --frozen-lockfile
 COPY . .
 # Ins Laufzeit-Image kommt nur, was zur Laufzeit läuft (scripts/container/laufzeit.ts): das Server-Bundle, die Skripte,
-# die Bun im Image startet, gebündelt unter ihrem Pfad aus dem Repository, und ein node_modules nur mit den nativen
-# Paketen (Typst, koffi). Keine Build-Werkzeuge und keine Pakete, die schon im Bundle stecken; der CI-Job container
-# lädt die externen Module aller Bundles
+# die Bun im Image startet, gebündelt unter ihrem Pfad aus dem Repository, und ein node_modules nur mit den Paketen, die
+# sich nicht bündeln lassen (Typst, koffi, mupdf). Keine Build-Werkzeuge und keine Pakete, die schon im Bundle stecken;
+# der CI-Job container lädt die externen Module aller Bundles
 RUN bun run build \
  && bun scripts/container/laufzeit.ts /laufzeit
 
 # Laufzeit auf Wolfi statt Debian: glibc wie bisher (ERiC ist eine glibc-Bibliothek, Alpine mit musl ginge nicht),
 # aber aktuelle Upstream-Versionen, vor allem von poppler, das jedes hochgeladene PDF liest. Wolfi ist rollend; der
 # Digest hält den Build reproduzierbar, Renovate hebt ihn an.
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:f451ed0bb366a673c00f8c785c525714aee443096c7e2376b7b98aa0b74c88d7
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
 # Dasselbe Bun wie in der Build-Stufe (glibc-Build); Renovate verfolgt oven/bun weiter an beiden Stellen
 COPY --from=docker.io/oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 # poppler-utils: pdftotext und pdftoppm für hochgeladene PDFs (Textebene, Seitenbilder für einen eigenen KI-Dienst),
@@ -38,12 +38,18 @@ RUN echo https://packages.wolfi.dev/os > /etc/apk/repositories \
 ENV NODE_ENV=production \
     PORT=3000 \
     ERIC_WORKER_PATH=/app/packages/elster/src/worker.ts \
+    PDF_WORKER_PATH=/app/apps/web/src/server/modules/belege/pdf-worker.ts \
     HABEN_EINVOICE_DIR=/app/packages/dokumente \
     DOCUMENTS_DIR=/var/lib/haben/belege \
     ERIC_LOG_DIR=/var/lib/haben/eric-log \
     ERIC_DIR=/var/lib/haben/eric \
-    XDG_CACHE_HOME=/tmp/.cache
-# XDG_CACHE_HOME: Fontconfig (pdftoppm) braucht einen beschreibbaren Cache, auch bei schreibgeschütztem Dateisystem
+    XDG_CACHE_HOME=/tmp/.cache \
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+# XDG_CACHE_HOME: Fontconfig (pdftoppm) braucht einen beschreibbaren Cache, auch bei schreibgeschütztem Dateisystem.
+# BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 schaltet Buns Zwischenspeicher für übersetzten Code ab (Bun-Doku, „Environment
+# variables“), wie im Image von oven/bun; von dort kommt hier nur die Binärdatei, nicht die Umgebung. Sonst läge er
+# unter XDG_CACHE_HOME (das zeigt laufzeit.test.ts), und Bun lüde ihn beim nächsten Start von dort; ins
+# Temp-Verzeichnis schreibt jeder, der es einhängt
 WORKDIR /app
 COPY --from=build /laufzeit ./
 COPY deploy/entrypoint.sh /usr/local/bin/haben-entrypoint

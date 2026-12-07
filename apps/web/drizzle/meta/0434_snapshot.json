@@ -1,5 +1,5 @@
 {
-  "id": "0233e181-653f-4cbb-ba76-99f4827e009a",
+  "id": "09eebf81-b79e-48e7-9aa8-350979ec75e4",
   "prevId": "b2906972-f6e3-4e43-8a5f-c521dba67645",
   "version": "7",
   "dialect": "postgresql",
@@ -4777,7 +4777,7 @@
         },
         "company_rechtsform": {
           "name": "company_rechtsform",
-          "value": "\"company\".\"rechtsform\" in ('einzelunternehmen', 'ek', 'gbr', 'gmbh', 'ug')"
+          "value": "\"company\".\"rechtsform\" in ('einzelunternehmen', 'gbr', 'gmbh', 'ug')"
         },
         "company_nav_color": {
           "name": "company_nav_color",
@@ -11870,6 +11870,13 @@
         },
         "despatch_advice_reference": {
           "name": "despatch_advice_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "payment_reference": {
+          "name": "payment_reference",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

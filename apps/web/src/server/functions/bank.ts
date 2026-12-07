@@ -58,7 +58,7 @@ import {
   reverseNeutralization,
 } from "../modules/bank/index.ts";
 import { deleteEnableBankingSettings, enableBankingSettingsSchema, enableBankingSettingsSummary, saveEnableBankingSettings } from "../modules/bank/index.ts";
-import { listBanks, removeConnection, startConnection, syncConnection } from "../modules/bank/index.ts";
+import { chooseConnectionAccounts, kontenwahlLaden, listBanks, removeConnection, startConnection, syncConnection } from "../modules/bank/index.ts";
 import { fintsConfigured } from "../modules/bank/index.ts";
 import { klaerungView, resolveConflict, resolveConflictSchema } from "../modules/bank/index.ts";
 import { abrufUndKarten, kontenAngaben } from "./bank-karten.ts";
@@ -78,10 +78,14 @@ export const getBankOverview = createServerFn({ method: "GET" })
       sort: z.enum(UMSATZ_SORTIERFELDER).default("datum"),
       dir: z.enum(SORTIERRICHTUNGEN).default("ab"),
       ...zeitraumFelder,
+      /** Nur Zugänge oder nur Abgänge (#2589) */
+      bewegung: z.enum(["zugang", "abgang"]).optional(),
+      /** Nur Umsätze mit offenem Duplikatsverdacht (#2589) */
+      dublette: z.literal(true).optional(),
     }),
   )
   .handler(async ({ data }) => {
-    const suche = { text: data.suche, von: data.von, bis: data.bis };
+    const suche = { text: data.suche, von: data.von, bis: data.bis, richtung: data.bewegung, dublette: data.dublette };
     const [accounts, company] = await Promise.all([listAccounts(), loadCompany()]);
     // „Alle Konten“ erst ab zwei Konten; mit einem zeigt die Seite dieses
     const allAccounts = data.konto === "alle" && accounts.length > 1;
@@ -295,6 +299,18 @@ export const connectBank = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => startConnection(context.user.id, { ...data, country: "DE" }));
+
+/** Freigegebene Konten einer Zustimmung mit Vorwahl, für „Konten wählen“ (#2168) */
+export const getBankKontenwahl = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(async ({ data }) => kontenwahlLaden(data));
+
+/** Übernimmt die gewählten Konten einer Zustimmung und ruft sie gleich ab (#2168) */
+export const chooseBankAccounts = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid(), uids: z.array(z.string().min(1).max(200)).min(1).max(100) }))
+  .handler(async ({ data, context }) => chooseConnectionAccounts(context.user.id, data.id, data.uids));
 
 export const syncBankConnection = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
