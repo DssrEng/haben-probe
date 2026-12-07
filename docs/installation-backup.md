@@ -152,7 +152,7 @@ Unterstützt das Ziel schreibgeschützte Stände (etwa Object Lock bei S3), sch�
 
 ### Test-Restore
 
-Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) spielt der Backup-Container das neue Backup in eine Wegwerf-Datenbank ein. Er prüft darin Hash-Kette und Siegel wie **Kette prüfen**, vergleicht den letzten Eintrag mit der laufenden Datenbank und prüft 20 zufällige Dateien gegen ihre Prüfsumme. Das Ergebnis steht in der App.
+Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) liest der Backup-Container einen Teil der Daten im Repository (`restic check`, `RESTORE_CHECK_SUBSET`, Standard `5%`) und spielt das neue Backup in eine Wegwerf-Datenbank ein. Er prüft darin Hash-Kette und Siegel wie **Kette prüfen**, vergleicht den letzten Eintrag mit der laufenden Datenbank und prüft zufällige Dateien gegen ihre Prüfsumme (`RESTORE_CHECK_FILES`, Standard 20). Die beiden Variablen wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch. Das Ergebnis steht in der App.
 
 Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der Datenbank. Von Hand: `docker compose exec backup restore-check.sh` bzw. mit den Quadlets `podman run` wie unten unter Wiederherstellen, mit `restore-check.sh` statt `restore.sh latest` und `/belege` nur lesend.
 
