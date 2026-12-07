@@ -445,7 +445,7 @@ Unter **Konten** stehen oben Kacheln:
 
 Im Einzelunternehmen rechnen Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer ab Jahresbeginn ohne Vortrag aus dem Vorjahr: Forderungen und Verbindlichkeiten heißen nach ihrem Konto, etwa „Forderungen (1400)“ im SKR03 oder „Verbindlichkeiten (3300)“ im SKR04. Ist das laufende Jahr gewählt und weicht der Saldo von den [offenen Posten](auswertungen.md#offene-posten) ab, nennt die Kachel deren Betrag von heute, mit Link dorthin. In einer GmbH oder UG enthalten Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug); Forderungen und Verbindlichkeiten heißen dort „Offene Forderungen“ und „Offene Verbindlichkeiten“, wie die offenen Posten.
 
-Darunter steht die **Saldenliste**: jedes bebuchte Konto des Jahres, Quartals oder Monats mit Soll, Haben und Saldo.
+Darunter steht die **Saldenliste**: jedes bebuchte Konto des Jahres, Quartals oder Monats mit Soll, Haben und Saldo. ‹ und › im Kopf blättern um den gewählten Zeitraum, auch über den Jahreswechsel, ebenso im Kontenblatt.
 
 - **Gruppierung:** Die Konten stehen nach Kontenklasse, also nach der ersten Ziffer der Kontonummer. Im SKR03 sind das etwa 1 Finanz- und Privatkonten, 4 Betriebliche Aufwendungen und 8 Erlöskonten. Jede Klasse hat eine Zwischensumme und lässt sich einklappen.
 - **Eröffnung:** Sie ist der Saldo ab Jahresbeginn bis zum Beginn des gewählten Zeitraums, in einer GmbH oder UG dazu der Saldenvortrag aus den Vorjahren und die Eröffnungsbuchungen. Die Spalte erscheint nur, wenn es einen solchen Betrag gibt.
