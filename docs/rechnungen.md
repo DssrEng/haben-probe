@@ -109,7 +109,7 @@ Das Menü `⋯` an jeder Position gliedert die Rechnung, etwa für ein Paket, da
 
 Mit **Positionen nach Überschriften nummerieren (1, 2.1, 2.2)** zählt Haben gegliedert. Beträge, Umsatzsteuer und Buchung ändern sich durch die Gliederung nicht. Auf dem Lieferschein stehen die Überschriften, keine Zwischensummen.
 
-In der E-Rechnung fasst Haben Positionen ohne Preis zu einer Pauschale zusammen, das PDF zeigt sie einzeln; das ist zulässig, solange beide dieselben Leistungen und dasselbe Entgelt je Steuersatz nennen (Abschn. 14c.1 Abs. 4a UStAE, [§ 14 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Steht eine Position ohne Preis allein in ihrer Pauschale, nennt die E-Rechnung ihren Betrag; das zeigt der Editor an der Position.
+In der E-Rechnung fasst Haben Positionen ohne Preis zu einer Pauschale zusammen, das PDF zeigt sie einzeln; das ist zulässig, solange beide dieselben Leistungen und dasselbe Entgelt je Steuersatz nennen ([Abschn. 14c.1 Abs. 4a UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=57), [§ 14 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Steht eine Position ohne Preis allein in ihrer Pauschale, nennt die E-Rechnung ihren Betrag; das zeigt der Editor an der Position.
 
 ### Nettopreise oder Bruttopreise
 
