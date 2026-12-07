@@ -113,10 +113,16 @@ export function prepareArchiveFile(
 }
 
 /**
- * Storno per Generalumkehr: „1“ in „Generalumkehr (GU)“ (DATEV-Format, Buchungsstapel; sevDesk schreibt
- * „Generalumkehr“). Das ist die Gegenbuchung, nicht dieselbe Buchung.
+ * Storno per Generalumkehr: „G“ oder „1“ in „Generalumkehr“ bzw. „Generalumkehr (GU)“ (DATEV-Format, Buchungsstapel,
+ * Feld 118: https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch). Das ist
+ * die Gegenbuchung, nicht dieselbe Buchung.
  */
-const generalReversal = (b: DatevBooking) => Object.entries(b.raw).some(([title, value]) => title.startsWith("Generalumkehr") && value.trim() === "1");
+const generalReversal = (b: DatevBooking) =>
+  Object.entries(b.raw).some(([title, value]) => {
+    if (!title.startsWith("Generalumkehr")) return false;
+    const v = value.trim().toUpperCase();
+    return v === "1" || v === "G";
+  });
 
 /**
  * Felder, in denen zwei Buchungen übereinstimmen müssen, um dieselbe zu sein. Auch Kostenstellen und EU-Angaben: Eine
