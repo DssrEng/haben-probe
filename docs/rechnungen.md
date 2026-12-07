@@ -104,7 +104,7 @@ Die Reihenfolge änderst du am Griff vorn an der Position: ziehen oder anklicken
 Das Menü `⋯` an jeder Position gliedert die Rechnung, etwa für ein Paket, das der Kunde nur zusammen bezahlt:
 
 - **Überschrift davor:** eine eigene Zeile über der Position, z. B. „Paket Website“. Sie beginnt eine Gruppe; der Griff an der Überschrift verschiebt die ganze Gruppe.
-- **Zwischensumme danach:** eine Zeile mit der Summe seit der vorigen Zwischensumme bzw. seit der Überschrift.
+- **Zwischensumme danach:** eine Zeile mit der Summe seit der vorigen Zwischensumme, sonst seit der ersten Position; mit gegliederter Nummerierung (unten) ab der Überschrift der Gruppe.
 - **Preis ausblenden:** Einzelpreis, Betrag und Rabatt der Position bleiben im PDF leer; sie zählt trotzdem in den Summen.
 
 Mit **Positionen nach Überschriften nummerieren (1, 2.1, 2.2)** zählt Haben gegliedert. Beträge, Umsatzsteuer und Buchung ändern sich durch die Gliederung nicht. Auf dem Lieferschein stehen die Überschriften, keine Zwischensummen.
