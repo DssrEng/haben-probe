@@ -10,6 +10,14 @@ import { schema, type Tx } from "../../db/index.ts";
  * - Das Konto hat Umsätze: Der Vortrag entfällt, er steckt in den früheren Abrechnungen.
  * - Eine Abrechnung endet vor dem Vortrag im Konto: Ihre Umsätze stecken schon in diesem Vortrag. Sie bleiben sichtbar
  *   (Zuordnung, Gebühren), ein Ausgleichsumsatz hebt ihre Summe auf, sodass das Konto auf dem Gesamtsaldo bleibt.
+ *
+ * Entscheidung (Erweiterung des Issues #2565): Das Issue regelt nur den Vortrag im leeren Konto (Vorschlag 3) und nicht, was bei einer
+ * Abrechnung in falscher Reihenfolge geschieht. Ohne Ausgleich zählte Haben den Saldo doppelt: die jüngere Abrechnung bringt den Saldo
+ * der älteren schon als Vortrag mit, die ältere liefert ihre Umsätze noch einmal (Beispiel am echten UK-Konto: −166 € statt etwa −100 €,
+ * `abruf-fremdwaehrung.test.ts`). Abweisen wäre der kleinere Weg gewesen; der Ausgleich hält den Import in jeder Reihenfolge möglich, und die
+ * Umsätze der älteren Abrechnung bleiben der Rechnung zuordenbar. Der Preis ist ein Hilfsumsatz, den es bei Amazon nicht gibt: Er entsteht
+ * beim Import, trägt die Settlement-ID, ist als „Vortrag schon gebucht“ erkennbar und gleicht genau die Summe der Abrechnung aus. Ob das so
+ * bleibt, entscheidet der Maintainer (Pull Request zu #2565).
  */
 
 /** Abrechnung, die Haben aus Fremdwährung umgerechnet hat (Originalbetrag steht im Hash) */
