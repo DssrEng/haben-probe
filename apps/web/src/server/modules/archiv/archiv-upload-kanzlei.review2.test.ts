@@ -16,9 +16,9 @@ const kopf = (skr: "03" | "04", von: string, bis: string, erzeugt: string) =>
 const zeile = (betrag: string, konto: string, gegen: string, bu: string, ttmm: string, beleg: string, text: string) =>
   `${betrag};"S";"EUR";;;;${konto};${gegen};"${bu}";${ttmm};"${beleg}";"";;"${text}"`;
 /** Zeile mit USt-IdNr. und Generalumkehr */
-const mit = (z: string, ustId: string, gu: "0" | "1") => `${z};"${ustId}";"${gu}"`;
+const mit = (z: string, ustId: string, gu: "0" | "1" | "G") => `${z};"${ustId}";"${gu}"`;
 /** Storno per Generalumkehr zu einer Zeile, wie DATEV ihn exportiert: Soll/Haben getauscht */
-const storno = (z: string) => mit(z.replace(';"S";', ';"H";'), "", "1");
+const storno = (z: string, gu: "1" | "G" = "1") => mit(z.replace(';"S";', ';"H";'), "", gu);
 const stapel = (skr: "03" | "04", von: string, bis: string, zeilen: string[], erzeugt = "20260115100000000") =>
   new TextEncoder().encode([kopf(skr, von, bis, erzeugt), SPALTEN, ...zeilen].join("\r\n"));
 
@@ -103,5 +103,22 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
     });
     expect(await dateien()).toEqual([]);
     expect(await buchungen()).toBe(0);
+  });
+
+  it.each(Object.entries(KONTEN))("%s: erkennt auch „G“ als Generalumkehr (DATEV-Format Feld 118: „G oder 1 = Generalumkehr“)", async (_, k) => {
+    const rechnung = zeile("119,00", k.buero, k.verbindlichkeit, "9", "2801", "ER-1", "Bürobedarf");
+    const januar = { filename: "DTVF_Buchungsstapel_SV_2025_01.csv", bytes: stapel(k.skr, "20250101", "20250131", [mit(rechnung, "", "0")]) };
+    const maerz = {
+      filename: "DTVF_Buchungsstapel_SV_2025_03.csv",
+      bytes: stapel(k.skr, "20250301", "20250331", [
+        mit(rechnung, "", "0"),
+        storno(rechnung, "G"),
+        mit(zeile("59,50", k.buero, k.verbindlichkeit, "9", "1003", "ER-2", "Porto"), "", "0"),
+      ]),
+    };
+    const ergebnis = await uploads.archiveUploads(actor, [januar, maerz], optionen);
+    expect(ergebnis.filter((r) => r.error)).toEqual([]);
+    expect(await dateien()).toEqual([januar.filename, maerz.filename]);
+    expect(await buchungen()).toBe(4);
   });
 });
