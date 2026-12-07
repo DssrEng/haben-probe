@@ -48,6 +48,13 @@ describe("FinTS-Produktnummer", () => {
     expect(produkt.fintsProdukt(eingebaut("EINGEBAUT0123456789\n"))?.id).toBe("EINGEBAUT0123456789");
   });
 
+  it("gilt mit der eingebauten Nummer als eingerichtet", async () => {
+    const produkt = await load();
+    const datei = eingebaut("EINGEBAUT0123456789");
+    expect(produkt.fintsConfigured(datei)).toBe(true);
+    expect(produkt.fintsProduktOderFehler(datei).id).toBe("EINGEBAUT0123456789");
+  });
+
   it("zieht FINTS_PRODUKT_ID der eingebauten Nummer vor", async () => {
     vi.stubEnv("FINTS_PRODUKT_ID", "EIGENE0123456789");
     const produkt = await load();
