@@ -111,7 +111,7 @@ const toHead = (message: FetchMessageObject): MailHead => ({
 
 /**
  * Je angefragter Mail eine Zeile. Ein Server darf während des FETCH ungefragte Zeilen schicken, etwa wenn eine Mail anderswo
- * gelesen wird, und die Antwort zu einer Mail auf mehrere Zeilen verteilen (RFC 9051, 7.4.2); `fetchAll` reicht alle durch,
+ * gelesen wird, und die Antwort zu einer Mail auf mehrere Zeilen verteilen (RFC 9051, 5.2 und 7.5.2); `fetchAll` reicht alle durch,
  * nur `fetchOne` filtert sie (imapflow #426). Wie dort zählt jede Zeile einer angefragten Mail.
  */
 function requestedRows(rows: FetchMessageObject[], uids: number[]): FetchMessageObject[] {

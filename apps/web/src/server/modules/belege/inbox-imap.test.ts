@@ -9,7 +9,7 @@ const state = {
   gone: new Set<number>(),
   /** Mails, deren Struktur der Server nicht liefert (FETCH mit BODYSTRUCTURE scheitert) */
   broken: new Set<number>(),
-  /** Weitere FETCH-Zeilen in der Antwort: ungefragte (RFC 9051, 7.4) oder der Rest einer auf mehrere Zeilen verteilten Antwort */
+  /** Weitere FETCH-Zeilen in der Antwort: ungefragte (RFC 9051, 5.2) oder der Rest einer auf mehrere Zeilen verteilten Antwort */
   extra: [] as object[],
   head: (_uid: number): object => ({}),
 };
