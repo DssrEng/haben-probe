@@ -31,10 +31,13 @@ zur Auftragsverarbeitung findest du auf haben.cloud, dort auch eine Demo-Instanz
   das Hosting. Die [Anbindung](installation-anbindungen.md) für ELSTER ist eingerichtet.
 - **ELSTER:** Du bestätigst die Datenschutzhinweise der Finanzverwaltung und lädst deine Zertifikatsdatei hoch. Eine
   eigene [Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller) brauchst du nicht.
-- **Bank:** FinTS gibt es im Hosting nicht: Dabei liefen PIN und TAN über den Server der Maintainer, und das wäre ein
-  Kontoinformationsdienst, für den sie bei der BaFin registriert sein müssten. Die Umsätze holst du über
-  [Enable Banking](bank.md#automatischer-abruf) mit deinem eigenen Zugang dort
-  ([einrichten](installation-anbindungen.md#kontoabruf-enable-banking)) oder importierst sie als Datei.
+- **Bank:** FinTS gibt es im Hosting nicht. Dabei liefen PIN und TAN über den Server der Maintainer; dafür braucht
+  man eine Registrierung bei der BaFin als Kontoinformationsdienst, und die haben sie nicht
+  ([§ 34 ZAG](https://www.gesetze-im-internet.de/zag_2018/__34.html),
+  [Merkblatt ZAG der BaFin, B.VII](https://www.bafin.de/SharedDocs/Veroeffentlichungen/DE/Merkblatt/mb_111222_zag.html)).
+  Die Umsätze holst du über [Enable Banking](bank.md#automatischer-abruf) mit deinem eigenen Zugang dort oder
+  importierst sie als Datei. Den Schlüssel von Enable Banking lädst du unter **Einstellungen › Bank** hoch, als
+  Redirect URL gibst du `https://<name>.haben.cloud/api/bank/callback` an ([einrichten](installation-anbindungen.md#kontoabruf-enable-banking)).
 - **KI-Auslesung:** Optional, mit Claude. Deinen Anthropic-Schlüssel trägst du in den
   [Einstellungen](einrichtung.md#ki-auslesung-von-belegen) ein.
 - **Alles andere**, von den [ersten Schritten](einrichtung.md) bis zur E-Bilanz, gilt wie beschrieben.
