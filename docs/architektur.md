@@ -3,7 +3,7 @@ title: "Architektur: TanStack Start, Bun und PostgreSQL"
 description: >-
   Aufbau von Haben: eine Anwendung mit TanStack Start auf Bun, PostgreSQL als Datenbank, Module,
   Ablauf von Anfragen, Audit-Hash-Kette und Siegel.
-# Für Entwickler: nicht in der Suche der Website (entwicklung.md, „Unterseiten statt langer Seiten“)
+# Für Entwickler: nicht in der Suche der Website (entwicklung.md, „Navigation und Suche“)
 search:
   exclude: true
 ---

@@ -3,7 +3,7 @@ title: "Datenmodell von Haben: Tabellen und ihr Schutz"
 description: >-
   Schutzklassen und Tabellen von Haben mit Zweck und Schutz durch Trigger: Stammdaten, Rechnungen,
   Belege, Buchhaltung, Bank, Umsatzsteuer, Lohn, Archiv und Protokoll.
-# Für Entwickler: nicht in der Suche der Website (entwicklung.md, „Unterseiten statt langer Seiten“)
+# Für Entwickler: nicht in der Suche der Website (entwicklung.md, „Navigation und Suche“)
 search:
   exclude: true
 ---
