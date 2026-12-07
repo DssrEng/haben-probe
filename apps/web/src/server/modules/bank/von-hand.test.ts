@@ -5,7 +5,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 /*
  * Umsätze von Hand (#1867): Auf einem Bankkonto ohne Abruf und ohne externe Quelle trägt die Person Ein- und Ausgänge selbst
  * ein. Sie sind Bankumsätze wie andere, mit eigenem Import „hand“, bleiben unverändert und werden per Storno aufgehoben:
- * Gegenzeile am selben Tag, mit dem Original verrechnet. Nur die Fundstelle auf dem Auszug lässt sich ändern.
+ * Gegenzeile am selben Tag, mit dem Original verrechnet. Die Fundstelle auf dem Auszug wird angehängt; es gilt die letzte.
  */
 
 const GIRO = "DE12 1203 0000 1234 5678 90";
@@ -116,7 +116,9 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand (Postgres, #1867)", () => {
     const [gegenzeile] = await sql`select booking_date::text, amount, purpose from bank_transactions where id = ${storno.transactionId}`;
     expect(gegenzeile).toEqual({ booking_date: "2026-03-03", amount: 119_00, purpose: "Storno: Rechnung 2026-17 Software" });
     expect(await bank.vonHand(transactionId)).toMatchObject({ storniert: true });
-    expect(await bank.vonHand(storno.transactionId)).toMatchObject({ stornoVon: transactionId, reference: "Auszug 3/2026, Blatt 1, Position 4" });
+    // Die Gegenzeile steht auf keinem Kontoauszug
+    expect(await bank.vonHand(storno.transactionId)).toMatchObject({ stornoVon: transactionId, reference: "" });
+    await expect(bank.fundstelleSetzen(actor, { transactionId: storno.transactionId, reference: "x" })).rejects.toThrow(/keine Fundstelle/);
     expect((await bank.listAccounts()).find((k) => k.id === kontoId)).toMatchObject({ openCount: 0 });
 
     await expect(bank.umsatzStornieren(actor, transactionId)).rejects.toThrow(/schon storniert|verrechnet/);
@@ -134,16 +136,23 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand (Postgres, #1867)", () => {
     await expect(bank.umsatzStornieren(actor, transactionId)).resolves.toBeDefined();
   });
 
-  it("ändert nur die Fundstelle, mit Eintrag im Änderungsprotokoll", async () => {
+  it("hängt jede Fundstelle als neue Zeile an, es gilt die letzte; nichts lässt sich ändern", async () => {
     const { transactionId } = await bank.umsatzEintragen(actor, eintrag({ reference: "" }));
+    expect(await bank.vonHand(transactionId)).toMatchObject({ reference: "" });
     await bank.fundstelleSetzen(actor, { transactionId, reference: "Auszug 3/2026, Blatt 2, Position 1" });
-    expect(await bank.vonHand(transactionId)).toMatchObject({ reference: "Auszug 3/2026, Blatt 2, Position 1" });
-    const [aenderung] = await sql`select old_value->>'reference' as alt, new_value->>'reference' as neu from audit_log
-      where table_name = 'bank_manual_entries' and action = 'UPDATE'`;
-    expect(aenderung).toEqual({ alt: "", neu: "Auszug 3/2026, Blatt 2, Position 1" });
+    await bank.fundstelleSetzen(actor, { transactionId, reference: "Auszug 3/2026, Blatt 2, Position 2" });
+    // Dieselbe noch einmal legt keine Zeile an
+    await bank.fundstelleSetzen(actor, { transactionId, reference: "Auszug 3/2026, Blatt 2, Position 2" });
+    expect(await bank.vonHand(transactionId)).toMatchObject({ reference: "Auszug 3/2026, Blatt 2, Position 2" });
+    const protokoll = await sql`select l.new_value->>'reference' as fundstelle from audit_log l
+      join bank_manual_entries e on e.id = (l.new_value->>'entry_id')::uuid
+      where l.table_name = 'bank_manual_entry_references' and l.action = 'INSERT' and e.transaction_id = ${transactionId} order by l.id`;
+    expect(protokoll.map((z) => z.fundstelle)).toEqual(["Auszug 3/2026, Blatt 2, Position 1", "Auszug 3/2026, Blatt 2, Position 2"]);
 
-    await expect(sql`update bank_manual_entries set created_by = 'jemand'`).rejects.toThrow(/nur die Fundstelle/);
-    await expect(sql`delete from bank_manual_entries`).rejects.toThrow(/nur die Fundstelle/);
+    await expect(sql`update bank_manual_entries set created_by = 'jemand'`).rejects.toThrow(/nur ergänzt/);
+    await expect(sql`delete from bank_manual_entries`).rejects.toThrow(/nur ergänzt/);
+    await expect(sql`update bank_manual_entry_references set reference = 'x'`).rejects.toThrow(/nur ergänzt/);
+    await expect(sql`delete from bank_manual_entry_references`).rejects.toThrow(/nur ergänzt/);
     await expect(sql`update bank_transactions set amount = 1`).rejects.toThrow();
     await expect(bank.fundstelleSetzen(actor, { transactionId: crypto.randomUUID(), reference: "x" })).rejects.toThrow(/nur an einem von Hand/);
   });

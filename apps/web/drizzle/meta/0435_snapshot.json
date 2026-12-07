@@ -1,6 +1,6 @@
 {
-  "id": "fa6ee2ae-9c3f-4cd7-a713-f3ed05a20b33",
-  "prevId": "17e6b3ef-0b16-4bcf-b377-38cea8603bae",
+  "id": "08a84ee9-a09e-450e-b746-10cbfb5fdad4",
+  "prevId": "b850a430-aacd-4d7a-bf87-16397f8832e8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3175,13 +3175,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "reference": {
-          "name": "reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -3259,10 +3252,91 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bank_manual_entry_references": {
+      "name": "bank_manual_entry_references",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "bank_manual_entry_references_entry": {
+          "name": "bank_manual_entry_references_entry",
+          "columns": [
+            {
+              "expression": "entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "bank_manual_entry_references_entry_id_bank_manual_entries_id_fk": {
+          "name": "bank_manual_entry_references_entry_id_bank_manual_entries_id_fk",
+          "tableFrom": "bank_manual_entry_references",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "tableTo": "bank_manual_entries",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
       "checkConstraints": {
-        "bank_manual_entries_reference": {
-          "name": "bank_manual_entries_reference",
-          "value": "length(\"bank_manual_entries\".\"reference\") <= 200"
+        "bank_manual_entry_references_reference": {
+          "name": "bank_manual_entry_references_reference",
+          "value": "length(\"bank_manual_entry_references\".\"reference\") <= 200"
         }
       },
       "isRLSEnabled": false

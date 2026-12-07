@@ -140,6 +140,7 @@ export {
   umsatzEintragenSchema,
   umsatzStornieren,
   vonHand,
+  vonHandKonten,
   type UmsatzEintragenInput,
   type VonHand,
 } from "./von-hand.ts";

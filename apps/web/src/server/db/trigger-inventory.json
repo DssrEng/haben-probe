@@ -541,9 +541,16 @@
     },
     {
       "table": "public.bank_manual_entries",
+      "name": "bank_manual_entries_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entries_append_only BEFORE DELETE OR UPDATE ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.bank_manual_entries",
       "name": "bank_manual_entries_audit",
       "enabled": "O",
-      "definition": "CREATE TRIGGER bank_manual_entries_audit AFTER INSERT OR UPDATE ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "definition": "CREATE TRIGGER bank_manual_entries_audit AFTER INSERT ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
       "function": "public.haben_audit()"
     },
     {
@@ -555,16 +562,30 @@
     },
     {
       "table": "public.bank_manual_entries",
-      "name": "bank_manual_entries_locked",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER bank_manual_entries_locked BEFORE DELETE OR UPDATE ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_manual_entry_change()",
-      "function": "public.haben_check_bank_manual_entry_change()"
-    },
-    {
-      "table": "public.bank_manual_entries",
       "name": "bank_manual_entries_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER bank_manual_entries_no_truncate BEFORE TRUNCATE ON public.bank_manual_entries FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.bank_manual_entry_references",
+      "name": "bank_manual_entry_references_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entry_references_append_only BEFORE DELETE OR UPDATE ON public.bank_manual_entry_references FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.bank_manual_entry_references",
+      "name": "bank_manual_entry_references_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entry_references_audit AFTER INSERT ON public.bank_manual_entry_references FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_manual_entry_references",
+      "name": "bank_manual_entry_references_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entry_references_no_truncate BEFORE TRUNCATE ON public.bank_manual_entry_references FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -4065,8 +4086,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "c11098b8bc63d1b0817777ea8abb22ff1ed99145c018fb3c6383b118ed9b624a",
-      "definitionHash": "7aa5bde451f1c44b626772d65ca01b90eda96da688bc4d75bec21791bc7bdb85"
+      "sourceHash": "95b9e66858bd6581efa413fc1feb10fdcd840db419889d55dde57c6b608b989e",
+      "definitionHash": "fa3591d450044d6528800f72945fefd820306dd7ef580b3e6bb8d0f336fa7aaf"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4187,14 +4208,6 @@
       "securityDefiner": false,
       "sourceHash": "fa3642762b70152fcb19f853864bdfd5182f3310673a60a7921eb035d63de4da",
       "definitionHash": "67abbb844cc5a097436103fdb4eb89f8359b4da28d237c9ab08e86fdaba88e84"
-    },
-    {
-      "name": "public.haben_check_bank_manual_entry_change()",
-      "config": [],
-      "language": "plpgsql",
-      "securityDefiner": false,
-      "sourceHash": "4d48355789352b1b094d0f48c7fb33ba70ffa734e136c41571ba424fff377c20",
-      "definitionHash": "53ed3c350c268b41d6bbdb505c9acaa66638ec37976cde4d385bc5130b29d802"
     },
     {
       "name": "public.haben_check_bank_neutralization()",

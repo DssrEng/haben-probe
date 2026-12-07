@@ -3043,14 +3043,14 @@
     {
       "idx": 434,
       "version": "7",
-      "when": 1796625429821,
+      "when": 1796626385906,
       "tag": "0434_bank_von_hand",
       "breakpoints": true
     },
     {
       "idx": 435,
       "version": "7",
-      "when": 1796625509898,
+      "when": 1796626403889,
       "tag": "0435_bank_von_hand_trigger",
       "breakpoints": true
     }

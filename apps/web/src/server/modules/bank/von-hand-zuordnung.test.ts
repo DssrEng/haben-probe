@@ -101,7 +101,7 @@ describe.skipIf(!testDatabaseUrl)("Umsätze von Hand zuordnen (Postgres, #1867)"
       bookingDate: "2026-10-07",
       amount: 23_800,
       counterpartyName: "Nordwerk Software GmbH",
-      purpose: invoice.number,
+      purpose: invoice.number ?? "",
     });
     const ausgang = await bank.umsatzEintragen(actor, {
       id: crypto.randomUUID(),

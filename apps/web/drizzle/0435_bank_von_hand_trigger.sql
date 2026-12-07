@@ -1,28 +1,25 @@
--- Umsätze von Hand (#1867). Ein Eintrag bleibt, wie er ist; nur die Fundstelle auf dem Kontoauszug lässt sich nachtragen
--- (GoBD, BMF 28.11.2019, Rz. 72 ff.), jede Änderung steht im Audit-Log. Der Trigger prüft ein zweites Mal, was der Server
--- vorher prüft: Der Umsatz kommt aus einem Import „hand“ auf einem Bankkonto, eine Gegenzeile hebt genau ihren Eintrag auf.
+-- Umsätze von Hand (#1867). Ein Eintrag und jede Fundstelle werden nur angehängt (GoBD, BMF 28.11.2019, Rz. 58 ff.);
+-- eine neue Fundstelle ist eine neue Zeile, es gilt die letzte. Der Trigger prüft ein zweites Mal, was der Server vorher
+-- prüft: Der Umsatz kommt aus einem Import „hand“ auf einem Bankkonto, eine Gegenzeile hebt genau ihren Eintrag auf.
 SELECT set_config('haben.actor', 'system:migration', true);
 --> statement-breakpoint
-CREATE TRIGGER bank_manual_entries_audit AFTER INSERT OR UPDATE ON bank_manual_entries
+CREATE TRIGGER bank_manual_entries_append_only BEFORE UPDATE OR DELETE ON bank_manual_entries
+  FOR EACH ROW EXECUTE FUNCTION haben_append_only();
+--> statement-breakpoint
+CREATE TRIGGER bank_manual_entries_audit AFTER INSERT ON bank_manual_entries
   FOR EACH ROW EXECUTE FUNCTION haben_audit();
 --> statement-breakpoint
 CREATE TRIGGER bank_manual_entries_no_truncate BEFORE TRUNCATE ON bank_manual_entries
   FOR EACH STATEMENT EXECUTE FUNCTION haben_reject_truncate();
 --> statement-breakpoint
-CREATE FUNCTION haben_check_bank_manual_entry_change() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  IF TG_OP = 'DELETE' OR NEW.id IS DISTINCT FROM OLD.id OR NEW.transaction_id IS DISTINCT FROM OLD.transaction_id
-     OR NEW.reverses_id IS DISTINCT FROM OLD.reverses_id OR NEW.created_by IS DISTINCT FROM OLD.created_by
-     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
-    RAISE EXCEPTION 'Ein Umsatz von Hand bleibt unverändert; nur die Fundstelle lässt sich ändern' USING ERRCODE = 'check_violation';
-  END IF;
-  RETURN NEW;
-END;
-$$;
+CREATE TRIGGER bank_manual_entry_references_append_only BEFORE UPDATE OR DELETE ON bank_manual_entry_references
+  FOR EACH ROW EXECUTE FUNCTION haben_append_only();
 --> statement-breakpoint
-CREATE TRIGGER bank_manual_entries_locked BEFORE UPDATE OR DELETE ON bank_manual_entries
-  FOR EACH ROW EXECUTE FUNCTION haben_check_bank_manual_entry_change();
+CREATE TRIGGER bank_manual_entry_references_audit AFTER INSERT ON bank_manual_entry_references
+  FOR EACH ROW EXECUTE FUNCTION haben_audit();
+--> statement-breakpoint
+CREATE TRIGGER bank_manual_entry_references_no_truncate BEFORE TRUNCATE ON bank_manual_entry_references
+  FOR EACH STATEMENT EXECUTE FUNCTION haben_reject_truncate();
 --> statement-breakpoint
 CREATE FUNCTION haben_check_new_bank_manual_entry() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -69,3 +66,22 @@ $$;
 --> statement-breakpoint
 CREATE TRIGGER bank_neutralizations_storno BEFORE INSERT ON bank_neutralizations
   FOR EACH ROW EXECUTE FUNCTION haben_check_bank_storno_neutralization();
+--> statement-breakpoint
+-- Liste wie in 0432, ergänzt um die Umsätze von Hand und ihre Fundstellen.
+CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT ARRAY['amazon_settlement_reports', 'annual_submission_figures', 'annual_submissions', 'app_versions', 'archive_files', 'audit_hash_since',
+    'bank_duplicate_check', 'bank_duplicate_decisions', 'bank_duplicate_reviews', 'bank_import_transactions', 'bank_imports', 'bank_manual_entries', 'bank_manual_entry_references', 'bank_neutralizations', 'bank_opening_balances',
+    'bank_transactions', 'brm_requests', 'contact_versions', 'datev_bookings', 'datev_personenkonten', 'delivery_notes', 'dividends',
+    'document_iban_decisions', 'document_settlements', 'dunnings', 'ebay_deletion_notifications', 'elster_messages', 'external_import_settlements', 'external_imports',
+    'import_batches', 'import_conflicts', 'import_movements', 'import_resolutions', 'import_sources', 'inbox_messages',
+    'invoice_settlements', 'journal_umstellung', 'kapest_submissions', 'legacy_dunning_files', 'legacy_dunnings', 'legacy_file_states',
+    'legacy_order_documents', 'legacy_order_files', 'legacy_order_pdf_attempts', 'legacy_vat_report_files', 'legacy_vat_reports', 'legacy_voucher_payments',
+    'legacy_bank_transactions', 'legacy_feed_entries',
+    'lexoffice_voucher_files', 'lexoffice_vouchers', 'local_owner_recoveries', 'lsta_submissions', 'lstb_submissions', 'mail_log', 'order_confirmations',
+    'password_changes', 'postfach_documents', 'postfach_erledigt', 'postfach_requests', 'reserved_ledger_accounts', 'sepa_direct_debit_items', 'sepa_direct_debits',
+    'sepa_mandate_files', 'sepa_mandate_revocations', 'sepa_mandates', 'shareholder_resolutions', 'shareholder_resolution_files', 'sepa_transfer_items', 'sepa_transfers', 'sevdesk_accounting_type_decisions',
+    'sevdesk_accounting_types', 'sevdesk_list_snapshots', 'sevdesk_check_account_balances', 'sevdesk_tax_sets', 'sso_issuers', 'sso_takeovers', 'store_payouts', 'store_reports',
+    'sv_portal_filings', 'token_events', 'user_logins', 'ustid_bestaetigungen', 'vast_belege', 'vast_requests',
+    'vat_extension_submissions', 'vat_items_since', 'vat_return_submissions', 'write_offs', 'year_closings', 'zm_submissions']
+$$;
