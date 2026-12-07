@@ -307,7 +307,8 @@ export async function completeConnection(
  */
 export async function chooseConnectionAccounts(actor: string, id: string, uids: string[]): Promise<{ ok: boolean; message: string }> {
   const { connection, gespeichert } = await withActor(actor, async (tx) => {
-    const [connection] = await tx.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id));
+    // Zeile vor jeder Änderung sperren: sonst drohen Deadlock mit audit_log und veralteter Abrufstand bei gleichzeitigem Abruf oder Trennen
+    const [connection] = await tx.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id)).for("update");
     if (!connection) throw new BankError("Verbindung nicht gefunden.");
     wahlPruefen(connection);
     const gesperrt = (await kontenZurWahl(tx, connection)).find((k) => k.gesperrt && uids.includes(k.uid));
