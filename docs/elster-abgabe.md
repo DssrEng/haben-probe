@@ -123,7 +123,7 @@ Hast du außerhalb von Haben abgegeben, über Mein ELSTER, mit einem anderen Pro
 
 | Feld | Aus dem Übermittlungsprotokoll |
 | --- | --- |
-| Tag der Abgabe | Datum der Übermittlung; nicht in der Zukunft |
+| Tag der Abgabe | Datum der Übermittlung; nicht in der Zukunft, bei der Voranmeldung nicht vor Beginn des Zeitraums |
 | Transferticket | das Ticket aus dem Protokoll; jedes Ticket nur einmal. Ausnahme: Anlage EÜR und Einkommensteuererklärung, die zusammen übermittelt wurden, tragen beide dasselbe Ticket |
 | Betrag | Voranmeldung: Kz 83; Umsatzsteuererklärung: Abschlusszahlung bzw. Erstattung; Anlage EÜR: Gewinn. Einkommen-, Körperschaft- und Gewerbesteuererklärung haben keinen Betrag, das Protokoll nennt keinen |
 | Begründung | nur bei Jahreserklärungen, kurz |
