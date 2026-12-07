@@ -176,7 +176,7 @@ Gelingt ein Schritt nicht, bleibt der Entwurf ohne Nummer, und im Nummernkreis e
 1. **Nummer:** fortlaufend je Jahr des Rechnungsdatums, ab Werk `JJJJ-NNN`, also `2026-034` ([Nummernformat](einrichtung.md#nummernformat)).
 2. **Anschriften eingefroren:** Absender aus den Firmendaten (bzw. der [abweichenden Postanschrift](einrichtung.md#abweichende-postanschrift)) und Kunde aus dem Kontakt werden mit der Rechnung gespeichert; spätere Änderungen am Kontakt ändern sie nicht.
 3. **PDF und XML:** PDF/A-3 aus dem Layout der Belegart ([Eigene Belegvorlagen](belegvorlagen.md)) und die E-Rechnung im gewählten Format. Beide werden nie neu erzeugt.
-4. **Buchung:** Haben legt den Buchungssatz an ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Ohne Buchung bleiben bei GmbH und UG Anzahlungsanforderungen vor der Leistung und einige Folgebelege ([Abschlags- und Schlussrechnung](#abschlags--und-schlussrechnung)).
+4. **Buchung:** Haben legt den Buchungssatz an ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Ohne Buchung bleiben bei GmbH und UG Anzahlungsanforderungen vor der Leistung und einige Folgebelege, in jeder Rechtsform eine Schlussrechnung, deren Rest die Abschläge ganz decken ([Abschlags- und Schlussrechnung](#abschlags--und-schlussrechnung)).
 5. **Gesperrt und versiegelt:** Rechnung, Positionen und [Anhänge](#zusätzliche-anhänge) lassen sich nicht mehr ändern oder löschen; das Siegel schließt die Anhänge ein ([Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)).
 
 ## Pflichtangaben einer GmbH oder UG
