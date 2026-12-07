@@ -68,6 +68,8 @@ describe("FinTS-Produktnummer", () => {
     const { FINTS_PRODUKT_DATEI } = await load();
     const containerfile = readFileSync(new URL("../../../../../../Containerfile", import.meta.url), "utf8");
     expect(containerfile).toContain(`< /run/secrets/fints_produkt_id > ${FINTS_PRODUKT_DATEI}`);
+    // Im Dev-Container liegt das Repository unter /app: Eine dort angelegte Datei darf nicht in einen Commit geraten
+    expect(readFileSync(new URL("../../../../../../.gitignore", import.meta.url), "utf8")).toContain(`\n/${FINTS_PRODUKT_DATEI.split("/").at(-1)}\n`);
     // ARG und ENV blieben in docker history und docker inspect lesbar
     expect(containerfile).not.toMatch(/^(ARG|ENV|LABEL)\b.*FINTS/im);
   });

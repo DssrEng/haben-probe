@@ -67,10 +67,12 @@ ENV HABEN_COMMIT="$HABEN_COMMIT"
 # also in jedem eigenen Build, entsteht keine Datei, und ein Wert, der keine Nummer sein kann, bricht den Build ab.
 # Eigener Build mit eigener Nummer: docker build --secret id=fints_produkt_id,env=FINTS_PRODUKT_ID …
 # Nach HABEN_COMMIT, weil ein Secret nicht in den Schlüssel des Build-Caches eingeht: So schreibt jeder Commit die
-# Datei neu, und eine getauschte Nummer kommt mit dem nächsten Release ins Image statt der alten aus dem Cache.
+# Datei neu, und eine getauschte Nummer kommt mit dem nächsten Release ins Image statt der alten aus dem Cache. Wer
+# denselben Commit erst ohne und dann mit Secret baut, baut das zweite Mal mit --no-cache.
 RUN --mount=type=secret,id=fints_produkt_id \
     if [ -s /run/secrets/fints_produkt_id ]; then \
-      tr -d '\r\n' < /run/secrets/fints_produkt_id > /app/fints-produkt-id \
+      [ "$(grep -c '' /run/secrets/fints_produkt_id)" = 1 ] \
+      && tr -d '\r\n' < /run/secrets/fints_produkt_id > /app/fints-produkt-id \
       && grep -Eqx '[0-9A-Za-z]{1,25}' /app/fints-produkt-id \
       && chmod 444 /app/fints-produkt-id; \
     fi
