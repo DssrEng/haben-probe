@@ -3,6 +3,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { externeQuellen } from "./abruf-bindung.ts";
 import { accountForIban, normalizeIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
+import { ABGELAUFEN, abgelaufen } from "./eb-abrufstand.ts";
 import { accountFetchFrom, ausZustimmungenNehmen, kontenUebernehmen } from "./konto-uebernahme.ts";
 import { decrypt } from "../../crypto.ts";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
@@ -87,10 +88,21 @@ export async function kontenZurWahl(tx: Tx | Db, z: Zustimmung): Promise<Kontowa
   });
 }
 
+/** Prüft, ob für diese Zustimmung eine Kontenwahl möglich ist (Status, Ablauf, gemerkte Konten) */
+export function wahlPruefen(z: Pick<Zustimmung, "status" | "validUntil" | "releasedAccounts">): void {
+  if (z.status !== "wahl" && z.status !== "aktiv") throw new BankError("Die Zustimmung gilt nicht mehr. Bitte neu anmelden.");
+  // Sonst nähme eine abgelaufene Zustimmung FinTS und anderen Zustimmungen die Konten ab und könnte sie selbst nicht abrufen.
+  // Der Status bleibt: Eine offene Wahl ersetzt dann das neue Verbinden derselben Bank, eine aktive markiert der nächste Abruf
+  if (abgelaufen(z.validUntil)) throw new BankError(ABGELAUFEN);
+  if (z.releasedAccounts.length === 0)
+    throw new BankError("Welche Konten diese Zustimmung freigibt, weiß Haben erst nach „Neu anmelden“ bei der Bank.");
+}
+
 /** Für „Konten wählen“: Bank und die freigegebenen Konten einer Zustimmung */
 export async function kontenwahlLaden(id: string) {
   const [z] = await db.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id));
   if (!z) throw new BankError("Verbindung nicht gefunden.");
+  wahlPruefen(z);
   return { id: z.id, aspspName: z.aspspName, konten: await kontenZurWahl(db, z) };
 }
 

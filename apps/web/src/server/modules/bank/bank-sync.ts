@@ -8,7 +8,7 @@ import { storeStatement, type ImportResult } from "./statement-import.ts";
 import { storeBatch } from "./import-batch.ts";
 import { recordRefusedBatch } from "./import-konflikt.ts";
 import { fremdwaehrung, neuAngelegt, nichtMehrAbgerufen } from "./konto-uebernahme.ts";
-import { freigegebeneKonten, type Gespeichert, kontenSpeichern, kontenZurWahl, offeneWahlErsetzen } from "./eb-kontenwahl.ts";
+import { freigegebeneKonten, type Gespeichert, kontenSpeichern, kontenZurWahl, offeneWahlErsetzen, wahlPruefen } from "./eb-kontenwahl.ts";
 import { kontokennung } from "./kontokennung.ts";
 import { ABGELAUFEN, abgelaufen, abrufstandSchreiben } from "./eb-abrufstand.ts";
 import { lastOtherBooking } from "./andere-importe.ts";
@@ -309,12 +309,7 @@ export async function chooseConnectionAccounts(actor: string, id: string, uids: 
   const { connection, gespeichert } = await withActor(actor, async (tx) => {
     const [connection] = await tx.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id));
     if (!connection) throw new BankError("Verbindung nicht gefunden.");
-    if (connection.status !== "wahl" && connection.status !== "aktiv") throw new BankError("Die Zustimmung gilt nicht mehr. Bitte neu anmelden.");
-    // Sonst nähme eine abgelaufene Zustimmung FinTS und anderen Zustimmungen die Konten ab und könnte sie selbst nicht abrufen.
-    // Der Status bleibt: Eine offene Wahl ersetzt dann das neue Verbinden derselben Bank, eine aktive markiert der nächste Abruf
-    if (abgelaufen(connection.validUntil)) throw new BankError(ABGELAUFEN);
-    if (connection.releasedAccounts.length === 0)
-      throw new BankError("Welche Konten diese Zustimmung freigibt, weiß Haben erst nach „Neu anmelden“ bei der Bank.");
+    wahlPruefen(connection);
     const gesperrt = (await kontenZurWahl(tx, connection)).find((k) => k.gesperrt && uids.includes(k.uid));
     if (gesperrt) throw new BankError(gesperrt.gesperrt!);
     return { connection, gespeichert: await kontenSpeichern(tx, connection, uids) };
