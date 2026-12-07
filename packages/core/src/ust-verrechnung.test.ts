@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { datevFormelKonto, euerAusZeilen, euerZuordnung, leereEuerAusJournal } from "./journal-euer.ts";
 import { kennzahlenAusJournal, type JournalKennzahlen, type JournalZeile } from "./journal-kennzahlen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, settlementTaxShares, vorsteuerAusgleichPosting, type Kontenrahmen } from "./posting.ts";
 import { steuer13bUmbuchung } from "./steuer13b-anteile.ts";
 import { STEUER_KONTEN } from "./steuerzahlung.ts";
+import { verprobeBuchung } from "./ust-verprobung.ts";
 import { istUstVerrechnung, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
@@ -106,5 +108,35 @@ describe.each(KONTENRAHMEN)("Kennzahlen mit der Umbuchung im Abschluss (%s)", (k
     const gutschrift = { net: -10_000, tax: -1_900, gross: -11_900, taxes: [{ rate: 1900 as const, base: -10_000, tax: -1_900 }] };
     const ausgleich = vorsteuerAusgleichPosting(settlementTaxShares(gutschrift, 0, [], 11_900), kr);
     expect(ohneNull(kennzahlenAusJournal(kr, "soll", [ausgleich]))).toEqual({ kz66: -1_900 });
+  });
+});
+
+/** Gewinn nach der DATEV-Formel aus einer Buchung: negativer Saldo der Formelkonten, also Haben − Soll */
+const formelGewinn = (kr: Kontenrahmen, zeilen: JournalZeile[]) =>
+  zeilen.filter((z) => datevFormelKonto(kr, z.account)).reduce((s, z) => s + z.credit - z.debit, 0);
+
+describe.each(KONTENRAHMEN)("Abgleich mit der Umbuchung im Abschluss (%s)", (kr) => {
+  const a = ACCOUNTS[kr];
+  const laufend = LAUFEND[kr];
+
+  for (const versteuerung of ["soll", "ist"] as const)
+    it(`${versteuerung}: die Verprobung meldet an der Umbuchung nichts`, () => {
+      for (const buchung of umbuchung(kr)) expect(verprobeBuchung(kr, versteuerung, buchung)).toEqual([]);
+      expect(verprobeBuchung(kr, versteuerung, umbuchung(kr).flat())).toEqual([]);
+    });
+
+  it("die DATEV-Formel zählt alle Verrechnungskonten, die Umbuchung ändert ihren Gewinn nicht", () => {
+    for (const konto of ustVerrechnungskonten(kr)) expect(datevFormelKonto(kr, konto)).toBe(true);
+    for (const buchung of umbuchung(kr)) expect(formelGewinn(kr, buchung)).toBe(0);
+  });
+
+  it("eine Zahlung über das laufende Jahr ist gezahlte bzw. erstattete Umsatzsteuer, in der EÜR wie in der DATEV-Formel", () => {
+    expect(euerZuordnung(kr, laufend)).toBe("ustZahlung");
+    const zahlung = satz(laufend, a.bank, 6_400);
+    expect(euerAusZeilen(kr, zahlung, "sonst", leereEuerAusJournal(), false).zeilen).toEqual({ gezahlteUst: 6_400 });
+    expect(formelGewinn(kr, zahlung)).toBe(-6_400);
+    const erstattung = satz(a.bank, laufend, 1_500);
+    expect(euerAusZeilen(kr, erstattung, "sonst", leereEuerAusJournal(), false).zeilen).toEqual({ erstatteteUst: 1_500 });
+    expect(formelGewinn(kr, erstattung)).toBe(1_500);
   });
 });

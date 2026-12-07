@@ -13,6 +13,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, typ
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
 import { abziehbareNebenleistungen, nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.ts";
+import { ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * EÜR-Zeilen aus Konto und Herkunft der Journalzeilen (#542, Schritt 5a). Die EÜR rechnet heute aus den Nebenbüchern
@@ -92,7 +93,8 @@ export function euerZuordnung(
   if (Object.values(a.vorsteuer).includes(account as never) && !isLegacyLineOnNewInputTaxAccount(kontenrahmen, { account, taxCode })) return "vorsteuer";
   if (account === EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen]) return "vorsteuer";
   const steuer = STEUER_KONTEN[kontenrahmen];
-  if ([a.ustVorauszahlung, a.sondervorauszahlung, steuer.ustVorjahr, steuer.ustFruehereJahre].includes(account as never)) return "ustZahlung";
+  // Vorauszahlungen und Abschlusszahlungen, auch über „Umsatzsteuer laufendes Jahr“ (#2647)
+  if (ustVerrechnungskonten(kontenrahmen).includes(account)) return "ustZahlung";
   // Anleitung EÜR 2025, Zeile 12: auch eigene Befreiungen und nicht steuerbare Leistungen sind KU-Einnahmen.
   // https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025
   const steuerfrei = kleinunternehmer ? "einnahmenKleinunternehmer" : "einnahmenSteuerfrei";
@@ -354,7 +356,6 @@ export function datevFormelKonto(kontenrahmen: Kontenrahmen, account: string): b
   if (kontoart(kontenrahmen, account) !== "bestand") return true;
   const a = ACCOUNTS[kontenrahmen];
   const lohn = LOHN_KONTEN[kontenrahmen];
-  const steuer = STEUER_KONTEN[kontenrahmen];
   return [
     ...Object.values(a.ust),
     ...Object.values(a.ustNichtFaellig),
@@ -363,10 +364,7 @@ export function datevFormelKonto(kontenrahmen: Kontenrahmen, account: string): b
     a.vorsteuerRc,
     ...Object.values(a.ustIge),
     ...Object.values(a.vorsteuerIge),
-    a.ustVorauszahlung,
-    a.sondervorauszahlung,
-    steuer.ustVorjahr,
-    steuer.ustFruehereJahre,
+    ...ustVerrechnungskonten(kontenrahmen),
     EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen],
     a.forderungen,
     a.verbindlichkeiten,
