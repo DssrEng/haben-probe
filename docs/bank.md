@@ -24,6 +24,8 @@ Unter **Banken** steht auch [Vivid Business](installation-anbindungen.md#kontoab
 
 ## Automatischer Abruf
 
+<a id="abruf-über-fints"></a>
+
 Im Kopf der Seiten **Bank** und **Verbindungen** öffnet **Konto verbinden** ein Menü: **Bank hinzufügen**, **Zahlungsdienstleister hinzufügen** ([geführte Einrichtung](bank-zahlungsdienstleister.md), für jeden Anbieter, mit API oder Exportdatei) und **Konto ohne Abruf anlegen** (ein Bankkonto mit IBAN). **Bank hinzufügen** fragt **Wie verbinden?**:
 
 - **Online-Banking über Enable Banking (PSD2):** für die meisten Banken in Europa; braucht den Zugang zu Enable Banking unter **Einstellungen › Bank** ([Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking)).
@@ -75,8 +77,6 @@ Die Freigabe gilt nach PSD2 höchstens 180 Tage, bei manchen Banken weniger; das
 Der Dateiimport bleibt daneben möglich, etwa für ältere Zeiträume. Bei einem Konto mit gespeichertem Stichtag übernimmt Haben aus einer Datei nur Buchungen davor und bietet **Trotzdem übernehmen** für echte Lücken an; ohne Stichtag oder bei der Ausnahme können Doppelte entstehen, wenn die Bank den Verwendungszweck anders liefert (siehe [Dubletten](#dubletten)).
 
 Jeder Abruf wird wie eine Datei als Import gespeichert, mit Zeitraum, Kontostand und Prüfsumme der API-Antwort. Die Bank zählt jeden Zugriff ohne dich; deshalb ruft Haben im Hintergrund höchstens einmal in 20 Stunden ab, auch nach einem Fehler.
-
-<a id="abruf-über-fints"></a>
 
 ### Externe Quelle
 
