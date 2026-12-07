@@ -36,8 +36,6 @@ export function isAmazonSettlementHeader(c: Columns): boolean {
 
 /** Sonderzeilen (nicht zu einer Bestellung): Beschreibungen → Bezeichnung des Umsatzes */
 const SPECIAL: [RegExp, string][] = [
-  [/successful charge/i, "Kartenzahlung"],
-  [/current reserve amount|previous reserve amount/i, "Reserve"],
   [/reimbursement|warehouse[_ ]?lost/i, "Erstattung"],
   [/fee|subscription|commission|fulfil|storage|ads/i, "Gebühr"],
 ];
@@ -65,12 +63,18 @@ function ausgleichGegen(text: string): string | null {
   return m ? (AUSGLEICH_MARKTPLATZ[m[1]!.toUpperCase()] ?? `Amazon.${m[1]!.toLowerCase()}`) : null;
 }
 
+/** Seit #2565 benannte Sonderzeilen; `specialLabel` bleibt die alte Liste, aus der der Hash bestehender Euro-Importe stammt */
+const NEUE_BEZEICHNUNGEN: [RegExp, string][] = [
+  [/successful charge/i, "Kartenzahlung"],
+  [/current reserve amount|previous reserve amount/i, "Reserve"],
+];
+
 /** Bezeichnung einer Sonderzeile; bei Fremdwährung ist „Payable to Amazon“ der Vortrag, in Euro bleibt es ein Sonstiges */
 function amazonLabel(amountType: string, description: string, foreign: boolean): string {
   const gegen = ausgleichGegen(`${amountType} ${description}`);
   if (gegen) return `Ausgleich gegen ${gegen}`;
   if (foreign && /payable to amazon/i.test(`${amountType} ${description}`)) return "Vortrag";
-  return specialLabel(amountType, description);
+  return NEUE_BEZEICHNUNGEN.find(([pattern]) => pattern.test(`${amountType} ${description}`))?.[1] ?? specialLabel(amountType, description);
 }
 
 /** Amazon schreibt deutsche („6,49“) und englische („6.49“) Beträge */

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { KursFehltError, parseStatement, transactionHash, withDedupHashes } from "./index.ts";
 
+const text = (name: string) => readFileSync(new URL(`../test-fixtures/${name}`, import.meta.url), "utf8");
+
 /* Amazon-Abrechnungen in GBP, PLN und SEK (#2565): Umrechnung mit dem Umsatzsteuer-Umrechnungskurs, Vortrag, Saldo ohne Auszahlung */
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../test-fixtures/${name}`, import.meta.url)));
@@ -63,7 +65,30 @@ describe("Amazon-Abrechnung mit positivem Saldo in PLN und SEK", () => {
   });
 });
 
+describe("Kursmonat: Monat der Mitte des Abrechnungszeitraums", () => {
+  // 28.09. bis 12.10.: die Mitte ist der 05.10., Beginn und Ende liegen in verschiedenen Monaten
+  const ueberMonatswechsel = new TextEncoder().encode(
+    text("amazon-settlement-uk.txt")
+      .replace("15.11.2026 21:09:32 UTC", "28.09.2026 21:09:32 UTC")
+      .replace("29.11.2026 21:09:32 UTC", "12.10.2026 21:09:32 UTC"),
+  );
+
+  it("nimmt den Kurs des Oktobers, nicht den des Beginns im September", () => {
+    const s = parseStatement(ueberMonatswechsel, "uk.txt", { rateFor: kurse({ "GBP 2026-10": "0.8650" }) });
+    expect(s.transactions[0]!.purpose).toContain("(10/2026)");
+    expect(() => parseStatement(ueberMonatswechsel, "uk.txt", { rateFor: kurse({ "GBP 2026-09": "0.8650" }) })).toThrow(/GBP fehlt .* 10\/2026/);
+  });
+});
+
 describe("Sonderzeilen der Euro-Abrechnung (Cross-Account, Reserve)", () => {
+  it("behält für Reserve und Kartenzahlung in Euro den Hash des alten Zwecks „Sonstiges“ (kein Dublette beim erneuten Import)", () => {
+    const s = parseStatement(fixture("amazon-settlement-ausgleich-fr.txt"), "fr.txt");
+    const reserve = withDedupHashes(s.transactions).find((t) => t.purpose.includes("Current Reserve Amount"))!;
+    const alt = withDedupHashes([{ ...reserve, purpose: "Sonstiges · Current Reserve Amount", hashPurpose: undefined }])[0]!;
+    expect(reserve.type).toBe("Reserve");
+    expect(reserve.dedupHash).toBe(alt.dedupHash);
+  });
+
   it("kennzeichnet den Ausgleich gegen den anderen Marktplatz und die Reserve, der Hash bleibt der des alten Zwecks", () => {
     const s = parseStatement(fixture("amazon-settlement-fr.txt"), "fr.txt");
     const ausgleich = s.transactions.find((t) => t.purpose.startsWith("Ausgleich gegen Amazon.de"));

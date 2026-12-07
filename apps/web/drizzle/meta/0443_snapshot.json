@@ -1,5 +1,5 @@
 {
-  "id": "d007d5b9-9d11-4dde-ad47-c308a7c89156",
+  "id": "6bc97805-2f86-48e6-9a79-fb45fb3f36e3",
   "prevId": "111be639-2ea1-4e69-9eed-69538cf2b3e7",
   "version": "7",
   "dialect": "postgresql",
@@ -746,7 +746,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"amazon_settlement_reports\".\"ergebnis\" in ('uebernommen', 'fremdwaehrung')",
+          "where": "\"amazon_settlement_reports\".\"ergebnis\" = 'uebernommen' or (\"amazon_settlement_reports\".\"ergebnis\" = 'fremdwaehrung' and (\"amazon_settlement_reports\".\"currency\" is null or \"amazon_settlement_reports\".\"currency\" not in ('GBP', 'PLN', 'SEK')))",
           "concurrently": false,
           "method": "btree",
           "with": {}
