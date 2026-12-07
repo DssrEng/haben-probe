@@ -66,7 +66,7 @@ Die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung) nimmt d
 
 ## Dauerfristverlängerung
 
-Mit der Dauerfristverlängerung gibst du jede Voranmeldung einen Monat später ab und zahlst auch einen Monat später (§ 46 UStDV): die für Oktober am 10. Dezember statt am 10. November, die für das 3. Quartal am 10. November statt am 10. Oktober. Das Finanzamt muss sie auf Antrag gewähren, außer der Steueranspruch erscheint gefährdet. Für die Zusammenfassende Meldung gilt sie nicht.
+Mit der Dauerfristverlängerung gibst du jede Voranmeldung einen Monat später ab und zahlst auch einen Monat später (§ 46 UStDV): die für Oktober am 10. Dezember statt am 10. November, die für das 3. Quartal am 10. November statt am 10. Oktober. Das Finanzamt muss sie auf Antrag gewähren, außer der Steueranspruch erscheint gefährdet.
 
 | Abgabe | Antrag | Sondervorauszahlung |
 | --- | --- | --- |
