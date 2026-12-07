@@ -1,4 +1,4 @@
-import type { Cents } from "@haben/core";
+import { type Cents, isValidIban } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../../db/index.ts";
@@ -32,6 +32,11 @@ export interface VonHandVorlage {
   purpose: string;
 }
 
+/** Kontakt und E-Rechnung prüfen die IBAN nur nach der Form; vorbelegt wird sie nur, wenn sie sich auch eintragen lässt */
+function nurGueltig(iban: string | null | undefined): string {
+  return iban && isValidIban(iban) ? iban : "";
+}
+
 async function rechnungVorlage(invoiceId: string): Promise<VonHandVorlage | null> {
   const [row] = await listInvoices(today(), invoiceId);
   if (row?.status !== "final" || row.kind === "storno" || row.listStatus === "storniert" || row.open <= 0) return null;
@@ -46,7 +51,7 @@ async function rechnungVorlage(invoiceId: string): Promise<VonHandVorlage | null
     titel: `Rechnung ${row.number}`,
     amount: row.open,
     counterpartyName: row.buyerName || row.contactName || "",
-    counterpartyIban: rechnung.iban ?? "",
+    counterpartyIban: nurGueltig(rechnung.iban),
     purpose: row.number ?? "",
   };
 }
@@ -62,7 +67,7 @@ async function belegVorlage(documentId: string): Promise<VonHandVorlage | null> 
     titel: c.invoiceNumber ? `Beleg ${c.invoiceNumber}` : "Beleg",
     amount: -c.open,
     counterpartyName: c.supplierName,
-    counterpartyIban: c.iban ?? "",
+    counterpartyIban: nurGueltig(c.iban),
     purpose: c.invoiceNumber,
   };
 }

@@ -53,7 +53,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von Hand an Rechnung und Beleg (Postg
     return bank.createAccount(actor, { name: "Geschäftskonto", iban: "DE12 1203 0000 1234 5678 90" });
   }
 
-  async function rechnung(netto = 20_000) {
+  async function rechnung(netto = 20_000, iban = "DE02100100100006820101") {
     const kunde = await contacts.createContact(actor, {
       kundennummer: "",
       name: "Nordwerk Software GmbH",
@@ -63,7 +63,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von Hand an Rechnung und Beleg (Postg
       land: "DE",
       email: "buchhaltung@nordwerk.example",
       ustId: "",
-      iban: "DE02100100100006820101",
+      iban,
       leitwegId: "",
       defaultFormat: null,
     });
@@ -149,6 +149,79 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von Hand an Rechnung und Beleg (Postg
       ziel: { kind: "invoice", invoiceId: invoice.id },
     });
     expect(await bank.vonHandVorlage({ kind: "invoice", invoiceId: invoice.id })).toBeNull();
+  });
+
+  it("eine IBAN mit falscher Prüfziffer im Kontakt wird nicht vorbelegt, damit sich die Vorlage eintragen lässt", async () => {
+    // Kontakte prüfen die IBAN nur nach der Form, das Eintragen auch nach der Prüfziffer (Review)
+    const konto = await firma();
+    const invoice = await rechnung(20_000, "DE02100100100006820102");
+    const ziel = { kind: "invoice" as const, invoiceId: invoice.id };
+    const vorlage = (await bank.vonHandVorlage(ziel))!;
+    expect(vorlage.counterpartyIban).toBe("");
+    await bank.umsatzEintragen(actor, {
+      id: crypto.randomUUID(),
+      bankAccountId: konto.id,
+      bookingDate: "2026-10-07",
+      amount: vorlage.amount,
+      counterpartyName: vorlage.counterpartyName,
+      purpose: vorlage.purpose,
+      counterpartyIban: vorlage.counterpartyIban,
+      ziel,
+    });
+    expect(await offen(invoice.id)).toBe(0);
+  });
+
+  it("keine Vorlage und kein Knopf für Rechnung und Beleg in fremder Währung", async () => {
+    // Fremdwährung mit deutscher Umsatzsteuer geht nur bei Soll
+    await firma("SKR03", "soll");
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0xaa]), filename: "usd.jpg" });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Cloud Inc.",
+      supplierUstId: "",
+      invoiceNumber: "INV-9",
+      documentDate: "2026-09-27",
+      dueDate: null,
+      category: "buero",
+      payment: "bank",
+      note: "",
+      currency: "USD",
+      exchangeRate: "1,0812",
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }],
+    });
+    await documents.bookDocument(actor, id);
+    const kunde = await contacts.createContact(actor, {
+      kundennummer: "",
+      name: "Harbor Labs Inc.",
+      strasse: "1 Main St",
+      plz: "10001",
+      ort: "New York",
+      land: "US",
+      email: "ap@harbor.example",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const entwurf = await invoices.createDraft(actor, {
+      contactId: kunde.id,
+      issueDate: "2026-09-01",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      currency: "USD",
+      exchangeRate: "1,20",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900 }],
+    });
+    const invoice = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+    for (const ziel of [
+      { kind: "document" as const, documentId: id },
+      { kind: "invoice" as const, invoiceId: invoice.id },
+    ]) {
+      expect(await bank.vonHandVorlage(ziel)).toBeNull();
+      expect(await bank.zahlungVonHandMoeglich("inhaber", ziel)).toBe(false);
+    }
   });
 
   it("der Knopf an Rechnung und Beleg: nur für den Inhaber, mit einem Konto für Umsätze von Hand und offenem Posten", async () => {
