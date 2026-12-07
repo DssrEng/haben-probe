@@ -240,6 +240,20 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
     expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 1 }, datum: "2026-02-10" });
   }, 30_000);
 
+  // Review #2648, Runde 2: Seite Fristen und Bereich Dauerfristverlängerung nennen denselben Termin. Gründung im Juni 2026,
+  // eine Ausgabe zur Vorbereitung schon im Dezember 2025 gebucht: Nach docs/umsatzsteuer.md („Im Jahr der Gründung …
+  // bei Beginn im Juni am 10. Juli“) und § 48 Abs. 1 Satz 1, 4 und 5 UStDV ist die Sondervorauszahlung 2026 am 10.07.2026
+  // (ein Freitag) fällig, nicht am 10. Februar, vier Monate vor der Gründung.
+  it("Gründung im Juni, erste Buchung im Vorjahr: Frist der Sondervorauszahlung zum Termin aus dem Gründungsdatum (Review #2648, Runde 2)", async () => {
+    await sql`update company set founded_on = '2026-06-01'`;
+    await startAt("2025-12-15");
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null });
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-06-01" });
+    expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
+    const frist = (await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026");
+    expect(frist).toMatchObject({ datum: "2026-07-10", status: "offen", link: "/umsatzsteuer/2026-06" });
+  }, 30_000);
+
   it("befreit: kein Antrag", async () => {
     await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "keine" });
     await expect(
