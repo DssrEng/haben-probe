@@ -41,7 +41,7 @@ export function abrufMeldungen(e: AmazonAbrufErgebnis): AbrufMeldung[] {
     const fehlend = [...new Set(e.keinKurs.map((k) => `${k.currency} ${k.month.slice(5, 7)}/${k.month.slice(0, 4)}`))];
     meldungen.push({
       tone: "info",
-      text: `${anzahl(e.keinKurs.length, "Abrechnung", "Abrechnungen")} nicht übernommen: Es fehlt der Umsatzsteuer-Umrechnungskurs (${fehlend.join(", ")}). Trage ihn unter Einstellungen › Umrechnungskurse ein; der nächste Abruf holt die Abrechnung nach.`,
+      text: `${anzahl(e.keinKurs.length, "Abrechnung", "Abrechnungen")} nicht übernommen: Es fehlt der Umsatzsteuer-Umrechnungskurs (${fehlend.join(", ")}). Trage ihn unter Einstellungen › Fremdwährung ein; der nächste Abruf holt die Abrechnung nach.`,
     });
   }
   const ohne = [...new Set(e.ohneKonto)];

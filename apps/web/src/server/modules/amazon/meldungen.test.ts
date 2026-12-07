@@ -42,7 +42,7 @@ describe("Meldungen des Amazon-Datenabrufs", () => {
       { tone: "info", text: "1 Abrechnung in Fremdwährung nicht übernommen (Amazon.com in USD); Haben übernimmt Euro, GBP, PLN und SEK." },
       {
         tone: "info",
-        text: "1 Abrechnung nicht übernommen: Es fehlt der Umsatzsteuer-Umrechnungskurs (GBP 11/2026). Trage ihn unter Einstellungen › Umrechnungskurse ein; der nächste Abruf holt die Abrechnung nach.",
+        text: "1 Abrechnung nicht übernommen: Es fehlt der Umsatzsteuer-Umrechnungskurs (GBP 11/2026). Trage ihn unter Einstellungen › Fremdwährung ein; der nächste Abruf holt die Abrechnung nach.",
       },
       {
         tone: "info",

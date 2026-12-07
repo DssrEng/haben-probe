@@ -345,7 +345,7 @@ async function verarbeite(
     return `${result.accountName}: Abrechnung ${head.settlementId} übernommen (${result.added} neue Umsätze)`;
   } catch (error) {
     if (error instanceof KursFehltError) {
-      // Nichts übernommen und nicht abgeschlossen: der nächste Abruf versucht es erneut, sobald der Kurs unter Einstellungen › Umrechnungskurse steht
+      // Nichts übernommen und nicht abgeschlossen: der nächste Abruf versucht es erneut, sobald der Kurs unter Einstellungen › Fremdwährung steht
       await versuch(actor, { ...kopf, reportId: report.reportId, ergebnis: "kein_kurs", marketplace, meldung: error.message });
       ergebnis.keinKurs.push({ marketplace, currency: error.currency, month: error.month });
       return `${marketplace}: Kurs ${error.currency} ${error.month} fehlt`;

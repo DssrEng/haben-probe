@@ -13,7 +13,7 @@ export class KursFehltError extends StatementParseError {
 
   constructor(currency: string, month: string) {
     super(
-      `Für ${currency} fehlt der Umsatzsteuer-Umrechnungskurs ${month.slice(5, 7)}/${month.slice(0, 4)}. Trage ihn unter Einstellungen › Umrechnungskurse ein und importiere die Abrechnung dann erneut; bis dahin übernimmt Haben nichts davon.`,
+      `Für ${currency} fehlt der Umsatzsteuer-Umrechnungskurs ${month.slice(5, 7)}/${month.slice(0, 4)}. Trage ihn unter Einstellungen › Fremdwährung ein und importiere die Abrechnung dann erneut; bis dahin übernimmt Haben nichts davon.`,
     );
     this.name = "KursFehltError";
     this.currency = currency;
