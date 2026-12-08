@@ -1,7 +1,7 @@
 ---
 title: "Häufige Probleme beim Betrieb"
 description: >-
-  Lösungen für häufige Fehler beim Betrieb von Haben: Start, Umgebungsvariablen, ERiC, Netz, Proxy und Anmeldung.
+  Lösungen für häufige Fehler beim Betrieb von Haben: Start und Umgebungsvariablen, Anmeldung, ERiC und ELSTER, Netz und Reverse Proxy, Belege mit KI und Backup.
 ---
 
 # Häufige Probleme
