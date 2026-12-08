@@ -91,7 +91,13 @@ function DocumentPage() {
       </ConfirmDialog>
       <BelegMeldungen data={data} inhaber={inhaber} geprueft={Boolean(geprueft)} />
       {/* Fundstellen der gespeicherten Werte im PDF (#2028); nach dem Speichern oder Auslesen neu gesucht */}
-      <FundstellenAnbieter laden={ladeFundstellen} belegId={doc.id} pdf={doc.mimeType === "application/pdf" && !running} stand={doc.updatedAt.toISOString()}>
+      <FundstellenAnbieter
+        key={doc.id}
+        laden={ladeFundstellen}
+        belegId={doc.id}
+        pdf={doc.mimeType === "application/pdf" && !running}
+        stand={doc.updatedAt.toISOString()}
+      >
         <PreviewLayout preview={preview} file label="Beleg" caption={doc.filename} sheet={<BelegVorschau beleg={doc} />}>
           <FundFormular className="stack">
             {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}

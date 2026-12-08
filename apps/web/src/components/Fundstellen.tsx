@@ -42,7 +42,7 @@ export function FundstellenAnbieter({
   pdf: boolean;
   stand: string;
   laden: (belegId: string) => Promise<FundstellenDaten | null>;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const [daten, setDaten] = useState<FundstellenDaten | null>(null);
   const [gezeigt, zeigen] = useState<number | null>(null);
@@ -50,7 +50,12 @@ export function FundstellenAnbieter({
   const [sichtbar, setSichtbar] = useState(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `stand` löst die neue Suche aus, gelesen wird er nicht
   useEffect(() => {
-    if (!pdf) return;
+    zeigen(null);
+    waehlen(null);
+    if (!pdf) {
+      setDaten(null);
+      return;
+    }
     let gilt = true;
     laden(belegId).then(
       (neu) => gilt && setDaten(neu),

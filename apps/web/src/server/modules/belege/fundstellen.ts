@@ -17,6 +17,7 @@ export async function belegFundstellen(id: string): Promise<Fundstellen | null> 
   const { document: doc, amounts, positionen } = beleg;
   // Beträge wie auf dem Beleg: bei Fremdwährung in ihr; das Netto einer Position, ihre Steuer gibt es dort nur je Satz
   const fremd = doc.currency !== "EUR";
+  const nurNetto = fremd || Boolean(doc.reverseCharge);
   const seitenzahl = Math.min(angaben.groessen.length, SEITEN_FUER_FUNDSTELLEN);
   const seiten = await Promise.all(Array.from({ length: seitenzahl }, (_, i) => belegSeitentext(id, i + 1).catch(() => null)));
   const gesucht = gesuchteWerte({
@@ -30,8 +31,8 @@ export async function belegFundstellen(id: string): Promise<Fundstellen | null> 
     dueDate: doc.dueDate,
     positionen: positionen.map((p) => ({
       description: p.description,
-      // In Fremdwährung kennt Haben je Position nur das Netto
-      betrag: fremd ? (p.originalNet ?? 0) : p.net + p.tax,
+      // In Fremdwährung und bei Reverse Charge steht auf dem Beleg je Position nur das Netto
+      betrag: nurNetto ? (fremd ? (p.originalNet ?? 0) : p.net) : p.net + p.tax,
       netto: fremd ? (p.originalNet ?? 0) : p.net,
       parentId: p.parentId,
     })),
