@@ -391,7 +391,9 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeich
   // Betrieblich aufgerundet, privat der Rest, die Entnahme nach B2 vom Brutto
   const rechnung = karte.getByText("= 18,3661 % betrieblich, aufgerundet auf 18,37 %, privat 81,63 %", { exact: true });
   await expect(rechnung).toBeVisible();
-  await expect(karte.locator(".flaeche-entnahme > .num")).toHaveText(/^Entnahme Position 1 brutto 938,75\s€$/);
+  const entnahmeFeld = karte.getByLabel("Entnahme Position 1 brutto in Euro", { exact: true });
+  await expect(entnahmeFeld).toHaveValue("938,75");
+  await expect(entnahmeFeld).toHaveAttribute("readonly", "");
   // Nur eine Zeile je Position: beide Punkte gesperrt mit Grund
   await menue.click();
   await expect(nachFlaeche).toBeDisabled();

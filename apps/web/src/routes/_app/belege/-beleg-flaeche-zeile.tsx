@@ -1,19 +1,21 @@
-import { flaecheMoeglich, flaechenRechnung } from "@haben/core";
+import { flaecheMoeglich, flaechenRechnung, formatDecimal } from "@haben/core";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
-import { mitWaehrung, privatErlaubt } from "./-beleg-davon-privat.tsx";
+import { privatErlaubt } from "./-beleg-davon-privat.tsx";
 import { flaecheAendern, flaecheLesen, flaecheFehler, LEERE_FLAECHE, type FlaecheText } from "./-beleg-flaeche.ts";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
-import { anteilFehler, anteilVon, entnahme, neuerAnteil, nettoSteuer, positionVon } from "./-beleg-privatanteil.ts";
+import { ZellenName } from "./-beleg-positionen-zellen.tsx";
+import { anteilFehler, anteilVon, entnahme, neuerAnteil, positionVon } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 /*
- * Unterzeile „davon privat nach Fläche“ (#2721, DESIGN.md: Sonderfälle auf Abruf): zwei Flächen statt eines Prozentsatzes,
- * darunter die Rechnung mit der Rundung, die Entnahme nur zum Lesen. Grau hinterlegt, damit sie sich vom gewöhnlichen
- * „davon privat“ unterscheidet. Wer den Betrag ändern will, entfernt sie mit × und spaltet den Anteil neu ab.
+ * Unterzeile „davon privat nach Fläche“ nach dem Entwurf in #2721 (DESIGN.md: Sonderfälle auf Abruf): Name und zwei Flächen
+ * in einer Zeile über Kategorie und Beschreibung, darunter die Rechnung mit der Rundung, grau hinterlegt. Die Entnahme steht
+ * wie bei „davon privat“ in der Spalte Brutto, nur zum Lesen, daneben „wie oben“ und ×. Wer den Betrag ändern will, entfernt
+ * die Zeile und spaltet den Anteil neu ab.
  */
 
 /**
@@ -83,57 +85,49 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
   const fehlerBeimVerlassen = verlassen && ausgefuellt && position.net !== null ? anteilFehler(position, p, basis) : null;
   const fehler = error(id) ?? fehlerBeimVerlassen;
   const privat = fehler ? null : entnahme(position, p, basis);
-  const gesamt = nettoSteuer(position, basis);
   const brutto = basis === "brutto";
   const entnahmeBetrag = privat && (brutto ? privat.net + privat.tax : privat.net);
-  const restBetrag = privat && gesamt && (brutto ? gesamt.net + gesamt.tax - privat.net - privat.tax : gesamt.net - privat.net);
   const aendern = (teil: Partial<FlaecheText>) => updatePosition(p.key, flaecheAendern({ ...flaeche, ...teil }));
   const leer = flaeche.business.trim() === "" && flaeche.total.trim() === "";
   const hinweisId = `${id}-hinweis`;
   const rechnungId = `${id}-rechnung`;
   const beschrieben = fehler ? `${id}-fehler` : leer ? hinweisId : flaecheFehler(flaeche) ? undefined : rechnungId;
   const feld = (feldId: string, wert: string, label: string, teil: keyof FlaecheText) => (
-    <span className="einheit-feld">
-      <input
-        id={feldId}
-        className="zeilen-feld num"
-        inputMode="decimal"
-        autoComplete="off"
-        aria-label={label}
-        value={wert}
-        readOnly={readOnly}
-        aria-invalid={fehler ? true : undefined}
-        aria-describedby={beschrieben}
-        onChange={(e) => {
-          // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
-          if (!fehler) setVerlassen(false);
-          aendern({ [teil]: e.target.value });
-        }}
-        onFocus={() => setImFeld(true)}
-        onBlur={() => {
-          setImFeld(false);
-          setVerlassen(true);
-        }}
-      />
-      <span aria-hidden="true">qm</span>
-    </span>
+    <input
+      id={feldId}
+      className="zeilen-feld num flaeche-feld"
+      inputMode="decimal"
+      autoComplete="off"
+      aria-label={label}
+      value={wert}
+      readOnly={readOnly}
+      aria-invalid={fehler ? true : undefined}
+      aria-describedby={beschrieben}
+      onChange={(e) => {
+        // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
+        if (!fehler) setVerlassen(false);
+        aendern({ [teil]: e.target.value });
+      }}
+      onFocus={() => setImFeld(true)}
+      onBlur={() => {
+        setImFeld(false);
+        setVerlassen(true);
+      }}
+    />
   );
   return (
     <div className="position-row position-anteil position-flaeche" data-position={p.key}>
       <div className="position-griff" />
-      <div className="position-kategorie anteil-name">
-        <span>davon privat nach Fläche</span>
-        {restBetrag !== null && <span className="small muted">betrieblich {mitWaehrung(f, restBetrag)}</span>}
-      </div>
-      <div className="position-text flaeche-mitte">
-        <span className="flaeche-felder">
-          {feld(id, flaeche.business, `Betriebliche Fläche Position ${nummer} in Quadratmetern`, "business")}
-          <span aria-hidden="true">von</span>
-          {feld(gesamtId, flaeche.total, `Ganze Fläche Position ${nummer} in Quadratmetern`, "total")}
-          <span aria-hidden="true">betrieblich</span>
-        </span>
-      </div>
-      <div className="flaeche-unten">
+      <div className="flaeche-block">
+        <div className="flaeche-felder">
+          <span className="flaeche-name">davon privat nach Fläche</span>
+          <span className="flaeche-paar">
+            {feld(id, flaeche.business, `Betriebliche Fläche Position ${nummer} in Quadratmetern`, "business")}
+            <span aria-hidden="true">von</span>
+            {feld(gesamtId, flaeche.total, `Ganze Fläche Position ${nummer} in Quadratmetern`, "total")}
+          </span>
+          <span aria-hidden="true">qm betrieblich</span>
+        </div>
         {fehler ? (
           <span
             key={imFeld ? "im-feld" : "verlassen"}
@@ -152,13 +146,13 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
         )}
       </div>
       <div className="position-betrag flaeche-entnahme">
-        <span className="num">
-          <span className="visually-hidden">{`Entnahme Position ${nummer} ${brutto ? "brutto" : "netto"} `}</span>
-          {entnahmeBetrag !== null ? mitWaehrung(f, entnahmeBetrag) : "–"}
-        </span>
-        <span className="small muted" aria-hidden="true">
-          Entnahme {brutto ? "brutto" : "netto"}
-        </span>
+        <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
+        <input
+          className="zeilen-feld num"
+          aria-label={`Entnahme Position ${nummer} ${brutto ? "brutto" : "netto"}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
+          value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
+          readOnly
+        />
       </div>
       <div className="position-satz small muted">wie oben</div>
       <div className="position-aktionen">

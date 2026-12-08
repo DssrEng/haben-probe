@@ -1691,30 +1691,26 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .anteil-mitte > .zellen-name { width: 96px; }
 .prozent-feld > input { width: 100%; padding-right: 28px; }
 .prozent-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-/* Unterzeile „davon privat nach Fläche“ (#2721): grau hinterlegt, damit sie sich vom gewöhnlichen „davon privat“
-   unterscheidet (DESIGN.md, Sonderfälle auf Abruf). Zwei Felder mit „von“ und „qm betrieblich“, darunter die Rechnung; die
-   Entnahme nur zum Lesen, beschriftet, weil sie sonst wie das Brutto der Position darüber aussieht */
-/* Getönt wie eine Zeile im Rechnungseditor: hell etwas dunkler, dunkel etwas heller als die Karte. Rechts Platz für den Fokusring */
-.position-row.position-flaeche { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); border-radius: 8px; padding: 8px 6px 8px 0; row-gap: 0; grid-template-areas: "kategorie kategorie betrag satz weg" "text text betrag satz weg" "unten unten unten unten weg"; }
-.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff kategorie kategorie betrag satz weg" "griff text text betrag satz weg" "griff unten unten unten unten weg"; }
-.mit-kost > * > .position-row.position-flaeche { grid-template-areas: "kategorie kategorie kategorie betrag satz weg" "text text text betrag satz weg" "unten unten unten unten unten weg"; }
-.mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff kategorie kategorie kategorie betrag satz weg" "griff text text text betrag satz weg" "griff unten unten unten unten unten weg"; }
-.positionen .position-row.position-flaeche { --name-h: 0px; }
-.position-flaeche > .flaeche-unten { grid-area: unten; margin-left: 8px; padding: 4px 0 0 16px; border-left: 2px solid var(--line-strong); }
-/* Oben der Name, darunter Felder und Rechnung über Kategorie und Beschreibung; die Linie vorn läuft durch beide */
-.positionen .position-row.position-flaeche > .anteil-name { padding-top: 0; justify-content: flex-start; }
-.positionen .position-row.position-flaeche > .flaeche-mitte { margin-left: 8px; padding: 8px 0 0 16px; border-left: 2px solid var(--line-strong); }
-.position-flaeche > .flaeche-entnahme, .position-flaeche > .position-satz, .position-flaeche > .position-aktionen { align-self: center; }
-.flaeche-mitte { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Nach Fläche (#2721, Entwurf im Issue): Name, Felder und Rechnung grau hinterlegt über Kategorie und Beschreibung, vorn die
+   Linie wie bei „davon privat“. Entnahme, „wie oben“ und × stehen in ihren Spalten wie dort, die Entnahme nur zum Lesen */
+.position-row.position-flaeche { grid-template-areas: "flaeche flaeche betrag satz weg"; }
+.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche betrag satz weg"; }
+.mit-kost > * > .position-row.position-flaeche { grid-template-areas: "flaeche flaeche flaeche betrag satz weg"; }
+.mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche betrag satz weg"; }
+/* Getönt wie eine Zeile im Rechnungseditor: hell etwas dunkler, dunkel etwas heller als die Karte */
+.position-flaeche > .flaeche-block { grid-area: flaeche; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: var(--name-h, 0px) 0 0 8px; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
 .flaeche-felder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.einheit-feld { position: relative; flex: none; width: 96px; }
-/* Mit Touch gilt 16-px-Schrift: „1.234,56“ braucht dann mehr Platz neben „qm“ */
-@media (pointer: coarse) { .einheit-feld { width: 104px; } }
-.einheit-feld > input { width: 100%; padding-right: 36px; }
-.einheit-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.flaeche-felder > span:not(.einheit-feld) { white-space: nowrap; }
-.flaeche-entnahme { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
-.flaeche-entnahme > .num { font-weight: 600; }
+.flaeche-felder > span { white-space: nowrap; }
+/* „14,77 von 80,42“ bricht nicht zwischen den Feldern um */
+.flaeche-paar { display: inline-flex; align-items: center; gap: 8px; }
+.flaeche-feld { flex: none; width: 96px; }
+/* Mit Touch gilt 16-px-Schrift: „1.234,56“ braucht dann mehr Platz */
+@media (pointer: coarse) { .flaeche-feld { width: 104px; } }
+.flaeche-entnahme > input { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
+/* Entnahme, „wie oben“ und × auf der Höhe der Felder, nicht mittig über Felder und Rechnung */
+.position-flaeche > .flaeche-entnahme { margin-top: 8px; }
+.position-flaeche > .position-aktionen { margin-top: calc(8px + var(--name-h, 0px)); }
+.positionen .position-row.position-flaeche > .position-satz { align-self: start; height: var(--control-h); padding-top: 0; margin-top: calc(8px + var(--name-h, 0px)); }
 /* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */
 .position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px calc(var(--position-einzug) + 8px); padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
 .positionen:not(.mit-griff) .position-vorschlag { margin-left: 8px; }
@@ -1741,7 +1737,11 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .mit-kost .position-row { --name-h: 20px; }
   /* „davon privat“ bleibt einzeilig: Prozent rechts in der Spalte der Beschreibung, sein Name darüber, die Entnahme unter dem Betrag */
   .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
-  .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff kategorie kategorie betrag satz weg" "griff text text betrag satz weg" "griff unten unten unten unten weg"; }
+  /* Nach Fläche wie die Position darüber: oben die graue Fläche mit dem Kreuz, darunter Entnahme und „wie oben“ unter Brutto und Satz */
+  .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche flaeche weg" "griff . . betrag satz ."; }
+  .mit-kost .position-flaeche > .flaeche-block, .mit-kost .position-flaeche > .flaeche-entnahme { margin-top: 0; }
+  .mit-kost .position-flaeche > .position-aktionen { margin-top: 8px; }
+  .positionen.mit-kost .position-row.position-flaeche > .position-satz { margin-top: var(--name-h, 0px); }
   .mit-kost .anteil-mitte { flex-direction: column; align-items: flex-end; }
   .mit-kost .prozent-feld { flex: none; width: 96px; }
 }
@@ -1758,7 +1758,10 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* Name 16 px und 4 px Abstand zum Feld */
   .position-row { --name-h: 20px; }
   .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
-  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff kategorie kategorie betrag satz weg" "griff text text betrag satz weg" "griff unten unten unten unten weg"; }
+  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche flaeche weg" "griff . . betrag satz ."; }
+  .position-flaeche > .flaeche-block, .position-flaeche > .flaeche-entnahme { margin-top: 0; }
+  .position-flaeche > .position-aktionen { margin-top: 8px; }
+  .positionen .position-row.position-flaeche > .position-satz { margin-top: var(--name-h, 0px); }
   .anteil-mitte { flex-direction: column; align-items: flex-end; }
   .prozent-feld { flex: none; width: 96px; }
 }
@@ -1784,11 +1787,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .anteil-mitte { flex-direction: column; align-items: flex-start; }
   .prozent-feld { flex: none; width: 96px; }
   .anteil-betrag { align-self: end; }
-  /* Nach Fläche: die Felder über die ganze Breite, darunter die Entnahme */
-  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche, .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff kategorie kategorie weg" "griff text text text" "griff unten unten unten" "griff betrag betrag betrag"; }
-  .positionen:not(.mit-griff) .position-row.position-flaeche { margin-left: 0; }
-  .flaeche-entnahme { flex-direction: row; justify-content: flex-start; align-items: baseline; gap: 8px; }
-  .positionen .position-row.position-flaeche > .flaeche-entnahme { margin-left: 8px; padding: 8px 0 0 16px; border-left: 2px solid var(--line-strong); align-self: stretch; }
+  /* Nach Fläche wie „davon privat“: oben die graue Fläche mit dem Kreuz, darunter die Entnahme unter dem Betrag */
+  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche, .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche weg" "griff . betrag betrag"; }
+  .position-flaeche > .flaeche-entnahme { margin-top: 0; }
 }
 /* Am Handy mit Touch ist der Griff 44 px breit (--control-h); seine Spalte wächst mit, sonst ragt er ins Feld Kategorie */
 @media (pointer: coarse) {
