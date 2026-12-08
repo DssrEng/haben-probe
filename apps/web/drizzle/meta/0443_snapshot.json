@@ -1,5 +1,5 @@
 {
-  "id": "6bc97805-2f86-48e6-9a79-fb45fb3f36e3",
+  "id": "ef4b74e0-5f50-4cca-994c-7e40bf7b9211",
   "prevId": "111be639-2ea1-4e69-9eed-69538cf2b3e7",
   "version": "7",
   "dialect": "postgresql",
@@ -746,7 +746,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"amazon_settlement_reports\".\"ergebnis\" = 'uebernommen' or (\"amazon_settlement_reports\".\"ergebnis\" = 'fremdwaehrung' and (\"amazon_settlement_reports\".\"currency\" is null or \"amazon_settlement_reports\".\"currency\" not in ('GBP', 'PLN', 'SEK')))",
+          "where": "\"amazon_settlement_reports\".\"ergebnis\" in ('uebernommen', 'fremdwaehrung')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -786,7 +786,7 @@
       "checkConstraints": {
         "amazon_settlement_reports_ergebnis": {
           "name": "amazon_settlement_reports_ergebnis",
-          "value": "\"amazon_settlement_reports\".\"ergebnis\" in ('uebernommen', 'fremdwaehrung', 'kein_konto', 'mehrdeutig', 'fehler', 'kein_kurs')"
+          "value": "\"amazon_settlement_reports\".\"ergebnis\" in ('uebernommen', 'fremdwaehrung', 'kein_konto', 'mehrdeutig', 'fehler')"
         },
         "amazon_settlement_reports_quelle": {
           "name": "amazon_settlement_reports_quelle",
@@ -6277,6 +6277,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "delivery_address": {
+          "name": "delivery_address",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "external_source": {
+          "name": "external_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "external_id": {
+          "name": "external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6307,6 +6325,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "delivery_note_drafts_external_ref": {
+          "name": "delivery_note_drafts_external_ref",
+          "columns": [
+            {
+              "expression": "external_source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -6327,7 +6366,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "delivery_note_drafts_external_ref_pair": {
+          "name": "delivery_note_drafts_external_ref_pair",
+          "value": "(\"delivery_note_drafts\".\"external_source\" is null) = (\"delivery_note_drafts\".\"external_id\" is null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.delivery_notes": {
@@ -6389,6 +6433,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "external_source": {
+          "name": "external_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "external_id": {
+          "name": "external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6409,6 +6465,27 @@
             },
             {
               "expression": "number_counter",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "delivery_notes_external_ref": {
+          "name": "delivery_notes_external_ref",
+          "columns": [
+            {
+              "expression": "external_source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -6505,6 +6582,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "delivery_notes_external_ref_pair": {
+          "name": "delivery_notes_external_ref_pair",
+          "value": "(\"delivery_notes\".\"external_source\" is null) = (\"delivery_notes\".\"external_id\" is null)"
+        },
         "delivery_notes_number_year": {
           "name": "delivery_notes_number_year",
           "value": "\"delivery_notes\".\"number_year\" = extract(year from \"delivery_notes\".\"issue_date\") and \"delivery_notes\".\"number_counter\" > 0"

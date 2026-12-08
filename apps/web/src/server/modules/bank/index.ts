@@ -113,6 +113,7 @@ export {
   cashInputSchema,
   checkCashReversal,
   createCashEntry,
+  kassenbestandProblem,
   lockCash,
   reverseCashEntry,
   reverseDocumentCashEntry,
@@ -143,9 +144,11 @@ export {
   umsatzStornieren,
   vonHand,
   vonHandKonten,
+  zahlungVonHandMoeglich,
   type UmsatzEintragenInput,
   type VonHand,
 } from "./von-hand.ts";
+export { vonHandVorlage, type VonHandVorlage, type ZahlungsZiel, zahlungsZielSchema } from "./von-hand-zahlung.ts";
 export { cashIncomeInputSchema, createCashIncome, type CashIncomeInput } from "./cash-income.ts";
 export {
   createDirectDebitFile,
