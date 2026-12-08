@@ -534,6 +534,13 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     await expect(dauer.createDauerbeleg(actor, miete({ category: "telefon", amounts: [{ ...betrieb, rate: 8_163 }, entnahme] }), vertrag())).rejects.toThrow(
       "Der Privatanteil-Satz steht nur an einer Entnahme, zwischen 0,01 und 99,99 %.",
     );
+    // Der Lauf schreibt ihn an die Entnahme-Zeile des erzeugten Belegs (#2623)
+    expect(await lauf.runDueDauerbelege("2026-09-05")).toEqual({ created: 1, errors: [] });
+    const [beleg] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage.id}`;
+    expect(await sql`select category, private_rate from document_splits where document_id = ${beleg!.id} order by position`).toEqual([
+      { category: "telefon", private_rate: null },
+      { category: "privatentnahme", private_rate: 8_163 },
+    ]);
   });
 
   it("Kategorie der Vorlage geändert: die Positionen ziehen mit und buchen auf das neue Konto (#1975)", async () => {

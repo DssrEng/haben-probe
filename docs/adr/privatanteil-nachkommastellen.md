@@ -23,7 +23,7 @@ description: >-
 
 - Eine gespeicherte Entnahme, die zwei Nachkommastellen braucht, öffnet wieder mit ihrem Satz statt als Betrag; bloßes Speichern verschiebt weiter keinen Cent.
 - Vorgaben in den Firmendaten dürfen Kommastellen haben, etwa 81,63 %. Die Auslesung spaltet sie mit derselben Regel ab. Die Spalte `private_share` am Beleg bleibt ganzzahlig, weil dort nur das bisherige Formular schreibt.
-- Die Vorlage eines Dauerbelegs schreibt den Satz an ihrer Entnahme-Zeile mit (`rate` in `amounts`, jsonb); er übersteht damit das Speichern.
+- Der Satz wird gespeichert statt beim Öffnen erraten: Die Entnahme-Zeile eines Belegs trägt ihn in `document_splits.private_rate` (Basispunkte, ohne Standardwert), die Vorlage eines Dauerbelegs in ihrer Entnahme-Zeile (`rate` in `amounts`, jsonb). Belege aus der Zeit davor rechnet der Rückrechner beim Öffnen zurück.
 - Die Firmendaten ändern ihr Exportformat nicht (`SETTINGS_EXPORT_VERSION` bleibt 18): Ein ganzzahliger Satz bleibt, wie er ist.
 - Ein Rückschritt auf ein älteres Image scheitert an einer Vorgabe wie 81,63 %, weil dessen Prüfung ganze Prozent verlangt.
 

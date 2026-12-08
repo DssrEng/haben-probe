@@ -66,6 +66,24 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
     ]);
   });
 
+  it("der gespeicherte Satz geht der Rückrechnung vor (#2623)", () => {
+    // Die Beträge ergeben 40 %; gespeichert ist 39,98 %
+    const p = positionenAusDetail([telefonBetrieblich, { ...telefonEntnahme, privateRate: 3_998 }], [], false, "brutto");
+    expect(p[1]).toMatchObject({ prozent: "39,98", fest: { net: 1_176, tax: 224 } });
+    // Ohne gespeicherten Satz (Beleg aus der Zeit davor) rechnet Haben wie bisher zurück
+    const alt = positionenAusDetail([telefonBetrieblich, { ...telefonEntnahme, privateRate: null }], [], false, "brutto");
+    expect(alt[1]!.prozent).toBe("40");
+  });
+
+  it("schreibt den Satz beim Speichern an die Entnahme (#2623)", () => {
+    const [position] = positionenAusDetail([telefon], [], false, "brutto");
+    const liste = [position!, neuerAnteil(position!.key, 99, "81,63")];
+    expect(positionenFuerSpeichern(liste, "brutto").map((x) => [x.category, x.privateRate ?? null])).toEqual([
+      ["telefon", null],
+      ["privatentnahme", 8_163],
+    ]);
+  });
+
   it("lässt eine Entnahme ohne Verweis als eigene Position stehen, auch wenn sich ein Prozentsatz ergäbe (Review #2467)", () => {
     // Eine bewusst ganz private Position und eine Entnahme aus der Auslesung vor dem Verweis sehen gleich aus; verteilt
     // Haben sie, wird aus Bürobedarf 50 € und Privatentnahme 50 € „Bürobedarf, davon privat 50 %“

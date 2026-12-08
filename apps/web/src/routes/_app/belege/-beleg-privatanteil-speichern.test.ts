@@ -55,6 +55,17 @@ function speichern(brutto: string, prozent: string | null) {
 }
 
 describe("Privatanteil über Speichern und Neuöffnen (#1975)", () => {
+  it("der Satz geht beim Speichern mit und öffnet wieder als Satz (#2623)", () => {
+    const { gespeichert: positionen } = speichern("34,99", "81,63");
+    expect(positionen.map((p) => [p.category, p.privateRate ?? null])).toEqual([
+      ["telefon", null],
+      ["privatentnahme", 8_163],
+    ]);
+    // So, wie der Server die Zeilen liefert, öffnet das Formular wieder mit demselben Satz
+    const geladen = positionenAusDetail(positionen, [], false, "brutto");
+    expect(geladen[1]!.prozent).toBe("81,63");
+  });
+
   it("5,10 € brutto mit 40 % privat: keine Steuer laut Beleg, die niemand eingetippt hat", () => {
     const { gespeichert: positionen, amounts } = speichern("5,10", "40");
     expect(positionen.map((p) => [p.category, p.net, p.tax])).toEqual([

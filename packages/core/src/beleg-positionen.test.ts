@@ -48,7 +48,7 @@ describe("positionenAusSaetzen (#1975)", () => {
     const positionen = positionenAusSaetzen("telefon", 25, [{ taxRate: 1900, net: 1001, tax: 190 }]);
     expect(positionen).toEqual([
       { category: "telefon", taxRate: 1900, net: 751, tax: 142 },
-      { category: "privatentnahme", taxRate: 1900, net: 250, tax: 48, parentId: 1 },
+      { category: "privatentnahme", taxRate: 1900, net: 250, tax: 48, privateRate: 2_500, parentId: 1 },
     ]);
     // Nach Netto verteilt bekäme die Entnahme 0,47 €: Mit ihrer Steuer behält sie in allocateSplitTax die 0,48 €
     const zeilen = positionen.map((p) => ({ ...p, category: p.category ?? "sonstiges" }));
@@ -67,7 +67,7 @@ describe("positionenAusSaetzen (#1975)", () => {
   it("teilt bei Fremdwährung auch das Netto laut Beleg, selbst solange die Euro-Beträge ohne Kurs 0 sind", () => {
     expect(positionenAusSaetzen("software", 50, [{ taxRate: 0, net: 0, tax: 0, originalNet: 2001 }])).toEqual([
       { category: "software", taxRate: 0, net: 0, tax: 0, originalNet: 1000 },
-      { category: "privatentnahme", taxRate: 0, net: 0, tax: 0, originalNet: 1001, parentId: 1 },
+      { category: "privatentnahme", taxRate: 0, net: 0, tax: 0, originalNet: 1001, privateRate: 5_000, parentId: 1 },
     ]);
   });
 

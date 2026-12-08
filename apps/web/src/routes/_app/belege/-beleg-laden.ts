@@ -17,6 +17,8 @@ export interface GespeichertePosition {
   tax: Cents;
   originalNet: Cents | null;
   parentId?: number | null;
+  /** Nur an einer Entnahme (#2623): gespeicherter Privatanteil-Satz in Basispunkten; null bei Belegen aus der Zeit davor */
+  privateRate?: BasisPoints | null;
 }
 
 /** Gespeicherte Beträge je Satz, in Euro und in Belegwährung */

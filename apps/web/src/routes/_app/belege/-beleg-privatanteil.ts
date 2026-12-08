@@ -275,8 +275,9 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
       const ganz = { ...p, ...gesamt, category: PRIVATENTNAHME, ownAccountId: null, kost1Id: null, kost2Id: null, originalNet: e.originalNet ?? p.originalNet };
       return [{ position: ganz, anteil: null }];
     }
-    // In Fremdwährung verteilt Haben die Steuer des Satzes erst mit dem Kurs nach Netto; dort zählt nur das Netto
-    const prozent = privatanteilInProzent(gesamt, { net: e.net, tax: e.tax }, fremd);
+    // In Fremdwährung verteilt Haben die Steuer des Satzes erst mit dem Kurs nach Netto; dort zählt nur das Netto.
+    // Der gespeicherte Satz (#2623) geht der Rückrechnung vor; sie bleibt für Belege aus der Zeit davor
+    const prozent = e.privateRate != null ? e.privateRate / 100 : privatanteilInProzent(gesamt, { net: e.net, tax: e.tax }, fremd);
     return [{ position: { ...p, ...gesamt }, anteil: { prozent: prozent ? prozentText(prozent) : "", fest: { net: e.net, tax: e.tax } } }];
   });
 }

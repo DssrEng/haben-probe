@@ -61,6 +61,8 @@ export interface DauerbelegPosition {
   tax: Cents;
   /** Nur an einem Privatanteil: Platz (ab 1) seiner Position in derselben Liste (schreibePositionen, verweisIssues) */
   parentId?: number;
+  /** Nur an einem Privatanteil (#2623): der Satz der Vorlage in Basispunkten (8163 = 81,63 %), geht an die Entnahme des Belegs */
+  privateRate?: BasisPoints;
 }
 
 const mitBetrag = (a: { net: Cents; tax: Cents }) => a.net !== 0 || a.tax !== 0;
@@ -89,6 +91,7 @@ export function dauerbelegPositionen(vorlage: { category: string; amounts: reado
       net: a.net,
       tax: a.tax,
       ...(parentId === undefined ? {} : { parentId }),
+      ...(a.rate === undefined ? {} : { privateRate: a.rate }),
     };
   });
 }
@@ -129,7 +132,7 @@ export function dauerbelegAlsPositionen(
   if (positionen.length === 0) return null;
   const keys = positionen.map(() => neuerSchluessel());
   // Die Entnahme gehört zu der Zeile, aus der sie abgeteilt ist (parentId, Platz ab 1): je Satz genau eine
-  return positionen.map(({ category, taxRate, net, tax, parentId }, i) => ({
+  return positionen.map(({ category, taxRate, net, tax, parentId, privateRate }, i) => ({
     taxRate,
     net,
     tax,
@@ -137,6 +140,7 @@ export function dauerbelegAlsPositionen(
     description: "",
     key: keys[i]!,
     ...(parentId ? { parentKey: keys[parentId - 1]! } : {}),
+    ...(privateRate === undefined ? {} : { rate: privateRate }),
   }));
 }
 

@@ -125,9 +125,9 @@ describe("Dauerbelege: Umstellung auf Positionen (#1975)", () => {
     // Gegenrechnung: 42,13 € × 40 % = 16,85 €, 8,00 € × 40 % = 3,20 €; 10,00 € × 40 % = 4,00 €, 0,70 € × 40 % = 0,28 €
     expect(amounts).toEqual([
       { taxRate: 1900, net: 2_528, tax: 480, category: "telefon", description: "", key: "k1" },
-      { taxRate: 1900, net: 1_685, tax: 320, category: "privatentnahme", description: "", key: "k2", parentKey: "k1" },
+      { taxRate: 1900, net: 1_685, tax: 320, category: "privatentnahme", description: "", key: "k2", parentKey: "k1", rate: 4_000 },
       { taxRate: 700, net: 600, tax: 42, category: "telefon", description: "", key: "k3" },
-      { taxRate: 700, net: 400, tax: 28, category: "privatentnahme", description: "", key: "k4", parentKey: "k3" },
+      { taxRate: 700, net: 400, tax: 28, category: "privatentnahme", description: "", key: "k4", parentKey: "k3", rate: 4_000 },
     ]);
     // Der Lauf macht daraus den Platz der Position, wie am Beleg (parentId)
     expect(dauerbelegPositionen({ category: "telefon", amounts }).map((p) => p.parentId)).toEqual([undefined, 1, undefined, 3]);
@@ -142,7 +142,7 @@ describe("Dauerbelege: Umstellung auf Positionen (#1975)", () => {
       dauerbelegAlsPositionen({ category: "telefon", privateShare: 25, amounts: [{ taxRate: 1900, net: 100, tax: 19, category: null }] }, schluessel()),
     ).toEqual([
       { taxRate: 1900, net: 75, tax: 14, category: "telefon", description: "", key: "k1" },
-      { taxRate: 1900, net: 25, tax: 5, category: "privatentnahme", description: "", key: "k2", parentKey: "k1" },
+      { taxRate: 1900, net: 25, tax: 5, category: "privatentnahme", description: "", key: "k2", parentKey: "k1", rate: 2_500 },
     ]);
   });
 
@@ -221,7 +221,10 @@ describe("Dauerbelege: Umstellung auf Positionen (#1975)", () => {
       const amounts = saetze.map((taxRate) => ({ taxRate, net: zufall(5) === 0 ? 0 : betrag(), tax: taxRate === 0 || zufall(5) === 0 ? 0 : betrag() }));
       const vorlage = { category: "telefon" as const, privateShare: [0, 1, 25, 33, 40, 50, 99, 100][zufall(7)]!, amounts: amounts.sort(() => zufall(1) - 0.5) };
       const umgestellt = dauerbelegAlsPositionen(vorlage, schluessel())!;
-      expect(dauerbelegPositionen({ category: "telefon", amounts: umgestellt })).toEqual(bisherigerLauf(vorlage));
+      const positionen = dauerbelegPositionen({ category: "telefon", amounts: umgestellt });
+      // Der Satz der Vorlage geht an die Entnahme (#2623); sonst unverändert wie der bisherige Lauf
+      expect(positionen.every((p) => p.privateRate === undefined || p.privateRate === vorlage.privateShare * 100)).toBe(true);
+      expect(positionen.map(({ privateRate: _privateRate, ...p }) => p)).toEqual(bisherigerLauf(vorlage));
       // Nach der Umstellung findet die Umstellung nichts mehr
       expect(dauerbelegAlsPositionen({ ...vorlage, privateShare: 0, amounts: umgestellt }, schluessel())).toBeNull();
       // Summen der Vorlage und damit Netto, Steuer und Brutto des Belegs bleiben

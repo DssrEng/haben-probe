@@ -7,6 +7,7 @@ import {
   einzigeKontierung,
   positionenAusSaetzen,
   PRIVATENTNAHME,
+  roundHalfAwayFromZero,
   type BasisPoints,
   type Cents,
   type ExpenseCategory,
@@ -41,6 +42,8 @@ export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAc
   kost1Id?: string | null;
   kost2Id?: string | null;
   parentId?: number | null;
+  /** Nur an einer Entnahme (#2623): der gespeicherte Privatanteil-Satz in Basispunkten; fehlt bei Belegen aus der Zeit davor */
+  privateRate?: BasisPoints | null;
 };
 
 type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId"> & Pick<Belegposition, "kost1Id" | "kost2Id">;
@@ -208,6 +211,10 @@ export async function schreibePositionen(tx: Tx, documentId: string, positionen:
   // Vor dem Löschen, das ins Audit-Log schreibt
   const [verweisProblem] = verweisIssues(positionen);
   if (verweisProblem) throw new UserError(verweisProblem);
+  // Der Privatanteil-Satz gehört an die Entnahme, wie an der Vorlage (#2623)
+  if (positionen.some((p) => p.privateRate != null && p.category !== PRIVATENTNAHME)) {
+    throw new UserError("Der Privatanteil-Satz steht nur an einer Entnahme.");
+  }
   // Das Löschen der alten Positionen schreibt ins Audit-Log
   await sperreEigeneKonten(tx, positionen);
   await sperreKostenstellen(tx, positionen);
@@ -307,7 +314,9 @@ export function positionenAusZeilen(
     if (privat.originalNet !== null) original[i] = original[i]! - privat.originalNet;
     // Die Entnahme gehört zu ihrer Zeile; nur eine Zeile privatentnahme am ganzen Beleg trägt keinen Verweis
     const parentId = beleg.category === PRIVATENTNAHME ? {} : { parentId: i + 1 };
-    entnahmen.push({ category: PRIVATENTNAHME, ownAccountId: null, taxRate: zeile.taxRate, ...privat, description: "", ...parentId });
+    // Der Satz der Firmendaten geht mit, damit das Öffnen ihn nicht zurückrechnen muss (#2623)
+    const satz = beleg.privateShare > 0 && beleg.privateShare < 100 ? { privateRate: roundHalfAwayFromZero(beleg.privateShare * 100) } : {};
+    entnahmen.push({ category: PRIVATENTNAHME, ownAccountId: null, taxRate: zeile.taxRate, ...privat, description: "", ...satz, ...parentId });
   });
   const betrieb = zeilen.map((zeile, i) => ({
     category: beleg.category,

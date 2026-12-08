@@ -220,7 +220,7 @@ export function kursFuerSpeichern(f: Pick<DocumentFields, "exchangeRate" | "exch
 export function documentInput(f: DocumentFields, rowState: DocumentRows, figures: DocumentFigures) {
   const { exchangeRate, assetMethod } = f;
   const { parsed, foreign, gross, category } = figures;
-  const positions = positionenFuerSpeichern(rowState.positionen, f.reverseCharge ? "netto" : rowState.basis);
+  const positions = positionenFuerSpeichern(rowState.positionen, f.reverseCharge ? "netto" : rowState.basis, foreign);
   return {
     supplierName: f.supplierName,
     supplierUstId: f.supplierUstId,

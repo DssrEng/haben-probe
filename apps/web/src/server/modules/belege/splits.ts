@@ -49,6 +49,11 @@ export const splitInputSchema = z.object({
   description: z.string().trim().max(200).default(""),
   /** Nur an einem Privatanteil (#1975): Platz (ab 1) seiner Ausgangsposition in derselben Liste; null = kein Verweis */
   parentId: z.number().int().min(1).max(MAX_POSITIONEN).nullable().default(null),
+  /**
+   * Nur an einer Entnahme (#2623): der Privatanteil-Satz, zu dem sie abgeteilt wurde, in Basispunkten (8163 = 81,63 %).
+   * Fehlt er, rechnet die Ansicht ihn beim Öffnen aus den Beträgen zurück (privatanteile.ts).
+   */
+  privateRate: inBasisPoints(z.number().int().min(1).max(9999)).nullable().default(null),
 });
 
 export type SplitInput = z.output<typeof splitInputSchema>;
