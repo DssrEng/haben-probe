@@ -1110,9 +1110,14 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   const filter = page.getByRole("search", { name: "Zeiteinträge filtern" });
   await expect(filter.getByLabel("Kunde").getByRole("option", { name: "Nordwerk Software GmbH" })).toHaveCount(0);
   const stand = filter.getByRole("group", { name: "Stand" });
-  await expect(stand.getByRole("link", { name: "Alle", exact: true })).toHaveAttribute("aria-current", "page");
-  await page.clock.install();
+  const alle = stand.getByRole("link", { name: "Alle", exact: true });
+  await expect(alle).toHaveAttribute("aria-current", "page");
+  const jetzt = Date.now();
+  await page.clock.install({ time: jetzt });
+  await page.clock.pauseAt(jetzt + 1000);
   await filter.getByLabel("Projekt").fill("Shop");
+  await expect(alle).toHaveAttribute("aria-current", "page");
+  await expect(alle).toHaveClass(/\bactive\b/);
   const abgerechnet = stand.getByRole("link", { name: "Abgerechnet", exact: true });
   const neuerTab = page.context().waitForEvent("page");
   await abgerechnet.click({ modifiers: ["ControlOrMeta"] });
@@ -1128,6 +1133,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await filter.getByLabel("Tätigkeit").fill("Konzept");
   await abgerechnet.click();
   await page.clock.runFor(350);
+  await page.clock.resume();
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("projekt") === "Shop" && url.searchParams.get("taetigkeit") === "Konzept" && url.searchParams.get("stand") === "abgerechnet",
   );
