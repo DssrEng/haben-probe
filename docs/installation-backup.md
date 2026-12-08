@@ -50,7 +50,7 @@ Mit dem [Werkzeug für mehrere Instanzen](installation-instanzen.md#mit-dem-werk
 bun deploy/instanzen/haben-instanzen.ts backup-zeit firma1 02:40
 ```
 
-Bei neuen Instanzen setzt `neu <name> <domain> --backup-zeit 02:40` die Zeit gleich beim Anlegen; ohne die Option bleibt es bei 03:15. Läuft gerade ein Backup, bricht das Neuerstellen des Dienstes es ab: Ändere die Zeit also nicht mitten im Lauf (`docker compose logs backup`).
+Bei neuen Instanzen setzt `neu <name> <domain> --backup-zeit 02:40` die Zeit gleich beim Anlegen. Läuft gerade ein Backup, bricht das Neuerstellen des Dienstes es ab: Ändere die Zeit also nicht mitten im Lauf (`docker compose logs backup`).
 
 **Quadlets:** Ändere `haben-backup.timer` nicht selbst, sonst lässt sie sich nicht mehr unverändert neu herunterladen. Lege die Zeit in einem Drop-in ab, `~/.config/systemd/user/haben-backup.timer.d/zeit.conf`:
 

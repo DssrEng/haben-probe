@@ -28,7 +28,7 @@ export async function backupZeit(k: Kontext, angaben: string[]): Promise<void> {
   if (neu !== alt) await ersetzen([{ dir, text: neu }]);
   if (zustand === "gestoppt") {
     k.aus(
-      `${name}: BACKUP_TIME=${zeit} steht in der .env und gilt ab dem nächsten Start der Instanz (cd ${dir} && docker compose up -d). Die Instanz läuft nicht, gestartet ist nichts.`,
+      `${name}: BACKUP_TIME=${zeit} steht in der .env und gilt ab dem nächsten Start des Dienstes backup (cd ${dir} && docker compose up -d). Der Dienst läuft nicht, gestartet ist nichts.`,
     );
     return;
   }
