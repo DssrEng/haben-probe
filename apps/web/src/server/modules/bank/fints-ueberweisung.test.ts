@@ -45,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Überweisung über FinTS (Postgres, #2722)", 
       contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'a@example.com', '198/113/10010', 'BY', ${KONTO_IBAN}, '', 'ist', 'SKR03')`;
-    Object.assign(testbank.zustand, { ueberweisungAblehnen: false, ueberweisungOhneAntwort: false, ueberweisungen: [], freigegeben: false });
+    Object.assign(testbank.zustand, { ueberweisungAblehnen: false, ueberweisungOhneAntwort: false, ueberweisungen: [], freigegeben: false, anfragen: [] });
     // Verbinden mit chipTAN; das Konto legt Haben dabei an
     const wahl = await fints.fintsVerbinden(ACTOR, { blz: "12030000", url: testbank.url, benutzer: "max", pin: "12345" }, "2026-10-21");
     if (wahl.art !== "verfahren") throw new Error("Verfahren erwartet");
@@ -96,9 +96,13 @@ describe.skipIf(!testDatabaseUrl)("Überweisung über FinTS (Postgres, #2722)", 
 
   const ergebnisse = async () => (await sql`select status, message from fints_transfer_results order by created_at`).map((r) => r.status as string);
 
+  /** Überweisen, wie der Knopf es tut: mit dem Betrag, den die Rückfrage gezeigt hat (119,00 €) */
+  const starten = (documentId: string, rolle = "inhaber", betrag = 11_900) =>
+    bank.fintsUeberweisungStarten(ACTOR, rolle, { documentId, bankAccountId: kontoId, betrag }, "2026-10-21");
+
   /** Startet und gibt die TAN-Anfrage zurück */
   async function bisZurTan(documentId: string) {
-    const tan = await bank.fintsUeberweisungStarten(ACTOR, "inhaber", { documentId, bankAccountId: kontoId }, "2026-10-21");
+    const tan = await starten(documentId);
     if (tan.art !== "tan") throw new Error(`TAN erwartet, nicht ${JSON.stringify(tan)}`);
     return tan;
   }
@@ -129,12 +133,18 @@ describe.skipIf(!testDatabaseUrl)("Überweisung über FinTS (Postgres, #2722)", 
     expect(await bank.listSepaTransfers()).toEqual([]);
     expect((await bank.documentSepaTransfers(id)).map((t) => t.fintsStatus)).toEqual(["ausgefuehrt"]);
 
-    // Bis zur Abbuchung im Abgleich keine zweite Überweisung
+    // Bis zur Abbuchung im Abgleich keine zweite Überweisung, auf keinem Weg: FinTS, GiroCode, SEPA-Datei
     expect((await bank.belegFintsUeberweisungFuer("inhaber", id))?.sperre).toMatchObject({ status: "ausgefuehrt", amount: 11_900 });
-    await expect(bank.fintsUeberweisungStarten(ACTOR, "inhaber", { documentId: id, bankAccountId: kontoId }, "2026-10-21")).rejects.toThrow(/läuft schon/);
+    await expect(starten(id)).rejects.toThrow(/läuft schon/);
+    expect((await bank.transferCandidates([id]))[0]?.problem).toMatch(/über die Bank überwiesen/);
+    expect(await bank.belegGirocode(id, "2026-10-21")).toMatchObject({ varianten: [] });
+    await expect(
+      bank.createSepaTransfer(ACTOR, { bankAccountId: kontoId, executionDate: "2099-01-02", items: [{ documentId: id, skonto: false }] }),
+    ).rejects.toThrow(/über die Bank überwiesen/);
     await expect(bank.fintsUeberweisungFreigeben(ACTOR, "steuerberatung", id)).rejects.toThrow(/Inhaber/);
     await bank.fintsUeberweisungFreigeben(ACTOR, "inhaber", id);
     expect((await bank.belegFintsUeberweisungFuer("inhaber", id))?.sperre).toBeNull();
+    expect((await bank.transferCandidates([id]))[0]?.problem).toBeNull();
     // Die Ergebnisse lassen sich nicht ändern
     await expect(sql`update fints_transfer_results set status = 'abgelehnt'`).rejects.toThrow();
   }, 60_000);
@@ -142,11 +152,20 @@ describe.skipIf(!testDatabaseUrl)("Überweisung über FinTS (Postgres, #2722)", 
   it("eine Ablehnung der Bank sperrt nicht; der Beleg lässt sich gleich wieder überweisen", async () => {
     const id = await beleg();
     testbank.zustand.ueberweisungAblehnen = true;
-    const fertig = await bank.fintsUeberweisungStarten(ACTOR, "inhaber", { documentId: id, bankAccountId: kontoId }, "2026-10-21");
+    const fertig = await starten(id);
     expect(fertig).toMatchObject({ art: "fertig", ok: false });
     if (fertig.art === "fertig") expect(fertig.meldung).toContain("Konto gesperrt");
     expect(await ergebnisse()).toEqual(["gesendet", "abgelehnt"]);
     expect((await bank.belegFintsUeberweisungFuer("inhaber", id))?.sperre).toBeNull();
+    // Nicht ausgeführt: Unter „Überweisungen“ zählt sie nicht als erzeugte Überweisung
+    expect((await bank.transferCandidates([id]))[0]?.transfers).toEqual([]);
+  }, 60_000);
+
+  it("ändert sich der Betrag nach der Rückfrage, etwa durch eine Teilzahlung, überweist Haben nichts", async () => {
+    const id = await beleg();
+    await expect(starten(id, "inhaber", 10_000)).rejects.toThrow(/Betrag hat sich geändert/);
+    expect(await sql`select 1 from sepa_transfer_items`).toHaveLength(0);
+    expect(testbank.zustand.anfragen.some((a) => a.segmente.includes("HKCCS"))).toBe(false);
   }, 60_000);
 
   it("geht die Antwort auf die TAN verloren, ist der Ausgang unklar und der Beleg gesperrt", async () => {
@@ -173,8 +192,7 @@ describe.skipIf(!testDatabaseUrl)("Überweisung über FinTS (Postgres, #2722)", 
 
   it("zwei Klicks zugleich: Nur einer hält eine Überweisung fest", async () => {
     const id = await beleg();
-    const starten = () => bank.fintsUeberweisungStarten(ACTOR, "inhaber", { documentId: id, bankAccountId: kontoId }, "2026-10-21");
-    const [a, b] = await Promise.allSettled([starten(), starten()]);
+    const [a, b] = await Promise.allSettled([starten(id), starten(id)]);
     expect([a.status, b.status].sort()).toEqual(["fulfilled", "rejected"]);
     expect(await ergebnisse()).toEqual(["gesendet"]);
   }, 60_000);
@@ -182,9 +200,9 @@ describe.skipIf(!testDatabaseUrl)("Überweisung über FinTS (Postgres, #2722)", 
   it("nur der Inhaber, und nur Belege, die sich überweisen lassen", async () => {
     const ohneIban = await beleg("");
     expect(await bank.belegFintsUeberweisungFuer("inhaber", ohneIban)).toBeNull();
-    await expect(bank.fintsUeberweisungStarten(ACTOR, "inhaber", { documentId: ohneIban, bankAccountId: kontoId }, "2026-10-21")).rejects.toThrow(/IBAN fehlt/);
+    await expect(starten(ohneIban)).rejects.toThrow(/IBAN fehlt/);
     const id = await beleg();
-    await expect(bank.fintsUeberweisungStarten(ACTOR, "steuerberatung", { documentId: id, bankAccountId: kontoId }, "2026-10-21")).rejects.toThrow(/Inhaber/);
+    await expect(starten(id, "steuerberatung")).rejects.toThrow(/Inhaber/);
     expect(await sql`select 1 from sepa_transfer_items`).toHaveLength(0);
   }, 60_000);
 });

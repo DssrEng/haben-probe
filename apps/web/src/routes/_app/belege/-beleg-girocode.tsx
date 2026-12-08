@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { formatDate } from "../../../lib/format.ts";
-import { BelegFintsUeberweisung } from "./-beleg-fints-ueberweisung.tsx";
+import { BelegFintsUeberweisung, FintsSperre } from "./-beleg-fints-ueberweisung.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 type Girocode = NonNullable<Detail["girocode"]>;
@@ -49,10 +49,13 @@ export function BelegGirocode({
       onOffen={setOffen}
       ebene={2}
     >
-      {variante ? (
+      {/* Nach einer Überweisung über FinTS, die die Bank ausgeführt haben kann, statt des Codes der Hinweis: sonst zahlt man leicht doppelt */}
+      {fints?.sperre ? (
         <div className="stack">
-          {/* Läuft schon eine Überweisung oder ist sie ausgeführt, steht das vor dem GiroCode: sonst zahlt man leicht doppelt */}
-          {fints?.sperre && <BelegFintsUeberweisung documentId={documentId} fints={fints} angaben={angaben(code, variante)} />}
+          <FintsSperre documentId={documentId} sperre={fints.sperre} />
+        </div>
+      ) : variante ? (
+        <div className="stack">
           {code.varianten.length > 1 && <SkontoWahl code={code} mitSkonto={mitSkonto} onChange={setMitSkonto} />}
           <div className="girocode-bild">
             <img
@@ -76,7 +79,7 @@ export function BelegGirocode({
             Mit der Banking-App scannen und dort freigeben. Haben bucht dabei nichts: Bezahlt ist der Beleg, sobald der <Link to="/bank">Bankabgleich</Link> die
             Abbuchung zuordnet.
           </p>
-          {fints && !fints.sperre && <BelegFintsUeberweisung documentId={documentId} fints={fints} angaben={angaben(code, variante)} />}
+          {fints && <BelegFintsUeberweisung documentId={documentId} fints={fints} angaben={angaben(code, variante)} />}
         </div>
       ) : (
         <p style={{ margin: 0 }}>

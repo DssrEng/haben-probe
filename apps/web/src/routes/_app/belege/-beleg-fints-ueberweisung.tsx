@@ -21,14 +21,66 @@ function sperrText(s: Sperre): string {
   const unklar = `Ob die Bank die ${was} ausgeführt hat, ist unklar.`;
   const pruefen = "Sieh im Online-Banking nach, bevor du noch einmal überweist.";
   if (s.status === "unklar") return `${unklar} ${s.meldung ?? ""} ${pruefen}`.replace(/\s+/g, " ");
-  // gesendet oder bestaetigt als letzte Zeile: Haben hat keine Antwort mehr bekommen, etwa nach einem Neustart
-  return `${unklar} Haben hat keine Antwort der Bank mehr bekommen. ${pruefen}`;
+  // gesendet oder bestaetigt als letzte Zeile: Die Freigabe läuft noch (etwa in einem anderen Tab), oder Haben hat keine Antwort mehr bekommen
+  return `Die ${was} ist noch nicht abgeschlossen: Die Freigabe läuft noch, oder Haben hat keine Antwort der Bank bekommen. ${pruefen}`;
+}
+
+/**
+ * Hinweis nach einer Überweisung über FinTS, deren Abbuchung aussteht oder deren Ausgang unklar ist (#2722). Bis der
+ * Inhaber nach einem Blick ins Konto freigibt, lässt sich der Beleg auf keinem Weg noch einmal überweisen.
+ */
+export function FintsSperre({ documentId, sperre }: { documentId: string; sperre: Sperre }) {
+  const router = useRouter();
+  const freigeben = useServerFn(releaseFintsTransfer);
+  const [fragen, setFragen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+
+  async function wiederFreigeben() {
+    setBusy(true);
+    setFehler(null);
+    try {
+      await freigeben({ data: documentId });
+      await router.invalidate({ sync: true });
+    } catch (e) {
+      setFehler(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="banner" role="status">
+        <Icon name="alert" />
+        <p style={{ margin: 0 }}>{sperrText(sperre)}</p>
+        <div className="actions">
+          <button type="button" className="btn btn-sm" onClick={() => setFragen(true)} disabled={busy}>
+            Wieder zum Überweisen freigeben
+          </button>
+        </div>
+      </div>
+      {fehler && (
+        <div className="banner banner-danger" role="alert">
+          {fehler}
+        </div>
+      )}
+      <ConfirmDialog
+        open={fragen}
+        title="Beleg wieder zum Überweisen freigeben?"
+        confirmLabel="Freigeben"
+        onConfirm={() => void wiederFreigeben()}
+        onClose={() => setFragen(false)}
+      >
+        <p>Hat die Bank die erste Überweisung doch ausgeführt, zahlst du doppelt. Gib den Beleg nur frei, wenn du im Online-Banking nachgesehen hast.</p>
+      </ConfirmDialog>
+    </>
+  );
 }
 
 /**
  * Überweisen über FinTS am Beleg (#2722), im Bereich „Zum Überweisen“ unter dem GiroCode: Konto wählen, Rückfrage mit
- * den Angaben, dann die Schritte der Bank (Empfänger, TAN). Nach einer Überweisung, deren Abbuchung aussteht oder deren
- * Ausgang unklar ist, steht statt des Knopfs der Hinweis, und der Inhaber gibt den Beleg erst nach einem Blick ins Konto frei.
+ * den Angaben, dann die Schritte der Bank (Empfänger, TAN). Den Betrag der Rückfrage prüft der Server noch einmal.
  */
 export function BelegFintsUeberweisung({
   documentId,
@@ -41,10 +93,9 @@ export function BelegFintsUeberweisung({
 }) {
   const router = useRouter();
   const starten = useServerFn(startFintsTransfer);
-  const freigeben = useServerFn(releaseFintsTransfer);
   const hinweisId = useId();
   const [konto, setKonto] = useState(fints.konten[0]!.bankAccountId);
-  const [fragen, setFragen] = useState<"ueberweisen" | "freigeben" | null>(null);
+  const [fragen, setFragen] = useState(false);
   const [offen, setOffen] = useState<Offen | null>(null);
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Meldung | null>(null);
@@ -72,27 +123,13 @@ export function BelegFintsUeberweisung({
     }
   }
 
-  const ueberweisen = () => run(async () => ergebnis(await starten({ data: { documentId, bankAccountId: konto, skonto: angaben.skonto } })));
-  const wiederFreigeben = () =>
-    run(async () => {
-      await freigeben({ data: documentId });
-      await router.invalidate({ sync: true });
-    });
+  const ueberweisen = () =>
+    run(async () => ergebnis(await starten({ data: { documentId, bankAccountId: konto, skonto: angaben.skonto, betrag: angaben.amount } })));
 
   return (
     <div className="stack" style={{ gap: 12 }}>
       {offen ? (
         <SchrittForm key={offen.vorgang} schritt={offen} onSchritt={ergebnis} onAbbrechen={() => void router.invalidate().then(() => setOffen(null))} />
-      ) : fints.sperre ? (
-        <div className="banner" role="status">
-          <Icon name="alert" />
-          <p style={{ margin: 0 }}>{sperrText(fints.sperre)}</p>
-          <div className="actions">
-            <button type="button" className="btn btn-sm" onClick={() => setFragen("freigeben")} disabled={busy}>
-              Wieder zum Überweisen freigeben
-            </button>
-          </div>
-        </div>
       ) : (
         <>
           {fints.konten.length > 1 && (
@@ -109,23 +146,23 @@ export function BelegFintsUeberweisung({
             </Field>
           )}
           <div>
-            <button type="button" className="btn btn-primary" onClick={() => setFragen("ueberweisen")} disabled={busy} aria-describedby={hinweisId}>
+            <button type="button" className="btn btn-primary" onClick={() => setFragen(true)} disabled={busy} aria-describedby={hinweisId}>
               {busy ? "Warte auf die Bank …" : "Über die Bank überweisen"}
             </button>
             <p id={hinweisId} className="field-hint">
-              Haben gibt die Überweisung über FinTS an deine Bank, du gibst sie mit TAN frei.
+              Haben gibt die Überweisung über FinTS an deine Bank, du gibst sie in der Regel mit TAN frei.
             </p>
           </div>
         </>
       )}
-      {/* Steht danach die Sperre da, sagt sie dasselbe; die Meldung nur ohne sie (abgelehnt, abgebrochen, Fehler) */}
-      {meldung && !fints.sperre && (
+      {/* Steht danach die Sperre da, ersetzt sie diesen Teil samt Meldung; sonst bleibt die Meldung (abgelehnt, abgebrochen, Fehler) */}
+      {meldung && (
         <div className={`banner banner-${meldung.tone}`} role={meldung.tone === "danger" ? "alert" : "status"}>
           {meldung.text}
         </div>
       )}
       <ConfirmDialog
-        open={fragen === "ueberweisen"}
+        open={fragen}
         title={`${formatEuro(angaben.amount)} an ${angaben.name} überweisen?`}
         confirmLabel="Überweisen"
         facts={[
@@ -136,18 +173,9 @@ export function BelegFintsUeberweisung({
           { label: "Von Konto", value: gewaehlt.name },
         ]}
         onConfirm={() => void ueberweisen()}
-        onClose={() => setFragen(null)}
+        onClose={() => setFragen(false)}
       >
-        <p>Die Bank prüft den Empfänger und fragt nach der TAN. Ist die Überweisung ausgeführt, lässt sie sich nicht zurückholen.</p>
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={fragen === "freigeben"}
-        title="Beleg wieder zum Überweisen freigeben?"
-        confirmLabel="Freigeben"
-        onConfirm={() => void wiederFreigeben()}
-        onClose={() => setFragen(null)}
-      >
-        <p>Hat die Bank die erste Überweisung doch ausgeführt, zahlst du doppelt. Gib den Beleg nur frei, wenn du im Online-Banking nachgesehen hast.</p>
+        <p>Die Bank prüft den Empfänger und fragt in der Regel nach der TAN. Ist die Überweisung ausgeführt, lässt sie sich nicht zurückholen.</p>
       </ConfirmDialog>
     </div>
   );

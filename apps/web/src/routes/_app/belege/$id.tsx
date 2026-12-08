@@ -104,6 +104,16 @@ function DocumentPage() {
   );
 }
 
+/** Was die Bank zu einer Überweisung über FinTS meldete (#2722), im Vermerk am Beleg */
+const FINTS_ERGEBNIS: Record<NonNullable<Detail["sepaTransfers"][number]["fintsStatus"]>, string> = {
+  gesendet: "ohne Antwort der Bank",
+  bestaetigt: "trotz abweichendem Empfänger bestätigt, ohne Antwort der Bank",
+  ausgefuehrt: "von der Bank ausgeführt",
+  abgelehnt: "nicht ausgeführt",
+  unklar: "Ausgang unklar",
+  freigegeben: "danach zum Überweisen freigegeben",
+};
+
 /** Hinweise über dem Beleg: erzeugte Überweisungen, abweichende IBAN und „Alle Belege geprüft“ nach dem Buchen */
 function BelegMeldungen({ data, inhaber, geprueft }: { data: Detail; inhaber: boolean; geprueft: boolean }) {
   const doc = data.document;
@@ -114,9 +124,16 @@ function BelegMeldungen({ data, inhaber, geprueft }: { data: Detail; inhaber: bo
         <div key={t.endToEndId} className="banner banner-info" role="status">
           <Icon name="bank" />
           <span>
-            Überweisung erzeugt am {formatDateTime(t.createdAt)}: {formatEuro(t.amount)}
-            {t.skonto > 0 ? ` nach ${formatEuro(t.skonto)} Skonto` : ""}, Ausführung {formatDate(t.executionDate)}, Referenz {t.endToEndId}. Bezahlt ist der
-            Beleg, sobald der <Link to="/bank">Bankabgleich</Link> die Abbuchung zuordnet.
+            {t.fintsStatus ? `Über die Bank überwiesen am ${formatDateTime(t.createdAt)}` : `Überweisung erzeugt am ${formatDateTime(t.createdAt)}`}:{" "}
+            {formatEuro(t.amount)}
+            {t.skonto > 0 ? ` nach ${formatEuro(t.skonto)} Skonto` : ""}
+            {t.fintsStatus ? `, ${FINTS_ERGEBNIS[t.fintsStatus]}` : `, Ausführung ${formatDate(t.executionDate)}`}, Referenz {t.endToEndId}.
+            {t.fintsStatus !== "abgelehnt" && (
+              <>
+                {" "}
+                Bezahlt ist der Beleg, sobald der <Link to="/bank">Bankabgleich</Link> die Abbuchung zuordnet.
+              </>
+            )}
           </span>
         </div>
       ))}

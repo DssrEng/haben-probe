@@ -128,11 +128,11 @@ Ist ein Bankkonto [über FinTS verbunden](installation-anbindungen.md#kontoabruf
 
 1. Bei mehreren Konten unter **Von Konto** wählen, dann **Über die Bank überweisen**. Die Rückfrage nennt Empfänger, IBAN, Betrag, Verwendungszweck und Konto.
 2. Die Bank prüft, ob der Name zur IBAN passt (Empfängerüberprüfung, seit Oktober 2025 Pflicht). Passt er nicht oder nur ungefähr, zeigt Haben ihre Antwort und ihre Hinweise. Überweist du **trotzdem**, kann das Geld bei jemand anderem landen, und deine Bank haftet dann nicht dafür.
-3. Mit TAN oder in der App der Bank freigeben, wie beim [Abruf](installation-anbindungen.md#kontoabruf-über-fints).
+3. Mit TAN oder in der App der Bank freigeben, wie beim [Abruf](installation-anbindungen.md#kontoabruf-über-fints). Manche Banken führen eine Überweisung an einen geprüften Empfänger auch ohne TAN aus.
 
-Jede Überweisung ist eine eigene, mit eigener TAN. Haben bucht dabei nichts; bezahlt ist der Beleg, sobald der [Bankabgleich](bank.md) die Abbuchung zuordnet, über die Kennung der Überweisung (EndToEndId) wie bei der SEPA-Datei. Am Beleg steht der Vermerk mit dem Ergebnis der Bank. Den Knopf sieht nur der Inhaber.
+Jede Überweisung ist eine eigene, in der Regel mit eigener TAN. Hat sich der offene Betrag seit dem Laden der Seite geändert, etwa durch eine Teilzahlung, überweist Haben nicht und bittet, neu zu laden. Haben bucht dabei nichts; bezahlt ist der Beleg, sobald der [Bankabgleich](bank.md) die Abbuchung zuordnet, über die Kennung der Überweisung (EndToEndId) wie bei der SEPA-Datei. Am Beleg steht der Vermerk mit dem Ergebnis der Bank (ausgeführt, nicht ausgeführt, Ausgang unklar). Den Knopf sieht nur der Inhaber.
 
-**Doppelt zahlen verhindern:** Haben hält die Überweisung fest, bevor es sie an die Bank gibt. Hat die Bank sie ausgeführt, oder ist unklar, ob sie es hat (etwa weil die Verbindung nach der TAN abbrach), steht statt des Knopfs ein Hinweis vor dem GiroCode. Dann siehst du im Online-Banking nach; erst **Wieder zum Überweisen freigeben** erlaubt eine weitere Überweisung. Lehnt die Bank ab oder brichst du ab, geht es gleich wieder.
+**Doppelt zahlen verhindern:** Haben hält die Überweisung fest, bevor es sie an die Bank gibt. Hat die Bank sie ausgeführt, oder ist unklar, ob sie es hat (etwa weil die Verbindung nach der TAN abbrach), steht statt des GiroCodes ein Hinweis, und der Beleg lässt sich auch nicht in eine SEPA-Datei aufnehmen. Dann siehst du im Online-Banking nach; erst **Wieder zum Überweisen freigeben** erlaubt eine weitere Überweisung auf jedem Weg. Lehnt die Bank ab oder brichst du ab, geht es gleich wieder, und die Überweisung zählt unter **Überweisungen** nicht als erzeugt.
 
 ## Verrechnen ohne Zahlung
 

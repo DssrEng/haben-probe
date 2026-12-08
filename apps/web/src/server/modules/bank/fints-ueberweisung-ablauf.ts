@@ -32,7 +32,13 @@ import { today as todayInGermany } from "../../today.ts";
  * TAN, Ergebnis anhängen. Jede Ausnahme nach dem Festhalten gilt als „unklar“: Dann kann die Bank den Auftrag haben.
  */
 
-export const fintsUeberweisenSchema = z.object({ documentId: z.uuid(), bankAccountId: z.uuid(), skonto: z.boolean().default(false) });
+/** betrag: was die Rückfrage gezeigt hat, in Cent; weicht der offene Betrag inzwischen ab, überweist Haben nicht */
+export const fintsUeberweisenSchema = z.object({
+  documentId: z.uuid(),
+  bankAccountId: z.uuid(),
+  skonto: z.boolean().default(false),
+  betrag: z.number().int().positive(),
+});
 
 interface Sitzung {
   actor: string;

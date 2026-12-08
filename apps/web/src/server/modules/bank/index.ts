@@ -25,12 +25,8 @@ export { kontenwahlLaden } from "./eb-kontenwahl.ts";
 export { fintsVerbinden, fintsVerbindenSchema, listFintsConnections, removeFintsConnection } from "./fints.ts";
 export { fintsAbrufen, runDueFintsSyncs } from "./fints-abruf.ts";
 export { fintsConfigured } from "./fints-produkt.ts";
-export {
-  belegFintsUeberweisungFuer,
-  type BelegFintsUeberweisung,
-  fintsUeberweisungFreigeben,
-  type FintsUeberweisungStatus,
-} from "./fints-ueberweisung.ts";
+export { belegFintsUeberweisungFuer, type BelegFintsUeberweisung, fintsUeberweisungFreigeben } from "./fints-ueberweisung.ts";
+export type { FintsUeberweisungStatus } from "./fints-sperre.ts";
 export { fintsUeberweisenSchema, fintsUeberweisungStarten } from "./fints-ueberweisung-ablauf.ts";
 export { listVividConnections, removeVividConnection, vividVerbinden, vividVerbindenSchema } from "./vivid.ts";
 export { runDueVividSyncs, vividAbrufen } from "./vivid-abruf.ts";

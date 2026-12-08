@@ -85,5 +85,7 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     expect(gesperrt).not.toContain("Über die Bank überweisen");
     expect(gesperrt).toMatch(/Ob die Bank die Überweisung über 215,63\s€ vom .* ausgeführt hat, ist unklar\. Antwort verloren\. Sieh im Online-Banking nach/);
     expect(gesperrt).toContain("Wieder zum Überweisen freigeben");
+    // Statt des Codes: Mit der Banking-App ließe sich sonst ein zweites Mal zahlen
+    expect(gesperrt).not.toContain("<img");
   });
 });

@@ -25,9 +25,12 @@ import { documentPayments } from "./settled-amounts.ts";
 import { documentPayees, ibanDecisions, type DocumentPayee } from "./document-payees.ts";
 import { documentsMitEntnahme } from "../umsatzsteuer/index.ts";
 import { skontoMoeglich } from "./skonto-moeglich.ts";
+import { type FintsUeberweisungStatus, fintsSperren, sperrGrund } from "./fints-sperre.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 
-type FintsStatus = (typeof schema.fintsTransferResults.$inferSelect)["status"];
+/** Letztes Ergebnis einer Überweisung über FinTS (#2722); null bei einer aus der SEPA-Datei */
+const fintsStatusSql = (itemId: typeof schema.sepaTransferItems.id) =>
+  sql<FintsUeberweisungStatus | null>`(select r.status from ${schema.fintsTransferResults} r where r.transfer_item_id = ${itemId} order by r.created_at desc limit 1)`;
 
 /** Ein offener Beleg, der sich überweisen lässt, oder warum nicht */
 export interface TransferCandidate {
@@ -108,12 +111,13 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       ),
     );
   const found = documents.map((d) => d.id);
-  const [paid, payees, transfers, decisions, entnahme] = await Promise.all([
+  const [paid, payees, transfers, decisions, entnahme, sperren] = await Promise.all([
     documentPayments(found),
     documentPayees(found),
     transfersByDocument(found),
     ibanDecisions(found),
     documentsMitEntnahme(found),
+    fintsSperren(found),
   ]);
   return documents
     .map((doc) => {
@@ -121,12 +125,16 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       const open = -documentOpen(doc.gross, paidSoFar);
       const payee = payees.get(doc.id);
       const account = payeeAccount(payee, decisions.get(doc.id) ?? []);
+      const sperre = sperren.get(doc.id);
       const problem =
         doc.currency !== "EUR"
           ? `Rechnung in ${doc.currency}: SEPA überweist nur Euro`
           : doc.supplierName.trim() === ""
             ? "Name des Lieferanten fehlt am Beleg"
-            : account.problem;
+            : // Nach einer Überweisung über FinTS, die die Bank ausgeführt haben kann, auf keinem Weg noch einmal (#2722)
+              sperre
+              ? sperrGrund(sperre)
+              : account.problem;
       // Erhaltenes Skonto nur, wo writeOff es ausbuchen darf (skontoMoeglich, #1975), und nur auf einen noch ganz offenen Beleg
       const skontoAllowed =
         paidSoFar === 0 &&
@@ -167,7 +175,8 @@ async function transfersByDocument(ids: string[]): Promise<Map<string, TransferC
     })
     .from(schema.sepaTransferItems)
     .innerJoin(schema.sepaTransfers, eq(schema.sepaTransfers.id, schema.sepaTransferItems.transferId))
-    .where(inArray(schema.sepaTransferItems.documentId, ids))
+    // Eine Überweisung über FinTS, die die Bank abgelehnt hat oder die abgebrochen wurde, ist keine erzeugte Überweisung (#2722)
+    .where(and(inArray(schema.sepaTransferItems.documentId, ids), sql`coalesce(${fintsStatusSql(schema.sepaTransferItems.id)}, '') <> 'abgelehnt'`))
     .orderBy(desc(schema.sepaTransfers.createdAt));
   const map = new Map<string, TransferCandidate["transfers"]>();
   for (const { documentId, ...transfer } of rows) map.set(documentId, [...(map.get(documentId) ?? []), transfer]);
@@ -329,7 +338,7 @@ export async function documentSepaTransfers(documentId: string) {
       amount: schema.sepaTransferItems.amount,
       skonto: schema.sepaTransferItems.skonto,
       endToEndId: schema.sepaTransferItems.endToEndId,
-      fintsStatus: sql<FintsStatus | null>`(select r.status from ${schema.fintsTransferResults} r where r.transfer_item_id = ${schema.sepaTransferItems.id} order by r.created_at desc limit 1)`,
+      fintsStatus: fintsStatusSql(schema.sepaTransferItems.id),
     })
     .from(schema.sepaTransferItems)
     .innerJoin(schema.sepaTransfers, eq(schema.sepaTransfers.id, schema.sepaTransferItems.transferId))
