@@ -77,6 +77,8 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
           lieferdatum: "2026-10-05",
           kunde: "Nordwerk Software GmbH",
           auftragsbestaetigung: "AB-2026-001",
+          storniert: null,
+          ersetztDurch: null,
           link: `https://haben.example/lieferscheine/${erster.id}`,
         },
       ],
@@ -85,9 +87,19 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
     expect(await werkzeuge.lieferschein({ id: entwurf.id }, link)).toMatchObject({
       status: "entwurf",
       auftragsbestaetigung: "AB-2026-001",
+      storniert: null,
+      ersetztDurch: null,
+      ersetzt: null,
       positionen: [{ position: 1, bezeichnung: "Steuergerät SG-200", menge: "5 Stk.", bestellt: "10", geliefert: "6" }],
       mehrAlsOffen: [{ position: 1, menge: "5", offen: "4" }],
     });
     await expect(werkzeuge.lieferschein({ id: crypto.randomUUID() }, link)).rejects.toThrow(/nicht gefunden/);
+
+    // Storno (#2711): der Lieferschein bleibt lesbar und nennt den Tag
+    await rechnungen.cancelDeliveryNote(actor, erster.id, "2026-10-10");
+    expect((await werkzeuge.lieferscheine({ jahr: 2026, limit: 20, offset: 0 }, link)).lieferscheine).toEqual([
+      expect.objectContaining({ nummer: "LS-2026-001", storniert: "2026-10-10", ersetztDurch: null }),
+    ]);
+    expect(await werkzeuge.lieferschein({ id: erster.id }, link)).toMatchObject({ storniert: "2026-10-10", ersetztDurch: null, ersetzt: null });
   });
 });

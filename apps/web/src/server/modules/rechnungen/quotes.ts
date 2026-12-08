@@ -572,14 +572,24 @@ async function lockQuote(tx: Tx, id: string): Promise<Quote> {
   return quote;
 }
 
-/** Nummer eines festgeschriebenen Lieferscheins zu einer Auftragsbestätigung des Angebots (#2479), sonst null */
+/**
+ * Nummer eines festgeschriebenen Lieferscheins zu einer Auftragsbestätigung des Angebots (#2479), sonst null. Ein stornierter
+ * oder ersetzter hält die Antwort nicht mehr fest (#2711): Er zählt auch nicht mehr als geliefert.
+ */
 async function deliveredNote(tx: Tx, quoteId: string): Promise<string | null> {
+  const notes = schema.deliveryNotes;
   const [row] = await tx
-    .select({ number: schema.deliveryNotes.number })
-    .from(schema.deliveryNotes)
-    .innerJoin(schema.orderConfirmations, eq(schema.orderConfirmations.id, schema.deliveryNotes.orderConfirmationId))
-    .where(eq(schema.orderConfirmations.quoteId, quoteId))
-    .orderBy(asc(schema.deliveryNotes.createdAt))
+    .select({ number: notes.number })
+    .from(notes)
+    .innerJoin(schema.orderConfirmations, eq(schema.orderConfirmations.id, notes.orderConfirmationId))
+    .where(
+      and(
+        eq(schema.orderConfirmations.quoteId, quoteId),
+        sql`not exists (select 1 from ${schema.deliveryNoteCancellations} c where c.delivery_note_id = ${notes.id})`,
+        sql`not exists (select 1 from ${notes} r where r.replaces_id = ${notes.id})`,
+      ),
+    )
+    .orderBy(asc(notes.createdAt))
     .limit(1);
   return row?.number ?? null;
 }

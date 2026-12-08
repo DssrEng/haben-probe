@@ -1037,6 +1037,27 @@
       "function": "public.haben_datev_personenkonto_passt()"
     },
     {
+      "table": "public.delivery_note_cancellations",
+      "name": "delivery_note_cancellations_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_cancellations_append_only BEFORE DELETE OR UPDATE ON public.delivery_note_cancellations FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.delivery_note_cancellations",
+      "name": "delivery_note_cancellations_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_cancellations_audit AFTER INSERT ON public.delivery_note_cancellations FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.delivery_note_cancellations",
+      "name": "delivery_note_cancellations_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_cancellations_no_truncate BEFORE TRUNCATE ON public.delivery_note_cancellations FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.delivery_note_drafts",
       "name": "delivery_note_drafts_audit",
       "enabled": "O",
@@ -4149,8 +4170,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "23df34fc99b2309d8df276836a0411ff9ef2e243fce8917228499beb21db9687",
-      "definitionHash": "062a26e47256e7c1653a7b01145227c1d5fef0d08d5567a34e4d082920cd2a17"
+      "sourceHash": "ea3c118d30afd18f144abfe725e46b9dd56d1fb8133090dcab6ad3561ff4c5cb",
+      "definitionHash": "7e1ca306b8da66ca7b9330378aad0a31b237423b39968869ee7a7a3b18a02e35"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",

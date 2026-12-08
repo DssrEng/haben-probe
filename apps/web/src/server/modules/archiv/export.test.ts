@@ -92,6 +92,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
     await sql`insert into delivery_notes (number, number_year, number_counter, issue_date, contact_id, order_confirmation_id, document, pdf) values
       ('LS-2026-001', 2026, 1, '2026-09-10', ${contact.id}, ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF-Lieferschein")}),
       ('LS-2027-001', 2027, 1, '2027-01-04', ${contact.id}, ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF-Folgejahr")})`;
+    // Storno (#2711): Er bleibt im Archiv, die Übersicht nennt den Tag
+    await sql`insert into delivery_note_cancellations (delivery_note_id, date)
+      select id, '2026-09-12' from delivery_notes where number = 'LS-2026-001'`;
 
     const upload = async (bytes: Uint8Array, supplierName: string, documentDate: string) => {
       const { id } = await documents.uploadDocument(actor, { bytes, filename: "quittung foto.jpg" });
@@ -218,7 +221,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
     expect(text(pdf)).toBe("%PDF-Lieferschein");
     expect(files["lieferscheine/LS-2027-001.pdf"]).toBeUndefined();
     expect(text(files["lieferscheine/lieferscheine.csv"])).toContain(
-      `LS-2026-001;2026-09-10;2026-09-10;Nordwerk Software GmbH;AB-2026-001;${sha256(pdf!)};LS-2026-001.pdf;`,
+      `LS-2026-001;2026-09-10;2026-09-10;Nordwerk Software GmbH;AB-2026-001;2026-09-12;;${sha256(pdf!)};LS-2026-001.pdf;`,
     );
   });
 
