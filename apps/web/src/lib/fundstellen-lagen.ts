@@ -38,7 +38,7 @@ export function nrLagen(
     h: f.box.hoehe * blatt.hoehe + 4,
   }));
   const belegt: Recht[] = [];
-  const ab = 4;
+  const ab = 3;
   const nrH = 16;
   for (const f of funde) {
     const nrB = Math.max(16, 8 + String(f.nr).length * 7);
