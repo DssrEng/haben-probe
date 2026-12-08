@@ -3102,6 +3102,55 @@
       "when": 1796670434603,
       "tag": "0442_bank_von_hand_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 443,
+      "version": "7",
+      "when": 1796711346211,
+      "tag": "0443_lieferscheine_api",
+      "breakpoints": true
+    },
+    {
+      "idx": 444,
+      "version": "7",
+      "when": 1796711348346,
+      "tag": "0444_lieferscheine_lieferanschrift",
+      "breakpoints": true
+    },
+    {
+      "idx": 445,
+      "version": "7",
+      "when": 1796734263918,
+      "tag": "0445_amazon_kein_kurs",
+      "breakpoints": true
+    },
+    {
+      "idx": 446,
+      "version": "7",
+      "when": 1796736016715,
+      "tag": "0446_belegnummer_fuehrende_nullen",
+      "breakpoints": true
+    },
+    {
+      "idx": 447,
+      "version": "7",
+      "when": 1796738985454,
+      "tag": "0447_volksbank_dubletten",
+      "breakpoints": true
+    },
+    {
+      "idx": 448,
+      "version": "7",
+      "when": 1796743991451,
+      "tag": "0448_zm_vermerk",
+      "breakpoints": true
+    },
+    {
+      "idx": 449,
+      "version": "7",
+      "when": 1796744005314,
+      "tag": "0449_zm_vermerk_trigger",
+      "breakpoints": true
     }
   ]
 }

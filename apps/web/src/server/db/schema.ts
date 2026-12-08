@@ -525,6 +525,38 @@ export const zmSubmissions = pgTable(
   ],
 );
 
+/**
+ * Abgabevermerk einer Zusammenfassenden Meldung, die außerhalb von Haben abgegeben wurde (Mein ELSTER, BZStOnline-Portal,
+ * #2727): Tag der Abgabe, Transferticket oder Vorgangsnummer, die Meldezeilen, die Haben beim Vermerk zeigte, und das
+ * Übermittlungsprotokoll als PDF im Dokumentenspeicher (SHA-256). Der Vermerk zählt wie die erste Echtübermittlung;
+ * nur anhängen, je Quartal höchstens einer.
+ */
+export const zmFilings = pgTable(
+  "zm_filings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    year: smallint("year").notNull(),
+    /** Kalendervierteljahr 41–44; auch bei Monatsmeldungen ein Vermerk je Quartal */
+    month: smallint("month").notNull(),
+    /** Tag der Abgabe laut Protokoll; bei Monatsmeldungen der Tag der letzten */
+    filedOn: date("filed_on", { mode: "string" }).notNull(),
+    /** Transferticket (Mein ELSTER) oder Vorgangsnummer (BZStOnline-Portal), wie im Protokoll */
+    kennung: text("kennung").notNull(),
+    /** Gemeldeter Stand: die Meldezeilen aus den Rechnungen zum Zeitpunkt des Vermerks */
+    zeilen: jsonb("zeilen").$type<{ ustId: string; art: "L" | "S" | "D"; betrag: Cents }[]>().notNull(),
+    filename: text("filename").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("zm_filings_period").on(t.year, t.month),
+    uniqueIndex("zm_filings_kennung").on(t.kennung),
+    index("zm_filings_sha256").on(t.sha256),
+    check("zm_filings_month", sql`${t.month} between 41 and 44`),
+  ],
+);
+
 /** Jede Prüfung oder Übermittlung an ELSTER, nur anhängen. */
 export const vatReturnSubmissions = pgTable("vat_return_submissions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1110,7 +1142,7 @@ export const pauschalen = pgTable(
     date: date("date", { mode: "string" }).notNull(),
     /** Anlass, Ziel, Kunde */
     description: text("description").notNull(),
-    /** Homeoffice: { tage }; Fahrt: { km, fahrzeug, hinUndZurueck }; Verpflegung: { tag, fruehstueck, mittag, abend };
+    /** Homeoffice: { tage }; Fahrt: { km (einfach, eine Nachkommastelle), fahrzeug, hinUndZurueck, satz, stand }; Verpflegung: { tag, fruehstueck, mittag, abend };
      * Entfernung: { tage, km, betriebsstaette } */
     details: jsonb("details").$type<Record<string, string | number | boolean>>().notNull(),
     /** Beim Storno negativ */
@@ -2045,13 +2077,19 @@ export const orderConfirmations = pgTable(
 export interface DeliveryNoteLineRef {
   position: number;
   quantity: Millis;
+  /** Text, der an den Positionstext der Bestätigung angehängt wird, etwa Seriennummern (#2433); fehlt = keiner */
+  detail?: string;
 }
 
 /**
  * Inhalt des festgeschriebenen Lieferscheins wie gesetzt, ohne Briefpapier. `position` jeder Zeile ist die Position der
  * Auftragsbestätigung; über (Bestätigung, Position) zählt die Lieferung.
  */
-export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead> & { number: string };
+export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead | "lines"> & {
+  number: string;
+  /** addedDetail: angehängter Text (REST-API, #2433), steht auch schon in `detail` */
+  lines: (DeliveryNoteDocument["lines"][number] & { addedDetail?: string })[];
+};
 
 /**
  * Lieferschein im Entwurf zu einer festgeschriebenen Auftragsbestätigung (#2479), bis zum Festschreiben änderbar. Beim
@@ -2068,10 +2106,19 @@ export const deliveryNoteDrafts = pgTable(
     deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
     note: text("note").notNull().default(""),
     lines: jsonb("lines").$type<DeliveryNoteLineRef[]>().notNull(),
+    /** Lieferanschrift dieses Lieferscheins (#2433), beim Anlegen die der Bestätigung; null = die des Kunden */
+    deliveryAddress: jsonb("delivery_address").$type<DeliveryAddress>(),
+    /** Vorgang im Quellsystem der REST-API (#2433), nur zusammen; geht beim Festschreiben an `delivery_notes` über */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId)],
+  (t) => [
+    index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId),
+    uniqueIndex("delivery_note_drafts_external_ref").on(t.externalSource, t.externalId),
+    check("delivery_note_drafts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
+  ],
 );
 
 /**
@@ -2092,10 +2139,15 @@ export const deliveryNotes = pgTable(
       .references(() => orderConfirmations.id),
     document: jsonb("document").$type<StoredDeliveryNote>().notNull(),
     pdf: bytea("pdf").notNull(),
+    /** Vorgang im Quellsystem der REST-API (#2433), vom Entwurf übernommen */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("delivery_notes_number_counter").on(t.numberYear, t.numberCounter),
+    uniqueIndex("delivery_notes_external_ref").on(t.externalSource, t.externalId),
+    check("delivery_notes_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     index("delivery_notes_order_confirmation").on(t.orderConfirmationId),
     // Schnellsuche (#2479): Nummer und Kunde als Teilstring
     index("delivery_notes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
@@ -3104,8 +3156,8 @@ export const amazonSpConnections = pgTable(
   ],
 );
 
-/** Ergebnis eines Settlement Reports im Protokoll; abgeschlossen sind nur uebernommen und fremdwaehrung */
-export const AMAZON_REPORT_ERGEBNISSE = ["uebernommen", "fremdwaehrung", "kein_konto", "mehrdeutig", "fehler"] as const;
+/** Ergebnis eines Settlement Reports im Protokoll; abgeschlossen sind uebernommen und fremdwaehrung (außer in GBP, PLN, SEK, siehe der Teilindex) */
+export const AMAZON_REPORT_ERGEBNISSE = ["uebernommen", "fremdwaehrung", "kein_konto", "mehrdeutig", "fehler", "kein_kurs"] as const;
 export type AmazonReportErgebnis = (typeof AMAZON_REPORT_ERGEBNISSE)[number];
 
 /**
@@ -3124,7 +3176,7 @@ export const amazonSettlementReports = pgTable(
     periodFrom: date("period_from", { mode: "string" }),
     periodTo: date("period_to", { mode: "string" }),
     ergebnis: text("ergebnis", { enum: AMAZON_REPORT_ERGEBNISSE }).notNull(),
-    /** Grund bei fehler, kein_konto und mehrdeutig */
+    /** Grund bei fehler, kein_konto, mehrdeutig und kein_kurs */
     meldung: text("meldung"),
     bankAccountId: uuid("bank_account_id").references(() => bankAccounts.id, { onDelete: "restrict" }),
     bankImportId: uuid("bank_import_id").references(() => bankImports.id, { onDelete: "restrict" }),
@@ -3132,8 +3184,11 @@ export const amazonSettlementReports = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("amazon_settlement_reports_abgeschlossen").on(t.reportId).where(sql`${t.ergebnis} in ('uebernommen', 'fremdwaehrung')`),
-    check("amazon_settlement_reports_ergebnis", sql`${t.ergebnis} in ('uebernommen', 'fremdwaehrung', 'kein_konto', 'mehrdeutig', 'fehler')`),
+    uniqueIndex("amazon_settlement_reports_abgeschlossen").on(t.reportId).where(
+      // Abrechnungen in GBP, PLN und SEK übernimmt Haben seit #2565; ein älterer Eintrag als Fremdwährung schließt sie nicht ab
+      sql`${t.ergebnis} = 'uebernommen' or (${t.ergebnis} = 'fremdwaehrung' and (${t.currency} is null or ${t.currency} not in ('GBP', 'PLN', 'SEK')))`,
+    ),
+    check("amazon_settlement_reports_ergebnis", sql`${t.ergebnis} in ('uebernommen', 'fremdwaehrung', 'kein_konto', 'mehrdeutig', 'fehler', 'kein_kurs')`),
     check("amazon_settlement_reports_quelle", sql`${t.quelle} in ('api', 'datei')`),
     check("amazon_settlement_reports_api", sql`(${t.quelle} = 'api') = (${t.reportId} is not null)`),
     check("amazon_settlement_reports_import", sql`(${t.ergebnis} = 'uebernommen') = (${t.bankImportId} is not null and ${t.bankAccountId} is not null)`),
@@ -4674,8 +4729,9 @@ export const lexofficeVouchers = pgTable(
   (t) => [
     index("lexoffice_vouchers_date").on(t.date),
     index("lexoffice_vouchers_number").on(t.number),
-    // Belegnummer der DATEV-Buchung ohne Leerzeichen (datevVoucherFound in datev-belegnummer.ts), Ausdruck genau wie dort (#2050)
-    index("lexoffice_vouchers_number_normalized").on(sql`lower(regexp_replace(${t.number}, '\\s+', '', 'g'))`),
+    // Belegnummer der DATEV-Buchung ohne Leerzeichen und führende Nullen (datevNormalisierteNummer in datev-belegnummer.ts),
+    // Ausdruck genau wie dort (#2050)
+    index("lexoffice_vouchers_number_normalized").on(sql`regexp_replace(lower(regexp_replace(${t.number}, '\\s+', '', 'g')), '^0+(?=.)', '')`),
     index("lexoffice_vouchers_source").on(t.source),
     index("lexoffice_vouchers_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("lexoffice_vouchers_contact_name_trgm_idx").using("gin", sql`haben_unaccent(${t.contactName}) gin_trgm_ops`),
