@@ -183,7 +183,8 @@ test("Kontaktformular: Land und Skontostufen zählen als Änderung, Anlegen und 
 
   await page.goBack();
   await page.waitForURL(/\/kontakte\/[0-9a-f-]{36}/);
-  await page.getByLabel("Telefon").fill("+43 1 234567");
+  await page.getByRole("button", { name: "Telefonnummer hinzufügen" }).click();
+  await page.getByLabel("Telefonnummer 1", { exact: true }).fill("+43 1 234567");
   await navigation("Rechnungen").click();
   await expect(rueckfrage()).toBeVisible();
   await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();

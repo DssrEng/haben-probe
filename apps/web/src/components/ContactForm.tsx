@@ -100,12 +100,14 @@ export function ContactForm({
   const [ownSkonto, setOwnSkonto] = useState(contact?.skonto != null);
   const [skontoRows, setSkontoRowsState] = useState(() => toSkontoRows(contact?.skonto ?? []));
   // Seit dem Öffnen geändert (#2550): die Felder ohne React-State über onInput am Formular (anders als onChange sieht es jede Eingabe, auch Auswahl und Häkchen),
-  // verglichen mit dem Stand beim Öffnen, damit eine Eingabe, die man wieder auf den Ausgangswert zurücksetzt, nichts ändert; Land und Skonto-Zeilen über ihre Setter
+  // verglichen mit dem Stand beim Öffnen, damit eine Eingabe, die man wieder auf den Ausgangswert zurücksetzt, nichts ändert; Kontaktwege, Land und Skonto-Zeilen über ihre Setter
   const [felderGeaendert, setFelderGeaendert] = useState(false);
+  const [kommunikationGeaendert, setKommunikationGeaendert] = useState(false);
   const [andereGeaendert, setAndereGeaendert] = useState(false);
-  const geaendert = felderGeaendert || andereGeaendert;
+  const geaendert = felderGeaendert || kommunikationGeaendert || andereGeaendert;
   const setGeaendert = (wert: boolean) => {
     setFelderGeaendert(wert);
+    setKommunikationGeaendert(wert);
     setAndereGeaendert(wert);
   };
   const ausgangsstand = useRef<string | null>(null);
@@ -115,8 +117,13 @@ export function ContactForm({
   };
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
-  // Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben
-  const [kommunikation, setKommunikation] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
+  // Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben; Vergleich ohne leere Zeilen, damit Zurückleeren nicht als Änderung zählt
+  const [kommunikation, setKommunikationState] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
+  const [ausgangsKommunikation] = useState(() => kommunikationStand(kommunikation));
+  const setKommunikation = (liste: KommunikationEintrag[]) => {
+    setKommunikationState(liste);
+    setKommunikationGeaendert(kommunikationStand(liste) !== ausgangsKommunikation);
+  };
   // PLZ und Land hier, weil die Prüfung beim Speichern beide braucht (#914); IBAN und USt-IdNr., weil beide Felder sie
   // formatiert bzw. beim Speichern geprüft zeigen
   const [plz, setPlz] = useState(initial.plz);
@@ -206,6 +213,11 @@ export function ContactForm({
 /** Alle Feldwerte des Formulars als ein Text, zum Vergleichen mit dem Stand beim Öffnen */
 function formularStand(form: HTMLFormElement): string {
   return JSON.stringify(Array.from(new FormData(form), ([name, wert]) => [name, typeof wert === "string" ? wert : wert.name]));
+}
+
+/** Kontaktwege mit Inhalt als Text, zum Vergleichen mit dem Stand beim Öffnen; leere Zeilen zählen noch nicht als Änderung */
+export function kommunikationStand(liste: readonly KommunikationEintrag[]): string {
+  return JSON.stringify(liste.filter((e) => e.wert.trim() !== "").map(({ art, zweck, wert }) => [art, zweck, wert.trim()]));
 }
 
 /** Die Felder zu Beginn: der gespeicherte Kontakt oder, beim Anlegen, die Vorgaben aus prefill */
