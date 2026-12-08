@@ -106,7 +106,7 @@ describe("Vorsteuervorschau mit Privatanteil (#1975, #1221)", () => {
   const [telefon] = positionenAusDetail([{ ...gespeichert("telefon", 1900, 2_940, 559), description: "Tarif" }], [], false, "brutto");
 
   it("eine Entnahme ohne Verweis zählt nicht als betrieblich", () => {
-    // Altbestand: 17,64 € + 3,35 € betrieblich, 11,76 € + 2,24 € Entnahme, keine ganze Prozentzahl erkennbar
+    // Altbestand: 17,64 € + 3,35 € betrieblich, 11,76 € + 2,24 € Entnahme, 39,98 % erkennbar (#2623)
     const geladen = positionenAusDetail([gespeichert("telefon", 1900, 1_764, 336), gespeichert("privatentnahme", 1900, 1_176, 223)], [], false, "brutto");
     const zahlen = documentFigures(felder(), zeilen(geladen), data, false);
     expect(betrieblichJeSatz(zahlen)).toEqual([{ net: 1_764, tax: 336 }]);
@@ -116,7 +116,7 @@ describe("Vorsteuervorschau mit Privatanteil (#1975, #1221)", () => {
     const z = zeilen([telefon!, neuerAnteil(telefon!.key, 999, "150", 1900)]);
     const zahlen = documentFigures(felder(), z, data, false);
     expect(privatanteilDerVorschau(zahlen)).toBeNull();
-    expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toMatch(/1 bis 99/);
+    expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toMatch(/0,01 bis 99,99/);
     const anlage = zeilen([{ ...telefon!, category: "anlage" }, neuerAnteil(telefon!.key, 998, "40", 1900)]);
     expect(privatanteilDerVorschau(documentFigures(felder(), anlage, data, false))).toBeNull();
   });

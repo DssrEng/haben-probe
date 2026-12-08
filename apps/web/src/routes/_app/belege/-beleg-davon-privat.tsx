@@ -1,10 +1,20 @@
 import { ZellenName } from "./-beleg-positionen-zellen.tsx";
-import { formatDecimal, formatEuro, privatZulaessig, type Prozent } from "@haben/core";
+import { formatDecimal, formatEuro, privatZulaessig, prozentText, type Prozent } from "@haben/core";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
-import { anteilVon, entnahme, neuerAnteil, nettoSteuer, positionVon, privatanteilMoeglich, prozentAnzeige, vorschlagText } from "./-beleg-privatanteil.ts";
+import {
+  anteilVon,
+  entnahme,
+  neuerAnteil,
+  nettoSteuer,
+  positionVon,
+  privatanteilMoeglich,
+  PROZENT_FELD_HINWEIS,
+  prozentAnzeige,
+  vorschlagText,
+} from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -20,6 +30,9 @@ export function vorgabe(data: Detail, category: string): Prozent | null {
   const wert = data.privateShares[category];
   return wert && wert > 0 && wert < 100 ? wert : null;
 }
+
+/** Vorgabe als Text fürs Prozentfeld; ohne Vorgabe leer (#2623: „81,63“ statt „81.63“) */
+const vorgabeText = (wert: Prozent | null) => (wert === null ? "" : prozentText(wert));
 
 /** Ob die Firma überhaupt einen Privatanteil haben kann */
 export const privatErlaubt = (data: Detail) => privatZulaessig(data.rechtsform);
@@ -51,7 +64,7 @@ export function abspaltenPunkt(f: DocumentFormState, data: Detail, p: PositionSt
     icon: "wallet",
     disabled: schon || !moeglich,
     hinweis: schon ? "Steht schon als Zeile darunter" : moeglich ? undefined : "Nicht bei Anlage oder Einfuhrumsatzsteuer",
-    onSelect: () => anteilAnlegen(f, p.key, String(vorgabe(data, p.category) ?? "")),
+    onSelect: () => anteilAnlegen(f, p.key, vorgabeText(vorgabe(data, p.category))),
   };
 }
 
@@ -80,8 +93,8 @@ export function PrivatVorschlag({ f, data, p }: { f: DocumentFormState; data: De
         >
           Nur betrieblich
         </button>
-        <button type="button" className="btn btn-sm" onClick={() => anteilAnlegen(f, p.key, String(prozent))}>
-          Privatanteil {prozent} %
+        <button type="button" className="btn btn-sm" onClick={() => anteilAnlegen(f, p.key, prozentText(prozent))}>
+          Privatanteil {prozentText(prozent)} %
         </button>
       </span>
     </div>
@@ -119,7 +132,12 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
           {restBetrag !== null && !fehler && <span className="small muted">betrieblich {mitWaehrung(f, restBetrag)}</span>}
         </div>
         <div className="position-text anteil-mitte">
-          <ZellenName>Prozent</ZellenName>
+          <ZellenName>
+            Prozent
+            <span className="zellen-hinweis" title={PROZENT_FELD_HINWEIS}>
+              <Icon name="info" size={12} />
+            </span>
+          </ZellenName>
           <span className="prozent-feld">
             <input
               id={id}

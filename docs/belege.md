@@ -330,7 +330,9 @@ Was mit mehreren Kategorien nicht geht, steht unter [Grenzen](#grenzen).
 Den Privatanteil gibt es im Einzelunternehmen und in der GbR; bei einer GmbH oder UG fehlt er (siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)). Wird etwas auch privat genutzt, etwa der Handy- oder Internetvertrag:
 
 1. Im Menü **⋯** der Position **Privatanteil abspalten** wählen (nicht bei Anlagen und Einfuhrumsatzsteuer). Darunter steht dann die Zeile **davon privat**.
-2. Den Prozentsatz (1 bis 99) oder den Betrag eingeben; es gilt das Feld, das du zuletzt geändert hast.
+2. Den Prozentsatz (0,01 bis 99,99) oder den Betrag eingeben; es gilt das Feld, das du zuletzt geändert hast.
+
+Der Satz hat bis zu zwei Nachkommastellen, etwa 81,63. Das ist eine Festlegung von Haben, keine gesetzliche Regel; mehr Stellen rundet Haben nicht selbst: Das Feld meldet das Ergebnis, etwa „Betrieblich 18,37 %, privat 81,63 %“, und lässt die Eingabe stehen.
 
 Ganz privat wählst du stattdessen die Kategorie **Privatentnahme**.
 
