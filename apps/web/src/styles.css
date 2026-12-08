@@ -1670,7 +1670,6 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .anteil-mitte { display: flex; justify-content: flex-end; min-width: 0; }
 .prozent-feld { position: relative; flex: 0 0 96px; }
 .anteil-mitte > .zellen-name { width: 96px; }
-/* Der Hinweis am Prozentfeld (#2623): Das Symbol neben dem Feldnamen nennt in seinem title, was der Satz annimmt */
 .prozent-feld > input { width: 100%; padding-right: 28px; }
 .prozent-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 /* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */

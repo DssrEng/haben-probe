@@ -312,8 +312,17 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(privat).toHaveAccessibleDescription("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
     await expect(privat).toHaveValue("81,6339");
     await expect(feldHinweis).toHaveCount(0);
+    // Die Meldung beim Verlassen wird angesagt, nicht erst beim Zurückkehren ins Feld
+    await expect(karte.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
     await privat.fill("20");
     await expect(privat).not.toHaveAttribute("aria-invalid", "true");
+    // Nach einem gültigen Verlassen meldet das Feld eine neue Eingabe wieder erst beim nächsten Verlassen
+    await privat.press("Tab");
+    await privat.fill("81,6339");
+    await expect(privat).not.toHaveAttribute("aria-invalid", "true");
+    await privat.press("Tab");
+    await expect(privat).toHaveAttribute("aria-invalid", "true");
+    await privat.fill("20");
     // Statt des Prozentsatzes der Betrag (Entwurf R3): Er gilt, wie er eingegeben ist, das Prozentfeld zeigt, was er ergibt
     await karte.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
     await privatBetrag.fill("14,00");

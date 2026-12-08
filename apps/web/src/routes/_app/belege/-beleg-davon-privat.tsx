@@ -120,8 +120,10 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const betragFehler = error(betragId);
   const prozentEingabe = !readOnly && p.privatBetrag === null && !p.fest;
   const leer = prozentEingabe && !p.prozent.trim();
-  // Mehr als zwei Nachkommastellen oder kein Anteil: beim Verlassen, nicht erst beim Speichern; die Eingabe bleibt stehen
-  const prozentFehler = error(id) ?? (verlassen && prozentEingabe && !leer ? anteilFehler(position, p, basis) : null);
+  // Mehr als zwei Nachkommastellen oder kein Anteil: beim Verlassen, nicht erst beim Speichern, und die Eingabe bleibt stehen.
+  // Wie beim Speichern nur unter einer Position mit Betrag; ohne ihn ginge die Zeile beim Speichern mit der Position
+  const fehlerBeimVerlassen = verlassen && prozentEingabe && !leer && position.net !== null ? anteilFehler(position, p, basis) : null;
+  const prozentFehler = error(id) ?? fehlerBeimVerlassen;
   const fehler = prozentFehler ?? betragFehler;
   const privat = entnahme(position, p, basis);
   const anzeige = prozentAnzeige(position, p, basis, f.foreign);
@@ -155,7 +157,11 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
               readOnly={readOnly}
               aria-invalid={prozentFehler ? true : undefined}
               aria-describedby={prozentFehler ? `${id}-fehler` : hinweisId}
-              onChange={(e) => updatePosition(p.key, { prozent: e.target.value })}
+              onChange={(e) => {
+                // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
+                if (!prozentFehler) setVerlassen(false);
+                updatePosition(p.key, { prozent: e.target.value });
+              }}
               onBlur={() => setVerlassen(true)}
             />
             <span aria-hidden="true">%</span>
@@ -172,7 +178,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
             value={p.privatBetrag ?? (entnahmeBetrag !== null && !fehler ? formatDecimal(entnahmeBetrag) : "")}
             readOnly={readOnly}
             aria-invalid={betragFehler ? true : undefined}
-            aria-describedby={betragFehler ? `${id}-fehler` : hinweisId}
+            aria-describedby={betragFehler ? `${id}-fehler` : hinweis ? `${id}-hinweis` : undefined}
             onChange={(e) => updatePosition(p.key, { privatBetrag: e.target.value })}
           />
         </div>
@@ -188,7 +194,8 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
       {(fehler || hinweis || feldHinweis) && (
         <div className="position-meldungen">
           {fehler ? (
-            <span id={`${id}-fehler`} className="field-error">
+            // Die Meldung beim Verlassen sagt der Screenreader an, das Feld hat dann schon den Fokus verloren
+            <span id={`${id}-fehler`} className="field-error" role={fehler === fehlerBeimVerlassen ? "alert" : undefined}>
               {fehler}
             </span>
           ) : hinweis ? (
