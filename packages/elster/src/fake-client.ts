@@ -33,8 +33,7 @@ export class FakeElsterClient implements ElsterClient {
       message: "Übermittlung simuliert (Fake, nichts wurde an ELSTER gesendet).",
       responseXml: fakeResponse(),
       serverResponseXml:
-        `<?xml version="1.0" encoding="UTF-8"?><Elster><TransferHeader><TransferTicket>${transferTicket}</TransferTicket>` +
-        `</TransferHeader></Elster>`,
+        `<?xml version="1.0" encoding="UTF-8"?><Elster><TransferHeader><TransferTicket>${transferTicket}</TransferTicket>` + `</TransferHeader></Elster>`,
       transferTicket,
       ...(options.print === false ? {} : { pdf: fakeProtokollPdf() }),
     };
