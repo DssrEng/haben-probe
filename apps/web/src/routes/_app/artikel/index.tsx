@@ -145,59 +145,72 @@ function ArticlesPage() {
               {!needle && !showArchived && !formOpen && <div style={{ alignSelf: "flex-start" }}>{newButton}</div>}
             </>
           ) : (
-            <div className="table">
-              <div className="table-row head article-cols">
-                <div>Bezeichnung</div>
-                <div className="num">Preis</div>
-                <div>USt</div>
-                <div />
-              </div>
-              {shown.map((a) => (
-                <div key={a.id} className="table-row article-cols">
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, overflowWrap: "anywhere" }}>{a.description}</div>
-                    {a.detail && (
-                      <div className="small" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                        <FormattedText text={a.detail} />
-                      </div>
-                    )}
-                    {(a.number || a.note) && (
-                      <div className="small muted">
-                        {a.number && <span className="mono">{a.number}</span>}
-                        {a.number && a.note ? " · " : ""}
-                        {a.note}
-                      </div>
-                    )}
-                  </div>
-                  <div className="num">
-                    {formatEuro(a.unitPrice)}
-                    {a.priceIncludesTax ? " brutto" : ""} je {a.unit}
-                  </div>
-                  <div className="small muted">{a.taxRate / 100} %</div>
-                  <div className="actions" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-                    {!a.archivedAt && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          setCreating(false);
-                          setEditing(a);
-                        }}
-                        aria-label={`${a.description} bearbeiten`}
-                      >
-                        Bearbeiten
-                      </button>
-                    )}
-                    <button type="button" className="btn btn-sm" onClick={() => void toggleArchive(a)}>
-                      {a.archivedAt ? "Wiederherstellen" : "Archivieren"}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <ArtikelTabelle
+              articles={shown}
+              onEdit={(a) => {
+                setCreating(false);
+                setEditing(a);
+              }}
+              onToggleArchive={toggleArchive}
+            />
           )}
         </section>
       </div>
     </>
+  );
+}
+
+function ArtikelTabelle({
+  articles,
+  onEdit,
+  onToggleArchive,
+}: {
+  articles: Article[];
+  onEdit: (article: Article) => void;
+  onToggleArchive: (article: Article) => Promise<void>;
+}) {
+  return (
+    <div className="table">
+      <div className="table-row head article-cols">
+        <div>Bezeichnung</div>
+        <div className="num">Preis</div>
+        <div>USt</div>
+        <div />
+      </div>
+      {articles.map((a) => (
+        <div key={a.id} className="table-row article-cols">
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 500, overflowWrap: "anywhere" }}>{a.description}</div>
+            {a.detail && (
+              <div className="small" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                <FormattedText text={a.detail} />
+              </div>
+            )}
+            {(a.number || a.note) && (
+              <div className="small muted">
+                {a.number && <span className="mono">{a.number}</span>}
+                {a.number && a.note ? " · " : ""}
+                {a.note}
+              </div>
+            )}
+          </div>
+          <div className="num">
+            {formatEuro(a.unitPrice)}
+            {a.priceIncludesTax ? " brutto" : ""} je {a.unit}
+          </div>
+          <div className="small muted">{a.taxRate / 100} %</div>
+          <div className="actions" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+            {!a.archivedAt && (
+              <button type="button" className="btn btn-sm" onClick={() => onEdit(a)} aria-label={`${a.description} bearbeiten`}>
+                Bearbeiten
+              </button>
+            )}
+            <button type="button" className="btn btn-sm" onClick={() => void onToggleArchive(a)}>
+              {a.archivedAt ? "Wiederherstellen" : "Archivieren"}
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
