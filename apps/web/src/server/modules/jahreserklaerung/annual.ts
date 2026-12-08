@@ -27,7 +27,6 @@ import {
 import {
   buildEuerXml,
   buildUstErklaerungXml,
-  splitStrasse,
   ERSTES_ERKLAERUNGSJAHR,
   euerTotals,
   EUER_IAB_KORREKTUREN,
