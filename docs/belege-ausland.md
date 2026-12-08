@@ -6,10 +6,10 @@ description: >-
 
 # Belege aus dem Ausland
 
-| Auf dem Tisch liegt | In Haben unter **Umsatzsteuer** | Abschnitt |
+| Auf dem Tisch liegt | In Haben | Abschnitt |
 | --- | --- | --- |
-| Rechnung ohne Umsatzsteuer für eine Dienstleistung aus dem Ausland (Software, Cloud, Beratung) oder eine Bauleistung im Inland | **§ 13b, …** | [Reverse Charge](#reverse-charge-als-leistungsempfänger--13b) |
-| Rechnung ohne Umsatzsteuer für Ware, die aus einem anderen EU-Land zu dir kommt | **Erwerb aus der EU (§ 1a)** | [Innergemeinschaftlicher Erwerb](#innergemeinschaftlicher-erwerb--1a-ustg) |
+| Rechnung ohne Umsatzsteuer für eine Dienstleistung aus dem Ausland (Software, Cloud, Beratung) oder eine Bauleistung im Inland | **Umsatzsteuer**: **§ 13b, EU-Leistung**, **§ 13b, Drittland-Leistung** oder **§ 13b, Bauleistung im Inland** | [Reverse Charge](#reverse-charge-als-leistungsempfänger--13b) |
+| Rechnung ohne Umsatzsteuer für Ware, die aus einem anderen EU-Land zu dir kommt | **Umsatzsteuer**: **Erwerb aus der EU (§ 1a)** | [Innergemeinschaftlicher Erwerb](#innergemeinschaftlicher-erwerb--1a-ustg) |
 | Einfuhrabgabenbescheid des Zolls | Kategorie **Einfuhrumsatzsteuer (Bescheid des Zolls)** | [Einfuhrumsatzsteuer](#einfuhrumsatzsteuer) |
 | Rechnung in US-Dollar, Pfund oder einer anderen Währung | **Währung** unter **Weitere Angaben** | [Fremdwährung](#fremdwährung) |
 
@@ -48,7 +48,7 @@ Gebucht wird (SKR03, SKR04 in Klammern):
 - Aufwand netto an Verbindlichkeiten bzw. Privateinlage,
 - Vorsteuer nach § 13b auf 1577 (1407) an Umsatzsteuer nach § 13b auf 1787 (3837).
 
-Ein Beleg mit § 13b kann auch [mehrere Kategorien](belege.md#mehrere-kategorien-auf-einem-beleg) haben, etwa die Sammelrechnung eines Zahlungsdienstleisters. Der Aufwand steht je Zeile auf dem Konto ihrer Kategorie, mit dem Steuerschlüssel RC13bEU, RC13bDrittland bzw. RC13bInland; Steuer und Vorsteuer stehen je Satz einmal.
+Ein Beleg mit § 13b kann auch [mehrere Kategorien](belege.md#mehrere-kategorien-auf-einem-beleg) haben, etwa die Sammelrechnung eines Zahlungsdienstleisters. Der Aufwand steht je Zeile auf dem Konto ihrer Kategorie, mit dem Steuerschlüssel RC13bEU, RC13bDrittland bzw. RC13bInland; Steuer und Vorsteuer stehen je Satz einmal. Ohne Vorsteuerabzug fehlt die Vorsteuerzeile; neben jedem Netto steht auf demselben Konto sein Anteil an der Steuer als Aufwand (Steuerschlüssel `keineVSt`). Voranmeldung und EÜR zählen wie ohne Aufteilung.
 
 ??? info "Beispiel: Sammelrechnung aus dem EU-Ausland mit vier Kategorien"
 
@@ -64,7 +64,7 @@ Ein Beleg mit § 13b kann auch [mehrere Kategorien](belege.md#mehrere-kategorien
     | 1787 (3837) Umsatzsteuer nach § 13b | | 47,50 |
     | 1600 (3300) Verbindlichkeiten | | 250,00 |
 
-    Ohne Vorsteuerabzug fehlt die Vorsteuerzeile; neben jedem Netto steht auf demselben Konto sein Anteil an der Steuer als Aufwand (Steuerschlüssel `keineVSt`), im Beispiel 22,80 €, 11,40 €, 3,80 € und 9,50 €. Voranmeldung und EÜR zählen wie ohne Aufteilung.
+    Ohne Vorsteuerabzug stehen im Beispiel 22,80 €, 11,40 €, 3,80 € und 9,50 € Steuer als Aufwand auf den vier Konten.
 
 ### Wann gemeldet wird
 
@@ -72,7 +72,7 @@ Gebucht und gemeldet wird im Monat, in dem die Steuer entsteht:
 
 - **EU-Leistung:** im Monat der Leistung.
 - **Drittland und Bauleistung:** mit der Rechnung, spätestens im Monat nach der Leistung.
-- **Abo oder Wartung mit Monatspreis:** Ist für eine EU-Leistung über mehrere Monate ein Entgelt je Monat vereinbart, setzt du unter **Weitere Angaben** das Häkchen **Teilleistungen je Monat**; Haben meldet dann je Monat seinen Teil.
+- **EU-Leistung mit Entgelt je Monat** (Abo oder Wartung mit Monatspreis): Ist für eine EU-Leistung über mehrere Monate ein Entgelt je Monat vereinbart, setzt du unter **Weitere Angaben** das Häkchen **Teilleistungen je Monat**; Haben meldet dann je Monat seinen Teil.
 
 Regeln, Parkkonten und Ausnahmen stehen unter [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger).
 
@@ -99,10 +99,9 @@ Beispiel: Hardware von einem Händler aus den Niederlanden für 500 € netto; d
 1. Unter **Umsatzsteuer** **Erwerb aus der EU (§ 1a)** wählen. Die Steuerbehandlung ist unabhängig von der Kategorie: Ware zum Weiterverkauf („Wareneinkauf (Handelsware)“), Büroausstattung, Hardware und auch ein **Anlagegut** gehen.
 2. Das Netto aus der Rechnung eintragen und 19 % oder 7 % wählen. Die Summen unter den Positionen zeigen die berechnete Steuer („USt 19 %, von dir geschuldet“); bei Änderungen am Netto oder am Satz rechnet Haben sie neu.
 3. Unter **Weitere Angaben** die **USt-IdNr. des Lieferanten** aus einem anderen EU-Land eintragen, im Aufbau dieses Landes wie bei der [Vorprüfung der ZM](umsatzsteuer.md#vorprüfung-der-zm); ohne sie bucht Haben nicht. Mit einer deutschen USt-IdNr. ist es kein innergemeinschaftlicher Erwerb.
-4. Das Lieferdatum unter **Leistung von** oder **Leistung bis** eintragen.
-5. Bezahlt wird der Nettobetrag.
+4. Das Lieferdatum unter **Leistung von** oder **Leistung bis** eintragen; danach richtet sich, in welchem Monat die Erwerbsteuer spätestens zählt (siehe [Buchung und Voranmeldung](#buchung-und-voranmeldung)).
 
-Bei einem Anlagegut kommt der Nettobetrag wie sonst ins [Anlagenverzeichnis](anlagen.md), Erwerbsteuer und Vorsteuer stehen daneben; dafür ist vollständiger Vorsteuerabzug nötig (siehe [Grenzen](#grenzen)).
+Bezahlt wird der Nettobetrag. Bei einem Anlagegut kommt der Nettobetrag wie sonst ins [Anlagenverzeichnis](anlagen.md), Erwerbsteuer und Vorsteuer stehen daneben; dafür ist vollständiger Vorsteuerabzug nötig (siehe [Grenzen](#grenzen)).
 
 ### Buchung und Voranmeldung
 
@@ -158,14 +157,14 @@ Rechnungen in US-Dollar, Pfund oder einer anderen Währung (Software-Abos, Hosti
 2. Die Beträge so eintragen, wie sie auf dem Beleg stehen, also in der Fremdwährung.
 3. **Kurs: 1 EUR = …** leer lassen. Für die Umsatzsteuer gilt der Umsatzsteuer-Umrechnungskurs, den das Bundesministerium der Finanzen (BMF) für jeden Monat veröffentlicht (§ 16 Abs. 6 UStG). Haben nimmt den Kurs für den Monat, in dem die Leistung ausgeführt wurde (das Datum bei **Leistung bis**, sonst bei **Leistung von**), aus den [abgerufenen Kursen](einrichtung.md#fremdwährung) und zeigt ihn mit Herkunft an, z. B. „1 EUR = 1,0812 USD (USt-Umrechnungskurs 09/2026)“.
 
+Ohne Leistungszeitraum und bei einer Leistung nach dem Belegdatum gilt der Monat des Belegdatums. Beim innergemeinschaftlichen Erwerb gilt der Monat, in dem die Erwerbsteuer entsteht: der des Belegdatums, bei einer späten Rechnung der Monat nach der Lieferung (Art. 91 Abs. 2 MwStSystRL).
+
 Beispiel: 100,00 USD netto zu 19 % bei 1 EUR = 1,0812 USD ergibt 92,49 € netto und 17,57 € Vorsteuer (19,00 USD / 1,0812).
 
 > [!NOTE]
 > Das BMF veröffentlicht die Kurse eines Monats am ersten Arbeitstag des Folgemonats. Bis dahin lässt sich der Beleg speichern, aber nicht buchen („Kurs für 10/2026 noch nicht veröffentlicht“). Sobald der Kurs in den gespeicherten Kursen steht, rechnet Haben wartende Belege von selbst um; du kannst unter **Einstellungen › Fremdwährung** auch einen Kurs von Hand eintragen. Einen gebuchten Beleg ändert ein später abgerufener oder geänderter Kurs nicht.
 
-??? info "Welcher Monat für den Kurs gilt"
-
-    Ohne Leistungszeitraum und bei einer Leistung nach dem Belegdatum gilt der Monat des Belegdatums. Beim innergemeinschaftlichen Erwerb gilt der Monat, in dem die Erwerbsteuer entsteht: der des Belegdatums, bei einer späten Rechnung der Monat nach der Lieferung (Art. 91 Abs. 2 MwStSystRL).
+??? info "Beispiel: Kurs und Voranmeldung bei § 13b aus dem Drittland"
 
     Beispiel: Beratung aus dem Drittland vom 07. bis 19.10., Rechnung vom 05.11.: Kurs für 10/2026; die Steuer nach § 13b steht trotzdem in der Voranmeldung für November, weil sie mit der Rechnung entsteht ([§ 13b Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)).
 
@@ -191,9 +190,8 @@ Ein eigener Kurs bleibt; ein übernommener USt-Kurs wechselt mit, wenn sich der 
 - **Bar oder privat bezahlt** mit [DATEV-Personenkonten](exporte.md#personenkonten) und ohne Lieferanten aus den Kontakten: § 13b und Erwerb zählen nach Belegdatum, auch wenn die Steuer früher entstanden ist ([Zahlung zum Beleg](buchhaltung-buchungssaetze.md#zahlung-zum-beleg)).
 - **Teilleistungen je Monat** nur für EU-Leistungen in Euro, nicht an einer Gutschrift, für ganze Monate ab **Leistung von**, gleichmäßig verteilt, höchstens 60. Andere Teilleistungen erfasst du je Teilleistung als eigenen Beleg. In einer Bilanz (GmbH, UG) stehen Aufwand und Verbindlichkeit spätestens zum Ende des Monats, in dem die erste Teilleistung endet.
 - **Zahlung vor der Leistung** bei § 13b aus dem Drittland, bei einer Bauleistung oder bei einer EU-Leistung im oder vor dem Belegmonat ohne **Teilleistungen je Monat**: Die Steuer entsteht insoweit schon mit Ablauf des Monats der Zahlung (§ 13b Abs. 4 Satz 2 UStG); Haben bucht zu dem Tag, an dem sie ohne die Zahlung entstünde.
-- **Gutschrift nach § 13b vor der Ausführung:** Haben mindert Kz 46/47 schon im Monat der Gutschrift, obwohl die Steuer erst mit der Leistung aus dem geminderten Entgelt entsteht (§ 13b Abs. 1, § 17 Abs. 1 UStG), und meldet die Steuer der Rechnung mit ihrer Umbuchung voll.
+- **Gutschrift nach § 13b vor der Ausführung:** Haben mindert Kz 46/47 schon im Monat der Gutschrift, obwohl die Steuer erst mit der Leistung aus dem geminderten Entgelt entsteht (§ 13b Abs. 1, § 17 Abs. 1 UStG), und meldet die Steuer der Rechnung mit ihrer Umbuchung voll. Bei vollem Vorsteuerabzug ändert das die Zahllast nicht (Kz 47 = Kz 67).
     - [Verrechnest](belege-bezahlen.md#verrechnen-ohne-zahlung) du die Gutschrift im Monat ihres Datums mit der Rechnung, heben sich beide in diesem Monat auf, und mit der Ausführung kommt nur der Rest.
-    - Bei vollem Vorsteuerabzug ändert das die Zahllast nicht (Kz 47 = Kz 67).
 - **Dauerleistung über mehr als ein Jahr** ohne Teilentgelte: Die Steuer spätestens mit Ablauf jedes Kalenderjahres (§ 13b Abs. 3 UStG) rechnet Haben nicht; bei einer EU-Leistung meldet es sie mit Ablauf des Monats, in dem der Leistungszeitraum endet, bei Zahlung über die Bank vorher mit der Zahlung.
 - **§ 13b** nur für sonstige Leistungen ausländischer Unternehmer (Kz 46/47 und 84/85) und für Bauleistungen von Unternehmern im Inland (Kz 84/85), nicht für Gebäudereinigung, Gold, Metalle oder Mobilfunkgeräte, nicht bei Anlagegütern und nicht für „Wareneinkauf (Handelsware)“. Waren aus dem EU-Ausland sind ein [innergemeinschaftlicher Erwerb](#innergemeinschaftlicher-erwerb--1a-ustg).
 - **Innergemeinschaftlicher Erwerb** nur steuerpflichtig zu 19 % oder 7 % (Kz 89/93 und 61). Nicht unterstützt:
