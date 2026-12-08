@@ -55,9 +55,9 @@ const refValue = (ref: LayoutRef) => `${ref.kind}:${ref.id}`;
 
 const untertitel = (muster: Muster): string => (muster.ref.kind === "eingebaut" ? "Eingebaut" : muster.art === "mahnung" ? "Nur Mahnungen" : "Nur Belege");
 
-/** Das eingebaute Layout, dessen Optionen die Auswahl zeigt: das neu gewählte, sonst das erste zugeordnete mit Optionen */
+/** Das eingebaute Layout, dessen Optionen die Auswahl zeigt: das neu gewählte (leer bei eigenem), sonst das erste zugeordnete mit Optionen */
 function betrachteteOptionen(design: LetterheadDesign, entwurf: Entwurf | null): string | null {
-  if (entwurf?.ref?.kind === "eingebaut" && (eingebautesLayout(entwurf.ref.id)?.optionen.length ?? 0) > 0) return entwurf.ref.id;
+  if (entwurf?.ref) return entwurf.ref.kind === "eingebaut" && (eingebautesLayout(entwurf.ref.id)?.optionen.length ?? 0) > 0 ? entwurf.ref.id : null;
   return (
     LAYOUT_DOCUMENT_TYPES.map((type) => design.layouts[type]).find((ref) => ref.kind === "eingebaut" && (eingebautesLayout(ref.id)?.optionen.length ?? 0) > 0)
       ?.id ?? null
@@ -85,8 +85,8 @@ export function LayoutMusterWahl({
     ...layouts.map(({ id, name, art }) => ({ ref: { kind: "eigen" as const, id }, name, art })),
   ];
   const [entwurf, setEntwurf] = useState<Entwurf | null>(null);
-  // Das Blatt soll neu gesetzt werden, wenn die Gestaltung, das Logo oder das Briefpapier sich ändert
-  const revision = JSON.stringify([logo, background, design]);
+  // Das Blatt soll neu gesetzt werden, wenn die Gestaltung, das Logo, das Briefpapier oder ein eigenes Layout sich ändert
+  const revision = JSON.stringify([logo, background, design, layouts.map(({ id, updatedAt }) => [id, String(updatedAt)])]);
   // Welche Kachel „Aktuell“ trägt: ein Layout kann für mehrere Belegarten gelten
   const zugeordnet = new Map<string, LayoutDocumentType[]>();
   for (const type of LAYOUT_DOCUMENT_TYPES) {
@@ -192,7 +192,13 @@ function MusterKachel({
   return (
     <li className="layout-kachel" aria-current={gewaehlt ? "true" : undefined}>
       {sheet ? (
-        <button type="button" className="layout-kachel-bild" aria-label={`Muster ${muster.name} vergrößern`} onClick={() => setGross(true)}>
+        <button
+          type="button"
+          className="layout-kachel-bild"
+          aria-label={`Muster ${muster.name} vergrößern`}
+          aria-haspopup="dialog"
+          onClick={() => setGross(true)}
+        >
           <span className="layout-kachel-seite" style={{ aspectRatio: `${sheet.width} / ${sheet.height}` }}>
             <img draggable={false} src={sheet.url} alt="" style={{ height: `${sheet.pages * 100}%`, top: 0 }} />
           </span>

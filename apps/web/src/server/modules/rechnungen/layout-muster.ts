@@ -55,8 +55,24 @@ function merken(schluessel: string, muster: LayoutMuster) {
 
 /** Wann ein Muster neu zu setzen ist: Layout und Optionen, dazu alles, was auf dem Blatt steht */
 async function schluessel(ref: LayoutRef, optionen?: Record<string, string>): Promise<string> {
-  const [design, logo, background, firma, schriften] = await Promise.all([loadDesign(), logoInfo(), backgroundInfo(), loadCompany(), fontsForRender()]);
-  return JSON.stringify([ref, optionen ?? null, design, logo?.sha256 ?? null, background?.sha256 ?? null, firma, schriften.map((schrift) => schrift.sha256)]);
+  const [design, logo, background, firma, schriften, eigenStand] = await Promise.all([
+    loadDesign(),
+    logoInfo(),
+    backgroundInfo(),
+    loadCompany(),
+    fontsForRender(),
+    ref.kind === "eigen" ? db.select({ sha256: schema.belegLayouts.sha256 }).from(schema.belegLayouts).where(eq(schema.belegLayouts.id, ref.id)) : [],
+  ]);
+  return JSON.stringify([
+    ref,
+    optionen ?? null,
+    design,
+    logo?.sha256 ?? null,
+    background?.sha256 ?? null,
+    firma,
+    schriften.map((schrift) => schrift.sha256),
+    eigenStand[0]?.sha256 ?? null,
+  ]);
 }
 
 export async function layoutMuster(

@@ -76,5 +76,5 @@ export const assignLayoutFn = createServerFn({ method: "POST" })
 /** Blatt für die Musteransicht der Layouts (#2057): Beispielrechnung im Briefkopf der Gestaltung; nichts wird gespeichert */
 export const renderLayoutMuster = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ ref: layoutRefSchema, optionen: z.record(z.string(), z.string()).optional() }))
+  .validator(z.object({ ref: layoutRefSchema, optionen: z.record(z.string().max(64), z.string().max(64)).optional() }))
   .handler(async ({ data }): Promise<DocumentPreview> => ({ ...(await layoutMuster(data.ref, data.optionen)), text: [] }));
