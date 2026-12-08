@@ -196,7 +196,7 @@ function AnbieterDialog({ wahlen, onWeiter, onClose }: { wahlen: AnbieterEintrag
                 onWeiter(w.wert);
               }}
               placeholder="Anbieter suchen"
-              noHits="Kein Zahlungsdienstleister passt"
+              noHits="Kein Zahlungsdienstleister passt."
             />
           )}
         </Field>
