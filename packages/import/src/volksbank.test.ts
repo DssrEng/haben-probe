@@ -79,10 +79,41 @@ describe("Volks- und Raiffeisenbank-CSV (#2496)", () => {
     expect(luecke.transactions).toHaveLength(5);
   });
 
-  it("lässt die Salden weg, wenn eine Zeile keinen Saldo nennt", () => {
+  it("lässt die Salden weg und sagt es, wenn eine Zeile keinen Saldo nennt", () => {
     const ohne = parseStatement(datei([daten[0]!, mit(daten[1]!, 13, "")]));
     expect(ohne.closingBalance).toBeUndefined();
     expect(ohne.transactions).toHaveLength(2);
+    expect(ohne.warnings).toEqual(["Die Spalte „Saldo nach Buchung“ geht nicht lückenlos auf; Salden werden nicht übernommen."]);
+  });
+
+  it("lässt die Salden weg und sagt es, wenn die älteste Zeile keinen Saldo nennt", () => {
+    // Älteste Buchung unten ohne Saldo; darüber ein Zahlungseingang über 100,00 € mit Saldo 100,00 €. Ohne die Prüfung
+    // auf einen fehlenden Saldo ginge die Kette mit 0 statt des fehlenden Werts auf und erfände einen Anfangssaldo.
+    const eingang = mit(mit(mit(daten[2]!, 11, "100,00"), 13, "100,00"), 4, "02.06.2026");
+    const ohne = parseStatement(datei([eingang, mit(daten[4]!, 13, "")]));
+    expect(ohne.openingBalance).toBeUndefined();
+    expect(ohne.closingBalance).toBeUndefined();
+    expect(ohne.warnings).toEqual(["Die Spalte „Saldo nach Buchung“ geht nicht lückenlos auf; Salden werden nicht übernommen."]);
+  });
+
+  it("liest eine Zeile ohne Valutadatum", () => {
+    const ohne = parseStatement(datei([mit(daten[2]!, 5, "")]));
+    expect(ohne.transactions[0]?.bookingDate).toBe("2026-06-15");
+    expect(ohne.transactions[0]?.valueDate).toBeUndefined();
+  });
+
+  it("nimmt Euro bei leerer Währung und lässt einen leeren Buchungstext weg", () => {
+    const leer = parseStatement(datei([mit(mit(daten[4]!, 12, ""), 9, "")]));
+    expect(leer.transactions[0]?.currency).toBe("EUR");
+    expect(leer.transactions[0]?.type).toBeUndefined();
+    expect(leer.warnings).toEqual([]);
+  });
+
+  it("überspringt Zeilen nur aus Trennzeichen", () => {
+    const leerzeile = ";".repeat(17);
+    const mitLeerzeile = parseStatement(datei([daten[0]!, leerzeile, daten[1]!, leerzeile]));
+    expect(mitLeerzeile.transactions.map((x) => x.amount)).toEqual([-990, -8400]);
+    expect(mitLeerzeile.closingBalance).toBe(234_567);
   });
 
   it("lehnt eine Datei mit Umsätzen mehrerer Konten ab", () => {
