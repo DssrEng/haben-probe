@@ -19,7 +19,9 @@ const DATEV_ZWECK = Array.from({ length: 13 }, (_, i) => `Verwendungszweck ${i +
 
 const TEMPLATES: readonly HeaderTemplate[] = [
   // ING Business, Umsatzübersicht „für DATEV“ (#2442, test-fixtures/ing-business/datev.csv). „Umsatz“ trägt das
-  // Vorzeichen; Fremdwährung steht in „Ursprungsbetrag“ und bleibt ungelesen.
+  // Vorzeichen; Fremdwährung steht in „Ursprungsbetrag“ und bleibt ungelesen. Die Gegenseite bleibt leer: Bei der
+  // Abbuchung der Fixture steht in „Auftraggebername 1“ mit der BIC des Kontoinhabers wohl die eigene Seite, ein
+  // Eingang zum Vergleich fehlt.
   {
     header: [
       "BIC des Kontoinhabers",
@@ -62,8 +64,6 @@ const TEMPLATES: readonly HeaderTemplate[] = [
       valueDate: "Valuta",
       amount: "Umsatz",
       currency: "Währung",
-      counterpartyName: "Auftraggebername 1",
-      counterpartyIban: "IBAN des Auftraggebers",
       purpose: "Verwendungszweck 1",
       type: "Buchungstext",
     },

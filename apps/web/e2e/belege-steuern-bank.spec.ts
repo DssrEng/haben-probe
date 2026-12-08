@@ -1410,13 +1410,11 @@ test("ING Business für DATEV: Zuordnung vorbelegt, Zweck aus den Feldern 1 bis 
   const dialog = page.getByRole("dialog", { name: "Spalten zuordnen" });
   // Vorbelegt aus der Vorlage für diese Kopfzeile
   await expect(dialog.getByLabel("Betrag", { exact: true }).locator("option:checked")).toHaveText("Umsatz – -67,16");
-  await expect(dialog.getByLabel("Name der Gegenseite", { exact: true }).locator("option:checked")).toHaveText(/^Auftraggebername 1/);
+  await expect(dialog.getByLabel("Name der Gegenseite", { exact: true })).toHaveValue("");
   await expect(dialog.getByLabel("Verwendungszweck", { exact: true }).locator("option:checked")).toHaveText(/^Verwendungszweck 1/);
   // Die Bank bricht nach fester Länge um („Wuerzb“ und „urg“); die Vorschau zeigt den Zweck am Stück
   await expect(dialog.getByRole("status")).toContainText("1 Umsatz.");
-  await expect(dialog.getByRole("listitem").first()).toContainText(
-    "Max Mustermann · NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzburg DEEUR 67,16 ARN74830726331314317112916",
-  );
+  await expect(dialog.getByRole("listitem").first()).toContainText("NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzburg DEEUR 67,16 ARN74830726331314317112916");
   expect(await axeVerstoesse(page)).toEqual([]);
 
   await dialog.getByLabel("Konto", { exact: true }).selectOption({ label: "Konto ohne Format" });

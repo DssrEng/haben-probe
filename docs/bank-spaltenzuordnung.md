@@ -18,11 +18,11 @@ Jede Auswahl zeigt neben dem Spaltennamen einen Wert aus der Datei, die Vorschau
 
 Die Umsatzübersicht von ING Business erkennt Haben an der Kopfzeile und füllt die Zuordnung vor; das Konto wählst du selbst. Nimm den Export **für DATEV**:
 
-- **Betrag** aus „Umsatz“, **Gegenseite** aus „Auftraggebername 1“ und „IBAN des Auftraggebers“.
+- **Betrag** aus „Umsatz“. Die **Gegenseite** belegt Haben nicht vor: Bei Abbuchungen steht in „Auftraggebername 1“ offenbar die eigene Seite.
 - **Verwendungszweck** aus „Verwendungszweck 1“ bis „14“ in der Reihenfolge der Nummern. Die Bank bricht den Zweck nach fester Länge um, auch mitten im Wort; Haben setzt die Felder ohne Trenner zusammen.
 - **Fremde Währung:** Haben liest „Umsatz“ und „Währung“, nicht „Ursprungsbetrag“. Eine Zeile mit einer anderen Währung als Euro übernimmt es nicht.
 
-Den Export **für sevDesk/Lexware** erkennt Haben auch, die Gegenseite bleibt dort aber leer: Sie steht je nach Richtung in einer anderen Spalte, und eine IBAN fehlt.
+Den Export **für sevDesk/Lexware** erkennt Haben auch. Den Verwendungszweck liest es dort aus einer Spalte; die Gegenseite steht je nach Richtung in einer anderen Spalte, eine IBAN fehlt.
 
 ## Nach dem Import
 

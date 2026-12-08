@@ -101,8 +101,9 @@ export function guessAmountFormat(values: string[]): AmountFormat {
 }
 
 /**
- * Zuordnung aus der Vorlage für eine bekannte Kopfzeile (vorlagen.ts), sonst nach den Spaltennamen. Manche Banken haben eine Spalte „Betrag“ und daneben „Soll“ und „Haben“, von denen
- * nur eine Seite gefüllt ist; dann gilt die Seite mit Werten.
+ * Zuordnung aus der Vorlage für eine bekannte Kopfzeile (vorlagen.ts), sonst nach den Spaltennamen. Manche Banken
+ * haben eine Spalte „Betrag“ und daneben „Soll“ und „Haben“, von denen nur eine Seite gefüllt ist; dann gilt die Seite
+ * mit Werten.
  */
 export function suggestBankMapping(records: CsvRow[], headerRow: number): BankCsvMapping {
   const header = headerOf(records[headerRow]?.cells ?? []);

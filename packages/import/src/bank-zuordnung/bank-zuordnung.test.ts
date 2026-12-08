@@ -264,23 +264,24 @@ describe("Exporte aus ING Business", () => {
       expect(spalte(m, "debit")).toBeNull();
       expect(spalte(m, "credit")).toBeNull();
       expect(spalte(m, "currency")).toBe("Währung");
-      expect(spalte(m, "counterpartyName")).toBe("Auftraggebername 1");
-      expect(spalte(m, "counterpartyIban")).toBe("IBAN des Auftraggebers");
+      // Nicht vorbelegt: „Auftraggebername 1“ ist bei der Abbuchung wohl die eigene Seite
+      expect(spalte(m, "counterpartyName")).toBeNull();
+      expect(spalte(m, "counterpartyIban")).toBeNull();
       expect(spalte(m, "purpose")).toBe("Verwendungszweck 1");
       expect(spalte(m, "type")).toBe("Buchungstext");
       expect(m.extraPurposeColumns?.map((i) => m.header[i])).toEqual(Array.from({ length: 13 }, (_, i) => `Verwendungszweck ${i + 2}`));
       expect(m.amountFormat).toBe("de");
     });
 
-    it("liest die Abbuchung mit Vorzeichen, Gegenseite und dem Zweck aus den Feldern 1 bis 5 ohne Trenner", () => {
+    it("liest die Abbuchung mit Vorzeichen und dem Zweck aus den Feldern 1 bis 5 ohne Trenner", () => {
       const { statement } = parseMappedStatement(file.records, start.headerRow, start.mapping);
       expect(statement!.transactions).toEqual([
         expect.objectContaining({
           bookingDate: "2026-12-01",
           valueDate: "2026-12-01",
           amount: -6716,
-          counterpartyName: "Max Mustermann",
-          counterpartyIban: "DE90500105170987654321",
+          counterpartyName: "",
+          counterpartyIban: undefined,
           // Derselbe Zweck wie im Export für sevDesk/Lexware (lexware.csv, Zeile 2)
           purpose: "NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzburg DEEUR 67,16 ARN74830726331314317112916",
         }),
