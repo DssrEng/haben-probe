@@ -73,6 +73,49 @@ export function useAntwort(onSchritt: (s: Schritt) => Promise<void>) {
   };
 }
 
+/** Text des Knopfs, der den Schritt an die Bank gibt */
+function knopfText(schritt: Offen): string {
+  if (schritt.art === "empfaenger") return "Trotzdem überweisen";
+  if (schritt.art !== "tan") return "Weiter";
+  return schritt.entkoppelt ? "Freigegeben, weiter" : "TAN senden";
+}
+
+/** TAN-Verfahren oder, wenn es nur eins gibt und die Bank ein Medium verlangt, das TAN-Medium */
+function VerfahrenWahl({
+  schritt,
+  medien,
+  wahl,
+  setWahl,
+}: {
+  schritt: Extract<Offen, { art: "verfahren" }>;
+  medien: string[];
+  wahl: string;
+  setWahl: (wahl: string) => void;
+}) {
+  return (
+    <Field
+      label={medien.length > 0 ? "TAN-Medium" : "TAN-Verfahren"}
+      hint="Wie du Aufträge bei deiner Bank freigibst; die Bank nennt nur, was für deinen Zugang geht."
+    >
+      {(control) => (
+        <select {...control} value={wahl} onChange={(e) => setWahl(e.target.value)}>
+          {medien.length > 0
+            ? medien.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))
+            : schritt.verfahren.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
 /** Was die Bank gerade will: ein TAN-Verfahren oder -Medium wählen, eine TAN eingeben oder in der App freigeben; oder die Konten */
 export function SchrittForm({ schritt, onSchritt, onAbbrechen }: { schritt: Offen; onSchritt: (s: Schritt) => Promise<void>; onAbbrechen: () => void }) {
   const weiter = useServerFn(continueFints);
@@ -102,13 +145,11 @@ export function SchrittForm({ schritt, onSchritt, onAbbrechen }: { schritt: Offe
     return medien.length > 0 ? { vorgang, verfahren: schritt.verfahren[0]!.id, medium: wahl } : { vorgang, verfahren: Number(wahl) };
   }
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || !check()) return;
+  async function senden(data: Parameters<typeof weiter>[0]["data"]) {
     setBusy(true);
     setError(null);
     try {
-      await antwort(await weiter({ data: eingabe() }));
+      await antwort(await weiter({ data }));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -116,19 +157,14 @@ export function SchrittForm({ schritt, onSchritt, onAbbrechen }: { schritt: Offe
     }
   }
 
-  async function abbrechen() {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!busy && check()) void senden(eingabe());
+  }
+
+  function abbrechen() {
     // Beim Empfänger meldet die Bank, ob sie abgebrochen hat: Die Antwort kommt als Ergebnis zurück
-    if (schritt.art === "empfaenger") {
-      setBusy(true);
-      try {
-        await antwort(await weiter({ data: { vorgang: schritt.vorgang, bestaetigen: false } }));
-      } catch (e) {
-        setError(errorMessage(e));
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
+    if (schritt.art === "empfaenger") return void senden({ vorgang: schritt.vorgang, bestaetigen: false });
     void verwerfen({ data: schritt.vorgang }).catch(() => undefined);
     onAbbrechen();
   }
@@ -152,26 +188,7 @@ export function SchrittForm({ schritt, onSchritt, onAbbrechen }: { schritt: Offe
       ) : schritt.art === "empfaenger" ? (
         <Empfaenger schritt={schritt} />
       ) : schritt.art === "verfahren" ? (
-        <Field
-          label={medien.length > 0 ? "TAN-Medium" : "TAN-Verfahren"}
-          hint="Wie du Aufträge bei deiner Bank freigibst; die Bank nennt nur, was für deinen Zugang geht."
-        >
-          {(control) => (
-            <select {...control} value={wahl} onChange={(e) => setWahl(e.target.value)}>
-              {medien.length > 0
-                ? medien.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))
-                : schritt.verfahren.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-            </select>
-          )}
-        </Field>
+        <VerfahrenWahl schritt={schritt} medien={medien} wahl={wahl} setWahl={setWahl} />
       ) : (
         <>
           <p style={{ margin: 0, whiteSpace: "pre-line" }}>{schritt.text}</p>
@@ -196,20 +213,12 @@ export function SchrittForm({ schritt, onSchritt, onAbbrechen }: { schritt: Offe
         </div>
       )}
       <div className="actions">
-        <button type="button" className="btn" onClick={() => void abbrechen()} disabled={busy}>
+        <button type="button" className="btn" onClick={abbrechen} disabled={busy}>
           Abbrechen
         </button>
         {/* Beim abweichenden Empfänger ist „trotzdem“ nicht der erwartete Schritt: kein btn-primary */}
         <button type="submit" className={schritt.art === "empfaenger" ? "btn" : "btn btn-primary"} disabled={busy}>
-          {busy
-            ? "Warte auf die Bank …"
-            : schritt.art === "empfaenger"
-              ? "Trotzdem überweisen"
-              : schritt.art !== "tan"
-                ? "Weiter"
-                : schritt.entkoppelt
-                  ? "Freigegeben, weiter"
-                  : "TAN senden"}
+          {busy ? "Warte auf die Bank …" : knopfText(schritt)}
         </button>
       </div>
     </form>
