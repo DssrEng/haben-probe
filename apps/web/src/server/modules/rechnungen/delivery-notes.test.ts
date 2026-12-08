@@ -410,6 +410,8 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
       lines: [{ position: 1, quantity: 6_000 }],
     });
     expect(await notes.finalizeDeliveryNote(actor, id)).toEqual({ id, number: "LS-2026-002" });
+    // Der Korrekturbezug steht im gespeicherten Dokument und damit im PDF
+    expect(seen.notes.at(-1)).toMatchObject({ replaces: { number: "LS-2026-001", date: "2026-10-06" } });
     expect(await notes.getDeliveryNote(first.id)).toMatchObject({
       status: "final",
       number: "LS-2026-001",
