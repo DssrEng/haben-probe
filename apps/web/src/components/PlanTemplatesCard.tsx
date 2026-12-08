@@ -7,6 +7,7 @@ import { savePlanTemplateSettings } from "../server/functions/company.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { parsePlanRows, PaymentPlanFields, toPlanRows, type PlanRowState } from "./PaymentPlanFields.tsx";
 import { Field } from "./Field.tsx";
+import { neuerZeilenschluessel } from "../lib/zeilenschluessel.ts";
 
 interface TemplateState {
   key: number;
@@ -14,9 +15,8 @@ interface TemplateState {
   rows: PlanRowState[];
 }
 
-let nextKey = 1;
-
-const toState = (templates: PlanTemplate[]): TemplateState[] => templates.map((t) => ({ key: nextKey++, name: t.name, rows: toPlanRows(t.rows) }));
+const toState = (templates: PlanTemplate[]): TemplateState[] =>
+  templates.map((t) => ({ key: neuerZeilenschluessel(), name: t.name, rows: toPlanRows(t.rows) }));
 
 /** Vorlagen für den Zahlungsplan im Angebot, z. B. „30/40/30“ und „50/50“; im Angebot unter „Vorlage übernehmen“ */
 export function PlanTemplatesCard({ templates }: { templates: PlanTemplate[] }) {
@@ -74,7 +74,7 @@ export function PlanTemplatesCard({ templates }: { templates: PlanTemplate[] }) 
       )}
       <div className="actions" style={{ flexWrap: "wrap" }}>
         {items.length < PLAN_TEMPLATES_MAX && (
-          <button type="button" className="btn btn-dashed" onClick={() => setItems((prev) => [...prev, { key: nextKey++, name: "", rows: [] }])}>
+          <button type="button" className="btn btn-dashed" onClick={() => setItems((prev) => [...prev, { key: neuerZeilenschluessel(), name: "", rows: [] }])}>
             + Vorlage hinzufügen
           </button>
         )}

@@ -3,10 +3,11 @@ import { formatDecimal, formatEuro, privatZulaessig, type Prozent } from "@haben
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
-import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
+import type { PositionState } from "./-beleg-positionen.ts";
 import { anteilVon, entnahme, neuerAnteil, nettoSteuer, positionVon, privatanteilMoeglich, prozentAnzeige, vorschlagText } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
+import { neuerZeilenschluessel } from "../../../lib/zeilenschluessel.ts";
 
 /*
  * Unterzeile „davon privat“ unter einer Position (#1975, #2274; DESIGN.md, Positionen eines Belegs): Prozentfeld, die
@@ -29,7 +30,7 @@ const mitWaehrung = (f: DocumentFormState, cents: number) => (f.foreign ? `${for
 
 /** Unterzeile mit Prozentsatz anlegen; der Fokus geht in ihr Prozentfeld */
 export function anteilAnlegen(f: DocumentFormState, key: number, prozent: string) {
-  const anteil = neuerAnteil(key, nextPositionKey(), prozent, f.positionen.find((p) => p.key === key)?.taxRate);
+  const anteil = neuerAnteil(key, neuerZeilenschluessel(), prozent, f.positionen.find((p) => p.key === key)?.taxRate);
   flushSync(() =>
     f.setPositionen((prev) => {
       const i = prev.findIndex((p) => p.key === key);

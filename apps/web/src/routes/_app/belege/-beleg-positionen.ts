@@ -11,6 +11,7 @@ import {
 } from "@haben/core";
 import { bruttoZerlegen } from "../../../lib/betragszeile.ts";
 import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, neuerAnteil, nettoSteuer, privatanteilMoeglich, prozentWert } from "./-beleg-privatanteil.ts";
+import { neuerZeilenschluessel } from "../../../lib/zeilenschluessel.ts";
 
 /*
  * Positionen des Belegformulars (#1975, docs/adr/belege-positionen.md): je Zeile Kategorie, Beschreibung, Betrag und
@@ -56,12 +57,6 @@ export interface PositionState {
   privatBetrag: string | null;
   /** Kategorie mit Vorgabe der Firmendaten gerade gewählt: Unter der Position steht der Vorschlag zum Privatanteil */
   vorschlag: boolean;
-}
-
-let nextKey = 1;
-
-export function nextPositionKey(): number {
-  return nextKey++;
 }
 
 /**
@@ -184,7 +179,7 @@ export function ohneNullProzent(positionen: readonly PositionState[]): PositionS
 export function neuePosition(positionen: readonly PositionState[], satz: BasisPoints, betrag = ""): PositionState {
   const vorige = positionen.findLast((p) => !istAnteil(p));
   return {
-    key: nextPositionKey(),
+    key: neuerZeilenschluessel(),
     category: vorige?.category ?? "",
     ownAccountId: vorige?.ownAccountId ?? "",
     kost1Id: vorige?.kost1Id ?? "",
@@ -212,7 +207,7 @@ export function neuePositionenWieVorige(positionen: readonly PositionState[], sa
   const anteil = vorige ? anteilVon(positionen, vorige.key) : undefined;
   if (!anteil || !privatanteilMoeglich(neu.category)) return [neu];
   const prozent = prozentWert(anteil.prozent);
-  return prozent === null ? [neu] : [neu, neuerAnteil(neu.key, nextPositionKey(), String(prozent), neu.taxRate)];
+  return prozent === null ? [neu] : [neu, neuerAnteil(neu.key, neuerZeilenschluessel(), String(prozent), neu.taxRate)];
 }
 
 /**

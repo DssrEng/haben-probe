@@ -18,6 +18,7 @@ import {
   type QuoteLineKind,
 } from "@haben/core";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
+import { neuerZeilenschluessel } from "./zeilenschluessel.ts";
 
 export interface LineState {
   key: number;
@@ -46,8 +47,6 @@ export interface LineState {
 
 /** Position im Entwurf; im Angebot zusätzlich die Art */
 export type EditorLine = DraftInput["lines"][number] & { kind?: QuoteLineKind | null };
-
-let nextKey = 1;
 
 /** Bezeichnungen vergleichen, ohne dass Zeilenumbrüche und doppelte Leerzeichen zählen */
 export const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
@@ -99,7 +98,7 @@ export const nullPosition = (line: { valid: boolean; quantity: number; unitPrice
 
 export function toLineState(line: EditorLine): LineState {
   return {
-    key: nextKey++,
+    key: neuerZeilenschluessel(),
     description: line.description,
     detail: line.detail ?? "",
     itemNumber: line.itemNumber ?? "",
@@ -118,7 +117,7 @@ export function toLineState(line: EditorLine): LineState {
 
 /** Leere Zeile mit Einheit und Satz der letzten */
 export const emptyLine = (unit: string, taxRate: 1900 | 700 | 0): LineState => ({
-  key: nextKey++,
+  key: neuerZeilenschluessel(),
   description: "",
   detail: "",
   itemNumber: "",

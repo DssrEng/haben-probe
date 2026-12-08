@@ -21,6 +21,7 @@ import { PositionsNummer } from "./AngebotsPositionen.tsx";
 import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import { NullHinweis, nullHinweisId, type PositionsMeldung, PositionsMeldungen, zellenAttribute } from "./PositionsFehler.tsx";
 import { PositionsZeilen } from "./PositionsZeilen.tsx";
+import { neuerZeilenschluessel } from "../lib/zeilenschluessel.ts";
 
 /* Positionen einer Vorlage für wiederkehrende Rechnungen (RecurringForm.tsx) */
 
@@ -57,10 +58,8 @@ export interface LineState extends LineLayoutState {
   arbeitskosten: boolean;
 }
 
-let nextKey = 1;
-
 export const lineState = (line: RecurringLine): LineState => ({
-  key: nextKey++,
+  key: neuerZeilenschluessel(),
   description: line.description,
   detail: line.detail,
   itemNumber: line.itemNumber ?? "",
@@ -76,7 +75,7 @@ export const lineState = (line: RecurringLine): LineState => ({
 
 /** Neue Position mit Einheit und Steuersatz der letzten */
 export const newLine = (last: LineState | undefined): LineState => ({
-  key: nextKey++,
+  key: neuerZeilenschluessel(),
   description: "",
   detail: "",
   itemNumber: "",

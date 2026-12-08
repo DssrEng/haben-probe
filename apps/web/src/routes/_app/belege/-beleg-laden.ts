@@ -1,6 +1,7 @@
 import { formatDecimal, PRIVATENTNAHME, taxOf, type BasisPoints, type Cents, type ExpenseCategory } from "@haben/core";
-import { type Basis, nettoAus, nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
+import { type Basis, nettoAus, type PositionState } from "./-beleg-positionen.ts";
 import { bruttoDerEntnahme, neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
+import { neuerZeilenschluessel } from "../../../lib/zeilenschluessel.ts";
 
 // Gespeicherte Positionen und Beträge je Satz eines Belegs ins Belegformular (#1975): Beträge in Belegwährung, ein
 // Privatanteil als Unterzeile „davon privat“ unter seiner Position, und welche Steuer als „laut Beleg“ kommt
@@ -80,7 +81,7 @@ export function positionenAusDetail(
   const inBelegwaehrung = positionen.map((p, i) => ({ ...p, net: werte[i]!.net, tax: werte[i]!.tax }));
   return zeilenAusGespeichert(inBelegwaehrung, fremd).flatMap(({ position: p, anteil }) => {
     const position: PositionState = {
-      key: nextPositionKey(),
+      key: neuerZeilenschluessel(),
       category: (p.category ?? "") as ExpenseCategory | "",
       ownAccountId: p.ownAccountId ?? "",
       kost1Id: p.kost1Id ?? "",
@@ -99,7 +100,7 @@ export function positionenAusDetail(
       vorschlag: false,
     };
     if (!anteil) return [position];
-    const unterzeile = neuerAnteil(position.key, nextPositionKey(), anteil.prozent, p.taxRate);
+    const unterzeile = neuerAnteil(position.key, neuerZeilenschluessel(), anteil.prozent, p.taxRate);
     // Ohne ganzen Prozentsatz gilt die Entnahme als Betrag: Er steht im Feld und bleibt, auch wenn sich die Position ändert
     // In Fremdwährung hat der Server die Steuer nach Netto verteilt: das Brutto aus dem Netto, wie es eingegeben war
     const brutto = fremd ? bruttoDerEntnahme({ net: p.net, tax: p.tax }, anteil.fest.net) : anteil.fest.net + anteil.fest.tax;
