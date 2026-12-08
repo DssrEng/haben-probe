@@ -299,6 +299,21 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await page.keyboard.press("Enter");
     await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
     await expect(privat).toHaveValue("20");
+    // Leer sagt das Feld darunter, was hineingehört; mehr als zwei Nachkommastellen meldet es beim Verlassen, nicht erst beim
+    // Speichern, und die Eingabe bleibt stehen (#2623)
+    const feldHinweis = karte.getByText("Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.");
+    await expect(feldHinweis).toHaveCount(0);
+    await privat.fill("");
+    await expect(feldHinweis).toBeVisible();
+    await expect(privat).toHaveAccessibleDescription("Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.");
+    await privat.fill("81,6339");
+    await privat.press("Tab");
+    await expect(privat).toHaveAttribute("aria-invalid", "true");
+    await expect(privat).toHaveAccessibleDescription("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    await expect(privat).toHaveValue("81,6339");
+    await expect(feldHinweis).toHaveCount(0);
+    await privat.fill("20");
+    await expect(privat).not.toHaveAttribute("aria-invalid", "true");
     // Statt des Prozentsatzes der Betrag (Entwurf R3): Er gilt, wie er eingegeben ist, das Prozentfeld zeigt, was er ergibt
     await karte.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
     await privatBetrag.fill("14,00");
