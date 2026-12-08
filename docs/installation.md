@@ -417,7 +417,7 @@ Läuft Haben auf einem Server im Internet, liegen Rechnungen, Belege und Bankdat
   Für einen großen Umzug (Sicherungen oder Exporte von mehreren hundert MB) setzt du die Grenze vorübergehend höher: Der Import hält die Dateien beim Entpacken im Speicher.
 
 - **Backup auf ein zweites System** (`RESTIC_REPOSITORY`, siehe [Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system)), nicht nur in das Volume auf demselben Server. `AUTH_SECRET`, `ENCRYPTION_KEY` und `RESTIC_PASSWORD` zusätzlich im Passwortmanager ablegen.
-- **Keine `robots.txt` mit `Disallow` anlegen.** Haben hält sich selbst aus Suchmaschinen heraus (`X-Robots-Tag` und `<meta name="robots">`). Eine gesperrte Adresse ruft ein Crawler nicht ab, sieht das `noindex` nie und kann sie trotzdem aufnehmen.
+- **Keine `robots.txt` mit `Disallow` anlegen.** Haben hält sich selbst aus Suchmaschinen heraus. Eine gesperrte Adresse ruft ein Crawler nicht ab, sieht das `noindex` nie und kann sie trotzdem aufnehmen.
 - **Updates bewusst einspielen.** Ein `pull` holt mit `latest` jede neue Version; mach vorher ein Backup, siehe [Updates](installation-backup.md#updates).
 
 ## Mehrere Instanzen

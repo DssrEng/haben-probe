@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ROBOTS_TAG } from "../security-headers.ts";
 import robots from "./robots.ts";
@@ -27,5 +28,17 @@ describe("Nitro-Plugin robots", () => {
       },
     });
     expect(() => registrieren()(antwort)).not.toThrow();
+  });
+});
+
+describe("Einbindung des noindex (#2559)", () => {
+  it("vite.config.ts registriert das Nitro-Plugin robots.ts", () => {
+    expect(readFileSync(new URL("../../../vite.config.ts", import.meta.url), "utf8")).toContain("./src/server/plugins/robots.ts");
+  });
+
+  it("der Seitenkopf der Wurzel enthält meta robots noindex", async () => {
+    const { Route } = await import("../../routes/__root.tsx");
+    const head = (Route.options.head as unknown as () => { meta: Record<string, string>[] })();
+    expect(head.meta).toContainEqual({ name: "robots", content: "noindex" });
   });
 });
