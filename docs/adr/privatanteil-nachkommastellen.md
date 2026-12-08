@@ -1,23 +1,26 @@
 ---
 title: "Entscheidung: Privatanteil mit zwei Nachkommastellen"
 description: >-
-  Entscheidung zu #2623: Der Privatanteil ist 0,01 bis 99,99 % mit höchstens zwei Nachkommastellen. Haben rundet einen
-  eingetippten Satz nicht selbst, der Rückrechner findet den Satz aus den Beträgen, und mehr Stellen melden das Ergebnis.
+  Entscheidung zu #2623: Der Privatanteil ist am Beleg 0,01 bis 99,99 %, in den Firmendaten 0 bis 100 %, jeweils mit
+  höchstens zwei Nachkommastellen. Haben rundet einen eingetippten Satz nicht selbst, der Rückrechner findet den Satz aus
+  den Beträgen, und mehr Stellen halten das Speichern an.
 ---
 
 # Entscheidung: Privatanteil mit zwei Nachkommastellen
 
 **Status:** umgesetzt in [#2723](https://github.com/Speicherstadt/haben/pull/2723), Entscheidung der Maintainer vom 08.12.2026.
-**Bezug:** [Rundung des Privatanteils](privatanteil-rundung.md), [Belege: Privatanteil](../belege.md#privatanteil), [Privatanteile in den Firmendaten](../einrichtung.md#privatanteile), [#2623](https://github.com/Speicherstadt/haben/issues/2623).
+**Bezug:** [Rundung des Privatanteils](privatanteil-rundung.md), [Position gehört zu einer Position](positionen-parent-id.md), [Belege: Privatanteil](../belege.md#privatanteil), [Privatanteile in den Firmendaten](../einrichtung.md#privatanteile), [#2623](https://github.com/Speicherstadt/haben/issues/2623).
 
-**Anlass:** Der Privatanteil eines Belegs ließ sich nur in ganzen Prozent erfassen. Wer beruflich und privat nach Köpfen oder nach Tagen teilt, kommt auf Brüche, etwa 81,63 % privat; mit 82 % verschiebt sich die Entnahme um Cents, und der Rückrechner fand den gespeicherten Satz nicht wieder. Für die private Nutzung verlangt UStAE 15.2c Abs. 2 nur eine sachgerechte Schätzung und nennt keine Regel für den Satz oder seine Rundung.
+**Anlass:** Der Privatanteil eines Belegs ließ sich nur in ganzen Prozent erfassen. Wer beruflich und privat nach Köpfen oder nach Tagen teilt, kommt auf Brüche, etwa 81,63 % privat; mit 82 % verschiebt sich die Entnahme um Cents, und der Rückrechner fand den gespeicherten Satz nicht wieder. Für die private Nutzung verlangt UStAE 15.2c Abs. 2 eine sachgerechte, überprüfbare Schätzung und nennt keine Regel für den Satz oder seine Rundung.
 
 **Entscheidung:**
 
-- Der Satz reicht von 0,01 bis 99,99 % und hat höchstens zwei Nachkommastellen; das ist eine Festlegung von Haben. Am Beleg und in den Firmendaten gilt derselbe Bereich, in den Firmendaten einschließlich 100 %.
-- Haben rundet einen eingetippten Satz nicht selbst. Wer mehr Stellen eingibt, sieht am Feld das Ergebnis, etwa „Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.“, und die Eingabe bleibt stehen. Für den Weg über die API gilt dasselbe: Eine Vorgabe mit mehr als zwei Nachkommastellen lehnt die Prüfung ab — 81,639 wird nicht zu 81,64 —, statt sie still zu runden.
-- Der Rückrechner (`privatanteilInProzent`) sucht erst ganze Prozent und danach Hundertstel: Er rechnet den Quotienten in Basispunkten, prüft ihn samt seinen Nachbarn ±3 gegen Netto und Steuer der Entnahme und gibt den Satz zurück, der nach B2 genau die gespeicherten Beträge ergibt. Die Rückrechnung ist damit die Umkehrung der Buchung und keine Schätzung: Wo kein Satz genau diese Beträge ergibt, bleibt es beim Betrag. Ergeben zwei Sätze dieselben Beträge — 1,00 € netto zu 0 % mit 0,82 € privat bei 82 % wie bei 81,63 % —, gewinnt die einfachere Stufe: erst ganze Prozent, dann Hundertstel, innerhalb einer Stufe zuerst der gerundete Wert und dann der kleinere Nachbar. Es gilt also 82 %, nicht 81,63 %.
+- Der Satz hat höchstens zwei Nachkommastellen; das ist eine Festlegung von Haben. Seine Grenzen sind nicht überall dieselben: Am Beleg reicht er von 0,01 bis 99,99 %, weil 0 % keine Unterzeile wäre und 100 % die Kategorie Privatentnahme ist. In den Firmendaten reicht er von 0 bis 100 %, weil eine Vorgabe von 0 % und von 100 % zulässig ist (`prozentZweiStellen` prüft `.min(0).max(100)`, ein leeres Feld wird 0).
+- Haben rundet einen eingetippten Satz nicht selbst. Wer mehr Stellen eingibt, sieht am Feld das Ergebnis, etwa „Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.“, und die Eingabe bleibt stehen; gespeichert wird erst, wenn der Satz höchstens zwei Nachkommastellen hat. Für den Weg über die API gilt dasselbe: Eine Vorgabe mit mehr als zwei Nachkommastellen lehnt die Prüfung ab — 81,639 wird nicht zu 81,64 —, statt sie still zu runden.
+- Der Rückrechner (`privatanteilInProzent`) sucht erst ganze Prozent und danach Hundertstel. In der Stufe der ganzen Prozent prüft er den gerundeten Quotienten und seine Nachbarn ±2, in der Stufe der Hundertstel den Quotienten in Basispunkten und ±3 darum (`privatanteile.ts`). Der Quotient kann um einen Punkt danebenliegen, weil Brutto und Steuer der Entnahme schon gerundet sind: 58 Cent plus 11 Cent Steuer zu 40 % ergeben 24 plus 4 Cent, der Quotient also 41 %. Zurück kommt der Satz, der nach B2 genau die gespeicherten Beträge ergibt. Die Rückrechnung ist damit die Umkehrung der Buchung und keine Schätzung: Wo kein Satz genau diese Beträge ergibt, bleibt es beim Betrag. Ergeben zwei Sätze dieselben Beträge — 1,00 € netto zu 0 % mit 0,82 € privat bei 82 % wie bei 81,63 % —, gewinnt die einfachere Stufe: erst ganze Prozent, dann Hundertstel, innerhalb einer Stufe zuerst der gerundete Wert und dann der kleinere Nachbar. Es gilt also 82 %, nicht 81,63 %.
 - Gerundet wird weiter in einem Schritt: der Satz als Zahl, die Beträge nach B2 ([Rundung des Privatanteils](privatanteil-rundung.md)). An der Rundung der Beträge ändert diese Entscheidung nichts.
+
+**Ablösung eines früheren Beschlusses:** [Position gehört zu einer Position](positionen-parent-id.md) hat für den Privatanteil festgelegt: „**Ein Verweis, kein Prozentsatz.** … Ein gespeicherter Prozentsatz stünde neben dem Betrag und könnte um einen Cent von ihm abweichen.“ Für den Privatanteil ist dieser Beschluss mit dieser Entscheidung überholt. Der Grund, aus dem er ihn fasste, ist gemessen entfallen: Beim Speichern wanderte der Satz (81,63 % wurden 81,62 %), weil Haben ihn neu aus den Beträgen rechnete; seit #2723 wird der Satz aus dem Feld übernommen und nicht mehr gerechnet. Der Betrag bleibt die Quelle — die Entnahme folgt aus der Buchung, der Satz steht daneben und ändert sie nicht. In der Gegenrichtung gilt der Beschluss weiter: Wo kein Satz gespeichert ist, rechnet die Ansicht ihn aus dem Betrag.
 
 **Folgen:**
 
@@ -27,10 +30,10 @@ description: >-
 - Die Firmendaten ändern ihr Exportformat nicht (`SETTINGS_EXPORT_VERSION` bleibt 18): Ein ganzzahliger Satz bleibt, wie er ist.
 - Ein Rückschritt auf ein älteres Image scheitert an einer Vorgabe wie 81,63 %, weil dessen Prüfung ganze Prozent verlangt.
 
-**Was die Quellen nicht hergeben:** UStAE 15.2c Abs. 2 verlangt für die private Nutzung eine sachgerechte Schätzung, aber keine Regel für den Satz und keine Rundung. UStAE 15.17 Abs. 3 Satz 6 (zwei Nachkommastellen) gilt für die Vorsteueraufteilung nach § 15 Abs. 4 UStG bei teils steuerfreien Umsätzen und wird hier nicht herangezogen. Zwei Nachkommastellen und die Wahl des nächstliegenden Satzes in Hundertsteln sind deshalb eine Festlegung von Haben.
+**Was die Quellen hergeben und was nicht:** UStAE 15.2c Abs. 2 lässt den Nutzungsanteil im Wege einer sachgerechten und vom Finanzamt überprüfbaren Schätzung ermitteln und rechnet in seinen Beispielen mit zwei Nachkommastellen (15,25 %, 3,33 %), ohne eine Rundungsregel zu geben; die Beispiele tragen die zwei Stellen, verlangt sind sie nicht. UStAE 15.17 Abs. 3a Satz 6 verlangt für den Gesamtumsatzschlüssel dagegen „volle Prozentpunkte“ und gilt für die Vorsteueraufteilung nach § 15 Abs. 4 UStG bei teils steuerfreien Umsätzen; er wird hier nicht herangezogen und taugt nicht als Beleg. Zwei Nachkommastellen und die Wahl des nächstliegenden Satzes in Hundertsteln sind deshalb eine Festlegung von Haben.
 
 **Quellen:**
 
 - [§ 15 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)
-- [UStAE beim BMF](https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html): 15.2c Abs. 2
+- [UStAE beim BMF](https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html): 15.2c Abs. 2, 15.17 Abs. 3a
 - [#2623](https://github.com/Speicherstadt/haben/issues/2623), [#2723](https://github.com/Speicherstadt/haben/pull/2723)

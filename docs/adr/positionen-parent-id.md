@@ -14,7 +14,7 @@ description: >-
 
 **Entscheidung:**
 
-- **Ein Verweis, kein Prozentsatz.** `document_splits.parent_id` zeigt auf die Position, zu der der Anteil gehört. Maßgeblich bleibt der gespeicherte Betrag, gebucht wird wie bisher. Den Prozentsatz soll die Ansicht rechnen (Anteil / (Position + Anteil)). Ein gespeicherter Prozentsatz stünde neben dem Betrag und könnte um einen Cent von ihm abweichen.
+- **Ein Verweis, kein Prozentsatz.** `document_splits.parent_id` zeigt auf die Position, zu der der Anteil gehört. Maßgeblich bleibt der gespeicherte Betrag, gebucht wird wie bisher. Den Prozentsatz soll die Ansicht rechnen (Anteil / (Position + Anteil)). Ein gespeicherter Prozentsatz stünde neben dem Betrag und könnte um einen Cent von ihm abweichen. Seit #2723 trägt die Entnahme ihren Satz in `document_splits.private_rate`; warum das den Einwand von damals nicht mehr trifft, steht in [Privatanteil mit zwei Nachkommastellen](privatanteil-nachkommastellen.md).
 - **Allgemeiner Name.** Die Spalte heißt `parent_id`, nicht nach dem Privatanteil, und englisch wie die übrigen Bezeichner. Eine versiegelte Spalte lässt sich nicht umbenennen. Gehört später eine andere Position zu einer Position, etwa ein Rabatt, lockert eine neue Migration CHECK und Trigger, und Name und Siegel bleiben.
 - **Regeln in der Datenbank:**
   - Der Fremdschlüssel sichert, dass die Position existiert.

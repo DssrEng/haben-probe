@@ -364,6 +364,7 @@ Hintergrund: [Journal als Quelle](adr/journal-als-quelle.md), [nur noch das Jour
 
 - Jeder neue und offene Beleg trägt Kategorie, eigenes Konto und Privatanteil nur in seinen Positionen (`document_splits`), ein Privatanteil ist eine Position `privatentnahme`; die Beträge je Satz in `document_amounts` folgen daraus.
 - Festgeschriebene Belege ohne Positionen bleiben versiegelt, wie sie sind: `belege/positionen.ts` liest sie als eine Position je Satz, ihr Privatanteil bleibt der Prozentsatz am Beleg; eine View wäre eine zweite Fassung davon in SQL.
+- Eine Entnahme trägt ihren Privatanteil-Satz gespeichert (`document_splits.private_rate`, Basispunkte, ohne Standardwert); die Beträge bleiben die Quelle, der Rückrechner leitet den Satz aus ihnen ab ([Entscheidung: Privatanteil mit zwei Nachkommastellen](adr/privatanteil-nachkommastellen.md), [Rundung des Privatanteils](adr/privatanteil-rundung.md)).
 
 Hintergrund: [Entscheidung: Belege aus Positionen](adr/belege-positionen.md).
 
