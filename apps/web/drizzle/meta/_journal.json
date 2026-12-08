@@ -3162,8 +3162,22 @@
     {
       "idx": 451,
       "version": "7",
-      "when": 1796769949131,
-      "tag": "0451_positionen_allocation",
+      "when": 1796764150186,
+      "tag": "0451_einkommensteuer_ausbauen",
+      "breakpoints": true
+    },
+    {
+      "idx": 452,
+      "version": "7",
+      "when": 1796764166347,
+      "tag": "0452_einkommensteuer_angaben_bereinigen",
+      "breakpoints": true
+    },
+    {
+      "idx": 453,
+      "version": "7",
+      "when": 1796772402979,
+      "tag": "0453_positionen_allocation",
       "breakpoints": true
     }
   ]
