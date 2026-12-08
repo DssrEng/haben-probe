@@ -153,7 +153,7 @@ Wie die Voranmeldung über ERiC ([Abgabe an ELSTER](elster-abgabe.md#direkt-aus-
 
 ### Außerhalb von Haben abgegeben
 
-Hast du die Meldung in Mein ELSTER oder im BZStOnline-Portal abgegeben, etwa weil Haben das Senden sperrt, hältst du das unter **Schon anders abgegeben?** fest. Der Bereich steht offen, solange die Vorprüfung das Senden sperrt, und verschwindet, sobald eine Meldung übermittelt oder vermerkt ist.
+Hast du die Meldung in Mein ELSTER oder im BZStOnline-Portal abgegeben, etwa weil Haben das Senden sperrt, hältst du das unter **Schon anders abgegeben?** fest. Der Bereich steht offen, solange die Vorprüfung das Senden sperrt oder die eigene Hersteller-ID fehlt, und verschwindet, sobald eine Meldung übermittelt oder vermerkt ist.
 
 | Feld | Aus dem Übermittlungsprotokoll |
 | --- | --- |
@@ -172,7 +172,8 @@ Ein Storno oder eine Gutschrift in einem späteren Quartal ist keine Berichtigun
 ### Grenzen
 
 - Keine Dreiecksgeschäfte (Umsatzart D, § 25b UStG): Die Rechnungen von Haben kennen sie nicht.
-- Keine Monatsmeldung (§ 18a Abs. 1 Satz 2 und Abs. 3 UStG). Die vier vorangegangenen Quartale prüft Haben nicht. Im BZStOnline-Portal abgegebene Monatsmeldungen [vermerkst](#außerhalb-von-haben-abgegeben) du je Quartal; eine dort abgegebene Berichtigung lässt sich nicht vermerken.
+- Keine Monatsmeldung (§ 18a Abs. 1 Satz 2 und Abs. 3 UStG). Die vier vorangegangenen Quartale prüft Haben nicht.
+- Eine außerhalb von Haben abgegebene Berichtigung lässt sich nicht [vermerken](#außerhalb-von-haben-abgegeben).
 
 ## Wie die Kennzahlen entstehen
 

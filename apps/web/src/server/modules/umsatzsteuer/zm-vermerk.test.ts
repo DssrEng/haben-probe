@@ -11,6 +11,7 @@ const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%E
 describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung: Abgabe vermerken (Postgres)", () => {
   let zm: typeof import("./zm.ts");
   let vermerk: typeof import("./zm-vermerk.ts");
+  let pruefen: typeof import("./zm-pruefen.ts");
   let invoices: typeof import("../rechnungen/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
   let fristen: typeof import("../finanzamt/fristen.ts");
@@ -26,6 +27,7 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung: Abgabe vermerken (P
     sql = await setupTestDb();
     zm = await import("./zm.ts");
     vermerk = await import("./zm-vermerk.ts");
+    pruefen = await import("./zm-pruefen.ts");
     invoices = await import("../rechnungen/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
     fristen = await import("../finanzamt/fristen.ts");
@@ -138,6 +140,8 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung: Abgabe vermerken (P
       // Eine spätere Rechnung mit Datum im Quartal: Berichtigung nur mit der geänderten Zeile, wie nach einer Übermittlung
       await rechnung("2026-09-20", 25_000, "reverse_charge", "FR12345678901");
       expect((await zm.zmOverview(q3)).naechste).toEqual({ berichtigt: true, zeilen: [{ ustId: "FR12345678901", art: "S", betrag: 75_000 }] });
+      // Der Jahres-Abgleich mit dem Journal sieht das vermerkte Quartal wie ein gesendetes: gemeldet 1.500 €, Kz 21 jetzt 1.750 €
+      expect(await pruefen.zmAbweichungenImJahr(2026)).toEqual([{ period: q3, art: "S", gemeldet: 1_500, journal: 1_750 }]);
       const berichtigt = await senden();
       expect(berichtigt.ok, berichtigt.message).toBe(true);
       expect((await zm.zmOverview(q3)).naechste.zeilen).toEqual([]);
