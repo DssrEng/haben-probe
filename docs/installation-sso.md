@@ -21,7 +21,7 @@ So richtest du den SSO-Modus ein:
 
 1. **Anbieter:** einen vertraulichen Client und die beiden Gruppen anlegen ([Authelia](#authelia-konfigurieren), [andere Anbieter](#scopes-und-andere-anbieter)).
 2. **Haben:** `OIDC_ONLY=true` und die `OIDC_*`-Werte setzen ([Haben konfigurieren](#haben-konfigurieren)).
-3. **Anmelden:** Eine neue Instanz richtet die erste Anmeldung eines Inhabers ein ([Einrichten und anmelden](#einrichten-und-anmelden)); eine bestehende ordnest du vorher zu ([Bestehende Instanz umstellen](#bestehende-instanz-umstellen)).
+3. **Anmelden:** Eine neue Instanz richtet die erste Anmeldung eines Inhabers ein ([Einrichten und anmelden](#einrichten-und-anmelden)); bei einer bestehenden ordnest du vorher die Konten zu, die weiterverwendet werden sollen ([Bestehende Instanz umstellen](#bestehende-instanz-umstellen)).
 
 ## Haben konfigurieren
 
@@ -68,7 +68,7 @@ Verbindung zum Anbieter:
 
 - `OIDC_SCOPES` legt durch Leerzeichen getrennte Scopes genau fest und muss `openid` enthalten. Ohne Angabe fragt Haben `openid profile email` an und ergänzt `groups` nur, wenn Discovery diesen Scope ausdrücklich unterstützt.
 - Gruppen werden bevorzugt aus UserInfo gelesen, sonst aus dem geprüften ID-Token.
-- Die E-Mail muss die Form `name@domain` haben. Konten werden niemals über gleiche E-Mail-Adressen verbunden.
+- Die E-Mail muss die Form `name@domain` haben.
 
 Alle Anbieter verwenden einen vertraulichen Client, Code-Flow, PKCE S256, `client_secret_basic` und die exakte Haben-Callback-Adresse.
 
@@ -77,14 +77,14 @@ Alle Anbieter verwenden einen vertraulichen Client, Code-Flow, PKCE S256, `clien
 | Pocket ID | Beide Benutzergruppen zuordnen, Scopes `openid profile email groups`, Claim `groups`. [Clientbeispiele](https://pocket-id.org/docs/client-examples) |
 | Authentik | Asymmetrischen **Signing Key** auswählen, etwa RS256. Ohne Key verwendet Authentik HS256; das unterstützt Haben nicht. Scope-Mapping muss `groups` als Array liefern. Issuer exakt aus Discovery übernehmen, typischerweise `https://auth.example.de/application/o/haben/` einschließlich Schrägstrich. [Providerdoku](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) |
 | Keycloak | Issuer `https://auth.example.de/realms/<realm>`, Client-Authentifizierung, Standard Flow und PKCE S256. `OIDC_SCOPES=openid profile email` und Group-Membership-Mapper mit Claim `groups` in UserInfo oder ID-Token. Bei **Full group path** Werte wie `/haben-inhaber` konfigurieren. [Client Scopes und Mapper](https://www.keycloak.org/docs/latest/server_admin/#_client_scopes) |
+| Entra ID | Optionalen Claim `email` einrichten. Konten mit mehr als 200 Gruppen gehen nicht (dann fehlt `groups` im Token). |
 
 ??? info "Nicht unterstützt"
 
     - reines OAuth 2.0 ohne OIDC-Discovery und SAML,
     - Clients ohne Secret oder mit anderer Authentifizierung als `client_secret_basic`,
     - signierte UserInfo-Antworten (`application/jwt`),
-    - Gruppen in anderer Form als einem Array aus Zeichenketten auf oberster Ebene: Verschachtelte Claims wie `realm_access.roles` und die Rollen-Claims von Zitadel brauchen einen Mapper oder eine Action, die einen flachen Claim liefert,
-    - bei Entra ID Konten mit mehr als 200 Gruppen (dann fehlt `groups` im Token). Für Entra ID außerdem den optionalen Claim `email` einrichten.
+    - Gruppen in anderer Form als einem Array aus Zeichenketten auf oberster Ebene: Verschachtelte Claims wie `realm_access.roles` und die Rollen-Claims von Zitadel brauchen einen Mapper oder eine Action, die einen flachen Claim liefert.
 
 > [!TIP]
 > Scheitert eine Anmeldung, steht die Ursache mit dem Präfix `SSO:` oder `Better Auth:` im Server-Log, etwa `SSO: Token-Endpunkt antwortete 401, invalid_client`, ohne Codes, Tokens oder Claims.
@@ -143,7 +143,7 @@ users:
 
 - **Clientsecret:** in Haben das **ursprüngliche Clientsecret**, in Authelia dessen **Hash** (`authelia crypto hash generate pbkdf2`, das Secret interaktiv eingeben).
 - **UserInfo:** Authelia liefert Gruppen und E-Mail über den UserInfo-Endpunkt, nicht im ID-Token ([Authelia: Claims](https://www.authelia.com/integration/openid-connect/openid-connect-1.0-claims/)); Haben fragt ihn nach jedem geprüften ID-Token ab und verlangt dort dasselbe Subject.
-- **E-Mail:** Eine Adresse der Form `name@domain` ist erforderlich; der Bestätigungsclaim vergibt keine Rechte.
+- **E-Mail:** Der Bestätigungsclaim vergibt keine Rechte.
 - **Änderungen** an LDAP oder Benutzerdatei müssen Authelia erreichen (bei der Datei `watch: true` oder Neustart).
 
 Siehe auch [Authelia: OIDC-Clients](https://www.authelia.com/configuration/identity-providers/openid-connect/clients/).
@@ -185,7 +185,7 @@ Das heißt auch:
 ## Bestehende Instanz umstellen
 
 > [!WARNING]
-> Beim Wechsel einer bestehenden Instanz erhält die erste erfolgreiche Inhaber-Anmeldung sofort Zugriff auf die vorhandenen Daten. Kontrolliere Client, Issuer und Gruppen vor dem Umstellen.
+> Beim Wechsel einer bestehenden Instanz in den SSO-Modus oder zu einem anderen Issuer (etwa nach einem Domainwechsel) erhält die erste erfolgreiche Inhaber-Anmeldung sofort Zugriff auf die vorhandenen Daten. Kontrolliere Client, Issuer und Gruppen vor dem Umstellen.
 
 - Gespeicherte lokale Zugangsdaten bleiben beim Wechsel erhalten, alle Sitzungen der bisherigen Betriebsart werden ungültig.
 - Haben führt Konten **nicht** anhand gleicher E-Mail-Adressen zusammen: Meldet sich jemand mit der E-Mail eines bestehenden, nicht zugeordneten Kontos an, lehnt Haben ab und verweist auf die Übernahme durch den Betreiber.
@@ -230,7 +230,7 @@ Die bisherige Identität dieses Issuers wird entfernt, ihre Sitzungen und die be
 API/MCP-Tokens und das Kalender-Abo hängen an einem verantwortlichen Inhaber.
 
 - **Deaktiviert:** Verliert er bei einer Anmeldung die Inhaberrolle, deaktiviert Haben seine Tokens.
-- **Unbestätigt:** **Ohne erneute Anmeldung erkennt Haben einen Gruppenentzug nicht. Deshalb gilt ein Token höchstens 30 Tage nach der letzten bestätigten Anmeldung seines Verantwortlichen;** danach steht es auf „unbestätigt“, bis er sich wieder anmeldet. Dasselbe gilt nach einem Moduswechsel für Tokens eines Kontos ohne Identität in der neuen Betriebsart.
+- **Unbestätigt:** Ohne erneute Anmeldung erkennt Haben einen Gruppenentzug nicht. Deshalb gilt ein Token **höchstens 30 Tage** nach der letzten bestätigten Anmeldung seines Verantwortlichen; danach steht es auf „unbestätigt“, bis er sich wieder anmeldet. Dasselbe gilt nach einem Moduswechsel für Tokens eines Kontos ohne Identität in der neuen Betriebsart.
 - **Reaktivieren:** Ein anderer berechtigter Inhaber kann deaktivierte oder unbestätigte Tokens **übernehmen und reaktivieren**; das bisherige Geheimnis bzw. der Kalender-Link bleibt dann gültig. Gibt es keinen anderen bestätigten Inhaber, darf der Verantwortliche seine eigenen reaktivieren.
 - Rückkehr in die Gruppe reaktiviert nichts automatisch, widerrufene oder abgelaufene Tokens bleiben unbrauchbar.
 
@@ -246,12 +246,12 @@ docker compose run --rm --no-deps --entrypoint bun app apps/web/src/server/db/lo
 docker compose run --rm --no-deps -T --entrypoint bun app apps/web/src/server/db/local-owner.ts --konto <Konto-ID> --uebernehmen --passwort-stdin < /geschuetzt/passwort
 ```
 
-Danach `OIDC_ONLY=false` setzen und neu starten. Bis zum Moduswechsel bleibt lokale Anmeldung gesperrt; eine öffentliche Notanmeldung gibt es nicht.
-
 - **Passwort:** Die nur für dich lesbare Eingabedatei enthält ein Passwort mit mindestens 12 Zeichen. Kein Passwort in Kommandozeilenargumente, Shell-Historie oder Logs schreiben.
 - **Vorhandener Zugang:** Sind Passwort oder Passkey vorhanden, reicht `--uebernehmen` ohne Passworteingabe; ein übergebenes Passwort ersetzt ein vorhandenes und schaltet **Nur mit Passkey anmelden** ab ([Kein Passkey geht mehr](installation-probleme.md#kein-passkey-geht-mehr)).
 - **Grenzen:** Konten der Steuerberatung werden nicht zum Inhaber. Ein anderer vorhandener lokaler Inhaber wird nicht ersetzt.
 - **Was bleibt:** Das Werkzeug erhält Konto-ID, SSO-Zuordnungen und Buchhaltungsdaten, protokolliert die Vorbereitung und entwertet Sitzungen.
+
+Danach `OIDC_ONLY=false` setzen und neu starten. Bis zum Moduswechsel bleibt lokale Anmeldung gesperrt; eine öffentliche Notanmeldung gibt es nicht.
 
 Andere Plattformen:
 
@@ -266,7 +266,7 @@ Der Rückweg braucht nur `DATABASE_URL`, nicht den Anmeldedienst.
 
 - Das Subject muss belegbar zum Haben-Client gehören, etwa aus `authelia storage user identifiers export --config /config/configuration.yml`. Bei Keycloak ist es ohne eigenen Mapper die ID des Benutzers in der Admin-Konsole.
 - Bei paarweisen Subjects den zum Client beziehungsweise Sector passenden Eintrag verwenden; E-Mail und Benutzername sind kein Ersatz für `sub`.
-- Eine bereits gespeicherte exakte Kombination aus Issuer und Subject meldet weiterhin dasselbe Konto an. Eine erneute Übernahme derselben Zuordnung wird als bereits vorhanden abgewiesen, ein neues Subject braucht `--ersetzen`.
+- Eine erneute Übernahme derselben Zuordnung wird als bereits vorhanden abgewiesen, ein neues Subject braucht `--ersetzen`.
 - Ein anderer Issuer, etwa nach einem Domainwechsel, benötigt neue ausdrückliche Zuordnungen je Konto.
 
 **Gespeichert** werden Name und E-Mail beim ersten Login, Issuer und Subject, zuletzt bestätigte Rolle und Prüfzeitpunkt sowie IP und User-Agent der Sitzung. Vollständige Claims und Provider-Tokens werden nicht dauerhaft gespeichert.
