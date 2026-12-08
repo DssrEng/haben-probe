@@ -1,5 +1,5 @@
 import { waehleKategorie } from "./kategorie.ts";
-import { pruefsumme, type Sollbestand } from "@firsttris/gobd-kern/sperren";
+import { pruefsumme, type Sollbestand } from "@speicherstadt/gobd-kern/sperren";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { zipSync } from "fflate";
@@ -24,6 +24,7 @@ import {
   lieferantWaehlen,
 } from "./einrichtung.ts";
 import { receiptJpeg } from "./belegbild.ts";
+import { nettoEintragen } from "./beleg-positionen.ts";
 
 /**
  * Ein Durchlauf wie im echten Betrieb, in einer leeren Datenbank: Konto einrichten, Kunden anlegen,
@@ -348,7 +349,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await page.getByLabel("Beschreibung Position 1").fill("Konzept zur Prüfung");
   await page.getByLabel("Menge Position 1").fill("2");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("300");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
 
   let download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Speichern und als PDF" }).click();
@@ -441,6 +442,30 @@ test("Mahnung: Entwurf als PDF vor der Hauptaktion im Seitenkopf (DESIGN.md, Rei
   await knoepfe.first().focus();
   await page.keyboard.press("Tab");
   await expect(knoepfe.last()).toBeFocused();
+});
+
+// #2465: Eine Nummer mit 36 Zeichen bricht in der Spalte des Mahnwesens um. Hier statt in seiten.spec.ts: Nach „ablauf“
+// ist keine Rechnung mehr überfällig. Die Nummer wird nur im Browser eingesetzt
+test("Mahnwesen: Eine Nummer mit 36 Zeichen bricht in ihrer Spalte um (#2465)", async () => {
+  const vorher = page.viewportSize();
+  try {
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await go("/rechnungen/mahnwesen");
+      const nummer = page.locator(".table-row:not(.head) > .mono").first();
+      await expect(nummer, "eine überfällige Rechnung").toBeVisible();
+      const ueberlauf = await nummer.evaluate((zelle: HTMLElement) => {
+        (zelle.querySelector("a") ?? zelle).textContent = "RE2026120000000000000000000000000007";
+        return zelle.scrollWidth - zelle.clientWidth;
+      });
+      expect(ueberlauf, `Mahnwesen bei ${viewport.width} px: Die Nummer läuft nicht aus ihrer Spalte`).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    if (vorher) await page.setViewportSize(vorher);
+  }
 });
 
 // Die Aktionsleiste gibt es nur im Rechnungs- und Angebotseditor (#396); der Mahnungseditor hat keine und behält seine
@@ -624,7 +649,7 @@ test("Beleg hochladen und buchen", async ({ browser }) => {
   await page.getByLabel("Rechnungsnummer").fill("MF-0815");
   await page.getByLabel("Belegdatum").fill(day(-9));
   await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
-  await page.getByLabel("Netto", { exact: true }).fill("38,57");
+  await nettoEintragen(page, "38,57");
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await faktenZeigen(page, "Betrag");
   await bestaetigen(page, "Buchen");
@@ -852,11 +877,13 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
 });
 
-test("Rechtsform ist nach der ersten Buchung fest", async () => {
+test("Nach der ersten Buchung bleibt nur der Statuswechsel Einzelunternehmen und e.K. möglich", async () => {
   await go("/einstellungen");
   const rechtsform = page.getByRole("form", { name: "Firmendaten" }).getByLabel("Rechtsform");
-  await expect(rechtsform).toBeDisabled();
-  await expect(rechtsform).toHaveAccessibleDescription(/nur vor der ersten Buchung festlegen/);
+  await expect(rechtsform).toBeEnabled();
+  await expect(rechtsform.locator('option[value="ek"]')).toBeEnabled();
+  for (const form of ["gbr", "gmbh", "ug"]) await expect(rechtsform.locator(`option[value="${form}"]`)).toBeDisabled();
+  await expect(rechtsform).toHaveAccessibleDescription(/Nur dieser Statuswechsel/);
 });
 
 test("DATEV-Export: Nummern speichern, Buchungsstapel herunterladen", async () => {

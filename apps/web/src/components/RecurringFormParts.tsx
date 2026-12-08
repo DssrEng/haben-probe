@@ -6,10 +6,13 @@ import {
   type PriceMode,
   RECURRENCE_KEYS,
   RECURRENCES,
+  RECURRING_DATE_MAX,
+  RECURRING_DATE_MIN,
   type Recurrence,
   recurrenceParts,
   servicePeriodModes,
   type ServicePeriodMode,
+  TAX_TREATMENTS,
   type TaxTreatment,
   treatmentNote,
 } from "@haben/core";
@@ -23,6 +26,8 @@ import type { ParsedLine } from "./RecurringLines.tsx";
 
 /* Abschnitte des Formulars für wiederkehrende Rechnungen (RecurringForm.tsx) */
 
+type IntervalChoice = Recurrence | "months" | "years";
+
 type Fehler = (key: string) => string | undefined;
 
 /** Bearbeitbarer Stand des Formulars; Zahlen und Datum ohne Wert als Text */
@@ -35,11 +40,13 @@ export type FormState = {
   intro: string;
   note: string;
   propertyRetention: boolean;
+  groupedNumbering: boolean;
   taxTreatment: TaxTreatment;
   exemptionReason: string;
   taxDetails: OutgoingTaxDetails | null;
   priceMode: PriceMode;
-  recurrence: Recurrence;
+  interval: IntervalChoice;
+  intervalCount: string;
   nextDate: string;
   endDate: string;
   servicePeriod: ServicePeriodMode;
@@ -50,40 +57,85 @@ export type FormState = {
 
 type TeilProps = { v: FormState; set: (patch: Partial<FormState>) => void; error: Fehler };
 
-export function RecurringSchedule({ v, set, error }: TeilProps) {
-  const { weeks } = recurrenceParts(v.recurrence);
+export function RecurringSchedule({ v, set, error, intervalProblem }: TeilProps & { intervalProblem: string | null }) {
+  const custom = v.interval === "months" || v.interval === "years";
+  const preset = custom ? "P1M" : v.interval;
+  const { weeks } = recurrenceParts(preset);
+  const countError = custom ? (error("recurrence") ?? (v.intervalCount ? intervalProblem : null)) : null;
   return (
     <div className="form-section" role="group" aria-labelledby="recurring-dates">
       <h2 id="recurring-dates">Termine</h2>
       <div className="form-row cols-2">
-        <Field label="Nächste Rechnung am" describedBy="next-hint" error={error("nextDate")}>
-          {(control) => <input {...control} type="date" value={v.nextDate} onChange={(e) => set({ nextDate: e.target.value })} required />}
-        </Field>
-        <Field label="Intervall">
+        <Field
+          label="Nächste Rechnung am"
+          error={error("nextDate")}
+          hint={
+            weeks === null
+              ? "Die folgenden Termine orientieren sich an diesem Tag. Fehlt er im Zielmonat, gilt das Monatsende."
+              : `Die folgenden Termine liegen ${7 * weeks} Tage später, am selben Wochentag.`
+          }
+        >
           {(control) => (
-            <select {...control} value={v.recurrence} onChange={(e) => set({ recurrence: e.target.value as Recurrence })}>
-              {RECURRENCE_KEYS.map((key) => (
-                <option key={key} value={key}>
-                  {RECURRENCES[key]}
-                </option>
-              ))}
-            </select>
+            <input
+              {...control}
+              type="date"
+              min={RECURRING_DATE_MIN}
+              max={RECURRING_DATE_MAX}
+              value={v.nextDate}
+              onChange={(e) => set({ nextDate: e.target.value })}
+              required
+            />
           )}
         </Field>
+        <div className="stack">
+          <Field label="Intervall" error={custom ? undefined : error("recurrence")}>
+            {(control) => (
+              <select {...control} value={v.interval} onChange={(e) => set({ interval: e.target.value as IntervalChoice })}>
+                {RECURRENCE_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {RECURRENCES[key]}
+                  </option>
+                ))}
+                <option value="months">Alle X Monate</option>
+                <option value="years">Alle X Jahre</option>
+              </select>
+            )}
+          </Field>
+          {custom && (
+            <Field label={v.interval === "months" ? "Anzahl Monate" : "Anzahl Jahre"} hint={countError ? undefined : "Ganze Zahl ab 1."} error={countError}>
+              {(control) => (
+                <input
+                  {...control}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  step={1}
+                  value={v.intervalCount}
+                  onChange={(e) => set({ intervalCount: e.target.value })}
+                  required
+                />
+              )}
+            </Field>
+          )}
+        </div>
       </div>
-      <p id="next-hint" className="field-hint">
-        {weeks === null
-          ? "Rechnungsdatum. Die folgenden Termine liegen am selben Tag im Monat; der 31. wird zum Monatsende."
-          : `Rechnungsdatum. Die folgenden Termine liegen ${7 * weeks} Tage später, am selben Wochentag.`}
-      </p>
       <div className="form-row cols-2">
         <Field label="Endet nach dem (optional)" error={error("endDate")}>
-          {(control) => <input {...control} type="date" value={v.endDate} onChange={(e) => set({ endDate: e.target.value })} />}
+          {(control) => (
+            <input
+              {...control}
+              type="date"
+              min={RECURRING_DATE_MIN}
+              max={RECURRING_DATE_MAX}
+              value={v.endDate}
+              onChange={(e) => set({ endDate: e.target.value })}
+            />
+          )}
         </Field>
         <Field label="Leistungszeitraum">
           {(control) => (
             <select {...control} value={v.servicePeriod} onChange={(e) => set({ servicePeriod: e.target.value as ServicePeriodMode })}>
-              {Object.entries(servicePeriodModes(v.recurrence)).map(([value, label]) => (
+              {Object.entries(servicePeriodModes(preset)).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -178,11 +230,11 @@ export function RecurringPreview(props: {
   amountLabel: string;
   sum: number;
   parsed: ParsedLine[];
-  special: boolean;
   taxTreatment: TaxTreatment;
   taxNote: string;
 }) {
   const { period, reference } = props;
+  const taxNote = treatmentNote(props.taxTreatment, props.taxNote);
   return (
     <section className="card stack" aria-label="Vorschau">
       <h2>Nächste Rechnung</h2>
@@ -204,9 +256,9 @@ export function RecurringPreview(props: {
             </li>
           ))}
       </ul>
-      {props.special && (
+      {taxNote !== null && (
         <p className="small" style={{ margin: 0 }}>
-          {treatmentNote(props.taxTreatment, props.taxNote)}
+          {taxNote}
         </p>
       )}
     </section>
@@ -268,7 +320,7 @@ export function RecurringTax({ v, set, error, kleinunternehmer }: TeilProps & { 
         onDetailsChange={(taxDetails) => set({ taxDetails })}
         onReasonChange={(exemptionReason) => set({ exemptionReason })}
       />
-      {v.taxTreatment === "regulaer" && (
+      {TAX_TREATMENTS[v.taxTreatment].showsVat && (
         <Field label="Preise">
           {(control) => (
             <select {...control} value={v.priceMode} onChange={(e) => set({ priceMode: e.target.value as PriceMode })}>

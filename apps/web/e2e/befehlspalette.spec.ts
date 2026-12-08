@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { SETTINGS_AREAS } from "../src/lib/settings-areas.ts";
 import { SESSION } from "./daten.ts";
 
 /**
@@ -215,4 +217,148 @@ test("Aktionen öffnen nur ein Formular: Route „neu“, Formular der Liste, Fo
   await expect(page.getByRole("form", { name: "Neuer Eintrag" })).toBeVisible();
 
   expect(dateidialog).toBe(false);
+});
+
+/*
+ * Einstellungen (#2459): Die häufigen Bereiche stehen oben, die seltenen unter „Erweitert“; jeder Bereich bleibt in der Liste
+ * und über die Schnellsuche erreichbar, auch der Tageskurs, der nach Fremdwährung gewandert ist.
+ */
+const BEREICHE = (gruppe: "haeufig" | "erweitert") => SETTINGS_AREAS.filter((a) => a.gruppe === gruppe).map((a) => a.label);
+
+test("Einstellungen: Liste der Bereiche mit „Erweitert“ als eigener Gruppe, in der Reihenfolge der Anzeige (#2459)", async ({ page }) => {
+  await page.goto("/einstellungen", { waitUntil: "networkidle" });
+  const nav = page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
+  const lists = nav.getByRole("list");
+  await expect(lists).toHaveCount(2);
+  await expect(lists.nth(0).getByRole("link").locator(".settings-nav-label")).toHaveText(BEREICHE("haeufig"));
+  // Die Überschrift benennt die zweite Liste und steht vor ihr
+  await expect(nav.getByRole("heading", { name: "Erweitert", level: 2 })).toBeVisible();
+  await expect(nav.getByRole("list", { name: "Erweitert" }).getByRole("link").locator(".settings-nav-label")).toHaveText(BEREICHE("erweitert"));
+  const reihenfolge = await nav.evaluate((el) => [...el.querySelectorAll("h2, a")].map((n) => n.tagName));
+  expect(reihenfolge.indexOf("H2"), "Überschrift steht zwischen den beiden Gruppen").toBe(BEREICHE("haeufig").length);
+  // Jeder Bereich der Liste öffnet seinen Bereich (?bereich=…), die Adressen bleiben
+  for (const { id, label } of SETTINGS_AREAS) {
+    await expect(nav.getByRole("link", { name: new RegExp(`^${label}`) }), label).toHaveAttribute("href", new RegExp(`bereich=${id}$`));
+  }
+});
+
+test("Einstellungen: Jeder Bereich ist über die Schnellsuche als Seite zu finden, auch der Tageskurs unter Fremdwährung (#2459)", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
+  const suchen = async (text: string) => {
+    await page.keyboard.press("Control+k");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("combobox").fill(text);
+    return dialog.getByRole("group", { name: "Seiten" }).getByRole("option");
+  };
+  for (const { id, label } of SETTINGS_AREAS) {
+    const treffer = (await suchen(label))
+      .filter({ has: page.locator(".cmd-option-title", { hasText: new RegExp(`^${label}$`) }) })
+      .filter({ hasText: "Einstellungen" });
+    await expect(treffer.first(), label).toBeVisible();
+    await treffer.first().click();
+    await expect(page).toHaveURL(new RegExp(`/einstellungen\\?bereich=${id}$`));
+    await expect(dialog).toBeHidden();
+  }
+  await page.goto("/", { waitUntil: "networkidle" });
+  const tageskurs = await suchen("Tageskurs");
+  await expect(tageskurs).toHaveCount(1);
+  await expect(tageskurs).toContainText("Fremdwährung");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=waehrung$/);
+  await expect(page.getByRole("checkbox", { name: /^Tageskurs statt/ })).toBeVisible();
+});
+
+// #2453: Übersicht der Tastenkürzel über `?` und über die Suche, mit den Kürzeln der Seite zuerst
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const axe = async (p: Page) =>
+  (await new AxeBuilder({ page: p }).withTags(WCAG).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`);
+
+test("? öffnet die Tastenkürzel außerhalb von Eingabefeldern, Esc schließt, der Fokus kehrt zurück (#2453)", async ({ page }) => {
+  await page.goto("/rechnungen", { waitUntil: "networkidle" });
+  const dialog = page.getByRole("dialog", { name: "Tastenkürzel" });
+  const listSearch = page.getByLabel("Rechnungen durchsuchen");
+  await listSearch.focus();
+  await page.keyboard.press("?");
+  await expect(listSearch).toHaveValue("?");
+  await expect(dialog).toBeHidden();
+
+  await page.goto("/bank", { waitUntil: "networkidle" });
+  const suche = page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("button", { name: "Suche", exact: true });
+  await suche.focus();
+  await page.keyboard.press("?");
+  await expect(dialog).toBeVisible();
+  // Erst die Seite, dann das Globale; die Tasten stehen als Kästchen da. Ein Textfeld mit F, K, U hat die Bank nicht
+  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Bankabgleich", "Global"]);
+  await expect(dialog.getByRole("region", { name: "Bankabgleich" })).toContainText("nächster Umsatz");
+  await expect(dialog.getByRole("region", { name: "Global" }).locator("kbd").filter({ hasText: "?" })).toHaveCount(1);
+  // Ein zweiter Dialog öffnet nicht darüber
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Befehlspalette" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(suche).toBeFocused();
+  // Nach dem Wechsel der Seite ohne Neuladen sind die Kürzel des Bankabgleichs abgemeldet
+  await page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link", { name: "Kontakte", exact: true }).click();
+  await expect(page).toHaveURL(/\/kontakte/);
+  await suche.focus();
+  await page.keyboard.press("?");
+  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Global"]);
+  await page.keyboard.press("Escape");
+});
+
+for (const [modus, handy] of [
+  ["hell", false],
+  ["dunkel", false],
+  ["hell", true],
+  ["dunkel", true],
+] as const) {
+  test(`Die Suche öffnet die Tastenkürzel, ohne Befund von axe (${modus}${handy ? ", Handy" : ""}) (#2453)`, async ({ page }) => {
+    await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
+    if (handy) await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    const suche = page.getByRole("button", { name: "Suche", exact: true });
+    await suche.click();
+    const palette = page.getByRole("dialog", { name: "Befehlspalette" });
+    await palette.getByRole("combobox").fill("tastenkürzel");
+    await palette
+      .getByRole("group", { name: "Aktionen" })
+      .getByRole("option", { name: /Tastenkürzel anzeigen/ })
+      .click();
+    await expect(palette).toBeHidden();
+    const dialog = page.getByRole("dialog", { name: "Tastenkürzel" });
+    await expect(dialog).toBeVisible();
+    // Auf der Übersicht gibt es keine eigenen Kürzel
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText(["Global"]);
+    // Am Handy gibt es keine Seitenleiste, also auch ihr Kürzel nicht
+    await expect(dialog.getByText("Seitenleiste ein- und ausklappen")).toHaveCount(handy ? 0 : 1);
+    const breite = await dialog.evaluate((el) => ({
+      rechts: el.getBoundingClientRect().right,
+      fenster: window.innerWidth,
+      scroll: el.scrollWidth > el.clientWidth,
+    }));
+    expect(breite.rechts).toBeLessThanOrEqual(breite.fenster);
+    expect(breite.scroll).toBe(false);
+    expect(await axe(page)).toEqual([]);
+    await dialog.getByRole("button", { name: "Schließen" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(suche).toBeFocused();
+  });
+}
+
+test("Am Handy mit offenem Menü schließt Esc erst die Tastenkürzel, dann das Menü (#2453)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const menu = page.getByRole("button", { name: "Menü" });
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  // Ein Gerät mit Tastatur in einem schmalen Fenster: ? öffnet die Übersicht über dem Menü
+  await page.keyboard.press("?");
+  const dialog = page.getByRole("dialog", { name: "Tastenkürzel" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
 });

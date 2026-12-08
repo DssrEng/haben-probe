@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { currentDay } from "./daten.ts";
+import { currentDay, UEBERSICHT_TITEL } from "./daten.ts";
 import { einrichten, gehe, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 
 /**
@@ -109,7 +109,7 @@ test("Kleinunternehmer-Ersteinrichtung: Übersicht ohne reguläre UStVA-Aufforde
           localStorage.setItem("haben-modus", value);
           document.documentElement.dataset.mode = value === "dunkel" ? "dark" : "light";
         }, modus);
-        await expect(page.getByRole("heading", { name: "Übersicht", exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: UEBERSICHT_TITEL, level: 1 })).toBeVisible();
         await expect(page.getByRole("link", { name: /^Voranmeldung / })).toHaveCount(0);
         await expect(page.getByText(/^Voranmeldung .* senden$/)).toHaveCount(0);
         await expect(page.getByText(/^USt-Zahllast /)).toHaveCount(0);
@@ -568,7 +568,7 @@ test("Kleinunternehmer: Gründungsdatum speichern und bei 25.000 Euro warnen", a
   await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page, "Testkunde · Regensburg");
   await page.getByLabel("Beschreibung Position 1").fill("Beratung");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("2000");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("2000");
   const frage = page.getByRole("dialog", { name: /möglicher Überschreitung der Umsatzgrenze/ });
   for (const aktion of ["Abbrechen", "Trotzdem festschreiben"]) {
     await page.getByRole("button", { name: "Festschreiben", exact: true }).click();

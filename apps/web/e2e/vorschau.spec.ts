@@ -33,7 +33,7 @@ async function editor(browser: Browser, viewport: { width: number; height: numbe
 async function position(p: Page, beschreibung: string): Promise<void> {
   await p.getByLabel("Beschreibung Position 1").fill(beschreibung);
   await p.getByLabel("Menge Position 1").fill("2");
-  await p.getByLabel(/Einzelpreis Position 1/).fill("10,00");
+  await p.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10,00");
 }
 
 const head = (p: Page) => p.locator(".main > .page-head");
@@ -240,8 +240,10 @@ test("Scrollleiste, die Platz braucht (Windows, Linux): Überblendung reicht bis
   // Playwright blendet Scrollleisten sonst aus; ein eigener Browser, weil sich das je Test nicht umstellen lässt
   const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
   const page = await editor(browser, LAPTOP);
-  await page.addStyleTag({ content: "html::-webkit-scrollbar { width: 15px; background: #ccc; }" });
-  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(LAPTOP.width - 15);
+  // Die Leiste der App selbst braucht Platz (klassische Breite am Fensterrand, styles.css am Anfang); früher
+  // simulierte ::-webkit-scrollbar eine breite, aber Chromium ignoriert die Pseudoelemente, sobald
+  // scrollbar-color oder scrollbar-width nicht mehr auto ist (am Fensterrand färbt :root, innen stellt * dünn)
+  expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBeGreaterThan(0);
   const formular = () => page.locator("#invoice-form").evaluate((form) => form.getBoundingClientRect().width);
   const vorher = await formular();
 

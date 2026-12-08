@@ -1,32 +1,48 @@
-import { continuesQuoteBlock, discountedLineAmount, formatEuro, ITEM_NUMBER_MAX, LINE_DETAIL_MAX, lineSubtotals } from "@haben/core";
-import type { ReactNode } from "react";
-import { articleTexts, emptyLine, type LineState, type PositionsFeld, positionsFehler, positionsSchluessel, sameText } from "../lib/editor-lines.ts";
-import { unitOptions } from "../lib/units.ts";
-import {
-  type Griff,
-  type SortableList as SortableListModel,
-  SortableBlock,
-  SortableList,
-  type SortableListBlock,
-  useSortableList,
-} from "../lib/use-sortable-list.tsx";
-import { ArbeitskostenField, LineArbeitskosten } from "./ArbeitskostenField.tsx";
-import { ArticleCombobox, CatalogCombobox } from "./ArticleCombobox.tsx";
+import { BELEG_PLATZHALTER, continuesQuoteBlock, discountedLineAmount, lineSubtotals } from "@haben/core";
+import { useEffect, useRef, useState } from "react";
+import type { LineState } from "../lib/editor-lines.ts";
+import { CatalogCombobox } from "./ArticleCombobox.tsx";
+import { ArbeitskostenField } from "./ArbeitskostenField.tsx";
+import { AlternativeHinzufuegen, Angebotssumme, PositionHinzufuegen, positionNumbers } from "./AngebotsPositionen.tsx";
 import { Field } from "./Field.tsx";
-import { FormattedTextarea } from "./FormattedTextarea.tsx";
-import { Icon } from "./Icon.tsx";
-import { LineAmount, LineCell } from "./LineCell.tsx";
-import { aloneInBundle, LineHeading, LineHiddenPrice, lineLayoutActions, LineSubtotal } from "./LineLayout.tsx";
-import { LineKind } from "./LineKind.tsx";
-import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
-import { PositionGriff } from "./PositionGriff.tsx";
-import { PositionsMeldungen, zellenAttribute } from "./PositionsFehler.tsx";
+import { EditorLineRow, einzelpreisKopf } from "./InvoiceEditorLineRow.tsx";
+import { aloneInBundle, GroupedNumberingField } from "./LineLayout.tsx";
+import { PositionsZeilen } from "./PositionsZeilen.tsx";
 import { PropertyRetentionField } from "./PropertyRetentionField.tsx";
 import { TextBlockField } from "./TextBlockField.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
-import { BELEG_PLATZHALTER } from "@haben/core";
 
 // Karte „Positionen“: Einleitung, je Zeile eine Position, Gesamtrabatt und Hinweis
+
+export type PositionenBreite = "breit" | "mittel" | "schmal" | "handy";
+
+/** Breitenstufen der Positionskarte nach ihrer eigenen Inhaltsbreite (#358, ohne CSS container-type wegen Chromium-159-Bug #2611) */
+export function positionenBreite(px: number): PositionenBreite {
+  if (px >= 1180) return "breit";
+  if (px <= 520) return "handy";
+  if (px <= 740) return "schmal";
+  return "mittel";
+}
+
+function usePositionenBreite() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [breite, setBreite] = useState<PositionenBreite>("mittel");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const messen = (w: number) => {
+      if (w > 0) setBreite(positionenBreite(w));
+    };
+    messen(el.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) messen(entry.contentRect.width);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, breite };
+}
 
 export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
   const {
@@ -37,27 +53,29 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
     discountIssue,
     discountText,
     editable,
+    groupedNumbering,
     grossPrices,
     insertArticle,
     intro,
     kindIssue,
     lines,
     note,
+    previewGross,
+    previewNet,
     propertyRetention,
     quote,
-    setDirty,
     setDiscountText,
+    setGroupedNumbering,
     setIntro,
-    setLines,
     setNote,
     setArbeitskostenAusweisen,
     setPropertyRetention,
-    special,
     textBlocks,
     touch,
   } = editor;
+  const rahmen = usePositionenBreite();
   return (
-    <section className="card" aria-labelledby="lines-heading">
+    <section className="card positionen-karte-beleg" aria-labelledby="lines-heading">
       <h2 id="lines-heading">Positionen</h2>
       <TextBlockField
         label="Einleitung über den Positionen (optional)"
@@ -68,46 +86,48 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
         blocks={textBlocks}
         contactId={contactId || null}
       />
-      <div className="line-row with-discount head" aria-hidden="true">
-        <div className="num">Menge</div>
-        <div>Einheit</div>
-        <div className="num">Einzelpreis</div>
-        <div className="num">Rabatt</div>
-        <div>USt</div>
-        <div className="num">{amountLabel}</div>
-        <div />
-      </div>
-      <SortierbarePositionen editor={editor} />
-      {kindIssue && (
-        <p className="field-error" role="alert" style={{ margin: 0 }}>
-          {kindIssue}.
-        </p>
-      )}
-      <div className="actions">
-        <button
-          type="button"
-          className="btn btn-dashed"
-          onClick={() => {
-            const last = lines[lines.length - 1];
-            setLines((prev) => [...prev, emptyLine(last?.unit ?? "Std.", special ? 0 : (last?.taxRate ?? 1900))]);
-            setDirty(true);
-          }}
+      <div className="positionen-beleg-rahmen" ref={rahmen.ref} data-breite={rahmen.breite}>
+        {/* Eigener Behälter, damit der stehende Spaltenkopf mit der letzten Position endet (#2644) */}
+        <div className="positionen-liste">
+          <div className="line-row with-discount head" aria-hidden="true">
+            <div className="line-main">Position</div>
+            <div className="line-zahlen">
+              <div className="num">Menge</div>
+              <div>Einheit</div>
+              <div className="num">{einzelpreisKopf(grossPrices)}</div>
+              <div>USt</div>
+              <div className="num">Rabatt</div>
+              <div className="num">{amountLabel}</div>
+              <div />
+            </div>
+          </div>
+          <SortierbarePositionen editor={editor} />
+        </div>
+        {kindIssue && (
+          <p className="field-error" role="alert" style={{ margin: 0 }}>
+            {kindIssue}.
+          </p>
+        )}
+        <div className="actions">
+          <PositionHinzufuegen editor={editor} />
+          {articles.length > 0 && <CatalogCombobox articles={articles} onPick={insertArticle} />}
+        </div>
+        <GroupedNumberingField lines={lines} checked={groupedNumbering} onChange={setGroupedNumbering} />
+        <Field
+          label="Gesamtrabatt (optional)"
+          error={discountIssue}
+          hint={
+            discountIssue
+              ? undefined
+              : `Auf die Summe der Positionen nach ihren Rabatten, je Steuersatz anteilig; ein Betrag gilt ${grossPrices ? "brutto" : "netto"}. Skonto bleibt davon getrennt.`
+          }
         >
-          <Icon name="plus" size={16} /> Position hinzufügen
-        </button>
-        {articles.length > 0 && <CatalogCombobox articles={articles} onPick={insertArticle} />}
+          {(control) => (
+            <input {...control} value={discountText} placeholder="z. B. 5 % oder 100,00" onChange={(e) => touch(setDiscountText)(e.target.value)} />
+          )}
+        </Field>
+        {quote && <Angebotssumme betrag={grossPrices ? previewGross : previewNet} brutto={grossPrices} ohne={lines.some((l) => l.kind !== null)} />}
       </div>
-      <Field
-        label="Gesamtrabatt (optional)"
-        error={discountIssue}
-        hint={
-          discountIssue
-            ? undefined
-            : `Auf die Summe der Positionen nach ihren Rabatten, je Steuersatz anteilig; ein Betrag gilt ${grossPrices ? "brutto" : "netto"}. Skonto bleibt davon getrennt.`
-        }
-      >
-        {(control) => <input {...control} value={discountText} placeholder="z. B. 5 % oder 100,00" onChange={(e) => touch(setDiscountText)(e.target.value)} />}
-      </Field>
       <TextBlockField
         label={quote ? "Hinweis auf dem Angebot (optional)" : "Hinweis auf der Rechnung (optional)"}
         kind="fuss"
@@ -139,243 +159,40 @@ const angebotsBlock = (list: LineState[], i: number) =>
     i,
   );
 
-/** Die Positionen, mit Griff zum Verschieben (useSortableList) */
+/** Die Positionen, mit Griff zum Verschieben; Überschrift und Zwischensumme als eigene Zeilen (PositionsZeilen) */
 function SortierbarePositionen({ editor }: { editor: InvoiceEditorModel }) {
-  const { lines, parsed, quote, setDirty, setLines } = editor;
+  const { groupedNumbering, lines, parsed, quote, setDirty, setLines, updateLine } = editor;
   // Zwischensummen wie auf dem Blatt (#2084); eine unvollständige Position macht ihre Summe unbestimmt (NaN, angezeigt als „–“)
   const subtotals = lineSubtotals(
     parsed,
     (p) => (p.valid ? discountedLineAmount(p) : Number.NaN),
     (p) => !quote || p.kind === null,
+    groupedNumbering,
   );
   const alone = aloneInBundle(parsed);
-  const sortierung = useSortableList({
-    items: lines,
-    keyOf: (line) => line.key,
-    setItems: (update) => {
-      setLines(update);
-      setDirty(true);
-    },
-    continuesBlock: quote ? angebotsBlock : undefined,
-  });
+  const nummern = positionNumbers(lines, quote, groupedNumbering);
   return (
-    <SortableList list={sortierung}>
-      {sortierung.blocks.map((block) => (
-        <SortableBlock key={block.id} list={sortierung} block={block}>
-          {(griff) =>
-            lines
-              .slice(block.start, block.start + block.length)
-              .map((line, i) => (
-                <EditorLineRow
-                  key={line.key}
-                  editor={editor}
-                  line={line}
-                  index={block.start + i}
-                  subtotal={subtotals[block.start + i] ?? null}
-                  alone={alone.has(block.start + i)}
-                  griff={griffFuer(sortierung, block, i === 0 ? griff : null)}
-                />
-              ))
-          }
-        </SortableBlock>
-      ))}
-    </SortableList>
+    <PositionsZeilen
+      lines={lines}
+      setLines={(update) => {
+        setLines(update);
+        setDirty(true);
+      }}
+      nummern={nummern}
+      grouped={groupedNumbering}
+      subtotals={subtotals}
+      continuesLine={quote ? angebotsBlock : undefined}
+      updateHeading={(key, heading) => updateLine(key, { heading })}
+      renderLine={(line, index, griff) => (
+        <EditorLineRow key={line.key} editor={editor} line={line} index={index} nummer={nummern[index]!} alone={alone.has(index)} griff={griff} />
+      )}
+      // Unter der letzten Alternative einer normalen Position (#358)
+      unterBlock={(index) =>
+        quote && lines[index]!.kind === null && <AlternativeHinzufuegen key="alternative" editor={editor} index={index} nummer={nummern[index]!} />
+      }
+    />
   );
-}
-
-/** Griff vorn in der Zeile; ohne, solange es nur einen Block gibt und nichts zu verschieben ist */
-function griffFuer(list: SortableListModel, block: SortableListBlock, griff: Griff | null): ReactNode {
-  return list.blocks.length > 1 ? <PositionGriff list={list} block={block} griff={griff} /> : null;
 }
 
 /** Am Feld selbst, damit Screenreader ihn mit Einleitung und Hinweis vorlesen; die Liste steht unter den Positionen */
 const PLATZHALTER_HINWEIS = "Platzhalter wie {nummer}, {betrag} oder {iban} setzt Haben in der Vorschau und beim Festschreiben ein; Liste unten.";
-
-/** aria-Attribute einer Zelle der Position; rot schon vor der Meldung, sobald die Position verlassen wurde */
-function zellenFehler(editor: InvoiceEditorModel, line: LineState) {
-  const fehler = positionsFehler(line);
-  const meldung = (feld: PositionsFeld) => editor.error(positionsSchluessel(line.key, feld));
-  return { meldung, zelle: (feld: PositionsFeld) => zellenAttribute(meldung, line.key, feld, editor.showError(line.key) && fehler[feld] !== null) };
-}
-
-function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineState; index: number; subtotal: number | null; alone: boolean; griff: ReactNode }) {
-  const { editor, line, index, subtotal, alone, griff } = props;
-  const { amountLabel, markTouched, parsed, quote, special, units, updateLine } = editor;
-  const p = parsed[index]!;
-  const { meldung, zelle } = zellenFehler(editor, line);
-  return (
-    <div className="line-row with-discount">
-      {line.heading !== null && <LineHeading index={index} value={line.heading} onChange={(heading) => updateLine(line.key, { heading })} />}
-      <LineTitle editor={editor} line={line} index={index} beschreibung={zelle("beschreibung")} griff={griff} />
-      <FormattedTextarea
-        className="line-detail"
-        rows={line.detail ? Math.min(6, line.detail.split("\n").length) : 1}
-        placeholder="Text zur Position (optional, mehrzeilig)"
-        aria-label={`Text zu Position ${index + 1} (optional)`}
-        value={line.detail}
-        maxLength={LINE_DETAIL_MAX}
-        onChange={(e) => updateLine(line.key, { detail: e.target.value })}
-      />
-      <LineCell label="Menge">
-        <input
-          className="num"
-          inputMode="decimal"
-          aria-label={`Menge Position ${index + 1}`}
-          value={line.quantity}
-          onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
-          onBlur={() => markTouched(line.key)}
-          {...zelle("menge")}
-        />
-      </LineCell>
-      <LineCell label="Einheit">
-        {/* biome-ignore lint/plugin: Zeile einer Positionstabelle: Spaltenkopf und aria-label benennen die Zelle, ein Feldname je Zelle gäbe jeder Zeile eine Hülle `.field` */}
-        <select aria-label={`Einheit Position ${index + 1}`} value={line.unit} onChange={(e) => updateLine(line.key, { unit: e.target.value })}>
-          {unitOptions(units, line.unit).map((unit) => (
-            <option key={unit}>{unit}</option>
-          ))}
-        </select>
-      </LineCell>
-      <LineCell label="Einzelpreis">
-        <input
-          className="num"
-          inputMode="decimal"
-          aria-label={`Einzelpreis Position ${index + 1} in Euro`}
-          value={line.unitPrice}
-          placeholder="0,00"
-          onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })}
-          onBlur={() => markTouched(line.key)}
-          {...zelle("einzelpreis")}
-        />
-      </LineCell>
-      <LineCell label="Rabatt">
-        <input
-          className="num"
-          value={line.discount}
-          placeholder="–"
-          autoComplete="off"
-          aria-label={`Rabatt Position ${index + 1}, Prozent oder Betrag`}
-          {...zelle("rabatt")}
-          onChange={(e) => updateLine(line.key, { discount: e.target.value })}
-          onBlur={() => markTouched(line.key)}
-        />
-      </LineCell>
-      <LineCell label="USt">
-        {/* biome-ignore lint/plugin: Zeile einer Positionstabelle: Spaltenkopf und aria-label benennen die Zelle, ein Feldname je Zelle gäbe jeder Zeile eine Hülle `.field` */}
-        <select
-          aria-label={`Steuersatz Position ${index + 1}`}
-          value={line.taxRate}
-          disabled={special}
-          onChange={(e) => updateLine(line.key, { taxRate: Number(e.target.value) as 1900 | 700 | 0 })}
-        >
-          <option value={1900}>19 %</option>
-          <option value={700}>7 %</option>
-          <option value={0}>0 %</option>
-        </select>
-      </LineCell>
-      <LineAmount label={amountLabel}>{p.valid ? formatEuro(discountedLineAmount(p)) : "–"}</LineAmount>
-      <LineActions editor={editor} line={line} index={index} p={p} />
-      {line.hidePrice && <LineHiddenPrice quote={quote} alone={alone} />}
-      <PositionsMeldungen meldung={meldung} lineKey={line.key} />
-      {line.subtotalAfter && <LineSubtotal amount={subtotal} />}
-    </div>
-  );
-}
-
-/** Artikelnummer, Beschreibung mit Artikelsuche und im Angebot die Art der Position */
-function LineTitle({
-  editor,
-  line,
-  index,
-  beschreibung,
-  griff,
-}: {
-  editor: InvoiceEditorModel;
-  line: LineState;
-  index: number;
-  beschreibung: ReturnType<typeof zellenAttribute>;
-  griff: ReactNode;
-}) {
-  const { arbeitskostenAusweisen, articles, markTouched, openNewArticle, pickArticle, quote, updateLine } = editor;
-  const selects = [quote && "with-kind", arbeitskostenAusweisen && (quote ? "with-art" : "with-kind"), griff && "with-griff"].filter(Boolean).join(" ");
-  return (
-    <div className={selects ? `line-title ${selects}` : "line-title"}>
-      {griff}
-      <input
-        className="line-item"
-        placeholder="Art.-Nr."
-        aria-label={`Artikelnummer Position ${index + 1} (optional)`}
-        value={line.itemNumber}
-        maxLength={ITEM_NUMBER_MAX}
-        autoComplete="off"
-        onChange={(e) => updateLine(line.key, { itemNumber: e.target.value })}
-      />
-      <ArticleCombobox
-        label={`Beschreibung Position ${index + 1}`}
-        placeholder={`Beschreibung Position ${index + 1}`}
-        value={line.description}
-        articles={articles}
-        invalid={beschreibung["aria-invalid"] === true}
-        describedBy={beschreibung["aria-describedby"]}
-        onInput={(description) => updateLine(line.key, { description })}
-        onPick={(article) => pickArticle(line.key, article)}
-        onCreate={(description) => openNewArticle(line, description)}
-        onBlur={() => markTouched(line.key)}
-      />
-      {arbeitskostenAusweisen && (
-        <LineArbeitskosten index={index} value={line.arbeitskosten} onChange={(arbeitskosten) => updateLine(line.key, { arbeitskosten })} />
-      )}
-      {quote && <LineKind index={index} kind={line.kind} onKind={(value) => updateLine(line.key, { kind: value })} />}
-    </div>
-  );
-}
-
-/**
- * Als Artikel speichern und Entfernen. Steht die Position schon im Katalog, fehlt „Als Artikel speichern“; stimmt sie
- * nicht, meldet der Knopf die Fehler an ihren Feldern. An der einzigen Position fehlt „Entfernen“ (DESIGN.md, Gesperrte
- * Knöpfe)
- */
-function LineActions({ editor, line, index, p }: { editor: InvoiceEditorModel; line: LineState; index: number; p: InvoiceEditorModel["parsed"][number] }) {
-  const { articles, busy, grossPrices, language, lines, pruefePosition, setDirty, setLines, storeAsArticle, updateLine } = editor;
-  // Verglichen mit den Texten, die der Artikel in der Sprache des Belegs einfügt (#2150)
-  const inCatalog = articles.some(
-    (a) =>
-      sameText(articleTexts(a, language).description, p.description) &&
-      sameText(articleTexts(a, language).detail, p.detail) &&
-      a.number === p.itemNumber &&
-      a.unitPrice === p.unitPrice &&
-      a.unit === p.unit &&
-      a.priceIncludesTax === grossPrices,
-  );
-  return (
-    <div className="line-actions">
-      {!inCatalog && (
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon"
-          aria-label={`Position ${index + 1} als Artikel speichern`}
-          disabled={busy}
-          onClick={() => pruefePosition(line.key) && storeAsArticle(p)}
-        >
-          <Icon name="bookmark" size={16} />
-        </button>
-      )}
-      {lines.length > 1 ? (
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon btn-danger"
-          aria-label={`Position ${index + 1} entfernen`}
-          onClick={() => {
-            setLines((prev) => prev.filter((l) => l.key !== line.key));
-            setDirty(true);
-          }}
-        >
-          <Icon name="close" size={16} />
-        </button>
-      ) : (
-        // Leerer Platz statt „Entfernen“, damit „Als Artikel speichern“ an seiner Stelle bleibt
-        <span className="btn-icon" aria-hidden="true" />
-      )}
-      <MoreActionsMenu label={`Gliederung von Position ${index + 1}`} items={lineLayoutActions(line, (patch) => updateLine(line.key, patch))} ghost />
-    </div>
-  );
-}

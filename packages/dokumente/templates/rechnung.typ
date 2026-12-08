@@ -5,6 +5,8 @@
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
 #import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar
 #import "text-bloecke.typ": textbloecke
+#import "angebot-zeile.typ": angebots-zeile
+#import "barrierefreiheit.typ": logo-bild, titel-h1
 // Pflichtangaben einer GmbH oder UG (§ 35a GmbHG); ohne sie bleibt der Fuß wie bisher. Hier ab Werk als Zeile unter den
 // Spalten, mit look.legalPosition „spalte“ als eigene Spalte daneben, je Angabe eine Zeile
 #let legal = d.at("legal", default: none)
@@ -142,10 +144,7 @@
   // look.logoPosition kam nach logoLeft in den Vertrag; „mitte“ steht mittig auf dem Blatt, nicht im Satzspiegel
   let stelle = look.at("logoPosition", default: if look.logoLeft { "links" } else { "rechts" })
   let mitte = 105mm - (25mm + (210mm - 25mm - 20mm) / 2)
-  place(top + if stelle == "links" { left } else if stelle == "mitte" { center } else { right }, dx: if stelle == "mitte" { mitte } else { 0mm }, context {
-    let hoch = image(d.logo, height: look.logoHeight * 1mm)
-    if measure(hoch).width > look.logoWidth * 1mm { image(d.logo, width: look.logoWidth * 1mm) } else { hoch }
-  })
+  place(top + if stelle == "links" { left } else if stelle == "mitte" { center } else { right }, dx: if stelle == "mitte" { mitte } else { 0mm }, logo-bild(d.logo, d.author, look.logoHeight * 1mm, look.logoWidth * 1mm))
 }
 
 // Anschriftfeld 45 mm von oben, 85 × 45 mm ab 20 mm von links (DIN 5008 Form B); der Text steht wie Betreff und Tabelle
@@ -185,7 +184,7 @@
   }
 }
 
-#semibold(text(size: 16pt, d.title))
+#titel-h1(groesse: 16pt, semibold(d.title))
 #if d.reference != none {
   v(-1mm)
   text(fill: muted, d.reference)
@@ -227,23 +226,24 @@
     // Bezeichnung, darunter die mehrzeilige Beschreibung der Position
     let detail = l.at("detail", default: none)
     // Kennzeichen optionaler und alternativer Positionen im Angebot, Positionsrabatt unter dem Text
-    let tag = l.at("tag", default: none)
+    let tag = l.at("kindLabel", default: none)
     let discount = l.at("discount", default: none)
     let desc = if detail == none and tag == none and discount == none { l.description } else {
       let parts = ()
-      if tag != none { parts.push(medium(text(size: 8pt, fill: accent, tag))) }
+      if tag != none { parts.push(medium(text(size: 8pt, fill: muted, tag))) }
       parts.push(if detail == none and tag == none { l.description } else { medium(l.description) })
       if detail != none { parts.push(text(size: 8.5pt, fill: muted, textbloecke(l.detailBlocks, formatted))) }
       if discount != none { parts.push(text(size: 8.5pt, fill: muted, discount)) }
       stack(spacing: 1.4mm, ..parts)
     }
-    let zeile = withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, l.at("itemNumber", default: ""))
+    let zeile = angebots-zeile(l, withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, l.at("itemNumber", default: "")), muted, d.labels.at("notInTotal", default: none), beschreibung: if itemNumbers { 2 } else { 1 }, betrag: if noPrices { none } else { auto })
     // Überschrift als eigene Zeile über die ganze Breite, Zwischensumme als eigene Zeile unter der Beschreibung mit dem
     // Betrag in der letzten Spalte (#2084); ohne die Felder bleibt eine Position eine Zeile
     let n = zeile.len()
     let ueberschrift = l.at("heading", default: none)
     let zwischen = l.at("subtotal", default: none)
-    (if ueberschrift != none { (table.cell(colspan: n, medium(ueberschrift)),) } else { () }) + zeile + (
+    // Mehr Luft darüber und keine Linie darunter: Die Überschrift beginnt ihre Gruppe (#2259)
+    (if ueberschrift != none { (table.cell(colspan: n, stroke: (bottom: none), pad(top: 3mm, medium(ueberschrift))),) } else { () }) + zeile + (
       if zwischen != none { ("", table.cell(colspan: n - 2, medium(zwischen.label)), medium(zwischen.value)) } else { () }
     )
   }).flatten()

@@ -10,9 +10,12 @@ import { PreviewLayout, useDocumentPreview } from "../../../components/DocumentP
 import { IbanCheck } from "../../../components/IbanCheck.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
+import { rolltWaagrecht } from "../../../lib/rollbereich.ts";
 import { FILE_PREVIEW } from "../../../lib/vorschau.ts";
 import { getDocumentDetail } from "../../../server/functions/documents.ts";
 import { ConfirmDialog, INPUT_SELECTOR, isDialogOpen } from "../../../components/ConfirmDialog.tsx";
+import { BELEG_WECHSEL_GRUPPE } from "../../../lib/tastenkuerzel.ts";
+import { useTastenkuerzel } from "../../../lib/use-tastenkuerzel.ts";
 import type { BelegFormApi } from "./-beleg-aktionen.tsx";
 import { DocumentForm } from "./-beleg-formular.tsx";
 import { BelegActionBar, BelegHead, type BelegHeadState } from "./-beleg-head.tsx";
@@ -47,10 +50,10 @@ function DocumentPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || dirty) return;
     const timer = setInterval(() => void router.invalidate(), 2500);
     return () => clearInterval(timer);
-  }, [running, router]);
+  }, [running, dirty, router]);
 
   const leaveTo = (id: string, ziel?: DuplikatZiel) =>
     void (id === "liste" ? navigate({ to: "/belege" }) : navigate({ to: "/belege/$id", params: { id }, search: ziel }));
@@ -83,21 +86,14 @@ function DocumentPage() {
         <p>Der Beleg hat ungespeicherte Änderungen. Beim Wechsel gehen sie verloren.</p>
       </ConfirmDialog>
       <BelegMeldungen data={data} inhaber={inhaber} geprueft={Boolean(geprueft)} />
-      <PreviewLayout
-        preview={preview}
-        file
-        label="Beleg"
-        caption={doc.filename}
-        openHref={doc.mimeType === "application/pdf" ? `/api/beleg/${doc.id}` : undefined}
-        sheet={<BelegVorschau beleg={doc} />}
-      >
+      <PreviewLayout preview={preview} file label="Beleg" caption={doc.filename} sheet={<BelegVorschau beleg={doc} />}>
         <div className="stack">
           {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}
           {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} />}
           {/* key: nach dem Auslesen oder Speichern mit den neuen Werten aufsetzen, mit Millisekunden auch in derselben Sekunde (#1824).
               Kopf und Beleg bleiben stehen, sonst lüde das PDF bei jedem Speichern neu */}
           <DocumentForm key={doc.updatedAt.toISOString()} data={data} inhaber={inhaber} api={api} onDirtyChange={setDirty} onBusyChange={setBusy} />
-          <BelegZahlungen payments={data.payments} rolle={rolle} />
+          <BelegZahlungen documentId={data.document.id} payments={data.payments} rolle={rolle} zahlungVonHand={data.zahlungVonHand} />
           {/* Außerhalb des Formulars: Enter im Feld „Grund“ speichert nicht */}
           {inhaber && <DocumentCancellation data={data} />}
           <BelegVerrechnung documentId={doc.id} supplier={doc.supplierName} readOnly={!inhaber} />
@@ -146,36 +142,24 @@ function BelegMeldungen({ data, inhaber, geprueft }: { data: Detail; inhaber: bo
 /** Tastatur und Wischen wechseln den Beleg; go fragt bei ungespeicherten Änderungen erst nach */
 function useBelegWechsel(navigation: { previousId: string | null; nextId: string | null }, go: (id: string | null) => void) {
   // J/K bzw. Pfeiltasten springen zum nächsten bzw. vorigen Beleg, wie im Bankabgleich
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement;
-      // defaultPrevented: Esc hat schon ein Menü geschlossen (`⋯` im Kopf, Vorschau), das führt nicht zur Liste; im offenen
-      // Menü gehören auch die übrigen Tasten ihm, Pfeil links/rechts wechselt dort nicht den Beleg
-      const inMenu = target.closest('[role="menu"]');
-      if (event.defaultPrevented || inMenu || isDialogOpen() || target.closest(INPUT_SELECTOR) || event.metaKey || event.ctrlKey || event.altKey) return;
-      const id =
-        event.key === "j" || event.key === "ArrowRight"
-          ? navigation.nextId
-          : event.key === "k" || event.key === "ArrowLeft"
-            ? navigation.previousId
-            : event.key === "Escape"
-              ? "liste"
-              : null;
-      if (!id) return;
-      event.preventDefault();
-      go(id);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  // Hat Esc schon ein Menü geschlossen (`⋯` im Kopf, Vorschau), führt es nicht zur Liste, und im offenen Menü oder im
+  // vergrößerten Beleg, der waagrecht rollt, wechselt Pfeil links/rechts nicht den Beleg: Das prüft useTastenkuerzel
+  const goTo = (id: string | null) => (id ? go(id) : false);
+  useTastenkuerzel(BELEG_WECHSEL_GRUPPE, {
+    naechster: () => goTo(navigation.nextId),
+    voriger: () => goTo(navigation.previousId),
+    liste: () => go("liste"),
   });
 
-  // Auf dem Handy: nach links wischen zum nächsten, nach rechts zum vorigen Beleg (nicht in Eingabefeldern, nicht beim Scrollen)
+  // Auf dem Handy: nach links wischen zum nächsten, nach rechts zum vorigen Beleg (nicht in Eingabefeldern, nicht beim
+  // Scrollen und nicht, wo das Wischen selbst rollt: im vergrößerten Beleg)
   useEffect(() => {
     let start: { x: number; y: number } | null = null;
     function onStart(event: TouchEvent) {
       const target = event.target as HTMLElement;
       const touch = event.touches[0];
-      start = event.touches.length === 1 && touch && !isDialogOpen() && !target.closest(INPUT_SELECTOR) ? { x: touch.clientX, y: touch.clientY } : null;
+      const frei = !isDialogOpen() && !target.closest(INPUT_SELECTOR) && !rolltWaagrecht(target);
+      start = event.touches.length === 1 && touch && frei ? { x: touch.clientX, y: touch.clientY } : null;
     }
     function onEnd(event: TouchEvent) {
       const touch = event.changedTouches[0];

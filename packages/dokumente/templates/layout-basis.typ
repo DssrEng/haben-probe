@@ -5,6 +5,8 @@
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
 #import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar
 #import "text-bloecke.typ": textbloecke
+#import "angebot-zeile.typ": angebots-zeile
+#import "barrierefreiheit.typ": logo-bild, titel-h1
 
 #let d = json(bytes(sys.inputs.data))
 #let legal = d.at("legal", default: none)
@@ -151,8 +153,7 @@
   let ecke = if logo-stelle == "links" { left } else if logo-stelle == "mitte" { center } else { right }
   let dx = if logo-stelle == "mitte" { 105mm - (links + (210mm - links - rand) / 2) } else { 0mm }
   place(top + ecke, dx: dx, dy: dy, context {
-    let hoch = image(d.logo, height: look.logoHeight * 1mm)
-    let bild = if measure(hoch).width > look.logoWidth * 1mm { image(d.logo, width: look.logoWidth * 1mm) } else { hoch }
+    let bild = logo-bild(d.logo, d.author, look.logoHeight * 1mm, look.logoWidth * 1mm)
     if unten == none { bild } else { move(dy: unten - measure(bild).height, bild) }
   })
 }
@@ -312,8 +313,8 @@
 }
 
 #let titel(groesse: 16pt, farbe: ink, schnitt: "semibold", bezug-farbe: muted) = {
-  let t = text(size: groesse, fill: farbe, d.title)
-  if schnitt == "semibold" { semibold(t) } else if schnitt == "medium" { medium(t) } else { t }
+  let t = text(fill: farbe, d.title)
+  titel-h1(groesse: groesse, if schnitt == "semibold" { semibold(t) } else if schnitt == "medium" { medium(t) } else { t })
   if d.reference != none {
     v(-1mm)
     text(fill: bezug-farbe, d.reference)
@@ -348,11 +349,13 @@
 }
 
 // Überschrift als eigene Zeile über die ganze Breite, Zwischensumme als eigene Zeile mit dem Betrag in der letzten Spalte
-// (#2084); ohne die Felder bleibt eine Position eine Zeile
+// (#2084); ohne die Felder bleibt eine Position eine Zeile. Über der Überschrift steht mehr Luft und unter ihr keine Linie,
+// damit sie ihre Gruppe beginnt und nicht wie eine weitere Position wirkt (#2259)
+#let ueberschrift-zelle(n, inhalt) = table.cell(colspan: n, stroke: (bottom: none), pad(top: 3mm, inhalt))
 #let gegliedert(l, zeile, n, ueber: medium, summe: medium, vor: ()) = {
   let ueberschrift = l.at("heading", default: none)
   let zwischen = l.at("subtotal", default: none)
-  (if ueberschrift != none { (table.cell(colspan: n, ueber(ueberschrift)),) } else { () }) + zeile + (
+  (if ueberschrift != none { (ueberschrift-zelle(n, ueber(ueberschrift)),) } else { () }) + zeile + (
     if zwischen != none { vor + (table.cell(colspan: n - 1 - vor.len(), summe(zwischen.label)), summe(zwischen.value)) } else { () }
   )
 }
@@ -364,7 +367,6 @@
   stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) },
   fill: none,
   inset: (x: 1.6mm, y: 2.2mm),
-  tag-farbe: accent,
   haengend: auto,
 ) = {
   let spalten = withItem(if noPrices { (auto, 1fr, auto) } else if hideVat { (auto, 1fr, auto, auto, auto) } else { (auto, 1fr, auto, auto, auto, auto) }, auto)
@@ -386,17 +388,17 @@
     ),
     ..d.lines.map(l => {
       let detail = l.at("detail", default: none)
-      let tag = l.at("tag", default: none)
+      let tag = l.at("kindLabel", default: none)
       let discount = l.at("discount", default: none)
       let desc = if detail == none and tag == none and discount == none { l.description } else {
         let parts = ()
-        if tag != none { parts.push(medium(text(size: 8pt, fill: tag-farbe, tag))) }
+        if tag != none { parts.push(medium(text(size: 8pt, fill: muted, tag))) }
         parts.push(if detail == none and tag == none { l.description } else { medium(l.description) })
         if detail != none { parts.push(text(size: 0.9em, fill: muted, textbloecke(l.detailBlocks, formatted))) }
         if discount != none { parts.push(text(size: 0.9em, fill: muted, discount)) }
         stack(spacing: 1.4mm, ..parts)
       }
-      let zeile = withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, l.at("itemNumber", default: ""))
+      let zeile = angebots-zeile(l, withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, l.at("itemNumber", default: "")), muted, d.labels.at("notInTotal", default: none), beschreibung: if itemNumbers { 2 } else { 1 }, betrag: if noPrices { none } else { auto })
       // Die Zwischensumme beginnt unter der Beschreibung, die Spalte Pos. bleibt frei
       gegliedert(l, zeile, spalten.len(), vor: ("",))
     }).flatten()

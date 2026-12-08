@@ -11,7 +11,7 @@ import {
 import { createServerFn } from "@tanstack/react-start";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
-import { ausbuchbarerRest, invoicePaymentList, listAccounts, listWriteOffs } from "../modules/bank/index.ts";
+import { ausbuchbarerRest, invoicePaymentList, listAccounts, listWriteOffs, zahlungVonHandMoeglich } from "../modules/bank/index.ts";
 import { buchungenZu } from "../modules/buchhaltung/index.ts";
 import { kleinunternehmerStand, openPositions, umsatzImMonat } from "../modules/auswertungen/index.ts";
 import { deliverSoon, deliveryForInvoice } from "../modules/ablage/index.ts";
@@ -126,7 +126,7 @@ async function invoiceEditorContext() {
   return {
     ...context,
     abschlaege: abschlaege.map(
-      ({ id, contactId, quoteId, number, issueDate, gross, rates, taxTreatment, taxDetails, exemptionReason, priceMode, propertyRetention }) => ({
+      ({
         id,
         contactId,
         quoteId,
@@ -139,6 +139,21 @@ async function invoiceEditorContext() {
         exemptionReason,
         priceMode,
         propertyRetention,
+        groupedNumbering,
+      }) => ({
+        id,
+        contactId,
+        quoteId,
+        number,
+        issueDate,
+        gross,
+        rates,
+        taxTreatment,
+        taxDetails,
+        exemptionReason,
+        priceMode,
+        propertyRetention,
+        groupedNumbering,
       }),
     ),
     lastFinalized,
@@ -226,6 +241,8 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       ausbuchbar: (listed?.open ?? 0) > 0 ? (await ausbuchbarerRest(data)).rest : 0,
       /** Zahlungen über die Bank und bar im Kassenbuch */
       payments: result.invoice.status === "final" ? await invoicePaymentList(data) : [],
+      /** „Zahlung von Hand eintragen“ (#1867): offen über das Konto, mit einem Konto für Umsätze von Hand */
+      zahlungVonHand: result.invoice.status === "final" && (await zahlungVonHandMoeglich(context.user.role, { kind: "invoice", invoiceId: data })),
       /** Leistungen, aus denen die Rechnung entstanden ist (Nachweis); die Steuerberatung sieht sie nicht, wie die Seite Leistungen */
       serviceEntries: context.user.role === "inhaber" ? await serviceEntriesOfInvoice(data) : [],
       /** Vorschlag für das Datum einer Ausbuchung, nach deutscher Zeit */

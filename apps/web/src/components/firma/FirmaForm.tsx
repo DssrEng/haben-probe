@@ -12,7 +12,6 @@ import { parseSkontoRows, toSkontoRows } from "../SkontoFields.tsx";
 import { type FirmaAbschnitt, useOffeneAbschnitte } from "./EinklappAbschnitt.tsx";
 import { Bankverbindung } from "./Bankverbindung.tsx";
 import { firmaDaten } from "./firma-daten.ts";
-import { Fremdwaehrung } from "./Fremdwaehrung.tsx";
 import { Handelsregister } from "./Handelsregister.tsx";
 import { dunningErrors, Mahnwesen } from "./Mahnwesen.tsx";
 import { RechnungenAngebote } from "./RechnungenAngebote.tsx";
@@ -57,7 +56,7 @@ export function CompanyForm() {
 
   // Wer zur GmbH oder UG wechselt, hat die Pflichtangaben noch nicht eingetragen: Das Handelsregister steht dann offen
   function wechseln(neu: Rechtsform) {
-    if (isKapitalgesellschaft(neu) && !gesellschaft) aufklappen(["company-register"]);
+    if ((isKapitalgesellschaft(neu) || neu === "ek") && neu !== rechtsform) aufklappen(["company-register"]);
     setRechtsform(neu);
   }
 
@@ -83,16 +82,16 @@ export function CompanyForm() {
         {issues.length > 0 && <div className="banner">Für ELSTER fehlt noch: {issues.join(", ")}.</div>}
       </div>
 
-      <Unternehmen company={company} email={email} onEmail={setEmail} error={error} />
+      <Unternehmen company={company} eingetragen={rechtsform === "ek"} email={email} onEmail={setEmail} error={error} />
 
       <Anschrift company={company} />
       <Postanschrift company={company} werte={postanschrift} onWerte={setPostanschrift} error={error} {...abschnitt("company-postanschrift")} />
 
-      {gesellschaft && <Handelsregister company={company} letterIssues={letterIssues} {...abschnitt("company-register")} />}
+      {(gesellschaft || rechtsform === "ek") && (
+        <Handelsregister company={company} einzelkaufmann={rechtsform === "ek"} letterIssues={letterIssues} {...abschnitt("company-register")} />
+      )}
 
       <Steuern company={company} locks={locks} rechtsform={rechtsform} onRechtsform={wechseln} />
-
-      <Fremdwaehrung tageskurs={company.tageskurs} {...abschnitt("company-currency")} />
 
       <Bankverbindung company={company} />
 

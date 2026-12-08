@@ -6,7 +6,7 @@
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
 export { abschlussVermerkSchema, nimmAbschlussVermerkZurueck, vermerkeAbschluss } from "./abschluss-vermerke.ts";
-export { AnnualError, annualOverview, loadAnnualProtocol, submitAnnual } from "./annual.ts";
+export { AnnualError, annualOverview, checkAnnual, euerYear, loadAnnualProtocol, submitAnnual } from "./annual.ts";
 export { erklaerteAbweichungen, erklaerteAbweichungsZeilen, erklaertZeile, type ErklaertAbweichung } from "./erklaert-pruefen.ts";
 export { ebilanzOverview, submitEbilanz } from "./ebilanz.ts";
 export { kapgErklaerungen, submitKapg, type KapgForm } from "./kapg-erklaerung.ts";
@@ -25,3 +25,15 @@ export {
   type RestlaufzeitBlock,
   type RestlaufzeitenAnsicht,
 } from "./restlaufzeiten.ts";
+export {
+  BeschlussError,
+  beschlussInputSchema,
+  beschlussUploadSchema,
+  beschlussStand,
+  erstelleBeschluss,
+  beschlussUnterschrift,
+  beschlussDatei,
+} from "./gesellschafterbeschluss.ts";
+export { abgegebeneFeststellung, gbrFeststellung, gbrReport, type GbrReport } from "./gbr.ts";
+export { assignGbrPartner, gbrAssignmentSchema, gbrOhneZuordnung, type GbrOhneZuordnung } from "./gbr-zuordnung.ts";
+export { gbrCapitalOpeningsSchema, gbrKapitalkonten, saveGbrCapitalOpenings, type GbrKapitalkonten, type Kapitalkonto } from "./gbr-kapital.ts";

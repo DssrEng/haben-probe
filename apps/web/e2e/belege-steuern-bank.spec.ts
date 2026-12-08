@@ -15,6 +15,7 @@ import {
   lieferantWaehlen,
   neuenLieferantenOeffnen,
   ohneAxeVerstoesse,
+  kontrasteInThemes,
   axeVerstoesse,
   zahlungsdienstleisterKonto,
   belegLoeschen,
@@ -24,6 +25,8 @@ import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
+import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
+import { bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionsKarte } from "./beleg-positionen.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -444,6 +447,51 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
+test("BWA: Abschreibungen anteilig aus dem Anlagenverzeichnis, mit Hinweis und Link zur Anlage, ohne axe-Verstöße (#1635)", async () => {
+  // Zum 01.01. übernommen, 1.200 € auf 24 Restmonate: 50 € im Monat, im Vorjahr noch nichts
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Kamera BWA");
+  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
+  await form.getByLabel("Übernahmestichtag").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Stichtag (€)").fill("1.200,00");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  const anlage = new URL(page.url()).pathname;
+
+  const bwa = `/auswertungen/bwa?jahr=${YEAR}&zeitraum=m3&vergleich=vorjahr&zeile=abschreibungen`;
+  await go(bwa);
+  const hinweis = page.getByRole("note").filter({ hasText: "Abschreibungen anteilig aus dem Anlagenverzeichnis; gebucht wird zum Jahresende." });
+  await expect(hinweis).toBeVisible();
+  await expect(hinweis.getByRole("link", { name: "Anlagenverzeichnis" })).toHaveAttribute("href", "/anlagen");
+  // Drilldown: der Monatsanteil führt zur Anlage
+  const details = page.getByRole("region", { name: /^Abschreibungen · / });
+  const anteil = page.getByRole("link", { name: "Anlage Kamera BWA · anteilig" });
+  await expect(details.getByRole("row").filter({ has: anteil })).toContainText("50,00");
+  await expect(details.locator(anteil)).toHaveAttribute("href", anlage);
+  // „Warum?“: je Anlage, im Vorjahr ohne Anteil
+  const warum = details.getByRole("region", { name: "Warum?" });
+  await expect(warum.getByRole("columnheader", { name: "Kontakt oder Anlage" })).toBeVisible();
+  const zeile = warum.getByRole("row").filter({ has: page.getByRole("link", { name: "Kamera BWA", exact: true }) });
+  await expect(zeile.getByRole("link")).toHaveAttribute("href", anlage);
+  await expect(zeile).toContainText("neu");
+
+  // Ohne Vergleich nur der Hinweis; Desktop und Handy, alle Themes
+  const vorher = page.viewportSize();
+  await ohneAxeVerstoesse(page, [bwa, `/auswertungen/bwa?jahr=${YEAR}&zeitraum=m3`]);
+  await kontrasteInThemes(page, [bwa]);
+  if (vorher) await page.setViewportSize(vorher);
+
+  // Die Anlage gehört nur diesem Test
+  await go(anlage);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("Aufteilen mit zu viel verteilt: der Fehler am Betrag sagt, wie viel zu viel ist (Review #970)", async () => {
   const csv =
     "\ufeff" +
@@ -716,13 +764,13 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
     await page.getByLabel("Lieferant", { exact: true }).fill("Kiosk am Markt");
     await page.getByLabel("Rechnungsnummer").fill(`Q-${n}`);
     await page.getByLabel("Belegdatum").fill(day(-3));
-    await page.getByLabel("Netto", { exact: true }).fill("10,00");
+    await nettoEintragen(page, "10,00");
   };
   // Zwei Belege als Telefon, privat bezahlt
   for (const n of [1, 2]) {
     await beleg(n);
     await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
-    await page.getByLabel("Privat bezahlt (Privateinlage)").check();
+    await bezahlungWaehlen(page, "privat");
     await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
     await bestaetigen(page, "Buchen");
     await page.waitForLoadState("networkidle");
@@ -733,16 +781,16 @@ test("Beleg: Kategorie und Bezahlung aus früheren Belegen des Lieferanten, mit 
   await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
   await page.waitForLoadState("networkidle");
   const heute = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
-  const kategorie = page.locator(".field").filter({ has: page.getByLabel("Kategorie") });
-  await expect(kategorie).toContainText(new RegExp(`Bisher 2× als [0-9]{4} · Telefon gebucht, zuletzt am ${heute.replaceAll(".", "[.]")}`));
-  const bezahlung = page.getByRole("group", { name: "Bezahlung" });
+  const kategorie = positionsKarte(page);
+  await expect(kategorie).toContainText(new RegExp(`Bisher 2× als Telefon \\([0-9]{4}\\) gebucht, zuletzt am ${heute.replaceAll(".", "[.]")}`));
+  const bezahlung = page.locator(".beleg-bezahlung");
   await expect(bezahlung).toContainText(`Bisher 2× privat bezahlt, zuletzt am ${heute}`);
-  await expect(bezahlung.getByLabel("Über das Geschäftskonto (Zuordnung beim Bankabgleich)")).toBeChecked();
+  await expect(bezahlungFeld(page)).toHaveText("Über das Geschäftskonto");
   await bezahlung.getByRole("button", { name: "übernehmen" }).click();
-  await expect(bezahlung.getByLabel("Privat bezahlt (Privateinlage)")).toBeChecked();
+  await expect(bezahlungFeld(page)).toHaveText("Privat bezahlt (Privateinlage)");
   await expect(bezahlung.getByRole("button", { name: "übernehmen" })).toBeHidden();
-  await kategorie.getByRole("button", { name: "übernehmen" }).click();
-  await expect(page.getByLabel("Kategorie")).toHaveValue(kategorieName("telefon"));
+  await kategorie.getByRole("button", { name: "für Positionen ohne Kategorie übernehmen" }).click();
+  await expect(kategorieFeld(page)).toHaveValue(kategorieName("telefon"));
   // Nichts ist gebucht, bis bestätigt wird
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeHidden();
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
@@ -798,7 +846,7 @@ test("Direkt buchen auf eine Kategorie: Zahlung eines Privatkunden mit 19 %, Aus
   await expect(panel.getByText(/ohne Vorsteuer/)).toBeVisible();
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   await page.waitForLoadState("networkidle");
-  await expect(panel.getByText(/Direkt: [0-9]{4} · Telefon/)).toBeVisible();
+  await expect(panel.getByText(/Direkt: Telefon \([0-9]{4}\)/)).toBeVisible();
 
   // In der Voranmeldung des Monats als Direktbuchung unter Kz 81, verlinkt auf den Bankumsatz mit seiner Zuordnung
   await go(`/umsatzsteuer/${day(0).slice(0, 7)}`);
@@ -890,7 +938,7 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
 
   // E-Rechnung mit IBAN DE02 1203 … (BT-84), anders als im Kontakt
   await go("/belege");
-  const xml = readFileSync(new URL("../../../packages/erechnung/test-fixtures/lesen/cii-prefixes.xml", import.meta.url));
+  const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url));
   await page.locator("input[type=file][multiple]").setInputFiles([{ name: "RE-2026-0815.xml", mimeType: "application/xml", buffer: xml }]);
   await expect(page.getByText("RE-2026-0815.xml: abgelegt.")).toBeVisible();
   await page
@@ -904,8 +952,8 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   await lieferantWaehlen(page, "Netzwerk Hosting GmbH");
   // Die E-Rechnung bringt zwei Zeilen mit, also je Zeile eine Kategorie (#1975); eine Kategorie am ganzen Beleg
   // gibt es dann nicht mehr
-  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
-  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1", exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 2", exact: true }), "software");
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
@@ -939,6 +987,8 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   await expect(pruefen).toContainText("Es gilt die IBAN der E-Rechnung, nur für diesen Beleg. Entschieden von");
   // Danach der GiroCode an die entschiedene IBAN über den offenen Betrag, mit den Angaben zum Gegenlesen (#1967)
   await page.reload();
+  // Erst nach dem Laden klicken: Ein Klick vor der Hydrierung klappt den Bereich nicht auf
+  await page.waitForLoadState("networkidle");
   await ueberweisen.locator("summary").click();
   await expect(ueberweisen.getByRole("img", { name: /^GiroCode: 215,63\s€ an Netzwerk Hosting GmbH$/ })).toBeVisible();
   await expect(ueberweisen).toContainText("DE02 1203 0000 0000 2020 51");
@@ -995,12 +1045,12 @@ test("Vorschlag aus früheren Direktbuchungen: Kategorie vorbelegt, mit Begründ
   await page.waitForLoadState("networkidle");
   await expect(panel.getByText("Prepaid-Aufladung Juli")).toBeVisible();
   await expect(panel.getByText("Vorschlag ohne Rechnung")).toBeVisible();
-  await expect(panel.getByText(/Ausgabe: [0-9]{4} · Telefon/)).toBeVisible();
+  await expect(panel.getByText(/Ausgabe: Telefon \([0-9]{4}\)/)).toBeVisible();
   await expect(panel.getByText(`2 von 2 Umsätzen von dieser Gegenpartei so gebucht, zuletzt am ${day(0).split("-").reverse().join(".")}`)).toBeVisible();
   await expect(panel.getByLabel("Buchen als")).toHaveValue("kategorie");
   await expect(panel.getByRole("combobox", { name: "Kategorie", exact: true })).toHaveValue(kategorieName("telefon"));
   // Nichts ist gebucht, bis bestätigt wird
-  await expect(panel.getByText(/Direkt: [0-9]{4} · Telefon/)).toBeHidden();
+  await expect(panel.getByText(/Direkt: Telefon \([0-9]{4}\)/)).toBeHidden();
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   await page.waitForLoadState("networkidle");
   // Danach springt die Auswahl zum nächsten offenen Umsatz; unter „Alle“ steht der gebuchte mit seiner Zuordnung
@@ -1011,7 +1061,7 @@ test("Vorschlag aus früheren Direktbuchungen: Kategorie vorbelegt, mit Begründ
     .click();
   await page.waitForLoadState("networkidle");
   await expect(panel.getByText("Prepaid-Aufladung Juli")).toBeVisible();
-  await expect(panel.getByText(/Direkt: [0-9]{4} · Telefon/)).toBeVisible();
+  await expect(panel.getByText(/Direkt: Telefon \([0-9]{4}\)/)).toBeVisible();
 });
 
 test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Formular zeigt, was gebucht wird (#295)", async () => {
@@ -1081,10 +1131,7 @@ test("Gelernte Erlöse als Kleinunternehmer, § 19 inzwischen aufgegeben: das Fo
 test("Neuer Lieferant aus der E-Rechnung: Anschrift vorbelegt, IBAN nur als Vorschlag zum Übernehmen (#329)", async () => {
   await go("/belege");
   // Eigene Rechnungsnummer, damit die Datei keine Dublette eines anderen Tests ist
-  const xml = readFileSync(new URL("../../../packages/erechnung/test-fixtures/lesen/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
-    "RE-2026/0815",
-    "RE-2026/0816",
-  );
+  const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8").replaceAll("RE-2026/0815", "RE-2026/0816");
   await page.locator("input[type=file][multiple]").setInputFiles([{ name: "RE-2026-0816.xml", mimeType: "application/xml", buffer: Buffer.from(xml) }]);
   await expect(page.getByText("RE-2026-0816.xml: abgelegt.")).toBeVisible();
   await page
@@ -1121,10 +1168,7 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt bis zur Bestätigung, 
   const kontaktUrl = page.url();
 
   await go("/belege");
-  const xml = readFileSync(new URL("../../../packages/erechnung/test-fixtures/lesen/cii-prefixes.xml", import.meta.url), "utf8").replaceAll(
-    "RE-2026/0815",
-    "RE-2026/0817",
-  );
+  const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8").replaceAll("RE-2026/0815", "RE-2026/0817");
   await page.locator("input[type=file][multiple]").setInputFiles([{ name: "RE-2026-0817.xml", mimeType: "application/xml", buffer: Buffer.from(xml) }]);
   await expect(page.getByText("RE-2026-0817.xml: abgelegt.")).toBeVisible();
   await page
@@ -1135,10 +1179,8 @@ test("IBAN aus der E-Rechnung ohne Kontakt-IBAN: gesperrt bis zur Bestätigung, 
   await page.waitForLoadState("networkidle");
   await lieferantWaehlen(page, "Hosting Süd GmbH");
   // Die E-Rechnung bringt zwei Zeilen mit, je Zeile eine Kategorie (#1975)
-  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 1", exact: true }), "software");
-  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Zeile 2", exact: true }), "software");
-  // Auf dem Beleg bleiben: Ein anderer Test lässt einen Beleg offen, zu dem Haben sonst weiterspringt
-  await page.getByLabel("Nach dem Buchen zum nächsten offenen Beleg").uncheck();
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1", exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 2", exact: true }), "software");
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
@@ -1190,7 +1232,7 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await waehleKategorie(page.getByLabel("Kategorie"), "geldverkehr");
   await pickTaxRate(page.getByRole("combobox", { name: /^Satz/ }), "0");
   // Gebühren minus Gutschriften unten: 7,44 + 9,89 + 8,19 + 93,77 − 1,50 − 1,22
-  await page.getByLabel("Netto", { exact: true }).fill("116,57");
+  await nettoEintragen(page, "116,57");
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await bestaetigen(page, "Buchen");
   await expect(page.locator(".page-head").getByText("Gebucht", { exact: true })).toBeVisible();
@@ -1264,6 +1306,10 @@ test("Sammelrechnung des Dienstleisters: an der Gebührenzeile als bester Treffe
   await go("/belege");
   const zeile = page.locator("a.table-row.document-cols", { hasText: `ETSY-${year}-10` });
   await expect(zeile.locator(".status-label")).toHaveText("Bezahlt");
+});
+
+test("Datei zum Abrufstichtag: Ausnahme gilt nur für die gewählte Datei und das gewählte Konto (#1988)", async () => {
+  await pruefeDateiZumAbrufstichtag(page, databaseUrlFuer(DURCHLAUF));
 });
 
 test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export geht ohne Rückfrage durch (#1275)", async () => {
@@ -1410,6 +1456,151 @@ test("Wiederzuordnung: je Teil die aufgehobene Zuordnung wählen (#1454)", async
   } finally {
     await sql.end();
   }
+});
+
+test("Direkt buchen: Mahngebühren an Lieferanten (gezahlt) sind Aufwand ohne Vorsteuer (#610)", async () => {
+  const buchungstag = dkb(day(-20));
+  const zweck = "Mahngebühr zur Rechnung des Lieferanten";
+  const csv = [
+    '"Girokonto";"DE45 1203 0000 1234 5678 90"',
+    '""',
+    '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"',
+    [buchungstag, buchungstag, "Gebucht", "Mustermann IT", "Codewerk Lizenzen GmbH", zweck, "Ausgang", "", "-3,00", "", "", ""]
+      .map((wert) => `"${wert}"`)
+      .join(";"),
+  ].join("\n");
+  await go("/bank");
+  await page.getByLabel("Kontoauszugsdateien").setInputFiles({ name: "mahngebuehr-lieferant.csv", mimeType: "text/csv", buffer: Buffer.from(`\ufeff${csv}`) });
+  await expect(page.getByText(/mahngebuehr-lieferant\.csv: 1 neue Umsätze/)).toBeVisible();
+  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    const [umsatz] = await sql<{ id: string; bank_account_id: string }[]>`select id, bank_account_id from bank_transactions where purpose = ${zweck}`;
+    await go(`/bank?${new URLSearchParams({ filter: "alle", konto: umsatz!.bank_account_id, umsatz: umsatz!.id, suche: zweck })}`);
+    const panel = page.getByRole("complementary", { name: "Zuordnung" });
+    const direkt = panel.getByRole("button", { name: "Direkt buchen", exact: true });
+    if (await direkt.isVisible()) await direkt.click();
+    await panel.getByLabel("Buchen als").selectOption("mahngebuehrGezahlt");
+    await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+    await expect(panel.getByRole("button", { name: "Aufheben", exact: true })).toHaveCount(1);
+    const zeilen = await sql<{ debit: number; credit: number; beschreibung: string }[]>`
+      select l.debit, l.credit, e.description as beschreibung from journal_lines l
+      join journal_entries e on e.id = l.entry_id join allocations a on a.id = e.source_id
+      where e.source_type = 'allocation' and a.transaction_id = ${umsatz!.id} and a.kind = 'mahngebuehrGezahlt' and l.account in ('4900', '6300')`;
+    expect(zeilen).toEqual([{ debit: 300, credit: 0, beschreibung: "Codewerk Lizenzen GmbH · Mahngebühren (gezahlt)" }]);
+  } finally {
+    await sql.end();
+  }
+});
+
+test("Direkt buchen auf ein eigenes Aufwandskonto: die Auswahl nennt Nummer und Name, gebucht wird darauf (#270)", async () => {
+  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    const [{ kontenrahmen }] = await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`;
+    // 4950 ist im SKR03 das Systemkonto für Rechts- und Beratungskosten; 4985 ist frei
+    const nummer = kontenrahmen === "SKR03" ? "4985" : "6985";
+    // Das Anlegen eigener Konten ist in belege-steuern-belege.spec.ts im Browser geprüft; hier zählt der Bankdialog
+    await sql`delete from own_accounts where account = ${nummer}`;
+    await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)
+      values (${kontenrahmen}, ${nummer}, 'Werkstattbedarf', 'telefon', 'e2e')`;
+
+    const zeile = (empfaenger: string, zweck: string, betrag: string) =>
+      [dkb(day(0)), dkb(day(0)), "Gebucht", empfaenger, empfaenger, zweck]
+        .concat(["Ausgang", "", betrag, "", "", ""])
+        .map((v) => `"${v}"`)
+        .join(";");
+    const csv =
+      "\ufeff" +
+      `"Girokonto";"DE45 1203 0000 1234 5678 90"\n""\n` +
+      `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
+      `${zeile("Werkzeug Weber", "Ersatzteil Werkstatt", "-12,40")}\n`;
+    await go("/bank");
+    await page
+      .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
+      .setInputFiles([{ name: "eigenes-konto.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
+    // Im CI-Durchlauf steht die Liste auf einem anderen Konto als dem, in das der Import ging;
+    // die Meldung nennt das Girokonto, also dort nachsehen.
+    await page
+      .getByRole("link", { name: /^Girokonto/ })
+      .first()
+      .click();
+    await page.waitForLoadState("networkidle");
+    const umsatz = page.getByRole("link", { name: /Werkzeug Weber/ }).first();
+    await expect(umsatz).toBeVisible({ timeout: 30_000 });
+    await umsatz.click();
+    await page.waitForLoadState("networkidle");
+
+    const panel = page.getByRole("complementary", { name: "Zuordnung" });
+    await expect(panel.getByRole("heading", { name: "Werkzeug Weber" })).toBeVisible();
+    if (await panel.getByRole("button", { name: "Direkt buchen" }).isVisible()) await panel.getByRole("button", { name: "Direkt buchen" }).click();
+    await panel.getByLabel("Buchen als").selectOption("kategorie");
+    await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "telefon");
+    // Leer heißt das Konto der Kategorie; gewählt trägt die Aufwandszeile die eigene Nummer
+    await expect(panel.getByLabel("Eigenes Konto")).toHaveValue("");
+    await panel.getByLabel("Eigenes Konto").selectOption({ label: `${nummer} Werkstattbedarf` });
+    await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+    await page.waitForLoadState("networkidle");
+    // Die Zuordnung nennt das gebuchte Konto, nicht nur die Kategorie
+    await expect(panel.getByText(new RegExp(`Direkt: Werkstattbedarf \\(${nummer}\\)`))).toBeVisible();
+  } finally {
+    await sql.end();
+  }
+});
+
+test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung steht im Kontenblatt, danach ist es fest (#1853)", async () => {
+  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const [{ kontenrahmen }] = await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`.finally(() => sql.end());
+  const sachkonto = kontenrahmen === "SKR03" ? "1201" : "1801";
+  await go("/bank");
+  await kontoVerbinden(page, "Konto ohne Abruf anlegen");
+  const neuesKonto = page.locator("form", { has: page.getByRole("button", { name: "Konto anlegen" }) });
+  await neuesKonto.getByLabel("Name", { exact: true }).fill("Rücklagenkonto");
+  await neuesKonto.getByLabel("IBAN", { exact: true }).fill("DE02 1203 0000 0000 2020 51");
+  await expect(neuesKonto.getByLabel("Sachkonto")).toHaveValue("");
+  await neuesKonto.getByLabel("Sachkonto").selectOption({ label: `${sachkonto} Bank` });
+  await neuesKonto.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(page.getByText("Konto angelegt.")).toBeVisible();
+
+  const zeile = ["Buchungsdatum", "Wertstellung"]
+    .map(() => dkb(day(0)))
+    .concat(["Gebucht", "Max Mustermann", "Kontoführung Rücklage", "Kontoführung", "Ausgang", "", "-4,50", "", "", ""])
+    .map((v) => `"${v}"`)
+    .join(";");
+  const csv =
+    "\ufeff" +
+    `"Girokonto";"DE02 1203 0000 0000 2020 51"\n""\n` +
+    `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
+    `${zeile}\n`;
+  await page
+    .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
+    .setInputFiles([{ name: "ruecklage.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
+  await expect(page.getByText("ruecklage.csv: 1 neue Umsätze für Rücklagenkonto")).toBeVisible({ timeout: 30_000 });
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await page
+    .getByRole("link", { name: /Kontoführung Rücklage/ })
+    .first()
+    .click();
+  await page.waitForLoadState("networkidle");
+  if (await panel.getByRole("button", { name: "Direkt buchen" }).isVisible()) await panel.getByRole("button", { name: "Direkt buchen" }).click();
+  await panel.getByLabel("Buchen als").selectOption("kategorie");
+  await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "telefon");
+  await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+  await page.waitForLoadState("networkidle");
+  await expect(panel.getByText(/Direkt: Telefon \([0-9]{4}\)/)).toBeVisible();
+
+  // Gebucht auf das Sachkonto des Kontos, nicht auf die Bank
+  await go(`/konten/${sachkonto}`);
+  await expect(page.getByRole("main")).toContainText("Kontoführung Rücklage");
+  await expect(page.getByRole("main")).toContainText("4,50");
+
+  // Nach der ersten Buchung ist das Sachkonto fest; Name und Zweck bleiben änderbar
+  await go("/bank");
+  await page.getByRole("button", { name: "Aktionen für Rücklagenkonto" }).first().click();
+  await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+  await expect(dialog.getByLabel("Sachkonto")).toBeDisabled();
+  await expect(dialog.getByLabel("Sachkonto").locator("option:checked")).toHaveText(`${sachkonto} Bank`);
+  await expect(dialog.getByText(/^Fest, weil ein Umsatz des Kontos gebucht ist/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
 test("Keine Fehler im Browser", async () => {

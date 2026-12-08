@@ -3,6 +3,7 @@ import { legacyOpenAt, legacyReferencedInvoiceId, type TakeoverCutoff } from "@h
 import { and, getTableColumns, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import { accountKindsLookup } from "./legacy-open-ust.ts";
+import { mocoWriteOffUnclear } from "./moco-abgleich.ts";
 import { blockerFor, LISTED_TYPES, SALES } from "./legacy-open-gruende.ts";
 import { takeOver } from "./legacy-open-uebernahme.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -137,13 +138,16 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
       // Am Stichtag war die Rechnung noch eine Forderung; ihr Storno gehört dann in die Bücher von Haben
       const cancelledLater = v.payment?.history === "storno" && v.date <= cutoff && v.payment.cancelledOn! > cutoff;
       // Vor dem Stichtag ausgeglichen (oder heute ausgeglichen bei Belegen danach): sicher bezahlt, nichts offen
-      const state = cancelledLater
-        ? { open: Math.abs(v.gross), paidAfter: 0, issue: "Storno nach dem Stichtag" }
-        : settled && (settled <= cutoff || v.date > cutoff)
-          ? { open: 0, paidAfter: 0, issue: null }
-          : issue
-            ? { open: Math.abs(v.payment?.openAmount ?? v.gross), paidAfter: 0, issue }
-            : legacyOpenAt(v, v.date <= cutoff ? cutoff : TODAY_STATE);
+      const writeOff = mocoWriteOffUnclear(v, cutoff);
+      const state = writeOff
+        ? writeOff
+        : cancelledLater
+          ? { open: Math.abs(v.gross), paidAfter: 0, issue: "Storno nach dem Stichtag" }
+          : settled && (settled <= cutoff || v.date > cutoff)
+            ? { open: 0, paidAfter: 0, issue: null }
+            : issue
+              ? { open: Math.abs(v.payment?.openAmount ?? v.gross), paidAfter: 0, issue }
+              : legacyOpenAt(v, v.date <= cutoff ? cutoff : TODAY_STATE);
       return { voucher: v, state, takenOver: takenOverOf(v.id) };
     })
     // Ein Posten ohne offenen Betrag und ohne Problem ist kein offener Posten — auch dann nicht, wenn er
@@ -151,7 +155,11 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     .filter((c) => (c.state.open > 0 || c.state.issue) && (c.takenOver || LISTED_TYPES.has(c.voucher.type)));
   if (candidates.length === 0) return [];
   const files = await db
-    .selectDistinct({ voucherId: schema.lexofficeVoucherFiles.voucherId })
+    .selectDistinct({
+      voucherId: schema.lexofficeVoucherFiles.voucherId,
+      role: schema.lexofficeVoucherFiles.role,
+      mimeType: schema.lexofficeVoucherFiles.mimeType,
+    })
     .from(schema.lexofficeVoucherFiles)
     .where(
       and(
@@ -159,10 +167,11 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
           schema.lexofficeVoucherFiles.voucherId,
           candidates.map((c) => c.voucher.id),
         ),
-        inArray(schema.lexofficeVoucherFiles.role, ["pdf", "anhang", "vorlage"]),
+        inArray(schema.lexofficeVoucherFiles.role, ["pdf", "anhang", "vorlage", "datev-export"]),
       ),
     );
-  const withFile = new Set(files.map((f) => f.voucherId));
+  const withFile = new Set(files.filter((f) => f.role !== "datev-export" || f.mimeType === "application/pdf").map((f) => f.voucherId));
+  const withDatevImage = new Set(files.filter((f) => f.role === "datev-export" && f.mimeType.startsWith("image/")).map((f) => f.voucherId));
   const fileStates = await latestFileStates(candidates.map((c) => c.voucher.id));
   const accountKindsOf = await accountKindsLookup(candidates.map((c) => c.voucher));
   const { rechtsform } = await loadCompany();
@@ -193,7 +202,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
       blockerFor(v, {
         state,
         cutoff,
-        hasPdf: withFile.has(v.id),
+        hasPdf: withFile.has(v.id) || (v.direction === "ausgabe" && withDatevImage.has(v.id)),
         fileState: fileStates.get(v.id) ?? null,
         accountKinds: accountKindsOf(v),
         rechtsform,

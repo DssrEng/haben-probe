@@ -1,19 +1,47 @@
-import { AUFLADUNG, formatEuro, kategorieAnteil, kategorieArt, type DirektKategorie } from "@haben/core";
+import {
+  AUFLADUNG,
+  formatEuro,
+  istNichtSteuerbareDirekteinnahme,
+  kategorieAnteil,
+  kategorieArt,
+  type DirektKategorie,
+  type KategorieAngabe,
+} from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Field } from "./Field.tsx";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
+import { EigenesKontoWahl, passendesKonto, type OwnAccountChoice } from "./EigenesKontoWahl.tsx";
 import { gruppeVon, kategorieRang } from "./KategorieGruppen.ts";
 
 /** Kategorie und Steuersatz eines direkt gebuchten Bankumsatzes (packages/core/src/direkt-kategorie.ts) */
 export interface KategorieWahl {
   kategorie: DirektKategorie;
   steuersatz: number;
+  /** Eigenes Aufwandskonto der Ausgabe (#270); weggelassen heißt Konto der Kategorie. Als ID, aufgelöst wird beim Anzeigen */
+  ownAccountId?: string;
 }
 
 export interface KategorieOptionen {
   kategorien: { value: DirektKategorie; label: string; art: "einnahme" | "ausgabe" }[];
   /** Stand heute; ob am Tag der Zahlung, prüft der Server */
   kleinunternehmer: boolean;
+  /** Eigene Aufwandskonten der Firma (#270); fehlt die Liste, bleibt es beim Konto der Kategorie */
+  ownAccounts?: OwnAccountChoice[];
+}
+
+/**
+ * Die aufgelöste Angabe zu einer Wahl (#270): Der Kern und die Buchungsvorschau brauchen Nummer und Name des eigenen
+ * Kontos, nicht nur die ID. Ohne passendes Konto bleibt es bei der Angabe ohne eigenes Konto.
+ */
+export function kategorieAngabe(wahl: KategorieWahl, accounts: readonly OwnAccountChoice[]): KategorieAngabe {
+  const konto = wahl.ownAccountId ? accounts.find((a) => a.id === wahl.ownAccountId) : undefined;
+  return konto
+    ? {
+        kategorie: wahl.kategorie,
+        steuersatz: wahl.steuersatz,
+        ownAccount: { id: konto.id, account: konto.account, name: konto.name, parentCategory: konto.parentCategory },
+      }
+    : { kategorie: wahl.kategorie, steuersatz: wahl.steuersatz };
 }
 
 // Erlöse mit 19 % vorbelegt, als Kleinunternehmer ohne; nicht steuerbare Einnahme und Ausgaben immer ohne (#1131)
@@ -25,15 +53,10 @@ export function kategorieWahlFuer(options: KategorieOptionen, amount: number): K
   return { kategorie, steuersatz: steuersatzFuer(options, kategorie) };
 }
 
-/**
- * Die Kategorien zur Auswahl: erst die Einnahmen, dann die Ausgaben in ihren Gruppen. Kleinunternehmer bekommen die nicht
- * steuerbare Einnahme nicht angeboten; eine schon gewählte (gelernter Vorschlag) bleibt sichtbar, sonst zeigte das Feld
- * „Erlöse“ (#1131). Den Stand am Tag der Zahlung prüft der Server.
- */
-export function kategorieAngebot(options: KategorieOptionen, gewaehlt: DirektKategorie): { value: string; label: string }[] {
-  const angeboten = options.kategorien.filter((k) => !(options.kleinunternehmer && k.value === "nichtSteuerbar" && gewaehlt !== "nichtSteuerbar"));
-  const ausgaben = angeboten.filter((k) => k.art === "ausgabe").sort((a, b) => kategorieRang(a.value) - kategorieRang(b.value));
-  return [...angeboten.filter((k) => k.art === "einnahme"), ...ausgaben];
+/** Die Kategorien zur Auswahl: erst die Einnahmen, dann die Ausgaben in ihren Gruppen. */
+export function kategorieAngebot({ kategorien }: KategorieOptionen): { value: string; label: string }[] {
+  const ausgaben = kategorien.filter((k) => k.art === "ausgabe").sort((a, b) => kategorieRang(a.value) - kategorieRang(b.value));
+  return [...kategorien.filter((k) => k.art === "einnahme"), ...ausgaben];
 }
 
 /** Gruppe in der Auswahl: die Einnahmen für sich, die Ausgaben in ihren Gruppen */
@@ -52,7 +75,7 @@ export function KategorieFelder({
   onChange: (wahl: KategorieWahl) => void;
 }) {
   const einnahme = options.kategorien.find((k) => k.value === value.kategorie)?.art === "einnahme";
-  const nichtSteuerbar = value.kategorie === "nichtSteuerbar";
+  const nichtSteuerbar = istNichtSteuerbareDirekteinnahme(value.kategorie);
   const anteil = amount !== null && einnahme && value.steuersatz !== 0 ? kategorieAnteil(value, amount) : null;
   // Auswahl und Hinweis nach dem gewählten Satz, nicht nach dem Stand von heute: Ein gelernter Vorschlag (#295) kann aus
   // einem Monat mit anderem Kleinunternehmer-Stand stammen; gebucht wird, was hier steht (Stand am Tag der Zahlung prüft der Server)
@@ -65,7 +88,7 @@ export function KategorieFelder({
           {(control) => (
             <CategoryCombobox
               {...control}
-              categories={kategorieAngebot(options, value.kategorie)}
+              categories={kategorieAngebot(options)}
               gruppe={gruppeDirekt}
               sortieren={false}
               value={value.kategorie}
@@ -73,7 +96,10 @@ export function KategorieFelder({
                 // Ein geleertes Feld lässt die bisherige Kategorie stehen: gebucht wird immer auf eine
                 if (wert === "") return;
                 const kategorie = wert as DirektKategorie;
-                onChange({ kategorie, steuersatz: steuersatzFuer(options, kategorie) });
+                // Das eigene Aufwandskonto (#270) bleibt nur, wenn es zur neuen Kategorie passt; sonst still das Konto der
+                // Kategorie, statt eine Angabe zu behalten, die der Server ablehnen würde
+                const ownAccountId = passendesKonto(options.ownAccounts ?? [], kategorie, value.ownAccountId ?? "") || undefined;
+                onChange({ kategorie, steuersatz: steuersatzFuer(options, kategorie), ownAccountId });
               }}
               required
             />
@@ -91,13 +117,22 @@ export function KategorieFelder({
           </Field>
         )}
       </div>
+      {!einnahme && (
+        <EigenesKontoWahl
+          accounts={options.ownAccounts ?? []}
+          category={value.kategorie}
+          value={value.ownAccountId ?? ""}
+          onChange={(id) => onChange({ ...value, ownAccountId: id || undefined })}
+          style={{ maxWidth: 320 }}
+        />
+      )}
       <span className="small muted">
         {!einnahme ? (
           <>
             Gebucht brutto als Ausgabe, ohne Vorsteuer: Die gibt es nur mit Rechnung. Mit Rechnung den Beleg unter <Link to="/belege">Belege</Link> buchen.
           </>
         ) : nichtSteuerbar ? (
-          "Gebucht als Einnahme ohne Umsatzsteuer, nicht in der Voranmeldung. Ob echter Schadenersatz vorliegt, entscheidest du bzw. deine Steuerberatung."
+          "Gebucht als Einnahme ohne Umsatzsteuer, nicht in der Voranmeldung. Prüfe anhand der Abrechnung, ob die Gutschrift ohne Leistungsaustausch erfolgt."
         ) : ohneSteuer ? (
           "Als Kleinunternehmer ohne Umsatzsteuer (§ 19 UStG)."
         ) : (
@@ -116,6 +151,7 @@ export function KategorieFelder({
  * lesen beide hier.
  */
 export function aufladungWahl(wahl: KategorieWahl): KategorieWahl {
+  // Ohne ownAccountId: Eine Aufladung trägt kein eigenes Aufwandskonto (#270), ein geleertes Feld bleibt geleert
   return { kategorie: kategorieArt(wahl.kategorie) === "ausgabe" ? wahl.kategorie : "sonstiges", steuersatz: 0 };
 }
 
@@ -142,7 +178,8 @@ export function AufladungFelder({
   amount: number | null;
   onChange: (wahl: KategorieWahl) => void;
 }) {
-  const ausgaben = { ...options, kategorien: options.kategorien.filter((k) => k.art === "ausgabe") };
+  // Ohne eigene Aufwandskonten: Eine Aufladung bucht auf das Konto ihrer Kategorie, der Server lehnt ein Konto ab (#270)
+  const ausgaben = { ...options, kategorien: options.kategorien.filter((k) => k.art === "ausgabe"), ownAccounts: [] };
   return (
     <>
       <KategorieFelder options={ausgaben} value={aufladungWahl(value)} amount={amount} onChange={onChange} />

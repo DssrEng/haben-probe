@@ -48,6 +48,7 @@ export const FELDER = {
       "telefon",
       "steuernummer",
       "ustId",
+      "weeeNummer",
       "finanzamt",
       "bundesland",
       "versteuerung",
@@ -76,6 +77,7 @@ export const FELDER = {
       "paymentPlanTemplates",
       "invoiceNumberFormat",
       "quoteNumberFormat",
+      "deliveryNoteNumberFormat",
       "invoiceCounterRunning",
       "quoteCounterRunning",
       "customerNumberFormat",
@@ -122,6 +124,14 @@ export const FELDER = {
   letterheadBackground: felder(schema.letterheadBackground, ["format", "background"], {
     id: EINE_ZEILE,
     sha256: "Ergibt sich aus der Datei",
+    createdAt: ANGELEGT,
+  }),
+  customFonts: felder(schema.customFonts, ["filename", "font"], {
+    id: "Bekommt in der neuen Instanz eine neue ID; nichts verweist darauf",
+    family: "Ergibt sich aus der Datei",
+    style: "Ergibt sich aus der Datei",
+    sha256: "Ergibt sich aus der Datei",
+    embeddingRestricted: "Ergibt sich aus der Datei",
     createdAt: ANGELEGT,
   }),
   belegLayouts: felder(schema.belegLayouts, ["id", "name", "art", "source", "schemaVersion", "packages"], {
@@ -175,11 +185,13 @@ export const FELDER = {
       "unsereLieferantennummer",
       "defaultFormat",
       "skonto",
+      "lieferanschriften",
       "language",
       // Herkunft aus einem Umzug: Holt die neue Instanz das Archiv aus demselben Programm, findet sie den Kontakt wieder
       "lexofficeId",
       "sevdeskId",
       "fastbillId",
+      "mocoId",
       "debitorNr",
       "kreditorNr",
       "hourlyRateCents",
@@ -202,7 +214,7 @@ export const FELDER = {
   }),
   mailSettings: felder(
     schema.mailSettings,
-    ["fromAddress", "fromName", "replyTo", "reminderTo", "remindersEnabled", "reminderDays", "templates", "pruefwertMail"],
+    ["fromAddress", "fromName", "replyTo", "reminderTo", "remindersEnabled", "reminderDays", "templates", "namedTemplates", "pruefwertMail"],
     {
       id: EINE_ZEILE,
       transport: "Zugang zum Versand, in der neuen Instanz neu einrichten",

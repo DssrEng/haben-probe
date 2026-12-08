@@ -12,10 +12,12 @@ export interface FileReference {
 
 /**
  * Alle Verweise auf Dateien im Dokumentenspeicher (Ablage nach Inhalt, also derselbe SHA-256 für dieselbe Datei).
- * fileInUse und die Vollprüfung der Dateien lesen von hier; der Test-Restore (deploy/backup/restore-check.sh) hat eine
- * Kopie, die restore-check.test.ts vergleicht. file-in-use.test.ts vergleicht die Liste mit allen SHA-256-Spalten im Schema.
+ * fileInUse und die Vollprüfung der Dateien lesen von hier; der Test-Restore (deploy/backup/pruefen) hat eine
+ * Kopie, die pruefen.test.ts vergleicht. file-in-use.test.ts vergleicht die Liste mit allen SHA-256-Spalten im Schema.
  */
 export const FILE_REFERENCES: readonly FileReference[] = [
+  { table: "shareholder_resolutions", column: "sha256", nameColumn: "filename", label: "Gesellschafterbeschluss-Vorlage" },
+  { table: "shareholder_resolution_files", column: "sha256", nameColumn: "filename", label: "Unterschriebenes Gesellschafterprotokoll" },
   { table: "documents", column: "sha256", nameColumn: "filename", label: "Beleg" },
   { table: "archive_files", column: "sha256", nameColumn: "filename", label: "Archivdatei" },
   { table: "lexoffice_voucher_files", column: "sha256", nameColumn: "filename", label: "Datei aus dem Umzug" },
@@ -31,7 +33,7 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   { table: "recurring_documents", column: "sha256", nameColumn: "filename", label: "Vertrag eines Dauerbelegs" },
   { table: "sepa_mandate_files", column: "sha256", nameColumn: "filename", label: "Lastschriftmandat" },
   { table: "fastbill_receipts", column: "sha256", nameColumn: "filename", label: "Ausgabenbeleg aus FastBill vor dem Archivieren" },
-  { table: "inbox_outgoing", column: "sha256", nameColumn: "filename", label: "Ausgangsrechnung aus dem Postfach" },
+  { table: "inbox_outgoing", column: "sha256", nameColumn: "filename", label: "Ausgangsrechnung zum Übernehmen" },
 ];
 
 /** Ob ein Datensatz die Datei nutzt; gelöscht wird eine Datei erst, wenn keiner sie mehr braucht. */

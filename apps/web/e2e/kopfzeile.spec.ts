@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { firstLink, SESSION, YEAR } from "./daten.ts";
-import { kundeWaehlen, neuenKontaktOeffnen } from "./einrichtung.ts";
+import { enterFreeText, kundeWaehlen, neuenKontaktOeffnen } from "./einrichtung.ts";
 import { HANDY, kopfUnterkante, LAPTOP, leisteOberkante, sichtbar, statusBleibtSichtbar, zumEnde } from "./kopfzeile.ts";
 
 /**
@@ -205,9 +205,9 @@ test("Festschreiben in der Aktionsleiste am Handy: die Rückfrage erscheint im F
   await page.setViewportSize(HANDY);
   await page.goto("/rechnungen/neu");
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Beratung");
+  await enterFreeText(page.getByLabel("Beschreibung Position 1", { exact: true }), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
   await zumEnde(page);
   // Der Klick fragt nur nach, geschrieben wird nichts
   await page.locator(".main > .action-bar").getByRole("button", { name: "Festschreiben" }).click();
@@ -331,9 +331,9 @@ for (const [geraet, viewport] of [
 async function entwurfAusfuellen(page: Page): Promise<void> {
   await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Beratung");
+  await enterFreeText(page.getByLabel("Beschreibung Position 1", { exact: true }), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
 }
 
 /** Der Server antwortet nicht: geschrieben wird nichts, die Aktion endet mit einer Fehlermeldung */

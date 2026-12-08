@@ -32,6 +32,8 @@
 .tt-out { background: var(--series-out); }
 
 .chart-table summary { cursor: pointer; font-size: 13px; color: var(--link); min-height: 32px; display: flex; align-items: center; }
+/* Leitsatz der Seite (#1253): größer als der Fließtext, reiner Text ohne hervorgehobenen Betrag */
+.ergebnis-satz { margin: 0; max-width: 760px; font-size: 18px; font-weight: 500; line-height: 24px; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .report-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .report-table th, .report-table td { text-align: left; font-weight: 400; padding: 10px 8px; border-top: 1px solid var(--line-soft); vertical-align: baseline; }
@@ -41,7 +43,7 @@
 .report-table thead th { border-top: 0; font-size: 13px; color: var(--muted); font-weight: 400; padding-top: 0; }
 .report-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Eingaben in Tabellen (Buchungszeilen, Restlaufzeiten) wie die Formularfelder, nur etwas niedriger */
-.report-table td input:not([type="checkbox"]):not([type="radio"]), .report-table td select { min-height: 36px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
+.report-table td input:not([type="checkbox"]):not([type="radio"]):not(.option-sheet-search), .report-table td select { min-height: 36px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
 .report-table td.num input { text-align: right; font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; }
 /* Feld mit Fehler in einer Tabellenzeile, wie das Konto (.combobox) und die Positionen (.line-row) */
 .report-table td input:not([type="checkbox"]):not([type="radio"])[aria-invalid="true"], .report-table td select[aria-invalid="true"] { border-color: var(--danger-ink); }
@@ -233,11 +235,17 @@
 
 /* BWA (#1380): je Zeile der EÜR eine Tabelle, ihr Titel linksbündig über der Tabelle */
 .bwa-details caption { caption-side: top; text-align: left; font-weight: 600; padding: 16px 0 4px; }
+/* Konten und Anlagen der Form 01 (BwaForm01.tsx) gleich breit: mindestens die Karte, sonst so breit wie die breitere Tabelle */
+.bwa-konten-tabellen { display: inline-block; min-width: 100%; vertical-align: top; }
+.bwa-konten-tabellen > table + table { margin-top: 12px; }
 .bwa-warum h3 { margin: 16px 0 4px; font-size: 14px; font-weight: 600; }
 /* Kontakt und „3 × 240,00 € statt 1 × 90,00 €“ je in einer Zeile; am Handy scrollt die Tabelle statt hoher Zeilen */
 .bwa-warum table { white-space: nowrap; }
 /* Kartenkopf der BWA: Titel links, „Leere Zeilen anzeigen“ rechts, am Handy darunter (#1635) */
 .bwa-kopf { align-items: center; }
+/* Am Handy steht der Vergleich in eigener Zeile, CSV und PDF füllen die Zeile darunter; neben den Knöpfen würde
+   „Vorjahreszeitraum“ abgeschnitten (#1635) */
+@media (max-width: 720px) { .page-head .actions > .field.bwa-vergleich { flex: 1 1 100%; } }
 
 /* Liquiditätsvorschau (#1381): Zeitraum mit dem Tiefpunkt auf weicher Warnfläche, negative Stände in der Farbe für Gefahr */
 .liq-wahl { align-items: end; flex-wrap: wrap; }

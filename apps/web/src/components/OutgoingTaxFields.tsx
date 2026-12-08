@@ -132,7 +132,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
       </Field>
       {treatment === "steuerfrei" && <ExemptionFields {...detailsProps} kleinunternehmer={kleinunternehmer} onReasonChange={onReasonChange} />}
       {foreign && <ForeignTaxFields {...detailsProps} treatment={treatment} kleinunternehmer={kleinunternehmer} />}
-      {treatment !== "regulaer" && (
+      {TAX_TREATMENTS[treatment].note !== null && (
         <Field
           label={treatment === "steuerfrei" ? "Hinweis zur Steuerbefreiung" : "Hinweis zur Umsatzsteuer (optional)"}
           hint={canonicalNote ? "Aus der zugeordneten Vorschrift; steht auf dem Beleg." : undefined}
@@ -192,8 +192,8 @@ function ExemptionFields({
             }}
           >
             <option value="">Nicht zugeordnet (ungeklärt)</option>
-            <option value="14a">§ 4 Nr. 14 Buchst. a UStG – Heilbehandlung</option>
-            <option value="21">§ 4 Nr. 21 UStG – Unterricht und Bildung</option>
+            <option value="14a">Heilbehandlung (§ 4 Nr. 14 Buchst. a UStG)</option>
+            <option value="21">Unterricht und Bildung (§ 4 Nr. 21 UStG)</option>
             {provision && provisionKey !== "14a" && provisionKey !== "21" && (
               <option value={provisionKey} disabled>
                 Bisherige Vorschrift: § 4 Nr. {provision.number}

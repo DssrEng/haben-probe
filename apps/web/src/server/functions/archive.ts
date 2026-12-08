@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   accountTotals,
-  archiveUpload,
+  archiveUploads,
   ARCHIVE_KINDS,
   datevAbschluss,
   listArchiveFiles,
@@ -19,7 +19,6 @@ import {
 import {
   cancelImport,
   connectionStatus,
-  latestImport,
   legacyVoucherDetail,
   listLegacyVouchers,
   reconciliation,
@@ -54,6 +53,7 @@ import {
   fastbillUsage,
   latestFastbillImport,
 } from "../modules/archiv/index.ts";
+import { latestMocoImport, mocoConnectionStatus } from "../modules/archiv/index.ts";
 import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
 import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
@@ -88,6 +88,8 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillDatev,
       sevdeskExportImport,
       openingBalances,
+      mocoConnection,
+      mocoImport,
     ] = await Promise.all([
       connectionStatus(),
       reconciliation(),
@@ -107,6 +109,8 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillDatevYears(),
       latestSevdeskExportImport(),
       openingBalanceOverview(data.stichtag),
+      mocoConnectionStatus(),
+      latestMocoImport(),
     ]);
     return {
       connection,
@@ -120,6 +124,8 @@ export const getMigration = createServerFn({ method: "GET" })
       fastbillReceipts,
       /** Jahre ohne Buchungsstapel für das Skript public/fastbill-datev.js */
       fastbillDatevYears: fastbillDatev,
+      mocoConnection,
+      mocoImport,
       bbImport,
       wisoImport,
       accountableImport,
@@ -139,11 +145,6 @@ export const getMigration = createServerFn({ method: "GET" })
       kinds: Object.entries(ARCHIVE_KINDS).map(([value, label]) => ({ value: value as ArchiveKind, label })),
     };
   });
-
-export const getImportStatus = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(z.object({ source: z.enum(["lexoffice", "sevdesk", "fastbill"]) }))
-  .handler(async ({ data }) => (data.source === "sevdesk" ? latestSevdeskImport() : data.source === "fastbill" ? latestFastbillImport() : latestImport()));
 
 export const saveLexofficeKey = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -305,12 +306,8 @@ export const uploadArchiveFiles = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data, context }) => {
-    const results: Awaited<ReturnType<typeof archiveUpload>> = [];
-    for (const file of data.files) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      results.push(...(await archiveUpload(context.user.id, { bytes, filename: file.name, kind: data.kind, year: data.year, note: data.note })));
-    }
-    return results;
+    const files = await Promise.all(data.files.map(async (file) => ({ bytes: new Uint8Array(await file.arrayBuffer()), filename: file.name })));
+    return archiveUploads(context.user.id, files, { kind: data.kind, year: data.year, note: data.note });
   });
 
 export const getLegacyVouchers = createServerFn({ method: "GET" })

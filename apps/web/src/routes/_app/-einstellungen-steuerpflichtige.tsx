@@ -1,4 +1,4 @@
-import { isKapitalgesellschaft } from "@haben/core";
+import { isEinzelunternehmen } from "@haben/core";
 import { useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -74,7 +74,7 @@ export function PersonFields({ prefix, person }: { prefix: PersonKey; person: Ta
 export function TaxpayerForm() {
   const { company } = route.useLoaderData();
   const taxpayer = company.taxpayer;
-  const istPerson = !isKapitalgesellschaft(company.rechtsform);
+  const istPerson = isEinzelunternehmen(company.rechtsform);
   const router = useRouter();
   const save = useServerFn(saveTaxpayerData);
   const [veranlagung, setVeranlagung] = useState(taxpayer.veranlagung ?? "einzel");
@@ -125,7 +125,7 @@ export function TaxpayerForm() {
         </p>
       </div>
       <section className="form-section" aria-labelledby="taxpayer-a">
-        <h3 id="taxpayer-a">Steuerpflichtige Person</h3>
+        <h3 id="taxpayer-a">{company.rechtsform === "gbr" ? "Ansprechperson" : "Steuerpflichtige Person"}</h3>
         <PersonFields prefix="a" person={taxpayer.a} />
       </section>
       {istPerson && (
