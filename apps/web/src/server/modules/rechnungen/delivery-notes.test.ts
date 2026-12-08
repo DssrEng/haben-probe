@@ -440,6 +440,25 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     ]);
   });
 
+  it("Lieferstand zählt einen Korrekturentwurf nicht zusätzlich als Entwurf", async () => {
+    const confirmation = await bestaetigung();
+    const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await notes.updateDeliveryNoteDraft(actor, first.id, {
+      issueDate: "2026-10-05",
+      deliveryDate: "2026-10-05",
+      note: "",
+      lines: [{ position: 1, quantity: 6_000 }],
+    });
+    await notes.finalizeDeliveryNote(actor, first.id);
+    await changes.correctDeliveryNote(actor, first.id, "2026-10-06");
+    const state = (await notes.confirmationDeliveryState(confirmation.id))!;
+    expect(state.lines[0]).toMatchObject({ confirmed: 10_000, delivered: 6_000, inDrafts: 0, open: 4_000 });
+    expect(state.deliveryNotes).toEqual([
+      expect.objectContaining({ number: null, status: "draft" }),
+      expect.objectContaining({ number: "LS-2026-001", status: "final" }),
+    ]);
+  });
+
   it("storniert gibt die Antwort des Angebots wieder frei", async () => {
     const { quote, confirmation } = await ausAngebot();
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");

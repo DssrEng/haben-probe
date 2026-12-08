@@ -209,6 +209,7 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await page.getByRole("link", { name: "Zum Angebot" }).click();
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
+  const angebot = new URL(page.url()).pathname;
   await expect(page.getByRole("region", { name: "Lieferscheine" })).toContainText(/Lieferschein LS-\d{4}-001/);
   const antwort = page.getByRole("region", { name: /Antwort des Kunden/ });
   await expect(antwort).toContainText(/Bleibt angenommen: Lieferschein LS-\d{4}-001 ist festgeschrieben/);
@@ -250,6 +251,10 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await bestaetigen(page, "Stornieren");
   await expect(page.getByText(/Storniert am/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Korrigieren" })).toHaveCount(0);
+  // Nach dem Storno hält kein wirksamer Lieferschein die Antwort mehr fest (#2711)
+  await gehe(page, angebot);
+  await expect(page.getByRole("region", { name: /Antwort des Kunden/ })).not.toContainText(/Bleibt angenommen/);
+  await expect(page.getByRole("button", { name: "Antwort zurücknehmen" })).toBeVisible();
   await gehe(page, bestaetigung);
   await karte.getByRole("button", { name: "Lieferschein anlegen" }).click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);

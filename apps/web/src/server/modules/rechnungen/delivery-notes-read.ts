@@ -1,6 +1,6 @@
 import { deliveryRemainder, overDeliveries } from "@haben/core";
 import { buildDeliveryNoteDraftPdf } from "@haben/dokumente";
-import { and, count, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { byReference, deliveredByConfirmation, draftContent, orderState, withDetail } from "./delivery-notes.ts";
@@ -316,7 +316,11 @@ export async function confirmationDeliveryState(confirmationId: string) {
   if (!exists) return null;
   const [{ confirmation, order }, draftRows, notes] = await Promise.all([
     orderState(db, confirmationId),
-    db.select({ lines: drafts.lines }).from(drafts).where(eq(drafts.orderConfirmationId, confirmationId)),
+    // Ein Korrekturentwurf ersetzt einen Lieferschein und zählt nicht zusätzlich als Entwurf (#2711)
+    db
+      .select({ lines: drafts.lines })
+      .from(drafts)
+      .where(and(eq(drafts.orderConfirmationId, confirmationId), isNull(drafts.replacesId))),
     listDeliveryNotes({ confirmationId }),
   ]);
   const inDrafts = new Map<number, number>();
