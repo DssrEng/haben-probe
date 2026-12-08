@@ -105,7 +105,7 @@ export interface TaxpayerPerson {
 
 /**
  * Persönliche Angaben für Postfach, Nachrichten und Bankverbindung beim Finanzamt. Was nur die Einkommensteuererklärung
- * brauchte (Religion, Beruf, Ehegatte, Veranlagung, Heiratsdatum), hat die Migration 0451 gelöscht (#2739).
+ * brauchte (Religion, Beruf, Ehegatte, Veranlagung, Heiratsdatum), hat die Migration 0452 gelöscht (#2739).
  */
 export interface TaxpayerData {
   a?: TaxpayerPerson;

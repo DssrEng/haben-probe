@@ -164,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
 
   // jsonb (#2133): Der Hash geht über den Text (->>), damit bleiben Objekt und JSON-String mit genau seinem Text gleich, ebenso
   // SQL NULL und JSON null. Seit 0358 steht der JSON-Typ der Spalte daneben unter omitted_jsonb_type. Die einzige solche
-  // Spalte, vast_requests.abholung, gibt es seit 0450 nicht mehr (#2739); die Tabelle hier lebt nur in der zurückgerollten
+  // Spalte, vast_requests.abholung, gibt es seit 0451 nicht mehr (#2739); die Tabelle hier lebt nur in der zurückgerollten
   // Transaktion, die Liste der nur anhängbaren Tabellen nennt sie dort zusätzlich.
   async function mitAbrufen<T>(work: (tx: postgres.TransactionSql, abruf: (abholung: string | null) => Promise<string>) => Promise<T>): Promise<T> {
     return rolledBack(sql, async (tx) => {

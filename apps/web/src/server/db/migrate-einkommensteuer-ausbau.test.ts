@@ -9,7 +9,7 @@ import { testDatabaseUrl } from "../test-db.ts";
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
 /*
- * Einkommensteuer ausgebaut (#2739, 0450 und 0451): Eine Installation mit Angaben zur Einkommensteuer, Belegen von
+ * Einkommensteuer ausgebaut (#2739, 0451 und 0452): Eine Installation mit Angaben zur Einkommensteuer, Belegen von
  * ELSTER, Berechtigungen und einem Vermerk der Einkommensteuer wird migriert. Danach fehlen die Tabellen, die Prüfung der
  * Integrität meldet nichts, das Audit-Log mit seiner Kette bleibt, und die Zeilen der ESt in annual_submissions bleiben.
  */
@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Einkommensteuer ausgebaut (Postgre
     await migrate(drizzle(sql), { migrationsFolder });
   }
 
-  /** Frische Datenbank bis vor 0450, der Bestand über die Trigger, dann das Update */
+  /** Frische Datenbank bis vor 0451, der Bestand über die Trigger, dann das Update */
   beforeAll(async () => {
     const name = decodeURIComponent(new URL(testDatabaseUrl!).pathname.slice(1));
     const admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
