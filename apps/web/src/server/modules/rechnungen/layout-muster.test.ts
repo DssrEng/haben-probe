@@ -69,6 +69,30 @@ describe.skipIf(!testDatabaseUrl)("Musteransicht der Layouts (Postgres, #2057)",
     expect(auftraege[0]!.data).toMatchObject({ title: "Mahnung", senderLine: "Testfirma · Musterstraße 1 · 93047 Regensburg" });
   });
 
+  it("setzt ein bereits gemerktes eigenes Layout neu, wenn sein Quelltext ersetzt wurde", async () => {
+    const [row] = await sql<{ id: string }[]>`
+      insert into beleg_layouts (name, art, source, sha256, schema_version, packages)
+      values ('Ersetzbares Layout', 'beleg', ${startvorlage("beleg")}, 'sha-alt', 1, '[]'::jsonb)
+      returning id`;
+    const { renderer } = stub();
+    const alt = await layoutMuster({ kind: "eigen", id: row!.id }, undefined, renderer);
+    await sql`update beleg_layouts set sha256 = 'sha-neu' where id = ${row!.id}`;
+    const neu = await layoutMuster({ kind: "eigen", id: row!.id }, undefined, renderer);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    expect(neu).not.toBe(alt);
+  });
+
+  it("meldet ein gelöschtes Layout auch dann, wenn sein Muster schon gemerkt war", async () => {
+    const [row] = await sql<{ id: string }[]>`
+      insert into beleg_layouts (name, art, source, sha256, schema_version, packages)
+      values ('Vergängliches Layout', 'beleg', ${startvorlage("beleg")}, 'sha-weg', 1, '[]'::jsonb)
+      returning id`;
+    const { renderer } = stub();
+    await layoutMuster({ kind: "eigen", id: row!.id }, undefined, renderer);
+    await sql`delete from beleg_layouts where id = ${row!.id}`;
+    await expect(layoutMuster({ kind: "eigen", id: row!.id }, undefined, renderer)).rejects.toThrow(/gibt es nicht mehr/);
+  });
+
   it("meldet ein gelöschtes Layout", async () => {
     await expect(layoutMuster({ kind: "eigen", id: "00000000-0000-0000-0000-000000000000" }, undefined, stub().renderer)).rejects.toThrow(/gibt es nicht mehr/);
   });
