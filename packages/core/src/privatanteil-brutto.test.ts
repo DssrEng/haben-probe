@@ -134,13 +134,13 @@ describe("Privatanteil vom Brutto (Regel der Steuerberatung, #1975)", () => {
 
   describe("über den Prozentsatz (bisheriges Formular, Firmendaten, Dauerbelege)", () => {
     // 25 % von 10,02 € netto und 1,90 € Steuer: vom Brutto 11,92 € sind es 2,98 €. Netto und Steuer getrennt gerundet
-    // ergäben 2,51 € + 0,48 € = 2,99 €
+    // ergäben 2,51 € + 0,48 € = 2,99 €. Die Entnahme trägt den Satz, aus dem sie entstand (#2623), in Basispunkten
     const saetze = [{ taxRate: 1900, net: 1_002, tax: 190 }];
 
     it("rechnet den Anteil je Satz vom Brutto: Entnahme 2,98 € (2,50 € netto, 0,48 € Steuer)", () => {
       expect(positionenAusSaetzen("telefon", 25, saetze)).toEqual([
         { category: "telefon", taxRate: 1900, net: 752, tax: 142 },
-        { category: PRIVATENTNAHME, taxRate: 1900, net: 250, tax: 48, parentId: 1 },
+        { category: PRIVATENTNAHME, taxRate: 1900, net: 250, tax: 48, privateRate: 2_500, parentId: 1 },
       ]);
     });
 
