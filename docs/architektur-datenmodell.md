@@ -71,8 +71,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `quote_default_attachments` | Standardanhänge für Angebote aus den Einstellungen: Dateiname, Größe, SHA-256 | änderbar, Audit |
 | `order_confirmations` | Festgeschriebene Auftragsbestätigungen: Nummer je Belegjahr, Belegdatum, Kunde, Angebot, externe Referenz aus der REST-API, Belegdaten als JSON und PDF | nur anhängen, TRUNCATE gesperrt, Audit mit SHA-256 statt PDF |
 | `quote_choices` | Auswahl des Kunden: gewählte optionale und alternative Positionen eines festgeschriebenen Angebots | nur anlegen und löschen, fest ab der ersten festgeschriebenen, nicht stornierten Rechnung zum Angebot, Audit |
-| `delivery_note_drafts` | Lieferscheine im Entwurf zu einer festgeschriebenen Auftragsbestätigung: Datum, Lieferdatum, Hinweis und Mengen je Position der Bestätigung | änderbar, Audit, TRUNCATE gesperrt |
-| `delivery_notes` | Festgeschriebene Lieferscheine: Nummer im Format `company.delivery_note_number_format` mit Zähler je Jahr, Kunde, Auftragsbestätigung, Inhalt wie gesetzt und PDF | nur anhängen, Audit, TRUNCATE gesperrt |
+| `delivery_note_drafts` | Lieferscheine im Entwurf zu einer festgeschriebenen Auftragsbestätigung: Datum, Lieferdatum, Hinweis, Lieferanschrift, Mengen und Zusatztext je Position der Bestätigung, externe Referenz aus der REST-API | änderbar, Audit, TRUNCATE gesperrt |
+| `delivery_notes` | Festgeschriebene Lieferscheine: Nummer im Format `company.delivery_note_number_format` mit Zähler je Jahr, Kunde, Auftragsbestätigung, Inhalt wie gesetzt, PDF und externe Referenz des Entwurfs | nur anhängen, Audit, TRUNCATE gesperrt |
 | `quote_number_counters` | Letzte Angebotsnummer je Jahr | darf nicht sinken, Audit |
 | `documents` | Eingangsbelege | gesperrt ab Buchung, Teil des Siegels, Audit |
 | `document_amounts` | Beträge eines Belegs je Steuersatz | gesperrt mit dem Beleg, Audit |
@@ -96,7 +96,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `cash_entries` | Kassenbuch: jede Bewegung der Barkasse mit lückenloser Nummer, Beleg oder Art, Buchung | nur anhängen, Bareinnahme nur auf eine festgeschriebene Rechnung, Audit |
 | `bank_imports` | Auszugsdateien und Bankabrufe mit SHA-256, Zeitraum, Salden und gegebenenfalls eigener CSV-Zuordnung | nur anhängen, Audit |
 | `amazon_sp_connections` | Zugang zur Selling Partner API von Amazon, genau eine Zeile | Audit ohne `ciphertext`, TRUNCATE gesperrt |
-| `amazon_settlement_reports` | Protokoll der Amazon-Abrechnungen: je übernommener Abrechnung (Datei oder Abruf) und je Versuch des Abrufs ohne Übernahme eine Zeile mit Quelle, Settlement-ID, Marktplatz, Währung, Zeitraum, Ergebnis, Konto und Import | nur anhängen, Audit, TRUNCATE gesperrt |
+| `amazon_settlement_reports` | Protokoll der Amazon-Abrechnungen: je übernommener Abrechnung (Datei oder Abruf) und je Versuch des Abrufs ohne Übernahme eine Zeile mit Quelle, Settlement-ID, Marktplatz, Währung, Zeitraum, Ergebnis (`kein_kurs`: der Umrechnungskurs fehlt, der nächste Abruf versucht es erneut), Konto und Import | nur anhängen, Audit, TRUNCATE gesperrt |
 | `bank_import_transactions` | Ordnet einem Enable-Banking-Abruf bereits vorhandene Umsätze aus einem früheren Abruf, einer Datei oder FinTS zu. Neue Umsätze sind über ihren ursprünglichen Import verbunden. | nur anhängen, Audit, kein `TRUNCATE` |
 | `bank_duplicate_reviews` | Verdachtspaare aus Bankabruf oder Bestandsprüfung und manuell gewählte Paare | nur anhängen, Audit, kein `TRUNCATE` |
 | `bank_duplicate_decisions` | Entscheidungen zu diesen Paaren und Gegenzeilen, die jeweils eine konkrete Entscheidung aufheben | nur anhängen, Audit, kein `TRUNCATE` |
@@ -127,6 +127,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `vat_extensions` | Dauerfristverlängerung je Jahr mit angemeldeter Sondervorauszahlung, aus der Echtübermittlung oder von Hand | Audit |
 | `vat_extension_submissions` | Prüfungen und Übermittlungen des Antrags auf Dauerfristverlängerung (USt 1 H) mit XML und Protokoll | nur anhängen, Audit mit SHA-256 statt PDF und XML |
 | `zm_submissions` | Prüfungen und Übermittlungen der Zusammenfassenden Meldung je Quartal mit den gemeldeten Zeilen, XML und Protokoll | nur anhängen, Audit mit SHA-256 statt PDF und XML |
+| `zm_filings` | Abgabevermerk einer außerhalb von Haben abgegebenen Zusammenfassenden Meldung je Quartal: Tag, Transferticket oder Vorgangsnummer, die Meldezeilen zum Zeitpunkt des Vermerks, Protokoll-PDF im Dokumentenspeicher (SHA-256) | nur anhängen, je Quartal und je Kennung einer, nicht nach einer Echtübermittlung (Trigger), Audit |
 | `vat_items_since` | Stichtag der offenen Posten aus Voranmeldungen; vorher gesendete sind nur mit einer Zahlung mit Bezug ein Posten | eine Zeile, nur anhängen, Audit |
 | `vat_return_submissions` | Jede Prüfung und Übermittlung mit XML und Protokoll-PDF | nur anhängen, Audit mit SHA-256 statt PDF und XML |
 | `elster_messages` | Nachrichten an das Finanzamt (Sonstige Nachricht, Antrag auf Anpassung der Vorauszahlungen, Änderung der Bankverbindung) mit Text, Werten und XML | nur anhängen, Audit mit SHA-256 statt XML |

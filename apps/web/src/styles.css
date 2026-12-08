@@ -860,6 +860,13 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .form-row.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .form-row.cols-address { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 15rem); }
+/* Die Lieferanschrift bricht nach der Breite ihres Formulars um, nicht des Fensters: neben dem PDF des Lieferscheins ist
+   sie schmal (#2433). Gilt überall, wo DeliveryAddressFields steht. */
+.delivery-address { container: lieferanschrift / inline-size; }
+@container lieferanschrift (max-width: 520px) {
+  .form-row.cols-address { grid-template-columns: 100px minmax(0, 1fr); }
+  .form-row.cols-address > :last-child { grid-column: 1 / -1; }
+}
 .form-row.cols-place { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); }
 /* Karte Lieferanschriften (#913) in der schmalen Seitenspalte: PLZ und Ort in einer Zeile, Land darunter, nach der Breite der Karte */
 .lieferanschriften-card { container: lieferanschriften / inline-size; }
@@ -1132,7 +1139,7 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 /* Rollt eine Tabelle seitlich, liegt an der Kante, hinter der es weitergeht, ein Schatten wie beim Blatt der Vorschau
    (SheetScroll); --rand-start und --rand-ende setzt ScrollTable.tsx. Ein innerer Schatten bleibt am Rahmen stehen und liegt
    unter dem Inhalt. Kein Verlauf als Hintergrundbild: Davor kann axe den Kontrast eines Textes nicht bestimmen */
-.table-scroll, .report-table {
+.table-scroll, .report-table, .buchungszeilen {
   box-shadow:
     inset 30px 0 20px -20px color-mix(in srgb, var(--rand-schatten) calc(var(--rand-start, 0) * 100%), transparent),
     inset -30px 0 20px -20px color-mix(in srgb, var(--rand-schatten) calc(var(--rand-ende, 0) * 100%), transparent);
@@ -1423,7 +1430,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block.dragging { position: relative; z-index: 2; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .sortable-block.dragging .btn.griff { cursor: grabbing; }
 .line-row > :is(.format-field, .line-ergaenzen) { grid-column: 1 / -1; }
-.line-row .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
+.line-row .line-detail, .delivery-lines .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
 .line-row input, .line-row select { min-height: var(--control-h); padding: 0 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; }
 /* Zahlen in der Schrift des Formulars, rechtsbündig mit gleich breiten Ziffern */
 .line-row input.num { font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -1789,6 +1796,49 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .summen-ergebnis > .banner > .btn { margin-left: auto; flex: none; }
 .summen-ergebnis > .field-error { margin: 0; }
 .positionen-karte { margin: 0; }
+/* Sätze laut Beleg ohne Position (#1975): der Satz als schmale Auswahl hinter „USt“, rechts neben dem Feld der Mülleimer */
+.summen-satz { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.summen-satz-wahl { width: 96px; }
+.summen-feld-mit-aktion { display: inline-flex; align-items: center; gap: 4px; }
+/* Die übrigen Felder und der Kopf „laut Beleg“ rücken um den Mülleimer (36px) und seinen Abstand ein, damit alle Beträge
+   bündig unter dem Kopf stehen */
+.summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 40px; }
+.summen-tabelle:has(.summen-ohne-position) tr:not(.summen-ohne-position) .summen-feld { margin-right: var(--summen-einzug); }
+.summen-tabelle:has(.summen-ohne-position) thead th:last-child { padding-right: var(--summen-einzug); }
+.summen-tabelle .summen-satz-neu > td { padding-left: 0; }
+/* Auf dem Handy passt die Zeile mit Auswahl und Mülleimer nur knapper in die Breite: ohne das sichtbare Wort „USt“ vor
+   der Auswahl (es bleibt für Screenreader im Zeilenkopf), mit schmaleren Feldern und dem Mülleimer in 32px wie in den
+   Positionen */
+@media (max-width: 640px) {
+  .summen-satz-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .summen-satz-wahl { width: 76px; }
+  .summen-satz-wahl .select-button { padding: 0 28px 0 8px; background-position: right 10px center; }
+  .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 36px; }
+  .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 8px; }
+  .summen-tabelle:has(.summen-ohne-position) th[scope="row"], .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
+  .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 88px; }
+  .summen-feld-mit-aktion > .btn-icon { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
+}
+/* 320 px (docs/barrierefreiheit.md): Auswahl, Felder und Abstände noch eine Stufe schmaler */
+@media (max-width: 360px) {
+  .summen-satz-wahl { width: 68px; }
+  .summen-satz-wahl .select-button { padding: 0 24px 0 8px; background-position: right 8px center; }
+  .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 4px; }
+  .summen-tabelle:has(.summen-ohne-position) th[scope="row"], .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
+  .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 76px; padding-inline: 8px; }
+}
+/* „So wird gebucht“ (#1975): ein EinklappAbschnitt wie „Zum Überweisen“; die Tabelle scrollt am Handy (ScrollTable) */
+.so-wird-gebucht-inhalt p { margin: 0; }
+.buchungszeilen-titel { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.buchungszeilen { width: 100%; border-collapse: collapse; font-size: 14px; }
+.buchungszeilen th, .buchungszeilen td { padding: 8px 0 8px 16px; font-weight: 400; text-align: left; vertical-align: baseline; }
+.buchungszeilen :is(th, td):first-child { padding-left: 0; }
+.buchungszeilen thead th { padding-top: 0; font-size: 12px; color: var(--muted); }
+.buchungszeilen tbody > tr > * { border-top: 1px solid var(--line-soft); }
+.buchungszeilen tfoot > tr > * { border-top: 1px solid var(--line); font-weight: 600; }
+.buchungszeilen .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Während neu gerechnet wird, steht das alte Ergebnis blass da */
+.so-wird-gebucht-inhalt .veraltet { opacity: 0.55; transition: opacity var(--fade); }
 .positionen-karte > p { margin: 0; }
 .page-head .actions { align-items: center; }
 /* Kopf der Belegansicht: Titel links, rechts oben das Blättern, darunter die Aktionen. „Nächster“ steht so immer am
@@ -1990,7 +2040,10 @@ fieldset.card > legend + * { clear: both; }
 /* Abstand wie zwischen den Blättern der Rechnungsvorschau (.sheet): Enger fiele der Schatten einer Seite auf die davor */
 .seiten-stapel { display: flex; flex-direction: column; gap: 28px; margin-inline: auto; }
 /* Papier bleibt in jedem Theme weiß; hell auch für die Systemfarbe der Markierung */
-.seite { position: relative; overflow: hidden; border-radius: 4px; background: #fff; box-shadow: var(--paper-shadow); color-scheme: light; }
+.seite { position: relative; overflow: hidden; border-radius: 4px; background: #fff; box-shadow: var(--paper-shadow); color-scheme: light; --fund: #1f6f5c; --fund-ink: #17574a; --fund-soft: #e5f1ec; }
+[data-theme="ozean"] .seite { --fund: #1d5fa8; --fund-ink: #174d8a; --fund-soft: #e4eefa; }
+[data-theme="pflaume"] .seite { --fund: #7a3e8f; --fund-ink: #6a347d; --fund-soft: #f3e8f6; }
+[data-theme="graphit"] .seite { --fund: #2f3a45; --fund-ink: #2f3a45; --fund-soft: #e9ecef; }
 /* Das Blatt steht mittig in seiner Fläche und dreht sich darin (transform im Element) */
 .seite-blatt { position: absolute; top: 50%; left: 50%; }
 .seite-blatt > img { display: block; width: 100%; height: 100%; user-select: none; }
@@ -2003,6 +2056,39 @@ fieldset.card > legend + * { clear: both; }
    Farbe ist im dunklen Modus fast weiß wie das Papier, und macOS liefert SelectedItem schon so blass, dass davon nichts bleibt */
 .pdf-text-layer ::selection { color: transparent; background: rgb(0 0 255 / 0.25); }
 .seiten-mehr { margin: 0; text-align: center; }
+/* Fundstellen der Werte im Beleg (#2028): ruhige getönte Umrandung mit runder Nummernpille im Farbton des Themes
+   (--fund auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus Kontrast bleibt; am Formular die
+   normalen Theme-Tokens). Aktiv füllt sich die Nummer voll und die übrigen Boxen treten zurück. */
+.fund-ebene { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.fund-box { position: absolute; border-radius: 3px; background: color-mix(in srgb, var(--fund) 8%, transparent); outline: 1px solid color-mix(in srgb, var(--fund) 80%, transparent); transition: opacity var(--fade), background-color var(--fade), outline-color var(--fade); }
+.fund-ebene:has(.fund-box.aktiv) .fund-box:not(.aktiv) { opacity: 0.42; }
+.fund-box.aktiv { z-index: 2; opacity: 1; background: color-mix(in srgb, var(--fund) 16%, transparent); outline: 2px solid var(--fund); outline-offset: 1px; }
+.fund-nr { position: absolute; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--fund) 45%, transparent); border-radius: 999px; background: var(--fund-soft); color: var(--fund-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; pointer-events: auto; transition: background-color var(--fade), color var(--fade), border-color var(--fade); }
+.fund-box.aktiv .fund-nr, .fund-nr:hover { background: var(--fund); color: #fff; border-color: var(--fund); }
+.fund-nr:focus-visible { outline: 2px solid var(--fund); outline-offset: 2px; }
+/* Am Feld dieselbe Nummernpille in den Theme-Tokens; nicht gefunden ein Ausrufezeichen in Warnfarbe */
+.fund-marke { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; vertical-align: 1px; transition: background-color var(--fade), color var(--fade), border-color var(--fade), box-shadow var(--fade); }
+.fund-marke.aktiv, .fund-eintrag.aktiv .fund-marke { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fund-marke.fund-hinweis { background: var(--warn-soft); color: var(--warn-ink); border-color: var(--warn-dot); }
+.position-text-feld { display: flex; align-items: center; gap: 8px; }
+.position-text-feld > input { flex: 1 1 auto; min-width: 0; }
+/* Die Liste unter dem Beleg nur in der Überblendung (Handy, vergrößert); neben dem Formular stehen die Nummern an den Feldern */
+.fund-liste { display: none; }
+.preview-dialog-body .fund-liste { display: block; margin-top: 16px; }
+.fund-liste h3 { margin: 0 0 8px; font-weight: 600; }
+.fund-liste ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.fund-eintrag { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; transition: background-color var(--fade), border-color var(--fade); }
+button.fund-eintrag { cursor: pointer; }
+@media (hover: hover) { button.fund-eintrag:hover { background: var(--hover); } }
+.fund-eintrag.aktiv { border-color: var(--accent); background: var(--accent-tint); box-shadow: inset 0 0 0 1px var(--accent); }
+.fund-eintrag-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .fund-box { outline-color: Highlight; }
+  .fund-ebene:has(.fund-box.aktiv) .fund-box:not(.aktiv) { opacity: 1; }
+  .fund-eintrag.aktiv { border-color: Highlight; }
+  .fund-nr, .fund-marke { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: Highlight; }
+  .fund-box.aktiv .fund-nr, .fund-marke.aktiv, .fund-eintrag.aktiv .fund-marke { background: Highlight; color: HighlightText; }
+}
 .seiten-ersatz > p { margin: 0; }
 /* Die Spalte ist schon die Karte: Eine Meldung statt der Ansicht steht darin ohne eigenen Rahmen (DESIGN.md, Karten) */
 .preview-pane-file > .card { border: 0; border-radius: 0; box-shadow: none; }
@@ -2022,7 +2108,7 @@ fieldset.card > legend + * { clear: both; }
   /* Übrige Tabellen: Text darf umbrechen (Beträge bleiben dank geschütztem Leerzeichen zusammen),
      was dann noch zu breit ist, scrollt in der Karte statt die Seite zu verbreitern. In einer ScrollBox scrollt nur
      deren Rahmen: Er nimmt den Fokus an, nicht die Tabelle darin (WCAG 2.1.1) */
-  .report-table:not(.stack-table, .table-scroll *) { display: block; overflow-x: auto; }
+  .report-table:not(.stack-table, .table-scroll *), .buchungszeilen { display: block; overflow-x: auto; }
 }
 
 /* Tablet mit ausgeklappter Seitenleiste (861–1024 px): die Arbeitsfläche ist schmaler als 760 px;
