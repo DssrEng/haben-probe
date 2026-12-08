@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, useRef, useState } from "react";
+import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
 import { FieldEnd, FieldIcon, fieldEndStyle } from "./FieldEnd.tsx";
 
 type FeldEigenschaften = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "defaultValue"> & {
@@ -23,6 +23,14 @@ export function DatumFeld({ value, defaultValue, onChange, required, disabled, r
   const wert = kontrolliert ? value : (stand ?? defaultValue ?? "");
   const leerbar = !required && !disabled && !readOnly;
   const icons = leerbar && wert ? [<FieldIcon key="leeren" label="Datum leeren" icon="close" onClick={leeren} />] : [];
+
+  // form.reset() setzt das Feld zurück, ohne ein Ereignis am Feld auszulösen: Dann zählt wieder defaultValue
+  useEffect(() => {
+    const formular = eingabeRef.current?.form;
+    const zuruecksetzen = () => setStand(null);
+    formular?.addEventListener("reset", zuruecksetzen);
+    return () => formular?.removeEventListener("reset", zuruecksetzen);
+  }, []);
 
   function leeren() {
     const eingabe = eingabeRef.current;
