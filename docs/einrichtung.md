@@ -385,7 +385,7 @@ Im Einzelunternehmen und in der GbR; bei GmbH und UG fehlt der Abschnitt. Unter 
 
 - Leer oder 0 heißt kein Privatanteil.
 - Am Beleg schlägt Haben den Wert vor; vorschlagen lassen sich 1 bis 99 %. Bei 100 % legt die Auslesung die Positionen als Privatentnahme an.
-- Höchstens zwei Nachkommastellen: Haben rundet eine Vorgabe nicht selbst, der Satz reicht bis 99,99 %.
+- Höchstens zwei Nachkommastellen: Haben rundet eine Vorgabe nicht selbst, der Satz reicht in den Firmendaten bis 100 %.
 
 Mehr unter [Belege](belege.md#privatanteil).
 

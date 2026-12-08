@@ -116,17 +116,18 @@ describe("Fremdwährung und Gutschrift: der gespeicherte Betrag kommt beim Öffn
   it("15,00 USD brutto öffnet mit dem Satz 42,86 %, die Beträge bleiben nach Brutto ↔ netto", () => {
     const { positionen, saetze } = usd(1);
     const geladen = positionenAusDetail(positionen, saetze, true, "brutto");
-    expect(geladen[1]).toMatchObject({ prozent: "42,86", privatBetrag: null, fest: { net: 1_260, tax: null } });
+    expect(geladen[1]).toMatchObject({ prozent: "42,86", privatBetrag: "15,00", fest: { net: 1_260, tax: null } });
+    // Das Betragsfeld zeigt, was eingegeben war (15,00 USD), nicht 14,99 aus der Steuer des Nettos
     const netto = wechsleBasis(geladen, "netto");
-    expect(netto[1]!.fest).toEqual({ net: 1_260, tax: null });
-    expect(wechsleBasis(netto, "brutto")[1]!.prozent).toBe("42,86");
+    expect(netto[1]).toMatchObject({ privatBetrag: "12,60", fest: { net: 1_260, tax: null } });
+    expect(wechsleBasis(netto, "brutto")[1]).toMatchObject({ privatBetrag: "15,00", prozent: "42,86" });
   });
 
   it("die Gutschrift mit −15,00 USD öffnet mit demselben Satz", () => {
     const { positionen, saetze } = usd(-1);
     expect(positionenAusDetail(positionen, saetze, true, "brutto")[1]).toMatchObject({
       prozent: "42,86",
-      privatBetrag: null,
+      privatBetrag: "-15,00",
       fest: { net: -1_260, tax: null },
     });
   });

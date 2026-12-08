@@ -305,7 +305,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(privat).toHaveValue("40");
     await privatBetrag.fill("15,00");
     await expect(privat).toHaveValue("42,87");
-    await expect(karte.getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
+    await expect(karte.getByText("Gilt als Betrag, kein Prozentsatz ergibt ihn genau. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
     // Über dem Brutto der Position: Speichern meldet es am Feld
     await privatBetrag.fill("40,00");
     await page.getByRole("button", { name: "Speichern" }).click();
