@@ -13,7 +13,7 @@ Am Beleg legst du fest, wie er bezahlt wird. Für Belege über das Geschäftskon
 | [SEPA-Datei](#überweisen-sepa-datei) | Einen oder mehrere offene Belege, als Datei fürs Online-Banking |
 | [GiroCode](#überweisen-per-girocode) | Einen Beleg mit der Banking-App bezahlen, etwa unterwegs |
 | [Über die Bank](#überweisen-über-die-bank-fints) | Einen Beleg direkt aus Haben überweisen, mit TAN, wenn das Konto über FinTS verbunden ist |
-| [Skonto](#skonto) | Abzug bei SEPA-Datei und GiroCode, wenn die E-Rechnung ihn anbietet |
+| [Skonto](#skonto) | Abzug bei SEPA-Datei, GiroCode und Überweisung über die Bank, wenn die E-Rechnung ihn anbietet |
 | [Verrechnen](#verrechnen-ohne-zahlung) | Rechnung gegen Gutschrift desselben Lieferanten, ohne Geldfluss |
 
 ## Bezahlung
