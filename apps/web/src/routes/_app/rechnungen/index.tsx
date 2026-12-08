@@ -96,7 +96,12 @@ function InvoicesPage() {
         ) : shown.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
             Keine Rechnung passt zu „{query}“.{" "}
-            <Link to="/rechnungen" onClick={() => setQuery("")}>
+            <Link
+              to="/rechnungen"
+              onClick={(event) => {
+                if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setQuery("");
+              }}
+            >
               Filter zurücksetzen
             </Link>
           </p>
