@@ -317,7 +317,7 @@ Haben bucht einen Dauerbeleg nie von selbst, auch nicht bei einem eindeutigen Tr
 
 ### Überweisungen aus Haben
 
-Jede Überweisung einer [SEPA-Datei aus Haben](belege-bezahlen.md#überweisen-sepa-datei) trägt eine eigene Referenz (`HABEN-…`). Taucht sie in der Referenz oder im Verwendungszweck der Abbuchung wieder auf, schlägt Haben den Beleg mit „Überweisung aus Haben (HABEN-…)“ vor, auch wenn der Betrag nach Skonto nicht mehr stimmt oder die Bank den Verwendungszweck kürzt. Wurde mit Skonto überwiesen, bleibt nach **Zuordnen** der Skontobetrag offen; ihn buchst du mit **Rest … als erhaltenes Skonto** aus.
+Jede Überweisung einer [SEPA-Datei aus Haben](belege-bezahlen.md#überweisen-sepa-datei) und jede [über die Bank](belege-bezahlen.md#überweisen-über-die-bank-fints) trägt eine eigene Referenz (`HABEN-…`). Taucht sie in der Referenz oder im Verwendungszweck der Abbuchung wieder auf, schlägt Haben den Beleg mit „Überweisung aus Haben (HABEN-…)“ vor, auch wenn der Betrag nach Skonto nicht mehr stimmt oder die Bank den Verwendungszweck kürzt. Wurde mit Skonto überwiesen, bleibt nach **Zuordnen** der Skontobetrag offen; ihn buchst du mit **Rest … als erhaltenes Skonto** aus.
 
 ### Lastschriften aus Haben
 
