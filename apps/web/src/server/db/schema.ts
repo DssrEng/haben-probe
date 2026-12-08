@@ -3555,6 +3555,33 @@ export const sepaTransferItems = pgTable(
   (t) => [index("sepa_transfer_items_document").on(t.documentId), check("sepa_transfer_items_amount", sql`${t.amount} > 0 and ${t.skonto} >= 0`)],
 );
 
+/**
+ * Was zu einer Überweisung über FinTS geschah (#2722), nur anhängen; je Überweisung gilt die letzte Zeile. „gesendet“
+ * steht vor dem Auftrag an die Bank: Bleibt es die letzte Zeile, etwa nach einem Absturz, ist der Ausgang unklar.
+ * „bestaetigt“: Die Person überweist trotz abweichendem Empfänger. „freigegeben“: Der Inhaber hat nach einem unklaren
+ * oder ausgeführten Auftrag im Konto nachgesehen und gibt den Beleg für eine weitere Überweisung frei.
+ */
+export const fintsTransferResults = pgTable(
+  "fints_transfer_results",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    transferItemId: uuid("transfer_item_id")
+      .notNull()
+      .references(() => sepaTransferItems.id),
+    status: text("status", { enum: ["gesendet", "bestaetigt", "ausgefuehrt", "abgelehnt", "unklar", "freigegeben"] }).notNull(),
+    /** Ergebnis der Prüfung des Empfängers (Verification of Payee), wenn die Bank eines meldete */
+    payeeCheck: text("payee_check", { enum: ["match", "closeMatch", "noMatch", "notApplicable"] }),
+    /** Text der Bank oder von lib-fints */
+    message: text("message"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("fints_transfer_results_item").on(t.transferItemId),
+    check("fints_transfer_results_status", sql`${t.status} in ('gesendet', 'bestaetigt', 'ausgefuehrt', 'abgelehnt', 'unklar', 'freigegeben')`),
+    check("fints_transfer_results_payee_check", sql`${t.payeeCheck} is null or ${t.payeeCheck} in ('match', 'closeMatch', 'noMatch', 'notApplicable')`),
+  ],
+);
+
 /** Erzeugte Lastschriftdateien (pain.008, #445) mit Gläubigerkonto, Anzahl, Summe und XML; nur anhängen */
 export const sepaDirectDebits = pgTable("sepa_direct_debits", {
   id: uuid("id").primaryKey().defaultRandom(),

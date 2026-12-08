@@ -5,6 +5,7 @@ import { type FintsTestbank, startFintsTestbank } from "./testbank.ts";
 import {
   fintsKannUeberweisen,
   fintsUeberweisen,
+  fintsUeberweisungAngeboten,
   fintsUeberweisungAbbrechen,
   fintsUeberweisungMitTan,
   fintsUeberweisungsAntwort,
@@ -35,7 +36,7 @@ describe("Überweisung über FinTS gegen die nachgebaute Bank (#2722)", () => {
   });
 
   beforeEach(() => {
-    Object.assign(bank.zustand, { freigegeben: false, ueberweisungAblehnen: false, ueberweisungOhneAntwort: false, ueberweisungen: [] });
+    Object.assign(bank.zustand, { freigegeben: false, ueberweisungAblehnen: false, ueberweisungOhneAntwort: false, ueberweisungen: [], anfragen: [] });
   });
 
   /** Verbunden mit gewähltem Verfahren: chipTAN (912) oder pushTAN (921) */
@@ -50,6 +51,7 @@ describe("Überweisung über FinTS gegen die nachgebaute Bank (#2722)", () => {
   it("überweist nach der TAN genau einmal, mit Betrag, Zweck und EndToEndId", async () => {
     const client = await verbunden(912);
     const konto = fintsKonten(client).abrufbar[0]!;
+    expect(fintsUeberweisungAngeboten(client, konto)).toBe(true);
     expect(fintsKannUeberweisen(client, konto)).toBe(true);
 
     const erste = await fintsUeberweisen(client, konto, auftrag);
@@ -99,6 +101,13 @@ describe("Überweisung über FinTS gegen die nachgebaute Bank (#2722)", () => {
     expect(bank.zustand.ueberweisungen).toHaveLength(1);
   });
 
+  it("sendet nichts, wenn lib-fints die Angaben schon vorher ablehnt, und meldet das als abgelehnt", async () => {
+    const client = await verbunden(912);
+    const antwort = await fintsUeberweisen(client, fintsKonten(client).abrufbar[0]!, { ...auftrag, iban: "DE00000000000000000000" });
+    expect(antwort.art).toBe("abgelehnt");
+    expect(bank.zustand.anfragen.some((a) => a.segmente.includes("HKCCS"))).toBe(false);
+  });
+
   it("bricht bei der TAN ab, ohne zu überweisen", async () => {
     const client = await verbunden(912);
     const erste = await fintsUeberweisen(client, fintsKonten(client).abrufbar[0]!, auftrag);
@@ -140,10 +149,10 @@ describe("Antworten von lib-fints zur Überweisung", () => {
     });
   });
 
-  it("unterscheidet „unklar“ von „abgelehnt“ und wirft bei einem Netzfehler vor dem Auftrag", () => {
+  it("unterscheidet „unklar“ von „abgelehnt“; ein Netzfehler vor dem Auftrag ist „abgelehnt“ mit seinem Text", () => {
     const unklar = { ...basis, success: false, outcomeUncertain: true, retrySafe: false, requiresVopConfirmation: false, failureReason: "Antwort verloren." };
     expect(fintsUeberweisungsAntwort(client, unklar as unknown as TransferResponse)).toEqual({ art: "unklar", meldung: "Antwort verloren." });
     const netz = { ...unklar, outcomeUncertain: false, retrySafe: true, error: { message: "fetch failed" } };
-    expect(() => fintsUeberweisungsAntwort(client, netz as unknown as TransferResponse)).toThrow("fetch failed");
+    expect(fintsUeberweisungsAntwort(client, netz as unknown as TransferResponse)).toEqual({ art: "abgelehnt", meldung: "Antwort verloren. fetch failed" });
   });
 });

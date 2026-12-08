@@ -18,34 +18,55 @@ export interface FintsEingabe {
   medium?: string;
   /** IBANs der Konten, die Haben übernimmt */
   konten?: string[];
+  /** Überweisung trotz abweichendem Empfänger (#2722): true überweist, false bricht ab */
+  bestaetigen?: boolean;
 }
 
 export type FintsSchritt =
   | { art: "fertig"; ok: boolean; meldung: string; hinweise: string[]; neu: number }
   | { art: "verfahren"; vorgang: string; verfahren: { id: number; name: string; medien: string[] }[] }
   | { art: "konten"; vorgang: string; konten: { iban: string; name: string; gewaehlt: boolean }[] }
-  | { art: "tan"; vorgang: string; text: string; entkoppelt: boolean; bild: string | null; hinweis: string | null };
+  | { art: "tan"; vorgang: string; text: string; entkoppelt: boolean; bild: string | null; hinweis: string | null }
+  /** Die Bank hat den Empfänger geprüft (#2722): Name, wie er in der Überweisung steht, und was sie dazu meldet */
+  | {
+      art: "empfaenger";
+      vorgang: string;
+      ergebnis: "closeMatch" | "noMatch" | "notApplicable";
+      name: string;
+      iban: string;
+      vorschlag: string | null;
+      hinweise: string[];
+    };
 
 interface Vorgang {
   actor: string;
-  art: "tan" | "verfahren" | "konten";
+  art: "tan" | "verfahren" | "konten" | "empfaenger";
   bis: number;
   weiter: (eingabe: FintsEingabe) => Promise<FintsSchritt>;
+  /** Beim Verwerfen und nach Ablauf: etwa eine Überweisung bei der Bank abbrechen (#2722) */
+  abbrechen?: () => Promise<unknown>;
 }
 
 const vorgaenge = new Map<string, Vorgang>();
 
+/** Entfernt den Vorgang; ein Abbruch läuft im Hintergrund, sein Fehler bleibt ohne Folgen (er hält selbst fest, was geschah) */
+function entfernen(id: string) {
+  const vorgang = vorgaenge.get(id);
+  vorgaenge.delete(id);
+  void vorgang?.abbrechen?.().catch(() => undefined);
+}
+
 function aufraeumen(jetzt: number) {
-  for (const [id, v] of vorgaenge) if (v.bis <= jetzt) vorgaenge.delete(id);
+  for (const [id, v] of vorgaenge) if (v.bis <= jetzt) entfernen(id);
 }
 
 /** Merkt sich die Fortsetzung und gibt die Kennung für den Browser zurück */
-export function vorgangMerken(actor: string, art: Vorgang["art"], weiter: Vorgang["weiter"], jetzt = Date.now()): string {
+export function vorgangMerken(actor: string, art: Vorgang["art"], weiter: Vorgang["weiter"], jetzt = Date.now(), abbrechen?: Vorgang["abbrechen"]): string {
   aufraeumen(jetzt);
   const id = randomBytes(18).toString("base64url");
-  vorgaenge.set(id, { actor, art, bis: jetzt + LEBENSDAUER_MS, weiter });
+  vorgaenge.set(id, { actor, art, bis: jetzt + LEBENSDAUER_MS, weiter, abbrechen });
   // Auch wenn niemand fortsetzt oder abbricht (Fenster geschlossen): Client und PIN gehen nach der Lebensdauer
-  setTimeout(() => vorgaenge.delete(id), LEBENSDAUER_MS).unref();
+  setTimeout(() => entfernen(id), LEBENSDAUER_MS).unref();
   return id;
 }
 
@@ -58,13 +79,14 @@ export async function vorgangFortsetzen(actor: string, id: string, eingabe: Fint
   if (vorgang.art === "verfahren" && eingabe.verfahren === undefined) throw new BankError("Bitte ein TAN-Verfahren wählen.");
   // Vor dem Verbrauchen: Ohne Konto bleibt der Vorgang offen, und die Person wählt noch einmal
   if (vorgang.art === "konten" && !eingabe.konten?.length) throw new BankError("Wähle mindestens ein Konto.");
+  if (vorgang.art === "empfaenger" && eingabe.bestaetigen === undefined) throw new BankError("Bitte entscheiden: trotzdem überweisen oder abbrechen.");
   vorgaenge.delete(id);
   return vorgang.weiter(eingabe);
 }
 
 /** Bricht einen Vorgang ab, etwa wenn die Person das Formular schließt */
 export function vorgangVerwerfen(actor: string, id: string): void {
-  if (vorgaenge.get(id)?.actor === actor) vorgaenge.delete(id);
+  if (vorgaenge.get(id)?.actor === actor) entfernen(id);
 }
 
 /**
@@ -95,20 +117,32 @@ export interface FintsFolge<T> {
  * Browser, dessen Fortsetzung die TAN (oder bei pushTAN nur die Bestätigung) an die Bank gibt. Steht die Freigabe in
  * der App noch aus, kommt dieselbe Anfrage mit einem Hinweis zurück.
  */
-export async function mitTan<T>(actor: string, antwort: FintsAntwort<T>, folge: FintsFolge<T>, hinweis: string | null = null): Promise<FintsSchritt> {
+export async function mitTan<T>(
+  actor: string,
+  antwort: FintsAntwort<T>,
+  folge: FintsFolge<T>,
+  hinweis: string | null = null,
+  abbrechen?: Vorgang["abbrechen"],
+): Promise<FintsSchritt> {
   if (antwort.art === "ok") return folge.fertig(antwort.wert);
   if (antwort.art === "abgelehnt") return folge.abgelehnt(fintsAblehnung(antwort));
   const { anfrage } = antwort;
-  const vorgang = vorgangMerken(actor, "tan", async ({ tan }) => {
-    if (!anfrage.entkoppelt && !tan?.trim()) return mitTan(actor, antwort, folge, "Bitte die TAN eingeben.");
-    let naechste: FintsAntwort<T>;
-    try {
-      naechste = await folge.weiter({ referenz: anfrage.referenz, tan: anfrage.entkoppelt ? undefined : tan?.trim() });
-    } catch (error) {
-      return folge.ausfall(error);
-    }
-    const ausstehend = naechste.art === "tan" && anfrage.entkoppelt ? "Noch nicht freigegeben. Bitte in der App der Bank bestätigen und dann weiter." : null;
-    return mitTan(actor, naechste, folge, ausstehend);
-  });
+  const vorgang = vorgangMerken(
+    actor,
+    "tan",
+    async ({ tan }) => {
+      if (!anfrage.entkoppelt && !tan?.trim()) return mitTan(actor, antwort, folge, "Bitte die TAN eingeben.", abbrechen);
+      let naechste: FintsAntwort<T>;
+      try {
+        naechste = await folge.weiter({ referenz: anfrage.referenz, tan: anfrage.entkoppelt ? undefined : tan?.trim() });
+      } catch (error) {
+        return folge.ausfall(error);
+      }
+      const ausstehend = naechste.art === "tan" && anfrage.entkoppelt ? "Noch nicht freigegeben. Bitte in der App der Bank bestätigen und dann weiter." : null;
+      return mitTan(actor, naechste, folge, ausstehend, abbrechen);
+    },
+    Date.now(),
+    abbrechen,
+  );
   return { art: "tan", vorgang, text: anfrage.text, entkoppelt: anfrage.entkoppelt, bild: anfrage.bild ?? null, hinweis };
 }

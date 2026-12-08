@@ -1,6 +1,6 @@
 import type { Cents } from "@haben/core";
-import type { BankAccount, FinTSClient, TransferResponse, VopResult } from "lib-fints";
-import { fintsAusfallWerfen, fintsBankMeldung, fintsChallengeText, fintsTanAnfrage, type FintsTanAnfrage, type FintsWeiter } from "./sitzung.ts";
+import { type BankAccount, type FinTSClient, SepaValidationError, type TransferResponse, type VopResult } from "lib-fints";
+import { fintsBankMeldung, fintsChallengeText, fintsTanAnfrage, type FintsTanAnfrage, type FintsWeiter } from "./sitzung.ts";
 import { mitEingetippterTan } from "./tan-eintippen.ts";
 
 /*
@@ -45,7 +45,7 @@ function hinweise(vop: VopResult): string[] {
   return [...zeilen, ...(vop.notice ? [vop.noticeStructured ? fintsChallengeText(vop.notice) : vop.notice] : [])].filter((z) => z.trim() !== "");
 }
 
-/** Übersetzt eine Antwort von lib-fints; ein Ausfall vor dem Senden des Auftrags wirft wie beim Abruf */
+/** Übersetzt eine Antwort von lib-fints; ein Ausfall vor dem Senden des Auftrags ist „abgelehnt“ (nicht ausgeführt) */
 export function fintsUeberweisungsAntwort(client: FinTSClient, response: TransferResponse): FintsUeberweisungsAntwort {
   if (response.success) {
     if (response.requiresVopConfirmation && response.vop) {
@@ -59,14 +59,24 @@ export function fintsUeberweisungsAntwort(client: FinTSClient, response: Transfe
     return { art: "ausgefuehrt" };
   }
   // Ohne Antworten der Bank nicht deren Standardsatz „abgelehnt“: Bei „unklar“ stimmte er nicht
-  const meldung = [response.failureReason, response.bankAnswers.length > 0 ? fintsBankMeldung(response.bankAnswers) : ""].filter(Boolean).join(" ");
+  const teile = [response.failureReason, response.error?.message, response.bankAnswers.length > 0 ? fintsBankMeldung(response.bankAnswers) : ""];
+  const meldung = [...new Set(teile.filter(Boolean))].join(" ");
   if (response.outcomeUncertain) return { art: "unklar", meldung };
-  // retrySafe: Ein Netzfehler vor dem Auftrag wirft wie beim Abruf, damit die Verbindung nicht auf „Fehler“ geht
-  fintsAusfallWerfen(response);
+  // retrySafe, auch nach einem Netzfehler vor dem Auftrag: Die Bank hat nicht ausgeführt. Anders als beim Abruf wirft das
+  // nicht; so bleibt für den Aufrufer jede Ausnahme ein Fall, in dem der Ausgang offen ist
   return { art: "abgelehnt", meldung };
 }
 
-/** Kann die Bank von diesem Konto überweisen, laut gespeicherten BPD und UPD (ohne Anfrage an die Bank)? */
+/**
+ * Bietet die Bank HKCCS für dieses Konto an, laut gespeicherten BPD und UPD? Dann gibt es den Knopf. Ob lib-fints schon
+ * überweisen kann, sagt fintsKannUeberweisen: In BPD, die ein älteres lib-fints gespeichert hat, fehlen die Parameter der
+ * Prüfung des Empfängers (HIVPPS), bis eine Synchronisierung sie holt (README von lib-fints, „Synchronize once“).
+ */
+export function fintsUeberweisungAngeboten(client: FinTSClient, konto: BankAccount): boolean {
+  return client.config.isAccountTransactionSupported(konto, "HKCCS");
+}
+
+/** Kann lib-fints von diesem Konto überweisen (ohne Anfrage an die Bank)? */
 export function fintsKannUeberweisen(client: FinTSClient, konto: BankAccount): boolean {
   return client.canTransfer(konto);
 }
@@ -76,13 +86,20 @@ export function fintsKannUeberweisen(client: FinTSClient, konto: BankAccount): b
  * Cent-Betrag geteilt durch 100 hat höchstens zwei Nachkommastellen, die lib-fints prüft.
  */
 export async function fintsUeberweisen(client: FinTSClient, konto: BankAccount, auftrag: FintsUeberweisungsAuftrag): Promise<FintsUeberweisungsAntwort> {
-  const response = await client.transfer(konto, {
-    name: auftrag.name,
-    iban: auftrag.iban,
-    amount: auftrag.betrag / 100,
-    purpose: auftrag.zweck,
-    endToEndId: auftrag.endToEndId,
-  });
+  let response: TransferResponse;
+  try {
+    response = await client.transfer(konto, {
+      name: auftrag.name,
+      iban: auftrag.iban,
+      amount: auftrag.betrag / 100,
+      purpose: auftrag.zweck,
+      endToEndId: auftrag.endToEndId,
+    });
+  } catch (error) {
+    // lib-fints prüft vor dem Senden und nennt nur das Feld, nie den Wert: Nichts ging an die Bank
+    if (error instanceof SepaValidationError) return { art: "abgelehnt", meldung: `Haben konnte die Überweisung nicht senden: ${error.message}` };
+    throw error;
+  }
   return fintsUeberweisungsAntwort(client, response);
 }
 

@@ -18,6 +18,7 @@ export {
 export {
   fintsKannUeberweisen,
   fintsUeberweisen,
+  fintsUeberweisungAngeboten,
   fintsUeberweisungAbbrechen,
   fintsUeberweisungBestaetigen,
   fintsUeberweisungMitTan,

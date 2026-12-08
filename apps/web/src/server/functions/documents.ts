@@ -65,6 +65,7 @@ import {
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
 import {
+  belegFintsUeberweisungFuer,
   belegGirocodeFuer,
   documentBankAllocations,
   documentIbanCheck,
@@ -137,6 +138,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       payments: zeigtZahlungen(result.document, cancellation !== null) ? await documentPaymentList(data) : null,
       // GiroCode zum Überweisen, solange der Beleg über die Bank offen ist; bezahlen kann nur der Inhaber (#1967)
       girocode: await belegGirocodeFuer(context.user.role, data, today()),
+      // Überweisen über FinTS (#2722): Konten, deren Bank es anbietet, und eine Sperre nach einer laufenden oder unklaren Überweisung
+      fintsUeberweisung: await belegFintsUeberweisungFuer(context.user.role, data),
       // „Zahlung von Hand eintragen“ (#1867), solange der Beleg über das Konto offen ist und ein Konto dafür da ist
       zahlungVonHand: await zahlungVonHandMoeglich(context.user.role, { kind: "document", documentId: data }),
       // IBAN der E-Rechnung gegen die des Kontakts (#410)
