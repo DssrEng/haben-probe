@@ -51,13 +51,13 @@ type IbanInputProps = Omit<ComponentProps<"input">, "value" | "onChange" | "defa
 export function IbanInput({ value, onChange, onKeyDown, ref, ...props }: IbanInputProps) {
   const input = useRef<HTMLInputElement>(null);
 
-  function uebernehmen(wert: string, caret: number) {
+  function uebernehmen(wert: string, caret: number, marke?: number) {
     const element = input.current;
     const neu = ibanEingabe(wert);
     if (neu !== value) onChange(neu);
     if (!element) return;
     // Auch ohne neuen Zustand (etwa wenn nur ein Leerzeichen fällt) zeigt das Feld schon die umgeformte IBAN
-    const position = ibanCaret(wert, caret, neu);
+    const position = marke === undefined ? ibanCaret(wert, caret, neu) : Math.min(marke, neu.length);
     if (element.value !== neu) element.value = neu;
     element.setSelectionRange(position, position);
   }
@@ -78,7 +78,8 @@ export function IbanInput({ value, onChange, onKeyDown, ref, ...props }: IbanInp
       uebernehmen(element.value.slice(0, start - 2) + element.value.slice(start - 1), start - 1);
     } else if (event.key === "Delete" && element.value[start] === " ") {
       event.preventDefault();
-      uebernehmen(element.value.slice(0, start + 1) + element.value.slice(start + 2), start + 1);
+      // Die Schreibmarke steht hinter dem Leerzeichen, wo die entfernte Ziffer war: Eine neu getippte rückt genau dorthin
+      uebernehmen(element.value.slice(0, start + 1) + element.value.slice(start + 2), start + 1, start + 1);
     }
   }
 
