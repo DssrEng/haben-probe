@@ -109,6 +109,16 @@ describe("Volks- und Raiffeisenbank-CSV (#2496)", () => {
     expect(leer.warnings).toEqual([]);
   });
 
+  it("nimmt die Währung auch in Kleinbuchstaben", () => {
+    const klein = parseStatement(datei([mit(daten[4]!, 12, "eur")]));
+    expect(klein.transactions[0]?.currency).toBe("EUR");
+    expect(klein.warnings).toEqual([]);
+  });
+
+  it("zählt übersprungene Leerzeilen in der Zeilennummer eines Fehlers mit", () => {
+    expect(() => parseStatement(datei([daten[0]!, ";".repeat(17), mit(daten[1]!, 11, "abc")]))).toThrow("Ungültiger Betrag „abc“ (Zeile 4).");
+  });
+
   it("überspringt Zeilen nur aus Trennzeichen", () => {
     const leerzeile = ";".repeat(17);
     const mitLeerzeile = parseStatement(datei([daten[0]!, leerzeile, daten[1]!, leerzeile]));
