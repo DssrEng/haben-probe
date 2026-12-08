@@ -34,20 +34,21 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
 
   async function reset(kontenrahmen: "SKR03" | "SKR04") {
     await leeren(sql)`truncate document_cancellations, write_offs, allocations, cash_entries, journal_lines, journal_entries,
-      document_splits, document_amounts, documents, exchange_rates, year_closings, company cascade`;
+      document_splits, document_amounts, documents, exchange_rates, year_closings, cost_centers, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'soll', ${kontenrahmen}, false)`;
   }
 
   type Eingabe = Parameters<typeof documents.updateDocument>[2];
 
-  const position = (category: ExpenseCategory, net: number, extra: { tax?: number; parentId?: number; description?: string } = {}) => ({
+  const position = (category: ExpenseCategory, net: number, extra: { tax?: number; parentId?: number; description?: string; kost1Id?: string } = {}) => ({
     category,
     taxRate: 1900,
     net,
     tax: extra.tax ?? null,
     description: extra.description ?? "",
     parentId: extra.parentId ?? null,
+    ...(extra.kost1Id ? { kost1Id: extra.kost1Id } : {}),
   });
 
   const eingabe = (fall: Partial<Eingabe> = {}) =>
@@ -84,14 +85,26 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
     return id;
   }
 
-  const gebucht = async (id: string) =>
-    (
-      await sql<{ account: string; debit: string; credit: string }[]>`
-        select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
-        where e.source_type = 'document' and e.source_id = ${id}`
-    )
-      .map((l) => ({ account: l.account, debit: Number(l.debit), credit: Number(l.credit) }))
+  /** Die Buchungen zum Beleg wie im Journal: Beleg und getrennte Zahlung, je mit Tag und Zeilen mit Betrag */
+  const gebucht = async (id: string) => {
+    const zeilen = await sql<{ art: string; date: string; account: string; debit: string; credit: string }[]>`
+      select e.source_type as art, e.date::text as date, l.account, l.debit, l.credit
+      from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_type in ('document', 'belegzahlung') and e.source_id = ${id}`;
+    return zeilen
+      .map((l) => ({ art: l.art === "document" ? "beleg" : "zahlung", datum: l.date, account: l.account, debit: Number(l.debit), credit: Number(l.credit) }))
       .filter((l) => l.debit !== 0 || l.credit !== 0);
+  };
+
+  /** Das Journal hält keine Reihenfolge der Zeilen fest */
+  const sortiert = <Z extends { account: string; debit: number; datum?: string }>(zeilen: Z[]) =>
+    [...zeilen].sort((a, b) => (a.datum ?? "").localeCompare(b.datum ?? "") || a.account.localeCompare(b.account) || a.debit - b.debit);
+
+  /** Alle Zeilen der Vorschau flach, wie gebucht() sie liefert */
+  const flach = (ergebnis: Awaited<ReturnType<typeof vorschau.buchungsvorschau>>) => {
+    if (!("buchungen" in ergebnis)) throw new Error(ergebnis.problem);
+    return ergebnis.buchungen.flatMap((b) => b.zeilen.map(({ account, debit, credit }) => ({ art: b.art, datum: b.datum, account, debit, credit })));
+  };
 
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     it(`zeigt genau die Zeilen, die das Buchen schreibt, mit Namen (${kontenrahmen})`, async () => {
@@ -99,20 +112,18 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
       const k = KONTEN[kontenrahmen];
       const id = await beleg();
       const ergebnis = await vorschau.buchungsvorschau(id, eingabe());
-      if (!("zeilen" in ergebnis)) throw new Error(ergebnis.problem);
+      const zeilen = flach(ergebnis);
       await documents.bookDocument(actor, id);
-      // Das Journal hält keine Reihenfolge der Zeilen fest
-      const sortiert = <Z extends { account: string; debit: number }>(zeilen: Z[]) =>
-        [...zeilen].sort((a, b) => a.account.localeCompare(b.account) || a.debit - b.debit);
-      expect(sortiert(ergebnis.zeilen.map(({ account, debit, credit }) => ({ account, debit, credit })))).toEqual(sortiert(await gebucht(id)));
+      expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
       // Aufwand nur betrieblich, Vorsteuer ohne den privaten Teil, die Entnahme brutto
-      const soll = (account: string) => ergebnis.zeilen.filter((z) => z.account === account).reduce((s, z) => s + z.debit, 0);
+      const soll = (account: string) => zeilen.filter((z) => z.account === account).reduce((s, z) => s + z.debit, 0);
       expect(soll(k.telefon)).toBe(1_764 + 85);
       expect(soll(k.internet)).toBe(832);
       expect(soll(k.vorsteuer)).toBe(733 - 224);
       expect(soll(k.privat)).toBe(1_400);
-      expect(ergebnis.zeilen.find((z) => z.account === k.verbindlichkeiten)).toMatchObject({ credit: 4_590, debit: 0 });
-      expect(ergebnis.zeilen.find((z) => z.account === k.vorsteuer)?.name).toMatch(/Vorsteuer/);
+      expect(zeilen.find((z) => z.account === k.verbindlichkeiten)).toMatchObject({ credit: 4_590, debit: 0 });
+      if (!("buchungen" in ergebnis)) throw new Error(ergebnis.problem);
+      expect(ergebnis.buchungen[0]!.zeilen.find((z) => z.account === k.vorsteuer)?.name).toMatch(/Vorsteuer/);
     });
   }
 
@@ -126,11 +137,18 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
     );
     expect(ergebnis).toEqual({
       kontenrahmen: "SKR03",
-      zeilen: [
-        { account: "4925", name: expect.any(String), debit: 10_000, credit: 0 },
-        { account: "1576", name: expect.any(String), debit: 1_900, credit: 0 },
-        { account: "1600", name: expect.any(String), debit: 0, credit: 11_900 },
+      buchungen: [
+        {
+          datum: "2026-11-04",
+          art: "beleg",
+          zeilen: [
+            { account: "4925", name: expect.any(String), debit: 10_000, credit: 0 },
+            { account: "1576", name: expect.any(String), debit: 1_900, credit: 0 },
+            { account: "1600", name: expect.any(String), debit: 0, credit: 11_900 },
+          ],
+        },
       ],
+      hinweis: null,
     });
     const [nachher] = await sql<{ updated_at: Date }[]>`select updated_at from documents where id = ${id}`;
     expect(nachher!.updated_at).toEqual(vorher!.updated_at);
@@ -149,6 +167,63 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau eines Belegs (Postgres, #197
       }),
     );
     expect(ergebnis).toEqual({ problem: expect.stringMatching(/Erwerb/) });
+  });
+
+  it("§ 13b privat bezahlt: Beleg zum Tag der Entstehung, die Zahlung als eigene Buchung zum Belegdatum (#2147)", async () => {
+    await reset("SKR04");
+    const fall: Partial<Eingabe> = {
+      payment: "privat",
+      reverseCharge: "eu",
+      serviceFrom: "2026-10-01",
+      serviceTo: "2026-10-31",
+      positions: [position("software", 100_000)],
+      amounts: [{ taxRate: 1900, net: 0, tax: 0 }],
+      statedGross: 100_000,
+    };
+    const id = await beleg(fall);
+    const ergebnis = await vorschau.buchungsvorschau(id, eingabe(fall));
+    const zeilen = flach(ergebnis);
+    expect(zeilen.filter((z) => z.art === "zahlung")).toEqual([
+      { art: "zahlung", datum: "2026-11-04", account: KONTEN.SKR04.verbindlichkeiten, debit: 100_000, credit: 0 },
+      { art: "zahlung", datum: "2026-11-04", account: expect.any(String), debit: 0, credit: 100_000 },
+    ]);
+    expect(new Set(zeilen.filter((z) => z.art === "beleg").map((z) => z.datum))).toEqual(new Set(["2026-10-31"]));
+    await documents.bookDocument(actor, id);
+    expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
+  });
+
+  it("mit Kostenstellen rechnet sie in der Transaktion ohne Schreibrecht und mit den Codes im Buchungssatz", async () => {
+    await reset("SKR03");
+    await sql`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'A', 'Fahrzeug A', 'test')`;
+    const [kostA] = await sql<{ id: string }[]>`select id from cost_centers where code = 'A'`;
+    const fall = { positions: [position("internet", 10_000, { kost1Id: kostA!.id })], amounts: [{ taxRate: 1900, net: 0, tax: 1_900 }], statedGross: 11_900 };
+    const id = await beleg(fall);
+    const ergebnis = await vorschau.buchungsvorschau(id, eingabe(fall));
+    const zeilen = flach(ergebnis);
+    await documents.bookDocument(actor, id);
+    expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
+  });
+
+  it("nennt die Freigabe der Vorsteuer, wenn die Leistung erst nach dem Buchen ausgeführt wird (#693)", async () => {
+    await reset("SKR03");
+    const fall = { serviceFrom: "2026-12-01", serviceTo: "2026-12-31" };
+    const id = await beleg(fall);
+    expect(await vorschau.buchungsvorschau(id, eingabe(fall))).toMatchObject({ hinweis: expect.stringMatching(/Ausführung der Leistung/) });
+  });
+
+  it("Review: im abgeschlossenen Jahr nennt sie den Grund statt Zeilen, wie das Buchen ablehnt", async () => {
+    await reset("SKR03");
+    const id = await beleg();
+    await sql`insert into year_closings (year) values (2026)`;
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/2026 ist abgeschlossen/);
+    expect(await vorschau.buchungsvorschau(id, eingabe())).toEqual({ problem: expect.stringMatching(/2026 ist abgeschlossen/) });
+  });
+
+  it("Review: bar aus der leeren Kasse nennt sie den Grund statt Zeilen, wie das Buchen ablehnt", async () => {
+    await reset("SKR03");
+    const id = await beleg({ payment: "kasse" });
+    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Kassenbestand/);
+    expect(await vorschau.buchungsvorschau(id, eingabe({ payment: "kasse" }))).toEqual({ problem: expect.stringMatching(/Kassenbestand/) });
   });
 
   it("ohne Belegdatum nennt sie, was zum Buchen fehlt", async () => {

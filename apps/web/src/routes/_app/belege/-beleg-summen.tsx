@@ -165,6 +165,9 @@ function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
   );
 }
 
+/** Sätze ohne Position, in denen ein Betrag steht; an ihnen hält das Buchen an */
+const saetzeOhnePositionMitBetrag = (f: DocumentFormState) => saetzeOhnePosition(f, Boolean(f.reverseCharge)).filter((satz) => f.steuerLautBeleg[satz]?.trim());
+
 /** Zustand des Abgleichs für den Live-Bereich, ohne Betrag; leer, solange nichts zu vergleichen ist */
 function abgleichZustand(f: DocumentFormState): string {
   const { rest, gesamt, error, saetze } = f;
@@ -172,6 +175,9 @@ function abgleichZustand(f: DocumentFormState): string {
   if (fehler) return fehler;
   if (!gesamt.trim()) return "Ohne Gesamt vom Beleg prüft Haben nichts nach.";
   if (rest === null || saetze === null) return "";
+  // Wie RestBox: Ein Satz ohne Position mit Betrag hält das Buchen an, dann stimmt es nicht
+  const ohne = saetzeOhnePositionMitBetrag(f);
+  if (rest === 0 && ohne.length > 0) return ohne.map((satz) => `${formatTaxRate(satz)} hat keine Position`).join(", ");
   if (rest === 0) return "Stimmt mit dem Beleg";
   return restFehlt(rest, gesamtLautBeleg(gesamt) ?? 0) ? "Noch nicht alles verteilt" : "Zu viel verteilt";
 }
@@ -197,7 +203,7 @@ function RestBox({ f }: { f: DocumentFormState }) {
   }
   if (rest === null || saetze === null) return null;
   // Stimmt das Gesamt, steht aber ein Satz ohne Position da, sagt der Hinweis darüber, was fehlt
-  if (rest === 0 && saetzeOhnePosition(f, Boolean(f.reverseCharge)).some((satz) => f.steuerLautBeleg[satz]?.trim())) return null;
+  if (rest === 0 && saetzeOhnePositionMitBetrag(f).length > 0) return null;
   if (rest === 0) {
     return (
       <div id="beleg-rest" className="banner banner-ok">

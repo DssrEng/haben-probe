@@ -160,6 +160,13 @@ describe("Belegformular mit Positionen (#1975)", () => {
     expect(documentInput(felder, verworfen([1900]), documentFigures(felder, verworfen([1900]), data, false)).lautBelegVerworfen).toEqual([]);
   });
 
+  it("eine geleerte Zeile ohne Position geht beim Speichern als verworfen mit, sonst käme die gelesene Steuer wieder (Review #2718)", () => {
+    const geleert = { ...zeilen("45,90", { 700: " " }), zusatzSaetze: [700] } as DocumentRows;
+    expect(documentInput(felder, geleert, documentFigures(felder, geleert, data, false)).lautBelegVerworfen).toEqual([700]);
+    const gefuellt = { ...zeilen("45,90", { 700: "7,33" }), zusatzSaetze: [700] } as DocumentRows;
+    expect(documentInput(felder, gefuellt, documentFigures(felder, gefuellt, data, false)).lautBelegVerworfen).toEqual([]);
+  });
+
   it("festgeschrieben gilt die gebuchte Steuer je Satz, nicht die neu gerechnete (Review #2463)", () => {
     const gebucht = { ...data, document: { ...data.document, currency: "EUR" }, amounts: [{ taxRate: 1900, net: 3_772, tax: 716 }] } as unknown as Detail;
     const [satz] = documentFigures(felder, zeilen(""), gebucht, true).saetze!;

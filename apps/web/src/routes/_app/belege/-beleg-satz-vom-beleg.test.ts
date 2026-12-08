@@ -18,7 +18,7 @@ const stand = (fall: Partial<SaetzeVomBeleg> = {}): SaetzeVomBeleg => ({ zusatz:
 
 describe("Sätze laut Beleg ohne Position", () => {
   it("beim Öffnen steht ein gelesener Satz ohne Beträge als eigene Zeile mit seiner Steuer", () => {
-    expect(gelesenOhnePosition({ steuer: { 700: 733, 1900: 100 } }, [1900], false)).toEqual({ zusatz: [700], steuer: { 700: "7,33" } });
+    expect(gelesenOhnePosition({ steuer: { 700: 733, 1900: 100 } }, [1900], false)).toEqual({ zusatz: [1900, 700], steuer: { 700: "7,33" } });
   });
 
   it("bei § 13b, Erwerb oder gebuchtem Beleg keine Zeile ohne Position", () => {
@@ -28,6 +28,19 @@ describe("Sätze laut Beleg ohne Position", () => {
 
   it("eine Zeile ohne Position verschwindet, sobald eine Position ihren Satz hat", () => {
     expect(ohnePosition([700, 0], [1900, 700])).toEqual([0]);
+  });
+
+  it("ein gelesener Satz steht als Zeile, sobald keine Position ihn mehr hat, wie nach dem Speichern (Review #2718)", () => {
+    // Gelesen 7 %, die Position zu 7 % wird auf 19 % korrigiert
+    const { zusatz } = gelesenOhnePosition({ steuer: { 700: 270 } }, [700], false);
+    expect(ohnePosition(zusatz, [700])).toEqual([]);
+    expect(ohnePosition(zusatz, [1900])).toEqual([700]);
+    // Nach dem Speichern hat der Beleg keine Beträge zu 7 % mehr: dieselbe Zeile
+    expect(ohnePosition(gelesenOhnePosition({ steuer: { 700: 270 } }, [1900], false).zusatz, [1900])).toEqual([700]);
+  });
+
+  it("jeder Satz steht nur einmal, auch wenn er gelesen und angelegt ist", () => {
+    expect(ohnePosition([700, 700, 0], [1900])).toEqual([700, 0]);
   });
 
   it("„Steuersatz vom Beleg“ bietet den ersten Satz an, der noch keine Zeile hat", () => {

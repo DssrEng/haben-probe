@@ -284,8 +284,14 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
         : null,
     positions,
     statedGross: gesamtLautBeleg(rowState.gesamt) ?? null,
-    // Gelesene Sätze ohne Position, die korrigiert oder entfernt sind; einer mit Position ist nicht mehr verworfen
-    lautBelegVerworfen: rowState.verworfeneSaetze.filter((satz) => !parsed.some((p) => p.taxRate === satz)),
+    // Gelesene Sätze ohne Position, die korrigiert, entfernt oder geleert sind; einer mit Position ist nicht mehr verworfen.
+    // Ein angelegter Satz steht nicht in der Auslesung, dort ändert er nichts
+    lautBelegVerworfen: [
+      ...new Set([
+        ...rowState.verworfeneSaetze,
+        ...saetzeOhnePosition(rowState, Boolean(f.reverseCharge)).filter((satz) => !rowState.steuerLautBeleg[satz]?.trim()),
+      ]),
+    ].filter((satz) => !parsed.some((p) => p.taxRate === satz)),
     // Je Satz die Steuer wie gerechnet bzw. laut Beleg; bei § 13b rechnet Haben sie aus dem Netto
     amounts: parsed.map((p) =>
       foreign

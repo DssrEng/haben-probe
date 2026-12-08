@@ -8,6 +8,7 @@ import {
   naechsterSatz,
   ohnePositionFehler,
   ohnePositionSchluessel,
+  ohnePositionWege,
   SAETZE_VOM_BELEG,
   satzAendern,
   satzEntfernen,
@@ -20,7 +21,7 @@ import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 /*
  * Zeilen der Summen für Sätze laut Beleg ohne Position (#1975, -beleg-satz-vom-beleg.ts): Satz als Auswahl, Steuer laut
- * Beleg, × zum Entfernen; darunter „Steuersatz vom Beleg“ und je Zeile mit Betrag der Hinweis, dass sie keine Position hat.
+ * Beleg, Mülleimer zum Entfernen; darunter „Steuersatz vom Beleg“ und je Zeile mit Betrag der Hinweis, dass sie keine Position hat.
  */
 
 const gelesen = (data: Detail): BasisPoints[] => Object.keys(data.lautBeleg?.steuer ?? {}).map(Number);
@@ -49,7 +50,7 @@ export function OhnePositionZeilen({ f, data }: { f: DocumentFormState; data: De
           <td colSpan={3}>
             <button
               type="button"
-              className="btn btn-dashed btn-sm"
+              className="btn btn-dashed"
               onClick={() => {
                 const satz = naechsterSatz(gezeigt)!;
                 flushSync(() => uebernehmen(f, (stand) => ({ ...stand, zusatz: [...stand.zusatz, satz] })));
@@ -109,7 +110,7 @@ function OhnePositionZeile({ f, data, satz, andere }: { f: DocumentFormState; da
           {!f.readOnly && (
             <button
               type="button"
-              className="btn btn-ghost btn-icon btn-sm"
+              className="btn btn-ghost btn-icon btn-danger"
               aria-label={`Steuersatz ${rate} laut Beleg entfernen`}
               onClick={() => {
                 // Der Fokus geht auf „Steuersatz vom Beleg“, das jetzt wieder einen Satz anbietet (WCAG 2.4.3)
@@ -117,7 +118,7 @@ function OhnePositionZeile({ f, data, satz, andere }: { f: DocumentFormState; da
                 document.querySelector<HTMLButtonElement>(".summen-satz-neu button")?.focus();
               }}
             >
-              <Icon name="close" size={16} />
+              <Icon name="trash" size={16} />
             </button>
           )}
         </span>
@@ -136,9 +137,7 @@ export function OhnePositionHinweise({ f }: { f: DocumentFormState }) {
         <span>
           <strong>{formatTaxRate(satz)} hat keine Position</strong>
           <br />
-          {parseEuro(f.steuerLautBeleg[satz] ?? "") === null
-            ? "Trag die Steuer als Betrag ein, etwa 7,33."
-            : "Satz laut Beleg ändern oder die Zeile entfernen."}
+          {parseEuro(f.steuerLautBeleg[satz] ?? "") === null ? "Trag die Steuer als Betrag ein, etwa 7,33." : ohnePositionWege(satz)}
         </span>
       </div>
     ));

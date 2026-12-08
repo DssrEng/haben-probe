@@ -5,7 +5,7 @@ import type { SteuerLautBeleg } from "./-beleg-positionen.ts";
  * Sätze laut Beleg ohne Position (#1975): In den Summen steht je Satz der Positionen eine Zeile mit der Steuer laut Beleg.
  * Daneben kann ein Satz stehen, den keine Position hat: von der Auslesung gelesen („Satz falsch ausgelesen“, die KI las
  * 7 %, die Positionen haben 19 %) oder über „Steuersatz vom Beleg“ angelegt. Sein Satz lässt sich in der Auswahl ändern, die
- * Zeile mit × entfernen. Gebucht wird nur, was zu Positionen gehört; solange so eine Zeile einen Betrag trägt, hält
+ * Zeile mit dem Mülleimer entfernen. Gebucht wird nur, was zu Positionen gehört; solange so eine Zeile einen Betrag trägt, hält
  * Haben vor dem Buchen an. Ein gelesener Satz, der korrigiert oder entfernt ist, fällt beim Speichern aus der Auslesung
  * (`lautBelegVerworfen`), sonst käme er beim Öffnen wieder.
  */
@@ -23,8 +23,11 @@ export interface SaetzeVomBeleg {
 }
 
 /**
- * Beim Öffnen: gelesene Sätze, zu denen der Beleg keine Beträge hat, mit ihrer gelesenen Steuer. Bei § 13b und Erwerb
- * rechnet Haben die Steuer selbst, am gebuchten Beleg zählt nur das Gebuchte: dann keine.
+ * Beim Öffnen: Alle gelesenen Sätze können als Zeile ohne Position stehen. Eine Zeile steht, solange keine Position den Satz
+ * hat (`ohnePosition`), auch wenn erst eine Korrektur im Formular den Satz der Position ändert; so zeigt das Formular vor
+ * und nach dem Speichern dieselben Zeilen. Die gelesene Steuer liegt bereit für die Sätze ohne Beträge am Beleg, die der
+ * anderen steht in deren Zeile. Bei § 13b und Erwerb rechnet Haben die Steuer selbst, am gebuchten Beleg zählt nur das
+ * Gebuchte: dann keine.
  */
 export function gelesenOhnePosition(
   gelesen: { steuer: Record<number, Cents> } | null,
@@ -34,14 +37,15 @@ export function gelesenOhnePosition(
   if (!gelesen || ohne) return { zusatz: [], steuer: {} };
   const zusatz = Object.keys(gelesen.steuer)
     .map(Number)
-    .filter((satz) => !saetzeDesBelegs.includes(satz))
     .sort((a, b) => b - a);
-  return { zusatz, steuer: Object.fromEntries(zusatz.map((satz) => [satz, formatDecimal(gelesen.steuer[satz]!)])) };
+  const ohneBetraege = zusatz.filter((satz) => !saetzeDesBelegs.includes(satz));
+  return { zusatz, steuer: Object.fromEntries(ohneBetraege.map((satz) => [satz, formatDecimal(gelesen.steuer[satz]!)])) };
 }
 
-/** Die Zeilen ohne Position, in der Reihenfolge, in der sie angelegt sind */
-export const ohnePosition = (zusatz: readonly BasisPoints[], saetzeDerPositionen: readonly BasisPoints[]) =>
-  zusatz.filter((satz) => !saetzeDerPositionen.includes(satz));
+/** Die Zeilen ohne Position, in der Reihenfolge, in der sie angelegt sind, jeder Satz einmal */
+export const ohnePosition = (zusatz: readonly BasisPoints[], saetzeDerPositionen: readonly BasisPoints[]) => [
+  ...new Set(zusatz.filter((satz) => !saetzeDerPositionen.includes(satz))),
+];
 
 /** Der erste Satz, der noch keine Zeile hat; null, wenn alle da sind */
 export function naechsterSatz(gezeigt: readonly BasisPoints[]): BasisPoints | null {
@@ -52,7 +56,7 @@ export function naechsterSatz(gezeigt: readonly BasisPoints[]): BasisPoints | nu
 const verwerfen = (verworfen: readonly BasisPoints[], satz: BasisPoints, gelesen: readonly BasisPoints[]) =>
   gelesen.includes(satz) && !verworfen.includes(satz) ? [...verworfen, satz] : [...verworfen];
 
-/** Zeile ohne Position entfernen (×) */
+/** Zeile ohne Position entfernen (Mülleimer) */
 export function satzEntfernen(stand: SaetzeVomBeleg, satz: BasisPoints, gelesen: readonly BasisPoints[]): SaetzeVomBeleg {
   const { [satz]: _weg, ...steuer } = stand.steuer;
   return { zusatz: stand.zusatz.filter((s) => s !== satz), steuer, verworfen: verwerfen(stand.verworfen, satz, gelesen) };
@@ -79,8 +83,11 @@ export const zielFrei = (steuer: SteuerLautBeleg, satz: BasisPoints) => !steuer[
 export function ohnePositionFehler(satz: BasisPoints, text: string | undefined): string | null {
   if (!text?.trim()) return null;
   if (parseEuro(text) === null) return "Trag einen Betrag ein, etwa 7,33.";
-  return `${formatTaxRate(satz)} hat keine Position. Ändere den Satz laut Beleg oder entferne die Zeile.`;
+  return `${formatTaxRate(satz)} hat keine Position. ${ohnePositionWege(satz)}`;
 }
+
+/** Was hilft: Gehört der Satz zu einer Position, fehlt sie; sonst ist er falsch gelesen oder überflüssig */
+export const ohnePositionWege = (satz: BasisPoints) => `Leg eine Position mit ${formatTaxRate(satz)} an, ändere den Satz laut Beleg oder entferne die Zeile.`;
 
 /** Schlüssel des Fehlers je Satz ohne Position, für useSubmitCheck */
 export const ohnePositionSchluessel = (satz: BasisPoints) => `steuer-ohne-position-${satz}`;

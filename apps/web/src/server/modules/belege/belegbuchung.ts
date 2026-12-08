@@ -32,29 +32,40 @@ type Document = typeof schema.documents.$inferSelect;
 type Amount = { taxRate: number; net: number; tax: number; vorsteuerAnteil?: number | null };
 type Kostenstellen = Pick<PostingLine, "kost1" | "kost2">;
 
+/** Warum die Kostenstellen des Belegs nicht in den DATEV-Buchungssatz passen; null = sie passen. */
+export function kostenstellenProblem(firma: Parameters<typeof post>[1], buchung: Parameters<typeof post>[2]): string | null {
+  if (!buchung.lines.some((zeile) => zeile.kost1 || zeile.kost2)) return null;
+  try {
+    splitEntry({ ...buchung, voucher: "", locked: false }, firma.kontenrahmen);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Die Aufteilung mit Kostenstellen lässt sich nicht nach DATEV exportieren.";
+  }
+}
+
 /** Den Beleg erst festschreiben, wenn seine Kostenstellen in den DATEV-Buchungssatz passen. */
 export async function bucheBelegzeilen(tx: Tx, firma: Parameters<typeof post>[1], buchung: Parameters<typeof post>[2]): Promise<string> {
-  if (buchung.lines.some((zeile) => zeile.kost1 || zeile.kost2)) {
-    try {
-      splitEntry({ ...buchung, voucher: "", locked: false }, firma.kontenrahmen);
-    } catch (error) {
-      throw new UserError(error instanceof Error ? error.message : "Die Aufteilung mit Kostenstellen lässt sich nicht nach DATEV exportieren.");
-    }
-  }
+  const problem = kostenstellenProblem(firma, buchung);
+  if (problem) throw new UserError(problem);
   return post(tx, firma, buchung);
 }
 
 /** Die Kennungen der gespeicherten betrieblichen Zuordnungen beim Buchen in die Journalzeilen übernehmen. */
-export async function kostenstellenDerPositionen(tx: Tx, positionen: readonly Belegposition[]): Promise<ReadonlyMap<Belegposition, Kostenstellen>> {
+export async function kostenstellenDerPositionen(
+  tx: Tx,
+  positionen: readonly Belegposition[],
+  /** Die Vorschau liest nur, in einer Transaktion ohne Schreibrecht (#1975) */
+  sperren = true,
+): Promise<ReadonlyMap<Belegposition, Kostenstellen>> {
   const betrieb = positionen.filter((p) => !istEntnahme(p) && (p.kost1Id != null || p.kost2Id != null));
-  await sperreKostenstellen(tx, betrieb);
+  if (sperren) await sperreKostenstellen(tx, betrieb);
   const proPaar = new Map<string, Kostenstellen>();
   const jePosition = new Map<Belegposition, Kostenstellen>();
   for (const p of betrieb) {
     const paar = `${p.kost1Id ?? ""}|${p.kost2Id ?? ""}`;
     let codes = proPaar.get(paar);
     if (!codes) {
-      const { kost1, kost2 } = await loadCostCenterCodes(tx, p, { allowArchived: true });
+      const { kost1, kost2 } = await loadCostCenterCodes(tx, p, { allowArchived: true, sperren });
       codes = { ...(kost1 != null ? { kost1 } : {}), ...(kost2 != null ? { kost2 } : {}) };
       proPaar.set(paar, codes);
     }
@@ -218,11 +229,12 @@ export async function belegbuchungPlanen(
   positionen: readonly Belegposition[],
   firma: Firma,
   buchungstag: string | null,
+  { sperren = true }: { sperren?: boolean } = {},
 ) {
   const { vorsteuerAnteil, wirksameBetraege } = wirksameVorsteuer(firma, doc, amounts);
   const getrennt = buchungstag !== null && zahlungGetrennt(doc, buchungstag);
   const wieBank = getrennt ? { ...doc, payment: "bank" as const } : doc;
-  const kostenstellen = await kostenstellenDerPositionen(tx, positionen);
+  const kostenstellen = await kostenstellenDerPositionen(tx, positionen, sperren);
   const lines = belegZeilen(wieBank, wirksameBetraege, positionen, firma, vorsteuerAnteil, await loadOwnAccountNumbers(tx), kostenstellen);
   return { lines, getrennt, wieBank, vorsteuerAnteil, wirksameBetraege };
 }
