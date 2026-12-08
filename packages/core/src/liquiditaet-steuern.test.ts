@@ -165,6 +165,7 @@ describe("Sondervorauszahlung", () => {
     gezahlt: new Set<number>(),
     bundesland: "BW" as const,
     bankdatenAb: "2026-06-01" as string | null,
+    foundedOn: null as string | null,
   };
 
   it("am 10. Februar, geschätzt aus dem Vorjahr, solange für das Jahr keine angemeldet ist", () => {
@@ -188,8 +189,8 @@ describe("Sondervorauszahlung", () => {
     expect(sondervorauszahlungsPosten({ ...basis, dauerfrist: [...DAUERFRIST, { year: 2027, active: false, sondervorauszahlung: null }] })).toEqual([]);
   });
 
-  it("Beginn im November: zum Termin der Voranmeldung für November, nicht zum 10. Februar davor (#2648)", () => {
-    expect(sondervorauszahlungsPosten({ ...basis, dauerfrist: DAUERFRIST, beginn: { year: 2026, month: 11 } })).toMatchObject([
+  it("Gründung im November: zum Termin der Voranmeldung für November, nicht zum 10. Februar davor (#2648)", () => {
+    expect(sondervorauszahlungsPosten({ ...basis, dauerfrist: DAUERFRIST, foundedOn: "2026-11-02" })).toMatchObject([
       { datum: "2026-12-10", betrag: 110_000, sicherheit: "fest", text: "Sondervorauszahlung 2026" },
       { datum: "2027-02-10", betrag: 110_000, sicherheit: "geschaetzt", text: "Sondervorauszahlung 2027" },
     ]);

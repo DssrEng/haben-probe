@@ -2,7 +2,6 @@ import {
   ACCOUNTS,
   monthsOfPeriod,
   offeneUstZeitraeume,
-  parsePeriodKey,
   sondervorauszahlungsPosten,
   umsatzsteuerPosten,
   type Cents,
@@ -57,7 +56,6 @@ async function sondervorauszahlungGezahlt(k: Kontext): Promise<Set<number>> {
 export async function umsatzsteuerPostenLaden(k: Kontext, posten: readonly LiquiditaetsPosten[]): Promise<LiquiditaetsPosten[]> {
   const liste = await zeitraeume(k);
   const [frequencies, dauerfrist, gezahlt] = await Promise.all([loadFrequencies(), loadDauerfrist(), sondervorauszahlungGezahlt(k)]);
-  const beginn = k.foundedOn ? parsePeriodKey(k.foundedOn.slice(0, 7)) : null;
   const svz = k.kleinunternehmer(k.heute)
     ? []
     : sondervorauszahlungsPosten({
@@ -68,7 +66,7 @@ export async function umsatzsteuerPostenLaden(k: Kontext, posten: readonly Liqui
         gezahlt,
         bundesland: k.bundesland,
         bankdatenAb: k.bankdatenAb,
-        beginn,
+        foundedOn: k.foundedOn,
       });
   return [...umsatzsteuerPosten(liste, posten), ...svz];
 }

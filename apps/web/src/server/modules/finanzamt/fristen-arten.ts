@@ -87,9 +87,8 @@ export function sondervorauszahlungFristen(c: Kontext, frequencies: Frequencies,
   // Sondervorauszahlung: Bei monatlicher Abgabe mit Dauerfristverlängerung jedes Jahr neu, zum Termin aus
   // `sondervorauszahlungTermin` (§ 48 UStDV, #2648), im Gründungsjahr wie im Bereich Dauerfristverlängerung ab dem
   // Gründungsdatum. Erledigt, sobald sie für das Jahr eingetragen ist.
-  const beginn = c.company.foundedOn ? parsePeriodKey(c.company.foundedOn.slice(0, 7)) : null;
   for (let year = Number(c.start.slice(0, 4)) + 1; year <= Number(c.bis.slice(0, 4)); year++) {
-    const termin = sondervorauszahlungTermin(frequencies, year, c.bundesland, beginn);
+    const termin = sondervorauszahlungTermin(frequencies, year, c.bundesland, c.company.foundedOn);
     if (!termin || !dauerfristActive(dauerfrist, year)) continue;
     const datum = termin.datum;
     const erledigt = dauerfrist.some((d) => d.year === year && d.active && d.sondervorauszahlung !== null);

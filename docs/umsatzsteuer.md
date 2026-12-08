@@ -70,13 +70,13 @@ Mit der Dauerfristverlängerung gibst du jede Voranmeldung einen Monat später a
 
 | Abgabe | Antrag | Sondervorauszahlung |
 | --- | --- | --- |
-| monatlich, auch nur in einem Teil des Jahres | Antrag einmal; die Sondervorauszahlung meldest du jedes Jahr zum gesetzlichen Termin der ersten Voranmeldung an, ganz monatlich am 10. Februar (§ 48 Abs. 1 und 2 UStDV) | ein Elftel der Vorauszahlungen des Vorjahres (§ 47 UStDV), abgezogen in der letzten Voranmeldung des Jahres (Kz 39) |
+| monatlich, auch nur in einem Teil des Jahres | Antrag einmal; die Sondervorauszahlung meldest du jedes Jahr zum gesetzlichen Termin der ersten monatlichen Voranmeldung an, ganz monatlich am 10. Februar (§ 48 Abs. 1 und 2 UStDV) | ein Elftel der Vorauszahlungen des Vorjahres (§ 47 UStDV), abgezogen in der letzten Voranmeldung des Jahres (Kz 39) |
 | nur vierteljährlich | einmal, gilt bis zur Rücknahme oder zum Widerruf | keine |
 | befreit | nicht nötig | keine |
 
 - **Erst monatlich, dann vierteljährlich:** wie ganz monatlich, denn wer monatlich abgibt, bekommt die Verlängerung nur mit Sondervorauszahlung ([§ 47 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__47.html)).
 - **Erst vierteljährlich, dann monatlich,** etwa ab April: Haben setzt die Sondervorauszahlung zum Termin der ersten monatlichen Voranmeldung an, hier am 10. Mai, denn erst für sie gilt die Verlängerung mit Sondervorauszahlung ([§ 48 Abs. 1 Satz 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__48.html)). Ausdrücklich regeln das weder UStDV noch Umsatzsteuer-Anwendungserlass; klär den Termin im Zweifel mit dem Finanzamt, auch hier gibt es Verspätungs- und Säumniszuschläge (Abschnitt 18.4 Abs. 3 UStAE).
-- **Gründungsjahr:** Die Sondervorauszahlung meldest du mit dem Antrag an, zum Termin der ersten monatlichen Voranmeldung ab dem **Gründungsdatum** aus den Firmendaten, bei Beginn im Juni am 10. Juli ([§ 48 Abs. 1 Satz 1, 4 und 5 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__48.html)). Ohne Gründungsdatum nimmt Haben das ganze Jahr.
+- **Gründungsjahr:** Die Sondervorauszahlung meldest du mit dem Antrag an, zum Termin der ersten monatlichen Voranmeldung ab dem **Gründungsdatum** aus den Firmendaten, bei Beginn im Juni am 10. Juli ([§ 48 Abs. 1 Satz 1, 4 und 5 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__48.html)). Auch ob das Jahr als monatlich zählt, entscheiden die Zeiträume ab der Gründung. Ohne Gründungsdatum nimmt Haben das ganze Jahr.
 
 Auf der Seite **Umsatzsteuer** steht dafür in **Fristen und Zeitraum ändern** der Bereich **Dauerfristverlängerung &lt;Jahr&gt;**.
 

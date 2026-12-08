@@ -1,5 +1,5 @@
 import type { Cents } from "./money.ts";
-import { dueDate, isQuarter, type VatPeriod } from "./period.ts";
+import { dueDate, isQuarter, lastMonthOfPeriod, type VatPeriod } from "./period.ts";
 import type { Bundesland } from "./steuernummer.ts";
 import { filingPeriodsOfYear, type VatFrequency, type VatFrequencySetting } from "./voranmeldungszeitraum.ts";
 
@@ -10,14 +10,27 @@ import { filingPeriodsOfYear, type VatFrequency, type VatFrequencySetting } from
  */
 
 /**
+ * Zeiträume des Jahres mit Voranmeldung: im Jahr des Gründungsdatums (`foundedOn`, JJJJ-MM-TT) erst ab dem Zeitraum, in
+ * den die Gründung fällt, denn vorher gibt es keine Voranmeldung (§ 48 Abs. 1 Satz 1, 4 und 5 UStDV); sonst alle. Nicht
+ * die erste Buchung: Wer im Lauf des Jahres zu Haben wechselt, hatte vorher schon Voranmeldungen. Abgabeart und Termin
+ * der Sondervorauszahlung zählen beide nur diese Zeiträume, damit Karte, Antrag, Fristen und Liquiditätsvorschau gleich
+ * entscheiden (Selbstprüfung #2648).
+ */
+function zeitraeumeAbGruendung(settings: readonly VatFrequencySetting[], year: number, foundedOn: string | null): VatPeriod[] {
+  const ab = foundedOn?.startsWith(`${year}-`) ? Number(foundedOn.slice(5, 7)) : 1;
+  return filingPeriodsOfYear(settings, year).filter((period) => lastMonthOfPeriod(period).month >= ab);
+}
+
+/**
  * Abgabeart des Jahres für die Dauerfristverlängerung: monatlich, sobald einer seiner Zeiträume monatlich ist, auch bei
  * einem Wechsel im Jahr (#2648). Wer monatlich abzugeben hat, bekommt die Verlängerung nur mit einer Sondervorauszahlung
  * auf die Steuer des Kalenderjahres (§ 47 Abs. 1 UStDV), ein ganzes Jahr verlangt die Vorschrift nicht; angerechnet wird
  * sie im letzten Zeitraum mit Verlängerung, auch einem Quartal (§ 48 Abs. 4 UStDV). Sonst vierteljährlich, wenn ein
- * Zeitraum vierteljährlich ist, und ganz befreit keine.
+ * Zeitraum vierteljährlich ist, und ganz befreit keine. Im Gründungsjahr zählen die Zeiträume ab der Gründung
+ * (`zeitraeumeAbGruendung`): Monatlich ist ein Jahr genau dann, wenn es einen Termin für die Sondervorauszahlung hat.
  */
-export function dauerfristFrequency(settings: readonly VatFrequencySetting[], year: number): VatFrequency {
-  const periods = filingPeriodsOfYear(settings, year);
+export function dauerfristFrequency(settings: readonly VatFrequencySetting[], year: number, foundedOn: string | null): VatFrequency {
+  const periods = zeitraeumeAbGruendung(settings, year, foundedOn);
   if (periods.some((period) => !isQuarter(period))) return "monatlich";
   return periods.length > 0 ? "vierteljaehrlich" : "keine";
 }
@@ -28,19 +41,16 @@ export function dauerfristFrequency(settings: readonly VatFrequencySetting[], ye
  * Ganz monatlich ist das der 10. Februar (§ 48 Abs. 2 UStDV, Abschnitt 18.4 Abs. 3 UStAE). Einen Wechsel auf monatlich
  * im Jahr regeln beide nicht ausdrücklich: Haben nimmt dann die erste Voranmeldung, für die die Verlängerung mit
  * Sondervorauszahlung gilt (§ 48 Abs. 1 Satz 1 UStDV), bei „vierteljährlich, ab April: monatlich“ den 10. Mai (#2648).
- * Im Jahr des Beginns der Tätigkeit (`beginn`, Monat des Gründungsdatums) zählt erst der Zeitraum ab dem Beginn, denn
- * vorher gibt es keine Voranmeldung: bei Beginn im Juni die für Juni (§ 48 Abs. 1 Satz 1, 4 und 5 UStDV). Nicht die
- * erste Buchung: Wer im Lauf des Jahres zu Haben wechselt, bekäme sonst einen zu späten Termin. Ohne Gründungsdatum
- * und in anderen Jahren gilt das ganze Jahr.
+ * Im Gründungsjahr zählen die Zeiträume ab der Gründung (`zeitraeumeAbGruendung`), bei Beginn im Juni die Voranmeldung
+ * für Juni; ohne Gründungsdatum und in anderen Jahren das ganze Jahr.
  */
 export function sondervorauszahlungTermin(
   settings: readonly VatFrequencySetting[],
   year: number,
   bundesland: Bundesland | null,
-  beginn: VatPeriod | null = null,
+  foundedOn: string | null,
 ): { zeitraum: VatPeriod; datum: string } | null {
-  const ab = beginn?.year === year ? beginn.month : 1;
-  const zeitraum = filingPeriodsOfYear(settings, year).find((period) => !isQuarter(period) && period.month >= ab);
+  const zeitraum = zeitraeumeAbGruendung(settings, year, foundedOn).find((period) => !isQuarter(period));
   return zeitraum ? { zeitraum, datum: dueDate(zeitraum, bundesland) } : null;
 }
 

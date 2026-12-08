@@ -22,7 +22,8 @@ function wholeEuros(value: string): number | null {
  * Dauerfristverlängerung eines Jahres (§ 46–48 UStDV): Stand, Antrag über ELSTER (USt 1 H) und bei monatlicher Abgabe die
  * Sondervorauszahlung mit dem Vorschlag aus den Vorauszahlungen des Vorjahres; dazu der Eintrag von Hand, wenn der Antrag
  * außerhalb von Haben gestellt wurde oder die Verlängerung endet. Monatlich ist ein Jahr, sobald einer seiner Zeiträume
- * monatlich ist; dann gibt es einen Termin für die Sondervorauszahlung (`dauerfristFrequency`, #2648).
+ * ab der Gründung monatlich ist (`dauerfristFrequency`, #2648); genau dann gibt es einen Termin für die
+ * Sondervorauszahlung, und so prüft auch der Antrag.
  */
 export function DauerfristCard({ overview, setup }: { overview: Overview; setup: ElsterSetup & { companyIssues: string[] } }) {
   const router = useRouter();

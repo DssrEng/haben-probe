@@ -3,7 +3,6 @@ import {
   dauerfristActive,
   dauerfristFrequency,
   filingPeriodsOfYear,
-  parsePeriodKey,
   sondervorauszahlung,
   sondervorauszahlungFor,
   sondervorauszahlungTermin,
@@ -179,8 +178,8 @@ export async function dauerfristOverview(
   const [settings, submissions, vorschlag] = await Promise.all([loadDauerfrist(), dauerfristSubmissions(year), sondervorauszahlungVorschlag(year)]);
   return {
     year,
-    frequency: dauerfristFrequency(frequencies, year),
-    termin: sondervorauszahlungTermin(frequencies, year, firma.bundesland, firma.foundedOn ? parsePeriodKey(firma.foundedOn.slice(0, 7)) : null),
+    frequency: dauerfristFrequency(frequencies, year, firma.foundedOn),
+    termin: sondervorauszahlungTermin(frequencies, year, firma.bundesland, firma.foundedOn),
     active: dauerfristActive(settings, year),
     own: settings.find((s) => s.year === year) ?? null,
     sent: submissions.some((s) => s.kind === "send" && s.ok),
@@ -234,14 +233,13 @@ export async function submitDauerfrist(
     herstellerId: options.herstellerId,
     pin: options.pin,
     vorbereiten: async ({ test, herstellerId }) => {
-      const [frequencies, submissions] = await Promise.all([loadFrequencies(), dauerfristSubmissions(options.year)]);
+      const [frequencies, submissions, company] = await Promise.all([loadFrequencies(), dauerfristSubmissions(options.year), loadCompany()]);
       const problem = antragProblem(
-        dauerfristFrequency(frequencies, options.year),
+        dauerfristFrequency(frequencies, options.year, company.foundedOn),
         options,
         submissions.some((s) => s.kind === "send" && s.ok),
       );
       if (problem) throw new VatError(problem);
-      const company = await loadCompany();
       const issues = companyIssues(company);
       if (issues.length > 0) throw new VatError(`Firmendaten unvollständig: ${issues.join(", ")}.`);
       const xml = buildDauerfristXml({

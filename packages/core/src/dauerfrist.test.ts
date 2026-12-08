@@ -16,24 +16,24 @@ describe("Abgabeart des Jahres für die Dauerfristverlängerung (#2648)", () => 
   // § 47 Abs. 1 UStDV: Wer die Voranmeldungen monatlich zu übermitteln hat, bekommt die Verlängerung nur mit
   // Sondervorauszahlung auf die Steuer des Kalenderjahres; ein ganzes Jahr monatlich verlangt die Vorschrift nicht.
   it("monatlich, sobald ein Zeitraum des Jahres monatlich ist", () => {
-    expect(dauerfristFrequency(jahr(2025, [1, "monatlich"]), 2025)).toBe("monatlich");
-    expect(dauerfristFrequency(jahr(2025, [1, "vierteljaehrlich"], [4, "monatlich"]), 2025)).toBe("monatlich");
-    expect(dauerfristFrequency(jahr(2025, [1, "monatlich"], [7, "vierteljaehrlich"]), 2025)).toBe("monatlich");
-    expect(dauerfristFrequency(jahr(2025, [1, "keine"], [10, "monatlich"]), 2025)).toBe("monatlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "monatlich"]), 2025, null)).toBe("monatlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "vierteljaehrlich"], [4, "monatlich"]), 2025, null)).toBe("monatlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "monatlich"], [7, "vierteljaehrlich"]), 2025, null)).toBe("monatlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "keine"], [10, "monatlich"]), 2025, null)).toBe("monatlich");
   });
   it("nur Quartale: vierteljährlich, ohne Sondervorauszahlung", () => {
-    expect(dauerfristFrequency(jahr(2025, [1, "vierteljaehrlich"]), 2025)).toBe("vierteljaehrlich");
-    expect(dauerfristFrequency(jahr(2025, [1, "keine"], [7, "vierteljaehrlich"]), 2025)).toBe("vierteljaehrlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "vierteljaehrlich"]), 2025, null)).toBe("vierteljaehrlich");
+    expect(dauerfristFrequency(jahr(2025, [1, "keine"], [7, "vierteljaehrlich"]), 2025, null)).toBe("vierteljaehrlich");
     // Ab April 2025 monatlich, ab 2026 wieder vierteljährlich: 2026 ohne Sondervorauszahlung
-    expect(dauerfristFrequency([...jahr(2025, [1, "vierteljaehrlich"], [4, "monatlich"]), ...jahr(2026, [1, "vierteljaehrlich"])], 2026)).toBe(
+    expect(dauerfristFrequency([...jahr(2025, [1, "vierteljaehrlich"], [4, "monatlich"]), ...jahr(2026, [1, "vierteljaehrlich"])], 2026, null)).toBe(
       "vierteljaehrlich",
     );
   });
   it("befreit das ganze Jahr: keine", () => {
-    expect(dauerfristFrequency(jahr(2025, [1, "keine"]), 2025)).toBe("keine");
+    expect(dauerfristFrequency(jahr(2025, [1, "keine"]), 2025, null)).toBe("keine");
   });
   it("ohne Einstellung monatlich, wie überall in Haben", () => {
-    expect(dauerfristFrequency([], 2025)).toBe("monatlich");
+    expect(dauerfristFrequency([], 2025, null)).toBe("monatlich");
   });
   // Selbstprüfung #2715: Im Jahr der Gründung gibt es vor dem Gründungsmonat keine Voranmeldung; Abgabeart und Termin
   // der Sondervorauszahlung zählen deshalb dieselben Zeiträume, sonst zeigt die Karte keine und der Antrag verlangt eine
@@ -51,30 +51,30 @@ describe("Termin der Sondervorauszahlung (#2648)", () => {
   // § 48 Abs. 1 Satz 1 und Abs. 2 UStDV: zum gesetzlichen Termin der ersten Voranmeldung, für die die Verlängerung
   // mit Sondervorauszahlung gilt, also des ersten monatlichen Zeitraums, ohne die Verlängerung
   it("ganz monatlich: der 10. Februar, Termin der Voranmeldung für Januar", () => {
-    expect(sondervorauszahlungTermin(jahr(2025, [1, "monatlich"]), 2025, null)).toEqual({ zeitraum: { year: 2025, month: 1 }, datum: "2025-02-10" });
-    expect(sondervorauszahlungTermin(jahr(2025, [1, "monatlich"], [7, "vierteljaehrlich"]), 2025, null)?.datum).toBe("2025-02-10");
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "monatlich"]), 2025, null, null)).toEqual({ zeitraum: { year: 2025, month: 1 }, datum: "2025-02-10" });
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "monatlich"], [7, "vierteljaehrlich"]), 2025, null, null)?.datum).toBe("2025-02-10");
   });
   it("vierteljährlich, ab April monatlich: Termin der Voranmeldung für April; der 10.05.2025 ist ein Samstag", () => {
-    expect(sondervorauszahlungTermin(jahr(2025, [1, "vierteljaehrlich"], [4, "monatlich"]), 2025, "BY")).toEqual({
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "vierteljaehrlich"], [4, "monatlich"]), 2025, "BY", null)).toEqual({
       zeitraum: { year: 2025, month: 4 },
       datum: "2025-05-12",
     });
   });
   it("ohne monatlichen Zeitraum keiner", () => {
-    expect(sondervorauszahlungTermin(jahr(2025, [1, "vierteljaehrlich"]), 2025, null)).toBeNull();
-    expect(sondervorauszahlungTermin(jahr(2025, [1, "keine"]), 2025, null)).toBeNull();
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "vierteljaehrlich"]), 2025, null, null)).toBeNull();
+    expect(sondervorauszahlungTermin(jahr(2025, [1, "keine"]), 2025, null, null)).toBeNull();
   });
   // § 48 Abs. 1 Satz 1, 4 und 5 UStDV: Im ersten Jahr mit dem Antrag, zum Termin der ersten Voranmeldung, für die die
-  // Verlängerung gelten soll; davor gibt es keine (Fristen ab dem ersten Buchungsmonat, #2103)
-  it("im Jahr des Beginns: erst der monatliche Zeitraum ab dem Beginn; der 10.07.2026 ist ein Freitag", () => {
+  // Verlängerung gelten soll; vor der Gründung gibt es keine
+  it("im Jahr der Gründung: erst der monatliche Zeitraum ab dem Gründungsmonat; der 10.07.2026 ist ein Freitag", () => {
     const monatlich = jahr(2026, [1, "monatlich"]);
-    expect(sondervorauszahlungTermin(monatlich, 2026, "BY", { year: 2026, month: 6 })).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
-    expect(sondervorauszahlungTermin(jahr(2026, [1, "monatlich"], [7, "vierteljaehrlich"]), 2026, null, { year: 2026, month: 9 })).toBeNull();
+    expect(sondervorauszahlungTermin(monatlich, 2026, "BY", "2026-06-15")).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
+    expect(sondervorauszahlungTermin(jahr(2026, [1, "monatlich"], [7, "vierteljaehrlich"]), 2026, null, "2026-09-15")).toBeNull();
   });
-  it("andere Jahre als das des Beginns: das ganze Jahr, auch vor der ersten Buchung", () => {
+  it("andere Jahre als das der Gründung: das ganze Jahr", () => {
     const monatlich = [...jahr(2025, [1, "monatlich"]), ...jahr(2027, [1, "monatlich"])];
-    expect(sondervorauszahlungTermin(monatlich, 2027, null, { year: 2026, month: 6 })?.datum).toBe("2027-02-10");
-    expect(sondervorauszahlungTermin(monatlich, 2025, null, { year: 2026, month: 6 })?.datum).toBe("2025-02-10");
+    expect(sondervorauszahlungTermin(monatlich, 2027, null, "2026-06-15")?.datum).toBe("2027-02-10");
+    expect(sondervorauszahlungTermin(monatlich, 2025, null, "2026-06-15")?.datum).toBe("2025-02-10");
   });
 });
 
