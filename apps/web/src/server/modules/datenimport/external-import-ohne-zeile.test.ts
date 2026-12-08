@@ -9,6 +9,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 describe.skipIf(!testDatabaseUrl)("Import: Erfolgskonten ohne Zeile der EÜR (Postgres)", () => {
   let sql: postgres.Sql;
   let imports: typeof import("./index.ts");
+  let intern: typeof import("./external-import.ts");
   let database: typeof import("../../db/index.ts");
   const actor = "ohne-zeile-import";
   /** DATEV-Kontenrahmen 2026: SKR03 4127 „Geschäftsführergehälter“, SKR04 6827 „Abschluss- und Prüfungskosten“ */
@@ -17,6 +18,7 @@ describe.skipIf(!testDatabaseUrl)("Import: Erfolgskonten ohne Zeile der EÜR (Po
   beforeAll(async () => {
     sql = await setupTestDb();
     imports = await import("./index.ts");
+    intern = await import("./external-import.ts");
     database = await import("../../db/index.ts");
   }, 30_000);
   afterAll(async () => {
@@ -40,8 +42,33 @@ describe.skipIf(!testDatabaseUrl)("Import: Erfolgskonten ohne Zeile der EÜR (Po
       { account: haben, debit: 0, credit: betrag },
     ],
   });
+  const paket = (kr: Kontenrahmen, entries: ReturnType<typeof satz>[]) => ({
+    version: 2 as const,
+    source: "kanzlei",
+    kontenrahmen: kr,
+    entries,
+    settlements: [],
+  });
   const importieren = (kr: Kontenrahmen, entries: ReturnType<typeof satz>[]) =>
-    imports.runExternalImport(actor, { version: 2, source: "kanzlei", kontenrahmen: kr, entries, settlements: [] }, async () => new Uint8Array());
+    imports.runExternalImport(actor, paket(kr, entries), async () => new Uint8Array());
+
+  /** Wie vor #2650 übernommen: Buchung und Herkunftsnachweis mit dem Hash, den runExternalImport schreibt */
+  async function frueherUebernommen(kr: Kontenrahmen, e: ReturnType<typeof satz>) {
+    const { parsed } = await imports.validateExternalImport(paket(kr, [e]), async () => new Uint8Array());
+    const entry = parsed.entries[0]!;
+    const hash = intern.importPayloadHash({ version: parsed.version, kontenrahmen: parsed.kontenrahmen, entry });
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      const [{ id: importId }] = (await tx`select gen_random_uuid() as id`) as unknown as [{ id: string }];
+      const [row] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values (${e.date}, ${e.description}, 'import', ${importId}, ${kr}) returning id`;
+      for (const l of e.lines)
+        await tx`insert into journal_lines (entry_id, account, debit, credit) values (${row!.id}, ${l.account}, ${l.debit}, ${l.credit})`;
+      await tx`update journal_entries set locked_at = now() where id = ${row!.id}`;
+      await tx`insert into external_imports (id, source, external_id, kind, payload_hash, payload, entry_id)
+        values (${importId}, 'kanzlei', ${e.externalId}, 'journal', ${hash}, ${JSON.stringify(entry)}::jsonb, ${row!.id})`;
+    });
+  }
   const anzahl = async () => Number((await sql`select count(*) from journal_entries`)[0]!.count);
 
   for (const [kr, rechtsform] of [
@@ -67,6 +94,23 @@ describe.skipIf(!testDatabaseUrl)("Import: Erfolgskonten ohne Zeile der EÜR (Po
       expect(result.created).toBe(2);
     }, 30_000);
   }
+
+  // Geprüft werden nur die neuen Buchungen des Pakets
+  it("SKR03, einzelunternehmen: ein Paket mit einer vor #2650 übernommenen Buchung auf 4957 wird angenommen", async () => {
+    await reset("SKR03", "einzelunternehmen");
+    const a = ACCOUNTS.SKR03;
+    const alt = satz("abschluss-alt", "4957", a.bank, 47_600);
+    await frueherUebernommen("SKR03", alt);
+    const result = await importieren("SKR03", [alt, satz("software-neu", EXPENSE_CATEGORIES.software.SKR03, a.bank, 20_000)]);
+    expect({ created: result.created, duplicates: result.duplicates }).toEqual({ created: 1, duplicates: 1 });
+  }, 30_000);
+
+  // Personenkonten (DATEV-Kontenrahmen 2026, S. 36): 70000–99999 Kreditoren, kein Erfolgskonto
+  it("SKR04, einzelunternehmen: eine Eingangsrechnung auf Kreditor 70001 wird übernommen", async () => {
+    await reset("SKR04", "einzelunternehmen");
+    const result = await importieren("SKR04", [satz("er-kreditor", EXPENSE_CATEGORIES.software.SKR04, "70001", 20_000)]);
+    expect(result.created).toBe(1);
+  }, 30_000);
 
   it("GmbH: dieselbe Buchung wird übernommen, die Übersicht zählt sie nach der Kontoart", async () => {
     await reset("SKR03", "gmbh");

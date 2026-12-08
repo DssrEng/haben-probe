@@ -28,7 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Erfolgskonten ohne Zeile der EÜR aus dem Imp
     await sql?.end();
   });
 
-  async function reset(kr: Kontenrahmen, mode: Versteuerung, rechtsform: "gmbh" | "einzelunternehmen" = "gmbh") {
+  async function reset(kr: Kontenrahmen, mode: Versteuerung, rechtsform: "gmbh" | "ug" | "einzelunternehmen" = "gmbh") {
     await leeren(sql)`truncate company, journal_entries, external_imports, lexoffice_imports, vat_returns, vat_frequencies, cash_entries cascade`;
     await sql`insert into company (id,name,strasse,plz,ort,email,steuernummer,bundesland,iban,versteuerung,kontenrahmen,rechtsform)
       values (1,'Erfundene Umzugs GmbH','Musterweg 1','93047','Regensburg','test@example.com','198/113/10010','BY','DE89370400440532013000',${mode},${kr},${rechtsform})`;
@@ -49,7 +49,8 @@ describe.skipIf(!testDatabaseUrl)("Erfolgskonten ohne Zeile der EÜR aus dem Imp
     });
   }
 
-  const satz = (externalId: string, date: string, soll: string, haben: string, betrag: number) => ({
+  /** `settles`: die Quellbuchung, die eine Zahlung begleicht */
+  const satz = (externalId: string, date: string, soll: string, haben: string, betrag: number, settles?: string) => ({
     kind: "journal" as const,
     externalId,
     date,
@@ -58,6 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Erfolgskonten ohne Zeile der EÜR aus dem Imp
       { account: soll, debit: betrag, credit: 0 },
       { account: haben, debit: 0, credit: betrag },
     ],
+    ...(settles ? { settles } : {}),
   });
   const importieren = (kr: Kontenrahmen, source: string, entries: ReturnType<typeof satz>[]) =>
     imports.runExternalImport(actor, { version: 2, source, kontenrahmen: kr, entries, settlements: [] }, async () => new Uint8Array());
@@ -90,6 +92,53 @@ describe.skipIf(!testDatabaseUrl)("Erfolgskonten ohne Zeile der EÜR aus dem Imp
         `Eine übernommene Buchung auf einem Erfolgskonto ohne eigene Zeile der EÜR zählt in der Übersicht nach Zahlung als sonstige Einnahme bzw. Ausgabe: Konto ${OHNE[kr]} (1 Buchung).`,
       ]);
     }, 30_000);
+
+  it("SKR03/soll, GmbH: „4127 an Verbindlichkeiten“ zählt mit der zugeordneten Zahlung im Monat der Zahlung", async () => {
+    await reset("SKR03", "soll");
+    const a = ACCOUNTS.SKR03;
+    await importieren("SKR03", "kanzlei-jahr", [
+      satz("gf-op", "2026-05-29", OHNE.SKR03, a.verbindlichkeiten, 100_000),
+      satz("gf-zahlung", "2026-06-15", a.verbindlichkeiten, a.bank, 100_000, "gf-op"),
+    ]);
+    const euer = await reports.euerForYear(2026);
+    expect(euer.ausgaben.find((l) => l.key === "sonstigeAusgaben")?.amount).toBe(100_000);
+    expect(euer.monthly.ausgaben[5]).toBe(100_000);
+  }, 30_000);
+
+  // SKR03 8600 „Sonstige Erlöse betrieblich und regelmäßig“
+  it("SKR03/ist, GmbH: eine sonstige Einnahme steht im Monat ihres Datums", async () => {
+    await reset("SKR03", "ist");
+    await importieren("SKR03", "kanzlei-jahr", [satz("erloes-mai", "2026-05-04", ACCOUNTS.SKR03.bank, "8600", 50_000)]);
+    const euer = await reports.euerForYear(2026);
+    expect(euer.totalEinnahmen).toBe(50_000);
+    expect(euer.monthly.einnahmen[4]).toBe(50_000);
+  }, 30_000);
+
+  // Ergebnisverwendung (§ 158 AktG, § 275 Abs. 4 HGB): SKR03 2496 „Einstellungen in die gesetzliche Rücklage“ an 0846
+  // „Gesetzliche Rücklage“ (§ 5a Abs. 3 GmbHG), 2870 „Vorabausschüttung“
+  it("SKR03/ist, UG: Einstellung in die gesetzliche Rücklage und Vorabausschüttung ändern die Ausgaben nicht", async () => {
+    await reset("SKR03", "ist", "ug");
+    const a = ACCOUNTS.SKR03;
+    await importieren("SKR03", "kanzlei-jahr", [
+      satz("software-mai", "2026-05-04", EXPENSE_CATEGORIES.software.SKR03, a.bank, 20_000),
+      satz("ruecklage-2026", "2026-06-30", "2496", "0846", 25_000),
+      satz("vorab-2026", "2026-07-15", "2870", a.bank, 40_000),
+    ]);
+    const euer = await reports.euerForYear(2026);
+    expect({ ausgaben: euer.totalAusgaben, einnahmen: euer.totalEinnahmen }).toEqual({ ausgaben: 20_000, einnahmen: 0 });
+  }, 30_000);
+
+  // Personenkonten (DATEV-Kontenrahmen 2026, S. 36): 70000–99999 Kreditoren, keine Erfolgskonten
+  it("SKR04/ist, GmbH: Eingangsrechnung auf Kreditor 70001 und ihre Zahlung zählen die Ausgabe einmal", async () => {
+    await reset("SKR04", "ist");
+    const a = ACCOUNTS.SKR04;
+    await importieren("SKR04", "kanzlei-jahr", [
+      satz("er-kreditor", "2026-05-04", EXPENSE_CATEGORIES.software.SKR04, "70001", 20_000),
+      satz("zahlung-kreditor", "2026-05-20", "70001", a.bank, 20_000),
+    ]);
+    const euer = await reports.euerForYear(2026);
+    expect({ ausgaben: euer.totalAusgaben, einnahmen: euer.totalEinnahmen }).toEqual({ ausgaben: 20_000, einnahmen: 0 });
+  }, 30_000);
 
   it("Einzelunternehmen: Der Abgleich nennt eine schon übernommene Buchung mit Konto und Quellbuchung", async () => {
     await reset("SKR03", "ist", "einzelunternehmen");

@@ -1,6 +1,7 @@
 import { ASSET_ACCOUNTS } from "./afa.ts";
 import { istAnlagenabgangKonto, istRechnungsErloesKonto } from "./anlagenverkauf.ts";
 import { DARLEHEN_KONTEN } from "./darlehen.ts";
+import { istErgebnisverwendung } from "./ergebnisverwendung.ts";
 import type { EuerLineKey } from "./euer.ts";
 import type { JournalZeile } from "./journal-kennzahlen.ts";
 import { heutigesKonto } from "./kontenaenderungen.ts";
@@ -159,8 +160,15 @@ export function istAusbuchung(kontenrahmen: Kontenrahmen, zeilen: readonly { acc
  * es deshalb im Einzelunternehmen und in der GbR ab (#2650). Ein eigenes Konto (#270) hat die Zeile seiner Elternkategorie.
  */
 export function ohneEuerZeile(kontenrahmen: Kontenrahmen, account: string, eigene: ReadonlyMap<string, ExpenseCategory> = new Map()): boolean {
-  return kontoart(kontenrahmen, account) !== "bestand" && euerZuordnung(kontenrahmen, resolveOwnAccount(kontenrahmen, account, eigene)) === null;
+  return erfolgskonto(kontenrahmen, account) && euerZuordnung(kontenrahmen, resolveOwnAccount(kontenrahmen, account, eigene)) === null;
 }
+
+/**
+ * Ein Sachkonto in einer Klasse für Aufwand oder Ertrag. Nur vierstellige Konten haben eine Kontenklasse wie in hgb.ts und
+ * bwa-form01.ts; ein Personenkonto ist fünfstellig (DATEV-Kontenrahmen 2026, S. 36, personenkonten.ts) und eine Forderung
+ * bzw. Verbindlichkeit.
+ */
+const erfolgskonto = (kontenrahmen: Kontenrahmen, account: string) => /^\d{4}$/.test(account) && kontoart(kontenrahmen, account) !== "bestand";
 
 /** Die Konten einer Buchung, die ohneEuerZeile sind, je einmal; keine bei einer Ausbuchung, die als Ganzes nicht wirkt */
 export function kontenOhneEuerZeile(
@@ -175,14 +183,15 @@ export function kontenOhneEuerZeile(
 /**
  * Zeile der Übersicht nach Zahlung von GmbH und UG für eine Zeile auf einem Erfolgskonto ohne Zeile der EÜR (#2650), etwa
  * aus dem DATEV-Stapel einer Kanzlei: nach der Kontoart sonstige Einnahmen bzw. Ausgaben, in den gemischten Klassen
- * (SKR03 2, SKR04 7) nach der Seite der Zeile (`soll`: Soll − Haben). Keine für Bestandskonten und die Steuern vom
- * Einkommen und Ertrag: Die Körperschaftsteuer, die Haben selbst bucht, zählt dort auch nicht, die Gewerbesteuer nur
- * nachrichtlich.
+ * (SKR03 2, SKR04 7) nach der Seite der Zeile (`soll`: Soll − Haben). Keine für Bestands- und Personenkonten, die Steuern
+ * vom Einkommen und Ertrag (die Körperschaftsteuer, die Haben selbst bucht, zählt dort auch nicht, die Gewerbesteuer nur
+ * nachrichtlich) und die Ergebnisverwendung wie die Einstellung in die gesetzliche Rücklage einer UG (§ 5a Abs. 3 GmbHG) oder
+ * eine Vorabausschüttung: Sie verteilt das Ergebnis.
  */
 export function sonstigeNachKontoart(kontenrahmen: Kontenrahmen, account: string, soll: Cents): "sonstigeEinnahmen" | "sonstigeAusgaben" | null {
   const k = KAPG_STEUER_KONTEN[kontenrahmen];
   const ertragsteuern: readonly string[] = [...k.kst, ...k.soli, ...k.gewst, ...k.kstVorjahre, ...k.soliWeitere, ...k.kapest, ...k.gewstVorjahre];
-  if (ertragsteuern.includes(account)) return null;
+  if (!erfolgskonto(kontenrahmen, account) || ertragsteuern.includes(account) || istErgebnisverwendung(kontenrahmen, account)) return null;
   const art = kontoart(kontenrahmen, account, soll);
   return art === "ertrag" ? "sonstigeEinnahmen" : art === "aufwand" ? "sonstigeAusgaben" : null;
 }

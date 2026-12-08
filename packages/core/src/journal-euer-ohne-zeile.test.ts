@@ -129,3 +129,45 @@ describe("Übersicht mit sonstigen Einnahmen und Ausgaben", () => {
     });
   });
 });
+
+/**
+ * Ergebnisverwendung nach dem Jahresergebnis (§ 158 AktG, § 275 Abs. 4 HGB), DATEV-Kontenrahmen 2026: SKR03 2496
+ * „Einstellungen in die gesetzliche Rücklage“ (S. 16), 2870 „Vorabausschüttung“, 0846 „Gesetzliche Rücklage“; SKR04 7765
+ * „Einstellungen in die gesetzliche Rücklage“, 7790 „Vorabausschüttung“, 2930 „Gesetzliche Rücklage“ (wie hgb.test.ts und
+ * bwa-form01.test.ts). Sie verteilen das Ergebnis, sie sind weder Aufwand noch Ertrag.
+ */
+const VERWENDUNG = {
+  SKR03: { einstellung: "2496", ruecklage: "0846", vorab: "2870" },
+  SKR04: { einstellung: "7765", ruecklage: "2930", vorab: "7790" },
+} as const;
+
+describe.each(KONTENRAHMEN)("GmbH und UG: Die Verwendung des Ergebnisses ist keine Einnahme oder Ausgabe (%s)", (kr) => {
+  const v = VERWENDUNG[kr];
+
+  it("Einstellung in die gesetzliche Rücklage einer UG (§ 5a Abs. 3 GmbHG)", () => {
+    expect(sonstigeNachKontoart(kr, v.einstellung, 25_000)).toBeNull();
+    expect(gmbh(kr, satz(v.einstellung, v.ruecklage, 25_000))).toEqual({});
+  });
+
+  it("Vorabausschüttung an Bank", () => {
+    expect(gmbh(kr, satz(v.vorab, ACCOUNTS[kr].bank, 40_000))).toEqual({});
+  });
+});
+
+/**
+ * Personenkonten (DATEV-Kontenrahmen 2026, S. 36; personenkonten.ts): 10000–69999 Debitoren, 70000–99999 Kreditoren. Sie
+ * sind Forderungen bzw. Verbindlichkeiten; die erste Ziffer ist nicht die Kontenklasse (hgb.ts und bwa-form01.ts ordnen nur
+ * vierstellige Konten zu).
+ */
+describe("Personenkonten sind keine Erfolgskonten ohne Zeile", () => {
+  it("SKR03: Debitor 40001 und Kreditor 80001, SKR04: Kreditor 70001", () => {
+    expect(ohneEuerZeile("SKR03", "40001")).toBe(false);
+    expect(ohneEuerZeile("SKR03", "80001")).toBe(false);
+    expect(ohneEuerZeile("SKR04", "70001")).toBe(false);
+  });
+
+  it("SKR04, GmbH: Eingangsrechnung auf Kreditor 70001 und ihre Zahlung zählen die Ausgabe einmal, ohne sonstige Einnahmen", () => {
+    expect(gmbh("SKR04", satz(EXPENSE_CATEGORIES.software.SKR04, "70001", 20_000))).toEqual({ "ausgabe:software": 20_000 });
+    expect(gmbh("SKR04", satz("70001", ACCOUNTS.SKR04.bank, 20_000))).toEqual({});
+  });
+});
