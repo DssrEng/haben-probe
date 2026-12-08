@@ -2,7 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { einrichten, gehe } from "./einrichtung.ts";
+import { einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 test("Beschlussvorlage, unterschriebenes PDF und frühere Fassungen bleiben beim abgeschlossenen Jahr", async ({ page }) => {
   const dateiname = "Gesellschafterbeschluss_2025_unterschrieben_Nordlicht_GmbH.pdf";

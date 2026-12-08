@@ -4,7 +4,8 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { MONTHS } from "@haben/core";
 import { currentDay } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { bestaetigen, einrichten, gehe } from "./einrichtung.ts";
+import { bestaetigen, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()).violations;
 

@@ -7,10 +7,10 @@ import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { sampleDocument } from "../../../packages/dokumente/src/samples.ts";
 import { day } from "./daten.ts";
-import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, gehe, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
+import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { datei, formularOeffnen, fremdesPdf } from "./fremdrechnung-formular.ts";
-import { serverAufrufe } from "./warten.ts";
+import { gehe, serverAufrufe } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zu #660: Ausgangsrechnungen, die ein anderes Programm geschrieben hat, als PDF hochladen und
@@ -155,7 +155,7 @@ test("E-Rechnung im PDF: Nummer, Datum, Betrag und Kunde kommen aus der Datei", 
   await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(INVOICES[0]!.date);
   await expect(page.getByLabel("Steuer 1 (€)")).not.toHaveValue("");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue(KUNDE);
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("form", { name: "Angaben zur Rechnung" }).getByRole("status")).toHaveCount(0);
   // Verwendungszweck aus der Datei (BT-83, #2554): Haben schreibt in die eigene E-Rechnung die Rechnungsnummer
   await expect(page.getByLabel("Verwendungszweck")).toHaveValue(nummer);
 

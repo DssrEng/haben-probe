@@ -4,7 +4,8 @@ import { expect, type Page, test } from "@playwright/test";
 import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, STRIPE_PORT } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten, gehe, kontoVerbinden } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten, kontoVerbinden } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Stripe (#1280, #1729) in eigener, leerer Datenbank (Projekt „stripe-abruf“, e2e/durchlaeufe.ts), verbunden über die

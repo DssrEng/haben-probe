@@ -3,7 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, PAYPAL_PORT } from "./durchlaeufe.ts";
-import { durchlaufSeite, einrichten, gehe, kontoVerbinden } from "./einrichtung.ts";
+import { durchlaufSeite, einrichten, kontoVerbinden } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * PayPal über die Transaction Search (#1512) in eigener, leerer Datenbank (Projekt „paypal-abruf“, e2e/durchlaeufe.ts):

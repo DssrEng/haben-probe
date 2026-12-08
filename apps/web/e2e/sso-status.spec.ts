@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { BASE, expectClosed, ISSUER, providerLogin, startSso } from "./sso-helfer.ts";
-import { abgearbeitet } from "./warten.ts";
+import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
 
 const status = (page: Page) => page.getByTestId("sso-erneuern-status");
 const writes = (page: Page) => {
@@ -58,12 +58,13 @@ test.beforeEach(async ({ page }) => {
   const email = `sso-status-${++identities}@example.de`;
   const reset = await page.request.post(`${ISSUER}/__test/reset`);
   expect(reset.ok()).toBe(true);
-  await page.goto("/login", { waitUntil: "networkidle", timeout: 120_000 });
+  await page.goto("/login", { timeout: 120_000 });
+  await warteAufHydrierung(page);
   await startSso(page, "Mit Test-SSO anmelden");
   await providerLogin(page, email, "haben-inhaber");
   await page.waitForURL(`${BASE}/`);
   await providerControl(page, { auto: true });
-  await page.goto("/einstellungen?bereich=ki", { waitUntil: "networkidle" });
+  await gehe(page, "/einstellungen?bereich=ki");
   const enabled = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   if (!(await enabled.isChecked())) await enabled.click();
   await expect(enabled).toBeChecked();

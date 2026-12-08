@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { YEAR } from "./daten.ts";
-import { dkb, gehe } from "./einrichtung.ts";
+import { dkb } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 const IBAN = "DE52120300000000008800";
 const KONTO = "Musterkonto für Abruf-Dateien";
