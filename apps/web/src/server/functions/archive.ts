@@ -12,6 +12,7 @@ import {
   type ArchiveKind,
   attachOrderPdf,
   listOrderDocuments,
+  orderKindCounts,
   orderArchiveOverview,
   orderDocumentDetail,
   externalImportOverview,
@@ -274,12 +275,12 @@ export const importPapierkramExport = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => startPapierkramExportImport(context.user.id, new Uint8Array(await data.file.arrayBuffer()), data.file.name));
 
 /*
- * Accountable hat keine API: Der Export (ZIP je Geschäftsjahr) wird hochgeladen, geprüft und erst auf Knopfdruck
- * übernommen. Die Analyse liefert, was der Export enthält, bevor etwas geschrieben wird.
+ * Accountable hat keine API: Der Export (ZIP je Geschäftsjahr) wird hochgeladen, geprüft und im selben Aufruf übernommen.
+ * Der Server hebt keinen Upload auf; was der Lauf übernimmt, steht in der Anfrage.
  */
 
 /** Ein Export je Aufruf; mehrere Jahre lädt die Oberfläche nacheinander hoch, jedes Jahr ist ein eigener Lauf. */
-export const uploadAccountableExport = createServerFn({ method: "POST" })
+export const importAccountableExport = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: unknown) => {
     if (!(data instanceof FormData)) throw new UserError("FormData erwartet");
@@ -289,11 +290,10 @@ export const uploadAccountableExport = createServerFn({ method: "POST" })
     if (files[0]!.size > MAX_ACCOUNTABLE) throw new UserError("Der Export ist größer als 100 MB.");
     return { file: files[0]! };
   })
-  .handler(async ({ data }) => analyseAccountableUpload(new Uint8Array(await data.file.arrayBuffer()), data.file.name));
-
-export const startAccountableImport = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }) => ({ id: await startAccountable(context.user.id) }));
+  .handler(async ({ data, context }) => {
+    const upload = analyseAccountableUpload(new Uint8Array(await data.file.arrayBuffer()), data.file.name);
+    return { id: await startAccountable(context.user.id, upload) };
+  });
 
 export const cancelAccountableImport = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -311,7 +311,6 @@ export const getAccountableStatus = createServerFn({ method: "GET" })
     return run;
   });
 
-/** Hochgeladenen Export wieder verwerfen (falsche Datei); angestoßene Läufe bleiben davon unberührt. */
 const kindSchema = z.enum(Object.keys(ARCHIVE_KINDS) as [ArchiveKind, ...ArchiveKind[]]);
 
 export const uploadArchiveFiles = createServerFn({ method: "POST" })
@@ -394,7 +393,10 @@ export const takeOverAllOpenItems = createServerFn({ method: "POST" })
 export const getOrderDocuments = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ year: yearSchema, search: z.string().max(100).default(""), kind: z.enum(["AN", "AB", "LI"]).optional() }))
-  .handler(async ({ data }) => listOrderDocuments(data));
+  .handler(async ({ data }) => {
+    const [rows, arten] = await Promise.all([listOrderDocuments(data), orderKindCounts(data.year)]);
+    return { rows, arten };
+  });
 
 export const getOrderDocument = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

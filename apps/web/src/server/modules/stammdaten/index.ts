@@ -77,18 +77,17 @@ export {
   createContact,
   findContactsByUstId,
   getContact,
-  contactsLastUsed,
+  contactCount,
   insertContact,
-  listContactChoices,
   listContacts,
   setContactArchived,
   updateContact,
   type Contact,
-  type ContactChoice,
   type ContactInput,
   type ContactRole,
   type UstIdMatch,
 } from "./contacts.ts";
+export { contactsLastUsed, listContactChoices, type ContactChoice } from "./contact-choices.ts";
 export { searchContacts, type ContactHit } from "./contact-search.ts";
 export {
   deleteExchangeRate,
