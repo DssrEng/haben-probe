@@ -84,11 +84,19 @@ export function ContactForm({
   // Skonto: null = Vorgabe aus den Einstellungen; eigene Stufen, leer = ohne Skonto
   const [ownSkonto, setOwnSkonto] = useState(contact?.skonto != null);
   const [skontoRows, setSkontoRowsState] = useState(() => toSkontoRows(contact?.skonto ?? []));
-  // Seit dem Öffnen geändert (#2550): die Felder ohne React-State über onInput am Formular (anders als onChange sieht es jede Eingabe, auch Auswahl und Häkchen), Land und Skonto-Zeilen über ihre Setter
-  const [geaendert, setGeaendert] = useState(false);
+  // Seit dem Öffnen geändert (#2550): die Felder ohne React-State über onInput am Formular (anders als onChange sieht es jede Eingabe, auch Auswahl und Häkchen),
+  // verglichen mit dem Stand beim Öffnen, damit eine Eingabe, die man wieder auf den Ausgangswert zurücksetzt, nichts ändert; Land und Skonto-Zeilen über ihre Setter
+  const [felderGeaendert, setFelderGeaendert] = useState(false);
+  const [andereGeaendert, setAndereGeaendert] = useState(false);
+  const geaendert = felderGeaendert || andereGeaendert;
+  const setGeaendert = (wert: boolean) => {
+    setFelderGeaendert(wert);
+    setAndereGeaendert(wert);
+  };
+  const ausgangsstand = useRef<string | null>(null);
   const setSkontoRows = (rows: SkontoRow[]) => {
     setSkontoRowsState(rows);
-    setGeaendert(true);
+    setAndereGeaendert(true);
   };
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
@@ -97,7 +105,7 @@ export function ContactForm({
   const [land, setLandState] = useState(initial.land);
   const setLand = (code: string) => {
     setLandState(code);
-    setGeaendert(true);
+    setAndereGeaendert(true);
   };
   const pruefung = useSubmitCheck({ plz: plzFehler(contact, land, plz) });
   const { busy, notice, form, onSubmit } = useKontaktSpeichern({
@@ -113,9 +121,12 @@ export function ContactForm({
 
   return (
     <form
-      onInput={() => setGeaendert(true)}
+      onInput={(event) => {
+        setFelderGeaendert(formularStand(event.currentTarget) !== ausgangsstand.current);
+      }}
       ref={(element) => {
         form.current = element;
+        if (element) ausgangsstand.current ??= formularStand(element);
         pruefung.form(element);
       }}
       className="card form-card contact-form"
@@ -166,6 +177,11 @@ export function ContactForm({
       </div>
     </form>
   );
+}
+
+/** Alle Feldwerte des Formulars als ein Text, zum Vergleichen mit dem Stand beim Öffnen */
+function formularStand(form: HTMLFormElement): string {
+  return JSON.stringify(Array.from(new FormData(form), ([name, wert]) => [name, typeof wert === "string" ? wert : wert.name]));
 }
 
 /** Die Felder zu Beginn: der gespeicherte Kontakt oder, beim Anlegen, die Vorgaben aus prefill */

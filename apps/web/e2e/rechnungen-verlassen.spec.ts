@@ -52,7 +52,7 @@ async function angebotAusfuellen() {
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Beratung Verlassen");
   await page.getByLabel("Menge Position 1").fill("2");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("150");
+  await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("150");
 }
 
 test("Neues Angebot ohne Eingaben: Verlassen fragt nicht nach", async () => {
@@ -122,7 +122,7 @@ test("Rechnung: Festschreiben und Löschen verlassen die Seite ohne Rückfrage",
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Löschen ohne Rückfrage");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("80");
+  await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("80");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -136,7 +136,7 @@ test("Rechnung: Festschreiben und Löschen verlassen die Seite ohne Rückfrage",
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Festschreiben ohne Rückfrage");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("80");
+  await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("80");
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
