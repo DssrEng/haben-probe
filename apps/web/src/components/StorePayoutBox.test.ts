@@ -33,7 +33,13 @@ const { StorePayoutBox } = await import("./StorePayoutBox.tsx");
 
 type Monat = { id: string; bookingDate: string; amount: number; purpose: string; suggested: boolean };
 const monat = (id: string, amount: number, suggested = false): Monat => ({ id, bookingDate: "2026-09-30", amount, purpose: `Monat ${id}`, suggested });
-const angebot = (months: Monat[], store: "appstore" | "googleplay" = "appstore") => ({ store, label: "App Store", accountName: "App Store", months });
+const angebot = (months: Monat[], store: "appstore" | "googleplay" = "appstore") => ({
+  store,
+  label: "App Store",
+  accountName: "App Store",
+  privat: false,
+  months,
+});
 
 function elemente(knoten: ReactNode, typ: string, treffer: ReactElement<Record<string, unknown>>[] = []) {
   if (Array.isArray(knoten)) for (const kind of knoten) elemente(kind, typ, treffer);
