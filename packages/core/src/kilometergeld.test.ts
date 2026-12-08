@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fahrtKilometergeld, fahrtStrecke, fahrzeugLabel, type KilometergeldAnbieter, kilometergeldDE } from "./kilometergeld.ts";
+import { einfacheStrecke, fahrtKilometergeld, fahrtStrecke, fahrzeugLabel, type KilometergeldAnbieter, kilometergeldDE } from "./kilometergeld.ts";
 import { LAND_DE, waehleLand } from "./laenderpaket.ts";
 
 const fahrt = (km: number, fahrzeug = "pkw", hinUndZurueck = false, datum = "2026-03-02") =>
@@ -25,12 +25,13 @@ describe("Kilometergeld (#2359)", () => {
     expect(fahrt(12.5, "andere")?.betrag).toBe(250);
     expect(fahrt(0)?.betrag).toBe(0);
     expect(fahrt(-3)?.betrag).toBe(0);
-    expect(fahrt(10, "pkw", false, "2019-01-01")).toEqual({ strecke: 10_000, satz: 30, stand: "brkg", betrag: 300 });
+    expect(fahrt(10, "pkw", false, "2019-01-01")).toEqual({ einfach: 10_000, strecke: 10_000, satz: 30, stand: "brkg", betrag: 300 });
   });
 
   it("Strecke auf eine Nachkommastelle wie bisher am Server, hin und zurück doppelt", () => {
     expect(fahrtStrecke(12.34, false)).toBe(12_300);
     expect(fahrtStrecke(12.35, true)).toBe(24_800);
+    expect(einfacheStrecke(12.35)).toBe(12_400);
     // Formular und Server rufen dieselbe Funktion: 12,34 km sind 12,3 km, also 3,69 €
     expect(fahrt(12.34)?.betrag).toBe(369);
     expect(fahrt(12.34, "pkw", true)?.betrag).toBe(738);
@@ -43,8 +44,8 @@ describe("Kilometergeld (#2359)", () => {
 
   it("ein Testanbieter liefert eigene Fahrzeugarten und Sätze je Datum, kaufmännisch gerundet", () => {
     const am = (datum: string, km: number, fahrzeug: string) => fahrtKilometergeld(testanbieter, { datum, km, fahrzeug, hinUndZurueck: false });
-    expect(am("2025-06-30", 100, "fahrrad")).toEqual({ strecke: 100_000, satz: 50, stand: "test-1", betrag: 5000 });
-    expect(am("2025-07-01", 100, "fahrrad")).toEqual({ strecke: 100_000, satz: 25, stand: "test-2", betrag: 2500 });
+    expect(am("2025-06-30", 100, "fahrrad")).toEqual({ einfach: 100_000, strecke: 100_000, satz: 50, stand: "test-1", betrag: 5000 });
+    expect(am("2025-07-01", 100, "fahrrad")).toEqual({ einfach: 100_000, strecke: 100_000, satz: 25, stand: "test-2", betrag: 2500 });
     // 2,3 km × 0,25 € = 0,575 € → 0,58 €
     expect(am("2025-07-01", 2.3, "fahrrad")?.betrag).toBe(58);
     expect(am("2024-12-31", 100, "pkw")).toBeNull();
@@ -54,7 +55,8 @@ describe("Kilometergeld (#2359)", () => {
 
   it("Länderpaket: ohne Paket Deutschland, sonst das Paket, mehr als eines ist ein Fehler", () => {
     expect(waehleLand({})).toEqual(LAND_DE);
-    expect(waehleLand({ "../core/src/land.ts": {} })).toEqual(LAND_DE);
+    // Eine gefundene land.ts ohne Export `land` rechnet nicht still deutsch
+    expect(() => waehleLand({ "../../packages/kaputt/src/land.ts": {} })).toThrow(/ohne Export land/);
     expect(waehleLand({ "../../packages/test/src/land.ts": { land: { kilometergeld: testanbieter } } }).kilometergeld).toBe(testanbieter);
     expect(() => waehleLand({ a: { land: { kilometergeld: testanbieter } }, b: { land: { kilometergeld: testanbieter } } })).toThrow(
       /Mehr als ein Länderpaket/,

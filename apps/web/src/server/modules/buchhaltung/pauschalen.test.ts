@@ -159,6 +159,19 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     ]);
     const steuer = await sql`select count(*)::int as n from journal_lines where entry_id = ${row.journalEntryId} and tax_code is not null`;
     expect(steuer[0]!.n).toBe(0);
+
+    // Fahrt in SKR04 und Soll: Betrag wie in SKR03, Konto 6673 an Privateinlage (#2359)
+    const fahrt = await pauschalen.createPauschale(
+      actor,
+      { art: "fahrt", date: "2025-06-12", description: "Kunde", km: 12.34, fahrzeug: "andere", hinUndZurueck: false },
+      today,
+    );
+    expect(fahrt.amount).toBe(246);
+    expect(fahrt.details).toEqual({ km: 12.3, fahrzeug: "andere", hinUndZurueck: false, satz: 20, stand: "brkg" });
+    expect(await linesOf(fahrt.journalEntryId)).toEqual([
+      { date: "2025-06-12", locked: true, account: "6673", debit: 246, credit: 0 },
+      { date: "2025-06-12", locked: true, account: "2180", debit: 0, credit: 246 },
+    ]);
   });
 
   it("rechnet nur volle Kilometer und hält die Tage des Monats ein", async () => {

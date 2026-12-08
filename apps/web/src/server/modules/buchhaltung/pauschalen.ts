@@ -141,13 +141,12 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
       // Dieselbe Rechnung wie im Formular: Strecke auf eine Nachkommastelle, Satz des Landes für Datum und Fahrzeug
       const fahrt = fahrtKilometergeld(land().kilometergeld, { datum: input.date, km: input.km, fahrzeug: input.fahrzeug, hinUndZurueck: input.hinUndZurueck });
       if (!fahrt) throw new PauschaleError("Für dieses Datum und Fahrzeug gibt es keinen Kilometersatz.");
-      const km = Math.round(input.km * 10) / 10;
       return {
         art: "fahrt",
         date: input.date,
         description: input.description,
         // Satz und Rechtsstand bleiben an der Buchung, auch wenn sich der Satz später ändert
-        details: { km, fahrzeug: input.fahrzeug, hinUndZurueck: input.hinUndZurueck, satz: fahrt.satz, stand: fahrt.stand },
+        details: { km: fahrt.einfach / 1000, fahrzeug: input.fahrzeug, hinUndZurueck: input.hinUndZurueck, satz: fahrt.satz, stand: fahrt.stand },
         amount: fahrt.betrag,
         text: `Fahrt ${input.description}: ${formatKm(fahrt.strecke / 1000)} km ${fahrzeugLabel(land().kilometergeld, input.fahrzeug)}`,
       };

@@ -107,7 +107,7 @@ export function FahrtForm({ data, onNotice }: { data: Data; onNotice: (n: Notice
   const [hinUndZurueck, setHinUndZurueck] = useState(true);
   const strecke = parseKm(km);
   // Dieselbe Rechnung wie am Server (fahrtKilometergeld), damit der Knopf den gebuchten Betrag nennt
-  const betrag = strecke > 0 ? (fahrtKilometergeld(land().kilometergeld, { datum: date, km: strecke, fahrzeug, hinUndZurueck })?.betrag ?? 0) : 0;
+  const betrag = fahrtKilometergeld(land().kilometergeld, { datum: date, km: strecke, fahrzeug, hinUndZurueck })?.betrag ?? 0;
   const { form, error, check } = useSubmitCheck({
     date: datumFehler(date, `${data.year}-01-01`, data.today),
     anlass: anlass.trim() === "" ? "Trag Anlass und Ziel ein." : null,

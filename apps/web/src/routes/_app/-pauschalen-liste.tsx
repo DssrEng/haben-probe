@@ -1,4 +1,4 @@
-import { fahrzeugLabel, formatEuro, PAUSCHALE_LABEL, REISETAG_LABEL, type PauschaleArt, type Reisetag } from "@haben/core";
+import { fahrtStrecke, fahrzeugLabel, formatEuro, PAUSCHALE_LABEL, REISETAG_LABEL, type PauschaleArt, type Reisetag } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -46,8 +46,8 @@ export function detailText(entry: Entry): string {
   if (entry.art === "homeoffice") return `${d.tage} Tag${d.tage === 1 ? "" : "e"}`;
   if (entry.art === "entfernung") return `${d.tage} Tag${d.tage === 1 ? "" : "e"} × ${d.km} km einfache Entfernung`;
   if (entry.art === "fahrt") {
-    const km = Number(d.km);
-    const gesamt = d.hinUndZurueck ? km * 2 : km;
+    // Dieselbe Strecke wie bei der Buchung (fahrtStrecke), aus der einfachen Strecke an der Pauschale
+    const gesamt = fahrtStrecke(Number(d.km), Boolean(d.hinUndZurueck)) / 1000;
     return `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(gesamt)} km${d.hinUndZurueck ? " (hin und zurück)" : ""} · ${fahrzeugLabel(land().kilometergeld, String(d.fahrzeug))}`;
   }
   const gestellt = (Object.keys(MAHLZEIT_LABEL) as (keyof typeof MAHLZEIT_LABEL)[]).filter((k) => d[k]).map((k) => MAHLZEIT_LABEL[k]);

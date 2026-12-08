@@ -15,7 +15,10 @@ export interface KilometergeldAnbieter {
   hinweis: string;
 }
 
-/** Kilometersatz für betriebliche Fahrten mit dem Privatfahrzeug nach § 5 Abs. 2 BRKG: Auto 0,30 €, andere motorisierte Fahrzeuge 0,20 € */
+/**
+ * Kilometersatz für betriebliche Fahrten mit dem Privatfahrzeug: die Wegstreckenentschädigung nach § 5 BRKG, Auto
+ * 0,30 € (Abs. 2), andere motorisierte Fahrzeuge 0,20 € (Abs. 1), über § 9 Abs. 1 Satz 3 Nr. 4a Satz 2 EStG
+ */
 const KM_SATZ_DE: Record<string, Cents> = { pkw: 30, andere: 20 };
 
 export const kilometergeldDE: KilometergeldAnbieter = {
@@ -28,8 +31,8 @@ export const kilometergeldDE: KilometergeldAnbieter = {
     return satz === undefined ? null : { satz, stand: "brkg" };
   },
   hinweis:
-    `Fahrten zu Kunden, Terminen und auf Geschäftsreisen mit deinem privaten Fahrzeug: ${formatEuro(30)} je gefahrenem Kilometer mit dem Auto, ` +
-    `${formatEuro(20)} mit Motorrad oder Roller. Arbeitest du dauerhaft beim selben Kunden, kann dort eine Betriebsstätte entstehen; dann zählen ` +
+    `Fahrten zu Kunden, Terminen und auf Geschäftsreisen mit deinem privaten Fahrzeug: ${formatEuro(KM_SATZ_DE.pkw ?? 0)} je gefahrenem Kilometer mit dem Auto, ` +
+    `${formatEuro(KM_SATZ_DE.andere ?? 0)} mit Motorrad oder Roller. Arbeitest du dauerhaft beim selben Kunden, kann dort eine Betriebsstätte entstehen; dann zählen ` +
     "die Wege dorthin als „Wege zur Betriebsstätte“ mit der Entfernungspauschale, nicht mit dem Kilometersatz.",
 };
 
@@ -37,15 +40,21 @@ export function fahrzeugLabel(anbieter: KilometergeldAnbieter, id: string): stri
   return anbieter.fahrzeuge.find((f) => f.id === id)?.label ?? id;
 }
 
-/** Gefahrene Strecke in Tausendsteln Kilometer: die Eingabe auf eine Nachkommastelle, bei hin und zurück doppelt */
+/** Einfache Strecke in Tausendsteln Kilometer: die Eingabe auf eine Nachkommastelle, wie sie an der Pauschale steht */
+export function einfacheStrecke(km: number): Millis {
+  return km > 0 ? Math.round(km * 10) * 100 : 0;
+}
+
+/** Gefahrene Strecke in Tausendsteln Kilometer: die einfache, bei hin und zurück doppelt */
 export function fahrtStrecke(km: number, hinUndZurueck: boolean): Millis {
-  if (!(km > 0)) return 0;
-  const zehntel = Math.round(km * 10);
-  return (hinUndZurueck ? zehntel * 2 : zehntel) * 100;
+  const einfach = einfacheStrecke(km);
+  return hinUndZurueck ? einfach * 2 : einfach;
 }
 
 export interface FahrtKilometergeld {
-  /** Strecke in Tausendsteln Kilometer */
+  /** Einfache Strecke in Tausendsteln Kilometer, wie sie an der Pauschale steht */
+  einfach: Millis;
+  /** Gefahrene Strecke in Tausendsteln Kilometer */
   strecke: Millis;
   satz: Cents;
   stand: string;
@@ -61,5 +70,5 @@ export function fahrtKilometergeld(
   const satz = anbieter.satz(fahrt.datum, fahrt.fahrzeug);
   if (!satz) return null;
   const strecke = fahrtStrecke(fahrt.km, fahrt.hinUndZurueck);
-  return { strecke, satz: satz.satz, stand: satz.stand, betrag: lineAmount(strecke, satz.satz) };
+  return { einfach: einfacheStrecke(fahrt.km), strecke, satz: satz.satz, stand: satz.stand, betrag: lineAmount(strecke, satz.satz) };
 }
