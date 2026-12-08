@@ -457,10 +457,14 @@ test("Textknöpfe: Doppelklick am rechten Rand markiert das Wort, das dort stand
   await einleitung.fill("");
 });
 
-test("Wiederkehrende Rechnung: die Vorschau zeigt die Auszeichnung statt der Zeichen", async () => {
+test("Wiederkehrende Rechnung: Beschreibung über den Knopf, die Vorschau zeigt die Auszeichnung statt der Zeichen", async () => {
   await go("/rechnungen/wiederkehrend/neu");
   await page.getByLabel("Beschreibung Position 1").fill("Hosting");
-  const text = page.getByLabel("Text zu Position 1 (optional)");
+  // Leer steht die Beschreibung hinter dem Knopf wie im Rechnungseditor; der Knopf öffnet das Feld mit Fokus (#2642)
+  const text = page.getByLabel("Beschreibung zu Position 1 (optional)");
+  await expect(text).toHaveCount(0);
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await expect(text).toBeFocused();
   await text.fill("Wartung");
   await text.focus();
   await text.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(0, 7));
