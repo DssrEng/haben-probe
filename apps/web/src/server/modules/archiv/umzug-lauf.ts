@@ -36,15 +36,15 @@ export type Save = (force?: boolean) => Promise<void>;
 
 /**
  * Speichert `progress` am Lauf `importId`. `q` ist `db` oder, wenn der Lauf eine Transaktion ist, deren `tx`.
- * `vorher` ergänzt den Fortschritt unmittelbar vor dem Schreiben (FastBill: Zähler der API-Aufrufe).
+ * Wann zuletzt gespeichert wurde, steht in `updated_at` am Lauf; ohne `force` schreibt das Update nur, wenn das länger
+ * als SAVE_INTERVAL_MS her ist. `vorher` ergänzt den Fortschritt vor dem Schreiben (FastBill: Zähler der API-Aufrufe).
  */
 export function progressSaver(q: Db | Tx, importId: string, progress: LexofficeImportProgress, vorher?: () => void): Save {
-  let lastSave = 0;
   return async (force = false) => {
-    if (!force && Date.now() - lastSave < SAVE_INTERVAL_MS) return;
-    lastSave = Date.now();
     vorher?.();
-    await q.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, importId));
+    const lauf = eq(schema.lexofficeImports.id, importId);
+    const faellig = force ? lauf : and(lauf, lt(schema.lexofficeImports.updatedAt, new Date(Date.now() - SAVE_INTERVAL_MS)));
+    await q.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(faellig);
   };
 }
 
