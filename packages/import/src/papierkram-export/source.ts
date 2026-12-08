@@ -15,11 +15,21 @@ import {
   readWarenCsv,
   readZahlungseingaengeCsv,
   readZeiteintraegeCsv,
+  type ExpenseCsvRow,
+  type InvoiceCsvRow,
 } from "./csv.ts";
 import { PapierkramExportError } from "./errors.ts";
 import { mapExpense, mapInvoice, paymentsForExpense, paymentsForInvoice } from "./map.ts";
-import { indexPdfs, isSepaPath } from "./pdfs.ts";
-import type { PapierkramExportDunning, PapierkramExportOrder, PapierkramExportPreview } from "./types.ts";
+import { indexPdfs, isSepaPath, type PapierkramPdfIndex } from "./pdfs.ts";
+import type { ImportedTimeResult } from "../zeiten.ts";
+import type {
+  PapierkramExportArticleResult,
+  PapierkramExportDunning,
+  PapierkramExportOrder,
+  PapierkramExportPaymentRow,
+  PapierkramExportPreview,
+  PapierkramExportVoucher,
+} from "./types.ts";
 import { mapPapierkramTimes } from "./zeiten.ts";
 
 const base = (path: string) => path.split("/").pop() ?? path;
@@ -34,20 +44,16 @@ function findCsv(files: Record<string, Uint8Array>, names: string[]): { path: st
   return null;
 }
 
-/**
- * Liest einen Papierkram-Jahres-Export (ZIP mit CSVs und PDFs).
- * Erkennung: Kontakte.csv, Rechnungen.csv, Belege.csv und Zahlungseingänge.csv irgendwo im ZIP.
- */
-export function readPapierkramExport(archive: Uint8Array): PapierkramExportPreview {
+function unzipPapierkramExport(archive: Uint8Array): Record<string, Uint8Array> {
   if (archive.byteLength === 0) throw new PapierkramExportError("Die Datei ist leer.");
-  const budget = entpackBudget(archive.length);
-  let files: Record<string, Uint8Array>;
   try {
-    files = unzipBegrenzt(archive, budget);
+    return unzipBegrenzt(archive, entpackBudget(archive.length));
   } catch (error) {
     throw new PapierkramExportError(error instanceof Error ? error.message : "ZIP lässt sich nicht entpacken.");
   }
+}
 
+function requirePflichtCsv(files: Record<string, Uint8Array>) {
   const kontakte = findCsv(files, ["Kontakte.csv"]);
   const rechnungen = findCsv(files, ["Rechnungen.csv"]);
   const belege = findCsv(files, ["Belege.csv"]);
@@ -56,26 +62,13 @@ export function readPapierkramExport(archive: Uint8Array): PapierkramExportPrevi
   if (missing.length > 0) {
     throw new PapierkramExportError(`Kein Papierkram-Jahres-Export: es fehlen ${missing.join(", ")}.`);
   }
+  return { kontakte: kontakte!, rechnungen: rechnungen!, belege: belege!, zahlungen: zahlungen! };
+}
 
-  const contacts = readKontakteCsv(kontakte!.bytes).filter((c) => c.name);
-  const invoiceRows = readRechnungenCsv(rechnungen!.bytes);
-  const expenseRows = readBelegeCsv(belege!.bytes);
-  const paymentRows = readZahlungseingaengeCsv(zahlungen!.bytes);
-  const bankCsv = findCsv(files, ["Bankverbindungen.csv"]);
-  const umsatzCsv = findCsv(files, ["Kontoumsätze.csv", "Kontoumsaetze.csv"]);
-  const bankAccounts = bankCsv ? readBankverbindungenCsv(bankCsv.bytes) : [];
-  const bankRows = umsatzCsv ? readKontoumsaetzeCsv(umsatzCsv.bytes) : [];
-  const bankTransactions = mapPapierkramBankTransactions(bankRows, bankAccounts);
-  const zeitCsv = findCsv(files, ["Zeiteinträge.csv", "Zeiteintraege.csv"]);
-  const warenCsv = findCsv(files, ["Waren_oder_Dienstleistungen.csv"]);
-  const times = zeitCsv ? mapPapierkramTimes(readZeiteintraegeCsv(zeitCsv.bytes)) : [];
-  const articles = warenCsv ? mapPapierkramArticles(readWarenCsv(warenCsv.bytes)) : [];
+function ordersAndDunningsOf(files: Record<string, Uint8Array>, pdfs: PapierkramPdfIndex, warnings: string[]) {
   const angeboteCsv = findCsv(files, ["Angebote.csv"]);
   const lieferscheineCsv = findCsv(files, ["Lieferscheine.csv"]);
   const mahnungenCsv = findCsv(files, ["Mahnungen.csv"]);
-  const pdfs = indexPdfs(files);
-  const warnings = [...pdfs.warnings];
-
   const orders: PapierkramExportOrder[] = [
     ...(angeboteCsv
       ? readAngeboteCsv(angeboteCsv.bytes).map((row) => {
@@ -107,6 +100,16 @@ export function readPapierkramExport(archive: Uint8Array): PapierkramExportPrevi
     })
     .filter((d): d is PapierkramExportDunning => d !== null);
 
+  return { orders, dunnings };
+}
+
+function vouchersOf(
+  invoiceRows: InvoiceCsvRow[],
+  expenseRows: ExpenseCsvRow[],
+  paymentRows: PapierkramExportPaymentRow[],
+  pdfs: PapierkramPdfIndex,
+  warnings: string[],
+): { vouchers: PapierkramExportVoucher[]; draftsSkipped: number } {
   const draftsSkipped = invoiceRows.filter((row) => row.draft).length;
   const vouchers = [
     ...invoiceRows
@@ -116,27 +119,34 @@ export function readPapierkramExport(archive: Uint8Array): PapierkramExportPrevi
           warnings.push("Rechnung ohne Nummer übersprungen.");
           return null;
         }
-        const filesFor = pdfs.invoices.get(row.number) ?? [];
-        return mapInvoice(row, paymentsForInvoice(paymentRows, row.number), filesFor);
+        return mapInvoice(row, paymentsForInvoice(paymentRows, row.number), pdfs.invoices.get(row.number) ?? []);
       }),
     ...expenseRows.map((row) => {
       if (!row.number) {
         warnings.push("Beleg ohne Nummer übersprungen.");
         return null;
       }
-      const filesFor = pdfs.expenses.get(row.number) ?? [];
-      return mapExpense(row, paymentsForExpense(paymentRows, row.number), filesFor);
+      return mapExpense(row, paymentsForExpense(paymentRows, row.number), pdfs.expenses.get(row.number) ?? []);
     }),
-  ].filter((v): v is NonNullable<typeof v> => v !== null);
+  ].filter((v): v is PapierkramExportVoucher => v !== null);
+  return { vouchers, draftsSkipped };
+}
 
+function appendPreviewWarnings(
+  warnings: string[],
+  vouchers: PapierkramExportVoucher[],
+  orders: PapierkramExportOrder[],
+  dunnings: PapierkramExportDunning[],
+  paymentRows: PapierkramExportPaymentRow[],
+  times: ImportedTimeResult[],
+  articles: PapierkramExportArticleResult[],
+): { withFile: number; withoutFile: number } {
   const withFile =
     vouchers.filter((v) => v.files.length > 0).length +
     orders.filter((o) => o.files.length > 0).length +
     dunnings.filter((d) => d.files.length > 0).length;
-  const withoutFile =
-    vouchers.length + orders.length + dunnings.length - withFile;
+  const withoutFile = vouchers.length + orders.length + dunnings.length - withFile;
   if (withoutFile > 0) warnings.push(`${withoutFile} Beleg(e)/Dokument(e) ohne zugeordnetes PDF.`);
-
   const orphanPayments = paymentRows.filter((row) => {
     if (row.invoiceNumber) return !vouchers.some((v) => v.kind === "invoice" && v.voucher.number === row.invoiceNumber);
     if (row.expenseNumber) return !vouchers.some((v) => v.kind === "expense" && v.voucher.number === row.expenseNumber);
@@ -154,11 +164,36 @@ export function readPapierkramExport(archive: Uint8Array): PapierkramExportPrevi
   if (failedTimes > 0) warnings.push(`${failedTimes} Zeiteintrag/Zeiteinträge nicht übernehmbar (Dauer oder Datum).`);
   const failedArticles = articles.filter((a) => !a.ok).length;
   if (failedArticles > 0) warnings.push(`${failedArticles} Artikel nicht übernehmbar.`);
+  return { withFile, withoutFile };
+}
 
+/**
+ * Liest einen Papierkram-Jahres-Export (ZIP mit CSVs und PDFs).
+ * Erkennung: Kontakte.csv, Rechnungen.csv, Belege.csv und Zahlungseingänge.csv irgendwo im ZIP.
+ */
+export function readPapierkramExport(archive: Uint8Array): PapierkramExportPreview {
+  const files = unzipPapierkramExport(archive);
+  const pflicht = requirePflichtCsv(files);
+  const contacts = readKontakteCsv(pflicht.kontakte.bytes).filter((c) => c.name);
+  const invoiceRows = readRechnungenCsv(pflicht.rechnungen.bytes);
+  const expenseRows = readBelegeCsv(pflicht.belege.bytes);
+  const paymentRows = readZahlungseingaengeCsv(pflicht.zahlungen.bytes);
+  const bankCsv = findCsv(files, ["Bankverbindungen.csv"]);
+  const umsatzCsv = findCsv(files, ["Kontoumsätze.csv", "Kontoumsaetze.csv"]);
+  const bankAccounts = bankCsv ? readBankverbindungenCsv(bankCsv.bytes) : [];
+  const bankTransactions = mapPapierkramBankTransactions(umsatzCsv ? readKontoumsaetzeCsv(umsatzCsv.bytes) : [], bankAccounts);
+  const zeitCsv = findCsv(files, ["Zeiteinträge.csv", "Zeiteintraege.csv"]);
+  const warenCsv = findCsv(files, ["Waren_oder_Dienstleistungen.csv"]);
+  const times = zeitCsv ? mapPapierkramTimes(readZeiteintraegeCsv(zeitCsv.bytes)) : [];
+  const articles = warenCsv ? mapPapierkramArticles(readWarenCsv(warenCsv.bytes)) : [];
+  const pdfs = indexPdfs(files);
+  const warnings = [...pdfs.warnings];
+  const { orders, dunnings } = ordersAndDunningsOf(files, pdfs, warnings);
+  const { vouchers, draftsSkipped } = vouchersOf(invoiceRows, expenseRows, paymentRows, pdfs, warnings);
+  const { withFile, withoutFile } = appendPreviewWarnings(warnings, vouchers, orders, dunnings, paymentRows, times, articles);
   const invoiceGross: Cents = vouchers.filter((v) => v.kind === "invoice").reduce((sum, v) => sum + v.voucher.gross, 0);
   const expenseGross: Cents = vouchers.filter((v) => v.kind === "expense").reduce((sum, v) => sum + Math.abs(v.voucher.gross), 0);
   const paymentsGross: Cents = paymentRows.reduce((sum, row) => sum + row.amount, 0);
-
   return {
     contacts,
     vouchers,

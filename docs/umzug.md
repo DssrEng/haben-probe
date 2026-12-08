@@ -253,7 +253,7 @@ Wir halten das für zulässig, können es aber nicht zusichern; das ist keine Re
 
 Lies trotzdem die AGB deines Anbieters; sie gelten zwischen dir und ihm. Haben gehört nicht zu den Anbietern, aus denen es Daten übernimmt, und wird von ihnen weder unterstützt noch geprüft; ihre Namen sind Marken ihrer Inhaber.
 
-## Offene Zeiten (FastBill, MOCO und Papierkram)
+## Offene Zeiten (FastBill und MOCO)
 
 Zeiten, die noch auf keiner Rechnung stehen, kommen als [Zeiteinträge](leistungen.md) zum Kunden.
 
