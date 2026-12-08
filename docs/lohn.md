@@ -46,7 +46,7 @@ Gerechnet wird mit den Werten eines Jahres: dem Programmablaufplan des BMF für 
 
 - **Person:** Name, Anschrift, Geburtsdatum, IBAN für die Auszahlung.
 - **Beschäftigung:** Art (Stufe A, B oder C), Monatsgehalt brutto, Eintritt und Austritt.
-    - Den Gesellschafter-Geschäftsführer gibt es nur in GmbH und UG; im Einzelunternehmen ist der Lohn des Inhabers eine Entnahme. Einer aus der Zeit vor der Wahl der Rechtsform bleibt änderbar, etwa für den Austritt, gebucht wird er nicht.
+    - Den Gesellschafter-Geschäftsführer gibt es nur in GmbH und UG; im Einzelunternehmen ist der Lohn des Inhabers eine Entnahme. Ein Gesellschafter-Geschäftsführer aus der Zeit vor der Wahl der Rechtsform bleibt änderbar, etwa für den Austritt, gebucht wird er nicht.
     - Beim Gesellschafter-Geschäftsführer zusätzlich der Stand der Statusfeststellung (§ 7a SGB IV): Solange sie keine Versicherungsfreiheit ergeben hat, steht ein Hinweis an der Abrechnung; hat sie Versicherungspflicht ergeben, rechnet Haben ihn nicht mehr ohne Sozialversicherung.
 - **Lohnsteuerabzugsmerkmale (ELStAM):** Steuer-ID, Steuerklasse, Kinderfreibeträge und Kirchensteuermerkmal. Den Abruf über ELSTER gibt es noch nicht; du überträgst die Merkmale aus dem ELSTER-Portal (Arbeitgeber › ELStAM).
 - **Kranken- und Pflegeversicherung:** gesetzlich mit dem Zusatzbeitrag der Kasse oder privat mit dem Monatsbeitrag zur Basisabsicherung; Zuschlag für Kinderlose und Kinder unter 25 für die Pflegeversicherung. Bei Beschäftigten (Stufe C) Krankenkasse mit Betriebsnummer und die Umlagesätze U1 und U2 der Kasse.
@@ -65,7 +65,9 @@ Im [Jahresabschluss](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) der GmbH und
 
 ## Monat abrechnen
 
-1. Monat und Jahr rechts im Kopf wählen (‹ und › blättern nach Monaten). Schon vor dem Abrechnen steht an jedem Namen, was voraussichtlich brutto und netto herauskommt.
+Schon vor dem Abrechnen steht an jedem Namen, was voraussichtlich brutto und netto herauskommt.
+
+1. Monat und Jahr rechts im Kopf wählen (‹ und › blättern nach Monaten).
 2. Den **Zahltag** eintragen.
 3. **Monat abrechnen** klicken.
 
@@ -91,7 +93,7 @@ Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Aus
 - wenn die Stammdaten seit dem Entwurf geändert sind;
 - wenn die Rechnung jetzt ein anderes Ergebnis ergäbe, etwa weil sich das Bundesland in den Firmendaten geändert hat (Kirchensteuersatz, Pflegeversicherung in Sachsen).
 
-In den letzten beiden Fällen rechnest du den Entwurf neu.
+Im letzten Fall rechnest du den Entwurf neu.
 
 Mit dem Festschreiben bucht Haben die Abrechnung ins Journal (siehe [Buchung](#buchung)). Lässt sie sich nicht buchen, etwa weil das Jahr abgeschlossen ist, bleibt sie ein Entwurf.
 
@@ -143,7 +145,7 @@ Der Zeitraum richtet sich nach der Lohnsteuer des Vorjahres (§ 41a Abs. 2 EStG)
 
 Die Pauschsteuer im Minijob zählt dabei nicht mit; sie geht an die Minijob-Zentrale.
 
-- **Vorschlag:** Haben schlägt den Zeitraum vor und nennt den Grund. Bestand der Betrieb nicht das ganze Vorjahr, rechnet es die Lohnsteuer auf ein Jahr um (Satz 3 und 4); ohne Grundlage gilt der Kalendermonat (Satz 1).
+- **Vorschlag:** Haben schlägt den Zeitraum vor und nennt den Grund. Bestand der Betrieb nicht das ganze Vorjahr, rechnet es die Lohnsteuer auf ein Jahr um (§ 41a Abs. 2 Satz 3 und 4 EStG); ohne Grundlage gilt der Kalendermonat (§ 41a Abs. 2 Satz 1 EStG).
 - **Festlegen:** Maßgeblich ist, was das Finanzamt festlegt: Unter **Anmeldungszeitraum** stellst du ihn je Jahr ein. Passt eine schon gesendete Anmeldung nicht zum neuen Zeitraum, lehnt Haben die Änderung ab.
 
 ### Was in die Anmeldung geht
@@ -248,7 +250,7 @@ Für jeden Monat und jede Einzugsstelle ein Beitragsnachweis: die Krankenkasse d
 Dazu die Gesamtsumme, den Zeitraum und die Termine. Hinweise am Nachweis:
 
 - Wer im Monat beschäftigt ist, aber noch keine festgeschriebene Abrechnung hat, fehlt in der Summe.
-- Passen Beitragsgruppen- oder Personengruppenschlüssel in den Stammdaten nicht zu dem, womit Haben gerechnet hat (1111 und 101 für Beschäftigte, 6100, 6500, 0100 oder 0500 und 109 im Minijob), steht auch das da. Haben ändert die Schlüssel nicht selbst.
+- Beitragsgruppen- oder Personengruppenschlüssel in den Stammdaten passen nicht zu dem, womit Haben gerechnet hat (1111 und 101 für Beschäftigte, 6100, 6500, 0100 oder 0500 und 109 im Minijob). Haben ändert die Schlüssel nicht selbst.
 
 **Termine:** Fälligkeit der Beiträge und Frist des Nachweises stehen unter [Fristen](fristen.md#welche-fristen). Den Sitz der Kasse kennt Haben nicht und nimmt die Feiertage aller Länder; der Termin ist so nie zu spät, in manchen Monaten einen Tag früher als bei der Kasse.
 
@@ -281,7 +283,7 @@ Hast du einen Nachweis oder eine Meldung im Portal abgegeben, trägst du das mit
 
 ## Lohnsteuerbescheinigung
 
-Nach dem Abschluss des Lohnkontos, am Ende des Jahres oder mit dem Austritt, übermittelt der Arbeitgeber für jeden Arbeitnehmer die elektronische Lohnsteuerbescheinigung (§ 41b Abs. 1 EStG) und gibt ihm einen Ausdruck nach amtlichem Muster. Frist ist der letzte Tag im Februar des Folgejahres (§ 93c Abs. 1 Nr. 1 AO; fällt er auf ein Wochenende, der nächste Werktag).
+Nach dem Abschluss des Lohnkontos, am Ende des Jahres oder mit dem Austritt, übermittelt der Arbeitgeber für jeden Arbeitnehmer die elektronische Lohnsteuerbescheinigung (§ 41b Abs. 1 EStG) und gibt ihm einen Ausdruck nach amtlichem Muster. Übermitteln musst du bis zum letzten Tag im Februar des Folgejahres (§ 93c Abs. 1 Nr. 1 AO; fällt er auf ein Wochenende, der nächste Werktag).
 
 **Lohnsteuerbescheinigungen** in der Mitarbeiterliste unter **Personal › Lohn** führt zur Seite des Jahres.
 
