@@ -61,7 +61,6 @@ Unter **Einstellungen › E-Mail › Belege per E-Mail** trägst du ein IMAP-Pos
 
 - **Anbieter:** Für Gmail, GMX, web.de, Posteo und mailbox.org sind Server und Port vorbelegt; Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP.
 - **Sicherheit:** Das Passwort speichert Haben verschlüsselt, die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
-
 - **Abruf:** stündlich, solange **Stündlich abrufen** an ist, oder sofort mit **Jetzt abrufen**, je Lauf höchstens 50 Mails je Ordner. Haben holt jede ungelesene Mail und legt ihre Anhänge wie beim Hochladen als Belege ab, mit Absender und Betreff als Notiz. Logos, Signaturen, Dateien wie Word oder ZIP und Mails über 60 MB überspringt es; der Grund steht im Abrufprotokoll.
 - **Freigegebene Absender** (optional): Adressen oder Domains. Mails anderer Absender bleiben ungelesen im Postfach, Haben zählt sie nur. So lässt sich auch ein Hauptpostfach anbinden. Bei Weiterleitungen trägst du im Zweifel beide Adressen ein.
 - **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, die ein Fremdsystem wie ein Shop schickt. Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
@@ -193,7 +192,9 @@ Kategorie und Bezahlung schlägt Haben aus allen gebuchten Belegen desselben Lie
 Über den Positionen bzw. unter **Bezahlung** steht, wie oft und wann zuletzt, etwa „Bisher 7 von 9 Belegen als Software und Lizenzen (6837) gebucht, zuletzt am 03.11.2026“.
 
 - Mit **für Positionen ohne Kategorie übernehmen** setzt du die Kategorie dort, wo noch keine steht; die Bezahlung übernimmst du mit **übernehmen**.
-- Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es beides gleich ein. Für Bankumsätze ohne Beleg lernt der [Bankabgleich](bank.md#vorschläge-ohne-rechnung-und-geldtransit) auf dieselbe Weise.
+- Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es beides gleich ein.
+
+Für Bankumsätze ohne Beleg lernt der [Bankabgleich](bank.md#vorschläge-ohne-rechnung-und-geldtransit) auf dieselbe Weise.
 
 ## Eigene Ausgangsrechnung erkennen
 
