@@ -6,7 +6,7 @@ import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { deliveryAddressSchema, loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
-import { changeableNote } from "./delivery-note-changes.ts";
+import { activeDeliveryNote, changeableNote } from "./delivery-note-changes.ts";
 import { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";
 import { deliveryNoteNumber } from "./delivery-note-number.ts";
 import type { ExternalReference } from "./external-reference.ts";
@@ -48,7 +48,6 @@ export type DeliveryNoteDraftInput = z.input<typeof deliveryNoteDraftSchema>;
 const drafts = schema.deliveryNoteDrafts;
 const finals = schema.deliveryNotes;
 const confirmations = schema.orderConfirmations;
-const cancellations = schema.deliveryNoteCancellations;
 
 /**
  * Geliefert je (Bestätigung, Position) auf festgeschriebenen Lieferscheinen, für eine oder mehrere Bestätigungen in einer
@@ -66,8 +65,7 @@ export async function deliveredByConfirmation(q: Db | Tx, confirmationIds: strin
        sql`, `,
      )})
        ${ohne}
-       and not exists (select 1 from ${cancellations} c where c.delivery_note_id = n.id)
-       and not exists (select 1 from ${finals} r where r.replaces_id = n.id)
+       and ${activeDeliveryNote("n")}
      group by 1, 2`);
   return new Map(rows.map((r) => [`${r.confirmation}:${r.position}`, Number(r.delivered)]));
 }

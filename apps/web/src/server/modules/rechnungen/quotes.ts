@@ -50,6 +50,7 @@ import { bankverbindungFuerEntwurf, uebernommeneBankverbindung } from "./beleg-b
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf, lineLayoutOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
+import { activeDeliveryNote } from "./delivery-note-changes.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { withLineDetails } from "./quote-line-details.ts";
 import type { Invoice } from "./invoices.ts";
@@ -582,13 +583,7 @@ async function deliveredNote(tx: Tx, quoteId: string): Promise<string | null> {
     .select({ number: notes.number })
     .from(notes)
     .innerJoin(schema.orderConfirmations, eq(schema.orderConfirmations.id, notes.orderConfirmationId))
-    .where(
-      and(
-        eq(schema.orderConfirmations.quoteId, quoteId),
-        sql`not exists (select 1 from ${schema.deliveryNoteCancellations} c where c.delivery_note_id = ${notes.id})`,
-        sql`not exists (select 1 from ${notes} r where r.replaces_id = ${notes.id})`,
-      ),
-    )
+    .where(and(eq(schema.orderConfirmations.quoteId, quoteId), activeDeliveryNote("delivery_notes")))
     .orderBy(asc(notes.createdAt))
     .limit(1);
   return row?.number ?? null;

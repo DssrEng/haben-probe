@@ -13,6 +13,12 @@ const drafts = schema.deliveryNoteDrafts;
 const finals = schema.deliveryNotes;
 const cancellations = schema.deliveryNoteCancellations;
 
+/** SQL: Der Lieferschein ist weder storniert noch ersetzt (#2711); `alias` ist der feste Tabellen-Alias der Abfrage. */
+export function activeDeliveryNote(alias: string) {
+  return sql`not exists (select 1 from ${cancellations} c where c.delivery_note_id = ${sql.raw(`${alias}.id`)})
+    and not exists (select 1 from ${finals} r where r.replaces_id = ${sql.raw(`${alias}.id`)})`;
+}
+
 /** Der Lieferschein, den ein Storno oder eine Korrektur ändern will: vorhanden und noch ohne Storno oder Ersatz */
 export async function changeableNote(tx: Tx, id: string) {
   const [note] = await tx.select().from(finals).where(eq(finals.id, id)).for("share");
