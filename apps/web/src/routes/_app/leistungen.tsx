@@ -190,7 +190,12 @@ function LeistungslisteLeer({ filtered, neu, zuruecksetzen }: { filtered: boolea
     return (
       <p className="muted" style={{ margin: 0 }}>
         Keine Einträge für diesen Filter.{" "}
-        <Link to="/leistungen" onClick={zuruecksetzen}>
+        <Link
+          to="/leistungen"
+          onClick={(event) => {
+            if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) zuruecksetzen();
+          }}
+        >
           Filter zurücksetzen
         </Link>
       </p>
