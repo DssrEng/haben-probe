@@ -1,0 +1,41 @@
+import { type Fundstellen, fundstellenSuchen, gesuchteWerte } from "../../../lib/fundstellen.ts";
+import { belegSeitenAngaben, belegSeitentext } from "./belegseiten.ts";
+import { getDocument } from "./documents.ts";
+
+/** Fundstellen der Werte eines Belegs in seinem PDF (#2028), lib/fundstellen.ts */
+
+/** Rechnungen stehen vorn; so viele Seiten durchsucht Haben höchstens */
+const SEITEN_FUER_FUNDSTELLEN = 10;
+
+/** Null: kein PDF, nicht lesbar oder kein Beleg mit dieser ID. Die Rechte prüft, wer hier aufruft */
+export async function belegFundstellen(id: string): Promise<Fundstellen | null> {
+  const angaben = await belegSeitenAngaben(id);
+  if (!angaben?.ok) return null;
+  const beleg = await getDocument(id);
+  if (!beleg) return null;
+  const { document: doc, amounts, positionen } = beleg;
+  // Beträge wie auf dem Beleg: bei Fremdwährung in ihr; das Netto einer Position, ihre Steuer gibt es dort nur je Satz
+  const fremd = doc.currency !== "EUR";
+  const seitenzahl = Math.min(angaben.groessen.length, SEITEN_FUER_FUNDSTELLEN);
+  const seiten = await Promise.all(Array.from({ length: seitenzahl }, (_, i) => belegSeitentext(id, i + 1).catch(() => null)));
+  const gesucht = gesuchteWerte({
+    ausgelesen: doc.extractedBy !== null && doc.extractedBy !== "manuell",
+    supplierName: doc.supplierName,
+    supplierUstId: doc.supplierUstId,
+    invoiceNumber: doc.invoiceNumber,
+    documentDate: doc.documentDate,
+    serviceFrom: doc.serviceFrom,
+    serviceTo: doc.serviceTo,
+    dueDate: doc.dueDate,
+    positionen: positionen.map((p) => ({
+      description: p.description,
+      // In Fremdwährung kennt Haben je Position nur das Netto
+      betrag: fremd ? (p.originalNet ?? 0) : p.net + p.tax,
+      netto: fremd ? (p.originalNet ?? 0) : p.net,
+      parentId: p.parentId,
+    })),
+    saetze: amounts.map((a) => ({ taxRate: a.taxRate, tax: fremd ? a.originalTax : a.tax })),
+    gesamt: doc.statedGross ?? (fremd ? null : doc.gross),
+  });
+  return fundstellenSuchen(gesucht, seiten);
+}

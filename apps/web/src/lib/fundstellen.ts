@@ -1,0 +1,298 @@
+import type { PageText } from "@speicherstadt/pdf/text-layer";
+
+/*
+ * Fundstellen der Werte eines Belegs in seinem PDF (#2028): Wo steht die Rechnungsnummer, das Datum, der Betrag, den das
+ * Formular zeigt? Gesucht wird in den Wörtern der Textebene (dieselben, die man in der Vorschau markiert, #2155), nicht
+ * mit der KI: Ein Wert hat eine Fundstelle, wenn er dort so oder in einer üblichen Schreibweise steht. Ein Scan oder Foto
+ * hat keine Textebene und deshalb keine Fundstellen. Hier ohne Server und DOM, für Server und Browser.
+ */
+
+/** Lage auf der Seite als Anteil von Breite und Höhe (0 bis 1), von oben links: So folgt sie Zoom und Drehung des Blatts */
+export interface Box {
+  x: number;
+  y: number;
+  breite: number;
+  hoehe: number;
+}
+
+/** Ein gesuchter Wert: Feld des Formulars, sein Name, der Wert zum Anzeigen und die Schreibweisen, in denen er stehen kann */
+export interface Gesucht {
+  /** Wie im Formular: `invoiceNumber`, `position-2`, `steuer-1900`, `gesamt` … */
+  feld: string;
+  name: string;
+  wert: string;
+  schreibweisen: string[];
+  /** Kommt der Wert mehrfach vor, gilt der letzte: Summen stehen unter den Zeilen. Sonst der erste, der Kopf steht oben */
+  letzter?: boolean;
+  /**
+   * Weitere Schreibweisen in derselben Zeile der Seite, etwa der Betrag rechts neben der Beschreibung einer Position:
+   * Die Box reicht dann über beide. Zellen einer Tabelle sind eigene Zeilen der Textebene; es zählt die Höhe.
+   */
+  dazu?: string[];
+  /** Fehlt der Wert im Text, ist das ein Hinweis: Er steht so nicht auf dem Beleg */
+  hinweisOhne: boolean;
+}
+
+export interface Fundstelle {
+  /** Ab 1, in der Reihenfolge des Formulars; dieselbe Nummer steht im Beleg und am Feld */
+  nr: number;
+  feld: string;
+  name: string;
+  wert: string;
+  /** Ab 1 */
+  seite: number;
+  box: Box;
+}
+
+export interface Fundstellen {
+  gefunden: Fundstelle[];
+  /** Werte, die im Text des Belegs nicht vorkommen; leer, wenn der Beleg keinen Text hat */
+  nichtGefunden: { feld: string; name: string; wert: string }[];
+}
+
+/** Kürzer findet sich fast alles irgendwo: eine 12 als Menge, ein Datum als Teil einer Nummer */
+const MINDESTLAENGE = 3;
+
+/** Für den Vergleich: klein, ohne Leerraum und unsichtbare Zeichen. Wörter einer Zeile werden so ohne Abstand verbunden */
+const kompakt = (text: string): string =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\u00ad\u200b-\u200d\ufeff]/g, "");
+
+const istZeichen = (zeichen: string | undefined): boolean => zeichen !== undefined && /[\p{L}\p{N}]/u.test(zeichen);
+
+/** Text wie Rechnungsnummer, Name oder Beschreibung: so, wie er im Feld steht */
+export const textSchreibweisen = (text: string): string[] => (kompakt(text).length >= MINDESTLAENGE ? [text] : []);
+
+const MONATE_DE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MONATE_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Ein Datum (`2025-09-30`) in den Schreibweisen deutscher und englischer Rechnungen */
+export function datumSchreibweisen(iso: string): string[] {
+  const [jahr, monat, tag] = iso.split("-");
+  if (!jahr || !monat || !tag) return [];
+  const t = String(Number(tag));
+  const m = String(Number(monat));
+  const kurz = jahr.slice(2);
+  const de = MONATE_DE[Number(monat) - 1]!;
+  const en = MONATE_EN[Number(monat) - 1]!;
+  return [
+    `${tag}.${monat}.${jahr}`,
+    `${t}.${m}.${jahr}`,
+    `${tag}.${monat}.${kurz}`,
+    iso,
+    `${tag}/${monat}/${jahr}`,
+    `${monat}/${tag}/${jahr}`,
+    `${tag}-${monat}-${jahr}`,
+    `${t}. ${de} ${jahr}`,
+    `${t} ${en} ${jahr}`,
+    `${en} ${t}, ${jahr}`,
+    `${t} ${en.slice(0, 3)} ${jahr}`,
+    `${en.slice(0, 3)} ${t}, ${jahr}`,
+  ];
+}
+
+/** Ein Betrag in Cent, ohne Vorzeichen (ein Minus davor stört nicht): mit und ohne Tausenderpunkt, deutsch und englisch */
+export function betragSchreibweisen(cent: number): string[] {
+  const betrag = Math.abs(cent);
+  const ganz = String(Math.floor(betrag / 100));
+  const rest = String(betrag % 100).padStart(2, "0");
+  const gruppiert = (trenner: string) => ganz.replace(/\B(?=(\d{3})+(?!\d))/g, trenner);
+  return [...new Set([`${gruppiert(".")},${rest}`, `${ganz},${rest}`, `${gruppiert(",")}.${rest}`, `${ganz}.${rest}`])];
+}
+
+interface Treffer {
+  seite: number;
+  zeile: number;
+  /** Wörter der Zeile von bis (einschließlich) */
+  von: number;
+  bis: number;
+}
+
+/**
+ * Alle Stellen einer Schreibweise in einer Zeile. Ein Treffer beginnt und endet an einer Wortgrenze oder neben einem
+ * Zeichen, das weder Buchstabe noch Ziffer ist: „1,28“ steht nicht in „11,28“, wohl aber in „€1,28“ und in „1 1,28“
+ * (Menge 1, Betrag 1,28).
+ */
+function inZeile(woerter: readonly string[], suche: string): { von: number; bis: number }[] {
+  let text = "";
+  const wortAn: number[] = [];
+  const anfang = new Set<number>();
+  woerter.forEach((wort, i) => {
+    anfang.add(text.length);
+    const teil = kompakt(wort);
+    text += teil;
+    for (let k = 0; k < teil.length; k++) wortAn.push(i);
+  });
+  anfang.add(text.length);
+  const treffer: { von: number; bis: number }[] = [];
+  for (let start = text.indexOf(suche); start !== -1; start = text.indexOf(suche, start + 1)) {
+    const ende = start + suche.length;
+    const vorne = anfang.has(start) || !istZeichen(text[start - 1]) || !istZeichen(suche[0]);
+    const hinten = anfang.has(ende) || !istZeichen(text[ende]) || !istZeichen(suche.at(-1));
+    if (vorne && hinten) treffer.push({ von: wortAn[start]!, bis: wortAn[ende - 1]! });
+  }
+  return treffer;
+}
+
+/** Die Box um Wörter einer Zeile, in Punkt */
+function boxUm(seite: PageText, zeile: number, von: number, bis: number): Box {
+  const woerter = seite.lines[zeile]!.words.slice(von, bis + 1);
+  const x = Math.min(...woerter.map((w) => w.x));
+  const y = Math.min(...woerter.map((w) => w.y));
+  return { x, y, breite: Math.max(...woerter.map((w) => w.x + w.width)) - x, hoehe: Math.max(...woerter.map((w) => w.y + w.height)) - y };
+}
+
+const vereint = (a: Box, b: Box): Box => {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, breite: Math.max(a.x + a.breite, b.x + b.breite) - x, hoehe: Math.max(a.y + a.hoehe, b.y + b.hoehe) - y };
+};
+
+/** Liegt b auf der Höhe von a: Ihre Mitten liegen weniger als die halbe Höhe der niedrigeren auseinander */
+const gleicheHoehe = (a: Box, b: Box): boolean => Math.abs(a.y + a.hoehe / 2 - (b.y + b.hoehe / 2)) < Math.min(a.hoehe, b.hoehe) / 2;
+
+const suchtexte = (schreibweisen: readonly string[]): string[] => [...new Set(schreibweisen.map(kompakt).filter((s) => s.length >= MINDESTLAENGE))];
+
+/**
+ * Sucht die Werte in den Seiten (die erste ist Seite 1; null für eine Seite, die sich nicht lesen ließ) und nummeriert
+ * die gefundenen in der Reihenfolge von `gesucht`. Ein Wort gehört höchstens einem Wert: Steht dieselbe Beschreibung in
+ * drei Positionen, bekommt jede ihre eigene Zeile, und ein Betrag, der schon ein anderer Wert ist, zählt nicht doppelt.
+ */
+export function fundstellenSuchen(gesucht: readonly Gesucht[], seiten: readonly (PageText | null)[]): Fundstellen {
+  const mitText = seiten.some((seite) => seite?.lines.some((zeile) => zeile.words.length > 0));
+  if (!mitText) return { gefunden: [], nichtGefunden: [] };
+  const belegt = new Set<string>();
+  const frei = (t: Treffer) => {
+    for (let w = t.von; w <= t.bis; w++) if (belegt.has(`${t.seite}:${t.zeile}:${w}`)) return false;
+    return true;
+  };
+  const belegen = (t: Treffer) => {
+    for (let w = t.von; w <= t.bis; w++) belegt.add(`${t.seite}:${t.zeile}:${w}`);
+  };
+  /** Freie Treffer in Lesereihenfolge (Seite, Zeile, Stelle in der Zeile), auf Wunsch nur in einer Seite */
+  const finden = (suchen: string[], nurSeite?: number): Treffer[] =>
+    seiten.flatMap((seite, s) =>
+      !seite || (nurSeite !== undefined && s !== nurSeite)
+        ? []
+        : seite.lines.flatMap((zeile, z) => {
+            const woerter = zeile.words.map((w) => w.text);
+            const inDieser = suchen.flatMap((suche) => inZeile(woerter, suche)).sort((a, b) => a.von - b.von);
+            return inDieser.map((t) => ({ seite: s, zeile: z, ...t })).filter(frei);
+          }),
+    );
+  const ergebnis: Fundstellen = { gefunden: [], nichtGefunden: [] };
+  for (const wert of gesucht) {
+    const suchen = suchtexte(wert.schreibweisen);
+    if (suchen.length === 0) continue;
+    const alle = finden(suchen);
+    const treffer = wert.letzter ? alle.at(-1) : alle[0];
+    if (!treffer) {
+      if (wert.hinweisOhne) ergebnis.nichtGefunden.push({ feld: wert.feld, name: wert.name, wert: wert.wert });
+      continue;
+    }
+    belegen(treffer);
+    const seite = seiten[treffer.seite]!;
+    let box = boxUm(seite, treffer.zeile, treffer.von, treffer.bis);
+    const dazu = wert.dazu ? finden(suchtexte(wert.dazu), treffer.seite).find((t) => gleicheHoehe(box, boxUm(seite, t.zeile, t.von, t.bis))) : undefined;
+    if (dazu) {
+      belegen(dazu);
+      box = vereint(box, boxUm(seite, dazu.zeile, dazu.von, dazu.bis));
+    }
+    ergebnis.gefunden.push({
+      nr: ergebnis.gefunden.length + 1,
+      feld: wert.feld,
+      name: wert.name,
+      wert: wert.wert,
+      seite: treffer.seite + 1,
+      box: { x: box.x / seite.width, y: box.y / seite.height, breite: box.breite / seite.width, hoehe: box.hoehe / seite.height },
+    });
+  }
+  return ergebnis;
+}
+
+/** Was vom Beleg gesucht wird, wie gespeichert; Beträge in Belegwährung */
+export interface BelegWerte {
+  /** Aus E-Rechnung oder KI ausgelesen: Dann ist ein Wert, der nicht im Text steht, einen Hinweis wert */
+  ausgelesen: boolean;
+  supplierName: string;
+  supplierUstId: string;
+  invoiceNumber: string;
+  documentDate: string | null;
+  serviceFrom: string | null;
+  serviceTo: string | null;
+  dueDate: string | null;
+  /** In der Reihenfolge des Belegs; ein Privatanteil nennt in `parentId` den Platz (ab 1) seiner Position */
+  /** `betrag` brutto, `netto` ohne Steuer: Eine Zeile des Belegs druckt das eine oder das andere */
+  positionen: { description: string; betrag: number; netto?: number; parentId?: number | null }[];
+  /** Steuer je Satz in Belegwährung */
+  saetze: { taxRate: number; tax: number | null }[];
+  gesamt: number | null;
+}
+
+const datumAnzeige = (iso: string) => iso.split("-").reverse().join(".");
+const betragAnzeige = (cent: number) => betragSchreibweisen(cent)[0]!;
+
+/**
+ * Die gesuchten Werte in der Reihenfolge des Formulars. Eine Position wird an ihrer Beschreibung gesucht und mit ihrem
+ * Betrag daneben (brutto oder netto) umrahmt, ohne Beschreibung am Betrag; ihr Betrag zählt mit einem abgespaltenen Privatanteil, so steht er
+ * auf dem Beleg. Nicht gefunden ist ein Hinweis bei Nummer, Daten, USt-IdNr., Steuer und Gesamt; der Name des Lieferanten
+ * steht oft anders auf dem Beleg als in den Kontakten, und eine Position teilt man auch selbst auf.
+ */
+export function gesuchteWerte(beleg: BelegWerte): Gesucht[] {
+  const hinweis = beleg.ausgelesen;
+  const werte: Gesucht[] = [];
+  const text = (feld: string, name: string, wert: string, hinweisOhne: boolean) => {
+    if (wert.trim()) werte.push({ feld, name, wert: wert.trim(), schreibweisen: textSchreibweisen(wert.trim()), hinweisOhne });
+  };
+  const datum = (feld: string, name: string, iso: string | null, hinweisOhne: boolean) => {
+    if (iso) werte.push({ feld, name, wert: datumAnzeige(iso), schreibweisen: datumSchreibweisen(iso), hinweisOhne });
+  };
+  text("supplierName", "Lieferant", beleg.supplierName, false);
+  text("invoiceNumber", "Rechnungsnummer", beleg.invoiceNumber, hinweis);
+  datum("documentDate", "Belegdatum", beleg.documentDate, hinweis);
+  datum("serviceFrom", "Leistung von", beleg.serviceFrom, false);
+  datum("serviceTo", "Leistung bis", beleg.serviceTo, false);
+  datum("dueDate", "Fällig am", beleg.dueDate, false);
+  text("supplierUstId", "USt-IdNr. des Lieferanten", beleg.supplierUstId, hinweis);
+  let nr = 0;
+  beleg.positionen.forEach((p, i) => {
+    if (p.parentId) return;
+    nr++;
+    const anteile = beleg.positionen.filter((x) => x.parentId === i + 1);
+    const betrag = anteile.reduce((summe, x) => summe + x.betrag, p.betrag);
+    const netto = p.netto === undefined ? undefined : anteile.reduce((summe, x) => summe + (x.netto ?? 0), p.netto);
+    const betraege = [betrag, netto].flatMap((b) => (b ? betragSchreibweisen(b) : []));
+    const beschreibung = p.description.trim();
+    const name = `Position ${nr}`;
+    if (textSchreibweisen(beschreibung).length > 0) {
+      werte.push({ feld: `position-${nr}`, name, wert: beschreibung, schreibweisen: [beschreibung], dazu: betraege, hinweisOhne: false });
+    } else if (betrag !== 0) {
+      werte.push({ feld: `position-${nr}`, name, wert: betragAnzeige(betrag), schreibweisen: betraege, hinweisOhne: false });
+    }
+  });
+  for (const satz of beleg.saetze) {
+    if (!satz.tax) continue;
+    const rate = `${String(satz.taxRate / 100).replace(".", ",")} %`;
+    werte.push({
+      feld: `steuer-${satz.taxRate}`,
+      name: `USt ${rate}`,
+      wert: betragAnzeige(satz.tax),
+      schreibweisen: betragSchreibweisen(satz.tax),
+      letzter: true,
+      hinweisOhne: hinweis,
+    });
+  }
+  if (beleg.gesamt) {
+    werte.push({
+      feld: "gesamt",
+      name: "Gesamt",
+      wert: betragAnzeige(beleg.gesamt),
+      schreibweisen: betragSchreibweisen(beleg.gesamt),
+      letzter: true,
+      hinweisOhne: hinweis,
+    });
+  }
+  return werte;
+}

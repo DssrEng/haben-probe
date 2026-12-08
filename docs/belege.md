@@ -15,6 +15,12 @@ Unter **Belege** legst du Eingangsrechnungen und Quittungen ab. E-Rechnungen lie
 
 Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten. **Öffnen** zeigt das Original im eigenen Tab, zum Drucken und Durchsuchen. Text in einem PDF lässt sich markieren und kopieren; ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
 
+### Werte im Beleg finden
+
+Damit du die Felder nicht im Beleg suchen musst, umrahmt Haben im PDF jeden gespeicherten Wert, den es dort findet: Lieferant, Rechnungsnummer, Belegdatum, Leistung, Fällig am, USt-IdNr., die Positionen mit Beschreibung und Betrag, die Steuer je Satz und das Gesamt. Box und Feld tragen dieselbe Nummer. Zeigst du auf ein Feld, ist seine Box hervorgehoben; klickst du hinein, rollt sie dazu ins Bild; ein Klick auf die Nummer an der Box springt ins Feld, auch in **Weitere Angaben**. Am Handy und im vergrößerten Beleg stehen die Werte mit ihren Nummern unter dem Beleg. Das Auge in der Leiste blendet die Boxen aus und wieder ein.
+
+Gesucht wird im Text des PDF, so wie der Wert im Feld steht, ein Datum auch als „30. September 2025“ oder „30.09.25“, ein Betrag mit und ohne Tausenderpunkt. Stehen Rechnungsnummer, Belegdatum, USt-IdNr., Steuer oder Gesamt aus der E-Rechnung oder der KI-Auslesung so nicht im Beleg, etwa eine falsch gelesene Nummer, steht am Feld ein „!“ in Warnfarbe; prüfe den Wert dann besonders. Bei den übrigen Feldern nicht: Der Name in den Kontakten weicht oft vom Briefkopf ab, und Positionen teilst du auch selbst auf. Nach dem Speichern sucht Haben neu. Ein Scan oder Foto hat keinen Text und bekommt keine Boxen, ebenso Seiten nach der zehnten.
+
 ## So gehst du vor
 
 1. Beleg hochladen (siehe unten).

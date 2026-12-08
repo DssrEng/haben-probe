@@ -18,6 +18,7 @@ import { gesamtLautBeleg, istAnteil, restFehlt } from "./-beleg-positionen.ts";
 import { restErgaenzen } from "./-beleg-steuer-gehalten.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
+import { FundMarke } from "../../../components/Fundstellen.tsx";
 
 /*
  * Summen der Positionen gegen den Beleg (#1975), wie auf einer Rechnung: je Satz Netto und Umsatzsteuer, darunter das
@@ -96,7 +97,9 @@ function SatzZeilen({ f, data, satz }: { f: DocumentFormState; data: Detail; sat
         <td />
       </tr>
       <tr>
-        <th scope="row">{reverseCharge ? `USt ${rate}, von dir geschuldet` : `USt ${rate}`}</th>
+        <th scope="row">
+          {reverseCharge ? `USt ${rate}, von dir geschuldet` : `USt ${rate}`} <FundMarke feld={`steuer-${satz.taxRate}`} />
+        </th>
         {/* Die Steuer, die gebucht wird; steht laut Beleg eine andere, nennt der Hinweis die gerechnete */}
         <td className="num">
           {/* Bei § 13b und Erwerb rechnet Haben die Steuer immer aus dem Netto; eine Steuer laut Beleg gilt dort nicht */}
@@ -111,6 +114,7 @@ function SatzZeilen({ f, data, satz }: { f: DocumentFormState; data: Detail; sat
               className={istAusgelesen(f, data, satz.taxRate) ? "zeilen-feld num summen-feld ausgelesen" : "zeilen-feld num summen-feld"}
               inputMode="decimal"
               autoComplete="off"
+              data-fund={`steuer-${satz.taxRate}`}
               aria-label={`Umsatzsteuer ${rate} laut Beleg`}
               value={steuerLautBeleg[satz.taxRate] ?? ""}
               placeholder={formatDecimal(satz.berechnet)}
@@ -140,7 +144,9 @@ function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
   const fehler = error("gesamt") ?? error("rest");
   return (
     <tr className="summen-gesamt">
-      <th scope="row">{reverseCharge ? "Zu zahlen (netto)" : "Gesamt"}</th>
+      <th scope="row">
+        {reverseCharge ? "Zu zahlen (netto)" : "Gesamt"} <FundMarke feld="gesamt" />
+      </th>
       <td className="num">
         {gross === null ? "–" : betrag(f, gross)}
         {foreign && (
@@ -154,6 +160,7 @@ function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
           className={istAusgelesen(f, data, "gesamt") ? "zeilen-feld num summen-feld ausgelesen" : "zeilen-feld num summen-feld"}
           inputMode="decimal"
           autoComplete="off"
+          data-fund="gesamt"
           aria-label={`Gesamt laut Beleg${foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
           value={gesamt}
           placeholder="–"

@@ -47,14 +47,14 @@ function pdfProzesse(): number[] {
 
 describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres, #2155)", () => {
   let documents: typeof import("./documents.ts");
-  let belege: typeof import("./belegseiten.ts");
+  let belege: typeof import("./belegseiten.ts") & typeof import("./fundstellen.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
 
   beforeAll(async () => {
     sql = await setupTestDb();
     documents = await import("./documents.ts");
-    belege = await import("./belegseiten.ts");
+    belege = { ...(await import("./belegseiten.ts")), ...(await import("./fundstellen.ts")) };
     await leeren(sql)`truncate journal_lines, journal_entries, document_splits, document_amounts, documents, company cascade`;
     await sql`insert into company (id, name) values (1, 'Testfirma')`;
   }, 30_000);
@@ -79,6 +79,28 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
       expect(await belege.belegSeitenbild(id, 1, 600)).toBeNull();
       expect(await belege.belegSeitentext(id, 1)).toBeNull();
     }
+  }, 30_000);
+
+  it("findet die Werte des Belegs in seinem PDF und meldet einen ausgelesenen, der dort nicht steht (#2028)", async () => {
+    const pdf = await documents.uploadDocument(actor, {
+      bytes: textPdf(["Kontor Nord\nRechnung Nr. KN-4711      vom 30.09.2025\n\nRechnungsbetrag 40,27 EUR"]),
+      filename: "kontor.pdf",
+    });
+    await sql`update documents set extracted_by = 'ki', invoice_number = 'KN-4711', document_date = '2025-09-30', due_date = '2025-10-15', stated_gross = 4027 where id = ${pdf.id}`;
+    const fund = await belege.belegFundstellen(pdf.id);
+    expect(fund?.gefunden.map((f) => [f.nr, f.feld, f.seite])).toEqual([
+      [1, "invoiceNumber", 1],
+      [2, "documentDate", 1],
+      [3, "gesamt", 1],
+    ]);
+    // Die Box liegt auf der Zeile des Werts: textPdf setzt Zeile n bei 780 − 14 · n Punkt über dem Fuß einer 842 Punkt hohen Seite
+    const nummer = fund?.gefunden[0]?.box;
+    expect(nummer?.y).toBeGreaterThan((842 - 780) / 842);
+    expect(nummer?.y).toBeLessThan((842 - 766 + 2) / 842);
+    expect(fund?.nichtGefunden).toEqual([]);
+    // Fällig am ist nicht ausgelesen worden, also kein Hinweis; eine falsch gelesene Nummer schon
+    await sql`update documents set invoice_number = 'KN-4717' where id = ${pdf.id}`;
+    expect((await belege.belegFundstellen(pdf.id))?.nichtGefunden.map((f) => f.feld)).toEqual(["invoiceNumber"]);
   }, 30_000);
 
   it("liefert eine Seite über /api/belegseite als Bild, das der Browser nicht speichert; was es nicht gibt, ist nicht gefunden", async () => {
