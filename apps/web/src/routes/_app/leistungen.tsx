@@ -50,8 +50,6 @@ function ServiceEntriesPage() {
   const { entries, customers } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const router = useRouter();
-  const remove = useServerFn(removeServiceEntry);
   const [editing, setEditing] = useState<ServiceEntryRow | null>(null);
   const [creating, setCreating] = useState(false);
   const [billing, setBilling] = useState(false);
@@ -73,16 +71,6 @@ function ServiceEntriesPage() {
       Neuer Eintrag
     </button>
   );
-
-  async function onDelete(entry: ServiceEntryRow) {
-    try {
-      await remove({ data: { id: entry.id } });
-      await router.invalidate();
-      setNotice({ tone: "ok", text: "Eintrag gelöscht." });
-    } catch (e) {
-      setNotice({ tone: "danger", text: errorMessage(e) });
-    }
-  }
 
   const filtered = Boolean(search.kunde || search.von || search.bis || search.stand || search.projekt || search.taetigkeit);
   const auswahl = useAbrechnenAuswahl(
@@ -132,7 +120,7 @@ function ServiceEntriesPage() {
           />
         )}
         <NoticeBanner notice={notice} />
-        <EintragLoeschen entry={confirm} names={names} loeschen={onDelete} schliessen={() => setConfirm(null)} />
+        <EintragLoeschen entry={confirm} names={names} melden={setNotice} schliessen={() => setConfirm(null)} />
         <LeistungsFilter search={search} customers={customers} filter={filter} standFest={billing} gezeigt={entries.length} />
         <section className="card" aria-label="Leistungsliste">
           {entries.length === 0 ? (
@@ -243,14 +231,26 @@ function Kopf({ knoepfe, abrechnen, neu }: { knoepfe: boolean; abrechnen: (() =>
 function EintragLoeschen({
   entry,
   names,
-  loeschen,
+  melden,
   schliessen,
 }: {
   entry: ServiceEntryRow | null;
   names: Map<string, string>;
-  loeschen: (entry: ServiceEntryRow) => void;
+  melden: (notice: Notice) => void;
   schliessen: () => void;
 }) {
+  const router = useRouter();
+  const remove = useServerFn(removeServiceEntry);
+  async function onDelete(entry: ServiceEntryRow) {
+    try {
+      await remove({ data: { id: entry.id } });
+      await router.invalidate();
+      melden({ tone: "ok", text: "Eintrag gelöscht." });
+    } catch (e) {
+      melden({ tone: "danger", text: errorMessage(e) });
+    }
+  }
+
   return (
     <ConfirmDialog
       open={entry !== null}
@@ -266,7 +266,7 @@ function EintragLoeschen({
       }
       confirmLabel="Löschen"
       danger
-      onConfirm={() => entry && loeschen(entry)}
+      onConfirm={() => entry && onDelete(entry)}
       onClose={schliessen}
     >
       <p>Der Eintrag wird gelöscht. Das steht im Änderungsprotokoll.</p>
