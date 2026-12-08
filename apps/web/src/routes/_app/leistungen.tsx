@@ -3,7 +3,6 @@ import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-r
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
-import { zaehlerText } from "../../components/ListenFilter.tsx";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { Abrechnen } from "../../components/ServiceBillingOverview.tsx";
@@ -85,7 +84,6 @@ function ServiceEntriesPage() {
     }
   }
 
-  const gesamt = customers.reduce((summe, kunde) => summe + kunde.eintraege, 0);
   const filtered = Boolean(search.kunde || search.von || search.bis || search.stand || search.projekt || search.taetigkeit);
   const auswahl = useAbrechnenAuswahl(
     billing,
@@ -136,37 +134,17 @@ function ServiceEntriesPage() {
         )}
         <NoticeBanner notice={notice} />
         <EintragLoeschen entry={confirm} names={names} loeschen={onDelete} schliessen={() => setConfirm(null)} />
-        {gesamt > 0 && (
-          <LeistungsFilter
-            search={search}
-            customers={customers}
-            filter={filter}
-            standFest={billing}
-            zaehler={zaehlerText(entries.length, gesamt, ["Zeiteintrag", "Zeiteinträge", "Zeiteinträgen"])}
-          />
-        )}
+        <LeistungsFilter search={search} customers={customers} filter={filter} standFest={billing} gezeigt={entries.length} />
         <section className="card" aria-label="Leistungsliste">
           {entries.length === 0 ? (
-            <>
-              <p className="muted" style={{ margin: 0 }}>
-                {filtered ? "Keine Einträge für diesen Filter." : "Hier stehen deine Zeiteinträge je Kunde."}
-                {filtered && (
-                  <>
-                    {" "}
-                    <Link
-                      to="/leistungen"
-                      onClick={() => {
-                        setBilling(false);
-                        auswahl.zuruecksetzen();
-                      }}
-                    >
-                      Filter zurücksetzen
-                    </Link>
-                  </>
-                )}
-              </p>
-              {!filtered && !formOpen && <div style={{ alignSelf: "flex-start" }}>{newButton}</div>}
-            </>
+            <LeistungslisteLeer
+              filtered={filtered}
+              neu={formOpen ? null : newButton}
+              zuruecksetzen={() => {
+                setBilling(false);
+                auswahl.zuruecksetzen();
+              }}
+            />
           ) : (
             <>
               {waehlbar && <AlleWaehlen gewaehlt={gewaehlt.length} gesamt={kandidaten.length} onChange={auswahl.alle} />}
@@ -191,6 +169,26 @@ function ServiceEntriesPage() {
           )}
         </section>
       </div>
+    </>
+  );
+}
+
+function LeistungslisteLeer({ filtered, neu, zuruecksetzen }: { filtered: boolean; neu: React.ReactNode; zuruecksetzen: () => void }) {
+  if (filtered)
+    return (
+      <p className="muted" style={{ margin: 0 }}>
+        Keine Einträge für diesen Filter.{" "}
+        <Link to="/leistungen" onClick={zuruecksetzen}>
+          Filter zurücksetzen
+        </Link>
+      </p>
+    );
+  return (
+    <>
+      <p className="muted" style={{ margin: 0 }}>
+        Hier stehen deine Zeiteinträge je Kunde.
+      </p>
+      {neu && <div style={{ alignSelf: "flex-start" }}>{neu}</div>}
     </>
   );
 }

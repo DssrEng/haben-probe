@@ -4,7 +4,7 @@ import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { serviceEntryNote } from "../lib/zeiteintrag.ts";
 import type { getServiceEntries } from "../server/functions/leistungen.ts";
-import { FilterLeiste, FilterSuche, useTextInAdresse } from "./ListenFilter.tsx";
+import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "./ListenFilter.tsx";
 import { ZeitraumPicker } from "./ZeitraumPicker.tsx";
 import { Field } from "./Field.tsx";
 import type { ServiceEntryRow } from "./ServiceEntryForm.tsx";
@@ -27,18 +27,20 @@ export function LeistungsFilter({
   customers,
   filter,
   standFest,
-  zaehler,
+  gezeigt,
 }: {
   search: ServiceEntrySearch;
   customers: Customers;
   filter: (patch: Partial<ServiceEntrySearch>, replace?: boolean) => void;
   standFest: boolean;
-  zaehler: string;
+  gezeigt: number;
 }) {
   const [projekt, setProjekt] = useTextInAdresse(search.projekt, (projekt) => filter({ projekt }, true));
   const [taetigkeit, setTaetigkeit] = useTextInAdresse(search.taetigkeit, (taetigkeit) => filter({ taetigkeit }, true));
+  const gesamt = customers.reduce((summe, kunde) => summe + kunde.eintraege, 0);
+  if (!gesamt) return null;
   return (
-    <FilterLeiste label="Zeiteinträge filtern" zaehler={zaehler}>
+    <FilterLeiste label="Zeiteinträge filtern" zaehler={zaehlerText(gezeigt, gesamt, ["Zeiteintrag", "Zeiteinträge", "Zeiteinträgen"])}>
       <FilterSuche label="Tätigkeit" placeholder="Suchen: Tätigkeit" value={taetigkeit} onChange={setTaetigkeit} maxLength={200} />
       <ZeitraumPicker zeitraum={search} onChange={({ von, bis }) => filter({ von, bis })} />
       <div className="chip-row" role="group" aria-label="Stand">
