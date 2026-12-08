@@ -1,8 +1,9 @@
 ---
 title: "Entscheidung: Privatanteil mit zwei Nachkommastellen"
 description: >-
-  Entscheidung zu #2623: Der Privatanteil ist 0,01 bis 99,99 % mit höchstens zwei Nachkommastellen. Haben rundet einen
-  eingetippten Satz nicht selbst, mehr Stellen melden das Ergebnis, und gespeichert bleibt der Betrag, nicht der Satz.
+  Entscheidung zu #2623: Der Privatanteil ist am Beleg 0,01 bis 99,99 %, in den Firmendaten 0 bis 100 %, jeweils mit
+  höchstens zwei Nachkommastellen. Haben rundet einen eingetippten Satz nicht selbst, mehr Stellen melden das Ergebnis,
+  und gespeichert bleibt der Betrag, nicht der Satz.
 ---
 
 # Entscheidung: Privatanteil mit zwei Nachkommastellen
@@ -10,12 +11,12 @@ description: >-
 **Status:** umgesetzt in [#2723](https://github.com/Speicherstadt/haben/pull/2723), Entscheidung der Maintainer vom 08.12.2026.
 **Bezug:** [Rundung des Privatanteils](privatanteil-rundung.md), [Position gehört zu einer Position](positionen-parent-id.md), [Belege: Privatanteil](../belege.md#privatanteil), [Privatanteile in den Firmendaten](../einrichtung.md#privatanteile), [#2623](https://github.com/Speicherstadt/haben/issues/2623).
 
-**Anlass:** Der Privatanteil eines Belegs ließ sich nur in ganzen Prozent erfassen. Wer beruflich und privat nach Köpfen oder nach Tagen teilt, kommt auf Brüche, etwa 81,63 % privat. Mit 82 % verschiebt sich die Entnahme um Cents. Für die private Nutzung verlangt UStAE 15.2c Abs. 2 nur eine sachgerechte Schätzung und nennt keine Regel für den Satz oder seine Rundung.
+**Anlass:** Der Privatanteil eines Belegs ließ sich nur in ganzen Prozent erfassen. Wer beruflich und privat nach Köpfen oder nach Tagen teilt, kommt auf Brüche, etwa 81,63 % privat. Mit 82 % verschiebt sich die Entnahme um Cents. Für die private Nutzung lässt UStAE 15.2c Abs. 2 die Aufteilung auf einer sachgerechten Schätzung beruhen. Eine Regel für den Satz oder seine Rundung steht in 15.2c nicht.
 
 **Entscheidung:**
 
-- Der Satz reicht von 0,01 bis 99,99 % und hat höchstens zwei Nachkommastellen; das ist eine Festlegung von Haben. Am Beleg und in den Firmendaten gilt derselbe Bereich, in den Firmendaten einschließlich 100 %.
-- Haben rundet einen eingetippten Satz nicht selbst. Wer mehr Stellen eingibt, sieht am Feld das Ergebnis, etwa „Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.“, und die Eingabe bleibt stehen. Für den Weg über die API gilt dasselbe: Eine Vorgabe mit mehr als zwei Nachkommastellen lehnt die Prüfung ab — 81,639 wird nicht zu 81,64 —, statt sie still zu runden.
+- Der Satz hat höchstens zwei Nachkommastellen. Das ist eine Festlegung von Haben. Am Beleg reicht er von 0,01 bis 99,99 %, weil 0 % keine Unterzeile wäre und 100 % die Kategorie Privatentnahme ist. In den Firmendaten reicht er von 0 bis 100 % (`prozentZweiStellen` prüft `.min(0).max(100)`, ein leeres Feld wird 0).
+- Haben rundet einen eingetippten Satz nicht selbst. Wer mehr Stellen eingibt, sieht am Feld das Ergebnis, etwa „Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.“, und die Eingabe bleibt stehen. Gespeichert wird erst, wenn der Satz höchstens zwei Nachkommastellen hat. Für den Weg über die API gilt dasselbe: Eine Vorgabe mit mehr als zwei Nachkommastellen lehnt die Prüfung ab — 81,639 wird nicht zu 81,64 —, statt sie still zu runden.
 - Gespeichert bleibt der Betrag der Entnahme, nicht der Satz ([Position gehört zu einer Position](positionen-parent-id.md)). Der Rückrechner (`privatanteilInProzent`) findet beim Öffnen weiter nur ganze Prozent, die nach B2 genau die gespeicherten Beträge ergeben. Einen Satz mit Nachkommastellen sucht Haben nicht aus den Beträgen.
 - Gerundet wird weiter in einem Schritt: der Satz als Zahl, die Beträge nach B2 ([Rundung des Privatanteils](privatanteil-rundung.md)). An der Rundung der Beträge ändert diese Entscheidung nichts.
 
@@ -27,10 +28,10 @@ description: >-
 - Die Firmendaten ändern ihr Exportformat nicht (`SETTINGS_EXPORT_VERSION` bleibt 18): Ein ganzzahliger Satz bleibt, wie er ist.
 - Ein Rückschritt auf ein älteres Image scheitert an einer Vorgabe wie 81,63 %, weil dessen Prüfung ganze Prozent verlangt.
 
-**Was die Quellen nicht hergeben:** UStAE 15.2c Abs. 2 verlangt für die private Nutzung eine sachgerechte Schätzung, aber keine Regel für den Satz und keine Rundung. UStAE 15.17 Abs. 3 Satz 6 (zwei Nachkommastellen) gilt für die Vorsteueraufteilung nach § 15 Abs. 4 UStG bei teils steuerfreien Umsätzen und wird hier nicht herangezogen. Zwei Nachkommastellen sind deshalb eine Festlegung von Haben.
+**Was die Quellen hergeben und was nicht:** UStAE 15.2c Abs. 2 lässt die Aufteilung auf einer sachgerechten Schätzung beruhen. Nach Abs. 8 ist der unternehmerische Nutzungsanteil „im Wege einer sachgerechten und vom Finanzamt überprüfbaren Schätzung“ zu ermitteln. Die Beispiele dort tragen zwei Nachkommastellen (Beispiel 1: 15,25 %, Beispiel 2: 4,76 % und 3,33 %), ohne eine Rundungsregel zu geben. Verlangt sind die zwei Stellen damit nicht. UStAE 15.17 regelt die Vorsteueraufteilung nach § 15 Abs. 4 UStG und rundet dort auf: beim Gesamtumsatzschlüssel auf volle Prozentpunkte (Abs. 3a Satz 7), bei einem Schlüssel nach einer anderen wirtschaftlichen Zuordnung auf die zweite Nachkommastelle (Abs. 3 Satz 6). Für Habens Privatanteil taugen beide Sätze nicht als Beleg. Zwei Nachkommastellen sind deshalb eine Festlegung von Haben.
 
 **Quellen:**
 
 - [§ 15 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)
-- [UStAE beim BMF](https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html): 15.2c Abs. 2
+- [UStAE beim BMF](https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html): 15.2c Abs. 2 und 8, 15.17 Abs. 3 und 3a
 - [#2623](https://github.com/Speicherstadt/haben/issues/2623), [#2723](https://github.com/Speicherstadt/haben/pull/2723)
