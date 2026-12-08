@@ -132,7 +132,7 @@ Ist ein Bankkonto [über FinTS verbunden](installation-anbindungen.md#kontoabruf
 
 Jede Überweisung ist eine eigene, in der Regel mit eigener TAN. Hat sich der offene Betrag seit dem Laden der Seite geändert, etwa durch eine Teilzahlung, überweist Haben nicht und bittet, neu zu laden. Haben bucht dabei nichts; bezahlt ist der Beleg, sobald der [Bankabgleich](bank.md#überweisungen-aus-haben) die Abbuchung zuordnet, über die Kennung der Überweisung (EndToEndId) wie bei der SEPA-Datei. Am Beleg steht der Vermerk mit dem Ergebnis der Bank (ausgeführt, nicht ausgeführt, Ausgang unklar).
 
-**Doppelt zahlen verhindern:** Haben hält die Überweisung fest, bevor es sie an die Bank gibt. Hat die Bank sie ausgeführt, oder ist unklar, ob sie es hat (etwa weil die Verbindung nach der TAN abbrach), steht statt des GiroCodes ein Hinweis, und der Beleg lässt sich auch nicht in eine SEPA-Datei aufnehmen. Dann siehst du im Online-Banking nach; erst **Wieder zum Überweisen freigeben** erlaubt eine weitere Überweisung auf jedem Weg. Lehnt die Bank ab oder brichst du ab, geht es gleich wieder, und die Überweisung zählt unter **Überweisungen** nicht als erzeugt.
+**Doppelt zahlen verhindern:** Haben hält die Überweisung fest, bevor es sie an die Bank gibt. Hat die Bank sie ausgeführt, oder ist unklar, ob sie es hat (etwa weil die Verbindung nach der TAN abbrach), steht statt des GiroCodes ein Hinweis, und der Beleg lässt sich auch nicht in eine SEPA-Datei aufnehmen. Dann siehst du im Online-Banking nach; erst **Wieder zum Überweisen freigeben** erlaubt eine weitere Überweisung auf jedem Weg. Lehnt die Bank ab oder bestätigt sie dein Abbrechen, geht es gleich wieder, und die Überweisung zählt unter **Überweisungen** nicht als erzeugt.
 
 ## Verrechnen ohne Zahlung
 
