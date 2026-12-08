@@ -78,6 +78,22 @@ test("Kontaktfilter behalten Suche und Sortierung im Link und beim Zurücksetzen
   await expect(filter.getByRole("link", { name: "Kunden", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
+test("Am Handy liegen Rollen- und Archivfilter der Kontakte in derselben Zeile", async () => {
+  const groesse = page.viewportSize()!;
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await go("/kontakte");
+    const filter = page.getByRole("search", { name: "Kontakte filtern" });
+    const kunden = filter.getByRole("link", { name: "Kunden", exact: true });
+    const archiv = filter.getByRole("link", { name: "Archivierte zeigen" });
+    await expect(kunden).toBeVisible();
+    await expect(archiv).toBeVisible();
+    expect((await archiv.boundingBox())!.y).toBeCloseTo((await kunden.boundingBox())!.y, 0);
+  } finally {
+    await page.setViewportSize(groesse);
+  }
+});
+
 test("Grundstücksleistung: fester Aufbewahrungshinweis, Speichern und erneut laden (#718)", async () => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
