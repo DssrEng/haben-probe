@@ -166,6 +166,16 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
 [data-theme="graphit"][data-mode="dark"] { --accent: #e4e4e7; --accent-hover: #fafafa; --accent-ink: #e4e4e7; --accent-soft: #2c2c31; --accent-tint: #222226; }
 
 * { box-sizing: border-box; }
+/* Das Design der Leiste der Navigation überall, auch am Fensterrand und in den Einstellungen: Der Daumen in
+   --ink mit 55 % Deckkraft auf durchsichtiger Bahn, mindestens 3 : 1 gegen Grund und Fläche (WCAG 1.4.11,
+   theme-kontrast.test.ts). scrollbar-color vererbt sich und färbt so jede Leiste des Dokuments, scrollbar-width
+   vererbt sich nicht und steht deshalb am Universalselektor — nur rollende Bereiche zeigen eine Leiste, „keine“
+   bleibt in den Regeln der betroffenen Bereiche. Am Fensterrand behält die Leiste ihre klassische Breite, nur
+   die inneren Bereiche sind schmal. Auf --nav färbt die Navigation ihren Daumen eigen um (.nav-body); im
+   Kontrastmodus gilt die Systemleiste */
+:root { scrollbar-color: color-mix(in srgb, var(--ink) 55%, transparent) transparent; }
+* { scrollbar-width: thin; }
+html { scrollbar-width: auto; }
 body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 14px; }
 a { color: var(--link); }
 a:hover { color: var(--link-hover); }
@@ -344,7 +354,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 .nav-foot-rail { width: 100%; align-items: center; gap: 8px; padding-top: 12px; }
 /* Das Flyout ist die Gruppe der ausgeklappten Leiste in einem schwebenden Menü (wie .split-menu), 4px neben der Leiste: Kopf wie
    .nav-group-label ohne Linie, Ecken 8px, Innenabstand 4px */
-.nav-flyout { position: fixed; z-index: 40; left: 68px; top: 12px; min-width: 224px; max-width: min(296px, calc(100vw - 84px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 4px; border-radius: 8px; background: var(--nav); border: 1px solid var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink); display: flex; flex-direction: column; }
+.nav-flyout { position: fixed; z-index: 40; left: 68px; top: 12px; min-width: 224px; max-width: min(296px, calc(100vw - 84px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 4px; border-radius: 8px; background: var(--nav); border: 1px solid var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink); display: flex; flex-direction: column; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
 [data-mode="dark"] .nav-flyout { border-color: var(--line); }
 .nav-flyout[hidden] { display: none; }
 .nav-flyout-title { padding-top: 8px; }
@@ -368,9 +378,9 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 16px 24px; }
   [data-nav="collapsed"] .nav-body { align-self: stretch; width: auto; align-items: center; margin: -4px -12px -20px; padding: 4px 12px 20px; }
 }
-/* Schmale Leiste nur beim Rollen; der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11). color-scheme hilft
-   Browsern ohne scrollbar-color, im Kontrastmodus gilt die Systemleiste */
-.nav-body, .firma-liste { overscroll-behavior-y: contain; scroll-padding: 8px 0; color-scheme: dark; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
+/* Der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11); die Breite kommt aus der Regel am Anfang von styles.css.
+   color-scheme hilft Browsern ohne scrollbar-color, im Kontrastmodus gilt die Systemleiste */
+.nav-body, .firma-liste { overscroll-behavior-y: contain; scroll-padding: 8px 0; color-scheme: dark; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
 
 @media (max-width: 860px) {
   .shell { flex-direction: column; }
@@ -566,7 +576,9 @@ code { overflow-wrap: anywhere; }
    Regel rollte Chrome bei `scrollIntoView` auf einem Eintrag oder einer Aktion das Fenster wegen `scroll-padding` an `html`
    und verschöbe Feld und verankerte Liste unter dem Klick */
 html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
-.combobox-popup [role="listbox"] { padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+/* Schmale Leiste wie in der Navigation, auch wenn das System sie sonst erst beim Rollen zeigt: Der Daumen hat in --ink
+   mit 55 % Deckkraft mindestens 3 : 1 gegen die Liste (WCAG 1.4.11, theme-kontrast.test.ts) */
+.combobox-popup [role="listbox"] { padding: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 55%, transparent) transparent; }
 /* Am Feld (anchor-name setzt lib/use-top-layer.ts): darunter, linksbündig, so breit wie das Feld oder breiter (min-width);
    rechtsbündig (data-align="end"), wenn sie breiter ist und rechts nicht passt. Passt sie unten nicht ganz, steht sie
    darüber; passt sie nirgends ganz, auf der Seite mit mehr Platz bis kurz vor den Fensterrand: --option-list-fill verlangt
@@ -1358,7 +1370,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    einer Alternative nicht mehr nebeneinander, darum dort die zwei Reihen. */
 /* Breite der Positionskarte über ResizeObserver (data-breite) statt CSS container-type: inline-size, das in Chromium 159
    die Elemente innerhalb des Containers vereinzelt unsichtbar machte (#2611) */
-.positionen-beleg-rahmen { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.positionen-beleg-rahmen, .positionen-liste { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .line-row.with-discount { --line-actions-w: calc(3 * var(--control-h) + 16px); grid-template-columns: minmax(0, 1fr); }
 .line-row.with-discount > .line-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .line-row.head > .line-main { display: none; }
@@ -1410,7 +1422,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block { display: flex; flex-direction: column; gap: inherit; }
 .sortable-block.dragging { position: relative; z-index: 2; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .sortable-block.dragging .btn.griff { cursor: grabbing; }
-.line-row > .format-field { grid-column: 1 / -1; }
+.line-row > :is(.format-field, .line-ergaenzen) { grid-column: 1 / -1; }
 .line-row .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
 .line-row input, .line-row select { min-height: var(--control-h); padding: 0 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; }
 /* Zahlen in der Schrift des Formulars, rechtsbündig mit gleich breiten Ziffern */
@@ -1459,6 +1471,11 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-cell-label { display: none; font-size: 13px; font-weight: 400; color: var(--muted); }
 .line-row .line-net { align-items: flex-end; padding: 0 9px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .line-row.head { padding: 0 0 6px; padding-inline: 12px; border-top: 0; font-size: 13px; color: var(--muted); }
+/* In Rechnung und Angebot bleibt der Spaltenkopf beim Scrollen unter dem Seitenkopf stehen wie .sticky-head (#2644),
+   bis die letzte Position endet, nicht über Gesamtrabatt und Angebotssumme. Ein Feld mit Fokus rückt unter ihn: scroll-margin zusätzlich zu scroll-padding-top an html
+   (WCAG 2.4.11). Schmal und am Handy gibt es keinen Spaltenkopf */
+.positionen-liste > .line-row.head { position: sticky; top: var(--below-head); z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) :is(input, select, textarea, button) { scroll-margin-top: 32px; }
 /* Kopfzeile bündig mit dem Text in den Feldern: Rand (1px) und Innenabstand (8px) */
 .line-row.head > div:not(.line-main, .line-zahlen), .line-row.head .line-zahlen > div { padding: 0 9px; }
 .line-row.head .num { text-align: right; font-family: var(--sans); font-size: 13px; }
