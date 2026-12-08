@@ -14,6 +14,9 @@ const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
  * hier ist deshalb vor der Migration versiegelt, mit Beträgen am oberen Ende von integer, und muss danach dieselben
  * Siegel, dieselbe Hash-Kette und denselben Sollbestand ergeben. Dazu nimmt die Spalte danach einen Betrag an, den
  * integer nicht fassen kann.
+ *
+ * Quelle: jsonb speichert Zahlen als `numeric`, unabhängig vom ganzzahligen SQL-Typ
+ * (https://www.postgresql.org/docs/19/datatype-json.html).
  */
 describe.skipIf(!testDatabaseUrl)("Migration 0450: Cent-Spalten als bigint (Postgres)", () => {
   let sql: postgres.Sql;
