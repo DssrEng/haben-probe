@@ -13,7 +13,6 @@ import {
   type WkKey,
 } from "./jahreserklaerung/anlage-n-pruefung.ts";
 import { EstFehler } from "./jahreserklaerung/EstAngaben.tsx";
-import { neuerZeilenschluessel } from "../lib/zeilenschluessel.ts";
 
 /**
  * Eingabe der Anlage N einer Person: Lohnsteuerbescheinigungen (Nummern wie auf der Bescheinigung)
@@ -23,8 +22,10 @@ import { neuerZeilenschluessel } from "../lib/zeilenschluessel.ts";
 
 const centsText = (cents: number | undefined) => (cents ? formatDecimal(cents) : "");
 const numberText = (n: number | undefined) => (n ? String(n).replace(".", ",") : "");
+let nextKey = 1;
+
 function emptyBescheinigung(): BescheinigungDraft {
-  return { key: neuerZeilenschluessel(), steuerklasse: "1", ...(Object.fromEntries(BETRAEGE.map(([k]) => [k, ""])) as Record<BetragKey, string>) };
+  return { key: nextKey++, steuerklasse: "1", ...(Object.fromEntries(BETRAEGE.map(([k]) => [k, ""])) as Record<BetragKey, string>) };
 }
 
 export function toArbeitnehmerDraft(an: EstArbeitnehmer | undefined): ArbeitnehmerDraft {
@@ -33,7 +34,7 @@ export function toArbeitnehmerDraft(an: EstArbeitnehmer | undefined): Arbeitnehm
     aktiv: Boolean(an && an.bescheinigungen.length > 0),
     bescheinigungen: an?.bescheinigungen.length
       ? an.bescheinigungen.map((b) => ({
-          key: neuerZeilenschluessel(),
+          key: nextKey++,
           steuerklasse: String(b.steuerklasse),
           ...(Object.fromEntries(BETRAEGE.map(([k]) => [k, centsText(b[k])])) as Record<BetragKey, string>),
         }))

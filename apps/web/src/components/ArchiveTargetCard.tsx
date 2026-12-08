@@ -9,19 +9,20 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { neuerZeilenschluessel } from "../lib/zeilenschluessel.ts";
 
 type Data = Awaited<ReturnType<typeof archiveTargetOverview>>;
 
 /** Höchstens so viele Zusatzfelder (archiveTargetSchema) */
 const MAX_FELDER = 10;
 
+let nextKey = 1;
+
 /** Ablage im Dokumentenarchiv: wohin Haben festgeschriebene Rechnungen schickt */
 export function ArchiveTargetCard({ data }: { data: Data }) {
   const router = useRouter();
   const save = useServerFn(saveArchiveTargetFn);
   const t = data.target;
-  const [fields, setFields] = useState(() => (t?.fields ?? []).map((f) => ({ ...f, key: neuerZeilenschluessel() })));
+  const [fields, setFields] = useState(() => (t?.fields ?? []).map((f) => ({ ...f, key: nextKey++ })));
   const action = useAction();
   const { busy, notice } = action;
 
@@ -159,7 +160,7 @@ function ExtraFields({ fields, onChange, platzhalter }: { fields: Extra[]; onCha
       {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
       {fields.length < MAX_FELDER ? (
         <div>
-          <button type="button" className="btn btn-dashed" onClick={() => onChange([...fields, { key: neuerZeilenschluessel(), name: "", value: "" }])}>
+          <button type="button" className="btn btn-dashed" onClick={() => onChange([...fields, { key: nextKey++, name: "", value: "" }])}>
             <Icon name="plus" size={16} /> Feld hinzufügen
           </button>
         </div>

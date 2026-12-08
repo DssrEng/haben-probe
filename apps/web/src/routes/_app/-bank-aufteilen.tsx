@@ -9,7 +9,6 @@ import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { DARLEHEN_OPTION, type Data, type Detail, KATEGORIE_OPTION, STEUER_OPTION, itemLabel, itemTarget } from "./-bank-daten.ts";
 import { ReassignmentField, reassignmentError, reassignmentId } from "./-bank-wiederzuordnung.tsx";
-import { neuerZeilenschluessel } from "../../lib/zeilenschluessel.ts";
 
 export type SplitTarget = Detail["splitCandidates"][number];
 
@@ -42,6 +41,8 @@ export interface SplitRow {
   kategorie: KategorieWahl;
 }
 
+export let nextSplitKey = 1;
+
 export const signed = (cents: number) => `${cents < 0 ? "-" : ""}${formatDecimal(Math.abs(cents))}`;
 
 /** Gegenposten einer Aufteilung mit seinem offenen Betrag, etwa eine Korrektur der Rechnung (#1398) */
@@ -60,18 +61,18 @@ function startZeilen(
 ): SplitRow[] {
   if (initial && gegenposten.length > 0) {
     return [
-      { key: neuerZeilenschluessel(), target: `${initial.type}:${initial.id}`, amount: signed(initial.open), ...start },
-      ...gegenposten.map((g) => ({ key: neuerZeilenschluessel(), target: `${g.type}:${g.id}`, amount: signed(g.open), ...start })),
+      { key: nextSplitKey++, target: `${initial.type}:${initial.id}`, amount: signed(initial.open), ...start },
+      ...gegenposten.map((g) => ({ key: nextSplitKey++, target: `${g.type}:${g.id}`, amount: signed(g.open), ...start })),
     ];
   }
   return initial
     ? [
-        { key: neuerZeilenschluessel(), target: `${initial.type}:${initial.id}`, amount: signed(initial.open), ...start },
-        { key: neuerZeilenschluessel(), target: zweiteZeile, amount: signed(tx.open - initial.open), ...start },
+        { key: nextSplitKey++, target: `${initial.type}:${initial.id}`, amount: signed(initial.open), ...start },
+        { key: nextSplitKey++, target: zweiteZeile, amount: signed(tx.open - initial.open), ...start },
       ]
     : [
-        { key: neuerZeilenschluessel(), target: "", amount: signed(tx.open), ...start },
-        { key: neuerZeilenschluessel(), target: zweiteZeile, amount: "", ...start },
+        { key: nextSplitKey++, target: "", amount: signed(tx.open), ...start },
+        { key: nextSplitKey++, target: zweiteZeile, amount: "", ...start },
       ];
 }
 
@@ -352,7 +353,7 @@ export function SplitForm({
           <button
             type="button"
             className="btn btn-dashed"
-            onClick={() => setRows((prev) => [...prev, { key: neuerZeilenschluessel(), target: "", amount: rest !== 0 ? signed(rest) : "", ...start }])}
+            onClick={() => setRows((prev) => [...prev, { key: nextSplitKey++, target: "", amount: rest !== 0 ? signed(rest) : "", ...start }])}
           >
             + Teil
           </button>

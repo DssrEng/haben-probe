@@ -24,7 +24,6 @@ import {
   type Rate,
   type SteuerNachweis,
 } from "./DauerbelegTeile.tsx";
-import { neuerZeilenschluessel } from "../lib/zeilenschluessel.ts";
 
 export interface DauerbelegValues {
   name: string;
@@ -45,6 +44,8 @@ export interface DauerbelegValues {
   endDate: string | null;
   dueDays: number;
 }
+
+let nextKey = 1;
 
 /**
  * Formular für einen Dauerbeleg: Lieferant, Kategorie, Beträge je Steuersatz, Intervall und Vertrag. Beim Anlegen ist der
@@ -253,7 +254,7 @@ function useBetraege(initial: DauerbelegValues) {
   const [nachweis, setNachweis] = useState<SteuerNachweis>(initial.taxShown ? "ausweis" : initial.kleinbetrag ? "kleinbetrag" : "keine");
   const [amounts, setAmounts] = useState<Betragszeile[]>(() =>
     initial.amounts.map((a, i) => {
-      const zeile = betragszeileAusVorlage(neuerZeilenschluessel(), a, initial.taxShown || initial.kleinbetrag, nullNebenBetrag(initial.amounts, i));
+      const zeile = betragszeileAusVorlage(nextKey++, a, initial.taxShown || initial.kleinbetrag, nullNebenBetrag(initial.amounts, i));
       return initial.kleinbetrag ? { ...zeile, basis: "gross" as const } : zeile;
     }),
   );
@@ -277,7 +278,7 @@ function useBetraege(initial: DauerbelegValues) {
   function addRate() {
     const used = new Set(amounts.map((a) => a.taxRate));
     const rate = RATES.find((r) => !used.has(r));
-    if (rate !== undefined) setAmounts((prev) => [...prev, betragszeileAus(neuerZeilenschluessel(), rate, 0, 0, true, false)]);
+    if (rate !== undefined) setAmounts((prev) => [...prev, betragszeileAus(nextKey++, rate, 0, 0, true, false)]);
   }
 
   return { nachweis, amounts, setAmounts, chooseNachweis, updateAmount, addRate };

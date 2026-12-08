@@ -14,7 +14,6 @@ import {
 } from "@haben/core";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
-import { neuerZeilenschluessel } from "../lib/zeilenschluessel.ts";
 
 /** Zeile im Formular: Anteil als Text, damit Zwischenstände wie „30,“ stehen bleiben */
 export interface PlanRowState {
@@ -25,9 +24,11 @@ export interface PlanRowState {
   due: string;
 }
 
+let nextKey = 1;
+
 export function toPlanRows(rows: PaymentPlanRow[]): PlanRowState[] {
   return rows.map((row) => ({
-    key: neuerZeilenschluessel(),
+    key: nextKey++,
     label: row.label,
     kind: row.share.kind,
     value: row.share.kind === "prozent" ? formatPercent(row.share.value).replace(" %", "") : row.share.kind === "betrag" ? formatDecimal(row.share.value) : "",
@@ -91,7 +92,7 @@ export function PaymentPlanFields({
   const schedule = amounts && parsed.valid && !problem && rows.length > 0 ? planSchedule(parsed.rows, amounts, priceMode) : null;
   const update = (key: number, patch: Partial<PlanRowState>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const addRow = () => {
-    const row: PlanRowState = { key: neuerZeilenschluessel(), label: "Abschlag", kind: "prozent", value: "", due: "" };
+    const row: PlanRowState = { key: nextKey++, label: "Abschlag", kind: "prozent", value: "", due: "" };
     onChange([...rows.slice(0, -1), row, ...rows.slice(-1)]);
   };
 
