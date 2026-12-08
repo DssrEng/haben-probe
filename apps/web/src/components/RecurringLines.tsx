@@ -341,7 +341,7 @@ export function RecurringPositions(props: {
       {props.fuss}
       <ArbeitskostenField checked={arbeitskosten} onChange={setArbeitskosten} />
       <p className="small muted" style={{ margin: 0 }}>
-        Platzhalter in Einleitung, Überschrift, Beschreibung, Text zur Position und Hinweis:{" "}
+        Platzhalter in Einleitung, Überschrift, Bezeichnung, Text zur Position und Hinweis:{" "}
         {Object.entries(RECURRING_PLACEHOLDERS)
           .map(([key, label]) => `${key} (${label})`)
           .join(", ")}
