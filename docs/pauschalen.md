@@ -42,7 +42,7 @@ Für Fahrten zu Kunden und Terminen und auf Geschäftsreisen gelten diese Kilome
 | Auto | 0,30 € |
 | Motorrad, Roller, Moped | 0,20 € |
 
-- Du gibst die einfache Strecke an. **Hin und zurück** verdoppelt sie.
+- Du gibst die einfache Strecke an. **Hin und zurück** verdoppelt sie. Gerechnet wird mit einer Nachkommastelle; der Betrag auf dem Knopf ist der, den Haben bucht.
 - Konto: SKR03 4673, SKR04 6673.
 - Anlage EÜR: „Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage)“ (E6006103).
 

@@ -64,6 +64,12 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     );
     expect(fahrt.amount).toBe(2550);
     expect((await linesOf(fahrt.journalEntryId)).map((l) => l.account)).toEqual(["4673", "1890"]);
+    // Satz und Rechtsstand bleiben an der Buchung (#2359)
+    expect(fahrt.details).toEqual({ km: 42.5, fahrzeug: "pkw", hinUndZurueck: true, satz: 30, stand: "brkg" });
+    // Eine Fahrzeugart, die das Kilometergeld des Landes nicht kennt, wird nicht gebucht, auch nicht mit einem deutschen Ersatzsatz
+    await expect(
+      pauschalen.createPauschale(actor, { art: "fahrt", date: "2026-04-14", description: "Kunde", km: 10, fahrzeug: "fahrrad", hinUndZurueck: false }, today),
+    ).rejects.toThrow(/keinen Kilometersatz/);
 
     const verpflegung = await pauschalen.createPauschale(
       actor,

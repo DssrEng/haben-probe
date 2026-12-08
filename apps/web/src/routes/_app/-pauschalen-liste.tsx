@@ -1,8 +1,9 @@
-import { FAHRZEUG_LABEL, formatEuro, PAUSCHALE_LABEL, REISETAG_LABEL, type Fahrzeug, type PauschaleArt, type Reisetag } from "@haben/core";
+import { fahrzeugLabel, formatEuro, PAUSCHALE_LABEL, REISETAG_LABEL, type PauschaleArt, type Reisetag } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { formatDate } from "../../lib/format.ts";
+import { land } from "../../lib/land.ts";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { useAction } from "../../lib/use-action.ts";
 import { reversePauschaleFn } from "../../server/functions/pauschalen.ts";
@@ -47,7 +48,7 @@ export function detailText(entry: Entry): string {
   if (entry.art === "fahrt") {
     const km = Number(d.km);
     const gesamt = d.hinUndZurueck ? km * 2 : km;
-    return `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(gesamt)} km${d.hinUndZurueck ? " (hin und zurück)" : ""} · ${FAHRZEUG_LABEL[d.fahrzeug as Fahrzeug]}`;
+    return `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(gesamt)} km${d.hinUndZurueck ? " (hin und zurück)" : ""} · ${fahrzeugLabel(land().kilometergeld, String(d.fahrzeug))}`;
   }
   const gestellt = (Object.keys(MAHLZEIT_LABEL) as (keyof typeof MAHLZEIT_LABEL)[]).filter((k) => d[k]).map((k) => MAHLZEIT_LABEL[k]);
   return `${REISETAG_LABEL[d.tag as Reisetag]}${gestellt.length ? ` · gestellt: ${gestellt.join(", ")}` : ""}`;
