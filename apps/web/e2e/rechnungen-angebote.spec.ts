@@ -95,6 +95,12 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(/\/rechnungen$/);
   await go("/angebote");
+  const angebotsfilter = page.getByRole("search", { name: "Angebote filtern" });
+  await angebotsfilter.getByRole("searchbox").fill("Kein Angebot mit diesem Text");
+  await expect(angebotsfilter.getByRole("status")).toContainText("0 von");
+  await expect(page).toHaveURL((url) => url.searchParams.get("suche") === "Kein Angebot mit diesem Text");
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+
   await expect(page.getByRole("link", { name: /AN-\d{4}-001/ })).toContainText("Angenommen");
 
   // Zum angenommenen Angebot: Auftragsbestätigung als PDF; Lieferscheine entstehen an der festgeschriebenen Bestätigung (#2479)
