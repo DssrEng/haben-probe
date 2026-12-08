@@ -1,8 +1,9 @@
 import { formatDuration, germanDay } from "@haben/core";
-import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
+import { zaehlerText } from "../../components/ListenFilter.tsx";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { Abrechnen } from "../../components/ServiceBillingOverview.tsx";
@@ -20,8 +21,8 @@ const searchSchema = z.object({
   von: z.iso.date().optional(),
   bis: z.iso.date().optional(),
   stand: z.enum(["offen", "abgerechnet", "nicht-abrechenbar"]).optional(),
-  projekt: z.string().max(200).optional(),
-  taetigkeit: z.string().max(200).optional(),
+  projekt: z.union([z.string(), z.number()]).transform(String).pipe(z.string().max(200)).optional(),
+  taetigkeit: z.union([z.string(), z.number()]).transform(String).pipe(z.string().max(200)).optional(),
   /** „Neuer Zeiteintrag“ aus der Schnellsuche (#1052) */
   neu: neuParam,
 });
@@ -84,6 +85,7 @@ function ServiceEntriesPage() {
     }
   }
 
+  const gesamt = customers.reduce((summe, kunde) => summe + kunde.eintraege, 0);
   const filtered = Boolean(search.kunde || search.von || search.bis || search.stand || search.projekt || search.taetigkeit);
   const auswahl = useAbrechnenAuswahl(
     billing,
@@ -92,9 +94,9 @@ function ServiceEntriesPage() {
     entries,
   );
   const { waehlbar, kandidaten, gewaehlt } = auswahl;
-  const filter = (patch: Partial<Search>) => {
+  const filter = (patch: Partial<Search>, replace = false) => {
     auswahl.zuruecksetzen();
-    void navigate({ search: (prev) => ({ ...prev, ...patch }) });
+    void navigate({ search: (prev) => ({ ...prev, ...patch }), replace, resetScroll: false });
   };
 
   return (
@@ -134,12 +136,34 @@ function ServiceEntriesPage() {
         )}
         <NoticeBanner notice={notice} />
         <EintragLoeschen entry={confirm} names={names} loeschen={onDelete} schliessen={() => setConfirm(null)} />
+        {gesamt > 0 && (
+          <LeistungsFilter
+            search={search}
+            customers={customers}
+            filter={filter}
+            standFest={billing}
+            zaehler={zaehlerText(entries.length, gesamt, ["Zeiteintrag", "Zeiteinträge", "Zeiteinträgen"])}
+          />
+        )}
         <section className="card" aria-label="Leistungsliste">
-          <LeistungsFilter search={search} customers={customers} filter={filter} standFest={billing} />
           {entries.length === 0 ? (
             <>
               <p className="muted" style={{ margin: 0 }}>
                 {filtered ? "Keine Einträge für diesen Filter." : "Hier stehen deine Zeiteinträge je Kunde."}
+                {filtered && (
+                  <>
+                    {" "}
+                    <Link
+                      to="/leistungen"
+                      onClick={() => {
+                        setBilling(false);
+                        auswahl.zuruecksetzen();
+                      }}
+                    >
+                      Filter zurücksetzen
+                    </Link>
+                  </>
+                )}
               </p>
               {!filtered && !formOpen && <div style={{ alignSelf: "flex-start" }}>{newButton}</div>}
             </>

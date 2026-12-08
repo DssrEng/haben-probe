@@ -1107,10 +1107,11 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await expect(liste).toContainText("2:00 Std.");
   await expect(liste).toContainText("190,00");
 
-  // Der Filter nach Kunde blendet fremde Einträge aus
-  await page.getByRole("group", { name: "Filter" }).getByLabel("Kunde").selectOption({ label: "Nordwerk Software GmbH" });
+  const filter = page.getByRole("search", { name: "Zeiteinträge filtern" });
+  await expect(filter.getByLabel("Kunde").getByRole("option", { name: "Nordwerk Software GmbH" })).toHaveCount(0);
+  await filter.getByRole("button", { name: "Abgerechnet", exact: true }).click();
   await expect(liste).toContainText("Keine Einträge für diesen Filter.");
-  await page.getByRole("group", { name: "Filter" }).getByLabel("Kunde").selectOption({ label: "Alle Kunden" });
+  await liste.getByRole("link", { name: "Filter zurücksetzen" }).click();
   await expect(liste).toContainText("Konzept Datenmodell");
 
   // Nicht abrechenbar: erfasst, aber ohne Betrag
@@ -1157,7 +1158,7 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   }
 
   const liste = page.getByRole("region", { name: "Leistungsliste" });
-  const filter = page.getByRole("group", { name: "Filter" });
+  const filter = page.getByRole("search", { name: "Zeiteinträge filtern" });
   const zeile = (text: string) => liste.locator(".table-row").filter({ hasText: text });
 
   // Projekt und Tätigkeit filtern ohne Rücksicht auf Groß- und Kleinschreibung und stehen in der Adresse
@@ -1176,8 +1177,8 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await page.getByRole("button", { name: "Abrechnen", exact: true }).click();
   const abrechnen = page.getByRole("form", { name: "Leistungen abrechnen" });
   await expect(abrechnen.locator(".table-row").filter({ hasText: "Rheinpixel GmbH" })).toContainText(/3 Einträge.*4:30 Std\..*427,50/);
-  await expect(filter.getByLabel("Stand")).toHaveValue("offen");
-  await expect(filter.getByLabel("Stand")).toBeDisabled();
+  await expect(filter.getByRole("button", { name: "Offen" })).toHaveAttribute("aria-pressed", "true");
+  await expect(filter.getByRole("button", { name: "Abgerechnet" })).toBeDisabled();
   // Einzelne Einträge wählt man mit dem Kunden im Filter
   await filter.getByLabel("Kunde").selectOption({ label: "Rheinpixel GmbH" });
   // Die offenen, abrechenbaren Einträge sind gewählt, der interne fehlt: 4,5 Std. zu 95,00 € = 427,50 €
@@ -1223,7 +1224,7 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(zeile("Konzept Datenmodell")).toContainText("Rechnungsentwurf: zum Ändern den Entwurf löschen");
   await expect(zeile("Entwicklung Warenkorb").getByRole("button", { name: /bearbeiten/ })).toBeEnabled();
   await expect(zeile("Interne Abstimmung").getByRole("button", { name: /bearbeiten/ })).toBeEnabled();
-  await filter.getByLabel("Stand").selectOption("abgerechnet");
+  await filter.getByRole("button", { name: "Abgerechnet" }).click();
   await expect(liste).toContainText("Konzept Datenmodell");
   await expect(liste).not.toContainText("Interne Abstimmung");
 
