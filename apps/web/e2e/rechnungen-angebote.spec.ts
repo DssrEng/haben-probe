@@ -1109,7 +1109,24 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
 
   const filter = page.getByRole("search", { name: "Zeiteinträge filtern" });
   await expect(filter.getByLabel("Kunde").getByRole("option", { name: "Nordwerk Software GmbH" })).toHaveCount(0);
-  await filter.getByRole("button", { name: "Abgerechnet", exact: true }).click();
+  const stand = filter.getByRole("group", { name: "Stand" });
+  await expect(stand.getByRole("link", { name: "Alle", exact: true })).toHaveAttribute("aria-current", "page");
+  await filter.getByLabel("Projekt").fill("Shop");
+  await expect(page).toHaveURL((url) => url.searchParams.get("projekt") === "Shop");
+  const abgerechnet = stand.getByRole("link", { name: "Abgerechnet", exact: true });
+  const neuerTab = page.context().waitForEvent("page");
+  await abgerechnet.click({ modifiers: ["ControlOrMeta"] });
+  const ziel = await neuerTab;
+  await expect(ziel).toHaveURL(
+    (url) => url.pathname === "/leistungen" && url.searchParams.get("projekt") === "Shop" && url.searchParams.get("stand") === "abgerechnet",
+  );
+  await ziel.close();
+  await expect(filter.getByRole("status")).toHaveText("1 Zeiteintrag");
+  await expect(liste).toContainText("Konzept Datenmodell");
+  await abgerechnet.click();
+  await expect(abgerechnet).toHaveAttribute("aria-current", "page");
+  await expect(stand.locator("[aria-current]")).toHaveCount(1);
+  await expect(filter.getByRole("status")).toHaveText("0 von 1 Zeiteintrag");
   await expect(liste).toContainText("Keine Einträge für diesen Filter.");
   await liste.getByRole("link", { name: "Filter zurücksetzen" }).click();
   await expect(liste).toContainText("Konzept Datenmodell");
@@ -1224,7 +1241,7 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(zeile("Konzept Datenmodell")).toContainText("Rechnungsentwurf: zum Ändern den Entwurf löschen");
   await expect(zeile("Entwicklung Warenkorb").getByRole("button", { name: /bearbeiten/ })).toBeEnabled();
   await expect(zeile("Interne Abstimmung").getByRole("button", { name: /bearbeiten/ })).toBeEnabled();
-  await filter.getByRole("button", { name: "Abgerechnet" }).click();
+  await filter.getByRole("link", { name: "Abgerechnet" }).click();
   await expect(liste).toContainText("Konzept Datenmodell");
   await expect(liste).not.toContainText("Interne Abstimmung");
 
