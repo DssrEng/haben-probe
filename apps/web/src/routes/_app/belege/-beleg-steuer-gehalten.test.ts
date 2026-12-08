@@ -62,6 +62,18 @@ describe("Festgehaltene Steuer beim Umschalten brutto ↔ netto (#1975)", () => 
     expect(saetzeDerPositionen(bleiben, ohneSaetze(halten, [700]), "netto")).toEqual([{ taxRate: 700, net: 10_000, tax: 700, berechnet: 700 }]);
   });
 
+  it("netto → brutto: die Steuer des Satzes verteilt sich auf die Positionen, „laut Beleg“ und „gerechnet“ stimmen überein", () => {
+    // Zweimal 10,03 € netto zu 19 %: 20,06 € netto, Steuer des Satzes 3,81 €; je Position gerundet wären es 2 × 1,91 €
+    const erste = aenderePosition({ ...neuePosition([], 1900), category: "buero" }, { betrag: "10,03" }, "netto");
+    const zweite = aenderePosition(neuePosition([erste], 1900), { betrag: "10,03" }, "netto");
+    expect(saetzeDerPositionen([erste, zweite], {}, "netto")).toEqual([{ taxRate: 1900, net: 2_006, tax: 381, berechnet: 381 }]);
+    const { positionen, halten } = basisWechseln([erste, zweite], {}, "netto", "brutto");
+    expect(halten).toEqual({});
+    expect(positionen.map((p) => p.betrag)).toEqual(["11,93", "11,94"]);
+    // Das Gesamt bleibt 23,87 € wie netto, und die Steuer folgt den Beträgen ohne Abweichung
+    expect(saetzeDerPositionen(positionen, halten, "brutto")).toEqual([{ taxRate: 1900, net: 2_006, tax: 381, berechnet: 381 }]);
+  });
+
   it("eine eingetippte Steuer laut Beleg bleibt beim Umschalten, Haben hält nichts zusätzlich fest", () => {
     expect(basisWechseln(zweiZuSieben(), { 700: "14,80" }, "brutto", "netto").halten).toEqual({});
   });

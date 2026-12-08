@@ -1,5 +1,6 @@
 import {
   betraegeAusPositionen,
+  distribute,
   formatDecimal,
   parseEuro,
   PRIVATENTNAHME,
@@ -151,8 +152,14 @@ export function beruehrteSaetze(p: PositionState | undefined, patch: Partial<Omi
   return saetze;
 }
 
-/** Brutto ↔ netto: die Texte neu aus dem Netto, das Netto bleibt; ein leeres Feld bleibt leer, sonst zählte die Zeile */
+/**
+ * Brutto ↔ netto: die Texte neu aus dem Netto, das Netto bleibt; ein leeres Feld bleibt leer, sonst zählte die Zeile. Nach
+ * brutto teilt sich die Steuer des Satzes, wie sie netto aus der Summe gerechnet war, auf die Positionen (distribute): Je
+ * Position gerundet wich sie um Cents davon ab, und „laut Beleg“ stünde neben einem anderen „gerechnet“.
+ */
 export function wechsleBasis(positionen: PositionState[], basis: Basis): PositionState[] {
+  const umrechnen = (p: PositionState) => p.privatBetrag === null && p.net !== null && p.betrag.trim() !== "";
+  const steuer = basis === "brutto" ? steuerJePosition(positionen.filter(umrechnen)) : null;
   return positionen.map((p) => {
     // Ein eingegebener Privatanteil bleibt derselbe Betrag und steht danach brutto bzw. netto im Feld
     if (p.privatBetrag !== null) {
@@ -164,8 +171,28 @@ export function wechsleBasis(positionen: PositionState[], basis: Basis): Positio
       const brutto = p.fest.tax !== null ? p.fest.net + p.fest.tax : gesamt ? bruttoDerEntnahme(gesamt, p.fest.net) : p.fest.net + taxOf(p.fest.net, p.taxRate);
       return { ...p, privatBetrag: formatDecimal(brutto) };
     }
-    return p.net === null || p.betrag.trim() === "" ? p : { ...p, betrag: betragText(p.net, p.taxRate, basis) };
+    if (!umrechnen(p)) return p;
+    const anteil = steuer?.get(p.key);
+    return { ...p, betrag: anteil === undefined ? betragText(p.net!, p.taxRate, basis) : formatDecimal(p.net! + anteil) };
   });
+}
+
+/** Steuer je Satz aus der Summe der Netto, nach dem Netto auf die Positionen des Satzes verteilt */
+function steuerJePosition(positionen: readonly PositionState[]): Map<number, Cents> {
+  const jePosition = new Map<number, Cents>();
+  for (const taxRate of new Set(positionen.map((p) => p.taxRate))) {
+    const satz = positionen.filter((p) => p.taxRate === taxRate);
+    const netto = satz.map((p) => p.net!);
+    const anteile = distribute(
+      taxOf(
+        netto.reduce((summe, n) => summe + n, 0),
+        taxRate,
+      ),
+      netto,
+    );
+    for (const [i, p] of satz.entries()) jePosition.set(p.key, anteile[i]!);
+  }
+  return jePosition;
 }
 
 /**

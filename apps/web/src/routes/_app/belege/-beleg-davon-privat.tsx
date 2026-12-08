@@ -126,9 +126,9 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const fehler = prozentFehler ?? betragFehler;
   const privat = entnahme(position, p, basis);
   const anzeige = prozentAnzeige(position, p, basis, f.foreign);
-  // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet
-  const hinweis = !fehler && !anzeige.ganz;
-  // Leer sagt das Feld darunter, was hineingehört (#2623)
+  // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet; gebucht ändert nichts mehr
+  const hinweis = !readOnly && !fehler && !anzeige.ganz;
+  // Leer sagt das Feld darunter, was hineingehört (#2623); leer ist es nur, solange man es ausfüllen kann
   const feldHinweis = !fehler && leer;
   const hinweisId = hinweis ? `${id}-hinweis` : feldHinweis ? `${id}-feld-hinweis` : undefined;
   const gesamt = nettoSteuer(position, basis);

@@ -1323,6 +1323,17 @@ test("Satz laut Beleg falsch ausgelesen: Netto vorbelegt, Satz ändern oder Zeil
   await warteAufHydrierung(page);
   await expect(steuerLautBeleg(page, "19")).toHaveValue("7,33");
   await expect(steuerLautBeleg(page, "7")).toHaveCount(0);
+  // Offen gespeichert bleibt „So wird gebucht“ offen und zeigt den gespeicherten Stand
+  await buchung.locator("summary").click();
+  await nettoEintragen(page, "40,00");
+  await expect(buchung.getByRole("row").nth(1)).toHaveText(/^4920\s*Telefon\s*40,00\s€$/);
+  // Nach dem Speichern setzt das Formular mit den neuen Werten neu auf (#1824): erst danach zählt, ob der Abschnitt offen ist
+  await buchung.locator("details").evaluate((d) => d.setAttribute("data-vor-dem-speichern", ""));
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await expect(buchung.locator("details[data-vor-dem-speichern]")).toHaveCount(0);
+  await expect(buchung.locator("details")).toHaveAttribute("open");
+  await expect(buchung.getByRole("row").nth(1)).toHaveText(/^4920\s*Telefon\s*40,00\s€$/);
   await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
 });
