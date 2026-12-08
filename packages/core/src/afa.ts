@@ -218,7 +218,8 @@ const dayOf = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date
 
 /**
  * Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag: Haben schreibt ab seinem Monat ab, und der
- * Restbuchwert gilt zum Vortag. Ein anderer Tag zählte den Monat doppelt, beim 31.12. den Dezember im Altjahr (#2714).
+ * Restbuchwert gilt zum Vortag (§ 7 Abs. 1 Satz 4 EStG; R 7.4 Abs. 8 EStR). Ein anderer Tag zählte den Monat doppelt,
+ * beim 31.12. den Dezember im Altjahr (#2714). Ohne Anschaffungstag, etwa für eine ganze Datei, nur ein Monatserster.
  * Leer = in Ordnung.
  */
 export function openingDateIssue(openingDate: string, acquisitionDate?: string | null): string | null {
@@ -228,7 +229,9 @@ export function openingDateIssue(openingDate: string, acquisitionDate?: string |
     const last = openingDate.endsWith("-12-31") ? "der letzte Tag des Jahres" : "der letzte Tag des Monats";
     return `Der ${dayOf(openingDate)} ist ${last}: Nimm den ${dayOf(next)} als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.`;
   }
-  return "Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; der Restbuchwert gilt zum Vortag.";
+  return acquisitionDate
+    ? "Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; der Restbuchwert gilt zum Vortag."
+    : "Der erste Tag in Haben ist ein Monatserster; der Restbuchwert gilt zum Vortag.";
 }
 
 /** Prüft die Eingaben; leer = in Ordnung */

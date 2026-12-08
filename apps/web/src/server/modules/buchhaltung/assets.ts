@@ -34,7 +34,7 @@ export type Asset = typeof schema.assets.$inferSelect;
 
 export class AssetUserError extends UserError {}
 
-const issuesMessage = (issues: readonly string[]) => `${issues.join(", ").replace(/\.$/, "")}.`;
+const issuesMessage = (issues: readonly string[]) => `${issues.map((issue) => issue.replace(/\.$/, "")).join(", ")}.`;
 
 function scheduleInput(asset: Asset, herabsetzung = 0): ScheduleAsset {
   return {
