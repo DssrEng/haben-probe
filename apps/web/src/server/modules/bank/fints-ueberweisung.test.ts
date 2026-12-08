@@ -129,8 +129,10 @@ describe.skipIf(!testDatabaseUrl)("Überweisung über FinTS (Postgres, #2722)", 
     ]);
     expect(item).toMatchObject({ amount: 11_900, creditor_name: "Muster GmbH", creditor_iban: LIEFERANT_IBAN, remittance: "RE-2026-0042" });
 
-    // Keine Datei unter „Erzeugte Dateien“; am Beleg der Vermerk mit Ergebnis
+    // Keine Datei unter „Erzeugte Dateien“, auch nicht zum Herunterladen (hochgeladen zahlte sie noch einmal); am Beleg der Vermerk mit Ergebnis
     expect(await bank.listSepaTransfers()).toEqual([]);
+    const [transfer] = await sql`select id from sepa_transfers`;
+    expect(await bank.sepaTransferFile(transfer!.id as string)).toBeNull();
     expect((await bank.documentSepaTransfers(id)).map((t) => t.fintsStatus)).toEqual(["ausgefuehrt"]);
 
     // Bis zur Abbuchung im Abgleich keine zweite Überweisung, auf keinem Weg: FinTS, GiroCode, SEPA-Datei
@@ -203,6 +205,10 @@ describe.skipIf(!testDatabaseUrl)("Überweisung über FinTS (Postgres, #2722)", 
     await expect(starten(ohneIban)).rejects.toThrow(/IBAN fehlt/);
     const id = await beleg();
     await expect(starten(id, "steuerberatung")).rejects.toThrow(/Inhaber/);
+    // Von einem ausgeschlossenen Konto nicht: Die Abbuchung fände der Bankabgleich nie
+    await sql`update bank_accounts set excluded_at = now() where id = ${kontoId}`;
+    expect(await bank.belegFintsUeberweisungFuer("inhaber", id)).toBeNull();
+    await expect(starten(id)).rejects.toThrow(/Von diesem Konto/);
     expect(await sql`select 1 from sepa_transfer_items`).toHaveLength(0);
   }, 60_000);
 });

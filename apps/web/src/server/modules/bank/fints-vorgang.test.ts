@@ -50,6 +50,21 @@ describe("Laufende FinTS-Vorgänge", () => {
     expect(weiter).toHaveBeenCalledWith({ konten: ["DE02120300000000202051"] });
   });
 
+  it("bricht nach Ablauf ab, etwa eine Überweisung bei der Bank, und nur einmal (#2722)", async () => {
+    vi.useFakeTimers();
+    try {
+      const abbrechen = vi.fn(async () => undefined);
+      const jetzt = Date.now();
+      const id = vorgangMerken("anna", "tan", async () => fertig, jetzt, abbrechen);
+      vi.advanceTimersByTime(10 * 60 * 1000);
+      expect(abbrechen).toHaveBeenCalledOnce();
+      await expect(vorgangFortsetzen("anna", id, { tan: "1" }, jetzt)).rejects.toThrow(/abgelaufen/);
+      expect(abbrechen).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("verwirft nur eigene Vorgänge", async () => {
     const id = vorgangMerken("anna", "tan", async () => fertig);
     vorgangVerwerfen("bernd", id);
