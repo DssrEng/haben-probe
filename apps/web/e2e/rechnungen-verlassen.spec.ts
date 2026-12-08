@@ -12,6 +12,7 @@ import {
 } from "./einrichtung.ts";
 import type { Durchlauf } from "./durchlaeufe.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Abschnitt von rechnungen mit eigenem Server und eigener Datenbank (e2e/durchlaeufe.ts): Rückfrage „Ohne Speichern
@@ -60,7 +61,7 @@ async function ohneRueckfrageNach(name: string, adresse: RegExp) {
 
 async function angebotAusfuellen() {
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Beratung Verlassen");
+  await bezeichnungFeld(page, 1).fill("Beratung Verlassen");
   await page.getByLabel("Menge Position 1").fill("2");
   await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("150");
 }
@@ -80,7 +81,7 @@ test("Neues Angebot mit Eingaben: Abbrechen bleibt, Bestätigen verlässt", asyn
   await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
   await expect(rueckfrage()).toHaveCount(0);
   await expect(page).toHaveURL(/\/angebote\/neu$/);
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Beratung Verlassen");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Beratung Verlassen");
   await expect(page.getByLabel("Menge Position 1")).toHaveValue("2");
 
   await navigation("Kontakte").click();
@@ -114,12 +115,12 @@ test("Rechnung: Browser-Zurück und Schnellsuche fragen nach, danach Verlassen",
   await page.getByRole("main").getByRole("link", { name: "Neue Rechnung" }).click();
   await page.waitForURL(/\/rechnungen\/neu$/);
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Wartung Verlassen");
+  await bezeichnungFeld(page, 1).fill("Wartung Verlassen");
   await page.goBack();
   await expect(rueckfrage()).toBeVisible();
   await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Wartung Verlassen");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Wartung Verlassen");
 
   await ueberSchnellsuche(page, "Rheinpixel", /Rheinpixel GmbH/);
   await expect(rueckfrage()).toHaveCount(1);
@@ -130,7 +131,7 @@ test("Rechnung: Browser-Zurück und Schnellsuche fragen nach, danach Verlassen",
 test("Rechnung: Festschreiben und Löschen verlassen die Seite ohne Rückfrage", async () => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Löschen ohne Rückfrage");
+  await bezeichnungFeld(page, 1).fill("Löschen ohne Rückfrage");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("80");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
@@ -144,7 +145,7 @@ test("Rechnung: Festschreiben und Löschen verlassen die Seite ohne Rückfrage",
 
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
-  await page.getByLabel("Beschreibung Position 1").fill("Festschreiben ohne Rückfrage");
+  await bezeichnungFeld(page, 1).fill("Festschreiben ohne Rückfrage");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("80");
   await page.getByRole("button", { name: "Festschreiben" }).click();
