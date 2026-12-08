@@ -217,7 +217,7 @@ Rechnungs-PDFs und -XML sowie ERiC-Protokolle liegen dagegen direkt in der Daten
 
 ERiC, die native Bibliothek der Finanzverwaltung, läuft nie im Anwendungsprozess. `EricProcessClient` in `packages/elster` startet für jeden Aufruf einen kurzlebigen Kindprozess (`worker.ts`), der ERiC per `koffi` lädt (über die Node-API, die Bun nachbildet), genau eine Anfrage über IPC ausführt und sich beendet.
 
-- **Absturz:** Stürzt ERiC ab oder hängt, bekommt die Anwendung nur eine Fehlermeldung; nach 120 Sekunden wird der Kindprozess beendet.
+- **Absturz oder Hänger:** Stürzt ERiC ab oder hängt, bekommt die Anwendung nur eine Fehlermeldung; nach 120 Sekunden wird der Kindprozess beendet.
 - **Kein Core-Dump:** Der Kindprozess startet ohne Core-Dump (`ulimit -c 0`): Unter Bun wäre der Dump eines Absturzes mehrere GB groß, und wo ihn ein Dienst wie systemd-coredump annimmt, käme die Fehlermeldung erst nach Sekunden bis Minuten.
 - **Postfachabruf:** Beim Postfachabruf sendet derselbe Kindprozess die PostfachAnfrage und lädt danach die Anhänge über Otto (`libotto.so` aus dem ERiC-Paket); die Dateien reisen base64-kodiert über IPC zurück, bestätigt wird erst, wenn die Anwendung sie gespeichert hat.
 
@@ -329,6 +329,8 @@ Für Änderungen gilt:
 Der [Fachentwurf zur Bilanzierung erhaltener Anzahlungen bei GmbH und UG](adr/erhaltene-anzahlungen.md)
 aus [#750](https://github.com/Speicherstadt/haben/issues/750) ist als Entscheidung noch nicht angenommen; seinen vom
 Maintainer bestätigten Kern setzt Haben um ([Anzahlungen vor Leistung](buchhaltung.md#anzahlungen-vor-leistung)).
+
+Entscheidungen mit längerer Begründung stehen unter der Tabelle.
 
 | Entscheidung | Warum |
 | --- | --- |
