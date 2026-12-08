@@ -33,15 +33,16 @@ In dieser Reihenfolge kommst du am schnellsten zu einer vollständigen Buchhaltu
 > [!NOTE]
 > Die folgenden Schritte gelten für den Standardmodus mit lokaler Anmeldung. Läuft Haben im SSO-Modus (`OIDC_ONLY=true`), zeigt `/setup` nur die Schaltfläche zum Einrichten über den Anbieter: Die erste Anmeldung eines Mitglieds der Inhaber-Gruppe richtet Haben ein, ohne Einrichtungscode, Passwort oder Passkey. Siehe [Single Sign-on mit OpenID Connect](installation-sso.md).
 
-1. **Konto anlegen:** Beim ersten Aufruf leitet Haben auf `/setup` weiter. Das erste Konto ist der **Inhaber** mit allen Rechten: Du gibst den Einrichtungscode, Name, E-Mail und ein Passwort mit mindestens 12 Zeichen ein und klickst „Konto anlegen“.
-2. **Passkey hinzufügen:** Direkt danach bietet Haben einen Passkey an. Damit meldest du dich künftig ohne Passwort an, etwa mit Fingerabdruck, Gesichtserkennung oder einem Sicherheitsschlüssel. Das Passwort bleibt als Rückfallebene, bis du es abschaltest. Den Namen nimmt Haben aus Browser und Gerät, etwa „Safari auf iPhone“. Du kannst den Schritt mit „Später“ überspringen.
-3. **Fragen beantworten:** Danach folgen die [Fragen zur Einrichtung](#fragen-zur-einrichtung).
-
 Den **Einrichtungscode** schreibt Haben beim Start ins Log, solange es noch kein Konto gibt, etwa `Einrichtungscode für https://haben.example.de/setup: K7QM-3XRP-W9TD`.
 
 - Du findest ihn mit `docker compose logs app` bzw. `journalctl --user -u haben-app`. Hast du Haben nicht selbst installiert, fragst du die Person, die es getan hat.
 - Nach jedem Neustart gibt es einen neuen Code; einen festen setzt du mit `HABEN_SETUP_CODE`.
-- Der Code gilt nur für dieses erste Konto, weitere Zugänge gibt es nur per Einladung.
+
+Der Code gilt nur für dieses erste Konto, weitere Zugänge gibt es nur per Einladung.
+
+1. **Konto anlegen:** Beim ersten Aufruf leitet Haben auf `/setup` weiter. Das erste Konto ist der **Inhaber** mit allen Rechten: Du gibst den Einrichtungscode, Name, E-Mail und ein Passwort mit mindestens 12 Zeichen ein und klickst „Konto anlegen“.
+2. **Passkey hinzufügen:** Direkt danach bietet Haben einen Passkey an. Damit meldest du dich künftig ohne Passwort an, etwa mit Fingerabdruck, Gesichtserkennung oder einem Sicherheitsschlüssel. Das Passwort bleibt als Rückfallebene, bis du es abschaltest. Den Namen nimmt Haben aus Browser und Gerät, etwa „Safari auf iPhone“. Du kannst den Schritt mit „Später“ überspringen.
+3. **Fragen beantworten:** Danach folgen die [Fragen zur Einrichtung](#fragen-zur-einrichtung).
 
 ### Anmelden und Passkeys verwalten
 
@@ -54,14 +55,13 @@ Passkeys verwaltest du unter **Einstellungen › Sicherheit › Passkeys**: weit
 
 ### Nur mit Passkey anmelden
 
-Meldest du dich nur noch mit Passkey an, schaltest du darunter mit **Nur mit Passkey anmelden** die Anmeldung mit Passwort für deinen Zugang ab. Solange sie offen ist, ist der Zugang nur so sicher wie das Passwort. Das geht erst, wenn
+Meldest du dich nur noch mit Passkey an, schaltest du unter **Einstellungen › Sicherheit › Passkeys** mit **Nur mit Passkey anmelden** die Anmeldung mit Passwort für deinen Zugang ab. Solange sie offen ist, ist der Zugang nur so sicher wie das Passwort. Das geht erst, wenn
 
 - du mindestens zwei Passkeys hast, damit dich ein verlorenes Gerät nicht aussperrt, und
 - du gerade mit einem Passkey angemeldet bist, damit sicher einer an dieser Adresse geht; bist du mit Passwort angemeldet, führt **Abmelden und mit Passkey anmelden** über die Anmeldeseite zurück.
 
-Danach gilt:
+Solange sie abgeschaltet ist, lässt sich der vorletzte Passkey nicht entfernen.
 
-- **Solange sie abgeschaltet ist,** lässt sich der vorletzte Passkey nicht entfernen.
 - **Beim Abschalten** enden nach einer Rückfrage alle Sitzungen, und du meldest dich mit einem Passkey wieder an. **Passwort wieder zulassen** schaltet es zurück.
 - **Kein Passkey mehr zur Hand:** Der Betreiber lässt das Passwort wieder zu ([Kein Passkey geht mehr](installation-probleme.md#kein-passkey-geht-mehr)); der Steuerberatung lässt du es unter **Zugänge** mit **Passwort zulassen** wieder zu oder schickst ihr einen [Link für ein neues Passwort](steuerberatung.md#neues-passwort).
 - Ein- und Ausschalten stehen im Änderungsprotokoll.
@@ -89,9 +89,9 @@ Verlierst du die App:
 
 - **Wiederherstellungscode:** Wähle nach dem Passwort **Wiederherstellungscode verwenden**. Jeder dieser Codes gilt nur einmal.
 - **Passkey:** Mit einem vorhandenen Passkey kannst du dich auch ohne App oder Wiederherstellungscode anmelden.
-- **Neue Codes:** Angemeldet kannst du mit deinem Passwort neue Codes erzeugen; damit werden die alten ungültig.
-- **Entfernen:** **Authenticator entfernen** verlangt ebenfalls dein Passwort und eine Rückfrage und meldet alle Geräte ab.
 - **Nichts mehr da:** Ohne App, Wiederherstellungscode und nutzbaren Passkey gibt es keinen öffentlichen Rücksetzweg; der Betreiber kann Passwort und Authenticator-App offline auf dem Server zurücksetzen ([Kein Passkey geht mehr](installation-probleme.md#kein-passkey-geht-mehr)).
+
+Angemeldet kannst du mit deinem Passwort neue Wiederherstellungscodes erzeugen; damit werden die alten ungültig. **Authenticator entfernen** verlangt ebenfalls dein Passwort und eine Rückfrage und meldet alle Geräte ab.
 
 Nach zu vielen falschen Codes sperrt Haben die Prüfung kurz. Prüfe bei wiederholt abgewiesenen App-Codes die automatische Uhrzeit deines Geräts.
 
@@ -217,7 +217,6 @@ Unter **Einstellungen › Firma**, eingeklappt unter der Anschrift, trägst du e
 
 - **Felder:** Adresszusatz, Straße und Hausnummer oder Postfach, PLZ und Ort, in der Reihenfolge der Absenderzeile. Darunter steht, wie die Absenderzeile damit aussieht.
 - **Zulässig:** Für die Rechnung reicht jede Anschrift, unter der du per Post erreichbar bist, auch ein Postfach oder eine c/o-Anschrift (Abschnitt 14.5 Abs. 2 UStAE zu [§ 14 Abs. 4 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)).
-
 - **Wo sie steht:** in Absenderzeile und Fußzeile der Belege und in der E-Rechnung, der Zusatz dort als zweite Zeile der Anschrift (BT-36). ELSTER, Lohn und Bescheinigungen nehmen immer die Anschrift oben.
 - **Nur vollständig:** Straße, PLZ und Ort gehen nur zusammen; bleiben sie leer, steht die Anschrift oben auf den Belegen, ein Zusatz trotzdem.
 
@@ -265,6 +264,13 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 | [E-Bilanz](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) an das Finanzamt | nein | nein | ja |
 | [Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | nein | ja |
 
+> [!WARNING]
+> **Nur das Kalenderjahr als Wirtschaftsjahr:** Ein abweichendes Wirtschaftsjahr, wie es GmbH, UG und eingetragene Gewerbetreibende mit dem Finanzamt vereinbaren können (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG) oder Land- und Forstwirte haben (Nr. 1), unterstützt Haben nicht; Jahresabschluss, Hinterlegung, E-Bilanz, Körperschaft- und Gewerbesteuer und DATEV-Export wären dann falsch.
+>
+> Freiberufler und nicht eingetragene Gewerbetreibende rechnen ohnehin im Kalenderjahr (§ 4a Abs. 1 Satz 1 und Satz 2 Nr. 3 EStG), die Umsatzsteuer immer (§ 16 Abs. 1 Satz 2 UStG).
+
+Die Rechtsform lässt sich nur vor der ersten Buchung festlegen ([Sperren](#wann-sich-die-einstellungen-ändern-lassen)), ausgenommen der Wechsel Einzelunternehmen ↔ e.K.: Ein Wechsel des Rechtsträgers braucht eine eigene Buchhaltung.
+
 ### Eingetragene Kaufleute (e.K.)
 
 1. Unter **Firmendaten › Steuern › Rechtsform** „Eingetragene Kaufleute (e.K.)“ wählen.
@@ -279,13 +285,6 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 
 - **GbR:** Eine GbR mit EÜR ermittelt Gewinn und Umsatzsteuer auf Ebene der Gesellschaft. Gesellschafter, Gewinnanteile und was Haben für die GbR nicht abbildet, stehen unter [Jahreserklärung › Feststellung](jahreserklaerung.md#feststellung-für-die-gbr).
 - **GmbH und UG:** Eine Kapitalgesellschaft hat kein Privat: Was der Gesellschafter für sie auslegt oder von ihr bekommt, läuft über das Verrechnungskonto, und Privatanteile oder Pauschalen bucht Haben bei ihr nicht. Erstattet die GmbH dir Reisekosten, lädst du die Abrechnung als Beleg hoch und wählst „Vom Gesellschafter ausgelegt“. Den Ablauf eines Jahres und was Haben für GmbH und UG nicht macht, zeigt [GmbH und UG](gmbh.md).
-
-> [!WARNING]
-> **Nur das Kalenderjahr als Wirtschaftsjahr:** Ein abweichendes Wirtschaftsjahr, wie es GmbH, UG und eingetragene Gewerbetreibende mit dem Finanzamt vereinbaren können (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG) oder Land- und Forstwirte haben (Nr. 1), unterstützt Haben nicht; Jahresabschluss, Hinterlegung, E-Bilanz, Körperschaft- und Gewerbesteuer und DATEV-Export wären dann falsch.
->
-> Freiberufler und nicht eingetragene Gewerbetreibende rechnen ohnehin im Kalenderjahr (§ 4a Abs. 1 Satz 1 und Satz 2 Nr. 3 EStG), die Umsatzsteuer immer (§ 16 Abs. 1 Satz 2 UStG).
-
-Die Rechtsform lässt sich nur vor der ersten Buchung festlegen ([Sperren](#wann-sich-die-einstellungen-ändern-lassen)), ausgenommen der Wechsel Einzelunternehmen ↔ e.K.: Ein Wechsel des Rechtsträgers braucht eine eigene Buchhaltung.
 
 > [!IMPORTANT]
 > Das Gesellschafter-Verrechnungskonto ist das Sammelkonto „Verbindlichkeiten gegenüber Gesellschaftern“ aus dem DATEV-Kontenrahmen. Im Abschluss steht sein Saldo je nach Seite unter den Verbindlichkeiten oder Forderungen, jeweils mit dem Vermerk „gegenüber Gesellschaftern“ (§ 42 Abs. 3 GmbHG); welcher Teil länger als ein Jahr läuft, bestätigst du beim [Jahresabschluss](gmbh-abschluss.md#vermerke-unter-der-bilanz). Stimme die Kontenzuordnung, besonders die Aufwandskonten der Belegkategorien, vor dem Echtbetrieb mit der Steuerberatung ab.
@@ -349,7 +348,7 @@ Trage in den **Firmendaten** unter **Unternehmen** das **Gründungsdatum** ein. 
 | --- | --- | --- |
 | Gründungsjahr | 25.000 € | 20.000 € (80 %) |
 | danach, wenn der Gesamtumsatz im Vorjahr höchstens 25.000 € betrug | 100.000 € im laufenden Jahr | 80.000 € (80 %) |
-| ohne Gründungsdatum | Haben rechnet mit 100.000 € für das laufende Jahr | 80.000 € |
+| ohne Gründungsdatum | Haben rechnet mit 100.000 € für das laufende Jahr | 80.000 € (80 %) |
 
 Ab 20.000 € weist die **Übersicht** auch auf die 25.000-€-Grenze für das Folgejahr hin. Liegt der erfasste Vorjahresumsatz über 25.000 €, erscheint ein Hinweis für das laufende Jahr.
 
@@ -440,7 +439,7 @@ Rechnungsnummern haben ab Werk die Form `JAHR-NNN`, zum Beispiel `2026-034`; das
 
 Unter **Einstellungen › Rechnungen › Rechnungsnummern** siehst du die nächste Nummer des laufenden Jahres, bei durchlaufendem Zähler die nächste überhaupt; **Angebotsnummern** darunter dasselbe für Angebote. Auftragsbestätigungen haben einen festen Nummernkreis ohne Einstellung ([Auftragsbestätigung](angebote.md#auftragsbestätigung-und-lieferschein)).
 
-- **Aus Lexoffice oder sevDesk:** Trag dort die nächste laufende Nummer ein (z. B. `35`, wenn die letzte Rechnung `2026-034` war). Die letzte Lexoffice-Nummer zeigt dir auch der Abgleich in [Umzug aus Lexoffice](lexoffice.md).
+- **Aus Lexoffice oder sevDesk:** Trag unter **Rechnungsnummern** die nächste laufende Nummer ein (z. B. `35`, wenn die letzte Rechnung `2026-034` war). Die letzte Lexoffice-Nummer zeigt dir auch der Abgleich in [Umzug aus Lexoffice](lexoffice.md).
 - **Nur vorwärts:** Der Wert muss größer sein als die zuletzt vergebene Nummer; zurücksetzen geht nicht.
 
 ### Nummernformat
@@ -478,7 +477,6 @@ Beides ist zulässig; eine Rechnungsnummer muss nur einmalig sein (UStAE 14.5 Ab
 - **Auf „läuft weiter“ umschalten:** Haben zählt hinter der letzten Nummer des jüngsten Jahres weiter; die nächste Nummer kannst du danach unter **Rechnungsnummern** bzw. **Angebotsnummern** setzen, etwa auf die nächste aus sevDesk.
 - **Zurück auf „beginnt jedes Jahr neu“:** geht nur mit dem Jahr im Format; der Zähler des Jahres steht dann, wo er vor dem Umschalten stand. Ergibt das eine schon vergebene Nummer, meldet Haben sie wie bei einem Formatwechsel (unten).
 - Storno und Korrektur zählen im selben Kreis wie Rechnungen.
-
 - **Eigener Zähler je Kunde** geht mit beiden Zähler-Arten: Jeder Kunde zählt in einem eigenen Kreis, das Format braucht dann `{KUNDENNR}`. Beim Einschalten übernimmt der Kundenkreis den höchsten Zählerstand seiner bisherigen Belege, sonst beginnt er bei 1; die nächste Nummer steht auf der Seite des Kontakts. Die Kundennummer muss über alle Kontakte eindeutig sein und ist gesperrt, sobald ein Beleg in ihrem Kreis festgeschrieben ist.
 - Das Format gilt für alles, was ab dann festgeschrieben wird; schon vergebene Nummern bleiben, wie sie sind. Der Zähler läuft beim Wechsel weiter.
 - Ergibt das neue Format eine Nummer, die es schon gibt, schreibt Haben nicht fest, sondern meldet „Die Nummer … ist schon vergeben“; der Zähler bleibt stehen. Das passiert nur bei sehr ähnlichen Formaten.
@@ -546,8 +544,7 @@ Bankkonten musst du meist nicht von Hand anlegen.
 - **DKB-CSV oder CAMT.053:** Beim ersten Import legt Haben das Konto über die IBAN aus der Datei an.
 - **Dateien ohne eigene IBAN** wie N26-CSV: Lege das Konto vorher unter **Bank** mit **Konto verbinden › Konto ohne Abruf anlegen** an ([So gehst du vor](bank.md#so-gehst-du-vor)).
 
-- **Name und Zweck** (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** auf der Karte des Kontos, auch für automatisch angelegte Konten (siehe [Bank](bank.md#name-und-zweck)). Jede IBAN gibt es nur einmal.
-- **Sachkonto:** Ohne eigene Wahl buchen alle Bankkonten außer den privaten auf die Bank (SKR03 1200, SKR04 1800), ein eigenes Sachkonto je Konto geht auch ([Sachkonto](bank.md#sachkonto)).
+Name und Zweck eines Kontos (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** auf der Karte des Kontos, auch für automatisch angelegte Konten (siehe [Bank](bank.md#name-und-zweck)). Jede IBAN gibt es nur einmal. Ohne eigene Wahl buchen alle Bankkonten außer den privaten auf die Bank (SKR03 1200, SKR04 1800), ein eigenes Sachkonto je Konto geht auch ([Sachkonto](bank.md#sachkonto)).
 
 Import, Abgleich und Buchungen sind in [Bank](bank.md) beschrieben.
 
