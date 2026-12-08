@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { fixedRate, inEuVatArea, kundenUstIdSperre, TAX_TREATMENT_KEYS, TAX_TREATMENTS, treatmentIssues, treatmentNote, type TaxTreatment } from "./treatment.ts";
+import {
+  fixedRate,
+  inEuVatArea,
+  kundenUstIdSperre,
+  TAX_TREATMENT_KEYS,
+  TAX_TREATMENTS,
+  treatmentIssues,
+  treatmentNote,
+  type TaxTreatment,
+} from "./treatment.ts";
 
 // #2557: Die Aufrufer fragen diese Eigenschaften ab statt „regulaer“ zu vergleichen; die Tabelle hält den heutigen Stand fest
 describe("Eigenschaften je Behandlung", () => {
@@ -138,8 +147,8 @@ describe("Bauleistung nach § 13b im Inland (#1934)", () => {
 
 describe("Namen der Behandlungen", () => {
   // #2223: label steht in der gruppierten Auswahl ohne Ort, die Gruppe trägt ihn; kurz fügt ihn vorn an. Drittland und
-  // Leistungsort EU teilen sich denselben Gegenstand und dieselbe Folge, nur der Ort trennt sie – ihre labels gleichen
-  // sich, die kurzen Formen unterscheiden sie überall, wo der Name ohne Gruppe steht
+  // Leistungsort EU teilen sich Gegenstand und Folge, nur der Ort trennt sie; ihre labels bleiben verschieden, weil die
+  // Auswahl alle Namen in einer Liste trägt (Tastatur und Screenreader)
   it("labels sind kurz, ohne Paragrafen (die stehen im Hinweis unter der Auswahl) und ohne Ort", () => {
     const labels = Object.values(TAX_TREATMENTS).map((treatment) => treatment.label);
     expect(labels.filter((label) => label.length > 60 || label.includes("§"))).toEqual([]);

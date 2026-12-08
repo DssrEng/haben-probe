@@ -81,8 +81,8 @@ export const TAX_TREATMENTS = {
   // Nur ohne auszuweisende ausländische Umsatzsteuer; EU-B2C ist kein B2B-Reverse-Charge.
   // https://www.gesetze-im-internet.de/ustg_1980/__3a.html
   eu_sonstige: {
-    label: "Dienstleistung, ohne deutsche Umsatzsteuer",
-    kurz: "EU: Dienstleistung, ohne deutsche Umsatzsteuer",
+    label: "Dienstleistung ohne Reverse Charge",
+    kurz: "EU: Dienstleistung ohne Reverse Charge",
     category: "O",
     reasonCode: "VATEX-EU-O",
     note: "Im Inland nicht steuerbare sonstige Leistung (Leistungsort im EU-Ausland).",

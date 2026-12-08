@@ -96,7 +96,7 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     expect(render()).toContain("nach § 19 UStG");
   });
 
-  it("nennt bei Auslandsleistungen auch das Nutzungsrecht, nicht nur die Dienstleistung (§ 3 Abs. 9 UStG); die Namen folgen einem Satzbau je Gruppe", () => {
+  it("nennt bei Auslandsleistungen auch das Nutzungsrecht, nicht nur die Dienstleistung (§ 3 Abs. 9 UStG); die Namen bleiben unterscheidbar", () => {
     for (const key of ["reverse_charge", "drittland", "eu_sonstige"] as const) {
       const option = options(false).find((value) => value.value === key)!;
       expect(option.description, key).toContain("Dienstleistung oder Nutzungsrecht");
@@ -107,6 +107,9 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
       const labels = group.options.map((option) => option.label);
       expect(new Set(labels.map((label) => label.slice(0, 30))).size, group.title).toBe(labels.length);
     }
+    // Eine Liste, alle Gruppen: gleiche Namen würden Tastatur und Screenreader nicht unterscheiden
+    const alle = treatmentGroups(false).flatMap((group) => group.options.map((option) => option.label));
+    expect(new Set(alle).size).toBe(alle.length);
   });
 
   it("zeigt im Knopf die gewählte Behandlung", () => {
