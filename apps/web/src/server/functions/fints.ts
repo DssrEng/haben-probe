@@ -1,6 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { fintsAbrufen, fintsFortsetzen, fintsVerbinden, fintsVerbindenSchema, fintsVerwerfen, removeFintsConnection } from "../modules/bank/index.ts";
+import {
+  fintsAbrufen,
+  fintsFortsetzen,
+  fintsUeberweisenSchema,
+  fintsUeberweisungFreigeben,
+  fintsUeberweisungStarten,
+  fintsVerbinden,
+  fintsVerbindenSchema,
+  fintsVerwerfen,
+  removeFintsConnection,
+} from "../modules/bank/index.ts";
 import { authMiddleware } from "../middleware.ts";
 
 /** Kontoabruf über FinTS (#654): Verbinden, TAN und Verfahren, Konten wählen, Abruf auf Knopfdruck, Trennen */
@@ -20,6 +30,8 @@ export const continueFints = createServerFn({ method: "POST" })
       medium: z.string().max(100).optional(),
       /** IBANs der gewählten Konten; eine IBAN hat höchstens 34 Zeichen */
       konten: z.array(z.string().max(34)).max(100).optional(),
+      /** Überweisung trotz abweichendem Empfänger (#2722) */
+      bestaetigen: z.boolean().optional(),
     }),
   )
   .handler(async ({ data: { vorgang, ...eingabe }, context }) => fintsFortsetzen(context.user.id, vorgang, eingabe));
@@ -42,5 +54,20 @@ export const disconnectFints = createServerFn({ method: "POST" })
   .validator(z.uuid())
   .handler(async ({ data, context }) => {
     await removeFintsConnection(context.user.id, data);
+    return { ok: true };
+  });
+
+/** Beleg über FinTS überweisen (#2722); nur der Inhaber, das prüft das Modul */
+export const startFintsTransfer = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(fintsUeberweisenSchema)
+  .handler(async ({ data, context }) => fintsUeberweisungStarten(context.user.id, context.user.role, data));
+
+/** Nach einer unklaren oder ausgeführten Überweisung den Beleg für eine weitere freigeben */
+export const releaseFintsTransfer = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(async ({ data, context }) => {
+    await fintsUeberweisungFreigeben(context.user.id, context.user.role, data);
     return { ok: true };
   });

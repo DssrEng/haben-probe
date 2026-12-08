@@ -1513,6 +1513,27 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.fints_transfer_results",
+      "name": "fints_transfer_results_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER fints_transfer_results_append_only BEFORE DELETE OR UPDATE ON public.fints_transfer_results FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.fints_transfer_results",
+      "name": "fints_transfer_results_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER fints_transfer_results_audit AFTER INSERT ON public.fints_transfer_results FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.fints_transfer_results",
+      "name": "fints_transfer_results_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER fints_transfer_results_no_truncate BEFORE TRUNCATE ON public.fints_transfer_results FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.gbr_assignments",
       "name": "gbr_assignments_append_only",
       "enabled": "O",
@@ -4121,8 +4142,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "bcea6740d41f47a30ea0d1ddac305bebf268be9c877ad18b9585e7d4a515eb90",
-      "definitionHash": "84918f655e3d9fc63a10291b61b929691eb33c43dc884e855f2c3b51ba9ec46a"
+      "sourceHash": "d4eea1ad5b6dca3a81794ced7434f5ee8f795c6783ba9d990a50a25a96973173",
+      "definitionHash": "a7b12054a1171d0261c1197d0a8d144494a6da0fd165bb5460c904120b3ae73b"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",

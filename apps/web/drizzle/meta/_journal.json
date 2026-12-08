@@ -3102,6 +3102,20 @@
       "when": 1796670434603,
       "tag": "0442_bank_von_hand_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 443,
+      "version": "7",
+      "when": 1796729014189,
+      "tag": "0443_fints_ueberweisung",
+      "breakpoints": true
+    },
+    {
+      "idx": 444,
+      "version": "7",
+      "when": 1796729018233,
+      "tag": "0444_fints_ueberweisung_trigger",
+      "breakpoints": true
     }
   ]
 }

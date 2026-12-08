@@ -1,17 +1,18 @@
 ---
-title: "Belege bezahlen: SEPA-Datei, GiroCode, Verrechnen"
+title: "Belege bezahlen: SEPA-Datei, GiroCode, FinTS, Verrechnen"
 description: >-
-  Eingangsrechnungen in Haben bezahlen: Geschäftskonto, privat oder Kasse, Überweisung per SEPA-Datei oder GiroCode, Skonto und Verrechnen ohne Zahlung.
+  Eingangsrechnungen in Haben bezahlen: Geschäftskonto, privat oder Kasse, Überweisung per SEPA-Datei, GiroCode oder direkt über FinTS, Skonto und Verrechnen ohne Zahlung.
 ---
 
 # Belege bezahlen
 
-Am Beleg legst du fest, wie er bezahlt wird. Für Belege über das Geschäftskonto erzeugt Haben eine SEPA-Datei oder einen GiroCode; überweisen musst du selbst.
+Am Beleg legst du fest, wie er bezahlt wird. Für Belege über das Geschäftskonto erzeugt Haben eine SEPA-Datei oder einen GiroCode, oder es überweist über FinTS direkt bei deiner Bank.
 
 | Weg | Wofür |
 | --- | --- |
 | [SEPA-Datei](#überweisen-sepa-datei) | Einen oder mehrere offene Belege, als Datei fürs Online-Banking |
 | [GiroCode](#überweisen-per-girocode) | Einen Beleg mit der Banking-App bezahlen, etwa unterwegs |
+| [Über die Bank](#überweisen-über-die-bank-fints) | Einen Beleg direkt aus Haben überweisen, mit TAN, wenn das Konto über FinTS verbunden ist |
 | [Skonto](#skonto) | Abzug bei SEPA-Datei und GiroCode, wenn die E-Rechnung ihn anbietet |
 | [Verrechnen](#verrechnen-ohne-zahlung) | Rechnung gegen Gutschrift desselben Lieferanten, ohne Geldfluss |
 
@@ -120,6 +121,18 @@ Kann Haben aus dem Beleg keine Überweisung machen, steht im Bereich statt des C
 
 - Fehlt jede IBAN oder ist die im Kontakt ungültig, führt **Zum Kontakt** dorthin, wenn am Beleg ein Kontakt gewählt ist.
 - Weicht die IBAN der E-Rechnung vom Kontakt ab oder ist sie noch nicht bestätigt, entscheidest du am Beleg ([Abweichende IBAN in der E-Rechnung](#abweichende-iban-in-der-e-rechnung)).
+
+## Überweisen über die Bank (FinTS)
+
+Ist ein Bankkonto [über FinTS verbunden](installation-anbindungen.md#kontoabruf-über-fints) und bietet die Bank dafür Überweisungen an, steht im Bereich **Zum Überweisen** unter dem GiroCode der Knopf **Über die Bank überweisen**. Empfänger, IBAN, Betrag, Skonto und Verwendungszweck sind dieselben wie im GiroCode.
+
+1. Bei mehreren Konten unter **Von Konto** wählen, dann **Über die Bank überweisen**. Die Rückfrage nennt Empfänger, IBAN, Betrag, Verwendungszweck und Konto.
+2. Die Bank prüft, ob der Name zur IBAN passt (Empfängerüberprüfung, seit Oktober 2025 Pflicht). Passt er nicht oder nur ungefähr, zeigt Haben ihre Antwort und ihre Hinweise. Überweist du **trotzdem**, kann das Geld bei jemand anderem landen, und deine Bank haftet dann nicht dafür.
+3. Mit TAN oder in der App der Bank freigeben, wie beim [Abruf](installation-anbindungen.md#kontoabruf-über-fints).
+
+Jede Überweisung ist eine eigene, mit eigener TAN. Haben bucht dabei nichts; bezahlt ist der Beleg, sobald der [Bankabgleich](bank.md) die Abbuchung zuordnet, über die Kennung der Überweisung (EndToEndId) wie bei der SEPA-Datei. Am Beleg steht der Vermerk mit dem Ergebnis der Bank. Den Knopf sieht nur der Inhaber.
+
+**Doppelt zahlen verhindern:** Haben hält die Überweisung fest, bevor es sie an die Bank gibt. Hat die Bank sie ausgeführt, oder ist unklar, ob sie es hat (etwa weil die Verbindung nach der TAN abbrach), steht statt des Knopfs ein Hinweis vor dem GiroCode. Dann siehst du im Online-Banking nach; erst **Wieder zum Überweisen freigeben** erlaubt eine weitere Überweisung. Lehnt die Bank ab oder brichst du ab, geht es gleich wieder.
 
 ## Verrechnen ohne Zahlung
 

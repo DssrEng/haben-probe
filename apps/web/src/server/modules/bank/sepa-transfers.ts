@@ -13,7 +13,7 @@ import {
   type SepaTransaction,
   type SkontoTerm,
 } from "@haben/core";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, not, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
@@ -26,6 +26,8 @@ import { documentPayees, ibanDecisions, type DocumentPayee } from "./document-pa
 import { documentsMitEntnahme } from "../umsatzsteuer/index.ts";
 import { skontoMoeglich } from "./skonto-moeglich.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
+
+type FintsStatus = (typeof schema.fintsTransferResults.$inferSelect)["status"];
 
 /** Ein offener Beleg, der sich überweisen lässt, oder warum nicht */
 export interface TransferCandidate {
@@ -185,9 +187,9 @@ export const sepaTransferSchema = z.object({
 export type SepaTransferInput = z.infer<typeof sepaTransferSchema>;
 
 /** Kennung der Datei und der Überweisungen: HABEN- und 16 Hex-Ziffern, im Zeichensatz des Schemas und eindeutig */
-const newId = () => `HABEN-${randomBytes(8).toString("hex").toUpperCase()}`;
+export const newId = () => `HABEN-${randomBytes(8).toString("hex").toUpperCase()}`;
 
-const berlinTime = new Intl.DateTimeFormat("sv-SE", {
+export const berlinTime = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Europe/Berlin",
   year: "numeric",
   month: "2-digit",
@@ -285,6 +287,10 @@ export async function createSepaTransfer(actor: string, input: SepaTransferInput
   return { id, filename: `${messageId}.xml` };
 }
 
+/** Überweisungen über FinTS (#2722) stehen auch in sepa_transfers, sind aber keine Datei zum Hochladen */
+const ueberFints = (transferId: SQL | typeof schema.sepaTransfers.id) =>
+  sql`exists (select 1 from ${schema.sepaTransferItems} i join ${schema.fintsTransferResults} r on r.transfer_item_id = i.id where i.transfer_id = ${transferId})`;
+
 /** Erzeugte Dateien, neueste zuerst */
 export async function listSepaTransfers(limit = 50) {
   return db
@@ -299,6 +305,7 @@ export async function listSepaTransfers(limit = 50) {
     })
     .from(schema.sepaTransfers)
     .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.sepaTransfers.bankAccountId))
+    .where(not(ueberFints(schema.sepaTransfers.id)))
     .orderBy(desc(schema.sepaTransfers.createdAt))
     .limit(limit);
 }
@@ -308,11 +315,11 @@ export async function sepaTransferFile(id: string): Promise<{ xml: string; filen
   const [row] = await db
     .select({ xml: schema.sepaTransfers.xml, messageId: schema.sepaTransfers.messageId })
     .from(schema.sepaTransfers)
-    .where(eq(schema.sepaTransfers.id, id));
+    .where(and(eq(schema.sepaTransfers.id, id), not(ueberFints(schema.sepaTransfers.id))));
   return row ? { xml: row.xml, filename: `${row.messageId}.xml` } : null;
 }
 
-/** Vermerk am Beleg: wann für ihn eine Überweisung erzeugt wurde */
+/** Vermerk am Beleg: wann für ihn eine Überweisung erzeugt wurde; über FinTS mit dem letzten Ergebnis (#2722), sonst null */
 export async function documentSepaTransfers(documentId: string) {
   return db
     .select({
@@ -322,6 +329,7 @@ export async function documentSepaTransfers(documentId: string) {
       amount: schema.sepaTransferItems.amount,
       skonto: schema.sepaTransferItems.skonto,
       endToEndId: schema.sepaTransferItems.endToEndId,
+      fintsStatus: sql<FintsStatus | null>`(select r.status from ${schema.fintsTransferResults} r where r.transfer_item_id = ${schema.sepaTransferItems.id} order by r.created_at desc limit 1)`,
     })
     .from(schema.sepaTransferItems)
     .innerJoin(schema.sepaTransfers, eq(schema.sepaTransfers.id, schema.sepaTransferItems.transferId))
