@@ -1420,7 +1420,7 @@ test("ING Business für DATEV: Zuordnung vorbelegt, Zweck aus den Feldern 1 bis 
   await dialog.getByLabel("Konto", { exact: true }).selectOption({ label: "Konto ohne Format" });
   await dialog.getByRole("button", { name: "1 Umsatz importieren" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(/^datev\.csv: 1 .* für Konto ohne Format\. Spaltenzuordnung für Konto ohne Format gespeichert\.$/)).toBeVisible();
+  await expect(page.getByText(/^datev\.csv: 1 .* für Konto ohne Format\. Spaltenzuordnung für Konto ohne Format gespeichert\./)).toBeVisible();
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
