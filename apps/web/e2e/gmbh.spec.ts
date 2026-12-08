@@ -889,7 +889,7 @@ test("Am Handy: Tabellen der GmbH per Tastatur scrollbar und ohne axe-Verstöße
     const karte = page.getByRole("region", { name: `DATEV-Buchungen ${year - 3}`, exact: true });
     await perTastaturBisSpalte(
       page,
-      page.getByRole("search", { name: "DATEV-Buchungen filtern" }).getByRole("link", { name: "Aufladung ohne Bezug" }),
+      page.getByRole("search", { name: "DATEV-Buchungen filtern" }).getByRole("link", { name: "Nur ohne passenden Beleg" }),
       karte.getByRole("region", { name: `Buchungen des DATEV-Stapels ${year - 3}` }),
       "Haben",
     );

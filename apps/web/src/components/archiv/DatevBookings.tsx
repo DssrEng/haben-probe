@@ -37,16 +37,18 @@ export function DatevBookings({ year, years, gesamt, data, search }: { year: num
             >
               Nur ohne passenden Beleg
             </Link>
-            <Link
-              to="/archiv"
-              activeProps={{}}
-              activeOptions={{ explicitUndefined: true }}
-              search={{ ...search, aufladung: search.aufladung ? undefined : true, ohneBeleg: undefined, seite: undefined }}
-              className={search.aufladung ? "chip active" : "chip"}
-              aria-current={search.aufladung ? "page" : undefined}
-            >
-              Aufladung ohne Bezug
-            </Link>
+            {(data.hatAufladung || search.aufladung) && (
+              <Link
+                to="/archiv"
+                activeProps={{}}
+                activeOptions={{ explicitUndefined: true }}
+                search={{ ...search, aufladung: search.aufladung ? undefined : true, ohneBeleg: undefined, seite: undefined }}
+                className={search.aufladung ? "chip active" : "chip"}
+                aria-current={search.aufladung ? "page" : undefined}
+              >
+                Aufladung ohne Bezug
+              </Link>
+            )}
           </div>
         </ArchivFilter>
       )}
