@@ -293,6 +293,20 @@ test("Textbausteine: Kopftext für einen Kunden anlegen und im Rechnungseditor e
   await form.getByRole("button", { name: "Anlegen" }).click();
   await expect(page.getByRole("region", { name: "Textbausteine" })).toContainText("Bestellnummer Nordwerk");
 
+  const filter = page.getByRole("search", { name: "Textbausteine filtern" });
+  await filter.getByRole("searchbox").fill("Kein solcher Textbaustein");
+  await expect(filter.getByRole("status")).toContainText("0 von");
+  await expect(page).toHaveURL((url) => url.searchParams.get("suche") === "Kein solcher Textbaustein");
+  const ruecksetzen = page.getByRole("link", { name: "Filter zurücksetzen" });
+  const neuerTab = page.context().waitForEvent("page");
+  await ruecksetzen.click({ modifiers: ["ControlOrMeta"] });
+  const ziel = await neuerTab;
+  await expect(ziel).toHaveURL(/\/textbausteine$/);
+  await ziel.close();
+  await expect(filter.getByRole("searchbox")).toHaveValue("Kein solcher Textbaustein");
+  await ruecksetzen.click();
+  await expect(page.getByRole("region", { name: "Textbausteine" })).toContainText("Bestellnummer Nordwerk");
+
   // Für diesen Kunden steht der Baustein oben; eingefügt wird eine Kopie in die Einleitung, gespeichert wird nichts
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
