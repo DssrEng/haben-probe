@@ -11,6 +11,7 @@ import type { Detail } from "./-beleg-vorschau.tsx";
 export function BelegWeitereAngaben({ f, data }: { f: DocumentFormState; data: Detail }) {
   const { document: doc } = data;
   const {
+    fieldsDisabled,
     supplierUstId,
     setSupplierUstId,
     serviceFrom,
@@ -97,7 +98,9 @@ export function BelegWeitereAngaben({ f, data }: { f: DocumentFormState; data: D
         </Field>
       )}
       {foreign && data.tageskurs && (
-        <Field label="Kursdatum">{(control) => <DatumFeld {...control} value={exchangeRateDate} onChange={touch(setExchangeRateDate)} />}</Field>
+        <Field label="Kursdatum">
+          {(control) => <DatumFeld {...control} value={exchangeRateDate} onChange={touch(setExchangeRateDate)} disabled={fieldsDisabled} />}
+        </Field>
       )}
       {foreign && (
         <span id="currency-hint" className="small" style={{ gridColumn: "1 / -1" }}>
@@ -163,7 +166,7 @@ function Teilleistungen({ f }: { f: DocumentFormState }) {
  * Beginn hält das Speichern an
  */
 export function Leistung({ f }: { f: DocumentFormState }) {
-  const { serviceFrom, setServiceFrom, serviceTo, setServiceTo, error, touch } = f;
+  const { fieldsDisabled, serviceFrom, setServiceFrom, serviceTo, setServiceTo, error, touch } = f;
   const fehler = error("serviceTo");
   return (
     <fieldset className="field beleg-leistung" aria-describedby={fehler ? "leistung-hint leistung-fehler" : "leistung-hint"}>
@@ -171,7 +174,7 @@ export function Leistung({ f }: { f: DocumentFormState }) {
         Leistung <FundMarke feld="serviceFrom" /> <FundMarke feld="serviceTo" />
       </legend>
       <div className="beleg-leistung-felder">
-        <DatumFeld data-fund="serviceFrom" aria-label="Leistung von" value={serviceFrom} onChange={touch(setServiceFrom)} />
+        <DatumFeld data-fund="serviceFrom" aria-label="Leistung von" value={serviceFrom} onChange={touch(setServiceFrom)} disabled={fieldsDisabled} />
         <span className="beleg-leistung-bis" aria-hidden="true">
           bis
         </span>
@@ -179,6 +182,7 @@ export function Leistung({ f }: { f: DocumentFormState }) {
           data-fund="serviceTo"
           aria-label="Leistung bis"
           value={serviceTo}
+          disabled={fieldsDisabled}
           aria-invalid={fehler ? true : undefined}
           aria-describedby={fehler ? "leistung-fehler" : undefined}
           onChange={touch(setServiceTo)}

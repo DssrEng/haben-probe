@@ -51,7 +51,7 @@ export function Belegdaten({ f, data }: { f: DocumentFormState; data: Detail }) 
           }
           className="bd-datum"
         >
-          {(control) => <DatumFeld {...control} data-fund="documentDate" value={documentDate} onChange={touch(setDocumentDate)} />}
+          {(control) => <DatumFeld {...control} data-fund="documentDate" value={documentDate} onChange={touch(setDocumentDate)} disabled={fieldsDisabled} />}
         </Field>
         <Leistung f={f} />
         <Field
@@ -62,7 +62,7 @@ export function Belegdaten({ f, data }: { f: DocumentFormState; data: Detail }) 
           }
           className="bd-faellig"
         >
-          {(control) => <DatumFeld {...control} data-fund="dueDate" value={f.dueDate} onChange={touch(f.setDueDate)} />}
+          {(control) => <DatumFeld {...control} data-fund="dueDate" value={f.dueDate} onChange={touch(f.setDueDate)} disabled={fieldsDisabled} />}
         </Field>
         <Bezahlung f={f} data={data} />
         <BelegUmsatzsteuer value={f.reverseCharge} onChange={f.chooseReverseCharge} looksLikeReverseCharge={f.looksLikeReverseCharge} />
