@@ -431,7 +431,7 @@ Monate (`JJJJ-MM`) im Formular wählt `MonthPicker` (`components/MonthPicker.tsx
 
 ### Datumsfelder
 
-Ein Datum (JJJJ-MM-TT) in einem Formular steht in `DatumFeld` (`components/DatumFeld.tsx`), als Kind von `Field` oder mit eigenem `aria-label`, nicht als nacktes `<input type="date">`: Die Komponente hält das Feld des Browsers und zeigt, solange ein Wert steht, ein × zum Leeren — am Handy lässt sich ein einmal gewähltes Datum sonst nicht zurücksetzen (#2472). Das × steht als runder Knopf mit Kreuz am rechten Rand (`field-icon`, „Datum leeren“): ein grauer Kreis, auf Überfahren dunkel, auf Touchgeräten 44px Klickfläche mit kleinerem Kreis. Das Feld hält dafür Platz frei (`--field-icons`, wie im Endbereich der Auswahllisten). Pflicht-, gesperrte und schreibgeschützte Felder haben kein ×: Für sie gibt es nichts zu leeren.
+Ein optionales Datum (JJJJ-MM-TT) in einem Formular steht in `DatumFeld` (`components/DatumFeld.tsx`), als Kind von `Field` oder mit eigenem `aria-label`, nicht als nacktes `<input type="date">` (außer `ZeitraumPicker`, der einen eigenen Zurücksetzen-Knopf hat): Die Komponente hält das Feld des Browsers und zeigt, solange ein Wert steht, ein × zum Leeren — am Handy lässt sich ein einmal gewähltes Datum sonst nicht zurücksetzen (#2472). Das × steht als runder Knopf mit Kreuz am rechten Rand (`field-icon`, „Datum leeren“): ein grauer Kreis, auf Überfahren dunkel, auf Touchgeräten 44px Klickfläche mit kleinerem Kreis. Das Feld hält dafür Platz frei (`--field-icons`, wie im Endbereich der Auswahllisten). Pflicht-, gesperrte und schreibgeschützte Felder haben kein ×: Für sie gibt es nichts zu leeren.
 
 ### Felder mit Auszeichnungen
 
