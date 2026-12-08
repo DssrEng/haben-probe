@@ -103,6 +103,19 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     expect((await belege.belegFundstellen(pdf.id))?.nichtGefunden.map((f) => f.feld)).toEqual(["invoiceNumber"]);
   }, 30_000);
 
+  it("meldet bei Reverse Charge die selbst geschuldete Steuer nicht als fehlend: Sie steht nie auf dem Beleg (#2028)", async () => {
+    const pdf = await documents.uploadDocument(actor, {
+      bytes: textPdf(["Cloudwerk B.V.\nInvoice KN-4712      30.09.2025\nNet 1.000,00 EUR\nReverse charge\nTotal 1.000,00 EUR"]),
+      filename: "cloudwerk.pdf",
+    });
+    await sql`update documents set extracted_by = 'ki', reverse_charge = 'eu', invoice_number = 'KN-4712', document_date = '2025-09-30',
+      net = 100000, tax = 19000, gross = 100000, stated_gross = 100000 where id = ${pdf.id}`;
+    await sql`insert into document_amounts (document_id, tax_rate, net, tax) values (${pdf.id}, 1900, 100000, 19000)`;
+    const fund = await belege.belegFundstellen(pdf.id);
+    expect(fund?.gefunden.map((f) => f.feld)).toContain("gesamt");
+    expect(fund?.nichtGefunden).toEqual([]);
+  }, 30_000);
+
   it("liefert eine Seite über /api/belegseite als Bild, das der Browser nicht speichert; was es nicht gibt, ist nicht gefunden", async () => {
     const { Route } = await import("../../../routes/api/belegseite/$id.$nr.ts");
     const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "nr">) => Promise<Response> } };

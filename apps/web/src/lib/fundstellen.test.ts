@@ -132,6 +132,20 @@ describe("fundstellenSuchen", () => {
     expect(fund?.seite).toBe(2);
   });
 
+  it("findet die Steuer 190,00 nicht im Gesamt 1.190,00, und das Gesamt bleibt gefunden", () => {
+    const tausend = seite([
+      { y: 100, text: "Netto 1.000,00" },
+      { y: 120, text: "USt 19 % 190,00" },
+      { y: 140, text: "Gesamt 1.190,00" },
+    ]);
+    const ergebnis = fundstellenSuchen(gesuchteWerte(beleg({ saetze: [{ taxRate: 1900, tax: 19000 }], gesamt: 119000 })), [tausend]);
+    expect(ergebnis.gefunden.map((f) => [f.feld, f.box.y])).toEqual([
+      ["steuer-1900", 120 / 800],
+      ["gesamt", 140 / 800],
+    ]);
+    expect(ergebnis.nichtGefunden).toEqual([]);
+  });
+
   it("zählt einen Privatanteil zum Betrag seiner Position, wie er auf dem Beleg steht", () => {
     const werte = gesuchteWerte(
       beleg({
@@ -142,5 +156,38 @@ describe("fundstellenSuchen", () => {
       }),
     );
     expect(werte.map((w) => [w.feld, w.wert])).toEqual([["position-1", "11,28"]]);
+  });
+});
+
+describe("Fundstellen, Kosten eines Belegs an den Grenzen (Sicherheit)", () => {
+  it("hält den Server nicht auf: 10 Seiten zu 5000 Wörtern und 50 Positionen sind in unter 500 ms durchsucht", () => {
+    // Die Grenzen, die ein fremder Absender mit einem PDF und einer E-Rechnung erreicht: SEITEN_FUER_FUNDSTELLEN (10),
+    // WOERTER_HOECHSTENS (5000) je Seite und MAX_BELEG_POSITIONEN (50). Die Suche läuft synchron im Serverprozess
+    const seiten: PageText[] = Array.from({ length: 10 }, (_, s) => ({
+      width: 600,
+      height: 800,
+      truncated: false,
+      lines: Array.from({ length: 50 }, (_, z) => ({
+        rotation: 0,
+        words: Array.from({ length: 100 }, (_, w) => ({ text: `Wort${s}x${z}x${w}`, x: w * 5, y: z * 15, width: 4, height: 10 })),
+      })),
+    }));
+    const werte = gesuchteWerte(
+      beleg({
+        supplierName: "Kontor Nord GmbH",
+        supplierUstId: "DE123456789",
+        invoiceNumber: "KN-4711",
+        documentDate: "2025-09-30",
+        serviceFrom: "2025-09-01",
+        serviceTo: "2025-09-30",
+        dueDate: "2025-10-15",
+        positionen: Array.from({ length: 50 }, (_, i) => ({ description: `Leistung ${i}`, betrag: 1000 + i, netto: 900 + i })),
+        saetze: [{ taxRate: 1900, tax: 1234 }],
+        gesamt: 4027,
+      }),
+    );
+    const start = performance.now();
+    fundstellenSuchen(werte, seiten);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });
