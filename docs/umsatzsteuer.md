@@ -396,6 +396,8 @@ Die Sondervorauszahlung selbst ist kein Posten der Voranmeldung (siehe [Buchen](
 
 Nach einem Umzug über den [JSON-Eingang](belegimport.md#zahlungen-journal-und-eür), etwa aus den DATEV-Stapeln der Kanzlei, stehen die Zahlungen an das Finanzamt schon im Journal. Vermerkst du eine solche Voranmeldung, setzt du im Bereich **Außerhalb von Haben abgegeben** den Haken **In der alten Buchhaltung bezahlt (Zahlung im übernommenen Journal)**. Sie wird dann kein offener Posten: keine Aufgabe „nicht bezahlt“, nichts unter den [offenen Posten der Auswertungen](auswertungen.md#offene-posten), auch nicht zum 31.12.
 
+Der Haken gilt je Voranmeldung. Liegt die Zahlung nach dem [Stichtag](umzug.md#stichtag), etwa für Dezember oder das 4. Quartal (mit Dauerfristverlängerung auch für November), steht sie nicht im übernommenen Journal: Diese Voranmeldung vermerkst du ohne Haken und ordnest die Zahlung im Bankabgleich zu.
+
 Der Haken wird mit dem Vermerk festgeschrieben und gehört zum Siegel. Vermerkst du die Berichtigung einer so vermerkten Anmeldung, ist er vorbelegt; ohne Haken, vermerkt oder über ERiC gesendet, ist die Berichtigung ein Posten über die Differenz.
 
 ### Zuordnen im Bankabgleich
