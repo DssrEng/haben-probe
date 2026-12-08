@@ -1112,7 +1112,6 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   const stand = filter.getByRole("group", { name: "Stand" });
   await expect(stand.getByRole("link", { name: "Alle", exact: true })).toHaveAttribute("aria-current", "page");
   await filter.getByLabel("Projekt").fill("Shop");
-  await expect(page).toHaveURL((url) => url.searchParams.get("projekt") === "Shop");
   const abgerechnet = stand.getByRole("link", { name: "Abgerechnet", exact: true });
   const neuerTab = page.context().waitForEvent("page");
   await abgerechnet.click({ modifiers: ["ControlOrMeta"] });
@@ -1121,6 +1120,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
     (url) => url.pathname === "/leistungen" && url.searchParams.get("projekt") === "Shop" && url.searchParams.get("stand") === "abgerechnet",
   );
   await ziel.close();
+  await expect(page).toHaveURL((url) => url.searchParams.get("projekt") === "Shop");
   await expect(filter.getByRole("status")).toHaveText("1 Zeiteintrag");
   await expect(liste).toContainText("Konzept Datenmodell");
   await abgerechnet.click();
