@@ -28,6 +28,7 @@ export const LEGACY_TYPES: Record<string, string> = {
 export const EXACT_SEARCH = { explicitUndefined: true } as const;
 
 export function LegacyVouchers({ year, years, gesamt, rows, search }: { year: number; years: number[]; gesamt: number; rows: Row[]; search: ArchiveSearch }) {
+  const treffer = rows[0]?.treffer ?? 0;
   const direction = search.richtung ?? "alle";
 
   const sumOf = (dir: "einnahme" | "ausgabe", key: "net" | "gross") => rows.filter((r) => r.direction === dir).reduce((s, r) => s + r[key], 0);
@@ -39,7 +40,7 @@ export function LegacyVouchers({ year, years, gesamt, rows, search }: { year: nu
           search={search}
           label="Belege filtern"
           suchfeld="Nummer, Kontakt, Notiz"
-          zaehler={zaehlerText(rows.length, gesamt, ["Beleg", "Belege", "Belegen"])}
+          zaehler={zaehlerText(treffer, gesamt, ["Beleg", "Belege", "Belegen"])}
         >
           <div className="chip-row" role="group" aria-label="Richtung">
             {(["alle", "einnahme", "ausgabe"] as const).map((value) => (
@@ -109,7 +110,7 @@ export function LegacyVouchers({ year, years, gesamt, rows, search }: { year: nu
             {direction === "alle" ? (
               <div className="table-row" style={{ fontWeight: 600 }}>
                 <div>
-                  {rows.length} Belege{rows.length === 1000 ? " (erste 1000)" : ""} · Einnahmen netto {formatEuro(sumOf("einnahme", "net"))} · Ausgaben netto{" "}
+                  {rows.length} Belege{rows.length < treffer ? " (erste 1000)" : ""} · Einnahmen netto {formatEuro(sumOf("einnahme", "net"))} · Ausgaben netto{" "}
                   {formatEuro(sumOf("ausgabe", "net"))}
                 </div>
               </div>
@@ -118,7 +119,7 @@ export function LegacyVouchers({ year, years, gesamt, rows, search }: { year: nu
                 <div />
                 <div />
                 <div>
-                  {rows.length} Belege{rows.length === 1000 ? " (erste 1000)" : ""}
+                  {rows.length} Belege{rows.length < treffer ? " (erste 1000)" : ""}
                 </div>
                 <div className="num">{formatEuro(sumOf(direction, "net"))}</div>
                 <div className="num">{formatEuro(sumOf(direction, "gross"))}</div>
