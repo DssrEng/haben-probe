@@ -876,8 +876,27 @@ test("Beleg am Laptop: Beträge und Summen der Positionen sind neben der Vorscha
           .map((f) => `${(f as HTMLInputElement).value ?? f.textContent}: ${f.scrollWidth} > ${f.clientWidth}`),
       );
   expect(await abgeschnitten(), "Positionen und Summen").toEqual([]);
+  // „davon privat“ neben der Vorschau: Prozentfeld und Entnahme halten 8 px Abstand wie die übrigen Felder der Zeile, die
+  // Entnahme steht in der Spalte des Betrags darüber
+  await positionsKarte(laptop).getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
+  await laptop.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
+  const abstandAnteil = () =>
+    laptop
+      .locator(".position-anteil")
+      .first()
+      .evaluate((zeile) => {
+        const box = (el: Element, sel: string) => el.querySelector(sel)!.getBoundingClientRect();
+        const entnahme = box(zeile, ".anteil-betrag input");
+        const betrag = box(zeile.closest(".sortable-block")!, ".position-row[data-position] > .position-betrag input");
+        return {
+          abstand: Math.round(entnahme.left - box(zeile, ".prozent-feld").right),
+          flucht: Math.round(entnahme.left - betrag.left) + Math.round(entnahme.right - betrag.right),
+        };
+      });
+  expect(await abstandAnteil(), "Prozent und Entnahme").toEqual({ abstand: 8, flucht: 0 });
   await laptop.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("button", { name: "Seitenleiste einklappen" }).click();
   expect(await abgeschnitten(), "Positionen und Summen eingeklappt").toEqual([]);
+  expect(await abstandAnteil(), "Prozent und Entnahme eingeklappt").toEqual({ abstand: 8, flucht: 0 });
   // 1120 px: eingeklappt der Beleg (300 px) links neben dem Formular, ausgeklappt reicht der Platz nicht: Der Beleg
   // öffnet über „Vorschau“ als Überblendung (#1975)
   await laptop.setViewportSize({ width: 1120, height: 800 });

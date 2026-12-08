@@ -1772,7 +1772,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
    die ganze Breite haben (10.000,00 € bleibt mit 16 px Schrift lesbar). Ohne feste Breiten passt die Zeile auch bei 320 px
    und mit den 44 px der Touch-Knöpfe (WCAG 1.4.10) */
 @container (max-width: 460px) {
-  .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 3fr) minmax(0, 1fr) auto; grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag satz satz"; column-gap: 8px; }
+  .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 3fr) minmax(0, 1fr) var(--aktionen-w); grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag satz satz"; column-gap: 8px; }
   .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff kost kost kost" "griff betrag satz satz"; }
   /* auch mit Kostenstelle: Deren Regel für 760 px ist spezifischer und ließe sonst 48 px stehen */
   .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 32px; }
@@ -1793,9 +1793,10 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* Feldname über Prozent und Entnahme wie an den übrigen Feldern */
   /* auch mit Kostenstelle: Deren Regel für 760 px ist spezifischer und stellte Prozent sonst rechtsbündig */
   .anteil-mitte, .mit-kost .anteil-mitte { flex-direction: column; align-items: flex-start; }
-  /* Prozent und sein Name fluchten mit „davon privat“, rechts der Linie */
+  /* Prozent und sein Name fluchten mit „davon privat“, rechts der Linie. Das Feld reicht bis an die Kante von Brutto darüber,
+     die Entnahme steht unter dem Satz: Die Spalte der Aktionen ist dafür fest zwei Knöpfe breit, auch wo nur das Kreuz steht */
   .positionen .position-row.position-anteil > .anteil-mitte { padding: 0 0 0 calc(var(--anteil-einzug) + var(--anteil-linie)); }
-  .prozent-feld { flex: none; width: 96px; }
+  .prozent-feld { flex: none; width: 100%; }
   .anteil-betrag { align-self: end; }
 }
 /* Am Handy mit Touch ist der Griff 44 px breit (--control-h); seine Spalte wächst mit, sonst ragt er ins Feld Kategorie */

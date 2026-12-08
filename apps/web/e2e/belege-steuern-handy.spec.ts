@@ -139,6 +139,26 @@ test("Handy: Positionen als Knöpfe mit Kategorie, Betrag und Privatanteil, Bear
   // Die Symbolknöpfe im Blatt haben 44 px Tippfläche
   for (const name of ["Position 1 entfernen", "Mehr zu Position 1"])
     expect(await hoehe(blatt.getByRole("button", { name, exact: true })), name).toBeGreaterThanOrEqual(44);
+  // „davon privat“: Prozent beginnt mit dem Text „davon privat“ rechts der Linie (#2783) und reicht bis an die Kante von
+  // Brutto, die Entnahme steht so breit wie der Satz darunter; keine Lücke dazwischen
+  const fluchten = await blatt.evaluate((b) => {
+    const rand = (sel: string) => {
+      const r = b.querySelector(sel)!.getBoundingClientRect();
+      return { links: Math.round(r.left), rechts: Math.round(r.right) };
+    };
+    const position = ".position-row[data-position]:not(.position-anteil)";
+    const prozent = rand(".position-anteil .prozent-feld");
+    const entnahme = rand(".position-anteil .anteil-betrag input");
+    const satz = rand(`${position} > .position-satz input`);
+    const text = document.createRange();
+    text.selectNodeContents(b.querySelector(".position-anteil .anteil-name > :first-child")!);
+    return {
+      prozentLinks: prozent.links - Math.round(text.getBoundingClientRect().left),
+      prozentRechts: prozent.rechts - rand(`${position} > .position-betrag input`).rechts,
+      entnahme: [entnahme.links - satz.links, entnahme.rechts - satz.rechts],
+    };
+  });
+  expect(fluchten, "Prozent bis Brutto, Entnahme unter Satz").toEqual({ prozentLinks: 0, prozentRechts: 0, entnahme: [0, 0] });
   // Eine Änderung steht nach „Fertig“ im Knopf, der Fokus geht an ihn zurück
   await beschreibungFeld(handy, 1).fill("Tarif Business L");
   await blattFertig(handy);
