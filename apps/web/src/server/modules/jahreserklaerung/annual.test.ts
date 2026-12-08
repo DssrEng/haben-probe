@@ -774,6 +774,16 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await expect(mein.meinElsterWerte("est", 2025, TODAY)).rejects.toThrow(/Einkunftsart fehlt/);
   });
 
+  it("Gewinn für die Einkommensteuer: im laufenden Jahr noch kein Wert für Mein ELSTER", async () => {
+    const mein = await import("./mein-elster.ts");
+    await sql`update company set einkunftsart = 'selbstaendig', taxpayer = ${JSON.stringify({ a: { idnr: "86095742719", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12" } })}::jsonb`;
+    const laufend = Number(TODAY.slice(0, 4));
+    expect((await annual.annualOverview(laufend, TODAY)).est!.issues.map((i) => i.text)).toContain(
+      "Die Erklärung lässt sich erst nach Ablauf des Jahres übermitteln.",
+    );
+    await expect(mein.meinElsterWerte("est", laufend, TODAY)).rejects.toThrow(/nach Ablauf des Jahres/);
+  });
+
   it("Protokoll einer Übermittlung der Einkommensteuer aus einer früheren Version bleibt abrufbar", async () => {
     await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml, protocol_pdf)
       values ('est', 2024, 'test', true, 0, 'ok', '{}', '', '', '', ${new Uint8Array([0x25, 0x50, 0x44, 0x46])})`;

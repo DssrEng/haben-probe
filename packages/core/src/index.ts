@@ -110,7 +110,6 @@ export * from "./fristen.ts";
 export * from "./pauschalen.ts";
 export * from "./kilometergeld.ts";
 export * from "./laenderpaket.ts";
-export * from "./arbeitnehmer.ts";
 export * from "./girocode.ts";
 export * from "./own-invoice/index.ts";
 export * from "./sepa-text.ts";

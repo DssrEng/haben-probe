@@ -151,15 +151,11 @@ function Erfassen({
         <span className="est-block-title">Zeilenwerte aus dem Übermittlungsprotokoll</span>
         <span className="small muted">{nachtragen ? `${felder.length} Zeilen offen` : "noch nicht erfasst"}</span>
       </summary>
-      {/* Kein eigenes <form>: Bei der Einkommensteuer steht die Aufstellung im Formular der Maske, und ein
-          <form> im <form> ist nach HTML ungültig — der Browser wirft das innere Start-Tag weg, sein </form> schließt
-          das äußere, fieldset, Hinweis und der Fuß mit „Angaben speichern" lägen außerhalb (#1084). Die Eingaben
-          tragen keinen Namen, gehören also auch nicht zu den Angaben, die das umgebende Formular speichert. */}
       <div
         ref={pruefung.form}
         style={{ display: "grid", gap: 8, paddingTop: 12 }}
         onKeyDown={(event) => {
-          // Enter speichert wie in einem eigenen Formular — und löst nicht das Absenden der Einkommensteuer-Maske aus
+          // Enter speichert wie in einem Formular
           if (event.key !== "Enter") return;
           event.preventDefault();
           void absenden();

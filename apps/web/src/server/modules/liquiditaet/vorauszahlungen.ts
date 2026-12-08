@@ -74,7 +74,6 @@ export async function vorauszahlungPosten(k: Kontext): Promise<{ posten: Liquidi
       art: z.art,
       betrag: z.betrag,
       letzteZahlung: z.datum,
-      sicherheit: "erwartet",
       text: `${STEUERARTEN[z.art]}, wie zuletzt gezahlt`,
       quelleId: z.transactionId,
       privat: steuerGruppe(z.art, k.rechtsform) === "privat",

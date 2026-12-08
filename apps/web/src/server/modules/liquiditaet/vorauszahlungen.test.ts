@@ -96,7 +96,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Vorauszahlungen (Postgr
     expect((await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"))).hinweise).toEqual([]);
   }, 30_000);
 
-  it("GbR (SKR03, Ist): Gewerbesteuer fortgeschrieben, keine Einkommensteuer, auch nicht als Prognose (#639)", async () => {
+  it("GbR (SKR03, Ist): Gewerbesteuer fortgeschrieben, keine Einkommensteuer (#639)", async () => {
     // Persönliche Angaben (bei der GbR einer Ansprechperson) ändern nichts: Den Gewinn der GbR stellt das Finanzamt fest
     await firma(sql, { rechtsform: "gbr", kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: PERSON });
     await zahlungen([["17.08.26", 50_000, "gewst", 2026]]);
@@ -108,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Vorauszahlungen (Postgr
     ]);
   }, 30_000);
 
-  it("GmbH (SKR04, Soll): Körperschaft- und Gewerbesteuer fortgeschrieben, nicht privat, ohne Prognose", async () => {
+  it("GmbH (SKR04, Soll): Körperschaft- und Gewerbesteuer fortgeschrieben, nicht privat", async () => {
     await firma(sql, { rechtsform: "gmbh", kontenrahmen: "SKR04", versteuerung: "soll" });
     await zahlungen([
       ["10.09.26", 200_000, "kst", 2026],

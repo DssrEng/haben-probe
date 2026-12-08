@@ -508,8 +508,8 @@ export interface EstGewinn {
 }
 
 /** Was fehlt, damit der Gewinn stimmt und Haben weiß, in welche Anlage er gehört */
-export function estGewinnIssues(company: Company, euer: EuerYear): Issue[] {
-  const issues: Issue[] = [];
+export function estGewinnIssues(company: Company, euer: EuerYear, year: number, today: string): Issue[] {
+  const issues: Issue[] = yearIssues(year, today);
   if (!company.einkunftsart) {
     issues.push({
       tone: "fehler",
@@ -661,7 +661,7 @@ export async function annualOverview(year: number, today: string) {
           einkunftsart: company.einkunftsart,
           taetigkeit: company.taetigkeit,
           gewinn: euer.gewinn,
-          issues: estGewinnIssues(company, euer),
+          issues: estGewinnIssues(company, euer, year, today),
         } satisfies EstGewinn)
       : null,
     history,

@@ -12,19 +12,21 @@ import { AnnualError } from "./fehler.ts";
  * Von der Einkommensteuer nur Anlage S bzw. G mit dem Gewinn (#2739); alles Private füllt man in Mein ELSTER selbst aus.
  */
 export async function meinElsterWerte(form: AnnualForm | "est", year: number, today: string, now = new Date()): Promise<MeinElsterWerte> {
-  if (form === "est") return estWerte(year, now);
+  if (form === "est") return estWerte(year, today, now);
   const checked = await checkAnnual(form, year, today);
   const { xml } = await annualXml(form, year, checked, false, NUR_AUSLESEN);
   return werte(form, year, xml, now);
 }
 
-async function estWerte(year: number, now: Date): Promise<MeinElsterWerte> {
+async function estWerte(year: number, today: string, now: Date): Promise<MeinElsterWerte> {
   const company = await loadCompany();
   if (!isEinzelunternehmen(company.rechtsform)) {
-    throw new AnnualError("Den Gewinn für Anlage S bzw. G gibt es nur im Einzelunternehmen; der Gewinn einer GbR steht in der Feststellung.");
+    throw new AnnualError(
+      "Den Gewinn für Anlage S bzw. G gibt es nur im Einzelunternehmen; in einer GbR steht er in der Feststellung, eine Kapitalgesellschaft erklärt Körperschaftsteuer.",
+    );
   }
   const euer = await euerYear(year);
-  const fehler = estGewinnIssues(company, euer).filter((i) => i.tone === "fehler");
+  const fehler = estGewinnIssues(company, euer, year, today).filter((i) => i.tone === "fehler");
   if (fehler.length > 0 || !company.einkunftsart) throw new AnnualError(fehler.map((i) => i.text).join(" "));
   const xml = estGewinnNutzdaten(year, { einkunftsart: company.einkunftsart, taetigkeit: company.taetigkeit, betrag: euer.gewinn });
   // Mein ELSTER schreibt Anlagen je Person mit Vor- und Nachnamen: „Anlage S (Erika Muster)“

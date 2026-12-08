@@ -105,7 +105,7 @@ export interface TaxpayerPerson {
 
 /**
  * Persönliche Angaben für Postfach, Nachrichten und Bankverbindung beim Finanzamt. Was nur die Einkommensteuererklärung
- * brauchte (Religion, Beruf, Ehegatte, Veranlagung, Heiratsdatum), hat die Migration 0450 gelöscht (#2739).
+ * brauchte (Religion, Beruf, Ehegatte, Veranlagung, Heiratsdatum), hat die Migration 0451 gelöscht (#2739).
  */
 export interface TaxpayerData {
   a?: TaxpayerPerson;
@@ -205,7 +205,7 @@ export const company = pgTable(
      * bisherigen Version weiterlaufen kann; sie entfällt mit modules/umstellung.
      */
     journalAb: integer("journal_ab"),
-    /** Persönliche Angaben für ELSTER (Bankverbindung, Einkommensteuer): Person A, ggf. Ehegatte B */
+    /** Persönliche Angaben für ELSTER (Postfach, Bankverbindung): Person A */
     taxpayer: jsonb("taxpayer").$type<TaxpayerData>().notNull().default({}),
     /** Vorgabe für den Privatanteil in Prozent je Belegkategorie, z. B. { telefon: 20 } */
     privateShares: jsonb("private_shares").$type<Record<string, Prozent>>().notNull().default({}),
