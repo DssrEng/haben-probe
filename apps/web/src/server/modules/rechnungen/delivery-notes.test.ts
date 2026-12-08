@@ -338,6 +338,25 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     await expect(notes.deleteDeliveryNoteDraft(actor, crypto.randomUUID())).rejects.not.toBeInstanceOf(notes.DeliveryNoteLockedError);
   });
 
+  it("übernimmt Lieferanschrift, Hinweis und Positionstext in die Korrektur", async () => {
+    const confirmation = await bestaetigung();
+    const address = { name: "Baustelle Nord", strasse: "Feldweg 1", plz: "24103", ort: "Kiel", land: "DE" };
+    const original = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", {
+      deliveryDate: "2026-10-07",
+      deliveryAddress: address,
+      note: "Bitte am Tor abgeben",
+      lines: [{ position: 2, quantity: 1_000, detail: "S/N 4711" }],
+    });
+    await notes.finalizeDeliveryNote(actor, original.id);
+    const correction = await changes.correctDeliveryNote(actor, original.id, "2026-10-08");
+    const draft = (await notes.getDeliveryNote(correction.id))!;
+    expect(draft).toMatchObject({ deliveryDate: "2026-10-07", deliveryAddress: address, note: "Bitte am Tor abgeben" });
+    expect(draft.lines.map((line) => [line.position, line.quantity, line.addedDetail])).toEqual([
+      [1, 0, ""],
+      [2, 1_000, "S/N 4711"],
+    ]);
+  });
+
   it("Storno: der Lieferschein bleibt, seine Mengen zählen wieder als offen", async () => {
     const { confirmation } = await ausAngebot();
     const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
