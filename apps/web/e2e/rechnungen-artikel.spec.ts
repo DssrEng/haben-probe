@@ -65,7 +65,14 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   await page.reload();
   await expect(filter.getByRole("searchbox")).toHaveValue("B-01");
   await expect(filter.getByRole("status")).toContainText("0 von");
-  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  const ruecksetzen = page.getByRole("link", { name: "Filter zurücksetzen" });
+  const neuerTab = page.context().waitForEvent("page");
+  await ruecksetzen.click({ modifiers: ["ControlOrMeta"] });
+  const ziel = await neuerTab;
+  await expect(ziel).toHaveURL(/\/artikel$/);
+  await ziel.close();
+  await expect(filter.getByRole("searchbox")).toHaveValue("B-01");
+  await ruecksetzen.click();
   await expect(page.getByRole("region", { name: "Artikelliste" })).toContainText("Beratung Softwarearchitektur");
 
   // Im Editor ersetzt der Artikel die leere erste Zeile; gespeichert wird nichts
