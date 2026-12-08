@@ -324,7 +324,10 @@ test("Textbausteine: Löschen fragt nach, Abbrechen behält den Baustein, Lösch
 
   // Archiviert steht er schon nicht mehr zur Auswahl: kein Rat zum Archivieren, löschen geht trotzdem
   await liste.getByRole("button", { name: "Probetext zum Löschen archivieren" }).click();
-  await liste.getByRole("button", { name: /^Archiviert/ }).click();
+  await page.getByRole("search", { name: "Textbausteine filtern" }).getByRole("link", { name: "Archiviert" }).click();
+  await expect(page).toHaveURL(/archiv=true/);
+  await page.reload();
+
   await liste.getByRole("button", { name: "Probetext zum Löschen löschen" }).click();
   await expect(dialog).toContainText("lässt sich danach nicht wiederherstellen");
   await expect(dialog).not.toContainText("archiviere ihn stattdessen");
@@ -332,7 +335,7 @@ test("Textbausteine: Löschen fragt nach, Abbrechen behält den Baustein, Lösch
   await expect(page.getByText("Textbaustein gelöscht.")).toBeVisible();
   await expect(liste).not.toContainText("Probetext zum Löschen");
   // Auch nicht wieder unter den aktiven
-  await liste.getByRole("button", { name: /^Aktiv/ }).click();
+  await page.getByRole("search", { name: "Textbausteine filtern" }).getByRole("link", { name: "Aktiv" }).click();
   await expect(liste).not.toContainText("Probetext zum Löschen");
 });
 
