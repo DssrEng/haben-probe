@@ -89,7 +89,7 @@ function DocumentPage() {
       <PreviewLayout preview={preview} file label="Beleg" caption={doc.filename} sheet={<BelegVorschau beleg={doc} />}>
         <div className="stack">
           {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}
-          {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} />}
+          {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} documentId={doc.id} fints={data.fintsUeberweisung} />}
           {/* key: nach dem Auslesen oder Speichern mit den neuen Werten aufsetzen, mit Millisekunden auch in derselben Sekunde (#1824).
               Kopf und Beleg bleiben stehen, sonst lüde das PDF bei jedem Speichern neu */}
           <DocumentForm key={doc.updatedAt.toISOString()} data={data} inhaber={inhaber} api={api} onDirtyChange={setDirty} onBusyChange={setBusy} />

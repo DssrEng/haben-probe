@@ -3,9 +3,19 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { formatDate } from "../../../lib/format.ts";
+import { BelegFintsUeberweisung } from "./-beleg-fints-ueberweisung.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 type Girocode = NonNullable<Detail["girocode"]>;
+
+/** Was in die Überweisung über FinTS geht: dieselben Angaben wie im GiroCode */
+const angaben = (code: Girocode, variante: Girocode["varianten"][number]) => ({
+  name: code.name,
+  iban: code.iban ?? "",
+  amount: variante.amount,
+  remittance: variante.remittance,
+  skonto: variante.skonto !== null,
+});
 
 /** IBAN in Vierergruppen, wie unter Überweisungen */
 const groupedIban = (iban: string) => iban.replace(/(.{4})/g, "$1 ").trim();
@@ -13,8 +23,19 @@ const groupedIban = (iban: string) => iban.replace(/(.{4})/g, "$1 ").trim();
 /**
  * „Zum Überweisen“ an einem offenen Beleg (#1967): GiroCode für die Banking-App mit denselben Angaben wie die SEPA-Datei,
  * läuft ein Skonto, wahlweise abzüglich Skonto. Kann Haben nicht überweisen, steht dort der Grund statt eines Codes.
+ * Ist ein Konto über FinTS verbunden, das Überweisungen erlaubt, geht es darunter auch direkt über die Bank (#2722).
  */
-export function BelegGirocode({ code, contactId }: { code: Girocode; contactId: string | null }) {
+export function BelegGirocode({
+  code,
+  contactId,
+  documentId,
+  fints,
+}: {
+  code: Girocode;
+  contactId: string | null;
+  documentId: string;
+  fints: Detail["fintsUeberweisung"];
+}) {
   const [offen, setOffen] = useState(false);
   const [mitSkonto, setMitSkonto] = useState(false);
   const variante = (mitSkonto && code.varianten[1]) || code.varianten[0];
@@ -30,6 +51,8 @@ export function BelegGirocode({ code, contactId }: { code: Girocode; contactId: 
     >
       {variante ? (
         <div className="stack">
+          {/* Läuft schon eine Überweisung oder ist sie ausgeführt, steht das vor dem GiroCode: sonst zahlt man leicht doppelt */}
+          {fints?.sperre && <BelegFintsUeberweisung documentId={documentId} fints={fints} angaben={angaben(code, variante)} />}
           {code.varianten.length > 1 && <SkontoWahl code={code} mitSkonto={mitSkonto} onChange={setMitSkonto} />}
           <div className="girocode-bild">
             <img
@@ -53,6 +76,7 @@ export function BelegGirocode({ code, contactId }: { code: Girocode; contactId: 
             Mit der Banking-App scannen und dort freigeben. Haben bucht dabei nichts: Bezahlt ist der Beleg, sobald der <Link to="/bank">Bankabgleich</Link> die
             Abbuchung zuordnet.
           </p>
+          {fints && !fints.sperre && <BelegFintsUeberweisung documentId={documentId} fints={fints} angaben={angaben(code, variante)} />}
         </div>
       ) : (
         <p style={{ margin: 0 }}>

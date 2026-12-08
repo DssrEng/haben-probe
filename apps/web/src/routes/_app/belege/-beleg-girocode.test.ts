@@ -5,10 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, params }: { children: ReactNode; to: string; params?: { id: string } }) =>
     createElement("a", { href: params ? to.replace("$id", params.id) : to }, children),
+  useRouter: () => ({ invalidate: async () => undefined }),
 }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => undefined, createServerFn: () => ({}) }));
+vi.mock("../../../server/functions/fints.ts", () => ({ startFintsTransfer: {}, releaseFintsTransfer: {}, continueFints: {}, cancelFints: {} }));
 import { BelegGirocode } from "./-beleg-girocode.tsx";
 
 type Code = Parameters<typeof BelegGirocode>[0]["code"];
+type Fints = Parameters<typeof BelegGirocode>[0]["fints"];
 
 const svg = (n: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}"><path d="M0 0h1v1h-1z"/></svg>`;
 const ohne = { amount: 21_563, remittance: "RE-2026/0815", svg: svg(1), skonto: null };
@@ -27,7 +31,9 @@ const code = (varianten: Code["varianten"], extra: Partial<Code> = {}): Code => 
   varianten,
   ...extra,
 });
-const render = (c: Code, contactId: string | null = null) => renderToStaticMarkup(createElement(BelegGirocode, { code: c, contactId }));
+const render = (c: Code, contactId: string | null = null, fints: Fints = null) =>
+  renderToStaticMarkup(createElement(BelegGirocode, { code: c, contactId, documentId: "d-1", fints }));
+const konto = { bankAccountId: "k-1", name: "Girokonto …2051", iban: "DE02120300000000202051" };
 
 describe("Zum Überweisen am Beleg (#1967)", () => {
   it("zeigt den Code über den offenen Betrag mit den Angaben zum Gegenlesen", () => {
@@ -62,5 +68,22 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     const entscheiden = code([], { iban: null, problem: "Die E-Rechnung nennt eine andere IBAN als der Kontakt: am Beleg entscheiden, welche gilt" });
     expect(render(entscheiden, "c-1")).not.toContain("Zum Kontakt");
     expect(render(code([], { iban: null, problem: "Rechnung in USD: SEPA überweist nur Euro" }), "c-1")).not.toContain("Zum Kontakt");
+  });
+
+  it("über FinTS (#2722): Knopf nur mit Konto, dessen Bank Überweisungen anbietet; nach einer unklaren Überweisung der Hinweis statt des Knopfs", () => {
+    expect(render(code([ohne]))).not.toContain("Über die Bank überweisen");
+    const frei = render(code([ohne]), null, { konten: [konto], sperre: null });
+    expect(frei).toContain("Über die Bank überweisen");
+    // Mit einem Konto keine Auswahl
+    expect(frei).not.toContain("Von Konto");
+    expect(render(code([ohne]), null, { konten: [konto, { ...konto, bankAccountId: "k-2", name: "Tagesgeld" }], sperre: null })).toContain("Von Konto");
+
+    const gesperrt = render(code([ohne]), null, {
+      konten: [konto],
+      sperre: { status: "unklar", am: new Date("2026-12-08T10:15:00Z"), amount: 21_563, meldung: "Antwort verloren." },
+    });
+    expect(gesperrt).not.toContain("Über die Bank überweisen");
+    expect(gesperrt).toMatch(/Ob die Bank die Überweisung über 215,63\s€ vom .* ausgeführt hat, ist unklar\. Antwort verloren\. Sieh im Online-Banking nach/);
+    expect(gesperrt).toContain("Wieder zum Überweisen freigeben");
   });
 });
