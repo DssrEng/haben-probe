@@ -313,6 +313,9 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(feldHinweis).toHaveCount(0);
     // Die Meldung beim Verlassen wird angesagt, nicht erst beim Zurückkehren ins Feld
     await expect(karte.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    // Auch mit der Meldung am Feld barrierefrei (#2623)
+    const mitMeldung = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+    expect(mitMeldung.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     // Beim Korrigieren sagt der Screenreader nichts mitten ins Tippen, erst das nächste Verlassen wieder
     await privat.fill("81,6339x");
     await expect(karte.getByText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.")).toBeVisible();
@@ -348,14 +351,14 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await warteAufHydrierung(page);
     await expect(privatBetrag).toHaveValue("15,00");
     await expect(privat).toHaveValue("42,87");
-    // Barrierefrei mit der geladenen Privatanteil-Zeile: hell und dunkel, am Desktop und am Handy (#2623).
-    // Die axe-Prüfungen der Datei deckten diesen Zustand vorher nicht ab.
+    // Barrierefrei mit der geladenen Privatanteil-Zeile und ihrem Hinweis „Gilt als Betrag“: hell und dunkel, am Desktop und am Handy (#2623)
     const breiteVorher = page.viewportSize();
     for (const modus of ["hell", "dunkel"] as const) {
       await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
       await page.reload();
       await warteAufHydrierung(page);
       await expect(privat).toHaveValue("42,87");
+      await expect(karte.getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
       for (const width of [1280, 375]) {
         await page.setViewportSize({ width, height: 900 });
         const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
