@@ -57,7 +57,14 @@ export function LeistungsFilter({
               {label}
             </button>
           ) : (
-            <Link key={label} to="/leistungen" search={{ ...search, stand }} activeOptions={{ exact: true }} className="chip" resetScroll={false}>
+            <Link
+              key={label}
+              to="/leistungen"
+              search={{ ...search, projekt: projekt || undefined, taetigkeit: taetigkeit || undefined, stand }}
+              activeOptions={{ exact: true }}
+              className="chip"
+              resetScroll={false}
+            >
               {label}
             </Link>
           ),
