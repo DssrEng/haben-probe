@@ -351,23 +351,13 @@ Den Privatanteil gibt es im Einzelunternehmen und in der GbR; bei einer GmbH ode
 
 Der Satz hat bis zu zwei Nachkommastellen, etwa 81,63. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Mehr Stellen rundet Haben nicht selbst: Das Feld meldet beim Verlassen das Ergebnis, etwa „Betrieblich 18,37 %, privat 81,63 %“, und lässt die Eingabe stehen. Gespeichert wird der Beleg erst, wenn der Satz höchstens zwei Nachkommastellen hat.
 
-Gespeichert wird der Betrag, nicht der Satz. Ein Satz mit Nachkommastellen öffnet deshalb danach als Betrag:
+Gespeichert wird der Betrag, nicht der Satz. Ein eingetippter Satz mit Nachkommastellen öffnet deshalb danach als Betrag:
 
 - Das Prozentfeld zeigt den Satz, den der Betrag ergibt, mit dem Hinweis „Gilt als Betrag“.
 - Bis etwa 100 € kann er in der letzten Stelle abweichen, etwa 81,62 statt 81,63 bei 34,99 €. Die Beträge bleiben dieselben.
 - Ergibt ein ganzer Prozentsatz dieselben Beträge, öffnet die Zeile mit ihm, etwa 82 % bei 1,00 €.
 
 Ganz privat wählst du stattdessen die Kategorie **Privatentnahme**.
-
-### Nach Fläche
-
-Arbeitest du in der eigenen Wohnung, teilt sich die Miete nach der Fläche. Bei der Kategorie **Miete für Geschäftsräume** steht dafür im Menü **⋯** der Punkt **Privatanteil nach Fläche**. Statt des Satzes trägst du zwei Flächen in qm ein, etwa 14,77 von 80,42 qm betrieblich. Darunter steht die Rechnung:
-
-```
-= 18,3661 % betrieblich, aufgerundet auf 18,37 %, privat 81,63 %
-```
-
-Der betriebliche Anteil wird auf zwei Nachkommastellen aufgerundet, privat ist der Rest. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Die Entnahme rechnet Haben daraus wie bei einem Satz und zeigt sie nur an. Gespeichert werden beide Flächen, wieder geöffnet steht die Zeile mit ihnen da. **Position hinzufügen** übernimmt die Flächen der vorigen Position. Das Kreuz entfernt die Zeile.
 
 Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine Entnahme:
 
@@ -380,6 +370,16 @@ Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine 
 [Ohne Vorsteuerabzug](#ohne-vorsteuerabzug) wird der betriebliche Teil samt Steuer Ausgabe, im Beispiel 38,08 €. Gerundet werden Brutto- und Steueranteil je kaufmännisch: 40 % von 34,99 € mit 5,59 € Steuer sind 14,00 € Entnahme mit 2,24 € Steuer; abziehbar bleiben 3,35 €.
 
 Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatanteile) ein (Telefon, Internet). Wählst du eine solche Kategorie, schlägt Haben den Anteil unter der Position vor: **Privatanteil 40 %** legt die Zeile an, **Nur betrieblich** blendet den Vorschlag aus. Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen gilt die [Listenpreismethode](anlagen.md#private-nutzung-von-firmenwagen).
+
+### Nach Fläche
+
+Arbeitest du in der eigenen Wohnung, teilt sich die Miete nach der Fläche. Bei der Kategorie **Miete für Geschäftsräume** steht dafür im Menü **⋯** der Punkt **Privatanteil nach Fläche**. Statt des Satzes trägst du zwei Flächen in qm ein, etwa 14,77 von 80,42 qm betrieblich. Darunter steht die Rechnung:
+
+```
+= 18,3661 % betrieblich, aufgerundet auf 18,37 %, privat 81,63 %
+```
+
+Der betriebliche Anteil wird auf zwei Nachkommastellen aufgerundet, privat ist der Rest. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Die Entnahme rechnet Haben daraus wie bei einem Satz und zeigt sie nur an. Gespeichert werden beide Flächen, wieder geöffnet steht die Zeile mit ihnen da. **Position hinzufügen** übernimmt die Flächen der vorigen Position. Das Kreuz entfernt die Zeile.
 
 ## Buchen
 

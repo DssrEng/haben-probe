@@ -59,6 +59,7 @@ export function flaechenRechnung(f: { business: number; total: number }): string
 type Zeile = {
   category: string | null;
   net: Cents;
+  tax?: Cents | null;
   originalNet?: Cents | null;
   parentId?: number | null;
   allocation?: Allocation | null;
@@ -66,9 +67,9 @@ type Zeile = {
 
 /**
  * Was gegen die Flächen der Positionen spricht: eine Fläche nur an einer Entnahme mit Verweis unter einer Kategorie für
- * Räume, und ihr Netto muss zum Satz passen. Netto, weil der Server die Steuer eines Satzes neu verteilt; B2 rundet Brutto
- * und Steuer getrennt, das Netto weicht deshalb um höchstens einen Cent vom genauen Anteil ab. In Fremdwährung zählt das
- * Netto laut Beleg (`originalNet`). `parentId` ist der Platz (ab 1) der Ausgangsposition.
+ * Räume, und Netto und Steuer müssen zum Satz passen. B2 rundet Brutto und Steuer getrennt, beide weichen deshalb um
+ * höchstens einen Cent vom genauen Anteil ab. In Fremdwährung zählt das Netto laut Beleg (`originalNet`); ihre Steuer
+ * steht erst mit dem Kurs fest und verteilt der Server. `parentId` ist der Platz (ab 1) der Ausgangsposition.
  */
 export function flaecheIssues(positionen: readonly Zeile[]): string[] {
   const issues: string[] = [];
@@ -86,8 +87,11 @@ export function flaecheIssues(positionen: readonly Zeile[]): string[] {
     }
     const netto = (z: Zeile) => z.originalNet ?? z.net;
     const { privat } = flaechenSatz(p.allocation);
-    const genau = ((netto(ausgang) + netto(p)) * Math.round(privat * 100)) / 10_000;
-    if (Math.abs(netto(p) - genau) > 1) issues.push(`${name}: Der Privatanteil passt nicht zur Fläche, laut Fläche sind ${prozentText(privat)} % privat`);
+    const daneben = (teil: Cents, ganz: Cents, cent: number) => Math.abs(teil - (ganz * Math.round(privat * 100)) / 10_000) > cent;
+    // Teilen sich mehrere Positionen einen Satz, verteilt der Server die Steuer neu: ein Cent mehr Spiel
+    const steuer = p.originalNet == null && p.tax != null ? p.tax : null;
+    if (daneben(netto(p), netto(ausgang) + netto(p), 1) || (steuer !== null && daneben(steuer, (ausgang.tax ?? 0) + steuer, 2)))
+      issues.push(`${name}: Der Privatanteil passt nicht zur Fläche, laut Fläche sind ${prozentText(privat)} % privat`);
   });
   return issues;
 }

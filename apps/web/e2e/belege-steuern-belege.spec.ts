@@ -382,8 +382,8 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeich
   await bruttoFeld(page).fill("1.150,00");
   await menue.click();
   await nachFlaeche.click();
-  const betrieblich = karte.getByLabel("Betriebliche Fläche Position 1 in qm", { exact: true });
-  const ganze = karte.getByLabel("Ganze Fläche Position 1 in qm", { exact: true });
+  const betrieblich = karte.getByLabel("Betriebliche Fläche Position 1 in Quadratmetern", { exact: true });
+  const ganze = karte.getByLabel("Ganze Fläche Position 1 in Quadratmetern", { exact: true });
   await expect(betrieblich).toBeFocused();
   await expect(betrieblich).toHaveAttribute("inputmode", "decimal");
   await betrieblich.fill("14,77");
@@ -391,7 +391,7 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeich
   // Betrieblich aufgerundet, privat der Rest, die Entnahme nach B2 vom Brutto
   const rechnung = karte.getByText("= 18,3661 % betrieblich, aufgerundet auf 18,37 %, privat 81,63 %", { exact: true });
   await expect(rechnung).toBeVisible();
-  await expect(karte.getByLabel("Entnahme Position 1 brutto", { exact: true })).toHaveText(/938,75\s€/);
+  await expect(karte.locator(".flaeche-entnahme > .num")).toHaveText(/^Entnahme Position 1 brutto 938,75\s€$/);
   // Nur eine Zeile je Position: beide Punkte gesperrt mit Grund
   await menue.click();
   await expect(nachFlaeche).toBeDisabled();
@@ -402,7 +402,7 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeich
   await ganze.fill("14,77");
   await expect(karte.getByRole("alert")).toHaveCount(0);
   await ganze.press("Tab");
-  await expect(karte.getByRole("alert")).toHaveText("Die betriebliche Fläche muss kleiner sein als die ganze.");
+  await expect(karte.getByRole("alert")).toHaveText("Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile.");
   await expect(ganze).toHaveAttribute("aria-invalid", "true");
   await ganze.fill("80,42");
   await expect(karte.getByRole("alert")).toHaveCount(0);

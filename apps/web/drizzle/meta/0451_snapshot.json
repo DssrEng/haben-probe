@@ -1,5 +1,5 @@
 {
-  "id": "13dc6da0-0a73-458c-8ae7-4bb49e44430b",
+  "id": "cd7fcdb0-1a4c-455f-b6ac-242e410db101",
   "prevId": "62cfb49a-e0a9-4cfb-837b-9172b0e16d21",
   "version": "7",
   "dialect": "postgresql",
@@ -7417,7 +7417,7 @@
         },
         "document_splits_allocation_entnahme": {
           "name": "document_splits_allocation_entnahme",
-          "value": "\"document_splits\".\"allocation\" is null or (\"document_splits\".\"category\" is not distinct from 'privatentnahme' and \"document_splits\".\"allocation\" ->> 'kind' in ('area'))"
+          "value": "\"document_splits\".\"allocation\" is null or coalesce(\"document_splits\".\"category\" = 'privatentnahme' and \"document_splits\".\"allocation\" ->> 'kind' = 'area' and jsonb_typeof(\"document_splits\".\"allocation\" -> 'business') = 'number' and jsonb_typeof(\"document_splits\".\"allocation\" -> 'total') = 'number', false)"
         }
       },
       "isRLSEnabled": false

@@ -1,9 +1,9 @@
-import { flaecheMoeglich, flaechenRechnung, formatDecimal, formatEuro } from "@haben/core";
+import { flaecheMoeglich, flaechenRechnung } from "@haben/core";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
-import { privatErlaubt } from "./-beleg-davon-privat.tsx";
+import { mitWaehrung, privatErlaubt } from "./-beleg-davon-privat.tsx";
 import { flaecheAendern, flaecheLesen, flaecheFehler, LEERE_FLAECHE, type FlaecheText } from "./-beleg-flaeche.ts";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
 import { anteilFehler, anteilVon, entnahme, neuerAnteil, nettoSteuer, positionVon } from "./-beleg-privatanteil.ts";
@@ -28,7 +28,7 @@ export function flaechePunkt(f: DocumentFormState, data: Detail, p: PositionStat
     label: "Privatanteil nach Fläche",
     icon: "wallet",
     disabled: Boolean(anteil?.flaeche),
-    hinweis: anteil?.flaeche ? "Steht schon als Zeile darunter" : undefined,
+    hinweis: anteil?.flaeche ? "Steht schon als Zeile darunter" : anteil ? "Ersetzt den Privatanteil darunter" : undefined,
     onSelect: () => {
       const key = anteil?.key ?? nextPositionKey();
       const zeile = { ...neuerAnteil(p.key, key, "", p.taxRate), flaeche: LEERE_FLAECHE };
@@ -45,19 +45,21 @@ export function flaechePunkt(f: DocumentFormState, data: Detail, p: PositionStat
   };
 }
 
-/** Betrag mit Währung; in Fremdwährung mit dem Code */
-const mitWaehrung = (f: DocumentFormState, cents: number) => (f.foreign ? `${formatDecimal(cents)} ${f.currencyCode}` : formatEuro(cents));
-
 /** Die Rechnung mit dem aufgerundeten Satz hervorgehoben, wie im Entwurf zu #2721 */
-function Rechnung({ flaeche }: { flaeche: FlaecheText }) {
+function Rechnung({ id, flaeche }: { id: string; flaeche: FlaecheText }) {
   const gelesen = flaecheFehler(flaeche) ? null : flaecheLesen(flaeche);
   if (!gelesen) return null;
   const text = flaechenRechnung(gelesen);
   const teil = /aufgerundet auf [\d.,]+ %/.exec(text)?.[0];
-  if (!teil) return <span className="flaeche-rechnung small muted">{text}</span>;
+  if (!teil)
+    return (
+      <span id={id} className="flaeche-rechnung small muted">
+        {text}
+      </span>
+    );
   const [vor, nach] = text.split(teil);
   return (
-    <span className="flaeche-rechnung small muted">
+    <span id={id} className="flaeche-rechnung small muted">
       {vor}
       <strong>{teil}</strong>
       {nach}
@@ -78,77 +80,94 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
   const id = `position-privat-${p.key}`;
   const gesamtId = `position-privat-gesamt-${p.key}`;
   const ausgefuellt = flaeche.business.trim() !== "" && flaeche.total.trim() !== "";
-  const fehler = error(id) ?? (verlassen && ausgefuellt && position.net !== null ? anteilFehler(position, p, basis) : null);
+  const fehlerBeimVerlassen = verlassen && ausgefuellt && position.net !== null ? anteilFehler(position, p, basis) : null;
+  const fehler = error(id) ?? fehlerBeimVerlassen;
   const privat = fehler ? null : entnahme(position, p, basis);
   const gesamt = nettoSteuer(position, basis);
   const brutto = basis === "brutto";
   const entnahmeBetrag = privat && (brutto ? privat.net + privat.tax : privat.net);
   const restBetrag = privat && gesamt && (brutto ? gesamt.net + gesamt.tax - privat.net - privat.tax : gesamt.net - privat.net);
   const aendern = (teil: Partial<FlaecheText>) => updatePosition(p.key, flaecheAendern({ ...flaeche, ...teil }));
+  const leer = flaeche.business.trim() === "" && flaeche.total.trim() === "";
+  const hinweisId = `${id}-hinweis`;
+  const rechnungId = `${id}-rechnung`;
+  const beschrieben = fehler ? `${id}-fehler` : leer ? hinweisId : flaecheFehler(flaeche) ? undefined : rechnungId;
   const feld = (feldId: string, wert: string, label: string, teil: keyof FlaecheText) => (
-    <input
-      id={feldId}
-      className="zeilen-feld num"
-      inputMode="decimal"
-      autoComplete="off"
-      aria-label={label}
-      value={wert}
-      readOnly={readOnly}
-      aria-invalid={fehler ? true : undefined}
-      aria-describedby={fehler ? `${id}-fehler` : undefined}
-      onChange={(e) => {
-        // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
-        if (!fehler) setVerlassen(false);
-        aendern({ [teil]: e.target.value });
-      }}
-      onFocus={() => setImFeld(true)}
-      onBlur={() => {
-        setImFeld(false);
-        setVerlassen(true);
-      }}
-    />
+    <span className="einheit-feld">
+      <input
+        id={feldId}
+        className="zeilen-feld num"
+        inputMode="decimal"
+        autoComplete="off"
+        aria-label={label}
+        value={wert}
+        readOnly={readOnly}
+        aria-invalid={fehler ? true : undefined}
+        aria-describedby={beschrieben}
+        onChange={(e) => {
+          // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
+          if (!fehler) setVerlassen(false);
+          aendern({ [teil]: e.target.value });
+        }}
+        onFocus={() => setImFeld(true)}
+        onBlur={() => {
+          setImFeld(false);
+          setVerlassen(true);
+        }}
+      />
+      <span aria-hidden="true">qm</span>
+    </span>
   );
   return (
-    <>
-      <div className="position-row position-anteil position-flaeche" data-position={p.key}>
-        <div className="position-griff" />
-        <div className="position-kategorie anteil-name">
-          <span>davon privat nach Fläche</span>
-          {restBetrag !== null && <span className="small muted">betrieblich {mitWaehrung(f, restBetrag)}</span>}
-        </div>
-        <div className="position-text flaeche-mitte">
-          <span className="flaeche-felder">
-            {feld(id, flaeche.business, `Betriebliche Fläche Position ${nummer} in qm`, "business")}
-            <span aria-hidden="true">von</span>
-            {feld(gesamtId, flaeche.total, `Ganze Fläche Position ${nummer} in qm`, "total")}
-            <span aria-hidden="true">qm betrieblich</span>
-          </span>
-          <Rechnung flaeche={flaeche} />
-        </div>
-        <div className="position-betrag flaeche-entnahme">
-          <span className="num" aria-label={`Entnahme Position ${nummer} ${brutto ? "brutto" : "netto"}`}>
-            {entnahmeBetrag !== null ? mitWaehrung(f, entnahmeBetrag) : "–"}
-          </span>
-          <span className="small muted" aria-hidden="true">
-            Entnahme
-          </span>
-        </div>
-        <div className="position-satz small muted">wie oben</div>
-        <div className="position-aktionen">
-          {!readOnly && (
-            <button type="button" className="btn btn-ghost btn-icon" aria-label={`Privatanteil nach Fläche Position ${nummer} entfernen`} onClick={entfernen}>
-              <Icon name="close" size={16} />
-            </button>
-          )}
-        </div>
+    <div className="position-row position-anteil position-flaeche" data-position={p.key}>
+      <div className="position-griff" />
+      <div className="position-kategorie anteil-name">
+        <span>davon privat nach Fläche</span>
+        {restBetrag !== null && <span className="small muted">betrieblich {mitWaehrung(f, restBetrag)}</span>}
       </div>
-      {fehler && (
-        <div className="position-meldungen">
-          <span key={imFeld ? "im-feld" : "verlassen"} id={`${id}-fehler`} className="field-error" role={imFeld ? undefined : "alert"}>
+      <div className="position-text flaeche-mitte">
+        <span className="flaeche-felder">
+          {feld(id, flaeche.business, `Betriebliche Fläche Position ${nummer} in Quadratmetern`, "business")}
+          <span aria-hidden="true">von</span>
+          {feld(gesamtId, flaeche.total, `Ganze Fläche Position ${nummer} in Quadratmetern`, "total")}
+          <span aria-hidden="true">betrieblich</span>
+        </span>
+      </div>
+      <div className="flaeche-unten">
+        {fehler ? (
+          <span
+            key={imFeld ? "im-feld" : "verlassen"}
+            id={`${id}-fehler`}
+            className="field-error"
+            role={fehler === fehlerBeimVerlassen && !imFeld ? "alert" : undefined}
+          >
             {fehler}
           </span>
-        </div>
-      )}
-    </>
+        ) : leer ? (
+          <span id={hinweisId} className="small muted">
+            Arbeitszimmer und ganze Wohnung in qm, etwa 14,77 von 80,42.
+          </span>
+        ) : (
+          <Rechnung id={rechnungId} flaeche={flaeche} />
+        )}
+      </div>
+      <div className="position-betrag flaeche-entnahme">
+        <span className="num">
+          <span className="visually-hidden">{`Entnahme Position ${nummer} ${brutto ? "brutto" : "netto"} `}</span>
+          {entnahmeBetrag !== null ? mitWaehrung(f, entnahmeBetrag) : "–"}
+        </span>
+        <span className="small muted" aria-hidden="true">
+          Entnahme {brutto ? "brutto" : "netto"}
+        </span>
+      </div>
+      <div className="position-satz small muted">wie oben</div>
+      <div className="position-aktionen">
+        {!readOnly && (
+          <button type="button" className="btn btn-ghost btn-icon" aria-label={`Privatanteil nach Fläche Position ${nummer} entfernen`} onClick={entfernen}>
+            <Icon name="close" size={16} />
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

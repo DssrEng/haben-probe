@@ -104,6 +104,28 @@ describe("flaecheIssues (#2721)", () => {
       { ...entnahme, net: 0, originalNet: 93_875 },
     ];
     expect(flaecheIssues(fremd)).toEqual([]);
+    // Ohne Kurs ist das Euro-Netto 0; die Prüfung muss trotzdem das Netto laut Beleg nehmen
+    expect(
+      flaecheIssues([
+        { ...miete, net: 0, originalNet: 31_125 },
+        { ...entnahme, net: 0, originalNet: 83_875 },
+      ]),
+    ).toEqual(["Position 2: Der Privatanteil passt nicht zur Fläche, laut Fläche sind 81,63 % privat"]);
+  });
+
+  it("prüft in Euro auch die Steuer der Entnahme", () => {
+    // 1.000,00 € netto zu 19 %, 40 von 80 qm: 50 % privat, 95,00 € Steuer an der Entnahme
+    const halb = flaeche(40, 80);
+    const zeilen = (steuerMiete: number, steuerEntnahme: number) => [
+      { ...miete, taxRate: 1900, net: 50_000, tax: steuerMiete },
+      { ...entnahme, taxRate: 1900, net: 50_000, tax: steuerEntnahme, allocation: halb },
+    ];
+    expect(flaecheIssues(zeilen(9_500, 9_500))).toEqual([]);
+    // Verteilt der Server die Steuer eines Satzes über mehrere Positionen, darf sie zwei Cent wandern
+    expect(flaecheIssues(zeilen(9_502, 9_498))).toEqual([]);
+    expect(flaecheIssues(zeilen(9_503, 9_497))).toEqual(["Position 2: Der Privatanteil passt nicht zur Fläche, laut Fläche sind 50 % privat"]);
+    // Volle Vorsteuer bei halb privater Fläche
+    expect(flaecheIssues(zeilen(19_000, 0))).toEqual(["Position 2: Der Privatanteil passt nicht zur Fläche, laut Fläche sind 50 % privat"]);
   });
 
   it("nur an einem Privatanteil mit Verweis", () => {

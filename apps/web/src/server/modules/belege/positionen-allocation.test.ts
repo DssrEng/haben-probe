@@ -106,6 +106,32 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => 
     });
   }
 
+  it("Duplikat einer Miete ohne Beschreibung mit glattem Satz behält die Fläche", async () => {
+    // 20 von 80 qm sind 75 % privat: Ohne Fläche ließe sich das als Kategorie mit Privatanteil schreiben (bisherigeForm)
+    await reset("SKR03");
+    const glatt = { kind: "area", business: 20_000, total: 80_000 } as const;
+    const id = await beleg({
+      amounts: [{ taxRate: 0, net: 100_000, tax: 0 }],
+      positions: [
+        { ...miete, net: 25_000, description: "" },
+        { ...entnahme, net: 75_000, allocation: glatt },
+      ],
+    } as Partial<Eingabe>);
+    const kopie = await duplizieren.duplicateDocument(actor, id, { bytes: datei(), filename: "glatt.jpg" });
+    expect(await geladen(kopie.id)).toEqual([
+      ["miete", 25_000, null, null],
+      ["privatentnahme", 75_000, 1, glatt],
+    ]);
+  });
+
+  it("lehnt eine Fläche in der Aufteilung ohne Positionen ab", async () => {
+    await reset("SKR03");
+    const { id } = await documents.uploadDocument(actor, { bytes: datei(), filename: "aufteilung.jpg" });
+    await expect(
+      documents.updateDocument(actor, id, eingabe({ positions: [], splits: [{ ...miete }, { ...entnahme, parentId: null }] } as Partial<Eingabe>)),
+    ).rejects.toThrow("Eine Fläche gibt es nur an einem Privatanteil in den Positionen.");
+  });
+
   it("lehnt eine Fläche ab, zu der der Betrag nicht passt", async () => {
     await reset("SKR03");
     const { id } = await documents.uploadDocument(actor, { bytes: datei(), filename: "falsch.jpg" });
@@ -142,5 +168,53 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => 
       sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, allocation)
         values (${id}, 9, 'privatentnahme', 0, 1, 0, ${JSON.stringify({ kind: "distance", business: 1, total: 2 })}::jsonb)`,
     ).rejects.toThrow(/document_splits_allocation_entnahme/);
+    // Ohne Art, JSON-null oder ohne Flächen ergäbe der Vergleich SQL-NULL, und den nähme ein CHECK an
+    for (const wert of ["{}", "null", JSON.stringify({ kind: "area" }), JSON.stringify({ kind: "area", business: "1", total: 2 })]) {
+      await expect(
+        sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, allocation)
+          values (${id}, 9, 'privatentnahme', 0, 1, 0, ${wert}::jsonb)`,
+        wert,
+      ).rejects.toThrow(/document_splits_allocation_entnahme/);
+    }
+  });
+});
+
+describe("Privatanteil nach Fläche bei neuem Kurs (#2721)", () => {
+  it("behält die Fläche, wenn der Kurs die Positionen neu rechnet", async () => {
+    const { positionenZumKurs } = await import("./beleg-eingabe.ts");
+    const flaeche = { kind: "area", business: 20_000, total: 80_000 } as const;
+    const neu = positionenZumKurs(
+      [
+        {
+          position: 1,
+          category: "miete",
+          ownAccountId: null,
+          taxRate: 0,
+          net: 0,
+          tax: 0,
+          description: "",
+          originalNet: 25_000,
+          parentId: null,
+          allocation: null,
+        },
+        {
+          position: 2,
+          category: "privatentnahme",
+          ownAccountId: null,
+          taxRate: 0,
+          net: 0,
+          tax: 0,
+          description: "",
+          originalNet: 75_000,
+          parentId: 1,
+          allocation: flaeche,
+        },
+      ],
+      [{ taxRate: 0, net: 90_000, tax: 0, originalNet: 100_000, originalTax: 0, vorsteuerAnteil: null }],
+    );
+    expect(neu.map((p) => [p.category, p.net, p.parentId ?? null, p.allocation ?? null])).toEqual([
+      ["miete", 22_500, null, null],
+      ["privatentnahme", 67_500, 1, flaeche],
+    ]);
   });
 });

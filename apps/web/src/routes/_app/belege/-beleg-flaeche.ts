@@ -27,7 +27,7 @@ export function flaecheFehler(f: FlaecheText): string | null {
   const gelesen = flaecheLesen(f);
   if (!gelesen) return "Trag beide Flächen in qm ein, etwa 14,77 von 80,42.";
   if (gelesen.business <= 0) return "Ohne betriebliche Fläche ist alles privat. Wähle dann als Kategorie Privatentnahme.";
-  if (gelesen.business >= gelesen.total) return "Die betriebliche Fläche muss kleiner sein als die ganze.";
+  if (gelesen.business >= gelesen.total) return "Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile.";
   if (flaechenSatz(gelesen).privat <= 0) return "Aufgerundet ist die Fläche ganz betrieblich. Entferne dann den Privatanteil.";
   return null;
 }

@@ -40,7 +40,7 @@ const vorgabeText = (wert: Prozent | null) => (wert === null ? "" : prozentText(
 export const privatErlaubt = (data: Detail) => privatZulaessig(data.rechtsform);
 
 /** Betrag mit Währung für den betrieblichen Rest; im Betragsfeld steht er wie die Positionen ohne Zeichen */
-const mitWaehrung = (f: DocumentFormState, cents: number) => (f.foreign ? `${formatDecimal(cents)}\u00a0${f.currencyCode}` : formatEuro(cents));
+export const mitWaehrung = (f: DocumentFormState, cents: number) => (f.foreign ? `${formatDecimal(cents)}\u00a0${f.currencyCode}` : formatEuro(cents));
 
 /** Unterzeile mit Prozentsatz anlegen; der Fokus geht in ihr Prozentfeld */
 export function anteilAnlegen(f: DocumentFormState, key: number, prozent: string) {

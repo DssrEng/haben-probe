@@ -3028,7 +3028,7 @@ export const documentSplits = pgTable(
     ),
     check(
       "document_splits_allocation_entnahme",
-      sql`${t.allocation} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.allocation} ->> 'kind' in ('area'))`,
+      sql`${t.allocation} is null or coalesce(${t.category} = 'privatentnahme' and ${t.allocation} ->> 'kind' = 'area' and jsonb_typeof(${t.allocation} -> 'business') = 'number' and jsonb_typeof(${t.allocation} -> 'total') = 'number', false)`,
     ),
   ],
 );

@@ -75,13 +75,21 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
     [{ business: "", total: "80,42" }, "Trag beide Flächen in qm ein, etwa 14,77 von 80,42."],
     [{ business: "14,77", total: "abc" }, "Trag beide Flächen in qm ein, etwa 14,77 von 80,42."],
     [{ business: "0", total: "80,42" }, "Ohne betriebliche Fläche ist alles privat. Wähle dann als Kategorie Privatentnahme."],
-    [{ business: "80,42", total: "80,42" }, "Die betriebliche Fläche muss kleiner sein als die ganze."],
+    [{ business: "80,42", total: "80,42" }, "Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile."],
     [{ business: "99,999", total: "100" }, "Aufgerundet ist die Fläche ganz betrieblich. Entferne dann den Privatanteil."],
   ])("meldet %o", (f, meldung) => {
     expect(flaecheFehler(f)).toBe(meldung);
     const [position, anteil] = mitFlaeche(f);
     expect(anteilFehler(position, anteil!, "brutto")).toBe(meldung);
     expect(anteil!.prozent).toBe("");
+  });
+
+  it("meldet eine beschriebene Position ohne Betrag, statt die Flächen beim Speichern zu verlieren", () => {
+    const [position, anteil] = mitFlaeche();
+    const ohne = { ...position!, betrag: "", net: null, tax: null };
+    expect(anteilFehler(ohne, anteil!, "brutto")).toBe("Trag den Betrag der Position ein, dann rechnet die Fläche die Entnahme.");
+    // Eine leere, von „Position hinzufügen“ angelegte Position bleibt still
+    expect(anteilFehler({ ...ohne, description: "" }, anteil!, "brutto")).toBeNull();
   });
 
   it("meldet die Fläche unter einer anderen Kategorie als der Miete", () => {

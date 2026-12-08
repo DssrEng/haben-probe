@@ -189,6 +189,9 @@ export function anteilFehler(position: PositionState | undefined, anteil: Positi
     return privatSatzHinweis(anteil.prozent) ?? "Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.";
   }
   const gesamt = nettoSteuer(position, basis);
+  const ohneBetrag = position.betrag.trim() === "" || (gesamt !== null && gesamt.net === 0 && gesamt.tax === 0);
+  // Gespeichert würde die beschriebene Position ohne Entnahme, die Flächen gingen verloren
+  if (anteil.flaeche && ohneBetrag && position.description.trim() !== "") return "Trag den Betrag der Position ein, dann rechnet die Fläche die Entnahme.";
   // Ohne lesbaren Betrag meldet die Position selbst den Fehler
   if (gesamt === null || (gesamt.net === 0 && gesamt.tax === 0)) return null;
   const privat = bruttoAnteile(gesamt, prozent).private;
