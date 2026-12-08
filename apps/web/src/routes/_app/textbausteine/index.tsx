@@ -272,7 +272,12 @@ function TextBlocksPage() {
                 {(needle || showArchived) && (
                   <>
                     {" "}
-                    <Link to="/textbausteine" onClick={() => setQuery("")}>
+                    <Link
+                      to="/textbausteine"
+                      onClick={(event) => {
+                        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setQuery("");
+                      }}
+                    >
                       Filter zurücksetzen
                     </Link>
                   </>
