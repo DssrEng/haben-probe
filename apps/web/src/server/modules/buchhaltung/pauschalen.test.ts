@@ -174,6 +174,17 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     ]);
   });
 
+  it("schreibt den Buchungstext einer Fahrt wie bisher: gefahrene Strecke auf eine Nachkommastelle und Fahrzeug (#2359)", async () => {
+    const buchungstext = async (km: number, fahrzeug: string, hinUndZurueck: boolean) => {
+      const row = await pauschalen.createPauschale(actor, { art: "fahrt", date: "2026-04-14", description: "Kunde", km, fahrzeug, hinUndZurueck }, today);
+      return (await sql`select description from journal_entries where id = ${row.journalEntryId}`)[0]!.description;
+    };
+    // 42,5 km hin und zurück: 85 km; 12,35 km werden 12,4 km, hin und zurück 24,8 km; 12,34 km werden 12,3 km
+    expect(await buchungstext(42.5, "pkw", true)).toBe("Fahrt Kunde: 85 km Auto");
+    expect(await buchungstext(12.35, "pkw", true)).toBe("Fahrt Kunde: 24,8 km Auto");
+    expect(await buchungstext(12.34, "andere", false)).toBe("Fahrt Kunde: 12,3 km Motorrad, Roller oder Moped");
+  });
+
   it("rechnet nur volle Kilometer und hält die Tage des Monats ein", async () => {
     const row = await pauschalen.createPauschale(actor, wege("2026-02", 20, 12.9), today);
     expect(row.amount).toBe(20 * 12 * 38);
