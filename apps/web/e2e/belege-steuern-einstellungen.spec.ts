@@ -13,7 +13,6 @@ import {
   faktenZeigen,
   kontoVerbinden,
   durchlaufSeite,
-  gehe,
   kontrasteInThemes,
   neuenLieferantenOeffnen,
   ohneAxeVerstoesse,
@@ -23,6 +22,7 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:

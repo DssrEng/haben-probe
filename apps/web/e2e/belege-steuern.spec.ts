@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { TEST_PIN, testZertifikatsdatei } from "../src/test-fixtures/elster-zertifikat.ts";
 import { YEAR } from "./daten.ts";
-import { durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { durchlaufSeite, einrichten } from "./einrichtung.ts";
 import { abzugSichern } from "./abzug.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Belege, Bank und Steuern in eigener, leerer Datenbank (Projekt „belege-steuern“, e2e/durchlaeufe.ts), parallel zu
