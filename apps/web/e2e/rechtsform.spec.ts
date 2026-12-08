@@ -50,5 +50,5 @@ test("Einzelunternehmen: was nur ein Einzelunternehmen hat, bleibt sichtbar", as
 
   await page.goto("/einstellungen?bereich=persoenlich");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("group", { name: "Veranlagung" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Steuerpflichtige Person" })).toBeVisible();
 });

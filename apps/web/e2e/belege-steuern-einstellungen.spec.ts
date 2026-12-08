@@ -880,7 +880,7 @@ test("Jahreserklärung ohne eingerichtetes Senden: je Erklärung höchstens eine
     // Was ohne Hersteller-ID geht, steht zuerst; vermerkt steht dort die Karte des Vermerks
     await expect(spalte.locator(":scope > *").first(), art).toContainText(/In Mein ELSTER eintragen|Außerhalb von Haben abgegeben/);
   }
-  // In den Spalten der Erklärungen; „Belege von ELSTER“ darunter hat sein eigenes PIN-Feld
+  // In den Spalten der Erklärungen steht kein PIN-Feld
   const spalten = page.locator(".sticky-panel");
   await expect(spalten.getByLabel("Zertifikats-PIN").filter({ visible: true })).toHaveCount(0);
   await expect(spalten.getByRole("button", { name: "Nur prüfen" }).filter({ visible: true })).toHaveCount(0);
