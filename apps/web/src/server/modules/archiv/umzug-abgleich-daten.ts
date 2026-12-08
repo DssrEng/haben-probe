@@ -45,10 +45,7 @@ export async function reconciliationVoucherRows() {
         // Spalte ausdrücklich qualifizieren: drizzle schreibt sonst nur "id", und das träfe f.id
         files: sql<number>`(select count(*)::int from lexoffice_voucher_files f where f.voucher_id = lexoffice_vouchers.id)`,
       })
-      .from(schema.lexofficeVouchers)
-      // Eine Berichtigung in Lexware Office lässt das stornierte Original stehen (voided); es darf weder in den
-      // Summen noch in Kz 66 doppelt zählen. Die Belegliste (legacyVouchersForPeriod) zeigt es weiterhin (#2705).
-      .where(sql`${schema.lexofficeVouchers.status} <> 'voided'`),
+      .from(schema.lexofficeVouchers),
   );
 }
 
