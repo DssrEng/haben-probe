@@ -121,9 +121,9 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `auswertungen` | EÜR, BWA, offene Posten, DATEV-Export, [Abgleich im Journal](buchhaltung.md#abgleich-im-journal), Prüfung von Kette, Siegeln, Sperren und Dateien (`integrity`, `file-integrity`) samt Prüfwert-Mail, Sperren der Firmendaten, Kleinunternehmergrenze |
 | `koerperschaft` | GmbH und UG: Angaben je Jahr, Körperschaft- und Gewerbesteuer, Steuerrückstellungen |
 | `ausschuettung` | Gewinnverwendung, Kapitalertragsteuer-Anmeldung, Steuerbescheinigung |
-| `jahreserklaerung` | Umsatzsteuererklärung, Anlage EÜR, Einkommensteuer, Erklärungen und E-Bilanz für GmbH und UG, Hinterlegung, Werte für Mein ELSTER |
+| `jahreserklaerung` | Umsatzsteuererklärung, Anlage EÜR, Gewinn für die Einkommensteuer, Erklärungen und E-Bilanz für GmbH und UG, Hinterlegung, Werte für Mein ELSTER |
 | `umstellung` | Prüfung beim Update auf das Journal als einzige Quelle (#1116) |
-| `finanzamt` | Postfach und Bescheide, Belegabruf (VaSt), Fristen und Erinnerungen |
+| `finanzamt` | Postfach und Bescheide, Fristen und Erinnerungen |
 | `liquiditaet` | Liquiditätsvorschau (#1381), liest nur, je Quelle ein Adapter |
 | `verfahrensdoku` | Angaben zum Betrieb und die [Verfahrensdokumentation](verfahrensdokumentation.md) aus dem Stand der Instanz |
 | `archiv` | Jahresarchiv mit `index.xml`, Umzüge mit gemeinsamem Kern (`umzug-*`) und Originalbelegen (`legacy-store`), DATEV-Eröffnung und -Abschluss |
@@ -226,7 +226,7 @@ ERiC, die native Bibliothek der Finanzverwaltung, läuft nie im Anwendungsprozes
 Für eine Übermittlung:
 
 - **Zertifikat:** Haben entschlüsselt das Zertifikat und schreibt es in ein temporäres Verzeichnis (Rechte 0700, Datei 0600), das nach dem Aufruf gelöscht wird.
-- **PIN:** Die PIN wird je Übermittlung abgefragt; gespeichert wird sie nur, wenn du den automatischen Postfachabruf einschaltest (verschlüsselt, für Postfach, Belegabruf und Berechtigungen).
+- **PIN:** Die PIN wird je Übermittlung abgefragt; gespeichert wird sie nur, wenn du den automatischen Postfachabruf einschaltest (verschlüsselt, für das Postfach).
 - **Testmerker:** Vor dem Senden prüft der Client, dass der Testmerker im XML zur gewünschten Art passt (Test- oder Echtübermittlung).
 
 Ohne ERiC verwendet Haben einen simulierten Client und zeigt das in der Oberfläche an.
@@ -239,7 +239,7 @@ ERiC selbst liefert Haben nicht mit.
 
 ## ELSTER-Gateway
 
-Jede Übermittlung an die Finanzverwaltung läuft über `server/modules/elster/elster-gateway.ts`: Voranmeldung, Dauerfristverlängerung, Zusammenfassende Meldung, Jahreserklärungen, E-Bilanz, Kapitalertragsteuer-Anmeldung, Lohnsteuer-Anmeldung und -bescheinigung, Nachrichten an das Finanzamt, Änderung der Bankverbindung, Postfach, Belegabruf (VaSt) und Berechtigungen. Das Gateway übernimmt, was jede davon braucht, damit eine neue Übermittlungsart nichts vergessen kann:
+Jede Übermittlung an die Finanzverwaltung läuft über `server/modules/elster/elster-gateway.ts`: Voranmeldung, Dauerfristverlängerung, Zusammenfassende Meldung, Jahreserklärungen, E-Bilanz, Kapitalertragsteuer-Anmeldung, Lohnsteuer-Anmeldung und -bescheinigung, Nachrichten an das Finanzamt, Änderung der Bankverbindung, und Postfach. Das Gateway übernimmt, was jede davon braucht, damit eine neue Übermittlungsart nichts vergessen kann:
 
 | Aufgabe | Funktion | Was sie sicherstellt |
 | --- | --- | --- |

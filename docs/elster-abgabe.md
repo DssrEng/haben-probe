@@ -1,21 +1,23 @@
 ---
 title: "Abgabe an ELSTER: alle Wege, mit und ohne Hersteller-ID"
 description: >-
-  Voranmeldung, USt-Erklärung, Anlage EÜR und Einkommensteuer ans Finanzamt: direkt per ERiC mit
+  Voranmeldung, USt-Erklärung und Anlage EÜR ans Finanzamt: direkt per ERiC mit
   Hersteller-ID oder über Mein ELSTER mit XML-Import, Erweiterung oder KI, dazu Testmodus und Vermerk.
 ---
 
 # Abgabe an ELSTER: alle Wege
 
-Haben rechnet Voranmeldung, Umsatzsteuererklärung, Anlage EÜR und Einkommensteuererklärung aus deinen Buchungen. Ans Finanzamt kommen sie auf zwei Arten: **direkt aus Haben** über ERiC, wofür du eine eigene Hersteller-ID brauchst, oder **über das Portal Mein ELSTER**, wo du selbst absendest.
+Haben rechnet Voranmeldung, Umsatzsteuererklärung und Anlage EÜR aus deinen Buchungen. Ans Finanzamt kommen sie auf zwei Arten: **direkt aus Haben** über ERiC, wofür du eine eigene Hersteller-ID brauchst, oder **über das Portal Mein ELSTER**, wo du selbst absendest.
 
-| Weg | Voranmeldung | USt-Erklärung | Anlage EÜR | Einkommensteuer | Was du brauchst |
-| --- | :---: | :---: | :---: | :---: | --- |
-| [Direkt aus Haben (ERiC)](#direkt-aus-haben) | ✓ | ✓ | ✓ mit AVEÜR | ✓ | ERiC, eigene Hersteller-ID, Zertifikatsdatei und PIN |
-| [XML-Import in Mein ELSTER](#xml-import-in-mein-elster) | ✓ | – | – | – | Anmeldung bei Mein ELSTER |
-| [Erweiterung „Haben für Mein ELSTER“](#erweiterung-haben-für-mein-elster) | ✓ | ✓ | ✓ | ✓ | Chrome, Edge oder Brave, die Erweiterung |
-| [KI-Assistent](#ki-assistent) | ✓ | ohne Ausfüllliste | ohne Ausfüllliste | ohne Ausfüllliste | Haben-MCP, ein Assistent, der deinen Browser steuert |
-| [Von Hand](#von-hand) | ✓ | ✓ | ✓ | ✓ | nichts weiter |
+| Weg | Voranmeldung | USt-Erklärung | Anlage EÜR | Was du brauchst |
+| --- | :---: | :---: | :---: | --- |
+| [Direkt aus Haben (ERiC)](#direkt-aus-haben) | ✓ | ✓ | ✓ mit AVEÜR | ERiC, eigene Hersteller-ID, Zertifikatsdatei und PIN |
+| [XML-Import in Mein ELSTER](#xml-import-in-mein-elster) | ✓ | – | – | Anmeldung bei Mein ELSTER |
+| [Erweiterung „Haben für Mein ELSTER“](#erweiterung-haben-für-mein-elster) | ✓ | ✓ | ✓ | Chrome, Edge oder Brave, die Erweiterung |
+| [KI-Assistent](#ki-assistent) | ✓ | ohne Ausfüllliste | ohne Ausfüllliste | Haben-MCP, ein Assistent, der deinen Browser steuert |
+| [Von Hand](#von-hand) | ✓ | ✓ | ✓ | nichts weiter |
+
+Die Einkommensteuererklärung gibst du in Mein ELSTER ab; den Gewinn für Anlage S oder G trägt die Erweiterung ein ([Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer)).
 
 Die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr) füllst du in Mein ELSTER von Hand aus. Weitere Verfahren sendet Haben auf demselben Weg über ERiC; ihre Besonderheiten stehen hier:
 
@@ -72,7 +74,7 @@ Ohne eingerichtetes ERiC zeigen alle Seiten, die an ELSTER senden, den Hinweis �
 
 - **Nur prüfen** prüft nur, ob das XML wohlgeformt ist, bei der Voranmeldung auch, ob Kz 83 gesetzt ist.
 - Eine Testübermittlung bekommt ein erfundenes Ticket (`fake-…`) und ein Protokoll-PDF mit dem Text „Testprotokoll – keine echte Übermittlung“.
-- Postfach- und Belegabruf liefern erfundene Beispielbescheide bzw. -belege.
+- Der Postfachabruf liefert erfundene Beispielbescheide.
 
 Eine echte Übermittlung lehnt Haben ab, solange kein ERiC eingerichtet ist; der Haken **Nur Testübermittlung** bleibt gesetzt. So wird nichts als gesendet festgeschrieben, das nie beim Finanzamt war.
 
@@ -124,8 +126,8 @@ Hast du außerhalb von Haben abgegeben, über Mein ELSTER, mit einem anderen Pro
 | Feld | Aus dem Übermittlungsprotokoll |
 | --- | --- |
 | Tag der Abgabe | Datum der Übermittlung; nicht in der Zukunft, bei der Voranmeldung nicht vor Beginn des Zeitraums |
-| Transferticket | das Ticket aus dem Protokoll; jedes Ticket nur einmal. Ausnahme: Anlage EÜR und Einkommensteuererklärung, die zusammen übermittelt wurden, tragen beide dasselbe Ticket |
-| Betrag | Voranmeldung: Kz 83; Umsatzsteuererklärung: Abschlusszahlung bzw. Erstattung; Anlage EÜR: Gewinn. Einkommen-, Körperschaft- und Gewerbesteuererklärung haben keinen Betrag, das Protokoll nennt keinen |
+| Transferticket | das Ticket aus dem Protokoll; jedes Ticket nur einmal. Ausnahme: Eine Anlage EÜR darf das Ticket einer früher vermerkten Einkommensteuererklärung tragen, wenn beide zusammen übermittelt wurden |
+| Betrag | Voranmeldung: Kz 83; Umsatzsteuererklärung: Abschlusszahlung bzw. Erstattung; Anlage EÜR: Gewinn. Körperschaft- und Gewerbesteuererklärung haben keinen Betrag, das Protokoll nennt keinen |
 | Begründung | nur bei Jahreserklärungen, kurz |
 | Übermittlungsprotokoll (PDF) | bei der Voranmeldung Pflicht, bei Jahreserklärungen freiwillig |
 
