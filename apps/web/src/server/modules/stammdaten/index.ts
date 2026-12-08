@@ -79,6 +79,7 @@ export {
   getContact,
   contactsLastUsed,
   listContactChoices,
+  contactCount,
   listContacts,
   setContactArchived,
   updateContact,

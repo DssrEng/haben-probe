@@ -63,6 +63,21 @@ const alsE2e = (sql: postgres.Sql, arbeit: (tx: postgres.TransactionSql) => Prom
     await arbeit(tx);
   });
 
+test("Kontaktfilter behalten Suche und Sortierung im Link und beim Zurücksetzen (#2710)", async () => {
+  await go("/kontakte?sort=ort&dir=ab");
+  const filter = page.getByRole("search", { name: "Kontakte filtern" });
+  await filter.getByRole("searchbox").fill("Nicht vorhandener Kontakt");
+  await filter.getByRole("link", { name: "Kunden", exact: true }).click();
+  await expect(page).toHaveURL(/rolle=kunde/);
+  await page.reload();
+  await expect(filter.getByRole("searchbox")).toHaveValue("Nicht vorhandener Kontakt");
+  await expect(filter.getByRole("status")).toContainText("0 von");
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(page).toHaveURL(/\/kontakte\?sort=ort&dir=ab$/);
+  await page.goBack();
+  await expect(filter.getByRole("link", { name: "Kunden", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
 test("Grundstücksleistung: fester Aufbewahrungshinweis, Speichern und erneut laden (#718)", async () => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
