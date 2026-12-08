@@ -6,10 +6,7 @@ import postgres from "postgres";
  * gespeicherten Betrag vergliche Text mit Zahl. Die App liest Cent auch in rohem SQL; dort liefert ihre Verbindung weiter
  * Text, deshalb wandelt jede dieser Stellen selbst mit `Number(…)` beziehungsweise `mapWith(Number)`.
  */
-export function testClient(
-  url: string,
-  options: { max?: number; onnotice?: (notice: postgres.Notice) => void } = {},
-): postgres.Sql {
+export function testClient(url: string, options: { max?: number; onnotice?: (notice: postgres.Notice) => void } = {}): postgres.Sql {
   return postgres(url, {
     onnotice: () => {},
     ...options,
