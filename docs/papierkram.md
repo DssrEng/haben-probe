@@ -94,7 +94,7 @@ Aus `Angebote.csv` / `Lieferscheine.csv` ins Archiv (`legacy_order_documents`), 
 
 ### Mahnungen {#mahnungen}
 
-Aus `Mahnungen.csv` ins Archiv (`legacy_dunnings`), keine Forderung und kein Umsatz: Stufe aus `Level`, Verweis auf die gemahnte Rechnung über `papierkram-export/invoice/<Rechnungsnummer>`, Betrag aus `Rechnungsbetrag` (auch englische Schreibweise). Spalte `Rechnungsfirst` ist die Frist der Rechnung (Papierkram-Tippfehler), die Mahnungfrist steht in `Fälligkeitsdatum`.
+Aus `Mahnungen.csv` ins Archiv (`legacy_dunnings`), keine Forderung und kein Umsatz: Stufe aus `Level`, Verweis auf die gemahnte Rechnung über `papierkram-export/invoice/<Rechnungsnummer>`, Betrag aus `Rechnungsbetrag` (auch englische Schreibweise). Spalte `Rechnungsfirst` ist die Frist der Rechnung (Papierkram-Tippfehler), die Mahnungsfrist steht in `Fälligkeitsdatum`.
 
 ## PDF-Zuordnung
 
@@ -111,7 +111,7 @@ Fehlende PDFs: Warnung im Testlauf, Beleg bzw. Dokument landet trotzdem. Zweiter
 
 ## Testlauf und Import
 
-1. ZIP wählen → **Testlauf** (nur lesen).
+1. ZIP wählen → **Testlauf starten** (nur lesen).
 2. Gegenprobe in der Vorschau: Anzahlen (Kontakte, Rechnungen, Belege, Zahlungszeilen, Angebote, Lieferscheine, Mahnungen, Zeiteinträge, Artikel, Kontoumsätze/Bankkonten, mit/ohne PDF), Summen Brutto Rechnungen / Belege, Summe aller Zahlungszeilen (Vorzeichen wie in der CSV — **nicht** gleich Brutto Rechnungen + Belege).
 3. **Diese Daten importieren** → Belege, Aufträge, Mahnungen und Kontoumsätze unveränderlich archiviert, Zeiteinträge und Artikel in den Stammdaten/Leistungen; Original-ZIP unter Archivdateien.
 4. Weitere Jahres-ZIPs ebenso — Duplikate werden übersprungen.
