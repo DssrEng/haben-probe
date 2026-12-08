@@ -3,7 +3,7 @@ import postgres from "postgres";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { currentDay, day, firstLink, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
-import { statusBleibtSichtbar } from "./kopfzeile.ts";
+import { kopfUnterkante, sichtbar, statusBleibtSichtbar } from "./kopfzeile.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, gehe, kundeWaehlen, ohneAxeVerstoesse, rechnungFestschreiben, ueberSchnellsuche } from "./einrichtung.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { optionList, pickOption } from "./pick-option.ts";
@@ -474,6 +474,45 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschri
     expect(await oben("Artikelnummer Position 1 (optional)")).toBeLessThanOrEqual(await oben("Beschreibung Position 1"));
     expect(await zeile.evaluate((z) => z.scrollWidth <= z.clientWidth)).toBe(true);
     expect(await axeVerstoesse(page)).toEqual([]);
+  } finally {
+    if (vorher) await page.setViewportSize(vorher);
+  }
+});
+
+test("Lange Positionsliste: Spaltenkopf bleibt unter dem Seitenkopf stehen, verdeckt kein Feld mit Fokus und endet mit den Positionen (#2644)", async () => {
+  const vorher = page.viewportSize();
+  try {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await go("/angebote/neu");
+    await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
+    for (let n = 2; n <= 12; n++) {
+      await positionen().getByRole("button", { name: "Position hinzufügen" }).click();
+      await expect(page.getByLabel(`Menge Position ${n}`, { exact: true })).toBeVisible();
+    }
+    const kopf = positionen().locator(".line-row.head");
+    const rahmen = positionen().locator(".positionen-beleg-rahmen");
+    const oben = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().top);
+    const unten = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().bottom);
+
+    // Mitten in der Liste: Der Kopf steht direkt unter dem Seitenkopf, statt mit hinausgescrollt zu sein
+    const menge8 = page.getByLabel("Menge Position 8", { exact: true });
+    await page.evaluate((y) => window.scrollBy(0, y), (await oben(menge8)) - 300);
+    await expect.poll(() => oben(kopf)).toBeCloseTo(await kopfUnterkante(page), 0);
+    await sichtbar(kopf.getByText("Menge", { exact: true }));
+
+    // Ein Feld knapp unter dem Seitenkopf, also hinter dem Spaltenkopf, rückt beim Fokus darunter
+    const menge10 = page.getByLabel("Menge Position 10", { exact: true });
+    await page.evaluate((y) => window.scrollBy(0, y), (await oben(menge10)) - (await kopfUnterkante(page)) - 4);
+    await menge10.focus();
+    await expect.poll(async () => (await oben(menge10)) - (await unten(kopf))).toBeGreaterThanOrEqual(0);
+    await sichtbar(menge10);
+
+    // Verlassen die Positionen oben das Bild, geht der Kopf mit ihnen und bleibt nicht über dem, was danach kommt; im
+    // niedrigen Fenster, damit die Seite so weit scrollt
+    await page.setViewportSize({ width: 1920, height: 400 });
+    await page.evaluate((y) => window.scrollBy(0, y), (await unten(rahmen)) - (await kopfUnterkante(page)) - 10);
+    await expect.poll(() => unten(rahmen)).toBeCloseTo((await kopfUnterkante(page)) + 10, 0);
+    expect(await unten(kopf)).toBeLessThanOrEqual(await unten(rahmen));
   } finally {
     if (vorher) await page.setViewportSize(vorher);
   }
