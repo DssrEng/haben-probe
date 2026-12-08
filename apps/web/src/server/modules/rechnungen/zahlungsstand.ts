@@ -171,3 +171,26 @@ async function letzterTagJeZiel(column: "invoice_id" | "document_id", ids: strin
   );
   return new Map([...rows].map((r) => [r.id, r.settled_on]));
 }
+
+/**
+ * Zahlungseingänge je Rechnung mit Tag und Betrag (Bank am Buchungstag des Umsatzes, Kasse), für die Zahlungsdauer in den
+ * Auswertungen. Wie `invoiceLastSettledOn` über die Zahlungsgruppe und nur, was noch gilt: Gegenzeilen und aufgehobene
+ * Zeilen zählen nicht. Ausbuchungen (Skonto, Forderungsausfall) und Verrechnungen sind kein Geldeingang und fehlen.
+ */
+export async function invoicePaymentDates(ids: string[], q: Db | Tx = db): Promise<Map<string, { datum: string; betrag: number }[]>> {
+  if (ids.length === 0) return new Map();
+  const groups = await invoicePaymentGroups(ids, q);
+  const alle = inIds([...new Set([...groups.values()].flat())]);
+  const gilt = (tabelle: string, alias: string) =>
+    sql.raw(`${alias}.reverses_id is null and not exists (select 1 from ${tabelle} r where r.reverses_id = ${alias}.id)`);
+  const rows = await q.execute<{ id: string; datum: string; betrag: string }>(
+    sql`select id, d::text as datum, sum(amount) as betrag from (
+          select a.invoice_id as id, t.booking_date as d, a.amount from allocations a join bank_transactions t on t.id = a.transaction_id
+            where a.invoice_id ${alle} and ${gilt("allocations", "a")}
+          union all select c.invoice_id as id, c.date as d, c.amount from cash_entries c where c.invoice_id ${alle} and ${gilt("cash_entries", "c")}
+        ) eingang group by id, d order by d`,
+  );
+  const jeZiel = new Map<string, { datum: string; betrag: number }[]>();
+  for (const r of rows) jeZiel.set(r.id, [...(jeZiel.get(r.id) ?? []), { datum: r.datum, betrag: Number(r.betrag) }]);
+  return new Map([...groups].map(([id, group]) => [id, group.flatMap((ziel) => jeZiel.get(ziel) ?? [])]));
+}
