@@ -179,13 +179,6 @@ Ein Storno oder eine Gutschrift in einem späteren Quartal ist keine Berichtigun
 
 Haben rechnet die Kennzahlen wie DATEV aus Konto und Steuerschlüssel der Buchungen im Zeitraum ([Steuerschlüssel und Kennzahlen](buchhaltung.md#steuerschlüssel-und-kennzahlen)), nicht aus einer eigenen Eingabe. Die Abschnitte unten sagen, welcher Vorgang in welchem Zeitraum zählt. Ob das Journal in sich und zu den gespeicherten Daten passt, prüft der [Abgleich](buchhaltung.md#abgleich-im-journal). Gesendete Voranmeldungen ändern sich durch Updates nicht.
 
-**Umbuchung der Steuerkonten im Abschluss.** Eine Kanzlei schließt das Jahr, indem sie zum 31.12. die Salden von Umsatzsteuer, Vorsteuer und Vorauszahlungen auf 1789 bzw. 3840 bucht. Kommt ihr Journal über den [JSON-Eingang](belegimport.md) nach Haben, zählt diese Umbuchung in keiner Kennzahl, auch nicht in der Erklärung, und die Verprobung prüft sie nicht. Haben erkennt sie an zwei Merkmalen:
-
-- Alle Zeilen stehen auf den Umsatz- und Vorsteuerkonten, die Haben bebucht ([Kontenrahmen](buchhaltung.md#kontenrahmen)), oder auf den Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird.
-- Mindestens eine Zeile steht auf einem solchen Verrechnungskonto: Vorauszahlungen, Sondervorauszahlung, „Umsatzsteuer laufendes Jahr“, Vorjahr und frühere Jahre ([SKR03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=11) 1780, 1781, 1789, 1790, 1791; [SKR04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=14) 3820, 3830, 3840, 3841, 3845).
-
-Umbuchungen nur zwischen Steuerkonten, wie Haben sie selbst bucht (§ 13b, Vorsteuer vom Zwischenkonto, Umsatzsteuer bei Ist), und Buchungen gegen die Bank zählen weiter. Eine Zahlung über „Umsatzsteuer laufendes Jahr“ ist in der EÜR gezahlte bzw. erstattete Umsatzsteuer.
-
 ### Umsatzsteuer (Kz 81 und 86)
 
 | Versteuerung | Maßgeblich | Quelle |
@@ -313,6 +306,13 @@ Bei der [Migration aus Lexoffice](lexoffice.md) übernommene offene Posten sind 
 - Übernommene Belege zählen nie für Kz 66.
 - Übernommene Rechnungen zählen bei Soll-Versteuerung nicht.
 - Bei Ist-Versteuerung zählt der Zahlungseingang auf eine übernommene Rechnung mit, auch in Kz 43 und 48, denn die Steuer war in Lexoffice noch nicht fällig.
+
+### Umbuchung der Steuerkonten im Abschluss
+
+Eine Kanzlei schließt das Jahr, indem sie zum 31.12. die Salden von Umsatzsteuer, Vorsteuer und Vorauszahlungen auf 1789 bzw. 3840 bucht. Kommt ihr Journal über den [JSON-Eingang](belegimport.md) nach Haben, zählt diese Umbuchung in keiner Kennzahl, auch nicht in der Erklärung, und die Verprobung prüft sie nicht. Haben erkennt sie an zwei Merkmalen:
+
+- Alle Zeilen stehen auf den Umsatz- und Vorsteuerkonten, die Haben bebucht ([Steuerkonten](buchhaltung.md#bestands--und-steuerkonten)), oder auf den Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird.
+- Mindestens eine Zeile steht auf einem solchen Verrechnungskonto: Vorauszahlungen, Sondervorauszahlung, „Umsatzsteuer laufendes Jahr“, Vorjahr und frühere Jahre ([SKR03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=11) 1780, 1781, 1789, 1790, 1791; [SKR04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=14) 3820, 3830, 3840, 3841, 3845).
 
 ### Rundung und Kz 83
 
