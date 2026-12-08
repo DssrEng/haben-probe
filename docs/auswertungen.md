@@ -138,16 +138,16 @@ Beide Summen stehen auch als Kacheln in der **Übersicht**; ein Klick führt zur
 | Spalte | Bedeutung |
 | --- | --- |
 | Umsatz netto | Rechnungen des Kunden im Zeitraum, Stornos und Korrekturen verrechnet; Anteil und Vorjahreszeitraum stehen daneben |
-| Rechnungen | Zahl der Rechnungen ohne Stornos und Korrekturen |
+| Rechnungen | Zahl der Rechnungen; stornierte zählen mit, Stornos und Korrekturen nicht |
 | Zahlung nach | Durchschnitt der Tage vom Rechnungsdatum bis zur Zahlung |
 | Über Fälligkeit | Durchschnitt der Tage nach der Fälligkeit; vor der Fälligkeit bezahlt zählt negativ |
 | Pünktlich | Anteil der Rechnungen, die am Fälligkeitstag oder früher ganz bezahlt waren |
-| Mahnungen | Zahl der Mahnungen zu den Rechnungen des Zeitraums |
+| Mahnungen | Zahl der Zahlungserinnerungen und Mahnungen zu den Rechnungen des Zeitraums |
 | Ausgebucht | Als Forderungsausfall ausgebuchte Rechnungen mit Betrag; sie zählen nicht in die Zahlungsdauer |
 
 Über der Rangliste steht, wie viel Umsatz die größten ein, drei und fünf Kunden bringen. Rechnungen ohne Kontakt fehlen in der Rangliste und stehen als Summe darunter.
 
-Die Zahlungsdauer zählt nur ganz bezahlte, nicht stornierte Rechnungen. Bei Teilzahlungen gewichtet jeder Eingang seinen Betrag; als Zahltag gilt der Buchungstag des Bankumsatzes bzw. der Kasse. Ein Skonto ist kein Eingang: Zahlt der Kunde in der Skontofrist, zählt die Rechnung als pünktlich. Verrechnungen mit einer Gutschrift bewegen kein Geld und zählen nicht als Zahlung.
+Die Zahlungsdauer zählt nur ganz bezahlte, nicht stornierte Rechnungen (auch überzahlte); offene überfällige Rechnungen gehen nicht ein, ein Kunde mit einer solchen kann also 100 % pünktlich zeigen. Bei einer ersetzten Rechnung zählen Datum und Frist der ursprünglichen. Bei Teilzahlungen gewichtet jeder Eingang seinen Betrag; als Zahltag gilt der Buchungstag des Bankumsatzes bzw. der Kasse. Ein Skonto ist kein Eingang: Zahlt der Kunde in der Skontofrist, zählt die Rechnung als pünktlich. Verrechnungen mit einer Gutschrift bewegen kein Geld und zählen nicht als Zahlung.
 
 ## EÜR als CSV
 

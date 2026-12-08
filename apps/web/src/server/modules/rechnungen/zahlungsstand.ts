@@ -174,10 +174,15 @@ async function letzterTagJeZiel(column: "invoice_id" | "document_id", ids: strin
 
 /**
  * Zahlungseingänge je Rechnung mit Tag und Betrag (Bank am Buchungstag des Umsatzes, Kasse), für die Zahlungsdauer in den
- * Auswertungen. Wie `invoiceLastSettledOn` über die Zahlungsgruppe und nur, was noch gilt: Gegenzeilen und aufgehobene
- * Zeilen zählen nicht. Ausbuchungen (Skonto, Forderungsausfall) und Verrechnungen sind kein Geldeingang und fehlen.
+ * Auswertungen, dazu Rechnungsdatum und Fälligkeit der Rechnung, die der Kunde bezahlt hat. Wie `invoiceLastSettledOn` über
+ * die Zahlungsgruppe und nur, was noch gilt: Gegenzeilen und aufgehobene Zeilen zählen nicht. Bei einer ersetzten Rechnung
+ * zählen Datum und Frist der ursprünglichen, die Zahlungen können vor der Ersatzrechnung liegen. Ausbuchungen (Skonto,
+ * Forderungsausfall) und Verrechnungen sind kein Geldeingang und fehlen.
  */
-export async function invoicePaymentDates(ids: string[], q: Db | Tx = db): Promise<Map<string, { datum: string; betrag: number }[]>> {
+export async function invoicePaymentDates(
+  ids: string[],
+  q: Db | Tx = db,
+): Promise<Map<string, { zahlungen: { datum: string; betrag: number }[]; issueDate: string; dueDate: string }>> {
   if (ids.length === 0) return new Map();
   const groups = await invoicePaymentGroups(ids, q);
   const alle = inIds([...new Set([...groups.values()].flat())]);
@@ -192,5 +197,18 @@ export async function invoicePaymentDates(ids: string[], q: Db | Tx = db): Promi
   );
   const jeZiel = new Map<string, { datum: string; betrag: number }[]>();
   for (const r of rows) jeZiel.set(r.id, [...(jeZiel.get(r.id) ?? []), { datum: r.datum, betrag: Number(r.betrag) }]);
-  return new Map([...groups].map(([id, group]) => [id, group.flatMap((ziel) => jeZiel.get(ziel) ?? [])]));
+  const rechnungen = new Map(
+    (
+      await q
+        .select({ id: schema.invoices.id, issueDate: schema.invoices.issueDate, dueDate: schema.invoices.dueDate })
+        .from(schema.invoices)
+        .where(inArray(schema.invoices.id, [...new Set([...groups.values()].flat())]))
+    ).map((r) => [r.id, r] as const),
+  );
+  return new Map(
+    [...groups].map(([id, group]) => {
+      const ursprung = group.flatMap((ziel) => rechnungen.get(ziel) ?? []).sort((a, b) => a.issueDate.localeCompare(b.issueDate))[0]!;
+      return [id, { zahlungen: group.flatMap((ziel) => jeZiel.get(ziel) ?? []), issueDate: ursprung.issueDate, dueDate: ursprung.dueDate }];
+    }),
+  );
 }

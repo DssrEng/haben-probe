@@ -61,7 +61,9 @@ export async function kundenBericht(zeitraum: Zeitraum, heute: string, q: Db | T
   );
   const dauern = new Map<string, RechnungsDauer[]>();
   for (const i of bezahlte) {
-    const dauer = zahlungsdauerRechnung({ issueDate: i.issueDate, dueDate: i.dueDate, zahlungen: zahlungen.get(i.id) ?? [] });
+    // Bei einer ersetzten Rechnung rechnen Datum und Frist der ursprünglichen, die der Kunde bezahlt hat
+    const stand = zahlungen.get(i.id);
+    const dauer = stand && zahlungsdauerRechnung({ issueDate: stand.issueDate, dueDate: stand.dueDate, zahlungen: stand.zahlungen });
     if (dauer && i.contactId) dauern.set(i.contactId, [...(dauern.get(i.contactId) ?? []), dauer]);
   }
 
