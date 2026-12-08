@@ -1196,6 +1196,21 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(abrechnen.locator(".table-row").filter({ hasText: "Rheinpixel GmbH" })).toContainText(/3 Einträge.*4:30 Std\..*427,50/);
   await expect(filter.getByRole("button", { name: "Offen" })).toHaveAttribute("aria-pressed", "true");
   await expect(filter.getByRole("button", { name: "Abgerechnet" })).toBeDisabled();
+  // „Filter zurücksetzen“ im neuen Tab lässt die laufende Abrechnung im ursprünglichen Tab offen.
+  await filter.getByLabel("Tätigkeit").fill("Kein solcher Eintrag");
+  await expect(filter.getByRole("status")).toHaveText("0 von 4 Zeiteinträgen");
+  const ruecksetzen = liste.getByRole("link", { name: "Filter zurücksetzen" });
+  const neuerTab = page.context().waitForEvent("page");
+  await ruecksetzen.click({ modifiers: ["ControlOrMeta"] });
+  const ziel = await neuerTab;
+  await expect(ziel).toHaveURL(/\/leistungen$/);
+  await ziel.close();
+  await expect(abrechnen).toBeVisible();
+  await expect(filter.getByLabel("Tätigkeit")).toHaveValue("Kein solcher Eintrag");
+  await ruecksetzen.click();
+  await expect(abrechnen).toHaveCount(0);
+  await expect(filter.getByRole("status")).toHaveText("4 Zeiteinträge");
+  await page.getByRole("button", { name: "Abrechnen", exact: true }).click();
   // Einzelne Einträge wählt man mit dem Kunden im Filter
   await filter.getByLabel("Kunde").selectOption({ label: "Rheinpixel GmbH" });
   // Die offenen, abrechenbaren Einträge sind gewählt, der interne fehlt: 4,5 Std. zu 95,00 € = 427,50 €
