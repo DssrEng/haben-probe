@@ -201,20 +201,20 @@ describe("Papierkram-Export PDF-Namen", () => {
   });
 
   it("nimmt Rechnungsnummern mit Bindestrich und Datum mit - oder _", () => {
-    expect(matchInvoicePdf("Rechnung_R-01861_Thomas_Hirsekorn_2026-03-10.pdf")).toEqual({ number: "R-01861" });
-    expect(matchInvoicePdf("Rechnung_R-01863-2_Eyofti_GmbH_Service_und_Entwicklung_2026-06-02.pdf")).toEqual({
+    expect(matchInvoicePdf("Rechnung_R-01861_Max_Mustermann_2026-03-10.pdf")).toEqual({ number: "R-01861" });
+    expect(matchInvoicePdf("Rechnung_R-01863-2_Muster_GmbH_Service_und_Entwicklung_2026-06-02.pdf")).toEqual({
       number: "R-01863-2",
     });
-    expect(matchInvoicePdf("Rechnung_R-01863-S_Eyofti_GmbH_Service_und_Entwicklung_2026-06-02.pdf")).toEqual({
+    expect(matchInvoicePdf("Rechnung_R-01863-S_Muster_GmbH_Service_und_Entwicklung_2026-06-02.pdf")).toEqual({
       number: "R-01863-S",
     });
-    expect(matchInvoicePdf("Rechnung_R-01862_Yellotools_GmbH_2026_03_16.pdf")).toEqual({ number: "R-01862" });
+    expect(matchInvoicePdf("Rechnung_R-01862_Beispiel_Werkzeug_GmbH_2026_03_16.pdf")).toEqual({ number: "R-01862" });
   });
 
   it("ordnet Angebots-, Lieferschein- und Mahnungs-PDFs zu", () => {
-    expect(matchOfferPdf("Angebot_A-01861-2_SteamVape_2026-03-06.pdf")).toEqual({ number: "A-01861-2" });
-    expect(matchDeliveryNotePdf("Lieferschein_LS-01861_Thomas_Hirsekorn_2026-03-10.pdf")).toEqual({ number: "LS-01861" });
-    expect(matchDunningPdf("Mahnung_R-01865-M1_Yellotools_Inc._2026-07-17.pdf")).toEqual({ number: "R-01865-M1" });
+    expect(matchOfferPdf("Angebot_A-01861-2_Beispiel_Shop_2026-03-06.pdf")).toEqual({ number: "A-01861-2" });
+    expect(matchDeliveryNotePdf("Lieferschein_LS-01861_Max_Mustermann_2026-03-10.pdf")).toEqual({ number: "LS-01861" });
+    expect(matchDunningPdf("Mahnung_R-01865-M1_Beispiel_Werkzeug_Inc._2026-07-17.pdf")).toEqual({ number: "R-01865-M1" });
   });
 });
 
@@ -270,5 +270,73 @@ describe("Papierkram-Export ZIP", () => {
     expect(withoutPdf.withoutFile).toBe(7);
     expect(withoutPdf.warnings.some((w) => /ohne zugeordnetes PDF/.test(w))).toBe(true);
     expect(() => readPapierkramExport(zipSync({ "andere.csv": strToU8("a;b") }))).toThrow(PapierkramExportError);
+  });
+
+  it("lehnt getarnte Nicht-PDFs ab und bereinigt Backslash-Pfade im ZIP", () => {
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSVs/Rechnungen.csv": fixture("Rechnungen.csv"),
+        "CSVs/Belege.csv": fixture("Belege.csv"),
+        "CSVs/Zahlungseingaenge.csv": fixture("Zahlungseingaenge.csv"),
+        "Rechnungen/Rechnung_1001_Muster_Consulting_2026_01_05.pdf": strToU8("<html><script>alert(1)</script></html>"),
+        "..\\..\\Belege\\301_1.pdf": strToU8("%PDF-1.4 ok"),
+      }),
+    );
+    const inv = preview.vouchers.find((v) => v.voucher.number === "1001")!;
+    expect(inv.files).toEqual([]);
+    expect(preview.warnings.some((w) => /kein gültiges PDF/i.test(w))).toBe(true);
+    const exp = preview.vouchers.find((v) => v.voucher.number === "301")!;
+    expect(exp.files.map((f) => f.filename)).toEqual(["301_1.pdf"]);
+  });
+
+  it("unterscheidet bezahlt, teilbezahlt und unbezahlt bei Rechnungen ohne Zahlungszeilen", () => {
+    const rechnungen = strToU8(
+      [
+        "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+        "2001;;Muster Consulting;Deutschland;;10001;05.01.2026;19.01.2026;Teilbezahlt;Rechnung;100,00;19,00;119,00;0,00;50,00;;;;",
+        "2002;;Muster Consulting;Deutschland;;10001;05.01.2026;19.01.2026;Unbezahlt;Rechnung;100,00;19,00;119,00;0,00;0,00;;;;",
+        "2003;;Muster Consulting;Deutschland;;10001;05.01.2026;19.01.2026;Nicht bezahlt;Rechnung;100,00;19,00;119,00;0,00;0,00;;;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSVs/Rechnungen.csv": rechnungen,
+        "CSVs/Belege.csv": fixture("Belege.csv"),
+        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+      }),
+    );
+    const teil = preview.vouchers.find((v) => v.voucher.number === "2001")!;
+    expect(teil.voucher.status).not.toBe("paid");
+    expect(teil.payment).toMatchObject({ status: "partlyPaid", openAmount: 6900 });
+    const unbezahlt = preview.vouchers.find((v) => v.voucher.number === "2002")!;
+    expect(unbezahlt.voucher.status).not.toBe("paid");
+    expect(unbezahlt.payment).toMatchObject({ status: "open", openAmount: 11_900 });
+    const nichtBezahlt = preview.vouchers.find((v) => v.voucher.number === "2003")!;
+    expect(nichtBezahlt.voucher.status).not.toBe("paid");
+    expect(nichtBezahlt.payment).toMatchObject({ status: "open", openAmount: 11_900 });
+  });
+
+  it("übernimmt negative Kategoriebeträge bei Eingangs-Gutschriften", () => {
+    const belege = strToU8(
+      [
+        "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
+        "399;Gutschrift;Elektromarkt;10.02.2026;24.02.2026;;unpaid;100,00;19,00;119,00;0;domestic;Software/EDV;;;;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSVs/Rechnungen.csv": fixture("Rechnungen.csv"),
+        "CSVs/Belege.csv": belege,
+        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+      }),
+    );
+    const gutschrift = preview.vouchers.find((v) => v.voucher.number === "399")!;
+    expect(gutschrift.voucher.type).toBe("purchasecreditnote");
+    expect(gutschrift.voucher.net).toBe(-10_000);
+    expect(gutschrift.voucher.tax).toBe(-1900);
+    expect(gutschrift.voucher.categories).toEqual([{ categoryId: "Software/EDV", net: -10_000, tax: -1900, rate: 1900 }]);
   });
 });

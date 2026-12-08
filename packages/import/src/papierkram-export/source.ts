@@ -32,12 +32,12 @@ import type {
 } from "./types.ts";
 import { mapPapierkramTimes } from "./zeiten.ts";
 
-const base = (path: string) => path.split("/").pop() ?? path;
+const base = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 function findCsv(files: Record<string, Uint8Array>, names: string[]): { path: string; bytes: Uint8Array } | null {
   const wanted = names.map((n) => n.toLowerCase());
   for (const [path, bytes] of Object.entries(files)) {
-    if (path.endsWith("/") || isSepaPath(path)) continue;
+    if (path.endsWith("/") || path.endsWith("\\") || isSepaPath(path)) continue;
     const name = base(path).toLowerCase();
     if (wanted.includes(name)) return { path, bytes };
   }
@@ -142,9 +142,7 @@ function appendPreviewWarnings(
   articles: PapierkramExportArticleResult[],
 ): { withFile: number; withoutFile: number } {
   const withFile =
-    vouchers.filter((v) => v.files.length > 0).length +
-    orders.filter((o) => o.files.length > 0).length +
-    dunnings.filter((d) => d.files.length > 0).length;
+    vouchers.filter((v) => v.files.length > 0).length + orders.filter((o) => o.files.length > 0).length + dunnings.filter((d) => d.files.length > 0).length;
   const withoutFile = vouchers.length + orders.length + dunnings.length - withFile;
   if (withoutFile > 0) warnings.push(`${withoutFile} Beleg(e)/Dokument(e) ohne zugeordnetes PDF.`);
   const orphanPayments = paymentRows.filter((row) => {
@@ -156,9 +154,7 @@ function appendPreviewWarnings(
     warnings.push(`${orphanPayments.length} Zahlungszeile(n) ohne passenden Beleg oder Rechnung.`);
   }
   if (times.some((t) => t.ok)) {
-    warnings.push(
-      "Zeiteinträge: Im CSV ist nicht erkennbar, ob eine Zeit schon abgerechnet war; solche Einträge können als offen unter Leistungen landen.",
-    );
+    warnings.push("Zeiteinträge: Im CSV ist nicht erkennbar, ob eine Zeit schon abgerechnet war; solche Einträge können als offen unter Leistungen landen.");
   }
   const failedTimes = times.filter((t) => !t.ok).length;
   if (failedTimes > 0) warnings.push(`${failedTimes} Zeiteintrag/Zeiteinträge nicht übernehmbar (Dauer oder Datum).`);

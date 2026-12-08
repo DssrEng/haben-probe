@@ -32,10 +32,16 @@ function invoiceType(typ: string, gross: Cents): LegacyVoucherType {
   return "invoice";
 }
 
+function isPaidStatus(key: string): boolean {
+  if (key === "paid") return true;
+  if (!key.includes("bezahlt")) return false;
+  return !key.includes("teil") && !key.includes("unbezahlt") && !key.includes("nicht bezahlt");
+}
+
 function invoiceDocumentStatus(status: string): string {
   const key = status.toLowerCase();
   if (key.includes("storn")) return "voided";
-  if (key.includes("bezahlt") && !key.includes("teil")) return "paid";
+  if (isPaidStatus(key)) return "paid";
   if (key.includes("entwurf")) return "draft";
   return "unknown";
 }
@@ -73,13 +79,13 @@ function paymentsFromRows(
     };
   }
   const statusKey = fallback.status.toLowerCase();
-  if (statusKey.includes("bezahlt") || statusKey === "paid") {
-    return { status: "balanced", openAmount: ZERO, paidDate: fallback.paidDate, items: [] };
-  }
   if (statusKey.includes("teil") || statusKey === "partially_paid") {
     const paid = absCents(fallback.paid);
     const open: Cents = Math.max(0, absCents(gross) - paid);
     return { status: "partlyPaid", openAmount: open, paidDate: null, items: [] };
+  }
+  if (isPaidStatus(statusKey)) {
+    return { status: "balanced", openAmount: ZERO, paidDate: fallback.paidDate, items: [] };
   }
   if (statusKey.includes("storn") || statusKey === "canceled" || statusKey === "cancelled") {
     return { status: "cancelled", openAmount: ZERO, paidDate: null, items: [] };
@@ -161,7 +167,7 @@ export function mapExpense(row: ExpenseCsvRow, paymentRows: PapierkramExportPaym
     tax: signedTax,
     gross: signedAbsGross,
     taxes,
-    categories: row.categories ? [{ categoryId: row.categories, net, tax, rate: taxes[0]?.rate ?? ZERO_RATE }] : [],
+    categories: row.categories ? [{ categoryId: row.categories, net: signedNet, tax: signedTax, rate: taxes[0]?.rate ?? ZERO_RATE }] : [],
     fileIds: [],
     remark: remarkParts(row.subject, row.note, privat, row.categories, row.provenance ? `Herkunft ${row.provenance}` : ""),
   };

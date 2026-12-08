@@ -1,10 +1,23 @@
 import type { PapierkramExportFile } from "./types.ts";
 
-const base = (path: string) => path.split("/").pop() ?? path;
+const base = (path: string) => path.split(/[\\/]/).pop() ?? path;
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
+
+function isPdfBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.byteLength >= 5 &&
+    bytes.byteLength <= MAX_PDF_BYTES &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  );
+}
 
 /** SEPA-Ordner und Entwurfs-PDFs gehören nicht zum Umzug (#2480). */
 export function isSepaPath(path: string): boolean {
-  return /(^|\/)sepa[^/]*\//i.test(path) || /lastschriftmandat/i.test(path);
+  return /(^|[\\/])sepa[^\\/]*[\\/]/i.test(path) || /lastschriftmandat/i.test(path);
 }
 
 export function isDraftInvoicePdf(filename: string): boolean {
@@ -74,13 +87,18 @@ export function indexPdfs(files: Record<string, Uint8Array>): PapierkramPdfIndex
   const dunnings = new Map<string, PapierkramExportFile[]>();
   const warnings: string[] = [];
   const unused: string[] = [];
+  const invalid: string[] = [];
 
   for (const [path, bytes] of Object.entries(files)) {
-    if (path.endsWith("/")) continue;
+    if (path.endsWith("/") || path.endsWith("\\")) continue;
     if (isSepaPath(path)) continue;
     const filename = base(path);
     if (!/\.pdf$/i.test(filename)) continue;
     if (isDraftInvoicePdf(filename)) continue;
+    if (!isPdfBytes(bytes)) {
+      invalid.push(filename);
+      continue;
+    }
 
     const invoice = matchInvoicePdf(filename);
     if (invoice) {
@@ -125,6 +143,11 @@ export function indexPdfs(files: Record<string, Uint8Array>): PapierkramPdfIndex
     expenses.set(number, list);
   }
 
+  if (invalid.length > 0) {
+    warnings.push(
+      `${invalid.length} Datei(en) übersprungen (kein gültiges PDF oder größer als 20 MB): ${invalid.slice(0, 5).join(", ")}${invalid.length > 5 ? " …" : ""}`,
+    );
+  }
   if (unused.length > 0) {
     warnings.push(`${unused.length} PDF(s) ohne Zuordnung: ${unused.slice(0, 5).join(", ")}${unused.length > 5 ? " …" : ""}`);
   }
