@@ -19,6 +19,7 @@ export function contactOut(contact: Contact, baseUrl: string): ContactOut {
     land: contact.land,
     email: contact.email,
     telefon: contact.telefon,
+    kommunikation: contact.kommunikation,
     ustId: contact.ustId,
     iban: contact.iban,
     leitwegId: contact.leitwegId,
