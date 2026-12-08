@@ -349,7 +349,7 @@ Den Privatanteil gibt es im Einzelunternehmen und in der GbR; bei einer GmbH ode
 1. Im Menü **⋯** der Position **Privatanteil abspalten** wählen (nicht bei Anlagen und Einfuhrumsatzsteuer). Darunter steht dann die Zeile **davon privat**.
 2. Den Prozentsatz (0,01 bis 99,99) oder den Betrag eingeben; es gilt das Feld, das du zuletzt geändert hast.
 
-Der Satz hat bis zu zwei Nachkommastellen, etwa 81,63. Das ist eine Festlegung von Haben, keine gesetzliche Regel; mehr Stellen rundet Haben nicht selbst: Das Feld meldet beim Verlassen das Ergebnis, etwa „Betrieblich 18,37 %, privat 81,63 %“, und lässt die Eingabe stehen.
+Der Satz hat bis zu zwei Nachkommastellen, etwa 81,63. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Mehr Stellen rundet Haben nicht selbst: Das Feld meldet beim Verlassen das Ergebnis, etwa „Betrieblich 18,37 %, privat 81,63 %“, und lässt die Eingabe stehen. Gespeichert wird der Betrag: Ein Satz mit Nachkommastellen öffnet danach als Betrag. Das Prozentfeld zeigt dann den Satz, den der Betrag ergibt, mit dem Hinweis „Gilt als Betrag“. Bei kleinen Beträgen weicht er in der letzten Stelle ab.
 
 Ganz privat wählst du stattdessen die Kategorie **Privatentnahme**.
 

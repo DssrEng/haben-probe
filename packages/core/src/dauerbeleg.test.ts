@@ -125,9 +125,9 @@ describe("Dauerbelege: Umstellung auf Positionen (#1975)", () => {
     // Gegenrechnung: 42,13 € × 40 % = 16,85 €, 8,00 € × 40 % = 3,20 €; 10,00 € × 40 % = 4,00 €, 0,70 € × 40 % = 0,28 €
     expect(amounts).toEqual([
       { taxRate: 1900, net: 2_528, tax: 480, category: "telefon", description: "", key: "k1" },
-      { taxRate: 1900, net: 1_685, tax: 320, category: "privatentnahme", description: "", key: "k2", parentKey: "k1", rate: 4_000 },
+      { taxRate: 1900, net: 1_685, tax: 320, category: "privatentnahme", description: "", key: "k2", parentKey: "k1" },
       { taxRate: 700, net: 600, tax: 42, category: "telefon", description: "", key: "k3" },
-      { taxRate: 700, net: 400, tax: 28, category: "privatentnahme", description: "", key: "k4", parentKey: "k3", rate: 4_000 },
+      { taxRate: 700, net: 400, tax: 28, category: "privatentnahme", description: "", key: "k4", parentKey: "k3" },
     ]);
     // Der Lauf macht daraus den Platz der Position, wie am Beleg (parentId)
     expect(dauerbelegPositionen({ category: "telefon", amounts }).map((p) => p.parentId)).toEqual([undefined, 1, undefined, 3]);
@@ -142,7 +142,7 @@ describe("Dauerbelege: Umstellung auf Positionen (#1975)", () => {
       dauerbelegAlsPositionen({ category: "telefon", privateShare: 25, amounts: [{ taxRate: 1900, net: 100, tax: 19, category: null }] }, schluessel()),
     ).toEqual([
       { taxRate: 1900, net: 75, tax: 14, category: "telefon", description: "", key: "k1" },
-      { taxRate: 1900, net: 25, tax: 5, category: "privatentnahme", description: "", key: "k2", parentKey: "k1", rate: 2_500 },
+      { taxRate: 1900, net: 25, tax: 5, category: "privatentnahme", description: "", key: "k2", parentKey: "k1" },
     ]);
   });
 
@@ -221,10 +221,7 @@ describe("Dauerbelege: Umstellung auf Positionen (#1975)", () => {
       const amounts = saetze.map((taxRate) => ({ taxRate, net: zufall(5) === 0 ? 0 : betrag(), tax: taxRate === 0 || zufall(5) === 0 ? 0 : betrag() }));
       const vorlage = { category: "telefon" as const, privateShare: [0, 1, 25, 33, 40, 50, 99, 100][zufall(7)]!, amounts: amounts.sort(() => zufall(1) - 0.5) };
       const umgestellt = dauerbelegAlsPositionen(vorlage, schluessel())!;
-      const positionen = dauerbelegPositionen({ category: "telefon", amounts: umgestellt });
-      // Der Satz der Vorlage geht an die Entnahme (#2623); sonst unverändert wie der bisherige Lauf
-      expect(positionen.every((p) => p.privateRate === undefined || p.privateRate === vorlage.privateShare * 100)).toBe(true);
-      expect(positionen.map(({ privateRate: _privateRate, ...p }) => p)).toEqual(bisherigerLauf(vorlage));
+      expect(dauerbelegPositionen({ category: "telefon", amounts: umgestellt })).toEqual(bisherigerLauf(vorlage));
       // Nach der Umstellung findet die Umstellung nichts mehr
       expect(dauerbelegAlsPositionen({ ...vorlage, privateShare: 0, amounts: umgestellt }, schluessel())).toBeNull();
       // Summen der Vorlage und damit Netto, Steuer und Brutto des Belegs bleiben
@@ -257,16 +254,6 @@ describe("Dauerbelege: Verweis des Privatanteils in der Vorlage (#1975)", () => 
       ]),
     ).toContain("Position 1: Nur eine Privatentnahme kann zu einer anderen Position gehören");
     expect(probleme([telefon, { ...entnahme, key: "a" }])).toEqual(["Jede Position der Vorlage braucht einen eigenen Schlüssel."]);
-  });
-
-  it("trägt den Privatanteil-Satz an der Entnahme und weist ihn sonst ab (#2623)", () => {
-    const probleme = (amounts: Parameters<typeof dauerbelegProbleme>[0]["amounts"]) => dauerbelegProbleme({ ...vorlage, amounts });
-    // Der Satz steht in derselben jsonb-Spalte `amounts` wie die Zeile: keine Spalte, keine Migration
-    expect(probleme([telefon, { ...entnahme, rate: 8_163 }])).toEqual([]);
-    // Nur an einer Entnahme und nur im Bereich, den das Feld annimmt (0,01 bis 99,99 %)
-    const abgewiesen = "Der Privatanteil-Satz steht nur an einer Entnahme, zwischen 0,01 und 99,99 %.";
-    expect(probleme([{ ...telefon, rate: 8_163 }, entnahme])).toContain(abgewiesen);
-    for (const rate of [0, 10_000]) expect(probleme([telefon, { ...entnahme, rate }]), String(rate)).toContain(abgewiesen);
   });
 
   it("ohne Verweis bleibt eine Entnahme gültig; der Lauf setzt dann keinen Platz", () => {

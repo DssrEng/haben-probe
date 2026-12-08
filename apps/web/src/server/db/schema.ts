@@ -2997,20 +2997,12 @@ export const documentSplits = pgTable(
     /**
      * Position desselben Belegs, zu der diese gehört (#1975, docs/adr/positionen-parent-id.md). Heute nur ein
      * Privatanteil (CHECK): die Position, von der er abgespalten ist. Gespeichert bleibt der Betrag; den Prozentsatz
-     * trägt `private_rate` an der Entnahme, bei Belegen aus der Zeit davor rechnet ihn die Ansicht aus Anteil und
-     * Ausgangsposition zurück. Höchstens ein Anteil je Position, die Ausgangsposition gehört
+     * rechnet die Ansicht aus Anteil und Ausgangsposition. Höchstens ein Anteil je Position, die Ausgangsposition gehört
      * selbst zu keiner und ist keine Entnahme, beide haben denselben Satz (Trigger haben_check_split_parent_id, 0368).
      * Wird die Ausgangsposition gelöscht, bleibt der Anteil als gewöhnliche Entnahme stehen: Ein Verweis darf keine
      * Beträge mitnehmen. Ohne Standardwert, damit ältere Siegel gültig bleiben.
      */
     parentId: uuid("parent_id").references((): AnyPgColumn => documentSplits.id, { onDelete: "set null" }),
-    /**
-     * Nur an einer Entnahme (#2623): der Privatanteil-Satz, zu dem sie abgeteilt wurde, in Basispunkten (8163 = 81,63 %).
-     * Er wird damit gespeichert und beim Öffnen nicht aus den Beträgen zurückgerechnet; leer bei Belegen aus der Zeit
-     * davor, dort bleibt es bei der Rückrechnung (privatanteile.ts). Ohne Standardwert, damit ältere Siegel ohne die
-     * Spalte gültig bleiben.
-     */
-    privateRate: smallint("private_rate").$type<BasisPoints>(),
   },
   (t) => [
     uniqueIndex("document_splits_position").on(t.documentId, t.position),

@@ -4,15 +4,12 @@ import {
   parseEuro,
   PRIVATENTNAHME,
   privatSatz,
-  privatanteilInProzent,
   prozentText,
   restLautBeleg,
-  roundHalfAwayFromZero,
   taxOf,
   type BasisPoints,
   type Cents,
   type ExpenseCategory,
-  type NettoSteuer,
 } from "@haben/core";
 import { bruttoZerlegen } from "../../../lib/betragszeile.ts";
 import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, neuerAnteil, nettoSteuer, privatanteilMoeglich } from "./-beleg-privatanteil.ts";
@@ -318,29 +315,11 @@ export function gesamtLautBeleg(text: string): Cents | null | undefined {
 }
 
 /**
- * Der Privatanteil-Satz zu einer Unterzeile (#2623): der Satz, der im Feld steht, sonst der Satz, den die Beträge genau
- * ergeben (privatanteilInProzent, die Umkehrung der Buchung). null, wenn keiner genau passt; dann rechnet ihn das Öffnen aus
- * den Beträgen nach. In Fremdwährung zählt nur das Netto.
- *
- * Steht ein Satz im Feld — eingetippt oder aus `private_rate` geladen —, gilt er, denn die Beträge sind aus ihm gerechnet.
- * Ihn durch die Rückrechnung zu ersetzen, ließe den Satz beim bloßen Speichern wandern: 81,63 % und 81,62 % ergeben
- * dieselben Beträge, und die Rückrechnung findet den Nachbarn. Leer ist das Feld nur bei Betragseingabe (oder wenn
- * niemand einen Satz gesetzt hat); dann rechnet Haben ihn wie bisher zurück.
- */
-function satzDerEntnahme(position: PositionState, anteil: PositionState, privat: NettoSteuer, basis: Basis, fremd: boolean): BasisPoints | null {
-  const ausFeld = privatSatz(anteil.prozent);
-  if (ausFeld !== null) return roundHalfAwayFromZero(ausFeld * 100);
-  const gesamt = nettoSteuer(position, basis);
-  const prozent = gesamt ? privatanteilInProzent(gesamt, privat, fremd) : null;
-  return prozent === null || prozent <= 0 ? null : roundHalfAwayFromZero(prozent * 100);
-}
-
-/**
  * Was saveDocument als `positions` bekommt; `parentId` ist der Platz (ab 1) der Ausgangsposition in derselben Liste. Eine
  * Position mit Unterzeile „davon privat“ geht als betrieblicher Rest und dahinter die Entnahme mit ihrer Steuer (B2,
  * -beleg-privatanteil.ts); in Fremdwährung verteilt der Server die Steuer mit dem Kurs.
  */
-export function positionenFuerSpeichern(positionen: readonly PositionState[], basis: Basis, fremd = false) {
+export function positionenFuerSpeichern(positionen: readonly PositionState[], basis: Basis) {
   const zeilen = gefuellt(positionen).flatMap((p) => {
     const anteil = anteilVon(positionen, p.key);
     const privat = anteil ? entnahme(p, anteil, basis) : null;
@@ -355,8 +334,6 @@ export function positionenFuerSpeichern(positionen: readonly PositionState[], ba
       description: p.description.trim(),
       key: p.key,
       von: null as number | null,
-      // Der Satz steht nur an einer Entnahme (#2623)
-      privateRate: null,
     };
     if (!privat || (privat.net === 0 && privat.tax === 0)) return [position];
     const teil = {
@@ -368,8 +345,6 @@ export function positionenFuerSpeichern(positionen: readonly PositionState[], ba
       net: privat.net,
       tax: privat.tax,
       description: "",
-      // Der Satz geht mit, damit das Öffnen ihn nicht zurückrechnen muss (#2623)
-      privateRate: satzDerEntnahme(p, anteil!, privat, basis, fremd),
     };
     return [position, { ...teil, key: anteil!.key, von: p.key }];
   });

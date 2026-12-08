@@ -125,7 +125,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const fehler = prozentFehler ?? betragFehler;
   const privat = entnahme(position, p, basis);
   const anzeige = prozentAnzeige(position, p, basis, f.foreign);
-  // Gilt ein Betrag, den kein Prozentsatz genau ergibt, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet
+  // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet
   const hinweis = !fehler && !anzeige.ganz;
   // Leer sagt das Feld darunter, was hineingehört (#2623)
   const feldHinweis = !fehler && leer;
@@ -193,7 +193,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
             </span>
           ) : hinweis ? (
             <span id={`${id}-hinweis`} className="field-hint">
-              Gilt als Betrag, kein Prozentsatz ergibt ihn genau. Ein Prozentsatz rechnet ihn neu.
+              Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.
             </span>
           ) : (
             <span id={`${id}-feld-hinweis`} className="field-hint">

@@ -15,7 +15,7 @@ import {
   type PositionState,
 } from "./-beleg-positionen.ts";
 import { abweichendeSteuer, positionenAusDetail } from "./-beleg-laden.ts";
-import { entnahme, neuerAnteil } from "./-beleg-privatanteil.ts";
+import { neuerAnteil } from "./-beleg-privatanteil.ts";
 
 // Beispiel aus dem Entwurf (#1975): Funknetz-Rechnung über 45,90 €, drei Positionen zu 19 %
 const gespeichert = [
@@ -383,11 +383,8 @@ describe("Ansage nach dem Verschieben (TDD-Review #2463)", () => {
     const geaendert = aenderePositionen(geladen, geladen[0]!.key, { taxRate: 700 }, "brutto");
     // Brutto 120,00 € gesamt und 20,00 € privat bleiben beim Wechsel auf 7 % stehen
     expect(geaendert[0]!.betrag).toBe("120,00");
-    expect(geaendert[1]!.privatBetrag).toBeNull();
-    // Die Unterzeile öffnet mit ihrem Satz (#2623): Er rechnet die Entnahme zum neuen Satz der Position neu
-    expect(geaendert[1]!.prozent).toBe("16,67");
-    expect(geaendert[1]!.fest).toBeNull();
-    expect(entnahme(geaendert[0]!, geaendert[1]!, "brutto")).toEqual({ net: 1_869, tax: 131 });
+    expect(geaendert[1]!.privatBetrag).toBe("20,00");
+    expect(geaendert[1]!.fest).toEqual({ net: 1_869, tax: 131 });
   });
 
   it("Review #2463: bei 50 Positionen fehlt „Position hinzufügen“ und „Rest als Position“, stattdessen steht die Grenze (DESIGN.md)", async () => {

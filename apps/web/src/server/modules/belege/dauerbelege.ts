@@ -68,8 +68,6 @@ export const dauerbelegInputSchema = z.object({
         key: z.uuid().optional(),
         /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (geprüft in dauerbelegProbleme) */
         parentKey: z.uuid().nullable().optional(),
-        /** Nur an einer Entnahme: der Privatanteil-Satz in Basispunkten (#2623), geprüft in dauerbelegProbleme */
-        rate: inBasisPoints(z.number().int().min(1).max(9999)).optional(),
       }),
     )
     .min(1, "Beträge fehlen")

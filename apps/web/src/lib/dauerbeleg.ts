@@ -1,4 +1,4 @@
-import { PRIVATENTNAHME, type BasisPoints } from "@haben/core";
+import { PRIVATENTNAHME } from "@haben/core";
 import type { DauerbelegValues } from "../components/DauerbelegForm.tsx";
 
 /** Vorlage als JSON und Vertrag als Datei für die Server Function saveDauerbeleg */
@@ -23,33 +23,22 @@ export type VorlagenBetrag = DauerbelegValues["amounts"][number];
  */
 export function vorlagenBetraege<Kategorie extends string>(
   betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
-  zeilen: readonly { category?: Kategorie | null; description?: string; zeilenKey?: string; parentKey?: string | null; rate?: BasisPoints }[],
+  zeilen: readonly { category?: Kategorie | null; description?: string; zeilenKey?: string; parentKey?: string | null }[],
   vorlage: {
     /** Im Formular gewählte Kategorie der Vorlage */
     gewaehlt: Kategorie;
     /** Kategorie, mit der die Vorlage geladen wurde: nur zum Vergleich mit der Kategorie je Zeile */
     geladen: string;
   },
-): {
-  taxRate: VorlagenBetrag["taxRate"];
-  net: number;
-  tax: number;
-  category: Kategorie;
-  description: string;
-  key?: string;
-  parentKey?: string;
-  rate?: BasisPoints;
-}[] {
+): { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number; category: Kategorie; description: string; key?: string; parentKey?: string }[] {
   const gespeichert = betraege.map((betrag, i) => {
-    const { category, description, zeilenKey, rate } = zeilen[i] ?? {};
+    const { category, description, zeilenKey } = zeilen[i] ?? {};
     const eigene = category ?? null;
     return {
       ...betrag,
       category: eigene === null || eigene === vorlage.geladen ? vorlage.gewaehlt : eigene,
       description: description ?? "",
       ...(zeilenKey ? { key: zeilenKey } : {}),
-      // Der gespeicherte Privatanteil-Satz an der Entnahme muss ein Speichern überstehen (#2623)
-      ...(rate === undefined ? {} : { rate }),
     };
   });
   return gespeichert.map((zeile, i) => {

@@ -3151,13 +3151,6 @@
       "when": 1796744005314,
       "tag": "0449_zm_vermerk_trigger",
       "breakpoints": true
-    },
-    {
-      "idx": 450,
-      "version": "7",
-      "when": 1796751320663,
-      "tag": "0450_privatanteil_satz",
-      "breakpoints": true
     }
   ]
 }

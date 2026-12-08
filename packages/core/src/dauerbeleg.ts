@@ -44,12 +44,6 @@ export interface DauerbelegBetrag {
   key?: string;
   /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (wie `document_splits.parent_id` am Beleg) */
   parentKey?: string | null;
-  /**
-   * Nur an einer Entnahme: der Satz, zu dem sie abgeteilt wurde (#2623), in Basispunkten (8163 = 81,63 %). Er steht in
-   * derselben jsonb-Spalte `amounts` wie die Beträge der Zeile und braucht keine Spalte. Eine Vorlage aus der Zeit davor
-   * trägt ihn nicht; die Fläche aus #2721 dockt an diesem Feld an.
-   */
-  rate?: BasisPoints;
 }
 
 /** Eine Position der Vorlage, wie der erzeugte Beleg sie als Zeile bekommt (#1975) */
@@ -61,8 +55,6 @@ export interface DauerbelegPosition {
   tax: Cents;
   /** Nur an einem Privatanteil: Platz (ab 1) seiner Position in derselben Liste (schreibePositionen, verweisIssues) */
   parentId?: number;
-  /** Nur an einem Privatanteil (#2623): der Satz der Vorlage in Basispunkten (8163 = 81,63 %), geht an die Entnahme des Belegs */
-  privateRate?: BasisPoints;
 }
 
 const mitBetrag = (a: { net: Cents; tax: Cents }) => a.net !== 0 || a.tax !== 0;
@@ -91,7 +83,6 @@ export function dauerbelegPositionen(vorlage: { category: string; amounts: reado
       net: a.net,
       tax: a.tax,
       ...(parentId === undefined ? {} : { parentId }),
-      ...(a.rate === undefined ? {} : { privateRate: a.rate }),
     };
   });
 }
@@ -132,7 +123,7 @@ export function dauerbelegAlsPositionen(
   if (positionen.length === 0) return null;
   const keys = positionen.map(() => neuerSchluessel());
   // Die Entnahme gehört zu der Zeile, aus der sie abgeteilt ist (parentId, Platz ab 1): je Satz genau eine
-  return positionen.map(({ category, taxRate, net, tax, parentId, privateRate }, i) => ({
+  return positionen.map(({ category, taxRate, net, tax, parentId }, i) => ({
     taxRate,
     net,
     tax,
@@ -140,7 +131,6 @@ export function dauerbelegAlsPositionen(
     description: "",
     key: keys[i]!,
     ...(parentId ? { parentKey: keys[parentId - 1]! } : {}),
-    ...(privateRate === undefined ? {} : { rate: privateRate }),
   }));
 }
 
@@ -230,9 +220,6 @@ export function dauerbelegProbleme(vorlage: {
     probleme.push("Eine Position der Vorlage hat eine Kategorie, die es als Dauerbeleg nicht gibt.");
   if (vorlage.amounts.some((a) => a.category === PRIVATENTNAHME) && !vorlage.amounts.some((a) => a.category !== undefined && a.category !== PRIVATENTNAHME))
     probleme.push("Eine Entnahmezeile braucht mindestens eine betriebliche Position.");
-  // Der gespeicherte Satz gehört an eine Entnahme und in den Bereich, den das Feld annimmt (0,01 bis 99,99 %, #2623)
-  if (vorlage.amounts.some((a) => a.rate !== undefined && (a.category !== PRIVATENTNAHME || a.rate <= 0 || a.rate >= 10_000)))
-    probleme.push("Der Privatanteil-Satz steht nur an einer Entnahme, zwischen 0,01 und 99,99 %.");
   probleme.push(...verweisProbleme(vorlage.amounts));
   if (vorlage.kleinbetrag) {
     probleme.push(...kleinbetragProbleme(vorlage));

@@ -2,7 +2,7 @@ import { formatDecimal } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
 import { betraegeDerEingabe, positionenDerEingabe } from "../../../server/modules/belege/beleg-eingabe.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
-import { aenderePositionen, type PositionState, positionenFuerSpeichern } from "./-beleg-positionen.ts";
+import { aenderePositionen, positionenFuerSpeichern } from "./-beleg-positionen.ts";
 import { abweichendeSteuer, positionenAusDetail } from "./-beleg-laden.ts";
 import { neuerAnteil } from "./-beleg-privatanteil.ts";
 import { documentFieldErrors, documentFigures, documentInput } from "./-beleg-pruefung.ts";
@@ -54,78 +54,7 @@ function speichern(brutto: string, prozent: string | null) {
   return { gespeichert: positionenDerEingabe(eingabe, amounts).map((p) => ({ ...p, originalNet: null })), amounts };
 }
 
-/**
- * Den Zustand des Formulars wieder so speichern wie saveDocument: gebraucht für die zweite Runde „laden, speichern“,
- * in der der gespeicherte Satz stehen bleiben muss (#2623). `detail` trägt die Währung, in Fremdwährung rechnet sonst
- * nichts; die Satzzeilen der Belegwährung kommen mit, weil die Detailansicht sie beim Öffnen braucht.
- */
-function speichernAus(positionen: PositionState[], currency = "EUR", detail: Detail = data) {
-  const z = zeilen(positionen);
-  const f = felder(currency);
-  const input = documentInput(f, z, documentFigures(f, z, detail, false));
-  const eingabe = { ...input, currency, splits: [], privateShare: 0 } as never;
-  const amounts = betraegeDerEingabe(eingabe);
-  return { positionen: positionenDerEingabe(eingabe, amounts), amounts };
-}
-
-const saetze = (positionen: readonly { category: string | null; taxRate: number; privateRate?: number | null }[]) =>
-  positionen.map((p) => [p.category, p.privateRate ?? null]);
-
 describe("Privatanteil über Speichern und Neuöffnen (#1975)", () => {
-  it("der Satz geht beim Speichern mit und öffnet wieder als Satz (#2623)", () => {
-    const { gespeichert: positionen } = speichern("34,99", "81,63");
-    expect(positionen.map((p) => [p.category, p.privateRate ?? null])).toEqual([
-      ["telefon", null],
-      ["privatentnahme", 8_163],
-    ]);
-    // So, wie der Server die Zeilen liefert, öffnet das Formular wieder mit demselben Satz
-    const geladen = positionenAusDetail(positionen, [], false, "brutto");
-    expect(geladen[1]!.prozent).toBe("81,63");
-  });
-
-  it("der Satz bleibt beim zweiten Speichern stehen: laden, speichern, wieder laden, speichern (#2623)", () => {
-    const erste = speichern("34,99", "81,63").gespeichert;
-    expect(saetze(erste)).toEqual([
-      ["telefon", null],
-      ["privatentnahme", 8_163],
-    ]);
-    // Zweite Runde ohne eine Eingabe: So, wie der Server die Zeilen liefert, wieder speichern
-    const geladen = positionenAusDetail(erste, [], false, "brutto");
-    expect(geladen[1]!.prozent).toBe("81,63");
-    const zweite = speichernAus(geladen).positionen;
-    // Der gespeicherte Satz geht der Rückrechnung vor: 81,63 bleibt 81,63, nicht 81,62
-    expect(saetze(zweite)).toEqual([
-      ["telefon", null],
-      ["privatentnahme", 8_163],
-    ]);
-    // Und es wandert kein Cent: betrieblich 5,40/1,03 und Entnahme 24,00/4,56 wie in der ersten Runde
-    expect(zweite.map((p) => [p.category, p.net, p.tax])).toEqual([
-      ["telefon", 540, 103],
-      ["privatentnahme", 2_400, 456],
-    ]);
-    // Ein drittes Öffnen zeigt weiter denselben Satz
-    expect(positionenAusDetail(zweite, [], false, "brutto")[1]!.prozent).toBe("81,63");
-  });
-
-  it("Fremdwährung: der gespeicherte Satz bleibt beim zweiten Speichern stehen (#2623)", () => {
-    const usd = { ...data, document: { vorsteuerAbzug: true, currency: "USD" } } as unknown as Detail;
-    const [leer] = positionenAusDetail([{ ...gespeichert("telefon", 1900, 0, 0), originalNet: 0 }], [], true, "brutto");
-    const [position] = aenderePositionen([leer!], leer!.key, { betrag: "5,01" }, "brutto");
-    const erste = speichernAus([position!, neuerAnteil(position!.key, 999, "42,87", 1900)], "USD", usd);
-    expect(saetze(erste.positionen)).toEqual([
-      ["telefon", null],
-      ["privatentnahme", 4_287],
-    ]);
-    // In Belegwährung verteilt der Server die Steuer nach Netto; dort zählt für den Satz nur das Netto (nurNetto)
-    const geladen = positionenAusDetail(erste.positionen, erste.amounts as never, true, "brutto");
-    const zweite = speichernAus(geladen, "USD", usd).positionen;
-    expect(saetze(zweite)).toEqual([
-      ["telefon", null],
-      ["privatentnahme", 4_287],
-    ]);
-    expect(zweite.map((p) => [p.category, p.net, p.tax])).toEqual(erste.positionen.map((p) => [p.category, p.net, p.tax]));
-  });
-
   it("5,10 € brutto mit 40 % privat: keine Steuer laut Beleg, die niemand eingetippt hat", () => {
     const { gespeichert: positionen, amounts } = speichern("5,10", "40");
     expect(positionen.map((p) => [p.category, p.net, p.tax])).toEqual([
@@ -177,7 +106,7 @@ describe("Vorsteuervorschau mit Privatanteil (#1975, #1221)", () => {
   const [telefon] = positionenAusDetail([{ ...gespeichert("telefon", 1900, 2_940, 559), description: "Tarif" }], [], false, "brutto");
 
   it("eine Entnahme ohne Verweis zählt nicht als betrieblich", () => {
-    // Altbestand: 17,64 € + 3,35 € betrieblich, 11,76 € + 2,24 € Entnahme, 39,98 % erkennbar (#2623)
+    // Altbestand: 17,64 € + 3,35 € betrieblich, 11,76 € + 2,24 € Entnahme, keine ganze Prozentzahl erkennbar
     const geladen = positionenAusDetail([gespeichert("telefon", 1900, 1_764, 336), gespeichert("privatentnahme", 1900, 1_176, 223)], [], false, "brutto");
     const zahlen = documentFigures(felder(), zeilen(geladen), data, false);
     expect(betrieblichJeSatz(zahlen)).toEqual([{ net: 1_764, tax: 336 }]);

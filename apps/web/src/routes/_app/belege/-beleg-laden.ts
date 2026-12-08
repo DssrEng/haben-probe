@@ -17,8 +17,6 @@ export interface GespeichertePosition {
   tax: Cents;
   originalNet: Cents | null;
   parentId?: number | null;
-  /** Nur an einer Entnahme (#2623): gespeicherter Privatanteil-Satz in Basispunkten; null bei Belegen aus der Zeit davor */
-  privateRate?: BasisPoints | null;
 }
 
 /** Gespeicherte Beträge je Satz, in Euro und in Belegwährung */
@@ -102,11 +100,10 @@ export function positionenAusDetail(
     };
     if (!anteil) return [position];
     const unterzeile = neuerAnteil(position.key, nextPositionKey(), anteil.prozent, p.taxRate);
-    // In Fremdwährung hat der Server die Steuer nach Netto verteilt, gespeichert ist nur das Netto: Der Betrag kommt aus dem
-    // Netto zurück (bruttoDerEntnahme), damit im Feld steht, was eingegeben war, auch wenn sich ein Satz findet
-    // Sonst gilt die Entnahme als Betrag, wenn sich kein Prozentsatz findet: Er bleibt, auch wenn sich die Position ändert
+    // Ohne ganzen Prozentsatz gilt die Entnahme als Betrag: Er steht im Feld und bleibt, auch wenn sich die Position ändert
+    // In Fremdwährung hat der Server die Steuer nach Netto verteilt: das Brutto aus dem Netto, wie es eingegeben war
     const brutto = fremd ? bruttoDerEntnahme({ net: p.net, tax: p.tax }, anteil.fest.net) : anteil.fest.net + anteil.fest.tax;
-    const privatBetrag = fremd || !anteil.prozent ? formatDecimal(basis === "brutto" ? brutto : anteil.fest.net) : null;
+    const privatBetrag = anteil.prozent ? null : formatDecimal(basis === "brutto" ? brutto : anteil.fest.net);
     return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest, privatBetrag }];
   });
 }

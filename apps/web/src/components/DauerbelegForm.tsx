@@ -1,14 +1,4 @@
-import {
-  amountError,
-  dauerbelegSummen,
-  KLEINBETRAG_GRENZE,
-  KLEINBETRAG_HINWEIS,
-  parseEuro,
-  type BasisPoints,
-  type Cents,
-  type Recurrence,
-  type Rechtsform,
-} from "@haben/core";
+import { amountError, dauerbelegSummen, KLEINBETRAG_GRENZE, KLEINBETRAG_HINWEIS, parseEuro, type Cents, type Recurrence, type Rechtsform } from "@haben/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { savedAsChoice, type ContactChoice } from "./ContactCombobox.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
@@ -44,17 +34,7 @@ export interface DauerbelegValues {
   category: string;
   payment: "bank" | "privat" | "kasse";
   /** Positionen der Vorlage (#1975): Kategorie, Beschreibung, Schlüssel und an einer Entnahme der Verweis auf ihre Zeile */
-  amounts: {
-    taxRate: Rate;
-    net: number;
-    tax: number;
-    category?: string | null;
-    description?: string;
-    key?: string;
-    parentKey?: string | null;
-    /** Nur an einer Entnahme: der gespeicherte Privatanteil-Satz in Basispunkten (#2623) */
-    rate?: BasisPoints;
-  }[];
+  amounts: { taxRate: Rate; net: number; tax: number; category?: string | null; description?: string; key?: string; parentKey?: string | null }[];
   taxShown: boolean;
   /** Kleinbetragsrechnung: Endbetrag mit Steuersatz bis 250 € je Termin (§ 33 UStDV, #1101) */
   kleinbetrag: boolean;

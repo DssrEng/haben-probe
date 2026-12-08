@@ -1,6 +1,6 @@
 import { belegAnteile, bruttoAnteile } from "./beleg-anteile.ts";
 import { PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
-import { roundHalfAwayFromZero, taxOf, type BasisPoints, type Cents, type Prozent } from "./money.ts";
+import { taxOf, type BasisPoints, type Cents, type Prozent } from "./money.ts";
 
 /*
  * Positionen eines Belegs (#1975, docs/adr/belege-positionen.md): Jeder Beleg besteht aus Positionen mit Kategorie, Satz,
@@ -28,8 +28,6 @@ export interface Satzposition {
   originalNet?: Cents | null;
   /** Nur an einem Privatanteil: Platz (ab 1) seiner Ausgangsposition in derselben Liste (verweisIssues) */
   parentId?: number | null;
-  /** Nur an einem Privatanteil (#2623): der Satz, aus dem er entstand, in Basispunkten (8163 = 81,63 %) */
-  privateRate?: BasisPoints;
 }
 
 /** Satz einer Position, wenn der Beleg noch keine Beträge hat: die Kategorie soll trotzdem stehen bleiben */
@@ -60,9 +58,7 @@ export function positionenAusSaetzen(
     if (privat.net === 0 && privat.tax === 0 && (original?.private ?? 0) === 0) continue;
     // Altbestand mit Kategorie privatentnahme am Beleg: eine Entnahme gehört zu keiner Entnahme (verweisIssues)
     const verweis = category === PRIVATENTNAHME ? {} : { parentId: result.length };
-    // Der Satz, aus dem die Entnahme entstand, geht mit; 100 % wäre keine Entnahme neben einer Position (#2623)
-    const satz = privateShare > 0 && privateShare < 100 ? { privateRate: roundHalfAwayFromZero(privateShare * 100) } : {};
-    result.push({ category: PRIVATENTNAHME, taxRate, ...privat, ...mitOriginal(original?.private), ...satz, ...verweis });
+    result.push({ category: PRIVATENTNAHME, taxRate, ...privat, ...mitOriginal(original?.private), ...verweis });
   }
   return result;
 }
