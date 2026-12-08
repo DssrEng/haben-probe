@@ -254,6 +254,27 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
     expect(frist).toMatchObject({ datum: "2026-07-10", status: "offen", link: "/umsatzsteuer/2026-06" });
   }, 30_000);
 
+  // Selbstprüfung #2715: Karte und Antrag entscheiden gleich, ob das Jahr monatlich ist. Gründung am 03.08.2026, für 2026
+  // nur „ab Juli vierteljährlich“ eingestellt: Januar bis Juni gälten ohne Einstellung als monatlich, liegen aber vor der
+  // Gründung. Ab der Gründung gibt es nur Quartale, also keine Sondervorauszahlung (§ 47 Abs. 1 UStDV); der Antrag geht
+  // ohne Betrag, wie ihn die Karte sendet.
+  it("Gründung im August, ab Juli vierteljährlich: Karte und Antrag ohne Sondervorauszahlung (Selbstprüfung #2648)", async () => {
+    await sql`update company set founded_on = '2026-08-03'`;
+    await startAt("2026-08-03");
+    await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 7, frequency: "vierteljaehrlich" });
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-08-03" });
+    expect(overview).toMatchObject({ frequency: "vierteljaehrlich", termin: null });
+    const sent = await dauerfrist.submitDauerfrist(actor, liveClient(), {
+      kind: "send",
+      year: 2026,
+      sondervorauszahlung: null,
+      berichtigt: false,
+      pin: "1234",
+      herstellerId: "12345",
+    });
+    expect(sent.ok, sent.message).toBe(true);
+  }, 30_000);
+
   it("befreit: kein Antrag", async () => {
     await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "keine" });
     await expect(

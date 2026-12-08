@@ -35,6 +35,16 @@ describe("Abgabeart des Jahres für die Dauerfristverlängerung (#2648)", () => 
   it("ohne Einstellung monatlich, wie überall in Haben", () => {
     expect(dauerfristFrequency([], 2025)).toBe("monatlich");
   });
+  // Selbstprüfung #2715: Im Jahr der Gründung gibt es vor dem Gründungsmonat keine Voranmeldung; Abgabeart und Termin
+  // der Sondervorauszahlung zählen deshalb dieselben Zeiträume, sonst zeigt die Karte keine und der Antrag verlangt eine
+  it("im Jahr der Gründung erst die Zeiträume ab dem Gründungsmonat, wie beim Termin", () => {
+    // Januar bis Juni ohne Einstellung monatlich, aber vor der Gründung im August
+    expect(dauerfristFrequency(jahr(2026, [7, "vierteljaehrlich"]), 2026, "2026-08-03")).toBe("vierteljaehrlich");
+    expect(dauerfristFrequency(jahr(2026, [1, "monatlich"], [7, "vierteljaehrlich"]), 2026, "2026-09-15")).toBe("vierteljaehrlich");
+    expect(dauerfristFrequency(jahr(2026, [1, "vierteljaehrlich"], [10, "monatlich"]), 2026, "2026-08-03")).toBe("monatlich");
+    // Ein anderes Jahr als das der Gründung zählt ganz
+    expect(dauerfristFrequency(jahr(2027, [1, "monatlich"], [7, "vierteljaehrlich"]), 2027, "2026-08-03")).toBe("monatlich");
+  });
 });
 
 describe("Termin der Sondervorauszahlung (#2648)", () => {
