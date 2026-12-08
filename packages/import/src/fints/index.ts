@@ -15,4 +15,15 @@ export {
   type FintsWeiter,
   type FintsZugang,
 } from "./sitzung.ts";
+export {
+  fintsKannUeberweisen,
+  fintsUeberweisen,
+  fintsUeberweisungAbbrechen,
+  fintsUeberweisungBestaetigen,
+  fintsUeberweisungMitTan,
+  type FintsEmpfaengerErgebnis,
+  type FintsEmpfaengerPruefung,
+  type FintsUeberweisungsAntwort,
+  type FintsUeberweisungsAuftrag,
+} from "./ueberweisung.ts";
 export type { BankAccount as FintsKonto, BankingInformation as FintsBankdaten, FinTSClient as FintsClient } from "lib-fints";

@@ -133,19 +133,28 @@ function bild(photo: ClientResponse["tanPhoto"]): string | undefined {
  */
 const FREIGABE_IN_DER_APP = new Set([3955, 3956]);
 
+/** Was die Bank zur Freigabe verlangt; für Überweisungen (ueberweisung.ts) wie für Abrufe */
+export function fintsTanAnfrage(client: FinTSClient, response: ClientResponse): FintsTanAnfrage {
+  const entkoppelt = (client.config.selectedTanMethod?.isDecoupled ?? false) && response.bankAnswers.some((a) => FREIGABE_IN_DER_APP.has(a.code));
+  return {
+    referenz: response.tanReference ?? "",
+    text: fintsChallengeText(response.tanChallenge) || "Bitte den Auftrag mit TAN freigeben.",
+    entkoppelt,
+    bild: bild(response.tanPhoto),
+  };
+}
+
+/**
+ * Seit lib-fints 1.6 wirft ein Netz- oder Lesefehler nicht mehr, sondern kommt als Antwort mit error. Haben wirft ihn
+ * weiter: Eine Ablehnung setzt die Verbindung auf „Fehler“ und den Hintergrund still, eine nicht erreichbare Bank nicht.
+ */
+export function fintsAusfallWerfen(response: ClientResponse): void {
+  if (!response.success && response.error) throw new Error(response.error.message, { cause: response.error.cause ?? response.error });
+}
+
 function antwort<T>(client: FinTSClient, response: ClientResponse, wert: () => T): FintsAntwort<T> {
-  if (response.requiresTan) {
-    const entkoppelt = (client.config.selectedTanMethod?.isDecoupled ?? false) && response.bankAnswers.some((a) => FREIGABE_IN_DER_APP.has(a.code));
-    return {
-      art: "tan",
-      anfrage: {
-        referenz: response.tanReference ?? "",
-        text: fintsChallengeText(response.tanChallenge) || "Bitte den Auftrag mit TAN freigeben.",
-        entkoppelt,
-        bild: bild(response.tanPhoto),
-      },
-    };
-  }
+  if (response.requiresTan) return { art: "tan", anfrage: fintsTanAnfrage(client, response) };
+  fintsAusfallWerfen(response);
   if (!response.success) return { art: "abgelehnt", meldung: fintsBankMeldung(response.bankAnswers), codes: response.bankAnswers.map((a) => a.code) };
   return { art: "ok", wert: wert() };
 }
@@ -164,10 +173,13 @@ export async function fintsSynchronisieren(client: FinTSClient, weiter?: FintsWe
 /** Auszug aus lib-fints mit dem Format, in dem die Bank ihn geschickt hat */
 export type FintsAuszug = Statement & { format?: UmsatzFormat };
 
-/** Tag als lokales Datum, wie lib-fints es in HKKAZ und HKCAZ schreibt */
+/**
+ * Tag als Mitternacht UTC: lib-fints schreibt ihn in HKKAZ und HKCAZ mit toISOString (dataElements/Dat.js). Als lokale
+ * Mitternacht stand bei einem Server in deutscher Zeit der Vortag im Auftrag.
+ */
 function datum(tag: string): Date {
   const [jahr, monat, t] = tag.split("-").map(Number);
-  return new Date(jahr!, monat! - 1, t);
+  return new Date(Date.UTC(jahr!, monat! - 1, t));
 }
 
 /**
@@ -189,8 +201,10 @@ export async function fintsUmsaetze(
   try {
     response = weiter ? await mitEingetippterTan(client, weiter.tan, () => client.getAccountStatementsWithTan(weiter.referenz, weiter.tan)) : await abrufen();
     if (umsatzabrufMitTanSchritt(client, response)) response = await abrufen();
+    fintsAusfallWerfen(response);
   } catch (error) {
-    const format = lesefehlerFormat(error);
+    // Ab lib-fints 1.6 hängt der Lesefehler als cause an der Antwort (fintsAusfallWerfen)
+    const format = lesefehlerFormat(error) ?? lesefehlerFormat(error instanceof Error ? error.cause : undefined);
     if (!format) throw error;
     throw new Error(
       `Die Bank hat die Umsätze von Konto …${(konto.iban ?? "").slice(-4)} als ${format} geschickt, Haben kann sie nicht lesen (lib-fints: ${error instanceof Error ? error.message : String(error)}). Bleibt der Fehler, die fehlenden Umsätze als Datei aus dem Online-Banking importieren.`,

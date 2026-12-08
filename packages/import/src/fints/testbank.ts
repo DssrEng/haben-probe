@@ -1,6 +1,10 @@
 import { createServer, type Server } from "node:http";
 import { Message, type Segment } from "lib-fints";
 import { fintsDay } from "./map.ts";
+import { mt940 } from "./testbank-mt940.ts";
+import { type FintsTestbankUeberweisung, ueberweisungBpd, ueberweisungLesen } from "./testbank-ueberweisung.ts";
+
+export type { FintsTestbankUeberweisung } from "./testbank-ueberweisung.ts";
 
 /**
  * Nachgebaute FinTS-Bank für Tests (nur über `@haben/import/fints-testbank`, nicht im Paket): ein HTTP-Server, der
@@ -11,6 +15,8 @@ import { fintsDay } from "./map.ts";
  * Die Freigabe in der App meldet sie wie echte Banken mit 3955 („Sicherheitsfreigabe erfolgt über anderen Kanal“), solange
  * sie aussteht mit 3956. Auf Wunsch verhält sie sich wie die Consorsbank: eine eingetippte TAN bei der Anmeldung mit
  * pushTAN, der Umsatzabruf laut HIPINS ohne TAN, ohne HKTAN aber mit 9075 abgelehnt.
+ * Einzelüberweisungen (HKCCS mit pain.001.001.09) führt sie nach TAN oder Freigabe aus, ohne Prüfung des Empfängers
+ * (HKVPP steht nicht in den BPD); auf Wunsch lehnt sie ab oder schweigt nach der TAN.
  * Segmente nach FinTS 3.0 (Formals, PIN/TAN), Rückmeldungscodes nach der Liste „FinTS Rückmeldungscodes“ der DK (Stand
  * 03.02.2026); nur 9952 steht nicht darin, so lehnte eine echte Bank beim ersten Test ab (Speicherstadt/haben#1289).
  */
@@ -83,6 +89,11 @@ export interface FintsTestbank {
     nichtErreichbar: boolean;
     /** HKKAZ: :61: ohne Kundenreferenz, die SWIFT MT940 verlangt (sonst NONREF); lib-fints kann das MT940 dann nicht lesen */
     mt940Unlesbar: boolean;
+    /** HKCCS: lehnt die Überweisung ab, bevor sie eine TAN verlangt (9xxx zum Auftrag) */
+    ueberweisungAblehnen: boolean;
+    /** HKCCS: führt die Überweisung nach der TAN aus, antwortet darauf aber mit HTTP 503 */
+    ueberweisungOhneAntwort: boolean;
+    ueberweisungen: FintsTestbankUeberweisung[];
     anfragen: FintsTestbankAnfrage[];
   };
   schliessen(): Promise<void>;
@@ -98,39 +109,6 @@ type Seg = Segment & Record<string, unknown>;
 
 function feld<T>(segmente: Seg[], id: string): (Seg & T) | undefined {
   return segmente.find((s) => s.header.segId === id) as (Seg & T) | undefined;
-}
-
-function betragMt940(cents: number): string {
-  const abs = Math.abs(cents);
-  return `${Math.floor(abs / 100)},${String(abs % 100).padStart(2, "0")}`;
-}
-
-const yymmdd = (tag: string) => tag.slice(2).replace(/-/g, "");
-
-/** Cent aus "1.234,56" oder "-49,99", ohne Gleitkomma */
-function cents(betrag: string): number {
-  const negativ = betrag.trim().startsWith("-");
-  const [ganz = "0", rest = ""] = betrag.replace(/[-.\s]/g, "").split(",");
-  const wert = Number(ganz) * 100 + Number(rest.padEnd(2, "0").slice(0, 2));
-  return negativ ? -wert : wert;
-}
-
-function mt940(blz: string, konto: FintsTestbankKonto, umsaetze: FintsTestbankUmsatz[], von: string, bis: string, unlesbar: boolean): string {
-  const vorher = umsaetze.filter((u) => u.tag < von).reduce((s, u) => s + cents(u.betrag), 0);
-  const imZeitraum = umsaetze.filter((u) => u.tag >= von && u.tag <= bis).sort((a, b) => a.tag.localeCompare(b.tag));
-  const nachher = vorher + imZeitraum.reduce((s, u) => s + cents(u.betrag), 0);
-  const cd = (c: number) => (c < 0 ? "D" : "C");
-  const zeilen = [":20:STARTUMSE", `:25:${blz}/${konto.nummer}`, ":28C:00000/001", `:60F:${cd(vorher)}${yymmdd(von)}EUR${betragMt940(vorher)}`];
-  for (const u of imZeitraum) {
-    const c = cents(u.betrag);
-    const zweck = `SVWZ+${u.zweck}`;
-    const teile = zweck.match(/.{1,27}/g) ?? [];
-    const felder = teile.map((t, i) => `?${20 + i}${t}`).join("");
-    zeilen.push(`:61:${yymmdd(u.tag)}${u.tag.slice(5).replace("-", "")}${cd(c)}R${betragMt940(c)}NTRF${unlesbar ? "" : "NONREF"}//${u.ref}`);
-    zeilen.push(`:86:166?00${c < 0 ? "SEPA-UEBERWEISUNG" : "SEPA-GUTSCHRIFT"}${felder}${u.iban ? `?31${u.iban}` : ""}?32${u.name.slice(0, 27)}`);
-  }
-  zeilen.push(`:62F:${cd(nachher)}${yymmdd(bis)}EUR${betragMt940(nachher)}`, "-");
-  return zeilen.join("\r\n");
 }
 
 /** Antwortnachricht ohne Verschlüsselung; lib-fints liest beides */
@@ -153,28 +131,33 @@ interface Bank {
   konten: FintsTestbankKonto[];
   zustand: FintsTestbank["zustand"];
   /** Aufträge, die auf TAN oder Freigabe warten, nach Auftragsreferenz; eintippen: TAN verlangt, keine Freigabe in der App */
-  offen: Map<string, { art: "HKIDN" | "HKKAZ"; eintippen?: boolean; iban?: string; von?: string; bis?: string }>;
+  offen: Map<
+    string,
+    { art: "HKIDN" | "HKKAZ" | "HKCCS"; eintippen?: boolean; iban?: string; von?: string; bis?: string; ueberweisung?: FintsTestbankUeberweisung }
+  >;
   zaehler: number;
 }
 
-type Antwort = { dialogId: string; segmente: string[] };
+/** stumm: Die Bank hat den Auftrag, die Antwort geht verloren (HTTP 503) */
+type Antwort = { dialogId: string; segmente: string[]; stumm?: boolean };
 
 const OK = "HIRMG:{n}:2+0010::Nachricht entgegengenommen.";
 const ref = (s: Seg | undefined) => s?.header.segNr ?? 0;
 
-/** BPD: Bank, TAN-Verfahren (pushTAN entkoppelt, chipTAN mit TAN), PIN/TAN-Geschäftsvorfälle und HKKAZ */
+/** BPD: Bank, TAN-Verfahren (pushTAN entkoppelt, chipTAN mit TAN), PIN/TAN-Geschäftsvorfälle, HKKAZ und HKCCS */
 const bpd = (bank: Bank, r: number) => [
   `HIBPA:{n}:3:${r}+1+280:${bank.blz}+${esc(bank.optionen.bankname ?? "Testbank")}+1+1+300`,
   `HITANS:{n}:7:${r}+1+1+0+J:N:0:${PUSH}:2:pushTAN2.0:Decoupled::pushTAN 2.0:::Freigabe:2048:N:2:N:0:0:N:N:00:0:N:1:60:1:1:J:J:${CHIPTAN}:2:HHD1.3.0:HHD:1.3.0:chipTAN manuell:6:1:TAN-Nummer:2048:N:2:N:0:0:N:N:00:0:N:1`,
-  `HIPINS:{n}:1:${r}+1+1+0+5:20:6:Anmeldename:Kunden-ID:HKKAZ:${bank.zustand.umsatzTanVerschwiegen ? "N" : "J"}:HKSAL:N:HKTAN:N:HKIDN:J:HKTAB:N`,
+  `HIPINS:{n}:1:${r}+1+1+0+5:20:6:Anmeldename:Kunden-ID:HKKAZ:${bank.zustand.umsatzTanVerschwiegen ? "N" : "J"}:HKSAL:N:HKTAN:N:HKIDN:J:HKTAB:N:HKCCS:J`,
   `HIKAZS:{n}:7:${r}+1+1+0+90:N:N`,
+  ...ueberweisungBpd(r),
 ];
 
 const upd = (bank: Bank, r: number) => [
   `HIUPA:{n}:4:${r}+${esc(bank.benutzer)}+1+0`,
   ...bank.konten.map(
     (k) =>
-      `HIUPD:{n}:6:${r}+${k.nummer}::280:${bank.blz}+${k.iban}+${esc(bank.benutzer)}+1+${k.waehrung ?? "EUR"}+Max Mustermann++${esc(k.name)}++HKKAZ:1+HKSAL:1`,
+      `HIUPD:{n}:6:${r}+${k.nummer}::280:${bank.blz}+${k.iban}+${esc(bank.benutzer)}+1+${k.waehrung ?? "EUR"}+Max Mustermann++${esc(k.name)}++HKKAZ:1+HKSAL:1+HKCCS:1`,
   ),
 ];
 
@@ -254,6 +237,10 @@ function tanFortsetzung(bank: Bank, hktan: Seg & { tanProcess: string; orderRef?
   }
   bank.offen.delete(hktan.orderRef!);
   bank.zustand.freigegeben = false;
+  if (auftrag.art === "HKCCS") {
+    bank.zustand.ueberweisungen.push(auftrag.ueberweisung!);
+    return { dialogId, segmente: [OK, `HIRMS:{n}:2:${ref(hktan)}+0020::Auftrag ausgeführt.`], stumm: bank.zustand.ueberweisungOhneAntwort };
+  }
   if (auftrag.art === "HKIDN") {
     bank.zustand.scaBeiAnmeldung = false;
     return { dialogId, segmente: [OK, `HIRMS:{n}:2:${ref(hktan)}+0020::Freigabe erteilt.`, ...upd(bank, ref(hktan))] };
@@ -285,6 +272,20 @@ function umsatzAbruf(bank: Bank, segmente: Seg[], anfrage: FintsTestbankAnfrage,
   return { dialogId, segmente: [OK, ...umsatzAntwort(bank, ref(kaz), iban, von, bis)] };
 }
 
+/** HKCCS: Einzelüberweisung; verlangt immer eine TAN (HIPINS HKCCS:J) oder lehnt auf Wunsch ab */
+function ueberweisung(bank: Bank, segmente: Seg[], anfrage: FintsTestbankAnfrage, dialogId: string): Antwort {
+  const ccs = feld<{ account: { iban?: string }; sepaPainMessage: string }>(segmente, "HKCCS")!;
+  const hktan = feld(segmente, "HKTAN");
+  const auftrag = ueberweisungLesen(ccs.account.iban ?? "", String(ccs.sepaPainMessage));
+  Object.assign(anfrage, { iban: auftrag.von });
+  if (bank.zustand.ueberweisungAblehnen) {
+    return { dialogId, segmente: ["HIRMG:{n}:2+9050::Teilweise fehlerhaft.", `HIRMS:{n}:2:${ref(ccs)}+9340::Auftrag abgelehnt - Konto gesperrt.`] };
+  }
+  const referenz = `REF${++bank.zaehler}`;
+  bank.offen.set(referenz, { art: "HKCCS", eintippen: anfrage.verfahren !== PUSH, ueberweisung: auftrag });
+  return { dialogId, segmente: [OK, ...tanAnfrage(ref(hktan), referenz, anfrage.verfahren === PUSH ? "app" : "tan")] };
+}
+
 function antworte(bank: Bank, segmente: Seg[], anfrage: FintsTestbankAnfrage): Antwort {
   const idn = feld<{ customerId: string; bank: { bankId: string } }>(segmente, "HKIDN");
   const hktan = feld<{ tanProcess: string; orderRef?: string }>(segmente, "HKTAN");
@@ -300,12 +301,13 @@ function antworte(bank: Bank, segmente: Seg[], anfrage: FintsTestbankAnfrage): A
   if (idn) return anmeldung(bank, segmente, anfrage, dialogId);
   if (hktan && (hktan.tanProcess === "2" || hktan.tanProcess === "S")) return tanFortsetzung(bank, hktan, anfrage, dialogId);
   if (feld(segmente, "HKKAZ")) return umsatzAbruf(bank, segmente, anfrage, dialogId);
+  if (feld(segmente, "HKCCS")) return ueberweisung(bank, segmente, anfrage, dialogId);
   if (ende) return { dialogId, segmente: [OK, `HIRMS:{n}:2:${ref(ende)}+0100::Dialog beendet.`] };
   return { dialogId, segmente: ["HIRMG:{n}:2+9010::Nachricht nicht verstanden."] };
 }
 
-/** Liest eine Nachricht von lib-fints (base64, latin1) und antwortet wie eine Bank */
-function beantworten(bank: Bank, body: Buffer): string {
+/** Liest eine Nachricht von lib-fints (base64, latin1) und antwortet wie eine Bank; null, wenn die Antwort verloren geht */
+function beantworten(bank: Bank, body: Buffer): string | null {
   const text = Buffer.from(body.toString("utf8"), "base64").toString("latin1");
   const segmente = Message.decode(text).segments as Seg[];
   const unterschrift = feld<{ customSignature?: { pin: string; tan?: string } }>(segmente, "HNSHA");
@@ -319,7 +321,8 @@ function beantworten(bank: Bank, body: Buffer): string {
   };
   bank.zustand.anfragen.push(anfrage);
   const msgNr = feld<{ msgNr: number }>(segmente, "HNHBK")?.msgNr ?? 1;
-  const { dialogId, segmente: antwort } = antworte(bank, segmente, anfrage);
+  const { dialogId, segmente: antwort, stumm } = antworte(bank, segmente, anfrage);
+  if (stumm) return null;
   return Buffer.from(nachricht(dialogId, msgNr, antwort), "latin1").toString("base64");
 }
 
@@ -339,6 +342,9 @@ export async function startFintsTestbank(optionen: FintsTestbankOptionen): Promi
       umsatzTanVerschwiegen: false,
       nichtErreichbar: false,
       mt940Unlesbar: false,
+      ueberweisungAblehnen: false,
+      ueberweisungOhneAntwort: false,
+      ueberweisungen: [],
       anfragen: [],
     },
     offen: new Map(),
@@ -352,8 +358,13 @@ export async function startFintsTestbank(optionen: FintsTestbankOptionen): Promi
         response.writeHead(503).end("Wartung");
         return;
       }
+      const antwort = beantworten(bank, Buffer.concat(chunks));
+      if (antwort === null) {
+        response.writeHead(503).end("Wartung");
+        return;
+      }
       response.writeHead(200, { "content-type": "text/plain" });
-      response.end(beantworten(bank, Buffer.concat(chunks)));
+      response.end(antwort);
     });
   });
   await new Promise<void>((resolve) => server.listen(optionen.port ?? 0, "127.0.0.1", resolve));
