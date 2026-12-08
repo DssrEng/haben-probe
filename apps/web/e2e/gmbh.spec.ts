@@ -550,6 +550,11 @@ test("Archiv: Abschluss eines alten Jahres aus dem DATEV-Stapel", async () => {
   await expect(page.getByText(`EXTF_Buchungsstapel_${year}.csv: archiviert, 3 Buchungen übernommen.`)).toBeVisible();
 
   await go(`/archiv?ansicht=buchungen&jahr=${year}`);
+  const aufladung = page.getByRole("search", { name: "DATEV-Buchungen filtern" }).getByRole("link", { name: "Aufladung ohne Bezug" });
+  await expect(aufladung).toHaveCount(0);
+  await go(`/archiv?ansicht=buchungen&jahr=${year}&aufladung=true`);
+  await expect(aufladung).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
   const abschluss = page.getByRole("region", { name: `Abschluss aus dem DATEV-Stapel ${year}` });
   await expect(abschluss).toContainText("Eröffnungsbuchungen im Stapel");
   await expect(abschluss).toContainText("Hebesatz");
