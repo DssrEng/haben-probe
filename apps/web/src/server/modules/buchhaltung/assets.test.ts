@@ -126,6 +126,16 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     await expect(assets.bookDepreciation(actor, 2026, "2026-12-05")).rejects.toThrow("früherer Jahre");
   });
 
+  it("nimmt als ersten Tag in Haben nur einen Monatsersten oder den Anschaffungstag (#2714)", async () => {
+    await expect(
+      assets.createAsset(actor, { ...takeover, acquisitionDate: "2025-10-01", openingDate: "2025-12-31", openingBookValue: 114_000 }),
+    ).rejects.toThrow("Der 31.12.2025 ist der letzte Tag des Jahres: Nimm den 01.01.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.");
+    // Beim Wechsel unter dem Jahr ist der Anschaffungstag der erste Tag in Haben
+    const asset = await assets.createAsset(actor, { ...takeover, acquisitionDate: "2026-08-14", openingDate: "2026-08-14", openingBookValue: 1_200_000 });
+    expect(asset.openingDate).toBe("2026-08-14");
+    await expect(assets.updateAsset(actor, asset.id, { name: "Passat", openingDate: "2026-12-31" })).rejects.toThrow("letzte Tag des Jahres");
+  });
+
   it("nicht gebuchte Übernahme lässt sich ändern und löschen", async () => {
     const asset = await assets.createAsset(actor, takeover);
     const updated = await assets.updateAsset(actor, asset.id, { name: "Passat", openingBookValue: 2_300_000 });
