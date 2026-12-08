@@ -827,10 +827,10 @@ test("Empfänger nach Zweck: die Rechnung geht nur an das E-Rechnungs-Postfach (
   await page.getByRole("link", { name: "Rheinpixel GmbH" }).first().click();
   const kontakt = page.getByRole("form", { name: "Kontakt" });
   await kontakt.getByRole("button", { name: "E-Mail-Adresse hinzufügen" }).click();
-  await kontakt.getByLabel("E-Mail-Adresse 1").fill("buchhaltung@rheinpixel.example");
+  await kontakt.getByLabel("E-Mail-Adresse 1", { exact: true }).fill("buchhaltung@rheinpixel.example");
   await pickOption(kontakt.getByRole("combobox", { name: "Zweck für E-Mail-Adresse 1" }), "Buchhaltung");
   await kontakt.getByRole("button", { name: "E-Mail-Adresse hinzufügen" }).click();
-  await kontakt.getByLabel("E-Mail-Adresse 2").fill("e-rechnung@rheinpixel.example");
+  await kontakt.getByLabel("E-Mail-Adresse 2", { exact: true }).fill("e-rechnung@rheinpixel.example");
   await pickOption(kontakt.getByRole("combobox", { name: "Zweck für E-Mail-Adresse 2" }), "E-Rechnung");
   await kontakt.getByRole("button", { name: "Speichern" }).click();
   await expect(kontakt.getByText("Gespeichert. Die vorige Fassung bleibt als Version erhalten.")).toBeVisible();

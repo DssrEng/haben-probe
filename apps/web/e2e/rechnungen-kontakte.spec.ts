@@ -1448,7 +1448,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
 
   // Ungespeicherte Eingaben im Kontaktformular bleiben stehen, wenn die Karte daneben speichert
   await page.getByRole("button", { name: "Telefonnummer hinzufügen" }).click();
-  const telefon = page.getByLabel("Telefonnummer 1");
+  const telefon = page.getByLabel("Telefonnummer 1", { exact: true });
   await telefon.fill("+49 221 987654");
   // Abbrechen gibt den Fokus an den Knopf zurück, Öffnen setzt ihn ins erste Feld
   const hinzufuegen = karte.getByRole("button", { name: "Lieferanschrift hinzufügen" });

@@ -125,11 +125,11 @@ export async function kontaktAnlegen(page: Page, kontakt: Kontakt): Promise<void
   await page.getByLabel("Ort").fill(kontakt.city);
   if (kontakt.phone) {
     await page.getByRole("button", { name: "Telefonnummer hinzufügen" }).click();
-    await page.getByLabel("Telefonnummer 1").fill(kontakt.phone);
+    await page.getByLabel("Telefonnummer 1", { exact: true }).fill(kontakt.phone);
   }
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
-  if (kontakt.phone) await expect(page.getByLabel("Telefonnummer 1")).toHaveValue(kontakt.phone);
+  if (kontakt.phone) await expect(page.getByLabel("Telefonnummer 1", { exact: true })).toHaveValue(kontakt.phone);
 }
 
 /** Die Trefferliste eines Suchfelds (Combobox.tsx) */
