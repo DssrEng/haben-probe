@@ -1,0 +1,1 @@
+ALTER TABLE "document_splits" ADD COLUMN "private_rate" smallint;
