@@ -84,7 +84,7 @@ Der Grund steht in der Zeile, der Haken ist gesperrt.
 > [!WARNING]
 > Eine geänderte Bankverbindung in einer Rechnung ist ein bekanntes Muster für Betrug: Jemand fängt die Rechnung ab und tauscht die IBAN aus.
 
-Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung) mit der im Kontakt des Lieferanten ab, sobald der Kontakt am Beleg hängt. Das gilt für die SEPA-Datei und den GiroCode.
+Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung) mit der im Kontakt des Lieferanten ab, sobald der Kontakt am Beleg hängt. Das gilt für die SEPA-Datei, den GiroCode und die Überweisung über die Bank.
 
 - **Abweichend:** Oben auf der Belegseite steht **Bankverbindung prüfen** mit beiden IBANs in Vierergruppen. Prüfe die Bankverbindung über einen bekannten Weg beim Lieferanten, nicht über Telefonnummer oder E-Mail aus dieser Rechnung. Nach dem Buchen entscheidest du (ein offener Beleg lässt sich noch löschen, deshalb erst dann):
     - **IBAN des Kontakts behalten**, oder
