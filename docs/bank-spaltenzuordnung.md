@@ -13,7 +13,11 @@ Erkennt Haben eine CSV nicht, meldet es „Haben kennt diese Bank nicht“ mit d
 - **Verwendungszweck aus weiteren Spalten:** Verteilt die Bank den Zweck auf mehrere Spalten, hängt Haben sie in der gewählten Reihenfolge mit Leerzeichen an. Ein Wort, das die Bank am Spaltenende trennt, steht dann mit Leerzeichen da („Wuerzb urg“).
 - **Weitere Spalten** (Wertstellung, Währung, Buchungsart, Referenz), **Kopfzeile** und **Zahlenformat** (`1.234,56` oder `1,234.56`) sind eingeklappt. Als Kopfzeile schlägt Haben die erste Zeile ohne Datum mit den meisten gefüllten Zellen vor, auch hinter einem Kopfblock wie „Umsätze Girokonto“ oder „Zeitraum …“.
 
-Jede Auswahl zeigt neben dem Spaltennamen einen Wert aus der Datei, die Vorschau darüber rechnet nach jeder Änderung neu. Darunter stehen die Kopfzeile und die ersten fünf Zeilen unter ihr, so wie sie in der Datei stehen; unter jedem Spaltennamen das Feld, dem die Spalte zugeordnet ist. So prüfst du an einem Eingang und einer Abbuchung, ob Betrag, Vorzeichen und Gegenseite stimmen. Zeilen mit Fehlern übernimmt Haben nicht; sie stehen in der Vorschau oben und nach dem Import als Hinweis. Das sind etwa ein Kontostand am Ende der Datei, eine Zeile mit Soll und Haben zugleich, ein Betrag von 0,00 € und eine andere Währung als Euro: Bankkonten führt Haben nur in Euro.
+Jede Auswahl zeigt neben dem Spaltennamen einen Wert aus der Datei, die Vorschau darüber rechnet nach jeder Änderung neu.
+
+Darunter stehen die Kopfzeile und die ersten fünf Zeilen unter ihr, so wie sie in der Datei stehen; unter jedem Spaltennamen das Feld, dem die Spalte zugeordnet ist. So prüfst du an einem Eingang und einer Abbuchung, ob Betrag, Vorzeichen und Gegenseite stimmen.
+
+Zeilen mit Fehlern übernimmt Haben nicht; sie stehen in der Vorschau oben und nach dem Import als Hinweis. Das sind etwa ein Kontostand am Ende der Datei, eine Zeile mit Soll und Haben zugleich, ein Betrag von 0,00 € und eine andere Währung als Euro: Bankkonten führt Haben nur in Euro.
 
 ## ING Business
 
@@ -24,7 +28,7 @@ Die Umsatzübersicht von ING Business erkennt Haben an der Kopfzeile, für zwei 
 | **für DATEV** | „Umsatz“ | „Auftraggebername 1“, „IBAN des Auftraggebers“ | „Verwendungszweck 1“ bis „14“ in dieser Reihenfolge |
 | **für sevDesk/Lexware** | „Betrag“ | bei Eingängen „Auftraggeber/Zahlungsempfänger“, bei Ausgängen „Empfänger/Zahlungspflichtiger“ | „Vorgang/Verwendungszweck“ |
 
-Umsätze in fremder Währung („Ursprungsbetrag“ im DATEV-Export) liest Haben nicht.
+Haben liest „Umsatz“ und „Währung“, nicht „Ursprungsbetrag“: Eine Zeile mit einer anderen Währung als Euro übernimmt es nicht. Der Export für sevDesk/Lexware hat keine IBAN der Gegenseite.
 
 ## Nach dem Import
 
