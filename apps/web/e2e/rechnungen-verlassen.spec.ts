@@ -1,5 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
-import { bestaetigen, durchlaufSeite, gehe, kundeWaehlen, landWaehlen, neuenKontaktOeffnen, ueberSchnellsuche, weitereAngabenOeffnen } from "./einrichtung.ts";
+import {
+  bestaetigen,
+  durchlaufSeite,
+  editorMenue,
+  gehe,
+  kundeWaehlen,
+  landWaehlen,
+  neuenKontaktOeffnen,
+  ueberSchnellsuche,
+  weitereAngabenOeffnen,
+} from "./einrichtung.ts";
 import type { Durchlauf } from "./durchlaeufe.ts";
 import { abzugEinspielen } from "./abzug.ts";
 
@@ -82,7 +92,7 @@ test("Neues Angebot mit Eingaben: Abbrechen bleibt, Bestätigen verlässt", asyn
 test("Angebot: nach dem Speichern keine Rückfrage, eine weitere Änderung fragt wieder", async () => {
   await go("/angebote/neu");
   await angebotAusfuellen();
-  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
   const adresse = page.url();
@@ -93,7 +103,7 @@ test("Angebot: nach dem Speichern keine Rückfrage, eine weitere Änderung fragt
   await navigation("Kontakte").click();
   await expect(rueckfrage()).toBeVisible();
   await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
-  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
   await ohneRueckfrageNach("Kontakte", /\/kontakte$/);
 });
@@ -123,11 +133,11 @@ test("Rechnung: Festschreiben und Löschen verlassen die Seite ohne Rückfrage",
   await page.getByLabel("Beschreibung Position 1").fill("Löschen ohne Rückfrage");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("80");
-  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Menge Position 1").fill("2");
-  await page.getByRole("button", { name: "Entwurf löschen" }).click();
+  await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(/\/rechnungen$/);
   await expect(rueckfrage()).toHaveCount(0);
