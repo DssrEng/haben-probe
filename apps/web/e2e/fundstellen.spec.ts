@@ -74,11 +74,13 @@ test("umrahmt jeden gefundenen Wert und nummeriert ihn am Feld; Zeigen hebt beid
 test("Fokus im Feld rollt die Box ins Bild; die Boxen bleiben beim Zoomen an ihrer Stelle und lassen sich ausblenden", async ({ page }) => {
   await oeffnen(page);
   const beleg = page.getByRole("region", { name: "Beleg" });
-  const lage = async () => {
-    const seite = (await beleg.locator(".seite").first().boundingBox())!;
-    const b = (await box(page, 1).boundingBox())!;
-    return { x: (b.x - seite.x) / seite.width, y: (b.y - seite.y) / seite.height };
-  };
+  // Seite und Box gemeinsam in einem Frame messen: sonst verschiebt weiches Scrollen die Seite zwischen beiden Abfragen
+  const lage = () =>
+    beleg.evaluate((el) => {
+      const seite = el.querySelector(".seite")!.getBoundingClientRect();
+      const b = el.querySelector('[data-fund-box="1"]')!.getBoundingClientRect();
+      return { x: (b.x - seite.x) / seite.width, y: (b.y - seite.y) / seite.height };
+    });
   const vorher = await lage();
   await beleg.getByRole("button", { name: "Heranzoomen" }).click();
   await beleg.getByRole("button", { name: "Heranzoomen" }).click();
@@ -86,7 +88,7 @@ test("Fokus im Feld rollt die Box ins Bild; die Boxen bleiben beim Zoomen an ihr
   // Rollt die Box aus dem Bild, holt ein Fokus im Feld sie zurück
   await beleg.getByRole("region", { name: "Seitenansicht" }).evaluate((el) => el.scrollTo(el.scrollWidth, el.scrollHeight));
   await page.getByRole("textbox", { name: "Rechnungsnummer" }).focus();
-  await expect(box(page, 1)).toBeInViewport();
+  await expect(box(page, 1)).toBeInViewport({ ratio: 1 });
   const nachher = await lage();
   expect(nachher.x).toBeCloseTo(vorher.x, 2);
   expect(nachher.y).toBeCloseTo(vorher.y, 2);
