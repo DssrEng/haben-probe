@@ -1111,19 +1111,26 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   await expect(filter.getByLabel("Kunde").getByRole("option", { name: "Nordwerk Software GmbH" })).toHaveCount(0);
   const stand = filter.getByRole("group", { name: "Stand" });
   await expect(stand.getByRole("link", { name: "Alle", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.clock.install();
   await filter.getByLabel("Projekt").fill("Shop");
   const abgerechnet = stand.getByRole("link", { name: "Abgerechnet", exact: true });
   const neuerTab = page.context().waitForEvent("page");
   await abgerechnet.click({ modifiers: ["ControlOrMeta"] });
   const ziel = await neuerTab;
+  await page.clock.runFor(350);
   await expect(ziel).toHaveURL(
     (url) => url.pathname === "/leistungen" && url.searchParams.get("projekt") === "Shop" && url.searchParams.get("stand") === "abgerechnet",
   );
+  await expect(page).toHaveURL((url) => url.searchParams.get("projekt") === "Shop" && !url.searchParams.has("stand"));
   await ziel.close();
-  await expect(page).toHaveURL((url) => url.searchParams.get("projekt") === "Shop");
   await expect(filter.getByRole("status")).toHaveText("1 Zeiteintrag");
   await expect(liste).toContainText("Konzept Datenmodell");
+  await filter.getByLabel("Tätigkeit").fill("Konzept");
   await abgerechnet.click();
+  await page.clock.runFor(350);
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("projekt") === "Shop" && url.searchParams.get("taetigkeit") === "Konzept" && url.searchParams.get("stand") === "abgerechnet",
+  );
   await expect(abgerechnet).toHaveAttribute("aria-current", "page");
   await expect(stand.locator("[aria-current]")).toHaveCount(1);
   await expect(filter.getByRole("status")).toHaveText("0 von 1 Zeiteintrag");
