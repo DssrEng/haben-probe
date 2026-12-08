@@ -19,7 +19,7 @@ description: >-
 - **Allgemeiner Name.** Die Spalte heißt nach der Aufteilung, nicht nach der Fläche. Ein weiterer Schlüssel, etwa nach Kilometern, wird ein neues `kind`, und eine neue Migration erweitert den CHECK. Wie bei `parent_id` lässt sich eine versiegelte Spalte nicht umbenennen.
 - **Rundung:** betrieblich = Fläche betrieblich / Fläche ganz, auf zwei Nachkommastellen aufgerundet, privat der Rest bis 100 %. Die Entnahme entsteht aus diesem Satz nach B2 ([Rundung des Privatanteils](privatanteil-rundung.md)). Aufgerundet wird zugunsten des Betriebs. Das ist eine Festlegung von Haben: UStAE 15.17 rundet bei der Vorsteueraufteilung nach § 15 Abs. 4 UStG auf und taugt als Beleg dafür so wenig wie für die zwei Nachkommastellen ([Privatanteil mit zwei Nachkommastellen](privatanteil-nachkommastellen.md)).
 - **Prüfung vor dem Schreiben.** `flaecheIssues` in `packages/core` lehnt ab: die Fläche an einer Zeile, die keine Entnahme einer Position ist; die Fläche an der Entnahme einer Position, deren Kategorie nicht `miete` ist; eine Entnahme, deren Netto mehr als einen Cent vom Satz der Fläche abweicht. Bei Fremdwährung zählt das Netto in der Währung des Belegs.
-- **Nur bei Miete.** Im Menü **⋯** steht **Privatanteil nach Fläche** nur bei `miete` ([DESIGN.md](../../DESIGN.md): Sonderfälle auf Abruf). Eine Einstellung in den Firmendaten gibt es nicht; das Exportformat der Firmendaten bleibt.
+- **Nur bei Miete.** Im Menü **⋯** steht **Privatanteil nach Fläche** nur bei `miete` ([DESIGN.md](https://github.com/Speicherstadt/haben/blob/main/DESIGN.md): Sonderfälle auf Abruf). Eine Einstellung in den Firmendaten gibt es nicht; das Exportformat der Firmendaten bleibt.
 
 **Folgen:**
 
