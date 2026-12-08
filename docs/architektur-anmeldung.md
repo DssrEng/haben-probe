@@ -32,7 +32,7 @@ Jedes weitere Konto entsteht nur mit einer Einladung (`server/anmeldung.ts`):
 - **Gesperrte Endpunkte:** Die Endpunkte `update-user` und `change-email` von Better Auth sind für alle gesperrt (404, `disabledPaths` aus `@speicherstadt/auth-baseline`): Name, Bild und E-Mail änderten sich dort ohne Audit-Akteur und an der Rollenprüfung vorbei.
 - **Passkey-Namen:** Den Namen eines Passkeys prüft der `before`-Hook vor `update-passkey` und `verify-registration`, dessen Body den gespeicherten Namen trägt (getrimmt, nicht leer, höchstens 60 Zeichen, `lib/passkey-name.ts`); fremde Passkeys lehnt Better Auth selbst ab. Vor `generate-register-options` setzt derselbe Hook die Query `name` auf die E-Mail der Sitzung: Better Auth gäbe sie sonst als WebAuthn-`userName` an den Authenticator, und im Schlüsselbund des Systems stünde der Name für Haben statt der E-Mail des Zugangs (Entscheidung von Thomas, #2301).
 
-### Gesperrte Konten und Anmeldung nur mit Passkey
+### Gesperrte Konten, Anmeldung nur mit Passkey und Protokoll
 
 - **Gesperrte Konten:** Der Hook `session.create.before` gibt einem gesperrten Konto keine Sitzung, auch nicht per Passkey; Sperren löscht zusätzlich die laufenden Sitzungen.
 - **Nur mit Passkey:** Ist „Nur mit Passkey anmelden“ an (`user.password_login_disabled_at`), lehnt derselbe Hook `/sign-in/email` mit `INVALID_EMAIL_OR_PASSWORD` ab, derselben Antwort wie bei falschem Passwort, erst nachdem Better Auth das Passwort geprüft hat; ein zweiter Schritt nach dem Passwort käme danach.
