@@ -10,7 +10,7 @@ import { formatDate } from "./format.ts";
  */
 
 /** Lage auf der Seite als Anteil von Breite und Höhe (0 bis 1), von oben links: So folgt sie Zoom und Drehung des Blatts */
-interface Box {
+export interface Box {
   x: number;
   y: number;
   breite: number;
@@ -50,6 +50,8 @@ export interface Fundstellen {
   gefunden: Fundstelle[];
   /** Werte, die im Text des Belegs nicht vorkommen; leer, wenn der Beleg keinen Text hat */
   nichtGefunden: { feld: string; name: string; wert: string }[];
+  /** Textblöcke je Seite (1-basiert) als Seitenanteile, damit Box-Nummern weder sich noch Text überdecken */
+  text?: Record<number, Box[]>;
 }
 
 /** Kürzer findet sich fast alles irgendwo: eine 12 als Menge, ein Datum als Teil einer Nummer */
@@ -225,7 +227,49 @@ export function fundstellenSuchen(gesucht: readonly Gesucht[], seiten: readonly 
       box: { x: box.x / seite.width, y: box.y / seite.height, breite: box.breite / seite.width, hoehe: box.hoehe / seite.height },
     });
   }
+  if (ergebnis.gefunden.length > 0) {
+    const text: Record<number, Box[]> = {};
+    for (const f of ergebnis.gefunden) {
+      if (!text[f.seite]) text[f.seite] = textBloecke(seiten[f.seite - 1]!);
+    }
+    ergebnis.text = text;
+  }
   return ergebnis;
+}
+
+const runden = (n: number) => Math.round(n * 10_000) / 10_000;
+
+/** Fasst eng stehende Wörter einer Zeile zu Textblöcken (0 bis 1) zusammen; Spaltenlücken bleiben für Box-Nummern frei */
+function textBloecke(seite: PageText): Box[] {
+  const bloecke: Box[] = [];
+  for (const zeile of seite.lines) {
+    let akt: { x0: number; y0: number; x1: number; y1: number; h: number } | null = null;
+    for (const w of [...zeile.words].sort((a, b) => a.x - b.x)) {
+      if (akt && w.x - akt.x1 <= Math.max(akt.h, w.height) * 1.2) {
+        akt.x1 = Math.max(akt.x1, w.x + w.width);
+        akt.y0 = Math.min(akt.y0, w.y);
+        akt.y1 = Math.max(akt.y1, w.y + w.height);
+        akt.h = Math.max(akt.h, w.height);
+      } else {
+        if (akt)
+          bloecke.push({
+            x: runden(akt.x0 / seite.width),
+            y: runden(akt.y0 / seite.height),
+            breite: runden((akt.x1 - akt.x0) / seite.width),
+            hoehe: runden((akt.y1 - akt.y0) / seite.height),
+          });
+        akt = { x0: w.x, y0: w.y, x1: w.x + w.width, y1: w.y + w.height, h: w.height };
+      }
+    }
+    if (akt)
+      bloecke.push({
+        x: runden(akt.x0 / seite.width),
+        y: runden(akt.y0 / seite.height),
+        breite: runden((akt.x1 - akt.x0) / seite.width),
+        hoehe: runden((akt.y1 - akt.y0) / seite.height),
+      });
+  }
+  return bloecke;
 }
 
 /** Was vom Beleg gesucht wird, wie gespeichert; Beträge in Belegwährung */

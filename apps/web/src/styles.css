@@ -2054,9 +2054,9 @@ fieldset.card > legend + * { clear: both; }
    Theme weiß bleibt (wie die Markierung oben); der Akzent mancher Themes ist darauf kaum zu sehen. Die Ebene liegt über der
    Textebene, nimmt aber nur an der Nummer Zeiger an: Den Text darunter markiert man weiter */
 .fund-ebene { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.fund-box { position: absolute; margin: -4px; padding: 4px; box-sizing: content-box; border: 1.5px solid #c2185b; border-radius: 4px; }
-.fund-box.aktiv { z-index: 1; border-width: 2.5px; background: rgb(194 24 91 / 0.14); }
-.fund-nr { position: absolute; bottom: 100%; left: -4px; min-width: 16px; height: 16px; margin-bottom: 0; padding: 0 4px; border: 0; border-radius: 3px; background: #c2185b; color: #fff; font-family: inherit; font-size: 11px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; text-align: center; cursor: pointer; pointer-events: auto; }
+.fund-box { position: absolute; border-radius: 4px; outline: 1.5px solid #c2185b; outline-offset: 1px; }
+.fund-box.aktiv { z-index: 1; outline-width: 2.5px; background: rgb(194 24 91 / 0.14); }
+.fund-nr { position: absolute; z-index: 1; min-width: 16px; height: 16px; padding: 0 4px; border: 0; border-radius: 3px; background: #c2185b; color: #fff; font-family: inherit; font-size: 11px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; text-align: center; cursor: pointer; pointer-events: auto; }
 .fund-box.aktiv .fund-nr { outline: 2px solid #fff; box-shadow: 0 0 0 4px #c2185b; }
 .fund-nr:focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 4px #c2185b; }
 /* Am Feld dieselbe Nummer, in der Farbe der Box; nicht gefunden ein Ausrufezeichen in Warnfarbe */
@@ -2075,7 +2075,8 @@ button.fund-eintrag { cursor: pointer; }
 .fund-eintrag.aktiv { border-color: #c2185b; box-shadow: inset 0 0 0 1px #c2185b; }
 .fund-eintrag-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
 @media (forced-colors: active) {
-  .fund-box, .fund-eintrag.aktiv { border-color: Highlight; }
+  .fund-box { outline-color: Highlight; }
+  .fund-eintrag.aktiv { border-color: Highlight; }
   .fund-nr, .fund-marke { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 .seiten-ersatz > p { margin: 0; }

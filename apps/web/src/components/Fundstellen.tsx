@@ -1,5 +1,6 @@
-import { createContext, type FocusEvent, type PointerEvent, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, type FocusEvent, type PointerEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Fundstelle, Fundstellen as FundstellenDaten } from "../lib/fundstellen.ts";
+import { nrLagen } from "../lib/fundstellen-lagen.ts";
 import { Icon } from "./Icon.tsx";
 
 /*
@@ -117,36 +118,60 @@ const prozent = (anteil: number) => `${Math.round(anteil * 100_000) / 1000}%`;
 /** Die Boxen einer Seite, im Blatt: So drehen und zoomen sie mit dem Bild */
 export function FundBoxen({ seite }: { seite: number }) {
   const stand = useFundstellen();
-  if (!stand?.sichtbar) return null;
-  const hier = stand.daten.gefunden.filter((f) => f.seite === seite);
-  if (hier.length === 0) return null;
+  const ebene = useRef<HTMLDivElement>(null);
+  const [blatt, setBlatt] = useState({ breite: 595, hoehe: 842 });
+  const sichtbar = Boolean(stand?.sichtbar);
+  const hier = useMemo(() => (stand ? stand.daten.gefunden.filter((f) => f.seite === seite) : []), [stand, seite]);
+  useEffect(() => {
+    const el = ebene.current;
+    if (!el || !sichtbar || hier.length === 0) return;
+    const messen = () => {
+      if (el.clientWidth > 0 && el.clientHeight > 0)
+        setBlatt((alt) => (alt.breite === el.clientWidth && alt.hoehe === el.clientHeight ? alt : { breite: el.clientWidth, hoehe: el.clientHeight }));
+    };
+    messen();
+    if (typeof ResizeObserver === "undefined") return;
+    const beobachter = new ResizeObserver(messen);
+    beobachter.observe(el);
+    return () => beobachter.disconnect();
+  }, [sichtbar, hier.length]);
+  const text = stand?.daten.text?.[seite] ?? [];
+  const lagen = useMemo(() => nrLagen(hier, text, blatt), [hier, text, blatt]);
+  if (!stand || !sichtbar || hier.length === 0) return null;
   return (
-    <div className="fund-ebene">
-      {hier.map((f) => (
-        <div
-          key={f.nr}
-          className={stand.aktiv === f.nr ? "fund-box aktiv" : "fund-box"}
-          data-fund-box={f.nr}
-          style={{ left: prozent(f.box.x), top: prozent(f.box.y), width: prozent(f.box.breite), height: prozent(f.box.hoehe) }}
-        >
-          {/* Nur die Nummer nimmt Zeiger und Fokus an: Den Text darunter markiert und kopiert man weiter. Gezeigt wird erst bei
-              Bewegung: Rollt nach einem Klick ein anderer Eintrag unter den stehenden Zeiger, bleibt der gewählte hervorgehoben */}
-          <button
-            type="button"
-            className="fund-nr"
-            aria-label={`${f.nr}: ${f.name} ${f.wert}, zum Feld`}
-            onPointerMove={() => stand.zeigen(f.nr)}
-            onPointerLeave={() => stand.zeigen(null)}
-            onFocus={() => stand.waehlen(f.nr)}
-            onClick={(e) => {
-              stand.waehlen(f.nr);
-              zumGegenstueck(e.currentTarget, f);
-            }}
+    <div ref={ebene} className="fund-ebene">
+      {hier.map((f) => {
+        const lage = lagen[f.nr];
+        const stil = lage
+          ? { left: `${Math.round((lage.x - f.box.x * blatt.breite) * 10) / 10}px`, top: `${Math.round((lage.y - f.box.y * blatt.hoehe) * 10) / 10}px` }
+          : undefined;
+        return (
+          <div
+            key={f.nr}
+            className={stand.aktiv === f.nr ? "fund-box aktiv" : "fund-box"}
+            data-fund-box={f.nr}
+            style={{ left: prozent(f.box.x), top: prozent(f.box.y), width: prozent(f.box.breite), height: prozent(f.box.hoehe) }}
           >
-            {f.nr}
-          </button>
-        </div>
-      ))}
+            {/* Nur die Nummer nimmt Zeiger und Fokus an: Den Text darunter markiert und kopiert man weiter. Gezeigt wird erst bei
+                Bewegung: Rollt nach einem Klick ein anderer Eintrag unter den stehenden Zeiger, bleibt der gewählte hervorgehoben */}
+            <button
+              type="button"
+              className="fund-nr"
+              style={stil}
+              aria-label={`${f.nr}: ${f.name} ${f.wert}, zum Feld`}
+              onPointerMove={() => stand.zeigen(f.nr)}
+              onPointerLeave={() => stand.zeigen(null)}
+              onFocus={() => stand.waehlen(f.nr)}
+              onClick={(e) => {
+                stand.waehlen(f.nr);
+                zumGegenstueck(e.currentTarget, f);
+              }}
+            >
+              {f.nr}
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

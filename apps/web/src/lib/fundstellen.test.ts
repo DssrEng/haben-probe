@@ -1,6 +1,7 @@
 import type { PageText } from "@speicherstadt/pdf/text-layer";
 import { describe, expect, it } from "vitest";
-import { fundstellenSuchen, gesuchteWerte, type BelegWerte } from "./fundstellen.ts";
+import { type BelegWerte, fundstellenSuchen, gesuchteWerte } from "./fundstellen.ts";
+import { nrLagen } from "./fundstellen-lagen.ts";
 
 /* Fundstellen der Werte im Beleg (#2028). Alle Daten sind erfunden. */
 
@@ -200,5 +201,104 @@ describe("Fundstellen, Kosten eines Belegs an den Grenzen (Sicherheit)", () => {
     const start = performance.now();
     fundstellenSuchen(werte, seiten);
     expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe("nrLagen", () => {
+  const schnitt = (a: { x: number; y: number; b: number; h: number }, b: { x: number; y: number; b: number; h: number }) =>
+    Math.max(0, Math.min(a.x + a.b, b.x + b.b) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+  it("setzt Nummern auf einer dichten Rechnung bei 300 px und 600 px Breite ohne Überschneidung mit anderen Nummern oder Text", () => {
+    const beispiel = seite([
+      { y: 40, text: "Kontor Nord GmbH" },
+      { y: 70, text: "12345 Musterstadt" },
+      { y: 82, text: "Rechnung Nr. KN-4711" },
+      { y: 82, x: 400, text: "Datum 30.09.2025" },
+      { y: 94, text: "USt-IdNr. DE123456789" },
+      { y: 112, text: "Beratung September" },
+      { y: 112, x: 380, text: "33,84 EUR" },
+      { y: 124, text: "USt 19 %" },
+      { y: 124, x: 380, text: "6,43 EUR" },
+      { y: 136, text: "Rechnungsbetrag" },
+      { y: 136, x: 380, text: "40,27 EUR" },
+      { y: 152, text: "Zahlbar bis 15.10.2025" },
+    ]);
+    const ergebnis = fundstellenSuchen(
+      gesuchteWerte(
+        beleg({
+          supplierName: "Kontor Nord GmbH",
+          invoiceNumber: "KN-4711",
+          documentDate: "2025-09-30",
+          dueDate: "2025-10-15",
+          supplierUstId: "DE123456789",
+          positionen: [{ description: "Beratung September", betrag: 4027, netto: 3384 }],
+          saetze: [{ taxRate: 1900, tax: 643 }],
+          gesamt: 4027,
+        }),
+      ),
+      [beispiel],
+    );
+    expect(ergebnis.gefunden).toHaveLength(8);
+    for (const blatt of [
+      { breite: 300, hoehe: 400 },
+      { breite: 600, hoehe: 800 },
+    ]) {
+      const lagen = nrLagen(ergebnis.gefunden, ergebnis.text?.[1] ?? [], blatt);
+      const rechte = ergebnis.gefunden.map((f) => ({ x: lagen[f.nr]!.x, y: lagen[f.nr]!.y, b: 16, h: 16 }));
+      const text = (ergebnis.text?.[1] ?? []).map((t) => ({
+        x: t.x * blatt.breite,
+        y: t.y * blatt.hoehe,
+        b: t.breite * blatt.breite,
+        h: t.hoehe * blatt.hoehe,
+      }));
+      for (let i = 0; i < rechte.length; i++) {
+        const r = rechte[i]!;
+        expect(r.x).toBeGreaterThanOrEqual(0);
+        expect(r.y).toBeGreaterThanOrEqual(0);
+        expect(r.x + r.b).toBeLessThanOrEqual(blatt.breite);
+        expect(r.y + r.h).toBeLessThanOrEqual(blatt.hoehe);
+        for (let j = i + 1; j < rechte.length; j++) expect(schnitt(r, rechte[j]!)).toBe(0);
+        for (const t of text) expect(schnitt(r, t)).toBe(0);
+      }
+    }
+  });
+
+  it("weicht auch bei vier eng gestapelten Beträgen aus, ohne Nummern oder Text zu überdecken", () => {
+    const gestapelt = seite([
+      { y: 100, text: "Pos A" },
+      { y: 100, x: 380, text: "10,00" },
+      { y: 112, text: "Pos B" },
+      { y: 112, x: 380, text: "20,00" },
+      { y: 124, text: "USt" },
+      { y: 124, x: 380, text: "30,00" },
+      { y: 136, text: "Summe" },
+      { y: 136, x: 380, text: "40,00" },
+    ]);
+    const ergebnis = fundstellenSuchen(
+      gesuchteWerte(
+        beleg({
+          positionen: [
+            { description: "", betrag: 1000 },
+            { description: "", betrag: 2000 },
+          ],
+          saetze: [{ taxRate: 1900, tax: 3000 }],
+          gesamt: 4000,
+        }),
+      ),
+      [gestapelt],
+    );
+    const blatt = { breite: 300, hoehe: 400 };
+    const lagen = nrLagen(ergebnis.gefunden, ergebnis.text?.[1] ?? [], blatt);
+    const rechte = ergebnis.gefunden.map((f) => ({ x: lagen[f.nr]!.x, y: lagen[f.nr]!.y, b: 16, h: 16 }));
+    const text = (ergebnis.text?.[1] ?? []).map((t) => ({
+      x: t.x * blatt.breite,
+      y: t.y * blatt.hoehe,
+      b: t.breite * blatt.breite,
+      h: t.hoehe * blatt.hoehe,
+    }));
+    for (let i = 0; i < rechte.length; i++) {
+      for (let j = i + 1; j < rechte.length; j++) expect(schnitt(rechte[i]!, rechte[j]!)).toBe(0);
+      for (const t of text) expect(schnitt(rechte[i]!, t)).toBe(0);
+    }
   });
 });
