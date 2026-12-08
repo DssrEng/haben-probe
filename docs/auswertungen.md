@@ -28,8 +28,6 @@ Rechts im Kopf wählst du das Jahr. Über den Kennzahlen steht in einem Satz das
 
 Haben rechnet die EÜR nach § 4 Abs. 3 EStG: Es zählt, wann Geld fließt, nicht wann eine Rechnung geschrieben oder ein Beleg gebucht wurde. Gerechnet wird wie bei DATEV aus den Buchungen im Journal; eine Rechnung bzw. ein Beleg auf Ziel zählt mit jeder Zahlung anteilig ([Abgleich im Journal](buchhaltung.md#abgleich-im-journal)).
 
-**Konten ohne eigene Zeile.** Eine Kanzlei bucht auch auf Erfolgskonten, die Haben selbst nicht bebucht, etwa SKR03 4127 „Geschäftsführergehälter“. Übernimmt der [Datenimport](belegimport.md#zahlungen-journal-und-eür) solche Buchungen bei GmbH und UG, zählt die Übersicht sie nach der Kontoart bei den Einnahmen bzw. Ausgaben. Körperschaftsteuer, Kapitalertragsteuer und Solidaritätszuschlag zählen dort nicht, die Gewerbesteuer nur nachrichtlich, wie wenn Haben sie bucht; die Verwendung des Ergebnisses, etwa eine Einstellung in Rücklagen oder eine Vorabausschüttung, zählt nicht. Im Einzelunternehmen und in der GbR lehnt der Import sie ab, denn die Anlage EÜR braucht eine Zeile. Was vorher übernommen wurde, nennt der Abgleich.
-
 ### Was zählt
 
 | Quelle | Datum | EÜR-Position |
@@ -60,6 +58,8 @@ Haben rechnet die EÜR nach § 4 Abs. 3 EStG: Es zählt, wann Geld fließt, nich
 | Entnahme einer Anlage | Abgangsdatum | Entnahmewert als „Veräußerung oder Entnahme von Anlagevermögen“, die Umsatzsteuer darauf als „Umsatzsteuer auf unentgeltliche Wertabgaben“ ([Entnahme](anlagen.md#entnahme)) |
 
 Bei Teilzahlungen teilt Haben die Zahlung im Verhältnis der Rechnung bzw. des Belegs auf Netto und Steuer je Steuersatz auf. Eine aufgehobene Zuordnung hebt die Zahlung in derselben EÜR-Position auf, auch eine Umsatzsteuerzahlung; sie zählt nicht als Erstattung des Finanzamts ([amtliche Anleitung EÜR 2025, Zeilen 18 und 58](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025)).
+
+**Konten ohne eigene Zeile.** Eine Kanzlei bucht auch auf Erfolgskonten, die Haben selbst nicht bebucht, etwa SKR03 4127 „Geschäftsführergehälter“. Übernimmt der [Datenimport](belegimport.md#zahlungen-journal-und-eür) solche Buchungen bei GmbH und UG, zählen die Auswertungen sie nach der Kontoart bei den Einnahmen bzw. Ausgaben. Körperschaft-, Gewerbe- und Kapitalertragsteuer und der Solidaritätszuschlag zählen dort nicht, wie wenn Haben sie bucht, ebenso wenig die Verwendung des Ergebnisses, etwa eine Einstellung in Rücklagen oder eine Vorabausschüttung ([§ 275 Abs. 4 HGB](https://www.gesetze-im-internet.de/hgb/__275.html)). Im Einzelunternehmen und in der GbR lehnt der Import sie ab; was vorher übernommen wurde, nennt der [Abgleich](buchhaltung.md#abgleich-im-journal).
 
 ### Umsatzsteuer-Vorauszahlung um den Jahreswechsel
 
