@@ -21,7 +21,7 @@ description: >-
 
     ---
 
-    Ein Satz stimmt nicht oder fehlt? Der Stift oben rechts auf jeder Seite öffnet sie auf GitHub zum Bearbeiten.
+    Ein Satz stimmt nicht oder fehlt? Der Stift oben rechts auf jeder Seite öffnet sie auf GitHub zum Bearbeiten; als Titel genügt `Doku: was sich ändert`, den Rest übernehmen wir. Ein Issue genügt auch.
 
 - :material-flask-outline:{ .lg .middle } **Neue Versionen testen**
 
@@ -52,7 +52,12 @@ Stellt sich eine Frage als Fehler heraus, wird aus der Discussion ein Issue; ein
 > [!WARNING]
 > Keine echten Belegdaten, Steuernummern, IBANs, Zugangsdaten oder Zertifikate, weder im Issue noch in Discussions oder auf Discord. Beispiele mit erfundenen Beträgen, Dateien nur anonymisiert.
 
-??? info "Gliederung für größere Vorhaben und Issues von Agenten"
+- Ein Issue behandelt ein Thema und passt auf ein bis zwei Bildschirme; Quellcode steht als Link.
+- Fachliche Aussagen belegt eine Quelle, kein Ratgeber; was unsicher ist oder die Steuerberatung entscheiden muss, steht ausdrücklich darin.
+- Der Titel nennt das Ergebnis, nicht den Anlass.
+- Agenten legen Issues nur auf Anweisung an und kennzeichnen sie; die Schritte stehen im Skill `issue-schreiben`.
+
+??? info "Gliederung für größere Vorhaben"
 
     | Abschnitt | Inhalt |
     | --- | --- |
@@ -61,11 +66,6 @@ Stellt sich eine Frage als Fehler heraus, wird aus der Discussion ein Issue; ein
     | Vorschlag | Was sich ändern soll, bei Bedarf in Stufen. Grenzen nennen: was ausdrücklich nicht dazugehört. |
     | Akzeptanzkriterien | Drei bis sechs prüfbare Punkte als `- [ ]`, zu denen ein Test oder ein Blick in die Oberfläche Ja oder Nein sagt. Bei Buchungen und Steuer: SKR03 und SKR04, Ist und Soll. |
     | Bezug | Verwandte Issues und Pull Requests, Karte im [Project „Roadmap Haben“](https://github.com/orgs/Speicherstadt/projects/3), Primärquellen mit Link (Gesetz, BMF-Schreiben, Formularanleitung, Formatbeschreibung), bei Fremdprogrammen die Hilfe-Seite. Quellen aus früheren Pull Requests dürfen mit Link auf den Pull Request übernommen werden. |
-
-    - Ein Issue behandelt ein Thema und passt auf ein bis zwei Bildschirme; Quellcode steht als Link.
-    - Fachliche Aussagen belegt eine Quelle, kein Ratgeber; was unsicher ist oder die Steuerberatung entscheiden muss, steht ausdrücklich darin.
-    - Der Titel nennt das Ergebnis, nicht den Anlass.
-    - Agenten legen Issues nur auf Anweisung an und kennzeichnen sie; die Schritte stehen im Skill `issue-schreiben`.
 
 ??? info "Labels"
 
@@ -88,10 +88,8 @@ Stellt sich eine Frage als Fehler heraus, wird aus der Discussion ein Issue; ein
 2. **Branch anlegen:** mit Schreibrecht in `Speicherstadt/haben`, sonst im eigenen Fork ([Branches, Titel und Commits](#branches-titel-und-commits)).
 3. **Bauen:** mit Tests, Doku und Aufräumen in den berührten Dateien ([Was in einen Pull Request gehört](#was-in-einen-pull-request-gehört)).
 4. **Prüfen:** lint, typecheck, Tests und Build vor dem Push ([Prüfen vor dem Push](#prüfen-vor-dem-push)).
-5. **Pull Request:** als Entwurf öffnen, dann Selbstprüfung und unabhängiges Review mitbringen ([Beiträge annehmen](#beiträge-annehmen), [Review](#review)).
-6. **Merge:** ein Maintainer mergt per Squash bei grüner CI ([Wer mergt was](#wer-mergt-was)).
-
-Mit KI-Agenten zu arbeiten ist ausdrücklich in Ordnung ([Mit KI-Werkzeugen](#mit-ki-werkzeugen)).
+5. **Pull Request:** als Entwurf öffnen, dann Selbstprüfung und unabhängiges Review mitbringen ([Beiträge annehmen](#beiträge-annehmen), [Review](#review)); KI-Agenten sind willkommen ([Mit KI-Werkzeugen](#mit-ki-werkzeugen)).
+6. **Merge:** per Squash bei grüner CI, durch einen Maintainer oder mit seiner Zustimmung ([Wer mergt was](#wer-mergt-was)).
 
 ## Etwas übernehmen
 
@@ -106,7 +104,7 @@ Aufgaben stehen im [Project „Roadmap Haben“](https://github.com/orgs/Speiche
     - Der Workflow „Übernehmen“ (`.github/workflows/uebernehmen.yml`) weist dir das Issue zu, schiebt die Karte nach „In Arbeit“ und bestätigt es im Issue. Schreibrecht brauchst du dafür nicht.
     - Er lehnt mit Begründung ab, wenn das Issue schon vergeben ist, noch keine Karte hat oder die Karte schon in „Im nächsten Release“ oder „Erledigt“ steht. Eine Karte in „In Arbeit“ ohne Zuweisung, etwa weil ein Pull Request sie vorgezogen hat, lässt sich übernehmen.
     - Wie viele Karten jemand übernimmt, ist nicht begrenzt.
-3. **Nachfragen und Freigeben:** Kommt 14 Tage lang weder ein Pull Request mit `Refs` oder `Umgesetzt` noch ein Kommentar von dir, fragt der Workflow im Issue nach. Kommt danach sieben Tage nichts, hebt er die Zuweisung auf, und die Karte geht zurück nach „Geplant“. Wer aufhören will, kommentiert `/freigeben`; ein Maintainer kann eine Zuweisung jederzeit von Hand ändern.
+3. **Nachfragen und Freigeben:** Kommt 14 Tage lang weder ein Pull Request mit `Refs` oder `Umgesetzt` noch ein Kommentar von dir, fragt der Workflow im Issue nach. Kommt danach sieben Tage nichts, hebt er die Zuweisung auf, und die Karte geht zurück nach „Geplant“. Wer aufhören will, kommentiert `/freigeben`; ein Maintainer kann eine Zuweisung jederzeit von Hand ändern, etwa wenn der Plan nicht passt.
 4. **Bauen:** wie im Folgenden beschrieben, mit `Umgesetzt #…` in der Beschreibung und vor „Ready for review“ mit der [Selbstprüfung](#beiträge-annehmen). Ein früher Entwurf als Pull Request hilft, wenn du unsicher bist, ob der Weg passt.
 
 ## Branches, Titel und Commits
@@ -122,12 +120,12 @@ Aufgaben stehen im [Project „Roadmap Haben“](https://github.com/orgs/Speiche
     - Auf `main` laufen die Prüfungen der E-Rechnung und der Images für Nutzer ebenso nur bei passenden Änderungen, ein neuer Merge bricht den Lauf des vorigen ab; nachts und vor jedem Release läuft die Vollprüfung (`ci-voll.yml`).
 - **Titel:** `Bereich: was sich ändert (#Issue)`, etwa „Belege: eigene Ausgangsrechnung beim Upload erkennen (#104)“.
     - Die Nummer nur, falls es ein Issue gibt. Jede Nummer aus `Umgesetzt #…` gehört hinein; bei `Refs #…` nur, wenn es ein Issue ist und kein anderer Pull Request.
-    - Der Bereich ist ein bis drei Wörter, groß geschrieben (klein nur bei Namen wie „sevDesk“), ohne Punkt am Ende.
+    - Der Bereich ist ein bis drei Wörter, groß geschrieben (klein nur bei Namen wie „sevDesk“), ohne Punkt am Ende (siehe [Automatische Prüfungen der Regeln](#automatische-prüfungen-der-regeln)).
     - Pull Requests werden per Squash gemergt; der Titel wird der Commit auf `main`. Der Workflow „PR-Regeln“ prüft das, auch für Entwürfe; Pull Requests von Bots wie Renovate behalten ihre eigenen Titel.
 - **Beschreibung:** Beim Squash wird sie die Nachricht des Commits auf `main` (Einstellung `PR_BODY`) und bleibt so in der Historie.
-    - Sie passt bis zum Merge zum Stand: Ändert ein weiterer Push, was der Pull Request tut oder wie er geprüft wurde, ändert sie sich mit, auch nach Fixes aus dem Review und nach einem Rebase.
+    - Sie muss deshalb bis zum Merge zum Stand passen: Ändert ein weiterer Push, was der Pull Request tut oder wie er geprüft wurde, ändert sie sich mit, auch nach Fixes aus dem Review und nach einem Rebase.
     - Sie nennt alles, was der Pull Request ändert, und beschreibt das Ergebnis, nicht den Weg dorthin; Zwischenstände und Antworten auf Reviews gehören in Kommentare.
-- **Hinweis für das Release:** Muss jemand beim Update etwas wissen oder tun (geändertes Verhalten, eine Schnittstelle, Doppelte bei einem erneuten Import), steht das unter der Überschrift `## Für das Release`, vor der Kennzeichnung „🤖 Generated with …“. Das Release setzt diese Abschnitte über die Liste der Änderungen; was Nutzer dauerhaft wissen müssen, steht zusätzlich in der Doku.
+- **Hinweis für das Release:** Muss jemand beim Update etwas wissen oder tun (geändertes Verhalten, eine Schnittstelle, Doppelte bei einem erneuten Import), steht das in der Beschreibung unter der Überschrift `## Für das Release`, vor der Kennzeichnung „🤖 Generated with …“. Das Release setzt diese Abschnitte über die Liste der Änderungen; was Nutzer dauerhaft wissen müssen, steht zusätzlich in der Doku.
 - **Issues in der Beschreibung:** `Umgesetzt #…`, wenn der Pull Request das Issue fertig macht, sonst `Refs #…` (ein Teil).
     - Hält der Pull Request nur etwas zu einem Issue fest, ohne daran zu arbeiten (etwa eine Entscheidung in `roadmap.md`), steht `#…` ohne Stichwort; mit `Refs` schöbe das Board die Karte nach „In Arbeit“.
     - Mehrere gehen als Liste: `Umgesetzt #12, #13`. Kommt ein Issue in mehreren Pull Requests, trägt der letzte Teil `Umgesetzt`; sonst bleibt das Issue nach dem Release offen.
@@ -156,7 +154,7 @@ Das [Project „Roadmap Haben“](https://github.com/orgs/Speicherstadt/projects
     - Das Verhalten ändert sich dabei nicht, die Tests zeigen es; ein wackeliger Test wird an der Ursache behoben, nicht abgeschwächt.
     - Nicht über die berührten Dateien hinaus. Bestehende Migrationen, versiegelte Spalten und GoBD-Sperren sind kein Aufräumen (nie ändern, `CLAUDE.md`, Never); in fachlich heiklen Dateien gilt auch das Aufräumen als heikel ([Wer mergt was](#wer-mergt-was)).
 - **Tests für das, was sich ändert:** Vitest für Logik, Postgres-Integrationstests neben dem Modul, Playwright in `apps/web/e2e/` für das, was ein Nutzer anklickt. Ein Bugfix beginnt mit einem Test, der fehlschlägt.
-    - Änderungen an Buchungen oder Steuerberechnung mit Testfällen für SKR03 und SKR04 sowie Ist und Soll: Jede der vier Angaben kommt in einem Fall vor, das volle Kreuzprodukt nur, wo sich der Weg durch den Code dabei unterscheidet.
+    - Änderungen an Buchungen oder Steuerberechnung mit Testfällen für SKR03 und SKR04 sowie Ist und Soll: Jede der vier Angaben kommt in einem Fall vor, das volle Kreuzprodukt mit weiteren Varianten nur, wo sich der Weg durch den Code dabei unterscheidet.
     - Ein Fall gegen Postgres kostet bei jedem Lauf der CI rund eine Sekunde; was ohne Datenbank geht (Konten, Beträge, Fristen), wird ohne Datenbank getestet.
 - **Doku:** die Seite in `docs/`, die das Verhalten beschreibt, im selben Pull Request, kurz und für Menschen; Schritte für Agenten gehören in einen Skill, Interna eines Skripts in seine Kommentare (siehe [Befehle](entwicklung.md#befehle), „Kurz halten“). Das README nur, wenn ein Bereich dazukommt oder wegfällt oder seine einzeilige Beschreibung nicht mehr passt; die Tabellenzeile dort bleibt kurz.
 - **Schema:** Änderungen mit erzeugter Migration; Trigger in einer eigenen SQL-Migration.
@@ -249,7 +247,7 @@ Titel, Issue-Verweise, Dateigröße, 4px-Raster und Selbstprüfung sagen in der 
 | --- | --- |
 | Modulgrenzen | Den fehlenden Namen in der `index.ts` des anderen Moduls ergänzen. Steht das andere Modul höher, gehört der Code meist woanders hin ([Module im Server](architektur.md#module-im-server)); was ein Paket aus `apps/` braucht, in das Paket verschieben. |
 | Seitenabdeckung | Die neue Seite in beide Spec-Dateien aufnehmen, nicht in `.checks/pages.txt`; dort stehen nur Seiten mit Grund (`<spec> <seite> <grund>`), etwa reine Weiterleitungen. Wer eine mit `open` markierte Seite in die Spec aufnimmt, streicht ihre Zeile. |
-| Funktionslänge | Eine neue oder über 80 Zeilen gewachsene Funktion vor dem Merge teilen: Ein Teil kommt in eine eigene Funktion mit Namen; wächst eine schon lange, kommt das Neue in eine eigene. Ein Grund in der Beschreibung reicht hier nicht. Ältere lange Funktionen in den berührten Dateien teilt der Pull Request gleich mit, wo es ohne großen Umbau geht; Pflicht ist das nicht. |
+| Funktionslänge | Eine neue oder über 80 Zeilen gewachsene Funktion vor dem Merge teilen: Ein Teil kommt in eine eigene Funktion mit Namen; wächst eine schon lange, kommt das Neue in eine eigene. Ein Grund in der Beschreibung reicht hier nicht. Ältere lange Funktionen in den berührten Dateien teilt der Pull Request gleich mit, wo es ohne großen Umbau geht (Pfadfinder-Regel); Pflicht ist das nicht. |
 | Felder und Auswahllisten | Das Feld in `Field` setzen; eine bewusst allein stehende Liste bekommt `// biome-ignore lint/plugin: Grund`. |
 | Alte große Datei wächst, Doku-Seite zu lang, Code ohne Doku, Fix ohne Test | Beheben, oder der Grund steht in der Beschreibung (bleibt in der Datei, weil …; Refactor ohne neues Verhalten; Fix an nichts Testbarem wie der CI). |
 
