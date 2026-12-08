@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { einvoiceAdressen, empfaengerFuer, empfaengerStufe, type KommunikationEintrag, kommunikationAusText } from "./kommunikation.ts";
+import {
+  einvoiceAdressen,
+  empfaengerFuer,
+  empfaengerFuerBeleg,
+  empfaengerStufe,
+  type KommunikationEintrag,
+  kommunikationAusText,
+  kontaktwege,
+} from "./kommunikation.ts";
 
 const mail = (zweck: string, wert: string): KommunikationEintrag => ({ art: "email", zweck, wert });
 
@@ -30,6 +38,30 @@ describe("Empfänger nach Versandart", () => {
   it("nimmt alle Adressen einer Stufe und keine Telefonnummer", () => {
     expect(empfaengerFuer([mail("allgemein", "a@k.de"), mail("allgemein", "b@k.de")], "rechnung")).toEqual(["a@k.de", "b@k.de"]);
     expect(empfaengerFuer([{ art: "telefon", zweck: "arbeit", wert: "0941 1" }], "rechnung")).toEqual([]);
+  });
+});
+
+describe("Kontaktwege eines Kontakts", () => {
+  it("nimmt die Liste; ohne sie leitet Haben sie aus den Texten ab, wie bei einem Umzug vor #912", () => {
+    expect(kontaktwege({ kommunikation: [mail("buchhaltung", "b@k.de")], email: "a@k.de" })).toEqual([mail("buchhaltung", "b@k.de")]);
+    expect(kontaktwege({ kommunikation: [], email: "a@k.de, b@k.de", telefon: "0170 1" })).toEqual([
+      mail("allgemein", "a@k.de"),
+      mail("allgemein", "b@k.de"),
+      { art: "telefon", zweck: "arbeit", wert: "0170 1" },
+    ]);
+    expect(kontaktwege({})).toEqual([]);
+  });
+});
+
+describe("Empfänger am Beleg", () => {
+  it("nimmt die Stufe und stellt eine Adresse vom Beleg voran, die der Kontakt nicht mehr führt", () => {
+    expect(empfaengerFuerBeleg([mail("allgemein", "a@k.de")], "rechnung", "alt@k.de")).toEqual({ adressen: ["alt@k.de", "a@k.de"], vomBeleg: false });
+    expect(empfaengerFuerBeleg([mail("allgemein", "a@k.de")], "rechnung", "a@k.de")).toEqual({ adressen: ["a@k.de"], vomBeleg: false });
+  });
+
+  it("schickt ein Angebot nicht an das E-Rechnungs-Postfach, auch wenn es die einzige Adresse ist", () => {
+    expect(empfaengerFuerBeleg([mail("e-rechnung", "er@k.de")], "angebot", "er@k.de")).toEqual({ adressen: [], vomBeleg: false });
+    expect(empfaengerFuerBeleg([], "angebot", "beleg@k.de")).toEqual({ adressen: ["beleg@k.de"], vomBeleg: true });
   });
 });
 

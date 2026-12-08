@@ -6,8 +6,8 @@ import {
   emailText,
   evatrPruefbar,
   ibanProblem,
-  kommunikationAusText,
   type KommunikationEintrag,
+  kontaktwege,
   normalizeUstId,
   parseEuro,
   parsePersonenkonto,
@@ -101,9 +101,7 @@ export function ContactForm({
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
   // Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben
-  const [kommunikation, setKommunikation] = useState<KommunikationEintrag[]>(
-    () => initial.kommunikation ?? kommunikationAusText({ email: initial.email, telefon: initial.telefon }),
-  );
+  const [kommunikation, setKommunikation] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
   // PLZ und Land hier, weil die Prüfung beim Speichern beide braucht (#914); IBAN und USt-IdNr., weil beide Felder sie
   // formatiert bzw. beim Speichern geprüft zeigen
   const [plz, setPlz] = useState(initial.plz);

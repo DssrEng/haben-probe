@@ -66,6 +66,35 @@ export function einvoiceAdressen(liste: KommunikationEintrag[]): { bt49: string;
   };
 }
 
+/**
+ * Die Kontaktwege eines Kontakts. Fehlt die Liste, obwohl `email` oder `telefon` gesetzt sind, leitet Haben sie aus den
+ * Texten ab: Die Umzüge aus sevDesk, Lexware Office, FastBill und MOCO vor #912 schrieben nur diese Texte, und solche
+ * Kontakte sollen Rechnungen und E-Rechnungen weiter versenden können.
+ */
+export function kontaktwege(contact: {
+  kommunikation?: KommunikationEintrag[] | null;
+  email?: string | null;
+  telefon?: string | null;
+}): KommunikationEintrag[] {
+  return contact.kommunikation && contact.kommunikation.length > 0
+    ? contact.kommunikation
+    : kommunikationAusText({ email: contact.email ?? undefined, telefon: contact.telefon ?? undefined });
+}
+
+/**
+ * Empfänger eines Belegs: die Stufe des Versands, dazu eine Adresse auf dem Beleg, die der Kontakt nicht mehr führt
+ * (sie bleibt vorn). Führt der Kontakt die Belegadresse selbst, aber keine Stufe passt (etwa nur ein
+ * E-Rechnungs-Postfach), geht nichts hinaus: Ein Angebot soll nie an das E-Rechnungs-Postfach.
+ */
+export function empfaengerFuerBeleg(liste: KommunikationEintrag[], versand: Versandart, belegEmail: string): { adressen: string[]; vomBeleg: boolean } {
+  const bekannt = liste.filter((e) => e.art === "email").map((e) => e.wert.toLowerCase());
+  const beleg = belegEmail.trim();
+  const nurBeleg = beleg !== "" && !bekannt.includes(beleg.toLowerCase());
+  const stufe = empfaengerStufe(liste, versand);
+  if (stufe) return { adressen: nurBeleg ? [beleg, ...stufe.adressen] : stufe.adressen, vomBeleg: false };
+  return nurBeleg ? { adressen: [beleg], vomBeleg: true } : { adressen: [], vomBeleg: false };
+}
+
 /** Der Text der E-Mail-Adressen für email: alle, mit Komma getrennt */
 export function emailText(liste: KommunikationEintrag[]): string {
   return joinEmails(liste.filter((e) => e.art === "email").map((e) => e.wert));

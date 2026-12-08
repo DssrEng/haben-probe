@@ -4,6 +4,7 @@ import {
   discountFromColumns,
   effectiveCustomerNumber,
   einvoiceAdressen,
+  kontaktwege,
   legalInfo,
   UNITS,
   usesCustomerNumber,
@@ -113,7 +114,7 @@ export async function withCurrentBuyer(q: Db | Tx, buyer: Buyer, contactId: stri
 
 /** Käufer eines Belegs aus dem Kontakt; mit Ansprechpartner (Stand der Person beim Festschreiben, #424) */
 export function buyerFrom(contact: Contact, ansprechpartner?: Buyer["ansprechpartner"]): Buyer {
-  const adressen = einvoiceAdressen(contact.kommunikation);
+  const adressen = einvoiceAdressen(kontaktwege(contact));
   return {
     name: contact.name,
     ...(contact.adresszusatz ? { adresszusatz: contact.adresszusatz } : {}),
