@@ -289,7 +289,7 @@ Mit **Anlagegut** wird der Beleg nicht zum Aufwand, sondern legt beim Buchen ein
 Unter **Positionen** steht je Zeile, was auf dem Beleg steht: **Kategorie**, **Beschreibung**, Betrag und **Satz**; hat die Firma [Kostenstellen](buchhaltung.md#kostenstellen), dazu die Spalte **Kostenstelle**.
 
 - **Brutto oder netto:** Die Beträge trägst du brutto ein, wie sie meist auf dem Beleg stehen, oder schaltest oben rechts auf **Netto**. Das Umschalten ändert keinen Betrag. Wechselst du den Satz, bleibt der eingegebene Betrag, und Steuer und der andere Betrag ändern sich. Bei § 13b und beim innergemeinschaftlichen Erwerb stehen die Beträge netto. Hat die Auslesung (KI oder E-Rechnung) die Zeilen des Belegs gelesen, öffnet er auf **Netto**.
-- **Zeilen:** **Position hinzufügen** legt eine Zeile mit Kategorie, Satz und Privatanteil der vorigen an. Der Mülleimer entfernt eine Zeile, **⋯** daneben fügt eine darunter ein oder spaltet ihren [Privatanteil](#privatanteil) ab. Am Griff vorn verschiebst du eine Position.
+- **Zeilen:** **Position hinzufügen** legt eine Zeile mit Kategorie, Satz und Privatanteil der vorigen an. Der Mülleimer entfernt eine Zeile, **⋯** daneben fügt eine darunter ein oder spaltet ihren [Privatanteil](#privatanteil) ab, bei Miete auch [nach Fläche](#nach-fläche). Am Griff vorn verschiebst du eine Position.
 - **Ganz privat:** Im Einzelunternehmen und in der GbR wählst du die Kategorie **Privatentnahme**. Sind alle Positionen privat, bucht Haben den ganzen Beleg brutto als Entnahme ohne Vorsteuer; bei § 13b schuldest du die Umsatzsteuer trotzdem ([§ 13b Abs. 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Zum Privatkauf aus dem EU-Ausland siehe [Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg).
 - **Gutschriften** gibst du mit Minus ein.
 
@@ -358,6 +358,16 @@ Gespeichert wird der Betrag, nicht der Satz. Ein Satz mit Nachkommastellen öffn
 - Ergibt ein ganzer Prozentsatz dieselben Beträge, öffnet die Zeile mit ihm, etwa 82 % bei 1,00 €.
 
 Ganz privat wählst du stattdessen die Kategorie **Privatentnahme**.
+
+### Nach Fläche
+
+Arbeitest du in der eigenen Wohnung, teilt sich die Miete nach der Fläche. Bei der Kategorie **Miete für Geschäftsräume** steht dafür im Menü **⋯** der Punkt **Privatanteil nach Fläche**. Statt des Satzes trägst du zwei Flächen in qm ein, etwa 14,77 von 80,42 qm betrieblich. Darunter steht die Rechnung:
+
+```
+= 18,3661 % betrieblich, aufgerundet auf 18,37 %, privat 81,63 %
+```
+
+Der betriebliche Anteil wird auf zwei Nachkommastellen aufgerundet, privat ist der Rest. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Die Entnahme rechnet Haben daraus wie bei einem Satz und zeigt sie nur an. Gespeichert werden beide Flächen, wieder geöffnet steht die Zeile mit ihnen da. **Position hinzufügen** übernimmt die Flächen der vorigen Position. Das Kreuz entfernt die Zeile.
 
 Nur der betriebliche Teil wird Ausgabe und Vorsteuer, der private Teil ist eine Entnahme:
 

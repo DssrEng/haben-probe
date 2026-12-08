@@ -17,6 +17,7 @@ import {
   type Prozent,
 } from "@haben/core";
 import { privatSatzHinweis } from "../../../lib/anteil.ts";
+import { flaecheAendern, flaecheAusAllocation, flaecheZeileFehler, type FlaecheText } from "./-beleg-flaeche.ts";
 import type { Basis, PositionState } from "./-beleg-positionen.ts";
 import type { GespeichertePosition } from "./-beleg-laden.ts";
 
@@ -167,6 +168,7 @@ export function neuerAnteil(parentKey: number, key: number, prozent: string, tax
     prozent,
     fest: null,
     privatBetrag: null,
+    flaeche: null,
     vorschlag: false,
   };
 }
@@ -175,6 +177,10 @@ export function neuerAnteil(parentKey: number, key: number, prozent: string, tax
 export function anteilFehler(position: PositionState | undefined, anteil: PositionState, basis: Basis): string | null {
   if (!position) return null;
   if (!privatanteilMoeglich(position.category)) return "Zu einer Anlage oder Einfuhrumsatzsteuer gibt es keinen Privatanteil. Entferne ihn.";
+  if (anteil.flaeche) {
+    const fehler = flaecheZeileFehler(position.category, anteil.flaeche);
+    if (fehler) return fehler;
+  }
   if (anteil.fest || anteil.privatBetrag !== null) return null;
   const prozent = privatSatz(anteil.prozent);
   if (prozent === null) {
@@ -224,7 +230,7 @@ export function entnahmenJeSatz(
 /** Beschreibung des Vorschlags aus den Firmendaten, etwa „Telefon nutzt man oft auch privat, laut Firmendaten zu 40 %.“ */
 export const vorschlagText = (kategorie: string, prozent: Prozent) => `${kategorie} nutzt man oft auch privat, laut Firmendaten zu ${prozentText(prozent)} %.`;
 
-type Formularzeile = { position: GespeichertePosition; anteil: { prozent: string; fest: NettoSteuer } | null };
+type Formularzeile = { position: GespeichertePosition; anteil: { prozent: string; fest: NettoSteuer; flaeche: FlaecheText | null } | null };
 
 /**
  * Gespeicherte Positionen fürs Formular, mit Netto und Steuer in Belegwährung: jede Entnahme mit Verweis zurück an ihre
@@ -275,8 +281,12 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
       const ganz = { ...p, ...gesamt, category: PRIVATENTNAHME, ownAccountId: null, kost1Id: null, kost2Id: null, originalNet: e.originalNet ?? p.originalNet };
       return [{ position: ganz, anteil: null }];
     }
+    // Nach Fläche (#2721) gilt der Satz der Fläche, die gespeicherten Beträge bleiben, bis sich etwas ändert
+    const flaeche = flaecheAusAllocation(e.allocation);
+    const satz = flaeche ? flaecheAendern(flaeche).prozent : null;
     // In Fremdwährung verteilt Haben die Steuer des Satzes erst mit dem Kurs nach Netto; dort zählt nur das Netto
     const prozent = privatanteilInProzent(gesamt, { net: e.net, tax: e.tax }, fremd);
-    return [{ position: { ...p, ...gesamt }, anteil: { prozent: prozent ? prozentText(prozent) : "", fest: { net: e.net, tax: e.tax } } }];
+    const text = satz ?? (prozent ? prozentText(prozent) : "");
+    return [{ position: { ...p, ...gesamt }, anteil: { prozent: text, fest: { net: e.net, tax: e.tax }, flaeche } }];
   });
 }

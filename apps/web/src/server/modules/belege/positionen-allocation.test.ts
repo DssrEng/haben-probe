@@ -1,0 +1,146 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/*
+ * Privatanteil nach Fläche (#2721, document_splits.allocation): Die Fläche geht mit der Entnahme in die Datenbank, kommt
+ * beim Laden wieder und bleibt auf den Wegen, die Positionen neu schreiben (duplizieren, nach dem Storno neu erfassen).
+ * Eine Fläche, zu der der Betrag nicht passt, lehnt der Server ab, der CHECK eine an einer anderen Position. Miete einer
+ * Wohnung, 1.150,00 € zu 0 %, davon 14,77 von 80,42 qm betrieblich: 81,63 % privat, 938,75 €.
+ */
+
+describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => {
+  let documents: typeof import("./documents.ts");
+  let duplizieren: typeof import("./duplizieren.ts");
+  let cancellation: typeof import("./cancellation.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  let fileSeq = 0;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    documents = await import("./documents.ts");
+    duplizieren = await import("./duplizieren.ts");
+    cancellation = await import("./cancellation.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function reset(kontenrahmen: "SKR03" | "SKR04") {
+    await leeren(sql)`truncate document_cancellations, write_offs, allocations, bank_transactions, bank_imports, bank_accounts, cash_entries,
+      journal_lines, journal_entries, document_splits, document_amounts, documents, recurring_documents, year_closings, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'ist', ${kontenrahmen}, false)`;
+  }
+
+  type Eingabe = Parameters<typeof documents.updateDocument>[2];
+
+  const flaeche = { kind: "area", business: 14_770, total: 80_420 } as const;
+  const miete = { category: "miete", ownAccountId: null, taxRate: 0, net: 21_125, description: "Miete Dezember", parentId: null };
+  const entnahme = { category: "privatentnahme", ownAccountId: null, taxRate: 0, net: 93_875, description: "", parentId: 1, allocation: flaeche };
+
+  const eingabe = (fall: Partial<Eingabe>) =>
+    ({
+      supplierName: "Hausverwaltung Muster",
+      supplierUstId: "",
+      invoiceNumber: `M-${fileSeq}`,
+      documentDate: "2026-12-01",
+      dueDate: null,
+      category: null,
+      payment: "bank",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 0, net: 115_000, tax: 0 }],
+      positions: [miete, entnahme],
+      ...fall,
+    }) as Eingabe;
+
+  const datei = () => {
+    fileSeq++;
+    return new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x52, fileSeq % 256, Math.floor(fileSeq / 256), 92]);
+  };
+
+  async function beleg(fall: Partial<Eingabe> = {}) {
+    const { id } = await documents.uploadDocument(actor, { bytes: datei(), filename: `miete-${fileSeq}.jpg` });
+    await documents.updateDocument(actor, id, eingabe(fall));
+    return id;
+  }
+
+  const geladen = async (id: string) =>
+    (await documents.getDocument(id))!.positionen.map(({ category, net, parentId, allocation }) => [category, net, parentId ?? null, allocation ?? null]);
+
+  const erwartet = [
+    ["miete", 21_125, null, null],
+    ["privatentnahme", 93_875, 1, flaeche],
+  ];
+
+  for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+    it(`${kontenrahmen}: Die Fläche kommt beim Laden wieder, auch nach erneutem Speichern`, async () => {
+      await reset(kontenrahmen);
+      const id = await beleg();
+      expect(await geladen(id)).toEqual(erwartet);
+      await documents.updateDocument(actor, id, eingabe({ note: "zweimal" }));
+      expect(await geladen(id)).toEqual(erwartet);
+    });
+
+    it(`${kontenrahmen}: Duplikat und Neuerfassung nach dem Storno behalten die Fläche`, async () => {
+      await reset(kontenrahmen);
+      const id = await beleg();
+      const kopie = await duplizieren.duplicateDocument(actor, id, { bytes: datei(), filename: "kopie.jpg" });
+      expect(await geladen(kopie.id)).toEqual(erwartet);
+      await documents.bookDocument(actor, id);
+      await cancellation.cancelDocument(actor, id, { reason: "falscher Monat" }, "2026-12-05");
+      expect(await geladen(await cancellation.reenterDocument(actor, id))).toEqual(erwartet);
+    });
+
+    it(`${kontenrahmen}: Gebucht ist die Fläche mit dem Beleg gesperrt`, async () => {
+      await reset(kontenrahmen);
+      const id = await beleg();
+      await documents.bookDocument(actor, id);
+      await expect(sql`update document_splits set allocation = null where document_id = ${id} and allocation is not null`).rejects.toThrow();
+    });
+  }
+
+  it("lehnt eine Fläche ab, zu der der Betrag nicht passt", async () => {
+    await reset("SKR03");
+    const { id } = await documents.uploadDocument(actor, { bytes: datei(), filename: "falsch.jpg" });
+    await expect(
+      documents.updateDocument(
+        actor,
+        id,
+        eingabe({
+          positions: [
+            { ...miete, net: 31_125 },
+            { ...entnahme, net: 83_875 },
+          ],
+        } as Partial<Eingabe>),
+      ),
+    ).rejects.toThrow("Position 2: Der Privatanteil passt nicht zur Fläche, laut Fläche sind 81,63 % privat");
+  });
+
+  it("lehnt eine Fläche unter einer anderen Kategorie als der Miete ab", async () => {
+    await reset("SKR03");
+    const { id } = await documents.uploadDocument(actor, { bytes: datei(), filename: "telefon.jpg" });
+    await expect(
+      documents.updateDocument(actor, id, eingabe({ positions: [{ ...miete, category: "telefon" }, entnahme] } as Partial<Eingabe>)),
+    ).rejects.toThrow("Position 2: Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume");
+  });
+
+  it("CHECK: eine Fläche nur an einer Entnahme und nur mit bekannter Art", async () => {
+    await reset("SKR03");
+    const id = await beleg();
+    await expect(
+      sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, allocation)
+        values (${id}, 9, 'miete', 0, 1, 0, ${JSON.stringify(flaeche)}::jsonb)`,
+    ).rejects.toThrow(/document_splits_allocation_entnahme/);
+    await expect(
+      sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, allocation)
+        values (${id}, 9, 'privatentnahme', 0, 1, 0, ${JSON.stringify({ kind: "distance", business: 1, total: 2 })}::jsonb)`,
+    ).rejects.toThrow(/document_splits_allocation_entnahme/);
+  });
+});

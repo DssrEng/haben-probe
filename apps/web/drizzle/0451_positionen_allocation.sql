@@ -1,0 +1,2 @@
+ALTER TABLE "document_splits" ADD COLUMN "allocation" jsonb;--> statement-breakpoint
+ALTER TABLE "document_splits" ADD CONSTRAINT "document_splits_allocation_entnahme" CHECK ("document_splits"."allocation" is null or ("document_splits"."category" is not distinct from 'privatentnahme' and "document_splits"."allocation" ->> 'kind' in ('area')));

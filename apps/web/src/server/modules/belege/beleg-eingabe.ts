@@ -122,6 +122,7 @@ export function positionenDerEingabe(eingabe: Kontierungseingabe, euro: readonly
         description: p.description,
         originalNet: fremd(eingabe) ? p.net : null,
         parentId: p.parentId,
+        allocation: p.allocation,
       })),
       euro,
     );

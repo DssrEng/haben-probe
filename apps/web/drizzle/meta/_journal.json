@@ -3158,6 +3158,13 @@
       "when": 1796752272335,
       "tag": "0450_kontakt_kommunikation",
       "breakpoints": true
+    },
+    {
+      "idx": 451,
+      "version": "7",
+      "when": 1796768435422,
+      "tag": "0451_positionen_allocation",
+      "breakpoints": true
     }
   ]
 }

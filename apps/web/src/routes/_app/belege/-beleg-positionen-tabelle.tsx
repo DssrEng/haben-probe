@@ -16,6 +16,7 @@ import { AnlageFelder } from "./-beleg-anlage.tsx";
 import { BelegSummen } from "./-beleg-summen.tsx";
 import { type Basis, istAnteil, neuePositionenWieVorige, type PositionState } from "./-beleg-positionen.ts";
 import { abspaltenPunkt, AnteilZeile, PrivatVorschlag, vorgabe } from "./-beleg-davon-privat.tsx";
+import { FlaecheZeile, flaechePunkt } from "./-beleg-flaeche-zeile.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import { KategorieHinweis } from "./-beleg-kategorie-hinweis.tsx";
@@ -191,7 +192,9 @@ function PositionsListe({ f, data, children }: { f: DocumentFormState; data: Det
             {(griff) =>
               positionen.slice(block.start, block.start + block.length).map((p) => {
                 const nummer = nummern.get(p.key)!;
-                return istAnteil(p) ? (
+                return istAnteil(p) && p.flaeche ? (
+                  <FlaecheZeile key={p.key} f={f} p={p} nummer={nummer} entfernen={() => entfernenUndFokus(f, (x) => x.key === p.key)} />
+                ) : istAnteil(p) ? (
                   <AnteilZeile key={p.key} f={f} p={p} nummer={nummer} entfernen={() => entfernenUndFokus(f, (x) => x.key === p.key)} />
                 ) : (
                   <PositionsZeile
@@ -341,7 +344,7 @@ function PositionsZeile({
   );
 }
 
-/** Mülleimer (ab zwei Positionen) und ⋯ mit „Privatanteil abspalten“ und „Position darunter einfügen“ */
+/** Mülleimer (ab zwei Positionen) und ⋯ mit „Privatanteil abspalten“, bei Miete „nach Fläche“, und „Position darunter einfügen“ */
 function PositionAktionen({ f, data, p, nummer }: { f: DocumentFormState; data: Detail; p: PositionState; nummer: number }) {
   const betrieblich = f.positionen.filter((x) => !istAnteil(x)).length;
   // Mit der Position geht ihr Privatanteil
@@ -360,7 +363,9 @@ function PositionAktionen({ f, data, p, nummer }: { f: DocumentFormState; data: 
           label={`Mehr zu Position ${nummer}`}
           ghost
           schwebend
-          items={[abspaltenPunkt(f, data, p), darunterPunkt(f, p.key, betrieblich)].filter((item): item is ActionMenuItem => item !== null)}
+          items={[abspaltenPunkt(f, data, p), flaechePunkt(f, data, p), darunterPunkt(f, p.key, betrieblich)].filter(
+            (item): item is ActionMenuItem => item !== null,
+          )}
         />
       )}
     </div>
