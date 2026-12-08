@@ -6,11 +6,11 @@ description: >-
 
 # Belege bezahlen
 
-Am Beleg legst du fest, wie er bezahlt wird. Für Belege über das Geschäftskonto erzeugt Haben die Überweisung; bezahlt ist ein Beleg, sobald der [Bankabgleich](bank.md) die Abbuchung zuordnet.
+Am Beleg legst du fest, wie er bezahlt wird. Für Belege über das Geschäftskonto erzeugt Haben eine SEPA-Datei oder einen GiroCode; überweisen musst du selbst.
 
 | Weg | Wofür |
 | --- | --- |
-| [SEPA-Datei](#überweisen-sepa-datei) | Mehrere offene Belege auf einmal, als Datei fürs Online-Banking |
+| [SEPA-Datei](#überweisen-sepa-datei) | Einen oder mehrere offene Belege, als Datei fürs Online-Banking |
 | [GiroCode](#überweisen-per-girocode) | Einen Beleg mit der Banking-App bezahlen, etwa unterwegs |
 | [Skonto](#skonto) | Abzug bei SEPA-Datei und GiroCode, wenn die E-Rechnung ihn anbietet |
 | [Verrechnen](#verrechnen-ohne-zahlung) | Rechnung gegen Gutschrift desselben Lieferanten, ohne Geldfluss |
@@ -32,7 +32,8 @@ Unter **Zahlungen** stehen an einem gebuchten, nicht stornierten Beleg, der übe
 
 - „Bank“ für eine Zuordnung im [Bankabgleich](bank.md); der Link öffnet den Umsatz, auch wenn er ganz zugeordnet ist.
 - „bar“ mit der Nummer im [Kassenbuch](kasse.md).
-- Aufgehobene Zuordnungen erscheinen nicht. Bei einer Gutschrift steht die Erstattung mit Minus wie der Beleg.
+
+Aufgehobene Zuordnungen erscheinen nicht. Bei einer Gutschrift steht die Erstattung mit Minus wie der Beleg.
 
 ## Überweisen (SEPA-Datei)
 
@@ -111,7 +112,7 @@ Einen einzelnen Beleg bezahlst du auch ohne Datei, etwa unterwegs vom Handy. Ist
 1. Bereich aufklappen: Er zeigt einen [GiroCode](rechnungen-zahlung.md#girocode) (EPC-QR-Code nach EPC069-12, Version 002, wie auf deinen Rechnungen) und darunter dieselben Angaben zum Gegenlesen.
 2. Läuft eine [Skontofrist](#skonto), zwischen dem offenen Betrag (vorgewählt) und **Mit 2 % Skonto bis …** wählen; maßgeblich ist der heutige Tag. Der Verwendungszweck nennt dann den Abzug.
 3. Code mit der Banking-App scannen: Sie liest Empfänger, IBAN, Betrag und Verwendungszweck. Prüfen und die Überweisung dort freigeben.
-4. Nach der Abbuchung ordnet der [Bankabgleich](bank.md) sie zu, über Betrag, Rechnungsnummer, IBAN und Name ([Vorschläge](bank.md#vorschläge)); einen Skonto-Rest buchst du dort als erhaltenes Skonto aus ([Rest ausbuchen](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)).
+4. Nach der Abbuchung schlägt der [Bankabgleich](bank.md) den Beleg vor, über Betrag, Rechnungsnummer, IBAN und Name ([Vorschläge](bank.md#vorschläge)); einen Skonto-Rest buchst du dort als erhaltenes Skonto aus ([Rest ausbuchen](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)).
 
 Empfänger, IBAN, Betrag und Verwendungszweck sind dieselben wie in der [SEPA-Datei](#überweisen-sepa-datei), auch mit ausgeschriebenen Umlauten. Haben bucht und vermerkt dabei nichts, denn ob du wirklich überweist, weiß es nicht. Den Bereich sieht nur der Inhaber, nicht die [Steuerberatung](steuerberatung.md).
 
@@ -140,8 +141,9 @@ Danach:
 
 - **Kein Geld bewegt sich:** Es entsteht kein Bankumsatz, kein Kassenstand ändert sich, und die Buchungen beider Belege bleiben, wie sie sind.
 - **Beide Belege sind erledigt;** die Verrechnung steht bei beiden mit Datum, Gegenbeleg und Grund.
-- **Aufheben** setzt sie zurück, wie bei den Ausbuchungen mit einer Gegenzeile, damit die Spur erhalten bleibt. Dabei gibst du den Tag der Aufhebung an: Die Gegenzeile wirkt an diesem Tag, nicht rückwirkend auf den Tag der Verrechnung. Ein bereits gemeldetes Jahr bleibt damit unverändert.
 - **In den Auswertungen** zählt die Verrechnung wie eine Zahlung am Tag der Aufrechnung. In der EÜR fließen der Aufwand der Rechnung und die Minderung aus der Gutschrift in den Zeitraum, in dem aufgerechnet wird, nicht in den des Rechnungsdatums.
+
+**Aufheben** setzt eine Verrechnung zurück, wie bei den Ausbuchungen mit einer Gegenzeile, damit die Spur erhalten bleibt. Dabei gibst du den Tag der Aufhebung an: Die Gegenzeile wirkt an diesem Tag, nicht rückwirkend auf den Tag der Verrechnung. Ein bereits gemeldetes Jahr bleibt damit unverändert.
 
 ??? info "Rechtsgrundlage und Buchung"
 
