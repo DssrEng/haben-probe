@@ -63,6 +63,12 @@ describe("Empfänger am Beleg", () => {
     expect(empfaengerFuerBeleg([mail("e-rechnung", "er@k.de")], "angebot", "er@k.de")).toEqual({ adressen: [], vomBeleg: false });
     expect(empfaengerFuerBeleg([], "angebot", "beleg@k.de")).toEqual({ adressen: ["beleg@k.de"], vomBeleg: true });
   });
+
+  it("nimmt für Rechnung und Mahnung die Adresse auf dem Beleg, auch wenn ihr Zweck nicht passt", () => {
+    expect(empfaengerFuerBeleg([mail("mahnungen", "m@k.de")], "rechnung", "m@k.de")).toEqual({ adressen: ["m@k.de"], vomBeleg: false });
+    expect(empfaengerFuerBeleg([mail("e-rechnung", "er@k.de")], "mahnung", "er@k.de")).toEqual({ adressen: ["er@k.de"], vomBeleg: false });
+    expect(empfaengerFuerBeleg([], "rechnung", "")).toEqual({ adressen: [], vomBeleg: false });
+  });
 });
 
 describe("Adressen der E-Rechnung", () => {

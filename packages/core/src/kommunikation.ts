@@ -83,8 +83,8 @@ export function kontaktwege(contact: {
 
 /**
  * Empfänger eines Belegs: die Stufe des Versands, dazu eine Adresse auf dem Beleg, die der Kontakt nicht mehr führt
- * (sie bleibt vorn). Führt der Kontakt die Belegadresse selbst, aber keine Stufe passt (etwa nur ein
- * E-Rechnungs-Postfach), geht nichts hinaus: Ein Angebot soll nie an das E-Rechnungs-Postfach.
+ * (sie bleibt vorn). Führt der Kontakt die Belegadresse selbst, aber keine Stufe passt, geht sie bei Rechnung und
+ * Mahnung hinaus; ein Angebot soll nie an das E-Rechnungs-Postfach.
  */
 export function empfaengerFuerBeleg(liste: KommunikationEintrag[], versand: Versandart, belegEmail: string): { adressen: string[]; vomBeleg: boolean } {
   const bekannt = liste.filter((e) => e.art === "email").map((e) => e.wert.toLowerCase());
@@ -92,7 +92,10 @@ export function empfaengerFuerBeleg(liste: KommunikationEintrag[], versand: Vers
   const nurBeleg = beleg !== "" && !bekannt.includes(beleg.toLowerCase());
   const stufe = empfaengerStufe(liste, versand);
   if (stufe) return { adressen: nurBeleg ? [beleg, ...stufe.adressen] : stufe.adressen, vomBeleg: false };
-  return nurBeleg ? { adressen: [beleg], vomBeleg: true } : { adressen: [], vomBeleg: false };
+  if (nurBeleg) return { adressen: [beleg], vomBeleg: true };
+  // Führt der Kontakt die Belegadresse, aber keine Stufe passt: Rechnung und Mahnung gehen an die Adresse auf dem Beleg,
+  // ein Angebot nicht, damit es nie im E-Rechnungs-Postfach landet.
+  return beleg && versand !== "angebot" ? { adressen: [beleg], vomBeleg: false } : { adressen: [], vomBeleg: false };
 }
 
 /** Der Text der E-Mail-Adressen für email: alle, mit Komma getrennt */
