@@ -61,6 +61,14 @@ describe("camtOhneSaldoUndUmsaetze", () => {
     expect(camtOhneSaldoUndUmsaetze(["<Document><BkToCstmrAcctRpt/></Document>"])).toBe(false);
   });
 
+  it("wirft nicht, wenn der Parser die XML ablehnt, sondern gilt sie als nicht leer", () => {
+    // fast-xml-parser lehnt __proto__ als Elementnamen ab und begrenzt die Tiefe; beides kann eine Bank schicken
+    const proto = `<Document><BkToCstmrAcctRpt><Rpt><Id>R1</Id><__proto__>x</__proto__></Rpt></BkToCstmrAcctRpt></Document>`;
+    const tief = `<Document><BkToCstmrAcctRpt>${"<a>".repeat(20_000)}${"</a>".repeat(20_000)}</BkToCstmrAcctRpt></Document>`;
+    expect(camtOhneSaldoUndUmsaetze([proto])).toBe(false);
+    expect(camtOhneSaldoUndUmsaetze([tief])).toBe(false);
+  });
+
   it("löst keine Entities auf: eine Entity, die Buchungen enthielte, zählt nicht als leer, und es braucht keine Erweiterung", () => {
     const dtd = `<?xml version="1.0"?><!DOCTYPE Document [<!ENTITY a "&b;&b;&b;&b;&b;&b;&b;&b;"><!ENTITY b "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">]>`;
     const klein = `${dtd}<Document><BkToCstmrAcctRpt><Rpt><Id>&a;</Id></Rpt></BkToCstmrAcctRpt></Document>`;

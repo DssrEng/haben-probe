@@ -32,9 +32,14 @@ function berichte(xml: string): unknown[] | undefined {
  */
 export function camtOhneSaldoUndUmsaetze(nachrichten: string[]): boolean {
   const leer = (xml: string) => {
-    const alle = berichte(xml);
-    if (!alle) return false;
-    return alle.every((rpt) => !(istKnoten(rpt) && ("Bal" in rpt || "Ntry" in rpt)));
+    try {
+      const alle = berichte(xml);
+      if (!alle) return false;
+      return alle.every((rpt) => !(istKnoten(rpt) && ("Bal" in rpt || "Ntry" in rpt)));
+    } catch {
+      // Der Parser lehnt Namen wie __proto__ und zu tiefe Verschachtelung ab: Dann liegt kein lesbarer leerer Bericht vor
+      return false;
+    }
   };
   return nachrichten.length > 0 && nachrichten.every(leer);
 }
