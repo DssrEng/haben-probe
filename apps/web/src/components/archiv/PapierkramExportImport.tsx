@@ -4,7 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
-import { importPapierkramExport, previewPapierkramExportImport, type getMigration } from "../../server/functions/archive.ts";
+import type { getMigration } from "../../server/functions/archive.ts";
+import { importPapierkramExport, previewPapierkramExportImport } from "../../server/functions/papierkram.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
@@ -55,10 +56,9 @@ export function PapierkramExportImport({ initial }: { initial: ImportRow | null 
         </h2>
       </div>
       <p className="small muted" style={{ margin: 0 }}>
-        Lade die Jahres-ZIP aus Papierkram hoch (Kontakte, Rechnungen, Belege, Zahlungseingänge, Angebote, Lieferscheine, Mahnungen,
-        Zeiteinträge, Artikel, Kontoumsätze und PDFs). Eine ZIP je Geschäftsjahr — mehrere Jahre nacheinander; Duplikate werden
-        übersprungen. Entwürfe und SEPA-Lastschriftmandate bleiben draußen; Kontoumsätze, Aufträge und Mahnungen nur ins Archiv, nicht in
-        den Bankabgleich. Der Testlauf schreibt noch nichts.
+        Lade die Jahres-ZIP aus Papierkram hoch (Kontakte, Rechnungen, Belege, Zahlungseingänge, Angebote, Lieferscheine, Mahnungen, Zeiteinträge, Artikel,
+        Kontoumsätze und PDFs). Eine ZIP je Geschäftsjahr — mehrere Jahre nacheinander; Duplikate werden übersprungen. Entwürfe und SEPA-Lastschriftmandate
+        bleiben draußen; Kontoumsätze, Aufträge und Mahnungen nur ins Archiv, nicht in den Bankabgleich. Der Testlauf schreibt noch nichts.
       </p>
       <form className="stack" onSubmit={onPreview}>
         <Field label="Papierkram-Jahres-Export" hint="Eine ZIP je Geschäftsjahr; Jahre nacheinander importieren.">
@@ -129,9 +129,9 @@ export function PapierkramExportImport({ initial }: { initial: ImportRow | null 
         onClose={() => setConfirming(false)}
       >
         <p>
-          Kontakte, Belege, Angebote, Lieferscheine, Mahnungen, PDFs, Zeiteinträge, Artikel und Kontoumsätze werden übernommen bzw.
-          archiviert. Kontoumsätze und Auftragsdokumente kommen nicht in den Bankabgleich. Bereits vorhandene Belege, Zeiten und Artikel
-          derselben Quelle bzw. Nummer werden übersprungen oder aktualisiert.
+          Kontakte, Belege, Angebote, Lieferscheine, Mahnungen, PDFs, Zeiteinträge, Artikel und Kontoumsätze werden übernommen bzw. archiviert. Kontoumsätze und
+          Auftragsdokumente kommen nicht in den Bankabgleich. Bereits vorhandene Belege, Zeiten und Artikel derselben Quelle bzw. Nummer werden übersprungen
+          oder aktualisiert.
         </p>
       </ConfirmDialog>
     </section>
@@ -235,11 +235,8 @@ function LastImport({ run }: { run: ImportRow }) {
       {analysis
         ? ` · ${analysis.invoices} Rechnungen, ${analysis.expenses} Belege, ${analysis.offers ?? 0} Angebote, ${analysis.deliveryNotes ?? 0} Lieferscheine, ${analysis.dunnings ?? 0} Mahnungen`
         : ""}
-      {run.progress.papierkramTimes
-        ? ` · ${run.progress.papierkramTimes.created + run.progress.papierkramTimes.updated} Zeiten`
-        : ""}
-      {run.progress.papierkramArticles ? ` · ${run.progress.papierkramArticles.imported} Artikel` : ""} ·{" "}
-      {formatDateTime(run.finishedAt ?? run.updatedAt)}
+      {run.progress.papierkramTimes ? ` · ${run.progress.papierkramTimes.created + run.progress.papierkramTimes.updated} Zeiten` : ""}
+      {run.progress.papierkramArticles ? ` · ${run.progress.papierkramArticles.imported} Artikel` : ""} · {formatDateTime(run.finishedAt ?? run.updatedAt)}
       {run.error && <div className="banner banner-danger">{run.error}</div>}
     </div>
   );

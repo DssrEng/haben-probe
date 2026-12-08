@@ -122,9 +122,7 @@ export interface PapierkramExportArticle {
   note: string;
 }
 
-export type PapierkramExportArticleResult =
-  | { ok: true; article: PapierkramExportArticle }
-  | { ok: false; label: string; reason: string };
+export type PapierkramExportArticleResult = { ok: true; article: PapierkramExportArticle } | { ok: false; label: string; reason: string };
 
 /** Auftragsdokument aus Angebote.csv oder Lieferscheine.csv (Archiv, kein Umsatz) */
 export interface PapierkramExportOrder {

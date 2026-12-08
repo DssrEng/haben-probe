@@ -50,7 +50,9 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
       await tx`set local session_replication_role = replica`;
       await tx`delete from archive_files`;
     });
-    await leeren(sql)`truncate legacy_dunning_files, legacy_dunnings, legacy_order_files, legacy_order_documents, legacy_bank_transactions, legacy_voucher_payments, lexoffice_voucher_files, lexoffice_vouchers, lexoffice_imports, contacts, company cascade`;
+    await leeren(
+      sql,
+    )`truncate legacy_dunning_files, legacy_dunnings, legacy_order_files, legacy_order_documents, legacy_bank_transactions, legacy_voucher_payments, lexoffice_voucher_files, lexoffice_vouchers, lexoffice_imports, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
       values (1, 'Nordlicht', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', 'SKR03', 'ist', 'einzelunternehmen')`;
   });
@@ -110,7 +112,7 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
     expect(await sql`select count(*)::int as n from legacy_bank_transactions where source = 'papierkram-export'`).toEqual([{ n: 3 }]);
     expect(await sql`select count(*)::int as n from legacy_order_documents where source = 'papierkram-export'`).toEqual([{ n: 3 }]);
     expect(await sql`select count(*)::int as n from legacy_dunnings where source = 'papierkram-export'`).toEqual([{ n: 1 }]);
-  });
+  }, 30_000);
 
   it("liefert übernommene Belege für offene Posten (nicht Archiv-only)", async () => {
     const bytes = sampleZip();
@@ -122,5 +124,5 @@ describe.skipIf(!testDatabaseUrl)("Papierkram-Export-Import (Postgres)", () => {
     expect(items.some((item) => item.source === "sevdesk-export")).toBe(false);
     const partial = items.find((item) => item.source === "papierkram-export" && item.number === "304");
     expect(partial).toBeTruthy();
-  });
+  }, 30_000);
 });

@@ -58,13 +58,7 @@ import { latestMocoImport, mocoConnectionStatus } from "../modules/archiv/index.
 import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
 import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
-import {
-  latestPapierkramExportImport,
-  MAX_PAPIERKRAM_EXPORT_SIZE,
-  pkSummary,
-  previewPapierkramExport,
-  startPapierkramExportImport,
-} from "../modules/archiv/index.ts";
+import { latestPapierkramExportImport } from "../modules/archiv/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { UserError } from "../errors.ts";
 import { detailId, yearSchema } from "./schemas.ts";
@@ -255,24 +249,6 @@ export const importWiso = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(wisoFile)
   .handler(async ({ data, context }) => startWisoImport(context.user.id, new Uint8Array(await data.file.arrayBuffer()), data.file.name));
-
-function papierkramExportFile(input: unknown): { file: File } {
-  if (!(input instanceof FormData)) throw new UserError("FormData erwartet");
-  const file = input.get("file");
-  if (!(file instanceof File) || file.size === 0) throw new UserError("Keine Datei ausgewählt.");
-  if (file.size > MAX_PAPIERKRAM_EXPORT_SIZE) throw new UserError("Die Datei ist größer als 100 MB.");
-  return { file };
-}
-
-export const previewPapierkramExportImport = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(papierkramExportFile)
-  .handler(async ({ data }) => pkSummary(previewPapierkramExport(new Uint8Array(await data.file.arrayBuffer()))));
-
-export const importPapierkramExport = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(papierkramExportFile)
-  .handler(async ({ data, context }) => startPapierkramExportImport(context.user.id, new Uint8Array(await data.file.arrayBuffer()), data.file.name));
 
 /*
  * Accountable hat keine API: Der Export (ZIP je Geschäftsjahr) wird hochgeladen, geprüft und im selben Aufruf übernommen.

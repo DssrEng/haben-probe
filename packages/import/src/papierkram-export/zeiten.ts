@@ -18,10 +18,7 @@ export function minutesOfHhMm(value: string): number | null {
 
 function externalIdOf(row: PapierkramExportTimeRow): string {
   return createHash("sha256")
-    .update(
-      [row.date, row.begin, row.end, row.customer, row.project, row.duration, row.billableDuration, row.comment].join("|"),
-      "utf8",
-    )
+    .update([row.date, row.begin, row.end, row.customer, row.project, row.duration, row.billableDuration, row.comment].join("|"), "utf8")
     .digest("hex");
 }
 

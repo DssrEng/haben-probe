@@ -22,17 +22,9 @@ function externalIdOf(row: PapierkramExportBankRow): string {
   if (instref) return instref;
   return createHash("sha256")
     .update(
-      [
-        row.accountId,
-        row.date,
-        String(row.amount),
-        row.purpose,
-        row.counterpartyName,
-        row.counterpartyIban,
-        row.balanceAt,
-        row.importedAt,
-        row.status,
-      ].join("|"),
+      [row.accountId, row.date, String(row.amount), row.purpose, row.counterpartyName, row.counterpartyIban, row.balanceAt, row.importedAt, row.status].join(
+        "|",
+      ),
       "utf8",
     )
     .digest("hex");
@@ -42,10 +34,7 @@ function externalIdOf(row: PapierkramExportBankRow): string {
  * Bildet Kontoumsätze auf Archivzeilen ab (wie sevDesk → legacy_bank_transactions).
  * Bankverbindungen ohne ID-Spalte liefern nur Name/IBAN, wenn die CSV eine ID hat.
  */
-export function mapPapierkramBankTransactions(
-  rows: PapierkramExportBankRow[],
-  accounts: PapierkramBankAccount[],
-): PapierkramBankTransaction[] {
+export function mapPapierkramBankTransactions(rows: PapierkramExportBankRow[], accounts: PapierkramBankAccount[]): PapierkramBankTransaction[] {
   const byId = new Map(accounts.filter((a) => a.id).map((a) => [a.id, a]));
   const seen = new Set<string>();
   const out: PapierkramBankTransaction[] = [];
@@ -84,5 +73,6 @@ export function bankAccountsInUse(transactions: PapierkramBankTransaction[]): nu
 }
 
 export function bankGross(transactions: PapierkramBankTransaction[]): Cents {
-  return transactions.reduce((sum, t) => sum + t.amount, 0) as Cents;
+  const total: Cents = transactions.reduce((sum, t) => sum + t.amount, 0);
+  return total;
 }
