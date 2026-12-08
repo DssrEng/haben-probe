@@ -15,6 +15,7 @@ import { siehtSeite } from "../lib/rollen.ts";
 import { Icon } from "./Icon.tsx";
 import { ScrollTable } from "./ScrollTable.tsx";
 import { Status, Tag } from "./Status.tsx";
+import { zahlungsverhaltenText } from "./ZahlungsverhaltenKarte.tsx";
 
 /*
  * Tabelle der Liquiditätsvorschau (#1381): je Woche bzw. Monat Anfang, Eingänge, Ausgänge, Ende und tiefster Stand; der
@@ -156,6 +157,14 @@ function PostenListe({ zeitraum, raster, rolle }: { zeitraum: ZeitraumStand; ras
                 <>
                   {" "}
                   <Tag>privat</Tag>
+                </>
+              )}
+              {p.zahlungsverhalten && (
+                <>
+                  {" "}
+                  <span className="small muted">
+                    fällig {formatDate(p.zahlungsverhalten.faellig)}, Kunde zahlt im Schnitt {zahlungsverhaltenText(p.zahlungsverhalten.tage)}
+                  </span>
                 </>
               )}
               {p.ueberfaellig && (

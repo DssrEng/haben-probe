@@ -166,4 +166,44 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Konten und offene Poste
       expect(posten.map((p) => [p.betrag, p.richtung])).toEqual([[119_000, "aus"]]);
     }
   }, 30_000);
+
+  it("Zahlungsverhalten: Forderung steht beim Median der Tage über Fälligkeit, ab drei bezahlten Rechnungen und nur mit Schalter (#2759)", async () => {
+    await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const contactId = await kunde(contacts);
+    // Drei bezahlte Rechnungen, fällig 14 Tage nach Rechnungsdatum, bezahlt 5, 12 und 20 Tage danach
+    const bezahlte: [string, string][] = [
+      ["2026-01-02", "21.01.26"],
+      ["2026-01-05", "31.01.26"],
+      ["2026-01-09", "12.02.26"],
+    ];
+    for (const [i, [datum, zahltag]] of bezahlte.entries()) {
+      const r = await rechnung(contactId, 100_000, datum);
+      await bank.importStatement(ACTOR, dkbCsv([[zahltag, "Nordwerk", `Zahlung ${i}`, "1.190,00"]]), null);
+      const [tx] = await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${`Zahlung ${i}`}`;
+      await bank.allocate(ACTOR, { kind: "invoice", transactionId: tx!.id, invoiceId: r.id, amount: 119_000 });
+    }
+    // Neu: fällig Freitag, 27.02.
+    const neu = await rechnung(contactId, 100_000, "2026-02-13");
+
+    const k = await kontext.ladeKontext("2026-02-16", "13w");
+    const [mit] = await offene.offenePostenPosten(k, { ueberfaellige: true });
+    expect(mit).toMatchObject({ datum: "2026-03-11", quelle: { id: neu.id }, zahlungsverhalten: { faellig: "2026-02-27", tage: 12 } });
+
+    // Ohne den Schalter die heutige Vorschau
+    const [aus] = await offene.offenePostenPosten({ ...k, zahlungsverhalten: false }, { ueberfaellige: true });
+    expect(aus).toMatchObject({ datum: "2026-02-27" });
+    expect(aus).not.toHaveProperty("zahlungsverhalten");
+
+    // Ein Kunde mit nur zwei bezahlten Rechnungen bleibt bei der Fälligkeit
+    const wenig = await kunde(contacts);
+    for (const [i, [datum, zahltag]] of bezahlte.slice(0, 2).entries()) {
+      const r = await rechnung(wenig, 100_000, datum);
+      await bank.importStatement(ACTOR, dkbCsv([[zahltag, "Wenig", `Wenig ${i}`, "1.190,00"]]), null);
+      const [tx] = await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${`Wenig ${i}`}`;
+      await bank.allocate(ACTOR, { kind: "invoice", transactionId: tx!.id, invoiceId: r.id, amount: 119_000 });
+    }
+    const wenigNeu = await rechnung(wenig, 100_000, "2026-02-13");
+    const posten = await offene.offenePostenPosten(await kontext.ladeKontext("2026-02-16", "13w"), { ueberfaellige: true });
+    expect(posten.find((p) => p.quelle.id === wenigNeu.id)).toMatchObject({ datum: "2026-02-27" });
+  }, 60_000);
 });
