@@ -13,7 +13,9 @@ Unter **Belege** legst du Eingangsrechnungen und Quittungen ab. E-Rechnungen lie
 
 <img src="screenshot-belege.png" alt="Belegdetail mit der Vorschau des Belegs links und rechts den ausgelesenen Belegdaten und Positionen mit Kategorie, Betrag und Satz" width="900">
 
-Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten. **Öffnen** zeigt das Original im eigenen Tab, zum Drucken und Durchsuchen. Text in einem PDF lässt sich markieren und kopieren; ein angeklicktes Wort trägt Haben in das Feld unter der Vorschau ein (Rechnungssteller, Nummer, Datum, Gesamt oder die Steuer eines Satzes). Ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
+Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten. **Öffnen** zeigt das Original im eigenen Tab, zum Drucken und Durchsuchen. Text in einem PDF lässt sich markieren und kopieren. Ein Scan oder Foto hat keinen Text, Haben erkennt dort keinen (keine OCR).
+
+Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Vorschau wählst du in **Wort übernehmen in** das Feld (**Lieferant**, Nummer, Datum, Gesamt oder die Steuer eines Satzes), eine Zeile darunter sagt, ob es gepasst hat. Das geht, solange der Beleg bearbeitet werden darf; die Steuerberatung und gebuchte Belege sehen keine Wahl.
 
 ### Werte im Beleg finden
 
