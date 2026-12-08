@@ -12,7 +12,7 @@ Ein Update lässt sich nicht einfach zurücknehmen: Migrationen ändern die Date
 
 | | Compose | Quadlets |
 | --- | --- | --- |
-| Zeitplan | Dienst `backup`, täglich um `BACKUP_TIME` (Standard 03:15, Zeitzone Europe/Berlin) | `haben-backup.timer` startet `haben-backup.container` täglich um 03:15 Uhr, ein verpasster Lauf wird nachgeholt (`Persistent=true`) |
+| Zeitplan | Dienst `backup`, täglich um `BACKUP_TIME` (Standard 03:15, Zeitzone Europe/Berlin), [Uhrzeit ändern](#uhrzeit-des-backups-ändern) | `haben-backup.timer` startet `haben-backup.container` täglich um 03:15 Uhr, ein verpasster Lauf wird nachgeholt (`Persistent=true`), [Uhrzeit ändern](#uhrzeit-des-backups-ändern) |
 | Backup jetzt | `docker compose exec backup backup.sh` | `systemctl --user start haben-backup` |
 | Protokoll | `docker compose logs backup` | `journalctl --user -u haben-backup` |
 | Stand | `docker compose exec app haben status`: Version, ERiC, letzte erfolgreiche Sicherung und Speicher (`--json` für Skripte; das Feld `schema` steigt, wenn ein Feld entfällt oder seine Bedeutung ändert) | `podman exec haben-app haben status` |
@@ -34,6 +34,42 @@ Ergebnis und Ziel stehen unter **Einstellungen › Prüfung und Betrieb** und in
 > - `BETTER_AUTH_SECRET` (Compose: `AUTH_SECRET`, Quadlet-Secret: `haben-auth-secret`): Ohne ihn sind Authenticator-Schlüssel und Wiederherstellungscodes nicht lesbar; die Passwort-Anmeldung mit aktiviertem Authenticator scheitert. Ein vorhandener Passkey bleibt nutzbar.
 > - `RESTIC_PASSWORD` (Quadlet-Secret: `haben-restic-password`): Ohne dieses Passwort lässt sich das Backup nicht öffnen.
 
+### Uhrzeit des Backups ändern
+
+Laufen viele Instanzen auf einem Server, verteilst du die Zeiten, damit nicht alle Backups gleichzeitig Platte, Prozessor und Backup-Ziel belasten.
+
+**Compose:** Trag `BACKUP_TIME=02:40` (Form `HH:MM`, 00:00 bis 23:59) in die `.env` ein und erstelle den Dienst neu. `--no-deps` lässt App und Datenbank unberührt:
+
+```bash
+docker compose up -d --no-deps backup
+```
+
+Mit dem [Werkzeug für mehrere Instanzen](installation-instanzen.md#mit-dem-werkzeug) erledigt `backup-zeit` beides und prüft die Form vorher:
+
+```bash
+bun deploy/instanzen/haben-instanzen.ts backup-zeit firma1 02:40
+```
+
+Bei neuen Instanzen setzt `neu <name> <domain> --backup-zeit 02:40` die Zeit gleich beim Anlegen. Läuft gerade ein Backup, bricht das Neuerstellen des Dienstes es ab: Ändere die Zeit also nicht mitten im Lauf (`docker compose logs backup`).
+
+**Quadlets:** Ändere `haben-backup.timer` nicht selbst, sonst lässt sie sich nicht mehr unverändert neu herunterladen. Lege die Zeit in einem Drop-in ab, `~/.config/systemd/user/haben-backup.timer.d/zeit.conf`:
+
+```ini
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 02:40:00
+```
+
+Die leere Zeile `OnCalendar=` setzt die Liste der Vorlage zurück; ohne sie liefe das Backup um 03:15 und um 02:40. Die Uhrzeit gilt in der Zeitzone des Servers. Danach:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user restart haben-backup.timer
+systemctl --user list-timers haben-backup.timer
+```
+
+`list-timers` zeigt in der Spalte `NEXT`, wann der nächste Lauf ansteht.
+
 ### Repository auf einem zweiten System
 
 Ohne `RESTIC_REPOSITORY` liegt das Backup im Volume `backups` bzw. `haben-backups` auf demselben Server. Das hilft gegen ein missglücktes Update, aber nicht gegen einen Plattenschaden, einen verlorenen Server oder ein versehentliches `docker compose down -v`, das die Volumes samt Backup löscht. Für den Ernstfall gehört das Repository auf ein zweites System. restic kennt dafür unter anderem:
@@ -42,6 +78,7 @@ Ohne `RESTIC_REPOSITORY` liegt das Backup im Volume `backups` bzw. `haben-backup
 | --- | --- | --- |
 | SFTP | `sftp:backup@example.de:/srv/restic/haben` | SSH-Schlüssel einhängen: in `compose.override.yml` bei `backup` und `restore` `~/.ssh:/root/.ssh:ro` unter `volumes` eintragen ([SFTP Schritt für Schritt](#sftp-schritt-für-schritt)) bzw. `Volume=%h/.ssh:/root/.ssh:ro` in `haben-backup.container`. Der Host muss in `known_hosts` stehen |
 | S3 (AWS, Hetzner, Backblaze …) | `s3:https://fsn1.your-objectstorage.com/bucket/haben` | `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY` |
+| Cloudflare R2 | `s3:https://<konto-id>.eu.r2.cloudflarestorage.com/<bucket>/haben` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` und `AWS_DEFAULT_REGION=auto`. Den Bucket legst du mit der Jurisdiktion EU an; nur dann gehört der Endpunkt mit `.eu.` dazu und die Daten bleiben in der EU. Ohne die Region signiert restic mit `us-east-1` |
 | restic REST-Server | `rest:https://nutzer:passwort@backup.example.de/haben` | Sonderzeichen im Passwort prozentkodieren, etwa `/` als `%2F`, `#` als `%23`, `$` als `%24` |
 | rclone (WebDAV, OneDrive, SMB und weitere) | `rclone:<abschnitt>:<pfad>` | rclone-Konfiguration als Datei einhängen ([Ziel über rclone](#ziel-über-rclone-für-webdav-onedrive-und-smb)); ohne Datei geht auch `rclone::<typ>,<parameter>:<pfad>`, dann stehen die Zugangsdaten aber im Klartext in der `.env` |
 
@@ -54,6 +91,8 @@ RESTIC_REPOSITORY=s3:https://fsn1.your-objectstorage.com/bucket/haben
 AWS_ACCESS_KEY_ID=…
 AWS_SECRET_ACCESS_KEY=…
 ```
+
+`AWS_DEFAULT_REGION` ist optional.
 
 #### Ziel über rclone für WebDAV, OneDrive und SMB
 

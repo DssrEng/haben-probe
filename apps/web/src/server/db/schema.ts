@@ -1,4 +1,4 @@
-import type { Gesellschafterbeschluss } from "@haben/core";
+import type { Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -522,6 +522,38 @@ export const zmSubmissions = pgTable(
   (t) => [
     index("zm_submissions_period").on(t.year, t.month),
     check("zm_submissions_month", sql`(${t.month} between 1 and 12) or (${t.month} between 41 and 44)`),
+  ],
+);
+
+/**
+ * Abgabevermerk einer Zusammenfassenden Meldung, die außerhalb von Haben abgegeben wurde (Mein ELSTER, BZStOnline-Portal,
+ * #2727): Tag der Abgabe, Transferticket oder Vorgangsnummer, die Meldezeilen, die Haben beim Vermerk zeigte, und das
+ * Übermittlungsprotokoll als PDF im Dokumentenspeicher (SHA-256). Der Vermerk zählt wie die erste Echtübermittlung;
+ * nur anhängen, je Quartal höchstens einer.
+ */
+export const zmFilings = pgTable(
+  "zm_filings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    year: smallint("year").notNull(),
+    /** Kalendervierteljahr 41–44; auch bei Monatsmeldungen ein Vermerk je Quartal */
+    month: smallint("month").notNull(),
+    /** Tag der Abgabe laut Protokoll; bei Monatsmeldungen der Tag der letzten */
+    filedOn: date("filed_on", { mode: "string" }).notNull(),
+    /** Transferticket (Mein ELSTER) oder Vorgangsnummer (BZStOnline-Portal), wie im Protokoll */
+    kennung: text("kennung").notNull(),
+    /** Gemeldeter Stand: die Meldezeilen aus den Rechnungen zum Zeitpunkt des Vermerks */
+    zeilen: jsonb("zeilen").$type<{ ustId: string; art: "L" | "S" | "D"; betrag: Cents }[]>().notNull(),
+    filename: text("filename").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("zm_filings_period").on(t.year, t.month),
+    uniqueIndex("zm_filings_kennung").on(t.kennung),
+    index("zm_filings_sha256").on(t.sha256),
+    check("zm_filings_month", sql`${t.month} between 41 and 44`),
   ],
 );
 
@@ -1080,6 +1112,8 @@ export const mailLog = pgTable("mail_log", {
   recipient: text("recipient").notNull(),
   /** Blindkopie an sich selbst */
   bcc: text("bcc"),
+  /** Kopie an den Ansprechpartner des Kunden (#912) */
+  cc: text("cc"),
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   dunningId: uuid("dunning_id").references(() => dunnings.id),
   quoteId: uuid("quote_id").references(() => quotes.id),
@@ -1110,7 +1144,7 @@ export const pauschalen = pgTable(
     date: date("date", { mode: "string" }).notNull(),
     /** Anlass, Ziel, Kunde */
     description: text("description").notNull(),
-    /** Homeoffice: { tage }; Fahrt: { km, fahrzeug, hinUndZurueck }; Verpflegung: { tag, fruehstueck, mittag, abend };
+    /** Homeoffice: { tage }; Fahrt: { km (einfach, eine Nachkommastelle), fahrzeug, hinUndZurueck, satz, stand }; Verpflegung: { tag, fruehstueck, mittag, abend };
      * Entfernung: { tage, km, betriebsstaette } */
     details: jsonb("details").$type<Record<string, string | number | boolean>>().notNull(),
     /** Beim Storno negativ */
@@ -1268,6 +1302,11 @@ export const contacts = pgTable(
     email: text("email").notNull().default(""),
     /** Telefonnummer, wie eingegeben (#322) */
     telefon: text("telefon").notNull().default(""),
+    /**
+     * Alle Kontaktwege mit Zweck (#912), in der Reihenfolge der Eingabe. `email` und `telefon` bleiben als Text daneben
+     * (Suche, API, Import) und folgen dieser Liste; das Speichern hält sie gleich.
+     */
+    kommunikation: jsonb("kommunikation").$type<KommunikationEintrag[]>().notNull().default([]),
     ustId: text("ust_id").notNull().default(""),
     iban: text("iban").notNull().default(""),
     leitwegId: text("leitweg_id").notNull().default(""),
@@ -4995,7 +5034,7 @@ export const legacyFileStates = pgTable(
 
 /**
  * Anlagenverzeichnis. Anschaffung per Beleg (Kategorie „anlage“) oder übernommen aus der
- * Vorgänger-Buchhaltung mit Restbuchwert zum Stichtag. Sobald eine Abschreibung gebucht ist,
+ * Vorgänger-Buchhaltung mit Restbuchwert zum Vortag des ersten Tages in Haben. Sobald eine Abschreibung gebucht ist,
  * sind die Berechnungsgrundlagen unveränderlich (Trigger).
  */
 export const assets = pgTable(
