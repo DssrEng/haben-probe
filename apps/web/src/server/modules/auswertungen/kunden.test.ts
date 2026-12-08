@@ -101,6 +101,15 @@ describe.skipIf(!testDatabaseUrl)("Auswertungen › Kunden (Postgres)", () => {
     await bank.allocate(actor, { kind: "invoice", transactionId: tx!.id, invoiceId, amount });
   }
 
+  it("Bei gleich datiertem Ersatz gilt die Fälligkeit des Originals", async () => {
+    const original = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    const ersatz = "00000000-0000-4000-8000-000000000001";
+    await sql`insert into invoices (id, status, number, locked_at, issue_date, due_date) values (${original}, 'final', 'R1', now(), '2026-03-01', '2026-03-16')`;
+    await sql`insert into invoices (id, status, number, locked_at, issue_date, due_date, replaces_invoice_id)
+      values (${ersatz}, 'final', 'R2', now(), '2026-03-01', '2026-04-30', ${original})`;
+    expect((await invoices.invoicePaymentDates([ersatz])).get(ersatz)).toMatchObject({ issueDate: "2026-03-01", dueDate: "2026-03-16" });
+  });
+
   it("Rangliste: Summe, Anteile, Top-N, Vorjahr; Stornos verrechnet", async () => {
     await rechnung(a, 600_00, "2026-02-01");
     const storniert = await rechnung(a, 400_00, "2026-03-01");
