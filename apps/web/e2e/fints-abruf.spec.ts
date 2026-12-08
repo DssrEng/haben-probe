@@ -2,7 +2,11 @@ import { type FintsTestbank, type FintsTestbankUmsatz, startFintsTestbank } from
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { databaseUrlFuer, FINTS_BANK_PORT, FINTS_PRODUKT_E2E } from "./durchlaeufe.ts";
-import { axeVerstoesse, bankVerbinden, bestaetigen, durchlaufSeite, einrichten, gehe, kontoVerbinden } from "./einrichtung.ts";
+import { nettoEintragen } from "./beleg-positionen.ts";
+import { receiptJpeg } from "./belegbild.ts";
+import { day } from "./daten.ts";
+import { axeVerstoesse, bankVerbinden, bestaetigen, durchlaufSeite, einrichten, faktenZeigen, gehe, kontoVerbinden, lieferantWaehlen } from "./einrichtung.ts";
+import { waehleKategorie } from "./kategorie.ts";
 
 /**
  * Kontoabruf über FinTS (#654) in eigener, leerer Datenbank (Projekt „fints-abruf“, e2e/durchlaeufe.ts). Der Server
@@ -222,6 +226,64 @@ test("„Jetzt abrufen“ über der Liste fragt die TAN ab, wenn die Bank sie ve
   await freigabe().getByRole("button", { name: "TAN senden" }).click();
   await expect(abruf().getByText("Testbank, 1 neue Umsätze.")).toBeVisible();
   await expect(page.getByText("RE-2026-0050").first()).toBeVisible();
+});
+
+test("Beleg über die Bank überweisen: Rückfrage, TAN, danach gesperrt bis zur Freigabe (#2722)", async ({ browser }) => {
+  await gehe(page, "/kontakte/neu");
+  await page.getByLabel("Name oder Firma").fill("Muster Bürobedarf GmbH");
+  await page.getByLabel("Kunde", { exact: true }).uncheck();
+  await page.getByLabel("Lieferant", { exact: true }).check();
+  await page.getByLabel("IBAN").fill("DE89370400440532013000");
+  await page.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
+
+  await gehe(page, "/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "papier.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Muster Bürobedarf GmbH") }]);
+  await page
+    .getByRole("link", { name: /papier\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  await lieferantWaehlen(page, "Muster Bürobedarf GmbH");
+  await page.getByLabel("Rechnungsnummer").fill("RE-2026-0042");
+  await page.getByLabel("Belegdatum").fill(day(-3));
+  await waehleKategorie(page.getByLabel("Kategorie"), "buero");
+  await nettoEintragen(page, "100,00");
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  await faktenZeigen(page, "Betrag");
+  await bestaetigen(page, "Buchen");
+  await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
+
+  const bereich = page.getByRole("region", { name: "Zum Überweisen" });
+  await bereich.locator("summary").click();
+  await bereich.getByRole("button", { name: "Über die Bank überweisen" }).click();
+  const rueckfrage = page.getByRole("dialog", { name: "119,00 € an Muster Buerobedarf GmbH überweisen?" });
+  await expect(rueckfrage).toContainText("DE89 3704 0044 0532 0130 00");
+  await expect(rueckfrage).toContainText("RE-2026-0042");
+  await expect(rueckfrage).toContainText("Testbank Girokonto …2051");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await rueckfrage.getByRole("button", { name: "Überweisen" }).click();
+  // Die Bank hat noch nichts, bis die TAN kommt
+  await freigabe().getByLabel("TAN", { exact: true }).fill("123456");
+  expect(bank.zustand.ueberweisungen).toEqual([]);
+  await freigabe().getByRole("button", { name: "TAN senden" }).click();
+
+  // Ausgeführt: statt des Knopfs der Hinweis vor dem GiroCode, eine zweite Überweisung erst nach Freigabe
+  await expect(bereich.getByText(/Die Bank hat die Überweisung über 119,00\s€ vom .* ausgeführt/)).toBeVisible();
+  expect(bank.zustand.ueberweisungen).toEqual([
+    expect.objectContaining({ von: GIRO, iban: "DE89370400440532013000", betrag: "119.00", zweck: "RE-2026-0042" }),
+  ]);
+  await expect(bereich.getByRole("button", { name: "Über die Bank überweisen" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await bereich.getByRole("button", { name: "Wieder zum Überweisen freigeben" }).click();
+  await bestaetigen(page, "Freigeben");
+  await expect(bereich.getByRole("button", { name: "Über die Bank überweisen" })).toBeVisible();
+  // Unter „Überweisungen“ steht sie nicht als Datei zum Herunterladen
+  await gehe(page, "/ueberweisungen");
+  await expect(page.getByText(/HABEN-[0-9A-F]{16}\.xml/)).toHaveCount(0);
 });
 
 // Bis #1951 klappte der Knopf „Über FinTS verbinden“ oben das Formular auch zu; das tut jetzt „Abbrechen“ im Formular
