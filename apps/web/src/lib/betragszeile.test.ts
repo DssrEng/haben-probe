@@ -132,6 +132,13 @@ describe("Dauerbeleg: Haken für den Steuerausweis und gespeicherte Zeilen (#105
     expect(row).toMatchObject({ tax: "114,00", gross: "714,00" });
   });
 
+  it("nimmt den gespeicherten Privatanteil-Satz der Entnahme beim Laden mit (#2623)", () => {
+    const entnahme = betragszeileAusVorlage(1, { taxRate: 1900, net: 1_000, tax: 190, category: "privatentnahme", rate: 8_163 }, true);
+    expect(entnahme.rate).toBe(8_163);
+    // Eine betriebliche Zeile trägt keinen Satz
+    expect(betragszeileAusVorlage(2, { taxRate: 1900, net: 3_000, tax: 570 }, true).rate).toBeUndefined();
+  });
+
   it("gespeichert aus einem Brutto (37,82 € + 7,18 €): die Steuer gilt nicht als von Hand geändert", () => {
     const row = aendereBetragszeile(betragszeileAusVorlage(1, { taxRate: 1900, net: 3782, tax: 718 }, true), { net: "40,00" }, false);
     expect(row).toMatchObject({ net: "40,00", tax: "7,60", gross: "47,60" });

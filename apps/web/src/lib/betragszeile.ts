@@ -23,6 +23,8 @@ export interface Betragszeile {
   zeilenKey?: string;
   /** Nur am Dauerbeleg: an einer Entnahme der Schlüssel der Zeile, zu der sie gehört (#1975) */
   parentKey?: string | null;
+  /** Nur am Dauerbeleg: an einer Entnahme der gespeicherte Privatanteil-Satz in Basispunkten (#2623) */
+  rate?: BasisPoints;
   /** Nur am Dauerbeleg: gespeicherte Beträge beim Laden, damit ein unverändertes Brutto seine Teilung behält (kleinbetraegeAus) */
   gespeichert?: { taxRate: BetragsSatz; gross: string; net: Cents; tax: Cents };
 }
@@ -113,7 +115,16 @@ export function betragszeileGespeichert(key: number, taxRate: BetragsSatz, net: 
  */
 export function betragszeileAusVorlage(
   key: number,
-  a: { taxRate: BetragsSatz; net: Cents; tax: Cents; category?: string | null; description?: string; key?: string; parentKey?: string | null },
+  a: {
+    taxRate: BetragsSatz;
+    net: Cents;
+    tax: Cents;
+    category?: string | null;
+    description?: string;
+    key?: string;
+    parentKey?: string | null;
+    rate?: BasisPoints;
+  },
   steuerAusgewiesen: boolean,
   /** Eine Zeile ohne Betrag mit 0,00 zeigen statt leer, etwa die betriebliche Zeile neben einer Entnahme bei 100 % privat */
   nullZeigen = false,
@@ -129,6 +140,7 @@ export function betragszeileAusVorlage(
     ...(a.description === undefined ? {} : { description: a.description }),
     ...(a.key === undefined ? {} : { zeilenKey: a.key }),
     ...(a.parentKey === undefined || a.parentKey === null ? {} : { parentKey: a.parentKey }),
+    ...(a.rate === undefined ? {} : { rate: a.rate }),
     gespeichert: { taxRate: a.taxRate, gross: zeile.gross, net: a.net, tax: a.tax },
   };
 }

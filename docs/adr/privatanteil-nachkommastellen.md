@@ -16,13 +16,14 @@ description: >-
 
 - Der Satz reicht von 0,01 bis 99,99 % und hat höchstens zwei Nachkommastellen; das ist eine Festlegung von Haben. Am Beleg und in den Firmendaten gilt derselbe Bereich, in den Firmendaten einschließlich 100 %.
 - Haben rundet einen eingetippten Satz nicht selbst. Wer mehr Stellen eingibt, sieht am Feld das Ergebnis, etwa „Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.“, und die Eingabe bleibt stehen.
-- Der Rückrechner (`privatanteilInProzent`) sucht erst ganze Prozent und danach Hundertstel: Er rechnet den Quotienten in Basispunkten, prüft ihn samt seinen Nachbarn ±3 gegen Netto und Steuer der Entnahme und gibt den Satz zurück, der nach B2 genau die gespeicherten Beträge ergibt.
+- Der Rückrechner (`privatanteilInProzent`) sucht erst ganze Prozent und danach Hundertstel: Er rechnet den Quotienten in Basispunkten, prüft ihn samt seinen Nachbarn ±3 gegen Netto und Steuer der Entnahme und gibt den Satz zurück, der nach B2 genau die gespeicherten Beträge ergibt. Die Rückrechnung ist damit die Umkehrung der Buchung und keine Schätzung: Wo kein Satz genau diese Beträge ergibt, bleibt es beim Betrag. Ergeben zwei Sätze dieselben Beträge — 1,00 € privat bei 81,63 % wie bei 82 % —, gilt der Satz mit dem aufgerundeten betrieblichen Anteil, also der kleinere private.
 - Gerundet wird weiter in einem Schritt: der Satz als Zahl, die Beträge nach B2 ([Rundung des Privatanteils](privatanteil-rundung.md)). An der Rundung der Beträge ändert diese Entscheidung nichts.
 
 **Folgen:**
 
 - Eine gespeicherte Entnahme, die zwei Nachkommastellen braucht, öffnet wieder mit ihrem Satz statt als Betrag; bloßes Speichern verschiebt weiter keinen Cent.
 - Vorgaben in den Firmendaten dürfen Kommastellen haben, etwa 81,63 %. Die Auslesung spaltet sie mit derselben Regel ab. Die Spalte `private_share` am Beleg bleibt ganzzahlig, weil dort nur das bisherige Formular schreibt.
+- Die Vorlage eines Dauerbelegs schreibt den Satz an ihrer Entnahme-Zeile mit (`rate` in `amounts`, jsonb); er übersteht damit das Speichern.
 - Die Firmendaten ändern ihr Exportformat nicht (`SETTINGS_EXPORT_VERSION` bleibt 18): Ein ganzzahliger Satz bleibt, wie er ist.
 - Ein Rückschritt auf ein älteres Image scheitert an einer Vorgabe wie 81,63 %, weil dessen Prüfung ganze Prozent verlangt.
 

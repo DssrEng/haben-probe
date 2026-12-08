@@ -256,6 +256,16 @@ describe("Dauerbelege: Verweis des Privatanteils in der Vorlage (#1975)", () => 
     expect(probleme([telefon, { ...entnahme, key: "a" }])).toEqual(["Jede Position der Vorlage braucht einen eigenen Schlüssel."]);
   });
 
+  it("trägt den Privatanteil-Satz an der Entnahme und weist ihn sonst ab (#2623)", () => {
+    const probleme = (amounts: Parameters<typeof dauerbelegProbleme>[0]["amounts"]) => dauerbelegProbleme({ ...vorlage, amounts });
+    // Der Satz steht in derselben jsonb-Spalte `amounts` wie die Zeile: keine Spalte, keine Migration
+    expect(probleme([telefon, { ...entnahme, rate: 8_163 }])).toEqual([]);
+    // Nur an einer Entnahme und nur im Bereich, den das Feld annimmt (0,01 bis 99,99 %)
+    const abgewiesen = "Der Privatanteil-Satz steht nur an einer Entnahme, zwischen 0,01 und 99,99 %.";
+    expect(probleme([{ ...telefon, rate: 8_163 }, entnahme])).toContain(abgewiesen);
+    for (const rate of [0, 10_000]) expect(probleme([telefon, { ...entnahme, rate }]), String(rate)).toContain(abgewiesen);
+  });
+
   it("ohne Verweis bleibt eine Entnahme gültig; der Lauf setzt dann keinen Platz", () => {
     const ohne = { ...entnahme, parentKey: undefined };
     expect(dauerbelegProbleme({ ...vorlage, amounts: [telefon, ohne] })).toEqual([]);

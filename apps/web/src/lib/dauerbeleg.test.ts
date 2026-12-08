@@ -30,6 +30,19 @@ describe("Beträge einer Dauerbeleg-Vorlage beim Speichern (#1975)", () => {
     expect(gespeichert.map((a) => a.description)).toEqual(["Telefon betrieblich", "25 % privat"]);
   });
 
+  it("nimmt den gespeicherten Privatanteil-Satz der Entnahme mit, damit er das Speichern übersteht (#2623)", () => {
+    const gespeichert = vorlagenBetraege(
+      zeilen,
+      [
+        { category: "telefon", description: "Telefon", zeilenKey: "a" },
+        { category: "privatentnahme", description: "", parentKey: "a", rate: 8_163 },
+      ],
+      { gewaehlt: "telefon", geladen: "telefon" },
+    );
+    expect(gespeichert.map((a) => a.rate)).toEqual([undefined, 8_163]);
+    expect(gespeichert[1]).toMatchObject({ category: "privatentnahme", parentKey: "a" });
+  });
+
   it("ohne Wechsel bleibt die Zeilenkategorie, wie sie geladen wurde", () => {
     const gespeichert = vorlagenBetraege(zeilen, [{ category: "telefon" }, { category: "privatentnahme" }], {
       gewaehlt: "telefon",

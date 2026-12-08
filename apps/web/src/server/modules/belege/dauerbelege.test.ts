@@ -519,6 +519,23 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     ).rejects.toThrow("Ein Privatanteil hat den Steuersatz seiner Position");
   });
 
+  it("der Privatanteil-Satz der Entnahme überlebt Speichern und erneutes Laden (#2623)", async () => {
+    await reset();
+    const telefon = "6f1d2c3b-0a4e-4b5c-8d7e-9f0a1b2c3d4e";
+    const betrieb = { taxRate: 1900 as const, net: 3_000, tax: 570, category: "telefon" as const, description: "Telefon", key: telefon };
+    const entnahme = { taxRate: 1900 as const, net: 1_000, tax: 190, category: "privatentnahme" as const, description: "", parentKey: telefon, rate: 8_163 };
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ category: "telefon", amounts: [betrieb, entnahme] }), vertrag());
+    const geladen = (await dauer.getDauerbeleg(vorlage.id))!.vorlage.amounts;
+    expect(geladen.map((a) => [a.category, a.rate])).toEqual([
+      ["telefon", undefined],
+      ["privatentnahme", 8_163],
+    ]);
+    // Ein Satz an einer betrieblichen Zeile wird abgewiesen, bevor etwas gespeichert wird
+    await expect(dauer.createDauerbeleg(actor, miete({ category: "telefon", amounts: [{ ...betrieb, rate: 8_163 }, entnahme] }), vertrag())).rejects.toThrow(
+      "Der Privatanteil-Satz steht nur an einer Entnahme, zwischen 0,01 und 99,99 %.",
+    );
+  });
+
   it("Kategorie der Vorlage geändert: die Positionen ziehen mit und buchen auf das neue Konto (#1975)", async () => {
     await reset();
     const vorlage = await dauer.createDauerbeleg(

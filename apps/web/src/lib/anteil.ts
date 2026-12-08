@@ -1,4 +1,4 @@
-import { anteilRoh, parsePercent, prozentText, roundHalfAwayFromZero, type BasisPoints, type Prozent } from "@haben/core";
+import { anteilRoh, parsePercent, prozentText, type BasisPoints, type Prozent } from "@haben/core";
 
 /* Anteile in Prozent, gelesen über den Leser der Prozentfelder aus @haben/core (#1222) */
 
@@ -19,14 +19,22 @@ export function anteilVorgabe(text: string): Prozent | null {
 
 /**
  * Was das Prozentfeld sagt, wenn jemand mehr als zwei Nachkommastellen eintippt (#2623): Haben rundet den Satz nicht
- * selbst, es nennt das Ergebnis. Komma wie Punkt, sonst schwiege der Hinweis bei „81.6339“. null, wenn der Text so keiner
- * mit mehr als zwei Stellen ist.
+ * selbst, es nennt das Ergebnis. Gerundet wird nach der Regel des Abspaltens (bruttoAnteile, B2): der betriebliche Anteil
+ * aufgerundet, privat der Rest. 86,6667 ist also betrieblich 13,34 und privat 86,66; kaufmännisch wären es 13,33 und
+ * 86,67. Komma wie Punkt, sonst schwiege der Hinweis bei „81.6339“. Genannt wird keine Zahl, die das Feld nicht annimmt
+ * (0,01 bis 99,99): 99,9999 ist betrieblich 0,01 und privat 99,99, und ganz nah an 0 % bleibt der Satz ohne Zahlen. null,
+ * wenn der Text so keiner mit mehr als zwei Stellen ist.
  */
 export function privatSatzHinweis(text: string): string | null {
   const treffer = /^(\d+)[.,](\d{3,})$/.exec(anteilRoh(text));
   if (!treffer) return null;
-  const privat = roundHalfAwayFromZero(Number(`${treffer[1]}.${treffer[2]}`) * 100) / 100;
-  return `Höchstens zwei Nachkommastellen. Betrieblich ${prozentText(100 - privat)} %, privat ${prozentText(privat)} %.`;
+  const [, ganz = "", nachkomma = ""] = treffer;
+  // In Hundertstelprozent rechnen: 81,6300 muss betrieblich 18,37 bleiben, und 86,6667 aufgerundet 13,34 ergeben
+  const stellen = BigInt(nachkomma.length);
+  const betrieblich = 10_000n - (BigInt(ganz) * 10n ** stellen + BigInt(nachkomma)) / 10n ** (stellen - 2n);
+  const privat = 10_000n - betrieblich;
+  if (privat <= 0n || privat >= 10_000n) return "Höchstens zwei Nachkommastellen. Trag einen Wert von 0,01 bis 99,99 ein.";
+  return `Höchstens zwei Nachkommastellen. Betrieblich ${prozentText(Number(betrieblich) / 100)} %, privat ${prozentText(Number(privat) / 100)} %.`;
 }
 
 /** Was am Privatanteil nur mit dem betrieblichen Teil zählt (#1261): ohne Vorsteuerabzug gibt es keine Vorsteuer, nur die Ausgabe */
