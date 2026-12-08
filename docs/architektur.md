@@ -66,9 +66,9 @@ Hier steht, wofür jedes Paket und jedes Modul zuständig ist und wo seine Grenz
 | `@speicherstadt/einvoice` (aus bausteine) | Nur das Format der E-Rechnung nach EN 16931: CII, UBL, ZUGFeRD im PDF/A-3, eingehende E-Rechnungen lesen |
 | `@speicherstadt/pdf` (aus bausteine) | Fremde PDFs lesen (Seiten, Seitenbild, Wörter mit Lage) mit MuPDF in einem eigenen Prozess mit Zeit- und Speichergrenze ([#2155](https://github.com/Speicherstadt/haben/issues/2155)) |
 
-**Länderpaket:** Ein Fork für ein anderes Land (wie [Haben AT](https://github.com/Speicherstadt/haben-at)) ersetzt deutsche Regeln, ohne Dateien von Haben zu ändern. Er legt ein Paket mit `packages/<paket>/src/land.ts` an, das `land` exportiert (Typ `Land` in `packages/core/src/laenderpaket.ts`); `apps/web/src/lib/land.ts` findet es beim Bauen mit `import.meta.glob`. Ohne Paket gilt Deutschland. Bisher geht das für das Kilometergeld der Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)); jede weitere Nahtstelle kommt als Feld in `Land` dazu.
-
 Dazu aus [bausteine](entwicklung.md#pakete-aus-bausteine): `@speicherstadt/auth-security`, `@speicherstadt/auth-baseline` (Mindestwerte der Anmeldung), `@speicherstadt/mail` (TLS-Pflicht für SMTP und IMAP) und `@speicherstadt/mcp` (MCP-Endpunkt mit `Origin`-Prüfung).
+
+**Länderpaket:** Ein Fork für ein anderes Land (wie [Haben AT](https://github.com/Speicherstadt/haben-at)) ersetzt deutsche Regeln, ohne Dateien von Haben zu ändern. Er legt ein Paket mit `packages/<paket>/src/land.ts` an, das `land` exportiert (Typ `Land` in `packages/core/src/laenderpaket.ts`); `apps/web/src/lib/land.ts` findet es beim Bauen mit `import.meta.glob`. Was das Paket nicht liefert, bleibt deutsch, ohne Paket also alles; mehr als ein Paket ist ein Fehler. Bisher geht das für das Kilometergeld der Fahrten ([#2359](https://github.com/Speicherstadt/haben/issues/2359)); jede weitere Nahtstelle kommt als Feld in `Land` dazu.
 
 ### apps/elster-helfer
 
