@@ -3106,8 +3106,22 @@
     {
       "idx": 443,
       "version": "7",
-      "when": 1796733629408,
-      "tag": "0443_volksbank_dubletten",
+      "when": 1796711346211,
+      "tag": "0443_lieferscheine_api",
+      "breakpoints": true
+    },
+    {
+      "idx": 444,
+      "version": "7",
+      "when": 1796711348346,
+      "tag": "0444_lieferscheine_lieferanschrift",
+      "breakpoints": true
+    },
+    {
+      "idx": 445,
+      "version": "7",
+      "when": 1796735434805,
+      "tag": "0445_volksbank_dubletten",
       "breakpoints": true
     }
   ]
