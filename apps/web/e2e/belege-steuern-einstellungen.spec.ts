@@ -3,7 +3,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentYear, YEAR } from "./daten.ts";
 import { appDatabaseUrlFuer, type Durchlauf, databaseUrlFuer, ENABLE_BANKING_PORT } from "./durchlaeufe.ts";
 import {
@@ -199,7 +199,7 @@ test("Einkommensersatzleistungen: eintragen, speichern, nach dem Neuladen wieder
 
 test("Einkommensteuer: Kinder, Angaben des Ehegatten und ungültige Beträge beim Speichern", async () => {
   // Spätere Tests öffnen dasselbe Jahr; damit sie es vorfinden wie ohne diesen Test, kommen die gespeicherten Angaben am Ende unverändert zurück
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const vorher = await sql`select * from income_tax_inputs where year = ${YEAR - 1}`;
   try {
     await go(`/jahreserklaerung/${YEAR - 1}`);
@@ -281,7 +281,7 @@ test("Einkommensteuer: Kinder, Angaben des Ehegatten und ungültige Beträge bei
 
 test("Finanzamt: Hinweis nur auf weggelassene Vorjahresleistungen (#1008)", async () => {
   const jahr = currentYear();
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const vorher = await sql`select * from income_tax_inputs where year in (${jahr - 1}, ${jahr})`;
   const hinweis = `Einkommensersatzleistungen aus ${jahr - 1} sind in dieser Schätzung für ${jahr} nicht enthalten.`;
   const basis = page.getByRole("region", { name: `Einkommensteuer-Vorauszahlungen ${jahr}` });
@@ -430,7 +430,7 @@ test("Datenbankzugriff: tatsächliche Verbindungsrollen anzeigen, weitergehende 
   await go("/einstellungen?bereich=betrieb");
   const card = page.getByRole("region", { name: "Datenbankzugriff", exact: true });
   await expect(card).toBeVisible();
-  const sql = postgres(appDatabaseUrlFuer("belege-steuern"), { max: 1 });
+  const sql = testClient(appDatabaseUrlFuer("belege-steuern"), { max: 1 });
   try {
     const [connection] = await sql<{ role: string; login_role: string }[]>`select current_user as role, session_user as login_role`;
     await expect(card.locator("dt")).toHaveText(["Aktuelle Rolle", "Anmelderolle"]);
@@ -455,7 +455,7 @@ test("Datenbankzugriff: tatsächliche Verbindungsrollen anzeigen, weitergehende 
 });
 
 test("Änderungsprotokoll: Kontenkollisionen getrennt von Manipulation melden (#787)", async () => {
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     // Bestand, dessen Nummern erst eine spätere Haben-Version reserviert hat; auch archivierte Konten wirken weiter.
     await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, archived_at, created_by)
@@ -484,7 +484,7 @@ test("Änderungsprotokoll: Kontenkollisionen getrennt von Manipulation melden (#
 });
 
 test("Änderungsprotokoll: Dateien prüfen meldet eine fehlende Belegdatei (#857)", async () => {
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const sha256 = "e2e0".repeat(16);
   const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
   try {
