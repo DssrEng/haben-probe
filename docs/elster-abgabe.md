@@ -57,14 +57,14 @@ Nach einer echten Übermittlung:
 - Im **Verlauf** steht jeder Versuch, auch ein fehlgeschlagener, mit Ergebnis, Transfer-Ticket, gesendetem XML und Protokoll-PDF. Die Einträge lassen sich nur ergänzen, nicht ändern oder löschen; im [Jahresexport](exporte.md#jahresexport) liegen die Protokolle bei.
 - Eine Korrektur der Voranmeldung ist eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) aus Haben; eine berichtigte Jahreserklärung gibst du meist in Mein ELSTER ab (Ausnahmen unter [Jahreserklärungen](jahreserklaerung.md#ablauf)).
 
-Nur dieser Weg kann außerdem Bescheide aus dem [ELSTER-Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) holen, dem Finanzamt [Nachrichten](finanzamt.md#freie-nachricht) schicken, die [Vorauszahlungen herabsetzen](finanzamt.md#vorauszahlungen-herabsetzen), die [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern) und die [Belege von ELSTER](jahreserklaerung.md#belege-von-elster) abrufen.
+Nur dieser Weg kann außerdem Bescheide aus dem [ELSTER-Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) holen, dem Finanzamt [Nachrichten](finanzamt.md#freie-nachricht) schicken, die [Vorauszahlungen herabsetzen](finanzamt.md#vorauszahlungen-herabsetzen) und die [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern).
 
 ### Was der Bereich zeigt
 
 Der Bereich zeigt nur, was mit deiner Einrichtung geht:
 
 - **Ohne ERiC** steht er zugeklappt als **Über ERiC senden** mit „nicht eingerichtet“ und dem Link **ERiC einrichten**. Aufgeklappt läuft alles [simuliert](#simulierter-modus).
-- **Mit ERiC, ohne eigene Hersteller-ID** steht dort nur ein Satz mit Link auf [Hersteller-ID beantragen](einrichtung-elster.md#hersteller-id-beantragen), ohne Knopf: ERiC lehnt dann schon das Prüfen ab. Dasselbe gilt für Postfach und Belegabruf.
+- **Mit ERiC, ohne eigene Hersteller-ID** steht dort nur ein Satz mit Link auf [Hersteller-ID beantragen](einrichtung-elster.md#hersteller-id-beantragen), ohne Knopf: ERiC lehnt dann schon das Prüfen ab. Dasselbe gilt für das Postfach.
 - **Ohne Zertifikat** geht nur **Nur prüfen**; PIN, Haken und Sendeknopf kommen mit dem Zertifikat.
 - **Ohne eigene Hersteller-ID** stehen **In Mein ELSTER eintragen** und **Schon anders abgegeben?** über dem Senden, denn dann ist Mein ELSTER der Hauptweg.
 

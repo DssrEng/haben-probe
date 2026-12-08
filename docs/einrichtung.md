@@ -230,7 +230,7 @@ Unter **Einstellungen › Firma › Zeichen in der Navigation** wählst du, wora
 
 Unter **Einstellungen › Persönliche Angaben** stehen die Angaben zu dir als Person, die ELSTER für manche Vorgänge braucht: Anrede, steuerliche Identifikationsnummer (Steuer-ID), Vor- und Nachname und Geburtsdatum.
 
-Gebraucht werden sie für Nachrichten, Postfach und [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern); bei der GbR sind es die Angaben einer Ansprechperson. Im Einzelunternehmen erkennt die [Erweiterung](elster-mit-erweiterung.md#einkommensteuer) am Namen deine Anlage S oder G in Mein ELSTER.
+Gebraucht werden sie für Nachrichten, Postfach und [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern); bei der GbR sind es die Angaben einer Ansprechperson. Im Einzelunternehmen braucht sie auch die [Erweiterung](elster-mit-erweiterung.md#einkommensteuer).
 
 - **Steuer-ID:** Haben prüft die Prüfziffer.
 - **Keine Vorauszahlungen:** Im Einzelunternehmen erscheint darunter, sobald die Angaben stehen, das Kästchen „Keine Einkommensteuer-Vorauszahlungen festgesetzt“. Wer keine zahlt, schaltet damit die Quartalshinweise im [Fristenkalender](fristen.md) ab; unter Finanzamt › [Vorauszahlungen herabsetzen](finanzamt.md#vorauszahlungen-herabsetzen) steht dann ein Hinweis.

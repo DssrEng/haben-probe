@@ -135,6 +135,8 @@ Das Anlagenverzeichnis listet jede Anlage mit Bezeichnung, Anschaffungsdatum, An
 - ab 2025 je Kraftfahrzeug der Antrieb: Mit AfA nach § 7 Abs. 2a oder erfasstem Elektro- oder Hybridantrieb meldet Haben ein Elektrofahrzeug,
 - mit [Erinnerungswert](anlagen.md#erinnerungswert) eine abgeschriebene Anlage mit 1 €, bis sie ausscheidet.
 
+<a id="einkommensteuererklärung"></a><a id="belege-von-elster"></a>
+
 ## Für die Einkommensteuer
 
 Die Einkommensteuererklärung gibst du in Mein ELSTER ab; Haben rechnet und sendet sie nicht. Im Einzelunternehmen steht auf der Seite des Jahres unter **Für die Einkommensteuer**, was Haben dazu beiträgt:
@@ -143,9 +145,9 @@ Die Einkommensteuererklärung gibst du in Mein ELSTER ab; Haben rechnet und send
 | --- | --- |
 | Anlage | selbständige Arbeit: Anlage S, Gewerbebetrieb: Anlage G, aus der **Einkunftsart** der Firmendaten |
 | Tätigkeit | „Art des Betriebs“ aus den Firmendaten |
-| Gewinn oder Verlust | laut Anlage EÜR des Jahres, in vollen Euro |
+| Gewinn oder Verlust | laut Anlage EÜR des Jahres; die Erweiterung trägt ihn in vollen Euro ein |
 
-**In Mein ELSTER eintragen** gibt diese Werte der [Erweiterung](elster-mit-erweiterung.md#einkommensteuer), die sie auf deine Anlage S oder G setzt. Dafür braucht Haben Vor- und Nachname aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben): Daran erkennt die Erweiterung, wessen Anlage offen ist. Gesperrt ist das Eintragen, solange Einkunftsart oder Name fehlen oder AfA, Privatnutzung oder Angaben zum Investitionsabzugsbetrag des Jahres offen sind.
+**In Mein ELSTER eintragen** gibt diese Werte der [Erweiterung](elster-mit-erweiterung.md#einkommensteuer), die sie auf deine Anlage S oder G setzt. Dafür braucht Haben Vor- und Nachname aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben): Daran erkennt die Erweiterung, wessen Anlage offen ist. Gesperrt ist das Eintragen, solange Einkunftsart oder Name fehlen oder AfA, Privatnutzung oder Angaben zum Investitionsabzugsbetrag offen sind.
 
 Bei Gewerbebetrieb fragt Anlage G für die Steuerermäßigung nach [§ 35 EStG](https://www.gesetze-im-internet.de/estg/__35.html) nach dem Gewerbesteuer-Messbetrag und der tatsächlich zu zahlenden Gewerbesteuer. Beide stehen in den Bescheiden; die trägst du in Mein ELSTER selbst ein.
 

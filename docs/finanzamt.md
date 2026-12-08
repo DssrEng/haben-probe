@@ -90,7 +90,7 @@ Haben begründet den Antrag mit den Zahlen aus deiner Buchhaltung:
 | Hochrechnung | Gewinn bis heute taggenau auf das ganze Jahr hochgerechnet |
 | Vorjahr | EÜR des Vorjahres |
 
-- Die Steuer dazu rechnet Haben nicht. Die gewünschte Vorauszahlung trägst du selbst ein, etwa aus einem Steuerprogramm oder nach Rücksprache mit deiner Steuerberatung.
+- Die Steuer dazu rechnet Haben nicht; die gewünschte Vorauszahlung nimmst du etwa aus einem Steuerprogramm oder von deiner Steuerberatung.
 - Felder für Beträge hat der Antrag nicht; der Brief mit den Zahlen oben geht als **Begründung** mit (bis 15.000 Zeichen) und folgt Quartal, Jahr und Zahlen, bis du ihn selbst änderst.
 - Die Zahlen sind die des laufenden Jahres, der Brief nennt es; wählst du ein anderes Jahr, weist das Feld darauf hin.
 - Die Antwort kommt als geänderter Vorauszahlungsbescheid, per Brief oder in dein ELSTER-Postfach.
