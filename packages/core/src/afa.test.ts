@@ -82,6 +82,8 @@ describe("openingDateIssue", () => {
     expect(openingDateIssue("2026-03-15", "2024-05-02")).toBe(
       "Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; der Restbuchwert gilt zum Vortag.",
     );
+    // Ein Datum für eine ganze Datei kann nie der Anschaffungstag sein
+    expect(openingDateIssue("2026-03-15")).toBe("Der erste Tag in Haben ist ein Monatserster; der Restbuchwert gilt zum Vortag.");
   });
 });
 

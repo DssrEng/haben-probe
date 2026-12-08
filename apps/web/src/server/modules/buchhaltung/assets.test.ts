@@ -136,6 +136,22 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     await expect(assets.updateAsset(actor, asset.id, { name: "Passat", openingDate: "2026-12-31" })).rejects.toThrow("letzte Tag des Jahres");
   });
 
+  it("gebuchte Anlage mit altem 31.12. bleibt in Bezeichnung und Notiz änderbar", async () => {
+    const asset = await assets.createAsset(actor, takeover);
+    // So hat Haben vor dieser Version gespeichert: der 31.12. als Übernahmestichtag
+    await sql`update assets set opening_date = '2025-12-31' where id = ${asset.id}`;
+    await assets.bookDepreciation(actor, 2025, "2026-01-05");
+    const updated = await assets.updateAsset(actor, asset.id, { name: "Passat Kombi" });
+    expect(updated.name).toBe("Passat Kombi");
+  });
+
+  it("Meldungen mit mehreren Gründen stehen ohne doppelten Punkt nebeneinander", async () => {
+    const asset = await assets.createAsset(actor, { ...takeover, method: "sammelposten", cost: 90_000, usefulLifeMonths: null, openingBookValue: 60_000 });
+    await expect(assets.updateAsset(actor, asset.id, { name: "Passat", cost: 120_000, openingDate: "2026-12-31" })).rejects.toThrow(
+      "Der 31.12.2026 ist der letzte Tag des Jahres: Nimm den 01.01.2027 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag, Sammelposten nur von 250,01 € bis 1.000 € netto.",
+    );
+  });
+
   it("nicht gebuchte Übernahme lässt sich ändern und löschen", async () => {
     const asset = await assets.createAsset(actor, takeover);
     const updated = await assets.updateAsset(actor, asset.id, { name: "Passat", openingBookValue: 2_300_000 });
