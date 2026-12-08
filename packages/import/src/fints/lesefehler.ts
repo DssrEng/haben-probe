@@ -1,4 +1,5 @@
-import type { ClientResponse, FinTSClient } from "lib-fints";
+import type { ClientResponse, FinTSClient, Message, Segment } from "lib-fints";
+import { camtOhneSaldoUndUmsaetze } from "./camt-leer.ts";
 
 /*
  * lib-fints 1.5.3 fängt Fehler beim Lesen von MT940 und CAMT ab (StatementInteractionMT940 und StatementInteractionCAMT,
@@ -7,6 +8,14 @@ import type { ClientResponse, FinTSClient } from "lib-fints";
  * Deshalb hält Haben fest, was lib-fints beim Lesen einer Antwort meldet, und fintsUmsaetze macht daraus einen Fehler.
  * Die Datei fällt weg, sobald lib-fints den Fehler selbst meldet; der Test mit unlesbarem MT940 in sitzung.test.ts zeigt
  * dann, ob das stimmt.
+ *
+ * Eine Ausnahme: ein Konto ohne Umsätze und ohne Saldo (Speicherstadt/haben#2629). Die Bank schickt dafür CAMT ohne Bal
+ * und ohne Ntry; lib-fints verlangt einen Saldo (camtParser.ts, parseReport: "No balance information found in CAMT report",
+ * Tag v1.5.3, github.com/robocode13/lib-fints) und setzt statements auf [] für die ganze Antwort. Das ist hier kein Fehler,
+ * wenn alle Nachrichten der Antwort leer sind (camt-leer.ts); ist nur eine von mehreren leer oder hat eine davon Buchungen, bleibt es
+ * einer. In lib-fints 1.6.0 ist der Saldo weiter Pflicht, der Fehler wird aber nicht mehr mit console.warn abgefangen, die
+ * Antwort schlägt selbst fehl (success=false): Beim Update braucht ein leeres Konto eine andere Behandlung, etwa über
+ * rawDocuments, und der Test „ohne Saldo und ohne Umsätze“ in sitzung.test.ts zeigt es.
  *
  * Dieselbe Stelle hält auch fest, in welchem Format die Bank geantwortet hat: lib-fints wählt CAMT oder MT940 selbst
  * (getAccountStatements, preferCamt) und sagt es nicht. map.ts braucht es für das Jahr des Buchungstags aus MT940.
@@ -30,8 +39,12 @@ const formate = new WeakMap<object, UmsatzFormat>();
 /** Ein Auftrag in lib-fints (CustomerOrderInteraction), soweit Haben ihn hier braucht */
 interface Auftrag {
   segId: string;
-  handleResponse(message: unknown, response: ClientResponse): void;
+  handleResponse(message: Message, response: ClientResponse): void;
 }
+
+/** Die CAMT-Nachrichten (XML) in den HICAZ-Segmenten der Antwort, wie lib-fints sie liest: eine je Buchungstag */
+const camtNachrichten = (message: Message): string[] =>
+  message.findAllSegments<Segment & { bookedTransactions?: string[] }>("HICAZ").flatMap((segment) => segment.bookedTransactions ?? []);
 
 /**
  * Hängt sich an jeden Auftrag des Clients, bevor sein Dialog läuft: startCustomerOrderInteraction ist in lib-fints
@@ -59,6 +72,7 @@ export function lesefehlerMerken(client: FinTSClient): void {
       } finally {
         console.warn = warn;
       }
+      if (fehler.get(response)?.format === "CAMT" && camtOhneSaldoUndUmsaetze(camtNachrichten(message))) fehler.delete(response);
     };
     return starten(auftrag);
   };
