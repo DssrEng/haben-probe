@@ -2498,17 +2498,3 @@ summary { cursor: pointer; min-height: 24px; }
     padding-inline: 12px;
   }
 }
-
-/* Zeilen der Datei im Dialog „Spalten zuordnen“ (#2442): Rohwerte, das zugeordnete Feld unter dem Spaltennamen */
-/* Im Formular des Dialogs (Spalte mit Flex) schrumpfte der Rahmen mit overflow-x sonst auf 0 */
-.table-scroll:has(> .csv-rohzeilen) { flex-shrink: 0; }
-.csv-rohzeilen th, .csv-rohzeilen td { white-space: nowrap; vertical-align: top; }
-/* Die Grundregeln von .report-table stehen in auswertungen.css, das die Bankseiten nicht laden */
-.csv-rohzeilen { width: 100%; border-collapse: collapse; }
-.csv-rohzeilen th, .csv-rohzeilen td { padding: 8px; text-align: left; font-weight: 400; border-top: 1px solid var(--line-soft); }
-.csv-rohzeilen thead th { font-weight: 600; border-top: 0; }
-.csv-rohzeilen tbody th { color: var(--muted); }
-.csv-rohzeilen caption { text-align: left; padding-bottom: 4px; }
-.csv-rohzeilen .csv-feld { display: block; font-weight: 400; color: var(--muted); }
-.csv-rohzeilen .csv-zugeordnet { background: var(--accent-tint); }
-.csv-rohzeilen thead .csv-zugeordnet .csv-feld { color: var(--accent-ink); }

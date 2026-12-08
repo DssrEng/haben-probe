@@ -11,6 +11,7 @@ import {
   parseMappedStatement,
   readBankCsv,
   sameHeader,
+  sampleValue,
 } from "@haben/import/bank-zuordnung";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -18,8 +19,6 @@ import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { importBankCsv } from "../server/functions/bank-csv.ts";
-import { BankCsvRohzeilen, SpaltenOptionen } from "./BankCsvRohzeilen.tsx";
-import { BankCsvZweckSpalten } from "./BankCsvZweckSpalten.tsx";
 import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
@@ -30,7 +29,7 @@ export type ZuordnungKonto = { id: string; name: string; csvMapping: BankCsvMapp
 
 /** Felder nach Gewicht: ohne Pflicht kein Umsatz, die Gegenseite braucht der Abgleich, der Rest ist eingeklappt */
 const PFLICHT: readonly BankCsvField[] = ["bookingDate", "amount", "debit", "credit"];
-const GEGENSEITE: readonly BankCsvField[] = ["counterpartyName", "counterpartyNameDebit", "counterpartyIban", "purpose"];
+const GEGENSEITE: readonly BankCsvField[] = ["counterpartyName", "counterpartyIban", "purpose"];
 const WEITERE: readonly BankCsvField[] = ["valueDate", "currency", "type", "bankReference"];
 /** So viele fehlerfreie Zeilen zeigt die Vorschau; Fehler stehen alle davor */
 const SHOWN_OK = 5;
@@ -107,7 +106,15 @@ export function BankCsvZuordnung({
           {(control) => (
             <select {...control} value={start.mapping.columns[key] ?? ""} onChange={(e) => setColumn(key, e.target.value)}>
               <option value="">– nicht übernehmen –</option>
-              <SpaltenOptionen records={records} headerRow={start.headerRow} header={start.mapping.header} />
+              {start.mapping.header.map((name, index) => {
+                const sample = sampleValue(records, start.headerRow, index);
+                return (
+                  <option key={index} value={index}>
+                    {name || `Spalte ${index + 1}`}
+                    {sample && ` – ${sample.slice(0, 30)}`}
+                  </option>
+                );
+              })}
             </select>
           )}
         </Field>
@@ -153,7 +160,6 @@ export function BankCsvZuordnung({
         )}
         {!csv && <p className="small muted">Datei wird gelesen …</p>}
         {result && <Vorschau result={result} ok={ok} />}
-        {start && records && <BankCsvRohzeilen records={records} headerRow={start.headerRow} mapping={start.mapping} />}
         {start?.saved && <p className="small muted">Zuordnung vom letzten Import in dieses Konto.</p>}
         {changesHashes && (
           <div className="banner banner-info">
@@ -170,24 +176,28 @@ export function BankCsvZuordnung({
               <h3 id="csv-zuordnung-gegenseite">Gegenseite</h3>
               <div className="form-grid">{GEGENSEITE.map(columnSelect)}</div>
             </section>
-            <BankCsvZweckSpalten
-              records={records}
-              headerRow={start.headerRow}
-              mapping={start.mapping}
-              onChange={(extraPurposeColumns) => changeMapping({ extraPurposeColumns })}
-            />
             <details className="form-section" open={Boolean(result?.problem) || undefined}>
               <summary className="small">Weitere Spalten, Kopfzeile und Zahlenformat</summary>
               <div className="form-grid" style={{ marginTop: 12 }}>
                 {WEITERE.map(columnSelect)}
-                <KopfzeileWahl
-                  records={records}
-                  headerRow={start.headerRow}
-                  onChange={(headerRow) => {
-                    setBearbeitet(true);
-                    setStart(initialMapping(records, stored, headerRow));
-                  }}
-                />
+                <Field label="Kopfzeile" hint="Die Zeile mit den Spaltennamen">
+                  {(control) => (
+                    <select
+                      {...control}
+                      value={start.headerRow}
+                      onChange={(e) => {
+                        setBearbeitet(true);
+                        setStart(initialMapping(records, stored, Number(e.target.value)));
+                      }}
+                    >
+                      {records.slice(0, 40).map((r, index) => (
+                        <option key={r.line} value={index}>
+                          Zeile {r.line}: {headerOf(r.cells).join(" · ").slice(0, 80)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
                 <Field label="Zahlenformat">
                   {(control) => (
                     <select {...control} value={start.mapping.amountFormat} onChange={(e) => changeMapping({ amountFormat: e.target.value as "de" | "en" })}>
@@ -211,23 +221,6 @@ export function BankCsvZuordnung({
         </div>
       </form>
     </FormDialog>
-  );
-}
-
-/** Die Zeile mit den Spaltennamen, unter den ersten 40 der Datei */
-function KopfzeileWahl({ records, headerRow, onChange }: { records: BankCsvFile["records"]; headerRow: number; onChange: (headerRow: number) => void }) {
-  return (
-    <Field label="Kopfzeile" hint="Die Zeile mit den Spaltennamen">
-      {(control) => (
-        <select {...control} value={headerRow} onChange={(e) => onChange(Number(e.target.value))}>
-          {records.slice(0, 40).map((r, index) => (
-            <option key={r.line} value={index}>
-              Zeile {r.line}: {headerOf(r.cells).join(" · ").slice(0, 80)}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
   );
 }
 

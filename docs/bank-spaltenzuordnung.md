@@ -9,26 +9,20 @@ description: >-
 Erkennt Haben eine CSV nicht, meldet es „Haben kennt diese Bank nicht“ mit dem Knopf **Spalten zuordnen**. Im Dialog wählst du das **Konto**; die Datei nennt keine eigene IBAN, Konten von Zahlungsdienstleistern stehen nicht zur Wahl. Kopfzeile, Spalten und Zahlenformat schlägt Haben vor:
 
 - **Buchungstag und Betrag** sind Pflicht. Der Betrag steht in einer Spalte mit Vorzeichen oder in zwei Spalten für Soll und Haben; Soll gilt als Ausgang, auch ohne Minus.
-- **Gegenseite:** Name, IBAN und Verwendungszweck. Eine IBAN übernimmt Haben nur mit gültiger Prüfziffer. Schreibt die Bank bei Ausgängen den Empfänger in eine andere Spalte als bei Eingängen den Zahler, wählst du sie unter **Name der Gegenseite bei Ausgängen**; ist sie in einer Zeile leer, nimmt Haben dort die Spalte für Eingänge.
-- **Verwendungszweck aus weiteren Spalten:** Verteilt die Bank den Zweck auf mehrere Spalten, hängt Haben sie in der gewählten Reihenfolge mit Leerzeichen an. Ein Wort, das die Bank am Spaltenende trennt, steht dann mit Leerzeichen da („Wuerzb urg“).
+- **Gegenseite:** Name, IBAN und Verwendungszweck. Eine IBAN übernimmt Haben nur mit gültiger Prüfziffer.
 - **Weitere Spalten** (Wertstellung, Währung, Buchungsart, Referenz), **Kopfzeile** und **Zahlenformat** (`1.234,56` oder `1,234.56`) sind eingeklappt. Als Kopfzeile schlägt Haben die erste Zeile ohne Datum mit den meisten gefüllten Zellen vor, auch hinter einem Kopfblock wie „Umsätze Girokonto“ oder „Zeitraum …“.
 
-Jede Auswahl zeigt neben dem Spaltennamen einen Wert aus der Datei, die Vorschau darüber rechnet nach jeder Änderung neu.
-
-Darunter stehen die Kopfzeile und die ersten fünf Zeilen unter ihr, so wie sie in der Datei stehen; unter jedem Spaltennamen das Feld, dem die Spalte zugeordnet ist. So prüfst du an einem Eingang und einer Abbuchung, ob Betrag, Vorzeichen und Gegenseite stimmen.
-
-Zeilen mit Fehlern übernimmt Haben nicht; sie stehen in der Vorschau oben und nach dem Import als Hinweis. Das sind etwa ein Kontostand am Ende der Datei, eine Zeile mit Soll und Haben zugleich, ein Betrag von 0,00 € und eine andere Währung als Euro: Bankkonten führt Haben nur in Euro.
+Jede Auswahl zeigt neben dem Spaltennamen einen Wert aus der Datei, die Vorschau darüber rechnet nach jeder Änderung neu. Zeilen mit Fehlern übernimmt Haben nicht; sie stehen in der Vorschau oben und nach dem Import als Hinweis. Das sind etwa ein Kontostand am Ende der Datei, eine Zeile mit Soll und Haben zugleich, ein Betrag von 0,00 € und eine andere Währung als Euro: Bankkonten führt Haben nur in Euro.
 
 ## ING Business
 
-Die Umsatzübersicht von ING Business erkennt Haben an der Kopfzeile, für zwei Exporte, und füllt die Zuordnung vor. Das Konto wählst du trotzdem, die Zuordnung prüfst du vor dem ersten Import:
+Die Umsatzübersicht von ING Business erkennt Haben an der Kopfzeile und füllt die Zuordnung vor; das Konto wählst du selbst. Nimm den Export **für DATEV**:
 
-| Export | Betrag | Gegenseite | Verwendungszweck |
-| --- | --- | --- | --- |
-| **für DATEV** | „Umsatz“ | „Auftraggebername 1“, „IBAN des Auftraggebers“ | „Verwendungszweck 1“ bis „14“ in dieser Reihenfolge |
-| **für sevDesk/Lexware** | „Betrag“ | bei Eingängen „Auftraggeber/Zahlungsempfänger“, bei Ausgängen „Empfänger/Zahlungspflichtiger“ | „Vorgang/Verwendungszweck“ |
+- **Betrag** aus „Umsatz“, **Gegenseite** aus „Auftraggebername 1“ und „IBAN des Auftraggebers“.
+- **Verwendungszweck** aus „Verwendungszweck 1“ bis „14“ in der Reihenfolge der Nummern. Die Bank bricht den Zweck nach fester Länge um, auch mitten im Wort; Haben setzt die Felder ohne Trenner zusammen.
+- **Fremde Währung:** Haben liest „Umsatz“ und „Währung“, nicht „Ursprungsbetrag“. Eine Zeile mit einer anderen Währung als Euro übernimmt es nicht.
 
-Haben liest „Umsatz“ und „Währung“, nicht „Ursprungsbetrag“: Eine Zeile mit einer anderen Währung als Euro übernimmt es nicht. Der Export für sevDesk/Lexware hat keine IBAN der Gegenseite.
+Den Export **für sevDesk/Lexware** erkennt Haben auch, die Gegenseite bleibt dort aber leer: Sie steht je nach Richtung in einer anderen Spalte, und eine IBAN fehlt.
 
 ## Nach dem Import
 

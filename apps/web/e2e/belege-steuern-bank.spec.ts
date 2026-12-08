@@ -1402,7 +1402,7 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect(page.locator(".tx-row", { hasText: "Miete Büro Oktober" })).toContainText("\u22121.190,00 €");
 });
 
-test("ING Business für DATEV: Zuordnung vorbelegt, Zeilen der Datei im Dialog, Zweck aus den Feldern 1 bis 14 (#2442)", async () => {
+test("ING Business für DATEV: Zuordnung vorbelegt, Zweck aus den Feldern 1 bis 14 ohne Trenner (#2442)", async () => {
   const datei = readFileSync(new URL("../../../packages/import/test-fixtures/ing-business/datev.csv", import.meta.url));
   await go("/bank");
   await page.locator('input[type=file][aria-label="Kontoauszugsdateien"]').setInputFiles([{ name: "datev.csv", mimeType: "text/csv", buffer: datei }]);
@@ -1412,15 +1412,10 @@ test("ING Business für DATEV: Zuordnung vorbelegt, Zeilen der Datei im Dialog, 
   await expect(dialog.getByLabel("Betrag", { exact: true }).locator("option:checked")).toHaveText("Umsatz – -67,16");
   await expect(dialog.getByLabel("Name der Gegenseite", { exact: true }).locator("option:checked")).toHaveText(/^Auftraggebername 1/);
   await expect(dialog.getByLabel("Verwendungszweck", { exact: true }).locator("option:checked")).toHaveText(/^Verwendungszweck 1/);
-  await expect(dialog.getByText("Verwendungszweck aus weiteren Spalten · 13")).toBeVisible();
-  // Die Zeilen der Datei: Spaltenname, darunter das Feld, und der Rohwert
-  const tabelle = dialog.getByRole("table", { name: /Datei ab der Kopfzeile \(Zeile 1\)/ });
-  await expect(tabelle.getByRole("columnheader", { name: "Umsatz Betrag" })).toBeVisible();
-  await expect(tabelle.getByRole("columnheader", { name: "Verwendungszweck 5 Verwendungszweck, Teil 5" })).toBeVisible();
-  await expect(tabelle.getByRole("row", { name: /^2 / })).toContainText("-67,16");
+  // Die Bank bricht nach fester Länge um („Wuerzb“ und „urg“); die Vorschau zeigt den Zweck am Stück
   await expect(dialog.getByRole("status")).toContainText("1 Umsatz.");
   await expect(dialog.getByRole("listitem").first()).toContainText(
-    "Max Mustermann · NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzb urg DEEUR 67,16 ARN 74830726331314317112916",
+    "Max Mustermann · NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzburg DEEUR 67,16 ARN74830726331314317112916",
   );
   expect(await axeVerstoesse(page)).toEqual([]);
 

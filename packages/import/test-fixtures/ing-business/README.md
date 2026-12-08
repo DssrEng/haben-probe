@@ -9,6 +9,7 @@ Ersetzt: die Namen von Kontoinhaber und Kundin durch erfundene, die IBANs in `da
 gültiger Prüfziffer (`DE41500105170123456789` für das eigene Konto, `DE90500105170987654321` für die Gegenseite).
 Die Namen „Max Mustermann“ und „Flyeralarm GmbH“ stehen so im Upload.
 
-- `datev.csv`: eine Abbuchung, −67,16 €, Verwendungszweck auf die Felder 1 bis 4 und 5 verteilt
+- `datev.csv`: eine Abbuchung, −67,16 €, Verwendungszweck nach fester Länge auf die Felder 1 bis 5 verteilt; ohne Trenner
+  zusammengesetzt ergibt er den Zweck derselben Buchung in `lexware.csv`
 - `lexware.csv`: dieselbe Abbuchung und ein Eingang über 249,00 €; die Gegenseite steht beim Eingang unter
   „Auftraggeber/Zahlungsempfänger“, bei der Abbuchung unter „Empfänger/Zahlungspflichtiger“

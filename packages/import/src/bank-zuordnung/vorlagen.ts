@@ -70,9 +70,9 @@ const TEMPLATES: readonly HeaderTemplate[] = [
     extraPurpose: DATEV_ZWECK,
     amountFormat: "de",
   },
-  // ING Business, Umsatzübersicht „für sevDesk/Lexware“ (#2442, test-fixtures/ing-business/lexware.csv). Jede Zeile
-  // nennt beide Seiten: beim Eingang zahlt „Auftraggeber/Zahlungsempfänger“, bei der Abbuchung empfängt
-  // „Empfänger/Zahlungspflichtiger“.
+  // ING Business, Umsatzübersicht „für sevDesk/Lexware“ (#2442, test-fixtures/ing-business/lexware.csv). Die
+  // Gegenseite steht je nach Richtung in „Auftraggeber/Zahlungsempfänger“ oder „Empfänger/Zahlungspflichtiger“, eine
+  // IBAN fehlt: Die Gegenseite bleibt deshalb leer, die Doku empfiehlt den DATEV-Export.
   {
     header: [
       "Buchungstag",
@@ -87,8 +87,6 @@ const TEMPLATES: readonly HeaderTemplate[] = [
       bookingDate: "Buchungstag",
       valueDate: "Valuta",
       amount: "Betrag",
-      counterpartyName: "Auftraggeber/Zahlungsempfänger",
-      counterpartyNameDebit: "Empfänger/Zahlungspflichtiger",
       purpose: "Vorgang/Verwendungszweck",
     },
     amountFormat: "de",

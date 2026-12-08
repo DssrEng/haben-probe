@@ -216,14 +216,13 @@ describe.skipIf(!testDatabaseUrl)("Bank-CSV mit eigener Spaltenzuordnung (Postgr
       skipped: 1,
       mitZuordnung: true,
     });
-    expect((await sql`select purpose from bank_transactions`)[0]!.purpose).toMatch(/KAUFUMSATZ 27\.11\. Wuerzb urg DEEUR 67,16 ARN 7483/);
+    expect((await sql`select purpose from bank_transactions`)[0]!.purpose).toMatch(/KAUFUMSATZ 27\.11\. Wuerzburg DEEUR 67,16 ARN7483/);
   });
 
   it("nimmt eine vor #2442 gespeicherte Zuordnung ohne die neuen Felder an und liest mit ihr wie vorher", async () => {
     const konto = await account();
     const { extraPurposeColumns: _, ...neu } = vorschlag().mapping;
-    const { counterpartyNameDebit: __, ...columns } = neu.columns;
-    const alt = { ...neu, columns };
+    const alt = neu;
     expect(zuordnung.bankCsvMappingSchema.parse(alt).extraPurposeColumns).toBeUndefined();
     expect(zuordnung.bankCsvMappingSchema.safeParse({ ...alt, extraPurposeColumns: [3, 3] }).success).toBe(false);
     expect(zuordnung.bankCsvMappingSchema.safeParse({ ...alt, extraPurposeColumns: [1.5] }).success).toBe(false);

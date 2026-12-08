@@ -265,7 +265,6 @@ describe("Exporte aus ING Business", () => {
       expect(spalte(m, "credit")).toBeNull();
       expect(spalte(m, "currency")).toBe("Währung");
       expect(spalte(m, "counterpartyName")).toBe("Auftraggebername 1");
-      expect(spalte(m, "counterpartyNameDebit")).toBeNull();
       expect(spalte(m, "counterpartyIban")).toBe("IBAN des Auftraggebers");
       expect(spalte(m, "purpose")).toBe("Verwendungszweck 1");
       expect(spalte(m, "type")).toBe("Buchungstext");
@@ -273,7 +272,7 @@ describe("Exporte aus ING Business", () => {
       expect(m.amountFormat).toBe("de");
     });
 
-    it("liest die Abbuchung mit Vorzeichen, Gegenseite und dem Zweck aus den Feldern 1 bis 5", () => {
+    it("liest die Abbuchung mit Vorzeichen, Gegenseite und dem Zweck aus den Feldern 1 bis 5 ohne Trenner", () => {
       const { statement } = parseMappedStatement(file.records, start.headerRow, start.mapping);
       expect(statement!.transactions).toEqual([
         expect.objectContaining({
@@ -282,7 +281,8 @@ describe("Exporte aus ING Business", () => {
           amount: -6716,
           counterpartyName: "Max Mustermann",
           counterpartyIban: "DE90500105170987654321",
-          purpose: "NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzb urg DEEUR 67,16 ARN 74830726331314317112916",
+          // Derselbe Zweck wie im Export für sevDesk/Lexware (lexware.csv, Zeile 2)
+          purpose: "NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzburg DEEUR 67,16 ARN74830726331314317112916",
         }),
       ]);
     });
@@ -293,25 +293,24 @@ describe("Exporte aus ING Business", () => {
     const file = read(bytes);
     const start = initialMapping(file.records, null);
 
-    it("erkennt die Kopfzeile und nimmt die Gegenseite je nach Richtung aus einer anderen Spalte", () => {
+    it("erkennt die Kopfzeile und belegt die Gegenseite nicht vor: sie wechselt je nach Richtung die Spalte", () => {
       expect(detectStatementFormat(bytes)).toBeNull();
       const m = start.mapping;
       expect(spalte(m, "bookingDate")).toBe("Buchungstag");
       expect(spalte(m, "valueDate")).toBe("Valuta");
       expect(spalte(m, "amount")).toBe("Betrag");
-      expect(spalte(m, "counterpartyName")).toBe("Auftraggeber/Zahlungsempfänger");
-      expect(spalte(m, "counterpartyNameDebit")).toBe("Empfänger/Zahlungspflichtiger");
+      expect(spalte(m, "counterpartyName")).toBeNull();
       expect(spalte(m, "purpose")).toBe("Vorgang/Verwendungszweck");
       expect(spalte(m, "counterpartyIban")).toBeNull();
       expect(m.extraPurposeColumns ?? []).toEqual([]);
       expect(m.amountFormat).toBe("de");
     });
 
-    it("liest Eingang und Abbuchung mit Betrag in Cent, Vorzeichen und der Gegenseite", () => {
+    it("liest Eingang und Abbuchung mit Betrag in Cent und Vorzeichen", () => {
       const { statement } = parseMappedStatement(file.records, start.headerRow, start.mapping);
-      expect(statement!.transactions.map((t) => [t.bookingDate, t.amount, t.counterpartyName])).toEqual([
-        ["2026-12-01", -6716, "Flyeralarm GmbH"],
-        ["2026-11-30", 24900, "MARIA MUSTER"],
+      expect(statement!.transactions.map((t) => [t.bookingDate, t.amount, t.purpose])).toEqual([
+        ["2026-12-01", -6716, "NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzburg DEEUR 67,16 ARN74830726331314317112916"],
+        ["2026-11-30", 24900, "2026-003"],
       ]);
     });
   });
@@ -320,7 +319,8 @@ describe("Exporte aus ING Business", () => {
     const lexware = "Buchungstag;Valuta;Auftraggeber/Zahlungsempfänger;Empfänger/Zahlungspflichtiger;Vorgang/Verwendungszweck;Betrag;Zusatzinfo (optional)";
     for (const header of [`${lexware};Saldo`, lexware.replace("Valuta", "Wertstellung")]) {
       const file = read(encode(`${header}\n01.12.2026;01.12.2026;A;B;Zweck;-1,00;;\n`));
-      expect(initialMapping(file.records, null).mapping.columns.counterpartyNameDebit).toBeNull();
+      // Nur die Vorlage legt den Zweck auf „Vorgang/Verwendungszweck“, kein Alias trifft den Namen
+      expect(initialMapping(file.records, null).mapping.columns.purpose).toBeNull();
     }
   });
 });
@@ -330,9 +330,9 @@ describe("weitere Spalten für den Verwendungszweck", () => {
   const base: BankCsvMapping = suggestBankMapping(file.records, 0);
   const hashes = (mapping: BankCsvMapping) => withDedupHashes(parseMappedStatement(file.records, 0, mapping).statement!.transactions).map((t) => t.dedupHash);
 
-  it("hängt sie in der Reihenfolge der Zuordnung mit Leerzeichen an und überspringt leere", () => {
+  it("hängt sie ungekürzt und ohne Trenner in der Reihenfolge der Zuordnung an und fasst danach den Leerraum zusammen", () => {
     const { statement } = parseMappedStatement(file.records, 0, { ...base, extraPurposeColumns: [5, 4] });
-    expect(statement!.transactions.map((t) => t.purpose)).toEqual(["eins zwei drei", "zwei"]);
+    expect(statement!.transactions.map((t) => t.purpose)).toEqual(["einszweidrei", "zwei"]);
   });
 
   it("eine gespeicherte Zuordnung ohne das Feld liest wie vorher und ergibt denselben Dubletten-Hash", () => {

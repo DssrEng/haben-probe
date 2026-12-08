@@ -43,13 +43,6 @@ export const BANK_CSV_FIELDS = [
       "Partner Name",
     ],
   },
-  {
-    // Manche Banken schreiben in jede Zeile beide Seiten, etwa ING Business für sevDesk/Lexware (#2442)
-    key: "counterpartyNameDebit",
-    label: "Name der Gegenseite bei Ausgängen",
-    hint: "Nur wenn die Bank sie bei Ausgängen in eine andere Spalte schreibt",
-    aliases: [],
-  },
   { key: "counterpartyIban", label: "IBAN der Gegenseite", aliases: ["IBAN", "Gegen-IBAN", "IBAN Gegenkonto", "Kontonummer/IBAN", "IBAN Auftraggeber"] },
   { key: "purpose", label: "Verwendungszweck", aliases: ["Verwendungszweck", "Zweck", "Beschreibung", "Purpose"] },
   {
@@ -75,7 +68,8 @@ export interface BankCsvMapping {
   columns: ColumnMapping;
   amountFormat: AmountFormat;
   /**
-   * Weitere Spalten für den Verwendungszweck, in dieser Reihenfolge hinter `purpose` (#2442). Fehlt in Zuordnungen,
+   * Weitere Spalten für den Verwendungszweck, in dieser Reihenfolge hinter `purpose`, ohne Trenner angehängt (#2442).
+   * Nur aus einer Vorlage (vorlagen.ts), für Banken, die den Zweck nach fester Länge umbrechen. Fehlt in Zuordnungen,
    * die vorher gespeichert wurden; fehlend gilt wie leer.
    */
   extraPurposeColumns?: number[];
