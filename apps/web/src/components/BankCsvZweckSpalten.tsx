@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { BankCsvFile, BankCsvMapping } from "@haben/import/bank-zuordnung";
 import { SpaltenOptionen } from "./BankCsvRohzeilen.tsx";
 import { Field } from "./Field.tsx";
@@ -18,6 +19,7 @@ export function BankCsvZweckSpalten({
   onChange: (extraPurposeColumns: number[]) => void;
 }) {
   const spalten = mapping.extraPurposeColumns ?? [];
+  const [offen, setOffen] = useState(() => spalten.length > 0 && spalten.length <= 3);
   const setzen = (at: number, value: string) => {
     const next = [...spalten];
     if (value === "") next.splice(at, 1);
@@ -25,12 +27,14 @@ export function BankCsvZweckSpalten({
     onChange(next);
   };
   return (
-    <details className="form-section" open={spalten.length > 0 && spalten.length <= 3 ? true : undefined}>
+    // Offen beginnt der Bereich nur mit wenigen Spalten; danach entscheidet die Person (sonst klappte er beim vierten Eintrag zu)
+    <details className="form-section" open={offen} onToggle={(e) => setOffen(e.currentTarget.open)}>
       <summary className="small">Verwendungszweck aus weiteren Spalten{spalten.length > 0 && ` · ${spalten.length}`}</summary>
       <div className="form-grid" style={{ marginTop: 12 }}>
         {[...spalten, null].map((index, at) => (
           <Field
-            key={`${at}-${index ?? "neu"}`}
+            // Die Stelle ist die Identität: mit dem Wert im Schlüssel verlöre die Auswahl nach jeder Wahl den Fokus
+            key={at}
             label={index === null ? "Spalte anhängen" : `Verwendungszweck, Teil ${at + 2}`}
             hint={index === null ? "Hinter den Verwendungszweck, mit Leerzeichen" : undefined}
           >

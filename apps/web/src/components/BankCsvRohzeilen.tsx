@@ -38,7 +38,7 @@ export function BankCsvRohzeilen({ records, headerRow, mapping }: { records: Csv
     <ScrollBox label="Zeilen der Datei">
       <table className="report-table csv-rohzeilen">
         <caption className="small muted">
-          Datei ab der Kopfzeile (Zeile {kopf?.line}), {zeilen.length} {zeilen.length === 1 ? "Zeile" : "Zeilen"} darunter
+          Datei ab der Kopfzeile (Zeile {kopf?.line}), {zeilen.length === 1 ? "die Zeile darunter" : `die ersten ${zeilen.length} Zeilen darunter`}
         </caption>
         <thead>
           <tr>
