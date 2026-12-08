@@ -178,6 +178,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
       intro: "Kommission Testhalle",
       note: "Lieferung frei Baustelle",
       buyerOrderReference: "B-77",
+      serviceFrom: "2028-03-15",
       serviceTo: "2028-03-20",
       lines: [{ ...lines[0], itemNumber: "ART-1" }],
     };
@@ -191,7 +192,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
       intro: "Kommission Testhalle",
       note: "Lieferung frei Baustelle",
       buyerOrderReference: "B-77",
-      serviceFrom: null,
+      serviceFrom: "2028-03-15",
       serviceTo: "2028-03-20",
       lines: [
         { position: 1, description: "Bausatz Alpha", itemNumber: "ART-1", unit: "Stk.", net: 5000, confirmed: 2000, delivered: 0, inDrafts: 0, open: 2000 },
