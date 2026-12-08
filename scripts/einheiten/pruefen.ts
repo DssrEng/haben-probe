@@ -4,8 +4,9 @@ import { parseSync, Visitor } from "oxc-parser";
 
 /*
  * Cent-Spalten sind bigint mit mode: "number" (#2587): integer endet bei 2.147.483.647 Cent, also bei rund 21,4 Mio. € je
- * Wert. Geprüft wird die Spaltendefinition in schema.ts: Eine Kette, die mit `.$type<Cents>()` endet, muss bei `bigint`
- * beginnen, gleich welche Aufrufe dazwischen stehen (`integer("x").notNull().$type<Cents>()` fällt auf). Läuft mit
+ * Wert, und ohne mode: "number" gäbe Drizzle den bigint als Text zurück. Geprüft wird die Spaltendefinition in schema.ts:
+ * Eine Kette, die mit `.$type<Cents>()` endet, muss bei `bigint` beginnen und in dessen Optionsobjekt `mode: "number"`
+ * tragen, gleich welche Aufrufe dazwischen stehen (`integer("x").notNull().$type<Cents>()` fällt auf). Läuft mit
  * `bun run lint`.
  */
 
@@ -15,27 +16,42 @@ type Knoten = {
   type: string;
   start: number;
   name?: string;
+  value?: unknown;
   callee?: Knoten;
   object?: Knoten;
   property?: Knoten;
+  key?: Knoten;
+  arguments?: Knoten[];
+  properties?: Knoten[];
   typeArguments?: Knoten | null;
 };
 
-/** Name der Funktion, mit der die Kette beginnt: `integer("x").notNull().$type<Cents>()` → integer */
-function wurzelAufruf(knoten: Knoten): string | null {
+/** Der Aufruf, mit dem die Kette beginnt: `integer("x").notNull().$type<Cents>()` → `integer("x")` */
+function wurzelAufruf(knoten: Knoten): Knoten | null {
   let aktuell: Knoten = knoten;
   while (aktuell.type === "CallExpression") {
     const callee = aktuell.callee;
-    if (callee?.type === "Identifier") return callee.name ?? null;
+    if (callee?.type === "Identifier") return aktuell;
     if (callee?.type !== "MemberExpression" || !callee.object) return null;
     aktuell = callee.object;
   }
   return null;
 }
 
-/** Zeichenposition und Wurzelfunktion der Cent-Spalten, die nicht als bigint beginnen */
-export function centSpaltenOhneBigint(code: string): { start: number; wurzel: string }[] {
-  const befunde: { start: number; wurzel: string }[] = [];
+/** `{ mode: "number" }` im Optionsobjekt des Spaltenaufrufs? */
+function hatModeNumber(wurzel: Knoten): boolean {
+  return (
+    wurzel.arguments?.some(
+      (argument) => argument.type === "ObjectExpression" && argument.properties?.some((p) => p.key?.name === "mode" && p.value?.value === "number"),
+    ) ?? false
+  );
+}
+
+export type CentSpaltenBefund = { start: number; wurzel: string; mode: boolean };
+
+/** Zeichenposition, Wurzelfunktion und ob `mode: "number"` steht, für Cent-Spalten, die keine bigint-Zahl sind */
+export function centSpaltenOhneBigint(code: string): CentSpaltenBefund[] {
+  const befunde: CentSpaltenBefund[] = [];
   new Visitor({
     CallExpression: (node) => {
       const knoten = node as unknown as Knoten;
@@ -44,7 +60,10 @@ export function centSpaltenOhneBigint(code: string): { start: number; wurzel: st
       const typ = code.slice(knoten.typeArguments.start + 1, knoten.typeArguments.end - 1);
       if (!/^\s*Cents(\s*\[\s*\])?(\s*\|\s*(null|undefined))*\s*$/.test(typ)) return;
       const wurzel = wurzelAufruf(knoten);
-      if (wurzel !== null && wurzel !== "bigint") befunde.push({ start: knoten.start, wurzel });
+      const name = wurzel?.callee?.name;
+      if (!wurzel || !name) return;
+      const mode = hatModeNumber(wurzel);
+      if (name !== "bigint" || !mode) befunde.push({ start: knoten.start, wurzel: name, mode });
     },
   }).visit(parseSync("schema.ts", code).program);
   return befunde;
@@ -55,8 +74,9 @@ if (import.meta.main) {
   const befunde = centSpaltenOhneBigint(code);
   for (const befund of befunde) {
     const zeile = code.slice(0, befund.start).split("\n").length;
+    const art = befund.wurzel === "bigint" ? 'als bigint ohne mode: "number"' : `als ${befund.wurzel}`;
     console.error(
-      `apps/web/src/server/db/schema.ts:${zeile}  Cent-Spalte als ${befund.wurzel}: Cent-Beträge sind bigint mit mode: "number", damit ein Wert nicht bei 21,4 Mio. € endet (#2587).`,
+      `apps/web/src/server/db/schema.ts:${zeile}  Cent-Spalte ${art}: Cent-Beträge sind bigint mit mode: "number", damit ein Wert nicht bei 21,4 Mio. € endet und als Zahl ankommt (#2587).`,
     );
   }
   if (befunde.length > 0) {
