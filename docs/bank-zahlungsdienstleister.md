@@ -73,6 +73,8 @@ Auszahlungen sind Geldtransit:
 - **Auf der Bank** erkennt Haben einen Umsatz von „PayPal …“ nur mit Gegenstück im PayPal-Konto als Geldtransit: einen Eingang mit der Auszahlung, eine Lastschrift mit der Bankgutschrift. Ohne Gegenstück ist eine mit PayPal bezahlte Rechnung kein Geldtransit.
 - **Shopify Payments:** Haben verbindet den Eingang auf der Bank mit allen Teilen derselben Auszahlungs-ID, wenn sie zusammen genau den Eingang ergeben. Fehlt ein Teil noch, etwa weil der Export des Vormonats fehlt, gibt es keinen Vorschlag.
 
+Liegt der Eingang auf einem Privatkonto, bucht Haben ihn als Privatentnahme ([Privates Konto](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)); im Konto des Dienstleisters bleibt es beim Geldtransit.
+
 In der **Übersicht** erscheint auch ein Geldtransit ohne Gegenseite: Bleibt auf dem Geldtransitkonto ein Saldo stehen, fehlt zu einem Übertrag oder einer Auszahlung die andere Seite.
 
 ## Saldo und Anfangsbestand
@@ -110,7 +112,7 @@ Google und Apple verkaufen deine Apps im eigenen Namen (als Kommissionär, § 3 
 
 Jeder Monatsumsatz kommt genau einmal ins Konto. Jeder Bericht kommt genau einmal ins Archiv und lässt sich danach weder ändern noch löschen; lässt er sich nicht lesen, bleibt er im Archiv und Haben meldet es beim Abruf.
 
-**Auszahlung:** Keiner der Berichte nennt die Zahlung auf dein Bankkonto. Kommt sie an (Gegenpartei etwa „Google Payment Ireland“ bzw. „Apple Distribution Intl Ltd“, bei Apple auch ein Verwendungszweck mit „DEVELOPER PROCEEDS,APPLE“), zeigt Haben beim Eingang auf der Bank **Auszahlung von Google Play** bzw. **App Store** mit den offenen Monatsumsätzen; vorgewählt sind die ältesten, die zum Betrag passen. **Als Auszahlung buchen** legt im Konto des Stores die Auszahlung an und bucht beide Seiten als Geldtransit. Liegt der Eingang auf einem Privatkonto, bucht Haben ihn als Privatentnahme ([Privates Konto](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)); im Konto des Stores bleibt es beim Geldtransit.
+**Auszahlung:** Keiner der Berichte nennt die Zahlung auf dein Bankkonto. Kommt sie an (Gegenpartei etwa „Google Payment Ireland“ bzw. „Apple Distribution Intl Ltd“, bei Apple auch ein Verwendungszweck mit „DEVELOPER PROCEEDS,APPLE“), zeigt Haben beim Eingang auf der Bank **Auszahlung von Google Play** bzw. **App Store** mit den offenen Monatsumsätzen; vorgewählt sind die ältesten, die zum Betrag passen. **Als Auszahlung buchen** legt im Konto des Stores die Auszahlung an und bucht beide Seiten als Geldtransit.
 
 - **Google** zahlt in Euro genau die Monatsbeträge; ergeben die gewählten Monate nicht den Eingang, bucht Haben nichts.
 - **Apple** zahlt alle Währungen gesammelt zu eigenen Kursen. Die Abweichung legt Haben als Umsatz „Kursdifferenz“ an und bucht sie als Kursertrag (SKR03 2660, SKR04 4840) bzw. Kursaufwand (SKR03 2150, SKR04 6880). Eine Abweichung über 10 % nimmt Haben nicht an; dann fehlt meist ein Monat in der Auswahl, oder es ist einer zu viel. Fehlt für einen gewählten Monat noch ein Umrechnungskurs, trage ihn unter **Einstellungen › Fremdwährung** ein und rufe die Berichte erneut ab.

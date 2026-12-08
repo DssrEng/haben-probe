@@ -136,9 +136,9 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
     }
     const [first, second] = sides.map((side) => side[0]!);
     if (!first || !second) throw new BankError("Umsatz nicht gefunden.");
-    // Auf einem privaten Konto steht an der Stelle der Bank die Privatentnahme (#2461): Das gilt für die Auszahlung
-    // eines Zahlungsdienstleisters, die den Eingang dort ausgleicht. Ein Übertrag zwischen Geschäfts- und Privatkonto
-    // bleibt abgelehnt, dort bucht Haben „Privat“ auf dem Geschäftskonto (#873).
+    // Auf einem privaten Konto steht an der Stelle der Bank die Privatentnahme (§ 4 Abs. 1 Satz 2 EStG, #2461): Das gilt
+    // für die Auszahlung eines Zahlungsdienstleisters, die den Eingang dort ausgleicht. Ein Übertrag zwischen Geschäfts-
+    // und Privatkonto bleibt abgelehnt, dort bucht Haben „Privat“ auf dem Geschäftskonto (#873).
     const privateSide = [first, second].find((r) => !aufKontoAngeboten("geldtransit", r.purpose));
     if (privateSide && !(privateSide === first ? second : first).provider) throw new BankError(PRIVAT_NICHT_BUCHBAR);
     const provider = [first, second].find((r) => r.provider);
