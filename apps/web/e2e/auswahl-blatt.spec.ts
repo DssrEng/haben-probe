@@ -118,9 +118,10 @@ test.describe("Handy: Liste als Blatt von unten", () => {
 
       // Wahl: übernimmt, schließt, Fokus zurück ins Feld
       await field.tap();
-      const option = (await sheetOf(field)).getByRole("option", { name: "EU, Reverse Charge: Dienstleistung oder Nutzungsrecht" });
+      const option = (await sheetOf(field)).getByRole("option", { name: "Dienstleistung, Kunde schuldet die Steuer (Reverse Charge)" });
       await option.tap();
-      await expect(field).toHaveText("EU, Reverse Charge: Dienstleistung oder Nutzungsrecht");
+      // Das geschlossene Feld zeigt die kurze Form mit Ort (#2223)
+      await expect(field).toHaveText("EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge)");
       await expect(field).toHaveAttribute("aria-expanded", "false");
       await expect(field).toBeFocused();
     });
