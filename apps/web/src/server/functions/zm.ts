@@ -1,7 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { elsterClient, elsterMode, loadActiveCertificate } from "../modules/elster/index.ts";
-import { bestaetigeZmNummern, submitZm, VatError, vermerkeZmAbgabe, zmOverview, zmQuartale, zmSubmissions, zmVermerk } from "../modules/umsatzsteuer/index.ts";
+import {
+  bestaetigeZmNummern,
+  submitZm,
+  VatError,
+  vermerkeZmAbgabe,
+  ZM_KENNUNG_MAX,
+  zmOverview,
+  zmQuartale,
+  zmSubmissions,
+  zmVermerk,
+} from "../modules/umsatzsteuer/index.ts";
 import { env } from "../env.ts";
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../grenzen.ts";
@@ -72,7 +82,7 @@ export const vermerkeZmAbgabeFn = createServerFn({ method: "POST" })
         year: z.coerce.number().pipe(quarterSchema.shape.year),
         month: z.coerce.number().pipe(quarterSchema.shape.month),
         filedOn: z.iso.date("Bitte den Tag der Abgabe angeben."),
-        kennung: z.string().trim().min(1, "Bitte das Transferticket oder die Vorgangsnummer angeben.").max(64),
+        kennung: z.string().trim().min(1, "Bitte das Transferticket oder die Vorgangsnummer angeben.").max(ZM_KENNUNG_MAX),
         zeilen: z.array(zeileSchema).max(10_000),
       })
       .safeParse({ ...Object.fromEntries(["year", "month", "filedOn", "kennung"].map((k) => [k, data.get(k)])), zeilen });

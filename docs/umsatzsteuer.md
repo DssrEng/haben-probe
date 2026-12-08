@@ -165,7 +165,7 @@ Die Meldezeilen tippst du nicht ab: Als gemeldet gelten die Zeilen, die Haben ze
 
 ### Berichtigung
 
-Nach der Echtübermittlung oder dem Vermerk vergleicht Haben die Zeilen aus den Rechnungen mit dem Stand beim BZSt. Ändert sich eine Zeile, etwa weil eine Rechnung mit Datum im Quartal erst später festgeschrieben wird, zeigt der Bereich **Übermittelt** (nach einem Vermerk **Abgegeben**) die Zeilen, die eine Berichtigung senden würde: nur die geänderten, eine entfallene mit 0 €. Die Berichtigung geht innerhalb eines Monats, nachdem du den Fehler erkannt hast (§ 18a Abs. 10 UStG).
+Nach der Echtübermittlung oder dem Vermerk vergleicht Haben die Zeilen aus den Rechnungen mit dem Stand beim BZSt. Ändert sich eine Zeile, etwa weil eine Rechnung mit Datum im Quartal erst später festgeschrieben wird, zeigt der Bereich **Übermittelt** (nach einem Vermerk **Abgegeben**) die Zeilen, die eine Berichtigung senden würde: nur die geänderten, eine entfallene mit 0 €. Die Berichtigung geht innerhalb eines Monats, nachdem du den Fehler erkannt hast (§ 18a Abs. 10 UStG). Haben berichtigt nur das Quartal: Hast du monatlich gemeldet und vermerkt, berichtige die Monatsmeldung dort, wo du sie abgegeben hast.
 
 Ein Storno oder eine Gutschrift in einem späteren Quartal ist keine Berichtigung: Sie mindert das Quartal, in dem sie ausgestellt ist.
 

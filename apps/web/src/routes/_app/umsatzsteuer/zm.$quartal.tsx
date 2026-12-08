@@ -187,7 +187,7 @@ function ZmSenden({ data }: { data: Data }) {
           <p className="small" style={{ margin: 0 }}>
             {nichtsZuSenden
               ? "Die Meldung ist beim BZSt und stimmt mit den Rechnungen überein. Ändert sich etwas, sendest du hier eine Berichtigung."
-              : "Seit der Übermittlung haben sich Zeilen geändert. Berichtige die Meldung innerhalb eines Monats (§ 18a Abs. 10 UStG); gesendet werden nur diese Zeilen, eine entfallene mit 0 €."}
+              : `Seit der Abgabe haben sich Zeilen geändert. Berichtige die Meldung innerhalb eines Monats (§ 18a Abs. 10 UStG); gesendet werden nur diese Zeilen, eine entfallene mit 0 €.${data.vermerk ? " Hast du monatlich gemeldet, berichtige die Monatsmeldung dort, wo du sie abgegeben hast: Haben berichtigt nur das Quartal." : ""}`}
           </p>
           {!nichtsZuSenden && <ZeilenTable zeilen={naechste.zeilen} caption="Zeilen der Berichtigung" />}
         </section>

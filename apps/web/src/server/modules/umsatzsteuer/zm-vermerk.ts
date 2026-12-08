@@ -29,8 +29,8 @@ export interface ZmVermerkInput {
   file: { bytes: Uint8Array; filename: string };
 }
 
-/** Längste Kennung; ein Transferticket von ELSTER hat 20 Zeichen, das BZStOnline-Portal legt kein Format fest */
-const KENNUNG_MAX = 64;
+/** Längste Kennung, wie beim Transferticket (packages/elster/src/ticket.ts); das BZStOnline-Portal legt kein Format fest */
+export const ZM_KENNUNG_MAX = 64;
 
 /** Was gegen die Eingaben spricht, die ohne Datenbank prüfbar sind, oder null */
 export function zmVermerkProblem(input: ZmVermerkInput, period: VatPeriod, heute: string): string | null {
@@ -39,8 +39,8 @@ export function zmVermerkProblem(input: ZmVermerkInput, period: VatPeriod, heute
   const kennung = input.kennung.trim();
   if (!kennung) return "Bitte das Transferticket oder die Vorgangsnummer angeben.";
   // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen gehören nicht in eine Kennung
-  if (kennung.length > KENNUNG_MAX || /[\u0000-\u001f\u007f]/.test(kennung)) {
-    return `Transferticket oder Vorgangsnummer: höchstens ${KENNUNG_MAX} Zeichen in einer Zeile.`;
+  if (kennung.length > ZM_KENNUNG_MAX || /[\u0000-\u001f\u007f]/.test(kennung)) {
+    return `Transferticket oder Vorgangsnummer: höchstens ${ZM_KENNUNG_MAX} Zeichen in einer Zeile.`;
   }
   return protokollProblem(input.file.bytes);
 }
