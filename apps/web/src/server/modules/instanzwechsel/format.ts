@@ -35,4 +35,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // mail/settings.ts, das Feld ist optional).
 // 18: Nummernformat der Lieferscheine (#2479). Eine ältere Datei hat keines; die Firma behält ihres, in einer neuen Instanz
 // also die Vorgabe (formateSchema in rechnungen/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 18;
+// 19: Schalter „Zahlungsverhalten einrechnen“ in der Liquiditätsvorschau (#2759). Eine ältere Datei hat keinen; die Firma
+// bekommt die Vorgabe „an“ (firmaErgaenzen in stammdaten/uebernahme.ts).
+export const SETTINGS_EXPORT_VERSION = 19;

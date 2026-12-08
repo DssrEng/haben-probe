@@ -48,6 +48,7 @@ export {
   sellerIssues,
   setArchiveSearch,
   setLiquiditaetLohn,
+  setLiquiditaetZahlungsverhalten,
   setMindestbestand,
   setTageskurs,
   versteuerungForYear,
