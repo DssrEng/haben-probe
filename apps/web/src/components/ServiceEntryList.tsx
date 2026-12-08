@@ -62,7 +62,9 @@ export function LeistungsFilter({
               to="/leistungen"
               search={{ ...search, projekt: projekt || undefined, taetigkeit: taetigkeit || undefined, stand }}
               activeOptions={{ exact: true }}
-              className="chip"
+              activeProps={{}}
+              className={search.stand === stand ? "chip active" : "chip"}
+              aria-current={search.stand === stand ? "page" : undefined}
               resetScroll={false}
             >
               {label}
