@@ -78,6 +78,7 @@ export {
   findContactsByUstId,
   getContact,
   contactsLastUsed,
+  insertContact,
   listContactChoices,
   listContacts,
   setContactArchived,

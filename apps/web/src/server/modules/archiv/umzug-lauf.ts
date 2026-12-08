@@ -38,7 +38,7 @@ export function runningUploadsFor(source: LegacySource) {
 }
 
 function interruptedMessage(source: LegacySource) {
-  if (source === "sevdesk-export") return "Der Lauf wurde unterbrochen. Lade den Export erneut hoch.";
+  if (source === "sevdesk-export" || source === "papierkram-export") return "Der Lauf wurde unterbrochen. Lade den Export erneut hoch.";
 
   if (source === "wiso" || source === "buchhaltungsbutler") return "Der Import wurde unterbrochen. Ein neuer Import setzt dort fort.";
 
