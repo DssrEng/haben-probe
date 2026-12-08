@@ -348,6 +348,27 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await warteAufHydrierung(page);
     await expect(privatBetrag).toHaveValue("15,00");
     await expect(privat).toHaveValue("42,87");
+    // Barrierefrei mit der geladenen Privatanteil-Zeile: hell und dunkel, am Desktop und am Handy (#2623).
+    // Die axe-Prüfungen der Datei deckten diesen Zustand vorher nicht ab.
+    const breiteVorher = page.viewportSize();
+    for (const modus of ["hell", "dunkel"] as const) {
+      await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+      await page.reload();
+      await warteAufHydrierung(page);
+      await expect(privat).toHaveValue("42,87");
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 900 });
+        const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+        expect(
+          violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+          `Privatanteil-Zeile, ${modus}, ${width} px`,
+        ).toEqual([]);
+      }
+    }
+    await page.evaluate(() => localStorage.setItem("haben-modus", "hell"));
+    await page.reload();
+    await warteAufHydrierung(page);
+    if (breiteVorher) await page.setViewportSize(breiteVorher);
     // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
     await belegLoeschen(page);
     await page.waitForURL(/\/belege$/);
