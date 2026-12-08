@@ -1,4 +1,5 @@
 import { CURRENCY_CODE, describeExchangeRate, parseExchangeRate } from "@haben/core";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { FundMarke } from "../../../components/Fundstellen.tsx";
 import { teilleistungenWaehlbar, WeitereAngaben, weitereAngabenKurz } from "../../../components/WeitereAngaben.tsx";
@@ -96,9 +97,7 @@ export function BelegWeitereAngaben({ f, data }: { f: DocumentFormState; data: D
         </Field>
       )}
       {foreign && data.tageskurs && (
-        <Field label="Kursdatum">
-          {(control) => <input {...control} type="date" value={exchangeRateDate} onChange={(e) => touch(setExchangeRateDate)(e.target.value)} />}
-        </Field>
+        <Field label="Kursdatum">{(control) => <DatumFeld {...control} value={exchangeRateDate} onChange={touch(setExchangeRateDate)} />}</Field>
       )}
       {foreign && (
         <span id="currency-hint" className="small" style={{ gridColumn: "1 / -1" }}>
@@ -172,18 +171,17 @@ export function Leistung({ f }: { f: DocumentFormState }) {
         Leistung <FundMarke feld="serviceFrom" /> <FundMarke feld="serviceTo" />
       </legend>
       <div className="beleg-leistung-felder">
-        <input type="date" data-fund="serviceFrom" aria-label="Leistung von" value={serviceFrom} onChange={(e) => touch(setServiceFrom)(e.target.value)} />
+        <DatumFeld data-fund="serviceFrom" aria-label="Leistung von" value={serviceFrom} onChange={touch(setServiceFrom)} />
         <span className="beleg-leistung-bis" aria-hidden="true">
           bis
         </span>
-        <input
-          type="date"
+        <DatumFeld
           data-fund="serviceTo"
           aria-label="Leistung bis"
           value={serviceTo}
           aria-invalid={fehler ? true : undefined}
           aria-describedby={fehler ? "leistung-fehler" : undefined}
-          onChange={(e) => touch(setServiceTo)(e.target.value)}
+          onChange={touch(setServiceTo)}
         />
       </div>
       <span id="leistung-hint" className="field-hint">
