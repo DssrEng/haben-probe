@@ -66,19 +66,18 @@ const rejected = await (async () => {
           for (const { name } of batch) console.log(`GÜLTIG   ${name}`);
           return 0;
         }
-        // Nur bei einem Befund im Stapel Einzelberichte je Datei ziehen, damit die Artefakte alle Fehler zeigen
-        const results = await Promise.all(
-          batch.map(async ({ name, file }) => {
-            const report = await validateOne(file);
-            writeFileSync(join(outDir, "reports", `${name}.xml`), report);
-            const valid = /<summary status="valid"\s*\/>/.test(report);
-            console.log(`${valid ? "GÜLTIG  " : "UNGÜLTIG"} ${name}`);
-            if (!valid) {
-              for (const [message] of report.matchAll(/<(error|exception)\b[\s\S]*?<\/\1>/g)) console.log(`    ${message.replace(/\s+/g, " ")}`);
-            }
-            return valid;
-          }),
-        );
+        // Nur bei einem Befund im Stapel Einzelberichte je Datei sequenziell ziehen (höchstens PARALLEL JVMs gleichzeitig)
+        const results: boolean[] = [];
+        for (const { name, file } of batch) {
+          const report = await validateOne(file);
+          writeFileSync(join(outDir, "reports", `${name}.xml`), report);
+          const valid = /<summary status="valid"\s*\/>/.test(report);
+          console.log(`${valid ? "GÜLTIG  " : "UNGÜLTIG"} ${name}`);
+          if (!valid) {
+            for (const [message] of report.matchAll(/<(error|exception)\b[\s\S]*?<\/\1>/g)) console.log(`    ${message.replace(/\s+/g, " ")}`);
+          }
+          results.push(valid);
+        }
         return results.filter((valid) => !valid).length;
       }),
     );
