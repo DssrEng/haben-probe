@@ -229,7 +229,7 @@ Für Kunden im Ausland trägst du im Editor unter **Weitere Angaben** bei **Wäh
 - Storno und Korrektur übernehmen den Kurs der Rechnung.
 - Offene Posten und Auswertungen rechnen in Euro. Zahlt der Kunde umgerechnet etwas anderes, gleichst du die [Kursdifferenz](bank.md#kursdifferenz-bei-fremdwährung) im Bankabgleich aus.
 - Bei **Ist-Versteuerung** gehen Rechnungen in Fremdwährung nur ohne deutsche Umsatzsteuer, also an Unternehmen im Ausland. Mit deutscher Umsatzsteuer wäre das Entgelt mit dem Kurs des Zahlungsmonats umzurechnen (Abschn. 16.4 UStAE); solche Rechnungen stellst du in Euro aus.
-- In Fremdwährung gibt es keinen GiroCode, keine Abschlags- und Schlussrechnungen, keine wiederkehrenden Rechnungen und keine Mahnungen aus Haben.
+- In Fremdwährung gibt es keinen GiroCode, keine wiederkehrenden Rechnungen und keine Mahnungen aus Haben. Abschlags- und Schlussrechnungen gehen ohne deutsche Umsatzsteuer und als Teilleistung bei Soll-Versteuerung; eine Anzahlung vor Leistung mit deutscher Umsatzsteuer gibt es nicht ([Abschläge in Fremdwährung](#abschläge-in-fremdwährung)).
 
 ## Abschlags- und Schlussrechnung
 
@@ -256,6 +256,16 @@ Regeln:
 - Ist ein Angebot mit einer Schlussrechnung oder einer Rechnung über alles abgerechnet, lässt sich keine weitere Rechnung dazu festschreiben, bis diese storniert ist.
 - Die Abschläge dürfen die Gesamtleistung nicht übersteigen; ein Rest von 0 € ist erlaubt.
 - Eine abgezogene Abschlagsrechnung lässt sich erst stornieren, wenn die Schlussrechnung storniert ist.
+
+### Abschläge in Fremdwährung
+
+Für Kunden im Ausland rechnest du auch in Abschlägen ab, wenn keine deutsche Umsatzsteuer anfällt, etwa bei einer Leistung an einen Kunden in der Schweiz. Ebenso geht eine **Teilleistung** mit deutscher Umsatzsteuer bei Soll-Versteuerung: Ihre Steuer entsteht mit der Leistung, der Kurs ist der des Leistungsmonats.
+
+Eine **Anzahlung vor Leistung mit deutscher Umsatzsteuer** gibt es in Fremdwährung nicht. Ihre Steuer entsteht erst mit der Zahlung, umgerechnet mit dem Kurs des Monats, in dem das Geld kommt ([§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4](https://www.gesetze-im-internet.de/ustg_1980/__13.html), [§ 16 Abs. 6 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)). Dieser Monat steht beim Ausstellen der Abschlagsrechnung noch nicht fest, und die Rechnung muss ihren Steuerbetrag in Euro zeigen ([Art. 230 MwStSystRL](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32006L0112), [§ 14 Abs. 4 Nr. 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Rechne dann in Euro ab oder teile die Leistung als Teilleistung ab; Haben sagt es beim Festschreiben.
+
+- Abziehen lässt eine Schlussrechnung nur Abschlagsrechnungen **derselben Währung**.
+- Ohne deutsche Umsatzsteuer (Drittland, § 13b, steuerfrei, Ausfuhr, Kleinunternehmer) steht in der Abschlagsrechnung kein Steuerbetrag in Euro; der Kurs betrifft nur den Euro-Erlös.
+- Ein [Angebot in Fremdwährung](angebote.md#angebote-in-fremdwährung) bekommt seinen Zahlungsplan nur ohne deutsche Umsatzsteuer.
 
 ## Rechnungen auf Englisch
 
@@ -419,7 +429,7 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 
 ## Grenzen
 
-- Nur die Steuersätze 19 %, 7 % und 0 %. Fremdwährung mit den Einschränkungen unter [Rechnungen in Fremdwährung](#rechnungen-in-fremdwährung); Angebote nur in Euro.
+- Nur die Steuersätze 19 %, 7 % und 0 %. Fremdwährung mit den Einschränkungen unter [Rechnungen in Fremdwährung](#rechnungen-in-fremdwährung).
 - Innergemeinschaftliche Lieferungen nur an Kunden mit USt-IdNr. Nicht unterstützt: Lieferungen an Abnehmer ohne USt-IdNr. und neue Fahrzeuge (Kz 44, 49), Dreiecksgeschäfte (§ 25b UStG), Lieferungen in ein Konsignationslager (§ 6b UStG), das innergemeinschaftliche Verbringen eigener Ware und Versandhandel an Privatkunden im EU-Ausland (One-Stop-Shop).
 - Ausfuhrlieferungen anhand der Kundenanschrift einschließlich der erkannten umsatzsteuerlichen Sondergebiete; den Ausfuhrnachweis führt Haben nicht. Die Grenzen der PLZ-Erkennung stehen unter [Sondergebiete](umsatzsteuer-sondergebiete.md).
 - Bauleistung (§ 13b UStG) nicht als Abschlags- und Schlussrechnung: Bei Anzahlungen entsteht die Steuer des Kunden schon mit der Zahlung (§ 13b Abs. 4 Satz 2 UStG).

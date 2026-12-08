@@ -1934,6 +1934,11 @@ export const quotes = pgTable(
     language: text("language", { enum: ["de", "en"] })
       .notNull()
       .default("de"),
+    /**
+     * Währung des Angebots (#2063): Beträge, Zahlungsplan und PDF in dieser Währung. Einen Kurs trägt das Angebot nicht,
+     * es wird nicht gebucht; den Kurs bekommt die Rechnung aus dem Angebot nach dem Monat der Leistung.
+     */
+    currency: text("currency").notNull().default("EUR"),
     taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }).notNull().default("regulaer"),
     exemptionReason: text("exemption_reason").notNull().default(""),
     /** Geht unverändert in Folgebelege über; null bedeutet ungeklärter Bestand. */

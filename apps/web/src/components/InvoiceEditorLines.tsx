@@ -53,6 +53,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
     arbeitskostenAusweisen,
     articles,
     contactId,
+    currencyCode,
     discountIssue,
     discountText,
     editable,
@@ -137,7 +138,14 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
             )}
           </Field>
         </EinklappAbschnitt>
-        {quote && <Angebotssumme betrag={grossPrices ? previewGross : previewNet} brutto={grossPrices} ohne={lines.some((l) => l.kind !== null)} />}
+        {quote && (
+          <Angebotssumme
+            betrag={grossPrices ? previewGross : previewNet}
+            brutto={grossPrices}
+            ohne={lines.some((l) => l.kind !== null)}
+            currency={currencyCode}
+          />
+        )}
       </div>
       <TextBlockField
         label={quote ? "Hinweis auf dem Angebot (optional)" : "Hinweis auf der Rechnung (optional)"}
