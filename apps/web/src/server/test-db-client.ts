@@ -1,0 +1,14 @@
+import postgres from "postgres";
+
+/*
+ * Verbindung für die Tests: bigint kommt als Zahl zurück, so wie die App die Cent-Spalten über Drizzle liest
+ * (`bigint(…, { mode: "number" })`, bis 2^53, #2587). Der Treiber gäbe sonst Text zurück, und jede Prüfung auf einen
+ * gespeicherten Betrag vergliche Text mit Zahl. Die App selbst liest Cent nur über Drizzle, nie aus rohem SQL.
+ */
+export function testClient(url: string): postgres.Sql {
+  return postgres(url, {
+    max: 1,
+    onnotice: () => {},
+    types: { bigint: { to: 20, from: [20], serialize: (value: number | string) => String(value), parse: (value: string) => Number(value) } },
+  });
+}

@@ -24,7 +24,8 @@ async function settlementsAt(ids: string[], cutoff: string, q: Db | Tx): Promise
   return [...rows].map((row) => ({
     invoiceId: row.invoice_id,
     date: row.date,
-    amount: row.amount,
+    // Beträge sind bigint und kommen als Text aus dem Treiber (#2587)
+    amount: Number(row.amount),
     kind: row.kind,
     net: recordedTaxShares(totals.get(row.invoice_id)!, row.amount, row.tax_shares_invoice_id === row.invoice_id ? row.tax_shares : null).reduce(
       (sum, share) => sum + share.base,
