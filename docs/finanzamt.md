@@ -39,9 +39,8 @@ Mit Hersteller-ID und eingerichtetem ERiC kannst du beim Abruf „PIN verschlüs
 
 1. Haben ruft sofort echt ab und speichert die PIN erst, wenn das klappt.
 2. Danach holt der Hintergrundjob das Postfach höchstens alle 20 Stunden selbst ab und bestätigt die Abholung; die 24-Stunden-Frist für die Bestätigung ist damit automatisch eingehalten.
-3. Lässt du beim Belegabruf oder bei Anträgen auf Abrufberechtigung (Jahreserklärung) das PIN-Feld leer, nutzt Haben ebenfalls die gespeicherte PIN.
 
-„Ausschalten“ löscht die PIN; ein neues Zertifikat schaltet den automatischen Abruf ebenfalls aus. Ohne eigene Hersteller-ID ruht der automatische Abruf; die Seite sagt das, und „Ausschalten“ löscht die PIN wie sonst.
+Lässt du beim Belegabruf oder bei Anträgen auf Abrufberechtigung (Jahreserklärung) das PIN-Feld leer, nutzt Haben die gespeicherte PIN. „Ausschalten“ löscht die PIN; ein neues Zertifikat schaltet den automatischen Abruf ebenfalls aus. Ohne eigene Hersteller-ID ruht der automatische Abruf; die Seite sagt das, und „Ausschalten“ löscht die PIN wie sonst.
 
 > [!WARNING]
 > Die PIN liegt wie das Zertifikat verschlüsselt in der Datenbank; im Audit-Log steht nur, wann sie gespeichert wurde. Wer Datenbank und Schlüssel hat, kann damit in deinem Namen über ELSTER senden.
@@ -66,17 +65,21 @@ Hast du einen Bescheid durchgesehen, markierst du ihn unter **Finanzamt** in der
 - Der Vermerk ändert den Bescheid nicht. Er steht als eigenes Ereignis daneben, mit Zeitpunkt, und im Audit-Log mit dem Konto, das abgehakt hat.
 - Ein abgehakter Bescheid bleibt deshalb unter Finanzamt in der Liste.
 
+Von Bescheiden mit gleicher Art, gleichem Zeitraum, gleicher Steuernummer und gleicher Bezeichnung steht nur der jüngste unter den Aufgaben und Fristen; im Zweifel legt Haben nichts zusammen.
+
 ??? info "Änderungsbescheide"
 
-    Ein Änderungsbescheid (§§ 164, 165, 172 ff. AO) tritt an die Stelle des Bescheids, den er ändert ([§ 124 Abs. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__124.html)); ergeht er, solange die Frist des alten läuft, kannst du ihn in vollem Umfang anfechten ([§ 351 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__351.html)). Deshalb steht von Bescheiden mit gleicher Art, gleichem Zeitraum, gleicher Steuernummer und gleicher Bezeichnung nur der jüngste unter den Aufgaben und Fristen; im Zweifel legt Haben nichts zusammen.
+    Ein Änderungsbescheid (§§ 164, 165, 172 ff. AO) tritt an die Stelle des Bescheids, den er ändert ([§ 124 Abs. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__124.html)); ergeht er, solange die Frist des alten läuft, kannst du ihn in vollem Umfang anfechten ([§ 351 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__351.html)).
 
 ## Vorauszahlungen herabsetzen
 
 Das Finanzamt setzt Einkommensteuer-Vorauszahlungen (fällig 10.3., 10.6., 10.9. und 10.12.) nach dem letzten Bescheid fest. Verdienst du in diesem Jahr weniger, kannst du die Herabsetzung beantragen (§ 37 Abs. 3 EStG). Haben schickt den Antrag über ELSTER.
 
-1. Unter **Art der Nachricht** „Herabsetzung der Vorauszahlungen“ wählen.
-2. **Ab welchem Quartal** er gilt wählen, vorbelegt mit dem Quartal des nächsten Fälligkeitstermins, oder die **nachträgliche Vorauszahlung**; dazu das **Jahr**: ELSTER nimmt das laufende, das nächste und die drei vorigen. Nach dem 10.12. ist das 1. Quartal des nächsten Jahres vorbelegt.
-3. Die bisherige Vorauszahlung je Quartal eintragen und die gewünschte prüfen.
+Nur im Einzelunternehmen: Eine GbR, GmbH oder UG zahlt keine Einkommensteuer-Vorauszahlungen; bei ihr fehlt diese Art unter **Art der Nachricht**, und Haben lehnt einen solchen Antrag ab. Eine Herabsetzung der Körperschaftsteuer-Vorauszahlungen schreibst du als [freie Nachricht](#freie-nachricht).
+
+1. Unter **Art der Nachricht** **Vorauszahlungen herabsetzen** wählen.
+2. Wählen, **ab welchem Quartal** der Antrag gilt (vorbelegt mit dem Quartal des nächsten Fälligkeitstermins), oder die **nachträgliche Vorauszahlung**; dazu das **Jahr**: ELSTER nimmt das laufende, das nächste und die drei vorigen. Nach dem 10.12. ist das 1. Quartal des nächsten Jahres vorbelegt.
+3. Die **bisherige Vorauszahlung je Quartal** eintragen und die gewünschte prüfen.
 4. Die **Begründung** durchsehen und senden.
 
 Haben füllt den Antrag mit den Zahlen aus deiner Buchhaltung und schätzt die Steuer des Jahres:
@@ -88,17 +91,15 @@ Haben füllt den Antrag mit den Zahlen aus deiner Buchhaltung und schätzt die S
 | Vorjahr | EÜR des Vorjahres |
 | Voraussichtliche Steuer | Einkommensteuer, Solidaritätszuschlag und Kirchensteuer aus der Hochrechnung, siehe [Steuerprognose](#steuerprognose) |
 | Gewünschte Vorauszahlung je Quartal | vorbelegt mit einem Viertel der voraussichtlichen Steuer, änderbar |
-| Bisherige Vorauszahlung je Quartal | trägst du ein |
 
 - Gewinn bis heute, Hochrechnung, Vorjahr und die Rechnung zur voraussichtlichen Steuer stehen zugeklappt unter **Schätzrechnung**; der Kopf nennt darunter die Vorauszahlung je Termin.
 - Felder für Beträge hat der Antrag nicht; der Brief mit den Zahlen oben geht als **Begründung** mit (bis 15.000 Zeichen) und folgt Quartal, Jahr und Zahlen, bis du ihn selbst änderst.
 - Die Zahlen sind die des laufenden Jahres, der Brief nennt es; wählst du ein anderes Jahr, weist das Feld darauf hin.
 - Die Antwort kommt als geänderter Vorauszahlungsbescheid, per Brief oder in dein ELSTER-Postfach.
 
-??? info "Keine Vorauszahlungen festgesetzt, GbR, GmbH und UG"
+??? info "Keine Vorauszahlungen festgesetzt"
 
-    - Hast du unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) angegeben, dass keine Einkommensteuer-Vorauszahlungen festgesetzt sind, steht unter dieser Art ein Hinweis: Ein Herabsetzungsantrag ist dann gegenstandslos, es sei denn, das Finanzamt hat inzwischen wieder etwas festgesetzt. Der Antrag bleibt trotzdem ausfüllbar, weil der Haken eine Angabe von dir ist und kein Bescheid.
-    - Nur im Einzelunternehmen: Eine GbR, GmbH oder UG zahlt keine Einkommensteuer-Vorauszahlungen; bei ihr fehlt diese Art unter **Art der Nachricht**, und Haben lehnt einen solchen Antrag ab. Eine Herabsetzung der Körperschaftsteuer-Vorauszahlungen schreibst du als [freie Nachricht](#freie-nachricht).
+    Hast du unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) angegeben, dass keine Einkommensteuer-Vorauszahlungen festgesetzt sind, steht unter dieser Art ein Hinweis: Ein Herabsetzungsantrag ist dann gegenstandslos, es sei denn, das Finanzamt hat inzwischen wieder etwas festgesetzt. Der Antrag bleibt trotzdem ausfüllbar, weil der Haken eine Angabe von dir ist und kein Bescheid.
 
 ### Steuerprognose
 
