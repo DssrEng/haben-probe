@@ -104,7 +104,7 @@ function KontaktFilter() {
   return (
     <FilterLeiste label="Kontakte filtern" zaehler={sort ? anzahl : `${anzahl}, nach Name ${richtungText(dir ?? "auf")}`}>
       <FilterSuche label="Kontakte durchsuchen" placeholder="Suchen: Name, Nummer, E-Mail, Telefon, Ort" value={query} onChange={setQuery} maxLength={100} />
-      <nav aria-label="Rolle" className="chip-row">
+      <nav aria-label="Rolle und Archivstatus" className="chip-row">
         {ROLE_FILTERS.map((f) => (
           <Link
             key={f.label}
@@ -118,17 +118,17 @@ function KontaktFilter() {
             {f.label}
           </Link>
         ))}
+        <Link
+          from="/kontakte/"
+          to="/kontakte"
+          activeOptions={{ explicitUndefined: true }}
+          search={(prev) => ({ ...prev, suche: query || undefined, archiv: archiv ? undefined : true })}
+          className={archiv ? "chip active" : "chip"}
+          aria-current={archiv ? "page" : undefined}
+        >
+          Archivierte zeigen
+        </Link>
       </nav>
-      <Link
-        from="/kontakte/"
-        to="/kontakte"
-        activeOptions={{ explicitUndefined: true }}
-        search={(prev) => ({ ...prev, suche: query || undefined, archiv: archiv ? undefined : true })}
-        className={archiv ? "chip active" : "chip"}
-        aria-current={archiv ? "page" : undefined}
-      >
-        Archivierte zeigen
-      </Link>
     </FilterLeiste>
   );
 }
