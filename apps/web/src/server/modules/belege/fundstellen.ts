@@ -1,6 +1,7 @@
 import { type Fundstellen, fundstellenSuchen, gesuchteWerte } from "../../../lib/fundstellen.ts";
 import { belegSeitenAngaben, belegSeitentext } from "./belegseiten.ts";
 import { getDocument } from "./documents.ts";
+import { lautBelegGelesen } from "./laut-beleg.ts";
 
 /** Fundstellen der Werte eines Belegs in seinem PDF (#2028), lib/fundstellen.ts */
 
@@ -34,7 +35,9 @@ export async function belegFundstellen(id: string): Promise<Fundstellen | null> 
       netto: fremd ? (p.originalNet ?? 0) : p.net,
       parentId: p.parentId,
     })),
-    saetze: amounts.map((a) => ({ taxRate: a.taxRate, tax: fremd ? a.originalTax : a.tax })),
+    // Bei § 13b und Erwerb rechnet Haben die Steuer selbst, auf dem Beleg steht sie nicht
+    saetze: doc.reverseCharge ? [] : amounts.map((a) => ({ taxRate: a.taxRate, tax: fremd ? a.originalTax : a.tax })),
+    gelesen: lautBelegGelesen(doc.extraction),
     gesamt: doc.statedGross ?? (fremd ? null : doc.gross),
   });
   return fundstellenSuchen(gesucht, seiten);

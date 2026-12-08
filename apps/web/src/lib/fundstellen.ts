@@ -1,4 +1,6 @@
+import { type BasisPoints, csvDecimal, formatDecimal, formatTaxRate } from "@haben/core";
 import type { PageText } from "@speicherstadt/pdf/text-layer";
+import { formatDate } from "./format.ts";
 
 /*
  * Fundstellen der Werte eines Belegs in seinem PDF (#2028): Wo steht die Rechnungsnummer, das Datum, der Betrag, den das
@@ -8,7 +10,7 @@ import type { PageText } from "@speicherstadt/pdf/text-layer";
  */
 
 /** Lage auf der Seite als Anteil von Breite und Höhe (0 bis 1), von oben links: So folgt sie Zoom und Drehung des Blatts */
-export interface Box {
+interface Box {
   x: number;
   y: number;
   breite: number;
@@ -63,13 +65,13 @@ const kompakt = (text: string): string =>
 const istZeichen = (zeichen: string | undefined): boolean => zeichen !== undefined && /[\p{L}\p{N}]/u.test(zeichen);
 
 /** Text wie Rechnungsnummer, Name oder Beschreibung: so, wie er im Feld steht */
-export const textSchreibweisen = (text: string): string[] => (kompakt(text).length >= MINDESTLAENGE ? [text] : []);
+const textSchreibweisen = (text: string): string[] => (kompakt(text).length >= MINDESTLAENGE ? [text] : []);
 
 const MONATE_DE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 const MONATE_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** Ein Datum (`2025-09-30`) in den Schreibweisen deutscher und englischer Rechnungen */
-export function datumSchreibweisen(iso: string): string[] {
+function datumSchreibweisen(iso: string): string[] {
   const [jahr, monat, tag] = iso.split("-");
   if (!jahr || !monat || !tag) return [];
   const t = String(Number(tag));
@@ -94,12 +96,10 @@ export function datumSchreibweisen(iso: string): string[] {
 }
 
 /** Ein Betrag in Cent, ohne Vorzeichen (ein Minus davor stört nicht): mit und ohne Tausenderpunkt, deutsch und englisch */
-export function betragSchreibweisen(cent: number): string[] {
-  const betrag = Math.abs(cent);
-  const ganz = String(Math.floor(betrag / 100));
-  const rest = String(betrag % 100).padStart(2, "0");
-  const gruppiert = (trenner: string) => ganz.replace(/\B(?=(\d{3})+(?!\d))/g, trenner);
-  return [...new Set([`${gruppiert(".")},${rest}`, `${ganz},${rest}`, `${gruppiert(",")}.${rest}`, `${ganz}.${rest}`])];
+function betragSchreibweisen(cent: number): string[] {
+  const deutsch = [formatDecimal(Math.abs(cent)), csvDecimal(Math.abs(cent))];
+  const englisch = deutsch.map((text) => text.replace(/[.,]/g, (z) => (z === "." ? "," : ".")));
+  return [...new Set([...deutsch, ...englisch])];
 }
 
 interface Treffer {
@@ -110,27 +110,42 @@ interface Treffer {
   bis: number;
 }
 
+/** Eine Zeile, einmal für alle Suchen aufbereitet: ihr Text ohne Leerraum, zu jedem Zeichen sein Wort, wo Wörter beginnen */
+interface Zeile {
+  text: string;
+  wortAn: number[];
+  anfang: Set<number>;
+}
+
+function zeileAus(woerter: readonly { text: string }[]): Zeile {
+  const zeile: Zeile = { text: "", wortAn: [], anfang: new Set() };
+  woerter.forEach((wort, i) => {
+    zeile.anfang.add(zeile.text.length);
+    const teil = kompakt(wort.text);
+    zeile.text += teil;
+    for (let k = 0; k < teil.length; k++) zeile.wortAn.push(i);
+  });
+  zeile.anfang.add(zeile.text.length);
+  return zeile;
+}
+
+const istZiffer = (zeichen: string | undefined): boolean => zeichen !== undefined && /\p{N}/u.test(zeichen);
+
+/** Geht die Zahl über die Grenze hinaus: Ziffer oder Trennzeichen mit Ziffer dahinter („1.190,00“ um „190,00“) */
+const zahlGehtWeiter = (zeichen: string | undefined, danach: string | undefined, randDerSuche: string | undefined) =>
+  istZiffer(randDerSuche) && (istZiffer(zeichen) || (zeichen !== undefined && /[.,']/.test(zeichen) && istZiffer(danach)));
+
 /**
  * Alle Stellen einer Schreibweise in einer Zeile. Ein Treffer beginnt und endet an einer Wortgrenze oder neben einem
  * Zeichen, das weder Buchstabe noch Ziffer ist: „1,28“ steht nicht in „11,28“, wohl aber in „€1,28“ und in „1 1,28“
- * (Menge 1, Betrag 1,28).
+ * (Menge 1, Betrag 1,28). Ein Betrag steht auch nicht im Rest einer größeren Zahl: „190,00“ nicht in „1.190,00“.
  */
-function inZeile(woerter: readonly string[], suche: string): { von: number; bis: number }[] {
-  let text = "";
-  const wortAn: number[] = [];
-  const anfang = new Set<number>();
-  woerter.forEach((wort, i) => {
-    anfang.add(text.length);
-    const teil = kompakt(wort);
-    text += teil;
-    for (let k = 0; k < teil.length; k++) wortAn.push(i);
-  });
-  anfang.add(text.length);
+function inZeile({ text, wortAn, anfang }: Zeile, suche: string): { von: number; bis: number }[] {
   const treffer: { von: number; bis: number }[] = [];
   for (let start = text.indexOf(suche); start !== -1; start = text.indexOf(suche, start + 1)) {
     const ende = start + suche.length;
-    const vorne = anfang.has(start) || !istZeichen(text[start - 1]) || !istZeichen(suche[0]);
-    const hinten = anfang.has(ende) || !istZeichen(text[ende]) || !istZeichen(suche.at(-1));
+    const vorne = anfang.has(start) || ((!istZeichen(text[start - 1]) || !istZeichen(suche[0])) && !zahlGehtWeiter(text[start - 1], text[start - 2], suche[0]));
+    const hinten = anfang.has(ende) || ((!istZeichen(text[ende]) || !istZeichen(suche.at(-1))) && !zahlGehtWeiter(text[ende], text[ende + 1], suche.at(-1)));
     if (vorne && hinten) treffer.push({ von: wortAn[start]!, bis: wortAn[ende - 1]! });
   }
   return treffer;
@@ -171,14 +186,15 @@ export function fundstellenSuchen(gesucht: readonly Gesucht[], seiten: readonly 
   const belegen = (t: Treffer) => {
     for (let w = t.von; w <= t.bis; w++) belegt.add(`${t.seite}:${t.zeile}:${w}`);
   };
+  // Jede Zeile einmal: Je Wert und Schreibweise neu aufbereitet, hielte ein langer Beleg den Server Sekunden auf
+  const zeilen = seiten.map((seite) => seite?.lines.map((zeile) => zeileAus(zeile.words)) ?? []);
   /** Freie Treffer in Lesereihenfolge (Seite, Zeile, Stelle in der Zeile), auf Wunsch nur in einer Seite */
   const finden = (suchen: string[], nurSeite?: number): Treffer[] =>
     seiten.flatMap((seite, s) =>
       !seite || (nurSeite !== undefined && s !== nurSeite)
         ? []
-        : seite.lines.flatMap((zeile, z) => {
-            const woerter = zeile.words.map((w) => w.text);
-            const inDieser = suchen.flatMap((suche) => inZeile(woerter, suche)).sort((a, b) => a.von - b.von);
+        : seite.lines.flatMap((_, z) => {
+            const inDieser = suchen.flatMap((suche) => inZeile(zeilen[s]![z]!, suche)).sort((a, b) => a.von - b.von);
             return inDieser.map((t) => ({ seite: s, zeile: z, ...t })).filter(frei);
           }),
     );
@@ -214,8 +230,13 @@ export function fundstellenSuchen(gesucht: readonly Gesucht[], seiten: readonly 
 
 /** Was vom Beleg gesucht wird, wie gespeichert; Beträge in Belegwährung */
 export interface BelegWerte {
-  /** Aus E-Rechnung oder KI ausgelesen: Dann ist ein Wert, der nicht im Text steht, einen Hinweis wert */
+  /** Aus E-Rechnung oder KI ausgelesen: Dann sind Nummer, Datum und USt-IdNr., die nicht im Text stehen, einen Hinweis wert */
   ausgelesen: boolean;
+  /**
+   * Steuer je Satz und Gesamt, wie die Auslesung sie gelesen hat (`lautBelegGelesen`): Nur ein gespeicherter Wert, der so
+   * gelesen wurde, ist einen Hinweis wert. Gerechnete (§ 13b, Kleinbetragsrechnung, Summe der Positionen) stehen oft nicht da
+   */
+  gelesen?: { gesamt: number | null; steuer: Record<number, number> } | null;
   supplierName: string;
   supplierUstId: string;
   invoiceNumber: string;
@@ -223,16 +244,17 @@ export interface BelegWerte {
   serviceFrom: string | null;
   serviceTo: string | null;
   dueDate: string | null;
-  /** In der Reihenfolge des Belegs; ein Privatanteil nennt in `parentId` den Platz (ab 1) seiner Position */
-  /** `betrag` brutto, `netto` ohne Steuer: Eine Zeile des Belegs druckt das eine oder das andere */
+  /**
+   * In der Reihenfolge des Belegs; ein Privatanteil nennt in `parentId` den Platz (ab 1) seiner Position.
+   * `betrag` brutto, `netto` ohne Steuer: Eine Zeile des Belegs druckt das eine oder das andere
+   */
   positionen: { description: string; betrag: number; netto?: number; parentId?: number | null }[];
   /** Steuer je Satz in Belegwährung */
-  saetze: { taxRate: number; tax: number | null }[];
+  saetze: { taxRate: BasisPoints; tax: number | null }[];
   gesamt: number | null;
 }
 
-const datumAnzeige = (iso: string) => iso.split("-").reverse().join(".");
-const betragAnzeige = (cent: number) => betragSchreibweisen(cent)[0]!;
+const betragAnzeige = (cent: number) => formatDecimal(Math.abs(cent));
 
 /**
  * Die gesuchten Werte in der Reihenfolge des Formulars. Eine Position wird an ihrer Beschreibung gesucht und mit ihrem
@@ -247,7 +269,7 @@ export function gesuchteWerte(beleg: BelegWerte): Gesucht[] {
     if (wert.trim()) werte.push({ feld, name, wert: wert.trim(), schreibweisen: textSchreibweisen(wert.trim()), hinweisOhne });
   };
   const datum = (feld: string, name: string, iso: string | null, hinweisOhne: boolean) => {
-    if (iso) werte.push({ feld, name, wert: datumAnzeige(iso), schreibweisen: datumSchreibweisen(iso), hinweisOhne });
+    if (iso) werte.push({ feld, name, wert: formatDate(iso), schreibweisen: datumSchreibweisen(iso), hinweisOhne });
   };
   text("supplierName", "Lieferant", beleg.supplierName, false);
   text("invoiceNumber", "Rechnungsnummer", beleg.invoiceNumber, hinweis);
@@ -274,14 +296,13 @@ export function gesuchteWerte(beleg: BelegWerte): Gesucht[] {
   });
   for (const satz of beleg.saetze) {
     if (!satz.tax) continue;
-    const rate = `${String(satz.taxRate / 100).replace(".", ",")} %`;
     werte.push({
       feld: `steuer-${satz.taxRate}`,
-      name: `USt ${rate}`,
+      name: `USt ${formatTaxRate(satz.taxRate)}`,
       wert: betragAnzeige(satz.tax),
       schreibweisen: betragSchreibweisen(satz.tax),
       letzter: true,
-      hinweisOhne: hinweis,
+      hinweisOhne: hinweis && beleg.gelesen?.steuer[satz.taxRate] === satz.tax,
     });
   }
   if (beleg.gesamt) {
@@ -291,7 +312,7 @@ export function gesuchteWerte(beleg: BelegWerte): Gesucht[] {
       wert: betragAnzeige(beleg.gesamt),
       schreibweisen: betragSchreibweisen(beleg.gesamt),
       letzter: true,
-      hinweisOhne: hinweis,
+      hinweisOhne: hinweis && beleg.gelesen?.gesamt === beleg.gesamt,
     });
   }
   return werte;

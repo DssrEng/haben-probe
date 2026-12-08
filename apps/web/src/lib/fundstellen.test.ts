@@ -125,6 +125,17 @@ describe("fundstellenSuchen", () => {
     expect(fundstellenSuchen(gesuchteWerte(beleg({ ausgelesen: false, invoiceNumber: "NL-2025-0918" })), [rechnung]).nichtGefunden).toEqual([]);
   });
 
+  it("meldet Steuer und Gesamt nur, wenn die Auslesung sie so gelesen hat; gerechnete stehen oft nicht auf dem Beleg", () => {
+    const werte: Partial<BelegWerte> = { saetze: [{ taxRate: 1900, tax: 777 }], gesamt: 9999 };
+    const gerechnet = fundstellenSuchen(gesuchteWerte(beleg({ ...werte, gelesen: { gesamt: 9998, steuer: { 1900: 776 } } })), [rechnung]);
+    expect(gerechnet.nichtGefunden).toEqual([]);
+    const gelesen = fundstellenSuchen(gesuchteWerte(beleg({ ...werte, gelesen: { gesamt: 9999, steuer: { 1900: 777 } } })), [rechnung]);
+    expect(gelesen.nichtGefunden.map((f) => [f.feld, f.wert])).toEqual([
+      ["steuer-1900", "7,77"],
+      ["gesamt", "99,99"],
+    ]);
+  });
+
   it("hat ohne Text (Scan) weder Fundstellen noch Hinweise, und sucht auch auf Seite 2", () => {
     const leer = seite([]);
     expect(fundstellenSuchen(gesuchteWerte(beleg({ invoiceNumber: "NL-2025-0917" })), [leer, null])).toEqual({ gefunden: [], nichtGefunden: [] });

@@ -17,9 +17,16 @@ Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öff
 
 ### Werte im Beleg finden
 
-Damit du die Felder nicht im Beleg suchen musst, umrahmt Haben im PDF jeden gespeicherten Wert, den es dort findet: Lieferant, Rechnungsnummer, Belegdatum, Leistung, Fällig am, USt-IdNr., die Positionen mit Beschreibung und Betrag, die Steuer je Satz und das Gesamt. Box und Feld tragen dieselbe Nummer. Zeigst du auf ein Feld, ist seine Box hervorgehoben; klickst du hinein, rollt sie dazu ins Bild; ein Klick auf die Nummer an der Box springt ins Feld, auch in **Weitere Angaben**. Am Handy und im vergrößerten Beleg stehen die Werte mit ihren Nummern unter dem Beleg. Das Auge in der Leiste blendet die Boxen aus und wieder ein.
+Haben umrahmt im PDF jeden gespeicherten Wert, den es dort findet: Lieferant, Rechnungsnummer, Belegdatum, Leistung, Fällig am, USt-IdNr., die Positionen mit Beschreibung und Betrag, die Steuer je Satz und das Gesamt. Box und Feld tragen dieselbe Nummer.
 
-Gesucht wird im Text des PDF, so wie der Wert im Feld steht, ein Datum auch als „30. September 2025“ oder „30.09.25“, ein Betrag mit und ohne Tausenderpunkt. Stehen Rechnungsnummer, Belegdatum, USt-IdNr., Steuer oder Gesamt aus der E-Rechnung oder der KI-Auslesung so nicht im Beleg, etwa eine falsch gelesene Nummer, steht am Feld ein „!“ in Warnfarbe; prüfe den Wert dann besonders. Bei den übrigen Feldern nicht: Der Name in den Kontakten weicht oft vom Briefkopf ab, und Positionen teilst du auch selbst auf. Nach dem Speichern sucht Haben neu. Ein Scan oder Foto hat keinen Text und bekommt keine Boxen, ebenso Seiten nach der zehnten.
+- Zeigst du auf ein Feld oder eine Nummer, hebt Haben beide hervor.
+- Klickst du in ein Feld, rollt seine Box ins Bild; ein Klick auf die Nummer an der Box springt ins Feld, auch in **Weitere Angaben**.
+- Am Handy und im vergrößerten Beleg stehen unter dem Beleg die gefundenen Werte als Knöpfe (ein Klick rollt zur Box) und die Einträge mit „!“ als Hinweiszeilen.
+- Das Auge in der Leiste blendet die Boxen aus und wieder ein.
+
+Gesucht wird im Text des PDF, so wie der Wert im Feld steht, ein Datum auch als „30. September 2025“ oder „30.09.25“, ein Betrag mit und ohne Tausenderpunkt. Nach dem Speichern sucht Haben neu. Scans, Fotos und Seiten nach der zehnten bekommen keine Boxen.
+
+Bei einem ausgelesenen Beleg (E-Rechnung oder KI) steht an Rechnungsnummer, Belegdatum, USt-IdNr. sowie an so ausgelesener Steuer oder Gesamt ein „!“ in Warnfarbe, wenn der Wert im Text fehlt, etwa nach einem Lesefehler; prüfe ihn dann besonders. Lieferant und Positionen bekommen kein „!“, weil der Kontaktname oft vom Briefkopf abweicht und du Positionen auch selbst aufteilst.
 
 ## So gehst du vor
 

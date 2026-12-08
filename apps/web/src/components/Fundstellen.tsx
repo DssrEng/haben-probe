@@ -1,6 +1,5 @@
 import { createContext, type FocusEvent, type PointerEvent, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import type { Fundstelle, Fundstellen as FundstellenDaten } from "../lib/fundstellen.ts";
-import { getBelegFundstellen } from "../server/functions/belegseiten.ts";
 import { Icon } from "./Icon.tsx";
 
 /*
@@ -26,10 +25,25 @@ interface FundstellenStand {
 
 const Kontext = createContext<FundstellenStand | null>(null);
 
-export const useFundstellen = () => useContext(Kontext);
+const useFundstellen = () => useContext(Kontext);
 
-/** `stand`: wechselt mit jedem Speichern und Auslesen, dann sucht der Server neu */
-export function FundstellenAnbieter({ belegId, pdf, stand, children }: { belegId: string; pdf: boolean; stand: string; children: ReactNode }) {
+/**
+ * `stand`: wechselt mit jedem Speichern und Auslesen, dann sucht der Server neu. `laden` ruft die Serverfunktion; die Seite
+ * gibt sie mit, damit Felder mit `FundMarke` keinen Servercode mitbringen
+ */
+export function FundstellenAnbieter({
+  belegId,
+  pdf,
+  stand,
+  laden,
+  children,
+}: {
+  belegId: string;
+  pdf: boolean;
+  stand: string;
+  laden: (belegId: string) => Promise<FundstellenDaten | null>;
+  children: ReactNode;
+}) {
   const [daten, setDaten] = useState<FundstellenDaten | null>(null);
   const [gezeigt, zeigen] = useState<number | null>(null);
   const [gewaehlt, waehlen] = useState<number | null>(null);
@@ -38,7 +52,7 @@ export function FundstellenAnbieter({ belegId, pdf, stand, children }: { belegId
   useEffect(() => {
     if (!pdf) return;
     let gilt = true;
-    getBelegFundstellen({ data: belegId }).then(
+    laden(belegId).then(
       (neu) => gilt && setDaten(neu),
       // Ohne Fundstellen bleibt der Beleg, wie er war
       () => gilt && setDaten(null),
@@ -46,7 +60,7 @@ export function FundstellenAnbieter({ belegId, pdf, stand, children }: { belegId
     return () => {
       gilt = false;
     };
-  }, [belegId, pdf, stand]);
+  }, [belegId, pdf, stand, laden]);
   const wert = useMemo(
     () =>
       daten ? { daten, nachFeld: new Map(daten.gefunden.map((f) => [f.feld, f])), aktiv: gezeigt ?? gewaehlt, zeigen, waehlen, sichtbar, setSichtbar } : null,
@@ -165,7 +179,8 @@ export function FundMarke({ feld }: { feld: string }) {
   if (!stand.daten.nichtGefunden.some((f) => f.feld === feld)) return null;
   return (
     <span className="fund-marke fund-hinweis" title="So nicht im Beleg gefunden">
-      !<span className="visually-hidden">, so nicht im Beleg gefunden</span>
+      <span aria-hidden="true">!</span>
+      <span className="visually-hidden">so nicht im Beleg gefunden</span>
     </span>
   );
 }
