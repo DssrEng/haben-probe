@@ -14,6 +14,15 @@ export function steuerSaetze(f: DocumentFormState): number[] {
   return [...(f.saetze ?? []).map((s) => s.taxRate), ...saetzeOhnePosition(f, false)];
 }
 
+/**
+ * Das Ziel, das gilt: das gewählte, solange das Formular ein Feld dafür hat. Verschwindet der Satz (etwa bei § 13b oder
+ * einer gelöschten Position), gilt die Rechnungsnummer; käme der Satz zurück, bliebe es dabei.
+ */
+export function gewaehltesZiel(gewaehlt: WortZiel, saetze: readonly number[]): WortZiel {
+  if (!gewaehlt.startsWith("satz:")) return gewaehlt;
+  return saetze.includes(Number(gewaehlt.slice("satz:".length))) ? gewaehlt : "nummer";
+}
+
 /** Der Text, den das Wort in das Feld setzt; null, wenn das Wort dafür nicht passt */
 export function wortAlsWert(ziel: WortZiel, wort: string): string | null {
   const text = wort.trim();

@@ -5,7 +5,7 @@ import { Field } from "../../../components/Field.tsx";
 import { Select } from "../../../components/Select.tsx";
 import type { BelegFormApi } from "./-beleg-aktionen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
-import type { WortZiel } from "./-beleg-wort.ts";
+import { gewaehltesZiel, type WortZiel } from "./-beleg-wort.ts";
 
 /**
  * Die Vorschau eines offenen PDF-Belegs: Ein angeklicktes Wort wandert in das Feld, das unter der Vorschau gewählt ist (#2289).
@@ -22,9 +22,8 @@ export function BelegWortVorschau({ beleg, saetze, api }: { beleg: Detail["docum
     { value: "gesamt", label: "Gesamt laut Beleg" },
     ...saetze.map((satz) => ({ value: `satz:${satz}`, label: `Umsatzsteuer ${formatTaxRate(satz)} laut Beleg` })),
   ];
-  // Verschwindet der gewählte Satz (etwa durch § 13b oder eine gelöschte Position), gilt die Rechnungsnummer, dauerhaft:
-  // Käme der Satz zurück, bliebe es bei der Rechnungsnummer
-  const ziel: WortZiel = optionen.some((o) => o.value === gewaehlt) ? gewaehlt : "nummer";
+  // Verschwindet der gewählte Satz, gilt die Rechnungsnummer, dauerhaft; der Effekt übernimmt den Rückfall
+  const ziel = gewaehltesZiel(gewaehlt, saetze);
   useEffect(() => {
     if (ziel !== gewaehlt) setZiel(ziel);
   }, [ziel, gewaehlt]);

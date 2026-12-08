@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { eintragenWort, wortAlsWert } from "./-beleg-wort.ts";
+import { eintragenWort, gewaehltesZiel, wortAlsWert } from "./-beleg-wort.ts";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
+
+describe("gewaehltesZiel", () => {
+  it("behält ein festes Ziel und einen Satz, den das Formular hat", () => {
+    expect(gewaehltesZiel("datum", [])).toBe("datum");
+    expect(gewaehltesZiel("satz:1900", [1900])).toBe("satz:1900");
+  });
+
+  it("fällt auf die Rechnungsnummer zurück, wenn der Satz verschwindet (§ 13b, gelöschte Position)", () => {
+    expect(gewaehltesZiel("satz:1900", [])).toBe("nummer");
+    expect(gewaehltesZiel("satz:1900", [700])).toBe("nummer");
+  });
+});
 
 describe("Angeklicktes Wort der Vorschau (#2289)", () => {
   it("ein Datum wird ein ISO-Datum; ein Wort, das kein Kalendertag ist, passt nicht", () => {
