@@ -228,18 +228,19 @@ test("Auswahl Umsatzsteuer: Gruppen, ein Satz je Behandlung, Ausgeschlossenes ge
   // Ein gesperrter Eintrag lässt sich ansehen, aber nicht wählen
   await oldOption.click({ force: true });
   await expect(optionList).toBeVisible();
-  await expect(field).toHaveText(igLabel);
+  await expect(field).toHaveText(TAX_TREATMENTS.ig_lieferung.kurz);
 
   // Esc schließt ohne Übernahme, der Fokus bleibt am Knopf
   await field.press("End");
   await expect(await active()).toHaveAccessibleName(TAX_TREATMENTS.ausfuhr.label);
   await field.press("Escape");
   await expect(optionList).toHaveCount(0);
-  await expect(field).toHaveText(igLabel);
+  await expect(field).toHaveText(TAX_TREATMENTS.ig_lieferung.kurz);
   await expect(field).toBeFocused();
 
-  // Ein Buchstabe öffnet beim passenden Eintrag, Enter übernimmt
+  // Buchstaben öffnen beim passenden Eintrag, Enter übernimmt
   await field.press("s");
+  await field.press("t");
   await expect(await active()).toHaveAccessibleName(TAX_TREATMENTS.steuerfrei.label);
   await field.press("Enter");
   await expect(field).toHaveText(TAX_TREATMENTS.steuerfrei.kurz);
