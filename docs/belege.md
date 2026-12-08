@@ -181,6 +181,8 @@ Gesendet werden die Datei, eine feste Anweisung und die Liste der Ausgabenkatego
 
 Die KI liefert die Belegfelder, die Zeilen und einen IBAN-Vorschlag. Die IBAN steht nur als Vorschlag am Lieferanten (siehe [So gehst du vor](#so-gehst-du-vor)) und geht nie in eine Überweisung. Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkeiten als Hinweis an den Beleg, dazu den Hinweis der KI zu unklaren Stellen. Hat Haben einen Betrag auf Cent gerundet, ist er gerechnet und nicht abgelesen: Prüfe ihn am Beleg.
 
+**Steuer je Satz:** Passt die ausgewiesene Steuer nicht zu Netto × Satz — mehr als einen Cent daneben —, steht am Beleg ein Hinweis. Meist steckt dann ein Betrag mit einem anderen Satz in der Zeile, etwa eine Position ohne Umsatzsteuer, die dem Satz der Hauptleistung zugeschlagen wurde. Erfasse sie als eigene Zeile zu 0 % und prüfe den Steuersatz; Speichern und Buchen bleiben trotz des Hinweises möglich.
+
 Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
 
 Die KI bucht nie selbst. Jeder ausgelesene Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst. **Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt.

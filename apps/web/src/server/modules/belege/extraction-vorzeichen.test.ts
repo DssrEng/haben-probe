@@ -309,4 +309,43 @@ describe("Vorzeichen je Betragszeile (#2485)", () => {
     expect(summe(fields, "tax")).toBe(-638);
     expect(fields.warnings).toEqual(["Vorzeichen der Zeilen fehlt: alle Beträge wurden nach dem Beleg gerichtet"]);
   });
+
+  /*
+   * #2790: Eine Position ohne ausgewiesene Umsatzsteuer gehört als eigener Satz 0 % auf den Beleg. Der Saldier-Satz der
+   * Anweisung war für eine Leistung und eine Gutschrift desselben Satzes gedacht, nahm den Fall ohne Steuer aber nicht aus:
+   * Stand die Gutschrift zwischen den Zeilen einer Leistung mit Steuer, wurde sie mit diesem Satz saldiert und hatte danach
+   * keine eigene Zeile mehr. Die Summe traf den Beleg zwar genau (Fall 2 aus #2485), aber der Betrag lag auf einem
+   * 19-%-Aufwandskonto, und die Steuer passte nicht mehr zum Netto.
+   */
+  describe("Position ohne Umsatzsteuer bleibt eine eigene Zeile (#2790)", () => {
+    it("nimmt sie im Saldier-Satz der Anweisung aus", () => {
+      expect(EXTRACTION_INSTRUCTIONS).toContain(
+        "Stehen in einem Satz eine Leistung und eine Gutschrift mit demselben Steuersatz, trage sie hier als eine Zeile mit dem saldierten Betrag ein",
+      );
+      expect(EXTRACTION_INSTRUCTIONS).toContain("eine Position ohne ausgewiesene Umsatzsteuer gehört nicht dazu, führe sie als eigene Zeile zu 0 % auf");
+      // Auch die Betragszeilen nennen die Ausnahme, nicht nur die Gutschrift: Beispiel B hat eine positive Position ohne Steuer
+      expect(EXTRACTION_INSTRUCTIONS).toContain("eine Position ohne ausgewiesene Umsatzsteuer (Gutschrift, Leistung Dritter) neben Zeilen mit Steuer");
+    });
+
+    it("liefert Beispiel A mit drei Zeilen, die Gutschrift ungekürzt zu 0 %", () => {
+      const fields = toFields(beispielA);
+      expect(fields.positionen?.map((p) => [p.description, p.taxRate, p.net])).toEqual([
+        ["Grundpreise", 1900, 5_038],
+        ["Verbindungspreise", 1900, 101],
+        // Nicht saldiert: die Gutschrift trägt ihren vollen Betrag, die 19-%-Zeilen bleiben bei 51,39 €
+        ["Gutschriften", 0, -24_000],
+      ]);
+      // Keine Gegenprobe greift: die Zeilen je Satz treffen die Beträge des Belegs
+      expect(fields.warnings.filter((w) => w.startsWith("Belegzeile"))).toEqual([]);
+    });
+
+    it("liefert Beispiel B mit zwei Zeilen, die Leistung Dritter zu 0 %", () => {
+      const fields = toFields(beispielB);
+      expect(fields.positionen?.map((p) => [p.taxRate, p.net])).toEqual([
+        [1900, 3_357],
+        [0, 2_000],
+      ]);
+      expect(fields.amounts.find((a) => a.taxRate === 0)).toEqual({ taxRate: 0, net: 2_000, tax: 0 });
+    });
+  });
 });
