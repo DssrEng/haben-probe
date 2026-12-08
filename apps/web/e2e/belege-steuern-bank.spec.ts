@@ -1402,6 +1402,34 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect(page.locator(".tx-row", { hasText: "Miete Büro Oktober" })).toContainText("\u22121.190,00 €");
 });
 
+test("ING Business für DATEV: Zuordnung vorbelegt, Zeilen der Datei im Dialog, Zweck aus den Feldern 1 bis 14 (#2442)", async () => {
+  const datei = readFileSync(new URL("../../../packages/import/test-fixtures/ing-business/datev.csv", import.meta.url));
+  await go("/bank");
+  await page.locator('input[type=file][aria-label="Kontoauszugsdateien"]').setInputFiles([{ name: "datev.csv", mimeType: "text/csv", buffer: datei }]);
+  await page.getByRole("button", { name: "Spalten zuordnen" }).click({ timeout: 30_000 });
+  const dialog = page.getByRole("dialog", { name: "Spalten zuordnen" });
+  // Vorbelegt aus der Vorlage für diese Kopfzeile
+  await expect(dialog.getByLabel("Betrag", { exact: true }).locator("option:checked")).toHaveText("Umsatz – -67,16");
+  await expect(dialog.getByLabel("Name der Gegenseite", { exact: true }).locator("option:checked")).toHaveText(/^Auftraggebername 1/);
+  await expect(dialog.getByLabel("Verwendungszweck", { exact: true }).locator("option:checked")).toHaveText(/^Verwendungszweck 1/);
+  await expect(dialog.getByText("Verwendungszweck aus weiteren Spalten · 13")).toBeVisible();
+  // Die Zeilen der Datei: Spaltenname, darunter das Feld, und der Rohwert
+  const tabelle = dialog.getByRole("table", { name: /Datei ab der Kopfzeile \(Zeile 1\)/ });
+  await expect(tabelle.getByRole("columnheader", { name: "Umsatz Betrag" })).toBeVisible();
+  await expect(tabelle.getByRole("columnheader", { name: "Verwendungszweck 5 Verwendungszweck, Teil 5" })).toBeVisible();
+  await expect(tabelle.getByRole("row", { name: /^2 / })).toContainText("-67,16");
+  await expect(dialog.getByRole("status")).toContainText("1 Umsatz.");
+  await expect(dialog.getByRole("listitem").first()).toContainText(
+    "Max Mustermann · NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzb urg DEEUR 67,16 ARN 74830726331314317112916",
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await dialog.getByLabel("Konto", { exact: true }).selectOption({ label: "Konto ohne Format" });
+  await dialog.getByRole("button", { name: "1 Umsatz importieren" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(/^datev\.csv: 1 .* für Konto ohne Format\. Spaltenzuordnung für Konto ohne Format gespeichert\.$/)).toBeVisible();
+});
+
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
   await ohneAxeVerstoesse(page, ["/anlagen", "/darlehen", "/bank", "/ueberweisungen", ibanBeleg]);
 });

@@ -28,7 +28,20 @@ export function bankMappingProblem(mapping: BankCsvMapping): string | null {
   if (!set("bookingDate")) return "Ordne den Buchungstag einer Spalte zu.";
   if (set("amount") && (set("debit") || set("credit"))) return "Ordne entweder den Betrag oder Soll und Haben zu, nicht beides.";
   if (!set("amount") && !(set("debit") && set("credit"))) return "Ordne den Betrag zu oder Soll und Haben.";
-  return mappingProblem(columns, header, BANK_CSV_FIELDS);
+  return mappingProblem(columns, header, BANK_CSV_FIELDS) ?? extraPurposeProblem(mapping);
+}
+
+/** Weitere Zweck-Spalten: vorhanden, jede nur einmal und keinem Feld zugeordnet */
+function extraPurposeProblem({ columns, header, extraPurposeColumns = [] }: BankCsvMapping): string | null {
+  const seen = new Set<number>();
+  for (const index of extraPurposeColumns) {
+    if (!Number.isInteger(index) || index < 0 || index >= header.length) return "Weiterer Verwendungszweck: Spalte gibt es nicht";
+    if (seen.has(index)) return `Die Spalte „${header[index]}“ ist zweimal als Verwendungszweck zugeordnet`;
+    seen.add(index);
+    const field = BANK_CSV_FIELDS.find((f) => columns[f.key] === index);
+    if (field) return `Die Spalte „${header[index]}“ ist ${field.label} und Verwendungszweck zugeordnet`;
+  }
+  return null;
 }
 
 function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
@@ -37,10 +50,8 @@ function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
   if (row.cells.slice(width).some((cell) => cell.trim() !== "")) {
     errors.push(`Die Zeile hat mehr Werte als die Kopfzeile Spalten; steht ein Trennzeichen ohne Anführungszeichen in einem Feld?`);
   }
-  const raw = (key: BankCsvField) => {
-    const index = mapping.columns[key];
-    return index === null || index === undefined ? "" : (row.cells[index] ?? "").trim();
-  };
+  const cell = (index: number | null | undefined) => (index === null || index === undefined ? "" : (row.cells[index] ?? "").trim());
+  const raw = (key: BankCsvField) => cell(mapping.columns[key]);
   const amountOf = (key: BankCsvField, label: string): Cents | null => {
     const value = raw(key);
     if (value === "") return null;
@@ -82,10 +93,11 @@ function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
       valueDate: valueDate ?? undefined,
       amount,
       currency,
-      counterpartyName: normalizeText(raw("counterpartyName")),
+      counterpartyName: normalizeText(amount < 0 && raw("counterpartyNameDebit") !== "" ? raw("counterpartyNameDebit") : raw("counterpartyName")),
       // Manche Banken schreiben die Kontonummer in die Spalte; nur eine gültige IBAN zählt
       counterpartyIban: counterpartyIbanOf(raw("counterpartyIban")),
-      purpose: normalizeText(raw("purpose")),
+      // Banken zerteilen den Zweck auf Felder fester Breite; Leerzeichen dazwischen, auch mitten im Wort (#2442)
+      purpose: normalizeText([raw("purpose"), ...(mapping.extraPurposeColumns ?? []).map(cell)].join(" ")),
       type: optional(normalizeText(raw("type"))),
       bankReference: optionalReference(raw("bankReference")),
     },

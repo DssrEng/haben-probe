@@ -43,6 +43,13 @@ export const BANK_CSV_FIELDS = [
       "Partner Name",
     ],
   },
+  {
+    // Manche Banken schreiben in jede Zeile beide Seiten, etwa ING Business für sevDesk/Lexware (#2442)
+    key: "counterpartyNameDebit",
+    label: "Name der Gegenseite bei Ausgängen",
+    hint: "Nur wenn die Bank sie bei Ausgängen in eine andere Spalte schreibt",
+    aliases: [],
+  },
   { key: "counterpartyIban", label: "IBAN der Gegenseite", aliases: ["IBAN", "Gegen-IBAN", "IBAN Gegenkonto", "Kontonummer/IBAN", "IBAN Auftraggeber"] },
   { key: "purpose", label: "Verwendungszweck", aliases: ["Verwendungszweck", "Zweck", "Beschreibung", "Purpose"] },
   {
@@ -67,6 +74,11 @@ export interface BankCsvMapping {
   header: string[];
   columns: ColumnMapping;
   amountFormat: AmountFormat;
+  /**
+   * Weitere Spalten für den Verwendungszweck, in dieser Reihenfolge hinter `purpose` (#2442). Fehlt in Zuordnungen,
+   * die vorher gespeichert wurden; fehlend gilt wie leer.
+   */
+  extraPurposeColumns?: number[];
 }
 
 /** Felder, aus denen der Dubletten-Hash entsteht (dedup.ts), dazu das Zahlenformat, das den Betrag liest */
@@ -77,8 +89,18 @@ const HASH_FIELDS: readonly BankCsvField[] = ["bookingDate", "amount", "debit", 
  * schon importierte Umsätze derselben Datei nicht mehr als Dubletten.
  */
 export function changesDuplicateDetection(stored: BankCsvMapping, next: BankCsvMapping): boolean {
-  return stored.amountFormat !== next.amountFormat || HASH_FIELDS.some((key) => (stored.columns[key] ?? null) !== (next.columns[key] ?? null));
+  return (
+    stored.amountFormat !== next.amountFormat ||
+    HASH_FIELDS.some((key) => (stored.columns[key] ?? null) !== (next.columns[key] ?? null)) ||
+    !sameExtraPurpose(stored, next)
+  );
 }
+
+const sameExtraPurpose = (a: BankCsvMapping, b: BankCsvMapping) => {
+  const left = a.extraPurposeColumns ?? [];
+  const right = b.extraPurposeColumns ?? [];
+  return left.length === right.length && left.every((index, i) => index === right[i]);
+};
 
 /** Dieselbe Zuordnung, gleich in welcher Reihenfolge die Schlüssel stehen (Postgres ordnet jsonb um) */
 export function sameMapping(a: BankCsvMapping, b: BankCsvMapping): boolean {
@@ -86,6 +108,7 @@ export function sameMapping(a: BankCsvMapping, b: BankCsvMapping): boolean {
     a.amountFormat === b.amountFormat &&
     a.header.length === b.header.length &&
     a.header.every((name, i) => name === b.header[i]) &&
-    BANK_CSV_FIELDS.every((f) => (a.columns[f.key] ?? null) === (b.columns[f.key] ?? null))
+    BANK_CSV_FIELDS.every((f) => (a.columns[f.key] ?? null) === (b.columns[f.key] ?? null)) &&
+    sameExtraPurpose(a, b)
   );
 }
