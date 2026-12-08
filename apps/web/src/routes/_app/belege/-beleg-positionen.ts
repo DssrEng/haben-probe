@@ -318,15 +318,18 @@ export function gesamtLautBeleg(text: string): Cents | null | undefined {
 }
 
 /**
- * Der Privatanteil-Satz zu einer Unterzeile (#2623): der eingetippte Satz, sonst der Satz, den die Beträge genau ergeben
- * (privatanteilInProzent, die Umkehrung der Buchung). null, wenn keiner genau passt; dann rechnet ihn das Öffnen aus den
- * Beträgen nach. In Fremdwährung zählt nur das Netto.
+ * Der Privatanteil-Satz zu einer Unterzeile (#2623): der Satz, der im Feld steht, sonst der Satz, den die Beträge genau
+ * ergeben (privatanteilInProzent, die Umkehrung der Buchung). null, wenn keiner genau passt; dann rechnet ihn das Öffnen aus
+ * den Beträgen nach. In Fremdwährung zählt nur das Netto.
+ *
+ * Steht ein Satz im Feld — eingetippt oder aus `private_rate` geladen —, gilt er, denn die Beträge sind aus ihm gerechnet.
+ * Ihn durch die Rückrechnung zu ersetzen, ließe den Satz beim bloßen Speichern wandern: 81,63 % und 81,62 % ergeben
+ * dieselben Beträge, und die Rückrechnung findet den Nachbarn. Leer ist das Feld nur bei Betragseingabe (oder wenn
+ * niemand einen Satz gesetzt hat); dann rechnet Haben ihn wie bisher zurück.
  */
 function satzDerEntnahme(position: PositionState, anteil: PositionState, privat: NettoSteuer, basis: Basis, fremd: boolean): BasisPoints | null {
-  if (anteil.privatBetrag === null && !anteil.fest) {
-    const prozent = privatSatz(anteil.prozent);
-    return prozent === null ? null : roundHalfAwayFromZero(prozent * 100);
-  }
+  const ausFeld = privatSatz(anteil.prozent);
+  if (ausFeld !== null) return roundHalfAwayFromZero(ausFeld * 100);
   const gesamt = nettoSteuer(position, basis);
   const prozent = gesamt ? privatanteilInProzent(gesamt, privat, fremd) : null;
   return prozent === null || prozent <= 0 ? null : roundHalfAwayFromZero(prozent * 100);

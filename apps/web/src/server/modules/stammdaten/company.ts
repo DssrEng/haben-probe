@@ -27,12 +27,17 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 
-/** Anteil in Prozent mit höchstens zwei Nachkommastellen (#2623): Haben rundet nicht, es nimmt zwei Stellen an */
+/**
+ * Anteil in Prozent mit höchstens zwei Nachkommastellen (#2623): Haben nimmt zwei Stellen an und rundet nicht selbst — die
+ * Zusage aus docs/einrichtung.md gilt auch für die API. 81,639 wird abgelehnt, nicht zu 81,64.
+ */
 const prozentZweiStellen = z
   .number()
   .min(0)
   .max(100)
-  .transform((wert) => Math.round(wert * 100) / 100);
+  .refine((wert) => Math.abs(wert * 100 - Math.round(wert * 100)) < 1e-6, {
+    message: "Höchstens zwei Nachkommastellen; Haben rundet eine Vorgabe nicht selbst.",
+  });
 
 export const companySchema = z
   .object({

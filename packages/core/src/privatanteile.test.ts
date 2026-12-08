@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bruttoAnteile } from "./beleg-anteile.ts";
 import { anteilRoh, privatSatz, privatanteilInProzent } from "./privatanteile.ts";
 
 // Rückrechnung des Privatanteils (#2274, aus #2275, #2623); die Regel des Abspaltens steht in bruttoAnteile (#2303)
@@ -13,6 +14,15 @@ describe("privatanteilInProzent (#2274)", () => {
     expect(privatanteilInProzent({ net: 2_940, tax: 559 }, { net: 1_176, tax: 223 })).toBe(39.98);
     // 0,5 % von 40,20 € sind 0,20 € privat: 0,17 € Netto und 0,03 € Steuer
     expect(privatanteilInProzent({ net: 3_378, tax: 642 }, { net: 17, tax: 3 })).toBe(0.5);
+  });
+
+  it("bei betragsgleichen Sätzen gewinnt die einfachere Stufe: 82 % vor 81,63 % (#2623)", () => {
+    // 1,00 € netto zu 0 % mit 0,82 € privat: Beide Sätze ergeben dieselben Beträge, die ganze Stufe läuft zuerst
+    const gesamt = { net: 100, tax: 0 };
+    expect(bruttoAnteile(gesamt, 82).private).toEqual({ net: 82, tax: 0 });
+    expect(bruttoAnteile(gesamt, 81.63).private).toEqual({ net: 82, tax: 0 });
+    // Also nennt die Rückrechnung 82, den Satz der einfacheren Stufe — so steht es im ADR (Zeile 19)
+    expect(privatanteilInProzent(gesamt, { net: 82, tax: 0 })).toBe(82);
   });
 
   it("keine Entnahme ist 0, eine ganz private Position und 0 brutto haben keinen Wert", () => {
