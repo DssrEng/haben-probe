@@ -1,8 +1,8 @@
 ---
 title: "Alle Funktionen der Open-Source-Buchhaltung im Überblick"
 description: >-
-  Die Bereiche der Doku von Haben: Installation, Einrichten, Umzug, Verkauf, Ausgaben, Bank, Steuern,
-  Auswertungen, Lohn, Rechtsformen, Buchhaltung und GoBD, Schnittstellen, Betrieb, Projekt und Entwicklung.
+  Die Bereiche der Doku von Haben, von Installation und Umzug über Verkauf, Ausgaben, Bank und Steuern
+  bis Betrieb und Entwicklung.
 ---
 
 # Dokumentation

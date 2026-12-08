@@ -54,7 +54,7 @@ nav:
           - Coolify: coolify.md
           - Plesk: plesk.md
           - Kubernetes: kubernetes.md
-      - Einstellen:
+      - Server einstellen:
           - Konfiguration: installation-konfiguration.md
           - Anbindungen: installation-anbindungen.md
           - Single Sign-on: installation-sso.md
@@ -88,10 +88,10 @@ nav:
           - Zahlung und Mahnung: rechnungen-zahlung.md
           - Stornieren und korrigieren: rechnungen-korrigieren.md
           - Artikel und Textbausteine: rechnungen-texte.md
-          - Eigene Belegvorlagen: belegvorlagen.md
       - Angebote: angebote.md
       - Kontakte: kontakte.md
       - Zeiteinträge: leistungen.md
+      - Eigene Belegvorlagen: belegvorlagen.md
   - Ausgaben:
       - Belege:
           - Erfassen und buchen: belege.md
@@ -127,13 +127,14 @@ nav:
       - Liquiditätsvorschau: liquiditaet.md
   - Lohn:
       - Lohn und Gehalt: lohn.md
+      - Plan und offene Punkte: lohn-plan.md
   - Rechtsformen:
       - "GbR: Feststellung und Kapitalkonten": gbr-kapitalkonten.md
       - GmbH und UG:
           - Ablauf eines Jahres: gmbh.md
           - Abschluss: gmbh-abschluss.md
   - Buchhaltung und GoBD:
-      - Grundsätze: buchhaltung.md
+      - Buchungslogik: buchhaltung.md
       - Buchungssätze: buchhaltung-buchungssaetze.md
       - Verfahrensdokumentation: verfahrensdokumentation.md
   - Schnittstellen:
@@ -150,9 +151,8 @@ nav:
       - Releases: releases.md
       - Mitwirken: mitwirken.md
       - Agentic Engineering: agentic-engineering.md
-      - Plan für den Lohn: lohn-plan.md
   - Entwicklung:
-      - Bauen und testen: entwicklung.md
+      - Umgebung und Regeln: entwicklung.md
       - Architektur:
           - Überblick: architektur.md
           - Datenmodell: architektur-datenmodell.md
