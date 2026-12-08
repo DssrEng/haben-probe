@@ -200,14 +200,19 @@ export async function invoicePaymentDates(
   const rechnungen = new Map(
     (
       await q
-        .select({ id: schema.invoices.id, issueDate: schema.invoices.issueDate, dueDate: schema.invoices.dueDate })
+        .select({
+          id: schema.invoices.id,
+          issueDate: schema.invoices.issueDate,
+          dueDate: schema.invoices.dueDate,
+          replacesId: schema.invoices.replacesInvoiceId,
+        })
         .from(schema.invoices)
         .where(inArray(schema.invoices.id, [...new Set([...groups.values()].flat())]))
     ).map((r) => [r.id, r] as const),
   );
   return new Map(
     [...groups].map(([id, group]) => {
-      const ursprung = group.flatMap((ziel) => rechnungen.get(ziel) ?? []).sort((a, b) => a.issueDate.localeCompare(b.issueDate))[0]!;
+      const ursprung = group.flatMap((ziel) => rechnungen.get(ziel) ?? []).find((r) => !r.replacesId || !group.includes(r.replacesId))!;
       return [id, { zahlungen: group.flatMap((ziel) => jeZiel.get(ziel) ?? []), issueDate: ursprung.issueDate, dueDate: ursprung.dueDate }];
     }),
   );
