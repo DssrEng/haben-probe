@@ -96,7 +96,6 @@ export * from "./dauerbeleg.ts";
 export * from "./base-rate.ts";
 export * from "./dunning.ts";
 export * from "./mail-templates.ts";
-export * from "./income-tax.ts";
 export * from "./vorsteuerabzug.ts";
 export * from "./lohnsteuer/index.ts";
 export * from "./sozialversicherung/index.ts";
