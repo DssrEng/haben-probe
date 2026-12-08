@@ -51,18 +51,17 @@ export function LeistungsFilter({
             ["abgerechnet", "Abgerechnet"],
             ["nicht-abrechenbar", "Nicht abrechenbar"],
           ] as const
-        ).map(([stand, label]) => (
-          <button
-            type="button"
-            key={label}
-            disabled={standFest}
-            aria-pressed={search.stand === stand}
-            className={search.stand === stand ? "chip active" : "chip"}
-            onClick={() => filter({ stand })}
-          >
-            {label}
-          </button>
-        ))}
+        ).map(([stand, label]) =>
+          standFest ? (
+            <button type="button" key={label} disabled aria-pressed={search.stand === stand} className={search.stand === stand ? "chip active" : "chip"}>
+              {label}
+            </button>
+          ) : (
+            <Link key={label} to="/leistungen" search={{ ...search, stand }} activeOptions={{ exact: true }} className="chip" resetScroll={false}>
+              {label}
+            </Link>
+          ),
+        )}
       </div>
       <Field label="Kunde" hideLabel>
         {(control) => (
