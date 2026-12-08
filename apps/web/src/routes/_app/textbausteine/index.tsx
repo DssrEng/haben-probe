@@ -153,6 +153,25 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
   );
 }
 
+function Archivwahl({ showArchived, query }: { showArchived: boolean; query: string }) {
+  return (
+    <nav className="chip-row" aria-label="Archivstatus">
+      {[false, true].map((archiv) => (
+        <Link
+          key={String(archiv)}
+          to="/textbausteine"
+          search={{ archiv: archiv || undefined, suche: query || undefined }}
+          activeOptions={{ explicitUndefined: true }}
+          className={archiv === showArchived ? "chip active" : "chip"}
+          aria-current={archiv === showArchived ? "page" : undefined}
+        >
+          {archiv ? "Archiviert" : "Aktiv"}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 function TextBlocksPage() {
   const { blocks, contacts } = Route.useLoaderData();
   const router = useRouter();
@@ -238,20 +257,7 @@ function TextBlocksPage() {
         {blocks.length > 0 && (
           <FilterLeiste label="Textbausteine filtern" zaehler={zaehlerText(shown.length, blocks.length, ["Textbaustein", "Textbausteine", "Textbausteinen"])}>
             <FilterSuche label="Textbausteine durchsuchen" placeholder="Suchen: Bezeichnung oder Text" value={query} onChange={setQuery} />
-            <nav className="chip-row" aria-label="Archivstatus">
-              {[false, true].map((archiv) => (
-                <Link
-                  key={String(archiv)}
-                  to="/textbausteine"
-                  search={{ archiv: archiv || undefined, suche: query || undefined }}
-                  activeOptions={{ explicitUndefined: true }}
-                  className={archiv === showArchived ? "chip active" : "chip"}
-                  aria-current={archiv === showArchived ? "page" : undefined}
-                >
-                  {archiv ? "Archiviert" : "Aktiv"}
-                </Link>
-              ))}
-            </nav>
+            <Archivwahl showArchived={showArchived} query={query} />
           </FilterLeiste>
         )}
         <section className="card" aria-label="Textbausteine">
