@@ -61,7 +61,7 @@ Bewegliche Wirtschaftsgüter darfst du statt linear degressiv abschreiben, wenn 
 - **Satz:** Haben schlägt den Höchstsatz vor; einen niedrigeren Satz kannst du eintragen. Der Satz gilt dann unverändert für jedes Jahr, berechnet vom Buchwert am Jahresanfang.
 - **Erstes und letztes Jahr:** Im Anschaffungsjahr zählt jeder Monat ab dem Monat der Anschaffung, im Abgangsjahr jeder Monat bis zum Abgang (§ 7 Abs. 2 Satz 3 i. V. m. Abs. 1 Satz 4 EStG, R 7.4 Abs. 8 EStR).
 - **Wechsel zur linearen AfA:** Ist der Buchwert geteilt durch die restliche Nutzungsdauer mindestens so hoch wie die degressive AfA, schreibt Haben ab diesem Jahr linear weiter (§ 7 Abs. 3 EStG); zurück geht es nicht.
-- **Früher wechseln:** Willst du früher wechseln, trägst du **Linear ab Jahr** ein, auch nachdem schon AfA gebucht ist, aber nur für ein Jahr, für das noch nichts gebucht ist.
+- **Früher wechseln:** mit **Linear ab Jahr**, auch nachdem schon AfA gebucht ist, aber nur für ein Jahr, für das noch nichts gebucht ist.
 
 Beispiel: Maschine für 100.000 € im September 2025, Nutzungsdauer 10 Jahre, Satz 30 %:
 
@@ -79,7 +79,7 @@ Die degressive AfA steht in der EÜR und der Anlage AVEÜR in denselben Zeilen w
 
 Für Elektrofahrzeuge nach § 9 Abs. 2 KraftStG, die du vom 01.07.2025 bis 31.12.2027 angeschafft hast, gilt statt linearer oder degressiver AfA wahlweise eine feste Staffel (§ 7 Abs. 2a EStG): 75 % der Anschaffungskosten im Anschaffungsjahr, egal in welchem Monat, im ersten Folgejahr 10 %, dann zweimal 5 %, 3 % und 2 %.
 
-- **Voraussetzungen:** Haben bietet sie im Einzelunternehmen und in der GbR an, nur für Anlagen der Art **Fahrzeug** und nur für reine Elektrofahrzeuge; ist bei der Privatnutzung ein anderer Antrieb erfasst, lehnt Haben die Methode ab.
+- **In Haben:** im Einzelunternehmen und in der GbR, nur für Anlagen der Art **Fahrzeug** und nur für reine Elektrofahrzeuge; ist bei der Privatnutzung ein anderer Antrieb erfasst, lehnt Haben die Methode ab.
 - **Abgang:** Bei einem Abgang zählt der Satz des Jahres zeitanteilig bis zum Abgangsmonat, der Rest ist Restbuchwert.
 - **EÜR und AVEÜR:** Das Gesetz nennt die Staffel „Absetzung für Abnutzung“, nicht Sonderabschreibung. Sie steht deshalb in der Anlage EÜR in der Zeile **AfA auf bewegliche Wirtschaftsgüter** und in der Anlage AVEÜR in der Spalte AfA; die Spalte für Sonderabschreibungen ist § 7g EStG vorbehalten. Haben meldet das Fahrzeug in der AVEÜR als Elektrofahrzeug.
 - **Buchung:** auf das Konto für Kfz-Abschreibungen.
@@ -102,8 +102,7 @@ Mit einem Investitionsabzugsbetrag (IAB) ziehst du künftige Anschaffungskosten 
 2. **Zuordnen:** Im Investitionsjahr den IAB der Anlage zuordnen, wahlweise mit Herabsetzung der Basis für AfA und Sonder-AfA. Jahreserklärung, Anlage AVEÜR und E-Bilanz übernehmen die Werte.
 3. **Rest zurücknehmen:** Bleibt nach Fristablauf ein Rest offen, nimmst du ihn mit **Rest zurücknehmen** im ursprünglichen Abzugsjahr zurück. Hat Haben die Erklärung schon gesendet, bietet es eine Berichtigung an (etwa **Anlage EÜR berichtigen**); außerhalb von Haben abgegebene Erklärungen berichtigst du über Mein ELSTER oder deine Steuerberatung.
 
-- **Abgang vor Ende des Folgejahres:** Haben verlangt zuerst die Rücknahme der Zuordnung; steuerliche Ausnahmen für vorzeitige Abgänge klärst du außerhalb von Haben.
-- **Zuordnung aufheben:** Hebst du eine Zuordnung auf, ist der Betrag wieder frei; schon gebuchte AfA berichtigt Haben im Einzelunternehmen und in der GbR mit einer Differenzbuchung in den offenen Jahren, bei GmbH und UG ändert sich der steuerliche Abschreibungsplan.
+Bei einem Abgang vor Ende des Folgejahres verlangt Haben zuerst die Rücknahme der Zuordnung; steuerliche Ausnahmen für vorzeitige Abgänge klärst du außerhalb von Haben. Hebst du eine Zuordnung auf, ist der Betrag wieder frei; schon gebuchte AfA berichtigt Haben im Einzelunternehmen und in der GbR mit einer Differenzbuchung in den offenen Jahren, bei GmbH und UG ändert sich der steuerliche Abschreibungsplan.
 
 ## Sonder-AfA nach § 7g EStG
 
@@ -123,8 +122,8 @@ Eine degressive Anlage, deren Übernahmebuchwert bereits durch Sonder-AfA gemind
 
 Mit **Erinnerungswert 1 € bis zum Abgang stehen lassen** schreibt Haben eine Anlage nur bis auf 1 € ab, wie es in der Bilanz nach HGB üblich ist, damit sie im Verzeichnis bleibt. Der Euro geht mit dem Abgang als Restbuchwert in den Aufwand.
 
-- **Wofür:** Das geht bei linearer, degressiver und Elektro-AfA, nicht bei GWG, Sammelposten und Computern mit einjähriger Nutzungsdauer.
-- **In der EÜR** heißt das 1 € weniger AfA im letzten Jahr und 1 € Restbuchwert beim Abgang; Haben schlägt den Erinnerungswert deshalb nicht von selbst vor.
+- **Bei welcher AfA:** linear, degressiv und Elektro-AfA, nicht bei GWG, Sammelposten und Computern mit einjähriger Nutzungsdauer.
+- **In der EÜR** heißt der Erinnerungswert 1 € weniger AfA im letzten Jahr und 1 € Restbuchwert beim Abgang; Haben schlägt ihn deshalb nicht von selbst vor.
 
 ## Anschaffung per Beleg
 
@@ -137,7 +136,7 @@ Beim Buchen eines Belegs mit der Kategorie **Anlagegut** bucht Haben den Nettobe
 
 - **Vorsteuer:** zählt wie bei jedem Beleg in der Voranmeldung und, sobald bezahlt, in der EÜR. Der nicht abziehbare Teil gehört zu den Anschaffungskosten.
 - **Kaufpreis:** ist keine Ausgabe; er wirkt nur über die AfA.
-- **Innergemeinschaftlicher Erwerb:** Für Anlagen aus innergemeinschaftlichem Erwerb gelten die [Grenzen der Belege aus dem Ausland](belege-ausland.md#grenzen).
+- **Innergemeinschaftlicher Erwerb:** Es gelten die [Grenzen der Belege aus dem Ausland](belege-ausland.md#grenzen).
 
 Die Anlage übernimmt Datum und Betrag vom Beleg. Art und Anlagekonto stehen damit fest.
 
@@ -167,7 +166,7 @@ Voll abgeschriebene Anlagen, GWG aus Vorjahren und Computer mit einjähriger Nut
 **Degressive und Elektro-AfA** übernimmt Haben nur zum 01.01. eines Jahres nach der Anschaffung und nur, wenn der Restbuchwert zum eigenen Plan passt (bis 1 € Rundung je Jahr).
 
 - **Abweichender Restbuchwert:** Eine abweichende Zahl heißt meist, dass die bisherige Buchhaltung anders gerechnet oder schon zur linearen AfA gewechselt hat. Dann lehnt Haben ab und nennt den rechnerischen Wert; du übernimmst die Anlage linear mit Restbuchwert und Restnutzungsdauer, was rechtlich der Wechsel nach § 7 Abs. 3 EStG ist.
-- **Schon gewechselt:** Hat die bisherige Buchhaltung schon gewechselt, trägst du zusätzlich **Linear ab Jahr** ein.
+- **Schon gewechselt:** Hat die bisherige Buchhaltung schon gewechselt, trägst du beim linearen Übernehmen zusätzlich **Linear ab Jahr** ein.
 
 Mehrere Anlagen übernimmst du mit **Anlagen › CSV importieren** aus einer Liste, mit denselben Regeln und einem Stichtag für die ganze Datei ([CSV-Import](csv-import.md#anlagen)).
 
@@ -281,7 +280,7 @@ Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem Übernahmesticht
 **Umsatzsteuer:** Die Privatnutzung ist eine unentgeltliche Wertabgabe.
 
 - **Bemessung:** 1 % des vollen Listenpreises abzüglich 20 % für Kosten ohne Vorsteuer, auch bei Elektroautos; die Ermäßigung gilt nur für die Einkommensteuer. Im Beispiel 471,20 € Bemessung und 89,53 € Umsatzsteuer im Monat.
-- **Voranmeldung:** Sie steht in der [Voranmeldung](umsatzsteuer.md) unter Kz 81 als „Privatnutzung“, auch bei Ist-Versteuerung im Monat der Nutzung.
+- **Voranmeldung:** Die unentgeltliche Wertabgabe steht in der [Voranmeldung](umsatzsteuer.md) unter Kz 81 als „Privatnutzung“, auch bei Ist-Versteuerung im Monat der Nutzung.
 - **Als Kleinunternehmer** meldet Haben die Privatnutzung nicht, auch wenn du den Wagen vor dem Wechsel mit Vorsteuer gekauft hast. Steuerbar ist sie dann weiter und zählt zum Gesamtumsatz ([§ 3 Abs. 9a Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3.html), [§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); die Pauschale passt aber nicht, weil du keine Vorsteuer mehr ziehst (UStAE 15.23 Abs. 5). Ermittle den Wert mit deiner Steuerberatung und trag ihn unter [Werte von Hand ändern](umsatzsteuer.md#werte-von-hand-ändern) in Kz 48 ein; im [Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg) lässt er sich nicht ergänzen.
 
 **EÜR:** Die Entnahme steht als „Private Kfz-Nutzung“ in den Einnahmen, die Umsatzsteuer darauf als „Umsatzsteuer auf unentgeltliche Wertabgaben“.
