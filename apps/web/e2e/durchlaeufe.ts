@@ -79,6 +79,10 @@ export const DURCHLAEUFE = {
   "ebay-abruf": 59,
   // Konten wählen beim Verbinden über Enable Banking (#2168): nur dieser Server fragt die nachgebaute API auf EB_KONTENWAHL_PORT
   "eb-kontenwahl": 61,
+  // 60 und 62 gehören den nachgebauten eBay- und Enable-Banking-APIs.
+  ek: 63,
+  // Umsätze von Hand (#1867): eintragen, Fundstelle nachtragen, stornieren
+  "bank-von-hand": 64,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -124,6 +128,7 @@ export const TEILE = {
     "zahlung-gebuehr",
     "bank-dubletten",
     "bank-bestaetigen",
+    "bank-von-hand",
     "amazon-abruf",
     "stripe-abruf",
     "paypal-abruf",
@@ -156,6 +161,7 @@ export const TEILE = {
     "fastbill-import",
     "moco-import",
     "gbr",
+    "ek",
   ],
   importe: [
     "abschlusskontrollen",

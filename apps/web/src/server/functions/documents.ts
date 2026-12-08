@@ -1,6 +1,6 @@
 import { notFound } from "@tanstack/react-router";
 import { BELEGKATEGORIEN, kategorieMitKonto, type Kontenrahmen, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
-import { lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
+import { buchungsvorschau, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -64,7 +64,14 @@ import {
   saveExtractionLimits,
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
-import { belegGirocodeFuer, documentBankAllocations, documentIbanCheck, documentPaymentList, documentSepaTransfers } from "../modules/bank/index.ts";
+import {
+  belegGirocodeFuer,
+  documentBankAllocations,
+  documentIbanCheck,
+  documentPaymentList,
+  documentSepaTransfers,
+  zahlungVonHandMoeglich,
+} from "../modules/bank/index.ts";
 import { buchungenZu } from "../modules/buchhaltung/index.ts";
 import { db, schema } from "../db/index.ts";
 import { eq } from "drizzle-orm";
@@ -130,6 +137,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       payments: zeigtZahlungen(result.document, cancellation !== null) ? await documentPaymentList(data) : null,
       // GiroCode zum Überweisen, solange der Beleg über die Bank offen ist; bezahlen kann nur der Inhaber (#1967)
       girocode: await belegGirocodeFuer(context.user.role, data, today()),
+      // „Zahlung von Hand eintragen“ (#1867), solange der Beleg über das Konto offen ist und ein Konto dafür da ist
+      zahlungVonHand: await zahlungVonHandMoeglich(context.user.role, { kind: "document", documentId: data }),
       // IBAN der E-Rechnung gegen die des Kontakts (#410)
       ibanCheck: await documentIbanCheck(data),
       // Bestätigter Umfang einschließlich ganzer Aufteilungen; der Storno prüft ihn erneut in seiner Transaktion.
@@ -249,6 +258,12 @@ export const saveDocument = createServerFn({ method: "POST" })
     await updateDocument(context.user.id, data.id, data.document);
     return { ok: true };
   });
+
+/** „So wird gebucht“ (#1975): die Buchungszeilen zum Stand des Formulars, ohne zu speichern */
+export const previewDocumentBooking = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid(), document: documentInputSchema }))
+  .handler(({ data }) => buchungsvorschau(data.id, data.document));
 
 export const bookDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

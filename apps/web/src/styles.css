@@ -166,6 +166,16 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
 [data-theme="graphit"][data-mode="dark"] { --accent: #e4e4e7; --accent-hover: #fafafa; --accent-ink: #e4e4e7; --accent-soft: #2c2c31; --accent-tint: #222226; }
 
 * { box-sizing: border-box; }
+/* Das Design der Leiste der Navigation überall, auch am Fensterrand und in den Einstellungen: Der Daumen in
+   --ink mit 55 % Deckkraft auf durchsichtiger Bahn, mindestens 3 : 1 gegen Grund und Fläche (WCAG 1.4.11,
+   theme-kontrast.test.ts). scrollbar-color vererbt sich und färbt so jede Leiste des Dokuments, scrollbar-width
+   vererbt sich nicht und steht deshalb am Universalselektor — nur rollende Bereiche zeigen eine Leiste, „keine“
+   bleibt in den Regeln der betroffenen Bereiche. Am Fensterrand behält die Leiste ihre klassische Breite, nur
+   die inneren Bereiche sind schmal. Auf --nav färbt die Navigation ihren Daumen eigen um (.nav-body); im
+   Kontrastmodus gilt die Systemleiste */
+:root { scrollbar-color: color-mix(in srgb, var(--ink) 55%, transparent) transparent; }
+* { scrollbar-width: thin; }
+html { scrollbar-width: auto; }
 body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 14px; }
 a { color: var(--link); }
 a:hover { color: var(--link-hover); }
@@ -344,7 +354,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 .nav-foot-rail { width: 100%; align-items: center; gap: 8px; padding-top: 12px; }
 /* Das Flyout ist die Gruppe der ausgeklappten Leiste in einem schwebenden Menü (wie .split-menu), 4px neben der Leiste: Kopf wie
    .nav-group-label ohne Linie, Ecken 8px, Innenabstand 4px */
-.nav-flyout { position: fixed; z-index: 40; left: 68px; top: 12px; min-width: 224px; max-width: min(296px, calc(100vw - 84px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 4px; border-radius: 8px; background: var(--nav); border: 1px solid var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink); display: flex; flex-direction: column; }
+.nav-flyout { position: fixed; z-index: 40; left: 68px; top: 12px; min-width: 224px; max-width: min(296px, calc(100vw - 84px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 4px; border-radius: 8px; background: var(--nav); border: 1px solid var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink); display: flex; flex-direction: column; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
 [data-mode="dark"] .nav-flyout { border-color: var(--line); }
 .nav-flyout[hidden] { display: none; }
 .nav-flyout-title { padding-top: 8px; }
@@ -368,9 +378,9 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 16px 24px; }
   [data-nav="collapsed"] .nav-body { align-self: stretch; width: auto; align-items: center; margin: -4px -12px -20px; padding: 4px 12px 20px; }
 }
-/* Schmale Leiste nur beim Rollen; der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11). color-scheme hilft
-   Browsern ohne scrollbar-color, im Kontrastmodus gilt die Systemleiste */
-.nav-body, .firma-liste { overscroll-behavior-y: contain; scroll-padding: 8px 0; color-scheme: dark; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
+/* Der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11); die Breite kommt aus der Regel am Anfang von styles.css.
+   color-scheme hilft Browsern ohne scrollbar-color, im Kontrastmodus gilt die Systemleiste */
+.nav-body, .firma-liste { overscroll-behavior-y: contain; scroll-padding: 8px 0; color-scheme: dark; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
 
 @media (max-width: 860px) {
   .shell { flex-direction: column; }
@@ -566,7 +576,9 @@ code { overflow-wrap: anywhere; }
    Regel rollte Chrome bei `scrollIntoView` auf einem Eintrag oder einer Aktion das Fenster wegen `scroll-padding` an `html`
    und verschöbe Feld und verankerte Liste unter dem Klick */
 html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
-.combobox-popup [role="listbox"] { padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+/* Schmale Leiste wie in der Navigation, auch wenn das System sie sonst erst beim Rollen zeigt: Der Daumen hat in --ink
+   mit 55 % Deckkraft mindestens 3 : 1 gegen die Liste (WCAG 1.4.11, theme-kontrast.test.ts) */
+.combobox-popup [role="listbox"] { padding: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 55%, transparent) transparent; }
 /* Am Feld (anchor-name setzt lib/use-top-layer.ts): darunter, linksbündig, so breit wie das Feld oder breiter (min-width);
    rechtsbündig (data-align="end"), wenn sie breiter ist und rechts nicht passt. Passt sie unten nicht ganz, steht sie
    darüber; passt sie nirgends ganz, auf der Seite mit mehr Platz bis kurz vor den Fensterrand: --option-list-fill verlangt
@@ -848,6 +860,13 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .form-row.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .form-row.cols-address { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 15rem); }
+/* Die Lieferanschrift bricht nach der Breite ihres Formulars um, nicht des Fensters: neben dem PDF des Lieferscheins ist
+   sie schmal (#2433). Gilt überall, wo DeliveryAddressFields steht. */
+.delivery-address { container: lieferanschrift / inline-size; }
+@container lieferanschrift (max-width: 520px) {
+  .form-row.cols-address { grid-template-columns: 100px minmax(0, 1fr); }
+  .form-row.cols-address > :last-child { grid-column: 1 / -1; }
+}
 .form-row.cols-place { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); }
 /* Karte Lieferanschriften (#913) in der schmalen Seitenspalte: PLZ und Ort in einer Zeile, Land darunter, nach der Breite der Karte */
 .lieferanschriften-card { container: lieferanschriften / inline-size; }
@@ -1120,7 +1139,7 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 /* Rollt eine Tabelle seitlich, liegt an der Kante, hinter der es weitergeht, ein Schatten wie beim Blatt der Vorschau
    (SheetScroll); --rand-start und --rand-ende setzt ScrollTable.tsx. Ein innerer Schatten bleibt am Rahmen stehen und liegt
    unter dem Inhalt. Kein Verlauf als Hintergrundbild: Davor kann axe den Kontrast eines Textes nicht bestimmen */
-.table-scroll, .report-table {
+.table-scroll, .report-table, .buchungszeilen {
   box-shadow:
     inset 30px 0 20px -20px color-mix(in srgb, var(--rand-schatten) calc(var(--rand-start, 0) * 100%), transparent),
     inset -30px 0 20px -20px color-mix(in srgb, var(--rand-schatten) calc(var(--rand-ende, 0) * 100%), transparent);
@@ -1358,7 +1377,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    einer Alternative nicht mehr nebeneinander, darum dort die zwei Reihen. */
 /* Breite der Positionskarte über ResizeObserver (data-breite) statt CSS container-type: inline-size, das in Chromium 159
    die Elemente innerhalb des Containers vereinzelt unsichtbar machte (#2611) */
-.positionen-beleg-rahmen { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.positionen-beleg-rahmen, .positionen-liste { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .line-row.with-discount { --line-actions-w: calc(3 * var(--control-h) + 16px); grid-template-columns: minmax(0, 1fr); }
 .line-row.with-discount > .line-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .line-row.head > .line-main { display: none; }
@@ -1410,8 +1429,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block { display: flex; flex-direction: column; gap: inherit; }
 .sortable-block.dragging { position: relative; z-index: 2; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .sortable-block.dragging .btn.griff { cursor: grabbing; }
-.line-row > .format-field { grid-column: 1 / -1; }
-.line-row .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
+.line-row > :is(.format-field, .line-ergaenzen) { grid-column: 1 / -1; }
+.line-row .line-detail, .delivery-lines .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
 .line-row input, .line-row select { min-height: var(--control-h); padding: 0 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; }
 /* Zahlen in der Schrift des Formulars, rechtsbündig mit gleich breiten Ziffern */
 .line-row input.num { font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -1459,6 +1478,11 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-cell-label { display: none; font-size: 13px; font-weight: 400; color: var(--muted); }
 .line-row .line-net { align-items: flex-end; padding: 0 9px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .line-row.head { padding: 0 0 6px; padding-inline: 12px; border-top: 0; font-size: 13px; color: var(--muted); }
+/* In Rechnung und Angebot bleibt der Spaltenkopf beim Scrollen unter dem Seitenkopf stehen wie .sticky-head (#2644),
+   bis die letzte Position endet, nicht über Gesamtrabatt und Angebotssumme. Ein Feld mit Fokus rückt unter ihn: scroll-margin zusätzlich zu scroll-padding-top an html
+   (WCAG 2.4.11). Schmal und am Handy gibt es keinen Spaltenkopf */
+.positionen-liste > .line-row.head { position: sticky; top: var(--below-head); z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) :is(input, select, textarea, button) { scroll-margin-top: 32px; }
 /* Kopfzeile bündig mit dem Text in den Feldern: Rand (1px) und Innenabstand (8px) */
 .line-row.head > div:not(.line-main, .line-zahlen), .line-row.head .line-zahlen > div { padding: 0 9px; }
 .line-row.head .num { text-align: right; font-family: var(--sans); font-size: 13px; }
@@ -1769,6 +1793,49 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .summen-ergebnis > .banner > .btn { margin-left: auto; flex: none; }
 .summen-ergebnis > .field-error { margin: 0; }
 .positionen-karte { margin: 0; }
+/* Sätze laut Beleg ohne Position (#1975): der Satz als schmale Auswahl hinter „USt“, rechts neben dem Feld der Mülleimer */
+.summen-satz { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.summen-satz-wahl { width: 96px; }
+.summen-feld-mit-aktion { display: inline-flex; align-items: center; gap: 4px; }
+/* Die übrigen Felder und der Kopf „laut Beleg“ rücken um den Mülleimer (36px) und seinen Abstand ein, damit alle Beträge
+   bündig unter dem Kopf stehen */
+.summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 40px; }
+.summen-tabelle:has(.summen-ohne-position) tr:not(.summen-ohne-position) .summen-feld { margin-right: var(--summen-einzug); }
+.summen-tabelle:has(.summen-ohne-position) thead th:last-child { padding-right: var(--summen-einzug); }
+.summen-tabelle .summen-satz-neu > td { padding-left: 0; }
+/* Auf dem Handy passt die Zeile mit Auswahl und Mülleimer nur knapper in die Breite: ohne das sichtbare Wort „USt“ vor
+   der Auswahl (es bleibt für Screenreader im Zeilenkopf), mit schmaleren Feldern und dem Mülleimer in 32px wie in den
+   Positionen */
+@media (max-width: 640px) {
+  .summen-satz-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .summen-satz-wahl { width: 76px; }
+  .summen-satz-wahl .select-button { padding: 0 28px 0 8px; background-position: right 10px center; }
+  .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 36px; }
+  .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 8px; }
+  .summen-tabelle:has(.summen-ohne-position) th[scope="row"], .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
+  .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 88px; }
+  .summen-feld-mit-aktion > .btn-icon { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
+}
+/* 320 px (docs/barrierefreiheit.md): Auswahl, Felder und Abstände noch eine Stufe schmaler */
+@media (max-width: 360px) {
+  .summen-satz-wahl { width: 68px; }
+  .summen-satz-wahl .select-button { padding: 0 24px 0 8px; background-position: right 8px center; }
+  .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 4px; }
+  .summen-tabelle:has(.summen-ohne-position) th[scope="row"], .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
+  .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 76px; padding-inline: 8px; }
+}
+/* „So wird gebucht“ (#1975): ein EinklappAbschnitt wie „Zum Überweisen“; die Tabelle scrollt am Handy (ScrollTable) */
+.so-wird-gebucht-inhalt p { margin: 0; }
+.buchungszeilen-titel { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.buchungszeilen { width: 100%; border-collapse: collapse; font-size: 14px; }
+.buchungszeilen th, .buchungszeilen td { padding: 8px 0 8px 16px; font-weight: 400; text-align: left; vertical-align: baseline; }
+.buchungszeilen :is(th, td):first-child { padding-left: 0; }
+.buchungszeilen thead th { padding-top: 0; font-size: 12px; color: var(--muted); }
+.buchungszeilen tbody > tr > * { border-top: 1px solid var(--line-soft); }
+.buchungszeilen tfoot > tr > * { border-top: 1px solid var(--line); font-weight: 600; }
+.buchungszeilen .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Während neu gerechnet wird, steht das alte Ergebnis blass da */
+.so-wird-gebucht-inhalt .veraltet { opacity: 0.55; transition: opacity var(--fade); }
 .positionen-karte > p { margin: 0; }
 .page-head .actions { align-items: center; }
 /* Kopf der Belegansicht: Titel links, rechts oben das Blättern, darunter die Aktionen. „Nächster“ steht so immer am
@@ -2002,7 +2069,7 @@ fieldset.card > legend + * { clear: both; }
   /* Übrige Tabellen: Text darf umbrechen (Beträge bleiben dank geschütztem Leerzeichen zusammen),
      was dann noch zu breit ist, scrollt in der Karte statt die Seite zu verbreitern. In einer ScrollBox scrollt nur
      deren Rahmen: Er nimmt den Fokus an, nicht die Tabelle darin (WCAG 2.1.1) */
-  .report-table:not(.stack-table, .table-scroll *) { display: block; overflow-x: auto; }
+  .report-table:not(.stack-table, .table-scroll *), .buchungszeilen { display: block; overflow-x: auto; }
 }
 
 /* Tablet mit ausgeklappter Seitenleiste (861–1024 px): die Arbeitsfläche ist schmaler als 760 px;

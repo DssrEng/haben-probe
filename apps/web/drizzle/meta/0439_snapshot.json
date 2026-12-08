@@ -1,5 +1,5 @@
 {
-  "id": "68dce04e-58e8-44bc-b6bb-4a57b2a3d06e",
+  "id": "9b1c7f79-82ca-4c10-ba6b-3a691454fa29",
   "prevId": "0528cacb-1536-4d9f-90ea-9b8d579bf282",
   "version": "7",
   "dialect": "postgresql",
@@ -4784,7 +4784,7 @@
         },
         "company_rechtsform": {
           "name": "company_rechtsform",
-          "value": "\"company\".\"rechtsform\" in ('einzelunternehmen', 'gbr', 'gmbh', 'ug')"
+          "value": "\"company\".\"rechtsform\" in ('einzelunternehmen', 'ek', 'gbr', 'gmbh', 'ug')"
         },
         "company_nav_color": {
           "name": "company_nav_color",
@@ -15417,7 +15417,7 @@
           "name": "lexoffice_vouchers_number_normalized",
           "columns": [
             {
-              "expression": "regexp_replace(lower(regexp_replace(\"number\", '\\s+', '', 'g')), '^0+(?=.)', '')",
+              "expression": "lower(regexp_replace(\"number\", '\\s+', '', 'g'))",
               "asc": true,
               "isExpression": true,
               "nulls": "last"

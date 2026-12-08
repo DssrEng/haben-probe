@@ -25,6 +25,7 @@ import {
 } from "./einrichtung.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { nettoEintragen } from "./beleg-positionen.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Ein Durchlauf wie im echten Betrieb, in einer leeren Datenbank: Konto einrichten, Kunden anlegen,
@@ -347,7 +348,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-  await page.getByLabel("Beschreibung Position 1").fill("Konzept zur Prüfung");
+  await bezeichnungFeld(page, 1).fill("Konzept zur Prüfung");
   await page.getByLabel("Menge Position 1").fill("2");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
 
@@ -877,11 +878,13 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
 });
 
-test("Rechtsform ist nach der ersten Buchung fest", async () => {
+test("Nach der ersten Buchung bleibt nur der Statuswechsel Einzelunternehmen und e.K. möglich", async () => {
   await go("/einstellungen");
   const rechtsform = page.getByRole("form", { name: "Firmendaten" }).getByLabel("Rechtsform");
-  await expect(rechtsform).toBeDisabled();
-  await expect(rechtsform).toHaveAccessibleDescription(/nur vor der ersten Buchung festlegen/);
+  await expect(rechtsform).toBeEnabled();
+  await expect(rechtsform.locator('option[value="ek"]')).toBeEnabled();
+  for (const form of ["gbr", "gmbh", "ug"]) await expect(rechtsform.locator(`option[value="${form}"]`)).toBeDisabled();
+  await expect(rechtsform).toHaveAccessibleDescription(/Nur dieser Statuswechsel/);
 });
 
 test("DATEV-Export: Nummern speichern, Buchungsstapel herunterladen", async () => {

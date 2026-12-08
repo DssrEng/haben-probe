@@ -271,7 +271,7 @@ export const company = pgTable(
   },
   (t) => [
     check("company_single_row", sql`${t.id} = 1`),
-    check("company_rechtsform", sql`${t.rechtsform} in ('einzelunternehmen', 'gbr', 'gmbh', 'ug')`),
+    check("company_rechtsform", sql`${t.rechtsform} in ('einzelunternehmen', 'ek', 'gbr', 'gmbh', 'ug')`),
     check("company_nav_color", sql`${t.navColor} ~ '^#[0-9A-F]{6}$'`),
     // Abweichende Postanschrift (#923) ganz oder gar nicht, auch an Zod vorbei (Instanzwechsel, künftige Schreibwege)
     check(
@@ -2045,13 +2045,19 @@ export const orderConfirmations = pgTable(
 export interface DeliveryNoteLineRef {
   position: number;
   quantity: Millis;
+  /** Text, der an den Positionstext der Bestätigung angehängt wird, etwa Seriennummern (#2433); fehlt = keiner */
+  detail?: string;
 }
 
 /**
  * Inhalt des festgeschriebenen Lieferscheins wie gesetzt, ohne Briefpapier. `position` jeder Zeile ist die Position der
  * Auftragsbestätigung; über (Bestätigung, Position) zählt die Lieferung.
  */
-export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead> & { number: string };
+export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead | "lines"> & {
+  number: string;
+  /** addedDetail: angehängter Text (REST-API, #2433), steht auch schon in `detail` */
+  lines: (DeliveryNoteDocument["lines"][number] & { addedDetail?: string })[];
+};
 
 /**
  * Lieferschein im Entwurf zu einer festgeschriebenen Auftragsbestätigung (#2479), bis zum Festschreiben änderbar. Beim
@@ -2068,10 +2074,19 @@ export const deliveryNoteDrafts = pgTable(
     deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
     note: text("note").notNull().default(""),
     lines: jsonb("lines").$type<DeliveryNoteLineRef[]>().notNull(),
+    /** Lieferanschrift dieses Lieferscheins (#2433), beim Anlegen die der Bestätigung; null = die des Kunden */
+    deliveryAddress: jsonb("delivery_address").$type<DeliveryAddress>(),
+    /** Vorgang im Quellsystem der REST-API (#2433), nur zusammen; geht beim Festschreiben an `delivery_notes` über */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId)],
+  (t) => [
+    index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId),
+    uniqueIndex("delivery_note_drafts_external_ref").on(t.externalSource, t.externalId),
+    check("delivery_note_drafts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
+  ],
 );
 
 /**
@@ -2092,10 +2107,15 @@ export const deliveryNotes = pgTable(
       .references(() => orderConfirmations.id),
     document: jsonb("document").$type<StoredDeliveryNote>().notNull(),
     pdf: bytea("pdf").notNull(),
+    /** Vorgang im Quellsystem der REST-API (#2433), vom Entwurf übernommen */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("delivery_notes_number_counter").on(t.numberYear, t.numberCounter),
+    uniqueIndex("delivery_notes_external_ref").on(t.externalSource, t.externalId),
+    check("delivery_notes_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     index("delivery_notes_order_confirmation").on(t.orderConfirmationId),
     // Schnellsuche (#2479): Nummer und Kunde als Teilstring
     index("delivery_notes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
@@ -3104,8 +3124,8 @@ export const amazonSpConnections = pgTable(
   ],
 );
 
-/** Ergebnis eines Settlement Reports im Protokoll; abgeschlossen sind nur uebernommen und fremdwaehrung */
-export const AMAZON_REPORT_ERGEBNISSE = ["uebernommen", "fremdwaehrung", "kein_konto", "mehrdeutig", "fehler"] as const;
+/** Ergebnis eines Settlement Reports im Protokoll; abgeschlossen sind uebernommen und fremdwaehrung (außer in GBP, PLN, SEK, siehe der Teilindex) */
+export const AMAZON_REPORT_ERGEBNISSE = ["uebernommen", "fremdwaehrung", "kein_konto", "mehrdeutig", "fehler", "kein_kurs"] as const;
 export type AmazonReportErgebnis = (typeof AMAZON_REPORT_ERGEBNISSE)[number];
 
 /**
@@ -3124,7 +3144,7 @@ export const amazonSettlementReports = pgTable(
     periodFrom: date("period_from", { mode: "string" }),
     periodTo: date("period_to", { mode: "string" }),
     ergebnis: text("ergebnis", { enum: AMAZON_REPORT_ERGEBNISSE }).notNull(),
-    /** Grund bei fehler, kein_konto und mehrdeutig */
+    /** Grund bei fehler, kein_konto, mehrdeutig und kein_kurs */
     meldung: text("meldung"),
     bankAccountId: uuid("bank_account_id").references(() => bankAccounts.id, { onDelete: "restrict" }),
     bankImportId: uuid("bank_import_id").references(() => bankImports.id, { onDelete: "restrict" }),
@@ -3132,8 +3152,11 @@ export const amazonSettlementReports = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("amazon_settlement_reports_abgeschlossen").on(t.reportId).where(sql`${t.ergebnis} in ('uebernommen', 'fremdwaehrung')`),
-    check("amazon_settlement_reports_ergebnis", sql`${t.ergebnis} in ('uebernommen', 'fremdwaehrung', 'kein_konto', 'mehrdeutig', 'fehler')`),
+    uniqueIndex("amazon_settlement_reports_abgeschlossen").on(t.reportId).where(
+      // Abrechnungen in GBP, PLN und SEK übernimmt Haben seit #2565; ein älterer Eintrag als Fremdwährung schließt sie nicht ab
+      sql`${t.ergebnis} = 'uebernommen' or (${t.ergebnis} = 'fremdwaehrung' and (${t.currency} is null or ${t.currency} not in ('GBP', 'PLN', 'SEK')))`,
+    ),
+    check("amazon_settlement_reports_ergebnis", sql`${t.ergebnis} in ('uebernommen', 'fremdwaehrung', 'kein_konto', 'mehrdeutig', 'fehler', 'kein_kurs')`),
     check("amazon_settlement_reports_quelle", sql`${t.quelle} in ('api', 'datei')`),
     check("amazon_settlement_reports_api", sql`(${t.quelle} = 'api') = (${t.reportId} is not null)`),
     check("amazon_settlement_reports_import", sql`(${t.ergebnis} = 'uebernommen') = (${t.bankImportId} is not null and ${t.bankAccountId} is not null)`),
@@ -3823,6 +3846,55 @@ export const bankNeutralizations = pgTable(
     index("bank_neutralizations_counter").on(t.counterTransactionId),
     uniqueIndex("bank_neutralizations_reverses").on(t.reversesId),
     foreignKey({ name: "bank_neutralizations_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
+  ],
+);
+
+/**
+ * Umsätze von Hand (#1867): eine Zeile je eingetragenem Umsatz und je Gegenzeile eines Stornos. Der Umsatz selbst steht wie
+ * jeder andere in bank_transactions, mit einem eigenen Import im Format „hand“. Nur anhängen; die Fundstelle auf dem
+ * Kontoauszug steht in bank_manual_entry_references.
+ */
+export const bankManualEntries = pgTable(
+  "bank_manual_entries",
+  {
+    /** Vergibt die Oberfläche: Ein zweiter Klick auf „Eintragen“ findet den schon angelegten Umsatz */
+    id: uuid("id").primaryKey().defaultRandom(),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => bankTransactions.id),
+    /** Nur die Gegenzeile eines Stornos: der stornierte Eintrag */
+    reversesId: uuid("reverses_id"),
+    /** Wer eingetragen hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("bank_manual_entries_transaction").on(t.transactionId),
+    uniqueIndex("bank_manual_entries_reverses").on(t.reversesId),
+    foreignKey({ name: "bank_manual_entries_reverses_fk", columns: [t.reversesId], foreignColumns: [t.id] }),
+  ],
+);
+
+/**
+ * Fundstelle eines Umsatzes von Hand auf dem Kontoauszug, etwa „Auszug 3/2027, Blatt 2, Position 5“: ordnet Beleg und
+ * Umsatz einander zu; bei vielen Umsätzen reicht die Nummer des Auszugs allein in der Regel nicht (GoBD,
+ * BMF-Schreiben vom 28.11.2019, Rz. 71 bis 74).
+ * Nur anhängen: Jeder Nachtrag ist eine Zeile, es gilt die letzte; eine leere nimmt die Fundstelle zurück.
+ */
+export const bankManualEntryReferences = pgTable(
+  "bank_manual_entry_references",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => bankManualEntries.id),
+    reference: text("reference").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("bank_manual_entry_references_entry").on(t.entryId, t.createdAt),
+    check("bank_manual_entry_references_reference", sql`length(${t.reference}) <= 200`),
   ],
 );
 
