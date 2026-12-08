@@ -45,7 +45,7 @@ nav:
   - Übersicht: ueberblick.md
   - Ohne eigenen Server: gehostet.md
   - Installation:
-      - Installation: installation.md
+      - Anleitung: installation.md
       - Compose-Generator: compose-generator.md
       - Plattformen:
           - Synology: synology.md
@@ -54,9 +54,10 @@ nav:
           - Coolify: coolify.md
           - Plesk: plesk.md
           - Kubernetes: kubernetes.md
-      - Konfiguration: installation-konfiguration.md
-      - Anbindungen: installation-anbindungen.md
-      - Single Sign-on: installation-sso.md
+      - Einstellen:
+          - Konfiguration: installation-konfiguration.md
+          - Anbindungen: installation-anbindungen.md
+          - Single Sign-on: installation-sso.md
       - Mehrere Instanzen: installation-instanzen.md
   - Erste Schritte:
       - Einrichten: einrichtung.md
@@ -65,10 +66,11 @@ nav:
       - Beleggestaltung: beleggestaltung.md
       - Zugang für die Steuerberatung: steuerberatung.md
       - Von der Testinstanz in den Echtbetrieb: einrichtung-echtbetrieb.md
-      - Suchen: suche.md
-      - Barrierefreiheit und Tastatur: barrierefreiheit.md
+      - Bedienung:
+          - Suchen: suche.md
+          - Tastatur und Barrierefreiheit: barrierefreiheit.md
   - Umzug und Import:
-      - Umzug nach Haben: umzug.md
+      - Ablauf: umzug.md
       - Aus anderen Programmen:
           - Lexoffice: lexoffice.md
           - sevDesk: sevdesk.md
@@ -80,41 +82,46 @@ nav:
       - CSV-Import: csv-import.md
       - JSON-Eingang für Umzüge: belegimport.md
   - Verkauf:
-      - Rechnungen und E-Rechnung: rechnungen.md
-      - Umsatzsteuer und Buchung: rechnungen-umsatzsteuer.md
-      - Zahlung und Mahnung: rechnungen-zahlung.md
-      - Stornieren und korrigieren: rechnungen-korrigieren.md
-      - Artikel und Textbausteine: rechnungen-texte.md
+      - Rechnungen:
+          - Schreiben und E-Rechnung: rechnungen.md
+          - Umsatzsteuer und Buchung: rechnungen-umsatzsteuer.md
+          - Zahlung und Mahnung: rechnungen-zahlung.md
+          - Stornieren und korrigieren: rechnungen-korrigieren.md
+          - Artikel und Textbausteine: rechnungen-texte.md
+          - Eigene Belegvorlagen: belegvorlagen.md
       - Angebote: angebote.md
       - Kontakte: kontakte.md
       - Zeiteinträge: leistungen.md
-      - Eigene Belegvorlagen: belegvorlagen.md
   - Ausgaben:
-      - Belege: belege.md
-      - Belege bezahlen: belege-bezahlen.md
-      - Belege aus dem Ausland: belege-ausland.md
+      - Belege:
+          - Erfassen und buchen: belege.md
+          - Bezahlen: belege-bezahlen.md
+          - Aus dem Ausland: belege-ausland.md
       - Pauschalen: pauschalen.md
       - Kassenbuch: kasse.md
       - Anlagen und AfA: anlagen.md
   - Bank:
       - Bankimport und Abgleich: bank.md
-      - Zahlungsdienstleister: bank-zahlungsdienstleister.md
-      - Andere Banken: bank-spaltenzuordnung.md
-      - Umsätze von Hand: bank-von-hand.md
+      - Zahlungsdienstleister:
+          - Alle Anbieter: bank-zahlungsdienstleister.md
+          - eBay-Kontolöschungen: bank-ebay-kontoloeschungen.md
+      - Ohne Abruf:
+          - Andere Banken: bank-spaltenzuordnung.md
+          - Umsätze von Hand: bank-von-hand.md
       - Steuerzahlungen und Darlehen: bank-steuern-darlehen.md
-      - eBay-Kontolöschungen: bank-ebay-kontoloeschungen.md
   - Steuern:
-      - Umsatzsteuer-Voranmeldung: umsatzsteuer.md
+      - Umsatzsteuer:
+          - Voranmeldung: umsatzsteuer.md
+          - Sondergebiete: umsatzsteuer-sondergebiete.md
       - Jahreserklärungen: jahreserklaerung.md
-      - ELSTER:
-          - Abgabe an ELSTER: elster-abgabe.md
-          - Mein ELSTER mit Erweiterung: elster-mit-erweiterung.md
-          - Mein ELSTER mit KI-Assistent: elster-mit-assistent.md
+      - Abgabe an ELSTER:
+          - Alle Wege: elster-abgabe.md
+          - Mit der Erweiterung: elster-mit-erweiterung.md
+          - Mit dem KI-Assistenten: elster-mit-assistent.md
       - Fristen: fristen.md
       - Finanzamt: finanzamt.md
-      - Umsatzsteuerliche Sondergebiete: umsatzsteuer-sondergebiete.md
   - Auswertungen:
-      - Auswertungen: auswertungen.md
+      - EÜR und offene Posten: auswertungen.md
       - DATEV-Export und Jahresarchiv: exporte.md
       - BWA: bwa.md
       - Liquiditätsvorschau: liquiditaet.md
@@ -122,10 +129,11 @@ nav:
       - Lohn und Gehalt: lohn.md
   - Rechtsformen:
       - "GbR: Feststellung und Kapitalkonten": gbr-kapitalkonten.md
-      - GmbH und UG: gmbh.md
-      - Abschluss für GmbH und UG: gmbh-abschluss.md
+      - GmbH und UG:
+          - Ablauf eines Jahres: gmbh.md
+          - Abschluss: gmbh-abschluss.md
   - Buchhaltung und GoBD:
-      - Buchhaltung in Haben: buchhaltung.md
+      - Grundsätze: buchhaltung.md
       - Buchungssätze: buchhaltung-buchungssaetze.md
       - Verfahrensdokumentation: verfahrensdokumentation.md
   - Schnittstellen:
@@ -142,12 +150,13 @@ nav:
       - Releases: releases.md
       - Mitwirken: mitwirken.md
       - Agentic Engineering: agentic-engineering.md
-      - Lohn (Plan): lohn-plan.md
+      - Plan für den Lohn: lohn-plan.md
   - Entwicklung:
-      - Entwicklung: entwicklung.md
-      - Architektur: architektur.md
-      - Datenmodell: architektur-datenmodell.md
-      - Anmeldung und SSO-Modus: architektur-anmeldung.md
+      - Bauen und testen: entwicklung.md
+      - Architektur:
+          - Überblick: architektur.md
+          - Datenmodell: architektur-datenmodell.md
+          - Anmeldung und SSO-Modus: architektur-anmeldung.md
 
 theme:
   name: material
