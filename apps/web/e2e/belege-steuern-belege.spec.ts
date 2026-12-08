@@ -305,6 +305,8 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(feldHinweis).toHaveCount(0);
     await privat.fill("");
     await expect(feldHinweis).toBeVisible();
+    // Am Handy braucht das Feld eine Tastatur mit Komma
+    await expect(privat).toHaveAttribute("inputmode", "decimal");
     await expect(privat).toHaveAccessibleDescription("Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.");
     await privat.fill("81,6339");
     await privat.press("Tab");
@@ -314,6 +316,12 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(feldHinweis).toHaveCount(0);
     // Die Meldung beim Verlassen wird angesagt, nicht erst beim Zurückkehren ins Feld
     await expect(karte.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    // Beim Korrigieren sagt der Screenreader nichts mitten ins Tippen, erst das nächste Verlassen wieder
+    await privat.fill("81,6339x");
+    await expect(karte.getByText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.")).toBeVisible();
+    await expect(karte.getByRole("alert")).toHaveCount(0);
+    await privat.press("Tab");
+    await expect(karte.getByRole("alert")).toHaveText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.");
     await privat.fill("20");
     await expect(privat).not.toHaveAttribute("aria-invalid", "true");
     // Nach einem gültigen Verlassen meldet das Feld eine neue Eingabe wieder erst beim nächsten Verlassen

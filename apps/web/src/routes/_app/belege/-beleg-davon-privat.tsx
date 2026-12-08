@@ -112,6 +112,8 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const { readOnly, error, updatePosition, positionen } = f;
   // Erst nach dem Verlassen meldet das Prozentfeld einen Fehler selbst, nicht schon beim ersten Tastendruck (#2623)
   const [verlassen, setVerlassen] = useState(false);
+  // Mit dem Fokus im Feld sagt der Screenreader beim Korrigieren nichts mitten ins Tippen, erst das nächste Verlassen
+  const [imFeld, setImFeld] = useState(false);
   const basis = f.reverseCharge ? "netto" : f.basis;
   const position = positionVon(positionen, p);
   if (!position) return null;
@@ -150,7 +152,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
             <input
               id={id}
               className="zeilen-feld num"
-              inputMode="numeric"
+              inputMode="decimal"
               autoComplete="off"
               aria-label={`Privatanteil Position ${nummer} in Prozent`}
               value={anzeige.text}
@@ -162,7 +164,11 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
                 if (!prozentFehler) setVerlassen(false);
                 updatePosition(p.key, { prozent: e.target.value });
               }}
-              onBlur={() => setVerlassen(true)}
+              onFocus={() => setImFeld(true)}
+              onBlur={() => {
+                setImFeld(false);
+                setVerlassen(true);
+              }}
             />
             <span aria-hidden="true">%</span>
           </span>
@@ -194,8 +200,13 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
       {(fehler || hinweis || feldHinweis) && (
         <div className="position-meldungen">
           {fehler ? (
-            // Die Meldung beim Verlassen sagt der Screenreader an, das Feld hat dann schon den Fokus verloren
-            <span id={`${id}-fehler`} className="field-error" role={fehler === fehlerBeimVerlassen ? "alert" : undefined}>
+            // Die Meldung beim Verlassen sagt der Screenreader an: Der Schlüssel fügt sie beim Verlassen neu ein, im Feld bleibt sie still
+            <span
+              key={imFeld ? "im-feld" : "verlassen"}
+              id={`${id}-fehler`}
+              className="field-error"
+              role={fehler === fehlerBeimVerlassen && !imFeld ? "alert" : undefined}
+            >
               {fehler}
             </span>
           ) : hinweis ? (

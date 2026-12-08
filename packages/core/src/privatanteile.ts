@@ -6,7 +6,8 @@ import { roundHalfAwayFromZero, type Prozent } from "./money.ts";
  * die Entnahme als eigene Position mit Netto und Steuer; das Belegformular zeigt sie als Unterzeile „davon privat“ mit dem
  * Prozentsatz. Zurück kommt nur ein ganzer Prozentsatz, und nur wenn er nach der Regel des Abspaltens (bruttoAnteile, #2303)
  * genau diese Beträge ergibt; sonst bleibt der Betrag. Haben sucht keinen Satz mit Nachkommastellen aus den Beträgen: Ein
- * Satz wie 81,63 % öffnet als Betrag, das Prozentfeld zeigt ihn dann mit dem Hinweis „Gilt als Betrag“ (#2623).
+ * Satz wie 81,63 % öffnet als Betrag, das Prozentfeld zeigt ihn dann mit dem Hinweis „Gilt als Betrag“ (#2623,
+ * docs/adr/privatanteil-nachkommastellen.md).
  */
 
 /** Text eines Anteilsfelds ohne Rand und Prozentzeichen, mit „−“ als „-“: „ 81,63 %“ → „81,63“ (#2623) */

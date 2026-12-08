@@ -68,7 +68,7 @@ export function PrivatanteilVorgaben({
               <input
                 {...control}
                 name={`privateShare-${key}`}
-                inputMode="numeric"
+                inputMode="decimal"
                 value={texte[key]}
                 onChange={(event) => onChange({ ...texte, [key]: event.target.value })}
                 placeholder="0"

@@ -35,7 +35,7 @@ const prozentZweiStellen = z
   .number()
   .min(0)
   .max(100)
-  .refine((wert) => Math.abs(wert * 100 - Math.round(wert * 100)) < 1e-6, {
+  .refine((wert) => Math.abs(wert * 100 - Math.round(wert * 100)) < 1e-9, {
     message: "Höchstens zwei Nachkommastellen; Haben rundet eine Vorgabe nicht selbst.",
   });
 

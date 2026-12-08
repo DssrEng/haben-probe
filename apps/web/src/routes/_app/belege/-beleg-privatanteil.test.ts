@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { aenderePositionen, neuePosition, neuePositionenWieVorige, positionenFuerSpeichern, saetzeDerPositionen, wechsleBasis } from "./-beleg-positionen.ts";
+import {
+  aenderePositionen,
+  neuePosition,
+  neuePositionenWieVorige,
+  type PositionState,
+  positionenFuerSpeichern,
+  saetzeDerPositionen,
+  wechsleBasis,
+} from "./-beleg-positionen.ts";
 import { positionenAusDetail } from "./-beleg-laden.ts";
+import { abspaltenPunkt } from "./-beleg-davon-privat.tsx";
 import { anteilFehler, entnahme, entnahmenJeSatz, neuerAnteil, privatBetragFehler, prozentAnzeige } from "./-beleg-privatanteil.ts";
 
 // Privatanteil als Unterzeile „davon privat“ (#1975, #2274), Rundung nach B2 (docs/adr/privatanteil-rundung.md)
@@ -299,5 +308,31 @@ describe("Privatanteil als Betrag (Entwurf R3)", () => {
     expect(privatBetragFehler(ganz[0], ganz[1]!, "brutto")).toMatch(
       /^Der Privatanteil liegt über 0 und unter 34,99\s€ brutto\. Ganz privat\? Wähle als Kategorie Privatentnahme\.$/,
     );
+  });
+});
+
+describe("Satz mit Nachkommastellen im Formular (#2623)", () => {
+  const zehnEuro = { ...telefon, net: 840, tax: 160 };
+
+  it("10,00 € brutto, davon privat 16,15 %, ergeben 1,62 € (genau 1,615 €)", () => {
+    const [position] = positionenAusDetail([zehnEuro], [], false, "brutto");
+    const privat = entnahme(position!, neuerAnteil(position!.key, 99, "16,15"), "brutto")!;
+    expect(privat.net + privat.tax).toBe(162);
+  });
+
+  it("„Position hinzufügen“ übernimmt 81,63 mit Komma", () => {
+    const [position] = positionenAusDetail([zehnEuro], [], false, "brutto");
+    const [, anteil] = neuePositionenWieVorige([position!, neuerAnteil(position!.key, 99, "81,63")], 1900);
+    expect(anteil!.prozent).toBe("81,63");
+  });
+
+  it("„Privatanteil abspalten“ setzt die Vorgabe 81,63 mit Komma ein", () => {
+    (globalThis as { document?: unknown }).document ??= { getElementById: () => null };
+    const [position] = positionenAusDetail([zehnEuro], [], false, "brutto");
+    let liste: PositionState[] = [position!];
+    const f = { positionen: liste, setPositionen: (fn: (p: PositionState[]) => PositionState[]) => (liste = fn(liste)), setDirty: () => {} } as never;
+    const data = { rechtsform: "einzelunternehmen", privateShares: { telefon: 81.63 } } as never;
+    abspaltenPunkt(f, data, position!)!.onSelect!();
+    expect(liste[1]!.prozent).toBe("81,63");
   });
 });

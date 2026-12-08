@@ -128,8 +128,16 @@ export function amountError(subject = "den Betrag", example: Cents = AMOUNT_EXAM
   return `Trag ${subject} ein, etwa ${formatDecimal(example)}${optional ? ", oder lass das Feld leer" : ""}.`;
 }
 
+/**
+ * Anteil eines Betrags in Prozent, kaufmännisch auf Cent gerundet (#2623): gerechnet in ganzen Basispunkten, weil ein Satz
+ * mit Nachkommastellen als Gleitkommazahl einen halben Cent verfehlt (1000 × 16,15 / 100 ergäbe 161,4999… statt 161,5).
+ */
+export function anteilInCent(amount: Cents, percent: Prozent): Cents {
+  return roundHalfAwayFromZero((amount * Math.round(percent * 100)) / 10_000);
+}
+
 /** Aufteilung eines Betrags nach Privatanteil in Prozent: privat wird gerundet, betrieblich ist der Rest */
 export function splitPrivateShare(amount: Cents, percent: Prozent): { business: Cents; private: Cents } {
-  const privatePart = roundHalfAwayFromZero((amount * percent) / 100);
+  const privatePart = anteilInCent(amount, percent);
   return { business: amount - privatePart, private: privatePart };
 }

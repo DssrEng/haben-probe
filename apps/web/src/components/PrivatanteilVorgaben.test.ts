@@ -42,4 +42,9 @@ describe("Hinweis unter den Vorgaben (#1261)", () => {
     expect(hinweis(false)).toContain("Nur der betriebliche Teil wird Ausgabe, der private Teil ist eine Entnahme.");
     expect(hinweis(false)).not.toContain("Vorsteuer");
   });
+
+  it("bringt am Handy eine Tastatur mit Komma (#2623)", () => {
+    expect(hinweis(true)).toContain('inputmode="decimal"');
+    expect(hinweis(true)).not.toContain('inputmode="numeric"');
+  });
 });

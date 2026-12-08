@@ -42,4 +42,9 @@ describe("Davon privat: Hinweise an den Feldern (#2623)", () => {
     expect(html).not.toContain("höchstens zwei Nachkommastellen");
     expect(html).not.toContain("title=");
   });
+
+  it("das Prozentfeld bringt am Handy eine Tastatur mit Komma", () => {
+    const feld = [...render("").matchAll(/<input[^>]*>/g)].map((m) => m[0]).find((t) => /in Prozent/.test(t));
+    expect(feld).toContain('inputmode="decimal"');
+  });
 });

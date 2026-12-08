@@ -31,4 +31,8 @@ describe("Privatanteil-Vorgaben der Firmendaten (#2623)", () => {
     expect(vorgaben.safeParse({ telefon: -1 }).success).toBe(false);
     expect(vorgaben.safeParse({ telefon: 100.01 }).success).toBe(false);
   });
+
+  it("lehnt auch einen Wert ab, der nur fast zwei Nachkommastellen hat", () => {
+    expect(vorgaben.safeParse({ telefon: 81.630000001 }).success).toBe(false);
+  });
 });
