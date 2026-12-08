@@ -87,7 +87,7 @@ function finalNote(row: FinalRow, cancelled: string | null, replacedBy: NoteRef 
 
 /**
  * Lieferscheine zu diesen Ids in ihrer Reihenfolge, Entwürfe mit Mengen je Position der Bestätigung; unbekannte fehlen.
- * Höchstens vier Abfragen, gleich wie viele Ids (Seite der REST-API, #2433).
+ * Höchstens fünf Abfragen, dazu eine je Korrekturentwurf (Seite der REST-API, #2433, #2711).
  */
 export async function getDeliveryNotes(ids: string[]) {
   if (ids.length === 0) return [];

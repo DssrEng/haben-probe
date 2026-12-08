@@ -121,10 +121,11 @@ describe("Auftragsbestätigung und Lieferschein", () => {
       buyer: sample.buyer,
       lines: sample.lines,
     };
-    expect(deliveryNotePdfData(doc).meta).toContainEqual({ label: "Korrektur zu", value: "Lieferschein LS-2026-003 (02.10.2026)" });
+    expect(deliveryNotePdfData(doc).meta).toContainEqual({ label: "Korrektur zu", value: "Lieferschein LS-2026-003 (02.10.2026)", group: "referenz" });
     expect(deliveryNotePdfData({ ...doc, language: "en" }).meta).toContainEqual({
       label: "Correction to",
       value: "Delivery note LS-2026-003 (2 Oct 2026)",
+      group: "referenz",
     });
   });
 

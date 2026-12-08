@@ -104,7 +104,9 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
       : { label: t.deliveryDate, value: t.date(doc.deliveryDate) },
     { label: refLabel, value: `${doc.reference.number} (${t.date(doc.reference.issueDate)})` },
     // Korrektur: Sie ersetzt einen früheren Lieferschein; der Bezug steht wie die übrigen Referenzen im Infoblock (#2711)
-    ...(doc.replaces ? [{ label: t.correctionRef, value: `${t.deliveryNote} ${doc.replaces.number} (${t.date(doc.replaces.date)})` }] : []),
+    ...(doc.replaces
+      ? [{ label: t.correctionRef, value: `${t.deliveryNote} ${doc.replaces.number} (${t.date(doc.replaces.date)})`, group: "referenz" as const }]
+      : []),
   ];
   if (showsCustomerNumber(doc)) meta.push({ label: t.customerNumber, value: buyer.kundennummer! });
   meta.push(...referenceMeta(doc.references, t));
