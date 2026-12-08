@@ -99,7 +99,14 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await angebotsfilter.getByRole("searchbox").fill("Kein Angebot mit diesem Text");
   await expect(angebotsfilter.getByRole("status")).toContainText("0 von");
   await expect(page).toHaveURL((url) => url.searchParams.get("suche") === "Kein Angebot mit diesem Text");
-  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  const ruecksetzen = page.getByRole("link", { name: "Filter zurücksetzen" });
+  const neuerTab = page.context().waitForEvent("page");
+  await ruecksetzen.click({ modifiers: ["ControlOrMeta"] });
+  const ziel = await neuerTab;
+  await expect(ziel).toHaveURL(/\/angebote$/);
+  await ziel.close();
+  await expect(angebotsfilter.getByRole("searchbox")).toHaveValue("Kein Angebot mit diesem Text");
+  await ruecksetzen.click();
 
   await expect(page.getByRole("link", { name: /AN-\d{4}-001/ })).toContainText("Angenommen");
 
