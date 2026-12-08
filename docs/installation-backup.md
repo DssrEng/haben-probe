@@ -159,7 +159,7 @@ Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) macht der Backup
 
 - Er liest einen Teil der Daten im Repository (`restic check`, `RESTORE_CHECK_SUBSET`, Standard `5%`).
 - Er spielt das neue Backup in eine Wegwerf-Datenbank ein und prüft darin Hash-Kette und Siegel wie **Kette prüfen**.
-- Er vergleicht den letzten Eintrag mit der laufenden Datenbank.
+- Er vergleicht darin den letzten Eintrag mit der laufenden Datenbank.
 - Er prüft zufällige Dateien gegen ihre Prüfsumme (`RESTORE_CHECK_FILES`, Standard 20).
 
 `RESTORE_CHECK_SUBSET` und `RESTORE_CHECK_FILES` wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch. Das Ergebnis steht in der App.
