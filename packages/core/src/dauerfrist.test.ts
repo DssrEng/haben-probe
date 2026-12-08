@@ -45,6 +45,13 @@ describe("Abgabeart des Jahres für die Dauerfristverlängerung (#2648)", () => 
     // Ein anderes Jahr als das der Gründung zählt ganz
     expect(dauerfristFrequency(jahr(2027, [1, "monatlich"], [7, "vierteljaehrlich"]), 2027, "2026-08-03")).toBe("monatlich");
   });
+  // Review #2648, Runde 4: Ein Quartal zählt mit seinem letzten Monat. Gründung im November oder am 31. Dezember,
+  // vierteljährlich: Die Voranmeldung für das 4. Quartal gibt es (§ 18 Abs. 2 Satz 1 UStG), also vierteljährlich, nicht
+  // befreit; sonst lehnte der Antrag die Verlängerung für das Gründungsjahr ab.
+  it("Gründung im letzten Quartal, vierteljährlich: das Quartal der Gründung zählt (Review #2648, Runde 4)", () => {
+    expect(dauerfristFrequency(jahr(2026, [1, "vierteljaehrlich"]), 2026, "2026-11-02")).toBe("vierteljaehrlich");
+    expect(dauerfristFrequency(jahr(2026, [1, "vierteljaehrlich"]), 2026, "2026-12-31")).toBe("vierteljaehrlich");
+  });
 });
 
 describe("Termin der Sondervorauszahlung (#2648)", () => {
