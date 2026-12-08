@@ -123,6 +123,7 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung: Abgabe vermerkt, Ab
     const { id } = await vermerken();
     const treffer = async () => (await search.runCommandPaletteSearch("Q3 2026", "inhaber")).zmSubmissions.hits.map((z) => [z.id, z.month, z.kind, z.ok]);
     expect(await treffer()).toEqual([[id, 43, "vermerk", true]]);
+    expect((await search.runCommandPaletteSearch("2026", "inhaber")).zmSubmissions.hits[0]?.createdAt).toBeInstanceOf(Date);
     await sql.begin(async (t) => {
       await t`set local session_replication_role = replica`;
       await t`insert into zm_submissions (year, month, zeilen, kind, ok, code, message, request_xml, response_xml, server_response_xml, created_at)
