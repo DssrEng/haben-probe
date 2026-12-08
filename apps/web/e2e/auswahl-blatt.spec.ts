@@ -72,7 +72,8 @@ test.describe("Handy: Liste als Blatt von unten", () => {
       const list = sheet.getByRole("listbox");
       await expect(list).toBeFocused();
       // Den Wert zeigen Haken und Fettdruck (selected); aria-selected trägt nach APG der aktive Eintrag
-      await expect(sheet.locator(".combobox-option.selected")).toContainText(before ?? "");
+      const selectedLabel = before?.replace(/^[^:]+: /, "") ?? "";
+      await expect(sheet.locator(".combobox-option.selected")).toContainText(selectedLabel);
       await expect(sheet.locator(".selected .option-list-check")).toBeVisible();
       await expectNoViolations(page, sheet);
 
@@ -225,7 +226,7 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     await page.keyboard.press("Enter");
     await expect(field).toHaveAttribute("aria-expanded", "false");
     await expect(field).toBeFocused();
-    expect(name && (await field.textContent())?.startsWith(name.slice(0, 10))).toBeTruthy();
+    expect(name && (await field.textContent())?.endsWith(name)).toBeTruthy();
   });
 
   test("Auswahl: Tab im Blatt übernimmt, schließt und geht vom Feld aus weiter", async ({ page }) => {
@@ -240,7 +241,7 @@ test.describe("Handy: Liste als Blatt von unten", () => {
     const name = await page.locator(`[id="${await list.getAttribute("aria-activedescendant")}"]`).textContent();
     await page.keyboard.press("Tab");
     await expect(field).toHaveAttribute("aria-expanded", "false");
-    expect(name && (await field.textContent())?.startsWith(name.slice(0, 10))).toBeTruthy();
+    expect(name && (await field.textContent())?.endsWith(name)).toBeTruthy();
     // Der Fokus steht hinter dem Feld, nicht mehr darin und nicht im Blatt
     await expect(field).not.toBeFocused();
     expect(await page.evaluate(() => document.activeElement?.closest("dialog"))).toBeNull();
