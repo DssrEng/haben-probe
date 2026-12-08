@@ -1706,10 +1706,12 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .flaeche-feld { flex: none; width: 96px; }
 /* Mit Touch gilt 16-px-Schrift: „1.234,56“ braucht dann mehr Platz */
 @media (pointer: coarse) { .flaeche-feld { width: 104px; } }
-.flaeche-entnahme > input { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
+/* Nur zum Lesen: getönt wie die Fläche, Rahmen blass wie ein gesperrtes Feld, damit es nicht wie das Feld von „davon privat“ wirkt */
+.flaeche-entnahme > input[readonly] { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: var(--line); }
+.flaeche-rechnung strong { color: var(--ink); }
 /* Entnahme, „wie oben“ und × auf der Höhe der Felder, nicht mittig über Felder und Rechnung */
 .position-flaeche > .flaeche-entnahme { margin-top: 8px; }
-.position-flaeche > .position-aktionen { margin-top: calc(8px + var(--name-h, 0px)); }
+.position-flaeche > .position-aktionen { margin-top: 8px; }
 .positionen .position-row.position-flaeche > .position-satz { align-self: start; height: var(--control-h); padding-top: 0; margin-top: calc(8px + var(--name-h, 0px)); }
 /* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */
 .position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px calc(var(--position-einzug) + 8px); padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
@@ -1740,7 +1742,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* Nach Fläche wie die Position darüber: oben die graue Fläche mit dem Kreuz, darunter Entnahme und „wie oben“ unter Brutto und Satz */
   .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche flaeche weg" "griff . . betrag satz ."; }
   .mit-kost .position-flaeche > .flaeche-block, .mit-kost .position-flaeche > .flaeche-entnahme { margin-top: 0; }
-  .mit-kost .position-flaeche > .position-aktionen { margin-top: 8px; }
+  /* Über der Fläche steht kein Feldname: das Kreuz auf der Höhe der Felder */
+  .mit-kost .position-flaeche > .position-aktionen { --name-h: 0px; }
   .positionen.mit-kost .position-row.position-flaeche > .position-satz { margin-top: var(--name-h, 0px); }
   .mit-kost .anteil-mitte { flex-direction: column; align-items: flex-end; }
   .mit-kost .prozent-feld { flex: none; width: 96px; }
@@ -1760,7 +1763,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
   .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche flaeche weg" "griff . . betrag satz ."; }
   .position-flaeche > .flaeche-block, .position-flaeche > .flaeche-entnahme { margin-top: 0; }
-  .position-flaeche > .position-aktionen { margin-top: 8px; }
+  .position-flaeche > .position-aktionen { --name-h: 0px; }
   .positionen .position-row.position-flaeche > .position-satz { margin-top: var(--name-h, 0px); }
   .anteil-mitte { flex-direction: column; align-items: flex-end; }
   .prozent-feld { flex: none; width: 96px; }
@@ -1790,6 +1793,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* Nach Fläche wie „davon privat“: oben die graue Fläche mit dem Kreuz, darunter die Entnahme unter dem Betrag */
   .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche, .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche weg" "griff . betrag betrag"; }
   .position-flaeche > .flaeche-entnahme { margin-top: 0; }
+  /* Mit Touch reicht die Breite nicht für beide Felder nebeneinander: „von [80,42]“ rückt dann in die nächste Zeile */
+  .flaeche-paar { display: flex; flex-wrap: wrap; min-width: 0; }
 }
 /* Am Handy mit Touch ist der Griff 44 px breit (--control-h); seine Spalte wächst mit, sonst ragt er ins Feld Kategorie */
 @media (pointer: coarse) {

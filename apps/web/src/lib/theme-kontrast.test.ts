@@ -288,6 +288,8 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     const nachFlaeche = block(".position-flaeche > .flaeche-block");
     expect(nachFlaeche.background).toBe(flaeche.background);
     expect(nachFlaeche["--control-border"]).toBe("var(--control-border-flaeche)");
+    // Die Entnahme nur zum Lesen mit dem blassen Rahmen eines gesperrten Felds, nicht wie ein Feld zum Eintippen
+    expect(block(".flaeche-entnahme > input[readonly]")["border-color"]).toBe("var(--line)");
   });
 
   // Die Regeln der Felder nehmen den Token wirklich, nicht --line-strong oder --line

@@ -424,6 +424,21 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeich
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  // Mit 320 px läuft nichts über: die Felder bleiben in der grauen Fläche und vor dem Kreuz (WCAG 1.4.10)
+  const breiteVorher = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 720 });
+  const entfernen = karte.getByRole("button", { name: "Privatanteil nach Fläche Position 1 entfernen", exact: true });
+  await expect(entfernen).toBeVisible();
+  const flaecheBox = await karte.locator(".flaeche-block").boundingBox();
+  const kreuzBox = await entfernen.boundingBox();
+  const ganzeBox = await ganze.boundingBox();
+  expect(flaecheBox && kreuzBox && ganzeBox).toBeTruthy();
+  if (flaecheBox && kreuzBox && ganzeBox) {
+    expect(ganzeBox.x + ganzeBox.width).toBeLessThanOrEqual(flaecheBox.x + flaecheBox.width);
+    expect(flaecheBox.x + flaecheBox.width).toBeLessThanOrEqual(kreuzBox.x);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  if (breiteVorher) await page.setViewportSize(breiteVorher);
   // Das Kreuz entfernt die Zeile; wer einen anderen Betrag will, spaltet neu ab
   await karte.getByRole("button", { name: "Privatanteil nach Fläche Position 1 entfernen", exact: true }).click();
   await expect(betrieblich).toHaveCount(0);

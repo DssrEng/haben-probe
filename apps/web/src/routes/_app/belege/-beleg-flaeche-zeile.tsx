@@ -138,7 +138,7 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
             {fehler}
           </span>
         ) : leer ? (
-          <span id={hinweisId} className="small muted">
+          <span id={hinweisId} className="field-hint">
             Arbeitszimmer und ganze Wohnung in qm, etwa 14,77 von 80,42.
           </span>
         ) : (
@@ -151,6 +151,8 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
           className="zeilen-feld num"
           aria-label={`Entnahme Position ${nummer} ${brutto ? "brutto" : "netto"}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
           value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
+          placeholder="–"
+          aria-describedby={entnahmeBetrag === null ? (fehler ? `${id}-fehler` : leer ? hinweisId : undefined) : undefined}
           readOnly
         />
       </div>
