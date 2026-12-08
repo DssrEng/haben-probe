@@ -204,8 +204,8 @@ type Draft = typeof drafts.$inferSelect;
 
 /** Inhalt des Lieferscheins aus dem Entwurf: Positionen der Bestätigung mit ihrer Nummer, ohne die ohne Menge */
 export async function draftContent(q: Db | Tx, draft: Draft) {
-  // Beim Korrekturentwurf zählt der ersetzte Lieferschein für die offenen Mengen nicht mit (#2711)
-  const { confirmation, order } = await orderState(q, draft.orderConfirmationId, draft.replacesId ?? undefined);
+  // Die offenen Mengen eines Korrekturentwurfs zeigt erst das Lesen (delivery-notes-read.ts); der Inhalt hier braucht sie nicht
+  const { confirmation, order } = await orderState(q, draft.orderConfirmationId);
   const replaces = await noteReference(q, draft.replacesId);
   const quantities = new Map(draft.lines.map((line) => [line.position, line.quantity]));
   const added = new Map(draft.lines.map((line) => [line.position, line.detail]));
