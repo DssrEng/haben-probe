@@ -56,7 +56,7 @@ AWS_ACCESS_KEY_ID=…
 AWS_SECRET_ACCESS_KEY=…
 ```
 
-`AWS_DEFAULT_REGION` ist optional und nur für S3-Ziele mit eigener Region gedacht; leer bleibt alles wie bisher.
+`AWS_DEFAULT_REGION` ist optional.
 
 #### Ziel über rclone für WebDAV, OneDrive und SMB
 
