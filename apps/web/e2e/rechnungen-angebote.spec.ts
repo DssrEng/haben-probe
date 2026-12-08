@@ -490,7 +490,8 @@ test("Lange Positionsliste: Spaltenkopf bleibt unter dem Seitenkopf stehen, verd
       await expect(page.getByLabel(`Menge Position ${n}`, { exact: true })).toBeVisible();
     }
     const kopf = positionen().locator(".line-row.head");
-    const rahmen = positionen().locator(".positionen-beleg-rahmen");
+    const liste = positionen().locator(".positionen-liste");
+    const summe = positionen().locator(".angebotssumme");
     const oben = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().top);
     const unten = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().bottom);
 
@@ -507,12 +508,13 @@ test("Lange Positionsliste: Spaltenkopf bleibt unter dem Seitenkopf stehen, verd
     await expect.poll(async () => (await oben(menge10)) - (await unten(kopf))).toBeGreaterThanOrEqual(0);
     await sichtbar(menge10);
 
-    // Verlassen die Positionen oben das Bild, geht der Kopf mit ihnen und bleibt nicht über dem, was danach kommt; im
-    // niedrigen Fenster, damit die Seite so weit scrollt
+    // Verlassen die Positionen oben das Bild, geht der Kopf mit der letzten Position und liegt nicht über Gesamtrabatt
+    // und Angebotssumme darunter; im niedrigen Fenster, damit die Seite so weit scrollt
     await page.setViewportSize({ width: 1920, height: 400 });
-    await page.evaluate((y) => window.scrollBy(0, y), (await unten(rahmen)) - (await kopfUnterkante(page)) - 10);
-    await expect.poll(() => unten(rahmen)).toBeCloseTo((await kopfUnterkante(page)) + 10, 0);
-    expect(await unten(kopf)).toBeLessThanOrEqual(await unten(rahmen));
+    await page.evaluate((y) => window.scrollBy(0, y), (await unten(liste)) - (await kopfUnterkante(page)) - 10);
+    await expect.poll(() => unten(liste)).toBeCloseTo((await kopfUnterkante(page)) + 10, 0);
+    expect(await unten(kopf)).toBeLessThanOrEqual(await unten(liste));
+    expect(await oben(summe)).toBeGreaterThanOrEqual(await unten(kopf));
   } finally {
     if (vorher) await page.setViewportSize(vorher);
   }
