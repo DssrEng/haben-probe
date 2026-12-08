@@ -91,7 +91,6 @@ function ServiceEntriesPage() {
     customers.find((c) => c.id === search.kunde),
     entries,
   );
-  const { waehlbar, kandidaten, gewaehlt } = auswahl;
   const filter = (patch: Partial<Search>, replace = false) => {
     auswahl.zuruecksetzen();
     void navigate({ search: (prev) => ({ ...prev, ...patch }), replace, resetScroll: false });
@@ -146,29 +145,54 @@ function ServiceEntriesPage() {
               }}
             />
           ) : (
-            <>
-              {waehlbar && <AlleWaehlen gewaehlt={gewaehlt.length} gesamt={kandidaten.length} onChange={auswahl.alle} />}
-              <div className="table">
-                <LeistungsKopf wahl={waehlbar} />
-                {entries.map((e) => (
-                  <LeistungsZeile
-                    key={e.id}
-                    e={e}
-                    kunde={names.get(e.contactId) ?? "Kunde"}
-                    bearbeiten={() => {
-                      setCreating(false);
-                      setEditing(e);
-                    }}
-                    loeschen={() => setConfirm(e)}
-                    {...(waehlbar && { wahl: { gewaehlt: !auswahl.abgewaehlt.has(e.id), onChange: () => auswahl.umschalten(e.id) } })}
-                  />
-                ))}
-              </div>
-              <LeistungsSumme entries={entries} />
-            </>
+            <EintragsTabelle
+              entries={entries}
+              names={names}
+              auswahl={auswahl}
+              bearbeiten={(entry) => {
+                setCreating(false);
+                setEditing(entry);
+              }}
+              loeschen={setConfirm}
+            />
           )}
         </section>
       </div>
+    </>
+  );
+}
+
+function EintragsTabelle({
+  entries,
+  names,
+  auswahl,
+  bearbeiten,
+  loeschen,
+}: {
+  entries: ServiceEntryRow[];
+  names: Map<string, string>;
+  auswahl: ReturnType<typeof useAbrechnenAuswahl>;
+  bearbeiten: (entry: ServiceEntryRow) => void;
+  loeschen: (entry: ServiceEntryRow) => void;
+}) {
+  const { waehlbar, kandidaten, gewaehlt } = auswahl;
+  return (
+    <>
+      {waehlbar && <AlleWaehlen gewaehlt={gewaehlt.length} gesamt={kandidaten.length} onChange={auswahl.alle} />}
+      <div className="table">
+        <LeistungsKopf wahl={waehlbar} />
+        {entries.map((e) => (
+          <LeistungsZeile
+            key={e.id}
+            e={e}
+            kunde={names.get(e.contactId) ?? "Kunde"}
+            bearbeiten={() => bearbeiten(e)}
+            loeschen={() => loeschen(e)}
+            {...(waehlbar && { wahl: { gewaehlt: !auswahl.abgewaehlt.has(e.id), onChange: () => auswahl.umschalten(e.id) } })}
+          />
+        ))}
+      </div>
+      <LeistungsSumme entries={entries} />
     </>
   );
 }
