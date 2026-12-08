@@ -290,6 +290,7 @@ Unter **Positionen** steht je Zeile, was auf dem Beleg steht: **Kategorie**, **B
 
 - **Brutto oder netto:** Die Beträge trägst du brutto ein, wie sie meist auf dem Beleg stehen, oder schaltest oben rechts auf **Netto**. Das Umschalten ändert keinen Betrag. Wechselst du den Satz, bleibt der eingegebene Betrag, und Steuer und der andere Betrag ändern sich. Bei § 13b und beim innergemeinschaftlichen Erwerb stehen die Beträge netto. Hat die Auslesung (KI oder E-Rechnung) die Zeilen des Belegs gelesen, öffnet er auf **Netto**.
 - **Zeilen:** **Position hinzufügen** legt eine Zeile mit Kategorie, Satz und Privatanteil der vorigen an. Der Mülleimer entfernt eine Zeile, **⋯** daneben fügt eine darunter ein oder spaltet ihren [Privatanteil](#privatanteil) ab. Am Griff vorn verschiebst du eine Position.
+- **Am Handy** ist jede Position ein Knopf mit Kategorie, Betrag und Satz. Tippen öffnet ihre Felder von unten, **Fertig** schließt sie wieder. Verschieben geht dort über das Menü des Griffs.
 - **Ganz privat:** Im Einzelunternehmen und in der GbR wählst du die Kategorie **Privatentnahme**. Sind alle Positionen privat, bucht Haben den ganzen Beleg brutto als Entnahme ohne Vorsteuer; bei § 13b schuldest du die Umsatzsteuer trotzdem ([§ 13b Abs. 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Zum Privatkauf aus dem EU-Ausland siehe [Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg).
 - **Gutschriften** gibst du mit Minus ein.
 
