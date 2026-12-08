@@ -9,7 +9,7 @@ description: >-
 
 Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Bereich; alle Seiten stehen in der Navigation.
 
-## Aufsetzen
+## Aufsetzen und betreiben
 
 <div class="grid cards" markdown>
 
@@ -25,9 +25,9 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     ---
 
-    Konto und Passkey, Firmendaten, Ist oder Soll, Kontenrahmen und Nummernkreise.
+    Konto und Passkey, Firmendaten, Ist oder Soll, Kontenrahmen und Nummernkreise; Bedienung mit Schnellsuche und Tastatur.
 
-    [ELSTER einrichten](einrichtung-elster.md) · [E-Mail-Versand](einrichtung-email.md) · [Steuerberatung](steuerberatung.md)
+    [ELSTER einrichten](einrichtung-elster.md) · [E-Mail-Versand](einrichtung-email.md) · [Steuerberatung](steuerberatung.md) · [Suchen](suche.md)
 
 - :material-truck-outline:{ .lg .middle } **[Umzug und Import](umzug.md)**
 
@@ -57,15 +57,15 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     Rechnungen als ZUGFeRD oder XRechnung, Angebote, Kontakte und Zeiteinträge.
 
-    [Angebote](angebote.md) · [Zahlung und Mahnung](rechnungen-zahlung.md) · [Kontakte](kontakte.md)
+    [Angebote](angebote.md) · [Zahlung und Mahnung](rechnungen-zahlung.md) · [Kontakte](kontakte.md) · [Zeiteinträge](leistungen.md)
 
 - :material-receipt-text-outline:{ .lg .middle } **[Ausgaben](belege.md)**
 
     ---
 
-    Belege hochladen, per KI auslesen, prüfen und buchen; dazu Pauschalen, Kasse und Anlagen.
+    Belege hochladen, E-Rechnungen direkt und PDFs per KI auslesen, prüfen und buchen; dazu Pauschalen, Kasse und Anlagen.
 
-    [Belege bezahlen](belege-bezahlen.md) · [Kassenbuch](kasse.md) · [Anlagen und AfA](anlagen.md)
+    [Belege bezahlen](belege-bezahlen.md) · [Pauschalen](pauschalen.md) · [Kassenbuch](kasse.md) · [Anlagen und AfA](anlagen.md)
 
 - :material-bank-outline:{ .lg .middle } **[Bank](bank.md)**
 
@@ -79,9 +79,9 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     ---
 
-    Voranmeldung und Jahreserklärungen aus den Buchungen, direkt an ELSTER oder über Mein ELSTER.
+    Voranmeldung und Jahreserklärungen aus den Buchungen, direkt an ELSTER oder über Mein ELSTER; Bescheide aus dem ELSTER-Postfach.
 
-    [Jahreserklärungen](jahreserklaerung.md) · [Abgabe an ELSTER](elster-abgabe.md) · [Fristen](fristen.md)
+    [Jahreserklärungen](jahreserklaerung.md) · [Abgabe an ELSTER](elster-abgabe.md) · [Fristen](fristen.md) · [Finanzamt](finanzamt.md)
 
 </div>
 
@@ -93,7 +93,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     ---
 
-    EÜR, offene Posten, BWA und Liquidität; DATEV-Export und Jahresarchiv für die Kanzlei.
+    EÜR, offene Posten, BWA und Liquidität; DATEV-Export für die Kanzlei und Jahresarchiv für die Aufbewahrung.
 
     [DATEV-Export und Jahresarchiv](exporte.md) · [BWA](bwa.md) · [Liquidität](liquiditaet.md)
 
@@ -109,7 +109,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     ---
 
-    GbR mit Feststellung und Kapitalkonten, GmbH und UG mit Bilanz, E-Bilanz und Abschluss.
+    GmbH und UG mit Bilanz, E-Bilanz und Abschluss; GbR mit Feststellung und Kapitalkonten.
 
     [GbR](gbr-kapitalkonten.md) · [Abschluss für GmbH und UG](gmbh-abschluss.md)
 
