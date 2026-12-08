@@ -26,7 +26,7 @@ test.beforeAll(async ({ browser }) => {
   await page.getByRole("link", { name: new RegExp(NAME) }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   adresse = new URL(page.url()).pathname;
-  await page.getByLabel("Rechnungsnummer").fill("KN-4711");
+  await page.getByLabel("Rechnungsnummer", { exact: true }).fill("KN-4711");
   await page.getByLabel("Belegdatum").fill("2025-09-30");
   await page.getByLabel("Gesamt laut Beleg in Euro").fill("40,27");
   await page.locator(".page-head").getByRole("button", { name: "Speichern", exact: true }).click();
@@ -59,7 +59,7 @@ test("umrahmt jeden gefundenen Wert und nummeriert ihn am Feld; Zeigen hebt beid
   await expect(page.locator("#beleg-form [data-fund-marke]")).toHaveText(["1", "2", "3"]);
 
   // Feld → Box
-  await page.getByLabel("Rechnungsnummer").hover();
+  await page.getByLabel("Rechnungsnummer", { exact: true }).hover();
   await expect(box(page, 1)).toHaveClass(/aktiv/);
   await expect(box(page, 2)).not.toHaveClass(/aktiv/);
   await page.screenshot({ path: test.info().outputPath("fundstellen-desktop.png") });
@@ -85,7 +85,7 @@ test("Fokus im Feld rollt die Box ins Bild; die Boxen bleiben beim Zoomen an ihr
   await bilder(page);
   // Rollt die Box aus dem Bild, holt ein Fokus im Feld sie zurück
   await beleg.getByRole("region", { name: "Seitenansicht" }).evaluate((el) => el.scrollTo(el.scrollWidth, el.scrollHeight));
-  await page.getByLabel("Rechnungsnummer").focus();
+  await page.getByLabel("Rechnungsnummer", { exact: true }).focus();
   await expect(box(page, 1)).toBeInViewport();
   const nachher = await lage();
   expect(nachher.x).toBeCloseTo(vorher.x, 2);
