@@ -136,7 +136,8 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
     const [sessions] = await sql`select count(*)::int as n from session s join "user" u on u.id = s.user_id where u.email = 'kanzlei@example.de'`;
     expect(sessions!.n).toBe(0);
     // Die beendete Sitzung führt nicht mehr in die App, sondern zur erneuten Prüfung beim Anbieter (#2048)
-    await gehe(guest, `${BASE}/steuerberatung`);
+    // Landet beim Anbieter, nicht in Haben: kein Warten auf die Hydrierung
+    await guest.goto(`${BASE}/steuerberatung`);
     await expect(guest.getByRole("heading", { name: "Testanbieter" })).toBeVisible();
     await expect(guest).not.toHaveURL(new RegExp(`^${BASE}/`));
     await page.reload();
@@ -153,7 +154,8 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
     page.on("request", mitzaehlen);
     await ablaufen();
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.201" });
-    await gehe(page, "/einstellungen?bereich=zugaenge");
+    // Leitet zum Anbieter weiter; providerLogin wartet auf dessen Formular
+    await page.goto("/einstellungen?bereich=zugaenge");
     await providerLogin(page, "inhaberin@example.de", "haben-inhaber");
     await page.waitForURL(`${BASE}/einstellungen?bereich=zugaenge`);
     expect(anmeldungen).toHaveLength(1);
