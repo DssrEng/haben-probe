@@ -131,7 +131,12 @@ function ArticlesPage() {
                 {(needle || showArchived) && (
                   <>
                     {" "}
-                    <Link to="/artikel" onClick={() => setQuery("")}>
+                    <Link
+                      to="/artikel"
+                      onClick={(event) => {
+                        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setQuery("");
+                      }}
+                    >
                       Filter zurücksetzen
                     </Link>
                   </>
