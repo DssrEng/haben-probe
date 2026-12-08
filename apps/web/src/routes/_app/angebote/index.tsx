@@ -77,7 +77,12 @@ function QuotesPage() {
         ) : shown.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
             Kein Angebot passt zu „{query}“.{" "}
-            <Link to="/angebote" onClick={() => setQuery("")}>
+            <Link
+              to="/angebote"
+              onClick={(event) => {
+                if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setQuery("");
+              }}
+            >
               Filter zurücksetzen
             </Link>
           </p>
