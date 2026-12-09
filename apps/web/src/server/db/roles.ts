@@ -149,7 +149,7 @@ export async function grantApplicationAccess(owner: postgres.Sql, app: Identity)
     await tx`grant connect on database ${tx(app.database)} to ${tx(app.loginRole)}`;
     await tx`grant usage on schema public to ${tx(app.loginRole)}`;
     await tx`grant select, insert, update, delete on all tables in schema public to ${tx(app.loginRole)}`;
-    await tx`revoke insert, update, delete on public.audit_log, public.audit_chain, public.seals from ${tx(app.loginRole)}`;
+    await tx`revoke insert, update, delete, truncate on public.audit_log, public.audit_chain, public.seals from ${tx(app.loginRole)}`;
     await tx`grant usage on all sequences in schema public to ${tx(app.loginRole)}`;
     // Für den Healthcheck reicht der Zeitstempel, ohne Zugriff auf die übrigen Spalten oder Schreibrechte.
     await tx`grant usage on schema drizzle to ${tx(app.loginRole)}`;
