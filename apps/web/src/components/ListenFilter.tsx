@@ -82,7 +82,7 @@ export function textfilterWechsel<T extends { __TSR_key?: string }>(state: T) {
 /**
  * Text eines Filterfelds in der Adresse: Das Feld zeigt das Getippte sofort, die Adresse bekommt es nach einer kurzen
  * Pause (`schreibe`, mit `replace`, damit nicht jeder Buchstabe ein Schritt zurück ist). Ändert sich die Adresse von
- * außen, folgt das Feld ihr.
+ * außen, folgt das Feld ihr. Hat die Liste zwei Textfelder, navigiert `schreibe` mit `state: textfilterWechsel`.
  */
 export function useTextInAdresse(
   adresse: string | undefined,
