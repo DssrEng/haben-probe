@@ -271,6 +271,54 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
     expect(await verlauf.kleinunternehmerForMonth(year, 1)).toBe(false);
   });
 
+  it("vor der Einrichtung Gebuchtes zählt auch in der Datenbank als Regelbesteuerung (Sicherheitsreview)", async () => {
+    // Wie kleinunternehmerStand: Wer vor der Einrichtung bucht, hat die Vorgaben (Regelbesteuerung) benutzt
+    await company.loadCompany();
+    await buchen(`${year - 1}-06-15`, "SKR03");
+    await alsKleinunternehmer();
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 6)).toBe(false);
+    await expect(ohneApp(`kleinunternehmer = false, regelbesteuerung_ab = '${year - 1}-12-01'`)).rejects.toThrow(
+      "nach dem letzten Wechsel zum Kleinunternehmer",
+    );
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 6)).toBe(false);
+  });
+
+  it("Firmendaten löschen und mit Tag neu anlegen geht an der App vorbei nicht (Sicherheitsreview)", async () => {
+    const initial = await company.loadCompany();
+    await guard.saveCompany(actor, company.companySchema.parse({ ...initial, name: "Musterbetrieb Test", kleinunternehmer: false }), today);
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`insert into vat_returns (year, month, status, sent_at, locked_at) values (${year - 1}, 6, 'sent', now(), now())`;
+    });
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', ${actor}, true)`;
+        await tx`create temp table firma on commit drop as select * from company`;
+        await tx`update firma set regelbesteuerung_ab = ${`${year - 1}-12-01`}`;
+        await tx`delete from company where id = 1`;
+        await tx`insert into company select * from firma`;
+      }),
+    ).rejects.toThrow("Regelbesteuerung ab");
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 6)).toBe(false);
+  });
+
+  it.each([
+    ["nach vorn", `${year - 1}-06-01`, `${year - 1}-05-01`],
+    ["nach hinten", `${year - 1}-05-01`, `${year - 1}-06-01`],
+  ])("ein Tag aus der Einrichtung lässt sich %s verschieben, auch wenn davor als Kleinunternehmer gebucht ist (Review)", async (_, alt, neu) => {
+    const initial = await company.loadCompany();
+    const regel = company.companySchema.parse({ ...initial, name: "Musterbetrieb Test", kleinunternehmer: false });
+    await guard.saveCompany(actor, regel, today);
+    // „Bis zum Tag war ich Kleinunternehmer“, dann in dieser Zeit gebucht
+    await guard.saveCompany(actor, { ...regel, regelbesteuerungAb: alt }, today);
+    await buchen(`${year - 1}-02-10`, "SKR03");
+    // Im Februar ändert sich nichts; App und Datenbank lassen die Berichtigung zu
+    const jetzt = company.companySchema.parse(await company.loadCompany());
+    await guard.saveCompany(actor, { ...jetzt, regelbesteuerungAb: neu }, today);
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 2)).toBe(true);
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 5)).toBe(neu === `${year - 1}-06-01`);
+  });
+
   it("Einrichtung mit „Weiß ich nicht“ beim Kleinunternehmer macht das Vorjahr nicht zum Kleinunternehmer", async () => {
     await einrichtung.einrichtungSpeichern(
       actor,
