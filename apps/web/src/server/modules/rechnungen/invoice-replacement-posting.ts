@@ -3,14 +3,17 @@ import {
   istAnlagenabgangKonto,
   istRechnungsErloesKonto,
   legacyCorrectionPosting,
+  type Erloeswaehrung,
+  type InvoiceRevenuePosition,
   type InvoiceTotals,
   type Kontenrahmen,
   type PostingLine,
 } from "@haben/core";
 import { and, eq } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { type openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
+import { datevKostenstellenProblem, type openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
 import { advanceInvoicePosting } from "./advance-invoice.ts";
+import { InvoiceError } from "./invoice-error.ts";
 import { normalReplacementId } from "./invoice-replacement.ts";
 import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
 import type { Invoice } from "./invoices.ts";
@@ -40,6 +43,9 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
           credit: line.credit,
           taxCode: line.taxCode as PostingLine["taxCode"],
           basis: line.basis,
+          kost1: line.kost1,
+          kost2: line.kost2,
+          euerGruppierung: line.euerGruppierung,
         })),
       ),
     });
@@ -54,6 +60,8 @@ export async function postInvoice(
   company: Awaited<ReturnType<typeof openBooks>>,
   corrects: Invoice | undefined,
   description: string,
+  positionen?: readonly InvoiceRevenuePosition[],
+  waehrung?: Erloeswaehrung,
 ): Promise<void> {
   const replacedId = normalReplacementId(invoice);
   if (replacedId) return restorePaperCancellation(tx, company, invoice.id, replacedId, description);
@@ -61,17 +69,19 @@ export async function postInvoice(
   const assetDisposal = await alsAnlagenverkauf(tx, invoice, corrects);
   const bookings =
     invoice.advanceAccounting === "deferred"
-      ? await advanceInvoicePosting(invoice, totals, company.kontenrahmen, tx, assetDisposal)
+      ? await advanceInvoicePosting(invoice, totals, company.kontenrahmen, tx, assetDisposal, positionen, waehrung)
       : [
           {
             date: await invoiceVatDate(invoice, tx),
             // Übernommene Erlöse stehen in den alten Büchern; auch spätere Korrektur-Stornos folgen deren Ursprung.
             lines: (await correctsLegacyInvoice(tx, corrects))
               ? legacyCorrectionPosting(totals, company.kontenrahmen, versteuerung)
-              : invoicePosting(totals, company.kontenrahmen, versteuerung, invoice.taxTreatment, assetDisposal),
+              : invoicePosting(totals, company.kontenrahmen, versteuerung, invoice.taxTreatment, assetDisposal, positionen, waehrung),
           },
         ];
-  for (const booking of bookings)
+  for (const booking of bookings) {
+    const problem = datevKostenstellenProblem(company, { ...booking, description });
+    if (problem) throw new InvoiceError(problem);
     if (booking.lines.length)
       await post(tx, company, {
         date: booking.date,
@@ -80,6 +90,7 @@ export async function postInvoice(
         sourceId: invoice.id,
         lines: booking.lines,
       });
+  }
 }
 
 /**
