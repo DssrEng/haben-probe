@@ -1,8 +1,8 @@
 ---
-title: "Pauschalen ohne Beleg: Homeoffice, Fahrten, Verpflegung, Entfernungspauschale"
+title: "Pauschalen ohne Beleg: Homeoffice, Arbeitszimmer, Fahrten, Verpflegung"
 description: >-
-  Betriebsausgaben ohne Rechnung buchen: Homeoffice-Pauschale, Fahrten mit dem eigenen Fahrzeug,
-  Verpflegungsmehraufwand und Entfernungspauschale für Wege zur Betriebsstätte.
+  Betriebsausgaben ohne Rechnung buchen: Homeoffice-Tagespauschale, Jahrespauschale fürs Arbeitszimmer,
+  Fahrten mit dem eigenen Fahrzeug, Verpflegungsmehraufwand und Entfernungspauschale.
 ---
 
 # Pauschalen ohne Beleg
@@ -10,6 +10,7 @@ description: >-
 Unter **Pauschalen** trägst du Betriebsausgaben ein, für die es keine Rechnung gibt:
 
 - Homeoffice-Tage,
+- die Jahrespauschale für ein häusliches Arbeitszimmer,
 - Fahrten mit dem eigenen Fahrzeug,
 - Verpflegungsmehraufwand auf Geschäftsreisen,
 - Wege zwischen Wohnung und Betriebsstätte (Entfernungspauschale).
@@ -28,10 +29,21 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 - Ab 2023 zählt ein Tag auch dann, wenn du auswärts oder an der ersten Tätigkeitsstätte gearbeitet hast, sofern dir dauerhaft kein anderer Arbeitsplatz zur Verfügung steht (Nr. 6c Satz 2).
 - Du trägst die Tage je Monat ein. Haben bucht sie zum Monatsletzten.
 - Haben lässt nicht mehr Tage zu, als der Monat hat, und nicht mehr, als im Jahr erlaubt sind.
-- Konto: SKR03 4287, SKR04 6347 („Tagespauschale für die Tätigkeit in der häuslichen Wohnung“), für Buchungsjahre bis 2024 SKR03 4288, SKR04 6348: DATEV führt das Konto der Tagespauschale erst ab 2025.
+- Konto: SKR03 4287, SKR04 6347 („Tagespauschale für die Tätigkeit in der häuslichen Wohnung“). Bis Version 0.17 buchte Haben die Pauschale für 2024 und früher auf 4288 bzw. 6348, weil DATEV das Konto der Tagespauschale erst ab 2025 führt; seit #2391 gehört 4288 zum Arbeitszimmer, alte Buchungen bleiben aber, wo sie sind.
 - Anlage EÜR: Zeile „Tagespauschale“ (Kennzahl E6006405).
 
-Hast du ein häusliches Arbeitszimmer, das den Mittelpunkt deiner Arbeit bildet, setzt du stattdessen die Kosten oder die Jahrespauschale von 1.260 € an. Beides zusammen geht nicht. Das Arbeitszimmer buchst du als Beleg.
+## Arbeitszimmer-Jahrespauschale
+
+| Jahr | im Jahr | Kürzung | Welche Monate zählen | Quelle |
+|---|---|---|---|---|
+| ab 2023 | 1.260 € | 105 € je vollem Kalendermonat ohne Mittelpunkt | Monate, in denen das Arbeitszimmer den Mittelpunkt deiner gesamten betrieblichen Tätigkeit bildet | § 4 Abs. 5 Satz 1 Nr. 6b EStG |
+
+- Du trägst die Monate mit Mittelpunkt ein, nicht Tage: Die Pauschale gilt fürs Jahr und wird einmal gebucht. Bei 12 Monaten sind es 1.260 €, bei 11 Monaten 1.155 €.
+- Konto: SKR03 4288, SKR04 6348 („Miete/Nebenkosten häusliches Arbeitszimmer“).
+- Anlage EÜR: Zeile „Aufwendungen für ein häusliches Arbeitszimmer“ (Kennzahl E6003101).
+- Wer die tatsächlichen Kosten ansetzt, nimmt diese Pauschale nicht: Nr. 6b Satz 3 stellt beides gegeneinander.
+
+Arbeitszimmer und Homeoffice-Tagespauschale schließen sich aus. Beides darf gebucht sein; in die Anlage EÜR geht nur das Arbeitszimmer, und die Jahreserklärung sagt es dir als Hinweis.
 
 ## Fahrten mit dem Privatfahrzeug
 
