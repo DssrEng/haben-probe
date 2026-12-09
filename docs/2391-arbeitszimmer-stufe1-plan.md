@@ -28,10 +28,10 @@ Nicht in Stufe 1: Rechner für Flächen- und Nutzungsanteil, Aufstellung als PDF
 `kontenplan.ts`, neuer Eintrag neben `miete`:
 
 ```
-arbeitszimmer: { label: "Häusliches Arbeitszimmer (abziehbarer Anteil)", SKR03: "4288", SKR04: "6348", nicht: [] }
+arbeitszimmer: { label: "Häusliches Arbeitszimmer (abziehbarer Anteil)", SKR03: "4288", SKR04: "6348", nicht: ["direkt", "eigenesKonto"] }
 ```
 
-`nicht: []` bedeutet: alle Buchungswege offen, auch direkt und mit eigenem Konto. Prüfen, ob das gewollt ist; bei `hardware` sind `direkt` und `eigenesKonto` ausgeschlossen.
+`direkt` ausgeschlossen, weil der Anteil immer aus einem Beleg über den Gesamtbetrag entsteht; `eigenesKonto` ausgeschlossen, weil die Kategorie das sachliche Konto mitbringt. Begründung in `docs/adr/arbeitszimmer-eine-kategorie.md`.
 
 Der Kontenrahmen-Wechsel SKR03/SKR04 muss die Kategorie mitnehmen. `kontenrahmen-wechsel.test.ts:57` führt den Fall schon als Beispiel (`{ SKR03: "4288", SKR04: "6348" }`), es braucht den Kategorie-Fall dazu.
 
@@ -47,14 +47,20 @@ Der Kontenrahmen-Wechsel SKR03/SKR04 muss die Kategorie mitnehmen. `kontenrahmen
 Neue Rechnung, analog zur Tagespauschale in `pauschalen.ts`:
 
 ```
-jahrespauschaleArbeitszimmer(monateMitVoraussetzungen: number): Cents
+jahrespauschaleArbeitszimmer(monate: number): Cents
 ```
 
-1.260 € für zwölf Monate, 105 € Abzug je vollem Monat ohne die Voraussetzungen, nie negativ. Woher die Monatszahl kommt, ist offen: aus den Monaten der betrieblichen Tätigkeit (wie in der Anlage N) oder aus einer Eingabe. Das ist die erste Entscheidung, die der Plan offen lässt.
+1.260 € für zwölf Monate, 105 € Abzug je vollem Monat ohne die Voraussetzungen, nie negativ.
+
+Die Monatszahl wird erfasst, nicht abgeleitet: Feld „Monate als Mittelpunkt" neben dem Betrag, vorbelegt mit den Monaten der betrieblichen Tätigkeit aus dem Gründungs- und Aufgabedatum. Der Nutzer bestätigt. Begründung: „Mittelpunkt der gesamten betrieblichen Tätigkeit" ist eine Tatsache, die nur der Nutzer kennt; eine automatische Ableitung wäre eine Behauptung in einer Steuererklärung. Die Vorbelegung nimmt die Arbeit im Gründungsjahr ab.
 
 Bucheigenschaft: Auf demselben Konto wie die tatsächlichen Kosten, getrennt über die Herkunft (`pauschale` gegen `beleg`), so wie es die Fahrtkosten machen (`pauschalen.ts:105`).
 
-### 4. EÜR-Übernahme
+### 4. EÜR-Zuordnung der Kategorie
+
+`journal-euer.ts:84-88` entscheidet, wie eine Buchung in der EÜR landet, und sagt heute: „das Arbeitszimmer nur für eine Pauschale (#2015), andere Buchungen dort zählen nach dem Konto". Mit der neuen Kategorie braucht es dort eine eigene Zuordnung auf die EÜR-Zeile `arbeitszimmer`, sonst fällt eine Buchung auf 4288 mit Herkunft `beleg` durch die Pauschalen-Erkennung und landet je nach Kontenrahmen an der falschen Stelle. Rotbeweis: Buchung auf 4288 mit Herkunft `beleg` vor der Änderung falsch zugeordnet, danach auf `arbeitszimmer`.
+
+### 5. EÜR-Übernahme
 
 `packages/elster/src/euer-erklaerung.ts`, im Zweig `year >= 2024`:
 
@@ -64,9 +70,9 @@ Bucheigenschaft: Auf demselben Konto wie die tatsächlichen Kosten, getrennt üb
 
 `EuerFigures` braucht ein Feld `arbeitszimmer`. Die Zeile `zeilenwerte.ts:106` kennt beide Spalten schon (`E6005102` nicht abziehbar, `E6003101` abziehbar); zu prüfen ist, ob die Anzeige den neuen Wert aufnimmt oder eine zweite Quelle braucht.
 
-### 5. Ausschluss Tagespauschale
+### 6. Ausschluss Tagespauschale
 
-Kein stilles Nullsetzen. In der Jahresauswertung ein Hinweis, der die Monate nennt, in denen beides gebucht ist, mit Verweis auf § 4 Abs. 5 Satz 1 Nr. 6b und 6c EStG. firsttris hat das am 7. Dezember so bestätigt.
+Kein stilles Nullsetzen. In der Jahresauswertung ein Hinweis, der die Monate nennt, in denen beides gebucht ist, mit Verweis auf § 4 Abs. 5 Satz 1 Nr. 6b und 6c EStG. Der Hinweis nennt beide Beträge und die Summe, damit sichtbar ist, wie viel zu hoch die Zeile steht, nicht nur dass etwas kollidiert. Keine Sperre: Eine Buchung kann im Januar richtig sein und die Abrechnung kommt erst im Dezember. firsttris hat das am 7. Dezember so bestätigt.
 
 ## Datenmodell
 
@@ -107,19 +113,19 @@ Dazu je Baustein ein Test mit Rotbeweis:
 3. **Monatszahl der Pauschale.** Ohne klare Quelle ist die Kürzung nicht nachvollziehbar. Das ist die größte offene Stelle im Zuschnitt.
 4. **Kein Beleg für den Anteil.** Der Arbeitszimmer-Anteil ist keine Buchung mit eigenem Beleg; der Beleg belegt den Gesamtbetrag. firsttris hat am 3. Dezember entschieden, dass das über den Privatanteil am Beleg läuft (#1926 für den absoluten Anteil). Stufe 1 setzt darauf auf.
 
-## Offene Entscheidungen
+## Entschieden am 9. Dezember
 
-1. Woher kommt die Monatszahl für die Jahrespauschale: aus den Monaten der betrieblichen Tätigkeit wie in der Anlage N, oder aus einer Eingabe in den Einstellungen?
-2. `nicht: []` bei der Kategorie, oder `direkt` und `eigenesKonto` ausschließen wie bei `hardware`?
-3. Reicht beim Zusammentreffen von Pauschale und tatsächlichen Kosten ein Hinweis, oder soll die Pauschale gesperrt werden?
-4. Braucht es eine ADR für die Entscheidung „eine Kategorie, keine Unterkonten je Steuersatz"? Die Begründung steht im Issue-Kommentar vom 9. Dezember, sie gehört aber ins Repo, wenn sie das Kontenmodell betrifft.
+1. **Monatszahl:** Eingabe, vorbelegt mit den Monaten der betrieblichen Tätigkeit, vom Nutzer bestätigt. „Mittelpunkt der Tätigkeit" ist eine Tatsache, die nur der Nutzer kennt.
+2. **Kategorie:** `nicht: ["direkt", "eigenesKonto"]`. Der Anteil entsteht aus einem Beleg, und die Kategorie bringt das sachliche Konto mit.
+3. **Pauschale:** Hinweis, keine Sperre, mit beiden Beträgen und der Summe. Eine Sperre würde den legitimen Fall treffen, dass die Abrechnung erst im Dezember kommt.
+4. **ADR:** ja, `docs/adr/arbeitszimmer-eine-kategorie.md`. Es ist eine Entscheidung über das Kontenmodell, und die Begründung gehört nicht in einen Issue-Kommentar, der irgendwann zu ist.
 
 ## Reihenfolge
 
-1. Kategorie und Umbiegung, mit Tests (kleinster Schritt, sofort prüfbar)
-2. Pauschale, mit Tests
-3. EÜR-Übernahme, mit dem Fixture oben
-4. Ausschluss-Hinweis
-5. Doku: `docs/belege.md` oder `docs/buchhaltung.md`, je nachdem wo die Kategorien erklärt sind
+1. Kategorie, Umbiegung und EÜR-Zuordnung zusammen, mit Tests. Die drei hängen voneinander ab: ohne die Zuordnung landet eine Buchung auf 4288 an der falschen Stelle.
+2. Pauschale mit Monatsfeld, vorbelegt aus dem Tätigkeitszeitraum.
+3. EÜR-Übernahme, mit dem Fixture oben.
+4. Ausschluss-Hinweis mit beiden Beträgen.
+5. ADR und Doku: `docs/adr/arbeitszimmer-eine-kategorie.md` und die Kategorien-Erklärung in `docs/`.
 
 PR mit `Refs #2391`, nicht `Closes`, weil Stufe 2 offen bleibt.
