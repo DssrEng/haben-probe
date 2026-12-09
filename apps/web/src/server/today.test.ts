@@ -13,4 +13,14 @@ describe("today", () => {
     vi.stubEnv("E2E_TODAY", "nicht-ein-datum");
     expect(today(new Date("2026-12-09T00:05:00+01:00"))).toBe("2026-12-09");
   });
+
+  it("ignoriert ein E2E-Datum, das kein Kalenderdatum ist", () => {
+    vi.stubEnv("E2E_TODAY", "2026-02-30");
+    expect(today(new Date("2026-12-09T00:05:00+01:00"))).toBe("2026-12-09");
+  });
+
+  it("akzeptiert einen gültigen Schalttag als E2E-Datum", () => {
+    vi.stubEnv("E2E_TODAY", "2024-02-29");
+    expect(today(new Date("2026-12-09T00:05:00+01:00"))).toBe("2024-02-29");
+  });
 });
