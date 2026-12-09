@@ -10,19 +10,24 @@ import { formatTaxRate } from "./tax-rate.ts";
  * Betrag liegt auf einem Aufwandskonto, auf das er nicht gehört (die EÜR verschiebt sich).
  *
  * Nur ein Hinweis, keine Sperre: Manche Belege weisen die Steuer je Satz gerundet aus, und ein Beleg, der sie wirklich
- * falsch ausweist, bleibt trotzdem die Grundlage der Buchung. Die Toleranz ist deshalb ein Cent je Zeile.
+ * falsch ausweist, bleibt trotzdem die Grundlage der Buchung. Die Toleranz deckt deshalb die Rundung ab, mit der Zahl der
+ * Positionen wachsend (toleranzFuer).
  */
 
-/** Toleranz je Zeile: die Rundung auf den Cent, mehr nicht */
+/** Kleinste Toleranz je Zeile: die Rundung auf den Cent, mehr nicht */
 export const STEUER_TOLERANZ: Cents = 1;
 
 /**
  * Toleranz je Satzzeile bei einer Steuer, die im Beleg steht. Eine Kasse rundet je Position, die Abweichung wächst also mit
- * der Zahl der Positionen: höchstens ein halber Cent je Position plus die letzte Rundung. Eine Zeile mit einer Position
- * bleibt bei einem Cent, darunter geht es nicht.
+ * der Zahl der Positionen: höchstens ein halber Cent je Position plus die letzte Rundung. Rundet sie die Steuer aus dem
+ * Brutto und bildet das Netto als Rest, wirkt der Fehler je Position zweimal, in der Steuer und über das Netto mit dem
+ * Satz: höchstens 0,5 × (1 + Satz) Cent je Position. Eine Zeile mit einer Position bleibt bei einem Cent, darunter geht
+ * es nicht.
  */
-export function toleranzFuer(anzahl: number): Cents {
-  return Math.max(STEUER_TOLERANZ, Math.ceil((anzahl + 1) / 2));
+export function toleranzFuer(anzahl: number, satz: BasisPoints = 0): Cents {
+  // Abgerundet, weil die Abweichung ganze Cent sind: 24 Positionen zu 19 % ergeben 14,78, also 14 Cent
+  const ausBrutto = Math.floor((anzahl * (10_000 + satz) + 10_000) / 20_000);
+  return Math.max(STEUER_TOLERANZ, Math.ceil((anzahl + 1) / 2), ausBrutto);
 }
 
 /** Eine Betragszeile des Belegs, wie sie die Prüfung liest */
@@ -55,7 +60,7 @@ export function steuerWeichtVomSatzAb(zeilen: readonly SatzsteuerZeile[]): Steue
     // Rundung; dort gibt es nichts zu melden.
     if (zeile.ausBeleg === false) return [];
     const erwartet = taxOf(zeile.net, zeile.taxRate);
-    return Math.abs(zeile.tax - erwartet) > toleranzFuer(zeile.anzahl ?? 1) ? [{ ...zeile, erwartet }] : [];
+    return Math.abs(zeile.tax - erwartet) > toleranzFuer(zeile.anzahl ?? 1, zeile.taxRate) ? [{ ...zeile, erwartet }] : [];
   });
 }
 
