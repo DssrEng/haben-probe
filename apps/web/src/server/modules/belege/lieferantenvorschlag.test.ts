@@ -154,6 +154,16 @@ describe.skipIf(!testDatabaseUrl)("Lieferantenvorschlag und IBAN als Vorschlag (
     });
   });
 
+  it("eine überlange einzelne E-Mail wird nicht gekürzt vorgeschlagen", async () => {
+    const id = await photo(null, null, { email: `a@x.de${"e".repeat(1000)}` });
+    expect((await suggestion.supplierSuggestion(id)).contact.email).toBeUndefined();
+  });
+
+  it("ein Land aus Zeichen außerhalb von A bis Z bleibt aus dem Vorschlag weg, auch wenn Großschreibung es zu zwei Buchstaben macht", async () => {
+    const id = await photo(null, null, { land: "ß" });
+    expect((await suggestion.supplierSuggestion(id)).contact.land).toBeUndefined();
+  });
+
   it("falsche Prüfziffer bleibt sichtbar; ohne IBAN kein Vorschlag", async () => {
     const wrong = await photo("DE00 1203 0000 0000 2020 51", "IBAN DE00 1203 0000 0000 2020 51");
     expect((await suggestion.supplierSuggestion(wrong)).iban).toMatchObject({ iban: "DE00120300000000202051", valid: false });
