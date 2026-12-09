@@ -1,8 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { footerAction } from "./pick-option.ts";
-import { fristenOeffnen, warteAufHydrierung } from "./einrichtung.ts";
+import { fristenOeffnen } from "./einrichtung.ts";
 import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
+import { warteAufHydrierung } from "./warten.ts";
 
 /**
  * Barrierefreiheit und Tastaturbedienung, mit den Daten und der Sitzung aus app.spec.ts (Projekt „mit-daten“ in
@@ -593,7 +594,7 @@ test("Seitenwechsel über einen Link im Inhalt setzt den Fokus auf den Inhalt", 
   await page.getByRole("main").getByRole("link", { name: "Neue Rechnung" }).focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/rechnungen\/neu$/);
-  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
 });
 
@@ -612,18 +613,18 @@ test("Archiv: Nur der gewählte Bereich und die gewählten Filter tragen aria-cu
 
 test("Feld aus der gemeinsamen Komponente: Nur der Name klickt, der Hinweis gehört zur Beschreibung", async ({ page }) => {
   await open(page, "/kontakte/neu");
-  const feld = page.getByRole("textbox", { name: "Ort", exact: true });
+  const feld = page.getByRole("textbox", { name: "Straße und Hausnummer", exact: true });
   const flaeche = await feld.boundingBox();
   if (!flaeche) throw new Error("Feld ohne Fläche");
 
   // Auf Höhe des Feldnamens am rechten Rand des Felds: dort steht nichts mehr
   await page.mouse.click(flaeche.x + flaeche.width - 8, flaeche.y - 14);
   await expect(feld).not.toBeFocused();
-  await page.getByText("Ort", { exact: true }).click();
+  await page.getByText("Straße und Hausnummer", { exact: true }).click();
   await expect(feld).toBeFocused();
 
-  const email = page.getByRole("textbox", { name: "E-Mail", exact: true });
-  await expect(email).toHaveAccessibleDescription(/Mehrere Adressen/);
+  const adresszusatz = page.getByRole("textbox", { name: "Adresszusatz", exact: true });
+  await expect(adresszusatz).toHaveAccessibleDescription(/Abteilung, c\/o, Gebäude/);
 });
 
 /** Felder, die nicht über `Field` gebaut sind: ein umschließendes `label.field`, oder ein Feldname, dessen `for` ins Leere zeigt */

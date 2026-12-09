@@ -4,9 +4,9 @@ import { deflateSync } from "node:zlib";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { optionList } from "./pick-option.ts";
 import { SESSION } from "./daten.ts";
-import { warteAufHydrierung } from "./einrichtung.ts";
+
 import { HANDY, ziehen } from "./kopfzeile.ts";
-import { abgearbeitet, serverAufrufe } from "./warten.ts";
+import { abgearbeitet, gehe, mitServerAufrufen, serverAufrufe, warteAufHydrierung } from "./warten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 
 /**
@@ -1019,7 +1019,6 @@ test("Vorschau: Das Briefpapier bleibt auf einem langen Blatt so groß wie im PD
     await page.getByLabel("Hinweis auf der Rechnung (optional)").fill(Array.from({ length: 90 }, (_, i) => `Hinweiszeile ${i + 1}`).join("\n"));
     await vorschauKnopf(page).click();
     await expect.poll(() => svg(page)).toContain("<image");
-    await page.waitForLoadState("networkidle");
     const seiten = blatt(page).locator(".sheet-page img");
     await expect
       .poll(() => seiten.evaluateAll((bilder) => bilder.every((bild) => (bild as HTMLImageElement).complete && (bild as HTMLImageElement).naturalWidth > 0)))
@@ -1085,8 +1084,41 @@ test("Die Meldung „Fußzeile gespeichert“ bleibt stehen, wenn sich die Spalt
     await expect(karte.getByRole("status").last()).toContainText("Fußzeile gespeichert", { timeout: 1000 });
   } finally {
     await karte.getByLabel("Eigene Fußzeile").uncheck();
-    await karte.getByRole("button", { name: "Fußzeile speichern" }).click();
-    await page.waitForLoadState("networkidle");
+    await mitServerAufrufen(page, () => karte.getByRole("button", { name: "Fußzeile speichern" }).click());
+    await page.context().close();
+  }
+});
+
+test("Fußzeile: Eine Änderung gleich nach „gespeichert“ bleibt, auch wenn das Neuladen dauert", async ({ browser }) => {
+  const page = await editor(browser, BREIT);
+  await gehe(page, "/einstellungen?bereich=gestaltung");
+  const karte = page.getByRole("region", { name: "Fußzeile" });
+  const eigene = karte.getByRole("checkbox", { name: "Eigene Fußzeile" });
+  const speichern = karte.getByRole("button", { name: "Fußzeile speichern" });
+  // Nur das Neuladen nach dem Speichern bremsen; so kommt der gespeicherte Stand sicher erst nach der Meldung, falls die
+  // Karte nicht darauf wartet
+  const laden = (url: URL) => url.pathname.startsWith("/_serverFn/");
+  await page.route(laden, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    await new Promise((weiter) => setTimeout(weiter, 1500));
+    await route.fulfill({ response: await route.fetch() });
+  });
+  try {
+    await eigene.check();
+    const aufrufe = serverAufrufe(page);
+    await speichern.click();
+    await expect(karte.getByRole("status").last()).toContainText("Fußzeile gespeichert");
+    await eigene.uncheck();
+    // Speichern und Neuladen ganz durch, dann muss der Schalter noch aus sein
+    await aufrufe.fertig();
+    await expect(eigene).not.toBeChecked();
+  } finally {
+    await page.unroute(laden);
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    if (await eigene.isChecked()) {
+      await eigene.uncheck();
+      await mitServerAufrufen(page, () => speichern.click());
+    }
     await page.context().close();
   }
 });

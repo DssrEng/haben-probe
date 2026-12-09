@@ -23,6 +23,7 @@ import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
+import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { createTakenOverInvoice } from "./rechnung-uebernehmen.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
@@ -46,7 +47,7 @@ import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, type FremdRe
  */
 
 /** Nur Rechnungen: Gutschriften sind in Haben keine Rechnung, negative Beträge also ausgeschlossen */
-const cents = z.number().int().min(0).max(2_147_483_647);
+const cents = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
 export const foreignInvoiceSchema = z.object({
   /** Nummer aus dem Fremdsystem; sie bleibt unverändert */
@@ -166,6 +167,8 @@ export async function adoptForeignInvoice(
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, input.contactId));
       if (!contact) throw new InvoiceError("Der Kunde fehlt.");
       await assertAdoptable(tx, company, contact, input, totals, umsatzStand);
+      // Vor dem ersten Schreiben: erst der Nummernkreis, dann die Hash-Kette (#2569)
+      const numbering = await raiseCounterForForeignNumber(tx, input.number, input.issueDate);
 
       const invoice = await createTakenOverInvoice(tx, {
         company,
@@ -194,6 +197,7 @@ export async function adoptForeignInvoice(
           paymentReference: input.paymentReference,
         },
       });
+      await assertForeignNumberingCurrent(tx, numbering);
       const id = invoice.id;
 
       await post(tx, company, {
@@ -373,7 +377,7 @@ function xmlMismatch(invoice: IncomingInvoice, input: AdoptInput): string | null
   const xmlTaxes = groupByRate(invoice.taxes.map((t) => ({ rate: t.rate, net: t.base, tax: t.tax })));
   if (xmlTaxes.length !== given.length || !xmlTaxes.every(same)) return "Netto oder Steuer je Steuersatz weichen ab";
   const category = invoice.taxes.map((t) => t.category).find((c) => !TREATMENTS_OF_CATEGORY[c]?.includes(input.taxTreatment));
-  if (category !== undefined) return `Steuerkategorie ${category} statt ${TAX_TREATMENTS[input.taxTreatment].label}`;
+  if (category !== undefined) return `Steuerkategorie ${category} statt ${TAX_TREATMENTS[input.taxTreatment].kurz}`;
   return null;
 }
 

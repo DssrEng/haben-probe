@@ -3,7 +3,7 @@ import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse, belegLoeschen } from "./einrichtung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
-import { bilder } from "./warten.ts";
+import { bilder, gehe, warteAufSeite } from "./warten.ts";
 
 /** Vorschau eines Belegs in Haben statt in der PDF-Anzeige des Browsers (#2155). Alle Daten sind erfunden. */
 
@@ -28,8 +28,7 @@ const DATEIEN: { name: string; mimeType: string; buffer: Buffer }[] = [
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage({ storageState: SESSION });
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   for (const datei of DATEIEN) {
     await page.locator("input[type=file][multiple]").setInputFiles([datei]);
     await expect(page.getByText(`${datei.name}: abgelegt.`)).toBeVisible();
@@ -51,11 +50,10 @@ test.afterAll(async ({ browser }) => {
 
 /** Öffnet den Beleg aus der Liste und gibt die Adresse seiner Datei zurück */
 async function oeffnen(page: Page, name: string): Promise<string> {
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   return `/api/beleg/${page.url().split("/").at(-1)}`;
 }
 
@@ -235,6 +233,46 @@ test("Beschädigtes PDF: Meldung am Beleg statt eines leeren Rahmens", async ({ 
   const karte = beleg.locator(".seiten-ersatz");
   expect(await karte.evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).boxShadow])).toEqual(["0px", "none"]);
   expect(await axeVerstoesse(page)).toEqual([]);
+});
+
+test("Eine abgelehnte PDF-Seite lässt sich im offenen Beleg erneut laden", async ({ page }) => {
+  const ersteSeite = /\/api\/belegseite\/[^/]+\/1\?/;
+  await page.route(ersteSeite, (route) => route.fulfill({ status: 429, headers: { "Cache-Control": "no-store" } }));
+  let textAbgelehnt = false;
+  await page.route(/_serverFn/, async (route) => {
+    const antwort = await route.fetch();
+    const inhalt = await antwort.text();
+    if (!textAbgelehnt && inhalt.includes('"lines"') && inhalt.includes("Rechnung")) {
+      textAbgelehnt = true;
+      return route.fulfill({ json: { result: "ausgelastet" } });
+    }
+    return route.fulfill({ response: antwort });
+  });
+  await oeffnen(page, RECHNUNG);
+  const blatt = seiten(page).locator('[data-seite="1"]');
+  await expect(blatt).toContainText("Seite 1 lässt sich nicht darstellen.");
+  await page.unroute(ersteSeite);
+  await blatt.getByRole("button", { name: "Erneut versuchen" }).click();
+  await geladen(blatt.getByRole("img", { name: "Seite 1" }));
+  await expect(blatt.locator(".pdf-text-word").filter({ hasText: "Rechnung" })).toBeVisible();
+  expect(textAbgelehnt).toBe(true);
+});
+
+test("Ausgelastete Vorschau: Der Text der Seite kommt ohne Klick nach", async ({ page }) => {
+  // Die ersten beiden Antworten mit dem Text der Seite melden Auslastung, das Bild kommt gleich
+  let abgelehnt = 0;
+  await page.route(/_serverFn/, async (route) => {
+    const antwort = await route.fetch();
+    const inhalt = await antwort.text();
+    if (abgelehnt >= 2 || !inhalt.includes('"lines"') || !inhalt.includes("Rechnung")) return route.fulfill({ response: antwort });
+    abgelehnt += 1;
+    return route.fulfill({ json: { result: "ausgelastet" } });
+  });
+  await oeffnen(page, RECHNUNG);
+  const blatt = seiten(page).locator('[data-seite="1"]');
+  await geladen(blatt.getByRole("img", { name: "Seite 1" }));
+  await expect(blatt.locator(".pdf-text-word").filter({ hasText: "Rechnung" })).toBeVisible();
+  expect(abgelehnt).toBe(2);
 });
 
 test("Störung beim Laden: „Erneut versuchen“ zeigt die Seiten, und die Bildbreite folgt danach weiter dem Fenster", async ({ page }) => {
