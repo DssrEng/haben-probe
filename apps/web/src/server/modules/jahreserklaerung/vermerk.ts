@@ -201,7 +201,9 @@ async function bestandPruefen(form: VermerkForm, year: number, transferTicket: s
  * zugleich festschreiben. Je Formular und Jahr ist nur ein Vermerk möglich; ein Transferticket gehört zu genau einer
  * Erklärung, nur Anlage EÜR und ein älterer Vermerk der Einkommensteuererklärung desselben Jahres teilen sich eins.
  * Die Umsatzsteuererklärung lässt sich auch nach dem Jahresabschluss vermerken (#2232), Körperschaft- und
- * Gewerbesteuer wie bei der Übermittlung erst danach.
+ * Gewerbesteuer wie bei der Übermittlung erst danach. Der Abschluss schreibt die Buchungen des Jahres fest
+ * (Migration 0098, § 146 Abs. 4 AO); der Vermerk ändert keine, er hängt nur eine unveränderliche Zeile an. Die
+ * Erklärung nach § 18 Abs. 3 UStG gibt eine beratene GmbH oft erst nach dem Abschluss ab (§ 149 Abs. 3 AO).
  *
  * Der Betrag laut Protokoll bleibt maßgeblich und wird unverändert gespeichert. Weicht er vom in Haben gerechneten Wert ab,
  * verlangt der Vermerk eine ausdrückliche Bestätigung; die Abweichung bleibt an der Zeile festgehalten. Eine harte Sperre
