@@ -258,6 +258,23 @@ test("Eine abgelehnte PDF-Seite lässt sich im offenen Beleg erneut laden", asyn
   expect(textAbgelehnt).toBe(true);
 });
 
+test("Ausgelastete Vorschau: Der Text der Seite kommt ohne Klick nach", async ({ page }) => {
+  // Die ersten beiden Antworten mit dem Text der Seite melden Auslastung, das Bild kommt gleich
+  let abgelehnt = 0;
+  await page.route(/_serverFn/, async (route) => {
+    const antwort = await route.fetch();
+    const inhalt = await antwort.text();
+    if (abgelehnt >= 2 || !inhalt.includes('"lines"') || !inhalt.includes("Rechnung")) return route.fulfill({ response: antwort });
+    abgelehnt += 1;
+    return route.fulfill({ json: { result: "ausgelastet" } });
+  });
+  await oeffnen(page, RECHNUNG);
+  const blatt = seiten(page).locator('[data-seite="1"]');
+  await geladen(blatt.getByRole("img", { name: "Seite 1" }));
+  await expect(blatt.locator(".pdf-text-word").filter({ hasText: "Rechnung" })).toBeVisible();
+  expect(abgelehnt).toBe(2);
+});
+
 test("Störung beim Laden: „Erneut versuchen“ zeigt die Seiten, und die Bildbreite folgt danach weiter dem Fenster", async ({ page }) => {
   // Die erste Antwort mit den Seitenangaben scheitert, wie bei einem abgebrochenen Prozess
   let gestoert = false;
