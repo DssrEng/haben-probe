@@ -516,12 +516,21 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
     // gebuchten Pauschalen, nicht aus dem Verhältnis von Monaten zu zwölft, damit die Zahl zum Beleg passt.
     const { betrag: ausschluss, monate, ganzjaehrig } = data.tagespauschaleAusschluss;
     const bleibt = tagespauschale - ausschluss;
-    if (ausschluss === 0) {
+    if (ausschluss === 0 && data.jahrespauschale > 0) {
       // Beide Pauschalen liegen im Jahr, aber in verschiedenen Monaten: Dann bleibt jede voll stehen, und der
       // Satz „soweit" greift nicht. Ein „0,00 Euro gehen nicht ein" waere hier irrefuehrend.
       issues.push({
         tone: "hinweis",
         text: `Für das Arbeitszimmer sind ${formatEuro(arbeitszimmer)} und für die Tagespauschale ${formatEuro(tagespauschale)} gebucht, aber in verschiedenen Monaten. Der Abzug der Tagespauschale ist nur unzulässig, soweit sich die Zeiträume decken (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG); hier bleibt deshalb jede der beiden Pauschalen in der Summe stehen.`,
+        link: "/pauschalen",
+      });
+    } else if (ausschluss === 0) {
+      // Der Betrag auf dem Arbeitszimmer kommt aus Belegen, nicht aus der Pauschale. Nr. 6b greift trotzdem, aber
+      // ein Beleg traegt keinen Zeitraum: Welche Monate sich decken, weiss Haben hier nicht, und es verspricht
+      // deshalb nichts, was es nicht rechnen kann.
+      issues.push({
+        tone: "hinweis",
+        text: `Auf dem Arbeitszimmer liegen ${formatEuro(arbeitszimmer)} aus Belegen, dazu ${formatEuro(tagespauschale)} Tagespauschale; eine Jahrespauschale ist nicht gebucht. Der Abzug der Tagespauschale ist nicht zulässig, soweit ein Abzug nach Nr. 6b vorgenommen wird (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG). Welchen Zeitraum die Belege betreffen, lässt sich aus ihnen nicht ablesen; Haben nimmt deshalb nichts aus der Summe und lässt beides stehen. Prüfe, ob sich die Zeiträume decken.`,
         link: "/pauschalen",
       });
     } else {

@@ -606,11 +606,32 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const company = await loadCompany();
     const hinweise = (data: typeof euer) => annual.euerIssues(company, data).filter((i) => i.tone === "hinweis" && /Tagespauschale/.test(i.text));
     expect(hinweise(euer)).toHaveLength(0);
-    const [hinweis] = hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000, tagespauschale: 126_000 } });
-    expect(hinweis?.text).toContain("600,00");
-    expect(hinweis?.text).toContain("1.260,00");
-    expect(hinweis?.text).toContain("Nr. 6c Satz 3");
-    expect(hinweis?.link).toBe("/pauschalen");
+    // Der Betrag auf dem Arbeitszimmer kommt hier aus Belegen: keine Pauschale gebucht, also kein Monatsvergleich
+    const [belege] = hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000, tagespauschale: 126_000 } });
+    expect(belege?.text).toContain("600,00");
+    expect(belege?.text).toContain("1.260,00");
+    expect(belege?.text).toContain("Nr. 6c Satz 3");
+    expect(belege?.text).toContain("aus Belegen");
+    expect(belege?.text).toContain("lässt sich aus ihnen nicht ablesen");
+    expect(belege?.link).toBe("/pauschalen");
+    // Mit gebuchter Jahrespauschale und ohne Ueberschneidung steht jede Pauschale fuer sich
+    const [pauschale] = hinweise({
+      ...euer,
+      jahrespauschale: 126_000,
+      tagespauschaleAusschluss: { betrag: 0, monate: [], ganzjaehrig: false },
+      figures: { ...euer.figures, arbeitszimmer: 126_000, tagespauschale: 72_000 },
+    });
+    expect(pauschale?.text).toContain("in verschiedenen Monaten");
+    expect(pauschale?.text).toContain("jede der beiden Pauschalen");
+    // Mit Ueberschneidung nennt er die Monate und den Betrag
+    const [treffer] = hinweise({
+      ...euer,
+      jahrespauschale: 126_000,
+      tagespauschaleAusschluss: { betrag: 7_200, monate: [9], ganzjaehrig: false },
+      figures: { ...euer.figures, arbeitszimmer: 126_000, tagespauschale: 72_000 },
+    });
+    expect(treffer?.text).toContain("Betroffen sind September");
+    expect(treffer?.text).toContain("72,00");
     // Einzeln gebucht gibt es nichts zu erklären
     expect(hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000 } })).toHaveLength(0);
     expect(hinweise({ ...euer, figures: { ...euer.figures, tagespauschale: 126_000 } })).toHaveLength(0);
