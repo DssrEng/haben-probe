@@ -61,3 +61,35 @@ networks:
 #   restore:
 #     volumes:
 #       - ~/.ssh:/root/.ssh:ro
+
+# Secrets als Dateien statt in .env (Docker-Secrets, ein Secret-Store auf dem Host): Die Werte stehen dann weder in .env
+# noch in `docker inspect`. In .env bleiben DB_PASSWORD, AUTH_SECRET, ENCRYPTION_KEY und RESTIC_PASSWORD leer; je Wert
+# genau eine Quelle, sonst startet der Dienst nicht. Die App läuft als UID 1000 und muss ihre Dateien lesen können.
+# pgpass enthält eine Zeile `*:*:*:*:<DB-Passwort>` und braucht Modus 0600; database-url die ganze Adresse
+# (postgres://haben:<DB-Passwort>@db:5432/haben). Welche Variablen _FILE kennen: docs/installation-konfiguration.md.
+#
+# secrets:
+#   db-password: { file: ./secrets/db-password }
+#   pgpass: { file: ./secrets/pgpass }
+#   database-url: { file: ./secrets/database-url }
+#   auth-secret: { file: ./secrets/auth-secret }
+#   encryption-key: { file: ./secrets/encryption-key }
+#   restic-password: { file: ./secrets/restic-password }
+#
+# services:
+#   db:
+#     secrets: [db-password]
+#     environment:
+#       POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+#   app:
+#     secrets: [database-url, auth-secret, encryption-key]
+#     environment:
+#       DATABASE_URL_FILE: /run/secrets/database-url
+#       BETTER_AUTH_SECRET_FILE: /run/secrets/auth-secret
+#       HABEN_ENCRYPTION_KEY_FILE: /run/secrets/encryption-key
+#   backup: &backup-secrets
+#     secrets: [pgpass, restic-password]
+#     environment:
+#       PGPASSFILE: /run/secrets/pgpass
+#       RESTIC_PASSWORD_FILE: /run/secrets/restic-password
+#   restore: *backup-secrets

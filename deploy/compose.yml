@@ -21,10 +21,12 @@ x-backup: &backup
     db:
       condition: service_healthy
   environment:
-    PGPASSWORD: ${DB_PASSWORD}
+    # Passwörter als Datei statt in .env: Abschnitt „Secrets als Dateien“ in deploy/compose.override.example.yml
+    PGPASSWORD: ${DB_PASSWORD:-}
     # Standard: Volume backups auf diesem Host. Besser ein zweites System: sftp:…, s3:…, rest:…
     RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-/backups}
-    RESTIC_PASSWORD: ${RESTIC_PASSWORD:?RESTIC_PASSWORD fehlt in .env}
+    # Ohne RESTIC_PASSWORD und RESTIC_PASSWORD_FILE meldet das Backup den Fehler im Status
+    RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
     # Eigener Name je Instanz, wenn mehrere ein Repository teilen
     BACKUP_HOST: ${BACKUP_HOST:-haben}
     BACKUP_TIME: ${BACKUP_TIME:-03:15}
@@ -49,7 +51,8 @@ services:
     environment:
       POSTGRES_USER: haben
       POSTGRES_DB: haben
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD fehlt in .env}
+      # Leer, wenn POSTGRES_PASSWORD_FILE es aus einer Datei liest (compose.override.yml)
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
     volumes:
       - db:/var/lib/postgresql/data
     healthcheck:
@@ -74,7 +77,8 @@ services:
       - no-new-privileges:true
     environment:
       # Alte .env ohne getrennte Adressen startet weiter mit dem bisherigen Zugang.
-      DATABASE_URL: ${DATABASE_URL:-postgres://haben:${DB_PASSWORD}@db:5432/haben}
+      # Ohne DB_PASSWORD leer, damit DATABASE_URL_FILE greifen kann
+      DATABASE_URL: ${DATABASE_URL:-${DB_PASSWORD:+postgres://haben:${DB_PASSWORD}@db:5432/haben}}
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
       # Betriebsart: false lokale Anmeldung, true ausschließlich OpenID Connect mit Rollen aus Gruppen (docs/installation-sso.md)
       OIDC_ONLY: ${OIDC_ONLY:-false}
@@ -89,8 +93,9 @@ services:
       # Nur mit SSO und mehreren Firmen: Adresse des Firmenportals für „Zum Firmenportal“ (statt HABEN_FIRMEN)
       HABEN_FIRMENPORTAL_URL: ${HABEN_FIRMENPORTAL_URL:-}
       BETTER_AUTH_URL: https://${DOMAIN:?DOMAIN fehlt in .env}
-      BETTER_AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET fehlt in .env}
-      HABEN_ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY fehlt in .env}
+      # Fehlen beide und ihre Gegenstücke mit _FILE, startet die App nicht und nennt die Variable
+      BETTER_AUTH_SECRET: ${AUTH_SECRET:-}
+      HABEN_ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       ERIC_HOME: ${ERIC_HOME:-}
       ERIC_AUTO_INSTALL: ${ERIC_AUTO_INSTALL:-}
       ERIC_SHA256: ${ERIC_SHA256:-}
