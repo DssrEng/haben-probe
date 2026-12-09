@@ -406,11 +406,11 @@ Mehr unter [Belege](belege.md#privatanteil).
 Rechnest du Belege oder Rechnungen in US-Dollar, Pfund oder einer anderen Währung ab, braucht Haben die Umsatzsteuer-Umrechnungskurse (§ 16 Abs. 6 UStG).
 
 - **Quelle:** Das Bundesministerium der Finanzen veröffentlicht sie monatlich im Datenportal als CSV (Datenlizenz Deutschland – Namensnennung 2.0).
-- **Abruf:** Haben ruft sie von selbst ab, sobald du Fremdwährung nutzt: höchstens einmal am Tag und nur, solange die Kurse des Vormonats fehlen. Belege und Rechnungsentwürfe, die auf einen Kurs warten, rechnet es danach um.
+- **Abruf:** Haben ruft sie von selbst ab, sobald du Fremdwährung nutzt: höchstens einmal am Tag und nur, solange die Kurse des Vormonats fehlen. Belege und Rechnungsentwürfe, die auf einen Kurs warten, rechnet es danach um. Warten Belege auf einen Kurs, nennt der Bereich Währung, Monat und Zahl der Belege; fehlt der Kurs mehr als sieben Tage nach Monatsende, als Warnung ([Fremdwährung](belege-ausland.md#fremdwährung)).
 
 Unter **Einstellungen › Fremdwährung** siehst du die gespeicherten Kurse nach Monat (Standard: neuester Monat mit BMF-Kursen, mit Filter nach Währung) oder als Verlauf für eine einzelne Währung (sowie gesammelt für selbst eingetragene Kurse) und kannst
 
-- die Kurse sofort abrufen (**Kurse jetzt abrufen**),
+- die Kurse sofort abrufen (**Kurse jetzt abrufen**), dazu die früherer Jahre, auf deren Kurs ein Beleg wartet,
 - die CSV-Datei des BMF selbst hochladen, wenn der Server das Internet nicht erreicht,
 - einen Kurs von Hand eintragen, etwa vorläufig für einen Monat, den das BMF noch nicht veröffentlicht hat. Veröffentlicht das BMF den Monat, ersetzt der amtliche Kurs deinen.
 
@@ -447,10 +447,11 @@ Kläre einen Wechsel vorher mit deiner Steuerberatung.
 
 ## Rechnungsnummern
 
-Rechnungsnummern haben ab Werk die Form `JAHR-NNN`, zum Beispiel `2026-034`; das Format lässt sich ändern ([Nummernformat](#nummernformat)). Lückenlos und fortlaufend sollen die Nummern sein, damit das Finanzamt bei einer Prüfung sieht, dass keine Rechnung fehlt.
+Rechnungsnummern haben ab Werk die Form `JAHR-NNN`, zum Beispiel `2026-034`; das Format lässt sich ändern ([Nummernformat](#nummernformat)). Fortlaufend und ohne Lücken außer den unten genannten Sprüngen sollen die Nummern sein, damit das Finanzamt bei einer Prüfung sieht, dass keine Rechnung fehlt.
 
 - **Zähler:** beginnt ab Werk jedes Jahr bei 1 oder läuft auf Wunsch weiter (siehe [Zähler](#zähler)); das Jahr kommt aus dem Rechnungsdatum.
 - **Vergabe:** erst beim Festschreiben, in derselben Transaktion wie PDF, XML und Buchung. Schlägt dabei etwas fehl, wird keine Nummer verbraucht. Entwürfe haben noch keine Nummer, deshalb entstehen keine Lücken.
+- **Rechnungen aus einem Fremdsystem** im selben Format: Übernimmst du eine mit einer höheren Nummer, springt der Zähler ihres Kreises dahinter: das Jahr in ihrer Nummer, bei durchlaufendem Zähler der eine Kreis, beim Zähler je Kunde der Kreis der Kundennummer in der Nummer ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)). Die übersprungenen Nummern sind eine Lücke wie beim Setzen der nächsten Nummer, zulässig wie unter [Zähler](#zähler). Den Sprung hält das Audit-Protokoll mit der übernommenen Rechnung fest.
 
 Unter **Einstellungen › Rechnungen › Rechnungsnummern** siehst du die nächste Nummer des laufenden Jahres, bei durchlaufendem Zähler die nächste überhaupt; **Angebotsnummern** darunter dasselbe für Angebote. Auftragsbestätigungen haben einen festen Nummernkreis ohne Einstellung ([Auftragsbestätigung](angebote.md#auftragsbestätigung-und-lieferschein)).
 
@@ -492,7 +493,7 @@ Beides ist zulässig; eine Rechnungsnummer muss nur einmalig sein (UStAE 14.5 Ab
 - **Auf „läuft weiter“ umschalten:** Haben zählt hinter der letzten Nummer des jüngsten Jahres weiter; die nächste Nummer kannst du danach unter **Rechnungsnummern** bzw. **Angebotsnummern** setzen, etwa auf die nächste aus sevDesk.
 - **Zurück auf „beginnt jedes Jahr neu“:** geht nur mit dem Jahr im Format; der Zähler des Jahres steht dann, wo er vor dem Umschalten stand. Ergibt das eine schon vergebene Nummer, meldet Haben sie wie bei einem Formatwechsel (unten).
 - Storno und Korrektur zählen im selben Kreis wie Rechnungen.
-- **Eigener Zähler je Kunde** geht mit beiden Zähler-Arten: Jeder Kunde zählt in einem eigenen Kreis, das Format braucht dann `{KUNDENNR}`. Beim Einschalten übernimmt der Kundenkreis den höchsten Zählerstand seiner bisherigen Belege, sonst beginnt er bei 1; die nächste Nummer steht auf der Seite des Kontakts. Die Kundennummer muss über alle Kontakte eindeutig sein und ist gesperrt, sobald ein Beleg in ihrem Kreis festgeschrieben ist.
+- **Eigener Zähler je Kunde** geht mit beiden Zähler-Arten: Jeder Kunde zählt in einem eigenen Kreis, das Format braucht dann `{KUNDENNR}`. Beim Einschalten übernimmt der Kundenkreis den höchsten Zählerstand seiner bisherigen Belege und der übernommenen Fremdrechnungen mit seiner Kundennummer in der Nummer, sonst beginnt er bei 1; die nächste Nummer steht auf der Seite des Kontakts. Die Kundennummer muss über alle Kontakte eindeutig sein und ist gesperrt, sobald ein Beleg in ihrem Kreis festgeschrieben ist.
 - Das Format gilt für alles, was ab dann festgeschrieben wird; schon vergebene Nummern bleiben, wie sie sind. Der Zähler läuft beim Wechsel weiter.
 - Ergibt das neue Format eine Nummer, die es schon gibt, schreibt Haben nicht fest, sondern meldet „Die Nummer … ist schon vergeben“; der Zähler bleibt stehen. Das passiert nur bei sehr ähnlichen Formaten.
 - Der Bankabgleich findet die Nummer im Verwendungszweck in jedem Format.

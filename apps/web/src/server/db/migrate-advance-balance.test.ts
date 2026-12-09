@@ -97,7 +97,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
         { postanschrift_adresszusatz: "", postanschrift_strasse: "", postanschrift_plz: "", postanschrift_ort: "" },
       ]);
       expect(await sql`select zahlungssatz, schlusssatz_angebot from company where id=1`).toEqual([{ zahlungssatz: "", schlusssatz_angebot: "" }]);
-      // Altbestand ohne Tag des Wechsels zur Regelbesteuerung (Migration 0454, #2772)
+      // Altbestand ohne Tag des Wechsels zur Regelbesteuerung (Migration 0456, #2772)
       expect(await sql`select regelbesteuerung_ab from company where id=1`).toEqual([{ regelbesteuerung_ab: null }]);
       expect(await sql`select tax_details from invoices where id=${invoiceId}`).toEqual([{ tax_details: null }]);
       expect(await sql`select paid_via, paid_on from invoices where id=${invoiceId}`).toEqual([{ paid_via: null, paid_on: null }]);

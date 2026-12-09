@@ -1,5 +1,5 @@
 {
-  "id": "7c112e65-b9ab-4135-b9d1-0b72712ce950",
+  "id": "04b33e79-67a5-4a19-84cd-37a47002fa77",
   "prevId": "8bb34023-28b7-4b36-ac85-7114401a9a9d",
   "version": "7",
   "dialect": "postgresql",
@@ -4586,12 +4586,6 @@
           "notNull": true,
           "default": false
         },
-        "regelbesteuerung_ab": {
-          "name": "regelbesteuerung_ab",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "founded_on": {
           "name": "founded_on",
           "type": "date",
@@ -4885,10 +4879,6 @@
         "company_mindestbestand": {
           "name": "company_mindestbestand",
           "value": "\"company\".\"mindestbestand\" >= 0"
-        },
-        "company_regelbesteuerung_ab": {
-          "name": "company_regelbesteuerung_ab",
-          "value": "not \"company\".\"kleinunternehmer\" or \"company\".\"regelbesteuerung_ab\" is null"
         },
         "company_extraction_limits": {
           "name": "company_extraction_limits",
@@ -7604,6 +7594,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "gbr_partner_number": {
+          "name": "gbr_partner_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wartend_von": {
+          "name": "wartend_von",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wartend_fehler": {
+          "name": "wartend_fehler",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "locked_at": {
           "name": "locked_at",
           "type": "timestamp with time zone",
@@ -7839,6 +7847,19 @@
           "tableTo": "recurring_documents",
           "columnsFrom": [
             "recurring_document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documents_gbr_partner_number_gbr_partners_id_fk": {
+          "name": "documents_gbr_partner_number_gbr_partners_id_fk",
+          "tableFrom": "documents",
+          "tableTo": "gbr_partners",
+          "columnsFrom": [
+            "gbr_partner_number"
           ],
           "columnsTo": [
             "id"
@@ -25020,7 +25041,8 @@
       "schema": "public",
       "values": [
         "neu",
-        "gebucht"
+        "gebucht",
+        "wartend"
       ]
     },
     "public.extraction_status": {
