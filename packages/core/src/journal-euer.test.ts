@@ -277,8 +277,10 @@ describe.each(KONTENRAHMEN)("EÜR-Zeilen aus dem Journal wie computeEuer (%s)", 
         { account: ACCOUNTS[kr].privateinlagen, debit: 0, credit: 6_000, taxCode: null },
       ];
       expect(ausJournal(kr, lines, "pauschale")).toEqual(erwartet([{ kind: "pauschale", date: DATUM, amount: 6_000, art: "homeoffice" }]));
-      // Eine andere Buchung auf dem Konto, etwa eine manuelle für das Arbeitszimmer, bleibt, wie sie war
-      expect(euerZuordnung(kr, frueher)).toBeNull();
+      // Seit #2391 ist 4288/6348 das Konto des häuslichen Arbeitszimmers: Eine Buchung dort ohne Pauschale gehört
+      // jetzt in E6003101 (ausgabe:arbeitszimmer) statt ins Nichts. Bis dahin lieferte die Zuordnung null, und der
+      // Betrag fehlte in der EÜR ganz — das war der Anlass für die Kategorie.
+      expect(euerZuordnung(kr, frueher)).toBe("ausgabe:arbeitszimmer");
     });
 
     it("Privatnutzung eines Firmenwagens mit Umsatzsteuer (Herkunft Anlage)", () => {

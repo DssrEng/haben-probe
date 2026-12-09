@@ -2459,6 +2459,7 @@ export const journalEntries = pgTable(
         "allocation",
         "asset",
         "pauschale",
+        "pauschaleArbeitszimmer",
         "kasse",
         "ausbuchung",
         "manuell",

@@ -236,6 +236,8 @@ const EUER_CATEGORY_FIELDS: Record<Aufwandskategorie, EuerFigureKey> = {
   // Anlage EÜR 2025: Erhaltungsaufwendungen (Zeile 48, Kz 225) und Miete/Pacht für Geschäftsräume (Zeile 39, Kz 150)
   reparatur: "erhaltung",
   miete: "miete",
+  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: die Aufwendungen für das häusliche Arbeitszimmer, Zeile 46 der Anlage EÜR 2025 (E6003101)
+  arbeitszimmer: "arbeitszimmer",
   // Anlage EÜR 2025, Zeile 47 (Kz 222) „Miete/Leasing für bewegliche Wirtschaftsgüter (ohne Kfz)“ (#2363)
   geraeteMiete: "mieteLeasing",
   geraeteLeasing: "mieteLeasing",

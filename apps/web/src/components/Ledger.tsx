@@ -42,6 +42,7 @@ export const JOURNAL_SOURCE = {
   allocation: "Bank",
   asset: "Anlage",
   pauschale: "Pauschale",
+  pauschaleArbeitszimmer: "Arbeitszimmer",
   kasse: "Kasse",
   ausbuchung: "Ausbuchung",
   manuell: "Manuell",
