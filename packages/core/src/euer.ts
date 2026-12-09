@@ -139,6 +139,9 @@ export type EuerLineKey =
   | "erstatteteUst"
   | "kursgewinne"
   | "kursverluste"
+  /** GmbH und UG: importierte Buchungen auf Erfolgskonten ohne eigene Zeile, nach der Kontoart (#2650, journal-euer.ts) */
+  | "sonstigeEinnahmen"
+  | "sonstigeAusgaben"
   | `ausgabe:${ExpenseCategory}`
   | `pauschale:${PauschaleArt}`
   | "personal"
@@ -191,6 +194,8 @@ export const EUER_LABELS = {
   erstatteteUst: "Vom Finanzamt erstattete Umsatzsteuer",
   kursgewinne: "Erträge aus Kursdifferenzen",
   kursverluste: "Aufwendungen aus Kursdifferenzen",
+  sonstigeEinnahmen: "Sonstige Einnahmen",
+  sonstigeAusgaben: "Sonstige Ausgaben",
   afa: "AfA auf bewegliche Wirtschaftsgüter",
   sonderAfa: "Sonderabschreibungen nach § 7g EStG",
   gwg: "Sofortabschreibung geringwertiger Wirtschaftsgüter",
@@ -256,6 +261,8 @@ export function euerErgebnis(
       | "ustEntnahmen"
       | "kursgewinne"
       | "kursverluste"
+      | "sonstigeEinnahmen"
+      | "sonstigeAusgaben"
       | "personal"
       | "steuerNebenleistungen"
       | "schuldzinsenAnlage"
@@ -269,6 +276,7 @@ export function euerErgebnis(
     ...optional("privateKfz"),
     ...optional("sachentnahmen"),
     ...optional("kursgewinne"),
+    ...optional("sonstigeEinnahmen"),
     line("vereinnahmteUst", EUER_LABELS.vereinnahmteUst),
     ...optional("ustEntnahmen"),
     line("erstatteteUst", EUER_LABELS.erstatteteUst),
@@ -298,6 +306,7 @@ export function euerErgebnis(
     ...optional("steuerNebenleistungen"),
     ...optional("schuldzinsenAnlage"),
     ...optional("schuldzinsen"),
+    ...optional("sonstigeAusgaben"),
     line("vorsteuer", EUER_LABELS.vorsteuer),
     line("gezahlteUst", EUER_LABELS.gezahlteUst),
   ];

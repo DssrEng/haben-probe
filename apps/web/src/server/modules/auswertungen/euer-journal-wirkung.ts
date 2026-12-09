@@ -89,6 +89,8 @@ export interface EuerLauf {
   /** Rechnungen mit „Verkauf aus dem Anlagevermögen“ (#2022) */
   anlagenverkaeufe: Set<string>;
   zaehler: { ungeklaerteImporte: number };
+  /** GmbH und UG: Importe auf Erfolgskonten ohne Zeile zählen nach der Kontoart (#2650, sonstigeNachKontoart) */
+  nachKontoart: boolean;
   ursprung: Map<string, Ursprung>;
   /** Für die BWA (#1635): die Wirkungen mit ihren Konten (EuerAusJournal.konten) */
   mitKonten?: boolean;
@@ -219,11 +221,13 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
       herkunft,
       leereEuerAusJournal(l.mitKonten),
       kleinunternehmer,
+      l.nachKontoart && b.sourceType === "import",
     ),
     umkehr ? -1 : 1,
   );
   if (importAnteil) {
-    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), "sonst", summe, kleinunternehmer);
+    // Der Anteil an einer importierten Buchung auf Ziel (euer-import.ts)
+    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), "sonst", summe, kleinunternehmer, l.nachKontoart);
     return summe;
   }
   if (!hatOffenenPosten || ausgeglichen === 0) return summe;
