@@ -237,6 +237,28 @@ describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
     expect(entnahme("brutto", umgeschaltet)).toMatchObject(entnahme("netto", mitAnteil)!);
   });
 
+  it("auch eine Position ohne Rundungsrest nimmt den Cent, bevor ihn eine Entnahme bekommt", () => {
+    // 10,02 € und 20,02 € zu je 50 % privat, daneben 100,00 € betrieblich ohne Rest: 24,71 € Steuer des Satzes gegen 24,70 €
+    const erste = netto("10,02");
+    const zweite = netto("20,02");
+    const mitAnteilen = aenderePositionen(
+      aenderePositionen(
+        [erste, neuerAnteil(erste.key, 9001, "50", 1900), zweite, neuerAnteil(zweite.key, 9002, "50", 1900), netto("100,00")],
+        9001,
+        { prozent: "50" },
+        "netto",
+      ),
+      9002,
+      { prozent: "50" },
+      "netto",
+    );
+    const steuern = (basis: "netto" | "brutto", positionen: PositionState[]) =>
+      positionenFuerSpeichern(positionen, basis)
+        .filter((z) => z.parentId !== null)
+        .map((z) => z.tax);
+    expect(steuern("brutto", wechsleBasis(mitAnteilen, "brutto"))).toEqual(steuern("netto", mitAnteilen));
+  });
+
   it("50 % privat neben einer Gutschrift gleicher Höhe: die Entnahme behält ihre Steuer", () => {
     const kauf = netto("100,00");
     const mitAnteil = aenderePositionen([kauf, neuerAnteil(kauf.key, 9001, "50", 1900), netto("-100,00")], 9001, { prozent: "50" }, "netto");

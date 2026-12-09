@@ -264,6 +264,38 @@ test("Handy: Fremdwährung und § 13b zeigen die Beträge in der Währung und ne
   await speichern();
 });
 
+test("Schmales Fenster mit Scrollleiste: Das Blatt hält die Breite der Seite, auch mit der Auswahl darin", async ({ browser }) => {
+  // Ein Desktop-Browser unter 640 px mit klassischer Scrollleiste (15 px): Die Sperre der Seite nimmt sie weg, der Rand hält
+  // ihre Breite, sonst spränge der Beleg hinter dem Blatt in die Breite
+  const kontext = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 600, height: 700 } });
+  const seite = await kontext.newPage();
+  try {
+    // Headless blendet Scrollleisten aus (--hide-scrollbars): eine Leiste von 15 px, die wie im Browser mit der Sperre der
+    // Seite (overflow: hidden) wegfällt
+    await seite.addInitScript(() => {
+      const breite = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!.get!;
+      Object.defineProperty(Element.prototype, "clientWidth", {
+        get(this: Element) {
+          if (this !== document.documentElement) return breite.call(this);
+          return window.innerWidth - (getComputedStyle(this).overflowY === "hidden" ? 0 : 15);
+        },
+      });
+    });
+    await gehe(seite, belegUrl);
+    await warteAufHydrierung(seite);
+    expect(await seite.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(15);
+    const rand = () => seite.evaluate(() => getComputedStyle(document.body).paddingRight);
+    await positionOeffnen(seite, 1);
+    expect(await rand(), "Blatt offen").toBe("15px");
+    // Die Auswahl der Kategorie öffnet als zweites Blatt darüber; die Breite der Leiste bleibt die gemessene
+    await kategorieFeld(seite, 1).click();
+    await expect(seite.locator(".option-sheet[open]")).toHaveCount(1);
+    expect(await rand(), "Auswahl im Blatt offen").toBe("15px");
+  } finally {
+    await kontext.close();
+  }
+});
+
 test("Handy: Während die KI ausliest, steht die Übersicht ohne Knopf da", async () => {
   const id = belegUrl.split("/").pop()!;
   const [vorher] = await sql`select extraction_status, extraction_queue_position from documents where id = ${id}`;

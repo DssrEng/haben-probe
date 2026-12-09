@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, type RefObject, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { scrollleisteMerken } from "../lib/seitensperre.ts";
 import { useKeyboardInset } from "../lib/use-keyboard-inset.ts";
 import { useSwipeToClose } from "../lib/use-swipe-to-close.ts";
 import { SheetGrip } from "./SheetGrip.tsx";
@@ -80,9 +81,7 @@ export function OptionSheet({
   useLayoutEffect(() => {
     const sheet = dialogRef.current;
     if (!sheet) return;
-    // Breite der Scrollleiste, bevor die Sperre sie wegnimmt (styles.css, wie DocumentPreview)
-    const html = document.documentElement;
-    html.style.setProperty("--page-scrollbar", `${window.innerWidth - html.clientWidth}px`);
+    scrollleisteMerken();
     sheet.showModal();
     initialFocus.current?.focus({ preventScroll: true });
     const field = returnFocus.current;

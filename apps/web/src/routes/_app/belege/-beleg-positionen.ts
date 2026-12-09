@@ -179,9 +179,9 @@ export function wechsleBasis(positionen: PositionState[], basis: Basis): Positio
 
 /**
  * Steuer je Satz aus der Summe der Netto auf die Positionen: jede ihre eigene, gerundet; was zur Steuer des Satzes fehlt, in
- * einzelnen Cent an die Positionen mit dem größten Rundungsrest in dieser Richtung, zuerst an die ohne Privatanteil. So weicht
- * kein Brutto mehr als einen Cent von Netto plus eigener Steuer ab, auch mit Gutschrift im Satz kippt kein Vorzeichen, und
- * eine Entnahme in Prozent behält ihren Betrag, wo es eine Position ohne gibt
+ * einzelnen Cent an die Positionen mit dem größten Rundungsrest in dieser Richtung. Zuerst an die ohne Privatanteil, dort
+ * auch ohne Rest, solange ihr Vorzeichen bleibt: So verschiebt sich keine Entnahme in Prozent, wo es eine Position ohne gibt.
+ * Kein Brutto weicht mehr als einen Cent von Netto plus eigener Steuer ab, auch mit Gutschrift im Satz kippt kein Vorzeichen.
  */
 function steuerJePosition(positionen: readonly PositionState[], mitAnteil: ReadonlySet<number | null>): Map<number, Cents> {
   const jePosition = new Map<number, Cents>();
@@ -198,7 +198,11 @@ function steuerJePosition(positionen: readonly PositionState[], mitAnteil: Reado
     const richtung = Math.sign(offen);
     const reihe = satz
       .map((_, i) => i)
-      .filter((i) => Math.sign(rest[i]!) === richtung)
+      .filter((i) => {
+        const net = satz[i]!.net!;
+        if (Math.sign(rest[i]!) === richtung) return true;
+        return rest[i] === 0 && net !== 0 && !mitAnteil.has(satz[i]!.key) && (eigene[i]! + richtung) * Math.sign(net) >= 0;
+      })
       .sort((a, b) => Number(mitAnteil.has(satz[a]!.key)) - Number(mitAnteil.has(satz[b]!.key)) || richtung * (rest[b]! - rest[a]!));
     for (const i of reihe.slice(0, Math.abs(offen))) eigene[i] = eigene[i]! + richtung;
     for (const [i, p] of satz.entries()) jePosition.set(p.key, eigene[i]!);

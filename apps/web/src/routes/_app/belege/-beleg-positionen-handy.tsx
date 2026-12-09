@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutE
 import { Icon } from "../../../components/Icon.tsx";
 import { kategorienMitKonten, wahlWert } from "../../../components/KategorieMitKonten.ts";
 import { SheetGrip } from "../../../components/SheetGrip.tsx";
+import { scrollleisteMerken } from "../../../lib/seitensperre.ts";
 import { useKeyboardInset } from "../../../lib/use-keyboard-inset.ts";
 import { useSwipeToClose } from "../../../lib/use-swipe-to-close.ts";
 import { istAnteil, type PositionState } from "./-beleg-positionen.ts";
@@ -193,6 +194,7 @@ export function PositionBlatt({
   useLayoutEffect(() => {
     const blatt = dialog.current;
     if (!blatt) return;
+    scrollleisteMerken();
     blatt.showModal();
     // Eine gerade angelegte Position setzt den Fokus selbst in ihr Feld; sonst der Titel, damit am Handy nicht gleich die
     // Tastatur aufspringt (WAI-ARIA APG, Dialog: statisches Element am Anfang)
