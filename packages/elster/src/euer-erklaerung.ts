@@ -43,12 +43,16 @@ export function euerVorzeichenMeldungen(f: EuerFigures, year: number): string[] 
  * steht. `figures` bleiben unverändert, weil Anzeige und Hinweis beide Beträge zeigen müssen. Es wird nichts
  * addiert und nichts umgebucht, nur die eine Zeile ausgenommen, die das Gesetz ausnimmt.
  */
-export function ohneAusgeschlosseneTagespauschale(f: EuerFigures): EuerFigures {
-  return f.arbeitszimmer ? { ...f, tagespauschale: 0 } : f;
+export function ohneAusgeschlosseneTagespauschale(f: EuerFigures, ausschluss?: Cents): EuerFigures {
+  // Ohne Angabe gilt die alte Fassung: ein Arbeitszimmer nimmt die Tagespauschale ganzjährig heraus. Der Aufrufer,
+  // der die Monate kennt, gibt den Betrag mit, der wirklich zusammenfaellt (Nr. 6c Satz 3 sagt "soweit").
+  const betrag = ausschluss ?? (f.arbeitszimmer ? (f.tagespauschale ?? 0) : 0);
+  if (betrag === 0) return f;
+  return { ...f, tagespauschale: Math.max(0, (f.tagespauschale ?? 0) - betrag) };
 }
 
-export function euerTotals(f: EuerFigures): { einnahmen: Cents; ausgaben: Cents; gewinn: Cents } {
-  const summen = ohneAusgeschlosseneTagespauschale(f);
+export function euerTotals(f: EuerFigures, ausschluss?: Cents): { einnahmen: Cents; ausgaben: Cents; gewinn: Cents } {
+  const summen = ohneAusgeschlosseneTagespauschale(f, ausschluss);
   const einnahmen = EUER_EINNAHMEN.reduce((s, k) => s + (summen[k] ?? 0), 0);
   const ausgaben = EUER_AUSGABEN.reduce((s, k) => s + (summen[k] ?? 0), 0);
   return { einnahmen, ausgaben, gewinn: einnahmen - ausgaben + iabGewinnkorrektur(summen) };
@@ -62,6 +66,8 @@ export interface EuerAllgemein {
 
 export interface EuerXmlInput extends Omit<Envelope, "datenArt"> {
   allgemein: EuerAllgemein;
+  /** Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfaellt; ohne Angabe ganzjährig, wenn ein Arbeitszimmer da ist */
+  tagespauschaleAusschluss?: Cents;
   figures: EuerFigures;
   anlagen: AveuerAnlage[];
 }
@@ -272,10 +278,11 @@ export function buildEuerXml(input: EuerXmlInput): string {
   const { figures: gegliedert } = euerUstUmgliedern(input.figures, input.year);
   // Alle Knoten und die Summen kommen aus derselben Fassung. Sonst stünde die Tagespauschale als Abzug in
   // Tagespauschale_1 und fehlte gleichzeitig in E6005301 und E6007002, eine Erklärung, die sich selbst widerspricht.
-  const f = ohneAusgeschlosseneTagespauschale(gegliedert);
+  const f = ohneAusgeschlosseneTagespauschale(gegliedert, input.tagespauschaleAusschluss);
   // Rückfall: bliebe danach ein negativer Betrag übrig, nimmt ihn die Anlage EÜR nicht an
   const vorzeichen = euerVorzeichenMeldungen(f, input.year);
   if (vorzeichen.length > 0) throw new ElsterEingabeError(vorzeichen.join(" "));
+  // `f` ist schon die Fassung ohne den Ausschluss; ein zweiter Abzug hier wäre doppelt
   const { einnahmen, ausgaben, gewinn } = euerTotals(f);
 
   const euer: XmlNode = [

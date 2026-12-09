@@ -1070,7 +1070,7 @@ export const pauschalen = pgTable(
     description: text("description").notNull(),
     /** Homeoffice: { tage }; Fahrt: { km (einfach, eine Nachkommastelle), fahrzeug, hinUndZurueck, satz, stand }; Verpflegung: { tag, fruehstueck, mittag, abend };
      * Entfernung: { tage, km, betriebsstaette }; Arbeitszimmer: { jahr, monate } */
-    details: jsonb("details").$type<Record<string, string | number | boolean>>().notNull(),
+    details: jsonb("details").$type<Record<string, string | number | boolean | number[]>>().notNull(),
     /** Beim Storno negativ */
     amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
     /** Storno: die aufgehobene Pauschale */

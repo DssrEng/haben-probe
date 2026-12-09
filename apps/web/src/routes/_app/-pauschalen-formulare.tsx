@@ -111,15 +111,19 @@ export function HomeofficeForm({ data, onNotice }: { data: Data; onNotice: (n: N
  * vollem Kalendermonat ohne Mittelpunkt gekürzt. Kein Tag, kein Monat: die Pauschale gilt für das Jahr und wird einmal
  * gebucht; die Monatszahl ist die Angabe, die den Betrag bestimmt.
  */
+const MONATSNAMEN = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] as const;
+
 export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
   const { busy, submit } = useSubmit(onNotice);
   const jahr = data.year;
-  const [monate, setMonate] = useState("");
-  const n = Number(monate) || 0;
-  const betrag = jahrespauschaleArbeitszimmer(jahr, n);
+  // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur fuer sie (Nr. 6c Satz 3)
+  const [monate, setMonate] = useState<number[]>([]);
+  const n = monate.length;
+  const betrag = jahrespauschaleArbeitszimmer(jahr, monate);
   const { form, error, check } = useSubmitCheck({
-    monate: monate === "" ? "Trag die Monate mit Mittelpunkt ein." : n < 1 || n > 12 ? "Zwischen 1 und 12 Monaten." : null,
+    monate: n === 0 ? "Wähl mindestens einen Monat mit Mittelpunkt." : null,
   });
+  const umschalten = (monat: number) => setMonate((alt) => (alt.includes(monat) ? alt.filter((m) => m !== monat) : [...alt, monat].sort((a, b) => a - b)));
 
   if (jahr < 2023) {
     return (
@@ -134,7 +138,7 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
     if (!check()) return;
     const element = event.currentTarget;
     const description = String(new FormData(element).get("description") ?? "").trim();
-    void submit({ art: "arbeitszimmer", jahr, monate: n, description }, element, "Jahrespauschale Arbeitszimmer");
+    void submit({ art: "arbeitszimmer", jahr, monate, description }, element, "Jahrespauschale Arbeitszimmer");
   }
 
   return (
@@ -146,7 +150,16 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
       </p>
       <div className="form-grid">
         <Field label="Monate mit Mittelpunkt" error={error("monate")}>
-          {(control) => <input {...control} value={monate} onChange={(e) => setMonate(e.target.value.replace(/\D/g, ""))} inputMode="numeric" required />}
+          {(control) => (
+            <div className="monats-haken" role="group" aria-describedby={control["aria-describedby"]} aria-invalid={control["aria-invalid"]}>
+              {MONATSNAMEN.map((name, i) => (
+                <label key={name} className="monats-haken-feld">
+                  <input type="checkbox" id={i === 0 ? control.id : undefined} checked={monate.includes(i + 1)} onChange={() => umschalten(i + 1)} />
+                  <span>{name}</span>
+                </label>
+              ))}
+            </div>
+          )}
         </Field>
         <Field label="Notiz (optional)">{(control) => <input {...control} name="description" maxLength={300} />}</Field>
       </div>

@@ -1,4 +1,13 @@
-import { fahrtStrecke, fahrzeugLabel, formatEuro, PAUSCHALE_LABEL, REISETAG_LABEL, type PauschaleArt, type Reisetag } from "@haben/core";
+import {
+  fahrtStrecke,
+  fahrzeugLabel,
+  formatEuro,
+  PAUSCHALE_LABEL,
+  pauschaleMonateAusDetails,
+  REISETAG_LABEL,
+  type PauschaleArt,
+  type Reisetag,
+} from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -51,7 +60,11 @@ export function detailText(entry: Entry): string {
   if (entry.art === "homeoffice") return `${d.tage} Tag${d.tage === 1 ? "" : "e"}`;
   if (entry.art === "entfernung") return `${d.tage} Tag${d.tage === 1 ? "" : "e"} × ${d.km} km einfache Entfernung`;
   // Ohne eigenen Zweig faellt die Jahresart in den Verpflegungszweig und rendert REISETAG_LABEL[undefined]
-  if (entry.art === "arbeitszimmer") return `${d.monate} Monat${d.monate === 1 ? "" : "e"} mit Mittelpunkt`;
+  if (entry.art === "arbeitszimmer") {
+    // Aeltere Buchungen speichern nur die Anzahl, neue die Monate. Die Zahl bleibt lesbar, die Monate sagen mehr.
+    const monate = pauschaleMonateAusDetails(d);
+    return `${monate.length} Monat${monate.length === 1 ? "" : "e"} mit Mittelpunkt`;
+  }
   if (entry.art === "fahrt") {
     // Dieselbe Strecke wie bei der Buchung (fahrtStrecke), aus der einfachen Strecke an der Pauschale
     const gesamt = fahrtStrecke(Number(d.km), Boolean(d.hinUndZurueck)) / 1000;

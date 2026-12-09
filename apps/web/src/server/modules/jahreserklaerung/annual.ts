@@ -56,6 +56,7 @@ import {
   type ZehnTageKennzeichen,
 } from "../auswertungen/index.ts";
 import { computeVatFigures, loadFrequencies, type VatFigures } from "../umsatzsteuer/index.ts";
+import { jahrespauschaleBetrag, tagespauschaleAusschluss } from "../buchhaltung/pauschalen.ts";
 import { kz48Einordnen, type Kz48Gesperrt } from "./kz48.ts";
 import { PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
 
@@ -404,10 +405,18 @@ export interface EuerYear {
   zehnTage: ZehnTageKennzeichen;
   /** Umsatzsteuer, die zwischen Zeile 18 und Zeile 58 umgegliedert wurde (#933); leer, wenn nichts umzugliedern war */
   ustUmgliederung: string[];
+  /**
+   * Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfaellt (Nr. 6c Satz 3, "soweit"), mit den Monaten, die
+   * den Ausschluss tragen. Steht getrennt von `figures`, weil die Anzeige beide Betraege zeigen muss und nur Summe und
+   * Uebermittlung gekuerzt werden.
+   */
+  tagespauschaleAusschluss: { betrag: Cents; monate: number[]; ganzjaehrig: boolean };
+  /** Betrag der gebuchten Jahrespauschale des Jahres; `figures.arbeitszimmer` enthaelt sie zusammen mit den Belegen */
+  jahrespauschale: Cents;
 }
 
 export async function euerYear(year: number): Promise<EuerYear> {
-  const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage, iab] = await Promise.all([
+  const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage, iab, ausschluss] = await Promise.all([
     euerForYear(year),
     privateMovements(year),
     listAssets(year),
@@ -416,7 +425,10 @@ export async function euerYear(year: number): Promise<EuerYear> {
     vorauszahlungVorjahrHinweis(year),
     zehnTageKennzeichen(year),
     iabEuerWerte(year),
+    tagespauschaleAusschluss(year),
   ]);
+  // figures.arbeitszimmer traegt die Belege UND die Pauschale; der Betrag der Pauschale trennt beide fuer den Hinweis
+  const pauschaleArbeitszimmer = await jahrespauschaleBetrag(year);
   // Ein negativer Saldo zwischen Zeile 58 und Zeile 18 wird umgegliedert, damit Anzeige und Übermittlung gleich sind (#933)
   const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements, ...iab.figures };
   const kuAbzuege = await kleinunternehmerAbzuege(year);
@@ -444,7 +456,9 @@ export async function euerYear(year: number): Promise<EuerYear> {
   return {
     year,
     figures,
-    ...euerTotals(figures),
+    ...euerTotals(figures, ausschluss.betrag),
+    tagespauschaleAusschluss: ausschluss,
+    jahrespauschale: pauschaleArbeitszimmer,
     anlagen,
     pendingAssets,
     offeneIabPruefungen: iab.offeneIabPruefungen,
@@ -499,14 +513,38 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
   const tagespauschale = data.figures.tagespauschale ?? 0;
   const arbeitszimmer = data.figures.arbeitszimmer ?? 0;
   if (tagespauschale > 0 && arbeitszimmer > 0) {
+    // Nr. 6c Satz 3 sagt „soweit": Der Ausschluss trifft nur die Monate mit Mittelpunkt. Der Betrag kommt aus den
+    // gebuchten Pauschalen, nicht aus dem Verhältnis von Monaten zu zwölft, damit die Zahl zum Beleg passt.
+    const { betrag: ausschluss, monate, ganzjaehrig } = data.tagespauschaleAusschluss;
+    const bleibt = tagespauschale - ausschluss;
+    const welche = ganzjaehrig
+      ? "Die Buchung nennt nur die Zahl der Monate, nicht welche; gerechnet ist deshalb mit allen."
+      : monate.length > 0
+        ? `Betroffen sind ${monate.map(monatsName).join(", ")}.`
+        : "Welche Monate zusammentreffen, ließ sich aus den Buchungen nicht bestimmen.";
     issues.push({
       tone: "hinweis",
-      text: `Für das Arbeitszimmer sind ${formatEuro(arbeitszimmer)} und für die Tagespauschale ${formatEuro(tagespauschale)} gebucht. In die Anlage EÜR geht nur das Arbeitszimmer, weil der Abzug der Tagespauschale nicht zulässig ist, soweit ein Abzug für das Arbeitszimmer vorgenommen wird (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG). Die Summe liegt deshalb um ${formatEuro(tagespauschale)} unter den gebuchten Beträgen.`,
+      text: `Für das Arbeitszimmer sind ${formatEuro(arbeitszimmer)} und für die Tagespauschale ${formatEuro(tagespauschale)} gebucht. Beides zusammen geht nicht: Der Abzug der Tagespauschale ist nicht zulässig, soweit ein Abzug für das Arbeitszimmer vorgenommen wird (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG). ${welche} In die Anlage EÜR gehen deshalb ${formatEuro(ausschluss)} der Tagespauschale nicht ein${bleibt > 0 ? `, ${formatEuro(bleibt)} bleiben` : ", die Tagespauschale fällt ganz aus der Summe"}.`,
       link: "/pauschalen",
     });
   }
+  // Nr. 6b Satz 3 stellt die Pauschale „anstelle der Aufwendungen": Wer seinen Kostenanteil auf der Kategorie bucht
+  // UND die Pauschale, zaehlt beides als Betriebsausgabe. Die Anlage EÜR will die tatsaechlichen Aufwendungen dann in
+  // Zeile 65 in der Spalte „nicht abziehbar"; Haben fuehrt die nicht und muss wenigstens warnen.
+  const beleganteil = arbeitszimmer - data.jahrespauschale;
+  if (data.jahrespauschale > 0 && beleganteil > 0) {
+    issues.push({
+      tone: "hinweis",
+      text: `Auf dem Arbeitszimmer liegen ${formatEuro(beleganteil)} aus Belegen und zusätzlich die Jahrespauschale von ${formatEuro(data.jahrespauschale)}. Die Pauschale tritt an die Stelle der tatsächlichen Aufwendungen (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG); beides zusammen zählt die Kosten doppelt. Die Anlage EÜR trägt die Aufwendungen in diesem Fall in Zeile 65 in der Spalte „nicht abziehbar" ein, die Haben nicht führt. Prüfe mit der Steuerberatung, welcher der beiden Wege gilt, oder hebe eine der beiden Buchungen auf.`,
+      link: "/pauschalen",
+    });
+  }
+
   return issues;
 }
+
+const MONATSNAMEN_KURZ = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] as const;
+const monatsName = (monat: number): string => MONATSNAMEN_KURZ[monat - 1] ?? String(monat);
 
 // ------------------------------------------------------------------ Für die Einkommensteuer
 
@@ -805,6 +843,7 @@ export async function annualXml(form: AnnualForm, year: number, { company, data 
       allgemein: { artDesBetriebs: company.taetigkeit.trim(), einkunftsart: company.einkunftsart! },
       figures: euer.figures,
       anlagen: euer.anlagen,
+      tagespauschaleAusschluss: euer.tagespauschaleAusschluss.betrag,
     });
     figures = { ...euer.figures, gewinn: euer.gewinn, anlagen: euer.anlagen, [ZEHN_TAGE_REGEL]: euer.zehnTage };
   }

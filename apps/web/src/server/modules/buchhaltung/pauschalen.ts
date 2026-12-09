@@ -8,6 +8,7 @@ import {
   homeofficeSatz,
   jahrespauschaleArbeitszimmer,
   PAUSCHALE_KONTEN,
+  pauschaleMonateAusDetails,
   REISETAG_LABEL,
   verpflegungBetrag,
   type Cents,
@@ -68,7 +69,9 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
     art: z.literal("arbeitszimmer"),
     // Einmal je Jahr, nicht je Monat: die Pauschale ersetzt zwölf Monatsbeträge (§ 4 Abs. 5 Satz 1 Nr. 6b EStG)
     jahr: z.number().int().min(2023, "Die Jahrespauschale gibt es erst ab 2023").max(2100),
-    monate: z.number().int().min(1, "Mindestens ein Monat").max(12),
+    // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur fuer die Monate mit
+    // Mittelpunkt (Nr. 6c Satz 3 sagt "soweit"), dafuer muss Haben wissen, welche es sind.
+    monate: z.array(z.number().int().min(1).max(12)).min(1, "Mindestens ein Monat").max(12),
     description: description.default(""),
   }),
   z.object({
@@ -82,6 +85,9 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
 ]);
 
 export type PauschaleInput = z.input<typeof pauschaleInputSchema>;
+
+const MONATSNAMEN = ["Januar", "Februar", "Maerz", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] as const;
+const monatsName = (monat: number): string => MONATSNAMEN[monat - 1] ?? String(monat);
 
 const lastDayOfMonth = (month: string) => {
   const [y, m] = month.split("-").map(Number) as [number, number];
@@ -109,11 +115,82 @@ async function tageEinerArt(tx: Tx, art: "homeoffice" | "entfernung", from: stri
   return rows.reduce((sum, r) => sum + Math.sign(r.amount) * Number(r.details.tage ?? 0), 0);
 }
 
+/** Betrag der gebuchten Jahrespauschale eines Jahres nach Storno (0, wenn keine gebucht ist) */
+export async function jahrespauschaleBetrag(year: number): Promise<Cents> {
+  const rows = await db
+    .select({ amount: schema.pauschalen.amount })
+    .from(schema.pauschalen)
+    .where(and(eq(schema.pauschalen.art, "arbeitszimmer"), gte(schema.pauschalen.date, `${year}-01-01`), lt(schema.pauschalen.date, `${year + 1}-01-01`)));
+  return rows.reduce((sum, r) => sum + r.amount, 0);
+}
+
+/**
+ * Die Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfaellt. Nr. 6c Satz 3 sagt "soweit": Wer den
+ * Mittelpunkt nur einen Teil des Jahres hat, verliert die Tagespauschale nur fuer diese Monate. Ohne Arbeitszimmer
+ * gibt es nichts auszuschliessen. Hat eine alte Buchung nur die Anzahl der Monate gespeichert, gilt sie ganzjaehrig,
+ * weil Haben dann nicht weiss, welche Monate es sind.
+ */
+export interface PauschaleZeile {
+  art: PauschaleArt;
+  date: string;
+  amount: Cents;
+  details: Record<string, string | number | boolean | number[]>;
+}
+
+export function tagespauschaleAusschlussAus(rows: readonly PauschaleZeile[]): {
+  betrag: Cents;
+  monate: number[];
+  ganzjaehrig: boolean;
+} {
+  // Stornozeilen zaehlen negativ: Sie heben die Pauschale auf und damit auch den Ausschluss
+  const aktiv = rows.filter((r) => r.amount > 0);
+  const arbeitszimmer = aktiv.filter((r) => r.art === "arbeitszimmer");
+  if (arbeitszimmer.length === 0) return { betrag: 0, monate: [], ganzjaehrig: false };
+  const monate = new Set<number>();
+  let ganzjaehrig = false;
+  for (const r of arbeitszimmer) {
+    if (Array.isArray(r.details.monate)) {
+      for (const m of pauschaleMonateAusDetails(r.details)) monate.add(m);
+    } else {
+      ganzjaehrig = true;
+    }
+  }
+  const betragImMonat = new Map<number, Cents>();
+  for (const r of aktiv.filter((x) => x.art === "homeoffice")) {
+    const monat = Number(r.date.slice(5, 7));
+    betragImMonat.set(monat, (betragImMonat.get(monat) ?? 0) + r.amount);
+  }
+  let ausschluss = 0;
+  for (const [monat, betrag] of betragImMonat) {
+    if (ganzjaehrig || monate.has(monat)) ausschluss += betrag;
+  }
+  return { betrag: ausschluss, monate: [...monate].sort((a, b) => a - b), ganzjaehrig };
+}
+
+/** Liest die Pauschalen des Jahres und rechnet den Ausschluss */
+export async function tagespauschaleAusschluss(year: number): Promise<{
+  betrag: Cents;
+  monate: number[];
+  ganzjaehrig: boolean;
+}> {
+  const rows = await db
+    .select({
+      art: schema.pauschalen.art,
+      date: schema.pauschalen.date,
+      amount: schema.pauschalen.amount,
+      details: schema.pauschalen.details,
+    })
+    .from(schema.pauschalen)
+    .where(and(gte(schema.pauschalen.date, `${year}-01-01`), lt(schema.pauschalen.date, `${year + 1}-01-01`)));
+  return tagespauschaleAusschlussAus(rows);
+}
+
 interface Prepared {
   art: PauschaleArt;
   date: string;
   description: string;
-  details: Record<string, string | number | boolean>;
+  // Die Monate der Jahrespauschale stehen als Liste darin, die uebrigen Arten als einzelne Werte
+  details: Record<string, string | number | boolean | number[]>;
   amount: Cents;
   /** Buchungstext */
   text: string;
@@ -178,7 +255,8 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
     }
     case "arbeitszimmer": {
       if (input.jahr > Number(today.slice(0, 4))) throw new PauschaleError("Das Jahr liegt in der Zukunft.");
-      const betrag = jahrespauschaleArbeitszimmer(input.jahr, input.monate);
+      const monate = [...new Set(input.monate)].sort((a, b) => a - b);
+      const betrag = jahrespauschaleArbeitszimmer(input.jahr, monate);
       if (betrag === 0) throw new PauschaleError("Die Jahrespauschale für das Arbeitszimmer gibt es erst ab 2023.");
       // Nur einmal je Jahr, und nach einem Storno wieder: Ein Storno ist eine eigene Zeile mit reversesId,
       // die aufgehobene zählt nicht mehr
@@ -200,9 +278,9 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
         art: "arbeitszimmer",
         date: `${input.jahr}-12-31`,
         description: input.description,
-        details: { jahr: input.jahr, monate: input.monate },
+        details: { jahr: input.jahr, monate },
         amount: betrag,
-        text: `Arbeitszimmer ${input.jahr}: Jahrespauschale, ${input.monate} Monat${input.monate === 1 ? "" : "e"}`,
+        text: `Arbeitszimmer ${input.jahr}: Jahrespauschale, ${monate.length} Monat${monate.length === 1 ? "" : "e"} (${monate.map(monatsName).join(", ")})`,
       };
     }
     case "verpflegung": {

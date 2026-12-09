@@ -7,6 +7,9 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
   let annual: typeof import("../jahreserklaerung/annual.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
+  type Zeile = Parameters<typeof pauschalen.tagespauschaleAusschlussAus>[0][number];
+  // Die Jahrespauschale kennt die Monate selbst; [1..12] heisst das ganze Jahr
+  const alleMonate = Array.from({ length: 12 }, (_, i) => i + 1);
   const today = "2026-10-03";
 
   beforeAll(async () => {
@@ -34,7 +37,7 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
   // Der einzige Schreibpfad, der einen Geldbetrag ohne Beleg erzeugt, und der einzige mit Jahresbezug: Der Test prueft
   // Betrag, Datum, Konto, Herkunft, die Einmal-je-Jahr-Sperre und dass ein Storno die Sperre wieder oeffnet.
   it("bucht die Jahrespauschale Arbeitszimmer am 31.12. auf 4288 mit eigener Herkunft, einmal je Jahr (#2391)", async () => {
-    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: 12 }, today);
+    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: alleMonate }, today);
     expect(row).toMatchObject({ art: "arbeitszimmer", date: "2025-12-31", amount: 126_000 });
     expect(await linesOf(row.journalEntryId!)).toEqual([
       { date: "2025-12-31", locked: true, account: "4288", debit: 126_000, credit: 0 },
@@ -46,18 +49,73 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
 
     // Elf Monate mit Mittelpunkt: 105 EUR weniger
     await pauschalen.reversePauschale(actor, row.id);
-    const elf = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: 11 }, today);
+    const elf = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: alleMonate.slice(0, 11) }, today);
     expect(elf.amount).toBe(115_500);
 
     // Einmal je Jahr, und nach dem Storno wieder
-    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: 12 }, today)).rejects.toThrow(/schon gebucht/);
+    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: alleMonate }, today)).rejects.toThrow(/schon gebucht/);
     await pauschalen.reversePauschale(actor, elf.id);
-    const neu = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: 12 }, today);
+    const neu = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: alleMonate }, today);
     expect(neu.amount).toBe(126_000);
 
     // Vor 2023 gibt es die Pauschale nicht, und ein Zukunftsjahr auch nicht
-    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2022, monate: 12 }, today)).rejects.toThrow(/erst ab 2023/);
-    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: 12 }, today)).rejects.toThrow(/Zukunft/);
+    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2022, monate: alleMonate }, today)).rejects.toThrow(/erst ab 2023/);
+    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: alleMonate }, today)).rejects.toThrow(/Zukunft/);
+  });
+
+  // Nr. 6c Satz 3 sagt "soweit": Nur die Monate mit Mittelpunkt nehmen die Tagespauschale heraus. Wer ab Juli den
+  // Mittelpunkt hat, verliert die Tagespauschale fuer Januar bis Juni nicht (BMF 15.8.2023, Rn. 21).
+  // Die Rechnung haengt nicht an der Datenbank, deshalb steht sie hier ohne Postgres.
+  it("nimmt die Tagespauschale nur fuer die Monate mit Mittelpunkt aus der Summe (#2391)", () => {
+    const zeilen: Zeile[] = [
+      { art: "homeoffice" as const, date: "2025-03-31", amount: 6000 as Zeile["amount"], details: { tage: 10 } },
+      { art: "homeoffice" as const, date: "2025-09-30", amount: 7200 as Zeile["amount"], details: { tage: 12 } },
+    ];
+    expect(pauschalen.tagespauschaleAusschlussAus(zeilen)).toEqual({ betrag: 0, monate: [], ganzjaehrig: false });
+
+    const mitArbeitszimmer: Zeile[] = [
+      ...zeilen,
+      {
+        art: "arbeitszimmer" as const,
+        date: "2025-12-31",
+        amount: 63000 as Zeile["amount"],
+        details: { jahr: 2025, monate: [7, 8, 9, 10, 11, 12] },
+      },
+    ];
+    // Nur der September liegt in beiden: 72,00 Euro fallen heraus, die 60,00 Euro aus Maerz bleiben
+    expect(pauschalen.tagespauschaleAusschlussAus(mitArbeitszimmer)).toEqual({
+      betrag: 7200,
+      monate: [7, 8, 9, 10, 11, 12],
+      ganzjaehrig: false,
+    });
+  });
+
+  it("rechnet ganzjaehrig, wenn ein Arbeitszimmer den ganzen Zeitraum abdeckt (#2391)", () => {
+    const zeilen: Zeile[] = [
+      { art: "homeoffice" as const, date: "2025-03-31", amount: 6000 as Zeile["amount"], details: { tage: 10 } },
+      { art: "homeoffice" as const, date: "2025-09-30", amount: 7200 as Zeile["amount"], details: { tage: 12 } },
+      {
+        art: "arbeitszimmer" as const,
+        date: "2025-12-31",
+        amount: 126000 as Zeile["amount"],
+        details: { jahr: 2025, monate: alleMonate },
+      },
+    ];
+    expect(pauschalen.tagespauschaleAusschlussAus(zeilen)).toEqual({ betrag: 13200, monate: alleMonate, ganzjaehrig: false });
+  });
+
+  // Eine alte Buchung kennt nur die Anzahl, nicht die Monate. Dann gilt sie ganzjaehrig, weil Haben es nicht besser weiss.
+  it("nimmt bei einer alten Buchung ohne Monatsliste die ganze Tagespauschale heraus (#2391)", () => {
+    const zeilen: Zeile[] = [
+      { art: "homeoffice" as const, date: "2025-03-31", amount: 6000 as Zeile["amount"], details: { tage: 10 } },
+      {
+        art: "arbeitszimmer" as const,
+        date: "2025-12-31",
+        amount: 126000 as Zeile["amount"],
+        details: { jahr: 2025, monate: 12 },
+      },
+    ];
+    expect(pauschalen.tagespauschaleAusschlussAus(zeilen)).toEqual({ betrag: 6000, monate: [], ganzjaehrig: true });
   });
 
   it("bucht Homeoffice-Tage zum Monatsende an Privateinlage", async () => {

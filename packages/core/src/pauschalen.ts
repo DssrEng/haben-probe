@@ -42,10 +42,20 @@ export function entfernungspauschale(year: number, tage: number, km: number): Ce
  * Kalendermonat gekürzt, in dem kein Mittelpunkt der gesamten betrieblichen Tätigkeit lag. Die Vorschrift gilt ab 2023;
  * davor gab es sie nicht. Bei 12 Monaten sind es 1.260 €, bei 11 Monaten 1.155 €.
  */
-export function jahrespauschaleArbeitszimmer(year: number, monate: number): Cents {
+export function jahrespauschaleArbeitszimmer(year: number, monate: number | readonly number[]): Cents {
   if (year < 2023) return 0;
-  const voll = Math.min(12, Math.max(0, Math.floor(monate)));
+  // Aeltere Buchungen speichern nur die Anzahl (eine Zahl), neue die Monate selbst. Beides zaehlt gleich.
+  const anzahl = typeof monate === "number" ? monate : new Set<number>(monate).size;
+  const voll = Math.min(12, Math.max(0, Math.floor(anzahl)));
   return 10_500 * voll;
+}
+
+/** Die Monate einer Jahrespauschale als 1 bis 12, auch wenn aeltere Buchungen nur die Anzahl gespeichert haben. */
+export function pauschaleMonateAusDetails(details: Record<string, unknown>): number[] {
+  const m = details.monate;
+  if (Array.isArray(m)) return m.filter((x): x is number => typeof x === "number" && x >= 1 && x <= 12);
+  if (typeof m === "number") return Array.from({ length: Math.min(12, Math.max(0, Math.floor(m))) }, (_, i) => i + 1);
+  return [];
 }
 
 /** Tagespauschale je Tag und Höchstzahl der Tage im Jahr: ab 2023 6 € für bis zu 210 Tage (1.260 €), 2020–2022 5 € für 120 Tage */

@@ -2598,3 +2598,17 @@ summary { cursor: pointer; min-height: 24px; }
     padding-inline: 12px;
   }
 }
+
+/* Zwoelf Monatshaekchen der Arbeitszimmer-Jahrespauschale; die Monate muessen einzeln waehlbar sein (#2391) */
+.monats-haken {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px 12px;
+}
+
+.monats-haken-feld {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+}
