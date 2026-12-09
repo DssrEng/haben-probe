@@ -358,9 +358,11 @@ Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet
 
 ### Wechsel zur Regelbesteuerung
 
-Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteuerung ab**; vorgeschlagen ist der 1. Januar des laufenden Jahres. Bis zum Vortag bleibt es beim Kleinunternehmer, etwa für Voranmeldung, Fristen und EÜR. Leer gilt die Regelbesteuerung ab dem Tag des Speicherns. Kleinunternehmer-Rechnungen lassen sich nach dem Ausschalten nicht mehr festschreiben, auch nicht für Leistungen vor dem Tag. Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so.
+Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteuerung ab**; vorgeschlagen ist der 1. Januar des laufenden Jahres. Bis zum Vortag bleibt es beim Kleinunternehmer; leer gilt die Regelbesteuerung ab dem Tag des Speicherns. Voranmeldung, Fristen und EÜR nehmen den Stand am Ende des Monats: Mit einem Tag mitten im Monat gilt dort schon der ganze Monat als Regelbesteuerung. Kleinunternehmer-Rechnungen lassen sich nach dem Ausschalten nicht mehr festschreiben, auch nicht für Leistungen vor dem Tag.
 
-Den Tag kannst du später berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Er darf nicht in der Zukunft liegen, und ab dem früheren von altem und neuem Tag darf noch nichts festgehalten sein: keine Buchung, keine festgeschriebene Rechnung mit Rechnungs- oder Leistungsdatum ab dem Tag und keine gesendete Voranmeldung für einen Zeitraum, der bis dahin reicht. Sonst nennt die Meldung den frühesten möglichen Tag. Wer mitten im Jahr merkt, dass seit Januar die Regelbesteuerung gilt, und schon gebucht hat, berichtigt das mit der Steuerberatung.
+Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so. Belege aus der Zeit davor, die du erst danach buchst, bucht Haben mit Vorsteuer; setze dort **Abziehbare Vorsteuer in %** auf 0 ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)).
+
+Den Tag kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Er darf nicht in der Zukunft liegen, und ab dem früheren von bisherigem und neuem Wechsel (ohne angegebenen Tag zählt der Tag der Umstellung) darf noch nichts festgehalten sein, wer in Haben nie Kleinunternehmer war, auch nicht davor: keine Buchung, keine festgeschriebene Rechnung mit Rechnungs- oder Leistungsdatum ab dem Tag und keine gesendete Voranmeldung für einen Zeitraum, der bis dahin reicht. Sonst nennt die Meldung, was dort festgehalten ist, und wo möglich den frühesten Tag. Wer mitten im Jahr merkt, dass seit Januar die Regelbesteuerung gilt, und schon gebucht hat, berichtigt das mit der Steuerberatung.
 
 ## Steuerfreie Umsätze nach § 4 UStG
 
@@ -418,10 +420,10 @@ Kontenrahmen, Versteuerung und Kleinunternehmerstatus gelten für ein ganzes Ges
 | Kontenrahmen | im laufenden Jahr gebucht wurde |
 | Versteuerung (Ist oder Soll) | im laufenden Jahr gebucht wurde oder Rechnungen noch offen sind; ihre Umsatzsteuer würde sonst doppelt oder gar nicht angemeldet |
 | Kleinunternehmer einschalten | im laufenden Jahr gebucht wurde oder Vorsteuer auf ihre Umbuchung in dieses oder ein späteres Jahr wartet |
-| Kleinunternehmer ausschalten | nie; ab dem Tag der [Regelbesteuerung](#wechsel-zur-regelbesteuerung) darf aber noch nichts festgehalten sein |
+| Kleinunternehmer ausschalten | nie; zum Tag der Regelbesteuerung siehe [Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung) |
 | Rechtsform (außer Einzelunternehmen ↔ e.K.) | überhaupt schon gebucht wurde oder eine neue Anzahlungsanforderung im Bilanzverfahren festgeschrieben ist |
 
-Umstellen kannst du also nur zum Jahreswechsel, bevor im neuen Jahr die erste Buchung entsteht. Das Vorjahr rechnet danach weiter nach der alten Einstellung, auch Umsatzsteuererklärung und Voranmeldung für Dezember; maßgeblich ist der Stand im jeweiligen Monat bzw. Jahr laut Änderungsprotokoll.
+Umstellen kannst du also nur zum Jahreswechsel, bevor im neuen Jahr die erste Buchung entsteht. Das Vorjahr rechnet danach weiter nach der alten Einstellung, auch Umsatzsteuererklärung und Voranmeldung für Dezember; maßgeblich ist der Stand im jeweiligen Monat bzw. Jahr laut Änderungsprotokoll, beim Wechsel vom Kleinunternehmer ab dem Tag der Regelbesteuerung.
 
 - **Umbuchungen in ein späteres Jahr** (Vorsteuer und § 13b einer Leistung im neuen Jahr, [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)) bucht Haben erst an ihrem Tag. Wer im Dezember die Rechnung einer Jahreslizenz für das Folgejahr bucht, kann im Januar Kontenrahmen und Versteuerung noch umstellen.
 - **Kleinunternehmer einschalten** geht erst für ein Jahr, in das keine Vorsteuer mehr wartet, denn als Kleinunternehmer entfiele ihr Abzug ([§ 15 Abs. 2 Satz 1 Nr. 1](https://www.gesetze-im-internet.de/ustg_1980/__15.html) mit [§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), UStAE 15.1 Abs. 6); die Meldung nennt die Belege. Storniere sie und erfasse sie neu mit **Abziehbare Vorsteuer in %** 0 ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)), solange der Zeitraum ihrer Buchung nicht gemeldet ist.
