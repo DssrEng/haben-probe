@@ -55,5 +55,6 @@ test("Wort aus der Vorschau in den Lieferanten übernehmen; gebuchte Belege habe
   await page.getByRole("link", { name: /Hafen Immobilien GmbH MV-2026-17/ }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
+  await expect(page.locator(".pdf-text-word").filter({ hasText: "Mietvertrag" })).toBeVisible();
   await expect(page.getByLabel("Wort übernehmen in")).toHaveCount(0);
 });
