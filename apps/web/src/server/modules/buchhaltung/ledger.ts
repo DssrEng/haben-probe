@@ -26,7 +26,7 @@ import { UserError } from "../../errors.ts";
 export class LedgerError extends UserError {}
 
 /** Was eine Buchung von den Firmendaten braucht: Kontenrahmen, Rechtsform, Versteuerung und Kleinunternehmer */
-export type Books = Pick<Company, "kontenrahmen" | "rechtsform" | "versteuerung" | "kleinunternehmer">;
+export type Books = Pick<Company, "kontenrahmen" | "rechtsform" | "versteuerung" | "kleinunternehmer" | "regelbesteuerungAb">;
 
 /** Firmendaten für Buchungen, gelesen in der buchenden Transaktion */
 export async function openBooks(tx: Tx): Promise<Company> {
@@ -116,7 +116,9 @@ export async function post(tx: Tx, books: Books, posting: Posting): Promise<stri
     current.kontenrahmen !== books.kontenrahmen ||
     current.rechtsform !== books.rechtsform ||
     current.versteuerung !== books.versteuerung ||
-    current.kleinunternehmer !== books.kleinunternehmer
+    current.kleinunternehmer !== books.kleinunternehmer ||
+    // Der Stand am Buchungstag hängt auch am Tag des Wechsels (#2772)
+    current.regelbesteuerungAb !== books.regelbesteuerungAb
   ) {
     throw new LedgerError("Kontenrahmen, Rechtsform, Versteuerung oder Kleinunternehmer wurden gerade geändert. Bitte noch einmal buchen.");
   }

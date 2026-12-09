@@ -8,9 +8,9 @@ import { type Company, kleinunternehmerStand } from "../stammdaten/index.ts";
  * Regelbesteuerung ab (#2772): der Tag, ab dem nach dem Kleinunternehmer die Regelbesteuerung gilt. Er deutet den Stand
  * rückwirkend um und darf deshalb nichts treffen, was unter dem bisherigen Stand schon festgehalten ist: eine Buchung, eine
  * festgeschriebene Rechnung (Rechnungs- oder Leistungsdatum) oder eine gesendete Voranmeldung, und er liegt nicht in der
- * Zukunft. Den Kern davon prüft auch die Datenbank (drizzle/0454, haben_check_company_settings): ab dem früheren von altem
- * und neuem Tag. Hier zusätzlich die Tage davor, deren Stand sich ändert (abweichendeZeitraeume), etwa wenn jemand bei
- * bisher immer Regelbesteuerung angibt, vorher Kleinunternehmer gewesen zu sein.
+ * Zukunft. Dasselbe sperrt auch die Datenbank (drizzle/0454, haben_check_company_settings), für die Tage vor dem Wechsel mit einer
+ * Obermenge. Hier genau aus dem Verlauf (abweichendeZeitraeume), etwa wenn jemand bei bisher immer Regelbesteuerung
+ * angibt, vorher Kleinunternehmer gewesen zu sein, und mit dem frühesten möglichen Tag in der Meldung.
  */
 
 type Bisher = Pick<Company, "kleinunternehmer" | "regelbesteuerungAb">;
@@ -51,6 +51,9 @@ function tagDanach(date: string): string {
 export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: string | null, today: string): Promise<string | null> {
   if (ab === null || (!bisher.kleinunternehmer && ab === bisher.regelbesteuerungAb)) return null;
   if (ab > today) return `Regelbesteuerung ab: Der ${formatDate(ab)} liegt in der Zukunft.`;
+  // Unter der Sperre der Hash-Kette, die auch jede Buchung nimmt: Sonst sähe die Prüfung eine gleichzeitige Buchung nicht,
+  // und erst die Datenbank lehnte ab, ohne den frühesten möglichen Tag zu nennen (drizzle/0454)
+  await tx.execute(sql`select haben_lock_audit_chain()`);
   const alterTag = bisher.kleinunternehmer ? null : bisher.regelbesteuerungAb;
   const von = alterTag !== null && alterTag < ab ? alterTag : ab;
   const danach = await festgehalten(tx, von, null);

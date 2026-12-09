@@ -21,7 +21,11 @@ import { lockedChange, settingsLocks, type SettingsLocks } from "./settings-guar
 export const einrichtungSchema = z.object({
   selbstaendig: z.enum(Object.keys(SELBSTAENDIG) as [Selbstaendig, ...Selbstaendig[]]).nullable(),
   kleinunternehmer: z.boolean().nullable(),
-  regelbesteuerungAb: z.iso.date().nullable().optional(),
+  regelbesteuerungAb: z.iso
+    .date()
+    .refine((date) => date >= "0001-01-01", "Das Datum ist ungültig.")
+    .nullable()
+    .optional(),
   versteuerung: z.enum(["ist", "soll"]).nullable(),
   voranmeldung: z.enum(["monatlich", "vierteljaehrlich"]).nullable(),
   ohneVorsteuerabzug: z.boolean().nullable(),

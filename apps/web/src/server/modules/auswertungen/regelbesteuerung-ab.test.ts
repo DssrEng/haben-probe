@@ -215,6 +215,36 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
     await expect(ohneApp(`regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("company_regelbesteuerung_ab");
   });
 
+  it("die Datenbank sperrt an Haben vorbei auch die Zeit vor dem Tag, deren Stand sich ändert", async () => {
+    const ohneApp = (set: string) =>
+      sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', ${actor}, true)`;
+        await tx.unsafe(`update company set ${set} where id = 1`);
+      });
+    // Bisher immer Regelbesteuerung, gebucht im Vorjahr: Ein Tag machte die Zeit davor zum Kleinunternehmer
+    const initial = await company.loadCompany();
+    const regel = company.companySchema.parse({ ...initial, name: "Musterbetrieb Test", kleinunternehmer: false });
+    await guard.saveCompany(actor, regel, today);
+    await buchen(`${year - 1}-06-30`, "SKR03");
+    await expect(ohneApp(`regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("schon gebucht");
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 6)).toBe(false);
+  });
+
+  it("die Datenbank lässt an Haben vorbei durch, was die App erlaubt: Kleinunternehmer mit Buchungen davor, Tag verschoben", async () => {
+    const ohneApp = (set: string) =>
+      sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', ${actor}, true)`;
+        await tx.unsafe(`update company set ${set} where id = 1`);
+      });
+    await alsKleinunternehmer();
+    await buchen(`${year - 1}-06-30`, "SKR03");
+    await ohneApp(`kleinunternehmer = false, regelbesteuerung_ab = '${januar}'`);
+    // Nach vorn verschieben ändert nur Tage ab dem Tag; die Buchung im Vorjahr bleibt Kleinunternehmer
+    if (today >= `${year}-01-02`) await ohneApp(`regelbesteuerung_ab = '${year}-01-02'`);
+    await ohneApp(`regelbesteuerung_ab = '${year - 1}-12-01'`);
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 6)).toBe(true);
+  });
+
   async function refreshed(input: Awaited<ReturnType<typeof alsKleinunternehmer>>) {
     return company.companySchema.parse({ ...(await company.loadCompany()), kleinunternehmer: input.kleinunternehmer });
   }

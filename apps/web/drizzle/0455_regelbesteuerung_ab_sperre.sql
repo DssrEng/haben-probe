@@ -1,18 +1,42 @@
 -- Regelbesteuerung ab (#2772): Der Tag, ab dem nach dem Kleinunternehmer die Regelbesteuerung gilt, deutet den Stand
--- rückwirkend um. Wie die Jahressperre in 0065 steht hier der Kern, der ohne Anwendungslogik feststeht; die App prüft
--- mehr (den Verlauf aus dem Protokoll, auch vor dem Tag) und nennt den frühesten möglichen Tag
--- (auswertungen/regelbesteuerung-ab.ts). Abgelehnt wird ein Tag in der Zukunft und jeder Tag, ab dem unter dem
--- bisherigen Stand schon etwas festgehalten ist: eine Buchung, eine festgeschriebene Rechnung (Rechnungs- oder
--- Leistungsdatum) oder eine gesendete Voranmeldung. Ab dem früheren von altem und neuem Tag, weil sich auch beim
--- Verschieben nach hinten oder beim Entfernen die Tage dazwischen ändern.
+-- rückwirkend um. Wie die Jahressperre in 0065 sperrt die Datenbank, was sich ändert, auch an der App vorbei; die App
+-- prüft dasselbe genau aus dem Verlauf und nennt den frühesten möglichen Tag (auswertungen/regelbesteuerung-ab.ts).
+-- Abgelehnt wird ein Tag in der Zukunft und jeder, der Tage trifft, an denen unter dem bisherigen Stand schon etwas
+-- festgehalten ist: eine Buchung, eine festgeschriebene Rechnung (Rechnungs- oder Leistungsdatum) oder eine gesendete
+-- Voranmeldung.
+--
+-- Welche Tage sich ändern, folgt packages/core/src/kleinunternehmer-stand.ts (kleinunternehmerVerlauf):
+-- - ab dem früheren von neuem und bisherigem Wechsel W; ohne angegebenen Tag ist W der Tag der Umstellung im Protokoll;
+-- - davor nur, wenn am Vortag bisher Regelbesteuerung galt: bei nie Kleinunternehmer alles vor dem Tag, sonst wenn der
+--   Tag vor dem Beginn K des letzten Kleinunternehmer-Abschnitts liegt und davor eine echte Regelbesteuerung gespeichert
+--   war. Geprüft wird dann alles vor dem Tag, eine Obermenge des Abschnitts. Die unbestätigte Erstanlage der Firmendaten
+--   zählt wie in kleinunternehmerStand nicht als Regelbesteuerung.
 SELECT set_config('haben.actor', 'system:migration', true);
+--> statement-breakpoint
+-- Ob zwischen lo (einschließlich) und hi (ausschließlich) etwas festgehalten ist; null heißt offen
+CREATE OR REPLACE FUNCTION haben_regelbesteuerung_festgehalten(lo date, hi date) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM journal_entries
+                 WHERE (lo IS NULL OR date >= lo) AND (hi IS NULL OR date < hi))
+      OR EXISTS (SELECT 1 FROM invoices WHERE status = 'final'
+                 AND (lo IS NULL OR greatest(issue_date, coalesce(service_to, service_date, issue_date)) >= lo)
+                 AND (hi IS NULL OR least(issue_date, coalesce(service_from, service_date, issue_date)) < hi))
+      OR EXISTS (SELECT 1 FROM vat_returns WHERE status = 'sent'
+                 AND (lo IS NULL OR (make_date(year, CASE WHEN month > 40 THEN (month - 40) * 3 ELSE month END, 1)
+                                     + interval '1 month' - interval '1 day')::date >= lo)
+                 AND (hi IS NULL OR make_date(year, CASE WHEN month > 40 THEN (month - 40) * 3 - 2 ELSE month END, 1) < hi))
+$$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION haben_check_company_settings() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
   this_year integer;
   heute date;
+  k_tag date;
+  k_seq bigint;
+  wechsel date;
   von date;
+  davor boolean;
 BEGIN
   heute := (now() AT TIME ZONE 'Europe/Berlin')::date;
   IF NOT NEW.kleinunternehmer
@@ -23,17 +47,39 @@ BEGIN
       RAISE EXCEPTION 'Regelbesteuerung ab: Der Tag % liegt in der Zukunft.', NEW.regelbesteuerung_ab
         USING ERRCODE = 'check_violation';
     END IF;
-    von := LEAST(NEW.regelbesteuerung_ab, CASE WHEN OLD.kleinunternehmer THEN NULL ELSE OLD.regelbesteuerung_ab END);
-    IF von IS NOT NULL AND (
-      EXISTS (SELECT 1 FROM journal_entries WHERE date >= von)
-      OR EXISTS (SELECT 1 FROM invoices WHERE status = 'final'
-                 AND greatest(issue_date, coalesce(service_to, service_date, issue_date)) >= von)
-      OR EXISTS (SELECT 1 FROM vat_returns WHERE status = 'sent'
-                 AND (make_date(year, CASE WHEN month > 40 THEN (month - 40) * 3 ELSE month END, 1) + interval '1 month' - interval '1 day')::date >= von)
-    ) THEN
-      RAISE EXCEPTION 'Regelbesteuerung ab: Ab dem % ist unter dem bisherigen Stand schon gebucht, eine Rechnung festgeschrieben oder eine Voranmeldung gesendet.', von
-        USING ERRCODE = 'check_violation';
+    -- K: Beginn des letzten Kleinunternehmer-Abschnitts
+    SELECT (a.at AT TIME ZONE 'Europe/Berlin')::date, a.seq INTO k_tag, k_seq FROM audit_log a
+      WHERE a.table_name = 'company' AND a.new_value->>'kleinunternehmer' = 'true'
+        AND coalesce(a.old_value->>'kleinunternehmer', 'false') = 'false'
+      ORDER BY a.seq DESC LIMIT 1;
+    IF NEW.regelbesteuerung_ab IS NOT NULL THEN
+      IF OLD.kleinunternehmer THEN
+        wechsel := NULL;
+      ELSE
+        -- W: der bisherige Wechsel, ohne angegebenen Tag der Tag der Umstellung
+        wechsel := coalesce(OLD.regelbesteuerung_ab, (
+          SELECT (a.at AT TIME ZONE 'Europe/Berlin')::date FROM audit_log a
+            WHERE a.table_name = 'company' AND a.new_value->>'kleinunternehmer' = 'false'
+              AND a.old_value->>'kleinunternehmer' = 'true'
+            ORDER BY a.seq DESC LIMIT 1));
+      END IF;
+      von := LEAST(NEW.regelbesteuerung_ab, wechsel);
+      davor := k_tag IS NULL OR (NEW.regelbesteuerung_ab <= k_tag AND EXISTS (
+        SELECT 1 FROM audit_log a
+          WHERE a.table_name = 'company' AND a.seq < k_seq AND a.new_value->>'kleinunternehmer' = 'false'
+            AND NOT (a.action = 'INSERT' AND CASE WHEN a.new_value ? 'firmendaten_gespeichert_at'
+                                                  THEN a.new_value->'firmendaten_gespeichert_at' = 'null'::jsonb
+                                                  ELSE a.actor = 'system:setup' AND a.new_value->>'name' = '' END)));
+      IF haben_regelbesteuerung_festgehalten(von, NULL) THEN
+        RAISE EXCEPTION 'Regelbesteuerung ab: Ab dem % ist unter dem bisherigen Stand schon gebucht, eine Rechnung festgeschrieben oder eine Voranmeldung gesendet.', von
+          USING ERRCODE = 'check_violation';
+      END IF;
+      IF davor AND haben_regelbesteuerung_festgehalten(NULL, NEW.regelbesteuerung_ab) THEN
+        RAISE EXCEPTION 'Regelbesteuerung ab: Vor dem % galt bisher die Regelbesteuerung, und darunter ist schon gebucht, eine Rechnung festgeschrieben oder eine Voranmeldung gesendet.', NEW.regelbesteuerung_ab
+          USING ERRCODE = 'check_violation';
+      END IF;
     END IF;
+    -- Ohne Tag (Entfernen geht nur an der App vorbei) ändert sich nichts: Das Protokoll behält den früheren Eintrag
   END IF;
   IF NEW.kontenrahmen IS NOT DISTINCT FROM OLD.kontenrahmen
      AND NEW.versteuerung IS NOT DISTINCT FROM OLD.versteuerung

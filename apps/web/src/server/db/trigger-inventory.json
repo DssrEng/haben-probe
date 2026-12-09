@@ -4248,8 +4248,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "a0c1a81d3cbd94fcbb44c5625babfdab48457ffe1f7e7292bc448987b60049d8",
-      "definitionHash": "f4635d08a22b8bd13a3ee1a126f0c211229f42dcbccae609c02512f91c61f826"
+      "sourceHash": "304a1e215386a38ca71abe6d73ce61e0938428b775fb939d2e432ed0f7af81d3",
+      "definitionHash": "159c1bad110d7c56cfa4bc816744c0d041145732dc6e2b6d6796f51910ea8417"
     },
     {
       "name": "public.haben_check_document_cancellation()",
@@ -4506,6 +4506,14 @@
       "securityDefiner": false,
       "sourceHash": "7de1bff1651db2c595ece84d701b5c423f83817e625b49a070d0316220db2adf",
       "definitionHash": "d711cd17399e2396f1329de6c8e93ebab7862964d4615051ae9bfdae3096b7b8"
+    },
+    {
+      "name": "public.haben_regelbesteuerung_festgehalten(lo date, hi date)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "5a9d2f3d639aa9d71108ab46fcefa6479f67ec79c10872e5067edeefc4d07a8f",
+      "definitionHash": "fc399515b51ba7ed3dde5e960a31502ceeb94559fd4b49c7256893453acae728"
     },
     {
       "name": "public.haben_reject_billed_service_entry()",
