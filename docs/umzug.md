@@ -102,7 +102,7 @@ Rechnungen, die deine Kunden noch nicht bezahlt haben, und Eingangsrechnungen, d
 > [!CAUTION]
 > **Übernehmen** lässt sich nicht rückgängig machen: Die Rechnung ist danach festgeschrieben, der Beleg gebucht, und der [Stichtag](#stichtag) steht für alle weiteren Posten fest. Eine übernommene Rechnung korrigierst du nur noch mit einer [Stornorechnung](rechnungen-korrigieren.md#storno-und-rechnungskorrektur); einen übernommenen Beleg kannst du gar nicht stornieren, weil seine Vorsteuer im alten Programm angemeldet ist ([Stornieren](belege.md#stornieren-und-neu-erfassen)). Prüfe vorher Stichtag, Kontakt und Beträge.
 
-Danach ordnest du die Zahlung wie gewohnt im [Bankabgleich](bank.md) zu. Sie muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren Tag ab, lädst du den Kontoauszug für die Tage davor als Datei hoch.
+Danach ordnest du die Zahlung wie gewohnt im [Bankabgleich](bank.md) zu. Sie muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren Tag ab, lädst du den Kontoauszug für die Tage zwischen Stichtag und Abrufbeginn als Datei hoch.
 
 ### Stichtag
 
