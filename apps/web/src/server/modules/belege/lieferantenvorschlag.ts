@@ -22,7 +22,7 @@ export interface SupplierSuggestion {
 const IBAN_SHAPE = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/;
 
 /** Ländercode, wie das Kontaktformular ihn speichert; liest die KI einen Ländernamen, bleibt das Feld frei */
-const LAND = /^[A-Z]{2}$/;
+const LAND = /^[A-Za-z]{2}$/;
 
 function ibanOf(raw: string | null | undefined, source: "e-rechnung" | "ki", fundstelle: string | null): SupplierSuggestion["iban"] {
   const iban = raw ? compactIban(raw) : "";
@@ -32,7 +32,7 @@ function ibanOf(raw: string | null | undefined, source: "e-rechnung" | "ki", fun
 
 /** E-Mail aus der KI-Auslesung: nur was das Kontaktformular speichern kann, wird vorgeschlagen, sonst fehlt sie lieber */
 function emailOf(raw: string | null | undefined): string | undefined {
-  const parts = splitEmails(raw?.slice(0, 1000));
+  const parts = splitEmails(raw);
   if (parts.length === 0 || parts.length > MAX_EMAIL_RECIPIENTS) return undefined;
   if (!parts.every((part) => z.email().safeParse(part).success)) return undefined;
   // joinEmails setzt „, “ zwischen die Adressen: Zusammengefügt kann der Wert über die 1000 Zeichen des Formulars wachsen
@@ -42,8 +42,8 @@ function emailOf(raw: string | null | undefined): string | undefined {
 
 /** Ländercode aus der KI-Auslesung, zwei Großbuchstaben; „Deutschland“ oder Unsinn wäre im Formular kein wählbares Land */
 function landOf(raw: string | null | undefined): string | undefined {
-  const land = raw?.trim().toUpperCase() ?? "";
-  return LAND.test(land) ? land : undefined;
+  const land = raw?.trim() ?? "";
+  return LAND.test(land) ? land.toUpperCase() : undefined;
 }
 
 /** Nur gesetzte Felder, damit ein leerer Wert das Formular nicht überschreibt */
