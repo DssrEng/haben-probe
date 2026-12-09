@@ -11,9 +11,9 @@ import { Icon } from "../../../components/Icon.tsx";
  * nichts neu bewertet.
  */
 
-/** Die Hinweise aus den Satzzeilen des Eingabestands; an einem gebuchten Beleg keiner */
-export function steuerHinweiseAmBeleg(f: { parsed: readonly SatzsteuerZeile[] }, locked: boolean): string[] {
-  return locked ? [] : steuerSatzHinweise(f.parsed);
+/** Die Hinweise aus den Satzzeilen des Eingabestands, in der Währung des Belegs; an einem gebuchten Beleg keiner */
+export function steuerHinweiseAmBeleg(f: { parsed: readonly SatzsteuerZeile[]; foreign?: boolean; currencyCode?: string }, locked: boolean): string[] {
+  return locked ? [] : steuerSatzHinweise(f.parsed, f.foreign && f.currencyCode ? f.currencyCode : "EUR");
 }
 
 /** Die Hinweise über dem Formular; ohne Hinweis rendert die Komponente nichts */

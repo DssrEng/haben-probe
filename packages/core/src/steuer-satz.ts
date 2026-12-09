@@ -1,4 +1,4 @@
-import { formatEuro, taxOf, type BasisPoints, type Cents } from "./money.ts";
+import { formatDecimal, formatEuro, taxOf, type BasisPoints, type Cents } from "./money.ts";
 import { formatTaxRate } from "./tax-rate.ts";
 
 /*
@@ -63,14 +63,15 @@ export function steuerWeichtVomSatzAb(zeilen: readonly SatzsteuerZeile[]): Steue
  * Der Hinweis am Beleg je abweichender Zeile: Er stellt den Verdacht voran und nennt die Beträge als Vergleich, damit die
  * gerechnete Zahl nicht als Sollbetrag des Belegs gelesen wird. `steuer` und `erwartet` stehen als Betrag mit Vorzeichen,
  * damit die Richtung sichtbar bleibt. Auf einer 0-%-Zeile entfällt der Rat, sie als solche zu erfassen; dort steht, was
- * sonst zu prüfen ist.
+ * sonst zu prüfen ist. Bei einer Fremdwährung stehen die Beträge in ihr, mit dem Code statt €.
  */
-export function steuerSatzHinweise(zeilen: readonly SatzsteuerZeile[]): string[] {
+export function steuerSatzHinweise(zeilen: readonly SatzsteuerZeile[], waehrung = "EUR"): string[] {
+  const betrag = (cents: Cents) => (waehrung === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)}\u00a0${waehrung}`);
   return steuerWeichtVomSatzAb(zeilen).map((zeile) => {
     const rat =
       zeile.taxRate === 0
         ? "Prüfe, ob diese Zeile den richtigen Steuersatz hat, oder ob die Steuer zu einer anderen Zeile gehört."
         : "Steckt ein Betrag mit einem anderen Satz darin, etwa eine Position ohne Umsatzsteuer, erfasse sie als eigene Zeile zu 0 %.";
-    return `Steuersatz ${formatTaxRate(zeile.taxRate)}: Prüfe den Steuersatz dieser Zeile. ${rat} Zum Vergleich: ausgewiesen sind ${formatEuro(zeile.tax)} Steuer, aus Netto ${formatEuro(zeile.net)} wären es ${formatEuro(zeile.erwartet)}; der zweite Wert ist gerechnet, nicht vom Beleg.`;
+    return `Steuersatz ${formatTaxRate(zeile.taxRate)}: Prüfe den Steuersatz dieser Zeile. ${rat} Zum Vergleich: ausgewiesen sind ${betrag(zeile.tax)} Steuer, aus Netto ${betrag(zeile.net)} wären es ${betrag(zeile.erwartet)}; der zweite Wert ist gerechnet, nicht vom Beleg.`;
   });
 }
