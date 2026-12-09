@@ -20,7 +20,6 @@ import {
 import {
   cancelImport,
   connectionStatus,
-  legacyVoucherDetail,
   listLegacyVouchers,
   reconciliation,
   removeApiKey,
@@ -58,6 +57,7 @@ import { latestMocoImport, mocoConnectionStatus } from "../modules/archiv/index.
 import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
 import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
+import { latestPapierkramExportImport } from "../modules/archiv/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { UserError } from "../errors.ts";
 import { detailId, yearSchema } from "./schemas.ts";
@@ -91,6 +91,7 @@ export const getMigration = createServerFn({ method: "GET" })
       openingBalances,
       mocoConnection,
       mocoImport,
+      papierkramExportImport,
     ] = await Promise.all([
       connectionStatus(),
       reconciliation(),
@@ -112,6 +113,7 @@ export const getMigration = createServerFn({ method: "GET" })
       openingBalanceOverview(data.stichtag),
       mocoConnectionStatus(),
       latestMocoImport(),
+      latestPapierkramExportImport(),
     ]);
     return {
       connection,
@@ -130,6 +132,7 @@ export const getMigration = createServerFn({ method: "GET" })
       bbImport,
       wisoImport,
       accountableImport,
+      papierkramExportImport,
       openItems,
       cutoff,
       cutoffError,
@@ -320,15 +323,6 @@ export const getLegacyVouchers = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ data }) => listLegacyVouchers(data));
-
-export const getLegacyVoucher = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(({ id }: { id: string }) => ({ id: detailId(id) }))
-  .handler(async ({ data }) => {
-    const detail = await legacyVoucherDetail(data.id);
-    if (!detail) throw notFound();
-    return detail;
-  });
 
 export const decideLegacyAccountingType = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
