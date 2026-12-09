@@ -139,6 +139,14 @@ describe("Hinweis am Beleg: Steuer gegen Netto × Satz (#2790)", () => {
     expect(steuerHinweiseAmBeleg(figures as unknown as { parsed: Satz[] }, true)).toEqual([]);
   });
 
+  it("nennt bei einem Beleg in Fremdwährung deren Code statt €", () => {
+    const { rows } = stand(beleg(fall2, "-178,85"), "-178,85");
+    const figures = documentFigures({ ...felder, currency: "USD" }, rows, beleg(fall2, "-178,85"), false);
+    const [hinweis = ""] = steuerHinweiseAmBeleg(figures as unknown as { parsed: Satz[]; foreign: boolean; currencyCode: string }, false);
+    expect(hinweis.replace(/\u00a0/g, " ")).toContain("9,76 USD");
+    expect(hinweis).not.toContain("€");
+  });
+
   it("das Banner zeigt den Hinweis, ohne Hinweis rendert es nichts", () => {
     const html = renderToStaticMarkup(createElement(SteuerSatzHinweis, { hinweise: ["Steuersatz 19 %: Steuer 9,76 €"] }));
     expect(html).toContain("Steuersatz 19 %");

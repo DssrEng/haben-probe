@@ -53,6 +53,13 @@ describe("Steuer je Satzzeile gegen Netto × Satz (#2790)", () => {
     expect(hinweis).not.toContain("5.5 %");
   });
 
+  it("nennt bei einer Fremdwährung deren Code statt €", () => {
+    const [hinweis = ""] = steuerSatzHinweise(fall2, "USD");
+    expect(ohneNbsp(hinweis)).toContain("9,76 USD");
+    expect(ohneNbsp(hinweis)).toContain("-188,61 USD");
+    expect(hinweis).not.toContain("€");
+  });
+
   it("rät bei einer 0-%-Zeile nicht, sie als 0-%-Zeile zu erfassen", () => {
     const [hinweis = ""] = steuerSatzHinweise([{ taxRate: 0, net: 10_000, tax: 500 }]);
     expect(hinweis).toContain("richtigen Steuersatz");
