@@ -122,6 +122,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+      # pruefsumme.ts lädt @speicherstadt/gobd-kern aus apps/web/node_modules (#2534)
+      - run: bun install --frozen-lockfile
       - name: Sollbestand anhängen, Prüfsumme in die Release Notes
         env:
           GH_TOKEN: ${{ github.token }}
