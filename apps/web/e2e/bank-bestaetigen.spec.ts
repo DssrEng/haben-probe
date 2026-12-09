@@ -89,8 +89,13 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
 
   // Noch bevor die Tipp-Pause endet, wechselt der Link den Filter. Die Suche war schon vorher leer (#2242).
   await gehe(page, "/bank?filter=zugeordnet");
+  const jetzt = Date.now();
+  await page.clock.install({ time: jetzt });
+  await page.clock.pauseAt(jetzt + 1000);
   await page.getByLabel("Umsätze durchsuchen").fill("Rheinpixel");
   await page.getByRole("link", { name: "Nächsten offenen" }).click();
+  await page.clock.runFor(350);
+  await page.clock.resume();
   await expect(offenChip(3)).toHaveAttribute("aria-current", "page");
   await expect(page.getByLabel("Umsätze durchsuchen")).toHaveValue("");
   await expect(page).not.toHaveURL(/suche=/);
