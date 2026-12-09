@@ -63,33 +63,29 @@ networks:
 #       - ~/.ssh:/root/.ssh:ro
 
 # Secrets als Dateien statt in .env (Docker-Secrets, ein Secret-Store auf dem Host): Die Werte stehen dann weder in .env
-# noch in `docker inspect`. In .env bleiben DB_PASSWORD, AUTH_SECRET, ENCRYPTION_KEY und RESTIC_PASSWORD leer; je Wert
-# genau eine Quelle, sonst startet der Dienst nicht. Die App läuft als UID 1000 und muss ihre Dateien lesen können.
-# pgpass enthält eine Zeile `*:*:*:*:<DB-Passwort>` und braucht Modus 0600; database-url die ganze Adresse
-# (postgres://haben:<DB-Passwort>@db:5432/haben). Welche Variablen _FILE kennen: docs/installation-konfiguration.md.
+# noch in `docker inspect`. In .env bleiben AUTH_SECRET, ENCRYPTION_KEY und RESTIC_PASSWORD leer; DB_PASSWORD und
+# MIGRATION_DATABASE_URL bleiben (docs/installation-konfiguration.md, „Secrets als Dateien“). DATABASE_URL: "" unten
+# ersetzt den Wert aus .env.
+# database-url enthält den App-Zugang (postgres://haben_app:<Passwort>@db:5432/haben). Die App läuft als UID 1000 und
+# muss ihre Dateien lesen können. Mit eigenem Proxy oder den Blöcken oben gehören die Dienste unter das vorhandene
+# services:, nicht in ein zweites.
 #
 # secrets:
-#   db-password: { file: ./secrets/db-password }
-#   pgpass: { file: ./secrets/pgpass }
 #   database-url: { file: ./secrets/database-url }
 #   auth-secret: { file: ./secrets/auth-secret }
 #   encryption-key: { file: ./secrets/encryption-key }
 #   restic-password: { file: ./secrets/restic-password }
 #
 # services:
-#   db:
-#     secrets: [db-password]
-#     environment:
-#       POSTGRES_PASSWORD_FILE: /run/secrets/db-password
 #   app:
 #     secrets: [database-url, auth-secret, encryption-key]
 #     environment:
+#       DATABASE_URL: ""
 #       DATABASE_URL_FILE: /run/secrets/database-url
 #       BETTER_AUTH_SECRET_FILE: /run/secrets/auth-secret
 #       HABEN_ENCRYPTION_KEY_FILE: /run/secrets/encryption-key
 #   backup: &backup-secrets
-#     secrets: [pgpass, restic-password]
+#     secrets: [restic-password]
 #     environment:
-#       PGPASSFILE: /run/secrets/pgpass
 #       RESTIC_PASSWORD_FILE: /run/secrets/restic-password
 #   restore: *backup-secrets

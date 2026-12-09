@@ -45,6 +45,13 @@ describe("Secrets aus Dateien (<NAME>_FILE)", () => {
     expect(() => secretsAusDateien({ umgebung })).toThrow("HABEN_ENCRYPTION_KEY und HABEN_ENCRYPTION_KEY_FILE sind beide gesetzt");
   });
 
+  it("lässt sich mehrfach aufrufen, etwa aus einer zweiten Kopie von env.ts", () => {
+    const umgebung: NodeJS.ProcessEnv = { DATABASE_URL_FILE: datei("url", "postgres://db/haben\n") };
+    secretsAusDateien({ umgebung });
+    expect(() => secretsAusDateien({ umgebung })).not.toThrow();
+    expect(umgebung.DATABASE_URL).toBe("postgres://db/haben");
+  });
+
   it("nennt bei einer fehlenden Datei Variable und Pfad", () => {
     const pfad = join(ordner, "fehlt");
     expect(() => secretsAusDateien({ umgebung: { BETTER_AUTH_SECRET_FILE: pfad } })).toThrow(
@@ -56,10 +63,14 @@ describe("Secrets aus Dateien (<NAME>_FILE)", () => {
     expect(() => secretsAusDateien({ umgebung: { ANTHROPIC_API_KEY_FILE: datei("leer", "\n") } })).toThrow("ANTHROPIC_API_KEY_FILE");
   });
 
-  it("verrät den Inhalt der Datei in keiner Fehlermeldung", () => {
-    const geheim = "streng-geheim-123";
-    const umgebung: NodeJS.ProcessEnv = { OIDC_CLIENT_SECRET: geheim, OIDC_CLIENT_SECRET_FILE: datei("s", geheim) };
-    expect(() => secretsAusDateien({ umgebung })).toThrow(expect.objectContaining({ message: expect.not.stringContaining(geheim) }));
+  it("verrät weder Variable noch Datei in der Fehlermeldung", () => {
+    const umgebung: NodeJS.ProcessEnv = { OIDC_CLIENT_SECRET: "geheim-variable", OIDC_CLIENT_SECRET_FILE: datei("s", "geheim-datei") };
+    expect(() => secretsAusDateien({ umgebung })).toThrow(expect.objectContaining({ message: expect.not.stringMatching(/geheim-variable|geheim-datei/) }));
+  });
+
+  it("nimmt dieselbe Angabe in Variable und Datei hin", () => {
+    const umgebung: NodeJS.ProcessEnv = { HABEN_METRICS_TOKEN: "t".repeat(32), HABEN_METRICS_TOKEN_FILE: datei("m", "t".repeat(32)) };
+    expect(() => secretsAusDateien({ umgebung })).not.toThrow();
   });
 
   it("liest keine Datei für Variablen außerhalb der Liste", () => {
@@ -100,7 +111,7 @@ describe("env() mit Secrets aus Dateien", () => {
     expect(e.HABEN_ENCRYPTION_KEY).toBe(schluessel);
   });
 
-  it("lädt die Eigentümerverbindung nicht in den Server", async () => {
+  it("liest die Eigentümerverbindung nie aus einer Datei: sie bliebe für den Server lesbar", async () => {
     vi.stubEnv("DATABASE_URL", "postgres://haben:pw@db:5432/haben");
     vi.stubEnv("BETTER_AUTH_SECRET", "s".repeat(40));
     vi.stubEnv("HABEN_ENCRYPTION_KEY", Buffer.alloc(32).toString("base64"));
@@ -115,5 +126,37 @@ describe("env() mit Secrets aus Dateien", () => {
     vi.stubEnv("DATABASE_URL", "postgres://haben:pw@db:5432/haben");
     vi.stubEnv("HABEN_ENCRYPTION_KEY", Buffer.alloc(32).toString("base64"));
     await expect((async () => (await import("./env.ts")).env())()).rejects.toThrow("fehlt: AUTH_SECRET in .env oder BETTER_AUTH_SECRET_FILE");
+  });
+
+  it("verträgt eine zweite Kopie von env.ts im selben Prozess (Nitro-Plugin und SSR-Bundle)", async () => {
+    const schreiben = (name: string, inhalt: string) => {
+      writeFileSync(join(ordner, name), `${inhalt}\n`);
+      return join(ordner, name);
+    };
+    vi.stubEnv("DATABASE_URL_FILE", schreiben("db", "postgres://haben:pw@db:5432/haben"));
+    vi.stubEnv("BETTER_AUTH_SECRET_FILE", schreiben("auth", "s".repeat(40)));
+    vi.stubEnv("HABEN_ENCRYPTION_KEY_FILE", schreiben("enc", Buffer.alloc(32, 7).toString("base64")));
+    (await import("./env.ts")).env();
+    vi.resetModules();
+    expect((await import("./env.ts")).env().DATABASE_URL).toBe("postgres://haben:pw@db:5432/haben");
+  });
+
+  it("meldet beim zweiten Aufruf nach einem Fehler wieder den eigentlichen Fehler", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://haben:pw@db:5432/haben");
+    vi.stubEnv("BETTER_AUTH_SECRET", "s".repeat(40));
+    writeFileSync(join(ordner, "enc"), "zu-kurz\n");
+    vi.stubEnv("HABEN_ENCRYPTION_KEY_FILE", join(ordner, "enc"));
+    const { env } = await import("./env.ts");
+    expect(env).toThrow("32 Byte");
+    expect(env).toThrow("32 Byte");
+  });
+
+  it("liest OIDC_CLIENT_SECRET_FILE im Standardmodus nicht, wie die übrigen OIDC-Werte", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://haben:pw@db:5432/haben");
+    vi.stubEnv("BETTER_AUTH_SECRET", "s".repeat(40));
+    vi.stubEnv("HABEN_ENCRYPTION_KEY", Buffer.alloc(32).toString("base64"));
+    vi.stubEnv("OIDC_ONLY", "false");
+    vi.stubEnv("OIDC_CLIENT_SECRET_FILE", join(ordner, "fehlt"));
+    expect((await import("./env.ts")).env().OIDC_CLIENT_SECRET).toBeUndefined();
   });
 });

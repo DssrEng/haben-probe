@@ -31,14 +31,14 @@ const httpsAdresse = z
 export const FINTS_PRODUKT_FORM = /^[0-9A-Za-z]{1,25}$/;
 
 /** Meldung für eine fehlende Pflichtvariable; bei Compose kam sie früher schon aus `${VAR:?…}` in compose.yml */
-const pflicht = (name: string, compose: string) => ({
+const pflicht = (name: string, compose?: string) => ({
   error: (issue: { input: unknown }) =>
-    issue.input === undefined ? `fehlt: ${compose} in .env oder ${name}_FILE (docs/installation-konfiguration.md)` : undefined,
+    issue.input === undefined ? `fehlt: ${compose ? `${compose} in .env` : name} oder ${name}_FILE (docs/installation-konfiguration.md)` : undefined,
 });
 
 const envSchema = z
   .object({
-    DATABASE_URL: z.string(pflicht("DATABASE_URL", "DB_PASSWORD")).url(),
+    DATABASE_URL: z.string(pflicht("DATABASE_URL")).url(),
     OIDC_ONLY: z
       .enum(["true", "false"])
       .default("false")
@@ -307,8 +307,8 @@ export type Env = z.infer<typeof envSchema>;
 let cached: Env | undefined;
 
 export function env(): Env {
-  // Die Eigentümerverbindung gehört nur zur Migration (deploy/entrypoint.sh), nicht in den Server
-  if (!cached) secretsAusDateien({ namen: SECRET_DATEI_VARIABLEN.filter((name) => name !== "MIGRATION_DATABASE_URL") });
+  // Wie unten: Anbieterwerte von OIDC gelten nur mit OIDC_ONLY=true, auch ihre Dateien
+  if (!cached) secretsAusDateien({ namen: SECRET_DATEI_VARIABLEN.filter((name) => process.env.OIDC_ONLY === "true" || !name.startsWith("OIDC_")) });
   // Leere Zeilen aus haben.env (z. B. „ELSTER_HERSTELLER_ID=“) gelten als nicht gesetzt
   cached ??= envSchema.parse(
     Object.fromEntries(
