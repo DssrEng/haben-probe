@@ -3183,8 +3183,15 @@
     {
       "idx": 454,
       "version": "7",
-      "when": 1796817747881,
-      "tag": "0454_positionen_allocation",
+      "when": 1796824917721,
+      "tag": "0454_belege_wartend",
+      "breakpoints": true
+    },
+    {
+      "idx": 455,
+      "version": "7",
+      "when": 1796840602394,
+      "tag": "0455_positionen_allocation",
       "breakpoints": true
     }
   ]
