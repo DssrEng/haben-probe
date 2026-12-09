@@ -52,11 +52,11 @@ Der Gegensatz dazu, und der Grund für die eigene Herkunft: Eine Buchung auf 428
 - `PauschaleArt` (`pauschalen.ts:15`) bekommt `arbeitszimmer`.
 - `PAUSCHALE_LABEL` (`:17`), `PAUSCHALE_KONTEN` (`:104`, `SKR03: 4288`, `SKR04: 6348`), `PAUSCHALE_FIELDS` (`annual.ts:280`, `arbeitszimmer: "arbeitszimmer"`), `BESCHREIBUNG_LABEL` (`-pauschalen-liste.tsx:27`). Die Einträge sind Pflicht, weil die Typen `Record<PauschaleArt, …>` sind; sie zählen die Arbeit auf, statt dass man sie erinnern muss.
 - `pauschaleInputSchema` (`pauschalen.ts:41`) bekommt einen fünften Zweig: `art: "arbeitszimmer"`, `jahr`, `monate` (1 bis 12), `description`. Ohne Tage und ohne Monat, weil die Pauschale einmal im Jahr gebucht wird.
-- `prepare` (`:122-129`) prüft: nur Einzelunternehmen (über `pauschalenBuecher`, `:189-193`), nur einmal je Jahr (die zweite Buchung ist der realistische Fehler, den eine Liste sehen muss), Monate 1 bis 12.
+- `prepare` (`:114-186`) prüft: nur Einzelunternehmen (über `pauschalenBuecher`, `:189-193`), nur einmal je Jahr (die zweite Buchung ist der realistische Fehler, den eine Liste sehen muss), Monate 1 bis 12. `pauschalenBuecher` wird heute in `postEntry` (`:197`) und `postReversal` (`:215`) gerufen, nicht in `prepare`; die Prüfung dort hineinzuziehen ist Teil des Schritts, sonst erfährt der Nutzer erst beim Buchen, dass die Rechtsform nicht passt.
 - `postEntry` (`:196-209`) setzt die Herkunft je Art: `pauschaleArbeitszimmer` für `arbeitszimmer`, weiter `pauschale` für die vier bestehenden. Das Konto kommt aus `PAUSCHALE_KONTEN`; für `arbeitszimmer` ist das 4288/6348.
 - `postReversal` (`:214-239`, Zeile 230) setzt heute fest `sourceType: "pauschale"`. Es muss die Herkunft der aufgehobenen Buchung übernehmen, sonst trägt die Gegenbuchung `pauschale`, wird zu 4287 umgebogen und mindert in `E6006405` die Tagespauschale, während der Ursprung in `E6003101` stehen bleibt.
-- `listPauschalen` (`:291-299`) summiert je Art; die neue Art erscheint dort ohne Änderung, sobald der Typ sie kennt.
-- Die Oberfläche: `ARTEN` und die Summenzeile (`pauschalen.tsx:26`, `:41`) kennen die Art.
+- `listPauschalen` (`:283-305`) summiert heute in ein Objektliteral mit vier Schlüsseln (`:299`), und die Seite rechnet die Summe aus vier Summanden (`pauschalen.tsx:44`) und zeigt vier Kacheln (`:71-86`). Die neue Art fällt dort still heraus, ohne Typfehler, weil `listPauschalen` keinen Rückgabetyp hat. Deshalb: `totals: Record<PauschaleArt, Cents>` über `Object.fromEntries(PAUSCHALE_ARTEN.map(...))` statt Literal, die Summe über `Object.values(totals)`, und die Kacheln über eine Liste statt vier fester Blöcke. Dann erzwingt der Typ die fünfte Art, und `bun run typecheck` meldet sie, statt sie zu verschweigen.
+- Die Oberfläche: `ARTEN` (`pauschalen.tsx:26`) bekommt die fünfte Art; Summe (`:44`) und Kacheln (`:71-86`) stehen schon im Punkt darüber.
 - `EuerHerkunft` (`journal-euer.ts:68`) bekommt `"pauschaleArbeitszimmer"`, `sourceType` (`schema.ts:2455`) denselben Wert, und `herkunftVon` (`auswertungen/euer-journal-wirkung.ts:39-45`) bildet ihn ab. Ohne die letzte Zeile käme die Buchung als `sonst` an.
 - Die Journal-Anzeige: `JOURNAL_SOURCE` (`Ledger.tsx:35-54`, `JournalSource = keyof`) und `SOURCE_LABELS` (`export-bookings.ts:18`, `Record<JournalSource, string>`) brauchen den Wert, sonst bricht `tsc`. Dazu die Linkzweige `-journal-tabelle.tsx:26` und `$konto.tsx:65`: `"pauschale"` verlinkt auf `/pauschalen`, der neue Wert fällt sonst auf `/bank` und zeigt auf einen Bankumsatz, den es nicht gibt.
 
@@ -89,8 +89,9 @@ Die Zeile im XML reicht nicht. Ohne die folgenden Stellen bleibt der Betrag aus 
 5. `zeilenwerte.ts:110-113` führt heute eine manuelle Zeile `arbeitszimmer`, eingefügt in `:122` (flatMap vor `tagespauschale`). Sie existiert nur, weil Haben `E6003101` bisher nicht übermittelt. Konstante **und** Einfügung fallen weg, sonst steht das Feld doppelt. Ein neuer Test prüft, dass jedes Feld genau einmal vorkommt; die bestehende Reihenfolgeprüfung bleibt.
 
 In `euer-erklaerung.ts`:
+
 - Zweig `year >= 2024`: `E6003101` bekommt `f.arbeitszimmer`, `E6006405` bleibt aus `f.tagespauschale`.
-- Zweig `year < 2024` (`:165-170`): heute `sumNode("Arbeitszimmer", "E6003101", f.tagespauschale)`. Neu `f.arbeitszimmer`, wenn gesetzt, sonst weiter `f.tagespauschale`. Keine Addition, weil Nr. 6b Satz 3 („Anstelle der Aufwendungen") sie ausschließt.
+- Zweig `year < 2024` (`:165-170`): heute `sumNode("Arbeitszimmer", "E6003101", f.tagespauschale)`. Neu `f.arbeitszimmer`, wenn gesetzt, sonst weiter `f.tagespauschale`. Keine Addition, weil Nr. 6b Satz 3 („Anstelle der Aufwendungen") die Pauschale gegen die tatsächlichen Kosten stellt und nicht neben sie; der Ausschluss der Tagespauschale steht in Nr. 6c Satz 3.
 
 ### 6. Jahrespauschale rechnen
 
@@ -112,9 +113,22 @@ Wichtig für das Fixture: `E6003101` ist eine Netto-Zeile. Haben bucht Aufwand n
 
 Deshalb zwei Dinge:
 
-**Normalisierung vor der Summe.** Eine benannte Funktion neben `euerUstUmgliedern`: Ist `f.arbeitszimmer` gesetzt, fällt `f.tagespauschale` für die Summenbildung weg. Aufgerufen an denselben zwei Stellen wie die Umgliederung (`annual.ts:420/443`, `euer-erklaerung.ts:257/261`), damit Jahresauswertung und XML dieselbe Summe zeigen. Nicht als Parameter in `euerTotals`: Die Funktion hat zwei Produktionsaufrufer und viele Testaufrufer; ein Pflichtparameter zieht alle nach, ein optionaler macht die Regel unsichtbar. `euerTotals` bleibt die Summe der Figuren.
+**Normalisierung vor der Summe, ohne die Figuren zu verändern.** Eine benannte Funktion neben `euerUstUmgliedern`, die aus den Figuren die Fassung für die Summenbildung ableitet:
 
-**Hinweis in der Jahresauswertung.** Er nennt beide Beträge, die Summe und die Monate, in denen beides gebucht ist, mit Verweis auf Nr. 6b Satz 3 und Nr. 6c Satz 3. Geprüft wird das Jahr, nicht der Monat; die Monate sind die Anzeige. `euerIssues` (`annual.ts:456-494`) hat heute keine Monatsdaten. Die Query muss die Buchungen des Jahres mit Monat liefern, aus `journal_entries` über das Journal des Jahres, und in ein eigenes Feld der Jahresauswertung gehen; ohne diesen Schritt gibt es keinen Hinweis.
+```
+ohneAusgeschlosseneTagespauschale(f: EuerFigures): { summen: EuerFigures; ausgeschlossen: boolean }
+```
+
+Ist `f.arbeitszimmer` gesetzt, ist `summen.tagespauschale` 0, sonst unverändert; alle anderen Werte bleiben. `f` selbst wird nicht angefasst, und das ist der Punkt: `annual.ts:419` gibt `figures` zurück (`:442`), `functions/annual.ts:62-63` reicht sie als `euerRows` an die Seite, und `euerRows` filtert Zeilen mit `(figures[key] ?? 0) !== 0` (`euerRows:36`). Eine Mutation nähme die Tagespauschale aus der Anzeige, und der Hinweis könnte den zweiten Betrag nicht mehr nennen.
+
+Die zwei Stellen:
+
+- `annual.ts:420` bildet `summen` und gibt `...euerTotals(summen)` zurück; `figures` bleibt die gebuchte Wahrheit. Der Hinweis liest die Originalzahlen, also `figures.arbeitszimmer` und `figures.tagespauschale`.
+- `euer-erklaerung.ts:257-261` ist die Mutation unschädlich, weil dort keine Zeilenliste aus den Figuren entsteht; trotzdem dieselbe Funktion, damit die Summe an beiden Stellen aus derselben Regel kommt. Die Knoten `E6003101` und `E6006405` bleiben aus den Originalfiguren.
+
+Nicht als Parameter in `euerTotals`: Die Funktion hat zwei Produktionsaufrufer und viele Testaufrufer; ein Pflichtparameter zieht alle nach, ein optionaler macht die Regel unsichtbar. `euerTotals` bleibt die Summe der übergebenen Figuren.
+
+**Hinweis in der Jahresauswertung.** Er nennt beide Beträge, die Summe und die Monate, in denen beides gebucht ist, mit Verweis auf Nr. 6b Satz 3 und Nr. 6c Satz 3. Geprüft wird das Jahr, nicht der Monat; die Monate sind die Anzeige. `euerIssues` (`annual.ts:456-494`) hat heute keine Monatsdaten, und `EuerYear` (`:381-403`) hat kein Feld dafür. Deshalb: die Query über `journal_entries` des Jahres, die die Buchungen mit Herkunft `pauschale` und `pauschaleArbeitszimmer` samt Monat liefert (also `date` aus dem Journal des Jahres, gruppiert nach `substr(date, 1, 7)`), in ein neues Feld `pauschaleMonate: { art: "tagespauschale" | "arbeitszimmer"; monat: string; betrag: Cents }[]` an `EuerYear`, und daraus der Hinweis. Ohne dieses Feld gibt es keine Monatsangabe.
 
 Keine Sperre: Eine Buchung kann im Januar richtig sein und die Abrechnung kommt erst im Dezember. firsttris hat das am 7. Dezember bestätigt.
 
@@ -156,7 +170,8 @@ Dazu je Baustein ein Test mit Rotbeweis:
 4. Pauschale: zwölf Monate 1.260 €, elf 1.155 €, null 0 €, negativ 0 €, dreizehn Monate 0 Abzug; zweite Buchung im selben Jahr wird abgewiesen.
 5. EÜR: `E6003101` gefüllt für 2024, `E6006405` unverändert, `E6005301` und `E6007002` tragen den Betrag, jedes Feld genau einmal in der Zeilenliste, Reihenfolge `arbeitszimmer` vor `tagespauschale`, Label aus `zeilenwerte.test.ts:31`.
 6. 2023: `E6003101` aus `f.arbeitszimmer`; ohne Arbeitszimmer bleibt der Altfall; mit beiden greift die Normalisierung, `E6005301` enthält die Tagespauschale dann nicht.
-7. Ausschluss: Hinweis bei Januar und Dezember im selben Jahr, Monate stimmen, nichts genullt; Normalisierung wirkt auch für 2024 und später.
+7. Ausschluss: Hinweis bei Januar und Dezember im selben Jahr, Monate stimmen, nichts genullt. `figures.tagespauschale` und `figures.arbeitszimmer` bleiben nach dem Aufruf unverändert, `euerRows` zeigt beide Zeilen, `euerTotals` rechnet ohne die Tagespauschale. Die Normalisierung wirkt auch für 2024 und später.
+8. Pauschalen-Liste: `totals` hat fünf Schlüssel, die Summe auf der Seite enthält die Jahrespauschale, die Kachel erscheint; ein Test je Fall, der ohne die Änderung rot ist (Literalsumme über vier Felder).
 
 ## Risiken
 
@@ -175,16 +190,18 @@ Dazu je Baustein ein Test mit Rotbeweis:
 5. **Herkunft:** `pauschaleArbeitszimmer` für die neue Art, `pauschale` bleibt für die vier bestehenden.
 6. **Buchungsweg:** fünfte `PauschaleArt`, nicht ein eigener Weg neben `postEntry`. Sie kostet keine Migration und bringt Storno, Liste, Audit und Abgleich mit.
 7. **2023:** mitnehmen. `ERSTES_ERKLAERUNGSJAHR` ist 2023, Haben kann das Jahr.
-8. **Ausschluss:** Der ausgeschlossene Betrag fällt aus der Summe, für jedes Jahr, über eine benannte Normalisierung vor `euerTotals`. Der Hinweis bleibt und nennt die Monate.
+8. **Ausschluss:** Der ausgeschlossene Betrag fällt aus der Summe, für jedes Jahr, über eine benannte Normalisierung vor `euerTotals`; die Figuren selbst bleiben unverändert, damit die Anzeige und der Hinweis beide Beträge zeigen. Der Hinweis bleibt und nennt die Monate.
 
 ## Reihenfolge
 
-0. Kategorie, `EUER_CATEGORY_FIELDS` und die Herkunft (`EuerHerkunft`, `sourceType`, `herkunftVon`, `JOURNAL_SOURCE`, `SOURCE_LABELS`, Linkzweige) zusammen. Dazu die zwei Tests, die dadurch rot werden, im selben Schritt umdrehen. Ohne den Eintrag übersetzt der Zwischenstand nicht; ohne die Herkunft wird die Pauschale falsch verdrahtet.
-1. Fünfte `PauschaleArt` in Typ, Labeln, Konten, Schema, `prepare`, `postEntry`, `postReversal`, `listPauschalen` und Oberfläche, mit den Tests aus 3.
-2. Rechnung `jahrespauschaleArbeitszimmer` mit Monatsfeld.
-3. EÜR-Kette: `EuerFigures`, `EUER_AUSGABEN`, `EUER_FIELDS`, `zeilenwerte.ts` ohne manuelle Zeile, Knoten-Test.
-4. Übernahme in `euer-erklaerung.ts` für 2024 und den Vor-2024-Zweig.
-5. Normalisierung und Hinweis, an beiden Aufrufstellen, mit Monatsdaten aus dem Journal.
-6. ADR, Doku und Import: `docs/adr/arbeitszimmer-eine-kategorie.md`, die fünf Doku-Stellen (`pauschalen.md:34`, `auswertungen.md:144`, `jahreserklaerung.md:126`, `accountable.md:60`, `buchhaltung.md:180`) und `packages/import/src/accountable/map.ts:65`, das 4288 auf `miete` abbildet und sonst in `E6003201` landet statt in `E6003101`.
+Der Grund für die neue Schrittfolge: `EuerFigureKey` ist `(typeof EUER_EINNAHMEN)[number] | (typeof EUER_AUSGABEN)[number]` (`euer-felder.ts:131`). Solange `arbeitszimmer` nicht in `EUER_AUSGABEN` steht, kennt der Typ den Wert nicht, und jede `Record<…, EuerFigureKey>`-Zuordnung mit `arbeitszimmer` bricht mit `not assignable`. Das betrifft `EUER_CATEGORY_FIELDS` (`annual.ts:233`) und `PAUSCHALE_FIELDS` (`annual.ts:280`) sowie `EuerFigures`. Die Figur kommt deshalb vor allem anderen, nicht als Schritt 3.
+
+0. **EÜR-Figur zuerst.** `EuerFigures` (`euer-felder.ts`) bekommt `arbeitszimmer`, `EUER_AUSGABEN` bekommt den Eintrag **vor** `tagespauschale` (`zeilenwerte.test.ts:32` prüft die Nachbarschaft), `EUER_FIELDS` bekommt die Zeile mit `E6003101` und dem Label „Aufwendungen für ein häusliches Arbeitszimmer (abziehbar)" (`zeilenwerte.test.ts:31`). `zeilenwerte.ts:110-113` und die Einfügung in `:122` fallen im selben Schritt weg, sonst steht das Feld doppelt; der neue Test „jedes Feld genau einmal" kommt mit. Damit übersetzt danach jeder weitere Schritt.
+1. **Kategorie und Herkunft.** `kontenplan.ts` mit `arbeitszimmer` auf 4288/6348, `EUER_CATEGORY_FIELDS` (`annual.ts:233`) und `PAUSCHALE_FIELDS` (`:280`) mit `arbeitszimmer: "arbeitszimmer"`, dazu `EuerHerkunft`, `sourceType`, `herkunftVon`, `JOURNAL_SOURCE`, `SOURCE_LABELS` und die zwei Linkzweige. Dazu die zwei Tests, die dadurch rot werden (`journal-euer.test.ts:281` und `:264`), im selben Schritt umdrehen.
+2. **Fünfte `PauschaleArt`** in Typ, Labeln, Konten, Schema, `prepare`, `postEntry`, `postReversal`, `listPauschalen` mit `Record<PauschaleArt, Cents>` und die Oberfläche (Summe aus `Object.values`, Kacheln über eine Liste), mit den Tests aus 3.
+3. **Rechnung** `jahrespauschaleArbeitszimmer` mit Monatsfeld.
+4. **Übernahme** in `euer-erklaerung.ts` für 2024 und den Vor-2024-Zweig, Knoten-Test.
+5. **Normalisierung und Hinweis**, an beiden Aufrufstellen, `figures` unverändert, mit `pauschaleMonate` aus dem Journal.
+6. **ADR, Doku und Import**: `docs/adr/arbeitszimmer-eine-kategorie.md`, die fünf Doku-Stellen (`pauschalen.md:34`, `auswertungen.md:144`, `jahreserklaerung.md:126`, `accountable.md:60`, `buchhaltung.md:180`) und `packages/import/src/accountable/map.ts:65`, das 4288 auf `miete` abbildet und sonst in `E6003201` landet statt in `E6003101`.
 
 PR mit `Refs #2391`, nicht `Closes`, weil Stufe 2 offen bleibt.
