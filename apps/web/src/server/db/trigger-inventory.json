@@ -4248,8 +4248,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "55c0e96a90ffe8fd32d50d8bad8aa44e862a16900fd21af6b5f062ff0d91418c",
-      "definitionHash": "859ac306980612815603d6dd420998f598e0814e8a9763f1b4f02759b5c0727f"
+      "sourceHash": "a0c1a81d3cbd94fcbb44c5625babfdab48457ffe1f7e7292bc448987b60049d8",
+      "definitionHash": "f4635d08a22b8bd13a3ee1a126f0c211229f42dcbccae609c02512f91c61f826"
     },
     {
       "name": "public.haben_check_document_cancellation()",

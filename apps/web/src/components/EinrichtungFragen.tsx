@@ -3,6 +3,7 @@ import { useId } from "react";
 import { BEREICHE, type BereichId } from "../lib/bereiche.ts";
 import { type Antworten, rechtsformVon, SELBSTAENDIG, type Selbstaendig, type Stand } from "../lib/einrichtung.ts";
 import type { SettingsLocks } from "../server/modules/auswertungen/index.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 
 /*
@@ -97,6 +98,22 @@ export function UnternehmenFragen({ antworten, setzen, stand, locks, steuerberat
         wert={antworten.kleinunternehmer}
         onChange={(wert) => setzen("kleinunternehmer", wert)}
       />
+      {antworten.kleinunternehmer === false && (
+        // Regelbesteuerung ab (#2772): wer erst nach dem Wechsel einrichtet; ein gespeicherter Tag lässt sich nur verschieben
+        <Field
+          label="Warst du vorher Kleinunternehmer? Regelbesteuerung ab"
+          hint="Leer, wenn du nie Kleinunternehmer warst. Bis zum Vortag zählt Haben dich als Kleinunternehmer, etwa bei Voranmeldung und EÜR."
+        >
+          {(control) => (
+            <DatumFeld
+              {...control}
+              value={antworten.regelbesteuerungAb ?? ""}
+              onChange={(wert) => setzen("regelbesteuerungAb", wert || null)}
+              required={stand.regelbesteuerungAb !== null}
+            />
+          )}
+        </Field>
+      )}
       {antworten.kleinunternehmer !== true && (
         <>
           <Frage
