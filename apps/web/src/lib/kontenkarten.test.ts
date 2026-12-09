@@ -159,6 +159,15 @@ describe("kontenkarten", () => {
     expect(saldoSeitText("2026-11-19")).toBe("Summe seit 19.11.");
   });
 
+  it("ein Bankkonto ohne Salden im Auszug zeigt Anfangsbestand plus Umsätze (#2735)", () => {
+    const karte = (teil: Partial<KontoEingabe>) => kontenkarten({ accounts: [{ ...accounts[1]!, ...teil }], zugaenge: [], konflikte: [], jetzt }).karten[0];
+    const ohneSalden = { format: "hand", createdAt: "2026-11-26T05:00:00Z", closingBalance: null };
+    expect(karte({ lastImport: ohneSalden, providerBalance: 125_010 })).toMatchObject({ saldo: 125_010, saldoSeit: null });
+    expect(karte({ lastImport: ohneSalden })).toMatchObject({ saldo: null });
+    // Der Saldo der Bank geht vor
+    expect(karte({ providerBalance: 125_010 })).toMatchObject({ saldo: 1248000 });
+  });
+
   it("ein Konto ohne Zugang hat weder Verbindung noch Fehler", () => {
     const { karten } = kontenkarten({ accounts: [accounts[2]!], zugaenge: [], konflikte: [], jetzt });
     expect(karten[0]).toMatchObject({ zugang: null, fehler: null });

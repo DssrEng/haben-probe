@@ -40,6 +40,7 @@ export type KontoEingabe = {
   name: string;
   purpose: string;
   openCount: number;
+  /** Anfangsbestand plus Umsätze: beim Dienstleister und beim Bankkonto ohne Salden im Auszug (#2503, #2735) */
   providerBalance: number | null;
   /** Dienstleister ohne Anfangsbestand: Tag des ersten Umsatzes, ab dem der Saldo zählt (#2503) */
   providerBalanceSince: string | null;
@@ -52,7 +53,7 @@ export type Kontokarte = {
   id: string;
   name: string;
   gruppe: "banken" | "zahlungsdienstleister";
-  /** Kontostand der letzten Datei bzw. beim Dienstleister Anfangsbestand plus Umsätze; null, wenn keiner bekannt ist */
+  /** Kontostand der letzten Datei; beim Dienstleister und ohne Salden im Auszug Anfangsbestand plus Umsätze; null, wenn keiner bekannt ist */
   saldo: number | null;
   /** Beim Dienstleister ohne Anfangsbestand: Der Saldo ist nur die Summe der Umsätze seit diesem Tag */
   saldoSeit: string | null;
@@ -139,7 +140,7 @@ export function kontenkarten(input: {
       id: account.id,
       name: account.name,
       gruppe: zahlungsdienstleister ? "zahlungsdienstleister" : "banken",
-      saldo: zahlungsdienstleister ? account.providerBalance : (account.lastImport?.closingBalance ?? null),
+      saldo: zahlungsdienstleister ? account.providerBalance : (account.lastImport?.closingBalance ?? account.providerBalance),
       saldoSeit,
       offen: account.openCount,
       quelle: weg ? (stand ? `${weg} · ${zeitText(stand, input.jetzt)}` : weg) : "Noch kein Import",
