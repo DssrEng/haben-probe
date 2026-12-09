@@ -162,4 +162,21 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
   await expect(page.getByRole("link", { name: "Nächsten offenen" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Belege prüfen" })).toHaveAttribute("href", "/belege?status=pruefen");
   await expect(page.getByRole("link", { name: "Voranmeldung prüfen" })).toHaveAttribute("href", "/umsatzsteuer");
+
+  await test.step("Im Journal beide Suchfelder kurz nacheinander ausfüllen", async () => {
+    await gehe(page, "/buchungen?jahr=2026&monat=10");
+    const text = page.getByLabel("Buchungen durchsuchen");
+    const konto = page.getByLabel("Kontonummer");
+    await expect(text).toBeVisible();
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await text.fill("Reparatur");
+    await page.clock.runFor(150);
+    await konto.fill("1200");
+    await page.clock.runFor(170);
+    await expect(page).toHaveURL(/suche=Reparatur/);
+    await page.clock.resume();
+    await expect(page).toHaveURL(/konto=(%22)?1200/);
+    await expect(konto).toHaveValue("1200");
+    await expect(text).toHaveValue("Reparatur");
+  });
 });
