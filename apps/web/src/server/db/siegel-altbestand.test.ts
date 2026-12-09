@@ -181,7 +181,7 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
     expect(spalten(ID.rechnung2).invoices).toContain("intro");
     expect(Object.keys(spalten(ID.rechnung2))).toContain("invoice_attachments");
     expect(spalten(ID.beleg2).document_splits).not.toContain("own_account_id");
-    // Der Abgabevermerk von 0190 ist versiegelt, der Haken „In der alten Buchhaltung bezahlt“ (0451, #2649) nicht
+    // Der Abgabevermerk von 0190 ist versiegelt, der Haken „In der alten Buchhaltung bezahlt“ (0454, #2649) nicht
     expect(spalten(ID.voranmeldung2).vat_return_filings).toContain("transfer_ticket");
     expect(spalten(ID.voranmeldung2).vat_return_filings).not.toContain("paid_in_previous_books");
     // Spalten, die ein Update dazubringt, bleiben an festgeschriebenen Zeilen leer, nichts wird nachberechnet (#1975)
