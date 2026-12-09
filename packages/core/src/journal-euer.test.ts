@@ -261,12 +261,28 @@ describe.each(KONTENRAHMEN)("EÜR-Zeilen aus dem Journal wie computeEuer (%s)", 
   });
 
   describe("Ohne Zahlung: Pauschalen, Privatnutzung, AfA", () => {
-    it.each(Object.keys(PAUSCHALE_KONTEN) as PauschaleArt[])("Pauschale %s (Herkunft Pauschale)", (art) => {
+    // Die Jahrespauschale fuer das Arbeitszimmer bucht mit eigener Herkunft; mit `pauschale` waere eine Buchung auf
+    // 4288 die Tagespauschale (kontenaenderungen.ts), deshalb steht sie unten als eigener Fall.
+    const mitHerkunftPauschale = (Object.keys(PAUSCHALE_KONTEN) as PauschaleArt[]).filter((art) => art !== "arbeitszimmer");
+    it.each(mitHerkunftPauschale)("Pauschale %s (Herkunft Pauschale)", (art) => {
       const lines: PostingLine[] = [
         { account: PAUSCHALE_KONTEN[art][kr].konto, debit: 4_560, credit: 0, taxCode: null },
         { account: ACCOUNTS[kr].privateinlagen, debit: 0, credit: 4_560, taxCode: null },
       ];
       expect(ausJournal(kr, lines, "pauschale")).toEqual(erwartet([{ kind: "pauschale", date: DATUM, amount: 4_560, art }]));
+    });
+
+    it("Jahrespauschale Arbeitszimmer (eigene Herkunft, #2391)", () => {
+      // Dieselbe Zeile wie oben, aber eine andere Herkunft: Nur sie macht aus 4288/6348 das Arbeitszimmer. Ohne die
+      // eigene Herkunft böge kontenaenderungen.ts die Buchung auf 4287 um, und sie landete in der Tagespauschale.
+      const lines: PostingLine[] = [
+        { account: PAUSCHALE_KONTEN.arbeitszimmer[kr].konto, debit: 126_000, credit: 0, taxCode: null },
+        { account: ACCOUNTS[kr].privateinlagen, debit: 0, credit: 126_000, taxCode: null },
+      ];
+      // Sie laeuft ueber die Kategorie ihres Kontos (ausgabe:arbeitszimmer), nicht ueber den pauschale-Zweig: Die
+      // Herkunft pauschaleArbeitszimmer ist keine Tagespauschale, und 4288 traegt seit #2391 die Kategorie selbst.
+      // Die Zeile rechnet deshalb wie eine Ausgabe auf dieses Konto, und landet in E6003101.
+      expect(ausJournal(kr, lines, "pauschaleArbeitszimmer").zeilen).toEqual({ "ausgabe:arbeitszimmer": 126_000 });
     });
 
     it("Homeoffice-Pauschale auf dem früheren Konto des Arbeitszimmers zählt weiter als Tagespauschale (#2015)", () => {

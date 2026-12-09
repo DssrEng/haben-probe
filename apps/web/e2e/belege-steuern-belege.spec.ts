@@ -2590,11 +2590,13 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   // stehen neben der Miete für Geschäftsräume (#2363). Dazu im Einzelunternehmen „Privatentnahme“ für eine ganz private
   // Position, als letzte Gruppe
   const liste = kategorie.locator("xpath=..").getByRole("option");
-  await expect(liste).toHaveCount(38);
+  // Seit #2391 mit dem haeuslichen Arbeitszimmer eine Kategorie mehr
+  await expect(liste).toHaveCount(39);
   await expect(liste.last()).toContainText(/^Privatentnahme \([0-9]{4}\)Privat$/);
   await expect(liste.filter({ hasText: "Fahrzeug" })).toHaveCount(6);
   await expect(liste.filter({ hasText: "Räume und Ausstattung" })).toHaveText([
     /Miete für Geschäftsräume/,
+    /Arbeitszimmer/,
     /Miete für Geräte/,
     /Leasing für Geräte/,
     /Reparatur/,

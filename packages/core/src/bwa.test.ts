@@ -196,6 +196,9 @@ describe("Form 43 bleibt für Kategorien und Pauschalen, wie sie vor der Form 01
     "ausgabe:einfuhrumsatzsteuer": "verschiedeneKosten",
     // Die Entnahme steht nie in der EÜR (journal-euer.ts); als Kategorie fällt sie unter die verschiedenen Kosten (#1975)
     "ausgabe:privatentnahme": "verschiedeneKosten",
+    // Seit #2391: das Arbeitszimmer ist eine Raumkostenart, die Jahrespauschale ebenso
+    "ausgabe:arbeitszimmer": "raum",
+    "pauschale:arbeitszimmer": "raum",
     "pauschale:homeoffice": "raum",
     "pauschale:fahrt": "werbeReise",
     "pauschale:verpflegung": "werbeReise",
