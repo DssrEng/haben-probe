@@ -39,7 +39,8 @@ test("Wort aus der Vorschau in den Lieferanten übernehmen; gebuchte Belege habe
   await page.waitForLoadState("networkidle");
   const wahl = page.getByLabel("Wort übernehmen in");
   await expect(wahl).toBeVisible();
-  await wahl.selectOption("lieferant");
+  await wahl.click();
+  await page.getByRole("option", { name: "Rechnungssteller", exact: true }).click();
   await page
     .locator(".pdf-text-word")
     .filter({ hasText: /^Kontor$/ })
