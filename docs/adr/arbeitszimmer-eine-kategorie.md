@@ -40,6 +40,7 @@ Eine Kategorie „Häusliches Arbeitszimmer (abziehbarer Anteil)" auf SKR03 4288
 ## Folgen
 
 - Die Kategorie bringt das sächliche Konto mit; ein eigenes Konto je Kategorie (`eigenesKonto`, #270) ist für sie nicht nötig und wird ausgeschlossen.
-- Die Buchung ohne Beleg (`direkt`) wird ausgeschlossen: Der Arbeitszimmer-Anteil entsteht immer aus einem Beleg über den Gesamtbetrag.
-- `journal-euer.ts:84-88` bekommt eine eigene Zuordnung für die Kategorie. Heute gilt dort „das Arbeitszimmer nur für eine Pauschale, andere Buchungen dort zählen nach dem Konto".
+- Die Buchung ohne Beleg (`direkt`) wird ausgeschlossen, weil der Arbeitszimmer-Anteil aus einem Beleg über den Gesamtbetrag entsteht. Die Jahrespauschale ist die benannte Ausnahme: Sie kommt über einen eigenen Buchungsweg mit der Herkunft `pauschaleArbeitszimmer` und ist keine Belegbuchung.
+- Zwei Wege führen in `E6003101`, und beide müssen in `euerZuordnung` stehen: die Kategorie der Position (Herkunft `beleg` oder `sonst`, über `journal-euer.ts:141-144`) und die Jahrespauschale (Herkunft `pauschaleArbeitszimmer`, eigene Verzweigung vor der Pauschalen-Erkennung). `journal-euer.ts:84-88` sagt heute „das Arbeitszimmer nur für eine Pauschale, andere Buchungen dort zählen nach dem Konto"; das gilt danach nicht mehr.
+- Eine Buchung auf 4288 mit der Herkunft `pauschale` bleibt der Tagespauschale vorbehalten. Sie wird beim Auswerten zu 4287 umgebogen und landet in `E6006405`. Deshalb bekommt die Jahrespauschale eine eigene Herkunft und nicht `pauschale`.
 - Die Entscheidung gilt für jede künftige Kategorie: Der Steuersatz hängt an der Buchung, nicht am Konto.
