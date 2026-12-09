@@ -207,4 +207,5 @@ async function anfangsbestandEintragen(page: Page, kontoId: string) {
   // Die Übersicht zeigt denselben Stand
   await gehe(page, "/");
   await expect(page.locator(".card", { hasText: "Kontostand Girokonto" })).toContainText("1.376,00 €");
+  await expect(page.locator(".card", { hasText: "Kontostand Girokonto" })).toContainText("Anfangsbestand plus Umsätze");
 }
