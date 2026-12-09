@@ -373,7 +373,7 @@ Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatant
 
 ### Nach Fläche
 
-Arbeitest du in der eigenen Wohnung, teilt sich die Miete nach der Fläche. Bei der Kategorie **Miete für Geschäftsräume** steht dafür im Menü **⋯** der Punkt **Privatanteil nach Fläche**. Statt des Satzes trägst du zwei Flächen in qm ein, etwa 14,77 qm betrieblich von 80,42 qm. Darunter steht die Rechnung:
+Darfst du ein häusliches Arbeitszimmer absetzen ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)), teilt sich die Miete der Wohnung nach der Fläche. Für die Tagespauschale (Nr. 6c) brauchst du das nicht. Bei der Kategorie **Miete für Geschäftsräume** steht dafür im Menü **⋯** der Punkt **Privatanteil nach Fläche**. Statt des Satzes trägst du zwei Flächen in qm ein, etwa 14,77 qm betrieblich von 80,42 qm. Darunter steht die Rechnung:
 
 ```
 = 18,3661 % betrieblich, aufgerundet auf 18,37 %, privat 81,63 %

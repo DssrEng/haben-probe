@@ -10,6 +10,7 @@ description: >-
 
 **Status:** umgesetzt in [#2723](https://github.com/Speicherstadt/haben/pull/2723), Entscheidung des Maintainers vom 08.12.2026.
 **Bezug:** [Rundung des Privatanteils](privatanteil-rundung.md), [Position gehört zu einer Position](positionen-parent-id.md), [Belege: Privatanteil](../belege.md#privatanteil), [Privatanteile in den Firmendaten](../einrichtung.md#privatanteile), [#2623](https://github.com/Speicherstadt/haben/issues/2623).
+**Fortsetzung:** [Privatanteil nach Fläche](positionen-allocation.md) (09.12.2026) speichert an der Entnahme, woraus der Satz entsteht. Ein Satz, den jemand von Hand eintippt, öffnet weiter als Betrag.
 
 **Anlass:** Der Privatanteil eines Belegs ließ sich nur in ganzen Prozent erfassen. Wer beruflich und privat nach Köpfen oder nach Tagen teilt, kommt auf Brüche, etwa 81,63 % privat. Mit 82 % verschiebt sich die Entnahme um Cents.
 
@@ -23,7 +24,7 @@ description: >-
 **Folgen:**
 
 - Eine Entnahme zu 81,63 % öffnet nach dem Speichern als Betrag, außer ein ganzer Prozentsatz ergibt dieselben Beträge (bei 1,00 € sind das 82 %). Das Prozentfeld zeigt den Satz, den der Betrag ergibt, mit dem Hinweis „Gilt als Betrag“. Bei 34,99 € sind das 81,62 %, weil 28,56 € gerundet sind. Bloßes Speichern verschiebt keinen Cent.
-- Das ist ein Übergang: Mit der Fläche an der Entnahme ([#2721](https://github.com/Speicherstadt/haben/issues/2721), [Entscheidung](positionen-allocation.md)) ist gespeichert, woraus der Satz entsteht. Ein Satz, den jemand von Hand eintippt, öffnet weiter als Betrag.
+- Das ist ein Übergang: Mit der Fläche an der Entnahme ([#2721](https://github.com/Speicherstadt/haben/issues/2721)) ist gespeichert, woraus der Satz entsteht.
 - Vorgaben in den Firmendaten dürfen Kommastellen haben, etwa 81,63 %. Die Auslesung spaltet sie mit derselben Regel ab. Die Spalte `private_share` am Beleg bleibt ganzzahlig, weil dort nur das bisherige Formular schreibt.
 - Die Firmendaten ändern ihr Exportformat nicht (`SETTINGS_EXPORT_VERSION` bleibt 18): Ein ganzzahliger Satz bleibt, wie er ist.
 - Ein älteres Image speichert oder übernimmt Firmendaten mit einer Vorgabe wie 81,63 % nicht, weil dessen Prüfung ganze Prozent verlangt.
