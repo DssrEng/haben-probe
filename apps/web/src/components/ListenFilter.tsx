@@ -74,6 +74,11 @@ export function entwurfNachAdresse(entwurf: string | null, vorher: string, adres
   return adresse !== vorher && adresse === geschrieben ? offenerEntwurf(entwurf, adresse) : null;
 }
 
+/** Bei zwei Textfeldern derselben Liste bleibt der Entwurf im Nachbarfeld erhalten, wenn der Timer das erste übernimmt. */
+export function textfilterWechsel<T extends { __TSR_key?: string }>(state: T) {
+  return { ...state, textfilterVon: state.__TSR_key };
+}
+
 /**
  * Text eines Filterfelds in der Adresse: Das Feld zeigt das Getippte sofort, die Adresse bekommt es nach einer kurzen
  * Pause (`schreibe`, mit `replace`, damit nicht jeder Buchstabe ein Schritt zurück ist). Ändert sich die Adresse von
@@ -86,8 +91,12 @@ export function useTextInAdresse(
   maxLaenge?: number,
 ): [string, (wert: string) => void] {
   const router = useRouter();
-  const { key, stand } = useRouterState({
-    select: (state) => ({ key: state.location.state.__TSR_key, stand: suchziel(state, adresse ?? "", feld).slice(0, maxLaenge) }),
+  const { key, stand, textfilterVon } = useRouterState({
+    select: (state) => ({
+      key: state.location.state.__TSR_key,
+      stand: suchziel(state, adresse ?? "", feld).slice(0, maxLaenge),
+      textfilterVon: "textfilterVon" in state.location.state ? state.location.state.textfilterVon : undefined,
+    }),
   });
   const [entwurf, setEntwurf] = useState<string | null>(null);
   const schreibeRef = useRef(schreibe);
@@ -96,8 +105,10 @@ export function useTextInAdresse(
   const [vorher, setVorher] = useState({ key, stand });
   if (key !== vorher.key || stand !== vorher.stand) {
     setVorher({ key, stand });
-    const eigen = geschrieben.current;
-    setEntwurf(entwurfNachAdresse(entwurf, vorher.stand, stand, eigen && eigen.von === vorher.key ? eigen.wert : null));
+    if (!textfilterVon || textfilterVon !== vorher.key || stand !== vorher.stand) {
+      const eigen = geschrieben.current;
+      setEntwurf(entwurfNachAdresse(entwurf, vorher.stand, stand, eigen && eigen.von === vorher.key ? eigen.wert : null));
+    }
   }
   useEffect(() => {
     const offen = offenerEntwurf(entwurf, stand);
