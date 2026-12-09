@@ -157,4 +157,14 @@ describe.skipIf(!testDatabaseUrl)("Fremdrechnung im eigenen Nummernkreis (Postgr
     const numbers = (await sql`select number from invoices where status = 'final'`).map((r) => r.number);
     expect(new Set(numbers).size).toBe(numbers.length);
   }, 60_000);
+
+  it("übernimmt eine Nummer im eigenen Format, deren laufende Nummer der eigene Zähler nie erreicht, ohne den Kreis zu berühren", async () => {
+    // Die Spalte last ist integer: 3.000.000.000 und 2.147.483.647 (danach käme keine eigene Nummer mehr) erreicht der
+    // eigene Zähler nie; solche Nummern liegen in keinem eigenen Kreis
+    await formats.saveNumberFormats(actor, { invoice: "RE-{JJJJ}-{NNN}", quote: "AN-{JJJJ}-{NNN}" });
+    await fremde("RE-2026-3000000000");
+    await fremde("RE-2026-2147483647");
+    expect(await zaehler()).toEqual({});
+    expect(await eigene()).toBe("RE-2026-001");
+  });
 });
