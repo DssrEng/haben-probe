@@ -143,6 +143,17 @@ describe.skipIf(!testDatabaseUrl)("Lieferantenvorschlag und IBAN als Vorschlag (
     });
   });
 
+  it("Leerzeichen um Land, Postleitzahl und Ort aus der KI-Auslesung entfernt der Vorschlag", async () => {
+    const id = await photo(null, null, { land: " fr ", plz: " 53113 ", ort: " Bonn " });
+    expect((await suggestion.supplierSuggestion(id)).contact).toEqual({
+      name: "Telekom Deutschland GmbH",
+      ustId: "DE123475223",
+      plz: "53113",
+      ort: "Bonn",
+      land: "FR",
+    });
+  });
+
   it("falsche Prüfziffer bleibt sichtbar; ohne IBAN kein Vorschlag", async () => {
     const wrong = await photo("DE00 1203 0000 0000 2020 51", "IBAN DE00 1203 0000 0000 2020 51");
     expect((await suggestion.supplierSuggestion(wrong)).iban).toMatchObject({ iban: "DE00120300000000202051", valid: false });
