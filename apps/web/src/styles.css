@@ -1725,7 +1725,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .flaeche-teil { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 /* „qm“ steht im Feld wie „%“ im Feld von „davon privat“ */
 .flaeche-feld { position: relative; flex: 0 1 96px; min-width: 72px; }
-.flaeche-feld > input { width: 100%; padding-right: 34px; }
+.flaeche-feld > input { width: 100%; padding-right: 36px; }
 .flaeche-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 /* Mit Touch gilt 16-px-Schrift: „123,45 qm“ braucht dann mehr Platz */
 @media (pointer: coarse) { .flaeche-feld { flex-basis: 104px; } }
