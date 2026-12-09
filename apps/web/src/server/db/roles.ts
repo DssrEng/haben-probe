@@ -1,6 +1,11 @@
 import type postgres from "postgres";
 
 type Reader = postgres.Sql | postgres.TransactionSql;
+/**
+ * Schreiben nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (drizzle/0454_audit_nur_trigger.sql).
+ * Mit Schreibrecht hängte die App erfundene Einträge als gültige Glieder an die Kette.
+ */
+const AUDIT_TABLES = ["audit_log", "audit_chain", "seals"];
 const REPLICA_PROBLEM = "Der Replikationsmodus dieser App-Sitzung ist replica; die normalen Sperr- und Audit-Trigger sind ausgeschaltet.";
 
 export interface DatabaseAccessInfo {
@@ -50,6 +55,7 @@ async function accessFor(sql: Reader, who: Identity): Promise<DatabaseAccessInfo
       replication: boolean;
       files: boolean;
       triggers: boolean;
+      auditWrite: boolean;
     }[]
   >`with reachable as (
       select r.* from pg_roles r join pg_roles login on login.rolname = ${who.loginRole}
@@ -77,7 +83,11 @@ async function accessFor(sql: Reader, who: Identity): Promise<DatabaseAccessInfo
             and p.proname in ('lo_import', 'lo_export', 'pg_read_file', 'pg_read_binary_file')
             and has_function_privilege(r.oid, p.oid, 'EXECUTE')) as files,
       exists(select 1 from reachable r cross join pg_class c where c.relnamespace = 'public'::regnamespace
-        and c.relkind in ('r', 'p', 'v', 'f') and has_table_privilege(r.oid, c.oid, 'TRIGGER')) as triggers`;
+        and c.relkind in ('r', 'p', 'v', 'f') and has_table_privilege(r.oid, c.oid, 'TRIGGER')) as triggers,
+      exists(select 1 from reachable r cross join pg_class c where c.relnamespace = 'public'::regnamespace
+        and c.relname = any(${AUDIT_TABLES}::text[])
+        and (has_table_privilege(r.oid, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
+          or has_any_column_privilege(r.oid, c.oid, 'INSERT, UPDATE'))) as "auditWrite"`;
   const problems: string[] = [];
   if (who.role !== who.loginRole) problems.push("Die Sitzung verwendet einen Rollenwechsel statt einer eigenen App-Anmeldung.");
   if (who.replicationMode === "replica") problems.push(REPLICA_PROBLEM);
@@ -91,6 +101,7 @@ async function accessFor(sql: Reader, who: Identity): Promise<DatabaseAccessInfo
     if (rights!.replication) problems.push("Die Anmeldung kann den Replikationsmodus und damit die Ausführung von Triggern ändern.");
     if (rights!.files) problems.push("Die Anmeldung hat Zugriff auf Serverdateien oder externe Programme.");
     if (rights!.triggers) problems.push("Die Anmeldung kann Trigger anlegen.");
+    if (rights!.auditWrite) problems.push("Die Anmeldung kann Audit-Log, Kopf der Kette oder Siegel direkt schreiben.");
   }
   return { role: who.role, loginRole: who.loginRole, restricted: problems.length === 0, problems };
 }
@@ -133,6 +144,7 @@ export async function grantApplicationAccess(owner: postgres.Sql, app: Identity)
     await tx`grant connect on database ${tx(app.database)} to ${tx(app.loginRole)}`;
     await tx`grant usage on schema public to ${tx(app.loginRole)}`;
     await tx`grant select, insert, update, delete on all tables in schema public to ${tx(app.loginRole)}`;
+    await tx`revoke insert, update, delete on public.audit_log, public.audit_chain, public.seals from ${tx(app.loginRole)}`;
     await tx`grant usage on all sequences in schema public to ${tx(app.loginRole)}`;
     // Für den Healthcheck reicht der Zeitstempel, ohne Zugriff auf die übrigen Spalten oder Schreibrechte.
     await tx`grant usage on schema drizzle to ${tx(app.loginRole)}`;

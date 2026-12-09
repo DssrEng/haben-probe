@@ -345,6 +345,8 @@ Pull Requests mit Migration werden einzeln gemergt; deine Migration erzeugst du 
 
 Bestehende Migrationen änderst du nicht; sie sind auf laufenden Installationen schon angewendet.
 
+Eine Triggerfunktion bekommt `SET search_path = public, pg_temp`, auch wenn eine Migration sie mit `CREATE OR REPLACE FUNCTION` neu anlegt: Das verwirft Suchpfad und `SECURITY DEFINER`. Schreibt sie in `audit_log`, `audit_chain` oder `seals`, kommt `SECURITY DEFINER` dazu, weil die App-Anmeldung diese Tabellen nur liest. `roles-audit-trigger.test.ts` prüft beides.
+
 Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts` (Beispiel: `dauerbelege-positionen.ts`):
 
 - nach den SQL-Migrationen, unter derselben Sperre;

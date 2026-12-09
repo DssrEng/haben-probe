@@ -8,7 +8,7 @@ description: >-
 
 ## Getrennte Datenbankrollen
 
-`DATABASE_URL` ist die Anmeldung des laufenden Servers, `MIGRATION_DATABASE_URL` der Eigentümerzugang für Migrationen und Rechtevergabe; der Server erhält diese Adresse nicht. So kann die App lesen und schreiben, aber die GoBD-Sperren nicht abschalten, auch nicht nach einer Lücke im Code. Die Rollenverwaltung bleibt beim Betreiber: Der App-Start legt keine Rolle an und ändert kein Passwort.
+`DATABASE_URL` ist die Anmeldung des laufenden Servers, `MIGRATION_DATABASE_URL` der Eigentümerzugang für Migrationen und Rechtevergabe; der Server erhält diese Adresse nicht. So kann die App lesen und schreiben, aber die GoBD-Sperren nicht abschalten und nichts an den Triggern vorbei ins Audit-Log oder in die Siegel schreiben, auch nicht nach einer Lücke im Code. Die Rollenverwaltung bleibt beim Betreiber: Der App-Start legt keine Rolle an und ändert kein Passwort.
 
 Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`createuser`](https://www.postgresql.org/docs/18/app-createuser.html) fragt das Passwort der App-Rolle verdeckt ab; nimm ein eigenes Passwort aus Buchstaben und Ziffern, dasselbe wie in `DATABASE_URL`. Der Datenbanknutzer `haben` bleibt Eigentümer und Betreiberzugang für Backup, Restore und PostgreSQL-Upgrade.
 

@@ -5,9 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
 /**
- * Audit-Log, Kopf der Kette und Siegel schreibt bei getrennten Rollen nur der Trigger, nie die App-Anmeldung selbst.
- * Gegenstück zur Härtung der Vorlage in Speicherstadt/bausteine#51 (audit/seal/audit_chain_head als SECURITY DEFINER,
- * fester search_path) und zu Speicherstadt/belegt (drizzle/0047_audit_nur_trigger.sql, server/db/rollen.ts).
+ * Audit-Log, Kopf der Kette und Siegel schreibt bei getrennten Rollen nur der Trigger, nie die App-Anmeldung selbst
+ * (drizzle/0454_audit_nur_trigger.sql, grantApplicationAccess in roles.ts).
  */
 describe.skipIf(!testDatabaseUrl)("App-Anmeldung schreibt Audit-Log und Siegel nur über Trigger (Postgres)", () => {
   let admin: postgres.Sql;
@@ -87,12 +86,23 @@ describe.skipIf(!testDatabaseUrl)("App-Anmeldung schreibt Audit-Log und Siegel n
           new_value jsonb) on commit drop`;
         await tx`update contacts set name = 'Kundin nachher' where id = ${contact!.id}`;
       });
-      expect(
-        await admin`select action from public.audit_log where table_name = 'contacts' and row_id = ${contact!.id}::text order by seq`,
-      ).toEqual([{ action: "INSERT" }, { action: "UPDATE" }]);
+      expect(await admin`select action from public.audit_log where table_name = 'contacts' and row_id = ${contact!.id}::text order by seq`).toEqual([
+        { action: "INSERT" },
+        { action: "UPDATE" },
+      ]);
     } finally {
       await probe.end();
       await admin`revoke temporary on database ${admin(database)} from ${admin(appRole)}`;
     }
+  });
+
+  it("behält Suchpfad und Eigentümerrechte, auch wenn eine Migration eine Triggerfunktion neu anlegt", async () => {
+    // CREATE OR REPLACE FUNCTION setzt SECURITY DEFINER und SET zurück; der Sollbestand übernähme das stillschweigend.
+    const functions = await admin<{ name: string; definer: boolean; config: string[] | null }[]>`
+      select p.proname as name, p.prosecdef as definer, p.proconfig as config from pg_proc p
+       where p.pronamespace = 'public'::regnamespace and p.prorettype = 'trigger'::regtype order by p.proname`;
+    expect(functions.length).toBeGreaterThan(0);
+    expect(functions.filter((f) => !f.config?.includes("search_path=public, pg_temp")).map((f) => f.name)).toEqual([]);
+    expect(functions.filter((f) => f.definer).map((f) => f.name)).toEqual(["haben_audit", "haben_audit_chain_head", "haben_seal", "haben_seal_asset"]);
   });
 });
