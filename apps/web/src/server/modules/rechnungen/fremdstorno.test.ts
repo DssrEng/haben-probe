@@ -163,8 +163,8 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       });
       expect(Buffer.from(row!.pdf as Uint8Array).equals(Buffer.from(stornoPdf))).toBe(true);
       expect(row!.xml).toContain("2026-034");
-      // Der eigene Nummernkreis bleibt unberührt
-      expect(await sql`select 1 from invoice_number_counters`).toHaveLength(0);
+      // Rechnung und Storno tragen Nummern im eigenen Format {JJJJ}-{NNN}: Der eigene Zähler springt dahinter (#2569)
+      expect(await sql`select year, contact_id, last from invoice_number_counters`).toEqual([{ year: 2026, contact_id: null, last: 35 }]);
       // Forderung, Erlös und Umsatzsteuer (bei Ist: noch nicht fällig) heben sich auf
       expect(await balances()).toEqual({});
       // Soll: die Rechnung im Monat der Leistung (September), das Storno im Monat der Gutschrift (§ 17 Abs. 1 UStG)
