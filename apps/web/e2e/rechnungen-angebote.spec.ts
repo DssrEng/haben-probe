@@ -242,7 +242,7 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await expect(page.getByText("Korrektur zu")).toBeVisible();
   await page.getByRole("link", { name: /^Auftragsbestätigung AB-/ }).click();
   await expect(karte).toContainText(/ersetzt durch LS-\d{4}-002/);
-  await expect(karte.getByText("Ersetzt")).toBeVisible();
+  await expect(karte.getByText("Ersetzt", { exact: true })).toBeVisible();
 
   // Stornieren: Der Beleg bleibt, seine Mengen zählen wieder als offen (#2711)
   await karte.getByRole("link", { name: /^Lieferschein LS-\d{4}-002$/ }).click();

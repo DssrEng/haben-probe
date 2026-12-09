@@ -148,7 +148,7 @@ export async function abzugSichern(durchlauf?: Durchlauf, context?: BrowserConte
   if (existsSync(belege(durchlauf))) cpSync(belege(durchlauf), `${ziel}belege`, { recursive: true });
   if (context) await context.storageState({ path: `${ziel}sitzung.json` });
   else cpSync(SESSION, `${ziel}sitzung.json`);
-  writeFileSync(`${ziel}info.json`, JSON.stringify({ fingerabdruck: fingerabdruck(durchlauf) }));
+  writeFileSync(`${ziel}info.json`, JSON.stringify({ fingerabdruck: fingerabdruck(durchlauf), currentDay: currentDay() }));
   if (process.env.E2E_ABZUG_EXPORT === "1" && !durchlauf) {
     const vorlageUrl = Object.assign(new URL(url), { pathname: `/${vorlage}` }).toString();
     await abzugDatenExportieren(vorlageUrl, `${ziel}daten.json`);
