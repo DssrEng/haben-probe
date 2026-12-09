@@ -40,12 +40,13 @@ export function steuerWeichtVomSatzAb(zeilen: readonly SatzsteuerZeile[]): Steue
 }
 
 /**
- * Der Hinweis am Beleg je abweichender Zeile: Er nennt den Satz und die beiden Beträge und spricht den Verdacht aus, statt
- * nur Zahlen zu zeigen. `steuer` und `erwartet` stehen als Betrag mit Vorzeichen, damit die Richtung sichtbar bleibt.
+ * Der Hinweis am Beleg je abweichender Zeile: Er stellt den Verdacht voran und nennt die Beträge als Vergleich, damit die
+ * gerechnete Zahl nicht als Sollbetrag des Belegs gelesen wird. `steuer` und `erwartet` stehen als Betrag mit Vorzeichen,
+ * damit die Richtung sichtbar bleibt.
  */
 export function steuerSatzHinweise(zeilen: readonly SatzsteuerZeile[]): string[] {
   return steuerWeichtVomSatzAb(zeilen).map(
     (zeile) =>
-      `Steuersatz ${zeile.taxRate / 100} %: Steuer ${formatEuro(zeile.tax)}, aus Netto ${formatEuro(zeile.net)} wären es ${formatEuro(zeile.erwartet)}. Steckt in der Zeile ein Betrag mit einem anderen Satz, etwa eine Position ohne Umsatzsteuer? Erfasse sie als eigene Zeile zu 0 %, oder prüfe den Steuersatz.`,
+      `Steuersatz ${zeile.taxRate / 100} %: Prüfe den Steuersatz dieser Zeile. Steckt ein Betrag mit einem anderen Satz darin, etwa eine Position ohne Umsatzsteuer, erfasse sie als eigene Zeile zu 0 %. Zum Vergleich: ausgewiesen sind ${formatEuro(zeile.tax)} Steuer, aus Netto ${formatEuro(zeile.net)} wären es ${formatEuro(zeile.erwartet)}; der zweite Wert ist gerechnet, nicht vom Beleg.`,
   );
 }
