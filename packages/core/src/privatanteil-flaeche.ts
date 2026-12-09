@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { inMillis } from "./einheit-schema.ts";
 import { PRIVATENTNAHME } from "./kontenplan.ts";
-import { prozentText, type Cents, type Prozent } from "./money.ts";
+import { prozentText, taxOf, type BasisPoints, type Cents, type Prozent } from "./money.ts";
 
 /*
  * Privatanteil nach Fläche (#2721, docs/adr/positionen-allocation.md): Aus betrieblicher und ganzer Fläche entsteht der
@@ -58,6 +58,7 @@ export function flaechenRechnung(f: { business: number; total: number }): string
 
 type Zeile = {
   category: string | null;
+  taxRate: BasisPoints;
   net: Cents;
   tax?: Cents | null;
   originalNet?: Cents | null;
@@ -68,8 +69,10 @@ type Zeile = {
 /**
  * Was gegen die Flächen der Positionen spricht: eine Fläche nur an einer Entnahme mit Verweis unter einer Kategorie für
  * Räume, und Netto und Steuer müssen zum Satz passen. B2 rundet Brutto und Steuer getrennt, beide weichen deshalb um
- * höchstens einen Cent vom genauen Anteil ab. In Fremdwährung zählt das Netto laut Beleg (`originalNet`); ihre Steuer
- * steht erst mit dem Kurs fest und verteilt der Server. `parentId` ist der Platz (ab 1) der Ausgangsposition.
+ * höchstens einen Cent vom genauen Anteil ab. Die Steuer der Entnahme steht gegen die aus dem Netto gerechnete Steuer der
+ * Position, nicht gegen die verteilte: Eine Steuer laut Rechnung, die davon abweicht, trägt der Betrieb. In Fremdwährung
+ * zählt das Netto laut Beleg (`originalNet`); ihre Steuer steht erst mit dem Kurs fest und verteilt der Server.
+ * `parentId` ist der Platz (ab 1) der Ausgangsposition.
  */
 export function flaecheIssues(positionen: readonly Zeile[]): string[] {
   const issues: string[] = [];
@@ -88,9 +91,10 @@ export function flaecheIssues(positionen: readonly Zeile[]): string[] {
     const netto = (z: Zeile) => z.originalNet ?? z.net;
     const { privat } = flaechenSatz(p.allocation);
     const daneben = (teil: Cents, ganz: Cents, cent: number) => Math.abs(teil - (ganz * Math.round(privat * 100)) / 10_000) > cent;
-    // Teilen sich mehrere Positionen einen Satz, verteilt der Server die Steuer neu: ein Cent mehr Spiel
+    // Brutto eingegeben ist die Steuer der Position Brutto minus Netto, bis zu einem Cent neben der aus dem Netto: ein Cent mehr Spiel
     const steuer = p.originalNet == null && p.tax != null ? p.tax : null;
-    if (daneben(netto(p), netto(ausgang) + netto(p), 1) || (steuer !== null && daneben(steuer, (ausgang.tax ?? 0) + steuer, 2)))
+    const ganz = netto(ausgang) + netto(p);
+    if (daneben(netto(p), ganz, 1) || (steuer !== null && daneben(steuer, taxOf(ganz, p.taxRate), 2)))
       issues.push(`${name}: Der Privatanteil passt nicht zur Fläche, laut Fläche sind ${prozentText(privat)} % privat`);
   });
   return issues;
