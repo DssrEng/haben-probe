@@ -42,7 +42,7 @@ import {
   type UstErklaerungFigures,
 } from "@haben/elster";
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
-import { iabEuerWerte, listAssets } from "../buchhaltung/index.ts";
+import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import { companyIssues, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -56,7 +56,6 @@ import {
   type ZehnTageKennzeichen,
 } from "../auswertungen/index.ts";
 import { computeVatFigures, loadFrequencies, type VatFigures } from "../umsatzsteuer/index.ts";
-import { jahrespauschaleBetrag, tagespauschaleAusschluss } from "../buchhaltung/pauschalen.ts";
 import { kz48Einordnen, type Kz48Gesperrt } from "./kz48.ts";
 import { PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
 

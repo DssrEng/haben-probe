@@ -46,7 +46,7 @@ export function euerVorzeichenMeldungen(f: EuerFigures, year: number): string[] 
 export function ohneAusgeschlosseneTagespauschale(f: EuerFigures, ausschluss?: Cents): EuerFigures {
   // Ohne Angabe gilt die alte Fassung: ein Arbeitszimmer nimmt die Tagespauschale ganzjährig heraus. Der Aufrufer,
   // der die Monate kennt, gibt den Betrag mit, der wirklich zusammenfaellt (Nr. 6c Satz 3 sagt "soweit").
-  const betrag = ausschluss ?? (f.arbeitszimmer ? (f.tagespauschale ?? 0) : 0);
+  const betrag = ausschluss === undefined ? (f.arbeitszimmer ? (f.tagespauschale ?? 0) : 0) : ausschluss;
   if (betrag === 0) return f;
   return { ...f, tagespauschale: Math.max(0, (f.tagespauschale ?? 0) - betrag) };
 }
@@ -282,8 +282,9 @@ export function buildEuerXml(input: EuerXmlInput): string {
   // Rückfall: bliebe danach ein negativer Betrag übrig, nimmt ihn die Anlage EÜR nicht an
   const vorzeichen = euerVorzeichenMeldungen(f, input.year);
   if (vorzeichen.length > 0) throw new ElsterEingabeError(vorzeichen.join(" "));
-  // `f` ist schon die Fassung ohne den Ausschluss; ein zweiter Abzug hier wäre doppelt
-  const { einnahmen, ausgaben, gewinn } = euerTotals(f);
+  // `f` ist schon die Fassung ohne den Ausschluss. Die ausdrueckliche 0 verhindert, dass der Altfall in euerTotals
+  // (ein Arbeitszimmer nimmt die Tagespauschale ganzjaehrig heraus) den Rest ein zweites Mal abzieht.
+  const { einnahmen, ausgaben, gewinn } = euerTotals(f, 0);
 
   const euer: XmlNode = [
     "EUER",

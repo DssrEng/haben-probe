@@ -83,9 +83,10 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
       },
     ];
     // Nur der September liegt in beiden: 72,00 Euro fallen heraus, die 60,00 Euro aus Maerz bleiben
+    // Die Liste nennt nur den September, weil nur dort eine Tagespauschale liegt
     expect(pauschalen.tagespauschaleAusschlussAus(mitArbeitszimmer)).toEqual({
       betrag: 7200,
-      monate: [7, 8, 9, 10, 11, 12],
+      monate: [9],
       ganzjaehrig: false,
     });
   });
@@ -101,7 +102,8 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
         details: { jahr: 2025, monate: alleMonate },
       },
     ];
-    expect(pauschalen.tagespauschaleAusschlussAus(zeilen)).toEqual({ betrag: 13200, monate: alleMonate, ganzjaehrig: false });
+    // Alle zwoelf Monate mit Mittelpunkt: Maerz und September fallen zusammen, sonst gibt es keine Tagespauschale
+    expect(pauschalen.tagespauschaleAusschlussAus(zeilen)).toEqual({ betrag: 13200, monate: [3, 9], ganzjaehrig: false });
   });
 
   // Eine alte Buchung kennt nur die Anzahl, nicht die Monate. Dann gilt sie ganzjaehrig, weil Haben es nicht besser weiss.
@@ -115,7 +117,8 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
         details: { jahr: 2025, monate: 12 },
       },
     ];
-    expect(pauschalen.tagespauschaleAusschlussAus(zeilen)).toEqual({ betrag: 6000, monate: [], ganzjaehrig: true });
+    // Ganzjaehrig heisst: jeder Monat mit Tagespauschale faellt heraus, hier der Maerz
+    expect(pauschalen.tagespauschaleAusschlussAus(zeilen)).toEqual({ betrag: 6000, monate: [3], ganzjaehrig: true });
   });
 
   it("bucht Homeoffice-Tage zum Monatsende an Privateinlage", async () => {
