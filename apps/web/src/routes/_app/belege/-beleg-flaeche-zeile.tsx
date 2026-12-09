@@ -93,27 +93,30 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
   const rechnungId = `${id}-rechnung`;
   const beschrieben = fehler ? `${id}-fehler` : leer ? hinweisId : flaecheFehler(flaeche) ? undefined : rechnungId;
   const feld = (feldId: string, wert: string, label: string, teil: keyof FlaecheText) => (
-    <input
-      id={feldId}
-      className="zeilen-feld num flaeche-feld"
-      inputMode="decimal"
-      autoComplete="off"
-      aria-label={label}
-      value={wert}
-      readOnly={readOnly}
-      aria-invalid={fehler ? true : undefined}
-      aria-describedby={beschrieben}
-      onChange={(e) => {
-        // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
-        if (!fehler) setVerlassen(false);
-        aendern({ [teil]: e.target.value });
-      }}
-      onFocus={() => setImFeld(true)}
-      onBlur={() => {
-        setImFeld(false);
-        setVerlassen(true);
-      }}
-    />
+    <span className="flaeche-feld">
+      <input
+        id={feldId}
+        className="zeilen-feld num"
+        inputMode="decimal"
+        autoComplete="off"
+        aria-label={label}
+        value={wert}
+        readOnly={readOnly}
+        aria-invalid={fehler ? true : undefined}
+        aria-describedby={beschrieben}
+        onChange={(e) => {
+          // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
+          if (!fehler) setVerlassen(false);
+          aendern({ [teil]: e.target.value });
+        }}
+        onFocus={() => setImFeld(true)}
+        onBlur={() => {
+          setImFeld(false);
+          setVerlassen(true);
+        }}
+      />
+      <span aria-hidden="true">qm</span>
+    </span>
   );
   return (
     <div className="position-row position-anteil position-flaeche" data-position={p.key}>
@@ -121,12 +124,15 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
       <div className="flaeche-block">
         <div className="flaeche-felder">
           <span className="flaeche-name">davon privat nach Fläche</span>
-          <span className="flaeche-paar">
+          {/* Zwei Teile, die nur als Ganzes umbrechen: „[14,77 qm] betrieblich“ und „von [80,42 qm]“ */}
+          <span className="flaeche-teil">
             {feld(id, flaeche.business, `Betriebliche Fläche Position ${nummer} in Quadratmetern`, "business")}
+            <span aria-hidden="true">betrieblich</span>
+          </span>
+          <span className="flaeche-teil">
             <span aria-hidden="true">von</span>
             {feld(gesamtId, flaeche.total, `Ganze Fläche Position ${nummer} in Quadratmetern`, "total")}
           </span>
-          <span aria-hidden="true">qm betrieblich</span>
         </div>
         {fehler ? (
           <span
