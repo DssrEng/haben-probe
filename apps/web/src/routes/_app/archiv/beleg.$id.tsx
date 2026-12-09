@@ -8,7 +8,7 @@ import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { legacySource } from "../../../lib/altbestand.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
-import { getLegacyVoucher } from "../../../server/functions/archive.ts";
+import { getLegacyVoucher } from "../../../server/functions/archiv-beleg.ts";
 import styles from "../../../styles/archiv.css?url";
 
 export const Route = createFileRoute("/_app/archiv/beleg/$id")({
