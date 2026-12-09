@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { steuerSatzHinweise, steuerWeichtVomSatzAb } from "./steuer-satz.ts";
 
+/** formatTaxRate trennt Zahl und Zeichen mit einem geschützten Leerzeichen; fuer den Vergleich hier normalisieren */
+const ohneNbsp = (text: string) => text.replace(/\u00a0/g, " ");
+
 /*
  * Prüfung der Steuer je Satzzeile (#2790, Beispiel A aus #2485, Beträge erfunden): 51,39 € netto zu 19 % mit 9,76 €
  * Steuer und eine Gutschrift von 240,00 €, die der Beleg ohne Umsatzsteuer ausweist.
@@ -27,13 +30,33 @@ describe("Steuer je Satzzeile gegen Netto × Satz (#2790)", () => {
   it("Fall 2 meldet den Satz: 9,76 € statt 35,84 € auf −188,61 €", () => {
     const [abweichung] = steuerWeichtVomSatzAb(fall2);
     expect(abweichung).toMatchObject({ taxRate: 1900, net: -18_861, tax: 976, erwartet: -3_584 });
-    const [hinweis] = steuerSatzHinweise(fall2);
+    const [hinweis = ""] = steuerSatzHinweise(fall2);
     // Der Hinweis nennt den Satz und die beiden Beträge, dazu den Verdacht statt nur die Zahlen
-    expect(hinweis).toContain("19 %");
+    expect(ohneNbsp(hinweis)).toContain("19 %");
     expect(hinweis).toContain("9,76");
     expect(hinweis).toContain("35,84");
     expect(hinweis).toContain("ohne Umsatzsteuer");
     expect(hinweis).toContain("0 %");
+  });
+
+  it("nennt den Belegwert zuerst und den gerechneten zweiten ausdrücklich als gerechnet", () => {
+    // Der Commit, der den Verdacht voranstellt, hängt an dieser Reihenfolge und an diesem Zusatz:
+    // Wird sie gedreht, liest man den gerechneten Wert als Sollbetrag des Belegs.
+    const [hinweis = ""] = steuerSatzHinweise(fall2);
+    expect(hinweis.indexOf("ausgewiesen")).toBeLessThan(hinweis.indexOf("aus Netto"));
+    expect(hinweis).toContain("der zweite Wert ist gerechnet, nicht vom Beleg");
+  });
+
+  it("schreibt eigene Sätze mit Komma statt mit Punkt", () => {
+    const [hinweis = ""] = steuerSatzHinweise([{ taxRate: 550, net: 10_000, tax: 1_900 }]);
+    expect(ohneNbsp(hinweis)).toContain("5,5 %");
+    expect(hinweis).not.toContain("5.5 %");
+  });
+
+  it("rät bei einer 0-%-Zeile nicht, sie als 0-%-Zeile zu erfassen", () => {
+    const [hinweis = ""] = steuerSatzHinweise([{ taxRate: 0, net: 10_000, tax: 500 }]);
+    expect(hinweis).toContain("richtigen Steuersatz");
+    expect(hinweis).not.toContain("erfasse sie als eigene Zeile zu 0 %");
   });
 
   it("Fall 3 bleibt in der Zeile still: Netto × 19 % ergibt genau −35,84 € (der Rest zum Gesamt meldet ihn)", () => {
@@ -41,8 +64,8 @@ describe("Steuer je Satzzeile gegen Netto × Satz (#2790)", () => {
   });
 
   it("greift auch, wenn der Satz geraten wurde: 19 % Steuer auf einer 7-%-Zeile", () => {
-    const [hinweis] = steuerSatzHinweise([{ taxRate: 700, net: 10_000, tax: 1_900 }]);
-    expect(hinweis).toContain("7 %");
+    const [hinweis = ""] = steuerSatzHinweise([{ taxRate: 700, net: 10_000, tax: 1_900 }]);
+    expect(ohneNbsp(hinweis)).toContain("7 %");
     expect(hinweis).toContain("19,00");
     expect(hinweis).toContain("7,00");
   });
@@ -77,5 +100,16 @@ describe("Steuer je Satzzeile gegen Netto × Satz (#2790)", () => {
         { taxRate: 700, net: 10_000, tax: 1_900 },
       ]),
     ).toHaveLength(1);
+  });
+
+  it("zwei abweichende Zeilen ergeben zwei Hinweise, nicht einen", () => {
+    // Ohne diesen Eingang unterscheidet der Test oben „ein Hinweis je Abweichung" nicht von „höchstens ein Hinweis".
+    const hinweise = steuerSatzHinweise([
+      { taxRate: 1900, net: -18_861, tax: 976 },
+      { taxRate: 700, net: 10_000, tax: 1_900 },
+    ]);
+    expect(hinweise).toHaveLength(2);
+    expect(ohneNbsp(hinweise[0] ?? "")).toContain("19 %");
+    expect(ohneNbsp(hinweise[1] ?? "")).toContain("7 %");
   });
 });
