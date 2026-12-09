@@ -167,7 +167,7 @@ DATEV gibt SKR03 und SKR04 jedes Jahr neu heraus; Konten kommen dazu, andere fal
 | Zweck | SKR03 | SKR04 | Buchungsjahre |
 | --- | --- | --- | --- |
 | [Homeoffice-Tagespauschale](pauschalen.md#homeoffice-tagespauschale) | 4287 | 6347 | ab 2025 |
-| | 4288 | 6348 | Buchungen bis Version 0.17 für 2024 und früher |
+| | 4288 | 6348 | bis 2024 |
 | [Arbeitszimmer-Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale) | 4288 | 6348 | ab 2023 |
 | Erlöse als Kleinunternehmer § 19 UStG | 8195 | 4185 | bis 2024 |
 | | 8192 | 4184 | ab 2025 |
@@ -275,7 +275,7 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Beiträge | 4380 | 6420 |
 | Sonstiger Aufwand | 4900 | 6300 |
 | Miete für Geschäftsräume | 4210 Miete (unbewegliche Wirtschaftsgüter) | 6310 |
-| Arbeitszimmer (häuslich) | 4288 Miete/Nebenkosten häusliches Arbeitszimmer | 6348 |
+| Arbeitszimmer (häuslich) | 4288 Aufwendungen für ein häusliches Arbeitszimmer (abziehbarer Anteil) | 6348 |
 | Miete für Geräte und Ausstattung (ohne Kfz) | 4960 Mieten für Einrichtungen (bewegliche Wirtschaftsgüter) | 6835 |
 | Leasing für Geräte und Ausstattung (ohne Kfz) | 4965 Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und Geschäftsausstattung | 6840 |
 | Sonstiger Betriebsbedarf | 4980 | 6850 |

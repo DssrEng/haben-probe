@@ -29,8 +29,8 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 - Ab 2023 zählt ein Tag auch dann, wenn du auswärts oder an der ersten Tätigkeitsstätte gearbeitet hast, sofern dir dauerhaft kein anderer Arbeitsplatz zur Verfügung steht (Nr. 6c Satz 2).
 - Du trägst die Tage je Monat ein. Haben bucht sie zum Monatsletzten.
 - Haben lässt nicht mehr Tage zu, als der Monat hat, und nicht mehr, als im Jahr erlaubt sind.
-- Konto: SKR03 4287, SKR04 6347 („Tagespauschale für die Tätigkeit in der häuslichen Wohnung“). Bis Version 0.17 buchte Haben die Pauschale für 2024 und früher auf 4288 bzw. 6348, weil DATEV das Konto der Tagespauschale erst ab 2025 führt; seit #2391 gehört 4288 zum Arbeitszimmer, alte Buchungen bleiben aber, wo sie sind.
-- Anlage EÜR: Zeile „Tagespauschale“ (Kennzahl E6006405).
+- Konto: SKR03 4287, SKR04 6347 („Tagespauschale für die Tätigkeit in der häuslichen Wohnung“). Für Buchungsjahre bis 2024 steht sie auf 4288 bzw. 6348, ab Buchungsjahr 2025 auf 4287 bzw. 6347, weil DATEV das Konto der Tagespauschale erst ab 2025 führt. Versionen bis einschließlich 0.15.1 buchten auch 2025 und 2026 dorthin. Seit #2391 gehört 4288 dem Arbeitszimmer; alte Buchungen bleiben, wo sie sind, und zählen weiter als Tagespauschale, weil ihre Herkunft das entscheidet.
+- Anlage EÜR: Zeile „Tagespauschale“ (Kennzahl E6006405) ab 2024; für 2023 steht sie in E6003101, siehe den 2023-Fall beim Arbeitszimmer.
 
 ## Arbeitszimmer-Jahrespauschale
 
@@ -39,8 +39,8 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 | ab 2023 | 1.260 € | 105 € je vollem Kalendermonat ohne Mittelpunkt | Monate, in denen das Arbeitszimmer den Mittelpunkt deiner gesamten betrieblichen Tätigkeit bildet | § 4 Abs. 5 Satz 1 Nr. 6b EStG |
 
 - Du trägst die Monate mit Mittelpunkt ein, nicht Tage: Die Pauschale gilt fürs Jahr und wird einmal gebucht. Bei 12 Monaten sind es 1.260 €, bei 11 Monaten 1.155 €.
-- Konto: SKR03 4288, SKR04 6348 („Miete/Nebenkosten häusliches Arbeitszimmer“).
-- Anlage EÜR: Zeile „Aufwendungen für ein häusliches Arbeitszimmer“ (Kennzahl E6003101).
+- Konto: SKR03 4288, SKR04 6348 („Aufwendungen für ein häusliches Arbeitszimmer (abziehbarer Anteil)“).
+- Anlage EÜR: Zeile „Aufwendungen für ein häusliches Arbeitszimmer“ (Kennzahl E6003101). Für 2023 gilt der Altfall: Der Vordruck hatte kein eigenes Feld für die Tagespauschale, deshalb trägt E6003101 dort das Arbeitszimmer und ohne Arbeitszimmer die Tagespauschale.
 - Wer die tatsächlichen Kosten ansetzt, nimmt diese Pauschale nicht: Nr. 6b Satz 3 stellt beides gegeneinander.
 
 Arbeitszimmer und Homeoffice-Tagespauschale schließen sich aus. Beides darf gebucht sein; in die Anlage EÜR geht nur das Arbeitszimmer, und die Jahreserklärung sagt es dir als Hinweis.
@@ -128,4 +128,4 @@ Eine falsche Eingabe hebst du mit **Stornieren** auf. Die Rückfrage nennt Datum
 - Das Original bleibt durchgestrichen stehen.
 - Danach trägst du die Pauschale richtig neu ein.
 
-Ändern oder Löschen geht nicht (GoBD). Ein Datum bzw. bei Homeoffice und Wegen zur Betriebsstätte ein Monat in der Zukunft ist nicht möglich. Im [Jahresarchiv](auswertungen.md) stehen die Pauschalen mit allen Angaben in `pauschalen/pauschalen.csv`.
+Ändern oder Löschen geht nicht (GoBD). Ein Datum bzw. bei Homeoffice und Wegen zur Betriebsstätte ein Monat in der Zukunft ist nicht möglich, ein Jahr in der Zukunft für die Jahrespauschale ebenso wenig. Im [Jahresarchiv](auswertungen.md) stehen die Pauschalen mit allen Angaben in `pauschalen/pauschalen.csv`.

@@ -23,7 +23,7 @@ Eine Kategorie „Häusliches Arbeitszimmer (abziehbarer Anteil)" auf SKR03 4288
 
 ## Begründung
 
-**Die Steuer hängt nicht am Konto.** `schema.ts:2893` beschreibt die Belegposition mit Kategorie, Steuersatz, Netto und dem Anteil an der Steuer des Satzes. `schema.ts:2759` hält `vorsteuer_abzug` je Buchung fest. Die Umsatzsteuer-Voranmeldung wird aus den Buchungen gerechnet, nie aus Kontensalden. Aus dem Konto 4288 ist die Vorsteuer nicht ableitbar, aus den Buchungen darauf ist sie es vollständig.
+**Die Steuer hängt nicht am Konto.** `schema.ts:2923` beschreibt die Belegposition mit Kategorie, Steuersatz, Netto und dem Anteil an der Steuer des Satzes. `schema.ts:2764` hält `vorsteuer_abzug` je Buchung fest. Die Umsatzsteuer-Voranmeldung wird aus den Buchungen gerechnet, nie aus Kontensalden. Aus dem Konto 4288 ist die Vorsteuer nicht ableitbar, aus den Buchungen darauf ist sie es vollständig.
 
 **Der Kontenrahmen kennt das Konto als eines.** SKR03 führt 4288, SKR04 führt 6348. Unterkonten sind im DATEV-Standard nicht vorgesehen. Der Wechsel zwischen den Rahmen müsste sie mitnehmen, und ein Steuerberater, der 4288 liest, erwartet eine Summe.
 
@@ -41,7 +41,7 @@ Eine Kategorie „Häusliches Arbeitszimmer (abziehbarer Anteil)" auf SKR03 4288
 
 - Die Kategorie bringt das sächliche Konto mit; ein eigenes Konto je Kategorie (`eigenesKonto`, #270) ist für sie nicht nötig und wird ausgeschlossen.
 - Die Buchung ohne Beleg (`direkt`) wird ausgeschlossen, weil der Arbeitszimmer-Anteil aus einem Beleg über den Gesamtbetrag entsteht. Die Jahrespauschale ist die benannte Ausnahme: Sie läuft als fünfte `PauschaleArt` mit dem Konto der Kategorie (4288/6348) und der Herkunft `pauschaleArbeitszimmer`.
-- In der EÜR braucht es dafür keine eigene Verzweigung. 4288 ist das Konto der Kategorie, die Schleife in `journal-euer.ts:141-144` liefert `ausgabe:arbeitszimmer`, und `EUER_CATEGORY_FIELDS` bildet das auf die Figur `arbeitszimmer` und damit auf `E6003101` ab. Das gilt für Belegbuchungen und für die Pauschale gleich.
+- In der EÜR braucht es dafür keine eigene Verzweigung. 4288 ist das Konto der Kategorie, die Schleife in `journal-euer.ts:149-152` liefert `ausgabe:arbeitszimmer`, und `EUER_CATEGORY_FIELDS` bildet das auf die Figur `arbeitszimmer` und damit auf `E6003101` ab. Das gilt für Belegbuchungen und für die Pauschale gleich.
 - Eine Buchung auf 4288 mit der Herkunft `pauschale` bleibt der Tagespauschale vorbehalten. Sie wird beim Auswerten zu 4287 umgebogen und landet in `E6006405`. Deshalb trägt die neue Art die eigene Herkunft, im Journal und im Storno.
 - Der Steuersatz hängt an der Buchung, nicht am Konto. Die Zeile `E6003101` summiert satzunabhängig, die Vorsteuer wird je Buchung geführt.
 - Der Ausschluss nach § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 gilt jahresweit und für jedes Jahr. Sind Tagespauschale und Arbeitszimmer im selben Jahr gebucht, fällt die Tagespauschale aus der Summe, und die Jahresauswertung nennt beide Beträge.
