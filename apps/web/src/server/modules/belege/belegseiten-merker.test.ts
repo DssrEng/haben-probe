@@ -96,7 +96,7 @@ describe("Seiten eines PDF-Belegs: was der Leser schon gelesen hat, bleibt (#215
     const auftraege = Array.from({ length: 16 }, (_, i) => anna.bild(String(i), laden, 1, 600));
     const gleicheSeite = anna.bild("0", laden, 1, 600);
     expect(await anna.text("neu", laden, 1)).toBe("ausgelastet");
-    expect(await anna.angaben("neu", laden)).toEqual({ ok: false, grund: "stoerung" });
+    expect(await anna.angaben("neu", laden)).toEqual({ ok: false, grund: "ausgelastet" });
     expect(await anna.text("im-merker", laden, 1)).toMatchObject({ lines: [] });
     expect(await ben.text("neu", laden, 1)).toMatchObject({ lines: [] });
     expect(leser.info).not.toHaveBeenCalled();
@@ -252,7 +252,7 @@ describe("Seiten eines PDF-Belegs: was sich nicht zeigen lässt (#2155)", () => 
   it("nimmt einen Leser, bei dem schon zu viele Aufträge warten, als Störung: Der nächste Versuch kann gelingen", async () => {
     const zeilen = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { aufrufe, seiten, scheitern } = zaehlend({ voll: "busy" });
-    expect(await seiten.angaben("voll", laden)).toEqual({ ok: false, grund: "stoerung" });
+    expect(await seiten.angaben("voll", laden)).toEqual({ ok: false, grund: "ausgelastet" });
     expect(await seiten.bild("voll", laden, 1, 600)).toBe("ausgelastet");
     expect(zeilen.mock.calls.map(([, felder]) => [(felder as { seite: string }).seite, (felder as { code: string }).code])).toEqual([
       ["angaben:voll", "busy"],

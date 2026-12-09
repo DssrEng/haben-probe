@@ -9,9 +9,9 @@ import { lautBelegGelesen } from "./laut-beleg.ts";
 const SEITEN_FUER_FUNDSTELLEN = 10;
 
 /** Null: kein PDF, nicht lesbar oder kein Beleg mit dieser ID. Die Rechte prüft, wer hier aufruft */
-export async function belegFundstellen(nutzer: string, id: string): Promise<Fundstellen | null> {
+export async function belegFundstellen(nutzer: string, id: string): Promise<Fundstellen | null | "ausgelastet"> {
   const angaben = await belegSeitenAngaben(nutzer, id);
-  if (!angaben?.ok) return null;
+  if (!angaben?.ok) return angaben?.grund === "ausgelastet" ? "ausgelastet" : null;
   const beleg = await getDocument(id);
   if (!beleg) return null;
   const { document: doc, amounts, positionen } = beleg;
@@ -20,7 +20,7 @@ export async function belegFundstellen(nutzer: string, id: string): Promise<Fund
   const nurNetto = fremd || Boolean(doc.reverseCharge);
   const seitenzahl = Math.min(angaben.groessen.length, SEITEN_FUER_FUNDSTELLEN);
   const seiten = await Promise.all(Array.from({ length: seitenzahl }, (_, i) => belegSeitentext(nutzer, id, i + 1).catch(() => null)));
-  if (!seiten.every((seite) => seite !== "ausgelastet")) return null;
+  if (!seiten.every((seite) => seite !== "ausgelastet")) return "ausgelastet";
   const gesucht = gesuchteWerte({
     ausgelesen: doc.extractedBy !== null && doc.extractedBy !== "manuell",
     supplierName: doc.supplierName,

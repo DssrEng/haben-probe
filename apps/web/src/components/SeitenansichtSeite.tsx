@@ -1,6 +1,16 @@
 import { createTextLayer, type Word } from "@speicherstadt/pdf/text-layer";
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { anzeigebreite, BILDBREITEN, bildquellen, type Drehung, geklicktesWort, liegtQuer, type Seitengroesse, seitenverhaeltnis } from "../lib/belegseiten.ts";
+import {
+  anzeigebreite,
+  BILDBREITEN,
+  bildquellen,
+  type Drehung,
+  geklicktesWort,
+  ladeVorschaudaten,
+  liegtQuer,
+  type Seitengroesse,
+  seitenverhaeltnis,
+} from "../lib/belegseiten.ts";
 import { getBelegSeitentext } from "../server/functions/belegseiten.ts";
 import { FundBoxen } from "./Fundstellen.tsx";
 
@@ -84,22 +94,7 @@ function useSeitentext(belegId: string, nr: number, nah: boolean) {
   const [text, setText] = useState<Exclude<Awaited<ReturnType<typeof getBelegSeitentext>>, "ausgelastet">>();
   useEffect(() => {
     if (!nah || text !== undefined) return;
-    let gilt = true;
-    let timer: ReturnType<typeof setTimeout>;
-    let pause = 500;
-    const laden = async () => {
-      const antwort = await getBelegSeitentext({ data: { id: belegId, seite: nr } }).catch(() => null);
-      if (!gilt) return;
-      if (antwort === "ausgelastet") {
-        timer = setTimeout(laden, pause);
-        pause = Math.min(8000, pause * 2);
-      } else setText(antwort);
-    };
-    void laden();
-    return () => {
-      gilt = false;
-      clearTimeout(timer);
-    };
+    return ladeVorschaudaten(() => getBelegSeitentext({ data: { id: belegId, seite: nr } }), setText);
   }, [belegId, nr, nah, text]);
   return text;
 }

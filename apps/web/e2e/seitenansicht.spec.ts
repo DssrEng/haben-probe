@@ -238,6 +238,16 @@ test("Beschädigtes PDF: Meldung am Beleg statt eines leeren Rahmens", async ({ 
 test("Eine abgelehnte PDF-Seite lässt sich im offenen Beleg erneut laden", async ({ page }) => {
   const ersteSeite = /\/api\/belegseite\/[^/]+\/1\?/;
   await page.route(ersteSeite, (route) => route.fulfill({ status: 429, headers: { "Cache-Control": "no-store" } }));
+  let textAbgelehnt = false;
+  await page.route(/_serverFn/, async (route) => {
+    const antwort = await route.fetch();
+    const inhalt = await antwort.text();
+    if (!textAbgelehnt && inhalt.includes('"lines"') && inhalt.includes("Rechnung")) {
+      textAbgelehnt = true;
+      return route.fulfill({ json: { result: "ausgelastet" } });
+    }
+    return route.fulfill({ response: antwort });
+  });
   await oeffnen(page, RECHNUNG);
   const blatt = seiten(page).locator('[data-seite="1"]');
   await expect(blatt).toContainText("Seite 1 lässt sich nicht darstellen.");
@@ -245,6 +255,7 @@ test("Eine abgelehnte PDF-Seite lässt sich im offenen Beleg erneut laden", asyn
   await blatt.getByRole("button", { name: "Erneut versuchen" }).click();
   await geladen(blatt.getByRole("img", { name: "Seite 1" }));
   await expect(blatt.locator(".pdf-text-word").filter({ hasText: "Rechnung" })).toBeVisible();
+  expect(textAbgelehnt).toBe(true);
 });
 
 test("Störung beim Laden: „Erneut versuchen“ zeigt die Seiten, und die Bildbreite folgt danach weiter dem Fenster", async ({ page }) => {

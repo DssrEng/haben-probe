@@ -161,16 +161,17 @@ export function belegseiten(leser: Leser): (nutzer: string) => Belegseiten {
     async angaben(sha256, laden) {
       const gemerkt = angaben.lesen(sha256);
       if (gemerkt) return gemerkt;
-      return einmal<SeitenAngaben>(nutzer, `angaben:${sha256}`, { ok: false, grund: "stoerung" }, async (): Promise<SeitenAngaben> => {
+      return einmal<SeitenAngaben>(nutzer, `angaben:${sha256}`, { ok: false, grund: "ausgelastet" }, async (): Promise<SeitenAngaben> => {
         try {
           const { pages, sizes } = await leser.info({ key: sha256, load: laden });
           const ergebnis: SeitenAngaben = { ok: true, seiten: pages, groessen: sizes.map((s) => ({ breite: s.width, hoehe: s.height })) };
           angaben.merken(sha256, ergebnis);
           return ergebnis;
         } catch (fehler) {
+          meldeStoerung(fehler, { seite: `angaben:${sha256}` });
+          if (fehler instanceof PdfError && fehler.code === "busy") return { ok: false, grund: "ausgelastet" };
           const ergebnis: SeitenAngaben = { ok: false, grund: grundVon(fehler) };
           if (ergebnis.grund !== "stoerung") angaben.merken(sha256, ergebnis, gemerktBis(fehler));
-          meldeStoerung(fehler, { seite: `angaben:${sha256}` });
           return ergebnis;
         }
       });
