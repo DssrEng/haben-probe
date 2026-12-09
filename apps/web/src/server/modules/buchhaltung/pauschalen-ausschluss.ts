@@ -76,12 +76,6 @@ export async function jahrespauschaleBetrag(year: number): Promise<Cents> {
   const rows = await db
     .select({ amount: schema.pauschalen.amount })
     .from(schema.pauschalen)
-    .where(
-      and(
-        eq(schema.pauschalen.art, "arbeitszimmer"),
-        gte(schema.pauschalen.date, `${year}-01-01`),
-        lt(schema.pauschalen.date, `${year + 1}-01-01`),
-      ),
-    );
+    .where(and(eq(schema.pauschalen.art, "arbeitszimmer"), gte(schema.pauschalen.date, `${year}-01-01`), lt(schema.pauschalen.date, `${year + 1}-01-01`)));
   return rows.reduce((sum, r) => sum + r.amount, 0);
 }
