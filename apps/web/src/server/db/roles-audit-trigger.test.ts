@@ -15,6 +15,13 @@ describe.skipIf(!testDatabaseUrl)("App-Anmeldung schreibt Audit-Log und Siegel n
   const appRole = `audit_trigger_app_${process.pid}`;
   let appUrl: string;
   const rollback = new Error("nur zurückgerollte Probe");
+  // Rechte wie im Betrieb: der echte Migrationsstart mit getrennter Eigentümerverbindung (grantApplicationAccess)
+  const migrate = () =>
+    spawnSync(process.execPath, [fileURLToPath(new URL("./migrate.ts", import.meta.url))], {
+      env: { ...process.env, DATABASE_URL: appUrl, MIGRATION_DATABASE_URL: testDatabaseUrl! },
+      encoding: "utf-8",
+      timeout: 60_000,
+    });
 
   beforeAll(async () => {
     admin = await setupTestDb();
@@ -23,12 +30,7 @@ describe.skipIf(!testDatabaseUrl)("App-Anmeldung schreibt Audit-Log und Siegel n
     url.username = appRole;
     url.password = "audit-trigger-probe";
     appUrl = url.toString();
-    // Rechte wie im Betrieb: der echte Migrationsstart mit getrennter Eigentümerverbindung (grantApplicationAccess)
-    const child = spawnSync(process.execPath, [fileURLToPath(new URL("./migrate.ts", import.meta.url))], {
-      env: { ...process.env, DATABASE_URL: appUrl, MIGRATION_DATABASE_URL: testDatabaseUrl! },
-      encoding: "utf-8",
-      timeout: 60_000,
-    });
+    const child = migrate();
     expect(child.status, `${child.stdout}\n${child.stderr}`).toBe(0);
     app = postgres(appUrl, { max: 1, onnotice: () => {} });
     await app`select set_config('haben.actor', 'audit-trigger-probe', false)`;
@@ -72,6 +74,36 @@ describe.skipIf(!testDatabaseUrl)("App-Anmeldung schreibt Audit-Log und Siegel n
       }),
     ).rejects.toMatchObject({ code: "42501" });
   });
+
+  it.each([
+    ["insert", "seals"],
+    ["delete", "audit_log"],
+  ] as const)(
+    "bricht den Start ab, wenn PUBLIC %s auf %s hat",
+    async (privilege, table) => {
+      // Den Revoke trifft nur das Recht der App-Rolle selbst; gegen PUBLIC schützt allein die Meldung.
+      await admin.unsafe(`grant ${privilege} on public.${table} to public`);
+      try {
+        const child = migrate();
+        expect(child.status).toBe(1);
+        expect(`${child.stdout}\n${child.stderr}`).toContain("Die Anmeldung kann Audit-Log, Kopf der Kette oder Siegel direkt schreiben.");
+      } finally {
+        await admin.unsafe(`revoke ${privilege} on public.${table} from public`);
+      }
+      expect(migrate().status).toBe(0);
+    },
+    90_000,
+  );
+
+  it("entzieht ein eigenes TRUNCATE-Recht der App-Rolle, statt den Start abzulehnen", async () => {
+    await admin`grant truncate on public.seals to ${admin(appRole)}`;
+    try {
+      const child = migrate();
+      expect(child.status, `${child.stdout}\n${child.stderr}`).toBe(0);
+    } finally {
+      await admin`revoke truncate on public.seals from ${admin(appRole)}`;
+    }
+  }, 90_000);
 
   it("meldet das Recht, eine Triggerfunktion mit Eigentümerrechten an eigene Tabellen zu hängen", async () => {
     // Über eine andere Rolle entzieht grantApplicationAccess es nicht; dann bricht der Start ab.
