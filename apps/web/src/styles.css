@@ -1732,6 +1732,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-flaeche > .flaeche-entnahme { margin-top: 8px; }
 .position-flaeche > .position-aktionen { margin-top: 8px; }
 .positionen .position-row.position-flaeche > .position-satz { align-self: start; height: var(--control-h); padding-top: 0; margin-top: calc(8px + var(--name-h, 0px)); }
+/* Die Linie zieht hier die getönte Fläche selbst (border-left), nicht die Zeile wie bei „davon privat“ */
+.position-row.position-flaeche::before { content: none; }
 /* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */
 .position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px calc(var(--position-einzug) + 8px); padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
 .positionen:not(.mit-griff) .position-vorschlag { margin-left: 8px; }
@@ -1850,6 +1852,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* „davon privat“: Prozent und Entnahme ebenso untereinander, beide rechts der Linie; nebeneinander ragte Prozent mit Griff in die Entnahme */
   .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text text text" "griff betrag betrag betrag"; }
   .positionen .position-row.position-anteil > .anteil-betrag { padding-left: calc(var(--anteil-einzug) + var(--anteil-linie)); }
+  /* Nach Fläche: die Fläche mit dem Kreuz, darunter die Entnahme wie unter 460 px; die Regel darüber gilt nur „davon privat“ */
+  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche, .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche weg" "griff betrag betrag betrag"; }
 }
 /* Belegdaten (#1975): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die Umsatzsteuer;
    schmal (Beleg daneben, Handy) untereinander */
