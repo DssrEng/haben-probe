@@ -18,7 +18,7 @@ Was danach in Haben steht:
 ## Übernehmen
 
 1. Eine vollständige Sicherung erstellen und das Paket auf einer getrennten Kopie prüfen.
-2. Prüflauf im Verzeichnis `apps/web`. Er prüft Struktur, Beträge, ausgeglichene Buchungen und die Prüfsummen der Originale, ohne etwas zu ändern; Verweise (`settles`, `beleg`) prüft erst `--anwenden`, weil sie auf frühere Pakete zeigen können:
+2. Prüflauf im Verzeichnis `apps/web`. Er prüft Struktur, Beträge, ausgeglichene Buchungen und die Prüfsummen der Originale, ohne etwas zu ändern; Verweise (`settles`, `settlements`, `beleg`) prüft erst `--anwenden`, weil sie auf frühere Pakete zeigen können:
 
     ```sh
     bun src/server/modules/datenimport/import-cli.ts --paket /migration/bestand.json --originale /migration/originale --akteur migration:quelle
