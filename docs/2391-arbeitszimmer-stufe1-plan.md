@@ -39,6 +39,11 @@ arbeitszimmer: { label: "Häusliches Arbeitszimmer (abziehbarer Anteil)", SKR03:
 
 Der Kontenrahmen-Wechsel ist gedeckt: `kontenrahmen-wechsel.test.ts:45-51` läuft über alle `EXPENSE_CATEGORY_KEYS` in beide Richtungen. 4288/6348 steht zusätzlich in der Pauschalen-Probe (`:57`).
 
+Eine neue Kategorie macht `Aufwandskategorie` größer, weil sich der Typ aus dem Steckbrief ableitet (`kontenplan.ts:327-329`). Zwei Stellen im Baum zählen die Kategorien auf und brechen dadurch, beide gehören in diesen Schritt:
+
+- `packages/core/src/ebilanz.ts:39`: `Record<Exclude<Aufwandskategorie, "hardware">, string>` verlangt eine E-Bilanz-Position. Stufe 1 bucht den Mietanteil, also `${OC}.leaseFix.other` wie bei `miete` („Miete für unbewegliche Wirtschaftsgüter an Dritte"); die AfA bei Eigentum ist Stufe 2 und bekäme `depreciation` als eigenes Ziel. Ohne den Eintrag übersetzt das Paket nicht.
+- `apps/web/src/components/KategorieGruppen.ts:9-23`: `KategorieGruppen.test.ts:7-10` verlangt jede Kategorie in genau einer Gruppe. `arbeitszimmer` kommt in die Gruppe „Räume und Ausstattung", wo `miete` und `reparatur` stehen; das ist auch die Kontengruppe 42xx des Kontenrahmens.
+
 Derselbe Schritt braucht den Eintrag in `EUER_CATEGORY_FIELDS` (`annual.ts:233-274`). Der Typ ist `Record<Aufwandskategorie, EuerFigureKey>`; ohne `arbeitszimmer: "arbeitszimmer"` übersetzt der Zwischenstand nicht. Das gehört hierher und nicht in Baustein 5.
 
 ### 2. Die Jahrespauschale als fünfte `PauschaleArt`
@@ -124,7 +129,9 @@ Ist `f.arbeitszimmer` gesetzt, ist `summen.tagespauschale` 0, sonst unverändert
 Die zwei Stellen:
 
 - `annual.ts:420` bildet `summen` und gibt `...euerTotals(summen)` zurück; `figures` bleibt die gebuchte Wahrheit. Der Hinweis liest die Originalzahlen, also `figures.arbeitszimmer` und `figures.tagespauschale`.
-- `euer-erklaerung.ts:257-261` ist die Mutation unschädlich, weil dort keine Zeilenliste aus den Figuren entsteht; trotzdem dieselbe Funktion, damit die Summe an beiden Stellen aus derselben Regel kommt. Die Knoten `E6003101` und `E6006405` bleiben aus den Originalfiguren.
+- `euer-erklaerung.ts:257-261` rechnet mit derselben Funktion. Dort entsteht keine Zeilenliste aus den Figuren, aber die Knoten müssen mit der Summe übereinstimmen: **alle** Knoten kommen aus der normalisierten Fassung, nicht aus den Originalfiguren. Sonst steht die Tagespauschale als Abzug in `Tagespauschale_1` (`:166-170`) und fehlt gleichzeitig in `E6005301` (`:204`) und `E6007002` (`:261`) — eine Erklärung, die sich selbst widerspricht.
+
+Das ist keine Anzeigefrage: § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 sagt, der Abzug der Tagespauschale ist nicht zulässig, soweit ein Abzug nach Nr. 6b vorgenommen wird. Was nicht abgezogen wird, darf auch nicht als Abzug in der Zeile stehen. Also: Ist `f.arbeitszimmer` gesetzt, weist `E6006405` nichts aus (kein Knoten oder 0), und `E6003101` trägt den Arbeitszimmer-Betrag. `figures` dient allein der Anzeige und dem Hinweis, der beide gebuchten Beträge nennt; die Übermittlung liest `summen`.
 
 Nicht als Parameter in `euerTotals`: Die Funktion hat zwei Produktionsaufrufer und viele Testaufrufer; ein Pflichtparameter zieht alle nach, ein optionaler macht die Regel unsichtbar. `euerTotals` bleibt die Summe der übergebenen Figuren.
 
@@ -168,8 +175,8 @@ Dazu je Baustein ein Test mit Rotbeweis:
 2. Umbiegung: `pauschale` 2024 von 4287 auf 4288, 4288 mit `pauschale` als 4287, 4288 mit `beleg` und mit `pauschaleArbeitszimmer` bleibt 4288.
 3. Fünfte Art: `postEntry` setzt je Art die richtige Herkunft, `postReversal` übernimmt sie aus der aufgehobenen Buchung, `journal-euer.test.ts:264` mit eigener Art ausgenommen und eigenem Fall, `journal-euer.test.ts:281` umgedreht.
 4. Pauschale: zwölf Monate 1.260 €, elf 1.155 €, null 0 €, negativ 0 €, dreizehn Monate 0 Abzug; zweite Buchung im selben Jahr wird abgewiesen.
-5. EÜR: `E6003101` gefüllt für 2024, `E6006405` unverändert, `E6005301` und `E6007002` tragen den Betrag, jedes Feld genau einmal in der Zeilenliste, Reihenfolge `arbeitszimmer` vor `tagespauschale`, Label aus `zeilenwerte.test.ts:31`.
-6. 2023: `E6003101` aus `f.arbeitszimmer`; ohne Arbeitszimmer bleibt der Altfall; mit beiden greift die Normalisierung, `E6005301` enthält die Tagespauschale dann nicht.
+5. EÜR: `E6003101` gefüllt für 2024, `E6005301` und `E6007002` tragen den Betrag, jedes Feld genau einmal in der Zeilenliste, Reihenfolge `arbeitszimmer` vor `tagespauschale`, Label aus `zeilenwerte.test.ts:31`. Ohne Arbeitszimmer bleibt `E6006405` unverändert; mit Arbeitszimmer weist `E6006405` nichts aus, und `E6005301` enthält die Tagespauschale nicht. Beides muss der Test zeigen, sonst ist die Erklärung wieder in sich widersprüchlich.
+6. 2023: `E6003101` aus `summen.arbeitszimmer`; ohne Arbeitszimmer bleibt der Altfall; mit beiden greift die Normalisierung, `E6005301` enthält die Tagespauschale dann nicht und der Knoten `Arbeitszimmer` (`:165-170`) trägt den Arbeitszimmer-Betrag.
 7. Ausschluss: Hinweis bei Januar und Dezember im selben Jahr, Monate stimmen, nichts genullt. `figures.tagespauschale` und `figures.arbeitszimmer` bleiben nach dem Aufruf unverändert, `euerRows` zeigt beide Zeilen, `euerTotals` rechnet ohne die Tagespauschale. Die Normalisierung wirkt auch für 2024 und später.
 8. Pauschalen-Liste: `totals` hat fünf Schlüssel, die Summe auf der Seite enthält die Jahrespauschale, die Kachel erscheint; ein Test je Fall, der ohne die Änderung rot ist (Literalsumme über vier Felder).
 
@@ -197,7 +204,7 @@ Dazu je Baustein ein Test mit Rotbeweis:
 Der Grund für die neue Schrittfolge: `EuerFigureKey` ist `(typeof EUER_EINNAHMEN)[number] | (typeof EUER_AUSGABEN)[number]` (`euer-felder.ts:131`). Solange `arbeitszimmer` nicht in `EUER_AUSGABEN` steht, kennt der Typ den Wert nicht, und jede `Record<…, EuerFigureKey>`-Zuordnung mit `arbeitszimmer` bricht mit `not assignable`. Das betrifft `EUER_CATEGORY_FIELDS` (`annual.ts:233`) und `PAUSCHALE_FIELDS` (`annual.ts:280`) sowie `EuerFigures`. Die Figur kommt deshalb vor allem anderen, nicht als Schritt 3.
 
 0. **EÜR-Figur zuerst.** `EuerFigures` (`euer-felder.ts`) bekommt `arbeitszimmer`, `EUER_AUSGABEN` bekommt den Eintrag **vor** `tagespauschale` (`zeilenwerte.test.ts:32` prüft die Nachbarschaft), `EUER_FIELDS` bekommt die Zeile mit `E6003101` und dem Label „Aufwendungen für ein häusliches Arbeitszimmer (abziehbar)" (`zeilenwerte.test.ts:31`). `zeilenwerte.ts:110-113` und die Einfügung in `:122` fallen im selben Schritt weg, sonst steht das Feld doppelt; der neue Test „jedes Feld genau einmal" kommt mit. Damit übersetzt danach jeder weitere Schritt.
-1. **Kategorie und Herkunft.** `kontenplan.ts` mit `arbeitszimmer` auf 4288/6348, `EUER_CATEGORY_FIELDS` (`annual.ts:233`) und `PAUSCHALE_FIELDS` (`:280`) mit `arbeitszimmer: "arbeitszimmer"`, dazu `EuerHerkunft`, `sourceType`, `herkunftVon`, `JOURNAL_SOURCE`, `SOURCE_LABELS` und die zwei Linkzweige. Dazu die zwei Tests, die dadurch rot werden (`journal-euer.test.ts:281` und `:264`), im selben Schritt umdrehen.
+1. **Kategorie und Herkunft.** `kontenplan.ts` mit `arbeitszimmer` auf 4288/6348, `ebilanz.ts:39`, `KategorieGruppen.ts:9-23`, `EUER_CATEGORY_FIELDS` (`annual.ts:233`) und `PAUSCHALE_FIELDS` (`:280`) mit `arbeitszimmer: "arbeitszimmer"`, dazu `EuerHerkunft`, `sourceType`, `herkunftVon`, `JOURNAL_SOURCE`, `SOURCE_LABELS` und die zwei Linkzweige. Dazu die zwei Tests, die dadurch rot werden (`journal-euer.test.ts:281` und `:264`), im selben Schritt umdrehen, und `KategorieGruppen.test.ts` grün halten.
 2. **Fünfte `PauschaleArt`** in Typ, Labeln, Konten, Schema, `prepare`, `postEntry`, `postReversal`, `listPauschalen` mit `Record<PauschaleArt, Cents>` und die Oberfläche (Summe aus `Object.values`, Kacheln über eine Liste), mit den Tests aus 3.
 3. **Rechnung** `jahrespauschaleArbeitszimmer` mit Monatsfeld.
 4. **Übernahme** in `euer-erklaerung.ts` für 2024 und den Vor-2024-Zweig, Knoten-Test.
