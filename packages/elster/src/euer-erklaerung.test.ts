@@ -297,6 +297,45 @@ describe("Anlage EÜR (E77) mit AVEÜR", () => {
     expect(euerTotals(withPauschalen).ausgaben).toBe(2_600_000 + 4_200 + 126_000 + 37_200);
   });
 
+  // § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG: „Der Abzug der Tagespauschale ist nicht zulässig, soweit … ein Abzug nach
+  // Nummer 6b vorgenommen wird." Beide Beträge dürfen gebucht sein; in die Erklärung geht nur einer.
+  it("übermittelt das Arbeitszimmer in E6003101 und nimmt die Tagespauschale dann aus der Summe (#2391)", () => {
+    const pauschalen = { ...figures, verpflegung: 4_200, tagespauschale: 126_000, fahrtNutzungseinlage: 37_200 };
+    // Bewusst ein anderer Betrag als die Tagespauschale: Bei gleichem Betrag wäre die Summe in beiden Fassungen
+    // dieselbe, und der Test bewiese nichts über den Ausschluss.
+    const mitBeiden = { ...pauschalen, arbeitszimmer: 60_000 };
+    const xml = buildEuerXml({ ...base, year: 2024, allgemein, figures: mitBeiden, anlagen: [] });
+    expect(checkXml(xml)).toBeUndefined();
+    // Die Pauschale steht in ihrer Zeile, ab 2024 wie 2023
+    expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>600,00<\/E6003101>/);
+    // Und die Tagespauschale nennt nichts, weil sie nicht abgezogen wird
+    expect(xml).not.toContain("E6006405");
+    expect(xml).not.toContain("<Tagespauschale_1>");
+    // Die Summe trägt das Arbeitszimmer, aber nicht die Tagespauschale; mit ihr wären es 28.274,00 €
+    expect(tag(xml, "E6005301")).toBe("27014,00");
+    expect(tag(xml, "E6007002")).toBe(elsterDecimal(euerTotals(mitBeiden).gewinn));
+    expect(euerTotals(mitBeiden).ausgaben).toBe(2_600_000 + 4_200 + 37_200 + 60_000);
+    // Die Figuren bleiben, wie sie gebucht wurden; nur die Übermittlung nimmt die Tagespauschale aus
+    expect(mitBeiden.tagespauschale).toBe(126_000);
+    expect(mitBeiden.arbeitszimmer).toBe(60_000);
+  });
+
+  it("lässt die Tagespauschale ohne Arbeitszimmer unverändert und trägt 2023 den Altfall (#2391)", () => {
+    const withPauschalen = { ...figures, verpflegung: 4_200, tagespauschale: 126_000, fahrtNutzungseinlage: 37_200 };
+    // Ohne Arbeitszimmer bleibt alles wie bisher: 2024 in E6006405, nicht in E6003101
+    const ohne = buildEuerXml({ ...base, year: 2024, allgemein, figures: withPauschalen, anlagen: [] });
+    expect(ohne).toMatch(/<Tagespauschale_1>\s*<E6006405>1260,00<\/E6006405>\s*<\/Tagespauschale_1>/);
+    expect(ohne).not.toContain("E6003101");
+    // 2023 hatte die Tagespauschale kein eigenes Feld und stand in E6003101
+    const alt2023 = buildEuerXml({ ...base, year: 2023, allgemein, figures: withPauschalen, anlagen: [] });
+    expect(alt2023).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>1260,00<\/E6003101>/);
+    expect(alt2023).not.toContain("E6006405");
+    // 2023 mit Arbeitszimmer: dieselbe Zeile, keine Addition
+    const mit2023 = buildEuerXml({ ...base, year: 2023, allgemein, figures: { ...withPauschalen, arbeitszimmer: 60_000 }, anlagen: [] });
+    expect(mit2023).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>600,00<\/E6003101>/);
+    expect(euerTotals({ ...withPauschalen, arbeitszimmer: 60_000 }).ausgaben).toBe(2_600_000 + 4_200 + 37_200 + 60_000);
+  });
+
   it("übermittelt die Entfernungspauschale in Zeile 73 hinter den Fahrtkosten, nicht als Nutzungseinlage (#895)", () => {
     // Formularfeld „Abziehbare Aufwendungen für Wege zwischen Wohnung und Betriebsstätte“ (Zeile 73):
     // EUER/BAus/KFZ_u_Fahrtkosten/Entfernungspausch_Familienheimfahrt/Sum/E6003702, Pfad und Reihenfolge wie im Schema

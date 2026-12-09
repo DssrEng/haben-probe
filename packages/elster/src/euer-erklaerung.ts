@@ -35,10 +35,23 @@ export function euerVorzeichenMeldungen(f: EuerFigures, year: number): string[] 
     );
 }
 
+/**
+ * § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG: „Der Abzug der Tagespauschale ist nicht zulässig, soweit … ein Abzug nach
+ * Nummer 6b vorgenommen wird." Wer das Arbeitszimmer abzieht, nimmt die Tagespauschale nicht, für jedes Jahr.
+ *
+ * Die Funktion liefert deshalb die Fassung für die Übermittlung, in der die ausgeschlossene Tagespauschale auf 0
+ * steht. `figures` bleiben unverändert, weil Anzeige und Hinweis beide Beträge zeigen müssen. Es wird nichts
+ * addiert und nichts umgebucht, nur die eine Zeile ausgenommen, die das Gesetz ausnimmt.
+ */
+export function ohneAusgeschlosseneTagespauschale(f: EuerFigures): EuerFigures {
+  return f.arbeitszimmer ? { ...f, tagespauschale: 0 } : f;
+}
+
 export function euerTotals(f: EuerFigures): { einnahmen: Cents; ausgaben: Cents; gewinn: Cents } {
-  const einnahmen = EUER_EINNAHMEN.reduce((s, k) => s + (f[k] ?? 0), 0);
-  const ausgaben = EUER_AUSGABEN.reduce((s, k) => s + (f[k] ?? 0), 0);
-  return { einnahmen, ausgaben, gewinn: einnahmen - ausgaben + iabGewinnkorrektur(f) };
+  const summen = ohneAusgeschlosseneTagespauschale(f);
+  const einnahmen = EUER_EINNAHMEN.reduce((s, k) => s + (summen[k] ?? 0), 0);
+  const ausgaben = EUER_AUSGABEN.reduce((s, k) => s + (summen[k] ?? 0), 0);
+  return { einnahmen, ausgaben, gewinn: einnahmen - ausgaben + iabGewinnkorrektur(summen) };
 }
 
 export interface EuerAllgemein {
@@ -163,11 +176,13 @@ function beschraenktAbziehbar(f: EuerFigures, year: number): XmlNode {
           sumNode("Bewirtung", kz("bewirtung"), f.bewirtung),
           sumNode("Verpflegung", kz("verpflegung"), f.verpflegung),
           // Ab 2024 eigene Tagespauschale ohne Sum-Ebene, 2023 noch unter „Tätigkeit in der häuslichen Wohnung“
-          year >= 2024
-            ? f.tagespauschale
-              ? ["Tagespauschale_1", [[kz("tagespauschale"), elsterDecimal(f.tagespauschale)]]]
-              : null
-            : sumNode("Arbeitszimmer", "E6003101", f.tagespauschale),
+          // Die Pauschale nach Nr. 6b steht in E6003101, für 2024 wie für 2023. Bis 2023 trug diese Zeile
+          // ersatzweise die Tagespauschale, weil es für sie kein eigenes Feld gab.
+          year >= 2024 ? sumNode("Arbeitszimmer", "E6003101", f.arbeitszimmer) : sumNode("Arbeitszimmer", "E6003101", f.arbeitszimmer ?? f.tagespauschale),
+          // Ab 2024 hat die Tagespauschale ein eigenes Feld ohne Sum-Ebene. Ist ein Arbeitszimmer gebucht, steht sie
+          // durch ohneAusgeschlosseneTagespauschale auf 0, es entsteht kein Knoten, und die Zeile nennt nichts, was
+          // nicht abgezogen wird.
+          year >= 2024 && f.tagespauschale ? ["Tagespauschale_1", [[kz("tagespauschale"), elsterDecimal(f.tagespauschale)]]] : null,
         ],
       ],
     ],
@@ -254,7 +269,10 @@ export function buildEuerXml(input: EuerXmlInput): string {
   const envelopeInput: Envelope = { ...input, datenArt: "EUER" };
   checkEnvelope(envelopeInput);
   // Ein negativer Saldo aus Zeile 58 oder 18 wird umgegliedert, nicht mit Vorzeichen gesendet (#933, Vorgabe aus #708)
-  const { figures: f } = euerUstUmgliedern(input.figures, input.year);
+  const { figures: gegliedert } = euerUstUmgliedern(input.figures, input.year);
+  // Alle Knoten und die Summen kommen aus derselben Fassung. Sonst stünde die Tagespauschale als Abzug in
+  // Tagespauschale_1 und fehlte gleichzeitig in E6005301 und E6007002, eine Erklärung, die sich selbst widerspricht.
+  const f = ohneAusgeschlosseneTagespauschale(gegliedert);
   // Rückfall: bliebe danach ein negativer Betrag übrig, nimmt ihn die Anlage EÜR nicht an
   const vorzeichen = euerVorzeichenMeldungen(f, input.year);
   if (vorzeichen.length > 0) throw new ElsterEingabeError(vorzeichen.join(" "));
