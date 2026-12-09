@@ -516,16 +516,24 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
     // gebuchten Pauschalen, nicht aus dem Verhältnis von Monaten zu zwölft, damit die Zahl zum Beleg passt.
     const { betrag: ausschluss, monate, ganzjaehrig } = data.tagespauschaleAusschluss;
     const bleibt = tagespauschale - ausschluss;
-    const welche = ganzjaehrig
-      ? "Die Buchung nennt nur die Zahl der Monate, nicht welche; gerechnet ist deshalb mit allen."
-      : monate.length > 0
-        ? `Betroffen sind ${monate.map(monatsName).join(", ")}.`
-        : "Welche Monate zusammentreffen, ließ sich aus den Buchungen nicht bestimmen.";
-    issues.push({
-      tone: "hinweis",
-      text: `Für das Arbeitszimmer sind ${formatEuro(arbeitszimmer)} und für die Tagespauschale ${formatEuro(tagespauschale)} gebucht. Beides zusammen geht nicht: Der Abzug der Tagespauschale ist nicht zulässig, soweit ein Abzug für das Arbeitszimmer vorgenommen wird (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG). ${welche} In die Anlage EÜR gehen deshalb ${formatEuro(ausschluss)} der Tagespauschale nicht ein${bleibt > 0 ? `, ${formatEuro(bleibt)} bleiben` : ", die Tagespauschale fällt ganz aus der Summe"}.`,
-      link: "/pauschalen",
-    });
+    if (ausschluss === 0) {
+      // Beide Pauschalen liegen im Jahr, aber in verschiedenen Monaten: Dann bleibt jede voll stehen, und der
+      // Satz „soweit" greift nicht. Ein „0,00 Euro gehen nicht ein" waere hier irrefuehrend.
+      issues.push({
+        tone: "hinweis",
+        text: `Für das Arbeitszimmer sind ${formatEuro(arbeitszimmer)} und für die Tagespauschale ${formatEuro(tagespauschale)} gebucht, aber in verschiedenen Monaten. Der Abzug der Tagespauschale ist nur unzulässig, soweit sich die Zeiträume decken (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG); hier bleibt deshalb jede der beiden Pauschalen in der Summe stehen.`,
+        link: "/pauschalen",
+      });
+    } else {
+      const welche = ganzjaehrig
+        ? "Die Buchung nennt nur die Zahl der Monate, nicht welche; gerechnet ist deshalb mit allen."
+        : `Betroffen sind ${monate.map(monatsName).join(", ")}.`;
+      issues.push({
+        tone: "hinweis",
+        text: `Für das Arbeitszimmer sind ${formatEuro(arbeitszimmer)} und für die Tagespauschale ${formatEuro(tagespauschale)} gebucht. Beides zusammen geht nicht: Der Abzug der Tagespauschale ist nicht zulässig, soweit ein Abzug für das Arbeitszimmer vorgenommen wird (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG). ${welche} In die Anlage EÜR gehen deshalb ${formatEuro(ausschluss)} der Tagespauschale nicht ein${bleibt > 0 ? `, ${formatEuro(bleibt)} bleiben` : ", die Tagespauschale fällt ganz aus der Summe"}.`,
+        link: "/pauschalen",
+      });
+    }
   }
   // Nr. 6b Satz 3 stellt die Pauschale „anstelle der Aufwendungen": Wer seinen Kostenanteil auf der Kategorie bucht
   // UND die Pauschale, zaehlt beides als Betriebsausgabe. Die Anlage EÜR will die tatsaechlichen Aufwendungen dann in

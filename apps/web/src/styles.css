@@ -2603,12 +2603,12 @@ summary { cursor: pointer; min-height: 24px; }
 .monats-haken {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 6px 12px;
+  gap: 8px 12px;
 }
 
 .monats-haken-feld {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.9rem;
 }

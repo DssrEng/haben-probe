@@ -121,6 +121,37 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     expect(pauschalen.tagespauschaleAusschlussAus(zeilen)).toEqual({ betrag: 6000, monate: [3], ganzjaehrig: true });
   });
 
+  it("laesst ein storniertes Arbeitszimmer nicht im Ausschluss stehen (#2391)", () => {
+    // Gebucht und wieder aufgehoben: netto null, also gibt es kein Arbeitszimmer und nichts auszuschliessen
+    const gebucht = { id: "az-1", art: "arbeitszimmer" as const, date: "2026-12-31", amount: 126000 as never, details: { jahr: 2026, monate: alleMonate } };
+    const storno = {
+      id: "az-2",
+      art: "arbeitszimmer" as const,
+      date: "2026-12-31",
+      amount: -126000 as never,
+      details: { jahr: 2026, monate: alleMonate },
+      reversesId: "az-1",
+    };
+    const september = { art: "homeoffice" as const, date: "2026-09-14", amount: 7200 as never, details: { tage: 12 } };
+    expect(pauschalen.tagespauschaleAusschlussAus([gebucht, storno, september])).toEqual({
+      betrag: 0,
+      monate: [],
+      ganzjaehrig: false,
+    });
+  });
+
+  it("verliert bei einer stornierten Tagespauschale nur die verbliebene (#2391)", () => {
+    const az = { id: "az-1", art: "arbeitszimmer" as const, date: "2026-12-31", amount: 126000 as never, details: { jahr: 2026, monate: alleMonate } };
+    const sept1 = { id: "ho-1", art: "homeoffice" as const, date: "2026-09-14", amount: 7200 as never, details: { tage: 12 } };
+    const sept1Storno = { id: "ho-2", art: "homeoffice" as const, date: "2026-09-15", amount: -7200 as never, details: { tage: 12 }, reversesId: "ho-1" };
+    const sept2 = { id: "ho-3", art: "homeoffice" as const, date: "2026-09-20", amount: 6000 as never, details: { tage: 10 } };
+    expect(pauschalen.tagespauschaleAusschlussAus([az, sept1, sept1Storno, sept2])).toEqual({
+      betrag: 6000,
+      monate: [9],
+      ganzjaehrig: false,
+    });
+  });
+
   it("bucht Homeoffice-Tage zum Monatsende an Privateinlage", async () => {
     const row = await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2026-03", tage: 12 }, today);
     expect(row).toMatchObject({ art: "homeoffice", date: "2026-03-31", amount: 7200, details: { tage: 12 } });

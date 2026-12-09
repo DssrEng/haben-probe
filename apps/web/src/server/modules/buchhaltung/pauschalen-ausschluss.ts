@@ -3,10 +3,13 @@ import { and, eq, gte, lt } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 
 export interface PauschaleZeile {
+  // id und reversesId braucht nur die Storno-Aufloesung; die reine Rechnung kommt ohne sie aus.
+  id?: string;
   art: PauschaleArt;
   date: string;
   amount: Cents;
   details: Record<string, string | number | boolean | number[]>;
+  reversesId?: string | null;
 }
 
 /**
@@ -22,8 +25,10 @@ export function tagespauschaleAusschlussAus(rows: readonly PauschaleZeile[]): {
   monate: number[];
   ganzjaehrig: boolean;
 } {
-  // Stornozeilen zaehlen negativ: Sie heben die Pauschale auf und damit auch den Ausschluss
-  const aktiv = rows.filter((r) => r.amount > 0);
+  // Ein Storno ist eine eigene Zeile mit reversesId (reversePauschale). Die aufgehobene Buchung zaehlt damit so
+  // wenig wie ihre Gegenzeile; sonst bliebe ein aufgehobenes Arbeitszimmer im Ausschluss stehen.
+  const aufgehoben = new Set(rows.flatMap((r) => (r.reversesId ? [r.reversesId] : [])));
+  const aktiv = rows.filter((r) => !r.reversesId && !(r.id !== undefined && aufgehoben.has(r.id)));
   const arbeitszimmer = aktiv.filter((r) => r.art === "arbeitszimmer");
   if (arbeitszimmer.length === 0) return { betrag: 0, monate: [], ganzjaehrig: false };
   const monate = new Set<number>();
@@ -39,6 +44,10 @@ export function tagespauschaleAusschlussAus(rows: readonly PauschaleZeile[]): {
   for (const r of aktiv.filter((x) => x.art === "homeoffice")) {
     const monat = Number(r.date.slice(5, 7));
     betragImMonat.set(monat, (betragImMonat.get(monat) ?? 0) + r.amount);
+  }
+  // Was sich je Monat aufhebt, nimmt nichts heraus
+  for (const [monat, betrag] of betragImMonat) {
+    if (betrag <= 0) betragImMonat.delete(monat);
   }
   // Nur die Monate, die wirklich zusammenfallen: Ein Arbeitszimmer-Monat ohne Tagespauschale nimmt nichts heraus
   // und gehoert deshalb nicht in die Liste, die der Hinweis nennt.
@@ -61,10 +70,12 @@ export async function tagespauschaleAusschluss(year: number): Promise<{
 }> {
   const rows = await db
     .select({
+      id: schema.pauschalen.id,
       art: schema.pauschalen.art,
       date: schema.pauschalen.date,
       amount: schema.pauschalen.amount,
       details: schema.pauschalen.details,
+      reversesId: schema.pauschalen.reversesId,
     })
     .from(schema.pauschalen)
     .where(and(gte(schema.pauschalen.date, `${year}-01-01`), lt(schema.pauschalen.date, `${year + 1}-01-01`)));
@@ -74,8 +85,9 @@ export async function tagespauschaleAusschluss(year: number): Promise<{
 /** Betrag der gebuchten Jahrespauschale eines Jahres nach Storno (0, wenn keine gebucht ist) */
 export async function jahrespauschaleBetrag(year: number): Promise<Cents> {
   const rows = await db
-    .select({ amount: schema.pauschalen.amount })
+    .select({ id: schema.pauschalen.id, amount: schema.pauschalen.amount, reversesId: schema.pauschalen.reversesId })
     .from(schema.pauschalen)
     .where(and(eq(schema.pauschalen.art, "arbeitszimmer"), gte(schema.pauschalen.date, `${year}-01-01`), lt(schema.pauschalen.date, `${year + 1}-01-01`)));
-  return rows.reduce((sum, r) => sum + r.amount, 0);
+  const aufgehoben = new Set(rows.flatMap((r) => (r.reversesId ? [r.reversesId] : [])));
+  return rows.filter((r) => !r.reversesId && !(r.id !== undefined && aufgehoben.has(r.id))).reduce((sum, r) => sum + r.amount, 0);
 }
