@@ -14,6 +14,9 @@
 -- Einen angegebenen Tag zu entfernen lehnt die Datenbank ab wie die App (regelbesteuerungAbNach): Danach zählte der Tag
 -- der Umstellung als Wechsel. Beim Anlegen der Firmendaten gibt es keinen Tag; sonst ließe er sich über Löschen und neu
 -- Anlegen an dieser Sperre vorbei setzen.
+-- Beide Triggerfunktionen bekommen den festen Suchpfad wie in 0455_audit_nur_trigger; CREATE OR REPLACE verwirft ihn
+-- sonst (https://www.postgresql.org/docs/18/sql-createfunction.html). Die Hilfsfunktionen laufen nur aus ihnen heraus und
+-- erben ihn dort. In audit_log, audit_chain oder seals schreibt keine, also kein SECURITY DEFINER.
 SELECT set_config('haben.actor', 'system:migration', true);
 --> statement-breakpoint
 -- Ob zwischen lo (einschließlich) und hi (ausschließlich) etwas festgehalten ist; null heißt offen
@@ -50,7 +53,7 @@ LANGUAGE sql IMMUTABLE AS $$
 $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION haben_check_company_regelbesteuerung_insert() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   IF NEW.regelbesteuerung_ab IS NOT NULL THEN
     RAISE EXCEPTION 'Regelbesteuerung ab: Der Tag lässt sich nur in gespeicherten Firmendaten angeben, nicht beim Anlegen.'
@@ -64,7 +67,7 @@ CREATE TRIGGER company_regelbesteuerung_insert BEFORE INSERT ON company
   FOR EACH ROW EXECUTE FUNCTION haben_check_company_regelbesteuerung_insert();
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION haben_check_company_settings() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
   this_year integer;
   heute date;

@@ -4252,19 +4252,19 @@
     },
     {
       "name": "public.haben_check_company_regelbesteuerung_insert()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "88dc5fc2d6639d77a0a60ea794a7893acb8ffa2fdba659779dec85523e72eb44",
-      "definitionHash": "5606228c2bb82fa416c77489814cea3a3c2ebe3f485b470797c73ae6d8996801"
+      "definitionHash": "8b6d76beda0cc0bc46441e9fa15fb88561ad6ee13005e795082291f7f9ac158d"
     },
     {
       "name": "public.haben_check_company_settings()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "e9228d23cd231c0520cfff51ed8bc2b3e2ee3a31681a7502a02259842570cba4",
-      "definitionHash": "5b7daccb2cdbe60bee4180cb0a2ae15de6c53a66784340a417533eaf0555253c"
+      "definitionHash": "69ca6b8acda4ff79e99e2f9268e95d9b2e238cb59a26a4381bd68ecdf8d4d7e8"
     },
     {
       "name": "public.haben_check_document_cancellation()",
