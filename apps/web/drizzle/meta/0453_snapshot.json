@@ -1,5 +1,5 @@
 {
-  "id": "41dc210e-da93-428f-9aac-1884aab26610",
+  "id": "8bb34023-28b7-4b36-ac85-7114401a9a9d",
   "prevId": "ee9f1772-8bdb-46da-b8a4-4ec45a6381c4",
   "version": "7",
   "dialect": "postgresql",
@@ -271,7 +271,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -1633,7 +1633,7 @@
         },
         "unit_price": {
           "name": "unit_price",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -1763,27 +1763,27 @@
         },
         "depreciation": {
           "name": "depreciation",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "disposal": {
           "name": "disposal",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "private_use": {
           "name": "private_use",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "private_use_vat": {
           "name": "private_use_vat",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -1914,7 +1914,7 @@
         },
         "cost": {
           "name": "cost",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -1957,7 +1957,7 @@
         },
         "opening_book_value": {
           "name": "opening_book_value",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -3094,13 +3094,13 @@
         },
         "opening_balance": {
           "name": "opening_balance",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
         "closing_balance": {
           "name": "closing_balance",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -3526,7 +3526,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -3538,7 +3538,7 @@
         },
         "suggested": {
           "name": "suggested",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -3701,7 +3701,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -4116,7 +4116,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -5352,7 +5352,7 @@
         },
         "hourly_rate_cents": {
           "name": "hourly_rate_cents",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -5888,7 +5888,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -6526,7 +6526,7 @@
         },
         "brutto": {
           "name": "brutto",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -6605,13 +6605,13 @@
         },
         "net": {
           "name": "net",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "tax": {
           "name": "tax",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -6915,7 +6915,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -7147,13 +7147,13 @@
         },
         "net": {
           "name": "net",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "tax": {
           "name": "tax",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -7480,21 +7480,21 @@
         },
         "net": {
           "name": "net",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "tax": {
           "name": "tax",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "gross": {
           "name": "gross",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -7931,27 +7931,27 @@
         },
         "open": {
           "name": "open",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "fee": {
           "name": "fee",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "flat_fee": {
           "name": "flat_fee",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "interest": {
           "name": "interest",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -7972,7 +7972,7 @@
         },
         "total": {
           "name": "total",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -8409,7 +8409,7 @@
         },
         "monatsgehalt": {
           "name": "monatsgehalt",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -8443,14 +8443,14 @@
         },
         "pkv_basisbeitrag": {
           "name": "pkv_basisbeitrag",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "pkv_zuschuss": {
           "name": "pkv_zuschuss",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -9270,7 +9270,7 @@
         },
         "gross": {
           "name": "gross",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -10086,7 +10086,7 @@
         },
         "betrag": {
           "name": "betrag",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -10098,7 +10098,7 @@
         },
         "kosten": {
           "name": "kosten",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -10116,7 +10116,7 @@
         },
         "korrektur": {
           "name": "korrektur",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -10182,13 +10182,13 @@
         },
         "hinzurechnung": {
           "name": "hinzurechnung",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "herabsetzung": {
           "name": "herabsetzung",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -10482,7 +10482,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -10642,7 +10642,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -11578,7 +11578,7 @@
         },
         "unit_price": {
           "name": "unit_price",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -11590,7 +11590,7 @@
         },
         "net": {
           "name": "net",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -11608,7 +11608,7 @@
         },
         "discount_amount": {
           "name": "discount_amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -11808,7 +11808,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -11996,13 +11996,13 @@
         },
         "base": {
           "name": "base",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "tax": {
           "name": "tax",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -12362,27 +12362,27 @@
         },
         "discount_amount": {
           "name": "discount_amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
         "net": {
           "name": "net",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "tax": {
           "name": "tax",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "gross": {
           "name": "gross",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -13189,14 +13189,14 @@
         },
         "debit": {
           "name": "debit",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "credit": {
           "name": "credit",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -13209,7 +13209,7 @@
         },
         "basis": {
           "name": "basis",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -13577,13 +13577,13 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "fee": {
           "name": "fee",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -13875,7 +13875,7 @@
         },
         "total": {
           "name": "total",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -14316,19 +14316,19 @@
         },
         "net": {
           "name": "net",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
         "tax": {
           "name": "tax",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
         "gross": {
           "name": "gross",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -14788,7 +14788,7 @@
         },
         "kz83": {
           "name": "kz83",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -14919,7 +14919,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -15461,19 +15461,19 @@
         },
         "net": {
           "name": "net",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "tax": {
           "name": "tax",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "gross": {
           "name": "gross",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -15702,7 +15702,7 @@
         },
         "opening_balance": {
           "name": "opening_balance",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -17401,7 +17401,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -17671,61 +17671,61 @@
         },
         "brutto": {
           "name": "brutto",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "steuer_brutto": {
           "name": "steuer_brutto",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "sv_brutto": {
           "name": "sv_brutto",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "pauschal_brutto": {
           "name": "pauschal_brutto",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "lohnsteuer": {
           "name": "lohnsteuer",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "soli": {
           "name": "soli",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "kirchensteuer": {
           "name": "kirchensteuer",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "sv_arbeitnehmer": {
           "name": "sv_arbeitnehmer",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "sv_arbeitgeber": {
           "name": "sv_arbeitgeber",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "pauschsteuer": {
           "name": "pauschsteuer",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -17737,13 +17737,13 @@
         },
         "netto": {
           "name": "netto",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "auszahlung": {
           "name": "auszahlung",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -18853,7 +18853,7 @@
         },
         "unit_price": {
           "name": "unit_price",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -18865,7 +18865,7 @@
         },
         "net": {
           "name": "net",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -18877,7 +18877,7 @@
         },
         "discount_amount": {
           "name": "discount_amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -19231,21 +19231,21 @@
         },
         "net": {
           "name": "net",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "tax": {
           "name": "tax",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "gross": {
           "name": "gross",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -19306,7 +19306,7 @@
         },
         "discount_amount": {
           "name": "discount_amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -20361,7 +20361,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -20941,13 +20941,13 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "skonto": {
           "name": "skonto",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -21158,7 +21158,7 @@
         },
         "hourly_rate_cents": {
           "name": "hourly_rate_cents",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -21691,7 +21691,7 @@
         },
         "balance": {
           "name": "balance",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -23574,7 +23574,7 @@
         },
         "kz38": {
           "name": "kz38",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -23694,7 +23694,7 @@
         },
         "sondervorauszahlung": {
           "name": "sondervorauszahlung",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -23829,7 +23829,7 @@
         },
         "kz83": {
           "name": "kz83",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -23857,13 +23857,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "paid_in_previous_books": {
-          "name": "paid_in_previous_books",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -24045,147 +24038,147 @@
         },
         "kz81": {
           "name": "kz81",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz86": {
           "name": "kz86",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz21": {
           "name": "kz21",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz45": {
           "name": "kz45",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz60": {
           "name": "kz60",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz48": {
           "name": "kz48",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz66": {
           "name": "kz66",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz46": {
           "name": "kz46",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz47": {
           "name": "kz47",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz84": {
           "name": "kz84",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz85": {
           "name": "kz85",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz67": {
           "name": "kz67",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz41": {
           "name": "kz41",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz43": {
           "name": "kz43",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz89": {
           "name": "kz89",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz93": {
           "name": "kz93",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz61": {
           "name": "kz61",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz62": {
           "name": "kz62",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz50": {
           "name": "kz50",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz39": {
           "name": "kz39",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "kz83": {
           "name": "kz83",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -24470,7 +24463,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
