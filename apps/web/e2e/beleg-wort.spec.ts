@@ -43,7 +43,8 @@ test("Wort aus der Vorschau in den Lieferanten übernehmen; gebuchte Belege habe
   await page.getByRole("option", { name: "Rechnungssteller", exact: true }).click();
   await page
     .locator(".pdf-text-word")
-    .filter({ hasText: /^Kontor$/ })
+    // Die Textebene hängt die Lücke zum nächsten Wort an („Kontor “); übernommen wird nur das Wort
+    .filter({ hasText: /^Kontor\s*$/ })
     .click();
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Kontor");
   await expect(page.locator(".beleg-wort-wahl [role=status]")).toHaveText("„Kontor“ steht in Rechnungssteller.");
