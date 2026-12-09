@@ -49,7 +49,8 @@ async function foreignCircle(
   const year = settings.running ? 0 : (parsed.year ?? Number(issueDate.slice(0, 4)));
   if (!settings.perCustomer) return { year, contactId: null, counter: parsed.counter };
   // Beim Zähler je Kunde gehört die Nummer dem Kontakt mit der Kundennummer aus {KUNDENNR}; sie ist über alle Kontakte
-  // eindeutig (customerNumberConflict). Ohne solchen Kontakt vergibt Haben diese Nummer nie.
+  // eindeutig (customerNumberConflict). Ohne solchen Kontakt gibt es den Kreis noch nicht; bekommt später ein Kontakt
+  // diese Kundennummer, hält die Prüfung auf vergebene Nummern beim Festschreiben (documentNumber) eine gleiche Nummer auf.
   if (!parsed.customerNumber) return null;
   const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.kundennummer, parsed.customerNumber)).limit(1);
   return contact ? { year, contactId: contact.id, counter: parsed.counter } : null;

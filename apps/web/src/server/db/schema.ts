@@ -1865,7 +1865,7 @@ export const invoiceAttachments = pgTable(
 /**
  * Letzte vergebene laufende Nummer je Nummernkreis: Jahr des Belegdatums (0 = durchlaufender Zähler) mal Kreis;
  * `contact_id` NULL ist der gemeinsame Kreis wie bisher, sonst der Kundenkreis eines Kontakts (#1426). Lückenlos,
- * weil nur beim Festschreiben gezogen; nur eine Fremdrechnung im eigenen Format lässt ihn vorspringen (#2569).
+ * weil nur beim Festschreiben gezogen; vorspringen lassen ihn die von Hand gesetzte nächste Nummer und eine Fremdrechnung im eigenen Format (#2569).
  */
 export const invoiceNumberCounters = pgTable(
   "invoice_number_counters",
