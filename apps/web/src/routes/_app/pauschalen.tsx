@@ -28,6 +28,7 @@ const ARTEN: { value: PauschaleArt; label: string }[] = [
   { value: "fahrt", label: "Fahrt" },
   { value: "verpflegung", label: "Verpflegung" },
   { value: "entfernung", label: "Wege zur Betriebsstätte" },
+  { value: "arbeitszimmer", label: "Arbeitszimmer (Jahr)" },
 ];
 function PauschalenPage() {
   const { rechtsform } = Route.useRouteContext();
@@ -41,7 +42,8 @@ function PauschalenList() {
   const [art, setArt] = useState<PauschaleArt>("homeoffice");
   const [notice, setNotice] = useState<Notice>(null);
   const navigate = useNavigate();
-  const summe = totals.homeoffice + totals.fahrt + totals.verpflegung + totals.entfernung;
+  // Über alle Arten, nicht über vier Summanden: Eine neue Art fiele sonst still aus der Summe (#2391)
+  const summe = Object.values(totals).reduce((s, betrag) => s + betrag, 0);
 
   return (
     <>
@@ -85,6 +87,11 @@ function PauschalenList() {
           <div className="kpi-label">Wege zur Betriebsstätte</div>
           <div className="kpi-value">{formatEuro(totals.entfernung)}</div>
           <div className="small muted">Entfernungspauschale</div>
+        </div>
+        <div className="card">
+          <div className="kpi-label">Arbeitszimmer</div>
+          <div className="kpi-value">{formatEuro(totals.arbeitszimmer)}</div>
+          <div className="small muted">1.260 € im Jahr, je Monat 105 € weniger</div>
         </div>
         <div className="card">
           <div className="kpi-label">Zusammen {year}</div>

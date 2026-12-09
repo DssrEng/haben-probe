@@ -6,6 +6,7 @@ import {
   fahrtKilometergeld,
   fahrzeugLabel,
   homeofficeSatz,
+  jahrespauschaleArbeitszimmer,
   PAUSCHALE_KONTEN,
   REISETAG_LABEL,
   verpflegungBetrag,
@@ -62,6 +63,13 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
     fruehstueck: z.boolean().default(false),
     mittag: z.boolean().default(false),
     abend: z.boolean().default(false),
+  }),
+  z.object({
+    art: z.literal("arbeitszimmer"),
+    // Einmal je Jahr, nicht je Monat: die Pauschale ersetzt zwölf Monatsbeträge (§ 4 Abs. 5 Satz 1 Nr. 6b EStG)
+    jahr: z.number().int().min(2023, "Die Jahrespauschale gibt es erst ab 2023").max(2100),
+    monate: z.number().int().min(1, "Mindestens ein Monat").max(12),
+    description: description.default(""),
   }),
   z.object({
     art: z.literal("entfernung"),
@@ -168,6 +176,35 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
         text: `Wege zur Betriebsstätte ${germanMonth(input.month)}: ${input.tage} Tag${input.tage === 1 ? "" : "e"} × ${km} km, ${input.betriebsstaette}`,
       };
     }
+    case "arbeitszimmer": {
+      if (input.jahr > Number(today.slice(0, 4))) throw new PauschaleError("Das Jahr liegt in der Zukunft.");
+      const betrag = jahrespauschaleArbeitszimmer(input.jahr, input.monate);
+      if (betrag === 0) throw new PauschaleError("Die Jahrespauschale für das Arbeitszimmer gibt es erst ab 2023.");
+      // Nur einmal je Jahr, und nach einem Storno wieder: Ein Storno ist eine eigene Zeile mit reversesId,
+      // die aufgehobene zählt nicht mehr
+      const zeilen = await tx
+        .select({ id: schema.pauschalen.id, reversesId: schema.pauschalen.reversesId })
+        .from(schema.pauschalen)
+        .where(
+          and(
+            eq(schema.pauschalen.art, "arbeitszimmer"),
+            gte(schema.pauschalen.date, `${input.jahr}-01-01`),
+            lt(schema.pauschalen.date, `${input.jahr + 1}-01-01`),
+          ),
+        );
+      const aufgehoben = new Set(zeilen.flatMap((z) => (z.reversesId ? [z.reversesId] : [])));
+      if (zeilen.some((z) => !z.reversesId && !aufgehoben.has(z.id))) {
+        throw new PauschaleError(`Für ${input.jahr} ist die Jahrespauschale schon gebucht. Hebe sie auf, statt sie ein zweites Mal zu buchen.`);
+      }
+      return {
+        art: "arbeitszimmer",
+        date: `${input.jahr}-12-31`,
+        description: input.description,
+        details: { jahr: input.jahr, monate: input.monate },
+        amount: betrag,
+        text: `Arbeitszimmer ${input.jahr}: Jahrespauschale, ${input.monate} Monat${input.monate === 1 ? "" : "e"}`,
+      };
+    }
     case "verpflegung": {
       if (input.date > today) throw new PauschaleError("Das Datum liegt in der Zukunft.");
       const mahlzeiten = { fruehstueck: input.fruehstueck, mittag: input.mittag, abend: input.abend };
@@ -195,10 +232,13 @@ async function pauschalenBuecher(tx: Tx) {
 /** Bucht eine Pauschale: Aufwand an Privateinlage */
 async function postEntry(tx: Tx, input: { id: string; art: PauschaleArt; date: string; text: string; amount: Cents }): Promise<string> {
   const books = await pauschalenBuecher(tx);
+  // Die Jahrespauschale trägt eine eigene Herkunft: Mit "pauschale" würde 4288 beim Auswerten zu 4287 umgebogen und
+  // landete in E6006405 statt in E6003101 (§ 4 Abs. 5 Satz 1 Nr. 6b gegen Nr. 6c EStG)
+  const sourceType = input.art === "arbeitszimmer" ? "pauschaleArbeitszimmer" : "pauschale";
   return post(tx, books, {
     date: input.date,
     description: input.text,
-    sourceType: "pauschale",
+    sourceType,
     sourceId: input.id,
     lines: [
       { account: PAUSCHALE_KONTEN[input.art][books.kontenrahmen].konto, debit: input.amount, credit: 0, taxCode: null },
@@ -227,7 +267,9 @@ async function postReversal(tx: Tx, input: { id: string; text: string; buchung: 
   return post(tx, books, {
     date: buchung.date,
     description: input.text,
-    sourceType: "pauschale",
+    // Die Herkunft der aufgehobenen Buchung: Eine Gegenbuchung mit "pauschale" würde bei der Jahrespauschale zu 4287
+    // umgebogen und minderte dort die Tagespauschale, während der Ursprung in E6003101 stehen bliebe
+    sourceType: buchung.sourceType as typeof schema.journalEntries.$inferInsert.sourceType,
     sourceId: input.id,
     reversesId: buchung.id,
     lines: reverseLinesIn(
@@ -296,7 +338,8 @@ export async function listPauschalen(year: number) {
       .filter((r) => !r.reversesId)
       .map((r) => ({ ...r, storniert: reversed.has(r.id) }))
       .reverse(),
-    totals: { homeoffice: sum("homeoffice"), fahrt: sum("fahrt"), verpflegung: sum("verpflegung"), entfernung: sum("entfernung") },
+    // Record statt vier fester Schlüssel: Eine neue Art fällt sonst still aus Summe und Kacheln, ohne Typfehler
+    totals: Object.fromEntries(Object.keys(PAUSCHALE_KONTEN).map((art) => [art, sum(art as PauschaleArt)])) as Record<PauschaleArt, Cents>,
     homeoffice: {
       tage: active.filter((r) => r.art === "homeoffice").reduce((s, r) => s + Number(r.details.tage ?? 0), 0),
       maxTage: satz?.maxTage ?? 0,

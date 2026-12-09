@@ -8,17 +8,20 @@ import type { Kontenrahmen } from "./posting.ts";
  * - Fahrten mit dem privaten Fahrzeug zu Kunden und auf Geschäftsreisen (Kilometersatz nach BRKG),
  * - Verpflegungsmehraufwand auf Geschäftsreisen im Inland (§ 9 Abs. 4a EStG),
  * - Wege zwischen Wohnung und Betriebsstätte nach der Entfernungspauschale (§ 4 Abs. 5 Satz 1 Nr. 6 Satz 2 EStG
- *   i. V. m. § 9 Abs. 1 Satz 3 Nr. 4 EStG), nicht mit dem Kilometersatz der Fahrten.
+ *   i. V. m. § 9 Abs. 1 Satz 3 Nr. 4 EStG), nicht mit dem Kilometersatz der Fahrten,
+ * - Jahrespauschale für das häusliche Arbeitszimmer (§ 4 Abs. 5 Satz 1 Nr. 6b EStG), einmal je Jahr, 1.260 €
+ *   ab 2023, um 105 € je vollem Kalendermonat ohne Mittelpunkt gekürzt (#2391).
  * Bezahlt wird privat, deshalb Ausgabe an Privateinlage.
  */
 
-export type PauschaleArt = "homeoffice" | "fahrt" | "verpflegung" | "entfernung";
+export type PauschaleArt = "homeoffice" | "fahrt" | "verpflegung" | "entfernung" | "arbeitszimmer";
 
 export const PAUSCHALE_LABEL: Record<PauschaleArt, string> = {
   homeoffice: "Homeoffice-Tagespauschale",
   fahrt: "Fahrten mit dem Privatfahrzeug",
   verpflegung: "Verpflegungsmehraufwand",
   entfernung: "Wege zwischen Wohnung und Betriebsstätte",
+  arbeitszimmer: "Jahrespauschale häusliches Arbeitszimmer",
 };
 
 /**
@@ -32,6 +35,17 @@ export function entfernungspauschale(year: number, tage: number, km: number): Ce
   const fern = year >= 2022 ? 38 : year === 2021 ? 35 : 30;
   const nah = year >= 2026 ? 38 : 30;
   return Math.floor(tage) * (Math.min(voll, 20) * nah + Math.max(0, voll - 20) * fern);
+}
+
+/**
+ * Jahrespauschale für das häusliche Arbeitszimmer (§ 4 Abs. 5 Satz 1 Nr. 6b EStG): 1.260 € im Jahr, um 105 € je vollem
+ * Kalendermonat gekürzt, in dem kein Mittelpunkt der gesamten betrieblichen Tätigkeit lag. Die Vorschrift gilt ab 2023;
+ * davor gab es sie nicht. Bei 12 Monaten sind es 1.260 €, bei 11 Monaten 1.155 €.
+ */
+export function jahrespauschaleArbeitszimmer(year: number, monate: number): Cents {
+  if (year < 2023) return 0;
+  const voll = Math.min(12, Math.max(0, Math.floor(monate)));
+  return 10_500 * voll;
 }
 
 /** Tagespauschale je Tag und Höchstzahl der Tage im Jahr: ab 2023 6 € für bis zu 210 Tage (1.260 €), 2020–2022 5 € für 120 Tage */
@@ -117,6 +131,12 @@ export const PAUSCHALE_KONTEN: Record<PauschaleArt, Record<Kontenrahmen, Pauscha
   entfernung: {
     SKR03: { konto: "4678", name: "Fahrten zwischen Wohnung und Betriebsstätte (abziehbarer Anteil)" },
     SKR04: { konto: "6688", name: "Fahrten zwischen Wohnung und Betriebsstätte (abziehbarer Anteil)" },
+  },
+  // Dasselbe Konto wie die Ausgabenkategorie des Arbeitszimmers (4288/6348): Der Beleganteil und die Jahrespauschale
+  // stehen in derselben EÜR-Zeile E6003101. Die Herkunft hält sie im Journal auseinander, nicht das Konto (#2391)
+  arbeitszimmer: {
+    SKR03: { konto: "4288", name: "Häusliches Arbeitszimmer (abziehbarer Anteil)" },
+    SKR04: { konto: "6348", name: "Häusliches Arbeitszimmer (abziehbarer Anteil)" },
   },
 };
 

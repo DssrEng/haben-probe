@@ -284,6 +284,8 @@ const PAUSCHALE_FIELDS: Record<PauschaleArt, EuerFigureKey> = {
   fahrt: "fahrtNutzungseinlage",
   verpflegung: "verpflegung",
   entfernung: "entfernungspauschale",
+  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: dieselbe Zeile wie der Beleganteil (E6003101), nicht die Tagespauschale
+  arbeitszimmer: "arbeitszimmer",
 };
 
 /** Verteilt die EÜR von Haben auf die Zeilen der Anlage EÜR. Summen und Gewinn bleiben gleich. */
