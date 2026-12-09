@@ -319,6 +319,26 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
     expect(await verlauf.kleinunternehmerForMonth(year - 1, 5)).toBe(neu === `${year - 1}-06-01`);
   });
 
+  it.skipIf(today === januar)("neu angelegt ohne Tag und dann ein späterer Tag geht an der App vorbei nicht (Sicherheitsreview Runde 3)", async () => {
+    const input = await alsKleinunternehmer();
+    await guard.saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: januar }, today);
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`insert into vat_returns (year, month, status, sent_at, locked_at) values (${year}, 1, 'sent', now(), now())`;
+    });
+    // Löschen und ohne Tag neu anlegen ändert den Verlauf nicht; der Wechsel bleibt der 1. Januar
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`create temp table firma on commit drop as select * from company`;
+      await tx`update firma set regelbesteuerung_ab = null`;
+      await tx`delete from company where id = 1`;
+      await tx`insert into company select * from firma`;
+    });
+    expect(await verlauf.kleinunternehmerForMonth(year, 1)).toBe(false);
+    await expect(ohneApp(`regelbesteuerung_ab = '${today}'`)).rejects.toThrow("Regelbesteuerung ab");
+    expect(await verlauf.kleinunternehmerForMonth(year, 1)).toBe(false);
+  });
+
   it("Einrichtung mit „Weiß ich nicht“ beim Kleinunternehmer macht das Vorjahr nicht zum Kleinunternehmer", async () => {
     await einrichtung.einrichtungSpeichern(
       actor,

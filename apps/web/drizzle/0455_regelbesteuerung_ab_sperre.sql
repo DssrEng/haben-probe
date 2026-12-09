@@ -97,12 +97,13 @@ BEGIN
     IF OLD.kleinunternehmer THEN
       wechsel := NULL;
     ELSE
-      -- W: der bisherige Wechsel, ohne angegebenen Tag der Tag der Umstellung: der erste Eintrag ohne Kleinunternehmer
-      -- nach K, auch wenn die Firmendaten dafür gelöscht und neu angelegt wurden
+      -- W: der bisherige Wechsel. Ohne angegebenen Tag der früheste, den ein Eintrag ohne Kleinunternehmer nach K nennt
+      -- (sein Tag, sonst der Zeitpunkt der Umstellung), auch wenn die Firmendaten dazwischen gelöscht und ohne Tag neu
+      -- angelegt wurden; früher als im Verlauf der App kann W so werden, später nicht
       wechsel := coalesce(OLD.regelbesteuerung_ab, (
-        SELECT (a.at AT TIME ZONE 'Europe/Berlin')::date FROM audit_log a
-          WHERE a.table_name = 'company' AND a.seq > k_seq AND a.new_value->>'kleinunternehmer' = 'false'
-          ORDER BY a.seq LIMIT 1));
+        SELECT min(coalesce((a.new_value->>'regelbesteuerung_ab')::date, (a.at AT TIME ZONE 'Europe/Berlin')::date))
+          FROM audit_log a
+          WHERE a.table_name = 'company' AND a.seq > k_seq AND a.new_value->>'kleinunternehmer' = 'false'));
     END IF;
     von := LEAST(NEW.regelbesteuerung_ab, wechsel);
     -- Regelbesteuerung vor K aus den Einträgen, die auch der Verlauf der App zählt; die unbestätigte Erstanlage nur, wenn
