@@ -4,7 +4,7 @@ import { type RefObject, useRef, useState } from "react";
 import { BANK_ZUORDNEN_GRUPPE } from "../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../lib/use-tastenkuerzel.ts";
 import { type DarlehenOptionen, type DarlehenWahl, darlehenWahlFuer } from "../../components/DarlehenFelder.tsx";
-import { type KategorieOptionen, type KategorieWahl, kategorieWahlFuer } from "../../components/KategorieFelder.tsx";
+import { type KategorieOptionen, type KategorieWahl, kategorieWahlFuer, steuerfreieKategorieFehler } from "../../components/KategorieFelder.tsx";
 import { BEZUGSJAHR_FEHLER, type SteuerOptionen, type SteuerWahl, steuerangabe, steuerWahlFuer } from "../../components/SteuerFelder.tsx";
 import type { AufzuhebendeZuordnung } from "../../components/ZuordnungAufheben.tsx";
 import { useAction } from "../../lib/use-action.ts";
@@ -111,10 +111,17 @@ function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen
 
 type Wahl = ReturnType<typeof useWahl>;
 
-function fehler(wahl: Wahl, candidates: Detail["candidates"]) {
-  const { parsedAmount, mode, selectedCandidate, directKind, steuer } = wahl;
+function fehler(wahl: Wahl, candidates: Detail["candidates"], buchungstag: string) {
+  const { parsedAmount, signedAmount, mode, selectedCandidate, directKind, steuer, kategorie } = wahl;
   return {
-    amount: parsedAmount === null ? amountError("den Betrag", 12_050) : parsedAmount === 0 ? "Der Betrag darf nicht 0 sein." : null,
+    amount:
+      parsedAmount === null
+        ? amountError("den Betrag", 12_050)
+        : parsedAmount === 0
+          ? "Der Betrag darf nicht 0 sein."
+          : mode === "direct" && directKind === "kategorie" && kategorie.kategorie === "steuerfrei" && (signedAmount ?? 0) < 0
+            ? "Wähle für diese Kategorie einen Zahlungseingang."
+            : null,
     candidate:
       mode !== "other" || selectedCandidate
         ? null
@@ -122,6 +129,7 @@ function fehler(wahl: Wahl, candidates: Detail["candidates"]) {
           ? "Wähle eine Rechnung, einen Beleg oder eine Voranmeldung."
           : "Hier gibt es nichts zuzuordnen; buche den Umsatz direkt oder teile ihn auf.",
     jahr: mode === "direct" && directKind === "steuer" && !steuerangabe(steuer) ? BEZUGSJAHR_FEHLER : null,
+    ...steuerfreieKategorieFehler(mode === "direct" && directKind === "kategorie" ? kategorie : undefined, signedAmount, buchungstag),
   };
 }
 
@@ -273,7 +281,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     error,
     check,
   } = useSubmitCheck({
-    ...fehler(wahl, detail.candidates),
+    ...fehler(wahl, detail.candidates, tx.bookingDate),
     partnerNumber: gbrPartners && mode === "direct" && wahl.directKind === "privat" && !wahl.partnerNumber ? "Wähle einen Gesellschafter." : null,
     reassignment: reassignmentError(detail.reassignment, signedAmount, reassignment),
   });

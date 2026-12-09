@@ -103,7 +103,7 @@ export type Zuordnungsziel = {
   /** Eigenes Aufwandskonto der Ausgabe (#270); leer heißt Konto der Kategorie */
   ownAccountId?: string | null;
   directDebitItemId?: string;
-};
+} & Pick<typeof schema.allocations.$inferInsert, "serviceDate" | "taxExemption">;
 
 /** Zahlung auf eine Rechnung (auch Erstattung auf ein Storno): prüft den offenen Betrag und liefert die Zeilen */
 export async function invoiceBooking(
