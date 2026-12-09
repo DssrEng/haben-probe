@@ -11,7 +11,7 @@ import {
   type SteuerLautBeleg,
   wechsleBasis,
 } from "./-beleg-positionen.ts";
-import { neuerAnteil } from "./-beleg-privatanteil.ts";
+import { entnahmenJeSatz, neuerAnteil } from "./-beleg-privatanteil.ts";
 import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
 import { BelegSummen } from "./-beleg-summen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -257,6 +257,27 @@ describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
         .filter((z) => z.parentId !== null)
         .map((z) => z.tax);
     expect(steuern("brutto", wechsleBasis(mitAnteilen, "brutto"))).toEqual(steuern("netto", mitAnteilen));
+  });
+
+  it("eine ganz private Position nimmt keinen Cent, den eine betriebliche nehmen könnte", () => {
+    // 10,02 € und 20,02 € zu je 40 % privat, daneben 100,00 € ganz privat: abziehbar bleibt dieselbe Vorsteuer
+    const erste = netto("10,02");
+    const zweite = netto("20,02");
+    const ganzPrivat = aenderePosition({ ...neuePosition([], 1900), category: "privatentnahme" }, { betrag: "100,00" }, "netto");
+    const mitAnteilen = aenderePositionen(
+      aenderePositionen(
+        [erste, neuerAnteil(erste.key, 9001, "40", 1900), zweite, neuerAnteil(zweite.key, 9002, "40", 1900), ganzPrivat],
+        9001,
+        { prozent: "40" },
+        "netto",
+      ),
+      9002,
+      { prozent: "40" },
+      "netto",
+    );
+    // Die Vorschau zieht die Entnahmen von der Steuer des Satzes ab (betrieblichJeSatz): Sie müssen gleich bleiben
+    const privat19 = (basis: "netto" | "brutto", positionen: PositionState[]) => entnahmenJeSatz(positionen, basis, () => true)?.get(1900);
+    expect(privat19("brutto", wechsleBasis(mitAnteilen, "brutto"))).toEqual(privat19("netto", mitAnteilen));
   });
 
   it("50 % privat neben einer Gutschrift gleicher Höhe: die Entnahme behält ihre Steuer", () => {
