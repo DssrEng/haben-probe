@@ -134,6 +134,19 @@ describe("Hinweis am Beleg: Steuer gegen Netto × Satz (#2790)", () => {
     expect(documentFieldErrors(felder, stand(beleg(fall3, "-178,85"), "-178,85").rows, figures).rest).toContain("45,60");
   });
 
+  it("zählt die Positionen eines Satzes für die Toleranz: vier Zeilen mit je eigener Rundung bleiben still", () => {
+    // Vier Positionen zu 10,50 € mit je 2,00 € Steuer (1,995 € gerundet): ausgewiesen 8,00 €, aus 42,00 € netto 7,98 €.
+    // 2 Cent liegen in der Toleranz von vier Positionen (3 Cent), nicht in der einer einzelnen (1 Cent)
+    const position = { category: "buero", ownAccountId: null, description: "Papier", taxRate: 1900, net: 1_050, tax: 200, originalNet: null };
+    const vierZeilen = {
+      amounts: [{ taxRate: 1900, net: 4_200, tax: 800, vorsteuerAnteil: null, originalNet: null, originalTax: null }] as never,
+      positionen: [position, position, position, position] as never,
+    };
+    const { rows, hinweise } = stand(beleg(vierZeilen, "50,00"), "50,00");
+    expect(rows.steuerLautBeleg).toEqual({ 1900: "8,00" });
+    expect(hinweise).toEqual([]);
+  });
+
   it("ein gebuchter Beleg bekommt keinen Hinweis", () => {
     const { figures } = stand(beleg(fall2, "-178,85"), "-178,85");
     expect(steuerHinweiseAmBeleg(figures as unknown as { parsed: Satz[] }, true)).toEqual([]);
