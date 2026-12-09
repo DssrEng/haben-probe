@@ -52,6 +52,14 @@ type Gegenposten = Pick<SplitTarget, "type" | "id" | "open">;
  * Startzeilen: der gewählte Posten und der Rest, sonst der ganze offene Betrag und eine leere zweite Zeile. Mit
  * Gegenposten (Korrekturen der Rechnung, #1398) steht statt des Rests je Gegenposten eine Zeile über seinen offenen Betrag.
  */
+function startWahl(tx: Detail["transaction"], steuer: SteuerOptionen, darlehen: DarlehenOptionen, kategorie: KategorieOptionen) {
+  return {
+    steuer: steuerWahlFuer(steuer, tx.bookingDate),
+    darlehen: darlehenWahlFuer(darlehen, tx.amount),
+    kategorie: kategorieWahlFuer(kategorie, tx.amount),
+  };
+}
+
 function startZeilen(
   tx: Detail["transaction"],
   initial: SplitTarget | undefined,
@@ -105,11 +113,15 @@ export function teilFehler(
                 : `Zusammen sind ${formatDecimal(Math.abs(rest))} € zu viel verteilt.`
               : null,
       ],
-      [`partner-${r.key}`, gbr && (privatKonto || r.target === "privat") && !r.partnerNumber ? "Wähle einen Gesellschafter." : null],
+      [`partner-${r.key}`, gbr && privatJeTeil(privatKonto, r) && !r.partnerNumber ? "Wähle einen Gesellschafter." : null],
       [`jahr-${r.key}`, r.target === "steuer" && !steuerangabe(r.steuer) ? BEZUGSJAHR_FEHLER : null],
       [`herkunft-${r.key}`, reassignmentError(sources, parsed[i] ?? null, r.reassignment)],
     ]),
   ) as Record<string, string | null>;
+}
+
+function privatJeTeil(privatKonto: boolean, row: SplitRow) {
+  return privatKonto || row.target === "privat";
 }
 
 function toPart(row: SplitRow, amount: number): SplitPart {
@@ -120,6 +132,14 @@ function toPart(row: SplitRow, amount: number): SplitPart {
   if (row.target === "darlehen") return { kind: "darlehen", amount, darlehen: row.darlehen };
   if (row.target === "kategorie") return { kind: "kategorie", amount, kategorie: row.kategorie };
   return { kind: row.target as DirectBooking, amount };
+}
+
+function teilFuerBuchung(row: SplitRow, amount: number, detail: Pick<Detail, "privatKonto" | "reassignment">): SplitPart {
+  return {
+    ...toPart(row, amount),
+    partnerNumber: privatJeTeil(detail.privatKonto, row) ? row.partnerNumber : undefined,
+    reassignsId: reassignmentId(row.reassignment, detail.reassignment, amount),
+  };
 }
 
 function SplitTargetField({
@@ -244,10 +264,7 @@ export function SplitForm({
   onCancel: () => void;
   onSubmit: (parts: SplitPart[]) => void;
 }) {
-  const steuerStart = steuerWahlFuer(steuerOptionen, tx.bookingDate);
-  const darlehenStart = darlehenWahlFuer(darlehenOptionen, tx.amount);
-  const kategorieStart = kategorieWahlFuer(kategorieOptionen, tx.amount);
-  const start = { steuer: steuerStart, darlehen: darlehenStart, kategorie: kategorieStart };
+  const start = startWahl(tx, steuerOptionen, darlehenOptionen, kategorieOptionen);
   // Fehlen die Bankgebühren im Angebot (privates Konto), startet die zweite Zeile leer (#873)
   const zweiteZeile = directKinds.some((k) => k.value === "gebuehren") ? "gebuehren" : "";
   const [rows, setRows] = useState<SplitRow[]>(() => startZeilen(tx, initial, zweiteZeile, start, gegenposten ?? []));
@@ -272,13 +289,7 @@ export function SplitForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!check()) return;
-        onSubmit(
-          rows.map((r, i) => ({
-            ...toPart(r, parsed[i]!),
-            partnerNumber: reassignmentDetail.privatKonto || r.target === "privat" ? r.partnerNumber : undefined,
-            reassignsId: reassignmentId(r.reassignment, sources, parsed[i]!),
-          })),
-        );
+        onSubmit(rows.map((row, i) => teilFuerBuchung(row, parsed[i]!, reassignmentDetail)));
       }}
     >
       <div className="section-label">Aufteilen</div>
@@ -331,7 +342,7 @@ export function SplitForm({
               />
             </div>
           )}
-          {gbrPartners && (reassignmentDetail.privatKonto || row.target === "privat") && (
+          {gbrPartners && privatJeTeil(reassignmentDetail.privatKonto, row) && (
             <div style={{ gridColumn: "1 / -1" }}>
               <GbrPartnerSelect
                 partners={gbrPartners}
