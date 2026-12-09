@@ -90,7 +90,18 @@ it.skipIf(!testDatabaseUrl)(
       await expect(bank.updateAccount(actor, { id: paypal.id, name: "PayPal", anfangsbestand: { stichtag: "2999-01-01", betrag: 100 } })).rejects.toThrow(
         "Der Stichtag liegt in der Zukunft.",
       );
+      // Der Zweck desselben Speicherns zählt: Ein Konto, das dabei privat wird, bekommt keinen
+      const wirdPrivat = await bank.createAccount(actor, { name: "Wird privat", iban: "DE75512108001245126199" });
+      await expect(bank.updateAccount(actor, { id: wirdPrivat.id, name: "Wird privat", purpose: "privat", anfangsbestand })).rejects.toThrow(abgelehnt);
+      const fremd = await bank.createAccount(actor, { name: "Fremd", iban: "DE27100777770209299700" });
+      await bank.excludeAccount(actor, fremd.id);
+      await expect(bank.updateAccount(actor, { id: fremd.id, name: "Fremd", anfangsbestand })).rejects.toThrow(
+        "Ein ausgeschlossenes Konto bekommt keinen Anfangsbestand.",
+      );
       expect(await sql`select count(*)::int as n from bank_opening_balances`).toEqual([{ n: 0 }]);
+      // Ein Privatkonto, das im selben Speichern Geschäftskonto wird, bekommt ihn
+      await bank.updateAccount(actor, { id: privat.id, name: "Privat", purpose: "geschaeft", anfangsbestand });
+      expect((await bank.listAccounts()).find(({ id }) => id === privat.id)).toMatchObject({ providerBalance: 100, anfangsbestandMoeglich: true });
       // Ein leeres Konto mit Anfangsbestand hat einen Saldo, ohne „seit“
       await bank.updateAccount(actor, { id: paypal.id, name: "PayPal", anfangsbestand: { stichtag: "2026-09-30", betrag: -250 } });
       expect((await bank.listAccounts()).find(({ id }) => id === paypal.id)).toMatchObject({

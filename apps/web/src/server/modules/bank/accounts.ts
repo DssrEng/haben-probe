@@ -158,6 +158,8 @@ export async function updateAccount(actor: string, input: z.infer<typeof account
       if (belegt) throw new BankError("Der Marktplatz lässt sich nur ändern, solange das Konto keine Umsätze hat.");
       marketplace = input.marketplace;
     }
+    // Ausgeschlossene Konten stehen in keiner Liste; ihr Stand zählt nirgends
+    if (input.anfangsbestand && account.excludedAt) throw new BankError("Ein ausgeschlossenes Konto bekommt keinen Anfangsbestand.");
     if (input.anfangsbestand && !(await anfangsbestandMoeglich(tx, { id: account.id, purpose }))) {
       throw new BankError("Einen Anfangsbestand gibt es nur ohne Kontoauszug mit Salden und nicht beim Privatkonto.");
     }
