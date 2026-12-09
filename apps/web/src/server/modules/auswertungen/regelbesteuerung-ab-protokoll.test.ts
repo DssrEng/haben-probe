@@ -94,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab: Protokoll und Sperre der
     expect(await verlauf.kleinunternehmerForMonth(vj, 5)).toBe(true);
   });
 
-  it("W ist der erste Eintrag ohne Kleinunternehmer nach K, nicht der letzte (Gegenprobe ORDER BY a.seq)", async () => {
+  it("W ist der erste Eintrag ohne Kleinunternehmer nach K, nicht der letzte (Gegenprobe min statt max)", async () => {
     await regelKleinRegel();
     await ohneApp("name = 'Musterbetrieb Umbenannt'");
     await zeitreise({ [await letzterFirmenEintrag()]: `${vj}-08-01` });
@@ -169,7 +169,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab: Protokoll und Sperre der
     await expect(ohneApp(`kleinunternehmer = false, regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("nach dem letzten Wechsel zum Kleinunternehmer");
   });
 
-  it("Firmendaten ohne Tag neu angelegt: ein späterer Tag deutet Gebuchtes nach dem alten Tag nicht um ", async () => {
+  it("Firmendaten ohne Tag neu angelegt: ein späterer Tag deutet Gebuchtes nach dem alten Tag nicht um", async () => {
     // Regelbesteuerung, Kleinunternehmer ab 01.03., am 01.08. ausgeschaltet mit „Regelbesteuerung ab 01.05.“ (Vorjahr)
     const initial = await company.loadCompany();
     const regel = company.companySchema.parse({ ...initial, name: "Musterbetrieb Test", kleinunternehmer: false });

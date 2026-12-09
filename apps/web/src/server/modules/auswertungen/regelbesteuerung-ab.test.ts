@@ -339,6 +339,15 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
     expect(await verlauf.kleinunternehmerForMonth(year, 1)).toBe(false);
   });
 
+  it.each(["-infinity", "infinity", `${year + 1}-01-01 BC`])(
+    "nur ein Tag nach Christus: %s nimmt die Datenbank auch an Haben vorbei nicht an (Sicherheitsreview Runde 4)",
+    async (tag) => {
+      await alsKleinunternehmer();
+      await expect(ohneApp(`kleinunternehmer = false, regelbesteuerung_ab = '${tag}'`)).rejects.toThrow("Regelbesteuerung ab");
+      expect(await verlauf.kleinunternehmerForMonth(year, 1)).toBe(true);
+    },
+  );
+
   it("Einrichtung mit „Weiß ich nicht“ beim Kleinunternehmer macht das Vorjahr nicht zum Kleinunternehmer", async () => {
     await einrichtung.einrichtungSpeichern(
       actor,

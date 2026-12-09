@@ -85,6 +85,11 @@ BEGIN
       RAISE EXCEPTION 'Regelbesteuerung ab: Der Tag % liegt in der Zukunft.', NEW.regelbesteuerung_ab
         USING ERRCODE = 'check_violation';
     END IF;
+    -- Nur endliche Tage nach Christus: die App liest den Tag als JJJJ-MM-TT (kleinunternehmer-verlauf.ts, aenderungAus)
+    IF NOT isfinite(NEW.regelbesteuerung_ab) OR NEW.regelbesteuerung_ab < '0001-01-01' THEN
+      RAISE EXCEPTION 'Regelbesteuerung ab: Der Tag % ist ungültig.', NEW.regelbesteuerung_ab
+        USING ERRCODE = 'check_violation';
+    END IF;
     -- K: Beginn des letzten Kleinunternehmer-Abschnitts
     SELECT (a.at AT TIME ZONE 'Europe/Berlin')::date, a.seq INTO k_tag, k_seq FROM audit_log a
       WHERE a.table_name = 'company' AND a.new_value->>'kleinunternehmer' = 'true'
@@ -130,8 +135,9 @@ BEGIN
         USING ERRCODE = 'check_violation';
     END IF;
     -- Davor ändert sich nur, wenn es bisher weder Kleinunternehmer noch einen Tag gab: Mit bisherigem Tag A wechselt nur
-    -- die Zeit zwischen A und dem neuen Tag, die die Prüfung ab `von` schon abdeckt
-    IF k_tag IS NULL AND OLD.regelbesteuerung_ab IS NULL
+    -- die Zeit zwischen A und dem neuen Tag, die die Prüfung ab `von` schon abdeckt. Am Tag von K wieder ausgeschaltet
+    -- (W <= K), fällt der Abschnitt im Verlauf der App weg, und der neue Tag deutet die Zeit davor ebenso um
+    IF (k_tag IS NULL OR wechsel <= k_tag) AND OLD.regelbesteuerung_ab IS NULL
        AND haben_regelbesteuerung_festgehalten(NULL, NEW.regelbesteuerung_ab) THEN
       RAISE EXCEPTION 'Regelbesteuerung ab: Vor dem % galt bisher die Regelbesteuerung, und darunter ist schon gebucht, eine Rechnung festgeschrieben oder eine Voranmeldung gesendet.', NEW.regelbesteuerung_ab
         USING ERRCODE = 'check_violation';
