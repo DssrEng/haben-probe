@@ -21,11 +21,11 @@
 - **Doku & Belegvorlagen:** neue Seiten mit `description:` und in `mkdocs.yml`; bei neuen Feldern der Belegvorlagen Feldvertrag und `bun scripts/feldvertrag/schreiben.ts` gelaufen, kein Feld einer veröffentlichten Version entfernt, umbenannt oder umgetypt.
 - **Übrige Konventionen:** Geheimnisse nur in `ciphertext`, ERiC nur im Kindprozess, Server-Funktionen dünn.
 - **Namen** (`docs/entwicklung.md`, Konventionen, „Namen“): Neue Namen in Haben besonders hier ansehen:
-    - Spalten in `apps/web/src/server/db/schema.ts`
-    - Werte in `pgEnum(`, `enum: [`, `check(… in (…))` und `z.enum([`
+    - Spalten in `apps/web/src/server/db/schema.ts` und `auth-schema.ts`
+    - Werte in `pgEnum(`, `enum: [`, `check(… in (…))` und `z.enum([`, dazu die Konstante hinter `enum: KONSTANTE` oder `z.enum(KONSTANTE)` (etwa `PRICE_MODES` in `packages/core`): Ein neuer Wert dort ändert Schema und REST-API, ohne dass diese Dateien im Diff stehen
     - REST-API unter `apps/web/src/server/modules/api/`
     - MCP-Werkzeuge in `apps/web/src/server/modules/mcp/tools.ts`
     - Feldvertrag in `packages/dokumente/src/layout-schema.ts`
 
-  Schema, REST-API, MCP und Feldvertrag sind die Stellen, an denen sich ein Name nach dem Merge nur mit Migration oder neuer Version ändert (`docs/api.md`, `docs/belegvorlagen.md`).
+  Schema, REST-API, MCP und Feldvertrag sind in Haben die Schnittstellen nach `references/regeln.md`, „Namen“. MCP hat anders als die REST-API keine Version: Ein umbenanntes Werkzeug bricht bestehende Aufrufe, der alte Name bliebe nur als zweiter Name.
 - **Roadmap:** Ablehnungsgründe nach `docs/roadmap.md` („Bewusst nicht“).
