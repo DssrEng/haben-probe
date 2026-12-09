@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   abweichendeZeitraeume,
+  letztesEinschalten,
   kleinunternehmerAm,
   kleinunternehmerImMonat,
   kleinunternehmerVerlauf,
@@ -130,6 +131,22 @@ describe("Zeiträume, deren Stand sich ändert (#2772)", () => {
 
   it("nichts geändert: keine Zeiträume", () => {
     expect(abweichendeZeitraeume(bisher, bisher)).toEqual([]);
+  });
+});
+
+describe("Beginn des letzten Kleinunternehmer-Abschnitts (#2772)", () => {
+  it("nach einer gespeicherten Regelbesteuerung der Tag des Einschaltens, sonst keiner", () => {
+    const regelDavor: KleinunternehmerStand = {
+      aenderungen: [
+        { date: "2024-05-01", value: false },
+        { date: "2025-03-01", value: true },
+        { date: "2026-01-01", value: false, ab: true },
+      ],
+      aktuell: false,
+    };
+    expect(letztesEinschalten(regelDavor)).toBe("2025-03-01");
+    expect(letztesEinschalten({ aenderungen: [{ date: "2025-03-01", value: true }], aktuell: true })).toBeNull();
+    expect(letztesEinschalten({ aenderungen: [{ date: "2024-05-01", value: false }], aktuell: false })).toBeNull();
   });
 });
 

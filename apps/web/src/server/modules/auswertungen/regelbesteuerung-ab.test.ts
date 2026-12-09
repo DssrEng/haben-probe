@@ -205,22 +205,12 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
   it("die Datenbank sperrt auch an Haben vorbei: Buchung ab dem Tag, Tag in der Zukunft, Tag als Kleinunternehmer", async () => {
     await alsKleinunternehmer();
     await buchen(januar, "SKR03");
-    const ohneApp = (set: string) =>
-      sql.begin(async (tx) => {
-        await tx`select set_config('haben.actor', ${actor}, true)`;
-        await tx.unsafe(`update company set ${set} where id = 1`);
-      });
     await expect(ohneApp(`kleinunternehmer = false, regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("schon gebucht");
     await expect(ohneApp(`kleinunternehmer = false, regelbesteuerung_ab = '${year + 1}-01-01'`)).rejects.toThrow("in der Zukunft");
     await expect(ohneApp(`regelbesteuerung_ab = '${januar}'`)).rejects.toThrow("company_regelbesteuerung_ab");
   });
 
   it("die Datenbank sperrt an Haben vorbei auch die Zeit vor dem Tag, deren Stand sich ändert", async () => {
-    const ohneApp = (set: string) =>
-      sql.begin(async (tx) => {
-        await tx`select set_config('haben.actor', ${actor}, true)`;
-        await tx.unsafe(`update company set ${set} where id = 1`);
-      });
     // Bisher immer Regelbesteuerung, gebucht im Vorjahr: Ein Tag machte die Zeit davor zum Kleinunternehmer
     const initial = await company.loadCompany();
     const regel = company.companySchema.parse({ ...initial, name: "Musterbetrieb Test", kleinunternehmer: false });
@@ -231,11 +221,6 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
   });
 
   it("die Datenbank lässt an Haben vorbei durch, was die App erlaubt: Kleinunternehmer mit Buchungen davor, Tag verschoben", async () => {
-    const ohneApp = (set: string) =>
-      sql.begin(async (tx) => {
-        await tx`select set_config('haben.actor', ${actor}, true)`;
-        await tx.unsafe(`update company set ${set} where id = 1`);
-      });
     await alsKleinunternehmer();
     await buchen(`${year - 1}-06-30`, "SKR03");
     await ohneApp(`kleinunternehmer = false, regelbesteuerung_ab = '${januar}'`);
@@ -244,6 +229,90 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
     await ohneApp(`regelbesteuerung_ab = '${year - 1}-12-01'`);
     expect(await verlauf.kleinunternehmerForMonth(year - 1, 6)).toBe(true);
   });
+
+  it.skipIf(today === januar)("ein Tag vor dem letzten Einschalten wird abgelehnt, in der App und in der Datenbank", async () => {
+    const initial = await company.loadCompany();
+    const regel = company.companySchema.parse({ ...initial, name: "Musterbetrieb Test", kleinunternehmer: false });
+    await guard.saveCompany(actor, regel, today);
+    // Heute eingeschaltet (im Jahr ist nichts gebucht), dann gleich wieder aus mit einem Tag davor
+    await guard.saveCompany(actor, { ...regel, kleinunternehmer: true }, today);
+    const ku = company.companySchema.parse({ ...(await company.loadCompany()), kleinunternehmer: true });
+    await expect(guard.saveCompany(actor, { ...ku, kleinunternehmer: false, regelbesteuerungAb: januar }, today)).rejects.toThrow(
+      `nach dem letzten Wechsel zum Kleinunternehmer am ${today.slice(8, 10)}.${today.slice(5, 7)}.${year}. Ohne Angabe gilt die Regelbesteuerung ab heute.`,
+    );
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', ${actor}, true)`;
+        await tx`update company set kleinunternehmer = false, regelbesteuerung_ab = ${januar} where id = 1`;
+      }),
+    ).rejects.toThrow("nach dem letzten Wechsel zum Kleinunternehmer");
+    // Am Tag des Einschaltens selbst ebenso; ohne Angabe geht es
+    await expect(guard.saveCompany(actor, { ...ku, kleinunternehmer: false, regelbesteuerungAb: today }, today)).rejects.toThrow("nach dem letzten Wechsel");
+    await guard.saveCompany(actor, { ...ku, kleinunternehmer: false, regelbesteuerungAb: null }, today);
+  });
+
+  it.skipIf(today === januar)("unbestätigte Vorgaben vor dem Einschalten zählen auch in der Datenbank nicht als Regelbesteuerung", async () => {
+    // Wie eine Einrichtung mit „Weiß ich nicht“ ohne gespeicherte Firmendaten, dann heute Kleinunternehmer
+    await company.loadCompany();
+    await ohneApp("name = 'Musterbetrieb Test'");
+    await ohneApp("kleinunternehmer = true");
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 12)).toBe(true);
+    // An der App vorbei geht der 1. Januar wie in der App; die Transaktion rollt danach zurück
+    await expect(
+      sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', ${actor}, true)`;
+        await tx`update company set kleinunternehmer = false, regelbesteuerung_ab = ${januar} where id = 1`;
+        throw new Error("zurückrollen");
+      }),
+    ).rejects.toThrow("zurückrollen");
+    const ku = company.companySchema.parse({ ...(await company.loadCompany()), kleinunternehmer: true });
+    await guard.saveCompany(actor, { ...ku, kleinunternehmer: false, regelbesteuerungAb: januar }, today);
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 12)).toBe(true);
+    expect(await verlauf.kleinunternehmerForMonth(year, 1)).toBe(false);
+  });
+
+  it("Einrichtung mit „Weiß ich nicht“ beim Kleinunternehmer macht das Vorjahr nicht zum Kleinunternehmer", async () => {
+    await einrichtung.einrichtungSpeichern(
+      actor,
+      {
+        selbstaendig: "freiberufler",
+        kleinunternehmer: null,
+        regelbesteuerungAb: januar,
+        versteuerung: null,
+        voranmeldung: null,
+        ohneVorsteuerabzug: null,
+        kontenrahmen: null,
+        bereiche: {},
+      },
+      today,
+    );
+    expect(await sql`select regelbesteuerung_ab from company`).toEqual([{ regelbesteuerung_ab: null }]);
+    expect(await verlauf.kleinunternehmerForMonth(year - 1, 12)).toBe(false);
+  });
+
+  it("ein Tag, der ohne bewusstes Speichern nachgetragen wird, zählt im Verlauf", async () => {
+    const input = await alsKleinunternehmer();
+    await guard.saveCompany(actor, { ...input, kleinunternehmer: false }, today);
+    // Wie bei einer Übernahme ohne bestätigte Firmendaten: firmendaten_gespeichert_at bleibt
+    await ohneApp(`regelbesteuerung_ab = '${januar}'`);
+    expect(await verlauf.kleinunternehmerForMonth(year, 1)).toBe(false);
+  });
+
+  it.skipIf(today < `${year}-03-01`)("die Datenbank lehnt das Entfernen eines angegebenen Tags ab, auch an Haben vorbei", async () => {
+    const input = await alsKleinunternehmer();
+    await guard.saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: januar }, today);
+    await buchen(`${year}-02-01`, "SKR03");
+    await expect(ohneApp(`regelbesteuerung_ab = '${year}-03-01'`)).rejects.toThrow("schon gebucht");
+    // Ohne Tag zählte danach der Tag der Umstellung als Wechsel, und ein späterer Tag ginge über die Buchung hinweg
+    await expect(ohneApp("regelbesteuerung_ab = null")).rejects.toThrow("lässt sich nicht entfernen");
+    expect(await verlauf.kleinunternehmerForMonth(year, 2)).toBe(false);
+  });
+
+  const ohneApp = (set: string) =>
+    sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx.unsafe(`update company set ${set} where id = 1`);
+    });
 
   async function refreshed(input: Awaited<ReturnType<typeof alsKleinunternehmer>>) {
     return company.companySchema.parse({ ...(await company.loadCompany()), kleinunternehmer: input.kleinunternehmer });

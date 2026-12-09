@@ -112,7 +112,11 @@ export function steuerangabenNach(aktuell: Steuerangaben, antworten: Antworten):
     rechtsform: art === null ? aktuell.rechtsform : rechtsformVon(art),
     einkunftsart: art === "freiberufler" ? "selbstaendig" : art === "gewerbe" || art === "ek" ? "gewerbe" : aktuell.einkunftsart,
     kleinunternehmer,
-    regelbesteuerungAb: regelbesteuerungAbNach(aktuell, { kleinunternehmer, regelbesteuerungAb: antworten.regelbesteuerungAb }),
+    // Den Tag nur mit „Nein“: Bei „Weiß ich nicht“ ist das Feld ausgeblendet, ein vorher getippter Wert gilt nicht
+    regelbesteuerungAb: regelbesteuerungAbNach(aktuell, {
+      kleinunternehmer,
+      regelbesteuerungAb: antworten.kleinunternehmer === false ? antworten.regelbesteuerungAb : undefined,
+    }),
     versteuerung: kleinunternehmer ? aktuell.versteuerung : (antworten.versteuerung ?? aktuell.versteuerung),
     ohneVorsteuerabzug: antworten.ohneVorsteuerabzug ?? aktuell.ohneVorsteuerabzug,
     kontenrahmen: antworten.kontenrahmen ?? aktuell.kontenrahmen,

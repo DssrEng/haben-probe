@@ -76,6 +76,14 @@ export function kleinunternehmerImMonat(stand: KleinunternehmerStand, date: stri
 }
 
 /**
+ * Beginn des letzten Abschnitts als Kleinunternehmer; null, wenn es keinen gibt oder er ohne Anfang ist. Ein Tag für
+ * „Regelbesteuerung ab“ davor beträfe einen früheren Wechsel, nicht den letzten, und wird abgelehnt.
+ */
+export function letztesEinschalten(stand: KleinunternehmerStand): string | null {
+  return kleinunternehmerVerlauf(stand).findLast((a) => a.value)?.von ?? null;
+}
+
+/**
  * Die Tage, an denen `neu` einen anderen Stand ergibt als `alt`, zusammenhängend; `von` null ohne Anfang, `bis` null ohne
  * Ende (beide einschließlich). Für die Sperre beim Ändern von „Regelbesteuerung ab“: In diesen Tagen darf nichts
  * festgehalten sein.

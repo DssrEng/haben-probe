@@ -362,7 +362,14 @@ Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteueru
 
 Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so. Belege aus der Zeit davor, die du erst danach buchst, bucht Haben mit Vorsteuer; setze dort **Abziehbare Vorsteuer in %** auf 0 ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)).
 
-Den Tag kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Er darf nicht in der Zukunft liegen, und ab dem früheren von bisherigem und neuem Wechsel (ohne angegebenen Tag zählt der Tag der Umstellung) darf noch nichts festgehalten sein, wer in Haben nie Kleinunternehmer war, auch nicht davor: keine Buchung, keine festgeschriebene Rechnung mit Rechnungs- oder Leistungsdatum ab dem Tag und keine gesendete Voranmeldung für einen Zeitraum, der bis dahin reicht. Sonst nennt die Meldung, was dort festgehalten ist, und wo möglich den frühesten Tag. Wer mitten im Jahr merkt, dass seit Januar die Regelbesteuerung gilt, und schon gebucht hat, berichtigt das mit der Steuerberatung.
+Den Tag kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
+
+- er in der Zukunft liegt,
+- er nicht nach deinem letzten Wechsel zum Kleinunternehmer liegt,
+- ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung),
+- du in Haben nie Kleinunternehmer warst und vor dem Tag schon etwas festgehalten ist.
+
+Festgehalten heißt: eine Buchung, eine festgeschriebene Rechnung mit Rechnungs- oder Leistungsdatum im Zeitraum oder eine gesendete Voranmeldung für einen Zeitraum, der hineinreicht. Die Meldung nennt, was dort festgehalten ist, und wo möglich den frühesten Tag. Wer mitten im Jahr merkt, dass seit Januar die Regelbesteuerung gilt, und schon gebucht hat, berichtigt das mit der Steuerberatung.
 
 ## Steuerfreie Umsätze nach § 4 UStG
 

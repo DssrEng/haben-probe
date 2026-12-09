@@ -1,4 +1,4 @@
-import { abweichendeZeitraeume, type KleinunternehmerStand } from "@haben/core";
+import { abweichendeZeitraeume, type KleinunternehmerStand, letztesEinschalten } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import type { Tx } from "../../db/index.ts";
@@ -54,6 +54,13 @@ export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: stri
   // Unter der Sperre der Hash-Kette, die auch jede Buchung nimmt: Sonst sähe die Prüfung eine gleichzeitige Buchung nicht,
   // und erst die Datenbank lehnte ab, ohne den frühesten möglichen Tag zu nennen (drizzle/0454)
   await tx.execute(sql`select haben_lock_audit_chain()`);
+  const alt = await kleinunternehmerStand(tx);
+  const eingeschaltet = letztesEinschalten(alt);
+  if (eingeschaltet !== null && ab <= eingeschaltet) {
+    const fruehestens = tagDanach(eingeschaltet);
+    const dann = fruehestens <= today ? `Frühestens möglich ist der ${formatDate(fruehestens)}.` : "Ohne Angabe gilt die Regelbesteuerung ab heute.";
+    return `Regelbesteuerung ab: Der ${formatDate(ab)} liegt nicht nach dem letzten Wechsel zum Kleinunternehmer am ${formatDate(eingeschaltet)}. ${dann}`;
+  }
   const alterTag = bisher.kleinunternehmer ? null : bisher.regelbesteuerungAb;
   const von = alterTag !== null && alterTag < ab ? alterTag : ab;
   const danach = await festgehalten(tx, von, null);
@@ -66,7 +73,6 @@ export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: stri
       ? `Regelbesteuerung ab: ${wann} Ein früherer Tag als heute geht nicht mehr; ohne Angabe gilt die Regelbesteuerung ab heute.`
       : `Regelbesteuerung ab: ${wann} Der Tag lässt sich nicht mehr ändern.`;
   }
-  const alt = await kleinunternehmerStand(tx);
   const neu: KleinunternehmerStand = { aenderungen: [...alt.aenderungen, { date: ab, value: false, ab: true }], aktuell: false };
   for (const zeitraum of abweichendeZeitraeume(alt, neu)) {
     if (zeitraum.von !== null && zeitraum.von >= von) continue;
