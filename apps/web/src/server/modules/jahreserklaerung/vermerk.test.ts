@@ -338,13 +338,15 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: Abgabe vermerken (Postgre
     expect(await jahresvermerk.jahresvermerke(2025)).toHaveLength(0);
   });
 
-  it("lehnt den Umsatzsteuervermerk nach dem Abschluss ab, wenn Haben schon übermittelt hat", async () => {
-    await sql`update company set rechtsform = 'ug' where id = 1`;
-    await sql`insert into year_closings (year) values (2025)`;
+  it.each(["euer", "ust"] as const)("lehnt den Vermerk für %s ab, wenn Haben schon übermittelt hat", async (form) => {
+    if (form === "ust") {
+      await sql`update company set rechtsform = 'ug' where id = 1`;
+      await sql`insert into year_closings (year) values (2025)`;
+    }
     await sql`insert into annual_submissions (form, year, kind, ok, code, message, transfer_ticket, figures,
                 request_xml, response_xml, server_response_xml)
-      values ('ust', 2025, 'send', true, 0, 'Erfolgreich übermittelt', 'SEND123456789', '{}'::jsonb, '', '', '')`;
-    await expect(jahresvermerk.vermerkeJahresabgabe(actor, "ust", 2025, eingabe("ABC123456789"), TODAY)).rejects.toThrow(/schon über Haben übermittelt/);
+      values (${form}, 2025, 'send', true, 0, 'Erfolgreich übermittelt', 'SEND123456789', '{}'::jsonb, '', '', '')`;
+    await expect(jahresvermerk.vermerkeJahresabgabe(actor, form, 2025, eingabe("ABC123456789"), TODAY)).rejects.toThrow(/schon über Haben übermittelt/);
     expect(await jahresvermerk.jahresvermerke(2025)).toHaveLength(0);
   });
 

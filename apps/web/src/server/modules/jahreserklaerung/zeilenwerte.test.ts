@@ -141,6 +141,13 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: erklärte Zeilenwerte (Po
     expect(await zeilen.erklaerteZeilen(vermerk.id)).toEqual({ base19: 70_000 });
   });
 
+  it("lehnt erklärte EÜR-Zeilen nach dem Jahresabschluss ab", async () => {
+    const vermerk = await vermerken("euer", "ABC123456789");
+    await sql`insert into year_closings (year) values (2025)`;
+    await expect(zeilen.speichereErklaerteZeilen(actor, "euer", 2025, [{ field: "gewinn", amount: 70_000 }])).rejects.toThrow(/abgeschlossen/);
+    expect(await zeilen.erklaerteZeilen(vermerk.id)).toEqual({});
+  });
+
   it("hält die erklärten Zeilen eines Vermerks wie den Vermerk selbst: im Audit-Log, nur anhängbar, nicht leerbar", async () => {
     await vermerken("ust", "ABC123456789");
     await zeilen.speichereErklaerteZeilen(actor, "ust", 2025, [{ field: "base19", amount: 70_000 }]);
