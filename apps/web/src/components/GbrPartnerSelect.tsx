@@ -4,11 +4,13 @@ import { Field } from "./Field.tsx";
 
 export function GbrPartnerSelect({
   partners,
+  ariaLabel,
   value,
   onChange,
   error,
 }: {
   partners: readonly { number: number; name: string }[];
+  ariaLabel?: string;
   value?: number;
   onChange?: (number: number | undefined) => void;
   error?: string;
@@ -28,6 +30,7 @@ export function GbrPartnerSelect({
       {(control) => (
         <select
           {...control}
+          aria-label={ariaLabel}
           name="partnerNumber"
           value={onChange ? (value ?? "") : undefined}
           required

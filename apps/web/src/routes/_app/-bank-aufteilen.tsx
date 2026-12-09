@@ -345,6 +345,7 @@ export function SplitForm({
           {gbrPartners && privatJeTeil(reassignmentDetail.privatKonto, row) && (
             <div style={{ gridColumn: "1 / -1" }}>
               <GbrPartnerSelect
+                ariaLabel={`Gesellschafter für Teil ${index + 1}`}
                 partners={gbrPartners}
                 value={row.partnerNumber}
                 onChange={(partnerNumber) => update(row.key, { partnerNumber })}
