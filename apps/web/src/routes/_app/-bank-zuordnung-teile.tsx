@@ -2,7 +2,7 @@ import { formatEuro } from "@haben/core";
 import { getRouteApi } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { vorschlagTitel } from "../../components/DirektVorschlag.ts";
-import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
+import { useGbrPartnerFeld } from "../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { BuchungLinks, VorgangLink, vorgangZumBeleg } from "../../components/Ledger.tsx";
 import { formatDate } from "../../lib/format.ts";
@@ -171,6 +171,7 @@ export function DirektVorschlagKarte({
 }) {
   const { kontenrahmen } = appRoute.useRouteContext();
   const counterpart = direct.counterpart;
+  const partner = useGbrPartnerFeld(partners);
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="section-label">Vorschlag ohne Rechnung</div>
@@ -188,12 +189,14 @@ export function DirektVorschlagKarte({
       {counterpart && (
         <>
           <form
+            ref={partner.form}
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              onTransit(counterpart, partners ? Number(new FormData(event.currentTarget).get("partnerNumber")) : undefined);
+              if (partner.check()) onTransit(counterpart, partner.partnerNumber);
             }}
           >
-            {partners && <GbrPartnerSelect partners={partners} />}
+            {partner.feld}
             <button type="submit" className="btn" disabled={busy}>
               Beide Seiten als Geldtransit buchen
             </button>

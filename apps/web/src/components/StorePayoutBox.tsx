@@ -1,8 +1,7 @@
-import { GbrPartnerSelect } from "./GbrPartnerSelect.tsx";
+import { useGbrPartnerFeld } from "./GbrPartnerSelect.tsx";
 import { formatEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { formatDate } from "../lib/format.ts";
 import type { getBankOverview } from "../server/functions/bank.ts";
 import { takeOverStorePayoutFn } from "../server/functions/stores.ts";
@@ -32,8 +31,7 @@ export function StorePayoutBox({
 }) {
   const takeOver = useServerFn(takeOverStorePayoutFn);
   const [auswahl, setAuswahl] = useState<Auswahl | null>(null);
-  const [partnerNumber, setPartnerNumber] = useState<number>();
-  const { form, check, error } = useSubmitCheck({ partner: partners && !partnerNumber ? "Wähle einen Gesellschafter." : null });
+  const partner = useGbrPartnerFeld(partners);
   const chosen = auswahlFuer(view.months, auswahl);
   const sum = view.months.filter((m) => chosen.has(m.id)).reduce((s, m) => s + m.amount, 0);
   const difference = amount - sum;
@@ -61,13 +59,13 @@ export function StorePayoutBox({
         Auszahlung von {view.label}
       </div>
       <form
-        ref={form}
+        ref={partner.form}
         noValidate
         className="match-card"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!check()) return;
-          run(() => takeOver({ data: { transactionId, monthIds: [...chosen], partnerNumber: partners ? partnerNumber : undefined } }));
+          if (!partner.check()) return;
+          run(() => takeOver({ data: { transactionId, monthIds: [...chosen], partnerNumber: partner.partnerNumber } }));
         }}
       >
         <p className="small muted" style={{ margin: 0 }}>
@@ -100,7 +98,7 @@ export function StorePayoutBox({
             </>
           )}
         </p>
-        {partners && <GbrPartnerSelect partners={partners} value={partnerNumber} onChange={setPartnerNumber} error={error("partner")} />}
+        {partner.feld}
         <div className="actions">
           <button type="submit" className="btn btn-sm btn-primary" disabled={busy || chosen.size === 0 || (view.store === "googleplay" && difference !== 0)}>
             Als Auszahlung buchen
