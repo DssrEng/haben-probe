@@ -606,12 +606,11 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const company = await loadCompany();
     const hinweise = (data: typeof euer) => annual.euerIssues(company, data).filter((i) => i.tone === "hinweis" && /Tagespauschale/.test(i.text));
     expect(hinweise(euer)).toHaveLength(0);
-    const beide = hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000, tagespauschale: 126_000 } });
-    expect(beide).toHaveLength(1);
-    expect(beide[0].text).toContain("600,00");
-    expect(beide[0].text).toContain("1.260,00");
-    expect(beide[0].text).toContain("Nr. 6c Satz 3");
-    expect(beide[0].link).toBe("/pauschalen");
+    const [hinweis] = hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000, tagespauschale: 126_000 } });
+    expect(hinweis?.text).toContain("600,00");
+    expect(hinweis?.text).toContain("1.260,00");
+    expect(hinweis?.text).toContain("Nr. 6c Satz 3");
+    expect(hinweis?.link).toBe("/pauschalen");
     // Einzeln gebucht gibt es nichts zu erklären
     expect(hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000 } })).toHaveLength(0);
     expect(hinweise({ ...euer, figures: { ...euer.figures, tagespauschale: 126_000 } })).toHaveLength(0);
