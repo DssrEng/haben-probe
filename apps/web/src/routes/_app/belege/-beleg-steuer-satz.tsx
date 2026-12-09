@@ -1,4 +1,4 @@
-import { steuerSatzHinweise, type BasisPoints, type Cents } from "@haben/core";
+import { steuerSatzHinweise, type SatzsteuerZeile } from "@haben/core";
 import { Icon } from "../../../components/Icon.tsx";
 
 /*
@@ -12,7 +12,10 @@ import { Icon } from "../../../components/Icon.tsx";
  */
 
 /** Die Hinweise aus den Satzzeilen des Eingabestands; an einem gebuchten Beleg keiner */
-export function steuerHinweiseAmBeleg(f: { parsed: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[] }, locked: boolean): string[] {
+export function steuerHinweiseAmBeleg(
+  f: { parsed: readonly SatzsteuerZeile[] },
+  locked: boolean,
+): string[] {
   return locked ? [] : steuerSatzHinweise(f.parsed);
 }
 

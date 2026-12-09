@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { steuerSatzHinweise, steuerWeichtVomSatzAb } from "./steuer-satz.ts";
+import { steuerSatzHinweise, steuerWeichtVomSatzAb, toleranzFuer } from "./steuer-satz.ts";
 
 /** formatTaxRate trennt Zahl und Zeichen mit einem geschützten Leerzeichen; fuer den Vergleich hier normalisieren */
 const ohneNbsp = (text: string) => text.replace(/\u00a0/g, " ");
@@ -111,5 +111,30 @@ describe("Steuer je Satzzeile gegen Netto × Satz (#2790)", () => {
     expect(hinweise).toHaveLength(2);
     expect(ohneNbsp(hinweise[0] ?? "")).toContain("19 %");
     expect(ohneNbsp(hinweise[1] ?? "")).toContain("7 %");
+  });
+
+  it("rechnet Haben die Steuer selbst, gibt es nichts zu vergleichen", () => {
+    // Acht Positionen zu 0,52 € brutto bei 19 %: 3,52 € netto, 0,64 € Steuer, Netto × Satz sind 0,67 €. Ohne Belegwert
+    // vergliche die Prüfung Haben mit Haben und meldete die eigene Rundung.
+    expect(steuerWeichtVomSatzAb([{ taxRate: 1900, net: 352, tax: 64, anzahl: 8, ausBeleg: false }])).toEqual([]);
+    expect(steuerSatzHinweise([{ taxRate: 1900, net: 352, tax: 64, anzahl: 8, ausBeleg: false }])).toEqual([]);
+  });
+
+  it("bei belegter Steuer wächst die Toleranz mit der Zahl der Positionen", () => {
+    const zeile = { taxRate: 1900, net: 352, tax: 64, ausBeleg: true };
+    // Drei Cent Abweichung: bei acht Positionen Rundung der Kasse, bei einer ein Befund
+    expect(steuerWeichtVomSatzAb([{ ...zeile, anzahl: 8 }])).toEqual([]);
+    expect(steuerWeichtVomSatzAb([{ ...zeile, anzahl: 1 }])).toHaveLength(1);
+    // Zehn Zeilen zu 0,99 € brutto bei 7 %: 9,25 € netto, die Kasse weist 0,60 € Steuer aus, gerechnet sind 0,65 €
+    expect(steuerWeichtVomSatzAb([{ taxRate: 700, net: 925, tax: 60, anzahl: 10, ausBeleg: true }])).toEqual([]);
+    // Fünfzehn Cent daneben ist keine Rundung mehr
+    expect(steuerWeichtVomSatzAb([{ taxRate: 700, net: 925, tax: 50, anzahl: 10, ausBeleg: true }])).toHaveLength(1);
+  });
+
+  it("die Toleranz bleibt bei einer Position bei einem Cent", () => {
+    expect(toleranzFuer(1)).toBe(1);
+    expect(toleranzFuer(2)).toBe(2);
+    expect(toleranzFuer(8)).toBe(5);
+    expect(toleranzFuer(10)).toBe(6);
   });
 });

@@ -80,7 +80,7 @@ function beleg(betrag: { amounts: Detail["amounts"]; positionen: Detail["positio
  * Eingabestand wie useDocumentRows ihn baut: Positionen aus dem Beleg, die Steuer je Satz laut Beleg, wo sie von der
  * gerechneten abweicht (abweichendeSteuer), dazu die Beträge je Satz aus den Positionen.
  */
-function stand(betrag: Detail, gesamt: string) {
+function stand(betrag: Detail, gesamt: string, gehalten: Set<number> = new Set()) {
   const positionen = positionenAusDetail(betrag.positionen, betrag.amounts, false, "netto");
   const steuerLautBeleg = Object.fromEntries(
     abweichendeSteuer(betrag.positionen, betrag.amounts, false, true).map((a) => [a.taxRate, (a.tax / 100).toFixed(2).replace(".", ",")]),
@@ -88,6 +88,7 @@ function stand(betrag: Detail, gesamt: string) {
   const rows = {
     positionen,
     steuerLautBeleg,
+    steuerGehalten: { current: gehalten },
     zusatzSaetze: [],
     verworfeneSaetze: [],
     vorsteuerAnteile: {},
@@ -116,6 +117,14 @@ describe("Hinweis am Beleg: Steuer gegen Netto × Satz (#2790)", () => {
     expect(hinweise[0]).toContain("35,84");
     // Die Summe stimmt bei Fall 2: der Rest zum Gesamt laut Beleg ist 0
     expect(figures.rest).toBe(0);
+  });
+
+  it("eine von Haben festgehaltene Steuer gilt nicht als belegt", () => {
+    // Beim Basiswechsel legt Haben die eigene Steuer in steuerLautBeleg ab; der Satz steht dann in steuerGehalten. Sie ist
+    // gerechnet, nicht ausgewiesen, und darf keinen Hinweis auslösen.
+    const { rows, hinweise } = stand(beleg(fall2, "-178,85"), "-178,85", new Set([1900]));
+    expect(rows.steuerLautBeleg).toEqual({ 1900: "9,76" });
+    expect(hinweise).toEqual([]);
   });
 
   it("Fall 3 bleibt in der Zeile still, der Rest zum Gesamt laut Beleg meldet 45,60 €", () => {

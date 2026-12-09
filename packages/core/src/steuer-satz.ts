@@ -16,11 +16,27 @@ import { formatTaxRate } from "./tax-rate.ts";
 /** Toleranz je Zeile: die Rundung auf den Cent, mehr nicht */
 export const STEUER_TOLERANZ: Cents = 1;
 
+/**
+ * Toleranz je Satzzeile bei einer Steuer, die im Beleg steht. Eine Kasse rundet je Position, die Abweichung wächst also mit
+ * der Zahl der Positionen: höchstens ein halber Cent je Position plus die letzte Rundung. Eine Zeile mit einer Position
+ * bleibt bei einem Cent, darunter geht es nicht.
+ */
+export function toleranzFuer(anzahl: number): Cents {
+  return Math.max(STEUER_TOLERANZ, Math.ceil((anzahl + 1) / 2));
+}
+
 /** Eine Betragszeile des Belegs, wie sie die Prüfung liest */
 export interface SatzsteuerZeile {
   taxRate: BasisPoints;
   net: Cents;
   tax: Cents;
+  /**
+   * Steht die Steuer als Betrag im Beleg? Nur dann lässt sie sich mit Netto × Satz vergleichen. Fehlt das Feld, gilt die
+   * Zeile als belegt, damit Aufrufer ohne diese Angabe unverändert prüfen.
+   */
+  ausBeleg?: boolean;
+  /** Zahl der Positionen dieses Satzes; ohne Angabe eine */
+  anzahl?: number;
 }
 
 /** Eine Zeile, deren ausgewiesene Steuer nicht zu Netto × Satz passt */
@@ -35,8 +51,11 @@ export interface SteuerAbweichung extends SatzsteuerZeile {
  */
 export function steuerWeichtVomSatzAb(zeilen: readonly SatzsteuerZeile[]): SteuerAbweichung[] {
   return zeilen.flatMap((zeile) => {
+    // Rechnet Haben die Steuer selbst aus dem Brutto, vergliche die Prüfung Haben mit Haben und fände nur die eigene
+    // Rundung; dort gibt es nichts zu melden.
+    if (zeile.ausBeleg === false) return [];
     const erwartet = taxOf(zeile.net, zeile.taxRate);
-    return Math.abs(zeile.tax - erwartet) > STEUER_TOLERANZ ? [{ ...zeile, erwartet }] : [];
+    return Math.abs(zeile.tax - erwartet) > toleranzFuer(zeile.anzahl ?? 1) ? [{ ...zeile, erwartet }] : [];
   });
 }
 
