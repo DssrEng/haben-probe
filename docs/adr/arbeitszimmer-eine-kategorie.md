@@ -40,7 +40,8 @@ Eine Kategorie „Häusliches Arbeitszimmer (abziehbarer Anteil)" auf SKR03 4288
 ## Folgen
 
 - Die Kategorie bringt das sächliche Konto mit; ein eigenes Konto je Kategorie (`eigenesKonto`, #270) ist für sie nicht nötig und wird ausgeschlossen.
-- Die Buchung ohne Beleg (`direkt`) wird ausgeschlossen, weil der Arbeitszimmer-Anteil aus einem Beleg über den Gesamtbetrag entsteht. Die Jahrespauschale ist die benannte Ausnahme: Sie kommt über einen eigenen Buchungsweg mit der Herkunft `pauschaleArbeitszimmer` und ist keine Belegbuchung.
-- Zwei Wege führen in `E6003101`, und beide müssen in `euerZuordnung` stehen: die Kategorie der Position (Herkunft `beleg` oder `sonst`, über `journal-euer.ts:141-144`) und die Jahrespauschale (Herkunft `pauschaleArbeitszimmer`, eigene Verzweigung vor der Pauschalen-Erkennung). `journal-euer.ts:84-88` sagt heute „das Arbeitszimmer nur für eine Pauschale, andere Buchungen dort zählen nach dem Konto"; das gilt danach nicht mehr.
-- Eine Buchung auf 4288 mit der Herkunft `pauschale` bleibt der Tagespauschale vorbehalten. Sie wird beim Auswerten zu 4287 umgebogen und landet in `E6006405`. Deshalb bekommt die Jahrespauschale eine eigene Herkunft und nicht `pauschale`.
-- Die Entscheidung gilt für jede künftige Kategorie: Der Steuersatz hängt an der Buchung, nicht am Konto.
+- Die Buchung ohne Beleg (`direkt`) wird ausgeschlossen, weil der Arbeitszimmer-Anteil aus einem Beleg über den Gesamtbetrag entsteht. Die Jahrespauschale ist die benannte Ausnahme: Sie läuft als fünfte `PauschaleArt` mit dem Konto der Kategorie (4288/6348) und der Herkunft `pauschaleArbeitszimmer`.
+- In der EÜR braucht es dafür keine eigene Verzweigung. 4288 ist das Konto der Kategorie, die Schleife in `journal-euer.ts:141-144` liefert `ausgabe:arbeitszimmer`, und `EUER_CATEGORY_FIELDS` bildet das auf die Figur `arbeitszimmer` und damit auf `E6003101` ab. Das gilt für Belegbuchungen und für die Pauschale gleich.
+- Eine Buchung auf 4288 mit der Herkunft `pauschale` bleibt der Tagespauschale vorbehalten. Sie wird beim Auswerten zu 4287 umgebogen und landet in `E6006405`. Deshalb trägt die neue Art die eigene Herkunft, im Journal und im Storno.
+- Der Steuersatz hängt an der Buchung, nicht am Konto. Die Zeile `E6003101` summiert satzunabhängig, die Vorsteuer wird je Buchung geführt.
+- Der Ausschluss nach § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 gilt jahresweit und für jedes Jahr. Sind Tagespauschale und Arbeitszimmer im selben Jahr gebucht, fällt die Tagespauschale aus der Summe, und die Jahresauswertung nennt beide Beträge.

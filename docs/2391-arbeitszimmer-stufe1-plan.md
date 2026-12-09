@@ -5,11 +5,11 @@ description: Stufe 1 aus #2391: das Arbeitszimmer als Ausgabekategorie, die Jahr
 
 ## Ausgangslage, im Code geprüft
 
-Drei Befunde, alle gegen `origin/main` (`4f5a28e98`, ein Commit nach `v0.18.0` = `1afb85292`):
+Drei Befunde, alle gegen `origin/main` (`4f5a28e98`, ein Commit nach `v0.18.0` = `3d3f0c376`):
 
 1. **Es gibt keine Kategorie für das häusliche Arbeitszimmer.** `kontenplan.ts:235` führt Raumkosten nur unter `miete` („Miete für Geschäftsräume", SKR03 4210, SKR04 6310). Wer den Arbeitszimmer-Anteil bucht, landet dort oder unter „Sonstiger Aufwand"; in beiden Fällen stimmt die Zuordnung in der Auswertung nicht.
-2. **Das Konto gibt es, es ist aber historisch von der Tagespauschale belegt.** `kontenaenderungen.ts:44-52` führt für den Zweck „Homeoffice-Tagespauschale" `SKR03 { heute: "4287", frueher: { konto: "4288", name: "Aufwendungen für ein häusliches Arbeitszimmer (abziehbarer Anteil)" } }` und `SKR04 { heute: "6347", frueher: { konto: "6348" } }`, jeweils mit `bisJahr: 2024` und `nurHerkunft: "pauschale"`. 4288 ist also das Konto des häuslichen Arbeitszimmers, auf das bis 2024 die Tagespauschale gebucht wurde; seit 2025 steht die Tagespauschale auf 4287 (`pauschalen.ts:104-107`). Andere Buchungen auf 4288 bleiben Arbeitszimmer, das sagt `pauschalen.ts:123-129` ausdrücklich.
-3. **Die EÜR-Zeile ist ab 2024 tot.** `euer-erklaerung.ts:165-170` schreibt für `year >= 2024` die Tagespauschale nach `Tagespauschale_1` / `E6006405`; `E6003101` (Arbeitszimmer, abziehbar) bekommt für 2024 und später keinen Wert, und für Jahre davor den der Tagespauschale. Deshalb muss der Arbeitszimmer-Betrag heute von Hand in Mein ELSTER nachgetragen werden.
+2. **Das Konto gibt es, es ist aber historisch von der Tagespauschale belegt.** `kontenaenderungen.ts:47-54` führt für den Zweck „Homeoffice-Tagespauschale" `SKR03 { heute: "4287", frueher: { konto: "4288", name: "Aufwendungen für ein häusliches Arbeitszimmer (abziehbarer Anteil)" } }` und `SKR04 { heute: "6347", frueher: { konto: "6348" } }`, jeweils mit `bisJahr: 2024` und `nurHerkunft: "pauschale"`. 4288 ist also das Konto des häuslichen Arbeitszimmers, auf das bis 2024 die Tagespauschale gebucht wurde; seit 2025 steht die Tagespauschale auf 4287 (`pauschalen.ts:104-107`). Andere Buchungen auf 4288 bleiben Arbeitszimmer, das sagt `pauschalen.ts:123-129` ausdrücklich.
+3. **Die EÜR-Zeile ist ab 2024 tot.** `euer-erklaerung.ts:165-170` schreibt für `year >= 2024` die Tagespauschale nach `Tagespauschale_1` / `E6006405`; `E6003101` (Arbeitszimmer, abziehbar) bekommt für 2024 und später keinen Wert. Deshalb muss der Arbeitszimmer-Betrag heute von Hand in Mein ELSTER nachgetragen werden.
 
 Was es nicht gibt: keine Erfassung tatsächlicher Arbeitszimmerkosten in der Anlage N, entgegen dem Issue-Text. `packages/core/src/arbeitnehmer.ts` existiert nicht. Die Tagespauschale steckt in `packages/core/src/pauschalen.ts:38` (`homeofficeSatz`, pro Tag und Höchstzahl Tage).
 
@@ -19,9 +19,9 @@ Stufe 1, wie am 7. Dezember zugesagt und von firsttris bestätigt:
 
 - Eine Kategorie „Häusliches Arbeitszimmer (abziehbarer Anteil)" auf SKR03 4288 und SKR04 6348.
 - Die Jahrespauschale 1.260 € nach § 4 Abs. 5 Satz 1 Nr. 6b EStG, um 105 € je vollem Kalendermonat gekürzt, in dem die Voraussetzungen des Satzes 2 (Mittelpunkt der gesamten betrieblichen Tätigkeit) nicht vorliegen, nie negativ.
-- Ein eigener Buchungsweg für diese Pauschale mit einer eigenen Herkunft, damit sie nicht als Tagespauschale gelesen wird.
+- Die Jahrespauschale als fünfte `PauschaleArt`, mit eigener Herkunft für die Buchung.
 - Übernahme der gebuchten Kosten und der Pauschale nach `E6003101`, für 2023 und später.
-- Hinweis in der Jahresauswertung, wenn im selben Jahr Tagespauschale und Arbeitszimmer gebucht sind.
+- Hinweis in der Jahresauswertung, wenn im selben Jahr Tagespauschale und Arbeitszimmer gebucht sind, und Herausnahme des ausgeschlossenen Betrags aus der Summe.
 
 Nicht in Stufe 1: Rechner für Flächen- und Nutzungsanteil, Aufstellung als PDF, Gebäude-AfA bei Eigentum, gemeinsame Erfassung mit der Anlage N. Das bleibt Stufe 2, wie firsttris am 2. Dezember zugesagt hat.
 
@@ -35,98 +35,100 @@ Nicht in Stufe 1: Rechner für Flächen- und Nutzungsanteil, Aufstellung als PDF
 arbeitszimmer: { label: "Häusliches Arbeitszimmer (abziehbarer Anteil)", SKR03: "4288", SKR04: "6348", nicht: ["direkt", "eigenesKonto"] }
 ```
 
-`direkt` ausgeschlossen, weil der Anteil aus einem Beleg über den Gesamtbetrag entsteht. Die Jahrespauschale ist die Ausnahme: Sie kommt über den eigenen Buchungsweg aus Baustein 2 und nicht über die Regel für Belege. `eigenesKonto` ausgeschlossen, weil 4288 und 6348 die einzigen DATEV-Konten für diesen Zweck sind und ein eigenes Konto die gebuchten Beträge aus der Auswertung der Kategorie herausnehmen würde; ein Konto, das die Kategorie nicht kennt, findet `euerZuordnung` nicht. Begründung in `docs/adr/arbeitszimmer-eine-kategorie.md`.
+`direkt` ausgeschlossen, weil der Anteil aus einem Beleg über den Gesamtbetrag entsteht. Die Jahrespauschale ist die Ausnahme: Sie kommt über die fünfte `PauschaleArt` aus Baustein 2 und nicht über die Regel für Belege. `eigenesKonto` ausgeschlossen, weil 4288 und 6348 die einzigen DATEV-Konten für diesen Zweck sind und ein eigenes Konto die gebuchten Beträge aus der Auswertung der Kategorie herausnehmen würde; ein Konto, das die Kategorie nicht kennt, findet `euerZuordnung` nicht. Begründung in `docs/adr/arbeitszimmer-eine-kategorie.md`.
 
-Der Kontenrahmen-Wechsel ist gedeckt: `kontenrahmen-wechsel.test.ts:44-50` läuft über alle `EXPENSE_CATEGORY_KEYS` in beide Richtungen, die neue Kategorie wird also automatisch mitgeprüft. 4288/6348 steht zusätzlich in der Pauschalen-Probe (`:57`). Ein eigener Regressionstest für den Wechsel schadet nicht, ist aber keine Lücke.
+Der Kontenrahmen-Wechsel ist gedeckt: `kontenrahmen-wechsel.test.ts:45-51` läuft über alle `EXPENSE_CATEGORY_KEYS` in beide Richtungen. 4288/6348 steht zusätzlich in der Pauschalen-Probe (`:57`).
 
-Derselbe Schritt braucht den Eintrag in `EUER_CATEGORY_FIELDS` (`annual.ts:233-274`). Der Typ ist `Record<Aufwandskategorie, EuerFigureKey>`; ohne `arbeitszimmer: "arbeitszimmer"` übersetzt der Zwischenstand nicht. Das gehört hierher und nicht in Baustein 5, sonst ist jeder Commit dazwischen rot.
+Derselbe Schritt braucht den Eintrag in `EUER_CATEGORY_FIELDS` (`annual.ts:233-274`). Der Typ ist `Record<Aufwandskategorie, EuerFigureKey>`; ohne `arbeitszimmer: "arbeitszimmer"` übersetzt der Zwischenstand nicht. Das gehört hierher und nicht in Baustein 5.
 
-### 2. Eigener Buchungsweg mit eigener Herkunft
+### 2. Die Jahrespauschale als fünfte `PauschaleArt`
 
-Der Punkt, an dem ein Entwurf falsch gebaut hätte: Eine Buchung auf 4288 mit der Herkunft `pauschale` wird in der Auswertung zu 4287 umgebogen (`heutigesKonto`, `kontenaenderungen.ts:124-126`), und 4287 ist `homeoffice` (`pauschalen.ts:104-107`). Über `pauschaleArtDesKontos` landet sie damit in `pauschale:homeoffice` und über `PAUSCHALE_FIELDS` in `E6006405` statt in `E6003101`.
+Entschieden am 9. Dezember nach einer eigenen Prüfung. Die fünfte Art ist der einzige Weg, der Storno, Liste, Audit und Abgleich ohne Neubau bekommt, und sie kostet entgegen der ersten Annahme **keine Migration**: `pauschalen.art` ist `text("art", { enum: [...] })` (`schema.ts:1066`), also ein TS-Enum auf einer `text`-Spalte; `0041_pauschalen.sql` legt sie ohne CHECK an, der Snapshot `0414_snapshot.json` führt sie ohne Enum-Liste. Dasselbe gilt für `journal_entries.source_type` (`schema.ts:2455`). Kein Schema-Diff, keine Migrationsnummer.
 
-Entschieden am 9. Dezember: Die Jahrespauschale bekommt einen eigenen Buchungsweg, keine fünfte `PauschaleArt`. Die vier bestehenden Pauschalen haben feste Konto-Paare in `PAUSCHALE_KONTEN` (`pauschalen.ts:104`), und die Jahrespauschale gehört auf das Konto der Kategorie, nicht auf ein Pauschalenkonto. Eine fünfte Art zöge `PAUSCHALE_LABEL`, `PAUSCHALE_KONTEN`, `PAUSCHALE_FIELDS`, `pauschaleInputSchema` (`pauschalen.ts:41`), `prepare`, `postEntry`, `listPauschalen` und die Oberfläche mit, ohne dass eines davon anders wäre als bei den vier.
+Der Gegensatz dazu, und der Grund für die eigene Herkunft: Eine Buchung auf 4288 mit der Herkunft `pauschale` wird beim Auswerten zu 4287 umgebogen (`heutigesKonto`, `kontenaenderungen.ts:124-126`, `gilt()` prüft `nurHerkunft: "pauschale"`), und 4287 ist `homeoffice`. Über `pauschaleArtDesKontos` landet sie in `pauschale:homeoffice` und über `PAUSCHALE_FIELDS` in `E6006405` statt in `E6003101`.
 
 Änderungen:
 
-- `EuerHerkunft` (`journal-euer.ts:68`) bekommt `"pauschaleArbeitszimmer"`.
-- `sourceType` in `schema.ts:2455` bekommt denselben Wert. Das ist ein TS-Enum auf einer `text`-Spalte, keine Datenbank-Constraint, also keine Migration.
-- `herkunftVon` (`auswertungen/euer-journal-wirkung.ts:39-45`) bildet `sourceType` auf `EuerHerkunft` ab und muss den neuen Wert liefern. Ohne die Zeile käme die Buchung als `sonst` an und die Verzweigung in `euerZuordnung` wäre toter Code.
-- `euerZuordnung` (`journal-euer.ts:79-95`) gibt für das Konto der Kategorie mit dieser Herkunft `arbeitszimmer` zurück, geprüft vor der Pauschalen-Erkennung.
-- `pauschalen.ts`: `postEntry` (`:196-209`) setzt heute fest `sourceType: "pauschale"`. Der neue Weg bekommt eine eigene Funktion neben `postEntry`, mit `sourceType: "pauschaleArbeitszimmer"`, dem Konto der Kategorie (`EXPENSE_CATEGORIES.arbeitszimmer[kontenrahmen]`) und dem Gegenkonto Privateinlage. `pauschaleInputSchema` bleibt unverändert; die Jahrespauschale ist eine eigene Eingabe mit Monatszahl.
-- `gilt()` in `kontenaenderungen.ts` prüft `nurHerkunft: "pauschale"`. Die neue Herkunft wird deshalb nicht umgebogen, 4288 bleibt 4288.
+- `PauschaleArt` (`pauschalen.ts:15`) bekommt `arbeitszimmer`.
+- `PAUSCHALE_LABEL` (`:17`), `PAUSCHALE_KONTEN` (`:104`, `SKR03: 4288`, `SKR04: 6348`), `PAUSCHALE_FIELDS` (`annual.ts:280`, `arbeitszimmer: "arbeitszimmer"`), `BESCHREIBUNG_LABEL` (`-pauschalen-liste.tsx:27`). Die Einträge sind Pflicht, weil die Typen `Record<PauschaleArt, …>` sind; sie zählen die Arbeit auf, statt dass man sie erinnern muss.
+- `pauschaleInputSchema` (`pauschalen.ts:41`) bekommt einen fünften Zweig: `art: "arbeitszimmer"`, `jahr`, `monate` (1 bis 12), `description`. Ohne Tage und ohne Monat, weil die Pauschale einmal im Jahr gebucht wird.
+- `prepare` (`:122-129`) prüft: nur Einzelunternehmen (über `pauschalenBuecher`, `:189-193`), nur einmal je Jahr (die zweite Buchung ist der realistische Fehler, den eine Liste sehen muss), Monate 1 bis 12.
+- `postEntry` (`:196-209`) setzt die Herkunft je Art: `pauschaleArbeitszimmer` für `arbeitszimmer`, weiter `pauschale` für die vier bestehenden. Das Konto kommt aus `PAUSCHALE_KONTEN`; für `arbeitszimmer` ist das 4288/6348.
+- `postReversal` (`:214-239`, Zeile 230) setzt heute fest `sourceType: "pauschale"`. Es muss die Herkunft der aufgehobenen Buchung übernehmen, sonst trägt die Gegenbuchung `pauschale`, wird zu 4287 umgebogen und mindert in `E6006405` die Tagespauschale, während der Ursprung in `E6003101` stehen bleibt.
+- `listPauschalen` (`:291-299`) summiert je Art; die neue Art erscheint dort ohne Änderung, sobald der Typ sie kennt.
+- Die Oberfläche: `ARTEN` und die Summenzeile (`pauschalen.tsx:26`, `:41`) kennen die Art.
+- `EuerHerkunft` (`journal-euer.ts:68`) bekommt `"pauschaleArbeitszimmer"`, `sourceType` (`schema.ts:2455`) denselben Wert, und `herkunftVon` (`auswertungen/euer-journal-wirkung.ts:39-45`) bildet ihn ab. Ohne die letzte Zeile käme die Buchung als `sonst` an.
+- Die Journal-Anzeige: `JOURNAL_SOURCE` (`Ledger.tsx:35-54`, `JournalSource = keyof`) und `SOURCE_LABELS` (`export-bookings.ts:18`, `Record<JournalSource, string>`) brauchen den Wert, sonst bricht `tsc`. Dazu die Linkzweige `-journal-tabelle.tsx:26` und `$konto.tsx:65`: `"pauschale"` verlinkt auf `/pauschalen`, der neue Wert fällt sonst auf `/bank` und zeigt auf einen Bankumsatz, den es nicht gibt.
 
-Damit sind Arbeitszimmer-Pauschale und Tagespauschale auf zwei Konten und zwei Zeilen getrennt, obwohl beide dasselbe Thema haben.
+Was in `euerZuordnung` **nicht** passiert: keine eigene Verzweigung. `EuerZuordnung` ist `EuerLineKey | "ustZahlung" | "nichtAbziehbar"` (`journal-euer.ts:61`), und `EuerLineKey` kennt `ausgabe:${ExpenseCategory}` und `pauschale:${PauschaleArt}`, aber kein nacktes `arbeitszimmer`. Die richtige Zeile kommt über die Schleife `journal-euer.ts:141-144`: 4288 ist das Konto der Kategorie `arbeitszimmer`, also `ausgabe:arbeitszimmer`, und `annual.ts:294-297` bildet das über `EUER_CATEGORY_FIELDS` auf die Figur `arbeitszimmer` ab. Das gilt unabhängig von der Herkunft. Eine eigene Verzweigung wäre toter Code.
 
 ### 3. Umbiegung 4288: Richtung festhalten
 
-Die Umbiegung bleibt, wie sie ist: `bisJahr: 2024`, `nurHerkunft: "pauschale"`. Beide Richtungen gehören in einen Test, und die erste ist die, die ein Entwurf falsch hatte:
+Die Umbiegung bleibt, wie sie ist: `bisJahr: 2024`, `nurHerkunft: "pauschale"`. Beide Richtungen gehören in einen Test:
 
-- `kontoImBuchungsjahr(kr, 4287, 2024, "pauschale")` = 4288. Eine neue Tagespauschale für 2024 und früher gehört auf 4288, nicht auf 4287. Das ist grün in `kontenaenderungen.test.ts:31-35`.
+- `kontoImBuchungsjahr(kr, 4287, 2024, "pauschale")` = 4288. Eine neue Tagespauschale für 2024 und früher gehört auf 4288, nicht auf 4287 (`kontenaenderungen.test.ts:31-35`).
 - `heutigesKonto(kr, 4288, "pauschale")` = 4287. Eine 4288-Pauschale wird in der Auswertung als 4287 gelesen.
-- `heutigesKonto(kr, 4288, "beleg")` = 4288 und `heutigesKonto(kr, 4287, "beleg")` = 4287. Belegbuchungen bleiben, wo sie sind (`kontenaenderungen.test.ts:135-136`).
+- `heutigesKonto(kr, 4288, "beleg")` = 4288 und `heutigesKonto(kr, 4288, "pauschaleArbeitszimmer")` = 4288 (`kontenaenderungen.test.ts:135-136`).
 
 ### 4. EÜR-Zuordnung von 4288 und 6348
 
-`journal-euer.ts:84-88` sagt heute: „das Arbeitszimmer nur für eine Pauschale (#2015), andere Buchungen dort zählen nach dem Konto". Mit der neuen Kategorie braucht es beide Wege:
+Heute liefert `euerZuordnung` für 4288 `null`, und `journal-euer.ts:212-213` überspringt die Zeile mit `continue`. Eine Buchung auf 4288 fehlt damit ganz in der EÜR; sie fällt nicht in `uebrige`. Der Rotbeweis in Baustein 1: eine Buchung auf 4288 mit Herkunft `beleg` vor der Änderung nicht in der EÜR, danach als `ausgabe:arbeitszimmer` in `E6003101`.
 
-- Herkunft `pauschaleArbeitszimmer` auf 4288/6348 ergibt `arbeitszimmer` (Baustein 2).
-- Herkunft `beleg` oder `sonst` auf 4288/6348 ergibt ebenfalls `arbeitszimmer`, über die Kategorie-Zuordnung und nicht über das Konto.
+`journal-euer.test.ts:281` prüft heute `euerZuordnung(kr, 4288) === null`. Der Test wird mit der neuen Kategorie rot, und das ist richtig so; der Plan nennt es hier, damit die Änderung nicht nach abgeschwächter Zusicherung aussieht.
 
-Rotbeweis: eine Buchung auf 4288 mit Herkunft `beleg` vor der Änderung falsch zugeordnet. Der heutige Zustand ist, dass `euerZuordnung` für 4288 `null` liefert und `journal-euer.ts:212-213` die Zeile mit `continue` überspringt. Die Buchung fehlt also ganz in der EÜR; sie fällt nicht in `uebrige`. Der Test muss diese Erwartung festhalten, sonst schreibt er einen falschen Zustand fest.
+`journal-euer.test.ts:264` läuft über `it.each(Object.keys(PAUSCHALE_KONTEN))` und bucht je Art auf deren Konto mit Herkunft `pauschale`, erwartet `pauschale:<art>`. Für `arbeitszimmer` auf 4288 gilt das nicht mehr: 4288 mit Herkunft `pauschale` ist homeoffice. Die Parameterisierung nimmt die neue Art aus, und ein eigener Fall prüft `4288 + pauschaleArbeitszimmer` auf `ausgabe:arbeitszimmer`. Das ist die Korrektur einer Annahme, die für die fünfte Art nicht mehr gilt, keine Abschwächung.
 
 ### 5. EÜR-Übernahme: die ganze Kette
 
 Die Zeile im XML reicht nicht. Ohne die folgenden Stellen bleibt der Betrag aus der Summe und aus dem Gewinn:
 
 1. `EuerFigures` (`euer-felder.ts`) bekommt `arbeitszimmer`.
-2. `EUER_AUSGABEN` (`euer-felder.ts:92-127`) bekommt `arbeitszimmer`, **vor** `tagespauschale`. Ohne den Eintrag summiert `euerTotals` (`euer-erklaerung.ts:38-42`) den Betrag nicht, `E6005301` und der Gewinn `E6007002` bleiben zu niedrig, obwohl der XML-Node geschrieben wird. Die Position ist tragend: `zeilenwerte.test.ts:32` prüft `indexOf("arbeitszimmer") === indexOf("tagespauschale") - 1`. Ans Ende gehängt fällt der Test.
-3. `EUER_FIELDS` (`euer-felder.ts:134-228`) bekommt die Zeile, sonst fehlt sie in der Vorschau.
-4. `EUER_CATEGORY_FIELDS` (`annual.ts:233-274`) bekommt `arbeitszimmer: "arbeitszimmer"`. Steht schon in Baustein 1, weil der Zwischenstand sonst nicht übersetzt.
-5. `zeilenwerte.ts:110-113` führt heute eine manuelle Zeile `arbeitszimmer`. Sie existiert nur, weil Haben `E6003101` bisher nicht übermittelt. Mit `EUER_AUSGABEN` entsteht ein zweiter Eintrag mit demselben Feld, und `zeilenwerte.test.ts:32` prüft nur `indexOf` und merkt es nicht. Die manuelle Zeile fällt weg, und ein neuer Test prüft, dass jedes Feld genau einmal vorkommt. Die bestehende Reihenfolgeprüfung bleibt erhalten.
+2. `EUER_AUSGABEN` (`euer-felder.ts:92-127`) bekommt `arbeitszimmer`, **vor** `tagespauschale`. Ohne den Eintrag summiert `euerTotals` (`euer-erklaerung.ts:38-42`) den Betrag nicht, `E6005301` und `E6007002` bleiben zu niedrig. Die Position ist tragend: `zeilenwerte.test.ts:32` prüft `indexOf("arbeitszimmer") === indexOf("tagespauschale") - 1`.
+3. `EUER_FIELDS` (`euer-felder.ts:134-228`) bekommt die Zeile mit dem Kz `E6003101` und dem Label „Aufwendungen für ein häusliches Arbeitszimmer (abziehbar)". `zeilenwerte.test.ts:31` erwartet diesen Text.
+4. `EUER_CATEGORY_FIELDS` (`annual.ts:233-274`), steht schon in Baustein 1.
+5. `zeilenwerte.ts:110-113` führt heute eine manuelle Zeile `arbeitszimmer`, eingefügt in `:122` (flatMap vor `tagespauschale`). Sie existiert nur, weil Haben `E6003101` bisher nicht übermittelt. Konstante **und** Einfügung fallen weg, sonst steht das Feld doppelt. Ein neuer Test prüft, dass jedes Feld genau einmal vorkommt; die bestehende Reihenfolgeprüfung bleibt.
 
 In `euer-erklaerung.ts`:
+- Zweig `year >= 2024`: `E6003101` bekommt `f.arbeitszimmer`, `E6006405` bleibt aus `f.tagespauschale`.
+- Zweig `year < 2024` (`:165-170`): heute `sumNode("Arbeitszimmer", "E6003101", f.tagespauschale)`. Neu `f.arbeitszimmer`, wenn gesetzt, sonst weiter `f.tagespauschale`. Keine Addition, weil Nr. 6b Satz 3 („Anstelle der Aufwendungen") sie ausschließt.
 
-- Zweig `year >= 2024`: `E6003101` bekommt `f.arbeitszimmer`. `E6006405` bleibt aus `f.tagespauschale` und unverändert.
-- Zweig `year < 2024` (`:165-170`): heute `sumNode("Arbeitszimmer", "E6003101", f.tagespauschale)`. Neu: `f.arbeitszimmer`, wenn es gesetzt ist, sonst weiter `f.tagespauschale`. Keine Addition der beiden, weil Nr. 6b Satz 3 („Anstelle der Aufwendungen") sie ausschließt. So bleibt eine bestehende Erklärung von 2023 unverändert, solange niemand Arbeitszimmerkosten bucht, und wer sie bucht, bekommt sie in `E6003101`.
+### 6. Jahrespauschale rechnen
 
-### 6. Jahrespauschale rechnen, netto prüfen
-
-Neue Rechnung in `pauschalen.ts`, analog zur Tagespauschale:
+Neue Funktion in `pauschalen.ts`, analog zur Tagespauschale:
 
 ```
 jahrespauschaleArbeitszimmer(monate: number): Cents
 ```
 
-1.260 € für zwölf Monate, 105 € Abzug je vollem Monat ohne die Voraussetzungen, nie negativ, negative Eingabe ergibt 0. Die Funktion trägt kein Jahr; die Jahresgrenze setzt der Buchungsweg (Baustein 2) und die Auswertung (Baustein 5).
+1.260 € für zwölf Monate, 105 € Abzug je vollem Monat ohne die Voraussetzungen, nie negativ, negative Eingabe ergibt 0, mehr als zwölf Monate ebenfalls 0 Abzug.
 
-Die Monatszahl wird erfasst, nicht abgeleitet: Feld „Monate als Mittelpunkt" neben dem Betrag, vorbelegt mit den Monaten der betrieblichen Tätigkeit aus Gründungs- und Aufgabedatum. Der Nutzer bestätigt. „Mittelpunkt der gesamten betrieblichen Tätigkeit" ist eine Tatsache, die nur der Nutzer kennt; eine automatische Ableitung wäre eine Behauptung in einer Steuererklärung. Die Vorbelegung nimmt die Arbeit im Gründungsjahr ab.
+Die Monatszahl wird erfasst, nicht abgeleitet: Feld „Monate als Mittelpunkt" neben dem Betrag, vorbelegt mit den Monaten der betrieblichen Tätigkeit aus Gründungs- und Aufgabedatum. Der Nutzer bestätigt. „Mittelpunkt der gesamten betrieblichen Tätigkeit" ist eine Tatsache, die nur der Nutzer kennt; eine automatische Ableitung wäre eine Behauptung in einer Steuererklärung.
 
-Wichtig für das Fixture: `E6003101` ist eine Netto-Zeile. Haben bucht Aufwand netto und Vorsteuer getrennt (`annual.test.ts:614`: Waren 25.000, Vorsteuer 4.750). Die Beträge aus dem Beleg sind brutto, die Steuer rechnet `money.ts:23-24` aus dem Bruttobetrag (`taxIncluded`). Der Pauschalenbetrag selbst ist netto, weil er keine Umsatzsteuer trägt.
+Wichtig für das Fixture: `E6003101` ist eine Netto-Zeile. Haben bucht Aufwand netto und Vorsteuer getrennt (`annual.test.ts:614`). Die Beträge aus dem Beleg sind brutto, die Steuer rechnet `money.ts:23-24` aus dem Bruttobetrag (`taxIncluded`). Der Pauschalenbetrag selbst ist netto, weil er keine Umsatzsteuer trägt.
 
-### 7. Ausschluss Tagespauschale, jahresweit
+### 7. Ausschluss: Summe, nicht nur Hinweis
 
-Kein stilles Nullsetzen. In der Jahresauswertung ein Hinweis, der die betroffenen Monate nennt, mit Verweis auf § 4 Abs. 5 Satz 1 Nr. 6b Satz 3 und Nr. 6c Satz 3 EStG. Der Hinweis nennt beide Beträge und die Summe, damit sichtbar ist, wie viel zu hoch die Zeile steht, nicht nur dass etwas kollidiert.
+§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3: „Der Abzug der Tagespauschale ist nicht zulässig, soweit … ein Abzug nach Nummer 6b vorgenommen wird." Das ist eine Jahresregel und gilt für jedes Jahr, nicht nur für 2023. Ab 2024 stehen die beiden Beträge in zwei Feldern (`E6003101`, `E6006405`), aber wenn beide gebucht sind, ist `E6005301` genauso um den ausgeschlossenen Betrag zu hoch wie 2023.
 
-Geprüft wird das Jahr, nicht der Monat: Nr. 6c Satz 3 sagt „soweit ein Abzug nach Nummer 6b vorgenommen wird", und das ist eine Jahresregel. Die Monate sind nur die Anzeige. Bucht jemand die Tagespauschale im Januar und das Arbeitszimmer im Dezember, liegt die Doppelung genauso vor. `euerIssues` (`annual.ts:456-494`) hat heute keine Monatsdaten; die Query muss die Buchungen des Jahres mit Monat liefern, damit der Hinweis die Monate nennen kann.
+Deshalb zwei Dinge:
 
-Keine Sperre: Eine Buchung kann im Januar richtig sein und die Abrechnung kommt erst im Dezember. firsttris hat das am 7. Dezember so bestätigt.
+**Normalisierung vor der Summe.** Eine benannte Funktion neben `euerUstUmgliedern`: Ist `f.arbeitszimmer` gesetzt, fällt `f.tagespauschale` für die Summenbildung weg. Aufgerufen an denselben zwei Stellen wie die Umgliederung (`annual.ts:420/443`, `euer-erklaerung.ts:257/261`), damit Jahresauswertung und XML dieselbe Summe zeigen. Nicht als Parameter in `euerTotals`: Die Funktion hat zwei Produktionsaufrufer und viele Testaufrufer; ein Pflichtparameter zieht alle nach, ein optionaler macht die Regel unsichtbar. `euerTotals` bleibt die Summe der Figuren.
+
+**Hinweis in der Jahresauswertung.** Er nennt beide Beträge, die Summe und die Monate, in denen beides gebucht ist, mit Verweis auf Nr. 6b Satz 3 und Nr. 6c Satz 3. Geprüft wird das Jahr, nicht der Monat; die Monate sind die Anzeige. `euerIssues` (`annual.ts:456-494`) hat heute keine Monatsdaten. Die Query muss die Buchungen des Jahres mit Monat liefern, aus `journal_entries` über das Journal des Jahres, und in ein eigenes Feld der Jahresauswertung gehen; ohne diesen Schritt gibt es keinen Hinweis.
+
+Keine Sperre: Eine Buchung kann im Januar richtig sein und die Abrechnung kommt erst im Dezember. firsttris hat das am 7. Dezember bestätigt.
 
 ### 8. Anteil am Beleg
 
-Der Arbeitszimmer-Anteil entsteht aus einem Beleg über den Gesamtbetrag, nicht aus einer eigenen Ausgabe. Ein Entwurf wollte das über #1926 (absoluter Privatanteil) lösen und stand damit auf einer offenen Nummer.
+Der Arbeitszimmer-Anteil entsteht aus einem Beleg über den Gesamtbetrag. Der Weg ohne #1926: `privatanteilAbspalten` (`document-split.ts:240`) nimmt einen Prozentsatz. Entscheidend ist die Kategorie der abgespaltenen Position. Heute lässt der Privatanteil den betrieblichen Rest in der Ausgangskategorie `miete`. Für `E6003101` braucht es eine eigene Position `arbeitszimmer`, die den abziehbaren Anteil trägt; das Modell kann das (`document_splits`, `einzigeKontierung`, `documentSplitPosting`).
 
-Der Weg ohne #1926: `privatanteilAbspalten` (`document-split.ts:240`) nimmt einen Prozentsatz und reicht dafür aus. Entscheidend ist die Kategorie der abgespaltenen Position. Heute lässt der Privatanteil den betrieblichen Rest in der Ausgangskategorie `miete`. Für `E6003101` braucht es eine eigene Position `arbeitszimmer`, die den abziehbaren Anteil trägt; das Modell kann das (`document_splits`, `einzigeKontierung`, `documentSplitPosting`), es braucht nur die Kategorie auf der Position.
-
-Stufe 1 nutzt also den prozentualen Weg und legt den betrieblichen Anteil in einer eigenen Position `arbeitszimmer` ab. Einschränkung, die im Plan stehen muss: `privatanteilAbspalten` nimmt nur ganze Prozente (`document-split.ts:245-246` lehnt nicht-ganze Zahlen ab), während `privatSatz` zwei Nachkommastellen erlaubt. Für 12,5 % braucht es den Dezimalweg, sonst schreibt der Plan „ganze Prozent". Stufe 1 nimmt ganze Prozent; der Dezimalweg ist ein eigener Schritt, wenn jemand ihn braucht.
-
-Ein absoluter Anteil (#1926) ist erst nötig, wenn jemand mit festem Betrag statt Prozentsatz rechnet; das ist nicht Voraussetzung.
+Einschränkung: `privatanteilAbspalten` nimmt nur ganze Prozente (`document-split.ts:245-246`), während `privatSatz` zwei Nachkommastellen erlaubt. Stufe 1 nimmt ganze Prozent; der Dezimalweg ist ein eigener Schritt.
 
 ## Datenmodell
 
-Keine Migration. Die Kategorie ist ein String im Kontenplan (`kontenplan.ts:228-288`, „Kein Enum: Die Ausgabekategorien wachsen, gebuchte Werte bleiben gültig"). Die neue Herkunft ist ein TS-Enum auf einer `text`-Spalte (`schema.ts:2455`), keine Datenbank-Constraint. Damit entsteht kein Konflikt mit der Migrationsnummer, anders als bei #2796.
+**Keine Migration.** Die Kategorie ist ein String im Kontenplan (`kontenplan.ts:228-288`). Die neue `PauschaleArt` und die neue Herkunft sind TS-Enums auf `text`-Spalten (`schema.ts:1066`, `:2455`), beide ohne CHECK in der Datenbank (`0041_pauschalen.sql`, `0414_snapshot.json`). Geprüft, nicht angenommen.
 
-`own-accounts` braucht nichts: mit `eigenesKonto` in `nicht` ist die Kategorie nicht in `ownAccountParents` (`own-accounts.ts:31-33`), ein eigenes Konto ist nicht möglich.
+`own-accounts` braucht nichts: mit `eigenesKonto` in `nicht` ist die Kategorie nicht in `ownAccountParents` (`own-accounts.ts:31-33`).
 
 ## Tests
 
@@ -144,44 +146,45 @@ Der Fall aus dem Issue-Thread, mit Beispielbeträgen, als Fixture für die EÜR-
 | Gutschrift Nebenkosten | −130,00 € | 0 % | 0,00 € | −130,00 € |
 | Summe | 2.440,00 € | | 13,18 € | 2.426,82 € |
 
-Acht Buchungen, drei Sätze, eine Gutschrift. Erwartung: 2.426,82 € auf `E6003101`, unabhängig von den Sätzen; 13,18 € Vorsteuer aus den Buchungen, nicht aus dem Konto. Der Fall zeigt, dass die Zeile satzunabhängig summiert. Er belegt nicht, dass die Steuer an der Position hängt; dafür bräuchte es einen Beleg mit zwei Positionen in einer Buchung, und das ist ein eigener Test.
+Acht Buchungen, drei Sätze, eine Gutschrift. Erwartung: 2.426,82 € auf `E6003101`, 13,18 € Vorsteuer. Der Fall zeigt, dass die Zeile satzunabhängig summiert.
 
 Dazu je Baustein ein Test mit Rotbeweis:
 
-1. Kategorie: Buchen auf 4288/6348, Kontenrahmen-Wechsel hin und zurück, `EUER_CATEGORY_FIELDS` übersetzt.
-2. Umbiegung in beiden Richtungen: `pauschale` 2024 von 4287 auf 4288, 4288 in der Auswertung als 4287, `beleg` bleibt auf beiden Konten.
-3. Herkunft: Arbeitszimmer-Pauschale landet in `arbeitszimmer`, Tagespauschale weiter in `pauschale:homeoffice`; `herkunftVon` liefert den neuen Wert und nicht `sonst`.
-4. Pauschale: zwölf Monate 1.260 €, elf 1.155 €, null 0 €, negativ 0 €.
-5. EÜR: `E6003101` gefüllt für 2024, `E6006405` unverändert, `euer.ausgaben` und `euer.gewinn` enthalten den Betrag, die XML-Knoten `E6005301` und `E6007002` tragen ihn ebenfalls, jedes Feld genau einmal in der Zeilenliste, die Reihenfolge `arbeitszimmer` vor `tagespauschale` bleibt.
-6. 2023: eine Buchung mit `arbeitszimmer` landet in `E6003101`; ohne sie bleibt der Altfall (Tagespauschale in `E6003101`) unverändert; beide zusammen ergeben keine Addition, der Hinweis aus 7 meldet die Doppelung.
-7. Ausschluss: Hinweis bei Januar und Dezember im selben Jahr, die Monate stimmen, nichts wird genullt.
+1. Kategorie: Buchen auf 4288/6348, Kontenrahmen-Wechsel, `EUER_CATEGORY_FIELDS` übersetzt.
+2. Umbiegung: `pauschale` 2024 von 4287 auf 4288, 4288 mit `pauschale` als 4287, 4288 mit `beleg` und mit `pauschaleArbeitszimmer` bleibt 4288.
+3. Fünfte Art: `postEntry` setzt je Art die richtige Herkunft, `postReversal` übernimmt sie aus der aufgehobenen Buchung, `journal-euer.test.ts:264` mit eigener Art ausgenommen und eigenem Fall, `journal-euer.test.ts:281` umgedreht.
+4. Pauschale: zwölf Monate 1.260 €, elf 1.155 €, null 0 €, negativ 0 €, dreizehn Monate 0 Abzug; zweite Buchung im selben Jahr wird abgewiesen.
+5. EÜR: `E6003101` gefüllt für 2024, `E6006405` unverändert, `E6005301` und `E6007002` tragen den Betrag, jedes Feld genau einmal in der Zeilenliste, Reihenfolge `arbeitszimmer` vor `tagespauschale`, Label aus `zeilenwerte.test.ts:31`.
+6. 2023: `E6003101` aus `f.arbeitszimmer`; ohne Arbeitszimmer bleibt der Altfall; mit beiden greift die Normalisierung, `E6005301` enthält die Tagespauschale dann nicht.
+7. Ausschluss: Hinweis bei Januar und Dezember im selben Jahr, Monate stimmen, nichts genullt; Normalisierung wirkt auch für 2024 und später.
 
 ## Risiken
 
-1. **Doppelzählung mit der Tagespauschale.** Beide Zeilen sind getrennt (`E6003101` gegen `E6006405`), die Addition ist ausgeschlossen (Nr. 6b Satz 3: „Anstelle der Aufwendungen"). Der Hinweis ist keine Sperre, die Verantwortung bleibt beim Nutzer. Das gehört in die Doku.
-2. **Pauschale und tatsächliche Kosten im selben Jahr.** Das Wahlrecht schließt die Addition aus, technisch verhindert es niemand. Der Hinweis nennt beide Beträge und die Summe.
-3. **Herkunft ist ein neuer Wert im `source_type`.** Bestandsbuchungen haben ihn nicht, der neue Wert kommt nur mit Stufe 1. Kein Backfill nötig; Auswertungen über alte Jahre finden ihn nicht und ändern sich nicht.
-4. **2023 bekommt einen neuen Zweig.** Der Altfall bleibt, solange niemand Arbeitszimmerkosten bucht; wer sie bucht, sieht sie in `E6003101` und die Tagespauschale nicht mehr. Der Hinweis aus 7 macht die Doppelung sichtbar.
-5. **Der Anteil bleibt prozentual und ganzzahlig.** Ein fester Betrag je Monat ist mit #1926 verbunden, ein Dezimal-Prozentsatz mit `privatanteilAbspalten`; beides ist nicht Teil von Stufe 1.
+1. **Doppelzählung mit der Tagespauschale.** Die Zeilen sind getrennt, die Summe wird normalisiert, der Hinweis nennt beide Beträge. Die Verantwortung bleibt beim Nutzer; das gehört in die Doku.
+2. **Die Normalisierung ist eine steuerliche Aussage.** Haben nimmt den ausgeschlossenen Betrag aus der Summe, statt ihn stehen zu lassen. Das ist die richtige Zahl, aber der Nutzer muss es im Hinweis sehen, sonst wundert er sich über die Differenz zur gebuchten Tagespauschale.
+3. **Herkunft ist ein neuer Wert im `source_type`.** Bestandsbuchungen haben ihn nicht. Kein Backfill; Auswertungen über alte Jahre ändern sich nicht.
+4. **Die fünfte Art berührt vier Pauschalen-Tests.** `journal-euer.test.ts:264` und `:281` ändern sich bewusst, `pauschalen.test.ts` bekommt Fälle für die neue Art. Der PR nennt sie einzeln.
+5. **Der Anteil bleibt prozentual und ganzzahlig.** Ein fester Betrag je Monat ist mit #1926 verbunden, ein Dezimal-Prozentsatz mit `privatanteilAbspalten`.
 
 ## Entschieden am 9. Dezember
 
-1. **Monatszahl:** Eingabe, vorbelegt mit den Monaten der betrieblichen Tätigkeit, vom Nutzer bestätigt. „Mittelpunkt der Tätigkeit" ist eine Tatsache, die nur der Nutzer kennt.
+1. **Monatszahl:** Eingabe, vorbelegt mit den Monaten der betrieblichen Tätigkeit, vom Nutzer bestätigt.
 2. **Kategorie:** `nicht: ["direkt", "eigenesKonto"]`, Begründung in Baustein 1.
 3. **Pauschale:** Hinweis, keine Sperre, mit beiden Beträgen und der Summe.
-4. **ADR:** ja, `docs/adr/arbeitszimmer-eine-kategorie.md`. Es ist eine Entscheidung über das Kontenmodell, und die Begründung gehört nicht in einen Issue-Kommentar, der irgendwann zu ist.
-5. **Herkunft der Pauschale:** eigene Herkunft `pauschaleArbeitszimmer` statt `pauschale`, weil `pauschale` auf 4288 als Tagespauschale gelesen wird.
-6. **Buchungsweg:** eigener Weg neben `postEntry`, keine fünfte `PauschaleArt`. Die vier Pauschalen haben feste Konto-Paare, die Jahrespauschale gehört auf das Konto der Kategorie.
-7. **2023:** mitnehmen. `ERSTES_ERKLAERUNGSJAHR` ist 2023, Haben kann das Jahr; ein gesperrtes Jahr schafft mehr Sonderfälle als es spart. Der Vor-2024-Zweig nimmt `f.arbeitszimmer`, wenn es gesetzt ist.
+4. **ADR:** ja, `docs/adr/arbeitszimmer-eine-kategorie.md`.
+5. **Herkunft:** `pauschaleArbeitszimmer` für die neue Art, `pauschale` bleibt für die vier bestehenden.
+6. **Buchungsweg:** fünfte `PauschaleArt`, nicht ein eigener Weg neben `postEntry`. Sie kostet keine Migration und bringt Storno, Liste, Audit und Abgleich mit.
+7. **2023:** mitnehmen. `ERSTES_ERKLAERUNGSJAHR` ist 2023, Haben kann das Jahr.
+8. **Ausschluss:** Der ausgeschlossene Betrag fällt aus der Summe, für jedes Jahr, über eine benannte Normalisierung vor `euerTotals`. Der Hinweis bleibt und nennt die Monate.
 
 ## Reihenfolge
 
-0. Kategorie, `EUER_CATEGORY_FIELDS` und die Herkunft (`EuerHerkunft`, `sourceType`, `herkunftVon`) zusammen. Ohne den Eintrag übersetzt der Zwischenstand nicht, ohne die Herkunft wird die Pauschale falsch verdrahtet.
-1. Umbiegung und EÜR-Zuordnung, mit Tests.
-2. Buchungsweg der Jahrespauschale und die Rechnung mit Monatsfeld.
-3. EÜR-Übernahme mit der ganzen Kette und dem Summen- und Knoten-Test.
-4. Der 2023-Zweig.
-5. Ausschluss-Hinweis, jahresweit, mit Monatsangabe.
-6. ADR, Doku und Import: `docs/adr/arbeitszimmer-eine-kategorie.md`, die fünf Doku-Stellen (`pauschalen.md:34`, `auswertungen.md:144`, `jahreserklaerung.md:126`, `accountable.md:60`, `buchhaltung.md:180`) und `import/src/accountable/map.ts:65`, das 4288 heute auf `miete` abbildet und sonst in `E6003201` landet statt in `E6003101`.
+0. Kategorie, `EUER_CATEGORY_FIELDS` und die Herkunft (`EuerHerkunft`, `sourceType`, `herkunftVon`, `JOURNAL_SOURCE`, `SOURCE_LABELS`, Linkzweige) zusammen. Dazu die zwei Tests, die dadurch rot werden, im selben Schritt umdrehen. Ohne den Eintrag übersetzt der Zwischenstand nicht; ohne die Herkunft wird die Pauschale falsch verdrahtet.
+1. Fünfte `PauschaleArt` in Typ, Labeln, Konten, Schema, `prepare`, `postEntry`, `postReversal`, `listPauschalen` und Oberfläche, mit den Tests aus 3.
+2. Rechnung `jahrespauschaleArbeitszimmer` mit Monatsfeld.
+3. EÜR-Kette: `EuerFigures`, `EUER_AUSGABEN`, `EUER_FIELDS`, `zeilenwerte.ts` ohne manuelle Zeile, Knoten-Test.
+4. Übernahme in `euer-erklaerung.ts` für 2024 und den Vor-2024-Zweig.
+5. Normalisierung und Hinweis, an beiden Aufrufstellen, mit Monatsdaten aus dem Journal.
+6. ADR, Doku und Import: `docs/adr/arbeitszimmer-eine-kategorie.md`, die fünf Doku-Stellen (`pauschalen.md:34`, `auswertungen.md:144`, `jahreserklaerung.md:126`, `accountable.md:60`, `buchhaltung.md:180`) und `packages/import/src/accountable/map.ts:65`, das 4288 auf `miete` abbildet und sonst in `E6003201` landet statt in `E6003101`.
 
 PR mit `Refs #2391`, nicht `Closes`, weil Stufe 2 offen bleibt.
