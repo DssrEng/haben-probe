@@ -111,7 +111,7 @@ describe("Hinweis am Beleg: Steuer gegen Netto × Satz (#2790)", () => {
     expect(rows.steuerLautBeleg).toEqual({ 1900: "9,76" });
     expect(saetzeDerPositionen(rows.positionen, rows.steuerLautBeleg, "netto")).toEqual([{ taxRate: 1900, net: -18_861, tax: 976, berechnet: -3_584 }]);
     expect(hinweise).toHaveLength(1);
-    expect(hinweise[0].replace(/\u00a0/g, " ")).toContain("19 %");
+    expect((hinweise[0] ?? "").replace(/\u00a0/g, " ")).toContain("19 %");
     expect(hinweise[0]).toContain("9,76");
     expect(hinweise[0]).toContain("35,84");
     // Die Summe stimmt bei Fall 2: der Rest zum Gesamt laut Beleg ist 0
