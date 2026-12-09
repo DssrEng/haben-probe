@@ -7,7 +7,7 @@ import { db, schema } from "../../db/index.ts";
 import { loadFile, sha256Of, storeFile } from "../../storage.ts";
 import { today } from "../../today.ts";
 import { underSendLock } from "../elster/index.ts";
-import { saveDraft, VatError, type VatReturn } from "./vat.ts";
+import { berechnet, saveDraft, VatError, type VatReturn } from "./vat.ts";
 import { abgabetagProblem, protocolFilename, protokollProblem } from "./vermerk-protokoll.ts";
 import { loadFrequencies, periodProblem } from "./zeitraum.ts";
 
@@ -22,7 +22,7 @@ export interface VermerkInput {
   /** Tag der Abgabe laut Übermittlungsprotokoll, JJJJ-MM-TT */
   filedOn: string;
   transferTicket: string;
-  /** Kz 83 laut Protokoll in Cent; muss der Anmeldung entsprechen, bei einer berechneten bis auf Rundung unter 1,00 € */
+  /** Kz 83 laut Protokoll in Cent; muss der Anmeldung entsprechen, bei einer berechneten auch Kz 83 aus der gebuchten Steuer */
   kz83: Cents;
   /** Übermittlungsprotokoll aus Mein ELSTER (PDF) */
   file: { bytes: Uint8Array; filename: string };
@@ -44,10 +44,11 @@ function vermerkProblem(input: VermerkInput, period: VatPeriod, heute: string): 
  * Vermerkt die Abgabe außerhalb von Haben. Unter derselben Sendesperre wie die Übermittlung über ERiC, damit nicht beide
  * zugleich festschreiben. Ein berechneter Entwurf wird vorher auf den Stand der Buchungen gebracht, wie vor dem Senden.
  * Weicht Kz 83 laut Protokoll von der Anmeldung ab, lehnt Haben ab: Dann ist beim Finanzamt etwas anderes angekommen,
- * und die Anmeldung müsste erst angepasst (manuell überschrieben) werden. Ausnahme ist die Rundung der Bemessungsgrundlagen
- * bei einer berechneten Anmeldung (`kz83LautProtokollPasst`, #2646): Dann gilt Kz 83 laut Protokoll und wird mit der
- * Anmeldung festgeschrieben; Posten und Abgleich laufen über sie. Der Haken „In der alten Buchhaltung bezahlt“ (#2649)
- * wird mit dem Vermerk festgeschrieben.
+ * und die Anmeldung müsste erst angepasst (manuell überschrieben) werden. Ausnahme ist bei einer berechneten Anmeldung
+ * Kz 83 aus der gebuchten Steuer statt aus den Bemessungsgrundlagen in vollen Euro (`kz83LautProtokollPasst`, #2646): Dann
+ * gilt Kz 83 laut Protokoll und wird mit der Anmeldung festgeschrieben; Posten und Abgleich laufen über sie. Die gebuchte
+ * Steuer wird unter der Sperre gelesen und gilt nur, wenn die Kennzahlen dort noch dem Entwurf entsprechen.
+ * Der Haken „In der alten Buchhaltung bezahlt“ wird mit dem Vermerk festgeschrieben (#2649).
  */
 export function vermerkeAbgabe(actor: string, returnId: string, input: VermerkInput, heute = today()): Promise<VatReturn> {
   return underSendLock(`haben.ustva.${returnId}`, "send", async () => {
@@ -72,7 +73,13 @@ export function vermerkeAbgabe(actor: string, returnId: string, input: VermerkIn
       if (!locked) throw new VatError("Anmeldung nicht gefunden.");
       const lockedProblem = vatReturnSendProblem(locked);
       if (lockedProblem) throw new VatError(lockedProblem);
-      if (!kz83LautProtokollPasst(locked, input.kz83)) {
+      // Die gebuchte Steuer gilt nur zu den Kennzahlen, die festgeschrieben werden: Hat seit dem Entwurf jemand gebucht, neu vermerken
+      const frisch = locked.source === "berechnet" ? await berechnet({ year: locked.year, month: locked.month }, tx) : null;
+      if (frisch && Object.entries(frisch.werte).some(([feld, wert]) => locked[feld as keyof typeof frisch.werte] !== wert)) {
+        throw new VatError("Die Buchungen des Zeitraums haben sich gerade geändert. Prüfe die Voranmeldung und vermerke die Abgabe noch einmal.");
+      }
+      const wieGebucht = frisch ? frisch.kz83WieGebucht : locked.kz83;
+      if (!kz83LautProtokollPasst(locked, input.kz83, wieGebucht)) {
         throw new VatError(
           `Kz 83 laut Protokoll (${formatEuro(input.kz83)}) weicht von der Voranmeldung (${formatEuro(locked.kz83)}) ab. Gemeldet ist also etwas anderes; passe die Anmeldung an (Werte von Hand ändern, mit Begründung) und vermerke dann.`,
         );
