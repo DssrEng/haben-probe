@@ -35,7 +35,7 @@ Ein Vermerk hält nicht die einzelnen Zeilen der Erklärung fest. Rechnet Haben 
 
 - Leere Felder bleiben Habens Rechnung, ein eingetragenes 0 gilt.
 - Erklärte Zeilen stehen über Habens Rechnung, mit dem Hinweis, dass sie aus dem Protokoll stammen; bei der Umsatzsteuererklärung auch Abschluss und Vorauszahlungssoll („laut Vermerk“).
-- Fehlende Zeilen lassen sich später nachtragen; gespeicherte lassen sich nicht ändern und stehen wie der Vermerk im Änderungsprotokoll.
+- Fehlende Zeilen kannst du nachtragen, bei der Anlage EÜR nur vor dem Jahresabschluss. Gespeicherte Zeilen sind unveränderlich und stehen wie der Vermerk im Änderungsprotokoll.
 
 ## Umsatzsteuererklärung
 
