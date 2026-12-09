@@ -2,6 +2,7 @@ import {
   abziehbarerAnteil,
   ELEKTRO_NUR_EINZELUNTERNEHMEN,
   einfuhrumsatzsteuerIssues,
+  einzigeKontierung,
   customRateProblem,
   elektroAvailable,
   isCustomRate,
@@ -31,7 +32,7 @@ import { belegBuchungstag, totalsOf } from "./belegbuchung.ts";
 import { taxRateDate } from "./average-rate-confirmation.ts";
 import { kursHinweis } from "./kurs.ts";
 import { DocumentError, type Document, type DocumentAmount, type DocumentInput } from "./documents.ts";
-import { belegKategorie, einzigePosition, istEntnahme, privatteil, type Belegposition } from "./positionen.ts";
+import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, type Belegposition } from "./positionen.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 
 /*
@@ -111,7 +112,7 @@ export function bookingIssues(
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
-  company?: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">,
+  company?: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> & { tageskurs?: boolean },
 ): string[] {
   // Mit der Firma wie die Belegseite: Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung § 24 (#696)
   const issues = company ? pageBookingIssues(doc, amounts, todayDate, positionen, company) : bookingIssueList(doc, amounts, todayDate, positionen);
@@ -120,11 +121,13 @@ export function bookingIssues(
 
 /**
  * Passt die Kontierung? Ohne Positionen oder mit einer ohne Kategorie fehlt sie. Eine betriebliche Kontierung neben
- * Entnahmen braucht nur Positionen, die je Satz die Beträge ergeben; mehrere prüft splitBookingIssues wie eine Aufteilung.
+ * Entnahmen oder nur Entnahmen (ganzPrivat) brauchen nur Positionen, die je Satz die Beträge ergeben; mehrere prüft
+ * splitBookingIssues wie eine Aufteilung.
  */
 function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: readonly Belegposition[], rechtsform?: Rechtsform): string[] {
   if (positionen.length === 0 || positionen.some((p) => p.category === null)) return ["Kategorie fehlt"];
-  if (!einzigePosition(positionen)) return splitBookingIssues(doc, amounts, positionen, rechtsform);
+  const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
+  if (!eine && !ganzPrivat(positionen)) return splitBookingIssues(doc, amounts, positionen, rechtsform);
   const issues: string[] = [];
   // Eine Entnahme gibt es nur im Einzelunternehmen; in GmbH und UG ist privat Genutztes Arbeitslohn oder verdeckte
   // Gewinnausschüttung (privatZulaessig, wie in der Buchung)
@@ -141,11 +144,11 @@ export function pageBookingIssues(
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
-  company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">,
+  company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> & { tageskurs?: boolean },
 ): BookingIssue[] {
   const customAmount = amounts.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, todayDate), Boolean(doc.reverseCharge)));
   const deductible = customAmount ? abziehbarerAnteil(company, customAmount.vorsteuerAnteil ?? abziehbarerAnteil(company, doc.vorsteuerAnteil)) > 0 : false;
-  return bookingIssueList(doc, amounts, todayDate, positionen, company.rechtsform, undefined, deductible);
+  return bookingIssueList(doc, amounts, todayDate, positionen, company.rechtsform, undefined, deductible, company.tageskurs);
 }
 
 /**
@@ -164,6 +167,8 @@ export function bookingIssueList(
    * Vorgabe ohne Abzug) weiß es erst, wer sie kennt
    */
   vorsteuerAbzug?: boolean,
+  /** Gestatteter Tageskurs: Auf den Monatskurs des BMF wartet kein Beleg, er braucht seinen eigenen Kurs */
+  tageskurs = false,
 ): BookingIssue[] {
   const issues: BookingIssue[] = [];
   const add = (...texts: string[]) => issues.push(...texts.map((text) => ({ text })));
@@ -189,7 +194,7 @@ export function bookingIssueList(
   if (!doc.documentDate) add("Belegdatum fehlt");
   add(...kontierungIssues(doc, amounts, positionen, rechtsform));
   const foreign = doc.currency !== "EUR";
-  const kurs = foreign ? kursHinweis(doc, todayDate) : null;
+  const kurs = foreign ? kursHinweis(doc, todayDate, tageskurs) : null;
   if (kurs) issues.push({ text: kurs, feld: "exchangeRate" });
   if (foreign && amounts.some((a) => a.originalNet === null || a.originalTax === null)) add(`Beträge in ${doc.currency} fehlen`);
   // Bei Fremdwährung zählen die Beträge laut Beleg; ohne Kurs stehen die Euro-Beträge noch auf 0
@@ -205,9 +210,9 @@ export function bookingIssueList(
   if (doc.reverseCharge === "ig_erwerb") issues.push(...igErwerbIssues(doc, amounts));
   else if (doc.reverseCharge) {
     if (amounts.some((a) => a.taxRate === 0)) add("Bei § 13b steht jede Zeile auf 19 % oder 7 %");
-    if (category === "anlage") add("§ 13b bei Anlagegütern wird nicht unterstützt");
-    // § 13b Abs. 1 und Abs. 2 Nr. 1 UStG: nur sonstige Leistungen und Werklieferungen; Waren sind innergemeinschaftlicher Erwerb (§ 1a UStG) oder Einfuhr
-    if (category === "wareneinkauf") add("§ 13b gilt nicht für Wareneinkäufe");
+    if (category === "anlage") add("Bei Anlagegütern wird § 13b nicht unterstützt");
+    // § 13b Abs. 1, Abs. 2 Nr. 1 und Nr. 4 UStG: nur sonstige Leistungen und Werklieferungen; Waren sind innergemeinschaftlicher Erwerb (§ 1a UStG) oder Einfuhr
+    if (category === "wareneinkauf") add("Bei Wareneinkäufen gilt § 13b nicht");
   }
   const teilleistungen = teilleistungenIssue(doc, foreign);
   if (teilleistungen) issues.push({ text: teilleistungen, feld: "teilleistungen13b" });
@@ -215,6 +220,8 @@ export function bookingIssueList(
     const net = amounts.reduce((s, a) => s + a.net, 0);
     if (!doc.asset) add("Angaben zur Anlage fehlen");
     else if (doc.privateShare > 0 || positionen.some(istEntnahme)) add("Ein Privatanteil bei Anlagegütern wird nicht unterstützt");
+    // In Fremdwährung ohne Kurs stehen die Euro-Beträge noch auf 0: Betrag und AfA prüft erst die Buchung mit Kurs
+    else if (foreign && !doc.exchangeRate) return issues;
     else if (net <= 0) add("Gutschriften zu Anlagen werden nicht unterstützt");
     // Am Tag, an dem Haben die Anlage anschafft: beim Erwerb mit später Rechnung nicht das Belegdatum (#2139)
     else if (doc.documentDate) add(...assetIssues(documentScheduleAsset(doc.asset, buchungstag ?? belegBuchungstag(doc), net)));
@@ -262,9 +269,21 @@ export async function pruefeBuchungsreife(
   company: Company,
   wirksameBetraege: readonly { taxRate: BasisPoints; vorsteuerAnteil: number }[],
   buchungstag: string | null,
+  /** Der Beleg soll auf den noch nicht veröffentlichten Kurs warten: Hinweise zum Kurs halten nicht an */
+  kursAbwarten = false,
 ): Promise<void> {
   const customAmount = wirksameBetraege.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, today()), Boolean(doc.reverseCharge)));
-  const vorab = bookingIssueList(doc, amounts, today(), positionen, company.rechtsform, buchungstag, (customAmount?.vorsteuerAnteil ?? 0) > 0);
+  const alle = bookingIssueList(
+    doc,
+    amounts,
+    today(),
+    positionen,
+    company.rechtsform,
+    buchungstag,
+    (customAmount?.vorsteuerAnteil ?? 0) > 0,
+    company.tageskurs,
+  );
+  const vorab = kursAbwarten ? alle.filter((issue) => issue.feld !== "exchangeRate") : alle;
   const issues = vorab.map((issue) => issue.text);
   const eine = einzigePosition(positionen);
   const category = belegKategorie(positionen);

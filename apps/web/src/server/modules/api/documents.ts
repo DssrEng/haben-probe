@@ -22,7 +22,7 @@ import { documentQuerySchema, documentUploadSchema, type documentSchema, type do
  */
 
 // „Kein Beleg“ (#2353) gibt die API nicht aus; ein einzelner Beleg kommt ohne die Spalte der Liste
-type ListRow = Omit<Awaited<ReturnType<typeof listDocuments>>[number], "splitCount" | "ownAccount" | "keinBeleg">;
+type ListRow = Omit<Awaited<ReturnType<typeof listDocuments>>[number], "splitCount" | "ownAccount" | "keinBeleg" | "kursMonat">;
 /** Mit der Rechtsform: bookingIssues meldet eine Entnahmezeile bei GmbH und UG wie das Buchen (#1975) */
 type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
   Awaited<ReturnType<typeof documentCancellation>> & { company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> };
@@ -30,8 +30,18 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
 const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
 const location = (id: string) => `/api/v1/belege/${id}`;
 
-/** KI-Auslesung läuft nach der Antwort weiter, wie beim Upload in Haben; Fehler landen am Beleg */
-const inBackground = (work: Promise<void>) => void work.catch((error: unknown) => console.error("Belegauslesung", error));
+const backgroundWork = new Set<Promise<void>>();
+
+/** KI-Auslesung und Textebene laufen nach der Antwort weiter, wie beim Upload in Haben; Fehler landen am Beleg oder im Log */
+const inBackground = (work: Promise<void>) => {
+  const tracked = work.catch((error: unknown) => console.error("Belegauslesung", error)).finally(() => backgroundWork.delete(tracked));
+  backgroundWork.add(tracked);
+};
+
+/** Wartet auf offene Hintergrundarbeit der Beleg-API (Textebene, KI-Auslesung), bevor Tests die Tabellen leeren */
+export async function drainDocumentBackgroundForTests(): Promise<void> {
+  while (backgroundWork.size > 0) await Promise.all([...backgroundWork]);
+}
 
 function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSummarySchema> {
   return {

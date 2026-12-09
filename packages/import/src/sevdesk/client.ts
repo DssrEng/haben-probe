@@ -5,6 +5,7 @@ import { DATEV_EXPORT_QUERY } from "./datev-auftrag.ts";
 import { DATEV_EXPORT_MAX_BYTES, downloadDatevExport } from "./datev-download.ts";
 import { SevdeskApiError } from "./error.ts";
 import { byParent } from "./nach-beleg.ts";
+import { blaettern, totalOf } from "./seiten.ts";
 import {
   listSchema,
   sevAccountingTypeSchema,
@@ -51,6 +52,18 @@ import {
   type SevVoucher,
   type SevVoucherPos,
 } from "./types.ts";
+import {
+  sevContactCustomFieldSchema,
+  sevContactCustomFieldSettingSchema,
+  sevFeedSchema,
+  sevTagRelationSchema,
+  sevTagSchema,
+  type SevContactCustomField,
+  type SevContactCustomFieldSetting,
+  type SevFeed,
+  type SevTag,
+  type SevTagRelation,
+} from "./types-zusatzdaten.ts";
 import { type SevAccountingContact, sevAccountingContactSchema } from "./personenkonten.ts";
 
 export { SevdeskApiError };
@@ -244,6 +257,31 @@ export class SevdeskClient {
     return this.#pages("/Unity", {}, sevUnitySchema);
   }
 
+  /** Tags; welche an welchem Objekt hängen, liefert tagRelations() */
+  tags(): AsyncGenerator<SevTag> {
+    return this.#pages("/Tag", {}, sevTagSchema);
+  }
+
+  /** Zuordnungen von Tags an Objekte, ohne embed: mit embed=tag,object bricht sevDesk an einem gelöschten Beleg mit 404 ab */
+  tagRelations(): AsyncGenerator<SevTagRelation> {
+    return this.#pages("/TagRelation", {}, sevTagRelationSchema);
+  }
+
+  /** Werte eigener Kontaktfelder */
+  contactCustomFields(): AsyncGenerator<SevContactCustomField> {
+    return this.#pages("/ContactCustomField", {}, sevContactCustomFieldSchema);
+  }
+
+  /** Eigene Kontaktfelder: Name und Beschreibung */
+  contactCustomFieldSettings(): AsyncGenerator<SevContactCustomFieldSetting> {
+    return this.#pages("/ContactCustomFieldSetting", {}, sevContactCustomFieldSettingSchema);
+  }
+
+  /** Verlauf aller Objekte (GET /Feed, nicht in der OpenAPI): Notizen und Einträge des Systems */
+  feed(): AsyncGenerator<SevFeed> {
+    return this.#pages("/Feed", {}, sevFeedSchema);
+  }
+
   orders(): AsyncGenerator<SevOrder> {
     return this.#pages("/Order", {}, sevOrderSchema);
   }
@@ -390,30 +428,19 @@ export class SevdeskClient {
 
   // ------------------------------------------------------------ Interna
 
-  async *#pages<S extends z.ZodType>(path: string, query: Record<string, string>, item: S): AsyncGenerator<z.infer<S>> {
-    const seen = new Set<string>();
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const objects = await this.#list(path, { ...query, limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) }, item);
-      for (const o of objects) {
-        const key = String((o as { id: string | number }).id);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        yield o;
-      }
-      if (objects.length < PAGE_SIZE) return;
-    }
-    throw new SevdeskApiError(`Zu viele Seiten bei ${path} – Abbruch`, 0, path);
+  /** Alle Einträge einer Liste; Blättern und Vollständigkeit in seiten.ts */
+  #pages<S extends z.ZodType>(path: string, query: Record<string, string>, item: S): AsyncGenerator<z.infer<S>> {
+    const seite = async (q: Record<string, string>) => {
+      const data = (await this.#json(path, { ...query, ...q }, listSchema(item))) as { objects: z.infer<S>[]; total?: string | number | null };
+      return { objects: data.objects, total: totalOf(data.total) };
+    };
+    return blaettern(path, seite, { pageSize: PAGE_SIZE, maxPages: MAX_PAGES });
   }
 
   async #all<S extends z.ZodType>(path: string, query: Record<string, string>, item: S): Promise<z.infer<S>[]> {
     const out: z.infer<S>[] = [];
     for await (const o of this.#pages(path, query, item)) out.push(o);
     return out;
-  }
-
-  async #list<S extends z.ZodType>(path: string, query: Record<string, string>, item: S): Promise<z.infer<S>[]> {
-    const data = (await this.#json(path, query, listSchema(item))) as { objects: z.infer<S>[] };
-    return data.objects;
   }
 
   async #json<S extends z.ZodType>(path: string, query: Record<string, string>, schema: S): Promise<z.infer<S>> {

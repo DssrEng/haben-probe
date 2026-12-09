@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { HANDY } from "./kopfzeile.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Safari auf dem iPhone vergrößert die Seite beim Fokus in ein Feld mit einer Schrift unter 16 px und bleibt danach
@@ -41,8 +42,7 @@ function ueberstand(page: Page): Promise<number> {
 }
 
 async function laden(page: Page, pfad: string): Promise<void> {
-  await page.goto(pfad);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, pfad);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 }
 
@@ -71,6 +71,7 @@ test("Die Darstellung im Handy-Menü zoomt die Seite nicht und ist 44px hoch", a
   expect(await themeField.evaluate((el) => el.tagName)).toBe("BUTTON");
   expect((await themeField.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await themeField.click();
-  await expect(page.getByRole("listbox", { name: "Farbe" })).toBeVisible();
+  // Am Handy ein Blatt von unten mit Modus und Farbe als Radiogruppen (ThemeSheet)
+  await expect(page.getByRole("dialog", { name: "Darstellung wählen" }).getByRole("group", { name: "Farbe" })).toBeVisible();
   expect(await zuKleineFelder(page)).toEqual([]);
 });

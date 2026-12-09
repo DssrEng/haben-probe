@@ -3,22 +3,20 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Ref, useEffect, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
-import { DocumentSplits } from "../../../components/DocumentSplits.tsx";
+import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
-import { steuerSpalte } from "../../../components/VorsteuerAnteil.tsx";
+import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
-import { type BelegFormApi, ContinueAfterBooking, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
+import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
-import { Betraege } from "./-beleg-betraege.tsx";
-import { Bezahlung } from "./-beleg-bezahlung.tsx";
+import { Positionen } from "./-beleg-positionen-tabelle.tsx";
+import { SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
-import { splitCustomRateAllowed } from "./-beleg-zeile.ts";
-import { taxRateDate } from "../../../lib/tax-rate-field.ts";
 
 /** Formular des Belegs; die Knöpfe Speichern, Buchen und `⋯` stehen im Seitenkopf und erreichen es über `api` und `form` */
 export function DocumentForm({
@@ -38,7 +36,7 @@ export function DocumentForm({
   const aktionen = useBelegAktionen(f, data);
   useBelegFormApi(api, f, aktionen);
   useEffect(() => onBusyChange(f.busy), [f.busy, onBusyChange]);
-  const { readOnly, splitting, dirty, form, onSave } = f;
+  const { readOnly, dirty, form, onSave } = f;
   const { issues } = data;
   const gleicheNummer = useGleicheNummer(data, f);
 
@@ -47,17 +45,22 @@ export function DocumentForm({
       {/* Ergebnis von Speichern, Buchen und Auslesen; die Knöpfe dazu stehen im Kopf, die Meldung rollt in den Blick */}
       <NoticeBanner notice={f.notice} />
       <BelegHinweise data={data} locked={f.locked} running={f.running} />
+      {data.document.wartendFehler && (
+        <div className="banner" role="status">
+          <Icon name="alert" />
+          <span>Die Freigabe ist verfallen. Der Beleg wurde nicht automatisch gebucht: {data.document.wartendFehler} Bitte prüfe und buche ihn erneut.</span>
+        </div>
+      )}
 
       <Belegdaten f={f} data={data} />
 
-      <Betraege f={f} data={data} />
-
-      {splitting && <BelegAufteilung f={f} data={data} />}
-
-      <Bezahlung f={f} data={data} />
+      <Positionen f={f} data={data} />
+      {/* Am gebuchten Beleg führt der Link zur Buchung ins Journal */}
+      {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} />}
 
       {/* Bleibt auch bei Änderungen stehen; beim Speichern oder Buchen prüft der Server neu */}
-      {!readOnly && issues.length > 0 && (
+      {/* Wartend: Alles andere war beim Buchen in Ordnung; worauf er wartet, sagt der Hinweis oben */}
+      {!readOnly && issues.length > 0 && data.document.status !== "wartend" && (
         <div className="banner" role="status">
           <Icon name="alert" />
           <span>
@@ -76,11 +79,29 @@ export function DocumentForm({
             ? []
             : [{ label: "Betrag", value: f.foreign ? `${formatDecimal(f.gross)} ${f.currencyCode}` : formatEuro(f.gross), strong: true }]),
         ]}
-        confirmLabel="Buchen"
-        onConfirm={aktionen.bookNow}
+        // Gibt es noch einen offenen Beleg, ist „Buchen und weiter“ die Hauptaktion, „Buchen“ bleibt auf dem Beleg (#1975)
+        confirmLabel={aktionen.weiterMoeglich ? "Buchen und weiter" : "Buchen"}
+        // Ohne weiteren offenen Beleg meldet die Seite danach, dass alle geprüft sind
+        onConfirm={() => aktionen.bookNow(true)}
+        zweite={aktionen.weiterMoeglich ? { label: "Buchen", onConfirm: () => aktionen.bookNow(false) } : undefined}
         onClose={() => aktionen.setConfirming(false)}
+        gesperrt={aktionen.buchenGesperrt}
       >
-        <p>Der Beleg wird gebucht und festgeschrieben; danach ist er nicht mehr änderbar.</p>
+        {data.kursAusstehend ? (
+          <p>
+            Der Umrechnungskurs für {kursMonatKurz(data.kursAusstehend)} fehlt in Haben. Der Beleg wartet; sobald der Kurs da ist, versucht Haben ihn zu buchen.
+          </p>
+        ) : (
+          <p>Der Beleg wird gebucht und festgeschrieben; danach ist er nicht mehr änderbar.</p>
+        )}
+        {aktionen.gesellschafter && (
+          <>
+            <p>Privat bezahlt oder mit Privatanteil: Die Einlage bzw. Entnahme gehört dem Gesellschafter, den du hier wählst.</p>
+            <GbrPartnerSelect {...aktionen.gesellschafter} />
+            {/* Der Grund der Sperre steht neben dem Knopf (DESIGN.md, Gesperrte Knöpfe) */}
+            {aktionen.buchenGesperrt && <p className="small muted">Gebucht wird, sobald du den Gesellschafter gewählt hast.</p>}
+          </>
+        )}
         {gleicheNummer.length > 0 && (
           <p>
             <strong>Mögliche Dublette:</strong> Vom selben Lieferanten gibt es schon einen Beleg mit dieser Rechnungsnummer. Ist es dieselbe Rechnung, stünde
@@ -99,7 +120,6 @@ export function DocumentForm({
       >
         <p>Der Beleg und seine Datei werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
       </ConfirmDialog>
-      {!readOnly && <ContinueAfterBooking aktionen={aktionen} />}
     </form>
   );
 }
@@ -134,6 +154,29 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
           angelegt; die Datei ist der dort hinterlegte Vertrag.{!locked && " Bitte prüfen und buchen."}
         </p>
       )}
+      {doc.status === "wartend" && data.kursUeberfaellig && data.kursMonat && (
+        <div className="banner banner-warn" role="status">
+          <Icon name="alert" />
+          <span>
+            Der Kurs für {doc.currency} {kursMonatKurz(data.kursMonat)} fehlt noch. Der Beleg wartet darauf, und die Voranmeldung für den Zeitraum lässt sich
+            nicht senden, solange er offen ist. Ruf die Kurse unter{" "}
+            <Link to="/einstellungen" search={{ bereich: "waehrung" }}>
+              Einstellungen › Fremdwährung
+            </Link>{" "}
+            erneut ab oder lade dort die BMF-Datei hoch; Haben bucht den Beleg danach. Ein dort von Hand eingetragener Kurs rechnet ihn nur um; buchen musst du
+            ihn dann selbst.
+          </span>
+        </div>
+      )}
+      {doc.status === "wartend" && (
+        <div className="banner banner-info" role="status">
+          <Icon name="info" />
+          <span>
+            {wartendHinweis(data.kursMonat)} Haben bucht ihn dann so, wie du ihn freigegeben hast. Speicherst du eine Änderung, nimmt das die Freigabe zurück,
+            und der Beleg ist wieder zu prüfen.
+          </span>
+        </div>
+      )}
       {locked && !data.cancellation && (
         <div className="banner banner-ok" role="status">
           <Icon name="check" />
@@ -155,36 +198,6 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
         </p>
       )}
     </>
-  );
-}
-
-/** Aufteilung auf mehrere Kategorien (#271) */
-function BelegAufteilung({ f, data }: { f: DocumentFormState; data: Detail }) {
-  const { fieldsDisabled, reverseCharge, rows, splitRows, setSplitRows, parsed, vorsteuerBeleg, foreign, error, touch, setCategory, setOwnAccountId } = f;
-  return (
-    <div id="aufteilung">
-      <DocumentSplits
-        rows={splitRows}
-        amounts={
-          parsed.every((p) => p.net !== null && p.tax !== null) && !foreign ? parsed.map((p) => ({ taxRate: p.taxRate, net: p.net!, tax: p.tax! })) : null
-        }
-        categories={data.categories}
-        ownAccounts={data.ownAccounts}
-        disabled={fieldsDisabled}
-        onChange={touch(setSplitRows)}
-        taxLabel={steuerSpalte(reverseCharge, vorsteuerBeleg, rows)}
-        error={(feld, key) => error(`${feld === "netto" ? "aufteilung" : "kategorie"}-${key}`)}
-        withoutZero={Boolean(reverseCharge)}
-        allowCustom={splitCustomRateAllowed(rows, { reverseCharge: Boolean(reverseCharge), foreign, date: taxRateDate(f) })}
-        date={taxRateDate(f)}
-        onDissolve={() => {
-          // Zurück zu einer Kategorie: die der ersten Zeile
-          touch(setCategory)(splitRows[0]?.category ?? "");
-          setOwnAccountId(splitRows[0]?.ownAccountId ?? "");
-          setSplitRows([]);
-        }}
-      />
-    </div>
   );
 }
 

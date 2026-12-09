@@ -17,9 +17,11 @@ function startSource(data: MigrationData): Source {
   if (data.connection || data.lastImport) return "lexoffice";
   if (data.sevdeskConnection || data.sevdeskImport || data.sevdeskExportImport) return "sevdesk";
   if (data.fastbillConnection || data.fastbillImport) return "fastbill";
+  if (data.mocoConnection || data.mocoImport) return "moco";
   if (data.accountableImport) return "accountable";
   if (data.bbImport) return "buchhaltungsbutler";
   if (data.wisoImport) return "wiso";
+  if (data.papierkramExportImport) return "papierkram-export";
   return "lexoffice";
 }
 
@@ -65,9 +67,11 @@ export function Migration({ data }: { data: MigrationData }) {
             data.sevdeskImport ||
             data.sevdeskExportImport ||
             data.fastbillImport ||
+            data.mocoImport ||
             data.accountableImport ||
             data.bbImport ||
             data.wisoImport ||
+            data.papierkramExportImport ||
             data.externalImports.length,
         )}
       />

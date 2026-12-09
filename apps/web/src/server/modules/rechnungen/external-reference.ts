@@ -1,4 +1,4 @@
-import { discountFromColumns, formatExchangeRate, type UnitLabel } from "@haben/core";
+import { discountFromColumns, formatExchangeRate, istTabellenkurs, type UnitLabel } from "@haben/core";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -103,6 +103,9 @@ export function draftInputOf(invoice: Invoice, lines: InvoiceLine[]): DraftInput
     intro: invoice.intro,
     note: invoice.note,
     propertyRetention: invoice.propertyRetention,
+    groupedNumbering: invoice.groupedNumbering,
+    attachmentsInEInvoice: invoice.attachmentsInEInvoice,
+    deliveryAddress: invoice.deliveryAddress,
     buyerOrderReference: invoice.buyerOrderReference,
     sellerOrderReference: invoice.sellerOrderReference,
     despatchAdviceReference: invoice.despatchAdviceReference,
@@ -117,8 +120,8 @@ export function draftInputOf(invoice: Invoice, lines: InvoiceLine[]): DraftInput
     quoteId: invoice.quoteId,
     deducts: [...new Set(lines.flatMap((line) => (line.deductionOf ? [line.deductionOf] : [])))],
     currency: invoice.currency,
-    exchangeRate: invoice.exchangeRate && invoice.exchangeRateSource !== "ust" ? formatExchangeRate(invoice.exchangeRate) : null,
-    exchangeRateDate: invoice.exchangeRateSource === "ust" ? null : invoice.exchangeRateDate,
+    exchangeRate: invoice.exchangeRate && !istTabellenkurs(invoice.exchangeRateSource) ? formatExchangeRate(invoice.exchangeRate) : null,
+    exchangeRateDate: istTabellenkurs(invoice.exchangeRateSource) ? null : invoice.exchangeRateDate,
     // Rabatte bleiben, wenn die API nur andere Felder ändert; die API selbst setzt keine
     discount: discountFromColumns(invoice.discountPercent, invoice.discountAmount),
     lines: lines

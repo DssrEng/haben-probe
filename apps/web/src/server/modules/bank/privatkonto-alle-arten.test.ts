@@ -117,9 +117,16 @@ describe.skipIf(!testDatabaseUrl)("Privatkonto: jede Buchungsart gegen Entnahme 
   }
 
   /** Eigenes Konto mit Zweck; die IBAN ist erfunden und je Aufruf eindeutig */
+  function deutscheIban(bankleitzahl: string, konto: string) {
+    const zahlen = `${bankleitzahl}${konto}131400`; // D=13, E=14, Prüfziffer 00 (Modulo 97, ISO 13616)
+    let rest = 0;
+    for (const z of zahlen) rest = (rest * 10 + Number(z)) % 97;
+    return `DE${String(98 - rest).padStart(2, "0")}${bankleitzahl}${konto}`;
+  }
+
   async function konto(purpose: "privat" | "geschaeft", name = purpose === "privat" ? "Privatkonto" : "Geschäftskonto") {
     lauf++;
-    return bank.createAccount(actor, { name, iban: `DE4450010517540732${String(4000 + lauf)}`, purpose });
+    return bank.createAccount(actor, { name, iban: deutscheIban("50010517", `540732${String(4000 + lauf).padStart(4, "0")}`), purpose });
   }
 
   /** Bankumsatz auf diesem Konto; gibt die Umsatz-Id zurück */
@@ -203,6 +210,25 @@ describe.skipIf(!testDatabaseUrl)("Privatkonto: jede Buchungsart gegen Entnahme 
     expect(await zeilen(transaction)).toEqual([
       { account: "1800", debit: 37_00, credit: 0 },
       { account: "2657", debit: 0, credit: 37_00 },
+    ]);
+  });
+
+  it("Mahngebühr und Verzugszinsen an Lieferanten, mit privatem Geld bezahlt, buchen als Aufwand gegen die Privateinlage (#610)", async () => {
+    await firma();
+    const privat = await konto("privat");
+    const mahnung = await umsatz(privat, "2026-11-12", -3_00, "Lieferant Beispiel");
+    const zins = await umsatz(privat, "2026-11-12", -1_25, "Lieferant Beispiel");
+
+    await bank.allocate(actor, { kind: "mahngebuehrGezahlt", transactionId: mahnung, amount: -3_00 });
+    await bank.allocate(actor, { kind: "verzugszinsGezahlt", transactionId: zins, amount: -1_25 });
+
+    expect(await zeilen(mahnung)).toEqual([
+      { account: "1890", debit: 0, credit: 3_00 },
+      { account: "4900", debit: 3_00, credit: 0 },
+    ]);
+    expect(await zeilen(zins)).toEqual([
+      { account: "1890", debit: 0, credit: 1_25 },
+      { account: "2110", debit: 1_25, credit: 0 },
     ]);
   });
 

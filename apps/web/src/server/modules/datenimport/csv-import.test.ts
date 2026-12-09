@@ -21,7 +21,9 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
   });
 
   async function company(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll" = "ist") {
-    await leeren(sql)`truncate asset_depreciations, assets, journal_lines, journal_entries, year_closings, contacts, articles, company cascade`;
+    await leeren(
+      sql,
+    )`truncate asset_depreciations, assets, journal_lines, journal_entries, year_closings, reserved_ledger_accounts, contacts, articles, company cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, customer_number_format, customer_number_next)
       values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen}, 'BY', 'K-{n}', 1)`;
   }
@@ -120,6 +122,19 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     expect(await csv.runCsvImport(actor, bytes(datei), options("kontakte"))).toEqual({ created: 1, duplicates: 1, failed: 0 });
     const [partner] = await sql`select kundennummer, debitor_nr, kreditor_nr, is_customer, is_supplier from contacts where name = 'Musterpartner GmbH'`;
     expect({ ...partner }).toEqual({ kundennummer: "K-42", debitor_nr: 10043, kreditor_nr: 70087, is_customer: true, is_supplier: true });
+  });
+
+  it("Kontakte: eine freigehaltene Nummer wird ein Fehler, eine Dublette bleibt eine Dublette (Refs #2315)", async () => {
+    await sql`insert into contacts (name, land, kundennummer, kreditor_nr) values ('Bestand KG', 'DE', 'K-7', 70070)`;
+    await sql`insert into reserved_ledger_accounts (role, number, source, partner_name) values ('kreditor', 70070, 'sevdesk', 'Alte Firma KG'), ('kreditor', 70071, 'sevdesk', null)`;
+    const datei = ["Kundennummer;Kreditorennummer;Firmenname", "K-7;70070;Bestand KG", ";70071;Neu GmbH", ";70072;Frei GmbH"].join("\r\n");
+    const preview = await csv.previewCsvImport(bytes(datei), options("kontakte"));
+    expect(preview.rows.map((r) => [r.line, r.status, r.message])).toEqual([
+      [2, "dublette", "Gibt es schon (Kundennummer k-7)"],
+      [3, "fehler", "Kreditor 70071 ist freigehalten: In sevDesk gehörte sie einem gelöschten Kontakt."],
+      [4, "neu", null],
+    ]);
+    expect(await csv.runCsvImport(actor, bytes(datei), options("kontakte"))).toEqual({ created: 1, duplicates: 1, failed: 1 });
   });
 
   it("Artikel: Windows-1252 mit Tabulator, eigene Zuordnung, Dubletten nach Artikelnummer", async () => {
@@ -327,7 +342,7 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     ["SKR03", "ist", "0320", "9000"],
     ["SKR04", "soll", "0520", "9000"],
   ] as const) {
-    it(`Anlagen (${kontenrahmen}, ${versteuerung}): Übernahme zum Stichtag ohne Buchung; die Eröffnung entsteht erst mit der AfA`, async () => {
+    it(`Anlagen (${kontenrahmen}, ${versteuerung}): Übernahme zum ersten Tag in Haben ohne Buchung; die Eröffnung entsteht erst mit der AfA`, async () => {
       await company(kontenrahmen, versteuerung);
       const stichtag = { stichtag: "2026-01-01" };
       const preview = await csv.previewCsvImport(bytes(ANLAGEN), options("anlagen", stichtag));
@@ -354,9 +369,9 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
         { account: vortrag, debit: 0, credit: 2_500_000 },
       ]);
 
-      // Nach gebuchter AfA 2026 kein Stichtag mehr in 2026: das änderte ein gebuchtes Jahr
+      // Nach gebuchter AfA 2026 kein erster Tag in Haben mehr in 2026: das änderte ein gebuchtes Jahr
       const later = await csv.previewCsvImport(bytes(ANLAGEN.replace("Pkw", "Pkw 2")), options("anlagen", stichtag));
-      expect(later.problem).toBe("Für 2026 ist die AfA schon gebucht; der Übernahmestichtag muss danach liegen, frühestens am 01.01.2027.");
+      expect(later.problem).toBe("Für 2026 ist die AfA schon gebucht; der erste Tag in Haben muss danach liegen, frühestens am 01.01.2027.");
       await expect(csv.runCsvImport(actor, bytes(ANLAGEN.replace("Pkw", "Pkw 2")), options("anlagen", stichtag))).rejects.toThrow("AfA schon gebucht");
     });
   }
@@ -373,10 +388,15 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     expect(preview.rows[0]!.message).toMatch(/§ 7 Abs. 2a EStG nur im Einzelunternehmen/);
   });
 
-  it("Anlagen: kein Stichtag in einem abgeschlossenen Jahr, Stichtag ist Pflicht", async () => {
+  it("Anlagen: erster Tag in Haben ist Pflicht und ein Monatserster, nicht in einem abgeschlossenen Jahr", async () => {
     await sql`insert into year_closings (year) values (2025)`;
     const preview = await csv.previewCsvImport(bytes(ANLAGEN), options("anlagen", { stichtag: "2025-06-01" }));
-    expect(preview.problem).toBe("Das Jahr 2025 ist abgeschlossen; der Übernahmestichtag muss danach liegen.");
-    await expect(csv.previewCsvImport(bytes(ANLAGEN), options("anlagen"))).rejects.toThrow("Übernahmestichtag");
+    expect(preview.problem).toBe("Das Jahr 2025 ist abgeschlossen; der erste Tag in Haben muss danach liegen.");
+    await expect(csv.previewCsvImport(bytes(ANLAGEN), options("anlagen"))).rejects.toThrow("erste Tag in Haben");
+    const silvester = await csv.previewCsvImport(bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }));
+    expect(silvester.problem).toBe(
+      "Der 31.12.2024 ist der letzte Tag des Jahres: Nimm den 01.01.2025 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+    );
+    await expect(csv.runCsvImport(actor, bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }))).rejects.toThrow("letzte Tag des Jahres");
   });
 });

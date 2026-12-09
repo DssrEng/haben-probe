@@ -38,6 +38,12 @@ angebote/                Nur wenn vorhanden: festgeschriebene Angebote des Jahre
                          angebote.csv mit Antwort des Kunden und daraus entstandener
                          Rechnung. Nur wenn vorhanden: zusätzliche Anhänge der Angebote
                          unter anhaenge/, Name: Nummer_Dateiname, mit anhaenge.csv.
+auftragsbestaetigungen/  Nur wenn vorhanden: festgeschriebene Auftragsbestätigungen als
+                         gespeichertes PDF; auftragsbestaetigungen.csv mit Beträgen,
+                         der Angebotsnummer, sofern vorhanden, und SHA-256.
+lieferscheine/           Nur wenn vorhanden: festgeschriebene Lieferscheine als
+                         gespeichertes PDF; lieferscheine.csv mit Datum, Lieferdatum,
+                         Kunde, Auftragsbestätigung und SHA-256.
 belege/                  Eingangsrechnungen und Quittungen als Originaldatei,
                          Name: Datum_Lieferant_Kurz-ID; belege.csv mit Beträgen je
                          Steuersatz, Status, Storno (Datum und Grund), SHA-256 und
@@ -84,19 +90,26 @@ bank/quellen.csv         Nur wenn vorhanden: Herkunft der abgerufenen Umsätze: 
 bank/klaerungen.csv      Nur wenn vorhanden: geklärte Konflikte im Abruf: bisheriger und
                          gelieferter Umsatz, die Entscheidung und ein neu angelegter
                          Umsatz; der abgelehnte Abruf steht in bank/importe.csv.
+bank/von-hand.csv        Nur wenn vorhanden: von Hand eingetragene Umsätze mit der
+                         letzten Fundstelle auf dem Kontoauszug, wer sie wann
+                         eingetragen hat und welchen Umsatz ein Storno aufhebt; jeder
+                         hat in bank/importe.csv einen Import im Format „hand“.
 umsatzsteuer/<JJJJ-MM>/  Voranmeldung mit den gespeicherten Kennzahlen (anmeldung.json),
                          jede Prüfung und Übermittlung (übermittlungen.csv) mit
                          ERiC-Protokoll (PDF) und gesendetem bzw. empfangenem XML;
                          bei einer Abgabe außerhalb von Haben der Vermerk mit dem
                          Übermittlungsprotokoll aus Mein ELSTER (PDF).
+steuer/feststellung.csv  Bei einer GbR mit gespeichertem Verteilungsschlüssel: Gewinnanteile,
+                         Einlagen und Entnahmen des Jahres je Gesellschafter, nach dem
+                         Vermerk der Anlage EÜR so, wie sie abgegeben wurden.
 stammdaten/              Kontakte (aktueller Stand und alle Versionen), Bankkonten und
                          Firmendaten. Das ELSTER-Zertifikat ist absichtlich nicht enthalten.
                          Nur wenn vorhanden: Bestätigungen von USt-IdNrn. beim BZSt im
                          Jahr (ustid-bestaetigungen.csv) mit der Antwort als Nachweis.
 lexoffice/               Nur bei übernommenem Altbestand: Rechnungen und Belege aus
-                         Lexware Office, sevDesk, FastBill oder BuchhaltungsButler (Spalte
+                         Lexware Office, sevDesk, FastBill, MOCO oder BuchhaltungsButler (Spalte
                          Quelle; in Lexoffice-ID steht bei sevDesk Art und ID, z. B. invoice/123,
-                         bei FastBill mit Präfix, z. B. fastbill/invoice/123) mit
+                         bei FastBill und MOCO mit Präfix, z. B. fastbill/invoice/123) mit
                          Originaldateien und Dateistand (belege.csv), Einzelzahlungen aus
                          sevDesk (zahlungen.csv), Bankumsätze aus sevDesk (bankumsaetze.csv,
                          ohne Tage, die der Zeitraum eines Kontoauszugs oder Abrufs in
@@ -106,6 +119,13 @@ lexoffice/               Nur bei übernommenem Altbestand: Rechnungen und Belege
                          Originalexporte des Jahres (originale/: DATEV, IDEA,
                          ELSTER-Protokolle, Kontoauszüge, Finanzberichte der
                          App-Stores).
+                         Belege aus sevDesk tragen in belege.csv die Tags (Spalte Tags).
+sevdesk/                 Nur bei Umzug aus sevDesk: Angebote, Auftragsbestätigungen und
+                         Lieferscheine (auftraege.csv, mit Spalte Tags), Mahnungen,
+                         Voranmeldungen, der Verlauf der Objekte im Jahr mit Notizen und
+                         Einträgen des Systems (verlauf.csv; eine bearbeitete Notiz mit jeder
+                         Fassung), die Notizen je Kontakt als Text (kontaktnotizen.txt) und
+                         die eigenen Kontaktfelder beim Export (kontaktfelder.csv).
 protokoll/audit.csv      Änderungsprotokoll des Jahres mit altem und neuem Wert, in der
                          Reihenfolge der Hash-Kette mit Vorgänger-Hash und Hash je Eintrag.
 protokoll/pruefwert.txt  Prüfwert (Kopf der Hash-Kette) beim Erstellen des Archivs und am
