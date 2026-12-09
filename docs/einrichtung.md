@@ -358,14 +358,14 @@ Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet
 
 ### Wechsel zur Regelbesteuerung
 
-Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteuerung ab**; vorgeschlagen ist der 1. Januar des laufenden Jahres. Bis zum Vortag bleibt es beim Kleinunternehmer; leer gilt die Regelbesteuerung ab dem Tag des Speicherns. Voranmeldung, Fristen und EÜR nehmen den Stand am Ende des Monats: Mit einem Tag mitten im Monat gilt dort schon der ganze Monat als Regelbesteuerung. Kleinunternehmer-Rechnungen lassen sich nach dem Ausschalten nicht mehr festschreiben, auch nicht für Leistungen vor dem Tag.
+Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteuerung ab**; vorgeschlagen ist der 1. Januar des laufenden Jahres. Bis zum Vortag bleibt es beim Kleinunternehmer; leer gilt die Regelbesteuerung ab dem Tag des Speicherns. Die EÜR nimmt den Stand am Ende jedes Monats, Voranmeldung und Fristen den am Ende ihres Zeitraums: Mit einem Tag mitten darin gilt dort schon der ganze Monat oder das ganze Quartal als Regelbesteuerung. Kleinunternehmer-Rechnungen lassen sich nach dem Ausschalten nicht mehr festschreiben, auch nicht für Leistungen vor dem Tag.
 
 Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so. Belege aus der Zeit davor, die du erst danach buchst, bucht Haben mit Vorsteuer; setze dort **Abziehbare Vorsteuer in %** auf 0 ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)).
 
 Den Tag kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
 
 - er in der Zukunft liegt,
-- er nicht nach deinem letzten Wechsel zum Kleinunternehmer liegt,
+- er am oder vor deinem letzten Wechsel zum Kleinunternehmer liegt,
 - ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung),
 - du in Haben nie Kleinunternehmer warst und vor dem Tag schon etwas festgehalten ist.
 
