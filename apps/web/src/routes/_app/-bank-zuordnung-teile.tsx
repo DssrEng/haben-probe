@@ -2,6 +2,7 @@ import { formatEuro } from "@haben/core";
 import { getRouteApi } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { vorschlagTitel } from "../../components/DirektVorschlag.ts";
+import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { BuchungLinks, VorgangLink, vorgangZumBeleg } from "../../components/Ledger.tsx";
 import { formatDate } from "../../lib/format.ts";
@@ -159,12 +160,14 @@ export function DirektVorschlagKarte({
   direct,
   directKinds,
   busy,
+  partners,
   onTransit,
 }: {
   direct: Direct;
   directKinds: Data["directKinds"];
   busy: boolean;
-  onTransit: (counterpart: Counterpart) => void;
+  partners: Data["gbrPartners"];
+  onTransit: (counterpart: Counterpart, partnerNumber?: number) => void;
 }) {
   const { kontenrahmen } = appRoute.useRouteContext();
   const counterpart = direct.counterpart;
@@ -184,9 +187,17 @@ export function DirektVorschlagKarte({
       </div>
       {counterpart && (
         <>
-          <button type="button" className="btn" disabled={busy} onClick={() => onTransit(counterpart)}>
-            Beide Seiten als Geldtransit buchen
-          </button>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              onTransit(counterpart, partners ? Number(new FormData(event.currentTarget).get("partnerNumber")) : undefined);
+            }}
+          >
+            {partners && <GbrPartnerSelect partners={partners} />}
+            <button type="submit" className="btn" disabled={busy}>
+              Beide Seiten als Geldtransit buchen
+            </button>
+          </form>
           <span className="small muted">
             Geld zwischen deinen eigenen Konten: Gegenbuchung vom {formatDate(counterpart.bookingDate)} über {formatEuro(Math.abs(counterpart.amount))} auf dem
             anderen Konto

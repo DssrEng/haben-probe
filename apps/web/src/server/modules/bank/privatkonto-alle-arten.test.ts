@@ -106,11 +106,11 @@ describe.skipIf(!testDatabaseUrl)("Privatkonto: jede Buchungsart gegen Entnahme 
   });
 
   /** Firma im gewünschten Profil; jeder Fall beginnt bei null */
-  async function firma(optionen: { rechtsform?: "einzelunternehmen" | "gmbh"; kontenrahmen?: "SKR03" | "SKR04"; versteuerung?: "ist" | "soll" } = {}) {
+  async function firma(optionen: { rechtsform?: "einzelunternehmen" | "gmbh" | "gbr"; kontenrahmen?: "SKR03" | "SKR04"; versteuerung?: "ist" | "soll" } = {}) {
     await leeren(sql)`truncate seals, audit_log, audit_chain, write_offs, allocations, journal_lines, journal_entries, bank_transactions, bank_imports,
       bank_accounts, vat_returns, loans, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts,
       document_cancellations, document_settlements, document_amounts, document_splits, documents, payslip_cancellations, payslips,
-      payroll_runs, employees, company cascade`;
+      payroll_runs, employees, gbr_partners, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, kontenrahmen, versteuerung, rechtsform)
       values (1, 'Beispielfirma', 'Beispielstraße 1', '28195', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', ${FIRMEN_IBAN},
               ${optionen.kontenrahmen ?? "SKR03"}, ${optionen.versteuerung ?? "ist"}, ${optionen.rechtsform ?? "einzelunternehmen"})`;
@@ -150,6 +150,113 @@ describe.skipIf(!testDatabaseUrl)("Privatkonto: jede Buchungsart gegen Entnahme 
       where e.source_type = 'allocation' and a.transaction_id = ${transactionId} order by l.account`;
     return rows.map((row) => ({ account: row.account, debit: row.debit, credit: row.credit }));
   }
+
+  it.each(["SKR03", "SKR04"] as const)("%s: Bankbuchungen auf dem Privatkonto der GbR zählen je Teil beim Gesellschafter (#2771)", async (kontenrahmen) => {
+    await firma({ rechtsform: "gbr", kontenrahmen });
+    const { saveGbrPartner } = await import("../stammdaten/index.ts");
+    const { gbrReport } = await import("../jahreserklaerung/index.ts");
+    await saveGbrPartner(actor, { number: 1, name: "Testperson A" });
+    await saveGbrPartner(actor, { number: 2, name: "Testperson B" });
+    const privat = await konto("privat");
+    const datum = "2026-10-28";
+    const transactionId = await umsatz(privat, datum, -3000);
+    const kategorie = { kategorie: "sonstiges", steuersatz: 0 };
+    await expect(bank.allocate(actor, { transactionId, kind: "kategorie", amount: -3000, kategorie })).rejects.toThrow(/Gesellschafter/);
+    await bank.allocateSplit(actor, {
+      transactionId,
+      parts: [
+        { kind: "kategorie", kategorie, amount: -1000, partnerNumber: 1 },
+        { kind: "steuer", steuer: { art: "gewst", jahr: 2026, posten: "steuer" }, amount: -2000, partnerNumber: 2 },
+      ],
+    });
+    const loanId = await darlehen.createLoan(actor, {
+      name: "Hausbank",
+      lender: "bank",
+      term: "ohne",
+      purpose: "betrieb",
+      openingBalance: 0,
+      openingDate: null,
+    });
+    await bank.allocate(actor, {
+      transactionId: await umsatz(privat, datum, 9000),
+      kind: "darlehen",
+      darlehen: { loanId, part: "auszahlung" },
+      amount: 9000,
+      partnerNumber: 2,
+    });
+    await bank.allocate(actor, { transactionId: await umsatz(privat, datum, -500), kind: "aufladung", kategorie, amount: -500, partnerNumber: 1 });
+    await lohn.saveEmployee(actor, null, ANGESTELLTER);
+    await lohn.abrechnen(actor, { year: 2026, month: 10, zahltag: datum });
+    const [entwurf] = await sql<{ id: string }[]>`select id from payslips where locked_at is null`;
+    await lohn.festschreiben(actor, { id: entwurf!.id, gegengeprueft: true }, datum);
+    await bank.allocate(actor, { transactionId: await umsatz(privat, datum, -400), kind: "lohn", amount: -400, partnerNumber: 2 });
+    expect(await gbrReport(2026, 0)).toMatchObject({
+      ohneZuordnung: { einlagen: 0, entnahmen: 0 },
+      rows: [
+        { number: 1, einlagen: 1500, entnahmen: 0 },
+        { number: 2, einlagen: 2400, entnahmen: 9000 },
+      ],
+    });
+    const [teil] = (await bank.transactionDetail(transactionId))!.allocations;
+    await bank.reverseAllocation(actor, teil!.id, datum);
+    expect(await gbrReport(2026, 0)).toMatchObject({
+      ohneZuordnung: { einlagen: 0, entnahmen: 0 },
+      rows: [
+        { number: 1, einlagen: 500 },
+        { number: 2, einlagen: 400 },
+      ],
+    });
+  });
+
+  it.each(["SKR03", "SKR04"] as const)(
+    "%s: Store-Auszahlung ordnet nur den Eingang auf dem privaten Konto dem Gesellschafter zu (#2771)",
+    async (kontenrahmen) => {
+      await firma({ rechtsform: "gbr", kontenrahmen });
+      const { saveGbrPartner } = await import("../stammdaten/index.ts");
+      const { storePayoutView, takeOverStorePayout } = await import("../stores/index.ts");
+      const { gbrReport, gbrKapitalkonten } = await import("../jahreserklaerung/index.ts");
+      const { db } = await import("../../db/index.ts");
+      await saveGbrPartner(actor, { number: 1, name: "Testperson A" });
+      await saveGbrPartner(actor, { number: 2, name: "Testperson B" });
+      const google = await bank.createProviderAccount(actor, { name: "Google Play", provider: "googleplay" });
+      await db.transaction((tx) =>
+        bank.storeStatement(
+          tx,
+          {
+            format: "googleplay-earnings",
+            currency: "EUR",
+            warnings: [],
+            transactions: [
+              {
+                bookingDate: "2026-09-30",
+                amount: 1200,
+                currency: "EUR",
+                counterpartyName: "Google Play",
+                purpose: "September",
+                bankReference: "googleplay-earnings-2026-09",
+                index: 0,
+              },
+            ],
+          },
+          { filename: "September", sha256: "monat" },
+          google.id,
+        ),
+      );
+      const transactionId = await umsatz(await konto("privat"), "2026-10-28", 1200, "Google Payment Ireland Ltd");
+      const view = (await storePayoutView(transactionId))!;
+      const auszahlung = { transactionId, monthIds: view.months.map((m) => m.id) };
+      await expect(takeOverStorePayout(actor, auszahlung)).rejects.toThrow(/Gesellschafter/);
+      await takeOverStorePayout(actor, { ...auszahlung, partnerNumber: 2 });
+      const personen =
+        await sql`select e.gbr_partner_number from journal_entries e join allocations a on a.id = e.source_id where a.kind = 'geldtransit' order by e.gbr_partner_number nulls last`;
+      expect(personen.map((p) => p.gbr_partner_number)).toEqual([2, null]);
+      expect(await gbrReport(2026, 0)).toMatchObject({ rows: [{ entnahmen: 0 }, { entnahmen: 1200 }], ohneZuordnung: { einlagen: 0, entnahmen: 0 } });
+      expect((await gbrKapitalkonten(2026)).konten).toMatchObject([
+        { number: 1, entnahmen: 0 },
+        { number: 2, entnahmen: 1200 },
+      ]);
+    },
+  );
 
   it("Sondervorauszahlung als Ausgang bucht gegen die Privateinlage, nicht gegen die Bank", async () => {
     await firma();

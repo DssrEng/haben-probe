@@ -60,14 +60,14 @@ function text(knoten: ReactNode): string {
 }
 
 function box(view: ReturnType<typeof angebot>, amount = 1000) {
-  const baum = StorePayoutBox({ view, amount, transactionId: "tx", busy: false, run: (work) => void work() });
+  const baum = StorePayoutBox({ partners: null, view, amount, transactionId: "tx", busy: false, run: (work) => void work() });
   const haken = elemente(baum, "input");
   const knopf = elemente(baum, "button")[0]!;
   return {
     gewaehlt: view.months.filter((_, i) => haken[i]!.props.checked).map((m) => m.id),
     umschalten: (id: string) => (haken[view.months.findIndex((m) => m.id === id)]!.props.onChange as () => void)(),
     gesperrt: knopf.props.disabled as boolean,
-    buchen: () => (knopf.props.onClick as () => void)(),
+    buchen: () => (elemente(baum, "form")[0]!.props.onSubmit as (event: { preventDefault(): void }) => void)({ preventDefault() {} }),
   };
 }
 
@@ -138,13 +138,13 @@ describe("StorePayoutBox: Auswahl folgt dem Angebot (#1851)", () => {
   });
 
   it("Angebot ohne Monate und ohne Konto wirft nicht", () => {
-    expect(() => StorePayoutBox({ view: angebot([]), amount: 1, transactionId: "tx", busy: false, run: () => undefined })).not.toThrow();
+    expect(() => StorePayoutBox({ partners: null, view: angebot([]), amount: 1, transactionId: "tx", busy: false, run: () => undefined })).not.toThrow();
   });
 });
 
 describe("StorePayoutBox: Hinweis auf die Buchung (#2461)", () => {
   const hinweis = (view: ReturnType<typeof angebot>) =>
-    elemente(StorePayoutBox({ view, amount: 1200, transactionId: "tx", busy: false, run: () => undefined }), "p")
+    elemente(StorePayoutBox({ partners: null, view, amount: 1200, transactionId: "tx", busy: false, run: () => undefined }), "p")
       .map((p) => text(p.props.children as ReactNode))
       .join(" ");
 

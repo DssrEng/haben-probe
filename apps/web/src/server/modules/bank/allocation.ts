@@ -1,4 +1,4 @@
-import { gbrPartnerForPosting, gbrPartnerNumberSchema } from "../stammdaten/index.ts";
+import { gbrPartnerForPosting, gbrPartnerWahl, gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 // Zuordnung eines Umsatzes: Arten, Schemata und Buchung eines Teils, auch als Aufteilung
 import { insertAllocation } from "./settlement-store.ts";
 import { randomUUID } from "node:crypto";
@@ -168,13 +168,15 @@ export async function bookPart(
   bank: LockedTransaction,
   part: Part & z.infer<typeof reassignmentSchema>,
   splitId: string | null,
+  automatisch = false,
 ) {
   // Gebühren, Zinserträge, Privat und Geldtransit ergeben auf einem privaten Konto keinen Geschäftsvorfall (#873)
   if (!aufKontoAngeboten(part.kind, bank.purpose)) throw new BankError(PRIVAT_NICHT_BUCHBAR);
   // Eine Aufladung gibt es nur im Einzelunternehmen (#1356): Eine Gesellschaft mit Bilanz weist den Betrag bis zur
   // Rechnung als Forderung aus (§ 246 Abs. 1 HGB), nicht als Aufwand; die Auswahl bietet sie dort auch nicht an
   if (!aufRechtsformAngeboten(part.kind, company.rechtsform)) throw new BankError(AUFLADUNG_NICHT_BUCHBAR);
-  const gbrPartnerNumber = await gbrPartnerForPosting(tx, company.rechtsform === "gbr" && part.kind === "privat", part.partnerNumber);
+  const privat = company.rechtsform === "gbr" && (bank.purpose === "privat" || part.kind === "privat");
+  const gbrPartnerNumber = await (automatisch ? gbrPartnerWahl : gbrPartnerForPosting)(tx, privat, part.partnerNumber);
   const source = await reassignmentSource(tx, bank.id, part.amount, part.reassignsId);
   const date = source?.date ?? bank.bookingDate;
   let lines: PostingLine[];
@@ -246,7 +248,7 @@ export async function allocate(actor: string, input: AllocationInput): Promise<v
 }
 
 /** Wie allocate, in einer laufenden Transaktion; etwa zusammen mit dem Buchen des Belegs (Dauerbelege) */
-export async function allocateIn(tx: Tx, input: AllocationInput): Promise<void> {
+export async function allocateIn(tx: Tx, input: AllocationInput, automatisch = false): Promise<void> {
   const company = await openBooks(tx);
   const bank = await lockTransaction(tx, input.transactionId);
   if (input.amount === 0 || Math.sign(input.amount) !== Math.sign(bank.amount)) {
@@ -256,7 +258,7 @@ export async function allocateIn(tx: Tx, input: AllocationInput): Promise<void> 
     throw new BankError("Der Betrag ist größer als der noch offene Teil des Umsatzes.");
   }
   const { transactionId: _transactionId, ...part } = input;
-  await bookPart(tx, company, bank, part, null);
+  await bookPart(tx, company, bank, part, null, automatisch);
 }
 
 /**

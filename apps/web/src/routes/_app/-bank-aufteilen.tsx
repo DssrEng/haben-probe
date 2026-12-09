@@ -84,6 +84,7 @@ export function teilFehler(
   open: number,
   sources: Detail["reassignment"] = [],
   gbr = false,
+  privatKonto = false,
 ): Record<string, string | null> {
   return Object.fromEntries(
     rows.flatMap((r, i) => [
@@ -104,7 +105,7 @@ export function teilFehler(
                 : `Zusammen sind ${formatDecimal(Math.abs(rest))} € zu viel verteilt.`
               : null,
       ],
-      [`partner-${r.key}`, gbr && r.target === "privat" && !r.partnerNumber ? "Wähle einen Gesellschafter." : null],
+      [`partner-${r.key}`, gbr && (privatKonto || r.target === "privat") && !r.partnerNumber ? "Wähle einen Gesellschafter." : null],
       [`jahr-${r.key}`, r.target === "steuer" && !steuerangabe(r.steuer) ? BEZUGSJAHR_FEHLER : null],
       [`herkunft-${r.key}`, reassignmentError(sources, parsed[i] ?? null, r.reassignment)],
     ]),
@@ -118,7 +119,7 @@ function toPart(row: SplitRow, amount: number): SplitPart {
   if (row.target === "steuer" && angabe) return { kind: "steuer", amount, steuer: angabe };
   if (row.target === "darlehen") return { kind: "darlehen", amount, darlehen: row.darlehen };
   if (row.target === "kategorie") return { kind: "kategorie", amount, kategorie: row.kategorie };
-  return { kind: row.target as DirectBooking, amount, partnerNumber: row.target === "privat" ? row.partnerNumber : undefined };
+  return { kind: row.target as DirectBooking, amount };
 }
 
 function SplitTargetField({
@@ -181,27 +182,14 @@ function ZielFelder({
   amount,
   optionen,
   jahrFehler,
-  partnerFehler,
   update,
 }: {
   row: SplitRow;
   amount: number | null;
-  optionen: { steuer: SteuerOptionen; darlehen: DarlehenOptionen; kategorie: KategorieOptionen; gbrPartners?: Data["gbrPartners"] };
+  optionen: { steuer: SteuerOptionen; darlehen: DarlehenOptionen; kategorie: KategorieOptionen };
   jahrFehler: string | undefined;
-  partnerFehler: string | undefined;
   update: (patch: Partial<SplitRow>) => void;
 }) {
-  if (row.target === "privat" && optionen.gbrPartners)
-    return (
-      <div style={{ gridColumn: "1 / -1" }}>
-        <GbrPartnerSelect
-          partners={optionen.gbrPartners}
-          value={row.partnerNumber}
-          onChange={(partnerNumber) => update({ partnerNumber })}
-          error={partnerFehler}
-        />
-      </div>
-    );
   if (row.target === "steuer")
     return (
       <div style={{ gridColumn: "1 / -1" }}>
@@ -245,7 +233,7 @@ export function SplitForm({
   /** Ziele der weiteren Zeilen statt der Bankgebühren, etwa die Korrekturen der Rechnung */
   gegenposten?: readonly Gegenposten[];
   splitCandidates: SplitTarget[];
-  reassignmentDetail: Pick<Detail, "transaction" | "reassignment" | "allocations">;
+  reassignmentDetail: Pick<Detail, "transaction" | "reassignment" | "allocations" | "privatKonto">;
   gesellschaft: boolean;
   gbrPartners?: Data["gbrPartners"];
   directKinds: Data["directKinds"];
@@ -268,7 +256,7 @@ export function SplitForm({
   const sum = parsed.reduce<number>((s, p) => s + (p ?? 0), 0);
   const rest = tx.open - sum;
   const sources = reassignmentDetail.reassignment;
-  const { form, error, check } = useSubmitCheck(teilFehler(rows, parsed, rest, tx.open, sources, Boolean(gbrPartners)));
+  const { form, error, check } = useSubmitCheck(teilFehler(rows, parsed, rest, tx.open, sources, Boolean(gbrPartners), reassignmentDetail.privatKonto));
 
   function update(key: number, patch: Partial<SplitRow>) {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -284,7 +272,13 @@ export function SplitForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!check()) return;
-        onSubmit(rows.map((r, i) => ({ ...toPart(r, parsed[i]!), reassignsId: reassignmentId(r.reassignment, sources, parsed[i]!) })));
+        onSubmit(
+          rows.map((r, i) => ({
+            ...toPart(r, parsed[i]!),
+            partnerNumber: reassignmentDetail.privatKonto || r.target === "privat" ? r.partnerNumber : undefined,
+            reassignsId: reassignmentId(r.reassignment, sources, parsed[i]!),
+          })),
+        );
       }}
     >
       <div className="section-label">Aufteilen</div>
@@ -337,12 +331,21 @@ export function SplitForm({
               />
             </div>
           )}
+          {gbrPartners && (reassignmentDetail.privatKonto || row.target === "privat") && (
+            <div style={{ gridColumn: "1 / -1" }}>
+              <GbrPartnerSelect
+                partners={gbrPartners}
+                value={row.partnerNumber}
+                onChange={(partnerNumber) => update(row.key, { partnerNumber })}
+                error={error(`partner-${row.key}`)}
+              />
+            </div>
+          )}
           <ZielFelder
             row={row}
             amount={parsed[index] ?? null}
-            optionen={{ steuer: steuerOptionen, darlehen: darlehenOptionen, kategorie: kategorieOptionen, gbrPartners }}
+            optionen={{ steuer: steuerOptionen, darlehen: darlehenOptionen, kategorie: kategorieOptionen }}
             jahrFehler={error(`jahr-${row.key}`)}
-            partnerFehler={error(`partner-${row.key}`)}
             update={(patch) => update(row.key, patch)}
           />
         </div>

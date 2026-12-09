@@ -174,6 +174,6 @@ export async function bookAndAllocateDauerbeleg(actor: string, input: z.infer<ty
       const [stand] = await tx.select({ status: schema.documents.status }).from(schema.documents).where(eq(schema.documents.id, input.documentId));
       if (stand?.status !== "gebucht") throw new DauerbelegError("Der Umrechnungskurs des Monats fehlt in Haben. Ordne den Beleg zu, sobald er gebucht ist.");
     }
-    await allocateIn(tx, { kind: "document", transactionId: input.transactionId, documentId: input.documentId, amount: documentOpen(doc.gross, 0) });
+    await allocateIn(tx, { kind: "document", transactionId: input.transactionId, documentId: input.documentId, amount: documentOpen(doc.gross, 0) }, true);
   });
 }
