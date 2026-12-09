@@ -63,10 +63,7 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     net: s.net,
     tax: reverseCharge ? s.berechnet : s.tax,
     anzahl: Math.max(1, belegt.filter((p) => p.taxRate === s.taxRate).length),
-    ausBeleg:
-      !reverseCharge &&
-      Boolean(steuerLautBeleg[s.taxRate]?.trim()) &&
-      !(rowState.steuerGehalten?.current?.has(s.taxRate) ?? false),
+    ausBeleg: !reverseCharge && Boolean(steuerLautBeleg[s.taxRate]?.trim()) && !(rowState.steuerGehalten?.current?.has(s.taxRate) ?? false),
     vorsteuerAnteil: parseVorsteuerAnteil(vorsteuerAnteile[s.taxRate] ?? ""),
   }));
   // Entnahmen je Satz für die Vorschau der Vorsteuer; null, solange ein Privatanteil ungültig ist (#1221)

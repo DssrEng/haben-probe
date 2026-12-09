@@ -12,10 +12,7 @@ import { Icon } from "../../../components/Icon.tsx";
  */
 
 /** Die Hinweise aus den Satzzeilen des Eingabestands; an einem gebuchten Beleg keiner */
-export function steuerHinweiseAmBeleg(
-  f: { parsed: readonly SatzsteuerZeile[] },
-  locked: boolean,
-): string[] {
+export function steuerHinweiseAmBeleg(f: { parsed: readonly SatzsteuerZeile[] }, locked: boolean): string[] {
   return locked ? [] : steuerSatzHinweise(f.parsed);
 }
 
