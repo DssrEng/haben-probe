@@ -138,6 +138,15 @@ describe("Steuer je Satzzeile gegen Netto × Satz (#2790)", () => {
     expect(steuerWeichtVomSatzAb([{ taxRate: 700, net: 925, tax: 50, anzahl: 10, ausBeleg: true }])).toHaveLength(1);
   });
 
+  it("ein Bon, der die Steuer je Position aus dem Brutto rundet, bleibt still", () => {
+    // 24 Positionen zu 1,16 € brutto bei 19 %: je 0,19 € Steuer (0,1852 € gerundet) und 0,97 € netto als Rest. Ausgewiesen
+    // sind 4,56 €, aus 23,28 € netto wären es 4,42 €. Der Rundungsfehler je Position wirkt in der Steuer und über das
+    // Netto noch einmal mit dem Satz: bis 0,5 × 1,19 Cent je Position, hier 14 Cent
+    expect(steuerWeichtVomSatzAb([{ taxRate: 1900, net: 2_328, tax: 456, anzahl: 24, ausBeleg: true }])).toEqual([]);
+    // Ein Cent mehr ist keine Rundung mehr
+    expect(steuerWeichtVomSatzAb([{ taxRate: 1900, net: 2_328, tax: 457, anzahl: 24, ausBeleg: true }])).toHaveLength(1);
+  });
+
   it("die Toleranz bleibt bei einer Position bei einem Cent", () => {
     expect(toleranzFuer(1)).toBe(1);
     expect(toleranzFuer(2)).toBe(2);
