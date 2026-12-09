@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, parseEuro, type DirectBooking } from "@haben/core";
+import { amountError, direktMitKostenstelle, formatDecimal, parseEuro, type DirectBooking } from "@haben/core";
 import { useState } from "react";
 import { BEZUGSJAHR_FEHLER, SteuerFelder, steuerangabe, steuerWahlFuer, type SteuerOptionen, type SteuerWahl } from "../../components/SteuerFelder.tsx";
 import { DarlehenFelder, darlehenWahlFuer, type DarlehenOptionen, type DarlehenWahl } from "../../components/DarlehenFelder.tsx";
@@ -7,8 +7,10 @@ import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { Field } from "../../components/Field.tsx";
 import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../components/Icon.tsx";
-import { DARLEHEN_OPTION, type Data, type Detail, KATEGORIE_OPTION, STEUER_OPTION, itemLabel, itemTarget } from "./-bank-daten.ts";
+import { type Data, type Detail, itemTarget, signed } from "./-bank-daten.ts";
+import { SplitTargetField } from "./-bank-zuordnung-wahl.tsx";
 import { ReassignmentField, reassignmentError, reassignmentId } from "./-bank-wiederzuordnung.tsx";
+import { BankKostenstellenWahl, sichtbareKostenwahl, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
 
 export type SplitTarget = Detail["splitCandidates"][number];
 
@@ -24,7 +26,7 @@ type SplitTargetPart =
   | { kind: "kategorie"; amount: number; kategorie: KategorieWahl }
   | { kind: DirectBooking; amount: number };
 
-export type SplitPart = SplitTargetPart & { reassignsId?: string | null; partnerNumber?: number };
+export type SplitPart = SplitTargetPart & BankKostenwahl & { reassignsId?: string | null; partnerNumber?: number };
 
 export interface SplitRow {
   key: number;
@@ -39,11 +41,10 @@ export interface SplitRow {
   darlehen: DarlehenWahl;
   /** Nur bei "kategorie": Kategorie und Steuersatz */
   kategorie: KategorieWahl;
+  kostenwahl?: BankKostenwahl;
 }
 
 export let nextSplitKey = 1;
-
-export const signed = (cents: number) => `${cents < 0 ? "-" : ""}${formatDecimal(Math.abs(cents))}`;
 
 /** Gegenposten einer Aufteilung mit seinem offenen Betrag, etwa eine Korrektur der Rechnung (#1398) */
 type Gegenposten = Pick<SplitTarget, "type" | "id" | "open">;
@@ -111,65 +112,20 @@ export function teilFehler(
   ) as Record<string, string | null>;
 }
 
-function toPart(row: SplitRow, amount: number): SplitPart {
+function toPart(row: SplitRow, amount: number, vorgabe: BankKostenwahl): SplitPart {
   const [type, id] = row.target.split(":");
   if (id) return itemTarget(type, id, amount);
   const angabe = steuerangabe(row.steuer);
   if (row.target === "steuer" && angabe) return { kind: "steuer", amount, steuer: angabe };
   if (row.target === "darlehen") return { kind: "darlehen", amount, darlehen: row.darlehen };
-  if (row.target === "kategorie") return { kind: "kategorie", amount, kategorie: row.kategorie };
-  return { kind: row.target as DirectBooking, amount, partnerNumber: row.target === "privat" ? row.partnerNumber : undefined };
-}
-
-function SplitTargetField({
-  index,
-  target,
-  candidates,
-  directKinds,
-  error,
-  onChange,
-}: {
-  index: number;
-  target: string;
-  candidates: SplitTarget[];
-  directKinds: Data["directKinds"];
-  error: string | undefined;
-  onChange: (value: string, item?: SplitTarget) => void;
-}) {
-  return (
-    <Field label={`Teil ${index + 1}`} error={error}>
-      {(control) => (
-        <select
-          {...control}
-          value={target}
-          onChange={(event) => {
-            const value = event.target.value;
-            onChange(
-              value,
-              candidates.find((candidate) => `${candidate.type}:${candidate.id}` === value),
-            );
-          }}
-        >
-          <option value="">Bitte wählen</option>
-          <optgroup label="Rechnungen, Belege und Voranmeldungen">
-            {candidates.map((candidate) => (
-              <option key={`${candidate.type}:${candidate.id}`} value={`${candidate.type}:${candidate.id}`}>
-                {itemLabel(candidate)} · {candidate.partyName} · offen {signed(candidate.open)} €
-              </option>
-            ))}
-          </optgroup>
-          {/* Die Aufladung bleibt eine Einzelbuchung und ist kein Teil einer Aufteilung (#1356). */}
-          <optgroup label="Direkt buchen">
-            {[...directKinds, KATEGORIE_OPTION, STEUER_OPTION, DARLEHEN_OPTION].map((kind) => (
-              <option key={kind.value} value={kind.value}>
-                {kind.label}
-              </option>
-            ))}
-          </optgroup>
-        </select>
-      )}
-    </Field>
-  );
+  const kostenwahl = direktMitKostenstelle(row.target) ? sichtbareKostenwahl(row.kostenwahl ?? {}, vorgabe) : undefined;
+  if (row.target === "kategorie") return { kind: "kategorie", amount, kategorie: row.kategorie, ...kostenwahl };
+  return {
+    kind: row.target as DirectBooking,
+    amount,
+    partnerNumber: row.target === "privat" ? row.partnerNumber : undefined,
+    ...kostenwahl,
+  };
 }
 
 /**
@@ -186,7 +142,14 @@ function ZielFelder({
 }: {
   row: SplitRow;
   amount: number | null;
-  optionen: { steuer: SteuerOptionen; darlehen: DarlehenOptionen; kategorie: KategorieOptionen; gbrPartners?: Data["gbrPartners"] };
+  optionen: {
+    steuer: SteuerOptionen;
+    darlehen: DarlehenOptionen;
+    kategorie: KategorieOptionen;
+    gbrPartners?: Data["gbrPartners"];
+    kostenstellen: Data["kostenstellen"];
+    kostenVorgabe: BankKostenwahl;
+  };
   jahrFehler: string | undefined;
   partnerFehler: string | undefined;
   update: (patch: Partial<SplitRow>) => void;
@@ -214,13 +177,24 @@ function ZielFelder({
         <DarlehenFelder options={optionen.darlehen} value={row.darlehen} onChange={(darlehen) => update({ darlehen })} />
       </div>
     );
+  const kostenfelder = direktMitKostenstelle(row.target) && (
+    <BankKostenstellenWahl
+      kostenstellen={optionen.kostenstellen}
+      vorgabe={optionen.kostenVorgabe}
+      wert={row.kostenwahl ?? {}}
+      onChange={(kostenwahl) => update({ kostenwahl })}
+    />
+  );
   if (row.target === "kategorie")
     return (
-      <div style={{ gridColumn: "1 / -1" }}>
-        <KategorieFelder options={optionen.kategorie} value={row.kategorie} amount={amount} onChange={(kategorie) => update({ kategorie })} />
-      </div>
+      <>
+        <div style={{ gridColumn: "1 / -1" }}>
+          <KategorieFelder options={optionen.kategorie} value={row.kategorie} amount={amount} onChange={(kategorie) => update({ kategorie })} />
+        </div>
+        {kostenfelder}
+      </>
     );
-  return null;
+  return kostenfelder;
 }
 
 /** Splitbuchung: den offenen Teil eines Umsatzes auf mehrere Ziele verteilen, Vorzeichen wie auf dem Konto */
@@ -236,6 +210,8 @@ export function SplitForm({
   steuerOptionen,
   darlehenOptionen,
   kategorieOptionen,
+  kostenstellen,
+  kostenVorgabe,
   busy,
   onCancel,
   onSubmit,
@@ -252,6 +228,8 @@ export function SplitForm({
   steuerOptionen: SteuerOptionen;
   darlehenOptionen: DarlehenOptionen;
   kategorieOptionen: KategorieOptionen;
+  kostenstellen: Data["kostenstellen"];
+  kostenVorgabe: BankKostenwahl;
   busy: boolean;
   onCancel: () => void;
   onSubmit: (parts: SplitPart[]) => void;
@@ -284,7 +262,7 @@ export function SplitForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!check()) return;
-        onSubmit(rows.map((r, i) => ({ ...toPart(r, parsed[i]!), reassignsId: reassignmentId(r.reassignment, sources, parsed[i]!) })));
+        onSubmit(rows.map((r, i) => ({ ...toPart(r, parsed[i]!, kostenVorgabe), reassignsId: reassignmentId(r.reassignment, sources, parsed[i]!) })));
       }}
     >
       <div className="section-label">Aufteilen</div>
@@ -340,7 +318,7 @@ export function SplitForm({
           <ZielFelder
             row={row}
             amount={parsed[index] ?? null}
-            optionen={{ steuer: steuerOptionen, darlehen: darlehenOptionen, kategorie: kategorieOptionen, gbrPartners }}
+            optionen={{ steuer: steuerOptionen, darlehen: darlehenOptionen, kategorie: kategorieOptionen, gbrPartners, kostenstellen, kostenVorgabe }}
             jahrFehler={error(`jahr-${row.key}`)}
             partnerFehler={error(`partner-${row.key}`)}
             update={(patch) => update(row.key, patch)}
