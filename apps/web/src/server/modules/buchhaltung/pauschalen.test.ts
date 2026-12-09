@@ -31,6 +31,35 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
       join journal_entries e on e.id = l.entry_id where e.id = ${journalEntryId} order by l.debit desc`
     ).map((r) => ({ ...r }));
 
+  // Der einzige Schreibpfad, der einen Geldbetrag ohne Beleg erzeugt, und der einzige mit Jahresbezug: Der Test prueft
+  // Betrag, Datum, Konto, Herkunft, die Einmal-je-Jahr-Sperre und dass ein Storno die Sperre wieder oeffnet.
+  it("bucht die Jahrespauschale Arbeitszimmer am 31.12. auf 4288 mit eigener Herkunft, einmal je Jahr (#2391)", async () => {
+    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: 12 }, today);
+    expect(row).toMatchObject({ art: "arbeitszimmer", date: "2025-12-31", amount: 126_000 });
+    expect(await linesOf(row.journalEntryId!)).toEqual([
+      { date: "2025-12-31", locked: true, account: "4288", debit: 126_000, credit: 0 },
+      { date: "2025-12-31", locked: true, account: "1890", debit: 0, credit: 126_000 },
+    ]);
+    // Herkunft: Ohne sie boege kontenaenderungen.ts die Buchung auf 4287 um und sie landete in der Tagespauschale
+    const [eintrag] = await sql`select source_type from journal_entries where id = ${row.journalEntryId}`;
+    expect(eintrag!.source_type).toBe("pauschaleArbeitszimmer");
+
+    // Elf Monate mit Mittelpunkt: 105 EUR weniger
+    await pauschalen.reversePauschale(actor, row.id);
+    const elf = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: 11 }, today);
+    expect(elf.amount).toBe(115_500);
+
+    // Einmal je Jahr, und nach dem Storno wieder
+    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: 12 }, today)).rejects.toThrow(/schon gebucht/);
+    await pauschalen.reversePauschale(actor, elf.id);
+    const neu = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: 12 }, today);
+    expect(neu.amount).toBe(126_000);
+
+    // Vor 2023 gibt es die Pauschale nicht, und ein Zukunftsjahr auch nicht
+    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2022, monate: 12 }, today)).rejects.toThrow(/erst ab 2023/);
+    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: 12 }, today)).rejects.toThrow(/Zukunft/);
+  });
+
   it("bucht Homeoffice-Tage zum Monatsende an Privateinlage", async () => {
     const row = await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2026-03", tage: 12 }, today);
     expect(row).toMatchObject({ art: "homeoffice", date: "2026-03-31", amount: 7200, details: { tage: 12 } });

@@ -3,6 +3,7 @@ import { fruehereKontoNamen } from "./kontenaenderungen.ts";
 import {
   entfernungspauschale,
   homeofficeSatz,
+  jahrespauschaleArbeitszimmer,
   PAUSCHALE_KONTEN,
   PAUSCHALE_LABEL,
   pauschaleArtDesKontos,
@@ -12,6 +13,25 @@ import {
 } from "./pauschalen.ts";
 
 describe("Pauschalen", () => {
+  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: 1.260 € im Jahr, 105 € je vollem Kalendermonat ohne Mittelpunkt. Die Vorschrift
+  // gilt ab 2023. Der Test rechnet die Betraege aus, statt sie zu wiederholen: Aendert jemand 10.500 auf einen
+  // anderen Cent-Satz, muss hier eine Zahl fallen.
+  it("Jahrespauschale Arbeitszimmer: 105 € je Monat mit Mittelpunkt, ab 2023, hoechstens zwoelf Monate", () => {
+    expect(jahrespauschaleArbeitszimmer(2023, 12)).toBe(126_000);
+    expect(jahrespauschaleArbeitszimmer(2024, 12)).toBe(126_000);
+    expect(jahrespauschaleArbeitszimmer(2025, 11)).toBe(115_500);
+    expect(jahrespauschaleArbeitszimmer(2025, 1)).toBe(10_500);
+    // Vor 2023 gab es die Pauschale nicht
+    expect(jahrespauschaleArbeitszimmer(2022, 12)).toBe(0);
+    expect(jahrespauschaleArbeitszimmer(2022, 11)).toBe(0);
+    // Mehr als zwoelf Monate gibt es nicht, und negative oder gebrochene Angaben zaehlen nicht
+    expect(jahrespauschaleArbeitszimmer(2025, 13)).toBe(126_000);
+    expect(jahrespauschaleArbeitszimmer(2025, 99)).toBe(126_000);
+    expect(jahrespauschaleArbeitszimmer(2025, 0)).toBe(0);
+    expect(jahrespauschaleArbeitszimmer(2025, -3)).toBe(0);
+    expect(jahrespauschaleArbeitszimmer(2025, 7.9)).toBe(73_500);
+  });
+
   it("Homeoffice: 6 € für bis zu 210 Tage ab 2023, davor 5 € für 120 Tage", () => {
     expect(homeofficeSatz(2025)).toEqual({ proTag: 600, maxTage: 210 });
     expect(homeofficeSatz(2022)).toEqual({ proTag: 500, maxTage: 120 });

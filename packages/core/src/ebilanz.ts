@@ -11,8 +11,8 @@ import { hinzurechnungPositionen } from "./ebilanz-hinzurechnung.ts";
 import { hinzurechnungStandardkonto } from "./koerperschaft.ts";
 
 /*
- * Zuordnung der Konten zu den Positionen der E-Bilanz (§ 5b EStG, HGB-Taxonomien 6.9 und 6.10, de-gaap-ci): mehr
- * Gliederung als im Kleinst-Abschluss (hgb.ts), Umsatzerlöse nach USt-Tatbestand, Aufwendungen und Anlagen nach Art.
+ * Zuordnung der Konten zu den Positionen der E-Bilanz (§ 5b EStG, HGB-Taxonomien 6.9 und 6.10, de-gaap-ci), feiner
+ * als der Kleinst-Abschluss (hgb.ts): Umsatzerlöse nach USt-Tatbestand, Aufwendungen nach Art, Anlagen nach Bilanzposition.
  *
  * Die Konten, die Haben selbst bucht, und die der Gewerbesteuer-Hinzurechnung (ebilanz-hinzurechnung.ts) haben eine feste
  * Position (KONTEN). Für alle anderen gilt die Auffangposition des Kleinst-Postens, den der DATEV-Kontenrahmen dem Konto
