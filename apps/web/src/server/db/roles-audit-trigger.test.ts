@@ -7,7 +7,7 @@ import { AUDIT_TABLES, readDatabaseAccess } from "./roles.ts";
 
 /**
  * Audit-Log, Kopf der Kette und Siegel schreibt bei getrennten Rollen nur der Trigger, nie die App-Anmeldung selbst
- * (drizzle/0454_audit_nur_trigger.sql, grantApplicationAccess in roles.ts).
+ * (drizzle/0455_audit_nur_trigger.sql, grantApplicationAccess in roles.ts).
  */
 describe.skipIf(!testDatabaseUrl)("App-Anmeldung schreibt Audit-Log und Siegel nur über Trigger (Postgres)", () => {
   let admin: postgres.Sql;

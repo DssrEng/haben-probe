@@ -2,7 +2,7 @@ import type postgres from "postgres";
 
 type Reader = postgres.Sql | postgres.TransactionSql;
 /**
- * Schreiben nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (drizzle/0454_audit_nur_trigger.sql).
+ * Schreiben nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (drizzle/0455_audit_nur_trigger.sql).
  * Mit Schreibrecht hängte die App erfundene Einträge als gültige Glieder an die Kette.
  */
 export const AUDIT_TABLES = ["audit_log", "audit_chain", "seals"];
@@ -159,7 +159,7 @@ export async function grantApplicationAccess(owner: postgres.Sql, app: Identity)
     // Ein externer, nicht privilegierter Eigentümer darf nur seine Funktionen freigeben, nicht z.B. pgcrypto ändern.
     // Triggerfunktionen feuern ohne EXECUTE; geprüft wird es nur bei CREATE TRIGGER (CreateTriggerFiringOn, nicht in
     // ExecCallTriggerFunc). Mit dem Recht hinge die App sie an eigene Tabellen, und haben_audit oder haben_seal liefen
-    // für sie mit den Rechten des Eigentümers (0454). Auch von PUBLIC, das es beim Anlegen jeder Funktion bekommt:
+    // für sie mit den Rechten des Eigentümers (0455). Auch von PUBLIC, das es beim Anlegen jeder Funktion bekommt:
     // https://www.postgresql.org/docs/18/sql-createtrigger.html
     // https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/commands/trigger.c
     // https://www.postgresql.org/docs/18/ddl-priv.html
