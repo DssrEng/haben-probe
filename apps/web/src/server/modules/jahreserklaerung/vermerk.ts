@@ -175,8 +175,7 @@ async function eingabePruefen(form: VermerkForm, year: number, input: Jahresverm
 async function bestandPruefen(form: VermerkForm, year: number, transferTicket: string): Promise<void> {
   const [closed] = await db.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
   if (KAPG_FORMS.has(form) && !closed) throw new AnnualError(`Die ${FORM_LABEL[form]} lässt sich erst vermerken, wenn ${year} abgeschlossen ist.`);
-  if (closed && form === "euer")
-    throw new AnnualError(`Das Jahr ${year} ist abgeschlossen; eine Abgabe außerhalb von Haben lässt sich nicht mehr vermerken.`);
+  if (closed && form === "euer") throw new AnnualError(`Das Jahr ${year} ist abgeschlossen; eine Abgabe außerhalb von Haben lässt sich nicht mehr vermerken.`);
   const [schonVermerkt] = await db
     .select({ id: schema.annualSubmissions.id })
     .from(schema.annualSubmissions)
