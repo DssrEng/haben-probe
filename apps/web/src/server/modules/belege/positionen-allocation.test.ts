@@ -149,6 +149,23 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => 
     ).rejects.toThrow("Position 2: Der Privatanteil passt nicht zur Fläche, laut Fläche sind 81,63 % privat");
   });
 
+  it("speichert die Fläche bei Steuer laut Rechnung, die von der gerechneten abweicht", async () => {
+    // 1.000,00 € netto zu 19 %, 40 von 80 qm: Das Formular spaltet vom Brutto der Position 1.190,00 € die Hälfte ab, 500,00 €
+    // und 95,00 € Steuer. Die Rechnung weist 190,05 € Steuer aus (§ 14 Abs. 4 Nr. 8 UStG), die 5 Cent trägt der Betrieb.
+    // Mit einem gewöhnlichen „davon privat“ zu 50 % speichert der Beleg so; mit der Fläche muss er es genauso.
+    await reset("SKR03");
+    const halb = { kind: "area", business: 40_000, total: 80_000 } as const;
+    const positionen = [
+      { ...miete, taxRate: 1900, net: 50_000 },
+      { ...entnahme, taxRate: 1900, net: 50_000, tax: 9_500, allocation: halb },
+    ];
+    const id = await beleg({ amounts: [{ taxRate: 1900, net: 100_000, tax: 19_005 }], positions: positionen } as Partial<Eingabe>);
+    expect(await geladen(id)).toEqual([
+      ["miete", 50_000, null, null],
+      ["privatentnahme", 50_000, 1, halb],
+    ]);
+  });
+
   it("lehnt eine Fläche unter einer anderen Kategorie als der Miete ab", async () => {
     await reset("SKR03");
     const { id } = await documents.uploadDocument(actor, { bytes: datei(), filename: "telefon.jpg" });
