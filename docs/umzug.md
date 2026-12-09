@@ -18,6 +18,7 @@ Haben übernimmt deinen Bestand aus der bisherigen Buchhaltung, damit du das Abo
 | BuchhaltungsButler | Exportdateien mit Testlauf | [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md) |
 | Accountable | DATEV-Export mit Originaldokumenten | [Umzug aus Accountable](accountable.md) |
 | WISO EÜR & Kasse | Buchungs-CSV, Listen per CSV-Import | [Umzug aus WISO](wiso.md) |
+| Papierkram | Jahres-ZIP (CSV, PDFs; optional Zeiten, Artikel, Kontoumsätze) | [Umzug aus Papierkram](papierkram.md) |
 | eigener Exportadapter | geprüftes JSON-Paket über die Betreiber-CLI | [Belegimport](belegimport.md) |
 
 <img src="screenshot-archiv.png" alt="Seite Archiv mit den Schritten des Umzugs und dem Abgleich je Geschäftsjahr" width="900">
@@ -25,6 +26,8 @@ Haben übernimmt deinen Bestand aus der bisherigen Buchhaltung, damit du das Abo
 ## Worum es geht
 
 Nach der Kündigung kommst du nicht mehr an Rechnungen, Belege und Buchungen in der alten Buchhaltung. Das Finanzamt kann aber noch Jahre später danach fragen ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)). Haben holt deshalb alles, was die Schnittstelle oder der Export hergibt, legt die Exporte unverändert daneben und zeigt je Geschäftsjahr, ob etwas fehlt. Was einmal im Archiv ist, lässt sich nicht mehr ändern oder löschen.
+
+Bei Belegen, Auftragsdokumenten und DATEV-Buchungen stehen die Filter und das gewählte Jahr in der Adresse. Ohne Jahreswahl öffnet Haben das jüngste Archivjahr. Gibt es keine Treffer, öffnet **Filter zurücksetzen** die ungefilterte Liste desselben Jahres.
 
 Der Altbestand bleibt von deiner laufenden Buchhaltung getrennt: Er fließt nicht in Bankabgleich, Voranmeldung und Auswertungen von Haben ein. Die einzige Ausnahme sind offene Posten, die du in [Schritt 3](#schritt-3-offene-posten-übernehmen) ausdrücklich übernimmst.
 
@@ -42,7 +45,9 @@ Am einfachsten ist der Wechsel zum **1. Januar**. Das Jahr davor schließt du im
 - **Offene Posten** übernimmst du zum 31. Dezember (Schritt 3), **Anlagen** mit dem Restbuchwert zum 1. Januar ([Anlagen](anlagen.md#übernahme-aus-lexoffice), [CSV-Import](csv-import.md#anlagen)).
 - **Das alte Programm** brauchst du danach nur noch für den Abschluss des alten Jahres.
 
-Ein Wechsel **unter dem Jahr** geht auch, ist aber aufwendiger: Die Monate vor dem Wechsel stehen im alten Programm, die danach in Haben, und für die EÜR musst du beides zusammenführen. Beim Verbinden der Bank trägst du unter **Umsätze abrufen ab** den ersten Tag in Haben ein ([Bank](bank.md#automatischer-abruf)); ältere Umsätze, die du doch brauchst, kommen per Kontoauszug als Datei.
+Ein Wechsel **unter dem Jahr** geht auch, ist aber aufwendiger: Die Monate vor dem Wechsel stehen im alten Programm, die danach in Haben, und für die EÜR musst du beides zusammenführen. Beim Verbinden der Bank trägst du unter **Umsätze abrufen ab** den ersten Tag in Haben ein ([Bank](bank.md#automatischer-abruf)); Umsätze ab diesem Tag, die der Abruf nicht mehr liefert, importierst du als Datei ([Datei und Abruf mischen](bank.md#datei-und-abruf-mischen)).
+
+Umsätze bis zum [Stichtag](#stichtag) gehören nicht in den Bankabgleich, weder per Abruf noch als Datei: Sie sind im alten Programm gebucht, und jede Zuordnung buchte sie in Haben noch einmal. Verbinde die Bank deshalb erst nach dem Stichtag, denn ein Abruf kann nicht in der Zukunft beginnen. Die Kontoauszüge bis zum Stichtag legst du als PDF in [Schritt 4](#schritt-4-exporte-ablegen) ab.
 
 > [!CAUTION]
 > Willst du Haben vorher ausprobieren, nimm dafür eine eigene Instanz und starte die echte Buchhaltung zum Jahreswechsel neu: Importierte Bankumsätze und Buchungen lassen sich nicht löschen.
@@ -100,7 +105,7 @@ Rechnungen, die deine Kunden noch nicht bezahlt haben, und Eingangsrechnungen, d
 > [!CAUTION]
 > **Übernehmen** lässt sich nicht rückgängig machen: Die Rechnung ist danach festgeschrieben, der Beleg gebucht, und der [Stichtag](#stichtag) steht für alle weiteren Posten fest. Eine übernommene Rechnung korrigierst du nur noch mit einer [Stornorechnung](rechnungen-korrigieren.md#storno-und-rechnungskorrektur); einen übernommenen Beleg kannst du gar nicht stornieren, weil seine Vorsteuer im alten Programm angemeldet ist ([Stornieren](belege.md#stornieren-und-neu-erfassen)). Prüfe vorher Stichtag, Kontakt und Beträge.
 
-Danach ordnest du die Zahlung wie gewohnt im [Bankabgleich](bank.md) zu. Sie muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren Tag ab, lädst du den Kontoauszug für die Tage davor als Datei hoch.
+Danach ordnest du die Zahlung wie gewohnt im [Bankabgleich](bank.md) zu. Sie muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren Tag ab, lädst du den Kontoauszug für die Tage zwischen Stichtag und Abrufbeginn als Datei hoch.
 
 ### Stichtag
 
@@ -254,12 +259,16 @@ Lies trotzdem die AGB deines Anbieters; sie gelten zwischen dir und ihm. Haben g
 
 ## Offene Zeiten (FastBill und MOCO)
 
-Zeiten, die noch auf keiner Rechnung stehen, kommen als [Zeiteinträge](leistungen.md) zum Kunden. Den Kasten **Offene Zeiten** gibt es, sobald der Zugang hinterlegt ist:
+Zeiten, die noch auf keiner Rechnung stehen, kommen als [Zeiteinträge](leistungen.md) zum Kunden.
+
+Bei FastBill und MOCO gibt es den Kasten **Offene Zeiten**, sobald der Zugang hinterlegt ist:
 
 1. **Vorschau holen** ruft Zeiten und Projekte ab und zeigt je Kunde Anzahl, Dauer und Summe netto, dazu was nicht geht.
 2. **… Zeiteinträge übernehmen** legt sie an. Fehlt ein Kunde in Haben, zuerst **Alles abrufen**.
 
 Ein erneutes Übernehmen aktualisiert offene Einträge, statt sie zu verdoppeln; was in Haben schon abgerechnet ist, bleibt. Rechne übernommene Zeiten danach nur noch in Haben ab, damit keine zweimal auf eine Rechnung kommt. Was je Programm nicht übernommen wird, steht unter [FastBill](fastbill.md#offene-zeiten) und [MOCO](moco.md#offene-zeiten).
+
+Aus Papierkram kommen die Zeiteinträge mit dem [Jahres-ZIP](papierkram.md#zeiteintraege) (kein eigener Kasten); die CSV kennzeichnet nicht, was schon abgerechnet war.
 
 ## Unveränderlich archiviert
 

@@ -1,5 +1,5 @@
 {
-  "id": "27a58aba-17c4-4820-8075-729e358e4f2f",
+  "id": "d45e6930-9fc3-4e91-8422-b574f02dc4f3",
   "prevId": "62cfb49a-e0a9-4cfb-837b-9172b0e16d21",
   "version": "7",
   "dialect": "postgresql",
@@ -4091,117 +4091,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.brm_requests": {
-      "name": "brm_requests",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "art": {
-          "name": "art",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dateninhaber_idnr": {
-          "name": "dateninhaber_idnr",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "antrags_id": {
-          "name": "antrags_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "genehmigen_bis": {
-          "name": "genehmigen_bis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "gueltig_bis": {
-          "name": "gueltig_bis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "liste": {
-          "name": "liste",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "test": {
-          "name": "test",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ok": {
-          "name": "ok",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_xml": {
-          "name": "request_xml",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "response_xml": {
-          "name": "response_xml",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "server_response_xml": {
-          "name": "server_response_xml",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.cash_entries": {
       "name": "cash_entries",
       "schema": "",
@@ -6242,83 +6131,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.delivery_note_cancellations": {
-      "name": "delivery_note_cancellations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "delivery_note_id": {
-          "name": "delivery_note_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "delivery_note_cancellations_date": {
-          "name": "delivery_note_cancellations_date",
-          "columns": [
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "delivery_note_cancellations_delivery_note_id_delivery_notes_id_fk": {
-          "name": "delivery_note_cancellations_delivery_note_id_delivery_notes_id_fk",
-          "tableFrom": "delivery_note_cancellations",
-          "tableTo": "delivery_notes",
-          "columnsFrom": [
-            "delivery_note_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "delivery_note_cancellations_delivery_note_id_unique": {
-          "name": "delivery_note_cancellations_delivery_note_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "delivery_note_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.delivery_note_drafts": {
       "name": "delivery_note_drafts",
       "schema": "",
@@ -6335,12 +6147,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "replaces_id": {
-          "name": "replaces_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "issue_date": {
           "name": "issue_date",
@@ -6416,21 +6222,6 @@
           "method": "btree",
           "with": {}
         },
-        "delivery_note_drafts_replaces": {
-          "name": "delivery_note_drafts_replaces",
-          "columns": [
-            {
-              "expression": "replaces_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "delivery_note_drafts_external_ref": {
           "name": "delivery_note_drafts_external_ref",
           "columns": [
@@ -6460,19 +6251,6 @@
           "tableTo": "order_confirmations",
           "columnsFrom": [
             "order_confirmation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "delivery_note_drafts_replaces_id_delivery_notes_id_fk": {
-          "name": "delivery_note_drafts_replaces_id_delivery_notes_id_fk",
-          "tableFrom": "delivery_note_drafts",
-          "tableTo": "delivery_notes",
-          "columnsFrom": [
-            "replaces_id"
           ],
           "columnsTo": [
             "id"
@@ -6538,12 +6316,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "replaces_id": {
-          "name": "replaces_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "document": {
           "name": "document",
@@ -6635,21 +6407,6 @@
           "method": "btree",
           "with": {}
         },
-        "delivery_notes_replaces": {
-          "name": "delivery_notes_replaces",
-          "columns": [
-            {
-              "expression": "replaces_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "delivery_notes_number_trgm_idx": {
           "name": "delivery_notes_number_trgm_idx",
           "columns": [
@@ -6707,19 +6464,6 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "delivery_notes_replaces_fk": {
-          "name": "delivery_notes_replaces_fk",
-          "tableFrom": "delivery_notes",
-          "tableTo": "delivery_notes",
-          "columnsFrom": [
-            "replaces_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6737,10 +6481,6 @@
         "delivery_notes_external_ref_pair": {
           "name": "delivery_notes_external_ref_pair",
           "value": "(\"delivery_notes\".\"external_source\" is null) = (\"delivery_notes\".\"external_id\" is null)"
-        },
-        "delivery_notes_replaces_self": {
-          "name": "delivery_notes_replaces_self",
-          "value": "\"delivery_notes\".\"replaces_id\" is null or \"delivery_notes\".\"replaces_id\" <> \"delivery_notes\".\"id\""
         },
         "delivery_notes_number_year": {
           "name": "delivery_notes_number_year",
@@ -11577,38 +11317,6 @@
           "value": "\"inbox_settings\".\"after_fetch\" in ('seen', 'move', 'delete')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.income_tax_inputs": {
-      "name": "income_tax_inputs",
-      "schema": "",
-      "columns": {
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "data": {
-          "name": "data",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.invitations": {
@@ -23845,215 +23553,6 @@
           "value": "\"ustid_bestaetigungen\".\"art\" = 'einfach' or (\"ustid_bestaetigungen\".\"firmenname\" is not null and \"ustid_bestaetigungen\".\"ort\" is not null)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.vast_belege": {
-      "name": "vast_belege",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "beleg_id": {
-          "name": "beleg_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person": {
-          "name": "person",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "idnr": {
-          "name": "idnr",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "belegart": {
-          "name": "belegart",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "schemaversion": {
-          "name": "schemaversion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hashwert": {
-          "name": "hashwert",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "xml": {
-          "name": "xml",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "test": {
-          "name": "test",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fetched_at": {
-          "name": "fetched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "vast_belege_request_id_vast_requests_id_fk": {
-          "name": "vast_belege_request_id_vast_requests_id_fk",
-          "tableFrom": "vast_belege",
-          "tableTo": "vast_requests",
-          "columnsFrom": [
-            "request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "vast_belege_beleg_id_unique": {
-          "name": "vast_belege_beleg_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "beleg_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.vast_requests": {
-      "name": "vast_requests",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "person": {
-          "name": "person",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "idnr": {
-          "name": "idnr",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "test": {
-          "name": "test",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ok": {
-          "name": "ok",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fehler": {
-          "name": "fehler",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "request_xml": {
-          "name": "request_xml",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "response_xml": {
-          "name": "response_xml",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "server_response_xml": {
-          "name": "server_response_xml",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "abholung": {
-          "name": "abholung",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.vat_extension_submissions": {

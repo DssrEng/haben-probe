@@ -1,7 +1,7 @@
 import { pickOption } from "./pick-option.ts";
 import { writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
@@ -143,7 +143,6 @@ async function voranmeldungVermerken(href: string) {
 const ERKLAERUNGEN = [
   ["Anlage EÜR", "euer"],
   ["Umsatzsteuererklärung", "ust"],
-  ["Einkommensteuererklärung", "est"],
 ] as const;
 
 /** Die Jahreserklärung `titel` (etwa „Anlage EÜR 2025“) unter `href` als außerhalb von Haben abgegeben vermerken */
@@ -273,7 +272,7 @@ test("Daten für die Bilder ergänzen", async () => {
   await expect(cert.getByRole("button", { name: "Entfernen" })).toBeVisible();
 
   // Den Stand des Backups schreibt im Betrieb der Backup-Container (deploy/backup); hier ein Lauf von heute Nacht
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   try {
     await sql`insert into backup_status (kind, ok, snapshot, bytes, message) values
       ('backup', true, 'a1b2c3d4', 48234496, 'Backup erfolgreich'),

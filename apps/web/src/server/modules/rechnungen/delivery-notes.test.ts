@@ -489,4 +489,35 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     await quotes.setQuoteDecision(actor, quote.id, null);
     expect((await quotes.getQuote(quote.id))!.quote.decision).toBeNull();
   });
+
+  it("Storno der Korrektur reaktiviert den ersetzten Lieferschein nicht", async () => {
+    const confirmation = await bestaetigung();
+    const original = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await notes.updateDeliveryNoteDraft(actor, original.id, {
+      issueDate: "2026-10-05",
+      deliveryDate: "2026-10-05",
+      note: "",
+      lines: [{ position: 1, quantity: 10_000 }],
+    });
+    await notes.finalizeDeliveryNote(actor, original.id);
+
+    const correction = await changes.correctDeliveryNote(actor, original.id, "2026-10-06");
+    await notes.updateDeliveryNoteDraft(actor, correction.id, {
+      issueDate: "2026-10-06",
+      deliveryDate: "2026-10-05",
+      note: "",
+      lines: [{ position: 1, quantity: 6_000 }],
+    });
+    await notes.finalizeDeliveryNote(actor, correction.id);
+    await changes.cancelDeliveryNote(actor, correction.id, "2026-10-07");
+
+    const state = (await notes.confirmationDeliveryState(confirmation.id))!;
+    expect(state.lines[0]).toMatchObject({ confirmed: 10_000, delivered: 0, inDrafts: 0, open: 10_000 });
+    expect(state.deliveryNotes.map(({ number, status }) => [number, status])).toEqual([
+      ["LS-2026-002", "final"],
+      ["LS-2026-001", "final"],
+    ]);
+    expect(await notes.getDeliveryNote(correction.id)).toMatchObject({ cancelled: "2026-10-07" });
+    expect(await notes.getDeliveryNote(original.id)).toMatchObject({ replacedBy: { number: "LS-2026-002" } });
+  });
 });
