@@ -1,4 +1,4 @@
-import type { Gesellschafterbeschluss } from "@haben/core";
+import type { Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -101,17 +101,14 @@ export interface TaxpayerPerson {
   name: string;
   /** JJJJ-MM-TT */
   geburtsdatum: string;
-  /** Religionsschlüssel laut ELSTER, z. B. "11" (keine) */
-  religion: string;
-  beruf: string;
 }
 
+/**
+ * Persönliche Angaben für Postfach, Nachrichten und Bankverbindung beim Finanzamt. Was nur die Einkommensteuererklärung
+ * brauchte (Religion, Beruf, Ehegatte, Veranlagung, Heiratsdatum), hat die Migration 0452 gelöscht (#2739).
+ */
 export interface TaxpayerData {
   a?: TaxpayerPerson;
-  b?: TaxpayerPerson;
-  veranlagung?: "einzel" | "zusammen";
-  /** JJJJ-MM-TT */
-  verheiratetSeit?: string;
   /** Keine Einkommensteuer-Vorauszahlungen festgesetzt: dann keine Hinweise im Fristenkalender (#1240) */
   keineVorauszahlungen?: boolean;
 }
@@ -208,7 +205,7 @@ export const company = pgTable(
      * bisherigen Version weiterlaufen kann; sie entfällt mit modules/umstellung.
      */
     journalAb: integer("journal_ab"),
-    /** Persönliche Angaben für ELSTER (Bankverbindung, Einkommensteuer): Person A, ggf. Ehegatte B */
+    /** Persönliche Angaben für ELSTER (Postfach, Bankverbindung): Person A */
     taxpayer: jsonb("taxpayer").$type<TaxpayerData>().notNull().default({}),
     /** Vorgabe für den Privatanteil in Prozent je Belegkategorie, z. B. { telefon: 20 } */
     privateShares: jsonb("private_shares").$type<Record<string, Prozent>>().notNull().default({}),
@@ -698,13 +695,6 @@ export const elsterMessages = pgTable("elster_messages", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Angaben zur Einkommensteuererklärung je Jahr, die nicht aus der Buchhaltung kommen (Vorsorge, Sonderausgaben, Kinder …) */
-export const incomeTaxInputs = pgTable("income_tax_inputs", {
-  year: smallint("year").primaryKey(),
-  data: jsonb("data").$type<Record<string, unknown>>().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
 /** Angaben einer GmbH oder UG zu Körperschaft- und Gewerbesteuer je Jahr (Hebesatz, Verlustvorträge); änderbar, mit Audit */
 export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
   year: smallint("year").primaryKey(),
@@ -870,72 +860,6 @@ export const postfachErledigt = pgTable(
   },
   (t) => [index("postfach_erledigt_document").on(t.documentId, t.at), check("postfach_erledigt_art", sql`${t.art} in ('geprueft', 'wieder_offen')`)],
 );
-
-/** Belegabrufe für die vorausgefüllte Steuererklärung (VaSt): Anfrage der Liste und Abholung der Belege */
-export const vastRequests = pgTable("vast_requests", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  /** a = steuerpflichtige Person, b = Ehegatte */
-  person: text("person", { enum: ["a", "b"] }).notNull(),
-  idnr: text("idnr").notNull(),
-  year: smallint("year").notNull(),
-  test: boolean("test").notNull(),
-  ok: boolean("ok").notNull(),
-  code: integer("code").notNull(),
-  message: text("message").notNull(),
-  /** Fehler beim Abholen oder Entschlüsseln einzelner Belege */
-  fehler: jsonb("fehler").$type<{ id: string; fehler: string }[]>().notNull().default([]),
-  requestXml: text("request_xml").notNull(),
-  responseXml: text("response_xml").notNull(),
-  serverResponseXml: text("server_response_xml").notNull(),
-  /** Zweiter Schritt, nur wenn Belege vorlagen */
-  abholung: jsonb("abholung").$type<{ requestXml: string; responseXml: string; serverResponseXml: string }>(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-/** Abgeholte und entschlüsselte Belege: Lohnsteuerbescheinigung, Rentenbezüge, Beiträge … */
-export const vastBelege = pgTable("vast_belege", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  /** ID bei ELSTER; ein geänderter Beleg kommt mit neuer ID */
-  belegId: text("beleg_id").notNull().unique(),
-  person: text("person", { enum: ["a", "b"] }).notNull(),
-  idnr: text("idnr").notNull(),
-  year: smallint("year").notNull(),
-  belegart: text("belegart").notNull(),
-  schemaversion: text("schemaversion").notNull(),
-  hashwert: text("hashwert").notNull(),
-  /** Entschlüsseltes Beleg-XML */
-  xml: text("xml").notNull(),
-  test: boolean("test").notNull(),
-  requestId: uuid("request_id")
-    .notNull()
-    .references(() => vastRequests.id),
-  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-/** Berechtigungen zum Belegabruf für andere Personen (ElsterBRM): Antrag, Freischaltung, Widerruf, Liste */
-export const brmRequests = pgTable("brm_requests", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  art: text("art", { enum: ["antrag", "freischaltung", "storno", "liste"] }).notNull(),
-  /** Steuer-IdNr der Person, deren Belege abgerufen werden sollen; leer bei der Liste */
-  dateninhaberIdnr: text("dateninhaber_idnr"),
-  antragsId: text("antrags_id"),
-  /** Status laut ELSTER nach diesem Schritt: offen, genehmigt, widerrufen … */
-  status: text("status"),
-  /** Antrag: bis wann der Freischaltcode einzugeben ist; JJJJ-MM-TT */
-  genehmigenBis: text("genehmigen_bis"),
-  /** Antrag: bis wann die Berechtigung gilt; JJJJ-MM-TT */
-  gueltigBis: text("gueltig_bis"),
-  /** Nur bei der Liste: alle Anträge laut ELSTER */
-  liste: jsonb("liste").$type<{ antragsId: string; status: string; dateninhaberIdnr: string; gueltigBis: string; jahre: number[] }[]>(),
-  test: boolean("test").notNull(),
-  ok: boolean("ok").notNull(),
-  code: integer("code").notNull(),
-  message: text("message").notNull(),
-  requestXml: text("request_xml").notNull(),
-  responseXml: text("response_xml").notNull(),
-  serverResponseXml: text("server_response_xml").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
 
 /**
  * Zugang für E-Mails von Haben (Rechnungen, Erinnerungen an Fristen), genau eine Zeile (id = 1): SMTP oder Microsoft Graph
@@ -1112,6 +1036,8 @@ export const mailLog = pgTable("mail_log", {
   recipient: text("recipient").notNull(),
   /** Blindkopie an sich selbst */
   bcc: text("bcc"),
+  /** Kopie an den Ansprechpartner des Kunden (#912) */
+  cc: text("cc"),
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   dunningId: uuid("dunning_id").references(() => dunnings.id),
   quoteId: uuid("quote_id").references(() => quotes.id),
@@ -1300,6 +1226,11 @@ export const contacts = pgTable(
     email: text("email").notNull().default(""),
     /** Telefonnummer, wie eingegeben (#322) */
     telefon: text("telefon").notNull().default(""),
+    /**
+     * Alle Kontaktwege mit Zweck (#912), in der Reihenfolge der Eingabe. `email` und `telefon` bleiben als Text daneben
+     * (Suche, API, Import) und folgen dieser Liste; das Speichern hält sie gleich.
+     */
+    kommunikation: jsonb("kommunikation").$type<KommunikationEintrag[]>().notNull().default([]),
     ustId: text("ust_id").notNull().default(""),
     iban: text("iban").notNull().default(""),
     leitwegId: text("leitweg_id").notNull().default(""),
@@ -4352,7 +4283,18 @@ export const fastbillReceipts = pgTable("fastbill_receipts", {
 
 /** Woher ein Altbestand stammt */
 /** `sevdesk-export`: Belege aus der Export-ZIP „Buchungsdaten & Belegbilder“ von sevDesk, ohne API-Antwort in `raw` */
-export const LEGACY_SOURCES = ["lexoffice", "sevdesk", "buchhaltungsbutler", "accountable", "wiso", "import", "fastbill", "sevdesk-export", "moco"] as const;
+export const LEGACY_SOURCES = [
+  "lexoffice",
+  "sevdesk",
+  "buchhaltungsbutler",
+  "accountable",
+  "wiso",
+  "import",
+  "fastbill",
+  "sevdesk-export",
+  "moco",
+  "papierkram-export",
+] as const;
 export type LegacySource = (typeof LEGACY_SOURCES)[number];
 
 /**
@@ -4418,6 +4360,32 @@ export type SevdeskExportProgress = {
   note?: string;
 };
 
+/** Analyse und Gegenprobe eines Papierkram-Jahres-ZIPs (#2480) */
+export type PapierkramExportProgress = {
+  filename: string;
+  size: number;
+  contacts: number;
+  invoices: number;
+  expenses: number;
+  paymentRows: number;
+  bankTransactions: number;
+  bankAccounts: number;
+  times: number;
+  timesFailed: number;
+  articles: number;
+  articlesFailed: number;
+  offers: number;
+  deliveryNotes: number;
+  dunnings: number;
+  draftsSkipped: number;
+  withFile: number;
+  withoutFile: number;
+  invoiceGross: number;
+  expenseGross: number;
+  paymentsGross: number;
+  warnings: string[];
+};
+
 export type LexofficeImportProgress = {
   phase: "kontakte" | "liste" | "belege" | "fertig";
   contacts: number;
@@ -4475,6 +4443,18 @@ export type LexofficeImportProgress = {
   sevdeskFeed?: { imported: number; known: number; notes: number };
   /** sevDesk: Debitor- und Kreditornummern an Kontakten: übernommen, schon gleich, nicht übernommen, zu gelöschten und zu nicht übernommenen Kontakten (#472) */
   sevdeskPersonenkonten?: { uebernommen: number; vorhanden: number; abweichend: number; ohneKontakt: number; nichtInHaben: number };
+  /** Papierkram-Jahres-ZIP: Analyse und Gegenprobe; nur beim Export-Lauf gesetzt */
+  papierkramExport?: PapierkramExportProgress;
+  /** Papierkram: Kontoumsätze ins Archiv (legacy_bank_transactions), neu und schon früher */
+  papierkramBank?: { imported: number; known: number; accounts: number };
+  /** Papierkram: Zeiteinträge als service_entries, neu und aktualisiert */
+  papierkramTimes?: { created: number; updated: number; failed: number };
+  /** Papierkram: Artikel aus Waren_oder_Dienstleistungen, neu und schon vorhanden */
+  papierkramArticles?: { imported: number; known: number; failed: number };
+  /** Papierkram: Angebote und Lieferscheine (legacy_order_documents), neu und schon vorhanden */
+  papierkramOrders?: { imported: number; known: number; files: number };
+  /** Papierkram: Mahnungen (legacy_dunnings), neu und schon vorhanden */
+  papierkramDunnings?: { imported: number; known: number; files: number };
 };
 
 /** Abrufe über die API; der Fortschritt wird während des Laufs fortgeschrieben. */
@@ -5027,7 +5007,7 @@ export const legacyFileStates = pgTable(
 
 /**
  * Anlagenverzeichnis. Anschaffung per Beleg (Kategorie „anlage“) oder übernommen aus der
- * Vorgänger-Buchhaltung mit Restbuchwert zum Stichtag. Sobald eine Abschreibung gebucht ist,
+ * Vorgänger-Buchhaltung mit Restbuchwert zum Vortag des ersten Tages in Haben. Sobald eine Abschreibung gebucht ist,
  * sind die Berechnungsgrundlagen unveränderlich (Trigger).
  */
 export const assets = pgTable(
