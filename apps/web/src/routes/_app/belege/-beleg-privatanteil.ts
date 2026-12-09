@@ -57,9 +57,13 @@ export function nettoSteuer(p: PositionState, basis: Basis): NettoSteuer | null 
 /** Die Entnahme einer Unterzeile; null, solange Prozentsatz, eingegebener Privatanteil oder Betrag der Position nicht gelten */
 export function entnahme(position: PositionState, anteil: PositionState, basis: Basis): NettoSteuer | null {
   if (anteil.privatBetrag !== null && !anteil.fest) return null;
-  if (anteil.fest) return { net: anteil.fest.net, tax: anteil.fest.tax ?? taxOf(anteil.fest.net, position.taxRate) };
-  const prozent = privatSatz(anteil.prozent);
   const gesamt = nettoSteuer(position, basis);
+  if (anteil.fest) {
+    const { net, tax } = anteil.fest;
+    // In Belegwährung ist nur das Netto der Entnahme gespeichert. Das Brutto muss bei erneuter Eingabe wieder dieses Netto ergeben.
+    return { net, tax: tax ?? (gesamt ? bruttoDerEntnahme(gesamt, net) - net : taxOf(net, position.taxRate)) };
+  }
+  const prozent = privatSatz(anteil.prozent);
   if (prozent === null || gesamt === null) return null;
   return bruttoAnteile(gesamt, prozent).private;
 }
