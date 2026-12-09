@@ -361,7 +361,12 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
       await expect(karte.getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
       for (const width of [1280, 375]) {
         await page.setViewportSize({ width, height: 900 });
-        const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+        // Nur die Positionskarte: Der Titel des Beitrags sagt „die Zeile", und ein Verstoss irgendwo sonst auf
+        // der Belegseite soll diesen Test nicht mit derselben Meldung fallen lassen.
+        const { violations } = await new AxeBuilder({ page })
+          .include(".positionen-karte")
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+          .analyze();
         expect(
           violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
           `Privatanteil-Zeile, ${modus}, ${width} px`,
