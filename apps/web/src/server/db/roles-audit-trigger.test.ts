@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
-import { readDatabaseAccess } from "./roles.ts";
+import { AUDIT_TABLES, readDatabaseAccess } from "./roles.ts";
 
 /**
  * Audit-Log, Kopf der Kette und Siegel schreibt bei getrennten Rollen nur der Trigger, nie die App-Anmeldung selbst
@@ -78,6 +78,7 @@ describe.skipIf(!testDatabaseUrl)("App-Anmeldung schreibt Audit-Log und Siegel n
   it.each([
     ["insert", "seals"],
     ["delete", "audit_log"],
+    ["update", "audit_chain"],
   ] as const)(
     "bricht den Start ab, wenn PUBLIC %s auf %s hat",
     async (privilege, table) => {
@@ -231,7 +232,7 @@ describe.skipIf(!testDatabaseUrl)("App-Anmeldung schreibt Audit-Log und Siegel n
     expect(functions.length).toBeGreaterThan(0);
     expect(functions.filter((f) => !f.config?.includes("search_path=public, pg_temp")).map((f) => f.name)).toEqual([]);
     // Wer in diese Tabellen schreibt, steht im Quelltext; plpgsql trägt keine Abhängigkeiten in den Katalog ein
-    const writes = /\b(insert\s+into|update|delete\s+from)\s+(public\.)?"?(audit_log|audit_chain|seals)\b/i;
+    const writes = new RegExp(String.raw`\b(insert\s+into|update|delete\s+from)\s+(public\.)?"?(${AUDIT_TABLES.join("|")})\b`, "i");
     const writers = functions.filter((f) => writes.test(f.source)).map((f) => f.name);
     expect(writers).toEqual(expect.arrayContaining(["haben_audit", "haben_audit_chain_head", "haben_seal"]));
     expect(functions.filter((f) => f.definer).map((f) => f.name)).toEqual(writers);

@@ -13,7 +13,8 @@ ALTER FUNCTION haben_seal_asset() SECURITY DEFINER SET search_path = public, pg_
 ALTER FUNCTION haben_audit_chain_head() SECURITY DEFINER SET search_path = public, pg_temp;
 --> statement-breakpoint
 -- Alle übrigen Triggerfunktionen nennen Tabellen ohne Schema. Mit demselben Suchpfad überdeckt keine temporäre Tabelle
--- einer Sitzung sie, auch wenn die App-Anmeldung TEMP doch wieder hat (https://www.postgresql.org/docs/18/ddl-schemas.html).
+-- einer Sitzung sie, auch wenn die App-Anmeldung TEMP doch wieder hat
+-- (https://www.postgresql.org/docs/18/runtime-config-client.html#GUC-SEARCH-PATH).
 -- Der Suchpfad gilt auch für die Funktionen, die sie aufrufen.
 DO $$
 DECLARE
