@@ -1,3 +1,4 @@
+import { setTimeout as pause } from "node:timers/promises";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -167,4 +168,29 @@ describe.skipIf(!testDatabaseUrl)("Fremdrechnung im eigenen Nummernkreis (Postgr
     expect(await zaehler()).toEqual({});
     expect(await eigene()).toBe("RE-2026-001");
   });
+
+  it("rollt das Übernehmen zurück, wenn gleichzeitig der Zähler je Kunde eingeschaltet wird", async () => {
+    const format = { invoice: "RE-{KUNDENNR}-{JJJJ}-{NNN}", quote: "AN-{JJJJ}-{NNN}" };
+    await formats.saveNumberFormats(actor, format);
+    const settled = <T>(promise: Promise<T>) => Promise.allSettled([promise]).then(([result]) => result!);
+    let uebernahme: Promise<PromiseSettledResult<{ id: string }>> | undefined;
+    await sql.begin(async (blocker) => {
+      // Die Übernahme liest die alten Einstellungen und wartet dann auf den gemeinsamen Kreis 2026
+      await blocker`select pg_advisory_xact_lock(hashtext('haben.nummernkreis.rechnung.2026'))`;
+      uebernahme = settled(fremde("RE-10001-2026-007"));
+      const deadline = Date.now() + 5_000;
+      for (;;) {
+        const [row] = await blocker`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted`;
+        if (row!.count >= 1) break;
+        if (Date.now() > deadline) throw new Error("Die Übernahme wartet nicht");
+        await pause(20);
+      }
+      await formats.saveNumberFormats(actor, { ...format, invoicePerCustomer: true });
+    });
+    const ergebnis = await uebernahme;
+    expect(ergebnis?.status === "rejected" ? String(ergebnis.reason) : "übernommen").toContain("wurden gerade in den Einstellungen geändert");
+    // Noch einmal übernommen, landet sie im Kreis des Kunden 10001
+    await fremde("RE-10001-2026-007");
+    expect(await eigene("2026-11-02", contactA)).toBe("RE-10001-2026-008");
+  }, 30_000);
 });
