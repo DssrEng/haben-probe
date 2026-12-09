@@ -15,6 +15,9 @@ import { FREMDSYSTEM } from "./fremdsystem.ts";
  * aufrufen, also nach dem Sperren der Rechnungszeilen und vor createTakenOverInvoice.
  */
 
+/** Größter Wert der Spalte last (integer); auf ihm gäbe der Zähler keine nächste Nummer mehr her */
+const MAX_COUNTER = 2_147_483_647;
+
 /** Wie die Rechnungsnummern beim Übernehmen eingestellt waren */
 export interface NumberingSettings {
   format: string;
@@ -40,7 +43,8 @@ async function foreignCircle(
   issueDate: string,
 ): Promise<{ year: number; contactId: string | null; counter: number } | null> {
   const parsed = parseDocumentNumber(settings.format, number, issueDate);
-  if (!parsed) return null;
+  // Eine laufende Nummer, die der eigene Zähler nie erreicht, liegt in keinem eigenen Kreis
+  if (!parsed || parsed.counter >= MAX_COUNTER) return null;
   // Das Jahr aus der Nummer: Mit ihm bildete das eigene Format dieselbe Nummer, nicht mit dem Datum der Fremdrechnung
   const year = settings.running ? 0 : (parsed.year ?? Number(issueDate.slice(0, 4)));
   if (!settings.perCustomer) return { year, contactId: null, counter: parsed.counter };
