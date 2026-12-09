@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { periodKey, periodLabel } from "@haben/core";
 import { naechsterTermin } from "@haben/elster/vorauszahlung-zeitraum";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import {
@@ -162,12 +162,6 @@ test("Auswertungen, Umsatzsteuer und Jahreserklärung laden", async () => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await go(`/jahreserklaerung/${YEAR - 1}`);
   await expect(page.getByRole("heading", { name: /Steuerjahr/ })).toBeVisible();
-  // Mit Cent gehen Kapitalertragsteuern und Nr. 3 bis 7 der Lohnsteuerbescheinigungen (LStB_1_5_Einz: GeldBetragMitCent),
-  // die Summe des Bruttoarbeitslohns (E0200201) ohne Cent; die Sozialversicherung laut Nr. 22 bis 27 geht in die Anlage
-  // Vorsorgeaufwand, ebenfalls ohne Cent (E2000401, E2000801: GeldBetragOhneCent); Jahresdokumentation E10 2025, ERiC 45.1.5.0
-  const centHinweis = page.getByRole("form", { name: "Angaben zur Einkommensteuer" }).getByText(/ELSTER bekommt volle Euro/);
-  await expect(centHinweis).toContainText("mit Cent nur die Steuern auf Kapitalerträge und Nr. 3 bis 7 der Lohnsteuerbescheinigungen");
-  await expect(centHinweis).toContainText("die Summe des Bruttoarbeitslohns ohne Cent");
   // Ohne eigene Hersteller-ID: Werte für die Erweiterung, die Mein ELSTER ausfüllt
   await expect(
     page.getByRole("region", { name: /^Anlage EÜR \d{4} in Mein ELSTER$/ }).getByRole("button", { name: "Werte für Mein ELSTER kopieren" }),
@@ -211,7 +205,7 @@ test("Finanzamt: Antrag mit Quartal und Jahr als ELSTER-Datenart AnpassungVoraus
 
   await (await ericSenden(page, "Über ELSTER senden")).getByRole("button", { name: "Nur prüfen" }).click();
   await expect(page.getByText("ERiC hat die Daten geprüft, keine Fehler.")).toBeVisible();
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     const [zeile] = await sql<{ topic: string; betreff: string; request_xml: string }[]>`
       select topic, betreff, request_xml from elster_messages order by created_at desc limit 1`;
@@ -231,7 +225,7 @@ test("Umsatzsteuer öffnet ohne Abgabe in Haben den ältesten Zeitraum ab dem er
   // ersten Buchung wie bei den Fristen; liegt sie im laufenden Monat, ist keiner offen und es bleibt beim Vormonat
   const [jahr, monat] = currentDay().split("-").map(Number) as [number, number];
   const vormonat = monat === 1 ? { year: jahr - 1, month: 12 } : { year: jahr, month: monat - 1 };
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   let erster: string | null = null;
   try {
     const [zeile] = await sql<{ erster: string | null }[]>`select to_char(min(date), 'YYYY-MM') as erster from journal_entries`;
@@ -775,7 +769,7 @@ test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungülti
   // Mai vor dem Vorjahr: ohne Buchungen und ohne Anmeldung. Der Entwurf wird am Ende gelöscht, damit spätere Tests den
   // Monat leer vorfinden
   const year = YEAR - 2;
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await go(`/umsatzsteuer/${year}-05`);
     const formular = page.getByRole("form", { name: "Kennzahlen" });

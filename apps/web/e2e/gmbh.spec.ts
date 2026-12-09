@@ -551,6 +551,11 @@ test("Archiv: Abschluss eines alten Jahres aus dem DATEV-Stapel", async () => {
   await expect(page.getByText(`EXTF_Buchungsstapel_${year}.csv: archiviert, 3 Buchungen übernommen.`)).toBeVisible();
 
   await go(`/archiv?ansicht=buchungen&jahr=${year}`);
+  const aufladung = page.getByRole("search", { name: "DATEV-Buchungen filtern" }).getByRole("link", { name: "Aufladung ohne Bezug" });
+  await expect(aufladung).toHaveCount(0);
+  await go(`/archiv?ansicht=buchungen&jahr=${year}&aufladung=true`);
+  await expect(aufladung).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
   const abschluss = page.getByRole("region", { name: `Abschluss aus dem DATEV-Stapel ${year}` });
   await expect(abschluss).toContainText("Eröffnungsbuchungen im Stapel");
   await expect(abschluss).toContainText("Hebesatz");
@@ -884,7 +889,7 @@ test("Am Handy: Tabellen der GmbH per Tastatur scrollbar und ohne axe-Verstöße
     const karte = page.getByRole("region", { name: `DATEV-Buchungen ${year - 3}`, exact: true });
     await perTastaturBisSpalte(
       page,
-      karte.getByPlaceholder("Text, Belegnummer, Konto"),
+      page.getByRole("search", { name: "DATEV-Buchungen filtern" }).getByRole("link", { name: "Nur ohne passenden Beleg" }),
       karte.getByRole("region", { name: `Buchungen des DATEV-Stapels ${year - 3}` }),
       "Haben",
     );
@@ -1350,9 +1355,9 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
   await expect(page.getByRole("textbox", { name: "Betreff" })).toBeVisible();
   expect(await axe(), "/finanzamt GmbH").toEqual([]);
 
-  // Belege der vorausgefüllten Steuererklärung gibt es nur für die Einkommensteuer; Privatnutzung bucht eine GmbH nicht
+  // Den Gewinn für die Einkommensteuer gibt es nur im Einzelunternehmen; Privatnutzung bucht eine GmbH nicht
   await go(`/jahreserklaerung/${jahr - 1}`);
-  await expect(page.getByRole("heading", { name: /Belege von ELSTER/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Für die Einkommensteuer" })).toHaveCount(0);
   // Statt der Sprungleiste stehen die drei Erklärungen der GmbH in ihrer Reihenfolge, mit dem nächsten Schritt (#2115)
   const reihenfolge = page.getByRole("region", { name: "Reihenfolge der Erklärungen" });
   await expect(page.getByRole("navigation", { name: "Abschnitte der Jahreserklärung" })).toHaveCount(0);
@@ -1361,7 +1366,7 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
   await expect(eintraege.nth(0)).toContainText("Umsatzsteuer");
   await expect(eintraege.nth(1)).toContainText("Körperschaftsteuer");
   await expect(eintraege.nth(2)).toContainText("Gewerbesteuer");
-  await expect(reihenfolge.getByRole("link", { name: "Belege von ELSTER" })).toHaveCount(0);
+  await expect(reihenfolge.getByRole("link", { name: "Für die Einkommensteuer" })).toHaveCount(0);
   await expect(reihenfolge.getByRole("link", { name: "Angaben" })).toHaveAttribute("href", "#kapg-angaben");
   await expect(reihenfolge.getByRole("link", { name: "Verlauf" })).toHaveAttribute("href", "#verlauf");
   const naechster = reihenfolge.locator("p", { hasText: "Nächster Schritt:" }).getByRole("link");
@@ -1372,7 +1377,6 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
   await expect(page.getByText(/private Kfz-Nutzung/)).toHaveCount(0);
   // Anlage EÜR und Einkommensteuer gibt es für eine Kapitalgesellschaft nicht, auch nicht im Stand der Erklärungen
   await expect(page.getByRole("link", { name: "Anlage EÜR", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Einkommensteuer", exact: true })).toHaveCount(0);
 
   // Die Auswertung nach Zahlung ist keine EÜR; den Gewinn zeigt der Jahresabschluss
   await go(`/auswertungen?jahr=${jahr}`);
@@ -1402,11 +1406,10 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
   await expect(page.getByText(/In der EÜR/)).toHaveCount(0);
   await expect(page.getByText(/private Kfz-Nutzung/)).toHaveCount(0);
 
-  // Persönliche Angaben braucht ELSTER für Nachrichten und Postfach, Veranlagung und Ehegatte nur die Einkommensteuer
+  // Persönliche Angaben braucht ELSTER für Nachrichten und Postfach; die Vorauszahlungen zur Einkommensteuer nicht
   await go("/einstellungen?bereich=persoenlich");
   await expect(page.getByRole("heading", { name: "Persönliche Angaben" })).toBeVisible();
   await expect(page.getByRole("main").getByText(/Einkommensteuer/)).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Veranlagung" })).toHaveCount(0);
   expect(await axe(), "/einstellungen persönliche Angaben GmbH").toEqual([]);
 
   // Geld von der Gesellschafterin im Bankabgleich: zugeordnet als Gesellschafter, nicht als Privat

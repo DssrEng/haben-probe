@@ -19,7 +19,7 @@ const SCHRIFT = testschrift();
 const PNG = new Uint8Array(readFileSync(new URL("../../../../public/icon-192.png", import.meta.url)));
 const PDF = new TextEncoder().encode("%PDF-1.7\nAllgemeine Geschäftsbedingungen\n%%EOF\n");
 const HEUTE = "2026-12-20";
-const ERIKA = { idnr: "65929970489", anrede: "Frau", vorname: "Erika", name: "Mustermann", geburtsdatum: "1980-05-17", religion: "11", beruf: "Designerin" };
+const ERIKA = { idnr: "65929970489", anrede: "Frau", vorname: "Erika", name: "Mustermann", geburtsdatum: "1980-05-17" };
 const actor = "inhaber-neu";
 
 /** Die JSON aus dem ZIP, wie der Import sie liest */
@@ -186,8 +186,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       nav_color: "#1D4ED8",
       archive_search: false,
       mcp_enabled: false,
-      // bigint liest der rohe Client als Text
-      mindestbestand: "500000",
+      // bigint liest die Testverbindung als Zahl, wie Drizzle in der App (#2587)
+      mindestbestand: 500_000,
       liquiditaet_lohn: false,
     });
     expect(firma!.firmendaten_gespeichert_at).not.toBeNull();
@@ -688,7 +688,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     const alt = withChecksum({ ...inhalt, version: 10, company });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select name, mindestbestand, liquiditaet_lohn from company`).toEqual([
-      { name: "Muster Design", mindestbestand: "500000", liquiditaet_lohn: null },
+      { name: "Muster Design", mindestbestand: 500_000, liquiditaet_lohn: null },
     ]);
   });
 

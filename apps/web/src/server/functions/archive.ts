@@ -12,6 +12,7 @@ import {
   type ArchiveKind,
   attachOrderPdf,
   listOrderDocuments,
+  orderKindCounts,
   orderArchiveOverview,
   orderDocumentDetail,
   externalImportOverview,
@@ -57,6 +58,7 @@ import { latestMocoImport, mocoConnectionStatus } from "../modules/archiv/index.
 import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
 import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
+import { latestPapierkramExportImport } from "../modules/archiv/index.ts";
 import { buchungenZumArchivbeleg } from "../modules/buchhaltung/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { UserError } from "../errors.ts";
@@ -91,6 +93,7 @@ export const getMigration = createServerFn({ method: "GET" })
       openingBalances,
       mocoConnection,
       mocoImport,
+      papierkramExportImport,
     ] = await Promise.all([
       connectionStatus(),
       reconciliation(),
@@ -112,6 +115,7 @@ export const getMigration = createServerFn({ method: "GET" })
       openingBalanceOverview(data.stichtag),
       mocoConnectionStatus(),
       latestMocoImport(),
+      latestPapierkramExportImport(),
     ]);
     return {
       connection,
@@ -130,6 +134,7 @@ export const getMigration = createServerFn({ method: "GET" })
       bbImport,
       wisoImport,
       accountableImport,
+      papierkramExportImport,
       openItems,
       cutoff,
       cutoffError,
@@ -366,7 +371,10 @@ export const takeOverAllOpenItems = createServerFn({ method: "POST" })
 export const getOrderDocuments = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ year: yearSchema, search: z.string().max(100).default(""), kind: z.enum(["AN", "AB", "LI"]).optional() }))
-  .handler(async ({ data }) => listOrderDocuments(data));
+  .handler(async ({ data }) => {
+    const [rows, arten] = await Promise.all([listOrderDocuments(data), orderKindCounts(data.year)]);
+    return { rows, arten };
+  });
 
 export const getOrderDocument = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
