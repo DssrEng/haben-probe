@@ -1,4 +1,13 @@
-import { fahrtKilometergeld, formatEuro, homeofficeSatz, REISETAG_LABEL, verpflegungBetrag, verpflegungSaetze, type Reisetag } from "@haben/core";
+import {
+  fahrtKilometergeld,
+  formatEuro,
+  homeofficeSatz,
+  jahrespauschaleArbeitszimmer,
+  REISETAG_LABEL,
+  verpflegungBetrag,
+  verpflegungSaetze,
+  type Reisetag,
+} from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
@@ -91,6 +100,59 @@ export function HomeofficeForm({ data, onNotice }: { data: Data; onNotice: (n: N
       <div className="actions">
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {n > 0 ? `${formatEuro(n * satz.proTag)} buchen` : "Buchen"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Jahrespauschale für das häusliche Arbeitszimmer (§ 4 Abs. 5 Satz 1 Nr. 6b EStG): einmal je Jahr, 1.260 €, um 105 € je
+ * vollem Kalendermonat ohne Mittelpunkt gekürzt. Kein Tag, kein Monat: die Pauschale gilt für das Jahr und wird einmal
+ * gebucht; die Monatszahl ist die Angabe, die den Betrag bestimmt.
+ */
+export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
+  const { busy, submit } = useSubmit(onNotice);
+  const jahr = data.year;
+  const [monate, setMonate] = useState("");
+  const n = Number(monate) || 0;
+  const betrag = jahrespauschaleArbeitszimmer(jahr, n);
+  const { form, error, check } = useSubmitCheck({
+    monate: monate === "" ? "Trag die Monate mit Mittelpunkt ein." : n < 1 || n > 12 ? "Zwischen 1 und 12 Monaten." : null,
+  });
+
+  if (jahr < 2023) {
+    return (
+      <p className="muted" style={{ margin: 0 }}>
+        Die Jahrespauschale für das Arbeitszimmer gibt es erst ab 2023.
+      </p>
+    );
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!check()) return;
+    const element = event.currentTarget;
+    const description = String(new FormData(element).get("description") ?? "").trim();
+    void submit({ art: "arbeitszimmer", jahr, monate: n, description }, element, "Jahrespauschale Arbeitszimmer");
+  }
+
+  return (
+    <form ref={form} className="stack" style={{ gap: 12 }} onSubmit={onSubmit} aria-label="Jahrespauschale Arbeitszimmer" noValidate>
+      <p className="small muted" style={{ margin: 0 }}>
+        1.260 € im Jahr für ein häusliches Arbeitszimmer, das den Mittelpunkt deiner gesamten betrieblichen Tätigkeit bildet. Für jeden vollen Kalendermonat
+        ohne Mittelpunkt sind es 105 € weniger; bei 11 Monaten also 1.155 €. Einmal je Jahr, nicht je Monat. Wer die tatsächlichen Kosten ansetzt, nimmt diese
+        Pauschale nicht.
+      </p>
+      <div className="form-grid">
+        <Field label="Monate mit Mittelpunkt" error={error("monate")}>
+          {(control) => <input {...control} value={monate} onChange={(e) => setMonate(e.target.value.replace(/\D/g, ""))} inputMode="numeric" required />}
+        </Field>
+        <Field label="Notiz (optional)">{(control) => <input {...control} name="description" maxLength={300} />}</Field>
+      </div>
+      <div className="actions">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {betrag > 0 ? `${formatEuro(betrag)} buchen` : "Buchen"}
         </button>
       </div>
     </form>

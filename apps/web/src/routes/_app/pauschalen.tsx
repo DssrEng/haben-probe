@@ -9,7 +9,7 @@ import { Select } from "../../components/Select.tsx";
 import type { Notice } from "../../lib/use-action.ts";
 import { getPauschalen } from "../../server/functions/pauschalen.ts";
 import styles from "../../styles/auswertungen.css?url";
-import { EntfernungTab, FahrtForm, HomeofficeForm, VerpflegungForm } from "./-pauschalen-formulare.tsx";
+import { ArbeitszimmerForm, EntfernungTab, FahrtForm, HomeofficeForm, VerpflegungForm } from "./-pauschalen-formulare.tsx";
 import { Liste, OnlyEinzelunternehmen } from "./-pauschalen-liste.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { ERSTES_JAHR, LETZTES_JAHR, naheJahre } from "../../lib/jahre.ts";
@@ -127,6 +127,7 @@ function PauschalenList() {
           {art === "fahrt" && <FahrtForm key={year} data={data} onNotice={setNotice} />}
           {art === "verpflegung" && <VerpflegungForm key={year} data={data} onNotice={setNotice} />}
           {art === "entfernung" && <EntfernungTab key={year} data={data} onNotice={setNotice} />}
+          {art === "arbeitszimmer" && <ArbeitszimmerForm key={year} data={data} onNotice={setNotice} />}
           <NoticeBanner notice={notice} />
         </section>
 
