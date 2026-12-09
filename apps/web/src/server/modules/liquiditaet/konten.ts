@@ -1,5 +1,6 @@
 import { addDays, type Cents } from "@haben/core";
 import { sql } from "drizzle-orm";
+import { bankkontoStand } from "../../../lib/kontenkarten.ts";
 import { db } from "../../db/index.ts";
 import { listAccounts } from "../bank/index.ts";
 
@@ -44,7 +45,7 @@ export async function kontostaende(heute: string): Promise<Kontostaende> {
   const accounts = (await listAccounts()).filter((a) => a.purpose !== "privat");
   const konten = accounts.map((a): Kontostand => {
     const datum = a.lastImport?.periodTo ?? null;
-    const stand = a.purpose === "zahlungsdienstleister" ? a.providerBalance : (a.lastImport?.closingBalance ?? a.providerBalance);
+    const stand = a.purpose === "zahlungsdienstleister" ? a.providerBalance : bankkontoStand(a);
     return {
       id: a.id,
       name: a.name,

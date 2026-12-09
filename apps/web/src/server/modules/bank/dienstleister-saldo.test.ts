@@ -169,9 +169,14 @@ it.skipIf(!testDatabaseUrl)(
       expect(await sql`select count(*)::int as n from journal_entries`).toEqual([{ n: 0 }]);
       expect(await bankZeilen()).toEqual([]);
 
+      // Ein beim Umzug aus sevDesk bestätigter Stand gilt ebenso, der jüngste Eintrag zählt: 50.000 − 4.990 = 45.010
+      await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, suggested, source, decided_by)
+        values (${giro.id}, '2026-10-02', 50000, 'confirmed', 50000, 'sevdesk', ${actor})`;
+      expect(await konto()).toMatchObject({ providerBalance: 45_010, providerOpening: { betrag: 50_000, stichtag: "2026-10-02" } });
+
       // Sobald ein Auszug Salden nennt, gilt dessen Endsaldo; der Anfangsbestand bleibt als Nachweis stehen
-      await auszugMitSalden(sql, giro.id, 95_010);
-      expect(await konto()).toMatchObject({ providerBalance: null, anfangsbestandMoeglich: false, lastImport: { closingBalance: 95_010 } });
+      await auszugMitSalden(sql, giro.id, 45_010);
+      expect(await konto()).toMatchObject({ providerBalance: null, anfangsbestandMoeglich: false, lastImport: { closingBalance: 45_010 } });
     } finally {
       await sql.end();
     }

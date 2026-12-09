@@ -89,6 +89,13 @@ export function importWeg(format: string): string {
   return abruf[format] ?? "Datei";
 }
 
+/**
+ * Kontostand eines Bankkontos für Karte, Liquidität und Übersicht: der Endsaldo des letzten Imports, ohne Salden im Auszug
+ * der Anfangsbestand plus die Umsätze danach (#2735); null, wenn keiner bekannt ist
+ */
+export const bankkontoStand = (konto: Pick<KontoEingabe, "providerBalance"> & { lastImport: { closingBalance: number | null } | null }): number | null =>
+  konto.lastImport?.closingBalance ?? konto.providerBalance;
+
 /** Was der Saldo eines Dienstleisters ohne Anfangsbestand ist, auf Karte, unter Verbindungen und in der Liquidität (#2503) */
 export const saldoSeitText = (seit: string) => `Summe seit ${formatDayMonth(seit)}`;
 
@@ -140,7 +147,7 @@ export function kontenkarten(input: {
       id: account.id,
       name: account.name,
       gruppe: zahlungsdienstleister ? "zahlungsdienstleister" : "banken",
-      saldo: zahlungsdienstleister ? account.providerBalance : (account.lastImport?.closingBalance ?? account.providerBalance),
+      saldo: zahlungsdienstleister ? account.providerBalance : bankkontoStand(account),
       saldoSeit,
       offen: account.openCount,
       quelle: weg ? (stand ? `${weg} · ${zeitText(stand, input.jetzt)}` : weg) : "Noch kein Import",

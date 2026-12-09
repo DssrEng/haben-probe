@@ -204,4 +204,7 @@ async function anfangsbestandEintragen(page: Page, kontoId: string) {
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toBeHidden();
   await expect(karte).toContainText("1.376,00");
+  // Die Übersicht zeigt denselben Stand
+  await gehe(page, "/");
+  await expect(page.locator(".card", { hasText: "Kontostand Girokonto" })).toContainText("1.376,00 €");
 }

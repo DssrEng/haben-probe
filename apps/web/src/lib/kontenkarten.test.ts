@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importWeg, type KontoEingabe, kontenkarten, kartenStatus, saldoSeitText, zeitText } from "./kontenkarten.ts";
+import { bankkontoStand, importWeg, type KontoEingabe, kontenkarten, kartenStatus, saldoSeitText, zeitText } from "./kontenkarten.ts";
 
 // 26.11.2026, 12:00 in Deutschland
 const jetzt = new Date("2026-11-26T11:00:00Z");
@@ -166,6 +166,8 @@ describe("kontenkarten", () => {
     expect(karte({ lastImport: ohneSalden })).toMatchObject({ saldo: null });
     // Der Saldo der Bank geht vor
     expect(karte({ providerBalance: 125_010 })).toMatchObject({ saldo: 1248000 });
+    expect(bankkontoStand({ lastImport: ohneSalden, providerBalance: 125_010 })).toBe(125_010);
+    expect(bankkontoStand({ lastImport: null, providerBalance: null })).toBeNull();
   });
 
   it("ein Konto ohne Zugang hat weder Verbindung noch Fehler", () => {
