@@ -49,10 +49,10 @@ test("Wort aus der Vorschau in den Lieferanten übernehmen; gebuchte Belege habe
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Kontor");
   await expect(page.locator(".beleg-wort-wahl [role=status]")).toHaveText("„Kontor“ steht in Rechnungssteller.");
 
-  // app.spec.ts bucht diesen Beleg in den Vorlauf-Daten, die mit-daten-3 übernimmt.
+  // app.spec.ts bucht den Dauerbeleg mit PDF-Vertrag im Vorlauf von mit-daten-3.
   await page.goto("/belege");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("link", { name: /mobilfunk\.jpg/ }).click();
+  await page.getByRole("link", { name: /Hafen Immobilien GmbH MV-2026-17/ }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   await expect(page.getByLabel("Wort übernehmen in")).toHaveCount(0);
