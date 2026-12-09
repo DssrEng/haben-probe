@@ -122,8 +122,12 @@ type JournalFilterStand = ReturnType<typeof useJournalFilter>;
 function useJournalFilter(entries: Entry[]) {
   const { herkunft, konto, suche } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const [query, setQuery] = useTextInAdresse(suche, (wert) => void navigate({ search: (s) => ({ ...s, suche: wert }), replace: true }));
-  const [account, setAccount] = useTextInAdresse(konto, (wert) => void navigate({ search: (s) => ({ ...s, konto: wert }), replace: true }));
+  const [query, setQuery] = useTextInAdresse(suche, (wert) => void navigate({ search: (s) => ({ ...s, suche: wert }), replace: true, resetScroll: false }));
+  const [account, setAccount] = useTextInAdresse(
+    konto,
+    (wert) => void navigate({ search: (s) => ({ ...s, konto: wert }), replace: true, resetScroll: false }),
+    "konto",
+  );
   const setHerkunft = (wert: JournalSource | undefined) => void navigate({ search: (s) => ({ ...s, herkunft: wert }) });
   const gefiltert = useMemo(() => {
     const q = query.trim().toLowerCase();

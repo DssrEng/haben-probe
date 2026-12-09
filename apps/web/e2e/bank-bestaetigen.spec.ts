@@ -87,6 +87,14 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
   await expect(page.locator(".tx-row.selected")).toContainText("Reparatur vier");
   await expect(page.locator(".tx-row.selected")).toBeFocused();
 
+  // Noch bevor die Tipp-Pause endet, wechselt der Link den Filter. Die Suche war schon vorher leer (#2242).
+  await gehe(page, "/bank?filter=zugeordnet");
+  await page.getByLabel("Umsätze durchsuchen").fill("Rheinpixel");
+  await page.getByRole("link", { name: "Nächsten offenen" }).click();
+  await expect(offenChip(3)).toHaveAttribute("aria-current", "page");
+  await expect(page.getByLabel("Umsätze durchsuchen")).toHaveValue("");
+  await expect(page).not.toHaveURL(/suche=/);
+
   // Suche mit nur einem Treffer im Filter „Offen“: Der Zähler gilt für alle, also führt der Knopf zurück zu allen offenen
   await gehe(page, "/bank?suche=Unbekannt");
   await expect(offenChip(3)).toBeVisible();
