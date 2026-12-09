@@ -116,7 +116,9 @@ test("Handy: Positionen als Knöpfe mit Kategorie, Betrag und Privatanteil, Bear
 
   await handyLaden();
   // Zwei Knöpfe, jeder mit Kategorie, Beschreibung, Betrag und Satz, der erste mit „davon privat“ und der Entnahme
-  await expect(positionKnopf(handy, 1)).toHaveAccessibleName(/^Position 1: Telefon.*Brutto 34,99\s€.*Tarif Business M.*19\s%.*davon privat 40\s%.*14,00\s€/);
+  await expect(positionKnopf(handy, 1)).toHaveAccessibleName(
+    /^Position 1: Telefon.*Brutto 34,99\s€.*Tarif Business M.*19\s%.*davon privat 40\s%.*Privat brutto 14,00\s€/,
+  );
   await expect(positionKnopf(handy, 2)).toHaveAccessibleName(/^Position 2: Internet.*9,90\s€.*Datenoption 10 GB/);
   await expect(positionKnopf(handy, 1)).toHaveAttribute("aria-haspopup", "dialog");
   await expect(positionKnopf(handy, 1).locator("[data-icon]")).toHaveCount(1);
@@ -134,6 +136,8 @@ test("Handy: Positionen als Knöpfe mit Kategorie, Betrag und Privatanteil, Bear
   const blatt = positionBlatt(handy);
   await expect(blatt).toHaveAccessibleName("Position 1");
   await expect(blatt.getByRole("heading", { name: "Position 1" })).toBeFocused();
+  // Die Seite dahinter rollt nicht mit
+  expect(await handy.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe("hidden");
   await expect(kategorieFeld(handy, 1)).toHaveValue(kategorieName("telefon"));
   await expect(handy.getByLabel("Privatanteil Position 1 in Prozent", { exact: true })).toHaveValue("40");
   // Die Symbolknöpfe im Blatt haben 44 px Tippfläche
@@ -167,6 +171,11 @@ test("Handy: Positionen als Knöpfe mit Kategorie, Betrag und Privatanteil, Bear
   // Esc schließt ebenso
   await positionOeffnen(handy, 2);
   await handy.keyboard.press("Escape");
+  await expect(positionBlatt(handy)).toHaveCount(0);
+  await expect(positionKnopf(handy, 2)).toBeFocused();
+  // Ein Tipp auf die abgedunkelte Fläche darüber auch
+  await positionOeffnen(handy, 2);
+  await handy.touchscreen.tap(Math.round(HANDY.width / 2), 8);
   await expect(positionBlatt(handy)).toHaveCount(0);
   await expect(positionKnopf(handy, 2)).toBeFocused();
 

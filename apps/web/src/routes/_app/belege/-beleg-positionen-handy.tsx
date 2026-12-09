@@ -1,8 +1,9 @@
-import { formatTaxRate } from "@haben/core";
+import { formatTaxRate, parseEuro } from "@haben/core";
 import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { Icon } from "../../../components/Icon.tsx";
 import { kategorienMitKonten, wahlWert } from "../../../components/KategorieMitKonten.ts";
 import { SheetGrip } from "../../../components/SheetGrip.tsx";
+import { useKeyboardInset } from "../../../lib/use-keyboard-inset.ts";
 import { useSwipeToClose } from "../../../lib/use-swipe-to-close.ts";
 import { istAnteil, type PositionState } from "./-beleg-positionen.ts";
 import { mitWaehrung } from "./-beleg-positionen-zellen.tsx";
@@ -52,6 +53,8 @@ export function knopfInhalt(f: DocumentFormState, data: Detail, p: PositionState
   const kategorie = kategorien.find((c) => c.value === wahlWert(p.category, p.ownAccountId))?.label ?? null;
   const summe = p.betrag.trim() === "" ? null : nettoSteuer(p, basis);
   const privat = anteil ? entnahme(p, anteil, basis) : null;
+  // Ein eingegebener Betrag steht wie in seinem Feld; neu gerechnet wiche er in Fremdwährung ohne eigene Steuer ab
+  const eingegeben = anteil?.privatBetrag ? parseEuro(anteil.privatBetrag.trim()) : null;
   const prozent = anteil ? prozentAnzeige(p, anteil, basis, f.foreign).text : "";
   const kost = p.kost1Id ? (data.kostenstellen.find((k) => k.id === p.kost1Id)?.name ?? null) : null;
   return {
@@ -61,7 +64,7 @@ export function knopfInhalt(f: DocumentFormState, data: Detail, p: PositionState
     satz: formatTaxRate(p.taxRate),
     kost,
     privat: anteil ? `davon privat${prozent ? ` ${prozent} %` : ""}` : null,
-    privatBetrag: privat ? mitWaehrung(f, basis === "brutto" ? privat.net + privat.tax : privat.net) : null,
+    privatBetrag: eingegeben !== null ? mitWaehrung(f, eingegeben) : privat ? mitWaehrung(f, basis === "brutto" ? privat.net + privat.tax : privat.net) : null,
   };
 }
 
@@ -74,6 +77,8 @@ export function blockFehler(f: DocumentFormState, p: PositionState, anteil: Posi
 
 /** Die Zeilen der Übersicht: links Kategorie, Beschreibung und Privatanteil, rechts Betrag, Satz und Entnahme */
 function Inhalt({ inhalt, betragKopf }: { inhalt: ReturnType<typeof knopfInhalt>; betragKopf: string }) {
+  // Wie der Name des Felds im Blatt: „Privat brutto“, „Privat netto“
+  const privatKopf = `Privat ${betragKopf.charAt(0).toLowerCase()}${betragKopf.slice(1)}`;
   return (
     <>
       <span className={inhalt.kategorie ? "knopf-kategorie" : "knopf-kategorie muted"}>{inhalt.kategorie ?? "Ohne Kategorie"}</span>
@@ -86,7 +91,10 @@ function Inhalt({ inhalt, betragKopf }: { inhalt: ReturnType<typeof knopfInhalt>
       {inhalt.privat && (
         <>
           <span className="knopf-text small muted">{inhalt.privat}</span>
-          <span className="knopf-satz small muted">{inhalt.privatBetrag}</span>
+          <span className="knopf-satz small muted">
+            <span className="visually-hidden">{privatKopf} </span>
+            {inhalt.privatBetrag}
+          </span>
         </>
       )}
     </>
@@ -162,8 +170,8 @@ export function PositionKnopf({
 
 /**
  * Blatt von unten mit den Feldern einer Position (DESIGN.md, Blätter am Handy): Kopf und „Fertig“ stehen, die Felder
- * dazwischen rollen. Es liegt im Formular, damit seine Felder dazugehören und mit ihm gesperrt sind. Esc, Wischen und
- * „Fertig“ schließen es; der Fokus geht dann an den Knopf der Position zurück, sonst an „Position hinzufügen“.
+ * dazwischen rollen. Es liegt im Formular, damit seine Felder dazugehören und mit ihm gesperrt sind. Esc, Wischen, ein Tipp
+ * daneben und „Fertig“ schließen es; der Fokus geht dann an den Knopf der Position zurück, sonst an „Position hinzufügen“.
  */
 export function PositionBlatt({
   nummer,
@@ -179,6 +187,7 @@ export function PositionBlatt({
   const titelId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const swipe = useSwipeToClose(dialog, schliessen, HANDY_MEDIA);
+  useKeyboardInset(dialog);
 
   // Vor dem Zeichnen offen: Wer die Position eben angelegt hat, setzt den Fokus gleich danach in ihr Feld
   useLayoutEffect(() => {
@@ -215,6 +224,10 @@ export function PositionBlatt({
       onCancel={(event) => {
         event.preventDefault();
         schliessen();
+      }}
+      onClick={(event) => {
+        // Tipp daneben wie bei der Auswahl: Die abgedunkelte Fläche trifft den Dialog selbst, nie seinen Inhalt
+        if (event.target === event.currentTarget) schliessen();
       }}
     >
       <SheetGrip {...swipe} />

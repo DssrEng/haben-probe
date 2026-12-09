@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, type RefObject, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { sheetInset } from "../lib/sheet-inset.ts";
+import { useKeyboardInset } from "../lib/use-keyboard-inset.ts";
 import { useSwipeToClose } from "../lib/use-swipe-to-close.ts";
 import { SheetGrip } from "./SheetGrip.tsx";
 
@@ -158,26 +158,4 @@ function useSearchSheetHeight(dialogRef: RefObject<HTMLDialogElement | null>, on
     tallest.current = natural;
     sheet.style.setProperty("--sheet-content-height", `${natural}px`);
   });
-}
-
-/** Setzt `--sheet-bottom` und `--sheet-height` am Blatt, solange es offen ist, und misst neu, wenn die Tastatur kommt oder geht */
-function useKeyboardInset(dialogRef: RefObject<HTMLDialogElement | null>) {
-  // Vor dem ersten Bild, sonst springt das Blatt, wenn die Tastatur schon offen ist
-  useLayoutEffect(() => {
-    const sheet = dialogRef.current;
-    const viewport = window.visualViewport;
-    if (!sheet || !viewport) return;
-    const measure = () => {
-      const inset = sheetInset({ windowHeight: window.innerHeight, visibleHeight: viewport.height, visibleTop: viewport.offsetTop });
-      sheet.style.setProperty("--sheet-bottom", `${inset.bottom}px`);
-      sheet.style.setProperty("--sheet-height", `${inset.height}px`);
-    };
-    measure();
-    viewport.addEventListener("resize", measure);
-    viewport.addEventListener("scroll", measure);
-    return () => {
-      viewport.removeEventListener("resize", measure);
-      viewport.removeEventListener("scroll", measure);
-    };
-  }, [dialogRef]);
 }

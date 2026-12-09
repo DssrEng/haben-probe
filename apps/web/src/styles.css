@@ -657,14 +657,16 @@ html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
 .combobox-popup { max-width: calc(100vw - 16px); }
 /* Blatt von unten am Handy (OptionSheet.tsx, bis 640px wie der ConfirmDialog): Es steht im DOM im Feld und erbt dessen
    Schrift, darum setzt es Farbe und Größe selbst. Unten endet es über der Bildschirmtastatur (--sheet-bottom, --sheet-height) */
-.option-sheet { position: fixed; inset: auto 0 var(--sheet-bottom, 0) 0; width: 100%; max-width: none; max-height: calc(var(--sheet-height, 100dvh) - 24px); margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; font-size: 16px; font-weight: 400; line-height: normal; letter-spacing: normal; text-align: start; white-space: normal; font-variant-numeric: normal; color: var(--ink); background: var(--surface); box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2); overflow: hidden; }
-.option-sheet[open] { display: flex; flex-direction: column; }
+/* Blatt von unten: die Auswahl und das Blatt einer Position im Beleg (Positionen eines Belegs) */
+.option-sheet, .position-blatt { position: fixed; inset: auto 0 var(--sheet-bottom, 0) 0; width: 100%; max-width: none; max-height: calc(var(--sheet-height, 100dvh) - 24px); margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; color: var(--ink); background: var(--surface); box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2); overflow: hidden; }
+.option-sheet { font-size: 16px; font-weight: 400; line-height: normal; letter-spacing: normal; text-align: start; white-space: normal; font-variant-numeric: normal; }
+:is(.option-sheet, .position-blatt)[open] { display: flex; flex-direction: column; }
 /* Mit Suche so hoch wie der Inhalt beim Öffnen und danach höchstens mehr (OptionSheet.tsx, useSearchSheetHeight), nie
    höher als der sichtbare Bereich über der Tastatur: Bei wenigen Treffern bleibt die Seite darüber zu sehen. Suchfeld oben
    und Aktionen unten stehen, nur die Liste rollt */
 .option-sheet.with-search { height: min(calc(var(--sheet-height, 100dvh) - 24px), var(--sheet-content-height, 100dvh)); }
-.option-sheet::backdrop { background: rgb(0 0 0 / 0.4); }
-.option-sheet .sheet-grip { display: flex; }
+:is(.option-sheet, .position-blatt)::backdrop { background: rgb(0 0 0 / 0.4); }
+:is(.option-sheet, .position-blatt) .sheet-grip { display: flex; }
 .option-sheet-head { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 8px; }
 .option-sheet-head > h2 { margin: 0; font-size: 18px; color: var(--ink); touch-action: none; user-select: none; }
 .option-sheet.with-search .option-sheet-head { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
@@ -715,8 +717,8 @@ html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
 .theme-sheet-note { margin: 8px 4px 0; font-size: 13px; color: var(--muted); }
 .theme-sheet-segment:has(input:focus-visible), .theme-sheet-row:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: -2px; }
 /* Die Seite hinter dem Blatt rollt nicht mit; der Rand hält die Breite der weggefallenen Scrollleiste wie beim PreviewDialog */
-html:has(.option-sheet[open]) { overflow: hidden; }
-html:has(.option-sheet[open]) body { padding-right: var(--page-scrollbar, 0px); }
+html:has(:is(.option-sheet, .position-blatt)[open]) { overflow: hidden; }
+html:has(:is(.option-sheet, .position-blatt)[open]) body { padding-right: var(--page-scrollbar, 0px); }
 /* Schrift der Belege: jeder Eintrag mit Name und Probezeile in seiner Schrift (letterhead-font.ts); 16px, damit sich die
    Schriften ohne Serifen sichtbar unterscheiden; feste Zeilenhöhen, damit jede Zeile gleich hoch ist, wie hoch die Schrift auch
    setzt. Feld und „Wie im Layout“ bleiben in der Schrift der Oberfläche */
@@ -1816,7 +1818,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-knopf-zeile > .position-griff { flex: none; padding-top: 0; }
 .position-knopf { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 56px; margin: 0; padding: 8px 4px 8px 8px; border: 0; border-radius: 8px; font: inherit; font-size: 14px; text-align: left; color: var(--ink); background: transparent; }
 button.position-knopf { cursor: pointer; }
-button.position-knopf:hover:not(:disabled) { background: var(--hover); }
+@media (hover: hover) { button.position-knopf:hover:not(:disabled) { background: var(--hover); } }
 button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 /* Ungültig nicht nur über die Farbe: Die Meldung steht darunter */
 .position-knopf[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--danger-ink); }
@@ -1829,10 +1831,6 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 /* „Position hinzufügen“ über die ganze Breite, unter Griff und Knopf */
 .positionen.positionen-handy > .positionen-hinzufuegen { margin-left: 0; }
 .positionen-handy .positionen-neu { width: 100%; }
-.position-blatt { position: fixed; inset: auto 0 0 0; width: 100%; max-width: none; max-height: calc(100dvh - 24px); margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; color: var(--ink); background: var(--surface); box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2); overflow: hidden; }
-.position-blatt[open] { display: flex; flex-direction: column; }
-.position-blatt::backdrop { background: rgb(0 0 0 / 0.4); }
-.position-blatt .sheet-grip { display: flex; }
 /* Formular-Blatt: Kopf mit Linie, ohne Kreuz; Griff und Titel nehmen die Geste an */
 .position-blatt > h2 { flex: none; margin: 0; padding: 0 16px 12px; border-bottom: 1px solid var(--line); font-size: 18px; touch-action: none; }
 .position-blatt-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }

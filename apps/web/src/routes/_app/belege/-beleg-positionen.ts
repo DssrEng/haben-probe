@@ -1,6 +1,5 @@
 import {
   betraegeAusPositionen,
-  distribute,
   formatDecimal,
   parseEuro,
   PRIVATENTNAHME,
@@ -154,12 +153,13 @@ export function beruehrteSaetze(p: PositionState | undefined, patch: Partial<Omi
 
 /**
  * Brutto ↔ netto: die Texte neu aus dem Netto, das Netto bleibt; ein leeres Feld bleibt leer, sonst zählte die Zeile. Nach
- * brutto teilt sich die Steuer des Satzes, wie sie netto aus der Summe gerechnet war, auf die Positionen (distribute): Je
- * Position gerundet wich sie um Cents davon ab, und „laut Beleg“ stünde neben einem anderen „gerechnet“.
+ * brutto teilt sich die Steuer des Satzes, wie sie netto aus der Summe gerechnet war, auf die Positionen (steuerJePosition):
+ * Je Position gerundet wich sie um Cents davon ab, und „laut Beleg“ stünde neben einem anderen „gerechnet“.
  */
 export function wechsleBasis(positionen: PositionState[], basis: Basis): PositionState[] {
   const umrechnen = (p: PositionState) => p.privatBetrag === null && p.net !== null && p.betrag.trim() !== "";
-  const steuer = basis === "brutto" ? steuerJePosition(positionen.filter(umrechnen)) : null;
+  const mitAnteil = new Set(positionen.filter(istAnteil).map((p) => p.parentKey));
+  const steuer = basis === "brutto" ? steuerJePosition(positionen.filter(umrechnen), mitAnteil) : null;
   return positionen.map((p) => {
     // Ein eingegebener Privatanteil bleibt derselbe Betrag und steht danach brutto bzw. netto im Feld
     if (p.privatBetrag !== null) {
@@ -177,20 +177,31 @@ export function wechsleBasis(positionen: PositionState[], basis: Basis): Positio
   });
 }
 
-/** Steuer je Satz aus der Summe der Netto, nach dem Netto auf die Positionen des Satzes verteilt */
-function steuerJePosition(positionen: readonly PositionState[]): Map<number, Cents> {
+/**
+ * Steuer je Satz aus der Summe der Netto auf die Positionen: jede ihre eigene, gerundet; was zur Steuer des Satzes fehlt, in
+ * einzelnen Cent an die Positionen mit dem größten Rundungsrest in dieser Richtung, zuerst an die ohne Privatanteil. So weicht
+ * kein Brutto mehr als einen Cent von Netto plus eigener Steuer ab, auch mit Gutschrift im Satz kippt kein Vorzeichen, und
+ * eine Entnahme in Prozent behält ihren Betrag, wo es eine Position ohne gibt
+ */
+function steuerJePosition(positionen: readonly PositionState[], mitAnteil: ReadonlySet<number | null>): Map<number, Cents> {
   const jePosition = new Map<number, Cents>();
   for (const taxRate of new Set(positionen.map((p) => p.taxRate))) {
     const satz = positionen.filter((p) => p.taxRate === taxRate);
-    const netto = satz.map((p) => p.net!);
-    const anteile = distribute(
+    const eigene = satz.map((p) => taxOf(p.net!, taxRate));
+    // Rundungsrest je Position in Zehntausendstel Cent: genau minus gerundet
+    const rest = satz.map((p, i) => p.net! * taxRate - eigene[i]! * 10_000);
+    const offen =
       taxOf(
-        netto.reduce((summe, n) => summe + n, 0),
+        satz.reduce((summe, p) => summe + p.net!, 0),
         taxRate,
-      ),
-      netto,
-    );
-    for (const [i, p] of satz.entries()) jePosition.set(p.key, anteile[i]!);
+      ) - eigene.reduce((summe, t) => summe + t, 0);
+    const richtung = Math.sign(offen);
+    const reihe = satz
+      .map((_, i) => i)
+      .filter((i) => Math.sign(rest[i]!) === richtung)
+      .sort((a, b) => Number(mitAnteil.has(satz[a]!.key)) - Number(mitAnteil.has(satz[b]!.key)) || richtung * (rest[b]! - rest[a]!));
+    for (const i of reihe.slice(0, Math.abs(offen))) eigene[i] = eigene[i]! + richtung;
+    for (const [i, p] of satz.entries()) jePosition.set(p.key, eigene[i]!);
   }
   return jePosition;
 }
