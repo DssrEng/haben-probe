@@ -20,12 +20,12 @@
 - **GoBD:** keine bestehende Migration geändert (`git diff --name-status origin/main...pr-<nr> -- apps/web/drizzle`: nur `A`), `drizzle/meta/` nicht von Hand, keine Spalte einer versiegelten Tabelle umbenannt/gelöscht/neu berechnet, kein Trigger gelockert; neue Tabellen mit Audit-Trigger und wo nötig `TRUNCATE`-Trigger; Schreiben über `withActor`; Korrekturen als neue Datensätze; vorhandene GoBD-Bausteine nutzen (`grep` im Diff nach `audit_log`, `sha256`/`createHash`, neuen Trigger-Funktionen; `docs/entwicklung.md`, „GoBD-Bausteine gibt es einmal“).
 - **Doku & Belegvorlagen:** neue Seiten mit `description:` und in `mkdocs.yml`; bei neuen Feldern der Belegvorlagen Feldvertrag und `bun scripts/feldvertrag/schreiben.ts` gelaufen, kein Feld einer veröffentlichten Version entfernt, umbenannt oder umgetypt.
 - **Übrige Konventionen:** Geheimnisse nur in `ciphertext`, ERiC nur im Kindprozess, Server-Funktionen dünn.
-- **Namen** (`docs/entwicklung.md`, Konventionen, „Namen“): Abweichend von den Grundsätzen in `SKILL.md` ist ein neuer Name gegen diese Regel ein Befund, kein Geschmack. Jeden neuen Namen gegen seine Nachbarn und die übliche Schreibweise halten. Neue Namen stehen in den Zeilen mit `+` in `git diff -U0 origin/main...pr-<nr>` und in neuen oder umbenannten Dateien (`git diff --name-status origin/main...pr-<nr>`, Zeilen mit `A` und bei `R` der Zielpfad). Besonders ansehen:
-    - Spalten in `apps/web/src/server/db/schema.ts`, neben den übrigen Spalten derselben Tabelle;
-    - Werte in `pgEnum(`, `enum: [`, der Konstante hinter `enum:`, `check(… in (…))` und `z.enum([`, neben den Werten desselben Felds;
-    - Felder und Pfade der REST-API (`apps/web/src/server/modules/api/`) und Werkzeuge in `apps/web/src/server/modules/mcp/tools.ts`, neben derselben Ressource bzw. den vorhandenen Werkzeugen;
-    - Felder im Feldvertrag (`packages/dokumente/src/layout-schema.ts`);
-    - Funktionen, Typen, Komponenten und Konstanten, neben den Namen derselben Datei.
+- **Namen** (`docs/entwicklung.md`, Konventionen, „Namen“): Neue Namen in Haben besonders hier ansehen:
+    - Spalten in `apps/web/src/server/db/schema.ts`
+    - Werte in `pgEnum(`, `enum: [`, `check(… in (…))` und `z.enum([`
+    - REST-API unter `apps/web/src/server/modules/api/`
+    - MCP-Werkzeuge in `apps/web/src/server/modules/mcp/tools.ts`
+    - Feldvertrag in `packages/dokumente/src/layout-schema.ts`
 
-  Befund mit dem Nachbarn oder dem Satz der Regel (Datei und Zeile) und dem passenden Namen. Vorhandene Namen auf `main` sind keiner. Ein Name in Schema, REST-API, MCP oder Feldvertrag ändert sich nach dem Merge nur mit Migration oder neuer Version (`docs/api.md`, `docs/belegvorlagen.md`); dort ist ein Befund vor dem Merge nötig.
+  Schema, REST-API, MCP und Feldvertrag sind die Stellen, an denen sich ein Name nach dem Merge nur mit Migration oder neuer Version ändert (`docs/api.md`, `docs/belegvorlagen.md`).
 - **Roadmap:** Ablehnungsgründe nach `docs/roadmap.md` („Bewusst nicht“).
