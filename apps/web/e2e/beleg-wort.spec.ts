@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
+import { SESSION } from "./daten.ts";
+import { belegLoeschen } from "./einrichtung.ts";
+import { LAPTOP } from "./kopfzeile.ts";
+
+/** Wort aus der Vorschau in ein Belegfeld übernehmen (#2289). */
+
+test.use({ storageState: SESSION, viewport: LAPTOP });
+test.describe.configure({ mode: "serial" });
+
+const NAME = "wort-aus-vorschau.pdf";
+const PDF = textPdf(["Kontor Nord GmbH\nRechnung KN-4711"]);
+let adresse = "";
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage({ storageState: SESSION });
+  await page.goto("/belege");
+  await page.waitForLoadState("networkidle");
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name: NAME, mimeType: "application/pdf", buffer: Buffer.from(PDF) }]);
+  await expect(page.getByText(`${NAME}: abgelegt.`)).toBeVisible();
+  await page.getByRole("link", { name: new RegExp(NAME) }).click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  adresse = new URL(page.url()).pathname;
+  await page.close();
+});
+
+test.afterAll(async ({ browser }) => {
+  if (!adresse) return;
+  const page = await browser.newPage({ storageState: SESSION });
+  await page.goto(adresse);
+  await belegLoeschen(page);
+  await page.waitForURL((url) => url.pathname !== adresse);
+  await page.close();
+});
+
+test("Wort aus der Vorschau in den Lieferanten übernehmen; gebuchte Belege haben keine Auswahl", async ({ page }) => {
+  await page.goto(adresse);
+  await page.waitForLoadState("networkidle");
+  const wahl = page.getByLabel("Wort übernehmen in");
+  await expect(wahl).toBeVisible();
+  await wahl.selectOption("lieferant");
+  await page
+    .locator(".pdf-text-word")
+    .filter({ hasText: /^Kontor$/ })
+    .click();
+  await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Kontor");
+  await expect(page.locator(".beleg-wort-wahl [role=status]")).toHaveText("„Kontor“ steht in Rechnungssteller.");
+
+  // app.spec.ts bucht diesen Beleg in den Vorlauf-Daten, die mit-daten-3 übernimmt.
+  await page.goto("/belege");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("link", { name: /mobilfunk\.jpg/ }).click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
+  await expect(page.getByLabel("Wort übernehmen in")).toHaveCount(0);
+});
