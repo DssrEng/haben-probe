@@ -597,6 +597,26 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(fehler(euer)).toHaveLength(0);
   });
 
+  // § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG: Beide Beträge dürfen gebucht sein, abgezogen wird nur einer. Ohne den
+  // Satz wundert man sich über die Differenz zwischen gebuchter Tagespauschale und Summe (#2391).
+  it("Anlage EÜR: Arbeitszimmer neben der Tagespauschale wird als Hinweis erklärt (#2391)", async () => {
+    await year2025();
+    const euer = await annual.euerYear(2025);
+    const { loadCompany } = await import("../stammdaten/index.ts");
+    const company = await loadCompany();
+    const hinweise = (data: typeof euer) => annual.euerIssues(company, data).filter((i) => i.tone === "hinweis" && /Tagespauschale/.test(i.text));
+    expect(hinweise(euer)).toHaveLength(0);
+    const beide = hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000, tagespauschale: 126_000 } });
+    expect(beide).toHaveLength(1);
+    expect(beide[0].text).toContain("600,00");
+    expect(beide[0].text).toContain("1.260,00");
+    expect(beide[0].text).toContain("Nr. 6c Satz 3");
+    expect(beide[0].link).toBe("/pauschalen");
+    // Einzeln gebucht gibt es nichts zu erklären
+    expect(hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000 } })).toHaveLength(0);
+    expect(hinweise({ ...euer, figures: { ...euer.figures, tagespauschale: 126_000 } })).toHaveLength(0);
+  });
+
   it.each([
     ["SKR03", "ist"],
     ["SKR04", "soll"],

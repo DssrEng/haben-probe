@@ -494,6 +494,17 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
     });
   }
   if (data.vorauszahlungHinweis) issues.push({ tone: "hinweis", text: data.vorauszahlungHinweis, link: "/bank" });
+  // Beide Beträge dürfen gebucht sein; in die Erklärung geht nur einer (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG).
+  // Ohne diesen Satz wundert man sich über die Differenz zur gebuchten Tagespauschale.
+  const tagespauschale = data.figures.tagespauschale ?? 0;
+  const arbeitszimmer = data.figures.arbeitszimmer ?? 0;
+  if (tagespauschale > 0 && arbeitszimmer > 0) {
+    issues.push({
+      tone: "hinweis",
+      text: `Für das Arbeitszimmer sind ${formatEuro(arbeitszimmer)} und für die Tagespauschale ${formatEuro(tagespauschale)} gebucht. In die Anlage EÜR geht nur das Arbeitszimmer, weil der Abzug der Tagespauschale nicht zulässig ist, soweit ein Abzug für das Arbeitszimmer vorgenommen wird (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG). Die Summe liegt deshalb um ${formatEuro(tagespauschale)} unter den gebuchten Beträgen.`,
+      link: "/pauschalen",
+    });
+  }
   return issues;
 }
 
