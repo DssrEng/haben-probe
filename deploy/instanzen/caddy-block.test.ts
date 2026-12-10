@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { caddyBlock } from "./proxy.ts";
+import { umgebung } from "./test-docker.ts";
 
 const deploy = join(import.meta.dirname, "..");
 
@@ -55,5 +56,33 @@ describe("Caddy-Block einer Instanz", () => {
     const block = caddyBlock("firma1.example.de", "firma1");
     expect(block.startsWith("firma1.example.de {\n")).toBe(true);
     expect(block).toContain("\treverse_proxy haben-firma1:3000\n");
+  });
+});
+
+/**
+ * Caddy bietet HTTP/3 von selbst an und meldet es per Alt-Svc; ohne 443 über UDP bleibt der Browser bei HTTP/2 (#1302).
+ * Jede Vorlage mit eigenem Caddy veröffentlicht deshalb 443 über TCP und UDP.
+ */
+describe("Ports des Caddy", () => {
+  const PORTS = ["80:80", "443:443", "443:443/udp"];
+  const ports = (yaml: string) => (Bun.YAML.parse(yaml) as { services: { caddy: { ports: string[] } } }).services.caddy.ports;
+
+  it("in deploy/compose.yml", () => {
+    expect(ports(readFileSync(join(deploy, "compose.yml"), "utf8"))).toEqual(PORTS);
+  });
+
+  it("im Quadlet haben-caddy.container", () => {
+    const text = readFileSync(join(deploy, "quadlet", "haben-caddy.container"), "utf8");
+    expect([...text.matchAll(/^PublishPort=(\S+)$/gm)].map((m) => m[1])).toEqual(PORTS);
+  });
+
+  it("im gemeinsamen Caddy, den haben-instanzen neu anlegt", async () => {
+    const t = umgebung();
+    try {
+      expect((await t.lauf("neu", "firma1", "firma1.example.de")).status).toBe(0);
+      expect(ports(readFileSync(join(t.basis, "proxy", "compose.yml"), "utf8"))).toEqual(PORTS);
+    } finally {
+      t.aufraeumen();
+    }
   });
 });
