@@ -29,6 +29,7 @@ export * from "./bank-sachkonto.ts";
 export * from "./reverse-charge-in.ts";
 export * from "./kontenaenderungen.ts";
 export * from "./document-split.ts";
+export * from "./steuer-satz.ts";
 export * from "./kontakt-historie.ts";
 export * from "./rechtsform.ts";
 export * from "./gbr.ts";
