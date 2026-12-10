@@ -62,12 +62,18 @@ export function saetzeOhneVorsteuerabzug(positionen: readonly Kontierung[]): Rea
 
 /**
  * Warum der Beleg so nicht buchbar ist; null = buchbar. Der Abzugsanteil gilt je Steuersatz: Neben einer Position ohne
- * Abzug darf derselbe Satz nur Entnahmen tragen, sonst verlöre die andere Position ihre Vorsteuer. Selbst geschuldete
- * Steuer (§ 13b, Erwerb) zählte die EÜR als gezahlte Umsatzsteuer statt als nicht abziehbar (journal-euer.ts).
+ * Abzug darf derselbe Satz nur Entnahmen tragen, sonst verlöre die andere Position ihre Vorsteuer. Das gilt nur, wo der
+ * Satz ohne die Geschenke abziehbar wäre (`anteil`, wie beim Buchen nach Firma und Angabe am Beleg): Als Kleinunternehmer
+ * oder ohne Vorsteuerabzug verliert die andere Position nichts. Selbst geschuldete Steuer (§ 13b, Erwerb) zählte die EÜR
+ * als gezahlte Umsatzsteuer statt als nicht abziehbar (journal-euer.ts).
  */
-export function vorsteuerabzugProblem(positionen: readonly Kontierung[], reverseCharge: string | null): string | null {
+export function vorsteuerabzugProblem(
+  positionen: readonly Kontierung[],
+  reverseCharge: string | null,
+  anteil: (taxRate: BasisPoints) => BasisPoints = () => VOLLER_ABZUG,
+): string | null {
   if (reverseCharge && positionen.some(ohneAbzug)) return "Nicht abziehbare Geschenke bucht Haben nicht mit § 13b oder innergemeinschaftlichem Erwerb.";
   const saetze = saetzeOhneVorsteuerabzug(positionen);
-  const gemischt = positionen.some((p) => saetze.has(p.taxRate) && !ohneAbzug(p) && p.category !== PRIVATENTNAHME);
+  const gemischt = positionen.some((p) => saetze.has(p.taxRate) && !ohneAbzug(p) && p.category !== PRIVATENTNAHME && anteil(p.taxRate) > 0);
   return gemischt ? "Nicht abziehbare Geschenke haben keine Vorsteuer: Eine andere Position mit demselben Steuersatz braucht einen eigenen Beleg." : null;
 }
