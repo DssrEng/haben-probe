@@ -261,47 +261,50 @@ describe.skipIf(!testDatabaseUrl)("Privatkonto: jede Buchungsart gegen Entnahme 
   it.each([
     ["SKR03", "ist"],
     ["SKR04", "soll"],
-  ] as const)("%s, %s: Beleg aus einem Dauerbeleg auf dem Privatkonto der GbR zählt beim gewählten Gesellschafter (#2771)", async (kontenrahmen, versteuerung) => {
-    await firma({ rechtsform: "gbr", kontenrahmen, versteuerung });
-    const { saveGbrPartner } = await import("../stammdaten/index.ts");
-    const { gbrReport } = await import("../jahreserklaerung/index.ts");
-    const dauer = await import("../belege/dauerbelege.ts");
-    const dauerLauf = await import("../belege/dauerbelege-lauf.ts");
-    await saveGbrPartner(actor, { number: 1, name: "Testperson A" });
-    await saveGbrPartner(actor, { number: 2, name: "Testperson B" });
-    const vorlage = await dauer.createDauerbeleg(
-      actor,
-      {
-        name: "Büromiete",
-        supplierName: "Beispiel Immobilien GmbH",
-        supplierUstId: "",
-        reference: "MV-1",
-        category: "sonstiges",
-        payment: "bank",
-        amounts: [{ taxRate: 1900, net: 1000_00, tax: 190_00 }],
-        taxShown: true,
-        note: "",
-        recurrence: "P1M",
-        nextDate: "2026-09-30",
-        endDate: null,
-        dueDays: 3,
-      },
-      { bytes: new TextEncoder().encode("%PDF-1.4\n% Mietvertrag\n%%EOF\n"), filename: "mietvertrag.pdf" },
-    );
-    await dauerLauf.runDueDauerbelege("2026-10-05");
-    const [beleg] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage.id}`;
-    const transactionId = await umsatz(await konto("privat"), "2026-10-01", -1190_00);
-    // Der Klick auf den Vorschlag im Abgleich fragt wie jede Buchung auf dem Privatkonto nach dem Gesellschafter
-    await expect(dauerLauf.bookAndAllocateDauerbeleg(actor, { documentId: beleg!.id, transactionId })).rejects.toThrow(/Gesellschafter/);
-    await dauerLauf.bookAndAllocateDauerbeleg(actor, { documentId: beleg!.id, transactionId, partnerNumber: 2 });
-    expect(await gbrReport(2026, 0)).toMatchObject({
-      ohneZuordnung: { einlagen: 0, entnahmen: 0 },
-      rows: [
-        { number: 1, einlagen: 0 },
-        { number: 2, einlagen: 1190_00 },
-      ],
-    });
-  });
+  ] as const)(
+    "%s, %s: Beleg aus einem Dauerbeleg auf dem Privatkonto der GbR zählt beim gewählten Gesellschafter (#2771)",
+    async (kontenrahmen, versteuerung) => {
+      await firma({ rechtsform: "gbr", kontenrahmen, versteuerung });
+      const { saveGbrPartner } = await import("../stammdaten/index.ts");
+      const { gbrReport } = await import("../jahreserklaerung/index.ts");
+      const dauer = await import("../belege/dauerbelege.ts");
+      const dauerLauf = await import("../belege/dauerbelege-lauf.ts");
+      await saveGbrPartner(actor, { number: 1, name: "Testperson A" });
+      await saveGbrPartner(actor, { number: 2, name: "Testperson B" });
+      const vorlage = await dauer.createDauerbeleg(
+        actor,
+        {
+          name: "Büromiete",
+          supplierName: "Beispiel Immobilien GmbH",
+          supplierUstId: "",
+          reference: "MV-1",
+          category: "sonstiges",
+          payment: "bank",
+          amounts: [{ taxRate: 1900, net: 1000_00, tax: 190_00 }],
+          taxShown: true,
+          note: "",
+          recurrence: "P1M",
+          nextDate: "2026-09-30",
+          endDate: null,
+          dueDays: 3,
+        },
+        { bytes: new TextEncoder().encode("%PDF-1.4\n% Mietvertrag\n%%EOF\n"), filename: "mietvertrag.pdf" },
+      );
+      await dauerLauf.runDueDauerbelege("2026-10-05");
+      const [beleg] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage.id}`;
+      const transactionId = await umsatz(await konto("privat"), "2026-10-01", -1190_00);
+      // Der Klick auf den Vorschlag im Abgleich fragt wie jede Buchung auf dem Privatkonto nach dem Gesellschafter
+      await expect(dauerLauf.bookAndAllocateDauerbeleg(actor, { documentId: beleg!.id, transactionId })).rejects.toThrow(/Gesellschafter/);
+      await dauerLauf.bookAndAllocateDauerbeleg(actor, { documentId: beleg!.id, transactionId, partnerNumber: 2 });
+      expect(await gbrReport(2026, 0)).toMatchObject({
+        ohneZuordnung: { einlagen: 0, entnahmen: 0 },
+        rows: [
+          { number: 1, einlagen: 0 },
+          { number: 2, einlagen: 1190_00 },
+        ],
+      });
+    },
+  );
 
   it("Sondervorauszahlung als Ausgang bucht gegen die Privateinlage, nicht gegen die Bank", async () => {
     await firma();

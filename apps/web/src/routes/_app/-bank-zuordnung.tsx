@@ -152,7 +152,7 @@ function Vorschlaege({ z }: { z: Zuordnung }) {
         busy={busy}
         onBook={(documentId) =>
           runAndAdvance(
-            () => aufrufe.dauerbelegFn({ data: { documentId, transactionId: tx.id } }),
+            () => aufrufe.dauerbelegFn({ data: { documentId, transactionId: tx.id, partnerNumber: z.detail.privatKonto ? wahl.partnerNumber : undefined } }),
             dauerbelege.find((d) => d.item.id === documentId)?.amount === tx.open,
           )
         }
