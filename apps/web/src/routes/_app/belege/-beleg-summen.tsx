@@ -191,9 +191,9 @@ function abgleichZustand(f: DocumentFormState): string {
   return restFehlt(rest, gesamtLautBeleg(gesamt) ?? 0) ? "Noch nicht alles verteilt" : "Zu viel verteilt";
 }
 
-/** Ergebnis des Abgleichs: stimmt, Rest offen, zu viel verteilt oder kein Gesamt laut Beleg */
 const OHNE_BLATT: PositionBlattSteuerung = { zeigen: () => {}, schliessen: () => {} };
 
+/** Ergebnis des Abgleichs: stimmt, Rest offen, zu viel verteilt oder kein Gesamt laut Beleg */
 function RestBox({ f, blatt }: { f: DocumentFormState; blatt: PositionBlattSteuerung }) {
   const { rest, gesamt, readOnly, error, saetze } = f;
   const fehler = error("gesamt");
