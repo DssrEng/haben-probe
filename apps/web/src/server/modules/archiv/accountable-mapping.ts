@@ -36,6 +36,8 @@ const CATEGORY_BY_ACCOUNT: Record<string, ExpenseCategory> = {
   "4910": "porto",
   "4600": "werbung",
   "4635": "geschenkeNichtAbziehbar",
+  // SKR04 (die übrigen Konten hier sind SKR03); Vorrang hat ohnehin die Kategorie aus Daten.xlsx
+  "6620": "geschenkeNichtAbziehbar",
   "4945": "fortbildung",
   "4940": "literatur",
   "4805": "reparatur",
