@@ -2179,6 +2179,9 @@ fieldset.card > legend + * { clear: both; }
 .preview-pane-file > .seitenansicht, .preview-dialog-body > .seitenansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
 .preview-dialog-body:has(> .seitenansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .seiten-leiste { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.seiten-wahl { flex-shrink: 0; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.beleg-wort-wahl p { margin: 4px 0 0; }
+.beleg-wort-wahl p:empty { margin: 0; }
 .seiten-stand { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .seiten-stand-kurz { display: none; }
 .seiten-werkzeuge { flex-shrink: 0; display: flex; align-items: center; gap: 4px; margin-left: auto; }
