@@ -3197,15 +3197,50 @@
     {
       "idx": 456,
       "version": "7",
-      "when": 1796849271503,
-      "tag": "0456_lieferschein_storno",
+      "when": 1796850933128,
+      "tag": "0456_regelbesteuerung_ab",
       "breakpoints": true
     },
     {
       "idx": 457,
       "version": "7",
-      "when": 1796849287771,
-      "tag": "0457_lieferschein_storno_trigger",
+      "when": 1796850939015,
+      "tag": "0457_regelbesteuerung_ab_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 458,
+      "version": "7",
+      "when": 1796881260188,
+      "tag": "0458_dauerbelege_ohne_prozent",
+      "breakpoints": true
+    },
+    {
+      "idx": 459,
+      "version": "7",
+      "when": 1796884445907,
+      "tag": "0459_positionen_allocation",
+      "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1796889544907,
+      "tag": "0460_meldezeitpunkt_ig_lieferung",
+      "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
+      "when": 1796905888202,
+      "tag": "0461_lieferschein_storno",
+      "breakpoints": true
+    },
+    {
+      "idx": 462,
+      "version": "7",
+      "when": 1796905898010,
+      "tag": "0462_lieferschein_storno_trigger",
       "breakpoints": true
     }
   ]
