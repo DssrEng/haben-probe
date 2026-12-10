@@ -1,4 +1,4 @@
-import type { Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
+import type { Allocation, Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -2623,11 +2623,6 @@ export const recurringDocuments = pgTable(
       .notNull()
       .default("bank"),
     /**
-     * Privatanteil in Prozent aus der Zeit vor den Positionen (#1975). Seit der Datenmigration in dauerbelege-positionen.ts
-     * 0 und nicht mehr gelesen: Den Privatanteil trägt eine Zeile `privatentnahme` in `amounts`.
-     */
-    privateShare: smallint("private_share").$type<Prozent>().notNull().default(0),
-    /**
      * Positionen der Vorlage (#1975): Satz, Netto und Steuer je Zeile, dazu Kategorie und Beschreibung. Ohne Kategorie
      * gilt die Kategorie der Vorlage.
      */
@@ -2670,7 +2665,6 @@ export const recurringDocuments = pgTable(
   (t) => [
     check("recurring_documents_recurrence", sql`${t.recurrence} in ('P1W', 'P2W', 'P4W', 'P1M', 'P2M', 'P3M', 'P6M', 'P1Y')`),
     check("recurring_documents_anchor_day", sql`${t.anchorDay} between 1 and 31`),
-    check("recurring_documents_private_share", sql`${t.privateShare} between 0 and 100`),
     check("recurring_documents_due_days", sql`${t.dueDays} between 0 and 120`),
     check(
       "recurring_documents_file",
@@ -2955,6 +2949,13 @@ export const documentSplits = pgTable(
      * Beträge mitnehmen. Ohne Standardwert, damit ältere Siegel gültig bleiben.
      */
     parentId: uuid("parent_id").references((): AnyPgColumn => documentSplits.id, { onDelete: "set null" }),
+    /**
+     * Nur an einer Entnahme: wie ihr Betrag entstand (#2721, docs/adr/positionen-allocation.md), heute die Fläche
+     * `{ kind: "area", business, total }` in Tausendstel. Gebucht und ausgewertet werden weiter nur `net` und `tax`; die
+     * Angabe ist der Nachweis und bringt die Zeile beim Öffnen wieder als „nach Fläche“. Geprüft je Art mit
+     * allocationSchema (core); der CHECK kennt die Arten. Ohne Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    allocation: jsonb("allocation").$type<Allocation>(),
   },
   (t) => [
     uniqueIndex("document_splits_position").on(t.documentId, t.position),
@@ -2963,6 +2964,10 @@ export const documentSplits = pgTable(
     check(
       "document_splits_parent_id_entnahme",
       sql`${t.parentId} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.parentId} <> ${t.id})`,
+    ),
+    check(
+      "document_splits_allocation_entnahme",
+      sql`${t.allocation} is null or coalesce(${t.category} = 'privatentnahme' and ${t.allocation} ->> 'kind' = 'area' and jsonb_typeof(${t.allocation} -> 'business') = 'number' and jsonb_typeof(${t.allocation} -> 'total') = 'number', false)`,
     ),
   ],
 );
