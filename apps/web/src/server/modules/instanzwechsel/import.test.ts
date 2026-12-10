@@ -19,7 +19,7 @@ const SCHRIFT = testschrift();
 const PNG = new Uint8Array(readFileSync(new URL("../../../../public/icon-192.png", import.meta.url)));
 const PDF = new TextEncoder().encode("%PDF-1.7\nAllgemeine Geschäftsbedingungen\n%%EOF\n");
 const HEUTE = "2026-12-20";
-const ERIKA = { idnr: "65929970489", anrede: "Frau", vorname: "Erika", name: "Mustermann", geburtsdatum: "1980-05-17", religion: "11", beruf: "Designerin" };
+const ERIKA = { idnr: "65929970489", anrede: "Frau", vorname: "Erika", name: "Mustermann", geburtsdatum: "1980-05-17" };
 const actor = "inhaber-neu";
 
 /** Die JSON aus dem ZIP, wie der Import sie liest */
@@ -106,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       sql,
     )`truncate company, einrichtung, bankverbindungen, contacts, contact_persons, text_blocks, articles, units, own_accounts, beleg_layouts, letterhead_profiles,
       company_logo, letterhead_background, custom_fonts, quote_default_attachments, custom_pages, procedure_details, invoice_number_counters, quote_number_counters,
-      mail_settings cascade`;
+      mail_settings, audit_log, audit_chain cascade`;
 
   beforeEach(async () => {
     await neuBeginnen();
@@ -186,8 +186,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       nav_color: "#1D4ED8",
       archive_search: false,
       mcp_enabled: false,
-      // bigint liest der rohe Client als Text
-      mindestbestand: "500000",
+      // bigint liest die Testverbindung als Zahl, wie Drizzle in der App (#2587)
+      mindestbestand: 500_000,
       liquiditaet_lohn: false,
     });
     expect(firma!.firmendaten_gespeichert_at).not.toBeNull();
@@ -249,28 +249,40 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       kontenrahmen: "SKR03",
       versteuerung: "ist",
       kleinunternehmer: true,
+      regelbesteuerungAb: null,
       rechtsform: "einzelunternehmen",
       konto: "4999",
     },
-    { fall: "SKR04, Soll, GmbH", kontenrahmen: "SKR04", versteuerung: "soll", kleinunternehmer: false, rechtsform: "gmbh", konto: "6999" },
-  ])("ergibt auch mit $fall nach dem Übernehmen wieder dieselbe Datei", async ({ kontenrahmen, versteuerung, kleinunternehmer, rechtsform, konto }) => {
-    await testinstanz();
-    const gmbh = rechtsform === "gmbh";
-    await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}, kleinunternehmer = ${kleinunternehmer}, rechtsform = ${rechtsform},
-      registergericht = ${gmbh ? "Amtsgericht Leipzig" : ""}, registernummer = ${gmbh ? "HRB 12345" : ""}, geschaeftsfuehrer = ${gmbh ? "Erika Mustermann" : ""}`;
-    // Nummer und Kontenrahmen eines eigenen Kontos ändern sich nie (Trigger 0211): neu anlegen
-    await sql`delete from own_accounts`;
-    await sql`insert into own_accounts(kontenrahmen, account, name, parent_category, created_by) values (${kontenrahmen}, ${konto}, 'Software-Abos', 'software', 'test-user')`;
-    const zip = await exportierenUndNeu();
-    await mailEinrichten();
+    {
+      fall: "SKR04, Soll, GmbH, Regelbesteuerung ab März 2025",
+      kontenrahmen: "SKR04",
+      versteuerung: "soll",
+      kleinunternehmer: false,
+      regelbesteuerungAb: "2025-03-01",
+      rechtsform: "gmbh",
+      konto: "6999",
+    },
+  ])(
+    "ergibt auch mit $fall nach dem Übernehmen wieder dieselbe Datei",
+    async ({ kontenrahmen, versteuerung, kleinunternehmer, regelbesteuerungAb, rechtsform, konto }) => {
+      await testinstanz();
+      const gmbh = rechtsform === "gmbh";
+      await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}, kleinunternehmer = ${kleinunternehmer}, rechtsform = ${rechtsform},
+      regelbesteuerung_ab = ${regelbesteuerungAb}, registergericht = ${gmbh ? "Amtsgericht Leipzig" : ""}, registernummer = ${gmbh ? "HRB 12345" : ""}, geschaeftsfuehrer = ${gmbh ? "Erika Mustermann" : ""}`;
+      // Nummer und Kontenrahmen eines eigenen Kontos ändern sich nie (Trigger 0211): neu anlegen
+      await sql`delete from own_accounts`;
+      await sql`insert into own_accounts(kontenrahmen, account, name, parent_category, created_by) values (${kontenrahmen}, ${konto}, 'Software-Abos', 'software', 'test-user')`;
+      const zip = await exportierenUndNeu();
+      await mailEinrichten();
 
-    await instanzwechsel.importSettings(actor, zip, HEUTE);
+      await instanzwechsel.importSettings(actor, zip, HEUTE);
 
-    const nachher = einstellungen(await instanzwechsel.exportSettingsZip(new Date("2026-12-20T10:00:00Z")));
-    expect(vergleichbar(nachher)).toEqual(vergleichbar(einstellungen(zip)));
-    expect(nachher.company).toMatchObject({ kontenrahmen, versteuerung, kleinunternehmer, rechtsform });
-    expect(nachher.ownAccounts).toEqual([expect.objectContaining({ kontenrahmen, account: konto })]);
-  });
+      const nachher = einstellungen(await instanzwechsel.exportSettingsZip(new Date("2026-12-20T10:00:00Z")));
+      expect(vergleichbar(nachher)).toEqual(vergleichbar(einstellungen(zip)));
+      expect(nachher.company).toMatchObject({ kontenrahmen, versteuerung, kleinunternehmer, regelbesteuerungAb, rechtsform });
+      expect(nachher.ownAccounts).toEqual([expect.objectContaining({ kontenrahmen, account: konto })]);
+    },
+  );
 
   it("wartet auf eine gleichzeitige Änderung der Fußzeile, damit zusammengeführt keine fünfte Spalte entsteht (#1651)", async () => {
     await testinstanz();
@@ -688,7 +700,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     const alt = withChecksum({ ...inhalt, version: 10, company });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select name, mindestbestand, liquiditaet_lohn from company`).toEqual([
-      { name: "Muster Design", mindestbestand: "500000", liquiditaet_lohn: null },
+      { name: "Muster Design", mindestbestand: 500_000, liquiditaet_lohn: null },
     ]);
   });
 

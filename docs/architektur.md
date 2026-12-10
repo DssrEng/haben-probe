@@ -121,9 +121,9 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `auswertungen` | EÜR, BWA, offene Posten, DATEV-Export, [Abgleich im Journal](buchhaltung.md#abgleich-im-journal), Prüfung von Kette, Siegeln, Sperren und Dateien (`integrity`, `file-integrity`) samt Prüfwert-Mail, Sperren der Firmendaten, Kleinunternehmergrenze |
 | `koerperschaft` | GmbH und UG: Angaben je Jahr, Körperschaft- und Gewerbesteuer, Steuerrückstellungen |
 | `ausschuettung` | Gewinnverwendung, Kapitalertragsteuer-Anmeldung, Steuerbescheinigung |
-| `jahreserklaerung` | Umsatzsteuererklärung, Anlage EÜR, Einkommensteuer, Erklärungen und E-Bilanz für GmbH und UG, Hinterlegung, Werte für Mein ELSTER |
+| `jahreserklaerung` | Umsatzsteuererklärung, Anlage EÜR, Gewinn für die Einkommensteuer, Erklärungen und E-Bilanz für GmbH und UG, Hinterlegung, Werte für Mein ELSTER |
 | `umstellung` | Prüfung beim Update auf das Journal als einzige Quelle (#1116) |
-| `finanzamt` | Postfach und Bescheide, Belegabruf (VaSt), Fristen und Erinnerungen |
+| `finanzamt` | Postfach und Bescheide, Fristen und Erinnerungen |
 | `liquiditaet` | Liquiditätsvorschau (#1381), liest nur, je Quelle ein Adapter |
 | `verfahrensdoku` | Angaben zum Betrieb und die [Verfahrensdokumentation](verfahrensdokumentation.md) aus dem Stand der Instanz |
 | `archiv` | Jahresarchiv mit `index.xml`, Umzüge mit gemeinsamem Kern (`umzug-*`) und Originalbelegen (`legacy-store`), DATEV-Eröffnung und -Abschluss |
@@ -226,7 +226,7 @@ ERiC, die native Bibliothek der Finanzverwaltung, läuft nie im Anwendungsprozes
 Für eine Übermittlung:
 
 - **Zertifikat:** Haben entschlüsselt das Zertifikat und schreibt es in ein temporäres Verzeichnis (Rechte 0700, Datei 0600), das nach dem Aufruf gelöscht wird.
-- **PIN:** Die PIN wird je Übermittlung abgefragt; gespeichert wird sie nur, wenn du den automatischen Postfachabruf einschaltest (verschlüsselt, für Postfach, Belegabruf und Berechtigungen).
+- **PIN:** Die PIN wird je Übermittlung abgefragt; gespeichert wird sie nur, wenn du den automatischen Postfachabruf einschaltest (verschlüsselt, für das Postfach).
 - **Testmerker:** Vor dem Senden prüft der Client, dass der Testmerker im XML zur gewünschten Art passt (Test- oder Echtübermittlung).
 
 Ohne ERiC verwendet Haben einen simulierten Client und zeigt das in der Oberfläche an.
@@ -239,12 +239,12 @@ ERiC selbst liefert Haben nicht mit.
 
 ## ELSTER-Gateway
 
-Jede Übermittlung an die Finanzverwaltung läuft über `server/modules/elster/elster-gateway.ts`: Voranmeldung, Dauerfristverlängerung, Zusammenfassende Meldung, Jahreserklärungen, E-Bilanz, Kapitalertragsteuer-Anmeldung, Lohnsteuer-Anmeldung und -bescheinigung, Nachrichten an das Finanzamt, Änderung der Bankverbindung, Postfach, Belegabruf (VaSt) und Berechtigungen. Das Gateway übernimmt, was jede davon braucht, damit eine neue Übermittlungsart nichts vergessen kann:
+Jede Übermittlung an die Finanzverwaltung läuft über `server/modules/elster/elster-gateway.ts`: Voranmeldung, Dauerfristverlängerung, Zusammenfassende Meldung, Jahreserklärungen, E-Bilanz, Kapitalertragsteuer-Anmeldung, Lohnsteuer-Anmeldung und -bescheinigung, Nachrichten an das Finanzamt, Änderung der Bankverbindung und Postfach. Das Gateway übernimmt, was jede davon braucht, damit eine neue Übermittlungsart nichts vergessen kann:
 
 | Aufgabe | Funktion | Was sie sicherstellt |
 | --- | --- | --- |
 | Zugang | `zugang` | mit ERiC jeder Vorgang nur mit eigener Hersteller-ID, auch Prüfen und Test; der simulierte Client prüft und testet ohne sie mit der Test-ID und sendet nie echt, weil er sonst festschreiben würde, ohne dass etwas beim Finanzamt ist |
-| Signatur | `signatur`, `prepareAbruf` | aktives Zertifikat und PIN; die gespeicherte PIN nur bei Abrufen und Anträgen |
+| Signatur | `signatur` | aktives Zertifikat und PIN; die gespeicherte PIN nur beim Postfach |
 | Sendesperre | `underSendLock` | eine Echtübermittlung desselben Vorgangs nie zweimal gleichzeitig; Voranmeldung und Jahreserklärung sehen beim zweiten Aufruf danach „bereits gesendet“, Nachrichten und Anträge ohne Status laufen nacheinander und gehen dann zweimal raus. Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen |
 | Protokoll | `protocolSubmission` | jeder Versuch wird gespeichert; scheitert das nach erfolgter Echtübermittlung, stehen Transferticket und XML im Server-Log (IBANs darin maskiert), und die Meldung sagt, dass nicht erneut gesendet werden soll |
 | Ablauf | `uebermitteln` | Sperre, Zugang, XML bauen, prüfen oder senden, protokollieren, in dieser Reihenfolge |
@@ -273,7 +273,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Wiederkehrende Rechnungen (`rechnungen/recurring.ts`) | stündlich | `system:wiederkehrend` |
 | Dauerbelege als Beleg „Zu prüfen“ (`belege/dauerbelege-lauf.ts`), gebucht wird nichts | stündlich | `system:dauerbelege` |
 | Kontoabruf über Enable Banking und FinTS (`bank/bank-sync.ts`, `fints-abruf.ts`); verlangt FinTS eine TAN, wartet die Verbindung | je Verbindung höchstens alle 20 Stunden, auch nach einem Fehler (PSD2 erlaubt nur wenige Zugriffe ohne den Nutzer) | `system:bankabruf` |
-| Umrechnungskurse des BMF, Umrechnung offener Belege und Entwürfe | stündlich | `system:kurse` |
+| Umrechnungskurse des BMF, Umrechnung offener Belege und Entwürfe, danach Buchen der wartenden Belege | stündlich | `system:kurse` |
 | Bestätigung der USt-IdNrn. beim BZSt (`runDueUstIdPruefung`) | höchstens einmal am Tag | `system:ustid` |
 | Umbuchungen geparkter Steuer auf ihren Tag (`umsatzsteuer/freigabe-faellig.ts`) | stündlich | `system:freigaben` |
 | Basiszinssatz der Bundesbank (`rechnungen/base-rate-job.ts`), nur mit „Basiszinssatz automatisch abrufen“ | höchstens einmal am Tag, bis das neue Halbjahr bestätigt ist | `system:basiszins` |
@@ -294,12 +294,13 @@ Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unte
 - **Audit-Log.** Trigger schreiben jede Änderung an den wichtigen Tabellen mit altem und neuem Wert als JSON in `audit_log`, mit dem Akteur aus `haben.actor`, den `withActor` (`server/db/actor.ts`) in jeder schreibenden Transaktion setzt. Binärdaten, große Nachrichten und `ciphertext` bleiben draußen; bei nur anhängbaren Tabellen steht stattdessen ihr SHA-256 unter `omitted_sha256`.
 - **Hash-Kette.** Jeder Eintrag bekommt eine lückenlose Nummer `seq`, `prev_hash` und `row_hash` = SHA-256(`prev_hash` ‖ Inhalt), berechnet in Postgres (`0063_hash_kette_trigger.sql`), damit der Hash nicht von einer Nachbildung des JSON in TypeScript abhängt. Ab dem ersten Eintrag hält die Transaktion die Sperre der Kette bis zum Commit (Advisory Lock); unter `REPEATABLE READ` und `SERIALIZABLE` lehnt der Trigger ab. Den Kopf hält die einzeilige Tabelle `audit_chain`.
 - **Siegel.** Beim Festschreiben legt ein Trigger in `seals` einen SHA-256 über den Datensatz und seine abhängigen Zeilen ab; nur anhängbare Zeilen mit eigenem Siegel bekommen es beim Anlegen. Das Siegel merkt sich seine Spalten: Neue Spalten ändern alte Siegel nicht, solange sie an festgeschriebenen Zeilen leer oder beim Standardwert bleiben. Nur anhängbare Tabellen ohne Siegel vergleicht die Prüfung mit ihrem ersten Eintrag im Audit-Log nach dem Stichtag `audit_hash_since`.
+- **Nur Trigger schreiben.** Bei getrennten Rollen schreibt die App `audit_log`, `audit_chain` und `seals` nur über die Trigger: Deren Funktionen laufen mit den Rechten ihres Eigentümers (`SECURITY DEFINER`, in den Compose-Vorlagen ein Superuser), die App-Anmeldung liest diese Tabellen nur und darf Triggerfunktionen nicht ausführen, also auch nicht an eigene Tabellen hängen. Jede Triggerfunktion hat den festen Suchpfad `public, pg_temp`, damit keine temporäre Tabelle einer Sitzung ihre Tabellen überdeckt.
 - **Prüfung** (`auswertungen/integrity.ts`, `file-integrity.ts`): rechnet Kette und Siegel nach und vergleicht den Katalog lesend mit dem ausgelieferten Sollbestand aus frisch angewendeten Migrationen (`scripts/sollbestand/`): Triggerdefinitionen, Funktionsrümpfe samt Einstellungen und die Standardwerte der versiegelten Tabellen. Dazu meldet sie zusätzliche Trigger auf `audit_log` und `audit_chain`, Zeilensicherheit, Regeln (`CREATE RULE`), selbst angelegte Objekte, die Aufrufe von Haben übernehmen können (OID ab 16384, Funktionen mit dem Namen eingebauter, Suchpfad), und `session_replication_role = replica` als dauerhafte Vorgabe. Die Prüfsumme der Sperren geht über den Sollbestand ohne die eingebauten Funktionen von PostgreSQL; `bun scripts/sollbestand/pruefsumme.ts <datei>` rechnet sie nach.
 
 Für Änderungen gilt:
 
 - Wer in einer Transaktion weitere Sperren nimmt (etwa die der Kasse), nimmt sie vor der ersten Änderung mit Audit-Eintrag; teure Arbeit (PDF, XML) gehört davor, sonst hält sie alle anderen Schreibvorgänge auf (siehe [Rechnung festschreiben](#rechnung-festschreiben)).
-- Eine Migration, die eine Spalte einer versiegelten Tabelle umbenennt, löscht oder umrechnet, lässt die Siegel nicht mehr passen; die Prüfung meldet das zu Recht als Änderung festgeschriebener Daten ([Konventionen](entwicklung.md#konventionen)).
+- Eine Migration, die eine Spalte einer versiegelten Tabelle umbenennt, löscht oder umrechnet, lässt die Siegel nicht mehr passen; die Prüfung meldet das zu Recht als Änderung festgeschriebener Daten ([Konventionen](entwicklung.md#konventionen)). Ein reiner Typwechsel von `integer` auf `bigint` ändert `to_jsonb` nicht, die Siegel bleiben also gleich (`migrate-0453.test.ts`, #2587).
 - Eine neue Tabelle bekommt einen Audit-Trigger; eine geschützte zusätzlich ihren Trigger vor `TRUNCATE`.
 
 ## Sicherheit
@@ -409,6 +410,7 @@ Der Render-Prozess bleibt warm, bekommt nichts aus der Umgebung der App, kein Ne
 
 - Die Vorschau hängt nicht an der PDF-Anzeige des Browsers, und Bild und Wörter mit Lage kommen aus einer Quelle, sodass der Text genau über dem Bild liegt (`@speicherstadt/pdf`).
 - MuPDF läuft als WebAssembly ohne Systempaket, aber nie im Serverprozess: ein eigener Prozess liest die fremde Datei, wird bei zu viel Zeit oder Speicher beendet und endet nach einer Minute ohne Auftrag von selbst; ein kaputtes oder bösartiges PDF trifft die App nicht.
+- Je angemeldetem Nutzer gehen höchstens 16 Aufträge gleichzeitig an den Leser, über alle Belege hinweg. Seitenangaben, Bilder und Texte teilen sich diese Grenze. Treffer im Cache und Anfragen nach derselben laufenden Arbeit belegen keinen weiteren Platz. Bei Auslastung fragt die offene Vorschau Text und Fundstellen mit wachsender Pause erneut an.
 - Ein PDF-Leser im Browser (pdf.js) bräuchte in jeder App ein eigenes Bundle mit Worker und läse die fremde Datei im Browser der angemeldeten Person.
 - Vorschaubilder der Listen und die KI-Auslesung bleiben bei `pdftoppm`, bis [#659](https://github.com/Speicherstadt/haben/issues/659) sie umstellt.
 

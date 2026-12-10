@@ -1,10 +1,11 @@
 import { pickOption } from "./pick-option.ts";
 import { writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
@@ -143,7 +144,6 @@ async function voranmeldungVermerken(href: string) {
 const ERKLAERUNGEN = [
   ["Anlage EÜR", "euer"],
   ["Umsatzsteuererklärung", "ust"],
-  ["Einkommensteuererklärung", "est"],
 ] as const;
 
 /** Die Jahreserklärung `titel` (etwa „Anlage EÜR 2025“) unter `href` als außerhalb von Haben abgegeben vermerken */
@@ -273,7 +273,7 @@ test("Daten für die Bilder ergänzen", async () => {
   await expect(cert.getByRole("button", { name: "Entfernen" })).toBeVisible();
 
   // Den Stand des Backups schreibt im Betrieb der Backup-Container (deploy/backup); hier ein Lauf von heute Nacht
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   try {
     await sql`insert into backup_status (kind, ok, snapshot, bytes, message) values
       ('backup', true, 'a1b2c3d4', 48234496, 'Backup erfolgreich'),
@@ -293,6 +293,7 @@ test("Rechnung schreiben mit Vorschau", async () => {
   await bezeichnungFeld(page, 2).fill("Hosting");
   await page.getByLabel("Menge Position 2").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("49,00");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Leistung von").fill(`${day(-30).slice(0, 8)}01`);
   await page.getByLabel("Leistung bis").fill(day(-1));
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("2.329,00");
