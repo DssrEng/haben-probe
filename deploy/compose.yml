@@ -173,6 +173,8 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      # HTTP/3 (QUIC); ohne fällt der Browser auf HTTP/2 zurück
+      - "443:443/udp"
     configs:
       - source: caddyfile
         target: /etc/caddy/Caddyfile
