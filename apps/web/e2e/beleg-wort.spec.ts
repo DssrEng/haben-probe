@@ -3,6 +3,7 @@ import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { SESSION } from "./daten.ts";
 import { belegLoeschen } from "./einrichtung.ts";
 import { LAPTOP } from "./kopfzeile.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /** Wort aus der Vorschau in ein Belegfeld übernehmen (#2289). */
 
@@ -15,8 +16,7 @@ let adresse = "";
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage({ storageState: SESSION });
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await page.locator("input[type=file][multiple]").setInputFiles([{ name: NAME, mimeType: "application/pdf", buffer: Buffer.from(PDF) }]);
   await expect(page.getByText(`${NAME}: abgelegt.`)).toBeVisible();
   await page.getByRole("link", { name: new RegExp(NAME) }).click();
@@ -35,8 +35,7 @@ test.afterAll(async ({ browser }) => {
 });
 
 test("Wort aus der Vorschau in den Lieferanten übernehmen; gebuchte Belege haben keine Auswahl", async ({ page }) => {
-  await page.goto(adresse);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, adresse);
   const wahl = page.getByLabel("Wort übernehmen in");
   await expect(wahl).toBeVisible();
   await wahl.click();
@@ -50,10 +49,10 @@ test("Wort aus der Vorschau in den Lieferanten übernehmen; gebuchte Belege habe
   await expect(page.locator(".beleg-wort-wahl [role=status]")).toHaveText("„Kontor“ steht in Rechnungssteller.");
 
   // app.spec.ts bucht den Dauerbeleg mit PDF-Vertrag im Vorlauf von mit-daten-3.
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await page.getByRole("link", { name: /Hafen Immobilien GmbH MV-2026-17/ }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   await expect(page.locator(".pdf-text-word").filter({ hasText: "Mietvertrag" })).toBeVisible();
   await expect(page.getByLabel("Wort übernehmen in")).toHaveCount(0);
