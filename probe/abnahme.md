@@ -3,3 +3,4 @@
 Diese Datei gehört nur zur Testkopie. Sie prüft, wie ein Pull Request aus einem Fork entsteht und in Runden wächst.
 
 - Runde 1: diese Datei.
+- Runde 2, erster Commit: eine weitere Zeile.
