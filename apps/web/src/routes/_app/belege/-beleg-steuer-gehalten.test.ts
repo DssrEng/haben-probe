@@ -280,6 +280,39 @@ describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
     expect(privat19("brutto", wechsleBasis(mitAnteilen, "brutto"))).toEqual(privat19("netto", mitAnteilen));
   });
 
+  it("eine betriebliche Position nimmt den Cent auch gegen ihren Rundungsrest, bevor ihn eine Entnahme bekommt", () => {
+    // 10,60 € und 10,60 € zu je 40 % privat (Rest je +0,40 Cent), daneben 100,10 € betrieblich (Rest −0,10 Cent):
+    // 23,05 € Steuer des Satzes gegen 23,04 € je Position gerundet. Die betriebliche weicht so auch nur einen Cent ab.
+    const erste = netto("10,60");
+    const zweite = netto("10,60");
+    const mitAnteilen = aenderePositionen(
+      aenderePositionen(
+        [erste, neuerAnteil(erste.key, 9001, "40", 1900), zweite, neuerAnteil(zweite.key, 9002, "40", 1900), netto("100,10")],
+        9001,
+        { prozent: "40" },
+        "netto",
+      ),
+      9002,
+      { prozent: "40" },
+      "netto",
+    );
+    const entnahmen = (basis: "netto" | "brutto", positionen: PositionState[]) =>
+      positionenFuerSpeichern(positionen, basis)
+        .filter((z) => z.parentId !== null)
+        .map((z) => ({ net: z.net, tax: z.tax }));
+    expect(entnahmen("brutto", wechsleBasis(mitAnteilen, "brutto"))).toEqual(entnahmen("netto", mitAnteilen));
+  });
+
+  it("eine ganz private Position nimmt den Cent nicht, solange eine Position mit Privatanteil ihn nehmen kann", () => {
+    // 10,10 € zu 40 % privat (Rest −0,10 Cent), daneben 10,60 € ganz privat (Rest +0,40 Cent) und 10,60 € ganz privat:
+    // 5,93 € Steuer des Satzes gegen 5,92 €; abziehbar bleibt dieselbe Vorsteuer wie netto
+    const erste = netto("10,10");
+    const privat = (betrag: string) => aenderePosition({ ...neuePosition([], 1900), category: "privatentnahme" }, { betrag }, "netto");
+    const mitAnteil = aenderePositionen([erste, neuerAnteil(erste.key, 9001, "40", 1900), privat("10,60"), privat("10,60")], 9001, { prozent: "40" }, "netto");
+    const privat19 = (basis: "netto" | "brutto", positionen: PositionState[]) => entnahmenJeSatz(positionen, basis, () => true)?.get(1900);
+    expect(privat19("brutto", wechsleBasis(mitAnteil, "brutto"))).toEqual(privat19("netto", mitAnteil));
+  });
+
   it("50 % privat neben einer Gutschrift gleicher Höhe: die Entnahme behält ihre Steuer", () => {
     const kauf = netto("100,00");
     const mitAnteil = aenderePositionen([kauf, neuerAnteil(kauf.key, 9001, "50", 1900), netto("-100,00")], 9001, { prozent: "50" }, "netto");
