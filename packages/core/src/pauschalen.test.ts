@@ -8,6 +8,7 @@ import {
   pauschaleArtDesKontos,
   pauschaleKontoNamen,
   verpflegungBetrag,
+  verpflegungSaetze,
   volleKilometer,
 } from "./pauschalen.ts";
 
@@ -19,16 +20,17 @@ describe("Pauschalen", () => {
   });
 
   it("Verpflegung: 14 €, 28 € voller Tag, Kürzung bei gestellten Mahlzeiten", () => {
-    expect(verpflegungBetrag(2025, "eintaegig")).toBe(1400);
-    expect(verpflegungBetrag(2025, "anreise")).toBe(1400);
-    expect(verpflegungBetrag(2025, "ganztag")).toBe(2800);
+    const inland = verpflegungSaetze(2025);
+    expect(verpflegungBetrag(inland, "eintaegig")).toBe(1400);
+    expect(verpflegungBetrag(inland, "anreise")).toBe(1400);
+    expect(verpflegungBetrag(inland, "ganztag")).toBe(2800);
     // Frühstück im Hotel: 28 € − 5,60 €
-    expect(verpflegungBetrag(2025, "ganztag", { fruehstueck: true })).toBe(2240);
+    expect(verpflegungBetrag(inland, "ganztag", { fruehstueck: true })).toBe(2240);
     // Abreisetag mit Frühstück: 14 € − 5,60 €
-    expect(verpflegungBetrag(2025, "abreise", { fruehstueck: true })).toBe(840);
+    expect(verpflegungBetrag(inland, "abreise", { fruehstueck: true })).toBe(840);
     // Alle Mahlzeiten gestellt: nichts übrig, nie negativ
-    expect(verpflegungBetrag(2025, "eintaegig", { mittag: true, abend: true })).toBe(0);
-    expect(verpflegungBetrag(2019, "ganztag")).toBe(2400);
+    expect(verpflegungBetrag(inland, "eintaegig", { mittag: true, abend: true })).toBe(0);
+    expect(verpflegungBetrag(verpflegungSaetze(2019), "ganztag")).toBe(2400);
   });
 
   // Wege Wohnung–Betriebsstätte (#895): § 4 Abs. 5 Satz 1 Nr. 6 Satz 2 EStG verweist für die Abgeltung auf § 9 Abs. 1 Satz 3 Nr. 4 EStG

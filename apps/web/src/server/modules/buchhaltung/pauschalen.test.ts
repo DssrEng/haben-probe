@@ -82,6 +82,40 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     ).rejects.toThrow(/keine Pauschale/);
   });
 
+  // #676: Sätze aus dem BMF-Schreiben des Jahres; Beispiel und Beträge aus dem Schreiben vom 5. Dezember 2025 (BStBl I 2025 S. 2078)
+  it("bucht Verpflegung im Ausland mit dem Satz des Landes und kürzt Mahlzeiten von dessen vollem Satz (SKR04)", async () => {
+    await sql`update company set kontenrahmen = 'SKR04'`;
+    // Anreisetag nach Kopenhagen mit Frühstück: 50 € − 20 % von 75 € = 35 €, wie im Beispiel des Schreibens
+    const anreise = await pauschalen.createPauschale(
+      actor,
+      { art: "verpflegung", date: "2026-04-20", description: "Workshop, Kopenhagen", tag: "anreise", ausland: "Dänemark", fruehstueck: true },
+      today,
+    );
+    expect(anreise.amount).toBe(3500);
+    expect(anreise.details).toMatchObject({ tag: "anreise", ausland: "Dänemark", quelle: expect.stringContaining("5. Dezember 2025") });
+    expect((await linesOf(anreise.journalEntryId)).map((l) => [l.account, l.debit, l.credit])).toEqual([
+      ["6674", 3500, 0],
+      ["2180", 0, 3500],
+    ]);
+    const bern = await pauschalen.createPauschale(
+      actor,
+      { art: "verpflegung", date: "2026-04-21", description: "Workshop", tag: "ganztag", ausland: "Schweiz – Bern" },
+      today,
+    );
+    expect(bern.amount).toBe(8200);
+    expect(await sql`select description from journal_entries where id = ${bern.journalEntryId}`).toEqual([
+      { description: "Verpflegung Workshop: Voller Tag (24 Stunden unterwegs), Schweiz – Bern" },
+    ]);
+    // Ein Ort, den das Schreiben des Jahres nicht nennt, und ein Jahr ohne Schreiben in Haben werden nicht gebucht
+    await expect(
+      pauschalen.createPauschale(actor, { art: "verpflegung", date: "2026-04-22", description: "Kunde", tag: "ganztag", ausland: "China – Chengdu" }, today),
+    ).rejects.toThrow(/keinen Satz aus dem BMF-Schreiben/);
+    await expect(
+      pauschalen.createPauschale(actor, { art: "verpflegung", date: "2019-04-22", description: "Kunde", tag: "ganztag", ausland: "Dänemark" }, today),
+    ).rejects.toThrow(/2019 keinen Satz/);
+    expect((await pauschalen.listPauschalen(2026)).auslandsorte).toContainEqual({ name: "Schweiz – Genf", gross: 7000, klein: 4700 });
+  });
+
   it("storniert per Gegenzeile und Gegenbuchung, nur einmal", async () => {
     const row = await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2026-05", tage: 10 }, today);
     await pauschalen.reversePauschale(actor, row.id);
