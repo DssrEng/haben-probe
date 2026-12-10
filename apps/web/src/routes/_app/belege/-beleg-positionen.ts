@@ -3,8 +3,6 @@ import {
   formatDecimal,
   parseEuro,
   PRIVATENTNAHME,
-  privatSatz,
-  prozentText,
   restLautBeleg,
   taxOf,
   type BasisPoints,
@@ -12,8 +10,8 @@ import {
   type ExpenseCategory,
 } from "@haben/core";
 import { bruttoZerlegen } from "../../../lib/betragszeile.ts";
-import { flaecheAendern, flaecheAlsAllocation, type FlaecheText } from "./-beleg-flaeche.ts";
-import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, neuerAnteil, nettoSteuer, privatanteilMoeglich } from "./-beleg-privatanteil.ts";
+import { flaecheAlsAllocation, type FlaecheText } from "./-beleg-flaeche.ts";
+import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, nettoSteuer } from "./-beleg-privatanteil.ts";
 
 /*
  * Positionen des Belegformulars (#1975, docs/adr/belege-positionen.md): je Zeile Kategorie, Beschreibung, Betrag und
@@ -254,21 +252,6 @@ export function neuePosition(positionen: readonly PositionState[], satz: BasisPo
     privatBetrag: null,
     vorschlag: false,
   };
-}
-
-/**
- * Neue Position wie neuePosition, dazu der Privatanteil der vorigen in Prozent (#2275): Wer Telefon zu 40 % privat erfasst
- * hat, bekommt die nächste Telefonposition wieder mit 40 %. Vorige ist die letzte Position, nicht ihre Entnahme. Ein
- * Privatanteil nach Fläche kommt mit seinen Flächen (#2721).
- */
-export function neuePositionenWieVorige(positionen: readonly PositionState[], satz: BasisPoints): PositionState[] {
-  const neu = neuePosition(positionen, satz);
-  const vorige = positionen.findLast((p) => !istAnteil(p));
-  const anteil = vorige ? anteilVon(positionen, vorige.key) : undefined;
-  if (!anteil || !privatanteilMoeglich(neu.category)) return [neu];
-  if (anteil.flaeche) return [neu, { ...neuerAnteil(neu.key, nextPositionKey(), "", neu.taxRate), ...flaecheAendern(anteil.flaeche) }];
-  const prozent = privatSatz(anteil.prozent);
-  return prozent === null ? [neu] : [neu, neuerAnteil(neu.key, nextPositionKey(), prozentText(prozent), neu.taxRate)];
 }
 
 /**

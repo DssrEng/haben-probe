@@ -5,7 +5,8 @@ import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreAc
 import { abspaltenPunkt } from "./-beleg-davon-privat.tsx";
 import { flaechePunkt } from "./-beleg-flaeche-zeile.tsx";
 import { istHandy, type PositionBlattSteuerung, usePositionBlatt } from "./-beleg-positionen-handy.tsx";
-import { istAnteil, neuePositionenWieVorige, type PositionState } from "./-beleg-positionen.ts";
+import { istAnteil, type PositionState } from "./-beleg-positionen.ts";
+import { neuePositionenWieVorige } from "./-beleg-positionen-vorige.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 

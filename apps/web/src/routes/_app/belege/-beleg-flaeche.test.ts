@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { flaecheAendern, flaecheAusAllocation, flaecheFehler } from "./-beleg-flaeche.ts";
 import { positionenAusDetail } from "./-beleg-laden.ts";
-import { aenderePositionen, neuePositionenWieVorige, positionenFuerSpeichern, type PositionState } from "./-beleg-positionen.ts";
+import { aenderePositionen, positionenFuerSpeichern, type PositionState } from "./-beleg-positionen.ts";
+import { neuePositionenWieVorige } from "./-beleg-positionen-vorige.ts";
 import { anteilFehler, entnahme, neuerAnteil } from "./-beleg-privatanteil.ts";
 
 // Privatanteil nach Fläche im Belegformular (#2721): Miete 1.150,00 € zu 0 %, 14,77 von 80,42 qm betrieblich
