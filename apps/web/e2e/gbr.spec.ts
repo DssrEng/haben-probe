@@ -6,7 +6,7 @@ import { currentDay, currentYear } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { gehe } from "./warten.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung ausweisen", async ({ page }) => {
   await einrichten(page);
@@ -191,6 +191,7 @@ async function privatkontoBuchen(page: Page, feststellung: Locator) {
     .getByRole("link", { name: /Papeterie Beispiel/ })
     .first()
     .click();
+  await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await panel.getByLabel("Buchen als").selectOption("kategorie");
   await waehleKategorie(panel.getByLabel("Kategorie"), "buero");
