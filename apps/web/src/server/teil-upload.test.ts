@@ -3,12 +3,16 @@ import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSsoFetch, merkeSsoKonto, vergissSsoKonto } from "../lib/sso-erneuerung.ts";
+import { SSO_VORAB_HEADER, SSO_VORAB_VALUE } from "../lib/sso-vorab.ts";
 import { grosseDateienAuslagern, TEIL_GROESSE, verweisId } from "../lib/teil-upload-transfer.ts";
 
 let dir = "";
 vi.mock("./env.ts", () => ({ env: () => ({ DOCUMENTS_DIR: dir }) }));
 const requireUser = vi.hoisted(() => vi.fn());
 vi.mock("./rollen.ts", () => ({ requireUser }));
+const ssoSitzungAbgelaufen = vi.hoisted(() => vi.fn());
+vi.mock("./sso-policy.ts", () => ({ ssoSitzungAbgelaufen }));
 
 const ablage = await import("./teil-upload.ts");
 const { Route } = await import("../routes/api/hochladen.ts");
@@ -49,13 +53,41 @@ function serverImTest(userId: string) {
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "teil-upload-"));
   requireUser.mockReset().mockResolvedValue({ id: "inhaber" });
+  ssoSitzungAbgelaufen.mockReset().mockReturnValue(false);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vergissSsoKonto();
   rmSync(dir, { recursive: true, force: true });
 });
 
 describe("Uploads in Teilen (#1301)", () => {
+  it.each(["vor dem Upload", "beim letzten Teil"])("erneuert SSO %s und überträgt die Datei vollständig", async (ablauf) => {
+    serverImTest("inhaber");
+    const senden = fetch;
+    let angemeldet = ablauf !== "vor dem Upload";
+    let abgelaufen = !angemeldet;
+    merkeSsoKonto({ id: "inhaber", role: "inhaber", ssoExpiresAt: Date.now() + (angemeldet ? 60_000 : -1) });
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (!abgelaufen && url.includes(`offset=${TEIL_GROESSE}`)) {
+        angemeldet = false;
+        abgelaufen = true;
+      }
+      return angemeldet ? senden(url, init) : new Response("Nicht angemeldet", { status: 401, headers: { [SSO_VORAB_HEADER]: SSO_VORAB_VALUE } });
+    });
+    const mitSso = createSsoFetch(fetch, async () => {
+      angemeldet = true;
+      merkeSsoKonto({ id: "inhaber", role: "inhaber", ssoExpiresAt: Date.now() + 60_000 });
+      return { ok: true };
+    });
+    const bytes = muster(TEIL_GROESSE + 3);
+    const form = new FormData();
+    form.append("files", new File([bytes], "gross.zip"));
+    await grosseDateienAuslagern(form, mitSso);
+    await ablage.verweiseAufloesen("inhaber", form);
+    expect(sha(new Uint8Array(await (form.get("files") as File).arrayBuffer()))).toBe(sha(bytes));
+  });
+
   it("schickt keine Anfrage über der Teilgröße und setzt die Dateien unverändert und in ihrer Reihenfolge wieder ein", async () => {
     const anfragen = serverImTest("inhaber");
     const gross = muster(100 * MB + 3);
@@ -175,6 +207,18 @@ describe("Uploads in Teilen (#1301)", () => {
       }
     }
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("kennzeichnet eine abgelaufene SSO-Sitzung vor dem Einlesen von Ankündigung und Teil", async () => {
+    ssoSitzungAbgelaufen.mockReturnValue(true);
+    requireUser.mockImplementation(async () => new Response("Nicht angemeldet", { status: 401 }));
+    for (const method of ["POST", "PUT"] as const) {
+      const request = new Request("https://haben.example.de/api/hochladen?offset=0", { method, body: "nicht einlesen" });
+      const antwort = await handlers[method]({ request });
+      expect(antwort.status).toBe(401);
+      expect(antwort.headers.get(SSO_VORAB_HEADER)).toBe(SSO_VORAB_VALUE);
+      expect(request.bodyUsed).toBe(false);
+    }
   });
 
   it("begrenzt auch Anfragen ohne Content-Length und lehnt einen fehlenden Offset ab", async () => {
