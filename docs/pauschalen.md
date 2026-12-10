@@ -70,9 +70,29 @@ Hat der Kunde oder das Hotel eine Mahlzeit gestellt, kürzt Haben vom Satz für 
 
 - Du trägst eine Zeile je Reisetag ein.
 - Am selben Ort gibt es die Pauschale nur in den ersten drei Monaten.
-- Auslandssätze kennt Haben noch nicht.
 - Konto: SKR03 4674, SKR04 6674.
 - Anlage EÜR: „Verpflegungsmehraufwendungen“ unter den beschränkt abziehbaren Betriebsausgaben (E6005002).
+
+### Im Ausland
+
+Im Ausland gelten je Land, für manche Städte eigene Sätze, die das Bundesfinanzministerium jedes Jahr bekannt macht (BMF-Schreiben „Steuerliche Behandlung von Reisekosten und Reisekostenvergütungen bei betrieblich und beruflich veranlassten Auslandsreisen“, § 9 Abs. 4a Satz 5 EStG). Unter **Land** suchst du das Land oder die Stadt, etwa „Bern“; Haben nimmt die Sätze aus dem Schreiben des Jahres. Ohne Wahl gilt das Inland.
+
+| Beispiel 2026 | voller Tag | An- oder Abreisetag, eintägig mehr als 8 Stunden |
+|---|---|---|
+| Schweiz – Bern | 82 € | 55 € |
+| Schweiz – Genf | 70 € | 47 € |
+| Schweiz – im Übrigen | 70 € | 47 € |
+
+Welches Land für einen Tag zählt, regelt das Schreiben:
+
+- Anreise ins Ausland oder zurück ohne Arbeit: der Ort, den du vor 24 Uhr Ortszeit erreichst.
+- Abreisetag und eintägige Reise ins Ausland: der letzte Ort, an dem du gearbeitet hast.
+- Zwischentage: in der Regel der Ort, den du vor 24 Uhr Ortszeit erreichst.
+- Ein Land, das nicht in der Liste steht: der Satz für Luxemburg; Übersee- und Außengebiete: der Satz des Mutterlands. Die Sätze der Philippinen gelten auch für Mikronesien, die von Trinidad und Tobago auch für Antigua und Barbuda, Dominica, Grenada, Guyana, St. Kitts und Nevis, St. Lucia, St. Vincent und die Grenadinen sowie Suriname.
+
+Gestellte Mahlzeiten kürzen um 20 % bzw. 40 % des vollen Satzes dieses Landes, zum Beispiel in Bern mit Frühstück 82 € − 16,40 € = 65,60 €. An der Pauschale stehen Land und Fundstelle des Schreibens. Haben kennt die Schreiben ab 2020; für 2022 gelten nach dem BMF-Schreiben vom 27. September 2021 die Sätze von 2021. Für ein Jahr ohne Schreiben in Haben bietet das Feld nur das Inland an.
+
+Die Übernachtungspauschalen aus demselben Schreiben gelten nur, wenn ein Arbeitgeber erstattet. Als Selbständiger setzt du die tatsächlichen Kosten an (R 4.12 Abs. 2 und 3 EStR): Die Hotelrechnung buchst du als [Beleg](belege.md). Ist ein Frühstück im Zimmerpreis, hakst du es bei der Verpflegung als gestellt an.
 
 ## Wege zwischen Wohnung und Betriebsstätte
 

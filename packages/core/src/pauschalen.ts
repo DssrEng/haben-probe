@@ -6,7 +6,7 @@ import type { Kontenrahmen } from "./posting.ts";
  * Pauschalen ohne Beleg, die als Betriebsausgabe zählen (§ 4 Abs. 5 EStG):
  * - Tagespauschale für die Arbeit in der Wohnung (Homeoffice, § 4 Abs. 5 Satz 1 Nr. 6c EStG),
  * - Fahrten mit dem privaten Fahrzeug zu Kunden und auf Geschäftsreisen (Kilometersatz nach BRKG),
- * - Verpflegungsmehraufwand auf Geschäftsreisen im Inland (§ 9 Abs. 4a EStG),
+ * - Verpflegungsmehraufwand auf Geschäftsreisen im In- und Ausland (§ 9 Abs. 4a EStG),
  * - Wege zwischen Wohnung und Betriebsstätte nach der Entfernungspauschale (§ 4 Abs. 5 Satz 1 Nr. 6 Satz 2 EStG
  *   i. V. m. § 9 Abs. 1 Satz 3 Nr. 4 EStG), nicht mit dem Kilometersatz der Fahrten.
  * Bezahlt wird privat, deshalb Ausgabe an Privateinlage.
@@ -65,8 +65,14 @@ export const REISETAG_LABEL: Record<Reisetag, string> = {
   ganztag: "Voller Tag (24 Stunden unterwegs)",
 };
 
-/** Inland: ab 2020 14 € bzw. 28 €, davor 12 € bzw. 24 € */
-export function verpflegungSaetze(year: number): { klein: Cents; gross: Cents } {
+/** Sätze eines Reisetags: klein für An- und Abreisetag und eintägig mehr als 8 Stunden, gross für 24 Stunden */
+export interface VerpflegungSaetze {
+  klein: Cents;
+  gross: Cents;
+}
+
+/** Inland: ab 2020 14 € bzw. 28 €, davor 12 € bzw. 24 €; Ausland in auslandspauschalen.ts */
+export function verpflegungSaetze(year: number): VerpflegungSaetze {
   return year >= 2020 ? { klein: 1400, gross: 2800 } : { klein: 1200, gross: 2400 };
 }
 
@@ -77,11 +83,11 @@ export interface Mahlzeiten {
 }
 
 /**
- * Verpflegungsmehraufwand eines Tages im Inland. Gestellte Mahlzeiten (vom Kunden, im Hotelpreis)
- * kürzen um 20 % (Frühstück) bzw. 40 % (Mittag, Abend) des Satzes für 24 Stunden, nie unter 0.
+ * Verpflegungsmehraufwand eines Tages mit den Sätzen des Inlands oder des Landes, das für den Tag maßgebend ist.
+ * Gestellte Mahlzeiten (vom Kunden, im Hotelpreis) kürzen um 20 % (Frühstück) bzw. 40 % (Mittag, Abend) des Satzes
+ * für 24 Stunden desselben Landes (§ 9 Abs. 4a Satz 8 EStG, BMF-Schreiben zu den Auslandsreisen), nie unter 0.
  */
-export function verpflegungBetrag(year: number, tag: Reisetag, mahlzeiten: Mahlzeiten = {}): Cents {
-  const { klein, gross } = verpflegungSaetze(year);
+export function verpflegungBetrag({ klein, gross }: VerpflegungSaetze, tag: Reisetag, mahlzeiten: Mahlzeiten = {}): Cents {
   const satz = tag === "ganztag" ? gross : klein;
   const kuerzung =
     (mahlzeiten.fruehstueck ? Math.round(gross * 0.2) : 0) +

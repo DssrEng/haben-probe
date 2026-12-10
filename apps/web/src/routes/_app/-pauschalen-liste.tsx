@@ -51,7 +51,7 @@ export function detailText(entry: Entry): string {
     return `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(gesamt)} km${d.hinUndZurueck ? " (hin und zurück)" : ""} · ${fahrzeugLabel(land.kilometergeld, String(d.fahrzeug))}`;
   }
   const gestellt = (Object.keys(MAHLZEIT_LABEL) as (keyof typeof MAHLZEIT_LABEL)[]).filter((k) => d[k]).map((k) => MAHLZEIT_LABEL[k]);
-  return `${REISETAG_LABEL[d.tag as Reisetag]}${gestellt.length ? ` · gestellt: ${gestellt.join(", ")}` : ""}`;
+  return `${REISETAG_LABEL[d.tag as Reisetag]}${d.ausland ? ` · ${d.ausland}` : ""}${gestellt.length ? ` · gestellt: ${gestellt.join(", ")}` : ""}`;
 }
 
 /** GmbH und UG: keine Pauschalen; Auslagen des Gesellschafters gehen mit Beleg auf das Verrechnungskonto */
