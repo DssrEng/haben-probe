@@ -145,7 +145,7 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
           </span>
         ) : leer ? (
           <span id={hinweisId} className="field-hint">
-            Arbeitszimmer und ganze Wohnung in qm, etwa 14,77 von 80,42.
+            Betrieblicher Raum und ganze Wohnung in qm, etwa 14,77 von 80,42.
           </span>
         ) : (
           <Rechnung id={rechnungId} flaeche={flaeche} />
