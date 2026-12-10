@@ -55,6 +55,9 @@ function DocumentPage() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   // Speichert, bucht oder liest das Formular gerade: die Knöpfe im Kopf warten
   const [busy, setBusy] = useState(false);
+  // „So wird gebucht“ bleibt offen, solange derselbe Beleg offen ist, auch wenn das Formular nach dem Speichern neu aufsetzt
+  const [buchungOffenBei, setBuchungOffenBei] = useState<string | null>(null);
+  const soWirdGebucht = { offen: buchungOffenBei === doc.id, setOffen: (offen: boolean) => setBuchungOffenBei(offen ? doc.id : null) };
 
   useEffect(() => {
     if (!running || dirty) return;
@@ -123,6 +126,7 @@ function DocumentPage() {
               onDirtyChange={setDirty}
               onBusyChange={setBusy}
               onSaetzeChange={setSaetze}
+              soWirdGebucht={soWirdGebucht}
             />
             <BelegZahlungen documentId={data.document.id} payments={data.payments} rolle={rolle} zahlungVonHand={data.zahlungVonHand} />
             {/* Außerhalb des Formulars: Enter im Feld „Grund“ speichert nicht */}
