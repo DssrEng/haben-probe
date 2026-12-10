@@ -60,12 +60,14 @@ export async function starteAuftrag<R>(options: { schluessel: string; vorgang: V
 
   const id = randomUUID();
   aktiveAuftraege.add(id);
+  let ausfuehrungBegonnen = false;
   let gestartet = false;
   let angelegtMelden = (_fehler?: unknown) => {};
   const angelegt = new Promise<void>((resolve, reject) => {
     angelegtMelden = (fehler) => (fehler === undefined ? resolve() : reject(fehler));
   });
   const lauf = db.transaction(async (tx) => {
+    ausfuehrungBegonnen = true;
     try {
       // Die Sperre steht, bevor jemand die Zeile sieht; lokal hält zusätzlich das Register die laufende Arbeit fest.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${sperre(id)}))`);
@@ -80,11 +82,10 @@ export async function starteAuftrag<R>(options: { schluessel: string; vorgang: V
   });
   lauf.catch((error: unknown) => {
     // Die Transaktion kann vor der Arbeit enden (Verbindung weg). Erst das Ende der Arbeit räumt das Register auf.
+    // Scheitert schon BEGIN, wird der Callback nie aufgerufen und muss hier ausgetragen werden.
+    if (!ausfuehrungBegonnen) aktiveAuftraege.delete(id);
     if (gestartet) reportInternalError("ELSTER-Auftrag", error);
-    else {
-      aktiveAuftraege.delete(id);
-      angelegtMelden(error);
-    }
+    else angelegtMelden(error);
   });
 
   try {
