@@ -182,9 +182,10 @@ export function wechsleBasis(positionen: PositionState[], basis: Basis): Positio
 /**
  * Steuer je Satz aus der Summe der Netto auf die Positionen: jede ihre eigene, gerundet; was zur Steuer des Satzes fehlt, in
  * einzelnen Cent an die Positionen mit dem größten Rundungsrest in dieser Richtung, nach `rang`. Zuerst an die betrieblichen,
- * dort auch ohne Rest, solange ihr Vorzeichen bleibt: So verschiebt sich keine Entnahme und keine Vorsteuer, wo es eine
- * betriebliche Position gibt. Kein Brutto weicht mehr als einen Cent von Netto plus eigener Steuer ab, auch mit Gutschrift
- * im Satz kippt kein Vorzeichen.
+ * dann an die mit Privatanteil, beide auch ohne oder gegen ihren Rest, solange ihr Vorzeichen bleibt (abweichen kann jede
+ * nur um diesen einen Cent): So verschiebt sich keine Entnahme und keine Vorsteuer, wo es eine betriebliche Position gibt,
+ * und eine ganz private nimmt nur einen Cent, den sonst keine nehmen kann. Kein Brutto weicht mehr als einen Cent von
+ * Netto plus eigener Steuer ab, auch mit Gutschrift im Satz kippt kein Vorzeichen.
  */
 function steuerJePosition(positionen: readonly PositionState[], rang: (p: PositionState) => number): Map<number, Cents> {
   const jePosition = new Map<number, Cents>();
@@ -204,7 +205,7 @@ function steuerJePosition(positionen: readonly PositionState[], rang: (p: Positi
       .filter((i) => {
         const net = satz[i]!.net!;
         if (Math.sign(rest[i]!) === richtung) return true;
-        return rest[i] === 0 && net !== 0 && rang(satz[i]!) === 0 && (eigene[i]! + richtung) * Math.sign(net) >= 0;
+        return net !== 0 && rang(satz[i]!) < 2 && (eigene[i]! + richtung) * Math.sign(net) >= 0;
       })
       .sort((a, b) => rang(satz[a]!) - rang(satz[b]!) || richtung * (rest[b]! - rest[a]!));
     for (const i of reihe.slice(0, Math.abs(offen))) eigene[i] = eigene[i]! + richtung;
