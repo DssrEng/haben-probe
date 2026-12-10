@@ -81,8 +81,13 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
     const deducts = deductionIds(lines);
     if (deducts.length === 0) issues.push("Keine Abschlagsrechnung abgezogen");
     issues.push(
-      ...(await deductionProblems(id, { contactId: invoice.contactId, deducts, taxTreatment: invoice.taxTreatment, taxDetails: invoice.taxDetails }, q))
-        .problems,
+      ...(
+        await deductionProblems(
+          id,
+          { contactId: invoice.contactId, deducts, taxTreatment: invoice.taxTreatment, taxDetails: invoice.taxDetails, currency: invoice.currency },
+          q,
+        )
+      ).problems,
     );
     if (invoice.gross < 0) issues.push("Die Abschläge übersteigen die Gesamtleistung");
   } else if (invoice.kind === "rechnung" && invoice.gross <= 0) issues.push("Gesamtbetrag muss positiv sein");
@@ -156,7 +161,8 @@ async function quoteIssues(invoice: Invoice, quoteId: string, lines: InvoiceLine
 /** Was gegen eine Rechnung in Fremdwährung spricht */
 function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company): string[] {
   const issues: string[] = [];
-  if (invoice.variant) issues.push("Abschlags- und Schlussrechnungen gibt es nur in Euro");
+  const advanceIssue = advanceCurrencyIssue(invoice, lines);
+  if (advanceIssue) issues.push(advanceIssue);
   // Bei Ist-Versteuerung ist das Entgelt mit dem Kurs des Monats umzurechnen, in dem es vereinnahmt wird (Abschn. 16.4
   // UStAE); Haben rechnet mit dem Kurs der Rechnung. Ohne deutsche Umsatzsteuer (Leistung an ein Unternehmen im Ausland,
   // § 13b, steuerfrei) spielt das keine Rolle, mit deutscher Steuer wäre die Voranmeldung um die Kursänderung falsch.
@@ -178,6 +184,20 @@ function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company
     );
   }
   return issues;
+}
+
+/**
+ * Abschlagsrechnung in Fremdwährung (#516): Eine Anzahlung vor Leistung entsteht mit der Vereinnahmung (§ 13 Abs. 1 Nr. 1
+ * Buchst. a Satz 4 UStG), umgerechnet mit dem Kurs des Monats, in dem sie vereinnahmt wird (§ 16 Abs. 6 Satz 1 UStG). Der
+ * steht beim Ausstellen noch nicht fest, und die Rechnung muss ihren Steuerbetrag zeigen (§ 14 Abs. 4 Nr. 8 UStG). Eine
+ * Teilleistung entsteht mit ihrer Leistung, ihr Kurs ist beim Ausstellen bekannt; ohne deutsche Umsatzsteuer trifft kein
+ * Kurs die Steuer. Die Schlussrechnung besteuert nur den Rest, ihre Abzüge stehen in derselben Währung.
+ */
+function advanceCurrencyIssue(invoice: Invoice, lines: InvoiceLine[]): string | null {
+  if (invoice.variant !== "abschlag") return null;
+  if (invoice.advanceType === "teilleistung") return null;
+  if (!TAX_TREATMENTS[invoice.taxTreatment].vatPayable || !lines.some((line) => line.taxRate > 0)) return null;
+  return "Abschlagsrechnungen in Fremdwährung mit deutscher Umsatzsteuer gehen nur als Teilleistung; eine Anzahlung vor Leistung entsteht erst mit der Zahlung, und ihr Kurs steht beim Ausstellen noch nicht fest. Rechne in Euro ab oder teile die Leistung ab";
 }
 
 /**
@@ -357,7 +377,7 @@ async function prepareReferences(tx: Tx, invoice: Invoice, lines: InvoiceLine[],
   if (invoice.kind === "rechnung" && deducts.length > 0) {
     const { problems } = await deductionProblems(
       invoice.id,
-      { contactId: invoice.contactId, deducts, taxTreatment: invoice.taxTreatment, taxDetails: invoice.taxDetails },
+      { contactId: invoice.contactId, deducts, taxTreatment: invoice.taxTreatment, taxDetails: invoice.taxDetails, currency: invoice.currency },
       tx,
     );
     if (problems.length > 0) throw new InvoiceError(`${problems.join(", ")}.`);

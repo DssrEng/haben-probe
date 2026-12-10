@@ -12,16 +12,21 @@ const text = (props: Parameters<typeof Angebotssumme>[0]) =>
 
 describe("Angebotssumme", () => {
   it("nennt netto und den Betrag, ohne Wahlpositionen keinen Hinweis", () => {
-    const summe = text({ betrag: 101_200, brutto: false, ohne: false });
+    const summe = text({ betrag: 101_200, brutto: false, ohne: false, currency: "EUR" });
     expect(summe).toContain("Angebotssumme (netto)");
     expect(summe).toContain("1.012,00 €");
     expect(summe).not.toContain("zählen nicht mit");
   });
 
   it("nennt brutto, mit optionalen Positionen oder Alternativen den Hinweis", () => {
-    const summe = text({ betrag: 90_000, brutto: true, ohne: true });
+    const summe = text({ betrag: 90_000, brutto: true, ohne: true, currency: "EUR" });
     expect(summe).toContain("Angebotssumme (brutto)");
     expect(summe).toContain("900,00 €");
     expect(summe).toContain("Optionale Positionen und Alternativen zählen nicht mit");
+  });
+
+  it("nennt die Währung eines Angebots in Fremdwährung (#2063)", () => {
+    const summe = text({ betrag: 480_000, brutto: false, ohne: false, currency: "CHF" });
+    expect(summe).toContain("4.800,00 CHF");
   });
 });

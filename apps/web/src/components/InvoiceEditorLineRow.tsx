@@ -1,4 +1,4 @@
-import { discountedLineAmount, formatEuro, ITEM_NUMBER_MAX } from "@haben/core";
+import { discountedLineAmount, formatCurrency, ITEM_NUMBER_MAX } from "@haben/core";
 import { type ReactNode, useState } from "react";
 import { articleTexts, type LineState, nullPosition, type PositionsFeld, positionsFehler, positionsSchluessel, sameText } from "../lib/editor-lines.ts";
 import { unitOptions } from "../lib/units.ts";
@@ -104,7 +104,7 @@ function LineZahlen(props: {
   rabattOffen: () => void;
 }) {
   const { editor, line, index, nummer, zelle, rabatt, rabattFokus, rabattOffen } = props;
-  const { amountLabel, fixedRate, grossPrices, markTouched, parsed, quote, units, updateLine } = editor;
+  const { amountLabel, currencyCode, fixedRate, grossPrices, markTouched, parsed, quote, units, updateLine } = editor;
   const p = parsed[index]!;
   return (
     <div className="line-zahlen">
@@ -131,7 +131,7 @@ function LineZahlen(props: {
         <input
           className="num"
           inputMode="decimal"
-          aria-label={`${einzelpreisKopf(grossPrices)} Position ${nummer} in Euro`}
+          aria-label={`${einzelpreisKopf(grossPrices)} Position ${nummer} in ${currencyCode === "EUR" ? "Euro" : currencyCode}`}
           value={line.unitPrice}
           placeholder="0,00"
           onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })}
@@ -174,7 +174,7 @@ function LineZahlen(props: {
         <span className="line-cell line-cell-leer" aria-hidden="true" />
       )}
       <LineAmount label={amountLabel}>
-        {p.valid ? formatEuro(discountedLineAmount(p)) : "–"}
+        {p.valid ? formatCurrency(discountedLineAmount(p), currencyCode) : "–"}
         {quote && line.kind && <span className="line-not-in-total">nicht in der Angebotssumme</span>}
       </LineAmount>
       <LineActions editor={editor} line={line} index={index} nummer={nummer} p={p} />
