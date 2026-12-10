@@ -876,6 +876,7 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
     await ziel.fill(wert);
     await expect(ziel).toHaveAttribute("aria-invalid", "true");
     await expect(ziel).not.toHaveAccessibleDescription(/fällig/);
+    await expect(ziel).toHaveAccessibleDescription("Ganze Tage von 0 bis 120.");
   }
   await ziel.fill("14");
   await expect(ziel).toHaveAccessibleDescription("fällig 24.12.2026");
