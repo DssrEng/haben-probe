@@ -1,9 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SSO_VORAB_HEADER, SSO_VORAB_VALUE } from "../../lib/sso-vorab.ts";
 import { TEIL_GROESSE } from "../../lib/teil-upload-transfer.ts";
 import { readBodyLimited } from "../../server/body-limit.ts";
 import { UserError } from "../../server/errors.ts";
 import { requireUser } from "../../server/rollen.ts";
+import { ssoSitzungAbgelaufen } from "../../server/sso-policy.ts";
 import { teilAnhaengen, uploadBeginnen } from "../../server/teil-upload.ts";
+
+/** Nur eine Ablehnung vor dem Lesen und Schreiben darf der Browser nach SSO-Erneuerung wiederholen. */
+function uploadAblehnung(request: Request, response: Response): Response {
+  if (response.status === 401 && ssoSitzungAbgelaufen(request.headers, false)) response.headers.set(SSO_VORAB_HEADER, SSO_VORAB_VALUE);
+  return response;
+}
 
 /** Fachfehler als 400 mit seiner Meldung, die der Browser zeigt (lib/teil-upload.ts) */
 async function alsAntwort(arbeit: () => Promise<Response>): Promise<Response> {
@@ -21,7 +29,7 @@ export const Route = createFileRoute("/api/hochladen")({
     handlers: {
       POST: async ({ request }) => {
         const user = await requireUser(request, "inhaber");
-        if (user instanceof Response) return user;
+        if (user instanceof Response) return uploadAblehnung(request, user);
         const body = await readBodyLimited(request, 4096);
         if (!body) return new Response("Anfrage zu groß", { status: 413 });
         return alsAntwort(async () => {
@@ -36,7 +44,7 @@ export const Route = createFileRoute("/api/hochladen")({
       },
       PUT: async ({ request }) => {
         const user = await requireUser(request, "inhaber");
-        if (user instanceof Response) return user;
+        if (user instanceof Response) return uploadAblehnung(request, user);
         const url = new URL(request.url);
         const roh = url.searchParams.get("offset");
         const offset = roh === null ? Number.NaN : Number(roh);

@@ -1,4 +1,5 @@
 import { createMiddleware } from "@tanstack/react-start";
+import { ssoFetch } from "./sso-erneuerung.ts";
 import { grosseDateienAuslagern, verweisId } from "./teil-upload-transfer.ts";
 
 /*
@@ -13,7 +14,7 @@ const hatVerweise = (form: FormData) => [...form.values()].some((wert) => verwei
 
 export const teilUploadMiddleware = createMiddleware({ type: "function" })
   .client(async ({ data, next }) => {
-    if ((data as unknown) instanceof FormData) await grosseDateienAuslagern(data as unknown as FormData);
+    if ((data as unknown) instanceof FormData) await grosseDateienAuslagern(data as unknown as FormData, ssoFetch);
     return next();
   })
   .server(async ({ data, next }) => {

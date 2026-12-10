@@ -25,9 +25,9 @@ async function geprueft(antwort: Response): Promise<Response> {
 }
 
 /** Lädt die Datei Teil für Teil hoch, jeden mit seinem SHA-256, und gibt die ID des Uploads zurück */
-async function inTeilenHochladen(datei: File): Promise<string> {
+async function inTeilenHochladen(datei: File, senden: typeof fetch): Promise<string> {
   const beginn = await geprueft(
-    await fetch("/api/hochladen", {
+    await senden("/api/hochladen", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: datei.name, type: datei.type, size: datei.size, sha256: await sha256Hex(await datei.arrayBuffer()) }),
@@ -36,7 +36,9 @@ async function inTeilenHochladen(datei: File): Promise<string> {
   const { id } = (await beginn.json()) as { id: string };
   for (let offset = 0; offset < datei.size; offset += TEIL_GROESSE) {
     const teil = await datei.slice(offset, offset + TEIL_GROESSE).arrayBuffer();
-    await geprueft(await fetch(`/api/hochladen?id=${id}&offset=${offset}`, { method: "PUT", headers: { "x-teil-sha256": await sha256Hex(teil) }, body: teil }));
+    await geprueft(
+      await senden(`/api/hochladen?id=${id}&offset=${offset}`, { method: "PUT", headers: { "x-teil-sha256": await sha256Hex(teil) }, body: teil }),
+    );
   }
   return id;
 }
@@ -45,15 +47,15 @@ async function inTeilenHochladen(datei: File): Promise<string> {
  * Eine einzelne kleine Datei bleibt im Formular. Mehrere Dateien gehen einzeln vorab hoch, große in Teilen; im Formular
  * stehen dann nur Verweise, unter denselben Feldnamen und an denselben Stellen. Ändert `form` selbst. So bleibt auch eine
  * gemeinsame Verarbeitung mehrerer Dateien (etwa ein Importpaket) unverändert. Seite und Service Worker nutzen denselben
- * Weg; hier stehen deshalb weder TanStack- noch DOM-Imports.
+ * Weg; hier stehen deshalb weder TanStack- noch DOM-Imports. Die Seite übergibt ihren Transport mit SSO-Erneuerung.
  */
-export async function grosseDateienAuslagern(form: FormData): Promise<void> {
+export async function grosseDateienAuslagern(form: FormData, senden: typeof fetch = fetch): Promise<void> {
   const eintraege = [...form.entries()];
   const mehrereDateien = eintraege.filter(([, wert]) => wert instanceof File).length > 1;
   const neu: [string, FormDataEntryValue][] = [];
   for (const [name, wert] of eintraege) {
     if (wert instanceof File && (mehrereDateien || wert.size > TEIL_GROESSE)) {
-      neu.push([name, new File([], VERWEIS_PRAEFIX + (await inTeilenHochladen(wert)))]);
+      neu.push([name, new File([], VERWEIS_PRAEFIX + (await inTeilenHochladen(wert, senden)))]);
     } else {
       neu.push([name, wert]);
     }
