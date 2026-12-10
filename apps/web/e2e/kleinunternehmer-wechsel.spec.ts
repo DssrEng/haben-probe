@@ -2,6 +2,7 @@ import { TAX_TREATMENTS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { YEAR } from "./daten.ts";
 import { bestaetigen, CUSTOMERS, durchlaufSeite, einrichten, enterFreeText, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { datei, formularOeffnen, fremdesPdf } from "./fremdrechnung-formular.ts";
 import { pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
@@ -48,6 +49,7 @@ test("Einrichtung als Kleinunternehmer, Regelbesteuerung ab 1. Januar", async ()
 async function editorMitLeistung(von: string, bis: string): Promise<void> {
   await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page, KUNDE);
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Leistung von").fill(von);
   await page.getByLabel("Leistung bis").fill(bis);
 }
