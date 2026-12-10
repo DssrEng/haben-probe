@@ -3197,8 +3197,22 @@
     {
       "idx": 456,
       "version": "7",
-      "when": 1796848930195,
-      "tag": "0456_positionen_allocation",
+      "when": 1796850933128,
+      "tag": "0456_regelbesteuerung_ab",
+      "breakpoints": true
+    },
+    {
+      "idx": 457,
+      "version": "7",
+      "when": 1796850939015,
+      "tag": "0457_regelbesteuerung_ab_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 458,
+      "version": "7",
+      "when": 1796881235362,
+      "tag": "0458_positionen_allocation",
       "breakpoints": true
     }
   ]
