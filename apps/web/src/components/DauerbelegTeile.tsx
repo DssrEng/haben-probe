@@ -1,4 +1,14 @@
-import { formatEuro, ownerLabels, RECURRENCE_KEYS, RECURRENCES, type Recurrence, recurrenceParts, type Rechtsform, VORSTEUER_HINWEIS } from "@haben/core";
+import {
+  formatEuro,
+  ownerLabels,
+  RECURRENCE_KEYS,
+  RECURRING_PLACEHOLDERS,
+  RECURRENCES,
+  type Recurrence,
+  recurrenceParts,
+  type Rechtsform,
+  VORSTEUER_HINWEIS,
+} from "@haben/core";
 import type { RefObject } from "react";
 import type { Betragszeile } from "../lib/betragszeile.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
@@ -26,6 +36,9 @@ type TeilProps = { v: DauerbelegState; set: (patch: Partial<DauerbelegState>) =>
 /** Aus eigenem Geld bezahlt heißt je nach Rechtsform Privateinlage oder Verrechnungskonto des Gesellschafters */
 const paymentLabels = (rechtsform: Rechtsform) =>
   ({ bank: "Über das Geschäftskonto (Bankabgleich)", privat: ownerLabels(rechtsform).documentPaid, kasse: "Bar aus der Kasse" }) as const;
+
+/** Wie bei wiederkehrenden Rechnungen (#2855); Haben ersetzt sie beim Anlegen jedes Belegs mit dessen Termin */
+const PLATZHALTER_HINWEIS = `Platzhalter: ${Object.keys(RECURRING_PLACEHOLDERS).join(", ")}, bezogen auf den Termin des Belegs.`;
 
 export function DauerbelegAllgemein({
   v,
@@ -112,7 +125,7 @@ export function DauerbelegAllgemein({
           )}
         </Field>
       </div>
-      <Field label="Vertrags- oder Kundennummer (optional)" hint="Steht als Rechnungsnummer an jedem Beleg und hilft im Bankabgleich.">
+      <Field label="Vertrags- oder Kundennummer (optional)" hint={`Steht als Rechnungsnummer an jedem Beleg und hilft im Bankabgleich. ${PLATZHALTER_HINWEIS}`}>
         {(control) => <input {...control} value={v.reference} onChange={(e) => set({ reference: e.target.value })} maxLength={100} />}
       </Field>
     </section>
@@ -311,7 +324,7 @@ export function DauerbelegBetraege(props: {
         Je Termin: {formatEuro(sums.net)} netto{nachweis !== "keine" ? ` + ${formatEuro(sums.tax)} Umsatzsteuer` : ""} ={" "}
         <strong>{formatEuro(sums.gross)}</strong>
       </p>
-      <Field label="Notiz an jedem Beleg (optional)">
+      <Field label="Notiz an jedem Beleg (optional)" hint="Platzhalter wie bei der Vertragsnummer.">
         {(control) => <textarea {...control} value={v.note} onChange={(e) => set({ note: e.target.value })} maxLength={2000} rows={2} />}
       </Field>
     </section>
