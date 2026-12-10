@@ -361,6 +361,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     // Firmendaten fest, und statt des Verstoßes meldet der Test nur die Zeitgrenze
     try {
       for (const modus of ["hell", "dunkel"] as const) {
+        if (breiteVorher) await page.setViewportSize(breiteVorher);
         await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
         await page.reload();
         await warteAufHydrierung(page);
@@ -368,16 +369,23 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
         await expect(karte.getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
         for (const width of [1280, 375]) {
           await page.setViewportSize({ width, height: 900 });
-          // Nur die Positionskarte: Ein Verstoß irgendwo sonst auf der Belegseite soll diesen Test nicht mit derselben
-          // Meldung fallen lassen
+          // Am Handy steht die Zeile im Blatt der Position (#1975)
+          const handy = width < 640;
+          if (handy) {
+            await positionOeffnen(page, 1);
+            await expect(positionBlatt(page).getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
+          }
+          // Nur die Positionskarte bzw. das Blatt: Ein Verstoß irgendwo sonst auf der Belegseite soll diesen Test nicht mit
+          // derselben Meldung fallen lassen
           const { violations } = await new AxeBuilder({ page })
-            .include(".positionen-karte")
+            .include(handy ? ".position-blatt" : ".positionen-karte")
             .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
             .analyze();
           expect(
             violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
             `Privatanteil-Zeile, ${modus}, ${width} px`,
           ).toEqual([]);
+          if (handy) await blattFertig(page);
         }
       }
     } finally {
