@@ -1,5 +1,4 @@
 import { defineConfig, devices } from "@playwright/test";
-import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   ABZUG_AUS,
@@ -43,12 +42,6 @@ const imTeil = projekteFuerTeil();
 const gewaehlt = (projekt: Projekt) => !imTeil || imTeil.includes(projekt);
 // Mit E2E_ABZUG=1 beginnen die Gruppen von „mit-daten“ (MIT_DATEN) mit dem Abzug eines früheren Laufs, ohne „ablauf“ (e2e/abzug.ts)
 const ausAbzug = Boolean(process.env.E2E_ABZUG);
-const abzugInfo = fileURLToPath(new URL("./.e2e-abzug/ablauf/info.json", import.meta.url));
-if (ausAbzug && existsSync(abzugInfo)) {
-  const { currentDay } = JSON.parse(readFileSync(abzugInfo, "utf8")) as { currentDay?: string };
-  // Der CI-Teil kann nach Mitternacht laufen; App und Tests bleiben auf dem Tag des gesicherten Abzugs.
-  if (currentDay && /^\d{4}-\d{2}-\d{2}$/.test(currentDay)) process.env.E2E_TODAY = currentDay;
-}
 if (gewaehlt("abzug") && !gewaehlt("ablauf") && !ausAbzug) {
   throw new Error(`E2E_TEIL=${process.env.E2E_TEIL} braucht E2E_ABZUG=1 (Abzug aus e2e-vorlauf oder lokalem Lauf ohne E2E_ABZUG).`);
 }
