@@ -27,4 +27,4 @@ description: >-
 - Duplizieren und erneut Erfassen nach einem Storno übernehmen die Flächen.
 - REST-API, `belege.csv` und der Feldvertrag der Belegvorlagen geben die Fläche nicht aus.
 - Ein häusliches Arbeitszimmer gehört in der Anlage EÜR „ausschließlich“ in seine eigene Zeile (Anleitung zur Anlage EÜR 2025, Zeilen 39 bis 42), die Haben nicht kennt; gebucht als `miete` steht es in der Zeile der Miete ([Belege: Nach Fläche](../belege.md#nach-fläche)).
-- Dauerbelege tragen keine Fläche; das folgt mit ihrem Formular (#1975).
+- Dauerbelege tragen keine Fläche; das folgt mit [#2812](https://github.com/Speicherstadt/haben/issues/2812).
