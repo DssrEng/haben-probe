@@ -17,6 +17,7 @@ import {
   refreshExchangeRates,
   regelbesteuerungAngaben,
   saveNavMark,
+  setSphaeren,
   setTageskurs,
   storeExchangeRates,
 } from "../modules/stammdaten/index.ts";
@@ -52,6 +53,15 @@ export const saveTageskurs = createServerFn({ method: "POST" })
   .validator(z.object({ tageskurs: z.boolean() }))
   .handler(async ({ data, context }) => {
     await setTageskurs(context.user.id, data.tageskurs);
+    return { ok: true };
+  });
+
+/** Sphären einer steuerbegünstigten GmbH oder UG an KOST1 (#497), Einstellungen › Kostenstellen; nicht Teil der Firmendaten */
+export const saveSphaeren = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ sphaeren: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    await setSphaeren(context.user.id, data.sphaeren);
     return { ok: true };
   });
 

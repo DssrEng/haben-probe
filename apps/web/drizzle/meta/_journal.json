@@ -3242,6 +3242,20 @@
       "when": 1796905898010,
       "tag": "0462_lieferschein_storno_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1796913586651,
+      "tag": "0463_sphaeren",
+      "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1796913599690,
+      "tag": "0464_sphaeren_trigger",
+      "breakpoints": true
     }
   ]
 }

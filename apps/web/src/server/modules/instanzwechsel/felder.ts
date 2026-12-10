@@ -91,6 +91,7 @@ export const FELDER = {
       "privateShares",
       "dunning",
       "tageskurs",
+      "sphaeren",
       "navColor",
       "navLogo",
       "archiveSearch",

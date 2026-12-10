@@ -31,6 +31,7 @@ export * from "./kontenaenderungen.ts";
 export * from "./document-split.ts";
 export * from "./kontakt-historie.ts";
 export * from "./rechtsform.ts";
+export * from "./sphaeren.ts";
 export * from "./gbr.ts";
 export * from "./geschaeftsbrief.ts";
 export * from "./manual.ts";
