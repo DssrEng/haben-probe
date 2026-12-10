@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
+import { LEISTEN_SCRIPT } from "../src/lib/nav-rail.ts";
 import { THEMES } from "../src/lib/theme.ts";
 
 /**
@@ -8,12 +9,12 @@ import { THEMES } from "../src/lib/theme.ts";
  * 3 : 1 von --nav ab (WCAG 2.2, 1.4.11). Mit dem CSS der App in einer eigenen Seite, braucht keinen Server.
  */
 
-const links = Array.from({ length: 40 }, (_, i) => `<a class="nav-link" href="#">Punkt ${i + 1}</a>`).join("");
+const punkte = (anzahl: number) => Array.from({ length: anzahl }, (_, i) => `<a class="nav-link" href="#">Punkt ${i + 1}</a>`).join("");
 
-async function navigationLaden(page: Page, theme = "wald", mode = "light", eingeklappt = false): Promise<void> {
+async function navigationLaden(page: Page, theme = "wald", mode = "light", eingeklappt = false, links = punkte(40)): Promise<void> {
   const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
   await page.setContent(
-    `<html data-theme="${theme}" data-mode="${mode}"${eingeklappt ? ' data-nav="collapsed"' : ""}><style>${css}</style><body><div class="shell"><nav class="nav">
+    `<html data-theme="${theme}" data-mode="${mode}"${eingeklappt ? ' data-nav="collapsed"' : ""}><head><script>${LEISTEN_SCRIPT}</script><style>${css}</style></head><body><div class="shell"><nav class="nav">
       <a class="brand" href="#"><span class="brand-text">Haben<span class="brand-firma">Muster GmbH</span></span></a>
       <button type="button" class="btn btn-icon nav-search-btn"><span class="nav-search-label">Suche</span><span class="kuerzel nav-kbd"><kbd>Strg</kbd><kbd>K</kbd></span></button>
       <div class="nav-body">${links}<div class="nav-spacer"></div><div class="nav-foot${eingeklappt ? " nav-foot-rail" : ""}"><a class="nav-link" href="#">Abmelden</a></div></div>
@@ -66,6 +67,35 @@ test("die eingeklappte Desktop-Navigation zeigt nur die senkrechte Bildlaufleist
     }));
     expect(leisten.senkrecht).toBeGreaterThan(0);
     expect(leisten.waagrecht).toBe(0);
+  } finally {
+    await browser.close();
+  }
+});
+
+// Ohne --hide-scrollbars hat Chromium eine echte Leiste. Sie steht im rechten Rand der Navigation: Die Menüpunkte sind
+// gleich breit, ob die Navigation rollt oder nicht, und schließen bündig mit der Schnellsuche ab
+test("die Leiste nimmt den Menüpunkten keine Breite", async ({ playwright }, testInfo) => {
+  const browser = await playwright.chromium.launch({ ...testInfo.project.use.launchOptions, ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 600 } });
+    const messen = () =>
+      page.evaluate(() => {
+        const body = document.querySelector<HTMLElement>(".nav-body")!;
+        const suche = document.querySelector<HTMLElement>(".nav-search-btn")!.getBoundingClientRect();
+        const punkt = body.querySelector<HTMLElement>(".nav-link")!.getBoundingClientRect();
+        return {
+          leiste: body.offsetWidth - body.clientWidth,
+          rollt: body.scrollHeight > body.clientHeight,
+          links: punkt.left - suche.left,
+          rechts: punkt.right - suche.right,
+        };
+      });
+    await navigationLaden(page, "wald", "light", false, punkte(40));
+    const rollend = await messen();
+    expect(rollend.leiste).toBeGreaterThan(0);
+    expect(rollend).toMatchObject({ rollt: true, links: 0, rechts: 0 });
+    await navigationLaden(page, "wald", "light", false, punkte(3));
+    expect(await messen()).toMatchObject({ rollt: false, links: 0, rechts: 0 });
   } finally {
     await browser.close();
   }
