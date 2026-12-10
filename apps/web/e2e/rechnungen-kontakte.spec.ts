@@ -244,7 +244,7 @@ test("Rechnungskopf: Hinweise zu Leistungszeitraum, Format, Fremdwährung und Fe
   await expect(page.getByText("Gebucht wird in Euro")).toHaveCount(0);
   await page.getByLabel("Währung", { exact: true }).fill("USD");
   await expect(page.getByLabel("Währung", { exact: true })).toHaveAccessibleDescription(
-    /^Beträge in USD, die Umsatzsteuer zusätzlich in Euro\. Gebucht wird in Euro; leerer Kurs = Umsatzsteuer-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht\. Kein GiroCode.*Mahnung aus Haben\. Rechnungen in Fremdwährung$/,
+    /^Beträge in USD, die Umsatzsteuer zusätzlich in Euro\. Gebucht wird in Euro; leerer Kurs = Umsatzsteuer-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht\. Kein GiroCode, keine Mahnung; Abschläge nur ohne deutsche Steuer oder als Teilleistung\. Rechnungen in Fremdwährung$/,
   );
   await expect(page.getByRole("link", { name: "Rechnungen in Fremdwährung" })).toHaveAttribute("href", /\/rechnungen\.html#rechnungen-in-fremdw/);
   // Das Vorauszahlungsverfahren gibt es nur für Euro; in Fremdwährung gilt der allgemeine Hinweis

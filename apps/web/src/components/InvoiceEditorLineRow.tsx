@@ -131,7 +131,7 @@ function LineZahlen(props: {
         <input
           className="num"
           inputMode="decimal"
-          aria-label={`${einzelpreisKopf(grossPrices)} Position ${nummer} in ${currencyCode}`}
+          aria-label={`${einzelpreisKopf(grossPrices)} Position ${nummer} in ${currencyCode === "EUR" ? "Euro" : currencyCode}`}
           value={line.unitPrice}
           placeholder="0,00"
           onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })}
