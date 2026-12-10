@@ -141,9 +141,9 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
   });
 
   it("nimmt einen Monat aus der Liste, wenn die Gegenzeile ihn leert (#2391)", () => {
-    // Nur September gebucht und wieder aufgehoben: bleibt der Monat in der Liste stehen, obwohl nichts zu kürzen
-    // ist, waere das ein Hinweis auf einen Monat ohne Betrag. Eine Fassung, die nur summiert und nicht das Paar
-    // aufloest, kaeme hier auf `monate: [9]`.
+    // Nur September gebucht und wieder aufgehoben: der Monat darf nicht in der Liste stehen bleiben, obwohl nichts
+    // zu kürzen ist. Der Fall hält Auflösung und Monatsfilter zusammen fest. Die Auflösung allein deckt der Test
+    // weiter oben ab (Arbeitszimmer gebucht und storniert), den Filter hier greift er, weil die Monatssumme 0 ist.
     const az = { id: "az-1", art: "arbeitszimmer" as const, date: "2026-12-31", amount: 126000 as never, details: { jahr: 2026, monate: alleMonate } };
     const sept1 = { id: "ho-1", art: "homeoffice" as const, date: "2026-09-14", amount: 7200 as never, details: { tage: 12 } };
     const sept1Storno = { id: "ho-2", art: "homeoffice" as const, date: "2026-09-14", amount: -7200 as never, details: { tage: 12 }, reversesId: "ho-1" };

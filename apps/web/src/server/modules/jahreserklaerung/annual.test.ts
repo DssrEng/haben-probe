@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
   beforeEach(async () => {
     await leeren(sql)`truncate asset_depreciations, assets, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries,
       document_amounts, documents, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, vat_return_submissions,
-      vat_returns, vat_frequencies, annual_submissions, elster_certificates, company cascade`;
+      vat_returns, vat_frequencies, annual_submissions, elster_certificates, pauschalen, company cascade`;
     // `company` bleibt im Truncate: Ein Upsert setzt nur die Spalten zurück, die er ausdrücklich nennt. rechtsform
     // (finanzamt/fristen.test.ts stellt auf 'gmbh'), journal_ab, taxpayer und finanzamt stünden sonst noch aus früheren
     // Dateien desselben Workers in der Zeile. Das Insert darunter bekommt trotzdem `on conflict … do update set`: Läuft
@@ -635,6 +635,33 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     // Einzeln gebucht gibt es nichts zu erklären
     expect(hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000 } })).toHaveLength(0);
     expect(hinweise({ ...euer, figures: { ...euer.figures, tagespauschale: 126_000 } })).toHaveLength(0);
+  });
+
+  // Der Hinweis allein reicht nicht: Der Ausschluss muss auch in die Summe und in die Übermittlung gehen.
+  // Ohne diesen Test bliebe `euerTotals(figures, ausschluss.betrag)` in annual.ts und der durchgereichte Betrag
+  // in annualXml ungeprüft — man könnte beide streichen, ohne dass ein Test rot wird (#2391).
+  it("rechnet den monatsgenauen Ausschluss in die Summe und in die Übermittlung (#2391)", async () => {
+    await year2025();
+    const pauschalen = await import("../buchhaltung/pauschalen.ts");
+    const { loadCompany } = await import("../stammdaten/index.ts");
+    // Arbeitszimmer Juli bis Dezember = 6 x 105 € = 630 €. Tagespauschale März (10 Tage = 60 €) und
+    // September (12 Tage = 72 €). Zusammen fällt nur der September.
+    await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [7, 8, 9, 10, 11, 12] }, TODAY);
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-03", tage: 10 }, TODAY);
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-09", tage: 12 }, TODAY);
+
+    const euer = await annual.euerYear(2025);
+    expect(euer.tagespauschaleAusschluss).toMatchObject({ betrag: 7_200, monate: [9], ganzjaehrig: false });
+    expect(euer.figures.tagespauschale).toBe(13_200);
+    expect(euer.figures.arbeitszimmer).toBe(63_000);
+    // Die Summe der Jahresauswertung ist die Summe mit dem Ausschlussbetrag, nicht die mit dem ganzjährigen Abzug
+    expect(euer.ausgaben).toBe(elster.euerTotals(euer.figures, 7_200).ausgaben);
+    expect(euer.ausgaben).not.toBe(elster.euerTotals(euer.figures).ausgaben);
+
+    // Und die Übermittlung trägt den verbliebenen März, nicht die gebuchten 132 € und nicht 0
+    const { xml } = await annual.annualXml("euer", 2025, { company: await loadCompany(), data: euer }, true, "00000");
+    expect(xml).toMatch(/<Tagespauschale_1>\s*<E6006405>60,00<\/E6006405>/);
+    expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>630,00<\/E6003101>/);
   });
 
   it.each([
