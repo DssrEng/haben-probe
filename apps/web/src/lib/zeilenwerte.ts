@@ -110,6 +110,7 @@ export const ERKLAERTE_ZEILEN = {
     EUER_SUMMEN.einnahmen,
     ...EUER_AUSGABEN.map(euerZeile),
     // Die nicht abziehbaren Teile stehen im Vordruck bei den beschränkt abziehbaren Ausgaben und zählen nicht zur Summe
+    euerZeile("geschenkeNichtAbziehbar"),
     euerZeile("bewirtungNichtAbziehbar"),
     euerZeile("gewerbesteuerNichtAbziehbar"),
     ...EUER_IAB_KORREKTUREN.map(euerZeile),
