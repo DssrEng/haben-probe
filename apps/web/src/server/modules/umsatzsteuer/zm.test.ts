@@ -232,6 +232,29 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung (Postgres)", () => {
     expect(await zm.zmQuartale()).toEqual([{ ...q4, sent: false }]);
   });
 
+  it.each([
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+  ] as const)("Prüfung %s/%s: Lieferung im November, Rechnung im Februar zählt zum Dezember; Storno danach im eigenen Monat", async (rahmen, modus) => {
+    await setCompany(rahmen, modus);
+    kunden.clear();
+    // § 18b Satz 2 UStG: Lieferung 20.11.2026, Frist endet 31.12.2026; Rechnung erst am 10.02.2027
+    const beleg = await rechnung("2027-02-10", 50_000, { treatment: "ig_lieferung", serviceFrom: "2026-11-20" });
+    expect((await figures.computeVatFigures({ year: 2026, month: 12 })).kz41).toBe(50_000);
+    expect((await figures.computeVatFigures({ year: 2027, month: 2 })).kz41).toBe(0);
+    expect((await zm.zmOverview(q4)).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag: 50_000 }]);
+    // § 18b Satz 4 mit § 17 UStG: das Storno nach der Lieferung mindert im Monat seiner Ausstellung
+    await invoices.cancelInvoice(actor, beleg.id, "2027-03-02");
+    expect((await figures.computeVatFigures({ year: 2026, month: 12 })).kz41).toBe(50_000);
+    expect((await figures.computeVatFigures({ year: 2027, month: 3 })).kz41).toBe(-50_000);
+    expect((await zm.zmOverview({ year: 2027, month: 41 })).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag: -50_000 }]);
+    // Vorausrechnung über den Jahreswechsel: Rechnung 15.12.2026, Lieferung 20.01.2027
+    await rechnung("2026-12-15", 30_000, { treatment: "ig_lieferung", serviceFrom: "2027-01-20" });
+    expect((await figures.computeVatFigures({ year: 2026, month: 12 })).kz41).toBe(50_000);
+    expect((await figures.computeVatFigures({ year: 2027, month: 1 })).kz41).toBe(30_000);
+    expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+  });
+
   it("Storno und Gutschrift mindern im Quartal, in dem sie ausgestellt sind; Skonto im Quartal der Ausbuchung", async () => {
     await setCompany("SKR03", "soll");
     kunden.clear();
