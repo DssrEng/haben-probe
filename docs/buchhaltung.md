@@ -314,9 +314,10 @@ Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein e
 
 ### Kostenstellen
 
-Unter **Einstellungen › Eigene Konten › Kostenstellen** legst du Kennung und Namen an, etwa `KFZ_A` für Fahrzeug A. Die
-Kennung hat 1 bis 36 Zeichen (`A–Z`, `0–9`, Unterstrich, Leerzeichen; [DATEV-Buchungsstapel, Felder 37 und 38](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch)) und bleibt fest. Den Namen kannst du ändern. Archivierte Kostenstellen bleiben in
-alten Buchungen sichtbar und stehen für neue Zuordnungen nicht mehr zur Auswahl.
+Unter **Einstellungen › Eigene Konten › Kostenstellen** wählst du KOST1 oder KOST2 und legst Kennung und Namen an, etwa `KFZ_A` für Fahrzeug A.
+Die Kennung ist je DATEV-Feld eindeutig und hat 1 bis 36 Zeichen aus `A–Z`, `0–9`, Unterstrichen oder Leerzeichen
+([DATEV-Buchungsstapel, Felder 37 und 38](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch)).
+DATEV-Feld und Kennung bleiben fest. Den Namen kannst du ändern. Archivierte Kostenstellen bleiben in alten Buchungen sichtbar und stehen für neue Zuordnungen nicht zur Auswahl.
 
 Wähle die Kostenstelle am Eingangsbeleg in der Spalte **Kostenstelle** jeder Position (eine neue Position übernimmt die der vorigen) oder an der Anlage. So können zwei Positionen mit demselben
 Sachkonto auf verschiedene Fahrzeuge entfallen. Haben verteilt die ausgewiesene Vorsteuer anteilig auf die Zeilen.
