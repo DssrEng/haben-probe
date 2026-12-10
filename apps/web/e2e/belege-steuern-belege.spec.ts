@@ -353,30 +353,35 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(privat).toHaveValue("42,87");
     // Barrierefrei mit der geladenen Privatanteil-Zeile und ihrem Hinweis „Gilt als Betrag“: hell und dunkel, am Desktop und am Handy (#2623)
     const breiteVorher = page.viewportSize();
-    for (const modus of ["hell", "dunkel"] as const) {
-      await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+    // Breite und Modus kommen auch nach einem Verstoß zurück: Sonst hängt das Aufräumen unten am Handy in den
+    // Firmendaten fest, und statt des Verstoßes meldet der Test nur die Zeitgrenze
+    try {
+      for (const modus of ["hell", "dunkel"] as const) {
+        await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+        await page.reload();
+        await warteAufHydrierung(page);
+        await expect(privat).toHaveValue("42,87");
+        await expect(karte.getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
+        for (const width of [1280, 375]) {
+          await page.setViewportSize({ width, height: 900 });
+          // Nur die Positionskarte: Ein Verstoß irgendwo sonst auf der Belegseite soll diesen Test nicht mit derselben
+          // Meldung fallen lassen
+          const { violations } = await new AxeBuilder({ page })
+            .include(".positionen-karte")
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+            .analyze();
+          expect(
+            violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+            `Privatanteil-Zeile, ${modus}, ${width} px`,
+          ).toEqual([]);
+        }
+      }
+    } finally {
+      if (breiteVorher) await page.setViewportSize(breiteVorher);
+      await page.evaluate(() => localStorage.setItem("haben-modus", "hell"));
       await page.reload();
       await warteAufHydrierung(page);
-      await expect(privat).toHaveValue("42,87");
-      await expect(karte.getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
-      for (const width of [1280, 375]) {
-        await page.setViewportSize({ width, height: 900 });
-        // Nur die Positionskarte: Der Titel des Beitrags sagt „die Zeile", und ein Verstoss irgendwo sonst auf
-        // der Belegseite soll diesen Test nicht mit derselben Meldung fallen lassen.
-        const { violations } = await new AxeBuilder({ page })
-          .include(".positionen-karte")
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
-          .analyze();
-        expect(
-          violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-          `Privatanteil-Zeile, ${modus}, ${width} px`,
-        ).toEqual([]);
-      }
     }
-    await page.evaluate(() => localStorage.setItem("haben-modus", "hell"));
-    await page.reload();
-    await warteAufHydrierung(page);
-    if (breiteVorher) await page.setViewportSize(breiteVorher);
     // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
     await belegLoeschen(page);
     await page.waitForURL(/\/belege$/);
