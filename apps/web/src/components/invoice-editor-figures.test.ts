@@ -10,6 +10,8 @@ describe("Fälligkeit im Rechnungseditor (#2849)", () => {
     ["-5", false, ""],
     ["1.5", false, ""],
     ["14 Tage", false, ""],
+    ["", false, ""],
+    [" ", false, ""],
   ])("zeigt bei %s Tagen nur für ein gültiges Zahlungsziel eine Fälligkeit", (paymentTermDays, termValid, dueDate) => {
     const state = {
       bundesland: null,

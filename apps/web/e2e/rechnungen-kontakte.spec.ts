@@ -896,6 +896,20 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
 });
 
+test("Zahlungsziel mit unvollständiger negativer Zahl bleibt ungültig", async () => {
+  await go("/rechnungen/neu");
+  await bezeichnungFeld(page, 1).fill("Beratung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
+  const ziel = page.getByLabel("Zahlungsziel in Tagen", { exact: true });
+  await ziel.fill("");
+  await ziel.pressSequentially("-");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+  await expect(ziel).toBeFocused();
+  await expect(ziel).toHaveAccessibleDescription(/ganzen Tagen von 0 bis 120/);
+});
+
 test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen Kunden direkt anlegen", async () => {
   await go("/rechnungen/wiederkehrend/neu");
   await page.getByLabel("Bezeichnung", { exact: true }).fill("Wartungsvertrag Test");
