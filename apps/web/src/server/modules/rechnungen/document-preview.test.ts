@@ -205,8 +205,18 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     expect(text(result.text)).not.toContain("Skonto");
   });
 
-  it("nimmt unfertige Datumsfelder an", async () => {
-    await expect(preview.documentPreview(input({ dueDate: "" }))).resolves.toMatchObject({ pages: 1 });
+  it("lässt bei ungültigem Zahlungsziel die Fälligkeit leer, auch in Platzhaltern (#2849)", async () => {
+    const result = await preview.documentPreview(input({ dueDate: "", paymentTermDays: 0, intro: "Fälligkeit: [{faellig}]" }));
+    expect(result.pages).toBe(1);
+    expect(text(result.text)).toContain("Fälligkeit: []");
+    expect(text(result.text)).not.toContain("Bitte überweisen");
+    const englisch = text((await preview.documentPreview(input({ language: "en", dueDate: "", intro: "Due: [{faellig}]" }))).text);
+    expect(englisch).toContain("Due: []");
+    expect(englisch).not.toContain("Please transfer");
+    const sofort = text((await preview.documentPreview(input({ dueDate: "2026-11-02", paymentTermDays: 0 }))).text);
+    expect(sofort).toContain("bis zum 02.11.2026");
+    const vierzehn = text((await preview.documentPreview(input())).text);
+    expect(vierzehn).toContain("bis zum 16.11.2026");
   });
 
   it("zeigt die abweichende Lieferanschrift in der Vorschau der Rechnung, eine unfertige noch nicht (#913)", async () => {
