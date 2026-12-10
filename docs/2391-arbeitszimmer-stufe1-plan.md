@@ -3,9 +3,21 @@ description: Stufe 1 aus #2391: das Arbeitszimmer als Ausgabekategorie, die Jahr
 ---
 # #2391 Stufe 1: Arbeitszimmer in der Anlage EÜR
 
+## Stand am 10. Dezember 2026
+
+**Gebaut und grün, nicht gemergt.** Alle sieben Schritte der Reihenfolge sind umgesetzt; was fehlt, ist das Review von firsttris und danach der Merge.
+
+- Kopf `e6682c220`, 34 Commits. CI auf diesem Kopf: 23 Jobs `pass`, 7 `skipping`, 0 rot.
+- `main` ist am 10.12. eingeholt worden (`31ecbef86`, Basis `main` = `12a208a0a`). Drei Konflikte, alle inhaltlich entschieden: Kommentar-Umbruch in `ebilanz.ts` (Fassung von `main`), `kontenplan-steckbrief.test.ts` (beide Seiten behalten: `geschenkeNichtAbziehbar` aus `main`, `arbeitszimmer` aus dem Zweig), Kommentar in `e2e/belege-steuern-belege.spec.ts`.
+- Der Merge hat zwei Folgen aufgedeckt, die auf dem alten Kopf unsichtbar waren: die Formatierung der Konfliktauflösung (`6b75a3dbe`), `ebilanz.ts` mit 401 Zeilen über der Dateigröße (Kategorien nach `packages/core/src/ebilanz-kategorien.ts`, `c87eda2cf`, jetzt 337 Zeilen) und die Kategoriezählung im E2E-Test, die mit #2474 auf 40 steht (`e6682c220`).
+- **Nicht gebaut: Baustein 8** (Anteil am Beleg). Siehe dort.
+- **Offen vor dem Merge:** Review; und `main` ist seit dem Merge erneut weitergelaufen (Stand 10.12. 16:20: `e2b14c89f`, vier Commits mehr). Vor dem Merge `main` noch einmal einholen und die CI auf dem neuen Kopf laufen lassen, nicht auf `e6682c220`.
+
+Nach diesem PR, in dieser Reihenfolge: **#2853** (Flächenrechner fürs Arbeitszimmer, gestapelt auf `e6682c220` gebaut, Entwurf im Fork), dann **#2812** und **#2816** (Dauerbeleg-Formular, Fläche und Kategorie je Position), dann Baustein 8 als eigener Schnitt. Stufe 2 (Rechner mit Flächenanteil, PDF) bleibt wie zugesagt liegen.
+
 ## Ausgangslage, im Code geprüft
 
-Drei Befunde, alle gegen `origin/main` (`4f5a28e98`, ein Commit nach `v0.18.0` = `3d3f0c376`):
+Drei Befunde, alle gegen `origin/main` (`4f5a28e98`, ein Commit nach `v0.18.0` = `3d3f0c376`) — **das ist der Planstand vom 9. Dezember**; der Zweig steht seit dem Merge vom 10.12. auf `main` = `12a208a0a`, und `main` ist weiter weitergelaufen. Die Zeilenangaben in diesem Dokument beziehen sich auf `4f5a28e98`; wo sie inzwischen abweichen, ist es an der Stelle vermerkt (`$konto.tsx` unten ist ein Beispiel). Für den gebauten Stand gilt der Abschnitt oben, nicht die Zeilennummern:
 
 1. **Es gibt keine Kategorie für das häusliche Arbeitszimmer.** `kontenplan.ts:235` führt Raumkosten nur unter `miete` („Miete für Geschäftsräume", SKR03 4210, SKR04 6310). Wer den Arbeitszimmer-Anteil bucht, landet dort oder unter „Sonstiger Aufwand"; in beiden Fällen stimmt die Zuordnung in der Auswertung nicht.
 2. **Das Konto gibt es, es ist aber historisch von der Tagespauschale belegt.** `kontenaenderungen.ts:47-54` führt für den Zweck „Homeoffice-Tagespauschale" `SKR03 { heute: "4287", frueher: { konto: "4288", name: "Aufwendungen für ein häusliches Arbeitszimmer (abziehbarer Anteil)" } }` und `SKR04 { heute: "6347", frueher: { konto: "6348" } }`, jeweils mit `bisJahr: 2024` und `nurHerkunft: "pauschale"`. 4288 ist also das Konto des häuslichen Arbeitszimmers, auf das bis 2024 die Tagespauschale gebucht wurde; seit 2025 steht die Tagespauschale auf 4287 (`pauschalen.ts:104-107`). Andere Buchungen auf 4288 bleiben Arbeitszimmer, das sagt `pauschalen.ts:123-129` ausdrücklich.
@@ -143,7 +155,11 @@ Das ist keine Anzeigefrage: § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 sagt, der Abzug der
 
 Keine Sperre: Eine Buchung kann im Januar richtig sein und die Abrechnung kommt erst im Dezember. firsttris hat das am 7. Dezember bestätigt.
 
-### 8. Anteil am Beleg
+### 8. Anteil am Beleg — nicht in Stufe 1 gebaut
+
+**Entschieden am 10. Dezember 2026: dieser Baustein gehört nicht in diesen PR.** Er steht in keinem der sieben Schritte der Reihenfolge, und er hängt an derselben Stelle, an der #2796 (Privatanteil nach Fläche bei Miete) inzwischen auf `main` liegt. Gebaut ist die Kategorie als manueller Weg: Wer den Arbeitszimmer-Anteil eines gemischten Belegs buchen will, legt dafür eine eigene Position an. Der automatische Weg über den Privatanteil fehlt und geht als eigener Schnitt weiter, zusammen mit #2853.
+
+Der Abschnitt bleibt als Analyse stehen, damit der nächste Schnitt nicht neu anfängt:
 
 Der Arbeitszimmer-Anteil entsteht aus einem Beleg über den Gesamtbetrag. Der Weg ohne #1926: `privatanteilAbspalten` (`document-split.ts:240`) nimmt einen Prozentsatz. Entscheidend ist die Kategorie der abgespaltenen Position. Heute lässt der Privatanteil den betrieblichen Rest in der Ausgangskategorie `miete`. Für `E6003101` braucht es eine eigene Position `arbeitszimmer`, die den abziehbaren Anteil trägt; das Modell kann das (`document_splits`, `einzigeKontierung`, `documentSplitPosting`).
 
@@ -208,12 +224,16 @@ Dazu je Baustein ein Test mit Rotbeweis:
 
 Der Grund für die neue Schrittfolge: `EuerFigureKey` ist `(typeof EUER_EINNAHMEN)[number] | (typeof EUER_AUSGABEN)[number]` (`euer-felder.ts:131`). Solange `arbeitszimmer` nicht in `EUER_AUSGABEN` steht, kennt der Typ den Wert nicht, und jede `Record<…, EuerFigureKey>`-Zuordnung mit `arbeitszimmer` bricht mit `not assignable`. Das betrifft `EUER_CATEGORY_FIELDS` (`annual.ts:233`) und `PAUSCHALE_FIELDS` (`annual.ts:280`) sowie `EuerFigures`. Die Figur kommt deshalb vor allem anderen, nicht als Schritt 3.
 
-0. **EÜR-Figur zuerst.** `EuerFigures` (`euer-felder.ts`) bekommt `arbeitszimmer`, `EUER_AUSGABEN` bekommt den Eintrag **vor** `tagespauschale` (`zeilenwerte.test.ts:32` prüft die Nachbarschaft), `EUER_FIELDS` bekommt die Zeile mit `E6003101` und dem Label „Aufwendungen für ein häusliches Arbeitszimmer (abziehbar)" (`zeilenwerte.test.ts:31`). `zeilenwerte.ts:110-113` und die Einfügung in `:122` fallen im selben Schritt weg, sonst steht das Feld doppelt; der neue Test „jedes Feld genau einmal" kommt mit. Damit übersetzt danach jeder weitere Schritt.
-1. **Kategorie und Herkunft.** `kontenplan.ts` mit `arbeitszimmer` auf 4288/6348, `ebilanz.ts:40`, `KategorieGruppen.ts:9-23`, `EUER_CATEGORY_FIELDS` (`annual.ts:233`) und `PAUSCHALE_FIELDS` (`:280`) mit `arbeitszimmer: "arbeitszimmer"`, dazu `EuerHerkunft`, `sourceType`, `herkunftVon`, `JOURNAL_SOURCE`, `SOURCE_LABELS` und die zwei Linkzweige. Dazu die zwei Tests, die dadurch rot werden (`journal-euer.test.ts:281` und `:264`), im selben Schritt umdrehen, und `KategorieGruppen.test.ts` grün halten.
-2. **Fünfte `PauschaleArt`** in Typ, Labeln, Konten, Schema, `prepare`, `postEntry`, `postReversal`, `listPauschalen` mit `Record<PauschaleArt, Cents>` und die Oberfläche: Summe aus `Object.values`, Kacheln über eine Liste, das fünfte Formular in `pauschalen.tsx:119-122`, der Jahres-Zweig in `pauschaleDatum`, das Label in `stornoFakten` und der Zweig in `detailText`, mit den Tests aus 3.
-3. **Rechnung** `jahrespauschaleArbeitszimmer` mit Monatsfeld.
-4. **Übernahme** in `euer-erklaerung.ts` für 2024 und den Vor-2024-Zweig, Knoten-Test.
-5. **Normalisierung und Hinweis**, an beiden Aufrufstellen, `figures` unverändert, mit `pauschaleMonate` aus dem Journal.
-6. **ADR, Doku und Import**: `docs/adr/arbeitszimmer-eine-kategorie.md`; die fünf Doku-Stellen (`pauschalen.md:34`, `auswertungen.md:144`, `jahreserklaerung.md:126`, `accountable.md:60`, `buchhaltung.md:180`); dazu die Tabellen und Übersichten, die sonst still veralten: die Kategorietabellen (`belege.md:238-276`, `buchhaltung.md:247-285`), die EÜR-Zuordnungstabelle (`jahreserklaerung.md:71-100`, dort fehlt die Zeile für `E6003101`), die Pauschalen-Übersicht (`pauschalen.md:2, 5, 12-15`) und `packages/import/src/accountable/map.ts:65`, das 4288 auf `miete` abbildet und sonst in `E6003201` landet statt in `E6003101`.
+0. **EÜR-Figur zuerst — gebaut in `4217b2642`.** `EuerFigures` (`euer-felder.ts`) bekommt `arbeitszimmer`, `EUER_AUSGABEN` bekommt den Eintrag **vor** `tagespauschale` (`zeilenwerte.test.ts:32` prüft die Nachbarschaft), `EUER_FIELDS` bekommt die Zeile mit `E6003101` und dem Label „Aufwendungen für ein häusliches Arbeitszimmer (abziehbar)" (`zeilenwerte.test.ts:31`). `zeilenwerte.ts:110-113` und die Einfügung in `:122` fallen im selben Schritt weg, sonst steht das Feld doppelt; der neue Test „jedes Feld genau einmal" kommt mit. Damit übersetzt danach jeder weitere Schritt.
+1. **Kategorie und Herkunft — gebaut in `610be852c`, Wächter `2df309ba2`, E-Bilanz-Begründung `d4d8f8133`.** `kontenplan.ts` mit `arbeitszimmer` auf 4288/6348, `ebilanz.ts:40`, `KategorieGruppen.ts:9-23`, `EUER_CATEGORY_FIELDS` (`annual.ts:233`) und `PAUSCHALE_FIELDS` (`:280`) mit `arbeitszimmer: "arbeitszimmer"`, dazu `EuerHerkunft`, `sourceType`, `herkunftVon`, `JOURNAL_SOURCE`, `SOURCE_LABELS` und die zwei Linkzweige. Dazu die zwei Tests, die dadurch rot werden (`journal-euer.test.ts:281` und `:264`), im selben Schritt umdrehen, und `KategorieGruppen.test.ts` grün halten.
+2. **Fünfte `PauschaleArt` — gebaut in `60cc82d87` und `6d4f8fb44` (fünftes Formular).** in Typ, Labeln, Konten, Schema, `prepare`, `postEntry`, `postReversal`, `listPauschalen` mit `Record<PauschaleArt, Cents>` und die Oberfläche: Summe aus `Object.values`, Kacheln über eine Liste, das fünfte Formular in `pauschalen.tsx:119-122`, der Jahres-Zweig in `pauschaleDatum`, das Label in `stornoFakten` und der Zweig in `detailText`, mit den Tests aus 3.
+3. **Rechnung** `jahrespauschaleArbeitszimmer` — gebaut mit `60cc82d87`, nachgeprüft in `4485935e9`. mit Monatsfeld.
+4. **Übernahme** in `euer-erklaerung.ts` — gebaut in `b98d17700`. für 2024 und den Vor-2024-Zweig, Knoten-Test.
+5. **Normalisierung und Hinweis** — gebaut in `5a7a3ae5d`, nachgezogen in `3f7811c0a`, `2d9dc136b`, `0e3d69fee`, `567e0a376`., an beiden Aufrufstellen, `figures` unverändert, mit `pauschaleMonate` aus dem Journal.
+6. **ADR, Doku und Import** — gebaut in `82ed55127`, Plan und Doku nachgezogen in `d07b05cf8`, `20ffc0383`.: `docs/adr/arbeitszimmer-eine-kategorie.md`; die fünf Doku-Stellen (`pauschalen.md:34`, `auswertungen.md:144`, `jahreserklaerung.md:126`, `accountable.md:60`, `buchhaltung.md:180`); dazu die Tabellen und Übersichten, die sonst still veralten: die Kategorietabellen (`belege.md:238-276`, `buchhaltung.md:247-285`), die EÜR-Zuordnungstabelle (`jahreserklaerung.md:71-100`, dort fehlt die Zeile für `E6003101`), die Pauschalen-Übersicht (`pauschalen.md:2, 5, 12-15`) und `packages/import/src/accountable/map.ts:65`, das 4288 auf `miete` abbildet und sonst in `E6003201` landet statt in `E6003101`.
 
 PR mit `Refs #2391`, nicht `Closes`, weil Stufe 2 offen bleibt.
+
+## Bekannte Lücke in der Doku
+
+`docs/belege.md:395` sagt weiter, die EÜR-Zeile fürs Arbeitszimmer kenne Haben noch nicht, während `docs/jahreserklaerung.md:93` sie mit `E6003101` führt und dieser PR sie füllt. Der Widerspruch stammt aus der Doku dieses PRs, nicht aus #2853, und wird mit der ersten Review-Auflage behoben — nicht stillschweigend, sondern hier notiert, damit er nicht als „schon geprüft“ durchgeht.
