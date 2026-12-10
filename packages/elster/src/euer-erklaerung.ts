@@ -42,9 +42,14 @@ export function euerVorzeichenMeldungen(f: EuerFigures, year: number): string[] 
  * (7/12 = 735 € zuzüglich Tagespauschale für die übrigen Monate). Wer den Mittelpunkt nur einen Teil des Jahres hat,
  * behält die Tagespauschale für die übrigen Monate.
  *
- * Die Funktion liefert deshalb die Fassung für die Übermittlung, in der die ausgeschlossene Tagespauschale auf 0
- * steht. `figures` bleiben unverändert, weil Anzeige und Hinweis beide Beträge zeigen müssen. Es wird nichts
- * addiert und nichts umgebucht, nur die eine Zeile ausgenommen, die das Gesetz ausnimmt.
+ * Die Funktion liefert deshalb die Fassung für die Übermittlung, in der die ausgeschlossene Tagespauschale fehlt.
+ * `figures` bleiben unverändert, weil Anzeige und Hinweis beide Beträge zeigen müssen. Es wird nichts addiert und
+ * nichts umgebucht, nur die eine Zeile ausgenommen, die das Gesetz ausnimmt.
+ *
+ * Der zweite Parameter ist der Betrag, der wirklich zusammenfällt. Der Aufrufer kennt die Monate und gibt ihn mit.
+ * Ohne Angabe gilt die ältere, gröbere Fassung: Ein gesetztes Arbeitszimmer nimmt die Tagespauschale ganzjährig
+ * heraus. Das ist für Altdaten richtig, für einen unterjährigen Einzug zu weit; neue Aufrufer sollen den Betrag
+ * berechnen und übergeben.
  */
 export function ohneAusgeschlosseneTagespauschale(f: EuerFigures, ausschluss?: Cents): EuerFigures {
   // Ohne Angabe gilt die alte Fassung: ein Arbeitszimmer nimmt die Tagespauschale ganzjährig heraus. Der Aufrufer,

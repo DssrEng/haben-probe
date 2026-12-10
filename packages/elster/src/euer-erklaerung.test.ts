@@ -320,6 +320,29 @@ describe("Anlage EÜR (E77) mit AVEÜR", () => {
     expect(mitBeiden.arbeitszimmer).toBe(60_000);
   });
 
+  // Nr. 6c Satz 3 sagt „soweit“: Fällt nur ein Teil der Monate zusammen, bleibt der Rest abziehbar. Der Test
+  // rechnet die Kette vom Eingabeparameter bis zur Kennzahl, nicht nur die Hilfsfunktion (#2391).
+  it("zieht bei teilweisem Ausschluss nur den zusammenfallenden Monat ab (#2391)", () => {
+    // Arbeitszimmer Juli bis Dezember = 6 x 105 = 630 €. Tagespauschale im März und im September zu je 12 Tagen
+    // = 2 x 72 = 144 €. Zusammen fällt nur der September, also bleiben 72 € abziehbar.
+    const mitBeiden = { ...figures, tagespauschale: 14_400, arbeitszimmer: 63_000 };
+    const xml = buildEuerXml({ ...base, year: 2025, allgemein, figures: mitBeiden, tagespauschaleAusschluss: 7_200, anlagen: [] });
+    expect(checkXml(xml)).toBeUndefined();
+    expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>630,00<\/E6003101>/);
+    // Die Zeile nennt den verbliebenen März, nicht die gebuchten 144 €
+    expect(xml).toMatch(/<Tagespauschale_1>\s*<E6006405>72,00<\/E6006405>\s*<\/Tagespauschale_1>/);
+    // Die Figuren selbst bleiben die gebuchte Wahrheit
+    expect(mitBeiden.tagespauschale).toBe(14_400);
+    // Ohne den Parameter gilt die ganzjährige Fassung und die Tagespauschale fällt ganz heraus
+    const ganz = buildEuerXml({ ...base, year: 2025, allgemein, figures: mitBeiden, anlagen: [] });
+    expect(ganz).not.toContain("E6006405");
+    // Die Differenz der beiden Fassungen ist genau der übergebene Betrag
+    expect(euerTotals(mitBeiden, 7_200).ausgaben - euerTotals(mitBeiden).ausgaben).toBe(7_200);
+    // Die Summe der Ausgaben trägt das Arbeitszimmer und die verbliebene Tagespauschale
+    expect(tag(xml, "E6005301")).toBe(elsterDecimal(euerTotals(mitBeiden, 7_200).ausgaben));
+    expect(tag(xml, "E6007002")).toBe(elsterDecimal(euerTotals(mitBeiden, 7_200).gewinn));
+  });
+
   it("lässt die Tagespauschale ohne Arbeitszimmer unverändert und trägt 2023 den Altfall (#2391)", () => {
     const withPauschalen = { ...figures, verpflegung: 4_200, tagespauschale: 126_000, fahrtNutzungseinlage: 37_200 };
     // Ohne Arbeitszimmer bleibt alles wie bisher: 2024 in E6006405, nicht in E6003101

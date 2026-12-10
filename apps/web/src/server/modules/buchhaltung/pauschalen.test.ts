@@ -140,10 +140,25 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     });
   });
 
+  it("nimmt einen Monat aus der Liste, wenn die Gegenzeile ihn leert (#2391)", () => {
+    // Nur September gebucht und wieder aufgehoben: bleibt der Monat in der Liste stehen, obwohl nichts zu kürzen
+    // ist, waere das ein Hinweis auf einen Monat ohne Betrag. Eine Fassung, die nur summiert und nicht das Paar
+    // aufloest, kaeme hier auf `monate: [9]`.
+    const az = { id: "az-1", art: "arbeitszimmer" as const, date: "2026-12-31", amount: 126000 as never, details: { jahr: 2026, monate: alleMonate } };
+    const sept1 = { id: "ho-1", art: "homeoffice" as const, date: "2026-09-14", amount: 7200 as never, details: { tage: 12 } };
+    const sept1Storno = { id: "ho-2", art: "homeoffice" as const, date: "2026-09-14", amount: -7200 as never, details: { tage: 12 }, reversesId: "ho-1" };
+    expect(pauschalen.tagespauschaleAusschlussAus([az, sept1, sept1Storno])).toEqual({
+      betrag: 0,
+      monate: [],
+      ganzjaehrig: false,
+    });
+  });
+
   it("verliert bei einer stornierten Tagespauschale nur die verbliebene (#2391)", () => {
     const az = { id: "az-1", art: "arbeitszimmer" as const, date: "2026-12-31", amount: 126000 as never, details: { jahr: 2026, monate: alleMonate } };
     const sept1 = { id: "ho-1", art: "homeoffice" as const, date: "2026-09-14", amount: 7200 as never, details: { tage: 12 } };
-    const sept1Storno = { id: "ho-2", art: "homeoffice" as const, date: "2026-09-15", amount: -7200 as never, details: { tage: 12 }, reversesId: "ho-1" };
+    // `reversePauschale` schreibt das Datum der Ausgangszeile, nicht das des Stornotags (pauschalen.ts:280)
+    const sept1Storno = { id: "ho-2", art: "homeoffice" as const, date: "2026-09-14", amount: -7200 as never, details: { tage: 12 }, reversesId: "ho-1" };
     const sept2 = { id: "ho-3", art: "homeoffice" as const, date: "2026-09-20", amount: 6000 as never, details: { tage: 10 } };
     expect(pauschalen.tagespauschaleAusschlussAus([az, sept1, sept1Storno, sept2])).toEqual({
       betrag: 6000,

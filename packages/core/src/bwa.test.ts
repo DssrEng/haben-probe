@@ -290,6 +290,14 @@ describe("Konto, in dessen Kontenblatt die BWA eine Buchung zeigt (#1635)", () =
       expect(kontenblattKonto(kr, [haben(a.bank, 1_234_00), soll(a.ustVorauszahlung, 1_234_00)])).toBe(a.ustVorauszahlung);
     });
 
+    it(`Arbeitszimmer-Pauschale: das Aufwandskonto statt des Gegenkontos (#2391, ${kr})`, () => {
+      // Seit #2391 hat das Arbeitszimmer ein eigenes Konto mit Wirkung in der EÜR. Ohne die Ausnahme fände der
+      // Rückfall unten nur noch das Gegenkonto der Privateinlage, und die Pauschale stünde im falschen Kontenblatt.
+      const az = EXPENSE_CATEGORIES.arbeitszimmer[kr];
+      expect(kontenblattKonto(kr, [haben(a.privateinlagen, 1_260_00), soll(az, 1_260_00)], "pauschaleArbeitszimmer")).toBe(az);
+      expect(kontenblattKonto(kr, [haben(a.privateinlagen, 1_260_00), soll(az, 1_260_00)])).toBe(a.privateinlagen);
+    });
+
     it(`sonst das Konto ohne Wirkung in der EÜR, etwa die Bank: Hinter einer Kategorie kann ein eigenes Konto stehen (${kr})`, () => {
       const gebuehren = EXPENSE_CATEGORIES.geldverkehr[kr];
       expect(kontenblattKonto(kr, [soll(gebuehren, 9_90), haben(a.bank, 9_90)])).toBe(a.bank);
