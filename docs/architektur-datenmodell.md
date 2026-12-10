@@ -31,7 +31,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | Tabelle | Zweck | Schutz |
 | --- | --- | --- |
 | `year_closings` | Abgeschlossene Geschäftsjahre (GmbH, UG) mit Zahl und Prüfwert der Buchungen | Nur anhängen; Buchungen mit Datum in einem abgeschlossenen Jahr abgelehnt; Audit |
-| `company` | Firmendaten mit Gläubiger-ID für Lastschriften, Rechtsform, Versteuerungsart, Kontenrahmen, Zahlungsziel, Rechnungsformat, Vorgabe ohne Vorsteuerabzug, Zeichen in der Navigation, abweichende Postanschrift für die Belege, eigener Satz unter der Summe | Kontenrahmen, Versteuerung und Einschalten von § 19 gesperrt, sobald im laufenden Jahr gebucht ist |
+| `company` | Firmendaten mit Gläubiger-ID für Lastschriften, Rechtsform, Versteuerungsart, Kontenrahmen, Zahlungsziel, Rechnungsformat, Vorgabe ohne Vorsteuerabzug, Zeichen in der Navigation, abweichende Postanschrift für die Belege, eigener Satz unter der Summe, Schalter für Sphären | Kontenrahmen, Versteuerung und Einschalten von § 19 gesperrt, sobald im laufenden Jahr gebucht ist |
 | `einrichtung` | [Fragen zur Einrichtung](einrichtung.md#fragen-zur-einrichtung): ausgeblendete Bereiche, wann die Fragen zuletzt durchgegangen sind und ob Rechtsform oder Kleinunternehmer mit „weiß ich nicht“ offen sind | Audit, kein `TRUNCATE` |
 | `elster_certificates` | ELSTER-Zertifikatsdatei, verschlüsselt | Audit ohne Chiffrat und PIN |
 | `contacts` | Kunden und Lieferanten, mit Herkunft aus Lexoffice | nicht löschbar, versioniert, Audit |
@@ -93,7 +93,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `journal_entries` | Buchungen mit Herkunft (Rechnung, Beleg, Zuordnung, Lohnabrechnung …), Verweis auf die stornierte Buchung und bei einer GbR die Beteiligtennummer einer Einlage oder Entnahme | geschrieben nur von `ledger.post`; gesperrt ab Entstehung, Soll = Haben beim Sperren (festgeschrieben wird erst nach den Zeilen), beim Commit festgeschrieben, Kontenrahmen = Firmendaten, Audit |
 | `journal_lines` | Buchungszeilen mit Konto, Soll, Haben, Steuerschlüssel, Kostenstellen und `euer_gruppierung` (hält durch Kostenstellen geteilte Zeilen für die EÜR-Rundung zusammen) | gesperrt mit der Buchung |
 | `own_accounts` | Eigene Sachkonten | Nummer, Kontenrahmen und Elternkategorie fest, Audit, Sperre gegen `TRUNCATE` |
-| `cost_centers` | Eigene Kostenstellen: Dimension, Kennung (DATEV-Format, 1 bis 36 Zeichen, eindeutig je Dimension), Name und `archived_at` | Kennung und Dimension fest, kein Löschen, Audit, Sperre gegen `TRUNCATE` |
+| `cost_centers` | Eigene Kostenstellen: Dimension, Kennung (DATEV-Format, 1 bis 36 Zeichen, eindeutig je Dimension), Name, `sphaere` (nur KOST1, mit der Kennung der Sphäre) und `archived_at` | Kennung, Dimension und Sphäre fest, kein Löschen, Audit, Sperre gegen `TRUNCATE` |
 | `cash_entries` | Kassenbuch: jede Bewegung der Barkasse mit lückenloser Nummer, Beleg oder Art, Buchung | nur anhängen, Bareinnahme nur auf eine festgeschriebene Rechnung, Audit |
 | `bank_imports` | Auszugsdateien und Bankabrufe mit SHA-256, Zeitraum, Salden und gegebenenfalls eigener CSV-Zuordnung | nur anhängen, Audit |
 | `amazon_sp_connections` | Zugang zur Selling Partner API von Amazon, genau eine Zeile | Audit ohne `ciphertext`, TRUNCATE gesperrt |

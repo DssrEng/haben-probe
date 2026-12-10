@@ -81,8 +81,8 @@ async function guvZeilen(von: string, bis: string, q: Db | Tx): Promise<GuvZeile
         kontenrahmen: e.kontenrahmen,
         konto: l.account,
         code: l.kost1,
-        soll: sql<number>`sum(${l.debit})`.mapWith(Number),
-        haben: sql<number>`sum(${l.credit})`.mapWith(Number),
+        soll: sql<number>`sum(${l.debit})::bigint`.mapWith(Number),
+        haben: sql<number>`sum(${l.credit})::bigint`.mapWith(Number),
       })
       .from(l)
       .innerJoin(e, eq(e.id, l.entryId))
@@ -112,7 +112,17 @@ async function gruppenBuchungen(von: string, bis: string, passende: GuvZeile[], 
   if (konten.length === 0) return { buchungen: [], weitere: false };
   const arten = new Map(passende.map((z) => [`${z.kontenrahmen}:${z.konto}`, z.art]));
   const zeilen = await q
-    .select({ id: l.id, buchungId: e.id, datum: e.date, text: e.description, kontenrahmen: e.kontenrahmen, konto: l.account, kost1: l.kost1, soll: l.debit, haben: l.credit })
+    .select({
+      id: l.id,
+      buchungId: e.id,
+      datum: e.date,
+      text: e.description,
+      kontenrahmen: e.kontenrahmen,
+      konto: l.account,
+      kost1: l.kost1,
+      soll: l.debit,
+      haben: l.credit,
+    })
     .from(l)
     .innerJoin(e, eq(e.id, l.entryId))
     .where(and(zeitraumFilter(von, bis), kennung, or(...konten)))
@@ -140,7 +150,11 @@ export async function sphaerenBericht({ von, bis, gruppe, seite }: SphaerenZeitr
     mitZeilen.add(g);
   }
   // Kennungen ohne Sphäre zeigt der Bericht nur, wenn sie gebucht sind: Bei einer Körperschaft mit Sphären sind sie die Ausnahme
-  const gruppen = SPHAEREN_GRUPPEN.filter((g) => g !== "ohneSphaere" || mitZeilen.has(g)).map((g) => ({ gruppe: g, name: GRUPPEN_NAMEN[g], ...summen.get(g)! }));
+  const gruppen = SPHAEREN_GRUPPEN.filter((g) => g !== "ohneSphaere" || mitZeilen.has(g)).map((g) => ({
+    gruppe: g,
+    name: GRUPPEN_NAMEN[g],
+    ...summen.get(g)!,
+  }));
   if (gruppe === undefined) return { gruppen, gesamt, buchungen: [], weitere: false };
   const passende = zeilen.filter((z) => sphaerenGruppe(z.code, sphaereJeKennung) === gruppe);
   return { gruppen, gesamt, ...(await gruppenBuchungen(von, bis, passende, seite, q)) };

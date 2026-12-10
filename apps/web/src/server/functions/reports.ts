@@ -3,14 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { loadCompany, versteuerungForYear } from "../modules/stammdaten/index.ts";
 import { readMiddleware } from "../middleware.ts";
-import {
-  euerForYear,
-  gesamtumsatzForYear,
-  kostenstellenBericht,
-  openPositions,
-  reportYears,
-  sphaerenBericht,
-} from "../modules/auswertungen/index.ts";
+import { euerForYear, gesamtumsatzForYear, kostenstellenBericht, openPositions, reportYears, sphaerenBericht } from "../modules/auswertungen/index.ts";
 import { today } from "../today.ts";
 import { yearSchema } from "./schemas.ts";
 

@@ -95,8 +95,8 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen (PostgreSQL, #313)", () => {
       const sport = await createCostCenter(actor, { dimension: "kost1", code: "31", name: "Sportbetrieb", sphaere: "zweckbetrieb" });
       const sammel = await createCostCenter(actor, { dimension: "kost1", code: "9", name: "Sammelposten" });
       expect(await listCostCenters()).toEqual([
-      { id: sport, dimension: "kost1", code: "31", name: "Sportbetrieb", sphaere: "zweckbetrieb", archivedAt: null },
-      { id: sammel, dimension: "kost1", code: "9", name: "Sammelposten", sphaere: null, archivedAt: null },
+        { id: sport, dimension: "kost1", code: "31", name: "Sportbetrieb", sphaere: "zweckbetrieb", archivedAt: null },
+        { id: sammel, dimension: "kost1", code: "9", name: "Sammelposten", sphaere: null, archivedAt: null },
       ]);
     });
 
@@ -110,7 +110,10 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen (PostgreSQL, #313)", () => {
       await expect(sql`update cost_centers set sphaere = 'zweckbetrieb' where id = ${id}`).rejects.toThrow(/Sphäre/);
       await expect(sql`update cost_centers set sphaere = null where id = ${id}`).rejects.toThrow(/Sphäre/);
       await expect(sql`update cost_centers set sphaere = 'wirtschaftlich' where id = ${ohne}`).rejects.toThrow(/Sphäre/);
-      expect((await sql`select sphaere, archived_at is not null as archiviert from cost_centers where id = ${id}`)[0]).toEqual({ sphaere: "wirtschaftlich", archiviert: true });
+      expect((await sql`select sphaere, archived_at is not null as archiviert from cost_centers where id = ${id}`)[0]).toEqual({
+        sphaere: "wirtschaftlich",
+        archiviert: true,
+      });
     });
 
     it("lehnt unpassende Sphären auch beim unmittelbaren Einfügen ab", async () => {

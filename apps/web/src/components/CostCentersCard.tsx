@@ -18,7 +18,15 @@ const nameError = (name: string) => (!name.trim() ? "Gib einen Namen ein." : nul
  * Kostenstellen für KOST1 und KOST2. Eine GmbH oder UG kann Sphären einschalten (#497); dann trägt eine neue
  * KOST1-Kostenstelle auf Wunsch ihre Sphäre, fest wie Kennung und Feld.
  */
-export function CostCentersCard({ costCenters, gesellschaft = false, sphaeren = false }: { costCenters: CostCenter[]; gesellschaft?: boolean; sphaeren?: boolean }) {
+export function CostCentersCard({
+  costCenters,
+  gesellschaft = false,
+  sphaeren = false,
+}: {
+  costCenters: CostCenter[];
+  gesellschaft?: boolean;
+  sphaeren?: boolean;
+}) {
   const { busy, notice, run } = useAction();
   return (
     <section className="card stack" aria-labelledby="cost-centers-heading">
