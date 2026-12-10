@@ -373,13 +373,15 @@ Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatant
 
 ### Nach Fläche
 
-Darfst du ein häusliches Arbeitszimmer absetzen ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)), teilt sich die Miete der Wohnung nach der Fläche. Für die Tagespauschale (Nr. 6c) brauchst du das nicht. Bei der Kategorie **Miete für Geschäftsräume** steht dafür im Menü **⋯** der Punkt **Privatanteil nach Fläche**. Statt des Satzes trägst du zwei Flächen in qm ein, etwa 14,77 qm betrieblich von 80,42 qm. Darunter steht die Rechnung:
+Nutzt du einen Raum deiner Wohnung betrieblich, etwa als Lager oder Werkstatt, teilt sich die Miete der Wohnung nach der Fläche. Bei der Kategorie **Miete für Geschäftsräume** steht dafür im Menü **⋯** der Punkt **Privatanteil nach Fläche**. Statt des Satzes trägst du zwei Flächen in qm ein, etwa 14,77 qm betrieblich von 80,42 qm. Darunter steht die Rechnung:
 
 ```
 = 18,3661 % betrieblich, aufgerundet auf 18,37 %, privat 81,63 %
 ```
 
 Der betriebliche Anteil wird auf zwei Nachkommastellen aufgerundet, privat ist der Rest. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Die Entnahme rechnet Haben daraus wie bei einem Satz und zeigt sie nur an. Gespeichert werden beide Flächen, wieder geöffnet steht die Zeile mit ihnen da. **Position hinzufügen** übernimmt die Flächen der vorigen Position. Das Kreuz entfernt die Zeile.
+
+Ein häusliches Arbeitszimmer ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)) gehört in der Anlage EÜR nicht zur Miete, sondern „ausschließlich“ in die eigene Zeile des Arbeitszimmers ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), Zeilen 39 bis 42). Diese Zeile kennt Haben nicht ([Anlage EÜR](jahreserklaerung.md#anlage-eür)): Gebucht als Miete für Geschäftsräume stünde der betriebliche Teil in der Zeile der Miete. Für die Tagespauschale (Nr. 6c) brauchst du keine Fläche.
 
 ## Buchen
 

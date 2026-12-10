@@ -26,4 +26,5 @@ description: >-
 - Bestehende Entnahmen haben keine Fläche und öffnen wie bisher. Die Spalte ist ohne Standardwert, alte Siegel bleiben gültig.
 - Duplizieren und erneut Erfassen nach einem Storno übernehmen die Flächen.
 - REST-API, `belege.csv` und der Feldvertrag der Belegvorlagen geben die Fläche nicht aus.
+- Ein häusliches Arbeitszimmer gehört in der Anlage EÜR „ausschließlich“ in seine eigene Zeile (Anleitung zur Anlage EÜR 2025, Zeilen 39 bis 42), die Haben nicht kennt; gebucht als `miete` steht es in der Zeile der Miete ([Belege: Nach Fläche](../belege.md#nach-fläche)).
 - Dauerbelege tragen keine Fläche; das folgt mit ihrem Formular (#1975).
