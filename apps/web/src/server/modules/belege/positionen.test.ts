@@ -336,8 +336,13 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
     ]);
   }, 60_000);
 
-  it.each(["brutto", "netto"] as const)("Fremdwährung: erneute Eingabe des angezeigten Privatanteils in %s bucht denselben Betrag (#2782)", async (basis) => {
-    await reset("SKR03", "soll");
+  // Beide Eingabearten, Kontenrahmen und Versteuerungsarten je einmal (docs/mitwirken.md)
+  const varianten = [
+    ["brutto", "SKR03", "soll"],
+    ["netto", "SKR04", "ist"],
+  ] as const;
+  it.each(varianten)("Fremdwährung: angezeigter Privatanteil %s erneut eingegeben bucht gleich (%s, %s, #2782)", async (basis, kontenrahmen, versteuerung) => {
+    await reset(kontenrahmen, versteuerung);
     await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1" }], "bmf");
     const { positionenAusDetail } = await import("../../../routes/_app/belege/-beleg-laden.ts");
     const { aenderePositionen, positionenFuerSpeichern } = await import("../../../routes/_app/belege/-beleg-positionen.ts");
@@ -376,7 +381,7 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
     expect.soft(await positionen(id)).toEqual(vorher);
     expect((await documents.getDocument(id))!.document.statedGross).toBe(1006);
     await documents.bookDocument(actor, id);
-    expect.soft((await salden(id))[KONTEN.SKR03.entnahme]).toBe(755);
+    expect.soft((await salden(id))[KONTEN[kontenrahmen].entnahme]).toBe(755);
   });
 
   it("in Fremdwährung zählt eine mitgeschickte Steuer der Entnahme nicht, ihre Steuer folgt dem Euro-Netto", async () => {
