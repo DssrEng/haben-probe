@@ -12,8 +12,8 @@ import { isUniqueViolation, reportInternalError, UserError, userMessage } from "
  * - Je Abgabe (`schluessel`) läuft höchstens ein Auftrag: Ein zweiter Klick bekommt den laufenden, statt einen zweiten
  *   zu starten (eindeutiger Index auf laufende Aufträge).
  * - Wer einen Auftrag ausführt, hält dafür eine Advisory-Sperre in einer offenen Transaktion, gesetzt vor dem Anlegen und
- *   gelöst erst nach dem Abschließen. Endet der Prozess, gibt PostgreSQL sie frei. Ein laufender Auftrag ohne gehaltene
- *   Sperre ist also verwaist, auch wenn mehrere Container dieselbe Datenbank nutzen (#766).
+ *   gelöst erst nach dem Abschließen. Bei Verbindungsverlust kann die Arbeit trotzdem weiterlaufen: Die lokalen
+ *   Aufträge bleiben deshalb bis zum Ende der Arbeit registriert, unabhängig von der Sperrverbindung.
  * - Verwaist wird ein Prüfen, Testen oder Abrufen zum Fehler (erneut versuchen schadet nicht), eine Echtübermittlung
  *   „unklar“: ERiC kann sie schon an ELSTER übergeben haben, die Antwort ist verloren. Automatisch wiederholt wird sie
  *   nie. Der nächste Sendeversuch derselben Abgabe weist einmal darauf hin, erst ein weiterer sendet.
@@ -36,7 +36,7 @@ const sperre = (id: string) => `haben.elster-auftrag.${id}`;
 
 // Pool: 10 Verbindungen. Auftrag und Sendesperre halten je eine; Arbeit und Statusabfragen brauchen weitere.
 // Mehr Arbeit wird sofort abgelehnt, statt die HTTP-Anfrage auf eine freie Verbindung warten zu lassen.
-let aktiveAuftraege = 0;
+const aktiveAuftraege = new Set<string>();
 const MAX_AUFTRAEGE = 2;
 
 export const UNKLAR =
@@ -55,31 +55,36 @@ export async function starteAuftrag<R>(options: { schluessel: string; vorgang: V
   if (vorgang === "send") await unklareMelden(schluessel);
   const vorhanden = await laufender(schluessel, vorgang);
   if (vorhanden) return { auftrag: vorhanden };
-  if (aktiveAuftraege >= MAX_AUFTRAEGE) throw new UserError("Es laufen bereits mehrere ELSTER-Vorgänge. Bitte warte ein Ergebnis ab und versuche es erneut.");
-  aktiveAuftraege++;
+  if (aktiveAuftraege.size >= MAX_AUFTRAEGE)
+    throw new UserError("Es laufen bereits mehrere ELSTER-Vorgänge. Bitte warte ein Ergebnis ab und versuche es erneut.");
 
   const id = randomUUID();
+  aktiveAuftraege.add(id);
   let gestartet = false;
   let angelegtMelden = (_fehler?: unknown) => {};
   const angelegt = new Promise<void>((resolve, reject) => {
     angelegtMelden = (fehler) => (fehler === undefined ? resolve() : reject(fehler));
   });
-  const lauf = db
-    .transaction(async (tx) => {
-      // Die Sperre steht, bevor jemand die Zeile sieht: Eine sichtbare laufende Zeile ohne Sperre ist damit verwaist
+  const lauf = db.transaction(async (tx) => {
+    try {
+      // Die Sperre steht, bevor jemand die Zeile sieht; lokal hält zusätzlich das Register die laufende Arbeit fest.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${sperre(id)}))`);
       await withActor(actor, (w) => w.insert(schema.elsterJobs).values({ id, key: schluessel, operation: vorgang }));
       gestartet = true;
       angelegtMelden();
       // Ein Fehler der Arbeit endet im Auftrag, nicht in der Transaktion: Sie hält nur die Sperre
       await abschliessen(id, actor, await ausfuehren(options.arbeit));
-    })
-    .finally(() => aktiveAuftraege--);
+    } finally {
+      aktiveAuftraege.delete(id);
+    }
+  });
   lauf.catch((error: unknown) => {
-    // Vor dem Anlegen bekommt die Anfrage den Fehler. Danach scheiterte das Abschließen (Datenbank weg): Der Auftrag gilt
-    // mit dem Ende der Sperre als verwaist, im Log steht warum
+    // Die Transaktion kann vor der Arbeit enden (Verbindung weg). Erst das Ende der Arbeit räumt das Register auf.
     if (gestartet) reportInternalError("ELSTER-Auftrag", error);
-    else angelegtMelden(error);
+    else {
+      aktiveAuftraege.delete(id);
+      angelegtMelden(error);
+    }
   });
 
   try {
@@ -155,8 +160,10 @@ export async function verwaisteAbschliessen(schluessel?: string, id?: string): P
     );
   let verwaist = 0;
   for (const auftrag of laufende) {
+    // Eine verlorene Datenbankverbindung beendet weder die App noch den ERiC-Worker.
+    if (aktiveAuftraege.has(auftrag.id)) continue;
     const geschlossen = await withActor(SYSTEM, async (tx) => {
-      // Frei heißt: Kein Prozess führt ihn mehr aus. Wer ihn fertig ausgeführt hat, hat den Status schon gesetzt (where).
+      // Lokale Arbeit ist ausgeschlossen; die Sperre schützt noch laufende Verbindungen. Der Status wird erneut geprüft.
       const [{ frei } = { frei: false }] = await tx.execute<{ frei: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${sperre(auftrag.id)})) as frei`);
       if (!frei) return 0;
       const abschluss = auftrag.vorgang === "send" ? { status: "unknown" as const, message: UNKLAR } : { status: "error" as const, message: ABGEBROCHEN };
