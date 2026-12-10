@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
-const migration = readFileSync(new URL("../../../drizzle/0456_dauerbelege_ohne_prozent.sql", import.meta.url), "utf8").split("--> statement-breakpoint");
+const migration = readFileSync(new URL("../../../drizzle/0458_dauerbelege_ohne_prozent.sql", import.meta.url), "utf8").split("--> statement-breakpoint");
 
 describe.skipIf(!testDatabaseUrl)("Dauerbelege: Update nach der Umstellung auf Positionen (#2311, Postgres)", () => {
   let sql: postgres.Sql;
