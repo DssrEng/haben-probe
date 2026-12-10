@@ -2588,9 +2588,9 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   await kategorie.click();
   // Alle Kategorien eines Belegs, in Gruppen geordnet; jeder Eintrag nennt seine Gruppe. Miete und Leasing von Geräten
   // stehen neben der Miete für Geschäftsräume (#2363). Dazu im Einzelunternehmen „Privatentnahme“ für eine ganz private
-  // Position, als letzte Gruppe
+  // Position, als letzte Gruppe. Nicht abziehbare Geschenke stehen neben den abziehbaren (#2474)
   const liste = kategorie.locator("xpath=..").getByRole("option");
-  await expect(liste).toHaveCount(38);
+  await expect(liste).toHaveCount(39);
   await expect(liste.last()).toContainText(/^Privatentnahme \([0-9]{4}\)Privat$/);
   await expect(liste.filter({ hasText: "Fahrzeug" })).toHaveCount(6);
   await expect(liste.filter({ hasText: "Räume und Ausstattung" })).toHaveText([
@@ -2599,6 +2599,7 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
     /Leasing für Geräte/,
     /Reparatur/,
   ]);
+  await expect(liste.filter({ hasText: "Geschenke an Geschäftspartner" })).toHaveText([/bis 50 €.*Werbung und Bewirtung/, /über 50 €.*Werbung und Bewirtung/]);
   await expect(liste.first()).toContainText("Büro und IT");
   await expect(page.getByText("Z. B. Hosting oder Software unter „Büro und IT“")).toBeVisible();
   await kategorie.press("Escape");
