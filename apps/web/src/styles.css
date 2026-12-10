@@ -225,7 +225,9 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 /* Alle drei Optionen gleich hoch, auch die mit Hinweis darunter */
 .nav-mark-choice .checkbox-hinted > .checkbox { align-items: center; min-height: 44px; }
 .nav-mark-preview { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--nav); color: #fff; font-weight: 600; font-size: 18px; }
-.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; }
+/* Rechts 4px weniger Innenabstand als links: Das halbfette „Auftragsbestätigungen“ des aktiven Punkts braucht mit dem
+   18px-Symbol 146px, links wie rechts 12px ließen genau 146px; so wird es nicht getrennt */
+.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px 0 12px; border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; }
 .nav-link:hover { color: #fff; }
 .nav-link[data-status="active"] { background: var(--nav-active); color: #fff; font-weight: 500; }
 .nav-link[aria-disabled="true"] { opacity: 0.5; cursor: default; }
@@ -373,10 +375,13 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 
 /* Unter der Marke rollt nur .nav-body, so bleibt der Firmenname stehen. Der Rand reicht bis an die Kanten der
    Navigation, damit die Leiste außen sitzt und der Fokusring nicht abgeschnitten wird. Als Gegenstück zur Handy-Regel
-   formuliert, damit bei Zoom auch Breiten zwischen 860 und 861 Pixel eine Regel haben */
+   formuliert, damit bei Zoom auch Breiten zwischen 860 und 861 Pixel eine Regel haben. Die Leiste steht im rechten
+   Rand statt neben ihm: Ihr Platz ist immer frei (scrollbar-gutter) und geht vom Innenabstand ab (--leiste-schmal aus
+   LEISTEN_SCRIPT in lib/nav-rail.ts). So bleiben die Menüpunkte gleich breit, ob die Navigation rollt oder nicht, und
+   lange Namen wie „Auftragsbestätigungen“ werden nicht getrennt. Eingeklappt sind die Symbole schmal genug */
 @media not all and (max-width: 860px) {
-  .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 16px 24px; }
-  [data-nav="collapsed"] .nav-body { align-self: stretch; width: auto; align-items: center; margin: -4px -12px -20px; padding: 4px 12px 20px; }
+  .nav-body { min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; margin: -4px -16px -24px; padding: 4px max(0px, 16px - var(--leiste-schmal, 0px)) 24px 16px; }
+  [data-nav="collapsed"] .nav-body { align-self: stretch; width: auto; align-items: center; scrollbar-gutter: auto; margin: -4px -12px -20px; padding: 4px 12px 20px; }
 }
 /* Der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11); die Breite kommt aus der Regel am Anfang von styles.css.
    color-scheme hilft Browsern ohne scrollbar-color, im Kontrastmodus gilt die Systemleiste */
