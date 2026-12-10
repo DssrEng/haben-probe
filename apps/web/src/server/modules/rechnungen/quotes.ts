@@ -57,6 +57,7 @@ import { removeFiles, unusedFiles } from "./attachment-store.ts";
 import { attachStoredToQuote, copyQuoteAttachments, quoteAttachmentFiles } from "./quote-attachments.ts";
 import { listQuoteDefaultAttachments } from "./quote-default-attachments.ts";
 import { quoteChoices, storeQuoteChoices } from "./quote-choices.ts";
+import { confirmationInvoiceOfQuote } from "./quote-billing.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema, referencesFromQuote } from "./order-references.ts";
 import { deliveryAddressColumn, deliveryAddressField, documentDeliveryAddress } from "./delivery-address.ts";
 import { defaultSkonto } from "./skonto.ts";
@@ -637,7 +638,7 @@ export async function quoteToInvoice(
 ): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     const locked = await lockQuote(tx, id);
-    const problem = quoteInvoiceProblem(locked);
+    const problem = quoteInvoiceProblem(locked) ?? (await confirmationInvoiceOfQuote(tx, id));
     if (problem) throw new QuoteError(problem);
     // Wie die Oberfläche: Nach festgeschriebenen Abschlägen rechnet nur die Schlussrechnung ab, sonst doppelt (#2432)
     if (variant === null && finalAbschlaege(await quoteBilling(id, null, tx)).length > 0) {

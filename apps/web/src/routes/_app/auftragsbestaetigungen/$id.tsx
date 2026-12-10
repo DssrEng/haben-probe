@@ -1,11 +1,12 @@
 import { formatEuro } from "@haben/core";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ConfirmationInvoicesCard } from "../../../components/ConfirmationInvoicesCard.tsx";
 import { DeliveryNotesCard } from "../../../components/DeliveryNotesCard.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { getOrderConfirmationDetail } from "../../../server/functions/order-confirmations.ts";
 
-/** Festgeschriebene Auftragsbestätigung mit ihren Lieferscheinen (#2479) */
+/** Festgeschriebene Auftragsbestätigung mit ihren Lieferscheinen (#2479) und Rechnungen (#2828) */
 export const Route = createFileRoute("/_app/auftragsbestaetigungen/$id")({
   loader: ({ params }) => getOrderConfirmationDetail({ data: params.id }),
   head: ({ loaderData }) => ({ meta: [{ title: `Auftragsbestätigung ${loaderData?.confirmation.number ?? ""} · Haben` }] }),
@@ -13,7 +14,7 @@ export const Route = createFileRoute("/_app/auftragsbestaetigungen/$id")({
 });
 
 function OrderConfirmationPage() {
-  const { confirmation, deliveryNotes } = Route.useLoaderData();
+  const { confirmation, deliveryNotes, lines, invoices } = Route.useLoaderData();
   const schreiben = useBereichAktiv("rechnungserstellung");
   return (
     <>
@@ -53,6 +54,7 @@ function OrderConfirmationPage() {
           </dl>
         </section>
         <DeliveryNotesCard notes={deliveryNotes} confirmationId={confirmation.id} canCreate={schreiben} />
+        <ConfirmationInvoicesCard confirmationId={confirmation.id} lines={lines} invoices={invoices} canCreate={schreiben} />
       </div>
     </>
   );
