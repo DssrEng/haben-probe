@@ -17,6 +17,7 @@ import {
   usesUsefulLife,
   ustIdAufbauProblem,
   ustIdProblem,
+  saetzeOhneVorsteuerabzug,
   vorsteuerabzugProblem,
   type AssetKind,
   type AssetMethod,
@@ -138,7 +139,7 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
 
 /**
  * Hinweise „Vor dem Buchen“ für die Belegseite: wie bookingIssueList, der Vorsteuerabzug zum eigenen Satz aber nach der Firma
- * wie beim Buchen (abziehbarerAnteil). Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung, also zeigt die Seite keine
+ * wie beim Buchen (abziehbarerAnteil, wirksameVorsteuer: ein Satz mit nicht abziehbaren Geschenken nie). Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung, also zeigt die Seite keine
  */
 export function pageBookingIssues(
   doc: Document,
@@ -148,7 +149,10 @@ export function pageBookingIssues(
   company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> & { tageskurs?: boolean },
 ): BookingIssue[] {
   const customAmount = amounts.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, todayDate), Boolean(doc.reverseCharge)));
-  const deductible = customAmount ? abziehbarerAnteil(company, customAmount.vorsteuerAnteil ?? abziehbarerAnteil(company, doc.vorsteuerAnteil)) > 0 : false;
+  const deductible =
+    customAmount && !saetzeOhneVorsteuerabzug(positionen).has(customAmount.taxRate)
+      ? abziehbarerAnteil(company, customAmount.vorsteuerAnteil ?? abziehbarerAnteil(company, doc.vorsteuerAnteil)) > 0
+      : false;
   return bookingIssueList(doc, amounts, todayDate, positionen, company.rechtsform, undefined, deductible, company.tageskurs);
 }
 

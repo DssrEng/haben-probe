@@ -1,18 +1,18 @@
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
-import { addDays, openingDocumentPosting, openingInvoicePosting, type ExpenseCategory, type TakeoverCutoff, type TaxTreatment } from "@haben/core";
+import { addDays, openingDocumentPosting, openingInvoicePosting, type TakeoverCutoff, type TaxTreatment } from "@haben/core";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { loadSevdeskAccountCategories, sevdeskExpenseCategory, sevdeskPositionAccountsOf } from "./sevdesk-kategorie.ts";
 import { openBooks, post, stapelOpeningCovering } from "../buchhaltung/index.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { createTakenOverInvoice, invoicePostingMode, rebuildInvoiceLines } from "../rechnungen/index.ts";
-import type { LegacyCategoryRow } from "../../db/schema.ts";
 import { loadFile } from "../../storage.ts";
 import { schreibePositionenAusBeleg } from "../belege/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
 import { effectiveAmount, effectiveContactName, effectiveTaxes } from "../auswertungen/index.ts";
 import { referencedInvoice } from "./legacy-gutschrift-bezug.ts";
 import { sourceLabel } from "./legacy-open-gruende.ts";
+import { categoryFor } from "./legacy-kategorie.ts";
 import type { OpenLegacyItem } from "./legacy-open.ts";
 
 /*
@@ -21,38 +21,6 @@ import type { OpenLegacyItem } from "./legacy-open.ts";
  */
 
 type LegacyVoucher = typeof schema.lexofficeVouchers.$inferSelect;
-
-/** Kategorie aus Lexoffice grob auf die Ausgabenkategorie von Haben abbilden; sie zählt nur für die EÜR-Aufteilung */
-const CATEGORY_HINTS: [RegExp, ExpenseCategory][] = [
-  [/bewirtung/i, "bewirtung"],
-  // Nur abziehbare Geschenke; „Geschenke über 50 €“ bzw. „nicht abzugsfähig“ sind nicht abziehbar (#2474)
-  [/^(?!.*(über|nicht abz)).*geschenk/i, "geschenke"],
-  [/geschenk/i, "geschenkeNichtAbziehbar"],
-  [/software|lizenz/i, "software"],
-  [/hosting|server|cloud|edv|it-/i, "edv"],
-  [/hardware|gwg|geringwertig/i, "hardware"],
-  [/telefon|mobilfunk/i, "telefon"],
-  [/internet/i, "internet"],
-  [/büro|buero/i, "buero"],
-  [/literatur|zeitschrift|bücher/i, "literatur"],
-  [/fortbildung|seminar|weiterbildung/i, "fortbildung"],
-  [/übernachtung|hotel/i, "uebernachtung"],
-  [/reise|fahrt|bahn|taxi/i, "fahrtkosten"],
-  [/porto|versand/i, "porto"],
-  [/werbung|marketing/i, "werbung"],
-  [/buchführung|buchhaltung|steuerberat/i, "buchfuehrung"],
-  [/beratung|rechts/i, "beratung"],
-  [/wareneingang|wareneinkauf|handelsware|\bwaren\b/i, "wareneinkauf"],
-  [/fremdleistung|subunternehm/i, "fremdleistung"],
-  [/kontoführung|gebühr|nebenkosten des geldverkehrs/i, "geldverkehr"],
-  [/versicherung/i, "versicherung"],
-  [/beitr/i, "beitraege"],
-];
-
-function categoryFor(categories: LegacyCategoryRow[]): ExpenseCategory {
-  const names = categories.map((c) => c.name).join(" ");
-  return CATEGORY_HINTS.find(([pattern]) => pattern.test(names))?.[1] ?? "sonstiges";
-}
 
 export async function takeOver(actor: string, item: OpenLegacyItem, cutoff: TakeoverCutoff): Promise<{ kind: "invoice" | "document"; id: string }> {
   const [voucher] = await db

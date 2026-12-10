@@ -2,7 +2,7 @@ import type { EuerPayment } from "./euer.ts";
 import { allocateSplitTax, type AllocatedSplitLine } from "./document-split.ts";
 import { belegPrivat, betrieblicherAnteil, betrieblichNetto, betrieblichSteuer, privaterAnteil } from "./beleg-anteile.ts";
 import { distribute } from "./rabatt.ts";
-import { KEIN_VORSTEUERABZUG, PRIVATENTNAHME } from "./kontenplan.ts";
+import { PRIVATENTNAHME } from "./kontenplan.ts";
 import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
 import { euerAusZeilen, leereEuerAusJournal, zahlungsAnteil, type EuerAusJournal, type EuerHerkunft, type EuerJournalZeile } from "./journal-euer.ts";
 import { inputTaxCode, paidTaxShares, type ExpenseCategory, type Kontenrahmen, type TaxShare } from "./posting.ts";
@@ -164,7 +164,7 @@ function documentTarget(p: DocumentPayment, paid: Cents): DocumentEuerEffect {
     const ausgabe = base + tax - deductible;
     // Geschenke über der Freigrenze mindern den Gewinn nicht (§ 4 Abs. 5 Satz 1 Nr. 1 EStG); ihr Satz trägt keine
     // Vorsteuer (wirksameVorsteuer beim Buchen), die Ausgabe ist also brutto
-    if (KEIN_VORSTEUERABZUG.has(category)) {
+    if (category === "geschenkeNichtAbziehbar") {
       geschenkeNichtAbziehbar += ausgabe;
       continue;
     }

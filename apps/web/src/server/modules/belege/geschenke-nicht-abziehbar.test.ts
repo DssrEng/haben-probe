@@ -30,6 +30,9 @@ describe.skipIf(!testDatabaseUrl)("Nicht abziehbare Geschenke (Postgres, #2474)"
   let bank: typeof import("../bank/index.ts");
   let duplizieren: typeof import("./duplizieren.ts");
   let cancellation: typeof import("./cancellation.ts");
+  let kst: typeof import("../koerperschaft/koerperschaft.ts");
+  let ebilanz: typeof import("../jahreserklaerung/ebilanz.ts");
+  let stammdaten: typeof import("../stammdaten/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let fileSeq = 0;
@@ -44,22 +47,25 @@ describe.skipIf(!testDatabaseUrl)("Nicht abziehbare Geschenke (Postgres, #2474)"
     bank = await import("../bank/index.ts");
     duplizieren = await import("./duplizieren.ts");
     cancellation = await import("./cancellation.ts");
+    kst = await import("../koerperschaft/koerperschaft.ts");
+    ebilanz = await import("../jahreserklaerung/ebilanz.ts");
+    stammdaten = await import("../stammdaten/index.ts");
   }, 30_000);
 
   afterAll(async () => {
     await sql?.end();
   });
 
-  async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
+  async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", rechtsform = "einzelunternehmen") {
     await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts, cash_entries,
-      asset_depreciations, assets, journal_lines, journal_entries, document_splits, document_amounts, documents, year_closings, company cascade`;
+      asset_depreciations, assets, journal_lines, journal_entries, document_splits, document_amounts, documents, corporate_tax_inputs, year_closings, company cascade`;
     // Voller Vorsteuerabzug als Vorgabe der Firma: Das Geschenk darf trotzdem keine Vorsteuer ziehen
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer, rechtsform)
-      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen}, false, 'einzelunternehmen')`;
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen}, false, ${rechtsform})`;
   }
 
   /** Präsentkorb für 100,00 € netto, 19,00 € Steuer; mit `splits` aufgeteilt */
-  async function draft(options: { splits?: Position[]; amounts?: { taxRate: 700 | 1900; net: number; tax: number }[]; reverseCharge?: string } = {}) {
+  async function draft(options: { splits?: Position[]; amounts?: { taxRate: number; net: number; tax: number }[]; reverseCharge?: string } = {}) {
     fileSeq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, Math.floor(fileSeq / 256), 72]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `geschenk-${fileSeq}.jpg` });
@@ -249,6 +255,37 @@ describe.skipIf(!testDatabaseUrl)("Nicht abziehbare Geschenke (Postgres, #2474)"
     expect(soll.map((l) => [l.account, l.debit])).toEqual([
       ["1576", 1_900],
       ["4600", 10_000],
+    ]);
+  });
+
+  // GmbH mit SKR03, UG mit SKR04: Die Körperschaftsteuer rechnet das Geschenk hinzu, die E-Bilanz zeigt es als nicht abziehbar
+  for (const [kontenrahmen, rechtsform] of [
+    ["SKR03", "gmbh"],
+    ["SKR04", "ug"],
+  ] as const) {
+    it(`${rechtsform}, ${kontenrahmen}: KSt-Hinzurechnung und E-Bilanz mit dem gebuchten Geschenk`, async () => {
+      await reset(kontenrahmen, "soll", rechtsform);
+      const id = await draft();
+      await documents.bookDocument(actor, id);
+      await pay(id, "-119,00");
+      await kst.saveKapgAngaben(actor, 2026, { hebesatz: 400, verlustvortragKst: 0, verlustvortragGewst: 0 });
+      const steuern = (await kst.kapgSteuernJahr(2026))!.steuern!;
+      expect(steuern.hinzurechnungen.find((z) => z.text.startsWith("Nicht abziehbare Geschenke"))?.betrag).toBe(11_900);
+      const { daten } = await ebilanz.ebilanzDaten(2026, await stammdaten.loadCompany());
+      expect(daten.werte["is.netIncome.regular.operatingTC.otherCost.limitedDeductible.gifts.nondeductible"]).toBe(11_900);
+    });
+  }
+
+  it("eigener Satz: keine Bestätigung nach § 24 UStG, wie beim Buchen ohne Vorsteuer (Selbstprüfung #2837)", async () => {
+    await reset("SKR03", "soll");
+    const id = await draft({ amounts: [{ taxRate: 1300, net: 10_000, tax: 1_300 }] });
+    const saved = (await documents.getDocument(id))!;
+    const company = { rechtsform: "einzelunternehmen" as const, kleinunternehmer: false, ohneVorsteuerabzug: false };
+    expect(documents.bookingIssues(saved.document, saved.amounts, "2026-09-20", saved.positionen, company).filter((t) => t.includes("§ 24"))).toEqual([]);
+    await documents.bookDocument(actor, id);
+    expect(await entryLines(id)).toEqual([
+      { account: "1600", debit: 0, credit: 11_300 },
+      { account: "4635", debit: 11_300, credit: 0 },
     ]);
   });
 });
