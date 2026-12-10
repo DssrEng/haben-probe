@@ -219,6 +219,42 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     expect(vierzehn).toContain("bis zum 16.11.2026");
   });
 
+  it("Lastschrift bleibt bei leerer Fälligkeit renderbar und nennt keinen Einzugstag (#2849)", async () => {
+    const { createContact } = await import("../stammdaten/contacts.ts");
+    const { createMandate } = await import("../stammdaten/sepa-mandate.ts");
+    const contact = await createContact("test", {
+      kundennummer: "PV-2867",
+      name: "Vorschaukunde",
+      strasse: "Testweg 1",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "vorschau@example.test",
+      ustId: "",
+      iban: "DE02120300000000202051",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const sepaMandateId = await createMandate(
+      "test",
+      contact.id,
+      {
+        reference: "PV-2867",
+        signedOn: "2026-10-01",
+        scheme: "CORE",
+        firstSequence: "FRST",
+        debtorName: "Vorschaukunde",
+        debtorIban: "DE02120300000000202051",
+      },
+      "2026-11-02",
+    );
+    const result = await preview.documentPreview(input({ contactId: contact.id, sepaMandateId, dueDate: "", paymentTermDays: 0 }));
+    expect(result.pages).toBe(1);
+    expect(text(result.text)).not.toContain("ziehen wir am");
+    const valid = await preview.documentPreview(input({ contactId: contact.id, sepaMandateId }));
+    expect(text(valid.text)).toContain("ziehen wir am 16.11.2026");
+  });
+
   it("zeigt die abweichende Lieferanschrift in der Vorschau der Rechnung, eine unfertige noch nicht (#913)", async () => {
     const lager = { name: "Lager Süd", adresszusatz: "Tor 3", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE" };
     expect(text((await preview.documentPreview(input({ deliveryAddress: lager }))).text)).toContain("Lagerweg 7");
