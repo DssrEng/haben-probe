@@ -43,9 +43,9 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 - Anlage EÜR: Zeile „Aufwendungen für ein häusliches Arbeitszimmer“ (Kennzahl E6003101). Für 2023 gilt der Altfall: Der Vordruck hatte kein eigenes Feld für die Tagespauschale, deshalb trägt E6003101 dort das Arbeitszimmer und ohne Arbeitszimmer die Tagespauschale.
 - Wer die tatsächlichen Kosten ansetzt, nimmt diese Pauschale nicht: Nr. 6b Satz 3 stellt beides gegeneinander.
 
-Arbeitszimmer und Homeoffice-Tagespauschale schließen sich aus, aber nur für dieselben Monate: Nr. 6c Satz 3 EStG sagt „soweit", und das BMF-Schreiben vom 15.8.2023 (Rn. 21) rechnet es vor. Beides darf gebucht sein; in die Anlage EÜR geht das Arbeitszimmer, und von der Tagespauschale fallen nur die Monate weg, in denen du den Mittelpunkt hattest. Die übrigen Monate bleiben. Die Jahreserklärung nennt dir die betroffenen Monate und den Betrag.
+Arbeitszimmer und Homeoffice-Tagespauschale schließen sich aus, aber nur für dieselben Monate: Nr. 6c Satz 3 EStG sagt „soweit". Das BMF-Schreiben vom 15.8.2023 grenzt den Ausschluss in Rn. 39 auf die Zeiträume ab, für die Nr. 6b abgezogen wird, und rechnet in Rn. 21 vor (7/12 = 735 € zuzüglich Tagespauschale für die übrigen Monate). Beides darf gebucht sein; in die Anlage EÜR geht das Arbeitszimmer, und von der Tagespauschale fallen nur die Monate weg, in denen du den Mittelpunkt hattest. Die übrigen Monate bleiben. Die Jahreserklärung nennt dir die betroffenen Monate und den Betrag.
 
-Wer die tatsächlichen Kosten auf der Kategorie bucht und zusätzlich die Jahrespauschale, zählt seine Kosten doppelt: Nr. 6b Satz 3 stellt die Pauschale an die Stelle der Aufwendungen. Die Anlage EÜR trägt die Aufwendungen in diesem Fall in Zeile 65 in der Spalte „nicht abziehbar" ein; Haben führt diese Spalte nicht und weist dich in der Jahreserklärung darauf hin.
+Wer die tatsächlichen Kosten auf der Kategorie bucht und zusätzlich die Jahrespauschale, zählt seine Kosten doppelt: Nr. 6b Satz 3 stellt die Pauschale an die Stelle der Aufwendungen. Die Anlage EÜR trägt die Aufwendungen in diesem Fall in Zeile 65 in der Spalte „nicht abziehbar" ein; für das Arbeitszimmer führt Haben diese Spalte nicht und weist dich in der Jahreserklärung darauf hin.
 
 ## Fahrten mit dem Privatfahrzeug
 

@@ -44,8 +44,8 @@ const KATEGORIEN: Record<Exclude<Aufwandskategorie, "hardware">, string> = {
   reparatur: `${OC}.fixing`,
   // Miete für unbewegliche Wirtschaftsgüter an Dritte (DATEV 4210/6310); an Gesellschafter wäre leaseFix.shareholders
   miete: `${OC}.leaseFix.other`,
-  // Häusliches Arbeitszimmer (#2391): derselbe Mietanteil; Gesellschafter-Überlassung und AfA bei Eigentum sind Stufe 2
-  arbeitszimmer: `${OC}.leaseFix.other`,
+  // Häusliches Arbeitszimmer (#2391): sonstige betriebliche Aufwendungen, nicht leaseFix.other (Begründung im ADR).
+  arbeitszimmer: `${OC}.otherOrdinary`,
   // Miete bzw. Mietleasing beweglicher Wirtschaftsgüter (DATEV 4960/6835, 4965/6840), wie in ebilanz-hinzurechnung.ts
   geraeteMiete: `${OC}.leaseMoveable.other`,
   geraeteLeasing: `${OC}.leasingAll.moveable.other`,

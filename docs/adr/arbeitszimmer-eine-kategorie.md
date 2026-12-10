@@ -29,6 +29,8 @@ Eine Kategorie „Häusliches Arbeitszimmer (abziehbarer Anteil)" auf SKR03 4288
 
 **Die EÜR-Zeile summiert unabhängig vom Satz.** `E6003101` (Aufwendungen für ein häusliches Arbeitszimmer, abziehbar) fasst alle Beträge zusammen. Für die Zuordnung dorthin spielt die Aufteilung nach Steuersatz keine Rolle.
 
+**Die E-Bilanz ordnet die Kategorie den sonstigen betrieblichen Aufwendungen zu.** `${OC}.otherOrdinary`, nicht `leaseFix.other`. Der Miete-Pfad steht für „Miete für unbewegliche Wirtschaftsgüter an Dritte"; die Jahrespauschale hat keinen Vermieter, und bei Eigentum sind die ersetzten Aufwendungen AfA und Schuldzinsen. DATEV ordnet die Nachbarkonten 4287 und 4280 ebenfalls dorthin. Die Pauschale ist Aufwand, kein Bilanzposten; eine falsche Zuordnung fällt bei ERiC nicht auf, sondern erst in der Aufwandsgliederung.
+
 **Eine Kategorie statt drei.** Wer bucht, wählt eine Kategorie. Drei Konten würden von ihm verlangen, den Steuersatz der Buchung noch einmal am Konto zu wiederholen, und zwar richtig. Das ist eine Fehlerquelle ohne Gegenwert.
 
 ## Verworfene Alternativen

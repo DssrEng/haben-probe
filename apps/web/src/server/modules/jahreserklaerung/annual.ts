@@ -546,12 +546,12 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
   }
   // Nr. 6b Satz 3 stellt die Pauschale „anstelle der Aufwendungen": Wer seinen Kostenanteil auf der Kategorie bucht
   // UND die Pauschale, zaehlt beides als Betriebsausgabe. Die Anlage EÜR will die tatsaechlichen Aufwendungen dann in
-  // Zeile 65 in der Spalte „nicht abziehbar"; Haben fuehrt die nicht und muss wenigstens warnen.
+  // Zeile 65 in der Spalte „nicht abziehbar"; fuer das Arbeitszimmer fuehrt Haben sie nicht und muss wenigstens warnen.
   const beleganteil = arbeitszimmer - data.jahrespauschale;
   if (data.jahrespauschale > 0 && beleganteil > 0) {
     issues.push({
       tone: "hinweis",
-      text: `Auf dem Arbeitszimmer liegen ${formatEuro(beleganteil)} aus Belegen und zusätzlich die Jahrespauschale von ${formatEuro(data.jahrespauschale)}. Die Pauschale tritt an die Stelle der tatsächlichen Aufwendungen (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG); beides zusammen zählt die Kosten doppelt. Die Anlage EÜR trägt die Aufwendungen in diesem Fall in Zeile 65 in der Spalte „nicht abziehbar" ein, die Haben nicht führt. Prüfe mit der Steuerberatung, welcher der beiden Wege gilt, oder hebe eine der beiden Buchungen auf.`,
+      text: `Auf dem Arbeitszimmer liegen ${formatEuro(beleganteil)} aus Belegen und zusätzlich die Jahrespauschale von ${formatEuro(data.jahrespauschale)}. Die Pauschale tritt an die Stelle der tatsächlichen Aufwendungen (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG); beides zusammen zählt die Kosten doppelt. Die Anlage EÜR trägt die Aufwendungen in diesem Fall in Zeile 65 in der Spalte „nicht abziehbar" ein; für das Arbeitszimmer führt Haben diese Spalte nicht. Prüfe mit der Steuerberatung, welcher der beiden Wege gilt, oder hebe eine der beiden Buchungen auf.`,
       link: "/pauschalen",
     });
   }

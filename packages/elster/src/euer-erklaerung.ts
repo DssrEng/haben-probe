@@ -37,7 +37,10 @@ export function euerVorzeichenMeldungen(f: EuerFigures, year: number): string[] 
 
 /**
  * § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG: „Der Abzug der Tagespauschale ist nicht zulässig, soweit … ein Abzug nach
- * Nummer 6b vorgenommen wird." Wer das Arbeitszimmer abzieht, nimmt die Tagespauschale nicht, für jedes Jahr.
+ * Nummer 6b vorgenommen wird." Der Ausschluss trifft also nur die Zeiträume, für die Nr. 6b tatsächlich abgezogen
+ * wird. Das BMF-Schreiben vom 15.8.2023 grenzt ihn in Rn. 39 auf diese Zeiträume ab und rechnet in Rn. 21 vor
+ * (7/12 = 735 € zuzüglich Tagespauschale für die übrigen Monate). Wer den Mittelpunkt nur einen Teil des Jahres hat,
+ * behält die Tagespauschale für die übrigen Monate.
  *
  * Die Funktion liefert deshalb die Fassung für die Übermittlung, in der die ausgeschlossene Tagespauschale auf 0
  * steht. `figures` bleiben unverändert, weil Anzeige und Hinweis beide Beträge zeigen müssen. Es wird nichts
