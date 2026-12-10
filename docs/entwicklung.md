@@ -347,13 +347,13 @@ Pull Requests mit Migration werden einzeln gemergt; deine Migration erzeugst du 
 
 Bestehende Migrationen änderst du nicht; sie sind auf laufenden Installationen schon angewendet.
 
-Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts` (Beispiel: `dauerbelege-positionen.ts`):
+Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts`:
 
 - nach den SQL-Migrationen, unter derselben Sperre;
 - in einer Transaktion mit dem Akteur `system:migration`;
 - so, dass ein weiterer Start nichts mehr findet.
 
-Weil dieser Schritt erst nach allen SQL-Migrationen läuft, darf keine spätere SQL-Migration die Spalten entfernen oder umdeuten, die er liest, solange eine Installation ihn noch vor sich haben kann.
+Weil dieser Schritt erst nach allen SQL-Migrationen läuft, darf keine spätere SQL-Migration die Spalten entfernen oder umdeuten, die er liest, solange eine Installation ihn noch vor sich haben kann. Braucht ein Versionssprung eine Zwischenversion, prüft die SQL-Migration die betroffenen Daten vor der Änderung und nennt im Fehlerfall den Updateweg.
 
 Im Betrieb laufen Migrationen nie neben der App: Der Container migriert, bevor er den Server startet (`deploy/entrypoint.sh`, in der Entwicklung `deploy/dev/start.sh`), und jeder Weg in `deploy/` beendet beim Update den alten Container vor dem neuen, Helm mit `strategy: Recreate`; ein neuer Weg muss das ebenso halten. Zwei gleichzeitig startende Container migrieren über eine Sperre in `migrate.ts` nacheinander. Eine Migration darf deshalb Tabellen sperren (`LOCK TABLE`), ohne die Reihenfolge auf die App abzustimmen, deren Schreibzugriffe selbst verschieden sperren (die Kette im Audit-Log mal vor, mal nach der Tabelle, die sie schreiben). Ein Update, das den neuen startet, solange der alte noch läuft (Rolling Update), ist nicht vorgesehen, schon weil die Migrationen nur vorwärts gehen ([Kubernetes](kubernetes.md)). Lokal kann `bun run db:migrate` neben dem Dev-Server an einer solchen Sperre abbrechen; dann den Server kurz anhalten.
 
@@ -434,7 +434,15 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
     - Sind die Nachbarn gemischt, zählen die fachlich nächsten: ein neuer Schalter an Kontakten wie `is_customer`, eine neue Anschrift wie `strasse`.
     - Ohne Nachbarn, etwa bei einer neuen Tabelle oder Ressource, ist der Name englisch. Deutsche Fachbegriffe bleiben erlaubt, wo der englische ungenau wäre (`belegAnteile`, `kirchensteuer`).
     - Innerhalb einer Datei hat ein eigener neuer Begriff eine Sprache: nicht `BelegKopf` neben `DocumentHeader`. Namen aus Schema und Schnittstelle bleiben, wie sie sind.
-    - Bestehende Namen werden nicht nur wegen der Sprache umbenannt.
+    - Die Sprache kommt von den Nachbarn, die Schreibweise ist die übliche, auch wenn ein Nachbar davon abweicht:
+        - Tabellen, Spalten, Enum-Werte und MCP-Werkzeuge in `snake_case` (`wieder_offen`).
+        - Variablen, Funktionen und die Felder von REST-API, MCP und Feldvertrag in `camelCase` (`isCustomer`, `unitPrice`), Komponenten und Typen in `PascalCase`, feste Werte auf oberster Ebene in `UPPER_SNAKE_CASE` (`PAYMENT_PROVIDERS`).
+        - Dateien und CSS-Klassen in `kebab-case`; eine Datei in `components/` heißt wie ihre Komponente.
+        - Ein Wahrheitswert liest sich als Aussage (`active`, `geprueft`, `isCustomer`).
+        - Umlaute werden umschrieben (`uebernommen`).
+        - Was ein Werkzeug oder Standard vorschreibt, bleibt, in jeder Schreibweise: Routen nach TanStack Router, `SKILL.md`, Felder nach OAuth wie `redirect_uris`.
+        - Fachbegriffe nur abgekürzt, wo die Quelle es tut (`kz`, `ust`), technische Abkürzungen wie bei den Nachbarn (`tx`, `ctx`, `btn`). Codes aus einer Quelle behalten deren Schreibweise (`SKR03`, `CORE`, `BW`).
+    - Bestehende Namen werden nicht nur wegen der Sprache oder Schreibweise umbenannt.
 
 ### Oberfläche und Belegvorlagen
 

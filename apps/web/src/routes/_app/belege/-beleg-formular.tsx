@@ -12,9 +12,10 @@ import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
+import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
-import { SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
+import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
 
@@ -25,17 +26,25 @@ export function DocumentForm({
   api,
   onDirtyChange,
   onBusyChange,
+  onSaetzeChange,
+  soWirdGebucht,
 }: {
   data: Detail;
   inhaber: boolean;
   api?: Ref<BelegFormApi>;
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
+  /** Die Steuersätze, für die das Formular „Umsatzsteuer laut Beleg“ hat (#2289) */
+  onSaetzeChange: (saetze: number[]) => void;
+  soWirdGebucht: Aufgeklappt;
 }) {
   const f = useDocumentForm({ data, inhaber, onDirtyChange });
   const aktionen = useBelegAktionen(f, data);
   useBelegFormApi(api, f, aktionen);
   useEffect(() => onBusyChange(f.busy), [f.busy, onBusyChange]);
+  // Als Text, damit der Effekt nur bei einer echten Änderung läuft: die Liste wird bei jedem Rendern neu gebaut
+  const satzSchluessel = steuerSaetze(f).join(",");
+  useEffect(() => onSaetzeChange(satzSchluessel ? satzSchluessel.split(",").map(Number) : []), [satzSchluessel, onSaetzeChange]);
   const { readOnly, dirty, form, onSave } = f;
   const { issues } = data;
   const gleicheNummer = useGleicheNummer(data, f);
@@ -56,7 +65,7 @@ export function DocumentForm({
 
       <Positionen f={f} data={data} />
       {/* Am gebuchten Beleg führt der Link zur Buchung ins Journal */}
-      {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} />}
+      {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} aufgeklappt={soWirdGebucht} />}
 
       {/* Bleibt auch bei Änderungen stehen; beim Speichern oder Buchen prüft der Server neu */}
       {/* Wartend: Alles andere war beim Buchen in Ordnung; worauf er wartet, sagt der Hinweis oben */}

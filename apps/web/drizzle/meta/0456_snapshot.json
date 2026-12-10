@@ -1,5 +1,5 @@
 {
-  "id": "b7446820-31a9-4773-952e-591b169dc84f",
+  "id": "0ea952b4-53f1-4b10-88eb-ed5ee272d23c",
   "prevId": "c017f208-1195-4121-a47f-f4cad1ae858d",
   "version": "7",
   "dialect": "postgresql",
@@ -4586,6 +4586,12 @@
           "notNull": true,
           "default": false
         },
+        "regelbesteuerung_ab": {
+          "name": "regelbesteuerung_ab",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "founded_on": {
           "name": "founded_on",
           "type": "date",
@@ -4879,6 +4885,10 @@
         "company_mindestbestand": {
           "name": "company_mindestbestand",
           "value": "\"company\".\"mindestbestand\" >= 0"
+        },
+        "company_regelbesteuerung_ab": {
+          "name": "company_regelbesteuerung_ab",
+          "value": "not \"company\".\"kleinunternehmer\" or \"company\".\"regelbesteuerung_ab\" is null"
         },
         "company_extraction_limits": {
           "name": "company_extraction_limits",
@@ -23888,13 +23898,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "paid_in_previous_books": {
-          "name": "paid_in_previous_books",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
