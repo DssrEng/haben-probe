@@ -179,6 +179,28 @@ describe.skipIf(!testDatabaseUrl)("Nicht abziehbare Geschenke (Postgres, #2474)"
     );
   });
 
+  // Als Kleinunternehmer zieht keine Position Vorsteuer ab (§ 19 Abs. 1 Satz 4 UStG); neben dem Geschenk verliert die
+  // andere Position zum selben Satz also nichts und der Beleg ist buchbar, beide brutto (Review #2837)
+  it("Kleinunternehmer, mit einer anderen Kategorie zum selben Satz: buchbar, beide brutto", async () => {
+    await reset("SKR03", "ist");
+    await sql`update company set kleinunternehmer = true`;
+    const id = await draft({
+      splits: [
+        { category: "geschenkeNichtAbziehbar", taxRate: 1900, net: 6_000 },
+        { category: "werbung", taxRate: 1900, net: 4_000 },
+      ],
+    });
+    const saved = (await documents.getDocument(id))!;
+    const company = { rechtsform: "einzelunternehmen" as const, kleinunternehmer: true, ohneVorsteuerabzug: false };
+    expect(documents.bookingIssues(saved.document, saved.amounts, "2026-09-20", saved.positionen, company)).toEqual([]);
+    await documents.bookDocument(actor, id);
+    expect(await entryLines(id)).toEqual([
+      { account: "1600", debit: 0, credit: 11_900 },
+      { account: "4600", debit: 4_760, credit: 0 },
+      { account: "4635", debit: 7_140, credit: 0 },
+    ]);
+  });
+
   it("mit einer abziehbaren Kategorie zu einem anderen Satz: Vorsteuer nur für diese", async () => {
     await reset("SKR04", "soll");
     const id = await draft({
