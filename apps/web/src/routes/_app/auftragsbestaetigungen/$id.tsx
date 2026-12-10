@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_app/auftragsbestaetigungen/$id")({
 });
 
 function OrderConfirmationPage() {
-  const { confirmation, deliveryNotes, lines, invoices } = Route.useLoaderData();
+  const { confirmation, deliveryNotes, lines, invoices, blocked } = Route.useLoaderData();
   const schreiben = useBereichAktiv("rechnungserstellung");
   return (
     <>
@@ -54,7 +54,7 @@ function OrderConfirmationPage() {
           </dl>
         </section>
         <DeliveryNotesCard notes={deliveryNotes} confirmationId={confirmation.id} canCreate={schreiben} />
-        <ConfirmationInvoicesCard confirmationId={confirmation.id} lines={lines} invoices={invoices} canCreate={schreiben} />
+        <ConfirmationInvoicesCard confirmationId={confirmation.id} lines={lines} invoices={invoices} canCreate={schreiben} blocked={blocked} />
       </div>
     </>
   );
