@@ -26,7 +26,17 @@ describe("Steckbrief der Ausgabenkategorien", () => {
   it("lässt unter „Direkt buchen“ dieselben Kategorien zu wie bisher (NUR_MIT_BELEG und SCHON_DIREKT)", () => {
     // arbeitszimmer ist seit #2391 eine eigene Kategorie mit `nicht: direkt`: Die Jahrespauschale wird gebucht, nicht
     // die einzelne Zahlung, deshalb gehoert sie hierher wie Anlage und Hardware
-    const bisher = ohne("anlage", "hardware", "einfuhrumsatzsteuer", "bewirtung", "geschenke", "geschenkeNichtAbziehbar", "geldverkehr", "privatentnahme", "arbeitszimmer");
+    const bisher = ohne(
+      "anlage",
+      "hardware",
+      "einfuhrumsatzsteuer",
+      "bewirtung",
+      "geschenke",
+      "geschenkeNichtAbziehbar",
+      "geldverkehr",
+      "privatentnahme",
+      "arbeitszimmer",
+    );
     expect(kategorienMit("direkt")).toEqual(bisher);
     expect(DIREKT_AUSGABE_KATEGORIEN).toEqual(bisher);
   });
