@@ -202,7 +202,9 @@ describe("Uploads in Teilen (#1301)", () => {
       requireUser.mockResolvedValue(new Response(null, { status }));
       for (const method of ["POST", "PUT"] as const) {
         const request = new Request("https://haben.example.de/api/hochladen?offset=0", { method, body: "nicht einlesen" });
-        expect((await handlers[method]({ request })).status).toBe(status);
+        const antwort = await handlers[method]({ request });
+        expect(antwort.status).toBe(status);
+        expect(antwort.headers.has(SSO_VORAB_HEADER)).toBe(false);
         expect(request.bodyUsed).toBe(false);
       }
     }
