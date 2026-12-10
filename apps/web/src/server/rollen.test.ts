@@ -76,6 +76,7 @@ const OHNE_SITZUNG = [
   "metrics.ts",
   "oauth/register.ts",
   "oauth/token.ts",
+  "service-worker.ts",
   "v1/$.ts",
 ];
 

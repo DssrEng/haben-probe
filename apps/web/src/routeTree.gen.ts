@@ -34,10 +34,12 @@ import { Route as AppUeberweisungenRouteImport } from './routes/_app/ueberweisun
 import { Route as ApiBelegvorlagenRouteImport } from './routes/api/belegvorlagen'
 import { Route as ApiBriefpapierRouteImport } from './routes/api/briefpapier'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiHochladenRouteImport } from './routes/api/hochladen'
 import { Route as ApiKennzeichenRouteImport } from './routes/api/kennzeichen'
 import { Route as ApiLogoRouteImport } from './routes/api/logo'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMetricsRouteImport } from './routes/api/metrics'
+import { Route as ApiServiceWorkerRouteImport } from './routes/api/service-worker'
 import { Route as EinladungTokenRouteImport } from './routes/einladung.$token'
 import { Route as OauthAutorisierenRouteImport } from './routes/oauth/autorisieren'
 import { Route as PasswortNeuTokenRouteImport } from './routes/passwort-neu.$token'
@@ -275,6 +277,11 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHochladenRoute = ApiHochladenRouteImport.update({
+  id: '/api/hochladen',
+  path: '/api/hochladen',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiKennzeichenRoute = ApiKennzeichenRouteImport.update({
   id: '/api/kennzeichen',
   path: '/api/kennzeichen',
@@ -293,6 +300,11 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
 const ApiMetricsRoute = ApiMetricsRouteImport.update({
   id: '/api/metrics',
   path: '/api/metrics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiServiceWorkerRoute = ApiServiceWorkerRouteImport.update({
+  id: '/api/service-worker',
+  path: '/api/service-worker',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EinladungTokenRoute = EinladungTokenRouteImport.update({
@@ -899,10 +911,12 @@ export interface FileRoutesByFullPath {
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/metrics': typeof ApiMetricsRoute
+  '/api/service-worker': typeof ApiServiceWorkerRoute
   '/einladung/$token': typeof EinladungTokenRoute
   '/oauth/autorisieren': typeof OauthAutorisierenRoute
   '/passwort-neu/$token': typeof PasswortNeuTokenRoute
@@ -1038,10 +1052,12 @@ export interface FileRoutesByTo {
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/metrics': typeof ApiMetricsRoute
+  '/api/service-worker': typeof ApiServiceWorkerRoute
   '/einladung/$token': typeof EinladungTokenRoute
   '/oauth/autorisieren': typeof OauthAutorisierenRoute
   '/passwort-neu/$token': typeof PasswortNeuTokenRoute
@@ -1180,10 +1196,12 @@ export interface FileRoutesById {
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/metrics': typeof ApiMetricsRoute
+  '/api/service-worker': typeof ApiServiceWorkerRoute
   '/einladung/$token': typeof EinladungTokenRoute
   '/oauth/autorisieren': typeof OauthAutorisierenRoute
   '/passwort-neu/$token': typeof PasswortNeuTokenRoute
@@ -1323,10 +1341,12 @@ export interface FileRouteTypes {
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
+    | '/api/hochladen'
     | '/api/kennzeichen'
     | '/api/logo'
     | '/api/mcp'
     | '/api/metrics'
+    | '/api/service-worker'
     | '/einladung/$token'
     | '/oauth/autorisieren'
     | '/passwort-neu/$token'
@@ -1462,10 +1482,12 @@ export interface FileRouteTypes {
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
+    | '/api/hochladen'
     | '/api/kennzeichen'
     | '/api/logo'
     | '/api/mcp'
     | '/api/metrics'
+    | '/api/service-worker'
     | '/einladung/$token'
     | '/oauth/autorisieren'
     | '/passwort-neu/$token'
@@ -1603,10 +1625,12 @@ export interface FileRouteTypes {
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
+    | '/api/hochladen'
     | '/api/kennzeichen'
     | '/api/logo'
     | '/api/mcp'
     | '/api/metrics'
+    | '/api/service-worker'
     | '/einladung/$token'
     | '/oauth/autorisieren'
     | '/passwort-neu/$token'
@@ -1729,10 +1753,12 @@ export interface RootRouteChildren {
   ApiBelegvorlagenRoute: typeof ApiBelegvorlagenRoute
   ApiBriefpapierRoute: typeof ApiBriefpapierRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiHochladenRoute: typeof ApiHochladenRoute
   ApiKennzeichenRoute: typeof ApiKennzeichenRoute
   ApiLogoRoute: typeof ApiLogoRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMetricsRoute: typeof ApiMetricsRoute
+  ApiServiceWorkerRoute: typeof ApiServiceWorkerRoute
   EinladungTokenRoute: typeof EinladungTokenRoute
   OauthAutorisierenRoute: typeof OauthAutorisierenRoute
   PasswortNeuTokenRoute: typeof PasswortNeuTokenRoute
@@ -1967,6 +1993,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/hochladen': {
+      id: '/api/hochladen'
+      path: '/api/hochladen'
+      fullPath: '/api/hochladen'
+      preLoaderRoute: typeof ApiHochladenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/kennzeichen': {
       id: '/api/kennzeichen'
       path: '/api/kennzeichen'
@@ -1993,6 +2026,13 @@ declare module '@tanstack/react-router' {
       path: '/api/metrics'
       fullPath: '/api/metrics'
       preLoaderRoute: typeof ApiMetricsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/service-worker': {
+      id: '/api/service-worker'
+      path: '/api/service-worker'
+      fullPath: '/api/service-worker'
+      preLoaderRoute: typeof ApiServiceWorkerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/einladung/$token': {
@@ -2945,10 +2985,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBelegvorlagenRoute: ApiBelegvorlagenRoute,
   ApiBriefpapierRoute: ApiBriefpapierRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiHochladenRoute: ApiHochladenRoute,
   ApiKennzeichenRoute: ApiKennzeichenRoute,
   ApiLogoRoute: ApiLogoRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMetricsRoute: ApiMetricsRoute,
+  ApiServiceWorkerRoute: ApiServiceWorkerRoute,
   EinladungTokenRoute: EinladungTokenRoute,
   OauthAutorisierenRoute: OauthAutorisierenRoute,
   PasswortNeuTokenRoute: PasswortNeuTokenRoute,
