@@ -2,6 +2,7 @@ import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-r
 import { useEffect, type ReactNode } from "react";
 import { syncThemeColor, THEME_SCRIPT } from "../lib/theme.ts";
 import { NAV_SCRIPT } from "../lib/nav-rail.ts";
+import workerUrl from "../share-worker.ts?worker&url";
 import styles from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -30,10 +31,11 @@ export const Route = createRootRoute({
 });
 
 function Document({ children }: { children: ReactNode }) {
-  // Service Worker nur fürs Installieren als App (Kamera, Teilen-Menü); data-bereit zeigt den E2E-Tests die Hydrierung
+  // Service Worker fürs Installieren und für Teil-Uploads aus dem Teilen-Menü; data-bereit zeigt den E2E-Tests die Hydrierung
   useEffect(() => {
     document.documentElement.dataset.bereit = "1";
-    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => {});
+    // Der Import legt den Worker im Browser-Build ab; der Hash stößt bei geänderter Upload-Logik ein Update an
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(workerUrl)}`).catch(() => {});
   }, []);
   useEffect(syncThemeColor, []);
   return (
