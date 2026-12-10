@@ -6,9 +6,10 @@ import { categoryFor as lexofficeKategorie } from "./legacy-kategorie.ts";
 
 const voucher = (account: string, text: string): AccountableVoucher => ({ account, text, category: null }) as unknown as AccountableVoucher;
 
-describe("Kategorie aus dem Stapel von Accountable: Geschenke (#2474, Accountable exportiert nur SKR03)", () => {
-  it("Konto 4635 sind nicht abziehbare Geschenke", () => {
-    expect(categoryFor(voucher("4635", "Präsentkorb"))).toBe("geschenkeNichtAbziehbar");
+describe("Kategorie aus dem Stapel von Accountable: Geschenke (#2474)", () => {
+  // Accountable exportiert SKR03 oder SKR04 (docs/accountable.md); 6620 ist in SKR03 frei
+  it.each(["4635", "6620"])("Konto %s sind nicht abziehbare Geschenke", (konto) => {
+    expect(categoryFor(voucher(konto, "Präsentkorb"))).toBe("geschenkeNichtAbziehbar");
   });
 
   it.each([
