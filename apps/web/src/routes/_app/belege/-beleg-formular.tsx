@@ -15,7 +15,7 @@ import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-a
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
 import { SteuerSatzHinweis, steuerHinweiseAmBeleg } from "./-beleg-steuer-satz.tsx";
-import { SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
+import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
 
@@ -26,12 +26,14 @@ export function DocumentForm({
   api,
   onDirtyChange,
   onBusyChange,
+  soWirdGebucht,
 }: {
   data: Detail;
   inhaber: boolean;
   api?: Ref<BelegFormApi>;
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
+  soWirdGebucht: Aufgeklappt;
 }) {
   const f = useDocumentForm({ data, inhaber, onDirtyChange });
   const aktionen = useBelegAktionen(f, data);
@@ -61,7 +63,7 @@ export function DocumentForm({
 
       <Positionen f={f} data={data} />
       {/* Am gebuchten Beleg führt der Link zur Buchung ins Journal */}
-      {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} />}
+      {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} aufgeklappt={soWirdGebucht} />}
 
       {/* Bleibt auch bei Änderungen stehen; beim Speichern oder Buchen prüft der Server neu */}
       {/* Wartend: Alles andere war beim Buchen in Ordnung; worauf er wartet, sagt der Hinweis oben */}
