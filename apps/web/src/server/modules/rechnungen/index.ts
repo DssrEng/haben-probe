@@ -151,6 +151,7 @@ export {
   type QuoteListStatus,
 } from "./quotes.ts";
 export { LineDetailError } from "./quote-line-details.ts";
+export { ConfirmationInvoiceError, confirmationToInvoice, invoicedByPosition } from "./confirmation-invoice.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type DeliveryNoteHit, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
 export {
