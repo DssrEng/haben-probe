@@ -231,7 +231,6 @@ Läuft auf dem Server schon ein Reverse Proxy, etwa Apache, nginx, Nginx Proxy M
 - die ganze Domain oder Subdomain an Haben geben. Unter einem Unterpfad wie `example.de/haben` läuft Haben nicht: Die Seite lädt ihre Skripte von `/assets/…` und leitet auf `/login` um, jeweils ab der Wurzel der Domain.
 - an `haben-app:3000` weiterleiten (Proxy im selben Container-Netz) oder an `127.0.0.1:3000` (Proxy direkt auf dem Host).
 - Anfragen bis 250 MB annehmen (Archivdateien bis 100 MB, mehrere Belege auf einmal), auch auf einer langsamen Leitung. Der mitgelieferte Caddy hat diese Grenze; für größere Mengen erhöhst du `max_size` oder lädst in mehreren Schritten hoch.
-- bis zu 300 Sekunden auf eine Antwort warten. Eine Übermittlung an ELSTER wartet in der Anfrage auf ERiC, und ein Lauf darf bis zu 120 Sekunden dauern. Die Belegerkennung läuft dagegen im Hintergrund. Der Standard liegt bei nginx und Apache bei 60 Sekunden (im Apache-Paket von Debian bei 300), bei Nginx Proxy Manager bei 90; danach sieht der Browser einen Fehler 502 oder 504.
 - `X-Forwarded-For` setzen, siehe [unten](#x-forwarded-for). Apache, Caddy, Nginx Proxy Manager und Traefik setzen den Header von selbst, bei nginx und HAProxy trägst du ihn ein.
 - die Sicherheits-Header setzen wie in den Beispielen: HSTS, `X-Content-Type-Options`, `Referrer-Policy` und `X-Frame-Options: SAMEORIGIN` (nicht `DENY`, sonst bleiben die eingebetteten Vorschauen leer).
 - nichts cachen und den `Cache-Control` von Haben nicht überschreiben, also kein „Cache Everything“ bei Cloudflare und kein `proxy_cache` in nginx.
@@ -289,8 +288,6 @@ Die Beispiele gelten für Apache 2.4, nginx 1.30, Nginx Proxy Manager 2.16, Trae
     Header always set X-Frame-Options SAMEORIGIN
 
     ProxyPreserveHost On
-    # Ohne die Zeile gilt Timeout: 60 Sekunden, im Debian-Paket 300
-    ProxyTimeout 300
     RequestHeader set X-Forwarded-Proto "https"
     # Apache hängt die Client-Adresse an; ein mitgeschickter Wert soll nicht davorstehen
     RequestHeader unset X-Forwarded-For
@@ -322,7 +319,6 @@ server {
         # Nur die echte Client-Adresse: $proxy_add_x_forwarded_for hängt an, was der Client mitschickt
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 300s;
     }
 }
 ```
@@ -338,7 +334,6 @@ proxy_pass $haben;
 **Nginx Proxy Manager:** Neuer Proxy Host mit deiner Domain, Scheme `http`, Forward Hostname `haben-app`, Forward Port `3000`. Unter SSL ein Let's-Encrypt-Zertifikat anfordern und „Force SSL“ und „HSTS“ einschalten, unter Advanced diese Zeilen eintragen:
 
 ```nginx
-proxy_read_timeout 300s;
 more_set_headers "X-Content-Type-Options: nosniff";
 more_set_headers "Referrer-Policy: same-origin";
 more_set_headers "X-Frame-Options: SAMEORIGIN";
@@ -382,7 +377,7 @@ defaults
     mode http
     timeout connect 5s
     timeout client 60s
-    timeout server 300s
+    timeout server 60s
 
 frontend haben
     bind :443 ssl crt /etc/haproxy/certs/haben.pem alpn h2,http/1.1

@@ -249,6 +249,10 @@ Jede Übermittlung an die Finanzverwaltung läuft über `server/modules/elster/e
 | Protokoll | `protocolSubmission` | jeder Versuch wird gespeichert; scheitert das nach erfolgter Echtübermittlung, stehen Transferticket und XML im Server-Log (IBANs darin maskiert), und die Meldung sagt, dass nicht erneut gesendet werden soll |
 | Ablauf | `uebermitteln` | Sperre, Zugang, XML bauen, prüfen oder senden, protokollieren, in dieser Reihenfolge |
 
+Die Server-Funktionen warten nicht auf ERiC (`auftrag.ts`, #1300): Sie legen einen Auftrag in `elster_jobs` an, antworten mit seiner ID, und die Oberfläche fragt den Stand jede Sekunde ab (`useElsterAuftrag`). Je Abgabe läuft höchstens ein Auftrag; ein zweiter Klick bekommt den laufenden. Der Schlüssel ist ein SHA-256-Hash, damit Nachrichtentexte nicht im Auftrag oder Audit-Log landen und die Indexgrenze nicht überschreiten. Je Serverprozess laufen höchstens zwei Aufträge, damit Sperren den Datenbankpool nicht füllen; weitere Starts werden sofort abgelehnt.
+
+Wer einen Auftrag ausführt, hält eine Advisory-Sperre in einer offenen Transaktion, gesetzt vor dem Anlegen und gelöst nach dem Abschließen. Ein laufender Auftrag ohne gehaltene Sperre ist verwaist, auch bei mehreren Containern auf einer Datenbank: Abfrage, nächster Start derselben Abgabe und der Serverstart schließen ihn ab, eine Echtübermittlung als „unklar“ (ERiC kann sie schon übergeben haben), alles andere als Fehler. Wiederholt wird nichts; der nächste Sendeversuch derselben Abgabe nach „unklar“ meldet das einmal, statt zu senden.
+
 Die Bestätigung der Datenschutzhinweise prüft der Client selbst vor jedem Aufruf (`elster.ts`). Ein Test (`elster-gateway.test.ts`) schlägt fehl, sobald eine andere Datei Test-Hersteller-ID, simulierten Client, Zertifikat oder PIN selbst behandelt.
 
 ## E-Rechnung
