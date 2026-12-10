@@ -42,7 +42,7 @@ import {
   type UstErklaerungFigures,
 } from "@haben/elster";
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
-import { iabEuerWerte, listAssets } from "../buchhaltung/index.ts";
+import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import { companyIssues, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -239,6 +239,8 @@ const EUER_CATEGORY_FIELDS: Record<Exclude<Aufwandskategorie, "geschenkeNichtAbz
   // Anlage EÜR 2025: Erhaltungsaufwendungen (Zeile 48, Kz 225) und Miete/Pacht für Geschäftsräume (Zeile 39, Kz 150)
   reparatur: "erhaltung",
   miete: "miete",
+  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: die Aufwendungen für das häusliche Arbeitszimmer, Zeile 46 der Anlage EÜR 2025 (E6003101)
+  arbeitszimmer: "arbeitszimmer",
   // Anlage EÜR 2025, Zeile 47 (Kz 222) „Miete/Leasing für bewegliche Wirtschaftsgüter (ohne Kfz)“ (#2363)
   geraeteMiete: "mieteLeasing",
   geraeteLeasing: "mieteLeasing",
@@ -285,6 +287,8 @@ const PAUSCHALE_FIELDS: Record<PauschaleArt, EuerFigureKey> = {
   fahrt: "fahrtNutzungseinlage",
   verpflegung: "verpflegung",
   entfernung: "entfernungspauschale",
+  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: dieselbe Zeile wie der Beleganteil (E6003101), nicht die Tagespauschale
+  arbeitszimmer: "arbeitszimmer",
 };
 
 /** Verteilt die EÜR von Haben auf die Zeilen der Anlage EÜR. Summen und Gewinn bleiben gleich. */
@@ -404,10 +408,18 @@ export interface EuerYear {
   zehnTage: ZehnTageKennzeichen;
   /** Umsatzsteuer, die zwischen Zeile 18 und Zeile 58 umgegliedert wurde (#933); leer, wenn nichts umzugliedern war */
   ustUmgliederung: string[];
+  /**
+   * Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfaellt (Nr. 6c Satz 3, "soweit"), mit den Monaten, die
+   * den Ausschluss tragen. Steht getrennt von `figures`, weil die Anzeige beide Betraege zeigen muss und nur Summe und
+   * Uebermittlung gekuerzt werden.
+   */
+  tagespauschaleAusschluss: { betrag: Cents; monate: number[]; ganzjaehrig: boolean };
+  /** Betrag der gebuchten Jahrespauschale des Jahres; `figures.arbeitszimmer` enthaelt sie zusammen mit den Belegen */
+  jahrespauschale: Cents;
 }
 
 export async function euerYear(year: number): Promise<EuerYear> {
-  const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage, iab] = await Promise.all([
+  const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage, iab, ausschluss] = await Promise.all([
     euerForYear(year),
     privateMovements(year),
     listAssets(year),
@@ -416,7 +428,10 @@ export async function euerYear(year: number): Promise<EuerYear> {
     vorauszahlungVorjahrHinweis(year),
     zehnTageKennzeichen(year),
     iabEuerWerte(year),
+    tagespauschaleAusschluss(year),
   ]);
+  // figures.arbeitszimmer traegt die Belege UND die Pauschale; der Betrag der Pauschale trennt beide fuer den Hinweis
+  const pauschaleArbeitszimmer = await jahrespauschaleBetrag(year);
   // Ein negativer Saldo zwischen Zeile 58 und Zeile 18 wird umgegliedert, damit Anzeige und Übermittlung gleich sind (#933)
   const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements, ...iab.figures };
   const kuAbzuege = await kleinunternehmerAbzuege(year);
@@ -444,7 +459,9 @@ export async function euerYear(year: number): Promise<EuerYear> {
   return {
     year,
     figures,
-    ...euerTotals(figures),
+    ...euerTotals(figures, ausschluss.betrag),
+    tagespauschaleAusschluss: ausschluss,
+    jahrespauschale: pauschaleArbeitszimmer,
     anlagen,
     pendingAssets,
     offeneIabPruefungen: iab.offeneIabPruefungen,
@@ -494,8 +511,60 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
     });
   }
   if (data.vorauszahlungHinweis) issues.push({ tone: "hinweis", text: data.vorauszahlungHinweis, link: "/bank" });
+  // Beide Beträge dürfen gebucht sein; in die Erklärung geht nur einer (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG).
+  // Ohne diesen Satz wundert man sich über die Differenz zur gebuchten Tagespauschale.
+  const tagespauschale = data.figures.tagespauschale ?? 0;
+  const arbeitszimmer = data.figures.arbeitszimmer ?? 0;
+  if (tagespauschale > 0 && arbeitszimmer > 0) {
+    // Nr. 6c Satz 3 sagt „soweit": Der Ausschluss trifft nur die Monate mit Mittelpunkt. Der Betrag kommt aus den
+    // gebuchten Pauschalen, nicht aus dem Verhältnis von Monaten zu zwölft, damit die Zahl zum Beleg passt.
+    const { betrag: ausschluss, monate, ganzjaehrig } = data.tagespauschaleAusschluss;
+    const bleibt = tagespauschale - ausschluss;
+    if (ausschluss === 0 && data.jahrespauschale > 0) {
+      // Beide Pauschalen liegen im Jahr, aber in verschiedenen Monaten: Dann bleibt jede voll stehen, und der
+      // Satz „soweit" greift nicht. Ein „0,00 Euro gehen nicht ein" waere hier irrefuehrend.
+      issues.push({
+        tone: "hinweis",
+        text: `Für das Arbeitszimmer sind ${formatEuro(arbeitszimmer)} und für die Tagespauschale ${formatEuro(tagespauschale)} gebucht, aber in verschiedenen Monaten. Der Abzug der Tagespauschale ist nur unzulässig, soweit sich die Zeiträume decken (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG); hier bleibt deshalb jede der beiden Pauschalen in der Summe stehen.`,
+        link: "/pauschalen",
+      });
+    } else if (ausschluss === 0) {
+      // Der Betrag auf dem Arbeitszimmer kommt aus Belegen, nicht aus der Pauschale. Nr. 6b greift trotzdem, aber
+      // ein Beleg traegt keinen Zeitraum: Welche Monate sich decken, weiss Haben hier nicht, und es verspricht
+      // deshalb nichts, was es nicht rechnen kann.
+      issues.push({
+        tone: "hinweis",
+        text: `Auf dem Arbeitszimmer liegen ${formatEuro(arbeitszimmer)} aus Belegen, dazu ${formatEuro(tagespauschale)} Tagespauschale; eine Jahrespauschale ist nicht gebucht. Der Abzug der Tagespauschale ist nicht zulässig, soweit ein Abzug nach Nr. 6b vorgenommen wird (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG). Welchen Zeitraum die Belege betreffen, lässt sich aus ihnen nicht ablesen; Haben nimmt deshalb nichts aus der Summe und lässt beides stehen. Prüfe, ob sich die Zeiträume decken.`,
+        link: "/pauschalen",
+      });
+    } else {
+      const welche = ganzjaehrig
+        ? "Die Buchung nennt nur die Zahl der Monate, nicht welche; gerechnet ist deshalb mit allen."
+        : `Betroffen sind ${monate.map(monatsName).join(", ")}.`;
+      issues.push({
+        tone: "hinweis",
+        text: `Für das Arbeitszimmer sind ${formatEuro(arbeitszimmer)} und für die Tagespauschale ${formatEuro(tagespauschale)} gebucht. Beides zusammen geht nicht: Der Abzug der Tagespauschale ist nicht zulässig, soweit ein Abzug für das Arbeitszimmer vorgenommen wird (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG). ${welche} In die Anlage EÜR gehen deshalb ${formatEuro(ausschluss)} der Tagespauschale nicht ein${bleibt > 0 ? `, ${formatEuro(bleibt)} bleiben` : ", die Tagespauschale fällt ganz aus der Summe"}.`,
+        link: "/pauschalen",
+      });
+    }
+  }
+  // Nr. 6b Satz 3 stellt die Pauschale „anstelle der Aufwendungen": Wer seinen Kostenanteil auf der Kategorie bucht
+  // UND die Pauschale, zaehlt beides als Betriebsausgabe. Die Anlage EÜR will die tatsaechlichen Aufwendungen dann in
+  // Zeile 65 in der Spalte „nicht abziehbar"; fuer das Arbeitszimmer fuehrt Haben sie nicht und muss wenigstens warnen.
+  const beleganteil = arbeitszimmer - data.jahrespauschale;
+  if (data.jahrespauschale > 0 && beleganteil > 0) {
+    issues.push({
+      tone: "hinweis",
+      text: `Auf dem Arbeitszimmer liegen ${formatEuro(beleganteil)} aus Belegen und zusätzlich die Jahrespauschale von ${formatEuro(data.jahrespauschale)}. Die Pauschale tritt an die Stelle der tatsächlichen Aufwendungen (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG); beides zusammen zählt die Kosten doppelt. Die Anlage EÜR trägt die Aufwendungen in diesem Fall in Zeile 65 in der Spalte „nicht abziehbar" ein; für das Arbeitszimmer führt Haben diese Spalte nicht. Prüfe mit der Steuerberatung, welcher der beiden Wege gilt, oder hebe eine der beiden Buchungen auf.`,
+      link: "/pauschalen",
+    });
+  }
+
   return issues;
 }
+
+const MONATSNAMEN_KURZ = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] as const;
+const monatsName = (monat: number): string => MONATSNAMEN_KURZ[monat - 1] ?? String(monat);
 
 // ------------------------------------------------------------------ Für die Einkommensteuer
 
@@ -794,6 +863,7 @@ export async function annualXml(form: AnnualForm, year: number, { company, data 
       allgemein: { artDesBetriebs: company.taetigkeit.trim(), einkunftsart: company.einkunftsart! },
       figures: euer.figures,
       anlagen: euer.anlagen,
+      tagespauschaleAusschluss: euer.tagespauschaleAusschluss.betrag,
     });
     figures = { ...euer.figures, gewinn: euer.gewinn, anlagen: euer.anlagen, [ZEHN_TAGE_REGEL]: euer.zehnTage };
   }

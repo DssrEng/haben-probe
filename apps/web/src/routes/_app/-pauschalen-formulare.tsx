@@ -1,4 +1,13 @@
-import { fahrtKilometergeld, formatEuro, homeofficeSatz, REISETAG_LABEL, verpflegungBetrag, verpflegungSaetze, type Reisetag } from "@haben/core";
+import {
+  fahrtKilometergeld,
+  formatEuro,
+  homeofficeSatz,
+  jahrespauschaleArbeitszimmer,
+  REISETAG_LABEL,
+  verpflegungBetrag,
+  verpflegungSaetze,
+  type Reisetag,
+} from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
@@ -91,6 +100,72 @@ export function HomeofficeForm({ data, onNotice }: { data: Data; onNotice: (n: N
       <div className="actions">
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {n > 0 ? `${formatEuro(n * satz.proTag)} buchen` : "Buchen"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Jahrespauschale für das häusliche Arbeitszimmer (§ 4 Abs. 5 Satz 1 Nr. 6b EStG): einmal je Jahr, 1.260 €, um 105 € je
+ * vollem Kalendermonat ohne Mittelpunkt gekürzt. Kein Tag, kein Monat: die Pauschale gilt für das Jahr und wird einmal
+ * gebucht; die Monatszahl ist die Angabe, die den Betrag bestimmt.
+ */
+const MONATSNAMEN = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] as const;
+
+export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
+  const { busy, submit } = useSubmit(onNotice);
+  const jahr = data.year;
+  // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur fuer sie (Nr. 6c Satz 3)
+  const [monate, setMonate] = useState<number[]>([]);
+  const n = monate.length;
+  const betrag = jahrespauschaleArbeitszimmer(jahr, monate);
+  const { form, error, check } = useSubmitCheck({
+    monate: n === 0 ? "Wähl mindestens einen Monat mit Mittelpunkt." : null,
+  });
+  const umschalten = (monat: number) => setMonate((alt) => (alt.includes(monat) ? alt.filter((m) => m !== monat) : [...alt, monat].sort((a, b) => a - b)));
+
+  if (jahr < 2023) {
+    return (
+      <p className="muted" style={{ margin: 0 }}>
+        Die Jahrespauschale für das Arbeitszimmer gibt es erst ab 2023.
+      </p>
+    );
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!check()) return;
+    const element = event.currentTarget;
+    const description = String(new FormData(element).get("description") ?? "").trim();
+    void submit({ art: "arbeitszimmer", jahr, monate, description }, element, "Jahrespauschale Arbeitszimmer");
+  }
+
+  return (
+    <form ref={form} className="stack" style={{ gap: 12 }} onSubmit={onSubmit} aria-label="Jahrespauschale Arbeitszimmer" noValidate>
+      <p className="small muted" style={{ margin: 0 }}>
+        1.260 € im Jahr für ein häusliches Arbeitszimmer, das den Mittelpunkt deiner gesamten betrieblichen Tätigkeit bildet. Für jeden vollen Kalendermonat
+        ohne Mittelpunkt sind es 105 € weniger; bei 11 Monaten also 1.155 €. Einmal je Jahr, nicht je Monat. Wer die tatsächlichen Kosten ansetzt, nimmt diese
+        Pauschale nicht.
+      </p>
+      <div className="form-grid">
+        <Field label="Monate mit Mittelpunkt" error={error("monate")}>
+          {(control) => (
+            <div className="monats-haken" role="group" aria-describedby={control["aria-describedby"]} aria-invalid={control["aria-invalid"]}>
+              {MONATSNAMEN.map((name, i) => (
+                <label key={name} className="monats-haken-feld">
+                  <input type="checkbox" id={i === 0 ? control.id : undefined} checked={monate.includes(i + 1)} onChange={() => umschalten(i + 1)} />
+                  <span>{name}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </Field>
+        <Field label="Notiz (optional)">{(control) => <input {...control} name="description" maxLength={300} />}</Field>
+      </div>
+      <div className="actions">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {betrag > 0 ? `${formatEuro(betrag)} buchen` : "Buchen"}
         </button>
       </div>
     </form>

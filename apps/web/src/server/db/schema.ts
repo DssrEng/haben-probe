@@ -1076,14 +1076,14 @@ export const pauschalen = pgTable(
   "pauschalen",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    art: text("art", { enum: ["homeoffice", "fahrt", "verpflegung", "entfernung"] }).notNull(),
+    art: text("art", { enum: ["homeoffice", "fahrt", "verpflegung", "entfernung", "arbeitszimmer"] }).notNull(),
     /** Homeoffice und Entfernungspauschale: letzter Tag des Monats; sonst der Tag der Fahrt bzw. Reise */
     date: date("date", { mode: "string" }).notNull(),
     /** Anlass, Ziel, Kunde */
     description: text("description").notNull(),
     /** Homeoffice: { tage }; Fahrt: { km (einfach, eine Nachkommastelle), fahrzeug, hinUndZurueck, satz, stand }; Verpflegung: { tag, fruehstueck, mittag, abend };
-     * Entfernung: { tage, km, betriebsstaette } */
-    details: jsonb("details").$type<Record<string, string | number | boolean>>().notNull(),
+     * Entfernung: { tage, km, betriebsstaette }; Arbeitszimmer: { jahr, monate } */
+    details: jsonb("details").$type<Record<string, string | number | boolean | number[]>>().notNull(),
     /** Beim Storno negativ */
     amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
     /** Storno: die aufgehobene Pauschale */
@@ -2502,6 +2502,7 @@ export const journalEntries = pgTable(
         "allocation",
         "asset",
         "pauschale",
+        "pauschaleArbeitszimmer",
         "kasse",
         "ausbuchung",
         "manuell",

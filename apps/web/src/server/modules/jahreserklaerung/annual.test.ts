@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
   beforeEach(async () => {
     await leeren(sql)`truncate asset_depreciations, assets, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries,
       document_amounts, documents, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, vat_return_submissions,
-      vat_returns, vat_frequencies, annual_submissions, elster_certificates, company cascade`;
+      vat_returns, vat_frequencies, annual_submissions, elster_certificates, pauschalen, company cascade`;
     // `company` bleibt im Truncate: Ein Upsert setzt nur die Spalten zurück, die er ausdrücklich nennt. rechtsform
     // (finanzamt/fristen.test.ts stellt auf 'gmbh'), journal_ab, taxpayer und finanzamt stünden sonst noch aus früheren
     // Dateien desselben Workers in der Zeile. Das Insert darunter bekommt trotzdem `on conflict … do update set`: Läuft
@@ -595,6 +595,73 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(fehler({ ...euer, figures: { ...euer.figures, erstatteteUst: -19_000 } })).toHaveLength(1);
     expect(fehler({ ...euer, figures: { ...euer.figures, gezahlteUst: -19_000, erstatteteUst: -19_000 } })).toHaveLength(2);
     expect(fehler(euer)).toHaveLength(0);
+  });
+
+  // § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG: Beide Beträge dürfen gebucht sein, abgezogen wird nur einer. Ohne den
+  // Satz wundert man sich über die Differenz zwischen gebuchter Tagespauschale und Summe (#2391).
+  it("Anlage EÜR: Arbeitszimmer neben der Tagespauschale wird als Hinweis erklärt (#2391)", async () => {
+    await year2025();
+    const euer = await annual.euerYear(2025);
+    const { loadCompany } = await import("../stammdaten/index.ts");
+    const company = await loadCompany();
+    const hinweise = (data: typeof euer) => annual.euerIssues(company, data).filter((i) => i.tone === "hinweis" && /Tagespauschale/.test(i.text));
+    expect(hinweise(euer)).toHaveLength(0);
+    // Der Betrag auf dem Arbeitszimmer kommt hier aus Belegen: keine Pauschale gebucht, also kein Monatsvergleich
+    const [belege] = hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000, tagespauschale: 126_000 } });
+    expect(belege?.text).toContain("600,00");
+    expect(belege?.text).toContain("1.260,00");
+    expect(belege?.text).toContain("Nr. 6c Satz 3");
+    expect(belege?.text).toContain("aus Belegen");
+    expect(belege?.text).toContain("lässt sich aus ihnen nicht ablesen");
+    expect(belege?.link).toBe("/pauschalen");
+    // Mit gebuchter Jahrespauschale und ohne Ueberschneidung steht jede Pauschale fuer sich
+    const [pauschale] = hinweise({
+      ...euer,
+      jahrespauschale: 126_000,
+      tagespauschaleAusschluss: { betrag: 0, monate: [], ganzjaehrig: false },
+      figures: { ...euer.figures, arbeitszimmer: 126_000, tagespauschale: 72_000 },
+    });
+    expect(pauschale?.text).toContain("in verschiedenen Monaten");
+    expect(pauschale?.text).toContain("jede der beiden Pauschalen");
+    // Mit Ueberschneidung nennt er die Monate und den Betrag
+    const [treffer] = hinweise({
+      ...euer,
+      jahrespauschale: 126_000,
+      tagespauschaleAusschluss: { betrag: 7_200, monate: [9], ganzjaehrig: false },
+      figures: { ...euer.figures, arbeitszimmer: 126_000, tagespauschale: 72_000 },
+    });
+    expect(treffer?.text).toContain("Betroffen sind September");
+    expect(treffer?.text).toContain("72,00");
+    // Einzeln gebucht gibt es nichts zu erklären
+    expect(hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000 } })).toHaveLength(0);
+    expect(hinweise({ ...euer, figures: { ...euer.figures, tagespauschale: 126_000 } })).toHaveLength(0);
+  });
+
+  // Der Hinweis allein reicht nicht: Der Ausschluss muss auch in die Summe und in die Übermittlung gehen.
+  // Ohne diesen Test bliebe `euerTotals(figures, ausschluss.betrag)` in annual.ts und der durchgereichte Betrag
+  // in annualXml ungeprüft — man könnte beide streichen, ohne dass ein Test rot wird (#2391).
+  it("rechnet den monatsgenauen Ausschluss in die Summe und in die Übermittlung (#2391)", async () => {
+    await year2025();
+    const pauschalen = await import("../buchhaltung/pauschalen.ts");
+    const { loadCompany } = await import("../stammdaten/index.ts");
+    // Arbeitszimmer Juli bis Dezember = 6 x 105 € = 630 €. Tagespauschale März (10 Tage = 60 €) und
+    // September (12 Tage = 72 €). Zusammen fällt nur der September.
+    await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [7, 8, 9, 10, 11, 12] }, TODAY);
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-03", tage: 10 }, TODAY);
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-09", tage: 12 }, TODAY);
+
+    const euer = await annual.euerYear(2025);
+    expect(euer.tagespauschaleAusschluss).toMatchObject({ betrag: 7_200, monate: [9], ganzjaehrig: false });
+    expect(euer.figures.tagespauschale).toBe(13_200);
+    expect(euer.figures.arbeitszimmer).toBe(63_000);
+    // Die Summe der Jahresauswertung ist die Summe mit dem Ausschlussbetrag, nicht die mit dem ganzjährigen Abzug
+    expect(euer.ausgaben).toBe(elster.euerTotals(euer.figures, 7_200).ausgaben);
+    expect(euer.ausgaben).not.toBe(elster.euerTotals(euer.figures).ausgaben);
+
+    // Und die Übermittlung trägt den verbliebenen März, nicht die gebuchten 132 € und nicht 0
+    const { xml } = await annual.annualXml("euer", 2025, { company: await loadCompany(), data: euer }, true, "00000");
+    expect(xml).toMatch(/<Tagespauschale_1>\s*<E6006405>60,00<\/E6006405>/);
+    expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>630,00<\/E6003101>/);
   });
 
   it.each([

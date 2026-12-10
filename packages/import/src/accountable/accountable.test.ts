@@ -395,11 +395,12 @@ describe("Buchung und Daten.xlsx-Zeile verknüpfen", () => {
       });
 
       it("lässt die Beträge aus dem Stapel, wenn die Zeile keine USt. nennt", () => {
-        const miete = mapping.vouchers[3]!;
-        expect(miete.category).toBe("miete");
-        expect(miete.gross).toBe(165000);
-        expect(miete.net).toBe(165000);
-        expect(miete.tax).toBe(0);
+        // 4288 ist das häusliche Arbeitszimmer und hat eine eigene EÜR-Zeile, nicht die Miete (#2391)
+        const arbeitszimmer = mapping.vouchers[3]!;
+        expect(arbeitszimmer.category).toBe("arbeitszimmer");
+        expect(arbeitszimmer.gross).toBe(165000);
+        expect(arbeitszimmer.net).toBe(165000);
+        expect(arbeitszimmer.tax).toBe(0);
       });
     });
   }
